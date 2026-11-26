@@ -2690,3 +2690,24 @@ Both axes of Jedi_DebounceDirectionChanges use named timers. The native lateral 
 Two apparent pursuit gaps in an inventory of the retail functions are unreachable in Outcast SP. The only Jedi_Track call in Jedi_Combat is inside a block comment, after the hunt branch. Jedi_Flee is file-local with no caller. Neither is a missing active duel decision.
 
 In staged Pit bridge trial 2 Luke was 80 units below Tavion at 624 ms. Tavion hit him at 3968 ms and the fight reached his death. Of 66 ordinary cuts with successors, 64 reached the end and two were interrupted by pain. The trace recorded nine accepted pursuit jumps and six accepted evasive jumps.
+
+### Grounded Reborn and ordinary Pit fights on 97155c6fa
+
+The medium walkway trial used Reborn's actual hull. It settled on world geometry at Z -31.75 from the verified clear placement (860, -1092, -31.5), with a vertical floor normal. The first live inventory sample placed him at (804.32, -1126.76, -31.75), over 65 units horizontally from spawn. Later samples reached the adjacent floor at Z -23.75. At 7088 ms he struck Luke for five damage. Luke eventually killed him. Of the 27 ordinary cuts with successors, 25 finished and the other two ended on blade contact and pain. This rerun establishes grounding, travel and combat for the ordinary replacement on the walkway; it does not retrospectively establish the placement of earlier fixtures.
+
+All six medium Luke–Tavion fights used the same revision. Each ran through a death. "Finished" counts ordinary cuts with an observed successor. Every early replacement had a recorded cause.
+
+| Placement | Trial | Defeated | Finished | Early | Observed ledge separation and next damaging hit |
+| --- | ---: | --- | ---: | ---: | --- |
+| Bridge | 1 | Tavion | 22 | 2 | Luke 80 units below at 624 ms, Tavion hit at 4400 ms |
+| Bridge | 2 | Luke | 64 | 2 | Luke 80 units below at 624 ms, Tavion hit at 3968 ms |
+| Bridge | 3 | Luke | 51 | 3 | Luke 80 units below at 624 ms, Tavion hit at 7728 ms |
+| Walkway | 1 | Luke | 38 | 3 | Tavion 90.9 units below at 19488 ms, Tavion hit at 27568 ms |
+| Walkway | 2 | Tavion | 89 | 7 | No qualifying grounded separation sampled |
+| Walkway | 3 | Tavion | 19 | 2 | No qualifying grounded separation sampled |
+
+Desann's medium ranged-placement fight used the same hull check and finished with Luke's death. Forty-five ordinary cuts reached their end and four had logged early replacements.
+
+The source review of named timers found additional exact-deadline differences in CombatDecisions (roaming and Grip recovery), SetDefenseTimers (parry renewal), the Lightning hold in UpdateForcePower, victory expiry in UpdateGloat and speech eligibility in JediGripTaunt/JediTauntEvent. Outcast tests named timers with TIMER_Done there. Its team speech deadline and native weapon/animation times have their own comparisons. The six fights above do not exercise these exact boundary cases individually.
+
+From the authored start the human-input fixture advanced on foot. Tavion first damaged the player at 7456 ms and the player first damaged Tavion at 7840. Six player passes dealt damage. Eight of the 49 candidate rays hit posed triangles, and all eight produced body intervals. Tavion killed the player at 19744 ms. The fixture completed 61 input intervals.
