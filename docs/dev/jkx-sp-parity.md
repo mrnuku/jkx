@@ -2151,3 +2151,7 @@ Outcast G_ChangeMap rejects a dead player or an active killPlayerTimer. The stag
 Outcast NPC_Pain sets stop_icarus when the ally turns. Its task managers stop advancing across the level while combat and ordinary game updates continue. Converted callbacks and AFFECT tasks now carry that ownership, including child script threads. The JKX thread save layout records it. This layout change requires a new JKX save.
 
 In the staged hard Pit run a script_runner and its child each entered a six-second wait before Luke turned at 5968 ms. Neither resumed during the countdown or after death at 15984 ms. A fresh activation after death also failed to enter the script. The ordinary diagnostic thread ran through the same interval and checked campaign exits, the blade and health.
+
+### Pit qualification after allied retaliation changes
+
+All six medium Luke–Tavion fights on revision 6979d26cd ran to death. Luke started 80 units below Tavion at 624 ms in all three bridge trials. His next hits came at 3904, 1536 and 13392 ms. Tavion died in the first two fights and Luke in the third. In walkway trial two Tavion stood 80 units below Luke at 56352 ms after earlier combat, hit him at 68928 ms and won. The first and third walkway fights ended with Tavion dead without sampling that reverse separation. Across the six trials 301 ordinary cuts reached their end before the next move and 34 were replaced early with recorded causes. Zero replacements were unclassified. These counts describe cuts followed by another move.
