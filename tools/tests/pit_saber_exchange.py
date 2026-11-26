@@ -756,6 +756,26 @@ def check_npc_lightning(trace, rank):
     raise RuntimeError(f"No complete rank-{rank} NPC Lightning sequence observed in {len(starts)} casts")
 
 
+def check_hilt_deflection_voices(trace, voices):
+    slaps = {(tick, defender) for tick, defender in re.findall(
+        r"^DUEL_HILT_DROP t=(\d+) actor=\w+ target=(\w+)$", trace, re.M)}
+    for tick, actor, variant, duration, until in re.findall(
+            r"^JEDI_DEFLECT_VOICE t=(\d+) actor=(\w+) event=([123]) sound=(\d+) until=(\d+)$", trace, re.M):
+        if (tick, actor) not in slaps:
+            continue
+        if int(until) != int(tick) + 3000:
+            raise RuntimeError(f"Incorrect speech deadline for {actor}'s hilt deflection at {tick}")
+        if int(duration):
+            sample = voices / actor / f"deflect{variant}.wav"
+            if not sample.is_file():
+                sample = voices / actor / "deflect1.wav"
+            with wave.open(str(sample)) as sound:
+                expected = 1000 * sound.getnframes() / sound.getframerate()
+            if abs(int(duration) - expected) > 2:
+                raise RuntimeError(f"{actor} deflect{variant} lasted {duration} ms, expected {expected:.1f}")
+        print(f"Hilt deflection at {tick}: {actor} event {variant}, playback {duration} ms, deadline {until}")
+
+
 def report_deflections(trace):
     bindings = {
         (actor, move, tick): (float(rate), int(end))
@@ -1960,6 +1980,7 @@ void presentAlternateTarget() {
         if args.spectator:
             report_attack_playback(native_trace)
             report_deflections(native_trace)
+            check_hilt_deflection_voices(native_trace, root / ".install/jkx/sound/jk2/npc_voice")
             if args.single_frame_recoil:
                 check_single_frame_recoil(native_trace)
             if args.duck_landing:
