@@ -21,6 +21,7 @@ def main():
     ambush.add_argument("--mind-resist", choices=("tavion", "reborn", "desann"))
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
+    ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
     ambush.add_argument("--cloak-save", action="store_true", help="reload during a wounded Shadowtrooper's cloak transition")
@@ -103,6 +104,12 @@ def main():
                     "testMission call setupPatrol", "waitMsec 800", "testMission call reportPatrol",
                     "waitMsec 5200", "testMission call reportPatrol", "waitMsec 100",
                     final_step, "waitMsec 500", "testMission call reportPatrol", "waitMsec 100"]
+    if args.patrol_return:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "notarget",
+                    "give all", "testWeaponScope weapon_saber", "testMission call setupPatrol",
+                    "waitMsec 300", "testMission call positionPatrolThrow", "ai_debugActions patroller",
+                    "waitMsec 800", "openq4_testInput 1100 zoom", "waitMsec 1120", "notarget",
+                    "waitMsec 1200", "testMission call reportPatrol", "waitMsec 100"]
     if args.patrol_targets or args.retarget:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god",
                     "testMission call setupPatrol", "waitMsec 600", "ai_debugActions patroller", "testMission call setupPatrolAlly",
@@ -279,6 +286,12 @@ void placeOnFloor(entity actor, vector column) {
         actor.setLinearVelocity('0 0 0');
     }
     sys.println("RANGED_FLOOR actor=" + actor.getName() + " sweep=" + fraction + " end=" + restingOrigin);
+}
+void positionPatrolThrow() {
+    placeOnFloor($player1, '600 -1220 0');
+    placeOnFloor($patroller, '865 -1140 0');
+    $player1.setKey("saber_throw", "2");
+    $player1.setViewAngles('0 0 0');
 }
 void placeRangedActors() {
     placeOnFloor($patroller, '820 -1092 0');
@@ -751,6 +764,14 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.patrol_return:
+        result = re.search(r"^JEDI_PATROL_THROW t=(\d+) actor=patroller distance=([\d.]+) heading=([\d.]+)$", log, re.M)
+        returned = log.find("JKX_PLAYER_SABER_RETURN")
+        if (result is None or returned < 0 or result.start() < returned
+                or not 0 < float(result[2]) < 200 or float(result[3]) <= 0.5 or "JEDI_PATROL enemy=1" not in log):
+            raise RuntimeError("Patroller did not acquire the player from an approaching lit return")
+        print("Patrol acquisition on returning saber:", result[0])
+        return
     if args.ally_guilt:
         tasks = re.findall(r"^GUILT_TASK (.+)$", log, re.M)
         if tasks != ["runner started", "child started"]:

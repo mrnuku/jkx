@@ -1005,6 +1005,22 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 	return result;
 }
 
+bool jkxJedi::ReadLitThrow( const idActor &actor, idVec3 &position, idVec3 &direction, bool includeReturning ) {
+	if ( actor.IsType( idPlayer::Type ) ) {
+		const rvWeapon *weapon = static_cast<const idPlayer &>( actor ).weapon;
+		return weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+			   static_cast<const jkxWeaponSaber *>( weapon )->ReadThrow( position, direction, includeReturning );
+	}
+	if ( !actor.IsType( jkxJedi::Type ) || !static_cast<const jkxJedi &>( actor ).SaberInFlight( ) ||
+		 actor.spawnArgs.GetBool( "saberReturningUnlit" ) ||
+		 ( !includeReturning && actor.spawnArgs.GetBool( "npc_saber_return" ) ) ) {
+		return false;
+	}
+	position  = actor.spawnArgs.GetVector( "npc_saber_position" );
+	direction = actor.spawnArgs.GetVector( "saberFlightDirection" );
+	return true;
+}
+
 // Jedi_Patrol examines clients in slot order. A nearby enemy can be
 // acquired through an obstruction if both actors share the PVS.
 bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
@@ -1057,20 +1073,15 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 		if ( !acquire ) {
 			idVec3 position;
 			idVec3 direction;
-			bool   thrown = false;
-			if ( actor->IsType( idPlayer::Type ) ) {
-				const rvWeapon *weapon = static_cast<idPlayer *>( actor )->weapon;
-				thrown = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
-						 static_cast<const jkxWeaponSaber *>( weapon )->ReadOutboundThrow( position, direction );
-			} else if ( actor->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( actor )->SaberInFlight( ) &&
-						!actor->spawnArgs.GetBool( "npc_saber_return" ) ) {
-				position  = actor->spawnArgs.GetVector( "npc_saber_position" );
-				direction = actor->spawnArgs.GetVector( "npc_saber_aim" ) - position;
-				thrown	  = direction.Normalize( ) > 0.0f;
-			}
-			if ( thrown ) {
+			if ( ReadLitThrow( *actor, position, direction, true ) ) {
 				idVec3 incoming = origin - position;
-				acquire			= incoming.Normalize( ) < 200.0f && incoming * direction > 0.5f;
+				const float distanceToHilt = incoming.Normalize( );
+				const float heading		   = incoming * direction;
+				acquire					   = distanceToHilt < 200.0f && heading > 0.5f;
+				if ( acquire && DebugActions( ) ) {
+					gameLocal.Printf( "JEDI_PATROL_THROW t=%d actor=%s distance=%.2f heading=%.3f\n", gameLocal.time,
+									  GetName( ), distanceToHilt, heading );
+				}
 			}
 		}
 		if ( acquire ) {
@@ -2887,22 +2898,14 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 	bool   throwing		  = false;
 	bool   inFlight		  = false;
 	if ( opponent.IsType( idPlayer::Type ) ) {
-		const rvWeapon *weapon = static_cast<idPlayer &>( opponent ).weapon;
 		lightning			   = opponent.spawnArgs.GetInt( "force_lightning_until" ) > gameLocal.time;
 		inFlight			   = opponent.spawnArgs.GetBool( "saber_inflight" );
-		throwing = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
-				   static_cast<const jkxWeaponSaber *>( weapon )->ReadOutboundThrow( throwPosition, throwDirection );
 	} else if ( opponent.IsType( jkxJedi::Type ) ) {
 		const phase_t phase = static_cast<jkxJedi &>( opponent ).CombatPhase( );
 		lightning = phase == FORCE_CAST && opponent.spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_LIGHTNING;
 		inFlight			= static_cast<jkxJedi &>( opponent ).SaberInFlight( );
-		throwing  = inFlight && !opponent.spawnArgs.GetBool( "npc_saber_return" );
-		if ( throwing ) {
-			throwPosition  = opponent.spawnArgs.GetVector( "npc_saber_position" );
-			throwDirection = opponent.spawnArgs.GetVector( "npc_saber_aim" ) - throwPosition;
-			throwDirection.Normalize( );
-		}
 	}
+	throwing = ReadLitThrow( opponent, throwPosition, throwDirection, false );
 	if ( inFlight && gameLocal.time < spawnArgs.GetInt( "taunting" ) ) {
 		spawnArgs.SetInt( "taunting", 0 );
 	}
@@ -3424,7 +3427,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetVector( "npc_saber_position", saberStart );
 		const idVec3 launchGoal = target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
 		spawnArgs.SetVector( "npc_saber_aim", launchGoal );
-		spawnArgs.SetFloat( "saberLaunchDistance", ( launchGoal - saberStart ).Length( ) );
+		idVec3 direction = launchGoal - saberStart;
+		spawnArgs.SetFloat( "saberLaunchDistance", direction.Normalize( ) );
+		spawnArgs.SetVector( "saberFlightDirection", direction );
 		spawnArgs.SetBool( "npc_saber_return", false );
 		saberThrowStart = now;
 		spawnArgs.SetFloat( "saberEntityDist", rank == 1 ? 256.0f : 400.0f );
@@ -3836,6 +3841,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 	}
 	idVec3		 travel		 = destination - position;
 	const float	 distance	 = travel.Normalize( );
+	spawnArgs.SetVector( "saberFlightDirection", travel );
 	const float	 targetMaxX	 = homing ? homing->GetPhysics( )->GetBounds( )[ 1 ].x : 0.0f;
 	// Rank one retains the launch velocity until the return begins.
 	const float steeringDistance = rank == 1 && !returning ? spawnArgs.GetFloat( "saberLaunchDistance" ) : distance;

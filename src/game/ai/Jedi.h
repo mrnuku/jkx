@@ -152,6 +152,7 @@ private:
 	void DropThrownHilt( const idVec3 &position, const idVec3 &velocity );
 	void PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &position );
 	bool SaberInFlight( ) const;
+	static bool ReadLitThrow( const idActor &actor, idVec3 &position, idVec3 &direction, bool includeReturning );
 	void ClearThrownSaber( );
 	void PresentBlade( const idVec3 &base, const trace_t &solid, float extension = 1.0f );
 	bool StartMove( jkx::saberMoveName_t			move,

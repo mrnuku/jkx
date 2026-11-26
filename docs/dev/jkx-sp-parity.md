@@ -2155,3 +2155,9 @@ In the staged hard Pit run a script_runner and its child each entered a six-seco
 ### Pit qualification after allied retaliation changes
 
 All six medium Luke–Tavion fights on revision 6979d26cd ran to death. Luke started 80 units below Tavion at 624 ms in all three bridge trials. His next hits came at 3904, 1536 and 13392 ms. Tavion died in the first two fights and Luke in the third. In walkway trial two Tavion stood 80 units below Luke at 56352 ms after earlier combat, hit him at 68928 ms and won. The first and third walkway fights ended with Tavion dead without sampling that reverse separation. Across the six trials 301 ordinary cuts reached their end before the next move and 34 were replaced early with recorded causes. Zero replacements were unclassified. These counts describe cuts followed by another move.
+
+### Detecting a returning saber on patrol
+
+Jedi_Patrol checks an active flying blade within 200 units heading toward the watcher (dot product above 0.5). WP_SaberReturn leaves a thrown blade lit, while WP_SaberDrop extinguishes it. Jedi_EvasionSaber separately excludes the return phase when deciding on missile evasion. The patrol now reads the player's or NPC's current flight direction on either leg. Combat evasion still requests the outbound leg only.
+
+In the staged medium Pit fixture the player threw a rank-two saber past a grounded Reborn and became targetable on return. The Reborn was more than 220 units from the player. It detected the returning blade at 2864 ms, 161.69 units away with heading dot 0.775, and acquired the player. An earlier placement intersected the outbound blade and killed the Reborn, so it provided no detection evidence. Acquisition from an NPC-owned returning blade shares the code and has not been observed separately.

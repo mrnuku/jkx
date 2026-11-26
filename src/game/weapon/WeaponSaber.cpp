@@ -337,8 +337,8 @@ bool jkxWeaponSaber::flightSweep_t::operator( )( const idVec3 &base, const idVec
 	return true;
 }
 
-bool jkxWeaponSaber::ReadOutboundThrow( idVec3 &position, idVec3 &direction ) const {
-	if ( flight != FLIGHT_OUTBOUND ) {
+bool jkxWeaponSaber::ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const {
+	if ( flight == FLIGHT_HELD || ( flight == FLIGHT_RETURNING && !includeReturning ) ) {
 		return false;
 	}
 	position  = spawnArgs.GetVector( "throw_position" );
