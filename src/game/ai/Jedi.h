@@ -212,7 +212,7 @@ private:
 	void RequestEvasionPush( idActor &opponent );
 	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase = true,
 							const idEntity *landingTarget = NULL );
-	bool FaceChaseGoal( const idActor &opponent );
+	bool FaceChaseGoal( const idEntity &opponent );
 	void FollowLeaderJump( idActor &guide );
 	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity );
 	jk2::jediAttack_t CombatDecisions( idEntity &opponent );
