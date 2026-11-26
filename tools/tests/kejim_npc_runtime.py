@@ -65,7 +65,10 @@ waitMsec 750
 script '$q3_jan_347.jkxSetActor("SET_FIRE_WEAPON", 0)'
 testMission q3_jan_347
 echo JAN_DOOR_END
-setviewpos 335 -1796 -50 0
+devmap jk2/kejim_post
+waitMsec 1500
+god
+setviewpos 335 -1796 8 0
 script 'sys.println("BASE_CHECK TARGET " + $q3_stormtrooper_349.setNamedEnemy("kyle"))'
 waitMsec 4500
 testMission q3_stormtrooper_349
