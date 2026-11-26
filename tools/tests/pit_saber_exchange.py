@@ -73,10 +73,19 @@ void obstructHiltReturn() {
 }
 
 void obstructSettledHilt() {
+    while ($desann.getKey("saberDroppedVelocity") == "") {
+        sys.waitFrame();
+    }
+    sys.setSpawnArg("origin", "826 -1218 -31.75");
+    sys.setSpawnArg("name", "alternate");
+    entity other = sys.spawn("luke");
+    other.becomePassive(1);
+    $desann.setKey("enemyCheckDebounceTime", "0");
     while ($desann.getIntKey("saberSettledTime") <= 0) {
         sys.waitFrame();
     }
     $hilt_panel.setOrigin($desann.getVectorKey("npc_saber_position"));
+    $desann.setKey("enemyCheckDebounceTime", "0");
     sys.println("HILT_OBSTRUCTED");
     sys.wait(5.5);
     $hilt_panel.remove();
@@ -2260,6 +2269,10 @@ void presentAlternateTarget() {
                         raise RuntimeError("Missing a clear pull followed by wrist catch")
                 elif end[1] != "HILT_RECOVER" or pull or "HILT_OBSTRUCTED" not in flight or not 5000 < int(end[2]) - int(settle[1]) <= 5016:
                     raise RuntimeError("Obstructed hilt missed its five-second settlement deadline")
+                elif not re.search(r"^DUEL_RECHECK t=\d+ actor=desann previous=luke selected=alternate ", flight[:settle.start()], re.M):
+                    raise RuntimeError("Desann did not switch to the closer opponent while the hilt fell")
+                elif re.search(r"^DUEL_RECHECK t=\d+ actor=desann ", flight[settle.end():], re.M):
+                    raise RuntimeError("Desann searched while requesting the obstructed hilt")
                 print(f"Disarmed at {drop[1]}, settled at {settle[1]}, {end[1]} at {end[2]} ms")
             if args.wrist_wall:
                 marked = re.search(r"^WRIST_BLOCK (\w+)$", native_trace, re.M)
