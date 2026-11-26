@@ -2129,3 +2129,9 @@ NPC_Pain turns an allied Jedi against the player at seven counted hits on easy, 
 The Pit fixture shoots a grounded Luke with the player's E-11. It checks one threshold crossing, the exact count, a subsequent saber move request, and the player still locked as enemy at the end. The separate below-threshold fixture checks warning and decay. This fixture uses player godmode to isolate the decision. It cannot qualify damage received by the player or the ten-second guilt death.
 
 All three staged trials passed. Luke turned once at 5952 ms on hard (three counted hits), 8064 ms on medium (five), and 10176 ms on easy (seven). Each trace had a subsequent saber move request and a final locked player target.
+
+### Retaliating Jedi blade contact with the player
+
+The follow-up Pit fixture removes player godmode and armor. It requires a live player target after the turn, a saber request, and a positive health delta attributed to the Jedi's blade. It rejects any damaging contact before the turn. It accepts release of the target after player death. The first hard run exposed that distinction when Luke dealt 25 then 100 damage and cleared the dead player from his target.
+
+All three difficulties passed. On hard Luke turned at 5952 ms and took 26 health at 14384 ms. On medium he turned at 8064 ms and took 69 at 10336 ms. On easy he turned at 10176 ms and took 23 at 13328 ms. These are measured first contacts for these fights, not prescribed damage values. The ten-second guilt-death consequence for a player who survives the attacks remains separate.
