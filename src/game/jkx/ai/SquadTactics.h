@@ -34,6 +34,20 @@ inline enemyContact_t SquadEnemyContact( int now, int lastSeen ) {
 	return lastSeen < now - 10000 ? enemyContact_t::SCOUT : enemyContact_t::ENGAGED;
 }
 
+inline int UnderFirePointFlags( weapon_t weapon, float distanceSquared, int health, int commanderRank, bool &retreat ) {
+	int flags = CP_ANY;
+	if ( weapon != weapon_t::WP_SABER ) {
+		flags = CP_COVER;
+	} else if ( distanceSquared < 256.0f * 256.0f ) {
+		flags = CP_AVOID_ENEMY | CP_COVER | CP_AVOID | CP_RETREAT;
+	}
+	if ( health <= 10 && commanderRank < RANK_ENSIGN ) {
+		flags |= CP_FLEE | CP_AVOID | CP_RETREAT;
+	}
+	retreat = commanderRank < RANK_ENSIGN && ( flags & CP_RETREAT );
+	return flags;
+}
+
 inline int RetreatPointPass( float distanceSquared, bool cover, bool displaced, bool inPVS ) {
 	if ( cover && displaced && !inPVS && distanceSquared < 2048.0f * 2048.0f ) {
 		return 0;

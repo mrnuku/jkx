@@ -81,6 +81,7 @@ def main() -> None:
     parser.add_argument("--reservation", action="store_true", help="test two shuttle guards competing for one point")
     parser.add_argument("--no-groups", action="store_true", help="disable and restore a shuttle guard's squad eligibility")
     parser.add_argument("--lost-enemy", action="store_true", help="observe a shuttle squad after three minutes without sight")
+    parser.add_argument("--pain", action="store_true", help="hit a shuttle guard with the player's Bryar and inspect its posture timers")
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     args = parser.parse_args()
@@ -89,7 +90,7 @@ def main() -> None:
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
-    if args.shuttle or args.officer or args.squad_save or args.reservation or args.no_groups or args.lost_enemy:
+    if args.shuttle or args.officer or args.squad_save or args.reservation or args.no_groups or args.lost_enemy or args.pain:
         label = "kejim-shuttle-spotting"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
@@ -98,6 +99,16 @@ def main() -> None:
             "setviewpos 335 -1796 8 0", "waitMsec 800", "openq4_testInput 900 forward 127",
             "waitMsec 1300", "openq4_testInput 0", "waitMsec 8000", "getviewpos", "testMission q3_stormtrooper_349",
         ]
+        if args.pain:
+            label = "kejim-shuttle-pain"
+            config = profile / "jkx/configs" / (label + ".cfg")
+            actor = "q3_stormtrooper_349"
+            commands = commands[:commands.index("setviewpos 335 -1796 8 0")] + [
+                """script '$q3_jan_347.remove()'""",
+                f"""script '${actor}.jkxSetActor("SET_HEALTH", 300)'""",
+                "setviewpos 335 -1796 8 0", "waitMsec 1200", "echo PLAYER_FIRE",
+                f"openq4_testInput 1200 aimEye {actor} attack", "waitMsec 1350", f"testMission {actor}",
+            ]
         if args.lost_enemy:
             label = "kejim-squad-loss"
             config = profile / "jkx/configs" / (label + ".cfg")
@@ -202,6 +213,16 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy else 180, visible=True)
+    if args.pain:
+        firing = log.partition("\nPLAYER_FIRE")[2]
+        hits = re.findall(rf"ST_PAIN t=(\d+) actor={actor} damage=([1-9]\d*) stand=(\d+)", firing)
+        health = re.search(rf"testMission: name={actor} health=(\d+)", firing)
+        if "WEAPON_CUE actor=player1 weapon=weapon_bryar" not in firing or not hits or not health or not 0 < int(health[1]) < 300:
+            raise RuntimeError("Player Bryar did not wound the living guard")
+        if any(int(end) - int(start) != 2000 for start, _, end in hits):
+            raise RuntimeError("A pain reaction did not set the two-second stand timer")
+        print(f"The guard survived {len(hits)} Bryar hits with {health[1]} health and reset its stand timer on each hit.")
+        return
     if args.lost_enemy:
         trial = log.partition("\nLOSS_START")[2].partition("\nLOSS_END")[0]
         observations = re.findall(r"ST_SQUAD t=(\d+) actor=q3_stormtrooper_349 enemy=player1 visible=0 .*?"
