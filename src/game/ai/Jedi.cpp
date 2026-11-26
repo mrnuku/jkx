@@ -805,6 +805,26 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	return ReactToPainSource( painSource, inflictor, attacker, damage, direction, location );
 }
 
+void jkxJedi::PlayPainSound( int damage ) {
+	if ( !warnFriendlyHit ) {
+		idActor::PlayPainSound( damage );
+		return;
+	}
+	const int delay = 2000 + JediRandomInt( 2001 );
+	if ( gameLocal.time < spawnArgs.GetInt( "voice_next" ) || IsSpeaking( ) ) {
+		return;
+	}
+	int length = 0;
+	if ( *spawnArgs.GetString( "snd_ffwarn" ) ) {
+		StartSound( "snd_ffwarn", SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
+	}
+	spawnArgs.SetInt( "voice_next", gameLocal.time + delay );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_FRIENDLY_WARN t=%d actor=%s sound=%d hold=%d\n", gameLocal.time, GetName( ), length,
+						  delay );
+	}
+}
+
 bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, idEntity *attacker, int damage,
 								 const idVec3 &direction, int location ) {
 	const bool saber  = attacker != NULL && jkx::HasEquippedSaber( *attacker );
@@ -830,6 +850,21 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 		EndForceChannel( true );
 	}
 	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
+	const bool		previousWarning = warnFriendlyHit;
+	const idPlayer *player			= gameLocal.GetLocalPlayer( );
+	const idEntity *theirEnemy		= NULL;
+	if ( player && attacker == player ) {
+		theirEnemy = PlayerOpponent( *player );
+	} else if ( attacker && attacker->IsType( idAI::Type ) ) {
+		theirEnemy = static_cast<idAI *>( attacker )->GetEnemy( );
+	}
+	const bool teammate =
+		attacker && attacker != this && ReceivesAlliedHit( attacker ) && GetEnemy( ) != attacker && theirEnemy != this;
+	const bool accidental = attacker != player || GetEnemy( ) || theirEnemy;
+	warnFriendlyHit = teammate && damage != -1 &&
+					  ( accidental || ( spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time &&
+										spawnArgs.GetInt( "ffireCount" ) < 3 + ( 2 - g_skill.GetInteger( ) ) * 2 ) ) &&
+					  JediRandomInt( 2 ) != 0;
 	const bool bypass = source == jk2::painSource_t::MELEE || source == jk2::painSource_t::ELECTROCUTION;
 	bool	   flinch = false;
 	if ( attacker && attacker != this && health > 0 && damage != -1 && !spawnArgs.GetBool( "ignore_pain" ) &&
@@ -853,6 +888,7 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 	}
 	const bool result =
 		ReactToHit( inflictor, attacker, damage, direction, location, flinch && !choked && !protectedPose );
+	warnFriendlyHit = previousWarning;
 	if ( choked ) {
 		// NPC_ChoosePainAnimation leaves pain_anim unset while gripped. PM_AnimLength returns zero.
 		SetPainDebounceTime( gameLocal.time );

@@ -3382,6 +3382,32 @@ void idActor::ClearPain( void ) {
 	pain_debounce_time = 0;
 }
 
+void idActor::PlayPainSound( int damage ) {
+	float f;
+	// RAVEN BEGIN
+	// mekberg: fixed divide by zero
+	float spawnHealth = spawnArgs.GetFloat( "health", "1" );
+	if ( spawnHealth < 1.0f ) {
+		spawnHealth = 1.0f; // more devide by zero nonsense
+	}
+	f = ( float )damage / spawnHealth;
+	// RAVEN END
+	if ( gameLocal.isMultiplayer && IsType( idPlayer::GetClassType( ) ) &&
+		 ( health < 0.25f * ( ( idPlayer * )this )->inventory.maxHealth ) ) {
+		StartSound( "snd_pain_low_health", SND_CHANNEL_VOICE, 0, false, NULL );
+	} else {
+		if ( f > 0.75f ) {
+			StartSound( "snd_pain_huge", SND_CHANNEL_VOICE, 0, false, NULL );
+		} else if ( f > 0.5f ) {
+			StartSound( "snd_pain_large", SND_CHANNEL_VOICE, 0, false, NULL );
+		} else if ( f > 0.25f ) {
+			StartSound( "snd_pain_medium", SND_CHANNEL_VOICE, 0, false, NULL );
+		} else {
+			StartSound( "snd_pain_small", SND_CHANNEL_VOICE, 0, false, NULL );
+		}
+	}
+}
+
 /*
 =====================
 idActor::Pain
@@ -3413,28 +3439,7 @@ bool idActor::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	// don't play pain sounds more than necessary
 	pain_debounce_time = gameLocal.time + pain_delay;
 
-	float f;
-// RAVEN BEGIN
-// mekberg: fixed divide by zero
-	float spawnHealth = spawnArgs.GetFloat ( "health", "1" );
-	if (spawnHealth<1.0f) {
-		spawnHealth = 1.0f;		// more devide by zero nonsense
-	}
-	f = (float)damage / spawnHealth;
-// RAVEN END
-	if( gameLocal.isMultiplayer && IsType( idPlayer::GetClassType() ) && (health < 0.25f * ((idPlayer*)this)->inventory.maxHealth) ) {
-		StartSound( "snd_pain_low_health", SND_CHANNEL_VOICE, 0, false, NULL );
-	} else {
-		if ( f > 0.75f ) {
-			StartSound( "snd_pain_huge", SND_CHANNEL_VOICE, 0, false, NULL );
-		} else if ( f > 0.5f ) {
-			StartSound( "snd_pain_large", SND_CHANNEL_VOICE, 0, false, NULL );
-		} else if ( f > 0.25f ) {
-			StartSound( "snd_pain_medium", SND_CHANNEL_VOICE, 0, false, NULL );
-		} else {
-			StartSound( "snd_pain_small", SND_CHANNEL_VOICE, 0, false, NULL );
-		}
-	}
+	PlayPainSound( damage );
 
 	if ( disablePain || ( gameLocal.time < painTime ) ) {
 		// don't play a pain anim

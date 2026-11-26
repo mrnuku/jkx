@@ -212,6 +212,7 @@ public:
 	}
 
 	void ClearPain( void );
+	virtual void PlayPainSound( int damage );
 	virtual bool			Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	virtual void			AddDamageEffect( const trace_t &collision, const idVec3 &velocity, const char *damageDefName, idEntity* inflictor );
 

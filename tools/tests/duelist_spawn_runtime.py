@@ -707,6 +707,11 @@ void killShadow() {
         splash = log.split("ALLY_HIT hp=", 2)[1]
         if not re.search(r"^JEDI_PAIN_POSE .*actor=escort selected=BOTH_PAIN[23] ", splash, re.M):
             raise RuntimeError("Allied splash missed the retail pain callback")
+        warnings = [(int(t), int(sound), int(hold)) for t, sound, hold in re.findall(
+            r"^JEDI_FRIENDLY_WARN t=(\d+) actor=escort sound=(\d+) hold=(\d+)$", log, re.M)]
+        if (not warnings or any(sound or not 2000 <= hold <= 4000 for _, sound, hold in warnings)
+                or any(b[0] < a[0] + a[2] for a, b in zip(warnings, warnings[1:]))):
+            raise RuntimeError(f"Unexpected Luke friendly-fire warning or speech deadline: {warnings}")
         print(f"Luke health, enemy and friendly-fire count through splash, direct hits and decay: {rows}. Counted at {counted}")
         return
     if charge:

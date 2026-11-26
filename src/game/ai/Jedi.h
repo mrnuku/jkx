@@ -18,6 +18,7 @@ public:
 				 int location ) override;
 	void AdjustHealthByDamage( int damage ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
+	void PlayPainSound( int damage ) override;
 	bool CheckPainActions( ) override;
 	bool HasProtectedPainPose( );
 	bool TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact ) override;
@@ -79,6 +80,7 @@ private:
 
 	jkxSaberMoveController saberMoves;
 	bool				   alliedSplash = false;
+	bool				   warnFriendlyHit = false;
 	void DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
 					 float scale, int location, bool splash );
 	jk2::painSource_t	   painSource = jk2::painSource_t::ORDINARY;

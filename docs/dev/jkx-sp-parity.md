@@ -2117,3 +2117,7 @@ Outcast ForceThrow sets weaponTime independently of the gesture clip. Pull holds
 For a surviving allied Jedi, G_FriendlyFireReaction counts a direct player hit when neither has an enemy and the debounce is strictly past. NPC_Think decays one hit when its independent fade timer expires. Both timers initially start at zero, so the first counted hit can fade on the next think. The next fade is due 3000 ms later.
 
 In staged Pit the E-11 splash left Luke at 250 health and zero hits. Direct shots counted at 2736, 3440 and 4144 ms. The first hit faded immediately. The burst left Luke at 150 health and two counted hits, falling to one while resting with the same health. He stayed allied. This run covers surviving damage, debounce and decay. Warnings, threshold reactions and godmode damage handling require separate coverage.
+
+### Allied warning on a pain reaction
+
+NPC_Pain chooses between ordinary pain and EV_FFWARN on eligible friendly hits. NPC_ChoosePainAnimation keeps this choice separate from the pain pose. The warning uses the combat voice directory's unnumbered ffwarn sample and reserves speech for 2000–4000 ms. Luke has no such sample in retail assets1.pk3. In the staged Pit allied-hit test at 2064 ms he took the pain pose, selected the warning, and reserved speech for 3925 ms with zero sound duration. No replacement voice is supplied. Playback on an actor with an authored warning remains unverified.
