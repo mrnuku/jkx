@@ -543,7 +543,13 @@ void pursueObject() {
     $patroller.setKey("jumpChaseDebounce", "0");
     $patroller.setKey("no_enemy_chase", "0");
     $patroller.setKey("enemyCheckDebounceTime", "100000");
+    $patroller.setKey("saberDuckUntil", "100000");
     sys.println("OBJECT_PURSUIT");
+    float deadline = sys.getTime() + 2.5;
+    while (sys.getTime() < deadline && $patroller.getKey("duelJumping") != "1") {
+        sys.waitFrame();
+    }
+    sys.println("OBJECT_CHASE_INPUT duck=" + $patroller.getKey("saberDuckUntil") + " forward=" + $patroller.getKey("duel_forwardmove"));
 }
 void probeChaseRoll() {
     placeOnFloor($patroller, '970 -1092 0');
@@ -1361,6 +1367,9 @@ void killShadow() {
         if not jump or not re.search(
                 rf"^DUEL_TAKEOFF_POSE t={jump[1]} actor=patroller .* sampled={jump[1]}$", pursuit, re.M):
             raise RuntimeError("Missing pursuit takeoff toward the static object behind the barrier")
+        command = re.search(r"^OBJECT_CHASE_INPUT duck=(\d*) forward=(-?\d+)$", pursuit, re.M)
+        if not command or int(command[1] or 0) > int(jump[1]) or command[2] != "127":
+            raise RuntimeError(f"Chase takeoff left stale duck or forward input: {command}")
         states = re.findall(r"^DUEL_STATE t=(\d+) actor=patroller target=object_target .*?grounded=(\d) "
                             r".*?support=(\S+)", pursuit, re.M)
         airborne = next((int(t) for t, grounded, _ in states if int(t) >= int(jump[1]) and grounded == "0"), None)
