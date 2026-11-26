@@ -8,21 +8,28 @@ import sys
 import wave
 
 
-def check_kejim_follow_routes(root, q4, profile, run):
+def check_kejim_routes(root, q4, profile, run, combat):
     # Luke starts at the ramp to AAS area 7954. The leader waits beyond the turn in area 7513.
-    label = "jedi-follow-route"
+    label = "jedi-combat-route" if combat else "jedi-follow-route"
     commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1600", "god", "notarget", "ai_debugMove 1"]
     for side, origin, bounds in [
         ("west", "-2802 1953 1536", "8 70 168"), ("east", "-2698 1953 1536", "8 70 168"),
         ("north", "-2750 2005 1536", "70 8 168"), ("south", "-2750 1901 1536", "70 8 168"),
     ]:
         x, y, z = map(int, bounds.split())
+        if combat:
+            z = 40
         commands.append(f'spawn func_static spawnclass idDamagable breakable 1 solid 1 name route_{side} '
                         f'origin "{origin}" mins "{-x} {-y} -48" maxs "{x} {y} {z}"')
-    commands.extend(["script \"$player1.setOrigin('-2560 2672 1652');\"",
-                     'spawn luke name follower origin "-2750 1953 1540" leader ""', "waitMsec 400",
-                     "ai_debugActions follower", 'script "$follower.becomePassive(1); $follower.setLeader($player1);"',
-                     "waitMsec 6000", "testMission follower"])
+    commands.append("script \"$player1.setOrigin('-2560 2672 1652');\"")
+    if combat:
+        commands.extend(['spawn reborn name hunter origin "-2750 1953 1540" angle 75 locked_enemy 1',
+                         "waitMsec 400", "ai_debugActions hunter", "notarget",
+                         'script "$hunter.setEnemy($player1);"', "waitMsec 6000", "testMission hunter"])
+    else:
+        commands.extend(['spawn luke name follower origin "-2750 1953 1540" leader ""', "waitMsec 400",
+                         "ai_debugActions follower", 'script "$follower.becomePassive(1); $follower.setLeader($player1);"',
+                         "waitMsec 6000", "testMission follower"])
     game = profile / "jkx"
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -32,6 +39,8 @@ def check_kejim_follow_routes(root, q4, profile, run):
          "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
          "+exec", f"configs/{label}.cfg"], 180, visible=True)
     log = (game / "logs" / f"{label}.log").read_text(errors="replace")
+    if combat:
+        return check_combat_route_trace(log)
     samples = {tick: (start, guide, waypoint) for tick, start, guide, waypoint in re.findall(
         r"^JEDI_FOLLOW_ROUTE t=(\d+) actor=follower command=\d+ guideGoal=1 blocked=1 unreachable=0 "
         r"start=(.*?) guide=(.*?) waypoint=(.*?)$", log, re.M)}
@@ -48,11 +57,30 @@ def check_kejim_follow_routes(root, q4, profile, run):
     raise RuntimeError("No distinct elevated waypoint was retried")
 
 
+def check_combat_route_trace(log):
+    grounded = [(int(tick), float(z), float(other)) for tick, z, other in re.findall(
+        r"^DUEL_GROUNDED_PAIR t=(\d+) actor=hunter z=([-\d.]+) opponent=player1 otherZ=([-\d.]+)$", log, re.M)]
+    for tick, waypoint, opponent in re.findall(
+            r"^DUEL_BLOCKED_DEST t=(\d+) actor=hunter seen=[01] goal=(.*?) jumped=1 opponent=(.*?)$", log, re.M):
+        goal = tuple(map(float, waypoint.split()))
+        enemy = tuple(map(float, opponent.split()))
+        if (math.dist(goal, enemy) <= 64 or f"DUEL_JUMP t={tick} actor=hunter request=pursuit " not in log or
+                f"DUEL_TAKEOFF_POSE t={tick} actor=hunter " not in log):
+            continue
+        below = [z for t, z, other in grounded if t <= int(tick) and other - z > 64]
+        for t, z, other in grounded:
+            if below and int(tick) < t and abs(z - other) < 2 and z - below[-1] > 64:
+                print(f"Reborn jumped at {tick} ms toward {waypoint}, enemy {opponent}; grounded at {t} ms, Z {z}")
+                return
+    raise RuntimeError("No distinct combat waypoint jump with grounded recovery on the upper level")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     ambush = parser.add_mutually_exclusive_group()
     ambush.add_argument("--kejim-follow-route", action="store_true", help="check allied blocked waypoints on Kejim Post ramps")
+    ambush.add_argument("--kejim-combat-route", action="store_true", help="check a combat jump toward a blocked waypoint on Kejim Post")
     ambush.add_argument("--ambush", action="store_true")
     ambush.add_argument("--ambush-pain", action="store_true")
     ambush.add_argument("--ambush-assigned", action="store_true")
@@ -121,8 +149,8 @@ def main():
     from convert_kejim_campaign import native_run
 
     profile = root / ".tmp/jkx/test-profiles/charge-light"
-    if args.kejim_follow_route:
-        return check_kejim_follow_routes(root, args.q4, profile, native_run)
+    if args.kejim_follow_route or args.kejim_combat_route:
+        return check_kejim_routes(root, args.q4, profile, native_run, args.kejim_combat_route)
     game = profile / "jkx"
     script = game / "maps/jk2/pit.script"
     label = "duelist-spawn"
