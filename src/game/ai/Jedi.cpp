@@ -117,8 +117,7 @@ stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
 		// PM_JumpForDir plays the ordinary takeoff without HOLD. PM_Footsteps
 		// can therefore put its legs into a crouch while the torso keeps swinging.
 		if ( !physicsObj.OnGround( ) && move.fl.crouching && !spawnArgs.GetBool( "chargedTakeoff" ) &&
-			 jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) &&
-			 !idStr::Icmpn( legs->AnimFullName( ), "BOTH_JUMP", 9 ) ) {
+			 spawnArgs.GetInt( "saberDuckUntil" ) > 0 && !idStr::Icmpn( legs->AnimFullName( ), "BOTH_JUMP", 9 ) ) {
 			const int anim = GetAnim( ANIMCHANNEL_LEGS, "BOTH_CROUCH1" );
 			if ( anim ) {
 				if ( DebugActions( ) ) {
@@ -132,8 +131,7 @@ stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
 		}
 		return SRESULT_WAIT;
 	}
-	if ( physicsObj.OnGround( ) && move.fl.crouching &&
-		 jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) ) {
+	if ( physicsObj.OnGround( ) && move.fl.crouching && spawnArgs.GetInt( "saberDuckUntil" ) > 0 ) {
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_LAND_DUCK t=%d actor=%s from=%s until=%d\n", gameLocal.time, GetName( ),
 							  legs->AnimFullName( ), spawnArgs.GetInt( "saberDuckUntil" ) );
@@ -5982,10 +5980,23 @@ void jkxJedi::Think( ) {
 		}
 	}
 	const int duckUntil = spawnArgs.GetInt( "saberDuckUntil" );
-	if ( duckUntil != 0 && !jk2::JediTimerActive( duckUntil, gameLocal.time ) ) {
-		spawnArgs.Delete( "saberDuckUntil" );
-		if ( !spawnArgs.GetBool( "cp_crouched" ) ) {
-			SetCombatPointCrouch( false );
+	if ( duckUntil != 0 ) {
+		const int nextThink = spawnArgs.GetInt( "nextDuelThink" );
+		// NPC_Think replays the last movement command between behavior decisions.
+		const bool replay  = duckUntil > 0 && gameLocal.time < nextThink && !aifl.scripted && !IsHidden( ) &&
+							 GetEnemy( ) && GetEnemy( )->health > 0;
+		const bool release = !jk2::JediTimerActive( duckUntil, gameLocal.time ) && !replay;
+		if ( release ) {
+			spawnArgs.Delete( "saberDuckUntil" );
+			if ( !spawnArgs.GetBool( "cp_crouched" ) ) {
+				SetCombatPointCrouch( false );
+			}
+		}
+		if ( duckUntil > 0 && DebugActions( ) && gameLocal.time + gameLocal.msec >= duckUntil ) {
+			gameLocal.Printf(
+				"JEDI_DUCK_BOUNDARY t=%d actor=%s until=%d nextThink=%d replay=%d release=%d crouching=%d hull=%.1f\n",
+				gameLocal.time, GetName( ), duckUntil, nextThink, int( replay ), int( release ),
+				int( move.fl.crouching ), GetPhysics( )->GetBounds( )[ 1 ].z );
 		}
 	}
 	const bool saberDeactivated = !spawnArgs.GetBool( "saber_active" ) && !spawnArgs.GetBool( "saberReturningUnlit" );
