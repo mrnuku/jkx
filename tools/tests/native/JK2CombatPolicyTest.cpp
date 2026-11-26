@@ -939,6 +939,18 @@ static bool CheckLockInput( ) {
 }
 
 int main( ) {
+	using jk2::weapon_t;
+	if ( !jk2::CoverFireRecent( 11000, 1001, 1001 ) || jk2::CoverFireRecent( 11000, 1000, 1001 ) ||
+		 jk2::CoverFireRecent( 11000, 1001, 1000 ) || jk2::CoverFireRecent( 100, 0, 100 ) ||
+		 !jk2::CoverFireImpact( weapon_t::WP_BLASTER, false, 5000, 16384, 65537 ) ||
+		 jk2::CoverFireImpact( weapon_t::WP_BLASTER, false, 5001, 16384, 65537 ) ||
+		 jk2::CoverFireImpact( weapon_t::WP_BLASTER, false, 0, 16383, 0 ) ||
+		 jk2::CoverFireImpact( weapon_t::WP_REPEATER, true, 0, 65535, 0 ) ||
+		 !jk2::CoverFireImpact( weapon_t::WP_REPEATER, false, 0, 65535, 0 ) ||
+		 !jk2::CoverFireImpact( weapon_t::WP_ROCKET_LAUNCHER, false, 5001, 65536, 262144 ) ) {
+		std::fprintf( stderr, "Outcast covering fire timing or impact distances changed\n" );
+		return 1;
+	}
 	if ( jk2::ForceThrowHold( true, false, 0.5f ) != 200 || jk2::ForceThrowHold( false, false, 0.5f ) != 650 ||
 		 jk2::ForceThrowHold( true, true, 0.5f ) != 100 || jk2::ForceThrowHold( false, true, 0.25f ) != 162 ) {
 		return 1;

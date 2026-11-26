@@ -32,6 +32,7 @@ private:
 	bool CheckPlayerTeamStealth( );
 	bool CheckEnemyStealth( idActor &target );
 	bool NoticeEnemy( idActor &target, int delay );
+	bool RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, const char *attackName, idVec3 impact );
 	bool InvestigationDestination( const idVec3 &position, idVec3 &goal );
 	void InvestigateEvent( const idVec3 &position, int level );
 };

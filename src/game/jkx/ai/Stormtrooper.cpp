@@ -54,12 +54,12 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 		return jkxNPC::CheckAction_RangedAttack( action, animNum );
 	}
 	idEntity *target = GetEnemy( );
-	if ( target == NULL || target->health <= 0 || !enemy.fl.visible || spawnArgs.GetBool( "weapon_none" ) ||
+	if ( target == NULL || target->health <= 0 || spawnArgs.GetBool( "weapon_none" ) ||
 		 spawnArgs.GetBool( "no_ranged_fire" ) || target->spawnArgs.GetBool( "no_npc_shots" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "attackDelay" ) ) {
 		return false;
 	}
-	idVec3		direction = target->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
+	idVec3		direction = enemy.lastKnownPosition - physicsObj.GetOrigin( );
 	const float distance  = direction.Normalize( );
 	const float dot		  = direction * viewAxis[ 0 ];
 	if ( !jk2::InTrooperFiringCone( distance * distance, dot ) ) {
@@ -76,11 +76,16 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 		return jkxNPC::CheckAction_RangedAttack( action, animNum );
 	}
 	idEntity	 *blocker = NULL;
-	const bool	  clear	  = HasRifleShot( *static_cast<idActor *>( target ), muzzle, &blocker );
+	idVec3		  impact  = vec3_origin;
+	const bool clear = enemy.fl.visible && HasRifleShot( *static_cast<idActor *>( target ), muzzle, &blocker, &impact );
 	jk2::squad_t *group	  = jk2::CombatSquad( *this );
-	if ( clear && group ) {
-		group->lastClearShot = gameLocal.time;
-	} else if ( !clear && group ) {
+	if ( clear ) {
+		spawnArgs.SetInt( "clearShotEnemy", gameLocal.GetSpawnId( target ) );
+		spawnArgs.SetVector( "clearShotPosition", target->GetPhysics( )->GetOrigin( ) );
+		if ( group ) {
+			group->lastClearShot = gameLocal.time;
+		}
+	} else if ( group && enemy.fl.visible ) {
 		const int				 now	 = gameLocal.time;
 		const int				 until	 = Max( spawnArgs.GetInt( "roamTime" ), spawnArgs.GetInt( "stick" ) );
 		const bool				 buddy	 = blocker && group->members.FindIndex( gameLocal.GetSpawnId( blocker ) ) >= 0;
@@ -97,7 +102,49 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 			spawnArgs.Delete( "duck" );
 		}
 	}
-	return clear;
+	if ( clear || !group ||
+		 ( blocker && blocker->IsType( idActor::Type ) && static_cast<idActor *>( blocker )->team == team ) ) {
+		return clear;
+	}
+	return RequestCoverFire( *group, muzzle, attackName, impact );
+}
+
+// ST_CheckFireState permits a stationary trooper to cover a moving squadmate.
+bool jkxStormtrooper::RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, const char *attackName,
+										idVec3 impact ) {
+	const int state		 = spawnArgs.GetInt( "squadState" );
+	const int retreat	 = static_cast<int>( jk2::squadState_t::RETREAT );
+	const int transition = static_cast<int>( jk2::squadState_t::TRANSITION );
+	const int scout		 = static_cast<int>( jk2::squadState_t::SCOUT );
+	const int lastSeen	 = Max( enemy.lastVisibleTime, spawnArgs.GetInt( "enemyInPVSTime" ) );
+	if ( state == retreat || state == transition || state == scout || physicsObj.GetLinearVelocity( ) != vec3_origin ||
+		 !( group.stateCounts[ retreat ] || group.stateCounts[ transition ] || group.stateCounts[ scout ] ) ||
+		 spawnArgs.GetInt( "clearShotEnemy" ) != gameLocal.GetSpawnId( enemy.ent.GetEntity( ) ) ||
+		 !jk2::CoverFireRecent( gameLocal.time, lastSeen, group.lastSeen ) ||
+		 jk2::RandomInteger( gameLocal.random, 11 ) ) {
+		return false;
+	}
+	const idVec3 point = spawnArgs.GetVector( "clearShotPosition" );
+	if ( !enemy.fl.visible ) {
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, muzzle, muzzle + viewAxis[ 0 ] * 8192.0f, MASK_SHOT_BOUNDINGBOX, this );
+		idEntity *hit = gameLocal.GetTraceEntity( trace );
+		if ( hit && hit->IsType( idActor::Type ) && static_cast<idActor *>( hit )->team == team ) {
+			return false;
+		}
+		impact = trace.endpos;
+	}
+	const int age = gameLocal.time - Min( lastSeen, group.lastSeen );
+	if ( !jk2::CoverFireImpact( jkxWeaponFire::FromAttack( attackName ),
+								spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) ), age,
+								( impact - muzzle ).LengthSqr( ), ( impact - point ).LengthSqr( ) ) ) {
+		return false;
+	}
+	spawnArgs.SetVector( "coverFirePoint", point );
+	spawnArgs.SetInt( "coverFireSightTime", gameLocal.time - age );
+	spawnArgs.SetInt( "coverFireEnemy", gameLocal.GetSpawnId( enemy.ent.GetEntity( ) ) );
+	TurnToward( point );
+	return true;
 }
 
 static int TrooperDelay( int minimum, int maximum ) {
@@ -435,6 +482,15 @@ void jkxStormtrooper::CommandSquad( jk2::squad_t &group ) {
 	if ( enemy.fl.visible ) {
 		group.lastSeen	   = gameLocal.time;
 		group.lastPosition = enemy.lastKnownPosition;
+		spawnArgs.Delete( "enemyInPVSTime" );
+	} else {
+		// NPC_BSST_Attack refreshes personal sight time in PVS. The group still
+		// needs actual sight, and the last clear firing point stays where it was.
+		const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+		if ( gameLocal.pvs.InCurrentPVS( pvs, enemy.ent->GetPVSAreas( ), enemy.ent->GetNumPVSAreas( ) ) ) {
+			spawnArgs.SetInt( "enemyInPVSTime", gameLocal.time );
+		}
+		gameLocal.pvs.FreeCurrentPVS( pvs );
 	}
 	if ( DebugActions( ) && gameLocal.time >= spawnArgs.GetInt( "squadReportTime" ) ) {
 		idEntityPtr<idEntity> commander;
