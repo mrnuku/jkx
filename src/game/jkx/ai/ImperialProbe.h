@@ -8,6 +8,8 @@ public:
 
 	void Spawn( );
 	void ThinkNPC( ) override;
+	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *definition, float scale,
+				 int location ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 
 protected:
@@ -16,6 +18,10 @@ protected:
 	void OnDeath( ) override;
 
 private:
+	bool dempPrimary = false;
+	bool dempPulse	 = false;
+	void Drift( );
+	void UpdateMotor( bool moving );
 	bool UsesProbeBehavior( ) const;
 	void Chatter( bool engaged );
 	void Hunt( idActor &target, bool visible, idVec3 &velocity, int skill );

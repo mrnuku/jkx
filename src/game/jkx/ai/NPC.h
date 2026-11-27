@@ -46,6 +46,7 @@ protected:
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
+	void UpdateDroidShock( );
 	static jk2::painSource_t ClassifyPainSource( const char *damageDef );
 	void ActivatePainBehavior( idEntity *attacker ) override;
 	void UpdateFleeOrder( );

@@ -21,4 +21,8 @@ inline bool ProbeCanStrafe( float fraction ) {
 inline bool ProbeAdvances( float horizontalDistanceSquared ) {
 	return static_cast<int>( horizontalDistanceSquared ) > 128 * 128;
 }
+
+inline bool ProbeDrops( int health, bool primary, bool pulse, float groundFraction ) {
+	return primary || ( ( pulse || health < 30 ) && groundFraction == 1.0f );
+}
 }

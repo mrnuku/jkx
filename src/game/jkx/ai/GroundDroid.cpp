@@ -77,25 +77,7 @@ float jkxGroundDroid::GroundSpeed( bool running ) const {
 }
 
 void jkxGroundDroid::Think( ) {
-	if ( spawnArgs.FindKey( "shockedUntil" ) ) {
-		const int		  remaining = spawnArgs.GetInt( "shockedUntil" ) - gameLocal.time;
-		const idMaterial *overlay	= NULL;
-		if ( remaining <= 0 ) {
-			spawnArgs.Delete( "shockedUntil" );
-		} else if ( gameLocal.random.RandomFloat( ) > 0.4f ) {
-			const char *material = gameLocal.random.RandomInt( 2 ) ? "jk2/electric" : "jk2/fullbodyelectric2";
-			overlay				 = declManager->FindMaterial( material );
-			if ( gameLocal.random.RandomFloat( ) > 0.9f ) {
-				StartSound( "snd_shocked", SND_CHANNEL_ANY, 0, false, NULL );
-			}
-		}
-		const float deadline = MS2SEC( spawnArgs.GetInt( "shockedUntil" ) );
-		if ( renderEntity.overlayShader != overlay || renderEntity.shaderParms[ 11 ] != deadline ) {
-			renderEntity.overlayShader	   = overlay;
-			renderEntity.shaderParms[ 11 ] = deadline;
-			UpdateVisuals( );
-		}
-	}
+	UpdateDroidShock( );
 	if ( health > 0 && spawnArgs.FindKey( "remoteForward" ) ) {
 		const float forward = spawnArgs.GetFloat( "remoteForward" );
 		const bool	running = spawnArgs.GetBool( "remoteRunning" );

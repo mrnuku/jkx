@@ -1052,7 +1052,10 @@ int main( ) {
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, true, false, false ) == 20 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, true, false ) == 10;
-	return jk2::ProbeCombatHeight( 4, 8 ) == 4 && jk2::ProbeCombatHeight( 4, 9 ) == 6.5f &&
+	return jk2::ProbeDrops( 30, true, false, 0.5f ) && !jk2::ProbeDrops( 30, false, true, 0.5f ) &&
+				   jk2::ProbeDrops( 30, false, true, 1.0f ) && !jk2::ProbeDrops( 30, false, false, 1.0f ) &&
+				   jk2::ProbeDrops( 29, false, false, 1.0f ) && !jk2::ProbeDrops( 29, false, false, 0.999f ) &&
+				   jk2::ProbeCombatHeight( 4, 8 ) == 4 && jk2::ProbeCombatHeight( 4, 9 ) == 6.5f &&
 				   jk2::ProbeCombatHeight( 4, -24 ) == -6 && jk2::ProbeDecay( 1 ) == 0 &&
 				   !jk2::ProbeCanStrafe( 0.9f ) && jk2::ProbeCanStrafe( 0.91f ) && !jk2::ProbeAdvances( 16384.75f ) &&
 				   jk2::ProbeAdvances( 16385 ) && CheckSquadPointChoices( ) && CheckTrooperSight( ) &&
