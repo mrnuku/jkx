@@ -24,6 +24,20 @@ static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_le
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
 void jkxNPC::Spawn( ) {
+	// Actors can be visible before their first AI or cinematic command. Seed the
+	// split channels so those commands can replace either half independently.
+	const idDeclModelDef *model = animator.ModelDef( );
+	const int			  idle	= animator.GetAnim( "idle" );
+	if ( model && idle && !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ) {
+		const frameBlend_t firstFrame = { 0, 0, 0, 1.0f, 0 };
+		const int		   channels[] = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
+		for ( int channel : channels ) {
+			if ( model->NumJointsOnChannel( channel ) && !animator.CurrentAnim( channel )->AnimNum( ) ) {
+				animator.SetFrame( channel, idle, firstFrame );
+			}
+		}
+		animator.CreateFrame( gameLocal.time, true );
+	}
 	SetNoClipOrder( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_noclip" ) );
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_remove" ) ) {
 		PostEventMS( &AI_CheckRemoval, 0 );
