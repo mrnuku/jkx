@@ -163,6 +163,7 @@ def main() -> None:
     parser.add_argument("--noclip-order", action="store_true", help="move Jan through a solid floor and restore grounded movement")
     parser.add_argument("--sleep-order", action="store_true", help="exercise default sleep with a running footstep and an authored wake callback")
     parser.add_argument("--cinematic-order", action="store_true", help="check scripted movement, facing and fire independently of the camera")
+    parser.add_argument("--jump-order", action="store_true", help="check crouch, ballistic travel, landing and script completion")
     parser.add_argument("--forced-march", action="store_true", help="hold and release a trooper's navigation order with Kyle's aim")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
@@ -449,6 +450,24 @@ def main() -> None:
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
             "waitMsec 4000", "testMission escort",
         ]
+    if args.jump_order:
+        label = "kejim-scripted-jump"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 150 -1796 8 0", 'spawn stormtrooper name jumper origin "476 -1796 -62" angle 180',
+            'spawn func_static name marker navgoal_name ledge solid 0 origin "300 -1796 -64"',
+            "waitMsec 500", "testMission jumper",
+            """script '$jumper.jkxSetActor("SET_BEHAVIOR_STATE", 8)'""",
+            """script '$jumper.jkxStartNavGoal("ledge")'""",
+            *["waitMsec 100; testMission jumper" for _ in range(28)],
+            """script 'sys.println("JUMP_END " + $jumper.jkxNavGoalStatus("ledge"))'""",
+            """script '$jumper.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""",
+            'spawn func_static name secondmarker navgoal_name return_mark navgoal_radius 20 solid 0 origin "476 -1796 -64"',
+            """script '$jumper.jkxStartNavGoal("return_mark")'""", "waitMsec 100",
+            """script '$jumper.jkxSetActor("SET_BEHAVIOR_STATE", 8)'""", "waitMsec 3000",
+            """script 'sys.println("JUMP_RETURN " + $jumper.jkxNavGoalStatus("return_mark"))'""",
+        ]
     if args.forced_march:
         label = "kejim-forced-march"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -545,6 +564,17 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.jump_order:
+        positions = [tuple(map(float, pos.split())) for pos in re.findall(
+            r"testMission: name=jumper health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
+        clips = re.findall(r"testMissionAnim: name=jumper [^\n]*legsClip=(\S+)", log)
+        if (len(positions) < 20 or "JUMP_END 1" not in log or "JUMP_RETURN 1" not in log
+                or max(p[2] for p in positions) - positions[0][2] < 85
+                or abs(positions[-1][0] - 300) > 20 or abs(positions[-1][2] - positions[0][2]) > 4
+                or not all(clip in clips for clip in ("BOTH_CROUCH1", "BOTH_INAIR1", "BOTH_LAND1"))):
+            raise RuntimeError(f"Jump order failed: {positions}, {clips}")
+        print(f"Scripted jump reached Z {max(p[2] for p in positions):.1f} from {positions[0]}, landed at {positions[-1]} and completed.")
+        return
     if args.forced_march:
         positions = [tuple(map(float, pos.split())) for pos in re.findall(
             r"testMission: name=captive health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
