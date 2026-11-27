@@ -285,6 +285,7 @@ def main() -> None:
     parser.add_argument("--gonk", action="store_true", help="follow the authored Gonk patrol across a reload")
     parser.add_argument("--gonk-death", action="store_true", help="capture the retail medium explosion at the Gonk spawn")
     parser.add_argument("--gonk-callbacks", action="store_true", help="exercise Gonk use and pain script dispatch")
+    parser.add_argument("--mouse-base", action="store_true", help="drive and replace the mission mouse using the Base terminal")
     parser.add_argument("--mouse", action="store_true", help="qualify the Kejim Post mouse droid")
     parser.add_argument("--gonk-control", action="store_true", help="drive a Gonk through the retail view-entity script event")
     parser.add_argument("--gonk-contact", action="store_true", help="check skill reserves, dropped weapons and saber contact on Gonk")
@@ -1207,6 +1208,20 @@ def main() -> None:
                                  f"""script '$scout.jkxSetActor("SET_LOOK_FOR_ENEMIES", {patrol})'""",
                                  "waitMsec 100", f"echo GONK_BEGIN_{order}_{patrol}", "testMission scout",
                                  "waitMsec 500", "testMission scout", "echo GONK_END"])
+    if args.mouse_base:
+        label = "kejim-base-mouse"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        sample = """script '$player1.jkxAffect("mouse", "sampleBaseMouse", "mouse fixture")'"""
+        commands = ["developer 1", "devmap jk2/kejim_base", "god", "waitMsec 9000",
+                    "testMission call loadMouseProbe script/test_base_mouse.script", "listEntities *mouse*",
+                    "setviewpos -4180 -1660 -111 180", "waitMsec 300", "testMission player1",
+                    sample, "waitMsec 100", "openq4_testInput 180 use", "waitMsec 1000",
+                    "openq4_testInput 400 forward 127", "waitMsec 450", sample, "waitMsec 100",
+                    "testMission player1", "openq4_testInput 150 up 127", "waitMsec 800",
+                    """script '$player1.jkxKill("mouse", "base mouse test")'""", "waitMsec 1800",
+                    "listEntities *mouse*", sample, "waitMsec 100",
+                    "openq4_testInput 200 use", "waitMsec 1000", "openq4_testInput 300 forward 127",
+                    "waitMsec 350", sample, "waitMsec 100", "getviewpos"]
     if args.mouse:
         label = "kejim-mouse"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1325,6 +1340,17 @@ def main() -> None:
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
     with ExitStack() as cleanup:
+        if args.mouse_base:
+            overlay = profile / "jkx/script/test_base_mouse.script"
+            with overlay.open("x", encoding="ascii") as output:
+                cleanup.callback(overlay.unlink)
+                output.write("""
+void loadMouseProbe() {}
+void sampleBaseMouse(entity actor) {
+    sys.println("BASE_MOUSE " + actor.getName() + " pos=" + actor.getOrigin() + " walk="
+                + actor.getFloatKey("script_walk_speed") + " run=" + actor.getFloatKey("script_run_speed"));
+}
+""")
         if args.mouse:
             overlay = profile / "jkx/script/test_mouse_spawner.script"
             with overlay.open("x", encoding="ascii") as output:
@@ -1399,6 +1425,17 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.mouse_base:
+        rows = re.findall(r"^BASE_MOUSE (\S+) pos=(.*?) walk=(\d+) run=(\d+)", log, re.M)
+        print("Base mouse samples:", rows)
+        if len(rows) != 4:
+            raise RuntimeError("Missing authored mouse sample")
+        coords = [tuple(map(float, re.findall(r"-?\d+(?:\.\d+)?", row[1]))) for row in rows]
+        if (rows[0][0] != rows[1][0] or rows[2][0] != rows[3][0] or rows[0][0] == rows[2][0]
+                or any(row[2:] != ("180", "300") for row in rows)
+                or min(math.dist(*coords[:2]), math.dist(*coords[2:])) < 5):
+            raise RuntimeError("Base mouse did not drive or respawn through its authored scripts")
+        return
     if args.mouse:
         for goal in ("mouse_secret1", "mouse_secret2"):
             if not re.search(r"NPC_NAV_REACHED actor=jkxMouseDroid_\w+ goal=" + goal, log):
