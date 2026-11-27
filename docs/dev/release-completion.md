@@ -12804,3 +12804,5 @@ state and older implementation boundaries do not override the current roadmap.
 - Kejim ceiling guns now fire along their turning barrels. DEMP2 interrupts them and deals sixfold damage. Destroying one produces its Outcast explosion and can damage nearby objects. Start a fresh JKX mission when updating from the previous save layout.
 
 - NPC navigation on converted maps now accounts for solid curved surfaces, including the rounded Kejim Post doorway where stormtroopers could get stuck. Rebuild navigation for previously converted maps to pick up the change.
+
+- Jan can follow Kyle around the shuttle crates on Kejim Post while keeping her eyes on Kyle or an enemy.
