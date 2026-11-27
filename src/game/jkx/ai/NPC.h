@@ -95,6 +95,10 @@ protected:
 	static idEntity *PlayerOpponent( const idPlayer &player );
 	idEntity *HostileEnemy( idEntity *candidate, bool actorsOnly = false ) const;
 	float RangedWeaponDistance( ) const;
+	bool CheckPlayerTeamStealth( );
+	bool CheckEnemyStealth( idActor &target );
+	bool NoticeEnemy( idActor &target, int delay );
+	static int DecisionDelay( int minimum, int maximum );
 	idEntity *NearestVisibleEnemy( bool actorsOnly = false );
 	idEntity *LeaderOpponent( bool actorsOnly = false ) const;
 	idEntity *AlertOpponent( bool following );

@@ -1214,10 +1214,30 @@ def main() -> None:
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = ["developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 4000",
                     "ai_debugActions *", "setviewpos -56 3008 -494 180", "waitMsec 800",
-                    "setviewpos -1024 2624 -661 90", "waitMsec 7000", "testMission q3_mover_208",
+                    "testMission q3_mover_208", "setviewpos -1024 2624 -661 90", "waitMsec 5400", "testMission q3_mover_208",
+                    "waitMsec 6500", "testMission q3_mover_208",
                     "listEntities *spawner*actor*", "testMission q3_combat_actor_spawner_399_actor",
                     "testMission q3_combat_actor_spawner_600_actor", "testMission q3_combat_actor_spawner_601_actor",
-                    "setviewpos -1004 2650 -646 80", "waitMsec 450", 'screenshot "screenshots/probe-radar.png"']
+                    "setviewpos -908 2404 -630 180", "openq4_testInput 450 forward 127 up 127", "waitMsec 500",
+                    "openq4_testInput 240 aimEye q3_combat_actor_spawner_601_actor attack", "waitMsec 1200",
+                    "testMission player1", "openq4_testInput 400 aimEye q3_combat_actor_spawner_601_actor",
+                    "waitMsec 400", 'screenshot "screenshots/probe-radar.png"']
+        commands.extend(["g_skill 0", "waitMsec 3500",
+                         "g_skill 2", "waitMsec 3500", "g_skill 1",
+                         "notarget", "setviewpos 2700 -1190 -556 21 27 0",
+                         'spawn probe name low origin "2750 -1120 -613" look_for_enemies 0',
+                         "ai_debugActions low", "openq4_testInput 250 aimEye low", "waitMsec 250",
+                         'screenshot "screenshots/probe-hover.png"', "damage low 1 demp2_pulse_damage", "testMission low",
+                         "damage low 1 demp2_damage", "waitMsec 1800", "testMission low",
+                         'spawn probe name high origin "2750 -1120 -410" look_for_enemies 0',
+                         "ai_debugActions high", "waitMsec 100", "damage high 1 demp2_pulse_damage", "testMission high",
+                         "saveGame ProbeImpactFixture", "waitMsec 180", "loadGame ProbeImpactFixture", "waitMsec 50",
+                         "ai_debugActions high", "listSpawnArgs high", "testMission high", "waitMsec 4500", "testMission high"])
+        commands.extend(["setviewpos -400 2600 -236 180", "trigger q3_combat_actor_spawner_1534",
+                         "waitMsec 9000", "setviewpos 16 2100 -216 270", "testMission q3_combat_actor_spawner_1534_actor",
+                         "openq4_testInput 250 aimEye q3_combat_actor_spawner_1534_actor", "waitMsec 250",
+                         'screenshot "screenshots/probe-patrol.png"', "ai_debugActions q3_combat_actor_spawner_1534_actor",
+                         "notarget", "waitMsec 10000", "testMission q3_combat_actor_spawner_1534_actor"])
     if args.mouse_base:
         label = "kejim-base-mouse"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1444,7 +1464,25 @@ void startRaisedJump() {
                 raise RuntimeError(f"Radar source {source} failed to spawn")
         if "PROBE_STRAFE actor=q3_combat_actor_spawner_" not in log:
             raise RuntimeError("No radar probe attempted a strafe")
-        print("Radar probes spawned and entered combat")
+        lift = re.findall(r"testMission: name=q3_mover_208 .*?origin=\(([^)]+)\)", log)
+        if len(lift) != 3 or lift[0] != lift[2] or lift[0] == lift[1]:
+            raise RuntimeError(f"Probe lift failed its up/down sequence: {lift}")
+        for skill in range(3):
+            if not re.search(rf"PROBE_SHOT actor=q3_combat_actor_spawner_(399|600|601)_actor skill={skill} target=player1", log):
+                raise RuntimeError(f"Radar probe did not fire at skill {skill}")
+        for expected in ("actor=low health=175 primary=0 pulse=1", "actor=low health=100 primary=1 pulse=0",
+                         "actor=high health=175 primary=0 pulse=1 ground=1.000 drop=1", 'shockedUntil',
+                         "testMission: missing=low", "testMission: missing=high"):
+            if expected not in log:
+                raise RuntimeError(f"Missing probe impact or restoration evidence: {expected}")
+        for actor in ("low", "high"):
+            if log.count("PROBE_DEATH actor=" + actor + "\n") != 1:
+                raise RuntimeError(f"Unexpected death count for {actor}")
+        if "goal=q3_navgoal_1535" not in log or "NPC_NAV_REACHED actor=q3_combat_actor_spawner_1534_actor goal=probe_patrol2" not in log:
+            raise RuntimeError("The authored two-leg probe patrol failed")
+        if "missing 'run' animation on 'q3_combat_actor_spawner_1534_actor'" in log:
+            raise RuntimeError("The probe patrol is missing its flight cycle")
+        print("Radar combat, lift, both patrol legs, low and high DEMP2, and restored death passed")
         return
     if args.mouse_base:
         rows = re.findall(r"^BASE_MOUSE (\S+) pos=(.*?) walk=(\d+) run=(\d+)", log, re.M)

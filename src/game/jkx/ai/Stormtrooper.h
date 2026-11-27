@@ -27,9 +27,6 @@ private:
 	void UpdateInvestigation( );
 	void UpdatePatrolLook( );
 	bool CanLookAround( ) const;
-	bool CheckPlayerTeamStealth( );
-	bool CheckEnemyStealth( idActor &target );
-	bool NoticeEnemy( idActor &target, int delay );
 	bool InvestigationDestination( const idVec3 &position, idVec3 &goal );
 	void InvestigateEvent( const idVec3 &position, int level );
 };
