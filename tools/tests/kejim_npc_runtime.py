@@ -224,6 +224,7 @@ def main() -> None:
                         help="check scripted jumps on level ground or over a raised platform with midair reload")
     parser.add_argument("--forced-march", action="store_true", help="hold and release a trooper's navigation order with Kyle's aim")
     parser.add_argument("--follow-target", action="store_true", help="test Jan releasing a living opponent marked notarget")
+    parser.add_argument("--escort-alert", action="store_true", help="compare default and follower memory of friendly blaster alerts")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--escort-attack", action="store_true", help="compare follower movement during torso and leg attack clips")
     parser.add_argument("--escort-backup", action="store_true", help="check Jan backing away from a stationary nearby leader")
@@ -508,6 +509,20 @@ def main() -> None:
         ]
         for _ in range(8):
             commands += ["waitMsec 1200", "testMission scout"]
+    if args.escort_alert:
+        label = "kejim-escort-alert"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+                    "setviewpos 335 -1796 8 0", "give all", "testWeaponScope weapon_e11", "ai_debugActions *"]
+        for name, x, state in (("guard", 160, 1), ("escort", 250, 2)):
+            commands += [f'spawn jan name {name} origin "{x} -1796 -62" angle 0 health 5000 ignoreEnemies 0 lastAlertID -99',
+                         f"""script '${name}.setNeverDormant(1)'""",
+                         f"""script '${name}.jkxSetActor("SET_BEHAVIOR_STATE", {state})'"""]
+        commands += ["waitMsec 600", """script '$guard.jkxSetActor("SET_LEADER", 0)'""", """script '$escort.setNamedLeader("kyle")'""",
+                     "waitMsec 1200", "openq4_testInput 1600 attack", "waitMsec 1900"]
+        for name in ("guard", "escort"):
+            commands.append(f"""script 'sys.println("ALERT_MEMORY_{name} " + ${name}.getKey("lastAlertID"))'""")
+            commands.append(f"testMission {name}")
     if args.turret_target:
         label = "kejim-turret-target"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1431,6 +1446,17 @@ void startRaisedJump() {
                 raise RuntimeError(f"Follower did not hold then resume E-11 fire at {name}")
             print(f"{name}: target Z {height:.1f}, {seen.index('1')} decisions until visible, "
                   f"{after.count('FOLLOW_SHOT ')} subsequent shots")
+        return
+    if args.escort_alert:
+        emitted = set(re.findall(r"NPC_ALERT t=\d+ owner=player1 id=(\d+) ", log))
+        inspected = re.findall(r"NPC_ALERT_CHECK actor=guard following=0 id=(\d+) owner=player1", log)
+        follower = re.search(r"^ALERT_MEMORY_escort (\d+)", log, re.MULTILINE)
+        living = re.findall(r"testMission: name=(guard|escort) health=[1-9]\d* ", log)
+        if (living != ["guard", "escort"] or not any(inspected.count(i) > 1 for i in emitted) or not follower
+                or follower[1] not in emitted or "\nALERT_MEMORY_guard -99" not in log):
+            observed = re.findall(r"ALERT_MEMORY_\w+ -?\d+", log)
+            raise RuntimeError(f"Friendly alert memory: {observed}")
+        print(f"Jan stored friendly alert {follower[1]} only under follow-leader behavior.")
         return
     if args.escort_shot:
         _, _, phases = log.partition("\nOPEN_LANE")

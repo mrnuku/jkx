@@ -1371,9 +1371,17 @@ idEntity *jkxNPC::AlertOpponent( bool following ) {
 		 ( !following && event->id == spawnArgs.GetInt( "lastAlertID", "-1" ) ) ) {
 		return NULL;
 	}
-	spawnArgs.SetInt( "lastAlertID", event->id );
+	// NPC_BSDefault checks the previous alert. Only NPC_BSFollowLeader
+	// records the selected alert here, even when its owner is friendly.
+	if ( following ) {
+		spawnArgs.SetInt( "lastAlertID", event->id );
+	}
 	idEntityPtr<idEntity> owner;
 	owner.SetSpawnId( event->ownerSpawnId );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "NPC_ALERT_CHECK actor=%s following=%d id=%d owner=%s\n", GetName( ), int( following ),
+						  event->id, owner ? owner->GetName( ) : "none" );
+	}
 	return HostileEnemy( owner.GetEntity( ), true );
 }
 
