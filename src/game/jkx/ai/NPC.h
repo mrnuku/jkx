@@ -13,6 +13,7 @@ public:
 	void Spawn( );
 	void Think( ) final;
 
+
 protected:
 	virtual void ThinkNPC( );
 	virtual bool UsesDefaultSleep( ) const;
@@ -75,6 +76,9 @@ private:
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
 	stateResult_t State_Torso_Surrender( const stateParms_t &parms );
+	bool EquipBlaster( );
+	bool CanRecoverWeapon( ) const;
+	void TouchDroppedWeapons( );
 	bool marchHeld = false;
 	bool CanMove( ) const override;
 	stateResult_t State_Legs_MarchHold( const stateParms_t &parms );

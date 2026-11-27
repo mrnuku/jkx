@@ -2598,6 +2598,9 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 			args.Set( "origin", physicsObj.GetAbsBounds().GetCenter().ToString() );
 			// Let items know that they are of the dropped variety
 			args.Set( "dropped", "1" );
+			if ( gameLocal.world && !idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
+				args.SetInt( "npcDropTime", gameLocal.time );
+			}
 			if (gameLocal.SpawnEntityDef( args, &tEnt )) {
 				if ( tEnt && tEnt->GetPhysics()) { //tEnt *should* be valid, but hey...
 					// magic/arbitrary number to give it some spin.  Some constants used to ensure guns rarely fall standing up

@@ -79,7 +79,11 @@ public:
 	rvClientEntityPtr<rvClientEffect>	effectIdle;
 	bool					simpleItem;
 	float					simpleItemScale;
-	bool					pickedUp;
+	bool								pickedUp;
+
+	bool CanPickUp( ) const {
+		return canPickUp && !IsHidden( );
+	}
 	const idDeclSkin*		pickupSkin;
 	void					Event_DropToFloor	( void );
 protected:
