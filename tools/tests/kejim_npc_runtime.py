@@ -211,6 +211,7 @@ def main() -> None:
     parser.add_argument("--forced-march", action="store_true", help="hold and release a trooper's navigation order with Kyle's aim")
     parser.add_argument("--follow-target", action="store_true", help="test Jan releasing a living opponent marked notarget")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
+    parser.add_argument("--escort-attack", action="store_true", help="compare follower movement during torso and leg attack clips")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
@@ -822,6 +823,20 @@ def main() -> None:
             """script 'sys.println("UNARMED_TRACKING " + ($escort.getEnemy() == $second_guard))'""",
             """script 'sys.println("UNARMED_FACING " + (sys.angToForward($escort.getAngles()) * sys.vecNormalize($player1.getOrigin() - $escort.getOrigin())))'""",
         ]
+    if args.escort_attack:
+        label = "kejim-follow-attack"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters"]
+        # The retail _humanoid table has no BOTH_ATTACK1 entry.
+        cases = [(1, "ranged_attack"), (2, "ranged_attack"), (2, "BOTH_ATTACK2"), (2, "BOTH_ATTACK3"),
+                 (2, "BOTH_MELEE1"), (2, "BOTH_MELEE2")]
+        for channel, clip in cases:
+            commands.extend(["setviewpos 150 -1796 8 0", 'spawn jan name escort model jan_armed_model origin "476 -1796 -62" angle 180',
+                             "waitMsec 600"])
+            commands.extend([f"""script '$escort.playAnim({channel}, "{clip}")'""",
+                             "testMission escort", "waitMsec 160", "testMission escort",
+                             """script '$escort.playAnim(2, "run")'""", "waitMsec 160", "testMission escort",
+                             """script '$escort.remove()'""", "waitMsec 200"])
     if args.escort:
         label = "kejim-follow-leader"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1255,6 +1270,22 @@ void startRaisedJump() {
             if not facing or float(facing[1]) < 0.85:
                 raise RuntimeError(f"Follower facing or retained target failed at {marker}. See {label}.log")
         print(f"Jan cleared the living target, retained {deadline[1]} ms on her enemy check, and fired after reacquiring it.")
+        return
+    if args.escort_attack:
+        samples = re.findall(r"testMission: name=escort .*? origin=\(([^)]+)\)", log)
+        positions = [tuple(map(float, point.split())) for point in samples]
+        poses = re.findall(r"testMissionAnim: name=escort .*? legsClip=(\S+) torsoClip=(\S+)", log)
+        if len(positions) != 3 * len(cases) or len(poses) != len(positions):
+            raise RuntimeError("Incomplete escort attack trace")
+        for case, (channel, clip) in enumerate(cases):
+            i = 3 * case
+            during = math.dist(positions[i], positions[i + 1])
+            after = math.dist(positions[i + 1], positions[i + 2])
+            slot = 0 if channel == 2 else 1
+            if (any(pose[slot] != clip for pose in poses[i:i + 2]) or poses[i + 2][0] != "run"
+                    or (during > 1 if channel == 2 else during < 10) or after < 10):
+                raise RuntimeError(f"{clip} channel {channel}: {poses[i:i + 3]}, distances {during}, {after}")
+            print(f"{clip} channel {channel}: {during:.1f} units during attack, {after:.1f} after leg release")
         return
     if args.escort:
         origins = [tuple(map(float, xyz.split())) for xyz in re.findall(
