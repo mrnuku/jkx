@@ -235,6 +235,7 @@ def main() -> None:
     parser.add_argument("--default-fire-lane", nargs="?", const="jan", choices=("jan", "stormtrooper"),
                         help="check friendly obstruction, breakable cover and fire into saber duels")
     parser.add_argument("--advance-fight", action="store_true", help="check stationary capture fire with a friendly in the lane")
+    parser.add_argument("--advance-hold-fire", action="store_true", help="check default NPC acquisition while ordered to withhold fire")
     parser.add_argument("--capture-goal", action="store_true", help="set a retail capture target and reload the actor")
     parser.add_argument("--flee-order", action="store_true", help="exercise armed waypoint escape and reverse-course movement")
     parser.add_argument("--flee-waypoints", action="store_true", help="disarm a guard with clear waypoint exits and no combat points")
@@ -631,17 +632,29 @@ def main() -> None:
             """script 'sys.println("DUEL_TARGETS " + ($defender.getEnemy() == $partner) + " " + ($shooter.getEnemy() == $defender))'""",
             """script '$partner.setKey("saber_equipped", "0")'""", "echo DUEL_ENDED", "waitMsec 3500",
         ]
-    if args.advance_fight:
-        label = "kejim-advance-fight"
+    if args.advance_fight or args.advance_hold_fire:
+        label = "kejim-advance-hold-fire" if args.advance_hold_fire else "kejim-advance-fight"
         config = profile / "jkx/configs" / (label + ".cfg")
+        spawn_class = "spawnclass jkxNPC " if args.advance_hold_fire else ""
+        friendly = 'spawn stormtrooper name ally origin "429 -1796 -62" angle 180 behavior bs_wait'
         commands = [
             "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
             "setviewpos 150 -1796 8 0", "ai_debugActions *",
-            'spawn stormtrooper name guard origin "476 -1796 -62" angle 180 behavior bs_wait',
-            'spawn stormtrooper name ally origin "429 -1796 -62" angle 180 behavior bs_wait',
+            f'spawn stormtrooper {spawn_class}name guard origin "476 -1796 -62" angle 180 behavior bs_wait',
             "waitMsec 1000", "call CAPTURE setActorCaptureGoal guard imp_go1",
             """script '$guard.jkxSetActor("SET_BEHAVIOR_STATE", 12)'""",
-            "notarget", """script 'sys.println("ADVANCE_ENEMY " + $guard.setNamedEnemy("kyle"))'""", "testMission guard",
+        ]
+        if args.advance_hold_fire:
+            commands += [
+                """script '$guard.jkxSetActor("SET_DONTFIRE", 1)'""", "notarget", "waitMsec 1100",
+                """script 'sys.println("ADVANCE_ENEMY " + ($guard.getEnemy() == $player1))'""",
+                friendly, "waitMsec 500", """script '$guard.jkxSetActor("SET_DONTFIRE", 0)'""",
+            ]
+        else:
+            commands += [friendly, "waitMsec 500",
+                         "notarget", """script 'sys.println("ADVANCE_ENEMY " + $guard.setNamedEnemy("kyle"))'"""]
+        commands += [
+            "testMission guard",
             "echo BLOCKED_LANE", "waitMsec 2500", "testMission guard",
             """script 'sys.println("ORDER_PENDING " + $guard.getFloatKey("advanceFightPending"))'""",
             "echo CLEAR_LANE", """script '$ally.remove()'""", "waitMsec 4000", "testMission guard",
@@ -1033,13 +1046,14 @@ void startRaisedJump() {
             raise RuntimeError(f"Infantry fire during and after a saber duel: {counts[4:]}")
         print(f"{shooter} shots {counts}, ally/panel/glass/enemy health {health}")
         return
-    if args.advance_fight:
+    if args.advance_fight or args.advance_hold_fire:
         positions = [tuple(map(float, p.split())) for p in re.findall(
             r"testMission: name=guard health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
         blocked = log.partition("\nBLOCKED_LANE")[2]
         blocked, _, clear = blocked.partition("\nCLEAR_LANE")
         shot = "WEAPON_SHOT actor=guard "
         if ("CAPTURE: 1" not in log or "ADVANCE_ENEMY 1" not in log or "ORDER_PENDING 0" not in blocked or shot in blocked
+                or (args.advance_hold_fire and shot in log.partition("\nBLOCKED_LANE")[0])
                 or shot not in clear or len(positions) != 3 or math.dist(positions[0], positions[-1]) > 3):
             raise RuntimeError(f"Advance fight: {positions}, blocked shots {blocked.count(shot)}, clear shots {clear.count(shot)}")
         print(f"Advance fight held position, completed its order, withheld fire behind its ally and fired {clear.count(shot)} clear shots.")
