@@ -167,6 +167,7 @@ def main() -> None:
     parser.add_argument("--waypoint-order", choices=("search", "wander"), help="follow retail waypoint links and guard pauses")
     parser.add_argument("--jump-order", action="store_true", help="check crouch, ballistic travel, landing and script completion")
     parser.add_argument("--forced-march", action="store_true", help="hold and release a trooper's navigation order with Kyle's aim")
+    parser.add_argument("--follow-target", action="store_true", help="test Jan releasing a living opponent marked notarget")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
@@ -503,6 +504,29 @@ def main() -> None:
             "waitMsec 350", "openq4_testInput 1450 forward 127", "waitMsec 20200",
             """script 'sys.println("LANDING_REACHED " + $q3_jan_347.jkxNavGoalStatus("leave_lift"))'""",
         ]
+    if args.follow_target:
+        label = "kejim-follow-target"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 315 -1760 8 0", "ai_debugActions escort",
+            'spawn jan name escort origin "230 -1796 -62" angle 0 ignoreEnemies 0 onlyTarget subject model jan_armed_model '
+            'def_attach_e11 jan_e11_held action_rangedAttack 1 action_rangedAttack_anim ranged_attack '
+            'action_rangedAttack_rate 0.8 def_attack_e11 projectile_e11_guard',
+            'spawn stormtrooper name subject source_targetname subject origin "476 -1796 -62" behavior bs_wait health 5000',
+            "waitMsec 500", """script '$escort.setNamedLeader("kyle")'""",
+            """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
+            """script '$escort.setNamedEnemy("subject")'""", "waitMsec 1800",
+            """script 'sys.println("TRACKING " + ($escort.getEnemy() == $subject))'""",
+            """script '$escort.setKey("enemyCheckDebounceTime", "999999")'""",
+            """script '$subject.jkxSetActor("SET_NOTARGET", 1)'""", "waitMsec 300",
+            """script 'sys.println("RELEASED " + (!$escort.getEnemy()))'""",
+            """script 'sys.println("DEADLINE " + ($escort.getFloatKey("enemyCheckDebounceTime") - sys.getTime()*1000))'""",
+            "echo HOLD_FIRE", "waitMsec 1800",
+            """script '$subject.jkxSetActor("SET_NOTARGET", 0)'""",
+            "echo TARGETABLE", "testMission escort", "testMission subject", "waitMsec 4500", "testMission escort",
+            """script 'sys.println("REACQUIRED " + ($escort.getEnemy() == $subject))'""",
+        ]
     if args.escort:
         label = "kejim-follow-leader"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -771,6 +795,15 @@ def main() -> None:
         if len(colors) != 2 or max(colors[0]) != 0 or min(colors[1]) <= 0:
             raise RuntimeError(f"The removal target did not switch its light on: {colors}")
         print("Actor stayed while behind Kyle in his PVS, survived cancellation, then activated target3 and disappeared.")
+        return
+    if args.follow_target:
+        held, _, acquired = log.partition("\nHOLD_FIRE")[2].partition("\nTARGETABLE")
+        deadline = re.search(r"^DEADLINE ([-.\d]+)", log, re.M)
+        shot = "WEAPON_SHOT actor=escort "
+        if (not all(marker in log for marker in ("TRACKING 1", "RELEASED 1", "REACQUIRED 1"))
+                or not deadline or not 600 <= float(deadline[1]) <= 2000 or shot in held or shot not in acquired):
+            raise RuntimeError(f"Follower target loss or reacquisition failed. See {label}.log")
+        print(f"Jan cleared the living target, retained {deadline[1]} ms on her enemy check, and fired after reacquiring it.")
         return
     if args.escort:
         origins = [tuple(map(float, xyz.split())) for xyz in re.findall(

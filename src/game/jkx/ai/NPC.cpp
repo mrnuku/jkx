@@ -375,6 +375,20 @@ void jkxNPC::Think( ) {
 }
 
 void jkxNPC::ThinkNPC( ) {
+	if ( team == AITEAM_MARINE && FollowingLeader( ) && !aifl.scripted && !aifl.dead && !cinematic &&
+		 !gameLocal.inCinematic && !IsFrozenSolid( ) && ( thinkFlags & TH_THINK ) ) {
+		const idEntity *opponent = enemy.ent;
+		if ( opponent && ( opponent->health <= 0 || opponent->fl.notarget ) ) {
+			ClearEnemy( opponent->health <= 0 );
+			if ( spawnArgs.GetInt( "enemyCheckDebounceTime" ) > gameLocal.time + 1000 ) {
+				spawnArgs.SetInt( "enemyCheckDebounceTime",
+								  gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
+			}
+		} else if ( !opponent && gameLocal.time - enemy.checkTime >= 100 ) {
+			CheckForEnemy( true, false );
+		}
+	}
+
 	idAI::Think( );
 }
 
@@ -838,10 +852,12 @@ idActor *jkxNPC::NearestVisibleEnemy( ) {
 	const int		  previous = spawnArgs.GetInt( "lastEnemy", "-1" );
 	const pvsHandle_t pvs	   = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
 	if ( gameLocal.time > spawnArgs.GetInt( "mind_trick_until" ) ) {
-		for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
-			  actor			 = actor->teamNode.Next( ) ) {
-			if ( actor->health <= 0 || actor->fl.notarget || actor->IsHidden( ) || !IsAllowedTarget( actor ) ||
-				 gameLocal.GetSpawnId( actor ) == previous ) {
+		// NPC_PickEnemy visits live entities. The SDK's team list begins at WakeUp,
+		// so it omits visible actors that are still waiting for activation.
+		for ( idEntity *candidate = gameLocal.spawnedEntities.Next( ); candidate;
+			  candidate			  = candidate->spawnNode.Next( ) ) {
+			idActor *actor = HostileActor( candidate );
+			if ( !actor || actor->IsHidden( ) || gameLocal.GetSpawnId( actor ) == previous ) {
 				continue;
 			}
 			const float range = ( actor->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
@@ -878,16 +894,18 @@ idActor *jkxNPC::LeaderOpponent( ) const {
 	return HostileActor( assigned );
 }
 
-idActor *jkxNPC::HostileActor( const idEntity *candidate ) const {
+idActor *jkxNPC::HostileActor( idEntity *candidate ) const {
 	if ( !candidate || candidate == this || candidate->health <= 0 || candidate->fl.notarget ||
 		 !IsAllowedTarget( candidate ) ) {
 		return NULL;
 	}
-	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
-		  actor			 = actor->teamNode.Next( ) ) {
-		if ( actor == candidate ) {
-			return actor;
-		}
+	if ( !candidate->IsType( idActor::Type ) ) {
+		return NULL;
+	}
+	idActor *actor = static_cast<idActor *>( candidate );
+	if ( ( team == AITEAM_MARINE && actor->team == AITEAM_STROGG ) ||
+		 ( team == AITEAM_STROGG && actor->team == AITEAM_MARINE ) ) {
+		return actor;
 	}
 	return NULL;
 }
