@@ -11,6 +11,9 @@ extern const idEventDef AI_WeaponChargeFire( "<weaponChargeFire>", "ssd" );
 extern const idEventDef AI_CombatE11Shot( "<jkxCombatE11Shot>", "sd" );
 extern const idEventDef AI_ScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
 
+// Outcast FRAMETIME between ordinary NPC behavior decisions.
+static const int npcDecisionMsec = 100;
+
 // G_SetEnemy sets initial aim on first acquisition, including for an allied infantry actor.
 void jkxNPC::OnEnemyChange( idEntity *oldEnemy ) {
 	idAI::OnEnemyChange( oldEnemy );
@@ -96,8 +99,9 @@ void jkxNPC::UpdateFollowerAim( ) {
 	spawnArgs.SetAngles( "followAimAngles", aim );
 	spawnArgs.SetInt( "followAimEnemy", targetId );
 	const int previousDeadline = spawnArgs.GetInt( "followAimNext" );
-	const int nextDecision =
-		tracking && previousDeadline + 100 > gameLocal.time ? previousDeadline + 100 : gameLocal.time + 100;
+	const int nextDecision	   = tracking && previousDeadline + npcDecisionMsec > gameLocal.time
+									 ? previousDeadline + npcDecisionMsec
+									 : gameLocal.time + npcDecisionMsec;
 	spawnArgs.SetInt( "followAimNext", nextDecision );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "FOLLOW_AIM_SOURCE actor=%s muzzle=(%s) offset=(%s)\n", GetName( ), muzzle.ToString( 4 ),
@@ -446,7 +450,10 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			}
 			weaponPresentation.Fired( *this, *weaponDefinition, alternate, muzzleOrigin, muzzleAxis );
 			spawnArgs.Set( "weapon_effect_attack", attackName );
-			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.cadence );
+			// PM_Weapon leaves NPC refire to ShootThink. The E-11 alternate burst already owns its deadlines.
+			if ( sharedWeapon != jk2::weapon_t::WP_BLASTER || !alternate ) {
+				spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.cadence );
+			}
 			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
 			if ( developer.GetBool( ) ) {
 				gameLocal.Printf( "WEAPON_SHOT actor=%s weapon=%s alt=%d count=%d charge=%d attack=%s\n", GetName( ),
@@ -710,7 +717,7 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 
 	// JK2 ShootThink starts a three-count burst on the opening attack.
 	static const int followUpShots = 3;
-	const int		 shotSpacing   = jkxWeaponFire::Profile( jk2::weapon_t::WP_BLASTER, true ).cadence;
+	const int		 shotSpacing   = npcDecisionMsec;
 	static const int recovery[]	   = { 1500, 1000, 500 };
 	const int		 skill		   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	for ( int shot = 1; shot <= followUpShots; ++shot ) {

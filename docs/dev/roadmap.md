@@ -11212,3 +11212,5 @@ JKX-05 animated NPC sight. Refreshed the Kejim and Pit eye bindings from the ret
 JKX-05 scripted facing. The Kejim NPC fixture now checks Jan's pitch in both directions after the opening skip, explicit pitch orders and the shuttle guard's narrower downward limit. The changed guard declaration was regenerated in isolation and compared before staging. Its only added field was the 30-degree retail downward range.
 
 JKX-05 follower shot placement. Jan now uses the same animated head point for target visibility, her held aim offset and the second shot trace. Kejim cover, eye movement and friendly obstruction checks and Luke's Pit ledge passed.
+
+JKX-05 follower combat timing. OpenJK2 Jan fires four alternate E-11 bolts over 300 ms. JKX now schedules the three follow-ups on the NPC decision interval. Kejim Post confirmed repeated complete bursts, zero releases through full cover, the scripted door burst and player weapon checks. Retail and JKX muzzle-direction samples and remaining differences are in the default NPC evidence.
