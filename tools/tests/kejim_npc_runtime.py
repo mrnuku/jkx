@@ -160,6 +160,7 @@ def main() -> None:
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
     parser.add_argument("--remove-order", action="store_true", help="verify Outcast PVS removal and the authored third target")
+    parser.add_argument("--noclip-order", action="store_true", help="move Jan through a solid floor and restore grounded movement")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
@@ -445,6 +446,24 @@ def main() -> None:
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
             "waitMsec 4000", "testMission escort",
         ]
+    if args.noclip_order:
+        label = "kejim-noclip-order"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "setviewpos 150 -1796 8 0",
+            'spawn jan name traveler origin "476 -1796 -62"',
+            'spawn func_static name underground navgoal_name below navgoal_radius 8 solid 0 origin "476 -1796 -230"',
+            'spawn func_static name upper navgoal_name above navgoal_radius 8 solid 0 origin "476 -1796 12"',
+            "waitMsec 500", """script '$traveler.jkxSetActor("SET_BEHAVIOR_STATE", 5)'""",
+            """script '$traveler.jkxStartNavGoal("below")'""", "waitMsec 200", "testMission traveler",
+            "waitMsec 1800", "testMission traveler",
+            """script 'sys.println("BELOW " + $traveler.jkxNavGoalStatus("below"))'""",
+            "waitMsec 500", "testMission traveler", """script '$traveler.jkxStartNavGoal("above")'""",
+            "waitMsec 1800", "testMission traveler",
+            """script 'sys.println("ABOVE " + $traveler.jkxNavGoalStatus("above"))'""",
+            """script '$traveler.jkxSetActor("SET_BEHAVIOR_STATE", 3)'""", "waitMsec 1800", "testMission traveler",
+            "waitMsec 450", "testMission traveler",
+        ]
     if args.remove_order:
         label = "kejim-remove-order"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -468,6 +487,16 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.noclip_order:
+        heights = [float(pos.split()[2]) for pos in re.findall(
+            r"testMission: name=traveler health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
+        if ("BELOW 1" not in log or "ABOVE 1" not in log or len(heights) != 6
+                or not -221 < heights[0] < -65 or abs(heights[1] + 230) > 8
+                or heights[1] != heights[2] or abs(heights[3] - 12) > 8
+                or not -65 <= heights[4] < heights[3] - 2 or heights[4] != heights[5]):
+            raise RuntimeError(f"No-clip goal, hold or collision restoration failed: {heights}")
+        print(f"Scripted NPC crossed the floor both ways and landed after release: {heights}")
+        return
     if args.remove_order:
         present = re.findall(r"testMission: name=departing health=([1-9]\d*)", log)
         colors = [tuple(map(float, value.split())) for value in re.findall(

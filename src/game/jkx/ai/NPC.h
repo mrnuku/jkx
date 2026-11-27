@@ -65,6 +65,8 @@ private:
 	bool NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
+	void SetNoClipOrder( bool enabled );
+	void CustomMove( ) override;
 	void Event_CheckRemoval( );
 	bool WaitingForOrder( ) const;
 	stateResult_t State_WaitOrder( const stateParms_t &parms );

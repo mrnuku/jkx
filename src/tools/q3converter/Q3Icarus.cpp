@@ -1091,6 +1091,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				value = 3;
 			} else if ( AsciiEqual( text, "bs_remove" ) ) {
 				value = 4;
+			} else if ( AsciiEqual( text, "bs_noclip" ) ) {
+				value = 5;
 			} else {
 				return false;
 			}
