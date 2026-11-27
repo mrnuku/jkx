@@ -341,8 +341,11 @@ def main() -> None:
                                     'action_rangedAttack 1 action_rangedAttack_anim ranged_attack def_attack_e11 projectile_e11_guard')
                 for guard in guards:
                     commands.extend([f"""script '${guard}.setNamedLeader("kyle")'""",
+                                     f"""script '${guard}.jkxSetActor("SET_BEHAVIOR_STATE", 9)'""",
                                      f"""script '${guard}.setNamedEnemy("opponent")'"""])
                 commands.append("waitMsec 2000")
+                for guard in guards:
+                    commands.append(f"""script 'sys.println("SEARCH_CONTACT {guard} " + ${guard}.getKey("behavior"))'""")
                 commands.append(f"testMission {point}")
             else:
                 guards = ("q3_stormtrooper_349", "q3_stormtrooper_1476")
@@ -1261,6 +1264,9 @@ def main() -> None:
         if not re.search(rf"testMissionAI: name={successor} .*?goal={point}\b", after):
             raise RuntimeError("The surviving guard did not adopt the released movement goal")
         if args.reservation == "allied":
+            for guard in guards:
+                if f"SEARCH_CONTACT {guard} bs_hunt_and_kill" not in before:
+                    raise RuntimeError(f"{guard} did not leave its search on contact")
             pose = rf"testMission: name={successor} health=[1-9]\d* .*?origin=\(([^)]+)\)"
             start = re.search(pose, before)
             finish = re.search(pose, after)
