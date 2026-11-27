@@ -14,6 +14,12 @@
 
 static const idEventDef AI_CheckRemoval( "<checkRemoval>" );
 
+// These numeric slots are the ICARUS-to-SDK event interface.
+static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait", "bs_remove",
+											   "bs_noclip", "bs_sleep",	  "bs_cinematic",	  "bs_jump", "bs_search",
+											   "bs_wander", "bs_flee",	  "bs_advance_fight" };
+static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
+
 void jkxNPC::Spawn( ) {
 	SetNoClipOrder( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_noclip" ) );
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_remove" ) ) {
@@ -1045,8 +1051,20 @@ bool jkxNPC::FollowingLeader( ) const {
 }
 
 bool jkxNPC::UsesDefaultBehavior( ) const {
-	return spawnArgs.GetBool( "temporaryStandGuard" ) ||
-		   !idStr::Icmp( spawnArgs.GetString( "behavior", "bs_default" ), "bs_default" );
+	if ( spawnArgs.GetBool( "temporarySearch" ) ) {
+		return false;
+	}
+	const char *state = spawnArgs.GetString( "behavior", "bs_default" );
+	if ( spawnArgs.GetBool( "temporaryStandGuard" ) || !idStr::Icmp( state, "bs_default" ) ) {
+		return true;
+	}
+	// NPC_BehaviorSet_Default falls through to BS_DEFAULT for HuntAndKill and StandGuard.
+	for ( int i = 2; i < NumBehaviorOrders; ++i ) {
+		if ( !idStr::Icmp( state, behaviorOrders[ i ] ) ) {
+			return false;
+		}
+	}
+	return true;
 }
 
 bool jkxNPC::DefaultLeaderIdle( ) const {
@@ -1427,12 +1445,6 @@ bool jkxNPC::SetActorWidth( float halfWidth ) {
 	}
 	return true;
 }
-
-// These numeric slots are the ICARUS-to-SDK event interface.
-static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait", "bs_remove",
-											   "bs_noclip", "bs_sleep",	  "bs_cinematic",	  "bs_jump", "bs_search",
-											   "bs_wander", "bs_flee",	  "bs_advance_fight" };
-static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
 void jkxNPC::ClearWaypointOrder( ) {
 	if ( !spawnArgs.FindKey( "searchHome" ) ) {
