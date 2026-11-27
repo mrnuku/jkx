@@ -912,8 +912,11 @@ bool jkxNPC::CheckActions( ) {
 
 bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer ) {
 	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "force_fire" );
-	const bool altE11Burst	= action == &actionRangedAttack && UsesAlternateFire( "e11" ) &&
-							  jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BLASTER;
+	if ( authoredFire && ( spawnArgs.GetBool( "weapon_none" ) || action->anims.Num( ) == 0 ) ) {
+		return false;
+	}
+	const bool altE11Burst = action == &actionRangedAttack && UsesAlternateFire( "e11" ) &&
+							 jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BLASTER;
 	// JK2 keeps updating combat facing while the rifle animation plays.
 	const bool trackRangedTarget = action == &actionRangedAttack && !authoredFire && enemy.ent != NULL &&
 								   !gameLocal.isMultiplayer && gameLocal.world != NULL &&

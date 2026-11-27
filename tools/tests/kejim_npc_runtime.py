@@ -67,6 +67,18 @@ waitMsec 750
 script '$q3_jan_347.jkxSetActor("SET_FIRE_WEAPON", 0)'
 testMission q3_jan_347
 echo JAN_DOOR_END
+script '$q3_jan_347.jkxSetActor("SET_WEAPON", 0)'
+echo JAN_DISARMED
+script 'sys.println("PENDING_FIRE " + $q3_jan_347.jkxSetActor("SET_FIRE_WEAPON", 1))'
+waitMsec 1100
+echo JAN_REARM
+script 'sys.println("RESTORE_E11 " + $q3_jan_347.jkxSetActor("SET_WEAPON", 1))'
+script '$q3_jan_347.jkxPlayUpperAnim("ranged_attack")'
+waitMsec 900
+script '$q3_jan_347.jkxSetActor("SET_FIRE_WEAPON", 0)'
+echo JAN_RELEASE
+waitMsec 900
+echo JAN_FINISHED
 devmap jk2/kejim_post
 waitMsec 1500
 god
@@ -1576,6 +1588,13 @@ void startRaisedJump() {
                 raise RuntimeError(f"Missing player {weapon} shot in mode {mode}")
         if door.count("WEAPON_SHOT actor=q3_jan_347 weapon=weapon_e11 alt=1") < 2:
             raise RuntimeError("Jan did not fire an alternate E-11 burst during the scripted firing window")
+        unarmed, rearmed = log.split("\nJAN_DISARMED", 1)[1].split("\nJAN_REARM", 1)
+        rearmed, released = rearmed.split("\nJAN_RELEASE", 1)
+        released = released.split("\nJAN_FINISHED", 1)[0]
+        jan_shot = "WEAPON_SHOT actor=q3_jan_347 "
+        if ("PENDING_FIRE 1" not in unarmed or jan_shot in unarmed or "RESTORE_E11 1" not in rearmed
+                or rearmed.count(jan_shot + "weapon=weapon_e11 alt=1") < 2 or jan_shot in released):
+            raise RuntimeError("Jan's scripted fire order failed across disarm, rearm, or release")
         if "WEAPON_SHOT actor=q3_stormtrooper_349 weapon=weapon_e11 alt=0" not in log:
             raise RuntimeError("The guard did not fire its E-11 at the designated enemy")
         print("Verified player E-11 primary/alternate, repeater fire, Jan's door burst, and guard combat fire.")
