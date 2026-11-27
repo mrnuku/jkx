@@ -30,6 +30,8 @@ protected:
 	void StartLostEnemySearch( int enemyNode, bool traceGroup );
 	void AssignManeuver( jk2::squad_t &group );
 	bool TransferMoveGoal( jk2::squad_t &group );
+	void Event_PostSpawn( ) override;
+	void InitAllyBehavior( );
 	virtual void ThinkNPC( );
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
