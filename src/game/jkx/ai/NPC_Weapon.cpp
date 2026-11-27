@@ -1096,6 +1096,11 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 	if ( trackRangedTarget ) {
 		spawnArgs.SetBool( "track_ranged_target", true );
 	}
+	if ( altE11Burst && !authoredFire && FollowingLeader( ) ) {
+		// Outcast consumes the follower's attack command on the decision tick.
+		// The burst deadline also guards the converted clip's later attack frame.
+		Event_Attack( "e11", "rhand" );
+	}
 
 	return true;
 }
