@@ -11210,3 +11210,5 @@ JKX-05 follower vertical FOV. The follower now checks Outcast's target origin, h
 JKX-05 animated NPC sight. Refreshed the Kejim and Pit eye bindings from the retail meshes. Jan's raised/lowered target test passed with the measured eye pose. Surrender and follower cover and weapon checks passed separately. See the default NPC behavior evidence in jkx-sp-parity.md.
 
 JKX-05 scripted facing. The Kejim NPC fixture now checks Jan's pitch in both directions after the opening skip, explicit pitch orders and the shuttle guard's narrower downward limit. The changed guard declaration was regenerated in isolation and compared before staging. Its only added field was the 30-degree retail downward range.
+
+JKX-05 follower shot placement. Jan now uses the same animated head point for target visibility, her held aim offset and the second shot trace. Kejim cover, eye movement and friendly obstruction checks and Luke's Pit ledge passed.
