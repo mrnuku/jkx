@@ -2095,9 +2095,8 @@ bool idAI::UpdateTactical_r ( void ) {
 				const float followDistance = FollowDistance( );
 				if ( followDistance > 0.0f && leader ) {
 					const float backupDistance = followDistance * 0.5f;
-					result					   = DistanceTo( leader ) < backupDistance
-													 ? MoveOutOfRange( leader, followDistance * 0.83f, backupDistance )
-													 : MoveToEntity( leader, backupDistance );
+					result = DistanceTo( leader ) < backupDistance ? BackAwayFromLeader( followDistance )
+																   : MoveToEntity( leader, backupDistance );
 				} else {
 					result = MoveToEntity( leader );
 				}

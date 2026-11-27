@@ -212,6 +212,7 @@ def main() -> None:
     parser.add_argument("--follow-target", action="store_true", help="test Jan releasing a living opponent marked notarget")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--escort-attack", action="store_true", help="compare follower movement during torso and leg attack clips")
+    parser.add_argument("--escort-backup", action="store_true", help="check Jan backing away from a stationary nearby leader")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
@@ -823,6 +824,27 @@ def main() -> None:
             """script 'sys.println("UNARMED_TRACKING " + ($escort.getEnemy() == $second_guard))'""",
             """script 'sys.println("UNARMED_FACING " + (sys.angToForward($escort.getAngles()) * sys.vecNormalize($player1.getOrigin() - $escort.getOrigin())))'""",
         ]
+    if args.escort_backup:
+        label = "kejim-follow-backup"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+                    "setviewpos 150 -1796 8 0", 'spawn jan name escort origin "476 -1796 -62" angle 180',
+                    "waitMsec 4000", 'script "$player1.setOrigin($escort.getOrigin() + \'-36 0 0\')"',
+                    "testMission player1", "testMission escort"]
+        commands.extend(["waitMsec 250; testMission escort"] * 16)
+        commands.extend(["""script '$escort.setKey("follow_distance", "320")'""",
+                         'script "$player1.setOrigin($escort.getOrigin() + \'-36 0 0\')"',
+                         "waitMsec 480", "echo BACK_ATTACK", "testMission escort",
+                         """script '$escort.playAnim(2, "BOTH_MELEE1")'""",
+                         "testMission escort", "waitMsec 160", "testMission escort",
+                         """script '$escort.playAnim(2, "BOTH_WALKBACK1")'""", "waitMsec 160", "testMission escort",
+                         "echo BACK_WALL", """script '$escort.remove()'""", "waitMsec 300",
+                         "setviewpos 150 -1796 8 0", 'spawn jan name escort origin "476 -1796 -62" angle 180',
+                         "waitMsec 4000", 'spawn func_static name wall solid 1 origin "476 -1796 -62" mins "-4 -80 0" maxs "4 80 96"',
+                         'script "$wall.setOrigin($escort.getOrigin() + \'26 0 0\')"',
+                         'script "$player1.setOrigin($escort.getOrigin() + \'-36 0 0\')"', "testMission escort",
+                         "waitMsec 1500", "testMission escort", """script '$wall.remove()'""",
+                         "waitMsec 1500", "testMission escort"])
     if args.escort_attack:
         label = "kejim-follow-attack"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1270,6 +1292,27 @@ void startRaisedJump() {
             if not facing or float(facing[1]) < 0.85:
                 raise RuntimeError(f"Follower facing or retained target failed at {marker}. See {label}.log")
         print(f"Jan cleared the living target, retained {deadline[1]} ms on her enemy check, and fired after reacquiring it.")
+        return
+    if args.escort_backup:
+        spacing, _, attack = log.partition("\nBACK_ATTACK")
+        attack, _, wall = attack.partition("\nBACK_WALL")
+        origins = [tuple(map(float, xyz.split())) for xyz in re.findall(
+            r"testMission: name=(?:player1|escort) .*? origin=\(([^)]+)\)", spacing)]
+        distances = [round(math.dist(origins[0], p), 1) for p in origins[1:]]
+        if len(distances) != 17 or not 34 <= distances[0] <= 38 or not 47 <= distances[-1] <= 84:
+            raise RuntimeError(f"Leader spacing over four seconds: {distances}")
+        print(f"Jan backed away from her leader: {distances}")
+        poses = re.findall(r"testMissionAnim: name=escort .*? legsClip=(\S+)", attack)
+        positions = [tuple(map(float, xyz.split())) for xyz in re.findall(
+            r"testMission: name=escort .*? origin=\(([^)]+)\)", attack)]
+        if (poses != ["BOTH_WALKBACK1", "BOTH_MELEE1", "BOTH_MELEE1", "BOTH_WALKBACK1"]
+                or math.dist(positions[1], positions[2]) > 1 or math.dist(positions[2], positions[3]) < 4):
+            raise RuntimeError(f"Retreating attack poses {poses}, positions {positions}")
+        wall_positions = [tuple(map(float, xyz.split())) for xyz in re.findall(
+            r"testMission: name=escort .*? origin=\(([^)]+)\)", wall)]
+        if (len(wall_positions) != 3 or math.dist(*wall_positions[:2]) > 1
+                or math.dist(*wall_positions[1:]) < 10):
+            raise RuntimeError(f"Retreat before and after clearing the wall: {wall_positions}")
         return
     if args.escort_attack:
         samples = re.findall(r"testMission: name=escort .*? origin=\(([^)]+)\)", log)

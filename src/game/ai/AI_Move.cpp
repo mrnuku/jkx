@@ -3306,7 +3306,9 @@ void idAI::AnimMove( void ) {
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
 		 move.currentDirection == MOVEDIR_BACKWARD ) {
 		const idAnim *back = animator.GetAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) );
-		if ( back != NULL && back->IsLibraryAnim( ) ) {
+		if ( back != NULL && back->IsLibraryAnim( ) &&
+			 ( combat.tacticalCurrent != AITACTICAL_MOVE_FOLLOW || !idStr::Icmp( back->FullName( ), "BOTH_RUNBACK1" ) ||
+			   !idStr::Icmp( back->FullName( ), "BOTH_WALKBACK1" ) ) ) {
 			const idAnim *forward = animator.GetAnim( animator.GetAnim( move.fl.running ? "run" : "walk" ) );
 			if ( forward != NULL && forward->Length( ) > 0 ) {
 				idVec3 direction =

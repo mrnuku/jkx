@@ -652,6 +652,10 @@ protected:
 		return 0.0f;
 	}
 
+	virtual bool BackAwayFromLeader( float followDistance ) {
+		return MoveOutOfRange( leader, followDistance * 0.83f, followDistance * 0.5f );
+	}
+
 	virtual bool ShouldCloseOnLeader( float distance, float followDistance ) const {
 		return false;
 	}

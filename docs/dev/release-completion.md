@@ -12783,3 +12783,4 @@ state and older implementation boundaries do not override the current roadmap.
 - Jan can step off the descending Kejim Post lift after riding it outside the player's view.
 - Allied Outcast NPCs that participate in cutscenes can now resume searching and taking cover when their scripts return them to combat.
 - Newly spawned Outcast allies follow the player when their placement leaves them free to do so. Jan still takes her orders from the Kejim mission during scripted scenes.
+- Jan can back away when the player crowds her on Kejim Post. She stops if there is a wall behind her.

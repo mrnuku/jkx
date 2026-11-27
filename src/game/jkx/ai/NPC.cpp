@@ -133,6 +133,11 @@ bool jkxNPC::CinematicOrder( ) const {
 
 // NPC_BSCinematic sets movement before its watch target overrides the facing.
 bool jkxNPC::DirectionalTurnToward( const idVec3 &position ) {
+	if ( combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && move.moveCommand == MOVE_OUT_OF_RANGE && leader &&
+		 move.goalEntity == leader && !aifl.scripted ) {
+		move.idealDirection = MOVEDIR_BACKWARD;
+		return TurnToward( leader->GetPhysics( )->GetOrigin( ) );
+	}
 	// NPC_MoveToGoal sets forwardmove and the route yaw before NPC_BSFlee negates that yaw.
 	if ( !aifl.scripted && spawnArgs.GetBool( "fleeReverseYaw" ) ) {
 		const float pathYaw = ( position - physicsObj.GetOrigin( ) ).ToYaw( );
@@ -162,6 +167,16 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 		return;
 	}
 	idAI::ApplyScriptMoveSpeed( delta );
+	if ( combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && move.moveCommand == MOVE_OUT_OF_RANGE && leader &&
+		 move.goalEntity == leader && !aifl.scripted ) {
+		const idVec3 &gravity  = physicsObj.GetGravityNormal( );
+		const idVec3  vertical = gravity * ( delta * gravity );
+		idVec3		  away	   = move.moveDest - physicsObj.GetOrigin( );
+		away -= gravity * ( away * gravity );
+		away.Normalize( );
+		delta = vertical + away * ( delta - vertical ).Length( );
+		return;
+	}
 	if ( !CinematicOrder( ) || !move.fl.moving || !aifl.scripted || !spawnArgs.GetInt( "watch_target_id" ) ) {
 		return;
 	}
@@ -1086,6 +1101,59 @@ idEntity *jkxNPC::HostileEnemy( idEntity *candidate, bool actorsOnly ) const {
 float jkxNPC::FollowDistance( ) const {
 	const float distance = spawnArgs.GetFloat( "follow_distance" );
 	return distance > 0.0f ? distance : 96.0f;
+}
+
+bool jkxNPC::ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal,
+							  idVec3 &destination, float &travel, const char *&result ) {
+	const idPhysics *physics = GetPhysics( );
+	const idVec3	 origin	 = physics->GetOrigin( );
+	const float		 step	 = 18.0f;
+	idBounds		 hull	 = physics->GetBounds( );
+	hull[ 0 ].z += step;
+	const int solid = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
+	trace_t	  across;
+	jk2::TraceMovementHull( *this, across, origin, probe, hull, solid | CONTENTS_MONSTERCLIP );
+	travel	   = across.fraction;
+	result	   = "wall";
+	bool clear = false;
+	if ( across.fraction < 0.6f ) {
+		const idEntity *hit = gameLocal.GetTraceEntity( across );
+		clear				= hit != NULL && ( hit == contactGoal || hit == goal );
+		destination			= probe;
+		if ( clear ) {
+			result = "goal";
+		}
+	} else {
+		const float	 lowerGoal = goal ? Min( 0.0f, goal->GetPhysics( )->GetOrigin( ).z - origin.z ) : 0.0f;
+		const idVec3 bottom	   = across.endpos + idVec3( 0, 0, lowerGoal - 4.0f * step - 1.0f );
+		trace_t		 floor;
+		jk2::TraceMovementHull( *this, floor, across.endpos, bottom, hull, solid );
+		clear		= floor.fraction < 1.0f;
+		result		= clear ? "support" : "drop";
+		destination = across.endpos;
+		if ( clear && floor.fraction > 0.0f ) {
+			destination.z = floor.endpos.z + step;
+		}
+	}
+	return clear;
+}
+
+bool jkxNPC::BackAwayFromLeader( float followDistance ) {
+	const idVec3 origin = physicsObj.GetOrigin( );
+	idVec3		 away	= origin - leader->GetPhysics( )->GetOrigin( );
+	away.z				= 0.0f;
+	if ( away.Normalize( ) == 0.0f ) {
+		return false;
+	}
+	idVec3		destination;
+	float		travel;
+	const char *result;
+	// NPC_MoveDirClear probes half a full movement command in the requested direction.
+	if ( !ProbeGroundMove( origin + away * ( 127.0f * 0.5f ), NULL, NULL, destination, travel, result ) ) {
+		return false;
+	}
+	const int area = PointReachableAreaNum( destination );
+	return area && StartMove( MOVE_OUT_OF_RANGE, destination, area, leader, NULL, 1.0f );
 }
 
 bool jkxNPC::ShouldCloseOnLeader( float distance, float followDistance ) const {
