@@ -1087,12 +1087,7 @@ bool jkxStormtrooper::CheckSurrender( ) {
 		 other.spawnArgs.GetInt( "saberDefenseDebounce" ) >= gameLocal.time - 1000 ) {
 		return false;
 	}
-	idVec3 eye;
-	idMat3 view;
-	player->GetViewPos( eye, view );
-	trace_t trace;
-	gameLocal.TracePoint( player, trace, eye, eye + view[ 0 ] * 8192.0f, MASK_SHOT_BOUNDINGBOX, player );
-	const bool			targeted = gameLocal.GetTraceEntity( trace ) == this;
+	const bool			targeted = UnderPlayerCrosshair( *player );
 	const jk2::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
 	// NPC.cpp dispatches grenadiers and scoped disruptor users before surrender.
 	if ( weapon == jk2::weapon_t::WP_THERMAL ||

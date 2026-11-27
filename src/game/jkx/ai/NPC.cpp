@@ -2,6 +2,7 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "../weapon/WeaponFire.h"
 #include "AlertEvents.h"
 #include "../OutcastRandom.h"
 
@@ -105,6 +106,10 @@ bool jkxNPC::DirectionalTurnToward( const idVec3 &position ) {
 }
 
 void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
+	if ( marchHeld ) {
+		delta.Zero( );
+		return;
+	}
 	idAI::ApplyScriptMoveSpeed( delta );
 	if ( !CinematicOrder( ) || !move.fl.moving || !aifl.scripted || !spawnArgs.GetInt( "watch_target_id" ) ) {
 		return;
@@ -120,8 +125,9 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 
 bool jkxNPC::WaitingForOrder( ) const {
 	const char *state = spawnArgs.GetString( "behavior" );
-	return CinematicOrder( ) || !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
-		   !idStr::Icmp( state, "bs_noclip" ) || ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
+	return ( ForcedMarch( ) && !leader ) || CinematicOrder( ) || !idStr::Icmp( state, "bs_wait" ) ||
+		   !idStr::Icmp( state, "bs_remove" ) || !idStr::Icmp( state, "bs_noclip" ) ||
+		   ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
 }
 
 // NPC_BSRemove tests the player origin, even if a cinematic camera is active.
@@ -156,10 +162,83 @@ void jkxNPC::Event_CheckRemoval( ) {
 	PostEventMS( &AI_CheckRemoval, 100 );
 }
 
+bool jkxNPC::UnderPlayerCrosshair( idPlayer &player ) const {
+	idVec3 origin;
+	idVec3 direction;
+	if ( !player.weapon || !player.weapon->GetNominalShotRay( origin, direction ) ) {
+		return false;
+	}
+	trace_t hit;
+	gameLocal.TracePoint( &player, hit, origin, origin + direction * 4096.0f, MASK_SHOT_RENDERMODEL, &player );
+	return hit.fraction < 1.0f && gameLocal.GetTraceEntity( hit ) == this;
+}
+
+bool jkxNPC::ForcedMarch( ) const {
+	return !aifl.dead && health > 0 && spawnArgs.GetBool( "forced_march" ) && !CinematicOrder( ) &&
+		   jkxWeaponFire::Equipped( *this ) != jk2::weapon_t::WP_SABER;
+}
+
+bool jkxNPC::CanMove( ) const {
+	return !marchHeld && idAI::CanMove( );
+}
+
+bool jkxNPC::UpdateRunStatus( ) {
+	if ( ForcedMarch( ) && move.goalEntity && move.goalEntity != enemy.ent && !move.fl.noWalk ) {
+		move.fl.idealRunning = false;
+		return move.fl.running;
+	}
+	return idAI::UpdateRunStatus( );
+}
+
+stateResult_t jkxNPC::State_Legs_MarchHold( const stateParms_t &parms ) {
+	if ( !marchHeld || !ForcedMarch( ) ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+		return SRESULT_DONE_WAIT;
+	}
+	if ( !parms.stage ) {
+		move.fl.allowAnimMove = false;
+		PlayCycle( ANIMCHANNEL_LEGS, GetIdleAnimName( ), parms.blendFrames );
+		return SRESULT_STAGE( 1 );
+	}
+	return SRESULT_WAIT;
+}
+
+stateResult_t jkxNPC::State_Torso_ForcedMarch( const stateParms_t &parms ) {
+	if ( !ForcedMarch( ) ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+		return SRESULT_DONE_WAIT;
+	}
+	if ( !parms.stage ) {
+		PlayAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START", parms.blendFrames );
+		return SRESULT_STAGE( 1 );
+	}
+	return SRESULT_WAIT;
+}
+
 void jkxNPC::Think( ) {
+	marchHeld = false;
+	if ( ForcedMarch( ) ) {
+		if ( move.goalEntity && ( move.goalEntity != leader || aifl.scripted || enemy.ent ) ) {
+			idPlayer *player = gameLocal.GetLocalPlayer( );
+			marchHeld		 = !player || !UnderPlayerCrosshair( *player );
+			if ( marchHeld ) {
+				// A deliberate halt keeps its ICARUS goal pending across the SDK stall timeout.
+				move.lastMoveTime = gameLocal.time;
+			}
+		}
+		if ( marchHeld && !legsAnim.GetStateThread( ).CurrentStateIs( "Legs_MarchHold" ) ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_MarchHold", 4 );
+		}
+		if ( !aifl.action && !spawnArgs.GetBool( "force_fire" ) &&
+			 !torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_ForcedMarch" ) &&
+			 HasAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START" ) ) {
+			SetAnimState( ANIMCHANNEL_TORSO, "Torso_ForcedMarch", 4 );
+		}
+	}
 	if ( !aifl.dead && health > 0 && !aifl.scripted && ( !cinematic || CinematicOrder( ) ) && WaitingForOrder( ) ) {
 		// NPC_BSWait only updates facing. Keep native animation and physics running.
-		if ( !( aifl.action && CinematicOrder( ) ) && !stateThread.CurrentStateIs( "State_WaitOrder" ) ) {
+		if ( !( aifl.action && ( CinematicOrder( ) || ForcedMarch( ) ) ) &&
+			 !stateThread.CurrentStateIs( "State_WaitOrder" ) ) {
 			StopMove( MOVE_STATUS_DONE );
 			SetState( "State_WaitOrder" );
 		}
@@ -215,6 +294,8 @@ EVENT( AI_NavGoalStatus, jkxNPC::Event_NavGoalStatus )
 END_CLASS
 
 CLASS_STATES_DECLARATION( jkxNPC )
+STATE( "Legs_MarchHold", jkxNPC::State_Legs_MarchHold )
+STATE( "Torso_ForcedMarch", jkxNPC::State_Torso_ForcedMarch )
 STATE( "State_WaitOrder", jkxNPC::State_WaitOrder )
 END_CLASS_STATES
 
@@ -223,7 +304,7 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		SetState( "State_Combat" );
 		return SRESULT_DONE_WAIT;
 	}
-	if ( CinematicOrder( ) ) {
+	if ( CinematicOrder( ) || ForcedMarch( ) ) {
 		UpdateCinematicFire( );
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
 				gameLocal.time >= spawnArgs.GetInt( "sleepCheckTime" ) ) {
@@ -1099,6 +1180,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		} else if ( idStr::Icmp( field, "SET_USE_CP_NEAREST" ) == 0 ) {
 			ReleaseCombatPoint( );
 			spawnArgs.SetBool( "cover_nearest", enabled );
+			ForceTacticalUpdate( );
+		} else if ( idStr::Icmp( field, "SET_FORCED_MARCH" ) == 0 ) {
+			spawnArgs.SetBool( "forced_march", enabled );
 			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_DONT_FLEE" ) == 0 ) {
 			spawnArgs.SetBool( "no_flee", enabled );

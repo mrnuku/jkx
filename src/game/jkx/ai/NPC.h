@@ -36,6 +36,9 @@ protected:
 	bool GetWatchPoint( idVec3 &point ) override;
 	float FollowDistance( ) const override;
 	bool ShouldCloseOnLeader( float distance, float followDistance ) const override;
+	bool UnderPlayerCrosshair( idPlayer &player ) const;
+	bool ForcedMarch( ) const;
+	bool UpdateRunStatus( ) override;
 	static idActor *PlayerOpponent( const idPlayer &player );
 	idActor *HostileActor( const idEntity *candidate ) const;
 	idActor *NearestVisibleEnemy( );
@@ -67,6 +70,10 @@ private:
 	bool NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
+	bool marchHeld = false;
+	bool CanMove( ) const override;
+	stateResult_t State_Legs_MarchHold( const stateParms_t &parms );
+	stateResult_t State_Torso_ForcedMarch( const stateParms_t &parms );
 	bool CinematicOrder( ) const;
 	bool DirectionalTurnToward( const idVec3 &position ) override;
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;

@@ -163,6 +163,7 @@ def main() -> None:
     parser.add_argument("--noclip-order", action="store_true", help="move Jan through a solid floor and restore grounded movement")
     parser.add_argument("--sleep-order", action="store_true", help="exercise default sleep with a running footstep and an authored wake callback")
     parser.add_argument("--cinematic-order", action="store_true", help="check scripted movement, facing and fire independently of the camera")
+    parser.add_argument("--forced-march", action="store_true", help="hold and release a trooper's navigation order with Kyle's aim")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
@@ -358,9 +359,9 @@ def main() -> None:
             "waitMsec 300", "ai_debugActions surrender_guard",
             """script '$surrender_guard.jkxSetActor("SET_CHASE_ENEMIES", 0)'""",
             """script '$surrender_guard.setNamedEnemy("kyle")'""",
-            "openq4_testInput 700 aimEye surrender_guard attack", "waitMsec 950",
+            "openq4_testInput 700 aim surrender_guard attack", "waitMsec 950",
             """script '$surrender_guard.setHealth(20)'""",
-            "openq4_testInput 9000 aimEye surrender_guard", "waitMsec 4000",
+            "openq4_testInput 9000 aim surrender_guard", "waitMsec 4000",
             """script 'sys.println("OFF_WEAPON " + $surrender_guard.getFloatKey("weapon_none"))'""",
             "g_AIsurrender 1", "waitMsec 2200", "testMission surrender_guard",
             """script 'sys.println("ON_WEAPON " + $surrender_guard.getFloatKey("weapon_none"))'""",
@@ -448,6 +449,23 @@ def main() -> None:
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
             "waitMsec 4000", "testMission escort",
         ]
+    if args.forced_march:
+        label = "kejim-forced-march"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 150 -1796 8 180", 'spawn stormtrooper name captive origin "476 -1796 -62" angle 180',
+            'spawn func_static name marker navgoal_name march_end navgoal_radius 28 solid 0 origin "270 -1796 -64"',
+            "waitMsec 500", "ai_scriptedMoveTimeout 1.5",
+            """script '$captive.jkxSetActor("SET_FORCED_MARCH", 1)'""",
+            """script '$captive.jkxStartNavGoal("march_end")'""", "waitMsec 400", "testMission captive",
+            "waitMsec 2300", "testMission captive",
+            """script 'sys.println("MARCH_HELD " + $captive.jkxNavGoalStatus("march_end"))'""",
+            "openq4_testInput 850 aim captive", "waitMsec 850", "testMission captive", "openq4_testInput 0",
+            "setviewpos 150 -1796 8 180", "waitMsec 1600", "testMission captive",
+            """script '$captive.jkxSetActor("SET_FORCED_MARCH", 0)'""", "waitMsec 5000", "testMission captive",
+            """script 'sys.println("MARCH_END " + $captive.jkxNavGoalStatus("march_end"))'""",
+        ]
     if args.cinematic_order:
         label = "kejim-cinematic-order"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -527,6 +545,18 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.forced_march:
+        positions = [tuple(map(float, pos.split())) for pos in re.findall(
+            r"testMission: name=captive health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
+        if (len(positions) != 5 or "MARCH_HELD 0" not in log or "MARCH_END 1" not in log
+                or math.dist(positions[0], positions[1]) > 2 or positions[1][0] - positions[2][0] < 10
+                or math.dist(positions[2], positions[3]) > 6 or positions[3][0] - positions[4][0] < 30
+                or not re.search(r"legsClip=walk torsoClip=TORSO_SURRENDER_START", log)
+                or "legsClip=TORSO_SURRENDER_START" in log):
+            raise RuntimeError(f"Forced march did not follow player aim or lost its script goal: {positions}")
+        print(f"Captive held past the navigation timeout, advanced {positions[1][0] - positions[2][0]:.1f} units "
+              "under aim, held again, then reached the original goal on release.")
+        return
     if args.cinematic_order:
         positions = [tuple(map(float, pos.split())) for pos in re.findall(
             r"testMission: name=performer health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
