@@ -89,6 +89,12 @@ bool jkxNPC::CinematicOrder( ) const {
 
 // NPC_BSCinematic sets movement before its watch target overrides the facing.
 bool jkxNPC::DirectionalTurnToward( const idVec3 &position ) {
+	// NPC_MoveToGoal sets forwardmove and the route yaw before NPC_BSFlee negates that yaw.
+	if ( !aifl.scripted && spawnArgs.GetBool( "fleeReverseYaw" ) ) {
+		const float pathYaw = ( position - physicsObj.GetOrigin( ) ).ToYaw( );
+		move.idealDirection = MOVEDIR_FORWARD;
+		return TurnToward( -pathYaw );
+	}
 	idVec3 watch;
 	if ( !CinematicOrder( ) || !GetWatchPoint( watch ) ) {
 		return idAI::DirectionalTurnToward( position );
@@ -413,6 +419,11 @@ void jkxNPC::UpdateFleeOrder( ) {
 		return;
 	}
 	spawnArgs.SetInt( "nextFleeThink", gameLocal.time + 100 );
+	if ( DebugActions( ) && spawnArgs.GetBool( "fleeReverseYaw" ) ) {
+		gameLocal.Printf( "NPC_FLEE_FACING actor=%s path=%.1f desired=%.1f actual=%.1f\n", GetName( ),
+						  ( move.seekPos - physicsObj.GetOrigin( ) ).ToYaw( ), move.ideal_yaw, move.current_yaw );
+	}
+	spawnArgs.Delete( "fleeReverseYaw" );
 	const int node = jk2::NearestWaypoint( *this, spawnArgs.GetInt( "fleeWaypoint", "-1" ) );
 	spawnArgs.SetInt( "fleeWaypoint", node );
 	const int  edge = jk2::FleeWaypointEdge( node, physicsObj.GetOrigin( ), spawnArgs.GetVector( "investigateGoal" ) );
@@ -441,8 +452,8 @@ void jkxNPC::UpdateFleeOrder( ) {
 		const idVec3 destination = reverse ? origin + ( origin - goal ) : goal;
 		StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, NULL, NULL, 0 );
 		TurnToward( destination );
-	} else if ( reverse ) {
-		TurnToward( -( goal - physicsObj.GetOrigin( ) ).ToYaw( ) );
+	} else if ( reverse && move.fl.moving ) {
+		spawnArgs.SetBool( "fleeReverseYaw", true );
 	}
 }
 
@@ -1229,6 +1240,7 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 		StopMove( MOVE_STATUS_DONE );
 		spawnArgs.Delete( "fleeGoalEntity" );
 		spawnArgs.Delete( "fleeGoal" );
+		spawnArgs.Delete( "fleeReverseYaw" );
 	}
 	if ( order == 11 && move.goalEntity ) {
 		spawnArgs.SetInt( "fleeGoalEntity", gameLocal.GetSpawnId( move.goalEntity ) );
