@@ -866,11 +866,16 @@ struct AlertSample {
 	bool			  needLOS;
 	bool			  inView;
 	bool			  visible;
+	bool			  hasOwner = true;
 };
 
 struct AlertListener {
 	float earshot;
 	float visrange;
+
+	bool HasOwner( const AlertSample &event ) const {
+		return event.hasOwner;
+	}
 
 	float DistanceSquared( const AlertSample &event ) const {
 		return event.distanceSquared;
@@ -897,6 +902,12 @@ static bool CheckAlertSenses( ) {
 	};
 	if ( jk2::BestAlertEvent( listener, events, 0 ) != -1 || jk2::BestAlertEvent( listener, events, 2 ) != 0 ||
 		 jk2::BestAlertEvent( listener, events, 4 ) != 3 ) {
+		return false;
+	}
+	events[ 3 ].hasOwner = false;
+	events[ 2 ].hasOwner = false;
+	if ( jk2::BestAlertEvent( listener, events, 4, -1, alertLevel_t::DISCOVERED, true ) != 0 ||
+		 jk2::BestAlertEvent( listener, events, 4, -1, alertLevel_t::DANGER, true ) != -1 ) {
 		return false;
 	}
 	events[ 3 ].inView	= false;

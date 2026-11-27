@@ -91,6 +91,12 @@ struct listener_t {
 	float		   horizontalFov;
 	float		   verticalFov;
 
+	bool HasOwner( const alertEvent_t &event ) const {
+		idEntityPtr<idEntity> owner;
+		owner.SetSpawnId( event.ownerSpawnId );
+		return owner.GetEntity( ) != NULL;
+	}
+
 	float DistanceSquared( const alertEvent_t &event ) const {
 		return ( event.position - actor.GetPhysics( )->GetOrigin( ) ).LengthSqr( );
 	}
@@ -113,7 +119,7 @@ struct listener_t {
 	}
 };
 
-const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId ) {
+const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId, alertLevel_t minimum, bool requireOwner ) {
 	RemoveExpired( );
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !alerts.Num( ) || !player || player->health <= 0 ) {
@@ -130,7 +136,7 @@ const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId ) {
 			break;
 		}
 	}
-	const int best = BestAlertEvent( listener, alerts, alerts.Num( ), skipIndex );
+	const int best = BestAlertEvent( listener, alerts, alerts.Num( ), skipIndex, minimum, requireOwner );
 	return best >= 0 ? &alerts[ best ] : NULL;
 }
 
