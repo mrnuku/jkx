@@ -2695,7 +2695,10 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
-	if ( args.Argc() == 3 && idStr::Icmp( args.Argv( 1 ), "call" ) == 0 ) {
+	if ( ( args.Argc( ) == 3 || args.Argc( ) == 4 ) && idStr::Icmp( args.Argv( 1 ), "call" ) == 0 ) {
+		if ( args.Argc( ) == 4 && !gameLocal.program.FindFunction( args.Argv( 2 ) ) ) {
+			gameLocal.program.CompileFile( args.Argv( 3 ) );
+		}
 		const function_t *func = gameLocal.program.FindFunction( args.Argv( 2 ) );
 		if ( func == NULL || func->eventdef != NULL || func->type->NumParameters() != 0 ) {
 			gameLocal.Printf( "testMission: expected an existing zero-argument script function\n" );
@@ -2707,7 +2710,8 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( args.Argc() != 2 ) {
-		gameLocal.Printf( "usage: testMission <entity> | call <function> | path [actor] <entity> | trace <entity> | enemies | dispatch <sequence> <cfg>\n" );
+		gameLocal.Printf( "usage: testMission <entity> | call <function> [scriptfile] | path [actor] <entity> | trace "
+						  "<entity> | enemies | dispatch <sequence> <cfg>\n" );
 		return;
 	}
 	idEntity *ent = gameLocal.FindEntity( args.Argv( 1 ) );
