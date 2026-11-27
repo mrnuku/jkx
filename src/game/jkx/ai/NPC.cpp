@@ -384,8 +384,10 @@ void jkxNPC::ThinkNPC( ) {
 				spawnArgs.SetInt( "enemyCheckDebounceTime",
 								  gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
 			}
-		} else if ( !opponent && gameLocal.time - enemy.checkTime >= 100 ) {
-			CheckForEnemy( true, false );
+		} else if ( gameLocal.time - enemy.checkTime >= 100 &&
+					( !opponent || ( gameLocal.time > spawnArgs.GetInt( "enemyCheckDebounceTime" ) &&
+									 jkxWeaponFire::Equipped( *this ) != jk2::weapon_t::WP_NONE ) ) ) {
+			CheckForEnemy( true, opponent != NULL );
 		}
 	}
 
@@ -849,6 +851,9 @@ idActor *jkxNPC::NearestVisibleEnemy( ) {
 	float			  distance = idMath::INFINITY;
 	const bool		  useFov   = idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_stand_and_shoot" ) != 0 &&
 								 idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) != 0;
+	const float		  maxDistance = jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_SABER
+										? combat.visRange
+										: Min( combat.visRange, RangedWeaponDistance( ) );
 	const int		  previous = spawnArgs.GetInt( "lastEnemy", "-1" );
 	const pvsHandle_t pvs	   = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
 	if ( gameLocal.time > spawnArgs.GetInt( "mind_trick_until" ) ) {
@@ -862,7 +867,7 @@ idActor *jkxNPC::NearestVisibleEnemy( ) {
 			}
 			const float range = ( actor->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
 			if ( range > distance || ( range == distance && nearest && actor->entityNumber >= nearest->entityNumber ) ||
-				 range > Square( combat.visRange ) ||
+				 range > Square( maxDistance ) ||
 				 !gameLocal.pvs.InCurrentPVS( pvs, actor->GetPVSAreas( ), actor->GetNumPVSAreas( ) ) ||
 				 !CanSee( actor, useFov ) ) {
 				continue;
@@ -957,10 +962,22 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 		return false;
 	}
 	const bool following = FollowingLeader( );
-	if ( enemy.ent && ( !force || ( following && gameLocal.time < spawnArgs.GetInt( "enemyCheckDebounceTime" ) ) ) ) {
+	enemy.checkTime		 = gameLocal.time;
+	if ( enemy.ent ) {
+		const float distance = ( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
+		if ( !force || spawnArgs.GetBool( "locked_enemy" ) ||
+			 ( following && gameLocal.time <= spawnArgs.GetInt( "enemyCheckDebounceTime" ) ) ||
+			 jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_SABER ||
+			 distance <= Square( RangedWeaponDistance( ) ) ) {
+			return true;
+		}
+		// NPC_CheckEnemy keeps a distant opponent when the visible scan finds no replacement.
+		idActor *replacement = NearestVisibleEnemy( );
+		if ( replacement ) {
+			SetEnemy( replacement );
+		}
 		return true;
 	}
-	enemy.checkTime	   = gameLocal.time;
 	idEntity *opponent = NULL;
 	if ( spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
 		opponent = NearestVisibleEnemy( );

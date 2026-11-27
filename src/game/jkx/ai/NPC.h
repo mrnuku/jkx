@@ -44,6 +44,7 @@ protected:
 	bool UpdateRunStatus( ) override;
 	static idActor *PlayerOpponent( const idPlayer &player );
 	idActor *HostileActor( idEntity *candidate ) const;
+	float RangedWeaponDistance( ) const;
 	idActor *NearestVisibleEnemy( );
 	idActor *LeaderOpponent( ) const;
 	idActor *AlertOpponent( bool following );
