@@ -266,6 +266,7 @@ def main() -> None:
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     parser.add_argument("--recover-weapon", nargs="?", const="e11", choices=("e11", "repeater", "bowcaster", "demp2", "disruptor", "flechette", "rocket", "baton"),
                         help="check a disarmed guard equipping and firing a dropped weapon")
+    parser.add_argument("--doorframe", action="store_true", help="walk stormtroopers past both sides of the Kejim Post jamb")
     parser.add_argument("--tower-search", action="store_true", help="isolate waypoint travel through the open tower door")
     parser.add_argument("--turret-target", action="store_true", help="exercise Jan's acquisition of hostile turret bodies")
     parser.add_argument("--ceiling-turret", action="store_true", help="exercise Kejim's authored ceiling guns")
@@ -1210,6 +1211,24 @@ def main() -> None:
                                  f"""script '$scout.jkxSetActor("SET_LOOK_FOR_ENEMIES", {patrol})'""",
                                  "waitMsec 100", f"echo GONK_BEGIN_{order}_{patrol}", "testMission scout",
                                  "waitMsec 500", "testMission scout", "echo GONK_END"])
+    if args.doorframe:
+        label = "kejim-doorframe"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 3000", "god", "notarget", "killMonsters",
+                    """script '$q3_door_414.lock(0)'""", """script '$q3_door_414.open()'""",
+                    "setviewpos 1151 -555 -579 12 -62 0"]
+        lanes = [("1229 -845 -636", "1208 -490 -640"), ("1168 -845 -636", "1168 -490 -640"),
+                 ("1232 -548 -636", "1232 -815 -640")]
+        for index, (start, end) in enumerate(lanes):
+            actor = f"runner{index}"
+            commands.extend([f'spawn stormtrooper name {actor} origin "{start}"',
+                             f'spawn func_static name marker navgoal_name dest navgoal_radius 16 solid 0 origin "{end}"',
+                             "waitMsec 350", f"ai_debugActions {actor}", f"""script '${actor}.jkxStartNavGoal("dest")'"""])
+            for second in range(12):
+                commands.extend(["waitMsec 1000", f"testMission {actor}"])
+                if (second, index) in ((4, 0), (1, 2)):
+                    commands.append(f'screenshot "screenshots/doorframe-crossing-{index}.png"')
+            commands.extend([f"remove {actor}", "remove marker", "waitMsec 100"])
     if args.ceiling_turret:
         label = "kejim-ceiling-turret"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1506,6 +1525,24 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.doorframe:
+        failures = []
+        for index, (_, end) in enumerate(lanes):
+            samples = re.findall(rf"testMission: name=runner{index} [^\n]*?origin=\(([^)]+)\)", log)
+            positions = [tuple(map(float, sample.split())) for sample in samples]
+            target = tuple(map(float, end.split()))
+            if not positions or math.dist(positions[-1], target) > 16:
+                failures.append(f"lane {index} missed its goal: {samples[-1:]}")
+            # One-second samples at each lip and through the opening. Arrival
+            # alone missed the pause against the jamb in capture 120.
+            for before, after in zip(positions, positions[1:]):
+                if -710 <= before[1] <= -586 and abs(after[1] - before[1]) < 1:
+                    failures.append(f"lane {index} stalled from {before} to {after}")
+                    break
+            print(f"Doorframe lane {index} final position: {samples[-1:]}")
+        if failures:
+            raise RuntimeError("; ".join(failures))
+        return
     if args.ceiling_turret:
         for source in (275, 924, 925, 926, 927, 928):
             if not re.search(rf"TURRET_SHOT t=\d+ actor=q3_ceiling_turret_{source}\b", log):

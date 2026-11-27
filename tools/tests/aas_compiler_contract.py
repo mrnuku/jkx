@@ -126,7 +126,8 @@ def validate_command_wiring() -> None:
     build = read("src/tools/compilers/aas/AASBuild.cpp")
     require(build, "bool RunAASForMap( const idStr &mapName, const idCmdArgs *optionArgs ) {", "AAS command core")
     # dmap must be able to compile navigation without a loaded game module.
-    require(build, 'declManager->FindType( DECL_ENTITYDEF, "aas_types", false )', "AAS type discovery")
+    require(build, 'AAS_GetTypesDict( "aas_types" )', "AAS type discovery")
+    require(build, 'declManager->FindType( DECL_ENTITYDEF, name, false )', "AAS type discovery")
     forbid(build, "gameEdit->FindEntityDefDict", "AAS type discovery")
 
     common = read("src/framework/Common.cpp")
@@ -172,7 +173,7 @@ def validate_tactical_features() -> None:
     # the types whose settings ask for them (aas32).
     optimize = body.find("file->Optimize();")
     generate = body.find("AAS_GenerateTacticalFeatures( file, mapFile );")
-    write = body.find("file->Write( name, mapFile->GetGeometryCRC() );")
+    write = body.find("file->Write( name, mapFile->GetGeometryCRC( ), basePath );")
     if not 0 <= optimize < generate < write:
         raise AssertionError("AAS build must generate tactical features after Optimize() and before Write()")
     require(body, "if ( aasSettings->generateTacticalFeatures ) {", "AAS build")
@@ -198,7 +199,7 @@ def validate_tactical_features() -> None:
     forbid(tactical, "idHashIndex", "AAS tactical generator")
 
     aas = read("src/aas/AASFile.cpp")
-    writer = function_body(aas, "bool idAASFileLocal::Write( const idStr &fileName, unsigned int mapFileCRC )", "AAS writer")
+    writer = function_body(aas, "bool idAASFileLocal::Write( const idStr &fileName, unsigned int mapFileCRC, const char *basePath )", "AAS writer")
     require(writer, "areas[i].numFeatures, areas[i].firstFeature, num );", "AAS writer")
     require(writer, r'aasFile->WriteFloatString( "featureIndex %d {\n", featureIndexes.Num() );', "AAS writer")
     require(writer, r'aasFile->WriteFloatString( "features %d {\n", features.Num() );', "AAS writer")

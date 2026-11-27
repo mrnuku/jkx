@@ -691,7 +691,8 @@ bool idAASBuild::Build( const idStr &fileName, const idAASSettings *settings ) {
 
 	Shutdown();
 
-	aasSettings = settings;
+	mapBuildSettings = *settings;
+	aasSettings		 = &mapBuildSettings;
 
 	name = fileName;
 	name.SetFileExtension( "map" );
@@ -707,6 +708,12 @@ bool idAASBuild::Build( const idStr &fileName, const idAASSettings *settings ) {
 	// into world geometry exactly like dmap and the runtime map loader do, so the
 	// navigation mesh is built from the same brushes as the .proc/.cm.
 	mapFile->Resolve();
+
+	// The Q3 converter exports solid curved surfaces as native collision patches.
+	// Include those hulls for every agent size, including previously converted maps.
+	if ( mapFile->GetNumEntities( ) && mapFile->GetEntity( 0 )->epairs.FindKey( "q3_source_model" ) ) {
+		mapBuildSettings.usePatches = true;
+	}
 
 	// check if this map has any entities that use this AAS file
 	if ( !CheckForEntities( mapFile, entityIndices ) ) {
@@ -879,7 +886,10 @@ bool idAASBuild::BuildReachability( const idStr &fileName, const idAASSettings *
 		return false;
 	}
 
+	// This pass reuses the compiled geometry, including its patch policy.
+	const bool builtWithPatches = file->settings.usePatches;
 	file->settings = *aasSettings;
+	file->settings.usePatches	= builtWithPatches;
 
 	// calculate reachability
 	reach.Build( mapFile, file );
@@ -935,7 +945,10 @@ bool idAASBuild::BuildTactical( const idStr &fileName, const idAASSettings *sett
 		return false;
 	}
 
+	// This pass reuses the compiled geometry, including its patch policy.
+	const bool builtWithPatches = file->settings.usePatches;
 	file->settings = *aasSettings;
+	file->settings.usePatches	= builtWithPatches;
 
 	// Load( name, 0 ) skips the CRC check and so records none; the file keeps
 	// matching the map it was compiled from
