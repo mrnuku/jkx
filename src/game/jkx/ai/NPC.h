@@ -17,7 +17,8 @@ protected:
 	virtual void ThinkNPC( );
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
-	void FleeUnarmed( );
+	void UpdateFleeOrder( );
+	virtual bool CheckSurrender( );
 	bool Surrender( );
 	void Disarm( );
 	using idAI::PerformAction;

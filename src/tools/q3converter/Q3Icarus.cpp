@@ -1107,6 +1107,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				value = 9;
 			} else if ( AsciiEqual( text, "bs_wander" ) ) {
 				value = 10;
+			} else if ( AsciiEqual( text, "bs_flee" ) ) {
+				value = 11;
 			} else {
 				return false;
 			}

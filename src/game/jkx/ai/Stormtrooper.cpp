@@ -1158,6 +1158,8 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			ReleaseCombatPoint( );
 			if ( !MoveToRetreatPoint( ) ) {
 				spawnArgs.SetVector( "investigateGoal", enemy.ent->GetPhysics( )->GetOrigin( ) );
+				spawnArgs.SetVector( "fleeGoal", enemy.ent->GetPhysics( )->GetOrigin( ) );
+				spawnArgs.Delete( "fleeGoalEntity" );
 				spawnArgs.SetBool( "fleeOnWaypoints", true );
 			} else {
 				spawnArgs.Delete( "fleeOnWaypoints" );
@@ -1169,7 +1171,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::RETREAT ) );
 		}
 		if ( spawnArgs.GetBool( "fleeOnWaypoints" ) ) {
-			FleeUnarmed( );
+			UpdateFleeOrder( );
 			return SRESULT_WAIT;
 		}
 	} else {

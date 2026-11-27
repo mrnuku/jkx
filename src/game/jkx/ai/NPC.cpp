@@ -126,9 +126,9 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 
 bool jkxNPC::WaitingForOrder( ) const {
 	const char *state = spawnArgs.GetString( "behavior" );
-	return !idStr::Icmp( state, "bs_search" ) || !idStr::Icmp( state, "bs_wander" ) ||
-		   !idStr::Icmp( state, "bs_jump" ) || ( ForcedMarch( ) && !leader ) || CinematicOrder( ) ||
-		   !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
+	return !idStr::Icmp( state, "bs_flee" ) || !idStr::Icmp( state, "bs_search" ) ||
+		   !idStr::Icmp( state, "bs_wander" ) || !idStr::Icmp( state, "bs_jump" ) || ( ForcedMarch( ) && !leader ) ||
+		   CinematicOrder( ) || !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
 		   !idStr::Icmp( state, "bs_noclip" ) || ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
 }
 
@@ -185,8 +185,10 @@ bool jkxNPC::CanMove( ) const {
 }
 
 bool jkxNPC::UpdateRunStatus( ) {
-	if ( !aifl.scripted && spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetBool( "fleeOnWaypoints" ) && enemy.ent &&
-		 spawnArgs.GetInt( "flee" ) > gameLocal.time && move.fl.moving && CanMove( ) ) {
+	const bool fleeing = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ||
+						 ( spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetBool( "fleeOnWaypoints" ) && enemy.ent &&
+						   spawnArgs.GetInt( "flee" ) > gameLocal.time );
+	if ( fleeing && !aifl.scripted && move.fl.moving && CanMove( ) ) {
 		move.fl.idealRunning = true;
 		return !move.fl.running;
 	}
@@ -401,7 +403,12 @@ EVENT( AI_HoldUpperAnim, jkxNPC::Event_HoldUpperAnim )
 EVENT( AI_NavGoalStatus, jkxNPC::Event_NavGoalStatus )
 END_CLASS
 
-void jkxNPC::FleeUnarmed( ) {
+bool jkxNPC::CheckSurrender( ) {
+	// Retail optional surrender requires membership in an infantry squad.
+	return false;
+}
+
+void jkxNPC::UpdateFleeOrder( ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "nextFleeThink" ) ) {
 		return;
 	}
@@ -410,12 +417,32 @@ void jkxNPC::FleeUnarmed( ) {
 	spawnArgs.SetInt( "fleeWaypoint", node );
 	const int  edge = jk2::FleeWaypointEdge( node, physicsObj.GetOrigin( ), spawnArgs.GetVector( "investigateGoal" ) );
 	idVec3	   goal;
-	const bool moving = jk2::WaypointPosition( edge, goal ) && MoveTo( goal );
+	const bool reverse = !jk2::WaypointPosition( edge, goal );
+	if ( reverse ) {
+		idEntityPtr<idEntity> previous;
+		previous.SetSpawnId( spawnArgs.GetInt( "fleeGoalEntity" ) );
+		goal = previous.GetEntity( ) ? previous.GetEntity( )->GetPhysics( )->GetOrigin( )
+									 : spawnArgs.GetVector( "fleeGoal" );
+	} else {
+		spawnArgs.Delete( "fleeGoalEntity" );
+		spawnArgs.SetVector( "fleeGoal", goal );
+	}
+	const bool moving = MoveTo( goal );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "NPC_FLEE actor=%s node=%d edge=%d moving=%d\n", GetName( ), node, edge, moving );
 	}
-	if ( !moving ) {
+	if ( spawnArgs.GetBool( "weapon_none" ) && ( !moving || reverse ) ) {
 		Surrender( );
+		return;
+	}
+	if ( !moving ) {
+		// Retail drives forward even if navigation fails. Keep native hull collision active.
+		const idVec3 origin		 = physicsObj.GetOrigin( );
+		const idVec3 destination = reverse ? origin + ( origin - goal ) : goal;
+		StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, NULL, NULL, 0 );
+		TurnToward( destination );
+	} else if ( reverse ) {
+		TurnToward( -( goal - physicsObj.GetOrigin( ) ).ToYaw( ) );
 	}
 }
 
@@ -487,7 +514,11 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		SetState( "State_Combat" );
 		return SRESULT_DONE_WAIT;
 	}
-	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
+	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ) {
+		if ( !CheckSurrender( ) ) {
+			UpdateFleeOrder( );
+		}
+	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
 		UpdateJumpOrder( );
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" ) ||
 				!idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_wander" ) ) {
@@ -1190,10 +1221,18 @@ bool jkxNPC::SetActorWidth( float halfWidth ) {
 // These numeric slots are the ICARUS-to-SDK event interface.
 static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait",
 											   "bs_remove", "bs_noclip",  "bs_sleep",		  "bs_cinematic",
-											   "bs_jump",	"bs_search",  "bs_wander" };
+											   "bs_jump",	"bs_search",  "bs_wander",		  "bs_flee" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
 void jkxNPC::SetBehaviorOrder( int order ) {
+	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) && order != 11 ) {
+		StopMove( MOVE_STATUS_DONE );
+		spawnArgs.Delete( "fleeGoalEntity" );
+		spawnArgs.Delete( "fleeGoal" );
+	}
+	if ( order == 11 && move.goalEntity ) {
+		spawnArgs.SetInt( "fleeGoalEntity", gameLocal.GetSpawnId( move.goalEntity ) );
+	}
 	const bool waypointOrder = order == 9 || order == 10;
 	int		   home			 = -1;
 	if ( waypointOrder ) {
