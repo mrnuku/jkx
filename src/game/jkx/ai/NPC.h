@@ -43,7 +43,7 @@ protected:
 	bool ForcedMarch( ) const;
 	bool UpdateRunStatus( ) override;
 	static idActor *PlayerOpponent( const idPlayer &player );
-	idActor *HostileActor( const idEntity *candidate ) const;
+	idActor *HostileActor( idEntity *candidate ) const;
 	idActor *NearestVisibleEnemy( );
 	idActor *LeaderOpponent( ) const;
 	idActor *AlertOpponent( bool following );
