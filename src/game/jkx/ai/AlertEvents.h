@@ -13,10 +13,11 @@ struct alertEvent_t {
 	int			 id;
 	int			 time;
 	bool		 needLOS;
+	float		 addLight;
 };
 
 void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alertLevel_t level, alertType_t type,
-					bool needLOS = false );
+					bool needLOS = false, float addLight = 0.0f );
 const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId = -1, alertLevel_t minimum = alertLevel_t::MINOR,
 									  bool requireOwner = false );
 void ThrownSaberAlert( idActor &owner, const idVec3 &position, float bladeLength );

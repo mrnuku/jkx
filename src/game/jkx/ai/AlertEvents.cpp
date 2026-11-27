@@ -66,7 +66,7 @@ void PlayerFootstepAlert( idPlayer &player ) {
 }
 
 void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alertLevel_t level, alertType_t type,
-					bool needLOS ) {
+					bool needLOS, float addLight ) {
 	if ( gameLocal.isMultiplayer || !gameLocal.world ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
 		return;
@@ -75,8 +75,8 @@ void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alert
 	if ( alerts.Num( ) == alerts.Max( ) ) {
 		alerts.RemoveIndex( 0 );
 	}
-	const alertEvent_t event = { position,		radius,			level,	type, gameLocal.GetSpawnId( &owner ),
-								 nextAlertId++, gameLocal.time, needLOS };
+	const alertEvent_t event = { position,		radius,			level,	 type,	  gameLocal.GetSpawnId( &owner ),
+								 nextAlertId++, gameLocal.time, needLOS, addLight };
 	alerts.Append( event );
 	if ( !idStr::Cmp( ai_debugActions.GetString( ), "*" ) ) {
 		gameLocal.Printf( "NPC_ALERT t=%d owner=%s id=%d type=%d level=%d radius=%g origin=%s\n", gameLocal.time,
@@ -161,6 +161,7 @@ void SaveAlertEvents( idSaveGame &save ) {
 		save.WriteInt( event.id );
 		save.WriteInt( event.time );
 		save.WriteBool( event.needLOS );
+		save.WriteFloat( event.addLight );
 	}
 }
 
@@ -192,6 +193,7 @@ void RestoreAlertEvents( idRestoreGame &save ) {
 		save.ReadInt( event.id );
 		save.ReadInt( event.time );
 		save.ReadBool( event.needLOS );
+		save.ReadFloat( event.addLight );
 		alerts.Append( event );
 	}
 }

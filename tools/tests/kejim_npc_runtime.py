@@ -268,6 +268,7 @@ def main() -> None:
                         help="check a disarmed guard equipping and firing a dropped weapon")
     parser.add_argument("--tower-search", action="store_true", help="isolate waypoint travel through the open tower door")
     parser.add_argument("--turret-target", action="store_true", help="exercise Jan's acquisition of hostile turret bodies")
+    parser.add_argument("--ceiling-turret", action="store_true", help="exercise Kejim's authored ceiling guns")
     parser.add_argument("--weapon-reload", action="store_true", help="save and restore an NPC while approaching a dropped rifle")
     parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan"),
                         help="release an unarmed guard to seek a rifle, optionally letting a squadmate take it first")
@@ -1209,6 +1210,40 @@ def main() -> None:
                                  f"""script '$scout.jkxSetActor("SET_LOOK_FOR_ENEMIES", {patrol})'""",
                                  "waitMsec 100", f"echo GONK_BEGIN_{order}_{patrol}", "testMission scout",
                                  "waitMsec 500", "testMission scout", "echo GONK_END"])
+    if args.ceiling_turret:
+        label = "kejim-ceiling-turret"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        gun = "q3_ceiling_turret_925"
+        commands = ["developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 4000",
+                    "listEntities *ceiling_turret*", f"ai_debugActions {gun}", "setviewpos 3400 550 -520 210", "waitMsec 4800",
+                    f"openq4_testInput 300 aim {gun}", "waitMsec 400", f"listSpawnArgs {gun}",
+                    'screenshot "screenshots/ceiling-turret-firing.png"', f"trigger {gun}", "waitMsec 800",
+                    f"listSpawnArgs {gun}", "waitMsec 850", f"listSpawnArgs {gun}", f"trigger {gun}",
+                    "waitMsec 3300", f"listSpawnArgs {gun}", f"damage {gun} 1 demp2_damage",
+                    f"testMission {gun}", "waitMsec 450", f"listSpawnArgs {gun}",
+                    "saveGame CeilingTurretFixture", "waitMsec 200", "loadGame CeilingTurretFixture",
+                    "waitMsec 2000", f"listSpawnArgs {gun}", f"testMission {gun}", f"damage {gun} 1 demp2_pulse_damage",
+                    "waitMsec 100", f"testMission {gun}", 'screenshot "screenshots/ceiling-turret-destroyed.png"',
+                    "waitMsec 1800", 'screenshot "screenshots/ceiling-turret-wreck.png"',
+                    "setviewpos 2700 -1190 -556 21 27 0",
+                    'spawn ceiling_turret name notice origin "2870 -1120 -625" turret_start_off 1 turret_radius 1 source_targetname on_acquire',
+                    'spawn ceiling_turret name death_relay origin "2920 -1120 -625" turret_start_off 1 turret_radius 1 source_targetname on_destroy',
+                    'spawn ceiling_turret name floor_mount origin "2750 -1120 -639" rotation "1 0 0 0 -1 0 0 0 -1" '
+                    'turret_invert_pitch 0 source_target2 on_acquire source_target on_destroy',
+                    "ai_debugActions floor_mount", "waitMsec 6000", "listSpawnArgs floor_mount",
+                    "setviewpos 3400 550 -520 210", "waitMsec 3200", "listSpawnArgs floor_mount",
+                    'spawn ceiling_turret name near_witness origin "2770 -1120 -625" turret_start_off 1',
+                    'spawn ceiling_turret name far_witness origin "2800 -1120 -625" turret_start_off 1',
+                    "waitMsec 100", "damage floor_mount 1000", "waitMsec 100", "testMission near_witness",
+                    "testMission far_witness", "echo TURRET_RECEIVERS", "listSpawnArgs notice",
+                    "listSpawnArgs death_relay", "echo END_RECEIVERS"]
+        for source, position in ((275, "292 228 -456"), (924, "604 228 -456"),
+                                 (926, "3680 572 -520"), (927, "4364 1428 -520"),
+                                 (928, "4068 1364 -520")):
+            commands.extend([f"ai_debugActions q3_ceiling_turret_{source}", f"setviewpos {position} 180",
+                             "waitMsec 3200", f"listSpawnArgs q3_ceiling_turret_{source}"])
+        commands.extend(["g_skill 0", "devmap jk2/kejim_post", "waitMsec 800",
+                         "echo TURRET_EASY", "listEntities *ceiling_turret*", "echo END_EASY"])
     if args.probe:
         label = "kejim-imperial-probe"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1471,6 +1506,40 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.ceiling_turret:
+        for source in (275, 924, 925, 926, 927, 928):
+            if not re.search(rf"TURRET_SHOT t=\d+ actor=q3_ceiling_turret_{source}\b", log):
+                raise RuntimeError(f"No observed shot from authored ceiling turret {source}")
+        shots = [int(n) for n in re.findall(r'"turret_shots"\s+(?:\^\d)?"(\d+)"', log)]
+        if len(shots) < 4 or not (0 < shots[0] <= shots[1] == shots[2] < shots[3]):
+            raise RuntimeError(f"Turret failed fire, shutdown or restart: {shots}")
+        if len(shots) < 6 or shots[4] != shots[3] or shots[5] <= shots[4]:
+            raise RuntimeError(f"DEMP shutdown or restored fire failed: {shots}")
+        health = re.findall(r"testMission: name=q3_ceiling_turret_925 health=(\d+)", log)
+        if health[:3] != ["10", "10", "0"]:
+            raise RuntimeError(f"Expected primary DEMP hit, restore and lethal pulse: {health}")
+        acquired = re.search(r"TURRET_ACQUIRE t=(\d+) actor=q3_ceiling_turret_925 target=player1 ready=(\d+)", log)
+        first = re.search(r"TURRET_SHOT t=(\d+) actor=q3_ceiling_turret_925", log)
+        if not acquired or not first or int(acquired[2]) - int(acquired[1]) != 1400 or int(first[1]) <= int(acquired[2]):
+            raise RuntimeError("Authored turret failed the acquisition windup")
+        directions = re.findall(r"TURRET_SHOT t=\d+ actor=floor_mount direction=[-\d.]+ [-\d.]+ ([-\d.]+)", log)
+        if not directions or max(map(float, directions)) <= 0 or "actor=floor_mount target=player1" not in log:
+            raise RuntimeError("Floor mount failed to fire upward at the player")
+        if not re.search(r"TURRET_LOST t=\d+ actor=floor_mount target=player1", log):
+            raise RuntimeError("Floor mount retained the target after it left the room")
+        near = re.search(r"testMission: name=near_witness health=(\d+)", log)
+        if not near or not 90 <= int(near[1]) < 100 or "name=far_witness health=100" not in log:
+            raise RuntimeError("Turret explosion failed the near and far splash controls")
+        receivers = log.split("TURRET_RECEIVERS", 1)[1].split("END_RECEIVERS", 1)[0]
+        if re.findall(r'"turret_enabled"\s+(?:\^\d)?"(\d+)"', receivers) != ["1", "1"]:
+            raise RuntimeError("Authored acquisition and destruction targets failed")
+        easy = log.split("TURRET_EASY", 1)[1].split("END_EASY", 1)[0]
+        if set(re.findall(r"q3_ceiling_turret_(\d+)", easy)) != {"924", "925", "928"}:
+            raise RuntimeError(f"Incorrect easy turret roster: {easy}")
+        if re.search(r"WARNING:.*file (?:effects/turret_(?:explosion|pain)|materials/ceiling_turret)", log):
+            raise RuntimeError("Turret effect or material failed to parse")
+        print(f"Section 1 ceiling turret shot counts across use cycles: {shots[:4]}")
+        return
     if args.probe:
         before, after = log.split("testMission: name=sight_probe", 1)
         if "actor=sight_probe target=player1" in before:
