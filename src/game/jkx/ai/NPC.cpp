@@ -958,8 +958,12 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !CinematicOwnsBehavior( ) && health > 0 &&
 		 ( !enemy.ent || jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_NONE ) ) {
 		idEntity *guide = leader.GetEntity( );
-		point			= guide->IsType( idActor::Type ) ? static_cast<idActor *>( guide )->GetEyePosition( )
-														 : guide->GetPhysics( )->GetOrigin( );
+		const idVec3 leaderHead = guide->IsType( idActor::Type )
+									  ? jk2::ActorHeadSpot( *static_cast<idActor *>( guide ) )
+									  : guide->GetPhysics( )->GetOrigin( );
+		// NPC_BSFollowLeader uses the direction between the two SPOT_HEAD positions.
+		// The SDK interprets its watch point relative to GetEyePosition().
+		point = GetEyePosition( ) + ( leaderHead - jk2::ActorHeadSpot( *this ) );
 		return true;
 	}
 	// The authored cinematic behavior uses the watch target for facing. In
