@@ -24,11 +24,11 @@ private:
 	void SetTrackingSound( bool tracking );
 	void EndTracking( );
 	bool Friendly( const idEntity *entity ) const;
-	bool CanSee( idActor &actor, const idVec3 &from ) const;
-	bool MuzzleClear( const idVec3 &mount, const idVec3 &muzzle ) const;
-	idActor *FindTarget( const idVec3 &from ) const;
-	bool GetMuzzle( idVec3 &position );
-	void Fire( const idVec3 &position, idActor &target );
+	bool CanSee( idActor &actor, bool acquiring ) const;
+	idActor *FindTarget( ) const;
+	bool GetMuzzle( idVec3 &position, idVec3 &direction );
+	void Fire( const idVec3 &position, const idVec3 &direction );
+	void ExplosionDamage( idEntity *attacker );
 
 	idEntityPtr<idActor> enemy;
 	bool				 trackingSound	 = false;
@@ -47,5 +47,9 @@ private:
 	float				 pitchSign		 = -1.0f;
 	jointHandle_t		 pitchJoint		 = INVALID_JOINT;
 	jointHandle_t		 muzzleJoint	 = INVALID_JOINT;
+	float				 yawRate		 = 0.0f;
+	float				 previousPitch	 = 0.0f;
+	int					 pitchTime		 = -1000;
+	idVec3				 muzzleDirection = vec3_origin;
 	idVec3				 muzzleOffset	 = vec3_origin;
 };

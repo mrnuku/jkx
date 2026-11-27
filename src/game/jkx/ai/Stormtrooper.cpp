@@ -282,7 +282,7 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		}
 	}
 	if ( event->type == jk2::alertType_t::SOUND ||
-		 jk2::DirectedLightLevel( event->position ) * 255 >= DecisionDelay( 30, 180 ) ) {
+		 event->addLight + jk2::DirectedLightLevel( event->position ) * 255 >= DecisionDelay( 30, 180 ) ) {
 		InvestigateEvent( event->position, static_cast<int>( event->level ) );
 		if ( DebugActions( ) ) {
 			idEntityPtr<idEntity> owner;
