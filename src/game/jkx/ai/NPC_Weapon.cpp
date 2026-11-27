@@ -211,7 +211,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		}
 	} else if ( !authoredFire && target != NULL && target->IsType( idActor::Type ) &&
 				spawnArgs.GetBool( "crouch_weapon_spine" ) && idStr::Icmp( attackName, "e11" ) == 0 &&
-				!HasRifleShot( *static_cast<idActor *>( target ), muzzleOrigin ) ) {
+				!( FollowingLeader( ) ? CanShootAt( *static_cast<idActor *>( target ), muzzleOrigin )
+									  : HasRifleShot( *static_cast<idActor *>( target ), muzzleOrigin ) ) ) {
 		return NULL;
 	}
 
@@ -774,6 +775,14 @@ bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 		if ( gameLocal.time < spawnArgs.GetInt( "attackDelay" ) || yaw >= spawnArgs.GetFloat( "fov", "180" ) * 0.2f ||
 			 yaw >= spawnArgs.GetFloat( "vfov", "120" ) * 0.25f ) {
 			return false;
+		}
+		if ( enemy.ent->IsType( idActor::Type ) && !spawnArgs.GetBool( "force_fire" ) ) {
+			idVec3 muzzle;
+			idMat3 axis;
+			if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {
+				muzzle = GetEyePosition( );
+			}
+			return CanShootAt( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), muzzle );
 		}
 	}
 	if ( action == &actionRangedAttack && enemy.ent->IsType( idActor::Type ) &&

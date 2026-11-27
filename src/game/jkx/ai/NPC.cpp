@@ -1203,12 +1203,20 @@ bool jkxNPC::CheckLeaderVisibility( idActor &guide ) {
 	if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {
 		muzzle = GetEyePosition( );
 	}
-	idEntity *hit = TraceFollowLine( *this, trace, muzzle, spots[ 0 ], MASK_SHOT_BOUNDINGBOX, true );
-	if ( hit == &guide || ( trace.fraction == 0.0f && pusher == &guide ) ) {
+	return CanShootAt( guide, muzzle );
+}
+
+bool jkxNPC::CanShootAt( idActor &target, const idVec3 &muzzle ) {
+	const idPhysics *body	= target.GetPhysics( );
+	const idVec3	 origin = body->GetOrigin( ) - body->GetGravityNormal( ) * 24.0f;
+	const idVec3	 head	= target.GetEyePosition( );
+	trace_t			 trace;
+	idEntity		*hit = TraceFollowLine( *this, trace, muzzle, origin, MASK_SHOT_BOUNDINGBOX, true );
+	if ( hit == &target || ( trace.fraction == 0.0f && pusher == &target ) ) {
 		return true;
 	}
-	hit = TraceFollowLine( *this, trace, muzzle, spots[ 1 ], MASK_SHOT_BOUNDINGBOX, false );
-	if ( hit == &guide || ( spots[ 1 ] - trace.endpos ).Length( ) < gameLocal.random.RandomFloat( ) * 32.0f ) {
+	hit = TraceFollowLine( *this, trace, muzzle, head, MASK_SHOT_BOUNDINGBOX, false );
+	if ( hit == &target || ( head - trace.endpos ).Length( ) < gameLocal.random.RandomFloat( ) * 32.0f ) {
 		return true;
 	}
 	return hit && hit->IsType( idActor::Type ) && ( hit->health <= 0 || static_cast<idActor *>( hit )->team != team );

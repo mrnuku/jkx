@@ -214,6 +214,7 @@ def main() -> None:
     parser.add_argument("--escort-attack", action="store_true", help="compare follower movement during torso and leg attack clips")
     parser.add_argument("--escort-backup", action="store_true", help="check Jan backing away from a stationary nearby leader")
     parser.add_argument("--escort-sight", action="store_true", help="check follow spacing when a friendly blocks the muzzle lane")
+    parser.add_argument("--escort-shot", action="store_true", help="check an armed follower's fire with the target's head covered")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
@@ -825,6 +826,22 @@ def main() -> None:
             """script 'sys.println("UNARMED_TRACKING " + ($escort.getEnemy() == $second_guard))'""",
             """script 'sys.println("UNARMED_FACING " + (sys.angToForward($escort.getAngles()) * sys.vecNormalize($player1.getOrigin() - $escort.getOrigin())))'""",
         ]
+    if args.escort_shot:
+        label = "kejim-escort-shot"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+                    "setviewpos 226 -1723 8 0", "ai_debugActions shooter",
+                    'spawn jan name shooter origin "230 -1796 -62" angle 0 model jan_armed_model def_attach_e11 jan_e11_held '
+                    'action_rangedAttack 1 action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 '
+                    'def_attack_e11 projectile_e11_guard onlyTarget defender',
+                    'spawn stormtrooper name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 5000',
+                    "waitMsec 600", """script '$shooter.setNamedEnemy("defender")'""",
+                    "echo OPEN_LANE", "waitMsec 4000",
+                    'spawn func_static name panel origin "430 -1796 -64" solid 1 mins "-4 -70 40" maxs "4 70 100"',
+                    "waitMsec 1600", "echo HEAD_COVERED", "waitMsec 4000", "testMission defender",
+                    'spawn func_static name lower origin "430 -1796 -64" solid 1 mins "-4 -70 0" maxs "4 70 40"',
+                    "waitMsec 1200", "echo FULL_COVER", "waitMsec 3000",
+                    """script '$panel.remove()'""", """script '$lower.remove()'""", "echo REOPENED", "waitMsec 4000"]
     if args.escort_sight:
         label = "kejim-follow-sight"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1311,6 +1328,16 @@ void startRaisedJump() {
             if not facing or float(facing[1]) < 0.85:
                 raise RuntimeError(f"Follower facing or retained target failed at {marker}. See {label}.log")
         print(f"Jan cleared the living target, retained {deadline[1]} ms on her enemy check, and fired after reacquiring it.")
+        return
+    if args.escort_shot:
+        _, _, phases = log.partition("\nOPEN_LANE")
+        clear, _, phases = phases.partition("\nHEAD_COVERED")
+        covered, _, phases = phases.partition("\nFULL_COVER")
+        blocked, _, reopened = phases.partition("\nREOPENED")
+        counts = [phase.count("WEAPON_SHOT actor=shooter ") for phase in (clear, covered, blocked, reopened)]
+        if not all(counts[i] for i in (0, 1, 3)) or counts[2]:
+            raise RuntimeError(f"Follower shots in open, head-covered, fully covered and reopened lanes: {counts}")
+        print(f"Follower shots in open, head-covered, fully covered and reopened lanes: {counts}")
         return
     if args.escort_sight:
         positions = [tuple(map(float, xyz.split())) for xyz in re.findall(
