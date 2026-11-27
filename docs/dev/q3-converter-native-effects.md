@@ -89,3 +89,30 @@ raw logs and reports stay in the reusable ignored scratch/profile locations.
 The playable runtime, saves and main are preserved. Native Linux/macOS execution,
 complete scene appearance, lighting, visibility and rebuilt campaign play remain
 unqualified.
+
+### Kejim security glass, capture 121
+
+The converter samples the retail `textures/tests/glass2` environment image into
+six native cubemap faces. The security pane draws its attenuation, additive
+reflection and printed alpha border in source order. The reflection uses the
+retail stage's unit gain. The same native fixture checks stage order, alongside
+the existing floor reflection and generic glass coverage.
+
+A windowed 1920×1080 Kejim Post run compared the previous fixed UV stage, the
+cubemap, and a profile-local material with only the reflection disabled. Nine
+matching lateral camera positions cover 32 units. The reflected sheen is subtle.
+The long white ceiling strips and fine glass border remain in the disabled
+control. Kejim Base uses the same exported shader and was not visually tested.
+
+The converter now selects this path from the stage directives. A static,
+wrapping additive environment image over a retained base can use a native
+cubemap regardless of the material or image name. A constant-alpha additive
+stage also weights each texel by its source alpha. Stages with animated UVs,
+clamping or vertex-dependent color retain their previous handling.
+
+Five additional in-use material declarations were regenerated from the retail
+archives: Post's `textures/tests/glass1`, and Base's `textures/tests/glass1`,
+`textures/tests/glass_security`, `textures/tests/glass_reflective` and
+`textures/common/glass_reflective`. Their other draw stages and input images
+matched the previous staged assets. The Post pane was checked at eleven camera
+positions over a 60-unit lateral move in the staged 1080p runtime.

@@ -626,20 +626,21 @@ int MaterialFixtures( ) {
 		"environment}\n}\n";
 	Check( source.Open( effects, sizeof( effects ) ), "effects source invalid" );
 	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
-			   plan.stages.Num( ) == 2 && plan.stages[ 0 ].blend == MATERIAL_CUSTOM && plan.nativeSpecular &&
-			   plan.replacedEnvironmentStages == 1 && plan.specularColor[ 0 ] == 0.06f,
-		   "glass attenuation/border coverage or native specular replacement lost" );
+			   plan.stages.Num( ) == 2 && plan.stages[ 0 ].blend == MATERIAL_CUSTOM && !plan.nativeSpecular &&
+			   plan.nativeReflectionStage == 1 && !plan.nativeReflectionAlpha && plan.nativeReflectionGain == 1.0f,
+		   "glass attenuation, border or native cubemap lost" );
+	const char	  *glassImages[] = { images[ 0 ], images[ 1 ], "textures/test/cube" };
 	materialFile_t glass;
-	Check( WriteMaterial( source, plan, "textures/test/glass", images, 2, glass, settings, diagnostic ),
+	Check( WriteMaterial( source, plan, "textures/test/glass", glassImages, 3, glass, settings, diagnostic ),
 		   "glass output failed" );
 	glass.bytes.Append( 0 );
 	const char *glassText = reinterpret_cast<const char *>( glass.bytes.Ptr( ) );
 	Check( strstr( glassText, "blend gl_zero, gl_one_minus_src_color" ) && strstr( glassText, "translucent" ) &&
-			   strstr( glassText, "blend specularmap" ) && !strstr( glassText, "reflection.tga" ),
+			   strstr( glassText, "texgen reflect" ) && !strstr( glassText, "blend specularmap" ),
 		   "glass blend changed or fake environment draw survived" );
 	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && !plan.translucent && plan.stages.Num( ) == 1 &&
-			   plan.stages[ 0 ].diffuse && plan.replacedEnvironmentStages == 1 && plan.enabledDetailStages == 1 &&
-			   plan.specularColor[ 0 ] == 0.06f * ( 63.0f / 255.0f ),
+			   plan.stages[ 0 ].diffuse && plan.nativeReflectionAlpha && plan.enabledDetailStages == 1 &&
+			   plan.nativeReflectionGain == 63.0f / 255.0f,
 		   "floor environment/detail conversion wrong" );
 	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages[ 0 ].constantRgb &&
 			   plan.stages[ 0 ].constantAlpha && plan.stages[ 0 ].color[ 0 ] == 127.0f / 255.0f &&
@@ -667,6 +668,32 @@ int MaterialFixtures( ) {
 			   strstr( floorText, "blend add\ntexgen reflect\ncubeMap \"textures/test/cube\"" ) != NULL &&
 			   strstr( floorText, "blend specularmap" ) == NULL,
 		   "Kejim floor cubemap stage replaced the lit base or retained the white specular approximation" );
+	const unsigned char securityGlass[] =
+		"textures/tests/glass_security_border {\nsurfaceparm trans\n"
+		"{map textures/tests/glass2 blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR}\n"
+		"{map textures/tests/glass2 blendFunc add tcGen environment}\n{map border.tga blendFunc blend}\n}";
+	Check( source.Open( securityGlass, sizeof( securityGlass ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.nativeReflectionStage == 1 &&
+			   plan.nativeReflectionGain == 1.0f && plan.stages.Num( ) == 2,
+		   "security glass did not retain its full-strength environment stage" );
+	const char	  *paneImages[] = { "textures/test/pane", "textures/test/border", "textures/test/reflection" };
+	materialFile_t pane;
+	Check( WriteMaterial( source, plan, "textures/test/security", paneImages, 3, pane, settings, diagnostic ),
+		   "security glass export failed" );
+	pane.bytes.Append( 0 );
+	const char *paneText	= reinterpret_cast<const char *>( pane.bytes.Ptr( ) );
+	const char *attenuation = strstr( paneText, "blend gl_zero, gl_one_minus_src_color" );
+	const char *environment = strstr( paneText, "texgen reflect\ncubeMap" );
+	const char *border		= strstr( paneText, "blend blend" );
+	Check( attenuation && environment && border && attenuation < environment && environment < border &&
+			   !strstr( paneText, "blend specularmap" ),
+		   "security glass stage order or lighting changed" );
+	const unsigned char modifiedGlass[] = "textures/other/pane {\n{map base.tga}\n"
+										  "{map env.tga blendFunc add tcGen environment tcMod scroll .1 0}\n}";
+	Check( source.Open( modifiedGlass, sizeof( modifiedGlass ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && !plan.nativeReflectionImage[ 0 ] &&
+			   plan.replacedEnvironmentStages == 1 && plan.nativeSpecular,
+		   "scrolling environment map was baked into a static cube" );
 	const unsigned char numbers[] = "numbers { values +.25 -2e-1 1e128 nan 1e+ 0x1 1,2 . }";
 	Check( source.Open( numbers, sizeof( numbers ) ), "numeric source invalid" );
 	const int firstNumber = source.Directive( 0 )->firstToken + 1;

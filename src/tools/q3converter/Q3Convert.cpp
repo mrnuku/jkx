@@ -375,13 +375,15 @@ static bool ExportReflectionCube( assetSet_t &assets, const materialPlan_t &plan
 				const float s		  = ( 2.0f * x + 1.0f ) / edge - 1.0f;
 				idVec3		direction = centers[ face ] + sAxes[ face ] * s + tAxes[ face ] * t;
 				direction.Normalize( );
-				// On an up-facing floor, Raven's wrapped UVs are half the reflection vector's XY.
+				// Raven uses half the reflected view vector's world-space XY as wrapped UVs.
 				const int	u	   = int( ( 1.0f + 0.5f * direction.x ) * width ) % width;
 				const int	v	   = int( ( 1.0f + 0.5f * direction.y ) * height ) % height;
 				const byte *source = pixels.Ptr( ) + ( v * width + u ) * 4;
 				byte	   *dest   = facePixelsRgba.Ptr( ) + ( y * edge + x ) * 4;
+				const float gain =
+					plan.nativeReflectionGain * ( plan.nativeReflectionAlpha ? source[ 3 ] / 255.0f : 1.0f );
 				for ( int channel = 0; channel < 3; ++channel ) {
-					dest[ channel ] = byte( source[ channel ] * plan.nativeReflectionGain + 0.5f );
+					dest[ channel ] = byte( source[ channel ] * gain + 0.5f );
 				}
 				dest[ 3 ] = 255;
 			}

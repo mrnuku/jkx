@@ -764,6 +764,8 @@ void materialPlan_t::Clear( ) {
 	}
 	nativeReflectionImage[ 0 ] = '\0';
 	nativeReflectionGain	   = 0;
+	nativeReflectionStage	   = -1;
+	nativeReflectionAlpha	   = false;
 	replacedEnvironmentStages = 0;
 	enabledDetailStages		  = 0;
 	surface					 = nativeSurfaceProfile_t( );
@@ -1208,38 +1210,28 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.sourceCrystalReflectionUv = true;
 			++plan.approximations;
 		}
-		if ( stage.environment && stage.blend == MATERIAL_ADD && stage.modifierCount == 0 && !stage.animated &&
-			 !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE &&
-			 source.Equal( record->nameToken, "textures/tests/glass_security_border" ) &&
-			 strcmp( stage.image, "textures/tests/glass2" ) == 0 ) {
-			// Keep the faint reflection between glass attenuation and the printed alpha border.
-			// Native reflection texgen needs a cubemap, so sample the retail image with the pane UVs.
-			stage.environment = false;
-			stage.constantRgb = true;
-			for ( int channel = 0; channel < 3; ++channel ) {
-				stage.color[ channel ] *= 0.8f;
-			}
-			++plan.approximations;
-		}
-		if ( stage.environment && kept > 0 && plan.nativeReflectionImage[ 0 ] == '\0' &&
-			 source.Equal( record->nameToken, "textures/kejim/newfloor_kej" ) &&
-			 idStr::Icmp( stage.image, "textures/kejim/env_newfloor_kej" ) == 0 && stage.blend == MATERIAL_ALPHA_ADD &&
-			 stage.constantAlpha && !stage.constantRgb && stage.frameCount == 1 && stage.modifierCount == 0 &&
-			 !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.vertexColor &&
-			 !stage.inverseVertexColor && !stage.glow && stage.alphaWave.kind == materialWave_t::NONE &&
-			 stage.rgbWave.kind == materialWave_t::NONE ) {
-			// Approximate the horizontal floor's 2D environment stage with a native reflection cubemap.
+		const bool alphaWeighted = stage.blend == MATERIAL_ALPHA_ADD && stage.constantAlpha;
+		if ( stage.environment && kept > 0 && !plan.sourceSprite && !plan.nativeReflectionImage[ 0 ] &&
+			 !plan.replacedEnvironmentStages && ( stage.blend == MATERIAL_ADD || alphaWeighted ) &&
+			 stage.image[ 0 ] != '$' && strcmp( stage.image, "_white" ) != 0 && !stage.clamp && !stage.constantRgb &&
+			 !stage.sourceLightingDiffuse && !stage.sourceAlphaSpecular && !stage.animated && stage.frameCount == 1 &&
+			 stage.modifierCount == 0 && !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE &&
+			 !stage.vertexColor && !stage.inverseVertexColor && !stage.glow &&
+			 stage.alphaWave.kind == materialWave_t::NONE && stage.rgbWave.kind == materialWave_t::NONE ) {
+			// Preserve the environment pass at its authored position among the retained stages.
 			memcpy( plan.nativeReflectionImage, stage.image, strlen( stage.image ) + 1 );
-			plan.nativeReflectionGain = stage.color[ 3 ];
+			plan.nativeReflectionGain  = alphaWeighted ? stage.color[ 3 ] : 1.0f;
+			plan.nativeReflectionAlpha = alphaWeighted;
+			plan.nativeReflectionStage = kept;
 			plan.nativeSpecular		  = false;
 			++plan.approximations;
 			continue;
 		}
 		if ( stage.environment ) {
 			if ( plan.sourceSprite || kept == 0 || stage.frameCount != 1 || plan.replacedEnvironmentStages != 0 ||
-				 stage.glow || stage.vertexColor || stage.inverseVertexColor || stage.depthWrite ||
-				 stage.alphaTest != MATERIAL_ALPHA_NONE || stage.rgbWave.kind != materialWave_t::NONE ||
-				 stage.alphaWave.kind != materialWave_t::NONE ||
+				 plan.nativeReflectionImage[ 0 ] || stage.glow || stage.vertexColor || stage.inverseVertexColor ||
+				 stage.depthWrite || stage.alphaTest != MATERIAL_ALPHA_NONE ||
+				 stage.rgbWave.kind != materialWave_t::NONE || stage.alphaWave.kind != materialWave_t::NONE ||
 				 ( stage.blend != MATERIAL_ADD && stage.blend != MATERIAL_ALPHA_ADD ) ) {
 				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 							 source.Directive( source.Stage( i )->firstDirective )->firstToken );
@@ -1457,7 +1449,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		 !archiveView_t::Normalize( nativeName, checked ) ) {
 		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
-	if ( reflection && ( plan.sourceSky || resolvedImages[ imageCount ] == NULL ||
+	if ( reflection && ( plan.sourceSky || plan.nativeReflectionStage < 0 ||
+						 plan.nativeReflectionStage > plan.stages.Num( ) || resolvedImages[ imageCount ] == NULL ||
 						 !archiveView_t::Normalize( resolvedImages[ imageCount ], checked ) ) ) {
 		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
@@ -1762,7 +1755,15 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		out.Text( "}\n" );
 	}
 	imageOffset = 0;
-	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+	for ( int i = 0; i <= plan.stages.Num( ); ++i ) {
+		if ( reflection && i == plan.nativeReflectionStage ) {
+			out.Text( "{\nblend add\ntexgen reflect\ncubeMap \"" );
+			out.Text( resolvedImages[ imageCount ] );
+			out.Text( "\"\n}\n" );
+		}
+		if ( i == plan.stages.Num( ) ) {
+			break;
+		}
 		const materialStage_t &stage = plan.stages[ i ];
 		for ( int frame = 0; frame < stage.frameCount; ++frame ) {
 			if ( !Poll( source, settings, diagnostic, -1 ) ) {
@@ -1963,11 +1964,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			out.Text( invertCutout ? "\" )\n}\n" : "\"\n}\n" );
 		}
 	}
-	if ( reflection ) {
-		out.Text( "{\nblend add\ntexgen reflect\ncubeMap \"" );
-		out.Text( resolvedImages[ imageCount ] );
-		out.Text( "\"\n}\n" );
-	}
+
 	if ( settings.actorFill && plan.mountedGlowImage[ 0 ] == '\0' && !plan.translucent && !plan.sourceSprite &&
 		 !plan.sourceWaveDeform ) {
 		int image = 0;
