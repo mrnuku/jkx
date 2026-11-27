@@ -128,6 +128,19 @@ def exterior_lift_commands() -> list[str]:
     return commands
 
 
+def verify_exterior_orders(log: str) -> None:
+    orders = re.findall(r"^JAN_ROUTE [\d.]+ state=(\w+) leader=(\d) chase=(\d) hold=(\d) point=(\d+)$",
+                        log, re.M)
+    if not any(state == "bs_follow_leader" and leader == "1" for state, leader, _, _, _ in orders):
+        raise RuntimeError("No authored follow order observed on the shuttle route")
+    holds = [int(point) for state, leader, _, hold, point in orders
+             if state == "bs_default" and leader == "0" and hold == "1"]
+    if not holds or any(holds):
+        raise RuntimeError(f"Expected Jan to leave cover unreserved during the door and lift hold: {holds}")
+    reserved = sum(int(point) != 0 for _, _, _, _, point in orders)
+    print(f"Jan had an assigned combat point at {reserved}/{len(orders)} exterior route samples.")
+
+
 def verify_generator(log: str, after_alarm: bool) -> None:
     if re.search(r"'player1' telefragged '[^']+'", log):
         raise RuntimeError("A test station placed Kyle inside a live entity")
@@ -707,6 +720,18 @@ def main() -> None:
         config = profile / "jkx/configs" / (label + ".cfg")
         lower_level = commands.index("setviewpos 950 -469 -443 0")
         commands = exterior_lift_commands() + ["ai_debugActions *"] + commands[lower_level:]
+        # Sample after the route's existing waits, without changing mission orders or timing.
+        jan = "$q3_jan_347"
+        sample = (f"""script 'sys.println("JAN_ROUTE " + sys.getTime() + " state=" + {jan}.getKey("behavior")"""
+                  f""" + " leader=" + ({jan}.getLeader() == $player1) + " chase=" + (1 - {jan}.getFloatKey("no_enemy_chase"))"""
+                  f""" + " hold=" + {jan}.getFloatKey("hold_disable_enemy_proximity") + " point=" + {jan}.getFloatKey("cp_point"))'""")
+        sampled_commands = []
+        for command in commands:
+            sampled_commands.append(command)
+            if command.startswith("waitMsec"):
+                sampled_commands.append(sample)
+        commands = sampled_commands
+
     if args.hearing:
         label = "kejim-shuttle-hearing"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1235,6 +1260,7 @@ void startRaisedJump() {
     if args.exterior_alarm_generator:
         if "LANDING_REACHED 1" not in log:
             raise RuntimeError("Jan did not reach the landing on the exterior route")
+        verify_exterior_orders(log)
         for goal in ("shoot_bigdoor", "enter_lift_start", "enter_lift", "leave_lift"):
             if not re.search(rf"NPC_NAV_START .*actor=q3_jan_347 goal={goal} ", log):
                 raise RuntimeError(f"Jan never received the exterior {goal} order")
