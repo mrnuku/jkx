@@ -12798,3 +12798,5 @@ state and older implementation boundaries do not override the current roadmap.
 - Kejim Base’s remote mouse now drives at the speeds set by the terminal sequence, including after a replacement spawns. Stepping on a mouse makes it back away without repeating its pain sound on every contact.
 
 - Imperial probes on Kejim Post now fly their patrols, strafe around obstacles and fire their Outcast blaster. A DEMP2 hit can send a probe crashing to the floor.
+
+- Destroyed Imperial probes throw off their own legs and fragments in an Outcast-style blast.

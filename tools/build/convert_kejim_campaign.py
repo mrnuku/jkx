@@ -60,6 +60,7 @@ PHASES = {
         ("jk2-medium-explosion", "textures/jk2/med_explode/exp1_1.jpg"),
         ("jk2-gonk", "def/gonk_model.def"),
         ("jk2-probe-media", "def/probe_model.def"),
+        ("jk2-probe-debris", "models/jk2/probe_droid_smleg.lwo"),
         ("jk2-interrogator-media", "def/interrogator_model.def"),
     ),
     "bryar": (

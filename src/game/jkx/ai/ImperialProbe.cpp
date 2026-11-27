@@ -320,7 +320,7 @@ void jkxImperialProbe::OnDeath( ) {
 	StopSound( SND_CHANNEL_BODY, false );
 	StopSound( SND_CHANNEL_VOICE, false );
 	const idVec3 origin = physicsObj.GetOrigin( ) + idVec3( 0, 0, 50 );
-	gameLocal.PlayEffect( spawnArgs, "fx_probe_death", origin, GetPhysics( )->GetAxis( ) );
+	gameLocal.PlayEffect( spawnArgs, "fx_probe_death", origin, idVec3( 0, 0, 1 ).ToMat3( ) );
 	int soundLength = 0;
 	StartSound( "snd_probe_death", SND_CHANNEL_ANY, 0, false, &soundLength );
 	GetPhysics( )->SetContents( 0 );
