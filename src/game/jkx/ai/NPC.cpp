@@ -6,6 +6,16 @@
 #include "../OutcastRandom.h"
 
 void jkxNPC::Think( ) {
+	if ( !aifl.dead && health > 0 && !aifl.scripted && !cinematic &&
+		 !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_wait" ) ) {
+		// NPC_BSWait only updates facing. Keep native animation and physics running.
+		if ( !stateThread.CurrentStateIs( "State_WaitOrder" ) ) {
+			StopMove( MOVE_STATUS_DONE );
+			SetState( "State_WaitOrder" );
+		}
+		idAI::Think( );
+		return;
+	}
 	if ( team != AITEAM_MARINE ) {
 		ThinkNPC( );
 		return;
@@ -52,6 +62,18 @@ EVENT( AI_HoldAnim, jkxNPC::Event_HoldAnim )
 EVENT( AI_HoldUpperAnim, jkxNPC::Event_HoldUpperAnim )
 EVENT( AI_NavGoalStatus, jkxNPC::Event_NavGoalStatus )
 END_CLASS
+
+CLASS_STATES_DECLARATION( jkxNPC )
+STATE( "State_WaitOrder", jkxNPC::State_WaitOrder )
+END_CLASS_STATES
+
+stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
+	if ( idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_wait" ) ) {
+		SetState( "State_Combat" );
+		return SRESULT_DONE_WAIT;
+	}
+	return SRESULT_WAIT;
+}
 
 void jkxNPC::BindVoiceProfile( ) {
 	const char *profile = spawnArgs.GetString( "voice_profile" );
@@ -711,6 +733,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		spawnArgs.SetFloat( "follow_distance", value > 0.0f ? value : 96.0f );
 		ForceTacticalUpdate( );
+	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && value == 3.0f ) {
+		spawnArgs.Set( "behavior", "bs_wait" );
+		WakeUp( );
 	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
 		spawnArgs.Set( "behavior", value == 2.0f ? "bs_follow_leader" : "bs_default" );
 		if ( value == 2.0f ) {
