@@ -337,6 +337,9 @@ void jkxNPC::UpdateJumpOrder( ) {
 
 void jkxNPC::Think( ) {
 	marchHeld = false;
+	if ( CanRecoverWeapon( ) ) {
+		TouchDroppedWeapons( );
+	}
 	if ( ForcedMarch( ) ) {
 		if ( move.goalEntity && ( move.goalEntity != leader || aifl.scripted || enemy.ent ) ) {
 			idPlayer *player = gameLocal.GetLocalPlayer( );
@@ -497,6 +500,7 @@ bool jkxNPC::Surrender( ) {
 			args.Set( "classname", item );
 			args.SetVector( "origin", physicsObj.GetAbsBounds( ).GetCenter( ) );
 			args.SetBool( "dropped", true );
+			args.SetInt( "npcDropTime", gameLocal.time );
 			idEntity *drop = NULL;
 			if ( !gameLocal.SpawnEntityDef( args, &drop ) || !drop ) {
 				return false;
@@ -1490,39 +1494,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
 		Disarm( );
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 1.0f ) {
-		const char	 *attachmentDef = spawnArgs.GetString( "blaster_attachment", "e11_held" );
-		const idDict *weaponDef		= gameLocal.FindEntityDefDict( attachmentDef, false );
-		if ( weaponDef == NULL || !weaponDef->GetBool( "weapon_attachment" ) ||
-			 animator.GetJointHandle( weaponDef->GetString( "joint" ) ) == INVALID_JOINT ||
-			 gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_attack_e11" ), false ) == NULL ||
-			 actionRangedAttack.fl.disabled || actionRangedAttack.anims.Num( ) == 0 ) {
-			gameLocal.Warning( "JKX_BLASTER_UNAVAILABLE on '%s'", GetName( ) );
-			idThread::ReturnInt( 0 );
-			return;
-		}
-		bool held = false;
-		for ( int i = 0; i < attachments.Num( ); ++i ) {
-			const idEntity *attachment = attachments[ i ].ent.GetEntity( );
-			if ( attachment != NULL && attachment->GetBindMaster( ) == this && !attachment->IsHidden( ) &&
-				 idStr::Icmp( attachment->GetEntityDefName( ), attachmentDef ) == 0 ) {
-				held = true;
-				break;
-			}
-		}
-		if ( !held ) {
-			idDict args;
-			args.Set( "classname", attachmentDef );
-			args.SetBool( "no_touch", true );
-			args.SetBool( "dropToFloor", false );
-			idEntity *attachment = NULL;
-			if ( !gameLocal.SpawnEntityDef( args, &attachment ) || attachment == NULL ) {
-				idThread::ReturnInt( 0 );
-				return;
-			}
-			Attach( attachment );
-		}
-		spawnArgs.SetBool( "weapon_none", false );
-		ForceTacticalUpdate( );
+		idThread::ReturnInt( EquipBlaster( ) );
+		return;
 	} else if ( idStr::Icmp( field, "SET_SHOOTDIST" ) == 0 ) {
 		if ( FLOAT_IS_NAN( value ) ) {
 			idThread::ReturnInt( 0 );
@@ -2089,6 +2062,76 @@ bool jk2::InKnockdown( const idAnimBlend &legs, int now ) {
 		}
 	}
 	return false;
+}
+
+bool jkxNPC::EquipBlaster( ) {
+	const char *attachmentDef =
+		spawnArgs.GetString( "blaster_attachment", spawnArgs.GetString( "def_attach_e11", "e11_held" ) );
+	const idDict *weaponDef = gameLocal.FindEntityDefDict( attachmentDef, false );
+	if ( weaponDef == NULL || !weaponDef->GetBool( "weapon_attachment" ) ||
+		 animator.GetJointHandle( weaponDef->GetString( "joint" ) ) == INVALID_JOINT ||
+		 gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_attack_e11" ), false ) == NULL ||
+		 actionRangedAttack.fl.disabled || actionRangedAttack.anims.Num( ) == 0 ) {
+		gameLocal.Warning( "JKX_BLASTER_UNAVAILABLE on '%s'", GetName( ) );
+		return false;
+	}
+	bool held = false;
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		const idEntity *attachment = attachments[ i ].ent.GetEntity( );
+		if ( attachment != NULL && attachment->GetBindMaster( ) == this && !attachment->IsHidden( ) &&
+			 idStr::Icmp( attachment->GetEntityDefName( ), attachmentDef ) == 0 ) {
+			held = true;
+			break;
+		}
+	}
+	if ( !held ) {
+		idDict args;
+		args.Set( "classname", attachmentDef );
+		args.SetBool( "no_touch", true );
+		args.SetBool( "dropToFloor", false );
+		idEntity *attachment = NULL;
+		if ( !gameLocal.SpawnEntityDef( args, &attachment ) || attachment == NULL ) {
+			return false;
+		}
+		Attach( attachment );
+	}
+	spawnArgs.Set( "weapon_attack", "e11" );
+	spawnArgs.SetBool( "weapon_none", false );
+	ForceTacticalUpdate( );
+	return true;
+}
+
+bool jkxNPC::CanRecoverWeapon( ) const {
+	return health > 0 && !aifl.dead && spawnArgs.GetBool( "weapon_none" ) && enemy.ent && enemy.ent->health > 0 &&
+		   GetPainDebounceTime( ) < gameLocal.time && spawnArgs.GetInt( "surrenderTime" ) < gameLocal.time &&
+		   !ForcedMarch( );
+}
+
+void jkxNPC::TouchDroppedWeapons( ) {
+	idClipModel *contacts[ MAX_GENTITIES ];
+	const int count = gameLocal.ClipModelsTouchingBounds( this, physicsObj.GetAbsBounds( ), CONTENTS_TRIGGER, contacts,
+														  MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *entity = contacts[ i ]->GetEntity( );
+		if ( !entity || !entity->IsType( idItem::Type ) ) {
+			continue;
+		}
+		idItem	 &item		= *static_cast<idItem *>( entity );
+		const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
+		if ( droppedAt < 0 || gameLocal.time - droppedAt < 3000 || !item.CanPickUp( ) ||
+			 jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) ) != jk2::weapon_t::WP_BLASTER ||
+			 !physicsObj.ClipContents( contacts[ i ] ) || !EquipBlaster( ) ) {
+			continue;
+		}
+		spawnArgs.SetBool( "e11_drop", true );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "NPC_RECOVER_WEAPON actor=%s item=%s age=%d\n", GetName( ), item.GetName( ),
+							  gameLocal.time - droppedAt );
+		}
+		item.Hide( );
+		item.PostEventMS( &EV_Remove, 0 );
+		return;
+	}
 }
 
 void jkxNPC::Disarm( ) {

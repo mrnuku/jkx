@@ -183,6 +183,7 @@ def main() -> None:
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
+    parser.add_argument("--recover-weapon", action="store_true", help="check a disarmed guard touching a freshly dropped rifle")
     parser.add_argument("--advance-fight", action="store_true", help="check stationary capture fire with a friendly in the lane")
     parser.add_argument("--capture-goal", action="store_true", help="set a retail capture target and reload the actor")
     parser.add_argument("--flee-order", action="store_true", help="exercise armed waypoint escape and reverse-course movement")
@@ -345,6 +346,21 @@ def main() -> None:
                 f"""script 'sys.println("FLEE_STATE " + ${actor}.getFloatKey("squadState"))'""",
                 "echo DISARM_END",
             ])
+    if args.recover_weapon:
+        label = "kejim-recover-weapon"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 150 -1796 8 0", 'spawn stormtrooper name donor origin "476 -1796 -62" behavior bs_wait',
+            "waitMsec 300", """script '$donor.kill()'""", "waitMsec 250", "listEntities *item_e11*",
+            'spawn stormtrooper name receiver origin "480 -1796 -62" behavior bs_wait',
+            "waitMsec 250", "ai_debugActions receiver", "notarget", """script '$receiver.jkxSetActor("SET_WEAPON", 0)'""",
+            """script '$receiver.setNamedEnemy("kyle")'""", "waitMsec 500",
+            """script 'sys.println("FRESH_DROP " + $receiver.getFloatKey("weapon_none"))'""",
+            "waitMsec 4200", "testMission receiver", "listEntities *item_e11*",
+            """script 'sys.println("AGED_DROP " + $receiver.getFloatKey("weapon_none"))'""",
+            """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""", "waitMsec 5500",
+        ]
     if args.patrol_idle:
         label = "kejim-idle-patrol"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -965,6 +981,15 @@ def main() -> None:
         if not re.search(rf"testMissionAI: name={successor} .*?goal={point}\b", after):
             raise RuntimeError("The surviving guard did not adopt the released movement goal")
         print(f"{owner} held {point} until death, then {successor} took it.")
+        return
+    if args.recover_weapon:
+        pickups = re.findall(r"NPC_RECOVER_WEAPON actor=receiver item=(\S+) age=(\d+)", log)
+        if (len(pickups) != 1 or int(pickups[0][1]) < 3000 or
+                not re.search(r"^FRESH_DROP 1\b", log, re.M) or not re.search(r"^AGED_DROP 0\b", log, re.M)):
+            raise RuntimeError(f"Failed rifle age, contact or equipment check: {pickups}")
+        if "WEAPON_SHOT actor=receiver weapon=weapon_e11 " not in log.partition("\nAGED_DROP")[2]:
+            raise RuntimeError("The guard did not fire his recovered E-11 after release from the hold order")
+        print(f"The disarmed guard picked up {pickups[0][0]} at {pickups[0][1]} ms and fired it.")
         return
     if args.surrender:
         if not re.search(r"^OFF_WEAPON 0\b", log, re.M) or not re.search(r"^ON_WEAPON 1\b", log, re.M):
