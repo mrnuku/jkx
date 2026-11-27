@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../weapon/Blaster.h"
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
 #include "../weapon/DeployedCharge.h"
@@ -273,8 +274,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	if ( spawnArgs.FindKey( "attack_accuracy" ) != NULL ) {
 		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
-	if ( alternate && idStr::Icmp( attackName, "e11" ) == 0 ) {
-		// The shared weapon spread supplies the retail 1.5-degree cone.
+	if ( sharedWeapon == jk2::weapon_t::WP_BLASTER ) {
+		// WP_FireBlaster applies its pitch and yaw errors once, after aiming.
 		attack_accuracy = 0.0f;
 	}
 	attack_cone		= spawnArgs.GetFloat( va( "attack_%s_cone", attackName ), "75" );
@@ -359,9 +360,16 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 
 	for ( i = 0; i < attack_count; i++ ) {
-		if ( followerShot &&
-			 ( sharedWeapon == jk2::weapon_t::WP_BLASTER || sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL ||
-			   sharedWeapon == jk2::weapon_t::WP_REPEATER ) ) {
+		if ( sharedWeapon == jk2::weapon_t::WP_BLASTER ) {
+			float		spread	 = profile.spread;
+			const char *npcClass = spawnArgs.GetString( "npc_class" );
+			if ( !alternate &&
+				 ( !idStr::Icmp( npcClass, "stormtrooper" ) || !idStr::Icmp( npcClass, "swamptrooper" ) ) ) {
+				spread += ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
+			}
+			dir = jk2::BlasterDirection( axis, spread );
+		} else if ( followerShot &&
+					( sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL || sharedWeapon == jk2::weapon_t::WP_REPEATER ) ) {
 			// Ordinary Outcast pistol and rifle fire offsets pitch and yaw independently.
 			const float spread = sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL
 									 ? Max( 0, 5 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f
@@ -456,8 +464,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			}
 			weaponPresentation.Fired( *this, *weaponDefinition, alternate, muzzleOrigin, muzzleAxis );
 			spawnArgs.Set( "weapon_effect_attack", attackName );
-			// PM_Weapon leaves NPC refire to ShootThink. The E-11 alternate burst already owns its deadlines.
-			if ( sharedWeapon != jk2::weapon_t::WP_BLASTER || !alternate ) {
+			// ShootThink owns E-11 refire, including the alternate burst follow-ups.
+			if ( sharedWeapon != jk2::weapon_t::WP_BLASTER ) {
 				spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.cadence );
 			}
 			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );

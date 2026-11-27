@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/SaberMoveController.h"
 
 
@@ -3136,7 +3137,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		scale *= static_cast<idActor *>( attacker )->GetDamageDealtScale();
 	}
 	int	damage = damageDef->GetInt( "damage" ) * scale;
-	damage = GetDamageForLocation( damage, location );
+	damage	   = jk2::IsBlasterBolt( inflictor )
+					 ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location )
+					 : GetDamageForLocation( damage, location );
 
 	// friendly fire damage
 	bool noDmgFeedback = false;

@@ -72,6 +72,7 @@ runtime_data = [
   ['def', 'script_runner.def'],
   ['def', 'jan.def'],
   ['def', 'emplaced.def'],
+  ['def', 'blaster.def'],
   ['def', 'sentry.def'],
   ['def', 'portable_sentry.def'],
   ['def', 'interrogator_runtime.def'],

@@ -6,6 +6,9 @@ public:
 	CLASS_PROTOTYPE( jkxBoltProjectile );
 	~jkxBoltProjectile( ) override;
 	void Think( ) override;
+	void RestartBlasterTrail( );
+	void LocateBlasterImpact( idActor &actor, const trace_t &collision, const idVec3 &direction );
+	int BlasterDamage( int damage, const idAnimator &animator, int joint ) const;
 	void Explode( const trace_t *collision, bool showExplodeFX, idEntity *ignore, const char *sndExplode ) override;
 	void Hide( ) override;
 	void Present( ) override;
@@ -14,6 +17,7 @@ public:
 
 private:
 	static const int MAX_BOLT_LAYERS = 8;
+	int				 impactQuarters	 = -1; // Set synchronously for each direct impact.
 
 	struct boltLayer_t {
 		const idMaterial *material = NULL;

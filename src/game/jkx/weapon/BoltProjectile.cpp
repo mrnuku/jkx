@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "Blaster.h"
 #include "../../ai/AI_Manager.h"
 #include "../../Projectile.h"
 #include "../../spawner.h"
@@ -93,7 +94,139 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 								float timeSinceFire, float damagePower ) {
 	spawnArgs.SetInt( "bolt_birth", gameLocal.time - SEC2MS( timeSinceFire ) );
 	spawnArgs.SetBool( "bolt_charged", damagePower > 1.0f && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0' );
+	if ( jk2::IsBlasterBolt( this ) ) {
+		spawnArgs.SetBool( "clipmask_rendermodel", true );
+		const bool npc = owner && !owner->IsType( idPlayer::Type );
+		spawnArgs.Set( "def_bolt", npc ? "bolt_e11_npc" : "bolt_e11" );
+		spawnArgs.SetBool( "detonate_on_fuse", false );
+		const int	  skill	 = g_skill.GetInteger( );
+		const int	  damage = npc ? ( skill <= 0 ? 6 : skill == 1 ? 12 : 16 ) : 20;
+		const idDict *base	 = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
+		if ( base && base->GetInt( "damage" ) > 0 ) {
+			damagePower *= float( damage ) / base->GetInt( "damage" );
+		}
+		const float speed = npc ? ( skill < 2 ? 1150.0f : 1610.0f ) : 2300.0f;
+		spawnArgs.SetFloat( "speed", speed );
+		idVec3 muzzle = start;
+		if ( owner ) {
+			// WP_TraceSetStart checks from the shooter's center at muzzle height.
+			idVec3 center = owner->GetPhysics( )->GetOrigin( );
+			center.z	  = muzzle.z;
+			idBounds hull;
+			hull.Zero( );
+			hull.ExpandSelf( 5.0f );
+			trace_t clearance;
+			gameLocal.TraceBounds( this, clearance, center, muzzle, hull, CONTENTS_SOLID | CONTENTS_PROJECTILECLIP,
+								   owner );
+			if ( clearance.fraction > 0.0f && clearance.fraction < 1.0f ) {
+				muzzle = clearance.endpos;
+			}
+		}
+		idProjectile::Launch( muzzle, direction, vec3_origin, timeSinceFire, damagePower );
+		if ( g_debugWeapon.GetBool( ) ) {
+			gameLocal.Printf( "E11_LAUNCH time=%d shooter=%s speed=%.0f damage=%d\n", gameLocal.time,
+							  owner ? owner->GetName( ) : "", GetPhysics( )->GetLinearVelocity( ).Length( ), damage );
+		}
+		return;
+	}
 	idProjectile::Launch( start, direction, pushVelocity, timeSinceFire, damagePower );
+}
+
+// Retail G_GetHitLocFromSurfName uses surface names, with distance checks at limb ends.
+static bool NearBlasterJoint( idActor &actor, const char *name, const idVec3 &point, float radius ) {
+	const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( name );
+	idVec3				origin;
+	idMat3				axis;
+	return joint != INVALID_JOINT && actor.GetJointWorldTransform( joint, gameLocal.time, origin, axis ) &&
+		   ( origin - point ).LengthSqr( ) < radius * radius;
+}
+
+void jkxBoltProjectile::LocateBlasterImpact( idActor &actor, const trace_t &collision, const idVec3 &direction ) {
+	impactQuarters = -1;
+	if ( actor.GetModelDefHandle( ) < 0 || actor.GetAnimator( )->GetJointHandle( "cranium" ) == INVALID_JOINT ||
+		 collision.c.id >= 0 ) {
+		return;
+	}
+	const float	 radius = GetPhysics( )->GetBounds( ).GetRadius( );
+	const idVec3 span	= direction * ( radius + CM_CLIP_EPSILON );
+	modelTrace_t hit;
+	if ( !gameRenderWorld->ModelTrace( hit, actor.GetModelDefHandle( ), collision.endpos - span,
+									   collision.endpos + span, radius ) ||
+		 !hit.surfaceName ) {
+		return;
+	}
+	const char *name = hit.surfaceName;
+	impactQuarters	 = 4;
+	if ( !idStr::Icmpn( name, "head", 4 ) ) {
+		impactQuarters = 8;
+	} else if ( !idStr::Icmpn( name, "l_hand", 6 ) || !idStr::Icmpn( name, "r_hand", 6 ) ||
+				!idStr::Icmpn( name, "w_", 2 ) ) {
+		impactQuarters = 1;
+	} else if ( !idStr::Icmpn( name, "r_leg", 5 ) || !idStr::Icmpn( name, "l_leg", 5 ) ) {
+		impactQuarters = NearBlasterJoint( actor, name[ 0 ] == 'r' ? "rtalus" : "ltalus", hit.point, 10.0f ) ? 1 : 3;
+	} else if ( !idStr::Icmpn( name, "r_arm", 5 ) || !idStr::Icmpn( name, "l_arm", 5 ) ) {
+		impactQuarters = NearBlasterJoint( actor, name[ 0 ] == 'r' ? "rhand" : "lhand", hit.point, 16.0f ) ? 1 : 2;
+	} else if ( !idStr::Icmpn( name, "hips", 4 ) ) {
+		if ( NearBlasterJoint( actor, "ltibia", hit.point, 10.0f ) ||
+			 NearBlasterJoint( actor, "rtibia", hit.point, 10.0f ) ) {
+			impactQuarters = 3;
+		}
+	} else if ( !idStr::Icmpn( name, "torso", 5 ) ) {
+		idVec3				origin;
+		idMat3				axis;
+		const jointHandle_t chest = actor.GetAnimator( )->GetJointHandle( "thoracic" );
+		if ( chest != INVALID_JOINT && actor.GetJointWorldTransform( chest, gameLocal.time, origin, axis ) ) {
+			const idMat3 facing = ( -axis[ 2 ] ).ToAngles( ).ToMat3( );
+			const idVec3 offset = hit.point - origin;
+			if ( offset * facing[ 2 ] >= -10.0f && idMath::Fabs( offset * facing[ 1 ] ) > 4.0f ) {
+				impactQuarters = 2;
+			}
+		}
+	}
+}
+
+int jkxBoltProjectile::BlasterDamage( int damage, const idAnimator &animator, int joint ) const {
+	if ( impactQuarters >= 0 ) {
+		return ( damage * impactQuarters + 3 ) / 4;
+	}
+	// Older converted meshes retain joint weights but have no authored surface names.
+	const idDeclModelDef *model = animator.ModelDef( );
+	if ( !model || animator.GetJointHandle( "cranium" ) == INVALID_JOINT ) {
+		return damage;
+	}
+	const int *parents = model->JointParents( );
+	while ( joint >= 0 && joint < model->NumJoints( ) ) {
+		const char *name = model->GetJointName( joint );
+		if ( !idStr::Icmp( name, "cranium" ) || !idStr::Icmp( name, "cervical" ) ) {
+			return damage * 2;
+		}
+		if ( name[ 0 ] == 'r' || name[ 0 ] == 'l' ) {
+			const char *part = name + 1;
+			if ( !idStr::Icmp( part, "hand" ) || !idStr::Icmpn( part, "_d", 2 ) ||
+				 !idStr::Icmp( part, "hang_tag_bone" ) || !idStr::Icmp( part, "talus" ) ||
+				 !idStr::Icmp( part, "tarsal" ) ) {
+				return ( damage + 3 ) / 4;
+			}
+			if ( !idStr::Icmpn( part, "femur", 5 ) || !idStr::Icmp( part, "tibia" ) ) {
+				return ( damage * 3 + 3 ) / 4;
+			}
+			if ( !idStr::Icmpn( part, "humerus", 7 ) || !idStr::Icmpn( part, "radius", 6 ) ) {
+				return ( damage + 1 ) / 2;
+			}
+		}
+		joint = parents[ joint ];
+	}
+	return damage;
+}
+
+void jkxBoltProjectile::RestartBlasterTrail( ) {
+	if ( !jk2::IsBlasterBolt( this ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "bolt_birth", gameLocal.time );
+	spawnArgs.Set( "def_bolt", owner && !owner->IsType( idPlayer::Type ) ? "bolt_e11_npc" : "bolt_e11" );
+	FreeLayers( );
+	layerCount = -1;
 }
 
 void jkxBoltProjectile::Present( ) {
@@ -111,7 +244,8 @@ void jkxBoltProjectile::Present( ) {
 		return;
 	}
 	const int	 age	= gameLocal.time - spawnArgs.GetInt( "bolt_birth" );
-	const float	 scale	= idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
+	const float	 scale	= jk2::IsBlasterBolt( this ) ? 0.05f + 0.95f * idMath::ClampFloat( 0.0f, 1.0f, age / 75.0f )
+													 : idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
 	for ( int index = 0; index < layerCount; ++index ) {
 		boltLayer_t	  &layer  = layers[ index ];
