@@ -185,6 +185,7 @@ def main() -> None:
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     parser.add_argument("--recover-weapon", nargs="?", const="e11", choices=("e11", "repeater", "bowcaster", "demp2", "disruptor", "flechette", "rocket"),
                         help="check a disarmed guard equipping and firing a dropped weapon")
+    parser.add_argument("--weapon-reload", action="store_true", help="save and restore an NPC while approaching a dropped rifle")
     parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan"),
                         help="release an unarmed guard to seek a rifle, optionally letting a squadmate take it first")
     parser.add_argument("--advance-fight", action="store_true", help="check stationary capture fire with a friendly in the lane")
@@ -385,6 +386,20 @@ def main() -> None:
                 "waitMsec 500", "remove rival",
             ])
         commands.extend(["waitMsec 1000; testMission receiver" for _ in range(12)])
+    if args.weapon_reload:
+        label = "kejim-weapon-reload"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 150 -1796 8 0", "g_AIsurrender 0",
+            'spawn item_e11 name dropped_rifle origin "686 -1796 -57" npcDropTime 0',
+            "waitMsec 3500", "ai_debugActions receiver", "notarget",
+            'spawn stormtrooper name receiver origin "335 -1796 -62" angle 180 weapon_none 1',
+            "waitMsec 8750", "echo WEAPON_SAVE", "listSpawnArgs receiver", "testMission receiver",
+            "saveGame WeaponPursuitFixture", "waitMsec 500", "loadGame WeaponPursuitFixture", "waitMsec 100",
+            "echo WEAPON_LOAD", "listSpawnArgs receiver", "testMission receiver", "ai_debugActions receiver",
+            "echo WEAPON_CONTINUE", *["waitMsec 700; testMission receiver" for _ in range(16)],
+        ]
     if args.recover_weapon:
         pickup = (f"item_{args.recover_weapon}" if args.recover_weapon in ("e11", "demp2")
                   else f"weapon_{args.recover_weapon}_pickup")
@@ -1063,6 +1078,23 @@ def main() -> None:
                 "WEAPON_SHOT actor=receiver weapon=weapon_e11 " not in released):
             raise RuntimeError(f"Rifle pursuit failed: distant={distant}, near={near}, seeks={seeks}, pickups={hits}, rival={rival}")
         print(f"Rifle goals after release: {seeks}. Receiver recovered {hits[0]} and fired. Other pickups: {rival}.")
+        return
+    if args.weapon_reload:
+        saved, _, loaded = re.sub(r"\^[0-9]", "", log).partition("\nWEAPON_LOAD")
+        before = saved.partition("\nWEAPON_SAVE")[2]
+        after, _, resumed = loaded.partition("\nWEAPON_CONTINUE")
+        goal = r'^"weaponPickupGoal"\s+"([1-9]\d*)"'
+        original = re.search(goal, before, re.M)
+        restored = re.search(goal, after, re.M)
+        active = r"testMissionAI: name=receiver .*? goal=dropped_rifle "
+        if ("Game Map Init SaveGame" not in before or not original or not restored or original[1] != restored[1]
+                or "NPC_SEEK_WEAPON actor=receiver " in loaded
+                or not re.search(active, before) or not re.search(active, after)):
+            raise RuntimeError("The NPC did not retain its active rifle goal across save/load")
+        pickups = re.findall(r"NPC_RECOVER_WEAPON actor=receiver item=(\S+)", resumed)
+        if pickups != ["dropped_rifle"] or "WEAPON_SHOT actor=receiver weapon=weapon_e11 " not in resumed:
+            raise RuntimeError(f"Expected one recovered rifle and subsequent fire after reload: {pickups}")
+        print(f"Restored moving receiver with pickup goal {original[1]}. He reached dropped_rifle and fired.")
         return
     if args.recover_weapon:
         pickups = re.findall(r"NPC_RECOVER_WEAPON actor=receiver item=(\S+) age=(\d+)", log)
