@@ -9,6 +9,21 @@ extern const idEventDef AI_WeaponChargeFire( "<weaponChargeFire>", "ssd" );
 extern const idEventDef AI_CombatE11Shot( "<jkxCombatE11Shot>", "sd" );
 extern const idEventDef AI_ScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
 
+bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
+	if ( spawnArgs.FindKey( "alt_fire" ) ) {
+		return spawnArgs.GetBool( "alt_fire" );
+	}
+	return spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) );
+}
+
+void jkxNPC::SetAlternateFire( bool enabled ) {
+	spawnArgs.SetBool( "alt_fire", enabled );
+	CancelWeaponCharge( );
+	CancelScriptedShots( );
+	CancelEvents( &AI_CombatE11Shot );
+	spawnArgs.Delete( "authored_e11_next" );
+}
+
 bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *target, const idVec3 &pushVelocity ) {
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "%d %s: attack %s from %s at %s\n", gameLocal.time, name.c_str( ), attackName,
@@ -24,7 +39,7 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 	if ( attackDict == NULL && weapon != jk2::weapon_t::WP_NONE ) {
 		const idDict *definition = jkxWeaponFire::Definition( weapon );
 		if ( definition != NULL ) {
-			const bool	alternate = spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) );
+			const bool	alternate = UsesAlternateFire( attackName );
 			const char *key		  = definition->GetString( alternate ? "def_altprojectile" : "def_projectile" );
 			if ( key[ 0 ] == '\0' ) {
 				key = definition->GetString( alternate ? "def_althitscan" : "def_hitscan" );
@@ -75,8 +90,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	const bool jk2 =
 		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 	const jk2::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jk2::weapon_t::WP_NONE;
-	const bool alternate = spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) ) ||
-						   ( sharedWeapon == jk2::weapon_t::WP_BLASTER && spawnArgs.GetBool( "e11_alt_fire" ) );
+	const bool					   alternate	= UsesAlternateFire( attackName );
 	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
 	const jkx::weaponFireProfile_t profile = jkxWeaponFire::Profile( sharedWeapon, alternate, held );
 	const idDict				  *weaponDefinition =
@@ -138,7 +152,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	if ( spawnArgs.FindKey( "attack_accuracy" ) != NULL ) {
 		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
-	if ( spawnArgs.GetBool( "e11_alt_fire" ) && idStr::Icmp( attackName, "e11" ) == 0 ) {
+	if ( alternate && idStr::Icmp( attackName, "e11" ) == 0 ) {
 		// The shared weapon spread supplies the retail 1.5-degree cone.
 		attack_accuracy = 0.0f;
 	}
@@ -250,7 +264,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			}
 
 
-			if ( DebugActions( ) && idStr::Cmp( attackName, "e11" ) == 0 && spawnArgs.GetBool( "e11_alt_fire" ) ) {
+			if ( DebugActions( ) && idStr::Cmp( attackName, "e11" ) == 0 && alternate ) {
 				gameLocal.Printf( "%d %s: E-11 alt bolt from (%s) toward (%s)\n", gameLocal.time, GetName( ),
 								  muzzleOrigin.ToString( 3 ), dir.ToString( 5 ) );
 			}
@@ -293,7 +307,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		} else {
 			const char *fireSound = attackDict->GetString( "snd_attack" );
 			const char *altSound  = attackDict->GetString( "snd_attack_alt" );
-			if ( altSound[ 0 ] != '\0' && spawnArgs.GetBool( "e11_alt_fire" ) ) {
+			if ( altSound[ 0 ] != '\0' && alternate ) {
 				fireSound = altSound;
 			}
 			if ( fireSound[ 0 ] != '\0' ) {
@@ -511,7 +525,7 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0
 			? jkxWeaponFire::FromAttack( attackName )
 			: jk2::weapon_t::WP_NONE;
-	const bool alternate  = spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) );
+	const bool alternate  = UsesAlternateFire( attackName );
 	const int  chargeTime = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
 	if ( jkxWeaponFire::Charges( weapon, alternate ) && chargeTime > 0 &&
 		 !spawnArgs.GetBool( "weapon_charge_releasing" ) ) {
@@ -534,7 +548,7 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 		return;
 	}
 	const bool authoredFire = spawnArgs.GetBool( "force_fire" );
-	const bool altE11		= spawnArgs.GetBool( "e11_alt_fire" ) && idStr::Cmp( attackName, "e11" ) == 0;
+	const bool altE11		= alternate && idStr::Cmp( attackName, "e11" ) == 0;
 	idEntity  *target		= authoredFire && altE11 ? NULL : enemy.ent.GetEntity( );
 	if ( altE11 && ( gameLocal.time < spawnArgs.GetInt( "authored_e11_next" ) ||
 					 ( !authoredFire && ( target == NULL || target->health <= 0 ) ) ) ) {
@@ -596,7 +610,7 @@ void jkxNPC::Event_ScriptedE11Shot( const char *jointName ) {
 	if ( health <= 0 ||
 		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&
 		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
-		 ai_disableAttacks.GetBool( ) || !spawnArgs.GetBool( "force_fire" ) || !spawnArgs.GetBool( "e11_alt_fire" ) ||
+		 ai_disableAttacks.GetBool( ) || !spawnArgs.GetBool( "force_fire" ) || !UsesAlternateFire( "e11" ) ||
 		 spawnArgs.GetBool( "weapon_none" ) ) {
 		return;
 	}
@@ -608,7 +622,7 @@ void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
 	if ( health <= 0 ||
 		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&
 		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
-		 ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "force_fire" ) || !spawnArgs.GetBool( "e11_alt_fire" ) ||
+		 ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "force_fire" ) || !UsesAlternateFire( "e11" ) ||
 		 target == NULL || target->health <= 0 || ( !enemy.fl.visible && !spawnArgs.FindKey( "coverFirePoint" ) ) ||
 		 gameLocal.GetSpawnId( target ) != targetSpawnId ||
 		 !Attack( "e11", animator.GetJointHandle( jointName ), target ) ) {
@@ -690,7 +704,7 @@ float jkxNPC::RangedWeaponDistance( ) const {
 	if ( range > 0.0f ) {
 		return range;
 	}
-	if ( jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_DISRUPTOR && spawnArgs.GetBool( "e11_alt_fire" ) ) {
+	if ( jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_DISRUPTOR && UsesAlternateFire( "disruptor" ) ) {
 		return 4096.0f;
 	}
 	return 1024.0f;
@@ -801,8 +815,8 @@ bool jkxNPC::CheckActions( ) {
 
 bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer ) {
 	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "force_fire" );
-	const bool altE11Burst	= action == &actionRangedAttack && spawnArgs.GetBool( "e11_alt_fire" ) &&
-							  spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0';
+	const bool altE11Burst	= action == &actionRangedAttack && UsesAlternateFire( "e11" ) &&
+							  jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BLASTER;
 	// JK2 keeps updating combat facing while the rifle animation plays.
 	const bool trackRangedTarget = action == &actionRangedAttack && !authoredFire && enemy.ent != NULL &&
 								   !gameLocal.isMultiplayer && gameLocal.world != NULL &&

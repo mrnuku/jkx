@@ -58,6 +58,7 @@ protected:
 	bool CheckForEnemy( bool useFov, bool force ) override;
 	bool RangedChaseEnabled( ) const override;
 
+	bool UsesAlternateFire( const char *attackName ) const;
 	bool CanAimInfantryWeapon( ) const;
 	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL, idVec3 *impact = NULL );
 
@@ -67,6 +68,7 @@ protected:
 private:
 	jkxWeaponPresentation weaponPresentation;
 	void Event_Attack( const char *attackName, const char *jointName );
+	void SetAlternateFire( bool enabled );
 	void CancelScriptedShots( );
 	void Event_ScriptedE11Shot( const char *jointName );
 	void Event_CombatE11Shot( const char *jointName, int targetSpawnId );
