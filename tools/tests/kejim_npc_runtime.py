@@ -283,6 +283,7 @@ def main() -> None:
     parser.add_argument("--patrol-idle", action="store_true", help="sample calm stationary trooper and officer patrols")
     parser.add_argument("--exterior-alarm-generator", action="store_true", help="start with the shuttle guards and escort Jan through the generator encounter")
     parser.add_argument("--gonk", action="store_true", help="follow the authored Gonk patrol across a reload")
+    parser.add_argument("--gonk-death", action="store_true", help="capture the retail medium explosion at the Gonk spawn")
     args = parser.parse_args()
     if args.exterior_alarm_generator:
         args.alarm_generator = True
@@ -1202,6 +1203,14 @@ def main() -> None:
                                  f"""script '$scout.jkxSetActor("SET_LOOK_FOR_ENEMIES", {patrol})'""",
                                  "waitMsec 100", f"echo GONK_BEGIN_{order}_{patrol}", "testMission scout",
                                  "waitMsec 500", "testMission scout", "echo GONK_END"])
+    if args.gonk_death:
+        label = "kejim-gonk-death"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        actor = "q3_combat_actor_spawner_200_actor"
+        commands = ["g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 15000",
+                    "setviewpos 2700 -1190 -556 21 27 0", "trigger q3_combat_actor_spawner_200",
+                    "waitMsec 250", f"damage {actor} 10000", "waitMsec 200",
+                    'screenshot "screenshots/gonk-destruction.png"', "waitMsec 1800", "testMission " + actor]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -1245,6 +1254,12 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.gonk_death:
+        warnings = [line for line in log.splitlines() if "WARNING" in line and
+                    any(word in line.lower() for word in ("med_explode", "medium_explosion", "invalid impact"))]
+        if warnings or f"testMission: missing={actor}" not in log:
+            raise RuntimeError(f"Destruction failed: {warnings}")
+        return
     if args.gonk:
         if "could not restore saved state" in log or "Game Map Init SaveGame" not in log or not re.search(r"gonk\s+jkxGonk\s+" + actor, log):
             raise RuntimeError("Missing Gonk or save restoration")

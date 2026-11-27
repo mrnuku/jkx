@@ -76,6 +76,8 @@ runtime_data = [
   ['def', 'portable_sentry.def'],
   ['def', 'interrogator_runtime.def'],
   ['def', 'gonk.def'],
+  ['effects', 'medium_explosion.fx'],
+  ['materials', 'medium_explosion.mtr'],
   ['materials', 'charge_light.mtr'],
   ['materials', 'goggles.mtr'],
   ['materials', 'classic_hud.mtr'],
