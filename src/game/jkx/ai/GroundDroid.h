@@ -12,6 +12,7 @@ public:
 				 float damageScale, int location ) override;
 
 protected:
+	void ActivatePainBehavior( idEntity *attacker ) override;
 	bool CheckActions( ) override;
 	void ThinkNPC( ) override;
 	bool DirectionalTurnToward( const idVec3 &position ) override;

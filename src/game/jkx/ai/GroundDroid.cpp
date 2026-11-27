@@ -24,6 +24,16 @@ void jkxGroundDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVe
 	jkxNPC::Damage( inflictor, attacker, direction, damageDefName, damageScale, location );
 }
 
+// NPC_CheckAttacker remembers the first attacker even when the droid does not hunt.
+void jkxGroundDroid::ActivatePainBehavior( idEntity *attacker ) {
+	if ( attacker && attacker != this && attacker->IsType( idActor::Type ) && !attacker->fl.notarget &&
+		 !spawnArgs.GetBool( "ignore_pain" ) && !spawnArgs.GetBool( "locked_enemy" ) &&
+		 ( !enemy.ent || enemy.ent->health <= 0 ) ) {
+		SetEnemy( attacker );
+	}
+	jkxNPC::ActivatePainBehavior( attacker );
+}
+
 // Raven's Outcast NPC_BehaviorSet_Droid delegates every other order to the default NPC.
 bool jkxGroundDroid::UsesDroidBehavior( ) const {
 	const char *order = spawnArgs.GetString( "behavior", "bs_default" );

@@ -1230,8 +1230,12 @@ def main() -> None:
                     'screenshot "screenshots/gonk-shocked.png"', "waitMsec 4100",
                     "echo SHOCK_EXPIRED", f"listSpawnArgs {actor}", "echo END_SHOCK",
                     f"openq4_testInput 200 aimEye {actor} attack", "waitMsec 275",
+                    f"""script 'sys.println("GONK_HIT_BY_PLAYER " + (${actor}.getEnemy() == $player1))'""",
                     "echo BLASTER_IMPACT", f"listSpawnArgs {actor}", "waitMsec 650",
                     "echo BLASTER_EXPIRED", f"listSpawnArgs {actor}", "echo END_IMPACT",
+                    f"ai_debugActions {actor}", "echo AFTER_ATTACK_USE", f"""script '${actor}.setKey("actor_use_function", "")'""",
+                    """script '$player1.setKey("battery_charge", "2400")'""",
+                    f"""script '${actor}.activate($player1)'""", "waitMsec 200", "echo END_ATTACK_USE",
                     """script '$player1.setKey("force_grip_level", "2")'""",
                     """script '$player1.setKey("force_mindtrick_level", "2")'""",
                     """script '$player1.setKey("force_lightning_level", "3")'""",
@@ -1387,6 +1391,11 @@ void startRaisedJump() {
         print("Mouse travel:", math.dist(*mouse), "resumed Gonk patrol travel:", math.dist(*patrol[1:]))
         return
     if args.gonk_callbacks:
+        if not re.search(r"GONK_HIT_BY_PLAYER 1", log):
+            raise RuntimeError("Gonk failed to remember the player after a blaster hit")
+        use = log.rsplit("AFTER_ATTACK_USE", 1)[1].split("END_ATTACK_USE", 1)[0]
+        if "amount=100 player=2500" not in use or "GONK_USE_RESPONSE actor=" in use:
+            raise RuntimeError("Attacked Gonk should transfer charge silently")
         received = re.findall(r"GONK_CALLBACK (use|pain|flee) " + actor + r"\b", log)
         lights = [tuple(map(float, color.split())) for color in re.findall(
             r"testMissionLight: name=indicator .*? color=\(([^)]+)\)", log)]
