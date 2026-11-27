@@ -17,6 +17,7 @@ protected:
 	virtual void ThinkNPC( );
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
+	bool Surrender( );
 	void Disarm( );
 	using idAI::PerformAction;
 	bool PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer = NULL ) override;
@@ -70,6 +71,7 @@ private:
 	bool NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
+	stateResult_t State_Torso_Surrender( const stateParms_t &parms );
 	bool marchHeld = false;
 	bool CanMove( ) const override;
 	stateResult_t State_Legs_MarchHold( const stateParms_t &parms );
