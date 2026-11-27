@@ -673,6 +673,90 @@ void jkxNPC::ClearWeaponPresentation( ) {
 	CancelWeaponCharge( );
 }
 
+// NPC_BSAdvanceFight refreshes the capture destination without issuing a travel command.
+void jkxNPC::UpdateAdvanceFight( ) {
+	idEntityPtr<idEntity> capture;
+	capture.SetSpawnId( spawnArgs.GetInt( "captureGoal" ) );
+	if ( capture.GetEntity( ) ) {
+		move.moveDest = capture.GetEntity( )->GetPhysics( )->GetOrigin( );
+		move.range	  = 16.0f;
+		spawnArgs.SetInt( "goalTime", gameLocal.time + 100000 );
+	}
+	spawnArgs.Delete( "advanceFightPending" );
+	if ( aifl.action || spawnArgs.GetBool( "weapon_none" ) || spawnArgs.GetBool( "no_ranged_fire" ) ) {
+		return;
+	}
+	if ( !enemy.ent ) {
+		CheckForEnemy( true, false );
+	}
+	idEntity *target = enemy.ent;
+	if ( !target || !target->IsType( idActor::Type ) || target->health <= 0 ||
+		 target->spawnArgs.GetBool( "no_npc_shots" ) ) {
+		return;
+	}
+	const idActor &opponent = *static_cast<idActor *>( target );
+	idVec3		   muzzle;
+	idMat3		   axis;
+	if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {
+		muzzle = GetEyePosition( );
+	}
+	const idBounds &bounds = target->GetPhysics( )->GetAbsBounds( );
+	// Outcast's standing origin is 24 units above its hull bottom.
+	idVec3 localMax = target->GetPhysics( )->GetBounds( )[ 1 ];
+	localMax.z -= 24.0f;
+	const idVec3 center	  = bounds[ 0 ] + localMax * 0.5f;
+	const float	 distance = ( center - muzzle ).Length( );
+	float		 range	  = spawnArgs.GetFloat( "shootDistance" );
+	if ( range <= 0.0f ) {
+		range = jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_DISRUPTOR && spawnArgs.GetBool( "e11_alt_fire" )
+					? 4096.0f
+					: 1024.0f;
+	}
+	if ( distance > range ) {
+		return;
+	}
+	TurnToward( center );
+	float scale = 1.0f;
+	if ( enemy.fl.inFov ) {
+		const idVec3 head	 = opponent.GetEyePosition( );
+		const idVec3 spots[] = { center, head };
+		trace_t		 trace;
+		idActor		*hitActor = NULL;
+		for ( int i = 0; i < 2; ++i ) {
+			gameLocal.TracePoint( this, trace, muzzle, spots[ i ], MASK_SHOT_BOUNDINGBOX, this );
+			idEntity *hit = gameLocal.GetTraceEntity( trace );
+			hitActor	  = hit && hit->IsType( idActor::Type ) ? static_cast<idActor *>( hit ) : NULL;
+			if ( hitActor && hitActor->team == opponent.team ) {
+				break;
+			}
+			if ( i == 0 ) {
+				scale *= 0.75f;
+			}
+		}
+		if ( !hitActor || hitActor->team != opponent.team ) {
+			if ( hitActor && hitActor->team == team ) {
+				return;
+			}
+			scale *= 0.5f;
+			idAngles aim		   = viewAxis[ 0 ].ToAngles( );
+			aim.pitch			   = ( trace.endpos - muzzle ).ToAngles( ).pitch;
+			const idVec3 projected = muzzle + distance * aim.ToForward( );
+			float		 miss	   = ( projected - center ).Length( );
+			if ( miss > gameLocal.random.RandomFloat( ) * 64.0f ) {
+				scale *= 0.75f;
+				miss = ( projected - head ).Length( );
+				if ( miss > gameLocal.random.RandomFloat( ) * 64.0f ) {
+					return;
+				}
+			}
+			scale *= ( 65.0f - miss ) / 64.0f;
+		}
+	}
+	if ( spawnArgs.GetFloat( "aggression", "3" ) * scale >= gameLocal.random.RandomFloat( ) * 4.0f ) {
+		PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
+	}
+}
+
 void jkxNPC::UpdateCinematicFire( ) {
 	if ( !aifl.action && spawnArgs.GetBool( "force_fire" ) ) {
 		PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );

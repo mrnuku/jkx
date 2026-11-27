@@ -1109,6 +1109,13 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				value = 10;
 			} else if ( AsciiEqual( text, "bs_flee" ) ) {
 				value = 11;
+			} else if ( AsciiEqual( text, "bs_advance_fight" ) ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner.jkxSetActor( \"%s\", 12 ) ) { return%s; }\n"
+								 "\twhile ( !!owner && owner.getHealth() > 0 && owner.getFloatKey( "
+								 "\"advanceFightPending\" ) ) { sys.waitFrame(); }\n",
+								 field, taskBody ? " 0" : "" );
+				return true;
 			} else {
 				return false;
 			}
