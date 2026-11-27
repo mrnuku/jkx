@@ -1234,6 +1234,7 @@ def main() -> None:
     parser.add_argument("--lighting", choices=("retained", "raycast-all-live", GROUPED_GRID_LIGHTING), default="retained",
                         help="use retained lights, ray-trimmed surface lights, or grouped lights with native grids")
     parser.add_argument("--output", type=Path, help="fresh profile path inside this workspace's .tmp")
+    parser.add_argument("--refresh-mouse", action="store_true", help="refresh only the staged mouse definition and cues")
     parser.add_argument("--refresh-staged-script", choices=("post", "base"), help="regenerate only a staged campaign mission script")
     parser.add_argument("--source-bsp", type=Path, help="extracted retail BSP for a script-only refresh")
     parser.add_argument("--refresh-staged", action="store_true", help="reconvert staged maps using existing assets and one reusable scratch profile")
@@ -1245,6 +1246,28 @@ def main() -> None:
     args = parser.parse_args()
     if sys.platform not in ("win32", "linux") or args.timeout < 1:
         parser.error("Requires the Windows/Linux staged client and a positive timeout")
+
+    if args.refresh_mouse:
+        if any((args.refresh_staged_script, args.source_bsp, args.refresh_staged, args.output,
+                args.refresh_staged_surfaces, args.refresh_staged_post_surfaces)):
+            parser.error("Choose one campaign output mode")
+        from stage_direct_run_game_module import atomic_copy_if_changed
+        profile = ROOT / ".tmp/jkx/test-profiles/kejim-animation-refresh"
+        runtime = ROOT / ".install"
+        client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+        label = "refresh-mouse-actor"
+        (profile / (label + "-process.log")).unlink(missing_ok=True)
+        log = native_run(client, runtime, args.q4_basepath.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
+                         label, ["+jkxQ3Convert", "jk2-base-mouse", str(args.retail_base.resolve()), "--actor-only"],
+                         args.timeout)
+        if "exported JK2 mouse actor data" not in log:
+            raise RuntimeError("Mouse export failed; inspect " + str(profile / (label + "-process.log")))
+        files = ["def/base_mouse.def", "sound/mouse_actor.sndshd"]
+        files.extend(f"sound/jk2/mouse_{cue}.wav" for cue in
+                     ("mousego1", "mousego2", "mousego3", "death1", "pain25", "pain50", "pain75", "pain100"))
+        for name in files:
+            atomic_copy_if_changed(profile / "jkx" / name, runtime / "jkx" / name)
+        return
 
     if args.refresh_staged_script or args.source_bsp:
         if (not args.refresh_staged_script or not args.source_bsp or args.refresh_staged or args.output

@@ -1,0 +1,14 @@
+entityDef mouse_actor {
+	"use_aas" "aas32"
+	"team" "2"
+	"can_pickup_weapons" "0"
+	"offsetModel" "0 0 24"
+	"eye_height" "8"
+	"chest_height" "8"
+	"use_combat_bbox" "1"
+	"fov" "120"
+	"turn_rate" "120"
+	"script_walk_speed" "150"
+	"script_run_speed" "500"
+	"snd_motor" "mouse_motor"
+}

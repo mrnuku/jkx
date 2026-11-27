@@ -1,5 +1,7 @@
 #pragma once
 
+class jkxMouseDroid;
+
 class jkxMouseSpawner : public idEntity {
 public:
 	CLASS_PROTOTYPE( jkxMouseSpawner );

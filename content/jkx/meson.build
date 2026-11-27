@@ -76,6 +76,7 @@ runtime_data = [
   ['def', 'portable_sentry.def'],
   ['def', 'interrogator_runtime.def'],
   ['def', 'gonk.def'],
+  ['def', 'mouse.def'],
   ['effects', 'medium_explosion.fx'],
   ['materials', 'medium_explosion.mtr'],
   ['materials', 'droid_shock.mtr'],
