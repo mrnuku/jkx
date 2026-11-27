@@ -13128,7 +13128,8 @@ static void ExportJK2E11Effects( const char *base );
 static void ExportJK2HumanoidAF( const char *base );
 
 static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, const char *skeleton, const char *stem,
-										bool anatomicalHumanoid, idList<idStr> &owned, idStr &definitions ) {
+										bool anatomicalHumanoid, idList<idStr> &owned, idStr &definitions,
+										bool definitionOnly = false ) {
 	const char *const clips[]	   = { "BOTH_STAND3",	   "BOTH_WALK1",		   "BOTH_RUN1",
 									   "BOTH_PAIN1",	   "BOTH_ATTACK3",		   "BOTH_CROUCH1IDLE",
 									   "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK", "BOTH_FALLDEATH1INAIR" };
@@ -13146,10 +13147,16 @@ static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, cons
 	for ( int i = 0; i < clipCount; ++i ) {
 		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
 		const int	beforeClip = owned.Num( );
-		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, rootSpeeds[ i ], false, &owned, NULL,
-						NULL, NULL, 1, false, NULL, anatomicalHumanoid );
-		if ( owned.Num( ) == beforeClip ) {
-			return false;
+		if ( definitionOnly ) {
+			if ( fileSystem->ReadFile( va( "models/jk2/%s.md5anim", clipStem.c_str( ) ), NULL ) <= 0 ) {
+				return false;
+			}
+		} else {
+			ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clips[ i ], NULL, rootSpeeds[ i ], false, &owned,
+							NULL, NULL, NULL, 1, false, NULL, anatomicalHumanoid );
+			if ( owned.Num( ) == beforeClip ) {
+				return false;
+			}
 		}
 		if ( i != 1 && i != 2 ) {
 			definitions += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
@@ -13165,10 +13172,16 @@ static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, cons
 		const idStr alias	 = death <= 25 ? va( "death%d", death ) : "death_crouched";
 		const idStr clipStem = idStr( stem ) + "_" + alias;
 		const int	before	 = owned.Num( );
-		ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clipName, NULL, 0.0f, false, &owned, NULL, NULL, NULL, 1,
-						false, NULL, anatomicalHumanoid );
-		if ( owned.Num( ) != before + 1 ) {
-			return false;
+		if ( definitionOnly ) {
+			if ( fileSystem->ReadFile( va( "models/jk2/%s.md5anim", clipStem.c_str( ) ), NULL ) <= 0 ) {
+				return false;
+			}
+		} else {
+			ExportSkeletal( base, mesh, skeleton, clipStem, NULL, clipName, NULL, 0.0f, false, &owned, NULL, NULL, NULL,
+							1, false, NULL, anatomicalHumanoid );
+			if ( owned.Num( ) != before + 1 ) {
+				return false;
+			}
 		}
 		definitions += va( "anim %s models/jk2/%s.md5anim\n", alias.c_str( ), clipStem.c_str( ) );
 	}
@@ -13334,6 +13347,12 @@ static bool ReadTrooperRank( const char *base, const char *profile, idStr &field
 				return false;
 			}
 			field = va( "\"rank\" \"%d\"\n\"npc_class\" \"%s\"\n", index, npcClass );
+			const char *const pitchFields[] = { "headPitchRangeUp", "headPitchRangeDown" };
+			for ( const char *key : pitchFields ) {
+				if ( npc.FindKey( key ) ) {
+					field += va( "\"%s\" \"%d\"\n", key, npc.GetInt( key ) );
+				}
+			}
 			return true;
 		}
 		++index;
@@ -13342,7 +13361,7 @@ static bool ReadTrooperRank( const char *base, const char *profile, idStr &field
 	return false;
 }
 
-static void ExportJK2ShuttleGuards( const char *base ) {
+static void ExportJK2ShuttleGuards( const char *base, bool definitionOnly ) {
 	idStr rankField;
 	if ( !ReadTrooperRank( base, "StormTrooper", rankField ) ) {
 		return;
@@ -13353,7 +13372,14 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	const char *skeleton = "models/players/_humanoid/_humanoid.gla";
 	const char *stem	 = "stormtrooper";
 	const idStr output	 = "def/shuttle_guards.def";
-	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
+	if ( definitionOnly && ( fileSystem->ReadFile( output, NULL ) <= 0 ||
+							 fileSystem->ReadFile( "models/jk2/stormtrooper.md5mesh", NULL ) <= 0 ||
+							 fileSystem->ReadFile( "models/jk2/e11_world.md5mesh", NULL ) <= 0 ) ) {
+		common->Warning( "jkxQ3Convert: missing shuttle guard bundle for declaration refresh" );
+		return;
+	}
+	if ( ( !definitionOnly && fileSystem->ReadFile( output, NULL ) >= 0 ) ||
+		 fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 shuttle guard bundle already exists" );
 		return;
 	}
@@ -13381,17 +13407,20 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	idList<idStr> owned;
 	idVec3				 muzzle = vec3_origin;
 	skeletalAttachment_t rifle = { "*r_hand", idStr( ), vec3_origin, ang_zero };
-	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, &rifle );
-	bool success = owned.Num( ) > 0;
+	ExportSkeletal( base, mesh, skeleton, definitionOnly ? NULL : stem, NULL, NULL, skin, 0.0f, true, &owned, &rifle );
+	bool success = definitionOnly ? rifle.joint.Length( ) != 0 : owned.Num( ) > 0;
 	if ( success ) {
 		const int beforeRifle = owned.Num( );
-		ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default", "e11_world", NULL, NULL, "-", 0.0f,
-						false, &owned, NULL, NULL, NULL, 1, false, &muzzle );
-		success = owned.Num( ) > beforeRifle;
+		muzzle.x			  = idMath::INFINITY;
+		ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default",
+						definitionOnly ? NULL : "e11_world", NULL, NULL, "-", 0.0f, false, &owned, NULL, NULL, NULL, 1,
+						false, &muzzle );
+		success = definitionOnly ? muzzle.x != idMath::INFINITY : owned.Num( ) > beforeRifle;
 	}
 	idStr definitions = "model stormtrooper_model\n{\nmesh models/jk2/stormtrooper.md5mesh\n"
 						"channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
-	success = success && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, false, owned, definitions );
+	success =
+		success && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, false, owned, definitions, definitionOnly );
 	// Raven's default hfov is 90 degrees on each side. The SDK takes the full angle.
 	definitions += "}\nentityDef stormtrooper\n{\n\"inherit\" \"humanoid_death\"\n";
 	definitions += rankField;
@@ -13431,7 +13460,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 					   rifle.joint.c_str( ), double( rifle.offset.x ), double( rifle.offset.y ),
 					   double( rifle.offset.z ), double( rifle.angles.pitch ), double( rifle.angles.yaw ),
 					   double( rifle.angles.roll ), double( muzzle.x ), double( muzzle.y ), double( muzzle.z ) );
-	if ( success && ExportJK2ShuttleGuardVoices( base, owned ) &&
+	if ( success && ( definitionOnly || ExportJK2ShuttleGuardVoices( base, owned ) ) &&
 		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 shuttle guard skeletal assets and voice cues\n" );
 		return;
@@ -21405,8 +21434,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2AnatomicalStormtrooper( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-shuttle-guards" ) == 0 ) {
-		ExportJK2ShuttleGuards( args.Argv( 2 ) );
+	if ( ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 3 ), "--definition-only" ) ) ) &&
+		 !idStr::Icmp( args.Argv( 1 ), "jk2-shuttle-guards" ) ) {
+		ExportJK2ShuttleGuards( args.Argv( 2 ), args.Argc( ) == 4 );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-cinematic-hand-props" ) == 0 ) {
@@ -21676,7 +21706,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-cinematic2-actors <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-facial-poses <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-shuttle-guards <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-shuttle-guards <retail base directory> [--definition-only]\n" );
 		common->Printf( "jkxQ3Convert jk2-anatomical-stormtrooper <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-lab-miners <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-security <retail base directory>\n" );
