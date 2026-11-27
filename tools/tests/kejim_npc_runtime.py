@@ -691,6 +691,12 @@ def main() -> None:
             """script 'sys.println("KEPT_DURING_DEBOUNCE " + ($escort.getEnemy() == $subject))'""",
             """script '$escort.setKey("enemyCheckDebounceTime", "0")'""", "waitMsec 700",
             """script 'sys.println("CLOSER_IN_RANGE " + ($escort.getEnemy() == $second_guard))'""",
+            "setviewpos 150 -1796 8 0", "waitMsec 2200",
+            """script 'sys.println("ARMED_FACING " + (sys.angToForward($escort.getAngles()) * sys.vecNormalize($second_guard.getOrigin() - $escort.getOrigin())))'""",
+            """script '$escort.jkxSetActor("SET_WEAPON", 0)'""", "waitMsec 2200",
+            """script 'sys.println("TARGET_SEPARATION " + (sys.vecNormalize($second_guard.getOrigin() - $escort.getOrigin()) * sys.vecNormalize($player1.getOrigin() - $escort.getOrigin())))'""",
+            """script 'sys.println("UNARMED_TRACKING " + ($escort.getEnemy() == $second_guard))'""",
+            """script 'sys.println("UNARMED_FACING " + (sys.angToForward($escort.getAngles()) * sys.vecNormalize($player1.getOrigin() - $escort.getOrigin())))'""",
         ]
     if args.escort:
         label = "kejim-follow-leader"
@@ -1033,6 +1039,13 @@ def main() -> None:
                 "KEPT_IN_RANGE 1", "KEPT_WITHOUT_ALTERNATIVE 1", "KEPT_DURING_DEBOUNCE 1", "CLOSER_IN_RANGE 1"))
                 or not deadline or not 600 <= float(deadline[1]) <= 2000 or shot in held or shot not in acquired):
             raise RuntimeError(f"Follower target loss or reacquisition failed. See {label}.log")
+        separation = re.search(r"^TARGET_SEPARATION ([-.\d]+)", log, re.M)
+        if not separation or float(separation[1]) >= 0 or "UNARMED_TRACKING 1" not in log:
+            raise RuntimeError(f"The unarmed follower needs a retained enemy opposite her leader. See {label}.log")
+        for marker in ("ARMED_FACING", "UNARMED_FACING"):
+            facing = re.search(rf"^{marker} ([-.\d]+)", log, re.M)
+            if not facing or float(facing[1]) < 0.85:
+                raise RuntimeError(f"Follower facing or retained target failed at {marker}. See {label}.log")
         print(f"Jan cleared the living target, retained {deadline[1]} ms on her enemy check, and fired after reacquiring it.")
         return
     if args.escort:
