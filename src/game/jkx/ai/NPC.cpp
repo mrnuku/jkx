@@ -948,6 +948,13 @@ bool jkxNPC::LeaderOwnsMovement( ) const {
 						!ForcedMarch( ) );
 }
 
+static idVec3 WatchHeadPoint( jkxNPC &observer, idEntity &target ) {
+	// Both SPOT_HEAD and SPOT_HEAD_LEAN center humanoid NPC eyes on the hull in Outcast.
+	const idVec3 head = target.IsType( idActor::Type ) ? jk2::ActorHeadSpot( static_cast<idActor &>( target ) )
+													   : target.GetPhysics( )->GetOrigin( );
+	return observer.GetEyePosition( ) + ( head - jk2::ActorHeadSpot( observer ) );
+}
+
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	idVec3 direction;
 	if ( GetFollowerAim( direction ) ) {
@@ -957,13 +964,7 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	// NPC_BSFollowLeader aims at an enemy only when the follower has a weapon.
 	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !CinematicOwnsBehavior( ) && health > 0 &&
 		 ( !enemy.ent || jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_NONE ) ) {
-		idEntity *guide = leader.GetEntity( );
-		const idVec3 leaderHead = guide->IsType( idActor::Type )
-									  ? jk2::ActorHeadSpot( *static_cast<idActor *>( guide ) )
-									  : guide->GetPhysics( )->GetOrigin( );
-		// NPC_BSFollowLeader uses the direction between the two SPOT_HEAD positions.
-		// The SDK interprets its watch point relative to GetEyePosition().
-		point = GetEyePosition( ) + ( leaderHead - jk2::ActorHeadSpot( *this ) );
+		point = WatchHeadPoint( *this, *leader.GetEntity( ) );
 		return true;
 	}
 	// The authored cinematic behavior uses the watch target for facing. In
@@ -984,10 +985,7 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	if ( target == NULL || target->IsHidden( ) ) {
 		return false;
 	}
-	point = target->GetPhysics( )->GetOrigin( );
-	if ( target->IsType( idActor::Type ) ) {
-		point = static_cast<idActor *>( target )->GetEyePosition( );
-	}
+	point = WatchHeadPoint( *this, *target );
 	return true;
 }
 
