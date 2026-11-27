@@ -67,6 +67,11 @@ private:
 	bool NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
+	bool CinematicOrder( ) const;
+	bool DirectionalTurnToward( const idVec3 &position ) override;
+	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
+	void UpdateCinematicFire( );
+	void UpdateNavGoalCombat( ) override;
 	void SetBehaviorOrder( int order );
 	void SetNoClipOrder( bool enabled );
 	void CustomMove( ) override;
