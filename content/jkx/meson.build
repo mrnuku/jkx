@@ -77,6 +77,8 @@ runtime_data = [
   ['def', 'interrogator_runtime.def'],
   ['def', 'gonk.def'],
   ['def', 'mouse.def'],
+  ['effects', 'probe_explosion.fx'],
+  ['materials', 'probe_explosion.mtr'],
   ['effects', 'medium_explosion.fx'],
   ['effects', 'small_explosion.fx'],
   ['materials', 'medium_explosion.mtr'],

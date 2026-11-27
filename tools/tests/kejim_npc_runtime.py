@@ -1233,7 +1233,8 @@ def main() -> None:
                          'spawn probe name low origin "2750 -1120 -613" look_for_enemies 0',
                          "ai_debugActions low", "openq4_testInput 250 aimEye low", "waitMsec 250",
                          'screenshot "screenshots/probe-hover.png"', "damage low 1 demp2_pulse_damage", "testMission low",
-                         "damage low 1 demp2_damage", "waitMsec 1800", "testMission low",
+                         "damage low 1 demp2_damage", "waitMsec 300", 'screenshot "screenshots/probe-explosion.png"',
+                         "waitMsec 1500", "testMission low",
                          'spawn probe name high origin "2750 -1120 -410" look_for_enemies 0',
                          "ai_debugActions high", "waitMsec 100", "damage high 1 demp2_pulse_damage", "testMission high",
                          "saveGame ProbeImpactFixture", "waitMsec 180", "loadGame ProbeImpactFixture", "waitMsec 50",
@@ -1482,7 +1483,7 @@ void startRaisedJump() {
         for skill in range(3):
             if not re.search(rf"PROBE_SHOT actor=q3_combat_actor_spawner_(399|600|601)_actor skill={skill} target=player1", log):
                 raise RuntimeError(f"Radar probe did not fire at skill {skill}")
-        for expected in ("actor=low health=175 primary=0 pulse=1", "actor=low health=100 primary=1 pulse=0",
+        for expected in ('effects/jk2/probe_explosion.fx', "actor=low health=175 primary=0 pulse=1", "actor=low health=100 primary=1 pulse=0",
                          "actor=high health=175 primary=0 pulse=1 ground=1.000 drop=1", 'shockedUntil',
                          "testMission: missing=low", "testMission: missing=high"):
             if expected not in log:

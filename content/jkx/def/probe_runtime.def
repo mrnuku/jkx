@@ -41,7 +41,7 @@ entityDef probe {
 	"fov" "240"
 	"vfov" "44"
 	"fx_probe_muzzle" "effects/jk2/bryar_flash.fx"
-	"fx_probe_death" "effects/weapons/grenadelauncher/detonate.fx"
+	"fx_probe_death" "effects/jk2/probe_explosion.fx"
 }
 
 entityDef probe_bolt {

@@ -15540,6 +15540,52 @@ static void ExportJK2ProbeMedia( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 probe bundle failed; incomplete owned outputs removed" );
 }
 
+// Retail effects/probeexplosion1.efx uses two leg meshes and separate sprite
+// images. Leave retail media in the local conversion, like the actor model.
+static void ExportJK2ProbeDebris( const char *base ) {
+	static const char *const legs[]	  = { "probe_droid_bigleg", "probe_droid_smleg" };
+	static const char *const images[] = { "exp/exp1a_3.tga",	   "exp/exp1a_4.tga",		"exp/exp1a_5.tga",
+										  "exp/exp1a_6.tga",	   "exp/rocketa_8.tga",		"effects/alpha_smoke.tga",
+										  "misc/dotfill_a.tga",	   "misc/spark.jpg",		"misc/spark3.jpg",
+										  "misc/probechunk01.tga", "misc/probechunk02.tga", "misc/probechunk03.tga",
+										  "effects/whiteflare.jpg" };
+	assetSet_t				 assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	bool		  success = true;
+	for ( const char *image : images ) {
+		const idStr		 source		 = idStr( "gfx/" ) + image;
+		const idStr		 destination = idStr( "textures/jk2/probe_death/" ) + image;
+		assetReference_t reference;
+		idList<byte>	 bytes;
+		if ( fileSystem->ReadFile( destination, NULL ) >= 0 ||
+			 fileSystem->ReadFile( destination + ".pending", NULL ) >= 0 || !assets.Find( source, reference ) ||
+			 !assets.Read( reference, bytes, 4u * 1024u * 1024u ) ||
+			 !PublishGeneratedFile( destination, bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: failed probe sprite %s", source.c_str( ) );
+			success = false;
+			break;
+		}
+		owned.Append( destination );
+	}
+	for ( const char *leg : legs ) {
+		if ( !success ) {
+			break;
+		}
+		const idStr source = idStr( "models/players/droids/" ) + leg + ".md3";
+		success			   = ExportStaticMd3( base, source, leg, &owned );
+	}
+	if ( !success ) {
+		for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
+		return;
+	}
+	common->Printf( "jkxQ3Convert: exported Imperial probe explosion media\n" );
+}
+
 static void ExportJK2SentryModel( const char *base ) {
 	const char *const mesh	   = "models/players/sentry/model.glm";
 	const char *const skeleton = "models/players/sentry/sentry.gla";
@@ -21291,6 +21337,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2InterrogatorMedia( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-probe-debris" ) == 0 ) {
+		ExportJK2ProbeDebris( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-probe-media" ) == 0 ) {
 		ExportJK2ProbeMedia( args.Argv( 2 ) );
 		return;
@@ -21839,6 +21889,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-interrogator-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-probe-media <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-probe-debris <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-gonk <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-security-cameras <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-score <retail base directory>\n" );

@@ -1,0 +1,206 @@
+// Outcast gfx/exp/explosion1_a blends between successive images at 3 Hz.
+jk2/probe_explosion/fire
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		if ( ( time - parm4 ) * 3 >= 0 ) && ( ( time - parm4 ) * 3 < 1 )
+		alpha 1 - ( time - parm4 ) * 3
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_3.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 0 ) && ( ( time - parm4 ) * 3 < 1 )
+		alpha ( time - parm4 ) * 3 - 0
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_4.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 1 ) && ( ( time - parm4 ) * 3 < 2 )
+		alpha 2 - ( time - parm4 ) * 3
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_4.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 1 ) && ( ( time - parm4 ) * 3 < 2 )
+		alpha ( time - parm4 ) * 3 - 1
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_5.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 2 ) && ( ( time - parm4 ) * 3 < 3 )
+		alpha 3 - ( time - parm4 ) * 3
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_5.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 2 ) && ( ( time - parm4 ) * 3 < 3 )
+		alpha ( time - parm4 ) * 3 - 2
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_6.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 3 ) && ( ( time - parm4 ) * 3 < 4 )
+		alpha 1
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_6.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 4 ) && ( ( time - parm4 ) * 3 < 5 )
+		alpha 1
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_6.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 5 ) && ( ( time - parm4 ) * 3 < 6 )
+		alpha 1
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_6.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 6 ) && ( ( time - parm4 ) * 3 < 7 )
+		alpha 7 - ( time - parm4 ) * 3
+		blend blend
+		map textures/jk2/probe_death/exp/exp1a_6.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 6 ) && ( ( time - parm4 ) * 3 < 7 )
+		alpha ( time - parm4 ) * 3 - 6
+		blend blend
+		map textures/jk2/probe_death/exp/rocketa_8.tga
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 3 >= 7 )
+		blend blend
+		map textures/jk2/probe_death/exp/rocketa_8.tga
+		clamp
+		vertexColor
+	}
+}
+
+jk2/probe_explosion/smoke
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend blend
+		map textures/jk2/probe_death/effects/alpha_smoke.tga
+		clamp
+		vertexColor
+	}
+}
+
+jk2/probe_explosion/dust
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend blend
+		map textures/jk2/probe_death/misc/dotfill_a.tga
+		clamp
+		vertexColor
+	}
+}
+
+jk2/probe_explosion/flare
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map textures/jk2/probe_death/effects/whiteflare.jpg
+		clamp
+		vertexColor
+	}
+}
+
+jk2/probe_explosion/spark
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map textures/jk2/probe_death/misc/spark.jpg
+		clamp
+		vertexColor
+	}
+}
+
+jk2/probe_explosion/sparkblue
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map textures/jk2/probe_death/misc/spark3.jpg
+		clamp
+		vertexColor
+	}
+}
+
+jk2/probe_explosion/chunk1
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend blend
+		map textures/jk2/probe_death/misc/probechunk01.tga
+		clamp
+		vertexColor
+	}
+}
+
+jk2/probe_explosion/chunk2
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend blend
+		map textures/jk2/probe_death/misc/probechunk02.tga
+		clamp
+		vertexColor
+	}
+}
+
+jk2/probe_explosion/chunk3
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend blend
+		map textures/jk2/probe_death/misc/probechunk03.tga
+		clamp
+		vertexColor
+	}
+}
