@@ -1,6 +1,6 @@
 #pragma once
 
-class jkxStormtrooper;
+class jkxNPC;
 
 namespace jk2 {
 // Outcast ai.h, AI_Utils.cpp and AI_Stormtrooper.cpp.
@@ -33,7 +33,7 @@ struct squad_t {
 };
 
 int CurrentSquadSize( const idEntity &actor );
-squad_t *CombatSquad( jkxStormtrooper &self );
+squad_t *CombatSquad( jkxNPC &self );
 void SaveSquads( idSaveGame &save );
 void RestoreSquads( idRestoreGame &save );
 void ClearSquads( );

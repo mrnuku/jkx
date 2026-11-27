@@ -1,5 +1,13 @@
 #include "../../Game_local.h"
-#include "Stormtrooper.h"
+#include "../../ai/AI_Manager.h"
+#include "NPC.h"
+#include "ImperialProbe.h"
+#include "Interrogator.h"
+#include "Sentry.h"
+#include "../../../aas/AASFile.h"
+#include "StormtrooperTactics.h"
+#include "Waypoints.h"
+#include "../weapon/SaberBlade.h"
 #include "Squad.h"
 #include "SquadTactics.h"
 #include "../weapon/WeaponFire.h"
@@ -15,9 +23,19 @@ idEntity *Resolve( int spawnId ) {
 	return reference.SetSpawnId( spawnId ) ? reference.GetEntity( ) : NULL;
 }
 
-bool Eligible( const jkxStormtrooper &actor ) {
-	return actor.health > 0 && !actor.IsHidden( ) && !actor.spawnArgs.GetBool( "no_groups" ) &&
-		   actor.spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time &&
+bool Eligible( const jkxNPC &actor ) {
+	// The specialized flying droids have their own AI and do not join infantry squads.
+	const char *const excluded[] = { "atst",		 "probe",		"seeker", "remote", "sentry",
+									 "interrogator", "minemonster", "howler", "mark1",	"mark2" };
+	const char		 *npcClass	 = actor.spawnArgs.GetString( "npc_class" );
+	for ( const char *name : excluded ) {
+		if ( !idStr::Icmp( npcClass, name ) ) {
+			return false;
+		}
+	}
+	return !actor.IsType( jkxImperialProbe::Type ) && !actor.IsType( jkxInterrogator::Type ) &&
+		   !actor.IsType( jkxSentry::Type ) && actor.health > 0 && !actor.IsHidden( ) &&
+		   !actor.spawnArgs.GetBool( "no_groups" ) && actor.spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time &&
 		   actor.spawnArgs.GetInt( "interrogating" ) <= gameLocal.time &&
 		   AllowsSquadWeapon( jkxWeaponFire::Equipped( actor ) );
 }
@@ -43,8 +61,7 @@ void Refresh( squad_t &group ) {
 	int rank		= -1;
 	for ( int i = 0; i < group.members.Num( ); ) {
 		idEntity		*entity = Resolve( group.members[ i ] );
-		jkxStormtrooper *actor =
-			entity && entity->IsType( jkxStormtrooper::Type ) ? static_cast<jkxStormtrooper *>( entity ) : NULL;
+		jkxNPC			*actor	= entity && entity->IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( entity ) : NULL;
 		if ( !actor || actor->health <= 0 ||
 			 ( validate && ( !Eligible( *actor ) || actor->team != group.team ||
 							 ( actor->GetEnemy( ) ? actor->GetEnemy( ) != target
@@ -91,7 +108,7 @@ int CurrentSquadSize( const idEntity &actor ) {
 	return 0;
 }
 
-squad_t *CombatSquad( jkxStormtrooper &self ) {
+squad_t *CombatSquad( jkxNPC &self ) {
 	idEntity *target = self.GetEnemy( );
 	if ( !target || !target->IsType( idActor::Type ) || !Eligible( self ) ) {
 		return NULL;
@@ -151,13 +168,13 @@ squad_t *CombatSquad( jkxStormtrooper &self ) {
 		const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( target->GetPVSAreas( ), target->GetNumPVSAreas( ) );
 		idList<int>		  candidates;
 		for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity; entity = entity->spawnNode.Next( ) ) {
-			if ( entity != &self && entity->IsType( jkxStormtrooper::Type ) ) {
+			if ( entity != &self && entity->IsType( jkxNPC::Type ) ) {
 				candidates.Append( entity->entityNumber );
 			}
 		}
 		candidates.Sort( );
 		for ( int i = 0; i < candidates.Num( ) && matching->members.Num( ) < matching->members.Max( ); ++i ) {
-			jkxStormtrooper *candidate = static_cast<jkxStormtrooper *>( gameLocal.entities[ candidates[ i ] ] );
+			jkxNPC *candidate = static_cast<jkxNPC *>( gameLocal.entities[ candidates[ i ] ] );
 			if ( !Eligible( *candidate ) || candidate->team != self.team ||
 				 ( candidate->GetEnemy( ) ? candidate->GetEnemy( ) != target
 										  : !gameLocal.pvs.InCurrentPVS( pvs, candidate->GetPVSAreas( ),
@@ -248,4 +265,419 @@ void RestoreSquads( idRestoreGame &save ) {
 		}
 	}
 }
+}
+
+void jkxNPC::CommandSquad( jk2::squad_t &group ) {
+	if ( enemy.fl.visible ) {
+		group.lastSeen	   = gameLocal.time;
+		group.lastPosition = enemy.lastKnownPosition;
+		spawnArgs.Delete( "enemyInPVSTime" );
+	} else {
+		// NPC_BSST_Attack refreshes personal sight time in PVS. The group still
+		// needs actual sight, and the last clear firing point stays where it was.
+		const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+		if ( gameLocal.pvs.InCurrentPVS( pvs, enemy.ent->GetPVSAreas( ), enemy.ent->GetNumPVSAreas( ) ) ) {
+			spawnArgs.SetInt( "enemyInPVSTime", gameLocal.time );
+		}
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+	}
+	if ( DebugActions( ) && gameLocal.time >= spawnArgs.GetInt( "squadReportTime" ) ) {
+		idEntityPtr<idEntity> commander;
+		commander.SetSpawnId( group.commander );
+		gameLocal.Printf( "ST_SQUAD t=%d actor=%s enemy=%s visible=%d commander=%s rank=%d members=%d morale=%d "
+						  "goal=%s state=%d point=%d lastSeen=%d clearShot=%d\n",
+						  gameLocal.time, GetName( ), enemy.ent->GetName( ), int( enemy.fl.visible ),
+						  commander.GetEntity( ) ? commander.GetEntity( )->GetName( ) : "none",
+						  spawnArgs.GetInt( "rank" ), group.members.Num( ), group.morale,
+						  move.goalEntity.GetEntity( ) ? move.goalEntity.GetEntity( )->GetName( ) : "none",
+						  spawnArgs.GetInt( "squadState" ), spawnArgs.GetInt( "cp_point" ), group.lastSeen,
+						  group.lastClearShot );
+		spawnArgs.SetInt( "squadReportTime", gameLocal.time + 1000 );
+	}
+	if ( gameLocal.time < group.nextDecision ) {
+		return;
+	}
+	group.nextDecision = gameLocal.time + 100;
+	if ( jk2::SquadEnemyContact( gameLocal.time, group.lastSeen ) == jk2::enemyContact_t::DISSOLVE ) {
+		const int enemyNode = enemy.ent->IsType( idActor::Type )
+								  ? jk2::NearestWaypoint( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), -1 )
+								  : -1;
+		for ( int i = 0; i < group.members.Num( ); ++i ) {
+			idEntityPtr<idEntity> reference;
+			reference.SetSpawnId( group.members[ i ] );
+			idEntity *member = reference.GetEntity( );
+			if ( member && member->IsType( jkxNPC::Type ) ) {
+				static_cast<jkxNPC *>( member )->StartLostEnemySearch( enemyNode, DebugActions( ) );
+			}
+		}
+		group.members.Clear( );
+		group.target = 0;
+		return;
+	}
+	group.activeMember = ( group.activeMember + 1 ) % group.members.Num( );
+	idEntityPtr<idEntity> reference;
+	reference.SetSpawnId( group.members[ group.activeMember ] );
+	idEntity *member = reference.GetEntity( );
+	if ( member && member->IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( member )->AssignManeuver( group );
+	}
+}
+
+bool jkxNPC::CanAcceptSquadGoal( ) const {
+	return health > 0 && !aifl.scripted && !WaitingForOrder( ) && !ForcedMarch( ) && !cinematic &&
+		   ( !leader || ( team == AITEAM_MARINE && UsesDefaultBehavior( ) ) ) && !IsHoldingPosition( ) &&
+		   RangedChaseEnabled( );
+}
+
+void jkxNPC::StartLostEnemySearch( int enemyNode, bool traceGroup ) {
+	if ( !CanAcceptSquadGoal( ) ) {
+		return;
+	}
+	ReleaseCombatPoint( );
+	ClearEnemy( );
+	StopMove( MOVE_STATUS_DONE );
+	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
+	const int own  = jk2::NearestWaypoint( *this, -1, enemyNode );
+	const int home = jk2::WaypointPathCost( own, enemyNode ) < jk2::InfiniteWaypointCost ? enemyNode : own;
+	if ( home >= 0 ) {
+		StartSearch( home );
+		spawnArgs.SetBool( "temporarySearch", true );
+	} else {
+		SetBehaviorOrder( 1 );
+	}
+	if ( traceGroup || DebugActions( ) ) {
+		gameLocal.Printf( "ST_SEARCH t=%d actor=%s home=%d enemyNode=%d ownNode=%d\n", gameLocal.time, GetName( ), home,
+						  enemyNode, own );
+	}
+}
+
+bool jkxNPC::TransferMoveGoal( jk2::squad_t &group ) {
+	idEntity *blocker = move.obstacle.GetEntity( );
+	if ( !move.fl.blocked || !blocker || !blocker->IsType( jkxNPC::Type ) ||
+		 group.members.FindIndex( gameLocal.GetSpawnId( blocker ) ) < 0 ) {
+		return false;
+	}
+	jkxNPC *other = static_cast<jkxNPC *>( blocker );
+	if ( !other->CanAcceptSquadGoal( ) || other->enemy.ent != enemy.ent || other->spawnArgs.GetBool( "weapon_none" ) ) {
+		return false;
+	}
+	idEntityPtr<idEntity> reference;
+	reference.SetSpawnId( spawnArgs.GetInt( "cp_point" ) );
+	idEntity *point = reference.GetEntity( );
+	if ( point ) {
+		if ( point->spawnArgs.GetInt( "cp_occupant" ) != gameLocal.GetSpawnId( this ) ) {
+			return false;
+		}
+		idVec3 destination;
+		if ( !other->CombatPointDestination( *point, destination ) ) {
+			return false;
+		}
+		const int area = other->PointReachableAreaNum( destination );
+		if ( !area || !other->StartMove( MOVE_TO_POSITION, destination, area, point, NULL, 12 ) ) {
+			return false;
+		}
+		other->ReleaseCombatPoint( );
+		ReleaseCombatPoint( );
+		point->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( other ) );
+		other->spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( point ) );
+		other->spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( enemy.ent ) );
+		other->spawnArgs.SetInt( "cp_retry", gameLocal.time + 500 );
+	} else if ( move.moveCommand == MOVE_TO_POSITION && other->MoveTo( move.moveDest, move.range ) ) {
+		other->ReleaseCombatPoint( );
+	} else {
+		return false;
+	}
+	other->spawnArgs.SetInt( "squadState", spawnArgs.GetInt( "squadState" ) );
+	const char *const timers[] = { "attackDelay", "duck", "stick", "scoutTime", "roamTime", "stand" };
+	for ( const char *timer : timers ) {
+		other->spawnArgs.SetInt( timer, spawnArgs.GetInt( timer ) );
+		spawnArgs.Delete( timer );
+	}
+	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
+	spawnArgs.SetInt( "stand", gameLocal.time + ( 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) ) );
+	StopMove( MOVE_STATUS_DONE );
+	return true;
+}
+
+// A reservation stays valid while occupied by this living actor and reachable.
+// Other members cannot take it unless its owner dies, leaves, or transfers it.
+bool jkxNPC::EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) {
+	if ( !spawnArgs.FindKey( "squadPointFlags" ) ) {
+		return idAI::EvaluateCombatPoint( point, target, cost );
+	}
+	idVec3 destination;
+	int	   area;
+	return RouteToFreePoint( point, destination, area, cost );
+}
+
+bool jkxNPC::RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost ) {
+	idEntityPtr<idEntity> occupant;
+	occupant.SetSpawnId( point.spawnArgs.GetInt( "cp_occupant" ) );
+	if ( occupant.GetEntity( ) && occupant.GetEntity( ) != this && occupant.GetEntity( )->health > 0 &&
+		 !occupant.GetEntity( )->IsHidden( ) ) {
+		return false;
+	}
+	if ( !aas || !CombatPointDestination( point, destination ) ) {
+		return false;
+	}
+	const idVec3 origin	  = physicsObj.GetOrigin( );
+	const int	 from	  = PointReachableAreaNum( origin );
+	area				  = PointReachableAreaNum( destination );
+	idReachability *reach = NULL;
+	return from && area && aas->RouteToGoalArea( from, origin, area, move.travelFlags, cost, &reach );
+}
+
+// NPC_StartFlee searches for routed cover outside the threat's PVS first.
+// The remaining three searches drop PVS, minimum displacement, then cover.
+bool jkxNPC::MoveToRetreatPoint( ) {
+	const idVec3	  threat = enemy.ent->GetPhysics( )->GetOrigin( );
+	const pvsHandle_t pvs	 = gameLocal.pvs.SetupCurrentPVS( threat );
+	idEntity		 *best	 = NULL;
+	idVec3			  bestDestination;
+	int				  bestArea	   = 0;
+	int				  bestPass	   = 4;
+	float			  bestDistance = 0.0f;
+	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
+		if ( !point->spawnArgs.GetBool( "combat_point" ) || ( point->spawnArgs.GetInt( "spawnflags" ) & 8 ) ) {
+			continue;
+		}
+		const idVec3 origin	  = point->GetPhysics( )->GetOrigin( );
+		const float	 distance = ( origin - threat ).LengthSqr( );
+		if ( distance >= Square( 2048.0f ) ) {
+			continue;
+		}
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, origin, threat, MASK_OPAQUE, this );
+		const bool cover	 = trace.fraction < 1.0f && gameLocal.GetTraceEntity( trace ) != enemy.ent;
+		const bool displaced = ( origin - physicsObj.GetOrigin( ) ).LengthSqr( ) >= Square( 128.0f );
+		const int pass = jk2::RetreatPointPass( distance, cover, displaced, gameLocal.pvs.InCurrentPVS( pvs, origin ) );
+		if ( pass == 4 || pass > bestPass || ( pass == bestPass && distance >= bestDistance ) ) {
+			continue;
+		}
+		idVec3 destination;
+		int	   area;
+		int	   cost;
+		if ( RouteToFreePoint( *point, destination, area, cost ) ) {
+			best			= point;
+			bestDestination = destination;
+			bestArea		= area;
+			bestPass		= pass;
+			bestDistance	= distance;
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	if ( !best || !StartMove( MOVE_TO_POSITION, bestDestination, bestArea, best, NULL, 8 ) ) {
+		return false;
+	}
+	best->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
+	spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( best ) );
+	spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( enemy.ent ) );
+	return true;
+}
+
+idEntity *jkxNPC::FindCombatPoint( const idEntity &target, int &cost ) {
+	using namespace jk2;
+	if ( !spawnArgs.FindKey( "squadPointFlags" ) ) {
+		return idAI::FindCombatPoint( target, cost );
+	}
+	const idVec3 enemyPosition = target.GetPhysics( )->GetOrigin( );
+	const idVec3 origin		   = physicsObj.GetOrigin( );
+	const idVec3 away		   = origin - enemyPosition;
+	const float	 range		   = away.LengthSqr( );
+	int			 bestPass	   = idMath::INT_MAX;
+	float		 bestScore	   = 0;
+	idEntity	*best		   = NULL;
+	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
+		if ( !point->spawnArgs.GetBool( "combat_point" ) ) {
+			continue;
+		}
+		const idVec3 position = point->GetPhysics( )->GetOrigin( );
+		const idVec3 offset	  = position - enemyPosition;
+		const float	 distance = offset.LengthSqr( );
+		const int	 marker	  = point->spawnArgs.GetInt( "spawnflags" );
+		if ( distance >= Square( 512.0f ) || ( marker & 8 ) ) {
+			continue;
+		}
+		int routeCost = 0;
+		if ( !EvaluateCombatPoint( *point, target, routeCost ) ) {
+			continue;
+		}
+		trace_t sight;
+		gameLocal.TracePoint( this, sight, position, enemyPosition, MASK_OPAQUE, this );
+		const bool cover		  = sight.fraction < 1.0f && gameLocal.GetTraceEntity( sight ) != &target;
+		const bool clear		  = CanSeeFrom( position, &target, false );
+		idVec3	   flank		  = offset;
+		idVec3	   enemyDirection = away;
+		idVec3	   pointDirection = origin - position;
+		flank.Normalize( );
+		enemyDirection.Normalize( );
+		pointDirection.Normalize( );
+		int rejected = 0;
+		if ( !cover ) {
+			rejected |= CP_COVER;
+		}
+		if ( !clear ) {
+			rejected |= CP_CLEAR;
+		}
+		if ( marker & 1 ) {
+			rejected |= CP_DUCK;
+		}
+		if ( marker & 2 ) {
+			rejected |= CP_FLEE;
+		}
+		if ( distance > range ) {
+			rejected |= CP_APPROACH_ENEMY;
+		}
+		if ( distance < range ) {
+			rejected |= CP_RETREAT;
+		}
+		if ( flank * enemyDirection >= 0.4f ) {
+			rejected |= CP_FLANK;
+		}
+		if ( ( position - origin ).LengthSqr( ) < Square( 128.0f ) ) {
+			rejected |= CP_AVOID;
+		}
+		if ( pointDirection * enemyDirection >= 0.75f || distance < Square( 256.0f ) ) {
+			rejected |= CP_AVOID_ENEMY;
+		}
+		int flags = spawnArgs.GetInt( "squadPointFlags" );
+		int pass  = 0;
+		while ( flags & rejected ) {
+			flags = RelaxPointFlags( flags );
+			++pass;
+		}
+		const float score = flags & CP_NEAREST ? float( routeCost ) : distance;
+		if ( pass < bestPass || ( pass == bestPass && score < bestScore ) ) {
+			best	  = point;
+			bestScore = score;
+			bestPass  = pass;
+			cost	  = routeCost;
+		}
+	}
+	return best;
+}
+
+void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
+	if ( !enemy.ent || !CanAcceptSquadGoal( ) || spawnArgs.GetBool( "weapon_none" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "flee" ) ) {
+		return;
+	}
+	if ( TransferMoveGoal( group ) ) {
+		return;
+	}
+	const bool duck = spawnArgs.GetInt( "duck" ) > gameLocal.time && spawnArgs.GetInt( "stand" ) <= gameLocal.time;
+	if ( duck && !move.fl.moving && !move.fl.crouching ) {
+		SetCombatPointCrouch( true );
+		spawnArgs.SetBool( "squadDuck", true );
+	} else if ( !duck && spawnArgs.GetBool( "squadDuck" ) ) {
+		spawnArgs.Delete( "squadDuck" );
+		if ( !spawnArgs.GetBool( "cp_crouched" ) ) {
+			SetCombatPointCrouch( false );
+		}
+	}
+	bool retreat  = false;
+	int	 hitFlags = jk2::CP_ANY;
+	if ( spawnArgs.GetBool( "underFire" ) ) {
+		spawnArgs.Delete( "underFire" );
+		if ( spawnArgs.GetInt( "squadState" ) != static_cast<int>( jk2::squadState_t::RETREAT ) ) {
+			idEntityPtr<idEntity> commander;
+			commander.SetSpawnId( group.commander );
+			const int		  rank = commander.GetEntity( ) ? commander.GetEntity( )->spawnArgs.GetInt( "rank" ) : 0;
+			const pvsHandle_t pvs  = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+			const bool		  inPVS =
+				gameLocal.pvs.InCurrentPVS( pvs, enemy.ent->GetPVSAreas( ), enemy.ent->GetNumPVSAreas( ) );
+			gameLocal.pvs.FreeCurrentPVS( pvs );
+			if ( !inPVS && health > 10 && gameLocal.time >= spawnArgs.GetInt( "roamTime" ) &&
+				 gameLocal.time >= spawnArgs.GetInt( "hideTime" ) ) {
+				hitFlags = jk2::CP_CLEAR | jk2::CP_COVER;
+			} else {
+				const float distance =
+					( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
+				hitFlags =
+					jk2::UnderFirePointFlags( jkxWeaponFire::Equipped( *enemy.ent ), distance, health, rank, retreat );
+			}
+		}
+	}
+	// ST_Commander has a stationary member cover a runner once at its assigned point.
+	const bool runner = group.stateCounts[ static_cast<int>( jk2::squadState_t::SCOUT ) ] ||
+						group.stateCounts[ static_cast<int>( jk2::squadState_t::TRANSITION ) ] ||
+						group.stateCounts[ static_cast<int>( jk2::squadState_t::RETREAT ) ];
+	if ( !hitFlags && runner && !move.fl.moving ) {
+		idEntityPtr<idEntity> point;
+		if ( point.SetSpawnId( spawnArgs.GetInt( "cp_point" ) ) && point.GetEntity( ) &&
+			 ( physicsObj.GetOrigin( ) - point.GetEntity( )->GetPhysics( )->GetOrigin( ) ).LengthSqr( ) <=
+				 Square( 64.0f ) ) {
+			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
+			spawnArgs.Delete( "duck" );
+			spawnArgs.Delete( "attackDelay" );
+			return;
+		}
+	}
+	if ( !hitFlags && jk2::SquadEnemyContact( gameLocal.time, group.lastSeen ) == jk2::enemyContact_t::SCOUT ) {
+		ReleaseCombatPoint( );
+		if ( move.moveCommand != MOVE_TO_POSITION || !move.moveDest.Compare( group.lastPosition, 0.01f ) ) {
+			if ( MoveTo( group.lastPosition, 16 ) ) {
+				spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::SCOUT ) );
+			}
+		}
+		return;
+	}
+	if ( !hitFlags && group.lastClearShot < gameLocal.time - 5000 && !spawnArgs.GetInt( "cp_point" ) &&
+		 ( gameLocal.time < spawnArgs.GetInt( "roamTime" ) ||
+		   jk2::RandomInteger( gameLocal.random, group.members.Num( ) + 1 ) ) ) {
+		return;
+	}
+	if ( hitFlags ) {
+		ReleaseCombatPoint( );
+	}
+	if ( !spawnArgs.GetInt( "cp_point" ) && gameLocal.time >= spawnArgs.GetInt( "cp_retry" ) ) {
+		const bool officer = group.commander == gameLocal.GetSpawnId( this ) &&
+							 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "imperial" );
+		int		   flags =
+			hitFlags ? hitFlags : jk2::SquadPointFlags( officer, group.morale, group.members.Num( ), gameLocal.random );
+		if ( spawnArgs.GetBool( "cover_nearest" ) ) {
+			flags &= ~( jk2::CP_FLANK | jk2::CP_APPROACH_ENEMY | jk2::CP_CLOSEST );
+			flags |= jk2::CP_NEAREST;
+		}
+		if ( jkx::HasActiveSaber( *enemy.ent ) ) {
+			flags |= jk2::CP_AVOID_ENEMY;
+		}
+		spawnArgs.SetInt( "squadPointFlags", flags );
+	}
+	if ( UpdateCombatPoint( true ) ) {
+		jk2::squadState_t state = jk2::squadState_t::STAND_AND_SHOOT;
+		if ( move.fl.moving ) {
+			const bool retreating =
+				retreat || spawnArgs.GetInt( "squadState" ) == static_cast<int>( jk2::squadState_t::RETREAT );
+			state = retreating ? jk2::squadState_t::RETREAT : jk2::squadState_t::TRANSITION;
+		}
+		if ( DebugActions( ) && spawnArgs.GetInt( "squadState" ) != static_cast<int>( state ) ) {
+			gameLocal.Printf( "ST_ORDER t=%d member=%s commander=%d point=%d state=%d\n", gameLocal.time, GetName( ),
+							  group.commander, spawnArgs.GetInt( "cp_point" ), static_cast<int>( state ) );
+		}
+		spawnArgs.SetInt( "squadState", static_cast<int>( state ) );
+	} else {
+		spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
+	}
+}
+
+void jkxNPC::UpdateInfantryCombat( ) {
+	jk2::squad_t *group = jk2::CombatSquad( *this );
+	if ( group ) {
+		CommandSquad( *group );
+		if ( !enemy.ent ) {
+			return;
+		}
+	}
+	TurnToward( enemy.lastKnownPosition );
+	if ( !RangedChaseEnabled( ) || IsHoldingPosition( ) ) {
+		if ( move.fl.moving ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+	} else if ( spawnArgs.GetBool( "cover_nearest" ) && UpdateCombatPoint( ) ) {
+		combat.tacticalCurrent = AITACTICAL_RANGED;
+	} else if ( !group && !enemy.fl.visible && move.moveCommand != MOVE_TO_ENEMY ) {
+		MoveToEnemy( );
+	}
+	UpdateAction( );
 }

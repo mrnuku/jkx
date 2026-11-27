@@ -16,8 +16,6 @@ protected:
 	bool UpdateRunStatus( ) override;
 	void UpdateWeaponPresentation( ) override;
 	bool GetWatchPoint( idVec3 &point ) override;
-	idEntity *FindCombatPoint( const idEntity &target, int &cost ) override;
-	bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) override;
 	bool CheckAction_RangedAttack( rvAIAction *action, int animNum ) override;
 
 private:
@@ -29,16 +27,9 @@ private:
 	void UpdateInvestigation( );
 	void UpdatePatrolLook( );
 	bool CanLookAround( ) const;
-	bool RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost );
-	bool MoveToRetreatPoint( );
-	void CommandSquad( jk2::squad_t &group );
-	void StartLostEnemySearch( int enemyNode, bool traceGroup );
-	void AssignManeuver( jk2::squad_t &group );
-	bool TransferMoveGoal( jk2::squad_t &group );
 	bool CheckPlayerTeamStealth( );
 	bool CheckEnemyStealth( idActor &target );
 	bool NoticeEnemy( idActor &target, int delay );
-	bool RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, const char *attackName, idVec3 impact );
 	bool InvestigationDestination( const idVec3 &position, idVec3 &goal );
 	void InvestigateEvent( const idVec3 &position, int level );
 };

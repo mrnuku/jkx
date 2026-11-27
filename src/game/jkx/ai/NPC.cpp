@@ -573,6 +573,15 @@ stateResult_t jkxNPC::State_DefaultCombat( const stateParms_t &parms ) {
 		 UpdateWeaponGoal( ) ) {
 		return SRESULT_WAIT;
 	}
+	if ( parms.stage && team == AITEAM_MARINE && UsesDefaultBehavior( ) && !aifl.scripted && !cinematic &&
+		 !ForcedMarch( ) && enemy.ent && enemy.ent->health > 0 &&
+		 jkxWeaponFire::Equipped( *this ) != jk2::weapon_t::WP_NONE ) {
+		if ( leader && move.goalEntity == leader ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		UpdateInfantryCombat( );
+		return SRESULT_WAIT;
+	}
 	return idAI::State_Combat( parms );
 }
 

@@ -3,6 +3,8 @@
 #include "../../ai/AI_Manager.h"
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
+#include "../OutcastRandom.h"
+#include "Squad.h"
 #include "SquadTactics.h"
 #include "StormtrooperTactics.h"
 extern const idEventDef AI_WeaponChargeFire( "<weaponChargeFire>", "ssd" );
@@ -662,28 +664,101 @@ bool jkxNPC::EnemyInSaberDuel( ) const {
 	return opponent && jkxWeaponFire::Equipped( *opponent ) == jk2::weapon_t::WP_SABER;
 }
 
-bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
-	if ( action == &actionRangedAttack && team == AITEAM_MARINE && !aifl.scripted &&
-		 !spawnArgs.GetBool( "force_fire" ) && UsesDefaultBehavior( ) && EnemyInSaberDuel( ) ) {
+bool jkxNPC::InfantryShotAvailable( idActor &target ) {
+	if ( !CanAimInfantryWeapon( ) ) {
 		return false;
 	}
-	if ( action == &actionRangedAttack && team == AITEAM_MARINE && !aifl.scripted && !FollowingLeader( ) &&
-		 !spawnArgs.GetBool( "force_fire" ) && !spawnArgs.GetBool( "weapon_none" ) && UsesDefaultBehavior( ) &&
-		 ( jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BLASTER ||
-		   jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BRYAR_PISTOL ) &&
-		 enemy.ent && enemy.ent->IsType( idActor::Type ) ) {
+	idVec3		muzzle;
+	idMat3		axis;
+	const char *attackName =
+		spawnArgs.GetString( "weapon_attack", spawnArgs.FindKey( "def_attack_bryar" ) ? "bryar" : "e11" );
+	if ( !GetAttachedMuzzle( attackName, muzzle, axis ) ) {
+		muzzle = GetEyePosition( );
+	}
+	idEntity	 *blocker = NULL;
+	idVec3		  impact  = vec3_origin;
+	const bool	  clear	  = enemy.fl.visible && HasRifleShot( target, muzzle, &blocker, &impact );
+	jk2::squad_t *group	  = jk2::CombatSquad( *this );
+	if ( clear ) {
+		spawnArgs.SetInt( "clearShotEnemy", gameLocal.GetSpawnId( &target ) );
+		spawnArgs.SetVector( "clearShotPosition", target.GetPhysics( )->GetOrigin( ) );
+		if ( group ) {
+			group->lastClearShot = gameLocal.time;
+		}
+	} else if ( group && enemy.fl.visible ) {
+		const int				 now	 = gameLocal.time;
+		const int				 until	 = Max( spawnArgs.GetInt( "roamTime" ), spawnArgs.GetInt( "stick" ) );
+		const bool				 buddy	 = blocker && group->members.FindIndex( gameLocal.GetSpawnId( blocker ) ) >= 0;
+		const jk2::blockedShot_t request = jk2::ResolveBlockedShot(
+			spawnArgs.GetInt( "duck" ) > now, spawnArgs.GetInt( "stand" ) > now, buddy,
+			buddy && blocker->spawnArgs.GetInt( "duck" ) > now, buddy && blocker->spawnArgs.GetInt( "stand" ) > now );
+		if ( request == jk2::blockedShot_t::DUCK_SQUADMATE ) {
+			blocker->spawnArgs.SetInt( "duck", until );
+		} else if ( request == jk2::blockedShot_t::STAND ) {
+			spawnArgs.SetInt( "stand", until );
+		} else {
+			spawnArgs.Delete( "roamTime" );
+			spawnArgs.Delete( "stick" );
+			spawnArgs.Delete( "duck" );
+		}
+	}
+	if ( EnemyInSaberDuel( ) ) {
+		return false;
+	}
+	if ( clear || !group ||
+		 ( blocker && blocker->IsType( idActor::Type ) && static_cast<idActor *>( blocker )->team == team ) ) {
+		return clear;
+	}
+	return RequestCoverFire( *group, muzzle, attackName, impact );
+}
+
+// ST_CheckFireState permits a stationary trooper to cover a moving squadmate.
+bool jkxNPC::RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, const char *attackName,
+							   idVec3 impact ) {
+	const int state		 = spawnArgs.GetInt( "squadState" );
+	const int retreat	 = static_cast<int>( jk2::squadState_t::RETREAT );
+	const int transition = static_cast<int>( jk2::squadState_t::TRANSITION );
+	const int scout		 = static_cast<int>( jk2::squadState_t::SCOUT );
+	const int lastSeen	 = Max( enemy.lastVisibleTime, spawnArgs.GetInt( "enemyInPVSTime" ) );
+	if ( state == retreat || state == transition || state == scout || physicsObj.GetLinearVelocity( ) != vec3_origin ||
+		 !( group.stateCounts[ retreat ] || group.stateCounts[ transition ] || group.stateCounts[ scout ] ) ||
+		 spawnArgs.GetInt( "clearShotEnemy" ) != gameLocal.GetSpawnId( enemy.ent.GetEntity( ) ) ||
+		 !jk2::CoverFireRecent( gameLocal.time, lastSeen, group.lastSeen ) ||
+		 jk2::RandomInteger( gameLocal.random, 11 ) ) {
+		return false;
+	}
+	const idVec3 point = spawnArgs.GetVector( "clearShotPosition" );
+	if ( !enemy.fl.visible ) {
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, muzzle, muzzle + viewAxis[ 0 ] * 8192.0f, MASK_SHOT_BOUNDINGBOX, this );
+		idEntity *hit = gameLocal.GetTraceEntity( trace );
+		if ( hit && hit->IsType( idActor::Type ) && static_cast<idActor *>( hit )->team == team ) {
+			return false;
+		}
+		impact = trace.endpos;
+	}
+	const int age = gameLocal.time - Min( lastSeen, group.lastSeen );
+	if ( !jk2::CoverFireImpact( jkxWeaponFire::FromAttack( attackName ), UsesAlternateFire( attackName ), age,
+								( impact - muzzle ).LengthSqr( ), ( impact - point ).LengthSqr( ) ) ) {
+		return false;
+	}
+	spawnArgs.SetVector( "coverFirePoint", point );
+	spawnArgs.SetInt( "coverFireSightTime", gameLocal.time - age );
+	spawnArgs.SetInt( "coverFireEnemy", gameLocal.GetSpawnId( enemy.ent.GetEntity( ) ) );
+	TurnToward( point );
+	return true;
+}
+
+bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
+	if ( action == &actionRangedAttack && team == AITEAM_MARINE && !aifl.scripted &&
+		 !spawnArgs.GetBool( "force_fire" ) && UsesDefaultBehavior( ) && enemy.ent &&
+		 enemy.ent->IsType( idActor::Type ) ) {
 		idActor *opponent = static_cast<idActor *>( enemy.ent.GetEntity( ) );
-		if ( !CanAimInfantryWeapon( ) || !enemy.fl.visible ||
-			 opponent->spawnArgs.GetInt( "surrenderTime" ) > gameLocal.time ||
+		if ( opponent->spawnArgs.GetInt( "surrenderTime" ) > gameLocal.time ||
 			 opponent->spawnArgs.GetBool( "forced_march" ) ) {
 			return false;
 		}
-		idVec3 muzzle;
-		idMat3 axis;
-		if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {
-			muzzle = GetEyePosition( );
-		}
-		return HasRifleShot( *opponent, muzzle );
+		return InfantryShotAvailable( *opponent );
 	}
 	if ( action == &actionRangedAttack && spawnArgs.GetBool( "weapon_none" ) ) {
 		return false;

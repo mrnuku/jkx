@@ -3,6 +3,7 @@
 #include "../weapon/WeaponPresentation.h"
 
 namespace jk2 {
+struct squad_t;
 bool TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
 						int mask );
 bool InKnockdown( const idAnimBlend &legs, int now );
@@ -20,6 +21,15 @@ public:
 protected:
 	stateResult_t State_DefaultCombat( const stateParms_t &parms );
 	bool UpdateWeaponGoal( );
+	void UpdateInfantryCombat( );
+	idEntity *FindCombatPoint( const idEntity &target, int &cost ) override;
+	bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) override;
+	bool RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost );
+	bool MoveToRetreatPoint( );
+	void CommandSquad( jk2::squad_t &group );
+	void StartLostEnemySearch( int enemyNode, bool traceGroup );
+	void AssignManeuver( jk2::squad_t &group );
+	bool TransferMoveGoal( jk2::squad_t &group );
 	virtual void ThinkNPC( );
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
@@ -64,6 +74,9 @@ protected:
 	bool UsesAlternateFire( const char *attackName ) const;
 	void StartSearch( int home );
 	void SetBehaviorOrder( int order );
+	bool RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, const char *attackName, idVec3 impact );
+	bool InfantryShotAvailable( idActor &target );
+	bool CanAcceptSquadGoal( ) const;
 	bool CanAimInfantryWeapon( ) const;
 	bool EnemyInSaberDuel( ) const;
 	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL, idVec3 *impact = NULL );

@@ -545,7 +545,7 @@ def main() -> None:
             "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
             "setviewpos 315 -1710 8 0", "ai_debugActions shooter",
             f'spawn {shooter} name shooter origin "230 -1796 -62" angle 0 no_enemy_chase 1 onlyTarget defender {gun}',
-            f'spawn {shooter} name ally origin "295 -1796 -62" behavior bs_wait health 200',
+            f'spawn {shooter} name ally origin "295 -1796 -62" behavior bs_wait health 200 rank 6',
             f'spawn {defender} name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 5000',
             """script '$shooter.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""",
             """script 'sys.println("LANE_TARGET " + $shooter.setNamedEnemy("defender"))'""",
@@ -906,6 +906,12 @@ def main() -> None:
         if len(parts) != 7 or "LANE_TARGET 1" not in parts[0]:
             raise RuntimeError("Missing default-combat firing phases or target")
         counts = [phase.count(shot) for phase in parts[1:]]
+        if shooter == "jan":
+            squad = r"ST_SQUAD [^\n]*actor=shooter enemy=defender [^\n]*commander="
+            if not re.search(squad + r"ally rank=\d+ members=2\b", parts[1]):
+                raise RuntimeError("Jan did not join the higher-ranked ally's squad")
+            if not re.search(squad + r"shooter rank=\d+ members=1\b", parts[3]):
+                raise RuntimeError("Jan did not take command after her ally was removed")
         health = [int(x) for x in re.findall(r"testMission: name=(?:ally|panel|defender) health=(\d+)", log)]
         if counts[:2] != [0, 0] or min(counts[2:4]) == 0 or len(health) != 4 or health[:2] != [200, 5000] or max(health[2:]) >= 5000:
             raise RuntimeError(f"Default infantry shots {counts}, remaining health {health}")
