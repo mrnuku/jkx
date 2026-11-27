@@ -3,6 +3,8 @@
 #include "../weapon/WeaponPresentation.h"
 
 namespace jk2 {
+bool TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
+						int mask );
 bool InKnockdown( const idAnimBlend &legs, int now );
 }
 
