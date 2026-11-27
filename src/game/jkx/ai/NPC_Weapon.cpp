@@ -817,11 +817,11 @@ void jkxNPC::UpdateAdvanceFight( ) {
 		spawnArgs.SetInt( "goalTime", gameLocal.time + 100000 );
 	}
 	spawnArgs.Delete( "advanceFightPending" );
-	if ( aifl.action || spawnArgs.GetBool( "weapon_none" ) || spawnArgs.GetBool( "no_ranged_fire" ) ) {
-		return;
-	}
 	if ( !enemy.ent ) {
 		CheckForEnemy( true, false );
+	}
+	if ( aifl.action || spawnArgs.GetBool( "weapon_none" ) || spawnArgs.GetBool( "no_ranged_fire" ) ) {
+		return;
 	}
 	idEntity *target = enemy.ent;
 	if ( !target || !target->IsType( idActor::Type ) || target->health <= 0 ||
