@@ -213,9 +213,6 @@ void jkxJedi::Spawn( ) {
 	}
 	// Outcast starts NPCs with SCF_LOOK_FOR_ENEMIES; scripts may clear it later.
 	combat.fl.aware = true;
-	if ( !spawnArgs.FindKey( "follow_distance" ) ) {
-		spawnArgs.SetFloat( "follow_distance", 96.0f );
-	}
 	const bool kyleClass  = !idStr::Icmp( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ), "kyle" );
 	const int  fixedStyle = idMath::ClampInt( 0, 5, spawnArgs.GetInt( "saber_style" ) );
 	attackStyle = jk2::JediOpeningStyle( JediRandomInt, fixedStyle, team == TEAM_STROGG, Rank( ), IsShadowtrooper( ),
@@ -816,12 +813,6 @@ void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 
 	painSource = previous;
 }
 
-static idActor *PlayerOpponent( const idPlayer &player ) {
-	idEntityPtr<idActor> target;
-	target.SetSpawnId( player.spawnArgs.GetInt( "opponentSpawnId" ) );
-	return target.GetEntity( );
-}
-
 // G_FriendlyFireReaction only counts deliberate direct hits outside combat.
 bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
@@ -1172,35 +1163,6 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 	return false;
 }
 
-idActor *jkxJedi::NearestVisibleEnemy( ) {
-	idActor			 *nearest  = NULL;
-	float			  distance = idMath::INFINITY;
-	const bool		  useFov   = idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_stand_and_shoot" ) != 0 &&
-								 idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) != 0;
-	const int		  previous = spawnArgs.GetInt( "lastEnemy", "-1" );
-	const pvsHandle_t pvs	   = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
-	if ( gameLocal.time > spawnArgs.GetInt( "mind_trick_until" ) ) {
-		for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
-			  actor			 = actor->teamNode.Next( ) ) {
-			if ( actor->health <= 0 || actor->fl.notarget || actor->IsHidden( ) || !IsAllowedTarget( actor ) ||
-				 gameLocal.GetSpawnId( actor ) == previous ) {
-				continue;
-			}
-			const float range = ( actor->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
-			if ( range > distance || ( range == distance && nearest && actor->entityNumber >= nearest->entityNumber ) ||
-				 range > Square( combat.visRange ) ||
-				 !gameLocal.pvs.InCurrentPVS( pvs, actor->GetPVSAreas( ), actor->GetNumPVSAreas( ) ) ||
-				 !CanSee( actor, useFov ) ) {
-				continue;
-			}
-			nearest	 = actor;
-			distance = range;
-		}
-	}
-	gameLocal.pvs.FreeCurrentPVS( pvs );
-	return nearest;
-}
-
 // Outcast G_Damage remembers the player's opponent for allied followers.
 void jkxJedi::RecordPlayerOpponent( idEntity *attacker, idActor &victim, const char *damageDef ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
@@ -1246,38 +1208,18 @@ bool jkxJedi::FindFollowerEnemy( ) {
 			spawnArgs.SetInt( "lastAlertID", event->id );
 			idEntityPtr<idEntity> source;
 			source.SetSpawnId( event->ownerSpawnId );
-			for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
-				  actor			 = actor->teamNode.Next( ) ) {
-				if ( actor == source.GetEntity( ) && actor->health > 0 && !actor->fl.notarget &&
-					 IsAllowedTarget( actor ) ) {
-					opponent  = actor;
-					fromAlert = true;
-					if ( DebugActions( ) ) {
-						gameLocal.Printf( "JEDI_FOLLOW_ALERT actor=%s id=%d sense=%s radius=%.1f position=%s\n",
-										  GetName( ), event->id,
-										  event->type == jk2::alertType_t::SOUND ? "sound" : "sight", event->radius,
-										  event->position.ToString( 1 ) );
-					}
-					break;
-				}
+			opponent  = HostileActor( source.GetEntity( ) );
+			fromAlert = opponent != NULL;
+			if ( fromAlert && DebugActions( ) ) {
+				gameLocal.Printf( "JEDI_FOLLOW_ALERT actor=%s id=%d sense=%s radius=%.1f position=%s\n", GetName( ),
+								  event->id, event->type == jk2::alertType_t::SOUND ? "sound" : "sight", event->radius,
+								  event->position.ToString( 1 ) );
 			}
 		}
 	}
 	const bool fromLeader = opponent == NULL;
 	if ( fromLeader ) {
-		idEntity *assigned = NULL;
-		if ( leader->IsType( idAI::Type ) ) {
-			assigned = static_cast<idAI *>( leader.GetEntity( ) )->GetEnemy( );
-		} else if ( leader->IsType( idPlayer::Type ) ) {
-			assigned = PlayerOpponent( *static_cast<idPlayer *>( leader.GetEntity( ) ) );
-		}
-		for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); assigned && actor;
-			  actor			 = actor->teamNode.Next( ) ) {
-			if ( actor == assigned ) {
-				opponent = actor;
-				break;
-			}
-		}
+		opponent = LeaderOpponent( );
 	}
 	if ( !opponent || !SetEnemy( opponent ) ) {
 		return false;
@@ -4871,7 +4813,7 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 						  int( move.fl.blocked ), int( move.fl.goalUnreachable ), start.ToString( 2 ),
 						  goal.ToString( 2 ), blockedDest.ToString( 2 ) );
 	}
-	const bool close = !chasingHilt && distance < spawnArgs.GetFloat( "follow_distance", "96" ) * 0.83f;
+	const bool close = !chasingHilt && distance < FollowDistance( ) * 0.83f;
 	if ( close && !retryBlocked ) {
 		return;
 	}

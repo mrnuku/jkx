@@ -647,16 +647,6 @@ stateResult_t idAI::State_MoveTether ( const stateParms_t& parms ) {
 idAI::State_MoveFollow
 ================
 */
-static float FollowDistance( const idDict &args ) {
-	if ( gameLocal.world == NULL || idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
-		return 0.0f;
-	}
-	if ( args.FindKey( "follow_distance" ) != NULL || idStr::Icmp( args.GetString( "voice_profile" ), "jan" ) == 0 ) {
-		return args.GetFloat( "follow_distance", "96" );
-	}
-	return 0.0f;
-}
-
 stateResult_t idAI::State_MoveFollow ( const stateParms_t& parms ) {
 	enum {
 		STAGE_MOVE,
@@ -668,14 +658,13 @@ stateResult_t idAI::State_MoveFollow ( const stateParms_t& parms ) {
 			// If we lost our leader we are done
 			if ( !leader ) {
 				move.fl.done = true;
-			} else if ( const float followDistance = FollowDistance( spawnArgs ) ) {
+			} else if ( const float followDistance = FollowDistance( ) ) {
 				const float separation	   = DistanceTo( leader );
 				const float backupDistance = followDistance * 0.5f;
 				if ( move.moveCommand == MOVE_OUT_OF_RANGE ) {
 					move.fl.done |= separation >= backupDistance;
 				} else {
-					move.fl.done |= separation < backupDistance ||
-									( separation <= followDistance * 0.83f && CanSee( leader, false ) );
+					move.fl.done |= !ShouldCloseOnLeader( separation, followDistance );
 				}
 				// Can we just stop here?
 			} else if ( DistanceTo( leader ) < ( move.followRange[ 0 ] + move.followRange[ 1 ] ) * 0.5f &&
@@ -1892,8 +1881,7 @@ idAI::UpdateRunStatus
 ================
 */
 bool idAI::UpdateRunStatus ( void ) {
-	const float follow =
-		combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && leader ? FollowDistance( spawnArgs ) : 0.0f;
+	const float follow = combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && leader ? FollowDistance( ) : 0.0f;
 	// Get new run status
 	if ( move.fl.crouching || !move.fl.moving || !CanMove( ) ) {
 		move.fl.idealRunning = false;
@@ -2104,7 +2092,7 @@ bool idAI::UpdateTactical_r ( void ) {
 				break;
 
 			case AITACTICAL_MOVE_FOLLOW: {
-				const float followDistance = FollowDistance( spawnArgs );
+				const float followDistance = FollowDistance( );
 				if ( followDistance > 0.0f && leader ) {
 					const float backupDistance = followDistance * 0.5f;
 					result					   = DistanceTo( leader ) < backupDistance
@@ -2337,7 +2325,7 @@ int idAI::FilterTactical ( int availableTactical ) {
 		availableTactical &= ~(AITACTICAL_MOVE_TETHER_BIT);
 
 		// JK2 followers can fire from the follow or turret state while keeping their leader as the move goal.
-		if ( leader && ( availableTactical & AITACTICAL_MOVE_FOLLOW_BIT ) && FollowDistance( spawnArgs ) > 0.0f ) {
+		if ( leader && ( availableTactical & AITACTICAL_MOVE_FOLLOW_BIT ) && FollowDistance( ) > 0.0f ) {
 			availableTactical &=
 				~( AITACTICAL_MELEE_BIT | AITACTICAL_RANGED_BIT | AITACTICAL_COVER_BITS | AITACTICAL_HIDE_BIT );
 		} else if ( !leader || ( enemy.ent && IsEnemyVisible( ) && enemy.range < move.followRange[ 1 ] * 2.0f ) ) {
@@ -2422,14 +2410,14 @@ aiCTResult_t idAI::CheckTactical ( aiTactical_t tactical ) {
 	
 	switch ( tactical ) {
 		case AITACTICAL_MOVE_FOLLOW:
-			if ( const float followDistance = FollowDistance( spawnArgs ); followDistance > 0.0f && leader ) {
+			if ( const float followDistance = FollowDistance( ); followDistance > 0.0f && leader ) {
 				const float separation = DistanceTo( leader );
 				if ( separation < followDistance * 0.5f ) {
 					return move.fl.moving && move.moveCommand == MOVE_OUT_OF_RANGE && move.goalEntity == leader
 							   ? AICTRESULT_NOMOVE
 							   : AICTRESULT_OK;
 				}
-				if ( separation <= followDistance * 0.83f && CanSee( leader, false ) ) {
+				if ( !ShouldCloseOnLeader( separation, followDistance ) ) {
 					return AICTRESULT_SKIP;
 				}
 				return move.fl.moving && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity == leader

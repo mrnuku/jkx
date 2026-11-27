@@ -3,6 +3,7 @@
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
 #include "AlertEvents.h"
+#include "../OutcastRandom.h"
 
 void jkxNPC::Think( ) {
 	if ( team != AITEAM_MARINE ) {
@@ -202,6 +203,13 @@ bool jkxNPC::IsHoldingPosition( ) const {
 }
 
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
+	// NPC_BSFollowLeader faces the leader when the follower has no enemy.
+	if ( FollowingLeader( ) && !enemy.ent && !aifl.scripted && !cinematic && !gameLocal.inCinematic && health > 0 ) {
+		idEntity *guide = leader.GetEntity( );
+		point			= guide->IsType( idActor::Type ) ? static_cast<idActor *>( guide )->GetEyePosition( )
+														 : guide->GetPhysics( )->GetOrigin( );
+		return true;
+	}
 	// The authored cinematic behavior uses the watch target for facing. In
 	// ordinary combat the target stays assigned while native aim takes priority.
 	if ( !cinematic || !spawnArgs.GetBool( "passive" ) || aifl.dead ) {
@@ -223,6 +231,144 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	point = target->GetPhysics( )->GetOrigin( );
 	if ( target->IsType( idActor::Type ) ) {
 		point = static_cast<idActor *>( target )->GetEyePosition( );
+	}
+	return true;
+}
+
+idActor *jkxNPC::NearestVisibleEnemy( ) {
+	idActor			 *nearest  = NULL;
+	float			  distance = idMath::INFINITY;
+	const bool		  useFov   = idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_stand_and_shoot" ) != 0 &&
+								 idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) != 0;
+	const int		  previous = spawnArgs.GetInt( "lastEnemy", "-1" );
+	const pvsHandle_t pvs	   = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+	if ( gameLocal.time > spawnArgs.GetInt( "mind_trick_until" ) ) {
+		for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
+			  actor			 = actor->teamNode.Next( ) ) {
+			if ( actor->health <= 0 || actor->fl.notarget || actor->IsHidden( ) || !IsAllowedTarget( actor ) ||
+				 gameLocal.GetSpawnId( actor ) == previous ) {
+				continue;
+			}
+			const float range = ( actor->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
+			if ( range > distance || ( range == distance && nearest && actor->entityNumber >= nearest->entityNumber ) ||
+				 range > Square( combat.visRange ) ||
+				 !gameLocal.pvs.InCurrentPVS( pvs, actor->GetPVSAreas( ), actor->GetNumPVSAreas( ) ) ||
+				 !CanSee( actor, useFov ) ) {
+				continue;
+			}
+			nearest	 = actor;
+			distance = range;
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	return nearest;
+}
+
+idActor *jkxNPC::PlayerOpponent( const idPlayer &player ) {
+	idEntityPtr<idActor> target;
+	target.SetSpawnId( player.spawnArgs.GetInt( "opponentSpawnId" ) );
+	return target.GetEntity( );
+}
+
+idActor *jkxNPC::LeaderOpponent( ) const {
+	if ( !leader ) {
+		return NULL;
+	}
+	idEntity *assigned = NULL;
+	if ( leader->IsType( idAI::Type ) ) {
+		assigned = static_cast<idAI *>( leader.GetEntity( ) )->GetEnemy( );
+	} else if ( leader->IsType( idPlayer::Type ) ) {
+		assigned = PlayerOpponent( *static_cast<idPlayer *>( leader.GetEntity( ) ) );
+	}
+	return HostileActor( assigned );
+}
+
+idActor *jkxNPC::HostileActor( const idEntity *candidate ) const {
+	if ( !candidate || candidate == this || candidate->health <= 0 || candidate->fl.notarget ||
+		 !IsAllowedTarget( candidate ) ) {
+		return NULL;
+	}
+	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
+		  actor			 = actor->teamNode.Next( ) ) {
+		if ( actor == candidate ) {
+			return actor;
+		}
+	}
+	return NULL;
+}
+
+float jkxNPC::FollowDistance( ) const {
+	const float distance = spawnArgs.GetFloat( "follow_distance" );
+	return distance > 0.0f ? distance : 96.0f;
+}
+
+bool jkxNPC::ShouldCloseOnLeader( float distance, float followDistance ) const {
+	const idVec3 separation = leader->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+	return separation.ToVec2( ).LengthSqr( ) > Square( followDistance * 0.5f ) &&
+		   ( distance > followDistance * 0.83f || !CanSee( leader, false ) );
+}
+
+bool jkxNPC::FollowingLeader( ) const {
+	return leader && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" );
+}
+
+int jkxNPC::FilterTactical( int availableTactical ) {
+	// BS_DEFAULT yields to infantry combat on contact. Explicit BS_FOLLOW_LEADER
+	// keeps moving relative to the leader while engaging the opponent.
+	if ( enemy.ent && leader && !FollowingLeader( ) && !aifl.scripted ) {
+		availableTactical &= ~AITACTICAL_MOVE_FOLLOW_BIT;
+	}
+	return idAI::FilterTactical( availableTactical );
+}
+
+idActor *jkxNPC::AlertOpponent( bool following ) {
+	if ( spawnArgs.GetBool( "ignore_alerts" ) || !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
+		return NULL;
+	}
+	const jk2::alertEvent_t *event = jk2::CheckAlertEvents( *this );
+	if ( !event || event->level < ( following ? jk2::alertLevel_t::SUSPICIOUS : jk2::alertLevel_t::DISCOVERED ) ||
+		 ( !following && event->id == spawnArgs.GetInt( "lastAlertID", "-1" ) ) ) {
+		return NULL;
+	}
+	spawnArgs.SetInt( "lastAlertID", event->id );
+	idEntityPtr<idEntity> owner;
+	owner.SetSpawnId( event->ownerSpawnId );
+	return HostileActor( owner.GetEntity( ) );
+}
+
+bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
+	if ( team != AITEAM_MARINE || aifl.scripted || cinematic ) {
+		return idAI::CheckForEnemy( useFov, force );
+	}
+	if ( combat.fl.ignoreEnemies || aifl.dead ) {
+		return false;
+	}
+	const bool following = FollowingLeader( );
+	if ( enemy.ent && ( !force || ( following && gameLocal.time < spawnArgs.GetInt( "enemyCheckDebounceTime" ) ) ) ) {
+		return true;
+	}
+	enemy.checkTime	   = gameLocal.time;
+	idEntity *opponent = NULL;
+	if ( spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
+		opponent = NearestVisibleEnemy( );
+	}
+	bool fromAlert = false;
+	if ( !opponent ) {
+		opponent  = AlertOpponent( following );
+		fromAlert = opponent != NULL;
+	}
+	if ( !opponent && following ) {
+		opponent = LeaderOpponent( );
+	}
+	if ( !opponent || !SetEnemy( opponent ) ) {
+		return false;
+	}
+	if ( following ) {
+		spawnArgs.SetInt( "enemyCheckDebounceTime",
+						  gameLocal.time + 3000 + jk2::RandomInteger( gameLocal.random, 7001 ) );
+		if ( fromAlert ) {
+			spawnArgs.SetInt( "attackDelay", gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 501 ) );
+		}
 	}
 	return true;
 }
@@ -566,6 +712,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		spawnArgs.SetFloat( "follow_distance", value > 0.0f ? value : 96.0f );
 		ForceTacticalUpdate( );
 	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
+		spawnArgs.Set( "behavior", value == 2.0f ? "bs_follow_leader" : "bs_default" );
 		if ( value == 2.0f ) {
 			combat.tacticalMaskAvailable |= AITACTICAL_MOVE_FOLLOW_BIT;
 			if ( aifl.scripted ) {
