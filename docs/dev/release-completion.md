@@ -12800,3 +12800,5 @@ state and older implementation boundaries do not override the current roadmap.
 - Imperial probes on Kejim Post now fly their patrols, strafe around obstacles and fire their Outcast blaster. A DEMP2 hit can send a probe crashing to the floor.
 
 - Destroyed Imperial probes throw off their own legs and fragments in an Outcast-style blast.
+
+- Kejim ceiling guns now fire along their turning barrels. DEMP2 interrupts them and deals sixfold damage. Destroying one produces its Outcast explosion and can damage nearby objects. Start a fresh JKX mission when updating from the previous save layout.
