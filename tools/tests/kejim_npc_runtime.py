@@ -164,6 +164,7 @@ def main() -> None:
     parser.add_argument("--noclip-order", action="store_true", help="move Jan through a solid floor and restore grounded movement")
     parser.add_argument("--sleep-order", action="store_true", help="exercise default sleep with a running footstep and an authored wake callback")
     parser.add_argument("--cinematic-order", action="store_true", help="check scripted movement, facing and fire independently of the camera")
+    parser.add_argument("--search-reload", choices=("pause", "travel"), help="restore Jan during a search pause or active travel")
     parser.add_argument("--waypoint-order", choices=("search", "wander"), help="follow retail waypoint links and guard pauses")
     parser.add_argument("--jump-order", action="store_true", help="check crouch, ballistic travel, landing and script completion")
     parser.add_argument("--forced-march", action="store_true", help="hold and release a trooper's navigation order with Kyle's aim")
@@ -553,6 +554,22 @@ def main() -> None:
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
             "waitMsec 4000", "testMission escort",
         ]
+    if args.search_reload:
+        label = "kejim-search-reload"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        player = "335 -1796 8 0" if args.search_reload == "pause" else "476 -1796 8 0"
+        commands = ["devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+                    "in_alwaysRun 0", f"setviewpos {player}", "waitMsec 1000", "ai_debugActions scout"]
+        # The second position starts between waypoints, so the wake order sends Jan toward home first.
+        position = "480 -1736 -62" if args.search_reload == "pause" else "570 -1800 -62"
+        commands += [
+            f'spawn jan name scout onlyTarget unused_search_opponent notarget 1 origin "{position}" behavior bs_sleep awakescript BS_SEARCH',
+            "openq4_testInput 800 forward 127 run", "waitMsec 1400" if args.search_reload == "pause" else "waitMsec 850",
+            "echo SEARCH_SAVE", "listSpawnArgs scout", "testMission scout", "saveGame SearchOrderFixture",
+            "waitMsec 800", "loadGame SearchOrderFixture", "waitMsec 150",
+            "echo SEARCH_LOAD", "listSpawnArgs scout", "testMission scout", "echo SEARCH_CONTINUE",
+            *["waitMsec 1000; testMission scout" for _ in range(32)],
+        ]
     if args.waypoint_order:
         label = "kejim-waypoint-" + args.waypoint_order
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -710,6 +727,51 @@ def main() -> None:
             if not first or not second or int(first[1]) <= 0 or first[1] != second[1]:
                 raise RuntimeError(f"Capture {field} did not survive a missing target and reload")
             print(f"{field} before and after reload: {first[1]}")
+        return
+    if args.search_reload:
+        pre, _, loaded = re.sub(r"\^[0-9]", "", log).partition("\nSEARCH_LOAD")
+        before = pre.partition("\nSEARCH_SAVE")[2]
+        after, _, resumed = loaded.partition("\nSEARCH_CONTINUE")
+
+        def key(section, name):
+            match = re.search(rf'^"{name}"\s+"([^"]+)"', section, re.M)
+            if not match:
+                raise RuntimeError(f"Missing search state {name} in {label}")
+            return match[1]
+
+        fields = ["behavior", "searchHome", "searchGoal", "searchHomePending"]
+        if args.search_reload == "pause":
+            fields.append("searchUntil")
+        state = {name: key(before, name) for name in fields}
+        if ("Game Map Init SaveGame" not in before or state["behavior"].lower() != "bs_search" or int(state.get("searchUntil", "1")) <= 0
+                or state != {name: key(after, name) for name in state} or "could not restore saved state" in log):
+            raise RuntimeError(f"Lost saved waypoint order: {state}")
+        home = int(state["searchHome"])
+        branches = [(int(a), int(b)) for a, b in re.findall(r"NPC_WAYPOINT_BRANCH actor=scout from=(\d+) to=(\d+)", resumed)]
+        arrivals = [int(n) for n in re.findall(r"NPC_WAYPOINT_WAIT actor=scout node=(\d+)", resumed)]
+        origin = r"testMission: name=scout health=[1-9]\d* .*? origin=\(([^)]+)\)"
+        saved = re.search(origin, before)
+        restored = re.search(origin, after)
+        if not saved or not restored:
+            raise RuntimeError("Missing live actor position at the save or reload boundary")
+        saved_pos = tuple(map(float, saved[1].split()))
+        restored_pos = tuple(map(float, restored[1].split()))
+        travel = [math.dist(saved_pos, tuple(map(float, pos.split()))) for pos in re.findall(origin, resumed)]
+        if math.dist(saved_pos, restored_pos) > (2 if args.search_reload == "pause" else 28) or max(travel, default=0) < 32:
+            raise RuntimeError(f"Lost guard position or failed to travel after loading: {saved_pos}, {restored_pos}, {travel}")
+        if args.search_reload == "travel":
+            goal = int(state["searchGoal"])
+            moving = "testMissionAI: name=scout status=1 "
+            if (moving not in before or moving not in after or goal != home or not arrivals or arrivals[0] != home
+                    or not branches or branches[0][0] != home or branches[0][1] == home or arrivals[1:2] != [branches[0][1]]
+                    or math.dist(saved_pos[:2], (570, -1800)) < 5):
+                raise RuntimeError(f"Travel goal failed after reload: {saved_pos}, {state}, {branches}, {arrivals}")
+            print(f"Restored Jan in motion at {restored_pos}. She reached home waypoint {home} and continued to {branches[0][1]}.")
+            return
+        if (len(branches) < 2 or branches[0][0] != home or branches[0][1] == home
+                or branches[1] != branches[0][::-1] or arrivals[:2] != [branches[0][1], home]):
+            raise RuntimeError(f"Search route failed after reload: {branches}, {arrivals}")
+        print(f"Restored guard deadline {state['searchUntil']} and observed search route {home}, {branches[0][1]}, {home}.")
         return
     if args.waypoint_order:
         graph = (runtime / "jkx/maps/jk2/kejim_post.waypoints").read_bytes()
