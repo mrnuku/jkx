@@ -477,7 +477,7 @@ void jkxNPC::ThinkNPC( ) {
 			CheckForEnemy( true, opponent != NULL );
 		}
 	}
-
+	UpdateFollowerAim( );
 	idAI::Think( );
 }
 
@@ -949,6 +949,11 @@ bool jkxNPC::LeaderOwnsMovement( ) const {
 }
 
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
+	idVec3 direction;
+	if ( GetFollowerAim( direction ) ) {
+		point = GetEyePosition( ) + direction * 128.0f;
+		return true;
+	}
 	// NPC_BSFollowLeader aims at an enemy only when the follower has a weapon.
 	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !CinematicOwnsBehavior( ) && health > 0 &&
 		 ( !enemy.ent || jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_NONE ) ) {
@@ -1795,6 +1800,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			return;
 		}
 		// Convert the Raven aim scale to the SDK shot jitter in degrees.
+		spawnArgs.SetInt( "aim", int( value ) );
 		spawnArgs.SetFloat( "attack_accuracy", 2.0f * float( 6 - int( value ) ) );
 	} else if ( idStr::Icmp( field, "SET_LOCKYAW_OFF" ) == 0 && value == 0.0f ) {
 		spawnArgs.SetBool( "yaw_locked", false );

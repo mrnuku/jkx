@@ -873,6 +873,9 @@ public:
 	void					UpdateStates					( void );
 	void UpdateFocus( const idMat3 &orientationAxis );
 
+	virtual bool GetFollowerAim( idVec3 &direction ) const {
+		return false;
+	}
 	virtual bool GetWatchPoint( idVec3 &point ) {
 		return false;
 	}

@@ -11,6 +11,78 @@ extern const idEventDef AI_WeaponChargeFire( "<weaponChargeFire>", "ssd" );
 extern const idEventDef AI_CombatE11Shot( "<jkxCombatE11Shot>", "sd" );
 extern const idEventDef AI_ScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
 
+// NPC_BSFollowLeader calls NPC_AimWiggle and NPC_UpdateFiringAngles once per behavior decision.
+void jkxNPC::UpdateFollowerAim( ) {
+	idEntity *target = enemy.ent.GetEntity( );
+	if ( !FollowingLeader( ) || !target || !target->IsType( idActor::Type ) || target->health <= 0 || aifl.dead ||
+		 aifl.scripted || CinematicOwnsBehavior( ) || IsFrozenSolid( ) || spawnArgs.GetBool( "force_fire" ) ||
+		 spawnArgs.GetBool( "force_fire_action" ) || jkxWeaponFire::Equipped( *this ) != jk2::weapon_t::WP_BLASTER ) {
+		if ( spawnArgs.FindKey( "followAimEnemy" ) ) {
+			spawnArgs.Delete( "followAimEnemy" );
+		}
+		return;
+	}
+	const int  targetId = gameLocal.GetSpawnId( target );
+	const bool tracking = spawnArgs.GetInt( "followAimEnemy" ) == targetId;
+	if ( tracking && gameLocal.time < spawnArgs.GetInt( "followAimNext" ) ) {
+		return;
+	}
+	idVec3 offsets = spawnArgs.GetVector( "aimOfs" );
+	idVec3 errors  = spawnArgs.GetVector( "lastAimError" );
+	if ( spawnArgs.GetInt( "aimErrorDebounceTime" ) < gameLocal.time ) {
+		const idBounds &bounds = target->GetPhysics( )->GetBounds( );
+		offsets.x = 0.3f * ( bounds[ 0 ].x + gameLocal.random.RandomFloat( ) * ( bounds[ 1 ].x - bounds[ 0 ].x ) );
+		offsets.y = 0.3f * ( bounds[ 0 ].y + gameLocal.random.RandomFloat( ) * ( bounds[ 1 ].y - bounds[ 0 ].y ) );
+		offsets.z = -Max( 0.0f, bounds[ 1 ].z - 24.0f ) * gameLocal.random.RandomFloat( );
+		const float spread = 6 - spawnArgs.GetInt( "aim", "3" );
+		if ( jk2::RandomInteger( gameLocal.random, 2 ) ) {
+			errors.y = spread * gameLocal.random.CRandomFloat( );
+		}
+		if ( jk2::RandomInteger( gameLocal.random, 2 ) ) {
+			errors.x = spread * gameLocal.random.CRandomFloat( );
+		}
+		spawnArgs.SetVector( "aimOfs", offsets );
+		spawnArgs.SetVector( "lastAimError", errors );
+		spawnArgs.SetInt( "aimErrorDebounceTime", gameLocal.time + 250 + jk2::RandomInteger( gameLocal.random, 1751 ) );
+	}
+	idVec3 muzzle;
+	idMat3 axis;
+	if ( !GetAttachedMuzzle( "e11", muzzle, axis ) ) {
+		muzzle = GetEyePosition( );
+	}
+	idVec3 head = static_cast<idActor *>( target )->GetEyePosition( );
+	if ( target->IsType( idAI::Type ) ) {
+		head.x = target->GetPhysics( )->GetOrigin( ).x;
+		head.y = target->GetPhysics( )->GetOrigin( ).y;
+	}
+	const idAngles desired = ( head + offsets - muzzle ).ToAngles( );
+	idAngles	   aim	   = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
+	aim.yaw += idMath::ClampFloat( -7.0f, 7.0f, idMath::AngleDelta( desired.yaw, aim.yaw ) ) + errors.y;
+	aim.pitch += idMath::ClampFloat( -7.0f, 7.0f, idMath::AngleDelta( desired.pitch, aim.pitch ) ) + errors.x;
+	aim.Normalize180( );
+	spawnArgs.SetAngles( "followAimAngles", aim );
+	spawnArgs.SetInt( "followAimEnemy", targetId );
+	const int previousDeadline = spawnArgs.GetInt( "followAimNext" );
+	const int nextDecision =
+		tracking && previousDeadline + 100 > gameLocal.time ? previousDeadline + 100 : gameLocal.time + 100;
+	spawnArgs.SetInt( "followAimNext", nextDecision );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "FOLLOW_AIM t=%d actor=%s desired=(%s) aim=(%s) error=(%s) nextError=%d\n", gameLocal.time,
+						  GetName( ), desired.ToString( 3 ), aim.ToString( 3 ), errors.ToString( 3 ),
+						  spawnArgs.GetInt( "aimErrorDebounceTime" ) );
+	}
+}
+
+bool jkxNPC::GetFollowerAim( idVec3 &direction ) const {
+	if ( !enemy.ent || !FollowingLeader( ) || aifl.scripted || CinematicOwnsBehavior( ) ||
+		 spawnArgs.GetBool( "force_fire" ) || spawnArgs.GetBool( "force_fire_action" ) ||
+		 spawnArgs.GetInt( "followAimEnemy" ) != gameLocal.GetSpawnId( enemy.ent.GetEntity( ) ) ) {
+		return false;
+	}
+	direction = spawnArgs.GetAngles( "followAimAngles" ).ToForward( );
+	return true;
+}
+
 bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
 	if ( spawnArgs.FindKey( "alt_fire" ) ) {
 		return spawnArgs.GetBool( "alt_fire" );
@@ -228,21 +300,31 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			dir				  = idAngles( -pitch, move.current_yaw, 0.0f ).ToForward( ) * physicsObj.GetGravityAxis( );
 		}
 	}
-	axis = RangedAttackAxis( attackName, attackDict, joint, target, muzzleOrigin, muzzleAxis, attack_accuracy,
-							 attack_predict, attack_cone, authoredFire || coverFire ? &dir : NULL );
+	const bool followerShot = !authoredFire && !coverFire && target == enemy.ent.GetEntity( ) &&
+							  sharedWeapon == jk2::weapon_t::WP_BLASTER && GetFollowerAim( dir );
+	if ( followerShot ) {
+		axis = dir.ToMat3( );
+	} else {
+		axis = RangedAttackAxis( attackName, attackDict, joint, target, muzzleOrigin, muzzleAxis, attack_accuracy,
+								 attack_predict, attack_cone, authoredFire || coverFire ? &dir : NULL );
+	}
 
 	for ( i = 0; i < attack_count; i++ ) {
-		float angle;
-		float spin;
-
-		// spread the projectiles out
-		angle = idMath::Sin( attack_spread * gameLocal.random.RandomFloat( ) );
-		spin  = ( float )DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat( );
-		dir	  = axis[ 0 ] + axis[ 2 ] * ( angle * idMath::Sin( spin ) ) - axis[ 1 ] * ( angle * idMath::Cos( spin ) );
-		dir.Normalize( );
-		if ( weaponDefinition != NULL ) {
-			dir = jkxWeaponFire::Direction( axis, profile.spread, sharedWeapon == jk2::weapon_t::WP_FLECHETTE,
-											attackDict->GetBool( "flechette_grenade" ), i );
+		if ( followerShot ) {
+			// WP_FireBlaster applies the ordinary rifle spread to pitch and yaw independently.
+			idAngles shot = axis[ 0 ].ToAngles( );
+			shot.pitch += profile.spread * gameLocal.random.CRandomFloat( );
+			shot.yaw += profile.spread * gameLocal.random.CRandomFloat( );
+			dir = shot.ToForward( );
+		} else {
+			const float angle = idMath::Sin( attack_spread * gameLocal.random.RandomFloat( ) );
+			const float spin  = DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat( );
+			dir = axis[ 0 ] + axis[ 2 ] * ( angle * idMath::Sin( spin ) ) - axis[ 1 ] * ( angle * idMath::Cos( spin ) );
+			dir.Normalize( );
+			if ( weaponDefinition != NULL ) {
+				dir = jkxWeaponFire::Direction( axis, profile.spread, sharedWeapon == jk2::weapon_t::WP_FLECHETTE,
+												attackDict->GetBool( "flechette_grenade" ), i );
+			}
 		}
 
 
@@ -770,7 +852,11 @@ bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 
 	if ( action == &actionRangedAttack && FollowingLeader( ) ) {
 		const idVec3 direction = enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
-		const float	 yaw	   = idMath::Fabs( idMath::AngleDelta( viewAxis[ 0 ].ToYaw( ), direction.ToYaw( ) ) );
+		idVec3		 facing;
+		if ( !GetFollowerAim( facing ) ) {
+			facing = viewAxis[ 0 ];
+		}
+		const float yaw = idMath::Fabs( idMath::AngleDelta( facing.ToYaw( ), direction.ToYaw( ) ) );
 		// NPC_BSFollowLeader tests yaw against both authored FOV values.
 		if ( gameLocal.time < spawnArgs.GetInt( "attackDelay" ) || yaw >= spawnArgs.GetFloat( "fov", "180" ) * 0.2f ||
 			 yaw >= spawnArgs.GetFloat( "vfov", "120" ) * 0.25f ) {
