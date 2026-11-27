@@ -4,6 +4,7 @@
 #include "NPC.h"
 #include "../weapon/WeaponFire.h"
 #include "AlertEvents.h"
+#include "Waypoints.h"
 #include "../OutcastRandom.h"
 
 static const idEventDef AI_CheckRemoval( "<checkRemoval>" );
@@ -125,7 +126,8 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 
 bool jkxNPC::WaitingForOrder( ) const {
 	const char *state = spawnArgs.GetString( "behavior" );
-	return !idStr::Icmp( state, "bs_jump" ) || ( ForcedMarch( ) && !leader ) || CinematicOrder( ) ||
+	return !idStr::Icmp( state, "bs_search" ) || !idStr::Icmp( state, "bs_wander" ) ||
+		   !idStr::Icmp( state, "bs_jump" ) || ( ForcedMarch( ) && !leader ) || CinematicOrder( ) ||
 		   !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
 		   !idStr::Icmp( state, "bs_noclip" ) || ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
 }
@@ -233,7 +235,7 @@ static idVec3 ScriptJumpVelocity( const idVec3 &start, const idVec3 &goal, float
 	return velocity;
 }
 
-stateResult_t jkxNPC::State_JumpAnim( const stateParms_t &parms ) {
+stateResult_t jkxNPC::State_HeldPose( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
@@ -395,7 +397,8 @@ EVENT( AI_NavGoalStatus, jkxNPC::Event_NavGoalStatus )
 END_CLASS
 
 CLASS_STATES_DECLARATION( jkxNPC )
-STATE( "JumpAnim", jkxNPC::State_JumpAnim )
+STATE( "GuardPose", jkxNPC::State_HeldPose )
+STATE( "JumpAnim", jkxNPC::State_HeldPose )
 STATE( "Legs_MarchHold", jkxNPC::State_Legs_MarchHold )
 STATE( "Torso_ForcedMarch", jkxNPC::State_Torso_ForcedMarch )
 STATE( "State_WaitOrder", jkxNPC::State_WaitOrder )
@@ -408,6 +411,9 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 	}
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
 		UpdateJumpOrder( );
+	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" ) ||
+				!idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_wander" ) ) {
+		UpdateWaypointOrder( );
 	} else if ( CinematicOrder( ) || ForcedMarch( ) ) {
 		UpdateCinematicFire( );
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
@@ -415,10 +421,103 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		spawnArgs.SetInt( "sleepCheckTime", gameLocal.time + 100 );
 		// Retail G_CheckAlertEvents queries both senses even for NPC_BSSleep.
 		if ( jk2::CheckAlertEvents( *this ) ) {
-			ActivateAwakeBehavior( );
+			ActivateBehaviorSlot( "awakescript" );
 		}
 	}
 	return SRESULT_WAIT;
+}
+
+void jkxNPC::ReleaseGuardPose( ) {
+	if ( legsAnim.GetStateThread( ).CurrentStateIs( "GuardPose" ) ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+	}
+	if ( torsoAnim.GetStateThread( ).CurrentStateIs( "GuardPose" ) ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+	}
+}
+
+void jkxNPC::UpdateWaypointOrder( ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "nextSearchThink" ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "nextSearchThink", gameLocal.time + 100 );
+	const bool search = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" );
+	if ( search && ( enemy.ent || CheckForEnemy( true, false ) ) ) {
+		SetBehaviorOrder( 1 );
+		return;
+	}
+	const int home = spawnArgs.GetInt( "searchHome", "-1" );
+	const int goal = spawnArgs.GetInt( "searchGoal", "-1" );
+	idVec3	  position;
+	if ( !jk2::WaypointPosition( goal, position ) ) {
+		SetBehaviorOrder( 1 );
+		return;
+	}
+	const int deadline = spawnArgs.GetInt( "searchUntil" );
+	if ( deadline == 0 ) {
+		idVec3 distance = position - physicsObj.GetOrigin( );
+		if ( search && distance.z < 24.0f ) {
+			distance.z = 0.0f;
+		}
+		if ( distance.LengthSqr( ) >= ( search ? 1024.0f : 64.0f ) ) {
+			if ( !move.fl.moving ) {
+				MoveTo( position, search ? 16.0f : 1.0f );
+			}
+			return;
+		}
+		StopMove( MOVE_STATUS_DONE );
+		const int current = jk2::NearestWaypoint( *this, goal );
+		if ( search && current < 0 ) {
+			SetBehaviorOrder( 1 );
+			return;
+		}
+		if ( search && current == home && spawnArgs.GetBool( "searchHomePending" ) ) {
+			spawnArgs.SetBool( "searchHomePending", false );
+			if ( ActivateBehaviorSlot( "lostenemyscript" ) ) {
+				return;
+			}
+		}
+		const char *clip = jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_GUARD_IDLE1" : "BOTH_GUARD_LOOKAROUND1";
+		// Retail still waits if this skeleton lacks the randomly selected clip.
+		move.fl.allowAnimMove	  = false;
+		move.fl.allowPrevAnimMove = false;
+		if ( HasAnim( ANIMCHANNEL_LEGS, clip ) && HasAnim( ANIMCHANNEL_TORSO, clip ) ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "GuardPose", 4 );
+			SetAnimState( ANIMCHANNEL_TORSO, "GuardPose", 4 );
+			PlayAnim( ANIMCHANNEL_LEGS, clip, 4 );
+			PlayAnim( ANIMCHANNEL_TORSO, clip, 4 );
+		} else {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+			SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+		}
+		const int hold = 3000 + jk2::RandomInteger( gameLocal.random, 7001 );
+		spawnArgs.SetInt( "searchUntil", gameLocal.time + hold );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "NPC_WAYPOINT_WAIT actor=%s node=%d hold=%d clip=%s\n", GetName( ), goal, hold, clip );
+		}
+		return;
+	}
+	if ( gameLocal.time < deadline ) {
+		if ( !jk2::RandomInteger( gameLocal.random, 31 ) ) {
+			idVec3 branch;
+			if ( jk2::WaypointPosition( jk2::RandomWaypointEdge( goal ), branch ) ) {
+				TurnToward( ( branch - position ).ToYaw( ) +
+							jk2::RandomInteger( gameLocal.random, 32768 ) * ( 90.0f / 32768.0f ) - 45.0f );
+			}
+		}
+		return;
+	}
+	const int current = jk2::NearestWaypoint( *this, goal );
+	if ( current < 0 ) {
+		return;
+	}
+	const int next = search && current != home ? home : jk2::RandomWaypointEdge( current );
+	spawnArgs.SetInt( "searchGoal", next >= 0 ? next : goal );
+	spawnArgs.Delete( "searchUntil" );
+	ReleaseGuardPose( );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "NPC_WAYPOINT_BRANCH actor=%s from=%d to=%d home=%d\n", GetName( ), current, next, home );
+	}
 }
 
 void jkxNPC::BindVoiceProfile( ) {
@@ -1011,11 +1110,21 @@ bool jkxNPC::SetActorWidth( float halfWidth ) {
 }
 
 // These numeric slots are the ICARUS-to-SDK event interface.
-static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait", "bs_remove",
-											   "bs_noclip", "bs_sleep",	  "bs_cinematic",	  "bs_jump" };
+static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait",
+											   "bs_remove", "bs_noclip",  "bs_sleep",		  "bs_cinematic",
+											   "bs_jump",	"bs_search",  "bs_wander" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
 void jkxNPC::SetBehaviorOrder( int order ) {
+	const bool waypointOrder = order == 9 || order == 10;
+	int		   home			 = -1;
+	if ( waypointOrder ) {
+		home = jk2::NearestWaypoint( *this, spawnArgs.GetInt( "searchGoal", "-1" ) );
+		if ( home < 0 ) {
+			gameLocal.Warning( "%s could not find a reachable waypoint for %s", GetName( ), behaviorOrders[ order ] );
+			return;
+		}
+	}
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
 		ClearJumpOrder( );
 		spawnArgs.Delete( "jumpCompletedGoal" );
@@ -1026,6 +1135,20 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 			ScriptedStop( );
 			ScriptedEnd( );
 		}
+	}
+	if ( spawnArgs.FindKey( "searchHome" ) ) {
+		StopMove( MOVE_STATUS_DONE );
+		ReleaseGuardPose( );
+		spawnArgs.Delete( "searchHome" );
+		spawnArgs.Delete( "searchGoal" );
+		spawnArgs.Delete( "searchUntil" );
+		spawnArgs.Delete( "searchHomePending" );
+		spawnArgs.Delete( "nextSearchThink" );
+	}
+	if ( waypointOrder ) {
+		spawnArgs.SetInt( "searchHome", home );
+		spawnArgs.SetInt( "searchGoal", home );
+		spawnArgs.SetBool( "searchHomePending", true );
 	}
 	SetNoClipOrder( order == 5 );
 	spawnArgs.Set( "behavior", behaviorOrders[ order ] );
@@ -1055,8 +1178,8 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 	}
 }
 
-bool jkxNPC::ActivateAwakeBehavior( ) {
-	const char *name = spawnArgs.GetString( "awakescript" );
+bool jkxNPC::ActivateBehaviorSlot( const char *key ) {
+	const char *name = spawnArgs.GetString( key );
 	if ( !*name ) {
 		return false;
 	}

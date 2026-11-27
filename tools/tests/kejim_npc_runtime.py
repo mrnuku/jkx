@@ -5,6 +5,7 @@ import math
 import os
 from pathlib import Path
 import re
+import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -163,6 +164,7 @@ def main() -> None:
     parser.add_argument("--noclip-order", action="store_true", help="move Jan through a solid floor and restore grounded movement")
     parser.add_argument("--sleep-order", action="store_true", help="exercise default sleep with a running footstep and an authored wake callback")
     parser.add_argument("--cinematic-order", action="store_true", help="check scripted movement, facing and fire independently of the camera")
+    parser.add_argument("--waypoint-order", choices=("search", "wander"), help="follow retail waypoint links and guard pauses")
     parser.add_argument("--jump-order", action="store_true", help="check crouch, ballistic travel, landing and script completion")
     parser.add_argument("--forced-march", action="store_true", help="hold and release a trooper's navigation order with Kyle's aim")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
@@ -450,6 +452,25 @@ def main() -> None:
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
             "waitMsec 4000", "testMission escort",
         ]
+    if args.waypoint_order:
+        label = "kejim-waypoint-" + args.waypoint_order
+        config = profile / "jkx/configs" / (label + ".cfg")
+        order = 9 if args.waypoint_order == "search" else 10
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 150 -1796 8 0", 'spawn stormtrooper name scout origin "480 -1736 -62" angle 180',
+            "waitMsec 500", "ai_debugActions scout",
+            f"""script '$scout.jkxSetActor("SET_BEHAVIOR_STATE", {order})'""",
+            *["waitMsec 1000; testMission scout" for _ in range(38)],
+        ]
+        if args.waypoint_order == "search":
+            commands.extend([
+                "notarget", """script 'sys.println("SEARCH_ENEMY " + $scout.setNamedEnemy("kyle"))'""", "waitMsec 250",
+                """script 'sys.println("SEARCH_CONTACT " + $scout.getKey("behavior"))'""", "notarget",
+                'spawn stormtrooper name home_guard origin "480 -1736 -62" lostenemyscript BS_WAIT',
+                "waitMsec 400", """script '$home_guard.jkxSetActor("SET_BEHAVIOR_STATE", 9)'""", "waitMsec 500",
+                """script 'sys.println("SEARCH_HOME_CALLBACK " + $home_guard.getKey("behavior"))'""",
+            ])
     if args.jump_order:
         label = "kejim-scripted-jump"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -564,6 +585,32 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.waypoint_order:
+        graph = (runtime / "jkx/maps/jk2/kejim_post.waypoints").read_bytes()
+        links = []
+        offset = 8
+        while offset < len(graph):
+            count, = struct.unpack_from("<i", graph, offset + 20)
+            offset += 24
+            links.append([struct.unpack_from("<i", graph, offset + i * 9)[0] for i in range(count)])
+            offset += count * 9
+        waits = [(int(n), int(ms)) for n, ms in re.findall(r"NPC_WAYPOINT_WAIT actor=scout node=(\d+) hold=(\d+)", log)]
+        branches = [(int(a), int(b), int(h)) for a, b, h in re.findall(
+            r"NPC_WAYPOINT_BRANCH actor=scout from=(\d+) to=(-?\d+) home=(\d+)", log)]
+        for hold in re.findall(r"NPC_WAYPOINT_WAIT actor=scout.*?(?=NPC_WAYPOINT_BRANCH actor=scout|\Z)", log, re.S):
+            positions = [tuple(map(float, xyz.split())) for xyz in re.findall(
+                r"testMission: name=scout health=[1-9]\d* .*? origin=\(([^)]+)\)", hold)]
+            if any(math.dist(positions[0], pos) > 2 for pos in positions[1:]):
+                raise RuntimeError(f"{args.waypoint_order}: moved during guard pause: {positions}")
+        if ((args.waypoint_order == "search" and ("SEARCH_ENEMY 1" not in log or "SEARCH_CONTACT bs_default" not in log or "SEARCH_HOME_CALLBACK bs_wait" not in log))
+                or "testMission: name=scout health=-" in log or "missing 'BOTH_GUARD_" in log
+                or len(waits) < 3 or len(branches) < 2 or any(ms < 3000 or ms > 10000 for _, ms in waits)
+                or any(b not in links[a] for a, b, h in branches if args.waypoint_order == "wander" or a == h)
+                or (args.waypoint_order == "search" and waits[0][0] != waits[2][0])
+                or "legsClip=BOTH_GUARD_" not in log):
+            raise RuntimeError(f"{args.waypoint_order}: waits={waits}, branches={branches}")
+        print(f"{args.waypoint_order}: arrived at {waits}, chose {branches}")
+        return
     if args.jump_order:
         positions = [tuple(map(float, pos.split())) for pos in re.findall(
             r"testMission: name=jumper health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]

@@ -16,7 +16,7 @@ public:
 protected:
 	virtual void ThinkNPC( );
 	virtual bool UsesDefaultSleep( ) const;
-	bool ActivateAwakeBehavior( );
+	bool ActivateBehaviorSlot( const char *key );
 	void Disarm( );
 	using idAI::PerformAction;
 	bool PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer = NULL ) override;
@@ -79,10 +79,12 @@ private:
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
 	void UpdateCinematicFire( );
 	void UpdateNavGoalCombat( ) override;
+	void ReleaseGuardPose( );
+	void UpdateWaypointOrder( );
 	void UpdateJumpOrder( );
 	void ClearJumpOrder( );
 	void JumpClip( const char *clip, bool both );
-	stateResult_t State_JumpAnim( const stateParms_t &parms );
+	stateResult_t State_HeldPose( const stateParms_t &parms );
 	void SetBehaviorOrder( int order );
 	void SetNoClipOrder( bool enabled );
 	void CustomMove( ) override;

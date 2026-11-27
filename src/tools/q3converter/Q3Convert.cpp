@@ -3458,7 +3458,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 ( !RunnerText( entities, index, "target3", runner.actorRemoveTarget,
 							sizeof( runner.actorRemoveTarget ) ) ||
 			   !RunnerText( entities, index, "awakescript", runner.actorAwakeScript,
-							sizeof( runner.actorAwakeScript ) ) ) ) {
+							sizeof( runner.actorAwakeScript ) ) ||
+			   !RunnerText( entities, index, "lostenemyscript", runner.actorLostEnemyScript,
+							sizeof( runner.actorLostEnemyScript ) ) ) ) {
 			return false;
 		}
 		float count				 = emplaced ? 999 : ( floorStation ? 0 : ( counter ? 2 : 1 ) );
