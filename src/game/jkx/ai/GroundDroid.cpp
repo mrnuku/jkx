@@ -5,3 +5,82 @@
 
 CLASS_DECLARATION( jkxNPC, jkxGroundDroid )
 END_CLASS
+
+// Raven's Outcast NPC_BehaviorSet_Droid delegates every other order to the default NPC.
+bool jkxGroundDroid::UsesDroidBehavior( ) const {
+	const char *order = spawnArgs.GetString( "behavior", "bs_default" );
+	return !aifl.dead && !CinematicOwnsBehavior( ) && !ForcedMarch( ) &&
+		   ( !idStr::Icmp( order, "bs_default" ) || !idStr::Icmp( order, "bs_stand_guard" ) ||
+			 !idStr::Icmp( order, "bs_patrol" ) );
+}
+
+bool jkxGroundDroid::CheckActions( ) {
+	return !UsesDroidBehavior( ) && jkxNPC::CheckActions( );
+}
+
+bool jkxGroundDroid::DirectionalTurnToward( const idVec3 &position ) {
+	if ( !UsesDroidBehavior( ) || !move.goalEntity ) {
+		return jkxNPC::DirectionalTurnToward( position );
+	}
+	float yaw = ( position - physicsObj.GetOrigin( ) ).ToYaw( );
+	if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
+		yaw += idMath::Sin( gameLocal.time * 0.5f ) * 5.0f;
+	}
+	move.idealDirection = MOVEDIR_FORWARD;
+	return TurnToward( yaw );
+}
+
+bool jkxGroundDroid::UpdateRunStatus( ) {
+	if ( UsesDroidBehavior( ) ) {
+		move.fl.idealRunning = !spawnArgs.GetBool( "look_for_enemies", "1" );
+		return move.fl.idealRunning != move.fl.running;
+	}
+	return jkxNPC::UpdateRunStatus( );
+}
+
+void jkxGroundDroid::ThinkNPC( ) {
+	// Droid_Run supplies forwardmove=64 even when UpdateGoal finds no destination.
+	// Use a direct SDK move so idle legs enter locomotion and collision still owns the step.
+	const bool forward = UsesDroidBehavior( ) && !spawnArgs.GetBool( "look_for_enemies", "1" ) && !aifl.scripted &&
+						 !move.goalEntity && !IsFrozenSolid( ) && CanMove( );
+	if ( spawnArgs.GetBool( "droidForwardMove" ) && ( !forward || !move.fl.moving ) ) {
+		if ( !forward && !move.goalEntity && move.moveCommand == MOVE_TO_POSITION_DIRECT ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		spawnArgs.Delete( "droidForwardMove" );
+	}
+	if ( forward && !move.fl.moving ) {
+		const idBounds &bounds		= physicsObj.GetBounds( );
+		const float		stride		= bounds[ 1 ].x - bounds[ 0 ].x;
+		const idVec3	destination = physicsObj.GetOrigin( ) + viewAxis[ 0 ] * stride;
+		if ( StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, NULL, NULL, 0 ) ) {
+			spawnArgs.SetBool( "droidForwardMove", true );
+		}
+	}
+	if ( UsesDroidBehavior( ) && move.fl.moving && move.goalEntity && spawnArgs.GetBool( "look_for_enemies", "1" ) &&
+		 gameLocal.time >= spawnArgs.GetInt( "patrolNoise" ) ) {
+		StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL );
+		spawnArgs.SetInt( "patrolNoise", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
+	}
+	jkxNPC::ThinkNPC( );
+}
+
+void jkxGroundDroid::ApplyScriptMoveSpeed( idVec3 &delta ) const {
+	if ( !UsesDroidBehavior( ) || !CanMove( ) ) {
+		jkxNPC::ApplyScriptMoveSpeed( delta );
+		return;
+	}
+	const bool patrol = spawnArgs.GetBool( "look_for_enemies", "1" );
+	const bool goal	  = move.fl.moving && move.goalEntity;
+	if ( !goal && ( patrol || aifl.scripted ) ) {
+		jkxNPC::ApplyScriptMoveSpeed( delta );
+		return;
+	}
+	const idVec3 &gravity	= physicsObj.GetGravityNormal( );
+	idVec3		  direction = goal ? move.seekPos - physicsObj.GetOrigin( ) : viewAxis[ 0 ];
+	direction -= gravity * ( direction * gravity );
+	direction.Normalize( );
+	const float speed = patrol ? spawnArgs.GetFloat( "script_walk_speed" ) : spawnArgs.GetFloat( "script_run_speed" );
+	const float commandScale = goal ? 1.0f : 64.0f / 127.0f;
+	delta = gravity * ( delta * gravity ) + direction * ( speed * commandScale * MS2SEC( gameLocal.msec ) );
+}

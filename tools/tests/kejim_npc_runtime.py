@@ -3,6 +3,7 @@
 import argparse
 from contextlib import ExitStack
 import math
+from itertools import groupby
 import os
 from pathlib import Path
 import re
@@ -281,6 +282,7 @@ def main() -> None:
     parser.add_argument("--surrender", action="store_true", help="compare an isolated wounded rifleman's response with optional surrender off and on")
     parser.add_argument("--patrol-idle", action="store_true", help="sample calm stationary trooper and officer patrols")
     parser.add_argument("--exterior-alarm-generator", action="store_true", help="start with the shuttle guards and escort Jan through the generator encounter")
+    parser.add_argument("--gonk", action="store_true", help="follow the authored Gonk patrol across a reload")
     args = parser.parse_args()
     if args.exterior_alarm_generator:
         args.alarm_generator = True
@@ -1168,6 +1170,33 @@ def main() -> None:
             """script '$departing.jkxSetActor("SET_BEHAVIOR_STATE", 4)'""",
             "waitMsec 750", "testMission departing", "testMission removal_indicator",
         ]
+    if args.gonk:
+        label = "kejim-gonk"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        spawner = "q3_combat_actor_spawner_200"
+        actor = spawner + "_actor"
+        commands = ["g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 15000",
+                    "setviewpos 2700 -1190 -556 21 27 0", "trigger " + spawner, "waitMsec 200",
+                    "listEntities " + actor, "testMission " + actor,
+                    "listSpawnArgs " + actor,
+                    "saveGame GonkPatrolFixture",
+                    "waitMsec 500", "loadGame GonkPatrolFixture", "waitMsec 150", "testMission " + actor,
+                    "listSpawnArgs " + actor,
+                    'screenshot "screenshots/gonk-patrol.png"']
+        for _ in range(80):
+            commands.extend(["waitMsec 1000", "testMission " + actor])
+        for charge in (2400, 0, 0):
+            commands += [f"""script '$player1.setKey("battery_charge", "{charge}")'""",
+                         f"""script '${actor}.activate($player1)'""", "wait 1"]
+        commands.extend([f"damage {actor} 1", "waitMsec 80", "testMission " + actor,
+                         f"damage {actor} 10000", "waitMsec 5000", "testMission " + actor])
+        commands.extend(['spawn gonk name scout origin "2750 -1120 -640"', "waitMsec 500"])
+        for order in ("bs_default", "bs_patrol", "bs_stand_guard"):
+            for patrol in (1, 0):
+                commands.extend([f"""script '$scout.setKey("behavior", "{order}")'""",
+                                 f"""script '$scout.jkxSetActor("SET_LOOK_FOR_ENEMIES", {patrol})'""",
+                                 "waitMsec 100", f"echo GONK_BEGIN_{order}_{patrol}", "testMission scout",
+                                 "waitMsec 500", "testMission scout", "echo GONK_END"])
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -1211,6 +1240,45 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.gonk:
+        if "could not restore saved state" in log or "Game Map Init SaveGame" not in log or not re.search(r"gonk\s+jkxGonk\s+" + actor, log):
+            raise RuntimeError("Missing Gonk or save restoration")
+        goals = re.findall(r"testMissionAI: name=" + actor + r" .*?goal=(\S+)", log)
+        if goals[:2] != ["q3_navgoal_131"] * 2:
+            raise RuntimeError(f"Reload lost the active Gonk goal: {goals[:2]}")
+        timers = re.findall(r'"patrolNoise"\s+(?:\^7)?"(\d+)"', log)
+        if len(timers) != 2 or timers[0] != timers[1] or float(timers[0]) <= 0:
+            raise RuntimeError(f"Reload lost the patrol sound deadline: {timers}")
+        samples = re.findall(r"testMissionAI: name=" + actor + r" .*?goal=(\S+)[^\n]*\n"
+                             r"testMissionAnim: [^\n]*?time=(\d+)", log)
+        waits = []
+        for goal, group in groupby(samples, key=lambda row: row[0]):
+            times = [int(row[1]) for row in group]
+            if goal == "none":
+                waits.append(times[-1] - times[0])
+        # One-second samples can miss the start and end of each four-second authored wait.
+        if len(waits) < 3 or any(not 2000 <= duration <= 4200 for duration in waits[:3]):
+            raise RuntimeError(f"Unexpected patrol waits: {waits}")
+        route = [g for i, g in enumerate(goals) if g.startswith("q3_navgoal_") and (i == 0 or goals[i - 1] != g)]
+        route = [g for i, g in enumerate(route) if i == 0 or route[i - 1] != g]
+        if not re.search(r"testMission: name=" + actor + r" health=99 ", log) or f"testMission: missing={actor}" not in log:
+            raise RuntimeError("Missing Gonk damage or death")
+        phases = re.findall(r"^GONK_BEGIN_(bs_\w+)_(0|1)[ \t]*$(.*?)^GONK_END[ \t]*$", log, re.M | re.S)
+        if len(phases) != 6:
+            raise RuntimeError(f"Expected six goal-free decisions, found {len(phases)}")
+        for order, patrol, section in phases:
+            points = re.findall(r"testMission: name=scout .*?origin=\(([^)]*)\)", section)
+            distance = math.dist(*[list(map(float, point.split())) for point in points])
+            print(f"{order} patrol={patrol} travel without a goal={distance:.2f}")
+            if (distance > 2) != (patrol == "0"):
+                raise RuntimeError("Incorrect goal-free droid movement")
+        print("Gonk patrol:", route)
+        if route[:4] != ["q3_navgoal_131", "q3_navgoal_1472", "q3_navgoal_865", "q3_navgoal_131"]:
+            raise RuntimeError("Incomplete three-stop patrol")
+        transfers = re.findall(r"JKX_GONK_TRANSFER .*?amount=(\d+) player=(\d+) reserve=(\d+)", log)
+        if transfers != [("100", "2500", "1775"), ("1775", "1775", "0")]:
+            raise RuntimeError(f"Unexpected medium-skill battery transfers: {transfers}")
+        return
     if args.default_fire_lane:
         shot = "WEAPON_SHOT actor=shooter "
         parts = re.split(r"^\s*(?:ALLY_LANE|PANEL_LANE|GLASS_LANE|CLEAR_LANE|DUEL_ACTIVE|DUEL_ENDED) *$", log, flags=re.M)

@@ -83,6 +83,9 @@ protected:
 	bool followSightClear  = false;
 	bool UnderPlayerCrosshair( idPlayer &player ) const;
 	bool ForcedMarch( ) const;
+	bool CanMove( ) const override;
+	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
+	bool DirectionalTurnToward( const idVec3 &position ) override;
 	bool UpdateRunStatus( ) override;
 	static idEntity *PlayerOpponent( const idPlayer &player );
 	idEntity *HostileEnemy( idEntity *candidate, bool actorsOnly = false ) const;
@@ -131,12 +134,9 @@ private:
 	bool CanRecoverWeapon( ) const;
 	void TouchDroppedWeapons( );
 	bool marchHeld = false;
-	bool CanMove( ) const override;
 	stateResult_t State_Legs_MarchHold( const stateParms_t &parms );
 	stateResult_t State_Torso_ForcedMarch( const stateParms_t &parms );
 	bool CinematicOrder( ) const;
-	bool DirectionalTurnToward( const idVec3 &position ) override;
-	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
 	void UpdateCinematicFire( );
 	bool AdvanceFightOrder( ) const;
 	void UpdateAdvanceFight( );
