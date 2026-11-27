@@ -61,11 +61,12 @@ bool ReadGraph( ) {
 			edges.Append( target );
 			costs.Append( cost );
 		}
-		for ( int j = 0; j < count; ++j ) {
-			if ( file->ReadInt( ranks[ i * count + j ] ) != 4 ) {
-				return false;
-			}
+		int		 *rankRow  = ranks.Ptr( ) + i * count;
+		const int rowBytes = count * sizeof( int );
+		if ( file->Read( rankRow, rowBytes ) != rowBytes ) {
+			return false;
 		}
+		LittleRevBytes( rankRow, sizeof( int ), count );
 	}
 	return file->Tell( ) == file->Length( );
 }

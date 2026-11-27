@@ -137,9 +137,10 @@ bool jkxNPC::AdvanceFightOrder( ) const {
 
 bool jkxNPC::WaitingForOrder( ) const {
 	const char *state = spawnArgs.GetString( "behavior" );
-	return AdvanceFightOrder( ) || !idStr::Icmp( state, "bs_flee" ) || !idStr::Icmp( state, "bs_search" ) ||
-		   !idStr::Icmp( state, "bs_wander" ) || !idStr::Icmp( state, "bs_jump" ) || ( ForcedMarch( ) && !leader ) ||
-		   CinematicOrder( ) || !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
+	return spawnArgs.GetBool( "temporarySearch" ) || AdvanceFightOrder( ) || !idStr::Icmp( state, "bs_flee" ) ||
+		   !idStr::Icmp( state, "bs_search" ) || !idStr::Icmp( state, "bs_wander" ) ||
+		   !idStr::Icmp( state, "bs_jump" ) || ( ForcedMarch( ) && !leader ) || CinematicOrder( ) ||
+		   !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
 		   !idStr::Icmp( state, "bs_noclip" ) || ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
 }
 
@@ -566,7 +567,8 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		}
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
 		UpdateJumpOrder( );
-	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" ) ||
+	} else if ( spawnArgs.GetBool( "temporarySearch" ) ||
+				!idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" ) ||
 				!idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_wander" ) ) {
 		UpdateWaypointOrder( );
 	} else if ( AdvanceFightOrder( ) ) {
@@ -593,21 +595,30 @@ void jkxNPC::ReleaseGuardPose( ) {
 	}
 }
 
+void jkxNPC::EndSearch( const char *next ) {
+	if ( !spawnArgs.GetBool( "temporarySearch" ) ) {
+		spawnArgs.Set( "behavior", next );
+	}
+	ClearWaypointOrder( );
+	ForceTacticalUpdate( );
+}
+
 void jkxNPC::UpdateWaypointOrder( ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "nextSearchThink" ) ) {
 		return;
 	}
 	spawnArgs.SetInt( "nextSearchThink", gameLocal.time + 100 );
-	const bool search = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" );
+	const bool temporary = spawnArgs.GetBool( "temporarySearch" );
+	const bool search	 = temporary || !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" );
 	if ( search && ( enemy.ent || CheckForEnemy( true, false ) ) ) {
-		SetBehaviorOrder( 1 );
+		EndSearch( "bs_hunt_and_kill" );
 		return;
 	}
 	const int home = spawnArgs.GetInt( "searchHome", "-1" );
 	const int goal = spawnArgs.GetInt( "searchGoal", "-1" );
 	idVec3	  position;
 	if ( !jk2::WaypointPosition( goal, position ) ) {
-		SetBehaviorOrder( 1 );
+		EndSearch( "bs_stand_guard" );
 		return;
 	}
 	const int deadline = spawnArgs.GetInt( "searchUntil" );
@@ -632,7 +643,7 @@ void jkxNPC::UpdateWaypointOrder( ) {
 		StopMove( MOVE_STATUS_DONE );
 		const int current = jk2::NearestWaypoint( *this, goal );
 		if ( search && current < 0 ) {
-			SetBehaviorOrder( 1 );
+			EndSearch( "bs_stand_guard" );
 			return;
 		}
 		if ( search && current == home && spawnArgs.GetBool( "searchHomePending" ) ) {
@@ -1317,6 +1328,28 @@ static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_le
 											   "bs_wander", "bs_flee",	  "bs_advance_fight" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
+void jkxNPC::ClearWaypointOrder( ) {
+	if ( !spawnArgs.FindKey( "searchHome" ) ) {
+		return;
+	}
+	StopMove( MOVE_STATUS_DONE );
+	ReleaseGuardPose( );
+	spawnArgs.Delete( "temporarySearch" );
+	spawnArgs.Delete( "searchHome" );
+	spawnArgs.Delete( "searchGoal" );
+	spawnArgs.Delete( "searchUntil" );
+	spawnArgs.Delete( "searchHomePending" );
+	spawnArgs.Delete( "nextSearchThink" );
+}
+
+void jkxNPC::StartSearch( int home ) {
+	spawnArgs.SetInt( "searchHome", home );
+	spawnArgs.SetInt( "searchGoal", home );
+	spawnArgs.SetBool( "searchHomePending", true );
+	spawnArgs.Delete( "searchUntil" );
+	spawnArgs.Delete( "nextSearchThink" );
+}
+
 void jkxNPC::SetBehaviorOrder( int order ) {
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) && order != 11 ) {
 		StopMove( MOVE_STATUS_DONE );
@@ -1353,19 +1386,9 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 			ScriptedEnd( );
 		}
 	}
-	if ( spawnArgs.FindKey( "searchHome" ) ) {
-		StopMove( MOVE_STATUS_DONE );
-		ReleaseGuardPose( );
-		spawnArgs.Delete( "searchHome" );
-		spawnArgs.Delete( "searchGoal" );
-		spawnArgs.Delete( "searchUntil" );
-		spawnArgs.Delete( "searchHomePending" );
-		spawnArgs.Delete( "nextSearchThink" );
-	}
+	ClearWaypointOrder( );
 	if ( waypointOrder ) {
-		spawnArgs.SetInt( "searchHome", home );
-		spawnArgs.SetInt( "searchGoal", home );
-		spawnArgs.SetBool( "searchHomePending", true );
+		StartSearch( home );
 	}
 	if ( order == 12 ) {
 		spawnArgs.SetBool( "advanceFightPending", true );
