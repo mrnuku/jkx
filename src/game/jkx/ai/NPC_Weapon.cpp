@@ -801,6 +801,10 @@ bool jkxNPC::CanAimInfantryWeapon( ) const {
 		 gameLocal.time < spawnArgs.GetInt( "attackDelay" ) ) {
 		return false;
 	}
+	return InInfantryFiringCone( );
+}
+
+bool jkxNPC::InInfantryFiringCone( ) const {
 	idVec3		direction = enemy.lastKnownPosition - physicsObj.GetOrigin( );
 	const float distance  = direction.Normalize( );
 	return jk2::InTrooperFiringCone( distance * distance, direction * viewAxis[ 0 ] );
@@ -821,17 +825,22 @@ bool jkxNPC::EnemyInSaberDuel( ) const {
 	return opponent && jkxWeaponFire::Equipped( *opponent ) == jk2::weapon_t::WP_SABER;
 }
 
+idVec3 jkxNPC::InfantryMuzzle( const char *attackName ) {
+	idVec3 muzzle;
+	idMat3 axis;
+	if ( GetAttachedMuzzle( attackName, muzzle, axis ) ) {
+		return muzzle;
+	}
+	return GetEyePosition( );
+}
+
 bool jkxNPC::InfantryShotAvailable( idActor &target ) {
 	if ( !CanAimInfantryWeapon( ) ) {
 		return false;
 	}
-	idVec3		muzzle;
-	idMat3		axis;
 	const char *attackName =
 		spawnArgs.GetString( "weapon_attack", spawnArgs.FindKey( "def_attack_bryar" ) ? "bryar" : "e11" );
-	if ( !GetAttachedMuzzle( attackName, muzzle, axis ) ) {
-		muzzle = GetEyePosition( );
-	}
+	const idVec3  muzzle  = InfantryMuzzle( attackName );
 	idEntity	 *blocker = NULL;
 	idVec3		  impact  = vec3_origin;
 	const bool	  clear	  = enemy.fl.visible && HasRifleShot( target, muzzle, &blocker, &impact );

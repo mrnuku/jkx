@@ -266,6 +266,7 @@ def main() -> None:
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     parser.add_argument("--recover-weapon", nargs="?", const="e11", choices=("e11", "repeater", "bowcaster", "demp2", "disruptor", "flechette", "rocket", "baton"),
                         help="check a disarmed guard equipping and firing a dropped weapon")
+    parser.add_argument("--scout-stop", action="store_true", help="reacquire a rifle target after an obscured approach")
     parser.add_argument("--doorframe", action="store_true", help="walk stormtroopers past both sides of the Kejim Post jamb")
     parser.add_argument("--tower-search", action="store_true", help="isolate waypoint travel through the open tower door")
     parser.add_argument("--turret-target", action="store_true", help="exercise Jan's acquisition of hostile turret bodies")
@@ -1211,6 +1212,18 @@ def main() -> None:
                                  f"""script '$scout.jkxSetActor("SET_LOOK_FOR_ENEMIES", {patrol})'""",
                                  "waitMsec 100", f"echo GONK_BEGIN_{order}_{patrol}", "testMission scout",
                                  "waitMsec 500", "testMission scout", "echo GONK_END"])
+    if args.scout_stop:
+        label = "kejim-scout-stop"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 5500", "god", "notarget", "killMonsters",
+                    "setviewpos 315 -1690 8 12 -70 0", "ai_debugActions shooter",
+                    'spawn stormtrooper name shooter origin "230 -1796 -62" angle 0 no_groups 1 onlyTarget defender',
+                    'spawn jan name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 9000',
+                    'spawn breakable name panel origin "360 -1796 -62" mins "-6 -88 -4" maxs "6 88 140" health 9000',
+                    "waitMsec 350", """script '$shooter.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""",
+                    """script '$shooter.setNamedEnemy("defender")'""", "waitMsec 250", "testMission shooter",
+                    "echo OPEN_FIRING_LANE", "remove panel", "waitMsec 950", "testMission shooter",
+                    "waitMsec 2000", "testMission shooter", "testMission defender"]
     if args.doorframe:
         label = "kejim-doorframe"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1525,6 +1538,17 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.scout_stop:
+        blocked, opened = log.split("\nOPEN_FIRING_LANE", 1)
+        if not re.search(r"testMissionAI: name=shooter .*goal=defender ", blocked) or "ST_SCOUT_STOP actor=" in blocked:
+            raise RuntimeError("The obscured target did not produce a continuing scout chase")
+        stopped = re.search(r"ST_SCOUT_STOP actor=shooter reason=clear-shot distance=([0-9.]+)", opened)
+        if not stopped or float(stopped[1]) <= 100 or opened.count("testMissionAI: name=shooter status=0") < 2:
+            raise RuntimeError("The scout failed to hold a clear firing position outside 100 units")
+        if not re.search(r"WEAPON_SHOT actor=shooter ", opened):
+            raise RuntimeError("The stopped scout never fired")
+        print(f"Scout stopped at {stopped[1]} units and fired from the recovered lane.")
+        return
     if args.doorframe:
         failures = []
         for index, (_, end) in enumerate(lanes):

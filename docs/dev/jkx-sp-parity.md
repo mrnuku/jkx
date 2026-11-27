@@ -3047,3 +3047,19 @@ Gun 925 had fired 16 bolts when switched off. It held at 16 over both disabled s
 A controlled floor mount in the same map fired upward, kept shooting briefly after the player left its room, then lost the target. Its acquisition and destruction each activated their named receiver. A nearby splash witness finished with 93 health and a farther witness stayed at 100. The separate `--turret-target` check passed for Jan, including friendly and neutral controls, actual E-11 damage, and opponent inheritance from Kyle.
 
 The tests establish gameplay outcomes against the source rules. The exact sound mix, per-particle paths and Ghoul2 interpolation curve were not compared frame by frame in OpenJK2. Native BSE supplies the effect interpolation and the SDK supplies collision and simulation ticks. Desktop captures and detailed event times remain in the isolated charge-light test profile.
+
+### Rifle scout reacquisition on Kejim Post
+
+Outcast's `ST_CheckMoveState` distinguishes a direct hunt from movement toward
+the squad's last sighting. A direct hunt ends on sight and a clear muzzle lane
+inside the firing cone. A scout moving to a last-known position can finish when
+it sees the enemy within 100 units, with the retail attack and roaming delays.
+Pending scripted movement and a reserved combat point have separate ownership.
+
+In the staged Release runtime, the `--scout-stop` fixture recorded the solo
+trooper pursuing an obscured target, stopping at 204.9 units when the firing
+lane reopened, then firing its E-11. In a separate squad run, the actor was
+moving in scout state after losing sight and stopped at 80.4 units upon
+reacquisition. The reservation fixture retained and transferred the shuttle
+combat point after its occupant died. The forced-march fixture completed the
+original navigation goal after release.

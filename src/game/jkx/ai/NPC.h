@@ -114,6 +114,9 @@ protected:
 	void SetBehaviorOrder( int order );
 	bool RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, const char *attackName, idVec3 impact );
 	bool InfantryShotAvailable( idActor &target );
+	bool InInfantryFiringCone( ) const;
+	idVec3 InfantryMuzzle( const char *attackName );
+	void CheckScoutArrival( );
 	bool CanAcceptSquadGoal( ) const;
 	bool CanAimInfantryWeapon( ) const;
 	bool EnemyInSaberDuel( ) const;
