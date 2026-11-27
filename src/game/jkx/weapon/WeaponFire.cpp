@@ -65,6 +65,11 @@ jk2::weapon_t jkxWeaponFire::FromDefinition( const char *name ) {
 	return jk2::weapon_t::WP_NONE;
 }
 
+const char *jkxWeaponFire::AttackName( jk2::weapon_t weapon ) {
+	const int index = static_cast<int>( weapon );
+	return index >= 0 && index < WEAPON_COUNT ? weapons[ index ].attack : "";
+}
+
 jk2::weapon_t jkxWeaponFire::FromAttack( const char *name ) {
 	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
 		if ( idStr::Icmp( name, weapons[ i ].attack ) == 0 ) {

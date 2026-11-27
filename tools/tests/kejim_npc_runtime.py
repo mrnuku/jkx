@@ -183,7 +183,8 @@ def main() -> None:
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
-    parser.add_argument("--recover-weapon", action="store_true", help="check a disarmed guard touching a freshly dropped rifle")
+    parser.add_argument("--recover-weapon", nargs="?", const="e11", choices=("e11", "repeater", "bowcaster", "demp2", "disruptor", "flechette", "rocket"),
+                        help="check a disarmed guard equipping and firing a dropped weapon")
     parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan"),
                         help="release an unarmed guard to seek a rifle, optionally letting a squadmate take it first")
     parser.add_argument("--advance-fight", action="store_true", help="check stationary capture fire with a friendly in the lane")
@@ -384,19 +385,22 @@ def main() -> None:
             ])
         commands.extend(["waitMsec 1000; testMission receiver" for _ in range(12)])
     if args.recover_weapon:
+        pickup = (f"item_{args.recover_weapon}" if args.recover_weapon in ("e11", "demp2")
+                  else f"weapon_{args.recover_weapon}_pickup")
         label = "kejim-recover-weapon"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
-            "setviewpos 150 -1796 8 0", 'spawn stormtrooper name donor origin "476 -1796 -62" behavior bs_wait',
-            "waitMsec 300", """script '$donor.kill()'""", "waitMsec 250", "listEntities *item_e11*",
+            "setviewpos 150 -1796 8 0", f'spawn stormtrooper name donor origin "476 -1796 -62" behavior bs_wait e11_drop 0 def_dropsWeapon {pickup}',
+            "waitMsec 300", """script '$donor.kill()'""", "waitMsec 250", f"listEntities *{pickup}*",
             'spawn stormtrooper name receiver origin "480 -1796 -62" behavior bs_wait',
             "waitMsec 250", "ai_debugActions receiver", "notarget", """script '$receiver.jkxSetActor("SET_WEAPON", 0)'""",
             """script '$receiver.setNamedEnemy("kyle")'""", "waitMsec 500",
             """script 'sys.println("FRESH_DROP " + $receiver.getFloatKey("weapon_none"))'""",
-            "waitMsec 4200", "testMission receiver", "listEntities *item_e11*",
+            "waitMsec 4200", "testMission receiver", f"listEntities *{pickup}*",
             """script 'sys.println("AGED_DROP " + $receiver.getFloatKey("weapon_none"))'""",
             """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""", "waitMsec 5500",
+            """script '$receiver.kill()'""", "waitMsec 300", "echo SECOND_DROP", f"listEntities *{pickup}*", "echo DROP_DONE",
         ]
     if args.patrol_idle:
         label = "kejim-idle-patrol"
@@ -1042,8 +1046,14 @@ def main() -> None:
         if (len(pickups) != 1 or int(pickups[0][1]) < 3000 or
                 not re.search(r"^FRESH_DROP 1\b", log, re.M) or not re.search(r"^AGED_DROP 0\b", log, re.M)):
             raise RuntimeError(f"Failed rifle age, contact or equipment check: {pickups}")
-        if "WEAPON_SHOT actor=receiver weapon=weapon_e11 " not in log.partition("\nAGED_DROP")[2]:
-            raise RuntimeError("The guard did not fire his recovered E-11 after release from the hold order")
+        if f"WEAPON_SHOT actor=receiver weapon=weapon_{args.recover_weapon} " not in log.partition("\nAGED_DROP")[2]:
+            raise RuntimeError(f"The guard did not fire his recovered {args.recover_weapon}")
+        second = log.partition("\nSECOND_DROP")[2].partition("\nDROP_DONE")[0]
+        if len(re.findall(rf"^\s*\d+: {pickup}\s+", second, re.M)) != 1:
+            raise RuntimeError(f"Expected one {pickup} from the rearmed guard: {second}")
+        if args.recover_weapon != "e11" and not re.search(
+                rf"NPC_WEAPON_MOUNT actor=receiver attack={args.recover_weapon} model={args.recover_weapon}_world_model joint=rhang_tag_bone\b", log):
+            raise RuntimeError("Recovered weapon did not bind to the actor's hand")
         print(f"The disarmed guard picked up {pickups[0][0]} at {pickups[0][1]} ms and fired it.")
         return
     if args.surrender:
