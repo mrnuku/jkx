@@ -54,6 +54,10 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 	}
 	idDict args;
 	args.Set( "classname", actorDef );
+	const idKeyValue *awakeScript = spawnArgs.FindKey( "awakescript" );
+	if ( awakeScript != NULL ) {
+		args.Set( "awakescript", awakeScript->GetValue( ) );
+	}
 	const idKeyValue *removeTarget = spawnArgs.FindKey( "source_target3" );
 	if ( removeTarget ) {
 		args.Set( "source_target3", removeTarget->GetValue( ) );

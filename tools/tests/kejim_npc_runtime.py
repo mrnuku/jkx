@@ -161,6 +161,7 @@ def main() -> None:
     parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
     parser.add_argument("--remove-order", action="store_true", help="verify Outcast PVS removal and the authored third target")
     parser.add_argument("--noclip-order", action="store_true", help="move Jan through a solid floor and restore grounded movement")
+    parser.add_argument("--sleep-order", action="store_true", help="exercise default sleep with a running footstep and an authored wake callback")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
@@ -446,6 +447,24 @@ def main() -> None:
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
             "waitMsec 4000", "testMission escort",
         ]
+    if args.sleep_order:
+        label = "kejim-sleep-order"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters", "in_alwaysRun 0",
+            "setviewpos 335 -1796 8 0", "waitMsec 1000",
+            'spawn jan name sleeper awakescript icarus_runner_17_affect_715 origin "430 -1760 -62"',
+            'spawn jan name bystander origin "430 -1830 -62"',
+            'spawn jan name sentry awakescript BS_WAIT origin "425 -1710 -62"',
+            """script '$sleeper.jkxSetActor("SET_BEHAVIOR_STATE", 6)'""",
+            """script '$bystander.jkxSetActor("SET_BEHAVIOR_STATE", 6)'""",
+            """script '$sentry.jkxSetActor("SET_BEHAVIOR_STATE", 6)'""",
+            "waitMsec 800", """script 'sys.println("QUIET " + $sleeper.getKey("behavior"))'""",
+            "openq4_testInput 800 forward 127 run", "waitMsec 1400",
+            """script 'sys.println("CALLBACK " + $sleeper.getKey("behavior") + " " + $sleeper.getKey("follow_distance"))'""",
+            """script 'sys.println("NO_CALLBACK " + $bystander.getKey("behavior"))'""",
+            """script 'sys.println("NAMED_ORDER " + $sentry.getKey("behavior"))'""",
+        ]
     if args.noclip_order:
         label = "kejim-noclip-order"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -487,6 +506,13 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.sleep_order:
+        if not all(re.search(rf"^{expected}\b", log, re.MULTILINE) for expected in (
+            "QUIET bs_sleep", "CALLBACK bs_follow_leader 200", "NO_CALLBACK bs_sleep", "NAMED_ORDER bs_wait",
+        )):
+            raise RuntimeError("Expected quiet hold, the authored 200-unit escort order, and a sleeping bystander")
+        print("Jan held in quiet, executed the escort callback on alert, and the NPC without a callback stayed asleep.")
+        return
     if args.noclip_order:
         heights = [float(pos.split()[2]) for pos in re.findall(
             r"testMission: name=traveler health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]

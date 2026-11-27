@@ -112,7 +112,7 @@ struct listener_t {
 	}
 };
 
-const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId, bool soundsOnly ) {
+const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId ) {
 	RemoveExpired( );
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !alerts.Num( ) || !player || player->health <= 0 ) {
@@ -129,7 +129,7 @@ const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId, bool sou
 			break;
 		}
 	}
-	const int best = BestAlertEvent( listener, alerts, alerts.Num( ), skipIndex, soundsOnly );
+	const int best = BestAlertEvent( listener, alerts, alerts.Num( ), skipIndex );
 	return best >= 0 ? &alerts[ best ] : NULL;
 }
 

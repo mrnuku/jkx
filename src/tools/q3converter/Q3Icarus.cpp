@@ -860,6 +860,8 @@ static bool FormatActorCallbackClear( const icarusView_t &script, const icarusIn
 		key = "actor_pain_function";
 	} else if ( AsciiEqual( field, "set_angerscript" ) ) {
 		key = "anger_function";
+	} else if ( AsciiEqual( field, "set_awakescript" ) ) {
+		key = "awakescript";
 	}
 	if ( key == NULL ) {
 		return false;
@@ -1093,6 +1095,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				value = 4;
 			} else if ( AsciiEqual( text, "bs_noclip" ) ) {
 				value = 5;
+			} else if ( AsciiEqual( text, "bs_sleep" ) ) {
+				value = 6;
 			} else {
 				return false;
 			}
