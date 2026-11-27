@@ -1886,7 +1886,7 @@ bool idAI::UpdateRunStatus ( void ) {
 	if ( move.fl.crouching || !move.fl.moving || !CanMove( ) ) {
 		move.fl.idealRunning = false;
 	} else if ( follow > 0.0f && !move.fl.noRun && !move.fl.noWalk && !IsTethered( ) ) {
-		move.fl.idealRunning = !CanSee( leader, false ) || DistanceTo( leader ) >= follow * 1.33f;
+		move.fl.idealRunning = DistanceTo( leader ) >= follow * 1.33f || !LeaderVisibleForFollow( );
 	} else if ( aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && !IsTethered( ) ) {
 		// Keep the authored destination while an alerted guard runs and fires.
 		const bool combatMove = enemy.ent != NULL && enemy.fl.visible && AllowNavGoalCombat( );

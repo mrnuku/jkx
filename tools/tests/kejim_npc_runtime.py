@@ -115,7 +115,7 @@ def exterior_lift_commands() -> list[str]:
         ("335 -1796 8 0", (349, 1476, 350)), ("-360 -650 77 0", (783, 784, 348)),
         ("-394 -271 77 0", (790, 857)), ("170 -320 406 90", (801,)),
         ("-360 -650 77 0", (348, 783, 784, 790, 857)),
-        ("335 -1796 8 0", (350,)), ("1260 -2180 8 0", (350,)),
+        ("150 -1796 8 0", (350,)), ("1260 -2180 8 0", (350,)),
     ):
         commands.extend([f"setviewpos {station}", "waitMsec 400"])
         for source in enemies:
@@ -213,6 +213,7 @@ def main() -> None:
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--escort-attack", action="store_true", help="compare follower movement during torso and leg attack clips")
     parser.add_argument("--escort-backup", action="store_true", help="check Jan backing away from a stationary nearby leader")
+    parser.add_argument("--escort-sight", action="store_true", help="check follow spacing when a friendly blocks the muzzle lane")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
@@ -824,6 +825,24 @@ def main() -> None:
             """script 'sys.println("UNARMED_TRACKING " + ($escort.getEnemy() == $second_guard))'""",
             """script 'sys.println("UNARMED_FACING " + (sys.angToForward($escort.getAngles()) * sys.vecNormalize($player1.getOrigin() - $escort.getOrigin())))'""",
         ]
+    if args.escort_sight:
+        label = "kejim-follow-sight"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+                    "setviewpos 210 -1796 8 0",
+                    'spawn jan name escort origin "380 -1796 -62" angle 180 follow_distance 220',
+                    "waitMsec 1200", "testMission escort", "waitMsec 500", "testMission escort",
+                    'spawn jan name blocker origin "282 -1796 -62" angle 180 behavior bs_wait',
+                    "waitMsec 600", "testMission escort", "waitMsec 400", "testMission escort",
+                    """script '$blocker.remove()'""", "waitMsec 1500", "testMission escort",
+                    """script '$escort.remove()'""", "waitMsec 300",
+                    'spawn jan name escort origin "380 -1796 -62" angle 180 follow_distance 220',
+                    "waitMsec 800", "testMission escort",
+                    'spawn func_static name low_cover solid 1 origin "240 -1796 -64" mins "-4 -40 0" maxs "4 40 38"',
+                    "waitMsec 1200", "testMission escort", """script '$low_cover.remove()'""",
+                    'spawn jan name other_team team 1 origin "282 -1796 -62" angle 180 behavior bs_wait',
+                    "waitMsec 1200", "testMission escort", """script '$other_team.remove()'""",
+                    "setviewpos 100 -1796 8 0", "waitMsec 500", "testMission escort"]
     if args.escort_backup:
         label = "kejim-follow-backup"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1292,6 +1311,16 @@ void startRaisedJump() {
             if not facing or float(facing[1]) < 0.85:
                 raise RuntimeError(f"Follower facing or retained target failed at {marker}. See {label}.log")
         print(f"Jan cleared the living target, retained {deadline[1]} ms on her enemy check, and fired after reacquiring it.")
+        return
+    if args.escort_sight:
+        positions = [tuple(map(float, xyz.split())) for xyz in re.findall(
+            r"testMission: name=escort .*? origin=\(([^)]+)\)", log)]
+        gaits = re.findall(r"testMissionAnim: name=escort .*? legsClip=(\S+)", log)
+        if (len(positions) != 9 or math.dist(*positions[:2]) > 1 or positions[1][0] - positions[3][0] < 20
+                or math.dist(*positions[3:5]) > 4 or any(math.dist(positions[5], p) > 1 for p in positions[6:8])
+                or len(gaits) != 9 or "run" not in gaits[2:4] or gaits[-1] != "walk"):
+            raise RuntimeError(f"Unexpected follow positions {positions} or gaits {gaits}")
+        print(f"Jan ran {math.dist(positions[1], positions[3]):.1f} units around the friendly and walked on the clear approach.")
         return
     if args.escort_backup:
         spacing, _, attack = log.partition("\nBACK_ATTACK")

@@ -656,7 +656,11 @@ protected:
 		return MoveOutOfRange( leader, followDistance * 0.83f, followDistance * 0.5f );
 	}
 
-	virtual bool ShouldCloseOnLeader( float distance, float followDistance ) const {
+	virtual bool LeaderVisibleForFollow( ) {
+		return CanSee( leader, false );
+	}
+
+	virtual bool ShouldCloseOnLeader( float distance, float followDistance ) {
 		return false;
 	}
 	virtual bool RangedChaseEnabled( ) const {

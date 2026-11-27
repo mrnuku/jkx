@@ -1156,10 +1156,81 @@ bool jkxNPC::BackAwayFromLeader( float followDistance ) {
 	return area && StartMove( MOVE_OUT_OF_RANGE, destination, area, leader, NULL, 1.0f );
 }
 
-bool jkxNPC::ShouldCloseOnLeader( float distance, float followDistance ) const {
+bool jkxNPC::SharesPVS( idEntity &other ) {
+	const pvsHandle_t pvs	 = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+	const bool		  shared = gameLocal.pvs.InCurrentPVS( pvs, other.GetPVSAreas( ), other.GetNumPVSAreas( ) );
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	return shared;
+}
+
+// NPC_CheckVisibility(CHECK_PVS | CHECK_360 | CHECK_SHOOT), used by NPC_BSFollowLeader.
+static idEntity *TraceFollowLine( jkxNPC &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, int mask,
+								  bool throughGlass ) {
+	gameLocal.TracePoint( &actor, trace, start, end, mask, &actor );
+	idEntity *hit = gameLocal.GetTraceEntity( trace );
+	if ( throughGlass && hit && hit->health <= 100 && hit->spawnArgs.GetInt( "count" ) == 1 &&
+		 !idStr::Icmp( hit->spawnArgs.GetString( "source_class" ), "func_breakable" ) ) {
+		const idVec3 entry = trace.endpos;
+		gameLocal.TracePoint( &actor, trace, entry, end, mask, hit );
+		hit = gameLocal.GetTraceEntity( trace );
+	}
+	return hit;
+}
+
+bool jkxNPC::CheckLeaderVisibility( idActor &guide ) {
+	if ( guide.IsHidden( ) || !SharesPVS( guide ) ) {
+		return false;
+	}
+	const idPhysics *body = guide.GetPhysics( );
+	const idVec3	 feet = body->GetOrigin( );
+	const idVec3	 up	  = -body->GetGravityNormal( );
+	// Outcast humanoid origins are 24 units above the standing hull bottom.
+	const idVec3 spots[] = { feet + up * 24.0f, guide.GetEyePosition( ), feet + up * 12.0f };
+	trace_t		 trace;
+	bool		 visible = false;
+	for ( int i = 0; i < 3; ++i ) {
+		const idEntity *hit = TraceFollowLine( *this, trace, GetEyePosition( ), spots[ i ], MASK_OPAQUE, true );
+		if ( trace.fraction == 1.0f || hit == &guide ) {
+			visible = true;
+			break;
+		}
+	}
+	if ( !visible ) {
+		return false;
+	}
+	idVec3 muzzle;
+	idMat3 axis;
+	if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {
+		muzzle = GetEyePosition( );
+	}
+	idEntity *hit = TraceFollowLine( *this, trace, muzzle, spots[ 0 ], MASK_SHOT_BOUNDINGBOX, true );
+	if ( hit == &guide || ( trace.fraction == 0.0f && pusher == &guide ) ) {
+		return true;
+	}
+	hit = TraceFollowLine( *this, trace, muzzle, spots[ 1 ], MASK_SHOT_BOUNDINGBOX, false );
+	if ( hit == &guide || ( spots[ 1 ] - trace.endpos ).Length( ) < gameLocal.random.RandomFloat( ) * 32.0f ) {
+		return true;
+	}
+	return hit && hit->IsType( idActor::Type ) && ( hit->health <= 0 || static_cast<idActor *>( hit )->team != team );
+}
+
+bool jkxNPC::LeaderVisibleForFollow( ) {
+	if ( !leader ) {
+		return false;
+	}
+	const int id = gameLocal.GetSpawnId( leader );
+	if ( followSightFrame != gameLocal.framenum || followSightLeader != id ) {
+		followSightFrame  = gameLocal.framenum;
+		followSightLeader = id;
+		followSightClear  = CheckLeaderVisibility( *leader.GetEntity( ) );
+	}
+	return followSightClear;
+}
+
+bool jkxNPC::ShouldCloseOnLeader( float distance, float followDistance ) {
 	const idVec3 separation = leader->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
 	return separation.ToVec2( ).LengthSqr( ) > Square( followDistance * 0.5f ) &&
-		   ( distance > followDistance * 0.83f || !CanSee( leader, false ) );
+		   ( distance > followDistance * 0.83f || !LeaderVisibleForFollow( ) );
 }
 
 bool jkxNPC::FollowingLeader( ) const {

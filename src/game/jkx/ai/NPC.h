@@ -62,7 +62,13 @@ protected:
 	bool BackAwayFromLeader( float followDistance ) override;
 	bool ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal, idVec3 &destination,
 						  float &travel, const char *&result );
-	bool ShouldCloseOnLeader( float distance, float followDistance ) const override;
+	bool SharesPVS( idEntity &other );
+	bool LeaderVisibleForFollow( ) override;
+	bool CheckLeaderVisibility( idActor &guide );
+	bool ShouldCloseOnLeader( float distance, float followDistance ) override;
+	int	 followSightFrame  = -1;
+	int	 followSightLeader = -1;
+	bool followSightClear  = false;
 	bool UnderPlayerCrosshair( idPlayer &player ) const;
 	bool ForcedMarch( ) const;
 	bool UpdateRunStatus( ) override;
