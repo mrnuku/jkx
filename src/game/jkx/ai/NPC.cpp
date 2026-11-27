@@ -8,14 +8,82 @@
 static const idEventDef AI_CheckRemoval( "<checkRemoval>" );
 
 void jkxNPC::Spawn( ) {
+	SetNoClipOrder( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_noclip" ) );
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_remove" ) ) {
 		PostEventMS( &AI_CheckRemoval, 0 );
 	}
 }
 
+void jkxNPC::SetNoClipOrder( bool enabled ) {
+	if ( enabled == ( spawnArgs.FindKey( "noClipPreviousMoveType" ) != NULL ) ) {
+		return;
+	}
+	if ( enabled ) {
+		WakeUp( );
+		spawnArgs.SetInt( "noClipPreviousMoveType", static_cast<int>( move.moveType ) );
+		if ( move.goalEntity && move.fl.moving ) {
+			spawnArgs.SetInt( "noClipGoal", gameLocal.GetSpawnId( move.goalEntity ) );
+		}
+		StopMove( MOVE_STATUS_DONE );
+		SetMoveType( MOVETYPE_CUSTOM );
+	} else {
+		SetMoveType( static_cast<moveType_t>( spawnArgs.GetInt( "noClipPreviousMoveType" ) ) );
+		spawnArgs.Delete( "noClipPreviousMoveType" );
+		spawnArgs.Delete( "noClipGoal" );
+		physicsObj.SetOrigin( physicsObj.GetOrigin( ) + idVec3( 0, 0, 0.125f ) );
+	}
+	physicsObj.SetLinearVelocity( vec3_origin );
+}
+
+void jkxNPC::CustomMove( ) {
+	if ( !spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
+		idAI::CustomMove( );
+		return;
+	}
+	idEntityPtr<idEntity> goal;
+	goal.SetSpawnId( spawnArgs.GetInt( "noClipGoal" ) );
+	if ( !goal.GetEntity( ) || ReachedNavGoal( *goal.GetEntity( ) ) ) {
+		physicsObj.SetLinearVelocity( vec3_origin );
+		return;
+	}
+	const float	 dt		   = MS2SEC( gameLocal.msec );
+	const idVec3 start	   = physicsObj.GetOrigin( );
+	idVec3		 direction = goal.GetEntity( )->GetPhysics( )->GetOrigin( ) - start;
+	const float	 distance  = direction.Normalize( );
+	if ( distance <= VECTOR_EPSILON ) {
+		physicsObj.SetLinearVelocity( vec3_origin );
+		return;
+	}
+	TurnToward( direction.ToYaw( ) );
+	Turn( );
+	// NPC_BSNoClip projects the direction onto yaw axes and floors each command byte.
+	const idMat3 axes	 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	const float	 forward = idMath::Floor( ( direction * axes[ 0 ] ) * 127.0f );
+	const float	 right	 = idMath::Floor( -( direction * axes[ 1 ] ) * 127.0f );
+	const float	 up		 = idMath::Floor( direction.z * 127.0f );
+	idVec3		 wish	 = axes[ 0 ] * forward - axes[ 1 ] * right + idVec3( 0, 0, up );
+	wish.Normalize( );
+	const bool	walk  = move.fl.noRun;
+	const float speed = walk ? spawnArgs.GetFloat( "script_walk_speed", spawnArgs.GetString( "walkSpeed", "90" ) )
+							 : spawnArgs.GetFloat( "script_run_speed", spawnArgs.GetString( "runSpeed", "300" ) );
+	const float desired =
+		speed * Max( idMath::Fabs( up ), Max( idMath::Fabs( forward ), idMath::Fabs( right ) ) ) / 127.0f;
+	// PM_NoclipMove applies stop friction before projecting acceleration onto the wish direction.
+	idVec3		velocity = physicsObj.GetLinearVelocity( );
+	const float current	 = velocity.Length( );
+	if ( current < 1.0f ) {
+		velocity.Zero( );
+	} else {
+		velocity *= Max( 0.0f, current - Max( current, 100.0f ) * 9.0f * dt ) / current;
+	}
+	velocity += wish * idMath::ClampFloat( 0.0f, 12.0f * dt * desired, desired - velocity * wish );
+	physicsObj.SetLinearVelocity( velocity );
+	physicsObj.SetOrigin( start + dt * velocity );
+}
+
 bool jkxNPC::WaitingForOrder( ) const {
 	const char *state = spawnArgs.GetString( "behavior" );
-	return !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" );
+	return !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) || !idStr::Icmp( state, "bs_noclip" );
 }
 
 // NPC_BSRemove tests the player origin, even if a cinematic camera is active.
@@ -715,6 +783,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	if ( !idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) && value >= 1.0f && value <= 5.0f && value == int( value ) ) {
+		SetNoClipOrder( value == 5.0f );
+	}
 	if ( idStr::Icmp( field, "SET_HEALTH" ) == 0 ) {
 		if ( !( value >= 1 && value <= 100000 ) ) {
 			idThread::ReturnInt( 0 );
@@ -778,8 +849,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		spawnArgs.SetFloat( "follow_distance", value > 0.0f ? value : 96.0f );
 		ForceTacticalUpdate( );
-	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && ( value == 3.0f || value == 4.0f ) ) {
-		spawnArgs.Set( "behavior", value == 3.0f ? "bs_wait" : "bs_remove" );
+	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 &&
+				( value == 3.0f || value == 4.0f || value == 5.0f ) ) {
+		spawnArgs.Set( "behavior", value == 5.0f ? "bs_noclip" : ( value == 3.0f ? "bs_wait" : "bs_remove" ) );
 		CancelEvents( &AI_CheckRemoval );
 		if ( value == 4.0f ) {
 			PostEventMS( &AI_CheckRemoval, 0 );
@@ -1176,6 +1248,11 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 		idThread::ReturnInt( -1 );
 		return;
 	}
+	if ( spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
+		spawnArgs.SetInt( "noClipGoal", gameLocal.GetSpawnId( goal ) );
+		idThread::ReturnInt( goal == this || ReachedNavGoal( *goal ) ? 1 : 0 );
+		return;
+	}
 	// An authored self-goal is already reached and replaces the current move.
 	if ( goal == this ) {
 		StopMove( MOVE_STATUS_DONE );
@@ -1226,6 +1303,14 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 
 void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 	idEntity *goal		 = FindNavGoal( goalName );
+	if ( spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
+		if ( !goal || aifl.dead || gameLocal.GetSpawnId( goal ) != spawnArgs.GetInt( "noClipGoal" ) ) {
+			idThread::ReturnInt( -1 );
+		} else {
+			idThread::ReturnInt( ReachedNavGoal( *goal ) ? 1 : 0 );
+		}
+		return;
+	}
 	const int ridingGoal = spawnArgs.GetInt( "navgoal_riding_goal" );
 	if ( ridingGoal != 0 && goal != NULL && gameLocal.GetSpawnId( goal ) == ridingGoal ) {
 		idEntityPtr<idEntity> platform;
