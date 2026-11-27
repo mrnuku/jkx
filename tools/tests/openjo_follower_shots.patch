@@ -1,0 +1,14 @@
+diff --git a/codeJK2/game/g_weapon.cpp b/codeJK2/game/g_weapon.cpp
+index 4fb25bbf..128a2cfd 100644
+--- a/codeJK2/game/g_weapon.cpp
++++ b/codeJK2/game/g_weapon.cpp
+@@ -86,0 +87,9 @@ gentity_t *CreateMissile( vec3_t org, vec3_t dir, float vel, int life, gentity_t
++	if ( owner && owner->NPC && owner->client && gi.Cvar_VariableIntegerValue("g_traceFollowerShots") ) {
++		const renderInfo_t &pose = owner->client->renderInfo;
++		gi.Printf("FOLLOW_MISSILE actor=%s t=%d pose=%d behavior=%d temp=%d weapon=%d alt=%d torso=%d legs=%d headHeight=%.2f muzzleDir=(%.6f %.6f %.6f) dir=(%.6f %.6f %.6f)\n",
++			owner->targetname ? owner->targetname : "-", level.time, pose.mPCalcTime,
++			owner->NPC->behaviorState, owner->NPC->tempBehavior, owner->s.weapon, altFire,
++			owner->client->ps.torsoAnim, owner->client->ps.legsAnim,
++			pose.eyePoint[2] - owner->absmin[2], pose.muzzleDir[0], pose.muzzleDir[1], pose.muzzleDir[2],
++			dir[0], dir[1], dir[2]);
++	}
