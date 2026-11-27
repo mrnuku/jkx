@@ -849,9 +849,9 @@ bool jkxNPC::IsHoldingPosition( ) const {
 }
 
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
-	// NPC_BSFollowLeader faces the leader when the follower has no enemy.
-	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !enemy.ent && !aifl.scripted && !cinematic &&
-		 !gameLocal.inCinematic && health > 0 ) {
+	// NPC_BSFollowLeader aims at an enemy only when the follower has a weapon.
+	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !cinematic && !gameLocal.inCinematic &&
+		 health > 0 && ( !enemy.ent || jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_NONE ) ) {
 		idEntity *guide = leader.GetEntity( );
 		point			= guide->IsType( idActor::Type ) ? static_cast<idActor *>( guide )->GetEyePosition( )
 														 : guide->GetPhysics( )->GetOrigin( );
