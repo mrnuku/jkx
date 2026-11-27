@@ -162,6 +162,7 @@ def main() -> None:
     parser.add_argument("--remove-order", action="store_true", help="verify Outcast PVS removal and the authored third target")
     parser.add_argument("--noclip-order", action="store_true", help="move Jan through a solid floor and restore grounded movement")
     parser.add_argument("--sleep-order", action="store_true", help="exercise default sleep with a running footstep and an authored wake callback")
+    parser.add_argument("--cinematic-order", action="store_true", help="check scripted movement, facing and fire independently of the camera")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
@@ -447,6 +448,26 @@ def main() -> None:
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
             "waitMsec 4000", "testMission escort",
         ]
+    if args.cinematic_order:
+        label = "kejim-cinematic-order"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 600 -1796 8 180", 'spawn jan name performer origin "476 -1796 -62" angle 180 model jan_booth_model '
+            'action_rangedAttack 1 action_rangedAttack_anim ranged_attack action_rangedAttack_overrideLegs 0 '
+            'def_attach_e11 jan_e11_held blaster_attachment jan_e11_held def_attack_e11 projectile_e11_guard',
+            'spawn func_static name marker navgoal_name mark navgoal_radius 26 solid 0 origin "300 -1796 -64"',
+            "waitMsec 500", """script '$performer.jkxSetActor("SET_BEHAVIOR_STATE", 7)'""",
+            """script '$performer.jkxWatchTarget("kyle")'""", "waitMsec 2200", "testMission performer",
+            """script '$performer.jkxStartNavGoal("mark")'""", "waitMsec 600", "testMission performer",
+            "echo MOVING_FIRE_BEGIN", """script '$performer.jkxSetActor("SET_FIRE_WEAPON", 1)'""",
+            "waitMsec 1600", "testMission performer", """script '$performer.jkxSetActor("SET_FIRE_WEAPON", 0)'""",
+            "echo MOVING_FIRE_END", "waitMsec 5000", "testMission performer",
+            """script 'sys.println("ON_MARK " + $performer.jkxNavGoalStatus("mark"))'""",
+            "echo FIRE_BEGIN", """script '$performer.jkxSetActor("SET_FIRE_WEAPON", 1)'""", "waitMsec 3500",
+            """script '$performer.jkxSetActor("SET_FIRE_WEAPON", 0)'""", "echo FIRE_END",
+            "waitMsec 1500", "testMission performer",
+        ]
     if args.sleep_order:
         label = "kejim-sleep-order"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -506,6 +527,25 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.cinematic_order:
+        positions = [tuple(map(float, pos.split())) for pos in re.findall(
+            r"testMission: name=performer health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
+        yaws = [float(pos.split()[1]) for pos in re.findall(r"testMissionAxis: name=performer angles=\(([^)]+)\)", log)]
+        before, _, firing = log.partition("\nFIRE_BEGIN")
+        during, _, after = firing.partition("\nFIRE_END")
+        shot = "WEAPON_SHOT actor=performer"
+        quiet, _, moving_fire = before.partition("\nMOVING_FIRE_BEGIN")
+        advancing, _, released = moving_fire.partition("\nMOVING_FIRE_END")
+        if (len(positions) != 5 or len(yaws) != 5 or "ON_MARK 1" not in log
+                or positions[1][0] - positions[2][0] < 5 or positions[0][0] - positions[3][0] < 120
+                or math.dist(positions[3], positions[4]) > 3
+                or any(abs((yaw + 180) % 360 - 180) > 25 for yaw in yaws)
+                or "legsClip=BOTH_WALKBACK1" not in advancing
+                or shot in quiet or shot not in advancing or shot in released or shot not in during or shot in after):
+            raise RuntimeError(f"Cinematic navigation, facing or fire failed: {positions}, {yaws}, shots={during.count(shot)}")
+        print(f"Actor moved {positions[0][0] - positions[3][0]:.1f} units toward its mark while watching Kyle. "
+              f"Shots on order: {advancing.count(shot)} while moving and {during.count(shot)} at the mark.")
+        return
     if args.sleep_order:
         if not all(re.search(rf"^{expected}\b", log, re.MULTILINE) for expected in (
             "QUIET bs_sleep", "CALLBACK bs_follow_leader 200", "NO_CALLBACK bs_sleep", "NAMED_ORDER bs_wait",

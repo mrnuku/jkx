@@ -81,9 +81,46 @@ void jkxNPC::CustomMove( ) {
 	physicsObj.SetOrigin( start + dt * velocity );
 }
 
+bool jkxNPC::CinematicOrder( ) const {
+	return !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_cinematic" );
+}
+
+// NPC_BSCinematic sets movement before its watch target overrides the facing.
+bool jkxNPC::DirectionalTurnToward( const idVec3 &position ) {
+	idVec3 watch;
+	if ( !CinematicOrder( ) || !GetWatchPoint( watch ) ) {
+		return idAI::DirectionalTurnToward( position );
+	}
+	const idVec3 travel		= position - physicsObj.GetOrigin( );
+	const float	 facing		= ( watch - GetEyePosition( ) ).ToYaw( );
+	const float	 difference = idMath::AngleNormalize180( facing - travel.ToYaw( ) );
+	if ( idMath::Fabs( difference ) <= 45.0f ) {
+		move.idealDirection = MOVEDIR_FORWARD;
+	} else if ( idMath::Fabs( difference ) >= 135.0f ) {
+		move.idealDirection = MOVEDIR_BACKWARD;
+	} else {
+		move.idealDirection = difference < 0 ? MOVEDIR_LEFT : MOVEDIR_RIGHT;
+	}
+	return TurnToward( facing );
+}
+
+void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
+	idAI::ApplyScriptMoveSpeed( delta );
+	if ( !CinematicOrder( ) || !move.fl.moving || !aifl.scripted || !spawnArgs.GetInt( "watch_target_id" ) ) {
+		return;
+	}
+	const idVec3 &gravity  = physicsObj.GetGravityNormal( );
+	const idVec3  vertical = gravity * ( delta * gravity );
+	idVec3		  travel   = move.seekPos - physicsObj.GetOrigin( );
+	travel -= gravity * ( travel * gravity );
+	if ( travel.Normalize( ) > VECTOR_EPSILON ) {
+		delta = vertical + travel * ( delta - vertical ).Length( );
+	}
+}
+
 bool jkxNPC::WaitingForOrder( ) const {
 	const char *state = spawnArgs.GetString( "behavior" );
-	return !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
+	return CinematicOrder( ) || !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
 		   !idStr::Icmp( state, "bs_noclip" ) || ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
 }
 
@@ -120,9 +157,9 @@ void jkxNPC::Event_CheckRemoval( ) {
 }
 
 void jkxNPC::Think( ) {
-	if ( !aifl.dead && health > 0 && !aifl.scripted && !cinematic && WaitingForOrder( ) ) {
+	if ( !aifl.dead && health > 0 && !aifl.scripted && ( !cinematic || CinematicOrder( ) ) && WaitingForOrder( ) ) {
 		// NPC_BSWait only updates facing. Keep native animation and physics running.
-		if ( !stateThread.CurrentStateIs( "State_WaitOrder" ) ) {
+		if ( !( aifl.action && CinematicOrder( ) ) && !stateThread.CurrentStateIs( "State_WaitOrder" ) ) {
 			StopMove( MOVE_STATUS_DONE );
 			SetState( "State_WaitOrder" );
 		}
@@ -186,8 +223,10 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		SetState( "State_Combat" );
 		return SRESULT_DONE_WAIT;
 	}
-	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
-		 gameLocal.time >= spawnArgs.GetInt( "sleepCheckTime" ) ) {
+	if ( CinematicOrder( ) ) {
+		UpdateCinematicFire( );
+	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
+				gameLocal.time >= spawnArgs.GetInt( "sleepCheckTime" ) ) {
 		spawnArgs.SetInt( "sleepCheckTime", gameLocal.time + 100 );
 		// Retail G_CheckAlertEvents queries both senses even for NPC_BSSleep.
 		if ( jk2::CheckAlertEvents( *this ) ) {
@@ -356,7 +395,7 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	}
 	// The authored cinematic behavior uses the watch target for facing. In
 	// ordinary combat the target stays assigned while native aim takes priority.
-	if ( !cinematic || !spawnArgs.GetBool( "passive" ) || aifl.dead ) {
+	if ( aifl.dead || ( !CinematicOrder( ) && ( !cinematic || !spawnArgs.GetBool( "passive" ) ) ) ) {
 		return false;
 	}
 	const int spawnId = spawnArgs.GetInt( "watch_target_id" );
@@ -788,7 +827,7 @@ bool jkxNPC::SetActorWidth( float halfWidth ) {
 
 // These numeric slots are the ICARUS-to-SDK event interface.
 static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait",
-											   "bs_remove", "bs_noclip",  "bs_sleep" };
+											   "bs_remove", "bs_noclip",  "bs_sleep",		  "bs_cinematic" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
 void jkxNPC::SetBehaviorOrder( int order ) {

@@ -673,6 +673,20 @@ void jkxNPC::ClearWeaponPresentation( ) {
 	CancelWeaponCharge( );
 }
 
+void jkxNPC::UpdateCinematicFire( ) {
+	if ( !aifl.action && spawnArgs.GetBool( "force_fire" ) ) {
+		PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
+	}
+}
+
+void jkxNPC::UpdateNavGoalCombat( ) {
+	if ( CinematicOrder( ) ) {
+		UpdateCinematicFire( );
+		return;
+	}
+	idAI::UpdateNavGoalCombat( );
+}
+
 bool jkxNPC::CheckActions( ) {
 	if ( !spawnArgs.GetBool( "force_fire" ) ) {
 		return idAI::CheckActions( );

@@ -717,7 +717,7 @@ public:
 	// steering
 	virtual void			ApplyImpulse					( idEntity *ent, int id, const idVec3 &point, const idVec3 &impulse, bool splash = false );
 	void					GetAnimMoveDelta				( const idMat3 &oldaxis, const idMat3 &axis, idVec3 &delta );
-	void ApplyScriptMoveSpeed( idVec3 &delta ) const;
+	virtual void ApplyScriptMoveSpeed( idVec3 &delta ) const;
 	void					CheckObstacleAvoidance			( const idVec3 &goalPos, idVec3 &newPos, idReachability* goalReach=0  );
 	bool					GetMovePos						( idVec3 &seekPos, idReachability** seekReach=0 );
 
@@ -737,7 +737,7 @@ public:
 	bool					TurnToward						( const idVec3 &pos );
 	bool					TurnTowardLeader				( bool faceLeaderByDefault=false );
 	bool					FacingIdeal						( void );
-	bool					DirectionalTurnToward			( const idVec3 &pos );
+	virtual bool DirectionalTurnToward( const idVec3 &pos );
 
 	// movement control
 	bool					FaceEnemy						( void );
@@ -861,7 +861,7 @@ public:
 		return false;
 	}
 	bool AllowNavGoalCombat( ) const;
-	void UpdateNavGoalCombat( );
+	virtual void UpdateNavGoalCombat( );
 	bool UpdateCombatPoint( bool assigned = false );
 	void ReleaseCombatPoint( );
 	void SetCombatPointCrouch( bool enabled );
