@@ -190,7 +190,8 @@ def main() -> None:
     parser.add_argument("--weapon-reload", action="store_true", help="save and restore an NPC while approaching a dropped rifle")
     parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan"),
                         help="release an unarmed guard to seek a rifle, optionally letting a squadmate take it first")
-    parser.add_argument("--default-fire-lane", action="store_true", help="check default infantry fire against allies and breakable cover")
+    parser.add_argument("--default-fire-lane", nargs="?", const="jan", choices=("jan", "stormtrooper"),
+                        help="check friendly obstruction, breakable cover and fire into saber duels")
     parser.add_argument("--advance-fight", action="store_true", help="check stationary capture fire with a friendly in the lane")
     parser.add_argument("--capture-goal", action="store_true", help="set a retail capture target and reload the actor")
     parser.add_argument("--flee-order", action="store_true", help="exercise armed waypoint escape and reverse-course movement")
@@ -534,16 +535,18 @@ def main() -> None:
             "openq4_testInput 0", "g_AIsurrender 0",
         ]
     if args.default_fire_lane:
-        label = "kejim-default-fire-lane"
+        label = "kejim-trooper-fire-lane" if args.default_fire_lane == "stormtrooper" else "kejim-default-fire-lane"
+        shooter, defender = ("stormtrooper", "jan") if args.default_fire_lane == "stormtrooper" else ("jan", "stormtrooper")
+        gun = "" if args.default_fire_lane == "stormtrooper" else ("model jan_armed_model def_attach_e11 jan_e11_held action_rangedAttack 1 "
+                                                 "action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 "
+                                                 "def_attack_e11 projectile_e11_guard")
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
             "setviewpos 315 -1710 8 0", "ai_debugActions shooter",
-            'spawn jan name shooter origin "230 -1796 -62" angle 0 model jan_armed_model no_enemy_chase 1 '
-            'onlyTarget defender def_attach_e11 jan_e11_held action_rangedAttack 1 action_rangedAttack_anim ranged_attack '
-            'action_rangedAttack_rate 0.8 def_attack_e11 projectile_e11_guard',
-            'spawn jan name ally origin "295 -1796 -62" behavior bs_wait health 200',
-            'spawn stormtrooper name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 5000',
+            f'spawn {shooter} name shooter origin "230 -1796 -62" angle 0 no_enemy_chase 1 onlyTarget defender {gun}',
+            f'spawn {shooter} name ally origin "295 -1796 -62" behavior bs_wait health 200',
+            f'spawn {defender} name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 5000',
             """script '$shooter.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""",
             """script 'sys.println("LANE_TARGET " + $shooter.setNamedEnemy("defender"))'""",
             "echo ALLY_LANE", "waitMsec 3000", "testMission ally",
@@ -552,6 +555,12 @@ def main() -> None:
             "echo PANEL_LANE", "waitMsec 3000", "testMission panel",
             """script '$panel.setKey("breakable_glass", "1")'""", "echo GLASS_LANE", "waitMsec 3500", "testMission panel",
             """script '$panel.remove()'""", "echo CLEAR_LANE", "waitMsec 3500", "testMission defender",
+            f'spawn {shooter} name partner source_targetname partner origin "480 -1710 -62" behavior bs_wait saber_equipped 1 health 5000',
+            """script '$defender.setKey("saber_equipped", "1")'""",
+            """script 'sys.println("DUEL_PAIR " + $defender.setNamedEnemy("partner"))'""",
+            "waitMsec 1000", "echo DUEL_ACTIVE", "waitMsec 3000",
+            """script 'sys.println("DUEL_TARGETS " + ($defender.getEnemy() == $partner) + " " + ($shooter.getEnemy() == $defender))'""",
+            """script '$partner.setKey("saber_equipped", "0")'""", "echo DUEL_ENDED", "waitMsec 3500",
         ]
     if args.advance_fight:
         label = "kejim-advance-fight"
@@ -893,14 +902,16 @@ def main() -> None:
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
     if args.default_fire_lane:
         shot = "WEAPON_SHOT actor=shooter "
-        parts = re.split(r"^\s*(?:ALLY_LANE|PANEL_LANE|GLASS_LANE|CLEAR_LANE) *$", log, flags=re.M)
-        if len(parts) != 5 or "LANE_TARGET 1" not in parts[0]:
+        parts = re.split(r"^\s*(?:ALLY_LANE|PANEL_LANE|GLASS_LANE|CLEAR_LANE|DUEL_ACTIVE|DUEL_ENDED) *$", log, flags=re.M)
+        if len(parts) != 7 or "LANE_TARGET 1" not in parts[0]:
             raise RuntimeError("Missing default-combat firing phases or target")
         counts = [phase.count(shot) for phase in parts[1:]]
         health = [int(x) for x in re.findall(r"testMission: name=(?:ally|panel|defender) health=(\d+)", log)]
-        if counts[:2] != [0, 0] or min(counts[2:]) == 0 or len(health) != 4 or health[:2] != [200, 5000] or max(health[2:]) >= 5000:
+        if counts[:2] != [0, 0] or min(counts[2:4]) == 0 or len(health) != 4 or health[:2] != [200, 5000] or max(health[2:]) >= 5000:
             raise RuntimeError(f"Default infantry shots {counts}, remaining health {health}")
-        print(f"Default infantry shots {counts}; ally, panel, glass and enemy health {health}")
+        if "DUEL_PAIR 1" not in parts[4] or "DUEL_TARGETS 1 1" not in parts[5] or counts[4] or not counts[5]:
+            raise RuntimeError(f"Infantry fire during and after a saber duel: {counts[4:]}")
+        print(f"{shooter} shots {counts}, ally/panel/glass/enemy health {health}")
         return
     if args.advance_fight:
         positions = [tuple(map(float, p.split())) for p in re.findall(

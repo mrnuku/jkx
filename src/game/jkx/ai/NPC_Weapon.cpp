@@ -647,7 +647,26 @@ bool jkxNPC::CanAimInfantryWeapon( ) const {
 	return jk2::InTrooperFiringCone( distance * distance, direction * viewAxis[ 0 ] );
 }
 
+// NPC_BSST_Attack withholds fire when its enemy is fighting another saber wielder.
+bool jkxNPC::EnemyInSaberDuel( ) const {
+	const idEntity *target = GetEnemy( );
+	if ( !target || jkxWeaponFire::Equipped( *target ) != jk2::weapon_t::WP_SABER ) {
+		return false;
+	}
+	const idEntity *opponent = NULL;
+	if ( target->IsType( idAI::Type ) ) {
+		opponent = static_cast<const idAI *>( target )->GetEnemy( );
+	} else if ( target->IsType( idPlayer::Type ) ) {
+		opponent = PlayerOpponent( *static_cast<const idPlayer *>( target ) );
+	}
+	return opponent && jkxWeaponFire::Equipped( *opponent ) == jk2::weapon_t::WP_SABER;
+}
+
 bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
+	if ( action == &actionRangedAttack && team == AITEAM_MARINE && !aifl.scripted &&
+		 !spawnArgs.GetBool( "force_fire" ) && UsesDefaultBehavior( ) && EnemyInSaberDuel( ) ) {
+		return false;
+	}
 	if ( action == &actionRangedAttack && team == AITEAM_MARINE && !aifl.scripted && !FollowingLeader( ) &&
 		 !spawnArgs.GetBool( "force_fire" ) && !spawnArgs.GetBool( "weapon_none" ) && UsesDefaultBehavior( ) &&
 		 ( jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BLASTER ||

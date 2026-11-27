@@ -65,6 +65,7 @@ protected:
 	void StartSearch( int home );
 	void SetBehaviorOrder( int order );
 	bool CanAimInfantryWeapon( ) const;
+	bool EnemyInSaberDuel( ) const;
 	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL, idVec3 *impact = NULL );
 
 	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
