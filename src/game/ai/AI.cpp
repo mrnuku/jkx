@@ -4127,7 +4127,11 @@ void idAI::UpdateAimSpine( ) {
 	} else if ( enemy.ent != NULL && enemy.fl.visible ) {
 		idVec3		 localAim;
 		const idMat3 actorAxis = viewAxis * physicsObj.GetGravityAxis( );
-		actorAxis.ProjectVector( enemy.lastVisibleEyePosition - GetEyePosition( ), localAim );
+		idVec3		 direction;
+		if ( !GetFollowerAim( direction ) ) {
+			direction = enemy.lastVisibleEyePosition - GetEyePosition( );
+		}
+		actorAxis.ProjectVector( direction, localAim );
 		if ( localAim.LengthSqr( ) > 0.0f ) {
 			aim = localAim.ToAngles( );
 			aim.pitch = 0.5f * idMath::AngleNormalize180( aim.pitch );

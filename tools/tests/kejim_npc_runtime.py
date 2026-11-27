@@ -841,7 +841,9 @@ def main() -> None:
                     "waitMsec 1600", "echo HEAD_COVERED", "waitMsec 4000", "testMission defender",
                     'spawn func_static name lower origin "430 -1796 -64" solid 1 mins "-4 -70 0" maxs "4 70 40"',
                     "waitMsec 1200", "echo FULL_COVER", "waitMsec 3000",
-                    """script '$panel.remove()'""", """script '$lower.remove()'""", "echo REOPENED", "waitMsec 4000"]
+                    """script '$panel.remove()'""", """script '$lower.remove()'""", "echo REOPENED", "waitMsec 4000",
+                    "echo TURN_TARGET", 'script "$defender.setOrigin($defender.getOrigin() + \'0 128 0\')"',
+                    "waitMsec 2000"]
     if args.escort_sight:
         label = "kejim-follow-sight"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1334,10 +1336,40 @@ void startRaisedJump() {
         clear, _, phases = phases.partition("\nHEAD_COVERED")
         covered, _, phases = phases.partition("\nFULL_COVER")
         blocked, _, reopened = phases.partition("\nREOPENED")
+        reopened, _, turn = reopened.partition("\nTURN_TARGET")
         counts = [phase.count("WEAPON_SHOT actor=shooter ") for phase in (clear, covered, blocked, reopened)]
         if not all(counts[i] for i in (0, 1, 3)) or counts[2]:
             raise RuntimeError(f"Follower shots in open, head-covered, fully covered and reopened lanes: {counts}")
         print(f"Follower shots in open, head-covered, fully covered and reopened lanes: {counts}")
+        aim = None
+        previous = None
+        samples = 0
+        limited_turn = False
+        deviations = []
+        for line in turn.splitlines():
+            tracked = re.search(r"FOLLOW_AIM .*?actor=shooter desired=\(([^)]+)\) aim=\(([^)]+)\) error=\(([^)]+)\)", line)
+            if tracked:
+                desired, aim, error = (list(map(float, v.split())) for v in tracked.groups())
+                if previous:
+                    for axis in (0, 1):
+                        delta = (desired[axis] - previous[axis] + 180) % 360 - 180
+                        if axis == 1 and abs(delta) > 7:
+                            limited_turn = True
+                        expected = previous[axis] + max(-7, min(7, delta)) + error[axis]
+                        if abs((aim[axis] - expected + 180) % 360 - 180) > 0.025:
+                            raise RuntimeError(f"Follower turn differs from retail at {line}")
+                    samples += 1
+                previous = aim
+            bolt = re.search(r"shooter: E-11 alt bolt .*? toward \(([^)]+)\)", line)
+            if bolt and aim:
+                x, y, z = map(float, bolt[1].split())
+                pitch = math.degrees(math.atan2(-z, math.hypot(x, y)))
+                yaw = math.degrees(math.atan2(y, x))
+                deviations.extend(abs((actual - expected + 180) % 360 - 180)
+                                  for actual, expected in zip((pitch, yaw), aim))
+        if samples < 5 or not limited_turn or not deviations or max(deviations) > 1.55:
+            raise RuntimeError(f"Follower moving-target aim: {samples} decisions, bolt deviations {deviations}")
+        print(f"Follower turn matched on {samples} decisions; maximum bolt deviation per axis {max(deviations):.2f} degrees.")
         return
     if args.escort_sight:
         positions = [tuple(map(float, xyz.split())) for xyz in re.findall(
