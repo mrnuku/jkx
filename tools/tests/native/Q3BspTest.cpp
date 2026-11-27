@@ -1495,6 +1495,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( parameterGuard.actorSpawnDef, "stormtrooper", sizeof( "stormtrooper" ) );
 	memcpy( parameterGuard.actorNavParameter, "investigate_upper", sizeof( "investigate_upper" ) );
 	memcpy( parameterGuard.actorSecondNavParameter, "investigate_upper1", sizeof( "investigate_upper1" ) );
+	memcpy( parameterGuard.actorLostEnemyScript, "BS_WAIT", sizeof( "BS_WAIT" ) );
 	memcpy( parameterGuard.actorAwakeScript, "BS_WAIT", sizeof( "BS_WAIT" ) );
 	memcpy( parameterGuard.actorRemoveTarget, "removed_callback", sizeof( "removed_callback" ) );
 	memcpy( parameterGuard.relayTarget, "test_death_counter", sizeof( "test_death_counter" ) );
@@ -1507,6 +1508,7 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( parameterMap, "\"source_parm2\" \"investigate_upper1\"" ) != NULL &&
 			   strstr( parameterMap, "\"source_parm3\" \"0\"" ) != NULL &&
 			   strstr( parameterMap, "\"spawn_on_start\" \"1\"\n\"spawn_patrol\" \"1\"\n" ) != NULL &&
+			   strstr( parameterMap, "\"lostenemyscript\" \"BS_WAIT\"" ) != NULL &&
 			   strstr( parameterMap, "\"awakescript\" \"BS_WAIT\"" ) != NULL &&
 			   strstr( parameterMap, "\"source_target3\" \"removed_callback\"" ) != NULL &&
 			   strstr( parameterMap, "\"source_death_target\" \"test_death_counter\"" ) != NULL &&
@@ -5474,17 +5476,18 @@ static void TestIcarusActorFlags( ) {
 }
 
 static void TestIcarusFollowLeader( ) {
-	unsigned char	  bytes[ 640 ]		  = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	unsigned char	  bytes[ 768 ]		  = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const char *const fields[]			  = { "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
 											  "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
-											  "SET_BEHAVIOR_STATE", "SET_LEADER",		  "SET_FOLLOWDIST" };
-	const char *const values[]			  = { "BS_JUMP",   "BS_CINEMATIC", "BS_SLEEP",		   "BS_NOCLIP",
-											  "BS_REMOVE", "BS_WAIT",	   "BS_FOLLOW_LEADER", "kyle" };
+											  "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
+											  "SET_LEADER",			"SET_FOLLOWDIST" };
+	const char *const values[]			  = { "BS_SEARCH", "BS_WANDER", "BS_JUMP", "BS_CINEMATIC",	   "BS_SLEEP",
+											  "BS_NOCLIP", "BS_REMOVE", "BS_WAIT", "BS_FOLLOW_LEADER", "kyle" };
 	int				  offset			  = 8;
 	int				  distanceInstruction = 0;
 	int				  distanceValue		  = 0;
-	for ( int i = 0; i < 9; ++i ) {
-		if ( i == 8 ) {
+	for ( int i = 0; i < 11; ++i ) {
+		if ( i == 10 ) {
 			distanceInstruction = offset;
 		}
 		PutInt( bytes + offset, 26 );
@@ -5495,7 +5498,7 @@ static void TestIcarusFollowLeader( ) {
 		PutInt( bytes + offset + 4, fieldLength );
 		memcpy( bytes + offset + 8, fields[ i ], fieldLength );
 		offset += 8 + fieldLength;
-		if ( i == 8 ) {
+		if ( i == 10 ) {
 			PutInt( bytes + offset, 6 );
 			PutInt( bytes + offset + 4, 4 );
 			distanceValue = offset + 8;
@@ -5513,10 +5516,12 @@ static void TestIcarusFollowLeader( ) {
 	icarusTranslation_t translation;
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "follow_leader", &output, translation ) &&
-			   translation.instructions == 9,
+			   translation.instructions == 11,
 		   "ICARUS authored follow leader sequence did not translate" );
 	output.bytes.Append( 0 );
 	const char *script	 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *search	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 9 )" );
+	const char *wander	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 10 )" );
 	const char *jump	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 8 )" );
 	const char *cinematic = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 7 )" );
 	const char *sleep	 = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 6 )" );
@@ -5527,9 +5532,10 @@ static void TestIcarusFollowLeader( ) {
 	const char *leader	 = strstr( script, "owner.setNamedLeader( \"kyle\" )" );
 	const char *distance = strstr( script, "owner.jkxSetActor( \"SET_FOLLOWDIST\", 200 )" );
 	Check( strstr( script, "scriptEvent float setNamedLeader( string target );" ) != NULL && mode != NULL &&
-			   jump != NULL && cinematic != NULL && jump < cinematic && sleep != NULL && cinematic < sleep &&
-			   noClip != NULL && sleep < noClip && remove != NULL && noClip < remove && wait != NULL && remove < wait &&
-			   wait < mode && leader != NULL && distance != NULL && mode < leader && leader < distance,
+			   search != NULL && wander != NULL && search < wander && jump != NULL && wander < jump &&
+			   cinematic != NULL && jump < cinematic && sleep != NULL && cinematic < sleep && noClip != NULL &&
+			   sleep < noClip && remove != NULL && noClip < remove && wait != NULL && remove < wait && wait < mode &&
+			   leader != NULL && distance != NULL && mode < leader && leader < distance,
 		   "ICARUS did not preserve the follow mode, named leader and authored distance in order" );
 	PutFloat( bytes + distanceValue, -1.0f );
 	testFile_t invalid;

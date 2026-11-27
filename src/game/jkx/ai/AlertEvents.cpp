@@ -2,6 +2,7 @@
 #include "../OutcastRandom.h"
 #include "AlertEvents.h"
 #include "SightGrid.h"
+#include "Waypoints.h"
 
 namespace jk2 {
 
@@ -135,6 +136,7 @@ const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId ) {
 
 void ClearAlertEvents( ) {
 	ClearSightGrid( );
+	ClearWaypoints( );
 	alerts.Clear( );
 	nextAlertId = 0;
 }

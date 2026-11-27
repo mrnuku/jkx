@@ -190,6 +190,7 @@ struct mapScriptRunner_t {
 	bool				 actorSpawnRemovalAlias;
 	char				  actorRemoveTarget[ 128 ];
 	char				  actorAwakeScript[ 128 ];
+	char				  actorLostEnemyScript[ 128 ];
 	bool				 actorSpawnOnStart;
 	bool				 actorSpawnPatrol;
 	int					 excludedSkills;

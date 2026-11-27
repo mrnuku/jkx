@@ -431,7 +431,7 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		if ( look && event->level == jk2::alertLevel_t::DISCOVERED && player && player->health > 0 ) {
 			return SetEnemy( player );
 		}
-		if ( ActivateAwakeBehavior( ) ) {
+		if ( ActivateBehaviorSlot( "awakescript" ) ) {
 			return false;
 		}
 		// Outcast stirs on the first alert and checks sight only during the shuffle window.

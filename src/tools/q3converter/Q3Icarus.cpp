@@ -862,6 +862,8 @@ static bool FormatActorCallbackClear( const icarusView_t &script, const icarusIn
 		key = "anger_function";
 	} else if ( AsciiEqual( field, "set_awakescript" ) ) {
 		key = "awakescript";
+	} else if ( AsciiEqual( field, "set_lostenemyscript" ) ) {
+		key = "lostenemyscript";
 	}
 	if ( key == NULL ) {
 		return false;
@@ -1101,6 +1103,10 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				value = 7;
 			} else if ( AsciiEqual( text, "bs_jump" ) ) {
 				value = 8;
+			} else if ( AsciiEqual( text, "bs_search" ) ) {
+				value = 9;
+			} else if ( AsciiEqual( text, "bs_wander" ) ) {
+				value = 10;
 			} else {
 				return false;
 			}
