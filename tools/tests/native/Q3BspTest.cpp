@@ -5313,11 +5313,11 @@ static void TestShaderRecords( ) {
 
 static void TestIcarusYaw( ) {
 	unsigned char bytes[ 256 ]	  = { 73, 66, 73, 0, 195, 245, 200, 63 };
-	const char	 *fields[]		  = { "SET_LOCKYAW", "SET_LOCKYAW", "SET_LOCKYAW", "SET_DYAW" };
-	const char	 *operands[]	  = { "210", "off", "auto", NULL };
+	const char	 *fields[]		  = { "SET_LOCKYAW", "SET_LOCKYAW", "SET_LOCKYAW", "SET_DYAW", "SET_DPITCH" };
+	const char	 *operands[]	  = { "210", "off", "auto", NULL, NULL };
 	int			  offset		  = 8;
 	int			  lockValueOffset = 0;
-	for ( int i = 0; i < 4; ++i ) {
+	for ( int i = 0; i < 5; ++i ) {
 		PutInt( bytes + offset, 26 );
 		PutInt( bytes + offset + 4, 2 );
 		offset += 9;
@@ -5347,14 +5347,15 @@ static void TestIcarusYaw( ) {
 	icarusTranslation_t translation;
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "yaw", &output, translation ) &&
-			   translation.instructions == 4,
+			   translation.instructions == 5,
 		   "ICARUS yaw lock, unlock, capture and desired yaw did not translate" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( text, "owner.jkxSetActor( \"SET_LOCKYAW\", 210 )" ) != NULL &&
 			   strstr( text, "owner.jkxSetActor( \"SET_LOCKYAW_OFF\", 0 )" ) != NULL &&
 			   strstr( text, "owner.jkxSetActor( \"SET_LOCKYAW_AUTO\", 0 )" ) != NULL &&
-			   strstr( text, "owner.jkxSetActor( \"SET_DYAW\", 180 )" ) != NULL,
+			   strstr( text, "owner.jkxSetActor( \"SET_DYAW\", 180 )" ) != NULL &&
+			   strstr( text, "owner.jkxSetActor( \"SET_DPITCH\", 180 )" ) != NULL,
 		   "ICARUS yaw mode or angle changed in generated script" );
 	bytes[ lockValueOffset + 2 ] = 'x';
 	testFile_t invalid;

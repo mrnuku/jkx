@@ -268,7 +268,8 @@ static bool IsInsertedActorRestore( const icarusView_t &script, const scriptBloc
 			 !AsciiEqual( name, "set_look_for_enemies" ) && !AsciiEqual( name, "set_ignorealerts" ) &&
 			 !AsciiEqual( name, "set_walking" ) && !AsciiEqual( name, "set_running" ) &&
 			 !AsciiEqual( name, "set_ignoreenemies" ) && !AsciiEqual( name, "set_dyaw" ) &&
-			 !AsciiEqual( name, "set_no_groups" ) && !AsciiEqual( name, "set_dontshoot" ) ) {
+			 !AsciiEqual( name, "set_dpitch" ) && !AsciiEqual( name, "set_no_groups" ) &&
+			 !AsciiEqual( name, "set_dontshoot" ) ) {
 			return false;
 		}
 		offset = instruction.nextOffset;
@@ -988,14 +989,15 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				return false;
 			}
 		}
-	} else if ( AsciiEqual( field, "set_dyaw" ) || AsciiEqual( field, "set_shootdist" ) ) {
+	} else if ( AsciiEqual( field, "set_dyaw" ) || AsciiEqual( field, "set_dpitch" ) ||
+				AsciiEqual( field, "set_shootdist" ) ) {
 		if ( operand.type != TK_FLOAT ) {
 			return false;
 		}
 		const uint32_t bits = ReadU32( operand.data );
 		memcpy( &value, &bits, sizeof( value ) );
 		if ( ( bits & 0x7f800000u ) == 0x7f800000u ||
-			 ( AsciiEqual( field, "set_dyaw" ) && !( value >= -360000.0f && value <= 360000.0f ) ) ) {
+			 ( !AsciiEqual( field, "set_shootdist" ) && !( value >= -360000.0f && value <= 360000.0f ) ) ) {
 			return false;
 		}
 	} else if ( saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
