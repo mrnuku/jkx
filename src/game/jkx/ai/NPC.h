@@ -82,6 +82,8 @@ private:
 	bool DirectionalTurnToward( const idVec3 &position ) override;
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
 	void UpdateCinematicFire( );
+	bool AdvanceFightOrder( ) const;
+	void UpdateAdvanceFight( );
 	void UpdateNavGoalCombat( ) override;
 	void ReleaseGuardPose( );
 	void UpdateWaypointOrder( );

@@ -5476,19 +5476,19 @@ static void TestIcarusActorFlags( ) {
 }
 
 static void TestIcarusFollowLeader( ) {
-	unsigned char	  bytes[ 768 ]		  = { 73, 66, 73, 0, 195, 245, 200, 63 };
-	const char *const fields[]			  = { "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
-											  "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
-											  "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
-											  "SET_BEHAVIOR_STATE", "SET_LEADER",		  "SET_FOLLOWDIST" };
-	const char *const values[]			  = { "BS_FLEE",	  "BS_SEARCH",		  "BS_WANDER", "BS_JUMP",
-											  "BS_CINEMATIC", "BS_SLEEP",		  "BS_NOCLIP", "BS_REMOVE",
-											  "BS_WAIT",	  "BS_FOLLOW_LEADER", "kyle" };
+	unsigned char	  bytes[ 1024 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const fields[]		= {
+		"SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
+		"SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
+		"SET_BEHAVIOR_STATE", "SET_LEADER",			"SET_FOLLOWDIST" };
+	const char *const values[]			  = { "BS_ADVANCE_FIGHT", "BS_FLEE",	  "BS_SEARCH",		  "BS_WANDER",
+											  "BS_JUMP",		  "BS_CINEMATIC", "BS_SLEEP",		  "BS_NOCLIP",
+											  "BS_REMOVE",		  "BS_WAIT",	  "BS_FOLLOW_LEADER", "kyle" };
 	int				  offset			  = 8;
 	int				  distanceInstruction = 0;
 	int				  distanceValue		  = 0;
-	for ( int i = 0; i < 12; ++i ) {
-		if ( i == 11 ) {
+	for ( int i = 0; i < 13; ++i ) {
+		if ( i == 12 ) {
 			distanceInstruction = offset;
 		}
 		PutInt( bytes + offset, 26 );
@@ -5499,7 +5499,7 @@ static void TestIcarusFollowLeader( ) {
 		PutInt( bytes + offset + 4, fieldLength );
 		memcpy( bytes + offset + 8, fields[ i ], fieldLength );
 		offset += 8 + fieldLength;
-		if ( i == 11 ) {
+		if ( i == 12 ) {
 			PutInt( bytes + offset, 6 );
 			PutInt( bytes + offset + 4, 4 );
 			distanceValue = offset + 8;
@@ -5517,10 +5517,12 @@ static void TestIcarusFollowLeader( ) {
 	icarusTranslation_t translation;
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "follow_leader", &output, translation ) &&
-			   translation.instructions == 12,
+			   translation.instructions == 13,
 		   "ICARUS authored follow leader sequence did not translate" );
 	output.bytes.Append( 0 );
 	const char *script	 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *advance	   = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 12 )" );
+	const char *completion = strstr( script, "owner.getFloatKey( \"advanceFightPending\" )" );
 	const char *flee	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 11 )" );
 	const char *search	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 9 )" );
 	const char *wander	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 10 )" );
@@ -5533,11 +5535,12 @@ static void TestIcarusFollowLeader( ) {
 	const char *mode	 = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 2 )" );
 	const char *leader	 = strstr( script, "owner.setNamedLeader( \"kyle\" )" );
 	const char *distance = strstr( script, "owner.jkxSetActor( \"SET_FOLLOWDIST\", 200 )" );
-	Check( strstr( script, "scriptEvent float setNamedLeader( string target );" ) != NULL && mode != NULL &&
-			   flee != NULL && search != NULL && flee < search && wander != NULL && search < wander && jump != NULL &&
-			   wander < jump && cinematic != NULL && jump < cinematic && sleep != NULL && cinematic < sleep &&
-			   noClip != NULL && sleep < noClip && remove != NULL && noClip < remove && wait != NULL && remove < wait &&
-			   wait < mode && leader != NULL && distance != NULL && mode < leader && leader < distance,
+	Check( strstr( script, "scriptEvent float setNamedLeader( string target );" ) != NULL && mode != NULL && advance &&
+			   completion && advance < completion && flee && completion < flee && search != NULL && flee < search &&
+			   wander != NULL && search < wander && jump != NULL && wander < jump && cinematic != NULL &&
+			   jump < cinematic && sleep != NULL && cinematic < sleep && noClip != NULL && sleep < noClip &&
+			   remove != NULL && noClip < remove && wait != NULL && remove < wait && wait < mode && leader != NULL &&
+			   distance != NULL && mode < leader && leader < distance,
 		   "ICARUS did not preserve the follow mode, named leader and authored distance in order" );
 	PutFloat( bytes + distanceValue, -1.0f );
 	testFile_t invalid;

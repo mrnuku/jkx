@@ -130,9 +130,13 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	}
 }
 
+bool jkxNPC::AdvanceFightOrder( ) const {
+	return !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_advance_fight" );
+}
+
 bool jkxNPC::WaitingForOrder( ) const {
 	const char *state = spawnArgs.GetString( "behavior" );
-	return !idStr::Icmp( state, "bs_flee" ) || !idStr::Icmp( state, "bs_search" ) ||
+	return AdvanceFightOrder( ) || !idStr::Icmp( state, "bs_flee" ) || !idStr::Icmp( state, "bs_search" ) ||
 		   !idStr::Icmp( state, "bs_wander" ) || !idStr::Icmp( state, "bs_jump" ) || ( ForcedMarch( ) && !leader ) ||
 		   CinematicOrder( ) || !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
 		   !idStr::Icmp( state, "bs_noclip" ) || ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
@@ -353,7 +357,7 @@ void jkxNPC::Think( ) {
 	}
 	if ( !aifl.dead && health > 0 && !aifl.scripted && ( !cinematic || CinematicOrder( ) ) && WaitingForOrder( ) ) {
 		// NPC_BSWait only updates facing. Keep native animation and physics running.
-		if ( !( aifl.action && ( CinematicOrder( ) || ForcedMarch( ) ) ) &&
+		if ( !( aifl.action && ( AdvanceFightOrder( ) || CinematicOrder( ) || ForcedMarch( ) ) ) &&
 			 !stateThread.CurrentStateIs( "State_WaitOrder" ) ) {
 			StopMove( MOVE_STATUS_DONE );
 			SetState( "State_WaitOrder" );
@@ -536,6 +540,8 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" ) ||
 				!idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_wander" ) ) {
 		UpdateWaypointOrder( );
+	} else if ( AdvanceFightOrder( ) ) {
+		UpdateAdvanceFight( );
 	} else if ( CinematicOrder( ) || ForcedMarch( ) ) {
 		UpdateCinematicFire( );
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
@@ -1251,9 +1257,9 @@ bool jkxNPC::SetActorWidth( float halfWidth ) {
 }
 
 // These numeric slots are the ICARUS-to-SDK event interface.
-static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait",
-											   "bs_remove", "bs_noclip",  "bs_sleep",		  "bs_cinematic",
-											   "bs_jump",	"bs_search",  "bs_wander",		  "bs_flee" };
+static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait", "bs_remove",
+											   "bs_noclip", "bs_sleep",	  "bs_cinematic",	  "bs_jump", "bs_search",
+											   "bs_wander", "bs_flee",	  "bs_advance_fight" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
 void jkxNPC::SetBehaviorOrder( int order ) {
@@ -1305,6 +1311,11 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 		spawnArgs.SetInt( "searchHome", home );
 		spawnArgs.SetInt( "searchGoal", home );
 		spawnArgs.SetBool( "searchHomePending", true );
+	}
+	if ( order == 12 ) {
+		spawnArgs.SetBool( "advanceFightPending", true );
+	} else {
+		spawnArgs.Delete( "advanceFightPending" );
 	}
 	SetNoClipOrder( order == 5 );
 	spawnArgs.Set( "behavior", behaviorOrders[ order ] );

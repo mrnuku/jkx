@@ -181,6 +181,7 @@ def main() -> None:
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
+    parser.add_argument("--advance-fight", action="store_true", help="check stationary capture fire with a friendly in the lane")
     parser.add_argument("--capture-goal", action="store_true", help="set a retail capture target and reload the actor")
     parser.add_argument("--flee-order", action="store_true", help="exercise armed waypoint escape and reverse-course movement")
     parser.add_argument("--flee-waypoints", action="store_true", help="disarm a guard with clear waypoint exits and no combat points")
@@ -374,6 +375,21 @@ def main() -> None:
             "echo YIELD_DROP", "listEntities *item_e11*", """script '$surrender_guard.kill()'""",
             "waitMsec 450", "echo AFTER_DEATH", "listEntities *item_e11*", "echo DROP_END",
             "openq4_testInput 0", "g_AIsurrender 0",
+        ]
+    if args.advance_fight:
+        label = "kejim-advance-fight"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 150 -1796 8 0", "ai_debugActions *",
+            'spawn stormtrooper name guard origin "476 -1796 -62" angle 180 behavior bs_wait',
+            'spawn stormtrooper name ally origin "429 -1796 -62" angle 180 behavior bs_wait',
+            "waitMsec 1000", "call CAPTURE setActorCaptureGoal guard imp_go1",
+            """script '$guard.jkxSetActor("SET_BEHAVIOR_STATE", 12)'""",
+            "notarget", """script 'sys.println("ADVANCE_ENEMY " + $guard.setNamedEnemy("kyle"))'""", "testMission guard",
+            "echo BLOCKED_LANE", "waitMsec 2500", "testMission guard",
+            """script 'sys.println("ORDER_PENDING " + $guard.getFloatKey("advanceFightPending"))'""",
+            "echo CLEAR_LANE", """script '$ally.remove()'""", "waitMsec 4000", "testMission guard",
         ]
     if args.capture_goal:
         label = "kejim-capture-goal"
@@ -636,6 +652,17 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.advance_fight:
+        positions = [tuple(map(float, p.split())) for p in re.findall(
+            r"testMission: name=guard health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
+        blocked = log.partition("\nBLOCKED_LANE")[2]
+        blocked, _, clear = blocked.partition("\nCLEAR_LANE")
+        shot = "WEAPON_SHOT actor=guard "
+        if ("CAPTURE: 1" not in log or "ADVANCE_ENEMY 1" not in log or "ORDER_PENDING 0" not in blocked or shot in blocked
+                or shot not in clear or len(positions) != 3 or math.dist(positions[0], positions[-1]) > 3):
+            raise RuntimeError(f"Advance fight: {positions}, blocked shots {blocked.count(shot)}, clear shots {clear.count(shot)}")
+        print(f"Advance fight held position, completed its order, withheld fire behind its ally and fired {clear.count(shot)} clear shots.")
+        return
     if args.capture_goal:
         if not all(marker in log for marker in ("CAPTURE_MARKER: 1", "CAPTURE_ENTITY: 1", "CAPTURE_MISSING: 0")):
             raise RuntimeError("Capture target lookup failed")
