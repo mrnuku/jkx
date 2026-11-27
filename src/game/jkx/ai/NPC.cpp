@@ -125,9 +125,9 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 
 bool jkxNPC::WaitingForOrder( ) const {
 	const char *state = spawnArgs.GetString( "behavior" );
-	return ( ForcedMarch( ) && !leader ) || CinematicOrder( ) || !idStr::Icmp( state, "bs_wait" ) ||
-		   !idStr::Icmp( state, "bs_remove" ) || !idStr::Icmp( state, "bs_noclip" ) ||
-		   ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
+	return !idStr::Icmp( state, "bs_jump" ) || ( ForcedMarch( ) && !leader ) || CinematicOrder( ) ||
+		   !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
+		   !idStr::Icmp( state, "bs_noclip" ) || ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
 }
 
 // NPC_BSRemove tests the player origin, even if a cinematic camera is active.
@@ -215,6 +215,107 @@ stateResult_t jkxNPC::State_Torso_ForcedMarch( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
+// Outcast NPC_BSJump aims at an apex above the higher endpoint, including
+// its horizontal correction for unequal elevations.
+static idVec3 ScriptJumpVelocity( const idVec3 &start, const idVec3 &goal, float gravity ) {
+	const idVec3 &high		= start.z >= goal.z ? start : goal;
+	const idVec3 &low		= start.z >= goal.z ? goal : start;
+	idVec3		  direction = low - high;
+	direction.z				= 0;
+	const float span		= direction.Normalize( );
+	const float rise		= 100.0f;
+	const float correction	= idMath::Sqrt( rise + high.z - low.z ) - idMath::Sqrt( rise );
+	idVec3		apex		= high + direction * ( ( span - correction ) * 0.5f );
+	apex.z += rise;
+	const float time	 = idMath::Sqrt( 2.0f * ( apex.z - start.z ) / gravity );
+	idVec3		velocity = ( apex - start ) / time;
+	velocity.z			 = gravity * time;
+	return velocity;
+}
+
+stateResult_t jkxNPC::State_JumpAnim( const stateParms_t &parms ) {
+	return SRESULT_WAIT;
+}
+
+void jkxNPC::JumpClip( const char *clip, bool both ) {
+	SetAnimState( ANIMCHANNEL_LEGS, "JumpAnim", 0 );
+	PlayAnim( ANIMCHANNEL_LEGS, clip, 0 );
+	if ( both ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "JumpAnim", 0 );
+		PlayAnim( ANIMCHANNEL_TORSO, clip, 0 );
+	}
+}
+
+void jkxNPC::ClearJumpOrder( ) {
+	if ( legsAnim.GetStateThread( ).CurrentStateIs( "JumpAnim" ) ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+	}
+	if ( torsoAnim.GetStateThread( ).CurrentStateIs( "JumpAnim" ) ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+	}
+	if ( spawnArgs.FindKey( "jumpPreviousNoKnockback" ) ) {
+		fl.noknockback = spawnArgs.GetBool( "jumpPreviousNoKnockback" );
+		spawnArgs.Delete( "jumpPreviousNoKnockback" );
+	}
+	spawnArgs.Delete( "jumpPhase" );
+	spawnArgs.Delete( "jumpGoal" );
+}
+
+void jkxNPC::UpdateJumpOrder( ) {
+	idEntityPtr<idEntity> marker;
+	marker.SetSpawnId( spawnArgs.GetInt( "jumpGoal" ) );
+	idEntity *goal = marker.GetEntity( );
+	if ( !goal ) {
+		ClearJumpOrder( );
+		return;
+	}
+
+	enum jumpPhase_t {
+		FACING,
+		CROUCHING,
+		AIRBORNE,
+		LANDING
+	};
+
+	const int	 phase		 = spawnArgs.GetInt( "jumpPhase" );
+	const idVec3 destination = goal->GetPhysics( )->GetOrigin( );
+	if ( phase == FACING || phase == CROUCHING ) {
+		TurnToward( destination );
+	}
+	switch ( phase ) {
+		case FACING:
+			if ( idMath::AngleNormalize180( move.current_yaw - move.ideal_yaw ) < 0.01f ) {
+				JumpClip( "BOTH_CROUCH1", false );
+				spawnArgs.SetInt( "jumpPhase", CROUCHING );
+			}
+			break;
+		case CROUCHING:
+			if ( AnimDone( ANIMCHANNEL_LEGS, 0 ) && physicsObj.GetGravity( ).LengthSqr( ) > 0.0f ) {
+				spawnArgs.SetBool( "jumpPreviousNoKnockback", fl.noknockback );
+				fl.noknockback = true;
+				physicsObj.SetLinearVelocity(
+					ScriptJumpVelocity( physicsObj.GetOrigin( ), destination, physicsObj.GetGravity( ).Length( ) ) );
+				spawnArgs.SetInt( "jumpPhase", AIRBORNE );
+			}
+			break;
+		case AIRBORNE:
+			if ( physicsObj.OnGround( ) && physicsObj.GetLinearVelocity( ).z <= 0.0f ) {
+				physicsObj.SetLinearVelocity( vec3_zero );
+				JumpClip( "BOTH_LAND1", true );
+				spawnArgs.SetInt( "jumpPhase", LANDING );
+			} else if ( AnimDone( ANIMCHANNEL_LEGS, 0 ) ) {
+				JumpClip( "BOTH_INAIR1", true );
+			}
+			break;
+		case LANDING:
+			if ( AnimDone( ANIMCHANNEL_LEGS, 0 ) ) {
+				ClearJumpOrder( );
+				spawnArgs.SetInt( "jumpCompletedGoal", gameLocal.GetSpawnId( goal ) );
+			}
+			break;
+	}
+}
+
 void jkxNPC::Think( ) {
 	marchHeld = false;
 	if ( ForcedMarch( ) ) {
@@ -294,6 +395,7 @@ EVENT( AI_NavGoalStatus, jkxNPC::Event_NavGoalStatus )
 END_CLASS
 
 CLASS_STATES_DECLARATION( jkxNPC )
+STATE( "JumpAnim", jkxNPC::State_JumpAnim )
 STATE( "Legs_MarchHold", jkxNPC::State_Legs_MarchHold )
 STATE( "Torso_ForcedMarch", jkxNPC::State_Torso_ForcedMarch )
 STATE( "State_WaitOrder", jkxNPC::State_WaitOrder )
@@ -304,7 +406,9 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		SetState( "State_Combat" );
 		return SRESULT_DONE_WAIT;
 	}
-	if ( CinematicOrder( ) || ForcedMarch( ) ) {
+	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
+		UpdateJumpOrder( );
+	} else if ( CinematicOrder( ) || ForcedMarch( ) ) {
 		UpdateCinematicFire( );
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
 				gameLocal.time >= spawnArgs.GetInt( "sleepCheckTime" ) ) {
@@ -907,11 +1011,22 @@ bool jkxNPC::SetActorWidth( float halfWidth ) {
 }
 
 // These numeric slots are the ICARUS-to-SDK event interface.
-static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait",
-											   "bs_remove", "bs_noclip",  "bs_sleep",		  "bs_cinematic" };
+static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait", "bs_remove",
+											   "bs_noclip", "bs_sleep",	  "bs_cinematic",	  "bs_jump" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
 void jkxNPC::SetBehaviorOrder( int order ) {
+	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
+		ClearJumpOrder( );
+		spawnArgs.Delete( "jumpCompletedGoal" );
+	}
+	if ( order == 8 && move.goalEntity && move.fl.moving ) {
+		spawnArgs.SetInt( "jumpGoal", gameLocal.GetSpawnId( move.goalEntity ) );
+		if ( aifl.scripted ) {
+			ScriptedStop( );
+			ScriptedEnd( );
+		}
+	}
 	SetNoClipOrder( order == 5 );
 	spawnArgs.Set( "behavior", behaviorOrders[ order ] );
 	CancelEvents( &AI_CheckRemoval );
@@ -1414,6 +1529,13 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 		idThread::ReturnInt( -1 );
 		return;
 	}
+	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
+		ClearJumpOrder( );
+		spawnArgs.Delete( "jumpCompletedGoal" );
+		spawnArgs.SetInt( "jumpGoal", gameLocal.GetSpawnId( goal ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
 	if ( spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
 		spawnArgs.SetInt( "noClipGoal", gameLocal.GetSpawnId( goal ) );
 		idThread::ReturnInt( goal == this || ReachedNavGoal( *goal ) ? 1 : 0 );
@@ -1469,6 +1591,16 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 
 void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 	idEntity *goal		 = FindNavGoal( goalName );
+	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
+		if ( !goal || aifl.dead ) {
+			idThread::ReturnInt( -1 );
+		} else if ( gameLocal.GetSpawnId( goal ) == spawnArgs.GetInt( "jumpCompletedGoal" ) ) {
+			idThread::ReturnInt( 1 );
+		} else {
+			idThread::ReturnInt( gameLocal.GetSpawnId( goal ) == spawnArgs.GetInt( "jumpGoal" ) ? 0 : -1 );
+		}
+		return;
+	}
 	if ( spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
 		if ( !goal || aifl.dead || gameLocal.GetSpawnId( goal ) != spawnArgs.GetInt( "noClipGoal" ) ) {
 			idThread::ReturnInt( -1 );

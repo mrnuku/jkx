@@ -79,6 +79,10 @@ private:
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
 	void UpdateCinematicFire( );
 	void UpdateNavGoalCombat( ) override;
+	void UpdateJumpOrder( );
+	void ClearJumpOrder( );
+	void JumpClip( const char *clip, bool both );
+	stateResult_t State_JumpAnim( const stateParms_t &parms );
 	void SetBehaviorOrder( int order );
 	void SetNoClipOrder( bool enabled );
 	void CustomMove( ) override;
