@@ -166,6 +166,9 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 			spawnArgs.Delete( "duck" );
 		}
 	}
+	if ( EnemyInSaberDuel( ) ) {
+		return false;
+	}
 	if ( clear || !group ||
 		 ( blocker && blocker->IsType( idActor::Type ) && static_cast<idActor *>( blocker )->team == team ) ) {
 		return clear;
