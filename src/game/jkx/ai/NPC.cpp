@@ -185,6 +185,11 @@ bool jkxNPC::CanMove( ) const {
 }
 
 bool jkxNPC::UpdateRunStatus( ) {
+	if ( !aifl.scripted && spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetBool( "fleeOnWaypoints" ) && enemy.ent &&
+		 spawnArgs.GetInt( "flee" ) > gameLocal.time && move.fl.moving && CanMove( ) ) {
+		move.fl.idealRunning = true;
+		return !move.fl.running;
+	}
 	if ( ForcedMarch( ) && move.goalEntity && move.goalEntity != enemy.ent && !move.fl.noWalk ) {
 		move.fl.idealRunning = false;
 		return move.fl.running;
@@ -395,6 +400,24 @@ EVENT( AI_HoldAnim, jkxNPC::Event_HoldAnim )
 EVENT( AI_HoldUpperAnim, jkxNPC::Event_HoldUpperAnim )
 EVENT( AI_NavGoalStatus, jkxNPC::Event_NavGoalStatus )
 END_CLASS
+
+void jkxNPC::FleeUnarmed( ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "nextFleeThink" ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "nextFleeThink", gameLocal.time + 100 );
+	const int node = jk2::NearestWaypoint( *this, spawnArgs.GetInt( "fleeWaypoint", "-1" ) );
+	spawnArgs.SetInt( "fleeWaypoint", node );
+	const int  edge = jk2::FleeWaypointEdge( node, physicsObj.GetOrigin( ), spawnArgs.GetVector( "investigateGoal" ) );
+	idVec3	   goal;
+	const bool moving = jk2::WaypointPosition( edge, goal ) && MoveTo( goal );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "NPC_FLEE actor=%s node=%d edge=%d moving=%d\n", GetName( ), node, edge, moving );
+	}
+	if ( !moving ) {
+		Surrender( );
+	}
+}
 
 bool jkxNPC::Surrender( ) {
 	if ( aifl.action || !physicsObj.HasGroundContacts( ) || !GetAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START" ) ||
