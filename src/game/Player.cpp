@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/JK2CombatPolicy.h"
 #include "jkx/weapon/SaberSweep.h"
@@ -12848,6 +12849,7 @@ static struct {
 	idStr		aimEntity;
 	idStr		aimJoint;
 	bool		aimEye;
+	bool		aimShot;
 	float		yawRate;		// degrees a second added to the usercmd's angles
 	float		pitchRate;
 	float		yawOffset;		// what has been added so far
@@ -12872,7 +12874,7 @@ static void ResetOpenQ4TestInput( void ) {
 Cmd_OpenQ4TestInput_f
 
 openq4_testInput <msec> [attack] [use] [zoom] [run] [scores] [crouch] [jump]
-	[forward|back|right|left <0-127>] [aim|aimEye <entity>] [joint <joint>] [yaw|pitch <degrees a second>]
+	[forward|back|right|left <0-127>] [aim|aimEye|aimShot <entity>] [joint <joint>] [yaw|pitch <degrees a second>]
 	[impulse <n>]
 
 yaw and pitch turn the usercmd's angles, as a mouse would, so vehicle turrets
@@ -12883,7 +12885,9 @@ openq4_testInput 0 releases everything.
 */
 void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 	if ( gameLocal.GetLocalPlayer() == NULL || !gameLocal.CheatsOk( false ) || args.Argc() < 2 ) {
-		gameLocal.Printf( "usage: openq4_testInput <msec> [attack] [use] [zoom] [run] [scores] [crouch] [jump] [forward|back|right|left <0-127>] [aim|aimEye <entity>] [joint <joint>] [yaw|pitch <deg/s>] [impulse <n>]\n" );
+		gameLocal.Printf( "usage: openq4_testInput <msec> [attack] [use] [zoom] [run] [scores] [crouch] [jump] "
+						  "[forward|back|right|left <0-127>] [aim|aimEye|aimShot <entity>] [joint <joint>] [yaw|pitch "
+						  "<deg/s>] [impulse <n>]\n" );
 		return;
 	}
 
@@ -12896,6 +12900,7 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 	openq4TestInput.aimEntity.Clear();
 	openq4TestInput.aimJoint.Clear();
 	openq4TestInput.aimEye = false;
+	openq4TestInput.aimShot		   = false;
 	openq4TestInput.yawRate = 0.0f;
 	openq4TestInput.pitchRate = 0.0f;
 	openq4TestInput.yawOffset = 0.0f;
@@ -12938,8 +12943,9 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 		} else if ( !idStr::Icmp( arg, "left" ) ) {
 			openq4TestInput.rightmove = -amount;
 			i++;
-		} else if ( !idStr::Icmp( arg, "aim" ) || !idStr::Icmp( arg, "aimEye" ) ) {
+		} else if ( !idStr::Icmp( arg, "aim" ) || !idStr::Icmp( arg, "aimEye" ) || !idStr::Icmp( arg, "aimShot" ) ) {
 			openq4TestInput.aimEntity = value;
+			openq4TestInput.aimShot	  = !idStr::Icmp( arg, "aimShot" );
 			openq4TestInput.aimEye = !idStr::Icmp( arg, "aimEye" );
 			i++;
 		} else if ( !idStr::Icmp( arg, "joint" ) ) {
@@ -13040,7 +13046,15 @@ void idPlayer::ApplyTestInput( void ) {
 					static_cast<idAnimatedEntity *>( target )->GetJointWorldTransform( joint, gameLocal.time, point, axis );
 				}
 			}
-			idVec3 dir = point - ( seat ? seat->GetEyeOrigin() : GetEyePosition() );
+			idVec3 origin = seat ? seat->GetEyeOrigin( ) : GetEyePosition( );
+			if ( openq4TestInput.aimShot && !seat && weapon ) {
+				idVec3 shotOrigin;
+				idVec3 shotDirection;
+				if ( weapon->GetNominalShotRay( shotOrigin, shotDirection ) ) {
+					origin = shotOrigin;
+				}
+			}
+			idVec3 dir = point - origin;
 			if ( dir.Normalize() > 0.0f ) {
 				if ( seat ) {
 					// Turrets consume usercmd angle deltas, not the driver's view.
@@ -13384,7 +13398,10 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	float	pDmgScale;
 
 	damageDef->GetInt( "damage", "20", damage );
-	damage = GetDamageForLocation( damage, location );
+	const bool blaster = jk2::IsBlasterBolt( inflictor );
+	if ( !blaster ) {
+		damage = GetDamageForLocation( damage, location );
+	}
 
 	// optional different damage in team games
 	if( gameLocal.isMultiplayer && gameLocal.IsTeamGame() && damageDef->GetInt( "damage_team" ) ) {
@@ -13472,7 +13489,8 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
  			damage = 0;
  	}
 
-	*health = damage;
+	*health =
+		blaster ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location ) : damage;
 	*armor = armorSave;
 }
 

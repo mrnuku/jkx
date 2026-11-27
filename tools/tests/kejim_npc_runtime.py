@@ -73,10 +73,17 @@ give all
 waitMsec 7000
 testWeaponScope weapon_e11
 waitMsec 1400
+g_debugWeapon 1
+echo E11_PRIMARY
+testMission player1
 openq4_testInput 800 attack
 waitMsec 1100
+echo E11_ALTERNATE
+testMission player1
 openq4_testInput 800 zoom
 waitMsec 1100
+echo E11_END
+testMission player1
 testWeaponScope weapon_repeater
 waitMsec 1100
 openq4_testInput 600 attack
@@ -302,6 +309,23 @@ def main() -> None:
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
+    if args.weapons:
+        index = commands.index("testWeaponScope weapon_repeater")
+        hits = ["g_debugDamageDetails 1", "setviewpos 335 -1796 8 0", "waitMsec 500"]
+        for actor, joint in (("head_target", "cranium"), ("body_target", "thoracic")):
+            hits += [f'spawn stormtrooper name {actor} origin "444 -1796 -62" angle 0 behavior bs_wait ignoreEnemies 1',
+                     "waitMsec 700", f"testMission {actor}", f"openq4_testInput 300 aimShot {actor} joint {joint}",
+                     "waitMsec 350", f"openq4_testInput 65 aimShot {actor} joint {joint} attack",
+                     "waitMsec 600", f"testMission {actor}", f'screenshot "screenshots/e11-{actor}.tga"', f"remove {actor}", "waitMsec 200"]
+        # Consume the odd reserve with alternate fire. PM_Weapon must leave the
+        # last cell intact and choose the highest owned, loaded Outcast rifle.
+        hits += ["echo E11_DRAIN", "openq4_testInput 21300 zoom", "waitMsec 22300",
+                 "openq4_testInput 0", "testMission player1", "echo E11_DRAIN_END", "give ammo"]
+        commands[index:index] = hits
+        for skill in range(3):
+            commands += [f"g_skill {skill}", "g_debugWeapon 1", "waitMsec 700",
+                         """script '$q3_stormtrooper_349.attack("e11", "rhand")'""", "waitMsec 500"]
+        commands.append("g_skill 1")
     if args.shuttle_escort:
         label = "kejim-shuttle-escort"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -2684,6 +2708,26 @@ void startRaisedJump() {
         print("The shuttle guard acquired the player and fired without a scripted enemy assignment.")
         return
     if args.weapons:
+        _, primary, alternate, tail = re.split(r"^E11_(?:PRIMARY|ALTERNATE|END)[ \t]*$", log, maxsplit=3, flags=re.M)
+        ammo = [int(re.search(r"testMissionWeapon: .*available=(\d+)", part)[1]) for part in (primary, alternate, tail)]
+        for idx, (part, delay, cost) in enumerate(((primary, 350, 1), (alternate, 150, 2))):
+            times = list(map(int, re.findall(r"E11_LAUNCH time=(\d+) shooter=player1 speed=2300 damage=20", part)))
+            if len(times) < 2 or any(abs(t - times[0] - i * delay) >= 16 for i, t in enumerate(times)):
+                raise RuntimeError(f"E-11 refire times {times} for {delay} ms cadence")
+            if ammo[idx] - ammo[idx + 1] != cost * len(times):
+                raise RuntimeError(f"E-11 ammo {ammo}, shots {times}")
+        for speed, damage in ((1150, 6), (1150, 12), (1610, 16)):
+            if f"shooter=q3_stormtrooper_349 speed={speed} damage={damage}" not in log:
+                raise RuntimeError(f"Missing guard E-11 launch at {speed} units/s and {damage} damage")
+        drained = re.split(r"^E11_DRAIN(?:_END)?[ \t]*$", log, maxsplit=2, flags=re.M)[1]
+        if "testMissionAmmo: type=ammo_blaster amount=1" not in drained or "testMissionPlayer:" not in drained:
+            raise RuntimeError("Out-of-ammo alternate fire spent the final blaster cell")
+        if not re.search(r"testMissionPlayer: .* weapon=8 ", drained):
+            raise RuntimeError("Dry E-11 failed to select the loaded rocket launcher")
+        for actor, expected in (("head_target", -10), ("body_target", 10)):
+            health = list(map(int, re.findall(rf"testMission: name={actor} health=(-?\d+)", log)))
+            if health != [30, expected]:
+                raise RuntimeError(f"E-11 single shot against {actor}: {health}, expected [30, {expected}]")
         door = log.partition("\nJAN_DOOR_BEGIN")[2].partition("\nJAN_DOOR_END")[0]
         for weapon, mode in (("e11", 0), ("e11", 1), ("repeater", 0)):
             if f"WEAPON_CUE actor=player1 weapon=weapon_{weapon} alt={mode}" not in log:
@@ -2699,7 +2743,7 @@ void startRaisedJump() {
             raise RuntimeError("Jan's scripted fire order failed across disarm, rearm, or release")
         if "WEAPON_SHOT actor=q3_stormtrooper_349 weapon=weapon_e11 alt=0" not in log:
             raise RuntimeError("The guard did not fire its E-11 at the designated enemy")
-        print("Verified player E-11 primary/alternate, repeater fire, Jan's door burst, and guard combat fire.")
+        print(f"E-11 passed: head 30 -> -10, torso 30 -> 10, reserve {ammo}, all three guard launch speeds/damage, Jan door burst and guard fire.")
         return
     # listEntities prints the registered C++ class of the live instance.
     for name, cls in (("q3_jan_347", "jkxNPC"), ("q3_stormtrooper_349", "jkxStormtrooper"),

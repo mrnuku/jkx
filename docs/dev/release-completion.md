@@ -12810,3 +12810,5 @@ state and older implementation boundaries do not override the current roadmap.
 - NPC navigation on converted maps now accounts for solid curved surfaces, including the rounded Kejim Post doorway where stormtroopers could get stuck. Rebuild navigation for previously converted maps to pick up the change.
 
 - Jan can follow Kyle around the shuttle crates on Kejim Post while keeping her eyes on Kyle or an enemy.
+
+- An E-11 headshot drops a fresh Kejim stormtrooper. Secondary fire consumes two blaster cells per shot, and enemies fire faster bolts on hard difficulty.

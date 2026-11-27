@@ -1,0 +1,7 @@
+// Outcast effects/blaster/NPCshot.efx uses shorter beams and omits the tip sprite.
+entityDef bolt_e11_npc {
+	"inherit" "bolt_e11"
+	"layers" "2"
+	"layer0_extent" "8 -40 1.5"
+	"layer1_extent" "16 -50 4.5"
+}

@@ -9,7 +9,7 @@
 #include "Game_local.h"
 #include "ai/AI_Manager.h"
 #include "Projectile.h"
-#include "jkx/weapon/BoltProjectile.h"
+#include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/WeaponSaber.h"
 #include "spawner.h"
 
@@ -963,6 +963,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 			const idQuat orientation = axis.ToQuat( );
 			SetOwner( ent );
 			clipModel->SetOwner( ent );
+			static_cast<jkxBoltProjectile *>( this )->RestartBlasterTrail( );
 			physicsObj.SetOrigin( collision.endpos + outgoing * CM_CLIP_EPSILON );
 			physicsObj.SetLinearVelocity( outgoing * idMath::Sqrt( speedSquared ) );
 			physicsObj.SetAxis( axis );
@@ -990,7 +991,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		const idVec3 normal		  = collision.c.normal;
 		const float	 normalLength = normal.LengthSqr( );
 		const float	 approach	  = velocity * normal;
-		if ( reflections < 0 || reflections >= 16 || !( normalLength >= 0.99f && normalLength <= 1.01f ) ||
+		if ( reflections < 0 || ( reflections >= 16 && !( forceField && jk2::IsBlasterBolt( this ) ) ) ||
+			 !( normalLength >= 0.99f && normalLength <= 1.01f ) ||
 			 !( approach < 0.0f && velocity.LengthSqr( ) < idMath::INFINITY ) ) {
 			Fizzle( );
 			return true;
@@ -1003,6 +1005,9 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		physicsObj.SetAxis( axis );
 		rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
 		spawnArgs.SetInt( "shield_reflections", reflections + 1 );
+		if ( lightBolt ) {
+			static_cast<jkxBoltProjectile *>( this )->RestartBlasterTrail( );
+		}
 		if ( sentryShield ) {
 			ent->spawnArgs.SetInt( "sentry_reflections", ent->spawnArgs.GetInt( "sentry_reflections" ) + 1 );
 		}
@@ -1015,9 +1020,11 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 
 	const idDict *impactDamageDef =
 		damageDefName && damageDefName[ 0 ] ? gameLocal.FindEntityDefDict( damageDefName, false ) : NULL;
-	const bool deferPlayerImpulse = canDamage && ent->health > 0 && ent->IsType( idPlayer::GetClassType( ) ) &&
-									spawnArgs.GetBool( "death_only_player_impulse" );
-	if ( impactDamageDef && !deferPlayerImpulse ) {
+	const bool deferDeathImpulse =
+		canDamage && ent->health > 0 &&
+		( ( ent->IsType( idPlayer::Type ) && spawnArgs.GetBool( "death_only_player_impulse" ) ) ||
+		  ( ent->IsType( idActor::Type ) && jk2::IsBlasterBolt( this ) ) );
+	if ( impactDamageDef && !deferDeathImpulse ) {
 		ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 	}
 // RAVEN END
@@ -1201,8 +1208,12 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				}
 			}	
 // RAVEN END
+			if ( jk2::IsBlasterBolt( this ) && ent->IsType( idActor::Type ) ) {
+				static_cast<jkxBoltProjectile *>( this )->LocateBlasterImpact( *static_cast<idActor *>( ent ),
+																			   collision, dir );
+			}
 			ent->Damage( this, owner, dir, damageDefName, damagePower, hitJoint );
-			if ( deferPlayerImpulse && ent->health <= 0 && impactDamageDef ) {
+			if ( deferDeathImpulse && ent->health <= 0 && impactDamageDef ) {
 				ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 			}
 

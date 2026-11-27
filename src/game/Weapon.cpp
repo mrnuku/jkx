@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "jkx/weapon/Blaster.h"
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/WeaponFire.h"
@@ -3945,10 +3946,14 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 		idBounds projBounds;
 
 		// Calculate a random launch direction based on the spread
-		ang = idMath::Sin( spreadRad * gameLocal.random.RandomFloat() );
-		spin = (float)DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat();
 		const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
-		dir = aim[ 0 ] + aim[ 2 ] * ( ang * idMath::Sin( spin ) ) - aim[ 1 ] * ( ang * idMath::Cos( spin ) );
+		if ( jkxWeaponFire::FromDefinition( weaponDef->GetName( ) ) == jk2::weapon_t::WP_BLASTER ) {
+			dir = jk2::BlasterDirection( aim, spread );
+		} else {
+			ang	 = idMath::Sin( spreadRad * gameLocal.random.RandomFloat( ) );
+			spin = DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat( );
+			dir	 = aim[ 0 ] + aim[ 2 ] * ( ang * idMath::Sin( spin ) ) - aim[ 1 ] * ( ang * idMath::Cos( spin ) );
+		}
 		dir += dirOffset;
 		dir.Normalize( );
 		if ( flechette ) {
