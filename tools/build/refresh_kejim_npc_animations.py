@@ -63,6 +63,10 @@ def refresh(runtime: Path, overlay: Path, retail: Path, destination: Path) -> No
     for stem, binding in expected.items():
         if f"NPC {stem} animation coverage " not in log:
             raise RuntimeError(f"Animation refresh did not establish completeness for {stem}")
+        sight = Path("def", f"jk2_sight_{stem}.def")
+        if not (generated / sight).is_file():
+            raise RuntimeError(f"Missing eye attachment declaration for {stem}")
+        payloads.add(sight)
         index, = shlex.split((generated / binding).read_text(encoding="ascii"))
         index = Path(index)
         payloads.add(index)
