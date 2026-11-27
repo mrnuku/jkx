@@ -470,8 +470,9 @@ bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obs
 	if ( hit->IsType( idActor::Type ) ) {
 		return static_cast<const idActor *>( hit )->team == target.team;
 	}
-	return hit->health > 0 && ( hit->health < 40 ||
-								( trace.c.material != NULL && trace.c.material->GetSurfaceType( ) == SURFTYPE_GLASS ) );
+	// NPC_BSST_Attack checks SVF_GLASS_BRUSH on the hit entity. The collision hull
+	// can have a different material from the visible glass surface.
+	return hit->health > 0 && ( hit->health < 40 || hit->spawnArgs.GetBool( "breakable_glass" ) );
 }
 
 bool jkxNPC::GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis ) {
