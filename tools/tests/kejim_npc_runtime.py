@@ -388,6 +388,12 @@ def main() -> None:
                              f"""script 'sys.println("ORDER " + ${name}.getKey("behavior"))'""",
                              f"""script '${name}.jkxSetActor("SET_BEHAVIOR_STATE", 3)'""",
                              f"""script 'sys.println("EXIT " + ${name}.getKey("behavior"))'""", f"""script '${name}.remove()'""", "waitMsec 100"])
+        # Keep the previous movement goal reachable while the sole edge points into danger.
+        commands.extend(['spawn stormtrooper name mirror_guard origin "1240 -1352 -638" angle -45',
+                         "waitMsec 1800", """script '$mirror_guard.setKey("investigateGoal", "1328 -1264 -640")'""",
+                         """script '$mirror_guard.setKey("fleeGoal", "1328 -1264 -640")'""",
+                         """script '$mirror_guard.jkxSetActor("SET_BEHAVIOR_STATE", 11)'""",
+                         *["waitMsec 100; testMission mirror_guard" for _ in range(7)]])
     if args.flee_waypoints:
         label = "kejim-waypoint-escape"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -864,6 +870,15 @@ def main() -> None:
             if displacement < 32 or sum((end[i] - start[i]) * expected[i] for i in range(2)) <= 0:
                 raise RuntimeError(f"{actor} moved in the wrong direction: {origins}")
             print(f"{actor}: {decision}, travelled {displacement:.1f} units")
+        facing = [tuple(map(float, sample)) for sample in re.findall(
+            r"NPC_FLEE_FACING actor=mirror_guard path=([-\d.]+) desired=([-\d.]+) actual=([-\d.]+)", log)]
+        settled = [yaw for path, desired, yaw in facing if 25 < path < 120
+                   and abs(path + desired) < 5 and abs(path + yaw) < 10]
+        origins = re.findall(r"testMission: name=mirror_guard .*?origin=\(([^)]+)\)", log)
+        if (len(settled) < 2 or len(origins) < 2 or
+                float(origins[-1].split()[1]) > float(origins[0].split()[1]) - 32):
+            raise RuntimeError(f"Expected mirrored path yaw and forward travel: {facing}, {origins}")
+        print(f"Armed reverse course followed mirrored route yaw at {len(settled)} samples.")
         if log.count("ORDER bs_flee") != 2 or log.count("EXIT bs_wait") != 2:
             raise RuntimeError("Flee or following wait order did not take effect")
         return
