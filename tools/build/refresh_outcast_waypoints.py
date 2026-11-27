@@ -24,7 +24,7 @@ def retail_member(retail: Path, member: str, limit: int) -> bytes:
 
 def verify_graph(raw: bytes, compact: bytes) -> tuple[int, int]:
     magic, _, nodes = struct.unpack_from("<4sIi", raw)
-    if magic != b"5VNJ" or nodes < 0 or compact[:8] != struct.pack("<4si", b"WPG1", nodes):
+    if magic != b"5VNJ" or nodes < 0 or compact[:8] != struct.pack("<4si", b"WPG2", nodes):
         raise ValueError("Waypoint header differs from retail")
     source, output, total = 12, 8, 0
     for index in range(nodes):
@@ -42,7 +42,11 @@ def verify_graph(raw: bytes, compact: bytes) -> tuple[int, int]:
         ranks, = struct.unpack_from("<i", raw, source)
         if ranks != nodes:
             raise ValueError(f"Waypoint {index} has invalid route ranks")
-        source += 4 + ranks * 4
+        source += 4
+        if raw[source:source + ranks * 4] != compact[output:output + ranks * 4]:
+            raise ValueError(f"Waypoint {index} has different route ranks")
+        source += ranks * 4
+        output += ranks * 4
         total += edges
     if source + 512 != len(raw) or output != len(compact):
         raise ValueError("Wrong waypoint graph length")

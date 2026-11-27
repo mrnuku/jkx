@@ -8,7 +8,7 @@
 namespace q3converter {
 
 // Preserve node IDs and edge order. Search and wander choose an edge by ordinal.
-// The route rank matrix and transient failed-edge records are unused by these decisions.
+// ST_Commander also uses the destination node's route ranks when choosing a search home.
 inline bool WriteWaypoints( const byte *bytes, int length, unsigned checksum, idFile &output ) {
 	if ( !bytes || length < 524 || memcmp( bytes, "5VNJ", 4 ) ) {
 		return false;
@@ -21,7 +21,7 @@ inline bool WriteWaypoints( const byte *bytes, int length, unsigned checksum, id
 		 count < 0 || count > 4096 ) {
 		return false;
 	}
-	if ( output.Write( "WPG1", 4 ) != 4 || output.WriteInt( count ) != 4 ) {
+	if ( output.Write( "WPG2", 4 ) != 4 || output.WriteInt( count ) != 4 ) {
 		return false;
 	}
 	for ( int i = 0; i < count; ++i ) {
@@ -58,6 +58,7 @@ inline bool WriteWaypoints( const byte *bytes, int length, unsigned checksum, id
 		}
 		int ranks = 0;
 		if ( input.ReadInt( ranks ) != 4 || ranks != count || ranks > ( length - input.Tell( ) ) / 4 ||
+			 output.Write( bytes + input.Tell( ), ranks * 4 ) != ranks * 4 ||
 			 input.Seek( ranks * 4, FS_SEEK_CUR ) != 0 ) {
 			return false;
 		}
