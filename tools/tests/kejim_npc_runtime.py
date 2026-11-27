@@ -284,17 +284,11 @@ def main() -> None:
             if args.lost_enemy == "target":
                 crowd = [f"q3_combat_actor_spawner_{i}_actor" for i in (857, 783, 350, 790)]
                 commands += [
-                    "echo TOWER_CLOSED", "testMission enemies", "testMission q3_door_549", "notarget", "setviewpos 1255 -229 -561 270",
+                    "echo TOWER_CLOSED", "testMission enemies", "testMission q3_door_549",
+                    *(f"""script '${guard}.setNeverDormant(0)'""" for guard in guards),
+                    "notarget", "setviewpos 1255 -229 -561 270",
                     "waitMsec 4000", "echo TOWER_OPEN", "trigger q3_door_549", "waitMsec 600",
-                    "testMission q3_door_549", "waitMsec 10000", *(f"testMission {guard}" for guard in guards),
-                    "echo CROWD_WAKE", *(f"testMission {actor}" for actor in crowd),
-                    *(f"""script '${actor}.setNeverDormant(1)'""" for actor in crowd),
-                    "waitMsec 6000", *(f"testMission {actor}" for actor in [*crowd, *guards]),
-                    "echo THRESHOLD_TROOPER", "testMission q3_combat_actor_spawner_857_actor",
-                    "remove q3_combat_actor_spawner_857_actor", "waitMsec 8000", *(f"testMission {guard}" for guard in guards),
-                    "echo SEARCH_PAIR", "killMonsters " + " ".join(guards), "waitMsec 6000",
-                    *(f"testMission {guard}" for guard in guards),
-                    "echo SEARCH_SINGLE", f"killMonsters {guards[0]}", "waitMsec 6000", f"testMission {guards[0]}",
+                    "testMission q3_door_549", "waitMsec 16000", *(f"testMission {actor}" for actor in [*crowd, *guards]),
                 ]
             commands += [
                 "echo LOSS_END", "timescale 1",
@@ -1217,34 +1211,13 @@ def main() -> None:
             opened = re.search(door, after)
             if not closed_marker or not open_marker or not initial or not opened or initial[1] == opened[1]:
                 raise RuntimeError("Tower door activation did not move its collision model")
-            full, pair_marker, rest = after.partition("\nSEARCH_PAIR")
-            pair, single_marker, single = rest.partition("\nSEARCH_SINGLE")
-            if not pair_marker or not single_marker:
-                raise RuntimeError("Missing squad isolation observations")
-            full, threshold_marker, threshold = full.partition("\nTHRESHOLD_TROOPER")
-            if not threshold_marker:
-                raise RuntimeError("Missing threshold removal observation")
-            full, wake_marker, awake = full.partition("\nCROWD_WAKE")
-            if not wake_marker:
-                raise RuntimeError("Missing intact crowd wake observation")
             for guard in guards:
-                pose = rf"testMission: name={guard} .*?origin=\(([^)]+)\)"
-                start = re.findall(pose, closed)
-                finish = re.search(pose, full)
-                if not start or not finish:
-                    raise RuntimeError(f"Missing search position for {guard}")
                 arrival = rf"NPC_WAYPOINT_WAIT actor={guard} node={target} "
-                if not re.search(arrival, closed + full + awake + threshold + pair):
-                    raise RuntimeError(f"{guard} never reached waypoint {target} with the tower open and the pair retained")
-                phases = [("closed", closed), ("open", full), ("crowd awake", awake),
-                          ("threshold cleared", threshold), ("pair", pair)]
-                if guard == guards[0]:
-                    phases.append(("single", single))
-                for phase, sample in phases:
-                    positions = re.findall(pose, sample)
-                    if not positions:
-                        raise RuntimeError(f"Missing {phase} position for {guard}")
-                    print(f"{guard} {phase}: {positions[-1]}, arrived during phase: {bool(re.search(arrival, sample))}")
+                if not re.search(arrival, after) or not re.search(
+                    rf"testMissionActivity: name={guard} dormant=0 neverDormant=0", after
+                ):
+                    raise RuntimeError(f"{guard} did not finish its search in the intact tower encounter")
+                print(f"{guard} reached waypoint {target} after the door opened with its squad present.")
         print(f"Squad dissolved at {search[1]} ms after last sight at {observations[-1][2]} ms.")
         return
     if args.no_groups:

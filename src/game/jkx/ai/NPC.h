@@ -31,6 +31,7 @@ protected:
 	void AssignManeuver( jk2::squad_t &group );
 	bool TransferMoveGoal( jk2::squad_t &group );
 	virtual void ThinkNPC( );
+	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
 	void UpdateFleeOrder( );
