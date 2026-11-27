@@ -2299,13 +2299,17 @@ bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVe
 	return ReactToHit( inflictor, attacker, damage, dir, location, true );
 }
 
+void idAI::ActivatePainBehavior( idEntity *attacker ) {
+	StartActorCallback( *this, "actor_pain_function" );
+}
+
 bool idAI::ReactToHit( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location,
 					   bool allowFlinch ) {
 	const bool ignorePain = spawnArgs.GetBool( "ignore_pain" );
 	aifl.pain			  = !ignorePain && allowFlinch && idActor::Pain( inflictor, attacker, damage, dir, location );
 	aifl.damage = true;
 	if ( damage > 0 && health > 0 && !aifl.dead ) {
-		StartActorCallback( *this, "actor_pain_function" );
+		ActivatePainBehavior( attacker );
 	}
 
 	// force a blink

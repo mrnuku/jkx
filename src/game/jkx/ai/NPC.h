@@ -44,6 +44,7 @@ protected:
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
+	void ActivatePainBehavior( idEntity *attacker ) override;
 	void UpdateFleeOrder( );
 	virtual bool CheckSurrender( );
 	bool Surrender( );

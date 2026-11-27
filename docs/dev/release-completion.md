@@ -12791,4 +12791,4 @@ state and older implementation boundaries do not override the current roadmap.
 - A following ally using a scoped disruptor fires along the sightline held before the shot, including while turning.
 
 - Jan accounts for elevation when deciding whether she can see and shoot an opponent while following you.
-- The Kejim Post Gonk follows its three-stop patrol, pauses at the markers and resumes its route after a mid-patrol save.
+- The Kejim Post Gonk follows its three-stop patrol, pauses at the markers and resumes its route after a mid-patrol save. It supplies battery charge, crackles when shot and can be driven through a scripted droid camera.

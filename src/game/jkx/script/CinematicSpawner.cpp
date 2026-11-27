@@ -54,17 +54,13 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 	}
 	idDict args;
 	args.Set( "classname", actorDef );
-	const idKeyValue *awakeScript = spawnArgs.FindKey( "awakescript" );
-	if ( awakeScript != NULL ) {
-		args.Set( "awakescript", awakeScript->GetValue( ) );
-	}
-	const idKeyValue *lostEnemyScript = spawnArgs.FindKey( "lostenemyscript" );
-	if ( lostEnemyScript ) {
-		args.Set( "lostenemyscript", lostEnemyScript->GetValue( ) );
-	}
-	const idKeyValue *removeTarget = spawnArgs.FindKey( "source_target3" );
-	if ( removeTarget ) {
-		args.Set( "source_target3", removeTarget->GetValue( ) );
+	const char *const behaviorKeys[] = { "awakescript", "lostenemyscript", "fleescript", "paintarget",
+										 "source_target3" };
+	for ( int i = 0; i < sizeof( behaviorKeys ) / sizeof( behaviorKeys[ 0 ] ); ++i ) {
+		const idKeyValue *key = spawnArgs.FindKey( behaviorKeys[ i ] );
+		if ( key ) {
+			args.Set( behaviorKeys[ i ], key->GetValue( ) );
+		}
 	}
 	if ( combatSpawn ) {
 		args.Set( "name", va( "%s_actor", GetName( ) ) );
