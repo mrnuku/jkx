@@ -194,7 +194,12 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 		delta = vertical + away * ( delta - vertical ).Length( );
 		return;
 	}
-	if ( !CinematicOrder( ) || !move.fl.moving || !aifl.scripted || !spawnArgs.GetInt( "watch_target_id" ) ) {
+	// NPC_BSFollowLeader uses NPC_SlideMoveToGoal: view yaw can track an
+	// opponent while the legs carry the actor along the avoidance path.
+	const bool escort =
+		FollowingLeader( ) && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity == leader && !aifl.scripted;
+	const bool watching = CinematicOrder( ) && aifl.scripted && spawnArgs.GetInt( "watch_target_id" );
+	if ( !move.fl.moving || ( !escort && !watching ) ) {
 		return;
 	}
 	const idVec3 &gravity  = physicsObj.GetGravityNormal( );

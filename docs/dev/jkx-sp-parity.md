@@ -3063,3 +3063,9 @@ moving in scout state after losing sight and stopped at 80.4 units upon
 reacquisition. The reservation fixture retained and transferred the shuttle
 combat point after its occupant died. The forced-march fixture completed the
 original navigation goal after release.
+
+### Kejim Post shuttle escort
+
+Outcast's `NPC_BSFollowLeader` calls `NPC_SlideMoveToGoal`, preserving facing while the movement command follows the navigation direction. JKX selected a detour around the shuttle crates but used the current view yaw to turn forward animation movement into displacement. Jan faced toward the encounter and kept running into crate 386. The same stall occurred with the chase and idle-pose changes removed from the game module.
+
+The `--shuttle-escort` test triggers the opening follow order and positions Kyle near the grey officer. Jan now uses the local avoidance direction for horizontal escort movement while retaining animation speed and aim. The reproduced failure was the crate stall. The separate drop into the abyss was observed by the player.

@@ -252,6 +252,7 @@ def main() -> None:
     parser.add_argument("--escort-fov", action="store_true", help="check follower visibility when the opponent changes elevation")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
+    parser.add_argument("--shuttle-escort", action="store_true", help="follow Kyle around the crates to the grey officer")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
     parser.add_argument("--cover-fire", action="store_true", help="break sight after the shuttle guard has a firing solution")
     parser.add_argument("--officer", action="store_true", help="trace the first grey officer during the shuttle encounter")
@@ -301,6 +302,15 @@ def main() -> None:
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
+    if args.shuttle_escort:
+        label = "kejim-shuttle-escort"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["devmap jk2/kejim_post", "waitMsec 5500", "god",
+                    "damage q3_stormtrooper_349 1000", "damage q3_stormtrooper_1476 1000",
+                    "setviewpos 335 -1796 8 0", "waitMsec 600", "openq4_testInput 900 forward 127",
+                    "waitMsec 1300", "openq4_testInput 0", "testMission q3_jan_347",
+                    "setviewpos 48 -1728 16 90", "openq4_testInput 1500 aimEye q3_combat_actor_spawner_350_actor attack",
+                    "waitMsec 16000", "testMission player1", "testMission q3_jan_347"]
     if args.cover_fire:
         label = "kejim-cover-fire"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1538,6 +1548,20 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.shuttle_escort:
+        def final_origin(actor):
+            matches = re.findall(rf"testMission: name={actor} health=(-?\d+) .*?origin=\(([^)]+)\)", log)
+            if not matches or int(matches[-1][0]) <= 0:
+                raise RuntimeError(f"Missing live actor {actor} at the officer encounter")
+            return tuple(map(float, matches[-1][1].split()))
+
+        if "goal=player1" not in "\n".join(re.findall(r"testMissionAI: name=q3_jan_347 .*", log)):
+            raise RuntimeError("Jan never received Kyle as her movement goal")
+        distance = math.dist(final_origin("player1"), final_origin("q3_jan_347"))
+        if distance > 200:
+            raise RuntimeError(f"Jan ended {distance:.1f} units from Kyle, outside her authored follow distance")
+        print(f"Jan rounded the shuttle crates and finished {distance:.1f} units from Kyle.")
+        return
     if args.scout_stop:
         blocked, opened = log.split("\nOPEN_FIRING_LANE", 1)
         if not re.search(r"testMissionAI: name=shooter .*goal=defender ", blocked) or "ST_SCOUT_STOP actor=" in blocked:
