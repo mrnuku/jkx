@@ -1443,6 +1443,15 @@ void startRaisedJump() {
         if not all(counts[i] for i in (0, 1, 3)) or counts[2]:
             raise RuntimeError(f"Follower shots in open, head-covered, fully covered and reopened lanes: {counts}")
         print(f"Follower shots in open, head-covered, fully covered and reopened lanes: {counts}")
+        bursts = []
+        for tick in map(int, re.findall(r"FOLLOW_SHOT t=(\d+) actor=shooter weapon=e11 ", clear)):
+            if not bursts or tick - bursts[-1][-1] > 116:
+                bursts.append([])
+            bursts[-1].append(tick)
+        if not any(len(burst) == 4 and all(abs(t - burst[0] - 100 * i) <= 16 for i, t in enumerate(burst))
+                   for burst in bursts):
+            raise RuntimeError(f"No four-release E-11 burst at retail decision cadence: {bursts}")
+        print(f"Open-lane E-11 releases by burst (game ms): {bursts}")
         aim = None
         previous = None
         samples = 0
