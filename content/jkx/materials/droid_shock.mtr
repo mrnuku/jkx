@@ -1,0 +1,30 @@
+// Outcast gfx/misc/electric and gfx/misc/fullbodyelectric2 share lightning3.
+table droidShockFade { clamp { 0, 1 } }
+
+jk2/electric
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		rgb droidShockFade[ ( parm11 - time ) * 2 ]
+		map textures/jk2/force_lightning.jpg
+		scroll time * 0.5, time
+		scale 3, 4.5
+	}
+}
+
+jk2/fullbodyelectric2
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		rgb droidShockFade[ ( parm11 - time ) * 2 ]
+		map textures/jk2/force_lightning.jpg
+		scroll time * 0.5, time
+		scale -2, -3.5
+	}
+}
