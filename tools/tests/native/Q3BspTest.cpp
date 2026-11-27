@@ -6764,6 +6764,22 @@ static void TestIcarusCameraShake( ) {
 		   "ICARUS accepted a negative camera shake duration" );
 }
 
+static void TestIcarusShootDistance( ) {
+	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_SHOOTDIST" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 180.5f );
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "distance", &output, translation ),
+		   "ICARUS rejected shooting distance" );
+	output.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
+				   "owner.jkxSetActor( \"SET_SHOOTDIST\", 180.5 )" ) != NULL,
+		   "ICARUS lost the fractional shooting distance" );
+}
+
 static void TestIcarusCinematicActorDimensions( ) {
 	unsigned char bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -8229,6 +8245,7 @@ int main( int argc, char **argv ) {
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );
 	TestIcarusMouseEvents( );
+	TestIcarusShootDistance( );
 	TestIcarusCinematicActorDimensions( );
 	TestIcarusViewTarget( );
 	TestIcarusNamedNavGoal( );
