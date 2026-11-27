@@ -1217,15 +1217,26 @@ def main() -> None:
                     "waitMsec 100", "ai_debugActions *", "waitMsec 9000", "setviewpos 2700 -1190 -556 21 27 0",
                     'spawn mouse_droid name scout source_targetname scout health 200 origin "2750 -1120 -640" angle 0',
                     "ai_debugActions scout", "waitMsec 300", "testMission scout",
-                    "setviewpos 2750 -1120 -546 0", "waitMsec 500", "testMission scout",
+                    "echo STEP_CONTACT", "setviewpos 2750 -1120 -546 0", "waitMsec 500", "testMission scout", "echo END_STEP",
                     "setviewpos 2700 -1190 -556 21 27 0", "damage scout 1", "waitMsec 200", "testMission scout",
-                    "damage scout 1 demp2_damage", "waitMsec 100", "listSpawnArgs scout", "testMission scout",
+                    "damage scout 1 demp2_damage", "waitMsec 100", "echo SHOCK_STARTED", "listSpawnArgs scout", "testMission scout",
                     "saveGame MouseShockFixture", "waitMsec 300", "loadGame MouseShockFixture", "waitMsec 100",
-                    "listSpawnArgs scout", "waitMsec 3200", "echo SHOCK_ENDED", "listSpawnArgs scout",
+                    "echo SHOCK_RESTORED", "listSpawnArgs scout", "waitMsec 3200", "echo SHOCK_ENDED", "listSpawnArgs scout",
                     "echo END_SHOCK", "damage scout 1 demp2_pulse_damage", "waitMsec 150", "testMission scout",
-                    """script '$player1.jkxSetViewEntity("scout")'""", "waitMsec 200",
-                    "damage scout 10000", "waitMsec 200", 'screenshot "screenshots/mouse-destruction.png"',
-                    "waitMsec 3000", "testMission scout"]
+                    """script 'sys.println("MOUSE_CAMERA " + $player1.jkxSetViewEntity("scout"))'""", "waitMsec 200",
+                    "echo REMOTE_STRAFE", "testMission scout", "openq4_testInput 250 right 127", "waitMsec 300",
+                    "testMission scout", "echo END_STRAFE", "damage scout 10000", "waitMsec 1000", "testMission player1",
+                    "openq4_testInput 250 forward 127", "waitMsec 350", "testMission player1", "waitMsec 1500",
+                    "testMission scout", "setviewpos 2700 -1190 -556 21 27 0",
+                    "testMission call setupMouseSpawner script/test_mouse_spawner.script",
+                    'spawn mouse_spawner name fixture source_targetname nextmouse mouse_alias fixturemouse '
+                    'spawn_function spawnedMouse origin "2750 -1120 -640" angle 0',
+                    "trigger fixture", "waitMsec 400", "trigger fixture", "waitMsec 300",
+                    "openq4_testInput 200 aimEye firstMouse", "waitMsec 250",
+                    'screenshot "screenshots/mouse-alive.png"', "damage firstMouse 10000", "waitMsec 2200", "testMission firstMouse",
+                    "testMission nextMouse", "remove fixture", "waitMsec 100",
+                    "openq4_testInput 150 aimEye nextMouse attack", "waitMsec 480",
+                    'screenshot "screenshots/mouse-destruction.png"', "waitMsec 2200", "testMission nextMouse"]
     if args.gonk_death:
         label = "kejim-gonk-death"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1314,6 +1325,20 @@ def main() -> None:
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
     with ExitStack() as cleanup:
+        if args.mouse:
+            overlay = profile / "jkx/script/test_mouse_spawner.script"
+            with overlay.open("x", encoding="ascii") as output:
+                cleanup.callback(overlay.unlink)
+                output.write("""
+float mouseSpawns;
+void setupMouseSpawner() { mouseSpawns = 0; }
+void spawnedMouse(entity actor) {
+    mouseSpawns++;
+    if (mouseSpawns == 1) { actor.setName("firstMouse"); }
+    else { actor.setName("nextMouse"); }
+    sys.println("MOUSE_BORN " + mouseSpawns);
+}
+""")
         if args.gonk_control:
             overlay = profile / "jkx/script/test_gonk_control.script"
             overlay.parent.mkdir(parents=True, exist_ok=True)
@@ -1379,12 +1404,28 @@ void startRaisedJump() {
             if not re.search(r"NPC_NAV_REACHED actor=jkxMouseDroid_\w+ goal=" + goal, log):
                 raise RuntimeError("Mouse did not reach " + goal)
         health = re.findall(r"testMission: name=scout health=(\d+)", log)
-        if health != ["200", "200", "199", "169", "139"] or "testMission: missing=scout" not in log:
+        if health != ["200", "200", "199", "169", "139", "139", "139"] or "testMission: missing=scout" not in log:
             raise RuntimeError(f"Unexpected mouse health or death: {health}")
-        if ("DROID_PATROL_SOUND actor=jkxMouseDroid_" not in log or "state=backing" not in log
+        if ("DROID_PATROL_SOUND actor=jkxMouseDroid_" not in log or "MOUSE_MOTOR actor=jkxMouseDroid_" not in log
+                or "state=backing" not in log
                 or log.count("state=spin") < 2 or log.count('"shockedUntil"') < 2
                 or "shockedUntil" in log.rsplit("SHOCK_ENDED", 1)[1].split("END_SHOCK", 1)[0]):
             raise RuntimeError("Missing mouse patrol sound, pain reaction or restored shock deadline")
+        stepping = log.rsplit("STEP_CONTACT", 1)[1].split("END_STEP", 1)[0]
+        deadlines = re.findall(r'^"shockedUntil"\s+.*?"(\d+)"', log, re.M)
+        remote = log.rsplit("REMOTE_STRAFE", 1)[1].split("END_STRAFE", 1)[0]
+        strafe = [tuple(map(float, p.split())) for p in re.findall(r"name=scout .*?origin=\(([^)]+)\)", remote)]
+        if ("MOUSE_REACTION actor=scout state=backing" not in stepping or len(deadlines) != 2
+                or deadlines[0] != deadlines[1] or len(strafe) != 2 or math.dist(*strafe) > 0.1):
+            raise RuntimeError(f"Mouse step, shock deadline, or remote strafe failed: {deadlines}, {strafe}")
+        player = [tuple(map(float, p.split())) for p in re.findall(
+            r"testMission: name=player1 .*?origin=\(([^)]+)\)", log)]
+        if "MOUSE_CAMERA 1" not in log or len(player) < 2 or math.dist(*player[-2:]) < 5:
+            raise RuntimeError(f"Control failed to return after the mouse died: {player}")
+        if (re.findall(r"^MOUSE_BORN (\d+)", log, re.M) != ["1", "2"] or "testMission: missing=firstMouse" not in log
+                or "testMission: missing=nextMouse" not in log
+                or not re.search(r"testMission: name=nextMouse health=10 hidden=0", log)):
+            raise RuntimeError("The repeatable mouse spawner did not replace exactly one destroyed droid")
         print("Mouse completed both authored goals; damage, shock restoration and death passed:", health)
         return
     if args.gonk_contact:

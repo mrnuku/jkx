@@ -3,7 +3,7 @@ entityDef mouse_actor {
 	"team" "2"
 	"can_pickup_weapons" "0"
 	"offsetModel" "0 0 24"
-	"eye_height" "8"
+	"eye_height" "12"
 	"chest_height" "8"
 	"use_combat_bbox" "1"
 	"fov" "120"
