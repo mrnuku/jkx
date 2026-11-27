@@ -285,6 +285,7 @@ def main() -> None:
     parser.add_argument("--gonk", action="store_true", help="follow the authored Gonk patrol across a reload")
     parser.add_argument("--gonk-death", action="store_true", help="capture the retail medium explosion at the Gonk spawn")
     parser.add_argument("--gonk-callbacks", action="store_true", help="exercise Gonk use and pain script dispatch")
+    parser.add_argument("--mouse", action="store_true", help="qualify the Kejim Post mouse droid")
     parser.add_argument("--gonk-control", action="store_true", help="drive a Gonk through the retail view-entity script event")
     parser.add_argument("--gonk-contact", action="store_true", help="check skill reserves, dropped weapons and saber contact on Gonk")
     args = parser.parse_args()
@@ -1206,6 +1207,25 @@ def main() -> None:
                                  f"""script '$scout.jkxSetActor("SET_LOOK_FOR_ENEMIES", {patrol})'""",
                                  "waitMsec 100", f"echo GONK_BEGIN_{order}_{patrol}", "testMission scout",
                                  "waitMsec 500", "testMission scout", "echo GONK_END"])
+    if args.mouse:
+        label = "kejim-mouse"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 8000",
+                    "setviewpos 2710 -836 -770 90", "waitMsec 300", "ai_debugActions *",
+                    "openq4_testInput 1500 forward 127 run", "waitMsec 1700", "openq4_testInput 0",
+                    "listEntities *mouse*", "saveGame MousePatrolFixture", "waitMsec 300", "loadGame MousePatrolFixture",
+                    "waitMsec 100", "ai_debugActions *", "waitMsec 9000", "setviewpos 2700 -1190 -556 21 27 0",
+                    'spawn mouse_droid name scout source_targetname scout health 200 origin "2750 -1120 -640" angle 0',
+                    "ai_debugActions scout", "waitMsec 300", "testMission scout",
+                    "setviewpos 2750 -1120 -546 0", "waitMsec 500", "testMission scout",
+                    "setviewpos 2700 -1190 -556 21 27 0", "damage scout 1", "waitMsec 200", "testMission scout",
+                    "damage scout 1 demp2_damage", "waitMsec 100", "listSpawnArgs scout", "testMission scout",
+                    "saveGame MouseShockFixture", "waitMsec 300", "loadGame MouseShockFixture", "waitMsec 100",
+                    "listSpawnArgs scout", "waitMsec 3200", "echo SHOCK_ENDED", "listSpawnArgs scout",
+                    "echo END_SHOCK", "damage scout 1 demp2_pulse_damage", "waitMsec 150", "testMission scout",
+                    """script '$player1.jkxSetViewEntity("scout")'""", "waitMsec 200",
+                    "damage scout 10000", "waitMsec 200", 'screenshot "screenshots/mouse-destruction.png"',
+                    "waitMsec 3000", "testMission scout"]
     if args.gonk_death:
         label = "kejim-gonk-death"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1354,6 +1374,19 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.mouse:
+        for goal in ("mouse_secret1", "mouse_secret2"):
+            if not re.search(r"NPC_NAV_REACHED actor=jkxMouseDroid_\w+ goal=" + goal, log):
+                raise RuntimeError("Mouse did not reach " + goal)
+        health = re.findall(r"testMission: name=scout health=(\d+)", log)
+        if health != ["200", "200", "199", "169", "139"] or "testMission: missing=scout" not in log:
+            raise RuntimeError(f"Unexpected mouse health or death: {health}")
+        if ("DROID_PATROL_SOUND actor=jkxMouseDroid_" not in log or "state=backing" not in log
+                or log.count("state=spin") < 2 or log.count('"shockedUntil"') < 2
+                or "shockedUntil" in log.rsplit("SHOCK_ENDED", 1)[1].split("END_SHOCK", 1)[0]):
+            raise RuntimeError("Missing mouse patrol sound, pain reaction or restored shock deadline")
+        print("Mouse completed both authored goals; damage, shock restoration and death passed:", health)
+        return
     if args.gonk_contact:
         reserves = re.findall(r"^GONK_RESERVE (\d+)", log, re.M)
         health = re.search(r"testMission: name=scout health=(\d+)", log)
