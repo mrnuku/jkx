@@ -184,7 +184,7 @@ def main() -> None:
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     parser.add_argument("--recover-weapon", action="store_true", help="check a disarmed guard touching a freshly dropped rifle")
-    parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct"),
+    parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan"),
                         help="release an unarmed guard to seek a rifle, optionally letting a squadmate take it first")
     parser.add_argument("--advance-fight", action="store_true", help="check stationary capture fire with a friendly in the lane")
     parser.add_argument("--capture-goal", action="store_true", help="set a retail capture target and reload the actor")
@@ -350,6 +350,13 @@ def main() -> None:
             ])
     if args.seek_weapon:
         mesh = "use_aas unavailable_test_mesh" if args.seek_weapon == "direct" else ""
+        actor = "stormtrooper"
+        opponent = "kyle"
+        if args.seek_weapon == "jan":
+            actor = ("jan model jan_armed_model def_attach_e11 jan_e11_held action_rangedAttack 1 "
+                     "action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 "
+                     "def_attack_e11 projectile_e11_guard onlyTarget subject ignoreEnemies 0")
+            opponent = "subject"
         label = "kejim-seek-weapon"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
@@ -359,11 +366,15 @@ def main() -> None:
             "echo DISTANT_DROP", "listEntities *item_e11*", "echo NEAR_DROP",
             'spawn stormtrooper name nearby origin "476 -1796 -62" behavior bs_wait',
             "waitMsec 300", """script '$nearby.kill()'""", "waitMsec 250", "listEntities *item_e11*",
-            f'spawn stormtrooper name receiver origin "335 -1796 -62" behavior bs_wait {mesh}',
-            "waitMsec 300", "ai_debugActions receiver", "notarget", """script '$receiver.jkxSetActor("SET_WEAPON", 0)'""",
-            """script '$receiver.setNamedEnemy("kyle")'""", "waitMsec 4000", "testMission receiver",
-            "echo RELEASE_GUARD", """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""",
         ]
+        if args.seek_weapon == "jan":
+            commands.append('spawn stormtrooper name subject source_targetname subject origin "200 -1796 -62" behavior bs_wait health 5000')
+        commands.extend([
+            f'spawn {actor} name receiver origin "335 -1796 -62" behavior bs_wait {mesh}',
+            "waitMsec 300", "ai_debugActions receiver", "notarget", """script '$receiver.jkxSetActor("SET_WEAPON", 0)'""",
+            f"""script '$receiver.setNamedEnemy("{opponent}")'""", "waitMsec 4000", "testMission receiver",
+            "echo RELEASE_GUARD", """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""",
+        ])
         if args.seek_weapon == "taken":
             commands.extend([
                 "waitMsec 350", 'spawn stormtrooper name rival origin "480 -1796 -62" behavior bs_wait',
