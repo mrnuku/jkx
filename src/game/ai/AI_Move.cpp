@@ -1497,9 +1497,9 @@ bool idAI::UpdateCombatPoint( bool assigned ) {
 						  spawnArgs.GetInt( "script_enemy" ) == gameLocal.GetSpawnId( target ) &&
 						  spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' && !spawnArgs.GetBool( "weapon_none" );
 	if ( ( !nearest && !approach && !assigned ) || target == NULL || target->health <= 0 || target->IsHidden( ) ||
-		 aifl.dead || aifl.scripted || cinematic || gameLocal.inCinematic || leader != NULL || move.fl.disabled ||
-		 move.moveType == MOVETYPE_STATIC || combat.fl.ignoreEnemies || spawnArgs.GetBool( "no_enemy_chase" ) ||
-		 aas == NULL || gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 aifl.dead || aifl.scripted || cinematic || gameLocal.inCinematic || LeaderOwnsMovement( ) ||
+		 move.fl.disabled || move.moveType == MOVETYPE_STATIC || combat.fl.ignoreEnemies ||
+		 spawnArgs.GetBool( "no_enemy_chase" ) || aas == NULL || gameLocal.isMultiplayer || gameLocal.world == NULL ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		ReleaseCombatPoint( );
 		return false;

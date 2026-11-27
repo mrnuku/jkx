@@ -325,8 +325,7 @@ void jkxNPC::CommandSquad( jk2::squad_t &group ) {
 
 bool jkxNPC::CanAcceptSquadGoal( ) const {
 	return health > 0 && !aifl.scripted && !WaitingForOrder( ) && !ForcedMarch( ) && !cinematic &&
-		   ( !leader || ( team == AITEAM_MARINE && UsesDefaultBehavior( ) ) ) && !IsHoldingPosition( ) &&
-		   RangedChaseEnabled( );
+		   !LeaderOwnsMovement( ) && !IsHoldingPosition( ) && RangedChaseEnabled( );
 }
 
 void jkxNPC::StartLostEnemySearch( int enemyNode, bool traceGroup ) {

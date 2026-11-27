@@ -814,6 +814,10 @@ public:
 	virtual bool IsHoldingPosition( ) const {
 		return false;
 	}
+
+	virtual bool LeaderOwnsMovement( ) const {
+		return leader.GetEntity( ) != NULL;
+	}
 	float EnemyProximityRange( ) const;
 	void					UpdateEnemyPosition				( bool force = true );
 	void					UpdateEnemyVisibility			( void );

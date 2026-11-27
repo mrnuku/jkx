@@ -176,7 +176,8 @@ def main() -> None:
     parser.add_argument("--cover-fire", action="store_true", help="break sight after the shuttle guard has a firing solution")
     parser.add_argument("--officer", action="store_true", help="trace the first grey officer during the shuttle encounter")
     parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
-    parser.add_argument("--reservation", action="store_true", help="test two shuttle guards competing for one point")
+    parser.add_argument("--reservation", nargs="?", const="imperial", choices=("imperial", "allied"),
+                        help="test combat-point handoff after a squad member dies")
     parser.add_argument("--no-groups", action="store_true", help="disable and restore a shuttle guard's squad eligibility")
     parser.add_argument("--lost-enemy", nargs="?", const="own", choices=("own", "target"), help="observe a shuttle squad after three minutes without sight")
     parser.add_argument("--pain", action="store_true", help="hit a shuttle guard with the player's Bryar and inspect its posture timers")
@@ -326,12 +327,29 @@ def main() -> None:
             point = "q3_combat_point_1481"
             if point not in markers:
                 raise RuntimeError("Shuttle combat point missing from staged scene")
-            guards = ("q3_stormtrooper_349", "q3_stormtrooper_1476")
-            commands[1] = "ai_debugActions *"
             setup = [f"""script '${m}.setKey("combat_point", "0")'""" for m in markers if m != point]
-            start = commands.index("setviewpos 335 -1796 8 0")
-            commands[start:start] = setup
-            commands = commands[:commands.index("waitMsec 8000")] + ["waitMsec 1800"]
+            if args.reservation == "allied":
+                label = "kejim-allied-reservation"
+                config = profile / "jkx/configs" / (label + ".cfg")
+                guards = ("escort1", "escort2")
+                commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget",
+                            "killMonsters", "setviewpos 335 -1990 8 0", "ai_debugActions *", *setup,
+                            'spawn stormtrooper name opponent source_targetname opponent origin "476 -2170 -56" behavior bs_wait health 5000']
+                for guard, y in zip(guards, (-1796, -1870)):
+                    commands.append(f'spawn jan name {guard} origin "476 {y} -56" ignoreEnemies 0 onlyTarget opponent '
+                                    'cover_nearest 1 model jan_armed_model def_attach_e11 jan_e11_held '
+                                    'action_rangedAttack 1 action_rangedAttack_anim ranged_attack def_attack_e11 projectile_e11_guard')
+                for guard in guards:
+                    commands.extend([f"""script '${guard}.setNamedLeader("kyle")'""",
+                                     f"""script '${guard}.setNamedEnemy("opponent")'"""])
+                commands.append("waitMsec 2000")
+                commands.append(f"testMission {point}")
+            else:
+                guards = ("q3_stormtrooper_349", "q3_stormtrooper_1476")
+                commands[1] = "ai_debugActions *"
+                start = commands.index("setviewpos 335 -1796 8 0")
+                commands[start:start] = setup
+                commands = commands[:commands.index("waitMsec 8000")] + ["waitMsec 1800"]
             for actor in guards:
                 commands.append(f"testMission {actor}")
             commands.append("echo COVER_OWNER_DIES")
@@ -339,6 +357,12 @@ def main() -> None:
             for actor in guards:
                 commands.append(f"""script 'if (${actor}.getFloatKey("cp_point") > 0) ${actor}.kill()'""")
             commands.extend(["waitMsec 3200", *(f"testMission {actor}" for actor in guards), "echo COVER_END"])
+            if args.reservation == "allied":
+                for guard in guards:
+                    commands.append(f"""script 'if (${guard}.getFloatKey("cp_point") > 0) ${guard}.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""")
+                commands.append("waitMsec 800")
+                for guard in guards:
+                    commands.append(f"""script 'sys.println("FOLLOW_POINT {guard} " + ${guard}.getFloatKey("cp_point") + " " + (${guard}.getLeader() == $player1))'""")
     if args.generator or args.alarm_generator or args.disarm:
         label = "kejim-generator-disarm" if args.disarm else "kejim-generator-squad"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1236,6 +1260,21 @@ def main() -> None:
             raise RuntimeError("The original owner did not die")
         if not re.search(rf"testMissionAI: name={successor} .*?goal={point}\b", after):
             raise RuntimeError("The surviving guard did not adopt the released movement goal")
+        if args.reservation == "allied":
+            pose = rf"testMission: name={successor} health=[1-9]\d* .*?origin=\(([^)]+)\)"
+            start = re.search(pose, before)
+            finish = re.search(pose, after)
+            marker_pose = re.search(rf"testMission: name={point} [^\n]*?origin=\(([^)]+)\)", before)
+            if not start or not finish or not marker_pose:
+                raise RuntimeError("Missing allied successor or combat-point position")
+            positions = [tuple(map(float, sample[1].split())) for sample in (start, finish)]
+            destination = tuple(map(float, marker_pose[1].split()))
+            gained = math.dist(positions[0], destination) - math.dist(positions[1], destination)
+            if gained < 16:
+                raise RuntimeError(f"Ally closed only {gained:.1f} units on its reserved point")
+            if not re.search(rf"^FOLLOW_POINT {successor} 0 1$", log, re.M):
+                raise RuntimeError("The explicit follow order did not release cover and retain Kyle as leader")
+            print(f"{successor} closed {gained:.1f} units on the point after reassignment.")
         print(f"{owner} held {point} until death, then {successor} took it.")
         return
     if args.seek_weapon:

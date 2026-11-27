@@ -873,6 +873,11 @@ bool jkxNPC::IsHoldingPosition( ) const {
 	return !aifl.scripted && leader.GetEntity( ) == NULL && spawnArgs.GetBool( "hold_disable_enemy_proximity" );
 }
 
+bool jkxNPC::LeaderOwnsMovement( ) const {
+	return leader && !( team == AITEAM_MARINE && UsesDefaultBehavior( ) && enemy.ent && enemy.ent->health > 0 &&
+						!ForcedMarch( ) );
+}
+
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	// NPC_BSFollowLeader aims at an enemy only when the follower has a weapon.
 	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !cinematic && !gameLocal.inCinematic &&
