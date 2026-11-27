@@ -14,7 +14,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 class jkxNPC : public idAI {
 public:
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
-	bool ReadSightPose( idVec3 &eyes, idVec3 *forward );
+	bool ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull = true );
 	CLASS_PROTOTYPE( jkxNPC );
 	CLASS_STATES_PROTOTYPE( jkxNPC );
 	void Spawn( );

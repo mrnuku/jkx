@@ -1182,7 +1182,7 @@ static idEntity *TraceFollowLine( jkxNPC &actor, trace_t &trace, const idVec3 &s
 	return hit;
 }
 
-bool jkxNPC::ReadSightPose( idVec3 &eyes, idVec3 *forward ) {
+bool jkxNPC::ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull ) {
 	const idRenderModel *model = animator.ModelHandle( );
 	if ( model != sightModel ) {
 		sightModel			  = model;
@@ -1199,9 +1199,12 @@ bool jkxNPC::ReadSightPose( idVec3 &eyes, idVec3 *forward ) {
 		return false;
 	}
 	// CalcEntitySpot retains the animated height and centers an NPC's head on its hull.
-	const idVec3 up = -GetPhysics( )->GetGravityNormal( );
-	eyes			= GetPhysics( )->GetOrigin( );
-	eyes += up * ( ( origin + sightOffset * axis - eyes ) * up );
+	eyes = origin + sightOffset * axis;
+	if ( centerOnHull ) {
+		const idVec3 up	  = -GetPhysics( )->GetGravityNormal( );
+		const idVec3 feet = GetPhysics( )->GetOrigin( );
+		eyes			  = feet + up * ( ( eyes - feet ) * up );
+	}
 	if ( forward ) {
 		const idVec3   direction = sightForward * axis;
 		const idAngles angles	 = direction.ToAngles( );
@@ -1597,6 +1600,9 @@ void jkxNPC::Event_ViewTarget( const char *target ) {
 	idVec3	   point	= destination->GetPhysics( )->GetOrigin( );
 	if ( !skipping && destination->IsType( idActor::GetClassType( ) ) ) {
 		point = static_cast<idActor *>( destination )->GetEyePosition( );
+		if ( destination->IsType( jkxNPC::Type ) ) {
+			static_cast<jkxNPC *>( destination )->ReadSightPose( point, NULL, false );
+		}
 	}
 	idVec3 direction;
 	physicsObj.GetGravityAxis( ).ProjectVector( point - GetEyePosition( ), direction );
@@ -1605,10 +1611,12 @@ void jkxNPC::Event_ViewTarget( const char *target ) {
 	}
 	spawnArgs.Delete( "view_aim_point" );
 	if ( !skipping && direction.LengthSqr( ) > 0.0f ) {
-		const float pitch =
-			idMath::ClampFloat( lookMin.pitch, lookMax.pitch, -idMath::AngleNormalize180( direction.ToPitch( ) ) );
-		spawnArgs.SetFloat( "view_pitch", pitch );
+		Event_SetActor( "SET_DPITCH", direction.ToAngles( ).pitch );
 		spawnArgs.SetVector( "view_aim_point", point );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "VIEW_TARGET actor=%s target=%s skipping=%d direction=(%s) elevation=%.2f\n", GetName( ),
+						  target, int( skipping ), direction.ToString( 3 ), spawnArgs.GetFloat( "view_pitch" ) );
 	}
 	idThread::ReturnInt( 1 );
 }
@@ -1879,6 +1887,20 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		spawnArgs.SetFloat( "lock_yaw", idMath::AngleNormalize180( yaw ) );
 		spawnArgs.SetBool( "yaw_locked", true );
 		Turn( );
+	} else if ( idStr::Icmp( field, "SET_DPITCH" ) == 0 ) {
+		if ( !( value >= -360000.0f && value <= 360000.0f ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		float pitch = idMath::AngleNormalize180( value );
+		if ( pitch < -1.0f ) {
+			pitch = Max( pitch, 1.0f - spawnArgs.GetInt( "headPitchRangeUp", "45" ) );
+		} else if ( pitch > 1.0f ) {
+			pitch = Min( pitch, spawnArgs.GetInt( "headPitchRangeDown", "45" ) - 1.0f );
+		}
+		spawnArgs.Delete( "view_aim_point" );
+		// The SDK's focus elevation is positive up. Outcast's desired pitch is positive down.
+		spawnArgs.SetFloat( "view_pitch", -pitch );
 	} else if ( idStr::Icmp( field, "SET_DYAW" ) == 0 ) {
 		if ( !( value >= -360000.0f && value <= 360000.0f ) ) {
 			idThread::ReturnInt( 0 );
