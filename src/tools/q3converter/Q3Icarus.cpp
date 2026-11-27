@@ -1581,8 +1581,8 @@ static bool FormatTaggedOrigin( const icarusView_t &script, const icarusInstruct
 	return true;
 }
 
-static bool FormatLookTarget( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
-							  char ( &line )[ 384 ], bool taskBody ) {
+static bool FormatNamedTarget( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+							   char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL ) {
 		return false;
 	}
@@ -1591,6 +1591,8 @@ static bool FormatLookTarget( const icarusView_t &script, const icarusInstructio
 		event = "jkxViewTarget";
 	} else if ( AsciiEqual( field, "set_viewentity" ) ) {
 		event = "jkxSetViewEntity";
+	} else if ( AsciiEqual( field, "set_capture" ) ) {
+		event = "setCaptureGoal";
 	} else if ( AsciiEqual( field, "set_watchtarget" ) ) {
 		event = "jkxWatchTarget";
 	} else if ( AsciiEqual( field, "set_look_target" ) ) {
@@ -1600,6 +1602,11 @@ static bool FormatLookTarget( const icarusView_t &script, const icarusInstructio
 	if ( event == NULL || instruction.memberCount != 2 || !script.ReadMember( instruction, 1, target ) ||
 		 !ScriptText( target.Text( ) ) || target.Text( )[ 0 ] == '\0' ) {
 		return false;
+	}
+	if ( AsciiEqual( field, "set_capture" ) ) {
+		// Q3_SetCaptureGoal reports a missing target and then lets the sequence continue.
+		idStr::snPrintf( line, sizeof( line ), "\tsetActorCaptureGoal( owner, \"%s\" );\n", target.Text( ) );
+		return true;
 	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n", event, target.Text( ),
 					 taskBody ? " 0" : "" );
@@ -2628,7 +2635,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatCinematicHandProp( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatTaggedOrigin( script, instruction, fieldName, line, taskBody ) &&
-						!FormatLookTarget( script, instruction, fieldName, line, taskBody ) &&
+						!FormatNamedTarget( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCameraGroupSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLoopSound( script, instruction, fieldName, line, taskBody, sound, context ) &&
 						!FormatCinematicSkip( script, instruction, fieldName, line, taskBody ) &&
@@ -2864,6 +2871,14 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"
 					   "scriptEvent float jkxSetBrushFrame( float setMode, float value );\n"
 					   "scriptEvent float jkxSetBrushVisible( float value );\n#endif\n",
+					   result ) ) {
+		return false;
+	}
+	if ( !ScriptWrite( file,
+					   "#ifndef JKX_NATIVE_CAPTURE_GOAL\n#define JKX_NATIVE_CAPTURE_GOAL\n"
+					   "scriptEvent float setCaptureGoal( string target );\n"
+					   "float setActorCaptureGoal( entity actor, string target ) {\n"
+					   "\treturn actor.setCaptureGoal( target );\n}\n#endif\n",
 					   result ) ) {
 		return false;
 	}

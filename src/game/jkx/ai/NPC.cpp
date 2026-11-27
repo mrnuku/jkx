@@ -381,6 +381,7 @@ static const idEventDef AI_PlayBodyAnim( "playBodyAnim", "s", 'd' );
 static const idEventDef AI_LookTarget( "jkxLookTarget", "s", 'd' );
 static const idEventDef AI_SetNamedEnemy( "setNamedEnemy", "s", 'd' );
 static const idEventDef AI_ViewTarget( "jkxViewTarget", "s", 'd' );
+static const idEventDef AI_CaptureGoal( "setCaptureGoal", "s", 'd' );
 static const idEventDef AI_WatchTarget( "jkxWatchTarget", "s", 'd' );
 static const idEventDef AI_SetNamedLeader( "setNamedLeader", "s", 'd' );
 
@@ -400,6 +401,7 @@ EVENT( AI_LookTarget, jkxNPC::Event_LookTarget )
 EVENT( AI_SetNamedEnemy, jkxNPC::Event_SetNamedEnemy )
 EVENT( EV_SetUseScript, jkxNPC::Event_SetUseScript )
 EVENT( AI_ViewTarget, jkxNPC::Event_ViewTarget )
+EVENT( AI_CaptureGoal, jkxNPC::Event_CaptureGoal )
 EVENT( AI_WatchTarget, jkxNPC::Event_WatchTarget )
 EVENT( AI_SetNamedLeader, jkxNPC::Event_SetNamedLeader )
 EVENT( AI_PlayBodyAnim, jkxNPC::Event_PlayBodyAnim )
@@ -1077,6 +1079,25 @@ void jkxNPC::Event_LookTarget( const char *target ) {
 	idThread::ReturnInt( 1 );
 }
 
+void jkxNPC::Event_CaptureGoal( const char *target ) {
+	// Q3_SetCaptureGoal uses G_Find(targetname), which selects the first live slot.
+	// Converted navigation markers carry that same name in navgoal_name.
+	if ( *target ) {
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
+			idEntity *goal = gameLocal.entities[ i ];
+			if ( goal && ( !idStr::Icmp( target, goal->spawnArgs.GetString( "source_targetname" ) ) ||
+						   !idStr::Icmp( target, goal->spawnArgs.GetString( "navgoal_name" ) ) ) ) {
+				spawnArgs.SetInt( "captureGoal", gameLocal.GetSpawnId( goal ) );
+				spawnArgs.SetInt( "goalTime", gameLocal.time + 100000 );
+				idThread::ReturnInt( 1 );
+				return;
+			}
+		}
+	}
+	gameLocal.Warning( "Could not find capture goal '%s' for %s", target, GetName( ) );
+	idThread::ReturnInt( 0 );
+}
+
 void jkxNPC::Event_WatchTarget( const char *target ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
@@ -1242,8 +1263,14 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 		spawnArgs.Delete( "fleeGoal" );
 		spawnArgs.Delete( "fleeReverseYaw" );
 	}
-	if ( order == 11 && move.goalEntity ) {
-		spawnArgs.SetInt( "fleeGoalEntity", gameLocal.GetSpawnId( move.goalEntity ) );
+	if ( order == 11 ) {
+		idEntityPtr<idEntity> capture;
+		capture.SetSpawnId( spawnArgs.GetInt( "captureGoal" ) );
+		if ( move.goalEntity ) {
+			spawnArgs.SetInt( "fleeGoalEntity", gameLocal.GetSpawnId( move.goalEntity ) );
+		} else if ( capture.GetEntity( ) ) {
+			spawnArgs.SetInt( "fleeGoalEntity", gameLocal.GetSpawnId( capture.GetEntity( ) ) );
+		}
 	}
 	const bool waypointOrder = order == 9 || order == 10;
 	int		   home			 = -1;

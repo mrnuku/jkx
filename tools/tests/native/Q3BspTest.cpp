@@ -5767,11 +5767,11 @@ static void TestIcarusMouseEvents( ) {
 }
 
 static void TestIcarusViewTarget( ) {
-	unsigned char bytes[ 224 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
-	const char	 *fields[]	   = { "SET_VIEWTARGET", "SET_LOOK_TARGET", "SET_WATCHTARGET", "SET_WATCHTARGET" };
-	const char	 *targets[]	   = { "st_guard2", "st_guard2", "trip1", "NULL" };
+	unsigned char bytes[ 320 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *fields[] = { "SET_VIEWTARGET", "SET_LOOK_TARGET", "SET_CAPTURE", "SET_WATCHTARGET", "SET_WATCHTARGET" };
+	const char *targets[]	   = { "st_guard2", "st_guard2", "imp_go1", "trip1", "NULL" };
 	int			  offset	   = 8;
-	for ( int i = 0; i < 4; ++i ) {
+	for ( int i = 0; i < 5; ++i ) {
 		PutInt( bytes + offset, 26 );
 		PutInt( bytes + offset + 4, 2 );
 		offset += 9;
@@ -5788,12 +5788,14 @@ static void TestIcarusViewTarget( ) {
 	icarusTranslation_t translation;
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "view_target", &output, translation ) &&
-			   translation.instructions == 4,
+			   translation.instructions == 5,
 		   "ICARUS authored view and look target did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "scriptEvent float jkxViewTarget( string target );" ) != NULL &&
 			   strstr( script, "owner.jkxViewTarget( \"st_guard2\" )" ) != NULL &&
+			   strstr( script, "scriptEvent float setCaptureGoal( string target );" ) != NULL &&
+			   strstr( script, "setActorCaptureGoal( owner, \"imp_go1\" )" ) != NULL &&
 			   strstr( script, "owner.jkxLookTarget( \"st_guard2\" )" ) != NULL &&
 			   strstr( script, "scriptEvent float jkxWatchTarget( string target );" ) != NULL &&
 			   strstr( script, "owner.jkxWatchTarget( \"trip1\" )" ) != NULL &&

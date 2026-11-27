@@ -181,6 +181,7 @@ def main() -> None:
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
+    parser.add_argument("--capture-goal", action="store_true", help="set a retail capture target and reload the actor")
     parser.add_argument("--flee-order", action="store_true", help="exercise armed waypoint escape and reverse-course movement")
     parser.add_argument("--flee-waypoints", action="store_true", help="disarm a guard with clear waypoint exits and no combat points")
     parser.add_argument("--trapped", action="store_true", help="observe an unarmed officer when neither escape query has a route")
@@ -374,6 +375,17 @@ def main() -> None:
             "waitMsec 450", "echo AFTER_DEATH", "listEntities *item_e11*", "echo DROP_END",
             "openq4_testInput 0", "g_AIsurrender 0",
         ]
+    if args.capture_goal:
+        label = "kejim-capture-goal"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        actor = "q3_jan_347"
+        commands = ["devmap jk2/kejim_post", "god", "notarget", "waitMsec 8500",
+                    f"call CAPTURE_MARKER setActorCaptureGoal {actor} imp_go1",
+                    f"call CAPTURE_ENTITY setActorCaptureGoal {actor} office_back_door",
+                    "echo BEFORE_CAPTURE", f"listSpawnArgs {actor}",
+                    f"call CAPTURE_MISSING setActorCaptureGoal {actor} missing_capture_fixture",
+                    "saveGame CaptureGoalFixture", "waitMsec 400", "loadGame CaptureGoalFixture", "waitMsec 500",
+                    "echo AFTER_CAPTURE", f"listSpawnArgs {actor}"]
     if args.flee_order:
         label = "kejim-flee-order"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -624,6 +636,20 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.capture_goal:
+        if not all(marker in log for marker in ("CAPTURE_MARKER: 1", "CAPTURE_ENTITY: 1", "CAPTURE_MISSING: 0")):
+            raise RuntimeError("Capture target lookup failed")
+        before, separator, after = re.sub(r"\^[0-9]", "", log).partition("\nAFTER_CAPTURE")
+        if not separator or "could not restore saved state" in log:
+            raise RuntimeError("Did not restore the capture-goal save")
+        for field in ("captureGoal", "goalTime"):
+            pattern = rf'^"{field}"\s+"(\d+)"'
+            first = re.search(pattern, before.partition("\nBEFORE_CAPTURE")[2], re.M)
+            second = re.search(pattern, after, re.M)
+            if not first or not second or int(first[1]) <= 0 or first[1] != second[1]:
+                raise RuntimeError(f"Capture {field} did not survive a missing target and reload")
+            print(f"{field} before and after reload: {first[1]}")
+        return
     if args.waypoint_order:
         graph = (runtime / "jkx/maps/jk2/kejim_post.waypoints").read_bytes()
         links = []
