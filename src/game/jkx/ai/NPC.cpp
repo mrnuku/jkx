@@ -384,8 +384,21 @@ void jkxNPC::Think( ) {
 }
 
 void jkxNPC::ThinkNPC( ) {
-	if ( team == AITEAM_MARINE && ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !aifl.dead &&
-		 !cinematic && !gameLocal.inCinematic && !IsFrozenSolid( ) && ( thinkFlags & TH_THINK ) ) {
+	const bool canDecide = team == AITEAM_MARINE && !aifl.scripted && !aifl.dead && !cinematic &&
+						   !gameLocal.inCinematic && !IsFrozenSolid( ) && ( thinkFlags & TH_THINK );
+	if ( canDecide && !leader && !enemy.ent && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" ) &&
+		 !spawnArgs.GetBool( "temporaryStandGuard" ) && !spawnArgs.GetBool( "temporarySearch" ) ) {
+		// NPC_BSFollowLeader calls stand guard once. Its temporary state falls through
+		// NPC_BehaviorSet_Default on later ticks, until a script issues a new order.
+		spawnArgs.SetBool( "temporaryStandGuard", true );
+		if ( !combat.fl.ignoreEnemies && gameLocal.random.RandomFloat( ) < 0.5f ) {
+			idEntity *opponent = NearestVisibleEnemy( );
+			if ( opponent && SetEnemy( opponent ) ) {
+				spawnArgs.Delete( "temporaryStandGuard" );
+			}
+		}
+	}
+	if ( canDecide && ( FollowingLeader( ) || DefaultLeaderIdle( ) ) ) {
 		const idEntity *opponent = enemy.ent;
 		if ( opponent && ( opponent->health <= 0 || opponent->fl.notarget ) ) {
 			ClearEnemy( opponent->health <= 0 );
@@ -554,7 +567,10 @@ STATE( "Torso_Surrender", jkxNPC::State_Torso_Surrender )
 END_CLASS_STATES
 
 stateResult_t jkxNPC::State_DefaultCombat( const stateParms_t &parms ) {
-	if ( parms.stage && idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" ) && UpdateWeaponGoal( ) ) {
+	if ( parms.stage &&
+		 ( spawnArgs.GetBool( "temporaryStandGuard" ) ||
+		   idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" ) ) &&
+		 UpdateWeaponGoal( ) ) {
 		return SRESULT_WAIT;
 	}
 	return idAI::State_Combat( parms );
@@ -1010,13 +1026,18 @@ bool jkxNPC::ShouldCloseOnLeader( float distance, float followDistance ) const {
 }
 
 bool jkxNPC::FollowingLeader( ) const {
-	return leader && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" );
+	return leader && !spawnArgs.GetBool( "temporaryStandGuard" ) &&
+		   !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" );
+}
+
+bool jkxNPC::UsesDefaultBehavior( ) const {
+	return spawnArgs.GetBool( "temporaryStandGuard" ) ||
+		   !idStr::Icmp( spawnArgs.GetString( "behavior", "bs_default" ), "bs_default" );
 }
 
 bool jkxNPC::DefaultLeaderIdle( ) const {
 	return leader && !enemy.ent && !aifl.scripted && !spawnArgs.GetBool( "temporarySearch" ) &&
-		   ( move.goalEntity == leader || ( !move.goalEntity && !move.fl.moving ) ) &&
-		   !idStr::Icmp( spawnArgs.GetString( "behavior", "bs_default" ), "bs_default" );
+		   ( move.goalEntity == leader || ( !move.goalEntity && !move.fl.moving ) ) && UsesDefaultBehavior( );
 }
 
 int jkxNPC::FilterTactical( int availableTactical ) {
@@ -1466,6 +1487,7 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 	} else {
 		spawnArgs.Delete( "advanceFightPending" );
 	}
+	spawnArgs.Delete( "temporaryStandGuard" );
 	SetNoClipOrder( order == 5 );
 	spawnArgs.Set( "behavior", behaviorOrders[ order ] );
 	CancelEvents( &AI_CheckRemoval );

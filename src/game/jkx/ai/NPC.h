@@ -55,6 +55,7 @@ protected:
 	idEntity *LeaderOpponent( bool actorsOnly = false ) const;
 	idEntity *AlertOpponent( bool following );
 	bool FollowingLeader( ) const;
+	bool UsesDefaultBehavior( ) const;
 	bool DefaultLeaderIdle( ) const;
 	int FilterTactical( int availableTactical ) override;
 	bool CheckForEnemy( bool useFov, bool force ) override;

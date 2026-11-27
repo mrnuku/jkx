@@ -648,8 +648,7 @@ bool jkxNPC::CanAimInfantryWeapon( ) const {
 
 bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 	if ( action == &actionRangedAttack && team == AITEAM_MARINE && !aifl.scripted && !FollowingLeader( ) &&
-		 !spawnArgs.GetBool( "force_fire" ) && !spawnArgs.GetBool( "weapon_none" ) &&
-		 !idStr::Icmp( spawnArgs.GetString( "behavior", "bs_default" ), "bs_default" ) &&
+		 !spawnArgs.GetBool( "force_fire" ) && !spawnArgs.GetBool( "weapon_none" ) && UsesDefaultBehavior( ) &&
 		 ( jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BLASTER ||
 		   jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BRYAR_PISTOL ) &&
 		 enemy.ent && enemy.ent->IsType( idActor::Type ) ) {

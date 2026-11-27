@@ -713,6 +713,13 @@ def main() -> None:
             "setviewpos 500 -1796 8 180", "waitMsec 2500", "testMission escort",
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
             "waitMsec 4000", "testMission escort",
+            """script '$escort.setLeader($null_entity)'""", "waitMsec 500",
+            """script 'sys.println("GUARD_ORDER " + $escort.getKey("behavior") + " " + $escort.getFloatKey("temporaryStandGuard"))'""",
+            "setviewpos 150 -1796 8 0", "testMission escort", "waitMsec 1600", "testMission escort",
+            """script '$escort.setNamedLeader("kyle")'""", "waitMsec 4000", "testMission escort",
+            """script 'sys.println("REASSIGNED_GUARD " + $escort.getFloatKey("temporaryStandGuard"))'""",
+            """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""", "waitMsec 500",
+            """script 'sys.println("FOLLOW_ORDER " + $escort.getKey("behavior") + " " + $escort.getFloatKey("temporaryStandGuard"))'""",
         ]
     if args.search_reload:
         label = "kejim-search-reload"
@@ -1052,7 +1059,7 @@ def main() -> None:
         origins = [tuple(map(float, xyz.split())) for xyz in re.findall(
             r"testMission: name=escort health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
         player = re.search(r"testMission: name=player1 .*? origin=\(([^)]+)\)", log)
-        if len(origins) != 6 or not player:
+        if len(origins) != 9 or not player:
             raise RuntimeError(f"Missing actor or leader samples: {origins}")
         above = tuple(map(float, player[1].split()))
         if above[2] - origins[2][2] < 120 or math.dist(above[:2], origins[2][:2]) >= 48:
@@ -1061,6 +1068,10 @@ def main() -> None:
             raise RuntimeError(f"Expected approach followed by a stationary hold below Kyle: {origins}")
         if math.dist(origins[3], origins[4]) > 2 or math.dist(origins[4], origins[5]) < 100:
             raise RuntimeError(f"Expected Jan to wait until a new follow order: {origins[3:]}")
+        if ("GUARD_ORDER bs_follow_leader 1" not in log or "FOLLOW_ORDER bs_follow_leader 0" not in log
+                or "REASSIGNED_GUARD 1" not in log or math.dist(origins[6], origins[7]) > 2
+                or math.dist(origins[7], origins[8]) < 100):
+            raise RuntimeError(f"Follower did not guard after leader loss and clear the temporary state on reorder: {origins[6:]}")
         print(f"Jan resumed following for {math.dist(origins[4], origins[5]):.1f} units after the wait order.")
         print(f"Jan approached {math.dist(origins[0], origins[1]):.1f} units and held below Kyle.")
         return
