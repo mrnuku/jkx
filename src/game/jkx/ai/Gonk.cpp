@@ -9,7 +9,7 @@ static const int GONK_BATTERY_CAPACITY = 2500;
 
 
 CLASS_DECLARATION( jkxGroundDroid, jkxGonk )
-EVENT( EV_Activate, jkxGonk::Event_Charge )
+EVENT( EV_Activate, jkxGonk::Event_Use )
 END_CLASS
 
 void jkxGonk::Spawn( ) {
@@ -41,13 +41,41 @@ void jkxGonk::OnDeath( ) {
 	PostEventMS( &EV_Remove, Max( 1000, soundLength ) );
 }
 
-void jkxGonk::Event_Charge( idEntity *activator ) {
-	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player == NULL || activator != player || player->health <= 0 || health <= 0 ||
-		 spawnArgs.GetBool( "inactive" ) ) {
+void jkxGonk::Event_Use( idEntity *activator ) {
+	if ( health <= 0 || spawnArgs.GetBool( "inactive" ) ) {
 		return;
 	}
-	const int charge  = player->spawnArgs.GetInt( "battery_charge", "2500" );
+	idPlayer  *player	 = gameLocal.GetLocalPlayer( );
+	const bool playerUse = player && player == activator && player->health > 0;
+	if ( playerUse ) {
+		TransferCharge( *player );
+	}
+	const bool scripted = spawnArgs.GetString( "actor_use_function" )[ 0 ] != '\0';
+	if ( playerUse && gameLocal.time < spawnArgs.GetInt( "blockedSpeechDebounceTime" ) ) {
+		return;
+	}
+	if ( scripted ) {
+		Activate( activator );
+		return;
+	}
+	if ( !playerUse || enemy.ent || spawnArgs.GetBool( "no_response" ) ) {
+		return;
+	}
+	const int			  index	  = GetSoundEmitter( );
+	const idSoundEmitter *emitter = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+	if ( emitter && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
+		return;
+	}
+	if ( !gameLocal.random.RandomInt( 2 ) && !lookTarget && ( !focusEntity || focusTime <= gameLocal.time ) ) {
+		LookAtEntity( player, 1.0f + gameLocal.random.RandomInt( 2001 ) * 0.001f );
+	}
+	if ( StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL ) && DebugActions( ) ) {
+		gameLocal.Printf( "GONK_USE_RESPONSE actor=%s\n", GetName( ) );
+	}
+}
+
+void jkxGonk::TransferCharge( idPlayer &player ) {
+	const int charge  = player.spawnArgs.GetInt( "battery_charge", "2500" );
 	const int reserve = spawnArgs.GetInt( "battery_charge" );
 	if ( charge < 0 || charge > GONK_BATTERY_CAPACITY || reserve < 0 || reserve > GONK_BATTERY_CAPACITY ) {
 		gameLocal.Warning( "JKX: invalid equipment charge on Gonk '%s'", GetName( ) );
@@ -62,10 +90,10 @@ void jkxGonk::Event_Charge( idEntity *activator ) {
 		gameLocal.Warning( "JKX: missing Gonk charging cue on '%s'", GetName( ) );
 		return;
 	}
-	player->spawnArgs.SetInt( "battery_charge", charge + amount );
-	player->spawnArgs.SetInt( "battery_charge_until", gameLocal.time + 3000 );
+	player.spawnArgs.SetInt( "battery_charge", charge + amount );
+	player.spawnArgs.SetInt( "battery_charge_until", gameLocal.time + 3000 );
 	spawnArgs.SetInt( "battery_charge", reserve - amount );
-	player->StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
+	player.StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
 	gameLocal.Printf( "JKX_GONK_TRANSFER actor=%s amount=%d player=%d reserve=%d\n", GetName( ), amount,
 					  charge + amount, reserve - amount );
 }

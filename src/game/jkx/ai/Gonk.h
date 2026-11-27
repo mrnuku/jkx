@@ -12,5 +12,6 @@ protected:
 	void OnDeath( ) override;
 
 private:
-	void Event_Charge( idEntity *activator );
+	void Event_Use( idEntity *activator );
+	void TransferCharge( idPlayer &player );
 };

@@ -2013,6 +2013,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			}
 		} else if ( idStr::Icmp( field, "SET_NO_GROUPS" ) == 0 ) {
 			spawnArgs.SetBool( "no_groups", enabled );
+		} else if ( idStr::Icmp( field, "SET_NO_RESPONSE" ) == 0 ) {
+			spawnArgs.SetBool( "no_response", enabled );
 		} else if ( idStr::Icmp( field, "SET_LOOK_FOR_ENEMIES" ) == 0 ) {
 			spawnArgs.SetBool( "look_for_enemies", enabled );
 			combat.fl.aware = enabled;

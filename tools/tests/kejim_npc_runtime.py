@@ -1185,9 +1185,12 @@ def main() -> None:
                     'screenshot "screenshots/gonk-patrol.png"']
         for _ in range(80):
             commands.extend(["waitMsec 1000", "testMission " + actor])
+        commands += ["ai_debugActions " + actor, f"""script '${actor}.jkxSetActor("SET_NO_RESPONSE", 1)'"""]
         for charge in (2400, 0, 0):
             commands += [f"""script '$player1.setKey("battery_charge", "{charge}")'""",
                          f"""script '${actor}.activate($player1)'""", "wait 1"]
+        commands += ["echo GONK_ENABLE_RESPONSE", f"""script '${actor}.jkxSetActor("SET_NO_RESPONSE", 0)'""",
+                     f"""script '${actor}.activate($player1)'""", "wait 1", "echo GONK_END_USE"]
         commands.extend([f"damage {actor} 1", "waitMsec 80", "testMission " + actor,
                          f"damage {actor} 1 demp2_damage", "waitMsec 80", "testMission " + actor,
                          f"damage {actor} 1 demp2_pulse_damage", "waitMsec 80", "testMission " + actor,
@@ -1280,6 +1283,10 @@ void startRaisedJump() {
         print("Gonk patrol:", route)
         if route[:4] != ["q3_navgoal_131", "q3_navgoal_1472", "q3_navgoal_865", "q3_navgoal_131"]:
             raise RuntimeError("Incomplete three-stop patrol")
+        silent, audible = log.split("GONK_ENABLE_RESPONSE", 1)
+        cue = f"GONK_USE_RESPONSE actor={actor}"
+        if cue in silent or audible.split("GONK_END_USE")[0].count(cue) != 1:
+            raise RuntimeError("Gonk use chatter did not follow the response flag after exhausting its battery")
         transfers = re.findall(r"JKX_GONK_TRANSFER .*?amount=(\d+) player=(\d+) reserve=(\d+)", log)
         if transfers != [("100", "2500", "1775"), ("1775", "1775", "0")]:
             raise RuntimeError(f"Unexpected medium-skill battery transfers: {transfers}")
