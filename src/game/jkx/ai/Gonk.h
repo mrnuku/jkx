@@ -1,8 +1,8 @@
 #pragma once
 
-#include "NPC.h"
+#include "GroundDroid.h"
 
-class jkxGonk : public jkxNPC {
+class jkxGonk : public jkxGroundDroid {
 public:
 	CLASS_PROTOTYPE( jkxGonk );
 
