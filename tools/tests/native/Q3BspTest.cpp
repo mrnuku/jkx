@@ -1419,6 +1419,13 @@ static void TestBaseCoolantHurt( ) {
 	postTurret.ceilingTurretRadius = 512;
 	postTurret.emplacedYaw		   = 45;
 	postTurret.excludedSkills	   = 1;
+	postTurret.turretDamage		   = 9;
+	postTurret.turretHealth		   = 120;
+	postTurret.turretSplashDamage  = 15;
+	postTurret.turretSplashRadius  = 40;
+	postTurret.wait				   = 350;
+	memcpy( postTurret.relayTarget, "on_destroy", sizeof( "on_destroy" ) );
+	memcpy( postTurret.counterTarget2, "on_acquire", sizeof( "on_acquire" ) );
 	memcpy( postTurret.targetName, "sec3_turrets", sizeof( "sec3_turrets" ) );
 	mapScriptRunner_t &postLens = turrets[ 6 ];
 	postLens.sourceEntity		= 167;
@@ -1431,6 +1438,10 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, turretOutput, settings, report ), "Base ceiling turret map export failed" );
 	turretOutput.bytes.Append( 0 );
 	const char *turretMap = reinterpret_cast<const char *>( turretOutput.bytes.Ptr( ) );
+	Check( strstr( turretMap, "\"turret_wait_ms\" \"350\"\n\"health\" \"120\"\n\"turret_damage\" \"9\"\n"
+							  "\"splashDamage\" \"15\"\n\"splashRadius\" \"40\"\n\"source_target\" \"on_destroy\"\n"
+							  "\"source_target2\" \"on_acquire\"" ) != NULL,
+		   "Lost ceiling turret mapper overrides" );
 	Check( strstr( turretMap, "\"classname\" \"ceiling_turret\"\n\"name\" \"q3_ceiling_turret_1514\"" ) != NULL &&
 			   strstr( turretMap,
 					   "\"source_targetname\" \"danger_turret_2\"\n\"turret_start_off\" \"1\"\n\"angle\" \"90\"" ) !=

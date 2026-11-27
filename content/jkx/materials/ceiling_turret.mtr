@@ -1,0 +1,178 @@
+// Outcast turret/explode and spark_exp_nosnd shader inputs.
+jk2/turret/cloud2
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map textures/jk2/turret_impact/exp02_2.jpg
+		clamp
+		vertexColor
+	}
+}
+
+jk2/turret/cloud3
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map textures/jk2/turret_impact/exp02_3.jpg
+		clamp
+		vertexColor
+	}
+}
+
+jk2/turret/smoke
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend blend
+		map textures/jk2/turret_impact/alpha_smoke2.tga
+		clamp
+		vertexColor
+	}
+}
+
+jk2/turret/spark2
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map textures/jk2/turret_impact/spark2.jpg
+		clamp
+		vertexColor
+	}
+}
+
+jk2/turret/scorch
+{
+	translucent
+	noShadows
+	twoSided
+	polygonOffset
+	decalInfo 30 2 ( 1 1 1 1 ) ( 1 1 1 0 )
+	{
+		blend blend
+		map textures/jk2/turret_impact/burnmark1.tga
+		clamp
+		vertexColor
+	}
+}
+
+jk2/turret/rocket
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		if ( ( time - parm4 ) * 9 >= 0 ) && ( ( time - parm4 ) * 9 < 1 )
+		rgb 1 - ( time - parm4 ) * 9
+		blend add
+		map textures/jk2/turret_impact/rocket_1.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 0 ) && ( ( time - parm4 ) * 9 < 1 )
+		rgb ( time - parm4 ) * 9 - 0
+		blend add
+		map textures/jk2/turret_impact/rocket_2.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 1 ) && ( ( time - parm4 ) * 9 < 2 )
+		rgb 2 - ( time - parm4 ) * 9
+		blend add
+		map textures/jk2/turret_impact/rocket_2.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 1 ) && ( ( time - parm4 ) * 9 < 2 )
+		rgb ( time - parm4 ) * 9 - 1
+		blend add
+		map textures/jk2/turret_impact/rocket_3.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 2 ) && ( ( time - parm4 ) * 9 < 3 )
+		rgb 3 - ( time - parm4 ) * 9
+		blend add
+		map textures/jk2/turret_impact/rocket_3.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 2 ) && ( ( time - parm4 ) * 9 < 3 )
+		rgb ( time - parm4 ) * 9 - 2
+		blend add
+		map textures/jk2/turret_impact/rocket_4.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 3 ) && ( ( time - parm4 ) * 9 < 4 )
+		rgb 4 - ( time - parm4 ) * 9
+		blend add
+		map textures/jk2/turret_impact/rocket_4.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 3 ) && ( ( time - parm4 ) * 9 < 4 )
+		rgb ( time - parm4 ) * 9 - 3
+		blend add
+		map textures/jk2/turret_impact/rocket_5.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 4 ) && ( ( time - parm4 ) * 9 < 5 )
+		rgb 5 - ( time - parm4 ) * 9
+		blend add
+		map textures/jk2/turret_impact/rocket_5.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 4 ) && ( ( time - parm4 ) * 9 < 5 )
+		rgb ( time - parm4 ) * 9 - 4
+		blend add
+		map textures/jk2/turret_impact/rocket_6.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 5 ) && ( ( time - parm4 ) * 9 < 6 )
+		rgb 6 - ( time - parm4 ) * 9
+		blend add
+		map textures/jk2/turret_impact/rocket_6.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 5 ) && ( ( time - parm4 ) * 9 < 6 )
+		rgb ( time - parm4 ) * 9 - 5
+		blend add
+		map textures/jk2/turret_impact/rocket_7.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 9 >= 6 ) && ( ( time - parm4 ) * 9 < 7 )
+		rgb 7 - ( time - parm4 ) * 9
+		blend add
+		map textures/jk2/turret_impact/rocket_7.jpg
+		clamp
+		vertexColor
+	}
+}
