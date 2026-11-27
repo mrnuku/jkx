@@ -396,12 +396,67 @@ EVENT( AI_HoldUpperAnim, jkxNPC::Event_HoldUpperAnim )
 EVENT( AI_NavGoalStatus, jkxNPC::Event_NavGoalStatus )
 END_CLASS
 
+bool jkxNPC::Surrender( ) {
+	if ( aifl.action || !physicsObj.HasGroundContacts( ) || !GetAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START" ) ||
+		 jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+		return false;
+	}
+	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
+		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		// TossClientItems leaves the Imperial blaster pistol without a pickup.
+		if ( weapon != jk2::weapon_t::WP_BRYAR_PISTOL && weapon != jk2::weapon_t::WP_NONE ) {
+			const char *name = jkxWeaponFire::DefinitionName( weapon );
+			const idStr item = weapon == jk2::weapon_t::WP_BLASTER		? "item_e11"
+							   : weapon == jk2::weapon_t::WP_DEMP2		? "item_demp2"
+							   : weapon == jk2::weapon_t::WP_STUN_BATON ? "item_baton"
+																		: va( "%s_pickup", name );
+			idDict		args;
+			args.Set( "classname", item );
+			args.SetVector( "origin", physicsObj.GetAbsBounds( ).GetCenter( ) );
+			args.SetBool( "dropped", true );
+			idEntity *drop = NULL;
+			if ( !gameLocal.SpawnEntityDef( args, &drop ) || !drop ) {
+				return false;
+			}
+		}
+		Disarm( );
+		spawnArgs.Delete( "e11_drop" );
+		spawnArgs.Delete( "def_dropsItemE11" );
+	}
+	if ( spawnArgs.GetInt( "surrenderTime" ) < gameLocal.time - 5000 ) {
+		PlayCombatVoice( "pushed" );
+	}
+	StopMove( MOVE_STATUS_DONE );
+	spawnArgs.SetInt( "surrenderTime", gameLocal.time + 1000 );
+	if ( !torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_Surrender" ) ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Surrender", 0 );
+	}
+	TurnToward( enemy.lastKnownPosition );
+	return true;
+}
+
+// NPC_Surrender holds the last torso frame for the rest of its one-second timer.
+stateResult_t jkxNPC::State_Torso_Surrender( const stateParms_t &parms ) {
+	if ( !parms.stage ) {
+		const int clip = GetAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START" );
+		torsoAnim.PlayAnim( clip );
+		return SRESULT_STAGE( 1 );
+	}
+	if ( gameLocal.time < spawnArgs.GetInt( "surrenderTime" ) && enemy.ent && health > 0 && !aifl.scripted &&
+		 spawnArgs.GetBool( "weapon_none" ) ) {
+		return SRESULT_WAIT;
+	}
+	SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+	return SRESULT_DONE_WAIT;
+}
+
 CLASS_STATES_DECLARATION( jkxNPC )
 STATE( "GuardPose", jkxNPC::State_HeldPose )
 STATE( "JumpAnim", jkxNPC::State_HeldPose )
 STATE( "Legs_MarchHold", jkxNPC::State_Legs_MarchHold )
 STATE( "Torso_ForcedMarch", jkxNPC::State_Torso_ForcedMarch )
 STATE( "State_WaitOrder", jkxNPC::State_WaitOrder )
+STATE( "Torso_Surrender", jkxNPC::State_Torso_Surrender )
 END_CLASS_STATES
 
 stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {

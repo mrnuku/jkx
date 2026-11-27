@@ -25,9 +25,7 @@ private:
 	stateResult_t State_PatrolTorso( const stateParms_t &parms );
 	stateResult_t State_PatrolLegs( const stateParms_t &parms );
 	bool OfficerPatrolPose( ) const;
-	stateResult_t State_Torso_Surrender( const stateParms_t &parms );
 	bool CheckSurrender( );
-	bool Surrender( );
 	void UpdateInvestigation( );
 	void UpdatePatrolLook( );
 	bool CanLookAround( ) const;
