@@ -1189,6 +1189,8 @@ def main() -> None:
             commands += [f"""script '$player1.setKey("battery_charge", "{charge}")'""",
                          f"""script '${actor}.activate($player1)'""", "wait 1"]
         commands.extend([f"damage {actor} 1", "waitMsec 80", "testMission " + actor,
+                         f"damage {actor} 1 demp2_damage", "waitMsec 80", "testMission " + actor,
+                         f"damage {actor} 1 demp2_pulse_damage", "waitMsec 80", "testMission " + actor,
                          f"damage {actor} 10000", "waitMsec 5000", "testMission " + actor])
         commands.extend(['spawn gonk name scout origin "2750 -1120 -640"', "waitMsec 500"])
         for order in ("bs_default", "bs_patrol", "bs_stand_guard"):
@@ -1263,6 +1265,9 @@ void startRaisedJump() {
         route = [g for i, g in enumerate(route) if i == 0 or route[i - 1] != g]
         if not re.search(r"testMission: name=" + actor + r" health=99 ", log) or f"testMission: missing={actor}" not in log:
             raise RuntimeError("Missing Gonk damage or death")
+        health = [int(value) for value in re.findall(r"testMission: name=" + actor + r" health=(\d+)", log)]
+        if health[-3:] != [99, 69, 39]:
+            raise RuntimeError(f"Ordinary hit and both DEMP2 hits left unexpected health: {health[-3:]}")
         phases = re.findall(r"^GONK_BEGIN_(bs_\w+)_(0|1)[ \t]*$(.*?)^GONK_END[ \t]*$", log, re.M | re.S)
         if len(phases) != 6:
             raise RuntimeError(f"Expected six goal-free decisions, found {len(phases)}")

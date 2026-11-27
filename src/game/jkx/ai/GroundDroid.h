@@ -5,6 +5,8 @@
 class jkxGroundDroid : public jkxNPC {
 public:
 	CLASS_PROTOTYPE( jkxGroundDroid );
+	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDefName,
+				 float damageScale, int location ) override;
 
 protected:
 	bool CheckActions( ) override;
