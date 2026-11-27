@@ -126,15 +126,7 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 		return jkxNPC::CheckAction_RangedAttack( action, animNum );
 	}
 	idEntity *target = GetEnemy( );
-	if ( target == NULL || target->health <= 0 || spawnArgs.GetBool( "weapon_none" ) ||
-		 spawnArgs.GetBool( "no_ranged_fire" ) || target->spawnArgs.GetBool( "no_npc_shots" ) ||
-		 gameLocal.time < spawnArgs.GetInt( "attackDelay" ) ) {
-		return false;
-	}
-	idVec3		direction = enemy.lastKnownPosition - physicsObj.GetOrigin( );
-	const float distance  = direction.Normalize( );
-	const float dot		  = direction * viewAxis[ 0 ];
-	if ( !jk2::InTrooperFiringCone( distance * distance, dot ) ) {
+	if ( !CanAimInfantryWeapon( ) ) {
 		return false;
 	}
 	idVec3		muzzle;
