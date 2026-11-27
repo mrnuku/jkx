@@ -163,6 +163,11 @@ struct mapScriptRunner_t {
 	bool  emplacedGun;
 	bool				 ceilingTurret;
 	float				 ceilingTurretRadius;
+	float				  turretHealth;
+	float				  turretDamage;
+	float				  turretSplashDamage;
+	float				  turretSplashRadius;
+	bool				  turretPlayerTeam;
 	bool				 ceilingTurretNeutral;
 	bool				  ceilingTurretInverted;
 	float emplacedYaw;

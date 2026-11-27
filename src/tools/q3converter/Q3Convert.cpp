@@ -3480,7 +3480,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 count > ( emplaced || floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 ||
 			 count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
 			 runner.delay > ( electricalBeam ? 60000 : ( fuelPulse != NULL ? fuelPulse->delay : 600 ) ) ||
-			 runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > 600 ) {
+			 runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > ( ceilingTurret ? 60000 : 600 ) ) {
 			common->Warning( "jkxQ3Convert: deferred %s entity %d with invalid source fields",
 							 relay ? "relay" : "runner", index );
 			if ( relay ) {
@@ -3774,12 +3774,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			float				  radius		 = 0;
 			const bool			  supported =
 				( sourceFlags & ~( turretStartOff | turretUpsideDown | turretNotEasy ) ) == 0 && count == 1 &&
-				runner.wait == 0 && runner.delay == 0 && runner.scriptTargetName[ 0 ] == '\0' &&
-				callback[ 0 ] == '\0' && hasRunnerOrigin && entities.Find( index, "target" ) == NULL &&
-				entities.Find( index, "target2" ) == NULL &&
-				( team == NULL || neutralTurret || entities.Equal( *team, "enemy" ) ) &&
-				entities.Find( index, "dmg" ) == NULL && entities.Find( index, "health" ) == NULL &&
-				entities.Find( index, "splashDamage" ) == NULL && entities.Find( index, "splashRadius" ) == NULL &&
+				runner.delay == 0 && runner.scriptTargetName[ 0 ] == '\0' && callback[ 0 ] == '\0' && hasRunnerOrigin &&
+				RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) &&
+				RunnerText( entities, index, "target2", runner.counterTarget2, sizeof( runner.counterTarget2 ) ) &&
+				( team == NULL || neutralTurret || entities.Equal( *team, "enemy" ) ||
+				  entities.Equal( *team, "player" ) ) &&
+				entities.Scalar( index, "dmg", runner.turretDamage, found ) &&
+				entities.Scalar( index, "health", runner.turretHealth, found ) &&
+				entities.Scalar( index, "splashDamage", runner.turretSplashDamage, found ) &&
+				entities.Scalar( index, "splashRadius", runner.turretSplashRadius, found ) &&
 				entities.Scalar( index, "angle", runner.emplacedYaw, found ) && runner.emplacedYaw >= 0 &&
 				runner.emplacedYaw <= 360 && entities.Scalar( index, "radius", radius, found ) && radius >= 0;
 			if ( !supported || fileSystem->ReadFile( "def/base_ceiling_turret.def", NULL ) <= 0 ) {
@@ -3790,6 +3793,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.ceilingTurret = true;
 			runner.ceilingTurretRadius	= radius > 0 ? radius : 512;
 			runner.ceilingTurretNeutral = neutralTurret;
+			runner.turretPlayerTeam		 = team != NULL && entities.Equal( *team, "player" );
 			runner.ceilingTurretInverted = ( sourceFlags & turretUpsideDown ) != 0;
 			if ( runner.ceilingTurretInverted ) {
 				runner.origin[ 2 ] -= 22.0f;
@@ -13475,7 +13479,39 @@ static void ExportJK2ShuttleGuards( const char *base, bool definitionOnly ) {
 
 static void ExportJK2TurretEffects( const char *base );
 
-static void ExportJK2BaseCeilingTurret( const char *base ) {
+static idStr CeilingTurretDefinition( const skeletalAttachment_t &muzzle ) {
+	idStr		 definition = "model base_ceiling_turret_model\n{\nmesh models/jk2/base_ceiling_turret.md5mesh\n"
+							  "anim idle models/jk2/base_ceiling_turret_idle.md5anim\n}\n"
+							  "entityDef ceiling_turret\n{\n\"spawnclass\" \"jkxCeilingTurret\"\n"
+							  "\"model\" \"base_ceiling_turret_model\"\n\"mins\" \"-10 -10 -30\"\n\"maxs\" \"10 10 0\"\n"
+							  "\"def_projectile\" \"ceiling_turret_projectile\"\n\"health\" \"100\"\n"
+							  "\"turret_damaged_model\" \"models/jk2/base_ceiling_turret_damage.lwo\"\n"
+							  "\"snd_startup\" \"ceiling_turret_startup\"\n\"snd_shutdown\" \"ceiling_turret_shutdown\"\n"
+							  "\"snd_ping\" \"ceiling_turret_ping\"\n\"snd_move\" \"ceiling_turret_move\"\n"
+							  "\"def_turret_splash\" \"ceiling_turret_splash\"\n";
+	const idVec3 forward	= -muzzle.angles.ToMat3( )[ 0 ];
+	char		 tag[ 512 ];
+	idStr::snPrintf( tag, sizeof( tag ),
+					 "\"turret_muzzle_joint\" \"%s\"\n\"turret_muzzle_offset\" \"%.9g %.9g "
+					 "%.9g\"\n\"turret_muzzle_direction\" \"%s\"\n}\n",
+					 muzzle.joint.c_str( ), muzzle.offset.x, muzzle.offset.y, muzzle.offset.z, forward.ToString( 9 ) );
+	definition += tag;
+	definition += "entityDef ceiling_turret_projectile\n{\n\"inherit\" "
+				  "\"ceiling_retail_projectile\"\n\"shield_reflectable\" \"1\"\n"
+				  "\"def_damage\" \"ceiling_turret_damage\"\n\"velocity\" \"1100 0 0\"\n"
+				  "\"mins\" \"-1.5 -1.5 -1.5\"\n\"maxs\" \"1.5 1.5 1.5\"\n"
+				  "\"fuse\" \"10\"\n\"detonate_on_fuse\" \"0\"\n\"clipmask_rendermodel\" \"0\"\n\"impact_gib\" "
+				  "\"0\"\n\"push\" \"0\"\n}\n"
+				  "entityDef ceiling_turret_damage\n{\n\"inherit\" \"damage_blaster\"\n"
+				  "\"damage\" \"5\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" "
+				  "\"1\"\n\"scaleEntityDamage\" \"1\"\n\"filter_heavy\" \"1\"\n}\n"
+				  "entityDef ceiling_turret_splash\n{\n\"damage\" \"10\"\n\"radius\" \"25\"\n"
+				  "\"push\" \"0\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n"
+				  "\"noDynamicProtection\" \"1\"\n\"scaleEntityDamage\" \"1\"\n}\n";
+	return definition;
+}
+
+static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) {
 	if ( fileSystem->ReadFile( "def/turret_effects.def", NULL ) <= 0 ) {
 		ExportJK2TurretEffects( base );
 		if ( fileSystem->ReadFile( "def/turret_effects.def", NULL ) <= 0 ) {
@@ -13488,6 +13524,30 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 	const char *const damaged	 = "base_ceiling_turret_damage";
 	const char *const glowShader = "models/map_objects/imp_mine/turret_cannon_base";
 	const idStr		  descriptor = "def/base_ceiling_turret.def";
+	if ( definitionOnly ) {
+		assetSet_t			 assets;
+		assetReference_t	 reference;
+		idList<byte>		 meshBytes;
+		idList<byte>		 skeletonBytes;
+		glmView_t			 meshView;
+		glaView_t			 skeletonView;
+		skeletalAttachment_t muzzle = { };
+		muzzle.tagName				= "*flash03";
+		if ( !OpenSources( base, assets ) || !assets.Find( mesh, reference ) ||
+			 !assets.Read( reference, meshBytes, 32u * 1024u * 1024u ) || !assets.Find( skeleton, reference ) ||
+			 !assets.Read( reference, skeletonBytes, 32u * 1024u * 1024u ) ||
+			 !skeletonView.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ) ) ||
+			 !meshView.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeletonView ) ||
+			 !ReadSkeletalAttachment( meshView, skeletonView, muzzle ) ) {
+			common->Warning( "jkxQ3Convert: could not resolve ceiling turret muzzle" );
+			return;
+		}
+		const idStr definition = CeilingTurretDefinition( muzzle );
+		if ( PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+			common->Printf( "jkxQ3Convert: refreshed ceiling turret definition\n" );
+		}
+		return;
+	}
 	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 ceiling turret bundle already exists" );
 		return;
@@ -13527,31 +13587,7 @@ static void ExportJK2BaseCeilingTurret( const char *base ) {
 		}
 	}
 	if ( success ) {
-		idStr definition = "model base_ceiling_turret_model\n{\nmesh models/jk2/base_ceiling_turret.md5mesh\n"
-						   "anim idle models/jk2/base_ceiling_turret_idle.md5anim\n}\n"
-						   "entityDef ceiling_turret\n{\n\"spawnclass\" \"jkxCeilingTurret\"\n"
-						   "\"model\" \"base_ceiling_turret_model\"\n\"mins\" \"-10 -10 -30\"\n\"maxs\" \"10 10 0\"\n"
-						   "\"def_projectile\" \"ceiling_turret_projectile\"\n\"health\" \"100\"\n"
-						   "\"turret_damaged_model\" \"models/jk2/base_ceiling_turret_damage.lwo\"\n"
-						   "\"snd_startup\" \"ceiling_turret_startup\"\n\"snd_shutdown\" \"ceiling_turret_shutdown\"\n"
-						   "\"snd_ping\" \"ceiling_turret_ping\"\n\"snd_move\" \"ceiling_turret_move\"\n"
-						   "\"def_turret_splash\" \"ceiling_turret_splash\"\n";
-		char tag[ 512 ];
-		idStr::snPrintf( tag, sizeof( tag ),
-						 "\"turret_muzzle_joint\" \"%s\"\n\"turret_muzzle_offset\" \"%.9g %.9g %.9g\"\n}\n",
-						 muzzle.joint.c_str( ), muzzle.offset.x, muzzle.offset.y, muzzle.offset.z );
-		definition += tag;
-		definition += "entityDef ceiling_turret_projectile\n{\n\"inherit\" "
-					  "\"ceiling_retail_projectile\"\n\"shield_reflectable\" \"1\"\n"
-					  "\"def_damage\" \"ceiling_turret_damage\"\n\"velocity\" \"1100 0 0\"\n"
-					  "\"mins\" \"-1.5 -1.5 -1.5\"\n\"maxs\" \"1.5 1.5 1.5\"\n"
-					  "\"clipmask_rendermodel\" \"0\"\n\"impact_gib\" \"0\"\n\"push\" \"0\"\n}\n"
-					  "entityDef ceiling_turret_damage\n{\n\"inherit\" \"damage_blaster\"\n"
-					  "\"damage\" \"5\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" "
-					  "\"1\"\n\"filter_heavy\" \"1\"\n}\n"
-					  "entityDef ceiling_turret_splash\n{\n\"damage\" \"10\"\n\"radius\" \"25\"\n"
-					  "\"push\" \"0\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n"
-					  "\"noDynamicProtection\" \"1\"\n}\n";
+		const idStr definition = CeilingTurretDefinition( muzzle );
 		const char *soundShader =
 			"ceiling_turret_startup\n{\nsound/jk2/ceiling_turret_startup.wav\n}\n"
 			"ceiling_turret_shutdown\n{\nsound/jk2/ceiling_turret_shutdown.wav\n}\n"
@@ -15264,20 +15300,18 @@ static void ExportJK2SecurityCameras( const char *base ) {
 }
 
 // Unmodified retail images used by the native env/med_explode effect.
-static void ExportJK2MediumExplosion( const char *base ) {
+template<int N>
+static void ExportEffectImages( const char *base, const char *directory, const char *const ( &members )[ N ] ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
-	const char *const	  members[] = { "gfx/exp/exp1_1.jpg", "gfx/exp/exp1_2.jpg", "gfx/exp/exp1_3.jpg",
-										"gfx/exp/exp1_4.jpg", "gfx/exp/exp1_5.jpg", "gfx/exp/exp1_6.jpg",
-										"gfx/exp/exp1_7.jpg", "gfx/misc/steam.jpg", "gfx/misc/spark.jpg" };
-	idList<unsigned char> images[ 9 ];
-	idStr				  paths[ 9 ];
-	for ( int i = 0; i < 9; ++i ) {
+	idList<unsigned char> images[ N ];
+	idStr				  paths[ N ];
+	for ( int i = 0; i < N; ++i ) {
 		idStr name = members[ i ];
 		name.StripPath( );
-		paths[ i ] = "textures/jk2/med_explode/" + name;
+		paths[ i ] = idStr( directory ) + name;
 		assetReference_t source;
 		if ( fileSystem->ReadFile( paths[ i ], NULL ) >= 0 || !assets.Find( members[ i ], source ) ||
 			 !assets.Read( source, images[ i ], 1024u * 1024u ) ) {
@@ -15285,16 +15319,31 @@ static void ExportJK2MediumExplosion( const char *base ) {
 			return;
 		}
 	}
-	for ( int i = 0; i < 9; ++i ) {
+	for ( int i = 0; i < N; ++i ) {
 		if ( !PublishGeneratedFile( paths[ i ], images[ i ].Ptr( ), images[ i ].Num( ) ) ) {
 			for ( int written = 0; written < i; ++written ) {
 				fileSystem->RemoveFileChecked( paths[ written ] );
 			}
-			common->Warning( "jkxQ3Convert: cannot publish medium explosion images" );
+			common->Warning( "jkxQ3Convert: cannot publish %s", directory );
 			return;
 		}
 	}
-	common->Printf( "jkxQ3Convert: exported env/med_explode images\n" );
+	common->Printf( "jkxQ3Convert: exported %s images\n", directory );
+}
+
+static void ExportJK2MediumExplosion( const char *base ) {
+	const char *const members[] = { "gfx/exp/exp1_1.jpg", "gfx/exp/exp1_2.jpg", "gfx/exp/exp1_3.jpg",
+									"gfx/exp/exp1_4.jpg", "gfx/exp/exp1_5.jpg", "gfx/exp/exp1_6.jpg",
+									"gfx/exp/exp1_7.jpg", "gfx/misc/steam.jpg", "gfx/misc/spark.jpg" };
+	ExportEffectImages( base, "textures/jk2/med_explode/", members );
+}
+
+static void ExportJK2TurretImpactImages( const char *base ) {
+	static const char *const members[] = {
+		"gfx/damage/burnmark1.tga", "gfx/effects/alpha_smoke2.tga", "gfx/misc/exp02_2.jpg", "gfx/misc/exp02_3.jpg",
+		"gfx/misc/spark2.jpg",		"gfx/exp/rocket_1.jpg",			"gfx/exp/rocket_2.jpg", "gfx/exp/rocket_3.jpg",
+		"gfx/exp/rocket_4.jpg",		"gfx/exp/rocket_5.jpg",			"gfx/exp/rocket_6.jpg", "gfx/exp/rocket_7.jpg" };
+	ExportEffectImages( base, "textures/jk2/turret_impact/", members );
 }
 
 static void ExportJK2Gonk( const char *base ) {
@@ -21337,6 +21386,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2InterrogatorMedia( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "jk2-turret-impact-images" ) ) {
+		ExportJK2TurretImpactImages( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-probe-debris" ) == 0 ) {
 		ExportJK2ProbeDebris( args.Argv( 2 ) );
 		return;
@@ -21390,8 +21443,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportFixedBeamAsset( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-ceiling-turret" ) == 0 ) {
-		ExportJK2BaseCeilingTurret( args.Argv( 2 ) );
+	if ( ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && !idStr::Cmp( args.Argv( 3 ), "--definition-only" ) ) ) &&
+		 !idStr::Icmp( args.Argv( 1 ), "jk2-base-ceiling-turret" ) ) {
+		ExportJK2BaseCeilingTurret( args.Argv( 2 ), args.Argc( ) == 4 );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tube-effects" ) == 0 ) {
@@ -21885,10 +21939,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert fixed-beam-assets <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-force-lightning <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-post-core-beam <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-base-ceiling-turret <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-base-ceiling-turret <retail base directory> [--definition-only]\n" );
 		common->Printf( "jkxQ3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-interrogator-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-probe-media <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-turret-impact-images <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-probe-debris <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-gonk <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-security-cameras <retail base directory>\n" );

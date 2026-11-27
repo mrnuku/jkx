@@ -104,6 +104,7 @@ PHASES = {
         ("jk2-post-generator", "models/jk2/post_generator.lwo"),
         ("jk2-post-radar-dish", "models/jk2/post_radar_dish.lwo"),
         ("jk2-turret-effects", "def/turret_effects.def"),
+        ("jk2-turret-impact-images", "textures/jk2/turret_impact/rocket_7.jpg"),
         ("jk2-base-ceiling-turret", "def/base_ceiling_turret.def"),
         ("fixed-beam-assets", "materials/jk2/target_beam.mtr"),
         ("jk2-post-core-beam", "materials/jk2/core_beam.mtr"),

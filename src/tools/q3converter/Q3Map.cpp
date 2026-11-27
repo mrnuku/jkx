@@ -1469,6 +1469,36 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			if ( runner.ceilingTurretNeutral ) {
 				out.Text( "\"\n\"turret_protected_team\" \"-1" );
+			} else if ( runner.turretPlayerTeam ) {
+				out.Text( "\"\n\"turret_protected_team\" \"0" );
+			}
+			if ( runner.wait > 0 ) {
+				out.Text( "\"\n\"turret_wait_ms\" \"" );
+				out.Scalar( runner.wait );
+			}
+			if ( runner.turretHealth > 0 ) {
+				out.Text( "\"\n\"health\" \"" );
+				out.Scalar( runner.turretHealth );
+			}
+			if ( runner.turretDamage != 0 ) {
+				out.Text( "\"\n\"turret_damage\" \"" );
+				out.Scalar( runner.turretDamage );
+			}
+			if ( runner.turretSplashDamage != 0 ) {
+				out.Text( "\"\n\"splashDamage\" \"" );
+				out.Scalar( runner.turretSplashDamage );
+			}
+			if ( runner.turretSplashRadius != 0 ) {
+				out.Text( "\"\n\"splashRadius\" \"" );
+				out.Scalar( runner.turretSplashRadius );
+			}
+			if ( runner.relayTarget[ 0 ] ) {
+				out.Text( "\"\n\"source_target\" \"" );
+				out.Text( runner.relayTarget );
+			}
+			if ( runner.counterTarget2[ 0 ] ) {
+				out.Text( "\"\n\"source_target2\" \"" );
+				out.Text( runner.counterTarget2 );
 			}
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
