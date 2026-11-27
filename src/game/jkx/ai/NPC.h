@@ -59,6 +59,8 @@ protected:
 	bool RangedChaseEnabled( ) const override;
 
 	bool UsesAlternateFire( const char *attackName ) const;
+	void StartSearch( int home );
+	void SetBehaviorOrder( int order );
 	bool CanAimInfantryWeapon( ) const;
 	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL, idVec3 *impact = NULL );
 
@@ -97,12 +99,13 @@ private:
 	void UpdateAdvanceFight( );
 	void UpdateNavGoalCombat( ) override;
 	void ReleaseGuardPose( );
+	void EndSearch( const char *next );
+	void ClearWaypointOrder( );
 	void UpdateWaypointOrder( );
 	void UpdateJumpOrder( );
 	void ClearJumpOrder( );
 	void JumpClip( const char *clip, bool both );
 	stateResult_t State_HeldPose( const stateParms_t &parms );
-	void SetBehaviorOrder( int order );
 	void SetNoClipOrder( bool enabled );
 	void CustomMove( ) override;
 	void Event_CheckRemoval( );

@@ -6,6 +6,7 @@
 #include "SquadTactics.h"
 #include "AlertEvents.h"
 #include "SightGrid.h"
+#include "Waypoints.h"
 #include "../OutcastRandom.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/WeaponFire.h"
@@ -517,7 +518,7 @@ bool jkxStormtrooper::CanLookAround( ) const {
 	const char *kind  = spawnArgs.GetString( "npc_class" );
 	const char *state = spawnArgs.GetString( "behavior", "bs_default" );
 	return !enemy.ent && !aifl.scripted && !aifl.action && !lookTarget && !move.goalEntity && !move.fl.moving &&
-		   !cinematic && !gameLocal.inCinematic && !spawnArgs.GetInt( "searchHomeArea" ) &&
+		   !cinematic && !gameLocal.inCinematic && !spawnArgs.GetBool( "temporarySearch" ) &&
 		   gameLocal.time > spawnArgs.GetInt( "investigateUntil" ) &&
 		   gameLocal.time > spawnArgs.GetInt( "enemyLastVisible" ) && idStr::Icmp( kind, "imperial" ) &&
 		   idStr::Icmp( kind, "impworker" ) &&
@@ -624,13 +625,15 @@ void jkxStormtrooper::CommandSquad( jk2::squad_t &group ) {
 	}
 	group.nextDecision = gameLocal.time + 100;
 	if ( jk2::SquadEnemyContact( gameLocal.time, group.lastSeen ) == jk2::enemyContact_t::DISSOLVE ) {
-		const idVec3 enemyPosition = enemy.ent->GetPhysics( )->GetOrigin( );
+		const int enemyNode = enemy.ent->IsType( idActor::Type )
+								  ? jk2::NearestWaypoint( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), -1 )
+								  : -1;
 		for ( int i = 0; i < group.members.Num( ); ++i ) {
 			idEntityPtr<idEntity> reference;
 			reference.SetSpawnId( group.members[ i ] );
 			idEntity *member = reference.GetEntity( );
 			if ( member && member->IsType( jkxStormtrooper::Type ) ) {
-				static_cast<jkxStormtrooper *>( member )->StartLostEnemySearch( enemyPosition, DebugActions( ) );
+				static_cast<jkxStormtrooper *>( member )->StartLostEnemySearch( enemyNode, DebugActions( ) );
 			}
 		}
 		group.members.Clear( );
@@ -646,9 +649,7 @@ void jkxStormtrooper::CommandSquad( jk2::squad_t &group ) {
 	}
 }
 
-// ST_Commander transfers eligible members into NPC_BSSearch at the enemy's
-// reachable waypoint, or their own. Native navigation supplies the graph here.
-void jkxStormtrooper::StartLostEnemySearch( const idVec3 &enemyPosition, bool traceGroup ) {
+void jkxStormtrooper::StartLostEnemySearch( int enemyNode, bool traceGroup ) {
 	if ( health <= 0 || aifl.scripted || leader || IsHoldingPosition( ) || !RangedChaseEnabled( ) ) {
 		return;
 	}
@@ -656,72 +657,18 @@ void jkxStormtrooper::StartLostEnemySearch( const idVec3 &enemyPosition, bool tr
 	ClearEnemy( );
 	StopMove( MOVE_STATUS_DONE );
 	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
-	const idVec3 origin	 = physicsObj.GetOrigin( );
-	const int	 ownArea = aas ? PointReachableAreaNum( origin ) : 0;
-	if ( !ownArea ) {
-		spawnArgs.Delete( "searchHomeArea" );
-		spawnArgs.Delete( "searchGoalArea" );
-		spawnArgs.Delete( "searchLookUntil" );
-		if ( traceGroup || DebugActions( ) ) {
-			gameLocal.Printf( "ST_SEARCH t=%d actor=%s home=0 ownArea=0 fallback=default\n", gameLocal.time,
-							  GetName( ) );
-		}
-		return;
+	const int own  = jk2::NearestWaypoint( *this, -1, enemyNode );
+	const int home = jk2::WaypointPathCost( own, enemyNode ) < jk2::InfiniteWaypointCost ? enemyNode : own;
+	if ( home >= 0 ) {
+		StartSearch( home );
+		spawnArgs.SetBool( "temporarySearch", true );
+	} else {
+		SetBehaviorOrder( 1 );
 	}
-	const int targetArea = PointReachableAreaNum( enemyPosition );
-	aasPath_t path;
-	const int home = targetArea && PathToGoal( path, ownArea, origin, targetArea, aas->AreaCenter( targetArea ) )
-						 ? targetArea
-						 : ownArea;
-	spawnArgs.SetInt( "searchHomeArea", home );
-	spawnArgs.SetInt( "searchGoalArea", home );
-	spawnArgs.Delete( "searchLookUntil" );
 	if ( traceGroup || DebugActions( ) ) {
-		gameLocal.Printf( "ST_SEARCH t=%d actor=%s home=%d enemyArea=%d ownArea=%d\n", gameLocal.time, GetName( ), home,
-						  targetArea, ownArea );
+		gameLocal.Printf( "ST_SEARCH t=%d actor=%s home=%d enemyNode=%d ownNode=%d\n", gameLocal.time, GetName( ), home,
+						  enemyNode, own );
 	}
-}
-
-void jkxStormtrooper::UpdateLostEnemySearch( ) {
-	const int home	= spawnArgs.GetInt( "searchHomeArea" );
-	const int goal	= spawnArgs.GetInt( "searchGoalArea" );
-	const int until = spawnArgs.GetInt( "searchLookUntil" );
-	if ( !aas || !home || !goal ) {
-		return;
-	}
-	const idVec3 destination = aas->AreaCenter( goal );
-	if ( !until ) {
-		idVec3 delta = destination - physicsObj.GetOrigin( );
-		if ( delta.z < 24.0f ) {
-			delta.z = 0.0f;
-		}
-		if ( delta.LengthSqr( ) < Square( 32.0f ) ) {
-			StopMove( MOVE_STATUS_DONE );
-			spawnArgs.SetInt( "searchLookUntil", gameLocal.time + TrooperDelay( 3000, 10000 ) );
-		} else if ( !move.fl.moving || move.moveCommand != MOVE_TO_POSITION || move.toAreaNum != goal ) {
-			if ( !MoveTo( destination, 32.0f ) ) {
-				spawnArgs.Delete( "searchHomeArea" );
-			}
-		}
-		return;
-	}
-	if ( until > gameLocal.time ) {
-		return;
-	}
-	int next = home;
-	if ( goal == home ) {
-		idList<int> branches;
-		for ( const idReachability *edge = aas->GetFile( )->GetArea( home ).reach; edge; edge = edge->next ) {
-			if ( !( edge->travelType & ~move.travelFlags ) ) {
-				branches.AddUnique( edge->toAreaNum );
-			}
-		}
-		if ( branches.Num( ) ) {
-			next = branches[ jk2::RandomInteger( gameLocal.random, branches.Num( ) ) ];
-		}
-	}
-	spawnArgs.SetInt( "searchGoalArea", next );
-	spawnArgs.Delete( "searchLookUntil" );
 }
 
 bool jkxStormtrooper::TransferMoveGoal( jk2::squad_t &group ) {
@@ -1124,20 +1071,10 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		}
 		CheckForEnemy( true );
 		if ( !enemy.ent ) {
-			if ( spawnArgs.GetInt( "searchHomeArea" ) ) {
-				UpdateLostEnemySearch( );
-			} else {
-				UpdateInvestigation( );
-			}
+			UpdateInvestigation( );
 			UpdateAction( );
 			return SRESULT_WAIT;
 		}
-	}
-	if ( spawnArgs.GetInt( "searchHomeArea" ) ) {
-		StopMove( MOVE_STATUS_DONE );
-		spawnArgs.Delete( "searchHomeArea" );
-		spawnArgs.Delete( "searchGoalArea" );
-		spawnArgs.Delete( "searchLookUntil" );
 	}
 	if ( CheckSurrender( ) || UpdateWeaponGoal( ) ) {
 		return SRESULT_WAIT;

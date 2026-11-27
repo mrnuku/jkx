@@ -32,8 +32,7 @@ private:
 	bool RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost );
 	bool MoveToRetreatPoint( );
 	void CommandSquad( jk2::squad_t &group );
-	void StartLostEnemySearch( const idVec3 &enemyPosition, bool traceGroup );
-	void UpdateLostEnemySearch( );
+	void StartLostEnemySearch( int enemyNode, bool traceGroup );
 	void AssignManeuver( jk2::squad_t &group );
 	bool TransferMoveGoal( jk2::squad_t &group );
 	bool CheckPlayerTeamStealth( );

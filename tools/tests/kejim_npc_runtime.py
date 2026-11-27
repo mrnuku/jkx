@@ -178,7 +178,7 @@ def main() -> None:
     parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
     parser.add_argument("--reservation", action="store_true", help="test two shuttle guards competing for one point")
     parser.add_argument("--no-groups", action="store_true", help="disable and restore a shuttle guard's squad eligibility")
-    parser.add_argument("--lost-enemy", action="store_true", help="observe a shuttle squad after three minutes without sight")
+    parser.add_argument("--lost-enemy", nargs="?", const="own", choices=("own", "target"), help="observe a shuttle squad after three minutes without sight")
     parser.add_argument("--pain", action="store_true", help="hit a shuttle guard with the player's Bryar and inspect its posture timers")
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
@@ -254,7 +254,7 @@ def main() -> None:
                 f"openq4_testInput 1200 aimEye {actor} attack", "waitMsec 1350", f"testMission {actor}",
             ]
         if args.lost_enemy:
-            label = "kejim-squad-loss"
+            label = "kejim-squad-loss" if args.lost_enemy == "own" else "kejim-squad-loss-target"
             config = profile / "jkx/configs" / (label + ".cfg")
             start = commands.index("setviewpos 335 -1796 8 0")
             # Keep the two witnesses awake outside Kyle's PVS and isolate the
@@ -266,8 +266,9 @@ def main() -> None:
             for guard in guards:
                 commands[start:start] = [f"""script '${guard}.setNeverDormant(1)'""",
                                          f"""script '${guard}.jkxSetActor("SET_INVINCIBLE", 1)'"""]
+            destination = "224 120 68" if args.lost_enemy == "target" else "1255 -229 -561"
             commands = commands[:commands.index("waitMsec 8000")] + [
-                "waitMsec 1100", "echo LOSS_START", "setviewpos 1255 -229 -561 270",
+                "waitMsec 1100", "echo LOSS_START", f"setviewpos {destination} 270",
                 "timescale 4", "waitMsec 30000", "ai_debugActions *", "waitMsec 45000",
                 *(f"testMission {guard}" for guard in guards),
                 "echo LOSS_END", "timescale 1",
@@ -843,11 +844,14 @@ def main() -> None:
         graph = (runtime / "jkx/maps/jk2/kejim_post.waypoints").read_bytes()
         links = []
         offset = 8
-        while offset < len(graph):
+        magic, nodes = struct.unpack_from("<4si", graph)
+        if magic != b"WPG2":
+            raise RuntimeError("Expected a waypoint graph with retail route ranks")
+        for _ in range(nodes):
             count, = struct.unpack_from("<i", graph, offset + 20)
             offset += 24
             links.append([struct.unpack_from("<i", graph, offset + i * 9)[0] for i in range(count)])
-            offset += count * 9
+            offset += count * 9 + 4 * nodes
         waits = [(int(n), int(ms)) for n, ms in re.findall(r"NPC_WAYPOINT_WAIT actor=scout node=(\d+) hold=(\d+)", log)]
         branches = [(int(a), int(b), int(h)) for a, b, h in re.findall(
             r"NPC_WAYPOINT_BRANCH actor=scout from=(\d+) to=(-?\d+) home=(\d+)", log)]
@@ -856,7 +860,7 @@ def main() -> None:
                 r"testMission: name=scout health=[1-9]\d* .*? origin=\(([^)]+)\)", hold)]
             if any(math.dist(positions[0], pos) > 2 for pos in positions[1:]):
                 raise RuntimeError(f"{args.waypoint_order}: moved during guard pause: {positions}")
-        if ((args.waypoint_order == "search" and ("SEARCH_ENEMY 1" not in log or "SEARCH_CONTACT bs_default" not in log or "SEARCH_HOME_CALLBACK bs_wait" not in log))
+        if ((args.waypoint_order == "search" and ("SEARCH_ENEMY 1" not in log or "SEARCH_CONTACT bs_hunt_and_kill" not in log or "SEARCH_HOME_CALLBACK bs_wait" not in log))
                 or "testMission: name=scout health=-" in log or "missing 'BOTH_GUARD_" in log
                 or len(waits) < 3 or len(branches) < 2 or any(ms < 3000 or ms > 10000 for _, ms in waits)
                 or any(b not in links[a] for a, b, h in branches if args.waypoint_order == "wander" or a == h)
@@ -1002,8 +1006,18 @@ def main() -> None:
             raise RuntimeError("Squad dissolved prematurely")
         for guard in guards:
             decision = re.search(rf"ST_SEARCH t={search[1]} actor={guard} (.*)", trial)
-            if not decision or not re.match(r"home=(?:[1-9]\d* enemyArea=\d+ ownArea=[1-9]\d*|0 ownArea=0 fallback=default)", decision[1]):
-                raise RuntimeError(f"Missing search or no-waypoint fallback for {guard} at dissolution")
+            nodes = re.fullmatch(r"home=(-?\d+) enemyNode=(-?\d+) ownNode=(-?\d+)", decision[1].strip()) if decision else None
+            if not nodes:
+                raise RuntimeError(f"Missing waypoint selection for {guard} at dissolution")
+            home, target, own = map(int, nodes.groups())
+            if args.lost_enemy == "target":
+                if home != target or target < 0 or own < 0 or own == target:
+                    raise RuntimeError(f"Expected a reachable enemy waypoint as the search home: {nodes[0]}")
+                continue
+            if own < 0 or target != -1 or home != own:
+                raise RuntimeError(f"Expected {guard} to search its own waypoint when Kyle has none: {nodes[0]}")
+            if not re.search(rf"NPC_WAYPOINT_WAIT actor={guard} node={home} ", trial):
+                raise RuntimeError(f"{guard} did not reach its search home")
         print(f"Squad dissolved at {search[1]} ms after last sight at {observations[-1][2]} ms.")
         return
     if args.no_groups:
