@@ -280,9 +280,11 @@ def main() -> None:
             ]
             if args.lost_enemy == "target":
                 commands += [
-                    "echo TOWER_CLOSED", "testMission q3_door_549", "notarget", "setviewpos 1255 -229 -561 270",
+                    "echo TOWER_CLOSED", "testMission enemies", "testMission q3_door_549", "notarget", "setviewpos 1255 -229 -561 270",
                     "waitMsec 4000", "echo TOWER_OPEN", "trigger q3_door_549", "waitMsec 600",
                     "testMission q3_door_549", "waitMsec 10000", *(f"testMission {guard}" for guard in guards),
+                    "echo THRESHOLD_TROOPER", "testMission q3_combat_actor_spawner_857_actor",
+                    "remove q3_combat_actor_spawner_857_actor", "waitMsec 8000", *(f"testMission {guard}" for guard in guards),
                     "echo SEARCH_PAIR", "killMonsters " + " ".join(guards), "waitMsec 6000",
                     *(f"testMission {guard}" for guard in guards),
                     "echo SEARCH_SINGLE", f"killMonsters {guards[0]}", "waitMsec 6000", f"testMission {guards[0]}",
@@ -1115,6 +1117,9 @@ def main() -> None:
             pair, single_marker, single = rest.partition("\nSEARCH_SINGLE")
             if not pair_marker or not single_marker:
                 raise RuntimeError("Missing squad isolation observations")
+            full, threshold_marker, threshold = full.partition("\nTHRESHOLD_TROOPER")
+            if not threshold_marker:
+                raise RuntimeError("Missing threshold removal observation")
             for guard in guards:
                 pose = rf"testMission: name={guard} .*?origin=\(([^)]+)\)"
                 start = re.findall(pose, closed)
@@ -1122,9 +1127,9 @@ def main() -> None:
                 if not start or not finish:
                     raise RuntimeError(f"Missing search position for {guard}")
                 arrival = rf"NPC_WAYPOINT_WAIT actor={guard} node={target} "
-                if not re.search(arrival, closed + full + pair):
+                if not re.search(arrival, closed + full + threshold + pair):
                     raise RuntimeError(f"{guard} never reached waypoint {target} with the tower open and the pair retained")
-                phases = [("closed", closed), ("open", full), ("pair", pair)]
+                phases = [("closed", closed), ("open", full), ("threshold cleared", threshold), ("pair", pair)]
                 if guard == guards[0]:
                     phases.append(("single", single))
                 for phase, sample in phases:
