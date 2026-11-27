@@ -389,6 +389,15 @@ void jkxNPC::Think( ) {
 	jk2::RecordSightTurn( *this, before, idAngles( lookAng.pitch, move.current_yaw, 0 ) );
 }
 
+bool jkxNPC::DoDormantTests( ) {
+	if ( health > 0 && !IsHidden( ) && !aifl.scripted && !cinematic && spawnArgs.FindKey( "searchHome" ) &&
+		 ( spawnArgs.GetBool( "temporarySearch" ) ||
+		   !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" ) ) ) {
+		return false;
+	}
+	return idAI::DoDormantTests( );
+}
+
 void jkxNPC::ThinkNPC( ) {
 	const bool canDecide = team == AITEAM_MARINE && !aifl.scripted && !aifl.dead && !cinematic &&
 						   !gameLocal.inCinematic && !IsFrozenSolid( ) && ( thinkFlags & TH_THINK );
