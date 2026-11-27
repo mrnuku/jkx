@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import struct
+import statistics
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1394,6 +1395,25 @@ void startRaisedJump() {
             raise RuntimeError(f"Missing follower weapon release: {measured}")
         print("Maximum follower bolt deviation per axis: " + ", ".join(
             f"{weapon} {max(values):.2f} degrees ({len(values)} bolts)" for weapon, values in measured.items()))
+        # LOD 0 *flash tag, negative Y as in CG_Player, rotated +90 about Z by the GLM exporter.
+        # Measured from blaster_r/blaster_w, heavy_repeater/heavy_repeater_w, briar_pistol/briar_pistol_w.
+        flash_axes = {"e11": (0.999961, -0.002590, -0.008429),
+                      "repeater": (0.985172, -0.002004, 0.171560),
+                      "bryar": (0.986387, 0.000440, 0.164437)}
+        for weapon, flash in flash_axes.items():
+            errors = []
+            for basis, bolt in re.findall(rf"FOLLOW_MODEL .*?actor=shooter weapon={weapon} basis=\(([^)]+)\) bolt=\(([^)]+)\)", log):
+                matrix = list(map(float, basis.split()))
+                direction = list(map(float, bolt.split()))
+                world = [sum(flash[row] * matrix[row * 3 + col] for row in range(3)) for col in range(3)]
+                if abs(math.hypot(*world) - 1) > 0.001 or abs(math.hypot(*direction) - 1) > 0.001:
+                    raise RuntimeError(f"Invalid rendered {weapon} muzzle or bolt direction")
+                dot = sum(a * b for a, b in zip(world, direction))
+                errors.append(math.degrees(math.acos(max(-1, min(1, dot)))))
+            if not errors:
+                raise RuntimeError(f"No rendered {weapon} attachment at follower release")
+            print(f"{weapon} rendered flash-to-bolt angle: median {statistics.median(errors):.2f}, "
+                  f"range {min(errors):.2f}..{max(errors):.2f} degrees ({len(errors)} releases)")
         return
     if args.escort_sight:
         positions = [tuple(map(float, xyz.split())) for xyz in re.findall(
