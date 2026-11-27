@@ -285,6 +285,7 @@ def main() -> None:
     parser.add_argument("--gonk", action="store_true", help="follow the authored Gonk patrol across a reload")
     parser.add_argument("--gonk-death", action="store_true", help="capture the retail medium explosion at the Gonk spawn")
     parser.add_argument("--gonk-callbacks", action="store_true", help="exercise Gonk use and pain script dispatch")
+    parser.add_argument("--probe", action="store_true", help="qualify the Kejim Post Imperial probes")
     parser.add_argument("--mouse-base", action="store_true", help="drive and replace the mission mouse using the Base terminal")
     parser.add_argument("--mouse", action="store_true", help="qualify the Kejim Post mouse droid")
     parser.add_argument("--gonk-control", action="store_true", help="drive a Gonk through the retail view-entity script event")
@@ -1208,6 +1209,15 @@ def main() -> None:
                                  f"""script '$scout.jkxSetActor("SET_LOOK_FOR_ENEMIES", {patrol})'""",
                                  "waitMsec 100", f"echo GONK_BEGIN_{order}_{patrol}", "testMission scout",
                                  "waitMsec 500", "testMission scout", "echo GONK_END"])
+    if args.probe:
+        label = "kejim-imperial-probe"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 4000",
+                    "ai_debugActions *", "setviewpos -56 3008 -494 180", "waitMsec 800",
+                    "setviewpos -1024 2624 -661 90", "waitMsec 7000", "testMission q3_mover_208",
+                    "listEntities *spawner*actor*", "testMission q3_combat_actor_spawner_399_actor",
+                    "testMission q3_combat_actor_spawner_600_actor", "testMission q3_combat_actor_spawner_601_actor",
+                    "setviewpos -1004 2650 -646 80", "waitMsec 450", 'screenshot "screenshots/probe-radar.png"']
     if args.mouse_base:
         label = "kejim-base-mouse"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1428,6 +1438,14 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.probe:
+        for source in (399, 600, 601):
+            if not re.search(rf"testMission: name=q3_combat_actor_spawner_{source}_actor health=[1-9]", log):
+                raise RuntimeError(f"Radar source {source} failed to spawn")
+        if "PROBE_STRAFE actor=q3_combat_actor_spawner_" not in log:
+            raise RuntimeError("No radar probe attempted a strafe")
+        print("Radar probes spawned and entered combat")
+        return
     if args.mouse_base:
         rows = re.findall(r"^BASE_MOUSE (\S+) pos=(.*?) walk=(\d+) run=(\d+)", log, re.M)
         print("Base mouse samples:", rows)

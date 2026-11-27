@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "ImperialProbe.h"
+#include "ProbeFlight.h"
 
 // Copyright (C) 2026 DarkMatter Productions
 
@@ -22,7 +23,6 @@ void jkxImperialProbe::Spawn( ) {
 	health				 = baseHealth + baseHealth / 4 * skill;
 	SetMoveType( MOVETYPE_FLY );
 	SetFlightClip( "idle" );
-	StartSound( "snd_probe_hover", SND_CHANNEL_BODY, 0, false, NULL );
 }
 
 bool jkxImperialProbe::CheckActions( ) {
@@ -100,48 +100,129 @@ bool jkxImperialProbe::FireBolt( idActor &target, int skill ) {
 	return true;
 }
 
+bool jkxImperialProbe::UsesProbeBehavior( ) const {
+	const char *order = spawnArgs.GetString( "behavior", "bs_default" );
+	return !aifl.scripted && !CinematicOwnsBehavior( ) && !ForcedMarch( ) &&
+		   ( !idStr::Icmp( order, "bs_default" ) || !idStr::Icmp( order, "bs_patrol" ) ||
+			 !idStr::Icmp( order, "bs_stand_guard" ) || !idStr::Icmp( order, "bs_stand_and_shoot" ) ||
+			 !idStr::Icmp( order, "bs_hunt_and_kill" ) );
+}
+
+void jkxImperialProbe::Chatter( bool engaged ) {
+	if ( combat.fl.noChatter || gameLocal.time < spawnArgs.GetInt( "probe_chatter_at" ) ) {
+		return;
+	}
+	StartSound( va( "snd_probe_talk%d", 1 + gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_VOICE, 0, false, NULL );
+	const int delay = engaged ? 4000 + gameLocal.random.RandomInt( 6001 ) : 2000 + gameLocal.random.RandomInt( 2001 );
+	spawnArgs.SetInt( "probe_chatter_at", gameLocal.time + delay );
+}
+
+void jkxImperialProbe::Hunt( idActor &target, bool visible, idVec3 &velocity, int skill ) {
+	const idVec3 origin = physicsObj.GetOrigin( );
+	if ( visible && gameLocal.time > spawnArgs.GetInt( "probe_strafe_at" ) ) {
+		const idVec3 side = viewAxis[ 1 ] * ( gameLocal.random.RandomInt( 2 ) ? 1.0f : -1.0f );
+		trace_t		 clearance;
+		gameLocal.TracePoint( this, clearance, origin, origin + side * 200.0f, MASK_SOLID, this );
+		if ( jk2::ProbeCanStrafe( clearance.fraction ) ) {
+			velocity += side * 256.0f;
+			velocity.z += 32.0f;
+			spawnArgs.SetInt( "probe_strafe_at", gameLocal.time + 3000 + gameLocal.random.RandomInt( 501 ) );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "PROBE_STRAFE actor=%s clearance=%.3f\n", GetName( ), clearance.fraction );
+		}
+		return;
+	}
+	const idVec3 destination = target.GetPhysics( )->GetOrigin( );
+	idVec3		 direction	 = destination - origin;
+	if ( !jk2::ProbeAdvances( direction.ToVec2( ).LengthSqr( ) ) ) {
+		return;
+	}
+	if ( !visible ) {
+		aasPath_t path;
+		const int from = PointReachableAreaNum( origin );
+		const int to   = PointReachableAreaNum( destination );
+		if ( !from || !to || !PathToGoal( path, from, origin, to, destination ) ) {
+			return;
+		}
+		direction = path.moveGoal - origin;
+	}
+	direction.Normalize( );
+	velocity += direction * ( 10.0f + 5.0f * skill );
+}
+
 void jkxImperialProbe::ThinkNPC( ) {
-	idAI::Think( );
-	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || move.moveType != MOVETYPE_FLY ) {
+	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || !UsesProbeBehavior( ) || IsFrozenSolid( ) ) {
+		jkxNPC::ThinkNPC( );
 		return;
 	}
-	idEntity  *target = GetEnemy( );
-	const bool engaged =
-		target != NULL && target->health > 0 && target->IsType( idActor::Type ) && !combat.fl.ignoreEnemies;
-	if ( gameLocal.time >= spawnArgs.GetInt( "probe_pain_until" ) && !aifl.scripted ) {
-		SetFlightClip( move.fl.moving || engaged ? "flight" : "idle" );
+	idEntity *target = GetEnemy( );
+	if ( target && ( target->health <= 0 || target->fl.notarget ) ) {
+		ClearEnemy( target->health <= 0 );
+		target = NULL;
 	}
-	if ( !combat.fl.noChatter && gameLocal.time >= spawnArgs.GetInt( "probe_chatter_at" ) ) {
-		const int cue = 1 + gameLocal.random.RandomInt( 3 );
-		StartSound( va( "snd_probe_talk%d", cue ), SND_CHANNEL_VOICE, 0, false, NULL );
-		const int minimum = engaged ? 4000 : 2000;
-		const int spread  = engaged ? 6001 : 2001;
-		spawnArgs.SetInt( "probe_chatter_at", gameLocal.time + minimum + gameLocal.random.RandomInt( spread ) );
+	const bool look = spawnArgs.GetBool( "look_for_enemies", "1" ) && !combat.fl.ignoreEnemies;
+	if ( !target ) {
+		if ( look && gameLocal.time >= spawnArgs.GetInt( "probe_scan_at" ) ) {
+			spawnArgs.SetInt( "probe_scan_at", gameLocal.time + 100 );
+			CheckForEnemy( true, true );
+			target = GetEnemy( );
+		}
+		if ( !target ) {
+			if ( look ) {
+				Chatter( false );
+				if ( move.goalEntity && !spawnArgs.GetBool( "probe_motor" ) ) {
+					StartSound( "snd_probe_hover", SND_CHANNEL_BODY, 0, false, NULL );
+					spawnArgs.SetBool( "probe_motor", true );
+				}
+			}
+			jkxNPC::ThinkNPC( );
+			if ( gameLocal.time >= spawnArgs.GetInt( "probe_pain_until" ) ) {
+				SetFlightClip( look || move.fl.moving ? "flight" : "idle" );
+			}
+			return;
+		}
 	}
-	if ( !engaged || aifl.scripted ) {
+	if ( !target->IsType( idActor::Type ) || combat.fl.ignoreEnemies ) {
+		jkxNPC::ThinkNPC( );
 		return;
 	}
-	const idVec3 origin		  = physicsObj.GetOrigin( );
-	const idVec3 targetOrigin = target->GetPhysics( )->GetOrigin( );
-	const bool	 visible	  = IsEnemyVisible( );
-	TurnToward( targetOrigin );
-	const idVec3 delta = targetOrigin - origin;
-	if ( !spawnArgs.GetBool( "no_enemy_chase" ) && ( !visible || delta.ToVec2( ).LengthSqr( ) > 16384.0f ) ) {
-		MoveToEnemy( );
-	} else if ( move.moveCommand == MOVE_TO_ENEMY ) {
-		StopMove( MOVE_STATUS_DONE );
+	if ( gameLocal.time >= spawnArgs.GetInt( "probe_decide_at" ) ) {
+		spawnArgs.SetInt( "probe_decide_at", gameLocal.time + 100 );
+		idVec3 velocity = physicsObj.GetLinearVelocity( );
+		velocity.x		= jk2::ProbeDecay( velocity.x );
+		velocity.y		= jk2::ProbeDecay( velocity.y );
+		velocity.z =
+			jk2::ProbeCombatHeight( velocity.z, target->GetPhysics( )->GetOrigin( ).z - physicsObj.GetOrigin( ).z );
+		Chatter( true );
+		const bool visible = CanSee( target, false );
+		const bool chase   = !spawnArgs.GetBool( "no_enemy_chase" );
+		const int  skill   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+		if ( visible || !chase ) {
+			TurnToward( target->GetPhysics( )->GetOrigin( ) );
+			if ( !spawnArgs.GetBool( "no_ranged_fire" ) && gameLocal.time >= spawnArgs.GetInt( "probe_attack_at" ) ) {
+				const int minimum[] = { 500, 300, 500 };
+				const int maximum[] = { 3000, 1500, 2000 };
+				spawnArgs.SetInt( "probe_attack_at",
+								  gameLocal.time + minimum[ skill ] +
+									  gameLocal.random.RandomInt( maximum[ skill ] - minimum[ skill ] + 1 ) );
+				FireBolt( *static_cast<idActor *>( target ), skill );
+			}
+		}
+		if ( chase ) {
+			Hunt( *static_cast<idActor *>( target ), visible, velocity, skill );
+		}
+		physicsObj.SetLinearVelocity( velocity );
 	}
-	if ( !visible || spawnArgs.GetBool( "no_ranged_fire" ) || gameLocal.time < spawnArgs.GetInt( "probe_attack_at" ) ) {
-		return;
+	if ( gameLocal.time >= spawnArgs.GetInt( "probe_pain_until" ) ) {
+		SetFlightClip( "flight" );
 	}
-	const int skill		= idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	const int minimum[] = { 500, 300, 500 };
-	const int maximum[] = { 3000, 1500, 2000 };
-	if ( FireBolt( *static_cast<idActor *>( target ), skill ) ) {
-		spawnArgs.SetInt( "probe_attack_at",
-						  gameLocal.time + minimum[ skill ] +
-							  gameLocal.random.RandomInt( maximum[ skill ] - minimum[ skill ] + 1 ) );
-	}
+	Turn( );
+	physicsObj.UseFlyMove( true );
+	physicsObj.UseVelocityMove( false );
+	physicsObj.SetDelta( vec3_origin );
+	idAnimatedEntity::Think( );
+	TouchTriggers( );
 }
 
 void jkxImperialProbe::OnDeath( ) {
