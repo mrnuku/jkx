@@ -536,13 +536,6 @@ static bool SurrenderFOV( const idActor &observer, const idActor &subject, float
 	return false;
 }
 
-static bool SharesPVS( idEntity &first, idEntity &second ) {
-	const pvsHandle_t pvs	 = gameLocal.pvs.SetupCurrentPVS( first.GetPVSAreas( ), first.GetNumPVSAreas( ) );
-	const bool		  shared = gameLocal.pvs.InCurrentPVS( pvs, second.GetPVSAreas( ), second.GetNumPVSAreas( ) );
-	gameLocal.pvs.FreeCurrentPVS( pvs );
-	return shared;
-}
-
 bool jkxStormtrooper::CheckSurrender( ) {
 	if ( !g_AIsurrender.GetBool( ) || aifl.action || !physicsObj.HasGroundContacts( ) ||
 		 spawnArgs.GetInt( "navgoal_riding_goal" ) || !enemy.ent || !enemy.ent->IsType( idActor::Type ) ||
@@ -572,7 +565,7 @@ bool jkxStormtrooper::CheckSurrender( ) {
 		return false;
 	}
 	const float playerDistance = ( physicsObj.GetOrigin( ) - player->GetPhysics( )->GetOrigin( ) ).LengthSqr( );
-	const bool	playerInPVS	   = SharesPVS( *this, *player );
+	const bool	playerInPVS	   = SharesPVS( *player );
 	if ( !jk2::CanYieldWeapon( weapon, health, spawnArgs.GetInt( "health" ),
 							   targeted && GetPainDebounceTime( ) > gameLocal.time, SurrenderFOV( *this, *player, 60 ),
 							   playerDistance, playerInPVS ) ) {
@@ -582,7 +575,7 @@ bool jkxStormtrooper::CheckSurrender( ) {
 	return jk2::SurrenderToOpponent( 1, weapon != jk2::weapon_t::WP_NONE, playerEnemy, jkx::HasActiveSaber( other ),
 									 jk2::CurrentSquadSize( other ), targeted, threat == jk2::weapon_t::WP_SABER,
 									 SurrenderFOV( other, *this, playerEnemy ? 60.0f : 30.0f ), distance,
-									 playerEnemy ? playerInPVS : SharesPVS( *this, other ) ) &&
+									 playerEnemy ? playerInPVS : SharesPVS( other ) ) &&
 		   Surrender( );
 }
 
