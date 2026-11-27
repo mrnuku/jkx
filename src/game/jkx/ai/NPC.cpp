@@ -1742,12 +1742,6 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			}
 			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_FIRE_WEAPON" ) == 0 ) {
-			if ( enabled && ( actionRangedAttack.fl.disabled || actionRangedAttack.anims.Num( ) == 0 ||
-							  spawnArgs.GetBool( "weapon_none" ) ) ) {
-				gameLocal.Warning( "JKX_FORCED_FIRE_UNAVAILABLE on '%s'", GetName( ) );
-				idThread::ReturnInt( 0 );
-				return;
-			}
 			spawnArgs.SetBool( "force_fire", enabled );
 			if ( !enabled ) {
 				CancelScriptedShots( );
