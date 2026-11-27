@@ -369,6 +369,16 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		if ( followerShot && DebugActions( ) ) {
 			gameLocal.Printf( "FOLLOW_SHOT t=%d actor=%s weapon=%s currentAim=%d direction=(%s)\n", gameLocal.time,
 							  GetName( ), attackName, spawnArgs.GetInt( "currentAim" ), dir.ToString( 5 ) );
+			for ( int attachment = 0; attachment < attachments.Num( ); ++attachment ) {
+				idEntity *model = attachments[ attachment ].ent.GetEntity( );
+				if ( model && !model->IsHidden( ) && model->GetBindMaster( ) == this &&
+					 !idStr::Icmp( model->spawnArgs.GetString( "muzzle_attack" ), attackName ) ) {
+					const idMat3 &basis = model->GetRenderEntity( )->axis;
+					gameLocal.Printf( "FOLLOW_MODEL t=%d actor=%s weapon=%s basis=(%s) bolt=(%s)\n", gameLocal.time,
+									  GetName( ), attackName, basis.ToString( 5 ), dir.ToString( 5 ) );
+					break;
+				}
+			}
 		}
 		if ( attack_hitscan ) {
 			gameLocal.HitScan( *attackDict, muzzleOrigin, dir, muzzleOrigin, this, false,
