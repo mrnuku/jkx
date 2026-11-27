@@ -42,6 +42,19 @@ def actor_commands() -> list[str]:
     ):
         commands.append(f'spawn jan name {name} {keys} origin "{x} {y} -62"')
     commands.append("waitMsec 400")
+    # Let the opening cinematic skip finish: retail only updates yaw during a skip.
+    commands.extend(("ai_debugActions ordinary", "waitMsec 15000"))
+    # Q3_SetViewTarget calls Q3_SetDPitch. Exercise both pitch signs and the retail one-degree margins.
+    for name, height in (("above", 220), ("below", -220)):
+        commands.append(f'spawn func_static name {name} source_targetname {name} origin "495 -1810 {height}"')
+        commands.extend(("wait 1", f"testMission {name}"))
+        commands.append(f"""script 'sys.println("VIEW_RESULT {name} " + $ordinary.jkxViewTarget("{name}"))'""")
+        commands.append(f"""script 'sys.println("VIEW_PITCH {name} " + $ordinary.getFloatKey("view_pitch"))'""")
+    for angle in (350, 1, 0):
+        commands.append(f"""script '$ordinary.jkxSetActor("SET_DPITCH", {angle})'""")
+        commands.append(f"""script 'sys.println("DIRECT_PITCH {angle} " + $ordinary.getFloatKey("view_pitch"))'""")
+    commands.extend(["""script '$q3_stormtrooper_349.jkxSetActor("SET_DPITCH", 75)'""",
+                     """script 'sys.println("GUARD_PITCH " + $q3_stormtrooper_349.getFloatKey("view_pitch"))'"""])
     for name, leader in (("ordinary", "player1"), ("scene", "null_entity"), ("kyle_actor", "null_entity"),
                          ("seeker_class", "null_entity"), ("assigned", "scene"), ("unassigned", "null_entity")):
         commands.append(f"""script 'sys.println("ALLY_INIT {name} " + (${name}.getLeader() == ${leader}) + " state=" + ${name}.getKey("behavior"))'""")
@@ -1970,6 +1983,10 @@ void startRaisedJump() {
                         ("unassigned", "")):
         if f"ALLY_INIT {name} 1 state={state}" not in log.splitlines():
             raise RuntimeError(f"Wrong initial leader or behavior for {name}")
+    for marker in ("VIEW_PITCH above 44", "VIEW_PITCH below -44", "DIRECT_PITCH 350 10",
+                   "DIRECT_PITCH 1 -1", "DIRECT_PITCH 0 0", "GUARD_PITCH -29"):
+        if marker not in log.splitlines():
+            raise RuntimeError(f"Missing pitch result {marker}; see {profile}/jkx/logs/{label}.log")
     expected = ["jkxNPC", "1", "1", "176", "1", "1"]
     for index, value in enumerate(expected):
         if f"JAN_CHECK_{index} {value}" not in log.splitlines():
