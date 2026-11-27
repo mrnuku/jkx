@@ -1,0 +1,69 @@
+"""Refresh the gameplay walk-IK declarations from staged assets using the native converter."""
+import argparse
+import os
+from pathlib import Path
+
+from convert_kejim_campaign import ROOT, native_run
+from stage_direct_run_game_module import atomic_copy_if_changed
+
+
+def refresh(retail: Path, q4: Path) -> None:
+    stage = ROOT / ".install"
+    profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
+    game = profile / "jkx"
+    runtime = stage / "jkx"
+    names = ["jan_gameplay_media", "stormtrooper_af_model", "base_security", "default_imperial",
+             "kyle_presentation", "saber_directions", "saber_styles"]
+    names.extend(path.stem for path in sorted((runtime / "def").glob("*.def"))
+                 if '"spawnclass" "jkxJedi"' in path.read_text(encoding="utf-8", errors="replace"))
+    commands = [arg for name in names for arg in ("+jkxQ3Convert", "refresh-walk-ik", name, str(retail))]
+    label = "foot-placement-refresh"
+    (profile / f"{label}-process.log").unlink(missing_ok=True)
+    exe = "openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64"
+    native_run(stage / exe, stage, q4, profile, ROOT / ".tmp/jkx/runtime-cache", label, commands, 240)
+    outputs = set()
+    for name in names:
+        relative = Path("def") / f"{name}.def"
+        source = game / relative
+        text = (source if source.is_file() else runtime / relative).read_text()
+        expected = "models/jk2/anims/" if name in ("saber_directions", "saber_styles") else "anim ik_pose "
+        if expected not in text:
+            raise RuntimeError(f"Missing {expected} in {relative}")
+        if source.is_file():
+            outputs.add(source)
+    outputs.update(path for sub in ("def", "models", "materials", "source", "textures")
+                   for path in (game / sub).rglob("*kyle_gameplay*") if path.is_file())
+    for directory in (game / "textures/jk2").glob("kyle_gameplay_skin_*"):
+        outputs.update(path for path in directory.iterdir() if path.is_file())
+    # A first-time anatomical player export may generate a new compatible clip library.
+    binding = Path("models/jk2/kyle_gameplay.q3anims")
+    binding_file = game / binding if (game / binding).exists() else runtime / binding
+    index = Path(binding_file.read_text().strip().strip('"'))
+    libraries = Path("models/jk2/anims")
+    if not index.is_relative_to(libraries) or ".." in index.parts or index.name != "clips":
+        raise RuntimeError(f"Unexpected player animation library {index}")
+    if (game / index).is_file():
+        outputs.add(game / index)
+    index_file = game / index if (game / index).is_file() else runtime / index
+    for record in index_file.read_text().splitlines():
+        if record.startswith("clip "):
+            relative = Path(record.split('"')[3])
+            if relative.parent != index.parent or relative.suffix != ".md5anim":
+                raise RuntimeError(f"Unexpected library clip {relative}")
+            if (game / relative).is_file():
+                outputs.add(game / relative)
+            elif not (runtime / relative).is_file():
+                raise RuntimeError(f"Missing player animation {relative}")
+    for source in outputs:
+        atomic_copy_if_changed(source, runtime / source.relative_to(game))
+    for source in outputs:
+        source.unlink()
+    print(f"Verified {len(names)} declarations and staged {len(outputs)} outputs.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--retail", type=Path, required=True)
+    parser.add_argument("--q4", type=Path, required=True)
+    args = parser.parse_args()
+    refresh(args.retail.resolve(), args.q4.resolve())

@@ -3,6 +3,7 @@ model jan_model {
 }
 
 entityDef humanoid_death {
+	"terrain_foot_placement" "1"
 	"death_anim" "death"
 	"death_full_set" "1"
 	"death_af" "jk2_humanoid"

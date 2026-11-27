@@ -3069,3 +3069,27 @@ original navigation goal after release.
 Outcast's `NPC_BSFollowLeader` calls `NPC_SlideMoveToGoal`, preserving facing while the movement command follows the navigation direction. JKX selected a detour around the shuttle crates but used the current view yaw to turn forward animation movement into displacement. Jan faced toward the encounter and kept running into crate 386. The same stall occurred with the chase and idle-pose changes removed from the game module.
 
 The `--shuttle-escort` test triggers the opening follow order and positions Kyle near the grey officer. Jan now uses the local avoidance direction for horizontal escort movement while retaining animation speed and aim. The reproduced failure was the crate stall. The separate drop into the abyss was observed by the player.
+
+### Grounded humanoid foot placement
+
+The gameplay player model now uses Kyle's anatomical MD5 hierarchy. The cinematic Kyle mesh has femur, tibia and talus parented independently to the pelvis. A two-bone solve on that model cannot move the lower leg by rotating the hip. Gameplay Kyle retains his authored animation names, footstep events and hand tag. The calibrated model references the shared anatomical clip library. Jan, the anatomical stormtrooper, both Imperial officer models, Tavion, Luke, Desann, Reborn, Reborn Acrobat, Reborn Fencer, Reborn Force User and both Shadowtrooper variants have converted walk-IK bindings. Live Kejim guards use the anatomical stormtrooper. Its flattened presentation variant fails the tibia ancestry check. Cinematic actors and droids have no gameplay walk-IK binding.
+
+The native solver samples the tarsal and targets the animated ankle at its original height plus the terrain difference. It takes the knee bend direction from the reference idle. The foot retains its animated orientation. On a missed floor trace that leg receives zero terrain shift. The controller releases joint overrides on leaving a grounded gait. The human collision hull and navigation do not use these offsets.
+
+Kejim Post measurements from the staged Release runtime, in map units. The diagnostic casts up into the posed boot mesh at each tarsal and down onto collision. A negative gap is penetration at that sample. These measurements do not describe the entire sole.
+
+| Actor and pose | Left boot gap | Right boot gap |
+| --- | ---: | ---: |
+| Kyle, flat idle | 0.14 | 0.01 |
+| Kyle, cross-slope idle | 0.80 | 0.68 |
+| Kyle, left foot up one 8-unit tread, IK off | 6.92 | 14.79 |
+| Kyle, same pose, IK on | 0.14 | 0.01 |
+| Kyle, right foot uphill, IK on | 0.14 | 0.01 |
+| Jan, both stair orientations | 0.13 | −0.01 |
+| Jan, cross-slope | 0.79 | 0.65 |
+| Stormtrooper, stairs | −0.22 | 0.02 |
+| Armed Imperial officer, stairs | −0.07 | 0.07 |
+
+Reproduce the paired stair captures using `python tools/tests/walk_ik_stairs.py --q4 <retail-Q4-root>`. Refresh staged declarations with `tools/build/refresh_walk_ik.py --retail <Outcast-GameData/base> --q4 <retail-Q4-root>` after staging the engine and JKX module. The isolated charge-light profile holds the 1080p captures under `jkx/screenshots/STAIRS_*` and the matched measurements under `jkx/logs/walk-ik-stairs.log`. The `testMission feet <actor>` command reports each floor and skin hit independently. Only a sample with both hits gives a measured gap.
+
+The Kejim checks included walking, running, turning, crouch walking, a foot losing support and reloading a save on split treads. Running retained an airborne swing foot with about 15 units of clearance. Jan, the test guard and the officer completed the death-animation to articulated-figure handoff. On Pit the player returned from BOTH_JUMP1 to BOTH_STAND2 with boot gaps of -0.05 and +0.05 units, and a 20-second bridge duel recorded Luke and Tavion taking off into flips. The repeated stair measurements qualify the listed rigs and poses; the unobserved Reborn and Shadowtrooper variants share the validated bindings.

@@ -2572,6 +2572,37 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 	if ( gameLocal.IsMultiplayer() || player == NULL || !gameLocal.CheatsOk( false ) ) {
 		return;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "feet" ) ) {
+		idEntity *entity = gameLocal.FindEntity( args.Argv( 2 ) );
+		if ( !entity || !entity->IsType( idActor::Type ) ) {
+			return;
+		}
+		idActor	   *actor	 = static_cast<idActor *>( entity );
+		idAnimator *animator = actor->GetAnimator( );
+		for ( int side = 1; side <= actor->spawnArgs.GetInt( "ik_numLegs" ); ++side ) {
+			const char *joint = actor->spawnArgs.GetString( va( "ik_foot%d", side ) );
+			idVec3		foot;
+			idMat3		axis;
+			if ( !actor->GetJointWorldTransform( animator->GetJointHandle( joint ), gameLocal.time, foot, axis ) ) {
+				continue;
+			}
+			const idVec3 up = -actor->GetPhysics( )->GetGravityNormal( );
+			trace_t		 floor;
+			gameLocal.TracePoint( actor, floor, foot + 12.0f * up, foot - 48.0f * up, CONTENTS_SOLID | CONTENTS_IKCLIP,
+								  actor );
+			modelTrace_t boot;
+			const bool	 skin = actor->GetModelDefHandle( ) >= 0 &&
+								gameRenderWorld->ModelTrace( boot, actor->GetModelDefHandle( ), foot - 24.0f * up,
+															 foot + 6.0f * up, 0.0f );
+			gameLocal.Printf(
+				"footPlacement actor=%s side=%d gait=%s full=%s foot=(%s) floor=%g support=%d skin=%d gap=%g\n",
+				actor->GetName( ), side, animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+				animator->CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), foot.ToString( 2 ), floor.endpos * up,
+				int( floor.fraction < 1.0f ), int( skin ),
+				skin && floor.fraction < 1.0f ? ( boot.point - floor.endpos ) * up : 0.0f );
+		}
+		return;
+	}
 	if ( args.Argc() == 3 && !idStr::Icmp( args.Argv( 1 ), "stopThread" ) ) {
 		// Isolated scene setup, without appending console bytecode to saves.
 		idThread::KillThread( args.Argv( 2 ) );

@@ -586,6 +586,19 @@ void idActor::Spawn( void ) {
 
 	LoadAF ( );
 
+	if ( spawnArgs.GetBool( "terrain_foot_placement" ) ) {
+		spawnArgs.SetInt( "ik_numLegs", 0 );
+		if ( animator.ModelHandle( ) && animator.GetAnim( IK_ANIM ) ) {
+			const idDict *bindings =
+				gameLocal.FindEntityDefDict( va( "walk_ik/%s", animator.ModelHandle( )->Name( ) ), false );
+			if ( bindings ) {
+				for ( const idKeyValue *kv = bindings->MatchPrefix( "ik_" ); kv;
+					  kv				   = bindings->MatchPrefix( "ik_", kv ) ) {
+					spawnArgs.Set( kv->GetKey( ), kv->GetValue( ) );
+				}
+			}
+		}
+	}
 	walkIK.Init( this, IK_ANIM, modelOffset );
 
 	// the animation used to be set to the IK_ANIM at this point, but that was fixed, resulting in
@@ -2399,7 +2412,47 @@ void idActor::StopRagdoll( void ) {
 idActor::UpdateAnimationControllers
 ================
 */
+static bool UsesGroundGait( const idAnimBlend *blend ) {
+	const char		 *pose	  = blend->AnimFullName( );
+	const char *const gaits[] = { "idle",
+								  "walk",
+								  "run",
+								  "crouch",
+								  "stand",
+								  "BOTH_STAND",
+								  "BOTH_WALK",
+								  "BOTH_RUN",
+								  "BOTH_STRAFE",
+								  "BOTH_TURN",
+								  "BOTH_CROUCH",
+								  "BOTH_SABERFAST_STANCE",
+								  "BOTH_SABERSLOW_STANCE" };
+	for ( const char *gait : gaits ) {
+		if ( !idStr::Icmpn( pose, gait, idStr::Length( gait ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool idActor::UpdateAnimationControllers( void ) {
+
+	const bool terrain = spawnArgs.GetBool( "terrain_foot_placement" );
+	bool	   placed  = false;
+	if ( terrain && !walkIK.IsInitialized( ) ) {
+		walkIK.ClearJointMods( );
+	} else if ( terrain ) {
+		const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		const idAnimBlend *full = animator.CurrentAnim( ANIMCHANNEL_ALL );
+		const bool		   gait = full->AnimNum( ) ? UsesGroundGait( full ) : UsesGroundGait( legs );
+		if ( health > 0 && !af.IsActive( ) && !gameLocal.inCinematic && !gameLocal.GetCamera( ) && !GetBindMaster( ) &&
+			 !vehicleController.GetVehicle( ) && GetPhysics( )->HasGroundContacts( ) && gait ) {
+			walkIK.Evaluate( );
+			placed = true;
+		} else {
+			walkIK.ClearJointMods( );
+		}
+	}
 
 	if ( af.IsActive() ) {
 		return idAFEntity_Gibbable::UpdateAnimationControllers();
@@ -2407,7 +2460,7 @@ bool idActor::UpdateAnimationControllers( void ) {
 		animator.ClearAFPose();
 	}
 
-	if ( walkIK.IsInitialized() ) {
+	if ( !terrain && walkIK.IsInitialized( ) ) {
 		walkIK.Evaluate();
 		return true;
 	}
@@ -2438,7 +2491,7 @@ bool idActor::UpdateAnimationControllers( void ) {
 		gameRenderWorld->DebugArrow( colorPink, GetChestPosition(), GetChestPosition() + viewAxis[ 0 ] * 32.0f, 4, gameLocal.msec );
 	}
 
-	return false;
+	return placed;
 }
 
 /*

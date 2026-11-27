@@ -10724,6 +10724,82 @@ static bool PublishGeneratedFile( const idStr &output, const void *data, int len
 	return true;
 }
 
+// Only gameplay model exporters call this. Cinematic variants can share their mesh.
+static bool PublishWalkIKDefinition( const idStr &output, idStr definition ) {
+	idLexer decl( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+	decl.LoadMemory( definition, definition.Length( ), output );
+	idToken mesh;
+	idToken token;
+	idToken pose;
+	if ( !decl.SkipUntilString( "mesh" ) || !decl.ReadToken( &mesh ) ) {
+		return false;
+	}
+	while ( decl.SkipUntilString( "anim" ) && decl.ReadToken( &token ) ) {
+		if ( token == "idle" ) {
+			decl.ReadToken( &pose );
+			break;
+		}
+	}
+	idLexer		   rig( LEXFL_NOFATALERRORS );
+	idStrList	   names;
+	idList<int>	   parents;
+	idList<idVec3> positions;
+	if ( !rig.LoadFile( mesh ) || !rig.SkipUntilString( "joints" ) || !rig.ExpectTokenString( "{" ) ) {
+		common->Warning( "walk IK: missing skeleton for %s", mesh.c_str( ) );
+		return false;
+	}
+	while ( rig.ReadToken( &token ) && token != "}" ) {
+		names.Append( token );
+		int	   parent = rig.ParseInt( );
+		idVec3 position;
+		idVec3 rotation;
+		if ( parent < -1 || parent >= parents.Num( ) || !rig.Parse1DMatrix( 3, position.ToFloatPtr( ) ) ||
+			 !rig.Parse1DMatrix( 3, rotation.ToFloatPtr( ) ) ) {
+			return false;
+		}
+		parents.Append( parent );
+		positions.Append( position );
+	}
+	const char *const keys[]	 = { "waist", "hip1", "knee1", "ankle1", "foot1", "hip2", "knee2", "ankle2", "foot2" };
+	const char *const bones[]	 = { "pelvis",	 "lfemurYZ", "ltibia", "ltalus", "ltarsal",
+									 "rfemurYZ", "rtibia",	 "rtalus", "rtarsal" };
+	const int		  ancestor[] = { -1, 0, 1, 2, 3, 0, 5, 6, 7 };
+	int				  joints[ 9 ];
+	idStr			  bindings;
+	for ( int i = 0; i < 9; ++i ) {
+		joints[ i ] = names.FindIndex( bones[ i ] );
+		int parent	= joints[ i ];
+		if ( i && parent >= 0 ) {
+			parent = parents[ parent ];
+			while ( parent >= 0 && parent != joints[ ancestor[ i ] ] ) {
+				parent = parents[ parent ];
+			}
+		}
+		if ( parent < 0 || ( i && ( positions[ joints[ i ] ] - positions[ parent ] ).LengthSqr( ) < 0.001f ) ) {
+			common->Warning( "walk IK: %s lacks usable %s chain (%s)", mesh.c_str( ), keys[ i ], bones[ i ] );
+			return PublishGeneratedFile( output, definition, definition.Length( ) );
+		}
+		bindings += va( "\"ik_%s\" \"%s\"\n", keys[ i ], bones[ i ] );
+	}
+	if ( pose.IsEmpty( ) || fileSystem->ReadFile( pose, NULL ) <= 0 ) {
+		common->Warning( "walk IK: %s lacks a reference idle animation", mesh.c_str( ) );
+		return false;
+	}
+	const int idle = definition.Find( "anim idle " );
+	if ( idle < 0 ) {
+		return false;
+	}
+	definition.Insert( va( "anim ik_pose \"%s\"\n", pose.c_str( ) ), idle );
+	definition += va( "\nentityDef walk_ik/%s\n{\n", mesh.c_str( ) );
+	definition += bindings;
+	definition += "\"ik_numLegs\" \"2\"\n\"ik_dir1\" \"\"\n\"ik_dir2\" \"\"\n"
+				  "\"ik_smoothing\" \"0\"\n\"ik_waistSmoothing\" \"0\"\n\"ik_usePivot\" \"0\"\n"
+				  "\"ik_footShift\" \"0\"\n\"ik_waistShift\" \"0\"\n\"ik_minWaistFloorDist\" \"0\"\n"
+				  "\"ik_minWaistAnkleDist\" \"0\"\n\"ik_footSize\" \"4\"\n}\n";
+	common->Printf( "walk IK: %s calibrated from %s\n", mesh.c_str( ), pose.c_str( ) );
+	return PublishGeneratedFile( output, definition, definition.Length( ) );
+}
+
 static const char *const kejimObjectiveIds[] = { "KEJIM_POST_OBJ1", "KEJIM_POST_OBJ2", "KEJIM_BASE_OBJ1",
 												 "KEJIM_BASE_OBJ2", "KEJIM_BASE_OBJ3", "KEJIM_POST_OBJ3",
 												 "KEJIM_POST_OBJ4", "KEJIM_POST_OBJ5", "MISSIONFAILED_JAN" };
@@ -12351,6 +12427,41 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	}
 }
 
+static bool EnsureKyleGameplayRig( const char *base ) {
+	if ( fileSystem->ReadFile( "models/jk2/kyle_gameplay.md5mesh", NULL ) <= 0 ) {
+		ExportSkeletal( base, "models/players/kyle/model.glm", "models/players/_humanoid/_humanoid.gla",
+						"kyle_gameplay", NULL, NULL, "models/players/kyle/model_default.skin", 0.0f, false, NULL, NULL,
+						NULL, NULL, 1, false, NULL, true );
+	}
+	return fileSystem->ReadFile( "models/jk2/kyle_gameplay.q3anims", NULL ) > 0;
+}
+
+// Explicit aliases carry frame events. Point them at the same authored frames on the gameplay hierarchy.
+static bool ReadKyleGameplayClips( const char *base, idDict &clips ) {
+	if ( !EnsureKyleGameplayRig( base ) ) {
+		return false;
+	}
+	idLexer binding( LEXFL_NOFATALERRORS );
+	idLexer library( LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
+	idToken token;
+	if ( !binding.LoadFile( "models/jk2/kyle_gameplay.q3anims" ) || !binding.ReadToken( &token ) ||
+		 !library.LoadFile( token ) ) {
+		return false;
+	}
+	while ( library.ReadToken( &token ) ) {
+		if ( token == "clip" ) {
+			idToken clip;
+			idToken path;
+			if ( !library.ReadToken( &clip ) || !library.ReadToken( &path ) ) {
+				return false;
+			}
+			clips.Set( clip, path );
+		}
+		library.SkipRestOfLine( );
+	}
+	return !library.HadError( ) && clips.GetNumKeyVals( ) > 0;
+}
+
 static const char *const jk2FaceClips[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
 
 static idStr JK2FaceClipStem( const char *pose, bool anatomical ) {
@@ -12912,7 +13023,7 @@ static void ExportJK2JanGameplay( const char *base ) {
 		definition += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
 	}
 	definition += "}\n";
-	if ( success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+	if ( success && PublishWalkIKDefinition( descriptor, definition ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 gameplay Jan and authored death clips\n" );
 		return;
 	}
@@ -13216,7 +13327,7 @@ static void ExportJK2AnatomicalStormtrooper( const char *base ) {
 					true );
 	if ( owned.Num( ) > 0 && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, true, owned, definitions ) ) {
 		definitions += "}\n";
-		if ( PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		if ( PublishWalkIKDefinition( output, definitions ) ) {
 			common->Printf( "jkxQ3Convert: exported unbound anatomical stormtrooper model and all guard clips\n" );
 			return;
 		}
@@ -13469,7 +13580,7 @@ static void ExportJK2ShuttleGuards( const char *base, bool definitionOnly ) {
 					   double( rifle.offset.z ), double( rifle.angles.pitch ), double( rifle.angles.yaw ),
 					   double( rifle.angles.roll ), double( muzzle.x ), double( muzzle.y ), double( muzzle.z ) );
 	if ( success && ( definitionOnly || ExportJK2ShuttleGuardVoices( base, owned ) ) &&
-		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		 PublishWalkIKDefinition( output, definitions ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 shuttle guard skeletal assets and voice cues\n" );
 		return;
 	}
@@ -14386,7 +14497,7 @@ static void ExportJK2BaseSecurity( const char *base ) {
 						   "\"inv_name\" \"#str_%d\"\n}\n",
 						   key, 981107 + key );
 	}
-	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+	if ( success && PublishWalkIKDefinition( output, definitions ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 Base security officer, panel and key bundle\n" );
 		return;
 	}
@@ -14509,7 +14620,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 			"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n\"push\" \"300\"\n}\n"
 			"entityDef damage_bryar_imperial\n{\n\"inherit\" \"damage_blaster\"\n"
 			"\"damage\" \"14\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
-		success = success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) );
+		success = success && PublishWalkIKDefinition( descriptor, definition );
 		if ( success ) {
 			owned.Append( descriptor );
 			success = DeclManager_RegisterFile( soundDecl, DECL_SOUND ) &&
@@ -18932,42 +19043,37 @@ static void ExportJK2TurretEffects( const char *base ) {
 	common->Warning( "jkxQ3Convert: turret effect export failed" );
 }
 
-static void ExportJK2DirectionalSaber( const char *base ) {
+static void ExportJK2DirectionalSaber( const char *base, bool refresh = false ) {
 	const idStr descriptor = "def/saber_directions.def";
 	if ( fileSystem->ReadFile( "def/kyle_presentation.def", NULL ) <= 0 ) {
 		common->Warning( "jkxQ3Convert: export jk2-kyle-presentation before the directional saber clips" );
 		return;
 	}
-	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+	if ( ( !refresh && fileSystem->ReadFile( descriptor, NULL ) >= 0 ) ||
+		 fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: directional saber bundle already exists" );
 		return;
 	}
 	// These are the retail fast-stance sequences in _humanoid/animation.cfg.
 	const char *const clips[]	 = { "BOTH_A1_BL_TR", "BOTH_A1_BR_TL", "BOTH_A1_TL_BR", "BOTH_A1_TR_BL",
 									 "BOTH_A1_T__B_", "BOTH_A1__L__R", "BOTH_A1__R__L", "BOTH_P1_S1_T_" };
-	const char *const mesh		 = "models/players/kyle/model.glm";
-	const char *const skeleton	 = "models/players/_humanoid/_humanoid.gla";
 	idStr			  definition = "model kyle_saber_directional_model\n{\ninherit kyle_gameplay_model\n";
-	idList<idStr>	  owned;
-	bool			  success = true;
-	for ( const char *clip : clips ) {
-		idStr stem = idStr( "saber_" ) + clip;
-		stem.ToLower( );
-		const int before = owned.Num( );
-		ExportSkeletal( base, mesh, skeleton, stem, NULL, clip, NULL, 0.0f, false, &owned );
-		if ( owned.Num( ) != before + 1 ) {
-			success = false;
-			break;
-		}
-		definition += va( "anim %s models/jk2/%s.md5anim\n", clip, stem.c_str( ) );
-	}
-	definition += "}\n";
-	if ( success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
-		common->Printf( "jkxQ3Convert: exported seven authored JK2 fast directional saber clips and the top parry\n" );
+	idDict			  paths;
+	if ( !ReadKyleGameplayClips( base, paths ) ) {
 		return;
 	}
-	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
-		fileSystem->RemoveFileChecked( owned[ i ] );
+	for ( const char *clip : clips ) {
+		const char *path = paths.GetString( clip );
+		if ( !path[ 0 ] ) {
+			common->Warning( "jkxQ3Convert: missing gameplay animation %s", clip );
+			return;
+		}
+		definition += va( "anim %s \"%s\"\n", clip, path );
+	}
+	definition += "}\n";
+	if ( PublishGeneratedFile( descriptor, definition, definition.Length( ) ) ) {
+		common->Printf( "jkxQ3Convert: exported seven authored JK2 fast directional saber clips and the top parry\n" );
+		return;
 	}
 	common->Warning( "jkxQ3Convert: directional saber export failed; incomplete owned outputs removed" );
 }
@@ -19303,7 +19409,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 					  "\"force_grip_level\" \"2\"\n\"force_lightning_level\" \"1\"\n}\n";
 	}
 	const idStr output = idStr( "def/" ) + stem + ".def";
-	if ( success && PublishGeneratedFile( output.c_str( ), definition.c_str( ), definition.Length( ) ) ) {
+	if ( success && PublishWalkIKDefinition( output, definition ) ) {
 		common->Printf( "jkxQ3Convert: exported %s and the retail attack library\n", actor );
 		return;
 	}
@@ -19434,63 +19540,58 @@ static void ExportJK2PlayerSaber( const char *base ) {
 	common->Warning( "jkxQ3Convert: player saber export failed; incomplete owned outputs removed" );
 }
 
-static void ExportJK2SaberStyles( const char *base ) {
+static void ExportJK2SaberStyles( const char *base, bool refresh = false ) {
 	const idStr descriptor = "def/saber_styles.def";
 	if ( fileSystem->ReadFile( "def/saber_directions.def", NULL ) <= 0 ) {
 		common->Warning( "jkxQ3Convert: export jk2-saber-directions before the medium and strong saber clips" );
 		return;
 	}
-	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
+	if ( ( !refresh && fileSystem->ReadFile( descriptor, NULL ) >= 0 ) ||
+		 fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: saber stance bundle already exists" );
 		return;
 	}
-	const char *const clips[]  = { "BOTH_A2_BL_TR", "BOTH_A2_BR_TL", "BOTH_A2_TL_BR", "BOTH_A2_TR_BL", "BOTH_A2_T__B_",
-								   "BOTH_A2__L__R", "BOTH_A2__R__L", "BOTH_A3_BL_TR", "BOTH_A3_BR_TL", "BOTH_A3_TL_BR",
-								   "BOTH_A3_TR_BL", "BOTH_A3_T__B_", "BOTH_A3__L__R", "BOTH_A3__R__L" };
-	const char *const mesh	   = "models/players/kyle/model.glm";
-	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
+	const char *const clips[] = { "BOTH_A2_BL_TR", "BOTH_A2_BR_TL", "BOTH_A2_TL_BR", "BOTH_A2_TR_BL", "BOTH_A2_T__B_",
+								  "BOTH_A2__L__R", "BOTH_A2__R__L", "BOTH_A3_BL_TR", "BOTH_A3_BR_TL", "BOTH_A3_TL_BR",
+								  "BOTH_A3_TR_BL", "BOTH_A3_T__B_", "BOTH_A3__L__R", "BOTH_A3__R__L" };
 	idStr			  definition = "model kyle_saber_style_model\n{\ninherit kyle_saber_directional_model\n";
-	idList<idStr>	  owned;
-	bool			  success = true;
+	idDict			  paths;
+	if ( !ReadKyleGameplayClips( base, paths ) ) {
+		return;
+	}
 	for ( const char *clip : clips ) {
-		idStr stem = idStr( "saber_" ) + clip;
-		stem.ToLower( );
-		const int before = owned.Num( );
-		ExportSkeletal( base, mesh, skeleton, stem, NULL, clip, NULL, 0.0f, false, &owned );
-		if ( owned.Num( ) != before + 1 ) {
-			success = false;
-			break;
+		const char *path = paths.GetString( clip );
+		if ( !path[ 0 ] ) {
+			common->Warning( "jkxQ3Convert: missing gameplay animation %s", clip );
+			return;
 		}
-		definition += va( "anim %s models/jk2/%s.md5anim\n", clip, stem.c_str( ) );
+		definition += va( "anim %s \"%s\"\n", clip, path );
 	}
 	definition += "}\n"
 				  "entityDef damage_saber_1\n{\n"
 				  "\"damage\" \"40\"\n\"noArmor\" \"1\"\n\"push\" \"0\"\n\"noDifficultyScale\" \"1\"\n}\n"
 				  "entityDef damage_saber_2\n{\n\"inherit\" \"damage_saber_1\"\n\"damage\" \"60\"\n}\n"
 				  "entityDef damage_saber_3\n{\n\"inherit\" \"damage_saber_1\"\n\"damage\" \"100\"\n}\n";
-	if ( success && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+	if ( PublishGeneratedFile( descriptor, definition, definition.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported fourteen authored JK2 medium and strong directional saber clips\n" );
 		return;
-	}
-	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
-		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "jkxQ3Convert: saber stance export failed; incomplete owned outputs removed" );
 }
 
-static void ExportJK2KylePresentation( const char *base ) {
+static void ExportJK2KylePresentation( const char *base, bool refresh = false ) {
 	const char *const output	 = "def/kyle_presentation.def";
 	const char *const mesh		 = "models/players/kyle/model.glm";
 	const char *const skeleton	 = "models/players/_humanoid/_humanoid.gla";
-	const char *const nativeMesh = "models/jk2/cinematic2_kyle.md5mesh";
-	const char *const walk		 = "models/jk2/cinematic2_kyle_both_walk1.md5anim";
-	if ( fileSystem->ReadFile( output, NULL ) >= 0 ||
+	const char *const nativeMesh = "models/jk2/kyle_gameplay.md5mesh";
+	if ( ( !refresh && fileSystem->ReadFile( output, NULL ) >= 0 ) ||
 		 fileSystem->ReadFile( idStr( output ) + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: Kyle presentation output already exists" );
 		return;
 	}
-	if ( fileSystem->ReadFile( nativeMesh, NULL ) <= 0 || fileSystem->ReadFile( walk, NULL ) <= 0 ) {
-		common->Warning( "jkxQ3Convert: export jk2-cinematic2-actors before jk2-kyle-presentation" );
+	idDict paths;
+	if ( !ReadKyleGameplayClips( base, paths ) || !paths.FindKey( "BOTH_STAND1" ) || !paths.FindKey( "BOTH_WALK1" ) ) {
+		common->Warning( "jkxQ3Convert: incomplete Kyle gameplay rig or reference pose" );
 		return;
 	}
 	if ( fileSystem->ReadFile( "sound/footsteps.sndshd", NULL ) <= 0 ) {
@@ -19557,21 +19658,17 @@ static void ExportJK2KylePresentation( const char *base ) {
 									 "BOTH_ROLL_R" };
 	idStr definition = va( "model kyle_gameplay_model\n{\nmesh %s\n"
 						   "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n"
-						   "anim idle models/jk2/kyle_both_stand1.md5anim\n",
-						   nativeMesh );
-	AppendJK2FootstepAnimation( definition, stepClips[ 0 ], walk, stepFrames[ 0 ] );
-	idList<idStr> owned;
-	bool		  success = true;
+						   "anim idle \"%s\"\n",
+						   nativeMesh, paths.GetString( "BOTH_STAND1" ) );
+	AppendJK2FootstepAnimation( definition, stepClips[ 0 ], va( "\"%s\"", paths.GetString( "BOTH_WALK1" ) ),
+								stepFrames[ 0 ] );
 	for ( const char *clip : clips ) {
-		idStr stem = idStr( "kyle_" ) + clip;
-		stem.ToLower( );
-		const int previous = owned.Num( );
-		ExportSkeletal( base, mesh, skeleton, stem, NULL, clip, NULL, 0.0f, false, &owned );
-		if ( owned.Num( ) == previous ) {
-			success = false;
-			break;
+		const char *file = paths.GetString( clip );
+		if ( !file[ 0 ] ) {
+			common->Warning( "jkxQ3Convert: missing Kyle gameplay clip %s", clip );
+			return;
 		}
-		const idStr path	 = "models/jk2/" + stem + ".md5anim";
+		const idStr path	 = va( "\"%s\"", file );
 		int			stepClip = 1;
 		while ( stepClip < stepClipCount && idStr::Cmp( clip, stepClips[ stepClip ] ) != 0 ) {
 			++stepClip;
@@ -19594,16 +19691,13 @@ static void ExportJK2KylePresentation( const char *base ) {
 		"entityDef player_kyle\n{\n\"inherit_presentation\" \"kyle_presentation\"\n"
 		"\"inherit\" \"player_bryar_e11\"\n\"player_body\" \"1\"\n\"snd_footstep\" \"footstep_boot\"\n"
 		"\"def_head\" \"\"\n\"override_head\" \"\"\n\"skin\" \"\"\n\"spawn_skin\" \"\"\n"
-		"\"ragdoll\" \"\"\n\"ik_numLegs\" \"0\"\n\"offsetModel\" \"0 0 24\"\n"
+		"\"ragdoll\" \"\"\n\"terrain_foot_placement\" \"1\"\n\"offsetModel\" \"0 0 24\"\n"
 		"\"joint_hips\" \"pelvis\"\n\"joint_chest\" \"thoracic\"\n\"joint_head\" \"cranium\"\n"
 		"\"joint_chestOffset\" \"thoracic\"\n\"joint_look_neck\" \"cervical\"\n\"joint_look_head\" \"cranium\"\n"
 		"\"joint_leftEye\" \"leye\"\n\"joint_rightEye\" \"reye\"\n\"sound_bone\" \"cranium\"\n}\n";
-	if ( success && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+	if ( PublishWalkIKDefinition( output, definition ) ) {
 		common->Printf( "jkxQ3Convert: exported Kyle gameplay animation channels and retail right-hand tag\n" );
 		return;
-	}
-	for ( int index = 0; index < owned.Num( ); ++index ) {
-		fileSystem->RemoveFileChecked( owned[ index ] );
 	}
 	common->Warning( "jkxQ3Convert: Kyle presentation export failed; incomplete owned outputs removed" );
 }
@@ -21229,6 +21323,35 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 }
 
 static void ConvertWithNamespace( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "refresh-walk-ik" ) ) {
+		const idStr stem = args.Argv( 2 );
+		if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+			return;
+		}
+		if ( stem == "kyle_presentation" ) {
+			ExportJK2KylePresentation( args.Argv( 3 ), true );
+			return;
+		}
+		if ( stem == "saber_styles" ) {
+			ExportJK2SaberStyles( args.Argv( 3 ), true );
+			return;
+		}
+		if ( stem == "saber_directions" ) {
+			ExportJK2DirectionalSaber( args.Argv( 3 ), true );
+			return;
+		}
+		const idStr output = "def/" + stem + ".def";
+		void	   *raw	   = NULL;
+		if ( fileSystem->ReadFile( output, &raw ) > 0 ) {
+			idStr definition( static_cast<const char *>( raw ) );
+			fileSystem->FreeFile( raw );
+			if ( definition.Find( "anim ik_pose " ) < 0 ) {
+				PublishWalkIKDefinition( output, definition );
+			}
+		}
+		return;
+	}
+
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-explosions" ) == 0 ) {
 		ExportJK2PostHallExplosions( args.Argv( 2 ) );
 		return;
