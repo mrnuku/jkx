@@ -11,12 +11,32 @@ extern const idEventDef AI_WeaponChargeFire( "<weaponChargeFire>", "ssd" );
 extern const idEventDef AI_CombatE11Shot( "<jkxCombatE11Shot>", "sd" );
 extern const idEventDef AI_ScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
 
+// G_SetEnemy sets initial aim on first acquisition, including for an allied infantry actor.
+void jkxNPC::OnEnemyChange( idEntity *oldEnemy ) {
+	idAI::OnEnemyChange( oldEnemy );
+	if ( oldEnemy || !enemy.ent || team != AITEAM_MARINE ) {
+		return;
+	}
+	const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	if ( weapon != jk2::weapon_t::WP_BLASTER && weapon != jk2::weapon_t::WP_REPEATER &&
+		 weapon != jk2::weapon_t::WP_BOWCASTER && weapon != jk2::weapon_t::WP_THERMAL ) {
+		return;
+	}
+	const int skill = g_skill.GetInteger( );
+	const int aim = spawnArgs.GetInt( "aim", "3" ) - 5 * skill + jk2::RandomInteger( gameLocal.random, 4 * skill + 1 );
+	spawnArgs.SetInt( "currentAim", aim );
+	spawnArgs.SetInt( "aimDebounce",
+					  gameLocal.time + 500 + ( 3 - skill ) * 100 + jk2::RandomInteger( gameLocal.random, 1001 ) );
+}
+
 // NPC_BSFollowLeader calls NPC_AimWiggle and NPC_UpdateFiringAngles once per behavior decision.
 void jkxNPC::UpdateFollowerAim( ) {
 	idEntity *target = enemy.ent.GetEntity( );
+	const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 	if ( !FollowingLeader( ) || !target || !target->IsType( idActor::Type ) || target->health <= 0 || aifl.dead ||
 		 aifl.scripted || CinematicOwnsBehavior( ) || IsFrozenSolid( ) || spawnArgs.GetBool( "force_fire" ) ||
-		 spawnArgs.GetBool( "force_fire_action" ) || jkxWeaponFire::Equipped( *this ) != jk2::weapon_t::WP_BLASTER ) {
+		 spawnArgs.GetBool( "force_fire_action" ) || weapon == jk2::weapon_t::WP_NONE ||
+		 weapon == jk2::weapon_t::WP_SABER || weapon == jk2::weapon_t::WP_STUN_BATON ) {
 		if ( spawnArgs.FindKey( "followAimEnemy" ) ) {
 			spawnArgs.Delete( "followAimEnemy" );
 		}
@@ -47,7 +67,7 @@ void jkxNPC::UpdateFollowerAim( ) {
 	}
 	idVec3 muzzle;
 	idMat3 axis;
-	if ( !GetAttachedMuzzle( "e11", muzzle, axis ) ) {
+	if ( !GetAttachedMuzzle( jkxWeaponFire::AttackName( weapon ), muzzle, axis ) ) {
 		muzzle = GetEyePosition( );
 	}
 	idVec3 head = static_cast<idActor *>( target )->GetEyePosition( );
@@ -56,6 +76,16 @@ void jkxNPC::UpdateFollowerAim( ) {
 		head.y = target->GetPhysics( )->GetOrigin( ).y;
 	}
 	const idAngles desired = ( head + offsets - muzzle ).ToAngles( );
+	const int	   aimDeadline = spawnArgs.GetInt( "aimDebounce" );
+	if ( gameLocal.time > aimDeadline ) {
+		if ( aimDeadline ) {
+			const int change = enemy.fl.inFov && CanShootAt( *static_cast<idActor *>( target ), muzzle ) ? 2 : 1;
+			spawnArgs.SetInt( "currentAim", idMath::ClampInt( -30, spawnArgs.GetInt( "aim", "3" ),
+															  spawnArgs.GetInt( "currentAim" ) + change ) );
+		}
+		const int debounce = 500 + ( 3 - g_skill.GetInteger( ) ) * 100;
+		spawnArgs.SetInt( "aimDebounce", gameLocal.time + debounce + jk2::RandomInteger( gameLocal.random, 1001 ) );
+	}
 	idAngles	   aim	   = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
 	aim.yaw += idMath::ClampFloat( -7.0f, 7.0f, idMath::AngleDelta( desired.yaw, aim.yaw ) ) + errors.y;
 	aim.pitch += idMath::ClampFloat( -7.0f, 7.0f, idMath::AngleDelta( desired.pitch, aim.pitch ) ) + errors.x;
@@ -300,8 +330,9 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			dir				  = idAngles( -pitch, move.current_yaw, 0.0f ).ToForward( ) * physicsObj.GetGravityAxis( );
 		}
 	}
-	const bool followerShot = !authoredFire && !coverFire && target == enemy.ent.GetEntity( ) &&
-							  sharedWeapon == jk2::weapon_t::WP_BLASTER && GetFollowerAim( dir );
+	const bool followerShot = !authoredFire && !coverFire && target == enemy.ent.GetEntity( ) && weaponDefinition &&
+							  sharedWeapon == jkxWeaponFire::Equipped( *this ) &&
+							  !( sharedWeapon == jk2::weapon_t::WP_DISRUPTOR && alternate ) && GetFollowerAim( dir );
 	if ( followerShot ) {
 		axis = dir.ToMat3( );
 	} else {
@@ -310,11 +341,18 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 
 	for ( i = 0; i < attack_count; i++ ) {
-		if ( followerShot ) {
-			// WP_FireBlaster applies the ordinary rifle spread to pitch and yaw independently.
+		if ( followerShot &&
+			 ( sharedWeapon == jk2::weapon_t::WP_BLASTER || sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL ||
+			   sharedWeapon == jk2::weapon_t::WP_REPEATER ) ) {
+			// Ordinary Outcast pistol and rifle fire offsets pitch and yaw independently.
+			const float spread = sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL
+									 ? Max( 0, 5 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f
+									 : profile.spread;
 			idAngles shot = axis[ 0 ].ToAngles( );
-			shot.pitch += profile.spread * gameLocal.random.CRandomFloat( );
-			shot.yaw += profile.spread * gameLocal.random.CRandomFloat( );
+			if ( spread > 0.0f ) {
+				shot.pitch += spread * gameLocal.random.CRandomFloat( );
+				shot.yaw += spread * gameLocal.random.CRandomFloat( );
+			}
 			dir = shot.ToForward( );
 		} else {
 			const float angle = idMath::Sin( attack_spread * gameLocal.random.RandomFloat( ) );
@@ -328,6 +366,10 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		}
 
 
+		if ( followerShot && DebugActions( ) ) {
+			gameLocal.Printf( "FOLLOW_SHOT t=%d actor=%s weapon=%s currentAim=%d direction=(%s)\n", gameLocal.time,
+							  GetName( ), attackName, spawnArgs.GetInt( "currentAim" ), dir.ToString( 5 ) );
+		}
 		if ( attack_hitscan ) {
 			gameLocal.HitScan( *attackDict, muzzleOrigin, dir, muzzleOrigin, this, false,
 							   weaponDefinition != NULL ? profile.power : combat.aggressiveScale );

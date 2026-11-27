@@ -59,6 +59,7 @@ protected:
 	bool CinematicOwnsBehavior( ) const override;
 	bool GetWatchPoint( idVec3 &point ) override;
 	void UpdateFollowerAim( );
+	void OnEnemyChange( idEntity *oldEnemy ) override;
 	bool GetFollowerAim( idVec3 &direction ) const override;
 	float FollowDistance( ) const override;
 	bool BackAwayFromLeader( float followDistance ) override;

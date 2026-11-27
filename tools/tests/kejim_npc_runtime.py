@@ -844,6 +844,11 @@ def main() -> None:
                     """script '$panel.remove()'""", """script '$lower.remove()'""", "echo REOPENED", "waitMsec 4000",
                     "echo TURN_TARGET", 'script "$defender.setOrigin($defender.getOrigin() + \'0 128 0\')"',
                     "waitMsec 2000"]
+        for weapon in ("repeater", "bryar"):
+            commands.extend([f"echo FOLLOW_WEAPON_{weapon}",
+                             f"""script '$shooter.setKey("weapon_attack", "{weapon}")'""",
+                             """script '$shooter.setKey("alt_fire", "0")'""", "waitMsec 400",
+                             f"""script '$shooter.attack("{weapon}", "rhand")'""", "waitMsec 900"])
     if args.escort_sight:
         label = "kejim-follow-sight"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1337,6 +1342,7 @@ void startRaisedJump() {
         covered, _, phases = phases.partition("\nFULL_COVER")
         blocked, _, reopened = phases.partition("\nREOPENED")
         reopened, _, turn = reopened.partition("\nTURN_TARGET")
+        turn, _, other_weapons = turn.partition("\nFOLLOW_WEAPON_repeater")
         counts = [phase.count("WEAPON_SHOT actor=shooter ") for phase in (clear, covered, blocked, reopened)]
         if not all(counts[i] for i in (0, 1, 3)) or counts[2]:
             raise RuntimeError(f"Follower shots in open, head-covered, fully covered and reopened lanes: {counts}")
@@ -1370,6 +1376,24 @@ void startRaisedJump() {
         if samples < 5 or not limited_turn or not deviations or max(deviations) > 1.55:
             raise RuntimeError(f"Follower moving-target aim: {samples} decisions, bolt deviations {deviations}")
         print(f"Follower turn matched on {samples} decisions; maximum bolt deviation per axis {max(deviations):.2f} degrees.")
+        measured = {}
+        for line in other_weapons.splitlines():
+            tracked = re.search(r"FOLLOW_AIM .*?actor=shooter .*? aim=\(([^)]+)\)", line)
+            if tracked:
+                aim = list(map(float, tracked[1].split()))
+            shot = re.search(r"FOLLOW_SHOT .*?actor=shooter weapon=(repeater|bryar) currentAim=(-?\d+) direction=\(([^)]+)\)", line)
+            if shot:
+                x, y, z = map(float, shot[3].split())
+                angles = math.degrees(math.atan2(-z, math.hypot(x, y))), math.degrees(math.atan2(y, x))
+                error = max(abs((actual - expected + 180) % 360 - 180) for actual, expected in zip(angles, aim))
+                limit = 1.4 if shot[1] == "repeater" else max(0, 5 - int(shot[2])) * 0.25
+                if error > limit + 0.025:
+                    raise RuntimeError(f"{shot[1]} follower bolt deviation {error} exceeds {limit}")
+                measured.setdefault(shot[1], []).append(error)
+        if set(measured) != {"bryar", "repeater"}:
+            raise RuntimeError(f"Missing follower weapon release: {measured}")
+        print("Maximum follower bolt deviation per axis: " + ", ".join(
+            f"{weapon} {max(values):.2f} degrees ({len(values)} bolts)" for weapon, values in measured.items()))
         return
     if args.escort_sight:
         positions = [tuple(map(float, xyz.split())) for xyz in re.findall(

@@ -12787,3 +12787,4 @@ state and older implementation boundaries do not override the current roadmap.
 - Jan adjusts her follow position when a friendly blocks her view down the weapon, and walks when the route and sightline are clear.
 - When following the player, Jan can fire at an exposed opponent whose head is behind cover.
 - When Jan follows you, her rifle turns toward a moving enemy and her shots follow that aim during the turn.
+- Armed followers keep tracking their opponent when changing from an E-11 to a Bryar pistol or repeater.
