@@ -76,17 +76,21 @@ void jkxNPC::UpdateFollowerAim( ) {
 		head.y = target->GetPhysics( )->GetOrigin( ).y;
 	}
 	const idAngles desired = ( head + offsets - muzzle ).ToAngles( );
+	idAngles	   aim	   = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
+	const bool	   inFov =
+		jk2::ActorInFOV( *this, *static_cast<idActor *>( target ), aim.ToForward( ),
+						 0.5f * spawnArgs.GetFloat( "fov", "180" ), 0.5f * spawnArgs.GetFloat( "vfov", "120" ) );
+	spawnArgs.SetBool( "followEnemyInFov", inFov );
 	const int	   aimDeadline = spawnArgs.GetInt( "aimDebounce" );
 	if ( gameLocal.time > aimDeadline ) {
 		if ( aimDeadline ) {
-			const int change = enemy.fl.inFov && CanShootAt( *static_cast<idActor *>( target ), muzzle ) ? 2 : 1;
+			const int change = inFov && CanShootAt( *static_cast<idActor *>( target ), muzzle ) ? 2 : 1;
 			spawnArgs.SetInt( "currentAim", idMath::ClampInt( -30, spawnArgs.GetInt( "aim", "3" ),
 															  spawnArgs.GetInt( "currentAim" ) + change ) );
 		}
 		const int debounce = 500 + ( 3 - g_skill.GetInteger( ) ) * 100;
 		spawnArgs.SetInt( "aimDebounce", gameLocal.time + debounce + jk2::RandomInteger( gameLocal.random, 1001 ) );
 	}
-	idAngles	   aim	   = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
 	// ClientThink_real records lastAngles before applying this move's view command.
 	spawnArgs.SetAngles( "previousFollowAim", aim );
 	spawnArgs.SetInt( "followAimChanged", gameLocal.time );
@@ -100,9 +104,9 @@ void jkxNPC::UpdateFollowerAim( ) {
 		tracking && previousDeadline + 100 > gameLocal.time ? previousDeadline + 100 : gameLocal.time + 100;
 	spawnArgs.SetInt( "followAimNext", nextDecision );
 	if ( DebugActions( ) ) {
-		gameLocal.Printf( "FOLLOW_AIM t=%d actor=%s desired=(%s) aim=(%s) error=(%s) nextError=%d\n", gameLocal.time,
-						  GetName( ), desired.ToString( 3 ), aim.ToString( 3 ), errors.ToString( 3 ),
-						  spawnArgs.GetInt( "aimErrorDebounceTime" ) );
+		gameLocal.Printf( "FOLLOW_AIM t=%d actor=%s desired=(%s) aim=(%s) error=(%s) nextError=%d inFov=%d\n",
+						  gameLocal.time, GetName( ), desired.ToString( 3 ), aim.ToString( 3 ), errors.ToString( 3 ),
+						  spawnArgs.GetInt( "aimErrorDebounceTime" ), int( inFov ) );
 	}
 }
 
@@ -905,14 +909,16 @@ bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 	if ( action == &actionRangedAttack && spawnArgs.GetBool( "weapon_none" ) ) {
 		return false;
 	}
-	if ( !enemy.ent || !enemy.fl.inFov || enemy.ent->spawnArgs.GetBool( "no_npc_shots" ) ) {
+	idVec3	   facing;
+	const bool tracking = action == &actionRangedAttack && GetFollowerAim( facing );
+	if ( !enemy.ent || !( tracking ? spawnArgs.GetBool( "followEnemyInFov" ) : enemy.fl.inFov ) ||
+		 enemy.ent->spawnArgs.GetBool( "no_npc_shots" ) ) {
 		return false;
 	}
 
 	if ( action == &actionRangedAttack && FollowingLeader( ) ) {
 		const idVec3 direction = enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
-		idVec3		 facing;
-		if ( !GetFollowerAim( facing ) ) {
+		if ( !tracking ) {
 			facing = viewAxis[ 0 ];
 		}
 		const float yaw = idMath::Fabs( idMath::AngleDelta( facing.ToYaw( ), direction.ToYaw( ) ) );

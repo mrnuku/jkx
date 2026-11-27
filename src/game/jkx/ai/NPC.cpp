@@ -1182,15 +1182,38 @@ static idEntity *TraceFollowLine( jkxNPC &actor, trace_t &trace, const idVec3 &s
 	return hit;
 }
 
+static void ActorSightPoints( const idActor &target, idVec3 ( &spots )[ 3 ] ) {
+	const idPhysics *body = target.GetPhysics( );
+	const idVec3	 feet = body->GetOrigin( );
+	const idVec3	 up	  = -body->GetGravityNormal( );
+	// Outcast humanoid origins are 24 units above the standing hull bottom.
+	spots[ 0 ] = feet + up * 24.0f;
+	spots[ 1 ] = target.GetEyePosition( );
+	spots[ 2 ] = feet + up * 12.0f;
+}
+
+bool jk2::ActorInFOV( const idActor &observer, const idActor &target, const idVec3 &forward, float horizontal,
+					  float vertical ) {
+	idVec3 spots[ 3 ];
+	ActorSightPoints( target, spots );
+	const idVec3   eyes	  = observer.GetEyePosition( );
+	const idAngles facing = forward.ToAngles( );
+	for ( const idVec3 &point : spots ) {
+		const idAngles aim = ( point - eyes ).ToAngles( );
+		if ( idMath::Fabs( idMath::AngleDelta( aim.yaw, facing.yaw ) ) <= horizontal &&
+			 idMath::Fabs( idMath::AngleDelta( aim.pitch, facing.pitch ) ) <= vertical ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool jkxNPC::CheckLeaderVisibility( idActor &guide ) {
 	if ( guide.IsHidden( ) || !SharesPVS( guide ) ) {
 		return false;
 	}
-	const idPhysics *body = guide.GetPhysics( );
-	const idVec3	 feet = body->GetOrigin( );
-	const idVec3	 up	  = -body->GetGravityNormal( );
-	// Outcast humanoid origins are 24 units above the standing hull bottom.
-	const idVec3 spots[] = { feet + up * 24.0f, guide.GetEyePosition( ), feet + up * 12.0f };
+	idVec3 spots[ 3 ];
+	ActorSightPoints( guide, spots );
 	trace_t		 trace;
 	bool		 visible = false;
 	for ( int i = 0; i < 3; ++i ) {
