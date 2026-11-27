@@ -1526,37 +1526,12 @@ bool jkxJedi::StrafeDestination( int forward, int right, idVec3 &destination ) {
 	const idVec3	 origin	 = physics->GetOrigin( );
 	const idMat3	 axes	 = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
 	const idVec3	 probe	 = origin + axes[ 0 ] * ( forward * 0.5f ) - axes[ 1 ] * ( right * 0.5f );
-	const float		 step	 = 18.0f;
-	idBounds		 hull	 = physics->GetBounds( );
-	hull[ 0 ].z += step;
-	const int solid = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
-	trace_t	  across;
-	jk2::TraceMovementHull( *this, across, origin, probe, hull, solid | CONTENTS_MONSTERCLIP );
-	const idEntity *goal   = move.goalEntity.GetEntity( );
-	const char	   *result = "wall";
-	bool			clear  = false;
-	if ( across.fraction < 0.6f ) {
-		const idEntity *hit = gameLocal.GetTraceEntity( across );
-		clear				= hit != NULL && ( hit == GetEnemy( ) || hit == goal );
-		destination			= probe;
-		if ( clear ) {
-			result = "goal";
-		}
-	} else {
-		const float	 lowerGoal = goal ? Min( 0.0f, goal->GetPhysics( )->GetOrigin( ).z - origin.z ) : 0.0f;
-		const idVec3 bottom	   = across.endpos + idVec3( 0, 0, lowerGoal - 4.0f * step - 1.0f );
-		trace_t		 floor;
-		jk2::TraceMovementHull( *this, floor, across.endpos, bottom, hull, solid );
-		clear		= floor.fraction < 1.0f;
-		result		= clear ? "support" : "drop";
-		destination = across.endpos;
-		if ( clear && floor.fraction > 0.0f ) {
-			destination.z = floor.endpos.z + step;
-		}
-	}
+	float			 travel;
+	const char		*result;
+	const bool clear = ProbeGroundMove( probe, move.goalEntity.GetEntity( ), GetEnemy( ), destination, travel, result );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_STRAFE t=%d actor=%s forward=%d right=%d travel=%.3f result=%s\n", gameLocal.time,
-						  GetName( ), forward, right, across.fraction, result );
+						  GetName( ), forward, right, travel, result );
 	}
 	return clear;
 }

@@ -59,6 +59,9 @@ protected:
 	bool CinematicOwnsBehavior( ) const override;
 	bool GetWatchPoint( idVec3 &point ) override;
 	float FollowDistance( ) const override;
+	bool BackAwayFromLeader( float followDistance ) override;
+	bool ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal, idVec3 &destination,
+						  float &travel, const char *&result );
 	bool ShouldCloseOnLeader( float distance, float followDistance ) const override;
 	bool UnderPlayerCrosshair( idPlayer &player ) const;
 	bool ForcedMarch( ) const;
