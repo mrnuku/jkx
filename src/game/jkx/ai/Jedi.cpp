@@ -1559,16 +1559,6 @@ jk2::jediRank_t jkxJedi::Rank( ) const {
 	return jk2::RANK_CIVILIAN;
 }
 
-// The Q4 collision manager tests initial overlap on a stationary trace.
-static bool TraceStep( jkxJedi &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
-					   int mask ) {
-	if ( gameLocal.TraceBounds( &actor, trace, start, start, hull, mask, &actor ) ) {
-		return true;
-	}
-	gameLocal.TraceBounds( &actor, trace, start, end, hull, mask, &actor );
-	return false;
-}
-
 // NPC_MoveDirClear with reset=false, used when Jedi_Strafe chooses a side.
 // A Q4 movement goal denotes the actor origin with its full hull on the floor.
 bool jkxJedi::StrafeDestination( int forward, int right, idVec3 &destination ) {
@@ -1581,7 +1571,7 @@ bool jkxJedi::StrafeDestination( int forward, int right, idVec3 &destination ) {
 	hull[ 0 ].z += step;
 	const int solid = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
 	trace_t	  across;
-	TraceStep( *this, across, origin, probe, hull, solid | CONTENTS_MONSTERCLIP );
+	jk2::TraceMovementHull( *this, across, origin, probe, hull, solid | CONTENTS_MONSTERCLIP );
 	const idEntity *goal   = move.goalEntity.GetEntity( );
 	const char	   *result = "wall";
 	bool			clear  = false;
@@ -1596,7 +1586,7 @@ bool jkxJedi::StrafeDestination( int forward, int right, idVec3 &destination ) {
 		const float	 lowerGoal = goal ? Min( 0.0f, goal->GetPhysics( )->GetOrigin( ).z - origin.z ) : 0.0f;
 		const idVec3 bottom	   = across.endpos + idVec3( 0, 0, lowerGoal - 4.0f * step - 1.0f );
 		trace_t		 floor;
-		TraceStep( *this, floor, across.endpos, bottom, hull, solid );
+		jk2::TraceMovementHull( *this, floor, across.endpos, bottom, hull, solid );
 		clear		= floor.fraction < 1.0f;
 		result		= clear ? "support" : "drop";
 		destination = across.endpos;
@@ -4697,7 +4687,7 @@ bool jkxJedi::ClearWalkToEnemy( const idEntity &target, const idVec3 &dest ) {
 	hull[ 0 ].z += step;
 	const int mask = GetPhysics( )->GetClipMask( );
 	trace_t trace;
-	if ( TraceStep( *this, trace, start, dest, hull, mask ) ) {
+	if ( jk2::TraceMovementHull( *this, trace, start, dest, hull, mask ) ) {
 		if ( DebugActions( ) ) {
 			const idEntity *hit = gameLocal.GetTraceEntity( trace );
 			gameLocal.Printf( "JEDI_DIRECT_PATH t=%d actor=%s result=startsolid hit=%s\n", gameLocal.time, GetName( ),
@@ -4866,7 +4856,7 @@ static bool ChaseWallLanding( jkxJedi &actor, const trace_t &wall, idVec3 veloci
 		const float	 time  = duration * sample / 24;
 		const idVec3 point = start + velocity * time - idVec3( 0, 0, 0.5f * gravity * time * time );
 		trace_t		 contact;
-		if ( TraceStep( actor, contact, previous, point, actor.GetPhysics( )->GetBounds( ), mask ) ) {
+		if ( jk2::TraceMovementHull( actor, contact, previous, point, actor.GetPhysics( )->GetBounds( ), mask ) ) {
 			return false;
 		}
 		if ( contact.fraction < 1.0f ) {
@@ -4901,7 +4891,7 @@ static int PreferredChaseArc( jkxJedi &actor, const idVec3 &origin, const idVec3
 			const idVec3 point	= origin + velocity * time - idVec3( 0, 0, 0.5f * worldGravity * time * time );
 			const int	 mask	= point.z < previous.z ? solid : solid | CONTENTS_MONSTERCLIP;
 			trace_t		 hit;
-			if ( TraceStep( actor, hit, previous, point, physics->GetBounds( ), mask ) ) {
+			if ( jk2::TraceMovementHull( actor, hit, previous, point, physics->GetBounds( ), mask ) ) {
 				break;
 			}
 			if ( hit.fraction < 1.0f ) {

@@ -2116,6 +2116,16 @@ bool jkxNPC::CanRecoverWeapon( ) const {
 		   !ForcedMarch( );
 }
 
+// The Q4 collision manager tests initial overlap on a stationary trace.
+bool jk2::TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
+							 int mask ) {
+	if ( gameLocal.TraceBounds( &actor, trace, start, start, hull, mask, &actor ) ) {
+		return true;
+	}
+	gameLocal.TraceBounds( &actor, trace, start, end, hull, mask, &actor );
+	return false;
+}
+
 static bool IsRecoverableRifle( const idItem &item ) {
 	const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
 	return droppedAt >= 0 && gameLocal.time - droppedAt >= 3000 && item.CanPickUp( ) &&
@@ -2169,8 +2179,15 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 		const int  area = aas ? PointReachableAreaNum( floor ) : 0;
 		aasPath_t  path;
 		const bool routed = ownArea && area && PathToGoal( path, ownArea, origin, area, floor );
-		if ( !routed && !DirectNavGoalDestination( item, floor ) ) {
-			continue;
+		if ( !routed ) {
+			// NAV_ClearPathToPoint raises the bottom of a walking actor's hull by STEPSIZE.
+			idBounds hull = physicsObj.GetBounds( );
+			hull[ 0 ].z	  = Min( hull[ 0 ].z + 18.0f, hull[ 1 ].z );
+			trace_t trace;
+			if ( jk2::TraceMovementHull( *this, trace, origin, position, hull, MASK_MONSTERSOLID ) ||
+				 trace.fraction < 1.0f ) {
+				continue;
+			}
 		}
 		best		= distance;
 		nearest		= &item;
