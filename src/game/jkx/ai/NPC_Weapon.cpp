@@ -326,11 +326,18 @@ bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 		if ( mount == NULL ) {
 			mount = item;
 		}
-		if ( idStr::Cmp( item->spawnArgs.GetString( "muzzle_attack" ), attackName ) == 0 ) {
+		if ( idStr::Cmp( item->spawnArgs.GetString( "muzzle_attack" ), attackName ) == 0 &&
+			 !( item->IsHidden( ) && item->EventIsPosted( &EV_Remove ) ) ) {
 			selected = item;
 		}
 	}
-	if ( selected == NULL && mount != NULL ) {
+	if ( selected == NULL ) {
+		const char *mountName =
+			spawnArgs.GetString( "blaster_attachment", spawnArgs.GetString( "def_attach_e11", "e11_held" ) );
+		const idDict *binding = mount ? &mount->spawnArgs : gameLocal.FindEntityDefDict( mountName, false );
+		if ( !binding || animator.GetJointHandle( binding->GetString( "joint" ) ) == INVALID_JOINT ) {
+			return false;
+		}
 		const idDict *definition = jkxWeaponFire::Definition( kind );
 		if ( definition == NULL || definition->GetString( "model_world" )[ 0 ] == '\0' ) {
 			return false;
@@ -339,9 +346,9 @@ bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 		args.Set( "classname", "held_weapon" );
 		args.Set( "spawnclass", "idAnimatedEntity" );
 		args.Set( "model", definition->GetString( "model_world" ) );
-		args.Set( "joint", mount->spawnArgs.GetString( "joint" ) );
-		args.Set( "joint_local_offset", mount->spawnArgs.GetString( "joint_local_offset" ) );
-		args.Set( "angles", mount->spawnArgs.GetString( "angles" ) );
+		args.Set( "joint", binding->GetString( "joint" ) );
+		args.Set( "joint_local_offset", binding->GetString( "joint_local_offset" ) );
+		args.Set( "angles", binding->GetString( "angles" ) );
 		args.SetBool( "weapon_attachment", true );
 		args.SetBool( "remove", true );
 		args.SetBool( "noclipmodel", true );
@@ -371,6 +378,10 @@ bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 		}
 		selected->spawnArgs.SetVector( "muzzle_offset", muzzle );
 		Attach( selected );
+		if ( DebugActions( ) && selected->GetBindMaster( ) == this ) {
+			gameLocal.Printf( "NPC_WEAPON_MOUNT actor=%s attack=%s model=%s joint=%s\n", GetName( ), attackName,
+							  selected->spawnArgs.GetString( "model" ), selected->spawnArgs.GetString( "joint" ) );
+		}
 	}
 	if ( selected == NULL ) {
 		return false;

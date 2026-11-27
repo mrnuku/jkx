@@ -2126,10 +2126,16 @@ bool jk2::TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, c
 	return false;
 }
 
-static bool IsRecoverableRifle( const idItem &item ) {
+static jk2::weapon_t RecoverableFirearm( const idItem &item ) {
 	const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
-	return droppedAt >= 0 && gameLocal.time - droppedAt >= 3000 && item.CanPickUp( ) &&
-		   jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) ) == jk2::weapon_t::WP_BLASTER;
+	if ( droppedAt < 0 || gameLocal.time - droppedAt < 3000 || !item.CanPickUp( ) ) {
+		return jk2::weapon_t::WP_NONE;
+	}
+	const jk2::weapon_t weapon = jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) );
+	if ( weapon < jk2::weapon_t::WP_BRYAR_PISTOL || weapon > jk2::weapon_t::WP_ROCKET_LAUNCHER ) {
+		return jk2::weapon_t::WP_NONE;
+	}
+	return weapon;
 }
 
 bool jkxNPC::UpdateWeaponGoal( ) {
@@ -2138,7 +2144,7 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 		idEntityPtr<idItem> item;
 		item.SetSpawnId( pending );
 		if ( item.GetEntity( ) && move.goalEntity == item.GetEntity( ) && move.fl.moving &&
-			 IsRecoverableRifle( *item.GetEntity( ) ) && CanRecoverWeapon( ) ) {
+			 RecoverableFirearm( *item.GetEntity( ) ) != jk2::weapon_t::WP_NONE && CanRecoverWeapon( ) ) {
 			return true;
 		}
 		if ( move.goalEntity.GetSpawnId( ) == pending ) {
@@ -2165,7 +2171,7 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 			continue;
 		}
 		idItem &item = *static_cast<idItem *>( candidate );
-		if ( !IsRecoverableRifle( item ) ) {
+		if ( RecoverableFirearm( item ) == jk2::weapon_t::WP_NONE ) {
 			continue;
 		}
 		const idVec3 position = item.GetPhysics( )->GetOrigin( );
@@ -2224,10 +2230,30 @@ void jkxNPC::TouchDroppedWeapons( ) {
 		}
 		idItem	 &item		= *static_cast<idItem *>( entity );
 		const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
-		if ( !IsRecoverableRifle( item ) || !physicsObj.ClipContents( contacts[ i ] ) || !EquipBlaster( ) ) {
+		const jk2::weapon_t weapon	  = RecoverableFirearm( item );
+		if ( weapon == jk2::weapon_t::WP_NONE || !physicsObj.ClipContents( contacts[ i ] ) ) {
 			continue;
 		}
-		spawnArgs.SetBool( "e11_drop", true );
+
+		const char *attack = jkxWeaponFire::AttackName( weapon );
+		if ( weapon == jk2::weapon_t::WP_BLASTER ) {
+			if ( !EquipBlaster( ) ) {
+				continue;
+			}
+		} else {
+			if ( actionRangedAttack.fl.disabled || !actionRangedAttack.anims.Num( ) ||
+				 !EnsureWeaponAttachment( attack ) ) {
+				continue;
+			}
+			spawnArgs.Set( "weapon_attack", attack );
+			spawnArgs.SetBool( "weapon_none", false );
+			ForceTacticalUpdate( );
+		}
+		spawnArgs.Delete( "e11_drop" );
+		spawnArgs.Delete( "def_dropsItemE11" );
+		if ( weapon != jk2::weapon_t::WP_BRYAR_PISTOL ) {
+			spawnArgs.Set( "def_dropsRecoveredWeapon", item.GetEntityDefName( ) );
+		}
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "NPC_RECOVER_WEAPON actor=%s item=%s age=%d\n", GetName( ), item.GetName( ),
 							  gameLocal.time - droppedAt );
@@ -2240,6 +2266,7 @@ void jkxNPC::TouchDroppedWeapons( ) {
 
 void jkxNPC::Disarm( ) {
 	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
+		spawnArgs.Delete( "def_dropsRecoveredWeapon" );
 		spawnArgs.SetBool( "weapon_none", true );
 		for ( int i = 0; i < attachments.Num( ); ++i ) {
 			idEntity *attachment = attachments[ i ].ent.GetEntity( );
