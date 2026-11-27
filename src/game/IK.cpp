@@ -501,6 +501,19 @@ bool idIK_Walk::Init( idEntity *self, const char *anim, const idVec3 &modelOffse
 			dir.Set( 1.0f, 0.0f, 0.0f );
 		}
 
+		if ( self->spawnArgs.GetBool( "terrain_foot_placement" ) ) {
+			idVec3		leg	   = ankleOrigin - hipOrigin;
+			const float length = leg.Normalize( );
+			idVec3		bend   = kneeOrigin - hipOrigin;
+			bend -= leg * ( bend * leg );
+			if ( length < 0.001f || bend.Normalize( ) < 0.001f ) {
+				gameLocal.Warning( "walk IK: degenerate reference knee %d on %s", i + 1,
+								   animator->ModelHandle( )->Name( ) );
+				return false;
+			}
+			dir = bend;
+		}
+
 		hipForward[i] = dir * hipAxis.Transpose();
 		kneeForward[i] = dir * kneeAxis.Transpose();
 
@@ -546,7 +559,9 @@ idIK_Walk::Evaluate
 */
 void idIK_Walk::Evaluate( void ) {
 	int i, newPivotFoot = 0;
+	bool	supported[ MAX_LEGS ] = { };
 	float modelHeight, jointHeight, lowestHeight, floorHeights[MAX_LEGS];
+	float	largestShift = 0.0f;
 	float shift, smallestShift, newHeight, step, newPivotYaw, height, largestAnkleHeight;
 	idVec3 modelOrigin, normal, hipDir, kneeDir, start, end, jointOrigins[MAX_LEGS];
 	idVec3 footOrigin, ankleOrigin, kneeOrigin, hipOrigin, waistOrigin;
@@ -569,6 +584,13 @@ void idIK_Walk::Evaluate( void ) {
 	modelHeight = modelOrigin * normal;
 
 	modelOrigin += modelOffset * modelAxis;
+
+	const bool terrain = self->spawnArgs.GetBool( "terrain_foot_placement" );
+	if ( terrain && ik_activate ) {
+		const bool previousHeights = oldHeightsValid;
+		ClearJointMods( );
+		oldHeightsValid = previousHeights;
+	}
 
 	// create frame without joint mods
 	animator->CreateFrame( gameLocal.time, false );
@@ -614,6 +636,7 @@ void idIK_Walk::Evaluate( void ) {
 // ddynerman: multiple clip worlds
 		gameLocal.Translation( self, results, start, end, footModel, mat3_identity, CONTENTS_SOLID|CONTENTS_IKCLIP, self );
 // RAVEN END
+		supported[ i ]	= results.fraction < 1.0f;
 		floorHeights[i] = results.endpos * normal;
 
 		if ( ik_debug.GetBool() && footModel ) {
@@ -648,12 +671,13 @@ void idIK_Walk::Evaluate( void ) {
 	largestAnkleHeight = -idMath::INFINITY;
 	for ( i = 0; i < numLegs; i++ ) {
 
-		if ( onGround && ( enabledLegs & ( 1 << i ) ) ) {
+		if ( onGround && supported[ i ] && ( enabledLegs & ( 1 << i ) ) ) {
 			shift = floorHeights[i] - modelHeight + footShift;
 		} else {
 			shift = 0.0f;
 		}
 
+		largestShift = Max( largestShift, idMath::Fabs( shift ) );
 		if ( shift < smallestShift ) {
 			smallestShift = shift;
 		}
@@ -663,7 +687,7 @@ void idIK_Walk::Evaluate( void ) {
 
 		height = jointOrigins[i] * normal;
 
-		if ( oldHeightsValid && !onPlat ) {
+		if ( oldHeightsValid && supported[ i ] && !onPlat ) {
 			step = height + shift - oldAnkleHeights[i];
 			shift -= smoothing * step;
 		}
@@ -718,6 +742,13 @@ void idIK_Walk::Evaluate( void ) {
 
 	if ( !oldHeightsValid ) {
 		oldHeightsValid = true;
+		if ( !terrain ) {
+			return;
+		}
+	}
+
+	// On a level floor the authored pose is already the exact solution.
+	if ( terrain && largestShift < 0.15f ) {
 		return;
 	}
 
@@ -772,6 +803,9 @@ idIK_Walk::ClearJointMods
 void idIK_Walk::ClearJointMods( void ) {
 	int i;
 
+	if ( self && self->spawnArgs.GetBool( "terrain_foot_placement" ) ) {
+		oldHeightsValid = false;
+	}
 	if ( !self || !ik_activate ) {
 		return;
 	}
