@@ -1251,7 +1251,10 @@ def main() -> None:
                     'screenshot "screenshots/mouse-alive.png"', "damage firstMouse 10000", "waitMsec 2200", "testMission firstMouse",
                     "testMission nextMouse", "remove fixture", "waitMsec 100",
                     "openq4_testInput 150 aimEye nextMouse attack", "waitMsec 480",
-                    'screenshot "screenshots/mouse-destruction.png"', "waitMsec 2200", "testMission nextMouse"]
+                    'screenshot "screenshots/mouse-destruction.png"', "waitMsec 2200", "testMission nextMouse",
+                    'spawn mouse_droid name quietMouse health 200 origin "2750 -1120 -640" angle 90',
+                    "ai_debugActions quietMouse", "waitMsec 300", "damage quietMouse 1 damage_baton", "waitMsec 180",
+                    "testMission quietMouse"]
     if args.gonk_death:
         label = "kejim-gonk-death"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1449,6 +1452,20 @@ void startRaisedJump() {
                 or "shockedUntil" in log.rsplit("SHOCK_ENDED", 1)[1].split("END_SHOCK", 1)[0]):
             raise RuntimeError("Missing mouse patrol sound, pain reaction or restored shock deadline")
         stepping = log.rsplit("STEP_CONTACT", 1)[1].split("END_STEP", 1)[0]
+        if ("MOUSE_PAIN actor=quietMouse source=1 chance=0.00000 event=0" not in log
+                or "MOUSE_REACTION actor=quietMouse state=backing path=0.00 desired=95.00" not in log
+                or "testMission: name=quietMouse health=180" not in log):
+            raise RuntimeError("Civilian melee pain should withhold the voice and still trigger retreat")
+        turns = [tuple(map(float, pair)) for pair in re.findall(
+            r"MOUSE_REACTION actor=scout state=backing path=([-\d.]+) desired=([-\d.]+)", stepping)]
+        positions = [tuple(map(float, xyz.split())) for xyz in re.findall(
+            r"testMission: name=scout health=200 .*?origin=\(([^)]+)\)", log)]
+        if (not turns or turns[0] != (0.0, 5.0)
+                or any(abs(b[1] - a[1] - 5.0) > 0.01 for a, b in zip(turns, turns[1:]))
+                or len(positions) != 2 or positions[1][0] >= positions[0][0]
+                or "MOUSE_PAIN actor=scout source=0 chance=1.00000 event=1" not in stepping
+                or "MOUSE_PAIN actor=scout source=0 chance=0.00000 event=0" not in stepping):
+            raise RuntimeError(f"Mouse impact facing, pain event or retreat failed: {turns}, {positions}")
         deadlines = re.findall(r'^"shockedUntil"\s+.*?"(\d+)"', log, re.M)
         remote = log.rsplit("REMOTE_STRAFE", 1)[1].split("END_STRAFE", 1)[0]
         strafe = [tuple(map(float, p.split())) for p in re.findall(r"name=scout .*?origin=\(([^)]+)\)", remote)]

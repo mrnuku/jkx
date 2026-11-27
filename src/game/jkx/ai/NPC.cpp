@@ -1838,6 +1838,18 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 	}
 }
 
+jk2::painSource_t jkxNPC::ClassifyPainSource( const char *damageDef ) {
+	if ( !idStr::Icmp( damageDef, "damage_baton" ) ) {
+		return jk2::painSource_t::MELEE;
+	} else if ( !idStr::Icmp( damageDef, "damage_force_lightning" ) ) {
+		return jk2::painSource_t::ELECTROCUTION;
+	} else if ( !idStr::Icmp( damageDef, "damage_force_grip" ) || !idStr::Icmp( damageDef, "damage_moverCrush" ) ||
+				!idStr::Icmp( damageDef, "damage_crush" ) || !idStr::Icmp( damageDef, "damage_tower_crush" ) ) {
+		return jk2::painSource_t::CRUSH;
+	}
+	return jk2::painSource_t::ORDINARY;
+}
+
 void jkxNPC::ActivatePainBehavior( idEntity *attacker ) {
 	if ( !attacker || attacker == this ) {
 		return;

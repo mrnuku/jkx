@@ -786,15 +786,7 @@ void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 
 	const bool previousSplash		 = alliedSplash;
 	alliedSplash					 = splash;
 	const jk2::painSource_t previous = painSource;
-	painSource						 = jk2::painSource_t::ORDINARY;
-	if ( !idStr::Icmp( damageDef, "damage_baton" ) ) {
-		painSource = jk2::painSource_t::MELEE;
-	} else if ( !idStr::Icmp( damageDef, "damage_force_lightning" ) ) {
-		painSource = jk2::painSource_t::ELECTROCUTION;
-	} else if ( !idStr::Icmp( damageDef, "damage_force_grip" ) || !idStr::Icmp( damageDef, "damage_moverCrush" ) ||
-				!idStr::Icmp( damageDef, "damage_crush" ) || !idStr::Icmp( damageDef, "damage_tower_crush" ) ) {
-		painSource = jk2::painSource_t::CRUSH;
-	}
+	painSource						 = ClassifyPainSource( damageDef );
 	idAI::Damage( inflictor, attacker, direction, damageDef, scale, location );
 	alliedSplash = previousSplash;
 	painSource = previous;
@@ -914,8 +906,8 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 		 ( bypass || gameLocal.time >= GetPainDebounceTime( ) ) ) {
 		const bool	ally = team == TEAM_MARINE && attacker == gameLocal.GetLocalPlayer( );
 		const float chance =
-			jk2::JediPainChance( source, saber, ally, desann, !GetEnemy( ), Rank( ), g_skill.GetInteger( ), health,
-								 spawnArgs.GetInt( "max_health" ), damage );
+			jk2::NPCPainChance( source, saber, ally, desann, !GetEnemy( ), Rank( ), g_skill.GetInteger( ), health,
+								spawnArgs.GetInt( "max_health" ), damage );
 		const float draw = JediRandomInt( 32768 ) / 32768.0f;
 		flinch			 = draw < chance;
 		if ( DebugActions( ) ) {

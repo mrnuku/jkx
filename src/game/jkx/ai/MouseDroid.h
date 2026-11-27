@@ -19,5 +19,6 @@ protected:
 	void OnDeath( ) override;
 
 private:
+	jk2::painSource_t painSource = jk2::painSource_t::ORDINARY;
 	void Event_Touch( idEntity *other, trace_t *trace );
 };

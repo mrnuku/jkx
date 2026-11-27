@@ -1,5 +1,7 @@
 #pragma once
 
+#include "NPCPain.h"
+
 #include "../weapon/WeaponPresentation.h"
 
 namespace jk2 {
@@ -44,6 +46,7 @@ protected:
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
+	static jk2::painSource_t ClassifyPainSource( const char *damageDef );
 	void ActivatePainBehavior( idEntity *attacker ) override;
 	void UpdateFleeOrder( );
 	virtual bool CheckSurrender( );

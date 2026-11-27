@@ -51,6 +51,9 @@ bool jkxGroundDroid::DirectionalTurnToward( const idVec3 &position ) {
 		return jkxNPC::DirectionalTurnToward( position );
 	}
 	float yaw = ( position - physicsObj.GetOrigin( ) ).ToYaw( );
+	spawnArgs.SetFloat( "lastPathYaw", yaw );
+	spawnArgs.SetFloat( "lastPathDistance",
+						( move.goalEntity->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).Length( ) );
 	if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
 		yaw += idMath::Sin( gameLocal.time * 0.5f ) * 5.0f;
 	} else {
@@ -129,6 +132,10 @@ void jkxGroundDroid::SetRemoteCommand( float yaw, float forward, bool run ) {
 }
 
 void jkxGroundDroid::ClearRemoteCommand( ) {
+	if ( spawnArgs.FindKey( "remoteForward" ) ) {
+		spawnArgs.SetFloat( "lastPathYaw", move.current_yaw );
+		move.ideal_yaw = move.current_yaw;
+	}
 	renderEntity.suppressSurfaceInViewID = 0;
 	UpdateVisuals( );
 	spawnArgs.Delete( "remoteForward" );

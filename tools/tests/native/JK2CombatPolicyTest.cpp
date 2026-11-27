@@ -397,21 +397,21 @@ static bool CheckPainChance( ) {
 	// Half health lost and one eighth of maximum health in the hit give 0.5 before skill scaling.
 	for ( int skill = 0; skill < 3; ++skill ) {
 		const float expected[] = { 0.5f, 0.25f, 0.05f };
-		if ( jk2::JediPainChance( painSource_t::ORDINARY, false, false, false, false, 0, skill, 80, 160, 20 ) !=
+		if ( jk2::NPCPainChance( painSource_t::ORDINARY, false, false, false, false, 0, skill, 80, 160, 20 ) !=
 			 expected[ skill ] ) {
 			return false;
 		}
 	}
-	return jk2::JediPainChance( painSource_t::ORDINARY, false, false, false, true, 0, 2, 150, 160, 1 ) == 1.0f &&
-		   jk2::JediPainChance( painSource_t::ORDINARY, false, false, false, false, 0, 2, 79, 160, 81 ) == 1.0f &&
-		   jk2::JediPainChance( painSource_t::ORDINARY, false, false, false, false, 0, 2, 80, 160, 80 ) == 0.125f &&
-		   jk2::JediPainChance( painSource_t::MELEE, false, false, false, false, 0, 0, 80, 160, 4 ) == 0.0f &&
-		   jk2::JediPainChance( painSource_t::MELEE, false, false, false, false, jk2::RANK_CAPTAIN, 2, 80, 160, 4 ) ==
+	return jk2::NPCPainChance( painSource_t::ORDINARY, false, false, false, true, 0, 2, 150, 160, 1 ) == 1.0f &&
+		   jk2::NPCPainChance( painSource_t::ORDINARY, false, false, false, false, 0, 2, 79, 160, 81 ) == 1.0f &&
+		   jk2::NPCPainChance( painSource_t::ORDINARY, false, false, false, false, 0, 2, 80, 160, 80 ) == 0.125f &&
+		   jk2::NPCPainChance( painSource_t::MELEE, false, false, false, false, 0, 0, 80, 160, 4 ) == 0.0f &&
+		   jk2::NPCPainChance( painSource_t::MELEE, false, false, false, false, jk2::RANK_CAPTAIN, 2, 80, 160, 4 ) ==
 			   1.0f &&
-		   jk2::JediPainChance( painSource_t::MELEE, true, false, true, false, 0, 2, 80, 160, 0 ) == 0.5f &&
-		   jk2::JediPainChance( painSource_t::ELECTROCUTION, false, false, false, false, 0, 2, 159, 160, 1 ) == 1.0f &&
-		   jk2::JediPainChance( painSource_t::CRUSH, false, false, true, false, 0, 2, 159, 160, 1 ) == 0.5f &&
-		   jk2::JediPainChance( painSource_t::ORDINARY, false, true, true, false, 0, 2, 159, 160, 1 ) == 1.1f;
+		   jk2::NPCPainChance( painSource_t::MELEE, true, false, true, false, 0, 2, 80, 160, 0 ) == 0.5f &&
+		   jk2::NPCPainChance( painSource_t::ELECTROCUTION, false, false, false, false, 0, 2, 159, 160, 1 ) == 1.0f &&
+		   jk2::NPCPainChance( painSource_t::CRUSH, false, false, true, false, 0, 2, 159, 160, 1 ) == 0.5f &&
+		   jk2::NPCPainChance( painSource_t::ORDINARY, false, true, true, false, 0, 2, 159, 160, 1 ) == 1.1f;
 }
 
 static bool CheckParryDelays( ) {
