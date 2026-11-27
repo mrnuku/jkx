@@ -1227,7 +1227,17 @@ def main() -> None:
                     "echo SHOCK_EXPIRED", f"listSpawnArgs {actor}", "echo END_SHOCK",
                     f"openq4_testInput 200 aimEye {actor} attack", "waitMsec 275",
                     "echo BLASTER_IMPACT", f"listSpawnArgs {actor}", "waitMsec 650",
-                    "echo BLASTER_EXPIRED", f"listSpawnArgs {actor}", "echo END_IMPACT"]
+                    "echo BLASTER_EXPIRED", f"listSpawnArgs {actor}", "echo END_IMPACT",
+                    """script '$player1.setKey("force_grip_level", "2")'""",
+                    """script '$player1.setKey("force_mindtrick_level", "2")'""",
+                    """script '$player1.setKey("force_lightning_level", "3")'""",
+                    """script '$player1.setKey("force_energy", "100")'""",
+                    f"openq4_testInput 400 forcegrip aimEye {actor}", "waitMsec 100",
+                    "echo GRIP_ATTEMPT", f"listSpawnArgs {actor}", "waitMsec 450",
+                    f"openq4_testInput 100 impulse 58 aimEye {actor}", "waitMsec 150",
+                    "echo TRICK_ATTEMPT", f"listSpawnArgs {actor}",
+                    f"openq4_testInput 300 forcelightning aimEye {actor}", "waitMsec 450",
+                    "echo LIGHTNING_ATTEMPT", f"listSpawnArgs {actor}", "echo END_FORCE"]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -1287,7 +1297,7 @@ void startRaisedJump() {
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
     if args.gonk_callbacks:
         received = re.findall(r"GONK_CALLBACK (use|pain) " + actor + r"\b", log)
-        if received != ["use", "pain", "pain", "pain"]:
+        if received[:4] != ["use", "pain", "pain", "pain"] or received[4:] != ["pain"] * len(received[4:]):
             raise RuntimeError(f"Unexpected Gonk callbacks: {received}")
         active, expired = log.rsplit("SHOCK_ACTIVE", 1)[1].split("SHOCK_EXPIRED", 1)
         expired = expired.split("END_SHOCK", 1)[0]
@@ -1296,6 +1306,10 @@ void startRaisedJump() {
         active, expired = log.rsplit("BLASTER_IMPACT", 1)[1].split("BLASTER_EXPIRED", 1)
         if "shockedUntil" not in active or "shockedUntil" in expired.split("END_IMPACT", 1)[0]:
             raise RuntimeError("Gonk did not flash briefly after the player's projectile hit")
+        grip, attempts = log.rsplit("GRIP_ATTEMPT", 1)[1].split("TRICK_ATTEMPT", 1)
+        trick, lightning = attempts.split("LIGHTNING_ATTEMPT", 1)
+        if '"force_grip_owner"' in grip or '"mind_trick_owner"' in trick or '"shockedUntil"' not in lightning.split("END_FORCE", 1)[0]:
+            raise RuntimeError("Unexpected Gonk response to player Force inputs")
         print("Observed Gonk callbacks:", received)
         return
     if args.gonk_death:
