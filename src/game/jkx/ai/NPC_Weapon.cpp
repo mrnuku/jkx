@@ -50,6 +50,18 @@ void jkxNPC::UpdateFollowerAim( ) {
 	if ( tracking && gameLocal.time < spawnArgs.GetInt( "followAimNext" ) ) {
 		return;
 	}
+	idVec3 muzzle;
+	idMat3 axis;
+	if ( !GetAttachedMuzzle( jkxWeaponFire::AttackName( weapon ), muzzle, axis ) ) {
+		muzzle = GetEyePosition( );
+	}
+	idAngles   aim	 = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
+	const bool inFov = jk2::ActorInFOV( *this, *static_cast<idActor *>( target ), aim.ToForward( ),
+										0.5f * spawnArgs.GetFloat( "fov", "180" ),
+										0.5f * spawnArgs.GetFloat( "vfov", "120" ), DebugActions( ) );
+	spawnArgs.SetBool( "followEnemyInFov", inFov );
+	const bool canShoot = inFov && CanShootAt( *static_cast<idActor *>( target ), muzzle );
+	spawnArgs.SetBool( "followEnemyShootable", canShoot );
 	idVec3 offsets = spawnArgs.GetVector( "aimOfs" );
 	idVec3 errors  = spawnArgs.GetVector( "lastAimError" );
 	if ( spawnArgs.GetInt( "aimErrorDebounceTime" ) < gameLocal.time ) {
@@ -68,22 +80,12 @@ void jkxNPC::UpdateFollowerAim( ) {
 		spawnArgs.SetVector( "lastAimError", errors );
 		spawnArgs.SetInt( "aimErrorDebounceTime", gameLocal.time + 250 + jk2::RandomInteger( gameLocal.random, 1751 ) );
 	}
-	idVec3 muzzle;
-	idMat3 axis;
-	if ( !GetAttachedMuzzle( jkxWeaponFire::AttackName( weapon ), muzzle, axis ) ) {
-		muzzle = GetEyePosition( );
-	}
 	const idVec3   head	   = jk2::ActorHeadSpot( *static_cast<idActor *>( target ) );
 	const idAngles desired = ( head + offsets - muzzle ).ToAngles( );
-	idAngles	   aim	   = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
-	const bool	   inFov   = jk2::ActorInFOV( *this, *static_cast<idActor *>( target ), aim.ToForward( ),
-											  0.5f * spawnArgs.GetFloat( "fov", "180" ),
-											  0.5f * spawnArgs.GetFloat( "vfov", "120" ), DebugActions( ) );
-	spawnArgs.SetBool( "followEnemyInFov", inFov );
 	const int	   aimDeadline = spawnArgs.GetInt( "aimDebounce" );
 	if ( gameLocal.time > aimDeadline ) {
 		if ( aimDeadline ) {
-			const int change = inFov && CanShootAt( *static_cast<idActor *>( target ), muzzle ) ? 2 : 1;
+			const int change = canShoot ? 2 : 1;
 			spawnArgs.SetInt( "currentAim", idMath::ClampInt( -30, spawnArgs.GetInt( "aim", "3" ),
 															  spawnArgs.GetInt( "currentAim" ) + change ) );
 		}
@@ -936,6 +938,9 @@ bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 			return false;
 		}
 		if ( enemy.ent->IsType( idActor::Type ) && !spawnArgs.GetBool( "force_fire" ) ) {
+			if ( tracking ) {
+				return spawnArgs.GetBool( "followEnemyShootable" );
+			}
 			idVec3 muzzle;
 			idMat3 axis;
 			if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {

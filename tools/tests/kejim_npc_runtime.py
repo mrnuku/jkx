@@ -1497,13 +1497,16 @@ void startRaisedJump() {
         shot = re.search(r"FOLLOW_SHOT t=(\d+) actor=shooter weapon=e11", log)
         if not seen or not shot or shot.start() < seen.start():
             raise RuntimeError("Missing follower sight and release sequence against the active guard")
-        before = log[seen.start():shot.start()]
+        before = log[:shot.start()]
         blocked = [int(t) for t, distance in re.findall(
             r"FOLLOW_LANE t=(\d+) actor=shooter target=defender bodyHit=player1 headHit=player1 remaining=([\d.]+)",
             before) if float(distance) >= 32]
         ready = re.search(r"FOLLOW_ACTION t=\d+ actor=shooter busy=0 torso=\S+ burstReady=0", before)
         if not blocked or not ready:
             raise RuntimeError("Expected an idle firing action and both shot traces blocked by Kyle before the first bolt")
+        decisions = {int(t) for t in re.findall(r"FOLLOW_AIM t=(\d+) actor=shooter ", before)}
+        if len(set(blocked)) != len(blocked) or not decisions.issuperset(blocked):
+            raise RuntimeError(f"Repeated friendly-obstruction checks outside the follower decision cadence: {blocked}")
         print(f"First in-FOV decision {seen[1]} ms; Kyle blocked both rays from {blocked[0]} to {blocked[-1]} ms; "
               f"first bolt {shot[1]} ms ({int(shot[1]) - blocked[-1]} ms after last observed obstruction).")
         return
