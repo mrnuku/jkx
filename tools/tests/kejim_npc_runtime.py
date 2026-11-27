@@ -184,6 +184,8 @@ def main() -> None:
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     parser.add_argument("--recover-weapon", action="store_true", help="check a disarmed guard touching a freshly dropped rifle")
+    parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken"),
+                        help="release an unarmed guard to seek a rifle, optionally letting a squadmate take it first")
     parser.add_argument("--advance-fight", action="store_true", help="check stationary capture fire with a friendly in the lane")
     parser.add_argument("--capture-goal", action="store_true", help="set a retail capture target and reload the actor")
     parser.add_argument("--flee-order", action="store_true", help="exercise armed waypoint escape and reverse-course movement")
@@ -346,6 +348,29 @@ def main() -> None:
                 f"""script 'sys.println("FLEE_STATE " + ${actor}.getFloatKey("squadState"))'""",
                 "echo DISARM_END",
             ])
+    if args.seek_weapon:
+        label = "kejim-seek-weapon"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 150 -1796 8 0", 'spawn stormtrooper name distant origin "686 -1796 -62" behavior bs_wait',
+            "waitMsec 300", """script '$distant.kill()'""", "waitMsec 250",
+            "echo DISTANT_DROP", "listEntities *item_e11*", "echo NEAR_DROP",
+            'spawn stormtrooper name nearby origin "476 -1796 -62" behavior bs_wait',
+            "waitMsec 300", """script '$nearby.kill()'""", "waitMsec 250", "listEntities *item_e11*",
+            'spawn stormtrooper name receiver origin "335 -1796 -62" behavior bs_wait',
+            "waitMsec 300", "ai_debugActions receiver", "notarget", """script '$receiver.jkxSetActor("SET_WEAPON", 0)'""",
+            """script '$receiver.setNamedEnemy("kyle")'""", "waitMsec 4000", "testMission receiver",
+            "echo RELEASE_GUARD", """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""",
+        ]
+        if args.seek_weapon == "taken":
+            commands.extend([
+                "waitMsec 350", 'spawn stormtrooper name rival origin "480 -1796 -62" behavior bs_wait',
+                "waitMsec 100", "ai_debugActions *", """script '$rival.jkxSetActor("SET_WEAPON", 0)'""",
+                """script '$rival.setNamedEnemy("kyle")'""",
+                "waitMsec 500", "remove rival",
+            ])
+        commands.extend(["waitMsec 1000; testMission receiver" for _ in range(12)])
     if args.recover_weapon:
         label = "kejim-recover-weapon"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -981,6 +1006,23 @@ def main() -> None:
         if not re.search(rf"testMissionAI: name={successor} .*?goal={point}\b", after):
             raise RuntimeError("The surviving guard did not adopt the released movement goal")
         print(f"{owner} held {point} until death, then {successor} took it.")
+        return
+    if args.seek_weapon:
+        held, _, released = log.partition("\nRELEASE_GUARD")
+        first, _, second = held.partition("\nDISTANT_DROP")[2].partition("\nNEAR_DROP")
+        item = r"^\s*\d+: item_e11\s+idMoveableItem\s+(\S+)"
+        distant = set(re.findall(item, first, re.M))
+        near = set(re.findall(item, second, re.M)) - distant
+        seeks = re.findall(r"NPC_SEEK_WEAPON actor=receiver item=(\S+) distance=([\d.]+)", released)
+        hits = re.findall(r"NPC_RECOVER_WEAPON actor=receiver item=(\S+)", released)
+        expected = list(near) + (list(distant) if args.seek_weapon == "taken" else [])
+        rival = re.findall(r"NPC_RECOVER_WEAPON actor=rival item=(\S+)", released)
+        if (len(distant) != 1 or len(near) != 1 or "NPC_SEEK_WEAPON" in held or not seeks or
+                [name for name, _ in seeks] != expected or float(seeks[0][1]) < 90 or hits != expected[-1:] or
+                rival != (list(near) if args.seek_weapon == "taken" else []) or
+                "WEAPON_SHOT actor=receiver weapon=weapon_e11 " not in released):
+            raise RuntimeError(f"Rifle pursuit failed: distant={distant}, near={near}, seeks={seeks}, pickups={hits}, rival={rival}")
+        print(f"Rifle goals after release: {seeks}. Receiver recovered {hits[0]} and fired. Other pickups: {rival}.")
         return
     if args.recover_weapon:
         pickups = re.findall(r"NPC_RECOVER_WEAPON actor=receiver item=(\S+) age=(\d+)", log)

@@ -1112,7 +1112,7 @@ bool jkxStormtrooper::CheckSurrender( ) {
 // action. Scripted navigation has its own state and retains its move goal.
 stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 	if ( team != AITEAM_STROGG || leader || aifl.scripted ) {
-		return idAI::State_Combat( parms );
+		return State_DefaultCombat( parms );
 	}
 	if ( !parms.stage ) {
 		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
@@ -1140,7 +1140,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		spawnArgs.Delete( "searchGoalArea" );
 		spawnArgs.Delete( "searchLookUntil" );
 	}
-	if ( CheckSurrender( ) ) {
+	if ( CheckSurrender( ) || UpdateWeaponGoal( ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( spawnArgs.GetBool( "weapon_none" ) && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) ) {
