@@ -10,6 +10,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
 	CLASS_PROTOTYPE( jkxNPC );
 	CLASS_STATES_PROTOTYPE( jkxNPC );
 	void Spawn( );
@@ -47,7 +48,7 @@ protected:
 	bool UnderPlayerCrosshair( idPlayer &player ) const;
 	bool ForcedMarch( ) const;
 	bool UpdateRunStatus( ) override;
-	static idActor *PlayerOpponent( const idPlayer &player );
+	static idEntity *PlayerOpponent( const idPlayer &player );
 	idEntity *HostileEnemy( idEntity *candidate, bool actorsOnly = false ) const;
 	float RangedWeaponDistance( ) const;
 	idEntity *NearestVisibleEnemy( bool actorsOnly = false );

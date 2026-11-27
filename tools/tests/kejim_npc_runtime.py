@@ -393,7 +393,7 @@ def main() -> None:
         commands = [
             "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
             "setviewpos 315 -1760 8 0", "ai_debugActions escort",
-            'spawn jan name escort origin "230 -1796 -62" angle 0 ignoreEnemies 0 onlyTarget friendly onlyTarget2 neutral onlyTarget3 hostile '
+            'spawn jan name escort origin "230 -1796 -62" angle 0 ignoreEnemies 0 onlyTarget friendly onlyTarget2 neutral onlyTarget3 hostile onlyTarget4 inherited '
             'notarget 1 model jan_armed_model def_attach_e11 jan_e11_held action_rangedAttack 1 '
             'action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 def_attack_e11 projectile_e11_guard',
             """script '$escort.setNamedLeader("kyle")'""", """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
@@ -406,7 +406,15 @@ def main() -> None:
             ]
             if name != "hostile":
                 commands += [f"remove {name}", "waitMsec 100"]
-        commands += ["waitMsec 3500", "testMission hostile"]
+        commands += [
+            "waitMsec 3500", "testMission hostile", "remove hostile", "waitMsec 300",
+            """script '$escort.jkxSetActor("SET_LOOK_FOR_ENEMIES", 0)'""",
+            'spawn ceiling_turret name inherited origin "475 -1796 10" turret_protected_team 1 health 5000 turret_radius 1',
+            "give all", "testWeaponScope weapon_e11", "waitMsec 1500",
+            """script 'sys.println("BEFORE_PLAYER_HIT " + ($escort.getEnemy() == $inherited))'""",
+            "openq4_testInput 1000 aim inherited attack", "waitMsec 3500", "testMission inherited",
+            """script 'sys.println("AFTER_PLAYER_HIT " + ($escort.getEnemy() == $inherited))'""",
+        ]
     if args.weapon_reload:
         label = "kejim-weapon-reload"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1111,6 +1119,8 @@ def main() -> None:
         health = re.findall(r"testMission: name=hostile health=(-?\d+)", log)
         if "WEAPON_SHOT actor=escort weapon=weapon_e11" not in log or not health or int(health[-1]) >= 5000:
             raise RuntimeError(f"Jan selected the hostile turret but failed to damage it: {health}")
+        if not re.search(r"^BEFORE_PLAYER_HIT 0\b", log, re.M) or not re.search(r"^AFTER_PLAYER_HIT 1\b", log, re.M):
+            raise RuntimeError("Jan failed to inherit the player-hit turret with independent acquisition disabled")
         print(f"Jan ignored friendly and neutral turrets and damaged the hostile turret to {health[-1]} health.")
         return
     if args.weapon_reload:
