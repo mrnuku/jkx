@@ -439,6 +439,10 @@ def main() -> None:
             "testMission escort", "waitMsec 4500", "testMission escort",
             "noclip", 'script "$player1.setOrigin($escort.getOrigin() + \'12 0 160\')"',
             "waitMsec 1500", "testMission escort", "testMission player1", "waitMsec 1600", "testMission escort",
+            """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 3)'""",
+            "setviewpos 500 -1796 8 180", "waitMsec 2500", "testMission escort",
+            """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
+            "waitMsec 4000", "testMission escort",
         ]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
@@ -452,13 +456,16 @@ def main() -> None:
         origins = [tuple(map(float, xyz.split())) for xyz in re.findall(
             r"testMission: name=escort health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
         player = re.search(r"testMission: name=player1 .*? origin=\(([^)]+)\)", log)
-        if len(origins) != 4 or not player:
+        if len(origins) != 6 or not player:
             raise RuntimeError(f"Missing actor or leader samples: {origins}")
         above = tuple(map(float, player[1].split()))
         if above[2] - origins[2][2] < 120 or math.dist(above[:2], origins[2][:2]) >= 48:
             raise RuntimeError(f"Leader is outside the elevated fixture: {above}, {origins[2]}")
         if math.dist(origins[0], origins[1]) < 100 or math.dist(origins[2], origins[3]) > 2:
             raise RuntimeError(f"Expected approach followed by a stationary hold below Kyle: {origins}")
+        if math.dist(origins[3], origins[4]) > 2 or math.dist(origins[4], origins[5]) < 100:
+            raise RuntimeError(f"Expected Jan to wait until a new follow order: {origins[3:]}")
+        print(f"Jan resumed following for {math.dist(origins[4], origins[5]):.1f} units after the wait order.")
         print(f"Jan approached {math.dist(origins[0], origins[1]):.1f} units and held below Kyle.")
         return
     if args.hearing:

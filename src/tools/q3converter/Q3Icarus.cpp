@@ -1087,6 +1087,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				value = 1;
 			} else if ( AsciiEqual( text, "bs_follow_leader" ) ) {
 				value = 2;
+			} else if ( AsciiEqual( text, "bs_wait" ) ) {
+				value = 3;
 			} else {
 				return false;
 			}
