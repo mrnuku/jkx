@@ -1,5 +1,7 @@
 #include "../../Game_local.h"
 #include "MouseDroid.h"
+#include "../weapon/SaberBlade.h"
+#include "../OutcastRandom.h"
 
 CLASS_DECLARATION( jkxGroundDroid, jkxMouseDroid )
 EVENT( EV_Touch, jkxMouseDroid::Event_Touch )
@@ -26,7 +28,7 @@ void jkxMouseDroid::Spawn( ) {
 }
 
 void jkxMouseDroid::Think( ) {
-	const bool backing	= spawnArgs.GetBool( "backingUp" );
+	const bool backing	= spawnArgs.GetBool( "backingUp" ) || spawnArgs.GetInt( "retreatMsec" ) > 0;
 	const bool spinning = spawnArgs.GetBool( "spinning" );
 	jkxGroundDroid::Think( );
 	if ( health <= 0 ) {
@@ -51,8 +53,26 @@ void jkxMouseDroid::Think( ) {
 bool jkxMouseDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	spawnArgs.SetBool( "look_for_enemies", false );
 	spawnArgs.SetBool( "backingUp", true );
-	const bool pain = jkxGroundDroid::Pain( inflictor, attacker, damage, dir, location );
-	if ( !spawnArgs.GetBool( "ignore_pain" ) && gameLocal.time >= spawnArgs.GetInt( "painVoiceTime" ) ) {
+	// NPC_Droid_Pain copies the navigation angles to s.angles. It leaves the command's desired yaw intact.
+	viewAxis = idAngles( 0.0f, spawnArgs.GetFloat( "lastPathYaw" ), 0.0f ).ToMat3( );
+	UpdateVisuals( );
+	// Choose before NPC_CheckAttacker can acquire the first attacker.
+	const bool eligible =
+		attacker && attacker != this && health > 0 && damage != -1 && !spawnArgs.GetBool( "ignore_pain" );
+	const float chance = jk2::NPCPainChance( painSource, attacker && jkx::HasEquippedSaber( *attacker ), false, false,
+											 !GetEnemy( ), jk2::RANK_CIVILIAN, g_skill.GetInteger( ), health,
+											 spawnArgs.GetInt( "health", "10" ), damage );
+	const bool	emit   = eligible && jk2::RandomInteger( gameLocal.random, 32768 ) / 32768.0f < chance;
+	// This single-pose model has no native flinch. Its selected EV_PAIN owns the sound.
+	const bool pain = ReactToHit( inflictor, attacker, damage, dir, location, false );
+	if ( damage == 0 && attacker && attacker != this && health > 0 ) {
+		ActivatePainBehavior( attacker );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "MOUSE_PAIN actor=%s source=%d chance=%.5f event=%d\n", GetName( ), int( painSource ), chance,
+						  emit );
+	}
+	if ( emit && gameLocal.time >= spawnArgs.GetInt( "painVoiceTime" ) ) {
 		const int	percent = health * 100 / Max( 1, spawnArgs.GetInt( "health", "10" ) );
 		const char *sound	= percent < 25	 ? "snd_pain100"
 							  : percent < 50 ? "snd_pain75"
@@ -68,7 +88,10 @@ void jkxMouseDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 							float damageScale, int location ) {
 	const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
 	const int	  before = health;
+	const jk2::painSource_t previous = painSource;
+	painSource						 = ClassifyPainSource( damageDefName );
 	jkxGroundDroid::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	painSource = previous;
 	if ( health > 0 && health < before && damage && damage->GetBool( "demp" ) ) {
 		spawnArgs.Delete( "backingUp" );
 		spawnArgs.SetBool( "spinning", true );
@@ -77,24 +100,75 @@ void jkxMouseDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 }
 
 void jkxMouseDroid::ThinkNPC( ) {
-	if ( UsesDroidBehavior( ) && ( spawnArgs.GetBool( "backingUp" ) || spawnArgs.GetBool( "spinning" ) ) ) {
-		const bool backing = spawnArgs.GetBool( "backingUp" );
-		// Droid_Spin clears its state on the first tick unless a roam timer was set.
-		// The mouse pain handler never starts that timer.
-		if ( backing ) {
-			TurnToward( move.current_yaw + 5.0f );
-			Turn( );
+	if ( UsesDroidBehavior( ) && ( spawnArgs.GetBool( "backingUp" ) || spawnArgs.GetBool( "spinning" ) ||
+								   spawnArgs.GetInt( "retreatMsec" ) > 0 ) ) {
+		if ( spawnArgs.GetBool( "spinning" ) ) {
+			// The normal mouse has no roam timer. Droid_Spin ends on this decision.
+			spawnArgs.Delete( "spinning" );
+			spawnArgs.Delete( "retreatMsec" );
+			physicsObj.SetDelta( vec3_origin );
+			idAnimatedEntity::Think( );
+			TouchTriggers( );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "MOUSE_REACTION actor=%s state=spin\n", GetName( ) );
+			}
+			return;
 		}
-		const float speed = backing ? -GroundSpeed( true ) : 0.0f;
-		physicsObj.SetDelta( viewAxis[ 0 ] * speed * MS2SEC( gameLocal.msec ) );
+		int remaining = spawnArgs.GetInt( "retreatMsec" );
+		if ( remaining == 0 ) {
+			remaining = 100; // NPC_Think decides once per FRAMETIME and reuses the command halfway through.
+			spawnArgs.Delete( "backingUp" );
+			TurnToward( move.ideal_yaw + 5.0f );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "MOUSE_REACTION actor=%s state=backing path=%.2f desired=%.2f\n", GetName( ),
+								  spawnArgs.GetFloat( "lastPathYaw" ), move.ideal_yaw );
+			}
+		}
+		idVec3 delta = vec3_origin;
+		int	   frame = Min( gameLocal.msec, remaining );
+		while ( frame > 0 ) {
+			if ( remaining % 50 == 0 ) {
+				// Outcast NPC_UpdateAngles and PM_WalkMove for the two 50 ms user commands.
+				const float turn  = ( 60.0f + 3.0f * spawnArgs.GetFloat( "turn_rate" ) ) * 0.05f;
+				const float error = idMath::AngleNormalize180( move.ideal_yaw - move.current_yaw );
+				move.current_yaw += idMath::ClampFloat( -turn, turn, error );
+				viewAxis		= idAngles( 0.0f, move.current_yaw, 0.0f ).ToMat3( );
+				idVec3 velocity = physicsObj.GetLinearVelocity( );
+				velocity -= physicsObj.GetGravityNormal( ) * ( velocity * physicsObj.GetGravityNormal( ) );
+				const float speed = velocity.Normalize( );
+				velocity *= Max( 0.0f, speed - Max( 100.0f, speed ) * 6.0f * 0.05f );
+				// ClientThink slows approaching NPCs, suppresses movement into sharp turns,
+				// and applies the backward penalty only while grounded and running.
+				const float distance	  = spawnArgs.GetFloat( "lastPathDistance" );
+				const float previousSpeed = remaining == 100 ? speed : spawnArgs.GetFloat( "retreatCommandSpeed" );
+				float		wish		  = GroundSpeed( true );
+				if ( previousSpeed >= 80.0f && distance < 128.0f && wish > 16.0f ) {
+					wish = Max( 16.0f, idMath::Ceil( wish * distance / 128.0f ) );
+				}
+				spawnArgs.SetFloat( "retreatCommandSpeed", wish );
+				const bool	running	  = wish > GroundSpeed( false );
+				const float turnScale = 1.0f - idMath::Fabs( error ) / 180.0f;
+				if ( turnScale < 0.75f ) {
+					wish = 0.0f;
+				} else if ( distance < 100.0f ) {
+					wish = idMath::Floor( wish * turnScale );
+				}
+				if ( running && physicsObj.HasGroundContacts( ) ) {
+					wish *= 0.75f;
+				}
+				const idVec3 backward = -viewAxis[ 0 ];
+				velocity += backward * idMath::ClampFloat( 0.0f, 12.0f * 0.05f * wish, wish - velocity * backward );
+				spawnArgs.SetVector( "retreatVelocity", velocity );
+			}
+			const int slice = Min( frame, ( remaining - 1 ) % 50 + 1 );
+			delta += spawnArgs.GetVector( "retreatVelocity" ) * MS2SEC( slice );
+			remaining -= slice;
+			frame -= slice;
+		}
+		spawnArgs.SetInt( "retreatMsec", remaining );
+		physicsObj.SetDelta( delta );
 		idAnimatedEntity::Think( );
 		TouchTriggers( );
-		if ( DebugActions( ) ) {
-			gameLocal.Printf( "MOUSE_REACTION actor=%s state=%s speed=%.1f\n", GetName( ), backing ? "backing" : "spin",
-							  speed );
-		}
-		spawnArgs.Delete( "backingUp" );
-		spawnArgs.Delete( "spinning" );
 		return;
 	}
 	jkxGroundDroid::ThinkNPC( );

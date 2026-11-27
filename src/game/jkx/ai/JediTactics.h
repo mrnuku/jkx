@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../weapon/JK2CombatPolicy.h"
+#include "NPCPain.h"
 #include "../weapon/SaberMoveData.h"
 
 namespace jk2 {
@@ -656,13 +656,6 @@ inline bool StrongAttackMomentum( jkx::saberMoveName_t move, int animStyle, bool
 	return true;
 }
 
-enum class painSource_t {
-	ORDINARY,
-	MELEE,
-	ELECTROCUTION,
-	CRUSH
-};
-
 inline float ThrowRadius( int rank ) {
 	static const float ranges[] = { 0.0f, 384.0f, 448.0f, 512.0f };
 	return ranges[ rank ];
@@ -681,26 +674,6 @@ inline float JediThrowStrength( bool pull, int rank, float distance ) {
 inline int ForceThrowHold( bool pull, bool speedActive, float timeScale ) {
 	const int hold = pull ? 200 : 650;
 	return speedActive ? static_cast<int>( hold * timeScale ) : hold;
-}
-
-// NPC_ChoosePainAnimation and NPC_GetPainChance use health after damage.
-inline float JediPainChance( painSource_t source, bool saber, bool alliedPlayer, bool desann, bool surprised, int rank,
-							 int skill, int health, int maximum, int damage ) {
-	if ( alliedPlayer ) {
-		return 1.1f;
-	}
-	float chance = 1.0f;
-	if ( !saber && source == painSource_t::MELEE ) {
-		chance = 1.0f - ( RANK_CAPTAIN - rank ) / static_cast<float>( RANK_CAPTAIN );
-	} else if ( !saber && source == painSource_t::ORDINARY && !surprised && damage <= maximum / 2.0f && maximum > 0 ) {
-		chance = ( maximum - health ) / ( maximum * 2.0f ) + damage / ( maximum / 2.0f );
-		if ( skill == 1 ) {
-			chance *= 0.5f;
-		} else if ( skill != 0 ) {
-			chance *= 0.1f;
-		}
-	}
-	return desann ? chance * 0.5f : chance;
 }
 
 inline int JediPainDefenseDelay( bool desann, int rank, int skill ) {

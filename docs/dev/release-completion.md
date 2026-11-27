@@ -12794,3 +12794,5 @@ state and older implementation boundaries do not override the current roadmap.
 - The Kejim Post Gonk follows its three-stop patrol, pauses at the markers and resumes its route after a mid-patrol save. It supplies battery charge, crackles when shot and can be driven through a scripted droid camera.
 
 - The Kejim mouse droid follows its scripted route with its motor and patrol sounds, backs away when stepped on, and reacts to DEMP2. This changes the JKX save layout. Start a fresh game after updating.
+
+- Kejim Base’s remote mouse now drives at the speeds set by the terminal sequence, including after a replacement spawns. Stepping on a mouse makes it back away without repeating its pain sound on every contact.
