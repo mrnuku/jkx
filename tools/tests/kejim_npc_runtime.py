@@ -311,7 +311,7 @@ def main() -> None:
     commands = weapon_commands() if args.weapons else actor_commands()
     if args.weapons:
         index = commands.index("testWeaponScope weapon_repeater")
-        hits = ["g_debugDamageDetails 1", "setviewpos 335 -1796 8 0", "waitMsec 500"]
+        hits = ["""script '$q3_jan_347.jkxSetActor("SET_INVINCIBLE", 1)'""", "g_debugDamageDetails 1", "setviewpos 335 -1796 8 0", "waitMsec 500"]
         for actor, joint in (("head_target", "cranium"), ("body_target", "thoracic")):
             hits += [f'spawn stormtrooper name {actor} origin "444 -1796 -62" angle 0 behavior bs_wait ignoreEnemies 1',
                      "waitMsec 700", f"testMission {actor}", f"openq4_testInput 300 aimShot {actor} joint {joint}",
@@ -320,7 +320,26 @@ def main() -> None:
         # Consume the odd reserve with alternate fire. PM_Weapon must leave the
         # last cell intact and choose the highest owned, loaded Outcast rifle.
         hits += ["echo E11_DRAIN", "openq4_testInput 21300 zoom", "waitMsec 22300",
-                 "openq4_testInput 0", "testMission player1", "echo E11_DRAIN_END", "give ammo"]
+                 "openq4_testInput 0", "testMission player1", "echo E11_DRAIN_END"]
+        hits += ["testWeaponScope weapon_bryar", "waitMsec 900", "echo BRYAR_LAST_CELL",
+                 "openq4_testInput 1200 zoom", "waitMsec 1800", "testMission player1",
+                 "openq4_testInput 120 attack", "waitMsec 950", "testMission player1", "echo BRYAR_LAST_DONE", "give ammo"]
+        hits += ["testWeaponScope weapon_bryar", "waitMsec 1000", "echo BRYAR_BEGIN", "testMission player1"]
+        for level, held in enumerate((90, 460, 660, 860, 1200), 1):
+            hits += [f"echo BRYAR_LEVEL_{level}", f"openq4_testInput {held} zoom", f"waitMsec {held + 650}",
+                     "testMission player1"]
+        hits += ["echo BRYAR_PRIMARY", "openq4_testInput 900 attack", "waitMsec 1400", "testMission player1",
+                 "echo BRYAR_END"]
+        for name, joint in (("pistol_head", "cranium"), ("pistol_body", "thoracic")):
+            hits += [f'spawn stormtrooper name {name} origin "444 -1796 -62" angle 0 behavior bs_wait ignoreEnemies 1',
+                     "waitMsec 700", f"openq4_testInput 300 aimShot {name} joint {joint}", "waitMsec 350",
+                     f"openq4_testInput 65 aimShot {name} joint {joint} attack", "waitMsec 600",
+                     f"testMission {name}", f"remove {name}", "waitMsec 200"]
+        for view in (0, 1):
+            hits += [f"pm_thirdPerson {view}", "pm_thirdPersonAngle 95", "ui_showGun 1", "setviewpos 335 -1796 8 0", "waitMsec 400",
+                     "openq4_testInput 1500 zoom yaw 45", "waitMsec 800",
+                     f'screenshot "screenshots/bryar-charge-turn-{view}.tga"', "waitMsec 1300"]
+        hits += ["pm_thirdPerson 0", "pm_thirdPersonAngle 0", "give ammo"]
         commands[index:index] = hits
         for skill in range(3):
             commands += [f"g_skill {skill}", "g_debugWeapon 1", "waitMsec 700",
@@ -2728,6 +2747,27 @@ void startRaisedJump() {
             health = list(map(int, re.findall(rf"testMission: name={actor} health=(-?\d+)", log)))
             if health != [30, expected]:
                 raise RuntimeError(f"E-11 single shot against {actor}: {health}, expected [30, {expected}]")
+        last = log.partition("\nBRYAR_LAST_CELL")[2].partition("\nBRYAR_LAST_DONE")[0]
+        if not re.search(r"BRYAR_LAUNCH time=\d+ shooter=player1 speed=1800 damage=14", last) or not re.search(
+                r"testMissionPlayer: .* weapon=8 ", last):
+            raise RuntimeError("One-cell Bryar charge or empty-weapon selection failed")
+        for name, damage in (("pistol_head", 28), ("pistol_body", 14)):
+            if not re.search(rf"DBG_DAMAGE .*victim=\d+:{name}:.*attacker=0:player1:idPlayer def=damage_bryar_player base=14 final={damage} ", log):
+                raise RuntimeError(f"Bryar hit location failed on {name}")
+        bryar = log.partition("\nBRYAR_BEGIN")[2].partition("\nBRYAR_END")[0]
+        charges = re.split(r"^BRYAR_(?:LEVEL_[1-5]|PRIMARY)[ \t]*$", bryar, flags=re.M)
+        cells = [int(re.search(r"testMissionAmmo: type=ammo_blaster amount=(\d+)", part)[1]) for part in charges]
+        for level in range(1, 6):
+            damage = re.findall(r"BRYAR_LAUNCH time=\d+ shooter=player1 speed=1800 damage=(\d+)", charges[level])
+            if damage != [str(14 * level)] or cells[level - 1] - cells[level] != level:
+                raise RuntimeError(f"Bryar level {level}: damage {damage}, reserves {cells}")
+        primary_times = list(map(int, re.findall(r"BRYAR_LAUNCH time=(\d+) shooter=player1 speed=1800 damage=14", charges[-1])))
+        if len(primary_times) != 3 or cells[-2] - cells[-1] != 3 or any(
+                abs(t - primary_times[0] - i * 400) >= 16 for i, t in enumerate(primary_times)):
+            raise RuntimeError(f"Bryar primary refire {primary_times}, reserves {cells}")
+        if not re.search(r"BRYAR_LAUNCH time=\d+ shooter=q3_combat_actor_spawner_350_actor speed=1800 damage=14", log):
+            raise RuntimeError("The Imperial officer did not launch a physical Bryar bolt")
+        print(f"Bryar passed: charge levels 1-5, reserves {cells}, primary times {primary_times}.")
         door = log.partition("\nJAN_DOOR_BEGIN")[2].partition("\nJAN_DOOR_END")[0]
         for weapon, mode in (("e11", 0), ("e11", 1), ("repeater", 0)):
             if f"WEAPON_CUE actor=player1 weapon=weapon_{weapon} alt={mode}" not in log:

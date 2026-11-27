@@ -234,14 +234,15 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			 jkxDeployedCharge::CountOwned( this ) >= 16 ) {
 			return NULL;
 		}
-		const char *name = weaponDefinition->GetString( alternate ? "def_althitscan" : "def_hitscan" );
-		sharedHitscan	 = name[ 0 ] != '\0';
-		if ( !sharedHitscan ) {
+		// Resolve the firing mode in the same order as rvWeapon. A stock parent
+		// may provide a hitscan alongside the converted weapon's projectile.
+		const char *name = weaponDefinition->GetString( alternate ? "def_npcaltprojectile" : "def_npcprojectile" );
+		if ( !name[ 0 ] ) {
 			name = weaponDefinition->GetString( alternate ? "def_altprojectile" : "def_projectile" );
 		}
-		const char *variant = weaponDefinition->GetString( alternate ? "def_npcaltprojectile" : "def_npcprojectile" );
-		if ( !sharedHitscan && variant[ 0 ] != '\0' ) {
-			name = variant;
+		if ( !name[ 0 ] ) {
+			name		  = weaponDefinition->GetString( alternate ? "def_althitscan" : "def_hitscan" );
+			sharedHitscan = name[ 0 ] != '\0';
 		}
 		const idDict *definition = gameLocal.FindEntityDefDict( name, false );
 		if ( definition == NULL ) {
@@ -274,8 +275,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	if ( spawnArgs.FindKey( "attack_accuracy" ) != NULL ) {
 		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
-	if ( sharedWeapon == jk2::weapon_t::WP_BLASTER ) {
-		// WP_FireBlaster applies its pitch and yaw errors once, after aiming.
+	if ( sharedWeapon == jk2::weapon_t::WP_BLASTER || sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL ) {
+		// Outcast applies its pitch and yaw errors once, after aiming.
 		attack_accuracy = 0.0f;
 	}
 	attack_cone		= spawnArgs.GetFloat( va( "attack_%s_cone", attackName ), "75" );
@@ -368,18 +369,16 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 				spread += ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
 			}
 			dir = jk2::BlasterDirection( axis, spread );
-		} else if ( followerShot &&
-					( sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL || sharedWeapon == jk2::weapon_t::WP_REPEATER ) ) {
-			// Ordinary Outcast pistol and rifle fire offsets pitch and yaw independently.
-			const float spread = sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL
-									 ? Max( 0, 5 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f
-									 : profile.spread;
-			idAngles shot = axis[ 0 ].ToAngles( );
-			if ( spread > 0.0f ) {
-				shot.pitch += spread * gameLocal.random.CRandomFloat( );
-				shot.yaw += spread * gameLocal.random.CRandomFloat( );
+		} else if ( sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL ) {
+			const int aim = spawnArgs.GetInt( "currentAim" );
+			dir			  = axis[ 0 ];
+			if ( aim < 5 ) {
+				const bool	worker = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "impworker" );
+				const float spread = worker ? 0.5f + ( 6 - aim ) * 0.25f : ( 5 - aim ) * 0.25f;
+				dir				   = jk2::BlasterDirection( axis, spread );
 			}
-			dir = shot.ToForward( );
+		} else if ( followerShot && sharedWeapon == jk2::weapon_t::WP_REPEATER ) {
+			dir = jk2::BlasterDirection( axis, profile.spread );
 		} else {
 			const float angle = idMath::Sin( attack_spread * gameLocal.random.RandomFloat( ) );
 			const float spin  = DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat( );

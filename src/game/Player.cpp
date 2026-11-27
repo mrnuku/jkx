@@ -13398,7 +13398,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	float	pDmgScale;
 
 	damageDef->GetInt( "damage", "20", damage );
-	const bool blaster = jk2::IsBlasterBolt( inflictor );
+	const bool blaster = jk2::UsesBlasterImpact( inflictor );
 	if ( !blaster ) {
 		damage = GetDamageForLocation( damage, location );
 	}

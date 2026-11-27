@@ -12812,3 +12812,5 @@ state and older implementation boundaries do not override the current roadmap.
 - Jan can follow Kyle around the shuttle crates on Kejim Post while keeping her eyes on Kyle or an enemy.
 
 - An E-11 headshot drops a fresh Kejim stormtrooper. Secondary fire consumes two blaster cells per shot, and enemies fire faster bolts on hard difficulty.
+
+- The Bryar pistol's charge glow follows the muzzle when turning. Imperial officers fire visible pistol bolts, and charged shots use Outcast's five damage and ammo levels.

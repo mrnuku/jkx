@@ -16,7 +16,7 @@ public:
 				 float damagePower ) override;
 
 private:
-	static const int MAX_BOLT_LAYERS = 8;
+	static const int MAX_BOLT_LAYERS = 11;
 	int				 impactQuarters	 = -1; // Set synchronously for each direct impact.
 
 	struct boltLayer_t {

@@ -3137,7 +3137,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		scale *= static_cast<idActor *>( attacker )->GetDamageDealtScale();
 	}
 	int	damage = damageDef->GetInt( "damage" ) * scale;
-	damage	   = jk2::IsBlasterBolt( inflictor )
+	damage	   = jk2::UsesBlasterImpact( inflictor )
 					 ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location )
 					 : GetDamageForLocation( damage, location );
 

@@ -14,7 +14,7 @@ public:
 	}
 
 	int LightId( ) const;
-	void MoveViewCharge( const idVec3 &origin );
+	void MoveDrawnCharge( const idVec3 &origin, bool firstPerson );
 	void PresentCharge( idActor &actor, jk2::weapon_t weapon, const idDict &definition, const idVec3 &origin,
 						const renderView_t *view, int viewID, int start );
 	void Fired( idActor &actor, const idDict &definition, bool alternate, const idVec3 &origin, const idMat3 &axis,

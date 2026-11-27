@@ -1,6 +1,10 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "WeaponFire.h"
+#include "ArsenalPickupPolicy.h"
+
+static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+							 "Outcast empty-weapon selection. 1 skips explosives." );
 
 // Outcast weapons.dat/g_weapon.cpp policies, shared by player and NPC firing.
 namespace {
@@ -240,4 +244,39 @@ bool jkxWeaponFire::GuideRocket( idProjectile &projectile, idEntity *target, int
 void jkxWeaponFire::ShotShaderParms( idEntity &model, float diversity ) {
 	model.SetShaderParm( SHADERPARM_DIVERSITY, diversity );
 	model.SetShaderParm( SHADERPARM_TIMEOFFSET, -MS2SEC( gameLocal.realClientTime ) );
+}
+
+static bool SelectReplacement( idPlayer &player, int index ) {
+	const char *name = jk2::GiveWeaponName( index );
+	const int	slot = player.CanSelectWeapon( name );
+	if ( slot < 0 || !player.inventory.HasAmmo( name ) ) {
+		return false;
+	}
+	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
+	if ( reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ] ) {
+		const jk2::weapon_t weapon = static_cast<jk2::weapon_t>( index );
+		const int			cost =
+			Min( jkxWeaponFire::Profile( weapon, false ).cost, jkxWeaponFire::Profile( weapon, true ).cost );
+		if ( player.spawnArgs.GetInt( reserve->ammoKey ) < cost ) {
+			return false;
+		}
+	}
+	player.SelectWeapon( slot, false );
+	return true;
+}
+
+void jkxWeaponFire::SelectAfterEmpty( idPlayer &player, jk2::weapon_t empty ) {
+	for ( int index = int( jk2::weapon_t::WP_ROCKET_LAUNCHER ); index >= int( jk2::weapon_t::WP_SABER ); --index ) {
+		if ( index != int( empty ) && SelectReplacement( player, index ) ) {
+			return;
+		}
+	}
+	if ( cg_autoswitch.GetInteger( ) != 1 ) {
+		for ( int index = int( jk2::weapon_t::WP_THERMAL ); index <= int( jk2::weapon_t::WP_DET_PACK ); ++index ) {
+			if ( SelectReplacement( player, index ) ) {
+				return;
+			}
+		}
+	}
+	SelectReplacement( player, int( jk2::weapon_t::WP_STUN_BATON ) );
 }

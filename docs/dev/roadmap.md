@@ -11232,3 +11232,5 @@ JKX-05 converted-map navigation. Full AAS builds recognize the converter’s wor
 JKX-05 humanoid presentation. Native walk IK now fits gameplay boots to uneven floors. The Kejim Post stair fixture compares the posed boot skin with collision on both treads and repeats with the stance reversed. See the grounded humanoid foot placement measurements in `jkx-sp-parity.md`.
 
 JKX-05 E-11. The Kejim weapon fixture measures shot times, reserve consumption, head and torso damage, empty alternate fire and NPC launch settings. See the E-11 measurements in `jkx-sp-parity.md`.
+
+JKX-05 Bryar pistol. The Kejim Post weapon fixture covers both firing modes, reserves, posed hit locations, the officer's projectile and moving charge presentation. See the Bryar section in jkx-sp-parity.md.

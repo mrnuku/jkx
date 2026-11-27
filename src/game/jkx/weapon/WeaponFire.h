@@ -27,6 +27,7 @@ public:
 	static const char *DefinitionName( jk2::weapon_t weapon );
 	static const idDict *Definition( jk2::weapon_t weapon );
 	static jkx::weaponFireProfile_t Profile( jk2::weapon_t weapon, bool alternate, int heldMsec = 0 );
+	static void SelectAfterEmpty( idPlayer &player, jk2::weapon_t empty );
 	static bool Charges( jk2::weapon_t weapon, bool alternate );
 	static idVec3 Direction( const idMat3 &aim, float spread, bool flechette, bool grenade, int pellet );
 	static void PrepareProjectile( idProjectile &projectile, bool flechette, float impactCharge );

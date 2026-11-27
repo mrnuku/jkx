@@ -14,6 +14,7 @@ STATE( "Idle", jkxWeaponBryar::State_Idle )
 END_CLASS_STATES
 
 void jkxWeaponBryar::Spawn( ) {
+	lowAmmo = 15;
 	SetState( "Raise", 0 );
 }
 
@@ -45,8 +46,14 @@ void jkxWeaponBryar::Restore( idRestoreGame *savefile ) {
 
 void jkxWeaponBryar::FireShot( bool alternate, int charge, float impactCharge ) {
 	// The projectile carries visual charge separately from its stepped damage.
-	AttackWithAmmoCost( alternate, 1, 0.0f, 0.0f, float( charge ), charge, true, impactCharge );
+	if ( !AttackWithAmmoCost( alternate, 1, 0.0f, 0.0f, float( charge ), charge, true, impactCharge ) ) {
+		return;
+	}
+	const int previousDeadline = nextAttackTime;
 	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_BRYAR_PISTOL, alternate ).cadence;
+	if ( !alternate && previousDeadline > gameLocal.previousTime ) {
+		nextAttackTime -= gameLocal.time - previousDeadline;
+	}
 	PlayAnim( ANIMCHANNEL_ALL, alternate ? "altfire" : "fire", 0 );
 	shotAnimating = true;
 }
@@ -123,6 +130,12 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		shotAnimating = false;
 	}
 	const int ammo = AmmoAvailable( );
+	if ( ammo == 0 && ( alternate || wsfl.attack || chargeStart >= 0 ) && gameLocal.time >= nextAttackTime ) {
+		CancelCharge( );
+		nextAttackTime = gameLocal.time + 500;
+		jkxWeaponFire::SelectAfterEmpty( *owner, jk2::weapon_t::WP_BRYAR_PISTOL );
+		return SRESULT_WAIT;
+	}
 	if ( alternate ) {
 		if ( chargeStart < 0 && ammo != 0 && gameLocal.time >= nextAttackTime ) {
 			chargeStart = gameLocal.time;

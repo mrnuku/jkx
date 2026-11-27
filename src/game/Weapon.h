@@ -294,6 +294,7 @@ public:
 
 	void				ApplyPresentationViewModelTransform( void );
 	void				RestoreAuthoritativeViewModelTransform( void );
+	void UpdateDrawnCharge( bool firstPerson );
 	virtual void		UpdatePresentationEffects	( void );
 	void				InitLights					( void );
 	void				InitWorldModel				( void );
