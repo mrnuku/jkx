@@ -2672,6 +2672,19 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		// authorized game input. Never teleport or move actors to pass a route.
 		gameLocal.Printf( "testMissionPath: goal=%s next=(%s) distance=%.2f\n",
 			goalEntity->name.c_str(), path.moveGoal.ToString(), ( goal - origin ).Length() );
+		if ( traveller->IsType( idAI::Type ) ) {
+			obstaclePath_t avoidance;
+			const bool	   clear =
+				idAI::FindPathAroundObstacles( traveller->GetPhysics( ), aas, NULL, origin, path.moveGoal, avoidance );
+			gameLocal.Printf( "testMissionAvoidance: actor=%s route=%d start=(%s) end=(%s) steer=(%s)\n",
+							  traveller->GetName( ), int( clear ), avoidance.startPosOutsideObstacles.ToString( ),
+							  avoidance.seekPosOutsideObstacles.ToString( ), avoidance.seekPos.ToString( ) );
+			for ( int i = 0; i < avoidance.allObstacles.Num( ); ++i ) {
+				idEntity *obstacle = avoidance.allObstacles[ i ];
+				gameLocal.Printf( "testMissionAvoidanceContact: actor=%s obstacle=%s\n", traveller->GetName( ),
+								  obstacle ? obstacle->GetName( ) : "aas_wall" );
+			}
+		}
 		trace_t trace;
 		gameLocal.Translation( traveller, trace, origin, path.moveGoal, traveller->GetPhysics()->GetClipModel(),
 			traveller->GetPhysics()->GetAxis(), traveller->GetPhysics()->GetClipMask(), traveller );
@@ -2709,6 +2722,8 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 	gameLocal.Printf( "testMissionAxis: name=%s angles=(%s)\n", ent->name.c_str(), axis.ToAngles().ToString() );
 	if ( ent->IsType( idAI::Type ) ) {
 		idAI *ai = static_cast<idAI *>( ent );
+		gameLocal.Printf( "testMissionActivity: name=%s dormant=%d neverDormant=%d\n", ai->GetName( ),
+						  int( ai->fl.isDormant ), int( ai->fl.neverDormant ) );
 		gameLocal.Printf( "testMissionAI: name=%s status=%d blocked=%d unreachable=%d goal=%s obstacle=%s slide=%s step=%.1f\n",
 			ent->name.c_str(), ai->move.moveStatus, ai->move.fl.blocked, ai->move.fl.goalUnreachable,
 			ai->move.goalEntity.IsValid() ? ai->move.goalEntity.GetEntity()->name.c_str() : "none",

@@ -282,10 +282,14 @@ def main() -> None:
                 "testMission trace q3_stormtrooper_349",
             ]
             if args.lost_enemy == "target":
+                crowd = [f"q3_combat_actor_spawner_{i}_actor" for i in (857, 783, 350, 790)]
                 commands += [
                     "echo TOWER_CLOSED", "testMission enemies", "testMission q3_door_549", "notarget", "setviewpos 1255 -229 -561 270",
                     "waitMsec 4000", "echo TOWER_OPEN", "trigger q3_door_549", "waitMsec 600",
                     "testMission q3_door_549", "waitMsec 10000", *(f"testMission {guard}" for guard in guards),
+                    "echo CROWD_WAKE", *(f"testMission {actor}" for actor in crowd),
+                    *(f"""script '${actor}.setNeverDormant(1)'""" for actor in crowd),
+                    "waitMsec 6000", *(f"testMission {actor}" for actor in [*crowd, *guards]),
                     "echo THRESHOLD_TROOPER", "testMission q3_combat_actor_spawner_857_actor",
                     "remove q3_combat_actor_spawner_857_actor", "waitMsec 8000", *(f"testMission {guard}" for guard in guards),
                     "echo SEARCH_PAIR", "killMonsters " + " ".join(guards), "waitMsec 6000",
@@ -1220,6 +1224,9 @@ def main() -> None:
             full, threshold_marker, threshold = full.partition("\nTHRESHOLD_TROOPER")
             if not threshold_marker:
                 raise RuntimeError("Missing threshold removal observation")
+            full, wake_marker, awake = full.partition("\nCROWD_WAKE")
+            if not wake_marker:
+                raise RuntimeError("Missing intact crowd wake observation")
             for guard in guards:
                 pose = rf"testMission: name={guard} .*?origin=\(([^)]+)\)"
                 start = re.findall(pose, closed)
@@ -1227,9 +1234,10 @@ def main() -> None:
                 if not start or not finish:
                     raise RuntimeError(f"Missing search position for {guard}")
                 arrival = rf"NPC_WAYPOINT_WAIT actor={guard} node={target} "
-                if not re.search(arrival, closed + full + threshold + pair):
+                if not re.search(arrival, closed + full + awake + threshold + pair):
                     raise RuntimeError(f"{guard} never reached waypoint {target} with the tower open and the pair retained")
-                phases = [("closed", closed), ("open", full), ("threshold cleared", threshold), ("pair", pair)]
+                phases = [("closed", closed), ("open", full), ("crowd awake", awake),
+                          ("threshold cleared", threshold), ("pair", pair)]
                 if guard == guards[0]:
                     phases.append(("single", single))
                 for phase, sample in phases:
