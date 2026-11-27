@@ -185,6 +185,7 @@ def main() -> None:
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     parser.add_argument("--recover-weapon", nargs="?", const="e11", choices=("e11", "repeater", "bowcaster", "demp2", "disruptor", "flechette", "rocket", "baton"),
                         help="check a disarmed guard equipping and firing a dropped weapon")
+    parser.add_argument("--turret-target", action="store_true", help="exercise Jan's acquisition of hostile turret bodies")
     parser.add_argument("--weapon-reload", action="store_true", help="save and restore an NPC while approaching a dropped rifle")
     parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan"),
                         help="release an unarmed guard to seek a rifle, optionally letting a squadmate take it first")
@@ -386,6 +387,26 @@ def main() -> None:
                 "waitMsec 500", "remove rival",
             ])
         commands.extend(["waitMsec 1000; testMission receiver" for _ in range(12)])
+    if args.turret_target:
+        label = "kejim-turret-target"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 315 -1760 8 0", "ai_debugActions escort",
+            'spawn jan name escort origin "230 -1796 -62" angle 0 ignoreEnemies 0 onlyTarget friendly onlyTarget2 neutral onlyTarget3 hostile '
+            'notarget 1 model jan_armed_model def_attach_e11 jan_e11_held action_rangedAttack 1 '
+            'action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 def_attack_e11 projectile_e11_guard',
+            """script '$escort.setNamedLeader("kyle")'""", """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
+        ]
+        for name, team in (("friendly", 0), ("neutral", -1), ("hostile", 1)):
+            commands += [
+                f'spawn ceiling_turret name {name} origin "475 -1796 10" turret_protected_team {team} health 5000 turret_radius 1',
+                "waitMsec 2200", f"""script 'sys.println("TARGET_{name} " + ($escort.getEnemy() == ${name}))'""",
+                f"testMission {name}",
+            ]
+            if name != "hostile":
+                commands += [f"remove {name}", "waitMsec 100"]
+        commands += ["waitMsec 3500", "testMission hostile"]
     if args.weapon_reload:
         label = "kejim-weapon-reload"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1082,6 +1103,15 @@ def main() -> None:
                 "WEAPON_SHOT actor=receiver weapon=weapon_e11 " not in released):
             raise RuntimeError(f"Rifle pursuit failed: distant={distant}, near={near}, seeks={seeks}, pickups={hits}, rival={rival}")
         print(f"Rifle goals after release: {seeks}. Receiver recovered {hits[0]} and fired. Other pickups: {rival}.")
+        return
+    if args.turret_target:
+        for name, expected in (("friendly", 0), ("neutral", 0), ("hostile", 1)):
+            if not re.search(rf"^TARGET_{name} {expected}\b", log, re.M):
+                raise RuntimeError(f"Unexpected turret selection for {name}")
+        health = re.findall(r"testMission: name=hostile health=(-?\d+)", log)
+        if "WEAPON_SHOT actor=escort weapon=weapon_e11" not in log or not health or int(health[-1]) >= 5000:
+            raise RuntimeError(f"Jan selected the hostile turret but failed to damage it: {health}")
+        print(f"Jan ignored friendly and neutral turrets and damaged the hostile turret to {health[-1]} health.")
         return
     if args.weapon_reload:
         saved, _, loaded = re.sub(r"\^[0-9]", "", log).partition("\nWEAPON_LOAD")

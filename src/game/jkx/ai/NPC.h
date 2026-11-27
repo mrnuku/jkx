@@ -48,11 +48,11 @@ protected:
 	bool ForcedMarch( ) const;
 	bool UpdateRunStatus( ) override;
 	static idActor *PlayerOpponent( const idPlayer &player );
-	idActor *HostileActor( idEntity *candidate ) const;
+	idEntity *HostileEnemy( idEntity *candidate, bool actorsOnly = false ) const;
 	float RangedWeaponDistance( ) const;
-	idActor *NearestVisibleEnemy( );
-	idActor *LeaderOpponent( ) const;
-	idActor *AlertOpponent( bool following );
+	idEntity *NearestVisibleEnemy( bool actorsOnly = false );
+	idEntity *LeaderOpponent( bool actorsOnly = false ) const;
+	idEntity *AlertOpponent( bool following );
 	bool FollowingLeader( ) const;
 	int FilterTactical( int availableTactical ) override;
 	bool CheckForEnemy( bool useFov, bool force ) override;

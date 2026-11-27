@@ -2,6 +2,7 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "CeilingTurret.h"
 #include "../weapon/WeaponFire.h"
 #include "AlertEvents.h"
 #include "Waypoints.h"
@@ -877,8 +878,8 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	return true;
 }
 
-idActor *jkxNPC::NearestVisibleEnemy( ) {
-	idActor			 *nearest  = NULL;
+idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
+	idEntity		 *nearest  = NULL;
 	float			  distance = idMath::INFINITY;
 	const bool		  useFov   = idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_stand_and_shoot" ) != 0 &&
 								 idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) != 0;
@@ -892,18 +893,19 @@ idActor *jkxNPC::NearestVisibleEnemy( ) {
 		// so it omits visible actors that are still waiting for activation.
 		for ( idEntity *candidate = gameLocal.spawnedEntities.Next( ); candidate;
 			  candidate			  = candidate->spawnNode.Next( ) ) {
-			idActor *actor = HostileActor( candidate );
-			if ( !actor || actor->IsHidden( ) || gameLocal.GetSpawnId( actor ) == previous ) {
+			idEntity *target = HostileEnemy( candidate, actorsOnly );
+			if ( !target || target->IsHidden( ) || gameLocal.GetSpawnId( target ) == previous ) {
 				continue;
 			}
-			const float range = ( actor->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
-			if ( range > distance || ( range == distance && nearest && actor->entityNumber >= nearest->entityNumber ) ||
+			const float range = ( target->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
+			if ( range > distance ||
+				 ( range == distance && nearest && target->entityNumber >= nearest->entityNumber ) ||
 				 range > Square( maxDistance ) ||
-				 !gameLocal.pvs.InCurrentPVS( pvs, actor->GetPVSAreas( ), actor->GetNumPVSAreas( ) ) ||
-				 !CanSee( actor, useFov ) ) {
+				 !gameLocal.pvs.InCurrentPVS( pvs, target->GetPVSAreas( ), target->GetNumPVSAreas( ) ) ||
+				 !CanSee( target, useFov ) ) {
 				continue;
 			}
-			nearest	 = actor;
+			nearest	 = target;
 			distance = range;
 		}
 	}
@@ -917,7 +919,7 @@ idActor *jkxNPC::PlayerOpponent( const idPlayer &player ) {
 	return target.GetEntity( );
 }
 
-idActor *jkxNPC::LeaderOpponent( ) const {
+idEntity *jkxNPC::LeaderOpponent( bool actorsOnly ) const {
 	if ( !leader ) {
 		return NULL;
 	}
@@ -927,21 +929,25 @@ idActor *jkxNPC::LeaderOpponent( ) const {
 	} else if ( leader->IsType( idPlayer::Type ) ) {
 		assigned = PlayerOpponent( *static_cast<idPlayer *>( leader.GetEntity( ) ) );
 	}
-	return HostileActor( assigned );
+	return HostileEnemy( assigned, actorsOnly );
 }
 
-idActor *jkxNPC::HostileActor( idEntity *candidate ) const {
+idEntity *jkxNPC::HostileEnemy( idEntity *candidate, bool actorsOnly ) const {
 	if ( !candidate || candidate == this || candidate->health <= 0 || candidate->fl.notarget ||
 		 !IsAllowedTarget( candidate ) ) {
 		return NULL;
 	}
-	if ( !candidate->IsType( idActor::Type ) ) {
+	int targetTeam;
+	if ( candidate->IsType( idActor::Type ) ) {
+		targetTeam = static_cast<idActor *>( candidate )->team;
+	} else if ( !actorsOnly && candidate->IsType( jkxCeilingTurret::Type ) ) {
+		targetTeam = static_cast<jkxCeilingTurret *>( candidate )->ProtectedTeam( );
+	} else {
 		return NULL;
 	}
-	idActor *actor = static_cast<idActor *>( candidate );
-	if ( ( team == AITEAM_MARINE && actor->team == AITEAM_STROGG ) ||
-		 ( team == AITEAM_STROGG && actor->team == AITEAM_MARINE ) ) {
-		return actor;
+	if ( ( team == AITEAM_MARINE && targetTeam == AITEAM_STROGG ) ||
+		 ( team == AITEAM_STROGG && targetTeam == AITEAM_MARINE ) ) {
+		return candidate;
 	}
 	return NULL;
 }
@@ -970,7 +976,7 @@ int jkxNPC::FilterTactical( int availableTactical ) {
 	return idAI::FilterTactical( availableTactical );
 }
 
-idActor *jkxNPC::AlertOpponent( bool following ) {
+idEntity *jkxNPC::AlertOpponent( bool following ) {
 	if ( spawnArgs.GetBool( "ignore_alerts" ) || !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
 		return NULL;
 	}
@@ -982,7 +988,7 @@ idActor *jkxNPC::AlertOpponent( bool following ) {
 	spawnArgs.SetInt( "lastAlertID", event->id );
 	idEntityPtr<idEntity> owner;
 	owner.SetSpawnId( event->ownerSpawnId );
-	return HostileActor( owner.GetEntity( ) );
+	return HostileEnemy( owner.GetEntity( ) );
 }
 
 bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
@@ -1003,7 +1009,7 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 			return true;
 		}
 		// NPC_CheckEnemy keeps a distant opponent when the visible scan finds no replacement.
-		idActor *replacement = NearestVisibleEnemy( );
+		idEntity *replacement = NearestVisibleEnemy( );
 		if ( replacement ) {
 			SetEnemy( replacement );
 		}
