@@ -48,6 +48,9 @@ bool jkxImperialProbe::Pain( idEntity *inflictor, idEntity *attacker, int damage
 							 int location ) {
 	const idVec3 origin	  = physicsObj.GetOrigin( );
 	bool		 playPain = false;
+	// NPC_Probe_Pain restores the last navigation facing without changing desired yaw.
+	viewAxis = idAngles( 0, spawnArgs.GetFloat( "lastPathYaw" ), 0 ).ToMat3( );
+	UpdateVisuals( );
 	if ( health < 30 || dempPrimary || dempPulse ) {
 		trace_t ground;
 		gameLocal.TracePoint( this, ground, origin, origin - idVec3( 0, 0, 128 ), MASK_SOLID, this );
@@ -120,14 +123,6 @@ void jkxImperialProbe::SetFlightClip( const char *clip ) {
 	}
 }
 
-void jkxImperialProbe::OnEnemyChange( idEntity *oldEnemy ) {
-	idAI::OnEnemyChange( oldEnemy );
-	if ( GetEnemy( ) != NULL && GetEnemy( ) != oldEnemy ) {
-		StartSound( "snd_probe_anger", SND_CHANNEL_VOICE, 0, false, NULL );
-		spawnArgs.SetInt( "probe_chatter_at", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
-	}
-}
-
 bool jkxImperialProbe::FireBolt( idActor &target, int skill ) {
 	idVec3				muzzle;
 	idMat3				axis;
@@ -173,7 +168,8 @@ bool jkxImperialProbe::UsesProbeBehavior( ) const {
 }
 
 void jkxImperialProbe::Chatter( bool engaged ) {
-	if ( combat.fl.noChatter || gameLocal.time < spawnArgs.GetInt( "probe_chatter_at" ) ) {
+	if ( combat.fl.noChatter || gameLocal.time < spawnArgs.GetInt( "probe_chatter_at" ) ||
+		 ( engaged && gameLocal.time < spawnArgs.GetInt( "angerNoise" ) ) ) {
 		return;
 	}
 	StartSound( va( "snd_probe_talk%d", 1 + gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_VOICE, 0, false, NULL );
@@ -210,9 +206,29 @@ void jkxImperialProbe::Hunt( idActor &target, bool visible, idVec3 &velocity, in
 			return;
 		}
 		direction = path.moveGoal - origin;
+		spawnArgs.SetFloat( "lastPathYaw", direction.ToYaw( ) );
 	}
 	direction.Normalize( );
 	velocity += direction * ( 10.0f + 5.0f * skill );
+}
+
+void jkxImperialProbe::AdjustFlySpeed( idVec3 &velocity ) {
+	if ( health <= 0 || !move.fl.moving || !move.goalEntity || !move.goalEntity->spawnArgs.FindKey( "navgoal_name" ) ) {
+		idAI::AdjustFlySpeed( velocity );
+		return;
+	}
+	// NPC_ApplyScriptFlags can override the walking request made in ImperialProbe_Patrol.
+	const bool run = move.fl.noWalk;
+	move.speed	   = spawnArgs.GetFloat( run ? "script_run_speed" : "script_walk_speed",
+										 spawnArgs.GetString( run ? "runSpeed" : "walkSpeed" ) );
+	idAI::AdjustFlySpeed( velocity );
+	const idVec3 travel = move.seekPos - physicsObj.GetOrigin( );
+	if ( travel.ToVec2( ).LengthSqr( ) > 0.0f ) {
+		spawnArgs.SetFloat( "lastPathYaw", travel.ToYaw( ) );
+	}
+	if ( travel.z != 0.0f ) {
+		velocity.z = jk2::ProbeRouteHeight( travel.z );
+	}
 }
 
 void jkxImperialProbe::ThinkNPC( ) {
@@ -234,8 +250,17 @@ void jkxImperialProbe::ThinkNPC( ) {
 	if ( !target ) {
 		if ( look && gameLocal.time >= spawnArgs.GetInt( "probe_scan_at" ) ) {
 			spawnArgs.SetInt( "probe_scan_at", gameLocal.time + 100 );
-			CheckPlayerTeamStealth( );
+			if ( CheckPlayerTeamStealth( ) ) {
+				// Patrol updates angles and returns on a new sighting. Attack starts on the next decision.
+				spawnArgs.SetInt( "probe_decide_at", gameLocal.time + 100 );
+				Drift( );
+				return;
+			}
 			target = GetEnemy( );
+			if ( target ) {
+				StartSound( "snd_probe_anger", SND_CHANNEL_VOICE, 0, false, NULL );
+				spawnArgs.SetInt( "angerNoise", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
+			}
 		}
 		if ( !target ) {
 			if ( !look && spawnArgs.GetBool( "probe_drop" ) ) {

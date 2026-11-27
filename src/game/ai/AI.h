@@ -703,7 +703,7 @@ public:
 	void					AddFlyBob						( idVec3 &vel );
 	void					AdjustFlyHeight					( idVec3 &vel, const idVec3 &goalPos );
 	void					FlySeekGoal						( idVec3 &vel, idVec3 &goalPos );
-	void					AdjustFlySpeed					( idVec3 &vel );
+	virtual void AdjustFlySpeed( idVec3 &vel );
 	void					FlyTurn							( void );
 
 	// movement types

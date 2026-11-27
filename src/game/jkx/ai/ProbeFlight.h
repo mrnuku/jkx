@@ -14,6 +14,11 @@ inline float ProbeCombatHeight( float velocity, float difference ) {
 	return ( velocity + ( difference < -16.0f ? -16.0f : difference > 16.0f ? 16.0f : difference ) ) * 0.5f;
 }
 
+// NPC_MoveToGoal sets MT_FLYSWIM vertical velocity from the next navigation step.
+inline float ProbeRouteHeight( float difference ) {
+	return difference < -64.0f ? -64.0f : difference > 64.0f ? 64.0f : difference;
+}
+
 inline bool ProbeCanStrafe( float fraction ) {
 	return fraction > 0.9f;
 }
