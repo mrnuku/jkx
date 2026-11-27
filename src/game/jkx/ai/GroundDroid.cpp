@@ -1,6 +1,7 @@
 // Copyright (C) 2026 DarkMatter Productions
 
 #include "../../Game_local.h"
+#include "../../Projectile.h"
 #include "GroundDroid.h"
 
 CLASS_DECLARATION( jkxNPC, jkxGroundDroid )
@@ -12,6 +13,13 @@ void jkxGroundDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVe
 	const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
 	if ( damage && damage->GetBool( "demp" ) ) {
 		damageScale *= 2.0f;
+	}
+	if ( damage && damage->GetBool( "electrocute" ) ) {
+		spawnArgs.SetInt( "shockedUntil", gameLocal.time + 4000 );
+	} else if ( inflictor && inflictor->IsType( idProjectile::Type ) &&
+				!idStr::Icmp( inflictor->spawnArgs.GetString( "def_damage" ), damageDefName ) &&
+				spawnArgs.GetInt( "shockedUntil" ) < gameLocal.time + 100 ) {
+		spawnArgs.SetInt( "shockedUntil", gameLocal.time + 450 );
 	}
 	jkxNPC::Damage( inflictor, attacker, direction, damageDefName, damageScale, location );
 }
@@ -49,6 +57,25 @@ bool jkxGroundDroid::UpdateRunStatus( ) {
 }
 
 void jkxGroundDroid::ThinkNPC( ) {
+	if ( spawnArgs.FindKey( "shockedUntil" ) ) {
+		const int		  remaining = spawnArgs.GetInt( "shockedUntil" ) - gameLocal.time;
+		const idMaterial *overlay	= NULL;
+		if ( remaining <= 0 ) {
+			spawnArgs.Delete( "shockedUntil" );
+		} else if ( gameLocal.random.RandomFloat( ) > 0.4f ) {
+			const char *material = gameLocal.random.RandomInt( 2 ) ? "jk2/electric" : "jk2/fullbodyelectric2";
+			overlay				 = declManager->FindMaterial( material );
+			if ( gameLocal.random.RandomFloat( ) > 0.9f ) {
+				StartSound( "snd_shocked", SND_CHANNEL_ANY, 0, false, NULL );
+			}
+		}
+		const float deadline = MS2SEC( spawnArgs.GetInt( "shockedUntil" ) );
+		if ( renderEntity.overlayShader != overlay || renderEntity.shaderParms[ 11 ] != deadline ) {
+			renderEntity.overlayShader	   = overlay;
+			renderEntity.shaderParms[ 11 ] = deadline;
+			UpdateVisuals( );
+		}
+	}
 	// Droid_Run supplies forwardmove=64 even when UpdateGoal finds no destination.
 	// Use a direct SDK move so idle legs enter locomotion and collision still owns the step.
 	const bool forward = UsesDroidBehavior( ) && !spawnArgs.GetBool( "look_for_enemies", "1" ) && !aifl.scripted &&

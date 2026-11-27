@@ -1220,7 +1220,14 @@ def main() -> None:
                     "setviewpos 2700 -1190 -556 21 27 0", "trigger q3_combat_actor_spawner_200",
                     "waitMsec 250", "testMission call installGonkCallbacks script/test_gonk.script",
                     "wait 2", f"""script '${actor}.activate($player1)'""", "waitMsec 100",
-                    f"damage {actor} 1", "waitMsec 100", f"testMission {actor}"]
+                    f"damage {actor} 1", "waitMsec 100", f"testMission {actor}",
+                    f"damage {actor} 1 damage_force_lightning", "waitMsec 200",
+                    "echo SHOCK_ACTIVE", f"listSpawnArgs {actor}",
+                    'screenshot "screenshots/gonk-shocked.png"', "waitMsec 4100",
+                    "echo SHOCK_EXPIRED", f"listSpawnArgs {actor}", "echo END_SHOCK",
+                    f"openq4_testInput 200 aimEye {actor} attack", "waitMsec 275",
+                    "echo BLASTER_IMPACT", f"listSpawnArgs {actor}", "waitMsec 650",
+                    "echo BLASTER_EXPIRED", f"listSpawnArgs {actor}", "echo END_IMPACT"]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -1280,8 +1287,15 @@ void startRaisedJump() {
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
     if args.gonk_callbacks:
         received = re.findall(r"GONK_CALLBACK (use|pain) " + actor + r"\b", log)
-        if received != ["use", "pain"]:
-            raise RuntimeError(f"Expected one use followed by one pain callback, got {received}")
+        if received != ["use", "pain", "pain", "pain"]:
+            raise RuntimeError(f"Unexpected Gonk callbacks: {received}")
+        active, expired = log.rsplit("SHOCK_ACTIVE", 1)[1].split("SHOCK_EXPIRED", 1)
+        expired = expired.split("END_SHOCK", 1)[0]
+        if "shockedUntil" not in active or "shockedUntil" in expired:
+            raise RuntimeError("Gonk shock deadline failed to start or expire")
+        active, expired = log.rsplit("BLASTER_IMPACT", 1)[1].split("BLASTER_EXPIRED", 1)
+        if "shockedUntil" not in active or "shockedUntil" in expired.split("END_IMPACT", 1)[0]:
+            raise RuntimeError("Gonk did not flash briefly after the player's projectile hit")
         print("Observed Gonk callbacks:", received)
         return
     if args.gonk_death:

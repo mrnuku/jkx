@@ -78,6 +78,7 @@ runtime_data = [
   ['def', 'gonk.def'],
   ['effects', 'medium_explosion.fx'],
   ['materials', 'medium_explosion.mtr'],
+  ['materials', 'droid_shock.mtr'],
   ['materials', 'charge_light.mtr'],
   ['materials', 'goggles.mtr'],
   ['materials', 'classic_hud.mtr'],

@@ -207,6 +207,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "engineArchives": archive_inputs(runtime / "baseoq4", ".pk4"),
         "stagedEntityDefs": staged_defs,
         "phases": PHASES,
+        "droidCrackle": "sound/effects/energy_crackle.wav",
         "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),
         "additionalOutputs": ADDITIONAL_OUTPUTS,
         "portableSentryClips": PAS_CLIPS,
@@ -492,6 +493,8 @@ def export_jedi_blade_sounds(run, game: Path, retail: Path | None) -> list[Path]
 
 
 def export_assets(run, game: Path, retail: Path) -> None:
+    run("droid-crackle", ["+jkxQ3Convert", "sound", str(retail), "sound/effects/energy_crackle.wav", "energy_crackle"])
+    require_file(game / "sound/jk2/energy_crackle.wav")
     export_jedi_blade_sounds(run, game, retail)
     export_jan_movement(run, game, retail)
     export_portable_sentry(run, game, retail)
