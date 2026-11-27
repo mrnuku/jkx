@@ -104,6 +104,9 @@ void jkxNPC::UpdateFollowerAim( ) {
 									 : gameLocal.time + npcDecisionMsec;
 	spawnArgs.SetInt( "followAimNext", nextDecision );
 	if ( DebugActions( ) ) {
+		gameLocal.Printf( "FOLLOW_ACTION t=%d actor=%s busy=%d torso=%s burstReady=%d\n", gameLocal.time, GetName( ),
+						  int( aifl.action ), animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ),
+						  spawnArgs.GetInt( "authored_e11_next" ) );
 		gameLocal.Printf( "FOLLOW_AIM_SOURCE actor=%s muzzle=(%s) offset=(%s)\n", GetName( ), muzzle.ToString( 4 ),
 						  offsets.ToString( 4 ) );
 		gameLocal.Printf( "FOLLOW_AIM t=%d actor=%s desired=(%s) aim=(%s) error=(%s) nextError=%d inFov=%d\n",
