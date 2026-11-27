@@ -547,11 +547,12 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
     stem = STEMS[kind]
     command = scene_arguments(retail, kind, source, lighting)
     command.extend(("+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "sight-grid", str(source), stem))
+    command.extend(("+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "waypoints", str(source), stem, str(retail)))
     log = run(f"{kind}-scene", command)
     base = profile / campaign_map_dir(kind) / stem
-    for suffix in (".map", ".script", ".entities.json", ".sightgrid"):
+    for suffix in (".map", ".script", ".entities.json", ".sightgrid", ".waypoints"):
         require_file(base.with_suffix(suffix))
-    if SCENE_RECEIPT not in log or "wrote directed sight grid" not in log:
+    if SCENE_RECEIPT not in log or "wrote directed sight grid" not in log or "wrote retail waypoint graph" not in log:
         raise ValueError(f"Converter did not confirm native scene export: {kind}")
     identity = json.loads(base.with_suffix(".entities.json").read_text(encoding="utf-8"))
     if identity.get("sourceBspSha256") != MAP_HASHES[kind]:
@@ -1052,7 +1053,7 @@ def refresh_staged(args: argparse.Namespace) -> None:
             asset_lookup(source, overlay_game / name, expand=True)
     for kind, stem in STEMS.items():
         verify_empty_slots(runtime, stem)
-        for suffix in (".map", ".proc", ".script", ".sightgrid", *GRID_SUFFIXES):
+        for suffix in (".map", ".proc", ".script", ".sightgrid", ".waypoints", *GRID_SUFFIXES):
             if (game / "maps/jk2" / (stem + suffix)).exists():
                 raise ValueError(f"Unowned scratch output already exists: {stem}{suffix}")
 
@@ -1106,7 +1107,7 @@ def refresh_staged(args: argparse.Namespace) -> None:
             raise RuntimeError("Build runtime changed during Kejim conversion")
         receipts = {}
         for kind, stem in STEMS.items():
-            suffixes = (".map", ".script", ".entities.json", ".sightgrid", *COMPILED_SUFFIXES[kind])
+            suffixes = (".map", ".script", ".entities.json", ".sightgrid", ".waypoints", *COMPILED_SUFFIXES[kind])
             if (scratch / campaign_map_dir(kind) / (stem + ".fixtures.json")).exists():
                 suffixes += (".fixtures.json",)
             if kind in grids:
@@ -1271,7 +1272,7 @@ def main() -> None:
         sources.rmdir()
         output_hashes = {}
         for kind, stem in STEMS.items():
-            suffixes = (".map", ".script", ".entities.json", ".sightgrid", *COMPILED_SUFFIXES[kind])
+            suffixes = (".map", ".script", ".entities.json", ".sightgrid", ".waypoints", *COMPILED_SUFFIXES[kind])
             if kind in grid_bakes:
                 suffixes += GRID_SUFFIXES
             for suffix in suffixes:
