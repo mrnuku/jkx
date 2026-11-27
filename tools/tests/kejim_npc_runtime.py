@@ -400,8 +400,17 @@ def main() -> None:
             "waitMsec 4200", "testMission receiver", f"listEntities *{pickup}*",
             """script 'sys.println("AGED_DROP " + $receiver.getFloatKey("weapon_none"))'""",
             """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""", "waitMsec 5500",
-            """script '$receiver.kill()'""", "waitMsec 300", "echo SECOND_DROP", f"listEntities *{pickup}*", "echo DROP_DONE",
         ]
+        if args.recover_weapon == "repeater":
+            before_pickup = commands.index("""script '$receiver.setNamedEnemy("kyle")'""")
+            commands.insert(before_pickup, """script 'sys.println("SET_ALT " + $receiver.jkxSetActor("SET_ALT_FIRE", 1))'""")
+            commands.extend([
+                """script 'sys.println("CLEAR_ALT " + $receiver.jkxSetActor("SET_ALT_FIRE", 0))'""",
+                "waitMsec 5500",
+            ])
+        commands.extend([
+            """script '$receiver.kill()'""", "waitMsec 300", "echo SECOND_DROP", f"listEntities *{pickup}*", "echo DROP_DONE",
+        ])
     if args.patrol_idle:
         label = "kejim-idle-patrol"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1048,6 +1057,11 @@ def main() -> None:
             raise RuntimeError(f"Failed rifle age, contact or equipment check: {pickups}")
         if f"WEAPON_SHOT actor=receiver weapon=weapon_{args.recover_weapon} " not in log.partition("\nAGED_DROP")[2]:
             raise RuntimeError(f"The guard did not fire his recovered {args.recover_weapon}")
+        if args.recover_weapon == "repeater":
+            before, cleared, after = log.partition("\nCLEAR_ALT 1")
+            shot = "WEAPON_SHOT actor=receiver weapon=weapon_repeater alt="
+            if not cleared or "\nSET_ALT 1" not in before or shot + "1" not in before or shot + "0" not in after:
+                raise RuntimeError("Expected alternate repeater fire after pickup and primary fire after clearing SET_ALT_FIRE")
         second = log.partition("\nSECOND_DROP")[2].partition("\nDROP_DONE")[0]
         if len(re.findall(rf"^\s*\d+: {pickup}\s+", second, re.M)) != 1:
             raise RuntimeError(f"Expected one {pickup} from the rearmed guard: {second}")
