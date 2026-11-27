@@ -680,7 +680,7 @@ void jkxNPC::UpdateCinematicFire( ) {
 }
 
 void jkxNPC::UpdateNavGoalCombat( ) {
-	if ( CinematicOrder( ) ) {
+	if ( CinematicOrder( ) || ForcedMarch( ) ) {
 		UpdateCinematicFire( );
 		return;
 	}

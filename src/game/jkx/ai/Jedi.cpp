@@ -284,16 +284,8 @@ bool jkxJedi::CheckAmbushPlayer( idPlayer &player ) {
 		return false;
 	}
 	const bool cloaked = spawnArgs.GetBool( "cloaked" );
-	if ( !cloaked && player.weapon ) {
-		idVec3 origin;
-		idVec3 direction;
-		if ( player.weapon->GetNominalShotRay( origin, direction ) ) {
-			trace_t hit;
-			gameLocal.TracePoint( &player, hit, origin, origin + direction * 4096.0f, MASK_SHOT_RENDERMODEL, &player );
-			if ( hit.fraction < 1.0f && gameLocal.GetTraceEntity( hit ) == this ) {
-				return true;
-			}
-		}
+	if ( !cloaked && UnderPlayerCrosshair( player ) ) {
+		return true;
 	}
 	const idVec3 target		= player.GetPhysics( )->GetOrigin( );
 	const idVec3 offset		= physicsObj.GetOrigin( ) - target;
