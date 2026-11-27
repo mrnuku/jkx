@@ -1890,7 +1890,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		idThread::ReturnInt( SetActorWidth( value ) ? 1 : 0 );
 		return;
 	} else if ( idStr::Icmp( field, "SET_WALKSPEED" ) == 0 || idStr::Icmp( field, "SET_RUNSPEED" ) == 0 ) {
-		if ( !cinematic || !( value >= 0.0f && value <= 2000.0f ) ) {
+		if ( !( value >= 0.0f && value <= 2000.0f ) ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
