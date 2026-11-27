@@ -101,6 +101,27 @@ bool WaypointPosition( int index, idVec3 &feet ) {
 	return true;
 }
 
+// NPC_BSFlee considers outgoing edges in their authored order. The first
+// direction passing its own random threshold wins, even if a later edge is better.
+int FleeWaypointEdge( int index, const idVec3 &feet, const idVec3 &danger ) {
+	if ( !Valid( index ) ) {
+		return -1;
+	}
+	idVec3 dangerDir = danger - feet;
+	dangerDir.Normalize( );
+	const waypoint_t &node = nodes[ index ];
+	for ( int i = 0; i < node.count; ++i ) {
+		const int next	 = edges[ node.first + i ];
+		idVec3	  runDir = nodes[ next ].feet - feet;
+		runDir.Normalize( );
+		const float threshold = RandomInteger( gameLocal.random, 32768 ) * ( 0.5f / 32768.0f );
+		if ( runDir * dangerDir <= threshold ) {
+			return next;
+		}
+	}
+	return -1;
+}
+
 int RandomWaypointEdge( int index ) {
 	if ( !Valid( index ) || !nodes[ index ].count ) {
 		return -1;

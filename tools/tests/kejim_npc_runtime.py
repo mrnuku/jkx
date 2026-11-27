@@ -181,6 +181,7 @@ def main() -> None:
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
+    parser.add_argument("--flee-waypoints", action="store_true", help="disarm a guard with clear waypoint exits and no combat points")
     parser.add_argument("--trapped", action="store_true", help="observe an unarmed officer when neither escape query has a route")
     parser.add_argument("--surrender", action="store_true", help="compare an isolated wounded rifleman's response with optional surrender off and on")
     parser.add_argument("--patrol-idle", action="store_true", help="sample calm stationary trooper and officer patrols")
@@ -372,6 +373,23 @@ def main() -> None:
             "waitMsec 450", "echo AFTER_DEATH", "listEntities *item_e11*", "echo DROP_END",
             "openq4_testInput 0", "g_AIsurrender 0",
         ]
+    if args.flee_waypoints:
+        label = "kejim-waypoint-escape"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        actor = "escape_guard"
+        # Make the no-combat-point branch reproducible in the live map.
+        with (runtime / "jkx/maps/jk2/kejim_post.map").open(encoding="utf-8") as source:
+            points = re.findall(r'^"name" "(q3_combat_point_\d+)"', source.read(), re.M)
+        if not points:
+            raise RuntimeError("No staged combat points found")
+        commands = ["developer 1", "devmap jk2/kejim_post", "god", "waitMsec 2000",
+                    "killMonsters", "setviewpos 150 -1796 8 0", "waitMsec 500"]
+        commands.extend(f"""script '${point}.remove()'""" for point in points)
+        commands.extend(['spawn stormtrooper name escape_guard origin "476 -1736 -62" angle 180',
+                         "waitMsec 400", "ai_debugActions escape_guard",
+                         """script '$escape_guard.jkxSetActor("SET_WEAPON", 0)'""",
+                         """script '$escape_guard.setNamedEnemy("kyle")'""", "testMission escape_guard",
+                         "waitMsec 1300", "testMission escape_guard", "waitMsec 900", "testMission escape_guard"])
     if args.trapped:
         label = "kejim-trapped-officer"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -817,6 +835,15 @@ def main() -> None:
         if not shots:
             raise RuntimeError("No weapon frame emitted a shot toward the last clear position")
         print(f"The guard fired {shots} covering shots toward the recorded position while Kyle was behind cover.")
+        return
+    if args.flee_waypoints:
+        edges = re.findall(r"NPC_FLEE actor=escape_guard node=(\d+) edge=(\d+) moving=1", log)
+        positions = re.findall(r"testMission: name=escape_guard health=[1-9]\d* .*?origin=\(([^)]+)\)", log)
+        travel = [tuple(map(float, position.split())) for position in positions]
+        if (not edges or len(travel) < 2 or math.dist(travel[0], travel[-1]) < 64
+                or "WEAPON_SHOT actor=escape_guard " in log):
+            raise RuntimeError("Disarmed guard did not take a waypoint escape without firing")
+        print(f"Disarmed guard followed waypoint edges {list(dict.fromkeys(edges))} at {positions}.")
         return
     if args.trapped:
         trial = log.partition("\nTRAPPED_BEGIN")[2].partition("\nTRAPPED_END")[0]

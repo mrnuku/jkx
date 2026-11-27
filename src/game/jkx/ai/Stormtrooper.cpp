@@ -1152,17 +1152,25 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			return SRESULT_WAIT;
 		}
 		if ( gameLocal.time >= spawnArgs.GetInt( "flee" ) ) {
+			if ( ActivateBehaviorSlot( "fleescript" ) ) {
+				return SRESULT_WAIT;
+			}
 			ReleaseCombatPoint( );
-			if ( !MoveToRetreatPoint( ) && !MoveOutOfRange( enemy.ent, 128 ) ) {
-				if ( Surrender( ) ) {
-					return SRESULT_WAIT;
-				}
+			if ( !MoveToRetreatPoint( ) ) {
+				spawnArgs.SetVector( "investigateGoal", enemy.ent->GetPhysics( )->GetOrigin( ) );
+				spawnArgs.SetBool( "fleeOnWaypoints", true );
+			} else {
+				spawnArgs.Delete( "fleeOnWaypoints" );
 			}
 			spawnArgs.SetInt( "attackDelay", gameLocal.time + TrooperDelay( 500, 2500 ) );
 			spawnArgs.SetInt( "flee", gameLocal.time + TrooperDelay( 5000, 10000 ) );
 			spawnArgs.SetInt( "panic", gameLocal.time + TrooperDelay( 1000, 4000 ) );
 			spawnArgs.SetInt( "duck", gameLocal.time );
 			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::RETREAT ) );
+		}
+		if ( spawnArgs.GetBool( "fleeOnWaypoints" ) ) {
+			FleeUnarmed( );
+			return SRESULT_WAIT;
 		}
 	} else {
 		jk2::squad_t *group = jk2::CombatSquad( *this );
