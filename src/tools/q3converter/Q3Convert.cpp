@@ -9306,8 +9306,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							bool allowKejimRamp = false, const char *refreshInputBase = NULL,
 							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
 							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL,
-							bool skipProvisionalRamps = false, const char *sourceBsp = NULL,
-							bool captionsOnly = false ) {
+							bool skipProvisionalRamps = false, const char *sourceBsp = NULL, bool captionsOnly = false,
+							bool scriptOnly = false ) {
 	if ( playerDefinition != NULL ) {
 		const bool bryarOnly = idStr::Cmp( playerDefinition, "player_bryar" ) == 0;
 		if ( !HasPlayerBryarSceneBundle( ) || ( !bryarOnly && !HasPlayerE11SceneBundle( ) ) ) {
@@ -9336,7 +9336,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					   : 0 ) +
 		( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
 		( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
-	if ( captionsOnly ) {
+	if ( captionsOnly || scriptOnly ) {
 		assetSet_t		  assets;
 		campaignRunners_t campaign;
 		campaign.playerDefinition = playerDefinition;
@@ -9348,11 +9348,27 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			 !PrepareCampaignRunners( bsp, assets,
 									  captionLimits.memoryLimit - assets.MemoryBytes( ) - RUNNER_SCRATCH_BYTES, work,
 									  stem, baseExitStem, campaign ) ||
-			 !ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned ) ) {
+			 ( captionsOnly && !ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned ) ) ) {
 			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
 				fileSystem->RemoveFileChecked( owned[ i ] );
 			}
-			common->Warning( "jkxQ3Convert: JK2 scene caption refresh failed" );
+			common->Warning( "jkxQ3Convert: JK2 scene script preparation or caption export failed" );
+		} else if ( scriptOnly ) {
+			const idStr output	= idStr( "maps/" ) + outputNamespace.maps + "/" + stem + ".script";
+			const idStr pending = output + ".pending";
+			const int	length	= campaign.script.Length( );
+			bool		written = false;
+			if ( length > 0 ) {
+				idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+				written = static_cast<idFile *>( file ) != NULL &&
+						  file->Write( campaign.script.GetDataPtr( ), length ) == length && file->Sync( );
+			}
+			if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
+				fileSystem->RemoveFileChecked( pending );
+				common->Warning( "jkxQ3Convert: failed to publish campaign script" );
+			} else {
+				common->Printf( "jkxQ3Convert: wrote campaign script %s (%d bytes)\n", output.c_str( ), length );
+			}
 		}
 		return;
 	}
@@ -21495,7 +21511,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	const bool modelOnly = idStr::Icmp( args.Argv( 1 ), "model" ) == 0;
 	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
 	const bool captionsOnly	   = idStr::Icmp( args.Argv( 1 ), "scene-captions" ) == 0;
-	const bool scene		   = captionsOnly || idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
+	const bool scriptOnly	   = idStr::Icmp( args.Argv( 1 ), "scene-script" ) == 0;
+	const bool scene		   = scriptOnly || captionsOnly || idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
@@ -21621,6 +21638,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert roq <retail base directory> <video member> <output stem>\n" );
 		common->Printf( "jkxQ3Convert jk2-crawl <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-objectives <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert scene-script <OS BSP path> 0 <scene stem> <retail base directory> jk2-runners "
+						"[scene options]\n" );
 		common->Printf( "jkxQ3Convert scene-captions <OS BSP path> 0 <scene stem> <retail base directory> jk2-runners "
 						"[scene options]\n" );
 		common->Printf( "jkxQ3Convert jk2-cinematic-hand-props <retail base directory>\n" );
@@ -21968,8 +21987,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( !modelOnly ) {
 		if ( scene && argc >= 6 ) {
 			lightRaySettings_t trim;
-			if ( captionsOnly && !emitRunners ) {
-				common->Warning( "jkxQ3Convert: scene-captions requires the original scene's jk2-runners options" );
+			if ( ( captionsOnly || scriptOnly ) && !emitRunners ) {
+				common->Warning(
+					"jkxQ3Convert: script and caption refresh require the original scene's jk2-runners options" );
 				return;
 			}
 			if ( ( emitSurfaces || groupPoints || bakeOnlyPoints || emitRunners ) && model != 0 ) {
@@ -22018,7 +22038,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
 							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition,
-							skipProvisionalRamps, args.Argv( 2 ), captionsOnly );
+							skipProvisionalRamps, args.Argv( 2 ), captionsOnly, scriptOnly );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
@@ -22099,7 +22119,8 @@ void Convert_f( const idCmdArgs &args ) {
 		return;
 	}
 	const char *command = args.Argv( 3 );
-	const bool	scene	= idStr::Cmp( command, "scene" ) == 0 || idStr::Cmp( command, "scene-captions" ) == 0;
+	const bool	scene	= idStr::Cmp( command, "scene" ) == 0 || idStr::Cmp( command, "scene-captions" ) == 0 ||
+						  idStr::Cmp( command, "scene-script" ) == 0;
 	if ( !scene && idStr::Cmp( command, "waypoints" ) != 0 && idStr::Cmp( command, "sight-grid" ) != 0 &&
 		 idStr::Cmp( command, "model" ) != 0 && idStr::Cmp( command, "collision" ) != 0 &&
 		 idStr::Cmp( command, "material" ) != 0 && idStr::Cmp( command, "md3-model" ) != 0 &&

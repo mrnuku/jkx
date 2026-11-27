@@ -543,6 +543,56 @@ def scene_arguments(retail: Path, kind: str, source: Path, lighting: str) -> lis
     return command
 
 
+def refresh_staged_script(args, kind: str) -> None:
+    from stage_direct_run_game_module import atomic_write_text
+
+    runtime = ROOT / ".install"
+    profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
+    relative = campaign_map_dir(kind) / (STEMS[kind] + ".script")
+    target = runtime / relative
+    manifest_path = runtime / "campaign.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    key = relative.as_posix()
+    prior_hash = sha256_file(target)
+    pending = manifest_path.with_suffix(f".{kind}-script-refresh.pending")
+    if pending.exists():
+        # A crash can occur between the two atomic replacements. Only accept
+        # a journal that changes this one script hash in the current manifest.
+        journal = json.loads(pending.read_text(encoding="utf-8"))
+        next_hash = journal["outputSha256"][key]
+        journal["outputSha256"][key] = manifest["outputSha256"][key]
+        if journal != manifest or prior_hash not in (next_hash, manifest["outputSha256"][key]):
+            raise ValueError(f"Cannot reconcile interrupted script publication: {pending}")
+        if prior_hash == next_hash:
+            pending.replace(manifest_path)
+            manifest["outputSha256"][key] = next_hash
+        else:
+            pending.unlink()
+    if manifest["outputSha256"][key] != prior_hash or sha256_file(args.source_bsp) != MAP_HASHES[kind]:
+        raise ValueError("Staged script or retail BSP does not match its recorded identity")
+    label = kind + "-script-refresh"
+    (profile / (label + "-process.log")).unlink(missing_ok=True)
+    command = scene_arguments(args.retail_base.resolve(), kind, args.source_bsp.resolve(), "retained")
+    command[command.index("scene")] = "scene-script"
+    log = native_run(runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64"),
+                     runtime, args.q4_basepath.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
+                     label, command, args.timeout)
+    generated = profile / relative
+    if f"wrote campaign script maps/{ASSET_NAMESPACE}/{STEMS[kind]}.script" not in log:
+        raise RuntimeError("No native script publication receipt")
+    new_hash = sha256_file(generated)
+    if new_hash != prior_hash:
+        if sha256_file(target) != prior_hash or json.loads(manifest_path.read_text(encoding="utf-8")) != manifest:
+            raise RuntimeError("The active stage changed during conversion")
+        manifest["outputSha256"][key] = new_hash
+        atomic_write_text(pending, json.dumps(manifest, indent=2) + "\n")
+        generated.replace(target)
+        pending.replace(manifest_path)
+    else:
+        generated.unlink()
+    print(f"{relative.as_posix()}: {prior_hash} -> {new_hash}")
+
+
 def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, lighting: str) -> None:
     stem = STEMS[kind]
     command = scene_arguments(retail, kind, source, lighting)
@@ -1180,6 +1230,8 @@ def main() -> None:
     parser.add_argument("--lighting", choices=("retained", "raycast-all-live", GROUPED_GRID_LIGHTING), default="retained",
                         help="use retained lights, ray-trimmed surface lights, or grouped lights with native grids")
     parser.add_argument("--output", type=Path, help="fresh profile path inside this workspace's .tmp")
+    parser.add_argument("--refresh-staged-script", choices=("post", "base"), help="regenerate only a staged campaign mission script")
+    parser.add_argument("--source-bsp", type=Path, help="extracted retail BSP for a script-only refresh")
     parser.add_argument("--refresh-staged", action="store_true", help="reconvert staged maps using existing assets and one reusable scratch profile")
     parser.add_argument("--refresh-staged-surfaces", choices=("post", "base", "both"),
                         help="refresh the selected staged surface lights and grids in .install")
@@ -1189,6 +1241,18 @@ def main() -> None:
     args = parser.parse_args()
     if sys.platform not in ("win32", "linux") or args.timeout < 1:
         parser.error("Requires the Windows/Linux staged client and a positive timeout")
+
+    if args.refresh_staged_script or args.source_bsp:
+        if (not args.refresh_staged_script or not args.source_bsp or args.refresh_staged or args.output
+                or args.refresh_staged_surfaces or args.refresh_staged_post_surfaces):
+            parser.error("Select script-only refresh with its source BSP")
+        lock = ROOT / ".tmp/jkx-kejim-campaign.lock"
+        lock.mkdir()
+        try:
+            refresh_staged_script(args, args.refresh_staged_script)
+        finally:
+            lock.rmdir()
+        return
 
     if args.refresh_staged_post_surfaces or args.refresh_staged_surfaces:
         if args.refresh_staged or args.output is not None or (
