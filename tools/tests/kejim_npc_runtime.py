@@ -247,6 +247,7 @@ def main() -> None:
     parser.add_argument("--escort-sight", action="store_true", help="check follow spacing when a friendly blocks the muzzle lane")
     parser.add_argument("--escort-shot", action="store_true", help="check an armed follower's fire with the target's head covered")
     parser.add_argument("--escort-moving-shot", action="store_true", help="measure the rifle direction while Jan follows Kyle and fires")
+    parser.add_argument("--escort-contact", action="store_true", help="trace Jan acquiring a freely moving opponent during escort")
     parser.add_argument("--escort-fov", action="store_true", help="check follower visibility when the opponent changes elevation")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
@@ -887,10 +888,14 @@ def main() -> None:
                     "echo RAISE_TARGET", 'script "$defender.setOrigin(\'476 -1796 56\')"',
                     "waitMsec 3000", "testMission defender", "echo LOWER_TARGET", """script '$platform.remove()'""",
                     'script "$defender.setOrigin(\'476 -1796 -62\')"', "waitMsec 3000", "testMission defender"]
-    if args.escort_shot or args.escort_moving_shot:
+    if args.escort_shot or args.escort_moving_shot or args.escort_contact:
         label = "kejim-escort-moving-shot" if args.escort_moving_shot else "kejim-escort-shot"
+        if args.escort_contact:
+            label = "kejim-escort-contact"
         config = profile / "jkx/configs" / (label + ".cfg")
         leader_pose = "395 -1760 8 0" if args.escort_moving_shot else "226 -1723 8 0"
+        if args.escort_contact:
+            leader_pose = "166 -1796 8 0"
         # Outcast preserves the infantry attackDelay timer across orders.
         # BS_FOLLOW_LEADER calls WeaponThink, which checks shotTime instead.
         attack_delay = " attackDelay 60000" if args.escort_moving_shot else ""
@@ -898,9 +903,14 @@ def main() -> None:
                     f"setviewpos {leader_pose}", "ai_debugActions shooter",
                     'spawn jan name shooter origin "230 -1796 -62" angle 0 model jan_armed_model def_attach_e11 jan_e11_held '
                     'action_rangedAttack 1 action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 action_rangedAttack_overrideLegs 0 '
-                    f'def_attack_e11 projectile_e11_guard onlyTarget defender{attack_delay}',
-                    'spawn stormtrooper name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 5000',
-                    "waitMsec 600", """script '$shooter.setNamedEnemy("defender")'"""]
+                    f'def_attack_e11 projectile_e11_guard onlyTarget defender{attack_delay}']
+        defender = 'spawn stormtrooper name defender source_targetname defender origin "476 -1796 -62"'
+        if args.escort_contact:
+            commands.extend(["waitMsec 1200", "setviewpos 395 -1760 8 0", "waitMsec 200", defender,
+                             "waitMsec 5000", "testMission shooter", "testMission defender"])
+        else:
+            commands.extend([defender + " behavior bs_wait health 5000",
+                             "waitMsec 600", """script '$shooter.setNamedEnemy("defender")'"""])
     if args.escort_moving_shot:
         commands.extend(["waitMsec 5000", "testMission shooter"])
     if args.escort_shot:
@@ -1481,6 +1491,21 @@ void startRaisedJump() {
             observed = re.findall(r"ALERT_MEMORY_\w+ -?\d+", log)
             raise RuntimeError(f"Friendly alert memory: {observed}")
         print(f"Jan stored friendly alert {follower[1]} only under follow-leader behavior.")
+        return
+    if args.escort_contact:
+        seen = re.search(r"FOLLOW_AIM t=(\d+) actor=shooter .*?inFov=1", log)
+        shot = re.search(r"FOLLOW_SHOT t=(\d+) actor=shooter weapon=e11", log)
+        if not seen or not shot or shot.start() < seen.start():
+            raise RuntimeError("Missing follower sight and release sequence against the active guard")
+        before = log[seen.start():shot.start()]
+        blocked = [int(t) for t, distance in re.findall(
+            r"FOLLOW_LANE t=(\d+) actor=shooter target=defender bodyHit=player1 headHit=player1 remaining=([\d.]+)",
+            before) if float(distance) >= 32]
+        ready = re.search(r"FOLLOW_ACTION t=\d+ actor=shooter busy=0 torso=\S+ burstReady=0", before)
+        if not blocked or not ready:
+            raise RuntimeError("Expected an idle firing action and both shot traces blocked by Kyle before the first bolt")
+        print(f"First in-FOV decision {seen[1]} ms; Kyle blocked both rays from {blocked[0]} to {blocked[-1]} ms; "
+              f"first bolt {shot[1]} ms ({int(shot[1]) - blocked[-1]} ms after last observed obstruction).")
         return
     if args.escort_moving_shot:
         moving = []

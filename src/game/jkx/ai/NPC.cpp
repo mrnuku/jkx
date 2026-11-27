@@ -1296,7 +1296,13 @@ bool jkxNPC::CanShootAt( idActor &target, const idVec3 &muzzle ) {
 		return true;
 	}
 	const idVec3 head = jk2::ActorHeadSpot( target );
+	idEntity	*bodyHit = hit;
 	hit = TraceFollowLine( *this, trace, muzzle, head, MASK_SHOT_BOUNDINGBOX, false );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "FOLLOW_LANE t=%d actor=%s target=%s bodyHit=%s headHit=%s remaining=%.2f\n", gameLocal.time,
+						  GetName( ), target.GetName( ), bodyHit ? bodyHit->GetName( ) : "none",
+						  hit ? hit->GetName( ) : "none", ( head - trace.endpos ).Length( ) );
+	}
 	if ( hit == &target || ( head - trace.endpos ).Length( ) < gameLocal.random.RandomFloat( ) * 32.0f ) {
 		return true;
 	}
