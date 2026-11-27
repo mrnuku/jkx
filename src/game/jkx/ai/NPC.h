@@ -10,6 +10,7 @@ class jkxNPC : public idAI {
 public:
 	CLASS_PROTOTYPE( jkxNPC );
 	CLASS_STATES_PROTOTYPE( jkxNPC );
+	void Spawn( );
 	void Think( ) final;
 
 protected:
@@ -64,6 +65,8 @@ private:
 	bool NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
+	void Event_CheckRemoval( );
+	bool WaitingForOrder( ) const;
 	stateResult_t State_WaitOrder( const stateParms_t &parms );
 	void Event_SetActor( const char *field, float value );
 	void Event_LookTarget( const char *target );

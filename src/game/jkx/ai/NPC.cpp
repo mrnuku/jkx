@@ -5,9 +5,53 @@
 #include "AlertEvents.h"
 #include "../OutcastRandom.h"
 
+static const idEventDef AI_CheckRemoval( "<checkRemoval>" );
+
+void jkxNPC::Spawn( ) {
+	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_remove" ) ) {
+		PostEventMS( &AI_CheckRemoval, 0 );
+	}
+}
+
+bool jkxNPC::WaitingForOrder( ) const {
+	const char *state = spawnArgs.GetString( "behavior" );
+	return !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" );
+}
+
+// NPC_BSRemove tests the player origin, even if a cinematic camera is active.
+// An event continues checking when the actor leaves the active PVS and sleeps.
+void jkxNPC::Event_CheckRemoval( ) {
+	if ( health <= 0 || idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_remove" ) ) {
+		return;
+	}
+	const idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player ) {
+		const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( player->GetPhysics( )->GetOrigin( ) );
+		const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, physicsObj.GetOrigin( ) );
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+		if ( !visible ) {
+			const char *target = spawnArgs.GetString( "source_target3" );
+			if ( *target ) {
+				idEntityPtr<idEntity> self( this );
+				ActivateNamedTargets( target, GetName( ), this );
+				if ( !self.GetEntity( ) ) {
+					return;
+				}
+			}
+			Hide( );
+			physicsObj.SetContents( 0 );
+			fl.takedamage = false;
+			health		  = 0;
+			spawnArgs.Delete( "source_targetname" );
+			PostEventMS( &EV_Remove, 100 );
+			return;
+		}
+	}
+	PostEventMS( &AI_CheckRemoval, 100 );
+}
+
 void jkxNPC::Think( ) {
-	if ( !aifl.dead && health > 0 && !aifl.scripted && !cinematic &&
-		 !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_wait" ) ) {
+	if ( !aifl.dead && health > 0 && !aifl.scripted && !cinematic && WaitingForOrder( ) ) {
 		// NPC_BSWait only updates facing. Keep native animation and physics running.
 		if ( !stateThread.CurrentStateIs( "State_WaitOrder" ) ) {
 			StopMove( MOVE_STATUS_DONE );
@@ -44,6 +88,7 @@ extern const idEventDef AI_CombatE11Shot;
 extern const idEventDef AI_WeaponChargeFire;
 
 CLASS_DECLARATION( idAI, jkxNPC )
+EVENT( AI_CheckRemoval, jkxNPC::Event_CheckRemoval )
 EVENT( AI_Attack, jkxNPC::Event_Attack )
 EVENT( AI_ScriptedE11Shot, jkxNPC::Event_ScriptedE11Shot )
 EVENT( AI_CombatE11Shot, jkxNPC::Event_CombatE11Shot )
@@ -68,7 +113,7 @@ STATE( "State_WaitOrder", jkxNPC::State_WaitOrder )
 END_CLASS_STATES
 
 stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
-	if ( idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_wait" ) ) {
+	if ( !WaitingForOrder( ) ) {
 		SetState( "State_Combat" );
 		return SRESULT_DONE_WAIT;
 	}
@@ -733,8 +778,12 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		spawnArgs.SetFloat( "follow_distance", value > 0.0f ? value : 96.0f );
 		ForceTacticalUpdate( );
-	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && value == 3.0f ) {
-		spawnArgs.Set( "behavior", "bs_wait" );
+	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && ( value == 3.0f || value == 4.0f ) ) {
+		spawnArgs.Set( "behavior", value == 3.0f ? "bs_wait" : "bs_remove" );
+		CancelEvents( &AI_CheckRemoval );
+		if ( value == 4.0f ) {
+			PostEventMS( &AI_CheckRemoval, 0 );
+		}
 		WakeUp( );
 	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
 		spawnArgs.Set( "behavior", value == 2.0f ? "bs_follow_leader" : "bs_default" );

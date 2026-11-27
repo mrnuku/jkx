@@ -54,6 +54,10 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 	}
 	idDict args;
 	args.Set( "classname", actorDef );
+	const idKeyValue *removeTarget = spawnArgs.FindKey( "source_target3" );
+	if ( removeTarget ) {
+		args.Set( "source_target3", removeTarget->GetValue( ) );
+	}
 	if ( combatSpawn ) {
 		args.Set( "name", va( "%s_actor", GetName( ) ) );
 		args.Set( "q3_source_entity", spawnArgs.GetString( "q3_source_entity" ) );

@@ -188,6 +188,7 @@ struct mapScriptRunner_t {
 	bool				 actorUseOnPain;
 	bool				 actorSpawnCombat;
 	bool				 actorSpawnRemovalAlias;
+	char				  actorRemoveTarget[ 128 ];
 	bool				 actorSpawnOnStart;
 	bool				 actorSpawnPatrol;
 	int					 excludedSkills;

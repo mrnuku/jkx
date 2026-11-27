@@ -1546,6 +1546,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"source_targetname\" \"" );
 			out.Text( runner.targetName );
+			if ( runner.actorRemoveTarget[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"source_target3\" \"" );
+				out.Text( runner.actorRemoveTarget );
+			}
 			if ( runner.actorSpawnCombat ) {
 				out.Text( "\"\n\"spawn_excluded_skills\" \"" );
 				out.Integer( runner.excludedSkills );
@@ -1667,6 +1671,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( cinematic3Actor || runner.targetName[ 0 ] != '\0' ? runner.targetName : runner.scriptTargetName );
 			out.Text( "\"\n\"source_script_targetname\" \"" );
 			out.Text( runner.scriptTargetName );
+			if ( runner.actorRemoveTarget[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"source_target3\" \"" );
+				out.Text( runner.actorRemoveTarget );
+			}
 			out.Text( "\"\n\"source_death_target\" \"" );
 			out.Text( runner.relayTarget );
 			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER && runner.sourceScript[ 0 ] != '\0' ) {
