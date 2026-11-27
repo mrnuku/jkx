@@ -25,4 +25,16 @@ inline bool ProbeAdvances( float horizontalDistanceSquared ) {
 inline bool ProbeDrops( int health, bool primary, bool pulse, float groundFraction ) {
 	return primary || ( ( pulse || health < 30 ) && groundFraction == 1.0f );
 }
+
+inline bool ProbeMayShoot( bool visible, bool chase ) {
+	return visible || !chase;
+}
+
+inline int ProbeDelayMinimum( int skill ) {
+	return skill == 1 ? 300 : 500;
+}
+
+inline int ProbeDelayMaximum( int skill ) {
+	return skill == 0 ? 3000 : skill == 1 ? 1500 : 2000;
+}
 }

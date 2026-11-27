@@ -11,9 +11,17 @@ entityDef aas_probe {
 	"playerFlood" "0"
 }
 
+// Both locomotion requests use the retail BOTH_RUN1 flight cycle.
+model probe_flight_model {
+	inherit probe_model
+	anim walk models/jk2/probe_flight.md5anim
+	anim run models/jk2/probe_flight.md5anim
+}
+
 entityDef probe {
 	"inherit" "probe_media"
 	"spawnclass" "jkxImperialProbe"
+	"model" "probe_flight_model"
 	"flying" "1"
 	// Retail droids do not bank in response to flight velocity.
 	"fly_pitch_max" "0"
@@ -30,6 +38,7 @@ entityDef probe {
 	"fly_offset" "0"
 	"turn_rate" "60"
 	"fov" "120"
+	"vfov" "45"
 	"fx_probe_muzzle" "effects/jk2/bryar_flash.fx"
 	"fx_probe_death" "effects/weapons/grenadelauncher/detonate.fx"
 }

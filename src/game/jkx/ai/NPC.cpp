@@ -8,6 +8,9 @@
 #include "../weapon/SaberSweep.h"
 #include "../weapon/WeaponFire.h"
 #include "AlertEvents.h"
+#include "StormtrooperTactics.h"
+#include "SightGrid.h"
+#include "../weapon/SaberBlade.h"
 #include "Waypoints.h"
 #include "Squad.h"
 #include "../OutcastRandom.h"
@@ -1387,6 +1390,110 @@ idEntity *jkxNPC::AlertOpponent( bool following ) {
 						  event->id, owner ? owner->GetName( ) : "none" );
 	}
 	return HostileEnemy( owner.GetEntity( ), true );
+}
+
+int jkxNPC::DecisionDelay( int minimum, int maximum ) {
+	return minimum + jk2::RandomInteger( gameLocal.random, maximum - minimum + 1 );
+}
+
+bool jkxNPC::NoticeEnemy( idActor &target, int delay ) {
+	if ( !SetEnemy( &target ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "attackDelay", gameLocal.time + delay );
+	spawnArgs.Delete( "investigateUntil" );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "ST_NOTICE t=%d actor=%s target=%s attackDelay=%d\n", gameLocal.time, GetName( ),
+						  target.GetName( ), delay );
+	}
+	return true;
+}
+
+// NPC_CheckEnemyStealth (Outcast SP). Distance alone only wakes an observer
+// inside the immediate notice radius. Partial sightings start a timed look.
+bool jkxNPC::CheckEnemyStealth( idActor &target ) {
+	const idVec3 targetOrigin = target.GetPhysics( )->GetOrigin( );
+	const float	 distance	  = ( targetOrigin - physicsObj.GetOrigin( ) ).Length( );
+	const bool	 blade		  = jkx::HasActiveSaber( target );
+	if ( distance < ( blade ? 100.0f : 40.0f ) ) {
+		return NoticeEnemy( target, DecisionDelay( 500, 2500 ) );
+	}
+	const float range = Max( 1024.0f, spawnArgs.GetFloat( "vis_range", spawnArgs.GetString( "visRange", "1024" ) ) );
+	if ( distance > range ) {
+		return false;
+	}
+	idVec3 top			   = targetOrigin;
+	top.z				   = target.GetPhysics( )->GetAbsBounds( )[ 1 ].z - 4;
+	const idAngles bearing = ( top - GetEyePosition( ) ).ToAngles( );
+	const idAngles facing  = viewAxis.ToAngles( );
+	const float	   hfov	   = spawnArgs.GetFloat( "fov", "180" ) * 0.5f;
+	const float	   vfov	   = spawnArgs.GetFloat( "vfov", "120" ) * 0.5f;
+	const float	   yaw	   = idMath::Fabs( idMath::AngleNormalize180( bearing.yaw - facing.yaw ) );
+	const float	   pitch   = idMath::Fabs( idMath::AngleNormalize180( bearing.pitch - facing.pitch ) );
+	if ( hfov <= 0 || vfov <= 0 || yaw > hfov || pitch > vfov || !CanSee( &target, false ) ) {
+		return false;
+	}
+	// CG_GetPlayerLightLevel samples lerpOrigin. The SDK origin is at the feet;
+	// Outcast places DEFAULT_MINS_2 twenty-four units below that sample.
+	const idVec3 gridOrigin		= targetOrigin - target.GetPhysics( )->GetGravityNormal( ) * 24.0f;
+	const float	 light			= jk2::DirectedLightLevel( gridOrigin ) + ( blade ? 200.0f / 255.0f : 0.0f );
+	const int	 contents		= gameLocal.clip[ 0 ]->PointContents( top );
+	float		 visibilityLoss = 0;
+	if ( contents & CONTENTS_WATER ) {
+		visibilityLoss = ( gameLocal.clip[ 0 ]->PointContents( GetEyePosition( ) ) & CONTENTS_WATER ) ? 0.15f : 0.35f;
+	} else if ( contents & CONTENTS_FOG ) {
+		visibilityLoss = 0.15f;
+	}
+	const jk2::notice_t notice =
+		jk2::RateTrooperSight( distance / range, 1 - yaw / hfov, 1 - pitch / vfov, light,
+							   target.GetPhysics( )->GetLinearVelocity( ).Length( ) / 250.0f, jk2::SightTurn( target ),
+							   visibilityLoss, target.IsCrouching( ) );
+	if ( notice == jk2::notice_t::REALIZED ) {
+		return NoticeEnemy( target, DecisionDelay( 500, 2500 ) );
+	}
+	if ( notice == jk2::notice_t::CAUTIOUS && !spawnArgs.GetBool( "ignore_alerts" ) ) {
+		const int deadline = spawnArgs.GetInt( "enemyLastVisible" );
+		if ( gameLocal.time >= deadline ) {
+			spawnArgs.SetInt( "enemyLastVisible", gameLocal.time + DecisionDelay( 4500, 8500 ) );
+			// NPC_TempLookTarget leaves a script-owned gaze in place.
+			if ( !lookTarget ) {
+				spawnArgs.SetInt( "suspicionLookTarget", gameLocal.GetSpawnId( &target ) );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "ST_CAUTION t=%d actor=%s target=%s until=%d\n", gameLocal.time, GetName( ),
+									  target.GetName( ), spawnArgs.GetInt( "enemyLastVisible" ) );
+				}
+			}
+			PlayCombatVoice( "suspicious" );
+		} else if ( deadline <= gameLocal.time + 500 ) {
+			if ( spawnArgs.GetInt( "rank" ) < jk2::RANK_LT && !jk2::RandomInteger( gameLocal.random, 3 ) ) {
+				const int duration = DecisionDelay( 2000, 4000 );
+				spawnArgs.SetInt( "interrogating", gameLocal.time + duration );
+				spawnArgs.SetInt( "stand", gameLocal.time + duration );
+				return NoticeEnemy( target, duration );
+			}
+			const int delay = DecisionDelay( 500, 2500 );
+			spawnArgs.SetInt( "stand", gameLocal.time + DecisionDelay( 500, 2500 ) );
+			return NoticeEnemy( target, delay );
+		}
+	}
+	return false;
+}
+
+bool jkxNPC::CheckPlayerTeamStealth( ) {
+	idList<int> candidates;
+	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
+		  actor			 = actor->teamNode.Next( ) ) {
+		if ( actor->health > 0 && !actor->fl.notarget && !actor->IsHidden( ) && IsAllowedTarget( actor ) ) {
+			candidates.Append( actor->entityNumber );
+		}
+	}
+	candidates.Sort( );
+	for ( int i = 0; i < candidates.Num( ); ++i ) {
+		if ( CheckEnemyStealth( *static_cast<idActor *>( gameLocal.entities[ candidates[ i ] ] ) ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {

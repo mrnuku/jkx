@@ -950,6 +950,20 @@ static bool CheckLockInput( ) {
 	return gates == 2 && taps == 3;
 }
 
+static bool CheckProbeFlight( ) {
+	return !jk2::ProbeMayShoot( false, true ) && jk2::ProbeMayShoot( false, false ) &&
+		   jk2::ProbeMayShoot( true, true ) && jk2::ProbeDelayMinimum( 0 ) == 500 &&
+		   jk2::ProbeDelayMaximum( 0 ) == 3000 && jk2::ProbeDelayMinimum( 1 ) == 300 &&
+		   jk2::ProbeDelayMaximum( 1 ) == 1500 && jk2::ProbeDelayMinimum( 2 ) == 500 &&
+		   jk2::ProbeDelayMaximum( 2 ) == 2000 && jk2::ProbeDrops( 30, true, false, 0.5f ) &&
+		   !jk2::ProbeDrops( 30, false, true, 0.5f ) && jk2::ProbeDrops( 30, false, true, 1.0f ) &&
+		   !jk2::ProbeDrops( 30, false, false, 1.0f ) && jk2::ProbeDrops( 29, false, false, 1.0f ) &&
+		   !jk2::ProbeDrops( 29, false, false, 0.999f ) && jk2::ProbeCombatHeight( 4, 8 ) == 4 &&
+		   jk2::ProbeCombatHeight( 4, 9 ) == 6.5f && jk2::ProbeCombatHeight( 4, -24 ) == -6 &&
+		   jk2::ProbeDecay( 1 ) == 0 && !jk2::ProbeCanStrafe( 0.9f ) && jk2::ProbeCanStrafe( 0.91f ) &&
+		   !jk2::ProbeAdvances( 16384.75f ) && jk2::ProbeAdvances( 16385 );
+}
+
 int main( ) {
 	using jk2::weapon_t;
 	if ( !jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 40, false, true, 65536, true ) ||
@@ -1052,15 +1066,9 @@ int main( ) {
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, true, false, false ) == 20 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, true, false ) == 10;
-	return jk2::ProbeDrops( 30, true, false, 0.5f ) && !jk2::ProbeDrops( 30, false, true, 0.5f ) &&
-				   jk2::ProbeDrops( 30, false, true, 1.0f ) && !jk2::ProbeDrops( 30, false, false, 1.0f ) &&
-				   jk2::ProbeDrops( 29, false, false, 1.0f ) && !jk2::ProbeDrops( 29, false, false, 0.999f ) &&
-				   jk2::ProbeCombatHeight( 4, 8 ) == 4 && jk2::ProbeCombatHeight( 4, 9 ) == 6.5f &&
-				   jk2::ProbeCombatHeight( 4, -24 ) == -6 && jk2::ProbeDecay( 1 ) == 0 &&
-				   !jk2::ProbeCanStrafe( 0.9f ) && jk2::ProbeCanStrafe( 0.91f ) && !jk2::ProbeAdvances( 16384.75f ) &&
-				   jk2::ProbeAdvances( 16385 ) && CheckSquadPointChoices( ) && CheckTrooperSight( ) &&
-				   CheckRearAttacks( ) && CheckQuadrantChoices( ) && lockPressPassed && guardsPassed && attacksPassed &&
-				   dodgePassed && distancePassed && shieldPassed && weaponsPassed
+	return CheckProbeFlight( ) && CheckSquadPointChoices( ) && CheckTrooperSight( ) && CheckRearAttacks( ) &&
+				   CheckQuadrantChoices( ) && lockPressPassed && guardsPassed && attacksPassed && dodgePassed &&
+				   distancePassed && shieldPassed && weaponsPassed
 			   ? 0
 			   : 1;
 }

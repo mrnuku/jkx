@@ -12796,3 +12796,5 @@ state and older implementation boundaries do not override the current roadmap.
 - The Kejim mouse droid follows its scripted route with its motor and patrol sounds, backs away when stepped on, and reacts to DEMP2. This changes the JKX save layout. Start a fresh game after updating.
 
 - Kejim Base’s remote mouse now drives at the speeds set by the terminal sequence, including after a replacement spawns. Stepping on a mouse makes it back away without repeating its pain sound on every contact.
+
+- Imperial probes on Kejim Post now fly their patrols, strafe around obstacles and fire their Outcast blaster. A DEMP2 hit can send a probe crashing to the floor.
