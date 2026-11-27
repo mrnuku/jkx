@@ -387,6 +387,10 @@ bool jkxStormtrooper::CheckPlayerTeamStealth( ) {
 	return false;
 }
 
+bool jkxStormtrooper::UsesDefaultSleep( ) const {
+	return team != AITEAM_STROGG;
+}
+
 bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 	if ( team != AITEAM_STROGG ) {
 		return jkxNPC::CheckForEnemy( useFov, force );
@@ -418,7 +422,7 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		return false;
 	}
 	const jk2::alertEvent_t *event =
-		jk2::CheckAlertEvents( *this, sleeping ? -1 : spawnArgs.GetInt( "lastAlertID", "-1" ), sleeping );
+		jk2::CheckAlertEvents( *this, sleeping ? -1 : spawnArgs.GetInt( "lastAlertID", "-1" ) );
 	if ( event == NULL ) {
 		return false;
 	}
@@ -427,7 +431,10 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		if ( look && event->level == jk2::alertLevel_t::DISCOVERED && player && player->health > 0 ) {
 			return SetEnemy( player );
 		}
-		// Outcast stirs on the first noise and checks sight only during the shuffle window.
+		if ( ActivateAwakeBehavior( ) ) {
+			return false;
+		}
+		// Outcast stirs on the first alert and checks sight only during the shuffle window.
 		switch ( jk2::SleepShuffle( gameLocal.time, spawnArgs.GetInt( "shuffleTime", "-1" ),
 									spawnArgs.GetInt( "sleepTime", "-1" ) ) ) {
 			case jk2::sleepAction_t::STIR:

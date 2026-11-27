@@ -83,7 +83,8 @@ void jkxNPC::CustomMove( ) {
 
 bool jkxNPC::WaitingForOrder( ) const {
 	const char *state = spawnArgs.GetString( "behavior" );
-	return !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) || !idStr::Icmp( state, "bs_noclip" );
+	return !idStr::Icmp( state, "bs_wait" ) || !idStr::Icmp( state, "bs_remove" ) ||
+		   !idStr::Icmp( state, "bs_noclip" ) || ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
 }
 
 // NPC_BSRemove tests the player origin, even if a cinematic camera is active.
@@ -184,6 +185,14 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 	if ( !WaitingForOrder( ) ) {
 		SetState( "State_Combat" );
 		return SRESULT_DONE_WAIT;
+	}
+	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
+		 gameLocal.time >= spawnArgs.GetInt( "sleepCheckTime" ) ) {
+		spawnArgs.SetInt( "sleepCheckTime", gameLocal.time + 100 );
+		// Retail G_CheckAlertEvents queries both senses even for NPC_BSSleep.
+		if ( jk2::CheckAlertEvents( *this ) ) {
+			ActivateAwakeBehavior( );
+		}
 	}
 	return SRESULT_WAIT;
 }
@@ -777,14 +786,68 @@ bool jkxNPC::SetActorWidth( float halfWidth ) {
 	return true;
 }
 
+// These numeric slots are the ICARUS-to-SDK event interface.
+static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait",
+											   "bs_remove", "bs_noclip",  "bs_sleep" };
+static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
+
+void jkxNPC::SetBehaviorOrder( int order ) {
+	SetNoClipOrder( order == 5 );
+	spawnArgs.Set( "behavior", behaviorOrders[ order ] );
+	CancelEvents( &AI_CheckRemoval );
+	if ( order == 4 ) {
+		PostEventMS( &AI_CheckRemoval, 0 );
+	}
+	if ( order == 1 || order == 2 ) {
+		if ( order == 2 ) {
+			combat.tacticalMaskAvailable |= AITACTICAL_MOVE_FOLLOW_BIT;
+			if ( aifl.scripted ) {
+				// ICARUS follow mode takes over the actor from the previous sequence.
+				// Release held animation frames as well as the old movement state.
+				ScriptedStop( );
+				ScriptedEnd( );
+				spawnArgs.Delete( "anim_hold_until" );
+				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+				SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+				SetState( "State_Combat" );
+			}
+		}
+		spawnArgs.SetBool( "passive", false );
+		WakeUp( );
+		ForceTacticalUpdate( );
+	} else {
+		WakeUp( );
+	}
+}
+
+bool jkxNPC::ActivateAwakeBehavior( ) {
+	const char *name = spawnArgs.GetString( "awakescript" );
+	if ( !*name ) {
+		return false;
+	}
+	for ( int i = 1; i < NumBehaviorOrders; ++i ) {
+		if ( !idStr::Icmp( name, behaviorOrders[ i ] ) ) {
+			SetBehaviorOrder( i );
+			return true;
+		}
+	}
+	const function_t *function = FindTargetScript( name, *this );
+	if ( !function ) {
+		return false;
+	}
+	StartTargetScript( function, this, name, *this );
+	return true;
+}
+
+bool jkxNPC::UsesDefaultSleep( ) const {
+	return true;
+}
+
 void jkxNPC::Event_SetActor( const char *field, float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		idThread::ReturnInt( 0 );
 		return;
-	}
-	if ( !idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) && value >= 1.0f && value <= 5.0f && value == int( value ) ) {
-		SetNoClipOrder( value == 5.0f );
 	}
 	if ( idStr::Icmp( field, "SET_HEALTH" ) == 0 ) {
 		if ( !( value >= 1 && value <= 100000 ) ) {
@@ -849,32 +912,12 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		spawnArgs.SetFloat( "follow_distance", value > 0.0f ? value : 96.0f );
 		ForceTacticalUpdate( );
-	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 &&
-				( value == 3.0f || value == 4.0f || value == 5.0f ) ) {
-		spawnArgs.Set( "behavior", value == 5.0f ? "bs_noclip" : ( value == 3.0f ? "bs_wait" : "bs_remove" ) );
-		CancelEvents( &AI_CheckRemoval );
-		if ( value == 4.0f ) {
-			PostEventMS( &AI_CheckRemoval, 0 );
+	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 ) {
+		if ( !( value >= 1 && value < NumBehaviorOrders && value == int( value ) ) ) {
+			idThread::ReturnInt( 0 );
+			return;
 		}
-		WakeUp( );
-	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
-		spawnArgs.Set( "behavior", value == 2.0f ? "bs_follow_leader" : "bs_default" );
-		if ( value == 2.0f ) {
-			combat.tacticalMaskAvailable |= AITACTICAL_MOVE_FOLLOW_BIT;
-			if ( aifl.scripted ) {
-				// ICARUS follow mode takes over the actor from the previous sequence.
-				// Release held animation frames as well as the old movement state.
-				ScriptedStop( );
-				ScriptedEnd( );
-				spawnArgs.Delete( "anim_hold_until" );
-				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
-				SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
-				SetState( "State_Combat" );
-			}
-		}
-		spawnArgs.SetBool( "passive", false );
-		WakeUp( );
-		ForceTacticalUpdate( );
+		SetBehaviorOrder( int( value ) );
 	} else if ( idStr::Icmp( field, "SET_LEADER" ) == 0 && value == 0.0f ) {
 		SetLeader( NULL );
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {

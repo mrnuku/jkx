@@ -15,6 +15,8 @@ public:
 
 protected:
 	virtual void ThinkNPC( );
+	virtual bool UsesDefaultSleep( ) const;
+	bool ActivateAwakeBehavior( );
 	void Disarm( );
 	using idAI::PerformAction;
 	bool PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer = NULL ) override;
@@ -65,6 +67,7 @@ private:
 	bool NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
+	void SetBehaviorOrder( int order );
 	void SetNoClipOrder( bool enabled );
 	void CustomMove( ) override;
 	void Event_CheckRemoval( );
