@@ -891,11 +891,14 @@ def main() -> None:
         label = "kejim-escort-moving-shot" if args.escort_moving_shot else "kejim-escort-shot"
         config = profile / "jkx/configs" / (label + ".cfg")
         leader_pose = "395 -1760 8 0" if args.escort_moving_shot else "226 -1723 8 0"
+        # Outcast preserves the infantry attackDelay timer across orders.
+        # BS_FOLLOW_LEADER calls WeaponThink, which checks shotTime instead.
+        attack_delay = " attackDelay 60000" if args.escort_moving_shot else ""
         commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
                     f"setviewpos {leader_pose}", "ai_debugActions shooter",
                     'spawn jan name shooter origin "230 -1796 -62" angle 0 model jan_armed_model def_attach_e11 jan_e11_held '
                     'action_rangedAttack 1 action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 action_rangedAttack_overrideLegs 0 '
-                    'def_attack_e11 projectile_e11_guard onlyTarget defender',
+                    f'def_attack_e11 projectile_e11_guard onlyTarget defender{attack_delay}',
                     'spawn stormtrooper name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 5000',
                     "waitMsec 600", """script '$shooter.setNamedEnemy("defender")'"""]
     if args.escort_moving_shot:
