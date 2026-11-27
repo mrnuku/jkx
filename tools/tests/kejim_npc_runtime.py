@@ -1401,13 +1401,21 @@ void startRaisedJump() {
                 raise RuntimeError(f"Follower failed to turn into vertical FOV at {name}: {seen}")
             poses = re.findall(r"FOLLOW_EYES actor=shooter animated=1 origin=\(([^)]+)\) direction=\(([^)]+)\) "
                                r"feet=\(([^)]+)\) head=\(([^)]+)\) legs=\(([^)]+)\)", phase)
-            if len(poses) != len(seen):
+            sources = re.findall(r"FOLLOW_AIM_SOURCE actor=shooter muzzle=\(([^)]+)\) offset=\(([^)]+)\)", phase)
+            desired = re.findall(r"FOLLOW_AIM .*?actor=shooter desired=\(([^)]+)\)", phase)
+            if not len(poses) == len(sources) == len(desired) == len(seen):
                 raise RuntimeError(f"Missing animated sight sample at {name}")
             def angles(vector):
                 x, y, z = vector
                 return math.degrees(math.atan2(y, x)), math.degrees(math.atan2(z, math.hypot(x, y)))
-            for pose, decision in zip(poses, seen):
+            for pose, decision, source, requested in zip(poses, seen, sources, desired):
                 eye, forward, *points = [list(map(float, field.split())) for field in pose]
+                muzzle, offset = [list(map(float, field.split())) for field in source]
+                aim_yaw, elevation = angles([h + o - m for h, o, m in zip(points[1], offset, muzzle)])
+                request_pitch, request_yaw, _ = map(float, requested.split())
+                for actual, expected in ((request_pitch, -elevation), (request_yaw, aim_yaw)):
+                    if abs((actual - expected + 180) % 360 - 180) > 0.01:
+                        raise RuntimeError(f"Follower aim missed the animated head and held offset at {name}: {requested}")
                 yaw, pitch = angles(forward)
                 directions = [angles([v - e for v, e in zip(point, eye)]) for point in points]
                 inside = any(abs((y - yaw + 180) % 360 - 180) <= 90 and abs(p - pitch) <= 12 for y, p in directions)

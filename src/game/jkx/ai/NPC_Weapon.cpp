@@ -70,11 +70,7 @@ void jkxNPC::UpdateFollowerAim( ) {
 	if ( !GetAttachedMuzzle( jkxWeaponFire::AttackName( weapon ), muzzle, axis ) ) {
 		muzzle = GetEyePosition( );
 	}
-	idVec3 head = static_cast<idActor *>( target )->GetEyePosition( );
-	if ( target->IsType( idAI::Type ) ) {
-		head.x = target->GetPhysics( )->GetOrigin( ).x;
-		head.y = target->GetPhysics( )->GetOrigin( ).y;
-	}
+	const idVec3   head	   = jk2::ActorHeadSpot( *static_cast<idActor *>( target ) );
 	const idAngles desired = ( head + offsets - muzzle ).ToAngles( );
 	idAngles	   aim	   = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
 	const bool	   inFov   = jk2::ActorInFOV( *this, *static_cast<idActor *>( target ), aim.ToForward( ),
@@ -104,6 +100,8 @@ void jkxNPC::UpdateFollowerAim( ) {
 		tracking && previousDeadline + 100 > gameLocal.time ? previousDeadline + 100 : gameLocal.time + 100;
 	spawnArgs.SetInt( "followAimNext", nextDecision );
 	if ( DebugActions( ) ) {
+		gameLocal.Printf( "FOLLOW_AIM_SOURCE actor=%s muzzle=(%s) offset=(%s)\n", GetName( ), muzzle.ToString( 4 ),
+						  offsets.ToString( 4 ) );
 		gameLocal.Printf( "FOLLOW_AIM t=%d actor=%s desired=(%s) aim=(%s) error=(%s) nextError=%d inFov=%d\n",
 						  gameLocal.time, GetName( ), desired.ToString( 3 ), aim.ToString( 3 ), errors.ToString( 3 ),
 						  spawnArgs.GetInt( "aimErrorDebounceTime" ), int( inFov ) );

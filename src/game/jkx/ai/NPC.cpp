@@ -1215,16 +1215,21 @@ bool jkxNPC::ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull ) {
 	return true;
 }
 
+idVec3 jk2::ActorHeadSpot( idActor &actor ) {
+	idVec3 point = actor.GetEyePosition( );
+	if ( actor.IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC &>( actor ).ReadSightPose( point, NULL );
+	}
+	return point;
+}
+
 static void ActorSightPoints( idActor &target, idVec3 ( &spots )[ 3 ] ) {
 	const idPhysics *body = target.GetPhysics( );
 	const idVec3	 feet = body->GetOrigin( );
 	const idVec3	 up	  = -body->GetGravityNormal( );
 	// Outcast humanoid origins are 24 units above the standing hull bottom.
 	spots[ 0 ] = feet + up * 24.0f;
-	spots[ 1 ] = target.GetEyePosition( );
-	if ( target.IsType( jkxNPC::Type ) ) {
-		static_cast<jkxNPC &>( target ).ReadSightPose( spots[ 1 ], NULL );
-	}
+	spots[ 1 ] = jk2::ActorHeadSpot( target );
 	spots[ 2 ] = feet + up * 12.0f;
 }
 
@@ -1259,10 +1264,11 @@ bool jkxNPC::CheckLeaderVisibility( idActor &guide ) {
 	}
 	idVec3 spots[ 3 ];
 	ActorSightPoints( guide, spots );
+	const idVec3 eyes = jk2::ActorHeadSpot( *this );
 	trace_t		 trace;
 	bool		 visible = false;
 	for ( int i = 0; i < 3; ++i ) {
-		const idEntity *hit = TraceFollowLine( *this, trace, GetEyePosition( ), spots[ i ], MASK_OPAQUE, true );
+		const idEntity *hit = TraceFollowLine( *this, trace, eyes, spots[ i ], MASK_OPAQUE, true );
 		if ( trace.fraction == 1.0f || hit == &guide ) {
 			visible = true;
 			break;
@@ -1282,12 +1288,12 @@ bool jkxNPC::CheckLeaderVisibility( idActor &guide ) {
 bool jkxNPC::CanShootAt( idActor &target, const idVec3 &muzzle ) {
 	const idPhysics *body	= target.GetPhysics( );
 	const idVec3	 origin = body->GetOrigin( ) - body->GetGravityNormal( ) * 24.0f;
-	const idVec3	 head	= target.GetEyePosition( );
 	trace_t			 trace;
 	idEntity		*hit = TraceFollowLine( *this, trace, muzzle, origin, MASK_SHOT_BOUNDINGBOX, true );
 	if ( hit == &target || ( trace.fraction == 0.0f && pusher == &target ) ) {
 		return true;
 	}
+	const idVec3 head = jk2::ActorHeadSpot( target );
 	hit = TraceFollowLine( *this, trace, muzzle, head, MASK_SHOT_BOUNDINGBOX, false );
 	if ( hit == &target || ( head - trace.endpos ).Length( ) < gameLocal.random.RandomFloat( ) * 32.0f ) {
 		return true;
