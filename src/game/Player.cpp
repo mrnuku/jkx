@@ -16662,10 +16662,7 @@ void idPlayer::ClearRemoteMouse( ) {
 		return;
 	}
 	jkxMouseCamera	 *camera = static_cast<jkxMouseCamera *>( privateCameraView );
-	idEntity		 *mouse	 = camera->GetMouse( );
-	if ( mouse != NULL ) {
-		static_cast<jkxMouseDroid *>( mouse )->ClearRemoteCommand( );
-	}
+	camera->ReleaseTarget( );
 	privateCameraView = NULL;
 	SetViewAngles( camera->GetReturnAngles( ) );
 	camera->PostEventMS( &EV_Remove, 0 );
@@ -16702,15 +16699,7 @@ void idPlayer::Event_SetViewEntity( const char *target ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	jkxMouseDroid *mouse = NULL;
-	for ( int i = 0; target[ 0 ] != '\0' && i < ENTITYNUM_MAX_NORMAL; ++i ) {
-		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL && entity->IsType( jkxMouseDroid::Type ) && entity->health > 0 && !entity->IsHidden( ) &&
-			 idStr::Icmp( entity->spawnArgs.GetString( "source_script_targetname" ), target ) == 0 ) {
-			mouse = static_cast<jkxMouseDroid *>( entity );
-			break;
-		}
-	}
+	idEntity	   *mouse		  = jkxMouseCamera::FindTarget( target );
 	jkxMouseCamera *currentCamera = NULL;
 	if ( privateCameraView != NULL && privateCameraView->IsType( jkxMouseCamera::Type ) ) {
 		currentCamera = static_cast<jkxMouseCamera *>( privateCameraView );

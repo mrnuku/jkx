@@ -6,6 +6,7 @@ entityDef gonk {
 	"team" "2"
 	"actor_player_usable" "1"
 	"actor_native_use" "1"
+	"can_pickup_weapons" "0"
 	"offsetModel" "0 0 24"
 	"mins" "-12 -12 0"
 	"maxs" "12 12 32"

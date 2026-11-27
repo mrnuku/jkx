@@ -285,6 +285,8 @@ def main() -> None:
     parser.add_argument("--gonk", action="store_true", help="follow the authored Gonk patrol across a reload")
     parser.add_argument("--gonk-death", action="store_true", help="capture the retail medium explosion at the Gonk spawn")
     parser.add_argument("--gonk-callbacks", action="store_true", help="exercise Gonk use and pain script dispatch")
+    parser.add_argument("--gonk-control", action="store_true", help="drive a Gonk through the retail view-entity script event")
+    parser.add_argument("--gonk-contact", action="store_true", help="check skill reserves, dropped weapons and saber contact on Gonk")
     args = parser.parse_args()
     if args.exterior_alarm_generator:
         args.alarm_generator = True
@@ -1238,10 +1240,45 @@ def main() -> None:
                     "echo TRICK_ATTEMPT", f"listSpawnArgs {actor}",
                     f"openq4_testInput 300 forcelightning aimEye {actor}", "waitMsec 450",
                     "echo LIGHTNING_ATTEMPT", f"listSpawnArgs {actor}", "echo END_FORCE"]
+    if args.gonk_control:
+        label = "kejim-gonk-control"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["devmap jk2/kejim_post", "god", "waitMsec 15000", "setviewpos 2700 -1190 -556 21 27 0",
+                    'spawn gonk name scout source_targetname test_droid origin "2750 -1120 -640" angle 0',
+                    "waitMsec 300", "testMission call driveGonk script/test_gonk_control.script", "waitMsec 200",
+                    "saveGame GonkControlFixture", "waitMsec 500", "loadGame GonkControlFixture", "waitMsec 200",
+                    'screenshot "screenshots/gonk-remote-view.png"',
+                    "testMission scout", "testMission player1", "openq4_testInput 600 right 127",
+                    "waitMsec 650", "testMission scout", "openq4_testInput 600 forward 127",
+                    "waitMsec 500", "testMission scout", "waitMsec 150", "openq4_testInput 600 back 127",
+                    "waitMsec 500", "testMission scout", "waitMsec 150", "testMission scout", "testMission player1",
+                    "openq4_testInput 100 jump", "waitMsec 650",
+                    "openq4_testInput 500 forward 127", "waitMsec 550", "testMission player1", "testMission scout"]
+    if args.gonk_contact:
+        label = "kejim-gonk-contact"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["devmap jk2/kejim_post", "god", "waitMsec 15000", "setviewpos 2700 -1190 -556 21 27 0"]
+        for skill in range(3):
+            commands += [f"g_skill {skill}", f'spawn gonk name reserve{skill} origin "2750 -1120 -640"',
+                         "waitMsec 100", f"""script 'sys.println("GONK_RESERVE " + $reserve{skill}.getKey("battery_charge"))'""",
+                         f"remove reserve{skill}", "waitMsec 100"]
+        commands += ["g_skill 1", 'spawn item_e11 name rifle origin "2750 -1120 -635" npcDropTime 0',
+                     'spawn gonk name scout origin "2750 -1120 -640" weapon_none 1 health 5000',
+                     """script '$scout.setNamedEnemy("kyle")'""", "waitMsec 3500", "testMission rifle",
+                     """script 'sys.println("GONK_UNARMED " + $scout.getKey("weapon_none"))'""",
+                     "give all", "testWeaponScope weapon_saber", "setviewpos 2716 -1120 -563 28 0 0",
+                     "waitMsec 1200", "d_saberBattleLog 1", "openq4_testInput 1400 attack aim scout",
+                     "waitMsec 1700", "testMission scout"]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
     with ExitStack() as cleanup:
+        if args.gonk_control:
+            overlay = profile / "jkx/script/test_gonk_control.script"
+            overlay.parent.mkdir(parents=True, exist_ok=True)
+            with overlay.open("x", encoding="ascii") as output:
+                cleanup.callback(overlay.unlink)
+                output.write('void driveGonk() { $player1.jkxSetViewEntity("test_droid"); }\n')
         if args.gonk_callbacks:
             overlay = profile / "jkx/script/test_gonk.script"
             overlay.parent.mkdir(parents=True, exist_ok=True)
@@ -1295,6 +1332,33 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.gonk_contact:
+        reserves = re.findall(r"^GONK_RESERVE (\d+)", log, re.M)
+        health = re.search(r"testMission: name=scout health=(\d+)", log)
+        if reserves != ["2000", "1875", "1250"] or "GONK_UNARMED 1" not in log or "testMission: name=rifle " not in log:
+            raise RuntimeError(f"Gonk reserve or pickup check failed: {reserves}")
+        if not health or not 0 < int(health[1]) < 5000:
+            raise RuntimeError("The player saber did not damage Gonk")
+        print("Gonk reserves:", reserves, "saber health:", health[1])
+        return
+    if args.gonk_control:
+        def samples(entity):
+            return [tuple(map(float, p.split())) for p in re.findall(
+                rf"testMission: name={entity} health=[1-9]\d* .*?origin=\(([^)]*)\)", log)]
+        positions = samples("scout")
+        player = samples("player1")
+        if len(positions) != 6 or len(player) != 3 or "Game Map Init SaveGame" not in log:
+            raise RuntimeError(f"Missing remote control samples: {positions}, {player}")
+        start, side, forward, reversing, back, released = positions
+        clips = re.findall(r"testMissionAnim: name=scout [^\n]*?legsClip=(\S+)", log)
+        if len(clips) != 6 or clips[2:4] != ["walk", "LEGS_WALKBACK1"] or math.dist(reversing, back) < 1:
+            raise RuntimeError(f"Unexpected Gonk remote locomotion clips: {clips}")
+        if (math.dist(start, side) > 1 or math.dist(side, forward) < 6 or
+                math.dist(start, back) > 4 or math.dist(back, released) > 1 or
+                math.dist(*player[:2]) > 1 or math.dist(*player[1:]) < 6):
+            raise RuntimeError(f"Incorrect remote movement: droid={positions}, player={player}")
+        print("Gonk controlled positions:", positions, "Kyle:", player)
+        return
     if args.gonk_callbacks:
         received = re.findall(r"GONK_CALLBACK (use|pain) " + actor + r"\b", log)
         if received[:4] != ["use", "pain", "pain", "pain"] or received[4:] != ["pain"] * len(received[4:]):

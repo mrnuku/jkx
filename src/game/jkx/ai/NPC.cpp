@@ -2559,7 +2559,8 @@ bool jkxNPC::EquipBlaster( ) {
 }
 
 bool jkxNPC::CanRecoverWeapon( ) const {
-	return health > 0 && !aifl.dead && spawnArgs.GetBool( "weapon_none" ) && enemy.ent && enemy.ent->health > 0 &&
+	return health > 0 && !aifl.dead && spawnArgs.GetBool( "weapon_none" ) &&
+		   spawnArgs.GetBool( "can_pickup_weapons", "1" ) && enemy.ent && enemy.ent->health > 0 &&
 		   GetPainDebounceTime( ) < gameLocal.time && spawnArgs.GetInt( "surrenderTime" ) < gameLocal.time &&
 		   !ForcedMarch( );
 }
