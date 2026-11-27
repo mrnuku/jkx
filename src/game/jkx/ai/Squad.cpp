@@ -324,7 +324,7 @@ void jkxNPC::CommandSquad( jk2::squad_t &group ) {
 }
 
 bool jkxNPC::CanAcceptSquadGoal( ) const {
-	return health > 0 && !aifl.scripted && !WaitingForOrder( ) && !ForcedMarch( ) && !cinematic &&
+	return health > 0 && !aifl.scripted && !WaitingForOrder( ) && !ForcedMarch( ) && !CinematicOwnsBehavior( ) &&
 		   !LeaderOwnsMovement( ) && !IsHoldingPosition( ) && RangedChaseEnabled( );
 }
 

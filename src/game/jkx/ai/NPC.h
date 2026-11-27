@@ -54,6 +54,7 @@ protected:
 	void UpdateFace( ) override;
 	bool IsHoldingPosition( ) const override;
 	bool LeaderOwnsMovement( ) const override;
+	bool CinematicOwnsBehavior( ) const override;
 	bool GetWatchPoint( idVec3 &point ) override;
 	float FollowDistance( ) const override;
 	bool ShouldCloseOnLeader( float distance, float followDistance ) const override;

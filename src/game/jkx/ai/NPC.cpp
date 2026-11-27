@@ -370,7 +370,8 @@ void jkxNPC::Think( ) {
 			SetAnimState( ANIMCHANNEL_TORSO, "Torso_ForcedMarch", 4 );
 		}
 	}
-	if ( !aifl.dead && health > 0 && !aifl.scripted && ( !cinematic || CinematicOrder( ) ) && WaitingForOrder( ) ) {
+	if ( !aifl.dead && health > 0 && !aifl.scripted && ( !CinematicOwnsBehavior( ) || CinematicOrder( ) ) &&
+		 WaitingForOrder( ) ) {
 		// NPC_BSWait only updates facing. Keep native animation and physics running.
 		if ( !( aifl.action && ( AdvanceFightOrder( ) || CinematicOrder( ) || ForcedMarch( ) ) ) &&
 			 !stateThread.CurrentStateIs( "State_WaitOrder" ) ) {
@@ -390,7 +391,8 @@ void jkxNPC::Think( ) {
 }
 
 bool jkxNPC::DoDormantTests( ) {
-	if ( health > 0 && !IsHidden( ) && !aifl.scripted && !cinematic && spawnArgs.FindKey( "searchHome" ) &&
+	if ( health > 0 && !IsHidden( ) && !aifl.scripted && !CinematicOwnsBehavior( ) &&
+		 spawnArgs.FindKey( "searchHome" ) &&
 		 ( spawnArgs.GetBool( "temporarySearch" ) ||
 		   !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" ) ) ) {
 		return false;
@@ -399,8 +401,8 @@ bool jkxNPC::DoDormantTests( ) {
 }
 
 void jkxNPC::ThinkNPC( ) {
-	const bool canDecide = team == AITEAM_MARINE && !aifl.scripted && !aifl.dead && !cinematic &&
-						   !gameLocal.inCinematic && !IsFrozenSolid( ) && ( thinkFlags & TH_THINK );
+	const bool canDecide = team == AITEAM_MARINE && !aifl.scripted && !aifl.dead && !CinematicOwnsBehavior( ) &&
+						   !IsFrozenSolid( ) && ( thinkFlags & TH_THINK );
 	if ( canDecide && !leader && !enemy.ent && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" ) &&
 		 !spawnArgs.GetBool( "temporaryStandGuard" ) && !spawnArgs.GetBool( "temporarySearch" ) ) {
 		// NPC_BSFollowLeader calls stand guard once. Its temporary state falls through
@@ -588,8 +590,8 @@ stateResult_t jkxNPC::State_DefaultCombat( const stateParms_t &parms ) {
 		 UpdateWeaponGoal( ) ) {
 		return SRESULT_WAIT;
 	}
-	if ( parms.stage && team == AITEAM_MARINE && UsesDefaultBehavior( ) && !aifl.scripted && !cinematic &&
-		 !ForcedMarch( ) && enemy.ent && enemy.ent->health > 0 &&
+	if ( parms.stage && team == AITEAM_MARINE && UsesDefaultBehavior( ) && !aifl.scripted &&
+		 !CinematicOwnsBehavior( ) && !ForcedMarch( ) && enemy.ent && enemy.ent->health > 0 &&
 		 jkxWeaponFire::Equipped( *this ) != jk2::weapon_t::WP_NONE ) {
 		if ( leader && move.goalEntity == leader ) {
 			StopMove( MOVE_STATUS_DONE );
@@ -888,6 +890,11 @@ bool jkxNPC::IsHoldingPosition( ) const {
 	return !aifl.scripted && leader.GetEntity( ) == NULL && spawnArgs.GetBool( "hold_disable_enemy_proximity" );
 }
 
+bool jkxNPC::CinematicOwnsBehavior( ) const {
+	// A placed Outcast actor can keep thinking in cutscenes and later receive ordinary combat orders.
+	return gameLocal.inCinematic || CinematicOrder( ) || ( cinematic && spawnArgs.GetBool( "passive" ) );
+}
+
 bool jkxNPC::LeaderOwnsMovement( ) const {
 	return leader && !( team == AITEAM_MARINE && UsesDefaultBehavior( ) && enemy.ent && enemy.ent->health > 0 &&
 						!ForcedMarch( ) );
@@ -895,8 +902,8 @@ bool jkxNPC::LeaderOwnsMovement( ) const {
 
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	// NPC_BSFollowLeader aims at an enemy only when the follower has a weapon.
-	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !cinematic && !gameLocal.inCinematic &&
-		 health > 0 && ( !enemy.ent || jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_NONE ) ) {
+	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !CinematicOwnsBehavior( ) && health > 0 &&
+		 ( !enemy.ent || jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_NONE ) ) {
 		idEntity *guide = leader.GetEntity( );
 		point			= guide->IsType( idActor::Type ) ? static_cast<idActor *>( guide )->GetEyePosition( )
 														 : guide->GetPhysics( )->GetOrigin( );
@@ -1108,7 +1115,7 @@ idEntity *jkxNPC::AlertOpponent( bool following ) {
 }
 
 bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
-	if ( team != AITEAM_MARINE || aifl.scripted || cinematic ) {
+	if ( team != AITEAM_MARINE || aifl.scripted || CinematicOwnsBehavior( ) ) {
 		return idAI::CheckForEnemy( useFov, force );
 	}
 	if ( combat.fl.ignoreEnemies || aifl.dead ) {

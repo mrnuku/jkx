@@ -815,6 +815,10 @@ public:
 		return false;
 	}
 
+	virtual bool CinematicOwnsBehavior( ) const {
+		return cinematic;
+	}
+
 	virtual bool LeaderOwnsMovement( ) const {
 		return leader.GetEntity( ) != NULL;
 	}
