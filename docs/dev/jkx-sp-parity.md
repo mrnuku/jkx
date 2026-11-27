@@ -2920,3 +2920,11 @@ Outcast's single-player `NPC_BehaviorSet_Default` in `codeJK2/game/NPC.cpp` disp
 | BS_CINEMATIC | Honor authored movement, facing and fire | `--cinematic-order` |
 
 The generator route positions Kyle between encounters and leaves Jan under mission control. It establishes script handoffs. Allied cover selection was observed in a controlled Kejim encounter. The Pit ledge check exercises Luke's use of shared follower behavior. These checks establish specific decisions and outcomes. They do not measure every branch or reproduce every movement frame in OpenJK2.
+
+#### Armed follower aim after a clear shot
+
+Kejim escort-shot recorded 7 shots with the target exposed, 6 with its head covered, 0 behind full cover and 6 after cover cleared. This qualifies shot release. Bolt trajectory remains open.
+
+In Outcast, NPC_BSFollowLeader starts from SPOT_HEAD. NPC_AimWiggle applies a held lateral and vertical offset. NPC_UpdateFiringAngles limits each pitch and yaw correction to seven degrees per decision before applying the held aim error. Offset and error share a 250-2000 ms refresh deadline. FireWeapon derives ordinary E-11 forward from the resulting view angles before WP_FireBlaster applies spread. See NPC_behavior.cpp, NPC_utils.cpp, g_weapon.cpp and wp_blaster_rifle.cpp in codeJK2/game.
+
+JKX ordinary follower release passes no direction override to idAI::RangedAttackAxis, which calls GetAimDir again at the muzzle. The scripted door shot supplies its own direction. Compare successive view angles and emitted bolt directions on a moving target to qualify the remaining follower aim port.
