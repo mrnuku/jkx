@@ -1516,6 +1516,12 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		spawnArgs.SetBool( "weapon_none", false );
 		ForceTacticalUpdate( );
+	} else if ( idStr::Icmp( field, "SET_SHOOTDIST" ) == 0 ) {
+		if ( FLOAT_IS_NAN( value ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		spawnArgs.SetFloat( "shootDistance", value );
 	} else if ( idStr::Icmp( field, "SET_VISRANGE" ) == 0 || idStr::Icmp( field, "SET_EARSHOT" ) == 0 ) {
 		if ( !( value >= 0.0f && value <= 65536.0f ) ) {
 			idThread::ReturnInt( 0 );

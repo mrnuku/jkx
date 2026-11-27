@@ -988,13 +988,14 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				return false;
 			}
 		}
-	} else if ( AsciiEqual( field, "set_dyaw" ) ) {
+	} else if ( AsciiEqual( field, "set_dyaw" ) || AsciiEqual( field, "set_shootdist" ) ) {
 		if ( operand.type != TK_FLOAT ) {
 			return false;
 		}
 		const uint32_t bits = ReadU32( operand.data );
 		memcpy( &value, &bits, sizeof( value ) );
-		if ( !( value >= -360000.0f && value <= 360000.0f ) ) {
+		if ( ( bits & 0x7f800000u ) == 0x7f800000u ||
+			 ( AsciiEqual( field, "set_dyaw" ) && !( value >= -360000.0f && value <= 360000.0f ) ) ) {
 			return false;
 		}
 	} else if ( saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
