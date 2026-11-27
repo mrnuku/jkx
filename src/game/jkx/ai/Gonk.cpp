@@ -28,25 +28,6 @@ void jkxGonk::Spawn( ) {
 	allowEyeFocus			= false;
 }
 
-bool jkxGonk::CheckActions( ) {
-	return false;
-}
-
-bool jkxGonk::Pain( idEntity *, idEntity *, int damage, const idVec3 &, int ) {
-	if ( damage > 0 && health > 0 && !spawnArgs.GetBool( "ignore_pain" ) ) {
-		StartSound( "snd_chatter", SND_CHANNEL_VOICE, 0, false, NULL );
-	}
-	return damage > 0;
-}
-
-void jkxGonk::Postthink( ) {
-	idAI::Postthink( );
-	if ( !aifl.dead && move.fl.moving && gameLocal.time >= spawnArgs.GetInt( "gonk_noise_until" ) ) {
-		StartSound( "snd_chatter", SND_CHANNEL_VOICE, 0, false, NULL );
-		spawnArgs.SetInt( "gonk_noise_until", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
-	}
-}
-
 void jkxGonk::OnDeath( ) {
 	idAI::OnDeath( );
 	fl.usable = false;
