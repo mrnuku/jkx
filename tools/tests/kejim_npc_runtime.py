@@ -273,6 +273,17 @@ def main() -> None:
                 "waitMsec 1100", "echo LOSS_START", f"setviewpos {destination} 270",
                 "timescale 4", "waitMsec 30000", "ai_debugActions *", "waitMsec 45000",
                 *(f"testMission {guard}" for guard in guards),
+                *(f"testMission path {guard} player1" for guard in guards),
+                *(f"""script 'sys.println("SEARCH_GOAL {guard} " + ${guard}.getKey("searchGoal"))'""" for guard in guards),
+                "testMission trace q3_stormtrooper_349",
+            ]
+            if args.lost_enemy == "target":
+                commands += [
+                    "echo TOWER_CLOSED", "testMission q3_door_549", "notarget", "setviewpos 1255 -229 -561 270",
+                    "waitMsec 4000", "echo TOWER_OPEN", "trigger q3_door_549", "waitMsec 600",
+                    "testMission q3_door_549", "waitMsec 10000", *(f"testMission {guard}" for guard in guards),
+                ]
+            commands += [
                 "echo LOSS_END", "timescale 1",
             ]
         if args.no_groups:
@@ -1073,6 +1084,22 @@ def main() -> None:
                 raise RuntimeError(f"Expected {guard} to search its own waypoint when Kyle has none: {nodes[0]}")
             if not re.search(rf"NPC_WAYPOINT_WAIT actor={guard} node={home} ", trial):
                 raise RuntimeError(f"{guard} did not reach its search home")
+        if args.lost_enemy == "target":
+            closed, closed_marker, rest = trial.partition("\nTOWER_CLOSED")
+            before, open_marker, after = rest.partition("\nTOWER_OPEN")
+            door = r"testMission: name=q3_door_549 .*?origin=\(([^)]+)\)"
+            initial = re.search(door, before)
+            opened = re.search(door, after)
+            if not closed_marker or not open_marker or not initial or not opened or initial[1] == opened[1]:
+                raise RuntimeError("Tower door activation did not move its collision model")
+            for guard in guards:
+                pose = rf"testMission: name={guard} .*?origin=\(([^)]+)\)"
+                start = re.findall(pose, closed)
+                finish = re.search(pose, after)
+                if not start or not finish:
+                    raise RuntimeError(f"Missing search position for {guard}")
+                arrived = bool(re.search(rf"NPC_WAYPOINT_WAIT actor={guard} node={target} ", trial))
+                print(f"{guard} at {start[-1]} before opening, {finish[1]} after opening, reached {target}: {arrived}")
         print(f"Squad dissolved at {search[1]} ms after last sight at {observations[-1][2]} ms.")
         return
     if args.no_groups:
