@@ -159,6 +159,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
+    parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
@@ -427,6 +428,18 @@ def main() -> None:
             "waitMsec 350", "openq4_testInput 1450 forward 127", "waitMsec 20200",
             """script 'sys.println("LANDING_REACHED " + $q3_jan_347.jkxNavGoalStatus("leave_lift"))'""",
         ]
+    if args.escort:
+        label = "kejim-follow-leader"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+            "setviewpos 150 -1796 8 0", 'spawn jan name escort origin "476 -1796 -62" angle 180',
+            "waitMsec 500", """script '$escort.setNamedLeader("kyle")'""",
+            """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
+            "testMission escort", "waitMsec 4500", "testMission escort",
+            "noclip", 'script "$player1.setOrigin($escort.getOrigin() + \'12 0 160\')"',
+            "waitMsec 1500", "testMission escort", "testMission player1", "waitMsec 1600", "testMission escort",
+        ]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -435,6 +448,19 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.escort:
+        origins = [tuple(map(float, xyz.split())) for xyz in re.findall(
+            r"testMission: name=escort health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
+        player = re.search(r"testMission: name=player1 .*? origin=\(([^)]+)\)", log)
+        if len(origins) != 4 or not player:
+            raise RuntimeError(f"Missing actor or leader samples: {origins}")
+        above = tuple(map(float, player[1].split()))
+        if above[2] - origins[2][2] < 120 or math.dist(above[:2], origins[2][:2]) >= 48:
+            raise RuntimeError(f"Leader is outside the elevated fixture: {above}, {origins[2]}")
+        if math.dist(origins[0], origins[1]) < 100 or math.dist(origins[2], origins[3]) > 2:
+            raise RuntimeError(f"Expected approach followed by a stationary hold below Kyle: {origins}")
+        print(f"Jan approached {math.dist(origins[0], origins[1]):.1f} units and held below Kyle.")
+        return
     if args.hearing:
         walk = log.partition("\nWALK_BEGIN")[2].partition("\nWALK_END")[0]
         run = log.partition("\nRUN_BEGIN")[2].partition("\nRUN_END")[0]
