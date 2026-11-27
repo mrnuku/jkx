@@ -1063,7 +1063,7 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 		return true;
 	}
 	idEntity *opponent = NULL;
-	if ( spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
+	if ( following || spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
 		opponent = NearestVisibleEnemy( );
 	}
 	bool fromAlert = false;

@@ -398,9 +398,16 @@ def main() -> None:
             'action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 def_attack_e11 projectile_e11_guard',
             """script '$escort.setNamedLeader("kyle")'""", """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
         ]
+        # In BS_FOLLOW_LEADER confusion controls the direct scan. The script flag gates alerts.
+        commands.append("""script '$escort.jkxSetActor("SET_LOOK_FOR_ENEMIES", 0)'""")
         for name, team in (("friendly", 0), ("neutral", -1), ("hostile", 1)):
+            if name == "hostile":
+                commands += ["""script '$escort.setLeader($null_entity)'""", """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 1)'"""]
+            commands += [f'spawn ceiling_turret name {name} origin "475 -1796 10" turret_protected_team {team} health 5000 turret_radius 1']
+            if name == "hostile":
+                commands += ["waitMsec 1800", """script 'sys.println("DEFAULT_TARGET " + ($escort.getEnemy() == $hostile))'""",
+                             """script '$escort.setNamedLeader("kyle")'""", """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'"""]
             commands += [
-                f'spawn ceiling_turret name {name} origin "475 -1796 10" turret_protected_team {team} health 5000 turret_radius 1',
                 "waitMsec 2200", f"""script 'sys.println("TARGET_{name} " + ($escort.getEnemy() == ${name}))'""",
                 f"testMission {name}",
             ]
@@ -408,7 +415,7 @@ def main() -> None:
                 commands += [f"remove {name}", "waitMsec 100"]
         commands += [
             "waitMsec 3500", "testMission hostile", "remove hostile", "waitMsec 300",
-            """script '$escort.jkxSetActor("SET_LOOK_FOR_ENEMIES", 0)'""",
+            """script '$escort.setKey("mind_trick_until", "60000")'""",
             'spawn ceiling_turret name inherited origin "475 -1796 10" turret_protected_team 1 health 5000 turret_radius 1',
             "give all", "testWeaponScope weapon_e11", "waitMsec 1500",
             """script 'sys.println("BEFORE_PLAYER_HIT " + ($escort.getEnemy() == $inherited))'""",
@@ -1113,6 +1120,8 @@ def main() -> None:
         print(f"Rifle goals after release: {seeks}. Receiver recovered {hits[0]} and fired. Other pickups: {rival}.")
         return
     if args.turret_target:
+        if not re.search(r"^DEFAULT_TARGET 0\b", log, re.M):
+            raise RuntimeError("Default Jan acquired an enemy while the script disabled scanning")
         for name, expected in (("friendly", 0), ("neutral", 0), ("hostile", 1)):
             if not re.search(rf"^TARGET_{name} {expected}\b", log, re.M):
                 raise RuntimeError(f"Unexpected turret selection for {name}")
