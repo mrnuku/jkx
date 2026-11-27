@@ -5,8 +5,10 @@ class idVec3;
 
 namespace jk2 {
 void ClearWaypoints( );
-int NearestWaypoint( idActor &actor, int previous );
+int NearestWaypoint( idActor &actor, int previous, int target = -1 );
 bool WaypointPosition( int node, idVec3 &feet );
 int FleeWaypointEdge( int node, const idVec3 &feet, const idVec3 &danger );
+constexpr int InfiniteWaypointCost = 16777216;
+int WaypointPathCost( int start, int end );
 int RandomWaypointEdge( int node );
 }

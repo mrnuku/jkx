@@ -13,6 +13,8 @@ struct waypoint_t {
 
 idList<waypoint_t> nodes;
 idList<int>		   edges;
+idList<int>		   costs;
+idList<int>		   ranks;
 bool			   checked;
 
 bool ReadGraph( ) {
@@ -21,11 +23,15 @@ bool ReadGraph( ) {
 	idFileLocal file( fileSystem->OpenFileRead( path ) );
 	char		magic[ 4 ];
 	int			count = 0;
-	if ( static_cast<idFile *>( file ) == NULL || file->Read( magic, 4 ) != 4 || memcmp( magic, "WPG1", 4 ) ||
+	if ( static_cast<idFile *>( file ) == NULL || file->Read( magic, 4 ) != 4 || memcmp( magic, "WPG2", 4 ) ||
 		 file->ReadInt( count ) != 4 || count < 0 || count > 4096 || file->Length( ) > ( 64 << 20 ) ) {
 		return false;
 	}
+	if ( count * count > ( file->Length( ) - file->Tell( ) ) / 4 ) {
+		return false;
+	}
 	nodes.SetNum( count );
+	ranks.SetNum( count * count );
 	for ( int i = 0; i < count; ++i ) {
 		waypoint_t &node = nodes[ i ];
 		for ( int axis = 0; axis < 3; ++axis ) {
@@ -53,6 +59,12 @@ bool ReadGraph( ) {
 				return false;
 			}
 			edges.Append( target );
+			costs.Append( cost );
+		}
+		for ( int j = 0; j < count; ++j ) {
+			if ( file->ReadInt( ranks[ i * count + j ] ) != 4 ) {
+				return false;
+			}
 		}
 	}
 	return file->Tell( ) == file->Length( );
@@ -64,6 +76,8 @@ bool Valid( int node ) {
 		if ( !ReadGraph( ) ) {
 			nodes.Clear( );
 			edges.Clear( );
+			costs.Clear( );
+			ranks.Clear( );
 			gameLocal.Warning( "Could not read Outcast waypoint graph for %s", gameLocal.GetMapName( ) );
 		}
 	}
@@ -90,6 +104,8 @@ bool ClearPath( idActor &actor, const idVec3 &end, bool bodies ) {
 void ClearWaypoints( ) {
 	nodes.Clear( );
 	edges.Clear( );
+	costs.Clear( );
+	ranks.Clear( );
 	checked = false;
 }
 
@@ -122,6 +138,45 @@ int FleeWaypointEdge( int index, const idVec3 &feet, const idVec3 &danger ) {
 	return -1;
 }
 
+// Outcast CNavigator::GetPathCost examines edges in authored order, including
+// returning immediately when an edge has no rank in the destination's row.
+int WaypointPathCost( int start, int end ) {
+	if ( !Valid( start ) || !Valid( end ) || !nodes[ start ].count ) {
+		return InfiniteWaypointCost;
+	}
+	int cost = 0;
+
+	for ( int step = 0; step < nodes.Num( ); ++step ) {
+		if ( start == end ) {
+			return cost;
+		}
+		const waypoint_t &node	   = nodes[ start ];
+		int				  best	   = -1;
+		int				  bestRank = idMath::INT_MAX;
+		for ( int i = node.first; i < node.first + node.count; ++i ) {
+			const int target = edges[ i ];
+			if ( target == end ) {
+				best = i;
+				break;
+			}
+			const int rank = ranks[ end * nodes.Num( ) + target ];
+			if ( rank < 0 ) {
+				return InfiniteWaypointCost;
+			}
+			if ( rank < bestRank ) {
+				bestRank = rank;
+				best	 = i;
+			}
+		}
+		if ( best < 0 || costs[ best ] < 0 || costs[ best ] >= InfiniteWaypointCost - cost ) {
+			return InfiniteWaypointCost;
+		}
+		cost += costs[ best ];
+		start = edges[ best ];
+	}
+	return InfiniteWaypointCost;
+}
+
 int RandomWaypointEdge( int index ) {
 	if ( !Valid( index ) || !nodes[ index ].count ) {
 		return -1;
@@ -129,9 +184,9 @@ int RandomWaypointEdge( int index ) {
 	return edges[ nodes[ index ].first + RandomInteger( gameLocal.random, nodes[ index ].count ) ];
 }
 
-int NearestWaypoint( idActor &actor, int previous ) {
+int NearestWaypoint( idActor &actor, int previous, int target ) {
 	const idVec3 origin = actor.GetPhysics( )->GetOrigin( );
-	if ( Valid( previous ) ) {
+	if ( Valid( previous ) && target < 0 ) {
 		const waypoint_t &last	   = nodes[ previous ];
 		float			  distance = FLT_MAX;
 		int				  best	   = -1;
@@ -170,14 +225,24 @@ int NearestWaypoint( idActor &actor, int previous ) {
 			count			  = Min( count + 1, 16 );
 		}
 	}
+	int best	 = -1;
+	int bestCost = InfiniteWaypointCost;
 	for ( int i = 0; i < count; ++i ) {
 		const waypoint_t &node = nodes[ indices[ i ] ];
-		if ( ( distances[ i ] < float( node.radius ) * node.radius &&
-			   idMath::Fabs( node.feet.z - origin.z ) < 18.0f ) ||
-			 ClearPath( actor, node.feet, false ) ) {
+		if ( distances[ i ] < float( node.radius ) * node.radius && idMath::Fabs( node.feet.z - origin.z ) < 18.0f ) {
 			return indices[ i ];
 		}
+		if ( ClearPath( actor, node.feet, false ) ) {
+			if ( target < 0 ) {
+				return indices[ i ];
+			}
+			const int cost = WaypointPathCost( indices[ i ], target );
+			if ( cost < bestCost ) {
+				bestCost = cost;
+				best	 = indices[ i ];
+			}
+		}
 	}
-	return -1;
+	return best;
 }
 }
