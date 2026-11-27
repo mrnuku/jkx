@@ -16,6 +16,9 @@ protected:
 	void OnDeath( ) override;
 
 private:
+	bool UsesProbeBehavior( ) const;
+	void Chatter( bool engaged );
+	void Hunt( idActor &target, bool visible, idVec3 &velocity, int skill );
 	void SetFlightClip( const char *clip );
 	bool FireBolt( idActor &target, int skill );
 };
