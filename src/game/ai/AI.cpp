@@ -1510,7 +1510,7 @@ void idAI::Think( void ) {
 	}
 
 	if ( spawnArgs.FindKey( "cp_point" ) != NULL &&
-		 ( aifl.dead || aifl.scripted || cinematic || IsHidden( ) || leader != NULL || combat.fl.ignoreEnemies ||
+		 ( aifl.dead || aifl.scripted || cinematic || IsHidden( ) || LeaderOwnsMovement( ) || combat.fl.ignoreEnemies ||
 		   spawnArgs.GetBool( "no_enemy_chase" ) ) ) {
 		ReleaseCombatPoint( );
 	}
