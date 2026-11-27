@@ -77,9 +77,9 @@ void jkxNPC::UpdateFollowerAim( ) {
 	}
 	const idAngles desired = ( head + offsets - muzzle ).ToAngles( );
 	idAngles	   aim	   = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
-	const bool	   inFov =
-		jk2::ActorInFOV( *this, *static_cast<idActor *>( target ), aim.ToForward( ),
-						 0.5f * spawnArgs.GetFloat( "fov", "180" ), 0.5f * spawnArgs.GetFloat( "vfov", "120" ) );
+	const bool	   inFov   = jk2::ActorInFOV( *this, *static_cast<idActor *>( target ), aim.ToForward( ),
+											  0.5f * spawnArgs.GetFloat( "fov", "180" ),
+											  0.5f * spawnArgs.GetFloat( "vfov", "120" ), DebugActions( ) );
 	spawnArgs.SetBool( "followEnemyInFov", inFov );
 	const int	   aimDeadline = spawnArgs.GetInt( "aimDebounce" );
 	if ( gameLocal.time > aimDeadline ) {

@@ -1384,8 +1384,24 @@ void startRaisedJump() {
         for name, phase in (("raised", raised), ("lowered", lowered)):
             seen = re.findall(r"FOLLOW_AIM .*? inFov=(\d+)", phase)
             position = re.search(r"testMission: name=defender .*? origin=\(([^)]+)\)", phase)
-            if not position or not seen or seen[0] != "0" or "1" not in seen:
+            if not position or not seen or "1" not in seen:
                 raise RuntimeError(f"Follower failed to turn into vertical FOV at {name}: {seen}")
+            poses = re.findall(r"FOLLOW_EYES actor=shooter animated=1 origin=\(([^)]+)\) direction=\(([^)]+)\) "
+                               r"feet=\(([^)]+)\) head=\(([^)]+)\) legs=\(([^)]+)\)", phase)
+            if len(poses) != len(seen):
+                raise RuntimeError(f"Missing animated sight sample at {name}")
+            def angles(vector):
+                x, y, z = vector
+                return math.degrees(math.atan2(y, x)), math.degrees(math.atan2(z, math.hypot(x, y)))
+            for pose, decision in zip(poses, seen):
+                eye, forward, *points = [list(map(float, field.split())) for field in pose]
+                yaw, pitch = angles(forward)
+                directions = [angles([v - e for v, e in zip(point, eye)]) for point in points]
+                inside = any(abs((y - yaw + 180) % 360 - 180) <= 90 and abs(p - pitch) <= 12 for y, p in directions)
+                if inside != (decision == "1"):
+                    raise RuntimeError(f"Wrong {name} decision for animated eyes: {pose}")
+            if name == "raised" and seen[0] != "0":
+                raise RuntimeError("Raising the opponent did not exercise an out-of-view decision")
             height = float(position[1].split()[2])
             if (name == "raised" and height < 54) or (name == "lowered" and height > -60):
                 raise RuntimeError(f"Target missed the {name} station: {position[1]}")

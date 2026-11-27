@@ -1182,22 +1182,64 @@ static idEntity *TraceFollowLine( jkxNPC &actor, trace_t &trace, const idVec3 &s
 	return hit;
 }
 
-static void ActorSightPoints( const idActor &target, idVec3 ( &spots )[ 3 ] ) {
+bool jkxNPC::ReadSightPose( idVec3 &eyes, idVec3 *forward ) {
+	const idRenderModel *model = animator.ModelHandle( );
+	if ( model != sightModel ) {
+		sightModel			  = model;
+		sightJoint			  = INVALID_JOINT;
+		const idDict *binding = model ? gameLocal.FindEntityDefDict( va( "sight/%s", model->Name( ) ), false ) : NULL;
+		if ( binding && binding->GetVector( "offset", NULL, sightOffset ) &&
+			 binding->GetVector( "forward", NULL, sightForward ) ) {
+			sightJoint = animator.GetJointHandle( binding->GetString( "joint" ) );
+		}
+	}
+	idVec3 origin;
+	idMat3 axis;
+	if ( sightJoint == INVALID_JOINT || !GetJointWorldTransform( sightJoint, gameLocal.time, origin, axis ) ) {
+		return false;
+	}
+	// CalcEntitySpot retains the animated height and centers an NPC's head on its hull.
+	const idVec3 up = -GetPhysics( )->GetGravityNormal( );
+	eyes			= GetPhysics( )->GetOrigin( );
+	eyes += up * ( ( origin + sightOffset * axis - eyes ) * up );
+	if ( forward ) {
+		const idVec3   direction = sightForward * axis;
+		const idAngles angles	 = direction.ToAngles( );
+		if ( angles.pitch != 0.0f || angles.yaw != 0.0f ) {
+			*forward = direction;
+		}
+	}
+	return true;
+}
+
+static void ActorSightPoints( idActor &target, idVec3 ( &spots )[ 3 ] ) {
 	const idPhysics *body = target.GetPhysics( );
 	const idVec3	 feet = body->GetOrigin( );
 	const idVec3	 up	  = -body->GetGravityNormal( );
 	// Outcast humanoid origins are 24 units above the standing hull bottom.
 	spots[ 0 ] = feet + up * 24.0f;
 	spots[ 1 ] = target.GetEyePosition( );
+	if ( target.IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC &>( target ).ReadSightPose( spots[ 1 ], NULL );
+	}
 	spots[ 2 ] = feet + up * 12.0f;
 }
 
-bool jk2::ActorInFOV( const idActor &observer, const idActor &target, const idVec3 &forward, float horizontal,
-					  float vertical ) {
+bool jk2::ActorInFOV( idActor &observer, idActor &target, const idVec3 &forward, float horizontal, float vertical,
+					  bool trace ) {
 	idVec3 spots[ 3 ];
 	ActorSightPoints( target, spots );
-	const idVec3   eyes	  = observer.GetEyePosition( );
-	const idAngles facing = forward.ToAngles( );
+	idVec3	   eyes		 = observer.GetEyePosition( );
+	idVec3	   direction = forward;
+	const bool animated =
+		observer.IsType( jkxNPC::Type ) && static_cast<jkxNPC &>( observer ).ReadSightPose( eyes, &direction );
+	if ( trace ) {
+		const idStr eyePosition = eyes.ToString( 4 );
+		gameLocal.Printf( "FOLLOW_EYES actor=%s animated=%d origin=(%s) direction=(%s) feet=(%s) head=(%s) legs=(%s)\n",
+						  observer.GetName( ), int( animated ), eyePosition.c_str( ), direction.ToString( 6 ),
+						  spots[ 0 ].ToString( 4 ), spots[ 1 ].ToString( 4 ), spots[ 2 ].ToString( 4 ) );
+	}
+	const idAngles facing = direction.ToAngles( );
 	for ( const idVec3 &point : spots ) {
 		const idAngles aim = ( point - eyes ).ToAngles( );
 		if ( idMath::Fabs( idMath::AngleDelta( aim.yaw, facing.yaw ) ) <= horizontal &&
