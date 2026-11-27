@@ -2477,6 +2477,9 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 			return;
 		}
 		if ( ReachedNavGoal( *goal ) ) {
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "NPC_NAV_REACHED actor=%s goal=%s\n", GetName( ), goalName );
+			}
 			if ( aifl.scripted && move.goalEntity.GetEntity( ) == goal ) {
 				StopMove( MOVE_STATUS_DONE );
 			}

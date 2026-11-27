@@ -53,6 +53,8 @@ bool jkxGroundDroid::DirectionalTurnToward( const idVec3 &position ) {
 	float yaw = ( position - physicsObj.GetOrigin( ) ).ToYaw( );
 	if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
 		yaw += idMath::Sin( gameLocal.time * 0.5f ) * 5.0f;
+	} else {
+		yaw += idMath::Sin( gameLocal.time * 0.5f ) * spawnArgs.GetFloat( "patrol_weave" );
 	}
 	move.idealDirection = MOVEDIR_FORWARD;
 	return TurnToward( yaw );
@@ -64,6 +66,11 @@ bool jkxGroundDroid::UpdateRunStatus( ) {
 		return move.fl.idealRunning != move.fl.running;
 	}
 	return jkxNPC::UpdateRunStatus( );
+}
+
+float jkxGroundDroid::GroundSpeed( bool running ) const {
+	return spawnArgs.GetFloat( running ? "script_run_speed" : "script_walk_speed",
+							   spawnArgs.GetString( running ? "runSpeed" : "walkSpeed" ) );
 }
 
 void jkxGroundDroid::Think( ) {
@@ -89,7 +96,7 @@ void jkxGroundDroid::Think( ) {
 	if ( health > 0 && spawnArgs.FindKey( "remoteForward" ) ) {
 		const float forward = spawnArgs.GetFloat( "remoteForward" );
 		const bool	running = spawnArgs.GetBool( "remoteRunning" );
-		const float speed	= spawnArgs.GetFloat( running ? "script_run_speed" : "script_walk_speed" );
+		const float speed	= GroundSpeed( running );
 		const char *clip =
 			forward < 0.0f ? "LEGS_WALKBACK1" : ( forward == 0.0f ? "idle" : ( running ? "run" : "walk" ) );
 		const int animation = animator.GetAnim( clip );
@@ -151,7 +158,9 @@ void jkxGroundDroid::ThinkNPC( ) {
 	}
 	if ( UsesDroidBehavior( ) && move.fl.moving && move.goalEntity && spawnArgs.GetBool( "look_for_enemies", "1" ) &&
 		 gameLocal.time >= spawnArgs.GetInt( "patrolNoise" ) ) {
-		StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL );
+		if ( StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL ) && DebugActions( ) ) {
+			gameLocal.Printf( "DROID_PATROL_SOUND actor=%s\n", GetName( ) );
+		}
 		spawnArgs.SetInt( "patrolNoise", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
 	}
 	jkxNPC::ThinkNPC( );
@@ -172,7 +181,7 @@ void jkxGroundDroid::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	idVec3		  direction = goal ? move.seekPos - physicsObj.GetOrigin( ) : viewAxis[ 0 ];
 	direction -= gravity * ( direction * gravity );
 	direction.Normalize( );
-	const float speed = patrol ? spawnArgs.GetFloat( "script_walk_speed" ) : spawnArgs.GetFloat( "script_run_speed" );
+	const float speed		 = GroundSpeed( !patrol );
 	const float commandScale = goal ? 1.0f : 64.0f / 127.0f;
 	delta = gravity * ( delta * gravity ) + direction * ( speed * commandScale * MS2SEC( gameLocal.msec ) );
 }

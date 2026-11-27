@@ -19,6 +19,6 @@ protected:
 	bool UpdateRunStatus( ) override;
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
 
-private:
+	float GroundSpeed( bool running ) const;
 	bool UsesDroidBehavior( ) const;
 };
