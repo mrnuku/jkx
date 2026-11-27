@@ -263,6 +263,19 @@ effect effects/jk2/probe_explosion
 			}
 		}
 	}
+	effect "leg 1" {
+		effect "effects/jk2/probe_bigleg"
+		effect "effects/jk2/probe_smleg"
+	}
+	effect "leg 2" {
+		effect "effects/jk2/probe_bigleg"
+		effect "effects/jk2/probe_smleg"
+	}
+}
+
+effect effects/jk2/probe_bigleg
+{
+	size 640
 	spawner "bigleg" {
 		count 1,1
 		start 0,0
@@ -286,6 +299,11 @@ effect effects/jk2/probe_explosion
 			}
 		}
 	}
+}
+
+effect effects/jk2/probe_smleg
+{
+	size 640
 	spawner "smleg" {
 		count 1,1
 		start 0,0

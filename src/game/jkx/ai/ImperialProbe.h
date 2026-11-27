@@ -14,7 +14,7 @@ public:
 
 protected:
 	bool CheckActions( ) override;
-	void OnEnemyChange( idEntity *oldEnemy ) override;
+	void AdjustFlySpeed( idVec3 &velocity ) override;
 	void OnDeath( ) override;
 
 private:

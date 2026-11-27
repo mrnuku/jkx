@@ -35,6 +35,9 @@ entityDef probe {
 	"chest_height" "64"
 	"use_combat_bbox" "1"
 	"fly_speed" "150"
+	"walkSpeed" "50"
+	"runSpeed" "150"
+	"fly_bob_strength" "0"
 	"fly_offset" "0"
 	"turn_rate" "60"
 	// NPC_ParseParms keeps hfov per side and integer-halves vfov. The SDK takes full angles.

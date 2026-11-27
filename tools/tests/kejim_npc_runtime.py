@@ -1239,8 +1239,15 @@ def main() -> None:
                          "ai_debugActions high", "waitMsec 100", "damage high 1 demp2_pulse_damage", "testMission high",
                          "saveGame ProbeImpactFixture", "waitMsec 180", "loadGame ProbeImpactFixture", "waitMsec 50",
                          "ai_debugActions high", "listSpawnArgs high", "testMission high", "waitMsec 4500", "testMission high"])
-        commands.extend(["setviewpos -400 2600 -236 180", "trigger q3_combat_actor_spawner_1534",
-                         "waitMsec 9000", "setviewpos 16 2100 -216 270", "testMission q3_combat_actor_spawner_1534_actor",
+        patrol = "q3_combat_actor_spawner_1534_actor"
+        commands.extend(["setviewpos -400 2600 -236 180", "ai_debugActions *", "trigger q3_combat_actor_spawner_1534",
+                         "waitMsec 850", "saveGame ProbePatrolFixture", "waitMsec 100"])
+        for gait in ("RUNNING", "WALKING"):
+            commands.extend(["loadGame ProbePatrolFixture", "waitMsec 100",
+                             f"""script '${patrol}.jkxSetActor("SET_{gait}", 1)'""",
+                             f"echo PROBE_GAIT_{gait}", f"testMission {patrol}", "waitMsec 1600",
+                             f"testMission {patrol}", "echo END_PROBE_GAIT"])
+        commands.extend(["loadGame ProbePatrolFixture", "waitMsec 8100", "setviewpos 16 2100 -216 270", "testMission q3_combat_actor_spawner_1534_actor",
                          "openq4_testInput 250 aimEye q3_combat_actor_spawner_1534_actor", "waitMsec 250",
                          'screenshot "screenshots/probe-patrol.png"', "ai_debugActions q3_combat_actor_spawner_1534_actor",
                          "notarget", "waitMsec 10000", "testMission q3_combat_actor_spawner_1534_actor"])
@@ -1472,6 +1479,9 @@ void startRaisedJump() {
         shot = re.search(r"PROBE_SHOT actor=sight_probe skill=1 target=player1 time=(\d+)", after)
         if not sight or not shot or int(shot[1]) < int(sight[1]) + int(sight[2]):
             raise RuntimeError("Silent approach failed to produce visual acquisition and delayed probe fire")
+        for key, value in {"fov": 240, "vfov": 44, "walkSpeed": 50, "runSpeed": 150, "fly_bob_strength": 0}.items():
+            if not re.search(rf'"{key}"\s+(?:\^\d)?"{value}"', log):
+                raise RuntimeError(f"Staged probe definition has the wrong {key}")
         for source in (399, 600, 601):
             if not re.search(rf"testMission: name=q3_combat_actor_spawner_{source}_actor health=[1-9]", log):
                 raise RuntimeError(f"Radar source {source} failed to spawn")
@@ -1491,6 +1501,16 @@ void startRaisedJump() {
         for actor in ("low", "high"):
             if log.count("PROBE_DEATH actor=" + actor + "\n") != 1:
                 raise RuntimeError(f"Unexpected death count for {actor}")
+        travel = {}
+        for gait in ("RUNNING", "WALKING"):
+            samples = log.split("PROBE_GAIT_" + gait, 1)[1].split("END_PROBE_GAIT", 1)[0]
+            positions = re.findall(r"testMission: name=q3_combat_actor_spawner_1534_actor .*?origin=\(([^)]+)\)", samples)
+            if len(positions) != 2:
+                raise RuntimeError(f"Missing probe {gait} samples: {positions}")
+            travel[gait] = math.dist(*(tuple(map(float, point.split())) for point in positions))
+        if not 0 < travel["WALKING"] < travel["RUNNING"]:
+            raise RuntimeError(f"Probe did not honor patrol gait: {travel}")
+        print("Probe displacement over 1.6s from the same saved patrol:", travel)
         if "goal=q3_navgoal_1535" not in log or "NPC_NAV_REACHED actor=q3_combat_actor_spawner_1534_actor goal=probe_patrol2" not in log:
             raise RuntimeError("The authored two-leg probe patrol failed")
         if "missing 'run' animation on 'q3_combat_actor_spawner_1534_actor'" in log:
