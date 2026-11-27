@@ -3452,6 +3452,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = index;
+		if ( classname && classname->length >= 4 && !idStr::Icmpn( entities.StringData( *classname ), "NPC_", 4 ) &&
+			 !RunnerText( entities, index, "target3", runner.actorRemoveTarget, sizeof( runner.actorRemoveTarget ) ) ) {
+			return false;
+		}
 		float count				 = emplaced ? 999 : ( floorStation ? 0 : ( counter ? 2 : 1 ) );
 		float flags				 = 0;
 		bool  found;

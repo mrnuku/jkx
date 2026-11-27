@@ -159,6 +159,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
+    parser.add_argument("--remove-order", action="store_true", help="verify Outcast PVS removal and the authored third target")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
@@ -444,6 +445,21 @@ def main() -> None:
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
             "waitMsec 4000", "testMission escort",
         ]
+    if args.remove_order:
+        label = "kejim-remove-order"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget",
+            "setviewpos 150 -1796 8 180",
+            'spawn light name removal_indicator source_targetname removed_callback origin "450 -1796 -20" start_off 1',
+            'spawn jan name departing source_target3 removed_callback origin "476 -1796 -62"',
+            "waitMsec 600", """script '$departing.jkxSetActor("SET_BEHAVIOR_STATE", 4)'""",
+            "waitMsec 500", "testMission departing", "testMission removal_indicator",
+            """script '$departing.jkxSetActor("SET_BEHAVIOR_STATE", 3)'""",
+            "setviewpos 2710 -836 -770 90", "waitMsec 700", "testMission departing",
+            """script '$departing.jkxSetActor("SET_BEHAVIOR_STATE", 4)'""",
+            "waitMsec 750", "testMission departing", "testMission removal_indicator",
+        ]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -452,6 +468,16 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.remove_order:
+        present = re.findall(r"testMission: name=departing health=([1-9]\d*)", log)
+        colors = [tuple(map(float, value.split())) for value in re.findall(
+            r"testMissionLight: name=removal_indicator .*? color=\(([^)]+)\)", log)]
+        if len(present) != 2 or "testMission: missing=departing" not in log:
+            raise RuntimeError(f"Expected PVS hold, cancellation, then removal: {present}")
+        if len(colors) != 2 or max(colors[0]) != 0 or min(colors[1]) <= 0:
+            raise RuntimeError(f"The removal target did not switch its light on: {colors}")
+        print("Actor stayed while behind Kyle in his PVS, survived cancellation, then activated target3 and disappeared.")
+        return
     if args.escort:
         origins = [tuple(map(float, xyz.split())) for xyz in re.findall(
             r"testMission: name=escort health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
