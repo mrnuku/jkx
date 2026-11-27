@@ -519,7 +519,7 @@ void jkxStormtrooper::UpdateInvestigation( ) {
 static idCVar g_AIsurrender( "g_AIsurrender", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
 							 "Allow isolated Outcast troopers to surrender" );
 
-static bool SurrenderFOV( const idActor &observer, const idActor &subject, float yaw ) {
+static bool SurrenderFOV( idActor &observer, idActor &subject, float yaw ) {
 	idVec3 eyes;
 	idMat3 axis;
 	observer.GetViewPos( eyes, axis );

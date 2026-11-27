@@ -4,8 +4,8 @@
 
 namespace jk2 {
 struct squad_t;
-bool ActorInFOV( const idActor &observer, const idActor &target, const idVec3 &forward, float horizontal,
-				 float vertical );
+bool ActorInFOV( idActor &observer, idActor &target, const idVec3 &forward, float horizontal, float vertical,
+				 bool trace = false );
 bool TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
 						int mask );
 bool InKnockdown( const idAnimBlend &legs, int now );
@@ -14,6 +14,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 class jkxNPC : public idAI {
 public:
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
+	bool ReadSightPose( idVec3 &eyes, idVec3 *forward );
 	CLASS_PROTOTYPE( jkxNPC );
 	CLASS_STATES_PROTOTYPE( jkxNPC );
 	void Spawn( );
@@ -21,6 +22,10 @@ public:
 
 
 protected:
+	const idRenderModel *sightModel = NULL;
+	jointHandle_t		 sightJoint = INVALID_JOINT;
+	idVec3				 sightOffset;
+	idVec3				 sightForward;
 	stateResult_t State_DefaultCombat( const stateParms_t &parms );
 	bool UpdateWeaponGoal( );
 	void UpdateInfantryCombat( );
