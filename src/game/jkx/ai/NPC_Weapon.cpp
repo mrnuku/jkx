@@ -673,6 +673,18 @@ void jkxNPC::ClearWeaponPresentation( ) {
 	CancelWeaponCharge( );
 }
 
+// NPC_MaxDistSquaredForWeapon gives the authored shooting distance priority.
+float jkxNPC::RangedWeaponDistance( ) const {
+	const float range = spawnArgs.GetFloat( "shootDistance" );
+	if ( range > 0.0f ) {
+		return range;
+	}
+	if ( jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_DISRUPTOR && spawnArgs.GetBool( "e11_alt_fire" ) ) {
+		return 4096.0f;
+	}
+	return 1024.0f;
+}
+
 // NPC_BSAdvanceFight refreshes the capture destination without issuing a travel command.
 void jkxNPC::UpdateAdvanceFight( ) {
 	idEntityPtr<idEntity> capture;
@@ -706,13 +718,7 @@ void jkxNPC::UpdateAdvanceFight( ) {
 	localMax.z -= 24.0f;
 	const idVec3 center	  = bounds[ 0 ] + localMax * 0.5f;
 	const float	 distance = ( center - muzzle ).Length( );
-	float		 range	  = spawnArgs.GetFloat( "shootDistance" );
-	if ( range <= 0.0f ) {
-		range = jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_DISRUPTOR && spawnArgs.GetBool( "e11_alt_fire" )
-					? 4096.0f
-					: 1024.0f;
-	}
-	if ( distance > range ) {
+	if ( distance > RangedWeaponDistance( ) ) {
 		return;
 	}
 	TurnToward( center );

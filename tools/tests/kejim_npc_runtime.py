@@ -510,7 +510,7 @@ def main() -> None:
         commands = [
             "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
             "setviewpos 315 -1760 8 0", "ai_debugActions escort",
-            'spawn jan name escort origin "230 -1796 -62" angle 0 ignoreEnemies 0 onlyTarget subject model jan_armed_model '
+            'spawn jan name escort origin "230 -1796 -62" angle 0 ignoreEnemies 0 onlyTarget subject onlyTarget2 second_guard model jan_armed_model '
             'def_attach_e11 jan_e11_held action_rangedAttack 1 action_rangedAttack_anim ranged_attack '
             'action_rangedAttack_rate 0.8 def_attack_e11 projectile_e11_guard',
             'spawn stormtrooper name subject source_targetname subject origin "476 -1796 -62" behavior bs_wait health 5000',
@@ -526,6 +526,16 @@ def main() -> None:
             """script '$subject.jkxSetActor("SET_NOTARGET", 0)'""",
             "echo TARGETABLE", "testMission escort", "testMission subject", "waitMsec 4500", "testMission escort",
             """script 'sys.println("REACQUIRED " + ($escort.getEnemy() == $subject))'""",
+            'spawn stormtrooper name second_guard origin "376 -1774 -62" behavior bs_wait health 5000',
+            """script '$escort.setKey("enemyCheckDebounceTime", "0")'""", "waitMsec 700",
+            """script 'sys.println("KEPT_IN_RANGE " + ($escort.getEnemy() == $subject))'""",
+            """script '$escort.setKey("shootDistance", "80")'""", "waitMsec 700",
+            """script 'sys.println("KEPT_WITHOUT_ALTERNATIVE " + ($escort.getEnemy() == $subject))'""",
+            """script '$escort.setKey("enemyCheckDebounceTime", "999999")'""",
+            """script '$escort.setKey("shootDistance", "180")'""", "waitMsec 700",
+            """script 'sys.println("KEPT_DURING_DEBOUNCE " + ($escort.getEnemy() == $subject))'""",
+            """script '$escort.setKey("enemyCheckDebounceTime", "0")'""", "waitMsec 700",
+            """script 'sys.println("CLOSER_IN_RANGE " + ($escort.getEnemy() == $second_guard))'""",
         ]
     if args.escort:
         label = "kejim-follow-leader"
@@ -800,7 +810,8 @@ def main() -> None:
         held, _, acquired = log.partition("\nHOLD_FIRE")[2].partition("\nTARGETABLE")
         deadline = re.search(r"^DEADLINE ([-.\d]+)", log, re.M)
         shot = "WEAPON_SHOT actor=escort "
-        if (not all(marker in log for marker in ("TRACKING 1", "RELEASED 1", "REACQUIRED 1"))
+        if (not all(marker in log for marker in ("TRACKING 1", "RELEASED 1", "REACQUIRED 1",
+                "KEPT_IN_RANGE 1", "KEPT_WITHOUT_ALTERNATIVE 1", "KEPT_DURING_DEBOUNCE 1", "CLOSER_IN_RANGE 1"))
                 or not deadline or not 600 <= float(deadline[1]) <= 2000 or shot in held or shot not in acquired):
             raise RuntimeError(f"Follower target loss or reacquisition failed. See {label}.log")
         print(f"Jan cleared the living target, retained {deadline[1]} ms on her enemy check, and fired after reacquiring it.")
