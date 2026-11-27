@@ -181,6 +181,7 @@ def main() -> None:
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
+    parser.add_argument("--flee-order", action="store_true", help="exercise armed waypoint escape and reverse-course movement")
     parser.add_argument("--flee-waypoints", action="store_true", help="disarm a guard with clear waypoint exits and no combat points")
     parser.add_argument("--trapped", action="store_true", help="observe an unarmed officer when neither escape query has a route")
     parser.add_argument("--surrender", action="store_true", help="compare an isolated wounded rifleman's response with optional surrender off and on")
@@ -373,6 +374,20 @@ def main() -> None:
             "waitMsec 450", "echo AFTER_DEATH", "listEntities *item_e11*", "echo DROP_END",
             "openq4_testInput 0", "g_AIsurrender 0",
         ]
+    if args.flee_order:
+        label = "kejim-flee-order"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "god", "notarget", "killMonsters", "waitMsec 1500",
+                    "setviewpos 1300 -1340 -580 135", "ai_debugActions *"]
+        # Waypoint 19 has just one outgoing edge, northeast to 156.
+        for name, danger, mesh in (("fleer", "1152 -1440", ""), ("reverse_guard", "1328 -1264", "use_aas unavailable_test_mesh")):
+            commands.extend([f'spawn stormtrooper name {name} origin "1240 -1352 -638" angle 45 {mesh}',
+                             "waitMsec 1800", f"""script '${name}.setKey("investigateGoal", "{danger} -640")'""",
+                             f"""script '${name}.jkxSetActor("SET_BEHAVIOR_STATE", 11)'""",
+                             f"testMission {name}", "waitMsec 900", f"testMission {name}",
+                             f"""script 'sys.println("ORDER " + ${name}.getKey("behavior"))'""",
+                             f"""script '${name}.jkxSetActor("SET_BEHAVIOR_STATE", 3)'""",
+                             f"""script 'sys.println("EXIT " + ${name}.getKey("behavior"))'""", f"""script '${name}.remove()'""", "waitMsec 100"])
     if args.flee_waypoints:
         label = "kejim-waypoint-escape"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -835,6 +850,22 @@ def main() -> None:
         if not shots:
             raise RuntimeError("No weapon frame emitted a shot toward the last clear position")
         print(f"The guard fired {shots} covering shots toward the recorded position while Kyle was behind cover.")
+        return
+    if args.flee_order:
+        for actor, decision in (("fleer", "node=19 edge=156 moving=1"), ("reverse_guard", "node=19 edge=-1 moving=0")):
+            origins = re.findall(rf"testMission: name={actor} health=[1-9]\d* .*?origin=\(([^)]+)\)", log)
+            if f"NPC_FLEE actor={actor} {decision}" not in log or len(origins) != 2:
+                raise RuntimeError(f"{actor} did not take expected flee branch: {origins}")
+            start, end = (tuple(map(float, pos.split())) for pos in origins)
+            displacement = math.dist(start[:2], end[:2])
+            # The accepted branch runs northeast. With navigation denied the
+            # armed fallback moves away from the initial empty goal at world zero.
+            expected = (88, 88) if actor == "fleer" else start[:2]
+            if displacement < 32 or sum((end[i] - start[i]) * expected[i] for i in range(2)) <= 0:
+                raise RuntimeError(f"{actor} moved in the wrong direction: {origins}")
+            print(f"{actor}: {decision}, travelled {displacement:.1f} units")
+        if log.count("ORDER bs_flee") != 2 or log.count("EXIT bs_wait") != 2:
+            raise RuntimeError("Flee or following wait order did not take effect")
         return
     if args.flee_waypoints:
         edges = re.findall(r"NPC_FLEE actor=escape_guard node=(\d+) edge=(\d+) moving=1", log)

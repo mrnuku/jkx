@@ -5480,14 +5480,15 @@ static void TestIcarusFollowLeader( ) {
 	const char *const fields[]			  = { "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
 											  "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
 											  "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE", "SET_BEHAVIOR_STATE",
-											  "SET_LEADER",			"SET_FOLLOWDIST" };
-	const char *const values[]			  = { "BS_SEARCH", "BS_WANDER", "BS_JUMP", "BS_CINEMATIC",	   "BS_SLEEP",
-											  "BS_NOCLIP", "BS_REMOVE", "BS_WAIT", "BS_FOLLOW_LEADER", "kyle" };
+											  "SET_BEHAVIOR_STATE", "SET_LEADER",		  "SET_FOLLOWDIST" };
+	const char *const values[]			  = { "BS_FLEE",	  "BS_SEARCH",		  "BS_WANDER", "BS_JUMP",
+											  "BS_CINEMATIC", "BS_SLEEP",		  "BS_NOCLIP", "BS_REMOVE",
+											  "BS_WAIT",	  "BS_FOLLOW_LEADER", "kyle" };
 	int				  offset			  = 8;
 	int				  distanceInstruction = 0;
 	int				  distanceValue		  = 0;
-	for ( int i = 0; i < 11; ++i ) {
-		if ( i == 10 ) {
+	for ( int i = 0; i < 12; ++i ) {
+		if ( i == 11 ) {
 			distanceInstruction = offset;
 		}
 		PutInt( bytes + offset, 26 );
@@ -5498,7 +5499,7 @@ static void TestIcarusFollowLeader( ) {
 		PutInt( bytes + offset + 4, fieldLength );
 		memcpy( bytes + offset + 8, fields[ i ], fieldLength );
 		offset += 8 + fieldLength;
-		if ( i == 10 ) {
+		if ( i == 11 ) {
 			PutInt( bytes + offset, 6 );
 			PutInt( bytes + offset + 4, 4 );
 			distanceValue = offset + 8;
@@ -5516,10 +5517,11 @@ static void TestIcarusFollowLeader( ) {
 	icarusTranslation_t translation;
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "follow_leader", &output, translation ) &&
-			   translation.instructions == 11,
+			   translation.instructions == 12,
 		   "ICARUS authored follow leader sequence did not translate" );
 	output.bytes.Append( 0 );
 	const char *script	 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *flee	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 11 )" );
 	const char *search	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 9 )" );
 	const char *wander	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 10 )" );
 	const char *jump	  = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 8 )" );
@@ -5532,10 +5534,10 @@ static void TestIcarusFollowLeader( ) {
 	const char *leader	 = strstr( script, "owner.setNamedLeader( \"kyle\" )" );
 	const char *distance = strstr( script, "owner.jkxSetActor( \"SET_FOLLOWDIST\", 200 )" );
 	Check( strstr( script, "scriptEvent float setNamedLeader( string target );" ) != NULL && mode != NULL &&
-			   search != NULL && wander != NULL && search < wander && jump != NULL && wander < jump &&
-			   cinematic != NULL && jump < cinematic && sleep != NULL && cinematic < sleep && noClip != NULL &&
-			   sleep < noClip && remove != NULL && noClip < remove && wait != NULL && remove < wait && wait < mode &&
-			   leader != NULL && distance != NULL && mode < leader && leader < distance,
+			   flee != NULL && search != NULL && flee < search && wander != NULL && search < wander && jump != NULL &&
+			   wander < jump && cinematic != NULL && jump < cinematic && sleep != NULL && cinematic < sleep &&
+			   noClip != NULL && sleep < noClip && remove != NULL && noClip < remove && wait != NULL && remove < wait &&
+			   wait < mode && leader != NULL && distance != NULL && mode < leader && leader < distance,
 		   "ICARUS did not preserve the follow mode, named leader and authored distance in order" );
 	PutFloat( bytes + distanceValue, -1.0f );
 	testFile_t invalid;
