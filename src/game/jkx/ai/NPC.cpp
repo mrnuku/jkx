@@ -5,6 +5,7 @@
 #include "../weapon/WeaponFire.h"
 #include "AlertEvents.h"
 #include "Waypoints.h"
+#include "Squad.h"
 #include "../OutcastRandom.h"
 
 static const idEventDef AI_CheckRemoval( "<checkRemoval>" );
@@ -542,9 +543,17 @@ STATE( "GuardPose", jkxNPC::State_HeldPose )
 STATE( "JumpAnim", jkxNPC::State_HeldPose )
 STATE( "Legs_MarchHold", jkxNPC::State_Legs_MarchHold )
 STATE( "Torso_ForcedMarch", jkxNPC::State_Torso_ForcedMarch )
+STATE( "State_Combat", jkxNPC::State_DefaultCombat )
 STATE( "State_WaitOrder", jkxNPC::State_WaitOrder )
 STATE( "Torso_Surrender", jkxNPC::State_Torso_Surrender )
 END_CLASS_STATES
+
+stateResult_t jkxNPC::State_DefaultCombat( const stateParms_t &parms ) {
+	if ( parms.stage && idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" ) && UpdateWeaponGoal( ) ) {
+		return SRESULT_WAIT;
+	}
+	return idAI::State_Combat( parms );
+}
 
 stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 	if ( !WaitingForOrder( ) ) {
@@ -552,7 +561,7 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		return SRESULT_DONE_WAIT;
 	}
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ) {
-		if ( !CheckSurrender( ) ) {
+		if ( !CheckSurrender( ) && !UpdateWeaponGoal( ) ) {
 			UpdateFleeOrder( );
 		}
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
@@ -2107,6 +2116,86 @@ bool jkxNPC::CanRecoverWeapon( ) const {
 		   !ForcedMarch( );
 }
 
+static bool IsRecoverableRifle( const idItem &item ) {
+	const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
+	return droppedAt >= 0 && gameLocal.time - droppedAt >= 3000 && item.CanPickUp( ) &&
+		   jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) ) == jk2::weapon_t::WP_BLASTER;
+}
+
+bool jkxNPC::UpdateWeaponGoal( ) {
+	const int pending = spawnArgs.GetInt( "weaponPickupGoal" );
+	if ( pending ) {
+		idEntityPtr<idItem> item;
+		item.SetSpawnId( pending );
+		if ( item.GetEntity( ) && move.goalEntity == item.GetEntity( ) && move.fl.moving &&
+			 IsRecoverableRifle( *item.GetEntity( ) ) && CanRecoverWeapon( ) ) {
+			return true;
+		}
+		if ( move.goalEntity.GetSpawnId( ) == pending ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		spawnArgs.Delete( "weaponPickupGoal" );
+	}
+	if ( !CanRecoverWeapon( ) || aifl.scripted || IsHoldingPosition( ) || move.fl.moving || move.goalEntity ||
+		 spawnArgs.GetInt( "navgoal_riding_goal" ) || gameLocal.time < spawnArgs.GetInt( "panic" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "nextWeaponSearch" ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "nextWeaponSearch", gameLocal.time + 100 );
+	const idVec3	  origin  = physicsObj.GetOrigin( );
+	const int		  ownArea = aas ? PointReachableAreaNum( origin ) : 0;
+	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+	idItem			 *nearest = NULL;
+	float			  best	  = idMath::INFINITY;
+	bool			  direct  = false;
+	idVec3			  destination;
+	for ( idEntity *candidate = gameLocal.spawnedEntities.Next( ); candidate;
+		  candidate			  = candidate->spawnNode.Next( ) ) {
+		if ( !candidate->IsType( idItem::Type ) ) {
+			continue;
+		}
+		idItem &item = *static_cast<idItem *>( candidate );
+		if ( !IsRecoverableRifle( item ) ) {
+			continue;
+		}
+		const idVec3 position = item.GetPhysics( )->GetOrigin( );
+		const float	 distance = ( position - origin ).LengthSqr( );
+		if ( distance > best || ( nearest && distance == best && item.entityNumber >= nearest->entityNumber ) ||
+			 !gameLocal.pvs.InCurrentPVS( pvs, position ) ) {
+			continue;
+		}
+		idVec3 floor = position;
+		item.GetFloorPos( 64.0f, floor );
+		const int  area = aas ? PointReachableAreaNum( floor ) : 0;
+		aasPath_t  path;
+		const bool routed = ownArea && area && PathToGoal( path, ownArea, origin, area, floor );
+		if ( !routed && !DirectNavGoalDestination( item, floor ) ) {
+			continue;
+		}
+		best		= distance;
+		nearest		= &item;
+		direct		= !routed;
+		destination = floor;
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	if ( !nearest ) {
+		return false;
+	}
+	const float range	 = nearest->GetPhysics( )->GetBounds( )[ 1 ].x * 0.75f;
+	const bool	accepted = direct ? StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, nearest, NULL, range )
+								  : MoveToEntity( nearest, range );
+	if ( !accepted || !move.fl.moving ) {
+		return false;
+	}
+	spawnArgs.SetInt( "weaponPickupGoal", gameLocal.GetSpawnId( nearest ) );
+	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::TRANSITION ) );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "NPC_SEEK_WEAPON actor=%s item=%s distance=%.1f direct=%d\n", GetName( ), nearest->GetName( ),
+						  idMath::Sqrt( best ), direct );
+	}
+	return true;
+}
+
 void jkxNPC::TouchDroppedWeapons( ) {
 	idClipModel *contacts[ MAX_GENTITIES ];
 	const int count = gameLocal.ClipModelsTouchingBounds( this, physicsObj.GetAbsBounds( ), CONTENTS_TRIGGER, contacts,
@@ -2118,9 +2207,7 @@ void jkxNPC::TouchDroppedWeapons( ) {
 		}
 		idItem	 &item		= *static_cast<idItem *>( entity );
 		const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
-		if ( droppedAt < 0 || gameLocal.time - droppedAt < 3000 || !item.CanPickUp( ) ||
-			 jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) ) != jk2::weapon_t::WP_BLASTER ||
-			 !physicsObj.ClipContents( contacts[ i ] ) || !EquipBlaster( ) ) {
+		if ( !IsRecoverableRifle( item ) || !physicsObj.ClipContents( contacts[ i ] ) || !EquipBlaster( ) ) {
 			continue;
 		}
 		spawnArgs.SetBool( "e11_drop", true );

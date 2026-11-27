@@ -15,6 +15,8 @@ public:
 
 
 protected:
+	stateResult_t State_DefaultCombat( const stateParms_t &parms );
+	bool UpdateWeaponGoal( );
 	virtual void ThinkNPC( );
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
