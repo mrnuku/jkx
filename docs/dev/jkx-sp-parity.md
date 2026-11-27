@@ -2899,3 +2899,24 @@ JKX generates stormtrooper, default_imperial and base_security_officer as idAI w
 SDK idAI::State_CombatRanged handles engagement. Authored cover or script-enemy orders can enter UpdateCombatPoint; the native path can reserve markers, reject an occupied point, and reject dangerous approaches to a saber. RangedChaseEnabled consults the JK2 world title and no_enemy_chase. These pieces give a single soldier meaningful cover, pursuit and firing behavior. They do not establish the retail ST_Commander group orders, covering fire and flank coordination, graded investigation, surrender or equipment-specific dispatch. An idAI performing a similar visible action is not evidence for the retail decision that selects it.
 
 Retail reference values: StormTrooper has 30 HP and crewman rank; STOfficer and STCommander each have 60 HP and ensign rank. Imperial, ImpOfficer and ImpCommander have 20/40/80 HP and lt/ltcomm/commander ranks, with reactions, aim, aggression and evasion each at 2/3/4 respectively. Inspect the effective placed spawnargs before equating these values with a JKX officer. The converter's attack accuracy key and the retail aim rating are different fields.
+
+### Default NPC behavior dispatch
+
+Outcast's single-player `NPC_BehaviorSet_Default` in `codeJK2/game/NPC.cpp` dispatches the following twelve states. The table identifies the behavior exercised by the staged JKX checks. The switches belong to `tools/tests/kejim_npc_runtime.py`. Earlier measurements and source references for each check are under JKX-05 in the roadmap.
+
+| Retail state | Behavior exercised | Kejim Post check |
+| --- | --- | --- |
+| BS_DEFAULT | Switch from following to infantry combat, share a combat point, obey scripted hold and alarm orders | Controlled combat-point tests and `--exterior-alarm-generator` |
+| BS_FOLLOW_LEADER | Approach, back away, acquire an opponent, resume after waiting, distinguish leg attacks from torso fire | `--escort`, `--escort-backup`, `--escort-attack`, `--escort-sight`, `--follow-target` |
+| BS_ADVANCE_FIGHT | Use the capture target, complete the stationary order, recognize an enemy while holding fire | `--capture-goal`, `--advance-fight`, `--advance-hold-fire` |
+| BS_SLEEP | Hear an alert and activate the authored wake callback | `--sleep-order` |
+| BS_JUMP | Jump to level and raised goals, restore midair, handle interruption | `--jump-order raised` |
+| BS_REMOVE | Remain in the player's visibility set, then activate the third target and disappear | `--remove-order` |
+| BS_SEARCH | Travel waypoint links, pause and resume after loading, react to contact | `--waypoint-order search`, `--search-reload travel`, `--search-reload pause` |
+| BS_NOCLIP | Reach a scripted goal through a floor, then return to grounded movement | `--noclip-order` |
+| BS_WANDER | Select and follow waypoint links, including guard pauses | `--waypoint-order wander` |
+| BS_FLEE | Escape along a safe branch and reverse course when branches lead into danger | `--flee-order` |
+| BS_WAIT | Stay put after the leader moves, resume on a new order | `--escort` |
+| BS_CINEMATIC | Honor authored movement, facing and fire | `--cinematic-order` |
+
+The generator route positions Kyle between encounters and leaves Jan under mission control. It establishes script handoffs. Allied cover selection was observed in a controlled Kejim encounter. The Pit ledge check exercises Luke's use of shared follower behavior. These checks establish specific decisions and outcomes. They do not measure every branch or reproduce every movement frame in OpenJK2.
