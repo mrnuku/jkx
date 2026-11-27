@@ -1192,7 +1192,7 @@ void jkxJedi::RecordPlayerOpponent( idEntity *attacker, idActor &victim, const c
 }
 
 bool jkxJedi::FindFollowerEnemy( ) {
-	idActor	  *opponent	  = NearestVisibleEnemy( );
+	idActor	  *opponent	  = static_cast<idActor *>( NearestVisibleEnemy( true ) );
 	bool	   fromAlert  = false;
 	if ( !opponent && !spawnArgs.GetBool( "ignore_alerts" ) ) {
 		const jk2::alertEvent_t *event = jk2::CheckAlertEvents( *this );
@@ -1200,7 +1200,7 @@ bool jkxJedi::FindFollowerEnemy( ) {
 			spawnArgs.SetInt( "lastAlertID", event->id );
 			idEntityPtr<idEntity> source;
 			source.SetSpawnId( event->ownerSpawnId );
-			opponent  = HostileActor( source.GetEntity( ) );
+			opponent  = static_cast<idActor *>( HostileEnemy( source.GetEntity( ), true ) );
 			fromAlert = opponent != NULL;
 			if ( fromAlert && DebugActions( ) ) {
 				gameLocal.Printf( "JEDI_FOLLOW_ALERT actor=%s id=%d sense=%s radius=%.1f position=%s\n", GetName( ),
@@ -1211,7 +1211,7 @@ bool jkxJedi::FindFollowerEnemy( ) {
 	}
 	const bool fromLeader = opponent == NULL;
 	if ( fromLeader ) {
-		opponent = LeaderOpponent( );
+		opponent = static_cast<idActor *>( LeaderOpponent( true ) );
 	}
 	if ( !opponent || !SetEnemy( opponent ) ) {
 		return false;
@@ -1253,7 +1253,7 @@ void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
 		 ( opponent.health > 0 && busy ) ) {
 		return;
 	}
-	idActor *nearest = NearestVisibleEnemy( );
+	idActor *nearest = static_cast<idActor *>( NearestVisibleEnemy( true ) );
 	if ( nearest && nearest != &opponent && SetEnemy( nearest ) ) {
 		spawnArgs.SetInt( "lastEnemy", gameLocal.GetSpawnId( &opponent ) );
 	}
