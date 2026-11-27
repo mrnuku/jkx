@@ -605,6 +605,13 @@ void jkxNPC::UpdateWaypointOrder( ) {
 		}
 		if ( distance.LengthSqr( ) >= ( search ? 1024.0f : 64.0f ) ) {
 			if ( !move.fl.moving ) {
+				// A sleep callback can start this order before the native combat state initializes locomotion.
+				if ( legsAnim.GetStateThread( ).IsIdle( ) ) {
+					SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+				}
+				if ( torsoAnim.GetStateThread( ).IsIdle( ) ) {
+					SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+				}
 				MoveTo( position, search ? 16.0f : 1.0f );
 			}
 			return;
