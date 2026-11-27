@@ -56,7 +56,7 @@ bool jkxGroundDroid::UpdateRunStatus( ) {
 	return jkxNPC::UpdateRunStatus( );
 }
 
-void jkxGroundDroid::ThinkNPC( ) {
+void jkxGroundDroid::Think( ) {
 	if ( spawnArgs.FindKey( "shockedUntil" ) ) {
 		const int		  remaining = spawnArgs.GetInt( "shockedUntil" ) - gameLocal.time;
 		const idMaterial *overlay	= NULL;
@@ -76,6 +76,51 @@ void jkxGroundDroid::ThinkNPC( ) {
 			UpdateVisuals( );
 		}
 	}
+	if ( health > 0 && spawnArgs.FindKey( "remoteForward" ) ) {
+		const float forward = spawnArgs.GetFloat( "remoteForward" );
+		const bool	running = spawnArgs.GetBool( "remoteRunning" );
+		const float speed	= spawnArgs.GetFloat( running ? "script_run_speed" : "script_walk_speed" );
+		const char *clip =
+			forward < 0.0f ? "LEGS_WALKBACK1" : ( forward == 0.0f ? "idle" : ( running ? "run" : "walk" ) );
+		const int animation = animator.GetAnim( clip );
+		if ( animation && animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != animation ) {
+			animator.CycleAnim( ANIMCHANNEL_LEGS, animation, gameLocal.time, 100 );
+		}
+		physicsObj.SetDelta( viewAxis[ 0 ] * ( forward * speed * MS2SEC( gameLocal.msec ) ) );
+		idAnimatedEntity::Think( );
+		TouchTriggers( );
+		move.lastMoveTime = gameLocal.time;
+		if ( gameLocal.time >= spawnArgs.GetInt( "remoteNoiseCheck" ) ) {
+			spawnArgs.SetInt( "remoteNoiseCheck", gameLocal.time + 50 );
+			if ( gameLocal.time >= spawnArgs.GetInt( "patrolNoise" ) && !gameLocal.random.RandomInt( 21 ) ) {
+				StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL );
+				spawnArgs.SetInt( "patrolNoise", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
+			}
+		}
+		return;
+	}
+	jkxNPC::Think( );
+}
+
+void jkxGroundDroid::SetRemoteCommand( float yaw, float forward, bool run ) {
+	renderEntity.suppressSurfaceInViewID = entityNumber + 1;
+	move.current_yaw					 = yaw;
+	viewAxis							 = idAngles( 0.0f, yaw, 0.0f ).ToMat3( );
+	spawnArgs.SetFloat( "remoteForward", forward );
+	spawnArgs.SetBool( "remoteRunning", run );
+	UpdateVisuals( );
+}
+
+void jkxGroundDroid::ClearRemoteCommand( ) {
+	renderEntity.suppressSurfaceInViewID = 0;
+	UpdateVisuals( );
+	spawnArgs.Delete( "remoteForward" );
+	spawnArgs.Delete( "remoteRunning" );
+	spawnArgs.Delete( "remoteNoiseCheck" );
+	physicsObj.SetDelta( vec3_origin );
+}
+
+void jkxGroundDroid::ThinkNPC( ) {
 	// Droid_Run supplies forwardmove=64 even when UpdateGoal finds no destination.
 	// Use a direct SDK move so idle legs enter locomotion and collision still owns the step.
 	const bool forward = UsesDroidBehavior( ) && !spawnArgs.GetBool( "look_for_enemies", "1" ) && !aifl.scripted &&

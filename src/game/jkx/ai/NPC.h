@@ -19,7 +19,7 @@ public:
 	CLASS_PROTOTYPE( jkxNPC );
 	CLASS_STATES_PROTOTYPE( jkxNPC );
 	void Spawn( );
-	void Think( ) final;
+	void Think( ) override;
 
 
 protected:
