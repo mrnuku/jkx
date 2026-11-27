@@ -2148,13 +2148,14 @@ bool jk2::TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, c
 	return false;
 }
 
-static jk2::weapon_t RecoverableFirearm( const idItem &item ) {
+static jk2::weapon_t RecoverableWeapon( const idItem &item ) {
 	const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
 	if ( droppedAt < 0 || gameLocal.time - droppedAt < 3000 || !item.CanPickUp( ) ) {
 		return jk2::weapon_t::WP_NONE;
 	}
 	const jk2::weapon_t weapon = jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) );
-	if ( weapon < jk2::weapon_t::WP_BRYAR_PISTOL || weapon > jk2::weapon_t::WP_ROCKET_LAUNCHER ) {
+	if ( weapon != jk2::weapon_t::WP_STUN_BATON &&
+		 ( weapon < jk2::weapon_t::WP_BRYAR_PISTOL || weapon > jk2::weapon_t::WP_ROCKET_LAUNCHER ) ) {
 		return jk2::weapon_t::WP_NONE;
 	}
 	return weapon;
@@ -2166,7 +2167,7 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 		idEntityPtr<idItem> item;
 		item.SetSpawnId( pending );
 		if ( item.GetEntity( ) && move.goalEntity == item.GetEntity( ) && move.fl.moving &&
-			 RecoverableFirearm( *item.GetEntity( ) ) != jk2::weapon_t::WP_NONE && CanRecoverWeapon( ) ) {
+			 RecoverableWeapon( *item.GetEntity( ) ) != jk2::weapon_t::WP_NONE && CanRecoverWeapon( ) ) {
 			return true;
 		}
 		if ( move.goalEntity.GetSpawnId( ) == pending ) {
@@ -2193,7 +2194,7 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 			continue;
 		}
 		idItem &item = *static_cast<idItem *>( candidate );
-		if ( RecoverableFirearm( item ) == jk2::weapon_t::WP_NONE ) {
+		if ( RecoverableWeapon( item ) == jk2::weapon_t::WP_NONE ) {
 			continue;
 		}
 		const idVec3 position = item.GetPhysics( )->GetOrigin( );
@@ -2252,7 +2253,7 @@ void jkxNPC::TouchDroppedWeapons( ) {
 		}
 		idItem	 &item		= *static_cast<idItem *>( entity );
 		const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
-		const jk2::weapon_t weapon	  = RecoverableFirearm( item );
+		const jk2::weapon_t weapon	  = RecoverableWeapon( item );
 		if ( weapon == jk2::weapon_t::WP_NONE || !physicsObj.ClipContents( contacts[ i ] ) ) {
 			continue;
 		}

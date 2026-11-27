@@ -183,7 +183,7 @@ def main() -> None:
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
-    parser.add_argument("--recover-weapon", nargs="?", const="e11", choices=("e11", "repeater", "bowcaster", "demp2", "disruptor", "flechette", "rocket"),
+    parser.add_argument("--recover-weapon", nargs="?", const="e11", choices=("e11", "repeater", "bowcaster", "demp2", "disruptor", "flechette", "rocket", "baton"),
                         help="check a disarmed guard equipping and firing a dropped weapon")
     parser.add_argument("--weapon-reload", action="store_true", help="save and restore an NPC while approaching a dropped rifle")
     parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan"),
@@ -401,7 +401,7 @@ def main() -> None:
             "echo WEAPON_CONTINUE", *["waitMsec 700; testMission receiver" for _ in range(16)],
         ]
     if args.recover_weapon:
-        pickup = (f"item_{args.recover_weapon}" if args.recover_weapon in ("e11", "demp2")
+        pickup = (f"item_{args.recover_weapon}" if args.recover_weapon in ("e11", "demp2", "baton")
                   else f"weapon_{args.recover_weapon}_pickup")
         label = "kejim-recover-weapon"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -417,6 +417,10 @@ def main() -> None:
             """script 'sys.println("AGED_DROP " + $receiver.getFloatKey("weapon_none"))'""",
             """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""", "waitMsec 5500",
         ]
+        if args.recover_weapon == "baton":
+            release = commands.index("""script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""")
+            commands[release:release] = ["setviewpos 425 -1796 8 0", "god", "testMission player1"]
+            commands.append("testMission player1")
         if args.recover_weapon == "repeater":
             before_pickup = commands.index("""script '$receiver.setNamedEnemy("kyle")'""")
             commands.insert(before_pickup, """script 'sys.println("SET_ALT " + $receiver.jkxSetActor("SET_ALT_FIRE", 1))'""")
@@ -1101,7 +1105,12 @@ def main() -> None:
         if (len(pickups) != 1 or int(pickups[0][1]) < 3000 or
                 not re.search(r"^FRESH_DROP 1\b", log, re.M) or not re.search(r"^AGED_DROP 0\b", log, re.M)):
             raise RuntimeError(f"Failed rifle age, contact or equipment check: {pickups}")
-        if f"WEAPON_SHOT actor=receiver weapon=weapon_{args.recover_weapon} " not in log.partition("\nAGED_DROP")[2]:
+        if args.recover_weapon == "baton":
+            section = log.partition("\nAGED_DROP")[2]
+            health = re.findall(r"testMission: name=player1 health=(-?\d+)", section)
+            if "NPC_BATON_SWING actor=receiver hit=1" not in section or len(health) != 2 or int(health[1]) >= int(health[0]):
+                raise RuntimeError("No melee contact with the recovered baton")
+        elif f"WEAPON_SHOT actor=receiver weapon=weapon_{args.recover_weapon} " not in log.partition("\nAGED_DROP")[2]:
             raise RuntimeError(f"The guard did not fire his recovered {args.recover_weapon}")
         if args.recover_weapon == "repeater":
             before, cleared, after = log.partition("\nCLEAR_ALT 1")
@@ -1114,7 +1123,8 @@ def main() -> None:
         if args.recover_weapon != "e11" and not re.search(
                 rf"NPC_WEAPON_MOUNT actor=receiver attack={args.recover_weapon} model={args.recover_weapon}_world_model joint=rhang_tag_bone\b", log):
             raise RuntimeError("Recovered weapon did not bind to the actor's hand")
-        print(f"The disarmed guard picked up {pickups[0][0]} at {pickups[0][1]} ms and fired it.")
+        action = "struck Kyle" if args.recover_weapon == "baton" else "fired it"
+        print(f"The disarmed guard picked up {pickups[0][0]} at {pickups[0][1]} ms and {action}.")
         return
     if args.surrender:
         if not re.search(r"^OFF_WEAPON 0\b", log, re.M) or not re.search(r"^ON_WEAPON 1\b", log, re.M):

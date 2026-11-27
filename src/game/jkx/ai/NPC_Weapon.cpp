@@ -53,6 +53,9 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 		}
 		EnsureWeaponAttachment( attackName );
 		const bool	  hit		 = jkxWeaponFire::StrikeBaton( *this, GetEyePosition( ), viewAxis[ 0 ] );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "NPC_BATON_SWING actor=%s hit=%d\n", GetName( ), int( hit ) );
+		}
 		const idDict *definition = jkxWeaponFire::Definition( weapon );
 		if ( definition != NULL ) {
 			weaponPresentation.Fired( *this, *definition, false, GetEyePosition( ), viewAxis );
