@@ -27,8 +27,7 @@ idEntity *jkxMouseCamera::FindTarget( const char *name ) {
 	}
 	for ( idEntity *target = gameLocal.spawnedEntities.Next( ); target; target = target->spawnNode.Next( ) ) {
 		const bool mouseDroid = target->IsType( jkxMouseDroid::Type );
-		if ( target->health <= 0 || target->IsHidden( ) ||
-			 ( !mouseDroid && !target->IsType( jkxGroundDroid::Type ) ) ) {
+		if ( target->health <= 0 || target->IsHidden( ) || !target->IsType( jkxGroundDroid::Type ) ) {
 			continue;
 		}
 		if ( !idStr::Icmp( target->spawnArgs.GetString( "source_targetname" ), name ) ||
@@ -43,8 +42,6 @@ void jkxMouseCamera::ReleaseTarget( ) {
 	idEntity *target = mouse.GetEntity( );
 	if ( target && target->IsType( jkxGroundDroid::Type ) ) {
 		static_cast<jkxGroundDroid *>( target )->ClearRemoteCommand( );
-	} else if ( target ) {
-		static_cast<jkxMouseDroid *>( target )->ClearRemoteCommand( );
 	}
 }
 
@@ -73,14 +70,8 @@ void jkxMouseCamera::UpdateCommand( const usercmd_t &command ) {
 	mouseAngles.pitch = idMath::ClampFloat( -75.0f, 75.0f, mouseAngles.pitch );
 	mouseAngles.yaw	  = idMath::AngleNormalize180( mouseAngles.yaw );
 	idEntity *target  = mouse.GetEntity( );
-	if ( target->IsType( jkxGroundDroid::Type ) ) {
-		static_cast<jkxGroundDroid *>( target )->SetRemoteCommand(
-			mouseAngles.yaw, float( command.forwardmove ) / 127.0f, ( command.buttons & BUTTON_RUN ) != 0 );
-		return;
-	}
-	static_cast<jkxMouseDroid *>( mouse.GetEntity( ) )
-		->SetRemoteCommand( mouseAngles.yaw, float( command.forwardmove ) / 127.0f, float( command.rightmove ) / 127.0f,
-							( command.buttons & BUTTON_RUN ) != 0 );
+	static_cast<jkxGroundDroid *>( target )->SetRemoteCommand( mouseAngles.yaw, float( command.forwardmove ) / 127.0f,
+															   ( command.buttons & BUTTON_RUN ) != 0 );
 }
 
 void jkxMouseCamera::GetViewParms( renderView_t *view ) {

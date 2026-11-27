@@ -1011,7 +1011,6 @@ private:
 
 #include "jkx/entity/MovingBeamTarget.h"
 #include "jkx/entity/FixedBeam.h"
-#include "jkx/ai/MouseDroid.h"
 #include "jkx/ai/MouseSpawner.h"
 #include "jkx/weapon/TripMine.h"
 

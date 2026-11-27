@@ -15872,27 +15872,67 @@ static void ExportJK2SentrySounds( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 sentry sound export failed; incomplete owned outputs removed" );
 }
 
-static void ExportJK2BaseMouse( const char *base ) {
-	const idStr output = "def/base_mouse.def";
-	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
-		common->Warning( "jkxQ3Convert: Base mouse bundle output already exists" );
-		return;
-	}
-	idList<idStr> owned;
-	const char		 definition[]  = "entityDef mouse_droid\n{\n"
+static bool ExportMouseActor( assetSet_t &assets, idList<idStr> &owned ) {
+	const char		  definition[] = "entityDef mouse_droid\n{\n"
 									 "\"spawnclass\" \"jkxMouseDroid\"\n"
+									 "\"inherit\" \"mouse_actor\"\n"
 									 "\"model\" \"models/jk2/base_mouse.lwo\"\n"
 									 "\"mins\" \"-8 -8 0\"\n"
 									 "\"maxs\" \"8 8 16\"\n"
 									 "\"health\" \"10\"\n}\n";
+	idStr			  sounds	   = "mouse_chatter\n{\n";
+	const char *const cues[]	   = { "mousego1", "mousego2", "mousego3", "death1",
+									   "pain25",   "pain50",   "pain75",   "pain100" };
+	for ( int i = 0; i < int( sizeof( cues ) / sizeof( cues[ 0 ] ) ); ++i ) {
+		const idStr		 sample = va( "sound/jk2/mouse_%s.wav", cues[ i ] );
+		const idStr		 path	= va( "sound/chars/mouse/misc/%s.mp3", cues[ i ] );
+		assetReference_t reference;
+		if ( !ResolveIcarusSound( assets, path, reference ) || !ExportResolvedSound( assets, reference, sample ) ) {
+			return false;
+		}
+		owned.Append( sample );
+		if ( i == 3 ) {
+			sounds += "}\n";
+		}
+		if ( i < 3 ) {
+			sounds += sample + "\n";
+		} else {
+			sounds += va( "mouse_%s\n{\n%s\n}\n", cues[ i ], sample.c_str( ) );
+		}
+	}
+	const idStr soundDecl = "sound/mouse_actor.sndshd";
+	if ( !PublishGeneratedFile( soundDecl, sounds.c_str( ), sounds.Length( ) ) ) {
+		return false;
+	}
+	owned.Append( soundDecl );
+	return PublishGeneratedFile( "def/base_mouse.def", definition, sizeof( definition ) - 1 );
+}
+
+static void ExportJK2BaseMouse( const char *base, bool actorOnly ) {
+	const idStr output = "def/base_mouse.def";
+	if ( !actorOnly && fileSystem->ReadFile( output, NULL ) >= 0 ) {
+		common->Warning( "jkxQ3Convert: Base mouse bundle output already exists" );
+		return;
+	}
+	idList<idStr>	 owned;
 	const idStr		 motor		   = "sound/jk2/mouse_motor.wav";
 	const idStr		 soundDecl	   = "sound/mouse_motor.sndshd";
 	const char		 declaration[] = "mouse_motor\n{\nlooping\n"
 									 "sound/jk2/mouse_motor.wav\n}\n";
 	assetSet_t		 assets;
 	assetReference_t reference;
-	if ( !OpenSources( base, assets ) ||
-		 !ResolveIcarusSound( assets, "sound/chars/mouse/misc/mouse_lp.wav", reference ) ||
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	if ( actorOnly ) {
+		if ( ExportMouseActor( assets, owned ) ) {
+			common->Printf( "jkxQ3Convert: exported JK2 mouse actor data\n" );
+		} else {
+			common->Warning( "jkxQ3Convert: mouse actor export failed" );
+		}
+		return;
+	}
+	if ( !ResolveIcarusSound( assets, "sound/chars/mouse/misc/mouse_lp.wav", reference ) ||
 		 fileSystem->ReadFile( motor, NULL ) >= 0 || fileSystem->ReadFile( soundDecl, NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: mouse motor source missing or outputs already exist" );
 		return;
@@ -15905,7 +15945,7 @@ static void ExportJK2BaseMouse( const char *base ) {
 	if ( success ) {
 		owned.Append( soundDecl );
 		success = ExportStaticMd3( base, "models/players/mouse/lower.md3", "base_mouse", &owned ) &&
-				  PublishGeneratedFile( output, definition, sizeof( definition ) - 1 );
+				  ExportMouseActor( assets, owned );
 	}
 	if ( success ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 Base mouse bundle\n" );
@@ -21280,8 +21320,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2SentryModel( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-mouse" ) == 0 ) {
-		ExportJK2BaseMouse( args.Argv( 2 ) );
+	if ( ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && !idStr::Cmp( args.Argv( 3 ), "--actor-only" ) ) ) &&
+		 !idStr::Icmp( args.Argv( 1 ), "jk2-base-mouse" ) ) {
+		ExportJK2BaseMouse( args.Argv( 2 ), args.Argc( ) == 4 );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-core-beam" ) == 0 ) {
@@ -21780,7 +21821,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-saber-styles <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-default-imperial <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-post-booth\n" );
-		common->Printf( "jkxQ3Convert jk2-base-mouse <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-base-mouse <retail base directory> [--actor-only]\n" );
 		common->Printf( "jkxQ3Convert jk2-base-crystal <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-generator <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-bridge-crate <retail base directory>\n" );
