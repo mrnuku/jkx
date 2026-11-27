@@ -210,6 +210,22 @@ def verify_generator(log: str, after_alarm: bool) -> None:
     print(f"All six actors spawned on crossing. {len(first_orders)} received orders and {len(shots)} fired.")
 
 
+def flash_angle(weapon, basis, bolt):
+    # LOD 0 *flash tag, negative Y as in CG_Player, rotated +90 about Z by the GLM exporter.
+    # Measured from blaster_r/blaster_w, heavy_repeater/heavy_repeater_w, briar_pistol/briar_pistol_w.
+    flash_axes = {"e11": (0.999961, -0.002590, -0.008429),
+                  "repeater": (0.985172, -0.002004, 0.171560),
+                  "bryar": (0.986387, 0.000440, 0.164437)}
+    flash = flash_axes[weapon]
+    matrix = list(map(float, basis.split()))
+    direction = list(map(float, bolt.split()))
+    world = [sum(flash[row] * matrix[row * 3 + col] for row in range(3)) for col in range(3)]
+    if abs(math.hypot(*world) - 1) > 0.001 or abs(math.hypot(*direction) - 1) > 0.001:
+        raise RuntimeError(f"Invalid rendered {weapon} muzzle or bolt direction")
+    dot = sum(a * b for a, b in zip(world, direction))
+    return math.degrees(math.acos(max(-1, min(1, dot))))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -230,6 +246,7 @@ def main() -> None:
     parser.add_argument("--escort-backup", action="store_true", help="check Jan backing away from a stationary nearby leader")
     parser.add_argument("--escort-sight", action="store_true", help="check follow spacing when a friendly blocks the muzzle lane")
     parser.add_argument("--escort-shot", action="store_true", help="check an armed follower's fire with the target's head covered")
+    parser.add_argument("--escort-moving-shot", action="store_true", help="measure the rifle direction while Jan follows Kyle and fires")
     parser.add_argument("--escort-fov", action="store_true", help="check follower visibility when the opponent changes elevation")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
@@ -870,17 +887,21 @@ def main() -> None:
                     "echo RAISE_TARGET", 'script "$defender.setOrigin(\'476 -1796 56\')"',
                     "waitMsec 3000", "testMission defender", "echo LOWER_TARGET", """script '$platform.remove()'""",
                     'script "$defender.setOrigin(\'476 -1796 -62\')"', "waitMsec 3000", "testMission defender"]
-    if args.escort_shot:
-        label = "kejim-escort-shot"
+    if args.escort_shot or args.escort_moving_shot:
+        label = "kejim-escort-moving-shot" if args.escort_moving_shot else "kejim-escort-shot"
         config = profile / "jkx/configs" / (label + ".cfg")
+        leader_pose = "395 -1760 8 0" if args.escort_moving_shot else "226 -1723 8 0"
         commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
-                    "setviewpos 226 -1723 8 0", "ai_debugActions shooter",
+                    f"setviewpos {leader_pose}", "ai_debugActions shooter",
                     'spawn jan name shooter origin "230 -1796 -62" angle 0 model jan_armed_model def_attach_e11 jan_e11_held '
                     'action_rangedAttack 1 action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 '
                     'def_attack_e11 projectile_e11_guard onlyTarget defender',
                     'spawn stormtrooper name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 5000',
-                    "waitMsec 600", """script '$shooter.setNamedEnemy("defender")'""",
-                    "echo OPEN_LANE", "waitMsec 4000",
+                    "waitMsec 600", """script '$shooter.setNamedEnemy("defender")'"""]
+    if args.escort_moving_shot:
+        commands.extend(["waitMsec 5000", "testMission shooter"])
+    if args.escort_shot:
+        commands += ["echo OPEN_LANE", "waitMsec 4000",
                     'spawn func_static name panel origin "430 -1796 -64" solid 1 mins "-4 -70 40" maxs "4 70 100"',
                     "waitMsec 1600", "echo HEAD_COVERED", "waitMsec 4000", "testMission defender",
                     'spawn func_static name lower origin "430 -1796 -64" solid 1 mins "-4 -70 0" maxs "4 70 40"',
@@ -1458,6 +1479,17 @@ void startRaisedJump() {
             raise RuntimeError(f"Friendly alert memory: {observed}")
         print(f"Jan stored friendly alert {follower[1]} only under follow-leader behavior.")
         return
+    if args.escort_moving_shot:
+        moving = []
+        for tick, basis, bolt, speed in re.findall(
+                r"FOLLOW_MODEL t=(\d+) actor=shooter weapon=e11 basis=\(([^)]+)\) bolt=\(([^)]+)\) speed=([\d.]+)", log):
+            if float(speed) > 1:
+                angle = flash_angle("e11", basis, bolt)
+                moving.append((int(tick), float(speed), round(angle, 2)))
+        if not moving:
+            raise RuntimeError("No moving follower E-11 release in the Kejim trace")
+        print(f"Moving releases (game ms, horizontal units/s, muzzle-to-bolt degrees): {moving}")
+        return
     if args.escort_shot:
         _, _, phases = log.partition("\nOPEN_LANE")
         clear, _, phases = phases.partition("\nHEAD_COVERED")
@@ -1554,21 +1586,10 @@ void startRaisedJump() {
             raise RuntimeError(f"Missing scoped disruptor releases on or between decision ticks: {sniper_samples}")
         print(f"Scoped disruptor matched the previous view on {len(sniper_samples)} releases, "
               f"including {sum(sniper_samples)} on a decision tick (yaw change {turn_at_release:.2f} degrees).")
-        # LOD 0 *flash tag, negative Y as in CG_Player, rotated +90 about Z by the GLM exporter.
-        # Measured from blaster_r/blaster_w, heavy_repeater/heavy_repeater_w, briar_pistol/briar_pistol_w.
-        flash_axes = {"e11": (0.999961, -0.002590, -0.008429),
-                      "repeater": (0.985172, -0.002004, 0.171560),
-                      "bryar": (0.986387, 0.000440, 0.164437)}
-        for weapon, flash in flash_axes.items():
+        for weapon in ("e11", "repeater", "bryar"):
             errors = []
             for basis, bolt in re.findall(rf"FOLLOW_MODEL .*?actor=shooter weapon={weapon} basis=\(([^)]+)\) bolt=\(([^)]+)\)", log):
-                matrix = list(map(float, basis.split()))
-                direction = list(map(float, bolt.split()))
-                world = [sum(flash[row] * matrix[row * 3 + col] for row in range(3)) for col in range(3)]
-                if abs(math.hypot(*world) - 1) > 0.001 or abs(math.hypot(*direction) - 1) > 0.001:
-                    raise RuntimeError(f"Invalid rendered {weapon} muzzle or bolt direction")
-                dot = sum(a * b for a, b in zip(world, direction))
-                errors.append(math.degrees(math.acos(max(-1, min(1, dot)))))
+                errors.append(flash_angle(weapon, basis, bolt))
             if not errors:
                 raise RuntimeError(f"No rendered {weapon} attachment at follower release")
             print(f"{weapon} rendered flash-to-bolt angle: median {statistics.median(errors):.2f}, "
