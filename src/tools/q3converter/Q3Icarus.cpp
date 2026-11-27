@@ -265,11 +265,11 @@ static bool IsInsertedActorRestore( const icarusView_t &script, const scriptBloc
 		}
 		const char *name = field.Text( );
 		if ( !AsciiEqual( name, "set_behavior_state" ) && !AsciiEqual( name, "set_chase_enemies" ) &&
-			 !AsciiEqual( name, "set_look_for_enemies" ) && !AsciiEqual( name, "set_ignorealerts" ) &&
-			 !AsciiEqual( name, "set_walking" ) && !AsciiEqual( name, "set_running" ) &&
-			 !AsciiEqual( name, "set_ignoreenemies" ) && !AsciiEqual( name, "set_dyaw" ) &&
-			 !AsciiEqual( name, "set_dpitch" ) && !AsciiEqual( name, "set_no_groups" ) &&
-			 !AsciiEqual( name, "set_dontshoot" ) ) {
+			 !AsciiEqual( name, "set_no_response" ) && !AsciiEqual( name, "set_look_for_enemies" ) &&
+			 !AsciiEqual( name, "set_ignorealerts" ) && !AsciiEqual( name, "set_walking" ) &&
+			 !AsciiEqual( name, "set_running" ) && !AsciiEqual( name, "set_ignoreenemies" ) &&
+			 !AsciiEqual( name, "set_dyaw" ) && !AsciiEqual( name, "set_dpitch" ) &&
+			 !AsciiEqual( name, "set_no_groups" ) && !AsciiEqual( name, "set_dontshoot" ) ) {
 			return false;
 		}
 		offset = instruction.nextOffset;
@@ -296,6 +296,7 @@ static bool IsInsertedAlarmNavigation( const icarusView_t &script, const scriptB
 	const step_t steps[] = { { ID_SET, "set_behavior_state" },
 							 { ID_SET, "set_walking" },
 							 { ID_SET, "set_running" },
+							 { ID_SET, "set_no_response" },
 							 { ID_SET, "set_look_for_enemies" },
 							 { ID_SET, "set_chase_enemies" },
 							 { ID_TASK, NULL },
@@ -1124,18 +1125,19 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			}
 		} else {
 			if ( !AsciiEqual( field, "set_running" ) && !AsciiEqual( field, "set_walking" ) &&
-				 !AsciiEqual( field, "set_look_for_enemies" ) && !AsciiEqual( field, "set_chase_enemies" ) &&
-				 !AsciiEqual( field, "set_dontfire" ) && !AsciiEqual( field, "set_dontshoot" ) &&
-				 !AsciiEqual( field, "set_ignoreenemies" ) && !AsciiEqual( field, "set_ignorealerts" ) &&
-				 !AsciiEqual( field, "set_no_combat_talk" ) && !AsciiEqual( field, "set_no_mindtrick" ) &&
-				 !AsciiEqual( field, "set_no_force" ) && !AsciiEqual( field, "set_morelight" ) &&
-				 !AsciiEqual( field, "set_crouched" ) && !AsciiEqual( field, "set_fire_weapon" ) &&
-				 !AsciiEqual( field, "set_forced_march" ) && !AsciiEqual( field, "set_face_movedir" ) &&
-				 !AsciiEqual( field, "set_dont_flee" ) && !AsciiEqual( field, "set_ignorepain" ) &&
-				 !AsciiEqual( field, "set_invincible" ) && !AsciiEqual( field, "set_player_locked" ) &&
-				 !AsciiEqual( field, "set_alt_fire" ) && !AsciiEqual( field, "set_player_usable" ) &&
-				 !AsciiEqual( field, "set_locked_enemy" ) && !AsciiEqual( field, "set_no_groups" ) &&
-				 !AsciiEqual( field, "set_notarget" ) && !AsciiEqual( field, "set_use_cp_nearest" ) ) {
+				 !AsciiEqual( field, "set_no_response" ) && !AsciiEqual( field, "set_look_for_enemies" ) &&
+				 !AsciiEqual( field, "set_chase_enemies" ) && !AsciiEqual( field, "set_dontfire" ) &&
+				 !AsciiEqual( field, "set_dontshoot" ) && !AsciiEqual( field, "set_ignoreenemies" ) &&
+				 !AsciiEqual( field, "set_ignorealerts" ) && !AsciiEqual( field, "set_no_combat_talk" ) &&
+				 !AsciiEqual( field, "set_no_mindtrick" ) && !AsciiEqual( field, "set_no_force" ) &&
+				 !AsciiEqual( field, "set_morelight" ) && !AsciiEqual( field, "set_crouched" ) &&
+				 !AsciiEqual( field, "set_fire_weapon" ) && !AsciiEqual( field, "set_forced_march" ) &&
+				 !AsciiEqual( field, "set_face_movedir" ) && !AsciiEqual( field, "set_dont_flee" ) &&
+				 !AsciiEqual( field, "set_ignorepain" ) && !AsciiEqual( field, "set_invincible" ) &&
+				 !AsciiEqual( field, "set_player_locked" ) && !AsciiEqual( field, "set_alt_fire" ) &&
+				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
+				 !AsciiEqual( field, "set_no_groups" ) && !AsciiEqual( field, "set_notarget" ) &&
+				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {
 				return false;
 			}
 			const bool fleeDefault = AsciiEqual( field, "set_dont_flee" ) && AsciiEqual( text, "default" );
