@@ -1452,6 +1452,10 @@ void startRaisedJump() {
                    for burst in bursts):
             raise RuntimeError(f"No four-release E-11 burst at retail decision cadence: {bursts}")
         print(f"Open-lane E-11 releases by burst (game ms): {bursts}")
+        recovery = [later[0] - earlier[-1] for earlier, later in zip(bursts, bursts[1:])
+                    if len(earlier) == len(later) == 4]
+        if not recovery or any(abs(interval - 1000) > 16 for interval in recovery):
+            raise RuntimeError(f"Medium follower E-11 burst recovery in the open lane (ms): {recovery}")
         aim = None
         previous = None
         samples = 0
