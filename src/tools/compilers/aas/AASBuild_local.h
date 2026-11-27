@@ -87,6 +87,7 @@ public:
 	void					Shutdown( void );
 
 private:
+	idAASSettings			mapBuildSettings;
 	const idAASSettings *	aasSettings;
 	idAASFileLocal *		file;
 	aasProcNode_t *			procNodes;
