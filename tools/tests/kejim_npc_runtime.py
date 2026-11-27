@@ -1219,7 +1219,9 @@ def main() -> None:
         config = profile / "jkx/configs" / (label + ".cfg")
         actor = "q3_combat_actor_spawner_200_actor"
         commands = ["g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 15000",
-                    "setviewpos 2700 -1190 -556 21 27 0", "trigger q3_combat_actor_spawner_200",
+                    "setviewpos 2700 -1190 -556 21 27 0",
+                    """script '$q3_combat_actor_spawner_200.setKey("fleescript", "fleeGonk")'""",
+                    "trigger q3_combat_actor_spawner_200",
                     "waitMsec 250", "testMission call installGonkCallbacks script/test_gonk.script",
                     "wait 2", f"""script '${actor}.activate($player1)'""", "waitMsec 100",
                     f"damage {actor} 1", "waitMsec 100", f"testMission {actor}",
@@ -1239,7 +1241,12 @@ def main() -> None:
                     f"openq4_testInput 100 impulse 58 aimEye {actor}", "waitMsec 150",
                     "echo TRICK_ATTEMPT", f"listSpawnArgs {actor}",
                     f"openq4_testInput 300 forcelightning aimEye {actor}", "waitMsec 450",
-                    "echo LIGHTNING_ATTEMPT", f"listSpawnArgs {actor}", "echo END_FORCE"]
+                    "echo LIGHTNING_ATTEMPT", f"listSpawnArgs {actor}", "echo END_FORCE",
+                    'spawn light name indicator source_targetname hurt_light origin "2750 -1120 -630" start_off 1',
+                    f"""script '${actor}.setKey("paintarget", "hurt_light")'""",
+                    f"""script '${actor}.setHealth(30)'""", f"damage {actor} 1",
+                    "waitMsec 100", "testMission indicator", f"""script '${actor}.setKey("fleescript", "")'""",
+                    f"damage {actor} 1", "waitMsec 100", "testMission indicator"]
     if args.gonk_control:
         label = "kejim-gonk-control"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1253,7 +1260,17 @@ def main() -> None:
                     "waitMsec 500", "testMission scout", "waitMsec 150", "openq4_testInput 600 back 127",
                     "waitMsec 500", "testMission scout", "waitMsec 150", "testMission scout", "testMission player1",
                     "openq4_testInput 100 jump", "waitMsec 650",
-                    "openq4_testInput 500 forward 127", "waitMsec 550", "testMission player1", "testMission scout"]
+                    "openq4_testInput 500 forward 127", "waitMsec 550", "testMission player1", "testMission scout",
+                    "remove scout", 'spawn mouse_droid name mouseprobe source_script_targetname mousedrive origin "2750 -1120 -640"',
+                    "waitMsec 200", """script '$player1.jkxSetViewEntity("mousedrive")'""", "waitMsec 100",
+                    "testMission mouseprobe", "openq4_testInput 500 forward 127", "waitMsec 550", "testMission mouseprobe",
+                    """script '$player1.jkxSetViewEntity("NULL")'""", "remove mouseprobe",
+                    "trigger q3_combat_actor_spawner_200", "waitMsec 300"]
+        patroller = "q3_combat_actor_spawner_200_actor"
+        commands += [f"""script '${patroller}.setKey("source_targetname", "patrolview")'""",
+                     """script '$player1.jkxSetViewEntity("patrolview")'""", "waitMsec 200",
+                     "testMission " + patroller, "waitMsec 1000", "testMission " + patroller,
+                     """script '$player1.jkxSetViewEntity("NULL")'""", "waitMsec 1000", "testMission " + patroller]
     if args.gonk_contact:
         label = "kejim-gonk-contact"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1287,6 +1304,7 @@ def main() -> None:
                 output.write("""
 void usedGonk(entity actor) { sys.println("GONK_CALLBACK use " + actor.getName()); }
 void hurtGonk(entity actor) { sys.println("GONK_CALLBACK pain " + actor.getName()); }
+void fleeGonk(entity actor) { sys.println("GONK_CALLBACK flee " + actor.getName()); }
 void installGonkCallbacks() {
     entity actor = sys.getEntity("q3_combat_actor_spawner_200_actor");
     actor.setKey("actor_use_function", "usedGonk");
@@ -1358,10 +1376,24 @@ void startRaisedJump() {
                 math.dist(*player[:2]) > 1 or math.dist(*player[1:]) < 6):
             raise RuntimeError(f"Incorrect remote movement: droid={positions}, player={player}")
         print("Gonk controlled positions:", positions, "Kyle:", player)
+        mouse = samples("mouseprobe")
+        patrol = samples(patroller)
+        goals = re.findall(r"testMissionAI: name=" + patroller + r" .*?goal=(\S+)", log)
+        if len(mouse) != 2 or math.dist(*mouse) < 5:
+            raise RuntimeError(f"Mouse camera regression: {mouse}")
+        if (len(patrol) != 3 or goals != ["q3_navgoal_131"] * 3 or
+                math.dist(*patrol[:2]) > 1 or math.dist(*patrol[1:]) < 5):
+            raise RuntimeError(f"Authored Gonk patrol failed to resume: {goals}, {patrol}")
+        print("Mouse travel:", math.dist(*mouse), "resumed Gonk patrol travel:", math.dist(*patrol[1:]))
         return
     if args.gonk_callbacks:
-        received = re.findall(r"GONK_CALLBACK (use|pain) " + actor + r"\b", log)
-        if received[:4] != ["use", "pain", "pain", "pain"] or received[4:] != ["pain"] * len(received[4:]):
+        received = re.findall(r"GONK_CALLBACK (use|pain|flee) " + actor + r"\b", log)
+        lights = [tuple(map(float, color.split())) for color in re.findall(
+            r"testMissionLight: name=indicator .*? color=\(([^)]+)\)", log)]
+        if len(lights) != 2 or min(lights[0]) <= 0 or max(lights[1]) != 0:
+            raise RuntimeError(f"Unexpected pain target state: {lights}")
+        if received[:4] != ["use", "pain", "pain", "pain"] or received[-2:] != ["flee", "pain"] or any(
+                event != "pain" for event in received[4:-2]):
             raise RuntimeError(f"Unexpected Gonk callbacks: {received}")
         active, expired = log.rsplit("SHOCK_ACTIVE", 1)[1].split("SHOCK_EXPIRED", 1)
         expired = expired.split("END_SHOCK", 1)[0]

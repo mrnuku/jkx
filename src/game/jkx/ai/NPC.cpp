@@ -1838,6 +1838,19 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 	}
 }
 
+void jkxNPC::ActivatePainBehavior( idEntity *attacker ) {
+	if ( !attacker || attacker == this ) {
+		return;
+	}
+	if ( health > spawnArgs.GetInt( "health" ) / 3 || !ActivateBehaviorSlot( "fleescript" ) ) {
+		idAI::ActivatePainBehavior( attacker );
+	}
+	const char *target = spawnArgs.GetString( "paintarget" );
+	if ( target[ 0 ] ) {
+		ActivateNamedTargets( target, GetName( ), attacker );
+	}
+}
+
 bool jkxNPC::ActivateBehaviorSlot( const char *key ) {
 	const char *name = spawnArgs.GetString( key );
 	if ( !*name ) {

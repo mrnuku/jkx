@@ -839,6 +839,7 @@ public:
 	void					GetPredictedAimDirOffset		( const idVec3& source, const idVec3& target, float projectileSpeed, const idVec3& targetVelocity, idVec3& offset ) const;
 
 	// damage
+	virtual void ActivatePainBehavior( idEntity *attacker );
 	virtual bool			Pain							( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	bool ReactToHit( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location,
 					 bool allowFlinch );
