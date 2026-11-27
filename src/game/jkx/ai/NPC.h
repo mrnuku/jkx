@@ -30,6 +30,16 @@ protected:
 	void UpdateFace( ) override;
 	bool IsHoldingPosition( ) const override;
 	bool GetWatchPoint( idVec3 &point ) override;
+	float FollowDistance( ) const override;
+	bool ShouldCloseOnLeader( float distance, float followDistance ) const override;
+	static idActor *PlayerOpponent( const idPlayer &player );
+	idActor *HostileActor( const idEntity *candidate ) const;
+	idActor *NearestVisibleEnemy( );
+	idActor *LeaderOpponent( ) const;
+	idActor *AlertOpponent( bool following );
+	bool FollowingLeader( ) const;
+	int FilterTactical( int availableTactical ) override;
+	bool CheckForEnemy( bool useFov, bool force ) override;
 	bool RangedChaseEnabled( ) const override;
 
 	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL, idVec3 *impact = NULL );

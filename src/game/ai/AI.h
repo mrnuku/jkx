@@ -648,6 +648,13 @@ protected:
 	bool ScriptedBegin( bool endWithIdle, bool allowDormant = false );
 	void ScriptedEnd( void );
 
+	virtual float FollowDistance( ) const {
+		return 0.0f;
+	}
+
+	virtual bool ShouldCloseOnLeader( float distance, float followDistance ) const {
+		return false;
+	}
 	virtual bool RangedChaseEnabled( ) const {
 		return false;
 	}
