@@ -13,6 +13,8 @@
 #include "Q3BespinShaping.h"
 #include "Q3TriangleTrace.h"
 #include "Q3SourceGrid.h"
+#include "Q3Waypoints.h"
+#include "../../idlib/hashing/MD4.h"
 #include "Q3SourceGridWrite.h"
 #include "Q3Icarus.h"
 #include "Q3Skeletal.h"
@@ -21495,6 +21497,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
+	const bool waypoints	   = idStr::Icmp( args.Argv( 1 ), "waypoints" ) == 0;
 	const bool sightGrid	   = idStr::Icmp( args.Argv( 1 ), "sight-grid" ) == 0;
 	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
@@ -21585,8 +21588,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		( !skipProvisionalRamps || emitSurfaces ) && ( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract || localAmbience ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
-		  ( fogInfo && argc == 4 ) || ( sightGrid && argc == 4 ) || ( gridInfo && argc == 6 ) ||
-		  ( gridWrite && argc == 5 ) || ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
+		  ( fogInfo && argc == 4 ) || ( sightGrid && argc == 4 ) || ( waypoints && argc == 5 ) ||
+		  ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) || ( layoutCheck && argc == 4 ) ||
+		  ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
 		  ( ( layoutRefresh || recipeRefresh || fixtureRefresh ) && argc == 6 ) ||
 		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) &&
 			( !( refreshStaticModels || refreshTriangles ) || refreshTrim ) ) ||
@@ -21734,6 +21738,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
 						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
+		common->Printf( "jkxQ3Convert waypoints <OS BSP path> <output stem> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert sight-grid <OS BSP path> <output stem>\n" );
 		common->Printf( "jkxQ3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
 		common->Printf( "jkxQ3Convert grid-sample <x> <y> <z> <nx> <ny> <nz> [neighbors]\n" );
@@ -21747,8 +21752,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			"Writes converted assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !lightsInfo && !fogInfo && !sightGrid && !gridInfo && !gridWrite && !layoutCheck && !recipeCheck &&
-		 !layoutRefresh && !recipeRefresh && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
+	if ( !lightsInfo && !fogInfo && !sightGrid && !waypoints && !gridInfo && !gridWrite && !layoutCheck &&
+		 !recipeCheck && !layoutRefresh && !recipeRefresh && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "jkxQ3Convert: output stem must be one portable filename segment" );
 		return;
 	}
@@ -21835,6 +21840,26 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( lightRefresh ) {
 		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim, refreshStaticModels,
 								 refreshTriangles ? args.Argv( refreshTriangleEnd - 1 ) : NULL );
+		return;
+	}
+	if ( waypoints ) {
+		const char *stem = args.Argv( 3 );
+		idStr		mapName;
+		idStr( args.Argv( 2 ) ).ExtractFileBase( mapName );
+		assetSet_t		 assets;
+		assetReference_t reference;
+		idList<byte>	 graph;
+		idFile_Memory	 compact;
+		if ( !idGameDirPolicy::IsPortableSegment( stem ) || !idGameDirPolicy::IsPortableSegment( mapName ) ||
+			 !OpenSources( args.Argv( 4 ), assets ) || !assets.Find( "maps/" + mapName + ".nav", reference ) ||
+			 !assets.Read( reference, graph, 64u * 1024u * 1024u ) ||
+			 !WriteWaypoints( graph.Ptr( ), graph.Num( ), MD4_BlockChecksum( bytes.Ptr( ), bytes.Num( ) ), compact ) ||
+			 !PublishGeneratedFile( outputNamespace.Map( stem ) + ".waypoints", compact.GetDataPtr( ),
+									compact.Length( ) ) ) {
+			common->Warning( "jkxQ3Convert: failed waypoint export for %s", stem );
+			return;
+		}
+		common->Printf( "jkxQ3Convert: wrote retail waypoint graph for %s\n", stem );
 		return;
 	}
 	if ( sightGrid ) {
@@ -22073,14 +22098,14 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	const char *command = args.Argv( 3 );
 	const bool	scene	= idStr::Cmp( command, "scene" ) == 0 || idStr::Cmp( command, "scene-captions" ) == 0;
-	if ( !scene && idStr::Cmp( command, "sight-grid" ) != 0 && idStr::Cmp( command, "model" ) != 0 &&
-		 idStr::Cmp( command, "collision" ) != 0 && idStr::Cmp( command, "material" ) != 0 &&
-		 idStr::Cmp( command, "md3-model" ) != 0 && idStr::Cmp( command, "roq" ) != 0 &&
-		 idStr::Cmp( command, "sound" ) != 0 && idStr::Cmp( command, "extract" ) != 0 &&
-		 idStr::Cmp( command, "skeletal-mesh" ) != 0 && idStr::Cmp( command, "skeletal-skin" ) != 0 &&
-		 idStr::Cmp( command, "skeletal-clip" ) != 0 && idStr::Cmp( command, "skeletal-anim" ) != 0 &&
-		 idStr::Cmp( command, "surface-refresh" ) != 0 && idStr::Cmp( command, "light-refresh" ) != 0 &&
-		 idStr::Cmp( command, "fixture-refresh" ) != 0 ) {
+	if ( !scene && idStr::Cmp( command, "waypoints" ) != 0 && idStr::Cmp( command, "sight-grid" ) != 0 &&
+		 idStr::Cmp( command, "model" ) != 0 && idStr::Cmp( command, "collision" ) != 0 &&
+		 idStr::Cmp( command, "material" ) != 0 && idStr::Cmp( command, "md3-model" ) != 0 &&
+		 idStr::Cmp( command, "roq" ) != 0 && idStr::Cmp( command, "sound" ) != 0 &&
+		 idStr::Cmp( command, "extract" ) != 0 && idStr::Cmp( command, "skeletal-mesh" ) != 0 &&
+		 idStr::Cmp( command, "skeletal-skin" ) != 0 && idStr::Cmp( command, "skeletal-clip" ) != 0 &&
+		 idStr::Cmp( command, "skeletal-anim" ) != 0 && idStr::Cmp( command, "surface-refresh" ) != 0 &&
+		 idStr::Cmp( command, "light-refresh" ) != 0 && idStr::Cmp( command, "fixture-refresh" ) != 0 ) {
 		common->Warning( "jkxQ3Convert: --namespace is not supported for '%s'", command );
 		return;
 	}
