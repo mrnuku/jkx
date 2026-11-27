@@ -384,8 +384,8 @@ void jkxNPC::Think( ) {
 }
 
 void jkxNPC::ThinkNPC( ) {
-	if ( team == AITEAM_MARINE && FollowingLeader( ) && !aifl.scripted && !aifl.dead && !cinematic &&
-		 !gameLocal.inCinematic && !IsFrozenSolid( ) && ( thinkFlags & TH_THINK ) ) {
+	if ( team == AITEAM_MARINE && ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !aifl.dead &&
+		 !cinematic && !gameLocal.inCinematic && !IsFrozenSolid( ) && ( thinkFlags & TH_THINK ) ) {
 		const idEntity *opponent = enemy.ent;
 		if ( opponent && ( opponent->health <= 0 || opponent->fl.notarget ) ) {
 			ClearEnemy( opponent->health <= 0 );
@@ -850,7 +850,8 @@ bool jkxNPC::IsHoldingPosition( ) const {
 
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	// NPC_BSFollowLeader faces the leader when the follower has no enemy.
-	if ( FollowingLeader( ) && !enemy.ent && !aifl.scripted && !cinematic && !gameLocal.inCinematic && health > 0 ) {
+	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !enemy.ent && !aifl.scripted && !cinematic &&
+		 !gameLocal.inCinematic && health > 0 ) {
 		idEntity *guide = leader.GetEntity( );
 		point			= guide->IsType( idActor::Type ) ? static_cast<idActor *>( guide )->GetEyePosition( )
 														 : guide->GetPhysics( )->GetOrigin( );
@@ -1012,6 +1013,12 @@ bool jkxNPC::FollowingLeader( ) const {
 	return leader && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" );
 }
 
+bool jkxNPC::DefaultLeaderIdle( ) const {
+	return leader && !enemy.ent && !aifl.scripted && !spawnArgs.GetBool( "temporarySearch" ) &&
+		   ( move.goalEntity == leader || ( !move.goalEntity && !move.fl.moving ) ) &&
+		   !idStr::Icmp( spawnArgs.GetString( "behavior", "bs_default" ), "bs_default" );
+}
+
 int jkxNPC::FilterTactical( int availableTactical ) {
 	// BS_DEFAULT yields to infantry combat on contact. Explicit BS_FOLLOW_LEADER
 	// keeps moving relative to the leader while engaging the opponent.
@@ -1045,7 +1052,7 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 	if ( combat.fl.ignoreEnemies || aifl.dead ) {
 		return false;
 	}
-	const bool following = FollowingLeader( );
+	bool following		 = FollowingLeader( );
 	enemy.checkTime		 = gameLocal.time;
 	if ( enemy.ent ) {
 		const float distance = ( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
@@ -1070,6 +1077,17 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 	if ( !opponent ) {
 		opponent  = AlertOpponent( following );
 		fromAlert = opponent != NULL;
+	}
+	if ( !opponent && !following && DefaultLeaderIdle( ) ) {
+		// BS_DEFAULT delegates to BS_FOLLOW_LEADER after its own scan and alert checks.
+		following = true;
+		if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
+			opponent = NearestVisibleEnemy( );
+		}
+		if ( !opponent ) {
+			opponent  = AlertOpponent( true );
+			fromAlert = opponent != NULL;
+		}
 	}
 	if ( !opponent && following ) {
 		opponent = LeaderOpponent( );

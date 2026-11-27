@@ -434,7 +434,9 @@ def main() -> None:
             commands += [f'spawn ceiling_turret name {name} origin "475 -1796 10" turret_protected_team {team} health 5000 turret_radius 1']
             if name == "hostile":
                 commands += ["waitMsec 1800", """script 'sys.println("DEFAULT_TARGET " + ($escort.getEnemy() == $hostile))'""",
-                             """script '$escort.setNamedLeader("kyle")'""", """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'"""]
+                             """script '$escort.setNamedLeader("kyle")'""", "waitMsec 1800",
+                             """script 'sys.println("DEFAULT_LEADER_TARGET " + ($escort.getEnemy() == $hostile))'""",
+                             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'"""]
             commands += [
                 "waitMsec 2200", f"""script 'sys.println("TARGET_{name} " + ($escort.getEnemy() == ${name}))'""",
                 f"testMission {name}",
@@ -1184,6 +1186,8 @@ def main() -> None:
     if args.turret_target:
         if not re.search(r"^DEFAULT_TARGET 0\b", log, re.M):
             raise RuntimeError("Default Jan acquired an enemy while the script disabled scanning")
+        if not re.search(r"^DEFAULT_LEADER_TARGET 1\b", log, re.M):
+            raise RuntimeError("Default Jan did not run the follower scan after receiving her leader")
         for name, expected in (("friendly", 0), ("neutral", 0), ("hostile", 1)):
             if not re.search(rf"^TARGET_{name} {expected}\b", log, re.M):
                 raise RuntimeError(f"Unexpected turret selection for {name}")
