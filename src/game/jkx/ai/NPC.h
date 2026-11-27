@@ -100,6 +100,7 @@ private:
 	void Event_SetNamedEnemy( const char *target );
 	void Event_SetUseScript( float selection );
 	void Event_ViewTarget( const char *target );
+	void Event_CaptureGoal( const char *target );
 	void Event_WatchTarget( const char *target );
 	void Event_SetNamedLeader( const char *target );
 	void Event_PlayBodyAnim( const char *clip );
