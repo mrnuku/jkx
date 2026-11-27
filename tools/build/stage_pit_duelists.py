@@ -15,7 +15,7 @@ def publish(root, actor):
     definition = Path("def", actor + ".def")
     models = Path("models/jk2")
     binding = models / (actor + ".q3anims")
-    files = {definition, binding, models / (actor + ".md5mesh")}
+    files = {definition, binding, Path("def", f"jk2_sight_{actor}.def"), models / (actor + ".md5mesh")}
     files.update(models / f"{actor}_{clip}.md5anim" for clip in ("idle", "walk", "run", "pain", "death"))
     library = Path((source / binding).read_text().strip().strip('"'))
     if library.parent.parent != models / "anims" or library.name != "clips":
@@ -160,6 +160,8 @@ if __name__ == "__main__":
 
             mesh = Path("jkx/models/jk2", actor + ".md5mesh")
             atomic_copy_if_changed(scratch / mesh, runtime / mesh)
+            sight = Path("jkx/def", f"jk2_sight_{actor}.def")
+            atomic_copy_if_changed(scratch / sight, runtime / sight)
         elif args.refresh_definitions:
             from stage_direct_run_game_module import atomic_copy_if_changed
 
