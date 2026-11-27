@@ -87,6 +87,9 @@ void jkxNPC::UpdateFollowerAim( ) {
 		spawnArgs.SetInt( "aimDebounce", gameLocal.time + debounce + jk2::RandomInteger( gameLocal.random, 1001 ) );
 	}
 	idAngles	   aim	   = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
+	// ClientThink_real records lastAngles before applying this move's view command.
+	spawnArgs.SetAngles( "previousFollowAim", aim );
+	spawnArgs.SetInt( "followAimChanged", gameLocal.time );
 	aim.yaw += idMath::ClampFloat( -7.0f, 7.0f, idMath::AngleDelta( desired.yaw, aim.yaw ) ) + errors.y;
 	aim.pitch += idMath::ClampFloat( -7.0f, 7.0f, idMath::AngleDelta( desired.pitch, aim.pitch ) ) + errors.x;
 	aim.Normalize180( );
@@ -331,9 +334,13 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		}
 	}
 	const bool followerShot = !authoredFire && !coverFire && target == enemy.ent.GetEntity( ) && weaponDefinition &&
-							  sharedWeapon == jkxWeaponFire::Equipped( *this ) &&
-							  !( sharedWeapon == jk2::weapon_t::WP_DISRUPTOR && alternate ) && GetFollowerAim( dir );
+							  sharedWeapon == jkxWeaponFire::Equipped( *this ) && GetFollowerAim( dir );
 	if ( followerShot ) {
+		// FireWeapon uses lastAngles for an NPC sniper. Other weapons use the current view.
+		if ( sharedWeapon == jk2::weapon_t::WP_DISRUPTOR && alternate &&
+			 spawnArgs.GetInt( "followAimChanged" ) == gameLocal.time ) {
+			dir = spawnArgs.GetAngles( "previousFollowAim" ).ToForward( );
+		}
 		axis = dir.ToMat3( );
 	} else {
 		axis = RangedAttackAxis( attackName, attackDict, joint, target, muzzleOrigin, muzzleAxis, attack_accuracy,

@@ -11202,3 +11202,5 @@ JKX-05 follower E-11 aim. The staged Kejim shooter issued 7/5/0/6 shots in the o
 JKX-05 follower weapons. Ported first-enemy aim initialization for allied rifle, repeater, thermal and bowcaster users and timed aim adjustment during armed follow. The same Kejim follower tracked its opponent through E-11, repeater and Bryar releases. The measured angles and scripted-lock source audit are in the default NPC behavior section of jkx-sp-parity.md.
 
 JKX-05 follower pose measurement. The Kejim escort-shot fixture now measures animated world-model muzzle angle independently of combat aim for Jan's three tested weapons. See the armed follower section of jkx-sp-parity.md for samples and interpretation.
+
+JKX-05 scoped follower aim. Outcast ClientThink_real saves the view before pmove and FireWeapon uses lastAngles for the NPC disruptor alternate shot. At the staged Kejim turn fixture four ordinary releases between decisions and a controlled release during a 6.66-degree turn all used the previous view. Head-covered and fully blocked E-11 lanes continued to produce five and zero shots respectively.

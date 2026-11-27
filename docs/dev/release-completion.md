@@ -12788,3 +12788,4 @@ state and older implementation boundaries do not override the current roadmap.
 - When following the player, Jan can fire at an exposed opponent whose head is behind cover.
 - When Jan follows you, her rifle turns toward a moving enemy and her shots follow that aim during the turn.
 - Armed followers keep tracking their opponent when changing from an E-11 to a Bryar pistol or repeater.
+- A following ally using a scoped disruptor fires along the sightline held before the shot, including while turning.

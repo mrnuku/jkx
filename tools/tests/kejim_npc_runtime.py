@@ -848,8 +848,13 @@ def main() -> None:
         for weapon in ("repeater", "bryar"):
             commands.extend([f"echo FOLLOW_WEAPON_{weapon}",
                              f"""script '$shooter.setKey("weapon_attack", "{weapon}")'""",
-                             """script '$shooter.setKey("alt_fire", "0")'""", "waitMsec 400",
-                             f"""script '$shooter.attack("{weapon}", "rhand")'""", "waitMsec 900"])
+                             """script '$shooter.setKey("alt_fire", "0")'""", "waitMsec 1300"])
+        commands.extend(["echo FOLLOW_WEAPON_sniper", """script '$shooter.setKey("weapon_attack", "disruptor")'""",
+                         """script '$shooter.setKey("alt_fire", "1")'"""])
+        for offset in (-128, 128) * 3:
+            commands.extend([f'''script "$defender.setOrigin($defender.getOrigin() + '0 {offset} 0')"''',
+                             "waitMsec 1320"])
+        commands.extend(["testMission call fireOnTurn script/test_follow_turn.script", "waitMsec 2200"])
     if args.escort_sight:
         label = "kejim-follow-sight"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1090,6 +1095,27 @@ def main() -> None:
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
     with ExitStack() as cleanup:
+        if args.escort_shot:
+            overlay = profile / "jkx/script/test_follow_turn.script"
+            overlay.parent.mkdir(parents=True, exist_ok=True)
+            with overlay.open("xb") as output:
+                cleanup.callback(overlay.unlink)
+                output.write(b'''
+scriptEvent void attack(string attackName, string jointName);
+void fireOnTurn() {
+    entity shooter = sys.getEntity("shooter");
+    entity target = sys.getEntity("defender");
+    shooter.setKey("no_ranged_fire", "1");
+    sys.wait(1.4);
+    float decision = shooter.getFloatKey("followAimChanged");
+    target.setOrigin(target.getOrigin() + '0 -128 0');
+    while (decision == shooter.getFloatKey("followAimChanged")) {
+        sys.waitFrame();
+    }
+    shooter.setKey("no_ranged_fire", "0");
+    shooter.attack("disruptor", "rhand");
+}
+''')
         if args.jump_order == "raised":
             script_path = Path("script/test_raised_jump.script")
             overlay = profile / "jkx" / script_path
@@ -1395,6 +1421,31 @@ void startRaisedJump() {
             raise RuntimeError(f"Missing follower weapon release: {measured}")
         print("Maximum follower bolt deviation per axis: " + ", ".join(
             f"{weapon} {max(values):.2f} degrees ({len(values)} bolts)" for weapon, values in measured.items()))
+        before = None
+        decision_time = None
+        sniper_samples = []
+        turn_at_release = 0.0
+        for line in other_weapons.splitlines():
+            tracked = re.search(r"FOLLOW_AIM t=(\d+) actor=shooter .*? aim=\(([^)]+)\)", line)
+            if tracked:
+                decision_time = int(tracked[1])
+                before, aim = aim, list(map(float, tracked[2].split()))
+            shot = re.search(r"FOLLOW_SHOT t=(\d+) actor=shooter weapon=disruptor .*? direction=\(([^)]+)\)", line)
+            if shot:
+                boundary = int(shot[1]) == decision_time
+                expected = before if boundary else aim
+                if boundary:
+                    turn_at_release = max(turn_at_release, abs((aim[1] - before[1] + 180) % 360 - 180))
+                x, y, z = map(float, shot[2].split())
+                angles = math.degrees(math.atan2(-z, math.hypot(x, y))), math.degrees(math.atan2(y, x))
+                error = max(abs((actual - wanted + 180) % 360 - 180) for actual, wanted in zip(angles, expected))
+                if error > 0.025:
+                    raise RuntimeError(f"Follower sniper trace at {shot[1]} missed the previous view by {error} degrees")
+                sniper_samples.append(boundary)
+        if set(sniper_samples) != {True, False} or turn_at_release < 1.0:
+            raise RuntimeError(f"Missing scoped disruptor releases on or between decision ticks: {sniper_samples}")
+        print(f"Scoped disruptor matched the previous view on {len(sniper_samples)} releases, "
+              f"including {sum(sniper_samples)} on a decision tick (yaw change {turn_at_release:.2f} degrees).")
         # LOD 0 *flash tag, negative Y as in CG_Player, rotated +90 about Z by the GLM exporter.
         # Measured from blaster_r/blaster_w, heavy_repeater/heavy_repeater_w, briar_pistol/briar_pistol_w.
         flash_axes = {"e11": (0.999961, -0.002590, -0.008429),
