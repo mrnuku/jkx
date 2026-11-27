@@ -65,6 +65,7 @@ protected:
 	bool SharesPVS( idEntity &other );
 	bool LeaderVisibleForFollow( ) override;
 	bool CheckLeaderVisibility( idActor &guide );
+	bool CanShootAt( idActor &target, const idVec3 &muzzle );
 	bool ShouldCloseOnLeader( float distance, float followDistance ) override;
 	int	 followSightFrame  = -1;
 	int	 followSightLeader = -1;

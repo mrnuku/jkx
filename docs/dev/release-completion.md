@@ -12785,3 +12785,4 @@ state and older implementation boundaries do not override the current roadmap.
 - Newly spawned Outcast allies follow the player when their placement leaves them free to do so. Jan still takes her orders from the Kejim mission during scripted scenes.
 - Jan can back away when the player crowds her on Kejim Post. She stops if there is a wall behind her.
 - Jan adjusts her follow position when a friendly blocks her view down the weapon, and walks when the route and sightline are clear.
+- When following the player, Jan can fire at an exposed opponent whose head is behind cover.
