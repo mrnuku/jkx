@@ -37,8 +37,9 @@ entityDef probe {
 	"fly_speed" "150"
 	"fly_offset" "0"
 	"turn_rate" "60"
-	"fov" "120"
-	"vfov" "45"
+	// NPC_ParseParms keeps hfov per side and integer-halves vfov. The SDK takes full angles.
+	"fov" "240"
+	"vfov" "44"
 	"fx_probe_muzzle" "effects/jk2/bryar_flash.fx"
 	"fx_probe_death" "effects/weapons/grenadelauncher/detonate.fx"
 }

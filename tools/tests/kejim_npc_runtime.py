@@ -1213,6 +1213,11 @@ def main() -> None:
         label = "kejim-imperial-probe"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = ["developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 4000",
+                    "setviewpos 2700 -1190 -556 21 27 0", "waitMsec 500",
+                    'spawn probe name sight_probe origin "2750 -1120 -614" angle 0',
+                    "ai_debugActions sight_probe", "waitMsec 700", "testMission sight_probe",
+                    "setviewpos 2910 -1120 -570 180", "testMission player1", "waitMsec 12000",
+                    "testMission sight_probe", "remove sight_probe",
                     "ai_debugActions *", "setviewpos -56 3008 -494 180", "waitMsec 800",
                     "testMission q3_mover_208", "setviewpos -1024 2624 -661 90", "waitMsec 5400", "testMission q3_mover_208",
                     "waitMsec 6500", "testMission q3_mover_208",
@@ -1459,6 +1464,13 @@ void startRaisedJump() {
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
     if args.probe:
+        before, after = log.split("testMission: name=sight_probe", 1)
+        if "actor=sight_probe target=player1" in before:
+            raise RuntimeError("Probe noticed the player behind it")
+        sight = re.search(r"ST_NOTICE t=(\d+) actor=sight_probe target=player1 attackDelay=(\d+)", after)
+        shot = re.search(r"PROBE_SHOT actor=sight_probe skill=1 target=player1 time=(\d+)", after)
+        if not sight or not shot or int(shot[1]) < int(sight[1]) + int(sight[2]):
+            raise RuntimeError("Silent approach failed to produce visual acquisition and delayed probe fire")
         for source in (399, 600, 601):
             if not re.search(rf"testMission: name=q3_combat_actor_spawner_{source}_actor health=[1-9]", log):
                 raise RuntimeError(f"Radar source {source} failed to spawn")

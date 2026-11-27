@@ -3025,3 +3025,5 @@ The Kejim Post radar trigger brought three probes into play. Its lift travelled 
 The low and high DEMP2 cases each produced one destruction event. The high probe resumed its fall after loading the isolated save. JKX still uses its existing explosion visual. Particle and debris parity with the retail probe explosion remains open.
 
 After extracting the shared perception and shock handling, the shuttle stormtrooper acquired Kyle and fired without a scripted target. The generator mouse completed both authored goals and passed its damage, shock restoration and death checks.
+
+Probe sight-only acquisition. Outcast NPC_stats.cpp parses the retail probe horizontal FOV of 120 degrees per side and integer-divides its vertical setting of 45 by two. InFOV compares absolute angular error against those half-angles. The JKX declaration now supplies 240 by 44 degrees to the SDK. In the isolated Kejim Post fixture Kyle stood behind the probe, then appeared ahead at 160 horizontal units without firing. The probe gave a cautious look at 5168 ms, acquired Kyle at 12112 ms, and fired at 13792 ms after its 1654 ms attack delay. The radar room remains a separate combat check.
