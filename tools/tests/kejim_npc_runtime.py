@@ -1,6 +1,7 @@
 """Exercise the shared NPC script events on the campaign's Jan in Kejim Post."""
 
 import argparse
+from contextlib import ExitStack
 import math
 import os
 from pathlib import Path
@@ -166,7 +167,8 @@ def main() -> None:
     parser.add_argument("--cinematic-order", action="store_true", help="check scripted movement, facing and fire independently of the camera")
     parser.add_argument("--search-reload", choices=("pause", "travel"), help="restore Jan during a search pause or active travel")
     parser.add_argument("--waypoint-order", choices=("search", "wander"), help="follow retail waypoint links and guard pauses")
-    parser.add_argument("--jump-order", action="store_true", help="check crouch, ballistic travel, landing and script completion")
+    parser.add_argument("--jump-order", nargs="?", const="level", choices=("level", "raised"),
+                        help="check scripted jumps on level ground or over a raised platform with midair reload")
     parser.add_argument("--forced-march", action="store_true", help="hold and release a trooper's navigation order with Kyle's aim")
     parser.add_argument("--follow-target", action="store_true", help="test Jan releasing a living opponent marked notarget")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
@@ -829,6 +831,26 @@ def main() -> None:
             """script '$jumper.jkxSetActor("SET_BEHAVIOR_STATE", 8)'""", "waitMsec 3000",
             """script 'sys.println("JUMP_RETURN " + $jumper.jkxNavGoalStatus("return_mark"))'""",
         ]
+        if args.jump_order == "raised":
+            marker = commands.index('spawn func_static name marker navgoal_name ledge solid 0 origin "300 -1796 -64"')
+            commands[marker:marker + 1] = [
+                'spawn breakable name platform origin "300 -1796 -64" mins "-80 -48 0" maxs "65 48 48" health 5000',
+                'spawn func_static name marker navgoal_name ledge solid 0 origin "300 -1796 -16"',
+            ]
+            begin = commands.index("testMission jumper") + 1
+            commands[begin:begin + 2] = ["testMission call startRaisedJump script/test_raised_jump.script"]
+            sample = commands.index("waitMsec 100; testMission jumper") + 4
+            commands[sample:sample] = [
+                "echo MID_JUMP", "testMission jumper", "saveGame JumpOrderFixture",
+                "waitMsec 2000", "echo FIRST_LANDING", "testMission jumper",
+                """script 'sys.println("FIRST_REACHED " + $jumper.jkxNavGoalStatus("ledge"))'""",
+                "loadGame JumpOrderFixture", "echo RESTORED_JUMP", "testMission jumper",
+            ]
+            commands.extend([
+                "testMission jumper", "loadGame JumpOrderFixture", "echo INTERRUPT_JUMP",
+                """script '$jumper.jkxSetActor("SET_BEHAVIOR_STATE", 3)'""", "waitMsec 1700", "testMission jumper",
+                """script 'sys.println("INTERRUPT_STATE " + $jumper.getKey("behavior") + " phase=" + $jumper.getKey("jumpPhase") + " goal=" + $jumper.getKey("jumpGoal") + " completed=" + $jumper.getKey("jumpCompletedGoal"))'""",
+            ])
     if args.forced_march:
         label = "kejim-forced-march"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -920,11 +942,25 @@ def main() -> None:
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
-    log = native_run(client, runtime, args.q4.resolve(), profile,
-                     ROOT / ".tmp/jkx/runtime-cache", label,
-                     ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
-                      "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                      "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    with ExitStack() as cleanup:
+        if args.jump_order == "raised":
+            script_path = Path("script/test_raised_jump.script")
+            overlay = profile / "jkx" / script_path
+            overlay.parent.mkdir(parents=True, exist_ok=True)
+            with overlay.open("xb") as output:
+                cleanup.callback(overlay.unlink)
+                output.write(b'''
+void startRaisedJump() {
+    entity actor = sys.getEntity("jumper");
+    actor.jkxSetActor("SET_BEHAVIOR_STATE", 8);
+    actor.jkxStartNavGoal("ledge");
+}
+''')
+        log = native_run(client, runtime, args.q4.resolve(), profile,
+                         ROOT / ".tmp/jkx/runtime-cache", label,
+                         ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
+                          "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                          "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
     if args.default_fire_lane:
         shot = "WEAPON_SHOT actor=shooter "
         parts = re.split(r"^\s*(?:ALLY_LANE|PANEL_LANE|GLASS_LANE|CLEAR_LANE|DUEL_ACTIVE|DUEL_ENDED) *$", log, flags=re.M)
@@ -1044,6 +1080,30 @@ def main() -> None:
         print(f"{args.waypoint_order}: arrived at {waits}, chose {branches}")
         return
     if args.jump_order:
+        if args.jump_order == "raised":
+            pose = r"testMission: name=jumper health=[1-9]\d* .*? origin=\(([^)]+)\)"
+            def position(section):
+                match = re.search(pose, section)
+                if not match:
+                    raise RuntimeError("Missing live jumper position in staged Kejim jump trace")
+                return tuple(map(float, match[1].split()))
+
+            before, mid = log.split("\nMID_JUMP", 1)
+            mid, first = mid.split("\nFIRST_LANDING", 1)
+            first, restored = first.split("\nRESTORED_JUMP", 1)
+            restored, interrupted = restored.split("\nINTERRUPT_JUMP", 1)
+            start, saved, landed, resumed = map(position, (before, mid, first, restored))
+            samples = [tuple(map(float, p.split())) for p in re.findall(pose, restored)]
+            if (len(samples) < 20 or not 45 < landed[2] - start[2] < 51 or saved[2] <= landed[2] or math.dist(saved, resumed) > 10
+                    or "BOTH_INAIR1" not in mid or "legsClip=BOTH_INAIR1" not in restored
+                    or max(p[2] for p in samples) < landed[2] + 90
+                    or math.dist(landed, samples[-2]) > 3 or abs(samples[-1][2] - start[2]) > 3
+                    or "FIRST_REACHED 1" not in first or "JUMP_END 1" not in restored or "JUMP_RETURN 1" not in restored
+                    or "INTERRUPT_STATE bs_wait phase= goal= completed=" not in interrupted
+                    or "legsClip=BOTH_INAIR1" in interrupted):
+                raise RuntimeError(f"Raised jump: start={start}, saved={saved}, restored={resumed}, landings={landed, samples[-2:]}")
+            print(f"Jump saved at {saved}, restored at {resumed}, landed at {landed} and returned to {samples[-1]}. Midair wait cleared the jump.")
+            return
         positions = [tuple(map(float, pos.split())) for pos in re.findall(
             r"testMission: name=jumper health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
         clips = re.findall(r"testMissionAnim: name=jumper [^\n]*legsClip=(\S+)", log)
