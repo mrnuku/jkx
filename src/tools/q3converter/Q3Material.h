@@ -151,6 +151,8 @@ struct materialPlan_t {
 	float					specularColor[ 3 ]		  = { 0.1f, 0.1f, 0.1f };
 	char					nativeReflectionImage[ 512 ] = { 0 };
 	float					nativeReflectionGain		 = 0;
+	int						nativeReflectionStage		 = -1;
+	bool					nativeReflectionAlpha		 = false;
 	int						replacedEnvironmentStages	 = 0;
 	int						enabledDetailStages		  = 0;
 	idList<materialStage_t> stages;
