@@ -27,6 +27,39 @@ void jkxNPC::Spawn( ) {
 	}
 }
 
+void jkxNPC::Event_PostSpawn( ) {
+	idAI::Event_PostSpawn( );
+	InitAllyBehavior( );
+}
+
+void jkxNPC::InitAllyBehavior( ) {
+	// NPC_SetMiscDefaultData leaves seekers on their own behavior and assigns other player allies a leader.
+	const char *npcClass = spawnArgs.GetString( "npc_class" );
+	if ( team != TEAM_MARINE || !idStr::Icmp( npcClass, "seeker" ) ) {
+		return;
+	}
+	const int SFB_CINEMATIC = 32;
+	if ( ( spawnArgs.GetInt( "spawnflags" ) & SFB_CINEMATIC ) || !idStr::Icmp( npcClass, "kyle" ) ||
+		 ( cinematic && spawnArgs.GetBool( "passive" ) ) ) {
+		if ( !spawnArgs.FindKey( "behavior" ) ) {
+			spawnArgs.Set( "behavior", "bs_cinematic" );
+		}
+		return;
+	}
+	if ( !leader ) {
+		const char *assigned;
+		if ( !spawnArgs.GetString( "leader", "", &assigned ) ) {
+			SetLeader( gameLocal.GetLocalPlayer( ) );
+		} else if ( *assigned ) {
+			SetLeader( gameLocal.FindEntity( assigned ) );
+		}
+	}
+	if ( leader && !spawnArgs.FindKey( "behavior" ) ) {
+		spawnArgs.Set( "behavior", "bs_follow_leader" );
+		combat.tacticalMaskAvailable |= AITACTICAL_MOVE_FOLLOW_BIT;
+	}
+}
+
 void jkxNPC::SetNoClipOrder( bool enabled ) {
 	if ( enabled == ( spawnArgs.FindKey( "noClipPreviousMoveType" ) != NULL ) ) {
 		return;

@@ -12782,3 +12782,4 @@ state and older implementation boundaries do not override the current roadmap.
 - On Kejim Post, Imperial troopers can share enemy sightings and move to assigned combat positions under a ranking officer. Start a fresh JKX game for the updated squad save format.
 - Jan can step off the descending Kejim Post lift after riding it outside the player's view.
 - Allied Outcast NPCs that participate in cutscenes can now resume searching and taking cover when their scripts return them to combat.
+- Newly spawned Outcast allies follow the player when their placement leaves them free to do so. Jan still takes her orders from the Kejim mission during scripted scenes.

@@ -30,6 +30,20 @@ def actor_commands() -> list[str]:
     commands.extend(["listEntities q3_stormtrooper_349", "listEntities q3_jan_347"])
     for definition in ("default_imperial", "base_security_officer"):
         commands.extend([f"spawn {definition} name dispatch_{definition}", f"listEntities dispatch_{definition}"])
+    # Use the same humanoid hull to isolate Outcast team, class and spawn-flag dispatch.
+    for name, keys, x, y in (
+        ("ordinary", "", 475, -1810),
+        ("scene", "spawnflags 32", 475, -1730),
+        ("kyle_actor", "npc_class kyle", 535, -1810),
+        ("seeker_class", "npc_class seeker", 535, -1730),
+        ("assigned", "leader scene behavior bs_wait", 600, -1810),
+        ("unassigned", 'leader ""', 600, -1730),
+    ):
+        commands.append(f'spawn jan name {name} {keys} origin "{x} {y} -62"')
+    commands.append("waitMsec 400")
+    for name, leader in (("ordinary", "player1"), ("scene", "null_entity"), ("kyle_actor", "null_entity"),
+                         ("seeker_class", "null_entity"), ("assigned", "scene"), ("unassigned", "null_entity")):
+        commands.append(f"""script 'sys.println("ALLY_INIT {name} " + (${name}.getLeader() == ${leader}) + " state=" + ${name}.getKey("behavior"))'""")
     return commands
 
 
@@ -801,8 +815,7 @@ def main() -> None:
         commands = [
             "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
             "setviewpos 150 -1796 8 0", 'spawn jan name escort origin "476 -1796 -62" angle 180',
-            "waitMsec 500", """script '$escort.setNamedLeader("kyle")'""",
-            """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
+            "waitMsec 500",
             "testMission escort", "waitMsec 4500", "testMission escort",
             "noclip", 'script "$player1.setOrigin($escort.getOrigin() + \'12 0 160\')"',
             "waitMsec 1500", "testMission escort", "testMission player1", "waitMsec 1600", "testMission escort",
@@ -1633,6 +1646,11 @@ void startRaisedJump() {
                       ("dispatch_default_imperial", "jkxStormtrooper"), ("dispatch_base_security_officer", "jkxStormtrooper")):
         if not re.search(rf"^\s*\d+:\s+\S+\s+{cls}\s+{name}\s*$", log, re.M):
             raise RuntimeError(f"Missing live {cls} instance for {name}")
+    for name, state in (("ordinary", "bs_follow_leader"), ("scene", "bs_cinematic"),
+                        ("kyle_actor", "bs_cinematic"), ("seeker_class", ""), ("assigned", "bs_wait"),
+                        ("unassigned", "")):
+        if f"ALLY_INIT {name} 1 state={state}" not in log.splitlines():
+            raise RuntimeError(f"Wrong initial leader or behavior for {name}")
     expected = ["jkxNPC", "1", "1", "176", "1", "1"]
     for index, value in enumerate(expected):
         if f"JAN_CHECK_{index} {value}" not in log.splitlines():
