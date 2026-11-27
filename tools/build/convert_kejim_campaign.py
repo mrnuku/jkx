@@ -57,6 +57,7 @@ PHASES = {
         ("jk2-base-mouse", "def/base_mouse.def"),
         ("jk2-sentry-model", "def/sentry_model.def"),
         ("jk2-sentry-sounds", "sound/sentry.sndshd"),
+        ("jk2-medium-explosion", "textures/jk2/med_explode/exp1_1.jpg"),
         ("jk2-gonk", "def/gonk_model.def"),
         ("jk2-probe-media", "def/probe_model.def"),
         ("jk2-interrogator-media", "def/interrogator_model.def"),

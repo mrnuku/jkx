@@ -20,5 +20,5 @@ entityDef gonk {
 	"snd_chatter" "gonk_chatter"
 	"snd_gonk_death" "gonk_death"
 	"snd_charge" "gonk_charge"
-	"fx_gonk_death" "effects/weapons/grenadelauncher/detonate.fx"
+	"fx_gonk_death" "effects/jk2/med_explode"
 }

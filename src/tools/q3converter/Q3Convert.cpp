@@ -15261,6 +15261,40 @@ static void ExportJK2SecurityCameras( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 security camera bundle failed; incomplete owned outputs removed" );
 }
 
+// Unmodified retail images used by the native env/med_explode effect.
+static void ExportJK2MediumExplosion( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const	  members[] = { "gfx/exp/exp1_1.jpg", "gfx/exp/exp1_2.jpg", "gfx/exp/exp1_3.jpg",
+										"gfx/exp/exp1_4.jpg", "gfx/exp/exp1_5.jpg", "gfx/exp/exp1_6.jpg",
+										"gfx/exp/exp1_7.jpg", "gfx/misc/steam.jpg", "gfx/misc/spark.jpg" };
+	idList<unsigned char> images[ 9 ];
+	idStr				  paths[ 9 ];
+	for ( int i = 0; i < 9; ++i ) {
+		idStr name = members[ i ];
+		name.StripPath( );
+		paths[ i ] = "textures/jk2/med_explode/" + name;
+		assetReference_t source;
+		if ( fileSystem->ReadFile( paths[ i ], NULL ) >= 0 || !assets.Find( members[ i ], source ) ||
+			 !assets.Read( source, images[ i ], 1024u * 1024u ) ) {
+			common->Warning( "jkxQ3Convert: cannot export %s to %s", members[ i ], paths[ i ].c_str( ) );
+			return;
+		}
+	}
+	for ( int i = 0; i < 9; ++i ) {
+		if ( !PublishGeneratedFile( paths[ i ], images[ i ].Ptr( ), images[ i ].Num( ) ) ) {
+			for ( int written = 0; written < i; ++written ) {
+				fileSystem->RemoveFileChecked( paths[ written ] );
+			}
+			common->Warning( "jkxQ3Convert: cannot publish medium explosion images" );
+			return;
+		}
+	}
+	common->Printf( "jkxQ3Convert: exported env/med_explode images\n" );
+}
+
 static void ExportJK2Gonk( const char *base ) {
 	const char *const mesh			   = "models/players/gonk/model.glm";
 	const char *const skeleton		   = "models/players/gonk/gonk.gla";
@@ -21216,6 +21250,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-probe-media" ) == 0 ) {
 		ExportJK2ProbeMedia( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-medium-explosion" ) == 0 ) {
+		ExportJK2MediumExplosion( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-gonk" ) == 0 ) {

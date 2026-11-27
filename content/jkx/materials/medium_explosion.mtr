@@ -1,0 +1,137 @@
+// Outcast gfx/exp/explosion1 crossfades seven frames at seven frames per second.
+jk2/med_explode/fire
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		if ( ( time - parm4 ) * 7 >= 0 ) && ( ( time - parm4 ) * 7 < 1 )
+		rgb 1 - ( time - parm4 ) * 7
+		blend add
+		map textures/jk2/med_explode/exp1_1.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 0 ) && ( ( time - parm4 ) * 7 < 1 )
+		rgb ( time - parm4 ) * 7 - 0
+		blend add
+		map textures/jk2/med_explode/exp1_2.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 1 ) && ( ( time - parm4 ) * 7 < 2 )
+		rgb 2 - ( time - parm4 ) * 7
+		blend add
+		map textures/jk2/med_explode/exp1_2.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 1 ) && ( ( time - parm4 ) * 7 < 2 )
+		rgb ( time - parm4 ) * 7 - 1
+		blend add
+		map textures/jk2/med_explode/exp1_3.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 2 ) && ( ( time - parm4 ) * 7 < 3 )
+		rgb 3 - ( time - parm4 ) * 7
+		blend add
+		map textures/jk2/med_explode/exp1_3.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 2 ) && ( ( time - parm4 ) * 7 < 3 )
+		rgb ( time - parm4 ) * 7 - 2
+		blend add
+		map textures/jk2/med_explode/exp1_4.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 3 ) && ( ( time - parm4 ) * 7 < 4 )
+		rgb 4 - ( time - parm4 ) * 7
+		blend add
+		map textures/jk2/med_explode/exp1_4.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 3 ) && ( ( time - parm4 ) * 7 < 4 )
+		rgb ( time - parm4 ) * 7 - 3
+		blend add
+		map textures/jk2/med_explode/exp1_5.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 4 ) && ( ( time - parm4 ) * 7 < 5 )
+		rgb 5 - ( time - parm4 ) * 7
+		blend add
+		map textures/jk2/med_explode/exp1_5.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 4 ) && ( ( time - parm4 ) * 7 < 5 )
+		rgb ( time - parm4 ) * 7 - 4
+		blend add
+		map textures/jk2/med_explode/exp1_6.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 5 ) && ( ( time - parm4 ) * 7 < 6 )
+		rgb 6 - ( time - parm4 ) * 7
+		blend add
+		map textures/jk2/med_explode/exp1_6.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 5 ) && ( ( time - parm4 ) * 7 < 6 )
+		rgb ( time - parm4 ) * 7 - 5
+		blend add
+		map textures/jk2/med_explode/exp1_7.jpg
+		clamp
+		vertexColor
+	}
+	{
+		if ( ( time - parm4 ) * 7 >= 6 ) && ( ( time - parm4 ) * 7 < 7 )
+		rgb 7 - ( time - parm4 ) * 7
+		blend add
+		map textures/jk2/med_explode/exp1_7.jpg
+		clamp
+		vertexColor
+	}
+}
+
+jk2/med_explode/steam
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map textures/jk2/med_explode/steam.jpg
+		clamp
+		vertexColor
+	}
+}
+
+jk2/med_explode/spark
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map textures/jk2/med_explode/spark.jpg
+		clamp
+		vertexColor
+	}
+}
