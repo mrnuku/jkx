@@ -30,11 +30,12 @@ entityDef probe {
 	"fly_offset" "0"
 	"turn_rate" "60"
 	"fov" "120"
+	"fx_probe_muzzle" "effects/jk2/bryar_flash.fx"
 	"fx_probe_death" "effects/weapons/grenadelauncher/detonate.fx"
 }
 
 entityDef probe_bolt {
-	"inherit" "e11_bolt_projectile"
+	"inherit" "bryar_player_projectile"
 	"velocity" "1600 0 0"
 	"def_damage" "probe_damage"
 }
@@ -54,4 +55,9 @@ entityDef probe_damage {
 entityDef probe_damage_hard {
 	"inherit" "probe_damage"
 	"damage" "10"
+}
+
+entityDef damage_probe_impact {
+	"damage" "2000"
+	"noDifficultyScale" "1"
 }

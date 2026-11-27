@@ -2,6 +2,7 @@
 #include "../../Projectile.h"
 #include "ImperialProbe.h"
 #include "ProbeFlight.h"
+#include "../OutcastRandom.h"
 
 // Copyright (C) 2026 DarkMatter Productions
 
@@ -21,6 +22,7 @@ void jkxImperialProbe::Spawn( ) {
 	const int skill		 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	const int baseHealth = spawnArgs.GetInt( "health", "200" );
 	health				 = baseHealth + baseHealth / 4 * skill;
+	spawnArgs.SetInt( "probe_max_health", health );
 	SetMoveType( MOVETYPE_FLY );
 	SetFlightClip( "idle" );
 }
@@ -29,19 +31,78 @@ bool jkxImperialProbe::CheckActions( ) {
 	return false;
 }
 
+void jkxImperialProbe::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *definition,
+							   float scale, int location ) {
+	const idDict *damage  = gameLocal.FindEntityDefDict( definition, false );
+	const bool	  primary = dempPrimary;
+	const bool	  pulse	  = dempPulse;
+	dempPulse			  = damage && damage->GetBool( "demp" ) && damage->GetFloat( "radius" ) > 0;
+	dempPrimary			  = damage && damage->GetBool( "demp" ) && !dempPulse;
+	jkxNPC::Damage( inflictor, attacker, direction, definition, dempPrimary || dempPulse ? scale * 5.0f : scale,
+					location );
+	dempPrimary = primary;
+	dempPulse	= pulse;
+}
+
 bool jkxImperialProbe::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction,
 							 int location ) {
-	const bool reacted = idAI::Pain( inflictor, attacker, damage, direction, location );
-	if ( reacted && health > 0 && !aifl.scripted ) {
-		idAnimator *animator  = GetAnimator( );
-		const int	animation = animator->GetAnim( "pain" );
-		if ( animation != 0 ) {
-			animator->PlayAnim( ANIMCHANNEL_ALL, animation, gameLocal.time, 0 );
-			spawnArgs.SetInt( "probe_pain_until", gameLocal.time + animator->AnimLength( animation ) );
+	const idVec3 origin	  = physicsObj.GetOrigin( );
+	bool		 playPain = false;
+	if ( health < 30 || dempPrimary || dempPulse ) {
+		trace_t ground;
+		gameLocal.TracePoint( this, ground, origin, origin - idVec3( 0, 0, 128 ), MASK_SOLID, this );
+		if ( jk2::ProbeDrops( health, dempPrimary, dempPulse, ground.fraction ) ) {
+			// Outcast uses one GLM for this NPC. Its legacy separate head-model handle is zero.
+			if ( ( dempPrimary || dempPulse ) && attacker ) {
+				idVec3 away = origin - attacker->GetPhysics( )->GetOrigin( );
+				away.Normalize( );
+				physicsObj.SetLinearVelocity( physicsObj.GetLinearVelocity( ) + away * 550.0f - idVec3( 0, 0, 127 ) );
+				playPain = true;
+			}
+			spawnArgs.SetBool( "probe_drop", true );
+			spawnArgs.SetInt( "shockedUntil", gameLocal.time + 3000 );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "PROBE_IMPACT actor=%s health=%d primary=%d pulse=%d ground=%.3f drop=%d\n", GetName( ),
+							  health, dempPrimary, dempPulse, ground.fraction, spawnArgs.GetBool( "probe_drop" ) );
+		}
+	} else {
+		const float chance =
+			jk2::NPCPainChance( jk2::painSource_t::ORDINARY, false, false, false, !GetEnemy( ), jk2::RANK_CIVILIAN,
+								g_skill.GetInteger( ), health, spawnArgs.GetInt( "probe_max_health" ), damage );
+		playPain = jk2::RandomInteger( gameLocal.random, 32768 ) / 32768.0f < chance;
+	}
+	const bool reacted = jkxNPC::Pain( inflictor, attacker, damage, direction, location );
+	if ( playPain && !aifl.scripted ) {
+		const int animation = animator.GetAnim( "pain" );
+		if ( animation ) {
+			animator.PlayAnim( ANIMCHANNEL_ALL, animation, gameLocal.time, 0 );
+			spawnArgs.SetInt( "probe_pain_until", gameLocal.time + animator.AnimLength( animation ) );
 			spawnArgs.Delete( "probe_clip" );
 		}
 	}
 	return reacted;
+}
+
+void jkxImperialProbe::UpdateMotor( bool moving ) {
+	if ( moving == spawnArgs.GetBool( "probe_motor" ) ) {
+		return;
+	}
+	if ( moving ) {
+		StartSound( "snd_probe_hover", SND_CHANNEL_BODY, 0, false, NULL );
+	} else {
+		StopSound( SND_CHANNEL_BODY, false );
+	}
+	spawnArgs.SetBool( "probe_motor", moving );
+}
+
+void jkxImperialProbe::Drift( ) {
+	Turn( );
+	physicsObj.UseFlyMove( true );
+	physicsObj.UseVelocityMove( false );
+	physicsObj.SetDelta( vec3_origin );
+	idAnimatedEntity::Think( );
+	TouchTriggers( );
 }
 
 void jkxImperialProbe::SetFlightClip( const char *clip ) {
@@ -72,16 +133,11 @@ bool jkxImperialProbe::FireBolt( idActor &target, int skill ) {
 		return false;
 	}
 	muzzle += spawnArgs.GetVector( "probe_muzzle_offset" ) * axis;
-	idVec3 aim = target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	idVec3 aim = target.GetChestPosition( );
 	aim.x += gameLocal.random.RandomInt( 11 );
 	aim.y += gameLocal.random.RandomInt( 11 );
 	idVec3 direction = aim - muzzle;
 	if ( direction.Normalize( ) == 0.0f ) {
-		return false;
-	}
-	trace_t trace;
-	gameLocal.TracePoint( this, trace, muzzle, aim, MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP, this );
-	if ( trace.fraction < 1.0f && trace.c.entityNum != target.entityNumber ) {
 		return false;
 	}
 	const idDict *definition = gameLocal.FindEntityDefDict( skill == 2 ? "probe_bolt_hard" : "probe_bolt", false );
@@ -96,6 +152,11 @@ bool jkxImperialProbe::FireBolt( idActor &target, int skill ) {
 	idProjectile *bolt = static_cast<idProjectile *>( entity );
 	bolt->Create( this, muzzle, direction );
 	bolt->Launch( muzzle, direction, vec3_origin );
+	gameLocal.PlayEffect( spawnArgs, "fx_probe_muzzle", muzzle, direction.ToMat3( ) );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "PROBE_SHOT actor=%s skill=%d target=%s time=%d\n", GetName( ), skill, target.GetName( ),
+						  gameLocal.time );
+	}
 	StartSound( "snd_probe_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
 	return true;
 }
@@ -152,6 +213,8 @@ void jkxImperialProbe::Hunt( idActor &target, bool visible, idVec3 &velocity, in
 }
 
 void jkxImperialProbe::ThinkNPC( ) {
+	UpdateDroidShock( );
+	UpdateMotor( health > 0 && move.fl.moving );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || !UsesProbeBehavior( ) || IsFrozenSolid( ) ) {
 		jkxNPC::ThinkNPC( );
 		return;
@@ -169,12 +232,24 @@ void jkxImperialProbe::ThinkNPC( ) {
 			target = GetEnemy( );
 		}
 		if ( !target ) {
+			if ( !look && spawnArgs.GetBool( "probe_drop" ) ) {
+				if ( gameLocal.time >= spawnArgs.GetInt( "probe_decide_at" ) ) {
+					spawnArgs.SetInt( "probe_decide_at", gameLocal.time + 100 );
+					TurnToward( move.ideal_yaw + 25.0f );
+					trace_t		 impact;
+					const idVec3 origin = physicsObj.GetOrigin( );
+					gameLocal.TracePoint( this, impact, origin, origin - idVec3( 0, 0, 32 ), MASK_SOLID, this );
+					if ( impact.fraction < 1.0f ) {
+						Damage( gameLocal.world, gameLocal.world, vec3_origin, "damage_probe_impact", 1.0f,
+								INVALID_JOINT );
+						return;
+					}
+				}
+				Drift( );
+				return;
+			}
 			if ( look ) {
 				Chatter( false );
-				if ( move.goalEntity && !spawnArgs.GetBool( "probe_motor" ) ) {
-					StartSound( "snd_probe_hover", SND_CHANNEL_BODY, 0, false, NULL );
-					spawnArgs.SetBool( "probe_motor", true );
-				}
 			}
 			jkxNPC::ThinkNPC( );
 			if ( gameLocal.time >= spawnArgs.GetInt( "probe_pain_until" ) ) {
@@ -217,19 +292,14 @@ void jkxImperialProbe::ThinkNPC( ) {
 	if ( gameLocal.time >= spawnArgs.GetInt( "probe_pain_until" ) ) {
 		SetFlightClip( "flight" );
 	}
-	Turn( );
-	physicsObj.UseFlyMove( true );
-	physicsObj.UseVelocityMove( false );
-	physicsObj.SetDelta( vec3_origin );
-	idAnimatedEntity::Think( );
-	TouchTriggers( );
+	Drift( );
 }
 
 void jkxImperialProbe::OnDeath( ) {
 	idAI::OnDeath( );
 	StopSound( SND_CHANNEL_BODY, false );
 	StopSound( SND_CHANNEL_VOICE, false );
-	const idVec3 origin = GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	const idVec3 origin = physicsObj.GetOrigin( ) + idVec3( 0, 0, 50 );
 	gameLocal.PlayEffect( spawnArgs, "fx_probe_death", origin, GetPhysics( )->GetAxis( ) );
 	int soundLength = 0;
 	StartSound( "snd_probe_death", SND_CHANNEL_ANY, 0, false, &soundLength );
