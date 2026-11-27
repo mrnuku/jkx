@@ -325,7 +325,8 @@ void jkxNPC::CommandSquad( jk2::squad_t &group ) {
 
 bool jkxNPC::CanAcceptSquadGoal( ) const {
 	return health > 0 && !aifl.scripted && !WaitingForOrder( ) && !ForcedMarch( ) && !CinematicOwnsBehavior( ) &&
-		   !LeaderOwnsMovement( ) && !IsHoldingPosition( ) && RangedChaseEnabled( );
+		   !LeaderOwnsMovement( ) && !IsHoldingPosition( ) && !spawnArgs.GetInt( "navgoal_riding_goal" ) &&
+		   RangedChaseEnabled( );
 }
 
 void jkxNPC::StartLostEnemySearch( int enemyNode, bool traceGroup ) {
@@ -655,9 +656,42 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 							  group.commander, spawnArgs.GetInt( "cp_point" ), static_cast<int>( state ) );
 		}
 		spawnArgs.SetInt( "squadState", static_cast<int>( state ) );
-	} else {
+	} else if ( !move.fl.moving || spawnArgs.GetInt( "squadState" ) != static_cast<int>( jk2::squadState_t::SCOUT ) ) {
+		// A failed combat-point search leaves the existing scout route in progress.
 		spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
 	}
+}
+
+// ST_CheckMoveState distinguishes a direct hunt from scouting the last sighting.
+void jkxNPC::CheckScoutArrival( ) {
+	if ( !enemy.fl.visible || !enemy.ent->IsType( idActor::Type ) || !CanAcceptSquadGoal( ) ||
+		 spawnArgs.GetInt( "cp_point" ) ||
+		 spawnArgs.GetInt( "squadState" ) != static_cast<int>( jk2::squadState_t::SCOUT ) ) {
+		return;
+	}
+	if ( move.moveCommand == MOVE_TO_ENEMY && move.goalEntity == enemy.ent ) {
+		const char *attack =
+			spawnArgs.GetString( "weapon_attack", spawnArgs.FindKey( "def_attack_bryar" ) ? "bryar" : "e11" );
+		if ( !InInfantryFiringCone( ) ||
+			 !HasRifleShot( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), InfantryMuzzle( attack ) ) ) {
+			return;
+		}
+	} else if ( move.moveCommand == MOVE_TO_POSITION && !move.goalEntity ) {
+		if ( ( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( ) > Square( 100.0f ) ) {
+			return;
+		}
+		spawnArgs.SetInt( "attackDelay", gameLocal.time + DecisionDelay( 250, 500 ) );
+		spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 1000, 4000 ) );
+	} else {
+		return;
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "ST_SCOUT_STOP actor=%s reason=%s distance=%.1f\n", GetName( ),
+						  move.moveCommand == MOVE_TO_ENEMY ? "clear-shot" : "visible-near-sighting",
+						  ( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).Length( ) );
+	}
+	StopMove( MOVE_STATUS_DONE );
+	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
 }
 
 void jkxNPC::UpdateInfantryCombat( ) {
@@ -675,8 +709,10 @@ void jkxNPC::UpdateInfantryCombat( ) {
 		}
 	} else if ( spawnArgs.GetBool( "cover_nearest" ) && UpdateCombatPoint( ) ) {
 		combat.tacticalCurrent = AITACTICAL_RANGED;
-	} else if ( !group && !enemy.fl.visible && move.moveCommand != MOVE_TO_ENEMY ) {
-		MoveToEnemy( );
+	} else if ( !group && !enemy.fl.visible && move.moveCommand != MOVE_TO_ENEMY && CanAcceptSquadGoal( ) &&
+				!spawnArgs.GetInt( "cp_point" ) && MoveToEnemy( ) ) {
+		spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::SCOUT ) );
 	}
+	CheckScoutArrival( );
 	UpdateAction( );
 }
