@@ -6,6 +6,16 @@
 CLASS_DECLARATION( jkxNPC, jkxGroundDroid )
 END_CLASS
 
+// Outcast G_Damage doubles both DEMP2 modes against Gonk, Mouse and the astromechs.
+void jkxGroundDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction,
+							 const char *damageDefName, float damageScale, int location ) {
+	const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
+	if ( damage && damage->GetBool( "demp" ) ) {
+		damageScale *= 2.0f;
+	}
+	jkxNPC::Damage( inflictor, attacker, direction, damageDefName, damageScale, location );
+}
+
 // Raven's Outcast NPC_BehaviorSet_Droid delegates every other order to the default NPC.
 bool jkxGroundDroid::UsesDroidBehavior( ) const {
 	const char *order = spawnArgs.GetString( "behavior", "bs_default" );
