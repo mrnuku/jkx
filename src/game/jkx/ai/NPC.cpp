@@ -3,6 +3,9 @@
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
 #include "CeilingTurret.h"
+#include "Jedi.h"
+#include "../weapon/WeaponSaber.h"
+#include "../weapon/SaberSweep.h"
 #include "../weapon/WeaponFire.h"
 #include "AlertEvents.h"
 #include "Waypoints.h"
@@ -913,8 +916,50 @@ idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 	return nearest;
 }
 
-idActor *jkxNPC::PlayerOpponent( const idPlayer &player ) {
-	idEntityPtr<idActor> target;
+void jkxNPC::RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || ( attacker != player && &victim != player ) || !attacker || gameLocal.isMultiplayer ||
+		 !gameLocal.world || idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
+		return;
+	}
+	const bool incoming = &victim == player;
+	idEntity  *other	= incoming ? attacker : &victim;
+	int		   otherTeam;
+	if ( other->IsType( idActor::Type ) ) {
+		otherTeam = static_cast<idActor *>( other )->team;
+	} else if ( other->IsType( jkxCeilingTurret::Type ) ) {
+		otherTeam = static_cast<jkxCeilingTurret *>( other )->ProtectedTeam( );
+	} else {
+		return;
+	}
+	if ( other == player ||
+		 ( otherTeam == player->team &&
+		   !( incoming && other->IsType( idAI::Type ) && static_cast<idAI *>( other )->GetEnemy( ) == player ) ) ) {
+		return;
+	}
+	idEntity *previous = PlayerOpponent( *player );
+	if ( previous && previous->IsType( jkxJedi::Type ) ) {
+		if ( incoming && !other->IsType( jkxJedi::Type ) ) {
+			return;
+		}
+		if ( !incoming && player->weapon && player->weapon->IsType( jkxWeaponSaber::Type ) ) {
+			bool saberHit = false;
+			for ( int style = 1; style <= 3; ++style ) {
+				if ( !idStr::Icmp( damageDef, jkx::SaberStyleDamageDef( style ) ) ) {
+					saberHit = true;
+					break;
+				}
+			}
+			if ( !saberHit ) {
+				return;
+			}
+		}
+	}
+	player->spawnArgs.SetInt( "opponentSpawnId", gameLocal.GetSpawnId( other ) );
+}
+
+idEntity *jkxNPC::PlayerOpponent( const idPlayer &player ) {
+	idEntityPtr<idEntity> target;
 	target.SetSpawnId( player.spawnArgs.GetInt( "opponentSpawnId" ) );
 	return target.GetEntity( );
 }
@@ -988,7 +1033,7 @@ idEntity *jkxNPC::AlertOpponent( bool following ) {
 	spawnArgs.SetInt( "lastAlertID", event->id );
 	idEntityPtr<idEntity> owner;
 	owner.SetSpawnId( event->ownerSpawnId );
-	return HostileEnemy( owner.GetEntity( ) );
+	return HostileEnemy( owner.GetEntity( ), true );
 }
 
 bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {

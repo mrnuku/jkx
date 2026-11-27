@@ -13762,7 +13762,7 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		gameDebugLogDamage( "idPlayer", this, inflictor, attacker, &damageDef->dict, damageDefName, dir, damageScale, location,
 			damage, armorSave, oldHealth, oldHealth - damage, debugMethodOfDeath );
 		health -= damage;
-		jkxJedi::RecordPlayerOpponent( attacker, *this, damageDefName );
+		jkxNPC::RecordPlayerOpponent( attacker, *this, damageDefName );
 
 		GAMELOG_ADD ( va("player%d_damage_taken", entityNumber ), damage );
 		GAMELOG_ADD ( va("player%d_damage_%s", entityNumber, damageDefName), damage );

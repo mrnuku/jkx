@@ -1156,41 +1156,6 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 }
 
 // Outcast G_Damage remembers the player's opponent for allied followers.
-void jkxJedi::RecordPlayerOpponent( idEntity *attacker, idActor &victim, const char *damageDef ) {
-	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( !player || ( attacker != player && &victim != player ) || !attacker || !attacker->IsType( idActor::Type ) ||
-		 gameLocal.isMultiplayer || !gameLocal.world ||
-		 idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
-		return;
-	}
-	const bool incoming = &victim == player;
-	idActor	  *other	= incoming ? static_cast<idActor *>( attacker ) : &victim;
-	if ( other == player ||
-		 ( other->team == player->team &&
-		   !( incoming && other->IsType( idAI::Type ) && static_cast<idAI *>( other )->GetEnemy( ) == player ) ) ) {
-		return;
-	}
-	idActor *previous = PlayerOpponent( *player );
-	if ( previous && previous->IsType( jkxJedi::Type ) ) {
-		if ( incoming && !other->IsType( jkxJedi::Type ) ) {
-			return;
-		}
-		if ( !incoming && player->weapon && player->weapon->IsType( jkxWeaponSaber::Type ) ) {
-			bool saberHit = false;
-			for ( int style = 1; style <= 3; ++style ) {
-				if ( !idStr::Icmp( damageDef, jkx::SaberStyleDamageDef( style ) ) ) {
-					saberHit = true;
-					break;
-				}
-			}
-			if ( !saberHit ) {
-				return;
-			}
-		}
-	}
-	player->spawnArgs.SetInt( "opponentSpawnId", gameLocal.GetSpawnId( other ) );
-}
-
 bool jkxJedi::FindFollowerEnemy( ) {
 	idActor	  *opponent	  = static_cast<idActor *>( NearestVisibleEnemy( true ) );
 	bool	   fromAlert  = false;
@@ -3930,7 +3895,7 @@ void jkxJedi::ReactToProtectedThrowTargets( idActor &caster, bool pull, float ra
 
 bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
 	if ( caster.IsType( idPlayer::Type ) && caster.team == team ) {
-		idActor *opponent = PlayerOpponent( static_cast<idPlayer &>( caster ) );
+		idEntity *opponent = PlayerOpponent( static_cast<idPlayer &>( caster ) );
 		if ( opponent && opponent != this ) {
 			return false;
 		}

@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "CeilingTurret.h"
+#include "NPC.h"
 
 // Copyright (C) 2026 DarkMatter Productions
 
@@ -310,7 +311,11 @@ void jkxCeilingTurret::Fire( const idVec3 &position, idActor &target ) {
 void jkxCeilingTurret::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 							   const float damageScale, const int location ) {
 	if ( !Friendly( attacker ) ) {
+		const int previousHealth = health;
 		idAnimatedEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+		if ( health < previousHealth ) {
+			jkxNPC::RecordPlayerOpponent( attacker, *this, damageDefName );
+		}
 	}
 }
 
