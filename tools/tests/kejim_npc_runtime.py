@@ -185,6 +185,7 @@ def main() -> None:
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     parser.add_argument("--recover-weapon", nargs="?", const="e11", choices=("e11", "repeater", "bowcaster", "demp2", "disruptor", "flechette", "rocket", "baton"),
                         help="check a disarmed guard equipping and firing a dropped weapon")
+    parser.add_argument("--tower-search", action="store_true", help="isolate waypoint travel through the open tower door")
     parser.add_argument("--turret-target", action="store_true", help="exercise Jan's acquisition of hostile turret bodies")
     parser.add_argument("--weapon-reload", action="store_true", help="save and restore an NPC while approaching a dropped rifle")
     parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan"),
@@ -282,6 +283,9 @@ def main() -> None:
                     "echo TOWER_CLOSED", "testMission q3_door_549", "notarget", "setviewpos 1255 -229 -561 270",
                     "waitMsec 4000", "echo TOWER_OPEN", "trigger q3_door_549", "waitMsec 600",
                     "testMission q3_door_549", "waitMsec 10000", *(f"testMission {guard}" for guard in guards),
+                    "echo SEARCH_PAIR", "killMonsters " + " ".join(guards), "waitMsec 6000",
+                    *(f"testMission {guard}" for guard in guards),
+                    "echo SEARCH_SINGLE", f"killMonsters {guards[0]}", "waitMsec 6000", f"testMission {guards[0]}",
                 ]
             commands += [
                 "echo LOSS_END", "timescale 1",
@@ -398,6 +402,19 @@ def main() -> None:
                 "waitMsec 500", "remove rival",
             ])
         commands.extend(["waitMsec 1000; testMission receiver" for _ in range(12)])
+    if args.tower_search:
+        label = "kejim-tower-search"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "devmap jk2/kejim_post", "waitMsec 1600", "notarget", "killMonsters",
+            "setviewpos 1255 -229 -561 270", "trigger q3_door_549", "waitMsec 800",
+            'spawn stormtrooper name scout origin "184.41 396.17 0.25" angle 0 ignoreEnemies 1',
+            """script '$scout.setNeverDormant(1)'""", """script '$scout.jkxSetActor("SET_BEHAVIOR_STATE", 9)'""",
+            """script '$scout.setKey("searchHome", "187")'""", """script '$scout.setKey("searchGoal", "187")'""",
+            "ai_debugActions scout", "testMission q3_door_549",
+        ]
+        for _ in range(8):
+            commands += ["waitMsec 1200", "testMission scout"]
     if args.turret_target:
         label = "kejim-turret-target"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1092,14 +1109,27 @@ def main() -> None:
             opened = re.search(door, after)
             if not closed_marker or not open_marker or not initial or not opened or initial[1] == opened[1]:
                 raise RuntimeError("Tower door activation did not move its collision model")
+            full, pair_marker, rest = after.partition("\nSEARCH_PAIR")
+            pair, single_marker, single = rest.partition("\nSEARCH_SINGLE")
+            if not pair_marker or not single_marker:
+                raise RuntimeError("Missing squad isolation observations")
             for guard in guards:
                 pose = rf"testMission: name={guard} .*?origin=\(([^)]+)\)"
                 start = re.findall(pose, closed)
-                finish = re.search(pose, after)
+                finish = re.search(pose, full)
                 if not start or not finish:
                     raise RuntimeError(f"Missing search position for {guard}")
-                arrived = bool(re.search(rf"NPC_WAYPOINT_WAIT actor={guard} node={target} ", trial))
-                print(f"{guard} at {start[-1]} before opening, {finish[1]} after opening, reached {target}: {arrived}")
+                arrival = rf"NPC_WAYPOINT_WAIT actor={guard} node={target} "
+                if not re.search(arrival, closed + full + pair):
+                    raise RuntimeError(f"{guard} never reached waypoint {target} with the tower open and the pair retained")
+                phases = [("closed", closed), ("open", full), ("pair", pair)]
+                if guard == guards[0]:
+                    phases.append(("single", single))
+                for phase, sample in phases:
+                    positions = re.findall(pose, sample)
+                    if not positions:
+                        raise RuntimeError(f"Missing {phase} position for {guard}")
+                    print(f"{guard} {phase}: {positions[-1]}, arrived during phase: {bool(re.search(arrival, sample))}")
         print(f"Squad dissolved at {search[1]} ms after last sight at {observations[-1][2]} ms.")
         return
     if args.no_groups:
@@ -1145,6 +1175,11 @@ def main() -> None:
                 "WEAPON_SHOT actor=receiver weapon=weapon_e11 " not in released):
             raise RuntimeError(f"Rifle pursuit failed: distant={distant}, near={near}, seeks={seeks}, pickups={hits}, rival={rival}")
         print(f"Rifle goals after release: {seeks}. Receiver recovered {hits[0]} and fired. Other pickups: {rival}.")
+        return
+    if args.tower_search:
+        if not re.search(r"NPC_WAYPOINT_WAIT actor=scout node=187 ", log):
+            raise RuntimeError("Scout did not reach the waypoint inside the open tower")
+        print("Scout reached waypoint 187 through the open tower door.")
         return
     if args.turret_target:
         if not re.search(r"^DEFAULT_TARGET 0\b", log, re.M):
