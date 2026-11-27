@@ -894,7 +894,7 @@ def main() -> None:
         commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
                     f"setviewpos {leader_pose}", "ai_debugActions shooter",
                     'spawn jan name shooter origin "230 -1796 -62" angle 0 model jan_armed_model def_attach_e11 jan_e11_held '
-                    'action_rangedAttack 1 action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 '
+                    'action_rangedAttack 1 action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 action_rangedAttack_overrideLegs 0 '
                     'def_attack_e11 projectile_e11_guard onlyTarget defender',
                     'spawn stormtrooper name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 5000',
                     "waitMsec 600", """script '$shooter.setNamedEnemy("defender")'"""]
@@ -1486,8 +1486,8 @@ void startRaisedJump() {
             if float(speed) > 1:
                 angle = flash_angle("e11", basis, bolt)
                 moving.append((int(tick), float(speed), round(angle, 2)))
-        if not moving:
-            raise RuntimeError("No moving follower E-11 release in the Kejim trace")
+        if not any(180 <= moving[i + 2][0] - first[0] <= 216 for i, first in enumerate(moving[:-2])):
+            raise RuntimeError(f"Expected three consecutive moving E-11 releases in one burst: {moving}")
         print(f"Moving releases (game ms, horizontal units/s, muzzle-to-bolt degrees): {moving}")
         return
     if args.escort_shot:
