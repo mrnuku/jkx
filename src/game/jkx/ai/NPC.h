@@ -4,6 +4,8 @@
 
 namespace jk2 {
 struct squad_t;
+bool ActorInFOV( const idActor &observer, const idActor &target, const idVec3 &forward, float horizontal,
+				 float vertical );
 bool TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
 						int mask );
 bool InKnockdown( const idAnimBlend &legs, int now );

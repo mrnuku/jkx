@@ -216,6 +216,7 @@ def main() -> None:
     parser.add_argument("--escort-backup", action="store_true", help="check Jan backing away from a stationary nearby leader")
     parser.add_argument("--escort-sight", action="store_true", help="check follow spacing when a friendly blocks the muzzle lane")
     parser.add_argument("--escort-shot", action="store_true", help="check an armed follower's fire with the target's head covered")
+    parser.add_argument("--escort-fov", action="store_true", help="check follower visibility when the opponent changes elevation")
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
@@ -827,6 +828,20 @@ def main() -> None:
             """script 'sys.println("UNARMED_TRACKING " + ($escort.getEnemy() == $second_guard))'""",
             """script 'sys.println("UNARMED_FACING " + (sys.angToForward($escort.getAngles()) * sys.vecNormalize($player1.getOrigin() - $escort.getOrigin())))'""",
         ]
+    if args.escort_fov:
+        label = "kejim-escort-fov"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+                    "setviewpos 226 -1723 8 0", "ai_debugActions shooter",
+                    'spawn jan name shooter origin "230 -1796 -62" angle 0 vfov 24 model jan_armed_model '
+                    'def_attach_e11 jan_e11_held alt_fire 0 action_rangedAttack 1 action_rangedAttack_anim ranged_attack '
+                    'action_rangedAttack_rate 0.8 def_attack_e11 projectile_e11_guard onlyTarget defender',
+                    'spawn stormtrooper name defender source_targetname defender origin "476 -1796 -62" behavior bs_wait health 5000',
+                    "waitMsec 600", """script '$shooter.setNamedEnemy("defender")'""", "waitMsec 3000",
+                    'spawn func_static name platform origin "476 -1796 55" solid 1 mins "-48 -48 -8" maxs "48 48 0"',
+                    "echo RAISE_TARGET", 'script "$defender.setOrigin(\'476 -1796 56\')"',
+                    "waitMsec 3000", "testMission defender", "echo LOWER_TARGET", """script '$platform.remove()'""",
+                    'script "$defender.setOrigin(\'476 -1796 -62\')"', "waitMsec 3000", "testMission defender"]
     if args.escort_shot:
         label = "kejim-escort-shot"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1362,6 +1377,23 @@ void startRaisedJump() {
             if not facing or float(facing[1]) < 0.85:
                 raise RuntimeError(f"Follower facing or retained target failed at {marker}. See {label}.log")
         print(f"Jan cleared the living target, retained {deadline[1]} ms on her enemy check, and fired after reacquiring it.")
+        return
+    if args.escort_fov:
+        _, _, elevation = log.partition("\nRAISE_TARGET")
+        raised, _, lowered = elevation.partition("\nLOWER_TARGET")
+        for name, phase in (("raised", raised), ("lowered", lowered)):
+            seen = re.findall(r"FOLLOW_AIM .*? inFov=(\d+)", phase)
+            position = re.search(r"testMission: name=defender .*? origin=\(([^)]+)\)", phase)
+            if not position or not seen or seen[0] != "0" or "1" not in seen:
+                raise RuntimeError(f"Follower failed to turn into vertical FOV at {name}: {seen}")
+            height = float(position[1].split()[2])
+            if (name == "raised" and height < 54) or (name == "lowered" and height > -60):
+                raise RuntimeError(f"Target missed the {name} station: {position[1]}")
+            before, _, after = phase.partition(" inFov=1")
+            if "FOLLOW_SHOT " in before or "FOLLOW_SHOT " not in after:
+                raise RuntimeError(f"Follower did not hold then resume E-11 fire at {name}")
+            print(f"{name}: target Z {height:.1f}, {seen.index('1')} decisions until visible, "
+                  f"{after.count('FOLLOW_SHOT ')} subsequent shots")
         return
     if args.escort_shot:
         _, _, phases = log.partition("\nOPEN_LANE")

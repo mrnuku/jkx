@@ -523,17 +523,7 @@ static bool SurrenderFOV( const idActor &observer, const idActor &subject, float
 	idVec3 eyes;
 	idMat3 axis;
 	observer.GetViewPos( eyes, axis );
-	const idAngles view		= axis.ToAngles( );
-	const idVec3   points[] = { subject.GetPhysics( )->GetAbsBounds( ).GetCenter( ), subject.GetEyePosition( ),
-								subject.GetPhysics( )->GetOrigin( ) };
-	for ( const idVec3 &point : points ) {
-		const idAngles aim = ( point - eyes ).ToAngles( );
-		if ( idMath::Fabs( idMath::AngleDelta( aim.yaw, view.yaw ) ) <= yaw &&
-			 idMath::Fabs( idMath::AngleDelta( aim.pitch, view.pitch ) ) <= 30.0f ) {
-			return true;
-		}
-	}
-	return false;
+	return jk2::ActorInFOV( observer, subject, axis[ 0 ], yaw, 30.0f );
 }
 
 bool jkxStormtrooper::CheckSurrender( ) {
