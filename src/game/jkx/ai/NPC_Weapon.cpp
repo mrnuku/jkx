@@ -387,8 +387,9 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 				if ( model && !model->IsHidden( ) && model->GetBindMaster( ) == this &&
 					 !idStr::Icmp( model->spawnArgs.GetString( "muzzle_attack" ), attackName ) ) {
 					const idMat3 &basis = model->GetRenderEntity( )->axis;
-					gameLocal.Printf( "FOLLOW_MODEL t=%d actor=%s weapon=%s basis=(%s) bolt=(%s)\n", gameLocal.time,
-									  GetName( ), attackName, basis.ToString( 5 ), dir.ToString( 5 ) );
+					gameLocal.Printf( "FOLLOW_MODEL t=%d actor=%s weapon=%s basis=(%s) bolt=(%s) speed=%.2f\n",
+									  gameLocal.time, GetName( ), attackName, basis.ToString( 5 ), dir.ToString( 5 ),
+									  physicsObj.GetLinearVelocity( ).ToVec2( ).Length( ) );
 					break;
 				}
 			}
