@@ -348,11 +348,14 @@ def main() -> None:
                             "killMonsters", "setviewpos 335 -1990 8 0", "ai_debugActions *", *setup,
                             'spawn stormtrooper name opponent source_targetname opponent origin "476 -2170 -56" behavior bs_wait health 5000']
                 for guard, y in zip(guards, (-1796, -1870)):
-                    commands.append(f'spawn jan name {guard} origin "476 {y} -56" ignoreEnemies 0 onlyTarget opponent '
+                    commands.append(f'spawn jan name {guard} origin "476 {y} -56" cinematic 1 passive 1 ignoreEnemies 0 onlyTarget opponent '
                                     'cover_nearest 1 model jan_armed_model def_attach_e11 jan_e11_held '
                                     'action_rangedAttack 1 action_rangedAttack_anim ranged_attack def_attack_e11 projectile_e11_guard')
                 for guard in guards:
-                    commands.extend([f"""script '${guard}.setNamedLeader("kyle")'""",
+                    commands.extend([f"""script '${guard}.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""",
+                                     f"""script '${guard}.jkxSetActor("SET_LOOK_FOR_ENEMIES", 1)'""",
+                                     f"""script '${guard}.jkxSetActor("SET_IGNOREENEMIES", 0)'""",
+                                     f"""script '${guard}.setNamedLeader("kyle")'""",
                                      f"""script '${guard}.jkxSetActor("SET_BEHAVIOR_STATE", 9)'""",
                                      f"""script '${guard}.setNamedEnemy("opponent")'"""])
                 commands.append("waitMsec 2000")
