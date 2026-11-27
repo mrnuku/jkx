@@ -1,8 +1,10 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
+#include "../../ai/AI_Manager.h"
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
 #include "SquadTactics.h"
+#include "StormtrooperTactics.h"
 extern const idEventDef AI_WeaponChargeFire( "<weaponChargeFire>", "ssd" );
 extern const idEventDef AI_CombatE11Shot( "<jkxCombatE11Shot>", "sd" );
 extern const idEventDef AI_ScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
@@ -603,7 +605,39 @@ void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
 	}
 }
 
+// AI_Default delegates an armed, unescorted fight to NPC_BSST_Attack.
+bool jkxNPC::CanAimInfantryWeapon( ) const {
+	const idEntity *target = GetEnemy( );
+	if ( !target || target->health <= 0 || spawnArgs.GetBool( "weapon_none" ) ||
+		 spawnArgs.GetBool( "no_ranged_fire" ) || target->spawnArgs.GetBool( "no_npc_shots" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "attackDelay" ) ) {
+		return false;
+	}
+	idVec3		direction = enemy.lastKnownPosition - physicsObj.GetOrigin( );
+	const float distance  = direction.Normalize( );
+	return jk2::InTrooperFiringCone( distance * distance, direction * viewAxis[ 0 ] );
+}
+
 bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
+	if ( action == &actionRangedAttack && team == AITEAM_MARINE && !aifl.scripted && !FollowingLeader( ) &&
+		 !spawnArgs.GetBool( "force_fire" ) && !spawnArgs.GetBool( "weapon_none" ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "behavior", "bs_default" ), "bs_default" ) &&
+		 ( jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BLASTER ||
+		   jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BRYAR_PISTOL ) &&
+		 enemy.ent && enemy.ent->IsType( idActor::Type ) ) {
+		idActor *opponent = static_cast<idActor *>( enemy.ent.GetEntity( ) );
+		if ( !CanAimInfantryWeapon( ) || !enemy.fl.visible ||
+			 opponent->spawnArgs.GetInt( "surrenderTime" ) > gameLocal.time ||
+			 opponent->spawnArgs.GetBool( "forced_march" ) ) {
+			return false;
+		}
+		idVec3 muzzle;
+		idMat3 axis;
+		if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {
+			muzzle = GetEyePosition( );
+		}
+		return HasRifleShot( *opponent, muzzle );
+	}
 	if ( action == &actionRangedAttack && spawnArgs.GetBool( "weapon_none" ) ) {
 		return false;
 	}
@@ -611,6 +645,15 @@ bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 		return false;
 	}
 
+	if ( action == &actionRangedAttack && FollowingLeader( ) ) {
+		const idVec3 direction = enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
+		const float	 yaw	   = idMath::Fabs( idMath::AngleDelta( viewAxis[ 0 ].ToYaw( ), direction.ToYaw( ) ) );
+		// NPC_BSFollowLeader tests yaw against both authored FOV values.
+		if ( gameLocal.time < spawnArgs.GetInt( "attackDelay" ) || yaw >= spawnArgs.GetFloat( "fov", "180" ) * 0.2f ||
+			 yaw >= spawnArgs.GetFloat( "vfov", "120" ) * 0.25f ) {
+			return false;
+		}
+	}
 	if ( action == &actionRangedAttack && enemy.ent->IsType( idActor::Type ) &&
 		 spawnArgs.GetBool( "crouch_weapon_spine" ) && !spawnArgs.GetBool( "force_fire" ) ) {
 		idVec3 muzzle;

@@ -42,6 +42,7 @@ protected:
 	bool CheckForEnemy( bool useFov, bool force ) override;
 	bool RangedChaseEnabled( ) const override;
 
+	bool CanAimInfantryWeapon( ) const;
 	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL, idVec3 *impact = NULL );
 
 	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
