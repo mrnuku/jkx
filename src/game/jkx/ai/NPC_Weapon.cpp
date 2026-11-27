@@ -929,8 +929,7 @@ bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 		}
 		const float yaw = idMath::Fabs( idMath::AngleDelta( facing.ToYaw( ), direction.ToYaw( ) ) );
 		// NPC_BSFollowLeader tests yaw against both authored FOV values.
-		if ( gameLocal.time < spawnArgs.GetInt( "attackDelay" ) || yaw >= spawnArgs.GetFloat( "fov", "180" ) * 0.2f ||
-			 yaw >= spawnArgs.GetFloat( "vfov", "120" ) * 0.25f ) {
+		if ( yaw >= spawnArgs.GetFloat( "fov", "180" ) * 0.2f || yaw >= spawnArgs.GetFloat( "vfov", "120" ) * 0.25f ) {
 			return false;
 		}
 		if ( enemy.ent->IsType( idActor::Type ) && !spawnArgs.GetBool( "force_fire" ) ) {
