@@ -284,6 +284,7 @@ def main() -> None:
     parser.add_argument("--exterior-alarm-generator", action="store_true", help="start with the shuttle guards and escort Jan through the generator encounter")
     parser.add_argument("--gonk", action="store_true", help="follow the authored Gonk patrol across a reload")
     parser.add_argument("--gonk-death", action="store_true", help="capture the retail medium explosion at the Gonk spawn")
+    parser.add_argument("--gonk-callbacks", action="store_true", help="exercise Gonk use and pain script dispatch")
     args = parser.parse_args()
     if args.exterior_alarm_generator:
         args.alarm_generator = True
@@ -1211,10 +1212,33 @@ def main() -> None:
                     "setviewpos 2700 -1190 -556 21 27 0", "trigger q3_combat_actor_spawner_200",
                     "waitMsec 250", f"damage {actor} 10000", "waitMsec 200",
                     'screenshot "screenshots/gonk-destruction.png"', "waitMsec 1800", "testMission " + actor]
+    if args.gonk_callbacks:
+        label = "kejim-gonk-callbacks"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        actor = "q3_combat_actor_spawner_200_actor"
+        commands = ["g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 15000",
+                    "setviewpos 2700 -1190 -556 21 27 0", "trigger q3_combat_actor_spawner_200",
+                    "waitMsec 250", "testMission call installGonkCallbacks script/test_gonk.script",
+                    "wait 2", f"""script '${actor}.activate($player1)'""", "waitMsec 100",
+                    f"damage {actor} 1", "waitMsec 100", f"testMission {actor}"]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
     with ExitStack() as cleanup:
+        if args.gonk_callbacks:
+            overlay = profile / "jkx/script/test_gonk.script"
+            overlay.parent.mkdir(parents=True, exist_ok=True)
+            with overlay.open("x", encoding="ascii") as output:
+                cleanup.callback(overlay.unlink)
+                output.write("""
+void usedGonk(entity actor) { sys.println("GONK_CALLBACK use " + actor.getName()); }
+void hurtGonk(entity actor) { sys.println("GONK_CALLBACK pain " + actor.getName()); }
+void installGonkCallbacks() {
+    entity actor = sys.getEntity("q3_combat_actor_spawner_200_actor");
+    actor.setKey("actor_use_function", "usedGonk");
+    actor.setKey("actor_pain_function", "hurtGonk");
+}
+""")
         if args.escort_shot:
             overlay = profile / "jkx/script/test_follow_turn.script"
             overlay.parent.mkdir(parents=True, exist_ok=True)
@@ -1254,6 +1278,12 @@ void startRaisedJump() {
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.gonk_callbacks:
+        received = re.findall(r"GONK_CALLBACK (use|pain) " + actor + r"\b", log)
+        if received != ["use", "pain"]:
+            raise RuntimeError(f"Expected one use followed by one pain callback, got {received}")
+        print("Observed Gonk callbacks:", received)
+        return
     if args.gonk_death:
         warnings = [line for line in log.splitlines() if "WARNING" in line and
                     any(word in line.lower() for word in ("med_explode", "medium_explosion", "invalid impact"))]
