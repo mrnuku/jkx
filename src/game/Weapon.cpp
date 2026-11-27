@@ -464,6 +464,9 @@ void rvViewWeapon::UpdatePresentationWeapon( bool showViewModel ) {
 		FreeVRArmsDef();
 	}
 
+	if ( pm_thirdPerson.GetBool( ) ) {
+		weapon->UpdateDrawnCharge( false );
+	}
 	weapon->RestoreAuthoritativeViewModelTransform();
 	GetPhysics()->SetOrigin( authoritativeOrigin );
 	GetPhysics()->SetAxis( authoritativeAxis );
@@ -1825,10 +1828,8 @@ void rvWeapon::UpdatePresentationEffects( void ) {
 	idVec3 vrOrigin;
 	idMat3 vrAxis;
 	const bool vrHeld = owner->GetVRWeaponTransform( vrOrigin, vrAxis, true );
-	idVec3 origin;
-	idMat3 axis;
-	if ( !vrHeld && GetGlobalJointTransform( true, flashJointView, origin, axis ) ) {
-		weaponPresentation.MoveViewCharge( origin );
+	if ( !pm_thirdPerson.GetBool( ) ) {
+		UpdateDrawnCharge( true );
 	}
 
 	if ( !vrHeld && lightHandles[ WPLIGHT_MUZZLEFLASH ] != -1 ) {
@@ -1848,6 +1849,36 @@ void rvWeapon::UpdatePresentationEffects( void ) {
 		light.origin += presentationFlashlightBackoff;
 		UpdateLight( WPLIGHT_FLASHLIGHT );
 	}
+}
+
+// Anchor to the actual submitted mesh, including foreshortening and visual offsets.
+void rvWeapon::UpdateDrawnCharge( bool firstPerson ) {
+	if ( !weaponPresentation.HasCharge( ) ) {
+		return;
+	}
+	idEntity *model = firstPerson ? static_cast<idEntity *>( viewModel.GetEntity( ) ) : worldModel.GetEntity( );
+	if ( !model || model->GetModelDefHandle( ) < 0 ) {
+		return;
+	}
+	const renderEntity_t *mesh = gameRenderWorld->GetRenderEntity( model->GetModelDefHandle( ) );
+	if ( !mesh || !mesh->hModel ) {
+		return;
+	}
+	const jointHandle_t joint = firstPerson ? flashJointView : flashJointWorld;
+	idVec3				tip;
+	if ( joint >= 0 && joint < mesh->numJoints && mesh->joints ) {
+		tip = mesh->joints[ joint ].ToVec3( );
+	} else if ( !firstPerson ) {
+		const idBounds bounds = mesh->hModel->Bounds( mesh );
+		if ( bounds.IsCleared( ) ) {
+			return;
+		}
+		tip	  = bounds.GetCenter( );
+		tip.x = bounds[ 1 ].x;
+	} else {
+		return;
+	}
+	weaponPresentation.MoveDrawnCharge( mesh->origin + tip * mesh->axis, firstPerson );
 }
 
 /*

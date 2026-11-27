@@ -991,7 +991,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		const idVec3 normal		  = collision.c.normal;
 		const float	 normalLength = normal.LengthSqr( );
 		const float	 approach	  = velocity * normal;
-		if ( reflections < 0 || ( reflections >= 16 && !( forceField && jk2::IsBlasterBolt( this ) ) ) ||
+		if ( reflections < 0 || ( reflections >= 16 && !( forceField && jk2::UsesBlasterImpact( this ) ) ) ||
 			 !( normalLength >= 0.99f && normalLength <= 1.01f ) ||
 			 !( approach < 0.0f && velocity.LengthSqr( ) < idMath::INFINITY ) ) {
 			Fizzle( );
@@ -1023,7 +1023,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	const bool deferDeathImpulse =
 		canDamage && ent->health > 0 &&
 		( ( ent->IsType( idPlayer::Type ) && spawnArgs.GetBool( "death_only_player_impulse" ) ) ||
-		  ( ent->IsType( idActor::Type ) && jk2::IsBlasterBolt( this ) ) );
+		  ( ent->IsType( idActor::Type ) && jk2::UsesBlasterImpact( this ) ) );
 	if ( impactDamageDef && !deferDeathImpulse ) {
 		ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 	}
@@ -1208,7 +1208,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				}
 			}	
 // RAVEN END
-			if ( jk2::IsBlasterBolt( this ) && ent->IsType( idActor::Type ) ) {
+			if ( jk2::UsesBlasterImpact( this ) && ent->IsType( idActor::Type ) ) {
 				static_cast<jkxBoltProjectile *>( this )->LocateBlasterImpact( *static_cast<idActor *>( ent ),
 																			   collision, dir );
 			}

@@ -10,7 +10,4 @@ public:
 protected:
 	fireProfile_t FireProfile( bool alternate ) const override;
 	void ProcessTrigger( bool alternate ) override;
-
-private:
-	bool SelectReplacement( int index );
 };

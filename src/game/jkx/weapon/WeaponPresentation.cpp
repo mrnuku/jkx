@@ -21,8 +21,17 @@ int jkxWeaponPresentation::LightId( ) const {
 	return chargeLightHandle != -1 ? chargeLight.lightId : ( muzzleLightHandle != -1 ? muzzleLight.lightId : 0 );
 }
 
-void jkxWeaponPresentation::MoveViewCharge( const idVec3 &origin ) {
-	if ( chargeLightHandle != -1 && chargeLight.allowLightInViewID != 0 && !chargeLightClipped ) {
+void jkxWeaponPresentation::MoveDrawnCharge( const idVec3 &origin, bool firstPerson ) {
+	if ( chargeSprite != -1 ) {
+		const renderEntity_t *current = gameRenderWorld->GetRenderEntity( chargeSprite );
+		if ( current && ( current->weaponDepthHackInViewID != 0 ) == firstPerson && current->origin != origin ) {
+			renderEntity_t sprite = *current;
+			sprite.origin		  = origin;
+			gameRenderWorld->UpdateEntityDef( chargeSprite, &sprite );
+		}
+	}
+	if ( chargeLightHandle != -1 && ( chargeLight.allowLightInViewID != 0 ) == firstPerson && !chargeLightClipped &&
+		 chargeLight.origin != origin ) {
 		chargeLight.origin = origin;
 		gameRenderWorld->UpdateLightDef( chargeLightHandle, &chargeLight );
 	}
@@ -115,13 +124,24 @@ void jkxWeaponPresentation::PresentCharge( idActor &actor, jk2::weapon_t weapon,
 	}
 	PresentChargeLight( actor, origin, viewID, start, fullChargeTime, fallbackColor );
 	const float progress = idMath::ClampFloat( 0.0f, 1.0f, MS2SEC( gameLocal.time - start ) );
-	const float size =
-		( 1.5f + 6.0f * progress ) * ( idStr::Icmp( materialName, "jkx/charge/demp2" ) == 0 ? 1.75f : 1.0f );
+	float size = ( 1.5f + 6.0f * progress ) * ( idStr::Icmp( materialName, "jkx/charge/demp2" ) == 0 ? 1.75f : 1.0f );
 	renderEntity_t sprite = { };
 	sprite.entityNum	  = actor.entityNumber;
 	sprite.origin		  = origin;
 
 	sprite.axis			= view != NULL ? view->viewaxis : actor.viewAxis;
+	if ( weapon == jk2::weapon_t::WP_BRYAR_PISTOL ) {
+		idRandom random( gameLocal.time ^ actor.entityNumber );
+		size		= 6.0f * ( progress + 0.5f * random.RandomFloat( ) );
+		sprite.axis = idAngles( 0.0f, 0.0f, 360.0f * random.RandomFloat( ) ).ToMat3( ) * sprite.axis;
+		if ( viewID && actor.IsType( idPlayer::Type ) && g_viewKick.GetFloat( ) > 0.0f ) {
+			idPlayer &player = static_cast<idPlayer &>( actor );
+			if ( !player.IsVRHandAiming( ) ) {
+				const float shake = gameLocal.time - start > fullChargeTime ? 0.1f : progress * progress * 0.3f;
+				player.playerView.StartCameraShake( shake * g_viewKick.GetFloat( ), 100 );
+			}
+		}
+	}
 	sprite.hModel		= renderModelManager->FindModel( "_sprite" );
 	sprite.customShader = declManager->FindMaterial( materialName, false );
 	if ( sprite.customShader == NULL ) {

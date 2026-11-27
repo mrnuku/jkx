@@ -83,6 +83,15 @@ void jkxBoltProjectile::ReadLayers( ) {
 		}
 	}
 	layerCount = count;
+	// FX_BryarAltProjectileThink repeats the powerup effect for each extra unit.
+	// The charged profile already supplies its first two additive layers.
+	const int charge = spawnArgs.GetInt( "bolt_charge" );
+	if ( count == 5 && jk2::IsBryarBolt( this ) ) {
+		for ( int unit = 2; unit < charge; ++unit ) {
+			layers[ layerCount++ ] = layers[ 3 ];
+			layers[ layerCount++ ] = layers[ 4 ];
+		}
+	}
 }
 
 void jkxBoltProjectile::Hide( ) {
@@ -94,18 +103,32 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 								float timeSinceFire, float damagePower ) {
 	spawnArgs.SetInt( "bolt_birth", gameLocal.time - SEC2MS( timeSinceFire ) );
 	spawnArgs.SetBool( "bolt_charged", damagePower > 1.0f && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0' );
-	if ( jk2::IsBlasterBolt( this ) ) {
+	const bool rifle = jk2::IsBlasterBolt( this );
+	if ( rifle || jk2::IsBryarBolt( this ) ) {
 		spawnArgs.SetBool( "clipmask_rendermodel", true );
-		const bool npc = owner && !owner->IsType( idPlayer::Type );
-		spawnArgs.Set( "def_bolt", npc ? "bolt_e11_npc" : "bolt_e11" );
 		spawnArgs.SetBool( "detonate_on_fuse", false );
-		const int	  skill	 = g_skill.GetInteger( );
-		const int	  damage = npc ? ( skill <= 0 ? 6 : skill == 1 ? 12 : 16 ) : 20;
-		const idDict *base	 = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
-		if ( base && base->GetInt( "damage" ) > 0 ) {
-			damagePower *= float( damage ) / base->GetInt( "damage" );
+		const bool npc	  = owner && !owner->IsType( idPlayer::Type );
+		const int  skill  = g_skill.GetInteger( );
+		int		   damage = 14;
+		float	   speed  = 1800.0f;
+		if ( rifle ) {
+			spawnArgs.Set( "def_bolt", npc ? "bolt_e11_npc" : "bolt_e11" );
+			damage			   = npc ? ( skill <= 0 ? 6 : skill == 1 ? 12 : 16 ) : 20;
+			const idDict *base = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
+			if ( base && base->GetInt( "damage" ) > 0 ) {
+				damagePower *= float( damage ) / base->GetInt( "damage" );
+			}
+			speed = npc ? ( skill < 2 ? 1150.0f : 1610.0f ) : 2300.0f;
+		} else {
+			if ( npc ) {
+				spawnArgs.Set( "def_damage", "damage_bryar_imperial" );
+			}
+			spawnArgs.SetBool( "shield_reflectable", true );
+			const bool alternate = spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0';
+			spawnArgs.Set( "def_bolt", npc && !alternate ? "bolt_bryar_npc" : "bolt_bryar" );
+			spawnArgs.SetInt( "bolt_charge", idMath::ClampInt( 1, 5, int( damagePower ) ) );
+			damage *= spawnArgs.GetInt( "bolt_charge" );
 		}
-		const float speed = npc ? ( skill < 2 ? 1150.0f : 1610.0f ) : 2300.0f;
 		spawnArgs.SetFloat( "speed", speed );
 		idVec3 muzzle = start;
 		if ( owner ) {
@@ -124,8 +147,9 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 		}
 		idProjectile::Launch( muzzle, direction, vec3_origin, timeSinceFire, damagePower );
 		if ( g_debugWeapon.GetBool( ) ) {
-			gameLocal.Printf( "E11_LAUNCH time=%d shooter=%s speed=%.0f damage=%d\n", gameLocal.time,
-							  owner ? owner->GetName( ) : "", GetPhysics( )->GetLinearVelocity( ).Length( ), damage );
+			gameLocal.Printf( "%s_LAUNCH time=%d shooter=%s speed=%.0f damage=%d\n", rifle ? "E11" : "BRYAR",
+							  gameLocal.time, owner ? owner->GetName( ) : "",
+							  GetPhysics( )->GetLinearVelocity( ).Length( ), damage );
 		}
 		return;
 	}
@@ -220,11 +244,17 @@ int jkxBoltProjectile::BlasterDamage( int damage, const idAnimator &animator, in
 }
 
 void jkxBoltProjectile::RestartBlasterTrail( ) {
-	if ( !jk2::IsBlasterBolt( this ) ) {
+	if ( !jk2::UsesBlasterImpact( this ) ) {
 		return;
 	}
 	spawnArgs.SetInt( "bolt_birth", gameLocal.time );
-	spawnArgs.Set( "def_bolt", owner && !owner->IsType( idPlayer::Type ) ? "bolt_e11_npc" : "bolt_e11" );
+	const bool npc = owner && !owner->IsType( idPlayer::Type );
+	if ( jk2::IsBlasterBolt( this ) ) {
+		spawnArgs.Set( "def_bolt", npc ? "bolt_e11_npc" : "bolt_e11" );
+	} else {
+		const bool primary = !spawnArgs.GetString( "def_bolt_charged" )[ 0 ];
+		spawnArgs.Set( "def_bolt", npc && primary ? "bolt_bryar_npc" : "bolt_bryar" );
+	}
 	FreeLayers( );
 	layerCount = -1;
 }
@@ -244,8 +274,8 @@ void jkxBoltProjectile::Present( ) {
 		return;
 	}
 	const int	 age	= gameLocal.time - spawnArgs.GetInt( "bolt_birth" );
-	const float	 scale	= jk2::IsBlasterBolt( this ) ? 0.05f + 0.95f * idMath::ClampFloat( 0.0f, 1.0f, age / 75.0f )
-													 : idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
+	const float	 scale	= jk2::UsesBlasterImpact( this ) ? 0.05f + 0.95f * idMath::ClampFloat( 0.0f, 1.0f, age / 75.0f )
+														 : idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
 	for ( int index = 0; index < layerCount; ++index ) {
 		boltLayer_t	  &layer  = layers[ index ];
