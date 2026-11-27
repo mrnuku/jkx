@@ -1364,7 +1364,7 @@ struct campaignRunners_t {
 static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
 								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
-								 uint64_t *workBudget = NULL, bool expandPcm8 = false );
+								 uint64_t *workBudget = NULL, bool expandPcm8 = false, bool refreshOwned = false );
 
 static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false,
 									 bool globalVoice = false, bool looping = false );
@@ -10610,7 +10610,8 @@ static bool WriteExpandedPcm8( const idList<unsigned char> &bytes, idFile &file,
 }
 
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
-								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget, bool expandPcm8 ) {
+								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget, bool expandPcm8,
+								 bool refreshOwned ) {
 	idList<unsigned char> bytes;
 	const uint64_t		  maxInput = 16u * 1024u * 1024u;
 	if ( !assets.Read( reference, bytes, inputLimit < maxInput ? inputLimit : maxInput ) ) {
@@ -10625,7 +10626,8 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 		*workBudget -= work;
 	}
 	const idStr pending = output + ".pending";
-	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+	if ( ( !refreshOwned && fileSystem->ReadFile( output, NULL ) >= 0 ) ||
+		 fileSystem->ReadFile( pending, NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: sound output already exists: %s", output.c_str( ) );
 		return false;
 	}
@@ -15872,7 +15874,7 @@ static void ExportJK2SentrySounds( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 sentry sound export failed; incomplete owned outputs removed" );
 }
 
-static bool ExportMouseActor( assetSet_t &assets, idList<idStr> &owned ) {
+static bool ExportMouseActor( assetSet_t &assets, idList<idStr> &owned, bool refreshOwned ) {
 	const char		  definition[] = "entityDef mouse_droid\n{\n"
 									 "\"spawnclass\" \"jkxMouseDroid\"\n"
 									 "\"inherit\" \"mouse_actor\"\n"
@@ -15887,7 +15889,8 @@ static bool ExportMouseActor( assetSet_t &assets, idList<idStr> &owned ) {
 		const idStr		 sample = va( "sound/jk2/mouse_%s.wav", cues[ i ] );
 		const idStr		 path	= va( "sound/chars/mouse/misc/%s.mp3", cues[ i ] );
 		assetReference_t reference;
-		if ( !ResolveIcarusSound( assets, path, reference ) || !ExportResolvedSound( assets, reference, sample ) ) {
+		if ( !ResolveIcarusSound( assets, path, reference ) ||
+			 !ExportResolvedSound( assets, reference, sample, 1024u * 1024u, NULL, NULL, false, refreshOwned ) ) {
 			return false;
 		}
 		owned.Append( sample );
@@ -15925,7 +15928,7 @@ static void ExportJK2BaseMouse( const char *base, bool actorOnly ) {
 		return;
 	}
 	if ( actorOnly ) {
-		if ( ExportMouseActor( assets, owned ) ) {
+		if ( ExportMouseActor( assets, owned, true ) ) {
 			common->Printf( "jkxQ3Convert: exported JK2 mouse actor data\n" );
 		} else {
 			common->Warning( "jkxQ3Convert: mouse actor export failed" );
@@ -15945,7 +15948,7 @@ static void ExportJK2BaseMouse( const char *base, bool actorOnly ) {
 	if ( success ) {
 		owned.Append( soundDecl );
 		success = ExportStaticMd3( base, "models/players/mouse/lower.md3", "base_mouse", &owned ) &&
-				  ExportMouseActor( assets, owned );
+				  ExportMouseActor( assets, owned, false );
 	}
 	if ( success ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 Base mouse bundle\n" );

@@ -26,15 +26,20 @@ void jkxMouseDroid::Spawn( ) {
 }
 
 void jkxMouseDroid::Think( ) {
-	const idVec3 before = physicsObj.GetOrigin( );
+	const bool backing	= spawnArgs.GetBool( "backingUp" );
+	const bool spinning = spawnArgs.GetBool( "spinning" );
 	jkxGroundDroid::Think( );
 	if ( health <= 0 ) {
 		return;
 	}
-	const bool moving = before.Dist2XY( physicsObj.GetOrigin( ) ) > Square( 0.1f );
+	// G_CheckMovingLoopingSounds follows commanded movement even against an obstruction.
+	const bool moving = spawnArgs.FindKey( "remoteForward" ) ? spawnArgs.GetFloat( "remoteForward" ) != 0.0f
+															 : !spinning && ( backing || move.fl.moving );
 	if ( moving != spawnArgs.GetBool( "motorPlaying" ) ) {
 		if ( moving ) {
-			StartSound( "snd_motor", SND_CHANNEL_BODY, 0, false, NULL );
+			if ( StartSound( "snd_motor", SND_CHANNEL_BODY, 0, false, NULL ) && DebugActions( ) ) {
+				gameLocal.Printf( "MOUSE_MOTOR actor=%s playing=1\n", GetName( ) );
+			}
 		} else {
 			StopSound( SND_CHANNEL_BODY, false );
 		}

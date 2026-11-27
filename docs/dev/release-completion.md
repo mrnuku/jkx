@@ -12792,3 +12792,5 @@ state and older implementation boundaries do not override the current roadmap.
 
 - Jan accounts for elevation when deciding whether she can see and shoot an opponent while following you.
 - The Kejim Post Gonk follows its three-stop patrol, pauses at the markers and resumes its route after a mid-patrol save. It supplies battery charge, crackles when shot and can be driven through a scripted droid camera.
+
+- The Kejim mouse droid follows its scripted route with its motor and patrol sounds, backs away when stepped on, and reacts to DEMP2. This changes the JKX save layout. Start a fresh game after updating.
