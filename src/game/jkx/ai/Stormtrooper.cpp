@@ -198,8 +198,7 @@ bool jkxStormtrooper::RequestCoverFire( const jk2::squad_t &group, const idVec3 
 		impact = trace.endpos;
 	}
 	const int age = gameLocal.time - Min( lastSeen, group.lastSeen );
-	if ( !jk2::CoverFireImpact( jkxWeaponFire::FromAttack( attackName ),
-								spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) ), age,
+	if ( !jk2::CoverFireImpact( jkxWeaponFire::FromAttack( attackName ), UsesAlternateFire( attackName ), age,
 								( impact - muzzle ).LengthSqr( ), ( impact - point ).LengthSqr( ) ) ) {
 		return false;
 	}
@@ -1090,7 +1089,7 @@ bool jkxStormtrooper::CheckSurrender( ) {
 	const jk2::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
 	// NPC.cpp dispatches grenadiers and scoped disruptor users before surrender.
 	if ( weapon == jk2::weapon_t::WP_THERMAL ||
-		 ( weapon == jk2::weapon_t::WP_DISRUPTOR && spawnArgs.GetBool( "attack_disruptor_altfire" ) ) ) {
+		 ( weapon == jk2::weapon_t::WP_DISRUPTOR && UsesAlternateFire( "disruptor" ) ) ) {
 		return false;
 	}
 	const float playerDistance = ( physicsObj.GetOrigin( ) - player->GetPhysics( )->GetOrigin( ) ).LengthSqr( );

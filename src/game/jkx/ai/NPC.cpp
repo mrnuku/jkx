@@ -1446,12 +1446,11 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		const bool running = idStr::Icmp( field, "SET_RUNSPEED" ) == 0;
 		spawnArgs.SetFloat( running ? "script_run_speed" : "script_walk_speed", value );
 	} else if ( idStr::Icmp( field, "SET_ALT_FIRE" ) == 0 ) {
-		if ( ( value != 0.0f && value != 1.0f ) ||
-			 idStr::Icmp( spawnArgs.GetString( "def_attack_e11" ), "projectile_e11_guard" ) != 0 ) {
+		if ( value != 0.0f && value != 1.0f ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		spawnArgs.SetBool( "e11_alt_fire", value != 0.0f );
+		SetAlternateFire( value != 0.0f );
 	} else if ( idStr::Icmp( field, "SET_AIM" ) == 0 ) {
 		if ( !( value >= 1.0f && value < 6.0f ) ) {
 			idThread::ReturnInt( 0 );
