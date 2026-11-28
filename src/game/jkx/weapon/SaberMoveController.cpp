@@ -1632,6 +1632,14 @@ bool jkxSaberMoveController::AllowForceThrow( idActor &actor, bool pull, int ran
 	return true;
 }
 
+void jkxSaberMoveController::RestoreLockPose( idActor &actor ) {
+	// The SDK saves the fixed-frame flag. The controller supplies the saved
+	// contest frame before a bound hilt first samples the restored animator.
+	if ( lockPose != LOCK_NONE && PlayingLockPose( actor ) == lockPose ) {
+		ShowFrame( actor );
+	}
+}
+
 void jkxSaberMoveController::ShowFrame( idActor &actor ) {
 	idAnimator		  &anim	 = *actor.GetAnimator( );
 	const int		   clip	 = anim.GetAnim( LockClip( lockPose ) );

@@ -949,6 +949,7 @@ void jkxWeaponSaber::BindRestoredModels( idPlayer &player ) {
 	const weaponStatus_t	 savedStatus = status;
 	const weaponStateFlags_s savedInput	 = wsfl;
 	const idDict			 flightArgs	 = spawnArgs;
+	saberMoves.RestoreLockPose( player );
 	Init( &player, player.weaponDef, player.GetCurrentWeapon( ), isStrogg );
 	spawnArgs.Copy( flightArgs );
 	rvWeapon::Spawn( );

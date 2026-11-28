@@ -515,7 +515,11 @@ def check_natural_lock_restore(trace):
     before = poses.findall(live)
     after = poses.findall(restored)
     assert before and [frame for frame, _ in before] == [frame for frame, _ in after]
+    release = re.search(r"^SABER_RELEASE t=(\d+)", live, re.M)
+    assert release
     for (frame, blade), (_, replayed) in zip(before, after):
+        if int(frame.split()[1][2:]) < int(release[1]):
+            assert blade == replayed, (frame, blade, replayed)
         if blade != replayed:
             print(f"Blade restore discrepancy {frame}: live {blade}, restored {replayed}")
 
