@@ -338,11 +338,15 @@ def check_player_style_contact(trace, style, strikes):
     print(f"Style {style} basic cut contacts: {contacts}")
 
 
-def wound_replay_commands(style):
+def wound_replay_commands(style, directional=False):
     commands = ["set com_fixedTic 1"]
     timings = ((0, 8, 2), (3, 8, 2), (7, 8, 2), (0, 30, 5), (3, 30, 5), (7, 30, 5))
     trials = [(delay, hold, rest, "stationary") for delay, hold, rest in timings]
     trials.extend([(3, 8, 2, "approach"), (3, 30, 5, "step")])
+    directions = {"left": "left 4", "right": "right 4", "top": "forward 4",
+                  "diagonal_left": "forward 4 left 4", "diagonal_right": "forward 4 right 4"}
+    if directional:
+        trials = [(3, 30, 5, movement) for movement in ("stationary", *directions)]
     for delay, hold, rest, movement in trials:
         commands.extend([f"echo WOUND_INPUT_{delay}_{hold}_{movement}", "loadGame pit_wounded_duel", "wait 1",
                          "testMission player1", "testMission tavion", "openq4_testInput 0"])
@@ -355,6 +359,10 @@ def wound_replay_commands(style):
                 commands.extend(["set pit_duel_side 0", f"set pit_duel_hold {hold * 16}",
                                  "testMission call choosePlayerDuelInput", "wait 2",
                                  "openq4_testInput $ pit_duel_ms forward $ pit_duel_forward attack aim tavion joint thoracic"])
+            # Pulse 13 is the right-to-left cut at 33280 ms in the saved medium-style exchange.
+            elif movement in directions and pulse == 13:
+                commands.extend(["echo WOUND_DIRECTED_CUT",
+                                 f"openq4_testInput {hold * 16} {directions[movement]} attack aim tavion joint thoracic"])
             else:
                 commands.append(f"openq4_testInput {hold * 16} attack aim tavion joint thoracic")
             commands.extend([f"wait {hold}", "openq4_testInput 0", f"wait {rest}", "testMission player1"])
@@ -362,9 +370,9 @@ def wound_replay_commands(style):
     return commands + ["echo EXCHANGE_DONE", "wait 5"]
 
 
-def report_wound_trials(trace, style, require_lock=False):
-    trials = re.findall(r"^WOUND_INPUT_(\d+)_(\d+)_(stationary|approach|step) *$([\s\S]*?)^WOUND_INPUT_END *$", trace, re.M)
-    assert len(trials) == 8 and "EXCHANGE_DONE" in trace
+def report_wound_trials(trace, style, require_lock=False, directional=False):
+    trials = re.findall(r"^WOUND_INPUT_(\d+)_(\d+)_([a-z_]+) *$([\s\S]*?)^WOUND_INPUT_END *$", trace, re.M)
+    assert len(trials) == (6 if directional else 8) and "EXCHANGE_DONE" in trace
     saved = None
     wounded_lock = False
     played_style = False
@@ -386,6 +394,13 @@ def report_wound_trials(trace, style, require_lock=False):
                 played_style = True
             else:
                 print(f"Delay {delay}, attack {hold} ticks, {movement}: no completed style change to a basic cut")
+        if directional and movement != "stationary":
+            pulse = trial.split("WOUND_DIRECTED_CUT", 1)[1].split("testMission: name=player1", 1)[0]
+            clips = list(dict.fromkeys(re.findall(r"^SABER_POSE .*?actor=player1 .*?torso=(\w+)", pulse, re.M)))
+            expected = {"left": "BOTH_A2__R__L", "right": "BOTH_A2__L__R", "top": "BOTH_A2_T__B_",
+                        "diagonal_left": "BOTH_A2_TR_BL", "diagonal_right": "BOTH_A2_TL_BR"}
+            assert expected[movement] in clips, f"{movement} expected {expected[movement]}, played {clips}"
+            print(f"Directed {movement} pulse: {clips}")
         draws = re.findall(r"^SABER_LOCK_CHANCE .* eligible=([01])$", trial, re.M)
         print(f"Delay {delay}, attack {hold} ticks, {movement}: {draws.count('1')}/{len(draws)} eligible, "
               f"{trial.count('SABER_LOCK_ALIGN ')} locks, {trial.count('SABER_LOCK_FINISH ')} finishers")
@@ -1972,6 +1987,7 @@ def main():
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
     parser.add_argument("--check-torso-power", action="store_true", help="compare unboosted safe-left sweeps with the local retail animation enum")
+    parser.add_argument("--wound-directions", action="store_true", help="vary the direction of the cut at the wounded medium-style clash")
     parser.add_argument("--require-wounded-lock", action="store_true", help="require a paired lock to resolve while the player is alive at 25 HP or less")
     parser.add_argument("--replay-wound", action="store_true", help="compare player input timings from the isolated naturally wounded Pit checkpoint")
     parser.add_argument("--wounded-checkpoint", action="store_true", help="save the first live player at 25 HP or less during the Pit fight and replay from that wound")
@@ -2099,6 +2115,8 @@ def main():
         parser.error("--player-jump-attack requires --engage-tavion --style 3 and its own attack inputs")
     if args.player_lunge and not (args.engage_tavion and args.style == 1 and not args.tap_attacks and not args.lateral_cuts):
         parser.error("--player-lunge requires --engage-tavion --style 1 and its own attack inputs")
+    if args.wound_directions and not (args.replay_wound and args.style == 2):
+        parser.error("--wound-directions requires --replay-wound --style 2")
     if args.require_wounded_lock and not args.replay_wound:
         parser.error("--require-wounded-lock requires --replay-wound")
     if args.wounded_checkpoint and args.replay_wound:
@@ -2221,7 +2239,7 @@ def main():
         if args.wounded_checkpoint:
             stem += "_wounded"
         if args.replay_wound:
-            stem += "_replay_wound"
+            stem += "_replay_wound_directions" if args.wound_directions else "_replay_wound"
         if args.player_jump_attack:
             stem += "_jump_attack"
         if args.player_lunge:
@@ -3064,7 +3082,7 @@ void presentAlternateTarget() {
         save = profile / "jkx/savegames/pit_wounded_duel.save"
         if not save.is_file():
             raise RuntimeError("Run --wounded-checkpoint first to capture a real low-health Pit encounter")
-        native = wound_replay_commands(args.style)
+        native = wound_replay_commands(args.style, args.wound_directions)
     native_cfg.write_text("\n".join(native) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     engine_log = profile / "jkx/logs" / f"{label}.log"
@@ -3135,7 +3153,7 @@ void presentAlternateTarget() {
     if re.search(r"(?m)^(?:FATAL|ERROR):", log):
         raise RuntimeError(f"Engine error in {engine_log}")
     if args.replay_wound:
-        report_wound_trials(engine_log.read_text(encoding="utf-8", errors="replace"), args.style, args.require_wounded_lock)
+        report_wound_trials(engine_log.read_text(encoding="utf-8", errors="replace"), args.style, args.require_wounded_lock, args.wound_directions)
         return
     if args.spectator and args.opponent != "tavion":
         placed = re.search(rf"^DUEL_PLACEMENT actor={args.opponent} origin=.+$", log, re.M)
