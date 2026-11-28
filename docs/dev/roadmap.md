@@ -11240,3 +11240,5 @@ JKX-05 stun baton. Kejim Post now qualifies primary, alternate and held attacks,
 JKX-05 player saber. Pit qualification covers fast blade sweeps, the Outcast damage windows, saber-armed damage limits, organic hit effects, liquid contact and the three throw ranks. Keep the open combat and save/load cases in the [single-player parity evidence](jkx-sp-parity.md#player-saber-contact-in-pit).
 
 JKX-05 Pit now qualifies held attack on saber catch and reproduces the next damaging blade contact after a mid-swing reload. See [catch and contact measurements](jkx-sp-parity.md#catch-recovery-and-mid-contact-steering).
+
+JKX-05 saber aerial movement. Pit's authored gravity default is 800 and the staged map runs at 1066. Qualify world gravity and converted projectile scaling together before accepting absolute trajectory parity. See [strong leap and Pit gravity](jkx-sp-parity.md#strong-leap-and-pit-gravity).
