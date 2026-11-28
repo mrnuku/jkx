@@ -355,7 +355,13 @@ def wound_replay_commands(style, directional=False):
             commands.append(f"saberStyle {style}")
         if delay:
             commands.append(f"wait {delay}")
-        for pulse in range((750 + hold + rest - 1) // (hold + rest)):
+        restore_lock = directional and style == 1 and movement == "stationary"
+        replay_start = None
+        pulses = (750 + hold + rest - 1) // (hold + rest)
+        for pulse in range(pulses + (4 if restore_lock else 0)):
+            if restore_lock and pulse == 14:
+                commands.extend(["saveGame pit_natural_lock_fixture", "echo NATURAL_LOCK_LIVE"])
+                replay_start = len(commands)
             if movement == "approach" or (movement == "step" and pulse == 0):
                 commands.extend(["set pit_duel_side 0", f"set pit_duel_hold {hold * 16}",
                                  "testMission call choosePlayerDuelInput", "wait 2",
@@ -372,6 +378,10 @@ def wound_replay_commands(style, directional=False):
             for _ in range(20):
                 commands.extend(["testMission player1", "wait 10"])
         commands.extend(["testMission player1", "testMission tavion", "echo WOUND_INPUT_END"])
+        if restore_lock:
+            replay = commands[replay_start:-1]
+            commands.extend(["loadGame pit_natural_lock_fixture", "echo NATURAL_LOCK_RESTORED",
+                             *replay, "echo NATURAL_LOCK_END"])
     return commands + ["echo EXCHANGE_DONE", "wait 5"]
 
 
@@ -494,7 +504,25 @@ def check_neutral_aim(trace):
     print("Occluded opponent retained; removed opponent replaced through fresh acquisition")
 
 
+def check_natural_lock_restore(trace):
+    live = trace.split("NATURAL_LOCK_LIVE", 1)[1].split("WOUND_INPUT_END", 1)[0]
+    restored = trace.split("NATURAL_LOCK_RESTORED", 1)[1].split("NATURAL_LOCK_END", 1)[0]
+    for event in ("SABER_LOCK_TICK", "SABER_LOCK_INPUT", "SABER_LOCK_STRENGTH", "SABER_RELEASE",
+                  "SABER_LOCK_LOSS_VOICE", "JKX_DUELIST_HIT"):
+        original = re.findall(rf"^{event} .+$", live, re.M)
+        assert original and original == re.findall(rf"^{event} .+$", restored, re.M), event
+    poses = re.compile(r"^(SABER_POSE .+?) base=(.+)$", re.M)
+    before = poses.findall(live)
+    after = poses.findall(restored)
+    assert before and [frame for frame, _ in before] == [frame for frame, _ in after]
+    for (frame, blade), (_, replayed) in zip(before, after):
+        if blade != replayed:
+            print(f"Blade restore discrepancy {frame}: live {blade}, restored {replayed}")
+
+
 def report_wound_trials(trace, style, require_lock=False, directional=False):
+    if directional and style == 1:
+        check_natural_lock_restore(trace)
     trials = re.findall(r"^WOUND_INPUT_(\d+)_(\d+)_([a-z_]+) *$([\s\S]*?)^WOUND_INPUT_END *$", trace, re.M)
     assert len(trials) == 8 and "EXCHANGE_DONE" in trace
     saved = None
