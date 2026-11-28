@@ -307,12 +307,34 @@ def check_maglock_release(root, profile, q4, native_run):
                 "damage second_lock 100 damage_saber_2", "wait 2", "testMission call checkDoor",
                 "wait 2", "loadGame maglock_one_left", "wait 5", "testMission call checkDoor", "wait 2",
                 "damage second_lock 100 damage_saber_2", "wait 2", "testMission call checkDoor", "wait 2"]
+    commands += [
+        "remove lock_door", "wait 4",
+        'spawn func_door name left_leaf team lock_pair source_targetname pair_switch no_touch 1 '
+        'origin "352 -1078 230" mins "-2 -20 -40" maxs "2 20 40" movedir 90 speed 80 wait 5',
+        'spawn func_door name right_leaf team lock_pair no_touch 1 origin "352 -1150 230" '
+        'mins "-2 -20 -40" maxs "2 20 40" movedir 270 speed 80 wait 5',
+        'spawn trigger_multiple name pair_trigger brush_trigger 1 source_target pair_switch '
+        'origin "320 -1160 230" mins "-4 -4 -4" maxs "4 4 4"',
+        'spawn misc_maglock name left_lock origin "340 -1078 230" angle 0',
+        'spawn func_door name alarm_leaf source_targetname alert_switch no_touch 1 origin "420 -1150 230" '
+        'mins "-2 -20 -40" maxs "2 20 40" movedir 90 speed 80 wait 5',
+        'spawn misc_maglock name right_lock source_target alert_switch origin "340 -1150 230" angle 0',
+        "wait 45", "trigger pair_trigger", "wait 15", "testMission call checkPair", "wait 2",
+        "damage right_lock 100 damage_saber_2", "wait 4", "trigger pair_trigger", "wait 15",
+        "testMission call checkPair", "wait 2", "damage left_lock 100 damage_saber_2", "wait 4",
+        "trigger pair_trigger", "wait 15", "testMission call checkPair", "wait 2",
+    ]
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     script.parent.mkdir(parents=True, exist_ok=True)
     with script.open("x", encoding="ascii") as stream:
         stream.write('''void checkDoor() {
     sys.println("MAGLOCK_DOOR count=" + $lock_door.getIntKey("lockCount") + " locked=" + $lock_door.getIntKey("locked"));
+}
+void checkPair() {
+    sys.println("MAGLOCK_TRIGGER count=" + $pair_trigger.getIntKey("lockCount") + " inactive=" + $pair_trigger.getIntKey("inactive"));
+    sys.println("MAGLOCK_LEAVES " + $left_leaf.getOrigin() + " / " + $right_leaf.getOrigin());
+    sys.println("MAGLOCK_DESTRUCTION_TARGET " + $alarm_leaf.getOrigin());
 }
 ''')
     runtime = root / ".install"
@@ -331,6 +353,15 @@ def check_maglock_release(root, profile, q4, native_run):
     assert states == [("2", "1"), ("1", "1"), ("0", "0"), ("1", "1"), ("0", "0")], states
     assert re.findall(r"^testMission: name=front_lock health=(\d+)", trace, re.M) == ["10", "10"]
     assert "JKX_DUELIST_HIT player1 front_lock" in trace
+    receivers = re.findall(r"^MAGLOCK_TRIGGER count=(\d+) inactive=(\d+)", trace, re.M)
+    positions = re.findall(r"^MAGLOCK_LEAVES (.+) / (.+)$", trace, re.M)
+    print("Team trigger count and inactive state:", receivers, "leaf positions:", positions)
+    assert receivers == [("2", "1"), ("1", "1"), ("0", "0")], receivers
+    assert len(positions) == 3 and positions[0] == positions[1], positions
+    assert all(after != before for before, after in zip(positions[1], positions[2])), positions
+    alarm = re.findall(r"^MAGLOCK_DESTRUCTION_TARGET (.+)$", trace, re.M)
+    assert len(alarm) == 3 and alarm[0] != alarm[1], alarm
+    assert not re.search(r"JKX_SOURCE_USE_EMPTY (?:front|second|left|right)_lock:", trace)
 
 
 def main() -> None:
