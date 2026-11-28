@@ -19,6 +19,22 @@ enum saberLockResult_t {
 	LOCK_STALEMATE
 };
 
+// WP_SaberDamageTrace gates active defense only when the swing traced into the guard.
+template<class Draw>
+inline bool GuardLockEligible( saberMoveName_t guard, int power, int defense, bool swingTraced, bool activeDefense,
+							   Draw draw ) {
+	if ( !DefendingAtClash( guard ) || draw( 3 ) != 0 || ( swingTraced && !activeDefense ) ) {
+		return false;
+	}
+	if ( guard == LS_READY && power - defense >= draw( 7 ) - 6 ) {
+		return false;
+	}
+	if ( ( power < 3 && defense > 2 ) || ( power < 2 && defense > 1 ) ) {
+		return true;
+	}
+	return power < 3 && defense > 0 && draw( ( power - defense + 1 ) * 2 + 1 ) == 0;
+}
+
 inline const char *LockClip( saberLockPose_t pose ) {
 	static const char *const names[] = { "", "BOTH_BF2LOCK", "BOTH_BF1LOCK", "BOTH_CWCIRCLELOCK",
 										 "BOTH_CCWCIRCLELOCK" };
