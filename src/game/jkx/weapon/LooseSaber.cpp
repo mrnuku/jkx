@@ -61,12 +61,22 @@ void jkxLooseSaber::Spawn( ) {
 	BecomeActive( TH_THINK );
 }
 
+static void TraceHiltCheckpoint( const char *event, const idDict &flight, const idActor *owner ) {
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) && owner ) {
+		gameLocal.Printf( "LOOSE_SABER_%s owner=%s position=%s velocity=%s death=%d settled=%d\n", event,
+						  owner->GetName( ), flight.GetString( "throw_position" ), flight.GetString( "throw_velocity" ),
+						  flight.GetInt( "ownerDeathTime", "-1" ), flight.GetInt( "throw_settled", "-1" ) );
+	}
+}
+
 void jkxLooseSaber::Save( idSaveGame *savefile ) const {
 	wielder.Save( savefile );
+	TraceHiltCheckpoint( "SAVE", spawnArgs, wielder.GetEntity( ) );
 }
 
 void jkxLooseSaber::Restore( idRestoreGame *savefile ) {
 	wielder.Restore( savefile );
+	TraceHiltCheckpoint( "RESTORE", spawnArgs, wielder.GetEntity( ) );
 }
 
 void jkxLooseSaber::Finish( bool select ) {
