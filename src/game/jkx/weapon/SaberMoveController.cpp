@@ -1101,10 +1101,71 @@ float StandingTop( idActor &actor ) {
 	return actor.GetPhysics( )->GetOrigin( ).z + height;
 }
 
-void AlignLock( idActor &actor, const idVec3 &direction, float distance, const idAngles &facing ) {
+// Outcast traces against six axial planes for an entity's movement box.
+// CM_PlaneCollision uses the latest entry and earliest exit over all six.
+float LockBodyFraction( const idBounds &moving, const idBounds &other, const idVec3 &motion, idVec3 &normal ) {
+	const float surfaceClipEpsilon = 0.125f;
+	float		enter			   = -1.0f;
+	float		leave			   = 1.0f;
+	bool		outside			   = false;
+	normal.Zero( );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		for ( int side = 0; side < 2; ++side ) {
+			const float start =
+				side ? moving[ 0 ][ axis ] - other[ 1 ][ axis ] : other[ 0 ][ axis ] - moving[ 1 ][ axis ];
+			const float end = start + ( side ? motion[ axis ] : -motion[ axis ] );
+			if ( start > 0.0f ) {
+				outside = true;
+				if ( end >= surfaceClipEpsilon || end >= start ) {
+					return 1.0f;
+				}
+			}
+			if ( start <= 0.0f && end <= 0.0f ) {
+				continue;
+			}
+			if ( start > end ) {
+				const float fraction = Max( 0.0f, ( start - surfaceClipEpsilon ) / ( start - end ) );
+				if ( fraction > enter ) {
+					enter = fraction;
+					normal.Zero( );
+					normal[ axis ] = side ? 1.0f : -1.0f;
+				}
+			} else {
+				leave = Min( leave, ( start + surfaceClipEpsilon ) / ( start - end ) );
+			}
+		}
+	}
+	if ( !outside ) {
+		return 0.0f;
+	}
+	return enter >= 0.0f && enter < leave ? enter : 1.0f;
+}
+
+void AlignLock( idActor &actor, idActor &peer, const idVec3 &direction, float distance, const idAngles &facing ) {
 	idPhysics *physics = actor.GetPhysics( );
-	trace_t	   trace;
-	physics->ClipTranslation( trace, direction * distance, NULL );
+	const idVec3	  start	  = physics->GetOrigin( );
+	const idVec3	  motion  = direction * distance;
+	const idBounds	 &bounds  = physics->GetBounds( );
+	const idClipModel hull{ idTraceModel( bounds ) };
+	trace_t			  trace;
+	gameLocal.Translation( &actor, trace, start, start + motion, &hull, mat3_identity, physics->GetClipMask( ), &actor,
+						   &peer );
+	const idPhysics	  *peerPhysics = peer.GetPhysics( );
+	const idClipModel *peerBody	   = peerPhysics->GetClipModel( );
+	if ( peerBody && peerBody->IsLinked( ) && peerBody->IsEnabled( ) &&
+		 ( peerBody->GetContents( ) & physics->GetClipMask( ) ) ) {
+		idVec3		normal;
+		const float fraction =
+			LockBodyFraction( bounds + start, peerPhysics->GetBounds( ) + peerPhysics->GetOrigin( ), motion, normal );
+		if ( fraction < trace.fraction ) {
+			trace.fraction	  = fraction;
+			trace.endpos	  = start + fraction * motion;
+			trace.c.entityNum = peer.entityNumber;
+			trace.c.id		  = peerBody->GetId( );
+			trace.c.contents  = peerBody->GetContents( );
+			trace.c.normal	  = normal;
+		}
+	}
 	if ( d_saberBattleLog.GetBool( ) ) {
 		const idEntity *obstruction = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 		gameLocal.Printf( "SABER_LOCK_TRAVEL actor=%s distance=%.3f fraction=%.4f obstruction=%s\n", actor.GetName( ),
@@ -1280,7 +1341,7 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 		const float	   remaining  = towardPeer.Normalize( );
 		const float	   travel	  = i ? remaining - ideal : ( distance - ideal ) * 0.5f;
 		const idAngles facing( i ? -pitch : pitch, ( i ? -direction : direction ).ToYaw( ), 0 );
-		AlignLock( actor, towardPeer, travel, facing );
+		AlignLock( actor, *actors[ 1 - i ], towardPeer, travel, facing );
 		controller.ShowFrame( actor );
 	}
 	if ( d_saberBattleLog.GetBool( ) ) {
