@@ -12829,3 +12829,4 @@ Luke, Tavion and Desann now use the Outcast power adjustment when a special atta
 Saber clashes now use the strength of the animation being played. Standing, walking and flinching no longer count as a powered swing.
 
 Standing saber attacks now choose a cut based on the nearby opponent's position. Set `g_saberAutoAim 0` to choose randomly among the seven basic cuts instead.
+Forward saber attacks can now use diagonal cuts against a blaster opponent when saber auto-aim is enabled.
