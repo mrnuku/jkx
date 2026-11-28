@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Blaster.h"
+#include "HitLocation.h"
 #include "../../ai/AI_Manager.h"
 #include "../../Projectile.h"
 #include "../../spawner.h"
@@ -156,15 +157,6 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 	idProjectile::Launch( start, direction, pushVelocity, timeSinceFire, damagePower );
 }
 
-// Retail G_GetHitLocFromSurfName uses surface names, with distance checks at limb ends.
-static bool NearBlasterJoint( idActor &actor, const char *name, const idVec3 &point, float radius ) {
-	const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( name );
-	idVec3				origin;
-	idMat3				axis;
-	return joint != INVALID_JOINT && actor.GetJointWorldTransform( joint, gameLocal.time, origin, axis ) &&
-		   ( origin - point ).LengthSqr( ) < radius * radius;
-}
-
 void jkxBoltProjectile::LocateBlasterImpact( idActor &actor, const trace_t &collision, const idVec3 &direction ) {
 	impactQuarters = -1;
 	if ( actor.GetModelDefHandle( ) < 0 || actor.GetAnimator( )->GetJointHandle( "cranium" ) == INVALID_JOINT ||
@@ -179,34 +171,7 @@ void jkxBoltProjectile::LocateBlasterImpact( idActor &actor, const trace_t &coll
 		 !hit.surfaceName ) {
 		return;
 	}
-	const char *name = hit.surfaceName;
-	impactQuarters	 = 4;
-	if ( !idStr::Icmpn( name, "head", 4 ) ) {
-		impactQuarters = 8;
-	} else if ( !idStr::Icmpn( name, "l_hand", 6 ) || !idStr::Icmpn( name, "r_hand", 6 ) ||
-				!idStr::Icmpn( name, "w_", 2 ) ) {
-		impactQuarters = 1;
-	} else if ( !idStr::Icmpn( name, "r_leg", 5 ) || !idStr::Icmpn( name, "l_leg", 5 ) ) {
-		impactQuarters = NearBlasterJoint( actor, name[ 0 ] == 'r' ? "rtalus" : "ltalus", hit.point, 10.0f ) ? 1 : 3;
-	} else if ( !idStr::Icmpn( name, "r_arm", 5 ) || !idStr::Icmpn( name, "l_arm", 5 ) ) {
-		impactQuarters = NearBlasterJoint( actor, name[ 0 ] == 'r' ? "rhand" : "lhand", hit.point, 16.0f ) ? 1 : 2;
-	} else if ( !idStr::Icmpn( name, "hips", 4 ) ) {
-		if ( NearBlasterJoint( actor, "ltibia", hit.point, 10.0f ) ||
-			 NearBlasterJoint( actor, "rtibia", hit.point, 10.0f ) ) {
-			impactQuarters = 3;
-		}
-	} else if ( !idStr::Icmpn( name, "torso", 5 ) ) {
-		idVec3				origin;
-		idMat3				axis;
-		const jointHandle_t chest = actor.GetAnimator( )->GetJointHandle( "thoracic" );
-		if ( chest != INVALID_JOINT && actor.GetJointWorldTransform( chest, gameLocal.time, origin, axis ) ) {
-			const idMat3 facing = ( -axis[ 2 ] ).ToAngles( ).ToMat3( );
-			const idVec3 offset = hit.point - origin;
-			if ( offset * facing[ 2 ] >= -10.0f && idMath::Fabs( offset * facing[ 1 ] ) > 4.0f ) {
-				impactQuarters = 2;
-			}
-		}
-	}
+	impactQuarters = jkx::HumanoidHitWeight( actor, hit.surfaceName, hit.point, false ).damageQuarters;
 }
 
 int jkxBoltProjectile::BlasterDamage( int damage, const idAnimator &animator, int joint ) const {

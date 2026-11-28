@@ -959,16 +959,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		if ( saberContact == idAI::saberBoltContact_t::REFLECT ||
 			 ( validFlight && playerSaberGuard &&
 			   jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing ) ) ) {
-			const idMat3 axis		 = outgoing.ToMat3( );
-			const idQuat orientation = axis.ToQuat( );
-			SetOwner( ent );
-			clipModel->SetOwner( ent );
-			static_cast<jkxBoltProjectile *>( this )->RestartBlasterTrail( );
-			physicsObj.SetOrigin( collision.endpos + outgoing * CM_CLIP_EPSILON );
-			physicsObj.SetLinearVelocity( outgoing * idMath::Sqrt( speedSquared ) );
-			physicsObj.SetAxis( axis );
-			rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
-			spawnArgs.SetInt( "saber_reflections", spawnArgs.GetInt( "saber_reflections" ) + 1 );
+			RedirectSaberBolt( *static_cast<idActor *>( ent ), collision.endpos + outgoing * CM_CLIP_EPSILON, outgoing,
+							   idMath::Sqrt( speedSquared ) );
 			if ( cvarSystem->GetCVarBool( "developer" ) ) {
 				gameLocal.Printf( "JKX_SABER_DEFLECT %s %s %.2f\n", GetName( ), ent->GetName( ),
 								  physicsObj.GetLinearVelocity( ).Length( ) );
@@ -1664,6 +1656,21 @@ void idProjectile::Event_EmitDamage ( idEntity* ignore ) {
 
 	// Keep the loop going
 	PostEventSec ( &EV_EmitDamage, spawnArgs.GetFloat ( "delay_emit_damage" ), ignore );
+}
+
+void idProjectile::RedirectSaberBolt( idActor &wielder, const idVec3 &origin, const idVec3 &direction, float speed ) {
+	const idMat3 axis		 = direction.ToMat3( );
+	const idQuat orientation = axis.ToQuat( );
+	SetOwner( &wielder );
+	physicsObj.GetClipModel( )->SetOwner( &wielder );
+	if ( IsType( jkxBoltProjectile::Type ) ) {
+		static_cast<jkxBoltProjectile *>( this )->RestartBlasterTrail( );
+	}
+	physicsObj.SetOrigin( origin );
+	physicsObj.SetLinearVelocity( direction * speed );
+	physicsObj.SetAxis( axis );
+	rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
+	spawnArgs.SetInt( "saber_reflections", spawnArgs.GetInt( "saber_reflections" ) + 1 );
 }
 
 /*
