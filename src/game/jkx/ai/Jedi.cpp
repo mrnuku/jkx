@@ -3870,7 +3870,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	if ( power == FORCE_SABER_THROW ) {
 		trace_t blade;
 		if ( hilt.GetEntity( ) == NULL || !ReadBlade( saberStart, blade ) ||
-			 ( gameLocal.LiquidContentsAtPoint( saberStart, this ) & ( CONTENTS_WATER | CONTENTS_SLIME ) ) != 0 ) {
+			 gameLocal.LiquidContentsAtPoint( saberStart, this ) != 0 ) {
 			return false;
 		}
 	}
@@ -5675,9 +5675,8 @@ void jkxJedi::ThinkNPC( ) {
 	}
 	idVec3 bladeBase;
 	idMat3 bladeAxis;
-	heldSaberInWater =
-		!SaberInFlight( ) && ReadBladeSocket( bladeBase, bladeAxis ) &&
-		( gameLocal.LiquidContentsAtPoint( bladeBase, this ) & ( CONTENTS_WATER | CONTENTS_SLIME ) ) != 0;
+	heldSaberInWater = !SaberInFlight( ) && ReadBladeSocket( bladeBase, bladeAxis ) &&
+					   gameLocal.LiquidContentsAtPoint( bladeBase, this ) != 0;
 	if ( spawnArgs.FindKey( "ambushMoveType" ) ) {
 		if ( !behaviorDue ) {
 			return;

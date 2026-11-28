@@ -267,7 +267,7 @@ def main():
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
     ambush.add_argument("--rear-opponent", action="store_true")
-    ambush.add_argument("--submerged-saber", choices=("water", "slime"))
+    ambush.add_argument("--submerged-saber", choices=("water", "slime", "lava"))
     ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
     ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
     ambush.add_argument("--sentry-untargetable-owner", action="store_true", help="keep the deployed sentry owner untargetable after knockdown")
@@ -334,6 +334,7 @@ def main():
     parser.add_argument("--lock-rng-offset", type=int, default=0,
                         help="start the controlled player finisher trials this many random draws after the saved lock")
     args = parser.parse_args()
+    liquid_contents = {"water": 4, "slime": 1 << 27, "lava": 1 << 26}.get(args.submerged_saber, 4)
     if args.lock_rng_offset < 0 or (args.lock_rng_offset and not args.player_lock_disarm):
         parser.error("--lock-rng-offset requires --player-lock-disarm and a nonnegative count")
     if args.ignore_pain and not args.ambush_pain:
@@ -1098,7 +1099,7 @@ void shallowRoom() {
     sys.setSpawnArg("maxs", "500 500 -22");
     sys.setSpawnArg("solid", "1");
     entity liquid = sys.spawn("func_static");
-    liquid.setContents(''' + ("134217728" if args.submerged_saber == "slime" else "4") + ''');
+    liquid.setContents(''' + str(liquid_contents) + ''');
 }
 void floodRoom() {
     $shallow_liquid.remove();
@@ -1108,7 +1109,7 @@ void floodRoom() {
     sys.setSpawnArg("maxs", "500 500 300");
     sys.setSpawnArg("solid", "1");
     entity liquid = sys.spawn("func_static");
-    liquid.setContents(''' + ("134217728" if args.submerged_saber == "slime" else "4") + ''');
+    liquid.setContents(''' + str(liquid_contents) + ''');
     sys.println("SUBMERGED_BEGIN");
 }
 void drainRoom() {
