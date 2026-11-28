@@ -162,6 +162,13 @@ def extract(files, game):
                 world.append(_brush(x1, y0, z0, x2, y1, 264, default=WALL))
             actors.append(entity(dict(classname="light", name=f"light_{index}", origin=vec((side * 34, bay, 112)),
                                       light_radius="236 216 218", _color="0.50 0.48 0.45")))
+            actors.append(entity(dict(classname="light", name=f"pocket_light_{index}",
+                                      origin=vec((side * 209, bay, 115)),
+                                      light_radius="98 145 185", _color="0.64 0.64 0.60")))
+    for end in (-1, 1):
+        actors.append(entity(dict(classname="light", name=f"aisle_end_{end + 1}",
+                                  origin=vec((0, end * 432, 148)),
+                                  light_radius="260 330 248", _color="0.48 0.50 0.54")))
     if len(locks) != sum(map(len, CASES.values())):
         raise ValueError(f"Missing doors: {locks}")
     materials = []
