@@ -3706,3 +3706,7 @@ There is still a map-level difference. Retail assets0.pk3 maps/pit.bsp gives wor
 ### Dropped saber and owner gravity
 
 Outcast evaluates a disarmed saber's TR_GRAVITY trajectory with world gravity in bg_misc.cpp. JKX now uses map gravity for the shared dropped-hilt step. In staged Pit, the Reborn disarmed the player at 12880 ms. The hilt accelerated at 1069.3 units/s² with world gravity 1066. After reloading the airborne save with gravity 800, it accelerated at 800.8 units/s² while the player fell at 400 units/s² inside a local gravity area. The ordinary save replay matched all 84 airborne positions and orientations through landing at 14432 ms. Run duelist_spawn_runtime.py --player-lock-disarm --lock-rng-offset 8 with the installed Q4 asset path. This checks player disarm and recovery; NPC hilts use the same trajectory function.
+
+### Maglock gallery strike selection
+
+A visible run in the staged gallery struck, removed and crossed all eight retail maglocks using forward plus attack. The trace shows the strong overhead start (BOTH_S3_S1_T_) and cut (BOTH_A3_T__B_). All eight endpoints were beyond the outer doorframe at ±160 units. The standing control selected BOTH_A3__R__L and opened three of eight from the original poses. Passing the moving test establishes that these eight doors can be unlocked by player saber contact. It does not establish standing-swing aim parity. Use --stationary-cut to reproduce that control, including its failed bays.

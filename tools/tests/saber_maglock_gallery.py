@@ -209,6 +209,8 @@ def main():
     parser.add_argument("base", type=Path)
     parser.add_argument("q4", type=Path)
     parser.add_argument("--visible", action="store_true", help="show the timed saber and doorway test on the desktop")
+    parser.add_argument("--stationary-cut", action="store_true",
+                        help="diagnose the standing swing without advancing during the strike")
     args = parser.parse_args()
     runtime = ROOT / ".install"
     game = runtime / "jkx"
@@ -254,6 +256,7 @@ def main():
         if product.stat().st_mtime_ns < (game / rel.with_suffix(".map")).stat().st_mtime_ns:
             raise RuntimeError(f"Stale compile product: {product}")
     cfg = scratch / "configs/maglock_gallery.cfg"
+    strike = "openq4_testInput 2200 attack" if args.stationary_cut else "openq4_testInput 2200 attack forward 127"
     commands = ["devmap jk2/maglock_gallery", "wait 90", *("testMission " + lock for lock, _, _ in locks),
                 "give all", "testWeaponScope weapon_saber", "wait 30",
                 "screenshot screenshots/maglock_gallery.png", "wait 5"]
@@ -264,7 +267,7 @@ def main():
         # A level standing cut crosses this bay at 40 units above the floor.
         pitch = -math.degrees(math.atan2(height - 40, 28))
         commands.extend([f"setviewpos {approach_x} {bay} 72 {pitch:.2f} {yaw} 0", "waitMsec 800",
-                         "openq4_testInput 2200 attack", "waitMsec 2500", "testMission " + lock,
+                         strike, "waitMsec 2500", "testMission " + lock,
                          "openq4_testInput 1300 forward 127", "waitMsec 1700", "getviewpos"])
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     run("play", ["+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
