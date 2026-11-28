@@ -1775,16 +1775,7 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPosition( bool positional ) {
 		}
 		const bool	lunge = jk2::JediPositionalLunge( JediRandomInt, attackStyle, Rank( ), desann );
 		const float side  = -( delta * axes[ 1 ] );
-		if ( idMath::Fabs( side ) > 0.35f ) {
-			return side > 0 ? jkx::LS_A_L2R : jkx::LS_A_R2L;
-		}
-		if ( idMath::Fabs( side ) > 0.15f ) {
-			if ( delta.z > 0.5f ) {
-				return side > 0 ? jkx::LS_A_BL2TR : jkx::LS_A_BR2TL;
-			}
-			return side > 0 ? jkx::LS_A_TR2BL : jkx::LS_A_TL2BR;
-		}
-		return lunge ? jkx::LS_A_LUNGE : jkx::LS_A_T2B;
+		return jkx::FrontalSaberCut( side, delta.z, lunge ? jkx::LS_A_LUNGE : jkx::LS_A_T2B );
 	}
 	return jkx::LS_NONE;
 }
