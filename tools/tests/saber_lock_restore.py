@@ -89,7 +89,7 @@ def main():
         "echo HELD_SCRIPT", "wait 18", "echo END_SCRIPT",
         "loadGame saber_pair_fixture", "wait 2", "testMission call killPartner",
         "echo KILLED_PARTNER", "wait 8", "remove tavion", "wait 2",
-        'spawn tavion name tavion origin "845 -1092 -8" angle 180',
+        'spawn tavion name replacement origin "845 -1092 -8" angle 180',
         "wait 420", "echo AFTER_DEATH", "devmap jk2/pit", "notarget",
         "remove tavion", "wait 3",
         'spawn tavion name first origin "820 -1092 -8" angle 180',
@@ -182,6 +182,12 @@ void watchFinisher() {
         ideal, actual, first, second = map(float, aligned.groups())
         assert abs(ideal - expected) < 0.002 and abs(actual - ideal) < 0.3, aligned[0]
         assert abs(first - pitch) < 0.5 and abs(second + first) < 0.01, aligned[0]
+        if args.lock_only == "tavion":
+            # Both retail hulls are 32 units wide. On this axial approach the
+            # leading face must stop one CM_PlaneCollision epsilon from Luke.
+            assert abs(actual - 32.125) < 0.002, aligned[0]
+            _, marker, approach = before[:aligned.start()].rpartition("SABER_LOCK_TRAVEL actor=tavion ")
+            assert marker and "obstruction=luke" in approach and "normal=1 0 0" in approach, approach
         print(aligned[0])
     continued = re.split(r"(?m)^SAVE_PAIR\s*$", before)[1]
     outcome = "SABER_LOCK_PUSH" if args.lock_push else "SABER_UNLOCK"
@@ -281,8 +287,11 @@ void watchFinisher() {
     assert re.search(r"SABER_POSE .*actor=luke .*torso=BOTH_STAND1", scripted)
     death = interrupted.split("\nKILLED_PARTNER ", 1)[1].split("\nAFTER_DEATH ", 1)[0]
     # The scripted kill posts the native death event after the current actor tick.
-    first_attack = re.search(r"SABER_BIND actor=luke .*clip=BOTH_A", death)
-    assert first_attack and "SABER_LOCK_TICK" not in death[first_attack.start():]
+    ended = re.search(r"^SABER_LOCK_INTERRUPTED .*actor=tavion .*health=0 linked=1 ", death, re.M)
+    assert ended, "Partner death did not interrupt the original lock"
+    surviving = death[ended.end():]
+    assert re.search(r"^SABER_BIND actor=luke .*clip=BOTH_A", surviving, re.M)
+    assert not re.search(r"^SABER_LOCK_TICK .*?(?:actor|peer)=tavion\b", surviving, re.M)
     samples = re.findall(r"^SABER_PROBE_TOTAL mode=(\d) victims=(\d+) damage=([\d.]+)", interrupted, re.M)
     assert len(samples) == 3 and [int(row[1]) for row in samples] == [2, 2, 0], samples
     assert float(samples[0][2]) == 0 and float(samples[1][2]) > 0, samples
