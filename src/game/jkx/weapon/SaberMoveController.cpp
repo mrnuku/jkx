@@ -421,11 +421,16 @@ jkx::saberMoveName_t LockCutForPose( const char *clip ) {
 	return jkx::LS_NONE;
 }
 
+bool SaberTimeSlowed( ) {
+	return cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) < 1.0f;
+}
+
 struct heldBlade_t {
 	jkxSaberMoveController *controller;
 	int						style;
 	bool					canGuard;
 	bool					specialAttack;
+	bool					useArc;
 	bool					readyNoKill;
 	idEntityPtr<idActor> actor;
 	idVec3					damageOrigin;
@@ -741,7 +746,7 @@ idVec3 SaberSweepDirection( const idVec3 &start, const idVec3 &end, float fracti
 }
 
 idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, idVec3 before, idVec3 after, float oldLength,
-						  float length, const idVec3 &oldTip ) {
+						  float length, const idVec3 &oldTip, bool useArc ) {
 	bool		 hitWorld  = SampleRay( sweep, pass, sweep.previousBase, sweep.base, 1.0f, true );
 	const idVec3 motion	   = sweep.base - sweep.previousBase;
 	idVec3		 finalBase = sweep.base;
@@ -752,7 +757,7 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, idVec3 
 		finalTip  = finalBase + after * length;
 	}
 	const float	   cosine = before * after;
-	const float	   arc	 = sweep.baseDamage > 0.1f && idMath::Fabs( cosine ) < 0.67f ? 0.33f / ( 1.0f - cosine ) : 1.0f;
+	const float	   arc		= useArc && idMath::Fabs( cosine ) < 0.67f ? 0.33f / ( 1.0f - cosine ) : 1.0f;
 	const idAngles from	 = before.ToAngles( );
 	const idAngles delta = ( after.ToAngles( ) - from ).Normalize180( );
 	idVec3		   previous = sweep.previousBase;
@@ -830,7 +835,7 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 		SampleRay( sweep, pass, sweep.base, sweep.tip, 4.0f, false );
 		return;
 	}
-	SampleMovingBlade( sweep, pass, before, after, oldLength, length, oldTip );
+	SampleMovingBlade( sweep, pass, before, after, oldLength, length, oldTip, sweep.useArc );
 }
 
 void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
@@ -1009,6 +1014,8 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	blade.style			= actor.spawnArgs.GetInt( "saber_style", "2" );
 	blade.baseDamage	= returning ? 0.1f : ( actor.IsType( idPlayer::Type ) ? 10.0f : 2.5f );
 	blade.due			= true;
+	blade.useArc = SaberSweepUsesArc( current, actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+									  SaberTimeSlowed( ) );
 	if ( actor.IsType( idPlayer::Type ) ) {
 		const float scale = PlayerForceTimeScale( static_cast<const idPlayer &>( actor ) );
 		if ( scale < 1.0f ) {
@@ -1066,12 +1073,13 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
 		blade.power = 3;
 	}
+	const bool slowed		= SaberTimeSlowed( );
+	blade.useArc			= blade.due && SaberSweepUsesArc( current, clip, slowed );
 	const bool matchingPose = blade.specialAttack || !idStr::Icmp( clip, Clip( current, style ) );
 	blade.baseDamage = attackWindow && matchingPose && !pose->IsDone( gameLocal.time ) ? 2.5f * blade.power : 0.0f;
 	if ( SaberInTransitionAny( current ) && Committed( ) ) {
 		if ( matchingPose && !pose->IsDone( gameLocal.time ) ) {
-			const bool powered = blade.power > 2 || FullBody( current, style ) ||
-								 cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) < 1.0f;
+			const bool powered = blade.power > 2 || FullBody( current, style ) || slowed;
 			blade.baseDamage   = powered ? 2.5f * blade.power : 0.1f;
 		}
 	}
@@ -1417,9 +1425,41 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 			const idVec3 lift			= up * probe.heightAboveBlade;
 			guard.bounds = idBounds( corner - across - up + lift, corner + forward + across + up + lift );
 			const idVec3 tip =
-				SampleMovingBlade( sweep, pass, across, endAxis, probe.length, probe.length, sweep.previousTip );
+				SampleMovingBlade( sweep, pass, across, endAxis, probe.length, probe.length, sweep.previousTip, true );
 			gameLocal.Printf( "SABER_GUARD_PROBE mode=%d fraction=%.4f tipTravel=%.2f\n", i, pass.guard.fraction,
 							  ( tip - sweep.previousTip ) * forward );
+		}
+
+		struct arcProbe_t {
+			saberMoveName_t move;
+			const char	   *torso;
+			bool			slowed;
+		};
+
+		const arcProbe_t arcs[] = {
+			{ LS_READY, "BOTH_STAND2", false },
+			{ LS_A_T2B, "BOTH_STAND2", false },
+			{ LS_READY, "BOTH_WALL_RUN_LEFT_STOP", false },
+			{ LS_READY, "BOTH_T2_BR_BL", false },
+			{ LS_READY, "BOTH_LUNGE2_B__T_", false },
+			{ LS_T1_BR__R, "BOTH_T2_BR__R", false },
+			{ LS_T1_BR__R, "BOTH_T2_BR__R", true },
+			{ LS_READY, "BOTH_ROLL_F", false },
+		};
+		for ( const arcProbe_t &probe : arcs ) {
+			heldBlade_t sweep	= { };
+			sweep.actor			= &actor;
+			sweep.previousBase	= start;
+			sweep.base			= start + up * 2.0f;
+			sweep.previousTip	= start + across * 48.0f;
+			sweep.tip			= sweep.base + forward * 48.0f;
+			contactPass_t pass	= { };
+			pass.guard.fraction = 1.0f;
+			pass.guard.defender = -1;
+			const bool useArc	= SaberSweepUsesArc( probe.move, probe.torso, probe.slowed );
+			SampleMovingBlade( sweep, pass, across, forward, 48.0f, 48.0f, sweep.previousTip, useArc );
+			gameLocal.Printf( "SABER_ARC_PROBE move=%d clip=%s slow=%d rays=%d\n", int( probe.move ), probe.torso,
+							  int( probe.slowed ), pass.sampleRays );
 		}
 	}
 }

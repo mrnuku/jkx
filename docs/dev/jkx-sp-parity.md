@@ -3373,3 +3373,15 @@ WP_SaberDamageTrace clips the hilt displacement and interpolates blade direction
 In the visible Pit sweep probe the blade translated 16 units. A guard eight units into the extrapolated 32-unit ray intercepted at fraction 0.25. Both a hilt interception and an interception 20 units along the blade reduced forward tip travel to 4.00 units. Raising the guard eight units clear preserved all 16.00 units. With a 90-degree turn at the same base interception, forward travel measured 6.30 units for a six-unit blade and 4.29 for a 48-unit blade. The longer blade crossed four radial sampling positions. These five checks run with saber_lock_restore.py --sweep-only.
 
 In a safe-left, medium-style player exchange the trace recorded a player interception at 13280 ms with fraction 0.7433 and tip displacement 33.520 units from the unobstructed endpoint. Tavion won a lock at 16192 ms while both actors had full health. Both landed subsequent hits. The player dealt 8, 33, 8 and 10 damage, and the route completed 60 input intervals. The lock did not reach the health gate for a finisher.
+
+### Which saber movements trace a curved sweep
+
+WP_SaberDamageTrace uses the move, playing torso animation and time scale to decide whether to subdivide a wide swing. JKX previously selected subdivisions by base damage. Held and thrown traces now consult the wielder's current move and torso. The source audit compares all 50 spinning clips, 24 special jumps and 11 special attacks to their respective Outcast predicates. Some clips belong to more than one set.
+
+In the staged Pit probe, each case used the same two-unit hilt motion, 48-unit blade and 90-degree turn. A basic cut, wall-run stop, spinning transition and lunge each generated 18 rays at zero base damage. Ready and ordinary roll generated six. A non-spinning transition generated six at normal speed and 18 with the slow-time branch selected. The probe supplies that branch input directly. Ordinary Force Speed timing remains a separate check.
+
+The medium-style safe-left player exchange failed the damaging-contact check. Only one of five tested rays entered Tavion's render bounds, ending at local (21.78, 2.62, 53.08). It returned zero posed triangles in both directions. Tavion landed five hits.
+
+An easy strong-style run also failed the contact gate: none of its five candidate rays crossed Tavion's render bounds. A medium-style lateral-cut run on the same route completed 72 input intervals. The player dealt damage on six passes and Tavion on two. No lock was observed in these trials. The final integration samples the move, pose and slow-time decision when each due blade pass is submitted, before the shared resolver processes both actors.
+
+On the final staged build the lateral-input exchange again completed 72 intervals on the upper floor. The trace recorded seven crossings of Tavion's posed surfaces and five player damage events. The separate paired-lock fixture reproduced Luke's victory at 5936 ms and the next damage event after the 6944 ms contact save.
