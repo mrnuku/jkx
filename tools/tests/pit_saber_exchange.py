@@ -928,6 +928,28 @@ def check_wall_chase(trace, mode):
     print(f"Luke released the wall after {elapsed} ms with {previous[0]} still on the torso")
 
 
+def check_player_lunge(log):
+    lunges = re.findall(r"^SABER_BIND actor=player1 move=14 clip=BOTH_LUNGE2_B__T_ .*start=(\d+)", log, re.M)
+    if not lunges:
+        raise RuntimeError("No player-input lunge bound on the safe-left approach")
+    takeoffs = re.findall(r"^SABER_SPECIAL_TAKEOFF t=(\d+) actor=player1 move=14 jump=([1-9]\d*) force=0$", log, re.M)
+    if [tick for tick, _ in takeoffs] != lunges:
+        raise RuntimeError("Expected one player jump sound for each bound lunge")
+    print(f"Lunge takeoff sound lengths (ms): {sorted({int(duration) for _, duration in takeoffs})}")
+    for tick, recoil in re.findall(r"^DUEL_DEFLECTION t=(\d+) actor=player1 cut=14 recoil=(\d+) bound=1", log, re.M):
+        if not re.search(rf"^SABER_INTERCEPT t={tick} attacker=player1 guard=tavion ", log, re.M):
+            raise RuntimeError(f"Lunge recoil at {tick} ms without Tavion intercepting the blade")
+        if not re.search(rf"^SABER_BIND actor=player1 move={recoil} .*start={tick} .*event=blade_contact", log, re.M):
+            raise RuntimeError(f"Lunge recoil at {tick} ms did not bind its contact animation")
+        print(f"Tavion intercepted the player's lunge at {tick} ms, recoil move {recoil}")
+    print(f"Player-input lunges: {len(lunges)}, first at {lunges[0]} ms")
+    poses = set(re.findall(r"^SABER_POSE t=(\d+) actor=player1 move=14 torso=BOTH_LUNGE2_B__T_ ", log, re.M))
+    contacts = set(re.findall(r"^SABER_INTERCEPT t=(\d+) attacker=player1 guard=tavion ", log, re.M))
+    contacts.update(re.findall(r"^JKX_DUELIST_HIT player1 tavion -?\d+ t=(\d+) damage=[1-9]", log, re.M))
+    if not poses & contacts:
+        raise RuntimeError("No lunge contacted Tavion or her blade during the exchange")
+
+
 def check_lunge_travel(trace):
     lunges = {}
     for stamp, actor, duration, forward, speed, origin in re.findall(
@@ -1343,11 +1365,16 @@ def report_attack_playback(trace):
     contact_guards = {(actor, tick, clip) for (actor, tick, _), clip in contact_binds.items()
                       if clip.startswith("BOTH_P1_") and deflections.get(tick, set()) - {actor}}
     knockaways = re.findall(r"^DUEL_KNOCKAWAY t=(\d+) defender=(\S+) move=(\d+) attacker=(\S+) "
-                            r"cut=\d+ recoil=(\d+) bound=([01])$", trace, re.M)
-    for tick, defender, move, attacker, recoil, bound in knockaways:
+                            r"cut=(\d+) recoil=(\d+) bound=([01])$", trace, re.M)
+    for tick, defender, move, attacker, cut, recoil, bound in knockaways:
         if (bound != "1" or not contact_binds.get((defender, tick, move), "").startswith("BOTH_K1_")
                 or not contact_binds.get((attacker, tick, recoil), "").startswith("BOTH_V1_")):
             raise RuntimeError(f"Knockaway at {tick} did not bind both retail poses for {defender} and {attacker}")
+        if 11 <= int(cut) <= 17:
+            pose = re.search(rf"^SABER_POSE t={tick} actor={attacker} move={cut} torso=(\S+) frame=(\d+) ", trace, re.M)
+            if not pose or not re.search(rf"^SABER_INTERCEPT t={tick} attacker={attacker} guard={defender} ", trace, re.M):
+                raise RuntimeError(f"Missing special-attack pose or blade interception for knockaway at {tick}")
+            print(f"{defender} knocked aside {attacker}'s {pose[1]} on frame {pose[2]} at {tick} ms")
         contact_guards.add((defender, tick, contact_binds[defender, tick, move]))
     if knockaways:
         print(f"Confirmed {len(knockaways)} knockaways with same-tick defender and attacker animation bindings")
@@ -3081,7 +3108,9 @@ void presentAlternateTarget() {
         print("Damaging player-Tavion contacts:", hits)
         if args.check_torso_power:
             check_torso_power(trace, root / "references/OpenJK/codeJK2/game", ("player1", "tavion"))
-        if args.style:
+        if args.player_lunge:
+            check_player_lunge(trace)
+        elif args.style:
             check_player_style_contact(trace, args.style, strikes)
     if reload_hilt:
         check_dropped_hilt_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
@@ -3690,17 +3719,6 @@ void presentAlternateTarget() {
         else:
             print(f"JKX defeated actor: {defeat[1]}" if defeat else "JKX observation limit reached with no recorded death")
     else:
-        if args.player_lunge:
-            lunges = re.findall(r"^SABER_BIND actor=player1 move=14 clip=BOTH_LUNGE2_B__T_ .*start=(\d+)", log, re.M)
-            if not lunges:
-                raise RuntimeError("No player-input lunge bound on the safe-left approach")
-            for tick, recoil in re.findall(r"^DUEL_DEFLECTION t=(\d+) actor=player1 cut=14 recoil=(\d+) bound=1", log, re.M):
-                if not re.search(rf"^SABER_INTERCEPT t={tick} attacker=player1 guard=tavion ", log, re.M):
-                    raise RuntimeError(f"Lunge recoil at {tick} ms without Tavion intercepting the blade")
-                if not re.search(rf"^SABER_BIND actor=player1 move={recoil} .*start={tick} .*event=blade_contact", log, re.M):
-                    raise RuntimeError(f"Lunge recoil at {tick} ms did not bind its contact animation")
-                print(f"Tavion intercepted the player's lunge at {tick} ms, recoil move {recoil}")
-            print(f"Player-input lunges: {len(lunges)}, first at {lunges[0]} ms")
         cycles = log.count("execing configs/pit_attack_taps.cfg") if args.tap_attacks else 1
         if args.tap_attacks and cycles != tap_cycles:
             raise RuntimeError(f"Only {cycles} of {tap_cycles} attack cycles executed")

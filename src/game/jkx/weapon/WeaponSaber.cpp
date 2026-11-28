@@ -1316,6 +1316,18 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 	swing.Cancel( );
 	if ( velocity.LengthSqr( ) > 0.0f ) {
 		owner->GetPhysics( )->SetLinearVelocity( velocity );
+		int jumpMsec  = 0;
+		int forceMsec = 0;
+		owner->StartSoundShader( declManager->FindSound( "sound/jk2/player_saber_jump.wav" ), SND_CHANNEL_ANY, 0, false,
+								 &jumpMsec );
+		if ( move != jkx::LS_A_LUNGE ) {
+			owner->StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, false,
+									 &forceMsec );
+		}
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_SPECIAL_TAKEOFF t=%d actor=%s move=%d jump=%d force=%d\n", gameLocal.time,
+							  owner->GetName( ), int( move ), jumpMsec, forceMsec );
+		}
 	}
 	swing.Begin( rank, gameLocal.time, saberMoves.EndTime( ) - gameLocal.time );
 	StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
