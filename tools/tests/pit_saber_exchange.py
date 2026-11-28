@@ -374,6 +374,40 @@ def wound_replay_commands(style, directional=False):
     return commands + ["echo EXCHANGE_DONE", "wait 5"]
 
 
+def desann_guard_commands():
+    commands = ["set com_fixedTic 1"]
+    for mode in ("guard", "counter", "tap"):
+        commands.extend([f"echo DESANN_PLAYER_{mode}", "loadGame pit_wounded_duel", "wait 1",
+                         "openq4_testInput 0", "remove tavion", "wait 2",
+                         'spawn desann name desann origin "606 -898 -31.75" angle 308',
+                         "wait 1", "testMission player1", "testMission desann"])
+        for pulse in range(30):
+            attack = " attack" if mode == "tap" or (mode == "counter" and pulse % 3 == 2) else ""
+            commands.extend([f"openq4_testInput 128{attack} aim desann joint thoracic", "wait 8",
+                             "openq4_testInput 400 aim desann joint thoracic", "wait 25",
+                             "testMission player1"])
+        commands.extend(["openq4_testInput 0", "echo DESANN_PLAYER_END"])
+    return commands + ["echo EXCHANGE_DONE", "wait 5"]
+
+
+def report_desann_guard(trace):
+    trials = re.findall(r"^DESANN_PLAYER_(guard|counter|tap) *$([\s\S]*?)^DESANN_PLAYER_END *$", trace, re.M)
+    assert len(trials) == 3 and "EXCHANGE_DONE" in trace
+    for mode, trial in trials:
+        assert re.search(r"^SABER_POSE .*actor=desann .*torso=BOTH_A4_", trial, re.M), mode
+        falls = re.findall(r"^DUEL_PARRY_FALL .*actor=player1 attacker=desann .*", trial, re.M)
+        strikes = re.findall(r"^JKX_DUELIST_HIT desann player1 .*", trial, re.M)
+        positions = re.findall(r"^testMission: name=player1 .*?origin=\(([-.\d ]+)\)", trial, re.M)
+        assert positions and all(float(pos.split()[2]) >= -60 for pos in positions), mode
+        assert strikes, f"No player body contact during {mode}"
+        poses = dict(re.findall(r"^SABER_POSE t=(\d+) actor=player1 move=\d+ torso=(\w+)", trial, re.M))
+        contacts = re.findall(r"^SABER_LOCK_CHANCE t=(\d+) trace=desann other=player1", trial, re.M)
+        print(f"{mode} player poses at Desann lock checks: {[(tick, poses[tick]) for tick in contacts]}")
+        print(f"{mode}: {len(strikes)} Desann damage passes, {len(falls)} player parry knockdowns")
+        for fall in falls:
+            print(fall)
+
+
 def neutral_aim_commands(style):
     commands = ["set com_fixedTic 1"]
     for enabled in (1, 0):
@@ -2086,6 +2120,7 @@ def main():
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
     parser.add_argument("--check-torso-power", action="store_true", help="compare unboosted safe-left sweeps with the local retail animation enum")
     parser.add_argument("--check-neutral-aim", action="store_true", help="compare neutral medium cuts with and without target selection on the saved Pit floor")
+    parser.add_argument("--desann-guard", action="store_true", help="face a normally fighting Desann from the wounded Pit checkpoint")
     parser.add_argument("--wound-directions", action="store_true", help="vary the direction of the cut at the wounded fast- or medium-style clash")
     parser.add_argument("--require-wounded-lock", action="store_true", help="require a paired lock to resolve while the player is alive at 25 HP or less")
     parser.add_argument("--replay-wound", action="store_true", help="compare player input timings from the isolated naturally wounded Pit checkpoint")
@@ -2214,6 +2249,8 @@ def main():
         parser.error("--player-jump-attack requires --engage-tavion --style 3 and its own attack inputs")
     if args.player_lunge and not (args.engage_tavion and args.style == 1 and not args.tap_attacks and not args.lateral_cuts):
         parser.error("--player-lunge requires --engage-tavion --style 1 and its own attack inputs")
+    if args.desann_guard and (not args.replay_wound or args.check_neutral_aim or args.wound_directions or args.require_wounded_lock or args.style):
+        parser.error("--desann-guard requires the ordinary --replay-wound checkpoint with its saved style")
     if args.check_neutral_aim and not (args.replay_wound and args.style == 2 and not args.require_wounded_lock and not args.wound_directions):
         parser.error("--check-neutral-aim requires a medium-style wounded replay on its own")
     if args.wound_directions and not (args.replay_wound and args.style in (1, 2)):
@@ -2339,7 +2376,9 @@ def main():
         stem += "_aimed"
         if args.wounded_checkpoint:
             stem += "_wounded"
-        if args.check_neutral_aim:
+        if args.desann_guard:
+            stem += "_desann_guard"
+        elif args.check_neutral_aim:
             stem += "_neutral_aim"
         elif args.replay_wound:
             stem += "_replay_wound_directions" if args.wound_directions else "_replay_wound"
@@ -3185,7 +3224,8 @@ void presentAlternateTarget() {
         save = profile / "jkx/savegames/pit_wounded_duel.save"
         if not save.is_file():
             raise RuntimeError("Run --wounded-checkpoint first to capture a real low-health Pit encounter")
-        native = (neutral_aim_commands(args.style) if args.check_neutral_aim else
+        native = (desann_guard_commands() if args.desann_guard else
+                  neutral_aim_commands(args.style) if args.check_neutral_aim else
                   wound_replay_commands(args.style, args.wound_directions))
     native_cfg.write_text("\n".join(native) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -3256,6 +3296,9 @@ void presentAlternateTarget() {
                       "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0), visible=True)
     if re.search(r"(?m)^(?:FATAL|ERROR):", log):
         raise RuntimeError(f"Engine error in {engine_log}")
+    if args.desann_guard:
+        report_desann_guard(engine_log.read_text(encoding="utf-8", errors="replace"))
+        return
     if args.check_neutral_aim:
         check_neutral_aim(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
