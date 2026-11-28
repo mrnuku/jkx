@@ -673,10 +673,15 @@ def main() -> None:
                     "testWeaponScope weapon_saber", "pm_thirdPerson 1", "wait 90", "set d_saberBattleLog 1",
                     *throw_commands, "testMission call throwRank1", "wait 60",
                     "echo SCRIPT_WEAPON_LOCK", "testMission call lockPlayerWeapons", "wait 2",
+                    "openq4_testInput 32 impulse 14", "wait 100", "testMission call reportHolsteredHilt", "wait 2",
+                    "openq4_testInput 32 impulse 15", "wait 100", "testMission call reportHolsteredHilt", "wait 2",
                     "openq4_testInput 64 impulse 0", "wait 45", "openq4_testInput 80 zoom", "wait 12",
                     "testMission call reportHolsteredHilt", "testMission call reportLaunchEnergy", "wait 2",
                     "testMission call unlockPlayerWeapons", "wait 2", "openq4_testInput 64 impulse 0", "wait 100",
                     "testMission call reportHolsteredHilt", "wait 2", "echo END_SCRIPT_WEAPON_LOCK",
+                    "echo UNLOCKED_CYCLE", "openq4_testInput 32 impulse 14", "wait 100",
+                    "testMission call reportHolsteredHilt", "wait 2", "openq4_testInput 32 impulse 15", "wait 100",
+                    "testMission call reportHolsteredHilt", "wait 2", "echo END_UNLOCKED_CYCLE",
                     "openq4_testInput 64 impulse 2", "wait 55",
                     "testMission call blockLaunchHand", "wait 2", "echo BLOCKED_HAND",
                     "openq4_testInput 80 zoom", "wait 16", "testMission call reportLaunchEnergy",
@@ -845,7 +850,11 @@ def main() -> None:
         check_throw_ranks(text)
         locked = text.split("SCRIPT_WEAPON_LOCK ", 1)[1].split("END_SCRIPT_WEAPON_LOCK", 1)[0]
         assert "JKX_PLAYER_SABER_THROW" not in locked and "LAUNCH_FORCE 20" in locked
-        assert re.findall(r"HILT_EQUIPMENT weapon=(\w+) loose=0", locked) == ["weapon_saber", "weapon_bryar"]
+        assert re.findall(r"HILT_EQUIPMENT weapon=(\w+) loose=0", locked) == ["weapon_saber"] * 3 + ["weapon_bryar"]
+        cycle = text.split("UNLOCKED_CYCLE ", 1)[1].split("END_UNLOCKED_CYCLE", 1)[0]
+        weapons = re.findall(r"HILT_EQUIPMENT weapon=(\w+) loose=0", cycle)
+        assert len(weapons) == 2 and weapons[0] != "weapon_bryar" and weapons[1] == "weapon_bryar", weapons
+        print(f"Unlocked cycle: Bryar -> {weapons[0]} -> Bryar. Both cycle inputs retained the locked saber.")
         blocked, clear = text.partition("BLOCKED_HAND")[2].split("CLEARED_HAND", 1)
         assert "LAUNCH_FORCE 20" in blocked and "JKX_PLAYER_SABER_THROW" not in blocked, blocked
         assert "JKX_PLAYER_SABER_THROW rank=1" in clear and "energy=20 remaining=0" in clear, clear

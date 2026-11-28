@@ -3678,3 +3678,5 @@ WP_ForcePowersUpdate advances the recovery deadline by 100 ms from each eligible
 #### Scripted player weapon lock in Pit
 
 Outcast ICARUS applies SET_LOCK_PLAYER_WEAPONS to the player even when another entity runs the instruction. The converter emits that scope for both boolean values. In the staged throw-rank fixture, an attempted Bryar selection and saber throw left the saber equipped with 20 Force. Releasing the script lock allowed Bryar selection. All three throw ranks passed. Replaying the same Reborn lock finisher at 8192 ms with the script flag set and goggles off prevented the disarm and preserved 100 Force. The unlocked replay disarmed the player and matched 84 airborne hilt samples across reload. These checks cover saber launch, disarm and direct selection. Other Force powers under the script flag remain unaudited.
+
+The staged Pit throw-rank fixture also exercised next weapon (impulse 14) and previous weapon (15). Both retained the held saber under the script lock. After release, both inputs changed the equipped weapon in sequence from Bryar to E-11 and back to Bryar.
