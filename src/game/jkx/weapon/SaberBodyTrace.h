@@ -15,6 +15,7 @@ struct saberBodyInterval_t {
 	int	  joint;
 	const char *surface;
 	float		surfaceDistance;
+	idVec3		normal;
 
 	float ContactDistance( ) const {
 		// A segment wholly inside the body has no surface crossing of its own.
@@ -33,6 +34,7 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 		int	  joint;
 		int	  winding;
 		const char *surface;
+		idVec3		normal;
 	};
 
 	constexpr int MAX_CROSSINGS = 64;
@@ -45,7 +47,8 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 			float distance;
 			int	  joint;
 			const char *surface = nullptr;
-			if ( !trace( cursor, end, distance, joint, surface ) ) {
+			idVec3		normal;
+			if ( !trace( cursor, end, distance, joint, surface, normal ) ) {
 				break;
 			}
 			if ( count == MAX_CROSSINGS || ( distance - cursor ) * direction < -0.001f ) {
@@ -56,7 +59,7 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 				crossings[ i ] = crossings[ i - 1 ];
 				--i;
 			}
-			crossings[ i ] = { distance, joint, direction, surface };
+			crossings[ i ] = { distance, joint, direction, surface, normal };
 			++count;
 			cursor = distance + direction * 0.001f;
 		}
@@ -91,9 +94,7 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 	}
 	int	  intervals	 = 0;
 	int	  winding	 = 0;
-	float entry		 = 0.0f;
-	int	  entryJoint = -1;
-	const char *entrySurface = nullptr;
+	crossing_t entry	  = { };
 	for ( int i = 0; i < count; ) {
 		const crossing_t first	= crossings[ i ];
 		const int		 before = winding;
@@ -106,30 +107,27 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 				return -1;
 			}
 			if ( intervals == 0 && first.distance > 0.0f ) {
-				out[ intervals++ ] = { 0.0f, first.distance, first.joint, first.surface, first.distance };
+				out[ intervals++ ] = { 0.0f, first.distance, first.joint, first.surface, first.distance, first.normal };
 			}
 			winding = 0;
 		}
 		if ( before == 0 && winding > 0 ) {
-			entry	   = first.distance;
-			entryJoint = first.joint;
-			entrySurface = first.surface;
+			entry = first;
 		} else if ( before > 0 && winding == 0 ) {
-			const float a = entry > 0.0f ? entry : 0.0f;
+			const float a = entry.distance > 0.0f ? entry.distance : 0.0f;
 			const float b = first.distance < length ? first.distance : length;
 			if ( a < b ) {
 				if ( intervals >= capacity ) {
 					return -1;
 				}
-				out[ intervals ] = { a, b, entry < 0.0f ? first.joint : entryJoint,
-									 entry < 0.0f ? first.surface : entrySurface,
-									 entry < 0.0f ? first.distance : entry };
+				const crossing_t &surface = entry.distance < 0.0f ? first : entry;
+				out[ intervals ]		  = { a, b, surface.joint, surface.surface, surface.distance, surface.normal };
 				++intervals;
 			}
 		}
 	}
-	if ( winding > 0 && !closed && entry < length && intervals < capacity ) {
-		out[ intervals++ ] = { entry, length, entryJoint, entrySurface, entry };
+	if ( winding > 0 && !closed && entry.distance < length && intervals < capacity ) {
+		out[ intervals++ ] = { entry.distance, length, entry.joint, entry.surface, entry.distance, entry.normal };
 		return intervals;
 	}
 	return winding == 0 ? intervals : -1;

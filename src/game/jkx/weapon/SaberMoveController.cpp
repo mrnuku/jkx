@@ -443,6 +443,7 @@ struct victimContact_t {
 	float				  damage;
 	idEntityPtr<idEntity> entity;
 	idVec3				  point;
+	idVec3				  normal;
 	idVec3				  direction;
 	float				  total;
 	float				  location;
@@ -498,7 +499,7 @@ int CompareWielders( const heldBlade_t *a, const heldBlade_t *b ) {
 }
 
 void AddBodySample( contactPass_t &pass, idEntity &victim, float depth, float amount, float fraction,
-					const hitWeight_t &weight, const idVec3 &point, const idVec3 &direction ) {
+					const hitWeight_t &weight, const idVec3 &point, const idVec3 &direction, const idVec3 &normal ) {
 	int i = 0;
 	while ( i < pass.victims.Num( ) && pass.victims[ i ].entity.GetEntity( ) != &victim ) {
 		++i;
@@ -513,6 +514,7 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float depth, float am
 		contact.entity			 = &victim;
 		contact.point			 = point;
 		contact.direction		 = direction;
+		contact.normal			 = normal;
 		contact.modifier		 = 1.0f;
 	}
 	victimContact_t &contact = pass.victims[ i ];
@@ -653,11 +655,11 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 					   physics->GetBounds( ).RayIntersection( local, direction * inverse, entry ) ) &&
 					 entry >= 0.0f && entry <= distance ) {
 					AddBodySample( pass, *victim, 1.0f, sweep.baseDamage * multiplier, entry / reach, { 0.0f, 4 },
-								   start + direction * entry, direction );
+								   start + direction * entry, direction, -direction );
 				}
 			} else if ( victim == gameLocal.GetTraceEntity( wall ) ) {
 				AddBodySample( pass, *victim, 1.0f, sweep.baseDamage * multiplier, wall.fraction, { 0.0f, 4 },
-							   wall.endpos, direction );
+							   wall.endpos, direction, -direction );
 			}
 			continue;
 		}
@@ -696,12 +698,18 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 			const hitWeight_t		   weight =
 				HumanoidHitWeight( target, first.surface, start + direction * first.surfaceDistance, true );
 			if ( d_saberBattleLog.GetBool( ) && sweep.baseDamage > 0.0f ) {
-				gameLocal.Printf( "SABER_HIT_LOCATION t=%d victim=%s surface=%s fraction=%.2f quarters=%d\n",
+				gameLocal.Printf( "SABER_HIT_LOCATION t=%d victim=%s surface=%s fraction=%.2f quarters=%d crossed=%d "
+								  "normal=(%s) sweep=(%s)\n",
 								  gameLocal.time, victim->GetName( ), first.surface ? first.surface : "",
-								  weight.healthFraction, weight.damageQuarters );
+								  weight.healthFraction, weight.damageQuarters,
+								  int( first.surfaceDistance <= first.exit ), first.normal.ToString( 3 ),
+								  direction.ToString( 3 ) );
 			}
+			const bool	  crossedSurface  = first.surfaceDistance <= first.exit;
+			const idVec3 &damageDirection = crossedSurface ? first.normal : direction;
 			AddBodySample( pass, *victim, depth, damage, first.enter / reach, weight,
-						   start + direction * first.ContactDistance( ), direction );
+						   start + direction * first.ContactDistance( ), damageDirection,
+						   crossedSurface ? first.normal : -direction );
 		}
 	}
 }
@@ -821,7 +829,7 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		const bool	player = victim->IsType( idPlayer::Type );
 		trace_t hit	 = { };
 		hit.c.point	 = sample.point;
-		hit.c.normal = -sample.direction;
+		hit.c.normal	   = sample.normal;
 		jkx::PlaySaberEntitySparks( hit, *victim, sample.direction );
 		if ( amount <= 0.0f ) {
 			continue;

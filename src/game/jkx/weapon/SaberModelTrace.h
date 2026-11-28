@@ -19,7 +19,7 @@ inline int TraceSaberBody( idEntity &entity, const idVec3 &start, const idVec3 &
 	}
 	return SaberBodyIntervals(
 		low - 1.0f, high + 1.0f, length,
-		[ & ]( float from, float to, float &distance, int &joint, const char *&surface ) {
+		[ & ]( float from, float to, float &distance, int &joint, const char *&surface, idVec3 &normal ) {
 			modelTrace_t hit;
 			if ( !gameRenderWorld->ModelTrace( hit, entity.GetModelDefHandle( ), start + direction * from,
 											   start + direction * to, 0.0f ) ) {
@@ -28,6 +28,7 @@ inline int TraceSaberBody( idEntity &entity, const idVec3 &start, const idVec3 &
 			distance = from + ( to - from ) * hit.fraction;
 			joint	 = hit.jointNumber;
 			surface	 = hit.surfaceName;
+			normal	 = hit.normal;
 			return true;
 		},
 		out, capacity, openSkin );
