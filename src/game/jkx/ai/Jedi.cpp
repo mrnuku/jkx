@@ -5086,9 +5086,9 @@ int jkxJedi::PlayLockPushedVoice( int variant ) {
 	return length;
 }
 
-int jkxJedi::PlayNumberedVoice( const char *key, int variant ) {
+int jkxJedi::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
 	const char *name = spawnArgs.GetString( key );
-	if ( !*name || IsSpeaking( ) ) {
+	if ( !*name || ( !interrupt && IsSpeaking( ) ) ) {
 		return 0;
 	}
 	const idSoundShader *shader = declManager->FindSound( name );

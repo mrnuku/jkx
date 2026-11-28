@@ -1210,9 +1210,45 @@ int LockStrength( idActor &actor ) {
 	return strength;
 }
 
-void PlayLockLossVoice( idActor &actor, bool pain, int value ) {
+// PM_SaberLocked rolls exertion only after a press advances the pair without winning.
+void PlayLockExertion( idActor &actor ) {
+	if ( jk2::RandomInteger( gameLocal.random, 3 ) != 0 ) {
+		return;
+	}
+	const bool player = actor.IsType( idPlayer::Type );
+	if ( !player && actor.spawnArgs.GetInt( "voice_next" ) >= gameLocal.time ) {
+		return;
+	}
+	const int	choice = jk2::RandomInteger( gameLocal.random, 4 );
+	const char *cue;
+	int			variant	 = 0;
+	int			duration = 0;
+	if ( choice == 0 ) {
+		cue = player ? "sound/jk2/player_saber_jump.wav" : actor.spawnArgs.GetString( "snd_jump" );
+		if ( *cue ) {
+			actor.StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_ANY, 0, false, &duration );
+		}
+	} else {
+		variant = 1 + jk2::RandomInteger( gameLocal.random, 3 );
+		if ( player ) {
+			cue = va( "sound/jk2/player_pushed%d.wav", variant );
+			actor.StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_VOICE, 0, false, &duration );
+		} else {
+			static const char *const cues[] = { "snd_anger", "snd_taunt", "snd_gloat" };
+			cue								= cues[ choice - 1 ];
+			duration						= static_cast<jkxJedi &>( actor ).PlayNumberedVoice( cue, variant, true );
+			actor.spawnArgs.SetInt( "voice_next", gameLocal.time + 3000 );
+		}
+	}
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_LOCK_EXERT t=%d actor=%s cue=%s variant=%d duration=%d\n", gameLocal.time,
+						  actor.GetName( ), cue, variant, duration );
+	}
+}
+
+int PlayLockPain( idActor &actor, int value ) {
 	int length = 0;
-	if ( pain && gameLocal.time >= actor.spawnArgs.GetInt( "painVoiceUntil" ) ) {
+	if ( gameLocal.time >= actor.spawnArgs.GetInt( "painVoiceUntil" ) ) {
 		const int				 tier	= Min( value / 25, 3 );
 		static const char *const cues[] = { "snd_pain_small", "snd_pain_medium", "snd_pain_large", "snd_pain_huge" };
 		if ( actor.IsType( idPlayer::Type ) ) {
@@ -1222,13 +1258,44 @@ void PlayLockLossVoice( idActor &actor, bool pain, int value ) {
 			actor.StartSound( cues[ tier ], SND_CHANNEL_VOICE, 0, false, &length );
 		}
 		actor.spawnArgs.SetInt( "painVoiceUntil", gameLocal.time + 500 );
-	} else if ( !pain && actor.IsType( jkxJedi::Type ) ) {
+	}
+	return length;
+}
+
+void PlayLockLossVoice( idActor &actor, bool pain, int value ) {
+	int length = 0;
+	if ( pain ) {
+		length = PlayLockPain( actor, value );
+	} else if ( actor.IsType( jkxJedi::Type ) ) {
 		// G_AddVoiceEvent accepts NPCs only.
 		length = static_cast<jkxJedi &>( actor ).PlayLockPushedVoice( value );
 	}
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_LOCK_LOSS_VOICE t=%d actor=%s cue=%s value=%d duration=%d\n", gameLocal.time,
 						  actor.GetName( ), pain ? "pain" : "pushed", value, length );
+	}
+}
+
+void PlayLockReaction( idActor &actor, saberLockPose_t pose ) {
+	if ( ( pose != LOCK_CW && pose != LOCK_BF1 ) || jk2::RandomInteger( gameLocal.random, 3 ) != 0 ) {
+		return;
+	}
+	const int				 choice = jk2::RandomInteger( gameLocal.random, 4 );
+	static const char *const cues[] = { "pain", "snd_pushed", "snd_choke", "snd_pushfail" };
+	const int variant  = ( choice == 1 || choice == 2 ) ? 1 + jk2::RandomInteger( gameLocal.random, 3 ) : 0;
+	int		  duration = 0;
+	if ( choice == 0 ) {
+		const int maximum = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).inventory.maxHealth
+														   : actor.spawnArgs.GetInt( "health", "100" );
+		duration		  = PlayLockPain( actor, actor.health * 100 / Max( 1, maximum ) );
+	} else if ( actor.IsType( jkxJedi::Type ) && actor.spawnArgs.GetInt( "voice_next" ) <= gameLocal.time &&
+				!static_cast<jkxJedi &>( actor ).IsSpeaking( ) ) {
+		duration = static_cast<jkxJedi &>( actor ).PlayNumberedVoice( cues[ choice ], variant );
+		actor.spawnArgs.SetInt( "voice_next", gameLocal.time + ( choice == 3 ? 2000 : 500 ) );
+	}
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_LOCK_REACTION t=%d actor=%s cue=%s variant=%d duration=%d\n", gameLocal.time,
+						  actor.GetName( ), cues[ choice ], variant, duration );
 	}
 }
 
@@ -1603,7 +1670,7 @@ int jkxSaberMoveController::Pressure( idActor &actor, bool &push ) {
 		attack = ( static_cast<idPlayer &>( actor ).usercmd.buttons & BUTTON_ATTACK ) != 0;
 	} else {
 		if ( gameLocal.time < nextPress ) {
-			return 0;
+			return -1;
 		}
 		nextPress					 = gameLocal.time + 100;
 		const int			   seed	 = gameLocal.random.GetSeed( );
@@ -1617,7 +1684,7 @@ int jkxSaberMoveController::Pressure( idActor &actor, bool &push ) {
 	}
 	const bool tap = attack && !pressed;
 	pressed		   = attack;
-	return tap ? LockStrength( actor ) : 0;
+	return tap ? LockStrength( actor ) : -1;
 }
 
 // PM_SaberLockBreak uses SETANIM_FLAG_HOLD on both channels, including the last frame.
@@ -1766,6 +1833,10 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 				}
 				won = AdvanceLockFrame( side.lockPose, strength, i ? peerCount : count, i ? count : peerCount,
 										side.lockFrame, opposing.lockFrame );
+				if ( strength >= 0 && !won ) {
+					PlayLockExertion( fighter );
+					PlayLockReaction( opponent, opposing.lockPose );
+				}
 				if ( won ) {
 					winner = i == 0;
 					break;

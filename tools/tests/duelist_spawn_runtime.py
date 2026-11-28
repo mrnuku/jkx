@@ -2099,6 +2099,14 @@ void killShadow() {
         entry_frames = re.findall(r"^SABER_LOCK_TICK .*actor=player1 .*?frame=(\d+)", entry, re.M)
         assert len(entry_frames) >= 20 and len(set(entry_frames)) == 1, entry_frames
         print(f"Attack held across entry: frame {entry_frames[0]} for {len(entry_frames)} ticks")
+        assert not re.search(r"^SABER_LOCK_EXERT .* actor=player1 ", entry, re.M)
+        player_cues = re.findall(r"^SABER_LOCK_EXERT t=(\d+) actor=player1 cue=(\S+) variant=(\d+) duration=(\d+)$", log, re.M)
+        for tick, cue, variant, duration in player_cues:
+            expected = f"sound/jk2/player_pushed{variant}.wav" if int(variant) else "sound/jk2/player_saber_jump.wav"
+            assert cue == expected and int(duration) > 0, (cue, variant, duration)
+            assert re.search(rf"^SABER_LOCK_STRENGTH t={tick} actor=player1 ", log, re.M)
+        assert player_cues and any(int(row[2]) for row in player_cues), player_cues
+        print("Player exertion samples and durations:", [(row[1], row[3]) for row in player_cues])
         prior = int(entry_frames[-1])
         for tap in range(12):
             section = log.split(f"PRESSURE_{tap} ", 1)[1].split("PRESSURE_", 1)[0]
