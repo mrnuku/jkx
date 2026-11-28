@@ -338,6 +338,32 @@ def check_player_style_contact(trace, style, strikes):
     print(f"Style {style} basic cut contacts: {contacts}")
 
 
+def check_npc_lock_finishers(trace):
+    """Follow each recorded NPC finisher back to the same pair's most recent contest."""
+    entries = list(re.finditer(r"^SABER_LOCK time=(\d+) actors=(\w+),(\w+) ", trace, re.M))
+    seen = set()
+    for finish in re.finditer(r"^SABER_LOCK_FINISH t=(\d+) victor=(\w+) loser=(\w+) outcome=(hand|disarm) "
+                              r"applied=([01]) hp=(-?\d+) clip=(\w*)$", trace, re.M):
+        t, winner, loser, outcome, applied, hp, clip = finish.groups()
+        pair = {winner, loser}
+        entry = next((e for e in reversed(entries) if e.start() < finish.start() and set(e.groups()[1:]) == pair), None)
+        if entry is None or entry.start() in seen:
+            raise RuntimeError(f"Missing or already resolved contest for {finish[0]}")
+        seen.add(entry.start())
+        contest = trace[entry.end():finish.start()]
+        first, second = entry.groups()[1:]
+        releases = re.findall(rf"^SABER_UNLOCK time={t} actors={first},{second} result=0 frame=-?\d+ "
+                              rf"winner={winner} strength=(\d+)$", contest, re.M)
+        if len(releases) != 1 or int(releases[0]) < 1:
+            raise RuntimeError(f"Missing winning pressure for {finish[0]}")
+        if applied == "1":
+            if outcome == "hand" and (int(hp) > 0 or clip != "BOTH_RIGHTHANDCHOPPEDOFF"):
+                raise RuntimeError(f"Hand finisher did not produce its death pose: {finish[0]}")
+            if outcome == "disarm" and not re.search(rf"^DUEL_HELD_DISARM t={t} actor={loser} cause=lock ", contest, re.M):
+                raise RuntimeError(f"No hilt release for {finish[0]}")
+        print(f"NPC lock {entry[1]} to {t} ms: {winner} beat {loser}, strength {releases[0]}, {outcome} applied={applied}")
+
+
 def report_battle_timeout(trace, opponent):
     actors = ("luke", opponent)
     snapshots = {}
@@ -3108,6 +3134,8 @@ void presentAlternateTarget() {
             last_guard[actor] = now
     if args.spectator or args.openjo_trace_module:
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.battle:
+            check_npc_lock_finishers(native_trace)
         if args.wall_chase:
             check_wall_chase(native_trace, args.wall_chase)
         if args.wall_lane and len(re.findall(r"^473121(?:\.0+)?\s*$", native_trace, re.M)) != 4:
