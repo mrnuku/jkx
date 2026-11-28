@@ -3495,3 +3495,9 @@ The native saber fixture covers a lunge, a flip slash against a master and an or
 PM_SaberAttackForMovement accepts a forward crouch lunge from one of the three standing saber poses or within 500 ms of rest. PM_Move records rest at zero velocity with no horizontal command or positive up command. JKX had required ground contact and counted speeds up to 16 units/s as rest. The player now uses the authored stance and input/velocity predicates and checks zoom before selecting a special.
 
 In the staged authored-start safe-left Pit encounter with --player-lunge --style 1, ordinary input started six full-body lunges. One hit Tavion for 82 at 22944 ms. At 23584 ms Tavion intercepted the same lunge on frame 22. The glancing dot was -0.743179. Tavion bound her top-left parry and the player bound BOTH_D1_TL___ on that tick, 47 ms before the original lunge deadline. This was a directional deflection. Tavion uses style five, which excludes the separate knockaway reaction.
+
+### Special knockaway and player takeoff sound
+
+In an ordinary Luke–Tavion bridge fight, Tavion started a lunge at 36976 ms. At 37248 ms her blade crossed Luke's on frame 9. Luke bound BOTH_K1_S1_T_ and Tavion bound the bottom-quadrant recoil BOTH_V1_B__S1 on that same tick. Luke subsequently lost the duel.
+
+Outcast's player lunge emits EV_JUMP, while the jump attack and flips also play the Force jump on the body channel. The staged player's safe-left Pit fight recorded four lunges and four 548 ms jump samples, with no Force jump sample on any lunge. The runtime verifier now checks a lunge contacting Tavion or her saber and one takeoff sound per accepted lunge. The Force sound on a player flip or jump attack was matched to source but was not exercised in this encounter.
