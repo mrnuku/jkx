@@ -50,6 +50,7 @@ public:
 	bool PushLockOpponent( idActor &opponent );
 	static void RecordOpponentDeath( idEntity *killer, idActor &victim );
 	bool PlayParryKnockdown( );
+	int PlayLockPushedVoice( int variant );
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
 	void RecordSaberEvent( jk2::saberEventFlag_t event );
 	bool ResistLightning( );

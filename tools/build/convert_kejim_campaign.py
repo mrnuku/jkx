@@ -194,6 +194,7 @@ def archive_inputs(directory: Path, suffix: str, *, verify_members: bool = False
 
 
 JEDI_BLADE_CUES = {
+    **{f"player_pain{level}": f"sound/chars/kyle/misc/pain{level}.mp3" for level in (25, 50, 75, 100)},
     "player_saber_jump": "sound/chars/kyle/misc/jump1.mp3",
     **{cue: f"sound/weapons/saber/{cue}.mp3" for cue in
        ("enemy_saber_on", "enemy_saber_off", "bounce1", "bounce2", "bounce3", "saber_catch")},

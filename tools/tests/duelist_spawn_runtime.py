@@ -2026,6 +2026,13 @@ void killShadow() {
     if args.player_lock_disarm:
         if "TEST_SABER_LOCK entered=1" not in log:
             raise RuntimeError("Player did not enter the controlled lock")
+        reactions = re.findall(r"^SABER_LOCK_LOSS_VOICE t=\d+ actor=player1 cue=(pain|pushed) value=(\d+) duration=(\d+)$", log, re.M)
+        assert reactions, "No player lock-loss feedback recorded"
+        for cue, value, duration in reactions:
+            if cue == "pain":
+                assert 0 <= int(value) <= 75 and int(duration) > 0, (cue, value, duration)
+            else:
+                assert 1 <= int(value) <= 3 and int(duration) == 0, (cue, value, duration)
         if args.player_lock_disarm == "hand":
             checked = 0
             for trial in log.split("PLAYER_DISARM_TRIAL_END"):
