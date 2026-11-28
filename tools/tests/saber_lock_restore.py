@@ -176,7 +176,7 @@ def main():
         commands = commands[:commands.index(attempt)] + (
             "testMission call stabLuke", "wait 1", attempt,
             "testMission call stabTavion", "wait 1", attempt,
-            "testMission call readyBoth", "wait 1", attempt, "wait 5")
+            "wait 64", attempt, "wait 1", attempt, "wait 5")
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -187,9 +187,8 @@ def main():
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
         if args.backstab_entry:
-            stream.write('void stabLuke() { $luke.playAnim(1, "BOTH_A2_STABBACK1"); }\n'
-                         'void stabTavion() { $luke.playAnim(1, "BOTH_STAND2"); $tavion.playAnim(1, "BOTH_A2_STABBACK1"); }\n'
-                         'void readyBoth() { $tavion.playAnim(1, "BOTH_STAND2"); }\n')
+            stream.write('void stabLuke() { $luke.playAnim(1, "BOTH_A2_STABBACK1"); $luke.stopThinking(); }\n'
+                         'void stabTavion() { $luke.playAnim(1, "BOTH_STAND2"); $tavion.playAnim(1, "BOTH_A2_STABBACK1"); $tavion.stopThinking(); }\n')
         if args.boss_threshold:
             stream.write("void setEligibleHealth() { $reborn.setHealth(50); }\n"
                          "void setProtectedHealth() { $reborn.setHealth(51); }\n")
@@ -227,11 +226,18 @@ void watchFinisher() {
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
     if args.backstab_entry:
         entries = re.findall(r"^TEST_SABER_LOCK entered=(\d)", text, re.M)
-        assert entries == ["0", "0", "1"], entries
+        assert entries == ["0", "0", "0", "1"], entries
         blocked = re.findall(r"^SABER_LOCK_BACKSTAB actor=(\w+) remaining=(\d+)", text, re.M)
-        assert [actor for actor, _ in blocked] == ["luke", "tavion"], blocked
+        assert [actor for actor, _ in blocked] == ["luke", "tavion", "tavion"], blocked
         assert all(int(remaining) > 300 for _, remaining in blocked), blocked
-        print("Lock entry with Luke backstabbing, Tavion backstabbing, both ready:", entries)
+        alignment = re.search(r"^SABER_LOCK_ALIGN t=(\d+) actors=luke,tavion ", text, re.M)
+        assert alignment, entries
+        tick = int(alignment[1])
+        pose = re.search(rf"^SABER_POSE t={tick} actor=tavion .*?torso=BOTH_A2_STABBACK1 .*?end=(\d+)", text, re.M)
+        assert pose, f"Missing backstab on the accepted lock tick {tick}"
+        remaining = int(pose[1]) - tick
+        assert 0 < remaining <= 300 < int(blocked[-1][1]), (blocked, remaining)
+        print(f"Backstab blocked lock at {blocked[-1][1]} ms remaining and admitted it at {remaining} ms.")
         return
     if args.sweep_only:
         check_sweeps(text)
