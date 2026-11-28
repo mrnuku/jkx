@@ -34,7 +34,7 @@ def digest(path: Path) -> str:
 def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXTURE/METAL",
             third_flags: int | None = None, second_flags: int | None = None,
             sprite_patch: bool = False, fog_volume: bool = False, script_root: bool = False,
-            runner_entities: bool = False, breakable_flags: int = 32) -> bytes:
+            runner_entities: bool = False, breakable_flags: int = 32, visible_breakable: bool = False) -> bytes:
     lumps = [b""] * 18
     world = (b'{"classname" "worldspawn" "ambient" "51" "_color" "1 .5 0"}\n'
              if fog_volume else b'{"classname" "worldspawn"}\n')
@@ -144,6 +144,27 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
         for slot in range(4):
             struct.pack_into("<i", surface, 36+slot*4, -1)
         surfaces.append(surface)
+    # The generic conversion fixture reuses a floor quad for its inline
+    # models. The visual saber check needs the six actual box faces.
+    box_surface = len(surfaces)
+    if visible_breakable:
+        low = (80, -112, 0)
+        high = (112, -88, 48)
+        for axis in range(3):
+            for positive in (False, True):
+                face = bytearray(surfaces[0])
+                struct.pack_into("<4i", face, 12, len(vertices), 4, len(indices), 6)
+                normal = [0, 0, 0]
+                normal[axis] = 1 if positive else -1
+                for u, v in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                    point = list(low)
+                    point[axis] = high[axis] if positive else low[axis]
+                    for k, upper in (((axis + 1) % 3, u), ((axis + 2) % 3, v)):
+                        point[k] = high[k] if upper else low[k]
+                    vertices.append(struct.pack("<3f2f8f3f16B", *point, u, v, *([0.0]*8),
+                                                *normal, *([255]*16)))
+                indices.extend((0, 2, 1, 0, 3, 2) if positive else (0, 1, 2, 0, 2, 3))
+                surfaces.append(face)
     lumps[10] = b"".join(vertices)
     lumps[11] = struct.pack("<"+"i"*len(indices), *indices)
     lumps[13] = b"".join(surfaces)
@@ -188,7 +209,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
         lumps[7] += struct.pack("<6f4i", -48, -48, 24, 48, 48, 112, 0, 1, world_brushes, 1)
         lumps[7] += struct.pack("<6f4i", 88, 72, 24, 104, 104, 48, 0, 1, world_brushes + 1, 1)
         lumps[7] += struct.pack("<6f4i", -112, 64, 0, -48, 112, 96, 0, 0, world_brushes + 2, 1)
-        lumps[7] += struct.pack("<6f4i", 80, -112, 0, 112, -88, 48, 0, 1, world_brushes + 3, 1)
+        lumps[7] += struct.pack("<6f4i", 80, -112, 0, 112, -88, 48, box_surface if visible_breakable else 0, 6 if visible_breakable else 1, world_brushes + 3, 1)
         lumps[7] += struct.pack("<6f4i", 80, 24, 24, 112, 48, 88, 0, 1, world_brushes + 4, 1)
         lumps[7] += struct.pack("<6f4i", -96, -48, 0, -56, 48, 0, 0, 1, 0, 0)
     header = bytearray(b"RBSP" + struct.pack("<i", 1) + b"\0"*144)
