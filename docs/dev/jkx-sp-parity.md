@@ -3333,3 +3333,9 @@ The staged JKX run found eight mounted, damageable locks across ten leaves from 
 ### NPC class in saber locks
 
 Outcast uses the actor's NPC class for the Luke and Desann lock-strength bonus and for the boss health threshold in lock finishers. The JKX lock controller now reads the authored class, falling back to the definition name for actors without a class key. A controlled Pit test gave the Luke definition Reborn class and saber offense 1. At medium difficulty its nine post-save strength draws were all 1 or 2. Reloading reproduced each draw, every paired frame, and Tavion's victory at 5376 ms. This fixture checks strength and restore. The class-dependent finisher health threshold was compared in source only.
+
+The boss health threshold is now verified on the staged Pit map. The test spawns the Reborn definition with Tavion's NPC class, saves during a lock at 50 health, and replays the same contest at 50 and 51. Luke won at 3024 ms with strength six each time. At 50 health he disarmed the opponent, including after reload. At 51 the opponent retained the saber. Every paired frame, input and release matched between the two 50-health runs.
+
+Outcast also uses NPC class when deciding how often a Jedi presses attack during a lock. On medium, Tavion's upper bound for the random draw is 3, while a civilian's is 1. The fixture replayed the engine's recorded random seeds; three button decisions distinguished those rules. Run `saber_lock_restore.py --lock-only reborn --boss-threshold --rng-offset 12` with the retail Q4 path. This exercises a controlled lock and does not establish finisher frequency in ordinary play.
+
+An ordinary hard-difficulty, strong-style player exchange on the safe-left Pit route failed the contact check. Tavion killed the player on the upper floor before the trace recorded any player blade crossing her posed surface. No lock occurred. This run supplies no ordinary finisher evidence.

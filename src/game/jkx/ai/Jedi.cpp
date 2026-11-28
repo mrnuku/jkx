@@ -2985,10 +2985,10 @@ void jkxJedi::ApplyJumpCommand( const jumpCommand_t &command, bool chase, bool s
 }
 
 jk2::lockInput_t jkxJedi::LockInput( int remaining, bool held ) const {
+	const char *npcClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
 	return jk2::JediLockInput( remaining, spawnArgs.GetInt( "force_push_level" ), held, Rank( ),
-							   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ),
-							   !idStr::Icmp( GetEntityDefName( ), "desann" ),
-							   !idStr::Icmp( GetEntityDefName( ), "tavion" ), JediRandomInt, []( ) {
+							   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ), !idStr::Icmp( npcClass, "desann" ),
+							   !idStr::Icmp( npcClass, "tavion" ), JediRandomInt, []( ) {
 								   return gameLocal.random.RandomFloat( );
 							   } );
 }
