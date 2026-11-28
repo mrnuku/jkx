@@ -338,6 +338,24 @@ def check_player_style_contact(trace, style, strikes):
     print(f"Style {style} basic cut contacts: {contacts}")
 
 
+def check_wounded_replay(trace):
+    original, marker, replay = trace.partition("WOUND_REPLAY ")
+    wound = re.search(r"^PIT_WOUNDED hp=(\d+) opponent=(\d+)", original, re.M)
+    assert marker and wound and 0 < int(wound[1]) <= 25 and int(wound[2]) > 0, "Missing live wound"
+    assert original.count("PIT_WOUNDED hp=") == 1 and "WOUND_REPLAY_END" in replay
+    for actor, hp in (("player1", wound[1]), ("tavion", wound[2])):
+        restored = re.search(rf"^testMission: name={actor} health=(-?\d+)", replay, re.M)
+        assert restored and restored[1] == hp, (actor, hp, restored)
+    positions = re.findall(r"^testMission: name=player1 .*?origin=\(([-.\d ]+)\)", replay, re.M)
+    assert positions and all(float(point.split()[2]) >= -60 for point in positions)
+    assert "SABER_PLAYER_SWEEP " in replay, "Player failed to resume blade contact tracing"
+    chances = re.findall(r"^SABER_LOCK_CHANCE .*? eligible=([01])$", replay, re.M)
+    print(f"Replayed natural wound: player {wound[1]} HP, Tavion {wound[2]} HP, "
+          f"{chances.count('1')} of {len(chances)} lock draws eligible")
+    report_player_lock_results(replay)
+    return original
+
+
 def report_player_lock_results(trace):
     for result in re.finditer(r"^SABER_UNLOCK time=(\d+) actors=(\w+),(\w+) result=(\d+) frame=-?\d+ winner=(\w+) strength=(\d+)$", trace, re.M):
         tick, first, second, outcome, winner, strength = result.groups()
@@ -1885,6 +1903,7 @@ def main():
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
     parser.add_argument("--check-torso-power", action="store_true", help="compare unboosted safe-left sweeps with the local retail animation enum")
+    parser.add_argument("--wounded-checkpoint", action="store_true", help="save the first live player at 25 HP or less during the Pit fight and replay from that wound")
     parser.add_argument("--tap-attacks", action="store_true", help="use short repeated attack presses throughout the safe-left Pit fight, including locks")
     parser.add_argument("--lateral-cuts", action="store_true", help="approach on foot and alternate left and right attacks with released input between cuts")
     mode.add_argument("--spectator", action="store_true", help="watch Luke fight Tavion with Kyle untargetable")
@@ -2009,6 +2028,8 @@ def main():
         parser.error("--player-jump-attack requires --engage-tavion --style 3 and its own attack inputs")
     if args.player_lunge and not (args.engage_tavion and args.style == 1 and not args.tap_attacks and not args.lateral_cuts):
         parser.error("--player-lunge requires --engage-tavion --style 1 and its own attack inputs")
+    if args.wounded_checkpoint and not (args.engage_tavion and not args.tap_attacks and not args.clip_ffmpeg):
+        parser.error("--wounded-checkpoint requires a normal aimed player exchange")
     if args.tap_attacks and (not args.engage_tavion or args.lateral_cuts or args.clip_ffmpeg or
                              args.player_grip or args.player_lightning or args.player_speed):
         parser.error("--tap-attacks requires --engage-tavion and uses its own melee input sequence")
@@ -2122,6 +2143,8 @@ def main():
     stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
     if args.engage_tavion:
         stem += "_aimed"
+        if args.wounded_checkpoint:
+            stem += "_wounded"
         if args.player_jump_attack:
             stem += "_jump_attack"
         if args.player_lunge:
@@ -2481,8 +2504,12 @@ def main():
                        "wait 360", "echo DEAD_HILT_LOAD", "loadGame dead_hilt_fixture", "wait 360"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     tap_cycles = 60
+    if args.wounded_checkpoint:
+        native.extend(["set pit_wound_saved 0", "set pit_wound_load echo"])
     input_start = len(native)
+    wound_replay = []
     for i, (movement, attack, frames) in enumerate(exchanges):
+        interval_start = len(native)
         if args.require_deflect_voice and i == 2:
             native.extend(['spawn target_setkeyval name quiet_tavion target tavion keyval "no_combat_talk;1" keyval2 "voice_next;0"',
                            "wait 2", "trigger quiet_tavion", "wait 2"])
@@ -2530,10 +2557,17 @@ def main():
         native.append(f"wait {frames}" if args.clip_ffmpeg else f"waitMsec {ms}")
         if args.engage_tavion:
             native.append("testMission player1")
+        if args.wounded_checkpoint:
+            wound_replay.extend(native[interval_start:])
+            wound_replay.append("wait 1")
+            native.extend(["testMission call checkpointWoundedPlayer", "wait 1", "$ pit_wound_action pit_wounded_duel"])
         if i in capture_indices:
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
         if args.battle:
             native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
+    if args.wounded_checkpoint:
+        native.extend(["echo WOUND_REPLAY", "$ pit_wound_load pit_wounded_duel", "wait 1", "testMission player1",
+                       "testMission tavion", *wound_replay, "echo WOUND_REPLAY_END"])
     if args.tap_attacks:
         # Expand one cycle at a time inside the console command buffer.
         cycle = profile / "jkx/configs/pit_attack_taps.cfg"
@@ -2545,6 +2579,19 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.wounded_checkpoint:
+        functions.append("""
+void checkpointWoundedPlayer() {
+    float hp = $player1.getHealth();
+    sys.setcvar("pit_wound_action", "echo");
+    if (sys.getcvar("pit_wound_saved") == "0" && hp > 0 && hp <= 25 && $tavion.getHealth() > 0) {
+        sys.println("PIT_WOUNDED hp=" + hp + " opponent=" + $tavion.getHealth());
+        sys.setcvar("pit_wound_action", "saveGame");
+        sys.setcvar("pit_wound_load", "loadGame");
+        sys.setcvar("pit_wound_saved", "1");
+    }
+}
+""")
     if args.engage_tavion:
         functions.append("""
 void reportPlayerOffense() {
@@ -3084,6 +3131,8 @@ void presentAlternateTarget() {
             raise RuntimeError("No confirmed independent torso busy defense and duck against Luke")
     if args.engage_tavion:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.wounded_checkpoint:
+            trace = check_wounded_replay(trace)
         offense = re.search(r"^DUEL_PLAYER_OFFENSE (\d+)", trace, re.M)
         assert offense, "Missing player saber offense rank"
         locks = re.findall(r"^SABER_LOCK_ALIGN .+$", trace, re.M)
