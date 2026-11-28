@@ -1332,6 +1332,20 @@ void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t resul
 		}
 		return;
 	}
+	// PM_SaberLockBreak issues EV_JUMP on the initiator and on both sides of a stalemate.
+	if ( winner || result == LOCK_STALEMATE ) {
+		const char *voice = actor.IsType( idPlayer::Type ) ? "sound/jk2/player_saber_jump.wav"
+														   : actor.spawnArgs.GetString( "snd_jump" );
+		if ( *voice ) {
+			const idSoundShader *sound	  = declManager->FindSound( voice );
+			int					 duration = 0;
+			if ( sound && actor.StartSoundShader( sound, SND_CHANNEL_ANY, 0, false, &duration ) &&
+				 d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "SABER_LOCK_VOICE t=%d actor=%s sample=%s duration=%d\n", gameLocal.time,
+								  actor.GetName( ), voice, duration );
+			}
+		}
+	}
 	idAnimator &anim = *actor.GetAnimator( );
 	const char *clip = winner && pose == LOCK_BF2 && finisher != LOCK_FINISH_NONE
 						   ? "BOTH_D1_TL___"

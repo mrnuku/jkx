@@ -208,6 +208,7 @@ def main():
     ambush.add_argument("--npc-pull-player", nargs="?", const="blaster", choices=("blaster", "saber"), help="check player knockback or saber resistance to Desann in Pit")
     ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
     ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand"), help="exercise the low-health player lock finishers")
+    ambush.add_argument("--player-lock-pressure", action="store_true", help="measure held and tapped player attack against a zero-strength opponent")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
     args = parser.parse_args()
@@ -279,6 +280,17 @@ def main():
                     "waitMsec 120", "testMission call reportLockEnergy", "waitMsec 80", "echo LOCK_STRONG_INPUT",
                     "testMission call enableLockPush", "waitMsec 32",
                     "openq4_testInput 100 impulse 54", "waitMsec 200", "testMission call reportLockEnergy", "wait 4"]
+    if args.player_lock_pressure:
+        commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
+                    "god", "give all", "testWeaponScope weapon_saber", "waitMsec 1000", "remove tavion",
+                    "wait 4", "testMission call setupPlayerLock", "waitMsec 300", "testMission call armLockTarget",
+                    "testMission call prepareLockPressure", "wait 1", "openq4_testInput 450 attack", "wait 3",
+                    "testHitMaterials player1 saberLock lock_target", "echo PRESSURE_ENTRY_HELD", "wait 20",
+                    "openq4_testInput 0", "wait 3"]
+        for tap in range(12):
+            commands += [f"echo PRESSURE_{tap}", "openq4_testInput 200 attack", "wait 15",
+                         "openq4_testInput 0", "wait 3"]
+        commands.append("echo PRESSURE_END")
     if args.player_throw:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "notarget",
                     "testMission call setupMindTarget", "waitMsec 400", "ai_debugActions mind_target",
@@ -1040,6 +1052,10 @@ void enableLockPush() {
     ''' + ( '$lock_target.setKey("force_push_level", "3");' if args.player_lock_throw == "strong-guard" else "") + '''
     ''' + ( '$player1.setKey("force_energy", "0"); $player1.setKey("force_regen_at", "99999");' if args.player_lock_throw == "depleted" else "") + '''
 }
+void prepareLockPressure() {
+    $player1.setKey("saber_offense", "2");
+    $lock_target.setKey("saber_offense", "0");
+}
 void prepareSelfPowers() {
     $player1.setHealth(75);
     $player1.setKey("force_speed_level", "2");
@@ -1594,7 +1610,7 @@ void killShadow() {
 }
 ''')
     try:
-        fixed_tic = args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_disarm or args.outside_lock_push
+        fixed_tic = args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
         with schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else nullcontext():
             log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                              profile, root / ".tmp/jkx/runtime-cache", label,
@@ -2053,6 +2069,32 @@ void killShadow() {
                     assert abs(int(duration) - round(1000 * wav.getnframes() / wav.getframerate())) <= 1
         assert sound.findall(first.partition("SAVE_LOOSE_HILT")[2]) == sound.findall(restored)
         print(outcome[0], "with immediate catch, obstructed pull and identical settled recovery across reload")
+        return
+    if args.player_lock_pressure:
+        assert "TEST_SABER_LOCK entered=1" in log
+        entry = log.split("PRESSURE_ENTRY_HELD ", 1)[1].split("PRESSURE_0 ", 1)[0]
+        entry_frames = re.findall(r"^SABER_LOCK_TICK .*actor=player1 .*?frame=(\d+)", entry, re.M)
+        assert len(entry_frames) >= 20 and len(set(entry_frames)) == 1, entry_frames
+        print(f"Attack held across entry: frame {entry_frames[0]} for {len(entry_frames)} ticks")
+        prior = int(entry_frames[-1])
+        for tap in range(12):
+            section = log.split(f"PRESSURE_{tap} ", 1)[1].split("PRESSURE_", 1)[0]
+            frames = [int(f) for f in re.findall(r"^SABER_LOCK_TICK t=\d+ actor=player1 .*?frame=(\d+)", section, re.M)]
+            if "SABER_UNLOCK" in section:
+                assert re.search(r"SABER_UNLOCK .*winner=player1 strength=2", section)
+                voice = re.search(r"SABER_LOCK_VOICE t=(\d+) actor=player1 sample=sound/jk2/player_saber_jump.wav duration=(\d+)", section)
+                assert voice and int(voice[2]) > 0 and f"SABER_UNLOCK time={voice[1]}" in section
+                print(voice[0])
+                assert tap >= 2
+                print(f"Player won on press {tap + 1}")
+                break
+            assert len(frames) >= 10 and abs(frames[-1] - frames[0]) == 2, (tap, frames)
+            assert sum(a != b for a, b in zip(frames, frames[1:])) == 1, frames
+            assert prior is None or frames[0] == prior, (prior, frames)
+            prior = frames[-1]
+            print(f"Press {tap + 1}: {frames[0]} -> {frames[-1]} over {len(frames)} ticks")
+        else:
+            raise AssertionError("Repeated player inputs never won the lock")
         return
     if args.player_lock_throw:
         if "TEST_SABER_LOCK entered=1" not in log:
