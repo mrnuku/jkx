@@ -29,13 +29,43 @@ void smokePlayerResult() {
 void throwSetup() {
     $player1.setOrigin( '800 -1220 -31.75' );
     $player1.setViewAngles( '0 90 0' );
-    $player1.setKey( "force_energy", "100" );
+    $player1.setKey( "force_energy", "20" );
+    $player1.setKey( "force_regen_at", "999999" );
     sys.setSpawnArg( "name", "throw_target" );
     sys.setSpawnArg( "origin", "800 -1090 -31.75" );
     sys.setSpawnArg( "health", "10000" );
     sys.setSpawnArg( "ignoreEnemies", "1" );
     sys.setSpawnArg( "team", "1" );
     sys.spawn( "stormtrooper" );
+}
+void throwAtPanel() {
+    throwSetup();
+    $player1.setKey("saber_throw", "1");
+    sys.setSpawnArg("name", "throw_panel");
+    sys.setSpawnArg("origin", "800 -1140 12");
+    sys.setSpawnArg("mins", "-48 -2 -56");
+    sys.setSpawnArg("maxs", "48 2 56");
+    sys.setSpawnArg("solid", "1");
+    entity panel = sys.spawn("func_static");
+    panel.setContents(1);
+}
+void crossPlayerThrow() {
+    vector hand = $player1.getJointPos($player1.getJointHandle("rhand"));
+    sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
+    sys.setSpawnArg("def_projectile", "e11_bolt_projectile");
+    entity emitter = sys.spawn("info_player_start");
+    emitter.setAngles('-90 0 0');
+    emitter.setOrigin(hand + '0 64 -8');
+    emitter.activate($player1);
+}
+void reportHolsteredHilt() {
+    sys.println("HILT_EQUIPMENT weapon=" + $player1.getCurrentWeapon() + " loose=" + $player1.getIntKey("saber_inflight") + " active=" + $player1.getIntKey("saber_active"));
+}
+void touchHolsteredHilt() {
+    float slot = $player1.getIntKey("looseSaberId") & 4095;
+    entity hilt = sys.getEntity("*" + slot);
+    vector socket = hilt.getVectorKey("throw_position");
+    $player1.setOrigin(socket - '0 0 3');
 }
 void wetHilt() {
     sys.println("SABER_BEFORE_WATER " + $player1.getIntKey("saber_active"));
@@ -71,15 +101,108 @@ void smokeNPCResult() {
 '''
 
 
+def deflection_cases():
+    cases = []
+    script = ""
+    for actor in ("tavion", "desann", "luke"):
+        script += f"""
+void deflect_{actor}() {{
+    $player1.setOrigin('800 -1220 -31.75');
+    $player1.setViewAngles('0 90 0');
+    $player1.setKey("saber_throw", "1");
+    $player1.setKey("force_energy", "100");
+    sys.setSpawnArg("name", "deflector");
+    sys.setSpawnArg("origin", "800 -1136 -31.75");
+    entity boss = sys.spawn("{actor}");
+    boss.becomePassive(1);
+    boss.setAngles('0 270 0');
+}}
+"""
+        cases += ["loadGame player_throw_deflect", f"echo DEFLECT_{actor}", f"testMission call deflect_{actor}",
+                  "wait 20", "openq4_testInput 1400 zoom aim deflector joint thoracic", "wait 110",
+                  "openq4_testInput 0", "wait 100", "echo DEFLECT_END"]
+    return cases, script
+
+
+def check_catch_attack(root, profile, q4, native_run):
+    label = "pit-saber-catch-attack"
+    game = profile / "jkx"
+    cfg = game / "configs" / (label + ".cfg")
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text("\n".join([
+        "devmap jk2/pit", "wait 100", "notarget", "remove tavion", "give all",
+        "testWeaponScope weapon_saber", "wait 100", "pm_thirdPerson 1",
+        "openq4_testInput 100 zoom", "wait 12", "openq4_testInput 5000 attack",
+        "wait 350", "echo CATCH_ATTACK_DONE",
+    ]) + "\n", encoding="ascii")
+    (profile / f"{label}-process.log").unlink(missing_ok=True)
+    runtime = root / ".install"
+    native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+               root / ".tmp/jkx/runtime-cache", label,
+               ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
+                "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
+    trace = (game / "logs" / (label + ".log")).read_text(errors="replace")
+    caught = re.search(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", trace, re.M)
+    assert caught and "JKX_PLAYER_SABER_THROW" in trace[:caught.start()], "No player throw and catch"
+    attack = re.search(r"^SABER_BIND actor=player1 .*?clip=(BOTH_[SA]\d_\S+) .*?start=(\d+) ", trace[caught.end():], re.M)
+    assert attack and "CATCH_ATTACK_DONE" in trace, "No player attack after catching the hilt"
+    elapsed = int(attack[2]) - int(caught[1])
+    print(f"Catch at {caught[1]} ms, {attack[1]} at {attack[2]} ms, delay {elapsed} ms")
+    assert 0 <= elapsed <= 16, "Held attack did not start by the next simulation tick"
+
+
+def check_brush_throw(root, profile, q4, native_run):
+    label = "pit-saber-brush-throw"
+    game = profile / "jkx"
+    cfg = game / "configs" / (label + ".cfg")
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    commands = ["devmap jk2/pit", "wait 100", "notarget", "remove tavion", "give all",
+                "testWeaponScope weapon_saber", "wait 100", "pm_thirdPerson 1", "ai_debugActions *"]
+    for name, x, health, glass in (("glass_panel", 378, 100, 1), ("solid_panel", 425, 200, 0)):
+        commands.append(f'spawn func_static name {name} spawnclass idDamagable solid 1 breakable 1 '
+                        f'health {health} breakable_glass {glass} origin "{x} -1092 225" '
+                        'mins "-4 -40 -40" maxs "4 40 40"')
+    commands += ["wait 2", "openq4_testInput 1200 zoom", "wait 240", "echo PLAYER_BRUSH_DONE"]
+    cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
+    (profile / f"{label}-process.log").unlink(missing_ok=True)
+    runtime = root / ".install"
+    native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+               root / ".tmp/jkx/runtime-cache", label,
+               ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
+                "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
+    trace = (game / "logs" / (label + ".log")).read_text(errors="replace")
+    for name, damage in (("glass_panel", 200), ("solid_panel", 20)):
+        impact = re.search(rf"SABER_HILT_BRUSH t=(\d+) owner=player1 target={name} damage={damage} health=(-?\d+) before=(\d+)", trace)
+        assert impact, f"Missing player hilt impact against {name}"
+        assert int(impact[3]) - int(impact[2]) == damage
+        for kind, radius in ((0, 256), (1, 512)):
+            assert re.search(rf"NPC_ALERT t={impact[1]} owner=player1 .*type={kind} .*radius={radius} ", trace)
+        print(impact[0])
+    blade = re.search(r"JKX_DUELIST_HIT player1 solid_panel (\d+) t=\d+ damage=(\d+) .*total=20.00 ", trace)
+    assert blade and (int(blade[1]), int(blade[2])) == (175, 25), "Incorrect independent blade damage before hilt impact"
+    print(blade[0])
+    assert "PLAYER_BRUSH_DONE" in trace
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
+    parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
 
     profile = root / ".tmp/jkx/test-profiles/charge-light"
+    if args.brush_throw:
+        check_brush_throw(root, profile, args.q4, native_run)
+        return
+    if args.catch_attack:
+        check_catch_attack(root, profile, args.q4, native_run)
+        return
     game = profile / "jkx"
     override = game / "maps/jk2/pit.script"
     if override.exists():
@@ -96,12 +219,46 @@ def main() -> None:
     ]
     for index in range(6):
         commands += ["waitMsec 120", f'screenshot "screenshots/saber-smoke-player-{index}.png"']
-    commands += ["testMission call smokePlayerResult", "set d_saberBattleLog 1", "set com_fixedTic 1"]
+    commands += ["testMission call smokePlayerResult", "set d_saberBattleLog 1", "set com_fixedTic 1", "wait 120"]
     for rank in (1, 2, 3):
+        commands += [f"echo LOW_THROW_{rank}", f"testMission call lowThrowRank{rank}", "wait 20",
+                     "openq4_testInput 160 zoom aim throw_target joint thoracic", "wait 25",
+                     "openq4_testInput 0", "wait 5", "remove throw_target", "echo LOW_THROW_END"]
         commands += [f"echo THROW_CASE_{rank}", f"testMission call throwRank{rank}",
                      "wait 20", "openq4_testInput 1600 zoom aim throw_target joint thoracic",
                      "wait 105", "openq4_testInput 0", "wait 180", "remove throw_target",
                      f"echo THROW_END_{rank}"]
+    cases, boss_script = deflection_cases()
+    commands += ["saveGame player_throw_deflect", *cases, "loadGame player_throw_deflect"]
+    commands += ["echo PLAYER_FLIGHT_BOLT", "testMission call throwRank1", "wait 20",
+                 "openq4_testInput 600 zoom aim throw_target joint thoracic", "wait 6",
+                 "testMission call crossPlayerThrow", "wait 100", "openq4_testInput 0",
+                 "echo PLAYER_FLIGHT_BOLT_END", "loadGame player_throw_deflect"]
+    commands += ["echo SWITCH_TO_BLASTER", "testMission call throwRank1", "wait 20",
+                 "openq4_testInput 1000 zoom aim throw_target joint thoracic", "wait 6",
+                 "openq4_testInput 32 impulse 0", "wait 100", "openq4_testInput 0", "remove throw_target",
+                 "testMission call reportHolsteredHilt", "wait 2", "saveGame blaster_loose_hilt", "wait 3",
+                 "loadGame blaster_loose_hilt", "testMission call reportHolsteredHilt", "waitMsec 16000",
+                 "testMission call reportHolsteredHilt", "wait 2",
+                 "openq4_testInput 64 impulse 2", "wait 55", "testMission call reportHolsteredHilt", "wait 2",
+                 "echo SWITCH_TO_BLASTER_END", "loadGame player_throw_deflect"]
+    commands += ["loadGame blaster_loose_hilt", "echo RESELECT_LOOSE_SABER", "openq4_testInput 64 impulse 2",
+                 "wait 55", "testMission call reportHolsteredHilt", "wait 2",
+                 "openq4_testInput 64 attack", "wait 90", "testMission call reportHolsteredHilt", "wait 2",
+                 "echo RESELECT_LOOSE_END", "loadGame blaster_loose_hilt", "echo TOUCH_LOOSE_SABER",
+                 "testMission call touchHolsteredHilt", "wait 120", "testMission call reportHolsteredHilt", "wait 2",
+                 "echo TOUCH_LOOSE_END", "loadGame player_throw_deflect",
+                 "echo OWNER_DEATH_IN_FLIGHT", "testMission call throwRank1", "wait 20",
+                 "openq4_testInput 1000 zoom aim throw_target joint thoracic", "wait 6",
+                 "damage player1 10000", "waitMsec 5500", "echo OWNER_DEATH_END", "loadGame player_throw_deflect"]
+    commands += ["echo PLAYER_SWITCH_BLADE_OFF", "testMission call throwRank1", "wait 20",
+                 "openq4_testInput 1000 zoom aim throw_target joint thoracic", "wait 6",
+                 "openq4_testInput 32 impulse 2", "wait 120", "openq4_testInput 0", "echo PLAYER_SWITCH_END",
+                 "loadGame player_throw_deflect"]
+    commands += ["echo THROW_AT_PANEL", "testMission call throwAtPanel", "wait 20",
+                 "openq4_testInput 800 zoom aim throw_target joint thoracic", "wait 11",
+                 "openq4_testInput 32 impulse 2", "wait 130",
+                 "openq4_testInput 0", "echo THROW_PANEL_END", "loadGame player_throw_deflect"]
     commands += ["testMission call wetHilt", "wait 25", "set d_saberBattleLog 0",
                  "testWeaponScope weapon_bryar", "testMission call smokeNPCSetup"]
     for index in range(12):
@@ -120,7 +277,9 @@ def main() -> None:
     try:
         ranks = "".join(f'void throwRank{rank}() {{ throwSetup(); $player1.setKey("saber_throw", "{rank}"); }}\n'
                         for rank in (1, 2, 3))
-        override.write_text(SCRIPT + ranks, encoding="ascii")
+        ranks += "".join(f'void lowThrowRank{rank}() {{ throwRank{rank}(); $player1.setKey("force_energy", "19"); }}\n'
+                         for rank in (1, 2, 3))
+        override.write_text(SCRIPT + ranks + boss_script, encoding="ascii")
         text = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                           profile, root / ".tmp/jkx/runtime-cache", label,
                           arguments + ["+exec", f"configs/{label}.cfg"], 180)
@@ -139,11 +298,47 @@ def main() -> None:
     if "JKX_DUELIST_HIT smoke_attacker player1" not in text:
         raise RuntimeError("The NPC did not confirm a saber damage hit")
     for rank in (1, 2, 3):
+        low = text.partition(f"LOW_THROW_{rank}")[2].partition("LOW_THROW_END")[0]
+        assert low and "JKX_PLAYER_SABER_THROW" not in low, f"Rank {rank} launched below the 20-point reserve"
         trial = text.partition(f"THROW_CASE_{rank}")[2].partition(f"THROW_END_{rank}")[0]
+        assert f"energy=20 remaining={10 if rank == 3 else 0}" in trial, f"Incorrect rank {rank} launch charge"
         if (f"JKX_PLAYER_SABER_THROW rank={rank}" not in trial or "JKX_PLAYER_SABER_CATCH" not in trial
                 or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=10\.00", trial)
                 or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=0\.10", trial)):
             raise RuntimeError(f"Incomplete outbound/return flight at rank {rank}")
+    for actor in ("tavion", "desann", "luke"):
+        case = text.partition(f"DEFLECT_{actor}")[2].partition("DEFLECT_END")[0]
+        assert "JKX_PLAYER_SABER_THROW rank=1" in case
+        assert "actor=deflector rank=1 lit=0" in case and "PLAYER_HILT_SETTLE" in case, actor
+    reflected = text.partition("PLAYER_FLIGHT_BOLT")[2].partition("PLAYER_FLIGHT_BOLT_END")[0]
+    if not re.search(r"SABER_FLIGHT_REFLECT .*owner=player1 .*speed=1500.00 after=1500.00", reflected):
+        raise RuntimeError("No speed-preserving E-11 reflection from the player's airborne blade")
+    holstered = text.partition("SWITCH_TO_BLASTER")[2].partition("SWITCH_TO_BLASTER_END")[0]
+    assert "LOOSE_SABER_RELEASE" in holstered and holstered.count("weapon=weapon_bryar loose=1") == 2, holstered[-1800:]
+    assert "sample=sound/jk2/saber_catch.wav" in holstered and "weapon=weapon_bryar loose=0" in holstered
+    assert "weapon=weapon_saber loose=0 active=1" in holstered
+    reselected = text.partition("RESELECT_LOOSE_SABER")[2].partition("RESELECT_LOOSE_END")[0]
+    assert "weapon=weapon_saber loose=1 active=0" in reselected and "JKX_PLAYER_SABER_CATCH" in reselected and "weapon=weapon_saber loose=0" in reselected
+    touched = text.partition("TOUCH_LOOSE_SABER")[2].partition("TOUCH_LOOSE_END")[0]
+    assert "sample=sound/jk2/saber_catch.wav" in touched and "weapon=weapon_saber loose=0" in touched
+    death = text.partition("OWNER_DEATH_IN_FLIGHT")[2].partition("OWNER_DEATH_END")[0]
+    release = re.search(r"LOOSE_SABER_RELEASE t=(\d+) owner=player1 hp=-?\d+", death)
+    expiry = re.search(r"LOOSE_SABER_EXPIRE t=(\d+) death=(\d+) settled=(\d+)", death)
+    assert release and expiry and release[1] == expiry[2]
+    assert int(expiry[3]) < int(expiry[1]) and 5000 < int(expiry[1]) - int(expiry[2]) <= 5016
+    assert "sample=sound/jk2/saber_catch.wav" not in death
+    toggled = text.partition("PLAYER_SWITCH_BLADE_OFF")[2].partition("PLAYER_SWITCH_END")[0]
+    assert "JKX_PLAYER_SABER_THROW rank=1" in toggled and "PLAYER_HILT_SETTLE" in toggled
+    assert "sample=saber_off" in toggled and "JKX_PLAYER_SABER_CATCH" not in toggled
+    wall = text.partition("THROW_AT_PANEL")[2].partition("THROW_PANEL_END")[0]
+    bounce = re.search(r"DUEL_THROW_WALL .*actor=player1 returning=0 distance=([\d.]+) command=([\d.]+) clearance=([\d.]+) solid=throw_panel", wall)
+    assert bounce and abs(float(bounce[2]) - max(0, float(bounce[1]) - 50)) < 0.02
+    assert abs(float(bounce[3]) - 10) < 0.02 and "remaining=299 solid=throw_panel" in wall
+    assert "JKX_PLAYER_SABER_CATCH" in wall[bounce.end():]
+    after_off = wall[bounce.end():].partition("sample=saber_off")[2].partition("JKX_PLAYER_SABER_CATCH")
+    assert after_off[1] and "sample=sound/jk2/saber_catch.wav" in after_off[0]
+    assert "SABER_PLAYER_FLIGHT" not in after_off[0] and "PLAYER_HILT_SETTLE" not in after_off[0]
+    print(bounce[0])
     if "JKX_DUELIST_HIT player1 throw_target" not in text:
         raise RuntimeError("No confirmed thrown blade damage on the posed target")
     if not re.search(r"^SABER_BEFORE_WATER 1", text, re.M) or not re.search(r"^SABER_IN_WATER 0", text, re.M):
