@@ -2351,14 +2351,14 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			reaction.broken && BrokenGuardDisarm( swing.move, swing.power, swing.specialAttack, guardMove,
 												  !attacker->IsType( idPlayer::Type ),
 												  defender->spawnArgs.GetInt( "saber_defense" ), []( int count ) {
-													  return gameLocal.random.RandomInt( count );
+													  return jk2::RandomInteger( gameLocal.random, count );
 												  } );
 		const bool ordinaryParry = reaction.move >= LS_PARRY_UP && reaction.move <= LS_PARRY_LL;
 		const bool fall			 = ( reaction.broken || ordinaryParry ) &&
 								   AttackAgainstGuard( swing.move, swing.power, swing.specialAttack, guardMove ) &&
 								   ParryKnockdown( swing.style, reaction.broken, disarm, guardMove,
 												   []( int count ) {
-											  return gameLocal.random.RandomInt( count );
+											  return jk2::RandomInteger( gameLocal.random, count );
 												   } ) &&
 								   ( jedi ? jedi->PlayParryKnockdown( )
 										  : static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( defender )->weapon )
@@ -2375,7 +2375,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		if ( !fall && reaction.broken &&
 			 AttackAgainstGuard( swing.move, swing.power, swing.specialAttack, guardMove ) ) {
 			responseMove = BrokenParryForGuard( guardMove, []( int count ) {
-				return gameLocal.random.RandomInt( count );
+				return jk2::RandomInteger( gameLocal.random, count );
 			} );
 		}
 		const bool played =

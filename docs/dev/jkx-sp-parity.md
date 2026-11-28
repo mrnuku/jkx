@@ -3511,3 +3511,7 @@ In the staged Pit test (--native-only --from-spawn --engage-tavion --style 3 --p
 #### Player facing at saber lock entry
 
 Outcast checks the observer's posed head in InFOV when eye angles are available. JKX now samples the converted player sight joint for this check. The staged Pit pressure fixture recorded an animated player head before lock alignment and released on the eleventh tap. In an ordinary medium-style, medium-difficulty fight from spawn, the lock began at 28,272 ms and ended at 31,520 ms. At release the player had 42 health and Tavion had 254. Tavion won from BOTH_CCWCIRCLELOCK. Both the winning counterclockwise release and the player's health independently excluded a finisher. The low-health finisher remains open in ordinary gameplay. Opt-in traces report why a lock candidate failed an entry condition.
+
+#### Random draws after a saber guard breaks
+
+Outcast uses Q_irand for the guard disarm, the strong-style fall chance and the top parry's recoil direction. JKX now uses its Raven integer sampler for all three. In the six-trial staged Pit rank-one guard test, the Reborn disarmed the player five times. On the first release at 6576 ms, the hilt settled at 7328 ms and was recovered. All 32 Reborn interceptions had LS_READY in the last sampled player pose. A ready guard can be disarmed but does not qualify for WP_BrokenParryKnockDown. These trials therefore do not establish the spontaneous knockdown; the next encounter needs a second interception while an upper parry is still held.
