@@ -182,6 +182,17 @@ inline bool CanKnockAwayCut( saberMoveName_t cut, int power, saberMoveName_t gua
 		   ( guard == LS_READY || ( guard >= LS_PARRY_UP && guard <= LS_PARRY_LL ) );
 }
 
+// PM_SaberBounceForAttack shares the bottom-right recoil for cuts starting below.
+inline saberMoveName_t BounceForAttack( saberQuadrant_t start ) {
+	if ( start == SABER_B ) {
+		return LS_B1_BR;
+	}
+	if ( start < SABER_BR || start > SABER_BL ) {
+		return LS_NONE;
+	}
+	return static_cast<saberMoveName_t>( LS_B1_BR + start );
+}
+
 inline bool InBrokenParry( saberMoveName_t move ) {
 	return move >= LS_V1_BR && move <= LS_H1_BL;
 }
