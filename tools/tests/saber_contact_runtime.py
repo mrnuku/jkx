@@ -277,12 +277,23 @@ void coverCenter() {
                    root / ".tmp/jkx/runtime-cache", label,
                    ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                     "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                    "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120)
+                    "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
     finally:
         override.unlink()
     trace = (game / f"logs/{label}.log").read_text(errors="replace")
     cases = dict(re.findall(r"^MAGLOCK_(\w+)[ \t]*\n.*?^testMission: name=lock_panel health=(\d+)", trace, re.M | re.S))
     print("Pit lock and ordinary panel health:", cases)
+    for mode in ("held", "flight"):
+        segment = trace.split(f"\nMAGLOCK_{mode}_control ", 1)[1].split("testMission: name=lock_panel", 1)[0]
+        strikes = re.findall(r"^JKX_DUELIST_HIT player1 lock_panel (-?\d+) t=\d+ damage=(\d+) .* total=([\d.]+) ", segment, re.M)
+        assert strikes, f"No {mode} saber hit on the ordinary panel"
+        health = 10000
+        for remaining, applied, total in strikes:
+            expected = math.ceil(max(25, min(100, float(total))))
+            health -= expected
+            assert expected == int(applied) and health == int(remaining), (mode, strikes)
+        assert health == int(cases[f"{mode}_control"])
+
     for mode in ("held", "flight"):
         assert int(cases[f"{mode}_clear"]) < 10000 and int(cases[f"{mode}_hidden"]) == 10000, cases
         assert cases[f"{mode}_control"] == cases[f"{mode}_clear"], cases
