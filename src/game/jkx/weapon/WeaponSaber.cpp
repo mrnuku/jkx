@@ -547,8 +547,9 @@ bool jkxWeaponSaber::PlayGuard( const char *clip, bool broken ) {
 }
 
 // WP_SaberLaunch also checks zoomMode and the camera for a forced disarm.
-static bool PlayerViewBlocksSaberLaunch( idPlayer &player ) {
-	return PlayerSaberOpticsActive( player ) || gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL ||
+static bool PlayerBlocksSaberLaunch( idPlayer &player ) {
+	return player.spawnArgs.GetBool( "lock_player_weapons" ) || player.IsInVehicle( ) ||
+		   PlayerSaberOpticsActive( player ) || gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL ||
 		   player.GetPrivateCameraView( ) != NULL;
 }
 
@@ -570,7 +571,7 @@ bool jkxWeaponSaber::UsingForceInFlight( const idPlayer &player ) {
 bool jkxWeaponSaber::StartThrow( ) {
 	if ( owner == NULL || OffenseRank( ) <= 0 || !handMountReady || !IsReady( ) ||
 		 saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE || wfl.disabled || IsHidden( ) ||
-		 PlayerViewBlocksSaberLaunch( *owner ) || owner->spawnArgs.GetBool( "script_unarmed" ) ||
+		 PlayerBlocksSaberLaunch( *owner ) || owner->spawnArgs.GetBool( "script_unarmed" ) ||
 		 owner->spawnArgs.GetBool( "script_player_locked" ) ) {
 		return false;
 	}
@@ -630,7 +631,7 @@ bool jkxWeaponSaber::LoseHeldSaber( const idVec3 &velocity ) {
 	idVec3 hand;
 	owner->spawnArgs.SetInt( "saber_throw", 1 );
 	const int energy = owner->spawnArgs.GetInt( "force_energy", "100" );
-	if ( energy < 20 || PlayerViewBlocksSaberLaunch( *owner ) || !jkx::SaberThrowHand( *owner, hand ) ||
+	if ( energy < 20 || PlayerBlocksSaberLaunch( *owner ) || !jkx::SaberThrowHand( *owner, hand ) ||
 		 !jkx::ClearSaberLaunch( *owner, hand ) ) {
 		return false;
 	}

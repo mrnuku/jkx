@@ -7253,11 +7253,15 @@ idPlayer::NextWeapon
 void idPlayer::NextWeapon( void ) {
 	const char *weap;
 	int w;
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
+		return;
+	}
 
- 	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic || gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 ) {
- 		return;
- 	}
- 
+	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic ||
+		 gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 ) {
+		return;
+	}
+
 // RAVEN BEGIN
 // nrausch: support for turning the weapon change ui on and off
 
@@ -7348,11 +7352,15 @@ idPlayer::PrevWeapon
 void idPlayer::PrevWeapon( void ) {
 	const char *weap;
 	int w;
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
+		return;
+	}
 
- 	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic || gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 ) {
- 		return;
- 	}
- 
+	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic ||
+		 gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 ) {
+		return;
+	}
+
 // RAVEN BEGIN
 // nrausch: support for turning the weapon change ui on and off
 
@@ -7450,8 +7458,11 @@ idPlayer::SelectWeapon
 */
 void idPlayer::SelectWeapon( int num, bool force ) {
 	const char *weap;
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
+		return;
+	}
 
- 	if ( !weaponEnabled || spectating || gameLocal.inCinematic || health < 0 ) {
+	if ( !weaponEnabled || spectating || gameLocal.inCinematic || health < 0 ) {
 		return;
 	}
 

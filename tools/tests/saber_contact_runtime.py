@@ -672,6 +672,12 @@ def main() -> None:
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
                     "testWeaponScope weapon_saber", "pm_thirdPerson 1", "wait 90", "set d_saberBattleLog 1",
                     *throw_commands, "testMission call throwRank1", "wait 60",
+                    "echo SCRIPT_WEAPON_LOCK", "testMission call lockPlayerWeapons", "wait 2",
+                    "openq4_testInput 64 impulse 0", "wait 45", "openq4_testInput 80 zoom", "wait 12",
+                    "testMission call reportHolsteredHilt", "testMission call reportLaunchEnergy", "wait 2",
+                    "testMission call unlockPlayerWeapons", "wait 2", "openq4_testInput 64 impulse 0", "wait 100",
+                    "testMission call reportHolsteredHilt", "wait 2", "echo END_SCRIPT_WEAPON_LOCK",
+                    "openq4_testInput 64 impulse 2", "wait 55",
                     "testMission call blockLaunchHand", "wait 2", "echo BLOCKED_HAND",
                     "openq4_testInput 80 zoom", "wait 16", "testMission call reportLaunchEnergy",
                     "wait 4", "echo CLEARED_HAND", "remove launch_blocker", "wait 8",
@@ -775,6 +781,8 @@ def main() -> None:
                         for rank in (1, 2, 3))
         ranks += "".join(f'void lowThrowRank{rank}() {{ throwRank{rank}(); $player1.setKey("force_energy", "19"); }}\n'
                          for rank in (1, 2, 3))
+        ranks += ('void lockPlayerWeapons() { $player1.setKey("lock_player_weapons", "1"); }\n'
+                  'void unlockPlayerWeapons() { $player1.setKey("lock_player_weapons", "0"); }\n')
         override.write_text(SCRIPT + ranks + boss_script, encoding="ascii")
         text = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                           profile, root / ".tmp/jkx/runtime-cache", label,
@@ -835,6 +843,9 @@ def main() -> None:
         return
     if args.throw_ranks:
         check_throw_ranks(text)
+        locked = text.split("SCRIPT_WEAPON_LOCK ", 1)[1].split("END_SCRIPT_WEAPON_LOCK", 1)[0]
+        assert "JKX_PLAYER_SABER_THROW" not in locked and "LAUNCH_FORCE 20" in locked
+        assert re.findall(r"HILT_EQUIPMENT weapon=(\w+) loose=0", locked) == ["weapon_saber", "weapon_bryar"]
         blocked, clear = text.partition("BLOCKED_HAND")[2].split("CLEARED_HAND", 1)
         assert "LAUNCH_FORCE 20" in blocked and "JKX_PLAYER_SABER_THROW" not in blocked, blocked
         assert "JKX_PLAYER_SABER_THROW rank=1" in clear and "energy=20 remaining=0" in clear, clear
