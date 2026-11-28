@@ -33,6 +33,17 @@ def audit(root, retail, mod):
         return re.findall(r"\bLS_\w+", text.split("transitionMove", 1)[1].split("};", 1)[0])
     assert len(transitions(data)) == 64 and transitions(source) == transitions(data)
     print(f"{len(names)} move IDs and complete rows, 64 quadrant transitions match retail")
+    movement = uncomment((retail / "bg_pmove.cpp").read_text())
+    offense = uncomment((root / "src/game/jkx/weapon/SaberOffense.h").read_text())
+    for rule, reference, converted in (("PM_SpinningSaberAnim", movement, "SpinningSaberPose"),
+                                       ("PM_InSpecialJump", movement, "SaberSweepUsesArc"),
+                                       ("PM_SaberInSpecialAttack", source, "SpecialAttackClip")):
+        body = re.search(rf"qboolean {rule}\([^;{{}}]*\)\s*\{{(.*?)return qfalse;", reference, re.S)[1]
+        expected_clips = set(re.findall(r"case (BOTH_\w+):", body))
+        converted_body = offense.split("inline bool " + converted + "(", 1)[1].split("return false;", 1)[0]
+        actual_clips = set(re.findall(r'"(BOTH_\w+)"', converted_body))
+        assert expected_clips and expected_clips == actual_clips, (rule, expected_clips ^ actual_clips)
+        print(f"{rule}: all {len(actual_clips)} torso clips match retail")
     definitions = [mod / "def/kyle_presentation.def"]
     definitions.extend(path for path in sorted((mod / "def").glob("*.def"))
                        if '"spawnclass" "jkxJedi"' in path.read_text(errors="replace"))

@@ -61,6 +61,9 @@ def check_sweeps(trace):
     expected = [(0, 0.25, 4), (1, 0.25, 4), (2, 1, 16), (3, 0.25, 6.30), (4, 0.25, 4.29)]
     assert [(int(i), float(f), float(t)) for i, f, t in guards] == expected, guards
     print("Base interception, intermediate interception and near miss:", guards)
+    arcs = re.findall(r"^SABER_ARC_PROBE .*? rays=(\d+)$", trace, re.M)
+    assert list(map(int, arcs)) == [6, 18, 18, 18, 18, 6, 18, 6], arcs
+    print("Quarter-turn samples by move, pose and time scale:", arcs)
     print("Floor-clipped and clear sweep ray counts:", world)
 
 

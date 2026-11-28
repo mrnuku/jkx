@@ -2,6 +2,7 @@
 #define __GAME_WEAPON_SABER_OFFENSE_H__
 
 #include "../ai/AlertEvents.h"
+#include "SaberMoveData.h"
 #include "SaberSweep.h"
 #include "SaberClash.h"
 
@@ -42,6 +43,53 @@ inline bool SpecialAttackClip( const char *name ) {
 								   "BOTH_JUMPFLIPSLASHDOWN1", "BOTH_JUMPFLIPSTABDOWN" };
 	for ( const char *clip : specialMoves ) {
 		if ( !idStr::Icmp( name, clip ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+inline bool SpinningSaberPose( const char *name ) {
+	static const char *const clips[] = {
+		"BOTH_T1_BR_BL",		   "BOTH_T1__R__L",			"BOTH_T1__R_BL",	   "BOTH_T1_TR_BL",
+		"BOTH_T1_BR_TL",		   "BOTH_T1_BR__L",			"BOTH_T1_TL_BR",	   "BOTH_T1__L_BR",
+		"BOTH_T1__L__R",		   "BOTH_T1_BL_BR",			"BOTH_T1_BL__R",	   "BOTH_T1_BL_TR",
+		"BOTH_T2_BR__L",		   "BOTH_T2_BR_BL",			"BOTH_T2__R_BL",	   "BOTH_T2__L_BR",
+		"BOTH_T2_BL_BR",		   "BOTH_T2_BL__R",			"BOTH_T3_BR__L",	   "BOTH_T3_BR_BL",
+		"BOTH_T3__R_BL",		   "BOTH_T3__L_BR",			"BOTH_T3_BL_BR",	   "BOTH_T3_BL__R",
+		"BOTH_T4_BR__L",		   "BOTH_T4_BR_BL",			"BOTH_T4__R_BL",	   "BOTH_T4__L_BR",
+		"BOTH_T4_BL_BR",		   "BOTH_T4_BL__R",			"BOTH_T5_BR_BL",	   "BOTH_T5__R__L",
+		"BOTH_T5__R_BL",		   "BOTH_T5_TR_BL",			"BOTH_T5_BR_TL",	   "BOTH_T5_BR__L",
+		"BOTH_T5_TL_BR",		   "BOTH_T5__L_BR",			"BOTH_T5__L__R",	   "BOTH_T5_BL_BR",
+		"BOTH_T5_BL__R",		   "BOTH_T5_BL_TR",			"BOTH_ATTACK_BACK",	   "BOTH_CROUCHATTACKBACK1",
+		"BOTH_FJSS_TR_BL",		   "BOTH_FJSS_TL_BR",		"BOTH_BUTTERFLY_LEFT", "BOTH_BUTTERFLY_RIGHT",
+		"BOTH_JUMPFLIPSLASHDOWN1", "BOTH_JUMPFLIPSTABDOWN",
+	};
+	for ( const char *clip : clips ) {
+		if ( !idStr::Icmp( name, clip ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// WP_SaberDamageTrace and PM_InSpecialJump read the current torso even during flight.
+inline bool SaberSweepUsesArc( saberMoveName_t move, const char *torso, bool slowed ) {
+	if ( ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) || ( slowed && SaberInTransitionAny( move ) ) ||
+		 SpecialAttackClip( torso ) || SpinningSaberPose( torso ) ) {
+		return true;
+	}
+	static const char *const jumps[] = {
+		"BOTH_WALL_RUN_RIGHT",	 "BOTH_WALL_RUN_RIGHT_STOP", "BOTH_WALL_RUN_RIGHT_FLIP",
+		"BOTH_WALL_RUN_LEFT",	 "BOTH_WALL_RUN_LEFT_STOP",	 "BOTH_WALL_RUN_LEFT_FLIP",
+		"BOTH_WALL_FLIP_RIGHT",	 "BOTH_WALL_FLIP_LEFT",		 "BOTH_FLIP_BACK1",
+		"BOTH_FLIP_BACK2",		 "BOTH_FLIP_BACK3",			 "BOTH_WALL_FLIP_BACK1",
+		"BOTH_BUTTERFLY_LEFT",	 "BOTH_BUTTERFLY_RIGHT",	 "BOTH_FJSS_TR_BL",
+		"BOTH_FJSS_TL_BR",		 "BOTH_FORCELEAP2_T__B_",	 "BOTH_JUMPFLIPSLASHDOWN1",
+		"BOTH_JUMPFLIPSTABDOWN", "BOTH_ARIAL_LEFT",			 "BOTH_ARIAL_RIGHT",
+		"BOTH_ARIAL_F1",		 "BOTH_CARTWHEEL_LEFT",		 "BOTH_CARTWHEEL_RIGHT" };
+	for ( const char *jump : jumps ) {
+		if ( !idStr::Icmp( jump, torso ) ) {
 			return true;
 		}
 	}

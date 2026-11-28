@@ -2210,30 +2210,6 @@ void jkxJedi::ReadIncomingSwing( bool decide ) {
 	}
 }
 
-static bool SpinningSaberPose( const char *name ) {
-	static const char *const clips[] = {
-		"BOTH_T1_BR_BL",		   "BOTH_T1__R__L",			"BOTH_T1__R_BL",	   "BOTH_T1_TR_BL",
-		"BOTH_T1_BR_TL",		   "BOTH_T1_BR__L",			"BOTH_T1_TL_BR",	   "BOTH_T1__L_BR",
-		"BOTH_T1__L__R",		   "BOTH_T1_BL_BR",			"BOTH_T1_BL__R",	   "BOTH_T1_BL_TR",
-		"BOTH_T2_BR__L",		   "BOTH_T2_BR_BL",			"BOTH_T2__R_BL",	   "BOTH_T2__L_BR",
-		"BOTH_T2_BL_BR",		   "BOTH_T2_BL__R",			"BOTH_T3_BR__L",	   "BOTH_T3_BR_BL",
-		"BOTH_T3__R_BL",		   "BOTH_T3__L_BR",			"BOTH_T3_BL_BR",	   "BOTH_T3_BL__R",
-		"BOTH_T4_BR__L",		   "BOTH_T4_BR_BL",			"BOTH_T4__R_BL",	   "BOTH_T4__L_BR",
-		"BOTH_T4_BL_BR",		   "BOTH_T4_BL__R",			"BOTH_T5_BR_BL",	   "BOTH_T5__R__L",
-		"BOTH_T5__R_BL",		   "BOTH_T5_TR_BL",			"BOTH_T5_BR_TL",	   "BOTH_T5_BR__L",
-		"BOTH_T5_TL_BR",		   "BOTH_T5__L_BR",			"BOTH_T5__L__R",	   "BOTH_T5_BL_BR",
-		"BOTH_T5_BL__R",		   "BOTH_T5_BL_TR",			"BOTH_ATTACK_BACK",	   "BOTH_CROUCHATTACKBACK1",
-		"BOTH_FJSS_TR_BL",		   "BOTH_FJSS_TL_BR",		"BOTH_BUTTERFLY_LEFT", "BOTH_BUTTERFLY_RIGHT",
-		"BOTH_JUMPFLIPSLASHDOWN1", "BOTH_JUMPFLIPSTABDOWN",
-	};
-	for ( const char *clip : clips ) {
-		if ( !idStr::Icmp( name, clip ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
 static bool SpecialOnlySaberPose( const char *name ) {
 	return !idStr::Icmp( name, "BOTH_A2_STABBACK1" ) || !idStr::Icmp( name, "BOTH_LUNGE2_B__T_" ) ||
 		   !idStr::Icmp( name, "BOTH_FORCELEAP2_T__B_" );
@@ -2307,8 +2283,8 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool		   starting	 = moveName >= jkx::LS_S_TL2BR && moveName <= jkx::LS_S_T2B;
 	const bool legsOccupied = InChaseRoll( *legPose, gameLocal.time ) || jk2::InKnockdown( *legPose, gameLocal.time );
 	const bool		   duckActive		 = jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time );
-	const bool		   canDodge	  = grounded && !move.fl.crouching && !duckActive && !attacking && !starting &&
-									!SpinningSaberPose( torsoClip ) && !SpecialOnlySaberPose( torsoClip );
+	const bool		   canDodge			 = grounded && !move.fl.crouching && !duckActive && !attacking && !starting &&
+										   !jkx::SpinningSaberPose( torsoClip ) && !SpecialOnlySaberPose( torsoClip );
 	const bool strongCut = attackStyle == 3 && attacking;
 	const bool busy =
 		SaberInFlight( ) ||
@@ -3610,7 +3586,7 @@ bool jkxJedi::IsSpinFlipOrRoll( const char *name ) {
 			return true;
 		}
 	}
-	return SpinningSaberPose( name );
+	return jkx::SpinningSaberPose( name );
 }
 
 bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
