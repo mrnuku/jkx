@@ -69,9 +69,8 @@ bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) con
 		case BLADE_CONTACT:
 			return Phase( move ) == PHASE_RECOIL || Phase( move ) == PHASE_GUARD;
 		case JUMP_ATTACK:
-			return ( Phase( ) == PHASE_STRIKE || Phase( ) == PHASE_TRANSITION ) &&
-				   ( move == LS_A_FLIP_SLASH || move == LS_A_FLIP_STAB || move == LS_A_JUMP_T__B_ ) &&
-				   gameLocal.time - startTime < 500;
+			return CanStartJumpAttack( current, gameLocal.time - startTime ) &&
+				   ( move == LS_A_FLIP_SLASH || move == LS_A_FLIP_STAB || move == LS_A_JUMP_T__B_ );
 		case PARRY_COUNTER:
 			return current >= LS_K1_T_ && current <= LS_PARRY_LL &&
 				   ( Phase( move ) == PHASE_STRIKE || Phase( move ) == PHASE_TRANSITION ||

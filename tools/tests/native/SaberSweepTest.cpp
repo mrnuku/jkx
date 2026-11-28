@@ -222,6 +222,11 @@ int main( ) {
 			return 1;
 		}
 	}
+	if ( !jkx::CanStartJumpAttack( jkx::LS_S_TL2BR, 0 ) || !jkx::CanStartJumpAttack( jkx::LS_A_T2B, 499 ) ||
+		 !jkx::CanStartJumpAttack( jkx::LS_R_TL2BR, 499 ) || jkx::CanStartJumpAttack( jkx::LS_R_T2B, 32 ) ||
+		 jkx::CanStartJumpAttack( jkx::LS_A_T2B, 500 ) || jkx::CanStartJumpAttack( jkx::LS_A_LUNGE, 16 ) ) {
+		return 1;
+	}
 	// A human has to request levitation at rank two. An NPC can use it at rank one.
 	int			recoveryDraws = 0;
 	const char *clip		  = jkx::KnockdownRecovery( 1, false, true, true, true, 1, [ &recoveryDraws ]( int ) {

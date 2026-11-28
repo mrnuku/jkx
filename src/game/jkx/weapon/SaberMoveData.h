@@ -238,6 +238,12 @@ inline bool SaberInTransitionAny( saberMoveName_t cut ) {
 		   ( cut >= LS_T1_BR__R && cut <= LS_T1_BL__L );
 }
 
+// PM_CheckJump accepts ordinary cuts and PM_SaberInTransitionAny in their first 500 ms.
+inline bool CanStartJumpAttack( saberMoveName_t move, int elapsed ) {
+	return elapsed >= 0 && elapsed < 500 &&
+		   ( ( move >= LS_A_TL2BR && move <= LS_A_T2B ) || SaberInTransitionAny( move ) );
+}
+
 inline bool AttackingAtClash( saberMoveName_t cut, int power, bool special ) {
 	return ( cut >= LS_A_TL2BR && cut <= LS_A_FLIP_SLASH ) || special || ( SaberInTransitionAny( cut ) && power > 2 );
 }
