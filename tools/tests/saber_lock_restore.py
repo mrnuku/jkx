@@ -72,6 +72,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--pose-break", action="store_true", help="interrupt a paired torso pose and check both fighters")
+    mode.add_argument("--partner-removal", action="store_true", help="restore each side of a broken lock and fight a same-name replacement")
     mode.add_argument("--team-entry", action="store_true", help="check lock eligibility against a hostile teammate and an opposing Jedi")
     mode.add_argument("--backstab-entry", action="store_true", help="check lock entry against the actual torso backstab on either participant")
     mode.add_argument("--sweep-only", action="store_true", help="run the posed contact and world-clipping probes independently in Pit")
@@ -112,6 +113,8 @@ def main():
         label = "pit-saber-lock-team"
     if args.pose_break:
         label = "pit-saber-lock-interrupt"
+    if args.partner_removal:
+        label = "pit-saber-lock-removal"
     cfg = profile / f"jkx/configs/{label}.cfg"
     commands = (
         "devmap jk2/pit", "notarget", "noclip", "setviewpos 806 -1370 4 0 90 0",
@@ -206,6 +209,14 @@ def main():
         commands = list(commands[:commands.index("echo SAVE_PAIR")]) + ["saveGame saber_pose_fixture"]
         for case in ("Neither", "Luke", "Tavion", "Both"):
             commands.extend(["loadGame saber_pose_fixture", "wait 2", f"testMission call replacePose{case}", "wait 8"])
+    if args.partner_removal:
+        commands = list(commands[:commands.index("echo SAVE_PAIR")]) + ["saveGame saber_pair_fixture"]
+        for removed, x, yaw in (("tavion", 845, 180), ("luke", 745, 0)):
+            commands += ["loadGame saber_pair_fixture", "wait 2", f"echo REMOVE_{removed}", f"remove {removed}",
+                         "wait 8", "saveGame saber_unpaired_fixture", "loadGame saber_unpaired_fixture",
+                         "wait 8", f"echo REPLACE_{removed}",
+                         f'spawn {removed} name {removed} origin "{x} -1092 -8" angle {yaw}',
+                         "wait 2", "testMission call faceReplacement", "wait 420", "echo END_REPLACEMENT"]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -215,6 +226,8 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
+        if args.partner_removal:
+            stream.write("void faceReplacement() { $luke.setEnemy($tavion); $tavion.setEnemy($luke); }\n")
         if args.pose_break:
             for case, hurt in (("Neither", ()), ("Luke", ("luke",)), ("Tavion", ("tavion",)), ("Both", ("luke", "tavion"))):
                 stream.write(f"void replacePose{case}() {{\n")
@@ -281,7 +294,7 @@ void watchFinisher() {
 }
 """)
     try:
-        with nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry or args.team_entry or args.pose_break else schedule_contact(cfg, log):
+        with nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry or args.team_entry or args.pose_break or args.partner_removal else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
@@ -291,6 +304,18 @@ void watchFinisher() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
+    if args.partner_removal:
+        assert "TEST_SABER_LOCK entered=1" in text
+        for removed, survivor in (("tavion", "luke"), ("luke", "tavion")):
+            before, fight = text.split(f"REMOVE_{removed} ", 1)[1].split(f"REPLACE_{removed} ", 1)
+            fight = fight.split("END_REPLACEMENT ", 1)[0]
+            ends = re.findall(rf"^SABER_LOCK_INTERRUPTED t=(\d+) actor={survivor} .*?linked=0 ", before, re.M)
+            assert len(ends) == 1 and "SABER_UNLOCK " not in before, (removed, ends)
+            assert "SABER_LOCK_TICK " not in before.split("SABER_LOCK_INTERRUPTED ", 1)[1]
+            attacks = re.findall(rf"^SABER_BIND actor={survivor} .*?clip=(BOTH_A\w+) .*?start=(\d+)", fight, re.M)
+            assert attacks and int(attacks[0][1]) > int(ends[0]), (survivor, attacks)
+            print(f"{survivor} left the missing-partner lock at {ends[0]} ms and started {attacks[0]} after reload.")
+        return
     if args.pose_break:
         assert "TEST_SABER_LOCK entered=1" in text
         for case, result, winner in (("Neither", 2, "none"), ("Luke", 0, "tavion"), ("Tavion", 0, "luke"), ("Both", 1, "none")):
