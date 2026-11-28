@@ -280,6 +280,27 @@ inline bool ParryKnockdown( int style, bool broken, bool disarm, saberMoveName_t
 								   guard == LS_H1_BR || guard == LS_H1_B_ || guard == LS_H1_BL );
 }
 
+// PM_GettingUpFromKnockDown and PM_CrouchGetup select both-channel recovery clips.
+template<class Draw>
+inline const char *KnockdownRecovery( int fall, bool crouch, bool canStand, bool player, bool jump, int levitation,
+									  Draw draw ) {
+	static const char *const ordinary[] = { "BOTH_GETUP1", "BOTH_GETUP2", "BOTH_GETUP3", "BOTH_GETUP4", "BOTH_GETUP5" };
+	static const char *const back[]		= { "BOTH_FORCE_GETUP_B1", "BOTH_FORCE_GETUP_B2", "BOTH_FORCE_GETUP_B3",
+											"BOTH_FORCE_GETUP_B4", "BOTH_FORCE_GETUP_B5", "BOTH_FORCE_GETUP_B6" };
+	static const char *const front[]	= { "BOTH_FORCE_GETUP_F1", "BOTH_FORCE_GETUP_F2" };
+	if ( fall < 1 || fall > 5 ) {
+		return nullptr;
+	}
+	const bool faceDown = fall == 3 || fall == 5;
+	if ( crouch || !canStand ) {
+		return faceDown ? "BOTH_GETUP_CROUCH_F1" : "BOTH_GETUP_CROUCH_B1";
+	}
+	if ( player ? jump && levitation > 1 : levitation > 0 ) {
+		return faceDown ? front[ draw( 2 ) ] : back[ draw( 6 ) ];
+	}
+	return ordinary[ fall - 1 ];
+}
+
 // PM_VelocityForSaberMove returns endQ - startQ. Its earlier scale is overwritten.
 template<class Vector>
 inline Vector CutDisarmVelocity( saberQuadrant_t start, saberQuadrant_t end, const Vector &forward, const Vector &right,

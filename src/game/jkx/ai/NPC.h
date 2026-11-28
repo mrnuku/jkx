@@ -11,6 +11,7 @@ bool ActorInFOV( idActor &observer, idActor &target, const idVec3 &forward, floa
 				 bool trace = false );
 bool TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
 						int mask );
+bool CrouchPose( const char *clip );
 bool InKnockdown( const idAnimBlend &legs, int now );
 }
 

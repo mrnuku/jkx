@@ -232,6 +232,7 @@ def main():
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
     ambush.add_argument("--npc-pull-player", nargs="?", const="blaster", choices=("blaster", "saber"), help="check player knockback or saber resistance to Desann in Pit")
     ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
+    ambush.add_argument("--player-parry-fall", action="store_true", help="verify both player animation channels and recovery after a controlled Pit knockdown")
     ambush.add_argument("--player-guard-disarm", nargs="?", const="auto", choices=("auto", "unguarded", "unguarded-medium"), help="face a Reborn with rank-one saber defense on the upper Pit floor")
     ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand"), help="exercise the low-health player lock finishers")
     ambush.add_argument("--player-lock-pressure", action="store_true", help="measure held and tapped player attack against a zero-strength opponent")
@@ -285,6 +286,16 @@ def main():
             commands.extend([f'script "float i; for (i=0; i<{draws}; i++) {{ sys.random(1); }}"',
                              f"echo OUTSIDE_LOCK_INPUT_{draws}", "openq4_testInput 100 impulse 54 aim lock_target",
                              "waitMsec 300", "testMission call reportLockEnergy", "waitMsec 100"])
+    if args.player_parry_fall:
+        label = "pit-player-parry-fall"
+        commands = ["developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60", "remove tavion",
+                    "setviewpos 800 -1220 72 90", "testWeaponScope weapon_saber", "wait 100",
+                    "testHitMaterials player1 saberParryFall", "wait 18", "saveGame player_parry_fall",
+                    "wait 220", "echo RELOAD_PLAYER_FALL", "loadGame player_parry_fall", "wait 220",
+                    "openq4_testInput 400 attack", "wait 130", "echo CROUCHED_PLAYER_FALL",
+                    "openq4_testInput 2600 crouch", "wait 30", "testHitMaterials player1 saberParryFall",
+                    "wait 210", "echo JUMP_PLAYER_FALL", "testMission call enableRecoveryJump",
+                    "testHitMaterials player1 saberParryFall", "openq4_testInput 2600 jump", "wait 220"]
     if args.player_guard_disarm:
         label = f"pit-player-guard-disarm-{args.player_guard_disarm}"
         commands = [f"g_saberAutoBlocking {int(args.player_guard_disarm == 'auto')}", f"echo GUARD_MODE {args.player_guard_disarm}", "g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60",
@@ -1052,6 +1063,9 @@ void sampleLockPitch() {
     vector angles = $player1.getViewAngles();
     sys.println("PLAYER_LOCK_PITCH " + angles_x);
 }
+void enableRecoveryJump() {
+    $player1.setKey("force_jump_level", "2");
+}
 void setupPlayerGuard() {
     placeOnFloor($player1, '800 -1220 0');
     $player1.setViewAngles('0 90 0');
@@ -1667,7 +1681,7 @@ void killShadow() {
 }
 ''')
     try:
-        fixed_tic = args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
+        fixed_tic = args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
         with schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else nullcontext():
             log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                              profile, root / ".tmp/jkx/runtime-cache", label,
@@ -1680,6 +1694,29 @@ void killShadow() {
     failed_placement = re.search(r"^PLACEMENT_FAILED .+$", log, re.M)
     if failed_placement:
         raise RuntimeError(failed_placement[0])
+    if args.player_parry_fall:
+        assert "TEST_SABER_PARRY_FALL started=1" in log
+        before, after = log.split("RELOAD_PLAYER_FALL ", 1)
+        def transitions(trace):
+            poses = re.findall(r"^SABER_POSE t=(\d+) actor=player1 .*?torso=(BOTH_(?:KNOCKDOWN1|GETUP1)) frame=(\d+) start=(-?\d+) .*?legs=\2 ", trace, re.M)
+            falls = [(int(frame), int(start)) for _, clip, frame, start in poses if clip == "BOTH_KNOCKDOWN1"]
+            rises = [(int(frame), int(start)) for _, clip, frame, start in poses if clip == "BOTH_GETUP1"]
+            assert falls and rises and rises[-1][0] > rises[0][0], "Expected advancing full-body fall and get-up"
+            return falls, rises
+        after, extra = after.split("CROUCHED_PLAYER_FALL ", 1)
+        crouched, jumped = extra.split("JUMP_PLAYER_FALL ", 1)
+        for trace, fall, recovery in ((crouched, "BOTH_KNOCKDOWN4", "BOTH_GETUP_CROUCH_B1"),
+                                      (jumped, "BOTH_KNOCKDOWN1", r"BOTH_FORCE_GETUP_B[1-6]")):
+            assert "TEST_SABER_PARRY_FALL started=1" in trace
+            for pose in (fall, recovery):
+                assert re.search(rf"^SABER_POSE .*?actor=player1 .*?torso=({pose}) frame=[1-9]\d* .*?legs=\1 ", trace, re.M), pose
+        falls, rises = transitions(before)
+        restored, recovered = transitions(after)
+        assert falls[0][1] == restored[0][1] and falls[0][0] < restored[0][0]
+        assert rises[0][1] == recovered[0][1], "Reload changed the get-up start"
+        assert re.search(r"^SABER_POSE .*actor=player1 .*?torso=BOTH_A[123]_", after, re.M)
+        print(f"Full-body fall restored at frame {restored[0][0]}, get-up started at {rises[0][1]} ms on both timelines; attack resumed")
+        return
     if args.player_guard_disarm:
         check_player_guard_disarm(log, args.player_guard_disarm)
         return

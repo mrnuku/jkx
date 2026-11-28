@@ -2649,6 +2649,40 @@ bool jkxNPC::StartFallbackMove( idEntity &goal, float minDist ) {
 }
 
 // PM_InKnockDown includes timed get-ups. The five falling poses count even after the timer expires.
+// PM_CrouchAnim in Outcast SP.
+bool jk2::CrouchPose( const char *clip ) {
+	static const char *const poses[] = { "BOTH_SIT1",
+										 "BOTH_SIT2",
+										 "BOTH_SIT3",
+										 "BOTH_SIT2TO3",
+										 "BOTH_SIT3TO1",
+										 "BOTH_SIT3TO2",
+										 "BOTH_SIT4TO5",
+										 "BOTH_SIT4TO6",
+										 "BOTH_SIT5TO4",
+										 "BOTH_SIT5TO6",
+										 "BOTH_SIT6TO4",
+										 "BOTH_SIT6TO5",
+										 "BOTH_SIT7",
+										 "BOTH_CROUCH1",
+										 "BOTH_CROUCH1IDLE",
+										 "BOTH_CROUCH1WALK",
+										 "BOTH_CROUCH1WALKBACK",
+										 "BOTH_CROUCH2IDLE",
+										 "BOTH_CROUCH2TOSTAND1",
+										 "BOTH_CROUCH3",
+										 "BOTH_KNEES1",
+										 "LEGS_CRLEAN_LEFT1",
+										 "LEGS_CRLEAN_RIGHT1",
+										 "BOTH_CROUCHATTACKBACK1" };
+	for ( const char *name : poses ) {
+		if ( !idStr::Icmp( name, clip ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool jk2::InKnockdown( const idAnimBlend &legs, int now ) {
 	const char				*clip	 = legs.AnimFullName( );
 	static const char *const falls[] = {

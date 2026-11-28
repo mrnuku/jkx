@@ -213,6 +213,34 @@ int main( ) {
 			return 1;
 		}
 	}
+	// A human has to request levitation at rank two. An NPC can use it at rank one.
+	int			recoveryDraws = 0;
+	const char *clip		  = jkx::KnockdownRecovery( 1, false, true, true, true, 1, [ &recoveryDraws ]( int ) {
+		++recoveryDraws;
+		return 0;
+	} );
+	if ( strcmp( clip, "BOTH_GETUP1" ) || recoveryDraws ) {
+		return 48;
+	}
+	for ( int fall = 1; fall <= 5; ++fall ) {
+		const bool front = fall == 3 || fall == 5;
+		for ( int input = 0; input < 4; ++input ) {
+			int		   draws	 = 0;
+			const bool player	 = input != 1;
+			const bool blocked	 = input == 2;
+			const bool crouch	 = input == 3;
+			clip				 = jkx::KnockdownRecovery( fall, crouch, !blocked, player, player, player ? 2 : 1,
+														   [ &draws ]( int count ) {
+											   ++draws;
+											   return count - 1;
+														   } );
+			const char *expected = ( blocked || crouch ) ? ( front ? "BOTH_GETUP_CROUCH_F1" : "BOTH_GETUP_CROUCH_B1" )
+														 : ( front ? "BOTH_FORCE_GETUP_F2" : "BOTH_FORCE_GETUP_B6" );
+			if ( strcmp( expected, clip ) || draws != int( !blocked && !crouch ) ) {
+				return 49;
+			}
+		}
+	}
 	// The random range follows style and disarm outcome. A successful roll still requires an upper guard.
 	const int				   bounds[ 2 ][ 3 ] = { { 7, 6, 4 }, { 4, 4, 2 } };
 	const jkx::saberMoveName_t guards[]			= { jkx::LS_PARRY_UP, jkx::LS_PARRY_UL, jkx::LS_PARRY_UR,
