@@ -129,6 +129,12 @@ void faceAwayFromTarget() {
     $throw_target.setOrigin($player1.getOrigin() + '64 140 0');
     $player1.setViewAngles('0 -90 0');
 }
+void placeFlipTarget() {
+    vector offset = '1 0 0' * sys.strToFloat(sys.getcvar("flipX")) + '0 1 0' * sys.strToFloat(sys.getcvar("flipY"));
+    $throw_target.setOrigin($player1.getOrigin() + offset);
+    $player1.setKey("force_jump_level", "2");
+    $player1.setKey("lock_player_weapons", sys.getcvar("flipLocked"));
+}
 void prepareRearTrace() {
     $throw_target.setOrigin($player1.getOrigin() + '0 96 0');
     $player1.setKey("lookEnemy", "0");
@@ -582,6 +588,7 @@ def main() -> None:
     parser.add_argument("--rear-range", action="store_true", help="check backward attack selection between two Pit opponents")
     parser.add_argument("--look-corpse", action="store_true", help="check saber target selection after an opponent dies")
     parser.add_argument("--allied-contact", action="store_true", help="strike allied Luke with a held saber on upper Pit")
+    parser.add_argument("--medium-flip", action="store_true", help="jump during a medium windup against an off-axis opponent")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
@@ -611,7 +618,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact):
+    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -739,6 +746,19 @@ def main() -> None:
                          "openq4_testInput 160 back 127 attack", "wait 45", "testMission call reportRearTrace",
                          "wait 2", "echo END_TRACE"]
         commands.append("echo SABER_SMOKE_DONE")
+    if args.medium_flip:
+        label = "pit-player-medium-flip"
+        flip_cases = (("off_axis", 48, 48, 0, True), ("locked", 48, 48, 1, False),
+                      ("distant", 80, 80, 0, False), ("outside_cone", 70, 8, 0, False))
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "pm_thirdPerson 1", "saberStyle 2", "d_saberBattleLog 1",
+                    "testMission call wetInputSetup", "wait 90", "saveGame medium_flip_start", "wait 4"]
+        for case, x, y, locked, _ in flip_cases:
+            commands += ["loadGame medium_flip_start", f"set flipX {x}", f"set flipY {y}", f"set flipLocked {locked}",
+                         "testMission call placeFlipTarget", "wait 12", f"echo FLIP_{case}",
+                         "testMission call reportTrackedOpponent", "wait 2", "openq4_testInput 160 attack",
+                         "wait 5", "openq4_testInput 200 jump attack", "wait 80", "echo END_FLIP"]
+        commands.append("echo SABER_SMOKE_DONE")
     if args.rear_range:
         label = "pit-player-rear-range"
         cases_range = ((1, 100, 96, False), (1, 160, 96, True), (1, 240, 152, False),
@@ -797,6 +817,16 @@ def main() -> None:
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.medium_flip:
+        for case, _, _, _, expected in flip_cases:
+            trial = text.split(f"FLIP_{case} ", 1)[1].split("END_FLIP", 1)[0]
+            assert "TRACKED_OPPONENT throw_target" in trial, case
+            assert re.search(r"^SABER_BIND actor=player1 .*clip=BOTH_S2_", trial, re.M), case
+            starts = re.findall(r"^SABER_BIND actor=player1 .*clip=(\w+) both=1 .*event=jump_attack$", trial, re.M)
+            assert len(starts) == int(expected), (case, starts)
+            assert all(clip in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1") for clip in starts), starts
+            print(case, starts)
+        return
     if args.allied_contact:
         trial = text.split("ALLIED_STRIKE ", 1)[1]
         hits = re.findall(r"^JKX_DUELIST_HIT player1 ally_target (\d+) t=(\d+) damage=(\d+) power=([1-9]\d*)", trial, re.M)
