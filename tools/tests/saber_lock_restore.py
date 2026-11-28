@@ -172,8 +172,10 @@ def main():
             commands = tuple("wait 450" if line == "wait 1000" else line for line in commands)
         if args.expect_finisher == "hand" and not args.hide_limb:
             after_save = commands.index("saveGame saber_pair_fixture") + 1
-            commands = (commands[:after_save] + ("wait 100", "saveGame saber_hand_fixture",
-                        "wait 3", "loadGame saber_hand_fixture", "wait 2") + commands[after_save:])
+            commands = (commands[:after_save] + ("set saber_hand_wait 0", "testMission call timeHandSave")
+                        + commands[after_save:] + ("echo HAND_CHECKPOINT", "loadGame saber_pair_fixture", "wait $ saber_hand_wait",
+                        "saveGame saber_hand_fixture", "wait 8", "saveGame saber_hand_sample",
+                        "loadGame saber_hand_fixture", "wait 8", "saveGame saber_hand_sample", "wait 2"))
     if args.backstab_entry:
         attempt = "testHitMaterials luke saberLock tavion"
         commands = commands[:commands.index(attempt)] + (
@@ -209,6 +211,16 @@ def main():
         if args.rng_offset:
             stream.write(f"void advanceLockRandom() {{ float i; for (i = 0; i < {args.rng_offset}; i++) "
                          "{ sys.random(1); } }\n")
+        if args.expect_finisher == "hand" and not args.hide_limb:
+            # The saved pair fixes both actors and their RNG. On a separate playback
+            # save the severed hand just after the observed defeat, while it still exists.
+            stream.write(f"""
+void timeHandSave() {{
+    float handWaitStart = sys.getTime();
+    while ($luke.getHealth() > 0 && ${args.lock_only}.getHealth() > 0 && sys.getTime() < handWaitStart + 10) {{ sys.waitFrame(); }}
+    sys.setcvar("saber_hand_wait", (sys.getTime() - handWaitStart) / 0.016 + 4);
+}}
+""")
         if args.next_enemy:
             stream.write("""
 void watchFinisher() {
@@ -264,6 +276,9 @@ void watchFinisher() {
         return
     assert "TEST_SABER_LOCK entered=1" in text
     before, after = re.split(r"(?m)^RESUME_PAIR\s*$", text)
+    hand_replay = ""
+    if args.expect_finisher == "hand" and not args.hide_limb:
+        after, hand_replay = re.split(r"(?m)^HAND_CHECKPOINT\s*$", after)
     if args.boss_threshold:
         after, control = re.split(r"(?m)^BOSS_CONTROL\s*$", after)
         finishes = re.compile(r"^SABER_LOCK_FINISH .*?victor=luke loser=reborn outcome=(hand|disarm) applied=1 ", re.M)
@@ -381,10 +396,13 @@ void watchFinisher() {
                 assert len(parts.findall(continued)) == 1 and parts.findall(continued) == parts.findall(after)
                 pose = re.search(r"joints=(\d+) .*poseError=([\d.]+) hilt=(\d+)", parts.search(continued)[0])
                 assert pose and int(pose[1]) > 0 and float(pose[2]) < 0.01 and int(pose[3]) == 1, pose
-                saved = re.search(r"^SABER_HAND_SAVE (wrist=\S+_wrist\.md5mesh origin=.+)$", continued, re.M)
-                restored_part = re.search(r"^SABER_HAND_RESTORE (.+)$", continued, re.M)
+                assert parts.findall(hand_replay) == parts.findall(continued), "Hand checkpoint replay diverged"
+                saved = re.search(r"^SABER_HAND_SAVE (wrist=\S+_wrist\.md5mesh origin=.+)$", hand_replay, re.M)
+                restored_part = re.search(r"^SABER_HAND_RESTORE (.+)$", hand_replay, re.M)
                 assert saved and restored_part and saved[1] == restored_part[1], (saved, restored_part)
-                print(saved[0], restored_part[0], sep="\n")
+                samples = re.findall(r"^SABER_HAND_SAVE (wrist=.+)$", hand_replay, re.M)
+                assert len(samples) == 3 and samples[1] != samples[0] and samples[1] == samples[2], samples
+                print(saved[0], restored_part[0], "After eight frames: " + samples[2], sep="\n")
                 assert int(re.search(r" hp=(-?\d+)", events[0])[1]) <= 0, events
                 assert "clip=BOTH_RIGHTHANDCHOPPEDOFF" in events[0], events
                 if args.next_enemy:
