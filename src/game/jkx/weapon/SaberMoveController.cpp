@@ -657,6 +657,18 @@ void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 	}
 }
 
+// WP_SaberDamageForTrace gives these wielders a four-unit-wide trace.
+float SaberTraceRadius( const idActor &actor ) {
+	if ( actor.IsType( idPlayer::Type ) || actor.team == TEAM_MARINE ) {
+		return 2.0f;
+	}
+	const char *type = actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) );
+	if ( !idStr::Icmp( type, "tavion" ) || !idStr::Icmp( type, "desann" ) || !idStr::Icmp( type, "shadowtrooper" ) ) {
+		return 2.0f;
+	}
+	return 0.0f;
+}
+
 bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &start, const idVec3 &end, float multiplier,
 				bool extrapolate ) {
 	idActor	   *owner	  = sweep.actor.GetEntity( );
@@ -668,7 +680,13 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 	const float reach = length + ( extrapolate ? 16.0f : 0.0f );
 	++pass.sampleRays;
 	trace_t		wall;
-	gameLocal.TracePoint( owner, wall, start, start + direction * reach, MASK_SOLID, owner );
+	const float radius = SaberTraceRadius( *owner );
+	if ( radius > 0.0f ) {
+		gameLocal.TraceBounds( owner, wall, start, start + direction * reach, idBounds( vec3_origin ).Expand( radius ),
+							   MASK_SOLID, owner );
+	} else {
+		gameLocal.TracePoint( owner, wall, start, start + direction * reach, MASK_SOLID, owner );
+	}
 	bool		hitWorld = wall.fraction < 1.0f && wall.c.entityNum == ENTITYNUM_WORLD;
 	const float distance = reach * wall.fraction;
 	if ( distance <= 0.001f ) {
@@ -677,9 +695,10 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 	for ( int i = 0; i < pass.candidates.Num( ); ++i ) {
 		const guardCandidate_t &candidate = pass.candidates[ i ];
 		float					at;
-		if ( candidate.bounds.ContainsPoint( start ) ) {
+		const idBounds			guardBounds = candidate.bounds.Expand( radius );
+		if ( guardBounds.ContainsPoint( start ) ) {
 			at = candidate.separation;
-		} else if ( !candidate.bounds.RayIntersection( start, direction, at ) ) {
+		} else if ( !guardBounds.RayIntersection( start, direction, at ) ) {
 			continue;
 		}
 		if ( at < 0 || at >= distance ) {
@@ -760,7 +779,7 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		}
 		jkx::saberBodyInterval_t spans[ 32 ];
 		++pass.actorTests;
-		const int				 n	   = jkx::TraceSaberBody( *victim, start, wall.endpos, spans, 32 );
+		const int n = jkx::TraceSaberBody( *victim, start, wall.endpos, spans, 32, NULL, radius );
 		if ( d_saberBattleLog.GetBool( ) && owner->IsType( idPlayer::Type ) && sweep.baseDamage >= 1.0f &&
 			 victim->GetRenderEntity( ) && victim->GetModelDefHandle( ) >= 0 ) {
 			const renderEntity_t &pose		 = *victim->GetRenderEntity( );
@@ -768,9 +787,9 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 			const idVec3		  localEnd	 = ( wall.endpos - pose.origin ) * pose.axis.Transpose( );
 			modelTrace_t		  hit;
 			const bool			  front =
-				gameRenderWorld->ModelTrace( hit, victim->GetModelDefHandle( ), start, wall.endpos, 0.0f );
+				gameRenderWorld->ModelTrace( hit, victim->GetModelDefHandle( ), start, wall.endpos, radius );
 			const bool back =
-				gameRenderWorld->ModelTrace( hit, victim->GetModelDefHandle( ), wall.endpos, start, 0.0f );
+				gameRenderWorld->ModelTrace( hit, victim->GetModelDefHandle( ), wall.endpos, start, radius );
 			gameLocal.Printf(
 				"SABER_PLAYER_RAY t=%d target=%s localStart=(%s) localEnd=(%s) bounds=%d front=%d back=%d spans=%d\n",
 				gameLocal.time, victim->GetName( ), localStart.ToString( 2 ), localEnd.ToString( 2 ),
@@ -1534,6 +1553,8 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 							  hit.entity.GetEntity( )->GetName( ), hit.fraction, hit.total );
 		}
 		gameLocal.Printf( "SABER_PROBE_TOTAL mode=%d victims=%d damage=%.1f\n", mode, hits, total );
+		gameLocal.Printf( "SABER_PROBE_TRACE rays=%d tested=%d hiltBlocked=%d\n", pass.sampleRays, pass.actorTests,
+						  int( pass.hiltObstructed ) );
 	}
 	// Translate a horizontal blade toward a traced floor, then repeat above it.
 	const idVec3 up( 0, 0, 1 );
@@ -1541,18 +1562,19 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 	trace_t		 floor;
 	gameLocal.TracePoint( &actor, floor, origin, origin - up * 256.0f, MASK_SOLID, &actor );
 	if ( floor.fraction < 1.0f && floor.c.entityNum == ENTITYNUM_WORLD ) {
-		for ( int i = 0; i < 2; ++i ) {
+		const int heights[] = { 4, 17, 52 };
+		for ( int height : heights ) {
 			heldBlade_t sweep  = { };
 			sweep.actor		   = &actor;
 			sweep.due		   = true;
 			sweep.baseDamage   = 2.5f;
-			sweep.base		   = floor.endpos + up * ( 4.0f + i * 48.0f );
+			sweep.base		   = floor.endpos + up * height;
 			sweep.previousBase = sweep.base + up * 2.0f;
 			sweep.tip		   = sweep.base + axis * 48.0f;
 			sweep.previousTip  = sweep.previousBase + axis * 48.0f;
 			contactPass_t pass;
 			CollectPass( sweep, pass );
-			gameLocal.Printf( "SABER_WORLD_PROBE height=%d rays=%d\n", 4 + i * 48, pass.sampleRays );
+			gameLocal.Printf( "SABER_WORLD_PROBE height=%d rays=%d\n", height, pass.sampleRays );
 		}
 		// Place a guard eight units into an extrapolated 32-unit swipe.
 		const idVec3 start = floor.endpos + up * 72.0f;
