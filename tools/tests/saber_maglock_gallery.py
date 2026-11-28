@@ -168,6 +168,10 @@ def extract(files, game):
             actors.append(entity(dict(classname="light", name=f"pocket_light_{index}",
                                       origin=vec((side * 209, bay, 115)),
                                       light_radius="98 145 185", _color="0.64 0.64 0.60")))
+    for row in range(4):
+        actors.append(entity(dict(classname="light", name=f"aisle_overhead_{row}",
+                                  origin=vec((0, -330 + 220 * row, 198)),
+                                  light_radius="360 280 390", _color="0.90 0.91 0.94")))
     for end in (-1, 1):
         actors.append(entity(dict(classname="light", name=f"aisle_end_{end + 1}",
                                   origin=vec((0, end * 432, 148)),
