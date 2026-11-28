@@ -9,6 +9,13 @@ inline bool SaberDamageBeforeGuard( float bodyFraction, float guardFraction, boo
 	return broken || bodyFraction < ( intercepted ? guardFraction : 1.0f );
 }
 
+// WP_SaberDamageForTrace uses the remaining swipe length on a bounds hit.
+// An inside-origin trace contributes half the swipe unless both endpoints are solid.
+inline float SaberBoundsDamage( float amount, float length, float entryFraction, bool startsInside, bool endsInside ) {
+	const float fraction = startsInside ? ( endsInside ? 1.0f : 0.5f ) : 1.0f - entryFraction;
+	return amount * ( length > 1.0f ? length : 1.0f ) * fraction;
+}
+
 struct saberBodyInterval_t {
 	float enter;
 	float exit;

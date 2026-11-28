@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import argparse
+import math
 import re
 import sys
 
@@ -352,7 +353,11 @@ void checkPair() {
     print("Door lock count and locked state across blade hit, final release and reload:", states)
     assert states == [("2", "1"), ("1", "1"), ("0", "0"), ("1", "1"), ("0", "0")], states
     assert re.findall(r"^testMission: name=front_lock health=(\d+)", trace, re.M) == ["10", "10"]
-    assert "JKX_DUELIST_HIT player1 front_lock" in trace
+    strike = re.search(r"^JKX_DUELIST_HIT player1 front_lock (-?\d+) t=\d+ damage=(\d+) .*? total=([\d.]+) ", trace, re.M)
+    assert strike, "Missing saber damage to the mounted maglock"
+    remaining, applied, total = int(strike[1]), int(strike[2]), float(strike[3])
+    assert 25 < total < 100 and applied == math.ceil(total) and remaining == 10 - applied, strike[0]
+    print(f"Maglock sweep accumulated {total:.2f}, applied {applied}, remaining health {remaining}.")
     receivers = re.findall(r"^MAGLOCK_TRIGGER count=(\d+) inactive=(\d+)", trace, re.M)
     positions = re.findall(r"^MAGLOCK_LEAVES (.+) / (.+)$", trace, re.M)
     print("Team trigger count and inactive state:", receivers, "leaf positions:", positions)
