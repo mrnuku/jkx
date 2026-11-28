@@ -1963,6 +1963,30 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.maglock ) {
+			if ( runner.placedModel[ 0 ] == '\0' ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"misc_maglock\"\n\"name\" \"q3_maglock_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"" );
+			out.Text( runner.placedModel );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n\"source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n\"snd_break\" \"" );
+			out.Text( runner.breakableSound );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		const bool placedBrushMover =
 			runner.placedSource[ 0 ] != '\0' && runner.scriptedMover && runner.usableModel > 0;
 		if ( runner.placedSource[ 0 ] != '\0' && !runner.gasTank && !placedBrushMover ) {
