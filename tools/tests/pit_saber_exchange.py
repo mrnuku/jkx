@@ -338,6 +338,26 @@ def check_player_style_contact(trace, style, strikes):
     print(f"Style {style} basic cut contacts: {contacts}")
 
 
+def report_player_lock_results(trace):
+    for result in re.finditer(r"^SABER_UNLOCK time=(\d+) actors=(\w+),(\w+) result=(\d+) frame=-?\d+ winner=(\w+) strength=(\d+)$", trace, re.M):
+        tick, first, second, outcome, winner, strength = result.groups()
+        state = re.search(rf"^SABER_LOCK_TICK t={tick} actor={first} peer={second} .*?hp=(-?\d+),(-?\d+)$",
+                          trace[:result.start()], re.M)
+        assert state, f"Missing paired health at lock release {tick}"
+        entries = re.finditer(
+            r"^SABER_LOCK time=(\d+) actors=(\w+),(\w+) clips=(\w+),(\w+) frame=\d+$",
+            trace[:result.start()], re.M)
+        entry = next((row for row in reversed(list(entries))
+                      if {row[2], row[3]} == {first, second}), None)
+        assert entry, f"Missing lock entry for {first} and {second} before {tick}"
+        print(f"Lock {entry[1]} to {tick} ms ({int(tick) - int(entry[1])} ms): "
+              f"{first} {state[1]} HP, {second} {state[2]} HP at release, winner {winner}, strength {strength}")
+        if outcome == "0" and winner in (first, second):
+            winning_pose = entry[4] if entry[2] == winner else entry[5]
+            if winning_pose == "BOTH_CCWCIRCLELOCK":
+                print("Counterclockwise winner release excludes a retail finisher")
+
+
 def check_npc_lock_finishers(trace):
     """Follow each recorded NPC finisher back to the same pair's most recent contest."""
     entries = list(re.finditer(r"^SABER_LOCK time=(\d+) actors=(\w+),(\w+) ", trace, re.M))
@@ -3069,12 +3089,7 @@ void presentAlternateTarget() {
         locks = re.findall(r"^SABER_LOCK_ALIGN .+$", trace, re.M)
         finishers = re.findall(r"^SABER_LOCK_FINISH .+$", trace, re.M)
         print(f"Player offense {offense[1]}, lock entries {len(locks)}, finishers {len(finishers)}")
-        for result in re.finditer(r"^SABER_UNLOCK time=(\d+) actors=(\w+),(\w+) result=\d+ frame=-?\d+ winner=(\w+) strength=(\d+)$", trace, re.M):
-            tick, first, second, winner, strength = result.groups()
-            state = re.search(rf"^SABER_LOCK_TICK t={tick} actor={first} peer={second} .*?hp=(-?\d+),(-?\d+)$",
-                              trace[:result.start()], re.M)
-            assert state, f"Missing paired health at lock release {tick}"
-            print(f"Lock at {tick} ms: {first} {state[1]} HP, {second} {state[2]} HP, winner {winner}, strength {strength}")
+        report_player_lock_results(trace)
         for event in finishers:
             print(event)
         positions = re.findall(r"^testMission: name=player1 .*? origin=\(([-.\d ]+)\)", trace, re.M)
