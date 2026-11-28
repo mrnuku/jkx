@@ -427,6 +427,7 @@ struct heldBlade_t {
 	bool					specialAttack;
 	bool					readyNoKill;
 	idEntityPtr<idActor> actor;
+	idVec3					damageOrigin;
 	idVec3				 base;
 	idVec3				 tip;
 	idVec3				 previousBase;
@@ -768,7 +769,7 @@ void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 		if ( idStr::Icmp( victim->spawnArgs.GetString( "source_class" ), "misc_maglock" ) == 0 ) {
 			// WP_SaberApplyDamage checks the lock face even if the sweep touched its protruding bounds.
 			const idVec3 &end	= victim->GetPhysics( )->GetOrigin( );
-			idVec3		  start = pass.thrown ? sweep.base : owner->GetPhysics( )->GetOrigin( );
+			idVec3		  start = sweep.damageOrigin;
 			start.z				= end.z;
 			trace_t trace;
 			gameLocal.TracePoint( owner, trace, start, end, MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE, owner );
@@ -914,6 +915,7 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	heldBlade_t &blade	= thrownBlades.Alloc( );
 	blade.controller	= this;
 	blade.actor			= &actor;
+	blade.damageOrigin	= hilt;
 	blade.previousBase	= oldBase;
 	blade.previousTip	= oldTip;
 	blade.base			= base;
@@ -960,6 +962,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	}
 	blade.canGuard		  = blade.canGuard && Blocking( ) != jkx::BLK_NO;
 	blade.actor			  = &actor;
+	blade.damageOrigin		= actor.GetPhysics( )->GetOrigin( );
 	blade.base			  = base;
 	blade.tip			  = tip;
 	blade.previousBase		= continuous ? passBase : base;
