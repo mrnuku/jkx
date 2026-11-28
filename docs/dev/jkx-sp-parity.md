@@ -3479,3 +3479,7 @@ In the staged upper-floor Pit encounter (--player-guard-follow), the Reborn's me
 ### Recoil from the bottom quadrant
 
 PM_SaberBounceForAttack maps Q_B and Q_BR to LS_B1_BR. The shared JKX controller previously indexed eight quadrants into seven bounce moves. For a bottom-origin move such as LS_A_LUNGE that selected the first deflection instead. The native fixture checks all eight directions. An authored-start fast-style Pit exchange still produced four damaging player contacts, with no paired lock or bottom-quadrant rebound observed in that run.
+
+### Rank-one player melee parry
+
+Outcast assigns 300 ms of weapon time to a player with rank-one saber defense on an ordinary melee parry. In the staged Pit test a Reborn intercepted the player's blade at 8368 ms. The lower parry clip ended at 8418 ms. Both channels still displayed its final frame at 8656 ms with the parry move active. The controller returned to ready at 8672 ms, the first simulation tick after the 8668 ms deadline. This check covers melee contact with the equipped blade.
