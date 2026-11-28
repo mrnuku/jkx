@@ -1,0 +1,262 @@
+"""Extract Outcast's retail saber-lock doors into one playable two-sided test hall."""
+
+import argparse
+from contextlib import ExitStack
+import math
+from pathlib import Path
+import re
+import shutil
+import struct
+import sys
+from zipfile import ZipFile
+
+from renderer_shared_domain_qualification import _brush, _room
+from saber_maglock_doors import CASES, check_map
+
+ROOT = Path(__file__).resolve().parents[2]
+STEM = "maglock_gallery"
+WALL = "textures/jk2/gallery/bespin/wall"
+
+
+def vec(values):
+    return " ".join(f"{value:.9g}" for value in values)
+
+
+def entity(keys, brushes=()):
+    pairs = [f'"{key}" "{value}"' for key, value in keys.items()]
+    return "{\n" + "\n".join(pairs + ["{\n" + brush + "\n}" for brush in brushes]) + "\n}\n"
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+class Bsp:
+    def __init__(self, data):
+        self.data = data
+        self.lumps = list(struct.iter_unpack("<II", data[8:8 + 18 * 8]))
+        start, size = self.lumps[0]
+        text = data[start:start + size].decode("latin1")
+        self.entities = [dict(re.findall(r'"([^"]+)"\s*"([^"]*)"', block))
+                         for block in re.findall(r"\{([^{}]*)\}", text)]
+
+    def row(self, lump, fmt, index, stride=None):
+        layout = struct.Struct("<" + fmt)
+        return layout.unpack_from(self.data, self.lumps[lump][0] + index * (stride or layout.size))
+
+    def model(self, number):
+        return self.row(7, "6f4i", int(self.entities[number]["model"][1:]))
+
+
+def texture_matrix(normal, points):
+    # Invert the same two in-plane axes as idMapBrushSide::GetTextureVectors.
+    yaw = math.atan2(normal[1], normal[0])
+    pitch = math.atan2(normal[2], math.hypot(*normal[:2]))
+    s = (-math.sin(yaw), math.cos(yaw), 0)
+    t = (math.sin(pitch) * math.cos(yaw), math.sin(pitch) * math.sin(yaw), -math.cos(pitch))
+    coords = [(dot(p, s), dot(p, t), u, v) for p, u, v in points]
+    x, y, u, v = coords[0]
+    for i, (x1, y1, u1, v1) in enumerate(coords[1:], 1):
+        for x2, y2, u2, v2 in coords[i + 1:]:
+            a, b, c, d = x1 - x, y1 - y, x2 - x, y2 - y
+            det = a * d - b * c
+            if abs(det) < 1e-5:
+                continue
+            rows = []
+            for q, q1, q2 in ((u, u1, u2), (v, v1, v2)):
+                h = ((q1 - q) * d - (q2 - q) * b) / det
+                k = (a * (q2 - q) - c * (q1 - q)) / det
+                rows.append("( " + vec((h, k, q - h * x - k * y)) + " )")
+            return "( " + " ".join(rows) + " )"
+    raise ValueError("Degenerate retail face")
+
+
+def extract(files, game):
+    world = _room(-232, -510, 232, 510, 264, WALL)
+    actors = []
+    locks = []
+    textures = set()
+    maps = sorted(name for name in files if re.fullmatch(r"maps/[^/]+\.bsp", name))
+    for path in maps:
+        archive, member = files[path]
+        with archive.open(member) as stream:
+            header = stream.read(16)
+            if header[:4] != b"RBSP":
+                continue
+            start, size = struct.unpack_from("<II", header, 8)
+            stream.read(start - len(header))
+            if b"misc_maglock" not in stream.read(size).lower():
+                continue
+        raw = archive.read(member)
+        bsp = Bsp(raw)
+        source = Path(path).stem
+        cases = check_map(raw)
+        if cases != CASES.get(source):
+            raise ValueError(f"Review new retail placement: {source} {cases}")
+        for number, _, leaves, target in cases:
+            index = len(locks)
+            side = 1 if index % 2 == 0 else -1
+            bay = -330 + 220 * (index // 2)
+            lock = bsp.entities[number]
+            anchor = tuple(map(float, lock["origin"].split()))
+            turn = (0 if side == 1 else 180) - int(lock.get("angle", 0))
+            cos = round(math.cos(math.radians(turn)))
+            sin = round(math.sin(math.radians(turn)))
+            floor = min(bsp.model(d)[2] for d in leaves)
+
+            def rotate(p):
+                return (cos * p[0] - sin * p[1], sin * p[0] + cos * p[1], p[2])
+
+            def point(p):
+                x, y, z = rotate((p[0] - anchor[0], p[1] - anchor[1], p[2] - floor))
+                return x + side * 128, y + bay, z
+
+            lock_name = f"{source}_lock_{number}"
+            locks.append(lock_name)
+            actors.append(entity(dict(classname="misc_maglock", name=lock_name, origin=vec(point(anchor)),
+                                      angle=0 if side == 1 else 180, model="models/jk2/gallery_lock.lwo",
+                                      q3_source_entity=number, source_target=target)))
+            corners = []
+            for leaf in leaves:
+                src = bsp.entities[leaf]
+                bounds = bsp.model(leaf)
+                corners.extend(point((x, y, z)) for x in bounds[0:4:3] for y in bounds[1:5:3] for z in bounds[2:6:3])
+                center = point(tuple((bounds[k] + bounds[k + 3]) / 2 for k in range(3)))
+                name = f"{source}_door_{leaf}"
+                angle = float(src.get("angle", 0))
+                keys = dict(classname="func_door", name=name, model=name, origin=vec(center),
+                            movedir=angle if angle < 0 else (angle + turn) % 360,
+                            speed=src.get("speed", 400), lip=src.get("lip", 8), q3_source_entity=leaf)
+                if "team" in src:
+                    keys["team"] = src["team"]
+                brushes = []
+                for j in range(bounds[-2], sum(bounds[-2:])):
+                    first, count, _ = bsp.row(8, "3i", j)
+                    lines = []
+                    for k in range(first, first + count):
+                        plane, shader, face = bsp.row(9, "3i", k)
+                        nx, ny, nz, dist = bsp.row(2, "4f", plane)
+                        n = rotate((nx, ny, nz))
+                        offset = dist + dot(n, point((0, 0, 0))) - dot(n, center)
+                        material = "textures/common/caulk"
+                        matrix = "( ( 1 0 0 ) ( 0 1 0 ) )"
+                        if face >= 0:
+                            shader, _, kind, first_v, num_v = bsp.row(13, "5i", face, 148)
+                            if kind != 1:
+                                raise ValueError((source, face, kind))
+                            texture = bsp.row(1, "64s", shader, 72)[0].split(b"\0")[0].decode().lower()
+                            textures.add(texture)
+                            material = "textures/jk2/gallery/" + texture.removeprefix("textures/")
+                            vertices = [bsp.row(10, "5f", v, 80) for v in range(first_v, first_v + num_v)]
+                            matrix = texture_matrix(n, [(point(v), v[3], v[4]) for v in vertices])
+                        lines.append(f'( {vec((*n, -offset))} ) {matrix} "{material}"')
+                    brushes.append("brushDef3\n{\n" + "\n".join(lines) + "\n}")
+                actors.append(entity(keys, brushes))
+            # Frame each aperture; leave a walkable pocket behind the leaves.
+            lo, hi = min(p[1] for p in corners), max(p[1] for p in corners)
+            top = max(p[2] for p in corners)
+            x1, x2 = sorted((side * 144, side * 160))
+            for y0, y1, z0 in ((bay - 110, lo, 0), (hi, bay + 110, 0), (lo, hi, top)):
+                world.append(_brush(x1, y0, z0, x2, y1, 264, default=WALL))
+            actors.append(entity(dict(classname="light", name=f"light_{index}", origin=vec((side * 34, bay, 112)),
+                                      light_radius="236 216 218", _color="0.50 0.48 0.45")))
+    if len(locks) != sum(map(len, CASES.values())):
+        raise ValueError(f"Missing doors: {locks}")
+    materials = []
+    for tex in sorted(textures):
+        source_image = "textures/common/glass2" if tex == "textures/common/glass_reflective" else tex
+        image = next((source_image + ext for ext in (".tga", ".jpg", ".png") if source_image + ext in files), None)
+        if not image:
+            raise ValueError(f"Missing diffuse image for {tex}")
+        archive, member = files[image]
+        dest = "textures/jk2/gallery/" + image.removeprefix("textures/")
+        (game / dest).parent.mkdir(parents=True, exist_ok=True)
+        (game / dest).write_bytes(archive.read(member))
+        name = "textures/jk2/gallery/" + tex.removeprefix("textures/")
+        if tex == "textures/common/glass_reflective":
+            materials.append(f"{name}\n{{\n translucent\n {{ blend gl_zero, gl_one_minus_src_color\n map {dest} }}\n {{ blend add\n map {dest}\n texgen reflect }}\n}}\n")
+            continue
+        materials.append(f'{name}\n{{\n diffusemap {dest}\n}}\n')
+    (game / "materials/jk2/maglock_gallery.mtr").write_text("\n".join(materials), encoding="ascii")
+    actors.insert(0, entity(dict(classname="worldspawn", title="jk2", player="player_pit"), world))
+    actors.append(entity(dict(classname="info_player_start", origin="0 -438 4", angle="90")))
+    (game / "maps/jk2/maglock_gallery.map").write_text("Version 2\n" + "".join(actors), encoding="ascii")
+    print(f"{len(maps)} BSP members searched; {len(locks)} lock assemblies: {', '.join(locks)}", flush=True)
+    return locks
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("base", type=Path)
+    parser.add_argument("q4", type=Path)
+    parser.add_argument("--visible", action="store_true", help="show the timed saber and doorway test on the desktop")
+    args = parser.parse_args()
+    runtime = ROOT / ".install"
+    game = runtime / "jkx"
+    profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
+    scratch = profile / "jkx"
+    sys.path.insert(0, str(ROOT / "tools/build"))
+    from convert_kejim_campaign import native_run
+
+    def run(label, commands):
+        label = STEM + "-" + label
+        (profile / (label + "-process.log")).unlink(missing_ok=True)
+        return native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+                          ROOT / ".tmp/jkx/runtime-cache", label, commands, 120, visible=args.visible and label.endswith("-play"))
+
+    with ExitStack() as stack:
+        files = {}
+        for path in sorted(args.base.glob("*.pk3")):
+            archive = stack.enter_context(ZipFile(path))
+            files.update((name.lower(), (archive, name)) for name in archive.namelist())
+        locks = extract(files, game)
+    run("model", ["+jkxQ3Convert", "md3-model", str(args.base.resolve()),
+                  "models/map_objects/imp_detention/door_lock.md3", "gallery_lock"])
+    model = Path("models/jk2/gallery_lock.lwo")
+    if not (scratch / model).is_file() and not (game / model).is_file():
+        raise RuntimeError("Lock model conversion failed")
+    for folder in ("models/jk2", "materials/jk2", "textures/jk2"):
+        for asset in (scratch / folder).glob("gallery_lock*"):
+            for file in (asset.rglob("*") if asset.is_dir() else [asset]):
+                if file.is_file():
+                    dest = game / file.relative_to(scratch)
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(file, dest)
+    rel = Path("maps/jk2") / STEM
+    for ext in (".cm", ".proc"):
+        (scratch / rel.with_suffix(ext)).unlink(missing_ok=True)
+    log = run("compile", ["+dmap", "shadowOpt", "1", rel.as_posix()])
+    if "leaked" in log.lower():
+        raise RuntimeError("Gallery leaked")
+    for ext in (".cm", ".proc"):
+        product = game / rel.with_suffix(ext)
+        if (scratch / rel.with_suffix(ext)).is_file():
+            (scratch / rel.with_suffix(ext)).replace(product)
+        if product.stat().st_mtime_ns < (game / rel.with_suffix(".map")).stat().st_mtime_ns:
+            raise RuntimeError(f"Stale compile product: {product}")
+    cfg = scratch / "configs/maglock_gallery.cfg"
+    cfg.write_text("\n".join(["devmap jk2/maglock_gallery", "wait 90", *("testMission " + lock for lock in locks),
+                              "give all", "testWeaponScope weapon_saber", "wait 30",
+                              "screenshot screenshots/maglock_gallery.png", "wait 5",
+                              "setviewpos 60 -330 72 0", "waitMsec 6500" if args.visible else "wait 5",
+                              "setviewpos 100 -330 72 0", "waitMsec 3500" if args.visible else "wait 20", "openq4_testInput 2200 attack",
+                              "wait 150", "testMission " + locks[0], "openq4_testInput 1300 forward 127",
+                              "waitMsec 1700", "getviewpos", "waitMsec 5000" if args.visible else "wait 5"]) + "\n", encoding="ascii")
+    run("play", ["+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                 "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name])
+    trace = (scratch / "logs/maglock_gallery-play.log").read_text(errors="replace")
+    for lock in locks:
+        if not re.search(rf"testMission: name={lock} health=10 hidden=0 contents=[1-9]", trace):
+            raise RuntimeError("Unlinked maglock: " + lock)
+    if not re.search(rf"JKX_DUELIST_HIT player1 {locks[0]} (-?\d+) .*damage=[1-9]", trace):
+        raise RuntimeError("No measured player saber strike on the first Bespin door")
+    if f"testMission: missing={locks[0]}" not in trace:
+        raise RuntimeError("First Bespin lock survived the strikes")
+    position = re.search(r"^\(([-\d.]+) -330 [-\d.]+\) 0\.0", trace, re.M)
+    if not position or float(position[1]) <= 160:
+        raise RuntimeError("Player did not pass through the first door frame")
+    print("All eight locks mounted. Player cut the first Bespin lock and walked through.")
+
+
+if __name__ == "__main__":
+    main()
