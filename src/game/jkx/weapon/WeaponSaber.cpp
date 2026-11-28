@@ -1546,8 +1546,8 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		velocity.z = 50.0f;
 		return "BOTH_LUNGE2_B__T_";
 	}
-	if ( owner->spawnArgs.GetInt( "force_jump_level" ) < 2 || crouch ||
-		 ( owner->usercmd.upmove <= 0 && current.z <= 0 ) || gameLocal.time - lastGroundTime > 500 ) {
+	if ( owner->spawnArgs.GetInt( "force_jump_level" ) < 2 || owner->spawnArgs.GetBool( "lock_player_weapons" ) ||
+		 crouch || ( owner->usercmd.upmove <= 0 && current.z <= 0 ) || gameLocal.time - lastGroundTime > 500 ) {
 		return NULL;
 	}
 	if ( style == 3 && saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE && owner->usercmd.upmove > 0 &&

@@ -2248,6 +2248,7 @@ def main():
     parser.add_argument("--chase-voice", action="store_true",
                         help="hold a visible opponent at long range and check the retail numbered chase sample")
     parser.add_argument("--player-jump-attack", action="store_true", help="jump forward during a strong-style attack start on the safe-left Pit route")
+    parser.add_argument("--locked-jump-attack", action="store_true", help="repeat the player jump-attack inputs with scripted weapons locked")
     parser.add_argument("--player-lunge", action="store_true", help="perform fast-style crouch lunges on the authored left approach to Tavion")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
@@ -2357,6 +2358,8 @@ def main():
         parser.error("--throw-alternate requires a separate native ranged Desann battle")
     if args.chase_voice and not (args.native_only and args.battle == "ranged" and args.opponent in ("desann", "reborn")):
         parser.error("--chase-voice requires a native ranged Desann or Reborn trial")
+    if args.locked_jump_attack and not args.player_jump_attack:
+        parser.error("--locked-jump-attack requires --player-jump-attack")
     if args.player_jump_attack and not (args.engage_tavion and args.style == 3 and not args.tap_attacks and not args.lateral_cuts):
         parser.error("--player-jump-attack requires --engage-tavion --style 3 and its own attack inputs")
     if args.player_lunge and not (args.engage_tavion and args.style == 1 and not args.tap_attacks and not args.lateral_cuts):
@@ -2502,7 +2505,7 @@ def main():
         elif args.replay_wound:
             stem += "_cut_timing" if args.wound_timing else "_replay_wound_directions" if args.wound_directions else "_replay_wound"
         if args.player_jump_attack:
-            stem += "_jump_attack"
+            stem += "_jump_attack_locked" if args.locked_jump_attack else "_jump_attack"
         if args.player_lunge:
             stem += "_lunge"
         if args.tap_attacks:
@@ -2826,6 +2829,8 @@ def main():
         exchanges = [(None, True, 60), (None, False, 12)] * 30
         if args.player_jump_attack:
             native.extend(['spawn target_setkeyval name jump_landing origin "860 -1092 24"', "wait 2"])
+            native.extend([f"set pit_weapon_lock {int(args.locked_jump_attack)}",
+                           "testMission call setJumpAttackWeaponLock", "wait 2"])
             exchanges = [(None, False, 64), (None, True, 5), (None, True, 14), (None, False, 100)]
         if args.player_lunge:
             exchanges = [(None, False, 45), (None, True, 16)] * 24
@@ -2911,7 +2916,7 @@ def main():
                           + (" aim tavion joint thoracic" if args.engage_tavion else ""))
         elif args.tap_attacks:
             native.append("openq4_testInput 0")
-        native.append(f"wait {frames}" if args.clip_ffmpeg else f"waitMsec {ms}")
+        native.append(f"wait {frames}" if args.clip_ffmpeg or args.player_jump_attack else f"waitMsec {ms}")
         if args.engage_tavion:
             native.append("testMission player1")
         if args.wounded_checkpoint:
@@ -2953,6 +2958,11 @@ void checkpointWoundedPlayer() {
         functions.append("""
 void reportPlayerOffense() {
     sys.println("DUEL_PLAYER_OFFENSE " + $player1.getIntKey("saber_offense"));
+}
+
+void setJumpAttackWeaponLock() {
+    $player1.setKey("lock_player_weapons", sys.getcvar("pit_weapon_lock"));
+    sys.println("DUEL_WEAPON_LOCK " + $player1.getIntKey("lock_player_weapons"));
 }
 
 void choosePlayerDuelInput() {
@@ -3600,7 +3610,13 @@ void presentAlternateTarget() {
         print("Damaging player-Tavion contacts:", hits)
         if args.check_torso_power:
             check_torso_power(trace, root / "references/OpenJK/codeJK2/game", ("player1", "tavion"))
-        if args.player_jump_attack:
+        if args.locked_jump_attack:
+            assert "DUEL_WEAPON_LOCK 1" in trace
+            assert re.search(r"^SABER_BIND actor=player1 .*clip=BOTH_S3_", trace, re.M)
+            assert not re.search(r"^SABER_BIND actor=player1 .*event=jump_attack$", trace, re.M)
+            print("Scripted weapon lock allowed the strong windup and withheld its jump attack.")
+        elif args.player_jump_attack:
+            assert "DUEL_WEAPON_LOCK 0" in trace
             check_player_jump_attack(trace)
         elif args.player_lunge:
             check_player_lunge(trace)
