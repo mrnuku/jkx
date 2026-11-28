@@ -253,6 +253,7 @@ def main():
     ambush.add_argument("--npc-pull-player", nargs="?", const="blaster", choices=("blaster", "saber"), help="check player knockback or saber resistance to Desann in Pit")
     ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
     ambush.add_argument("--player-parry-fall", action="store_true", help="verify both player animation channels and recovery after a controlled Pit knockdown")
+    ambush.add_argument("--player-parry-timing", action="store_true", help="measure rank-one player melee parry time against a fast-style Reborn")
     ambush.add_argument("--player-guard-follow", action="store_true", help="cross the released rank-three player guard with a lower-offense medium Reborn cut")
     ambush.add_argument("--player-guard-disarm", nargs="?", const="auto", choices=("auto", "unguarded", "unguarded-medium"), help="face a Reborn with rank-one saber defense on the upper Pit floor")
     ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand"), help="exercise the low-health player lock finishers")
@@ -325,9 +326,12 @@ def main():
             commands += ["testHitMaterials player1 saberParryFall", "wait 3", "openq4_testInput 0", "wait 210"]
             if ceiling:
                 commands += ["remove recovery_ceiling", "wait 8"]
-    if args.player_guard_disarm or args.player_guard_follow:
+    if args.player_guard_disarm or args.player_guard_follow or args.player_parry_timing:
         label = "pit-player-guard-follow" if args.player_guard_follow else f"pit-player-guard-disarm-{args.player_guard_disarm}"
         mode = "unguarded-follow" if args.player_guard_follow else args.player_guard_disarm
+        if args.player_parry_timing:
+            label = "pit-player-parry-timing"
+            mode = "auto"
         commands = [f"g_saberAutoBlocking {int(mode == 'auto')}", f"echo GUARD_MODE {mode}", "g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60",
                     "remove tavion", "testWeaponScope weapon_saber", "wait 80",
                     "testMission call setupPlayerGuard", "wait 3", "saveGame player_guard_start", "wait 3"]
@@ -1112,7 +1116,7 @@ void setupPlayerGuard() {
     sys.setSpawnArg("name", "guard_attacker");
     sys.setSpawnArg("origin", "800 -1162 -10");
     sys.setSpawnArg("angle", "270");
-    sys.setSpawnArg("saber_style", "''' + ("2" if args.player_guard_follow or args.player_guard_disarm == "unguarded-medium" else "3") + '''");
+    sys.setSpawnArg("saber_style", "''' + ("1" if args.player_parry_timing else "2" if args.player_guard_follow or args.player_guard_disarm == "unguarded-medium" else "3") + '''");
     sys.setSpawnArg("force_saber_throw_level", "0");
     entity attacker = sys.spawn("reborn");
     placeOnFloor(attacker, '800 -1162 0');
@@ -1720,7 +1724,7 @@ void killShadow() {
 }
 ''')
     try:
-        fixed_tic = args.player_guard_follow or args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
+        fixed_tic = args.player_parry_timing or args.player_guard_follow or args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
         with schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else nullcontext():
             log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                              profile, root / ".tmp/jkx/runtime-cache", label,
@@ -1764,6 +1768,27 @@ void killShadow() {
         assert re.search(r"^SABER_POSE .*actor=player1 .*?torso=BOTH_A[123]_", after, re.M)
         print(f"Full-body fall restored at frame {restored[0][0]}, get-up started at {rises[0][1]} ms on both timelines; attack resumed")
         return
+    if args.player_parry_timing:
+        assert "GUARD_SETUP hp=100 defense=1" in log
+        for trial in re.split(r"(?m)^GUARD_TRIAL_\d+ ", log)[1:]:
+            for bind in re.finditer(r"^SABER_BIND actor=player1 move=(\d+) clip=(BOTH_P1_\w+) .*start=(\d+) end=(\d+) event=blade_contact$", trial, re.M):
+                move, clip, start, end = bind.groups()
+                assert int(end) - int(start) >= 300
+                if not re.search(rf"^SABER_INTERCEPT t={start} attacker=guard_attacker guard=player1 ", trial[:bind.start()], re.M):
+                    continue
+                samples = re.finditer(r"^SABER_POSE t=(\d+) actor=player1 move=(\d+) torso=(\w+) frame=\d+ start=(-?\d+) ", trial[bind.end():], re.M)
+                held = False
+                for pose in samples:
+                    tick, current, torso, origin = pose.groups()
+                    if int(tick) >= int(end):
+                        if held and current != move and int(tick) - int(end) < 16:
+                            print(f"Rank-one {clip} intercepted at {start} ms, held through its final tick and released at {tick} ms")
+                            return
+                        break
+                    if (current, torso, origin) != (move, clip, start):
+                        break
+                    held = int(end) - int(tick) <= 16
+        raise RuntimeError("No intercepted rank-one player parry retained beyond 250 ms")
     if args.player_guard_follow:
         check_guard_follow(log)
         return

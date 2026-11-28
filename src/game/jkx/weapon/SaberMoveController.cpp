@@ -110,6 +110,12 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 			endTime = startTime + ( 1000 + clip->FrameRate( ) - 1 ) / clip->FrameRate( );
 		}
 	}
+	// PM_WeaponLightsaber gives a rank-one player 300 ms of weaponTime on an ordinary melee parry.
+	// The short parry animation can finish before that weapon timer expires.
+	if ( event == BLADE_CONTACT && move >= LS_PARRY_UP && move <= LS_PARRY_LL && actor.IsType( idPlayer::Type ) &&
+		 actor.spawnArgs.GetInt( "saber_defense" ) == 1 ) {
+		endTime = Max( endTime, gameLocal.time + SABER_PARRY_MSEC );
+	}
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_BIND actor=%s move=%d clip=%s both=%d blend=%d rate=%.3f start=%d end=%d event=%s\n",
 						  actor.GetName( ), int( move ), torso->AnimName( ), int( both ),
