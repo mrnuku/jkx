@@ -696,9 +696,16 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = nearby[ i ];
-		if ( victim == owner || victim->IsHidden( ) || !victim->fl.takedamage || victim->health <= 0 ||
-			 ( victim->IsType( idActor::Type ) && jkxJedi::AreAllies( *static_cast<idActor *>( victim ), *owner ) ) ) {
+		if ( victim == owner || victim->IsHidden( ) || !victim->fl.takedamage || victim->health <= 0 ) {
 			continue;
+		}
+		// Outcast protects the player from an ally's accidental hit, but allows direct hits on allied NPCs.
+		if ( victim->IsType( idActor::Type ) && owner->team == static_cast<idActor *>( victim )->team ) {
+			if ( owner->team != TEAM_MARINE ||
+				 ( victim->IsType( idPlayer::Type ) &&
+				   ( !owner->IsType( idAI::Type ) || static_cast<idAI *>( owner )->GetEnemy( ) != victim ) ) ) {
+				continue;
+			}
 		}
 		if ( !victim->IsType( idActor::Type ) ) {
 			if ( victim->IsType( jkxMaglock::Type ) ) {
