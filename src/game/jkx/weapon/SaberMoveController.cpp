@@ -663,8 +663,12 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 								   startsInside ? direction : -direction );
 				}
 			} else if ( victim == gameLocal.GetTraceEntity( wall ) ) {
-				AddBodySample( pass, *victim, idMath::Ceil( sweep.baseDamage * multiplier ), wall.fraction, { 0.0f, 4 },
-							   wall.endpos, direction, -direction );
+				const char *model = victim->spawnArgs.GetString( "model" );
+				const bool	brush = victim->spawnArgs.GetBool( "bmodel" ) ||
+									( model[ 0 ] && !idStr::Icmp( model, victim->GetName( ) ) );
+				const float amount =
+					SaberBoundsDamage( sweep.baseDamage * multiplier, reach, wall.fraction, false, false, brush );
+				AddBodySample( pass, *victim, amount, wall.fraction, { 0.0f, 4 }, wall.endpos, direction, -direction );
 			}
 			continue;
 		}
