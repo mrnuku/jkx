@@ -13,6 +13,9 @@
 #define ID_INLINE inline
 
 #ifndef Q3_ARCHIVE_USE_NATIVE_MATH
+// The standalone skeletal reader only indexes the three tag-offset components.
+using idVec3 = float[ 3 ];
+
 template<class T> ID_INLINE T Max( T left, T right ) {
 	return left > right ? left : right;
 }
@@ -34,6 +37,11 @@ public:
 // Formatting service mock only. Production uses the engine's idStr formatter.
 class idStr {
 public:
+	static void Copynz( char *destination, const char *source, int size ) {
+		assert( size > 0 );
+		snprintf( destination, size_t( size ), "%s", source );
+	}
+
 	static int Icmp( const char *left, const char *right ) {
 #if defined( _WIN32 )
 		return _stricmp( left, right );
