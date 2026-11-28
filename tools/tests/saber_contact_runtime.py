@@ -82,6 +82,14 @@ void reportThrowOptics() {
                 $player1.getIntKey("binoculars_active") + " flight=" + $player1.getIntKey("saber_inflight") +
                 " active=" + $player1.getIntKey("saber_active") + " force=" + $player1.getIntKey("force_energy"));
 }
+void reportForceRecovery() {
+    reportThrowOptics();
+    sys.println("RECOVERY_DEADLINE energy=" + $player1.getIntKey("force_energy") +
+                " next=" + $player1.getIntKey("force_regen_at"));
+}
+void nearFullForce() {
+    $player1.setKey("force_energy", "99");
+}
 void crossPlayerThrow() {
     vector hand = $player1.getJointPos($player1.getJointHandle("rhand"));
     sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
@@ -506,7 +514,10 @@ def holstered_commands():
                  "echo TOUCH_LOOSE_END", "loadGame player_throw_deflect"]
     commands += ["loadGame blaster_loose_hilt", "echo GRAVITY_RECOVERY", "testMission call reportThrowOptics",
                  "testMission call allowForceRecovery", "wait 40", "testMission call reportThrowOptics",
-                 "wait 2", "echo END_GRAVITY_RECOVERY", "loadGame player_throw_deflect"]
+                 "wait 2", "echo END_GRAVITY_RECOVERY", "testMission call nearFullForce", "wait 9",
+                 "echo FULL_RESERVE", "testMission call reportForceRecovery", "wait 7",
+                 "testMission call reportForceRecovery", "wait 2", "echo END_FULL_RESERVE",
+                 "loadGame player_throw_deflect"]
     return commands
 
 
@@ -515,6 +526,9 @@ def check_holstered_recovery(text):
     energy = re.findall(r"^THROW_OPTICS .*?flight=1 active=0 force=(\d+)", gravity, re.M)
     assert len(energy) == 2 and int(energy[1]) > int(energy[0]), energy
     print(f"With the Bryar equipped and the hilt loose, Force recovered from {energy[0]} to {energy[1]}")
+    full = text.split("FULL_RESERVE ", 1)[1].split("END_FULL_RESERVE", 1)[0]
+    deadlines = re.findall(r"^RECOVERY_DEADLINE energy=100 next=(\d+)", full, re.M)
+    assert len(deadlines) == 2 and int(deadlines[1]) - int(deadlines[0]) == 112, deadlines
     holstered = text.partition("SWITCH_TO_BLASTER")[2].partition("SWITCH_TO_BLASTER_END")[0]
     assert "LOOSE_SABER_RELEASE" in holstered and holstered.count("weapon=weapon_bryar loose=1") == 2, holstered[-1800:]
     assert "sample=sound/jk2/saber_catch.wav" in holstered and "weapon=weapon_bryar loose=0" in holstered
@@ -545,7 +559,13 @@ def check_throw_ranks(text):
             flying = [int(energy) for flight, energy in samples if flight == "1"]
             assert len(flying) >= 2 and max(flying) == 0, flying
             assert samples[-1][0] == "0" and int(samples[-1][1]) > 0, samples
-            print(f"Rank two held at zero Force across {len(flying)} flight samples and recovered after catch")
+            steps = [(int(energy), int(deadline)) for energy, deadline in re.findall(
+                r"^RECOVERY_DEADLINE energy=(\d+) next=(\d+)", trial, re.M) if int(energy)]
+            steps = [step for i, step in enumerate(steps) if i == 0 or step != steps[i - 1]]
+            assert len(steps) >= 4, steps
+            assert all(b - a == 1 and tb - ta == 112 for (a, ta), (b, tb) in zip(steps, steps[1:])), steps
+            print(f"Rank two held at zero Force across {len(flying)} flight samples; "
+                  f"{len(steps)} recovery points at 112 ms intervals after catch")
         if (f"JKX_PLAYER_SABER_THROW rank={rank}" not in trial or "JKX_PLAYER_SABER_CATCH" not in trial
                 or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=10\.00", trial)
                 or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=0\.10", trial)):
@@ -612,7 +632,7 @@ def main() -> None:
                      "wait 20", "openq4_testInput 1600 zoom aim throw_target joint thoracic"]
         if rank == 2:
             throw_commands += ["wait 4", "testMission call allowForceRecovery",
-                               *(["wait 4", "testMission call reportThrowOptics"] * 25), "wait 1"]
+                               *(["wait 4", "testMission call reportForceRecovery"] * 25), "wait 1"]
         else:
             throw_commands += ["wait 105"]
         throw_commands += ["openq4_testInput 0", "wait 180", "testMission call reportThrowOptics", "remove throw_target",

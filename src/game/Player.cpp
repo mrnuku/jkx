@@ -69,7 +69,7 @@ static const int   JK2_JUMP_ENERGY_COST		= 5;
 static const int   JK2_JUMP_DRAIN_INTERVAL	= 100;
 static const float JK2_JUMP_STRENGTHS[]		= { 0.0f, 420.0f, 590.0f, 840.0f };
 static const int   JK2_FORCE_RECOVERY_DELAY = 1000;
-static const int   JK2_FORCE_RECOVERY_STEP	= 250;
+static const int   JK2_FORCE_RECOVERY_STEP	= 100;
 
 static const int JK2_FORCE_PUSH_IMPULSE	  = 54;
 static const int JK2_FORCE_PULL_IMPULSE	  = 55;
@@ -11937,10 +11937,12 @@ void idPlayer::Move( void ) {
 	int	  forceJumpEnergy = 0;
 	if ( IsJK2ForceWorld( ) ) {
 		forceJumpEnergy = JK2ForceEnergy( spawnArgs );
-		if ( gameLocal.isNewFrame && health > 0 && forceJumpEnergy < JK2_FORCE_MAX_ENERGY &&
-			 gameLocal.time >= JK2ForceRegenTime( spawnArgs ) && !jkxWeaponSaber::UsingForceInFlight( *this ) ) {
-			++forceJumpEnergy;
-			spawnArgs.SetInt( "force_energy", forceJumpEnergy );
+		if ( gameLocal.isNewFrame && health > 0 && gameLocal.time > JK2ForceRegenTime( spawnArgs ) &&
+			 !jkxWeaponSaber::UsingForceInFlight( *this ) ) {
+			if ( forceJumpEnergy < JK2_FORCE_MAX_ENERGY ) {
+				++forceJumpEnergy;
+				spawnArgs.SetInt( "force_energy", forceJumpEnergy );
+			}
 			spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_STEP );
 		}
 		forceJumpRank		   = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );

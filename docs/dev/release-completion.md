@@ -12834,3 +12834,4 @@ Saber auto-aim keeps a nearby opponent through brief cover and preserves its tar
 A Jedi who catches a saber-wielding player with a strong Force Push can now knock them off their feet. The player gets up before resuming attacks.
 Converted Outcast saber-only breakables now ignore blaster damage and can be destroyed with a saber.
 Throwing your saber now pauses Force recovery while you control it in flight. Recovery can resume after you catch it or while the dropped hilt is loose.
+Outcast player Force energy now replenishes at its original recovery cadence after a saber catch.
