@@ -296,6 +296,14 @@ def main():
                     "openq4_testInput 2600 crouch", "wait 30", "testHitMaterials player1 saberParryFall",
                     "wait 210", "echo JUMP_PLAYER_FALL", "testMission call enableRecoveryJump",
                     "testHitMaterials player1 saberParryFall", "openq4_testInput 2600 jump", "wait 220"]
+        for ceiling in (True, False):
+            commands += ["echo CLEARANCE_" + ("LOW" if ceiling else "OPEN"),
+                         "setviewpos 800 -1220 72 90", "wait 50", "openq4_testInput 3000 crouch", "wait 30"]
+            if ceiling:
+                commands += ["testMission call placeRecoveryCeiling", "wait 2", "testMission recovery_ceiling"]
+            commands += ["testHitMaterials player1 saberParryFall", "wait 3", "openq4_testInput 0", "wait 210"]
+            if ceiling:
+                commands += ["remove recovery_ceiling", "wait 8"]
     if args.player_guard_disarm:
         label = f"pit-player-guard-disarm-{args.player_guard_disarm}"
         commands = [f"g_saberAutoBlocking {int(args.player_guard_disarm == 'auto')}", f"echo GUARD_MODE {args.player_guard_disarm}", "g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60",
@@ -1063,6 +1071,14 @@ void sampleLockPitch() {
     vector angles = $player1.getViewAngles();
     sys.println("PLAYER_LOCK_PITCH " + angles_x);
 }
+void placeRecoveryCeiling() {
+    sys.setSpawnArg("origin", $player1.getOrigin() + '0 0 48');
+    sys.setSpawnArg("name", "recovery_ceiling");
+    sys.setSpawnArg("mins", "-64 -64 0");
+    sys.setSpawnArg("maxs", "64 64 8");
+    sys.setSpawnArg("solid", "1");
+    sys.spawn("func_static");
+}
 void enableRecoveryJump() {
     $player1.setKey("force_jump_level", "2");
 }
@@ -1705,11 +1721,19 @@ void killShadow() {
             return falls, rises
         after, extra = after.split("CROUCHED_PLAYER_FALL ", 1)
         crouched, jumped = extra.split("JUMP_PLAYER_FALL ", 1)
+        jumped, clearance = jumped.split("CLEARANCE_LOW ", 1)
         for trace, fall, recovery in ((crouched, "BOTH_KNOCKDOWN4", "BOTH_GETUP_CROUCH_B1"),
                                       (jumped, "BOTH_KNOCKDOWN1", r"BOTH_FORCE_GETUP_B[1-6]")):
             assert "TEST_SABER_PARRY_FALL started=1" in trace
             for pose in (fall, recovery):
                 assert re.search(rf"^SABER_POSE .*?actor=player1 .*?torso=({pose}) frame=[1-9]\d* .*?legs=\1 ", trace, re.M), pose
+        low, opened = clearance.split("CLEARANCE_OPEN ", 1)
+        assert re.search(r"testMission: name=recovery_ceiling .*contents=[1-9]", low)
+        for trace, expected in ((low, "BOTH_GETUP_CROUCH_B1"), (opened, "BOTH_GETUP4")):
+            assert "TEST_SABER_PARRY_FALL started=1" in trace
+            for clip in ("BOTH_KNOCKDOWN4", expected):
+                assert re.search(rf"^SABER_POSE .*actor=player1 .*torso={clip} frame=[1-9]\d* .*legs={clip} ", trace, re.M), clip
+        print("Crouch released during both falls: the low ceiling selected crouched recovery, open space selected standing recovery")
         falls, rises = transitions(before)
         restored, recovered = transitions(after)
         assert falls[0][1] == restored[0][1] and falls[0][0] < restored[0][0]
