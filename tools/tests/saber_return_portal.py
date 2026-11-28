@@ -33,7 +33,11 @@ def main():
         for side in (-1, 1):
             entities.append(entity(dict(classname="light", name=f"lamp_{i}_{'left' if side > 0 else 'right'}",
                                         origin=f"{x} {side * 68} 114", light_radius="275 250 300",
-                                        _color="0.38 0.36 0.32" if side > 0 else "0.31 0.35 0.38")))
+                                        _color="0.52 0.49 0.44" if side > 0 else "0.42 0.47 0.52")))
+    for name_suffix, x in (("approach", -100), ("return", 100)):
+        entities.append(entity(dict(classname="light", name="gate_" + name_suffix,
+                                    origin=f"{x} 0 82", light_radius="230 190 190",
+                                    _color="0.52 0.48 0.42")))
     (game / path.with_suffix(".map")).write_text("Version 2\n" + "".join(entities), encoding="ascii")
 
     def run(suffix, commands, visible=False):
