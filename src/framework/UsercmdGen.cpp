@@ -198,7 +198,8 @@ typedef enum {
 	UB_FORCE_GRIP,
 	UB_FORCE_LIGHTNING,
 	UB_FORCE,
-	UB_MAX_BUTTONS = UB_FORCE + 1
+	UB_SABER_BLOCK,
+	UB_MAX_BUTTONS = UB_SABER_BLOCK + 1
 } usercmdButton_t;
 
 typedef struct {
@@ -221,20 +222,21 @@ userCmdString_t userCmdStrings[] = {
 
 	{ "_use", UB_USE },
 	{ "_force", UB_FORCE },
+	{ "_block", UB_SABER_BLOCK },
 	{ "_forceGrip", UB_FORCE_GRIP },
 	{ "_forceLightning", UB_FORCE_LIGHTNING },
-	{ "_attack",		UB_ATTACK },
-	{ "_speed",			UB_SPEED },
-	{ "_zoom",			UB_ZOOM },
-	{ "_showScores",	UB_SHOWSCORES },
-	{ "_mlook",			UB_MLOOK },
-	{ "_weaponWheel",	UB_WEAPONWHEEL },
-	{ "_quickChat",		UB_QUICKCHAT },
-	{ "_hook",			UB_HOOK },		// openQ4: Classic ruleset grappling hook
-	{ "_altattack",		UB_ZOOM },		// the Awakening's name for zoom / alternate fire
-	{ "_ingameStats",	UB_BUTTON5 },
-	{ "_voiceChat",		UB_BUTTON6 },
-	{ "_tourney",		UB_BUTTON7 },
+	{ "_attack", UB_ATTACK },
+	{ "_speed", UB_SPEED },
+	{ "_zoom", UB_ZOOM },
+	{ "_showScores", UB_SHOWSCORES },
+	{ "_mlook", UB_MLOOK },
+	{ "_weaponWheel", UB_WEAPONWHEEL },
+	{ "_quickChat", UB_QUICKCHAT },
+	{ "_hook", UB_HOOK },	   // openQ4: Classic ruleset grappling hook
+	{ "_altattack", UB_ZOOM }, // the Awakening's name for zoom / alternate fire
+	{ "_ingameStats", UB_BUTTON5 },
+	{ "_voiceChat", UB_BUTTON6 },
+	{ "_tourney", UB_BUTTON7 },
 
 	{ "_button0", UB_BUTTON0 },
 	{ "_button1", UB_BUTTON1 },
@@ -1303,6 +1305,9 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 	}
 	const bool input = idStr::Icmp( fileSystem->GetActiveGameDir( ), "jkx" ) == 0;
 	if ( input ) {
+		if ( ButtonState( UB_SABER_BLOCK ) ) {
+			cmd.flags |= UCF_SABER_BLOCK;
+		}
 		if ( ButtonState( UB_USE ) ) {
 			cmd.buttons |= BUTTON_USE;
 		}
@@ -1434,7 +1439,7 @@ void idUsercmdGenLocal::MakeCurrent( void ) {
 	cmd.mx = continuousMouseX;
 	cmd.my = continuousMouseY;
 
-	flags = cmd.flags;
+	flags	= cmd.flags & ~UCF_SABER_BLOCK;
 	impulse = cmd.impulse;
 
 	// late look measures held rates from here to the next usercmd
@@ -2295,7 +2300,7 @@ void idUsercmdGenLocal::TriggerImpulse( int impulseNum ) {
 	impulse = impulseNum;
 	flags ^= UCF_IMPULSE_SEQUENCE;
 	cmd.impulse = impulse;
-	cmd.flags = flags;
+	cmd.flags	= ( cmd.flags & UCF_SABER_BLOCK ) | flags;
 }
 
 #ifdef __ANDROID__
