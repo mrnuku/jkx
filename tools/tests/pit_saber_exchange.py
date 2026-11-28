@@ -344,7 +344,8 @@ def wound_replay_commands(style, directional=False):
     trials = [(delay, hold, rest, "stationary") for delay, hold, rest in timings]
     trials.extend([(3, 8, 2, "approach"), (3, 30, 5, "step")])
     directions = {"left": "left 4", "right": "right 4", "top": "forward 4",
-                  "diagonal_left": "forward 4 left 4", "diagonal_right": "forward 4 right 4"}
+                  "diagonal_left": "forward 4 left 4", "diagonal_right": "forward 4 right 4",
+                  "lower_left": "back 4 left 4", "lower_right": "back 4 right 4"}
     if directional:
         trials = [(3, 30, 5, movement) for movement in ("stationary", *directions)]
     for delay, hold, rest, movement in trials:
@@ -360,7 +361,7 @@ def wound_replay_commands(style, directional=False):
                                  "testMission call choosePlayerDuelInput", "wait 2",
                                  "openq4_testInput $ pit_duel_ms forward $ pit_duel_forward attack aim tavion joint thoracic"])
             # Fast and medium reach their candidate clashes on different attack pulses.
-            elif movement in directions and pulse == (12 if style == 1 else 13):
+            elif movement in directions and pulse == (12 if style == 1 else 2):
                 commands.extend(["echo WOUND_DIRECTED_CUT",
                                  f"openq4_testInput {hold * 16} {directions[movement]} attack aim tavion joint thoracic"])
             else:
@@ -495,7 +496,7 @@ def check_neutral_aim(trace):
 
 def report_wound_trials(trace, style, require_lock=False, directional=False):
     trials = re.findall(r"^WOUND_INPUT_(\d+)_(\d+)_([a-z_]+) *$([\s\S]*?)^WOUND_INPUT_END *$", trace, re.M)
-    assert len(trials) == (6 if directional else 8) and "EXCHANGE_DONE" in trace
+    assert len(trials) == 8 and "EXCHANGE_DONE" in trace
     saved = None
     wounded_lock = False
     played_style = False
@@ -518,11 +519,27 @@ def report_wound_trials(trace, style, require_lock=False, directional=False):
             else:
                 print(f"Delay {delay}, attack {hold} ticks, {movement}: no completed style change to a basic cut")
         if directional and movement != "stationary":
-            pulse = trial.split("WOUND_DIRECTED_CUT", 1)[1].split("testMission: name=player1", 1)[0]
+            # A committed transition can complete during the next input interval.
+            samples = trial.split("WOUND_DIRECTED_CUT", 1)[1].split("testMission: name=player1", 2)
+            pulse = "".join(samples[:2])
             clips = list(dict.fromkeys(re.findall(r"^SABER_POSE .*?actor=player1 .*?torso=(\w+)", pulse, re.M)))
             expected = {"left": f"BOTH_A{style}__R__L", "right": f"BOTH_A{style}__L__R", "top": f"BOTH_A{style}_T__B_",
-                        "diagonal_left": f"BOTH_A{style}_TR_BL", "diagonal_right": f"BOTH_A{style}_TL_BR"}
-            assert expected[movement] in clips, f"{movement} expected {expected[movement]}, played {clips}"
+                        "diagonal_left": f"BOTH_A{style}_TR_BL", "diagonal_right": f"BOTH_A{style}_TL_BR",
+                        "lower_left": f"BOTH_A{style}_BR_TL", "lower_right": f"BOTH_A{style}_BL_TR"}
+            if movement.startswith("lower_"):
+                quadrant = "BR" if movement == "lower_left" else "BL"
+                transition = re.search(rf"^SABER_POSE t=(\d+) actor=player1 .*?torso=BOTH_T{style}_[A-Z_]+_{quadrant} .*?end=(\d+)", pulse, re.M)
+                assert transition, clips
+                after = pulse[transition.end():]
+                cut = re.search(rf"^SABER_POSE t=(\d+) actor=player1 .*?torso={expected[movement]} ", after, re.M)
+                if cut is None:
+                    fatal = re.search(r"^JKX_DUELIST_HIT tavion player1 (-?\d+) t=(\d+) ", after, re.M)
+                    assert fatal and int(fatal[1]) <= 0 and int(transition[1]) <= int(fatal[2]) < int(transition[2])
+                    print(f"{movement}: fatal contact at {fatal[2]} ms during transition ending at {transition[2]} ms")
+                else:
+                    assert int(transition[2]) <= int(cut[1]) < int(transition[2]) + 16
+            else:
+                assert expected[movement] in clips, f"{movement} expected {expected[movement]}, played {clips}"
             print(f"Directed {movement} pulse: {clips}")
         if directional and style == 1 and movement == "diagonal_left":
             push = re.search(r"^SABER_LOCK_PUSH t=(\d+) actor=tavion peer=player1 .* cast=1$", trial, re.M)
