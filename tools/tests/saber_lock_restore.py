@@ -1,5 +1,6 @@
 """Exercise a real matched lock in Pit, including rewind and partner removal."""
 import argparse
+import math
 from pathlib import Path
 import re
 import sys
@@ -54,11 +55,16 @@ def check_sweeps(trace):
     assert samples[1][2] == samples[3][2] == samples[4][2] and float(samples[5][2]) == 0, samples
     print("Two victims, idle contact, near miss, extending, retracting and one-unit blade:", samples)
     world = re.findall(r"^SABER_WORLD_PROBE height=(\d+) rays=(\d+)", trace, re.M)
-    assert world == [("4", "3"), ("52", "6")], world
+    assert world == [("4", "3"), ("17", "3"), ("52", "6")], world
     guards = re.findall(r"^SABER_GUARD_PROBE mode=(\d+) fraction=([.\d]+) tipTravel=([.\d]+)", trace, re.M)
-    # A quarter of a 90-degree turn moves the six-unit tip 6*sin(22.5 degrees) along X.
-    # Four radial samples on the long blade leave the saved tip at 22.5 / 4**3 degrees.
-    expected = [(0, 0.25, 4), (1, 0.25, 4), (2, 1, 16), (3, 0.25, 6.30), (4, 0.25, 4.29)]
+    # The guard starts at eight units. A two-unit hull reaches it after six
+    # of the extrapolated ray's 32 units. Each later radial step shortens the arc again.
+    fraction = 6 / 32
+    travel = 16 * fraction
+    short_tip = round(travel + 6 * math.sin(math.pi / 2 * fraction), 2)
+    long_tip = round(travel + 48 * math.sin(math.pi / 2 * fraction ** 4), 2)
+    expected = [(0, fraction, travel), (1, fraction, travel), (2, 1, 16),
+                (3, fraction, short_tip), (4, fraction, long_tip)]
     assert [(int(i), float(f), float(t)) for i, f, t in guards] == expected, guards
     print("Base interception, intermediate interception and near miss:", guards)
     arcs = re.findall(r"^SABER_ARC_PROBE .*? rays=(\d+)$", trace, re.M)
