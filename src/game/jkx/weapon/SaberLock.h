@@ -122,30 +122,46 @@ lockFinisher_t LockFinisher( saberLockPose_t pose, int offense, int strength, bo
 	return draw( 11 ) < strength ? LOCK_FINISH_DISARM : LOCK_FINISH_NONE;
 }
 
-inline const char *LockReleaseClip( saberLockPose_t pose, saberLockResult_t result, bool winner ) {
+struct lockRelease_t {
+	const char	   *clip;
+	saberMoveName_t move;
+};
+
+// PM_WeaponLightsaber clears the initiating move when PM_SaberLocked returns true.
+// The peer retains the move assigned by PM_SaberLockLoseAnim. Both keep their release clips.
+inline lockRelease_t LockRelease( saberLockPose_t pose, saberLockResult_t result, bool winner,
+								  lockFinisher_t finisher = LOCK_FINISH_NONE ) {
+	const bool broken = result == LOCK_DRAW || ( !winner && result == LOCK_VICTORY );
 	switch ( pose ) {
 		case LOCK_BF2:
-			if ( result == LOCK_DRAW || ( !winner && result == LOCK_VICTORY ) ) {
-				return "BOTH_BF1BREAK";
+			if ( broken ) {
+				return { "BOTH_BF1BREAK", LS_NONE };
 			}
-			return winner ? "BOTH_A3_T__B_" : "BOTH_K1_S1_T_";
+			if ( winner && finisher != LOCK_FINISH_NONE ) {
+				return { "BOTH_D1_TL___", LS_NONE };
+			}
+			break;
 		case LOCK_BF1:
-			if ( result == LOCK_DRAW || ( !winner && result == LOCK_VICTORY ) ) {
-				return "BOTH_KNOCKDOWN4";
+			if ( broken ) {
+				return { "BOTH_KNOCKDOWN4", LS_NONE };
 			}
-			return winner ? "BOTH_K1_S1_T_" : "BOTH_A3_T__B_";
+			break;
 		case LOCK_CW:
-			if ( result == LOCK_DRAW || ( !winner && result == LOCK_VICTORY ) ) {
-				return "BOTH_V1_BL_S1";
+			if ( broken ) {
+				return { "BOTH_V1_BL_S1", winner ? LS_NONE : LS_V1_BL };
 			}
-			return winner ? "BOTH_CWCIRCLEBREAK" : "BOTH_CCWCIRCLEBREAK";
+			return { winner ? "BOTH_CWCIRCLEBREAK" : "BOTH_CCWCIRCLEBREAK", LS_NONE };
 		case LOCK_CCW:
-			if ( result == LOCK_DRAW || ( !winner && result == LOCK_VICTORY ) ) {
-				return "BOTH_V1_BR_S1";
+			if ( broken ) {
+				return { "BOTH_V1_BR_S1", winner ? LS_NONE : LS_V1_BR };
 			}
-			return winner ? "BOTH_CCWCIRCLEBREAK" : "BOTH_CWCIRCLEBREAK";
+			return { winner ? "BOTH_CCWCIRCLEBREAK" : "BOTH_CWCIRCLEBREAK", LS_NONE };
 		default:
-			return "";
+			return { "", LS_NONE };
 	}
+	if ( ( pose == LOCK_BF2 ) == winner ) {
+		return { "BOTH_A3_T__B_", winner ? LS_NONE : LS_A_T2B };
+	}
+	return { "BOTH_K1_S1_T_", winner ? LS_NONE : LS_K1_T_ };
 }
 }

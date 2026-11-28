@@ -1393,6 +1393,7 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 							  controller.endTime, gameLocal.time );
 		}
 		controller.Reset( );
+		controller.SetMove( LS_NONE );
 		controller.ClearBladeHistory( );
 		controller.partner	 = actors[ 1 - i ];
 		controller.lockPose	 = poses[ i ];
@@ -1489,16 +1490,14 @@ void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t resul
 		}
 	}
 	idAnimator &anim = *actor.GetAnimator( );
-	const char *clip = winner && pose == LOCK_BF2 && finisher != LOCK_FINISH_NONE
-						   ? "BOTH_D1_TL___"
-						   : LockReleaseClip( pose, result, winner );
-	releaseAnim		 = anim.GetAnim( clip );
+	const lockRelease_t release = LockRelease( pose, result, winner, finisher );
+	releaseAnim					= anim.GetAnim( release.clip );
 	if ( releaseAnim ) {
 		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
 		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
 		releaseEnd = gameLocal.time + LockReleaseDuration( anim, releaseAnim );
-		if ( winner && finisher != LOCK_FINISH_NONE && pose == LOCK_BF2 ) {
-			SetMove( LS_D1_TL );
+		SetMove( release.move );
+		if ( release.move != LS_NONE ) {
 			startTime = gameLocal.time;
 			endTime	  = releaseEnd;
 		}
@@ -1522,6 +1521,10 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 			releaseEnd = 0;
 		}
 		if ( gameLocal.time >= releaseEnd || releaseAnim == 0 ) {
+			// PM_WeaponLightsaber starts a new attack from ready when the lock cleared saberMove.
+			if ( current == LS_NONE ) {
+				Reset( );
+			}
 			return false;
 		}
 		idAnimator &anim  = *actor.GetAnimator( );
