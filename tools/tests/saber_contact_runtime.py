@@ -50,6 +50,19 @@ void throwAtPanel() {
     entity panel = sys.spawn("func_static");
     panel.setContents(1);
 }
+void blockLaunchHand() {
+    vector hand = $player1.getJointPos($player1.getJointHandle("rhand"));
+    sys.setSpawnArg("name", "launch_blocker");
+    sys.setSpawnArg("mins", "-8 -8 -8");
+    sys.setSpawnArg("maxs", "8 8 8");
+    sys.setSpawnArg("solid", "1");
+    entity panel = sys.spawn("func_static");
+    panel.setOrigin(hand);
+    panel.setContents(1);
+}
+void reportLaunchEnergy() {
+    sys.println("LAUNCH_FORCE " + $player1.getIntKey("force_energy"));
+}
 void crossPlayerThrow() {
     vector hand = $player1.getJointPos($player1.getJointHandle("rhand"));
     sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
@@ -548,7 +561,11 @@ def main() -> None:
         label = "pit-player-throw-ranks"
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
                     "testWeaponScope weapon_saber", "pm_thirdPerson 1", "wait 90", "set d_saberBattleLog 1",
-                    *throw_commands, "echo SABER_SMOKE_DONE"]
+                    *throw_commands, "testMission call throwRank1", "wait 60",
+                    "testMission call blockLaunchHand", "wait 2", "echo BLOCKED_HAND",
+                    "openq4_testInput 80 zoom", "wait 16", "testMission call reportLaunchEnergy",
+                    "wait 4", "echo CLEARED_HAND", "remove launch_blocker", "wait 8",
+                    "openq4_testInput 80 zoom", "wait 24", "echo SABER_SMOKE_DONE"]
     if args.wet_input:
         label = "pit-wet-hilt-input"
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 60", "remove tavion", "give all",
@@ -583,6 +600,9 @@ def main() -> None:
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
     if args.throw_ranks:
         check_throw_ranks(text)
+        blocked, clear = text.partition("BLOCKED_HAND")[2].split("CLEARED_HAND", 1)
+        assert "LAUNCH_FORCE 20" in blocked and "JKX_PLAYER_SABER_THROW" not in blocked, blocked
+        assert "JKX_PLAYER_SABER_THROW rank=1" in clear and "energy=20 remaining=0" in clear, clear
         print("All three player throw ranks passed launch, steering, return and catch")
         return
     if args.wet_input:
