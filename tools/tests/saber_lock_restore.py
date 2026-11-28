@@ -358,9 +358,10 @@ void watchFinisher() {
     assert re.search(r"^SABER_BIND actor=luke .*clip=BOTH_A", surviving, re.M)
     assert not re.search(r"^SABER_LOCK_TICK .*?(?:actor|peer)=tavion\b", surviving, re.M)
     samples = re.findall(r"^SABER_PROBE_TOTAL mode=(\d) victims=(\d+) damage=([\d.]+)", interrupted, re.M)
-    assert len(samples) == 3 and [int(row[1]) for row in samples] == [2, 2, 0], samples
+    assert [int(row[1]) for row in samples] == [2, 2, 0, 2, 2, 0], samples
     assert float(samples[0][2]) == 0 and float(samples[1][2]) > 0, samples
-    print("Two victims, idle contact and near miss:", samples)
+    assert samples[1][2] == samples[3][2] == samples[4][2] and float(samples[5][2]) == 0, samples
+    print("Two victims, idle contact, near miss, extending, retracting and one-unit blade:", samples)
     print("Release, resumed attack and surviving partner pose verified.")
 
 
