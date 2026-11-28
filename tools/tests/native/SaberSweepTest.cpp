@@ -7,25 +7,30 @@
 struct vector_t {
 	float x;
 	float y;
+	float z = 0.0f;
+
+	vector_t Cross( const vector_t &v ) const {
+		return { y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x };
+	}
 
 	vector_t operator+( const vector_t &other ) const {
-		return { x + other.x, y + other.y };
+		return { x + other.x, y + other.y, z + other.z };
 	}
 
 	vector_t operator-( const vector_t &other ) const {
-		return { x - other.x, y - other.y };
+		return { x - other.x, y - other.y, z - other.z };
 	}
 
 	vector_t operator*( float factor ) const {
-		return { x * factor, y * factor };
+		return { x * factor, y * factor, z * factor };
 	}
 
 	float LengthSqr( ) const {
-		return x * x + y * y;
+		return x * x + y * y + z * z;
 	}
 
 	float operator*( const vector_t &other ) const {
-		return x * other.x + y * other.y;
+		return x * other.x + y * other.y + z * other.z;
 	}
 };
 
@@ -55,7 +60,7 @@ static bool CheckBodyIntervals( ) {
 		const float *faces;
 		int			 count;
 
-		bool operator( )( float from, float to, float &hit, int &joint ) const {
+		bool operator( )( float from, float to, float &hit, int &joint, const char *&surface ) const {
 			const bool forward = to > from;
 			bool	   found   = false;
 			hit				   = to;
@@ -68,6 +73,7 @@ static bool CheckBodyIntervals( ) {
 					found = true;
 					hit	  = t;
 					joint = i / 2;
+					surface = forward ? "entry" : "exit";
 				}
 			}
 			return found;
@@ -78,7 +84,8 @@ static bool CheckBodyIntervals( ) {
 	bool		  open	 = true;
 	if ( jkx::SaberBodyIntervals( -4, 12, 10, closed, spans, 2, &open ) != 2 || open || spans[ 0 ].enter != 0 ||
 		 spans[ 0 ].exit != 3 || spans[ 0 ].joint != 0 || spans[ 1 ].enter != 6 || spans[ 1 ].exit != 8 ||
-		 spans[ 1 ].joint != 1 ) {
+		 spans[ 1 ].joint != 1 || std::strcmp( spans[ 0 ].surface, "exit" ) || spans[ 0 ].surfaceDistance != 3 ||
+		 std::strcmp( spans[ 1 ].surface, "entry" ) || spans[ 1 ].surfaceDistance != 6 ) {
 		return false;
 	}
 	if ( jkx::SaberBodyIntervals( -4, 12, 2, closed, spans, 2 ) != 1 || spans[ 0 ].exit != 2 ||
@@ -135,6 +142,16 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	const vector_t swing[ 3 ]		  = { { 0, 0, 0 }, { 8, 0, 0 }, { 0, 8, 0 } };
+	const vector_t crossingSwing[ 3 ] = { { 2, 2, -2 }, { 2, 2, 2 }, { 6, 1, 1 } };
+	const vector_t above[ 3 ]		  = { { 0, 0, 1 }, { 8, 0, 1 }, { 0, 8, 1 } };
+	const vector_t coplanarMiss[ 3 ]  = { { 5, 5, 0 }, { 7, 5, 0 }, { 5, 7, 0 } };
+	const vector_t stillBlade[ 3 ]	  = { { 2, 2, -2 }, { 2, 2, 2 }, { 2, 2, -2 } };
+	if ( !jkx::SweepTrianglesMeet( swing, crossingSwing ) || !jkx::SweepTrianglesMeet( crossingSwing, swing ) ||
+		 !jkx::SweepTrianglesMeet( swing, stillBlade ) || !jkx::SweepTrianglesMeet( swing, swing ) ||
+		 jkx::SweepTrianglesMeet( swing, above ) || jkx::SweepTrianglesMeet( swing, coplanarMiss ) ) {
+		return 1;
+	}
 	for ( int move = jkx::LS_S_TL2BR; move <= jkx::LS_R_T2B; ++move ) {
 		if ( jkx::SaberInTransitionAny( static_cast<jkx::saberMoveName_t>( move ) ) != ( move <= jkx::LS_R_TL2BR ) ) {
 			return 1;
@@ -281,6 +298,12 @@ int main( ) {
 		}
 	}
 	float fraction;
+	if ( !jkx::AttackingAtClash( jkx::LS_S_T2B, 3, false ) || jkx::AttackingAtClash( jkx::LS_S_T2B, 2, false ) ||
+		 !jkx::AttackingAtClash( jkx::LS_READY, 2, true ) || !jkx::AttackingAtClash( jkx::LS_A_LUNGE, 1, false ) ||
+		 jkx::DefendingAtClash( jkx::LS_REFLECT_LL ) || jkx::DefendingAtClash( jkx::LS_H1_T_ ) ||
+		 !jkx::DefendingAtClash( jkx::LS_PARRY_LL ) || !jkx::DefendingAtClash( jkx::LS_READY ) ) {
+		return 1;
+	}
 	if ( jkx::LockForCut( jkx::LS_A_BR2TL, fraction ) != jkx::LOCK_CW || fraction != 0.85f ||
 		 jkx::LockForCut( jkx::LS_A_T2B, fraction ) != jkx::LOCK_BF2 || fraction != 0.5f ||
 		 jkx::LockForCut( jkx::LS_READY, fraction ) != jkx::LOCK_NONE ) {
@@ -328,10 +351,7 @@ int main( ) {
 		return 8;
 	}
 	if ( jkx::SaberOffenseSupported( -1 ) || jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) ||
-		 !jkx::SaberOffenseSupported( 2 ) || !jkx::SaberOffenseSupported( 3 ) || jkx::SaberOffenseSupported( 4 ) ||
-		 jkx::SaberDamageWindow( 14, 100 ) || !jkx::SaberDamageWindow( 15, 100 ) ||
-		 !jkx::SaberDamageWindow( 85, 100 ) || jkx::SaberDamageWindow( 86, 100 ) || jkx::SaberDamageWindow( 0, 0 ) ||
-		 jkx::SaberDamageWindow( 300, 2001 ) || !jkx::SaberDamageWindow( 301, 2000 ) ) {
+		 !jkx::SaberOffenseSupported( 2 ) || !jkx::SaberOffenseSupported( 3 ) || jkx::SaberOffenseSupported( 4 ) ) {
 		return 1;
 	}
 	const vector_t oldBase = { 0.0f, 0.0f };

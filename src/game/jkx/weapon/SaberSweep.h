@@ -57,6 +57,46 @@ bool SaberIntercepts( const Vector &start, const Vector &bodyHit, const Vector &
 	return true;
 }
 
+template<class Vector>
+bool SeparatedTriangles( const Vector ( &a )[ 3 ], const Vector ( &b )[ 3 ], const Vector &axis ) {
+	float lowA	= 0.0f;
+	float highA = 0.0f;
+	float lowB	= ( b[ 0 ] - a[ 0 ] ) * axis;
+	float highB = lowB;
+	for ( int i = 1; i < 3; ++i ) {
+		const float pa = ( a[ i ] - a[ 0 ] ) * axis;
+		const float pb = ( b[ i ] - a[ 0 ] ) * axis;
+		lowA		   = pa < lowA ? pa : lowA;
+		highA		   = pa > highA ? pa : highA;
+		lowB		   = pb < lowB ? pb : lowB;
+		highB		   = pb > highB ? pb : highB;
+	}
+	return highA < lowB || highB < lowA;
+}
+
+// Include in-plane edge normals for coplanar sweeps and stationary blades.
+template<class Vector> bool SweepTrianglesMeet( const Vector ( &a )[ 3 ], const Vector ( &b )[ 3 ] ) {
+	const Vector na = ( a[ 1 ] - a[ 0 ] ).Cross( a[ 2 ] - a[ 0 ] );
+	const Vector nb = ( b[ 1 ] - b[ 0 ] ).Cross( b[ 2 ] - b[ 0 ] );
+	if ( ( na.LengthSqr( ) == 0 && nb.LengthSqr( ) == 0 ) || SeparatedTriangles( a, b, na ) ||
+		 SeparatedTriangles( a, b, nb ) ) {
+		return false;
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		const Vector ea = a[ ( i + 1 ) % 3 ] - a[ i ];
+		const Vector eb = b[ ( i + 1 ) % 3 ] - b[ i ];
+		if ( SeparatedTriangles( a, b, na.Cross( ea ) ) || SeparatedTriangles( a, b, nb.Cross( eb ) ) ) {
+			return false;
+		}
+		for ( int j = 0; j < 3; ++j ) {
+			if ( SeparatedTriangles( a, b, ea.Cross( b[ ( j + 1 ) % 3 ] - b[ j ] ) ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 inline bool SaberOffenseSupported( int rank ) {
 	return rank >= 1 && rank <= 3;
 }
@@ -118,11 +158,6 @@ inline float SaberBladeLengthAt( float initial, bool extending, int elapsed, int
 // PM_PowerLevelForSaberAnim excludes the first and last 300 ms of both flips.
 inline bool FlipDamageWindow( int now, int start, int end ) {
 	return now - start >= 300 && end - now > 300;
-}
-
-inline bool SaberDamageWindow( int elapsed, int duration ) {
-	return duration > 0 && duration <= SABER_MAX_SWING_MSEC && elapsed >= 0 && elapsed <= duration &&
-		   elapsed * 20 >= duration * 3 && elapsed * 20 <= duration * 17;
 }
 
 // Sample the blade at intermediate poses. Each ray starts at its interpolated

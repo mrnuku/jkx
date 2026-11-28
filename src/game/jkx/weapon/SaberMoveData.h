@@ -228,10 +228,16 @@ inline bool SaberInTransitionAny( saberMoveName_t cut ) {
 		   ( cut >= LS_T1_BR__R && cut <= LS_T1_BL__L );
 }
 
+inline bool AttackingAtClash( saberMoveName_t cut, int power, bool special ) {
+	return ( cut >= LS_A_TL2BR && cut <= LS_A_FLIP_SLASH ) || special || ( SaberInTransitionAny( cut ) && power > 2 );
+}
+
+inline bool DefendingAtClash( saberMoveName_t move ) {
+	return move == LS_READY || ( move >= LS_PARRY_UP && move <= LS_PARRY_LL );
+}
+
 inline bool AttackAgainstGuard( saberMoveName_t cut, int power, bool special, saberMoveName_t guard ) {
-	const bool strike	 = cut >= LS_A_TL2BR && cut <= LS_A_FLIP_SLASH;
-	const bool defending = guard == LS_READY || ( guard >= LS_PARRY_UP && guard <= LS_PARRY_LL );
-	return defending && ( strike || special || ( SaberInTransitionAny( cut ) && power > 2 ) );
+	return DefendingAtClash( guard ) && AttackingAtClash( cut, power, special );
 }
 
 template<class Draw>
