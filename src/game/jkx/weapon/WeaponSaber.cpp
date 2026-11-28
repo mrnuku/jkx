@@ -552,6 +552,21 @@ static bool PlayerViewBlocksSaberLaunch( idPlayer &player ) {
 		   player.GetPrivateCameraView( ) != NULL;
 }
 
+bool jkxWeaponSaber::UsingForceInFlight( const idPlayer &player ) {
+	if ( player.weapon != NULL && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
+		const jkxWeaponSaber *saber = static_cast<const jkxWeaponSaber *>( player.weapon );
+		if ( saber->flight == FLIGHT_OUTBOUND || saber->flight == FLIGHT_RETURNING ) {
+			return true;
+		}
+	}
+	idEntityPtr<idEntity> hilt;
+	if ( !hilt.SetSpawnId( player.spawnArgs.GetInt( "looseSaberId" ) ) ) {
+		return false;
+	}
+	const idEntity *loose = hilt.GetEntity( );
+	return loose != NULL && loose->IsType( jkxLooseSaber::Type ) && loose->spawnArgs.GetBool( "throw_pulling" );
+}
+
 bool jkxWeaponSaber::StartThrow( ) {
 	if ( owner == NULL || OffenseRank( ) <= 0 || !handMountReady || !IsReady( ) ||
 		 saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE || wfl.disabled || IsHidden( ) ||
@@ -578,7 +593,6 @@ bool jkxWeaponSaber::StartThrow( ) {
 	owner->spawnArgs.SetBool( "saber_active", true );
 	SetBladeTravel( true, false );
 	owner->spawnArgs.SetInt( "force_energy", energy - ( rank == 3 ? 10 : 20 ) );
-	owner->spawnArgs.SetInt( "force_regen_at", gameLocal.time + 1000 );
 	const float range = rank == 1 ? 256.0f : 400.0f;
 	spawnArgs.SetFloat( "throw_distance", range );
 	spawnArgs.SetInt( "throw_bounces", 300 );
@@ -621,7 +635,6 @@ bool jkxWeaponSaber::LoseHeldSaber( const idVec3 &velocity ) {
 		return false;
 	}
 	owner->spawnArgs.SetInt( "force_energy", energy - 20 );
-	owner->spawnArgs.SetInt( "force_regen_at", gameLocal.time + 1000 );
 	spawnArgs.SetInt( "throw_rank", 1 );
 	DropHilt( hand, velocity );
 	return true;
@@ -828,7 +841,6 @@ void jkxWeaponSaber::UpdateThrow( ) {
 			ReturnThrow( );
 		} else {
 			owner->spawnArgs.SetInt( "force_energy", energy - 1 );
-			owner->spawnArgs.SetInt( "force_regen_at", gameLocal.time + 1000 );
 			spawnArgs.SetInt( "throw_drain", gameLocal.time + 100 );
 		}
 	}

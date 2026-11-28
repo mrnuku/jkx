@@ -74,6 +74,9 @@ void blockLaunchHand() {
 void reportLaunchEnergy() {
     sys.println("LAUNCH_FORCE " + $player1.getIntKey("force_energy"));
 }
+void allowForceRecovery() {
+    $player1.setKey("force_regen_at", "0");
+}
 void reportThrowOptics() {
     sys.println("THROW_OPTICS goggles=" + $player1.getIntKey("goggles_active") + " binoculars=" +
                 $player1.getIntKey("binoculars_active") + " flight=" + $player1.getIntKey("saber_inflight") +
@@ -501,10 +504,17 @@ def holstered_commands():
                  "echo RESELECT_LOOSE_END", "loadGame blaster_loose_hilt", "echo TOUCH_LOOSE_SABER",
                  "testMission call touchHolsteredHilt", "wait 120", "testMission call reportHolsteredHilt", "wait 2",
                  "echo TOUCH_LOOSE_END", "loadGame player_throw_deflect"]
+    commands += ["loadGame blaster_loose_hilt", "echo GRAVITY_RECOVERY", "testMission call reportThrowOptics",
+                 "testMission call allowForceRecovery", "wait 40", "testMission call reportThrowOptics",
+                 "wait 2", "echo END_GRAVITY_RECOVERY", "loadGame player_throw_deflect"]
     return commands
 
 
 def check_holstered_recovery(text):
+    gravity = text.split("GRAVITY_RECOVERY ", 1)[1].split("END_GRAVITY_RECOVERY", 1)[0]
+    energy = re.findall(r"^THROW_OPTICS .*?flight=1 active=0 force=(\d+)", gravity, re.M)
+    assert len(energy) == 2 and int(energy[1]) > int(energy[0]), energy
+    print(f"With the Bryar equipped and the hilt loose, Force recovered from {energy[0]} to {energy[1]}")
     holstered = text.partition("SWITCH_TO_BLASTER")[2].partition("SWITCH_TO_BLASTER_END")[0]
     assert "LOOSE_SABER_RELEASE" in holstered and holstered.count("weapon=weapon_bryar loose=1") == 2, holstered[-1800:]
     assert "sample=sound/jk2/saber_catch.wav" in holstered and "weapon=weapon_bryar loose=0" in holstered
@@ -530,6 +540,12 @@ def check_throw_ranks(text):
         assert any(int(posed) and float(offset) > 0.1 for _, posed, offset, _ in aim)
         assert any(float(distance) < 100 and float(offset) == 0 for distance, _, _, offset in aim)
         assert f"energy=20 remaining={10 if rank == 3 else 0}" in trial, f"Incorrect rank {rank} launch charge"
+        if rank == 2:
+            samples = re.findall(r"^THROW_OPTICS .*?flight=(\d+) active=\d+ force=(\d+)", trial, re.M)
+            flying = [int(energy) for flight, energy in samples if flight == "1"]
+            assert len(flying) >= 2 and max(flying) == 0, flying
+            assert samples[-1][0] == "0" and int(samples[-1][1]) > 0, samples
+            print(f"Rank two held at zero Force across {len(flying)} flight samples and recovered after catch")
         if (f"JKX_PLAYER_SABER_THROW rank={rank}" not in trial or "JKX_PLAYER_SABER_CATCH" not in trial
                 or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=10\.00", trial)
                 or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=0\.10", trial)):
@@ -593,8 +609,13 @@ def main() -> None:
                      "openq4_testInput 160 zoom aim throw_target joint thoracic", "wait 25",
                      "openq4_testInput 0", "wait 5", "remove throw_target", "echo LOW_THROW_END"]
         throw_commands += [f"echo THROW_CASE_{rank}", f"testMission call throwRank{rank}",
-                     "wait 20", "openq4_testInput 1600 zoom aim throw_target joint thoracic",
-                     "wait 105", "openq4_testInput 0", "wait 180", "remove throw_target",
+                     "wait 20", "openq4_testInput 1600 zoom aim throw_target joint thoracic"]
+        if rank == 2:
+            throw_commands += ["wait 4", "testMission call allowForceRecovery",
+                               *(["wait 4", "testMission call reportThrowOptics"] * 25), "wait 1"]
+        else:
+            throw_commands += ["wait 105"]
+        throw_commands += ["openq4_testInput 0", "wait 180", "testMission call reportThrowOptics", "remove throw_target",
                      f"echo THROW_END_{rank}"]
     commands += throw_commands
     cases, boss_script = deflection_cases()
