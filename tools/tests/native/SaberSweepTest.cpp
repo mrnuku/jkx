@@ -1,6 +1,5 @@
 #include "../../../src/game/jkx/weapon/SaberMoveData.h"
 #include "../../../src/game/jkx/weapon/SaberLock.h"
-#include "../../../src/game/jkx/weapon/SaberBodyTrace.h"
 
 #include <cstring>
 
@@ -34,6 +33,9 @@ struct vector_t {
 	}
 };
 
+using idVec3 = vector_t;
+#include "../../../src/game/jkx/weapon/SaberBodyTrace.h"
+
 struct tracer_t {
 	int	  rays		= 0;
 	int	  stopAfter = jkx::SABER_SWEEP_STEPS;
@@ -60,7 +62,7 @@ static bool CheckBodyIntervals( ) {
 		const float *faces;
 		int			 count;
 
-		bool operator( )( float from, float to, float &hit, int &joint, const char *&surface ) const {
+		bool operator( )( float from, float to, float &hit, int &joint, const char *&surface, vector_t &normal ) const {
 			const bool forward = to > from;
 			bool	   found   = false;
 			hit				   = to;
@@ -74,6 +76,7 @@ static bool CheckBodyIntervals( ) {
 					hit	  = t;
 					joint = i / 2;
 					surface = forward ? "entry" : "exit";
+					normal	= forward ? vector_t{ -0.6f, 0.8f } : vector_t{ 0.6f, -0.8f };
 				}
 			}
 			return found;
@@ -86,7 +89,8 @@ static bool CheckBodyIntervals( ) {
 		 spans[ 0 ].exit != 3 || spans[ 0 ].joint != 0 || spans[ 1 ].enter != 6 || spans[ 1 ].exit != 8 ||
 		 spans[ 1 ].joint != 1 || std::strcmp( spans[ 0 ].surface, "exit" ) || spans[ 0 ].surfaceDistance != 3 ||
 		 std::strcmp( spans[ 1 ].surface, "entry" ) || spans[ 1 ].surfaceDistance != 6 ||
-		 spans[ 0 ].ContactDistance( ) != 3 || spans[ 1 ].ContactDistance( ) != 6 ) {
+		 spans[ 0 ].ContactDistance( ) != 3 || spans[ 1 ].ContactDistance( ) != 6 || spans[ 0 ].normal.y != -0.8f ||
+		 spans[ 1 ].normal.y != 0.8f ) {
 		return false;
 	}
 	if ( jkx::SaberBodyIntervals( -4, 12, 2, closed, spans, 2 ) != 1 || spans[ 0 ].exit != 2 ||

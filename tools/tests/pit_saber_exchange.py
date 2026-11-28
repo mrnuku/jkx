@@ -2945,7 +2945,22 @@ void presentAlternateTarget() {
         if len(rays) != sum(int(s[6]) for s in strikes):
             raise RuntimeError("Missing posed-ray diagnostics for a player attack candidate")
         tavion_rays = [r for r in rays if r[1] == "tavion"]
-        locations = re.findall(r"^SABER_HIT_LOCATION t=\d+ victim=tavion surface=(\w+) fraction=([\d.]+) quarters=(\d+)$", trace, re.M)
+        surface_hits = re.findall(
+            r"^SABER_HIT_LOCATION t=\d+ victim=tavion surface=(\w+) fraction=([\d.]+) quarters=(\d+) "
+            r"crossed=([01]) normal=\(([^)]+)\) sweep=\(([^)]+)\)$", trace, re.M)
+        locations = [hit[:3] for hit in surface_hits]
+        oblique = 0
+        crossings = 0
+        for _, _, _, crossed, normal_text, sweep_text in surface_hits:
+            if crossed == "1":
+                normal = tuple(map(float, normal_text.split()))
+                sweep = tuple(map(float, sweep_text.split()))
+                if len(normal) != 3 or abs(math.hypot(*normal) - 1.0) > 0.003:
+                    raise RuntimeError(f"Invalid posed surface normal {normal_text}")
+                crossings += 1
+                if abs(sum(a * b for a, b in zip(normal, sweep, strict=True))) < 0.95:
+                    oblique += 1
+        print(f"Tavion posed surface crossings: {crossings}, oblique to blade travel: {oblique}")
         if not any(float(fraction) > 0 for _, fraction, _ in locations):
             raise RuntimeError("Player exchange produced no classified Tavion surface contact")
         print(f"Tavion contact surfaces, health fractions and quarter-damage weights: {sorted(set(locations))}")
