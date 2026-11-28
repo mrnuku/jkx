@@ -22,7 +22,9 @@ def main():
     if not (assets / "assets0.pk3").is_file():
         parser.error("This check uses the synthetic assets0.pk3 produced by q3_scene_native.py")
     source = assets / "saber-only.bsp"
-    source.write_bytes(fixture(runner_entities=True, breakable_flags=16, visible_breakable=True))
+    # Both saber-only panels on ns_hideout also carry NO_EXPLOSION and omit health.
+    source.write_bytes(fixture(runner_entities=True, breakable_flags=16 | 2048, visible_breakable=True,
+                               breakable_health=None))
     stem = "saber_only_fixture"
     relative = "q3convert/" + stem
     game = runtime / "jkx"
@@ -60,6 +62,7 @@ def main():
     match = re.search(r'"classname" "breakable"\n"name" "(\w+)"([^}]+)', scene.read_text())
     assert match and all(field in match[2] for field in ('"damage_filter" "saber"', '"source_target" "breakable_done"'))
     name = match[1]
+    assert '"health" "10"' in match[2] and '"fx_break"' not in match[2]
     # This synthetic BSP has no campaign player declaration. Use the staged
     # Pit loadout so the held blade binds to the Outcast hand joint.
     world = '"classname" "worldspawn"'
