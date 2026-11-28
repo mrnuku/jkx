@@ -15,6 +15,11 @@ struct saberBodyInterval_t {
 	int	  joint;
 	const char *surface;
 	float		surfaceDistance;
+
+	float ContactDistance( ) const {
+		// A segment wholly inside the body has no surface crossing of its own.
+		return surfaceDistance <= exit ? surfaceDistance : enter;
+	}
 };
 
 // Distances are measured along the same unit ray, in world units. The two

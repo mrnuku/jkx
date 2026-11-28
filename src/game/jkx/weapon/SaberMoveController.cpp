@@ -700,8 +700,8 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 								  gameLocal.time, victim->GetName( ), first.surface ? first.surface : "",
 								  weight.healthFraction, weight.damageQuarters );
 			}
-			AddBodySample( pass, *victim, depth, damage, first.enter / reach, weight, start + direction * first.enter,
-						   direction );
+			AddBodySample( pass, *victim, depth, damage, first.enter / reach, weight,
+						   start + direction * first.ContactDistance( ), direction );
 		}
 	}
 }
