@@ -12056,6 +12056,15 @@ void idPlayer::Move( void ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		physicsObj.SetLinearVelocity( spawnArgs.GetVector( "force_grip_velocity" ) );
 	}
+	const bool	 saberJump = jk2 && spawnArgs.GetBool( "slowMoFall" );
+	const idVec3 gravity   = physicsObj.GetGravity( );
+	const bool	 slowFall  = saberJump && health > 0 && !noclip && !spectating && !IsInVehicle( );
+	if ( slowFall ) {
+		physicsObj.SetGravity( gravity * 0.5f );
+		moveInput.forwardmove = 0;
+		moveInput.rightmove	  = 0;
+		moveInput.upmove	  = 0;
+	}
 	physicsObj.SetPlayerInput( moveInput, viewAngles );
 
 	// FIXME: physics gets disabled somehow
@@ -12072,6 +12081,12 @@ void idPlayer::Move( void ) {
 		RunPhysics();
 	}
 
+	if ( slowFall ) {
+		physicsObj.SetGravity( gravity );
+	}
+	if ( saberJump && ( !slowFall || physicsObj.HasGroundContacts( ) ) ) {
+		spawnArgs.Delete( "slowMoFall" );
+	}
 	if ( jk2 && gameLocal.isNewFrame && !noclip && !spectating && health > 0 ) {
 		const bool grounded = physicsObj.HasGroundContacts( );
 		if ( wasGrounded ) {

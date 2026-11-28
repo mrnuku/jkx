@@ -12839,3 +12839,5 @@ Outcast player Force energy now replenishes at its original recovery cadence aft
 In JKX, converted Outcast scripts can hold the player's current weapon through a scene. A scripted weapon lock also prevents throwing the saber or losing it to a duel finisher.
 
 With the medium saber style, jumping during a swing can now flip over a nearby opponent standing off to one side. The player can trigger the move from a standstill.
+
+The player’s medium saber flip and strong forward leap now follow Outcast’s slower airborne arc. Lateral input no longer steers these attacks away from their launch direction.
