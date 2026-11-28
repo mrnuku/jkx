@@ -210,17 +210,80 @@ def check_brush_throw(root, profile, q4, native_run):
     assert "PLAYER_BRUSH_DONE" in trace
 
 
+def check_maglock_face(root, profile, q4, native_run):
+    label = "pit-saber-lock-face"
+    game = profile / "jkx"
+    cfg = game / "configs" / (label + ".cfg")
+    override = game / "maps/jk2/pit.script"
+    commands = ["devmap jk2/pit", "wait 90", "remove tavion", "give all",
+                "testWeaponScope weapon_saber", "wait 90", "saveGame maglock_face_initial"]
+    for name, occluded, lock in (("clear", False, True), ("hidden", True, True), ("control", True, False)):
+        commands += ["loadGame maglock_face_initial", "wait 10", f"echo MAGLOCK_{name}",
+                     "testMission call placePanel"]
+        if lock:
+            commands += ["testMission call markMaglock"]
+        if occluded:
+            commands += ["testMission call coverCenter"]
+        commands += ["wait 2", "openq4_testInput 1600 attack", "wait 110", "testMission lock_panel"]
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
+    override.parent.mkdir(parents=True, exist_ok=True)
+    with override.open("x", encoding="ascii") as stream:
+        stream.write('''void placePanel() {
+    $player1.setViewAngles('0 0 0');
+    sys.setSpawnArg("name", "lock_panel");
+    sys.setSpawnArg("spawnclass", "idDamagable");
+    sys.setSpawnArg("solid", "1");
+    sys.setSpawnArg("health", "10000");
+    sys.setSpawnArg("breakable", "1");
+    sys.setSpawnArg("mins", "-3 -24 -24");
+    sys.setSpawnArg("maxs", "3 24 24");
+    entity panel = sys.spawn("func_static");
+    panel.setOrigin($player1.getOrigin() + '36 0 36');
+}
+void markMaglock() {
+    $lock_panel.setKey("source_class", "misc_maglock");
+}
+void coverCenter() {
+    sys.setSpawnArg("solid", "1");
+    sys.setSpawnArg("mins", "-1 -4 -2");
+    sys.setSpawnArg("maxs", "1 4 2");
+    entity cover = sys.spawn("func_static");
+    cover.setOrigin($lock_panel.getOrigin() - '8 0 0');
+    cover.setContents(1);
+}
+''')
+    runtime = root / ".install"
+    try:
+        (profile / f"{label}-process.log").unlink(missing_ok=True)
+        native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+                   root / ".tmp/jkx/runtime-cache", label,
+                   ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
+                    "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                    "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120)
+    finally:
+        override.unlink()
+    trace = (game / f"logs/{label}.log").read_text(errors="replace")
+    cases = dict(re.findall(r"^MAGLOCK_(\w+)[ \t]*\n.*?^testMission: name=lock_panel health=(\d+)", trace, re.M | re.S))
+    print("Pit panel health after exposed lock, occluded lock and ordinary occluded panel:", cases)
+    assert int(cases["clear"]) < 10000 and int(cases["hidden"]) == 10000 and int(cases["control"]) < 10000, cases
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
+    parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
 
     profile = root / ".tmp/jkx/test-profiles/charge-light"
+    if args.maglock_face:
+        check_maglock_face(root, profile, args.q4, native_run)
+        return
     if args.brush_throw:
         check_brush_throw(root, profile, args.q4, native_run)
         return
