@@ -134,7 +134,9 @@ def check_combat_route_trace(log):
     raise RuntimeError("No distinct combat waypoint jump with grounded recovery on the upper level")
 
 
-def check_player_guard_disarm(log):
+def check_player_guard_disarm(log, mode):
+    marker = re.search(r"^GUARD_MODE (.+)$", log, re.M)
+    assert marker and marker[1].replace(" ", "") == mode
     setup = re.search(r"^GUARD_SETUP hp=(\d+) defense=1$", log, re.M)
     assert setup and int(setup[1]) == 100, "Expected a full-health rank-one player"
     for trial in re.split(r"(?m)^GUARD_TRIAL_\d+ ", log)[1:]:
@@ -143,6 +145,12 @@ def check_player_guard_disarm(log):
             prefix = trial[:release.start()]
             assert re.search(rf"^SABER_INTERCEPT t={tick} attacker=guard_attacker guard=player1 ", prefix, re.M)
             assert re.search(rf"^SABER_BIND actor=player1 move={move} clip=BOTH_H1_.* start={tick} .*event=blade_contact$", prefix, re.M)
+            poses = re.findall(r"^SABER_POSE t=\d+ actor=player1 move=(\d+) ", prefix, re.M)
+            if not poses or poses[-1] != "1":
+                continue
+            assert re.search(rf"^SABER_BIND actor=player1 move={move} clip=BOTH_H1_S1_B_ .*start={tick} ", prefix, re.M)
+            if mode == "unguarded-medium":
+                assert re.search(rf"^SABER_NPC_SWEEP t={tick} actor=guard_attacker move=\d+ power=2$", prefix, re.M)
             flight = trial[release.end():].partition("DUEL_BROKEN_GUARD_DISARM")[0]
             landing = re.search(r"^PLAYER_HILT_SETTLE t=(\d+) ", flight, re.M)
             if landing and int(landing[1]) > int(tick) and "JKX_PLAYER_SABER_CATCH" in flight[landing.end():]:
@@ -224,7 +232,7 @@ def main():
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
     ambush.add_argument("--npc-pull-player", nargs="?", const="blaster", choices=("blaster", "saber"), help="check player knockback or saber resistance to Desann in Pit")
     ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
-    ambush.add_argument("--player-guard-disarm", action="store_true", help="face a strong Reborn cut with a rank-one guard on the upper Pit floor")
+    ambush.add_argument("--player-guard-disarm", nargs="?", const="auto", choices=("auto", "unguarded", "unguarded-medium"), help="face a Reborn with rank-one saber defense on the upper Pit floor")
     ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand"), help="exercise the low-health player lock finishers")
     ambush.add_argument("--player-lock-pressure", action="store_true", help="measure held and tapped player attack against a zero-strength opponent")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
@@ -278,8 +286,8 @@ def main():
                              f"echo OUTSIDE_LOCK_INPUT_{draws}", "openq4_testInput 100 impulse 54 aim lock_target",
                              "waitMsec 300", "testMission call reportLockEnergy", "waitMsec 100"])
     if args.player_guard_disarm:
-        label = "pit-player-guard-disarm"
-        commands = ["g_saberAutoBlocking 1", "g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60",
+        label = f"pit-player-guard-disarm-{args.player_guard_disarm}"
+        commands = [f"g_saberAutoBlocking {int(args.player_guard_disarm == 'auto')}", f"echo GUARD_MODE {args.player_guard_disarm}", "g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60",
                     "remove tavion", "testWeaponScope weapon_saber", "wait 80",
                     "testMission call setupPlayerGuard", "wait 3", "saveGame player_guard_start", "wait 3"]
         for trial in range(6):
@@ -1052,7 +1060,7 @@ void setupPlayerGuard() {
     sys.setSpawnArg("name", "guard_attacker");
     sys.setSpawnArg("origin", "800 -1162 -10");
     sys.setSpawnArg("angle", "270");
-    sys.setSpawnArg("saber_style", "3");
+    sys.setSpawnArg("saber_style", "''' + ("2" if args.player_guard_disarm == "unguarded-medium" else "3") + '''");
     sys.setSpawnArg("force_saber_throw_level", "0");
     entity attacker = sys.spawn("reborn");
     placeOnFloor(attacker, '800 -1162 0');
@@ -1673,7 +1681,7 @@ void killShadow() {
     if failed_placement:
         raise RuntimeError(failed_placement[0])
     if args.player_guard_disarm:
-        check_player_guard_disarm(log)
+        check_player_guard_disarm(log, args.player_guard_disarm)
         return
     if args.gloat_player:
         hits = re.findall(r"^JKX_DUELIST_HIT tavion player1 (-?\d+) t=(\d+)", log, re.M)

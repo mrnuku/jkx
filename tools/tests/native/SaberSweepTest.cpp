@@ -309,6 +309,22 @@ int main( ) {
 			return 34;
 		}
 	}
+	// PM_BrokenParryForParry uses the defender's existing pose. Only the top parry draws.
+	const jkx::saberMoveName_t guardPoses[] = { jkx::LS_READY,	  jkx::LS_PARRY_UP, jkx::LS_PARRY_UP, jkx::LS_PARRY_UR,
+												jkx::LS_PARRY_UL, jkx::LS_PARRY_LR, jkx::LS_PARRY_LL, jkx::LS_NONE };
+	const jkx::saberMoveName_t broken[]		= { jkx::LS_H1_B_, jkx::LS_H1_T_, jkx::LS_H1_B_, jkx::LS_H1_TR,
+												jkx::LS_H1_TL, jkx::LS_H1_BR, jkx::LS_H1_BL, jkx::LS_NONE };
+	int						   parryDraws	= 0;
+	for ( int i = 0; i < 8; ++i ) {
+		if ( jkx::BrokenParryForGuard( guardPoses[ i ], [ & ]( int count ) {
+				 return count == 2 ? parryDraws++ : -1;
+			 } ) != broken[ i ] ) {
+			return 51;
+		}
+	}
+	if ( parryDraws != 2 ) {
+		return 51;
+	}
 	const vector_t forward	= { 1, 0 };
 	const vector_t right	= { 0, 1 };
 	const vector_t up		= { 0, 0 };
