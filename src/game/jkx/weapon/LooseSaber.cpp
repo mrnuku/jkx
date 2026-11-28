@@ -176,7 +176,9 @@ void jkxLooseSaber::Think( ) {
 		if ( pulling ) {
 			// WP_SaberThrow drops a controlled hilt again while a different weapon is equipped.
 			spawnArgs.Delete( "throw_pulling" );
-			jkx::SetLooseHiltSpin( spawnArgs, jkx::LooseHiltAngles( spawnArgs ), 0.0f );
+			jkx::SetLooseHiltSpin( spawnArgs, jkx::LooseHiltAngles( spawnArgs ),
+								   spawnArgs.GetAngles( "throw_spin" ).yaw );
+			jkx::PlayHiltSound( *owner, position, "saber_off" );
 		} else if ( touching && liveHand ) {
 			spawnArgs.SetBool( "throw_pulling", true );
 			spawnArgs.Delete( "throw_settled" );
