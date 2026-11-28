@@ -3412,7 +3412,8 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 		const bool				   attack = request != jk2::jediAttack_t::HOLD;
 		const jkx::saberQuadrant_t from	  = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
 		jkx::saberMoveName_t	   intent = jkx::LS_NONE;
-		if ( attack && ( CombatPhase( ) == STRIKE || CombatPhase( ) == ATTACK_BOUNCE || CombatPhase( ) == GUARD ) ) {
+		if ( attack && ( CombatPhase( ) == STRIKE || CombatPhase( ) == ATTACK_BOUNCE || CombatPhase( ) == GUARD ||
+						 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN ) ) {
 			intent = CombatPhase( ) == GUARD ? AttackFromQuad( from ) : MovingAttack( );
 		}
 		const jkx::saberMoveName_t next = saberMoves.Successor( attack, from, attackStyle, intent, true );
