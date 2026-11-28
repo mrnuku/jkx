@@ -2100,8 +2100,12 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				}
 			}
 		}
-		if ( d_saberBattleLog.GetBool( ) && blade.due && blade.actor.GetEntity( ) &&
-			 blade.actor.GetEntity( )->IsType( idPlayer::Type ) ) {
+		if ( d_saberBattleLog.GetBool( ) && blade.due && blade.actor.GetEntity( ) ) {
+			if ( !blade.actor.GetEntity( )->IsType( idPlayer::Type ) ) {
+				gameLocal.Printf( "SABER_NPC_SWEEP t=%d actor=%s move=%d power=%d\n", gameLocal.time,
+								  blade.actor.GetEntity( )->GetName( ), int( blade.move ), blade.power );
+				continue;
+			}
 			gameLocal.Printf( "SABER_PLAYER_SWEEP t=%d move=%d power=%d baseDamage=%.2f hiltBlocked=%d rays=%d "
 							  "actorTests=%d victims=%d guard=%d\n",
 							  gameLocal.time, int( blade.move ), blade.power, blade.baseDamage,
