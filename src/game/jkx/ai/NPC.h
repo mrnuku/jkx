@@ -24,6 +24,7 @@ public:
 	CLASS_STATES_PROTOTYPE( jkxNPC );
 	void Spawn( );
 	void Think( ) override;
+	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
 
 protected:

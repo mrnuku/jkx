@@ -19,6 +19,17 @@ static idCVar g_saberAutoBlocking( "g_saberAutoBlocking", "1", CVAR_GAME | CVAR_
 static idCVar g_saberAutoAim( "g_saberAutoAim", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_CHEAT,
 							  "Select saber attacks based on the opponent's position" );
 
+// G_ValidateLookEnemy uses horizontal facing and a three-second window for ordinary corpses.
+static bool ValidLookCorpse( const idActor &actor, const idVec3 &offset, const idVec3 &forward ) {
+	if ( actor.spawnArgs.GetString( "message" )[ 0 ] ) {
+		return true;
+	}
+	const int	deathTime = actor.spawnArgs.GetInt( "deathTime", "-1" );
+	idVec3		horizontal( offset.x, offset.y, 0.0f );
+	const float distance = horizontal.Normalize( );
+	return deathTime >= 0 && gameLocal.time - deathTime <= 3000 && distance <= 16384.0f && horizontal * forward > 0.2f;
+}
+
 // G_ChooseLookEnemy ranks visible opponents by distance, facing and combat interest.
 static idActor *SaberLookEnemy( idPlayer &player, const idVec3 &origin, const idVec3 &forward ) {
 	const float radius = 256.0f;
@@ -31,7 +42,7 @@ static idActor *SaberLookEnemy( idPlayer &player, const idVec3 &origin, const id
 	jk2::ActorSightPose( player, eye, NULL, false );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *entity = nearby[ i ];
-		if ( !entity->IsType( idAI::Type ) || entity->health <= 0 || entity->fl.notarget || entity->IsHidden( ) ) {
+		if ( !entity->IsType( idAI::Type ) || entity->fl.notarget || entity->IsHidden( ) ) {
 			continue;
 		}
 		idAI &actor = *static_cast<idAI *>( entity );
@@ -40,8 +51,15 @@ static idActor *SaberLookEnemy( idPlayer &player, const idVec3 &origin, const id
 		}
 		const idVec3 point	   = jkx::OutcastActorOrigin( actor );
 		idVec3		 direction = point - origin;
+		if ( actor.health <= 0 && ( ( player.usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ||
+									!ValidLookCorpse( actor, direction, forward ) ) ) {
+			continue;
+		}
 		const float	 distance  = direction.Normalize( );
 		float		 rating	   = ( 1.0f - distance / radius ) * ( 1.0f + direction * forward );
+		if ( actor.health <= 0 ) {
+			rating *= actor.spawnArgs.GetString( "message" )[ 0 ] ? 0.5f : 0.1f;
+		}
 		if ( jkx::HasEquippedSaber( actor ) ) {
 			rating *= 2.0f;
 		}
@@ -76,15 +94,19 @@ static idActor *PlayerLookEnemy( const idPlayer &player ) {
 }
 
 static bool KeepLookEnemy( idPlayer &player, idActor &enemy, const idVec3 &origin ) {
-	if ( enemy.health <= 0 || enemy.IsHidden( ) || enemy.fl.notarget || enemy.team == player.team ) {
+	if ( enemy.IsHidden( ) || enemy.fl.notarget || enemy.team == player.team ) {
 		return false;
 	}
 	const idVec3 point	= jkx::OutcastActorOrigin( enemy );
 	const idVec3 offset = point - origin;
+	const idVec3 forward = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
+	if ( enemy.health <= 0 && !ValidLookCorpse( enemy, offset, forward ) ) {
+		return false;
+	}
 	if ( offset.x * offset.x + offset.y * offset.y <= Square( 256.0f ) && idMath::Fabs( offset.z ) <= 384.0f ) {
 		return true;
 	}
-	if ( offset * player.viewAngles.ToForward( ) <= 0.0f ) {
+	if ( offset * forward <= 0.0f ) {
 		return false;
 	}
 	idVec3 eye;
