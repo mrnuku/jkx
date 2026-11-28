@@ -261,9 +261,10 @@ def main():
                              "waitMsec 300", "testMission call reportLockEnergy", "waitMsec 100"])
     if args.player_lock_disarm:
         commands = ["g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
-                    "notarget", "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
+                    "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
                     "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300",
-                    "testMission call armLockTarget", "testMission call preparePlayerDisarm", "wait 1",
+                    "testMission call armLockTarget",
+                    "testMission call preparePlayerDisarm", "wait 2",
                     "testHitMaterials player1 saberLock lock_target", "wait 3", "echo SAVE_DISARM_CONTEST", "saveGame player_disarm_contest"]
         trial_count = 12 if args.player_lock_disarm == "hand" else 4
         for offset in range(args.lock_rng_offset, args.lock_rng_offset + trial_count):
