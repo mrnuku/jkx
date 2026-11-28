@@ -49,6 +49,11 @@ def schedule_loose_hilt(game, label):
                              "openq4_testInput 0", "wait 160", "echo AIRBORNE_NO_INPUT_END",
                              "echo GROUND_PULL", "openq4_testInput 160 attack", "wait 120",
                              "echo GROUND_PULL_END"]
+                commands += ["loadGame player_disarm_contest", f"echo GOGGLES_DISARM_{hit[1]}",
+                             "use_lightamp_goggles"]
+                commands += ["testMission call advanceDisarmRandom1"] * int(offset)
+                commands += ["testMission call reportDisarmOptics", f"wait {wait}",
+                             "testMission call reportDisarmOptics", "wait 2", "echo END_GOGGLES_DISARM"]
                 temp = cfg.with_suffix(".next")
                 temp.write_text("\n".join(commands) + "\n", encoding="ascii")
                 temp.replace(cfg)
@@ -1264,6 +1269,11 @@ void preparePlayerDisarm() {
     $player1.setHealth(''' + ("10" if args.player_lock_disarm == "hand" else "20") + ''');
     $lock_target.setKey("saber_offense", "3");
 }
+void reportDisarmOptics() {
+    sys.println("DISARM_OPTICS goggles=" + $player1.getIntKey("goggles_active") +
+        " flight=" + $player1.getIntKey("saber_inflight") + " active=" + $player1.getIntKey("saber_active") +
+        " force=" + $player1.getIntKey("force_energy"));
+}
 void enableLockPush() {
     $player1.setKey("force_push_level", "3");
     ''' + ( '$lock_target.setKey("force_push_level", "3");' if args.player_lock_throw == "strong-guard" else "") + '''
@@ -2305,6 +2315,13 @@ void killShadow() {
         outcome = re.search(r"^SABER_LOCK_FINISH .*loser=player1 outcome=disarm applied=1 hp=20 ", log, re.M)
         if not outcome:
             raise RuntimeError("No disarm of the low-health player")
+        replay = re.search(r"^GOGGLES_DISARM_(\d+) (.*?)^END_GOGGLES_DISARM ", log, re.M | re.S)
+        assert replay, "Missing goggles replay of the saved contest"
+        blocked = re.findall(r"^SABER_LOCK_FINISH t=(\d+) victor=lock_target loser=player1 outcome=disarm applied=0 hp=20 ", replay[2], re.M)
+        assert blocked == [replay[1]], (blocked, replay[1])
+        energy = re.findall(r"^DISARM_OPTICS goggles=1 flight=0 active=1 force=(\d+)$", replay[2], re.M)
+        assert len(energy) == 2 and energy[0] == energy[1], energy
+        print(f"At {replay[1]} ms goggles prevented the same lock disarm and preserved {energy[0]} Force")
         contests = log.split("PLAYER_DISARM_TRIAL_END")
         if not any("outcome=disarm applied=1 hp=20" in part and "JKX_PLAYER_SABER_CATCH" in part for part in contests):
             raise RuntimeError("No catch in an immediate pickup trial")
