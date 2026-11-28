@@ -12,6 +12,20 @@
 static idCVar saberStyle( "saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 						  "JK2 saber stance: 1 fast, 2 medium, 3 strong", 1, 3 );
 
+static idCVar g_saberAutoBlocking( "g_saberAutoBlocking", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_CHEAT,
+								   "Automatically block incoming saber attacks and blaster bolts" );
+
+void jkxWeaponSaber::ReadBlockInput( idPlayer &player ) {
+	if ( ( player.usercmd.flags & UCF_SABER_BLOCK ) && !g_saberAutoBlocking.GetBool( ) ) {
+		player.spawnArgs.SetInt( "saberBlockingTime", gameLocal.time + 100 );
+		player.usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	}
+}
+
+static bool PlayerBlocking( const idPlayer &player ) {
+	return g_saberAutoBlocking.GetBool( ) || player.spawnArgs.GetInt( "saberBlockingTime" ) > gameLocal.time;
+}
+
 static idCVar saberColor( "saberColor", "default", CVAR_GAME | CVAR_ARCHIVE,
 						  "JK2 blade color: default, blue, green, red, orange, yellow, purple" );
 
@@ -184,10 +198,10 @@ bool jkxWeaponSaber::InterceptsMelee( const idVec3 &start, const idVec3 &contact
 }
 
 bool jkxWeaponSaber::GuardBolt( ) {
-	if ( flight != FLIGHT_HELD || owner == NULL || !owner->spawnArgs.GetBool( "saber_active", "1" ) ||
-		 !handMountReady || !IsReady( ) || IsHidden( ) || wfl.disabled || wsfl.lowerWeapon ||
-		 CurrentBladeLength( ) < 0.5f || saberMoves.Blocking( ) != jkx::BLK_WIDE || saberMoves.Committed( ) ||
-		 swing.IsActive( ) ) {
+	if ( flight != FLIGHT_HELD || owner == NULL || !PlayerBlocking( *owner ) ||
+		 !owner->spawnArgs.GetBool( "saber_active", "1" ) || !handMountReady || !IsReady( ) || IsHidden( ) ||
+		 wfl.disabled || wsfl.lowerWeapon || CurrentBladeLength( ) < 0.5f || saberMoves.Blocking( ) != jkx::BLK_WIDE ||
+		 saberMoves.Committed( ) || swing.IsActive( ) ) {
 		return false;
 	}
 	StartSound( "snd_block", SND_CHANNEL_WEAPON, 0, false, NULL );
@@ -206,11 +220,11 @@ bool jkxWeaponSaber::DeflectBolt( idPlayer &player, const trace_t &impact, const
 }
 
 bool jkxWeaponSaber::CanGuardHeldBlade( ) const {
-	return owner != NULL && !owner->noclip && !owner->IsInVehicle( ) && owner->GetPrivateCameraView( ) == NULL &&
-		   gameLocal.GetCamera( ) == NULL && !gameLocal.inCinematic && !owner->GuiActive( ) && owner->CanFire( ) &&
-		   owner->spawnArgs.GetInt( "saber_defense" ) > 0 && !owner->spawnArgs.GetBool( "script_player_locked" ) &&
-		   !owner->spawnArgs.GetBool( "script_unarmed" ) && !wfl.disabled && !wsfl.lowerWeapon &&
-		   flight == FLIGHT_HELD && !IsHidden( );
+	return owner != NULL && PlayerBlocking( *owner ) && !owner->noclip && !owner->IsInVehicle( ) &&
+		   owner->GetPrivateCameraView( ) == NULL && gameLocal.GetCamera( ) == NULL && !gameLocal.inCinematic &&
+		   !owner->GuiActive( ) && owner->CanFire( ) && owner->spawnArgs.GetInt( "saber_defense" ) > 0 &&
+		   !owner->spawnArgs.GetBool( "script_player_locked" ) && !owner->spawnArgs.GetBool( "script_unarmed" ) &&
+		   !wfl.disabled && !wsfl.lowerWeapon && flight == FLIGHT_HELD && !IsHidden( );
 }
 
 bool jkxWeaponSaber::PlayBladeReaction( jkx::saberMoveName_t move ) {

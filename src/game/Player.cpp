@@ -12467,6 +12467,9 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
+	if ( IsJK2ForceWorld( ) ) {
+		jkxWeaponSaber::ReadBlockInput( *this );
+	}
 
 	UpdateObjectiveNotice( *this );
 	HandleObjectiveInput();
@@ -12862,6 +12865,7 @@ static struct {
 	int			startTime;
 	int			endTime;
 	int			buttons;
+	bool		saberBlock;
 	signed char	forwardmove;
 	signed char	rightmove;
 	signed char	upmove;
@@ -12892,7 +12896,7 @@ static void ResetOpenQ4TestInput( void ) {
 ==================
 Cmd_OpenQ4TestInput_f
 
-openq4_testInput <msec> [attack] [use] [zoom] [run] [scores] [crouch] [jump]
+openq4_testInput <msec> [attack] [block] [use] [zoom] [run] [scores] [crouch] [jump]
 	[forward|back|right|left <0-127>] [aim|aimEye|aimShot <entity>] [joint <joint>] [yaw|pitch <degrees a second>]
 	[impulse <n>]
 
@@ -12904,7 +12908,7 @@ openq4_testInput 0 releases everything.
 */
 void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 	if ( gameLocal.GetLocalPlayer() == NULL || !gameLocal.CheatsOk( false ) || args.Argc() < 2 ) {
-		gameLocal.Printf( "usage: openq4_testInput <msec> [attack] [use] [zoom] [run] [scores] [crouch] [jump] "
+		gameLocal.Printf( "usage: openq4_testInput <msec> [attack] [block] [use] [zoom] [run] [scores] [crouch] [jump] "
 						  "[forward|back|right|left <0-127>] [aim|aimEye|aimShot <entity>] [joint <joint>] [yaw|pitch "
 						  "<deg/s>] [impulse <n>]\n" );
 		return;
@@ -12913,6 +12917,7 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 	openq4TestInput.startTime = gameLocal.time;
 	openq4TestInput.endTime = gameLocal.time + atoi( args.Argv( 1 ) );
 	openq4TestInput.buttons = 0;
+	openq4TestInput.saberBlock	= false;
 	openq4TestInput.forwardmove = 0;
 	openq4TestInput.rightmove = 0;
 	openq4TestInput.upmove = 0;
@@ -12932,6 +12937,8 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 		const signed char amount = (signed char)idMath::ClampInt( 0, 127, atoi( value ) );
 		if ( !idStr::Icmp( arg, "attack" ) ) {
 			openq4TestInput.buttons |= BUTTON_ATTACK;
+		} else if ( !idStr::Icmp( arg, "block" ) ) {
+			openq4TestInput.saberBlock = true;
 		} else if ( !idStr::Icmp( arg, "use" ) ) {
 			openq4TestInput.buttons |= BUTTON_USE;
 		} else if ( !idStr::Icmp( arg, "force" ) ) {
@@ -13038,6 +13045,9 @@ void idPlayer::ApplyTestInput( void ) {
 	}
 
 	usercmd.buttons |= openq4TestInput.buttons;
+	if ( openq4TestInput.saberBlock ) {
+		usercmd.flags |= UCF_SABER_BLOCK;
+	}
 	if ( openq4TestInput.forwardmove ) {
 		usercmd.forwardmove = openq4TestInput.forwardmove;
 	}
