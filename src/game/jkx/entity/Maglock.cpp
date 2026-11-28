@@ -98,5 +98,8 @@ void jkxMaglock::Killed( idEntity *inflictor, idEntity *attacker, int damage, co
 	StartSound( "snd_break", SND_CHANNEL_ANY, 0, false, NULL );
 	Hide( );
 	PostEventMS( &EV_Remove, 0 );
-	ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), attacker );
+	const char *name = spawnArgs.GetString( "source_target" );
+	if ( name[ 0 ] != '\0' ) {
+		ActivateNamedTargets( name, GetName( ), attacker );
+	}
 }
