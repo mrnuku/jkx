@@ -2258,12 +2258,13 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		if ( reactions[ i ].attacker >= 0 ) {
 			continue;
 		}
-		if ( !CanKnockAwayCut( swing.move, swing.power, guard.move, guard.style, defense ) ||
-			 gameLocal.random.RandomInt( guard.style + 1 ) == 0 ) {
-			if ( swing.move < LS_A_TL2BR || swing.move > LS_A_T2B || swing.power >= 3 ||
-				 !( guard.move == LS_READY || ( guard.move >= LS_PARRY_UP && guard.move <= LS_PARRY_LL ) ) ) {
-				continue;
-			}
+		const int power = ClashPower( swing.power, swing.specialAttack, MasterSaberDefender( *defender ) );
+		if ( !CanDeflectCut( swing.move, power, swing.specialAttack, guard.move ) ) {
+			continue;
+		}
+		if ( !KnockAwayParry( guard.style, guard.posePower, defense, []( int count ) {
+				 return jk2::RandomInteger( gameLocal.random, count );
+			 } ) ) {
 			idVec3		direction;
 			const float dot = DeflectionDot( swing, guard, passes[ i ].guard, direction );
 			if ( dot <= -0.25f || dot >= 0.25f ) {
@@ -2280,8 +2281,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				continue;
 			}
 			bool		follow;
-			if ( !WeakGuardBreak( dot, swing.power, defense, attacker->spawnArgs.GetInt( "saber_offense", "1" ), follow,
-								  []( int count ) {
+			if ( !WeakGuardBreak( dot, swing.posePower, defense, attacker->spawnArgs.GetInt( "saber_offense", "1" ),
+								  follow, []( int count ) {
 									  return GuardSkillDraw( jk2::RandomInteger( gameLocal.random, 32768 ), count );
 								  } ) ) {
 				reaction.attackerRecoil = swing.controller->Bounce( );

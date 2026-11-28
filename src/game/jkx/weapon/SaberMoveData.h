@@ -175,13 +175,6 @@ struct saberMoveData_t {
 
 extern const saberMoveData_t saberMoveData[ LS_MOVE_MAX ];
 
-// WP_SaberApplyDamage: ordinary parries have power one and the ready pose has power zero.
-// A weak cut against either may be knocked away on a successful defense-rank roll.
-inline bool CanKnockAwayCut( saberMoveName_t cut, int power, saberMoveName_t guard, int style, int defense ) {
-	return cut >= LS_A_TL2BR && cut <= LS_A_T2B && power < 3 && style != 5 && defense > 2 &&
-		   ( guard == LS_READY || ( guard >= LS_PARRY_UP && guard <= LS_PARRY_LL ) );
-}
-
 // PM_SaberBounceForAttack shares the bottom-right recoil for cuts starting below.
 inline saberMoveName_t BounceForAttack( saberQuadrant_t start ) {
 	if ( start == SABER_B ) {
@@ -225,7 +218,7 @@ inline int GuardSkillDraw( int sample, int bound ) {
 template<class Draw>
 inline bool WeakGuardBreak( float dot, int power, int defense, int offense, bool &follow, Draw draw ) {
 	follow = false;
-	if ( dot <= -0.25f || dot >= 0.25f || power >= 3 ) {
+	if ( dot <= -0.25f || dot >= 0.25f ) {
 		return false;
 	}
 	// Retail consumes the draw even for a nonpositive upper bound. Such a
@@ -255,6 +248,15 @@ inline bool DefendingAtClash( saberMoveName_t move ) {
 
 inline bool AttackAgainstGuard( saberMoveName_t cut, int power, bool special, saberMoveName_t guard ) {
 	return DefendingAtClash( guard ) && AttackingAtClash( cut, power, special );
+}
+
+// WP_SaberDamageTrace resolves knockaway and deflection for the same attack against a defending blade.
+inline bool CanDeflectCut( saberMoveName_t cut, int power, bool special, saberMoveName_t guard ) {
+	return power < 3 && AttackAgainstGuard( cut, power, special, guard );
+}
+
+template<class Draw> inline bool KnockAwayParry( int style, int posePower, int defense, Draw draw ) {
+	return style != 5 && ( posePower > 2 || ( defense > 2 && draw( style + 1 ) != 0 ) );
 }
 
 template<class Draw> inline saberMoveName_t BrokenParryForGuard( saberMoveName_t move, Draw draw ) {

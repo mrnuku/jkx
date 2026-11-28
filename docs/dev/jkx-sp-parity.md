@@ -3483,3 +3483,9 @@ PM_SaberBounceForAttack maps Q_B and Q_BR to LS_B1_BR. The shared JKX controller
 ### Rank-one player melee parry
 
 Outcast assigns 300 ms of weapon time to a player with rank-one saber defense on an ordinary melee parry. In the staged Pit test a Reborn intercepted the player's blade at 8368 ms. The lower parry clip ended at 8418 ms. Both channels still displayed its final frame at 8656 ms with the parry move active. The controller returned to ready at 8672 ms, the first simulation tick after the 8668 ms deadline. This check covers melee contact with the equipped blade.
+
+### Deflection and knockaway of special attacks
+
+Outcast SP tests the attacking move or special torso pose before resolving deflection. It reduces a power-three special to power two against Luke, Tavion, or Desann. JKX used that exception for lock eligibility but subsequently restricted deflection and knockaway to the seven basic cuts. The shared contact resolver now uses the same attack classification and effective power here. The weak guard-break skill roll still uses the attacker's original animation power.
+
+The native saber fixture covers a lunge, a flip slash against a master and an ordinary defender, an ineligible transition, and the knockaway skill draw. In the staged Pit bridge encounter Luke knocked away two ordinary Reborn cuts. At 6400 ms both models bound the reaction and Reborn lost his hilt. He caught it at 6608 ms and attacked again. All seven early cut replacements had blade-contact events. Special-attack eligibility is fixture-verified; neither runtime knockaway was a special.
