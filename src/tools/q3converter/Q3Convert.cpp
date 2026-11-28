@@ -12008,6 +12008,98 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 	return true;
 }
 
+// Outcast enables the two wrist caps on opposite halves of the model in G_Dismember.
+// Keep the normal MD5 untouched. Both alternate meshes use the original joint order.
+static bool ExportWristMeshes( assetSet_t &assets, const glmView_t &mesh, const glaView_t &skeleton, const char *stem,
+							   const idList<const char *> &materials, uint64_t held, bool actorFill,
+							   idList<idStr> &owned ) {
+	int					 hand	   = -1;
+	int					 caps[ 2 ] = { -1, -1 };
+	idList<glmSurface_t> surfaces;
+	surfaces.SetNum( mesh.SurfaceCount( ) );
+	for ( int i = 0; i < surfaces.Num( ); ++i ) {
+		glmSurface_t &surface = surfaces[ i ];
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( !idStr::Icmp( surface.name, "r_hand" ) ) {
+			hand = i;
+		} else if ( !idStr::Icmp( surface.name, "r_hand_cap_r_arm_off" ) ) {
+			caps[ 0 ] = i;
+		} else if ( !idStr::Icmp( surface.name, "r_arm_cap_r_hand_off" ) ) {
+			caps[ 1 ] = i;
+		}
+	}
+	if ( hand < 0 || !materials[ hand ] || caps[ 0 ] < 0 || caps[ 1 ] < 0 ) {
+		common->Printf( "jkxQ3Convert: %s has no complete right wrist separation\n", stem );
+		return true;
+	}
+	uint64_t		work	  = bspSettings_t( ).maximumReferences;
+	uint64_t		output	  = 512u * 1024u * 1024u;
+	uint64_t		imageWork = output;
+	idStr			capMaterials[ 2 ];
+	shaderLibrary_t library;
+	if ( !library.Open( assets ) || library.Diagnostic( ).references > work ) {
+		return false;
+	}
+	work -= library.Diagnostic( ).references;
+	const shaderView_t			implicit;
+	const idList<unsigned char> bytes;
+	for ( int side = 0; side < 2; ++side ) {
+		const glmSurface_t &cap = surfaces[ caps[ side ] ];
+		if ( side && !idStr::Icmp( cap.shader, surfaces[ caps[ 0 ] ].shader ) ) {
+			capMaterials[ side ] = capMaterials[ 0 ];
+		} else {
+			char normalized[ 512 ];
+			if ( !archiveView_t::Normalize( cap.shader, normalized ) ) {
+				return false;
+			}
+			const idStr materialStem = va( "%s_skin_%d", stem, caps[ side ] );
+			if ( fileSystem->ReadFile( outputNamespace.Assets( "materials" ) + materialStem + ".mtr", NULL ) > 0 ) {
+				capMaterials[ side ] = outputNamespace.Assets( "textures" ) + materialStem + "/material";
+			} else {
+				const libraryDefinition_t *shader = library.Definition( library.FindModelShader( normalized ) );
+				const libraryFile_t		  *source = shader ? library.File( shader->file ) : NULL;
+				const uint64_t extra = library.MemoryBytes( ) -
+									   ( source ? source->view.MemoryBytes( ) + source->bytes.NumAllocated( ) : 0 );
+				if ( !ExportMaterial( assets, source ? source->view : implicit, source ? source->bytes : bytes,
+									  shader ? shader->shader : -1, held + extra, materialStem, capMaterials[ side ],
+									  owned, work, output, imageWork, shader ? NULL : normalized, NULL, actorFill ) ) {
+					return false;
+				}
+			}
+		}
+		idList<const char *> selected;
+		selected.SetNum( materials.Num( ) );
+		for ( int i = 0; i < surfaces.Num( ); ++i ) {
+			int ancestor = i;
+			int depth	 = 0;
+			while ( ancestor >= 0 && ancestor != hand ) {
+				if ( ancestor >= surfaces.Num( ) || ++depth > surfaces.Num( ) ) {
+					return false;
+				}
+				ancestor = surfaces[ ancestor ].parent;
+			}
+			selected[ i ] = ( ancestor == hand ) == ( side == 0 ) ? materials[ i ] : NULL;
+		}
+		selected[ caps[ side ] ] = capMaterials[ side ].c_str( );
+		const idStr path	= outputNamespace.Assets( "models" ) + stem + ( side ? "_wrist.md5mesh" : "_hand.md5mesh" );
+		const idStr pending = path + ".pending";
+		bool		wrote	= false;
+		{
+			idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+			wrote = static_cast<idFile *>( file ) &&
+					WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), selected.Ptr( ), true ) && file->Sync( );
+		}
+		if ( !wrote || !fileSystem->PromoteFile( pending, path ) ) {
+			fileSystem->RemoveFileChecked( pending );
+			return false;
+		}
+		owned.Append( path );
+	}
+	return true;
+}
+
 static void InspectSkeletalTags( const glmView_t &mesh, const glaView_t &skeleton ) {
 	int rigidTags		= 0;
 	int unsupportedTags = 0;
@@ -12165,6 +12257,32 @@ static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skele
 		}
 	}
 	sight += "}\n";
+	sight += va( "entityDef hitMarkers/%s\n{\n", meshPath.c_str( ) );
+	static const char *const names[] = { "*l_hand",		"*r_hand",		"*l_leg_foot",
+										 "*r_leg_foot", "*hips_l_knee", "*hips_r_knee" };
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		for ( const char *name : names ) {
+			if ( idStr::Icmp( name, surface.name ) != 0 ) {
+				continue;
+			}
+			ravenTagInfluence_t parts[ 4 ];
+			const int			count = ReadRavenTagOrigin( mesh, skeleton, i, parts );
+			if ( count == 0 ) {
+				common->Warning( "Invalid hit marker %s on %s", name, stem );
+				return false;
+			}
+			sight += va( "\"%s\" \"%d\"\n", name, count );
+			for ( int j = 0; j < count; ++j ) {
+				sight += va( "\"%s_joint%d\" \"%s\"\n\"%s_offset%d\" \"%s\"\n\"%s_weight%d\" \"%.9g\"\n", name, j,
+							 parts[ j ].joint, name, j, parts[ j ].offset.ToString( 8 ), name, j, parts[ j ].weight );
+			}
+		}
+	}
+	sight += "}\n";
 	const idStr sightPath = va( "def/jk2_sight_%s.def", stem );
 	return PublishGeneratedFile( sightPath, sight.c_str( ), sight.Length( ) );
 }
@@ -12249,7 +12367,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
 							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
 							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false, bool libraryOnly = false,
-							bool refreshMesh = false ) {
+							bool refreshMesh = false, bool markersOnly = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "jkxQ3Convert: invalid skeletal output stem" );
 		return;
@@ -12293,6 +12411,12 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							 skeletonReference.name );
 			return;
 		}
+	}
+	if ( markersOnly ) {
+		if ( ExportSightAttachment( mesh, skeleton, stem ) ) {
+			common->Printf( "jkxQ3Convert: exported skeletal markers for %s\n", stem );
+		}
+		return;
 	}
 	if ( attachment != NULL ) {
 		for ( int i = 0; i < attachmentCount; ++i ) {
@@ -12391,6 +12515,9 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 			}
 			written = written && file->Sync( );
 		}
+	}
+	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) ) {
+		written = ExportWristMeshes( assets, mesh, skeleton, stem, materials, held, actorFill, owned );
 	}
 	if ( written && actorLibrary && refreshMesh ) {
 		written = ExportSightAttachment( mesh, skeleton, stem );
@@ -19263,7 +19390,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	if ( meshOnly ) {
 		ExportSkeletal( base, model.c_str( ), skeleton, stem.c_str( ), NULL, NULL, skin.c_str( ), 0.0f, false, &owned,
 						NULL, NULL, NULL, 1, false, NULL, true, false, true );
-		if ( owned.Num( ) == 1 ) {
+		if ( owned.FindIndex( meshStem + ".md5mesh" ) >= 0 ) {
 			common->Printf( "jkxQ3Convert: refreshed %s mesh\n", actor );
 		}
 		return;
@@ -19341,6 +19468,28 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		chanceScale = 0;
 	}
 	definition += va( "\"force_attack_chance_scale\" \"%d\"\n", chanceScale );
+	// NPC_ParseParms leaves modelScale zero until it reads a non-default scale.
+	idVec3 lockScale = vec3_origin;
+	for ( int key = 0; key < npc.GetNumKeyVals( ); ++key ) {
+		const idKeyValue *field	  = npc.GetKeyVal( key );
+		const idStr		 &name	  = field->GetKey( );
+		const bool		  uniform = !name.Icmp( "scale" );
+		const int axis = !name.Icmp( "scaleX" ) ? 0 : !name.Icmp( "scaleY" ) ? 1 : !name.Icmp( "scaleZ" ) ? 2 : -1;
+		if ( !uniform && axis < 0 ) {
+			continue;
+		}
+		const int percent = npc.GetInt( name );
+		if ( percent >= 0 && percent != 100 ) {
+			if ( uniform ) {
+				lockScale.Set( percent * 0.01f, percent * 0.01f, percent * 0.01f );
+			} else {
+				lockScale[ axis ] = percent * 0.01f;
+			}
+		}
+	}
+	if ( lockScale.LengthSqr( ) > 0.0f ) {
+		definition += va( "\"saberLockDistanceOffset\" \"%.8g\"\n", 8.0f * ( lockScale.Length( ) - 1.0f ) );
+	}
 	const int	width	   = npc.GetInt( "width", "16" );
 	const int	height	   = npc.GetInt( "height", "64" );
 	const char *navigation = width > 16 || height > 80 ? "aas48" : "aas32";
@@ -19571,9 +19720,10 @@ static void ExportJK2SaberStyles( const char *base, bool refresh = false ) {
 	}
 	definition += "}\n"
 				  "entityDef damage_saber_1\n{\n"
-				  "\"damage\" \"40\"\n\"noArmor\" \"1\"\n\"push\" \"0\"\n\"noDifficultyScale\" \"1\"\n}\n"
+				  "\"damage\" \"40\"\n\"noDynamicProtection\" \"1\"\n\"push\" \"0\"\n\"noDifficultyScale\" \"1\"\n}\n"
 				  "entityDef damage_saber_2\n{\n\"inherit\" \"damage_saber_1\"\n\"damage\" \"60\"\n}\n"
-				  "entityDef damage_saber_3\n{\n\"inherit\" \"damage_saber_1\"\n\"damage\" \"100\"\n}\n";
+				  "entityDef damage_saber_3\n{\n\"inherit\" \"damage_saber_1\"\n\"damage\" \"100\"\n}\n"
+				  "entityDef damage_saber_contact\n{\n\"inherit\" \"damage_saber_1\"\n\"saberNoKill\" \"1\"\n}\n";
 	if ( PublishGeneratedFile( descriptor, definition, definition.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported fourteen authored JK2 medium and strong directional saber clips\n" );
 		return;
@@ -21481,6 +21631,17 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2SaberStyles( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "jk2-kyle-presentation" ) &&
+		 !idStr::Icmp( args.Argv( 3 ), "--mesh-only" ) ) {
+		idList<idStr> owned;
+		ExportSkeletal( args.Argv( 2 ), "models/players/kyle/model.glm", "models/players/_humanoid/_humanoid.gla",
+						"kyle_gameplay", NULL, NULL, "models/players/kyle/model_default.skin", 0.0f, false, &owned,
+						NULL, NULL, NULL, 1, false, NULL, true, false, true );
+		if ( owned.FindIndex( "models/jk2/kyle_gameplay.md5mesh" ) >= 0 ) {
+			common->Printf( "jkxQ3Convert: refreshed kyle_gameplay mesh\n" );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-kyle-presentation" ) == 0 ) {
 		ExportJK2KylePresentation( args.Argv( 2 ) );
 		return;
@@ -21793,6 +21954,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ProcAreaInfo( args );
 		return;
 	}
+	if ( args.Argc( ) == 6 && idStr::Icmp( args.Argv( 1 ), "skeletal-markers" ) == 0 ) {
+		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ), NULL, NULL, NULL, 0.0f, false,
+						NULL, NULL, NULL, NULL, 1, false, NULL, false, false, false, true );
+		return;
+	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "skeletal-tags" ) == 0 ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), NULL );
 		return;
@@ -22045,7 +22211,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-player-thermal <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-turret-effects <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-kyle-presentation <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-kyle-presentation <retail base directory> [--mesh-only]\n" );
 		common->Printf( "jkxQ3Convert jk2-player-saber <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-<duelist> <retail base directory> [--definition-only|--mesh-only]\n"
 						"  duelists: luke, tavion, desann, reborn, rebornacrobat, rebornforceuser, rebornfencer, "
@@ -22109,6 +22275,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 						"<first frame> <count> <fps>\n" );
 		common->Printf( "jkxQ3Convert skeletal-skin <retail base directory> <GLM member> <GLA member|*default> <skin "
 						"member|-> <output stem> [actor-fill]\n" );
+		common->Printf(
+			"jkxQ3Convert skeletal-markers <retail base directory> <GLM member> <GLA member> <actor stem>\n" );
 		common->Printf( "jkxQ3Convert skeletal-tags <retail base directory> <GLM member> <GLA member|*default>\n" );
 		common->Printf(
 			"jkxQ3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member|*default> <output stem>\n" );

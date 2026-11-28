@@ -8,6 +8,31 @@ import shutil
 from stage_jkx_runtime import stage
 
 
+def wrist_assets(source, actor):
+    models = Path("models/jk2")
+    parts = {models / f"{actor}_{part}.md5mesh" for part in ("hand", "wrist")}
+    if not any((source / path).exists() for path in parts):
+        return set()
+    shaders = set()
+    groups = {}
+    for path in parts:
+        mesh = (source / path).read_text()
+        groups[path.stem] = set(re.findall(r'^name "([^"]+)"', mesh, re.M))
+        shaders.update(re.findall(r'^name "(?:r_hand_cap_r_arm_off|r_arm_cap_r_hand_off)"\nshader "textures/jk2/(\w+)/material"', mesh, re.M))
+    intact = set(re.findall(r'^name "([^"]+)"', (source / models / (actor + ".md5mesh")).read_text(), re.M))
+    hand = groups[actor + "_hand"]
+    wrist = groups[actor + "_wrist"]
+    if ("r_hand" not in hand or "r_hand_cap_r_arm_off" not in hand or "r_arm_cap_r_hand_off" not in wrist
+            or hand & wrist or (hand | wrist) - {"r_hand_cap_r_arm_off", "r_arm_cap_r_hand_off"} != intact):
+        raise ValueError(f"Invalid wrist separation for {actor}")
+    assets = parts.copy()
+    for shader in shaders:
+        assets.add(Path("materials/jk2", shader + ".mtr"))
+        textures = source / "textures/jk2" / shader
+        assets.update(path.relative_to(source) for path in textures.rglob("*") if path.is_file())
+    return assets
+
+
 def publish(root, actor):
     scratch = root / ".tmp/jkx/converter-scratch"
     source = scratch / "jkx"
@@ -16,6 +41,7 @@ def publish(root, actor):
     models = Path("models/jk2")
     binding = models / (actor + ".q3anims")
     files = {definition, binding, Path("def", f"jk2_sight_{actor}.def"), models / (actor + ".md5mesh")}
+    files.update(wrist_assets(source, actor))
     files.update(models / f"{actor}_{clip}.md5anim" for clip in ("idle", "walk", "run", "pain", "death"))
     library = Path((source / binding).read_text().strip().strip('"'))
     if library.parent.parent != models / "anims" or library.name != "clips":
@@ -78,18 +104,20 @@ def stage_jedi_voices(root, retail, q4, refresh=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("actors", choices=("luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser", "shadowtrooper", "shadowtrooper2"), nargs="+")
+    parser.add_argument("actors", choices=("kyle_gameplay", "luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser", "shadowtrooper", "shadowtrooper2"), nargs="+")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh-meshes", action="store_true", help="rebuild actor meshes with their existing skin materials")
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
     mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
     mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann and Reborn voice bundle in place")
-    mode.add_argument("--blade-audio-only", action="store_true", help="stage the retail enemy saber switch sounds")
+    mode.add_argument("--blade-audio-only", action="store_true", help="stage the retail Jedi blade and loose-hilt sounds")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
     parser.add_argument("--retail", type=Path, help="Outcast GameData/base")
     parser.add_argument("--q4", type=Path, help="Quake 4 installation")
     parser.add_argument("--build-navigation", action="store_true", help="build Pit navigation for the larger Desann hull")
     args = parser.parse_args()
+    if "kyle_gameplay" in args.actors and not args.refresh_meshes:
+        parser.error("Use --refresh-meshes for the player rig")
     root = Path(__file__).resolve().parents[2]
     if args.export or args.blade_audio_only:
         from convert_kejim_campaign import export_jedi_blade_sounds, native_run
@@ -98,6 +126,7 @@ if __name__ == "__main__":
         def run(label, commands):
             if not args.q4:
                 parser.error("Converting Jedi saber sounds requires --q4")
+            (scratch / f"{label}-process.log").unlink(missing_ok=True)
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
                        root / ".tmp/jkx/runtime-cache", label, commands, 120)
         samples = export_jedi_blade_sounds(run, scratch / "jkx", args.retail)
@@ -132,7 +161,8 @@ if __name__ == "__main__":
                     commands.extend(("+jkxQ3Convert", "sound", str(args.retail.resolve(strict=True)),
                                      f"sound/chars/shadowtrooper/{cue}.wav", f"shadow_{cue}"))
         for actor in args.actors:
-            commands.extend(("+jkxQ3Convert", "jk2-" + actor, str(args.retail.resolve(strict=True))))
+            operation = "jk2-kyle-presentation" if actor == "kyle_gameplay" else "jk2-" + actor
+            commands.extend(("+jkxQ3Convert", operation, str(args.retail.resolve(strict=True))))
             if args.refresh_definitions:
                 commands.append("--definition-only")
             elif args.refresh_meshes:
@@ -160,6 +190,8 @@ if __name__ == "__main__":
 
             mesh = Path("jkx/models/jk2", actor + ".md5mesh")
             atomic_copy_if_changed(scratch / mesh, runtime / mesh)
+            for path in sorted(wrist_assets(scratch / "jkx", actor)):
+                atomic_copy_if_changed(scratch / "jkx" / path, runtime / "jkx" / path)
             sight = Path("jkx/def", f"jk2_sight_{actor}.def")
             atomic_copy_if_changed(scratch / sight, runtime / sight)
         elif args.refresh_definitions:
