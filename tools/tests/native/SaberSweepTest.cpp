@@ -116,6 +116,11 @@ static bool CheckBodyIntervals( ) {
 }
 
 static bool CheckGuardLock( ) {
+	if ( jkx::ClashPower( 3, true, true ) != 2 || jkx::ClashPower( 3, false, true ) != 3 ||
+		 jkx::ClashPower( 3, true, false ) != 3 || jkx::ClashPower( 0, true, true ) != 0 ||
+		 jkx::ClashPower( 4, true, true ) != 4 ) {
+		return false;
+	}
 	int		   draws  = 0;
 	const bool locked = jkx::GuardLockEligible( jkx::LS_PARRY_UP, 2, 3, true, false, [ & ]( int bound ) {
 		++draws;

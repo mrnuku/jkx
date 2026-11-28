@@ -1893,9 +1893,7 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 											  : 1 + jk2::RandomInteger( gameLocal.random, 3 ) )
 									 : 0;
 			if ( won ) {
-				const char *type = loser.spawnArgs.GetString( "npc_class", loser.GetEntityDefName( ) );
-				const bool	master =
-					!idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) || !idStr::Icmp( type, "tavion" );
+				const bool master = MasterSaberDefender( loser );
 				finisher =
 					LockFinisher( winner ? lockPose : peer->lockPose, victor.spawnArgs.GetInt( "saber_offense" ),
 								  strength, loser.IsType( idPlayer::Type ), master, loser.health, []( int bound ) {
@@ -2147,23 +2145,31 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		if ( !attacker || !defender || a.controller->Paired( ) || b.controller->Paired( ) ) {
 			continue;
 		}
+		const int powerA   = ClashPower( a.power, a.specialAttack, MasterSaberDefender( *defender ) );
 		const int offenseA = attacker->spawnArgs.GetInt( "saber_offense", "1" );
 		const int offenseB = defender->spawnArgs.GetInt( "saber_offense", "1" );
 		bool	  eligible = false;
 		if ( attackA && attackB ) {
-			eligible = a.power == b.power || ( a.power > 2 && b.power > 2 ) ||
-					   ( a.power < 3 && b.power < 3 && offenseB > 2 && jk2::RandomInteger( gameLocal.random, 3 ) ) ||
-					   ( a.power < 2 && b.power < 3 && offenseB > 1 && jk2::RandomInteger( gameLocal.random, 2 ) ) ||
-					   ( b.power < 3 && a.power < 3 && offenseA > 2 && !jk2::RandomInteger( gameLocal.random, 2 ) ) ||
-					   ( b.power < 2 && a.power < 3 && offenseA > 1 && !jk2::RandomInteger( gameLocal.random, 2 ) );
+			eligible = powerA == b.power || ( powerA > 2 && b.power > 2 ) ||
+					   ( powerA < 3 && b.power < 3 && offenseB > 2 && jk2::RandomInteger( gameLocal.random, 3 ) ) ||
+					   ( powerA < 2 && b.power < 3 && offenseB > 1 && jk2::RandomInteger( gameLocal.random, 2 ) ) ||
+					   ( b.power < 3 && powerA < 3 && offenseA > 2 && !jk2::RandomInteger( gameLocal.random, 2 ) ) ||
+					   ( b.power < 2 && powerA < 3 && offenseA > 1 && !jk2::RandomInteger( gameLocal.random, 2 ) );
 		} else {
-			const heldBlade_t &swing   = attackA ? a : b;
+
 			const heldBlade_t &guard   = attackA ? b : a;
 			const int		   defense = guard.actor.GetEntity( )->spawnArgs.GetInt( "saber_defense", "0" );
 			const bool		   activeDefense = guard.actor.GetEntity( )->IsType( jkxJedi::Type ) || guard.canGuard;
-			eligible = GuardLockEligible( guard.move, swing.power, defense, attackA, activeDefense, []( int bound ) {
-				return jk2::RandomInteger( gameLocal.random, bound );
-			} );
+			eligible = GuardLockEligible( guard.move, attackA ? powerA : b.power, defense, attackA, activeDefense,
+										  []( int bound ) {
+											  return jk2::RandomInteger( gameLocal.random, bound );
+										  } );
+		}
+		if ( d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf(
+				"SABER_LOCK_CHANCE t=%d trace=%s other=%s attack=%d,%d power=%d,%d effective=%d eligible=%d\n",
+				gameLocal.time, attacker->GetName( ), defender->GetName( ), int( attackA ), int( attackB ), a.power,
+				b.power, powerA, int( eligible ) );
 		}
 		if ( !eligible ) {
 			continue;

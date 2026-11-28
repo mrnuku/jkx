@@ -19,6 +19,11 @@ enum saberLockResult_t {
 	LOCK_STALEMATE
 };
 
+// WP_SaberDamageTrace lowers only the tracing special against a master.
+inline int ClashPower( int power, bool special, bool master ) {
+	return power == 3 && special && master ? 2 : power;
+}
+
 // WP_SaberDamageTrace gates active defense only when the swing traced into the guard.
 template<class Draw>
 inline bool GuardLockEligible( saberMoveName_t guard, int power, int defense, bool swingTraced, bool activeDefense,
