@@ -217,14 +217,20 @@ def check_maglock_face(root, profile, q4, native_run):
     override = game / "maps/jk2/pit.script"
     commands = ["devmap jk2/pit", "wait 90", "remove tavion", "give all",
                 "testWeaponScope weapon_saber", "wait 90", "saveGame maglock_face_initial"]
-    for name, occluded, lock in (("clear", False, True), ("hidden", True, True), ("control", True, False)):
-        commands += ["loadGame maglock_face_initial", "wait 10", f"echo MAGLOCK_{name}",
-                     "testMission call placePanel"]
-        if lock:
-            commands += ["testMission call markMaglock"]
-        if occluded:
-            commands += ["testMission call coverCenter"]
-        commands += ["wait 2", "openq4_testInput 1600 attack", "wait 110", "testMission lock_panel"]
+    for mode, button in (("held", "attack"), ("flight", "zoom")):
+        for name, cover, lock in (("clear", "", True), ("hidden", "coverCenter", True),
+                                  ("control", "coverCenter", False), ("distant", "coverShooter", True)):
+            if name == "distant" and mode == "held":
+                continue
+            commands += ["loadGame maglock_face_initial", "wait 10", f"echo MAGLOCK_{mode}_{name}",
+                         "testMission call placePanel"]
+            if mode == "flight":
+                commands += ["testMission call movePanel"]
+            if lock:
+                commands += ["testMission call markMaglock"]
+            if cover:
+                commands += [f"testMission call {cover}"]
+            commands += ["wait 2", f"openq4_testInput 1600 {button}", "wait 110", "testMission lock_panel"]
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     override.parent.mkdir(parents=True, exist_ok=True)
@@ -235,7 +241,6 @@ def check_maglock_face(root, profile, q4, native_run):
     sys.setSpawnArg("spawnclass", "idDamagable");
     sys.setSpawnArg("solid", "1");
     sys.setSpawnArg("health", "10000");
-    sys.setSpawnArg("breakable", "1");
     sys.setSpawnArg("mins", "-3 -24 -24");
     sys.setSpawnArg("maxs", "3 24 24");
     entity panel = sys.spawn("func_static");
@@ -244,12 +249,23 @@ def check_maglock_face(root, profile, q4, native_run):
 void markMaglock() {
     $lock_panel.setKey("source_class", "misc_maglock");
 }
+void movePanel() {
+    $lock_panel.setOrigin('425 -1092 215');
+}
+void coverShooter() {
+    sys.setSpawnArg("solid", "1");
+    sys.setSpawnArg("mins", "-1 -16 -2");
+    sys.setSpawnArg("maxs", "1 16 2");
+    entity cover = sys.spawn("func_static");
+    cover.setOrigin($lock_panel.getOrigin() - '56 0 0');
+    cover.setContents(1);
+}
 void coverCenter() {
     sys.setSpawnArg("solid", "1");
-    sys.setSpawnArg("mins", "-1 -4 -2");
-    sys.setSpawnArg("maxs", "1 4 2");
+    sys.setSpawnArg("mins", "-1 -10 -2");
+    sys.setSpawnArg("maxs", "1 10 2");
     entity cover = sys.spawn("func_static");
-    cover.setOrigin($lock_panel.getOrigin() - '8 0 0');
+    cover.setOrigin($lock_panel.getOrigin() - '5 0 0');
     cover.setContents(1);
 }
 ''')
@@ -265,8 +281,14 @@ void coverCenter() {
         override.unlink()
     trace = (game / f"logs/{label}.log").read_text(errors="replace")
     cases = dict(re.findall(r"^MAGLOCK_(\w+)[ \t]*\n.*?^testMission: name=lock_panel health=(\d+)", trace, re.M | re.S))
-    print("Pit panel health after exposed lock, occluded lock and ordinary occluded panel:", cases)
-    assert int(cases["clear"]) < 10000 and int(cases["hidden"]) == 10000 and int(cases["control"]) < 10000, cases
+    print("Pit lock and ordinary panel health:", cases)
+    for mode in ("held", "flight"):
+        assert int(cases[f"{mode}_clear"]) < 10000 and int(cases[f"{mode}_hidden"]) == 10000, cases
+        assert cases[f"{mode}_control"] == cases[f"{mode}_clear"], cases
+    assert cases["flight_distant"] == cases["flight_clear"], cases
+    blocked = trace.split("\nMAGLOCK_flight_hidden ", 1)[1].split("\nMAGLOCK_flight_control ", 1)[0]
+    assert re.search(r"^SABER_PLAYER_FLIGHT .*?victims=1 blocked=0 actor=player1", blocked, re.M)
+    assert "JKX_DUELIST_HIT player1 lock_panel" not in blocked and "SABER_HILT_BRUSH" not in trace
 
 
 def main() -> None:
