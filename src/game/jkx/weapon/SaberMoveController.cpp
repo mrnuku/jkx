@@ -1537,10 +1537,18 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 		idActor		&actor	 = *actors[ i ];
 		const idVec3 forward = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).viewAngles.ToForward( )
 															  : actor.viewAxis[ 0 ];
+		const idAnimBlend *torso	 = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+		const int		   remaining = torso->GetEndTime( ) - gameLocal.time;
+		if ( remaining > 300 && !idStr::Icmp( torso->AnimFullName( ), "BOTH_A2_STABBACK1" ) ) {
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "SABER_LOCK_BACKSTAB actor=%s remaining=%d move=%d\n", actor.GetName( ), remaining,
+								  controllers[ i ] ? int( controllers[ i ]->current ) : int( LS_NONE ) );
+			}
+			return false;
+		}
 		if ( !controllers[ i ] || controllers[ i ]->Paired( ) ||
 			 controllers[ i ]->LockWeaponUntil( ) > gameLocal.time || actor.health <= 0 || actor.IsHidden( ) ||
 			 actor.GetPainDebounceTime( ) > gameLocal.time - 1000 ||
-			 ( controllers[ i ]->current == LS_A_BACKSTAB && controllers[ i ]->endTime > gameLocal.time + 300 ) ||
 			 !actor.GetAnimator( )->GetAnim( LockClip( poses[ i ] ) ) ||
 			 !jk2::ActorInFOV( actor, *actors[ 1 - i ], forward, 40.0f, 180.0f, d_saberBattleLog.GetBool( ) ) ) {
 			return false;
