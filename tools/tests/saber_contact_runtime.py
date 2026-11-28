@@ -27,6 +27,17 @@ void smokePlayerResult() {
     sys.println( "SABER_SMOKE_TARGET_HEALTH " + $smoke_target.getHealth() );
     $smoke_target.remove();
 }
+void alliedContactSetup() {
+    $tavion.remove();
+    $player1.setOrigin('800 -1220 -31.75');
+    $player1.setViewAngles('0 90 0');
+    sys.setSpawnArg("name", "ally_target");
+    sys.setSpawnArg("origin", "800 -1176 -31.75");
+    sys.setSpawnArg("angle", "90");
+    sys.setSpawnArg("health", "10000");
+    sys.setSpawnArg("ignoreEnemies", "1");
+    sys.spawn("luke");
+}
 void throwSetup() {
     $player1.setOrigin( '800 -1220 -31.75' );
     $player1.setViewAngles( '0 90 0' );
@@ -534,6 +545,7 @@ def main() -> None:
     parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
     parser.add_argument("--rear-range", action="store_true", help="check backward attack selection between two Pit opponents")
     parser.add_argument("--look-corpse", action="store_true", help="check saber target selection after an opponent dies")
+    parser.add_argument("--allied-contact", action="store_true", help="strike allied Luke with a held saber on upper Pit")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
@@ -563,7 +575,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse):
+    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -702,6 +714,12 @@ def main() -> None:
                     'spawn stormtrooper name live_opponent origin "840 -1050 -31.75" team 1 ignoreEnemies 1',
                     "wait 4", "testMission call clearLookOpponent", "wait 3", "testMission call reportTrackedOpponent",
                     "wait 2", "echo SABER_SMOKE_DONE"]
+    if args.allied_contact:
+        label = "pit-player-allied-contact"
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
+                    "saberStyle 2", "d_saberBattleLog 1", "testMission call alliedContactSetup", "wait 24",
+                    "echo ALLIED_STRIKE", "openq4_testInput 1200 attack aim ally_target joint thoracic", "wait 95",
+                    "testMission ally_target", "wait 2", "echo SABER_SMOKE_DONE"]
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -725,6 +743,12 @@ def main() -> None:
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.allied_contact:
+        trial = text.split("ALLIED_STRIKE ", 1)[1]
+        hits = re.findall(r"^JKX_DUELIST_HIT player1 ally_target (\d+) t=(\d+) damage=(\d+) power=([1-9]\d*)", trial, re.M)
+        assert hits, "No damaging player swing against allied Luke"
+        print("Player strikes on allied Luke (remaining health, tick, damage, power):", hits)
+        return
     if args.look_corpse:
         targets = list(map(int, re.findall(r"^REAR_LOOK (\d+)$", text, re.M)))
         assert len(targets) == 5 and targets[0] > 0 and targets == [targets[0], targets[0], 0, targets[0], 0], targets
