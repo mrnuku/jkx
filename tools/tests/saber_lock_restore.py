@@ -71,6 +71,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--backstab-entry", action="store_true", help="check lock entry against the actual torso backstab on either participant")
     mode.add_argument("--sweep-only", action="store_true", help="run the posed contact and world-clipping probes independently in Pit")
     mode.add_argument("--lock-only", choices=("tavion", "reborn", "desann"), help="compare the complete original and restored contest independently of subsequent body contacts")
     parser.add_argument("--rng-offset", type=int, default=0, help="advance the game RNG before the controlled lock")
@@ -100,6 +101,8 @@ def main():
     profile = root / ".tmp/jkx/test-profiles/charge-light"
     runtime = root / ".install"
     label = "pit-saber-sweep" if args.sweep_only else "pit-saber-lock-restore"
+    if args.backstab_entry:
+        label = "pit-saber-lock-backstab"
     cfg = profile / f"jkx/configs/{label}.cfg"
     commands = (
         "devmap jk2/pit", "notarget", "noclip", "setviewpos 806 -1370 4 0 90 0",
@@ -168,6 +171,12 @@ def main():
             after_save = commands.index("saveGame saber_pair_fixture") + 1
             commands = (commands[:after_save] + ("wait 100", "saveGame saber_hand_fixture",
                         "wait 3", "loadGame saber_hand_fixture", "wait 2") + commands[after_save:])
+    if args.backstab_entry:
+        attempt = "testHitMaterials luke saberLock tavion"
+        commands = commands[:commands.index(attempt)] + (
+            "testMission call stabLuke", "wait 1", attempt,
+            "testMission call stabTavion", "wait 1", attempt,
+            "testMission call readyBoth", "wait 1", attempt, "wait 5")
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -177,6 +186,10 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
+        if args.backstab_entry:
+            stream.write('void stabLuke() { $luke.playAnim(1, "BOTH_A2_STABBACK1"); }\n'
+                         'void stabTavion() { $luke.playAnim(1, "BOTH_STAND2"); $tavion.playAnim(1, "BOTH_A2_STABBACK1"); }\n'
+                         'void readyBoth() { $tavion.playAnim(1, "BOTH_STAND2"); }\n')
         if args.boss_threshold:
             stream.write("void setEligibleHealth() { $reborn.setHealth(50); }\n"
                          "void setProtectedHealth() { $reborn.setHealth(51); }\n")
@@ -202,7 +215,7 @@ void watchFinisher() {
 }
 """)
     try:
-        with nullcontext() if args.lock_only or args.sweep_only else schedule_contact(cfg, log):
+        with nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
@@ -212,6 +225,14 @@ void watchFinisher() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
+    if args.backstab_entry:
+        entries = re.findall(r"^TEST_SABER_LOCK entered=(\d)", text, re.M)
+        assert entries == ["0", "0", "1"], entries
+        blocked = re.findall(r"^SABER_LOCK_BACKSTAB actor=(\w+) remaining=(\d+)", text, re.M)
+        assert [actor for actor, _ in blocked] == ["luke", "tavion"], blocked
+        assert all(int(remaining) > 300 for _, remaining in blocked), blocked
+        print("Lock entry with Luke backstabbing, Tavion backstabbing, both ready:", entries)
+        return
     if args.sweep_only:
         check_sweeps(text)
         return
