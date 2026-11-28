@@ -130,6 +130,20 @@ void neutralRearTarget() {
 void reportRearTrace() {
     sys.println("REAR_LOOK " + $player1.getIntKey("lookEnemy"));
 }
+void setupTwoTargets() {
+    vector origin = $player1.getOrigin();
+    $player1.setViewAngles('0 0 0');
+    $throw_target.setOrigin(origin + '1 0 0' * sys.strToFloat(sys.getcvar("frontRange")));
+    $player1.setKey("lookTargetClearTime", "999999");
+    sys.setSpawnArg("name", "rear_guard");
+    sys.setSpawnArg("team", "1");
+    sys.setSpawnArg("origin", origin - '1 0 0' * sys.strToFloat(sys.getcvar("rearRange")));
+    sys.spawn("stormtrooper");
+}
+void reportTrackedOpponent() {
+    entity opponent = sys.getEntity("*" + ($player1.getIntKey("lookEnemy") & 4095));
+    sys.println("TRACKED_OPPONENT " + opponent.getName());
+}
 void floodPlayerHilt() {
     sys.setSpawnArg("name", "hilt_pool");
     sys.setSpawnArg("mins", "-64 -64 -64");
@@ -511,6 +525,7 @@ def main() -> None:
     parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
     parser.add_argument("--throw-optics", action="store_true", help="check both orders of selecting optics and throwing the saber")
     parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
+    parser.add_argument("--rear-range", action="store_true", help="check backward attack selection between two Pit opponents")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
@@ -540,7 +555,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics):
+    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -652,6 +667,21 @@ def main() -> None:
                          "openq4_testInput 160 back 127 attack", "wait 45", "testMission call reportRearTrace",
                          "wait 2", "echo END_TRACE"]
         commands.append("echo SABER_SMOKE_DONE")
+    if args.rear_range:
+        label = "pit-player-rear-range"
+        cases_range = ((1, 100, 96, False), (1, 160, 96, True), (1, 240, 152, False),
+                       (2, 160, 96, False), (2, 240, 152, True), (2, 240, 200, False),
+                       (3, 240, 152, True))
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "pm_thirdPerson 1", "set d_saberBattleLog 1",
+                    "testMission call wetInputSetup", "wait 90", "saveGame rear_range_start"]
+        for style, front, rear, _ in cases_range:
+            commands += ["loadGame rear_range_start", f"saberStyle {style}", f"set frontRange {front}",
+                         f"set rearRange {rear}", "testMission call setupTwoTargets", "wait 12",
+                         f"echo RANGE_{style}_{front}_{rear}", "testMission call reportTrackedOpponent", "wait 2",
+                         "openq4_testInput 160 back 127 attack", "wait 45", "testMission call reportTrackedOpponent",
+                         "wait 2", "echo END_RANGE"]
+        commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -675,6 +705,15 @@ def main() -> None:
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.rear_range:
+        for style, front, rear, acquire in cases_range:
+            section = text.split(f"RANGE_{style}_{front}_{rear} ", 1)[1].split("END_RANGE ", 1)[0]
+            names = re.findall(r"^TRACKED_OPPONENT (\w+)$", section, re.M)
+            assert names == ["throw_target", "rear_guard" if acquire else "throw_target"], (style, front, rear, names)
+            clip = ("BOTH_ATTACK_BACK" if style == 2 else "BOTH_A2_STABBACK1") if acquire else f"BOTH_S{style}_S1_T_"
+            assert f"clip={clip} " in section, (style, front, rear, clip)
+        print("Verified forward-target retention, rear reassignment and actual attack clips in seven two-opponent cases.")
+        return
     if args.rear_optics:
         for style in (2, 3):
             for mode, goggles, binoculars in (("clear", 0, 0), ("use_lightamp_goggles", 1, 0), ("use_electrobinoculars", 0, 1)):
