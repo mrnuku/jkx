@@ -1175,6 +1175,10 @@ void GiveStuffToPlayer( idPlayer* player, const char* name, const char* value )
 	}
 }
 
+static bool LitSaberInFlight( const idPlayer &player ) {
+	return player.spawnArgs.GetBool( "saber_active" ) && player.spawnArgs.GetBool( "saber_inflight" );
+}
+
 static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL || !idPlayer::UsesJK2MovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
@@ -1187,6 +1191,9 @@ static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 	const bool binoculars = state.GetBool( "binoculars_active" );
 	const bool scoped	  = state.GetBool( "disruptor_zoom" );
 	if ( toggle || ( increase && !binoculars && !scoped ) ) {
+		if ( !binoculars && LitSaberInFlight( *player ) ) {
+			return;
+		}
 		if ( !toggle && player->weapon != NULL && player->weapon->spawnArgs.GetBool( "disruptor" ) ) {
 			state.SetBool( "disruptor_zoom", true );
 		} else {
@@ -1213,6 +1220,9 @@ static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 		return;
 	}
 	const bool enable = !player->spawnArgs.GetBool( "goggles_active" );
+	if ( enable && LitSaberInFlight( *player ) ) {
+		return;
+	}
 	player->spawnArgs.SetBool( "binoculars_active", false );
 	player->spawnArgs.SetBool( "disruptor_zoom", false );
 	player->spawnArgs.SetBool( "goggles_active", enable );
