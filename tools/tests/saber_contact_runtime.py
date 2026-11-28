@@ -135,6 +135,10 @@ void placeFlipTarget() {
     $player1.setKey("force_jump_level", "2");
     $player1.setKey("lock_player_weapons", sys.getcvar("flipLocked"));
 }
+scriptEvent float playBodyAnim(string clip);
+void poseFlipTarget() {
+    $throw_target.playBodyAnim(sys.getcvar("flipPose"));
+}
 void prepareRearTrace() {
     $throw_target.setOrigin($player1.getOrigin() + '0 96 0');
     $player1.setKey("lookEnemy", "0");
@@ -749,15 +753,23 @@ def main() -> None:
     if args.medium_flip:
         label = "pit-player-medium-flip"
         flip_cases = (("off_axis", 48, 48, 0, True), ("locked", 48, 48, 1, False),
-                      ("distant", 80, 80, 0, False), ("outside_cone", 70, 8, 0, False))
+                      ("distant", 80, 80, 0, False), ("outside_cone", 70, 8, 0, False),
+                      ("fallen", 48, 48, 0, False), ("rising_early", 48, 48, 0, False),
+                      ("rising_late", 48, 48, 0, True))
+        flip_poses = {"fallen": ("BOTH_KNOCKDOWN1", 8), "rising_early": ("BOTH_GETUP1", 24),
+                      "rising_late": ("BOTH_GETUP1", 25)}
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
                     "testWeaponScope weapon_saber", "pm_thirdPerson 1", "saberStyle 2", "d_saberBattleLog 1",
                     "testMission call wetInputSetup", "wait 90", "saveGame medium_flip_start", "wait 4"]
         for case, x, y, locked, _ in flip_cases:
             commands += ["loadGame medium_flip_start", f"set flipX {x}", f"set flipY {y}", f"set flipLocked {locked}",
-                         "testMission call placeFlipTarget", "wait 12", f"echo FLIP_{case}",
-                         "testMission call reportTrackedOpponent", "wait 2", "openq4_testInput 160 attack",
-                         "wait 5", "openq4_testInput 200 jump attack", "wait 80", "echo END_FLIP"]
+                         "testMission call placeFlipTarget", "wait 12", f"echo FLIP_{case}"]
+            if case in flip_poses:
+                pose, delay = flip_poses[case]
+                commands += [f"set flipPose {pose}", "testMission call poseFlipTarget", f"wait {delay}"]
+            commands += ["testMission call reportTrackedOpponent", "wait 2", "openq4_testInput 160 attack",
+                         "wait 5", "testMission throw_target", "openq4_testInput 200 jump attack", "wait 1",
+                         "openq4_testInput 0", "testMission throw_target", "wait 79", "echo END_FLIP"]
         commands.append("echo SABER_SMOKE_DONE")
     if args.rear_range:
         label = "pit-player-rear-range"
@@ -821,6 +833,16 @@ def main() -> None:
         for case, _, _, _, expected in flip_cases:
             trial = text.split(f"FLIP_{case} ", 1)[1].split("END_FLIP", 1)[0]
             assert "TRACKED_OPPONENT throw_target" in trial, case
+            if case in flip_poses:
+                pose, _ = flip_poses[case]
+                samples = re.findall(r"testMissionAnim: name=throw_target .*?time=(\d+) start=(\d+) end=\d+ "
+                                     rf"legsClip={pose} torsoClip={pose}", trial)
+                assert len(samples) == 2 and samples[0][1] == samples[1][1], (case, samples)
+                now, start = map(int, samples[1])
+                age = now - start
+                assert now - int(samples[0][0]) == 16, (case, samples)
+                assert (age >= 500) == (case == "rising_late"), (case, age)
+                print(case, pose, age, "ms at jump input")
             assert re.search(r"^SABER_BIND actor=player1 .*clip=BOTH_S2_", trial, re.M), case
             starts = re.findall(r"^SABER_BIND actor=player1 .*clip=(\w+) both=1 .*event=jump_attack$", trial, re.M)
             assert len(starts) == int(expected), (case, starts)
