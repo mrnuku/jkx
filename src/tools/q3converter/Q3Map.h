@@ -292,6 +292,7 @@ struct mapScriptRunner_t {
 	bool  cameraTag;
 	float cameraAxis[ 9 ];
 	bool  breakable;
+	bool				  breakableGrate;
 	bool				  breakableGlass;
 	bool				  breakableThin;
 	bool				  gasTank;

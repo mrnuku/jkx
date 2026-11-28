@@ -2690,6 +2690,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n\"paintarget\" \"" );
 					out.Text( runner.painTarget );
 				}
+				if ( runner.breakableGrate ) {
+					out.Text( "\"\n\"breakable_grate\" \"1" );
+				}
 				if ( runner.breakableHeavy ) {
 					out.Text( "\"\n\"damage_filter\" \"heavy\"\n"
 							  "\"fx_break\" \"effects/explosions/surface/medium.fx" );

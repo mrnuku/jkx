@@ -12814,3 +12814,5 @@ state and older implementation boundaries do not override the current roadmap.
 - An E-11 headshot drops a fresh Kejim stormtrooper. Secondary fire consumes two blaster cells per shot, and enemies fire faster bolts on hard difficulty.
 
 - The Bryar pistol's charge glow follows the muzzle when turning. Imperial officers fire visible pistol bolts, and charged shots use Outcast's five damage and ammo levels.
+
+- Press 1 to equip the stun baton before acquiring a lightsaber. Both baton attacks shock enemies and smash breakable glass and grates. Once equipped, the saber switches off and on with the same key.

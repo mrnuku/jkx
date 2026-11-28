@@ -232,7 +232,6 @@ void jkxImperialProbe::AdjustFlySpeed( idVec3 &velocity ) {
 }
 
 void jkxImperialProbe::ThinkNPC( ) {
-	UpdateDroidShock( );
 	UpdateMotor( health > 0 && move.fl.moving );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || !UsesProbeBehavior( ) || IsFrozenSolid( ) ) {
 		jkxNPC::ThinkNPC( );

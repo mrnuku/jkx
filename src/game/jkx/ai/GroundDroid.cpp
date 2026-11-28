@@ -77,7 +77,6 @@ float jkxGroundDroid::GroundSpeed( bool running ) const {
 }
 
 void jkxGroundDroid::Think( ) {
-	UpdateDroidShock( );
 	if ( health > 0 && spawnArgs.FindKey( "remoteForward" ) ) {
 		const float forward = spawnArgs.GetFloat( "remoteForward" );
 		const bool	running = spawnArgs.GetBool( "remoteRunning" );
