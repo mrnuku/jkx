@@ -2934,6 +2934,9 @@ void idActor::UpdateAnimState( void ) {
 	MEM_SCOPED_TAG(tag,MA_ANIM);
 // RAVEN END
 	headAnim.UpdateState();
+	if ( health > 0 && jkxSaberMoveController::IsPaired( this ) ) {
+		return;
+	}
 	torsoAnim.UpdateState();
 	legsAnim.UpdateState();
 }

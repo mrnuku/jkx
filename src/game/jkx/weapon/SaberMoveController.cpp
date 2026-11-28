@@ -1345,6 +1345,16 @@ float LockBodyFraction( const idBounds &moving, const idBounds &other, const idV
 	return enter >= 0.0f && enter < leave ? enter : 1.0f;
 }
 
+saberLockPose_t PlayingLockPose( idActor &actor ) {
+	const char *name = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	for ( int pose = LOCK_BF2; pose <= LOCK_CCW; ++pose ) {
+		if ( !idStr::Icmp( name, LockClip( static_cast<saberLockPose_t>( pose ) ) ) ) {
+			return static_cast<saberLockPose_t>( pose );
+		}
+	}
+	return LOCK_NONE;
+}
+
 void AlignLock( idActor &actor, idActor &peer, const idVec3 &direction, float distance, const idAngles &facing ) {
 	idPhysics *physics = actor.GetPhysics( );
 	const idVec3	  start	  = physics->GetOrigin( );
@@ -1735,8 +1745,9 @@ void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t resul
 		}
 	}
 	idAnimator &anim = *actor.GetAnimator( );
-	const lockRelease_t release = LockRelease( pose, result, winner, finisher );
-	releaseAnim					= anim.GetAnim( release.clip );
+	const saberLockPose_t playing = PlayingLockPose( actor );
+	const lockRelease_t	  release = LockRelease( playing, result, winner, finisher );
+	releaseAnim					  = playing == LOCK_NONE ? 0 : anim.GetAnim( release.clip );
 	if ( releaseAnim ) {
 		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
 		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
@@ -1751,7 +1762,9 @@ void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t resul
 		}
 	}
 	if ( !winner && result != LOCK_STALEMATE ) {
-		actor.SetPainDebounceTime( Max( gameLocal.time, releaseEnd ) + 500 );
+		actor.SetPainDebounceTime(
+			Max( gameLocal.time, releaseAnim ? releaseEnd : anim.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) ) +
+			500 );
 	}
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_RELEASE t=%d actor=%s result=%d initiator=%d clipEnd=%d painUntil=%d advantage=%d\n",
@@ -1801,7 +1814,11 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 		FinishPair( actor, LOCK_STALEMATE, false, false );
 		return false;
 	}
-	if ( actor.entityNumber < other->entityNumber && gameLocal.isNewFrame ) {
+	const bool poseBroken = PlayingLockPose( actor ) == LOCK_NONE || PlayingLockPose( *other ) == LOCK_NONE;
+	if ( poseBroken && !gameLocal.isNewFrame ) {
+		return true;
+	}
+	if ( ( actor.entityNumber < other->entityNumber || poseBroken ) && gameLocal.isNewFrame ) {
 		const int count = actor.GetAnimator( )->NumFrames( actor.GetAnimator( )->GetAnim( LockClip( lockPose ) ) );
 		if ( d_saberBattleLog.GetBool( ) ) {
 			gameLocal.Printf( "SABER_LOCK_TICK t=%d actor=%s peer=%s frame=%d end=%d hp=%d,%d\n", gameLocal.time,
@@ -1811,7 +1828,7 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 		int		   strength = 0;
 		bool	   winner	= true;
 		bool	   won		= false;
-		if ( !expired ) {
+		if ( !expired && !poseBroken ) {
 			const int peerCount =
 				other->GetAnimator( )->NumFrames( other->GetAnimator( )->GetAnim( LockClip( peer->lockPose ) ) );
 			for ( int i = 0; i < 2; ++i ) {
@@ -1843,9 +1860,15 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 				}
 			}
 		}
-		if ( won || expired ) {
+		if ( won || expired || poseBroken ) {
 			saberLockResult_t result = LOCK_VICTORY;
-			if ( !won ) {
+			if ( poseBroken ) {
+				const bool actorHurt = actor.GetPainDebounceTime( ) > gameLocal.time;
+				const bool peerHurt	 = other->GetPainDebounceTime( ) > gameLocal.time;
+				won					 = actorHurt != peerHurt;
+				winner				 = !won || peerHurt;
+				result				 = won ? LOCK_VICTORY : actorHurt ? LOCK_DRAW : LOCK_STALEMATE;
+			} else if ( !won ) {
 				const int a = LockStrength( actor );
 				const int b = LockStrength( *other );
 				result		= a > 1 && b > 1 && jk2::RandomInteger( gameLocal.random, idMath::Abs( a - b ) + 2 ) == 0

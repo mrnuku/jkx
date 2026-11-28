@@ -11489,6 +11489,9 @@ const char *idPlayer::UpdateForcePose( ) {
 }
 
 void idPlayer::UpdateAnimState( ) {
+	if ( health > 0 && jkxSaberMoveController::IsPaired( this ) ) {
+		return;
+	}
 	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "player_body" ) ) {
 		idActor::UpdateAnimState( );
 		return;

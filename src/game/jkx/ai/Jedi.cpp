@@ -972,8 +972,7 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 		const int anim = GetAnim( ANIMCHANNEL_TORSO, painAnim );
 		if ( anim ) {
 			SetPainDebounceTime( gameLocal.time + animator.AnimLength( anim ) );
-			if ( !cinematic && !aifl.scripted && !saberMoves.Paired( ) &&
-				 gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) ) {
+			if ( !cinematic && !aifl.scripted && gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) ) {
 				PlaySaberPain( anim );
 			}
 			CheckCloak( );

@@ -12820,3 +12820,4 @@ state and older implementation boundaries do not override the current roadmap.
 Fast lightsaber swings now register body contact throughout their arc. Organic hits produce a small burst of embers and dark smoke. A returning thrown saber points its hilt back toward the player and deals less damage than the outbound blade.
 
 During a lightsaber lock, Kyle and enemy Jedi can grunt, taunt or react as a fighter gains ground.
+An outside hit that makes a Jedi flinch can now break a saber lock. If both fighters flinch together, the lock ends in a draw.

@@ -286,9 +286,9 @@ def main():
                     "testMission call enableLockPush", "waitMsec 32",
                     "openq4_testInput 100 impulse 54", "waitMsec 200", "testMission call reportLockEnergy", "wait 4"]
     if args.player_lock_pressure:
-        commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
-                    "god", "give all", "testWeaponScope weapon_saber", "waitMsec 1000", "remove tavion",
-                    "wait 4", "testMission call setupPlayerLock", "waitMsec 300", "testMission call armLockTarget",
+        commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 32",
+                    "god", "give all", "testWeaponScope weapon_saber", "wait 63", "remove tavion",
+                    "wait 4", "testMission call setupPlayerLock", "wait 3", "testMission call armLockTarget",
                     "testMission call prepareLockPressure", "wait 1", "openq4_testInput 450 attack", "wait 3",
                     "testHitMaterials player1 saberLock lock_target", "echo PRESSURE_ENTRY_HELD", "wait 20",
                     "openq4_testInput 0", "wait 3"]
