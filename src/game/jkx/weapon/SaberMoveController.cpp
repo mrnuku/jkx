@@ -765,6 +765,17 @@ void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 			 !SaberDamageBeforeGuard( sample.fraction, pass.guard.fraction, pass.blocked, pass.broken ) ) {
 			continue;
 		}
+		if ( idStr::Icmp( victim->spawnArgs.GetString( "source_class" ), "misc_maglock" ) == 0 ) {
+			// WP_SaberApplyDamage checks the lock face even if the sweep touched its protruding bounds.
+			const idVec3 &end	= victim->GetPhysics( )->GetOrigin( );
+			idVec3		  start = pass.thrown ? sweep.base : owner->GetPhysics( )->GetOrigin( );
+			start.z				= end.z;
+			trace_t trace;
+			gameLocal.TracePoint( owner, trace, start, end, MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE, owner );
+			if ( gameLocal.GetTraceEntity( trace ) != victim ) {
+				continue;
+			}
+		}
 		const bool player = victim->IsType( idPlayer::Type );
 		const bool armed  = jkx::HasEquippedSaber( *victim );
 		float amount = sample.total;
