@@ -34,7 +34,7 @@ def digest(path: Path) -> str:
 def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXTURE/METAL",
             third_flags: int | None = None, second_flags: int | None = None,
             sprite_patch: bool = False, fog_volume: bool = False, script_root: bool = False,
-            runner_entities: bool = False) -> bytes:
+            runner_entities: bool = False, breakable_flags: int = 32) -> bytes:
     lumps = [b""] * 18
     world = (b'{"classname" "worldspawn" "ambient" "51" "_color" "1 .5 0"}\n'
              if fog_volume else b'{"classname" "worldspawn"}\n')
@@ -110,7 +110,7 @@ def fixture(second: str = "textures/fixture/cutout", third: str = "TEXTURES/FIXT
                     b'{"classname" "target_scriptrunner" "targetname" "nav_runner" "count" "2" '
                     b'"usescript" "fixture/navgoal"}\n'
                     b'{"classname" "target_autosave" "targetname" "fixture_checkpoint" "origin" "-80 -64 20"}\n'
-                    b'{"classname" "func_breakable" "model" "*4" "spawnflags" "32" "health" "10" '
+                    + f'{{"classname" "func_breakable" "model" "*4" "spawnflags" "{breakable_flags}" "health" "10" '.encode() +
                     b'"target" "breakable_done"}\n'
                     b'{"classname" "target_scriptrunner" "targetname" "breakable_done" '
                     b'"usescript" "fixture/breakable_done"}\n'

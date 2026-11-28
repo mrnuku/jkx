@@ -46,6 +46,7 @@ entityDef damage_post_hall_trail {
 
 entityDef damage_saber_brush {
 	"inherit" "damage_saber_1"
+	"filter_saber" "1"
 	"damage" "1"
 	"scaleEntityDamage" "1"
 }

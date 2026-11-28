@@ -299,6 +299,7 @@ struct mapScriptRunner_t {
 	bool				  gasTank;
 	bool				  gasTankLargeBlast;
 	bool  breakableHeavy;
+	bool				  breakableSaberOnly;
 	int					 aimPropModel;
 	int	  breakableHealth;
 	char			 breakableSound[ 128 ];

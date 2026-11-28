@@ -6083,11 +6083,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const bool activationOnlyBreakable =
 				laserBreakable || walkwaySupport || hallwaySkin || walkwayFloor || walkwayHall2b || walkwayChunk;
 			constexpr int thinBreakableFlag = 8;
+			constexpr int saberOnlyBreakableFlag = 16;
 			const bool	  thinBreakable		= breakable && ( int( flags ) & thinBreakableFlag ) != 0;
 			const int	  breakableFlags =
-				walkwayFloor
-					? walkway->flags
-					: ( activationOnlyBreakable ? 1 : 32 | thinBreakableFlag ); // Raven INVINCIBLE or HEAVY_WEAP.
+				walkwayFloor ? walkway->flags
+							 : ( activationOnlyBreakable ? 1 : 32 | thinBreakableFlag | saberOnlyBreakableFlag );
 			const bool generatorSwitch =
 				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
 			const bool securityToggleReceiver = usable && flags == 1 &&
@@ -6581,7 +6581,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					continue;
 				}
 				runner.breakable	   = true;
-				runner.breakableHeavy  = ( int( flags ) & 32 ) != 0;
+				runner.breakableSaberOnly	   = ( int( flags ) & saberOnlyBreakableFlag ) != 0;
+				runner.breakableHeavy		   = !runner.breakableSaberOnly && ( int( flags ) & 32 ) != 0;
 				runner.breakableHealth = int( health );
 				runner.breakableThin   = thinBreakable;
 				const entityString_t *material = entities.Find( index, "material" );
