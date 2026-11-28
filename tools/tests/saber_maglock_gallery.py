@@ -162,6 +162,9 @@ def extract(files, game):
                 world.append(_brush(x1, y0, z0, x2, y1, 264, default=WALL))
             actors.append(entity(dict(classname="light", name=f"light_{index}", origin=vec((side * 34, bay, 112)),
                                       light_radius="236 216 218", _color="0.50 0.48 0.45")))
+            actors.append(entity(dict(classname="light", name=f"door_face_{index}",
+                                      origin=vec((side * 84, bay - 40, 88)),
+                                      light_radius="155 140 148", _color="0.44 0.40 0.35")))
             actors.append(entity(dict(classname="light", name=f"pocket_light_{index}",
                                       origin=vec((side * 209, bay, 115)),
                                       light_radius="98 145 185", _color="0.64 0.64 0.60")))
