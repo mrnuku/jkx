@@ -1206,27 +1206,28 @@ static idEntity *TraceFollowLine( jkxNPC &actor, trace_t &trace, const idVec3 &s
 	return hit;
 }
 
-bool jkxNPC::ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull ) {
+static jointHandle_t SightBinding( idAnimator &animator, idVec3 &offset, idVec3 &forward ) {
 	const idRenderModel *model = animator.ModelHandle( );
-	if ( model != sightModel ) {
-		sightModel			  = model;
-		sightJoint			  = INVALID_JOINT;
-		const idDict *binding = model ? gameLocal.FindEntityDefDict( va( "sight/%s", model->Name( ) ), false ) : NULL;
-		if ( binding && binding->GetVector( "offset", NULL, sightOffset ) &&
-			 binding->GetVector( "forward", NULL, sightForward ) ) {
-			sightJoint = animator.GetJointHandle( binding->GetString( "joint" ) );
-		}
+	const idDict *binding	   = model ? gameLocal.FindEntityDefDict( va( "sight/%s", model->Name( ) ), false ) : NULL;
+	if ( !binding || !binding->GetVector( "offset", NULL, offset ) ||
+		 !binding->GetVector( "forward", NULL, forward ) ) {
+		return INVALID_JOINT;
 	}
+	return animator.GetJointHandle( binding->GetString( "joint" ) );
+}
+
+static bool SampleSightPose( idActor &actor, jointHandle_t sightJoint, const idVec3 &sightOffset,
+							 const idVec3 &sightForward, idVec3 &eyes, idVec3 *forward, bool centerOnHull ) {
 	idVec3 origin;
 	idMat3 axis;
-	if ( sightJoint == INVALID_JOINT || !GetJointWorldTransform( sightJoint, gameLocal.time, origin, axis ) ) {
+	if ( sightJoint == INVALID_JOINT || !actor.GetJointWorldTransform( sightJoint, gameLocal.time, origin, axis ) ) {
 		return false;
 	}
 	// CalcEntitySpot retains the animated height and centers an NPC's head on its hull.
 	eyes = origin + sightOffset * axis;
 	if ( centerOnHull ) {
-		const idVec3 up	  = -GetPhysics( )->GetGravityNormal( );
-		const idVec3 feet = GetPhysics( )->GetOrigin( );
+		const idVec3 up	  = -actor.GetPhysics( )->GetGravityNormal( );
+		const idVec3 feet = actor.GetPhysics( )->GetOrigin( );
 		eyes			  = feet + up * ( ( eyes - feet ) * up );
 	}
 	if ( forward ) {
@@ -1237,6 +1238,15 @@ bool jkxNPC::ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull ) {
 		}
 	}
 	return true;
+}
+
+bool jkxNPC::ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull ) {
+	const idRenderModel *model = animator.ModelHandle( );
+	if ( model != sightModel ) {
+		sightModel = model;
+		sightJoint = SightBinding( animator, sightOffset, sightForward );
+	}
+	return SampleSightPose( *this, sightJoint, sightOffset, sightForward, eyes, forward, centerOnHull );
 }
 
 idVec3 jk2::ActorHeadSpot( idActor &actor ) {
@@ -1263,8 +1273,16 @@ bool jk2::ActorInFOV( idActor &observer, idActor &target, const idVec3 &forward,
 	ActorSightPoints( target, spots );
 	idVec3	   eyes		 = observer.GetEyePosition( );
 	idVec3	   direction = forward;
-	const bool animated =
-		observer.IsType( jkxNPC::Type ) && static_cast<jkxNPC &>( observer ).ReadSightPose( eyes, &direction );
+	bool	   animated	 = false;
+	if ( observer.IsType( jkxNPC::Type ) ) {
+		animated = static_cast<jkxNPC &>( observer ).ReadSightPose( eyes, &direction );
+	} else if ( observer.IsType( idPlayer::Type ) ) {
+		// InFOV uses the posed head bolt for a saber-wielding player. Only NPC eyes are centered on the hull.
+		idVec3				offset;
+		idVec3				axis;
+		const jointHandle_t joint = SightBinding( *observer.GetAnimator( ), offset, axis );
+		animated				  = SampleSightPose( observer, joint, offset, axis, eyes, &direction, false );
+	}
 	if ( trace ) {
 		const idStr eyePosition = eyes.ToString( 4 );
 		gameLocal.Printf( "FOLLOW_EYES actor=%s animated=%d origin=(%s) direction=(%s) feet=(%s) head=(%s) legs=(%s)\n",

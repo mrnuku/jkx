@@ -1612,22 +1612,32 @@ static bool DisarmHeldSaber( idActor &loser, const idVec3 &velocity, const char 
 	return false;
 }
 
+static bool RejectLock( const idActor &actor, const idActor &peer, const char *reason, float value = 0.0f ) {
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_LOCK_REJECT t=%d actor=%s peer=%s reason=%s value=%.2f hp=%d,%d\n", gameLocal.time,
+						  actor.GetName( ), peer.GetName( ), reason, value, actor.health, peer.health );
+	}
+	return false;
+}
+
 bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t cut ) {
 	jkxSaberMoveController *controllers[] = { HeldController( &a ), HeldController( &b ) };
 	float					fraction;
 	const saberLockPose_t	first = LockForCut( cut, fraction );
-	if ( first == LOCK_NONE || a.team == b.team || !a.GetPhysics( )->HasGroundContacts( ) ||
-		 !b.GetPhysics( )->HasGroundContacts( ) ) {
-		return false;
+	if ( first == LOCK_NONE || a.team == b.team ) {
+		return RejectLock( a, b, first == LOCK_NONE ? "cut" : "team" );
+	}
+	if ( !a.GetPhysics( )->HasGroundContacts( ) || !b.GetPhysics( )->HasGroundContacts( ) ) {
+		return RejectLock( a, b, "ground", !a.GetPhysics( )->HasGroundContacts( ) ? 0.0f : 1.0f );
 	}
 	idVec3 direction = b.GetPhysics( )->GetOrigin( ) - a.GetPhysics( )->GetOrigin( );
 	if ( idMath::Fabs( direction.z ) > 18.0f ) {
-		return false;
+		return RejectLock( a, b, "height", direction.z );
 	}
 	const float distanceSquared = direction.LengthSqr( );
 	const float distance		= direction.Normalize( );
 	if ( distanceSquared < 64 || distanceSquared > 6400 ) {
-		return false;
+		return RejectLock( a, b, "distance", distance );
 	}
 	const float ideal = ( first == LOCK_BF2 ? 32.0f : 48.0f ) + a.spawnArgs.GetFloat( "saberLockDistanceOffset" ) +
 						b.spawnArgs.GetFloat( "saberLockDistanceOffset" );
@@ -1646,12 +1656,21 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 			}
 			return false;
 		}
-		if ( !controllers[ i ] || controllers[ i ]->Paired( ) ||
-			 controllers[ i ]->LockWeaponUntil( ) > gameLocal.time || actor.health <= 0 || actor.IsHidden( ) ||
-			 actor.GetPainDebounceTime( ) > gameLocal.time - 1000 ||
-			 !actor.GetAnimator( )->GetAnim( LockClip( poses[ i ] ) ) ||
-			 !jk2::ActorInFOV( actor, *actors[ 1 - i ], forward, 40.0f, 180.0f, d_saberBattleLog.GetBool( ) ) ) {
-			return false;
+		idActor &opponent = *actors[ 1 - i ];
+		if ( !controllers[ i ] || controllers[ i ]->Paired( ) || actor.health <= 0 || actor.IsHidden( ) ) {
+			return RejectLock( actor, opponent, "unavailable" );
+		}
+		if ( controllers[ i ]->LockWeaponUntil( ) > gameLocal.time ) {
+			return RejectLock( actor, opponent, "weapon_time", controllers[ i ]->LockWeaponUntil( ) - gameLocal.time );
+		}
+		if ( actor.GetPainDebounceTime( ) > gameLocal.time - 1000 ) {
+			return RejectLock( actor, opponent, "pain", actor.GetPainDebounceTime( ) + 1000 - gameLocal.time );
+		}
+		if ( !actor.GetAnimator( )->GetAnim( LockClip( poses[ i ] ) ) ) {
+			return RejectLock( actor, opponent, "missing_clip" );
+		}
+		if ( !jk2::ActorInFOV( actor, opponent, forward, 40.0f, 180.0f, d_saberBattleLog.GetBool( ) ) ) {
+			return RejectLock( actor, opponent, "facing" );
 		}
 	}
 	float pitch = idMath::ClampFloat( -30.0f, 30.0f, ( StandingTop( a ) - StandingTop( b ) ) * 1.25f );
@@ -2214,6 +2233,9 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				locked = BeginPair( *defender, *attacker, cutB );
 				break;
 			}
+		}
+		if ( cutA == LS_NONE && cutB == LS_NONE ) {
+			RejectLock( *attacker, *defender, "no_cut_pose" );
 		}
 		if ( locked ) {
 			BladeClashEffect( passes[ i ].guard.crossing );
