@@ -40,7 +40,13 @@ def schedule_loose_hilt(game, label):
                 commands += ["testMission call separateDroppedHilt", f"wait {wait}", "echo SAVE_LOOSE_HILT",
                              "saveGame player_loose_hilt", "wait 125", "openq4_testInput 160 attack",
                              "wait 1050", "echo RESTORE_LOOSE_HILT", "loadGame player_loose_hilt",
-                             "wait 125", "openq4_testInput 160 attack", "wait 1050"]
+                             "wait 125", "openq4_testInput 160 attack", "wait 1050",
+                             "echo AIRBORNE_PULL", "loadGame player_loose_hilt",
+                             "openq4_testInput 160 attack", "wait 12", "echo CLEAR_PULL_PATH",
+                             "remove hilt_pull_barrier", "wait 2", "openq4_testInput 160 attack",
+                             "wait 160", "echo AIRBORNE_PULL_END", "echo AIRBORNE_NO_INPUT",
+                             "loadGame player_loose_hilt", "remove hilt_pull_barrier",
+                             "openq4_testInput 0", "wait 160", "echo AIRBORNE_NO_INPUT_END"]
                 temp = cfg.with_suffix(".next")
                 temp.write_text("\n".join(commands) + "\n", encoding="ascii")
                 temp.replace(cfg)
@@ -1234,6 +1240,7 @@ void separateDroppedHilt() {
     vector dropSite = $player1.getOrigin();
     $player1.setOrigin(dropSite + '0 -128 0');
     $lock_target.remove();
+    sys.setSpawnArg("name", "hilt_pull_barrier");
     sys.setSpawnArg("origin", dropSite + '0 -64 32');
     sys.setSpawnArg("mins", "-48 -4 -64");
     sys.setSpawnArg("maxs", "48 4 128");
@@ -2291,8 +2298,19 @@ void killShadow() {
             raise RuntimeError("No catch in an immediate pickup trial")
         loose = next(part for part in contests if "PLAYER_HILT_SETTLE" in part and "RESTORE_LOOSE_HILT" in part)
         first, restored = loose.split("RESTORE_LOOSE_HILT", 1)
+        restored, airborne_trial = restored.split("AIRBORNE_PULL ", 1)
+        obstructed, clear = airborne_trial.split("CLEAR_PULL_PATH ", 1)
+        clear = clear.split("AIRBORNE_PULL_END", 1)[0]
+        assert "PLAYER_HILT_PULL_BLOCKED" in obstructed and "JKX_PLAYER_SABER_CATCH" not in obstructed
+        assert "JKX_PLAYER_SABER_CATCH" in clear and "PLAYER_HILT_SETTLE" not in obstructed + clear
+        catch = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", clear, re.M)
+        assert len(catch) == 1
+        passive = airborne_trial.split("AIRBORNE_NO_INPUT ", 1)[1].split("AIRBORNE_NO_INPUT_END", 1)[0]
+        assert "JKX_PLAYER_SABER_CATCH" not in passive
+        print(f"Airborne hilt caught at {catch[0]} ms after clearance and attack")
         settle = re.search(r"^PLAYER_HILT_SETTLE t=(\d+) position=(.+)$", first, re.M)
         assert settle and first.index("SAVE_LOOSE_HILT") < settle.start(), "Save did not capture an airborne hilt"
+        assert settle[0] in passive and int(catch[0]) < int(settle[1])
         assert settle[0] in restored, "Restored hilt landed at a different time or position"
         axes = re.compile(r"^SABER_FLIGHT_AXIS t=(\d+) hilt=player1_weapon_world angles=(.*?) socket=(.*?) position=(.+)$", re.M)
         def hilt_samples(trace):
