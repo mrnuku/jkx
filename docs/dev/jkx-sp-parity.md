@@ -3431,3 +3431,9 @@ The focused `--holstered-hilt` fixture reloads one dropped hilt with the Bryar e
 ### Player input with an immersed saber hilt
 
 Outcast suppresses primary and alternate attack in PM_WeaponLightsaber when SEF_INWATER is set, and WP_SaberThrow also checks the flag before launch. The JKX presentation extinguished the blade but the previous Pit run still launched a rank-one throw and spent 20 Force underwater. In the staged safe-left `--wet-input` check, immersion extinguished the equipped blade. Primary and throw produced no cut or launch. After draining the same volume, throw launched from the same position with the full 20 Force available. This verifies held-player input separately from airborne saber behavior.
+
+### Which fighter can lose the saber on a broken guard
+
+In Outcast WP_SaberDamageTrace the broken-guard roll checks the attacker's entity number and the defender's defense rank. At the default realistic-combat setting, an NPC attacking a player with defense below rank two qualifies for the one-in-three draw. JKX additionally required the defender to be a Jedi NPC, which excluded the player before the draw. The shared resolver now dispatches a successful disarm to the wielder of the broken guard. The separate knockaway of an attacker retains its own eligibility rule. No lock threshold or probability changed.
+
+The native sweep fixture passed its draw and impulse checks. In a medium-style, medium-difficulty safe-left Pit exchange the player dealt 25, 21 and 5 damage, and Tavion landed four hits. There was no lock or broken-guard disarm. Player eligibility for this branch is matched in source and awaits a witnessed broken-guard release.
