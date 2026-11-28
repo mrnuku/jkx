@@ -31,7 +31,11 @@ def check_winner_followup(part):
     assert re.search(rf"^DUEL_DECIDE t={first_tick} actor=first request=1 ", part, re.M)
     assert re.search(rf"^SABER_POSE t={first_tick} actor=first .*?torso=BOTH_S\d_\S+ .*?start={first_tick} ", part, re.M)
     press = re.search(r"^DUEL_DECIDE t=(\d+) actor=first request=3 ", part[end.end():], re.M)
-    assert press and cuts and first_tick <= int(press[1]) < cuts[0][0]
+    # CUT already started the swing. PRESS_LOCK can be selected during its
+    # wind-up or strike while the opponent is still recovering.
+    loser = re.search(r"^SABER_RELEASE .*?actor=second .*?painUntil=(\d+)", part, re.M)
+    assert press and loser and cuts and first_tick <= int(press[1]) < int(loser[1])
+    assert cuts[0][0] > first_tick
     advance = next(t for t, reach, direction in steps if reach > 0 and direction == 1)
     before = max(t for t in samples if t <= advance and len(samples[t]) == 2)
     stop = next((t for t, _, direction in steps if t > advance and direction != 1), advance + 500)
@@ -41,9 +45,15 @@ def check_winner_followup(part):
     finish, _ = samples[after]["first"]
     dx, dy = target[0] - start[0], target[1] - start[1]
     progress = ((finish[0] - start[0]) * dx + (finish[1] - start[1]) * dy) / math.hypot(dx, dy)
-    assert progress > 0 and samples[after]["second"][1] < health, (before, after, progress, samples[after])
+    assert progress > 0, (before, after, progress)
+    # Closing range can take longer than the half-second used to measure the first step.
+    hit = next((m for m in re.finditer(r"^JKX_DUELIST_HIT first second (-?\d+) t=(\d+) damage=([1-9]\d*) ",
+                                      part, re.M) if int(m[2]) >= advance and int(m[1]) < health), None)
+    assert hit and any(t >= int(hit[2]) and "second" in pair and pair["second"][1] <= int(hit[1])
+                       for t, pair in samples.items()), "No confirmed follow-up damage on the same opponent"
     print(f"Fencer held at {first_tick} ms, pressed at {press[1]}, swung {cuts[0][1]} at {cuts[0][0]}, "
-          f"advanced {progress:.1f} units toward the opponent from {before} to {after} ms.")
+          f"advanced {progress:.1f} units toward the opponent from {before} to {after} ms, "
+          f"and dealt {hit[3]} damage at {hit[2]} ms.")
 
 
 def main():
@@ -62,8 +72,8 @@ def main():
         # Isolate the lock decision stream from random combat voice variants and their cooldowns.
         actor = "rebornfencer" if ranked else "reborn"
         commands.extend(("devmap jk2/pit", "notarget", "remove tavion", "wait 80",
-                         f'spawn {actor} name first team 0 no_combat_talk 1 saber_offense {offense} origin "772 -1092 -31.75" angle 0',
-                         f'spawn reborn name second team 1 no_combat_talk 1 saber_offense {offense} origin "820 -1092 -31.75" angle 180',
+                         f'spawn {actor} name first team 0 saber_active 1 no_combat_talk 1 saber_offense {offense} origin "772 -1092 -31.75" angle 0',
+                         f'spawn reborn name second team 1 saber_active 1 no_combat_talk 1 saber_offense {offense} origin "820 -1092 -31.75" angle 180',
                          "wait 4", "testHitMaterials first saberLock second"))
         if offense == 3 and not ranked:
             commands.extend(('spawn reborn name observer team 0 no_combat_talk 1 origin "876 -1092 -31.75" angle 180',
@@ -95,6 +105,12 @@ def main():
     assert releases[2][1] == "0", releases
     parts = text.split("TEST_SABER_LOCK entered=1")[1:]
     for part, (tick, result, _) in zip(parts, releases):
+        if result == "2":
+            # PM_SaberLocked clears the initiator's move. Both play the overhead
+            # release, but only the peer retains LS_A_T2B (retail move 10).
+            for actor, move in (("first", 0), ("second", 10)):
+                assert re.search(rf"^SABER_POSE t={tick} actor={actor} move={move} torso=BOTH_A3_T__B_ "
+                                 rf".*?start={tick} .*?legs=BOTH_A3_T__B_ ", part, re.M), (actor, tick)
         sides = re.findall(rf"^SABER_RELEASE t={tick} actor=(first|second) result={result} initiator=(\d) "
                            r"clipEnd=(\d+) painUntil=(\d+) advantage=(\d+)$", part, re.M)
         assert len(sides) == 2, sides

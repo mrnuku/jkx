@@ -129,6 +129,20 @@ static bool CheckGuardLock( ) {
 		   } );
 }
 
+static bool CheckReleaseMoves( ) {
+	using namespace jkx;
+	return LockRelease( LOCK_BF2, LOCK_VICTORY, true ).move == LS_NONE &&
+		   LockRelease( LOCK_BF2, LOCK_VICTORY, true, LOCK_FINISH_DISARM ).move == LS_NONE &&
+		   LockRelease( LOCK_BF1, LOCK_VICTORY, true ).move == LS_NONE &&
+		   LockRelease( LOCK_BF1, LOCK_STALEMATE, false ).move == LS_A_T2B &&
+		   LockRelease( LOCK_BF2, LOCK_STALEMATE, false ).move == LS_K1_T_ &&
+		   LockRelease( LOCK_CW, LOCK_VICTORY, false ).move == LS_V1_BL &&
+		   LockRelease( LOCK_CCW, LOCK_DRAW, true ).move == LS_NONE &&
+		   LockRelease( LOCK_CCW, LOCK_DRAW, false ).move == LS_V1_BR &&
+		   LockRelease( LOCK_BF1, LOCK_DRAW, false ).move == LS_NONE &&
+		   LockRelease( LOCK_CCW, LOCK_VICTORY, true ).move == LS_NONE;
+}
+
 static bool CheckLockFinishers( ) {
 	int						  draws	   = 0;
 	const int				  values[] = { 0, 6, 5 };
@@ -289,7 +303,7 @@ int main( ) {
 	if ( rolls != 3 || lateral.x != 2 || lateral.y != 4 || vertical.x != 2 || vertical.y != -4 ) {
 		return 35;
 	}
-	if ( !CheckGuardLock( ) || !CheckLockFinishers( ) ) {
+	if ( !CheckGuardLock( ) || !CheckLockFinishers( ) || !CheckReleaseMoves( ) ) {
 		return 33;
 	}
 	if ( !jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_READY, 2, 3 ) ||
@@ -319,8 +333,8 @@ int main( ) {
 			return 13;
 		}
 		for ( int result = jkx::LOCK_VICTORY; result <= jkx::LOCK_STALEMATE; ++result ) {
-			if ( !*jkx::LockReleaseClip( first, static_cast<jkx::saberLockResult_t>( result ), true ) ||
-				 !*jkx::LockReleaseClip( other, static_cast<jkx::saberLockResult_t>( result ), false ) ) {
+			if ( !*jkx::LockRelease( first, static_cast<jkx::saberLockResult_t>( result ), true ).clip ||
+				 !*jkx::LockRelease( other, static_cast<jkx::saberLockResult_t>( result ), false ).clip ) {
 				return 14;
 			}
 		}
