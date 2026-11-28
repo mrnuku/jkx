@@ -3826,6 +3826,25 @@ void jkxJedi::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull,
 	if ( receiver.IsType( idPlayer::Type ) ) {
 		idPlayer &player = static_cast<idPlayer &>( receiver );
 		static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) )->SetKnockBack( hold );
+		const idAnimBlend &legs	   = *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+		const char		  *legPose = legs.AnimFullName( );
+		if ( player.health > 0 && player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) &&
+			 !IsSpinFlipOrRoll( legPose ) && !jk2::InKnockdown( legs, gameLocal.time ) ) {
+			const bool	strong = ( !pull && strength > 150.0f ) || !idStr::Icmp( caster.GetEntityDefName( ), "desann" );
+			const char *clip;
+			if ( !strong && ( player.spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" ) > 1 ||
+							  g_skill.GetInteger( ) == 0 ) ) {
+				clip = jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN3" : "BOTH_PAIN2";
+			} else if ( jk2::CrouchPose( legPose ) ) {
+				clip = "BOTH_KNOCKDOWN4";
+			} else {
+				const idVec3 facing		  = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
+				const idVec3 casterFacing = idAngles( 0, caster.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
+				const bool	 faceDown	  = ( casterFacing * facing > 0.2f ) != pull;
+				clip = faceDown ? "BOTH_KNOCKDOWN3" : strong ? "BOTH_KNOCKDOWN2" : "BOTH_KNOCKDOWN1";
+			}
+			static_cast<jkxWeaponSaber *>( player.weapon )->PlayThrowReaction( clip );
+		}
 	} else if ( receiver.spawnArgs.GetInt( "dodgeMoveUntil" ) <= gameLocal.time ) {
 		receiver.spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + hold );
 	}

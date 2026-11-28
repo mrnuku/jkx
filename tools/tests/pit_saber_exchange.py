@@ -366,6 +366,10 @@ def wound_replay_commands(style, directional=False):
             else:
                 commands.append(f"openq4_testInput {hold * 16} attack aim tavion joint thoracic")
             commands.extend([f"wait {hold}", "openq4_testInput 0", f"wait {rest}", "testMission player1"])
+        if directional and style == 1 and movement == "diagonal_left":
+            commands.append("echo WOUND_PUSH_RECOVERY")
+            for _ in range(20):
+                commands.extend(["testMission player1", "wait 10"])
         commands.extend(["testMission player1", "testMission tavion", "echo WOUND_INPUT_END"])
     return commands + ["echo EXCHANGE_DONE", "wait 5"]
 
@@ -486,6 +490,15 @@ def report_wound_trials(trace, style, require_lock=False, directional=False):
                         "diagonal_left": f"BOTH_A{style}_TR_BL", "diagonal_right": f"BOTH_A{style}_TL_BR"}
             assert expected[movement] in clips, f"{movement} expected {expected[movement]}, played {clips}"
             print(f"Directed {movement} pulse: {clips}")
+        if directional and style == 1 and movement == "diagonal_left":
+            push = re.search(r"^SABER_LOCK_PUSH t=(\d+) actor=tavion peer=player1 .* cast=1$", trial, re.M)
+            assert push and f"SABER_FALL_REQUEST t={push[1]} actor=player1 clip=BOTH_KNOCKDOWN2 " in trial
+            poses = re.findall(r"^testMissionAnim: name=player1 .*?legsClip=(\w+) torsoClip=(\w+)",
+                               trial.split("WOUND_PUSH_RECOVERY", 1)[1], re.M)
+            fall = poses.index(("BOTH_KNOCKDOWN2", "BOTH_KNOCKDOWN2"))
+            recovery = poses.index(("BOTH_GETUP2", "BOTH_GETUP2"), fall + 1)
+            assert any(torso.startswith("BOTH_A1_") for _, torso in poses[recovery + 1:]), poses
+            print(f"Tavion pushed at {push[1]} ms; player fell, stood and resumed attacking")
         draws = re.findall(r"^SABER_LOCK_CHANCE .* eligible=([01])$", trial, re.M)
         print(f"Delay {delay}, attack {hold} ticks, {movement}: {draws.count('1')}/{len(draws)} eligible, "
               f"{trial.count('SABER_LOCK_ALIGN ')} locks, {trial.count('SABER_LOCK_FINISH ')} finishers")

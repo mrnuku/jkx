@@ -195,7 +195,13 @@ static bool UpdateParryFall( idPlayer &player ) {
 		!ownsTorso || legs.AnimNum( ) != held || player.health <= 0 || gameLocal.inCinematic || player.IsInVehicle( );
 	if ( interrupted || gameLocal.time >= legs.GetEndTime( ) ) {
 		const char *name = legs.AnimFullName( );
-		const int fall = !idStr::Icmp( name, "BOTH_KNOCKDOWN1" ) ? 1 : !idStr::Icmp( name, "BOTH_KNOCKDOWN4" ) ? 4 : 0;
+		int			fall = 0;
+		for ( int i = 1; i <= 5; ++i ) {
+			if ( !idStr::Icmp( name, va( "BOTH_KNOCKDOWN%d", i ) ) ) {
+				fall = i;
+				break;
+			}
+		}
 		if ( !interrupted && fall ) {
 			idPhysics &physics = *player.GetPhysics( );
 			idBounds   bounds  = physics.GetBounds( );
@@ -240,7 +246,19 @@ bool jkxWeaponSaber::PlayParryKnockdown( ) {
 	}
 	idAnimator &animator = *owner->GetAnimator( );
 	const char *legs	 = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-	const int	pose	 = animator.GetAnim( jk2::CrouchPose( legs ) ? "BOTH_KNOCKDOWN4" : "BOTH_KNOCKDOWN1" );
+	return PlayThrowReaction( jk2::CrouchPose( legs ) ? "BOTH_KNOCKDOWN4" : "BOTH_KNOCKDOWN1" );
+}
+
+bool jkxWeaponSaber::PlayThrowReaction( const char *clip ) {
+	if ( saberMoves.Paired( ) ) {
+		owner->StopSaberAttackPose( owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) );
+		saberMoves.HoldPair( *owner, true );
+	}
+	const int pose = owner->GetAnimator( )->GetAnim( clip );
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_FALL_REQUEST t=%d actor=%s clip=%s anim=%d\n", gameLocal.time, owner->GetName( ), clip,
+						  pose );
+	}
 	if ( !owner->StartSaberAttackPose( pose, 0, true, actorAttack ) ) {
 		return false;
 	}
