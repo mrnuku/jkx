@@ -29,9 +29,11 @@ def main():
     entities = [entity(dict(classname="worldspawn", title="jk2", player="player_pit"), brushes),
                 entity(dict(classname="func_portal", name="gate", origin="0 0 80")),
                 entity(dict(classname="info_player_start", origin="-160 0 4", angle="0"))]
-    for i, x in enumerate((-160, 210)):
-        entities.append(entity(dict(classname="light", name=f"lamp_{i}", origin=f"{x} 0 96",
-                                    light_radius="400 280 250", _color="0.72 0.75 0.8")))
+    for i, x in enumerate((-244, -64, 108, 318)):
+        for side in (-1, 1):
+            entities.append(entity(dict(classname="light", name=f"lamp_{i}_{'left' if side > 0 else 'right'}",
+                                        origin=f"{x} {side * 68} 114", light_radius="275 250 300",
+                                        _color="0.38 0.36 0.32" if side > 0 else "0.31 0.35 0.38")))
     (game / path.with_suffix(".map")).write_text("Version 2\n" + "".join(entities), encoding="ascii")
 
     def run(suffix, commands, visible=False):
@@ -65,6 +67,8 @@ def main():
         if state == "CLOSED":
             commands.append("trigger gate")
         commands += ["wait 450", f"echo END_{state}"]
+        if state == "OPEN":
+            commands += ["screenshot screenshots/saber_return_room.png", "wait 5"]
     cfg = scratch / "configs" / (name + ".cfg")
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     trace = run("play", ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
