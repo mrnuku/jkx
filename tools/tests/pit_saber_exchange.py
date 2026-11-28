@@ -928,6 +928,19 @@ def check_wall_chase(trace, mode):
     print(f"Luke released the wall after {elapsed} ms with {previous[0]} still on the torso")
 
 
+def check_player_jump_attack(trace):
+    starts = re.findall(r"^SABER_BIND actor=player1 move=15 clip=BOTH_FORCELEAP2_T__B_ both=1 .*start=(\d+) .*event=jump_attack$", trace, re.M)
+    sounds = re.findall(r"^SABER_SPECIAL_TAKEOFF t=(\d+) actor=player1 move=15 jump=([1-9]\d*) force=([1-9]\d*)$", trace, re.M)
+    if not starts or starts != [tick for tick, _, _ in sounds]:
+        raise RuntimeError("Expected both takeoff sounds once per full-body player jump attack")
+    binds = re.findall(r"^SABER_BIND actor=player1 move=\d+ clip=(\S+) .*start=(\d+) end=(\d+) event=(\w+)$", trace, re.M)
+    if not any(clip.startswith("BOTH_S3_") and jump == "BOTH_FORCELEAP2_T__B_" and event == "jump_attack"
+               and 0 < int(tick) - int(start) < 500 and int(tick) < int(end)
+               for (clip, start, end, _), (jump, tick, _, event) in zip(binds, binds[1:])):
+        raise RuntimeError("No player jump attack interrupted the opening 500 ms of a strong windup")
+    print(f"Player jump attacks: {len(starts)}, first at {starts[0]} ms, jump and Force sounds {sounds[0][1:]} ms")
+
+
 def check_player_lunge(log):
     lunges = re.findall(r"^SABER_BIND actor=player1 move=14 clip=BOTH_LUNGE2_B__T_ .*start=(\d+)", log, re.M)
     if not lunges:
@@ -1862,6 +1875,7 @@ def main():
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--chase-voice", action="store_true",
                         help="hold a visible opponent at long range and check the retail numbered chase sample")
+    parser.add_argument("--player-jump-attack", action="store_true", help="jump forward during a strong-style attack start on the safe-left Pit route")
     parser.add_argument("--player-lunge", action="store_true", help="perform fast-style crouch lunges on the authored left approach to Tavion")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
@@ -1971,6 +1985,8 @@ def main():
         parser.error("--throw-alternate requires a separate native ranged Desann battle")
     if args.chase_voice and not (args.native_only and args.battle == "ranged" and args.opponent in ("desann", "reborn")):
         parser.error("--chase-voice requires a native ranged Desann or Reborn trial")
+    if args.player_jump_attack and not (args.engage_tavion and args.style == 3 and not args.tap_attacks and not args.lateral_cuts):
+        parser.error("--player-jump-attack requires --engage-tavion --style 3 and its own attack inputs")
     if args.player_lunge and not (args.engage_tavion and args.style == 1 and not args.tap_attacks and not args.lateral_cuts):
         parser.error("--player-lunge requires --engage-tavion --style 1 and its own attack inputs")
     if args.tap_attacks and (not args.engage_tavion or args.lateral_cuts or args.clip_ffmpeg or
@@ -2086,6 +2102,8 @@ def main():
     stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
     if args.engage_tavion:
         stem += "_aimed"
+        if args.player_jump_attack:
+            stem += "_jump_attack"
         if args.player_lunge:
             stem += "_lunge"
         if args.tap_attacks:
@@ -2406,6 +2424,9 @@ def main():
                        "openq4_testInput 1000 forward 127", "wait 66", "getviewpos"])
         native.append("testMission call reportPlayerOffense")
         exchanges = [(None, True, 60), (None, False, 12)] * 30
+        if args.player_jump_attack:
+            native.extend(['spawn target_setkeyval name jump_landing origin "860 -1092 24"', "wait 2"])
+            exchanges = [(None, False, 64), (None, True, 5), (None, True, 14), (None, False, 100)]
         if args.player_lunge:
             exchanges = [(None, False, 45), (None, True, 16)] * 24
         if args.tap_attacks:
@@ -2468,7 +2489,10 @@ def main():
         if i in capture_indices:
             reference.append(f"screenshot_png {stem}_{i}")
         ms = round(frames * 1000 / 60)
-        if args.player_lunge:
+        if args.player_jump_attack:
+            controls = ("forward 127 jump attack" if frames == 14 else "forward 127 attack") if attack else ""
+            native.append(f"openq4_testInput {ms} {controls} aim jump_landing")
+        elif args.player_lunge:
             controls = "forward 127 crouch attack" if attack else ""
             native.append(f"openq4_testInput {ms} {controls} aim tavion joint thoracic")
         elif args.engage_tavion and attack:
@@ -3098,17 +3122,19 @@ void presentAlternateTarget() {
               f"victim contact {sum(int(s[7]) > 0 for s in strikes)}, "
               f"blade interception {sum(int(s[8]) for s in strikes)}")
         hits = re.findall(r"^JKX_DUELIST_HIT (player1|tavion) (player1|tavion) -?\d+ t=(\d+) damage=([1-9]\d*)", trace, re.M)
-        if not any(float(fraction) > 0 for _, fraction, _ in locations):
+        if not args.player_jump_attack and not any(float(fraction) > 0 for _, fraction, _ in locations):
             raise RuntimeError("Player exchange produced no classified Tavion surface contact. "
                                f"Recorded damaging contacts: {hits}")
         if any(victim == "player1" and int(damage) > 50 for _, victim, _, damage in hits):
             raise RuntimeError(f"Saber-armed player took over 50 damage in one pass: {hits}")
-        if {(attacker, victim) for attacker, victim, _, _ in hits} != {("player1", "tavion"), ("tavion", "player1")}:
+        if not args.player_jump_attack and {(attacker, victim) for attacker, victim, _, _ in hits} != {("player1", "tavion"), ("tavion", "player1")}:
             raise RuntimeError(f"Missing reciprocal damage in the player-Tavion exchange: {hits}")
         print("Damaging player-Tavion contacts:", hits)
         if args.check_torso_power:
             check_torso_power(trace, root / "references/OpenJK/codeJK2/game", ("player1", "tavion"))
-        if args.player_lunge:
+        if args.player_jump_attack:
+            check_player_jump_attack(trace)
+        elif args.player_lunge:
             check_player_lunge(trace)
         elif args.style:
             check_player_style_contact(trace, args.style, strikes)

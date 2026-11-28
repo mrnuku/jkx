@@ -3501,3 +3501,9 @@ In the staged authored-start safe-left Pit encounter with --player-lunge --style
 In an ordinary Luke–Tavion bridge fight, Tavion started a lunge at 36976 ms. At 37248 ms her blade crossed Luke's on frame 9. Luke bound BOTH_K1_S1_T_ and Tavion bound the bottom-quadrant recoil BOTH_V1_B__S1 on that same tick. Luke subsequently lost the duel.
 
 Outcast's player lunge emits EV_JUMP, while the jump attack and flips also play the Force jump on the body channel. The staged player's safe-left Pit fight recorded four lunges and four 548 ms jump samples, with no Force jump sample on any lunge. The runtime verifier now checks a lunge contacting Tavion or her saber and one takeoff sound per accepted lunge. The Force sound on a player flip or jump attack was matched to source but was not exercised in this encounter.
+
+### Jump input during the opening of a strong cut
+
+Outcast PM_CheckJump permits a forward jump attack during the first 500 ms of an ordinary cut or PM_SaberInTransitionAny, which includes the attack starts. JKX rejected starts in the weapon and again in the shared move controller. Both now use the same retail move and time predicate. The player checks the current leg pose for a spin and accepts the authored saber stances for the strong jump's stationary gate.
+
+In the staged Pit test (--native-only --from-spawn --engage-tavion --style 3 --player-jump-attack), player input started BOTH_S3_S1_T_ at 11360 ms and bound the full-body BOTH_FORCELEAP2_T__B_ at 11520 ms. The jump and Force sound durations on that tick were 548 and 1410 ms. The player rose from Z -31.75 to 69.88 in the sampled poses and landed back at -31.75. The test aims at a fixed upper-floor landing on the safe-left approach, and measures takeoff rather than damage to Tavion. The native move fixture includes the 499/500 ms boundary and excluded moves.

@@ -1280,7 +1280,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		return NULL;
 	}
 	if ( style == 3 && saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE && owner->usercmd.upmove > 0 &&
-		 gameLocal.time - lastGroundTime <= USERCMD_MSEC && gameLocal.time - lastStationaryTime <= 500 ) {
+		 gameLocal.time - lastGroundTime <= USERCMD_MSEC && ( stance || gameLocal.time - lastStationaryTime <= 500 ) ) {
 		return jkx::StrongJumpAttack( forward, velocity );
 	}
 	if ( style != 2 ) {
@@ -1380,10 +1380,9 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 			return SRESULT_DONE;
 		}
 		if ( saberMoves.Committed( ) ) {
-			if ( ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
-				   saberMoves.Phase( ) == jkxSaberMoveController::PHASE_TRANSITION ) &&
+			if ( jkx::CanStartJumpAttack( saberMoves.Current( ), gameLocal.time - pose->GetStartTime( ) ) &&
 				 moveStyle >= 2 && owner->usercmd.upmove > 0 && owner->usercmd.forwardmove > 0 &&
-				 gameLocal.time - pose->GetStartTime( ) <= 500 ) {
+				 !jkx::SpinningSaberPose( animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) {
 				idVec3		velocity;
 				const char *special = SelectSpecial( moveStyle, velocity );
 				if ( special != NULL && StartSpecial( special, velocity, rank ) ) {
