@@ -93,6 +93,7 @@ public:
 	}
 	void Save( idSaveGame *out ) const;
 	void Restore( idRestoreGame *in );
+	void RestoreLockPose( idActor &actor );
 	static jkx::saberMoveName_t Cut( jkx::saberQuadrant_t start );
 	static jkx::saberMoveName_t Start( jkx::saberQuadrant_t start );
 	static jkx::saberMoveName_t Chain( jkx::saberQuadrant_t from, jkx::saberQuadrant_t to );

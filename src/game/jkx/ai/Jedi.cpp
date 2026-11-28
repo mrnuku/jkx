@@ -338,6 +338,7 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 	int savedPhase;
 	in->ReadInt( savedPhase );
 	saberMoves.Restore( in );
+	saberMoves.RestoreLockPose( *this );
 	in->ReadInt( attackStyle );
 	in->ReadInt( phaseStart );
 	in->ReadInt( saberThrowStart );
