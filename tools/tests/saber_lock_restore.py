@@ -57,7 +57,10 @@ def main():
     parser.add_argument("--next-enemy", action="store_true", help="give Luke a second opponent immediately after the hand finisher")
     parser.add_argument("--lock-push", action="store_true", help="use two civilian-rank duelists on easy to exercise the late rank-three Push decision")
     parser.add_argument("--class-strength", action="store_true", help="check a Reborn-class variant using Luke's definition")
+    parser.add_argument("--boss-threshold", action="store_true", help="replay a boss-class lock at 50 and 51 health")
     args = parser.parse_args()
+    if args.boss_threshold and (args.lock_only != "reborn" or args.expect_finisher or args.lock_push):
+        parser.error("--boss-threshold requires --lock-only reborn without a forced finisher")
     if args.class_strength and (args.lock_only != "tavion" or args.lock_push or args.expect_finisher):
         parser.error("--class-strength requires --lock-only tavion without a forced outcome")
     if args.hide_limb and args.expect_finisher != "hand":
@@ -107,6 +110,14 @@ def main():
         end = commands.index("echo RESUME_PAIR") + 2
         commands = tuple(line if line == "remove tavion" else line.replace("tavion", args.lock_only)
                          for line in commands[:end]) + ("wait 1000", "echo PAIR_DONE")
+        if args.boss_threshold:
+            commands = tuple(line + " npc_class tavion" if line.startswith("spawn reborn ") else line
+                             for line in commands)
+            save = commands.index("echo SAVE_PAIR")
+            commands = commands[:save] + ("testMission call setEligibleHealth", "wait 1") + commands[save:]
+            commands += ("echo BOSS_CONTROL", "loadGame saber_pair_fixture", "testMission call setProtectedHealth",
+                         "wait 450", "echo CONTROL_DONE")
+            commands = tuple("wait 450" if line == "wait 1000" else line for line in commands)
         if args.class_strength:
             commands = tuple(line + " npc_class reborn saber_offense 1" if line.startswith("spawn luke ") else line
                              for line in commands)
@@ -140,6 +151,9 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
+        if args.boss_threshold:
+            stream.write("void setEligibleHealth() { $reborn.setHealth(50); }\n"
+                         "void setProtectedHealth() { $reborn.setHealth(51); }\n")
         if args.rng_offset:
             stream.write(f"void advanceLockRandom() {{ float i; for (i = 0; i < {args.rng_offset}; i++) "
                          "{ sys.random(1); } }\n")
@@ -174,6 +188,34 @@ void watchFinisher() {
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
     assert "TEST_SABER_LOCK entered=1" in text
     before, after = re.split(r"(?m)^RESUME_PAIR\s*$", text)
+    if args.boss_threshold:
+        after, control = re.split(r"(?m)^BOSS_CONTROL\s*$", after)
+        finishes = re.compile(r"^SABER_LOCK_FINISH .*?victor=luke loser=reborn outcome=(hand|disarm) applied=1 ", re.M)
+        releases = re.compile(r"^SABER_UNLOCK time=(\d+) actors=reborn,luke result=0 frame=(-?\d+) winner=luke strength=(\d+)$", re.M)
+        expected = releases.search(after)
+        assert expected and releases.search(control) and expected.groups() == releases.search(control).groups()
+        for segment, health in ((after, 50), (control, 51)):
+            assert re.search(rf"^SABER_LOCK_TICK t={expected[1]} actor=reborn peer=luke .* hp={health},", segment, re.M)
+        # Before the last five seconds retail skips the Push draw. Replay the
+        # recorded idRandom input against both possible AI_Jedi pressure rules.
+        requests = re.findall(r"^SABER_LOCK_INPUT t=(\d+) actor=reborn held=(\d) request=(\d) seed=(-?\d+)$",
+                              after.split("SABER_UNLOCK", 1)[0], re.M)
+        deadline = int(re.search(r"^SABER_LOCK_TICK .*? end=(\d+) hp=", after, re.M)[1])
+        distinguish = 0
+        for tick, held, request, seed in requests:
+            if deadline - int(tick) < 5000:
+                continue
+            fraction = ((69069 * int(seed) + 1) & 0x7fff) / 32768
+            tavion_tap = held == "0" and fraction * 7 >= 4
+            civilian_tap = held == "0" and fraction * 5 >= 4
+            assert int(request) == int(tavion_tap), (tick, seed, request)
+            distinguish += tavion_tap != civilian_tap
+        assert distinguish, "No input distinguished Tavion pressure from the civilian rank rule"
+        print(f"{distinguish} lock inputs distinguished the authored class from civilian pressure")
+        assert finishes.findall(after) == finishes.findall(before) and len(finishes.findall(after)) == 1
+        assert "SABER_LOCK_FINISH " not in control.split("CONTROL_DONE")[0]
+        print(f"Luke won both at {expected[1]} ms with strength {expected[3]}: "
+              f"{finishes.search(after)[1]} at 50 health, no finisher at 51")
     interrupted = ""
     if not args.lock_only:
         after, interrupted = re.split(r"(?m)^INTERRUPT_PAIR\s*$", after)
