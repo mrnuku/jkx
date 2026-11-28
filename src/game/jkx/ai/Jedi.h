@@ -178,7 +178,7 @@ private:
 	void EndForceChannel( bool playRelease );
 	bool ForceTrace( const idActor &target, float range ) const;
 	void UpdateThrownSaber( );
-	idVec3 ThrownSaberAim( const idVec3 &hand, float distance ) const;
+	idVec3 ThrownSaberAim( const idVec3 &hand, float distance );
 	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );
 	bool RequestsHiltPickup( ) const;
 	bool SaberThrowButton( ) const;
