@@ -359,8 +359,8 @@ def wound_replay_commands(style, directional=False):
                 commands.extend(["set pit_duel_side 0", f"set pit_duel_hold {hold * 16}",
                                  "testMission call choosePlayerDuelInput", "wait 2",
                                  "openq4_testInput $ pit_duel_ms forward $ pit_duel_forward attack aim tavion joint thoracic"])
-            # Pulse 13 is the right-to-left cut at 33280 ms in the saved medium-style exchange.
-            elif movement in directions and pulse == 13:
+            # Fast and medium reach their candidate clashes on different attack pulses.
+            elif movement in directions and pulse == (12 if style == 1 else 13):
                 commands.extend(["echo WOUND_DIRECTED_CUT",
                                  f"openq4_testInput {hold * 16} {directions[movement]} attack aim tavion joint thoracic"])
             else:
@@ -482,8 +482,8 @@ def report_wound_trials(trace, style, require_lock=False, directional=False):
         if directional and movement != "stationary":
             pulse = trial.split("WOUND_DIRECTED_CUT", 1)[1].split("testMission: name=player1", 1)[0]
             clips = list(dict.fromkeys(re.findall(r"^SABER_POSE .*?actor=player1 .*?torso=(\w+)", pulse, re.M)))
-            expected = {"left": "BOTH_A2__R__L", "right": "BOTH_A2__L__R", "top": "BOTH_A2_T__B_",
-                        "diagonal_left": "BOTH_A2_TR_BL", "diagonal_right": "BOTH_A2_TL_BR"}
+            expected = {"left": f"BOTH_A{style}__R__L", "right": f"BOTH_A{style}__L__R", "top": f"BOTH_A{style}_T__B_",
+                        "diagonal_left": f"BOTH_A{style}_TR_BL", "diagonal_right": f"BOTH_A{style}_TL_BR"}
             assert expected[movement] in clips, f"{movement} expected {expected[movement]}, played {clips}"
             print(f"Directed {movement} pulse: {clips}")
         draws = re.findall(r"^SABER_LOCK_CHANCE .* eligible=([01])$", trial, re.M)
@@ -2073,7 +2073,7 @@ def main():
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
     parser.add_argument("--check-torso-power", action="store_true", help="compare unboosted safe-left sweeps with the local retail animation enum")
     parser.add_argument("--check-neutral-aim", action="store_true", help="compare neutral medium cuts with and without target selection on the saved Pit floor")
-    parser.add_argument("--wound-directions", action="store_true", help="vary the direction of the cut at the wounded medium-style clash")
+    parser.add_argument("--wound-directions", action="store_true", help="vary the direction of the cut at the wounded fast- or medium-style clash")
     parser.add_argument("--require-wounded-lock", action="store_true", help="require a paired lock to resolve while the player is alive at 25 HP or less")
     parser.add_argument("--replay-wound", action="store_true", help="compare player input timings from the isolated naturally wounded Pit checkpoint")
     parser.add_argument("--wounded-checkpoint", action="store_true", help="save the first live player at 25 HP or less during the Pit fight and replay from that wound")
@@ -2203,8 +2203,8 @@ def main():
         parser.error("--player-lunge requires --engage-tavion --style 1 and its own attack inputs")
     if args.check_neutral_aim and not (args.replay_wound and args.style == 2 and not args.require_wounded_lock and not args.wound_directions):
         parser.error("--check-neutral-aim requires a medium-style wounded replay on its own")
-    if args.wound_directions and not (args.replay_wound and args.style == 2):
-        parser.error("--wound-directions requires --replay-wound --style 2")
+    if args.wound_directions and not (args.replay_wound and args.style in (1, 2)):
+        parser.error("--wound-directions requires --replay-wound and fast or medium style")
     if args.require_wounded_lock and not args.replay_wound:
         parser.error("--require-wounded-lock requires --replay-wound")
     if args.wounded_checkpoint and args.replay_wound:
