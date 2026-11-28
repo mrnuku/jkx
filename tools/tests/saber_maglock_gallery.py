@@ -169,16 +169,19 @@ def extract(files, game):
                                       origin=vec((side * 209, bay, 115)),
                                       light_radius="98 145 185", _color="0.64 0.64 0.60")))
     for row in range(4):
+        bay = -330 + 220 * row
+        world.append(_brush(-42, bay - 8, 260, 42, bay + 8, 264,
+                            {"-z": "textures/jk2/gallery/ceiling_panel"}, WALL))
         actors.append(entity(dict(classname="light", name=f"aisle_overhead_{row}",
-                                  origin=vec((0, -330 + 220 * row, 198)),
-                                  light_radius="360 280 390", _color="0.90 0.91 0.94")))
+                                  origin=vec((0, bay, 246)),
+                                  light_radius="312 224 360", _color="0.46 0.48 0.52")))
     for end in (-1, 1):
         actors.append(entity(dict(classname="light", name=f"aisle_end_{end + 1}",
                                   origin=vec((0, end * 432, 148)),
                                   light_radius="260 330 248", _color="0.48 0.50 0.54")))
     if len(locks) != sum(map(len, CASES.values())):
         raise ValueError(f"Missing doors: {locks}")
-    materials = []
+    materials = ["textures/jk2/gallery/ceiling_panel\n{\n { map _white\n rgb 0.85 }\n}\n"]
     for tex in sorted(textures):
         source_image = "textures/common/glass2" if tex == "textures/common/glass_reflective" else tex
         image = next((source_image + ext for ext in (".tga", ".jpg", ".png") if source_image + ext in files), None)
