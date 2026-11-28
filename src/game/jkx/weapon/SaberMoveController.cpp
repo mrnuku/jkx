@@ -9,6 +9,7 @@
 #include "HitLocation.h"
 #include "WeaponSaber.h"
 #include "../ai/Jedi.h"
+#include "../OutcastRandom.h"
 
 // Decision and playback rules adapted from Outcast SP PM_SetSaberMove,
 // PM_SaberKataDone and PM_SpinningSaberAnim (Raven Software / OpenJK).
@@ -1092,7 +1093,7 @@ int LockStrength( idActor &actor ) {
 	const int	base  = ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) )
 							? 5
 							: actor.spawnArgs.GetInt( "saber_offense", "1" );
-	return base + gameLocal.random.RandomInt( skill + 1 );
+	return base + jk2::RandomInteger( gameLocal.random, skill + 1 );
 }
 
 float StandingTop( idActor &actor ) {
@@ -1532,8 +1533,9 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 			if ( !won ) {
 				const int a = LockStrength( actor );
 				const int b = LockStrength( *other );
-				result = a > 1 && b > 1 && gameLocal.random.RandomInt( idMath::Abs( a - b ) + 2 ) == 0 ? LOCK_DRAW
-																									   : LOCK_STALEMATE;
+				result		= a > 1 && b > 1 && jk2::RandomInteger( gameLocal.random, idMath::Abs( a - b ) + 2 ) == 0
+								  ? LOCK_DRAW
+								  : LOCK_STALEMATE;
 			}
 			// On timeout the actor processing PM_SaberLockBreak takes the initiating side of the draw.
 			if ( d_saberBattleLog.GetBool( ) ) {
@@ -1552,7 +1554,7 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 				finisher =
 					LockFinisher( winner ? lockPose : peer->lockPose, victor.spawnArgs.GetInt( "saber_offense" ),
 								  strength, loser.IsType( idPlayer::Type ), master, loser.health, []( int bound ) {
-									  return gameLocal.random.RandomInt( bound );
+									  return jk2::RandomInteger( gameLocal.random, bound );
 								  } );
 			}
 			peer->FinishPair( *other, result, !winner, true, finisher );

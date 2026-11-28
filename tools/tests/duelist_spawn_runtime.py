@@ -211,7 +211,11 @@ def main():
     ambush.add_argument("--player-lock-pressure", action="store_true", help="measure held and tapped player attack against a zero-strength opponent")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
+    parser.add_argument("--lock-rng-offset", type=int, default=0,
+                        help="start the controlled player finisher trials this many random draws after the saved lock")
     args = parser.parse_args()
+    if args.lock_rng_offset < 0 or (args.lock_rng_offset and not args.player_lock_disarm):
+        parser.error("--lock-rng-offset requires --player-lock-disarm and a nonnegative count")
     if args.ignore_pain and not args.ambush_pain:
         parser.error("--ignore-pain requires --ambush-pain")
     charge, _, sense = (args.follow_charge or "").partition("-")
@@ -261,7 +265,8 @@ def main():
                     "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300",
                     "testMission call armLockTarget", "testMission call preparePlayerDisarm", "wait 1",
                     "testHitMaterials player1 saberLock lock_target", "wait 3", "echo SAVE_DISARM_CONTEST", "saveGame player_disarm_contest"]
-        for offset in range(12 if args.player_lock_disarm == "hand" else 4):
+        trial_count = 12 if args.player_lock_disarm == "hand" else 4
+        for offset in range(args.lock_rng_offset, args.lock_rng_offset + trial_count):
             commands += [f"echo DISARM_OFFSET_{offset}"]
             if offset:
                 commands += ["loadGame player_disarm_contest"] + ["testMission call advanceDisarmRandom1"] * offset
@@ -2022,12 +2027,18 @@ void killShadow() {
         if "TEST_SABER_LOCK entered=1" not in log:
             raise RuntimeError("Player did not enter the controlled lock")
         if args.player_lock_disarm == "hand":
-            lethal = re.search(r"^SABER_LOCK_FINISH .*loser=player1 outcome=hand applied=1 hp=(-?\d+) clip=BOTH_RIGHTHANDCHOPPEDOFF", log, re.M)
-            assert lethal and int(lethal[1]) <= 0, "No lethal hand finisher against the low-health player"
-            hand = re.search(r"^SABER_HAND_DETACH actor=player1 .*kyle_gameplay_wrist.md5mesh joints=(\d+) .*poseError=([\d.]+) hilt=1$", log, re.M)
-            assert hand and int(hand[1]) > 0 and float(hand[2]) < 0.01, "Player hand, wrist or held hilt failed to separate at the strike pose"
-            print(hand[0])
-            print(lethal[0])
+            checked = 0
+            for trial in log.split("PLAYER_DISARM_TRIAL_END"):
+                lethal = re.search(r"^SABER_LOCK_FINISH .*loser=player1 outcome=hand applied=1 hp=(-?\d+) clip=BOTH_RIGHTHANDCHOPPEDOFF", trial, re.M)
+                if not lethal:
+                    continue
+                assert int(lethal[1]) <= 0, lethal[0]
+                hand = re.search(r"^SABER_HAND_DETACH actor=player1 .*kyle_gameplay_wrist.md5mesh joints=(\d+) .*poseError=([\d.]+) hilt=1$", trial[:lethal.start()], re.M)
+                assert hand and int(hand[1]) > 0 and float(hand[2]) < 0.01, "Missing posed wrist, hand or hilt in the lethal trial"
+                checked += 1
+                print(hand[0])
+                print(lethal[0])
+            assert checked, "No lethal hand finisher against the low-health player"
             return
         outcome = re.search(r"^SABER_LOCK_FINISH .*loser=player1 outcome=disarm applied=1 hp=20 ", log, re.M)
         if not outcome:
@@ -2040,15 +2051,20 @@ void killShadow() {
         settle = re.search(r"^PLAYER_HILT_SETTLE t=(\d+) position=(.+)$", first, re.M)
         assert settle and first.index("SAVE_LOOSE_HILT") < settle.start(), "Save did not capture an airborne hilt"
         assert settle[0] in restored, "Restored hilt landed at a different time or position"
-        axes = re.compile(r"^SABER_FLIGHT_AXIS t=(\d+) hilt=player1_weapon_world angles=(.*?) socket=(.+)$", re.M)
+        axes = re.compile(r"^SABER_FLIGHT_AXIS t=(\d+) hilt=player1_weapon_world angles=(.*?) socket=(.*?) position=(.+)$", re.M)
         def hilt_samples(trace):
-            return {int(t): (angles, socket) for t, angles, socket in axes.findall(trace)}
+            return {int(t): (angles, socket, pos) for t, angles, socket, pos in axes.findall(trace)}
         original_axes = hilt_samples(first.partition("SAVE_LOOSE_HILT")[2])
         restored_axes = hilt_samples(restored)
         landing = int(settle[1])
-        airborne = [t for t in restored_axes if t < landing and t in original_axes]
-        assert len(airborne) >= 2 and len({restored_axes[t] for t in airborne}) > 1
-        assert all(original_axes[t] == restored_axes[t] for t in airborne), "Hilt rotation diverged on reload"
+        airborne = {t: pose for t, pose in original_axes.items() if t < landing}
+        replayed = {t: pose for t, pose in restored_axes.items() if t < landing}
+        assert len(airborne) >= 2 and len({pose[2] for pose in airborne.values()}) > 1
+        assert len({pose[0] for pose in airborne.values()}) > 1, "Airborne hilt did not rotate"
+        assert replayed.keys() == airborne.keys(), ("Missing hilt samples", airborne.keys() ^ replayed.keys())
+        for tick, pose in airborne.items():
+            assert replayed[tick] == pose, (tick, pose, replayed[tick])
+        print(f"Replayed {len(airborne)} airborne hilt positions and orientations through landing at {landing} ms")
         landed = {value for t, value in restored_axes.items() if landing <= t < landing + 1000}
         assert len(landed) == 1 and float(next(iter(landed))[1].split()[2]) == 0, "Resting hilt must stay flat"
         timeout = re.compile(r"^PLAYER_HILT_TIMEOUT t=(\d+) settled=(\d+) position=(.+)$", re.M)
