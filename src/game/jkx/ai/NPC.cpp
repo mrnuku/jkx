@@ -23,6 +23,13 @@ static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_le
 											   "bs_wander", "bs_flee",	  "bs_advance_fight" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
+void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( !aifl.dead ) {
+		spawnArgs.SetInt( "deathTime", gameLocal.time );
+	}
+	idAI::Killed( inflictor, attacker, damage, dir, location );
+}
+
 void jkxNPC::Spawn( ) {
 	// Actors can be visible before their first AI or cinematic command. Seed the
 	// split channels so those commands can replace either half independently.

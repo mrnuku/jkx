@@ -130,6 +130,13 @@ void neutralRearTarget() {
 void reportRearTrace() {
     sys.println("REAR_LOOK " + $player1.getIntKey("lookEnemy"));
 }
+void clearLookOpponent() {
+    $player1.setKey("lookEnemy", "0");
+    $player1.setKey("lookTargetClearTime", "0");
+}
+void killLookOpponent() {
+    $throw_target.kill();
+}
 void setupTwoTargets() {
     vector origin = $player1.getOrigin();
     $player1.setViewAngles('0 0 0');
@@ -526,6 +533,7 @@ def main() -> None:
     parser.add_argument("--throw-optics", action="store_true", help="check both orders of selecting optics and throwing the saber")
     parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
     parser.add_argument("--rear-range", action="store_true", help="check backward attack selection between two Pit opponents")
+    parser.add_argument("--look-corpse", action="store_true", help="check saber target selection after an opponent dies")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
@@ -555,7 +563,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range):
+    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -682,6 +690,18 @@ def main() -> None:
                          "openq4_testInput 160 back 127 attack", "wait 45", "testMission call reportTrackedOpponent",
                          "wait 2", "echo END_RANGE"]
         commands.append("echo SABER_SMOKE_DONE")
+    if args.look_corpse:
+        label = "pit-player-look-corpse"
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "d_saberBattleLog 1", "testMission call wetInputSetup", "wait 90",
+                    "testMission call reportRearTrace", "wait 2", "testMission call killLookOpponent", "wait 12", "saveGame look_corpse",
+                    "testMission call clearLookOpponent", "wait 3", "testMission call reportRearTrace", "wait 2",
+                    "openq4_testInput 500 attack", "wait 2", "testMission call clearLookOpponent", "wait 3",
+                    "testMission call reportRearTrace", "wait 40", "testMission call reportRearTrace", "wait 260",
+                    "testMission call reportRearTrace", "wait 2", "loadGame look_corpse",
+                    'spawn stormtrooper name live_opponent origin "840 -1050 -31.75" team 1 ignoreEnemies 1',
+                    "wait 4", "testMission call clearLookOpponent", "wait 3", "testMission call reportTrackedOpponent",
+                    "wait 2", "echo SABER_SMOKE_DONE"]
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -705,6 +725,12 @@ def main() -> None:
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.look_corpse:
+        targets = list(map(int, re.findall(r"^REAR_LOOK (\d+)$", text, re.M)))
+        assert len(targets) == 5 and targets[0] > 0 and targets == [targets[0], targets[0], 0, targets[0], 0], targets
+        assert "TRACKED_OPPONENT live_opponent" in text
+        print("Verified fresh corpse reacquisition, attack suppression, expiry and selection of a living opponent after reload.")
+        return
     if args.rear_range:
         for style, front, rear, acquire in cases_range:
             section = text.split(f"RANGE_{style}_{front}_{rear} ", 1)[1].split("END_RANGE ", 1)[0]
