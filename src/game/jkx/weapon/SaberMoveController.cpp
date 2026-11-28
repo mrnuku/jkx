@@ -1105,6 +1105,23 @@ void AlignLock( idActor &actor, const idVec3 &direction, float distance, const i
 	idPhysics *physics = actor.GetPhysics( );
 	trace_t	   trace;
 	physics->ClipTranslation( trace, direction * distance, NULL );
+	if ( d_saberBattleLog.GetBool( ) ) {
+		const idEntity *obstruction = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+		gameLocal.Printf( "SABER_LOCK_TRAVEL actor=%s distance=%.3f fraction=%.4f obstruction=%s\n", actor.GetName( ),
+						  distance, trace.fraction, obstruction ? obstruction->GetName( ) : "none" );
+		if ( obstruction && obstruction->GetPhysics( ) ) {
+			const idPhysics *obstacle = obstruction->GetPhysics( );
+			gameLocal.Printf( "SABER_LOCK_HULL actor=%s start=%s mins=%s maxs=%s axis=%s\n", actor.GetName( ),
+							  physics->GetOrigin( ).ToString( 3 ), physics->GetBounds( )[ 0 ].ToString( 3 ),
+							  physics->GetBounds( )[ 1 ].ToString( 3 ), physics->GetAxis( ).ToAngles( ).ToString( 3 ) );
+			gameLocal.Printf( "SABER_LOCK_BLOCKER actor=%s origin=%s mins=%s maxs=%s axis=%s\n",
+							  obstruction->GetName( ), obstacle->GetOrigin( ).ToString( 3 ),
+							  obstacle->GetBounds( )[ 0 ].ToString( 3 ), obstacle->GetBounds( )[ 1 ].ToString( 3 ),
+							  obstacle->GetAxis( ).ToAngles( ).ToString( 3 ) );
+			gameLocal.Printf( "SABER_LOCK_CONTACT dir=%s id=%d contents=%d normal=%s\n", direction.ToString( 3 ),
+							  trace.c.id, trace.c.contents, trace.c.normal.ToString( 3 ) );
+		}
+	}
 	actor.SetOrigin( trace.endpos );
 	physics->SetLinearVelocity( vec3_origin );
 	if ( actor.IsType( idPlayer::Type ) ) {
