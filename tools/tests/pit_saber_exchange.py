@@ -2961,8 +2961,6 @@ void presentAlternateTarget() {
                 if abs(sum(a * b for a, b in zip(normal, sweep, strict=True))) < 0.95:
                     oblique += 1
         print(f"Tavion posed surface crossings: {crossings}, oblique to blade travel: {oblique}")
-        if not any(float(fraction) > 0 for _, fraction, _ in locations):
-            raise RuntimeError("Player exchange produced no classified Tavion surface contact")
         print(f"Tavion contact surfaces, health fractions and quarter-damage weights: {sorted(set(locations))}")
         print(f"Attacking rays tested against Tavion: {len(tavion_rays)}, crossing render bounds "
               f"{sum(r[2] == '1' for r in tavion_rays)}, hitting a posed triangle in either direction "
@@ -2976,6 +2974,9 @@ void presentAlternateTarget() {
               f"victim contact {sum(int(s[7]) > 0 for s in strikes)}, "
               f"blade interception {sum(int(s[8]) for s in strikes)}")
         hits = re.findall(r"^JKX_DUELIST_HIT (player1|tavion) (player1|tavion) -?\d+ t=(\d+) damage=([1-9]\d*)", trace, re.M)
+        if not any(float(fraction) > 0 for _, fraction, _ in locations):
+            raise RuntimeError("Player exchange produced no classified Tavion surface contact. "
+                               f"Recorded damaging contacts: {hits}")
         if any(victim == "player1" and int(damage) > 50 for _, victim, _, damage in hits):
             raise RuntimeError(f"Saber-armed player took over 50 damage in one pass: {hits}")
         if {(attacker, victim) for attacker, victim, _, _ in hits} != {("player1", "tavion"), ("tavion", "player1")}:
