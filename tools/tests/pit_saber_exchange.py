@@ -2365,6 +2365,8 @@ def main():
             direction = movement.removeprefix("move")
             native.append(f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else "")
                           + (" aim tavion joint thoracic" if args.engage_tavion else ""))
+        elif args.tap_attacks:
+            native.append("openq4_testInput 0")
         native.append(f"wait {frames}" if args.clip_ffmpeg else f"waitMsec {ms}")
         if args.engage_tavion:
             native.append("testMission player1")
