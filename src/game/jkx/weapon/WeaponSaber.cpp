@@ -15,7 +15,17 @@ static idCVar saberStyle( "saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARC
 static idCVar g_saberAutoBlocking( "g_saberAutoBlocking", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_CHEAT,
 								   "Automatically block incoming saber attacks and blaster bolts" );
 
-void jkxWeaponSaber::ReadBlockInput( idPlayer &player ) {
+void jkxWeaponSaber::FilterSaberInput( idPlayer &player ) {
+	if ( player.weapon != NULL && player.weapon->IsType( jkxWeaponSaber::Type ) &&
+		 ( player.usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ) {
+		jkxWeaponSaber *saber = static_cast<jkxWeaponSaber *>( player.weapon );
+		idVec3			base;
+		idMat3			axis;
+		if ( saber->flight == FLIGHT_HELD && saber->ReadBladeSocket( base, axis ) &&
+			 gameLocal.LiquidContentsAtPoint( base, &player ) != 0 ) {
+			player.usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		}
+	}
 	if ( ( player.usercmd.flags & UCF_SABER_BLOCK ) && !g_saberAutoBlocking.GetBool( ) ) {
 		player.spawnArgs.SetInt( "saberBlockingTime", gameLocal.time + 100 );
 		player.usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
