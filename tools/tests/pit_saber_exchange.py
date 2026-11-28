@@ -211,6 +211,29 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit, observation=None
         clock.unlink(missing_ok=True)
 
 
+def check_fast_player_sweeps(trace, sweeps):
+    poses = {}
+    for match in re.finditer(r"^SABER_POSE t=(\d+) actor=player1 move=\d+ torso=(BOTH_A[123]_\S+) "
+                             r".*? base=([^\r\n]+?) tip=([^\r\n]+)$", trace, re.M):
+        poses[int(match[1])] = (match[2], tuple(map(float, match[3].split())),
+                                tuple(map(float, match[4].split())))
+    passes = {int(row[0]) for row in sweeps}
+    checked = 0
+    for start in passes:
+        # These fixtures run a 16 ms simulation. A 50 ms damage interval expires on the fourth tick.
+        frames = [poses.get(t) for t in range(start, start + 65, 16)]
+        if any(frame is None or frame[0] != frames[0][0] for frame in frames):
+            continue
+        if any(math.dist(frames[0][1], frame[1]) >= 63.9 for frame in frames[1:]):
+            continue
+        if math.dist(frames[0][2], frames[-1][2]) <= 64.1:
+            continue
+        if start + 64 not in passes:
+            raise RuntimeError(f"Missing fast player blade sweep at {start + 64} during {frames[0][0]}")
+        checked += 1
+    print(f"Uninterrupted player cuts with tip travel above 64 units: {checked} damage passes")
+
+
 def check_player_style_contact(trace, style, strikes):
     """Join damage to an active sweep and the torso pose actually played on that tick."""
     poses = {int(t): (int(move), clip) for t, move, clip in re.findall(
@@ -994,7 +1017,7 @@ def check_npc_lightning(trace, rank):
             if any(p[1].startswith("BOTH_FORCELIGHTNING_") for p in cast):
                 raise RuntimeError("Short NPC Lightning burst played a sustained-cast clip")
             if burst and burst[-1][0] >= burst[0][3] - 16 and len({p[2] for p in burst}) > 1:
-                print(f"Desann rank {rank}: short burst {start}–{burst[0][3]} ms")
+                print(f"Desann rank {rank}: short burst {start}â€“{burst[0][3]} ms")
                 return
         else:
             startup = next((p for p in cast if p[1] == "BOTH_FORCELIGHTNING_START"), None)
@@ -1786,15 +1809,15 @@ def main():
     if args.flight_strafe and (args.hold_throw != 2 or args.sustain_throw):
         parser.error("--flight-strafe requires --hold-throw 2 without --sustain-throw")
     if args.hold_throw and not (args.native_only and args.battle == "ranged" and args.opponent == "desann"):
-        parser.error("--hold-throw requires a native ranged Luke–Desann duel")
+        parser.error("--hold-throw requires a native ranged Lukeâ€“Desann duel")
     if args.attack_voice and not (args.native_only and args.battle == "near" and args.opponent == "reborn"):
-        parser.error("--attack-voice requires a native near Luke–Reborn duel")
+        parser.error("--attack-voice requires a native near Lukeâ€“Reborn duel")
     if args.hold_fire and not (args.native_only and args.battle == "near" and args.opponent == "tavion"):
-        parser.error("--hold-fire requires a native near Luke–Tavion duel")
+        parser.error("--hold-fire requires a native near Lukeâ€“Tavion duel")
     if args.held_hunt and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
         parser.error("--held-hunt requires the native Luke-Tavion bridge encounter")
     if args.hold_reborn and not (args.native_only and args.battle == "near" and args.opponent == "reborn"):
-        parser.error("--hold-reborn requires a native near Luke–Reborn duel")
+        parser.error("--hold-reborn requires a native near Lukeâ€“Reborn duel")
     if args.throw_alternate and (args.chase_voice or args.npc_pull is not None or args.npc_lightning or args.npc_grip
                                  or args.hilt_recovery or args.wrist_wall or args.return_wall or not (
                                      args.native_only and args.opponent == "desann" and args.battle == "ranged")):
@@ -1872,13 +1895,13 @@ def main():
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
         parser.error("--wall-lane requires --native-only --battle walkway")
     if args.wall_chase and not (args.wall_lane and args.opponent == "tavion"):
-        parser.error("--wall-chase requires the Luke–Tavion wall lane")
+        parser.error("--wall-chase requires the Lukeâ€“Tavion wall lane")
     if (args.require_rear or args.require_lunge or args.require_catch or args.require_force_during_throw) and not (args.native_only and args.battle):
         parser.error("saber movement checks require --native-only --battle")
     if args.second_opponent and not (args.native_only and args.battle and args.opponent == "tavion"):
         parser.error("--second-opponent requires a native Tavion battle")
     if args.walkway_edge and not (args.native_only and args.battle == "walkway" and args.opponent == "tavion" and not args.wall_lane):
-        parser.error("--walkway-edge requires a native Luke–Tavion walkway battle without added walls")
+        parser.error("--walkway-edge requires a native Lukeâ€“Tavion walkway battle without added walls")
     if args.player_speed and not args.from_spawn:
         parser.error("--player-speed requires --from-spawn")
     if args.player_lightning and not (args.from_spawn and args.native_only):
@@ -2195,11 +2218,18 @@ def main():
                      ("back", False, 30), ("moveright", True, 40), ("forward", False, 130),
                      ("forward", True, 48), ("moveleft", True, 40), ("back", True, 35)]
     if args.engage_tavion:
-        exchanges = [("forward", False, 60)] + [("forward", True, 60), ("moveright", True, 20)] * 30
+        # Start diagonally left relative to the authored spawn view, before locking aim.
+        native.extend(["set com_fixedTic 1", "wait 3", "getviewpos",
+                       "openq4_testInput 1200 forward 90 left 90", "wait 78", "getviewpos",
+                       "openq4_testInput 1600 forward 127", "wait 104", "getviewpos",
+                       "openq4_testInput 1300 forward 90 left 90", "wait 85", "getviewpos",
+                       "openq4_testInput 1600 forward 127", "wait 104", "getviewpos",
+                       "openq4_testInput 900 left 127", "wait 60", "getviewpos",
+                       "openq4_testInput 1000 forward 127", "wait 66", "getviewpos"])
+        exchanges = [(None, True, 60), (None, False, 12)] * 30
         if args.lateral_cuts:
-            exchanges = [("forward", False, 90)] + [
-                ("moveleft", True, 30), ("forward", False, 32),
-                ("moveright", True, 30), ("forward", False, 32)] * 18
+            exchanges = [("moveleft", True, 8), (None, True, 30),
+                         ("moveright", True, 8), (None, True, 30)] * 18
     if args.spectator:
         exchanges = [(None, False, 36)] * 12
     if args.clip_ffmpeg:
@@ -2248,12 +2278,19 @@ def main():
         if i in capture_indices:
             reference.append(f"screenshot_png {stem}_{i}")
         ms = round(frames * 1000 / 60)
-        if movement:
+        if args.engage_tavion and attack:
+            side = {"moveleft": 1, "moveright": -1}.get(movement, 0)
+            native.extend([f"set pit_duel_side {side}", f"set pit_duel_hold {ms}",
+                           "testMission call choosePlayerDuelInput", "wait 2",
+                           "openq4_testInput $ pit_duel_ms forward $ pit_duel_forward "
+                           "$ pit_duel_strafe $ pit_duel_amount attack aim tavion joint thoracic"])
+        elif movement:
             direction = movement.removeprefix("move")
             native.append(f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else "")
-                          + (" aim tavion joint thoracic" if args.engage_tavion else "")
-                          + (" jump" if args.engage_tavion and not args.lateral_cuts and i % 6 == 5 else ""))
+                          + (" aim tavion joint thoracic" if args.engage_tavion else ""))
         native.append(f"wait {frames}" if args.clip_ffmpeg else f"waitMsec {ms}")
+        if args.engage_tavion:
+            native.append("testMission player1")
         if i in capture_indices:
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
         if args.battle:
@@ -2264,6 +2301,46 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.engage_tavion:
+        functions.append("""
+void choosePlayerDuelInput() {
+    vector duelStart = $player1.getOrigin();
+    vector duelOffset = $tavion.getOrigin() - duelStart;
+    duelOffset_z = 0;
+    float duelSide = sys.strToFloat(sys.getcvar("pit_duel_side"));
+    sys.setcvar("pit_duel_ms", sys.getcvar("pit_duel_hold"));
+    sys.setcvar("pit_duel_forward", "0");
+    sys.setcvar("pit_duel_amount", "0");
+    sys.setcvar("pit_duel_strafe", "left");
+    if ($player1.getHealth() <= 0 || $tavion.getHealth() <= 0) {
+        sys.setcvar("pit_duel_ms", "0");
+        return;
+    }
+    vector duelStep = sys.vecNormalize(duelOffset) * 24;
+    if (sys.vecLength(duelOffset) <= 48) {
+        if (!duelSide) {
+            return;
+        }
+        duelStep = sys.CrossProduct('0 0 1', duelStep) * duelSide;
+    } else {
+        duelSide = 0;
+    }
+    vector duelNearFloor = duelStart + duelStep;
+    vector duelFarFloor = duelNearFloor + duelStep;
+    if (sys.tracePoint(duelNearFloor + '0 0 16', duelNearFloor - '0 0 20', 1, $player1) < 1 &&
+        sys.tracePoint(duelFarFloor + '0 0 16', duelFarFloor - '0 0 20', 1, $player1) < 1) {
+        if (duelSide != 0) {
+            if (duelSide < 0) {
+                sys.setcvar("pit_duel_strafe", "right");
+            }
+            sys.setcvar("pit_duel_amount", "127");
+        } else {
+            sys.setcvar("pit_duel_ms", "150");
+            sys.setcvar("pit_duel_forward", "110");
+        }
+    }
+}
+""")
     if args.overlap_path:
         functions.append("""
 void obstructPath() {
@@ -2696,9 +2773,13 @@ void presentAlternateTarget() {
             raise RuntimeError("No confirmed independent torso busy defense and duck against Luke")
     if args.engage_tavion:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        positions = re.findall(r"^testMission: name=player1 .*? origin=\(([-.\d ]+)\)", trace, re.M)
+        if not positions or any(float(position.split()[2]) < -60 for position in positions):
+            raise RuntimeError("Player left the upper arena floor or no route samples were recorded")
         sweeps = re.findall(r"^SABER_PLAYER_SWEEP t=(\d+) move=(\d+) power=(\d+) baseDamage=([\d.]+) "
                             r"hiltBlocked=(\d) rays=(\d+) actorTests=(\d+) victims=(\d+) guard=(\d)$", trace, re.M)
         strikes = [s for s in sweeps if float(s[3]) >= 1]
+        check_fast_player_sweeps(trace, sweeps)
         if not strikes:
             raise RuntimeError("No player damage-trace pass during a committed attack")
         rays = re.findall(r"^SABER_PLAYER_RAY t=(\d+) target=(\S+) localStart=\([^)]+\) localEnd=\([^)]+\) "
@@ -2718,6 +2799,8 @@ void presentAlternateTarget() {
               f"victim contact {sum(int(s[7]) > 0 for s in strikes)}, "
               f"blade interception {sum(int(s[8]) for s in strikes)}")
         hits = re.findall(r"^JKX_DUELIST_HIT (player1|tavion) (player1|tavion) -?\d+ t=(\d+) damage=([1-9]\d*)", trace, re.M)
+        if any(victim == "player1" and int(damage) > 50 for _, victim, _, damage in hits):
+            raise RuntimeError(f"Saber-armed player took over 50 damage in one pass: {hits}")
         if {(attacker, victim) for attacker, victim, _, _ in hits} != {("player1", "tavion"), ("tavion", "player1")}:
             raise RuntimeError(f"Missing reciprocal damage in the player-Tavion exchange: {hits}")
         print("Damaging player-Tavion contacts:", hits)

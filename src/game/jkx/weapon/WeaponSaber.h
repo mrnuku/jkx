@@ -23,6 +23,7 @@ public:
 	bool PlayGuard( const char *clip, bool broken );
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const;
+	void ReturnThrow( );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	void StopSwing( );
 	bool ToggleSaber( ) override;
@@ -40,9 +41,8 @@ private:
 	bool StartThrow( );
 	void UpdateThrow( );
 	void ClearThrow( );
-	void ReturnThrow( );
-	bool ThrowContact( const trace_t &trace, const idVec3 &start, const idVec3 &direction );
-	idVec3 ThrowTarget( int rank ) const;
+	bool HitBreakableWithHilt( const trace_t &trace, const idVec3 &direction );
+	idVec3 ThrowTarget( int rank, const idVec3 &hand, idActor *&target ) const;
 	bool PresentFirstPersonHilt( idVec3 &base, idMat3 &socket );
 	void ClearFirstPersonHilt( );
 
@@ -76,11 +76,6 @@ private:
 	bool	  flightPrevious   = false;
 	idVec3	  flightOldBase	   = vec3_origin;
 	idVec3	  flightOldTip	   = vec3_origin;
-
-	struct flightSweep_t {
-		jkxWeaponSaber &weapon;
-		bool operator( )( const idVec3 &base, const idVec3 &tip ) const;
-	};
 
 	jkx::saberOffense_t	 swing;
 	int					 actorAttack							= 0;

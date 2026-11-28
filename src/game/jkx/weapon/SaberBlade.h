@@ -2,6 +2,70 @@
 
 namespace jkx {
 
+inline idVec3 OutcastActorOrigin( const idActor &actor ) {
+	idVec3 origin = actor.GetPhysics( )->GetOrigin( );
+	origin.z += actor.GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+	return origin;
+}
+
+inline idActor *ThrownSaberEnemy( idActor &owner, idEntity *enemy, const idVec3 &hand, const idVec3 &position,
+								  bool traceTargets ) {
+	const idVec3 origin = OutcastActorOrigin( owner );
+	idVec3		 eye;
+	idMat3		 view;
+	owner.GetViewPos( eye, view );
+	const idVec3 forward = idAngles( 0.0f, view[ 0 ].ToYaw( ), 0.0f ).ToForward( );
+	idEntity	*entities[ MAX_GENTITIES ];
+	const int	 count = gameLocal.EntitiesTouchingBounds( &owner, idBounds( position ).Expand( 400.0f ), CONTENTS_BODY,
+														   entities, MAX_GENTITIES );
+	const pvsHandle_t pvs		 = gameLocal.pvs.SetupCurrentPVS( owner.GetPVSAreas( ), owner.GetNumPVSAreas( ) );
+	idActor			 *best		 = NULL;
+	float			  bestRating = 0.0f;
+	for ( int i = -1; i < count; ++i ) {
+		idEntity *entity = i < 0 ? enemy : entities[ i ];
+		if ( entity == NULL || entity == best || !entity->IsType( idActor::Type ) || entity->health <= 0 ||
+			 entity->IsHidden( ) || entity->fl.notarget ) {
+			continue;
+		}
+		idActor		*candidate = static_cast<idActor *>( entity );
+		const idVec3 target	   = OutcastActorOrigin( *candidate );
+		if ( candidate->team == owner.team || ( target - hand ).LengthSqr( ) > Square( 400.0f ) ) {
+			continue;
+		}
+		const idVec3 offset = target - origin;
+		if ( i >= 0 && !gameLocal.pvs.InCurrentPVS( pvs, candidate->GetPVSAreas( ), candidate->GetNumPVSAreas( ) ) ) {
+			continue;
+		}
+		const bool distant =
+			offset.x * offset.x + offset.y * offset.y > Square( 256.0f ) || idMath::Fabs( offset.z ) > 384.0f;
+		if ( distant && offset * view[ 0 ] <= 0.0f ) {
+			continue;
+		}
+		// G_ClearLOS tests SPOT_ORIGIN first and falls back to the target's head.
+		if ( i >= 0 || distant ) {
+			const bool originVisible = owner.CanSeeFrom( eye, target, false );
+			const bool headVisible	 = ( !originVisible || traceTargets ) && owner.CanSeeFrom( eye, candidate, false );
+			if ( traceTargets && i >= 0 ) {
+				gameLocal.Printf( "DUEL_THROW_SIGHT t=%d actor=%s designated=%s candidate=%s origin=%d head=%d\n",
+								  gameLocal.time, owner.GetName( ), enemy ? enemy->GetName( ) : "",
+								  candidate->GetName( ), int( originVisible ), int( headVisible ) );
+			}
+			if ( !originVisible && !headVisible ) {
+				continue;
+			}
+		}
+		idVec3		direction = target - position;
+		const float distance  = direction.Normalize( );
+		const float rating	  = ( 1.0f - distance / 400.0f ) * ( forward * direction );
+		if ( i < 0 || rating > bestRating ) {
+			best	   = candidate;
+			bestRating = rating;
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	return best;
+}
+
 inline bool HasEquippedSaber( const idEntity &actor ) {
 	if ( actor.IsType( idPlayer::Type ) ) {
 		const int slot = static_cast<const idPlayer &>( actor ).GetCurrentWeapon( );
@@ -14,10 +78,9 @@ inline bool HasActiveSaber( const idEntity &actor ) {
 	return actor.spawnArgs.GetBool( "saber_active" ) && HasEquippedSaber( actor );
 }
 
-// Spin the authored blade socket in the horizontal plane. The raw hilt mesh
-// may store its blade along any model axis.
-inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, const idVec3 &position, float angle,
-							  renderEntity_t &model, idVec3 &base, idMat3 &bladeAxis ) {
+// Place the authored socket at the flight origin. The blade extends along its negative X axis.
+inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, const idVec3 &position,
+							  const idAngles &angles, renderEntity_t &model, idVec3 &base, idMat3 &bladeAxis ) {
 	const jointHandle_t joint = hilt.GetAnimator( )->GetJointHandle( definition.GetString( "saber_flash_joint" ) );
 	idVec3				local;
 	idMat3				localAxis;
@@ -28,7 +91,7 @@ inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, 
 	idMat3 flash;
 	definition.GetMatrix( "saber_flash_axis", NULL, flash );
 	const idMat3 socket			  = flash * localAxis;
-	bladeAxis					  = idAngles( 0.0f, angle, 0.0f ).ToMat3( );
+	bladeAxis					  = angles.ToMat3( );
 	model						  = *hilt.GetRenderEntity( );
 	model.axis					  = socket.Transpose( ) * bladeAxis;
 	const idVec3 socketOffset	  = local + definition.GetVector( "saber_flash_origin" ) * localAxis;

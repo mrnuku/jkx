@@ -135,6 +135,11 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	for ( int move = jkx::LS_S_TL2BR; move <= jkx::LS_R_T2B; ++move ) {
+		if ( jkx::SaberInTransitionAny( static_cast<jkx::saberMoveName_t>( move ) ) != ( move <= jkx::LS_R_TL2BR ) ) {
+			return 1;
+		}
+	}
 	// The random range follows style and disarm outcome. A successful roll still requires an upper guard.
 	const int				   bounds[ 2 ][ 3 ] = { { 7, 6, 4 }, { 4, 4, 2 } };
 	const jkx::saberMoveName_t guards[]			= { jkx::LS_PARRY_UP, jkx::LS_PARRY_UL, jkx::LS_PARRY_UR,

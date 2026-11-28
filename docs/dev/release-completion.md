@@ -12816,3 +12816,5 @@ state and older implementation boundaries do not override the current roadmap.
 - The Bryar pistol's charge glow follows the muzzle when turning. Imperial officers fire visible pistol bolts, and charged shots use Outcast's five damage and ammo levels.
 
 - Press 1 to equip the stun baton before acquiring a lightsaber. Both baton attacks shock enemies and smash breakable glass and grates. Once equipped, the saber switches off and on with the same key.
+
+Fast lightsaber swings now register body contact throughout their arc. Organic hits produce a small burst of embers and dark smoke. A returning thrown saber points its hilt back toward the player and deals less damage than the outbound blade.

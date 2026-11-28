@@ -150,10 +150,6 @@ inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &targe
 	if ( contact.c.material != NULL && ( contact.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
 		return;
 	}
-	const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/saber_entity_sparks", false );
-	if ( effect == NULL ) {
-		return;
-	}
 	idVec3 normal = contact.c.normal;
 	if ( normal.Normalize( ) == 0.0f ) {
 		normal = -bladeDirection.ToNormal( );
@@ -165,16 +161,14 @@ inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &targe
 	const bool	flesh = target.IsType( idPlayer::Type ) ||
 						( contact.c.material != NULL && contact.c.material->GetSurfaceType( ) == SURFTYPE_FLESH ) ||
 						target.spawnArgs.GetBool( "bleed", defaultBleed );
-	const idVec4 tint = flesh ? idVec4( 1.0f, 0.55f, 0.37f, 1.0f ) : vec4_one;
-	gameLocal.PlayEffect( effect, contact.c.point, normal.ToMat3( ), false, vec3_origin, false, false, EC_IMPACT,
-						  tint );
-	// Retail blood_sparks invokes blaster/flesh_impact on living actors.
-	// Blade parries and mechanical targets keep their spark-only contact.
-	if ( fleshContact && flesh && target.IsType( idActor::Type ) ) {
-		const idDecl *smoke = declManager->FindType( DECL_EFFECT, "effects/saber_flesh_smoke", false );
-		if ( smoke != NULL ) {
-			gameLocal.PlayEffect( smoke, contact.c.point, normal.ToMat3( ) );
-		}
+	// Retail blood_sparks runs blaster/flesh_impact on organic bodies.
+	const bool	  organic = fleshContact && flesh && target.IsType( idActor::Type );
+	const char	 *name	  = organic ? "effects/saber_flesh_smoke" : "effects/saber_entity_sparks";
+	const idDecl *effect  = declManager->FindType( DECL_EFFECT, name, false );
+	if ( effect != NULL ) {
+		const idVec4 tint = flesh && !organic ? idVec4( 1.0f, 0.55f, 0.37f, 1.0f ) : vec4_one;
+		gameLocal.PlayEffect( effect, contact.c.point, normal.ToMat3( ), false, vec3_origin, false, false, EC_IMPACT,
+							  tint );
 	}
 }
 

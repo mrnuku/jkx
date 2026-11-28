@@ -11236,3 +11236,5 @@ JKX-05 E-11. The Kejim weapon fixture measures shot times, reserve consumption, 
 JKX-05 Bryar pistol. The Kejim Post weapon fixture covers both firing modes, reserves, posed hit locations, the officer's projectile and moving charge presentation. See the Bryar section in jkx-sp-parity.md.
 
 JKX-05 stun baton. Kejim Post now qualifies primary, alternate and held attacks, timed actor shock, glass and grate collision release, NPC pickup and the shared baton/saber key. The staged Kejim Base map lacks retail breakable 252. See the stun baton section in jkx-sp-parity.md.
+
+JKX-05 player saber. Pit qualification covers fast blade sweeps, the Outcast damage windows, saber-armed damage limits, organic hit effects, liquid contact and the three throw ranks. Keep the open combat and save/load cases in the [single-player parity evidence](jkx-sp-parity.md#player-saber-contact-in-pit).

@@ -222,13 +222,16 @@ inline bool WeakGuardBreak( float dot, int power, int defense, int offense, bool
 	return true;
 }
 
-inline bool AttackAgainstGuard( saberMoveName_t cut, int power, bool special, saberMoveName_t guard ) {
-	const bool strike = cut >= LS_A_TL2BR && cut <= LS_A_FLIP_SLASH;
+inline bool SaberInTransitionAny( saberMoveName_t cut ) {
 	// PM_SaberInTransitionAny includes only LS_R_TL2BR from the return family in Outcast SP.
-	const bool transition =
-		( cut >= LS_S_TL2BR && cut <= LS_S_T2B ) || cut == LS_R_TL2BR || ( cut >= LS_T1_BR__R && cut <= LS_T1_BL__L );
+	return ( cut >= LS_S_TL2BR && cut <= LS_S_T2B ) || cut == LS_R_TL2BR ||
+		   ( cut >= LS_T1_BR__R && cut <= LS_T1_BL__L );
+}
+
+inline bool AttackAgainstGuard( saberMoveName_t cut, int power, bool special, saberMoveName_t guard ) {
+	const bool strike	 = cut >= LS_A_TL2BR && cut <= LS_A_FLIP_SLASH;
 	const bool defending = guard == LS_READY || ( guard >= LS_PARRY_UP && guard <= LS_PARRY_LL );
-	return defending && ( strike || special || ( transition && power > 2 ) );
+	return defending && ( strike || special || ( SaberInTransitionAny( cut ) && power > 2 ) );
 }
 
 template<class Draw>
