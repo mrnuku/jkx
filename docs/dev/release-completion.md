@@ -8,6 +8,10 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX saber combat
+
+An immersed player saber now ignores attack and throw input. Attempting a throw underwater preserves Force energy.
+
 ## JKX character movement
 
 Kyle, Jan and compatible humanoids now bend their knees to place their boots on uneven ground and individual stair treads.

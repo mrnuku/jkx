@@ -3427,3 +3427,7 @@ The staged ranged Pit owner-death fixture now saves while Desann's unlit hilt is
 ### Holstered saber recovery on Pit
 
 The focused `--holstered-hilt` fixture reloads one dropped hilt with the Bryar equipped. The timed catch at 18592 ms kept the Bryar selected. Manual saber selection and recall restored the active blade. During a close pickup with the Bryar still selected, the hilt dropped back to gravity at 4496 and 4528 ms, sounding at its moving origin both times. The catch followed at 4544 ms at the second drop position and selected the saber. Outcast's `WP_SaberDrop` preserves existing yaw spin on these repeated drops. Spin preservation is matched in source.
+
+### Player input with an immersed saber hilt
+
+Outcast suppresses primary and alternate attack in PM_WeaponLightsaber when SEF_INWATER is set, and WP_SaberThrow also checks the flag before launch. The JKX presentation extinguished the blade but the previous Pit run still launched a rank-one throw and spent 20 Force underwater. In the staged safe-left `--wet-input` check, immersion extinguished the equipped blade. Primary and throw produced no cut or launch. After draining the same volume, throw launched from the same position with the full 20 Force available. This verifies held-player input separately from airborne saber behavior.
