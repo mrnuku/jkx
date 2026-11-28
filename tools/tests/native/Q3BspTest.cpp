@@ -2341,6 +2341,37 @@ static void TestKejimPostExit( ) {
 		   "Post exit lost its explicit native destination or source identity" );
 }
 
+static void TestMaglockWriter( ) {
+	fixture_t					fixture;
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "maglock fixture BSP rejected" );
+	mapScriptRunner_t lock = { };
+	lock.maglock		   = true;
+	lock.sourceEntity	   = 217;
+	lock.actorYaw		   = 360;
+	memcpy( lock.relayTarget, "m2", sizeof( "m2" ) );
+	memcpy( lock.placedModel, "models/jk2/door_lock.lwo", sizeof( "models/jk2/door_lock.lwo" ) );
+	memcpy( lock.breakableSound, "sound/jk2/lock_explosion", sizeof( "sound/jk2/lock_explosion" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.scriptRunners	   = &lock;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "maglock export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"classname\" \"misc_maglock\"\n\"name\" \"q3_maglock_217\"" ) != NULL &&
+			   strstr( map, "\"model\" \"models/jk2/door_lock.lwo\"" ) != NULL &&
+			   strstr( map, "\"source_target\" \"m2\"" ) != NULL &&
+			   strstr( map, "\"snd_break\" \"sound/jk2/lock_explosion\"" ) != NULL,
+		   "maglock export lost its actor, model, target or sound" );
+	lock.placedModel[ 0 ] = '\0';
+	testFile_t incomplete;
+	Check( !WriteCollisionMap( bsp, 0, incomplete, settings, report ), "maglock export accepted missing model" );
+}
+
 static void TestCockpitSpeaker( ) {
 	fixture_t			  fixture;
 	idList<unsigned char> bytes = fixture.Build( );
@@ -8314,6 +8345,7 @@ int main( int argc, char **argv ) {
 	TestAdditionalBaseKeys( );
 	TestScriptedCrystalModel( );
 	TestPostFuelPulseWriter( );
+	TestMaglockWriter( );
 	TestFixedTargetBeam( );
 	TestCoolantSteam( );
 	TestShotSwitch( );

@@ -295,6 +295,7 @@ struct mapScriptRunner_t {
 	bool				  breakableGrate;
 	bool				  breakableGlass;
 	bool				  breakableThin;
+	bool				  maglock;
 	bool				  gasTank;
 	bool				  gasTankLargeBlast;
 	bool  breakableHeavy;

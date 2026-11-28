@@ -3096,6 +3096,30 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runners.entries.Append( secret );
 			continue;
 		}
+		if ( classname != NULL && entities.Equal( *classname, "misc_maglock" ) ) {
+			mapScriptRunner_t lock	= { };
+			bool			  found = false;
+			if ( ++candidates > RUNNER_LIMIT || !entities.Vector( index, "origin", lock.origin, found ) || !found ||
+				 !entities.Scalar( index, "angle", lock.actorYaw, found ) ||
+				 !RunnerText( entities, index, "target", lock.relayTarget, sizeof( lock.relayTarget ) ) ) {
+				common->Warning( "jkxQ3Convert: invalid maglock entity %d", index );
+				return false;
+			}
+			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+			if ( !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_DEFAULT,
+										lock.breakableSound, &sounds ) ) {
+				return false;
+			}
+			lock.maglock	  = true;
+			lock.sourceEntity = index;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				lock.placedScale[ axis ] = 1;
+			}
+			idStr::Copynz( lock.placedSource, "models/map_objects/imp_detention/door_lock.md3",
+						   sizeof( lock.placedSource ) );
+			runners.entries.Append( lock );
+			continue;
+		}
 		if ( classname != NULL && entities.Equal( *classname, "misc_gas_tank" ) ) {
 			mapScriptRunner_t tank	 = { };
 			float			  health = 20;
