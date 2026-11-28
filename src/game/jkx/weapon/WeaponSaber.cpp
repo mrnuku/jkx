@@ -125,6 +125,11 @@ static void UpdatePlayerLookEnemy( idPlayer &player, bool paired, bool backstab 
 	}
 }
 
+static bool PlayerSaberOpticsActive( idPlayer &player ) {
+	return player.IsZoomed( ) || player.spawnArgs.GetBool( "binoculars_active" ) ||
+		   player.spawnArgs.GetBool( "goggles_active" );
+}
+
 static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool advancing ) {
 	if ( !g_saberAutoAim.GetBool( ) ) {
 		if ( advancing ) {
@@ -168,7 +173,7 @@ static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool ad
 		} else if ( !advancing && enemy->GetPhysics( )->HasGroundContacts( ) ) {
 			if ( style == 1 && facing < -0.75f && distance < 128.0f && !crouched ) {
 				cut = jkx::LS_A_BACKSTAB;
-			} else if ( style > 1 && pm_thirdPerson.GetBool( ) && !player.IsZoomed( ) ) {
+			} else if ( style > 1 && pm_thirdPerson.GetBool( ) && !PlayerSaberOpticsActive( player ) ) {
 				cut = crouched ? jkx::LS_A_BACK_CR : jkx::LS_A_BACK;
 			}
 		}
@@ -521,8 +526,7 @@ bool jkxWeaponSaber::PlayGuard( const char *clip, bool broken ) {
 
 // WP_SaberLaunch also checks zoomMode and the camera for a forced disarm.
 static bool PlayerViewBlocksSaberLaunch( idPlayer &player ) {
-	return player.IsZoomed( ) || player.spawnArgs.GetBool( "binoculars_active" ) ||
-		   player.spawnArgs.GetBool( "goggles_active" ) || gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL ||
+	return PlayerSaberOpticsActive( player ) || gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL ||
 		   player.GetPrivateCameraView( ) != NULL;
 }
 
@@ -1436,7 +1440,7 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 
 const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	velocity.Zero( );
-	if ( !pm_thirdPerson.GetBool( ) || owner->IsZoomed( ) || owner->usercmd.rightmove != 0 ) {
+	if ( !pm_thirdPerson.GetBool( ) || PlayerSaberOpticsActive( *owner ) || owner->usercmd.rightmove != 0 ) {
 		return NULL;
 	}
 	idVec3 eye;

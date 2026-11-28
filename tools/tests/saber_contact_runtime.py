@@ -591,7 +591,16 @@ def main() -> None:
         commands += ["openq4_testInput 800 zoom", "wait 3", "use_lightamp_goggles", "wait 2",
                      "testMission call reportThrowOptics", "wait 2", "use_electrobinoculars", "wait 2",
                      "testMission call reportThrowOptics", "wait 180", "use_lightamp_goggles", "wait 2",
-                     "testMission call reportThrowOptics", "wait 2", "echo SABER_SMOKE_DONE"]
+                     "testMission call reportThrowOptics", "wait 2", "use_lightamp_goggles", "wait 20"]
+        for mode in ("clear", "use_lightamp_goggles", "use_electrobinoculars"):
+            commands += ["devmap jk2/pit", "wait 90", "remove tavion", "give all", "testWeaponScope weapon_saber",
+                         "testMission call wetInputSetup", "wait 2", "remove throw_target", "pm_thirdPerson 1",
+                         "saberStyle 1", "set d_saberBattleLog 1", "wait 90"]
+            if mode != "clear":
+                commands += [mode, "wait 5"]
+            commands += [f"echo LUNGE_{mode}", "testMission call reportThrowOptics", "wait 2",
+                         "openq4_testInput 160 forward 127 crouch attack", "wait 90", "echo END_LUNGE"]
+        commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -617,11 +626,15 @@ def main() -> None:
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
     if args.throw_optics:
         trace = (game / f"logs/{label}.log").read_text(errors="replace")
-        states = re.findall(r"^THROW_OPTICS goggles=(\d+) binoculars=(\d+) flight=(\d+) active=(\d+) force=(\d+)$", trace, re.M)
+        states = re.findall(r"^THROW_OPTICS goggles=(\d+) binoculars=(\d+) flight=(\d+) active=(\d+) force=(\d+)$", trace.partition("LUNGE_clear")[0], re.M)
         actual = [tuple(map(int, state)) for state in states]
         assert len(actual) == 5 and actual[:4] == [(1, 0, 0, 1, 20), (0, 1, 0, 1, 20),
                                                     (0, 0, 1, 1, 0), (0, 0, 1, 1, 0)], actual
         assert actual[-1][:4] == (1, 0, 0, 1) and "JKX_PLAYER_SABER_CATCH" in trace
+        for mode, goggles, binoculars in (("clear", 0, 0), ("use_lightamp_goggles", 1, 0), ("use_electrobinoculars", 0, 1)):
+            section = trace.split(f"LUNGE_{mode} ", 1)[1].split("END_LUNGE ", 1)[0]
+            assert f"THROW_OPTICS goggles={goggles} binoculars={binoculars} flight=0 active=1" in section
+            assert ("clip=BOTH_LUNGE2_B__T_" in section) == (mode == "clear"), mode
         print("Verified both optics block launch, lit flight blocks both optics, and goggles work again after catch.")
         return
     if args.throw_ranks:
