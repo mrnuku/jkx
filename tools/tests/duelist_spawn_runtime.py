@@ -154,6 +154,42 @@ def check_guard_follow(log):
     raise RuntimeError("No confirmed medium strike with inverted skill range and follow-through")
 
 
+def check_player_parry_timing(log):
+    assert "GUARD_SETUP hp=100 defense=1" in log
+    for trial in re.split(r"(?m)^GUARD_TRIAL_\d+ ", log)[1:]:
+        for bind in re.finditer(r"^SABER_BIND actor=player1 move=(\d+) clip=(BOTH_P1_\w+) .*start=(\d+) end=(\d+) event=blade_contact$", trial, re.M):
+            move, clip, start, end = bind.groups()
+            assert int(end) - int(start) >= 300
+            if not re.search(rf"^SABER_INTERCEPT t={start} attacker=guard_attacker guard=player1 ", trial[:bind.start()], re.M):
+                continue
+            point = re.search(rf"^SABER_PARRY_POINT t={start} actor=player1 posed=1 height=([-\d.]+) hullHeight=([-\d.]+) side=([-\d.]+) broken=0$", trial[:bind.start()], re.M)
+            assert point, "Player parry needs a sampled head bolt on the contact tick"
+            height, hull_height, side = map(float, point.groups())
+            threshold = 0.3 if height > -5 else 0.1
+            if height <= -22:
+                direction = "BL" if side >= 0 else "BR"
+            elif side > threshold:
+                direction = "TR"
+            elif side < -threshold:
+                direction = "TL"
+            else:
+                direction = "T_"
+            assert clip == f"BOTH_P1_S1_{direction}", (point[0], clip)
+            samples = re.finditer(r"^SABER_POSE t=(\d+) actor=player1 move=(\d+) torso=(\w+) frame=\d+ start=(-?\d+) ", trial[bind.end():], re.M)
+            held = False
+            for pose in samples:
+                tick, current, torso, origin = pose.groups()
+                if int(tick) >= int(end):
+                    if held and current != move and int(tick) - int(end) < 16:
+                        print(f"Rank-one {clip} intercepted at {start} ms, contact height {height:.2f} (hull {hull_height:.2f}), released at {tick} ms")
+                        return
+                    break
+                if (current, torso, origin) != (move, clip, start):
+                    break
+                held = int(end) - int(tick) <= 16
+    raise RuntimeError("No intercepted rank-one player parry retained beyond 250 ms")
+
+
 def check_player_guard_disarm(log, mode):
     marker = re.search(r"^GUARD_MODE (.+)$", log, re.M)
     assert marker and marker[1].replace(" ", "") == mode
@@ -1769,26 +1805,8 @@ void killShadow() {
         print(f"Full-body fall restored at frame {restored[0][0]}, get-up started at {rises[0][1]} ms on both timelines; attack resumed")
         return
     if args.player_parry_timing:
-        assert "GUARD_SETUP hp=100 defense=1" in log
-        for trial in re.split(r"(?m)^GUARD_TRIAL_\d+ ", log)[1:]:
-            for bind in re.finditer(r"^SABER_BIND actor=player1 move=(\d+) clip=(BOTH_P1_\w+) .*start=(\d+) end=(\d+) event=blade_contact$", trial, re.M):
-                move, clip, start, end = bind.groups()
-                assert int(end) - int(start) >= 300
-                if not re.search(rf"^SABER_INTERCEPT t={start} attacker=guard_attacker guard=player1 ", trial[:bind.start()], re.M):
-                    continue
-                samples = re.finditer(r"^SABER_POSE t=(\d+) actor=player1 move=(\d+) torso=(\w+) frame=\d+ start=(-?\d+) ", trial[bind.end():], re.M)
-                held = False
-                for pose in samples:
-                    tick, current, torso, origin = pose.groups()
-                    if int(tick) >= int(end):
-                        if held and current != move and int(tick) - int(end) < 16:
-                            print(f"Rank-one {clip} intercepted at {start} ms, held through its final tick and released at {tick} ms")
-                            return
-                        break
-                    if (current, torso, origin) != (move, clip, start):
-                        break
-                    held = int(end) - int(tick) <= 16
-        raise RuntimeError("No intercepted rank-one player parry retained beyond 250 ms")
+        check_player_parry_timing(log)
+        return
     if args.player_guard_follow:
         check_guard_follow(log)
         return

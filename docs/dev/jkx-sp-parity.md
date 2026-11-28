@@ -3515,3 +3515,7 @@ Outcast checks the observer's posed head in InFOV when eye angles are available.
 #### Random draws after a saber guard breaks
 
 Outcast uses Q_irand for the guard disarm, the strong-style fall chance and the top parry's recoil direction. JKX now uses its Raven integer sampler for all three. In the six-trial staged Pit rank-one guard test, the Reborn disarmed the player five times. On the first release at 6576 ms, the hilt settled at 7328 ms and was recovered. All 32 Reborn interceptions had LS_READY in the last sampled player pose. A ready guard can be disarmed but does not qualify for WP_BrokenParryKnockDown. These trials therefore do not establish the spontaneous knockdown; the next encounter needs a second interception while an upper parry is still held.
+
+#### Melee parry direction from the posed eyes
+
+Outcast WP_SaberBlockNonRandom measures contact height from the animated eye bolt and the horizontal side from view yaw. JKX's player and Jedi now use the same sampled point for melee parry selection, retaining horizontal head displacement. In the staged rank-one Pit test a player interception at 12528 ms was 16.967 units below the posed eye and 22.917 below the hull eye. The hull would select a lower parry. The posed sample selected BOTH_P1_S1_T_. A separate top parry started at 6384 ms and released at 6688 ms, the first tick past its 300 ms deadline. Removing the posed-eye flag from the trace fails the fixture. This checks the ordinary parry, not a knockdown.

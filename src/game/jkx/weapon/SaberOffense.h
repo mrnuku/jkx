@@ -146,26 +146,7 @@ inline bool BreaksOrdinaryGuard( idActor &attacker, const idActor &defender ) {
 	return power > 2 && !( power == 3 && special && MasterSaberDefender( defender ) );
 }
 
-// WP_SaberBlockNonRandom and the Outcast LS_PARRY_* animation table.
-inline const char *MeleeParryClip( const idVec3 &eye, const idVec3 &right, const idVec3 &contact, bool broken ) {
-	idVec3		side   = contact - eye;
-	const float height = side.z;
-	side.z			   = 0.0f;
-	side.Normalize( );
-	const float dot = side * right;
-	if ( height <= -22.0f ) {
-		return dot >= 0.0f ? ( broken ? "BOTH_H1_S1_BL" : "BOTH_P1_S1_BL" )
-						   : ( broken ? "BOTH_H1_S1_BR" : "BOTH_P1_S1_BR" );
-	}
-	const float threshold = height > -5.0f ? 0.3f : 0.1f;
-	if ( dot > threshold ) {
-		return broken ? "BOTH_H1_S1_TR" : "BOTH_P1_S1_TR";
-	}
-	if ( dot < -threshold ) {
-		return broken ? "BOTH_H1_S1_TL" : "BOTH_P1_S1_TL";
-	}
-	return broken ? "BOTH_H1_S1_T_" : SABER_PARRY_ANIM;
-}
+const char *MeleeParryClip( idActor &actor, float yaw, const idVec3 &contact, bool broken );
 
 inline bool TryBladeParry( idEntity &target, idActor &attacker, const idVec3 &start, const idVec3 &contact ) {
 	if ( target.IsType( idPlayer::Type ) ) {
