@@ -1752,6 +1752,7 @@ def main():
     mode.add_argument("--from-spawn", action="store_true",
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
+    parser.add_argument("--tap-attacks", action="store_true", help="use short repeated attack presses throughout the safe-left Pit fight, including locks")
     parser.add_argument("--lateral-cuts", action="store_true", help="approach on foot and alternate left and right attacks with released input between cuts")
     mode.add_argument("--spectator", action="store_true", help="watch Luke fight Tavion with Kyle untargetable")
     placements = {"near": (795, -1092), "bridge": (706, -1092), "flank": (810, -1250), "walkway": (751, -1092),
@@ -1869,6 +1870,9 @@ def main():
         parser.error("--throw-alternate requires a separate native ranged Desann battle")
     if args.chase_voice and not (args.native_only and args.battle == "ranged" and args.opponent in ("desann", "reborn")):
         parser.error("--chase-voice requires a native ranged Desann or Reborn trial")
+    if args.tap_attacks and (not args.engage_tavion or args.lateral_cuts or args.clip_ffmpeg or
+                             args.player_grip or args.player_lightning or args.player_speed):
+        parser.error("--tap-attacks requires --engage-tavion and uses its own melee input sequence")
     if args.lateral_cuts and not args.engage_tavion:
         parser.error("--lateral-cuts requires --engage-tavion")
     if args.engage_tavion and not (args.native_only and args.from_spawn):
@@ -1977,6 +1981,8 @@ def main():
     stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
     if args.engage_tavion:
         stem += "_aimed"
+        if args.tap_attacks:
+            stem += "_taps"
         if args.lateral_cuts:
             stem += "_lateral"
     if args.style:
@@ -2291,7 +2297,11 @@ def main():
                        "openq4_testInput 1600 forward 127", "wait 104", "getviewpos",
                        "openq4_testInput 900 left 127", "wait 60", "getviewpos",
                        "openq4_testInput 1000 forward 127", "wait 66", "getviewpos"])
+        native.append("testMission call reportPlayerOffense")
         exchanges = [(None, True, 60), (None, False, 12)] * 30
+        if args.tap_attacks:
+            exchanges = [("moveleft", True, 8), (None, False, 5),
+                         ("moveright", True, 8), (None, False, 5)]
         if args.lateral_cuts:
             exchanges = [("moveleft", True, 8), (None, True, 30),
                          ("moveright", True, 8), (None, True, 30)] * 18
@@ -2316,6 +2326,8 @@ def main():
                        "echo HILT_RELOAD_BEGIN", "loadGame jedi_hilt_fixture", "wait 1",
                        "ai_debugActions *", "waitMsec 2000"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
+    tap_cycles = 60
+    input_start = len(native)
     for i, (movement, attack, frames) in enumerate(exchanges):
         if args.require_deflect_voice and i == 2:
             native.extend(['spawn target_setkeyval name quiet_tavion target tavion keyval "no_combat_talk;1" keyval2 "voice_next;0"',
@@ -2360,6 +2372,11 @@ def main():
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
         if args.battle:
             native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
+    if args.tap_attacks:
+        # Expand one cycle at a time inside the console command buffer.
+        cycle = profile / "jkx/configs/pit_attack_taps.cfg"
+        cycle.write_text("\n".join(native[input_start:]) + "\n", encoding="ascii")
+        native[input_start:] = ["exec configs/pit_attack_taps.cfg"] * tap_cycles
     if args.battle and not (args.reload_throw or reload_hilt):
         reference.append('exec "duel_clock.cfg"')
         native.append('exec "configs/duel_clock.cfg"')
@@ -2368,6 +2385,10 @@ def main():
     functions = []
     if args.engage_tavion:
         functions.append("""
+void reportPlayerOffense() {
+    sys.println("DUEL_PLAYER_OFFENSE " + $player1.getIntKey("saber_offense"));
+}
+
 void choosePlayerDuelInput() {
     vector duelStart = $player1.getOrigin();
     vector duelOffset = $tavion.getOrigin() - duelStart;
@@ -2895,6 +2916,19 @@ void presentAlternateTarget() {
             raise RuntimeError("No confirmed independent torso busy defense and duck against Luke")
     if args.engage_tavion:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        offense = re.search(r"^DUEL_PLAYER_OFFENSE (\d+)", trace, re.M)
+        assert offense, "Missing player saber offense rank"
+        locks = re.findall(r"^SABER_LOCK_ALIGN .+$", trace, re.M)
+        finishers = re.findall(r"^SABER_LOCK_FINISH .+$", trace, re.M)
+        print(f"Player offense {offense[1]}, lock entries {len(locks)}, finishers {len(finishers)}")
+        for result in re.finditer(r"^SABER_UNLOCK time=(\d+) actors=(\w+),(\w+) result=\d+ frame=-?\d+ winner=(\w+) strength=(\d+)$", trace, re.M):
+            tick, first, second, winner, strength = result.groups()
+            state = re.search(rf"^SABER_LOCK_TICK t={tick} actor={first} peer={second} .*?hp=(-?\d+),(-?\d+)$",
+                              trace[:result.start()], re.M)
+            assert state, f"Missing paired health at lock release {tick}"
+            print(f"Lock at {tick} ms: {first} {state[1]} HP, {second} {state[2]} HP, winner {winner}, strength {strength}")
+        for event in finishers:
+            print(event)
         positions = re.findall(r"^testMission: name=player1 .*? origin=\(([-.\d ]+)\)", trace, re.M)
         if not positions or any(float(position.split()[2]) < -60 for position in positions):
             raise RuntimeError("Player left the upper arena floor or no route samples were recorded")
@@ -3526,7 +3560,10 @@ void presentAlternateTarget() {
         else:
             print(f"JKX defeated actor: {defeat[1]}" if defeat else "JKX observation limit reached with no recorded death")
     else:
-        print(f"Completed {len(exchanges)} input intervals.")
+        cycles = log.count("execing configs/pit_attack_taps.cfg") if args.tap_attacks else 1
+        if args.tap_attacks and cycles != tap_cycles:
+            raise RuntimeError(f"Only {cycles} of {tap_cycles} attack cycles executed")
+        print(f"Completed {len(exchanges) * cycles} input intervals.")
     if args.clip_ffmpeg:
         encoder_list = subprocess.check_output([str(args.clip_ffmpeg.resolve()), "-hide_banner", "-encoders"],
                                                text=True, stderr=subprocess.STDOUT)
