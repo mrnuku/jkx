@@ -22,7 +22,7 @@ def main():
     if not (assets / "assets0.pk3").is_file():
         parser.error("This check uses the synthetic assets0.pk3 produced by q3_scene_native.py")
     source = assets / "saber-only.bsp"
-    source.write_bytes(fixture(runner_entities=True, breakable_flags=16))
+    source.write_bytes(fixture(runner_entities=True, breakable_flags=16, visible_breakable=True))
     stem = "saber_only_fixture"
     relative = "q3convert/" + stem
     game = runtime / "jkx"
@@ -60,6 +60,25 @@ def main():
     match = re.search(r'"classname" "breakable"\n"name" "(\w+)"([^}]+)', scene.read_text())
     assert match and all(field in match[2] for field in ('"damage_filter" "saber"', '"source_target" "breakable_done"'))
     name = match[1]
+    # This synthetic BSP has no campaign player declaration. Use the staged
+    # Pit loadout so the held blade binds to the Outcast hand joint.
+    world = '"classname" "worldspawn"'
+    scene_text = scene.read_text()
+    assert scene_text.count(world) == 1
+    scene_text = scene_text.replace(world, world + '\n"player" "player_pit"')
+    # The synthetic BSP has collision-only walls. Give the enclosure a
+    # drawable surface so it can receive light during the visible run.
+    scene_text = scene_text.replace(
+        f'"textures/jk2/{stem}/collision/opaque/surface_95"',
+        '"textures/command_ship/csa_wall4b"',
+    )
+    for lamp, origin, color in (
+        ("target_key", "54 -50 100", "0.62 0.55 0.46"),
+        ("room_fill", "-60 50 85", "0.28 0.33 0.40"),
+    ):
+        scene_text += (f'{{\n"classname" "light"\n"name" "{lamp}"\n"origin" "{origin}"\n'
+                       f'"_color" "{color}"\n"light_radius" "300 300 240"\n}}\n')
+    scene.write_text(scene_text)
     run("dmap", ["+dmap", "shadowOpt", "1", "maps/" + relative])
     publish()
     assert scene.with_suffix(".proc").is_file() and scene.with_suffix(".cm").is_file()
@@ -70,6 +89,24 @@ def main():
     states = re.findall(rf"^testMission: name={name} health=(-?\d+) hidden=(\d+) contents=(\d+)", trace, re.M)
     assert len(states) == 3 and states[0] == states[1] and states[0][:2] == ("10", "0") and int(states[0][2]) != 0, states
     assert states[2] == ("-2", "1", "0"), states
+    cfg = scratch / "configs/saber_only_input.cfg"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text("\n".join([
+        "devmap " + relative, "wait 90", "give all", "testWeaponScope weapon_saber",
+        "wait 40", "setviewpos 96 -65 72 22 -90 0", "waitMsec 800", "testMission " + name,
+        "screenshot screenshots/saber_only_target.png", "waitMsec 2000",
+        "openq4_testInput 3200 attack", "waitMsec 3500", "testMission " + name,
+    ]) + "\n", encoding="ascii")
+    swing = run("swing", ["+set", "developer", "1", "+set", "d_saberBattleLog", "1",
+                          "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920",
+                          "+set", "r_windowHeight", "1080", "+set", "com_skipLoadingContinue", "1",
+                          "+exec", "configs/" + cfg.name], args.visible)
+    hits = re.findall(rf"JKX_DUELIST_HIT player1 {name} .*damage=[1-9].*", swing)
+    swung = re.findall(rf"^testMission: name={name} health=(-?\d+) hidden=(\d+) contents=(\d+)", swing, re.M)
+    assert hits and len(swung) == 2 and swung[0] == states[0] and int(swung[1][0]) <= 0 and swung[1][1:] == ("1", "0"), (hits, swung)
+    assert swing.count("JKX_HEAVY_BREAKABLE_TARGET") == 1
+    print(*hits, sep="\n")
+    print(f"{name} after player swing: {swung}")
     print(f"{name} before damage, after Bryar, after saber (health, hidden, contents): {states}")
 
 
