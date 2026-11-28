@@ -109,6 +109,8 @@ private:
 	idEntityPtr<idActor> partner;
 	jkx::saberLockPose_t lockPose	 = jkx::LOCK_NONE;
 	int					 lockFrame	 = 0;
+	int					 lockBlendFrom		  = 0;
+	int					 lockBlendStart		  = 0;
 	int					 deadline	 = 0;
 	int					 nextPress	 = 0;
 	bool				 pressed	 = false;

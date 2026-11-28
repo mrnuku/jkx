@@ -165,6 +165,8 @@ void jkxSaberMoveController::Save( idSaveGame *out ) const {
 	partner.Save( out );
 	out->WriteInt( lockPose );
 	out->WriteInt( lockFrame );
+	out->WriteInt( lockBlendFrom );
+	out->WriteInt( lockBlendStart );
 	out->WriteInt( deadline );
 	out->WriteInt( nextPress );
 	out->WriteBool( pressed );
@@ -192,6 +194,8 @@ void jkxSaberMoveController::Restore( idRestoreGame *in ) {
 	}
 	lockPose = static_cast<saberLockPose_t>( pose );
 	in->ReadInt( lockFrame );
+	in->ReadInt( lockBlendFrom );
+	in->ReadInt( lockBlendStart );
 	in->ReadInt( deadline );
 	in->ReadInt( nextPress );
 	in->ReadBool( pressed );
@@ -1644,7 +1648,10 @@ void jkxSaberMoveController::ShowFrame( idActor &actor ) {
 	idAnimator		  &anim	 = *actor.GetAnimator( );
 	const int		   clip	 = anim.GetAnim( LockClip( lockPose ) );
 	const int		   frame = idMath::ClampInt( 0, anim.NumFrames( clip ) - 1, lockFrame );
-	const frameBlend_t pose	 = { 0, frame, frame, 1.0f, 0.0f };
+	// PM_SetAnimFrame blends from the preceding frozen frame for 150 ms.
+	const float		   fraction = idMath::ClampFloat( 0.0f, 1.0f, ( gameLocal.time - lockBlendStart ) / 150.0f );
+	const int		   from		= fraction < 1.0f ? lockBlendFrom : frame;
+	const frameBlend_t pose		= { 0, from, frame, 1.0f - fraction, fraction };
 	anim.SetFrame( ANIMCHANNEL_LEGS, clip, pose );
 	anim.SetFrame( ANIMCHANNEL_TORSO, clip, pose );
 }
@@ -1745,6 +1752,8 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 		controller.partner	 = actors[ 1 - i ];
 		controller.lockPose	 = poses[ i ];
 		controller.lockFrame = frame;
+		controller.lockBlendFrom  = frame;
+		controller.lockBlendStart = gameLocal.time;
 		controller.deadline	 = gameLocal.time + 10000;
 		controller.nextPress = gameLocal.time + 100;
 		controller.pressed =
@@ -1923,6 +1932,8 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 		if ( !expired && !poseBroken ) {
 			const int peerCount =
 				other->GetAnimator( )->NumFrames( other->GetAnimator( )->GetAnim( LockClip( peer->lockPose ) ) );
+			const int previousFrame		= lockFrame;
+			const int previousPeerFrame = peer->lockFrame;
 			for ( int i = 0; i < 2; ++i ) {
 				jkxSaberMoveController &side	 = i ? *peer : *this;
 				jkxSaberMoveController &opposing = i ? *this : *peer;
@@ -1943,6 +1954,12 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 				won = AdvanceLockFrame( side.lockPose, strength, i ? peerCount : count, i ? count : peerCount,
 										side.lockFrame, opposing.lockFrame );
 				if ( strength >= 0 && !won ) {
+					if ( strength > 0 ) {
+						lockBlendFrom		 = previousFrame;
+						peer->lockBlendFrom	 = previousPeerFrame;
+						lockBlendStart		 = gameLocal.time;
+						peer->lockBlendStart = gameLocal.time;
+					}
 					PlayLockExertion( fighter );
 					PlayLockReaction( opponent, opposing.lockPose );
 				}

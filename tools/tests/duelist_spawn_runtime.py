@@ -457,9 +457,15 @@ def main():
                     "testHitMaterials player1 saberLock lock_target", "echo PRESSURE_ENTRY_HELD", "wait 20",
                     "openq4_testInput 0", "wait 3"]
         for tap in range(12):
-            commands += [f"echo PRESSURE_{tap}", "openq4_testInput 200 attack", "wait 15",
-                         "openq4_testInput 0", "wait 3"]
+            commands.append(f"echo PRESSURE_{tap}")
+            if tap == 0:
+                commands += ["openq4_testInput 48 attack", "wait 5", "saveGame pit_lock_blend",
+                             "echo BLEND_LIVE", "wait 10", "echo BLEND_LIVE_END"]
+            else:
+                commands += ["openq4_testInput 200 attack", "wait 15"]
+            commands += ["openq4_testInput 0", "wait 3"]
         commands.append("echo PRESSURE_END")
+        commands += ["loadGame pit_lock_blend", "echo BLEND_RESTORED", "wait 10", "echo BLEND_RESTORED_END"]
     if args.player_throw:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "notarget",
                     "testMission call setupMindTarget", "waitMsec 400", "ai_debugActions mind_target",
@@ -2349,6 +2355,14 @@ void killShadow() {
         return
     if args.player_lock_pressure:
         assert "TEST_SABER_LOCK entered=1" in log
+        for actor in ("player1", "lock_target"):
+            def blade_samples(section):
+                return re.findall(rf"^SABER_POSE t=(\d+) actor={actor} .*? base=(.+)$", section, re.M)
+            live = blade_samples(log.split("BLEND_LIVE ", 1)[1].split("BLEND_LIVE_END", 1)[0])
+            replay = blade_samples(log.split("BLEND_RESTORED ", 1)[1].split("BLEND_RESTORED_END", 1)[0])
+            assert live == replay and len(live) >= 8, (actor, live, replay)
+            assert len(set(pose for _, pose in live)) >= 3, (actor, live)
+            print(f"{actor}: {len(live)} matched mid-blend blade samples after reload")
         before_alignment = log.split("SABER_LOCK_ALIGN", 1)[0]
         assert "FOLLOW_EYES actor=player1 animated=1" in before_alignment
         entry = log.split("PRESSURE_ENTRY_HELD ", 1)[1].split("PRESSURE_0 ", 1)[0]
