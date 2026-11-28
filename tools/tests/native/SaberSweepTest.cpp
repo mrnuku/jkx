@@ -389,13 +389,32 @@ int main( ) {
 	if ( !CheckGuardLock( ) || !CheckLockFinishers( ) || !CheckReleaseMoves( ) ) {
 		return 33;
 	}
-	if ( !jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_READY, 2, 3 ) ||
-		 !jkx::CanKnockAwayCut( jkx::LS_A_L2R, 1, jkx::LS_PARRY_LL, 3, 3 ) ||
-		 jkx::CanKnockAwayCut( jkx::LS_A_T2B, 3, jkx::LS_READY, 2, 3 ) ||
-		 jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_READY, 5, 3 ) ||
-		 jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_READY, 2, 2 ) ||
-		 jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_A_T2B, 2, 3 ) ||
-		 jkx::CanKnockAwayCut( jkx::LS_READY, 1, jkx::LS_PARRY_LL, 2, 3 ) || !jkx::InBrokenParry( jkx::LS_V1_BR ) ||
+	int knockAwayDraws = 0;
+	if ( jkx::KnockAwayParry( 5, 3, 3,
+							  [ & ]( int ) {
+								  return ++knockAwayDraws;
+							  } ) ||
+		 !jkx::KnockAwayParry( 2, 3, 1,
+							   [ & ]( int ) {
+								   return ++knockAwayDraws;
+							   } ) ||
+		 jkx::KnockAwayParry( 2, 1, 2,
+							  [ & ]( int ) {
+								  return ++knockAwayDraws;
+							  } ) ||
+		 knockAwayDraws != 0 ||
+		 !jkx::KnockAwayParry( 2, 1, 3,
+							   [ & ]( int bound ) {
+								   ++knockAwayDraws;
+								   return bound - 1;
+							   } ) ||
+		 knockAwayDraws != 1 || !jkx::CanDeflectCut( jkx::LS_A_T2B, 2, false, jkx::LS_READY ) ||
+		 !jkx::CanDeflectCut( jkx::LS_A_LUNGE, 1, true, jkx::LS_PARRY_LL ) ||
+		 !jkx::CanDeflectCut( jkx::LS_A_FLIP_SLASH, jkx::ClashPower( 3, true, true ), true, jkx::LS_READY ) ||
+		 jkx::CanDeflectCut( jkx::LS_A_FLIP_SLASH, jkx::ClashPower( 3, true, false ), true, jkx::LS_READY ) ||
+		 jkx::CanDeflectCut( jkx::LS_S_TL2BR, 2, false, jkx::LS_READY ) ||
+		 jkx::CanDeflectCut( jkx::LS_A_T2B, 2, false, jkx::LS_A_T2B ) ||
+		 jkx::CanDeflectCut( jkx::LS_READY, 1, false, jkx::LS_PARRY_LL ) || !jkx::InBrokenParry( jkx::LS_V1_BR ) ||
 		 !jkx::InBrokenParry( jkx::LS_H1_BL ) || jkx::InBrokenParry( jkx::LS_K1_T_ ) ) {
 		return 31;
 	}
