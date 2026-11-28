@@ -440,6 +440,17 @@ void watchFinisher() {
         if outcome == "SABER_UNLOCK":
             release = re.search(r"^SABER_RELEASE t=(\d+) actor=(\S+) result=(\d+) initiator=0 ", continued, re.M)
             assert release, "Missing losing-side release"
+            if args.lock_only == "tavion" and not args.class_strength:
+                endings = re.findall(rf"^SABER_RELEASE t={release[1]} actor=(luke|tavion) .*?clipEnd=(\d+)", continued, re.M)
+                assert {actor for actor, _ in endings} == {"luke", "tavion"}
+                last = max(int(t) for _, t in endings)
+                pattern = re.compile(r"^SABER_POSE t=(\d+) actor=(luke|tavion) (.+)$", re.M)
+                poses = [[(int(t), actor, row) for t, actor, row in pattern.findall(trace) if int(t) <= last]
+                         for trace in (continued, after)]
+                assert poses[0] == poses[1], "Blade or animation diverged during lock or release"
+                for actor, clip_end in endings:
+                    assert any(who == actor and 0 <= int(clip_end) - t < 16 for t, who, _ in poses[0])
+                print(f"{len(poses[0])} complete fighter poses matched through release animations ending at {last} ms")
             loss = re.compile(rf"^SABER_LOCK_LOSS_VOICE t={release[1]} actor={release[2]} .+$", re.M)
             cues = loss.findall(continued)
             assert cues == loss.findall(after), (cues, loss.findall(after))

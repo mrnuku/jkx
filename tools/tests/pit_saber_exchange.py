@@ -551,6 +551,12 @@ def check_neutral_aim(trace):
 
 
 def check_natural_lock_restore(trace):
+    first_trial = trace.split("WOUND_INPUT_3_30_stationary ", 1)[1].split("NATURAL_LOCK_LIVE", 1)[0]
+    lock = re.findall(r"^SABER_LOCK_TICK .+$", first_trial, re.M)
+    if not lock or "Not playing a game." in first_trial:
+        health = re.findall(r"^testMission: name=player1 health=(-?\d+)", first_trial, re.M)
+        raise RuntimeError(f"No live lock checkpoint in stationary trial; player health samples {health}, "
+                           f"paired ticks {len(lock)}")
     live = trace.split("NATURAL_LOCK_LIVE", 1)[1].split("WOUND_INPUT_END", 1)[0]
     restored = trace.split("NATURAL_LOCK_RESTORED", 1)[1].split("NATURAL_LOCK_END", 1)[0]
     for event in ("SABER_LOCK_TICK", "SABER_LOCK_INPUT", "SABER_LOCK_STRENGTH", "SABER_RELEASE",
@@ -3329,6 +3335,9 @@ void presentAlternateTarget() {
         save = profile / "jkx/savegames/pit_wounded_duel.save"
         if not save.is_file():
             raise RuntimeError("Run --wounded-checkpoint first to capture a real low-health Pit encounter")
+        if args.wound_directions and args.style == 1:
+            # A failed save after death must never replay an earlier run's lock.
+            save.with_name("pit_natural_lock_fixture.save").unlink(missing_ok=True)
         native = (wound_timing_commands() if args.wound_timing else
                   desann_guard_commands() if args.desann_guard else
                   neutral_aim_commands(args.style) if args.check_neutral_aim else
