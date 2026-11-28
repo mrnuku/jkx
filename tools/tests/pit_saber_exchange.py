@@ -62,11 +62,10 @@ void obstructHiltReturn() {
     vector hand = $desann.getJointPos($desann.getJointHandle("rhand"));
     $return_panel.setOrigin((hand + hilt) * 0.5);
     if ($return_panel.getIntKey("testExhaust")) {
-        while ($desann.getKey("saberBounceCount") == "") {
+        float deadline = sys.getTime() + 30;
+        while ($desann.getKey("saberDroppedVelocity") == "" && sys.getTime() < deadline) {
             sys.waitFrame();
         }
-        sys.println("BOUNCE_BUDGET " + $desann.getIntKey("saberBounceCount"));
-        $desann.setKey("saberBounceCount", "2");
     }
     sys.wait(0.25);
     $return_panel.remove();
@@ -2245,7 +2244,7 @@ def main():
                         help="place a grounded gunner or wounded saber wielder across Desann's returning rank-two saber")
     parser.add_argument("--wrist-wall", action="store_true", help="test a close saber return with the caster wrist obstructed")
     parser.add_argument("--return-wall", nargs="?", const="solid", choices=("solid", "brush", "glass"), help="move a solid behind an outbound saber in the ranged Desann fixture")
-    parser.add_argument("--exhaust-return", action="store_true", help="exercise the last two return bounces after observing the initial budget")
+    parser.add_argument("--exhaust-return", action="store_true", help="keep the return path blocked until all 300 solid impacts are consumed")
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
     parser.add_argument("--throw-alternate", choices=("clear", "covered", "body-visible", "head-visible", "gunner"),
                         help="introduce a second enemy after Desann throws and check homing with optional cover")
@@ -2753,7 +2752,8 @@ def main():
                 panel = "func_static"
                 if args.return_wall != "solid":
                     panel += f" spawnclass idDamagable breakable 1 health 100 breakable_glass {int(args.return_wall == 'glass')}"
-                native.extend([f'spawn {panel} name return_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20" testExhaust {int(args.exhaust_return)}',
+                span = 512 if args.exhaust_return else 20
+                native.extend([f'spawn {panel} name return_panel solid 1 angle 0 origin "400 -750 -100" mins "-{span} -20 -{span}" maxs "{span} 20 {span}" testExhaust {int(args.exhaust_return)}',
                                'testMission call obstructHiltReturn'])
             if args.npc_lightning or args.npc_grip:
                 native[-1] += (f" force_lightning_level {args.npc_lightning or 0} no_ranged_fire 1"
@@ -3955,11 +3955,12 @@ void presentAlternateTarget() {
                     raise RuntimeError("The return panel never permitted any outward clearance")
                 print(f"Verified {len(walls)} returning saber contacts with the test panel")
                 if args.exhaust_return:
-                    initialized, marker, after = native_trace.partition("BOUNCE_BUDGET 299")
-                    if not marker or not re.search(r"^DUEL_HILT_BOUNCE .*actor=desann visible=1 remaining=299 solid=return_panel$", initialized, re.M):
-                        raise RuntimeError("Missing first visible wall impact from the full 300-bounce budget")
-                    required = (r"DUEL_HILT_BOUNCE .*actor=desann visible=1 remaining=1 solid=return_panel",
-                                r"DUEL_HILT_EXHAUST .*actor=desann solid=return_panel", r"DUEL_HILT_SETTLE .*actor=desann",
+                    before, marker, after = native_trace.partition("DUEL_HILT_EXHAUST ")
+                    budgets = re.findall(r"^DUEL_HILT_BOUNCE .*actor=desann visible=1 remaining=(\d+) solid=return_panel$", before, re.M)
+                    if not marker or list(map(int, budgets)) != list(range(299, 0, -1)):
+                        raise RuntimeError(f"Expected 299 visible contacts before exhaustion, observed {len(budgets)}")
+                    after = marker + after
+                    required = (r"DUEL_HILT_EXHAUST .*actor=desann solid=return_panel", r"DUEL_HILT_SETTLE .*actor=desann",
                                 r"DUEL_HILT_PULL .*actor=desann", r"DUEL_SABER_CATCH .*actor=desann")
                     for pattern in required:
                         match = re.search("^" + pattern, after, re.M)
