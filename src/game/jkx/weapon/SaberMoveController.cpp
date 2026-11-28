@@ -1842,19 +1842,20 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		bool	  eligible = false;
 		if ( attackA && attackB ) {
 			eligible = a.power == b.power || ( a.power > 2 && b.power > 2 ) ||
-					   ( a.power < 3 && b.power < 3 && offenseB > 2 && gameLocal.random.RandomInt( 3 ) ) ||
-					   ( a.power < 2 && b.power < 3 && offenseB > 1 && gameLocal.random.RandomInt( 2 ) ) ||
-					   ( b.power < 3 && a.power < 3 && offenseA > 2 && !gameLocal.random.RandomInt( 2 ) ) ||
-					   ( b.power < 2 && a.power < 3 && offenseA > 1 && !gameLocal.random.RandomInt( 2 ) );
+					   ( a.power < 3 && b.power < 3 && offenseB > 2 && jk2::RandomInteger( gameLocal.random, 3 ) ) ||
+					   ( a.power < 2 && b.power < 3 && offenseB > 1 && jk2::RandomInteger( gameLocal.random, 2 ) ) ||
+					   ( b.power < 3 && a.power < 3 && offenseA > 2 && !jk2::RandomInteger( gameLocal.random, 2 ) ) ||
+					   ( b.power < 2 && a.power < 3 && offenseA > 1 && !jk2::RandomInteger( gameLocal.random, 2 ) );
 		} else {
 			const heldBlade_t &swing   = attackA ? a : b;
 			const heldBlade_t &guard   = attackA ? b : a;
 			const int		   defense = guard.actor.GetEntity( )->spawnArgs.GetInt( "saber_defense", "0" );
-			eligible = guard.canGuard && DefendingAtClash( guard.move ) && gameLocal.random.RandomInt( 3 ) == 0 &&
-					   ( guard.move != LS_READY || swing.power - defense < gameLocal.random.RandomInt( 7 ) - 6 ) &&
-					   ( ( swing.power < 3 && defense > 2 ) || ( swing.power < 2 && defense > 1 ) ||
-						 ( swing.power < 3 && defense > 0 &&
-						   !gameLocal.random.RandomInt( Max( 1, ( swing.power - defense + 1 ) * 2 + 1 ) ) ) );
+			eligible =
+				guard.canGuard && DefendingAtClash( guard.move ) && jk2::RandomInteger( gameLocal.random, 3 ) == 0 &&
+				( guard.move != LS_READY || swing.power - defense < jk2::RandomInteger( gameLocal.random, 7 ) - 6 ) &&
+				( ( swing.power < 3 && defense > 2 ) || ( swing.power < 2 && defense > 1 ) ||
+				  ( swing.power < 3 && defense > 0 &&
+					!jk2::RandomInteger( gameLocal.random, Max( 1, ( swing.power - defense + 1 ) * 2 + 1 ) ) ) );
 		}
 		if ( !eligible ) {
 			continue;
