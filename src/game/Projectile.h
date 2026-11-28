@@ -37,7 +37,13 @@ public :
 	void					SetOwner(idEntity* ent)	{ owner = ent;	}
 // RITUAL END
 
-	idEntity *				GetOwner( void ) const;
+	idEntity *GetOwner( void ) const;
+
+	bool IsMovingMissile( ) const {
+		return state == LAUNCHED && physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f;
+	}
+
+	void RedirectSaberBolt( idActor &wielder, const idVec3 &origin, const idVec3 &direction, float speed );
 
 	virtual void			Think( void );
 	virtual void			Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
