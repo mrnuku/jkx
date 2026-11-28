@@ -68,6 +68,22 @@ def main():
                      "echo RELOAD_CUT", "loadGame saber_move_fixture", "waitMsec 1600", "echo RESTORE_DONE"])
     commands.extend(["echo RETURN_INPUT", "openq4_testInput 80 forward 127 attack", "waitMsec 750",
                      "openq4_testInput 850 right 127 attack", "waitMsec 2200", "echo RETURN_INPUT_END"])
+    if not args.player_only:
+        commands.append("saveGame before_block_fixture")
+    commands.extend(["testMission call positionForBolt", "waitMsec 500", "saveGame block_fixture"])
+    for case, automatic, inputs in [
+        ("AUTO", 1, []),
+        ("IDLE", 0, []),
+        ("HELD", 0, ["openq4_testInput 400 block attack zoom", "wait 2"]),
+        ("GRACE", 0, ["openq4_testInput 80 block", "wait 2"]),
+        ("EXPIRED", 0, ["openq4_testInput 32 block", "waitMsec 180"]),
+    ]:
+        commands.extend(["loadGame block_fixture", "wait 2", f"set g_saberAutoBlocking {automatic}",
+                         f"echo BLOCK_{case}", *inputs, "testMission call fireTestBolt", "waitMsec 500",
+                         "testMission player1", "echo BLOCK_END"])
+    commands.append("set g_saberAutoBlocking 1")
+    if not args.player_only:
+        commands.extend(["loadGame before_block_fixture", "wait 2"])
     player_end = len(commands)
     # Normalize style only in this fixture. Both NPCs still choose their own cuts.
     commands.extend(['remove tavion', 'wait 2',
@@ -91,9 +107,12 @@ def main():
         stream.write('''void holdDuelist() {
     $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0);
 }
-void fireTestBolt() {
+void positionForBolt() {
     $player1.setOrigin('800 -1220 -31.75');
     $player1.setViewAngles('0 90 0');
+}
+void fireTestBolt() {
+    positionForBolt();
     sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
     sys.setSpawnArg("def_projectile", "e11_bolt_projectile");
     entity emitter = sys.spawn("info_player_start");
@@ -147,6 +166,18 @@ def verify(text, player_only=False):
     for prior, following in zip(chain, chain[1:]):
         assert 0 <= int(following[1]) - int(prior[2]) < 16, chain
     print("Directional attack after the completed return:", chain)
+    health = {}
+    for case in ("AUTO", "IDLE", "HELD", "GRACE", "EXPIRED"):
+        section = replay.split(f"\nBLOCK_{case} ", 1)[1].split("\nBLOCK_END", 1)[0]
+        reflected = re.search(r"JKX_SABER_DEFLECT \S+ player1 ", section)
+        assert bool(reflected) == (case in ("AUTO", "HELD", "GRACE")), (case, reflected)
+        hp = re.search(r"testMission: name=player1 health=(-?\d+)", section)
+        assert hp, case
+        health[case] = int(hp[1])
+        if case == "HELD":
+            assert not re.search(r"SABER_BIND actor=player1 .*clip=BOTH_[AS][1-5]_", section)
+    assert health["AUTO"] == health["HELD"] == health["GRACE"] > health["IDLE"] == health["EXPIRED"], health
+    print("E-11 bolt health after automatic, idle, held, grace and expired manual block:", health)
     if player_only:
         return
     original, resumed = replay.split("\nRELOAD_RECOIL ", 1)
