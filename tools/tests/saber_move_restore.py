@@ -63,7 +63,7 @@ def main():
               "left 127", "forward 127 left 127", "forward 127")
     for i, movement in enumerate(inputs):
         commands.extend([f"echo CUT_INPUT_{i}", f"openq4_testInput 80 attack {movement}", "waitMsec 1600"])
-    commands.extend(["openq4_testInput 80 forward 127 attack", "waitMsec 320",
+    commands.extend(["openq4_testInput 80 forward 127 attack", "wait 21",
                      "echo SAVE_CUT", "saveGame saber_move_fixture", "waitMsec 1000",
                      "echo RELOAD_CUT", "loadGame saber_move_fixture", "waitMsec 1600", "echo RESTORE_DONE"])
     commands.extend(["echo RETURN_INPUT", "openq4_testInput 80 forward 127 attack", "waitMsec 750",
@@ -75,7 +75,7 @@ def main():
         ("AUTO", 1, []),
         ("IDLE", 0, []),
         ("HELD", 0, ["openq4_testInput 400 block attack zoom", "wait 2"]),
-        ("GRACE", 0, ["openq4_testInput 80 block", "wait 2"]),
+        ("GRACE", 0, ["openq4_testInput 400 block", "wait 2", "openq4_testInput 0"]),
         ("EXPIRED", 0, ["openq4_testInput 32 block", "waitMsec 180"]),
     ]:
         commands.extend(["loadGame block_fixture", "wait 2", f"set g_saberAutoBlocking {automatic}",
@@ -94,7 +94,7 @@ def main():
                      "waitMsec 15450", "echo CONTROLLED_DUEL_DONE",
                      "testMission call holdDuelist",
                      "echo SCRIPT_HOLD", "waitMsec 400", "echo SCRIPT_HOLD_DONE", "remove luke", "remove tavion",
-                     "testMission call fireTestBolt", "waitMsec 600", "echo REFLECTION_DONE",
+                     "testMission call positionForBolt", "testMission call fireTestBolt", "waitMsec 600", "echo REFLECTION_DONE",
                      'spawn tavion name tavion saber_style 2 map_health 2000 origin "860 -1092 -8" angle 180',
                      'spawn luke name luke saber_style 2 map_health 2000 origin "751 -1092 -10" angle 0',
                      "waitMsec 30000", "echo CUT_COVERAGE_DONE"])
@@ -112,11 +112,10 @@ void positionForBolt() {
     $player1.setViewAngles('0 90 0');
 }
 void fireTestBolt() {
-    positionForBolt();
     sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
     sys.setSpawnArg("def_projectile", "e11_bolt_projectile");
     entity emitter = sys.spawn("info_player_start");
-    emitter.setOrigin($player1.getOrigin() + '0 128 42');
+    emitter.setOrigin($player1.getOrigin() + '0 64 42');
     emitter.setAngles('0 270 0');
     emitter.activate($player1);
 }
@@ -176,6 +175,14 @@ def verify(text, player_only=False):
         health[case] = int(hp[1])
         if case == "HELD":
             assert not re.search(r"SABER_BIND actor=player1 .*clip=BOTH_[AS][1-5]_", section)
+        if case == "GRACE":
+            held, released = section.split("testMission: call=fireTestBolt", 1)
+            last_held = re.findall(r"^SABER_POSE t=(\d+) actor=player1 ", held, re.M)
+            contact = re.search(r"^SABER_BIND actor=player1 .*?start=(\d+) .*?event=bolt_contact", released, re.M)
+            assert last_held and contact, case
+            elapsed = int(contact[1]) - int(last_held[-1])
+            assert 0 < elapsed < 100, elapsed
+            print(f"Released guard deflected the bolt {elapsed} game milliseconds after the last held tick.")
     assert health["AUTO"] == health["HELD"] == health["GRACE"] > health["IDLE"] == health["EXPIRED"], health
     print("E-11 bolt health after automatic, idle, held, grace and expired manual block:", health)
     if player_only:
