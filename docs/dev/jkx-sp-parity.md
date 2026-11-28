@@ -3351,3 +3351,9 @@ Outcast's exterior solid hit in `WP_SaberDamageForTrace` weights damage by the r
 The medium-difficulty, medium-style safe-left Pit exchange completed 240 input intervals with eight damaging player hits and seven from Tavion. The trace recorded five player attack passes with a blade interception. Neither actor entered a lock during this run.
 
 The visible maglock gallery extracted eight retail lock assemblies across six maps. On every assembly, a player saber swing registered damage, the lock disappeared, and forward movement carried the player past the frame to X = ±196.56 (frame outer edge ±160). The extracted gallery exercises the door leaves and lock linkage. Campaign triggers and scripted consequences require separate checks in their original maps.
+
+### Saber contact while the blade changes length
+
+Outcast constructs the previous tip at the current blade length before comparing poses in WP_SaberDamageTrace. A stationary hilt and direction therefore use the full radial trace during extension and retraction. The previous length still limits the intermediate samples on a moving cut. A blade one unit long or shorter contributes no damage. JKX now applies these rules and uses the component tolerance from VectorCompare2.
+
+In the staged Pit two-victim probe, the same blade at the same final length accumulated 142 damage with a stationary, extending, or retracting blade. The one-unit control accumulated zero with its base inside the first actor. The mid-contact restore reproduced the next damage event after the hit at 6944 ms. A medium-style authored-start exchange on the safe-left route completed 60 intervals. The player dealt 76 and 29 damage on overhead cuts, and Tavion landed seven hits. A separate repeated-tap run left the upper arena floor while the player still had 100 health and failed the route gate. Neither fight produced an ordinary lock finisher.

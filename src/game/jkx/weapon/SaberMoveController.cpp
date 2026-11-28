@@ -593,7 +593,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 	idActor	   *owner	  = sweep.actor.GetEntity( );
 	idVec3		direction = end - start;
 	const float length	  = direction.Normalize( );
-	if ( length <= 0.001f || owner == NULL ) {
+	if ( length == 0.0f || owner == NULL ) {
 		return;
 	}
 	const float reach = length + ( extrapolate ? 16.0f : 0.0f );
@@ -736,6 +736,13 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 	if ( !sweep.due || sweep.actor.GetEntity( ) == NULL ) {
 		return;
 	}
+	idVec3		before	  = sweep.previousTip - sweep.previousBase;
+	idVec3		after	  = sweep.tip - sweep.base;
+	const float oldLength = before.Normalize( );
+	const float length	  = after.Normalize( );
+	if ( length <= 1.0f || oldLength == 0.0f ) {
+		return;
+	}
 	idActor *owner = sweep.actor.GetEntity( );
 	trace_t	 clearance;
 	if ( !inFlight ) {
@@ -751,15 +758,13 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 	}
 	// Outcast WP_SaberDamageTrace traces the base, then samples moving
 	// points along the blade at 8, 20, 32... units, and finally the tip.
-	if ( sweep.base.Compare( sweep.previousBase, 0.001f ) && sweep.tip.Compare( sweep.previousTip, 0.001f ) ) {
+	// WP_SaberDamageTrace constructs both tip positions at the current blade length.
+	const idVec3 oldTip = sweep.previousBase + before * length;
+	if ( sweep.base.Compare( sweep.previousBase, 0.0001f ) && sweep.tip.Compare( oldTip, 0.0001f ) ) {
 		SampleRay( sweep, pass, sweep.base, sweep.tip, 4.0f, false );
 		return;
 	}
 	SampleRay( sweep, pass, sweep.previousBase, sweep.base, 1.0f, true );
-	idVec3		   before	 = sweep.previousTip - sweep.previousBase;
-	idVec3		   after	 = sweep.tip - sweep.base;
-	const float	   oldLength = before.Normalize( );
-	const float	   length	 = after.Normalize( );
 	const float	   cosine	 = before * after;
 	const float	   arc	 = sweep.baseDamage > 0.1f && idMath::Fabs( cosine ) < 0.67f ? 0.33f / ( 1.0f - cosine ) : 1.0f;
 	const idAngles from	 = before.ToAngles( );
@@ -780,7 +785,7 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 		previous = base;
 	}
 	const float weight = idMath::ClampFloat( 0.0f, 1.0f, 1.0f - ( step - ( length + oldLength ) * 0.5f ) / 8.0f );
-	SampleRay( sweep, pass, sweep.previousTip, sweep.tip, weight, false );
+	SampleRay( sweep, pass, oldTip, sweep.tip, weight, false );
 }
 
 void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
@@ -1279,7 +1284,7 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 	const idVec3 a	  = first.GetPhysics( )->GetAbsBounds( ).GetCenter( );
 	const idVec3 b	  = second.GetPhysics( )->GetAbsBounds( ).GetCenter( );
 	const idVec3 axis = ( b - a ).ToNormal( );
-	for ( int mode = 0; mode < 3; ++mode ) {
+	for ( int mode = 0; mode < 6; ++mode ) {
 		const idVec3 offset =
 			mode == 2
 				? idVec3( 0, 0,
@@ -1291,6 +1296,13 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 		sweep.baseDamage   = mode == 0 ? 0.0f : 2.5f;
 		sweep.previousBase = sweep.base = a - axis * 8.0f + offset;
 		sweep.previousTip = sweep.tip = b + axis * 8.0f + offset;
+		if ( mode == 3 || mode == 4 ) {
+			const float oldScale = mode == 3 ? 0.5f : 1.5f;
+			sweep.previousTip	 = sweep.base + ( sweep.tip - sweep.base ) * oldScale;
+		} else if ( mode == 5 ) {
+			sweep.previousBase = sweep.base = a;
+			sweep.previousTip = sweep.tip = a + idVec3( 0, 0, 1 );
+		}
 		contactPass_t pass;
 		CollectPass( sweep, pass );
 		int	  hits	= 0;
