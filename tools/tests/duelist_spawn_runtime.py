@@ -46,7 +46,9 @@ def schedule_loose_hilt(game, label):
                              "remove hilt_pull_barrier", "wait 2", "openq4_testInput 160 attack",
                              "wait 160", "echo AIRBORNE_PULL_END", "echo AIRBORNE_NO_INPUT",
                              "loadGame player_loose_hilt", "remove hilt_pull_barrier",
-                             "openq4_testInput 0", "wait 160", "echo AIRBORNE_NO_INPUT_END"]
+                             "openq4_testInput 0", "wait 160", "echo AIRBORNE_NO_INPUT_END",
+                             "echo GROUND_PULL", "openq4_testInput 160 attack", "wait 120",
+                             "echo GROUND_PULL_END"]
                 temp = cfg.with_suffix(".next")
                 temp.write_text("\n".join(commands) + "\n", encoding="ascii")
                 temp.replace(cfg)
@@ -427,7 +429,7 @@ def main():
                     "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
                     "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300",
                     "testMission call armLockTarget",
-                    "testMission call preparePlayerDisarm", "wait 2",
+                    "testMission call preparePlayerDisarm", "wait 8", "testMission call armLockTarget", "wait 1",
                     "testHitMaterials player1 saberLock lock_target", "wait 3", "echo SAVE_DISARM_CONTEST", "saveGame player_disarm_contest"]
         trial_count = 12 if args.player_lock_disarm == "hand" else 4
         for offset in range(args.lock_rng_offset, args.lock_rng_offset + trial_count):
@@ -1255,6 +1257,10 @@ void separateDroppedHilt() {
     barrier.setContents(1);
 }
 void preparePlayerDisarm() {
+    // The controlled lock starts after ignition. The Reborn can backstep during warmup.
+    placeOnFloor($lock_target, '868 -1092 0');
+    $player1.setViewAngles('0 0 0');
+    $lock_target.setAngles('0 180 0');
     $player1.setHealth(''' + ("10" if args.player_lock_disarm == "hand" else "20") + ''');
     $lock_target.setKey("saber_offense", "3");
 }
@@ -2309,6 +2315,11 @@ void killShadow() {
         clear = clear.split("AIRBORNE_PULL_END", 1)[0]
         assert "PLAYER_HILT_PULL_BLOCKED" in obstructed and "JKX_PLAYER_SABER_CATCH" not in obstructed
         assert "JKX_PLAYER_SABER_CATCH" in clear and "PLAYER_HILT_SETTLE" not in obstructed + clear
+        ground = airborne_trial.split("GROUND_PULL ", 1)[1].split("GROUND_PULL_END", 1)[0]
+        assert ground.count("JKX_PLAYER_SABER_CATCH") == 1 and "PLAYER_HILT_TIMEOUT" not in ground
+        grounded_catch = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", ground, re.M)
+        assert len(grounded_catch) == 1
+        print(f"Attack retrieved the resting hilt at {grounded_catch[0]} ms")
         catch = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", clear, re.M)
         assert len(catch) == 1
         passive = airborne_trial.split("AIRBORNE_NO_INPUT ", 1)[1].split("AIRBORNE_NO_INPUT_END", 1)[0]

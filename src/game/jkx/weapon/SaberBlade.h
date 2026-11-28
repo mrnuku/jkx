@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../OutcastRandom.h"
+
 namespace jkx {
 
 idVec3 ThrownAimPoint( idActor &actor, const idVec3 &hand, const idVec3 &forward, float distance );
@@ -150,9 +152,9 @@ inline idAngles LooseHiltAngles( const idDict &state ) {
 
 inline void SetLooseHiltSpin( idDict &state, const idAngles &angles, float yawSpeed ) {
 	idAngles spin;
-	spin.pitch = gameLocal.random.RandomInt( 601 ) - 300;
-	spin.roll  = gameLocal.random.RandomInt( 601 ) - 300;
-	spin.yaw   = yawSpeed != 0.0f ? yawSpeed : gameLocal.random.RandomInt( 601 ) - 300;
+	spin.pitch = jk2::RandomInteger( gameLocal.random, 601 ) - 300;
+	spin.roll  = jk2::RandomInteger( gameLocal.random, 601 ) - 300;
+	spin.yaw   = yawSpeed != 0.0f ? yawSpeed : jk2::RandomInteger( gameLocal.random, 601 ) - 300;
 	state.SetAngles( "throw_angles", angles );
 	state.SetAngles( "throw_spin", spin );
 	state.SetInt( "throw_spin_time", gameLocal.time );
@@ -192,7 +194,7 @@ inline bool StepDroppedHilt( idActor &owner, idDict &state, idVec3 &position, id
 		return false;
 	}
 	const idVec3 normal = impact.c.normal;
-	PlayHiltSound( owner, position, va( "sound/jk2/bounce%d.wav", 1 + gameLocal.random.RandomInt( 3 ) ) );
+	PlayHiltSound( owner, position, va( "sound/jk2/bounce%d.wav", 1 + jk2::RandomInteger( gameLocal.random, 3 ) ) );
 	velocity		= ( velocity - 2.0f * ( velocity * normal ) * normal ) * 0.5f;
 	idAngles angles = LooseHiltAngles( state );
 	if ( normal.z > 0.7f && velocity.z < 40.0f ) {
