@@ -2365,7 +2365,7 @@ def main():
                      ("forward", True, 48), ("moveleft", True, 40), ("back", True, 35)]
     if args.engage_tavion:
         # Start diagonally left relative to the authored spawn view, before locking aim.
-        native.extend(["set com_fixedTic 1", "wait 3", "getviewpos",
+        native.extend(["set g_saberAutoBlocking 1", "set com_fixedTic 1", "wait 3", "getviewpos",
                        "openq4_testInput 1200 forward 90 left 90", "wait 78", "getviewpos",
                        "openq4_testInput 1600 forward 127", "wait 104", "getviewpos",
                        "openq4_testInput 1300 forward 90 left 90", "wait 85", "getviewpos",
