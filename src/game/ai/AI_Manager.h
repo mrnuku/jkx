@@ -107,6 +107,8 @@ public:
 
 	void				Save					( idSaveGame *savefile ) const;
 	void				Restore					( idRestoreGame *savefile );
+	void SaveThinkOrder( idSaveGame &save ) const;
+	void RestoreThinkOrder( const idList<idAI *> &actors );
 
 	void				Clear					( void );
 

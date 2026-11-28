@@ -17,6 +17,20 @@ idVec4 aiTeamColor[ AITEAM_NUM ] = { idVec4( 0.0f, 1.0f, 0.0f, 1.0f ), idVec4( 1
 
 rvAIManager aiManager;
 
+void rvAIManager::SaveThinkOrder( idSaveGame &save ) const {
+	save.WriteInt( simpleThink.Num( ) );
+	for ( const idAI *actor = simpleThink.Next( ); actor != NULL; actor = actor->simpleThinkNode.Next( ) ) {
+		save.WriteObject( actor );
+	}
+}
+
+void rvAIManager::RestoreThinkOrder( const idList<idAI *> &actors ) {
+	simpleThink.Clear( );
+	for ( int i = 0; i < actors.Num( ); ++i ) {
+		actors[ i ]->simpleThinkNode.AddToEnd( simpleThink );
+	}
+}
+
 /*
 ================
 rvAIManager::rvAIManager

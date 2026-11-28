@@ -1261,7 +1261,7 @@ the session may have written some data to the file already
 // RAVEN BEGIN
 // mekberg: added saveTypes
 // Checked before any JKX object state is decoded.
-static const int SAVE_LAYOUT = 0x4a4b5811;
+static const int SAVE_LAYOUT = 0x4a4b5812;
 
 void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 // RAVEN END
@@ -1452,6 +1452,7 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 	savegame.WriteBool( inCinematic );
 	savegame.WriteBool( skipCinematic );
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		aiManager.SaveThinkOrder( savegame );
 		cinematicSkipRunner.Save( &savegame );
 		savegame.WriteInt( cinematicScopeSerial );
 		savegame.WriteInt( cinematicActiveScope );
@@ -2886,8 +2887,9 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 		}
 	}
 
-	savegame.ReadInt( i );
-	random.SetSeed( i );
+	int simulationSeed;
+	savegame.ReadInt( simulationSeed );
+	random.SetSeed( simulationSeed );
 
 	idThread::RestoreOwnedThread( &savegame, frameCommandThread );
 
@@ -2911,7 +2913,21 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 	savegame.ReadInt( cinematicMaxSkipTime );
 	savegame.ReadBool( inCinematic );
 	savegame.ReadBool( skipCinematic );
+	idList<idAI *> thinkOrder;
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		int count;
+		savegame.ReadInt( count );
+		if ( count < 0 || count > MAX_GENTITIES ) {
+			savegame.Error( "Invalid AI think queue length %d", count );
+		}
+		for ( int i = 0; i < count; ++i ) {
+			idAI *actor;
+			savegame.ReadObject( actor );
+			if ( actor == NULL || thinkOrder.FindIndex( actor ) >= 0 ) {
+				savegame.Error( "Invalid AI think queue member %d", i );
+			}
+			thinkOrder.Append( actor );
+		}
 		cinematicSkipRunner.Restore( &savegame );
 		savegame.ReadInt( cinematicScopeSerial );
 		savegame.ReadInt( cinematicActiveScope );
@@ -3009,6 +3025,10 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 
 	// call the restore functions to read out all the data from the entities
 	savegame.RestoreObjects();
+	if ( thinkOrder.Num( ) > 0 ) {
+		// Actor restoration initializes the intrusive scheduling nodes.
+		aiManager.RestoreThinkOrder( thinkOrder );
+	}
 	idPlayer *restoredPlayer = GetLocalPlayer( );
 	if ( restoredPlayer != NULL && restoredPlayer->weapon != NULL &&
 		 restoredPlayer->weapon->IsType( jkxWeaponSaber::Type ) ) {
@@ -3039,6 +3059,10 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 // RAVEN END
 
 	savegame.ReleaseObjects();
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		// Reconstructing objects and their visuals consumes random draws before simulation resumes.
+		random.SetSeed( simulationSeed );
+	}
 	gamestate = GAMESTATE_ACTIVE;
 
 	Printf( "--------------------------------------\n" );

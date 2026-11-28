@@ -31,7 +31,7 @@ def schedule_contact(cfg, log):
                 if frames and a[0] == b[0] and a[2] == b[2] and 32 <= second - first <= 160:
                     wait = (first - int(frames[-1])) // 16 + 1
                     temp.write_text(f"wait {wait}\necho SAVE_CONTACT\nsaveGame saber_contact_fixture\n"
-                                    f"wait {(second-first)//16+3}\necho RESUME_CONTACT\nloadGame saber_contact_fixture\n"
+                                    f"wait {(second-first)//16+3}\necho RESUME_CONTACT\nloadGame saber_contact_fixture\nai_debugActions *\n"
                                     f"wait {(second-first)//16+3}\n", encoding="ascii")
                     temp.replace(schedule)
                     return
@@ -50,12 +50,15 @@ def schedule_contact(cfg, log):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--lock-only", choices=("tavion", "reborn"), help="compare the complete original and restored contest independently of subsequent body contacts")
+    parser.add_argument("--lock-only", choices=("tavion", "reborn", "desann"), help="compare the complete original and restored contest independently of subsequent body contacts")
     parser.add_argument("--rng-offset", type=int, default=0, help="advance the game RNG before the controlled lock")
     parser.add_argument("--expect-finisher", choices=("hand", "disarm"))
+    parser.add_argument("--hide-limb", action="store_true", help="verify the lethal hand finisher with dismemberment disabled")
     parser.add_argument("--next-enemy", action="store_true", help="give Luke a second opponent immediately after the hand finisher")
     parser.add_argument("--lock-push", action="store_true", help="use two civilian-rank duelists on easy to exercise the late rank-three Push decision")
     args = parser.parse_args()
+    if args.hide_limb and args.expect_finisher != "hand":
+        parser.error("--hide-limb requires --expect-finisher hand")
     if args.next_enemy and (args.lock_only != "reborn" or args.expect_finisher != "hand"):
         parser.error("--next-enemy requires --lock-only reborn --expect-finisher hand")
     if args.lock_push and (args.lock_only != "reborn" or args.expect_finisher):
@@ -94,6 +97,9 @@ def main():
         'spawn luke name luke origin "770 -1092 -8" angle 0',
         "wait 8", "testHitMaterials luke saberPass first second",
     )
+    if not args.lock_only:
+        commands = tuple(item for line in commands for item in
+                         ((line, "ai_debugActions *") if line == "wait 15" or line.startswith("loadGame ") else (line,)))
     if args.lock_only:
         end = commands.index("echo RESUME_PAIR") + 2
         commands = tuple(line if line == "remove tavion" else line.replace("tavion", args.lock_only)
@@ -115,6 +121,10 @@ def main():
             start = commands.index("saveGame saber_pair_fixture")
             commands = commands[:start] + ("testMission call watchFinisher",) + commands[start:]
             commands = tuple("wait 450" if line == "wait 1000" else line for line in commands)
+        if args.expect_finisher == "hand" and not args.hide_limb:
+            after_save = commands.index("saveGame saber_pair_fixture") + 1
+            commands = (commands[:after_save] + ("wait 100", "saveGame saber_hand_fixture",
+                        "wait 3", "loadGame saber_hand_fixture", "wait 2") + commands[after_save:])
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -149,7 +159,7 @@ void watchFinisher() {
         with nullcontext() if args.lock_only else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
-                       ["+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
+                       ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
                         "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1",
                         "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                         "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
@@ -161,8 +171,24 @@ void watchFinisher() {
     interrupted = ""
     if not args.lock_only:
         after, interrupted = re.split(r"(?m)^INTERRUPT_PAIR\s*$", after)
+    if args.lock_only:
+        aligned = re.search(rf"^SABER_LOCK_ALIGN t=\d+ actors=luke,{args.lock_only} ideal=([.\d]+) "
+                            r"actual=([.\d]+) pitch=([-.\d]+),([-.\d]+)$", before, re.M)
+        assert aligned, "Missing controlled top lock placement"
+        # Retail NPC scale percentages and standing heights on this flat Pit floor.
+        scale = {"tavion": 0, "reborn": 0.94, "desann": 1.35}[args.lock_only]
+        expected = 32 + (8 * (3**0.5 * scale - 1) if scale else 0)
+        pitch = -17.5 if args.lock_only == "desann" else 0
+        ideal, actual, first, second = map(float, aligned.groups())
+        assert abs(ideal - expected) < 0.002 and abs(actual - ideal) < 0.3, aligned[0]
+        assert abs(first - pitch) < 0.5 and abs(second + first) < 0.01, aligned[0]
+        print(aligned[0])
     continued = re.split(r"(?m)^SAVE_PAIR\s*$", before)[1]
     outcome = "SABER_LOCK_PUSH" if args.lock_push else "SABER_UNLOCK"
+    if args.lock_only == "desann":
+        resolution = re.search(r"^(SABER_UNLOCK|SABER_LOCK_PUSH) ", continued, re.M)
+        assert resolution, "Neither a contest result nor a lock-breaking Push was observed"
+        outcome = resolution[1]
     for pattern in (r"^SABER_LOCK_TICK .+$", rf"^{outcome} .+$"):
         uninterrupted = re.search(pattern, continued, re.M)
         restored = re.search(pattern, after, re.M)
@@ -172,6 +198,9 @@ void watchFinisher() {
         ticks = re.compile(r"^SABER_LOCK_TICK .+$", re.M)
         end = re.compile(rf"^{outcome} ", re.M)
         assert ticks.findall(end.split(continued, 1)[0]) == ticks.findall(end.split(after, 1)[0])
+        inputs = re.compile(r"^SABER_LOCK_INPUT .+$", re.M)
+        original_inputs = inputs.findall(end.split(continued, 1)[0])
+        assert original_inputs and original_inputs == inputs.findall(end.split(after, 1)[0])
         if args.lock_push:
             pattern = re.compile(r"^SABER_LOCK_PUSH t=(\d+) actor=reborn peer=luke remaining=(\d+) cast=1$", re.M)
             for trace in (continued, after):
@@ -192,6 +221,18 @@ void watchFinisher() {
             assert len(events) == 1 and events == finish.findall(after), (events, finish.findall(after))
             assert f"outcome={args.expect_finisher} applied=1 " in events[0], events
             if args.expect_finisher == "hand":
+                if args.hide_limb:
+                    assert "SABER_HAND_DETACH" not in text and "clip=BOTH_RIGHTHANDCHOPPEDOFF" in events[0]
+                    print("The hand finisher was lethal with dismemberment disabled and the body stayed intact.")
+                    return
+                parts = re.compile(r"^SABER_HAND_DETACH .+$", re.M)
+                assert len(parts.findall(continued)) == 1 and parts.findall(continued) == parts.findall(after)
+                pose = re.search(r"joints=(\d+) .*poseError=([\d.]+) hilt=(\d+)", parts.search(continued)[0])
+                assert pose and int(pose[1]) > 0 and float(pose[2]) < 0.01 and int(pose[3]) == 1, pose
+                saved = re.search(r"^SABER_HAND_SAVE (wrist=\S+_wrist\.md5mesh origin=.+)$", continued, re.M)
+                restored_part = re.search(r"^SABER_HAND_RESTORE (.+)$", continued, re.M)
+                assert saved and restored_part and saved[1] == restored_part[1], (saved, restored_part)
+                print(saved[0], restored_part[0], sep="\n")
                 assert int(re.search(r" hp=(-?\d+)", events[0])[1]) <= 0, events
                 assert "clip=BOTH_RIGHTHANDCHOPPEDOFF" in events[0], events
                 if args.next_enemy:
@@ -219,7 +260,7 @@ void watchFinisher() {
                     velocities = launch.findall(trace)
                     assert len(velocities) == 1 and list(map(float, velocities[0].split())) == [0, 0, 350], velocities
             print(events[0])
-        print("Every paired frame and the winning tap matched across restore.")
+        print("Every paired frame, input and release matched across restore.")
         return
     assert "NO_SUSTAINED_CONTACT" not in after, "Uninterrupted fight supplied no same-swing pair for the mid-contact reload"
     pre_contact, replay = re.split(r"(?m)^RESUME_CONTACT\s*$", after)
