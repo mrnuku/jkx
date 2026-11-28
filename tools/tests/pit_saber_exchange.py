@@ -1303,6 +1303,25 @@ def check_player_jump_attack(trace):
                for (clip, start, end, _), (jump, tick, _, event) in zip(binds, binds[1:])):
         raise RuntimeError("No player jump attack interrupted the opening 500 ms of a strong windup")
     print(f"Player jump attacks: {len(starts)}, first at {starts[0]} ms, jump and Force sounds {sounds[0][1:]} ms")
+    samples = [tuple(map(float, row)) for row in re.findall(
+        r"^PLAYER_LEAP t=(\S+) p=\S+ \S+ (\S+) v=(\S+) (\S+) (\S+) slow=([01])$", trace, re.M)]
+    first = next(i for i, row in enumerate(samples) if round(row[0] * 1000) == int(starts[0]))
+    launch = samples[first]
+    assert math.isclose(math.hypot(launch[2], launch[3]), 200, abs_tol=0.02) and launch[4:] == (180, 1), launch
+    gravity = float(re.search(r"^PLAYER_LEAP_GRAVITY (\S+)", trace, re.M)[1])
+    airborne = []
+    for row in samples[first:]:
+        if row[5] == 0:
+            break
+        airborne.append(row)
+    assert len(airborne) >= 8 and first + len(airborne) < len(samples), "Missing airborne arc or landing"
+    for prev, curr in zip(airborne[:7], airborne[1:8]):
+        measured = (prev[4] - curr[4]) / (curr[0] - prev[0])
+        assert math.isclose(measured, gravity / 2, abs_tol=1), (curr, measured, gravity)
+    landed = samples[first + len(airborne)]
+    assert abs(landed[4]) < 1 and landed[1] < max(row[1] for row in airborne)
+    print(f"Strong leap: horizontal {math.hypot(*launch[2:4]):.2f}, vertical {launch[4]:g}, "
+          f"gravity {measured:.1f}, apex Z {max(row[1] for row in airborne):.2f}, landing Z {landed[1]:.2f}")
 
 
 def check_player_lunge(log):
@@ -2248,6 +2267,8 @@ def main():
     parser.add_argument("--chase-voice", action="store_true",
                         help="hold a visible opponent at long range and check the retail numbered chase sample")
     parser.add_argument("--player-jump-attack", action="store_true", help="jump forward during a strong-style attack start on the safe-left Pit route")
+    parser.add_argument("--retail-leap-gravity", action="store_true",
+                        help="compare the upper-floor leap at Pit's retail world gravity after the approach")
     parser.add_argument("--locked-jump-attack", action="store_true", help="repeat the player jump-attack inputs with scripted weapons locked")
     parser.add_argument("--player-lunge", action="store_true", help="perform fast-style crouch lunges on the authored left approach to Tavion")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
@@ -2360,6 +2381,8 @@ def main():
         parser.error("--chase-voice requires a native ranged Desann or Reborn trial")
     if args.locked_jump_attack and not args.player_jump_attack:
         parser.error("--locked-jump-attack requires --player-jump-attack")
+    if args.retail_leap_gravity and (not args.player_jump_attack or args.locked_jump_attack):
+        parser.error("--retail-leap-gravity requires an unlocked --player-jump-attack")
     if args.player_jump_attack and not (args.engage_tavion and args.style == 3 and not args.tap_attacks and not args.lateral_cuts):
         parser.error("--player-jump-attack requires --engage-tavion --style 3 and its own attack inputs")
     if args.player_lunge and not (args.engage_tavion and args.style == 1 and not args.tap_attacks and not args.lateral_cuts):
@@ -2506,6 +2529,8 @@ def main():
             stem += "_cut_timing" if args.wound_timing else "_replay_wound_directions" if args.wound_directions else "_replay_wound"
         if args.player_jump_attack:
             stem += "_jump_attack_locked" if args.locked_jump_attack else "_jump_attack"
+            if args.retail_leap_gravity:
+                stem += "_gravity800"
         if args.player_lunge:
             stem += "_lunge"
         if args.tap_attacks:
@@ -2829,6 +2854,8 @@ def main():
         exchanges = [(None, True, 60), (None, False, 12)] * 30
         if args.player_jump_attack:
             native.extend(['spawn target_setkeyval name jump_landing origin "860 -1092 24"', "wait 2"])
+            if args.retail_leap_gravity:
+                native.extend(["g_gravity 800", "wait 2"])
             native.extend([f"set pit_weapon_lock {int(args.locked_jump_attack)}",
                            "testMission call setJumpAttackWeaponLock", "wait 2"])
             exchanges = [(None, False, 64), (None, True, 5), (None, True, 14), (None, False, 100)]
@@ -2900,6 +2927,8 @@ def main():
         ms = round(frames * 1000 / 60)
         if args.player_jump_attack:
             controls = ("forward 127 jump attack" if frames == 14 else "forward 127 attack") if attack else ""
+            if frames == 14:
+                native.append("testMission call samplePlayerLeap")
             native.append(f"openq4_testInput {ms} {controls} aim jump_landing")
         elif args.player_lunge:
             controls = "forward 127 crouch attack" if attack else ""
@@ -2963,6 +2992,16 @@ void reportPlayerOffense() {
 void setJumpAttackWeaponLock() {
     $player1.setKey("lock_player_weapons", sys.getcvar("pit_weapon_lock"));
     sys.println("DUEL_WEAPON_LOCK " + $player1.getIntKey("lock_player_weapons"));
+}
+
+void samplePlayerLeap() {
+    float i;
+    sys.println("PLAYER_LEAP_GRAVITY " + sys.getcvar("g_gravity"));
+    for (i = 0; i < 80; i++) {
+        sys.println("PLAYER_LEAP t=" + sys.getTime() + " p=" + $player1.getOrigin()
+                    + " v=" + $player1.getLinearVelocity() + " slow=" + $player1.getIntKey("slowMoFall"));
+        sys.waitFrame();
+    }
 }
 
 void choosePlayerDuelInput() {
@@ -3617,6 +3656,8 @@ void presentAlternateTarget() {
             print("Scripted weapon lock allowed the strong windup and withheld its jump attack.")
         elif args.player_jump_attack:
             assert "DUEL_WEAPON_LOCK 0" in trace
+            if args.retail_leap_gravity:
+                assert float(re.search(r"^PLAYER_LEAP_GRAVITY (\S+)", trace, re.M)[1]) == 800
             check_player_jump_attack(trace)
         elif args.player_lunge:
             check_player_lunge(trace)
