@@ -228,3 +228,9 @@ entityDef security_camera {
 	"spawnclass" "jkxSecurityViewCamera"
 	"noclipmodel" "1"
 }
+entityDef misc_maglock {
+	"spawnclass" "jkxMaglock"
+	"source_class" "misc_maglock"
+	"mins" "-8 -8 -8"
+	"maxs" "8 8 8"
+}

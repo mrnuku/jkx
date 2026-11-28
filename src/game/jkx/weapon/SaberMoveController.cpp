@@ -9,6 +9,7 @@
 #include "HitLocation.h"
 #include "WeaponSaber.h"
 #include "../ai/Jedi.h"
+#include "../entity/Maglock.h"
 #include "../OutcastRandom.h"
 
 // Decision and playback rules adapted from Outcast SP PM_SetSaberMove,
@@ -634,7 +635,8 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 	bounds.AddPoint( wall.endpos );
 	idEntity *nearby[ MAX_GENTITIES ];
 	const int count = gameLocal.EntitiesTouchingBounds(
-		owner, bounds.Expand( 2.0f ), CONTENTS_BODY | CONTENTS_RENDERMODEL | CONTENTS_SOLID, nearby, MAX_GENTITIES );
+		owner, bounds.Expand( 2.0f ), CONTENTS_BODY | CONTENTS_RENDERMODEL | CONTENTS_SOLID | CONTENTS_CORPSE, nearby,
+		MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = nearby[ i ];
 		if ( victim == owner || victim->IsHidden( ) || !victim->fl.takedamage || victim->health <= 0 ||
@@ -642,7 +644,18 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 			continue;
 		}
 		if ( !victim->IsType( idActor::Type ) ) {
-			if ( victim == gameLocal.GetTraceEntity( wall ) ) {
+			if ( victim->IsType( jkxMaglock::Type ) ) {
+				const idPhysics *physics = victim->GetPhysics( );
+				const idMat3	 inverse = physics->GetAxis( ).Transpose( );
+				const idVec3	 local	 = ( start - physics->GetOrigin( ) ) * inverse;
+				float			 entry	 = 0.0f;
+				if ( ( physics->GetBounds( ).ContainsPoint( local ) ||
+					   physics->GetBounds( ).RayIntersection( local, direction * inverse, entry ) ) &&
+					 entry >= 0.0f && entry <= distance ) {
+					AddBodySample( pass, *victim, 1.0f, sweep.baseDamage * multiplier, entry / reach, { 0.0f, 4 },
+								   start + direction * entry, direction );
+				}
+			} else if ( victim == gameLocal.GetTraceEntity( wall ) ) {
 				AddBodySample( pass, *victim, 1.0f, sweep.baseDamage * multiplier, wall.fraction, { 0.0f, 4 },
 							   wall.endpos, direction );
 			}
