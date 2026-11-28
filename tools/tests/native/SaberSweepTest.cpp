@@ -85,11 +85,12 @@ static bool CheckBodyIntervals( ) {
 	if ( jkx::SaberBodyIntervals( -4, 12, 10, closed, spans, 2, &open ) != 2 || open || spans[ 0 ].enter != 0 ||
 		 spans[ 0 ].exit != 3 || spans[ 0 ].joint != 0 || spans[ 1 ].enter != 6 || spans[ 1 ].exit != 8 ||
 		 spans[ 1 ].joint != 1 || std::strcmp( spans[ 0 ].surface, "exit" ) || spans[ 0 ].surfaceDistance != 3 ||
-		 std::strcmp( spans[ 1 ].surface, "entry" ) || spans[ 1 ].surfaceDistance != 6 ) {
+		 std::strcmp( spans[ 1 ].surface, "entry" ) || spans[ 1 ].surfaceDistance != 6 ||
+		 spans[ 0 ].ContactDistance( ) != 3 || spans[ 1 ].ContactDistance( ) != 6 ) {
 		return false;
 	}
 	if ( jkx::SaberBodyIntervals( -4, 12, 2, closed, spans, 2 ) != 1 || spans[ 0 ].exit != 2 ||
-		 jkx::SaberBodyIntervals( -4, 12, 10, closed, spans, 1 ) >= 0 ) {
+		 spans[ 0 ].ContactDistance( ) != 0 || jkx::SaberBodyIntervals( -4, 12, 10, closed, spans, 1 ) >= 0 ) {
 		return false;
 	}
 	const float	  tangent[] = { 4.0f, 4.0f };
