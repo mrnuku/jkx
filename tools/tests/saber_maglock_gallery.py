@@ -235,27 +235,37 @@ def main():
         if product.stat().st_mtime_ns < (game / rel.with_suffix(".map")).stat().st_mtime_ns:
             raise RuntimeError(f"Stale compile product: {product}")
     cfg = scratch / "configs/maglock_gallery.cfg"
-    cfg.write_text("\n".join(["devmap jk2/maglock_gallery", "wait 90", *("testMission " + lock for lock in locks),
-                              "give all", "testWeaponScope weapon_saber", "wait 30",
-                              "screenshot screenshots/maglock_gallery.png", "wait 5",
-                              "setviewpos 60 -330 72 0", "waitMsec 6500" if args.visible else "wait 5",
-                              "setviewpos 100 -330 72 0", "waitMsec 3500" if args.visible else "wait 20", "openq4_testInput 2200 attack",
-                              "wait 150", "testMission " + locks[0], "openq4_testInput 1300 forward 127",
-                              "waitMsec 1700", "getviewpos", "waitMsec 5000" if args.visible else "wait 5"]) + "\n", encoding="ascii")
+    commands = ["devmap jk2/maglock_gallery", "wait 90", *("testMission " + lock for lock in locks),
+                "give all", "testWeaponScope weapon_saber", "wait 30",
+                "screenshot screenshots/maglock_gallery.png", "wait 5"]
+    for index, lock in enumerate(locks):
+        side = 1 if index % 2 == 0 else -1
+        bay = -330 + 220 * (index // 2)
+        yaw = 0 if side == 1 else 180
+        commands.extend([f"setviewpos {side * 100} {bay} 72 {yaw}", "waitMsec 800",
+                         "openq4_testInput 2200 attack", "waitMsec 2500", "testMission " + lock,
+                         "openq4_testInput 1300 forward 127", "waitMsec 1700", "getviewpos"])
+    cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     run("play", ["+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                  "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name])
     trace = (scratch / "logs/maglock_gallery-play.log").read_text(errors="replace")
     for lock in locks:
         if not re.search(rf"testMission: name={lock} health=10 hidden=0 contents=[1-9]", trace):
             raise RuntimeError("Unlinked maglock: " + lock)
-    if not re.search(rf"JKX_DUELIST_HIT player1 {locks[0]} (-?\d+) .*damage=[1-9]", trace):
-        raise RuntimeError("No measured player saber strike on the first Bespin door")
-    if f"testMission: missing={locks[0]}" not in trace:
-        raise RuntimeError("First Bespin lock survived the strikes")
-    position = re.search(r"^\(([-\d.]+) -330 [-\d.]+\) 0\.0", trace, re.M)
-    if not position or float(position[1]) <= 160:
-        raise RuntimeError("Player did not pass through the first door frame")
-    print("All eight locks mounted. Player cut the first Bespin lock and walked through.")
+    positions = re.findall(r"^\(([-\d.]+) ([-\d.]+) [-\d.]+\) ", trace, re.M)
+    if len(positions) != len(locks):
+        raise RuntimeError(f"Expected one traversal position per lock, got {positions}")
+    failures = []
+    for index, (lock, (x, y)) in enumerate(zip(locks, positions)):
+        cut = bool(re.search(rf"JKX_DUELIST_HIT player1 {lock} -?\d+ .*damage=[1-9]", trace))
+        removed = f"testMission: missing={lock}" in trace
+        passed = float(x) * (-1 if index % 2 else 1) > 160 and abs(float(y) - (-330 + 220 * (index // 2))) < 32
+        print(f"{lock}: strike={cut} removed={removed} crossed={passed} endpoint=({x}, {y})")
+        if not (cut and removed and passed):
+            failures.append(lock)
+    if failures:
+        raise RuntimeError("Door qualification failed: " + ", ".join(failures))
+
 
 
 if __name__ == "__main__":
