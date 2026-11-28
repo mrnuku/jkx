@@ -60,6 +60,9 @@ def schedule_loose_hilt(game, label):
                 commands += ["testMission call advanceDisarmRandom1"] * int(offset)
                 commands += ["testMission call reportDisarmOptics", f"wait {wait}",
                              "testMission call reportDisarmOptics", "wait 2", "echo END_WEAPON_LOCK_DISARM"]
+                commands += ["loadGame player_loose_hilt", "g_gravity 800", "testMission call setHiltOwnerGravity",
+                             "wait 3", "echo RETAIL_HILT_GRAVITY",
+                             "testMission call sampleHiltOwnerVelocity", "wait 16", "echo END_RETAIL_HILT_GRAVITY"]
                 temp = cfg.with_suffix(".next")
                 temp.write_text("\n".join(commands) + "\n", encoding="ascii")
                 temp.replace(cfg)
@@ -440,7 +443,7 @@ def main():
                     "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
                     "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300",
                     "testMission call armLockTarget",
-                    "testMission call preparePlayerDisarm", "wait 8", "testMission call armLockTarget", "wait 1",
+                    "wait 8", "testMission call preparePlayerDisarm", "testMission call armLockTarget", "wait 1",
                     "testHitMaterials player1 saberLock lock_target", "wait 3", "echo SAVE_DISARM_CONTEST", "saveGame player_disarm_contest"]
         trial_count = 12 if args.player_lock_disarm == "hand" else 4
         for offset in range(args.lock_rng_offset, args.lock_rng_offset + trial_count):
@@ -1255,6 +1258,21 @@ void armLockTarget() {
 }
 void advanceDisarmRandom1() { sys.random(1); }
 void lockPlayerWeapons() { $player1.setKey("lock_player_weapons", "1"); }
+void setHiltOwnerGravity() {
+    sys.setSpawnArg("spawnclass", "rvGravityArea_Static");
+    sys.setSpawnArg("gravity", "0 0 -400");
+    sys.setSpawnArg("origin", $player1.getOrigin() + '0 0 32');
+    sys.spawn("info_player_start");
+}
+void sampleHiltOwnerVelocity() {
+    float i;
+    $player1.setOrigin($player1.getOrigin() + '0 0 32');
+    $player1.setLinearVelocity('0 0 0');
+    for (i = 0; i < 12; i++) {
+        sys.println("HILT_OWNER_SAMPLE t=" + sys.getTime() + " v=" + $player1.getLinearVelocity());
+        sys.waitFrame();
+    }
+}
 void separateDroppedHilt() {
     while (!$player1.getIntKey("saber_inflight")) { sys.waitFrame(); }
     vector dropSite = $player1.getOrigin();
@@ -2370,6 +2388,21 @@ void killShadow() {
         replayed = {t: pose for t, pose in restored_axes.items() if t < landing}
         alt_axes = hilt_samples(alt)
         passive_axes = hilt_samples(passive)
+        gravity_trial = log.split("RETAIL_HILT_GRAVITY ", 1)[1].split("END_RETAIL_HILT_GRAVITY", 1)[0]
+        retail_gravity = hilt_samples(gravity_trial)
+        owner_samples = re.findall(r"^HILT_OWNER_SAMPLE t=(\S+) v=\S+ \S+ (\S+)$", gravity_trial, re.M)
+        t1, v1 = map(float, owner_samples[2])
+        t2, v2 = map(float, owner_samples[8])
+        assert math.isclose((v1 - v2) / (t2 - t1), 400, abs_tol=1), owner_samples
+        # Use spaced samples to measure acceleration from position, independent of the launch velocity.
+        for samples, expected in ((passive_axes, 1066), (retail_gravity, 800)):
+            ticks = sorted(samples)
+            start = ticks[1]
+            interval = 64
+            z = [float(samples[start + step * interval][2].split()[2]) for step in range(3)]
+            acceleration = (2 * z[1] - z[0] - z[2]) / (interval / 1000) ** 2
+            assert math.isclose(acceleration, expected, abs_tol=5), (expected, acceleration, z)
+            print(f"Dropped hilt at world gravity {expected}: measured {acceleration:.1f} units/s²")
         assert {t: pose for t, pose in alt_axes.items() if t < landing} == {
             t: pose for t, pose in passive_axes.items() if t < landing
         } == airborne

@@ -181,7 +181,7 @@ inline void PlayHiltSound( const idActor &owner, const idVec3 &position, const c
 // WP_SaberDrop uses gravity and G_BounceMissile's half-speed bounce.
 inline bool StepDroppedHilt( idActor &owner, idDict &state, idVec3 &position, idVec3 &velocity, bool lit ) {
 	const float	 dt		 = MS2SEC( gameLocal.msec );
-	const idVec3 gravity = owner.GetPhysics( )->GetGravity( );
+	const idVec3 gravity = gameLocal.GetGravity( );
 	trace_t		 impact;
 	gameLocal.TraceBounds( &owner, impact, position, position + dt * ( velocity + gravity * ( 0.5f * dt ) ),
 						   idBounds( vec3_origin ).Expand( 3.0f ), MASK_SOLID, &owner );
