@@ -337,6 +337,11 @@ void watchFinisher() {
         inputs = re.compile(r"^SABER_LOCK_INPUT .+$", re.M)
         original_inputs = inputs.findall(end.split(continued, 1)[0])
         assert original_inputs and original_inputs == inputs.findall(end.split(after, 1)[0])
+        voices = re.compile(r"^SABER_LOCK_(?:EXERT|REACTION) .+$", re.M)
+        original_voices = voices.findall(end.split(continued, 1)[0])
+        assert original_voices == voices.findall(end.split(after, 1)[0]), original_voices
+        if original_voices:
+            print("Mid-lock voice decisions matched across restore:", len(original_voices))
         if outcome == "SABER_UNLOCK":
             release = re.search(r"^SABER_RELEASE t=(\d+) actor=(\S+) result=(\d+) initiator=0 ", continued, re.M)
             assert release, "Missing losing-side release"
