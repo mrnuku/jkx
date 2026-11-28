@@ -71,6 +71,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--team-entry", action="store_true", help="check lock eligibility against a hostile teammate and an opposing Jedi")
     mode.add_argument("--backstab-entry", action="store_true", help="check lock entry against the actual torso backstab on either participant")
     mode.add_argument("--sweep-only", action="store_true", help="run the posed contact and world-clipping probes independently in Pit")
     mode.add_argument("--lock-only", choices=("tavion", "reborn", "desann"), help="compare the complete original and restored contest independently of subsequent body contacts")
@@ -103,6 +104,8 @@ def main():
     label = "pit-saber-sweep" if args.sweep_only else "pit-saber-lock-restore"
     if args.backstab_entry:
         label = "pit-saber-lock-backstab"
+    if args.team_entry:
+        label = "pit-saber-lock-team"
     cfg = profile / f"jkx/configs/{label}.cfg"
     commands = (
         "devmap jk2/pit", "notarget", "noclip", "setviewpos 806 -1370 4 0 90 0",
@@ -177,6 +180,13 @@ def main():
             "testMission call stabLuke", "wait 1", attempt,
             "testMission call stabTavion", "wait 1", attempt,
             "wait 64", attempt, "wait 1", attempt, "wait 5")
+    if args.team_entry:
+        commands = ["devmap jk2/pit", "remove tavion", "give all", "testWeaponScope weapon_saber", "wait 100"]
+        for name in ("luke", "tavion"):
+            commands.extend(["testMission call positionPlayer", "wait 5",
+                             f'spawn {name} name opponent origin "800 -1168 -31.75" angle 270 locked_enemy 1',
+                             "wait 6", "testMission call targetPlayer", "wait 1",
+                             "testHitMaterials player1 saberLock opponent", "remove opponent", "wait 5"])
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -186,6 +196,10 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
+        if args.team_entry:
+            stream.write("void positionPlayer() { $player1.setOrigin('800 -1220 -31.75'); $player1.setViewAngles('0 90 0'); }\n"
+                         "void targetPlayer() { $opponent.setEnemy($player1); "
+                         'sys.println("LOCK_TARGET_PLAYER " + ($opponent.getEnemy() == $player1)); }\n')
         if args.backstab_entry:
             stream.write('void stabLuke() { $luke.playAnim(1, "BOTH_A2_STABBACK1"); $luke.stopThinking(); }\n'
                          'void stabTavion() { $luke.playAnim(1, "BOTH_STAND2"); $tavion.playAnim(1, "BOTH_A2_STABBACK1"); $tavion.stopThinking(); }\n')
@@ -214,7 +228,7 @@ void watchFinisher() {
 }
 """)
     try:
-        with nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry else schedule_contact(cfg, log):
+        with nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry or args.team_entry else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
@@ -224,6 +238,12 @@ void watchFinisher() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
+    if args.team_entry:
+        entries = re.findall(r"^TEST_SABER_LOCK entered=(\d)", text, re.M)
+        assert text.count("LOCK_TARGET_PLAYER 1") == 2, entries
+        assert entries == ["0", "1"], entries
+        print("Hostile Luke and hostile Tavion lock entries against the player:", entries)
+        return
     if args.backstab_entry:
         entries = re.findall(r"^TEST_SABER_LOCK entered=(\d)", text, re.M)
         assert entries == ["0", "0", "0", "1"], entries
