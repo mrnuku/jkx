@@ -207,6 +207,17 @@ void watchFinisher() {
         inputs = re.compile(r"^SABER_LOCK_INPUT .+$", re.M)
         original_inputs = inputs.findall(end.split(continued, 1)[0])
         assert original_inputs and original_inputs == inputs.findall(end.split(after, 1)[0])
+        if outcome == "SABER_UNLOCK":
+            release = re.search(r"^SABER_RELEASE t=(\d+) actor=(\S+) result=(\d+) initiator=0 ", continued, re.M)
+            assert release, "Missing losing-side release"
+            loss = re.compile(rf"^SABER_LOCK_LOSS_VOICE t={release[1]} actor={release[2]} .+$", re.M)
+            cues = loss.findall(continued)
+            assert cues == loss.findall(after), (cues, loss.findall(after))
+            if release[3] in ("0", "1"):  # Victory or draw
+                assert len(cues) == 1, cues
+                print(cues[0])
+            else:
+                assert not cues, "Stalemate should play both jump voices"
         if args.lock_push:
             pattern = re.compile(r"^SABER_LOCK_PUSH t=(\d+) actor=reborn peer=luke remaining=(\d+) cast=1$", re.M)
             for trace in (continued, after):

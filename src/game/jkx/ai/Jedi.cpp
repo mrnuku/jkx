@@ -5100,6 +5100,16 @@ void jkxJedi::PlayDeflectSound( ) {
 	}
 }
 
+int jkxJedi::PlayLockPushedVoice( int variant ) {
+	spawnArgs.SetInt( "voice_next", 0 );
+	if ( IsSpeaking( ) || health <= 0 ) {
+		return 0;
+	}
+	const int length = PlayNumberedVoice( "snd_pushed", variant );
+	spawnArgs.SetInt( "voice_next", gameLocal.time + 500 );
+	return length;
+}
+
 int jkxJedi::PlayNumberedVoice( const char *key, int variant ) {
 	const char *name = spawnArgs.GetString( key );
 	if ( !*name || IsSpeaking( ) ) {

@@ -1102,6 +1102,28 @@ int LockStrength( idActor &actor ) {
 	return base + jk2::RandomInteger( gameLocal.random, skill + 1 );
 }
 
+void PlayLockLossVoice( idActor &actor, bool pain, int value ) {
+	int length = 0;
+	if ( pain && gameLocal.time >= actor.spawnArgs.GetInt( "painVoiceUntil" ) ) {
+		const int				 tier	= Min( value / 25, 3 );
+		static const char *const cues[] = { "snd_pain_small", "snd_pain_medium", "snd_pain_large", "snd_pain_huge" };
+		if ( actor.IsType( idPlayer::Type ) ) {
+			const char *path = va( "sound/jk2/player_pain%d.wav", 100 - 25 * tier );
+			actor.StartSoundShader( declManager->FindSound( path ), SND_CHANNEL_VOICE, 0, false, &length );
+		} else {
+			actor.StartSound( cues[ tier ], SND_CHANNEL_VOICE, 0, false, &length );
+		}
+		actor.spawnArgs.SetInt( "painVoiceUntil", gameLocal.time + 500 );
+	} else if ( !pain && actor.IsType( jkxJedi::Type ) ) {
+		// G_AddVoiceEvent accepts NPCs only.
+		length = static_cast<jkxJedi &>( actor ).PlayLockPushedVoice( value );
+	}
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_LOCK_LOSS_VOICE t=%d actor=%s cue=%s value=%d duration=%d\n", gameLocal.time,
+						  actor.GetName( ), pain ? "pain" : "pushed", value, length );
+	}
+}
+
 float StandingTop( idActor &actor ) {
 	const float height = actor.IsType( idPlayer::Type ) ? idPlayer::MovementHullHeight( false )
 														: actor.spawnArgs.GetVector( "maxs", "16 16 64" ).z;
@@ -1553,6 +1575,13 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 			idActor		  &victor	= winner ? actor : *other;
 			idActor		  &loser	= winner ? *other : actor;
 			lockFinisher_t finisher = LOCK_FINISH_NONE;
+			// PM_SaberLockBreak rolls the reaction before the finisher. Native sound
+			// playback can consume game RNG, so emit it after the decision.
+			const bool react = result != LOCK_STALEMATE;
+			const bool pain	 = react && jk2::RandomInteger( gameLocal.random, 2 ) != 0;
+			const int  voice = react ? ( pain ? jk2::RandomInteger( gameLocal.random, 76 )
+											  : 1 + jk2::RandomInteger( gameLocal.random, 3 ) )
+									 : 0;
 			if ( won ) {
 				const char *type = loser.GetEntityDefName( );
 				const bool	master =
@@ -1565,6 +1594,9 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 			}
 			peer->FinishPair( *other, result, !winner, true, finisher );
 			FinishPair( actor, result, winner, true, finisher );
+			if ( react ) {
+				PlayLockLossVoice( loser, pain, voice );
+			}
 			if ( finisher == LOCK_FINISH_HAND && loser.IsType( idPlayer::Type ) ) {
 				loser.PostEventMS( &EV_Player_SaberHandFinisher, 0, &victor );
 				return true;
