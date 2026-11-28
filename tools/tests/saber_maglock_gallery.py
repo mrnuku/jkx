@@ -112,7 +112,6 @@ def extract(files, game):
                 return x + side * 128, y + bay, z
 
             lock_name = f"{source}_lock_{number}"
-            locks.append(lock_name)
             actors.append(entity(dict(classname="misc_maglock", name=lock_name, origin=vec(point(anchor)),
                                       angle=0 if side == 1 else 180, model="models/jk2/gallery_lock.lwo",
                                       q3_source_entity=number, source_target=target)))
@@ -152,6 +151,9 @@ def extract(files, game):
                         lines.append(f'( {vec((*n, -offset))} ) {matrix} "{material}"')
                     brushes.append("brushDef3\n{\n" + "\n".join(lines) + "\n}")
                 actors.append(entity(keys, brushes))
+            # The maglock links against the door, which may be recessed from its spawn origin.
+            approach_x = side * (min(side * p[0] for p in corners) - 28)
+            locks.append((lock_name, point(anchor)[2], approach_x))
             # Frame each aperture; leave a walkable pocket behind the leaves.
             lo, hi = min(p[1] for p in corners), max(p[1] for p in corners)
             top = max(p[2] for p in corners)
@@ -181,7 +183,7 @@ def extract(files, game):
     actors.insert(0, entity(dict(classname="worldspawn", title="jk2", player="player_pit"), world))
     actors.append(entity(dict(classname="info_player_start", origin="0 -438 4", angle="90")))
     (game / "maps/jk2/maglock_gallery.map").write_text("Version 2\n" + "".join(actors), encoding="ascii")
-    print(f"{len(maps)} BSP members searched; {len(locks)} lock assemblies: {', '.join(locks)}", flush=True)
+    print(f"{len(maps)} BSP members searched; {len(locks)} lock assemblies: {', '.join(name for name, _, _ in locks)}", flush=True)
     return locks
 
 
@@ -235,28 +237,30 @@ def main():
         if product.stat().st_mtime_ns < (game / rel.with_suffix(".map")).stat().st_mtime_ns:
             raise RuntimeError(f"Stale compile product: {product}")
     cfg = scratch / "configs/maglock_gallery.cfg"
-    commands = ["devmap jk2/maglock_gallery", "wait 90", *("testMission " + lock for lock in locks),
+    commands = ["devmap jk2/maglock_gallery", "wait 90", *("testMission " + lock for lock, _, _ in locks),
                 "give all", "testWeaponScope weapon_saber", "wait 30",
                 "screenshot screenshots/maglock_gallery.png", "wait 5"]
-    for index, lock in enumerate(locks):
+    for index, (lock, height, approach_x) in enumerate(locks):
         side = 1 if index % 2 == 0 else -1
         bay = -330 + 220 * (index // 2)
         yaw = 0 if side == 1 else 180
-        commands.extend([f"setviewpos {side * 100} {bay} 72 {yaw}", "waitMsec 800",
+        # A level standing cut crosses this bay at 40 units above the floor.
+        pitch = -math.degrees(math.atan2(height - 40, 28))
+        commands.extend([f"setviewpos {approach_x} {bay} 72 {pitch:.2f} {yaw} 0", "waitMsec 800",
                          "openq4_testInput 2200 attack", "waitMsec 2500", "testMission " + lock,
                          "openq4_testInput 1300 forward 127", "waitMsec 1700", "getviewpos"])
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     run("play", ["+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                  "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name])
     trace = (scratch / "logs/maglock_gallery-play.log").read_text(errors="replace")
-    for lock in locks:
+    for lock, _, _ in locks:
         if not re.search(rf"testMission: name={lock} health=10 hidden=0 contents=[1-9]", trace):
             raise RuntimeError("Unlinked maglock: " + lock)
     positions = re.findall(r"^\(([-\d.]+) ([-\d.]+) [-\d.]+\) ", trace, re.M)
     if len(positions) != len(locks):
         raise RuntimeError(f"Expected one traversal position per lock, got {positions}")
     failures = []
-    for index, (lock, (x, y)) in enumerate(zip(locks, positions)):
+    for index, ((lock, _, _), (x, y)) in enumerate(zip(locks, positions)):
         cut = bool(re.search(rf"JKX_DUELIST_HIT player1 {lock} -?\d+ .*damage=[1-9]", trace))
         removed = f"testMission: missing={lock}" in trace
         passed = float(x) * (-1 if index % 2 else 1) > 160 and abs(float(y) - (-330 + 220 * (index // 2))) < 32
