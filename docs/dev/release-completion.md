@@ -12822,3 +12822,4 @@ Fast lightsaber swings now register body contact throughout their arc. Organic h
 During a lightsaber lock, Kyle and enemy Jedi can grunt, taunt or react as a fighter gains ground.
 An outside hit that makes a Jedi flinch can now break a saber lock. If both fighters flinch together, the lock ends in a draw.
 Luke, Tavion and Desann now use the Outcast power adjustment when a special attack can start a saber lock.
+Saber clashes now use the strength of the animation being played. Standing, walking and flinching no longer count as a powered swing.

@@ -272,6 +272,36 @@ def check_pit_force_speed(trace, sweeps, rank):
     print(f"Rank {rank} Force Speed: {last - first} game ms, {len(scaled)} powered damage passes, normal clock and cuts resumed")
 
 
+def check_torso_power(trace, retail_game):
+    """Compare the staged sweeps with PM_PowerLevelForSaberAnim in retail enum order."""
+    names = re.findall(r"^\s*(BOTH_[A-Z0-9_]+),", (retail_game / "anims.h").read_text(), re.M)
+    powers = {}
+    for group, power in enumerate((1, 2, 3, 4, 2), start=1):
+        for name in names[names.index(f"BOTH_A{group}_T__B_"):names.index(f"BOTH_D{group}_B____") + 1]:
+            powers[name] = power
+    for name in names[names.index("BOTH_P1_S1_T_"):names.index("BOTH_H1_S1_BR") + 1]:
+        powers[name] = 1
+    source = (retail_game / "bg_panimate.cpp").read_text()
+    special = source.split("qboolean PM_SaberInSpecialAttack( int anim )", 1)[1].split("return qtrue;", 1)[0]
+    powers.update((name, 3) for name in re.findall(r"case (BOTH_\w+):", special))
+    poses = {t: (name, int(start), int(end)) for t, name, start, end in re.findall(
+        r"^SABER_POSE t=(\d+) actor=player1 move=\d+ torso=(\S+) frame=-?\d+ start=(-?\d+) end=(-?\d+)", trace, re.M)}
+    counts = {}
+    for t, power in re.findall(r"^SABER_PLAYER_SWEEP t=(\d+) move=\d+ power=(\d+)", trace, re.M):
+        if t not in poses:
+            raise RuntimeError(f"Missing player torso pose for sweep at {t} ms")
+        name, start, end = poses[t]
+        expected = powers.get(name, 0)
+        if name in ("BOTH_JUMPFLIPSLASHDOWN1", "BOTH_JUMPFLIPSTABDOWN"):
+            expected = 3 if int(t) - start >= 300 and end - int(t) > 300 else 0
+        if int(power) != expected:
+            raise RuntimeError(f"{t} ms: {name} reported power {power}, retail {expected}")
+        counts[expected] = counts.get(expected, 0) + 1
+    if not counts.get(0) or not any(p > 0 for p in counts):
+        raise RuntimeError(f"Missing either an unpowered pose or powered cut: {counts}")
+    print("Player sweeps matched by torso power:", sorted(counts.items()))
+
+
 def check_player_style_contact(trace, style, strikes):
     """Join damage to an active sweep and the torso pose actually played on that tick."""
     poses = {int(t): (int(move), clip) for t, move, clip in re.findall(
@@ -1752,6 +1782,7 @@ def main():
     mode.add_argument("--from-spawn", action="store_true",
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
+    parser.add_argument("--check-torso-power", action="store_true", help="compare unboosted safe-left sweeps with the local retail animation enum")
     parser.add_argument("--tap-attacks", action="store_true", help="use short repeated attack presses throughout the safe-left Pit fight, including locks")
     parser.add_argument("--lateral-cuts", action="store_true", help="approach on foot and alternate left and right attacks with released input between cuts")
     mode.add_argument("--spectator", action="store_true", help="watch Luke fight Tavion with Kyle untargetable")
@@ -1971,6 +2002,8 @@ def main():
         args.spectator = True
     if args.openjo_trace_module and not (args.spectator or args.from_spawn):
         parser.error("--openjo-trace-module requires a spectator or authored-start fight")
+    if args.check_torso_power and not (args.engage_tavion and args.tap_attacks):
+        parser.error("--check-torso-power requires --engage-tavion and --tap-attacks")
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
@@ -2984,6 +3017,8 @@ void presentAlternateTarget() {
         if {(attacker, victim) for attacker, victim, _, _ in hits} != {("player1", "tavion"), ("tavion", "player1")}:
             raise RuntimeError(f"Missing reciprocal damage in the player-Tavion exchange: {hits}")
         print("Damaging player-Tavion contacts:", hits)
+        if args.check_torso_power:
+            check_torso_power(trace, root / "references/OpenJK/codeJK2/game")
         if args.style:
             check_player_style_contact(trace, args.style, strikes)
     if reload_hilt:
