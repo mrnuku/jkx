@@ -6,6 +6,7 @@
 
 namespace jk2 {
 struct squad_t;
+bool ActorSightPose( idActor &actor, idVec3 &eyes, idVec3 *forward, bool centerOnHull );
 idVec3 ActorHeadSpot( idActor &actor );
 bool ActorInFOV( idActor &observer, idActor &target, const idVec3 &forward, float horizontal, float vertical,
 				 bool trace = false );

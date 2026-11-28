@@ -1267,22 +1267,27 @@ static void ActorSightPoints( idActor &target, idVec3 ( &spots )[ 3 ] ) {
 	spots[ 2 ] = feet + up * 12.0f;
 }
 
+bool jk2::ActorSightPose( idActor &actor, idVec3 &eyes, idVec3 *forward, bool centerOnHull ) {
+	eyes = actor.GetEyePosition( );
+	if ( actor.IsType( jkxNPC::Type ) ) {
+		return static_cast<jkxNPC &>( actor ).ReadSightPose( eyes, forward, centerOnHull );
+	}
+	if ( actor.IsType( idPlayer::Type ) ) {
+		idVec3				offset;
+		idVec3				axis;
+		const jointHandle_t joint = SightBinding( *actor.GetAnimator( ), offset, axis );
+		return SampleSightPose( actor, joint, offset, axis, eyes, forward, false );
+	}
+	return false;
+}
+
 bool jk2::ActorInFOV( idActor &observer, idActor &target, const idVec3 &forward, float horizontal, float vertical,
 					  bool trace ) {
 	idVec3 spots[ 3 ];
 	ActorSightPoints( target, spots );
-	idVec3	   eyes		 = observer.GetEyePosition( );
+	idVec3	   eyes;
 	idVec3	   direction = forward;
-	bool	   animated	 = false;
-	if ( observer.IsType( jkxNPC::Type ) ) {
-		animated = static_cast<jkxNPC &>( observer ).ReadSightPose( eyes, &direction );
-	} else if ( observer.IsType( idPlayer::Type ) ) {
-		// InFOV uses the posed head bolt for a saber-wielding player. Only NPC eyes are centered on the hull.
-		idVec3				offset;
-		idVec3				axis;
-		const jointHandle_t joint = SightBinding( *observer.GetAnimator( ), offset, axis );
-		animated				  = SampleSightPose( observer, joint, offset, axis, eyes, &direction, false );
-	}
+	const bool animated	 = ActorSightPose( observer, eyes, &direction, true );
 	if ( trace ) {
 		const idStr eyePosition = eyes.ToString( 4 );
 		gameLocal.Printf( "FOLLOW_EYES actor=%s animated=%d origin=(%s) direction=(%s) feet=(%s) head=(%s) legs=(%s)\n",

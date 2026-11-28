@@ -19,6 +19,36 @@ using namespace jkx;
 static idCVar d_saberBattleLog( "d_saberBattleLog", "0", CVAR_GAME | CVAR_BOOL,
 								"log actual held saber animation frames and world blade endpoints" );
 
+// WP_SaberBlockNonRandom and the Outcast LS_PARRY_* animation table.
+const char *jkx::MeleeParryClip( idActor &actor, float yaw, const idVec3 &contact, bool broken ) {
+	idVec3		 eye;
+	const bool	 posed	= jk2::ActorSightPose( actor, eye, NULL, false );
+	const idVec3 right	= -idAngles( 0.0f, yaw, 0.0f ).ToMat3( )[ 1 ];
+	idVec3		 side	= contact - eye;
+	const float	 height = side.z;
+	side.z				= 0.0f;
+	side.Normalize( );
+	const float dot = side * right;
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_PARRY_POINT t=%d actor=%s posed=%d height=%.3f hullHeight=%.3f side=%.4f broken=%d\n",
+						  gameLocal.time, actor.GetName( ), int( posed ), height, contact.z - actor.GetEyePosition( ).z,
+						  dot, int( broken ) );
+	}
+	if ( height <= -22.0f ) {
+		return dot >= 0.0f ? ( broken ? "BOTH_H1_S1_BL" : "BOTH_P1_S1_BL" )
+						   : ( broken ? "BOTH_H1_S1_BR" : "BOTH_P1_S1_BR" );
+	}
+	const float threshold = height > -5.0f ? 0.3f : 0.1f;
+	if ( dot > threshold ) {
+		return broken ? "BOTH_H1_S1_TR" : "BOTH_P1_S1_TR";
+	}
+	if ( dot < -threshold ) {
+		return broken ? "BOTH_H1_S1_TL" : "BOTH_P1_S1_TL";
+	}
+	return broken ? "BOTH_H1_S1_T_" : SABER_PARRY_ANIM;
+}
+
+
 // Player death deletes the equipped weapon. Finish the strike after its Think call has returned.
 void idPlayer::Event_SaberHandFinisher( idEntity *victor ) {
 	if ( health <= 0 || victor == NULL ) {
@@ -1170,7 +1200,7 @@ void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<rea
 		const bool broken = guard.activeDefense && BreaksOrdinaryGuard( *attacker, *defender );
 		const bool recoil =
 			!broken && jkxSaberMoveController::Phase( heldBlades[ j ].move ) == jkxSaberMoveController::PHASE_STRIKE;
-		const char *clip = MeleeParryClip( defender->GetEyePosition( ), -facing[ 1 ], pass.guard.crossing, broken );
+		const char			 *clip = MeleeParryClip( *defender, facing[ 0 ].ToYaw( ), pass.guard.crossing, broken );
 		const saberMoveName_t move =
 			recoil ? heldBlades[ j ].controller->Bounce( ) : jkxSaberMoveController::Defense( clip, broken, false );
 		if ( move == LS_NONE ||

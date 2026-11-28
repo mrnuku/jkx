@@ -16506,7 +16506,7 @@ bool idPlayer::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const
 		return false;
 	}
 	const bool			  broken = jkx::BreaksOrdinaryGuard( attacker, *this );
-	const char			 *clip = jkx::MeleeParryClip( GetEyePosition( ), -viewAngles.ToMat3( )[ 1 ], crossing, broken );
+	const char			 *clip		= jkx::MeleeParryClip( *this, viewAngles.yaw, crossing, broken );
 	const int			  animation = animator.GetAnim( clip );
 	const idDeclModelDef *model		= animator.ModelDef( );
 	if ( animation == 0 || torsoAnim.Disabled( ) || model == NULL ||

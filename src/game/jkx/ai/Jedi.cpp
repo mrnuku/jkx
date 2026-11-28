@@ -3103,8 +3103,8 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 	}
 	const bool	broken = jkx::BreaksOrdinaryGuard( attacker, *this );
 	const bool	recoil				= !broken && CombatPhase( ) == STRIKE;
-	const idStr clip   = recoil ? saberMoves.Clip( saberMoves.Bounce( ), attackStyle ).c_str( )
-								: jkx::MeleeParryClip( GetEyePosition( ), -viewAxis[ 1 ], crossing, broken );
+	const idStr clip				= recoil ? saberMoves.Clip( saberMoves.Bounce( ), attackStyle ).c_str( )
+											 : jkx::MeleeParryClip( *this, viewAxis[ 0 ].ToYaw( ), crossing, broken );
 	idVec3		source				= attacker.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
 	source.z						= 0.0f;
 	const jkx::saberMoveName_t move = recoil ? saberMoves.Bounce( ) : saberMoves.Defense( clip, broken, false );
