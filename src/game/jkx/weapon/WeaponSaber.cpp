@@ -1471,8 +1471,7 @@ static const char *PlayerRearAttack( idPlayer &player, int style, bool crouch ) 
 		return NULL;
 	}
 	idAI *target = static_cast<idAI *>( hit );
-	if ( target->health <= 0 || !target->GetPhysics( )->HasGroundContacts( ) ||
-		 target->ReactionTo( &player ) == ATTACK_IGNORE ) {
+	if ( target->health <= 0 || target->team != TEAM_STROGG || !target->GetPhysics( )->HasGroundContacts( ) ) {
 		return NULL;
 	}
 	player.spawnArgs.SetInt( "lookEnemy", gameLocal.GetSpawnId( target ) );
