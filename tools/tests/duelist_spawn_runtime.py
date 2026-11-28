@@ -6,6 +6,54 @@ from pathlib import Path
 import re
 import sys
 import wave
+import threading
+from contextlib import contextmanager, nullcontext
+
+
+@contextmanager
+def schedule_loose_hilt(game, label):
+    """Replay a real winning tap and save the released hilt while it is still airborne."""
+    cfg = game / "configs/player_loose_schedule.cfg"
+    log = game / f"logs/{label}.log"
+    done = threading.Event()
+    cfg.write_text("echo NO_PLAYER_DISARM_OBSERVED\n", encoding="ascii")
+    log.unlink(missing_ok=True)
+
+    def watch():
+        while not done.wait(0.1):
+            if not log.is_file():
+                continue
+            text = log.read_text(errors="replace")
+            before, marker, trials = text.partition("SAVE_DISARM_CONTEST")
+            frames = re.findall(r"^SABER_LOCK_TICK t=(\d+)", before, re.M)
+            if not marker or not frames:
+                continue
+            cases = re.split(r"(?m)^DISARM_OFFSET_(\d+) ", trials)
+            for offset, trial in zip(cases[1::2], cases[2::2]):
+                hit = re.search(r"^SABER_LOCK_FINISH t=(\d+) .*outcome=disarm applied=1 hp=20", trial, re.M)
+                if not hit:
+                    continue
+                wait = (int(hit[1]) - int(frames[-1])) // 16 + 12
+                commands = ["loadGame player_disarm_contest"]
+                if int(offset):
+                    commands += ["testMission call advanceDisarmRandom1"] * int(offset)
+                commands += ["testMission call separateDroppedHilt", f"wait {wait}", "echo SAVE_LOOSE_HILT",
+                             "saveGame player_loose_hilt", "wait 125", "openq4_testInput 160 attack",
+                             "wait 1050", "echo RESTORE_LOOSE_HILT", "loadGame player_loose_hilt",
+                             "wait 125", "openq4_testInput 160 attack", "wait 1050"]
+                temp = cfg.with_suffix(".next")
+                temp.write_text("\n".join(commands) + "\n", encoding="ascii")
+                temp.replace(cfg)
+                return
+
+    worker = threading.Thread(target=watch)
+    worker.start()
+    try:
+        yield
+    finally:
+        done.set()
+        worker.join()
+        cfg.unlink(missing_ok=True)
 
 
 def check_kejim_routes(root, q4, profile, run, combat, follow_clearance):
@@ -150,6 +198,8 @@ def main():
     ambush.add_argument("--follow-player-hurt", action="store_true")
     ambush.add_argument("--follow-player-priority", action="store_true")
     ambush.add_argument("--follow-player-shield", action="store_true")
+    ambush.add_argument("--saber-shield", action="store_true")
+    ambush.add_argument("--idle-blade", action="store_true")
     ambush.add_argument("--follow-player-outgoing", action="store_true")
     ambush.add_argument("--ally-damage", action="store_true", help="compare splash and direct E-11 damage on Luke")
     ambush.add_argument("--ally-turn", type=int, choices=(0, 1, 2), help="shoot Luke until the retail difficulty threshold")
@@ -157,6 +207,7 @@ def main():
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
     ambush.add_argument("--npc-pull-player", nargs="?", const="blaster", choices=("blaster", "saber"), help="check player knockback or saber resistance to Desann in Pit")
     ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
+    ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand"), help="exercise the low-health player lock finishers")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
     args = parser.parse_args()
@@ -203,10 +254,26 @@ def main():
             commands.extend([f'script "float i; for (i=0; i<{draws}; i++) {{ sys.random(1); }}"',
                              f"echo OUTSIDE_LOCK_INPUT_{draws}", "openq4_testInput 100 impulse 54 aim lock_target",
                              "waitMsec 300", "testMission call reportLockEnergy", "waitMsec 100"])
+    if args.player_lock_disarm:
+        commands = ["g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
+                    "notarget", "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
+                    "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300",
+                    "testMission call armLockTarget", "testMission call preparePlayerDisarm", "wait 1",
+                    "testHitMaterials player1 saberLock lock_target", "wait 3", "echo SAVE_DISARM_CONTEST", "saveGame player_disarm_contest"]
+        for offset in range(12 if args.player_lock_disarm == "hand" else 4):
+            commands += [f"echo DISARM_OFFSET_{offset}"]
+            if offset:
+                commands += ["loadGame player_disarm_contest"] + ["testMission call advanceDisarmRandom1"] * offset
+            commands += ["wait 700", "echo PLAYER_DISARM_TRIAL_END"]
+        if args.player_lock_disarm == "disarm":
+            commands += ["exec configs/player_loose_schedule.cfg"]
     if args.player_lock_throw:
         commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
                     "god", "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
-                    "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300", "testMission call armLockTarget", "ai_debugActions lock_target", "wait 1", "testHitMaterials player1 saberLock lock_target",
+                    "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300", "testMission call armLockTarget", "ai_debugActions lock_target", "wait 1", "testMission call lookDownBeforeLock", "wait 1", "testHitMaterials player1 saberLock lock_target", "testMission call sampleLockPitch",
+                    "testMission call prepareSelfPowers", "wait 1",
+                    "echo LOCK_SPEED_INPUT", "openq4_testInput 50 impulse 56", "waitMsec 160", "testMission call reportLockEnergy",
+                    "waitMsec 64", "echo LOCK_HEAL_INPUT", "openq4_testInput 50 impulse 57", "waitMsec 160", "testMission call reportLockEnergy",
                     "waitMsec 100", "echo LOCK_PULL_INPUT", "openq4_testInput 100 impulse 55", "waitMsec 120",
                     "testMission call reportLockEnergy", "waitMsec 80", "echo LOCK_WEAK_INPUT", "openq4_testInput 100 impulse 54",
                     "waitMsec 120", "testMission call reportLockEnergy", "waitMsec 80", "echo LOCK_STRONG_INPUT",
@@ -382,6 +449,15 @@ def main():
                     "testMission call hitJedi", "waitMsec 100", "testMission call reportOutgoing",
                     "testMission call delayedBolt", "waitMsec 100", "testMission call reportOutgoing",
                     "testMission call hitShooter", "waitMsec 100", "testMission call reportOutgoing", "waitMsec 100"]
+    if args.saber_shield:
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupPlayerRelay",
+                    "waitMsec 300", "testMission call probeSaberShield", "waitMsec 100"]
+    if args.idle_blade:
+        commands = ["d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupIdleContact",
+                    "give all", "testWeaponScope weapon_saber", "pm_thirdPerson 1", "waitMsec 1200",
+                    "testMission call placeIdleReceiver", "waitMsec 1500", "testMission call reportIdleReceiver",
+                    "testMission call swapIdleReceiver", "waitMsec 300", "testMission call placeIdleReceiver",
+                    "waitMsec 1500", "testMission call reportIdleReceiver", "wait 3"]
     if args.follow_player_shield:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupPlayerRelay",
                     "waitMsec 300", "ai_debugActions escort", "testMission call fullShield", "waitMsec 100",
@@ -915,6 +991,13 @@ void setupOutsideLock() {
     ally.setEnemy(target);
     target.setEnemy(ally);
 }
+void lookDownBeforeLock() {
+    $player1.setViewAngles('0 0 35');
+}
+void sampleLockPitch() {
+    vector angles = $player1.getViewAngles();
+    sys.println("PLAYER_LOCK_PITCH " + angles_x);
+}
 void setupPlayerLock() {
     placeOnFloor($player1, '820 -1092 0');
     $player1.setViewAngles('0 0 0');
@@ -935,10 +1018,32 @@ void armLockTarget() {
     $lock_target.setKey("saber_active", "1");
     $lock_target.setAngles('0 180 0');
 }
+void advanceDisarmRandom1() { sys.random(1); }
+void separateDroppedHilt() {
+    while (!$player1.getIntKey("saber_inflight")) { sys.waitFrame(); }
+    vector dropSite = $player1.getOrigin();
+    $player1.setOrigin(dropSite + '0 -128 0');
+    $lock_target.remove();
+    sys.setSpawnArg("origin", dropSite + '0 -64 32');
+    sys.setSpawnArg("mins", "-48 -4 -64");
+    sys.setSpawnArg("maxs", "48 4 128");
+    sys.setSpawnArg("solid", "1");
+    entity barrier = sys.spawn("func_static");
+    barrier.setContents(1);
+}
+void preparePlayerDisarm() {
+    $player1.setHealth(''' + ("10" if args.player_lock_disarm == "hand" else "20") + ''');
+    $lock_target.setKey("saber_offense", "3");
+}
 void enableLockPush() {
     $player1.setKey("force_push_level", "3");
     ''' + ( '$lock_target.setKey("force_push_level", "3");' if args.player_lock_throw == "strong-guard" else "") + '''
     ''' + ( '$player1.setKey("force_energy", "0"); $player1.setKey("force_regen_at", "99999");' if args.player_lock_throw == "depleted" else "") + '''
+}
+void prepareSelfPowers() {
+    $player1.setHealth(75);
+    $player1.setKey("force_speed_level", "2");
+    $player1.setKey("force_heal_level", "2");
 }
 void reportLockEnergy() {
     sys.println("LOCK_ENERGY value=" + $player1.getFloatKey("force_energy") + " ready=" + $player1.getFloatKey("force_throw_ready") + " weapon=" + $player1.getFloatKey("force_weapon_until"));
@@ -1211,6 +1316,59 @@ void reportOutgoing() {
 void fullShield() {
     $player1.setArmor(100);
 }
+void setupIdleContact() {
+    $tavion.remove();
+    $player1.setOrigin('800 -1220 -31.75');
+    $player1.setViewAngles('0 90 0');
+    sys.setSpawnArg("name", "idle_receiver");
+    sys.setSpawnArg("origin", "900 -1220 -31");
+    sys.setSpawnArg("health", "180");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("stormtrooper");
+}
+void placeIdleReceiver() {
+    vector base = $player1.getVectorKey("saber_base");
+    vector tip = $player1.getVectorKey("saber_tip");
+    vector chest = $idle_receiver.getJointPos($idle_receiver.getJointHandle("thoracic"));
+    $idle_receiver.setOrigin($idle_receiver.getOrigin() + base + (tip-base)*0.75 - chest);
+    $idle_receiver.setHealth(180);
+    sys.println("IDLE_CONTACT_BEGIN length=" + sys.vecLength(tip-base));
+}
+void swapIdleReceiver() {
+    $idle_receiver.remove();
+    sys.waitFrame();
+    sys.setSpawnArg("name", "idle_receiver");
+    sys.setSpawnArg("origin", "900 -1220 -31");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("reborn");
+}
+void reportIdleReceiver() {
+    sys.println("IDLE_CONTACT_END hp=" + $idle_receiver.getHealth());
+}
+void probeSaberImpact(string damageDef, float armor) {
+    $player1.setHealth(100);
+    $player1.setArmor(armor);
+    sys.radiusDamage($player1.getOrigin() + '0 0 20', $rear_target, $rear_target, $rear_target, damageDef, 0.5);
+    sys.println("SABER_ARMOR def=" + damageDef + " initial=" + armor + " hp=" + $player1.getHealth() + " shield=" + $player1.jkxGetArmor());
+}
+void probeSaberShield() {
+    probeSaberImpact("damage_saber_1", 0);
+    probeSaberImpact("damage_saber_1", 50);
+    probeSaberImpact("damage_saber_1", 100);
+    probeSaberImpact("damage_saber_2", 0);
+    probeSaberImpact("damage_saber_2", 50);
+    probeSaberImpact("damage_saber_2", 100);
+    probeSaberImpact("damage_saber_3", 0);
+    probeSaberImpact("damage_saber_3", 50);
+    probeSaberImpact("damage_saber_3", 100);
+    $player1.setArmor(0);
+    $player1.setHealth(3);
+    sys.radiusDamage($player1.getOrigin() + '0 0 20', $rear_target, $rear_target, $rear_target, "damage_saber_contact", 0.5);
+    sys.println("MILD_PLAYER hp=" + $player1.getHealth());
+    $rear_target.setHealth(3);
+    sys.radiusDamage($rear_target.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_saber_contact", 0.5);
+    sys.println("MILD_JEDI hp=" + $rear_target.getHealth());
+}
 void halfShield() {
     $player1.setArmor(50);
 }
@@ -1436,13 +1594,14 @@ void killShadow() {
 }
 ''')
     try:
-        fixed_tic = args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.outside_lock_push
-        log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
-                         profile, root / ".tmp/jkx/runtime-cache", label,
-                         (["+set", "com_fixedTic", "1"] if fixed_tic else []) +
-                         ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
-                          "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                          "+exec", f"configs/{label}.cfg"], 180, visible=True)
+        fixed_tic = args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_disarm or args.outside_lock_push
+        with schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else nullcontext():
+            log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
+                             profile, root / ".tmp/jkx/runtime-cache", label,
+                             (["+set", "com_fixedTic", "1"] if fixed_tic else []) +
+                             ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
+                              "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                              "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
     failed_placement = re.search(r"^PLACEMENT_FAILED .+$", log, re.M)
@@ -1843,10 +2002,65 @@ void killShadow() {
         if not held_count:
             raise RuntimeError("No third-party resistance observed")
         return
+    if args.player_lock_disarm:
+        if "TEST_SABER_LOCK entered=1" not in log:
+            raise RuntimeError("Player did not enter the controlled lock")
+        if args.player_lock_disarm == "hand":
+            lethal = re.search(r"^SABER_LOCK_FINISH .*loser=player1 outcome=hand applied=1 hp=(-?\d+) clip=BOTH_RIGHTHANDCHOPPEDOFF", log, re.M)
+            assert lethal and int(lethal[1]) <= 0, "No lethal hand finisher against the low-health player"
+            hand = re.search(r"^SABER_HAND_DETACH actor=player1 .*kyle_gameplay_wrist.md5mesh joints=(\d+) .*poseError=([\d.]+) hilt=1$", log, re.M)
+            assert hand and int(hand[1]) > 0 and float(hand[2]) < 0.01, "Player hand, wrist or held hilt failed to separate at the strike pose"
+            print(hand[0])
+            print(lethal[0])
+            return
+        outcome = re.search(r"^SABER_LOCK_FINISH .*loser=player1 outcome=disarm applied=1 hp=20 ", log, re.M)
+        if not outcome:
+            raise RuntimeError("No disarm of the low-health player")
+        contests = log.split("PLAYER_DISARM_TRIAL_END")
+        if not any("outcome=disarm applied=1 hp=20" in part and "JKX_PLAYER_SABER_CATCH" in part for part in contests):
+            raise RuntimeError("No catch in an immediate pickup trial")
+        loose = next(part for part in contests if "PLAYER_HILT_SETTLE" in part and "RESTORE_LOOSE_HILT" in part)
+        first, restored = loose.split("RESTORE_LOOSE_HILT", 1)
+        settle = re.search(r"^PLAYER_HILT_SETTLE t=(\d+) position=(.+)$", first, re.M)
+        assert settle and first.index("SAVE_LOOSE_HILT") < settle.start(), "Save did not capture an airborne hilt"
+        assert settle[0] in restored, "Restored hilt landed at a different time or position"
+        axes = re.compile(r"^SABER_FLIGHT_AXIS t=(\d+) hilt=player1_weapon_world angles=(.*?) socket=(.+)$", re.M)
+        def hilt_samples(trace):
+            return {int(t): (angles, socket) for t, angles, socket in axes.findall(trace)}
+        original_axes = hilt_samples(first.partition("SAVE_LOOSE_HILT")[2])
+        restored_axes = hilt_samples(restored)
+        landing = int(settle[1])
+        airborne = [t for t in restored_axes if t < landing and t in original_axes]
+        assert len(airborne) >= 2 and len({restored_axes[t] for t in airborne}) > 1
+        assert all(original_axes[t] == restored_axes[t] for t in airborne), "Hilt rotation diverged on reload"
+        landed = {value for t, value in restored_axes.items() if landing <= t < landing + 1000}
+        assert len(landed) == 1 and float(next(iter(landed))[1].split()[2]) == 0, "Resting hilt must stay flat"
+        timeout = re.compile(r"^PLAYER_HILT_TIMEOUT t=(\d+) settled=(\d+) position=(.+)$", re.M)
+        for section in (first.partition("SAVE_LOOSE_HILT")[2], restored):
+            assert "PLAYER_HILT_PULL_BLOCKED" in section and "JKX_PLAYER_SABER_CATCH" not in section
+            event = timeout.search(section)
+            assert event and event[2] == settle[1] and event[3] == settle[2]
+            assert 15000 < int(event[1]) - int(event[2]) <= 15016
+        assert timeout.search(first)[0] == timeout.search(restored)[0]
+        sound = re.compile(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=(sound/jk2/(?:bounce[123]|saber_catch)\.wav) origin=(.*?) duration=(\d+)$", re.M)
+        for section in (first.partition("SAVE_LOOSE_HILT")[2], restored):
+            cues = sound.findall(section)
+            event = timeout.search(section)
+            assert any(t == settle[1] and pos == settle[2] and "bounce" in sample for t, sample, pos, _ in cues)
+            assert [(t, pos) for t, sample, pos, _ in cues if "catch" in sample] == [(event[1], event[3])]
+            for _, sample, _, duration in cues:
+                with wave.open(str(root / ".install/jkx" / sample)) as wav:
+                    assert abs(int(duration) - round(1000 * wav.getnframes() / wav.getframerate())) <= 1
+        assert sound.findall(first.partition("SAVE_LOOSE_HILT")[2]) == sound.findall(restored)
+        print(outcome[0], "with immediate catch, obstructed pull and identical settled recovery across reload")
+        return
     if args.player_lock_throw:
         if "TEST_SABER_LOCK entered=1" not in log:
             raise RuntimeError("Player did not enter the controlled lock")
-        for part in ("PULL", "WEAK", "STRONG"):
+        angle = re.search(r"^PLAYER_LOCK_PITCH ([-.\d]+)", log, re.M)
+        assert angle and abs(float(angle[1]) - 10.0) < 0.5, angle
+        print("Player lock entry clamped 35 degrees down to", angle[1])
+        for part in ("SPEED", "HEAL", "PULL", "WEAK", "STRONG"):
             section = log.split(f"LOCK_{part}_INPUT", 1)[1].split("LOCK_ENERGY value=", 1)
             energy, ready, weapon = re.match(r"([\d.]+) ready=([\d.]+) weapon=([\d.]+)", section[1]).groups()
             ticks = re.findall(r"^SABER_LOCK_TICK t=(\d+) actor=player1 ", section[0], re.M)
@@ -1972,6 +2186,34 @@ void killShadow() {
                 rows[1][3] != rows[2][3] or not rows[3][3] or rows[2][3] == rows[3][3]):
             raise RuntimeError(f"Wrong outgoing target priority: {rows}")
         print(rows)
+        return
+    if args.saber_shield:
+        rows = re.findall(r"^SABER_ARMOR def=(\w+) initial=(\d+) hp=(\d+) shield=(\d+)", log, re.M)
+        for style in range(1, 4):
+            hits = [(int(armor), int(hp), int(shield)) for name, armor, hp, shield in rows
+                    if name == f"damage_saber_{style}"]
+            if len(hits) != 3:
+                raise RuntimeError(f"Missing saber shield impacts for style {style}: {hits}")
+            damage = 100 - hits[0][1]
+            saved = math.ceil(damage * 0.4)
+            if damage <= 1 or hits != [(0, 100-damage, 0), (50, 100-damage+saved, 50-saved), (100, 100, 100-damage)]:
+                raise RuntimeError(f"Incorrect shield absorption for style {style}: {hits}")
+            print(f"style {style}: {hits}")
+        for actor in ("PLAYER", "JEDI"):
+            if not re.search(rf"^MILD_{actor} hp=1\s*$", log, re.M):
+                raise RuntimeError(f"Mild saber damage failed to leave the {actor} alive at one health")
+        return
+    if args.idle_blade:
+        contact = log.partition("IDLE_CONTACT_BEGIN length=")[2]
+        hits = re.findall(r"^JKX_DUELIST_HIT player1 idle_receiver (\d+) t=(\d+) damage=(\d+) .*move=(\d+)", contact, re.M)
+        finals = re.findall(r"^IDLE_CONTACT_END hp=(\d+)\s*$", contact, re.M)
+        reborn = contact.partition("IDLE_CONTACT_END hp=1")[2].partition("IDLE_CONTACT_BEGIN length=")[2]
+        if not re.search(r"^SABER_PLAYER_SWEEP .*move=1 .*baseDamage=0.00 .*victims=1 ", reborn, re.M):
+            raise RuntimeError("The idle blade never reached the Reborn's posed body")
+        if not hits or any(move != "1" for _, _, _, move in hits) or finals != ["1", "180"]:
+            raise RuntimeError(f"Idle enemy contacts or one-health floor missing: {hits}")
+        print(f"Held idle contacts (remaining health, tick, damage, move): {hits}")
+        print(f"Final stormtrooper and Reborn health: {finals}")
         return
     if args.follow_player_shield:
         rows = re.findall(r"^SHIELD_TARGET hp=(\d+) shield=(\d+) opponent=(\d*) escort=([01])", log, re.M)

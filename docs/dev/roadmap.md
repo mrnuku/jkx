@@ -11238,3 +11238,5 @@ JKX-05 Bryar pistol. The Kejim Post weapon fixture covers both firing modes, res
 JKX-05 stun baton. Kejim Post now qualifies primary, alternate and held attacks, timed actor shock, glass and grate collision release, NPC pickup and the shared baton/saber key. The staged Kejim Base map lacks retail breakable 252. See the stun baton section in jkx-sp-parity.md.
 
 JKX-05 player saber. Pit qualification covers fast blade sweeps, the Outcast damage windows, saber-armed damage limits, organic hit effects, liquid contact and the three throw ranks. Keep the open combat and save/load cases in the [single-player parity evidence](jkx-sp-parity.md#player-saber-contact-in-pit).
+
+JKX-05 Pit now qualifies held attack on saber catch and reproduces the next damaging blade contact after a mid-swing reload. See [catch and contact measurements](jkx-sp-parity.md#catch-recovery-and-mid-contact-steering).

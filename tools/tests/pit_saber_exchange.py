@@ -70,6 +70,9 @@ void obstructHiltReturn() {
     }
     sys.wait(0.25);
     $return_panel.remove();
+    $luke.becomePassive(0);
+    $desann.setKey("no_enemy_chase", "0");
+    $desann.setKey("no_acrobatics", "0");
 }
 
 void obstructSettledHilt() {
@@ -217,21 +220,56 @@ def check_fast_player_sweeps(trace, sweeps):
                              r".*? base=([^\r\n]+?) tip=([^\r\n]+)$", trace, re.M):
         poses[int(match[1])] = (match[2], tuple(map(float, match[3].split())),
                                 tuple(map(float, match[4].split())))
+    ticks = sorted({int(t) for t in re.findall(r"^SABER_POSE t=(\d+) actor=player1 ", trace, re.M)})
+    indices = {t: i for i, t in enumerate(ticks)}
     passes = {int(row[0]) for row in sweeps}
     checked = 0
-    for start in passes:
-        # These fixtures run a 16 ms simulation. A 50 ms damage interval expires on the fourth tick.
-        frames = [poses.get(t) for t in range(start, start + 65, 16)]
+    for start in passes.intersection(indices):
+        index = indices[start]
+        end = index + 1
+        while end < len(ticks) and ticks[end] - start < 50:
+            end += 1
+        if end == len(ticks):
+            continue
+        interval = ticks[index:end + 1]
+        if any(b - a > 16 for a, b in zip(interval, interval[1:])):
+            continue
+        frames = [poses.get(t) for t in interval]
         if any(frame is None or frame[0] != frames[0][0] for frame in frames):
             continue
         if any(math.dist(frames[0][1], frame[1]) >= 63.9 for frame in frames[1:]):
             continue
         if math.dist(frames[0][2], frames[-1][2]) <= 64.1:
             continue
-        if start + 64 not in passes:
-            raise RuntimeError(f"Missing fast player blade sweep at {start + 64} during {frames[0][0]}")
+        if ticks[end] not in passes:
+            raise RuntimeError(f"Missing fast player blade sweep at {ticks[end]} during {frames[0][0]}")
         checked += 1
     print(f"Uninterrupted player cuts with tip travel above 64 units: {checked} damage passes")
+
+
+def check_pit_force_speed(trace, sweeps, rank):
+    scale = 1 - 0.25 * rank
+    duration = int(10000 * scale)
+    tick = int(16 * scale)
+    poses = sorted({int(t) for t in re.findall(r"^SABER_POSE t=(\d+) actor=player1 ", trace, re.M)})
+    slow = [(a, b) for a, b in zip(poses, poses[1:]) if b - a == tick]
+    if not slow:
+        raise RuntimeError(f"Rank {rank} Speed never produced a {tick} ms tick")
+    first, last = slow[0][0], slow[-1][1]
+    if abs(last - first - duration) > 16:
+        raise RuntimeError(f"Rank {rank} Speed covered {last - first} game ms, expected {duration}")
+    if not any(b - a == 16 and a >= last for a, b in zip(poses, poses[1:])):
+        raise RuntimeError("Simulation did not return to full speed")
+    scaled = [s for s in sweeps if first < int(s[0]) < last and float(s[3]) >= 1]
+    if not scaled or any(int(s[2]) != 3 or abs(float(s[3]) - 7.5 * (1 - scale)) > 0.006 for s in scaled):
+        raise RuntimeError(f"Expected rank {rank} Speed cuts at power 3 and base damage {7.5 * (1 - scale)}")
+    binds = [(int(t), float(rate)) for rate, t in re.findall(
+        r"^SABER_BIND actor=player1 .*?clip=BOTH_A[123]_\S+ .*?rate=([\d.]+) start=(\d+)", trace, re.M)]
+    if not any(first < t < last and abs(rate - 1 / scale) < 0.001 for t, rate in binds):
+        raise RuntimeError(f"No player cut with rank {rank} playback rate")
+    if not any(t > last and rate == 1 for t, rate in binds):
+        raise RuntimeError("No normal-rate player cut after Speed expired")
+    print(f"Rank {rank} Force Speed: {last - first} game ms, {len(scaled)} powered damage passes, normal clock and cuts resumed")
 
 
 def check_player_style_contact(trace, style, strikes):
@@ -1726,11 +1764,16 @@ def main():
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
     parser.add_argument("--landing-voice", choices=("ready", "busy"), help="exercise pushed speech eligibility during the support landing")
+    parser.add_argument("--cross-throws", action="store_true", help="throw the player saber across Desann's airborne saber")
+    parser.add_argument("--flight-missiles", action="store_true", help="fire direct and explosive projectiles across a lit returning saber")
+    parser.add_argument("--throw-owner-death", action="store_true", help="kill Desann during a real throw and observe his extinguished hilt settle and expire")
+    parser.add_argument("--return-victim", nargs="?", const="jan", choices=("jan", "reborn"),
+                        help="place a grounded gunner or wounded saber wielder across Desann's returning rank-two saber")
     parser.add_argument("--wrist-wall", action="store_true", help="test a close saber return with the caster wrist obstructed")
-    parser.add_argument("--return-wall", action="store_true", help="move a solid behind an outbound saber in the ranged Desann fixture")
+    parser.add_argument("--return-wall", nargs="?", const="solid", choices=("solid", "brush", "glass"), help="move a solid behind an outbound saber in the ranged Desann fixture")
     parser.add_argument("--exhaust-return", action="store_true", help="exercise the last two return bounces after observing the initial budget")
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
-    parser.add_argument("--throw-alternate", choices=("clear", "covered", "body-visible", "head-visible"),
+    parser.add_argument("--throw-alternate", choices=("clear", "covered", "body-visible", "head-visible", "gunner"),
                         help="introduce a second enemy after Desann throws and check homing with optional cover")
     parser.add_argument("--hilt-recovery", choices=("clear", "blocked", "airborne", "reload", "follower", "ledge"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
@@ -1765,7 +1808,7 @@ def main():
     parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--style", type=int, choices=(1, 2, 3), help="Kyle's stance for the authored Pit start")
-    parser.add_argument("--player-speed", action="store_true", help="activate Force Speed during the authored Pit exchange")
+    parser.add_argument("--player-speed", type=int, nargs="?", const=2, choices=(1, 2, 3), help="activate Force Speed during the authored Pit exchange")
     parser.add_argument("--player-grip", type=int, choices=(1, 2, 3),
                         help="grant this Grip rank and aim the actual input at Tavion from the authored start")
     parser.add_argument("--player-lightning", action="store_true",
@@ -1804,6 +1847,8 @@ def main():
     parser.add_argument("--flight-strafe", action="store_true", help="enable movement and a right strafe timer after launch")
     parser.add_argument("--attack-voice", action="store_true", help="check a wounded Reborn's numbered attack voice in a duel")
     args = parser.parse_args()
+    if (args.return_victim or args.flight_missiles or args.cross_throws or args.throw_owner_death) and (args.hold_throw != 2 or args.sustain_throw or args.flight_strafe):
+        parser.error("Flight contact fixtures require the ordinary --hold-throw 2 fixture")
     if args.sustain_throw and args.hold_throw != 2:
         parser.error("--sustain-throw requires --hold-throw 2")
     if args.flight_strafe and (args.hold_throw != 2 or args.sustain_throw):
@@ -1828,7 +1873,7 @@ def main():
         parser.error("--lateral-cuts requires --engage-tavion")
     if args.engage_tavion and not (args.native_only and args.from_spawn):
         parser.error("--engage-tavion requires --native-only --from-spawn")
-    if args.exhaust_return and not args.return_wall:
+    if args.exhaust_return and args.return_wall != "solid":
         parser.error("--exhaust-return needs --return-wall")
     reload_hilt = args.hilt_recovery == "reload"
     if args.landing_voice and not args.actor_landing:
@@ -1937,7 +1982,7 @@ def main():
     if args.style:
         stem += f"_style{args.style}_skill{args.skill}"
     if args.player_speed:
-        stem += "_speed"
+        stem += "_speed" if args.player_speed == 2 else f"_speed{args.player_speed}"
     if args.player_lightning:
         stem += "_lightning"
     if args.player_grip:
@@ -1953,7 +1998,7 @@ def main():
     if args.hilt_recovery:
         stem += "_hilt_" + args.hilt_recovery
     if args.return_wall:
-        stem += "_return_wall"
+        stem += "_return_wall_" + args.return_wall
         if args.exhaust_return:
             stem += "_exhaust"
     if args.wall_lane:
@@ -1980,6 +2025,14 @@ def main():
         stem += "_hold_fire"
     if args.hold_throw:
         stem += "_hold_throw" if args.hold_throw == 3 else f"_hold_throw{args.hold_throw}"
+        if args.cross_throws:
+            stem += "_cross"
+        if args.throw_owner_death:
+            stem += "_owner_death"
+        if args.flight_missiles:
+            stem += "_missiles"
+        if args.return_victim:
+            stem += "_receiver" if args.return_victim == "jan" else "_wounded_jedi"
         if args.sustain_throw:
             stem += "_sustained"
         if args.flight_strafe:
@@ -2148,6 +2201,11 @@ def main():
                 native[opponent_spawn] += (" no_enemy_chase 1 no_acrobatics 1 no_ranged_fire 1 force_attack_chance_scale 1"
                                f" force_saber_throw_level {args.hold_throw} force_pull_level 0 force_grip_level 0 force_lightning_level 0")
                 native.extend(['script "$luke.becomePassive(1);"', "testMission call toggleThrow"])
+                if args.cross_throws:
+                    native.extend(["noclip", "give all", "testWeaponScope weapon_saber",
+                                   "testMission call crossThrowSetup", "set pit_cross_input 0", "waitMsec 7950"])
+                    native.extend(["openq4_testInput $ pit_cross_input zoom", "waitMsec 32"] * 128)
+                    native.append("openq4_testInput 0")
             if args.throw_alternate:
                 native[opponent_spawn] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
                                " force_grip_level 0 force_lightning_level 0")
@@ -2155,7 +2213,7 @@ def main():
             if args.chase_voice:
                 native[opponent_spawn] += " no_enemy_chase 1"
                 native.append('script "$luke.becomePassive(1);"')
-            if args.hilt_recovery:
+            if args.hilt_recovery or args.return_wall:
                 # Hold a ranged encounter until a real throw connects, independent of
                 # which competing power Desann considers on his first decision tick.
                 native[opponent_spawn] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
@@ -2176,7 +2234,10 @@ def main():
                 native.extend([f'spawn func_static name hilt_panel solid 1 testAirPain {int(args.hilt_recovery == "airborne")} testFollower {int(args.hilt_recovery == "follower")} testLedge {int(args.hilt_recovery == "ledge")} origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20"',
                                'testMission call obstructSettledHilt'])
             if args.return_wall:
-                native.extend([f'spawn func_static name return_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20" testExhaust {int(args.exhaust_return)}',
+                panel = "func_static"
+                if args.return_wall != "solid":
+                    panel += f" spawnclass idDamagable breakable 1 health 100 breakable_glass {int(args.return_wall == 'glass')}"
+                native.extend([f'spawn {panel} name return_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20" testExhaust {int(args.exhaust_return)}',
                                'testMission call obstructHiltReturn'])
             if args.npc_lightning or args.npc_grip:
                 native[-1] += (f" force_lightning_level {args.npc_lightning or 0} no_ranged_fire 1"
@@ -2200,6 +2261,10 @@ def main():
         native.append(f"saberStyle {args.style}")
     if args.from_spawn:
         native.append("ai_debugActions tavion")
+    if args.player_speed and args.player_speed != 2:
+        native.extend([f'spawn target_setkeyval name grant_speed target player1 keyval "force_speed_level;{args.player_speed}"',
+                       "wait 2", "trigger grant_speed", "wait 2"])
+        reference.append(f"setForceSpeed {args.player_speed}")
     if args.player_lightning:
         native.extend(['spawn target_setkeyval name grant_lightning target player1 keyval "force_lightning_level;2"',
                        "wait 2", "trigger grant_lightning", "wait 2", "listSpawnArgs player1"])
@@ -2470,6 +2535,16 @@ void facePullCaster() {
     }
 }
 """)
+    if args.cross_throws:
+        functions.append("""
+void crossThrowSetup() {
+    $player1.setOrigin('894 -1300 -23.75');
+    $player1.setViewAngles('-7 117 0');
+    $player1.setKey("saber_throw", "2");
+    $player1.setKey("saber_active", "1");
+    $player1.setKey("force_energy", "100");
+}
+""")
     if args.hold_throw:
         functions.append("""
 void toggleThrow() {
@@ -2489,6 +2564,52 @@ void toggleThrow() {
 ''' if args.sustain_throw else "") + """
     $desann.setKey("no_ranged_fire", "1");
     sys.println("DUEL_THROW_DISABLED");
+""" + ('''    sys.setcvar("pit_cross_input", "1200");
+''' if args.cross_throws else "") + ('''    sys.wait(0.12);
+    $desann.kill();
+''' if args.throw_owner_death else "") + """
+""" + (r"""
+    while (!$desann.getIntKey("npc_saber_return")) { sys.waitFrame(); }
+    vector hand = $desann.getJointPos($desann.getJointHandle("rhand"));
+    vector blade = $desann.getVectorKey("npc_saber_position");
+    vector middle = hand + (blade - hand) * """ + ("0.12" if args.return_victim == "reborn" else "0.20") + r""";
+    float support = sys.trace(middle + '0 0 16', middle - '0 0 112', '-14 -14 0', '14 14 1', 1, $desann);
+    vector normal = sys.getTraceNormal();
+    if (support <= 0 || support >= 1 || normal_z < 0.7) {
+        sys.println("NO_RETURN_VICTIM_FLOOR");
+        return;
+    }
+    vector standing = sys.getTraceEndPos() + '0 0 0.5';
+    sys.setSpawnArg("origin", standing);
+    sys.setSpawnArg("name", "return_receiver");
+""" + ('    sys.setSpawnArg("cinematic", "1");\n    sys.setSpawnArg("team", "0");\n    sys.setSpawnArg("health", "3");\n' if args.return_victim == "reborn" else "") + r"""
+    entity receiver = sys.spawn(""" + f'"{args.return_victim}"' + r""");
+    receiver.becomePassive(1);
+    receiver.setHealth(""" + ("3" if args.return_victim == "reborn" else "250") + r""");
+    sys.println("RETURN_VICTIM floor=" + standing + " blade=" + blade + " hand=" + hand);
+    while ($desann.getKey("saberFlightBase") != "" && $desann.getIntKey("npc_saber_return")) {
+        sys.println("RETURN_SAMPLE base=" + $desann.getVectorKey("saberFlightBase") + " tip=" + $desann.getVectorKey("saberFlightTip") + " target=" + receiver.getOrigin());
+        sys.wait(0.064);
+    }
+""" if args.return_victim else "") + (r"""
+    while (!$desann.getIntKey("npc_saber_return")) { sys.waitFrame(); }
+    sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
+    sys.setSpawnArg("def_projectile", "e11_bolt_projectile");
+    entity emitter = sys.spawn("info_player_start");
+    emitter.setAngles('-90 0 0');
+    emitter.setOrigin($desann.getVectorKey("npc_saber_position") + '0 0 50');
+    emitter.activate($player1);
+    sys.println("FLIGHT_MISS");
+    sys.wait(0.10);
+    emitter.setOrigin($desann.getVectorKey("npc_saber_position") - '0 0 8');
+    emitter.activate($player1);
+    sys.println("FLIGHT_BOLT");
+    sys.wait(0.10);
+    emitter.setKey("def_projectile", "rocket_projectile");
+    emitter.setOrigin($desann.getVectorKey("npc_saber_position") - '0 0 6');
+    emitter.activate($player1);
+    sys.println("FLIGHT_ROCKET");
+""" if args.flight_missiles else "") + """
 }
 """)
     if args.spectator and args.opponent != "tavion":
@@ -2535,7 +2656,7 @@ void sampleFallingHilt() {
 """)
     if args.throw_alternate:
         cover = ""
-        if args.throw_alternate != "clear":
+        if args.throw_alternate not in ("clear", "gunner"):
             bottom = 12 if args.throw_alternate == "body-visible" else -48
             top = 12 if args.throw_alternate == "head-visible" else 100
             cover = f"""
@@ -2558,12 +2679,13 @@ void presentAlternateTarget() {
     $luke.becomePassive(0);
     sys.setSpawnArg("origin", "826 -1218 -31.75");
     sys.setSpawnArg("name", "alternate");
-    entity other = sys.spawn("luke");
+    entity other = sys.spawn("ALTERNATE_ACTOR");
     other.becomePassive(1);
 """ + cover + """
     sys.println("HOMING_ALTERNATE designatedLuke=" + ($desann.getEnemy() == $luke));
 }
 """)
+        functions[-1] = functions[-1].replace("ALTERNATE_ACTOR", "jan" if args.throw_alternate == "gunner" else "luke")
     if reload_hilt or args.reload_throw:
         # Save restoration recompiles script sources by filename. Give setup commands
         # a real map script so the snapshot can recreate its original program.
@@ -2636,7 +2758,7 @@ void presentAlternateTarget() {
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     observation = None
-    if args.sustain_throw:
+    if args.sustain_throw or args.return_victim:
         observation = (re.compile(r"^DUEL_THROW_DISABLED"), re.compile(r"^DUEL_SABER_CATCH .*actor=desann"))
     if args.busy_guard and args.skill == 2:
         observation = re.compile(r"^SABER_BIND actor=reborn .*event=predicted_guard")
@@ -2687,7 +2809,7 @@ void presentAlternateTarget() {
         observation = re.compile(r"^DUEL_HILT_DROP .*actor=desann target=luke")
         clock_commands = "waitMsec 32\ntestMission player1"
     with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery in ("blocked", "airborne", "follower", "ledge") or args.return_wall, functions), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
-                      clock_commands, re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"),
+                      clock_commands, re.compile(r"^LOOSE_SABER_EXPIRE " if args.throw_owner_death else rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"),
                       20 if reload_hilt else args.battle_limit, observation):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                      profile, root / ".tmp/jkx/runtime-cache", label,
@@ -2780,6 +2902,8 @@ void presentAlternateTarget() {
                             r"hiltBlocked=(\d) rays=(\d+) actorTests=(\d+) victims=(\d+) guard=(\d)$", trace, re.M)
         strikes = [s for s in sweeps if float(s[3]) >= 1]
         check_fast_player_sweeps(trace, sweeps)
+        if args.player_speed and args.style == 2:
+            check_pit_force_speed(trace, sweeps, args.player_speed)
         if not strikes:
             raise RuntimeError("No player damage-trace pass during a committed attack")
         rays = re.findall(r"^SABER_PLAYER_RAY t=(\d+) target=(\S+) localStart=\([^)]+\) localEnd=\([^)]+\) "
@@ -2787,6 +2911,10 @@ void presentAlternateTarget() {
         if len(rays) != sum(int(s[6]) for s in strikes):
             raise RuntimeError("Missing posed-ray diagnostics for a player attack candidate")
         tavion_rays = [r for r in rays if r[1] == "tavion"]
+        locations = re.findall(r"^SABER_HIT_LOCATION t=\d+ victim=tavion surface=(\w+) fraction=([\d.]+) quarters=(\d+)$", trace, re.M)
+        if not any(float(fraction) > 0 for _, fraction, _ in locations):
+            raise RuntimeError("Player exchange produced no classified Tavion surface contact")
+        print(f"Tavion contact surfaces, health fractions and quarter-damage weights: {sorted(set(locations))}")
         print(f"Attacking rays tested against Tavion: {len(tavion_rays)}, crossing render bounds "
               f"{sum(r[2] == '1' for r in tavion_rays)}, hitting a posed triangle in either direction "
               f"{sum('1' in r[3:5] for r in tavion_rays)}, with body intervals "
@@ -2909,8 +3037,47 @@ void presentAlternateTarget() {
                 print("Desann suppressed an eligible throw, launched once with permission, then held fire again")
                 if args.flight_strafe:
                     check_flight_strafe(held)
+                elif args.throw_owner_death:
+                    release = re.search(r"^LOOSE_SABER_RELEASE t=(\d+) owner=desann hp=(-?\d+) ", held, re.M)
+                    expiry = re.search(r"^LOOSE_SABER_EXPIRE t=(\d+) death=(\d+) settled=(\d+)", held, re.M)
+                    if not release or int(release[2]) > 0 or not expiry:
+                        raise RuntimeError("Desann's airborne hilt did not survive his death through expiry")
+                    end, death, settled = map(int, expiry.groups())
+                    if death != int(release[1]) or not death < settled <= end or end - death <= 5000:
+                        raise RuntimeError("Dead owner's saber expired before settlement or retail timeout")
+                    print(release[0], expiry[0], sep="\n")
+                elif args.cross_throws:
+                    intercept = re.search(r"^SABER_FLIGHT_INTERCEPT t=(\d+) owner=(player1|desann) other=(player1|desann)$", native_trace, re.M)
+                    if not intercept or intercept[2] == intercept[3]:
+                        raise RuntimeError("No interception between the player's and Desann's two lit throws")
+                    print(intercept[0])
                 elif args.hold_throw == 2:
                     check_guided_release(launch + held, int(re.search(starts, launch, re.M)[1]), args.sustain_throw)
+                    for base in ("2.50", "0.10"):
+                        if not re.search(rf"^SABER_NPC_FLIGHT .*baseDamage={re.escape(base)} .*actor=desann$", launch + held, re.M):
+                            raise RuntimeError(f"Missing lit Desann throw pass with base damage {base}")
+                    if args.flight_missiles:
+                        miss, bolt = held.split("FLIGHT_BOLT", 1)
+                        bolt, rocket = bolt.split("FLIGHT_ROCKET", 1)
+                        if "SABER_FLIGHT_REFLECT" in miss.partition("FLIGHT_MISS")[2]:
+                            raise RuntimeError("An E-11 bolt outside the blade radius was reflected")
+                        match = re.search(r"SABER_FLIGHT_REFLECT .*owner=desann .*gap=([\d.]+) speed=([\d.]+) after=([\d.]+)", bolt)
+                        if not match or float(match[1]) > 32 or abs(float(match[2]) - float(match[3])) > 0.02:
+                            raise RuntimeError("Missing speed-preserving blade reflection")
+                        cue = re.search(r"SABER_HILT_SOUND .*owner=desann sample=sound/jk2/blaster_reflect[123]\.wav .*duration=(\d+)", bolt)
+                        if not cue or int(cue[1]) <= 0:
+                            raise RuntimeError("The retail blaster deflection cue did not play")
+                        splash = re.search(r"SABER_FLIGHT_DETONATE .*owner=desann .*distance=([\d.]+)", rocket)
+                        if not splash or float(splash[1]) >= 16:
+                            raise RuntimeError("Missing rocket detonation near the hilt")
+                        print(match[0], splash[0], sep="\n")
+                    if args.return_victim:
+                        hits = re.findall(r"^JKX_DUELIST_HIT desann return_receiver (-?\d+) t=(\d+) damage=(\d+)", held, re.M)
+                        if not any(int(damage) > 0 and re.search(rf"^SABER_NPC_FLIGHT t={tick} baseDamage=0\.10 victims=[1-9]\d* blocked=0 actor=desann$", held, re.M) for _, tick, damage in hits):
+                            raise RuntimeError(f"No returning blade damage to the grounded receiver: {hits}")
+                        print(f"Returning blade hits (health, tick, damage): {hits}")
+                        if args.return_victim == "reborn" and [(hp, damage) for hp, _, damage in hits] != [("1", "2")]:
+                            raise RuntimeError(f"Mild return contact failed to spare the wounded Jedi: {hits}")
             if args.hold_fire:
                 report_held_fire(native_trace)
             if args.held_hunt:
@@ -2978,9 +3145,29 @@ void presentAlternateTarget() {
                 end = re.search(r"^DUEL_(SABER_CATCH|HILT_RECOVER) t=(\d+) actor=desann\b", flight, re.M)
                 if not settle or not end or not int(drop[1]) < int(settle[1]) < int(end[2]):
                     raise RuntimeError("Hilt did not fall, settle and return in order")
+                for tick, pattern in ((drop[1], "enemy_saber_off"), (settle[1], "bounce[123]"), (end[2], "saber_catch")):
+                    cue = re.search(rf"^SABER_HILT_SOUND t={tick} owner=desann sample=(sound/jk2/{pattern}\.wav) origin=.* duration=(\d+)$", native_trace, re.M)
+                    if not cue:
+                        raise RuntimeError(f"Missing positional {pattern} at {tick}")
+                    with wave.open(str(root / ".install/jkx" / cue[1])) as wav:
+                        if abs(int(cue[2]) - round(1000 * wav.getnframes() / wav.getframerate())) > 1:
+                            raise RuntimeError(f"Incorrect playback duration for {cue[1]}")
+                if args.hilt_recovery == "clear" and not re.search(rf"^DUEL_IGNITE t={end[2]} actor=desann ", native_trace, re.M):
+                    raise RuntimeError("Recovered saber was not active on the catch tick")
                 flight = flight[:end.start()]
+                if args.hilt_recovery in ("clear", "blocked"):
+                    poses = re.findall(r"^SABER_FLIGHT_AXIS t=(\d+) hilt=(\S+) angles=([^\n]+?) socket=([^\n]+)$", flight, re.M)
+                    mounted = next(name for tick, name, _, _ in poses if tick == drop[1])
+                    falling = [angles for tick, name, angles, _ in poses if name == mounted and int(tick) < int(settle[1])]
+                    if len({angles.split()[0] for angles in falling}) < 2 or len({angles.split()[2] for angles in falling}) < 2:
+                        raise RuntimeError("Dropped Jedi saber failed to tumble about pitch and roll")
+                    if args.hilt_recovery == "blocked":
+                        resting = {socket for tick, name, _, socket in poses if name == mounted and int(tick) >= int(settle[1])}
+                        if len(resting) != 1 or float(next(iter(resting)).split()[2]) != 0:
+                            raise RuntimeError("Grounded Jedi hilt moved or settled at an angle")
                 pull = re.search(r"^DUEL_HILT_PULL t=(\d+) actor=desann settled=(\d+)$", flight, re.M)
-                if re.search(r"^(?:DUEL_IGNITE|SABER_POSE) t=\d+ actor=desann\b", flight, re.M):
+                held_ticks = re.findall(r"^(?:DUEL_IGNITE|SABER_POSE) t=(\d+) actor=desann\b", flight, re.M)
+                if any(int(t) < int(end[2]) for t in held_ticks):
                     raise RuntimeError("Desann ignited or submitted a held blade before recovery")
                 if args.hilt_recovery == "clear":
                     if end[1] != "SABER_CATCH" or not pull or pull[2] != settle[1]:
@@ -3071,7 +3258,23 @@ void presentAlternateTarget() {
                 if not denied or not all(checks.get(tick) for tick in catches) or not any(tick > denied[0] for tick in catches):
                     raise RuntimeError(f"Missing obstructed catch and subsequent clear return for {marked[1]}")
                 print(f"{marked[1]} rejected {len(denied)} obstructed catch checks, first at {denied[0]} ms")
-            if args.return_wall:
+            if args.return_wall in ("brush", "glass"):
+                impact = re.search(r"^SABER_HILT_BRUSH t=(\d+) owner=desann target=return_panel damage=(\d+) health=(-?\d+)", native_trace, re.M)
+                if not impact or int(impact[2]) != (200 if args.return_wall == "glass" else 20):
+                    raise RuntimeError(f"Unexpected {args.return_wall} impact: {impact}")
+                if args.return_wall == "brush" and int(impact[3]) != 80:
+                    raise RuntimeError("The first impact failed to remove 20 health from the solid brush")
+                if not re.search(r"^DUEL_SABER_CATCH .*actor=desann", native_trace[impact.end():], re.M):
+                    raise RuntimeError("Desann failed to recover his saber after the brush impact")
+                print(impact[0])
+            if args.return_wall == "solid":
+                dropped = re.search(r"^DUEL_HILT_DROP t=(\d+) actor=desann target=luke\n(.*?)^DUEL_SABER_CATCH [^\n]*actor=desann", native_trace, re.M | re.S)
+                if not dropped or re.search(r"^JKX_DUELIST_HIT desann luke ", native_trace[:dropped.start()], re.M):
+                    raise RuntimeError("Luke did not knock aside Desann's throw without taking blade damage")
+                if not re.search(r"^SABER_NPC_FLIGHT .*baseDamage=2\.50 .*actor=desann$", native_trace[:dropped.start()], re.M):
+                    raise RuntimeError("Missing Desann's outbound blade sweeps before knockaway")
+                if re.search(r"^SABER_NPC_FLIGHT .*blocked=0 actor=desann$", dropped[2], re.M):
+                    raise RuntimeError("Dropped hilt contributed another blade pass before the catch")
                 pattern = (r"^DUEL_THROW_WALL t=(\d+) actor=desann returning=1 distance=([\d.]+) "
                            r"command=([\d.]+) clearance=([\d.]+) solid=return_panel$")
                 walls = re.findall(pattern, native_trace, re.M)
@@ -3104,7 +3307,7 @@ void presentAlternateTarget() {
                 flight = re.split(r"^DUEL_(?:SABER_CATCH|HILT_DROP) t=\d+ actor=desann\b", after, maxsplit=1, flags=re.M)[0]
                 targets = re.findall(r"^DUEL_THROW_TARGET t=(\d+) actor=desann target=(\w+) ", flight, re.M)
                 visibility = {"clear": (1, 1), "covered": (0, 0), "body-visible": (1, 0),
-                              "head-visible": (0, 1)}[args.throw_alternate]
+                              "head-visible": (0, 1), "gunner": (1, 1)}[args.throw_alternate]
                 sampled = re.search(r"^DUEL_THROW_SIGHT t=(\d+) actor=desann designated=luke candidate=alternate "
                                     rf"origin={visibility[0]} head={visibility[1]}$", flight, re.M)
                 if not sampled:
@@ -3112,6 +3315,11 @@ void presentAlternateTarget() {
                 expected = "luke" if args.throw_alternate == "covered" else "alternate"
                 if dict(targets).get(sampled[1]) != expected:
                     raise RuntimeError(f"Unexpected first-flight targets with {args.throw_alternate} cover: {targets}")
+                if args.throw_alternate == "gunner":
+                    hits = re.findall(r"^JKX_DUELIST_HIT desann alternate (-?\d+) t=(\d+) damage=(\d+)", flight, re.M)
+                    if not any(int(damage) > 0 and re.search(rf"^SABER_NPC_FLIGHT t={tick} baseDamage=(?:2\.50|0\.10) victims=[1-9]\d* blocked=0 actor=desann$", flight, re.M) for _, tick, damage in hits):
+                        raise RuntimeError("No damaging thrown-blade pass on the non-duelist")
+                    print(f"Desann thrown blade hit alternate (health, tick, damage): {hits}")
                 print(f"Desann first-flight homing, {args.throw_alternate}: {targets[:8]}")
             report_jedi_decisions(native_trace, args.opponent)
             if args.chase_voice:
