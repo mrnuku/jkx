@@ -12831,3 +12831,4 @@ Saber clashes now use the strength of the animation being played. Standing, walk
 Standing saber attacks now choose a cut based on the nearby opponent's position. Set `g_saberAutoAim 0` to choose randomly among the seven basic cuts instead.
 Forward saber attacks can now use diagonal cuts against a blaster opponent when saber auto-aim is enabled.
 Saber auto-aim keeps a nearby opponent through brief cover and preserves its target selection timing across saves.
+A Jedi who catches a saber-wielding player with a strong Force Push can now knock them off their feet. The player gets up before resuming attacks.
