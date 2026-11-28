@@ -834,6 +834,34 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 }
 }
 
+bool jkx::HandleHiltImpact( idActor &owner, const trace_t &trace, const idVec3 &direction, bool lit ) {
+	idEntity *target = gameLocal.GetTraceEntity( trace );
+	if ( target == NULL || !target->fl.takedamage || target->health <= 0 ||
+		 !target->spawnArgs.GetBool( "breakable" ) ) {
+		if ( owner.IsType( idPlayer::Type ) ) {
+			const jk2::alertLevel_t level = lit ? jk2::alertLevel_t::DISCOVERED : jk2::alertLevel_t::SUSPICIOUS;
+			jk2::AddAlertEvent( owner, trace.endpos, 128.0f, level, jk2::alertType_t::SOUND );
+			jk2::AddAlertEvent( owner, trace.endpos, 256.0f, level, jk2::alertType_t::SIGHT, false,
+								lit ? 50.0f : 0.0f );
+		}
+		return false;
+	}
+	const int before = target->health;
+	const int amount = before > 50 && !target->spawnArgs.GetBool( "breakable_glass" ) ? 20 : 2 * before;
+	target->Damage( &owner, &owner, direction, "damage_saber_brush", amount, INVALID_JOINT );
+	jkx::PlaySaberEntitySparks( trace, *target, direction );
+	if ( owner.IsType( idPlayer::Type ) ) {
+		jk2::AddAlertEvent( owner, trace.endpos, 256.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SOUND );
+		jk2::AddAlertEvent( owner, trace.endpos, 512.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SIGHT, false,
+							50.0f );
+	}
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_HILT_BRUSH t=%d owner=%s target=%s damage=%d health=%d before=%d\n", gameLocal.time,
+						  owner.GetName( ), target->GetName( ), amount, target->health, before );
+	}
+	return true;
+}
+
 void jkxSaberMoveController::ClearBladeHistory( ) {
 	lastBladeFrame = -1;
 	lastPassTime   = -1;

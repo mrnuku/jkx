@@ -2,6 +2,8 @@
 
 namespace jkx {
 
+bool HandleHiltImpact( idActor &owner, const trace_t &trace, const idVec3 &direction, bool lit );
+
 inline idVec3 OutcastActorOrigin( const idActor &actor ) {
 	idVec3 origin = actor.GetPhysics( )->GetOrigin( );
 	origin.z += actor.GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
@@ -173,7 +175,7 @@ inline void PlayHiltSound( const idActor &owner, const idVec3 &position, const c
 }
 
 // WP_SaberDrop uses gravity and G_BounceMissile's half-speed bounce.
-inline bool StepDroppedHilt( idActor &owner, idDict &state, idVec3 &position, idVec3 &velocity ) {
+inline bool StepDroppedHilt( idActor &owner, idDict &state, idVec3 &position, idVec3 &velocity, bool lit ) {
 	const float	 dt		 = MS2SEC( gameLocal.msec );
 	const idVec3 gravity = owner.GetPhysics( )->GetGravity( );
 	trace_t		 impact;
@@ -182,6 +184,9 @@ inline bool StepDroppedHilt( idActor &owner, idDict &state, idVec3 &position, id
 	position = impact.endpos;
 	velocity += gravity * ( dt * impact.fraction );
 	if ( impact.fraction >= 1.0f ) {
+		return false;
+	}
+	if ( HandleHiltImpact( owner, impact, velocity.ToNormal( ), lit ) ) {
 		return false;
 	}
 	const idVec3 normal = impact.c.normal;

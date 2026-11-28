@@ -133,28 +133,6 @@ inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &targe
 	}
 }
 
-inline bool HitBreakableWithHilt( idActor &owner, const trace_t &trace, const idVec3 &direction ) {
-	idEntity *target = gameLocal.GetTraceEntity( trace );
-	if ( target == NULL || !target->fl.takedamage || target->health <= 0 ||
-		 !target->spawnArgs.GetBool( "breakable" ) ) {
-		return false;
-	}
-	const int before = target->health;
-	const int amount = before > 50 && !target->spawnArgs.GetBool( "breakable_glass" ) ? 20 : 2 * before;
-	target->Damage( &owner, &owner, direction, "damage_saber_brush", amount, INVALID_JOINT );
-	jkx::PlaySaberEntitySparks( trace, *target, direction );
-	if ( owner.IsType( idPlayer::Type ) ) {
-		jk2::AddAlertEvent( owner, trace.endpos, 256.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SOUND );
-		jk2::AddAlertEvent( owner, trace.endpos, 512.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SIGHT, false,
-							50.0f );
-	}
-	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
-		gameLocal.Printf( "SABER_HILT_BRUSH t=%d owner=%s target=%s damage=%d health=%d before=%d\n", gameLocal.time,
-						  owner.GetName( ), target->GetName( ), amount, target->health, before );
-	}
-	return true;
-}
-
 // The weapon uses this attack timer to gate missile defense.
 class saberOffense_t {
 public:

@@ -33,7 +33,7 @@ float SightTurn( const idActor &actor ) {
 
 void ThrownSaberAlert( idActor &owner, const idVec3 &position, float bladeLength ) {
 	if ( bladeLength > 0.0f && RandomInteger( gameLocal.random, 11 ) == 0 ) {
-		AddAlertEvent( owner, position, 3.0f * bladeLength, alertLevel_t::DANGER, alertType_t::SIGHT );
+		AddAlertEvent( owner, position, 3.0f * bladeLength, alertLevel_t::DANGER, alertType_t::SIGHT, false, 100.0f );
 	}
 }
 

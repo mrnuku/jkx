@@ -159,12 +159,20 @@ def check_brush_throw(root, profile, q4, native_run):
     cfg.parent.mkdir(parents=True, exist_ok=True)
     commands = ["devmap jk2/pit", "wait 100", "notarget", "remove tavion", "give all",
                 "testWeaponScope weapon_saber", "wait 100", "pm_thirdPerson 1", "ai_debugActions *"]
+    commands += ["saveGame hilt_alert_fixture"]
     for name, x, health, glass in (("glass_panel", 378, 100, 1), ("solid_panel", 425, 200, 0)):
         commands.append(f'spawn func_static name {name} spawnclass idDamagable solid 1 breakable 1 '
                         f'health {health} breakable_glass {glass} origin "{x} -1092 225" '
                         'mins "-4 -40 -40" maxs "4 40 40"')
     commands += ["wait 2", "openq4_testInput 1200 zoom", "wait 14",
                  'screenshot "screenshots/saber-brush-contact.png"', "wait 226", "echo PLAYER_BRUSH_DONE"]
+    for state in ("lit", "extinguished"):
+        commands += ["loadGame hilt_alert_fixture", "wait 10", f"echo IMPACT_ALERT_{state}",
+                     'spawn func_static name wall_panel solid 1 origin "420 -1092 225" mins "-4 -64 -96" maxs "4 64 96"',
+                     "wait 2", "openq4_testInput 1000 zoom"]
+        if state == "extinguished":
+            commands += ["wait 6", "openq4_testInput 32 impulse 2"]
+        commands += ["wait 140", "openq4_testInput 0", "echo IMPACT_ALERT_END"]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
@@ -184,6 +192,21 @@ def check_brush_throw(root, profile, q4, native_run):
     blade = re.search(r"JKX_DUELIST_HIT player1 solid_panel (\d+) t=\d+ damage=(\d+) .*total=20.00 ", trace)
     assert blade and (int(blade[1]), int(blade[2])) == (175, 25), "Incorrect independent blade damage before hilt impact"
     print(blade[0])
+    for state, level in (("lit", 2), ("extinguished", 1)):
+        section = trace.split(f"IMPACT_ALERT_{state} ", 1)[1].split("IMPACT_ALERT_END", 1)[0]
+        events = re.findall(r"^NPC_ALERT t=(\d+) owner=player1 id=\d+ type=([01]) level=(\d+) radius=(\d+) origin=([^\n]+)", section, re.M)
+        pairs = [(sound, sight) for sound, sight in zip(events, events[1:])
+                 if sound[0] == sight[0] and sound[1:4] == ("0", str(level), "128")
+                 and sight[1:4] == ("1", str(level), "256") and sound[4] == sight[4]]
+        assert pairs, f"No matched {state} sound and sight alerts at the impact"
+        t = pairs[0][0][0]
+        if state == "lit":
+            assert re.search(rf"DUEL_THROW_WALL t={t} actor=player1 returning=0 .*solid=wall_panel", section)
+        else:
+            assert re.search(rf"SABER_HILT_SOUND t={t} owner=player1 sample=sound/jk2/bounce", section)
+            assert "PLAYER_HILT_SETTLE" in section
+
+        print(f"{state} impact at {pairs[0][0][0]} ms, origin {pairs[0][0][4]}, alert level {level}")
     assert "PLAYER_BRUSH_DONE" in trace
 
 
