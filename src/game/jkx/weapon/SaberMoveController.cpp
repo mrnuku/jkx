@@ -2233,7 +2233,15 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		if ( !guard.activeDefense ) {
 			// WP_SaberDamageTrace breaks a ready or parrying blade even without active defense.
 			const int  margin = attacker->spawnArgs.GetInt( "saber_offense", "1" ) - defense;
-			const bool follow = swing.power > 2 || gameLocal.random.RandomInt( Max( 1, margin + 1 ) ) != 0;
+			const int  roll =
+				swing.power > 2 ? 0 : GuardSkillDraw( jk2::RandomInteger( gameLocal.random, 32768 ), margin + 1 );
+			const bool follow = swing.power > 2 || roll != 0;
+			if ( swing.power <= 2 && d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf(
+					"DUEL_PASSIVE_GUARD t=%d attacker=%s defender=%s power=%d margin=%d roll=%d follow=%d\n",
+					gameLocal.time, attacker->GetName( ), defender->GetName( ), swing.power, margin, roll,
+					int( follow ) );
+			}
 
 			reaction.broken				  = true;
 			reactions[ i ].blocksOutgoing = !follow;
@@ -2268,7 +2276,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			bool		follow;
 			if ( !WeakGuardBreak( dot, swing.power, defense, attacker->spawnArgs.GetInt( "saber_offense", "1" ), follow,
 								  []( int count ) {
-									  return gameLocal.random.RandomInt( count );
+									  return GuardSkillDraw( jk2::RandomInteger( gameLocal.random, 32768 ), count );
 								  } ) ) {
 				reaction.attackerRecoil = swing.controller->Bounce( );
 				continue;

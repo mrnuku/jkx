@@ -134,6 +134,26 @@ def check_combat_route_trace(log):
     raise RuntimeError("No distinct combat waypoint jump with grounded recovery on the upper level")
 
 
+def check_guard_follow(log):
+    assert "GUARD_SETUP hp=100 defense=3" in log
+    for trial in re.split(r"(?m)^GUARD_TRIAL_\d+ ", log)[1:]:
+        for witness in re.finditer(r"^DUEL_PASSIVE_GUARD t=(\d+) attacker=guard_attacker defender=player1 power=2 margin=-2 roll=-1 follow=1$", trial, re.M):
+            tick = witness[1]
+            before, after = trial[:witness.start()], trial[witness.end():]
+            if not re.search(rf"^SABER_INTERCEPT t={tick} attacker=guard_attacker guard=player1 ", before, re.M):
+                continue
+            bound = re.search(rf"^SABER_BIND actor=player1 .*clip=BOTH_H1_.* start={tick} .*event=blade_contact$", after, re.M)
+            pose = re.search(rf"^SABER_POSE t={tick} actor=guard_attacker move=(\d+) torso=(BOTH_A2_\w+) frame=(\d+) start=(\d+) end=(\d+)", before, re.M)
+            if not bound or not pose:
+                continue
+            next_pose = re.search(r"^SABER_POSE t=(\d+) actor=guard_attacker move=(\d+) torso=(\w+) frame=(\d+) start=(\d+) end=(\d+)", after, re.M)
+            if (next_pose and int(next_pose[1]) > int(tick) and next_pose.group(2, 3, 5, 6) == pose.group(1, 2, 4, 5)
+                    and int(next_pose[4]) >= int(pose[3])):
+                print(f"Medium Reborn cut intercepted the released player guard at {tick} ms; offense 1 versus defense 3 rolled -1, broke the guard and continued the same swing")
+                return
+    raise RuntimeError("No confirmed medium strike with inverted skill range and follow-through")
+
+
 def check_player_guard_disarm(log, mode):
     marker = re.search(r"^GUARD_MODE (.+)$", log, re.M)
     assert marker and marker[1].replace(" ", "") == mode
@@ -233,6 +253,7 @@ def main():
     ambush.add_argument("--npc-pull-player", nargs="?", const="blaster", choices=("blaster", "saber"), help="check player knockback or saber resistance to Desann in Pit")
     ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
     ambush.add_argument("--player-parry-fall", action="store_true", help="verify both player animation channels and recovery after a controlled Pit knockdown")
+    ambush.add_argument("--player-guard-follow", action="store_true", help="cross the released rank-three player guard with a lower-offense medium Reborn cut")
     ambush.add_argument("--player-guard-disarm", nargs="?", const="auto", choices=("auto", "unguarded", "unguarded-medium"), help="face a Reborn with rank-one saber defense on the upper Pit floor")
     ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand"), help="exercise the low-health player lock finishers")
     ambush.add_argument("--player-lock-pressure", action="store_true", help="measure held and tapped player attack against a zero-strength opponent")
@@ -304,9 +325,10 @@ def main():
             commands += ["testHitMaterials player1 saberParryFall", "wait 3", "openq4_testInput 0", "wait 210"]
             if ceiling:
                 commands += ["remove recovery_ceiling", "wait 8"]
-    if args.player_guard_disarm:
-        label = f"pit-player-guard-disarm-{args.player_guard_disarm}"
-        commands = [f"g_saberAutoBlocking {int(args.player_guard_disarm == 'auto')}", f"echo GUARD_MODE {args.player_guard_disarm}", "g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60",
+    if args.player_guard_disarm or args.player_guard_follow:
+        label = "pit-player-guard-follow" if args.player_guard_follow else f"pit-player-guard-disarm-{args.player_guard_disarm}"
+        mode = "unguarded-follow" if args.player_guard_follow else args.player_guard_disarm
+        commands = [f"g_saberAutoBlocking {int(mode == 'auto')}", f"echo GUARD_MODE {mode}", "g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60",
                     "remove tavion", "testWeaponScope weapon_saber", "wait 80",
                     "testMission call setupPlayerGuard", "wait 3", "saveGame player_guard_start", "wait 3"]
         for trial in range(6):
@@ -1085,15 +1107,16 @@ void enableRecoveryJump() {
 void setupPlayerGuard() {
     placeOnFloor($player1, '800 -1220 0');
     $player1.setViewAngles('0 90 0');
-    $player1.setKey("saber_defense", "1");
+    $player1.setKey("saber_defense", "''' + ("3" if args.player_guard_follow else "1") + '''");
     $player1.setKey("saber_active", "1");
     sys.setSpawnArg("name", "guard_attacker");
     sys.setSpawnArg("origin", "800 -1162 -10");
     sys.setSpawnArg("angle", "270");
-    sys.setSpawnArg("saber_style", "''' + ("2" if args.player_guard_disarm == "unguarded-medium" else "3") + '''");
+    sys.setSpawnArg("saber_style", "''' + ("2" if args.player_guard_follow or args.player_guard_disarm == "unguarded-medium" else "3") + '''");
     sys.setSpawnArg("force_saber_throw_level", "0");
     entity attacker = sys.spawn("reborn");
     placeOnFloor(attacker, '800 -1162 0');
+    ''' + ('attacker.setKey("saber_offense", "1");' if args.player_guard_follow else "") + '''
     attacker.setEnemy($player1);
     sys.println("GUARD_SETUP hp=" + $player1.getHealth() + " defense=" + $player1.getIntKey("saber_defense"));
 }
@@ -1697,7 +1720,7 @@ void killShadow() {
 }
 ''')
     try:
-        fixed_tic = args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
+        fixed_tic = args.player_guard_follow or args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
         with schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else nullcontext():
             log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                              profile, root / ".tmp/jkx/runtime-cache", label,
@@ -1740,6 +1763,9 @@ void killShadow() {
         assert rises[0][1] == recovered[0][1], "Reload changed the get-up start"
         assert re.search(r"^SABER_POSE .*actor=player1 .*?torso=BOTH_A[123]_", after, re.M)
         print(f"Full-body fall restored at frame {restored[0][0]}, get-up started at {rises[0][1]} ms on both timelines; attack resumed")
+        return
+    if args.player_guard_follow:
+        check_guard_follow(log)
         return
     if args.player_guard_disarm:
         check_player_guard_disarm(log, args.player_guard_disarm)
