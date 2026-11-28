@@ -379,6 +379,18 @@ def neutral_aim_commands(style):
             commands.extend(["openq4_testInput 480 attack aim tavion joint thoracic", "wait 30",
                              "openq4_testInput 0", "wait 5", "testMission player1"])
         commands.append("echo NEUTRAL_AIM_END")
+    for enemy, enabled in (("trooper", 1), ("trooper", 0), ("tavion", 1)):
+        commands.extend([f"echo ADVANCE_AIM_{enemy}_{enabled}", "loadGame pit_wounded_duel", "wait 1",
+                         f"saberStyle {style}", f"set g_saberAutoAim {enabled}"])
+        if enemy == "trooper":
+            commands.extend(["remove tavion", "wait 2",
+                             'spawn stormtrooper name trooper health 5000 origin "605 -900 -31" behavior bs_wait ignoreEnemies 1',
+                             "wait 3", "openq4_testInput 1250 aim trooper joint thoracic", "wait 80"])
+        commands.extend([f"testMission {enemy}", "testMission player1"])
+        for _ in range(7):
+            commands.extend([f"openq4_testInput 480 forward 4 attack aim {enemy} joint thoracic", "wait 30",
+                             "openq4_testInput 0", "wait 5", "testMission player1"])
+        commands.append("echo ADVANCE_AIM_END")
     return commands + ["set g_saberAutoAim 1", "echo EXCHANGE_DONE", "wait 5"]
 
 
@@ -395,6 +407,19 @@ def check_neutral_aim(trace):
         samples = re.findall(r"^testMission: name=player1 .*?origin=\(([-.\d ]+)\)", trial, re.M)
         assert samples and all(float(pos.split()[2]) >= -60 for pos in samples)
         print(f"Auto-aim {enabled}, played medium cuts: {sorted(set(poses))}")
+
+    for enemy, enabled in (("trooper", 1), ("trooper", 0), ("tavion", 1)):
+        trial = trace.split(f"ADVANCE_AIM_{enemy}_{enabled} ", 1)[1].split("ADVANCE_AIM_END", 1)[0]
+        assert re.search(rf"^testMission: name={enemy} health=[1-9]", trial, re.M)
+        poses = set(re.findall(r"^SABER_POSE .*?actor=player1 .*?torso=(BOTH_A2_[A-Z_]+) ", trial, re.M))
+        if enemy == "trooper" and enabled:
+            assert re.search(r"^SABER_ADVANCE_AIM .*?enemy=trooper cut=[1-9]", trial, re.M)
+            assert poses.intersection({"BOTH_A2_TL_BR", "BOTH_A2_TR_BL"}), poses
+        else:
+            assert "SABER_ADVANCE_AIM " not in trial and "BOTH_A2_T__B_" in poses, poses
+        samples = re.findall(r"^testMission: name=player1 .*?origin=\(([-.\d ]+)\)", trial, re.M)
+        assert samples and all(float(pos.split()[2]) >= -60 for pos in samples)
+        print(f"Forward against {enemy}, auto-aim {enabled}: {sorted(poses)}")
 
 
 def report_wound_trials(trace, style, require_lock=False, directional=False):

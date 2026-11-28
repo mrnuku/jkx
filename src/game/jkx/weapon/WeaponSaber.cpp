@@ -62,8 +62,11 @@ static idActor *SaberLookEnemy( idPlayer &player, const idVec3 &origin, const id
 	return best;
 }
 
-static jkx::saberMoveName_t NeutralPlayerCut( idPlayer &player, int style ) {
+static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool advancing ) {
 	if ( !g_saberAutoAim.GetBool( ) ) {
+		if ( advancing ) {
+			return jkx::LS_NONE;
+		}
 		const jkx::saberMoveName_t cut =
 			static_cast<jkx::saberMoveName_t>( jkx::LS_A_TL2BR + jk2::RandomInteger( gameLocal.random, 7 ) );
 		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
@@ -75,6 +78,9 @@ static jkx::saberMoveName_t NeutralPlayerCut( idPlayer &player, int style ) {
 	const idMat3		 axes	= idAngles( 0, player.viewAngles.yaw, 0 ).ToMat3( );
 	idActor				*enemy	= SaberLookEnemy( player, origin, axes[ 0 ] );
 	jkx::saberMoveName_t cut	= jkx::LS_NONE;
+	if ( advancing && ( !enemy || jkx::HasEquippedSaber( *enemy ) ) ) {
+		return jkx::LS_NONE;
+	}
 	if ( enemy ) {
 		idVec3 eyes;
 		jk2::ActorSightPose( *enemy, eyes, NULL, false );
@@ -91,9 +97,12 @@ static jkx::saberMoveName_t NeutralPlayerCut( idPlayer &player, int style ) {
 		if ( facing > 0.65f && down ) {
 			cut = jkx::LS_A_T2B;
 		} else if ( facing > 0.0f ) {
-			cut = jkx::FrontalSaberCut( -( direction * axes[ 1 ] ), direction.z,
-										style == 1 && crouched ? jkx::LS_A_LUNGE : jkx::LS_A_T2B );
-		} else if ( enemy->GetPhysics( )->HasGroundContacts( ) ) {
+			jkx::saberMoveName_t centered = style == 1 && crouched ? jkx::LS_A_LUNGE : jkx::LS_A_T2B;
+			if ( advancing ) {
+				centered = jk2::RandomInteger( gameLocal.random, 2 ) ? jkx::LS_A_TR2BL : jkx::LS_A_TL2BR;
+			}
+			cut = jkx::FrontalSaberCut( -( direction * axes[ 1 ] ), direction.z, centered );
+		} else if ( !advancing && enemy->GetPhysics( )->HasGroundContacts( ) ) {
 			if ( style == 1 && facing < -0.75f && distance < 128.0f && !crouched ) {
 				cut = jkx::LS_A_BACKSTAB;
 			} else if ( style > 1 && pm_thirdPerson.GetBool( ) && !player.IsZoomed( ) ) {
@@ -104,8 +113,8 @@ static jkx::saberMoveName_t NeutralPlayerCut( idPlayer &player, int style ) {
 		cut = jkx::LS_A_T2B;
 	}
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
-		gameLocal.Printf( "SABER_NEUTRAL t=%d enemy=%s cut=%d\n", gameLocal.time, enemy ? enemy->GetName( ) : "none",
-						  int( cut ) );
+		gameLocal.Printf( "%s t=%d enemy=%s cut=%d\n", advancing ? "SABER_ADVANCE_AIM" : "SABER_NEUTRAL",
+						  gameLocal.time, enemy ? enemy->GetName( ) : "none", int( cut ) );
 	}
 	return cut;
 }
@@ -1487,12 +1496,20 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 		}
 	}
 	swing.Cancel( );
+	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
+	const bool							  chooseAdvance =
+		cmd.forwardmove > 0 && !cmd.rightmove && wsfl.attack &&
+		( saberMoves.Current( ) == jkx::LS_READY || phase == jkxSaberMoveController::PHASE_STRIKE ||
+		  phase == jkxSaberMoveController::PHASE_RETURN || phase == jkxSaberMoveController::PHASE_RECOIL ||
+		  phase == jkxSaberMoveController::PHASE_GUARD );
+	const jkx::saberMoveName_t advance =
+		chooseAdvance ? AimedPlayerCut( *owner, saberStyle.GetInteger( ), true ) : jkx::LS_NONE;
 	jkx::saberMoveName_t nextMove = jkx::LS_NONE;
 	if ( saberMoves.Current( ) == jkx::LS_READY ) {
 		moveStyle  = saberStyle.GetInteger( );
 		saberMoves.Reset( );
 		idVec3 velocity;
-		const char *clip = SelectSpecial( moveStyle, velocity );
+		const char *clip = advance == jkx::LS_NONE ? SelectSpecial( moveStyle, velocity ) : NULL;
 		if ( clip != NULL ) {
 			if ( StartSpecial( clip, velocity, rank ) ) {
 				return SRESULT_WAIT;
@@ -1503,8 +1520,9 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 		} else {
 			jkx::saberQuadrant_t strikeStart =
 				jkx::SaberStrikeDirection( owner->usercmd.forwardmove, owner->usercmd.rightmove, jkx::SABER_R );
-			if ( !directionalInput ) {
-				const jkx::saberMoveName_t cut = NeutralPlayerCut( *owner, moveStyle );
+			if ( !directionalInput || advance != jkx::LS_NONE ) {
+				const jkx::saberMoveName_t cut =
+					directionalInput ? advance : AimedPlayerCut( *owner, moveStyle, false );
 				if ( cut >= jkx::LS_A_TL2BR && cut <= jkx::LS_A_T2B ) {
 					strikeStart = jkx::saberMoveData[ cut ].startQuad;
 				} else if ( cut != jkx::LS_NONE ) {
@@ -1522,8 +1540,10 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 		}
 	} else {
 		const jkx::saberQuadrant_t end = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
-		const jkx::saberQuadrant_t next =
-			directionalInput ? jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, end ) : end;
+		const jkx::saberQuadrant_t next = advance != jkx::LS_NONE ? jkx::saberMoveData[ advance ].startQuad
+										  : directionalInput
+											  ? jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, end )
+											  : end;
 		const jkx::saberMoveName_t intent =
 			directionalInput && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN ? saberMoves.Cut( next )
 																							: jkx::LS_NONE;
