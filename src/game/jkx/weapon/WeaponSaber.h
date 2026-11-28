@@ -24,6 +24,9 @@ public:
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const;
 	void ReturnThrow( );
+	void KnockAwayThrow( const idEntity &defender );
+	bool LoseHeldSaber( const idVec3 &velocity );
+	void ReleaseLooseHilt( );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	void StopSwing( );
 	bool ToggleSaber( ) override;
@@ -40,15 +43,18 @@ private:
 	void PresentBlade( );
 	bool StartThrow( );
 	void UpdateThrow( );
+	void DropHilt( const idVec3 &position, const idVec3 &velocity );
+	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );
+	bool PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles, idVec3 &base,
+							idMat3 &axis );
 	void ClearThrow( );
-	bool HitBreakableWithHilt( const trace_t &trace, const idVec3 &direction );
 	idVec3 ThrowTarget( int rank, const idVec3 &hand, idActor *&target ) const;
 	bool PresentFirstPersonHilt( idVec3 &base, idMat3 &socket );
 	void ClearFirstPersonHilt( );
 
 	void ClearBlade( bool playOff );
 	float CurrentBladeLength( ) const;
-	void SetBladeTravel( bool extend, bool playPose = true );
+	void SetBladeTravel( bool extend, bool playPose = true, const idVec3 *soundOrigin = NULL );
 	bool TraceBlade( idVec3 &base, idVec3 &tip, trace_t &trace );
 	void PresentContact( const idVec3 &base, const idVec3 &tip, const trace_t &trace, bool striking );
 	const char *SelectSpecial( int style, idVec3 &velocity ) const;
@@ -67,7 +73,8 @@ private:
 	enum flight_t {
 		FLIGHT_HELD,
 		FLIGHT_OUTBOUND,
-		FLIGHT_RETURNING
+		FLIGHT_RETURNING,
+		FLIGHT_DROPPED
 	};
 
 	flight_t  flight		   = FLIGHT_HELD;
@@ -79,7 +86,6 @@ private:
 
 	jkx::saberOffense_t	 swing;
 	int					 actorAttack							= 0;
-	int					 nextAttackTime							= 0;
 	bool				 handMountReady							= false;
 	int					 ignitionPose							= 0;
 	bool				 bladeAudible							= false;

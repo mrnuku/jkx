@@ -8,6 +8,22 @@ inline idVec3 OutcastActorOrigin( const idActor &actor ) {
 	return origin;
 }
 
+inline bool SaberThrowHand( idActor &actor, idVec3 &hand ) {
+	const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( "rhand" );
+	idMat3				axis;
+	return joint != INVALID_JOINT && actor.GetJointWorldTransform( joint, gameLocal.time, hand, axis );
+}
+
+inline bool ClearSaberLaunch( idActor &actor, const idVec3 &hand ) {
+	const idClipModel hull( ( idTraceModel( idBounds( vec3_origin ).Expand( 3.0f ) ) ) );
+	const idVec3	  origin = OutcastActorOrigin( actor );
+	trace_t			  clearance;
+	gameLocal.TracePoint( &actor, clearance, origin, hand, MASK_SOLID, &actor );
+	return clearance.fraction == 1.0f &&
+		   !gameLocal.Contents( &actor, origin, NULL, mat3_identity, MASK_SOLID, &actor ) &&
+		   !gameLocal.Contents( &actor, hand, &hull, mat3_identity, MASK_SOLID, &actor );
+}
+
 inline idActor *ThrownSaberEnemy( idActor &owner, idEntity *enemy, const idVec3 &hand, const idVec3 &position,
 								  bool traceTargets ) {
 	const idVec3 origin = OutcastActorOrigin( owner );
@@ -74,6 +90,125 @@ inline bool HasEquippedSaber( const idEntity &actor ) {
 	return actor.spawnArgs.GetBool( "saber_equipped" );
 }
 
+// WP_SaberImpact consumes one bounce first, then charges the extra out-of-PVS cost.
+inline bool BounceReturningHilt( idActor &owner, idEntity &solid, const trace_t &impact, const idVec3 &hand,
+								 bool returning, bool debug, idVec3 &position, float &command, int &remaining ) {
+	if ( remaining != 0 ) {
+		--remaining;
+		if ( remaining <= 0 ) {
+			if ( debug ) {
+				gameLocal.Printf( "DUEL_HILT_EXHAUST t=%d actor=%s solid=%s\n", gameLocal.time, owner.GetName( ),
+								  solid.GetName( ) );
+			}
+			return false;
+		}
+		const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( position );
+		const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, hand );
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+		if ( !visible ) {
+			remaining -= 25;
+		}
+		if ( debug ) {
+			gameLocal.Printf( "DUEL_HILT_BOUNCE t=%d actor=%s visible=%d remaining=%d solid=%s\n", gameLocal.time,
+							  owner.GetName( ), int( visible ), remaining, solid.GetName( ) );
+		}
+	}
+	const float impactDistance = ( position - hand ).Length( );
+	trace_t		clearance;
+	gameLocal.TraceBounds( &owner, clearance, position, position + 10.0f * impact.c.normal,
+						   idBounds( vec3_origin ).Expand( 3.0f ), MASK_SOLID, &owner );
+	position = clearance.endpos;
+	if ( impactDistance > 0.0f ) {
+		command = Max( 0.0f, impactDistance - 50.0f );
+	}
+	if ( debug ) {
+		gameLocal.Printf(
+			"DUEL_THROW_WALL t=%d actor=%s returning=%d distance=%.2f command=%.2f clearance=%.2f solid=%s\n",
+			gameLocal.time, owner.GetName( ), int( returning ), impactDistance, command,
+			( position - impact.endpos ).Length( ), solid.GetName( ) );
+	}
+	return true;
+}
+
+// Outcast shortens the return command each update and never commands a point beyond the hilt.
+inline float ReturningHiltDistance( float command, const idVec3 &hand, const idVec3 &hilt ) {
+	return Min( Max( 0.0f, command - 25.0f ), ( hand - hilt ).Length( ) );
+}
+
+inline float HiltSpinSpeed( int rank ) {
+	return rank >= 3 ? 1200.0f : ( rank == 2 ? 800.0f : 600.0f );
+}
+
+inline idAngles LooseHiltAngles( const idDict &state ) {
+	return state.GetAngles( "throw_angles" ) +
+		   state.GetAngles( "throw_spin" ) * MS2SEC( gameLocal.time - state.GetInt( "throw_spin_time" ) );
+}
+
+inline void SetLooseHiltSpin( idDict &state, const idAngles &angles, float yawSpeed ) {
+	idAngles spin;
+	spin.pitch = gameLocal.random.RandomInt( 601 ) - 300;
+	spin.roll  = gameLocal.random.RandomInt( 601 ) - 300;
+	spin.yaw   = yawSpeed != 0.0f ? yawSpeed : gameLocal.random.RandomInt( 601 ) - 300;
+	state.SetAngles( "throw_angles", angles );
+	state.SetAngles( "throw_spin", spin );
+	state.SetInt( "throw_spin_time", gameLocal.time );
+}
+
+// The hilt's render model has no sound emitter of its own.
+inline void PlayHiltSound( const idActor &owner, const idVec3 &position, const char *sample ) {
+	idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
+	if ( world == NULL ) {
+		return;
+	}
+	const idSoundShader		*shader	   = declManager->FindSound( sample );
+	idSoundEmitter			*emitter   = world->AllocSoundEmitter( );
+	const soundShaderParms_t overrides = { };
+	emitter->UpdateEmitter( position, 0, &overrides );
+	const int duration = emitter->StartSound( shader, SND_CHANNEL_ANY );
+	emitter->Free( false );
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_HILT_SOUND t=%d owner=%s sample=%s origin=%s duration=%d\n", gameLocal.time,
+						  owner.GetName( ), sample, position.ToString( 2 ), duration );
+	}
+}
+
+// WP_SaberDrop uses gravity and G_BounceMissile's half-speed bounce.
+inline bool StepDroppedHilt( idActor &owner, idDict &state, idVec3 &position, idVec3 &velocity ) {
+	const float	 dt		 = MS2SEC( gameLocal.msec );
+	const idVec3 gravity = owner.GetPhysics( )->GetGravity( );
+	trace_t		 impact;
+	gameLocal.TraceBounds( &owner, impact, position, position + dt * ( velocity + gravity * ( 0.5f * dt ) ),
+						   idBounds( vec3_origin ).Expand( 3.0f ), MASK_SOLID, &owner );
+	position = impact.endpos;
+	velocity += gravity * ( dt * impact.fraction );
+	if ( impact.fraction >= 1.0f ) {
+		return false;
+	}
+	const idVec3 normal = impact.c.normal;
+	PlayHiltSound( owner, position, va( "sound/jk2/bounce%d.wav", 1 + gameLocal.random.RandomInt( 3 ) ) );
+	velocity		= ( velocity - 2.0f * ( velocity * normal ) * normal ) * 0.5f;
+	idAngles angles = LooseHiltAngles( state );
+	if ( normal.z > 0.7f && velocity.z < 40.0f ) {
+		velocity.Zero( );
+		// The MD5 socket already points along X. Retail adds 90 degrees for its upright hilt model.
+		angles.pitch = 0.0f;
+		state.SetAngles( "throw_angles", angles );
+		state.SetAngles( "throw_spin", ang_zero );
+		return true;
+	}
+	SetLooseHiltSpin( state, angles, 0.0f );
+	position += normal;
+	return false;
+}
+
+// Outcast checks from the actor's axis at wrist height so a hand posed through a wall cannot catch the hilt.
+inline void TraceSaberCatch( idActor &actor, const idVec3 &hand, trace_t &trace, bool &startSolid ) {
+	idVec3 axisPoint = actor.GetPhysics( )->GetOrigin( );
+	axisPoint.z		 = hand.z;
+	gameLocal.TracePoint( &actor, trace, axisPoint, hand, MASK_SOLID, &actor );
+	startSolid = gameLocal.Contents( &actor, axisPoint, NULL, mat3_identity, MASK_SOLID, &actor ) != 0;
+}
+
 inline bool HasActiveSaber( const idEntity &actor ) {
 	return actor.spawnArgs.GetBool( "saber_active" ) && HasEquippedSaber( actor );
 }
@@ -99,6 +234,10 @@ inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, 
 	model.suppressSurfaceInViewID = 0;
 	model.allowSurfaceInViewID	  = 0;
 	model.weaponDepthHackInViewID = 0;
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_FLIGHT_AXIS t=%d hilt=%s angles=%s socket=%s\n", gameLocal.time, hilt.GetName( ),
+						  angles.ToString( 2 ), bladeAxis[ 0 ].ToString( 3 ) );
+	}
 	base						  = position;
 	return true;
 }
