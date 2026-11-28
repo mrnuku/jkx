@@ -1736,11 +1736,6 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 }
 
 // Outcast client origins sit -DEFAULT_MINS_2 units above the hull bottom.
-static idVec3 OutcastActorOrigin( const idActor &actor ) {
-	idVec3 origin = actor.GetPhysics( )->GetOrigin( );
-	origin.z += actor.GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
-	return origin;
-}
 
 jkx::saberMoveName_t jkxJedi::AttackForEnemyPosition( bool positional ) {
 	const idEntity *target = GetEnemy( );
@@ -1749,11 +1744,11 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPosition( bool positional ) {
 	}
 	const bool tavion = idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
 	const bool desann = idStr::Icmp( GetEntityDefName( ), "desann" ) == 0;
-	const idVec3 origin		 = OutcastActorOrigin( *this );
+	const idVec3 origin		 = jkx::OutcastActorOrigin( *this );
 	idVec3		 targetPoint = target->GetPhysics( )->GetOrigin( );
 	if ( target->IsType( idActor::Type ) ) {
 		const idActor &actor = *static_cast<const idActor *>( target );
-		targetPoint			 = positional ? actor.GetEyePosition( ) : OutcastActorOrigin( actor );
+		targetPoint			 = positional ? actor.GetEyePosition( ) : jkx::OutcastActorOrigin( actor );
 	}
 	idVec3		delta			= targetPoint - origin;
 	const float distanceSquared = delta.LengthSqr( );
@@ -3279,7 +3274,7 @@ bool jkxJedi::DodgeInstantShot( idEntity &shooter, const idVec3 &start, const id
 
 // Outcast Jedi_FindEnemyInCone uses the actor origins, including for the visibility trace.
 idEntity *jkxJedi::FindReflectionTarget( ) {
-	const idVec3	  origin  = OutcastActorOrigin( *this );
+	const idVec3	  origin  = jkx::OutcastActorOrigin( *this );
 	const idBounds	  bounds  = idBounds( origin ).Expand( 1024.0f );
 	const idVec3	  forward = idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( );
 	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( origin );
@@ -3291,7 +3286,7 @@ idEntity *jkxJedi::FindReflectionTarget( ) {
 			 !bounds.IntersectsBounds( actor->GetPhysics( )->GetAbsBounds( ) ) ) {
 			continue;
 		}
-		const idVec3 target	   = OutcastActorOrigin( *actor );
+		const idVec3 target	   = jkx::OutcastActorOrigin( *actor );
 		idVec3		 direction = target - origin;
 		const float	 distance  = direction.Normalize( );
 		if ( distance >= nearest || direction * forward < 0.3f || !gameLocal.pvs.InCurrentPVS( pvs, target ) ) {
@@ -3358,7 +3353,7 @@ idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const t
 			aim.y += JediRandomInt( 9 ) - 4;
 			aim.z += JediRandomInt( 21 ) - 16;
 		} else if ( target->IsType( idActor::Type ) ) {
-			aim = OutcastActorOrigin( *static_cast<idActor *>( target ) );
+			aim = jkx::OutcastActorOrigin( *static_cast<idActor *>( target ) );
 		}
 		outgoing = aim - contact.endpos;
 	}
@@ -3692,7 +3687,7 @@ bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
 		 JediRandomInt( Max( 1, ( defense - rank ) * 2 + 2 ) ) == 0 ) {
 		return false;
 	}
-	idVec3 towardCaster = OutcastActorOrigin( *this ) - player.GetEyePosition( );
+	idVec3 towardCaster = jkx::OutcastActorOrigin( *this ) - player.GetEyePosition( );
 	towardCaster.Normalize( );
 	if ( towardCaster * player.viewAngles.ToForward( ) <= 0.3f ) {
 		return false;
@@ -3844,7 +3839,7 @@ bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) 
 // ForceThrow checks SCF_NO_FORCE inside its broad-phase box before testing aim or line of sight.
 void jkxJedi::ReactToProtectedThrowTargets( idActor &caster, bool pull, float range ) {
 	idEntity	  *targets[ MAX_GENTITIES ];
-	const idBounds bounds = idBounds( OutcastActorOrigin( caster ) ).Expand( range );
+	const idBounds bounds = idBounds( jkx::OutcastActorOrigin( caster ) ).Expand( range );
 	const int	   count  = gameLocal.EntitiesTouchingBounds( &caster, bounds, MASK_ALL, targets, MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *target = targets[ i ];
@@ -3870,7 +3865,7 @@ bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
 
 // ForceThrow and G_Throw preserve the receiver's velocity and impose a minimum upward speed.
 void jkxJedi::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank ) {
-	idVec3		direction = OutcastActorOrigin( receiver ) - OutcastActorOrigin( caster );
+	idVec3		direction = jkx::OutcastActorOrigin( receiver ) - jkx::OutcastActorOrigin( caster );
 	const float distance  = direction.Normalize( );
 	const float strength  = jk2::JediThrowStrength( pull, rank, distance );
 	if ( pull ) {
@@ -4200,63 +4195,6 @@ void jkxJedi::ClearThrownSaber( ) {
 
 // WP_SaberFindEnemy seeds the rating with the current enemy, even behind the wielder
 // at close range. Other candidates must be visible from the wielder.
-static idActor *ThrownSaberEnemy( jkxJedi &owner, const idVec3 &hand, const idVec3 &position, bool traceTargets ) {
-	const idVec3 origin = OutcastActorOrigin( owner );
-	idVec3		 eye;
-	idMat3		 view;
-	owner.GetViewPos( eye, view );
-	const idVec3 forward = idAngles( 0.0f, view[ 0 ].ToYaw( ), 0.0f ).ToForward( );
-	idEntity	*entities[ MAX_GENTITIES ];
-	const int	 count = gameLocal.EntitiesTouchingBounds( &owner, idBounds( position ).Expand( 400.0f ), CONTENTS_BODY,
-														   entities, MAX_GENTITIES );
-	const pvsHandle_t pvs		 = gameLocal.pvs.SetupCurrentPVS( owner.GetPVSAreas( ), owner.GetNumPVSAreas( ) );
-	idActor			 *best		 = NULL;
-	float			  bestRating = 0.0f;
-	for ( int i = -1; i < count; ++i ) {
-		idEntity *entity = i < 0 ? owner.GetEnemy( ) : entities[ i ];
-		if ( entity == NULL || entity == best || !entity->IsType( idActor::Type ) || entity->health <= 0 ||
-			 entity->IsHidden( ) || entity->fl.notarget ) {
-			continue;
-		}
-		idActor		*candidate = static_cast<idActor *>( entity );
-		const idVec3 target	   = OutcastActorOrigin( *candidate );
-		if ( candidate->team == owner.team || ( target - hand ).LengthSqr( ) > Square( 400.0f ) ) {
-			continue;
-		}
-		const idVec3 offset = target - origin;
-		if ( i >= 0 && !gameLocal.pvs.InCurrentPVS( pvs, candidate->GetPVSAreas( ), candidate->GetNumPVSAreas( ) ) ) {
-			continue;
-		}
-		const bool distant =
-			offset.x * offset.x + offset.y * offset.y > Square( 256.0f ) || idMath::Fabs( offset.z ) > 384.0f;
-		if ( distant && offset * view[ 0 ] <= 0.0f ) {
-			continue;
-		}
-		// G_ClearLOS tests SPOT_ORIGIN first and falls back to the target's head.
-		if ( i >= 0 || distant ) {
-			const bool originVisible = owner.CanSeeFrom( eye, target, false );
-			const bool headVisible	 = ( !originVisible || traceTargets ) && owner.CanSeeFrom( eye, candidate, false );
-			if ( traceTargets && i >= 0 ) {
-				gameLocal.Printf( "DUEL_THROW_SIGHT t=%d actor=%s designated=%s candidate=%s origin=%d head=%d\n",
-								  gameLocal.time, owner.GetName( ),
-								  owner.GetEnemy( ) ? owner.GetEnemy( )->GetName( ) : "", candidate->GetName( ),
-								  int( originVisible ), int( headVisible ) );
-			}
-			if ( !originVisible && !headVisible ) {
-				continue;
-			}
-		}
-		idVec3		direction = target - position;
-		const float distance  = direction.Normalize( );
-		const float rating	  = ( 1.0f - distance / 400.0f ) * ( forward * direction );
-		if ( i < 0 || rating > bestRating ) {
-			best	   = candidate;
-			bestRating = rating;
-		}
-	}
-	gameLocal.pvs.FreeCurrentPVS( pvs );
-	return best;
-}
 
 // WP_SaberLaunch assigns the same three-unit hull to flight and ground recovery.
 static const idBounds thrownHiltBounds( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
@@ -4281,7 +4219,7 @@ bool jkxJedi::LoseHeldSaber( const idVec3 &velocity, const char *reason ) {
 	spawnArgs.SetInt( "force_saber_throw_level", 1 );
 	const idClipModel hull( ( idTraceModel( thrownHiltBounds ) ) );
 	trace_t			  clearance;
-	gameLocal.TracePoint( this, clearance, OutcastActorOrigin( *this ), hand, MASK_SOLID, this );
+	gameLocal.TracePoint( this, clearance, jkx::OutcastActorOrigin( *this ), hand, MASK_SOLID, this );
 	if ( clearance.fraction < 1.0f || gameLocal.Contents( this, hand, &hull, mat3_identity, MASK_SOLID, this ) ) {
 		return false;
 	}
@@ -4433,10 +4371,10 @@ void jkxJedi::UpdateThrownSaber( ) {
 	idActor		*homing		 = NULL;
 	if ( !returning && rank >= 2 ) {
 		if ( rank == 3 ) {
-			homing = ThrownSaberEnemy( *this, handPoint, position, DebugActions( ) );
+			homing = jkx::ThrownSaberEnemy( *this, GetEnemy( ), handPoint, position, DebugActions( ) );
 		}
 		if ( homing != NULL ) {
-			const idVec3 origin	 = OutcastActorOrigin( *homing );
+			const idVec3 origin	 = jkx::OutcastActorOrigin( *homing );
 			const float	 command = ( origin - handPoint ).Length( );
 			spawnArgs.SetFloat( "saberEntityDist", command );
 			destination = origin;
@@ -4583,8 +4521,8 @@ void jkxJedi::PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &positio
 	idMat3		   bladeAxis;
 	const int	   settled	= spawnArgs.GetInt( "saberSettledTime", "-1" );
 	const float	   rotation = MS2SEC( ( settled >= 0 ? settled : gameLocal.time ) - saberThrowStart ) * 1200.0f;
-	if ( definition == NULL ||
-		 !jkx::SaberFlightModel( weapon, *definition, position, rotation, model, bladeBase, bladeAxis ) ) {
+	if ( definition == NULL || !jkx::SaberFlightModel( weapon, *definition, position, idAngles( 0.0f, rotation, 0.0f ),
+													   model, bladeBase, bladeAxis ) ) {
 		ClearThrownSaber( );
 		weapon.Show( );
 		return;
@@ -5347,8 +5285,8 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 		return;
 	}
 	const float	 reach		 = EnemyDistance( opponent );
-	const idVec3 origin		 = OutcastActorOrigin( *this );
-	const idVec3 enemyOrigin = OutcastActorOrigin( actor );
+	const idVec3 origin		 = jkx::OutcastActorOrigin( *this );
+	const idVec3 enemyOrigin = jkx::OutcastActorOrigin( actor );
 	const idVec3 forward	 = actor.viewAxis[ 0 ];
 	if ( wall && ( actor.GetPhysics( )->HasGroundContacts( ) || reach >= 256.0f ) ) {
 		return;

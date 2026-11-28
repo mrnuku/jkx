@@ -1,6 +1,6 @@
 """Drive the seven Outcast cut directions with player usercmds and reload a held cut."""
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 import re
 import sys
@@ -48,6 +48,7 @@ def wait_for_recoil(cfg, log):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--player-only", action="store_true", help="check all player cuts and reload without the NPC recoil encounter")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -65,6 +66,7 @@ def main():
     commands.extend(["openq4_testInput 80 forward 127 attack", "waitMsec 320",
                      "echo SAVE_CUT", "saveGame saber_move_fixture", "waitMsec 1000",
                      "echo RELOAD_CUT", "loadGame saber_move_fixture", "waitMsec 1600", "echo RESTORE_DONE"])
+    player_end = len(commands)
     # Normalize style only in this fixture. Both NPCs still choose their own cuts.
     commands.extend(['remove tavion', 'wait 2',
                      'spawn tavion name tavion saber_style 2 origin "860 -1092 -8" angle 180',
@@ -78,7 +80,7 @@ def main():
                      'spawn tavion name tavion saber_style 2 map_health 2000 origin "860 -1092 -8" angle 180',
                      'spawn luke name luke saber_style 2 map_health 2000 origin "751 -1092 -10" angle 0',
                      "waitMsec 30000", "echo CUT_COVERAGE_DONE"])
-    cfg.write_text("\n".join(commands)+"\n", encoding="ascii")
+    cfg.write_text("\n".join(commands[:player_end] if args.player_only else commands)+"\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     (profile / f"jkx/logs/{label}.log").unlink(missing_ok=True)
     script = profile / "jkx/maps/jk2/pit.script"
@@ -99,7 +101,7 @@ void fireTestBolt() {
 }
 ''')
     try:
-        with wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
+        with nullcontext() if args.player_only else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
             native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -107,10 +109,10 @@ void fireTestBolt() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
-    verify(text)
+    verify(text, args.player_only)
 
 
-def verify(text):
+def verify(text, player_only=False):
     pattern = r"SABER_POSE t=(\d+) actor=player1 move=(\d+) torso=(\w+) frame=(\d+) start=(\d+) end=(-?\d+)"
     segments = re.split(r"(?m)^CUT_INPUT_\d+\s*$", text)
     expected = ["TL_BR", "_L__R", "BL_TR", "BR_TL", "_R__L", "TR_BL", "T__B_"]
@@ -135,6 +137,8 @@ def verify(text):
     print(f"Seven directional cuts advanced through torso frames. Restored {saved[2]} "
           f"from frame {saved[3]} at frame {restored[3]}, start/end {saved[4:]}.")
     assert "\nRESTORE_DONE" in replay
+    if player_only:
+        return
     original, resumed = replay.split("\nRELOAD_RECOIL ", 1)
     saved, continued = original.split("\nSAVE_RECOIL ", 1)
     recoil_count = 0

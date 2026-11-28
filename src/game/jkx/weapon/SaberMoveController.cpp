@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "SaberMoveController.h"
+#include "SaberBlade.h"
 #include "SaberOffense.h"
 #include "SaberModelTrace.h"
 #include "WeaponSaber.h"
@@ -422,6 +423,9 @@ struct contactPass_t {
 };
 
 idList<heldBlade_t> heldBlades;
+// A single local SP player can have one saber in flight. Resolve it after all defenders submit their blades.
+heldBlade_t playerThrow;
+int			playerThrowFrame = -1;
 
 int CompareWielders( const heldBlade_t *a, const heldBlade_t *b ) {
 	return a->actor.GetEntityNum( ) - b->actor.GetEntityNum( );
@@ -566,7 +570,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 	}
 }
 
-void CollectPass( const heldBlade_t &sweep, contactPass_t &pass ) {
+void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight = false ) {
 	pass.sampleRays		= 0;
 	pass.actorTests		= 0;
 	pass.hiltObstructed = false;
@@ -579,11 +583,13 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass ) {
 	}
 	idActor *owner = sweep.actor.GetEntity( );
 	trace_t	 clearance;
-	gameLocal.TracePoint( owner, clearance, owner->GetPhysics( )->GetAbsBounds( ).GetCenter( ), sweep.base, MASK_SOLID,
-						  owner );
-	if ( clearance.fraction < 1.0f ) {
-		pass.hiltObstructed = true;
-		return;
+	if ( !inFlight ) {
+		gameLocal.TracePoint( owner, clearance, owner->GetPhysics( )->GetAbsBounds( ).GetCenter( ), sweep.base,
+							  MASK_SOLID, owner );
+		if ( clearance.fraction < 1.0f ) {
+			pass.hiltObstructed = true;
+			return;
+		}
 	}
 	// Outcast WP_SaberDamageTrace traces the base, then samples moving
 	// points along the blade at 8, 20, 32... units, and finally the tip.
@@ -633,10 +639,7 @@ void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 			continue;
 		}
 		const bool player = victim->IsType( idPlayer::Type );
-		const bool armed =
-			player ? ( static_cast<idPlayer *>( victim )->weapon != NULL &&
-					   static_cast<idPlayer *>( victim )->weapon->spawnArgs.GetBool( "saber_player_attack" ) )
-				   : victim->spawnArgs.GetBool( "saber_equipped" );
+		const bool armed  = jkx::HasEquippedSaber( *victim );
 		float amount = sample.total;
 		if ( amount > 0.0f ) {
 			if ( armed ) {
@@ -704,15 +707,41 @@ void jkxSaberMoveController::ClearBladeHistory( ) {
 	lastPassTime   = -1;
 }
 
+bool jkxSaberMoveController::SubmitPlayerThrow( idPlayer &actor, const idVec3 &base, const idVec3 &tip,
+												const idVec3 &oldBase, const idVec3 &oldTip, bool previous,
+												bool returning ) {
+	if ( !previous || lastPassTime < 0 || ( base - oldBase ).LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ) {
+		lastPassTime = gameLocal.time;
+		return true;
+	}
+	if ( gameLocal.time - lastPassTime < 50 ) {
+		return false;
+	}
+	playerThrow.controller	 = this;
+	playerThrow.actor		 = &actor;
+	playerThrow.previousBase = oldBase;
+	playerThrow.previousTip	 = oldTip;
+	playerThrow.base		 = base;
+	playerThrow.tip			 = tip;
+	playerThrow.move		 = LS_READY;
+	playerThrow.power		 = 2;
+	playerThrow.baseDamage	 = returning ? 0.1f : 10.0f;
+	playerThrow.due			 = true;
+	playerThrowFrame		 = gameLocal.framenum;
+	lastPassTime			 = gameLocal.time;
+	return true;
+}
+
 void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style,
 										  bool attackWindow ) {
 	if ( Paired( ) || gameLocal.time < releaseEnd || gameLocal.isClient || gameLocal.isMultiplayer ||
 		 !gameLocal.isNewFrame || actor.health <= 0 || lastBladeFrame == gameLocal.framenum ) {
 		return;
 	}
+	// Rotation about the hand can move the tip by two blade lengths in one damage pass.
+	// Detect discontinuous translation at the hilt; rotating the blade is the sweep itself.
 	const bool continuous = lastBladeFrame == gameLocal.framenum - 1 && lastPassTime >= 0 &&
-							( base - passBase ).LengthSqr( ) <= jkx::SABER_MAX_POSE_STEP * jkx::SABER_MAX_POSE_STEP &&
-							( tip - passTip ).LengthSqr( ) <= jkx::SABER_MAX_POSE_STEP * jkx::SABER_MAX_POSE_STEP;
+							( base - passBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
 	lastBladeFrame		  = gameLocal.framenum;
 	heldBlade_t &blade	  = heldBlades.Alloc( );
 	blade.controller	  = this;
@@ -741,7 +770,15 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
 		blade.power = 3;
 	}
-	blade.baseDamage	  = attackWindow ? 2.5f * blade.power : ( Phase( ) == PHASE_TRANSITION ? 0.1f : 0.0f );
+	blade.baseDamage = attackWindow ? 2.5f * blade.power : 0.0f;
+	if ( SaberInTransitionAny( current ) && Committed( ) ) {
+		const idAnimBlend *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( !idStr::Icmp( pose->AnimFullName( ), Clip( current, style ) ) ) {
+			const bool powered = blade.power > 2 || FullBody( current, style ) ||
+								 cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) < 1.0f;
+			blade.baseDamage   = powered ? 2.5f * blade.power : 0.1f;
+		}
+	}
 	if ( !continuous || blade.due ) {
 		passBase	 = base;
 		passTip		 = tip;
@@ -1247,7 +1284,7 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 }
 
 void jkxSaberMoveController::ResolveContacts( ) {
-	if ( heldBlades.Num( ) == 0 ) {
+	if ( heldBlades.Num( ) == 0 && playerThrowFrame != gameLocal.framenum ) {
 		return;
 	}
 	for ( int i = heldBlades.Num( ) - 1; i >= 0; --i ) {
@@ -1530,6 +1567,27 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	}
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		ApplyPass( heldBlades[ i ], passes[ i ] );
+	}
+	if ( playerThrowFrame == gameLocal.framenum ) {
+		playerThrowFrame = -1;
+		idActor *owner	 = playerThrow.actor.GetEntity( );
+		if ( owner != NULL && owner->health > 0 && HeldController( owner ) == playerThrow.controller ) {
+			contactPass_t pass;
+			CollectPass( playerThrow, pass, true );
+			if ( pass.guard.defender >= 0 ) {
+				idActor *guard = heldBlades[ pass.guard.defender ].actor.GetEntity( );
+				if ( guard != NULL && jkx::TryBladeParry( *guard, *owner, pass.guard.start, pass.guard.crossing ) ) {
+					pass.blocked = true;
+					static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( owner )->weapon )->ReturnThrow( );
+				}
+			}
+			PrepareDamage( playerThrow, pass );
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "SABER_PLAYER_FLIGHT t=%d baseDamage=%.2f victims=%d blocked=%d\n", gameLocal.time,
+								  playerThrow.baseDamage, pass.victims.Num( ), int( pass.blocked ) );
+			}
+			ApplyPass( playerThrow, pass );
+		}
 	}
 	heldBlades.SetNum( 0 );
 }
