@@ -48,7 +48,8 @@ def schedule_loose_hilt(game, label):
                              "loadGame player_loose_hilt", "remove hilt_pull_barrier",
                              "openq4_testInput 0", "wait 160", "echo AIRBORNE_NO_INPUT_END",
                              "echo GROUND_PULL", "openq4_testInput 160 attack", "wait 120",
-                             "echo GROUND_PULL_END"]
+                             "echo GROUND_PULL_END", "loadGame player_loose_hilt", "remove hilt_pull_barrier",
+                             "echo ALT_ONLY", "openq4_testInput 3200 zoom", "wait 210", "echo ALT_ONLY_END"]
                 commands += ["loadGame player_disarm_contest", f"echo GOGGLES_DISARM_{hit[1]}",
                              "use_lightamp_goggles"]
                 commands += ["testMission call advanceDisarmRandom1"] * int(offset)
@@ -2345,6 +2346,9 @@ void killShadow() {
         settle = re.search(r"^PLAYER_HILT_SETTLE t=(\d+) position=(.+)$", first, re.M)
         assert settle and first.index("SAVE_LOOSE_HILT") < settle.start(), "Save did not capture an airborne hilt"
         assert settle[0] in passive and int(catch[0]) < int(settle[1])
+        alt = airborne_trial.split("ALT_ONLY ", 1)[1].split("ALT_ONLY_END", 1)[0]
+        assert settle[0] in alt and "JKX_PLAYER_SABER_CATCH" not in alt
+        assert "JKX_PLAYER_SABER_THROW" not in alt and "PLAYER_HILT_PULL_BLOCKED" not in alt
         assert settle[0] in restored, "Restored hilt landed at a different time or position"
         axes = re.compile(r"^SABER_FLIGHT_AXIS t=(\d+) hilt=player1_weapon_world angles=(.*?) socket=(.*?) position=(.+)$", re.M)
         def hilt_samples(trace):
@@ -2354,6 +2358,12 @@ void killShadow() {
         landing = int(settle[1])
         airborne = {t: pose for t, pose in original_axes.items() if t < landing}
         replayed = {t: pose for t, pose in restored_axes.items() if t < landing}
+        alt_axes = hilt_samples(alt)
+        passive_axes = hilt_samples(passive)
+        assert {t: pose for t, pose in alt_axes.items() if t < landing} == {
+            t: pose for t, pose in passive_axes.items() if t < landing
+        } == airborne
+        print(f"Alternate fire preserved the passive trajectory through landing at {landing} ms")
         assert len(airborne) >= 2 and len({pose[2] for pose in airborne.values()}) > 1
         assert len({pose[0] for pose in airborne.values()}) > 1, "Airborne hilt did not rotate"
         assert replayed.keys() == airborne.keys(), ("Missing hilt samples", airborne.keys() ^ replayed.keys())

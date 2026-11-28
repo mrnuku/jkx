@@ -3652,3 +3652,7 @@ The Outcast SP blade sweep accumulates player contact against allied bodies. G_D
 #### Reload after a saber-lock partner disappears
 
 The staged Pit fixture `saber_lock_restore.py --partner-removal` restores a paired checkpoint, removes either actor, then saves and reloads the survivor. Luke and Tavion each released the missing partner at 1808 ms without a victory or another paired tick. The fixture spawns a new opponent with the removed actor's name and assigns both enemies explicitly. Luke then started BOTH_A1__R__L at 2432 ms and Tavion started BOTH_A5_BL_TR at 2256 ms in the reverse case. This qualifies attack recovery after a second save boundary. Without explicit enemy assignment Luke followed the spectator and made no cut during the observation window.
+
+#### Disarmed player recalling an airborne hilt
+
+Outcast's WP_SaberThrow checks BUTTON_ATTACK for a deliberate pull of a dropped saber. In staged Pit, after a Reborn disarmed the player at 10576 ms, the fixture reloaded the airborne hilt and removed the obstruction. Primary attack caught it at 11280 ms. Holding alternate fire alone reproduced all 84 passive airborne positions and orientations, including the landing time and position at 12128 ms. Primary attack after landing retrieved it at 13600 ms. The barrier blocked an earlier primary pull. Reproduce with duelist_spawn_runtime.py --player-lock-disarm --lock-rng-offset 8.
