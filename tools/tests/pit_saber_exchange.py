@@ -3156,7 +3156,7 @@ void presentAlternateTarget() {
                     raise RuntimeError("Recovered saber was not active on the catch tick")
                 flight = flight[:end.start()]
                 if args.hilt_recovery in ("clear", "blocked"):
-                    poses = re.findall(r"^SABER_FLIGHT_AXIS t=(\d+) hilt=(\S+) angles=([^\n]+?) socket=([^\n]+)$", flight, re.M)
+                    poses = re.findall(r"^SABER_FLIGHT_AXIS t=(\d+) hilt=(\S+) angles=([^\n]+?) socket=([^\n]+?) position=[^\n]+$", flight, re.M)
                     mounted = next(name for tick, name, _, _ in poses if tick == drop[1])
                     falling = [angles for tick, name, angles, _ in poses if name == mounted and int(tick) < int(settle[1])]
                     if len({angles.split()[0] for angles in falling}) < 2 or len({angles.split()[2] for angles in falling}) < 2:

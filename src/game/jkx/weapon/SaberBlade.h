@@ -240,8 +240,8 @@ inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, 
 	model.allowSurfaceInViewID	  = 0;
 	model.weaponDepthHackInViewID = 0;
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
-		gameLocal.Printf( "SABER_FLIGHT_AXIS t=%d hilt=%s angles=%s socket=%s\n", gameLocal.time, hilt.GetName( ),
-						  angles.ToString( 2 ), bladeAxis[ 0 ].ToString( 3 ) );
+		gameLocal.Printf( "SABER_FLIGHT_AXIS t=%d hilt=%s angles=%s socket=%s position=%s\n", gameLocal.time,
+						  hilt.GetName( ), angles.ToString( 2 ), bladeAxis[ 0 ].ToString( 3 ), position.ToString( 4 ) );
 	}
 	base						  = position;
 	return true;
