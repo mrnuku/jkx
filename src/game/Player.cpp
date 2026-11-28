@@ -12,6 +12,7 @@
 #include "jkx/weapon/JK2CombatPolicy.h"
 #include "jkx/weapon/SaberSweep.h"
 #include "jkx/weapon/ForcePresentation.h"
+#include "jkx/weapon/ForceSpeed.h"
 #include "jkx/weapon/ForceGrip.h"
 #include "jkx/weapon/ForceLightning.h"
 
@@ -53,6 +54,8 @@ float idPlayer::MovementViewHeight( bool crouched ) {
 	}
 	return crouched ? pm_crouchviewheight.GetFloat( ) : pm_normalviewheight.GetFloat( );
 }
+
+static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend );
 
 static bool IsJK2ForceWorld( ) {
 	return idPlayer::UsesJK2MovementBounds( );
@@ -11213,6 +11216,9 @@ void idPlayer::EvaluateControls( void ) {
 	scoreBoardOpen		= ( ( usercmd.buttons & BUTTON_SCORES ) != 0 || forceScoreBoard );
 
 	UpdateWeaponWheel();
+	if ( IsJK2ForceWorld( ) && !gameLocal.isMultiplayer && weaponWheelBlend <= 0.0f ) {
+		SetPlayerTimeScale( *this, 0.0f );
+	}
 	oldFlags = usercmd.flags;
 
 	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame ) {
@@ -11294,11 +11300,9 @@ void idPlayer::AdjustSpeed( void ) {
 
 	float crouchSpeed = pm_crouchspeed.GetFloat();
 	if ( IsJK2ForceWorld( ) && CanUseJK2Force( this ) && gameLocal.time < spawnArgs.GetInt( "force_speed_until" ) ) {
-		// Native player-only acceleration leaves enemy, weapon and script clocks on the SDK timeline.
-		static const float scales[] = { 1.0f, 1.5f, 1.75f, 2.0f };
-		const int		   rank		= idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_speed_level" ) );
-		speed *= scales[ rank ];
-		crouchSpeed *= scales[ rank ];
+		const float scale = jkx::PlayerForceTimeScale( *this );
+		speed /= scale;
+		crouchSpeed /= scale;
 	}
 	if ( OpenQ4_TurboModeActive() ) {
 		speed *= OPENQ4_TURBO_MOVE_SCALE;
@@ -16175,7 +16179,8 @@ void idPlayer::UseJK2ForceSelf( bool heal ) {
 		 energy >= JK2_FORCE_SPEED_COST ) {
 		spawnArgs.SetInt( "force_energy", energy - JK2_FORCE_SPEED_COST );
 		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
-		spawnArgs.SetInt( "force_speed_until", gameLocal.time + JK2_FORCE_SPEED_DURATION );
+		const float scale = jkx::ForceSpeedScale( spawnArgs.GetInt( "force_speed_level" ) );
+		spawnArgs.SetInt( "force_speed_until", gameLocal.time + idMath::FtoiFast( JK2_FORCE_SPEED_DURATION * scale ) );
 		jkx::PlayForceCue( *this, "snd_speed" );
 	}
 }

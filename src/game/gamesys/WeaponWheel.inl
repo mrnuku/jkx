@@ -232,6 +232,18 @@ void idPlayer::ApplyWeaponWheelInputMask( void ) {
 	}
 }
 
+#ifndef GAME_MPAPI
+static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend ) {
+	float scale = WeaponWheelLerp( 1.0f, WEAPON_WHEEL_TIMESCALE_SCALE, wheelBlend );
+	if ( idPlayer::UsesJK2MovementBounds( ) ) {
+		scale *= jkx::PlayerForceTimeScale( player );
+	}
+	if ( common->GetGameTimeScale( ) != scale ) {
+		common->SetGameTimeScale( scale );
+	}
+}
+#endif
+
 void idPlayer::ResetWeaponWheel( bool instantRestore ) {
 	weaponWheelActive = false;
 	weaponWheelCanceled = ( usercmd.buttons & BUTTON_WEAPONWHEEL ) != 0;
@@ -256,9 +268,11 @@ void idPlayer::ResetWeaponWheel( bool instantRestore ) {
 		#ifndef GAME_MPAPI
 		gameLocal.SetSpecialEffect( SPECIAL_EFFECT_BLUR, false );
 		#endif
+#ifndef GAME_MPAPI
 		if ( !gameLocal.isMultiplayer ) {
-			common->SetGameTimeScale( 1.0f );
+			SetPlayerTimeScale( *this, 0.0f );
 		}
+#endif
 	}
 }
 
@@ -419,13 +433,13 @@ void idPlayer::UpdateWeaponWheelEffects( void ) {
 		return;
 	}
 
+	SetPlayerTimeScale( *this, blend );
+
 	if ( blend <= 0.0f ) {
-		common->SetGameTimeScale( 1.0f );
 		gameLocal.SetSpecialEffect( SPECIAL_EFFECT_BLUR, false );
 		return;
 	}
 
-	common->SetGameTimeScale( WeaponWheelLerp( 1.0f, WEAPON_WHEEL_TIMESCALE_SCALE, blend ) );
 
 	if ( cvarSystem->GetCVarBool( "ui_retained" ) ) {
 		gameLocal.SetSpecialEffect( SPECIAL_EFFECT_BLUR, false );
