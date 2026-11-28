@@ -4175,11 +4175,21 @@ static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
-	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 2 ), "saberLock" ) ) {
+	if ( ( args.Argc( ) == 4 || args.Argc( ) == 5 ) && !idStr::Icmp( args.Argv( 2 ), "saberLock" ) ) {
+		jkx::saberMoveName_t cut = jkx::LS_A_T2B;
+		if ( args.Argc( ) == 5 ) {
+			cut = jkx::LS_NONE;
+			for ( int i = jkx::LS_A_TL2BR; i <= jkx::LS_A_T2B; i++ ) {
+				if ( !idStr::Icmp( jkx::saberMoveData[ i ].anim, args.Argv( 4 ) ) ) {
+					cut = static_cast<jkx::saberMoveName_t>( i );
+					break;
+				}
+			}
+		}
 		idEntity  *other   = gameLocal.FindEntity( args.Argv( 3 ) );
 		const bool entered = entity && other && entity->IsType( idActor::Type ) && other->IsType( idActor::Type ) &&
 							 jkxSaberMoveController::BeginPair( *static_cast<idActor *>( entity ),
-																*static_cast<idActor *>( other ), jkx::LS_A_T2B );
+																*static_cast<idActor *>( other ), cut );
 		gameLocal.Printf( "TEST_SABER_LOCK entered=%d\n", int( entered ) );
 		return;
 	}

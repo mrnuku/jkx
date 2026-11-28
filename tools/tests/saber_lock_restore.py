@@ -78,6 +78,7 @@ def main():
     mode.add_argument("--lock-only", choices=("tavion", "reborn", "desann"), help="compare the complete original and restored contest independently of subsequent body contacts")
     parser.add_argument("--rng-offset", type=int, default=0, help="advance the game RNG before the controlled lock")
     parser.add_argument("--expect-finisher", choices=("hand", "disarm"))
+    parser.add_argument("--clockwise-disarm", action="store_true", help="start Luke's diagonal cut and check the losing Reborn's broken-parry recovery")
     parser.add_argument("--hide-limb", action="store_true", help="verify the lethal hand finisher with dismemberment disabled")
     parser.add_argument("--next-enemy", action="store_true", help="give Luke a second opponent immediately after the hand finisher")
     parser.add_argument("--lock-push", action="store_true", help="use two civilian-rank duelists on easy to exercise the late rank-three Push decision")
@@ -86,6 +87,8 @@ def main():
     args = parser.parse_args()
     if args.boss_threshold and (args.lock_only != "reborn" or args.expect_finisher or args.lock_push):
         parser.error("--boss-threshold requires --lock-only reborn without a forced finisher")
+    if args.clockwise_disarm and (args.lock_only != "reborn" or args.expect_finisher != "disarm"):
+        parser.error("--clockwise-disarm requires --lock-only reborn --expect-finisher disarm")
     if args.class_strength and (args.lock_only != "tavion" or args.lock_push or args.expect_finisher):
         parser.error("--class-strength requires --lock-only tavion without a forced outcome")
     if args.hide_limb and args.expect_finisher != "hand":
@@ -145,6 +148,11 @@ def main():
         end = commands.index("echo RESUME_PAIR") + 2
         commands = tuple(line if line == "remove tavion" else line.replace("tavion", args.lock_only)
                          for line in commands[:end]) + ("wait 1000", "echo PAIR_DONE")
+        if args.clockwise_disarm:
+            commands = tuple(line + " BOTH_A1_TL_BR" if line == "testHitMaterials luke saberLock reborn" else line
+                             for line in commands)
+            commands += ("echo RECOIL_CONTROL", "loadGame saber_pair_fixture", "ai_debugActions *",
+                         "testMission call leaveAfterDisarm", "wait 600", "echo END_RECOIL_CONTROL")
         if args.boss_threshold:
             commands = tuple(line + " npc_class tavion" if line.startswith("spawn reborn ") else line
                              for line in commands)
@@ -224,6 +232,14 @@ def main():
         if args.boss_threshold:
             stream.write("void setEligibleHealth() { $reborn.setHealth(50); }\n"
                          "void setProtectedHealth() { $reborn.setHealth(51); }\n")
+        if args.clockwise_disarm:
+            stream.write("""
+void leaveAfterDisarm() {
+    float deadline = sys.getTime() + 10;
+    while (!$reborn.getIntKey("saberReturningUnlit") && sys.getTime() < deadline) { sys.waitFrame(); }
+    if ($reborn.getIntKey("saberReturningUnlit")) { $luke.remove(); }
+}
+""")
         if args.rng_offset:
             stream.write(f"void advanceLockRandom() {{ float i; for (i = 0; i < {args.rng_offset}; i++) "
                          "{ sys.random(1); } }\n")
@@ -303,6 +319,8 @@ void watchFinisher() {
         return
     assert "TEST_SABER_LOCK entered=1" in text
     before, after = re.split(r"(?m)^RESUME_PAIR\s*$", text)
+    if args.clockwise_disarm:
+        after, recovery = re.split(r"(?m)^RECOIL_CONTROL\s*$", after)
     hand_replay = ""
     if args.expect_finisher == "hand" and not args.hide_limb:
         after, hand_replay = re.split(r"(?m)^HAND_CHECKPOINT\s*$", after)
@@ -340,10 +358,10 @@ void watchFinisher() {
     if args.lock_only:
         aligned = re.search(rf"^SABER_LOCK_ALIGN t=\d+ actors=luke,{args.lock_only} ideal=([.\d]+) "
                             r"actual=([.\d]+) pitch=([-.\d]+),([-.\d]+)$", before, re.M)
-        assert aligned, "Missing controlled top lock placement"
+        assert aligned, "Missing controlled lock placement"
         # Retail NPC scale percentages and standing heights on this flat Pit floor.
         scale = {"tavion": 0, "reborn": 0.94, "desann": 1.35}[args.lock_only]
-        expected = 32 + (8 * (3**0.5 * scale - 1) if scale else 0)
+        expected = (48 if args.clockwise_disarm else 32) + (8 * (3**0.5 * scale - 1) if scale else 0)
         pitch = -17.5 if args.lock_only == "desann" else 0
         ideal, actual, first, second = map(float, aligned.groups())
         assert abs(ideal - expected) < 0.002 and abs(actual - ideal) < 0.3, aligned[0]
@@ -456,6 +474,20 @@ void watchFinisher() {
                 for trace in (continued, after):
                     velocities = launch.findall(trace)
                     assert len(velocities) == 1 and list(map(float, velocities[0].split())) == [0, 0, 350], velocities
+                if args.clockwise_disarm:
+                    assert finish.findall(recovery) == events
+                    release = re.compile(rf"^SABER_RELEASE t={tick} actor={loser} .*?clipEnd=(\d+)", re.M)
+                    end_time = int(release.search(continued)[1])
+                    for trace in (continued, after, recovery):
+                        assert int(release.search(trace)[1]) == end_time
+                        denied = re.findall(rf"^DUEL_CATCH_CHECK t=(\d+) actor={loser} .*?fraction=1.0000 broken=1$", trace, re.M)
+                        assert any(int(tick) <= int(sample) < end_time for sample in denied)
+                        catches = re.findall(rf"^DUEL_(?:SABER_CATCH|HILT_RECOVER) t=(\d+) actor={loser}\b", trace, re.M)
+                        assert all(int(sample) >= end_time for sample in catches)
+                    timeout = re.search(rf"^DUEL_HILT_RECOVER t=(\d+) actor={loser} settled=(\d+)$", recovery, re.M)
+                    assert timeout and catches == [timeout[1]], "Expected one automatic recovery without an opponent"
+                    assert 5000 < int(timeout[1]) - int(timeout[2]) <= 5016
+                    print(f"Reborn lost the lock at {tick}, recoil ended at {end_time}, survivor recovered at {timeout[1]} ms.")
             print(events[0])
         print("Every paired frame, input and release matched across restore.")
         return
