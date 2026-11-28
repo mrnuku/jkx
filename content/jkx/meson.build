@@ -73,6 +73,8 @@ runtime_data = [
   ['def', 'jan.def'],
   ['def', 'emplaced.def'],
   ['def', 'blaster.def'],
+  ['def', 'stun_baton.def'],
+  ['effects', 'baton_impact.fx'],
   ['def', 'sentry.def'],
   ['def', 'portable_sentry.def'],
   ['def', 'interrogator_runtime.def'],

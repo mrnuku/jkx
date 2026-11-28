@@ -10831,6 +10831,12 @@ void idPlayer::PerformImpulse( int impulse ) {
 	if ( IsJK2ForceWorld( ) ) {
 		// Retail weapon 1 selects native slot 2. Pressing it again toggles
 		// the currently equipped saber, using the same behavior as Reload.
+		if ( impulse == IMPULSE_2 && !( inventory.weapons & ( 1u << IMPULSE_2 ) ) ) {
+			const int batonSlot = GetWeaponIndex( "weapon_baton" );
+			if ( batonSlot > 0 && ( inventory.weapons & ( 1u << batonSlot ) ) ) {
+				impulse = batonSlot;
+			}
+		}
 		if ( impulse == IMPULSE_2 && currentWeapon == IMPULSE_2 && idealWeapon == currentWeapon && weapon != NULL &&
 			 weapon->ToggleSaber( ) ) {
 			return;
@@ -16557,7 +16563,7 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 	if ( idStr::Icmp( field, "SET_SABER_OFFENSE" ) == 0 &&
 		 ( value >= 0.0f && value <= 3.0f && value == int( value ) ) ) {
 		spawnArgs.SetInt( "saber_offense", int( value ) );
-		if ( value > 0.0f ) {
+		if ( value > 0.0f && ( inventory.weapons & ( 1u << IMPULSE_2 ) ) ) {
 			const int baton = GetWeaponIndex( "weapon_baton" );
 			if ( baton > 0 ) {
 				inventory.weapons &= ~( 1 << baton );

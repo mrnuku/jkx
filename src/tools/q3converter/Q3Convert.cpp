@@ -6560,6 +6560,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				runner.breakableHeavy  = ( int( flags ) & 32 ) != 0;
 				runner.breakableHealth = int( health );
 				runner.breakableThin   = thinBreakable;
+				const entityString_t *material = entities.Find( index, "material" );
+				runner.breakableGrate		   = material != NULL && entities.Equal( *material, "12" );
 			}
 			if ( door ) {
 				runner.doorSpeed  = 400;

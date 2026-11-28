@@ -1,0 +1,11 @@
+entityDef damage_stun_baton {
+	"damage" "22"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef damage_stun_baton_breakable {
+	"inherit" "damage_stun_baton"
+	"damage" "999"
+}

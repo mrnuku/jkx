@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "WeaponBaton.h"
+#include "../ai/AlertEvents.h"
 #include "WeaponFire.h"
 
 
@@ -29,10 +30,17 @@ void jkxWeaponBaton::Restore( idRestoreGame *savefile ) {
 
 void jkxWeaponBaton::Strike( ) {
 	// Both historical JK2 fire modes use the same short, ammo-free strike.
-	const idVec3 start	   = owner->GetEyePosition( );
+	idVec3				start = owner->GetEyePosition( );
+	idMat3				muzzleAxis;
+	const jointHandle_t joint = viewAnimator->GetJointHandle( "tag_flash" );
+	if ( joint != INVALID_JOINT ) {
+		GetGlobalJointTransform( true, joint, start, muzzleAxis );
+	}
 	const idVec3 direction = owner->viewAngles.ToForward( );
 	jkxWeaponFire::StrikeBaton( *owner, start, direction );
-	gameLocal.AlertAI( owner );
+	owner->WeaponFireFeedback( &spawnArgs );
+	jk2::AddAlertEvent( *owner, start, 256.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SOUND );
+	jk2::AddAlertEvent( *owner, start, 512.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SIGHT, false, 20.0f );
 	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_STUN_BATON, false ).cadence;
 	weaponPresentation.Fired( *owner, spawnArgs, false, start, owner->viewAngles.ToMat3( ),
 							  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
@@ -43,6 +51,8 @@ void jkxWeaponBaton::Strike( ) {
 stateResult_t jkxWeaponBaton::State_Raise( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_RISING );
+		viewModel->StartSoundShader( declManager->FindSound( "sound/jk2/baton_idle.wav" ), SND_CHANNEL_BODY3,
+									 SSF_LOOPING, false, NULL );
 		PlayAnim( ANIMCHANNEL_ALL, "raise", parms.blendFrames );
 		return SRESULT_STAGE( 1 );
 	}
@@ -61,6 +71,7 @@ stateResult_t jkxWeaponBaton::State_Lower( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		shotAnimating = false;
 		SetStatus( WP_LOWERING );
+		StopSound( SND_CHANNEL_BODY3, false );
 		PlayAnim( ANIMCHANNEL_ALL, "putaway", parms.blendFrames );
 		return SRESULT_STAGE( 1 );
 	}

@@ -213,17 +213,35 @@ void jkxWeaponFire::PrepareHitscan( idDict &attack, jk2::weapon_t weapon, bool a
 }
 
 bool jkxWeaponFire::StrikeBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction ) {
+	// Outcast WP_TraceSetStart and WP_FireStunBaton use the same five-unit hull.
+	const idBounds hull	  = idBounds( vec3_origin ).Expand( 5.0f );
+	idVec3		   center = owner.GetPhysics( )->GetOrigin( );
+	center.z			  = origin.z;
+	trace_t clearance;
+	gameLocal.TraceBounds( &owner, clearance, center, origin, hull, MASK_SOLID | CONTENTS_PROJECTILECLIP, &owner );
+	const idVec3 start = clearance.fraction > 0.0f && clearance.fraction < 1.0f ? clearance.endpos : origin;
 	trace_t trace;
-	gameLocal.TracePoint( &owner, trace, origin, origin + 64.0f * direction, MASK_SHOT_BOUNDINGBOX, &owner );
+	gameLocal.TraceBounds( &owner, trace, start, start + 25.0f * direction, hull,
+						   CONTENTS_SOLID | CONTENTS_BODY | CONTENTS_PROJECTILECLIP, &owner );
 	idEntity *victim = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 	if ( victim == NULL || !victim->fl.takedamage ) {
 		return false;
 	}
-	victim->Damage( &owner, &owner, direction, "damage_baton", 1.0f, INVALID_JOINT );
+	if ( !victim->IsType( idActor::Type ) ) {
+		if ( !victim->spawnArgs.GetBool( "breakable_glass" ) && !victim->spawnArgs.GetBool( "breakable_grate" ) ) {
+			return false;
+		}
+		victim->Damage( &owner, &owner, direction, "damage_stun_baton_breakable", 1.0f, INVALID_JOINT );
+		return true;
+	}
+	victim->spawnArgs.SetInt( "shockedUntil", gameLocal.time + 1500 );
+	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/baton_impact", false ), trace.endpos,
+						  trace.c.normal.ToMat3( ) );
+	victim->Damage( &owner, &owner, direction, "damage_stun_baton", 1.0f, INVALID_JOINT );
 	const idDict *definition = Definition( jk2::weapon_t::WP_STUN_BATON );
 	if ( definition != NULL && definition->GetString( "snd_hit" )[ 0 ] != '\0' ) {
-		owner.StartSoundShader( declManager->FindSound( definition->GetString( "snd_hit" ), false ), SND_CHANNEL_ITEM,
-								0, false, NULL );
+		victim->StartSoundShader( declManager->FindSound( definition->GetString( "snd_hit" ), false ), SND_CHANNEL_ITEM,
+								  0, false, NULL );
 	}
 	return true;
 }

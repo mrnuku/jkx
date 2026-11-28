@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "jkx/ai/ActorShock.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/SaberMoveController.h"
 
@@ -1580,6 +1581,7 @@ idActor::Present
 =====================
 */
 void idActor::Present( void ) {
+	jk2::PresentActorShock( *this );
 	idAFEntity_Gibbable::Present();
 
 	FlashlightUpdate();
