@@ -71,6 +71,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pose-break", action="store_true", help="interrupt a paired torso pose and check both fighters")
     mode.add_argument("--team-entry", action="store_true", help="check lock eligibility against a hostile teammate and an opposing Jedi")
     mode.add_argument("--backstab-entry", action="store_true", help="check lock entry against the actual torso backstab on either participant")
     mode.add_argument("--sweep-only", action="store_true", help="run the posed contact and world-clipping probes independently in Pit")
@@ -106,6 +107,8 @@ def main():
         label = "pit-saber-lock-backstab"
     if args.team_entry:
         label = "pit-saber-lock-team"
+    if args.pose_break:
+        label = "pit-saber-lock-interrupt"
     cfg = profile / f"jkx/configs/{label}.cfg"
     commands = (
         "devmap jk2/pit", "notarget", "noclip", "setviewpos 806 -1370 4 0 90 0",
@@ -189,6 +192,10 @@ def main():
                              f'spawn {name} name opponent origin "800 -1168 -31.75" angle 270 locked_enemy 1',
                              "wait 6", "testMission call targetPlayer", "wait 1",
                              "testHitMaterials player1 saberLock opponent", "remove opponent", "wait 5"])
+    if args.pose_break:
+        commands = list(commands[:commands.index("echo SAVE_PAIR")]) + ["saveGame saber_pose_fixture"]
+        for case in ("Neither", "Luke", "Tavion", "Both"):
+            commands.extend(["loadGame saber_pose_fixture", "wait 2", f"testMission call replacePose{case}", "wait 8"])
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -198,6 +205,15 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
+        if args.pose_break:
+            for case, hurt in (("Neither", ()), ("Luke", ("luke",)), ("Tavion", ("tavion",)), ("Both", ("luke", "tavion"))):
+                stream.write(f"void replacePose{case}() {{\n")
+                for actor in hurt:
+                    ignore = "tavion" if actor == "luke" else "luke"
+                    stream.write(f"sys.radiusDamage(${actor}.getOrigin() + '0 0 25', $world, $world, ${ignore}, \"damage_saber_1\", 5);\n")
+                if not hurt:
+                    stream.write('$luke.playAnim(1, "BOTH_STAND2");\n')
+                stream.write("}\n")
         if args.team_entry:
             stream.write("void positionPlayer() { $player1.setOrigin('800 -1220 -31.75'); $player1.setViewAngles('0 90 0'); }\n"
                          "void targetPlayer() { $opponent.setEnemy($player1); "
@@ -240,7 +256,7 @@ void watchFinisher() {
 }
 """)
     try:
-        with nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry or args.team_entry else schedule_contact(cfg, log):
+        with nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry or args.team_entry or args.pose_break else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
@@ -250,6 +266,17 @@ void watchFinisher() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
+    if args.pose_break:
+        assert "TEST_SABER_LOCK entered=1" in text
+        for case, result, winner in (("Neither", 2, "none"), ("Luke", 0, "tavion"), ("Tavion", 0, "luke"), ("Both", 1, "none")):
+            section = text.split("testMission: call=replacePose" + case, 1)[1].split("testMission: call=replacePose", 1)[0]
+            hurt = re.findall(r"^JEDI_PAIN_BIND .*?actor=(\w+).*?clip=BOTH_PAIN\d+", section, re.M)
+            expected = {"Neither": [], "Luke": ["luke"], "Tavion": ["tavion"], "Both": ["luke", "tavion"]}
+            assert sorted(hurt) == expected[case], (case, hurt)
+            matches = re.findall(r"^SABER_UNLOCK .*?result=(\d+) .*?winner=(\w+) strength=(\d+)$", section, re.M)
+            assert matches == [(str(result), winner, "0")], (case, matches)
+            print(f"Pose replaced, pain on {case}: result={result} winner={winner}")
+        return
     if args.team_entry:
         entries = re.findall(r"^TEST_SABER_LOCK entered=(\d)", text, re.M)
         assert text.count("LOCK_TARGET_PLAYER 1") == 2, entries
