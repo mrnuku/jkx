@@ -385,10 +385,12 @@ void jkxWeaponSaber::CleanupWeapon( ) {
 
 void jkxWeaponSaber::Think( ) {
 	handMountReady = UpdateHandMount( );
-	if ( owner &&
-		 ( owner->spawnArgs.GetInt( "parryFallPose" ) ||
-		   saberMoves.HoldPair( *owner, owner->health <= 0 || gameLocal.inCinematic ||
-											!owner->spawnArgs.GetBool( "saber_active", "1" ) || wsfl.lowerWeapon ) ) ) {
+	// A disarm extinguishes the loose blade while the loser's release animation still owns both channels.
+	const bool inactiveHeldBlade =
+		owner && !owner->spawnArgs.GetBool( "saber_active", "1" ) && ( flight == FLIGHT_HELD || saberMoves.Paired( ) );
+	if ( owner && ( owner->spawnArgs.GetInt( "parryFallPose" ) ||
+					saberMoves.HoldPair( *owner, owner->health <= 0 || gameLocal.inCinematic || inactiveHeldBlade ||
+													 wsfl.lowerWeapon ) ) ) {
 		if ( flight == FLIGHT_HELD ) {
 			PresentBlade( );
 		} else if ( spawnArgs.GetInt( "throw_started" ) < gameLocal.time ) {
