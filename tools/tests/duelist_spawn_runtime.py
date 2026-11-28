@@ -2262,6 +2262,8 @@ void killShadow() {
         return
     if args.player_lock_pressure:
         assert "TEST_SABER_LOCK entered=1" in log
+        before_alignment = log.split("SABER_LOCK_ALIGN", 1)[0]
+        assert "FOLLOW_EYES actor=player1 animated=1" in before_alignment
         entry = log.split("PRESSURE_ENTRY_HELD ", 1)[1].split("PRESSURE_0 ", 1)[0]
         entry_frames = re.findall(r"^SABER_LOCK_TICK .*actor=player1 .*?frame=(\d+)", entry, re.M)
         assert len(entry_frames) >= 20 and len(set(entry_frames)) == 1, entry_frames
