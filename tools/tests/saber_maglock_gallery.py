@@ -204,6 +204,21 @@ def extract(files, game):
     return locks
 
 
+def check_standing_cuts(trace, pitches):
+    for pitch in pitches:
+        trial = re.search(rf"^NEUTRAL_PITCH_ *{pitch} *\n(.*?)^END_NEUTRAL_PITCH ", trace, re.M | re.S)
+        if not trial:
+            raise RuntimeError(f"No completed standing attack trial at pitch {pitch}")
+        block = trial[1]
+        overhead = abs(pitch) > 30
+        expected = (("BOTH_S3_S1_T_", "BOTH_A3_T__B_", "BOTH_R3_B__S1") if overhead else
+                    ("BOTH_S3_S1__R", "BOTH_A3__R__L", "BOTH_R3__L_S1"))
+        poses = re.findall(r"SABER_BIND actor=player1 move=\d+ clip=(\S+) both=(\d)", block)
+        if "enemy=none" not in block or poses != [(clip, "1") for clip in expected]:
+            raise RuntimeError(f"Wrong no-target standing swing at pitch {pitch}: {poses}")
+        print(f"Standing pitch {pitch:+}: {expected[1]} with full-body start and recovery")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base", type=Path)
@@ -258,8 +273,15 @@ def main():
     cfg = scratch / "configs/maglock_gallery.cfg"
     strike = "openq4_testInput 2200 attack" if args.stationary_cut else "openq4_testInput 2200 attack forward 127"
     commands = ["devmap jk2/maglock_gallery", "wait 90", *("testMission " + lock for lock, _, _ in locks),
-                "give all", "testWeaponScope weapon_saber", "wait 30",
+                "give all", "testWeaponScope weapon_saber", "saberStyle 3", "g_saberAutoAim 1", "wait 30",
                 "screenshot screenshots/maglock_gallery.png", "wait 5"]
+    # Outcast's neutral cut switches at abs(view pitch) > 30 when there is no enemy.
+    # Stay in the aisle so a lock hit cannot interrupt the selection control.
+    pitches = (-31, -29, 29, 31)
+    for pitch in pitches:
+        commands.extend([f"setviewpos 0 -438 72 {pitch} 90 0", "waitMsec 800",
+                         f"echo NEUTRAL_PITCH_{pitch}", "openq4_testInput 160 attack",
+                         "waitMsec 2800", "echo END_NEUTRAL_PITCH"])
     for index, (lock, height, approach_x) in enumerate(locks):
         side = 1 if index % 2 == 0 else -1
         bay = -330 + 220 * (index // 2)
@@ -273,6 +295,7 @@ def main():
     run("play", ["+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                  "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name])
     trace = (scratch / "logs/maglock_gallery-play.log").read_text(errors="replace")
+    check_standing_cuts(trace, pitches)
     for lock, _, _ in locks:
         if not re.search(rf"testMission: name={lock} health=10 hidden=0 contents=[1-9]", trace):
             raise RuntimeError("Unlinked maglock: " + lock)

@@ -3710,3 +3710,7 @@ Outcast evaluates a disarmed saber's TR_GRAVITY trajectory with world gravity in
 ### Maglock gallery strike selection
 
 A visible run in the staged gallery struck, removed and crossed all eight retail maglocks using forward plus attack. The trace shows the strong overhead start (BOTH_S3_S1_T_) and cut (BOTH_A3_T__B_). All eight endpoints were beyond the outer doorframe at ±160 units. The standing control selected BOTH_A3__R__L and opened three of eight from the original poses. Passing the moving test establishes that these eight doors can be unlocked by player saber contact. It does not establish standing-swing aim parity. Use --stationary-cut to reproduce that control, including its failed bays.
+
+### Stationary saber selection without an enemy
+
+Outcast PM_SaberAttackForMovement uses an overhead cut when absolute view pitch exceeds 30 degrees and auto-aim has no enemy. Below that threshold PM_WeaponLightsaber falls back to the Ready row's LS_S_R2L successor. In the gallery, four grounded strong-style inputs with auto-aim enabled selected right-to-left at ±29 degrees and overhead at ±31. The trace records both channels for the start, cut and recovery. All eight original gallery approach pitches are within ±29.75 degrees, so the right-to-left choice in the stationary control agrees with retail. The retail blade trajectory against those five missed locks has not been measured.
