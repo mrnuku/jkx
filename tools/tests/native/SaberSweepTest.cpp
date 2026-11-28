@@ -1,6 +1,8 @@
 #include "../../../src/game/jkx/weapon/SaberMoveData.h"
 #include "../../../src/game/jkx/weapon/SaberLock.h"
 
+#include "../../../src/idlib/math/RandomInteger.h"
+
 #include <cstring>
 
 struct vector_t {
@@ -316,6 +318,22 @@ int main( ) {
 		}
 	}
 	calls					= 0;
+	// irand advances at zero width; inverted widths can return a negative nonzero value.
+	unsigned int seed = 0x89abcdefu;
+	if ( jkx::GuardSkillDraw( RavenRandomInteger( seed, 32768 ), 0 ) != 0 || seed != 0x6fa3b0f6u ||
+		 jkx::GuardSkillDraw( RavenRandomInteger( seed, 32768 ), -1 ) != -1 ||
+		 jkx::GuardSkillDraw( RavenRandomInteger( seed, 32768 ), -2 ) != -1 || jkx::GuardSkillDraw( 0, -2 ) != 0 ||
+		 jkx::GuardSkillDraw( 32767, -2 ) != -2 || jkx::GuardSkillDraw( 32767, 4 ) != 3 ) {
+		return 52;
+	}
+	seed = 0u;
+	if ( jkx::WeakGuardBreak( 0, 1, 3, 1, follow,
+							  [ &seed ]( int bound ) {
+								  return jkx::GuardSkillDraw( RavenRandomInteger( seed, 32768 ), bound );
+							  } ) ||
+		 follow || seed != 2531011u ) {
+		return 53;
+	}
 	const float deflected[] = { -0.25f, 0.25f };
 	for ( float angleDot : deflected ) {
 		if ( jkx::WeakGuardBreak( angleDot, 2, 1, 3, follow,

@@ -203,6 +203,12 @@ inline saberMoveName_t DeflectionMove( float right, float up ) {
 	return right > 0.0f ? LS_D1_TR : ( right < 0.0f ? LS_D1_TL : LS_D1_T_ );
 }
 
+// irand uses a signed multiply and arithmetic shift, even for inverted skill ranges.
+inline int GuardSkillDraw( int sample, int bound ) {
+	const long long product = static_cast<long long>( sample ) * bound;
+	return product < 0 ? -static_cast<int>( ( -product + 32767 ) / 32768 ) : static_cast<int>( product / 32768 );
+}
+
 // WP_SaberDamageTrace resolves a weak attack against active defense in two draws.
 // A broken guard can still stop the attacker's blade.
 template<class Draw>
@@ -214,11 +220,11 @@ inline bool WeakGuardBreak( float dot, int power, int defense, int offense, bool
 	// Retail consumes the draw even for a nonpositive upper bound. Such a
 	// draw cannot pass the strict positive test.
 	const int margin = power - defense;
-	if ( draw( margin > 0 ? margin + 1 : 1 ) == 0 ) {
+	if ( draw( margin + 1 ) <= 0 ) {
 		return false;
 	}
 	const int count = offense - defense + 1;
-	follow			= draw( count > 0 ? count : 1 ) != 0;
+	follow			= draw( count ) != 0;
 	return true;
 }
 
