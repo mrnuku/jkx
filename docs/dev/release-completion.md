@@ -12835,3 +12835,5 @@ A Jedi who catches a saber-wielding player with a strong Force Push can now knoc
 Converted Outcast saber-only breakables now ignore blaster damage and can be destroyed with a saber.
 Throwing your saber now pauses Force recovery while you control it in flight. Recovery can resume after you catch it or while the dropped hilt is loose.
 Outcast player Force energy now replenishes at its original recovery cadence after a saber catch.
+
+In JKX, converted Outcast scripts can hold the player's current weapon through a scene. A scripted weapon lock also prevents throwing the saber or losing it to a duel finisher.

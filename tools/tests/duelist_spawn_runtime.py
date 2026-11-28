@@ -55,6 +55,11 @@ def schedule_loose_hilt(game, label):
                 commands += ["testMission call advanceDisarmRandom1"] * int(offset)
                 commands += ["testMission call reportDisarmOptics", f"wait {wait}",
                              "testMission call reportDisarmOptics", "wait 2", "echo END_GOGGLES_DISARM"]
+                commands += ["loadGame player_disarm_contest", f"echo WEAPON_LOCK_DISARM_{hit[1]}",
+                             "testMission call lockPlayerWeapons"]
+                commands += ["testMission call advanceDisarmRandom1"] * int(offset)
+                commands += ["testMission call reportDisarmOptics", f"wait {wait}",
+                             "testMission call reportDisarmOptics", "wait 2", "echo END_WEAPON_LOCK_DISARM"]
                 temp = cfg.with_suffix(".next")
                 temp.write_text("\n".join(commands) + "\n", encoding="ascii")
                 temp.replace(cfg)
@@ -1249,6 +1254,7 @@ void armLockTarget() {
     $lock_target.setAngles('0 180 0');
 }
 void advanceDisarmRandom1() { sys.random(1); }
+void lockPlayerWeapons() { $player1.setKey("lock_player_weapons", "1"); }
 void separateDroppedHilt() {
     while (!$player1.getIntKey("saber_inflight")) { sys.waitFrame(); }
     vector dropSite = $player1.getOrigin();
@@ -2323,6 +2329,10 @@ void killShadow() {
         energy = re.findall(r"^DISARM_OPTICS goggles=1 flight=0 active=1 force=(\d+)$", replay[2], re.M)
         assert len(energy) == 2 and energy[0] == energy[1], energy
         print(f"At {replay[1]} ms goggles prevented the same lock disarm and preserved {energy[0]} Force")
+        weapon_lock = log.split(f"WEAPON_LOCK_DISARM_{replay[1]} ", 1)[1].split("END_WEAPON_LOCK_DISARM", 1)[0]
+        assert re.findall(r"^SABER_LOCK_FINISH t=(\d+) victor=lock_target loser=player1 outcome=disarm applied=0 hp=20 ", weapon_lock, re.M) == [replay[1]]
+        assert re.findall(r"^DISARM_OPTICS goggles=0 flight=0 active=1 force=(\d+)$", weapon_lock, re.M) == energy
+        print(f"At {replay[1]} ms the scripted weapon lock also prevented disarm with goggles off")
         contests = log.split("PLAYER_DISARM_TRIAL_END")
         if not any("outcome=disarm applied=1 hp=20" in part and "JKX_PLAYER_SABER_CATCH" in part for part in contests):
             raise RuntimeError("No catch in an immediate pickup trial")

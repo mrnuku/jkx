@@ -5440,16 +5440,38 @@ static void TestIcarusActorFlush( ) {
 
 static void TestIcarusActorFlags( ) {
 	unsigned char bytes[ 2048 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
-	const char	 *fields[]		= { "SET_LEADER",		 "SET_LEADER",		  "SET_IGNOREENEMIES", "SET_IGNOREENEMIES",
-									"SET_CROUCHED",		 "SET_CROUCHED",	  "SET_FIRE_WEAPON",   "SET_FIRE_WEAPON",
-									"SET_FACE_MOVEDIR",	 "SET_DONT_FLEE",	  "SET_IGNOREPAIN",	   "SET_INVINCIBLE",
-									"SET_PLAYER_USABLE", "SET_PLAYER_USABLE", "SET_DONT_FLEE",	   "SET_LOCKED_ENEMY",
-									"SET_NOTARGET",		 "SET_PLAYER_LOCKED", "SET_PLAYER_LOCKED", "SET_NO_MINDTRICK",
-									"SET_NO_MINDTRICK",	 "SET_NO_FORCE",	  "SET_NO_FORCE",	   "SET_NO_GROUPS",
-									"SET_NO_GROUPS",	 "SET_FORCED_MARCH",  "SET_FORCED_MARCH" };
-	const char	 *values[]		= { "NULL",	 "none", "true",  "false", "true",	"false",   "true",	"false", "true",
-									"true",	 "true", "false", "true",  "false", "DEFAULT", "true",	"true",	 "true",
-									"false", "true", "false", "true",  "false", "true",	   "false", "true",	 "false" };
+	const char	 *fields[]		= { "SET_LEADER",
+									"SET_LEADER",
+									"SET_IGNOREENEMIES",
+									"SET_IGNOREENEMIES",
+									"SET_CROUCHED",
+									"SET_CROUCHED",
+									"SET_FIRE_WEAPON",
+									"SET_FIRE_WEAPON",
+									"SET_FACE_MOVEDIR",
+									"SET_DONT_FLEE",
+									"SET_IGNOREPAIN",
+									"SET_INVINCIBLE",
+									"SET_PLAYER_USABLE",
+									"SET_PLAYER_USABLE",
+									"SET_DONT_FLEE",
+									"SET_LOCKED_ENEMY",
+									"SET_NOTARGET",
+									"SET_PLAYER_LOCKED",
+									"SET_PLAYER_LOCKED",
+									"SET_NO_MINDTRICK",
+									"SET_NO_MINDTRICK",
+									"SET_NO_FORCE",
+									"SET_NO_FORCE",
+									"SET_NO_GROUPS",
+									"SET_NO_GROUPS",
+									"SET_FORCED_MARCH",
+									"SET_FORCED_MARCH",
+									"SET_LOCK_PLAYER_WEAPONS",
+									"SET_LOCK_PLAYER_WEAPONS" };
+	const char *values[] = { "NULL",  "none",  "true",	"false", "true",	"false", "true",  "false", "true",	"true",
+							 "true",  "false", "true",	"false", "DEFAULT", "true",	 "true",  "true",  "false", "true",
+							 "false", "true",  "false", "true",	 "false",	"true",	 "false", "true",  "false" };
 	const int	  fieldCount	= sizeof( fields ) / sizeof( fields[ 0 ] );
 	static_assert( sizeof( fields ) == sizeof( values ), "Actor flags require matching values" );
 	int			  offset			= 8;
@@ -5499,6 +5521,9 @@ static void TestIcarusActorFlags( ) {
 	Check( strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 0 )" ) != NULL,
 		   "ICARUS player lock did not retain both authored values" );
+	Check( strstr( script, "$player1.setKey( \"lock_player_weapons\", \"1\" )" ) != NULL &&
+			   strstr( script, "$player1.setKey( \"lock_player_weapons\", \"0\" )" ) != NULL,
+		   "ICARUS weapon lock must affect the player regardless of script owner" );
 	const char *leader = strstr( script, "owner.jkxSetActor( \"SET_LEADER\", 0 )" );
 	Check( leader != NULL && strstr( leader + 1, "owner.jkxSetActor( \"SET_LEADER\", 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_IGNOREENEMIES\", 1 )" ) != NULL &&

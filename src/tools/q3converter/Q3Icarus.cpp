@@ -1064,6 +1064,14 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( text == NULL ) {
 			return false;
 		}
+		if ( AsciiEqual( field, "set_lock_player_weapons" ) ) {
+			if ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) {
+				return false;
+			}
+			idStr::snPrintf( line, sizeof( line ), "\t$player1.setKey( \"lock_player_weapons\", \"%d\" );\n",
+							 AsciiEqual( text, "true" ) ? 1 : 0 );
+			return true;
+		}
 		if ( AsciiEqual( field, "set_enemy" ) ) {
 			if ( !ScriptText( text ) || text[ 0 ] == '\0' ) {
 				return false;
