@@ -10,7 +10,7 @@ does not restore the withdrawn release. See
 
 ## JKX saber combat
 
-An immersed player saber now ignores attack and throw input. Attempting a throw underwater preserves Force energy.
+An immersed player saber now ignores attack and throw input. Attempting a throw underwater preserves Force energy. An enemy saber cut can also knock the saber from a player with low saber defense when it breaks their guard.
 
 ## JKX character movement
 
