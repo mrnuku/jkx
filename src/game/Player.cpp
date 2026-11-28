@@ -12471,7 +12471,7 @@ void idPlayer::Think( void ) {
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
 	if ( IsJK2ForceWorld( ) ) {
-		jkxWeaponSaber::ReadBlockInput( *this );
+		jkxWeaponSaber::FilterSaberInput( *this );
 	}
 
 	UpdateObjectiveNotice( *this );

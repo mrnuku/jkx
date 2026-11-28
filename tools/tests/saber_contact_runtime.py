@@ -80,6 +80,20 @@ void wetHilt() {
     sys.println("SABER_IN_WATER " + $player1.getIntKey("saber_active"));
     pool.remove();
 }
+void wetInputSetup() {
+    throwSetup();
+    $player1.setKey("saber_throw", "1");
+    $player1.setKey("saber_active", "1");
+}
+void floodPlayerHilt() {
+    sys.setSpawnArg("name", "hilt_pool");
+    sys.setSpawnArg("mins", "-64 -64 -64");
+    sys.setSpawnArg("maxs", "64 64 64");
+    sys.setSpawnArg("solid", "1");
+    sys.setSpawnArg("origin", $player1.getVectorKey("saber_base"));
+    entity pool = sys.spawn("func_static");
+    pool.setContents(4);
+}
 void smokeNPCSetup() {
     $player1.setOrigin( '800 -1220 -31.75' );
     $player1.setViewAngles( '0 90 0' );
@@ -436,6 +450,7 @@ def main() -> None:
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
     parser.add_argument("--holstered-hilt", action="store_true", help="check timed return, manual reselect and touch with the Bryar equipped")
+    parser.add_argument("--wet-input", action="store_true", help="press primary and throw with the held Pit hilt submerged, then drain it")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -460,7 +475,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not args.holstered_hilt:
+    if not (args.holstered_hilt or args.wet_input):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -509,6 +524,15 @@ def main() -> None:
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 60", "remove tavion", "give all",
                     "testWeaponScope weapon_saber", "set d_saberBattleLog 1", "wait 80",
                     "saveGame player_throw_deflect", *holstered_commands(), "echo SABER_SMOKE_DONE"]
+    if args.wet_input:
+        label = "pit-wet-hilt-input"
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 60", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "testMission call wetInputSetup", "wait 90",
+                    "set d_saberBattleLog 1", "testMission call reportHolsteredHilt", "wait 3", "testMission call floodPlayerHilt",
+                    "wait 25", "echo WET_INPUT", "openq4_testInput 160 attack", "wait 30",
+                    "openq4_testInput 160 zoom", "wait 30", "testMission call reportHolsteredHilt", "wait 3",
+                    "echo DRY_INPUT", "remove hilt_pool", "wait 10", "openq4_testInput 160 zoom", "wait 5",
+                    "testMission call reportHolsteredHilt", "wait 8", "echo SABER_SMOKE_DONE"]
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -526,12 +550,19 @@ def main() -> None:
         override.write_text(SCRIPT + ranks + boss_script, encoding="ascii")
         text = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                           profile, root / ".tmp/jkx/runtime-cache", label,
-                          arguments + ["+exec", f"configs/{label}.cfg"], 180, visible=args.holstered_hilt)
+                          arguments + ["+exec", f"configs/{label}.cfg"], 180, visible=args.holstered_hilt or args.wet_input)
     finally:
         override.unlink(missing_ok=True)
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.wet_input:
+        wet, marker, dry = text.partition("WET_INPUT")[2].partition("DRY_INPUT")
+        assert marker and "weapon=weapon_saber loose=0 active=1" in text.partition("WET_INPUT")[0]
+        assert "weapon=weapon_saber loose=0 active=0" in wet and "JKX_PLAYER_SABER_THROW" not in wet
+        assert "JKX_SABER_MOVE" not in wet
+        assert "energy=20 remaining=0" in dry and "JKX_PLAYER_SABER_THROW rank=1" in dry and "weapon=weapon_saber loose=1 active=1" in dry
+        return
     if args.holstered_hilt:
         check_holstered_recovery(text)
         return
