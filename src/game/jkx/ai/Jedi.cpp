@@ -656,51 +656,17 @@ bool jkxJedi::CheckPainActions( ) {
 	return false;
 }
 
-// PM_CrouchAnim and PM_InCartwheel select only the legs in NPC_ChoosePainAnimation.
-static bool CrouchPose( const char *clip ) {
-	static const char *const poses[] = { "BOTH_SIT1",
-										 "BOTH_SIT2",
-										 "BOTH_SIT3",
-										 "BOTH_SIT2TO3",
-										 "BOTH_SIT3TO1",
-										 "BOTH_SIT3TO2",
-										 "BOTH_SIT4TO5",
-										 "BOTH_SIT4TO6",
-										 "BOTH_SIT5TO4",
-										 "BOTH_SIT5TO6",
-										 "BOTH_SIT6TO4",
-										 "BOTH_SIT6TO5",
-										 "BOTH_SIT7",
-										 "BOTH_CROUCH1",
-										 "BOTH_CROUCH1IDLE",
-										 "BOTH_CROUCH1WALK",
-										 "BOTH_CROUCH1WALKBACK",
-										 "BOTH_CROUCH2IDLE",
-										 "BOTH_CROUCH2TOSTAND1",
-										 "BOTH_CROUCH3",
-										 "BOTH_KNEES1",
-										 "LEGS_CRLEAN_LEFT1",
-										 "LEGS_CRLEAN_RIGHT1",
-										 "BOTH_CROUCHATTACKBACK1" };
-	for ( const char *name : poses ) {
-		if ( !idStr::Icmp( name, clip ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
 static bool PainOnLegsOnly( const char *clip ) {
-	return CrouchPose( clip ) || !idStr::Icmp( clip, "BOTH_ARIAL_LEFT" ) || !idStr::Icmp( clip, "BOTH_ARIAL_RIGHT" ) ||
-		   !idStr::Icmp( clip, "BOTH_ARIAL_F1" ) || !idStr::Icmp( clip, "BOTH_CARTWHEEL_LEFT" ) ||
-		   !idStr::Icmp( clip, "BOTH_CARTWHEEL_RIGHT" );
+	return jk2::CrouchPose( clip ) || !idStr::Icmp( clip, "BOTH_ARIAL_LEFT" ) ||
+		   !idStr::Icmp( clip, "BOTH_ARIAL_RIGHT" ) || !idStr::Icmp( clip, "BOTH_ARIAL_F1" ) ||
+		   !idStr::Icmp( clip, "BOTH_CARTWHEEL_LEFT" ) || !idStr::Icmp( clip, "BOTH_CARTWHEEL_RIGHT" );
 }
 
 bool jkxJedi::PlayParryKnockdown( ) {
 	if ( aifl.scripted || health <= 0 ) {
 		return false;
 	}
-	const int fall = CrouchPose( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ? 4 : 1;
+	const int fall = jk2::CrouchPose( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ? 4 : 1;
 	if ( !StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
 		return false;
 	}
@@ -3750,7 +3716,7 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 			return true;
 		}
 		const float yawDelta = viewAxis[ 0 ].ToYaw( ) - caster.viewAxis[ 0 ].ToYaw( );
-		int fall = CrouchPose( pose.AnimFullName( ) ) ? 4 : ( idMath::Cos( DEG2RAD( yawDelta ) ) > 0.2f ? 3 : 1 );
+		int fall = jk2::CrouchPose( pose.AnimFullName( ) ) ? 4 : ( idMath::Cos( DEG2RAD( yawDelta ) ) > 0.2f ? 3 : 1 );
 		if ( fall == 1 && !idStr::Icmp( caster.GetEntityDefName( ), "desann" ) &&
 			 idStr::Icmp( GetEntityDefName( ), "luke" ) ) {
 			fall = 2;
@@ -3775,8 +3741,8 @@ bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) 
 		( physicsObj.GetLinearVelocity( ).LengthSqr( ) > 10000.0f || spawnArgs.GetInt( "force_push_level" ) >= 3 ||
 		  spawnArgs.GetInt( "force_pull_level" ) >= 3 );
 	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const bool		   both = !running && GetPhysics( )->HasGroundContacts( ) && !CrouchPose( legs.AnimFullName( ) ) &&
-							  !jk2::InKnockdown( legs, now ) && ResistPoseUsesBothChannels( *this );
+	const bool both = !running && GetPhysics( )->HasGroundContacts( ) && !jk2::CrouchPose( legs.AnimFullName( ) ) &&
+					  !jk2::InKnockdown( legs, now ) && ResistPoseUsesBothChannels( *this );
 	if ( noPenalty ) {
 		const int clip = GetAnim( ANIMCHANNEL_TORSO, "BOTH_RESISTPUSH" );
 		if ( !clip ) {
@@ -5777,15 +5743,10 @@ void jkxJedi::ThinkNPC( ) {
 			return;
 		}
 		if ( tactic == KNOCKDOWN ) {
-			const int	fall  = spawnArgs.GetInt( "knockdownAnim" );
-			const char *clip  = va( "BOTH_GETUP%d", fall );
-			const bool	front = fall == 3;
-			if ( move.fl.crouching ) {
-				clip = front ? "BOTH_GETUP_CROUCH_F1" : "BOTH_GETUP_CROUCH_B1";
-			} else if ( spawnArgs.GetInt( "force_jump_level", "3" ) > 0 ) {
-				clip = va( "BOTH_FORCE_GETUP_%c%d", front ? 'F' : 'B', 1 + JediRandomInt( front ? 2 : 6 ) );
-			}
-			if ( StartPhase( GETTING_UP, clip ) ) {
+			const int	fall = spawnArgs.GetInt( "knockdownAnim" );
+			const char *clip = jkx::KnockdownRecovery( fall, move.fl.crouching, true, false, false,
+													   spawnArgs.GetInt( "force_jump_level", "3" ), JediRandomInt );
+			if ( clip && StartPhase( GETTING_UP, clip ) ) {
 				UpdateBlade( );
 				return;
 			}

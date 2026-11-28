@@ -34,6 +34,7 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 #include "NoGameTypeInfo.h"
 #include "../jkx/weapon/SaberModelTrace.h"
 #include "../jkx/weapon/SaberMoveController.h"
+#include "../jkx/weapon/WeaponSaber.h"
 #include "../jkx/ai/PortableSentry.h"
 
 
@@ -4156,6 +4157,14 @@ static void Cmd_TestWeaponScope_f( const idCmdArgs &args ) {
 static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 	if ( !gameLocal.CheatsOk() || args.Argc() < 2 ) return;
 	idEntity *entity = gameLocal.FindEntity( args.Argv( 1 ) );
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 2 ), "saberParryFall" ) ) {
+		idPlayer  *player  = gameLocal.GetLocalPlayer( );
+		const bool started = player && player == entity && player->weapon &&
+							 player->weapon->IsType( jkxWeaponSaber::Type ) &&
+							 static_cast<jkxWeaponSaber *>( player->weapon )->PlayParryKnockdown( );
+		gameLocal.Printf( "TEST_SABER_PARRY_FALL started=%d\n", int( started ) );
+		return;
+	}
 	if ( args.Argc( ) == 5 && !idStr::Icmp( args.Argv( 2 ), "saberPass" ) ) {
 		idEntity *a = gameLocal.FindEntity( args.Argv( 3 ) );
 		idEntity *b = gameLocal.FindEntity( args.Argv( 4 ) );

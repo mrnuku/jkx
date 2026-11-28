@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../ai/AlertEvents.h"
 #include "../ai/Jedi.h"
+#include "../OutcastRandom.h"
 #include "../../Weapon.h"
 #include "SaberOffense.h"
 #include "JK2CombatPolicy.h"
@@ -15,7 +16,79 @@ static idCVar saberStyle( "saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARC
 static idCVar g_saberAutoBlocking( "g_saberAutoBlocking", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_CHEAT,
 								   "Automatically block incoming saber attacks and blaster bolts" );
 
+// The player owns the fall so that losing or switching the saber cannot cancel recovery.
+static bool UpdateParryFall( idPlayer &player ) {
+	const int held = player.spawnArgs.GetInt( "parryFallPose" );
+	if ( !held ) {
+		return false;
+	}
+	idAnimator		  &animator	 = *player.GetAnimator( );
+	const idAnimBlend &legs		 = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const bool		   ownsTorso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == held;
+	const bool		   interrupted =
+		!ownsTorso || legs.AnimNum( ) != held || player.health <= 0 || gameLocal.inCinematic || player.IsInVehicle( );
+	if ( interrupted || gameLocal.time >= legs.GetEndTime( ) ) {
+		const char *name = legs.AnimFullName( );
+		const int fall = !idStr::Icmp( name, "BOTH_KNOCKDOWN1" ) ? 1 : !idStr::Icmp( name, "BOTH_KNOCKDOWN4" ) ? 4 : 0;
+		if ( !interrupted && fall ) {
+			idPhysics &physics = *player.GetPhysics( );
+			idBounds   bounds  = physics.GetBounds( );
+			bounds[ 1 ].z	   = idPlayer::MovementHullHeight( false );
+			idClipModel standing{ idTraceModel( bounds ) };
+			const bool	canStand = !gameLocal.Contents( &player, physics.GetOrigin( ), &standing, physics.GetAxis( ),
+														physics.GetClipMask( ), &player );
+			const char *clip =
+				jkx::KnockdownRecovery( fall, player.usercmd.upmove < 0, canStand, true, player.usercmd.upmove > 0,
+										player.spawnArgs.GetInt( "force_jump_level" ), []( int count ) {
+											return jk2::RandomInteger( gameLocal.random, count );
+										} );
+			const int recovery = animator.GetAnim( clip );
+			if ( player.StartSaberAttackPose( recovery, 0, true, held ) ) {
+				player.spawnArgs.SetInt( "parryFallPose", recovery );
+				if ( !idStr::Icmpn( clip, "BOTH_FORCE_GETUP", 16 ) ) {
+					player.StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, false,
+											 NULL );
+				}
+			}
+		}
+		if ( player.spawnArgs.GetInt( "parryFallPose" ) == held ) {
+			if ( ownsTorso ) {
+				player.StopSaberAttackPose( held );
+			}
+			player.spawnArgs.Delete( "parryFallPose" );
+			return false;
+		}
+	}
+	player.usercmd.forwardmove = 0;
+	player.usercmd.rightmove   = 0;
+	if ( player.usercmd.upmove > 0 ) {
+		player.usercmd.upmove = 0;
+	}
+	player.usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	return true;
+}
+
+bool jkxWeaponSaber::PlayParryKnockdown( ) {
+	if ( !CanGuardHeldBlade( ) || owner->health <= 0 ) {
+		return false;
+	}
+	idAnimator &animator = *owner->GetAnimator( );
+	const char *legs	 = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	const int	pose	 = animator.GetAnim( jk2::CrouchPose( legs ) ? "BOTH_KNOCKDOWN4" : "BOTH_KNOCKDOWN1" );
+	if ( !owner->StartSaberAttackPose( pose, 0, true, actorAttack ) ) {
+		return false;
+	}
+	swing.Cancel( );
+	actorAttack = 0;
+	saberMoves.Reset( );
+	owner->spawnArgs.SetInt( "parryFallPose", pose );
+	return true;
+}
+
 void jkxWeaponSaber::FilterSaberInput( idPlayer &player ) {
+	if ( UpdateParryFall( player ) ) {
+		return;
+	}
 	if ( player.weapon != NULL && player.weapon->IsType( jkxWeaponSaber::Type ) &&
 		 ( player.usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ) {
 		jkxWeaponSaber *saber = static_cast<jkxWeaponSaber *>( player.weapon );
@@ -124,8 +197,9 @@ void jkxWeaponSaber::CleanupWeapon( ) {
 void jkxWeaponSaber::Think( ) {
 	handMountReady = UpdateHandMount( );
 	if ( owner &&
-		 saberMoves.HoldPair( *owner, owner->health <= 0 || gameLocal.inCinematic ||
-										  !owner->spawnArgs.GetBool( "saber_active", "1" ) || wsfl.lowerWeapon ) ) {
+		 ( owner->spawnArgs.GetInt( "parryFallPose" ) ||
+		   saberMoves.HoldPair( *owner, owner->health <= 0 || gameLocal.inCinematic ||
+											!owner->spawnArgs.GetBool( "saber_active", "1" ) || wsfl.lowerWeapon ) ) ) {
 		if ( flight == FLIGHT_HELD ) {
 			PresentBlade( );
 		} else if ( spawnArgs.GetInt( "throw_started" ) < gameLocal.time ) {
@@ -234,11 +308,11 @@ bool jkxWeaponSaber::HoldingGuard( ) const {
 }
 
 bool jkxWeaponSaber::CanGuardHeldBlade( ) const {
-	return owner != NULL && !owner->noclip && !owner->IsInVehicle( ) && owner->GetPrivateCameraView( ) == NULL &&
-		   gameLocal.GetCamera( ) == NULL && !gameLocal.inCinematic && !owner->GuiActive( ) && owner->CanFire( ) &&
-		   owner->spawnArgs.GetInt( "saber_defense" ) > 0 && !owner->spawnArgs.GetBool( "script_player_locked" ) &&
-		   !owner->spawnArgs.GetBool( "script_unarmed" ) && !wfl.disabled && !wsfl.lowerWeapon &&
-		   flight == FLIGHT_HELD && !IsHidden( );
+	return owner != NULL && !owner->spawnArgs.GetInt( "parryFallPose" ) && !owner->noclip && !owner->IsInVehicle( ) &&
+		   owner->GetPrivateCameraView( ) == NULL && gameLocal.GetCamera( ) == NULL && !gameLocal.inCinematic &&
+		   !owner->GuiActive( ) && owner->CanFire( ) && owner->spawnArgs.GetInt( "saber_defense" ) > 0 &&
+		   !owner->spawnArgs.GetBool( "script_player_locked" ) && !owner->spawnArgs.GetBool( "script_unarmed" ) &&
+		   !wfl.disabled && !wsfl.lowerWeapon && flight == FLIGHT_HELD && !IsHidden( );
 }
 
 bool jkxWeaponSaber::PlayBladeReaction( jkx::saberMoveName_t move ) {

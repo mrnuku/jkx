@@ -3459,3 +3459,11 @@ The normal medium-style safe-left test failed its contact gate: Tavion dealt fou
 ### Maglock gallery strike placement
 
 The visible gallery test now measures approach distance from each extracted door leaf and pitches the standing cut for the authored lock height. A level cut from a common aisle position missed Bespin Streets 147 (56 units high) and Nar Shaddaa Hideout 1104 (50 units high). Adjusting pitch alone recovered Bespin. The Hideout lock attaches at X=141.75, recessed 14 units behind the Bespin lock. With the approach distance measured from the door, all eight strikes damaged and removed their locks and forward input crossed every frame. The fixture used the staged player saber and original door geometry throughout.
+
+### Player parry knockdown and recovery on Pit
+
+Outcast's WP_BrokenParryKnockDown accepts the player as well as NPCs. The shared interception resolver now routes a successful knockdown roll to the player's full-body fall. PM_CrouchAnim selects the standing or crouched fall from the legs. PM_GettingUpFromKnockDown uses a crouched recovery when crouch is requested or standing clearance is obstructed. A player can request a Force get-up with jump at levitation rank two or higher. An NPC with levitation at rank one can select it independently.
+
+The native saber sweep fixture checks recovery selection for all five fall identities. In the staged Pit runtime, the controlled player fall resumed from frame 7 after loading a mid-fall save. Both timelines started BOTH_GETUP1 at 3920 ms and the restored player could swing again. The crouching run played BOTH_KNOCKDOWN4 then BOTH_GETUP_CROUCH_B1; holding jump at rank two selected BOTH_FORCE_GETUP_B4. Both animation channels were sampled. Reproduce with duelist_spawn_runtime.py --player-parry-fall. This fixture explicitly starts the fall and does not qualify its frequency in combat.
+
+In the separate six-trial guard encounter a Reborn broke the player's guard at 6512 ms, the hilt landed at 7136 ms and was recovered. No eligible player fall was observed in that run. A spontaneous player parry knockdown and a low-ceiling player recovery remain gameplay checks.

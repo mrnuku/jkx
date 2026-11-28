@@ -1251,7 +1251,7 @@ void PlayLockExertion( idActor &actor ) {
 	}
 }
 
-int PlayLockPain( idActor &actor, int value ) {
+int PlaySaberPainVoice( idActor &actor, int value ) {
 	int length = 0;
 	if ( gameLocal.time >= actor.spawnArgs.GetInt( "painVoiceUntil" ) ) {
 		const int				 tier	= Min( value / 25, 3 );
@@ -1270,7 +1270,7 @@ int PlayLockPain( idActor &actor, int value ) {
 void PlayLockLossVoice( idActor &actor, bool pain, int value ) {
 	int length = 0;
 	if ( pain ) {
-		length = PlayLockPain( actor, value );
+		length = PlaySaberPainVoice( actor, value );
 	} else if ( actor.IsType( jkxJedi::Type ) ) {
 		// G_AddVoiceEvent accepts NPCs only.
 		length = static_cast<jkxJedi &>( actor ).PlayLockPushedVoice( value );
@@ -1292,7 +1292,7 @@ void PlayLockReaction( idActor &actor, saberLockPose_t pose ) {
 	if ( choice == 0 ) {
 		const int maximum = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).inventory.maxHealth
 														   : actor.spawnArgs.GetInt( "health", "100" );
-		duration		  = PlayLockPain( actor, actor.health * 100 / Max( 1, maximum ) );
+		duration		  = PlaySaberPainVoice( actor, actor.health * 100 / Max( 1, maximum ) );
 	} else if ( actor.IsType( jkxJedi::Type ) && actor.spawnArgs.GetInt( "voice_next" ) <= gameLocal.time &&
 				!static_cast<jkxJedi &>( actor ).IsSpeaking( ) ) {
 		duration = static_cast<jkxJedi &>( actor ).PlayNumberedVoice( cues[ choice ], variant );
@@ -2318,13 +2318,18 @@ void jkxSaberMoveController::ResolveContacts( ) {
 													  return gameLocal.random.RandomInt( count );
 												  } );
 		const bool ordinaryParry = reaction.move >= LS_PARRY_UP && reaction.move <= LS_PARRY_LL;
-		const bool fall			 = jedi && ( reaction.broken || ordinaryParry ) &&
+		const bool fall			 = ( reaction.broken || ordinaryParry ) &&
 								   AttackAgainstGuard( swing.move, swing.power, swing.specialAttack, guardMove ) &&
 								   ParryKnockdown( swing.style, reaction.broken, disarm, guardMove,
 												   []( int count ) {
 											  return gameLocal.random.RandomInt( count );
 												   } ) &&
-								   jedi->PlayParryKnockdown( );
+								   ( jedi ? jedi->PlayParryKnockdown( )
+										  : static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( defender )->weapon )
+												->PlayParryKnockdown( ) );
+		if ( fall && !jedi ) {
+			PlaySaberPainVoice( *defender, defender->health );
+		}
 		if ( fall && d_saberBattleLog.GetBool( ) ) {
 			gameLocal.Printf( "DUEL_PARRY_FALL t=%d actor=%s attacker=%s guard=%d style=%d broken=%d disarm=%d\n",
 							  gameLocal.time, defender->GetName( ), attacker->GetName( ), int( guardMove ), swing.style,
