@@ -395,6 +395,39 @@ void checkPair() {
     assert not re.search(r"JKX_SOURCE_USE_EMPTY (?:front|second|left|right)_lock:", trace)
 
 
+def holstered_commands():
+    commands = ["echo SWITCH_TO_BLASTER", "testMission call throwRank1", "wait 20",
+                 "openq4_testInput 1000 zoom aim throw_target joint thoracic", "wait 6",
+                 "openq4_testInput 32 impulse 0", "wait 100", "openq4_testInput 0", "remove throw_target",
+                 "testMission call reportHolsteredHilt", "wait 2", "saveGame blaster_loose_hilt", "wait 3",
+                 "loadGame blaster_loose_hilt", "testMission call reportHolsteredHilt", "wait 1000",
+                 "testMission call reportHolsteredHilt", "wait 2",
+                 "openq4_testInput 64 impulse 2", "wait 55", "testMission call reportHolsteredHilt", "wait 2",
+                 "echo SWITCH_TO_BLASTER_END", "loadGame player_throw_deflect"]
+    commands += ["loadGame blaster_loose_hilt", "echo RESELECT_LOOSE_SABER", "openq4_testInput 64 impulse 2",
+                 "wait 55", "testMission call reportHolsteredHilt", "wait 2",
+                 "openq4_testInput 64 attack", "wait 90", "testMission call reportHolsteredHilt", "wait 2",
+                 "echo RESELECT_LOOSE_END", "loadGame blaster_loose_hilt", "echo TOUCH_LOOSE_SABER",
+                 "testMission call touchHolsteredHilt", "wait 120", "testMission call reportHolsteredHilt", "wait 2",
+                 "echo TOUCH_LOOSE_END", "loadGame player_throw_deflect"]
+    return commands
+
+
+def check_holstered_recovery(text):
+    holstered = text.partition("SWITCH_TO_BLASTER")[2].partition("SWITCH_TO_BLASTER_END")[0]
+    assert "LOOSE_SABER_RELEASE" in holstered and holstered.count("weapon=weapon_bryar loose=1") == 2, holstered[-1800:]
+    assert "sample=sound/jk2/saber_catch.wav" in holstered and "weapon=weapon_bryar loose=0" in holstered
+    assert "weapon=weapon_saber loose=0 active=1" in holstered
+    reselected = text.partition("RESELECT_LOOSE_SABER")[2].partition("RESELECT_LOOSE_END")[0]
+    assert "weapon=weapon_saber loose=1 active=0" in reselected and "JKX_PLAYER_SABER_CATCH" in reselected and "weapon=weapon_saber loose=0" in reselected
+    touched = text.partition("TOUCH_LOOSE_SABER")[2].partition("TOUCH_LOOSE_END")[0]
+    sounds = re.findall(r"SABER_HILT_SOUND .*?sample=(\S+) origin=(.*?) duration=(\d+)", touched)
+    assert sounds and sounds[-1][0] == "sound/jk2/saber_catch.wav", sounds
+    drops = [origin for sample, origin, duration in sounds if sample == "saber_off" and int(duration) > 0]
+    assert drops and drops[-1] == sounds[-1][1], sounds
+    assert "sample=sound/jk2/saber_catch.wav" in touched and "weapon=weapon_saber loose=0" in touched
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -402,6 +435,7 @@ def main() -> None:
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
+    parser.add_argument("--holstered-hilt", action="store_true", help="check timed return, manual reselect and touch with the Bryar equipped")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -426,9 +460,10 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    for role, count in (("player", 6), ("npc", 12)):
-        for index in range(count):
-            (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
+    if not args.holstered_hilt:
+        for role, count in (("player", 6), ("npc", 12)):
+            for index in range(count):
+                (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
     commands = [
         "devmap jk2/pit", "waitMsec 1200", "testMission call smokeSetup",
         "give all", "testWeaponScope weapon_saber", "pm_thirdPerson 1",
@@ -451,21 +486,8 @@ def main() -> None:
                  "openq4_testInput 600 zoom aim throw_target joint thoracic", "wait 6",
                  "testMission call crossPlayerThrow", "wait 100", "openq4_testInput 0",
                  "echo PLAYER_FLIGHT_BOLT_END", "loadGame player_throw_deflect"]
-    commands += ["echo SWITCH_TO_BLASTER", "testMission call throwRank1", "wait 20",
-                 "openq4_testInput 1000 zoom aim throw_target joint thoracic", "wait 6",
-                 "openq4_testInput 32 impulse 0", "wait 100", "openq4_testInput 0", "remove throw_target",
-                 "testMission call reportHolsteredHilt", "wait 2", "saveGame blaster_loose_hilt", "wait 3",
-                 "loadGame blaster_loose_hilt", "testMission call reportHolsteredHilt", "waitMsec 16000",
-                 "testMission call reportHolsteredHilt", "wait 2",
-                 "openq4_testInput 64 impulse 2", "wait 55", "testMission call reportHolsteredHilt", "wait 2",
-                 "echo SWITCH_TO_BLASTER_END", "loadGame player_throw_deflect"]
-    commands += ["loadGame blaster_loose_hilt", "echo RESELECT_LOOSE_SABER", "openq4_testInput 64 impulse 2",
-                 "wait 55", "testMission call reportHolsteredHilt", "wait 2",
-                 "openq4_testInput 64 attack", "wait 90", "testMission call reportHolsteredHilt", "wait 2",
-                 "echo RESELECT_LOOSE_END", "loadGame blaster_loose_hilt", "echo TOUCH_LOOSE_SABER",
-                 "testMission call touchHolsteredHilt", "wait 120", "testMission call reportHolsteredHilt", "wait 2",
-                 "echo TOUCH_LOOSE_END", "loadGame player_throw_deflect",
-                 "echo OWNER_DEATH_IN_FLIGHT", "testMission call throwRank1", "wait 20",
+    commands += holstered_commands()
+    commands += ["echo OWNER_DEATH_IN_FLIGHT", "testMission call throwRank1", "wait 20",
                  "openq4_testInput 1000 zoom aim throw_target joint thoracic", "wait 6",
                  "damage player1 10000", "waitMsec 5500", "echo OWNER_DEATH_END", "loadGame player_throw_deflect"]
     commands += ["echo PLAYER_SWITCH_BLADE_OFF", "testMission call throwRank1", "wait 20",
@@ -482,6 +504,11 @@ def main() -> None:
         commands += ["waitMsec 400", f'screenshot "screenshots/saber-smoke-npc-{index}.png"']
     commands += ["wait 240", "testMission call smokeNPCResult", "waitMsec 100", "echo SABER_SMOKE_DONE"]
     label = "saber-smoke"
+    if args.holstered_hilt:
+        label = "pit-holstered-hilt"
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 60", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "set d_saberBattleLog 1", "wait 80",
+                    "saveGame player_throw_deflect", *holstered_commands(), "echo SABER_SMOKE_DONE"]
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -499,12 +526,15 @@ def main() -> None:
         override.write_text(SCRIPT + ranks + boss_script, encoding="ascii")
         text = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                           profile, root / ".tmp/jkx/runtime-cache", label,
-                          arguments + ["+exec", f"configs/{label}.cfg"], 180)
+                          arguments + ["+exec", f"configs/{label}.cfg"], 180, visible=args.holstered_hilt)
     finally:
         override.unlink(missing_ok=True)
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.holstered_hilt:
+        check_holstered_recovery(text)
+        return
     start = re.search(r"SABER_SMOKE_PLAYER_START\s+(-?\d+)", text)
     if start is None:
         raise RuntimeError("No initial player health recorded")
@@ -530,14 +560,7 @@ def main() -> None:
     reflected = text.partition("PLAYER_FLIGHT_BOLT")[2].partition("PLAYER_FLIGHT_BOLT_END")[0]
     if not re.search(r"SABER_FLIGHT_REFLECT .*owner=player1 .*speed=1500.00 after=1500.00", reflected):
         raise RuntimeError("No speed-preserving E-11 reflection from the player's airborne blade")
-    holstered = text.partition("SWITCH_TO_BLASTER")[2].partition("SWITCH_TO_BLASTER_END")[0]
-    assert "LOOSE_SABER_RELEASE" in holstered and holstered.count("weapon=weapon_bryar loose=1") == 2, holstered[-1800:]
-    assert "sample=sound/jk2/saber_catch.wav" in holstered and "weapon=weapon_bryar loose=0" in holstered
-    assert "weapon=weapon_saber loose=0 active=1" in holstered
-    reselected = text.partition("RESELECT_LOOSE_SABER")[2].partition("RESELECT_LOOSE_END")[0]
-    assert "weapon=weapon_saber loose=1 active=0" in reselected and "JKX_PLAYER_SABER_CATCH" in reselected and "weapon=weapon_saber loose=0" in reselected
-    touched = text.partition("TOUCH_LOOSE_SABER")[2].partition("TOUCH_LOOSE_END")[0]
-    assert "sample=sound/jk2/saber_catch.wav" in touched and "weapon=weapon_saber loose=0" in touched
+    check_holstered_recovery(text)
     death = text.partition("OWNER_DEATH_IN_FLIGHT")[2].partition("OWNER_DEATH_END")[0]
     release = re.search(r"LOOSE_SABER_RELEASE t=(\d+) owner=player1 hp=-?\d+", death)
     expiry = re.search(r"LOOSE_SABER_EXPIRE t=(\d+) death=(\d+) settled=(\d+)", death)
