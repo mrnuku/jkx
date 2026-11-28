@@ -96,6 +96,12 @@ inline bool SaberSweepUsesArc( saberMoveName_t move, const char *torso, bool slo
 	return false;
 }
 
+inline bool MasterSaberDefender( const idActor &actor ) {
+	const char *type = actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) );
+	return actor.IsType( idAI::Type ) &&
+		   ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) || !idStr::Icmp( type, "tavion" ) );
+}
+
 // PM_PowerLevelForSaberAnim reads the playing torso clip. WP_SaberDamageTrace
 // lowers a special strike against the three master classes before resolving contact.
 inline bool BreaksOrdinaryGuard( idActor &attacker, const idActor &defender ) {
@@ -113,10 +119,7 @@ inline bool BreaksOrdinaryGuard( idActor &attacker, const idActor &defender ) {
 	}
 	const bool speed =
 		attacker.IsType( idPlayer::Type ) && attacker.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
-	const char *type = defender.GetEntityDefName( );
-	const bool	master =
-		defender.IsType( idAI::Type ) &&
-		( !idStr::Icmp( type, "desann" ) || !idStr::Icmp( type, "tavion" ) || !idStr::Icmp( type, "luke" ) );
+	const bool master = MasterSaberDefender( defender );
 	if ( !idStr::Icmp( name, "BOTH_JUMPFLIPSLASHDOWN1" ) || !idStr::Icmp( name, "BOTH_JUMPFLIPSTABDOWN" ) ) {
 		return !master && ( speed || FlipDamageWindow( gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) ) );
 	}
