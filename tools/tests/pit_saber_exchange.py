@@ -2355,7 +2355,7 @@ def main():
     if args.openjo_trace_module:
         reference.insert(0, "set d_saberBattleLog 1")
     reference.append("wait 60")
-    if not reload_hilt:
+    if not reload_hilt and not args.throw_owner_death:
         native.append("waitMsec 1000")
     exchanges = [("forward", False, 25), ("moveleft", True, 28), ("back", False, 20),
                  ("moveright", True, 40), ("forward", True, 30)]
@@ -2400,6 +2400,10 @@ def main():
                        "echo HILT_SAVE_BEGIN", "saveGame jedi_hilt_fixture", "waitMsec 2000",
                        "echo HILT_RELOAD_BEGIN", "loadGame jedi_hilt_fixture", "wait 1",
                        "ai_debugActions *", "waitMsec 2000"])
+    if args.throw_owner_death:
+        exchanges = []
+        native.extend(["set com_fixedTic 1", "exec configs/duel_clock.cfg", "echo DEAD_HILT_SAVE", "saveGame dead_hilt_fixture",
+                       "wait 360", "echo DEAD_HILT_LOAD", "loadGame dead_hilt_fixture", "wait 360"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     tap_cycles = 60
     input_start = len(native)
@@ -2454,7 +2458,7 @@ def main():
         cycle = profile / "jkx/configs/pit_attack_taps.cfg"
         cycle.write_text("\n".join(native[input_start:]) + "\n", encoding="ascii")
         native[input_start:] = ["exec configs/pit_attack_taps.cfg"] * tap_cycles
-    if args.battle and not (args.reload_throw or reload_hilt):
+    if args.battle and not (args.reload_throw or reload_hilt or args.throw_owner_death):
         reference.append('exec "duel_clock.cfg"')
         native.append('exec "configs/duel_clock.cfg"')
     reference.append("quit")
@@ -2784,7 +2788,7 @@ void presentAlternateTarget() {
 }
 """)
         functions[-1] = functions[-1].replace("ALTERNATE_ACTOR", "jan" if args.throw_alternate == "gunner" else "luke")
-    if reload_hilt or args.reload_throw:
+    if reload_hilt or args.reload_throw or args.throw_owner_death:
         # Save restoration recompiles script sources by filename. Give setup commands
         # a real map script so the snapshot can recreate its original program.
         for index, command in enumerate(native):
@@ -2906,6 +2910,9 @@ void presentAlternateTarget() {
     if reload_hilt:
         observation = re.compile(r"^DUEL_HILT_DROP .*actor=desann target=luke")
         clock_commands = "waitMsec 32\ntestMission player1"
+    if args.throw_owner_death:
+        observation = re.compile(r"^LOOSE_SABER_RELEASE .*owner=desann hp=-?\d+ ")
+        clock_commands = "wait 2\ntestMission player1"
     with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery in ("blocked", "airborne", "follower", "ledge") or args.return_wall, functions), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
                       clock_commands, re.compile(r"^LOOSE_SABER_EXPIRE " if args.throw_owner_death else rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"),
                       20 if reload_hilt else args.battle_limit, observation):
@@ -3179,6 +3186,19 @@ void presentAlternateTarget() {
                     end, death, settled = map(int, expiry.groups())
                     if death != int(release[1]) or not death < settled <= end or end - death <= 5000:
                         raise RuntimeError("Dead owner's saber expired before settlement or retail timeout")
+                    first, separator, replay = held.partition("DEAD_HILT_LOAD")
+                    saved = re.search(r"^LOOSE_SABER_SAVE (.+)$", first, re.M)
+                    restored = re.search(r"^LOOSE_SABER_RESTORE (.+)$", replay, re.M)
+                    if not separator or not saved or not restored or saved[1] != restored[1]:
+                        raise RuntimeError("Loose saber position, velocity, owner or lifetime changed on reload")
+                    if "settled=-1" not in saved[1]:
+                        raise RuntimeError("Owner-death checkpoint missed the airborne hilt")
+                    if any(re.findall(r"^LOOSE_SABER_EXPIRE .+$", timeline, re.M) != [expiry[0]]
+                           for timeline in (first, replay)):
+                        raise RuntimeError("Restored hilt settled or expired on a different tick")
+                    if end != max(settled, death + (5000 // 16 + 1) * 16):
+                        raise RuntimeError("Staged hilt did not expire on the first eligible simulation tick")
+                    print("Airborne dead-owner save/load:", saved[1])
                     print(release[0], expiry[0], sep="\n")
                 elif args.cross_throws:
                     intercept = re.search(r"^SABER_FLIGHT_INTERCEPT t=(\d+) owner=(player1|desann) other=(player1|desann)$", native_trace, re.M)
