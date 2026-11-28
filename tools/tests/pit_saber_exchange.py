@@ -1835,6 +1835,7 @@ def main():
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--chase-voice", action="store_true",
                         help="hold a visible opponent at long range and check the retail numbered chase sample")
+    parser.add_argument("--player-lunge", action="store_true", help="perform fast-style crouch lunges on the authored left approach to Tavion")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
     parser.add_argument("--landing-voice", choices=("ready", "busy"), help="exercise pushed speech eligibility during the support landing")
@@ -1943,6 +1944,8 @@ def main():
         parser.error("--throw-alternate requires a separate native ranged Desann battle")
     if args.chase_voice and not (args.native_only and args.battle == "ranged" and args.opponent in ("desann", "reborn")):
         parser.error("--chase-voice requires a native ranged Desann or Reborn trial")
+    if args.player_lunge and not (args.engage_tavion and args.style == 1 and not args.tap_attacks and not args.lateral_cuts):
+        parser.error("--player-lunge requires --engage-tavion --style 1 and its own attack inputs")
     if args.tap_attacks and (not args.engage_tavion or args.lateral_cuts or args.clip_ffmpeg or
                              args.player_grip or args.player_lightning or args.player_speed):
         parser.error("--tap-attacks requires --engage-tavion and uses its own melee input sequence")
@@ -2056,6 +2059,8 @@ def main():
     stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
     if args.engage_tavion:
         stem += "_aimed"
+        if args.player_lunge:
+            stem += "_lunge"
         if args.tap_attacks:
             stem += "_taps"
         if args.lateral_cuts:
@@ -2374,6 +2379,8 @@ def main():
                        "openq4_testInput 1000 forward 127", "wait 66", "getviewpos"])
         native.append("testMission call reportPlayerOffense")
         exchanges = [(None, True, 60), (None, False, 12)] * 30
+        if args.player_lunge:
+            exchanges = [(None, False, 45), (None, True, 16)] * 24
         if args.tap_attacks:
             exchanges = [("moveleft", True, 8), (None, False, 5),
                          ("moveright", True, 8), (None, False, 5)]
@@ -2434,7 +2441,10 @@ def main():
         if i in capture_indices:
             reference.append(f"screenshot_png {stem}_{i}")
         ms = round(frames * 1000 / 60)
-        if args.engage_tavion and attack:
+        if args.player_lunge:
+            controls = "forward 127 crouch attack" if attack else ""
+            native.append(f"openq4_testInput {ms} {controls} aim tavion joint thoracic")
+        elif args.engage_tavion and attack:
             side = {"moveleft": 1, "moveright": -1}.get(movement, 0)
             native.extend([f"set pit_duel_side {side}", f"set pit_duel_hold {ms}",
                            "testMission call choosePlayerDuelInput", "wait 2",
@@ -3680,6 +3690,17 @@ void presentAlternateTarget() {
         else:
             print(f"JKX defeated actor: {defeat[1]}" if defeat else "JKX observation limit reached with no recorded death")
     else:
+        if args.player_lunge:
+            lunges = re.findall(r"^SABER_BIND actor=player1 move=14 clip=BOTH_LUNGE2_B__T_ .*start=(\d+)", log, re.M)
+            if not lunges:
+                raise RuntimeError("No player-input lunge bound on the safe-left approach")
+            for tick, recoil in re.findall(r"^DUEL_DEFLECTION t=(\d+) actor=player1 cut=14 recoil=(\d+) bound=1", log, re.M):
+                if not re.search(rf"^SABER_INTERCEPT t={tick} attacker=player1 guard=tavion ", log, re.M):
+                    raise RuntimeError(f"Lunge recoil at {tick} ms without Tavion intercepting the blade")
+                if not re.search(rf"^SABER_BIND actor=player1 move={recoil} .*start={tick} .*event=blade_contact", log, re.M):
+                    raise RuntimeError(f"Lunge recoil at {tick} ms did not bind its contact animation")
+                print(f"Tavion intercepted the player's lunge at {tick} ms, recoil move {recoil}")
+            print(f"Player-input lunges: {len(lunges)}, first at {lunges[0]} ms")
         cycles = log.count("execing configs/pit_attack_taps.cfg") if args.tap_attacks else 1
         if args.tap_attacks and cycles != tap_cycles:
             raise RuntimeError(f"Only {cycles} of {tap_cycles} attack cycles executed")

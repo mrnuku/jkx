@@ -207,9 +207,13 @@ void jkxWeaponSaber::Think( ) {
 		}
 		return;
 	}
-	if ( owner != NULL && owner->GetPhysics( )->HasGroundContacts( ) ) {
-		lastGroundTime = gameLocal.time;
-		if ( owner->GetPhysics( )->GetLinearVelocity( ).ToVec2( ).LengthSqr( ) <= Square( 16.0f ) ) {
+	if ( owner != NULL ) {
+		const idPhysics *physics = owner->GetPhysics( );
+		if ( physics->HasGroundContacts( ) ) {
+			lastGroundTime = gameLocal.time;
+		}
+		const usercmd_t &cmd = owner->usercmd;
+		if ( !cmd.rightmove && !cmd.forwardmove && cmd.upmove <= 0 && physics->GetLinearVelocity( ) == vec3_origin ) {
 			lastStationaryTime = gameLocal.time;
 		}
 	}
@@ -1233,7 +1237,7 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 
 const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	velocity.Zero( );
-	if ( !pm_thirdPerson.GetBool( ) || owner->usercmd.rightmove != 0 ) {
+	if ( !pm_thirdPerson.GetBool( ) || owner->IsZoomed( ) || owner->usercmd.rightmove != 0 ) {
 		return NULL;
 	}
 	idVec3 eye;
@@ -1263,7 +1267,10 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	}
 	const idPhysics *physics = owner->GetPhysics( );
 	const idVec3	 current = physics->GetLinearVelocity( );
-	if ( style == 1 && crouch && physics->HasGroundContacts( ) && gameLocal.time - lastStationaryTime <= 500 ) {
+	const char		*legs	 = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	const bool		 stance	 = !idStr::Icmp( legs, "BOTH_STAND2" ) || !idStr::Icmp( legs, "BOTH_SABERFAST_STANCE" ) ||
+							   !idStr::Icmp( legs, "BOTH_SABERSLOW_STANCE" );
+	if ( style == 1 && crouch && ( stance || gameLocal.time - lastStationaryTime <= 500 ) ) {
 		velocity   = forward * 150.0f;
 		velocity.z = 50.0f;
 		return "BOTH_LUNGE2_B__T_";
