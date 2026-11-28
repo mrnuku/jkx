@@ -735,6 +735,60 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 	return hitWorld;
 }
 
+idVec3 SaberSweepDirection( const idVec3 &start, const idVec3 &end, float fraction ) {
+	const idAngles from = start.ToAngles( );
+	return ( from + ( end.ToAngles( ) - from ).Normalize180( ) * fraction ).ToForward( );
+}
+
+idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, idVec3 before, idVec3 after, float oldLength,
+						  float length, const idVec3 &oldTip ) {
+	bool		 hitWorld  = SampleRay( sweep, pass, sweep.previousBase, sweep.base, 1.0f, true );
+	const idVec3 motion	   = sweep.base - sweep.previousBase;
+	idVec3		 finalBase = sweep.base;
+	idVec3		 finalTip  = sweep.tip;
+	if ( pass.guard.fraction < 1.0f ) {
+		finalBase = sweep.previousBase + motion * pass.guard.fraction;
+		after	  = SaberSweepDirection( before, after, pass.guard.fraction );
+		finalTip  = finalBase + after * length;
+	}
+	const float	   cosine = before * after;
+	const float	   arc	 = sweep.baseDamage > 0.1f && idMath::Fabs( cosine ) < 0.67f ? 0.33f / ( 1.0f - cosine ) : 1.0f;
+	const idAngles from	 = before.ToAngles( );
+	const idAngles delta = ( after.ToAngles( ) - from ).Normalize180( );
+	idVec3		   previous = sweep.previousBase;
+	float		   step		= 8.0f;
+	for ( float t = arc;; t += arc ) {
+		const float	 fraction = Min( t, 1.0f );
+		const idVec3 base	  = sweep.previousBase + ( finalBase - sweep.previousBase ) * fraction;
+		idVec3		 axis	  = fraction == 1.0f ? after : ( from + delta * fraction ).ToForward( );
+		for ( step = 8.0f; step < Min( length, oldLength ); step += 12.0f ) {
+			hitWorld = SampleRay( sweep, pass, previous + before * step, base + axis * step, 1.0f, true ) || hitWorld;
+			if ( pass.guard.fraction < 1.0f ) {
+				// Outcast saves this tip before shortening the direction for the next radial sample.
+				finalBase = sweep.previousBase + motion * pass.guard.fraction;
+				finalTip  = finalBase + axis * length;
+				axis	  = SaberSweepDirection( before, axis, pass.guard.fraction );
+			}
+			if ( hitWorld ) {
+				break;
+			}
+		}
+		if ( hitWorld || pass.guard.fraction < 1.0f || fraction == 1.0f ) {
+			break;
+		}
+		before	 = axis;
+		previous = base;
+	}
+	const float weight = idMath::ClampFloat( 0.0f, 1.0f, 1.0f - ( step - ( length + oldLength ) * 0.5f ) / 8.0f );
+	if ( pass.guard.fraction < 1.0f && d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_SWEEP_INTERCEPT t=%d actor=%s fraction=%.4f tipOffset=%.3f\n", gameLocal.time,
+						  sweep.actor.GetEntity( )->GetName( ), pass.guard.fraction,
+						  ( sweep.tip - finalTip ).Length( ) );
+	}
+	SampleRay( sweep, pass, oldTip, finalTip, weight, false );
+	return finalTip;
+}
+
 void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight = false ) {
 	pass.candidates.Clear( );
 	pass.thrown			= inFlight;
@@ -776,31 +830,7 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 		SampleRay( sweep, pass, sweep.base, sweep.tip, 4.0f, false );
 		return;
 	}
-	bool		   hitWorld	 = SampleRay( sweep, pass, sweep.previousBase, sweep.base, 1.0f, true );
-	const float	   cosine	 = before * after;
-	const float	   arc	 = sweep.baseDamage > 0.1f && idMath::Fabs( cosine ) < 0.67f ? 0.33f / ( 1.0f - cosine ) : 1.0f;
-	const idAngles from	 = before.ToAngles( );
-	const idAngles delta = ( after.ToAngles( ) - from ).Normalize180( );
-	idVec3		   previous = sweep.previousBase;
-	float		   step		= 8.0f;
-	for ( float t = arc;; t += arc ) {
-		const float	 fraction = Min( t, 1.0f );
-		const idVec3 base	  = sweep.previousBase + ( sweep.base - sweep.previousBase ) * fraction;
-		const idVec3 axis	  = fraction == 1.0f ? after : ( from + delta * fraction ).ToForward( );
-		for ( step = 8.0f; step < Min( length, oldLength ); step += 12.0f ) {
-			if ( SampleRay( sweep, pass, previous + before * step, base + axis * step, 1.0f, true ) || hitWorld ) {
-				hitWorld = true;
-				break;
-			}
-		}
-		if ( hitWorld || fraction == 1.0f ) {
-			break;
-		}
-		before	 = axis;
-		previous = base;
-	}
-	const float weight = idMath::ClampFloat( 0.0f, 1.0f, 1.0f - ( step - ( length + oldLength ) * 0.5f ) / 8.0f );
-	SampleRay( sweep, pass, oldTip, sweep.tip, weight, false );
+	SampleMovingBlade( sweep, pass, before, after, oldLength, length, oldTip );
 }
 
 void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
@@ -1352,6 +1382,44 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 			contactPass_t pass;
 			CollectPass( sweep, pass );
 			gameLocal.Printf( "SABER_WORLD_PROBE height=%d rays=%d\n", 4 + i * 48, pass.sampleRays );
+		}
+		// Place a guard eight units into an extrapolated 32-unit swipe.
+		const idVec3 start = floor.endpos + up * 72.0f;
+		const idVec3 forward( 1, 0, 0 );
+		const idVec3 across( 0, 1, 0 );
+
+		struct guardProbe_t {
+			float length;
+			float distanceAlongBlade;
+			float heightAboveBlade;
+			bool  quarterTurn;
+		};
+
+		const guardProbe_t probes[] = {
+			{ 48, 0, 0, false }, { 48, 20, 0, false }, { 48, 20, 8, false }, { 6, 0, 0, true }, { 48, 0, 0, true } };
+		for ( int i = 0; i < int( sizeof( probes ) / sizeof( probes[ 0 ] ) ); ++i ) {
+			const guardProbe_t &probe	= probes[ i ];
+			const idVec3	   &endAxis = probe.quarterTurn ? forward : across;
+			heldBlade_t			sweep	= { };
+			sweep.actor					= &actor;
+			sweep.baseDamage			= 2.5f;
+			sweep.previousBase			= start;
+			sweep.base					= start + forward * 16.0f;
+			sweep.previousTip			= start + across * probe.length;
+			sweep.tip					= sweep.base + endAxis * probe.length;
+			contactPass_t pass			= { };
+			pass.guard.fraction			= 1.0f;
+			pass.guard.defender			= -1;
+			guardCandidate_t &guard		= pass.candidates.Alloc( );
+			guard.defender				= 0;
+			guard.separation			= 0.0f;
+			const idVec3 corner			= start + forward * 8.0f + across * probe.distanceAlongBlade;
+			const idVec3 lift			= up * probe.heightAboveBlade;
+			guard.bounds = idBounds( corner - across - up + lift, corner + forward + across + up + lift );
+			const idVec3 tip =
+				SampleMovingBlade( sweep, pass, across, endAxis, probe.length, probe.length, sweep.previousTip );
+			gameLocal.Printf( "SABER_GUARD_PROBE mode=%d fraction=%.4f tipTravel=%.2f\n", i, pass.guard.fraction,
+							  ( tip - sweep.previousTip ) * forward );
 		}
 	}
 }
