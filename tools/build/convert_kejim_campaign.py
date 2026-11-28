@@ -193,7 +193,11 @@ def archive_inputs(directory: Path, suffix: str, *, verify_members: bool = False
     return result
 
 
-JEDI_BLADE_CUES = ("enemy_saber_on", "enemy_saber_off")
+JEDI_BLADE_CUES = {
+    **{cue: f"sound/weapons/saber/{cue}.mp3" for cue in
+       ("enemy_saber_on", "enemy_saber_off", "bounce1", "bounce2", "bounce3", "saber_catch")},
+    **{f"blaster_reflect{i}": f"sound/weapons/blaster/reflect{i}.mp3" for i in range(1, 4)},
+}
 
 
 def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str) -> dict:
@@ -487,7 +491,7 @@ def export_jedi_blade_sounds(run, game: Path, retail: Path | None) -> list[Path]
         if not (game / sample).is_file():
             if retail is None:
                 raise ValueError("The Outcast retail base is required to convert missing Jedi saber sounds")
-            commands.extend(("+jkxQ3Convert", "sound", str(retail), f"sound/weapons/saber/{sample.stem}.mp3", sample.stem))
+            commands.extend(("+jkxQ3Convert", "sound", str(retail), JEDI_BLADE_CUES[sample.stem], sample.stem))
     if commands:
         run("jedi-blade-sounds", commands)
     for sample in samples:

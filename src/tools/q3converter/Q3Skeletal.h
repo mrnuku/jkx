@@ -84,6 +84,16 @@ private:
 	uint32_t			 surfaceOffsets[ MAX_SURFACES ]; // Highest-detail LOD.
 };
 
+// A bolt position follows the third authored vertex, including all its influences.
+struct ravenTagInfluence_t {
+	char   joint[ 64 ];
+	idVec3 offset;
+	float  weight;
+};
+
+int ReadRavenTagOrigin( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex,
+						ravenTagInfluence_t ( &influences )[ 4 ] );
+
 struct ravenRigidTag_t {
 	int	   bone			  = -1; // Source GLA bone index.
 	double origin[ 3 ]	  = { };

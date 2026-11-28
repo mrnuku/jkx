@@ -887,6 +887,34 @@ bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *
 	return out.Print( false, "}\n" );
 }
 
+int ReadRavenTagOrigin( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex,
+						ravenTagInfluence_t ( &influences )[ 4 ] ) {
+	glmSurface_t surface;
+	glmVertex_t	 vertex;
+	if ( !mesh.ReadSurface( surfaceIndex, surface ) || !( surface.flags & 1u ) || surface.vertices != 3 ||
+		 surface.triangles != 1 || !mesh.ReadVertex( surfaceIndex, 2, vertex ) ) {
+		return 0;
+	}
+	for ( int i = 0; i < vertex.weightCount; ++i ) {
+		md5Joint_t joint;
+		if ( !skeleton.ReadBone( vertex.bones[ i ], joint.source ) || !RigidBind( joint ) ) {
+			return 0;
+		}
+		ravenTagInfluence_t &part = influences[ i ];
+		idStr::Copynz( part.joint, joint.source.name, sizeof( part.joint ) );
+		part.weight = vertex.weights[ i ];
+		for ( int col = 0; col < 3; ++col ) {
+			double offset = 0.0;
+			for ( int row = 0; row < 3; ++row ) {
+				offset +=
+					joint.axis[ row ][ col ] * ( double( vertex.position[ row ] ) - joint.source.bind[ row ][ 3 ] );
+			}
+			part.offset[ col ] = float( offset );
+		}
+	}
+	return vertex.weightCount;
+}
+
 bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex, ravenRigidTag_t &out ) {
 	out = ravenRigidTag_t( );
 	glmSurface_t surface;
