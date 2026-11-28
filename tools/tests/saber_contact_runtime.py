@@ -291,18 +291,64 @@ void coverCenter() {
     assert "JKX_DUELIST_HIT player1 lock_panel" not in blocked and "SABER_HILT_BRUSH" not in trace
 
 
+def check_maglock_release(root, profile, q4, native_run):
+    label = "pit-maglock-release"
+    game = profile / "jkx"
+    cfg = game / "configs" / (label + ".cfg")
+    script = game / "maps/jk2/pit.script"
+    commands = ["devmap jk2/pit", "wait 90", "remove tavion",
+                'spawn func_door name lock_door origin "352 -1080 230" mins "-2 -80 -40" maxs "2 80 40" no_touch 1',
+                'spawn misc_maglock name front_lock origin "340 -1078 232" angle 0',
+                'spawn misc_maglock name second_lock origin "340 -1150 232" angle 0',
+                "wait 45", "testMission front_lock", "testMission second_lock", "testMission call checkDoor",
+                "damage front_lock 100 damage_railgun", "testMission front_lock",
+                "give all", "testWeaponScope weapon_saber", "wait 50", "openq4_testInput 1600 attack",
+                "wait 110", "testMission call checkDoor", "wait 2", "saveGame maglock_one_left", "wait 5",
+                "damage second_lock 100 damage_saber_2", "wait 2", "testMission call checkDoor",
+                "wait 2", "loadGame maglock_one_left", "wait 5", "testMission call checkDoor", "wait 2",
+                "damage second_lock 100 damage_saber_2", "wait 2", "testMission call checkDoor", "wait 2"]
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
+    script.parent.mkdir(parents=True, exist_ok=True)
+    with script.open("x", encoding="ascii") as stream:
+        stream.write('''void checkDoor() {
+    sys.println("MAGLOCK_DOOR count=" + $lock_door.getIntKey("lockCount") + " locked=" + $lock_door.getIntKey("locked"));
+}
+''')
+    runtime = root / ".install"
+    try:
+        (profile / f"{label}-process.log").unlink(missing_ok=True)
+        native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+                   root / ".tmp/jkx/runtime-cache", label,
+                   ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
+                    "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                    "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120)
+    finally:
+        script.unlink()
+    trace = (game / f"logs/{label}.log").read_text(errors="replace")
+    states = re.findall(r"^MAGLOCK_DOOR count=(\d+) locked=(\d+)", trace, re.M)
+    print("Door lock count and locked state across blade hit, final release and reload:", states)
+    assert states == [("2", "1"), ("1", "1"), ("0", "0"), ("1", "1"), ("0", "0")], states
+    assert re.findall(r"^testMission: name=front_lock health=(\d+)", trace, re.M) == ["10", "10"]
+    assert "JKX_DUELIST_HIT player1 front_lock" in trace
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
+    parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
 
     profile = root / ".tmp/jkx/test-profiles/charge-light"
+    if args.maglock_release:
+        check_maglock_release(root, profile, args.q4, native_run)
+        return
     if args.maglock_face:
         check_maglock_face(root, profile, args.q4, native_run)
         return
