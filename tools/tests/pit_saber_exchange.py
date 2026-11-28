@@ -391,6 +391,22 @@ def neutral_aim_commands(style):
             commands.extend([f"openq4_testInput 480 forward 4 attack aim {enemy} joint thoracic", "wait 30",
                              "openq4_testInput 0", "wait 5", "testMission player1"])
         commands.append("echo ADVANCE_AIM_END")
+    commands.extend(["echo LOOK_SETUP", "loadGame pit_wounded_duel", "wait 1", "remove tavion", "wait 2",
+                     'spawn stormtrooper name look_first health 5000 origin "605 -900 -31" behavior bs_wait ignoreEnemies 1',
+                     "openq4_testInput 1500 aim look_first joint thoracic", "wait 94",
+                     'spawn stormtrooper name look_second health 5000 origin "655 -915 -31" behavior bs_wait ignoreEnemies 1',
+                     "openq4_testInput 0", "wait 2", "testMission player1", "saveGame pit_look_debounce", "wait 1"])
+    for attempt in ("original", "restored"):
+        if attempt == "restored":
+            commands.extend(["loadGame pit_look_debounce", "wait 1"])
+        commands.extend([f"echo LOOK_{attempt}", "openq4_testInput 1300 aim look_second joint thoracic",
+                         "wait 80", "testMission player1", "echo LOOK_END"])
+    commands.extend(["echo LOOK_OCCLUDED", "remove look_first",
+                     'spawn func_static name look_barrier solid 1 angle 0 origin "658 -942 -31" mins "-50 -3 0" maxs "50 3 120"',
+                     "wait 2", "script '$look_barrier.setContents(3)'", "testMission look_barrier", "testMission look_second", "testMission player1",
+                     "wait 85", "echo LOOK_REACQUIRE", "remove look_second", "remove look_barrier", "wait 2",
+                     'spawn stormtrooper name look_replacement health 5000 origin "655 -915 -31" behavior bs_wait ignoreEnemies 1',
+                     "wait 80", "echo LOOK_CHECK_DONE"])
     return commands + ["set g_saberAutoAim 1", "echo EXCHANGE_DONE", "wait 5"]
 
 
@@ -420,6 +436,23 @@ def check_neutral_aim(trace):
         samples = re.findall(r"^testMission: name=player1 .*?origin=\(([-.\d ]+)\)", trial, re.M)
         assert samples and all(float(pos.split()[2]) >= -60 for pos in samples)
         print(f"Forward against {enemy}, auto-aim {enabled}: {sorted(poses)}")
+
+    setup = trace.split("LOOK_SETUP ", 1)[1].split("LOOK_original ", 1)[0]
+    acquired = re.search(r"^SABER_LOOK t=(\d+) old=\w+ new=look_first$", setup, re.M)
+    assert acquired, "First opponent was never selected"
+    changes = []
+    for attempt in ("original", "restored"):
+        replay = trace.split(f"LOOK_{attempt} ", 1)[1].split("LOOK_END", 1)[0]
+        switch = re.findall(r"^SABER_LOOK t=(\d+) old=look_first new=look_second$", replay, re.M)
+        assert len(switch) == 1, (attempt, switch)
+        changes.append(int(switch[0]))
+    assert changes[0] == changes[1] and 1000 < changes[0] - int(acquired[1]) <= 1016, changes
+    print(f"Player target changed at {changes[0]} ms on both timelines; first selected at {acquired[1]} ms")
+    retained = trace.split("LOOK_OCCLUDED ", 1)[1].split("LOOK_REACQUIRE ", 1)[0]
+    assert "enemy=look_second" in retained and re.search(r"^SABER_LOOK_RETAIN .*enemy=look_second$", retained, re.M)
+    replaced = trace.split("LOOK_REACQUIRE ", 1)[1].split("LOOK_CHECK_DONE", 1)[0]
+    assert re.search(r"^SABER_LOOK .*old=none new=look_replacement$", replaced, re.M)
+    print("Occluded opponent retained; removed opponent replaced through fresh acquisition")
 
 
 def report_wound_trials(trace, style, require_lock=False, directional=False):

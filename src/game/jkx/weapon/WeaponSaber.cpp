@@ -62,6 +62,69 @@ static idActor *SaberLookEnemy( idPlayer &player, const idVec3 &origin, const id
 	return best;
 }
 
+// Resolve the saved spawn ID each time: a removed actor's slot may have been reused.
+static idActor *PlayerLookEnemy( const idPlayer &player ) {
+	idEntityPtr<idEntity> target;
+	if ( !target.SetSpawnId( player.spawnArgs.GetInt( "lookEnemy" ) ) ) {
+		return NULL;
+	}
+	idEntity *entity = target.GetEntity( );
+	if ( entity && entity->IsType( idActor::Type ) ) {
+		return static_cast<idActor *>( entity );
+	}
+	return NULL;
+}
+
+static bool KeepLookEnemy( idPlayer &player, idActor &enemy, const idVec3 &origin ) {
+	if ( enemy.health <= 0 || enemy.IsHidden( ) || enemy.fl.notarget || enemy.team == player.team ) {
+		return false;
+	}
+	const idVec3 point	= jkx::OutcastActorOrigin( enemy );
+	const idVec3 offset = point - origin;
+	if ( offset.x * offset.x + offset.y * offset.y <= Square( 256.0f ) && idMath::Fabs( offset.z ) <= 384.0f ) {
+		return true;
+	}
+	if ( offset * player.viewAngles.ToForward( ) <= 0.0f ) {
+		return false;
+	}
+	idVec3 eye;
+	jk2::ActorSightPose( player, eye, NULL, false );
+	return player.CanSeeFrom( eye, point, false ) || player.CanSeeFrom( eye, &enemy, false );
+}
+
+static void UpdatePlayerLookEnemy( idPlayer &player, bool paired, bool backstab ) {
+	if ( paired ) {
+		player.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
+		return;
+	}
+	if ( player.health <= 0 || gameLocal.time <= player.spawnArgs.GetInt( "lookTargetClearTime" ) ) {
+		return;
+	}
+	idActor *previous = PlayerLookEnemy( player );
+	if ( previous && backstab ) {
+		return;
+	}
+	const idVec3 origin	 = jkx::OutcastActorOrigin( player );
+	const idVec3 forward = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
+	idActor		*next	 = SaberLookEnemy( player, origin, forward );
+	if ( !next && previous && KeepLookEnemy( player, *previous, origin ) ) {
+		next = previous;
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_LOOK_RETAIN t=%d enemy=%s\n", gameLocal.time, previous->GetName( ) );
+		}
+	}
+	if ( next ) {
+		player.spawnArgs.SetInt( "lookEnemy", gameLocal.GetSpawnId( next ) );
+		player.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
+	} else {
+		player.spawnArgs.Delete( "lookEnemy" );
+	}
+	if ( next != previous && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_LOOK t=%d old=%s new=%s\n", gameLocal.time, previous ? previous->GetName( ) : "none",
+						  next ? next->GetName( ) : "none" );
+	}
+}
+
 static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool advancing ) {
 	if ( !g_saberAutoAim.GetBool( ) ) {
 		if ( advancing ) {
@@ -76,7 +139,7 @@ static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool ad
 	}
 	const idVec3		 origin = jkx::OutcastActorOrigin( player );
 	const idMat3		 axes	= idAngles( 0, player.viewAngles.yaw, 0 ).ToMat3( );
-	idActor				*enemy	= SaberLookEnemy( player, origin, axes[ 0 ] );
+	idActor				*enemy	= PlayerLookEnemy( player );
 	jkx::saberMoveName_t cut	= jkx::LS_NONE;
 	if ( advancing && ( !enemy || jkx::HasEquippedSaber( *enemy ) ) ) {
 		return jkx::LS_NONE;
@@ -189,6 +252,11 @@ bool jkxWeaponSaber::PlayParryKnockdown( ) {
 }
 
 void jkxWeaponSaber::FilterSaberInput( idPlayer &player ) {
+	const jkxWeaponSaber *equipped = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type )
+										 ? static_cast<const jkxWeaponSaber *>( player.weapon )
+										 : NULL;
+	UpdatePlayerLookEnemy( player, equipped && equipped->saberMoves.Paired( ),
+						   equipped && equipped->saberMoves.Current( ) == jkx::LS_A_BACKSTAB );
 	if ( UpdateParryFall( player ) ) {
 		return;
 	}
