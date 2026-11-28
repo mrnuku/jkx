@@ -139,6 +139,14 @@ scriptEvent float playBodyAnim(string clip);
 void poseFlipTarget() {
     $throw_target.playBodyAnim(sys.getcvar("flipPose"));
 }
+void sampleFlipFlight() {
+    float i;
+    for (i = 0; i < 80; i++) {
+        sys.println("FLIP_FLIGHT t=" + sys.getTime() + " p=" + $player1.getOrigin() + " v=" + $player1.getLinearVelocity()
+                    + " slow=" + $player1.getIntKey("slowMoFall"));
+        sys.waitFrame();
+    }
+}
 void prepareRearTrace() {
     $throw_target.setOrigin($player1.getOrigin() + '0 96 0');
     $player1.setKey("lookEnemy", "0");
@@ -768,8 +776,9 @@ def main() -> None:
                 pose, delay = flip_poses[case]
                 commands += [f"set flipPose {pose}", "testMission call poseFlipTarget", f"wait {delay}"]
             commands += ["testMission call reportTrackedOpponent", "wait 2", "openq4_testInput 160 attack",
-                         "wait 5", "testMission throw_target", "openq4_testInput 200 jump attack", "wait 1",
-                         "openq4_testInput 0", "testMission throw_target", "wait 79", "echo END_FLIP"]
+                         "wait 5", "testMission throw_target", "testMission call sampleFlipFlight", "openq4_testInput 200 jump attack", "wait 1",
+                         "openq4_testInput 0", "testMission throw_target", "wait 2", "openq4_testInput 192 right 127",
+                         "wait 77", "echo END_FLIP"]
         commands.append("echo SABER_SMOKE_DONE")
     if args.rear_range:
         label = "pit-player-rear-range"
@@ -830,6 +839,7 @@ def main() -> None:
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
     if args.medium_flip:
+        flights = {}
         for case, _, _, _, expected in flip_cases:
             trial = text.split(f"FLIP_{case} ", 1)[1].split("END_FLIP", 1)[0]
             assert "TRACKED_OPPONENT throw_target" in trial, case
@@ -847,7 +857,19 @@ def main() -> None:
             starts = re.findall(r"^SABER_BIND actor=player1 .*clip=(\w+) both=1 .*event=jump_attack$", trial, re.M)
             assert len(starts) == int(expected), (case, starts)
             assert all(clip in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1") for clip in starts), starts
+            flights[case] = [tuple(map(float, row)) for row in re.findall(
+                r"^FLIP_FLIGHT t=([\d.]+) p=\S+ \S+ (\S+) v=(\S+) (\S+) (\S+) slow=(\d+)$", trial, re.M)]
             print(case, starts)
+        flip, jump = flights["off_axis"], flights["locked"]
+        assert len(flip) >= 70 and len(jump) >= 70
+        def acceleration(samples):
+            return (samples[2][4] - samples[10][4]) / (samples[10][0] - samples[2][0])
+        assert math.isclose(acceleration(flip) * 2, acceleration(jump), rel_tol=0.01)
+        assert all(abs(row[2]) < 0.1 and abs(row[3] - 150) < 0.1 and row[5] == 1 for row in flip[2:12])
+        assert max(abs(row[2]) for row in jump[2:12]) > 1
+        assert flip[-1][5] == 0 and abs(flip[-1][4]) < 0.1
+        print(f"Flip gravity {acceleration(flip):.1f}, ordinary jump {acceleration(jump):.1f}; "
+              f"flip apex {max(row[1] for row in flip):.2f}, landed at {flip[-1][1]:.2f}.")
         return
     if args.allied_contact:
         trial = text.split("ALLIED_STRIKE ", 1)[1]

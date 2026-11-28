@@ -1589,6 +1589,8 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		owner->StartSoundShader( declManager->FindSound( "sound/jk2/player_saber_jump.wav" ), SND_CHANNEL_ANY, 0, false,
 								 &jumpMsec );
 		if ( move != jkx::LS_A_LUNGE ) {
+			owner->spawnArgs.SetBool( "slowMoFall", true );
+			owner->spawnArgs.Delete( "jump_extend" );
 			owner->StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, false,
 									 &forceMsec );
 		}
