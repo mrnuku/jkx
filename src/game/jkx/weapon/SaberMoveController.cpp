@@ -1135,11 +1135,16 @@ jkxSaberMoveController *HeldController( idActor *actor ) {
 
 int LockStrength( idActor &actor ) {
 	const int	skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	const char *type  = actor.GetEntityDefName( );
-	const int	base  = ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) )
-							? 5
-							: actor.spawnArgs.GetInt( "saber_offense", "1" );
-	return base + jk2::RandomInteger( gameLocal.random, skill + 1 );
+	const char *type  = actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) );
+	const int base = actor.IsType( jkxJedi::Type ) && ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) )
+						 ? 5
+						 : actor.spawnArgs.GetInt( "saber_offense", "1" );
+	const int strength = base + jk2::RandomInteger( gameLocal.random, skill + 1 );
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_LOCK_STRENGTH t=%d actor=%s class=%s base=%d strength=%d\n", gameLocal.time,
+						  actor.GetName( ), type, base, strength );
+	}
+	return strength;
 }
 
 void PlayLockLossVoice( idActor &actor, bool pain, int value ) {
@@ -1626,7 +1631,7 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 											  : 1 + jk2::RandomInteger( gameLocal.random, 3 ) )
 									 : 0;
 			if ( won ) {
-				const char *type = loser.GetEntityDefName( );
+				const char *type = loser.spawnArgs.GetString( "npc_class", loser.GetEntityDefName( ) );
 				const bool	master =
 					!idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) || !idStr::Icmp( type, "tavion" );
 				finisher =

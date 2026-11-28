@@ -3329,3 +3329,7 @@ In the staged Pit fixture the same held cut at 3488 ms previously accumulated 6 
 Run `python tools/tests/saber_maglock_gallery.py "<Outcast GameData/base>" "<Quake 4 installation>" --visible` to rebuild the room and watch the Bespin lock test. To explore it manually, enter `devmap jk2/maglock_gallery`. The fixture scans the retail BSPs and copies the door brushes, face UVs, movement directions, original lock standoffs and paired leaves into eight lit bays. Campaign script receivers and surrounding mission geometry are outside the fixture.
 
 The staged JKX run found eight mounted, damageable locks across ten leaves from six maps. The player saber destroyed Bespin Streets lock 147 and forward input took the player from X=100 through the frame to X=178.87. The remaining seven locks passed the mounting check; traversal after destruction was exercised only on the first door.
+
+### NPC class in saber locks
+
+Outcast uses the actor's NPC class for the Luke and Desann lock-strength bonus and for the boss health threshold in lock finishers. The JKX lock controller now reads the authored class, falling back to the definition name for actors without a class key. A controlled Pit test gave the Luke definition Reborn class and saber offense 1. At medium difficulty its nine post-save strength draws were all 1 or 2. Reloading reproduced each draw, every paired frame, and Tavion's victory at 5376 ms. This fixture checks strength and restore. The class-dependent finisher health threshold was compared in source only.

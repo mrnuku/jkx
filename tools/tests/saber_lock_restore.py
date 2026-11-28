@@ -56,7 +56,10 @@ def main():
     parser.add_argument("--hide-limb", action="store_true", help="verify the lethal hand finisher with dismemberment disabled")
     parser.add_argument("--next-enemy", action="store_true", help="give Luke a second opponent immediately after the hand finisher")
     parser.add_argument("--lock-push", action="store_true", help="use two civilian-rank duelists on easy to exercise the late rank-three Push decision")
+    parser.add_argument("--class-strength", action="store_true", help="check a Reborn-class variant using Luke's definition")
     args = parser.parse_args()
+    if args.class_strength and (args.lock_only != "tavion" or args.lock_push or args.expect_finisher):
+        parser.error("--class-strength requires --lock-only tavion without a forced outcome")
     if args.hide_limb and args.expect_finisher != "hand":
         parser.error("--hide-limb requires --expect-finisher hand")
     if args.next_enemy and (args.lock_only != "reborn" or args.expect_finisher != "hand"):
@@ -104,6 +107,9 @@ def main():
         end = commands.index("echo RESUME_PAIR") + 2
         commands = tuple(line if line == "remove tavion" else line.replace("tavion", args.lock_only)
                          for line in commands[:end]) + ("wait 1000", "echo PAIR_DONE")
+        if args.class_strength:
+            commands = tuple(line + " npc_class reborn saber_offense 1" if line.startswith("spawn luke ") else line
+                             for line in commands)
         if args.lock_push:
             commands = tuple(
                 line + " npc_rank civilian force_push_level 3" if line.startswith("spawn reborn ") else
@@ -201,6 +207,12 @@ void watchFinisher() {
         assert uninterrupted and restored and uninterrupted[0] == restored[0], (uninterrupted, restored)
         print(restored[0])
     if args.lock_only:
+        if args.class_strength:
+            draws = re.compile(r"^SABER_LOCK_STRENGTH t=(\d+) actor=luke class=reborn base=(\d+) strength=(\d+)$", re.M)
+            original = draws.findall(continued.split("SABER_UNLOCK", 1)[0])
+            assert original and original == draws.findall(after.split("SABER_UNLOCK", 1)[0]), original
+            assert all(base == "1" and strength in ("1", "2") for _, base, strength in original), original
+            print(f"Reborn-class Luke: {len(original)} strength draws reproduced after reload")
         ticks = re.compile(r"^SABER_LOCK_TICK .+$", re.M)
         end = re.compile(rf"^{outcome} ", re.M)
         assert ticks.findall(end.split(continued, 1)[0]) == ticks.findall(end.split(after, 1)[0])
