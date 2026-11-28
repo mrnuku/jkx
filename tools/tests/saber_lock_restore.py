@@ -152,7 +152,9 @@ def main():
             commands = tuple(line + " BOTH_A1_TL_BR" if line == "testHitMaterials luke saberLock reborn" else line
                              for line in commands)
             commands += ("echo RECOIL_CONTROL", "loadGame saber_pair_fixture", "ai_debugActions *",
-                         "testMission call leaveAfterDisarm", "wait 600", "echo END_RECOIL_CONTROL")
+                         "testMission call leaveAfterDisarm", "wait 600", "echo END_RECOIL_CONTROL",
+                         "loadGame saber_pair_fixture", "ai_debugActions *", "testMission call surviveAfterDisarm",
+                         "wait 1000", "echo END_CONTESTED_RECOVERY")
         if args.boss_threshold:
             commands = tuple(line + " npc_class tavion" if line.startswith("spawn reborn ") else line
                              for line in commands)
@@ -234,10 +236,17 @@ def main():
                          "void setProtectedHealth() { $reborn.setHealth(51); }\n")
         if args.clockwise_disarm:
             stream.write("""
-void leaveAfterDisarm() {
+void waitForDisarm() {
     float deadline = sys.getTime() + 10;
     while (!$reborn.getIntKey("saberReturningUnlit") && sys.getTime() < deadline) { sys.waitFrame(); }
+}
+void leaveAfterDisarm() {
+    waitForDisarm();
     if ($reborn.getIntKey("saberReturningUnlit")) { $luke.remove(); }
+}
+void surviveAfterDisarm() {
+    waitForDisarm();
+    if ($reborn.getIntKey("saberReturningUnlit")) { $reborn.setHealth(500); }
 }
 """)
         if args.rng_offset:
@@ -321,6 +330,7 @@ void watchFinisher() {
     before, after = re.split(r"(?m)^RESUME_PAIR\s*$", text)
     if args.clockwise_disarm:
         after, recovery = re.split(r"(?m)^RECOIL_CONTROL\s*$", after)
+        recovery, contested = re.split(r"(?m)^END_RECOIL_CONTROL\s*$", recovery)
     hand_replay = ""
     if args.expect_finisher == "hand" and not args.hide_limb:
         after, hand_replay = re.split(r"(?m)^HAND_CHECKPOINT\s*$", after)
@@ -488,6 +498,18 @@ void watchFinisher() {
                     assert timeout and catches == [timeout[1]], "Expected one automatic recovery without an opponent"
                     assert 5000 < int(timeout[1]) - int(timeout[2]) <= 5016
                     print(f"Reborn lost the lock at {tick}, recoil ended at {end_time}, survivor recovered at {timeout[1]} ms.")
+                    assert finish.findall(contested) == events and int(release.search(contested)[1]) == end_time
+                    caught = re.search(rf"^DUEL_SABER_CATCH t=(\d+) actor={loser}$", contested, re.M)
+                    assert caught and int(caught[1]) >= end_time, "Expected a survived recoil and wrist catch"
+                    before_catch = contested[:caught.start()]
+                    wrist = re.search(rf"^DUEL_CATCH_CHECK t={caught[1]} actor={loser} distance=([.\d]+) "
+                                      r"startSolid=0 fraction=1.0000 broken=0$", before_catch, re.M)
+                    assert wrist and float(wrist[1]) <= 16
+                    hits = re.findall(rf"^JKX_DUELIST_HIT luke {loser} \d+ t=(\d+) damage=[1-9]", before_catch, re.M)
+                    assert any(int(tick) < int(t) < int(caught[1]) for t in hits), "No incoming hit while disarmed"
+                    counter = re.search(rf"^JKX_DUELIST_HIT {loser} luke \d+ t=(\d+) damage=[1-9]", contested[caught.end():], re.M)
+                    assert counter, "Rearmed NPC never hit its opponent"
+                    print(f"Under attack the Reborn caught at {caught[1]} ms, then hit Luke at {counter[1]} ms.")
             print(events[0])
         print("Every paired frame, input and release matched across restore.")
         return
