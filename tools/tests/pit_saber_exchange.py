@@ -507,6 +507,29 @@ def neutral_aim_commands(style):
     return commands + ["set g_saberAutoAim 1", "echo EXCHANGE_DONE", "wait 5"]
 
 
+def check_swing_audio(trace, root, required):
+    samples = root / ".install/jkx/sound/jk2"
+    durations = {}
+    for cue in range(1, 10):
+        name = "saber_swing" if cue == 1 else f"saberhup{cue}"
+        with wave.open(str(samples / f"{name}.wav")) as sound:
+            durations[cue] = 1000 * sound.getnframes() / sound.getframerate()
+    observed = set()
+    for actor, move, style, cue, duration in re.findall(
+            r"^SABER_SWING_SOUND actor=(\S+) move=(\d+) style=(\d+) cue=(\d+) duration=(\d+)$", trace, re.M):
+        move, style, cue, duration = map(int, (move, style, cue, duration))
+        if 4 <= move <= 10:  # LS_A_TL2BR through LS_A_T2B
+            first = {1: 1, 2: 4, 3: 7, 4: 7, 5: 1}[style]
+            observed.add((actor, style))
+        elif 11 <= move <= 17 or (18 <= move <= 24 and style == 3):
+            first = 1
+        else:
+            raise AssertionError(f"Unexpected swing cue on move {move}, style {style}")
+        assert first <= cue < first + 3 and abs(duration - durations[cue]) < 2, (actor, move, style, cue, duration)
+    assert required <= observed, (required, observed)
+    print(f"Verified retail swing groups and sample durations for {sorted(observed)}")
+
+
 def check_neutral_aim(trace):
     for enabled in (1, 0):
         trial = trace.split(f"NEUTRAL_AIM_{enabled} ", 1)[1].split("NEUTRAL_AIM_END", 1)[0]
@@ -2243,6 +2266,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--openjo", type=Path)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--check-swing-audio", action="store_true", help="verify style-specific sounds for the player and Tavion or for Desann in a spectator battle")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--from-spawn", action="store_true",
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
@@ -2389,6 +2413,9 @@ def main():
         parser.error("--player-lunge requires --engage-tavion --style 1 and its own attack inputs")
     if args.desann_guard and (not args.replay_wound or args.check_neutral_aim or args.wound_directions or args.require_wounded_lock or args.style):
         parser.error("--desann-guard requires the ordinary --replay-wound checkpoint with its saved style")
+    if args.check_swing_audio and not (args.native_only and (
+            (args.engage_tavion and args.style) or (args.battle and args.opponent == "desann"))):
+        parser.error("--check-swing-audio requires a native styled player encounter or a Desann battle")
     if args.check_neutral_aim and not (args.replay_wound and args.style == 2 and not args.require_wounded_lock and not args.wound_directions):
         parser.error("--check-neutral-aim requires a medium-style wounded replay on its own")
     if args.wound_timing and not (args.replay_wound and args.style == 1 and not (args.wound_directions or args.require_wounded_lock or args.desann_guard or args.check_neutral_aim)):
@@ -3469,6 +3496,9 @@ void presentAlternateTarget() {
                       "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0), visible=True)
     if re.search(r"(?m)^(?:FATAL|ERROR):", log):
         raise RuntimeError(f"Engine error in {engine_log}")
+    if args.check_swing_audio:
+        required = {("desann", 4)} if args.battle else {("player1", args.style), ("tavion", 5)}
+        check_swing_audio(engine_log.read_text(encoding="utf-8", errors="replace"), root, required)
     if args.desann_guard:
         report_desann_guard(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
