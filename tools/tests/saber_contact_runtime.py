@@ -220,13 +220,15 @@ def check_maglock_face(root, profile, q4, native_run):
                 "testWeaponScope weapon_saber", "wait 90", "saveGame maglock_face_initial"]
     for mode, button in (("held", "attack"), ("flight", "zoom")):
         for name, cover, lock in (("clear", "", True), ("hidden", "coverCenter", True),
-                                  ("control", "coverCenter", False), ("distant", "coverShooter", True)):
+                                  ("control", "coverCenter", False), ("brush", "", False), ("distant", "coverShooter", True)):
             if name == "distant" and mode == "held":
                 continue
             commands += ["loadGame maglock_face_initial", "wait 10", f"echo MAGLOCK_{mode}_{name}",
                          "testMission call placePanel"]
             if mode == "flight":
                 commands += ["testMission call movePanel"]
+            if name == "brush":
+                commands += ["testMission call markBrush"]
             if lock:
                 commands += ["testMission call markMaglock"]
             if cover:
@@ -246,6 +248,9 @@ def check_maglock_face(root, profile, q4, native_run):
     sys.setSpawnArg("maxs", "3 24 24");
     entity panel = sys.spawn("func_static");
     panel.setOrigin($player1.getOrigin() + '36 0 36');
+}
+void markBrush() {
+    $lock_panel.setKey("bmodel", "1");
 }
 void markMaglock() {
     $lock_panel.setKey("source_class", "misc_maglock");
@@ -297,6 +302,16 @@ void coverCenter() {
     for mode in ("held", "flight"):
         assert int(cases[f"{mode}_clear"]) < 10000 and int(cases[f"{mode}_hidden"]) == 10000, cases
         assert cases[f"{mode}_control"] == cases[f"{mode}_clear"], cases
+    for mode in ("held", "flight"):
+        totals = {}
+        for name in ("clear", "brush"):
+            segment = trace.split(f"\nMAGLOCK_{mode}_{name} ", 1)[1].split("testMission: name=lock_panel", 1)[0]
+            totals[name] = [float(x) for x in re.findall(r"^JKX_DUELIST_HIT player1 lock_panel .* total=([\d.]+) ", segment, re.M)]
+        assert totals["clear"] and len(totals["clear"]) == len(totals["brush"]), totals
+        assert all(0 < b <= m for b, m in zip(totals["brush"], totals["clear"])), totals
+        if mode == "held":
+            assert any(b < m for b, m in zip(totals["brush"], totals["clear"])), totals
+        print(f"{mode} unclamped swipe totals: {totals}")
     assert cases["flight_distant"] == cases["flight_clear"], cases
     blocked = trace.split("\nMAGLOCK_flight_hidden ", 1)[1].split("\nMAGLOCK_flight_control ", 1)[0]
     assert re.search(r"^SABER_PLAYER_FLIGHT .*?victims=1 blocked=0 actor=player1", blocked, re.M)

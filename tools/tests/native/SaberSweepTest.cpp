@@ -56,7 +56,9 @@ static bool CheckBoundsDamage( ) {
 	return jkx::SaberBoundsDamage( 2, 20, 0.75f, false, true ) == 10 &&
 		   jkx::SaberBoundsDamage( 2, 20, 0, true, false ) == 20 &&
 		   jkx::SaberBoundsDamage( 2, 20, 0, true, true ) == 40 &&
-		   jkx::SaberBoundsDamage( 0.5f, 0.25f, 0.5f, false, false ) == 0.25f;
+		   jkx::SaberBoundsDamage( 0.5f, 0.25f, 0.5f, false, false ) == 0.25f &&
+		   jkx::SaberBoundsDamage( 2, 20, 0.75f, false, false, true ) == 5 &&
+		   jkx::SaberBoundsDamage( 0.5f, 20, 0.75f, false, false, true ) == 2.5f;
 }
 
 // Front faces of two disjoint slabs, with a different joint for each slab.
