@@ -52,6 +52,13 @@ struct tracer_t {
 	}
 };
 
+static bool CheckBoundsDamage( ) {
+	return jkx::SaberBoundsDamage( 2, 20, 0.75f, false, true ) == 10 &&
+		   jkx::SaberBoundsDamage( 2, 20, 0, true, false ) == 20 &&
+		   jkx::SaberBoundsDamage( 2, 20, 0, true, true ) == 40 &&
+		   jkx::SaberBoundsDamage( 0.5f, 0.25f, 0.5f, false, false ) == 0.25f;
+}
+
 // Front faces of two disjoint slabs, with a different joint for each slab.
 // The callback has the renderer's nearest-front-face semantics.
 static bool CheckBodyIntervals( ) {
@@ -351,7 +358,7 @@ int main( ) {
 		 jkx::LockForCut( jkx::LS_READY, fraction ) != jkx::LOCK_NONE ) {
 		return 15;
 	}
-	if ( !CheckBodyIntervals( ) ) {
+	if ( !CheckBoundsDamage( ) || !CheckBodyIntervals( ) ) {
 		return 11;
 	}
 	if ( jkx::SaberDamageBeforeGuard( 0.6f, 0.4f, true, false ) ||

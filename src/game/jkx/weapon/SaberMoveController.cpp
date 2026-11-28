@@ -498,8 +498,8 @@ int CompareWielders( const heldBlade_t *a, const heldBlade_t *b ) {
 	return a->actor.GetEntityNum( ) - b->actor.GetEntityNum( );
 }
 
-void AddBodySample( contactPass_t &pass, idEntity &victim, float depth, float amount, float fraction,
-					const hitWeight_t &weight, const idVec3 &point, const idVec3 &direction, const idVec3 &normal ) {
+void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float fraction, const hitWeight_t &weight,
+					const idVec3 &point, const idVec3 &direction, const idVec3 &normal ) {
 	int i = 0;
 	while ( i < pass.victims.Num( ) && pass.victims[ i ].entity.GetEntity( ) != &victim ) {
 		++i;
@@ -518,7 +518,7 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float depth, float am
 		contact.modifier		 = 1.0f;
 	}
 	victimContact_t &contact = pass.victims[ i ];
-	contact.total += idMath::Ceil( depth * amount );
+	contact.total += amount;
 	contact.fraction		   = fraction;
 	if ( weight.healthFraction > contact.location ) {
 		contact.location = weight.healthFraction;
@@ -651,14 +651,19 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 				const idMat3	 inverse = physics->GetAxis( ).Transpose( );
 				const idVec3	 local	 = ( start - physics->GetOrigin( ) ) * inverse;
 				float			 entry	 = 0.0f;
-				if ( ( physics->GetBounds( ).ContainsPoint( local ) ||
-					   physics->GetBounds( ).RayIntersection( local, direction * inverse, entry ) ) &&
+				const bool		 startsInside = physics->GetBounds( ).ContainsPoint( local );
+				if ( ( startsInside || physics->GetBounds( ).RayIntersection( local, direction * inverse, entry ) ) &&
 					 entry >= 0.0f && entry <= distance ) {
-					AddBodySample( pass, *victim, 1.0f, sweep.baseDamage * multiplier, entry / reach, { 0.0f, 4 },
-								   start + direction * entry, direction, -direction );
+					const float fraction = entry / reach;
+					const bool	endsInside =
+						startsInside && physics->GetBounds( ).ContainsPoint( local + ( direction * inverse ) * reach );
+					const float amount =
+						SaberBoundsDamage( sweep.baseDamage * multiplier, reach, fraction, startsInside, endsInside );
+					AddBodySample( pass, *victim, amount, fraction, { 0.0f, 4 }, start + direction * entry, direction,
+								   startsInside ? direction : -direction );
 				}
 			} else if ( victim == gameLocal.GetTraceEntity( wall ) ) {
-				AddBodySample( pass, *victim, 1.0f, sweep.baseDamage * multiplier, wall.fraction, { 0.0f, 4 },
+				AddBodySample( pass, *victim, idMath::Ceil( sweep.baseDamage * multiplier ), wall.fraction, { 0.0f, 4 },
 							   wall.endpos, direction, -direction );
 			}
 			continue;
@@ -707,7 +712,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 			}
 			const bool	  crossedSurface  = first.surfaceDistance <= first.exit;
 			const idVec3 &damageDirection = crossedSurface ? first.normal : direction;
-			AddBodySample( pass, *victim, depth, damage, first.enter / reach, weight,
+			AddBodySample( pass, *victim, idMath::Ceil( depth * damage ), first.enter / reach, weight,
 						   start + direction * first.ContactDistance( ), damageDirection,
 						   crossedSurface ? first.normal : -direction );
 		}
@@ -844,7 +849,7 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 								 !idStr::Icmp( victim->spawnArgs.GetString( "npc_class", victim->GetEntityDefName( ) ),
 											   "galak_mech" ) ) );
 		const char *damage = mild ? "damage_saber_contact" : jkx::SaberStyleDamageDef( sweep.power );
-		if ( victim->spawnArgs.GetBool( "breakable" ) ) {
+		if ( victim->IsType( jkxMaglock::Type ) || victim->spawnArgs.GetBool( "breakable" ) ) {
 			damage = "damage_saber_brush";
 		}
 		const idDict *def	  = gameLocal.FindEntityDefDict( damage, false );
