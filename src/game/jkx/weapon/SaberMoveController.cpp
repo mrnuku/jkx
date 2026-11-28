@@ -588,21 +588,22 @@ void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 	}
 }
 
-void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &start, const idVec3 &end, float multiplier,
+bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &start, const idVec3 &end, float multiplier,
 				bool extrapolate ) {
 	idActor	   *owner	  = sweep.actor.GetEntity( );
 	idVec3		direction = end - start;
 	const float length	  = direction.Normalize( );
 	if ( length == 0.0f || owner == NULL ) {
-		return;
+		return false;
 	}
 	const float reach = length + ( extrapolate ? 16.0f : 0.0f );
 	++pass.sampleRays;
 	trace_t		wall;
 	gameLocal.TracePoint( owner, wall, start, start + direction * reach, MASK_SOLID, owner );
+	bool		hitWorld = wall.fraction < 1.0f && wall.c.entityNum == ENTITYNUM_WORLD;
 	const float distance = reach * wall.fraction;
 	if ( distance <= 0.001f ) {
-		return;
+		return hitWorld;
 	}
 	for ( int i = 0; i < pass.candidates.Num( ); ++i ) {
 		const guardCandidate_t &candidate = pass.candidates[ i ];
@@ -612,7 +613,11 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		} else if ( !candidate.bounds.RayIntersection( start, direction, at ) ) {
 			continue;
 		}
-		if ( at < 0 || at >= distance || at / reach >= pass.guard.fraction ) {
+		if ( at < 0 || at >= distance ) {
+			continue;
+		}
+		hitWorld = false;
+		if ( at / reach >= pass.guard.fraction ) {
 			continue;
 		}
 		pass.guard = { start + direction * at, candidate.defender, at / reach, start, wall.endpos };
@@ -629,7 +634,11 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		const idVec3 physicalEnd	= start + direction * physicalLength;
 		const float	 local	  = jkx::SaberClosestPoints( start, physicalEnd, other.base, other.tip, cross, nearest );
 		const float	 fraction = local * physicalLength / reach;
-		if ( ( cross - nearest ).LengthSqr( ) <= 4.0f && fraction < pass.guard.fraction ) {
+		if ( ( cross - nearest ).LengthSqr( ) <= 4.0f && fraction < wall.fraction ) {
+			hitWorld = false;
+			if ( fraction >= pass.guard.fraction ) {
+				continue;
+			}
 			pass.guard = { cross, i, fraction, start, wall.endpos };
 		}
 	}
@@ -654,6 +663,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 				const bool		 startsInside = physics->GetBounds( ).ContainsPoint( local );
 				if ( ( startsInside || physics->GetBounds( ).RayIntersection( local, direction * inverse, entry ) ) &&
 					 entry >= 0.0f && entry <= distance ) {
+					hitWorld			 = false;
 					const float fraction = entry / reach;
 					const bool	endsInside =
 						startsInside && physics->GetBounds( ).ContainsPoint( local + ( direction * inverse ) * reach );
@@ -695,6 +705,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 			depth += spans[ j ].exit - spans[ j ].enter;
 		}
 		if ( depth > 0.0f ) {
+			hitWorld			 = false;
 			float	   damage	 = sweep.baseDamage * multiplier;
 			idActor	  &target	 = *static_cast<idActor *>( victim );
 			const bool enemyTeam = ( owner->team == TEAM_MARINE && target.team == TEAM_STROGG ) ||
@@ -721,6 +732,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 						   crossedSurface ? first.normal : -direction );
 		}
 	}
+	return hitWorld;
 }
 
 void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight = false ) {
@@ -764,7 +776,7 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 		SampleRay( sweep, pass, sweep.base, sweep.tip, 4.0f, false );
 		return;
 	}
-	SampleRay( sweep, pass, sweep.previousBase, sweep.base, 1.0f, true );
+	bool		   hitWorld	 = SampleRay( sweep, pass, sweep.previousBase, sweep.base, 1.0f, true );
 	const float	   cosine	 = before * after;
 	const float	   arc	 = sweep.baseDamage > 0.1f && idMath::Fabs( cosine ) < 0.67f ? 0.33f / ( 1.0f - cosine ) : 1.0f;
 	const idAngles from	 = before.ToAngles( );
@@ -776,9 +788,12 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 		const idVec3 base	  = sweep.previousBase + ( sweep.base - sweep.previousBase ) * fraction;
 		const idVec3 axis	  = fraction == 1.0f ? after : ( from + delta * fraction ).ToForward( );
 		for ( step = 8.0f; step < Min( length, oldLength ); step += 12.0f ) {
-			SampleRay( sweep, pass, previous + before * step, base + axis * step, 1.0f, true );
+			if ( SampleRay( sweep, pass, previous + before * step, base + axis * step, 1.0f, true ) || hitWorld ) {
+				hitWorld = true;
+				break;
+			}
 		}
-		if ( fraction == 1.0f ) {
+		if ( hitWorld || fraction == 1.0f ) {
 			break;
 		}
 		before	 = axis;
@@ -1318,6 +1333,26 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 							  hit.entity.GetEntity( )->GetName( ), hit.fraction, hit.total );
 		}
 		gameLocal.Printf( "SABER_PROBE_TOTAL mode=%d victims=%d damage=%.1f\n", mode, hits, total );
+	}
+	// Translate a horizontal blade toward a traced floor, then repeat above it.
+	const idVec3 up( 0, 0, 1 );
+	const idVec3 origin = a + axis.Cross( up ) * 72.0f;
+	trace_t		 floor;
+	gameLocal.TracePoint( &actor, floor, origin, origin - up * 256.0f, MASK_SOLID, &actor );
+	if ( floor.fraction < 1.0f && floor.c.entityNum == ENTITYNUM_WORLD ) {
+		for ( int i = 0; i < 2; ++i ) {
+			heldBlade_t sweep  = { };
+			sweep.actor		   = &actor;
+			sweep.due		   = true;
+			sweep.baseDamage   = 2.5f;
+			sweep.base		   = floor.endpos + up * ( 4.0f + i * 48.0f );
+			sweep.previousBase = sweep.base + up * 2.0f;
+			sweep.tip		   = sweep.base + axis * 48.0f;
+			sweep.previousTip  = sweep.previousBase + axis * 48.0f;
+			contactPass_t pass;
+			CollectPass( sweep, pass );
+			gameLocal.Printf( "SABER_WORLD_PROBE height=%d rays=%d\n", 4 + i * 48, pass.sampleRays );
+		}
 	}
 }
 
