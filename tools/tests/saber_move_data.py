@@ -13,6 +13,40 @@ def rows(text):
             for row in re.findall(r'\{\s*("[^"]+"[^{}]+)\}', text)]
 
 
+def check_lock_entries(root, retail, moves):
+    reference = uncomment((retail / "wp_saber.cpp").read_text())
+    selection = reference.split("qboolean WP_SabersCheckLock( ", 1)[1].split("\n}", 1)[0]
+    setup = reference.split("qboolean WP_SabersCheckLock2( ", 1)[1].split("\n}", 1)[0]
+    modes = {mode: (attack, defend, float(fraction)) for mode, attack, defend, fraction in
+             re.findall(r"case (LOCK_\w+):\s*attAnim = (\w+);\s*defAnim = (\w+);\s*attStart = ([.\d]+)f;", setup)}
+    branches = re.findall(r"if \( (ent[12])->client->ps.torsoAnim == (BOTH_A1_\w+)([^)]*)\)\s*\{\s*(?:\{\s*)?"
+                          r"return WP_SabersCheckLock2\( (ent[12]), (ent[12]), (LOCK_\w+) \);", selection)
+    assert len(branches) == 14 and len(modes) == 7
+    folder = root / "src/game/jkx/weapon"
+    controller = uncomment((folder / "SaberMoveController.cpp").read_text())
+    lock = uncomment((folder / "SaberLock.h").read_text())
+    priority = re.findall(r"LS_A_\w+", controller.split("priority[] = {", 1)[1].split("}", 1)[0])
+    cut_rules = lock.split("inline saberLockPose_t LockForCut(", 1)[1].split("default:", 1)[0]
+    keys = re.findall(r"LOCK_\w+", lock.split("enum saberLockPose_t {", 1)[1].split("};", 1)[0])
+    clips = re.findall(r'"([^"]*)"', lock.split("inline const char *LockClip(", 1)[1].split("};", 1)[0])
+    clip = dict(zip(keys, clips, strict=True))
+    pairs = re.findall(r"case (LOCK_\w+):\s*return (LOCK_\w+);", lock.split("LockPair(", 1)[1].split("default:", 1)[0])
+    poses = {first: (clip[first], clip[second]) for first, second in pairs}
+    dispatch = controller.split("for ( int cut = 0; cut < 7; ++cut )", 1)[1].split("if ( cutA == LS_NONE", 1)[0]
+    assert re.findall(r"if \( (cut[AB]) == priority\[ cut \] \) \{\s*locked = BeginPair\( \*(\w+), \*(\w+), (cut[AB]) \);\s*break;", dispatch) == [
+        ("cutA", "attacker", "defender", "cutA"), ("cutB", "defender", "attacker", "cutB")]
+    start = {move: (*poses[pose], float(fraction or "0.5")) for move, fraction, pose in
+             re.findall(r"case (LS_A_\w+):\s*(?:fraction = ([.\d]+)f;\s*)?return (LOCK_\w+);", cut_rules)}
+    assert "fraction = 0.5f;" in cut_rules and len(priority) == len(start) == 7
+    for index, (actor, first_clip, rest, initiator, peer, mode) in enumerate(branches):
+        move = priority[index // 2]
+        assert actor == initiator == ("ent2" if index % 2 else "ent1") and initiator != peer
+        assert moves[move] == first_clip and start[move] == modes[mode], (move, mode)
+        assert re.findall(r"(ent[12])->client->ps.torsoAnim == (BOTH_A\d_\w+)", rest) == [
+            (actor, first_clip.replace("A1_", f"A{style}_")) for style in range(2, 6)]
+    print("Seven lock entry cuts match retail priority, initiator, poses and starting fraction across five styles")
+
+
 def audit(root, retail, mod):
     source = uncomment((retail / "bg_panimate.cpp").read_text())
     header = uncomment((retail / "wp_saber.h").read_text())
@@ -33,6 +67,7 @@ def audit(root, retail, mod):
         return re.findall(r"\bLS_\w+", text.split("transitionMove", 1)[1].split("};", 1)[0])
     assert len(transitions(data)) == 64 and transitions(source) == transitions(data)
     print(f"{len(names)} move IDs and complete rows, 64 quadrant transitions match retail")
+    check_lock_entries(root, retail, {name: row[1].strip('"') for name, row in zip(names, actual)})
     movement = uncomment((retail / "bg_pmove.cpp").read_text())
     offense = uncomment((root / "src/game/jkx/weapon/SaberOffense.h").read_text())
     for rule, reference, converted in (("PM_SpinningSaberAnim", movement, "SpinningSaberPose"),
