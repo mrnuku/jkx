@@ -3365,3 +3365,11 @@ In Outcast, WP_SaberDamageForTrace reports a world hit to WP_SaberDamageTrace. T
 In the staged Pit floor probe, the same 48-unit blade translated downward two units. At four units of clearance the extrapolated rays reached the floor and three samples ran (base, first intermediate point, tip). At 52 units of clearance all six ran. Run saber_lock_restore.py with --sweep-only and the retail Q4 path to repeat this check independently. The full paired-lock restore also passed.
 
 On the safe-left route the medium-style player failed the damaging-contact check: four tested rays entered Tavion's render bounds but none crossed her posed triangles. Tavion landed three hits. In the easy strong-style exchange the player dealt 19, 24 and 36 damage and Tavion landed two hits. Both attacks and reload checks used the staged module. Neither ordinary exchange entered a lock.
+
+### Blade interception during a moving sweep
+
+WP_SaberDamageTrace clips the hilt displacement and interpolates blade direction after a base interception. Within an arc it records the tip before interpolating the direction for the next radial sample. It finishes that group of radial samples, skips later arc segments, and traces the adjusted tip. The shared JKX moving sweep now follows this order.
+
+In the visible Pit sweep probe the blade translated 16 units. A guard eight units into the extrapolated 32-unit ray intercepted at fraction 0.25. Both a hilt interception and an interception 20 units along the blade reduced forward tip travel to 4.00 units. Raising the guard eight units clear preserved all 16.00 units. With a 90-degree turn at the same base interception, forward travel measured 6.30 units for a six-unit blade and 4.29 for a 48-unit blade. The longer blade crossed four radial sampling positions. These five checks run with saber_lock_restore.py --sweep-only.
+
+In a safe-left, medium-style player exchange the trace recorded a player interception at 13280 ms with fraction 0.7433 and tip displacement 33.520 units from the unobstructed endpoint. Tavion won a lock at 16192 ms while both actors had full health. Both landed subsequent hits. The player dealt 8, 33, 8 and 10 damage, and the route completed 60 input intervals. The lock did not reach the health gate for a finisher.

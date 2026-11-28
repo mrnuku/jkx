@@ -55,6 +55,12 @@ def check_sweeps(trace):
     print("Two victims, idle contact, near miss, extending, retracting and one-unit blade:", samples)
     world = re.findall(r"^SABER_WORLD_PROBE height=(\d+) rays=(\d+)", trace, re.M)
     assert world == [("4", "3"), ("52", "6")], world
+    guards = re.findall(r"^SABER_GUARD_PROBE mode=(\d+) fraction=([.\d]+) tipTravel=([.\d]+)", trace, re.M)
+    # A quarter of a 90-degree turn moves the six-unit tip 6*sin(22.5 degrees) along X.
+    # Four radial samples on the long blade leave the saved tip at 22.5 / 4**3 degrees.
+    expected = [(0, 0.25, 4), (1, 0.25, 4), (2, 1, 16), (3, 0.25, 6.30), (4, 0.25, 4.29)]
+    assert [(int(i), float(f), float(t)) for i, f, t in guards] == expected, guards
+    print("Base interception, intermediate interception and near miss:", guards)
     print("Floor-clipped and clear sweep ray counts:", world)
 
 
