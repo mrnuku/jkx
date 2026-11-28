@@ -335,7 +335,7 @@ void jkxWeaponSaber::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 	const int settled = spawnArgs.GetInt( "throw_settled", "-1" );
 	if ( settled < 0 ) {
 		idVec3 velocity = spawnArgs.GetVector( "throw_velocity" );
-		if ( jkx::StepDroppedHilt( *owner, spawnArgs, position, velocity ) ) {
+		if ( jkx::StepDroppedHilt( *owner, spawnArgs, position, velocity, CurrentBladeLength( ) > 0.0f ) ) {
 			spawnArgs.SetInt( "throw_settled", gameLocal.time );
 			if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 				gameLocal.Printf( "PLAYER_HILT_SETTLE t=%d position=%s\n", gameLocal.time, position.ToString( 2 ) );
@@ -529,7 +529,8 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	}
 	if ( trace.fraction < 1.0f ) {
 		idEntity *hit = gameLocal.GetTraceEntity( trace );
-		if ( !returning && jkxJedi::DeflectThrownHilt( hit, position ) ) {
+		const bool brush = jkx::HandleHiltImpact( *owner, trace, direction, CurrentBladeLength( ) > 0.0f );
+		if ( !brush && !returning && jkxJedi::DeflectThrownHilt( hit, position ) ) {
 			DropHilt( position, direction * speed );
 			idVec3 base;
 			idMat3 axis;
@@ -540,7 +541,6 @@ void jkxWeaponSaber::UpdateThrow( ) {
 			}
 			return;
 		}
-		const bool brush = jkx::HitBreakableWithHilt( *owner, trace, direction );
 		if ( brush ) {
 			StartSound( "snd_hit", SND_CHANNEL_WEAPON, 0, false, NULL );
 		} else {

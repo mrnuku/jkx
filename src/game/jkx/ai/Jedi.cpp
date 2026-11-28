@@ -4308,7 +4308,7 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 	const int settled = spawnArgs.GetInt( "saberSettledTime", "-1" );
 	if ( settled < 0 ) {
 		idVec3		 velocity = spawnArgs.GetVector( "saberDroppedVelocity" );
-		if ( jkx::StepDroppedHilt( *this, spawnArgs, position, velocity ) ) {
+		if ( jkx::StepDroppedHilt( *this, spawnArgs, position, velocity, false ) ) {
 			spawnArgs.SetInt( "saberSettledTime", now );
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "DUEL_HILT_SETTLE t=%d actor=%s pos=%s\n", now, GetName( ), position.ToString( 2 ) );
@@ -4476,7 +4476,8 @@ void jkxJedi::UpdateThrownSaber( ) {
 						  ( position - sweepStart ).Length( ) );
 	}
 	idEntity  *hit			= trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
-	const bool brush		= hit != NULL && jkx::HitBreakableWithHilt( *this, trace, travel );
+	const bool brush =
+		hit != NULL && jkx::HandleHiltImpact( *this, trace, travel, !spawnArgs.GetBool( "saberReturningUnlit" ) );
 	const bool wall			= !brush && hit != NULL && !hit->fl.takedamage;
 	if ( returning || wall ) {
 		float command = spawnArgs.GetFloat( "saberEntityDist" );

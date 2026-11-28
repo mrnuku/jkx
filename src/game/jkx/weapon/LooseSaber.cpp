@@ -126,13 +126,16 @@ void jkxLooseSaber::Think( ) {
 		gameLocal.TraceBounds( owner, solid, position,
 							   position + direction * Min( distance, 500.0f * MS2SEC( gameLocal.msec ) ),
 							   idBounds( vec3_origin ).Expand( 3.0f ), MASK_SOLID, owner );
+		if ( solid.fraction < 1.0f ) {
+			jkx::HandleHiltImpact( *owner, solid, direction, false );
+		}
 		position = solid.endpos;
 		spawnArgs.SetVector( "throw_velocity", velocity );
 		spawnArgs.SetVector( "throw_position", position );
 		PositionModel( position );
 	} else if ( settled < 0 ) {
 		idVec3 velocity = spawnArgs.GetVector( "throw_velocity" );
-		if ( jkx::StepDroppedHilt( *owner, spawnArgs, position, velocity ) ) {
+		if ( jkx::StepDroppedHilt( *owner, spawnArgs, position, velocity, false ) ) {
 			settled = gameLocal.time;
 			spawnArgs.SetInt( "throw_settled", settled );
 		}
