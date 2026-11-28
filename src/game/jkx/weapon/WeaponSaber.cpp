@@ -152,6 +152,14 @@ static bool PlayerSaberOpticsActive( idPlayer &player ) {
 		   player.spawnArgs.GetBool( "goggles_active" );
 }
 
+static bool DownForSaberAttack( idActor &actor ) {
+	const idAnimBlend &legs = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *pose = legs.AnimFullName( );
+	return !idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) ||
+		   ( gameLocal.time - legs.GetStartTime( ) < 500 &&
+			 ( !idStr::Icmpn( pose, "BOTH_GETUP", 10 ) || !idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) ) );
+}
+
 static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool advancing ) {
 	if ( !g_saberAutoAim.GetBool( ) ) {
 		if ( advancing ) {
@@ -178,13 +186,7 @@ static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool ad
 		const float		   distance	 = direction.Normalize( );
 		const float		   facing	 = direction * axes[ 0 ];
 		const bool		   crouched	 = player.IsCrouching( ) || player.usercmd.upmove < 0;
-		const idAnimBlend &legs		 = *enemy->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
-		const char		  *pose		 = legs.AnimFullName( );
-		const bool		   down =
-			!idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) ||
-			( gameLocal.time - legs.GetStartTime( ) < 500 &&
-			  ( !idStr::Icmpn( pose, "BOTH_GETUP", 10 ) || !idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) ) );
-		if ( facing > 0.65f && down ) {
+		if ( facing > 0.65f && DownForSaberAttack( *enemy ) ) {
 			cut = jkx::LS_A_T2B;
 		} else if ( facing > 0.0f ) {
 			jkx::saberMoveName_t centered = style == 1 && crouched ? jkx::LS_A_LUNGE : jkx::LS_A_T2B;
@@ -1529,11 +1531,10 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	forward.Normalize( );
 	const int  move	  = owner->usercmd.forwardmove;
 	const bool crouch = owner->IsCrouching( ) || owner->usercmd.upmove < 0;
-	trace_t	   trace;
 	if ( move < 0 ) {
 		return PlayerRearAttack( *owner, style, crouch );
 	}
-	if ( move <= 0 ) {
+	if ( move == 0 && ( style != 2 || !saberMoves.Committed( ) ) ) {
 		return NULL;
 	}
 	const idPhysics *physics = owner->GetPhysics( );
@@ -1557,23 +1558,19 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	if ( style != 2 ) {
 		return NULL;
 	}
-	const idVec3 start = physics->GetAbsBounds( ).GetCenter( );
-	gameLocal.TracePoint( owner, trace, start, start + forward * 100.0f, MASK_SHOT_RENDERMODEL | CONTENTS_BODY, owner );
-	if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= ENTITYNUM_WORLD ) {
+	idActor *target = PlayerLookEnemy( *owner );
+	if ( !target || target->health <= 0 || DownForSaberAttack( *target ) ) {
 		return NULL;
 	}
-	idEntity *target = gameLocal.entities[ trace.c.entityNum ];
-	if ( target == NULL || !target->IsType( idAI::Type ) || target->health <= 0 ||
-		 static_cast<idAI *>( target )->ReactionTo( owner ) == ATTACK_IGNORE ) {
+	const idVec3 targetOrigin = jkx::OutcastActorOrigin( *target );
+	idVec3		 direction	  = targetOrigin - jkx::OutcastActorOrigin( *owner );
+	if ( direction.LengthSqr( ) >= Square( 100.0f ) ||
+		 target->GetPhysics( )->GetAbsBounds( )[ 1 ].z - targetOrigin.z <= 12.0f ) {
 		return NULL;
 	}
-	const idBounds targetBounds = target->GetPhysics( )->GetAbsBounds( );
-	if ( ( targetBounds[ 1 ].z - targetBounds[ 0 ].z ) < 24 ) {
-		return NULL;
-	}
-	trace_t overhead;
-	gameLocal.TracePoint( owner, overhead, eye, eye + idVec3( 0, 0, 48 ), MASK_SOLID, owner );
-	if ( overhead.fraction < 1.0f ) {
+	direction.z = 0.0f;
+	direction.Normalize( );
+	if ( direction * forward <= 0.3f ) {
 		return NULL;
 	}
 	return jkx::FlipOverAttack( *owner, *target, forward, velocity );
@@ -1652,7 +1649,7 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 		}
 		if ( saberMoves.Committed( ) ) {
 			if ( jkx::CanStartJumpAttack( saberMoves.Current( ), gameLocal.time - pose->GetStartTime( ) ) &&
-				 moveStyle >= 2 && owner->usercmd.upmove > 0 && owner->usercmd.forwardmove > 0 &&
+				 moveStyle >= 2 && owner->usercmd.upmove > 0 && owner->usercmd.forwardmove >= 0 &&
 				 !jkx::SpinningSaberPose( animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) {
 				idVec3		velocity;
 				const char *special = SelectSpecial( moveStyle, velocity );
