@@ -849,7 +849,8 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 								 !idStr::Icmp( victim->spawnArgs.GetString( "npc_class", victim->GetEntityDefName( ) ),
 											   "galak_mech" ) ) );
 		const char *damage = mild ? "damage_saber_contact" : jkx::SaberStyleDamageDef( sweep.power );
-		if ( victim->IsType( jkxMaglock::Type ) || victim->spawnArgs.GetBool( "breakable" ) ) {
+		// Native scenery consumes the computed amount only with a scaled damage definition.
+		if ( !victim->IsType( idActor::Type ) ) {
 			damage = "damage_saber_brush";
 		}
 		const idDict *def	  = gameLocal.FindEntityDefDict( damage, false );
