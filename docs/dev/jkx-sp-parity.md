@@ -3714,3 +3714,9 @@ A visible run in the staged gallery struck, removed and crossed all eight retail
 ### Stationary saber selection without an enemy
 
 Outcast PM_SaberAttackForMovement uses an overhead cut when absolute view pitch exceeds 30 degrees and auto-aim has no enemy. Below that threshold PM_WeaponLightsaber falls back to the Ready row's LS_S_R2L successor. In the gallery, four grounded strong-style inputs with auto-aim enabled selected right-to-left at ±29 degrees and overhead at ±31. The trace records both channels for the start, cut and recovery. All eight original gallery approach pitches are within ±29.75 degrees, so the right-to-left choice in the stationary control agrees with retail. The retail blade trajectory against those five missed locks has not been measured.
+
+### Style-specific held saber sounds
+
+PM_SetSaberMove uses saberhup1–3 for fast and Tavion cuts, 4–6 for medium, 7–9 for strong and Desann, and 1–3 for special attacks. Strong starts have a separate 1–3 cue. The shared JKX move controller now plays that sound when the pose binds and the extending blade exceeds one unit. The first sample already ships as saber_swing.wav. The converter stages the eight additional retail samples with the existing Jedi blade audio bundle.
+
+In the safe-left staged Pit exchange (--from-spawn --engage-tavion --style 3 --native-only), the player played all three strong windup variants across 11 starts and all three strong strike variants across nine cuts. Tavion played all three light variants across 22 cuts. All reported positive mixer durations. The player and Tavion both dealt damage. Medium and Desann choices are source-matched; their playback was not observed in this run. Unmapped NPC acrobatics outside the move controller and saber-throw sounds remain separate.

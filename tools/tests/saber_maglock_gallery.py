@@ -216,6 +216,10 @@ def check_standing_cuts(trace, pitches):
         poses = re.findall(r"SABER_BIND actor=player1 move=\d+ clip=(\S+) both=(\d)", block)
         if "enemy=none" not in block or poses != [(clip, "1") for clip in expected]:
             raise RuntimeError(f"Wrong no-target standing swing at pitch {pitch}: {poses}")
+        cues = re.findall(r"^SABER_SWING_SOUND actor=player1 move=\d+ style=3 cue=(\d+) duration=(\d+)$", block, re.M)
+        if (len(cues) != 2 or int(cues[0][0]) not in range(1, 4) or int(cues[1][0]) not in range(7, 10)
+                or any(int(duration) <= 0 for _, duration in cues)):
+            raise RuntimeError(f"Wrong strong-style windup or strike sound at pitch {pitch}: {cues}")
         print(f"Standing pitch {pitch:+}: {expected[1]} with full-body start and recovery")
 
 

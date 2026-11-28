@@ -199,6 +199,7 @@ JEDI_BLADE_CUES = {
     "player_pushed2": "sound/chars/kyle/misc/pushed2.mp3",
     "player_pushed3": "sound/chars/kyle/misc/pushed3.mp3",
     "player_saber_jump": "sound/chars/kyle/misc/jump1.mp3",
+    **{f"saberhup{i}": f"sound/weapons/saber/saberhup{i}.mp3" for i in range(2, 10)},
     **{cue: f"sound/weapons/saber/{cue}.mp3" for cue in
        ("enemy_saber_on", "enemy_saber_off", "bounce1", "bounce2", "bounce3", "saber_catch")},
     **{f"blaster_reflect{i}": f"sound/weapons/blaster/reflect{i}.mp3" for i in range(1, 4)},

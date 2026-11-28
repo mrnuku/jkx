@@ -243,6 +243,7 @@ private:
 	bool ReadBlade( idVec3 &base, trace_t &trace, float length );
 	bool ReadBlade( idVec3 &base, trace_t &trace );
 	float MaxBladeLength( ) const;
+	float CurrentBladeLength( ) const;
 	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );
 	bool heldSaberInWater = false;
 
