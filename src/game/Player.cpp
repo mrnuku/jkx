@@ -11938,7 +11938,7 @@ void idPlayer::Move( void ) {
 	if ( IsJK2ForceWorld( ) ) {
 		forceJumpEnergy = JK2ForceEnergy( spawnArgs );
 		if ( gameLocal.isNewFrame && health > 0 && forceJumpEnergy < JK2_FORCE_MAX_ENERGY &&
-			 gameLocal.time >= JK2ForceRegenTime( spawnArgs ) ) {
+			 gameLocal.time >= JK2ForceRegenTime( spawnArgs ) && !jkxWeaponSaber::UsingForceInFlight( *this ) ) {
 			++forceJumpEnergy;
 			spawnArgs.SetInt( "force_energy", forceJumpEnergy );
 			spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_STEP );
