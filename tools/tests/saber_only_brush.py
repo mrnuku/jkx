@@ -93,14 +93,23 @@ def main():
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text("\n".join([
         "devmap " + relative, "wait 90", "give all", "testWeaponScope weapon_saber",
-        "wait 40", "setviewpos 96 -65 72 22 -90 0", "waitMsec 800", "testMission " + name,
+        "wait 40", "saveGame saber_only_intact_fixture", "setviewpos 96 -65 72 22 -90 0", "waitMsec 800", "testMission " + name,
         "screenshot screenshots/saber_only_target.png", "waitMsec 2000",
         "openq4_testInput 3200 attack", "waitMsec 3500", "testMission " + name,
+        "loadGame saber_only_intact_fixture", "wait 60", "echo THROW_AT_BRUSH",
+        "setviewpos 96 -8 72 17 -90 0", "waitMsec 800", "testMission " + name,
+        "openq4_testInput 1200 zoom", "waitMsec 3000", "testMission " + name,
     ]) + "\n", encoding="ascii")
     swing = run("swing", ["+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920",
                           "+set", "r_windowHeight", "1080", "+set", "com_skipLoadingContinue", "1",
                           "+exec", "configs/" + cfg.name], args.visible)
+    swing, thrown = swing.split("THROW_AT_BRUSH", 1)
+    expected = f"owner=player1 target={name} damage=20 health=-10 before=10"
+    assert "JKX_PLAYER_SABER_THROW" in thrown and expected in thrown
+    assert thrown.count("JKX_HEAVY_BREAKABLE_TARGET") == 1
+    throw_states = re.findall(rf"^testMission: name={name} health=(-?\d+) hidden=(\d+) contents=(\d+)", thrown, re.M)
+    assert throw_states == [states[0], ("-10", "1", "0")], throw_states
     hits = re.findall(rf"JKX_DUELIST_HIT player1 {name} .*damage=[1-9].*", swing)
     swung = re.findall(rf"^testMission: name={name} health=(-?\d+) hidden=(\d+) contents=(\d+)", swing, re.M)
     assert hits and len(swung) == 2 and swung[0] == states[0] and int(swung[1][0]) <= 0 and swung[1][1:] == ("1", "0"), (hits, swung)
