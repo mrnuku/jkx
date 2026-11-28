@@ -103,6 +103,10 @@ void wetInputSetup() {
     $player1.setKey("saber_throw", "1");
     $player1.setKey("saber_active", "1");
 }
+void faceAwayFromTarget() {
+    $throw_target.setOrigin($player1.getOrigin() + '64 140 0');
+    $player1.setViewAngles('0 -90 0');
+}
 void floodPlayerHilt() {
     sys.setSpawnArg("name", "hilt_pool");
     sys.setSpawnArg("mins", "-64 -64 -64");
@@ -483,6 +487,7 @@ def main() -> None:
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
     parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
     parser.add_argument("--throw-optics", action="store_true", help="check both orders of selecting optics and throwing the saber")
+    parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
@@ -512,7 +517,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics):
+    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -601,6 +606,20 @@ def main() -> None:
             commands += [f"echo LUNGE_{mode}", "testMission call reportThrowOptics", "wait 2",
                          "openq4_testInput 160 forward 127 crouch attack", "wait 90", "echo END_LUNGE"]
         commands.append("echo SABER_SMOKE_DONE")
+    if args.rear_optics:
+        label = "pit-player-rear-optics"
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "testMission call wetInputSetup", "wait 90",
+                    "pm_thirdPerson 1", "set d_saberBattleLog 1", "testMission call faceAwayFromTarget",
+                    "wait 4", "saveGame rear_optics_start"]
+        for style in (2, 3):
+            for mode in ("clear", "use_lightamp_goggles", "use_electrobinoculars"):
+                commands += ["loadGame rear_optics_start", f"saberStyle {style}", "wait 5"]
+                if mode != "clear":
+                    commands += [mode, "wait 5"]
+                commands += [f"echo REAR_{style}_{mode}", "testMission call reportThrowOptics", "wait 2",
+                             "openq4_testInput 160 back 127 attack", "wait 45", "echo END_REAR"]
+        commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -624,6 +643,15 @@ def main() -> None:
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.rear_optics:
+        for style in (2, 3):
+            for mode, goggles, binoculars in (("clear", 0, 0), ("use_lightamp_goggles", 1, 0), ("use_electrobinoculars", 0, 1)):
+                section = text.split(f"REAR_{style}_{mode} ", 1)[1].split("END_REAR ", 1)[0]
+                assert f"THROW_OPTICS goggles={goggles} binoculars={binoculars} flight=0 active=1" in section, (style, mode)
+                rear = re.findall(r"^SABER_BIND actor=player1 .*?clip=BOTH_ATTACK_BACK ", section, re.M)
+                assert len(rear) == int(mode == "clear"), (style, mode, rear)
+        print("Medium and strong rear attacks started with clear vision and were suppressed by either optic.")
+        return
     if args.throw_optics:
         trace = (game / f"logs/{label}.log").read_text(errors="replace")
         states = re.findall(r"^THROW_OPTICS goggles=(\d+) binoculars=(\d+) flight=(\d+) active=(\d+) force=(\d+)$", trace.partition("LUNGE_clear")[0], re.M)
