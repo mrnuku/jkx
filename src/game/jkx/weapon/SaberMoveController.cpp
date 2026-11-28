@@ -387,7 +387,7 @@ saberMoveName_t jkxSaberMoveController::Defense( const char *clip, bool broken, 
 }
 
 saberMoveName_t jkxSaberMoveController::Bounce( ) const {
-	return static_cast<saberMoveName_t>( LS_B1_BR + saberMoveData[ current ].startQuad );
+	return BounceForAttack( saberMoveData[ current ].startQuad );
 }
 
 jkxSaberMoveController::phase_t jkxSaberMoveController::Phase( ) const {

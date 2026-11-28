@@ -200,6 +200,13 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	const jkx::saberMoveName_t rebounds[] = { jkx::LS_B1_BR, jkx::LS_B1__R, jkx::LS_B1_TR, jkx::LS_B1_T_,
+											  jkx::LS_B1_TL, jkx::LS_B1__L, jkx::LS_B1_BL, jkx::LS_B1_BR };
+	for ( int quadrant = jkx::SABER_BR; quadrant <= jkx::SABER_B; ++quadrant ) {
+		if ( jkx::BounceForAttack( static_cast<jkx::saberQuadrant_t>( quadrant ) ) != rebounds[ quadrant ] ) {
+			return 54;
+		}
+	}
 	const vector_t swing[ 3 ]		  = { { 0, 0, 0 }, { 8, 0, 0 }, { 0, 8, 0 } };
 	const vector_t crossingSwing[ 3 ] = { { 2, 2, -2 }, { 2, 2, 2 }, { 6, 1, 1 } };
 	const vector_t above[ 3 ]		  = { { 0, 0, 1 }, { 8, 0, 1 }, { 0, 8, 1 } };
