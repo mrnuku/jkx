@@ -391,7 +391,8 @@ def wound_replay_commands(style, directional=False, disarm=False):
     if directional:
         trials = [(3, 30, 5, movement) for movement in ("stationary", *directions)]
     if disarm:
-        trials = [(0, 30, 5, "stationary")]
+        # Replay the input trials leading up to the observed clockwise contest.
+        trials = trials[:4]
     for delay, hold, rest, movement in trials:
         commands.extend([f"echo WOUND_INPUT_{delay}_{hold}_{movement}", "loadGame pit_wounded_duel", "wait 1",
                          "testMission player1", "testMission tavion", "openq4_testInput 0"])
@@ -399,13 +400,14 @@ def wound_replay_commands(style, directional=False, disarm=False):
             commands.append(f"saberStyle {style}")
         if delay:
             commands.append(f"wait {delay}")
-        restore_lock = directional and style == 1 and movement == "stationary"
+        disarm_trial = disarm and hold == 30
+        restore_lock = disarm_trial or (directional and style == 1 and movement == "stationary")
         replay_start = None
         pulses = (750 + hold + rest - 1) // (hold + rest)
-        if disarm:
+        if disarm_trial:
             pulses += 8
         for pulse in range(pulses + (4 if restore_lock else 0)):
-            if restore_lock and pulse == 14:
+            if restore_lock and pulse == (18 if disarm else 14):
                 commands.extend(["saveGame pit_natural_lock_fixture", "echo NATURAL_LOCK_LIVE"])
                 replay_start = len(commands)
             if movement == "approach" or (movement == "step" and pulse == 0):
@@ -550,8 +552,9 @@ def check_neutral_aim(trace):
     print("Occluded opponent retained; removed opponent replaced through fresh acquisition")
 
 
-def check_natural_lock_restore(trace):
-    first_trial = trace.split("WOUND_INPUT_3_30_stationary ", 1)[1].split("NATURAL_LOCK_LIVE", 1)[0]
+def check_natural_lock_restore(trace, disarm=False):
+    delay = 0 if disarm else 3
+    first_trial = trace.split(f"WOUND_INPUT_{delay}_30_stationary ", 1)[1].split("NATURAL_LOCK_LIVE", 1)[0]
     lock = re.findall(r"^SABER_LOCK_TICK .+$", first_trial, re.M)
     if not lock or "Not playing a game." in first_trial:
         health = re.findall(r"^testMission: name=player1 health=(-?\d+)", first_trial, re.M)
@@ -569,11 +572,17 @@ def check_natural_lock_restore(trace):
     assert before and [frame for frame, _ in before] == [frame for frame, _ in after]
     release = re.search(r"^SABER_RELEASE t=(\d+)", live, re.M)
     assert release
+    if disarm:
+        for event in ("SABER_UNLOCK", "SABER_LOCK_FINISH", "SABER_HILT_SOUND", "SABER_FLIGHT_AXIS", "JKX_PLAYER_SABER_CATCH"):
+            pattern = rf"^{event}\b.*$"
+            original = re.findall(pattern, live, re.M)
+            assert original and original == re.findall(pattern, restored, re.M), event
     for (frame, blade), (_, replayed) in zip(before, after):
-        if int(frame.split()[1][2:]) < int(release[1]):
+        if disarm or int(frame.split()[1][2:]) < int(release[1]):
             assert blade == replayed, (frame, blade, replayed)
         if blade != replayed:
             print(f"Blade restore discrepancy {frame}: live {blade}, restored {replayed}")
+    print(f"Compared {len(before)} complete fighter poses across lock reload")
 
 
 def report_wound_trials(trace, style, require_lock=False, directional=False):
@@ -3335,7 +3344,7 @@ void presentAlternateTarget() {
         save = profile / "jkx/savegames/pit_wounded_duel.save"
         if not save.is_file():
             raise RuntimeError("Run --wounded-checkpoint first to capture a real low-health Pit encounter")
-        if args.wound_directions and args.style == 1:
+        if args.wounded_disarm or (args.wound_directions and args.style == 1):
             # A failed save after death must never replay an earlier run's lock.
             save.with_name("pit_natural_lock_fixture.save").unlink(missing_ok=True)
         native = (wound_timing_commands() if args.wound_timing else
@@ -3423,6 +3432,7 @@ void presentAlternateTarget() {
     if args.replay_wound:
         if args.wounded_disarm:
             trace = engine_log.read_text(encoding="utf-8", errors="replace")
+            check_natural_lock_restore(trace, disarm=True)
             trial = trace.split("WOUND_INPUT_0_30_stationary ", 1)[1].split("WOUND_INPUT_END", 1)[0]
             health = report_player_lock_results(trial)
             disarm = re.search(r"^SABER_LOCK_FINISH t=(\d+) victor=tavion loser=player1 outcome=disarm applied=1 hp=(\d+)", trial, re.M)
