@@ -107,6 +107,29 @@ void faceAwayFromTarget() {
     $throw_target.setOrigin($player1.getOrigin() + '64 140 0');
     $player1.setViewAngles('0 -90 0');
 }
+void prepareRearTrace() {
+    $throw_target.setOrigin($player1.getOrigin() + '0 96 0');
+    $player1.setKey("lookEnemy", "0");
+    $player1.setKey("lookTargetClearTime", "999999");
+}
+void blockRearTrace() {
+    sys.setSpawnArg("mins", "-32 -4 -12");
+    sys.setSpawnArg("maxs", "32 4 80");
+    sys.setSpawnArg("solid", "1");
+    entity wall = sys.spawn("func_static");
+    wall.setOrigin($player1.getOrigin() + '0 52 0');
+    wall.setContents(1);
+}
+void neutralRearTarget() {
+    $throw_target.remove();
+    sys.setSpawnArg("team", "2");
+    sys.setSpawnArg("name", "rear_neutral");
+    sys.setSpawnArg("origin", $player1.getOrigin() + '0 96 0');
+    sys.spawn("stormtrooper");
+}
+void reportRearTrace() {
+    sys.println("REAR_LOOK " + $player1.getIntKey("lookEnemy"));
+}
 void floodPlayerHilt() {
     sys.setSpawnArg("name", "hilt_pool");
     sys.setSpawnArg("mins", "-64 -64 -64");
@@ -619,6 +642,15 @@ def main() -> None:
                     commands += [mode, "wait 5"]
                 commands += [f"echo REAR_{style}_{mode}", "testMission call reportThrowOptics", "wait 2",
                              "openq4_testInput 160 back 127 attack", "wait 45", "echo END_REAR"]
+        for rear_case in ("wall", "enemy", "neutral"):
+            commands += ["loadGame rear_optics_start", "saberStyle 3", "testMission call prepareRearTrace", "wait 12"]
+            if rear_case == "wall":
+                commands += ["testMission call blockRearTrace", "wait 2"]
+            if rear_case == "neutral":
+                commands += ["testMission call neutralRearTarget", "wait 12"]
+            commands += [f"echo REAR_TRACE_{rear_case}", "testMission call reportRearTrace", "wait 2",
+                         "openq4_testInput 160 back 127 attack", "wait 45", "testMission call reportRearTrace",
+                         "wait 2", "echo END_TRACE"]
         commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -650,7 +682,13 @@ def main() -> None:
                 assert f"THROW_OPTICS goggles={goggles} binoculars={binoculars} flight=0 active=1" in section, (style, mode)
                 rear = re.findall(r"^SABER_BIND actor=player1 .*?clip=BOTH_ATTACK_BACK ", section, re.M)
                 assert len(rear) == int(mode == "clear"), (style, mode, rear)
-        print("Medium and strong rear attacks started with clear vision and were suppressed by either optic.")
+        for rear_case in ("wall", "enemy", "neutral"):
+            section = text.split(f"REAR_TRACE_{rear_case} ", 1)[1].split("END_TRACE ", 1)[0]
+            slots = list(map(int, re.findall(r"^REAR_LOOK (\d+)$", section, re.M)))
+            assert len(slots) == 2 and slots[0] == 0 and bool(slots[1]) == (rear_case == "enemy"), (rear_case, slots)
+            clip = "BOTH_A2_STABBACK1" if rear_case == "enemy" else "BOTH_S3_S1_T_"
+            assert f"clip={clip} " in section, (rear_case, clip)
+        print("Verified both optic restrictions, and strong-style target acquisition and backstab only across a clear rear trace.")
         return
     if args.throw_optics:
         trace = (game / f"logs/{label}.log").read_text(errors="replace")
