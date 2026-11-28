@@ -824,6 +824,7 @@ static void TestNavigationObstacle( ) {
 	Check( walkway != NULL && skin != NULL && walkway < skin &&
 			   strstr( walkway, "\"clipmodel\" \"q3_usable_clip_1\"" ) != NULL &&
 			   strstr( walkway, "\"solid\" \"1\"\n\"breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&
+			   strstr( walkway, "\"bmodel\" \"1\"" ) != NULL && strstr( walkway, "\"bmodel\" \"1\"" ) < skin &&
 			   strstr( walkway, "\"source_targetname\" \"walkway2\"" ) != NULL &&
 			   strstr( skin, "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"\n"
 							 "\"breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&

@@ -2417,7 +2417,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"breakable\" \"1\"\n\"shot_switch\" \"1\"\n\"health\" \"1\"\n"
+			out.Text( "\"\n\"breakable\" \"1\"\n\"bmodel\" \"1\"\n\"shot_switch\" \"1\"\n\"health\" \"1\"\n"
 					  "\"source_target\" \"" );
 			out.Text( runner.relayTarget );
 			out.Text( "\"\n" );
@@ -2767,6 +2767,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n" );
+			out.Text( "\"bmodel\" \"1\"\n" );
 			if ( runner.aimUse ) {
 				out.Text( "\"aim_use\" \"1\"\n" );
 			}
