@@ -13,6 +13,8 @@ struct saberBodyInterval_t {
 	float enter;
 	float exit;
 	int	  joint;
+	const char *surface;
+	float		surfaceDistance;
 };
 
 // Distances are measured along the same unit ray, in world units. The two
@@ -25,6 +27,7 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 		float distance;
 		int	  joint;
 		int	  winding;
+		const char *surface;
 	};
 
 	constexpr int MAX_CROSSINGS = 64;
@@ -36,7 +39,8 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 		while ( ( end - cursor ) * direction > 0.0f ) {
 			float distance;
 			int	  joint;
-			if ( !trace( cursor, end, distance, joint ) ) {
+			const char *surface = nullptr;
+			if ( !trace( cursor, end, distance, joint, surface ) ) {
 				break;
 			}
 			if ( count == MAX_CROSSINGS || ( distance - cursor ) * direction < -0.001f ) {
@@ -47,7 +51,7 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 				crossings[ i ] = crossings[ i - 1 ];
 				--i;
 			}
-			crossings[ i ] = { distance, joint, direction };
+			crossings[ i ] = { distance, joint, direction, surface };
 			++count;
 			cursor = distance + direction * 0.001f;
 		}
@@ -84,6 +88,7 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 	int	  winding	 = 0;
 	float entry		 = 0.0f;
 	int	  entryJoint = -1;
+	const char *entrySurface = nullptr;
 	for ( int i = 0; i < count; ) {
 		const crossing_t first	= crossings[ i ];
 		const int		 before = winding;
@@ -96,13 +101,14 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 				return -1;
 			}
 			if ( intervals == 0 && first.distance > 0.0f ) {
-				out[ intervals++ ] = { 0.0f, first.distance, first.joint };
+				out[ intervals++ ] = { 0.0f, first.distance, first.joint, first.surface, first.distance };
 			}
 			winding = 0;
 		}
 		if ( before == 0 && winding > 0 ) {
 			entry	   = first.distance;
 			entryJoint = first.joint;
+			entrySurface = first.surface;
 		} else if ( before > 0 && winding == 0 ) {
 			const float a = entry > 0.0f ? entry : 0.0f;
 			const float b = first.distance < length ? first.distance : length;
@@ -110,13 +116,15 @@ int SaberBodyIntervals( float low, float high, float length, const Trace &trace,
 				if ( intervals >= capacity ) {
 					return -1;
 				}
-				out[ intervals ] = { a, b, entry < 0.0f ? first.joint : entryJoint };
+				out[ intervals ] = { a, b, entry < 0.0f ? first.joint : entryJoint,
+									 entry < 0.0f ? first.surface : entrySurface,
+									 entry < 0.0f ? first.distance : entry };
 				++intervals;
 			}
 		}
 	}
 	if ( winding > 0 && !closed && entry < length && intervals < capacity ) {
-		out[ intervals++ ] = { entry, length, entryJoint };
+		out[ intervals++ ] = { entry, length, entryJoint, entrySurface, entry };
 		return intervals;
 	}
 	return winding == 0 ? intervals : -1;
