@@ -5810,7 +5810,8 @@ void jkxJedi::ThinkNPC( ) {
 				int( move.fl.crouching ), GetPhysics( )->GetBounds( )[ 1 ].z );
 		}
 	}
-	const bool saberDeactivated = !spawnArgs.GetBool( "saber_active" ) && !spawnArgs.GetBool( "saberReturningUnlit" );
+	const bool saberDeactivated = !spawnArgs.GetBool( "saber_active" ) && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
+								  ( !SaberInFlight( ) || saberMoves.Paired( ) );
 	if ( saberMoves.HoldPair( *this, IsHidden( ) || aifl.scripted || saberDeactivated ) ) {
 		StopMove( MOVE_STATUS_DONE );
 		UpdateBlade( );
