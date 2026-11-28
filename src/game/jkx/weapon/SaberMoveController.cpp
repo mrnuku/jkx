@@ -190,10 +190,10 @@ saberMoveName_t jkxSaberMoveController::Chain( saberQuadrant_t from, saberQuadra
 
 bool jkxSaberMoveController::CanChain( int style, saberQuadrant_t from, saberQuadrant_t to ) const {
 	if ( style == 2 ) {
-		return chainCount <= 2 + gameLocal.random.RandomInt( 4 );
+		return chainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 );
 	}
 	if ( style == 3 ) {
-		if ( chainCount > 2 + gameLocal.random.RandomInt( 2 ) ) {
+		if ( chainCount > 2 + jk2::RandomInteger( gameLocal.random, 2 ) ) {
 			return false;
 		}
 		static const int angles[ 8 ][ 8 ] = {
@@ -329,13 +329,19 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 				return Phase( intent ) == PHASE_TRANSITION ? intent : Chain( data.endQuad, next );
 			}
 			return data.chainIdle;
+		case PHASE_RETURN:
+			if ( !chain || intent == LS_NONE || !CanChain( style, data.endQuad, next ) ) {
+				return data.chainIdle;
+			}
+			// PM_SaberAnimTransitionAnim uses the completed return's end quadrant.
+			return Phase( intent ) == PHASE_STRIKE ? Chain( data.endQuad, next ) : intent;
 		case PHASE_RECOIL:
 			if ( current == LS_D1_B_ && !chain ) {
 				// PM_SaberInBounce excludes the downward deflection on attack release.
 				return LS_READY;
 			}
-			if ( !chain && npc && ( style != 3 || chainCount <= gameLocal.random.RandomInt( 2 ) ) &&
-				 ( style != 2 || chainCount <= 2 + gameLocal.random.RandomInt( 4 ) ) ) {
+			if ( !chain && npc && ( style != 3 || chainCount <= jk2::RandomInteger( gameLocal.random, 2 ) ) &&
+				 ( style != 2 || chainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 ) ) ) {
 				return data.chainAttack;
 			}
 			if ( !chain || !CanChain( style, data.endQuad, next ) ) {

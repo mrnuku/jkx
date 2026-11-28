@@ -1305,10 +1305,13 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 		const jkx::saberQuadrant_t end = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
 		const jkx::saberQuadrant_t next =
 			directionalInput ? jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, end ) : end;
+		const jkx::saberMoveName_t intent =
+			directionalInput && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN ? saberMoves.Cut( next )
+																							: jkx::LS_NONE;
 		nextMove = saberMoves.Successor( wsfl.attack && ( directionalInput || moveStyle == 1 ||
 														  saberMoves.Phase( ) == jkxSaberMoveController::PHASE_GUARD ||
 														  saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RECOIL ),
-										 next, moveStyle );
+										 next, moveStyle, intent );
 		if ( nextMove <= jkx::LS_READY ) {
 			StopSwing( );
 			SetState( "Idle", 0 );

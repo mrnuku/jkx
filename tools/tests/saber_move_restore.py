@@ -66,6 +66,8 @@ def main():
     commands.extend(["openq4_testInput 80 forward 127 attack", "waitMsec 320",
                      "echo SAVE_CUT", "saveGame saber_move_fixture", "waitMsec 1000",
                      "echo RELOAD_CUT", "loadGame saber_move_fixture", "waitMsec 1600", "echo RESTORE_DONE"])
+    commands.extend(["echo RETURN_INPUT", "openq4_testInput 80 forward 127 attack", "waitMsec 750",
+                     "openq4_testInput 850 right 127 attack", "waitMsec 2200", "echo RETURN_INPUT_END"])
     player_end = len(commands)
     # Normalize style only in this fixture. Both NPCs still choose their own cuts.
     commands.extend(['remove tavion', 'wait 2',
@@ -137,6 +139,14 @@ def verify(text, player_only=False):
     print(f"Seven directional cuts advanced through torso frames. Restored {saved[2]} "
           f"from frame {saved[3]} at frame {restored[3]}, start/end {saved[4:]}.")
     assert "\nRESTORE_DONE" in replay
+    section = replay.split("\nRETURN_INPUT ", 1)[1].split("\nRETURN_INPUT_END", 1)[0]
+    bindings = re.findall(r"^SABER_BIND actor=player1 .*?clip=(\w+) .*?start=(\d+) end=(\d+)", section, re.M)
+    i = next(i for i, bind in enumerate(bindings) if bind[0] == "BOTH_R2_B__S1")
+    chain = bindings[i:i + 3]
+    assert [b[0] for b in chain] == ["BOTH_R2_B__S1", "BOTH_T2__R__L", "BOTH_A2__L__R"], chain
+    for prior, following in zip(chain, chain[1:]):
+        assert 0 <= int(following[1]) - int(prior[2]) < 16, chain
+    print("Directional attack after the completed return:", chain)
     if player_only:
         return
     original, resumed = replay.split("\nRELOAD_RECOIL ", 1)
