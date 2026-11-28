@@ -355,10 +355,11 @@ bool jkxWeaponSaber::StartThrow( ) {
 	SetBladeTravel( true, false );
 	owner->spawnArgs.SetInt( "force_energy", energy - ( rank == 3 ? 10 : 20 ) );
 	owner->spawnArgs.SetInt( "force_regen_at", gameLocal.time + 1000 );
-	spawnArgs.SetFloat( "throw_distance", rank == 1 ? 256.0f : 400.0f );
+	const float range = rank == 1 ? 256.0f : 400.0f;
+	spawnArgs.SetFloat( "throw_distance", range );
 	spawnArgs.SetInt( "throw_bounces", 300 );
 	spawnArgs.SetVector( "throw_position", base );
-	idVec3 launchDirection = owner->GetEyePosition( ) + 256.0f * PlayerThrowForward( *owner ) - base;
+	idVec3 launchDirection = jkx::ThrownAimPoint( *owner, base, PlayerThrowForward( *owner ), range ) - base;
 	launchDirection.Normalize( );
 	spawnArgs.SetVector( "throw_forward", launchDirection );
 	spawnArgs.SetVector( "throw_velocity", vec3_origin );
@@ -525,8 +526,7 @@ idVec3 jkxWeaponSaber::ThrowTarget( int rank, const idVec3 &hand, idActor *&targ
 	if ( rank == 1 ) {
 		return position + ranges[ rank ] * spawnArgs.GetVector( "throw_forward" );
 	}
-	const idVec3	   eye		= owner->GetEyePosition( );
-	const idVec3	   forward	= PlayerThrowForward( *owner );
+	const idVec3 forward = PlayerThrowForward( *owner );
 	if ( rank == 3 ) {
 		target = jkx::ThrownSaberEnemy( *owner, NULL, hand, position, false );
 		if ( target != NULL ) {
@@ -536,7 +536,7 @@ idVec3 jkxWeaponSaber::ThrowTarget( int rank, const idVec3 &hand, idActor *&targ
 		}
 	}
 	const float range = spawnArgs.GetFloat( "throw_distance" );
-	return ( range < 100.0f ? hand : eye ) + forward * range;
+	return jkx::ThrownAimPoint( *owner, hand, forward, range );
 }
 
 bool jkxWeaponSaber::ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const {
@@ -611,9 +611,8 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	idActor		*target	   = NULL;
 	float		 command   = spawnArgs.GetFloat( "throw_distance" );
 	const idVec3 start	   = position;
-	const idVec3 goal =
-		returning ? ( command < 100.0f ? hand : owner->GetEyePosition( ) ) + command * PlayerThrowForward( *owner )
-				  : ThrowTarget( rank, hand, target );
+	const idVec3 goal	   = returning ? jkx::ThrownAimPoint( *owner, hand, PlayerThrowForward( *owner ), command )
+									   : ThrowTarget( rank, hand, target );
 	if ( target != NULL ) {
 		command = ( jkx::OutcastActorOrigin( *target ) - hand ).Length( );
 	}

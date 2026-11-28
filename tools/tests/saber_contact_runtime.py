@@ -442,10 +442,28 @@ def check_holstered_recovery(text):
     assert "sample=sound/jk2/saber_catch.wav" in touched and "weapon=weapon_saber loose=0" in touched
 
 
+def check_throw_ranks(text):
+    for rank in (1, 2, 3):
+        low = text.partition(f"LOW_THROW_{rank}")[2].partition("LOW_THROW_END")[0]
+        assert low and "JKX_PLAYER_SABER_THROW" not in low, f"Rank {rank} launched below the 20-point reserve"
+        trial = text.partition(f"THROW_CASE_{rank}")[2].partition(f"THROW_END_{rank}")[0]
+        aim = re.findall(r"^SABER_THROW_AIM t=\d+ actor=player1 range=([\d.]+) posed=(\d) eyeOffset=([\d.]+) handOffset=([\d.]+)$", trial, re.M)
+        assert aim and float(aim[0][0]) == (256 if rank == 1 else 400)
+        assert all(int(posed) == (float(distance) >= 100) for distance, posed, _, _ in aim)
+        assert any(int(posed) and float(offset) > 0.1 for _, posed, offset, _ in aim)
+        assert any(float(distance) < 100 and float(offset) == 0 for distance, _, _, offset in aim)
+        assert f"energy=20 remaining={10 if rank == 3 else 0}" in trial, f"Incorrect rank {rank} launch charge"
+        if (f"JKX_PLAYER_SABER_THROW rank={rank}" not in trial or "JKX_PLAYER_SABER_CATCH" not in trial
+                or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=10\.00", trial)
+                or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=0\.10", trial)):
+            raise RuntimeError(f"Incomplete outbound/return flight at rank {rank}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
+    parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
@@ -475,7 +493,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.holstered_hilt or args.wet_input):
+    if not (args.holstered_hilt or args.wet_input or args.throw_ranks):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -487,14 +505,16 @@ def main() -> None:
     for index in range(6):
         commands += ["waitMsec 120", f'screenshot "screenshots/saber-smoke-player-{index}.png"']
     commands += ["testMission call smokePlayerResult", "set d_saberBattleLog 1", "set com_fixedTic 1", "wait 120"]
+    throw_commands = []
     for rank in (1, 2, 3):
-        commands += [f"echo LOW_THROW_{rank}", f"testMission call lowThrowRank{rank}", "wait 20",
+        throw_commands += [f"echo LOW_THROW_{rank}", f"testMission call lowThrowRank{rank}", "wait 20",
                      "openq4_testInput 160 zoom aim throw_target joint thoracic", "wait 25",
                      "openq4_testInput 0", "wait 5", "remove throw_target", "echo LOW_THROW_END"]
-        commands += [f"echo THROW_CASE_{rank}", f"testMission call throwRank{rank}",
+        throw_commands += [f"echo THROW_CASE_{rank}", f"testMission call throwRank{rank}",
                      "wait 20", "openq4_testInput 1600 zoom aim throw_target joint thoracic",
                      "wait 105", "openq4_testInput 0", "wait 180", "remove throw_target",
                      f"echo THROW_END_{rank}"]
+    commands += throw_commands
     cases, boss_script = deflection_cases()
     commands += ["saveGame player_throw_deflect", *cases, "loadGame player_throw_deflect"]
     commands += ["echo PLAYER_FLIGHT_BOLT", "testMission call throwRank1", "wait 20",
@@ -524,6 +544,11 @@ def main() -> None:
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 60", "remove tavion", "give all",
                     "testWeaponScope weapon_saber", "set d_saberBattleLog 1", "wait 80",
                     "saveGame player_throw_deflect", *holstered_commands(), "echo SABER_SMOKE_DONE"]
+    if args.throw_ranks:
+        label = "pit-player-throw-ranks"
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "pm_thirdPerson 1", "wait 90", "set d_saberBattleLog 1",
+                    *throw_commands, "echo SABER_SMOKE_DONE"]
     if args.wet_input:
         label = "pit-wet-hilt-input"
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 60", "remove tavion", "give all",
@@ -550,12 +575,16 @@ def main() -> None:
         override.write_text(SCRIPT + ranks + boss_script, encoding="ascii")
         text = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                           profile, root / ".tmp/jkx/runtime-cache", label,
-                          arguments + ["+exec", f"configs/{label}.cfg"], 180, visible=args.holstered_hilt or args.wet_input)
+                          arguments + ["+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         override.unlink(missing_ok=True)
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.throw_ranks:
+        check_throw_ranks(text)
+        print("All three player throw ranks passed launch, steering, return and catch")
+        return
     if args.wet_input:
         wet, marker, dry = text.partition("WET_INPUT")[2].partition("DRY_INPUT")
         assert marker and "weapon=weapon_saber loose=0 active=1" in text.partition("WET_INPUT")[0]
@@ -575,15 +604,7 @@ def main() -> None:
             raise RuntimeError(f"No actual saber damage confirmed for {role}")
     if "JKX_DUELIST_HIT smoke_attacker player1" not in text:
         raise RuntimeError("The NPC did not confirm a saber damage hit")
-    for rank in (1, 2, 3):
-        low = text.partition(f"LOW_THROW_{rank}")[2].partition("LOW_THROW_END")[0]
-        assert low and "JKX_PLAYER_SABER_THROW" not in low, f"Rank {rank} launched below the 20-point reserve"
-        trial = text.partition(f"THROW_CASE_{rank}")[2].partition(f"THROW_END_{rank}")[0]
-        assert f"energy=20 remaining={10 if rank == 3 else 0}" in trial, f"Incorrect rank {rank} launch charge"
-        if (f"JKX_PLAYER_SABER_THROW rank={rank}" not in trial or "JKX_PLAYER_SABER_CATCH" not in trial
-                or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=10\.00", trial)
-                or not re.search(r"SABER_PLAYER_FLIGHT .*baseDamage=0\.10", trial)):
-            raise RuntimeError(f"Incomplete outbound/return flight at rank {rank}")
+    check_throw_ranks(text)
     for actor in ("tavion", "desann", "luke"):
         case = text.partition(f"DEFLECT_{actor}")[2].partition("DEFLECT_END")[0]
         assert "JKX_PLAYER_SABER_THROW rank=1" in case

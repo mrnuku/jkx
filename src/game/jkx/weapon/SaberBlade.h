@@ -2,6 +2,8 @@
 
 namespace jkx {
 
+idVec3 ThrownAimPoint( idActor &actor, const idVec3 &hand, const idVec3 &forward, float distance );
+
 bool HandleHiltImpact( idActor &owner, const trace_t &trace, const idVec3 &direction, bool lit );
 
 inline idVec3 OutcastActorOrigin( const idActor &actor ) {

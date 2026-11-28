@@ -976,6 +976,18 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 }
 }
 
+// WP_RunSaber aims long throws from the posed eyes and close returns from the hand.
+idVec3 jkx::ThrownAimPoint( idActor &actor, const idVec3 &hand, const idVec3 &forward, float distance ) {
+	idVec3	   origin = hand;
+	const bool posed  = distance >= 100.0f && jk2::ActorSightPose( actor, origin, NULL, false );
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_THROW_AIM t=%d actor=%s range=%.3f posed=%d eyeOffset=%.3f handOffset=%.3f\n",
+						  gameLocal.time, actor.GetName( ), distance, int( posed ),
+						  ( origin - actor.GetEyePosition( ) ).Length( ), ( origin - hand ).Length( ) );
+	}
+	return origin + forward * distance;
+}
+
 bool jkx::HandleHiltImpact( idActor &owner, const trace_t &trace, const idVec3 &direction, bool lit ) {
 	idEntity *target = gameLocal.GetTraceEntity( trace );
 	if ( target == NULL || !target->fl.takedamage || target->health <= 0 ||

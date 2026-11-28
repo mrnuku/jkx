@@ -4297,13 +4297,13 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 	}
 }
 
-idVec3 jkxJedi::ThrownSaberAim( const idVec3 &hand, float distance ) const {
+idVec3 jkxJedi::ThrownSaberAim( const idVec3 &hand, float distance ) {
 	idVec3 eye;
 	idMat3 axes;
 	GetViewPos( eye, axes );
 	idAngles aim = axes.ToAngles( );
 	aim.pitch -= 8.0f;
-	return ( distance < 100.0f ? hand : eye ) + distance * aim.ToForward( );
+	return jkx::ThrownAimPoint( *this, hand, aim.ToForward( ), distance );
 }
 
 void jkxJedi::UpdateThrownSaber( ) {
