@@ -63,6 +63,11 @@ void blockLaunchHand() {
 void reportLaunchEnergy() {
     sys.println("LAUNCH_FORCE " + $player1.getIntKey("force_energy"));
 }
+void reportThrowOptics() {
+    sys.println("THROW_OPTICS goggles=" + $player1.getIntKey("goggles_active") + " binoculars=" +
+                $player1.getIntKey("binoculars_active") + " flight=" + $player1.getIntKey("saber_inflight") +
+                " active=" + $player1.getIntKey("saber_active") + " force=" + $player1.getIntKey("force_energy"));
+}
 void crossPlayerThrow() {
     vector hand = $player1.getJointPos($player1.getJointHandle("rhand"));
     sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
@@ -477,6 +482,7 @@ def main() -> None:
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
     parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
+    parser.add_argument("--throw-optics", action="store_true", help="check both orders of selecting optics and throwing the saber")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
@@ -506,7 +512,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.holstered_hilt or args.wet_input or args.throw_ranks):
+    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -575,6 +581,17 @@ def main() -> None:
                     "openq4_testInput 160 zoom", "wait 30", "testMission call reportHolsteredHilt", "wait 3",
                     "echo DRY_INPUT", "remove hilt_pool", "wait 10", "openq4_testInput 160 zoom", "wait 5",
                     "testMission call reportHolsteredHilt", "wait 8", "echo SABER_SMOKE_DONE"]
+    if args.throw_optics:
+        label = "pit-player-throw-optics"
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "testMission call wetInputSetup", "remove throw_target", "wait 90"]
+        for optics in ("use_lightamp_goggles", "use_electrobinoculars"):
+            commands += [optics, "wait 5", "openq4_testInput 80 zoom", "wait 10",
+                         "testMission call reportThrowOptics", "wait 2", optics, "wait 20"]
+        commands += ["openq4_testInput 800 zoom", "wait 3", "use_lightamp_goggles", "wait 2",
+                     "testMission call reportThrowOptics", "wait 2", "use_electrobinoculars", "wait 2",
+                     "testMission call reportThrowOptics", "wait 180", "use_lightamp_goggles", "wait 2",
+                     "testMission call reportThrowOptics", "wait 2", "echo SABER_SMOKE_DONE"]
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -598,6 +615,15 @@ def main() -> None:
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.throw_optics:
+        trace = (game / f"logs/{label}.log").read_text(errors="replace")
+        states = re.findall(r"^THROW_OPTICS goggles=(\d+) binoculars=(\d+) flight=(\d+) active=(\d+) force=(\d+)$", trace, re.M)
+        actual = [tuple(map(int, state)) for state in states]
+        assert len(actual) == 5 and actual[:4] == [(1, 0, 0, 1, 20), (0, 1, 0, 1, 20),
+                                                    (0, 0, 1, 1, 0), (0, 0, 1, 1, 0)], actual
+        assert actual[-1][:4] == (1, 0, 0, 1) and "JKX_PLAYER_SABER_CATCH" in trace
+        print("Verified both optics block launch, lit flight blocks both optics, and goggles work again after catch.")
+        return
     if args.throw_ranks:
         check_throw_ranks(text)
         blocked, clear = text.partition("BLOCKED_HAND")[2].split("CLEARED_HAND", 1)
