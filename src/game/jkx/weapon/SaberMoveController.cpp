@@ -794,6 +794,10 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		if ( amount <= 0.0f ) {
 			continue;
 		}
+		// WP_SaberApplyDamage flashes at the contact point on damageable scenery.
+		if ( !victim->IsType( idActor::Type ) && victim->fl.takedamage ) {
+			jkx::BladeClashEffect( sample.point );
+		}
 		const bool	mild   = sweep.readyNoKill ||
 							 ( sweep.baseDamage <= 1.0f &&
 							   ( player || jkx::HasEquippedSaber( *victim ) ||
