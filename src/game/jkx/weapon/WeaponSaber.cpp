@@ -1438,6 +1438,50 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 	return AdvancePlayerAttack( );
 }
 
+// PM_SaberAttackForMovement checks the current enemy before PM_CheckEnemyInBack.
+static const char *PlayerRearAttack( idPlayer &player, int style, bool crouch ) {
+	const idVec3   origin		 = jkx::OutcastActorOrigin( player );
+	const idVec3   forward		 = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
+	const idActor *enemy		 = PlayerLookEnemy( player );
+	float		   traceDistance = 128.0f;
+	if ( enemy ) {
+		const idVec3 offset = jkx::OutcastActorOrigin( *enemy ) - origin;
+		const float	 facing = offset * forward;
+		if ( facing < 0.0f ) {
+			if ( style == 1 ) {
+				return facing < -0.75f && offset.LengthSqr( ) < Square( 128.0f ) && !crouch ? "BOTH_A2_STABBACK1"
+																							: NULL;
+			}
+			return crouch ? "BOTH_CROUCHATTACKBACK1" : "BOTH_ATTACK_BACK";
+		}
+		const float nearDistance = style == 1 ? 128.0f : 200.0f;
+		if ( enemy->health > 0 && offset.LengthSqr( ) <= Square( nearDistance ) ) {
+			return NULL;
+		}
+		traceDistance = style == 1 ? 128.0f : 164.0f;
+	}
+	trace_t trace;
+	gameLocal.TracePoint( &player, trace, origin, origin - forward * traceDistance, CONTENTS_SOLID | CONTENTS_BODY,
+						  &player );
+	if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= ENTITYNUM_WORLD ) {
+		return NULL;
+	}
+	idEntity *hit = gameLocal.entities[ trace.c.entityNum ];
+	if ( !hit || !hit->IsType( idAI::Type ) ) {
+		return NULL;
+	}
+	idAI *target = static_cast<idAI *>( hit );
+	if ( target->health <= 0 || !target->GetPhysics( )->HasGroundContacts( ) ||
+		 target->ReactionTo( &player ) == ATTACK_IGNORE ) {
+		return NULL;
+	}
+	player.spawnArgs.SetInt( "lookEnemy", gameLocal.GetSpawnId( target ) );
+	if ( style == 2 ) {
+		return crouch ? "BOTH_CROUCHATTACKBACK1" : "BOTH_ATTACK_BACK";
+	}
+	return "BOTH_A2_STABBACK1";
+}
+
 const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	velocity.Zero( );
 	if ( !pm_thirdPerson.GetBool( ) || PlayerSaberOpticsActive( *owner ) || owner->usercmd.rightmove != 0 ) {
@@ -1453,17 +1497,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	const bool crouch = owner->IsCrouching( ) || owner->usercmd.upmove < 0;
 	trace_t	   trace;
 	if ( move < 0 ) {
-		gameLocal.TracePoint( owner, trace, eye - idVec3( 0, 0, 24 ), eye - idVec3( 0, 0, 24 ) - forward * 128.0f,
-							  MASK_SHOT_RENDERMODEL | CONTENTS_BODY, owner );
-		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_WORLD ) {
-			idEntity *target = gameLocal.entities[ trace.c.entityNum ];
-			if ( target != NULL && target->IsType( idAI::Type ) && target->health > 0 &&
-				 static_cast<idAI *>( target )->ReactionTo( owner ) != ATTACK_IGNORE ) {
-				return style == 1 ? ( crouch ? NULL : "BOTH_A2_STABBACK1" )
-								  : ( crouch ? "BOTH_CROUCHATTACKBACK1" : "BOTH_ATTACK_BACK" );
-			}
-		}
-		return NULL;
+		return PlayerRearAttack( *owner, style, crouch );
 	}
 	if ( move <= 0 ) {
 		return NULL;
