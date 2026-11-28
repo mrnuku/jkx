@@ -1600,7 +1600,6 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		}
 	}
 	swing.Begin( rank, gameLocal.time, saberMoves.EndTime( ) - gameLocal.time );
-	StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	return true;
 }
 
@@ -1611,7 +1610,7 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 								  gameLocal.time >= owner->spawnArgs.GetInt( "roll_until" ) &&
 								  gameLocal.time >= owner->spawnArgs.GetInt( "takeoff_until" ) &&
 								  gameLocal.time >= owner->spawnArgs.GetInt( "landing_until" );
-	return saberMoves.Play( *owner, move, moveStyle, stationary, false, event,
+	return saberMoves.Play( *owner, move, moveStyle, stationary, false, event, CurrentBladeLength( ),
 							[ this ]( int anim, int blend, bool fullBody ) {
 								if ( !owner->StartSaberAttackPose( anim, blend, fullBody, actorAttack ) ) {
 									return false;
@@ -1736,8 +1735,5 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 						  animator->CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ), duration );
 	}
 	swing.Begin( rank, gameLocal.time, duration );
-	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ) {
-		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
-	}
 	return SRESULT_WAIT;
 }

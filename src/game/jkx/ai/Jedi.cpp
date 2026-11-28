@@ -440,7 +440,7 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		const bool stationary = !spawnArgs.GetBool( "duelJumping" ) && !this->move.fl.crouching && legsAnim.IsIdle( ) &&
 								!this->move.fl.moving && GetPhysics( )->HasGroundContacts( );
 		const bool civilian	  = idStr::Icmp( spawnArgs.GetString( "npc_rank" ), "civilian" ) == 0;
-		if ( !saberMoves.Play( *this, move, attackStyle, stationary, civilian, event,
+		if ( !saberMoves.Play( *this, move, attackStyle, stationary, civilian, event, CurrentBladeLength( ),
 							   [ this, move ]( int anim, int blend, bool fullBody ) {
 								   if ( !aifl.action ) {
 									   PerformAction( "Torso_SaberMove", 0, false );
@@ -501,7 +501,8 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 	if ( !mobile && ( CombatPhase( ) == WINDUP || CombatPhase( ) == STRIKE || CombatPhase( ) == FORCE_CAST ) ) {
 		FaceEnemy( );
 	}
-	if ( CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK ) {
+	if ( move == jkx::LS_NONE &&
+		 ( CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK ) ) {
 		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 	if ( developer.GetBool( ) ) {
@@ -4987,12 +4988,15 @@ void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid, float exte
 						  true );
 }
 
+float jkxJedi::CurrentBladeLength( ) const {
+	return jkx::SaberBladeLengthAt( spawnArgs.GetFloat( "bladeTravelLength" ), spawnArgs.GetBool( "bladeExtending" ),
+									gameLocal.time - spawnArgs.GetInt( "bladeTravelStart" ), 1000, MaxBladeLength( ) );
+}
+
 float jkxJedi::UpdateBladeTravel( ) {
 	const bool	active	  = spawnArgs.GetBool( "saber_active" );
 	const bool	extending = spawnArgs.GetBool( "bladeExtending" );
-	const float length =
-		jkx::SaberBladeLengthAt( spawnArgs.GetFloat( "bladeTravelLength" ), extending,
-								 gameLocal.time - spawnArgs.GetInt( "bladeTravelStart" ), 1000, MaxBladeLength( ) );
+	const float length	  = CurrentBladeLength( );
 	if ( extending != active ) {
 		spawnArgs.SetFloat( "bladeTravelLength", length );
 		spawnArgs.SetInt( "bladeTravelStart", gameLocal.time );

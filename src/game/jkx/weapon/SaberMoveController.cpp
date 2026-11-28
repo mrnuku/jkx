@@ -112,6 +112,29 @@ bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) con
 	}
 }
 
+void jkxSaberMoveController::PlaySwingSound( idActor &actor, saberMoveName_t move, int style ) const {
+	const bool windup = style == 3 && move >= LS_S_TL2BR && move <= LS_S_T2B;
+	if ( !windup && ( move == current || move < LS_A_TL2BR || move > LS_A_FLIP_SLASH ) ) {
+		return;
+	}
+	int first = 1;
+	if ( !windup && move <= LS_A_T2B ) {
+		if ( style == 3 || style == 4 ) {
+			first = 7;
+		} else if ( style == 2 ) {
+			first = 4;
+		}
+	}
+	const int	cue		 = first + jk2::RandomInteger( gameLocal.random, 3 );
+	const char *sample	 = cue == 1 ? "sound/jk2/saber_swing.wav" : va( "sound/jk2/saberhup%d.wav", cue );
+	int			duration = 0;
+	actor.StartSoundShader( declManager->FindSound( sample ), SND_CHANNEL_WEAPON, 0, false, &duration );
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_SWING_SOUND actor=%s move=%d style=%d cue=%d duration=%d\n", actor.GetName( ),
+						  int( move ), style, cue, duration );
+	}
+}
+
 void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int style, bool civilian, bool both,
 									   event_t event ) {
 	static const char *const reasons[] = { "advance",	  "blade_contact",	 "bolt_contact",

@@ -78,7 +78,7 @@ public:
 
 	template<class Binding>
 	bool Play( idActor &actor, jkx::saberMoveName_t move, int style, bool stationary, bool civilian, event_t event,
-			   const Binding &bind ) {
+			   float length, const Binding &bind ) {
 		if ( !MayStart( move, event ) ) {
 			return false;
 		}
@@ -87,6 +87,9 @@ public:
 		const int	anim = actor.GetAnimator( )->GetAnim( clip );
 		if ( anim == 0 || !bind( anim, jkx::saberMoveData[ move ].blendTime, both ) ) {
 			return false;
+		}
+		if ( length > 1.0f ) {
+			PlaySwingSound( actor, move, style );
 		}
 		BindPose( actor, move, style, civilian, both, event );
 		return true;
@@ -106,6 +109,7 @@ public:
 	static bool FullBody( jkx::saberMoveName_t move, int style );
 
 private:
+	void PlaySwingSound( idActor &actor, jkx::saberMoveName_t move, int style ) const;
 	idEntityPtr<idActor> partner;
 	jkx::saberLockPose_t lockPose	 = jkx::LOCK_NONE;
 	int					 lockFrame	 = 0;
