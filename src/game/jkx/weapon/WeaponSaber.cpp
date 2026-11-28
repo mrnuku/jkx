@@ -16,6 +16,100 @@ static idCVar saberStyle( "saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARC
 static idCVar g_saberAutoBlocking( "g_saberAutoBlocking", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_CHEAT,
 								   "Automatically block incoming saber attacks and blaster bolts" );
 
+static idCVar g_saberAutoAim( "g_saberAutoAim", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_CHEAT,
+							  "Select saber attacks based on the opponent's position" );
+
+// G_ChooseLookEnemy ranks visible opponents by distance, facing and combat interest.
+static idActor *SaberLookEnemy( idPlayer &player, const idVec3 &origin, const idVec3 &forward ) {
+	const float radius = 256.0f;
+	idEntity   *nearby[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( &player, idBounds( origin ).Expand( radius ), MASK_ALL, nearby,
+														MAX_GENTITIES );
+	idActor	 *best	= NULL;
+	float	  bestRating = 0.0f;
+	idVec3	  eye;
+	jk2::ActorSightPose( player, eye, NULL, false );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *entity = nearby[ i ];
+		if ( !entity->IsType( idAI::Type ) || entity->health <= 0 || entity->fl.notarget || entity->IsHidden( ) ) {
+			continue;
+		}
+		idAI &actor = *static_cast<idAI *>( entity );
+		if ( actor.team == player.team || !gameLocal.InPlayerPVS( &actor ) ) {
+			continue;
+		}
+		const idVec3 point	   = jkx::OutcastActorOrigin( actor );
+		idVec3		 direction = point - origin;
+		const float	 distance  = direction.Normalize( );
+		float		 rating	   = ( 1.0f - distance / radius ) * ( 1.0f + direction * forward );
+		if ( jkx::HasEquippedSaber( actor ) ) {
+			rating *= 2.0f;
+		}
+		if ( actor.GetEnemy( ) == &player ) {
+			rating *= 2.0f;
+		} else {
+			const int remaining = actor.spawnArgs.GetInt( "blockedSpeechDebounceTime" ) - gameLocal.time;
+			if ( remaining > -6000 ) {
+				rating *= 1.0f + idMath::ClampFloat( 0.0f, 0.5f, ( remaining + 6000 ) / 20000.0f );
+			}
+		}
+		if ( rating > bestRating &&
+			 ( player.CanSeeFrom( eye, point, false ) || player.CanSeeFrom( eye, &actor, false ) ) ) {
+			bestRating = rating;
+			best	   = &actor;
+		}
+	}
+	return best;
+}
+
+static jkx::saberMoveName_t NeutralPlayerCut( idPlayer &player, int style ) {
+	if ( !g_saberAutoAim.GetBool( ) ) {
+		const jkx::saberMoveName_t cut =
+			static_cast<jkx::saberMoveName_t>( jkx::LS_A_TL2BR + jk2::RandomInteger( gameLocal.random, 7 ) );
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_NEUTRAL t=%d random=%s\n", gameLocal.time, jkx::saberMoveData[ cut ].anim );
+		}
+		return cut;
+	}
+	const idVec3		 origin = jkx::OutcastActorOrigin( player );
+	const idMat3		 axes	= idAngles( 0, player.viewAngles.yaw, 0 ).ToMat3( );
+	idActor				*enemy	= SaberLookEnemy( player, origin, axes[ 0 ] );
+	jkx::saberMoveName_t cut	= jkx::LS_NONE;
+	if ( enemy ) {
+		idVec3 eyes;
+		jk2::ActorSightPose( *enemy, eyes, NULL, false );
+		idVec3			   direction = eyes - origin;
+		const float		   distance	 = direction.Normalize( );
+		const float		   facing	 = direction * axes[ 0 ];
+		const bool		   crouched	 = player.IsCrouching( ) || player.usercmd.upmove < 0;
+		const idAnimBlend &legs		 = *enemy->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+		const char		  *pose		 = legs.AnimFullName( );
+		const bool		   down =
+			!idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) ||
+			( gameLocal.time - legs.GetStartTime( ) < 500 &&
+			  ( !idStr::Icmpn( pose, "BOTH_GETUP", 10 ) || !idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) ) );
+		if ( facing > 0.65f && down ) {
+			cut = jkx::LS_A_T2B;
+		} else if ( facing > 0.0f ) {
+			cut = jkx::FrontalSaberCut( -( direction * axes[ 1 ] ), direction.z,
+										style == 1 && crouched ? jkx::LS_A_LUNGE : jkx::LS_A_T2B );
+		} else if ( enemy->GetPhysics( )->HasGroundContacts( ) ) {
+			if ( style == 1 && facing < -0.75f && distance < 128.0f && !crouched ) {
+				cut = jkx::LS_A_BACKSTAB;
+			} else if ( style > 1 && pm_thirdPerson.GetBool( ) && !player.IsZoomed( ) ) {
+				cut = crouched ? jkx::LS_A_BACK_CR : jkx::LS_A_BACK;
+			}
+		}
+	} else if ( idMath::Fabs( idMath::AngleNormalize180( player.viewAngles.pitch ) ) > 30.0f ) {
+		cut = jkx::LS_A_T2B;
+	}
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_NEUTRAL t=%d enemy=%s cut=%d\n", gameLocal.time, enemy ? enemy->GetName( ) : "none",
+						  int( cut ) );
+	}
+	return cut;
+}
+
 // The player owns the fall so that losing or switching the saber cannot cancel recovery.
 static bool UpdateParryFall( idPlayer &player ) {
 	const int held = player.spawnArgs.GetInt( "parryFallPose" );
@@ -1410,12 +1504,18 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 			jkx::saberQuadrant_t strikeStart =
 				jkx::SaberStrikeDirection( owner->usercmd.forwardmove, owner->usercmd.rightmove, jkx::SABER_R );
 			if ( !directionalInput ) {
-				idVec3 eye;
-				idMat3 view;
-				owner->GetViewPos( eye, view );
-				// The neutral attack switches to an overhead cut when the view is steep.
-				if ( idMath::Fabs( idMath::AngleNormalize180( view.ToAngles( ).pitch ) ) > 30.0f ) {
-					strikeStart = jkx::SABER_T;
+				const jkx::saberMoveName_t cut = NeutralPlayerCut( *owner, moveStyle );
+				if ( cut >= jkx::LS_A_TL2BR && cut <= jkx::LS_A_T2B ) {
+					strikeStart = jkx::saberMoveData[ cut ].startQuad;
+				} else if ( cut != jkx::LS_NONE ) {
+					idVec3 motion = vec3_origin;
+					if ( cut == jkx::LS_A_LUNGE ) {
+						motion	 = idAngles( 0, owner->viewAngles.yaw, 0 ).ToForward( ) * 150.0f;
+						motion.z = 50.0f;
+					}
+					if ( StartSpecial( jkx::saberMoveData[ cut ].anim, motion, rank ) ) {
+						return SRESULT_WAIT;
+					}
 				}
 			}
 			nextMove = saberMoves.Successor( true, strikeStart, moveStyle );

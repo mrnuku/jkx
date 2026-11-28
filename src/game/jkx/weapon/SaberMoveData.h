@@ -175,6 +175,20 @@ struct saberMoveData_t {
 
 extern const saberMoveData_t saberMoveData[ LS_MOVE_MAX ];
 
+// PM_AttackForEnemyPos selects a lateral cut before correcting for elevation.
+inline saberMoveName_t FrontalSaberCut( float side, float height, saberMoveName_t centered ) {
+	if ( side > 0.35f || side < -0.35f ) {
+		return side > 0 ? LS_A_L2R : LS_A_R2L;
+	}
+	if ( side > 0.15f || side < -0.15f ) {
+		if ( height > 0.5f ) {
+			return side > 0 ? LS_A_BL2TR : LS_A_BR2TL;
+		}
+		return side > 0 ? LS_A_TR2BL : LS_A_TL2BR;
+	}
+	return centered;
+}
+
 // PM_SaberBounceForAttack shares the bottom-right recoil for cuts starting below.
 inline saberMoveName_t BounceForAttack( saberQuadrant_t start ) {
 	if ( start == SABER_B ) {

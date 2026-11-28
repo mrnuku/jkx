@@ -12827,3 +12827,5 @@ During a lightsaber lock, Kyle and enemy Jedi can grunt, taunt or react as a fig
 An outside hit that makes a Jedi flinch can now break a saber lock. If both fighters flinch together, the lock ends in a draw.
 Luke, Tavion and Desann now use the Outcast power adjustment when a special attack can start a saber lock.
 Saber clashes now use the strength of the animation being played. Standing, walking and flinching no longer count as a powered swing.
+
+Standing saber attacks now choose a cut based on the nearby opponent's position. Set `g_saberAutoAim 0` to choose randomly among the seven basic cuts instead.
