@@ -102,31 +102,48 @@ inline bool MasterSaberDefender( const idActor &actor ) {
 		   ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) || !idStr::Icmp( type, "tavion" ) );
 }
 
-// PM_PowerLevelForSaberAnim reads the playing torso clip. WP_SaberDamageTrace
-// lowers a special strike against the three master classes before resolving contact.
+// PM_PowerLevelForSaberAnim, using the converted Outcast torso clip names.
+inline int SaberPosePower( const char *name, bool special, int now, int start, int end ) {
+	if ( special ) {
+		if ( !idStr::Icmp( name, "BOTH_JUMPFLIPSLASHDOWN1" ) || !idStr::Icmp( name, "BOTH_JUMPFLIPSTABDOWN" ) ) {
+			return FlipDamageWindow( now, start, end ) ? 3 : 0;
+		}
+		return 3;
+	}
+	if ( idStr::Icmpn( name, "BOTH_", 5 ) || !name[ 5 ] || name[ 6 ] < '1' || name[ 6 ] > '5' || name[ 7 ] != '_' ) {
+		return 0;
+	}
+	const int group = name[ 6 ] - '0';
+	switch ( idStr::ToUpper( name[ 5 ] ) ) {
+		case 'A':
+		case 'T':
+		case 'S':
+		case 'R':
+		case 'B':
+		case 'D':
+			return group == 5 ? 2 : group;
+		case 'P':
+		case 'K':
+		case 'V':
+		case 'H':
+			return group == 1 ? 1 : 0;
+		default:
+			return 0;
+	}
+}
+
 inline bool BreaksOrdinaryGuard( idActor &attacker, const idActor &defender ) {
 	const idAnimBlend *pose = attacker.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 	if ( pose == NULL || pose->AnimNum( ) == 0 || pose->IsDone( gameLocal.time ) ) {
 		return false;
 	}
-	const char *name		  = pose->AnimFullName( );
-	const char *strongMoves[] = { "BOTH_A3_", "BOTH_T3_", "BOTH_S3_", "BOTH_R3_", "BOTH_B3_", "BOTH_D3_",
-								  "BOTH_A4_", "BOTH_T4_", "BOTH_S4_", "BOTH_R4_", "BOTH_B4_", "BOTH_D4_" };
-	for ( const char *prefix : strongMoves ) {
-		if ( idStr::Icmpn( name, prefix, 8 ) == 0 ) {
-			return true;
-		}
-	}
-	const bool speed =
+	const char *name	= pose->AnimFullName( );
+	const bool	special = SpecialAttackClip( name );
+	const bool	speed =
 		attacker.IsType( idPlayer::Type ) && attacker.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
-	const bool master = MasterSaberDefender( defender );
-	if ( !idStr::Icmp( name, "BOTH_JUMPFLIPSLASHDOWN1" ) || !idStr::Icmp( name, "BOTH_JUMPFLIPSTABDOWN" ) ) {
-		return !master && ( speed || FlipDamageWindow( gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) ) );
-	}
-	if ( SpecialAttackClip( name ) ) {
-		return !master;
-	}
-	return speed || !idStr::Icmpn( name, "BOTH_K1_S1_", 11 );
+	const int power =
+		speed ? 3 : SaberPosePower( name, special, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) );
+	return power > 2 && !( power == 3 && special && MasterSaberDefender( defender ) );
 }
 
 // WP_SaberBlockNonRandom and the Outcast LS_PARRY_* animation table.

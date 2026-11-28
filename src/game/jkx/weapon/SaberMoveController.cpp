@@ -440,6 +440,7 @@ struct heldBlade_t {
 	idVec3				 previousTip;
 	jkx::saberMoveName_t move;
 	int					 power;
+	int						posePower;
 	float				 baseDamage;
 	bool				 due;
 };
@@ -1007,6 +1008,7 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	blade.base			= base;
 	blade.tip			= tip;
 	blade.move			= LS_READY;
+	blade.posePower		= 2;
 	blade.power			= 2;
 	blade.canGuard		= false;
 	blade.specialAttack = false;
@@ -1061,15 +1063,9 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.specialAttack		= SpecialAttackClip( clip );
 	blade.readyNoKill		= current == LS_READY;
 	blade.due			  = continuous && gameLocal.time - lastPassTime >= 50;
-	blade.power			  = style == 5 ? 2 : idMath::ClampInt( 1, 4, style );
-	if ( blade.specialAttack ) {
-		blade.power = 3;
-		const saberMoveName_t special = Special( clip );
-		if ( special != LS_NONE &&
-			 !SpecialDamageWindow( special, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) ) ) {
-			blade.power = 0;
-		}
-	}
+	blade.posePower =
+		SaberPosePower( clip, blade.specialAttack, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) );
+	blade.power = blade.posePower;
 	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
 		blade.power = 3;
 	}
@@ -2136,7 +2132,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		const heldBlade_t &a	   = heldBlades[ i ];
 		const heldBlade_t &b	   = heldBlades[ j ];
 		const bool		   attackA = AttackingAtClash( a.move, a.power, a.specialAttack );
-		const bool		   attackB = AttackingAtClash( b.move, b.power, b.specialAttack );
+		const bool		   attackB = AttackingAtClash( b.move, b.posePower, b.specialAttack );
 		if ( !attackA && !attackB ) {
 			continue;
 		}
@@ -2150,17 +2146,18 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		const int offenseB = defender->spawnArgs.GetInt( "saber_offense", "1" );
 		bool	  eligible = false;
 		if ( attackA && attackB ) {
-			eligible = powerA == b.power || ( powerA > 2 && b.power > 2 ) ||
-					   ( powerA < 3 && b.power < 3 && offenseB > 2 && jk2::RandomInteger( gameLocal.random, 3 ) ) ||
-					   ( powerA < 2 && b.power < 3 && offenseB > 1 && jk2::RandomInteger( gameLocal.random, 2 ) ) ||
-					   ( b.power < 3 && powerA < 3 && offenseA > 2 && !jk2::RandomInteger( gameLocal.random, 2 ) ) ||
-					   ( b.power < 2 && powerA < 3 && offenseA > 1 && !jk2::RandomInteger( gameLocal.random, 2 ) );
+			eligible =
+				powerA == b.posePower || ( powerA > 2 && b.posePower > 2 ) ||
+				( powerA < 3 && b.posePower < 3 && offenseB > 2 && jk2::RandomInteger( gameLocal.random, 3 ) ) ||
+				( powerA < 2 && b.posePower < 3 && offenseB > 1 && jk2::RandomInteger( gameLocal.random, 2 ) ) ||
+				( b.posePower < 3 && powerA < 3 && offenseA > 2 && !jk2::RandomInteger( gameLocal.random, 2 ) ) ||
+				( b.posePower < 2 && powerA < 3 && offenseA > 1 && !jk2::RandomInteger( gameLocal.random, 2 ) );
 		} else {
 
 			const heldBlade_t &guard   = attackA ? b : a;
 			const int		   defense = guard.actor.GetEntity( )->spawnArgs.GetInt( "saber_defense", "0" );
 			const bool		   activeDefense = guard.actor.GetEntity( )->IsType( jkxJedi::Type ) || guard.canGuard;
-			eligible = GuardLockEligible( guard.move, attackA ? powerA : b.power, defense, attackA, activeDefense,
+			eligible = GuardLockEligible( guard.move, attackA ? powerA : b.posePower, defense, attackA, activeDefense,
 										  []( int bound ) {
 											  return jk2::RandomInteger( gameLocal.random, bound );
 										  } );
@@ -2169,7 +2166,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			gameLocal.Printf(
 				"SABER_LOCK_CHANCE t=%d trace=%s other=%s attack=%d,%d power=%d,%d effective=%d eligible=%d\n",
 				gameLocal.time, attacker->GetName( ), defender->GetName( ), int( attackA ), int( attackB ), a.power,
-				b.power, powerA, int( eligible ) );
+				b.posePower, powerA, int( eligible ) );
 		}
 		if ( !eligible ) {
 			continue;
