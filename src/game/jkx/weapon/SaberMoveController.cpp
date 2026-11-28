@@ -1821,15 +1821,15 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	}
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		const int j = passes[ i ].guard.defender;
-		if ( j < 0 || ( j < i && passes[ j ].guard.defender == i ) ) {
+		if ( j < 0 || heldBlades[ i ].baseDamage <= 0.0f ||
+			 ( j < i && passes[ j ].guard.defender == i && heldBlades[ j ].baseDamage > 0.0f ) ) {
 			continue;
 		}
 		const heldBlade_t &a	   = heldBlades[ i ];
 		const heldBlade_t &b	   = heldBlades[ j ];
-		const bool		   attackA	  = AttackingAtClash( a.move, a.power, a.specialAttack );
-		const bool		   attackB	  = AttackingAtClash( b.move, b.power, b.specialAttack );
-		const bool		   reciprocal = passes[ j ].guard.defender == i;
-		if ( ( a.baseDamage <= 0.0f && ( !reciprocal || b.baseDamage <= 0.0f ) ) || ( !attackA && !attackB ) ) {
+		const bool		   attackA = AttackingAtClash( a.move, a.power, a.specialAttack );
+		const bool		   attackB = AttackingAtClash( b.move, b.power, b.specialAttack );
+		if ( !attackA && !attackB ) {
 			continue;
 		}
 		idActor *attacker = a.actor.GetEntity( );
@@ -1850,12 +1850,10 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			const heldBlade_t &swing   = attackA ? a : b;
 			const heldBlade_t &guard   = attackA ? b : a;
 			const int		   defense = guard.actor.GetEntity( )->spawnArgs.GetInt( "saber_defense", "0" );
-			eligible =
-				guard.canGuard && DefendingAtClash( guard.move ) && jk2::RandomInteger( gameLocal.random, 3 ) == 0 &&
-				( guard.move != LS_READY || swing.power - defense < jk2::RandomInteger( gameLocal.random, 7 ) - 6 ) &&
-				( ( swing.power < 3 && defense > 2 ) || ( swing.power < 2 && defense > 1 ) ||
-				  ( swing.power < 3 && defense > 0 &&
-					!jk2::RandomInteger( gameLocal.random, Max( 1, ( swing.power - defense + 1 ) * 2 + 1 ) ) ) );
+			const bool		   activeDefense = guard.actor.GetEntity( )->IsType( jkxJedi::Type ) || guard.canGuard;
+			eligible = GuardLockEligible( guard.move, swing.power, defense, attackA, activeDefense, []( int bound ) {
+				return jk2::RandomInteger( gameLocal.random, bound );
+			} );
 		}
 		if ( !eligible ) {
 			continue;

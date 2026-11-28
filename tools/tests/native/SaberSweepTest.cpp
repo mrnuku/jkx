@@ -101,6 +101,29 @@ static bool CheckBodyIntervals( ) {
 		   spans[ 0 ].exit == 10;
 }
 
+static bool CheckGuardLock( ) {
+	int		   draws  = 0;
+	const bool locked = jkx::GuardLockEligible( jkx::LS_PARRY_UP, 2, 3, true, false, [ & ]( int bound ) {
+		++draws;
+		return bound == 3 ? 0 : 1;
+	} );
+	if ( locked || draws != 1 ) {
+		return false;
+	}
+	// A defender tracing into the same attacking blade skips the active-defense gate.
+	return jkx::GuardLockEligible( jkx::LS_PARRY_UP, 2, 3, false, false,
+								   []( int ) {
+									   return 0;
+								   } ) &&
+		   !jkx::GuardLockEligible( jkx::LS_READY, 2, 3, false, false,
+									[]( int ) {
+										return 0;
+									} ) &&
+		   jkx::GuardLockEligible( jkx::LS_READY, 2, 3, true, true, []( int n ) {
+			   return n == 7 ? 6 : 0;
+		   } );
+}
+
 static bool CheckLockFinishers( ) {
 	int						  draws	   = 0;
 	const int				  values[] = { 0, 6, 5 };
@@ -261,7 +284,7 @@ int main( ) {
 	if ( rolls != 3 || lateral.x != 2 || lateral.y != 4 || vertical.x != 2 || vertical.y != -4 ) {
 		return 35;
 	}
-	if ( !CheckLockFinishers( ) ) {
+	if ( !CheckGuardLock( ) || !CheckLockFinishers( ) ) {
 		return 33;
 	}
 	if ( !jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_READY, 2, 3 ) ||
