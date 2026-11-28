@@ -47,10 +47,23 @@ def schedule_contact(cfg, log):
         temp.unlink(missing_ok=True)
 
 
+def check_sweeps(trace):
+    samples = re.findall(r"^SABER_PROBE_TOTAL mode=(\d) victims=(\d+) damage=([\d.]+)", trace, re.M)
+    assert [int(row[1]) for row in samples] == [2, 2, 0, 2, 2, 0], samples
+    assert float(samples[0][2]) == 0 and float(samples[1][2]) > 0, samples
+    assert samples[1][2] == samples[3][2] == samples[4][2] and float(samples[5][2]) == 0, samples
+    print("Two victims, idle contact, near miss, extending, retracting and one-unit blade:", samples)
+    world = re.findall(r"^SABER_WORLD_PROBE height=(\d+) rays=(\d+)", trace, re.M)
+    assert world == [("4", "3"), ("52", "6")], world
+    print("Floor-clipped and clear sweep ray counts:", world)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--lock-only", choices=("tavion", "reborn", "desann"), help="compare the complete original and restored contest independently of subsequent body contacts")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--sweep-only", action="store_true", help="run the posed contact and world-clipping probes independently in Pit")
+    mode.add_argument("--lock-only", choices=("tavion", "reborn", "desann"), help="compare the complete original and restored contest independently of subsequent body contacts")
     parser.add_argument("--rng-offset", type=int, default=0, help="advance the game RNG before the controlled lock")
     parser.add_argument("--expect-finisher", choices=("hand", "disarm"))
     parser.add_argument("--hide-limb", action="store_true", help="verify the lethal hand finisher with dismemberment disabled")
@@ -77,7 +90,7 @@ def main():
 
     profile = root / ".tmp/jkx/test-profiles/charge-light"
     runtime = root / ".install"
-    label = "pit-saber-lock-restore"
+    label = "pit-saber-sweep" if args.sweep_only else "pit-saber-lock-restore"
     cfg = profile / f"jkx/configs/{label}.cfg"
     commands = (
         "devmap jk2/pit", "notarget", "noclip", "setviewpos 806 -1370 4 0 90 0",
@@ -96,13 +109,17 @@ def main():
         "loadGame saber_pair_fixture", "wait 2", "testMission call killPartner",
         "echo KILLED_PARTNER", "wait 8", "remove tavion", "wait 2",
         'spawn tavion name replacement origin "845 -1092 -8" angle 180',
-        "wait 420", "echo AFTER_DEATH", "devmap jk2/pit", "notarget",
+        "wait 420", "echo AFTER_DEATH",
+    )
+    probes = (
+        "devmap jk2/pit", "notarget",
         "remove tavion", "wait 3",
         'spawn tavion name first origin "820 -1092 -8" angle 180',
         'spawn tavion name second origin "858 -1092 -8" angle 180',
         'spawn luke name luke origin "770 -1092 -8" angle 0',
         "wait 8", "testHitMaterials luke saberPass first second",
     )
+    commands = probes if args.sweep_only else commands + probes
     if not args.lock_only:
         commands = tuple(item for line in commands for item in
                          ((line, "ai_debugActions *") if line == "wait 15" or line.startswith("loadGame ") else (line,)))
@@ -176,7 +193,7 @@ void watchFinisher() {
 }
 """)
     try:
-        with nullcontext() if args.lock_only else schedule_contact(cfg, log):
+        with nullcontext() if args.lock_only or args.sweep_only else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
@@ -186,6 +203,9 @@ void watchFinisher() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
+    if args.sweep_only:
+        check_sweeps(text)
+        return
     assert "TEST_SABER_LOCK entered=1" in text
     before, after = re.split(r"(?m)^RESUME_PAIR\s*$", text)
     if args.boss_threshold:
@@ -357,11 +377,7 @@ void watchFinisher() {
     surviving = death[ended.end():]
     assert re.search(r"^SABER_BIND actor=luke .*clip=BOTH_A", surviving, re.M)
     assert not re.search(r"^SABER_LOCK_TICK .*?(?:actor|peer)=tavion\b", surviving, re.M)
-    samples = re.findall(r"^SABER_PROBE_TOTAL mode=(\d) victims=(\d+) damage=([\d.]+)", interrupted, re.M)
-    assert [int(row[1]) for row in samples] == [2, 2, 0, 2, 2, 0], samples
-    assert float(samples[0][2]) == 0 and float(samples[1][2]) > 0, samples
-    assert samples[1][2] == samples[3][2] == samples[4][2] and float(samples[5][2]) == 0, samples
-    print("Two victims, idle contact, near miss, extending, retracting and one-unit blade:", samples)
+    check_sweeps(interrupted)
     print("Release, resumed attack and surviving partner pose verified.")
 
 
