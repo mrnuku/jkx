@@ -1516,7 +1516,7 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 	jkxSaberMoveController *controllers[] = { HeldController( &a ), HeldController( &b ) };
 	float					fraction;
 	const saberLockPose_t	first = LockForCut( cut, fraction );
-	if ( first == LOCK_NONE || jkxJedi::AreAllies( a, b ) || !a.GetPhysics( )->HasGroundContacts( ) ||
+	if ( first == LOCK_NONE || a.team == b.team || !a.GetPhysics( )->HasGroundContacts( ) ||
 		 !b.GetPhysics( )->HasGroundContacts( ) ) {
 		return false;
 	}
