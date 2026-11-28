@@ -240,6 +240,25 @@ inline bool AttackAgainstGuard( saberMoveName_t cut, int power, bool special, sa
 	return DefendingAtClash( guard ) && AttackingAtClash( cut, power, special );
 }
 
+template<class Draw> inline saberMoveName_t BrokenParryForGuard( saberMoveName_t move, Draw draw ) {
+	switch ( move ) {
+		case LS_PARRY_UP:
+			return draw( 2 ) ? LS_H1_B_ : LS_H1_T_;
+		case LS_PARRY_UR:
+			return LS_H1_TR;
+		case LS_PARRY_UL:
+			return LS_H1_TL;
+		case LS_PARRY_LR:
+			return LS_H1_BR;
+		case LS_PARRY_LL:
+			return LS_H1_BL;
+		case LS_READY:
+			return LS_H1_B_;
+		default:
+			return LS_NONE;
+	}
+}
+
 template<class Draw>
 inline bool BrokenGuardDisarm( saberMoveName_t cut, int power, bool special, saberMoveName_t guard, bool npcAttack,
 							   int defense, Draw draw ) {

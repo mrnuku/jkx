@@ -429,6 +429,7 @@ struct heldBlade_t {
 	jkxSaberMoveController *controller;
 	int						style;
 	bool					canGuard;
+	bool					activeDefense;
 	bool					specialAttack;
 	bool					useArc;
 	bool					readyNoKill;
@@ -576,7 +577,7 @@ void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 		guardCandidate_t &candidate = pass.candidates.Alloc( );
 		candidate.defender			= i;
 		candidate.separation		= separation;
-		if ( other.canGuard && !other.controller->Committed( ) &&
+		if ( other.canGuard && other.activeDefense && !other.controller->Committed( ) &&
 			 ( guard->IsType( jkxJedi::Type ) || other.controller->Blocking( ) == BLK_WIDE ) ) {
 			const float yaw = guard->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( guard )->viewAngles.yaw
 															  : guard->viewAxis[ 0 ].ToYaw( );
@@ -1011,6 +1012,7 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	blade.posePower		= 2;
 	blade.power			= 2;
 	blade.canGuard		= false;
+	blade.activeDefense = false;
 	blade.specialAttack = false;
 	blade.readyNoKill	= false;
 	blade.style			= actor.spawnArgs.GetInt( "saber_style", "2" );
@@ -1043,12 +1045,14 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.controller	  = this;
 	blade.style			  = style;
 	blade.canGuard		  = false;
+	blade.activeDefense	  = actor.IsType( jkxJedi::Type );
 	if ( actor.IsType( jkxJedi::Type ) ) {
 		blade.canGuard = static_cast<jkxJedi &>( actor ).CanGuardHeldBlade( );
 	} else if ( actor.IsType( idPlayer::Type ) ) {
 		rvWeapon *weapon = static_cast<idPlayer &>( actor ).weapon;
 		blade.canGuard	 = weapon != NULL && weapon->IsType( jkxWeaponSaber::Type ) &&
 						   static_cast<jkxWeaponSaber *>( weapon )->CanGuardHeldBlade( );
+		blade.activeDefense = blade.canGuard && static_cast<jkxWeaponSaber *>( weapon )->HoldingGuard( );
 	}
 	blade.canGuard		  = blade.canGuard && Blocking( ) != jkx::BLK_NO;
 	blade.actor			  = &actor;
@@ -1153,7 +1157,12 @@ void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<rea
 		if ( source.Normalize( ) == 0.0f || source * facing[ 0 ] <= 0.2f ) {
 			continue;
 		}
-		const bool broken = BreaksOrdinaryGuard( *attacker, *defender );
+		const heldBlade_t &guard = heldBlades[ j ];
+		const heldBlade_t &swing = heldBlades[ i ];
+		if ( !guard.activeDefense && !AttackAgainstGuard( swing.move, swing.power, swing.specialAttack, guard.move ) ) {
+			continue;
+		}
+		const bool broken = guard.activeDefense && BreaksOrdinaryGuard( *attacker, *defender );
 		const bool recoil =
 			!broken && jkxSaberMoveController::Phase( heldBlades[ j ].move ) == jkxSaberMoveController::PHASE_STRIKE;
 		const char *clip = MeleeParryClip( defender->GetEyePosition( ), -facing[ 1 ], pass.guard.crossing, broken );
@@ -2168,7 +2177,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 
 			const heldBlade_t &guard   = attackA ? b : a;
 			const int		   defense = guard.actor.GetEntity( )->spawnArgs.GetInt( "saber_defense", "0" );
-			const bool		   activeDefense = guard.actor.GetEntity( )->IsType( jkxJedi::Type ) || guard.canGuard;
+			const bool		   activeDefense =
+				guard.activeDefense && ( guard.actor.GetEntity( )->IsType( jkxJedi::Type ) || guard.canGuard );
 			eligible = GuardLockEligible( guard.move, attackA ? powerA : b.posePower, defense, attackA, activeDefense,
 										  []( int bound ) {
 											  return jk2::RandomInteger( gameLocal.random, bound );
@@ -2213,13 +2223,27 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		}
 		const heldBlade_t &guard = heldBlades[ j ];
 		const heldBlade_t &swing = heldBlades[ i ];
-		if ( guard.controller->Paired( ) || swing.controller->Paired( ) || reactions[ i ].attacker >= 0 ) {
+		if ( guard.controller->Paired( ) || swing.controller->Paired( ) ) {
 			continue;
 		}
 		idActor *defender = guard.actor.GetEntity( );
 		idActor *attacker = swing.actor.GetEntity( );
 		// Retail ready and ordinary parry poses have power zero and one respectively.
 		const int defense = defender->spawnArgs.GetInt( "saber_defense" );
+		if ( !guard.activeDefense ) {
+			// WP_SaberDamageTrace breaks a ready or parrying blade even without active defense.
+			const int  margin = attacker->spawnArgs.GetInt( "saber_offense", "1" ) - defense;
+			const bool follow = swing.power > 2 || gameLocal.random.RandomInt( Max( 1, margin + 1 ) ) != 0;
+
+			reaction.broken				  = true;
+			reactions[ i ].blocksOutgoing = !follow;
+			reactions[ i ].carriesThrough = follow;
+			reaction.attackerRecoil		  = LS_NONE;
+			continue;
+		}
+		if ( reactions[ i ].attacker >= 0 ) {
+			continue;
+		}
 		if ( !CanKnockAwayCut( swing.move, swing.power, guard.move, guard.style, defense ) ||
 			 gameLocal.random.RandomInt( guard.style + 1 ) == 0 ) {
 			if ( swing.move < LS_A_TL2BR || swing.move > LS_A_T2B || swing.power >= 3 ||
@@ -2250,13 +2274,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				continue;
 			}
 			// PM_BrokenParryForParry keys off the pose already held by the defender.
-			static const saberMoveName_t brokenSide[] = { LS_H1_TR, LS_H1_TL, LS_H1_BR, LS_H1_BL };
-			reaction.move							  = LS_H1_B_;
-			if ( guard.move == LS_PARRY_UP && !gameLocal.random.RandomInt( 2 ) ) {
-				reaction.move = LS_H1_T_;
-			} else if ( guard.move >= LS_PARRY_UR && guard.move <= LS_PARRY_LL ) {
-				reaction.move = brokenSide[ guard.move - LS_PARRY_UR ];
-			}
+
 			reaction.broken				  = true;
 			reactions[ i ].blocksOutgoing = !follow;
 			reactions[ i ].carriesThrough = follow;
@@ -2312,10 +2330,17 @@ void jkxSaberMoveController::ResolveContacts( ) {
 							  gameLocal.time, defender->GetName( ), attacker->GetName( ), int( guardMove ), swing.style,
 							  int( reaction.broken ), int( disarm ) );
 		}
+		saberMoveName_t responseMove = reaction.move;
+		if ( !fall && reaction.broken &&
+			 AttackAgainstGuard( swing.move, swing.power, swing.specialAttack, guardMove ) ) {
+			responseMove = BrokenParryForGuard( guardMove, []( int count ) {
+				return gameLocal.random.RandomInt( count );
+			} );
+		}
 		const bool played =
-			fall || ( jedi ? jedi->PlayBladeReaction( reaction.move, reaction.broken )
+			fall || ( jedi ? jedi->PlayBladeReaction( responseMove, reaction.broken )
 						   : static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( defender )->weapon )
-								 ->PlayBladeReaction( reaction.move ) );
+								 ->PlayBladeReaction( responseMove ) );
 		if ( !played ) {
 			passes[ i ].blocked = false;
 			continue;
@@ -2331,7 +2356,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				gameLocal.Printf(
 					"DUEL_BROKEN_GUARD_DISARM t=%d attacker=%s cut=%d defender=%s reaction=%d released=%d\n",
 					gameLocal.time, attacker->GetName( ), int( heldBlades[ i ].move ), defender->GetName( ),
-					int( reaction.move ), int( released ) );
+					int( responseMove ), int( released ) );
 			}
 		}
 		if ( reaction.attackerRecoil != LS_NONE ) {

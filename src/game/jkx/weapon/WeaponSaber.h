@@ -20,6 +20,7 @@ public:
 	}
 
 	bool CanGuardHeldBlade( ) const;
+	bool HoldingGuard( ) const;
 	bool PlayBladeReaction( jkx::saberMoveName_t move );
 	bool PlayGuard( const char *clip, bool broken );
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
