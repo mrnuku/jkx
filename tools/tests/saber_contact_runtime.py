@@ -163,7 +163,8 @@ def check_brush_throw(root, profile, q4, native_run):
         commands.append(f'spawn func_static name {name} spawnclass idDamagable solid 1 breakable 1 '
                         f'health {health} breakable_glass {glass} origin "{x} -1092 225" '
                         'mins "-4 -40 -40" maxs "4 40 40"')
-    commands += ["wait 2", "openq4_testInput 1200 zoom", "wait 240", "echo PLAYER_BRUSH_DONE"]
+    commands += ["wait 2", "openq4_testInput 1200 zoom", "wait 14",
+                 'screenshot "screenshots/saber-brush-contact.png"', "wait 226", "echo PLAYER_BRUSH_DONE"]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
