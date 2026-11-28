@@ -14,6 +14,7 @@ further changes to the system possible.
 
 
 #include "../Game_local.h"
+#include "../jkx/weapon/ForceSpeed.h"
 #include "AI.h"
 #include "AI_Manager.h"
 #include "AI_Util.h"
@@ -22,9 +23,7 @@ further changes to the system possible.
 #include "../jkx/ai/Jedi.h"
 
 static void ApplyDuelistMovement( idAI &actor, idVec3 &delta ) {
-	const float scale = gameLocal.time < actor.spawnArgs.GetInt( "force_speed_until" )
-							? actor.spawnArgs.GetFloat( "npc_force_speed_scale", "1" )
-							: 1.0f;
+	const float scale = jkx::ForceMovementRate( actor );
 	if ( actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).ApplySpecialMoveDelta( delta, scale ) ) {
 		return;
 	}
