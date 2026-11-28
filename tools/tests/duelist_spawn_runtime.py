@@ -134,6 +134,23 @@ def check_combat_route_trace(log):
     raise RuntimeError("No distinct combat waypoint jump with grounded recovery on the upper level")
 
 
+def check_player_guard_disarm(log):
+    setup = re.search(r"^GUARD_SETUP hp=(\d+) defense=1$", log, re.M)
+    assert setup and int(setup[1]) == 100, "Expected a full-health rank-one player"
+    for trial in re.split(r"(?m)^GUARD_TRIAL_\d+ ", log)[1:]:
+        for release in re.finditer(r"^DUEL_BROKEN_GUARD_DISARM t=(\d+) attacker=guard_attacker .*defender=player1 reaction=(\d+) released=1$", trial, re.M):
+            tick, move = release.groups()
+            prefix = trial[:release.start()]
+            assert re.search(rf"^SABER_INTERCEPT t={tick} attacker=guard_attacker guard=player1 ", prefix, re.M)
+            assert re.search(rf"^SABER_BIND actor=player1 move={move} clip=BOTH_H1_.* start={tick} .*event=blade_contact$", prefix, re.M)
+            flight = trial[release.end():].partition("DUEL_BROKEN_GUARD_DISARM")[0]
+            landing = re.search(r"^PLAYER_HILT_SETTLE t=(\d+) ", flight, re.M)
+            if landing and int(landing[1]) > int(tick) and "JKX_PLAYER_SABER_CATCH" in flight[landing.end():]:
+                print(f"Reborn broke the player's guard at {tick} ms; the hilt landed at {landing[1]} ms and was recovered")
+                return
+    raise RuntimeError("No confirmed player broken-guard disarm and landed hilt in six trials")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -207,6 +224,7 @@ def main():
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
     ambush.add_argument("--npc-pull-player", nargs="?", const="blaster", choices=("blaster", "saber"), help="check player knockback or saber resistance to Desann in Pit")
     ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
+    ambush.add_argument("--player-guard-disarm", action="store_true", help="face a strong Reborn cut with a rank-one guard on the upper Pit floor")
     ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand"), help="exercise the low-health player lock finishers")
     ambush.add_argument("--player-lock-pressure", action="store_true", help="measure held and tapped player attack against a zero-strength opponent")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
@@ -259,6 +277,16 @@ def main():
             commands.extend([f'script "float i; for (i=0; i<{draws}; i++) {{ sys.random(1); }}"',
                              f"echo OUTSIDE_LOCK_INPUT_{draws}", "openq4_testInput 100 impulse 54 aim lock_target",
                              "waitMsec 300", "testMission call reportLockEnergy", "waitMsec 100"])
+    if args.player_guard_disarm:
+        label = "pit-player-guard-disarm"
+        commands = ["g_saberAutoBlocking 1", "g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60",
+                    "remove tavion", "testWeaponScope weapon_saber", "wait 80",
+                    "testMission call setupPlayerGuard", "wait 3", "saveGame player_guard_start", "wait 3"]
+        for trial in range(6):
+            if trial:
+                commands += ["loadGame player_guard_start"] + ["testMission call advanceDisarmRandom1"] * trial
+            commands += [f"echo GUARD_TRIAL_{trial}", "openq4_testInput 12000 aim guard_attacker joint thoracic",
+                         "wait 750", "testMission player1", "wait 2"]
     if args.player_lock_disarm:
         commands = ["g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
                     "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
@@ -1016,6 +1044,21 @@ void sampleLockPitch() {
     vector angles = $player1.getViewAngles();
     sys.println("PLAYER_LOCK_PITCH " + angles_x);
 }
+void setupPlayerGuard() {
+    placeOnFloor($player1, '800 -1220 0');
+    $player1.setViewAngles('0 90 0');
+    $player1.setKey("saber_defense", "1");
+    $player1.setKey("saber_active", "1");
+    sys.setSpawnArg("name", "guard_attacker");
+    sys.setSpawnArg("origin", "800 -1162 -10");
+    sys.setSpawnArg("angle", "270");
+    sys.setSpawnArg("saber_style", "3");
+    sys.setSpawnArg("force_saber_throw_level", "0");
+    entity attacker = sys.spawn("reborn");
+    placeOnFloor(attacker, '800 -1162 0');
+    attacker.setEnemy($player1);
+    sys.println("GUARD_SETUP hp=" + $player1.getHealth() + " defense=" + $player1.getIntKey("saber_defense"));
+}
 void setupPlayerLock() {
     placeOnFloor($player1, '820 -1092 0');
     $player1.setViewAngles('0 0 0');
@@ -1616,7 +1659,7 @@ void killShadow() {
 }
 ''')
     try:
-        fixed_tic = args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
+        fixed_tic = args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
         with schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else nullcontext():
             log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                              profile, root / ".tmp/jkx/runtime-cache", label,
@@ -1629,6 +1672,9 @@ void killShadow() {
     failed_placement = re.search(r"^PLACEMENT_FAILED .+$", log, re.M)
     if failed_placement:
         raise RuntimeError(failed_placement[0])
+    if args.player_guard_disarm:
+        check_player_guard_disarm(log)
+        return
     if args.gloat_player:
         hits = re.findall(r"^JKX_DUELIST_HIT tavion player1 (-?\d+) t=(\d+)", log, re.M)
         kills = [int(tick) for health, tick in hits if int(health) <= 0]
