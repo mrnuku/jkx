@@ -1,0 +1,174 @@
+#include "../../Game_local.h"
+#include "SaberBlade.h"
+#include "ForcePresentation.h"
+#include "LooseSaber.h"
+
+CLASS_DECLARATION( idAnimatedEntity, jkxLooseSaber )
+END_CLASS
+
+static void CopyHiltState( idDict &to, const idDict &from ) {
+	const idKeyValue *key = NULL;
+	while ( ( key = from.MatchPrefix( "throw_", key ) ) != NULL ) {
+		to.Set( key->GetKey( ), key->GetValue( ) );
+	}
+}
+
+void jkxLooseSaber::Release( idActor &owner, const idDict &flight, const char *model ) {
+	idDict args;
+	CopyHiltState( args, flight );
+	args.Set( "model", model );
+	args.SetVector( "origin", flight.GetVector( "throw_position" ) );
+	jkxLooseSaber *hilt = static_cast<jkxLooseSaber *>( gameLocal.SpawnEntityType( GetClassType( ), &args ) );
+	if ( !hilt ) {
+		gameLocal.Error( "Could not spawn the dropped saber" );
+		return;
+	}
+	hilt->wielder = &owner;
+	if ( owner.health <= 0 ) {
+		hilt->spawnArgs.SetInt( "ownerDeathTime", gameLocal.time );
+	}
+	owner.spawnArgs.SetInt( "looseSaberId", gameLocal.GetSpawnId( hilt ) );
+	owner.spawnArgs.SetBool( "saber_inflight", true );
+	hilt->PositionModel( args.GetVector( "origin" ) );
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "LOOSE_SABER_RELEASE t=%d owner=%s hp=%d position=%s\n", gameLocal.time, owner.GetName( ),
+						  owner.health, args.GetString( "origin" ) );
+	}
+}
+
+bool jkxLooseSaber::Take( idPlayer &owner, idDict &flight ) {
+	if ( !owner.spawnArgs.FindKey( "looseSaberId" ) ) {
+		return false;
+	}
+	idEntityPtr<idEntity> handle;
+	handle.SetSpawnId( owner.spawnArgs.GetInt( "looseSaberId" ) );
+	idEntity *entity = handle.GetEntity( );
+	if ( entity == NULL || !entity->IsType( GetClassType( ) ) ) {
+		return false;
+	}
+	jkxLooseSaber *hilt = static_cast<jkxLooseSaber *>( entity );
+	if ( hilt->wielder.GetEntity( ) != &owner ) {
+		return false;
+	}
+	CopyHiltState( flight, hilt->spawnArgs );
+	hilt->Finish( false );
+	owner.spawnArgs.SetBool( "saber_inflight", true );
+	return true;
+}
+
+void jkxLooseSaber::Spawn( ) {
+	GetPhysics( )->SetContents( 0 );
+	BecomeActive( TH_THINK );
+}
+
+void jkxLooseSaber::Save( idSaveGame *savefile ) const {
+	wielder.Save( savefile );
+}
+
+void jkxLooseSaber::Restore( idRestoreGame *savefile ) {
+	wielder.Restore( savefile );
+}
+
+void jkxLooseSaber::Finish( bool select ) {
+	idActor *owner = wielder.GetEntity( );
+	if ( owner ) {
+		owner->spawnArgs.Delete( "looseSaberId" );
+		owner->spawnArgs.SetBool( "saber_inflight", false );
+		if ( select && owner->IsType( idPlayer::Type ) ) {
+			owner->spawnArgs.SetBool( "saber_active", true );
+			static_cast<idPlayer *>( owner )->SelectWeapon( "weapon_saber" );
+		}
+	}
+	wielder = NULL;
+	BecomeInactive( TH_THINK );
+	Hide( );
+	PostEventMS( &EV_Remove, 0 );
+}
+
+void jkxLooseSaber::PositionModel( const idVec3 &position ) {
+	renderEntity_t model;
+	idVec3		   base;
+	idMat3		   axis;
+	const idDict  *definition = gameLocal.FindEntityDefDict( "weapon_saber", false );
+	if ( definition &&
+		 jkx::SaberFlightModel( *this, *definition, position, jkx::LooseHiltAngles( spawnArgs ), model, base, axis ) ) {
+		SetAxis( model.axis );
+		SetOrigin( model.origin );
+	}
+}
+
+void jkxLooseSaber::Think( ) {
+	idActor *owner = wielder.GetEntity( );
+	if ( !owner ) {
+		Finish( false );
+		return;
+	}
+	idVec3	   position = spawnArgs.GetVector( "throw_position" );
+	int		   settled	= spawnArgs.GetInt( "throw_settled", "-1" );
+	idVec3	   hand;
+	const bool liveHand = owner->health > 0 && jkx::SaberThrowHand( *owner, hand );
+	const bool pulling	= spawnArgs.GetBool( "throw_pulling" );
+	if ( liveHand && ( hand - position ).LengthSqr( ) <= Square( 16.0f ) ) {
+		trace_t clearance;
+		bool	startSolid;
+		jkx::TraceSaberCatch( *owner, hand, clearance, startSolid );
+		if ( !startSolid && clearance.fraction == 1.0f ) {
+			jkx::PlayHiltSound( *owner, position, "sound/jk2/saber_catch.wav" );
+			Finish( true );
+		}
+		return;
+	}
+	if ( pulling && liveHand ) {
+		idVec3		 direction = hand - position;
+		const float	 distance  = direction.Normalize( );
+		const idVec3 velocity  = direction * 500.0f;
+		trace_t		 solid;
+		gameLocal.TraceBounds( owner, solid, position,
+							   position + direction * Min( distance, 500.0f * MS2SEC( gameLocal.msec ) ),
+							   idBounds( vec3_origin ).Expand( 3.0f ), MASK_SOLID, owner );
+		position = solid.endpos;
+		spawnArgs.SetVector( "throw_velocity", velocity );
+		spawnArgs.SetVector( "throw_position", position );
+		PositionModel( position );
+	} else if ( settled < 0 ) {
+		idVec3 velocity = spawnArgs.GetVector( "throw_velocity" );
+		if ( jkx::StepDroppedHilt( *owner, spawnArgs, position, velocity ) ) {
+			settled = gameLocal.time;
+			spawnArgs.SetInt( "throw_settled", settled );
+		}
+		spawnArgs.SetVector( "throw_position", position );
+		spawnArgs.SetVector( "throw_velocity", velocity );
+		PositionModel( position );
+	}
+	if ( owner->health <= 0 ) {
+		if ( !spawnArgs.FindKey( "ownerDeathTime" ) ) {
+			spawnArgs.SetInt( "ownerDeathTime", gameLocal.time );
+		}
+		if ( settled >= 0 && gameLocal.time - spawnArgs.GetInt( "ownerDeathTime" ) > 5000 ) {
+			if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+				gameLocal.Printf( "LOOSE_SABER_EXPIRE t=%d death=%d settled=%d\n", gameLocal.time,
+								  spawnArgs.GetInt( "ownerDeathTime" ), settled );
+			}
+			Finish( false );
+			return;
+		}
+	} else {
+		const bool touching = owner->GetPhysics( )->GetAbsBounds( ).ContainsPoint( position );
+
+		if ( settled >= 0 && gameLocal.time - settled > 15000 ) {
+			jkx::PlayHiltSound( *owner, position, "sound/jk2/saber_catch.wav" );
+			Finish( false );
+			return;
+		}
+		if ( pulling ) {
+			// WP_SaberThrow drops a controlled hilt again while a different weapon is equipped.
+			spawnArgs.Delete( "throw_pulling" );
+			jkx::SetLooseHiltSpin( spawnArgs, jkx::LooseHiltAngles( spawnArgs ), 0.0f );
+		} else if ( touching && liveHand ) {
+			spawnArgs.SetBool( "throw_pulling", true );
+			spawnArgs.Delete( "throw_settled" );
+			jkx::PlayForceCue( *owner, "snd_pull" );
+		}
+	}
+	idAnimatedEntity::Think( );
+}

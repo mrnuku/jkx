@@ -1,8 +1,12 @@
 #include "../../Game_local.h"
+#include "../../Projectile.h"
 #include "SaberMoveController.h"
 #include "SaberBlade.h"
+#include "SeveredHand.h"
 #include "SaberOffense.h"
+#include "ForceSpeed.h"
 #include "SaberModelTrace.h"
+#include "HitLocation.h"
 #include "WeaponSaber.h"
 #include "../ai/Jedi.h"
 
@@ -12,6 +16,26 @@ using namespace jkx;
 
 static idCVar d_saberBattleLog( "d_saberBattleLog", "0", CVAR_GAME | CVAR_BOOL,
 								"log actual held saber animation frames and world blade endpoints" );
+
+// Player death deletes the equipped weapon. Finish the strike after its Think call has returned.
+void idPlayer::Event_SaberHandFinisher( idEntity *victor ) {
+	if ( health <= 0 || victor == NULL ) {
+		return;
+	}
+	spawnArgs.SetBool( "saber_hand_finisher", true );
+	jkxSeveredHand::pose_t handPose;
+	jkxSeveredHand::Capture( *this, handPose );
+	ApplyDamage( victor, victor, idVec3( 0, 0, 350 ), health + 10, GetAnimator( )->GetJointHandle( "rhand" ) );
+	spawnArgs.Delete( "saber_hand_finisher" );
+	if ( health <= 0 ) {
+		jkxSeveredHand::Detach( *this, handPose );
+	}
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_LOCK_FINISH t=%d victor=%s loser=%s outcome=hand applied=%d hp=%d clip=%s\n",
+						  gameLocal.time, victor->GetName( ), GetName( ), int( health <= 0 ), health,
+						  GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ) );
+	}
+}
 
 void jkxSaberMoveController::Reset( ) {
 	SetMove( LS_READY );
@@ -70,7 +94,7 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 	idAnimator	&animator = *actor.GetAnimator( );
 	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	idAnimBlend *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const float	 rate  = torso->GetPlaybackRate( ) * Rate( move, style, civilian );
+	const float	 rate	  = torso->GetPlaybackRate( ) * Rate( move, style, civilian ) * ForceMovementRate( actor );
 	torso->SetPlaybackRate( gameLocal.time, rate );
 	if ( legs->AnimNum( ) == torso->AnimNum( ) && legs->GetStartTime( ) == torso->GetStartTime( ) ) {
 		legs->SetPlaybackRate( gameLocal.time, rate );
@@ -376,11 +400,25 @@ void jkxSaberMoveController::TracePose( idActor &actor, const idVec3 &base, cons
 }
 
 namespace {
+// WP_SabersCheckLock selects the lock direction from the playing torso, across all five styles.
+jkx::saberMoveName_t LockCutForPose( const char *clip ) {
+	if ( idStr::Icmpn( clip, "BOTH_A", 6 ) || clip[ 6 ] < '1' || clip[ 6 ] > '5' ) {
+		return jkx::LS_NONE;
+	}
+	for ( int cut = jkx::LS_A_TL2BR; cut <= jkx::LS_A_T2B; ++cut ) {
+		if ( !idStr::Icmp( clip + 7, jkx::saberMoveData[ cut ].anim + 7 ) ) {
+			return static_cast<jkx::saberMoveName_t>( cut );
+		}
+	}
+	return jkx::LS_NONE;
+}
+
 struct heldBlade_t {
 	jkxSaberMoveController *controller;
 	int						style;
 	bool					canGuard;
 	bool					specialAttack;
+	bool					readyNoKill;
 	idEntityPtr<idActor> actor;
 	idVec3				 base;
 	idVec3				 tip;
@@ -401,7 +439,6 @@ struct victimContact_t {
 	float				  location;
 	float				  modifier;
 	float				  fraction;
-	int					  joint;
 };
 
 struct bladeGuard_t {
@@ -412,7 +449,16 @@ struct bladeGuard_t {
 	idVec3 end;
 };
 
+// The collision entity admits a sample ray. The two animated blades decide whether it blocks.
+struct guardCandidate_t {
+	int		 defender;
+	idBounds bounds;
+	float	 separation;
+};
+
 struct contactPass_t {
+	idList<guardCandidate_t>		  candidates;
+	bool							  thrown;
 	int								  sampleRays;
 	int								  actorTests;
 	bool							  hiltObstructed;
@@ -423,16 +469,27 @@ struct contactPass_t {
 };
 
 idList<heldBlade_t> heldBlades;
-// A single local SP player can have one saber in flight. Resolve it after all defenders submit their blades.
-heldBlade_t playerThrow;
-int			playerThrowFrame = -1;
+idList<heldBlade_t> thrownBlades;
+int					thrownFrame = -1;
+
+// Missile interception uses every live pose, including the frames between damage passes.
+struct flightPose_t {
+	idEntityPtr<idActor> owner;
+	idVec3				 hilt;
+	idVec3				 base;
+	idVec3				 tip;
+	bool				 returning;
+};
+
+idList<flightPose_t> flightPoses;
+int					 flightPoseFrame = -1;
 
 int CompareWielders( const heldBlade_t *a, const heldBlade_t *b ) {
 	return a->actor.GetEntityNum( ) - b->actor.GetEntityNum( );
 }
 
-void AddBodySample( contactPass_t &pass, idEntity &victim, float depth, float amount, float fraction, int joint,
-					const idVec3 &point, const idVec3 &direction ) {
+void AddBodySample( contactPass_t &pass, idEntity &victim, float depth, float amount, float fraction,
+					const hitWeight_t &weight, const idVec3 &point, const idVec3 &direction ) {
 	int i = 0;
 	while ( i < pass.victims.Num( ) && pass.victims[ i ].entity.GetEntity( ) != &victim ) {
 		++i;
@@ -447,39 +504,75 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float depth, float am
 		contact.entity			 = &victim;
 		contact.point			 = point;
 		contact.direction		 = direction;
-		contact.joint			 = INVALID_JOINT;
 		contact.modifier		 = 1.0f;
 	}
 	victimContact_t &contact = pass.victims[ i ];
 	contact.total += idMath::Ceil( depth * amount );
 	contact.fraction		   = fraction;
-	const idAnimator *animator = victim.GetAnimator( );
-	const float		  location = animator != NULL ? jkx::DuelHitFraction( *animator, joint ) : 0.0f;
-	if ( location > contact.location || contact.joint == INVALID_JOINT ) {
-		contact.location = location;
-		contact.joint	 = joint;
-		contact.modifier = 1.0f;
-		if ( location == 0.10f ) {
-			contact.modifier = 2.0f;
-		} else if ( location == 0.20f ) {
-			contact.modifier = 0.75f;
-		} else if ( location == 0.01f ) {
-			contact.modifier = 0.25f;
-		} else if ( location == 0.05f && animator != NULL && joint >= 0 ) {
-			const idDeclModelDef *model = animator->ModelDef( );
-			contact.modifier			= 0.5f;
-			for ( int bone = joint; model != NULL && bone >= 0 && bone < model->NumJoints( ); ) {
-				const char *name = model->GetJointName( bone );
-				if ( idStr::Icmp( name + 1, "talus" ) == 0 || idStr::Icmp( name + 1, "tarsal" ) == 0 ) {
-					contact.modifier = 0.25f;
-					break;
-				}
-				const int parent = model->JointParents( )[ bone ];
-				if ( parent >= bone ) {
-					break;
-				}
-				bone = parent;
+	if ( weight.healthFraction > contact.location ) {
+		contact.location = weight.healthFraction;
+		contact.modifier = 0.25f * weight.damageQuarters;
+	}
+}
+
+void SweepTriangles( const heldBlade_t &blade, idVec3 ( &faces )[ 2 ][ 3 ] ) {
+	idVec3 motion = blade.base - blade.previousBase;
+	motion.Normalize( );
+	const idVec3 offset	   = motion * 16.0f;
+	idVec3		 tipMotion = blade.tip + offset - blade.previousTip;
+	tipMotion.Normalize( );
+	for ( int i = 0; i < 2; ++i ) {
+		faces[ i ][ 0 ] = blade.previousBase;
+		faces[ i ][ 1 ] = blade.previousTip;
+	}
+	faces[ 0 ][ 2 ] = blade.base + offset;
+	faces[ 1 ][ 2 ] = blade.tip + offset + tipMotion * 16.0f;
+}
+
+void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
+	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
+		const heldBlade_t &other = heldBlades[ i ];
+		idActor			  *guard = other.actor.GetEntity( );
+		if ( !guard || guard == sweep.actor.GetEntity( ) || jkxJedi::AreAllies( *guard, *sweep.actor.GetEntity( ) ) ||
+			 other.controller->Blocking( ) == BLK_NO ||
+			 jk2::InKnockdown( *guard->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+			continue;
+		}
+		idVec3 p;
+		idVec3 q;
+		SaberClosestPoints( sweep.base, sweep.tip, other.base, other.tip, p, q );
+		const float separation = ( p - q ).Length( );
+		if ( separation >= ( 8 + skill ) * 4 ) {
+			continue;
+		}
+		if ( separation >= ( 4 + skill ) * 2 ) {
+			idVec3 a[ 2 ][ 3 ];
+			idVec3 b[ 2 ][ 3 ];
+			SweepTriangles( sweep, a );
+			SweepTriangles( other, b );
+			if ( !SweepTrianglesMeet( a[ 0 ], b[ 0 ] ) && !SweepTrianglesMeet( a[ 0 ], b[ 1 ] ) &&
+				 !SweepTrianglesMeet( a[ 1 ], b[ 0 ] ) && !SweepTrianglesMeet( a[ 1 ], b[ 1 ] ) ) {
+				continue;
 			}
+		}
+		guardCandidate_t &candidate = pass.candidates.Alloc( );
+		candidate.defender			= i;
+		candidate.separation		= separation;
+		if ( other.canGuard && !other.controller->Committed( ) &&
+			 ( guard->IsType( jkxJedi::Type ) || other.controller->Blocking( ) == BLK_WIDE ) ) {
+			const float yaw = guard->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( guard )->viewAngles.yaw
+															  : guard->viewAxis[ 0 ].ToYaw( );
+			candidate.bounds =
+				guard->GetPhysics( )->GetAbsBounds( ).Expand( 8.0f ) + idAngles( 0, yaw, 0 ).ToForward( ) * 12.0f;
+		} else {
+			const idVec3 center	 = ( other.base + other.tip ) * 0.5f;
+			const float	 minimum = DefendingAtClash( other.move ) && other.move != LS_READY ? 32.0f : 16.0f;
+			idVec3		 half;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				half[ axis ] = Max( minimum, idMath::Fabs( other.tip[ axis ] - center[ axis ] ) + 8.0f );
+			}
+			candidate.bounds = idBounds( center - half, center + half );
 		}
 	}
 }
@@ -500,7 +593,20 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 	if ( distance <= 0.001f ) {
 		return;
 	}
-	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
+	for ( int i = 0; i < pass.candidates.Num( ); ++i ) {
+		const guardCandidate_t &candidate = pass.candidates[ i ];
+		float					at;
+		if ( candidate.bounds.ContainsPoint( start ) ) {
+			at = candidate.separation;
+		} else if ( !candidate.bounds.RayIntersection( start, direction, at ) ) {
+			continue;
+		}
+		if ( at < 0 || at >= distance || at / reach >= pass.guard.fraction ) {
+			continue;
+		}
+		pass.guard = { start + direction * at, candidate.defender, at / reach, start, wall.endpos };
+	}
+	for ( int i = 0; pass.thrown && i < heldBlades.Num( ); ++i ) {
 		const heldBlade_t &other = heldBlades[ i ];
 		idActor			  *guard = other.actor.GetEntity( );
 		if ( guard == NULL || guard == owner || jkxJedi::AreAllies( *guard, *owner ) ) {
@@ -529,7 +635,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		}
 		if ( !victim->IsType( idActor::Type ) ) {
 			if ( victim == gameLocal.GetTraceEntity( wall ) ) {
-				AddBodySample( pass, *victim, 1.0f, sweep.baseDamage * multiplier, wall.fraction, INVALID_JOINT,
+				AddBodySample( pass, *victim, 1.0f, sweep.baseDamage * multiplier, wall.fraction, { 0.0f, 4 },
 							   wall.endpos, direction );
 			}
 			continue;
@@ -552,25 +658,36 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 				gameLocal.time, victim->GetName( ), localStart.ToString( 2 ), localEnd.ToString( 2 ),
 				int( pose.bounds.LineIntersection( localStart, localEnd ) ), int( front ), int( back ), n );
 		}
-		float					 depth = 0.0f;
-		int						 critical = 0;
-		idAnimator				*animator = victim->GetAnimator( );
+		float depth = 0.0f;
 		for ( int j = 0; j < n; ++j ) {
-			if ( j && animator &&
-				 DuelHitFraction( *animator, spans[ j ].joint ) >
-					 DuelHitFraction( *animator, spans[ critical ].joint ) ) {
-				critical = j;
-			}
 			depth += spans[ j ].exit - spans[ j ].enter;
 		}
 		if ( depth > 0.0f ) {
-			AddBodySample( pass, *victim, depth, sweep.baseDamage * multiplier, spans[ 0 ].enter / reach,
-						   spans[ critical ].joint, start + direction * spans[ 0 ].enter, direction );
+			float	   damage	 = sweep.baseDamage * multiplier;
+			idActor	  &target	 = *static_cast<idActor *>( victim );
+			const bool enemyTeam = ( owner->team == TEAM_MARINE && target.team == TEAM_STROGG ) ||
+								   ( owner->team == TEAM_STROGG && target.team == TEAM_MARINE );
+			if ( damage < 10.0f && enemyTeam && !target.IsType( idPlayer::Type ) && !jkx::HasEquippedSaber( target ) &&
+				 idStr::Icmp( target.spawnArgs.GetString( "npc_class", target.GetEntityDefName( ) ), "galak_mech" ) ) {
+				damage = 10.0f;
+			}
+			const saberBodyInterval_t &first = spans[ 0 ];
+			const hitWeight_t		   weight =
+				HumanoidHitWeight( target, first.surface, start + direction * first.surfaceDistance, true );
+			if ( d_saberBattleLog.GetBool( ) && sweep.baseDamage > 0.0f ) {
+				gameLocal.Printf( "SABER_HIT_LOCATION t=%d victim=%s surface=%s fraction=%.2f quarters=%d\n",
+								  gameLocal.time, victim->GetName( ), first.surface ? first.surface : "",
+								  weight.healthFraction, weight.damageQuarters );
+			}
+			AddBodySample( pass, *victim, depth, damage, first.enter / reach, weight, start + direction * first.enter,
+						   direction );
 		}
 	}
 }
 
 void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight = false ) {
+	pass.candidates.Clear( );
+	pass.thrown			= inFlight;
 	pass.sampleRays		= 0;
 	pass.actorTests		= 0;
 	pass.hiltObstructed = false;
@@ -590,6 +707,9 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 			pass.hiltObstructed = true;
 			return;
 		}
+	}
+	if ( !inFlight ) {
+		CollectHeldGuards( sweep, pass );
 	}
 	// Outcast WP_SaberDamageTrace traces the base, then samples moving
 	// points along the blade at 8, 20, 32... units, and finally the tip.
@@ -674,7 +794,15 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		if ( amount <= 0.0f ) {
 			continue;
 		}
-		const char	 *damage  = jkx::SaberStyleDamageDef( sweep.power );
+		const bool	mild   = sweep.readyNoKill ||
+							 ( sweep.baseDamage <= 1.0f &&
+							   ( player || jkx::HasEquippedSaber( *victim ) ||
+								 !idStr::Icmp( victim->spawnArgs.GetString( "npc_class", victim->GetEntityDefName( ) ),
+											   "galak_mech" ) ) );
+		const char *damage = mild ? "damage_saber_contact" : jkx::SaberStyleDamageDef( sweep.power );
+		if ( victim->spawnArgs.GetBool( "breakable" ) ) {
+			damage = "damage_saber_brush";
+		}
 		const idDict *def	  = gameLocal.FindEntityDefDict( damage, false );
 		const float	  nominal = def == NULL ? 0.0f : def->GetFloat( "damage" );
 		if ( nominal <= 0.0f ) {
@@ -707,9 +835,21 @@ void jkxSaberMoveController::ClearBladeHistory( ) {
 	lastPassTime   = -1;
 }
 
-bool jkxSaberMoveController::SubmitPlayerThrow( idPlayer &actor, const idVec3 &base, const idVec3 &tip,
-												const idVec3 &oldBase, const idVec3 &oldTip, bool previous,
-												bool returning ) {
+bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, const idVec3 &base, const idVec3 &tip,
+										  const idVec3 &oldBase, const idVec3 &oldTip, bool previous, bool returning ) {
+	if ( gameLocal.isClient || gameLocal.isMultiplayer || !gameLocal.isNewFrame ) {
+		return false;
+	}
+	if ( flightPoseFrame != gameLocal.framenum ) {
+		flightPoses.SetNum( 0 );
+		flightPoseFrame = gameLocal.framenum;
+	}
+	flightPose_t &pose = flightPoses.Alloc( );
+	pose.owner		   = &actor;
+	pose.hilt		   = hilt;
+	pose.base		   = base;
+	pose.tip		   = tip;
+	pose.returning	   = returning;
 	if ( !previous || lastPassTime < 0 || ( base - oldBase ).LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ) {
 		lastPassTime = gameLocal.time;
 		return true;
@@ -717,17 +857,31 @@ bool jkxSaberMoveController::SubmitPlayerThrow( idPlayer &actor, const idVec3 &b
 	if ( gameLocal.time - lastPassTime < 50 ) {
 		return false;
 	}
-	playerThrow.controller	 = this;
-	playerThrow.actor		 = &actor;
-	playerThrow.previousBase = oldBase;
-	playerThrow.previousTip	 = oldTip;
-	playerThrow.base		 = base;
-	playerThrow.tip			 = tip;
-	playerThrow.move		 = LS_READY;
-	playerThrow.power		 = 2;
-	playerThrow.baseDamage	 = returning ? 0.1f : 10.0f;
-	playerThrow.due			 = true;
-	playerThrowFrame		 = gameLocal.framenum;
+	if ( thrownFrame != gameLocal.framenum ) {
+		thrownBlades.SetNum( 0 );
+		thrownFrame = gameLocal.framenum;
+	}
+	heldBlade_t &blade	= thrownBlades.Alloc( );
+	blade.controller	= this;
+	blade.actor			= &actor;
+	blade.previousBase	= oldBase;
+	blade.previousTip	= oldTip;
+	blade.base			= base;
+	blade.tip			= tip;
+	blade.move			= LS_READY;
+	blade.power			= 2;
+	blade.canGuard		= false;
+	blade.specialAttack = false;
+	blade.readyNoKill	= false;
+	blade.style			= actor.spawnArgs.GetInt( "saber_style", "2" );
+	blade.baseDamage	= returning ? 0.1f : ( actor.IsType( idPlayer::Type ) ? 10.0f : 2.5f );
+	blade.due			= true;
+	if ( actor.IsType( idPlayer::Type ) ) {
+		const float scale = PlayerForceTimeScale( static_cast<const idPlayer &>( actor ) );
+		if ( scale < 1.0f ) {
+			blade.baseDamage *= 1.0f - scale;
+		}
+	}
 	lastPassTime			 = gameLocal.time;
 	return true;
 }
@@ -758,25 +912,39 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.actor			  = &actor;
 	blade.base			  = base;
 	blade.tip			  = tip;
-	blade.previousBase	  = passBase;
-	blade.previousTip	  = passTip;
+	blade.previousBase		= continuous ? passBase : base;
+	blade.previousTip		= continuous ? passTip : tip;
 	blade.move			  = current;
-	blade.specialAttack = SpecialAttackClip( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+	const idAnimBlend *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+	const char		  *clip = pose->AnimFullName( );
+	blade.specialAttack		= SpecialAttackClip( clip );
+	blade.readyNoKill		= current == LS_READY;
 	blade.due			  = continuous && gameLocal.time - lastPassTime >= 50;
 	blade.power			  = style == 5 ? 2 : idMath::ClampInt( 1, 4, style );
-	if ( current >= LS_A_BACKSTAB && current <= LS_A_FLIP_SLASH ) {
+	if ( blade.specialAttack ) {
 		blade.power = 3;
+		const saberMoveName_t special = Special( clip );
+		if ( special != LS_NONE &&
+			 !SpecialDamageWindow( special, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) ) ) {
+			blade.power = 0;
+		}
 	}
 	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
 		blade.power = 3;
 	}
-	blade.baseDamage = attackWindow ? 2.5f * blade.power : 0.0f;
+	const bool matchingPose = blade.specialAttack || !idStr::Icmp( clip, Clip( current, style ) );
+	blade.baseDamage = attackWindow && matchingPose && !pose->IsDone( gameLocal.time ) ? 2.5f * blade.power : 0.0f;
 	if ( SaberInTransitionAny( current ) && Committed( ) ) {
-		const idAnimBlend *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
-		if ( !idStr::Icmp( pose->AnimFullName( ), Clip( current, style ) ) ) {
+		if ( matchingPose && !pose->IsDone( gameLocal.time ) ) {
 			const bool powered = blade.power > 2 || FullBody( current, style ) ||
 								 cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) < 1.0f;
 			blade.baseDamage   = powered ? 2.5f * blade.power : 0.1f;
+		}
+	}
+	if ( actor.IsType( idPlayer::Type ) ) {
+		const float scale = PlayerForceTimeScale( static_cast<const idPlayer &>( actor ) );
+		if ( scale < 1.0f ) {
+			blade.baseDamage *= 1.0f - scale;
 		}
 	}
 	if ( !continuous || blade.due ) {
@@ -895,17 +1063,22 @@ int LockStrength( idActor &actor ) {
 	return base + gameLocal.random.RandomInt( skill + 1 );
 }
 
-void AlignLock( idActor &actor, const idVec3 &direction, float distance ) {
+float StandingTop( idActor &actor ) {
+	const float height = actor.IsType( idPlayer::Type ) ? idPlayer::MovementHullHeight( false )
+														: actor.spawnArgs.GetVector( "maxs", "16 16 64" ).z;
+	return actor.GetPhysics( )->GetOrigin( ).z + height;
+}
+
+void AlignLock( idActor &actor, const idVec3 &direction, float distance, const idAngles &facing ) {
 	idPhysics *physics = actor.GetPhysics( );
 	trace_t	   trace;
 	physics->ClipTranslation( trace, direction * distance, NULL );
 	actor.SetOrigin( trace.endpos );
 	physics->SetLinearVelocity( vec3_origin );
-	const idAngles facing( 0, direction.ToYaw( ), 0 );
 	if ( actor.IsType( idPlayer::Type ) ) {
 		static_cast<idPlayer &>( actor ).SetViewAngles( facing );
 	} else {
-		actor.SetAngles( facing );
+		actor.SetAngles( idAngles( 0, facing.yaw, 0 ) );
 		actor.viewAxis = facing.ToMat3( );
 	}
 }
@@ -1007,13 +1180,13 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 	if ( idMath::Fabs( direction.z ) > 18.0f ) {
 		return false;
 	}
-	direction.z					= 0;
+	const float distanceSquared = direction.LengthSqr( );
 	const float distance		= direction.Normalize( );
-	const float distanceSquared = ( b.GetPhysics( )->GetOrigin( ) - a.GetPhysics( )->GetOrigin( ) ).LengthSqr( );
 	if ( distanceSquared < 64 || distanceSquared > 6400 ) {
 		return false;
 	}
-	const float			  ideal	   = first == LOCK_BF2 ? 32.0f : 48.0f;
+	const float ideal = ( first == LOCK_BF2 ? 32.0f : 48.0f ) + a.spawnArgs.GetFloat( "saberLockDistanceOffset" ) +
+						b.spawnArgs.GetFloat( "saberLockDistanceOffset" );
 	idActor				 *actors[] = { &a, &b };
 	const saberLockPose_t poses[]  = { first, LockPair( first ) };
 	for ( int i = 0; i < 2; ++i ) {
@@ -1025,10 +1198,15 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 			 actor.GetPainDebounceTime( ) > gameLocal.time - 1000 ||
 			 ( controllers[ i ]->current == LS_A_BACKSTAB && controllers[ i ]->endTime > gameLocal.time + 300 ) ||
 			 !actor.GetAnimator( )->GetAnim( LockClip( poses[ i ] ) ) ||
-			 idMath::Fabs( idMath::AngleNormalize180( forward.ToYaw( ) - ( i ? -direction : direction ).ToYaw( ) ) ) >
-				 40.0f ) {
+			 !jk2::ActorInFOV( actor, *actors[ 1 - i ], forward, 40.0f, 180.0f, d_saberBattleLog.GetBool( ) ) ) {
 			return false;
 		}
+	}
+	float pitch = idMath::ClampFloat( -30.0f, 30.0f, ( StandingTop( a ) - StandingTop( b ) ) * 1.25f );
+	if ( a.IsType( idPlayer::Type ) ) {
+		pitch = idMath::ClampFloat( pitch - 10.0f, pitch + 10.0f, static_cast<idPlayer &>( a ).viewAngles.pitch );
+	} else if ( b.IsType( idPlayer::Type ) ) {
+		pitch = -idMath::ClampFloat( -pitch - 10.0f, -pitch + 10.0f, static_cast<idPlayer &>( b ).viewAngles.pitch );
 	}
 	const int frame =
 		idMath::Ftoi( a.GetAnimator( )->NumFrames( a.GetAnimator( )->GetAnim( LockClip( first ) ) ) * fraction );
@@ -1049,12 +1227,17 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 		controller.nextPress = gameLocal.time + 100;
 		controller.pressed =
 			actor.IsType( idPlayer::Type ) && ( static_cast<idPlayer &>( actor ).usercmd.buttons & BUTTON_ATTACK );
-		const float travel = i ? ( b.GetPhysics( )->GetOrigin( ) - a.GetPhysics( )->GetOrigin( ) ).Length( ) - ideal
-							   : ( distance - ideal ) * 0.5f;
-		AlignLock( actor, i ? -direction : direction, travel );
+		idVec3		   towardPeer = actors[ 1 - i ]->GetPhysics( )->GetOrigin( ) - actor.GetPhysics( )->GetOrigin( );
+		const float	   remaining  = towardPeer.Normalize( );
+		const float	   travel	  = i ? remaining - ideal : ( distance - ideal ) * 0.5f;
+		const idAngles facing( i ? -pitch : pitch, ( i ? -direction : direction ).ToYaw( ), 0 );
+		AlignLock( actor, towardPeer, travel, facing );
 		controller.ShowFrame( actor );
 	}
 	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_LOCK_ALIGN t=%d actors=%s,%s ideal=%.3f actual=%.3f pitch=%.3f,%.3f\n", gameLocal.time,
+						  a.GetName( ), b.GetName( ), ideal,
+						  ( a.GetPhysics( )->GetOrigin( ) - b.GetPhysics( )->GetOrigin( ) ).Length( ), pitch, -pitch );
 		gameLocal.Printf( "SABER_LOCK time=%d actors=%s,%s clips=%s,%s frame=%d\n", gameLocal.time, a.GetName( ),
 						  b.GetName( ), LockClip( first ), LockClip( poses[ 1 ] ), frame );
 	}
@@ -1070,7 +1253,12 @@ int jkxSaberMoveController::Pressure( idActor &actor, bool &push ) {
 			return 0;
 		}
 		nextPress					 = gameLocal.time + 100;
+		const int			   seed	 = gameLocal.random.GetSeed( );
 		const jk2::lockInput_t input = static_cast<jkxJedi &>( actor ).LockInput( deadline - gameLocal.time, pressed );
+		if ( d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf( "SABER_LOCK_INPUT t=%d actor=%s held=%d request=%d seed=%d\n", gameLocal.time,
+							  actor.GetName( ), int( pressed ), int( input ), seed );
+		}
 		push   = input == jk2::lockInput_t::PUSH && actor.spawnArgs.GetInt( "pushDebounce" ) <= gameLocal.time;
 		attack = input == jk2::lockInput_t::ATTACK;
 	}
@@ -1233,42 +1421,56 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 			idActor		  &victor	= winner ? actor : *other;
 			idActor		  &loser	= winner ? *other : actor;
 			lockFinisher_t finisher = LOCK_FINISH_NONE;
-			if ( won && loser.IsType( jkxJedi::Type ) ) {
+			if ( won ) {
 				const char *type = loser.GetEntityDefName( );
 				const bool	master =
 					!idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) || !idStr::Icmp( type, "tavion" );
-				finisher = LockFinisher( winner ? lockPose : peer->lockPose, victor.spawnArgs.GetInt( "saber_offense" ),
-										 strength, false, master, loser.health, []( int bound ) {
-											 return gameLocal.random.RandomInt( bound );
-										 } );
+				finisher =
+					LockFinisher( winner ? lockPose : peer->lockPose, victor.spawnArgs.GetInt( "saber_offense" ),
+								  strength, loser.IsType( idPlayer::Type ), master, loser.health, []( int bound ) {
+									  return gameLocal.random.RandomInt( bound );
+								  } );
 			}
 			peer->FinishPair( *other, result, !winner, true, finisher );
 			FinishPair( actor, result, winner, true, finisher );
+			if ( finisher == LOCK_FINISH_HAND && loser.IsType( idPlayer::Type ) ) {
+				loser.PostEventMS( &EV_Player_SaberHandFinisher, 0, &victor );
+				return true;
+			}
 			if ( finisher != LOCK_FINISH_NONE ) {
-				jkxJedi		&jedi = static_cast<jkxJedi &>( loser );
 				const idVec3 impulse( 0, 0, 350 );
 				bool		 applied;
 				if ( finisher == LOCK_FINISH_DISARM ) {
-					applied = jedi.LoseHeldSaber( impulse, "lock" );
+					if ( loser.IsType( idPlayer::Type ) ) {
+						idPlayer &player = static_cast<idPlayer &>( loser );
+						applied			 = static_cast<jkxWeaponSaber *>( player.weapon )->LoseHeldSaber( impulse );
+					} else {
+						applied = static_cast<jkxJedi &>( loser ).LoseHeldSaber( impulse, "lock" );
+					}
 				} else {
 					const char *clip	 = "BOTH_RIGHTHANDCHOPPEDOFF";
-					const idStr previous = jedi.spawnArgs.GetString( "death_anim" );
-					const bool	hadDeath = jedi.spawnArgs.FindKey( "death_anim" ) != NULL;
-					if ( jedi.GetAnimator( )->GetAnim( clip ) ) {
-						jedi.spawnArgs.Set( "death_anim", clip );
+					const idStr previous = loser.spawnArgs.GetString( "death_anim" );
+					const bool	hadDeath = loser.spawnArgs.FindKey( "death_anim" ) != NULL;
+					if ( loser.GetAnimator( )->GetAnim( clip ) ) {
+						loser.spawnArgs.Set( "death_anim", clip );
 					}
-					jedi.ApplyDamage( &victor, &victor, impulse, jedi.health + 10,
-									  jedi.GetAnimator( )->GetJointHandle( "rhand" ) );
+					jkxSeveredHand::pose_t handPose;
+					jkxSeveredHand::Capture( loser, handPose );
+					loser.ApplyDamage( &victor, &victor, impulse, loser.health + 10,
+									   loser.GetAnimator( )->GetJointHandle( "rhand" ) );
 					if ( hadDeath ) {
-						jedi.spawnArgs.Set( "death_anim", previous );
+						loser.spawnArgs.Set( "death_anim", previous );
 					} else {
-						jedi.spawnArgs.Delete( "death_anim" );
+						loser.spawnArgs.Delete( "death_anim" );
 					}
-					applied = jedi.health <= 0;
+					applied = loser.health <= 0;
+					if ( applied ) {
+						jkxSeveredHand::Detach( loser, handPose );
+					}
 				}
 				if ( d_saberBattleLog.GetBool( ) ) {
-					const int	deathAnim = jedi.spawnArgs.GetInt( "death_anim_index" );
-					const char *clipName  = deathAnim > 0 ? jedi.GetAnimator( )->GetAnim( deathAnim )->FullName( ) : "";
+					const int	deathAnim = loser.spawnArgs.GetInt( "death_anim_index" );
+					const char *clipName = deathAnim > 0 ? loser.GetAnimator( )->GetAnim( deathAnim )->FullName( ) : "";
 					gameLocal.Printf( "SABER_LOCK_FINISH t=%d victor=%s loser=%s outcome=%s applied=%d hp=%d clip=%s\n",
 									  gameLocal.time, victor.GetName( ), loser.GetName( ),
 									  finisher == LOCK_FINISH_DISARM ? "disarm" : "hand", int( applied ), loser.health,
@@ -1283,8 +1485,124 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 	return true;
 }
 
+// WP_SaberInFlightReflectCheck runs once per update for each lit flying blade.
+// Q4 bolts can have zero collision contents, so they must be found among the thinking entities.
+static void ResolveFlightMissiles( ) {
+	if ( flightPoseFrame != gameLocal.framenum ) {
+		return;
+	}
+	for ( int i = 0; i < flightPoses.Num( ); ++i ) {
+		const flightPose_t	   &pose  = flightPoses[ i ];
+		idActor				   *owner = pose.owner.GetEntity( );
+		jkxSaberMoveController *moves = HeldController( owner );
+		if ( !moves || owner->health <= 0 ||
+			 ( owner->IsType( jkxJedi::Type ) && owner->spawnArgs.GetBool( "ignore_alerts" ) ) ||
+			 pose.tip.Compare( pose.base, 0.001f ) ) {
+			continue;
+		}
+		for ( int j = 0; j < flightPoses.Num( ); ++j ) {
+			flightPose_t &other	 = flightPoses[ j ];
+			idActor		 *caster = other.owner.GetEntity( );
+			if ( caster == NULL || caster == owner || caster->health <= 0 || other.returning ) {
+				continue;
+			}
+			float fraction;
+			if ( other.hilt.DistToLineSeg( pose.base, pose.tip, fraction ) > 32.0f ) {
+				continue;
+			}
+			if ( caster->IsType( idPlayer::Type ) ) {
+				rvWeapon *weapon = static_cast<idPlayer *>( caster )->weapon;
+				if ( weapon == NULL || !weapon->IsType( jkxWeaponSaber::Type ) ) {
+					continue;
+				}
+				static_cast<jkxWeaponSaber *>( weapon )->ReturnThrow( );
+			} else {
+				caster->spawnArgs.SetBool( "npc_saber_return", true );
+			}
+			other.returning = true;
+			jkx::BladeClashEffect( ( pose.hilt + other.hilt ) * 0.5f );
+			jkx::PlayHiltSound( *caster, other.hilt, "saber_block" );
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "SABER_FLIGHT_INTERCEPT t=%d owner=%s other=%s\n", gameLocal.time, owner->GetName( ),
+								  caster->GetName( ) );
+			}
+		}
+		for ( idEntity *ent = gameLocal.activeEntities.Next( ); ent != NULL; ) {
+			idEntity *candidate = ent;
+			ent					= ent->activeNode.Next( );
+			if ( !candidate->IsType( idProjectile::Type ) ) {
+				continue;
+			}
+			idProjectile *missile = static_cast<idProjectile *>( candidate );
+			idEntity	 *shooter = missile->GetOwner( );
+			if ( shooter == owner || !missile->IsMovingMissile( ) ) {
+				continue;
+			}
+			const idVec3 origin	  = missile->GetPhysics( )->GetOrigin( );
+			const float	 distance = ( origin - pose.hilt ).LengthSqr( );
+			if ( distance > Square( 180.0f ) ) {
+				continue;
+			}
+			if ( missile->spawnArgs.GetString( "def_splash_damage" )[ 0 ] ) {
+				if ( distance < Square( 16.0f ) ) {
+					if ( d_saberBattleLog.GetBool( ) ) {
+						gameLocal.Printf( "SABER_FLIGHT_DETONATE t=%d owner=%s missile=%s distance=%.2f\n",
+										  gameLocal.time, owner->GetName( ), missile->GetName( ),
+										  idMath::Sqrt( distance ) );
+					}
+					missile->Explode( NULL, true );
+					if ( owner->health <= 0 ) {
+						break;
+					}
+				}
+				continue;
+			}
+			float		fraction;
+			const float gap = origin.DistToLineSeg( pose.base, pose.tip, fraction );
+			if ( gap > 32.0f ) {
+				continue;
+			}
+			const idVec3 velocity  = missile->GetPhysics( )->GetLinearVelocity( );
+			idVec3		 direction = shooter ? shooter->GetPhysics( )->GetOrigin( ) - origin : -velocity;
+			if ( shooter && shooter->IsType( idActor::Type ) ) {
+				direction = jkx::OutcastActorOrigin( *static_cast<idActor *>( shooter ) ) - origin;
+			}
+			direction.Normalize( );
+			const jkx::saberMoveName_t move = moves->Current( );
+			const float				   extra =
+				( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) || SaberInTransitionAny( move ) ? 0.3f : 0.1f;
+			for ( int j = 0; j < 3; ++j ) {
+				direction[ j ] += gameLocal.random.CRandomFloat( ) * 0.8f;
+			}
+			if ( move > LS_PUTAWAY && ( move < LS_PARRY_UP || move > LS_REFLECT_LL ) ) {
+				for ( int j = 0; j < 3; ++j ) {
+					direction[ j ] += gameLocal.random.CRandomFloat( ) * extra;
+				}
+			}
+			if ( direction.Normalize( ) != 0.0f && missile->GetPhysics( )->GetClipModel( ) ) {
+				missile->RedirectSaberBolt( *owner, origin, direction, velocity.Length( ) );
+				const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/blaster_deflect", false );
+				if ( effect ) {
+					gameLocal.PlayEffect( effect, origin, direction.ToMat3( ), false, vec3_origin, false, false,
+										  EC_IMPACT );
+				}
+				jkx::PlayHiltSound( *owner, origin,
+									va( "sound/jk2/blaster_reflect%d.wav", 1 + gameLocal.random.RandomInt( 3 ) ) );
+				if ( d_saberBattleLog.GetBool( ) ) {
+					gameLocal.Printf( "SABER_FLIGHT_REFLECT t=%d owner=%s missile=%s gap=%.2f speed=%.2f after=%.2f\n",
+									  gameLocal.time, owner->GetName( ), missile->GetName( ), gap, velocity.Length( ),
+									  missile->GetPhysics( )->GetLinearVelocity( ).Length( ) );
+				}
+			}
+		}
+	}
+	flightPoses.SetNum( 0 );
+	flightPoseFrame = -1;
+}
+
 void jkxSaberMoveController::ResolveContacts( ) {
-	if ( heldBlades.Num( ) == 0 && playerThrowFrame != gameLocal.framenum ) {
+	ResolveFlightMissiles( );
+	if ( heldBlades.Num( ) == 0 && thrownFrame != gameLocal.framenum ) {
 		return;
 	}
 	for ( int i = heldBlades.Num( ) - 1; i >= 0; --i ) {
@@ -1301,6 +1619,19 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		CollectPass( heldBlades[ i ], passes[ i ] );
 		const heldBlade_t	&blade = heldBlades[ i ];
 		const contactPass_t &pass  = passes[ i ];
+		if ( d_saberBattleLog.GetBool( ) && pass.guard.defender >= 0 ) {
+			for ( int j = 0; j < pass.candidates.Num( ); ++j ) {
+				const guardCandidate_t &guard = pass.candidates[ j ];
+				if ( guard.defender == pass.guard.defender ) {
+					gameLocal.Printf(
+						"SABER_INTERCEPT t=%d attacker=%s guard=%s separation=%.3f fraction=%.4f sweptOnly=%d\n",
+						gameLocal.time, blade.actor.GetEntity( )->GetName( ),
+						heldBlades[ guard.defender ].actor.GetEntity( )->GetName( ), guard.separation,
+						pass.guard.fraction, int( guard.separation >= SaberContactTolerance( ) ) );
+					break;
+				}
+			}
+		}
 		if ( d_saberBattleLog.GetBool( ) && blade.due && blade.actor.GetEntity( ) &&
 			 blade.actor.GetEntity( )->IsType( idPlayer::Type ) ) {
 			gameLocal.Printf( "SABER_PLAYER_SWEEP t=%d move=%d power=%d baseDamage=%.2f hiltBlocked=%d rays=%d "
@@ -1331,9 +1662,10 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		}
 		const heldBlade_t &a	   = heldBlades[ i ];
 		const heldBlade_t &b	   = heldBlades[ j ];
-		const bool		   attackA = Phase( a.move ) == PHASE_STRIKE;
-		const bool		   attackB = Phase( b.move ) == PHASE_STRIKE;
-		if ( !attackA && !attackB ) {
+		const bool		   attackA	  = AttackingAtClash( a.move, a.power, a.specialAttack );
+		const bool		   attackB	  = AttackingAtClash( b.move, b.power, b.specialAttack );
+		const bool		   reciprocal = passes[ j ].guard.defender == i;
+		if ( ( a.baseDamage <= 0.0f && ( !reciprocal || b.baseDamage <= 0.0f ) ) || ( !attackA && !attackB ) ) {
 			continue;
 		}
 		idActor *attacker = a.actor.GetEntity( );
@@ -1354,8 +1686,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			const heldBlade_t &swing   = attackA ? a : b;
 			const heldBlade_t &guard   = attackA ? b : a;
 			const int		   defense = guard.actor.GetEntity( )->spawnArgs.GetInt( "saber_defense", "0" );
-			eligible = guard.canGuard && ( guard.move == LS_READY || Phase( guard.move ) == PHASE_GUARD ) &&
-					   gameLocal.random.RandomInt( 3 ) == 0 &&
+			eligible = guard.canGuard && DefendingAtClash( guard.move ) && gameLocal.random.RandomInt( 3 ) == 0 &&
 					   ( guard.move != LS_READY || swing.power - defense < gameLocal.random.RandomInt( 7 ) - 6 ) &&
 					   ( ( swing.power < 3 && defense > 2 ) || ( swing.power < 2 && defense > 1 ) ||
 						 ( swing.power < 3 && defense > 0 &&
@@ -1367,13 +1698,17 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		static const saberMoveName_t priority[] = { LS_A_BR2TL, LS_A_BL2TR, LS_A_L2R, LS_A_R2L,
 													LS_A_TR2BL, LS_A_TL2BR, LS_A_T2B };
 		bool						 locked		= false;
+		const saberMoveName_t		 cutA =
+			LockCutForPose( attacker->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		const saberMoveName_t cutB =
+			LockCutForPose( defender->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 		for ( int cut = 0; cut < 7; ++cut ) {
-			if ( a.move == priority[ cut ] ) {
-				locked = BeginPair( *attacker, *defender, a.move );
+			if ( cutA == priority[ cut ] ) {
+				locked = BeginPair( *attacker, *defender, cutA );
 				break;
 			}
-			if ( b.move == priority[ cut ] ) {
-				locked = BeginPair( *defender, *attacker, b.move );
+			if ( cutB == priority[ cut ] ) {
+				locked = BeginPair( *defender, *attacker, cutB );
 				break;
 			}
 		}
@@ -1568,26 +1903,68 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		ApplyPass( heldBlades[ i ], passes[ i ] );
 	}
-	if ( playerThrowFrame == gameLocal.framenum ) {
-		playerThrowFrame = -1;
-		idActor *owner	 = playerThrow.actor.GetEntity( );
-		if ( owner != NULL && owner->health > 0 && HeldController( owner ) == playerThrow.controller ) {
+	if ( thrownFrame == gameLocal.framenum ) {
+		thrownBlades.Sort( CompareWielders );
+		for ( int i = 0; i < thrownBlades.Num( ); ++i ) {
+			const heldBlade_t &blade = thrownBlades[ i ];
+			idActor			  *owner = blade.actor.GetEntity( );
+			if ( owner == NULL || owner->health <= 0 || HeldController( owner ) != blade.controller ) {
+				continue;
+			}
 			contactPass_t pass;
-			CollectPass( playerThrow, pass, true );
-			if ( pass.guard.defender >= 0 ) {
-				idActor *guard = heldBlades[ pass.guard.defender ].actor.GetEntity( );
-				if ( guard != NULL && jkx::TryBladeParry( *guard, *owner, pass.guard.start, pass.guard.crossing ) ) {
-					pass.blocked = true;
-					static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( owner )->weapon )->ReturnThrow( );
+			CollectPass( blade, pass, true );
+			idEntity *deflector = NULL;
+			idVec3	  contact	= vec3_origin;
+			float	  fraction	= 1.0f;
+			idActor	 *guard		= pass.guard.defender < 0 ? NULL : heldBlades[ pass.guard.defender ].actor.GetEntity( );
+			if ( jkxJedi::KnocksAwayFlyingBlade( guard ) ) {
+				deflector = guard;
+				fraction  = pass.guard.fraction;
+				contact	  = pass.guard.crossing;
+			}
+			for ( int j = 0; j < pass.victims.Num( ); ++j ) {
+				const victimContact_t &hit = pass.victims[ j ];
+				if ( hit.fraction <= fraction && jkxJedi::KnocksAwayFlyingBlade( hit.entity.GetEntity( ) ) ) {
+					fraction  = hit.fraction;
+					contact	  = hit.point;
+					deflector = hit.entity.GetEntity( );
 				}
 			}
-			PrepareDamage( playerThrow, pass );
-			if ( d_saberBattleLog.GetBool( ) ) {
-				gameLocal.Printf( "SABER_PLAYER_FLIGHT t=%d baseDamage=%.2f victims=%d blocked=%d\n", gameLocal.time,
-								  playerThrow.baseDamage, pass.victims.Num( ), int( pass.blocked ) );
+			if ( guard != NULL && guard != deflector && pass.guard.fraction <= fraction &&
+				 jkx::TryBladeParry( *guard, *owner, pass.guard.start, pass.guard.crossing ) ) {
+				pass.blocked = true;
+				if ( owner->IsType( idPlayer::Type ) ) {
+					static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( owner )->weapon )->ReturnThrow( );
+				} else {
+					owner->spawnArgs.SetBool( "npc_saber_return", true );
+				}
+			} else if ( deflector != NULL ) {
+				jkxJedi::DeflectThrownHilt( deflector, contact );
+				if ( owner->IsType( idPlayer::Type ) ) {
+					static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( owner )->weapon )
+						->KnockAwayThrow( *deflector );
+				} else {
+					static_cast<jkxJedi *>( owner )->KnockAwayThrow( *deflector );
+				}
+				pass.blocked		= true;
+				pass.guard.fraction = fraction;
+				for ( int j = pass.victims.Num( ) - 1; j >= 0; --j ) {
+					if ( pass.victims[ j ].entity.GetEntity( ) == deflector ) {
+						pass.victims.RemoveIndex( j );
+					}
+				}
 			}
-			ApplyPass( playerThrow, pass );
+			PrepareDamage( blade, pass );
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "%s t=%d baseDamage=%.2f victims=%d blocked=%d actor=%s\n",
+								  owner->IsType( idPlayer::Type ) ? "SABER_PLAYER_FLIGHT" : "SABER_NPC_FLIGHT",
+								  gameLocal.time, blade.baseDamage, pass.victims.Num( ), int( pass.blocked ),
+								  owner->GetName( ) );
+			}
+			ApplyPass( blade, pass );
 		}
+		thrownBlades.SetNum( 0 );
+		thrownFrame = -1;
 	}
 	heldBlades.SetNum( 0 );
 }

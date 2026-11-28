@@ -3240,6 +3240,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	if ( damage > 0 ) {
 		int oldHealth = health;
 		AdjustHealthByDamage ( damage );
+		if ( oldHealth > 0 && health <= 0 && IsType( jkxNPC::Type ) && damageDef->GetBool( "saberNoKill" ) ) {
+			health = 1;
+		}
 		if ( oldHealth > 0 && health < oldHealth ) {
 			jkxNPC::RecordPlayerOpponent( attacker, *this, damageDefName );
 		}

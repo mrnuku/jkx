@@ -454,6 +454,7 @@ const idEventDef EV_Player_SetArmor( "setArmor", "f" );
 const idEventDef		EV_Player_GetArmor( "jkxGetArmor", NULL, 'f' );
 static const idEventDef EV_Player_SetViewEntity( "jkxSetViewEntity", "s", 'd' );
 const idEventDef EV_Player_DamageEffect( "damageEffect", "sE" );
+const idEventDef		EV_Player_SaberHandFinisher( "<saberHandFinisher>", "e" );
 const idEventDef EV_Player_AllowFallDamage( "allowFallDamage", "d" );
 
 // mekberg: allow enabling/disabling of objectives
@@ -518,6 +519,7 @@ CLASS_DECLARATION( idActor, idPlayer )
 	EVENT( EV_Player_FinishHearingLoss,		idPlayer::Event_FinishHearingLoss )
 	EVENT( EV_Player_GetAmmoData,			idPlayer::Event_GetAmmoData )
 	EVENT( EV_Player_RefillAmmo,			idPlayer::Event_RefillAmmo )
+	EVENT( EV_Player_SaberHandFinisher, idPlayer::Event_SaberHandFinisher )
 	EVENT( EV_Player_AllowFallDamage,		idPlayer::Event_AllowFallDamage )
 
 
@@ -1840,8 +1842,12 @@ void idPlayer::SetWeapon( int weaponIndex ) {
 	if ( weapon && weaponIndex == currentWeapon ) {
 		return;
 	}
-	
+
+	const bool switchingFromWeapon = weapon != NULL;
 	// Clear the weapon entity
+	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+		static_cast<jkxWeaponSaber *>( weapon )->ReleaseLooseHilt( );
+	}
 	delete weapon;
 	weapon = NULL;
 
@@ -1868,6 +1874,9 @@ void idPlayer::SetWeapon( int weaponIndex ) {
 	weapon = static_cast<rvWeapon*>( typeInfo->CreateInstance() );
 	weapon->Init( this, weaponDef, currentWeapon, isStrogg );
 	weapon->CallSpawn( );
+	if ( switchingFromWeapon && weapon->IsType( jkxWeaponSaber::Type ) && !spawnArgs.GetBool( "saber_inflight" ) ) {
+		spawnArgs.SetBool( "saber_active", true );
+	}
 
 	if ( zoomed ) {
 		zoomFov.Init ( gameLocal.time, 100, CalcFov(true), DefaultFov() );
@@ -13247,7 +13256,13 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 
 	animator.ClearAllJoints();
 
-	if ( StartRagdoll() ) {
+	const int finisher =
+		spawnArgs.GetBool( "saber_hand_finisher" ) ? animator.GetAnim( "BOTH_RIGHTHANDCHOPPEDOFF" ) : 0;
+	if ( finisher != 0 ) {
+		animator.PlayAnim( ANIMCHANNEL_TORSO, finisher, gameLocal.time, 0 );
+		animator.PlayAnim( ANIMCHANNEL_LEGS, finisher, gameLocal.time, 0 );
+	}
+	if ( finisher == 0 && StartRagdoll( ) ) {
 		pm_modelView.SetInteger( 0 );
 #ifdef _XENON
 		if ( gameLocal.isMultiplayer )
@@ -13790,6 +13805,9 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		gameDebugLogDamage( "idPlayer", this, inflictor, attacker, &damageDef->dict, damageDefName, dir, damageScale, location,
 			damage, armorSave, oldHealth, oldHealth - damage, debugMethodOfDeath );
 		health -= damage;
+		if ( oldHealth > 0 && health <= 0 && damageDef->dict.GetBool( "saberNoKill" ) && IsJK2ForceWorld( ) ) {
+			health = 1;
+		}
 		jkxNPC::RecordPlayerOpponent( attacker, *this, damageDefName );
 
 		GAMELOG_ADD ( va("player%d_damage_taken", entityNumber ), damage );
@@ -16162,7 +16180,7 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 }
 
 void idPlayer::UseJK2ForceSelf( bool heal ) {
-	if ( !CanUseJK2Force( this ) ) {
+	if ( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) ) {
 		return;
 	}
 	const int energy = JK2ForceEnergy( spawnArgs );

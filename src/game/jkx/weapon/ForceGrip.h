@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ForceSpeed.h"
 #include "JK2CombatPolicy.h"
 #include "WeaponFire.h"
 
@@ -84,9 +85,7 @@ inline bool TurnGrippedNPC( idAI &target, float turnRate, float &yaw, float &pit
 	if ( !target.spawnArgs.FindKey( "gripFacing" ) || gameLocal.time < due ) {
 		return false;
 	}
-	const float	   speedScale = gameLocal.time < target.spawnArgs.GetInt( "force_speed_until" )
-									? target.spawnArgs.GetFloat( "npc_force_speed_scale", "1" )
-									: 1.0f;
+	const float	   speedScale = jkx::ForceMovementRate( target );
 	const float	   step		  = ( 60.0f + turnRate * speedScale * 3.0f ) * 0.05f;
 	const idAngles desired	  = target.spawnArgs.GetAngles( "gripFacing" );
 	yaw = idMath::AngleNormalize180( yaw + idMath::ClampFloat( -step, step, idMath::AngleDelta( desired.yaw, yaw ) ) );

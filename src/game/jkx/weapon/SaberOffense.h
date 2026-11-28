@@ -1,6 +1,7 @@
 #ifndef __GAME_WEAPON_SABER_OFFENSE_H__
 #define __GAME_WEAPON_SABER_OFFENSE_H__
 
+#include "../ai/AlertEvents.h"
 #include "SaberSweep.h"
 #include "SaberClash.h"
 
@@ -98,46 +99,6 @@ inline const char *MeleeParryClip( const idVec3 &eye, const idVec3 &right, const
 	return broken ? "BOTH_H1_S1_T_" : SABER_PARRY_ANIM;
 }
 
-// MD5 traces identify a joint on the struck triangle. Walk its parents so
-// finger, face and twist joints inherit the retail hit-location group.
-inline float DuelHitFraction( const idAnimator &animator, int joint ) {
-	const idDeclModelDef *model = animator.ModelDef( );
-	if ( model == NULL ) {
-		return 0.0f;
-	}
-	const int *parents = model->JointParents( );
-	while ( joint >= 0 && joint < model->NumJoints( ) ) {
-		const char *name = model->GetJointName( joint );
-		if ( idStr::Icmp( name, "rhand" ) == 0 || idStr::Icmp( name, "lhand" ) == 0 ) {
-			return 0.01f;
-		}
-		if ( idStr::Icmp( name, "cranium" ) == 0 || idStr::Icmp( name, "cervical" ) == 0 ) {
-			return 0.10f;
-		}
-		if ( name[ 0 ] == 'r' || name[ 0 ] == 'l' ) {
-			if ( idStr::Icmpn( name + 1, "femur", 5 ) == 0 || idStr::Icmp( name + 1, "tibia" ) == 0 ) {
-				return 0.20f;
-			}
-			if ( idStr::Icmpn( name + 1, "humerus", 7 ) == 0 || idStr::Icmpn( name + 1, "radius", 6 ) == 0 ||
-				 idStr::Icmp( name + 1, "talus" ) == 0 || idStr::Icmp( name + 1, "tarsal" ) == 0 ) {
-				return 0.05f;
-			}
-			if ( idStr::Icmp( name + 1, "clavical" ) == 0 ) {
-				return 0.15f;
-			}
-		}
-		if ( idStr::Icmp( name, "pelvis" ) == 0 || idStr::Icmp( name, "thoracic" ) == 0 ||
-			 idStr::Icmp( name, "upper_lumbar" ) == 0 || idStr::Icmp( name, "lower_lumbar" ) == 0 ) {
-			return 0.30f;
-		}
-		if ( parents == NULL || parents[ joint ] >= joint ) {
-			break;
-		}
-		joint = parents[ joint ];
-	}
-	return 0.0f;
-}
-
 inline bool TryBladeParry( idEntity &target, idActor &attacker, const idVec3 &start, const idVec3 &contact ) {
 	if ( target.IsType( idPlayer::Type ) ) {
 		return static_cast<idPlayer &>( target ).TrySaberMeleeParry( attacker, start, contact );
@@ -170,6 +131,28 @@ inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &targe
 		gameLocal.PlayEffect( effect, contact.c.point, normal.ToMat3( ), false, vec3_origin, false, false, EC_IMPACT,
 							  tint );
 	}
+}
+
+inline bool HitBreakableWithHilt( idActor &owner, const trace_t &trace, const idVec3 &direction ) {
+	idEntity *target = gameLocal.GetTraceEntity( trace );
+	if ( target == NULL || !target->fl.takedamage || target->health <= 0 ||
+		 !target->spawnArgs.GetBool( "breakable" ) ) {
+		return false;
+	}
+	const int before = target->health;
+	const int amount = before > 50 && !target->spawnArgs.GetBool( "breakable_glass" ) ? 20 : 2 * before;
+	target->Damage( &owner, &owner, direction, "damage_saber_brush", amount, INVALID_JOINT );
+	jkx::PlaySaberEntitySparks( trace, *target, direction );
+	if ( owner.IsType( idPlayer::Type ) ) {
+		jk2::AddAlertEvent( owner, trace.endpos, 256.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SOUND );
+		jk2::AddAlertEvent( owner, trace.endpos, 512.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SIGHT, false,
+							50.0f );
+	}
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_HILT_BRUSH t=%d owner=%s target=%s damage=%d health=%d before=%d\n", gameLocal.time,
+						  owner.GetName( ), target->GetName( ), amount, target->health, before );
+	}
+	return true;
 }
 
 // The weapon uses this attack timer to gate missile defense.

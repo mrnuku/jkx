@@ -14,6 +14,7 @@
 ===============================================================================
 */
 
+extern const idEventDef EV_Player_SaberHandFinisher;
 extern const idEventDef EV_Player_GetButtons;
 extern const idEventDef EV_Player_GetMove;
 extern const idEventDef EV_Player_GetViewAngles;
@@ -1351,7 +1352,8 @@ private:
 	void					Event_GetAmmoData			( const char *ammoClass );
 	void					Event_RefillAmmo			( void );
 	void					Event_AllowFallDamage		( int toggle );
-	
+
+	void Event_SaberHandFinisher( idEntity *victor );
 	void					Event_EnableTarget			( void );
 	void					Event_DisableTarget			( void );
 	virtual void			Event_DamageOverTimeEffect	( int endTime, int interval, const char *damageDefName );

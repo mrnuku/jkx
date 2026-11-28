@@ -41,7 +41,11 @@ public:
 	}
 
 	bool CanGuardHeldBlade( ) const;
+	static bool KnocksAwayFlyingBlade( const idEntity *actor );
+	void KnockAwayThrow( const idEntity &defender );
+	static bool DeflectThrownHilt( idEntity *hit, const idVec3 &position );
 	bool LoseHeldSaber( const idVec3 &velocity, const char *reason );
+	bool TransferHeldHilt( idAnimatedEntity &hand );
 	jk2::lockInput_t LockInput( int remaining, bool held ) const;
 	bool PushLockOpponent( idActor &opponent );
 	static void RecordOpponentDeath( idEntity *killer, idActor &victim );
@@ -179,7 +183,7 @@ private:
 	bool SaberThrowButton( ) const;
 	idEntity *FindReflectionTarget( );
 	void DropThrownHilt( const idVec3 &position, const idVec3 &velocity );
-	void PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &position );
+	void PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &position, bool returning );
 	bool SaberInFlight( ) const;
 	static bool ReadLitThrow( const idActor &actor, idVec3 &position, idVec3 &direction, bool includeReturning );
 	void ClearThrownSaber( );
