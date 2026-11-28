@@ -11,6 +11,7 @@ public:
 	void Spawn( );
 	void Think( ) override;
 	void CleanupWeapon( ) override;
+	static void ReadBlockInput( idPlayer &player );
 	bool GuardBolt( ) override;
 	static bool DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming, idVec3 &outgoing );
 
