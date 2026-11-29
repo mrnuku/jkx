@@ -26,7 +26,9 @@ LEGACY_MAPS = {"bespin": "jkx/jk2/ffa_bespin", "lighting-lab": "jkx/labs/imperia
 STANDALONE_JKX_MAPS = {"pit": "jk2/pit"}
 WRAPPERS = {
     "Start-Pit.cmd": "pit",
+    "Start-Pit-4K.cmd": "pit --4k",
     "Start-Kejim.cmd": "kejim",
+    "Start-Kejim-4K.cmd": "kejim --4k",
     "Start-Bespin.cmd": "bespin",
     "Start-Lighting-Lab.cmd": "lighting-lab",
     "Start-Menu.cmd": "menu",
@@ -314,8 +316,12 @@ def launch_plan(args: argparse.Namespace) -> dict:
         "r_useShadowMap": 0, "r_shadows": 1, "r_usePortals": 1,
         "r_useLightGrid": int(args.mode != "lighting-lab"), "r_showLightOrigins": 0, "g_showDebugHud": 0,
         "com_showFPS": 1, "com_showLightCount": 1, "s_volume": f"{args.volume / 100:.2f}",
+        "s_musicVolume": 0.5,
         "com_skipModVideos": 0, "g_autoSkipCinematics": 0, "logFile": 2, "logFileName": "logs/interactive.log",
     }
+    if args.uhd:
+        settings.update(r_customWidth=3840, r_customHeight=2160, r_windowWidth=3840,
+                        r_windowHeight=2160, r_screenFraction=100)
     if args.skip_roqs:
         settings["com_skipLogoVideos"] = 1
         settings["com_skipModVideos"] = 1
@@ -436,10 +442,12 @@ def main() -> None:
     parser.add_argument("--profile", type=Path, help="isolated writable profile inside .tmp/jkx")
     parser.add_argument("--quicksave", nargs="?", const="latest", metavar="NAME", help="load a quicksave from this profile")
     display = parser.add_mutually_exclusive_group()
-    display.add_argument("--windowed", action="store_true", help="use a bordered 1080p window")
+    display.add_argument("--windowed", action="store_true", help="use a bordered window (1080p by default)")
     display.add_argument("--borderless", action="store_true", help="use a borderless desktop-sized window (default)")
     parser.add_argument("--skip-roqs", action="store_true", help="skip video clips and keep in-engine cinematics")
-    parser.add_argument("--record-720p60", action="store_true",
+    resolution = parser.add_mutually_exclusive_group()
+    resolution.add_argument("--4k", dest="uhd", action="store_true", help="request 3840x2160 at 100 percent render scale")
+    resolution.add_argument("--record-720p60", action="store_true",
                         help="record Kejim Post at 720p with a 60 FPS cap, all light groups and no cinematics")
     parser.add_argument("--volume", type=int, default=25, choices=range(101), metavar="0â€“100")
     args = parser.parse_args()
