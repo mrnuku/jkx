@@ -1913,6 +1913,14 @@ def check_held_disarm(trace, cause):
                               r"startSolid=0 fraction=1\.0000 broken=0$", flight[:recovered.start()], re.M)
             if recovered[1] != "SABER_CATCH" or not catch or float(catch[1]) > 16:
                 raise RuntimeError("Early recovery lacked an unobstructed catch at the hand")
+            # Outcast requests TORSO_HANDRETRACT1, which has no frames in
+            # _humanoid/animation.cfg. A catch alone cannot replace the pose.
+            after = flight[recovered.end():]
+            pose = re.search(r"^SABER_POSE t=(\d+) actor=reborn move=\d+ torso=(\w+) frame=\d+ start=(\d+)", after, re.M)
+            replacement = re.search(r"^(?:SABER_BIND actor=reborn |JEDI_PAIN_BIND t=\d+ actor=reborn )", after, re.M)
+            if pose and int(pose[1]) < int(hold[1]) and (not replacement or pose.start() < replacement.start()):
+                if pose[2] != pain[2] or pose[3] != pain[1]:
+                    raise RuntimeError("Passive catch replaced or restarted the interrupted fighter's pain pose")
         if pull and not int(hold[1]) <= int(pull[1]) <= int(recovered[2]):
             raise RuntimeError("Disarmed Reborn pulled the hilt during pain")
         print(f"Reborn recoil due {recoil[2]} interrupted by {pain[2]} at {pain[1]}; "
