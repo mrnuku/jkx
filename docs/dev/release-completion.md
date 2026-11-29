@@ -12882,3 +12882,5 @@ An alternate DEMP2 shot now bursts when it strikes a held lightsaber.
 A repeatedly deflected blaster bolt can still be blocked after its sixteenth redirect.
 
 Returning an enemy bolt with your saber can hurt its target without inflating your shooting accuracy.
+
+In JKX realistic saber combat, losing your hilt to a knockaway now lets the recoil animation play before you can catch it again.
