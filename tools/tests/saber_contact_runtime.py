@@ -1440,7 +1440,28 @@ void prepareTravel() {
         for limb, body, error in halves:
             assert (root / ".install/jkx" / limb).is_file() and (root / ".install/jkx" / body).is_file()
             assert float(error) < 0.01, (limb, error)
-        print("Ordinary fatal cut meshes:", sorted({pair[0] for pair in halves}))
+        trials = re.findall(r"^CUT_TRIAL_(?!END)(\w+)[^\n]*\n(.*?)^CUT_TRIAL_END\b", text, re.M | re.S)
+        assert len(trials) == 12, "Incomplete ordinary-cut run"
+        corpse_cuts = 0
+        for joint, trial in trials:
+            lethal_tick = None
+            last_damage_on_corpse = False
+            detached = False
+            for line in trial.splitlines():
+                hit = re.match(r"SABER_BODY_DAMAGE t=(\d+) victim=ally_target .* health=(-?\d+)->(-?\d+)", line)
+                if hit:
+                    tick, before, after = map(int, hit.groups())
+                    if before > 0 >= after:
+                        assert lethal_tick is None, (joint, line)
+                        lethal_tick = tick
+                    last_damage_on_corpse = before <= 0 and after < before and lethal_tick is not None and tick > lethal_tick
+                elif line.startswith("SABER_HAND_DETACH actor=ally_target "):
+                    assert lethal_tick is not None and not detached, (joint, line)
+                    detached = True
+                    corpse_cuts += int(last_damage_on_corpse)
+            assert lethal_tick is not None, joint
+        assert corpse_cuts, "No later damage pass severed an already-dead actor"
+        print("Ordinary cut meshes:", sorted({pair[0] for pair in halves}), "postmortem cuts:", corpse_cuts)
         return
     if args.allied_contact:
         trial = text.split("ALLIED_STRIKE ", 1)[1].split("END_ALLIED_STRIKE ", 1)[0]
