@@ -25,16 +25,21 @@ def check_lock_entries(root, retail, moves):
     folder = root / "src/game/jkx/weapon"
     controller = uncomment((folder / "SaberMoveController.cpp").read_text())
     lock = uncomment((folder / "SaberLock.h").read_text())
-    priority = re.findall(r"LS_A_\w+", controller.split("priority[] = {", 1)[1].split("}", 1)[0])
+    lead_rule = lock.split("LockLeadCut(", 1)[1].split("\n}", 1)[0]
+    priority = re.findall(r"LS_A_\w+", lead_rule.split("priority[] = {", 1)[1].split("}", 1)[0])
     cut_rules = lock.split("inline saberLockPose_t LockForCut(", 1)[1].split("default:", 1)[0]
     keys = re.findall(r"LOCK_\w+", lock.split("enum saberLockPose_t {", 1)[1].split("};", 1)[0])
     clips = re.findall(r'"([^"]*)"', lock.split("inline const char *LockClip(", 1)[1].split("};", 1)[0])
     clip = dict(zip(keys, clips, strict=True))
     pairs = re.findall(r"case (LOCK_\w+):\s*return (LOCK_\w+);", lock.split("LockPair(", 1)[1].split("default:", 1)[0])
     poses = {first: (clip[first], clip[second]) for first, second in pairs}
-    dispatch = controller.split("for ( int cut = 0; cut < 7; ++cut )", 1)[1].split("if ( cutA == LS_NONE", 1)[0]
-    assert re.findall(r"if \( (cut[AB]) == priority\[ cut \] \) \{\s*locked = BeginPair\( \*(\w+), \*(\w+), (cut[AB]) \);\s*break;", dispatch) == [
-        ("cutA", "attacker", "defender", "cutA"), ("cutB", "defender", "attacker", "cutB")]
+    dispatch = " ".join(controller.split("void jkxSaberMoveController::ResolveContacts(", 1)[1].split())
+    for assignment in ("&first = attackA ? *attacker : *defender;", "&second = attackA ? *defender : *attacker;",
+                       "lead = LockLeadCut( firstCut, secondCut );",
+                       "lead == firstCut ? BeginPair( first, second, lead ) : BeginPair( second, first, lead )"):
+        assert assignment in dispatch, f"Incorrect lock initiator dispatch: {assignment}"
+    for actor in ("first", "second"):
+        assert f"{actor}Cut = LockCutForPose( {actor}.GetAnimator( )" in dispatch
     start = {move: (*poses[pose], float(fraction or "0.5")) for move, fraction, pose in
              re.findall(r"case (LS_A_\w+):\s*(?:fraction = ([.\d]+)f;\s*)?return (LOCK_\w+);", cut_rules)}
     assert "fraction = 0.5f;" in cut_rules and len(priority) == len(start) == 7
