@@ -39,15 +39,14 @@ struct saberRadiusRay_t {
 	idVec3 delta;
 	idVec3 side;
 	idVec3 up;
-	float  radius;
+	idVec3 depth;
 	float  length;
 
 	bool Set( const idVec3 &from, const idVec3 &to, float width ) {
 		start  = from;
 		delta  = to - from;
 		length = delta.Length( );
-		radius = width;
-		if ( length <= 0.0f || radius <= 0.0f ) {
+		if ( length <= 0.0f || width <= 0.0f ) {
 			return false;
 		}
 		side = delta.Cross( idVec3{ 0, 0, 1 } );
@@ -57,16 +56,20 @@ struct saberRadiusRay_t {
 		up = delta.Cross( side );
 		side.Normalize( );
 		up.Normalize( );
+		side				= side * ( 0.5f / width );
+		up					= up * ( 0.5f / width );
+		const float squared = delta.LengthSqr( );
+		depth				= idVec3{ delta.x / squared, delta.y / squared, delta.z / squared };
 		return true;
 	}
 
 	int Outside( const idVec3 &vertex ) const {
 		const idVec3 relative = vertex - start;
-		const float	 x		  = relative * side;
-		const float	 y		  = relative * up;
-		const float	 z		  = relative * delta;
-		return ( x <= -radius ) | ( ( x >= radius ) << 1 ) | ( ( y <= -radius ) << 2 ) | ( ( y >= radius ) << 3 ) |
-			   ( ( z <= 0.0f ) << 4 ) | ( ( z >= delta.LengthSqr( ) ) << 5 );
+		const float	 s		  = relative * up + 0.5f;
+		const float	 t		  = relative * side + 0.5f;
+		const float	 u		  = relative * depth;
+		return ( s <= 0.0f ) | ( ( s >= 1.0f ) << 1 ) | ( ( t <= 0.0f ) << 2 ) | ( ( t >= 1.0f ) << 3 ) |
+			   ( ( u <= 0.0f ) << 4 ) | ( ( u >= 1.0f ) << 5 );
 	}
 
 	float ContactDistance( const idVec3 &a, const idVec3 &b, const idVec3 &c, idVec3 &normal ) const {

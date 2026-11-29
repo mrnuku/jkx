@@ -239,6 +239,16 @@ int main( ) {
 		 ray.ContactDistance( { 3, 0, 4 }, { 3, 0, 5 }, { 3, 1, 5 }, normal ) != 5 ) {
 		return 101;
 	}
+	// Ghoul2 adds 0.5 before comparing with 1. The nearest float inside
+	// the positive edge rounds onto it. The negative edge remains distinct.
+	const float adjacent = std::nextafter( 2.0f, 0.0f );
+	const float inside	 = std::nextafter( adjacent, 0.0f );
+	if ( !ray.Set( { 0, 0, 0 }, { 0, 0, 8 }, 2 ) ||
+		 !( ray.Outside( { adjacent, 0, 4 } ) & ray.Outside( { adjacent, 1, 5 } ) & ray.Outside( { 3, 0, 5 } ) ) ||
+		 ray.Outside( { inside, 0, 4 } ) || ray.Outside( { -adjacent, 0, 4 } ) || !ray.Outside( { -2, 0, 4 } ) ||
+		 !ray.Outside( { 0, 0, 8 } ) ) {
+		return 103;
+	}
 	const jkx::saberMoveName_t rebounds[] = { jkx::LS_B1_BR, jkx::LS_B1__R, jkx::LS_B1_TR, jkx::LS_B1_T_,
 											  jkx::LS_B1_TL, jkx::LS_B1__L, jkx::LS_B1_BL, jkx::LS_B1_BR };
 	for ( int quadrant = jkx::SABER_BR; quadrant <= jkx::SABER_B; ++quadrant ) {
