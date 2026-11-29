@@ -197,6 +197,7 @@ if __name__ == "__main__":
     mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
     mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann and Reborn voice bundle in place")
     mode.add_argument("--blade-audio-only", action="store_true", help="stage the retail Jedi blade and loose-hilt sounds")
+    mode.add_argument("--hilts-only", action="store_true", help="export and stage the three retail NPC saber hilts")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
     parser.add_argument("--retail", type=Path, help="Outcast GameData/base")
     parser.add_argument("--q4", type=Path, help="Quake 4 installation")
@@ -205,23 +206,47 @@ if __name__ == "__main__":
     for actor in args.actors:
         if actor not in actors:
             parser.error(f"unknown Pit duelist {actor}")
-    if not args.actors and not args.build_navigation:
-        parser.error("select at least one actor or --build-navigation")
+    if not args.actors and not args.build_navigation and not args.hilts_only:
+        parser.error("select an actor, --hilts-only, or --build-navigation")
     if args.build_navigation and not args.q4:
         parser.error("navigation compilation requires --q4")
     if "kyle_gameplay" in args.actors and not args.refresh_meshes:
         parser.error("Use --refresh-meshes for the player rig")
     root = Path(__file__).resolve().parents[2]
-    if args.export or args.blade_audio_only:
+    if args.export or args.blade_audio_only or args.hilts_only:
         from convert_kejim_campaign import export_jedi_blade_sounds, native_run
         scratch = root / ".tmp/jkx/converter-scratch"
         runtime = root / ".install"
         def run(label, commands):
             if not args.q4:
-                parser.error("Converting Jedi saber sounds requires --q4")
+                parser.error("Converting Jedi saber assets requires --q4")
             (scratch / f"{label}-process.log").unlink(missing_ok=True)
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
                        root / ".tmp/jkx/runtime-cache", label, commands, 120)
+        if args.export or args.hilts_only:
+            game = scratch / "jkx"
+            manifest = Path("models/jk2/jedi_hilts.files")
+            installed = runtime / "jkx"
+            if not (game / manifest).exists() and (installed / manifest).is_file():
+                game = installed
+            if not (game / manifest).exists():
+                if not args.retail:
+                    parser.error("Exporting missing hilts requires --retail")
+                run("jedi-hilts", ["+jkxQ3Convert", "jk2-jedi-hilts", str(args.retail.resolve(strict=True))])
+            files = set((game / manifest).read_text(encoding="utf-8").splitlines())
+            required = {f"models/jk2/saber_hilt_{actor}.md5mesh" for actor in ("desann", "luke", "reborn")}
+            if not required.union({"def/jedi_hilts.def"}) <= files:
+                raise ValueError("Incomplete Jedi hilt bundle")
+            files.add(manifest.as_posix())
+            if game == installed:
+                for path in files:
+                    target = (installed / path).resolve()
+                    if not target.is_relative_to(installed) or not target.is_file():
+                        raise ValueError(f"Invalid installed Jedi hilt dependency: {path}")
+            else:
+                stage(installed, scratch / "jedi-hilts-stage.json", [(str(game / path), path) for path in sorted(files)])
+            if args.hilts_only:
+                raise SystemExit(0)
         samples = export_jedi_blade_sounds(run, scratch / "jkx", args.retail)
         stage(runtime / "jkx", scratch / "jedi-blade-sounds-stage.json",
               [(str(scratch / "jkx" / sample), sample.as_posix()) for sample in samples])

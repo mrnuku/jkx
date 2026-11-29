@@ -76,6 +76,7 @@ PHASES = {
         ("jk2-saber-directions", "def/saber_directions.def"),
         ("jk2-saber-styles", "def/saber_styles.def"),
         ("jk2-player-saber", "def/player_saber.def"),
+        ("jk2-jedi-hilts", "models/jk2/jedi_hilts.files"),
         ("jk2-saber-contacts", "sound/saber_contacts.sndshd"),
         ("jk2-player-repeater", "def/player_repeater.def"),
         ("jk2-player-flechette", "def/player_flechette.def"),
@@ -134,6 +135,7 @@ NO_RETAIL_ARGUMENT = {"jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
     "jk2-default-imperial": "models/jk2/imperial_pistol_world.md5mesh",
     "jk2-player-saber": "models/jk2/saber_hilt.md5mesh",
+    "jk2-jedi-hilts": "def/jedi_hilts.def",
     "jk2-player-tripmine": "models/jk2/tripmine_deployed.lwo",
     "jk2-player-detpack": "models/jk2/detpack_deployed.lwo",
     "jk2-arsenal-pickups": "models/jk2/arsenal_rockets.lwo",

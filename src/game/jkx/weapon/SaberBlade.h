@@ -350,6 +350,10 @@ inline bool HasActiveSaber( const idEntity &actor ) {
 	return actor.spawnArgs.GetBool( "saber_active" ) && HasEquippedSaber( actor );
 }
 
+inline const idDict *SaberHiltDefinition( const idAnimatedEntity &hilt ) {
+	return gameLocal.FindEntityDefDict( hilt.spawnArgs.GetString( "throw_hilt_def", "weapon_saber" ), false );
+}
+
 inline bool SaberHiltSocket( idAnimatedEntity &hilt, const idDict &definition, idVec3 &offset, idMat3 &socket ) {
 	const jointHandle_t joint = hilt.GetAnimator( )->GetJointHandle( definition.GetString( "saber_flash_joint" ) );
 	idVec3				local;
@@ -369,7 +373,7 @@ inline bool InitDisarmAngles( idActor &owner, idAnimatedEntity &hilt ) {
 	if ( owner.spawnArgs.FindKey( "saberLastFlightAngles" ) ) {
 		return true;
 	}
-	const idDict *definition = gameLocal.FindEntityDefDict( "weapon_saber", false );
+	const idDict *definition = SaberHiltDefinition( hilt );
 	idVec3		  offset;
 	idMat3		  socket;
 	if ( definition == NULL || !SaberHiltSocket( hilt, *definition, offset, socket ) ) {

@@ -99,7 +99,7 @@ void jkxLooseSaber::PositionModel( const idVec3 &position ) {
 	renderEntity_t model;
 	idVec3		   base;
 	idMat3		   axis;
-	const idDict  *definition = gameLocal.FindEntityDefDict( "weapon_saber", false );
+	const idDict  *definition = jkx::SaberHiltDefinition( *this );
 	if ( definition &&
 		 jkx::SaberFlightModel( *this, *definition, position, jkx::LooseHiltAngles( spawnArgs ), model, base, axis ) ) {
 		SetAxis( model.axis );

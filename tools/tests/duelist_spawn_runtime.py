@@ -509,7 +509,7 @@ def main():
     label = "duelist-spawn"
     commands = []
     for skill in range(3):
-        commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
+        commands.extend([f"g_skill {skill}", "ai_debugActions *", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
     if args.npc_pull_player:
@@ -3205,6 +3205,12 @@ void killShadow() {
     for name in ("test_luke", "test_override", "test_desann", "test_reborn"):
         if len(re.findall(rf"^RANGED_FLOOR actor={name} ", log, re.M)) != 3:
             raise RuntimeError(f"Missing confirmed floor placement for {name} on one or more difficulties")
+    for actor, hilt in (("tavion", "reborn"), ("test_override", "reborn"), ("test_reborn", "reborn"),
+                        ("test_luke", "luke"), ("test_desann", "desann")):
+        stem = f"saber_hilt_{hilt}"
+        receipt = f"JEDI_HILT actor={actor} definition={stem} mesh=models/jk2/{stem}.md5mesh"
+        if log.splitlines().count(receipt) != 3:
+            raise RuntimeError(f"Wrong saber model for {actor} on one or more difficulties")
     rows = [tuple(map(int, row)) for row in re.findall(r"(?m)^DUELIST_HEALTH (\d+) (\d+) (\d+) (\d+) (\d+)", log)]
     expected = [(300, 200, 71, 500, 40), (375, 250, 71, 625, 40), (450, 300, 71, 750, 40)]
     if rows != expected:

@@ -19709,6 +19709,59 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	common->Warning( "jkxQ3Convert: %s export failed", actor );
 }
 
+// WP_SetSaberModel selects three NPC models in addition to the player's hilt.
+static void ExportJK2JediHilts( const char *base ) {
+	const char *descriptor = "def/jedi_hilts.def";
+	const char *manifest   = "models/jk2/jedi_hilts.files";
+	if ( !RefreshFileSlotAvailable( descriptor ) || !RefreshFileSlotAvailable( manifest ) ) {
+		common->Warning( "jkxQ3Convert: Jedi hilt bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const variants[] = { "luke", "desann", "reborn" };
+	idList<idStr>	  owned;
+	idStr			  declarations;
+	bool			  success = true;
+	for ( const char *variant : variants ) {
+		const idStr		source = va( "models/weapons2/saber_%s/saber_w.glm", variant );
+		const idStr		stem   = va( "saber_hilt_%s", variant );
+		const idStr		mesh   = va( "models/jk2/%s.md5mesh", stem.c_str( ) );
+		idStr			joint;
+		ravenRigidTag_t flash;
+		if ( !ReadJK2SaberTag( assets, source.c_str( ), "*flash", joint, flash, true ) ) {
+			success = false;
+			break;
+		}
+		ExportSkeletal( base, source.c_str( ), "*default", stem.c_str( ), NULL, NULL, "-", 0.0f, false, &owned );
+		if ( owned.FindIndex( mesh ) < 0 ) {
+			success = false;
+			break;
+		}
+		declarations += va( "model %s_model\n{\nmesh %s\n}\nentityDef %s\n{\n\"model_world\" \"%s_model\"\n",
+							stem.c_str( ), mesh.c_str( ), stem.c_str( ), stem.c_str( ) );
+		AppendJK2SaberTag( declarations, "saber_flash", joint, flash );
+		declarations += "}\n";
+	}
+	if ( success && PublishGeneratedFile( descriptor, declarations.c_str( ), declarations.Length( ) ) ) {
+		owned.Append( descriptor );
+		idStr files;
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			files += owned[ i ] + "\n";
+		}
+		if ( PublishGeneratedFile( manifest, files.c_str( ), files.Length( ) ) ) {
+			common->Printf( "jkxQ3Convert: exported retail Jedi hilts\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ].c_str( ) );
+	}
+	common->Warning( "jkxQ3Convert: Jedi hilt export failed" );
+}
+
 static void ExportJK2PlayerSaber( const char *base ) {
 	const idStr output		 = "def/player_saber.def";
 	const idStr soundsPath	 = "sound/player_saber.sndshd";
@@ -21757,6 +21810,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2SaberContacts( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "jk2-jedi-hilts" ) ) {
+		ExportJK2JediHilts( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-saber" ) == 0 ) {
 		ExportJK2PlayerSaber( args.Argv( 2 ) );
 		return;
@@ -22350,6 +22407,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-kyle-presentation <retail base directory> [--mesh-only]\n" );
+		common->Printf( "jkxQ3Convert jk2-jedi-hilts <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-saber <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-<duelist> <retail base directory> [--definition-only|--mesh-only]\n"
 						"  duelists: luke, tavion, desann, reborn, rebornacrobat, rebornforceuser, rebornfencer, "
