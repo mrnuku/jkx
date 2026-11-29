@@ -160,6 +160,46 @@ inline void SetLooseHiltSpin( idDict &state, const idAngles &angles, float yawSp
 	state.SetInt( "throw_spin_time", gameLocal.time );
 }
 
+// CG_SaberHumSoundForEnt selects the hum from the wielder's class and team.
+inline const char *SaberHumSample( const idActor &owner ) {
+	const char *type = owner.spawnArgs.GetString( "npc_class", owner.GetEntityDefName( ) );
+	if ( !idStr::Icmp( type, "desann" ) ) {
+		return "sound/jk2/saberhum2.wav";
+	}
+	if ( !idStr::Icmp( type, "luke" ) ) {
+		return "sound/jk2/saberhum5.wav";
+	}
+	if ( owner.IsType( idPlayer::Type ) || !idStr::Icmp( type, "kyle" ) ) {
+		return "sound/jk2/saberhum4.wav";
+	}
+	return owner.team == TEAM_STROGG ? "sound/jk2/saberhum3.wav" : "saber_hum";
+}
+
+inline void UpdateHeldSaberHum( const idActor &owner, idEntity *model, bool active ) {
+	if ( model == NULL || model->spawnArgs.GetBool( "heldSaberHum" ) == active ) {
+		return;
+	}
+	if ( active ) {
+		const char *sample	 = SaberHumSample( owner );
+		int			duration = 0;
+		if ( !model->StartSoundShader( declManager->FindSound( sample ), SND_CHANNEL_BODY3, SSF_LOOPING, false,
+									   &duration ) ) {
+			return;
+		}
+		model->spawnArgs.SetBool( "heldSaberHum", true );
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_HELD_HUM t=%d actor=%s sample=%s duration=%d\n", gameLocal.time, owner.GetName( ),
+							  sample, duration );
+		}
+	} else {
+		model->StopSound( SND_CHANNEL_BODY3, false );
+		model->spawnArgs.Delete( "heldSaberHum" );
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_HELD_HUM t=%d actor=%s stopped=1\n", gameLocal.time, owner.GetName( ) );
+		}
+	}
+}
+
 // The hilt's render model has no sound emitter of its own.
 inline void PlayHiltSound( const idActor &owner, const idVec3 &position, const char *sample ) {
 	idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );

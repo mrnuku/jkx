@@ -457,6 +457,7 @@ void jkxWeaponSaber::Think( ) {
 		PresentBlade( );
 	}
 	if ( owner != NULL && gameLocal.isNewFrame ) {
+		jkx::UpdateHeldSaberHum( *owner, viewModel, flight == FLIGHT_HELD && bladeExtending && owner->health > 0 );
 		altHeld = ( owner->usercmd.buttons & BUTTON_ZOOM ) != 0;
 	}
 }
@@ -1124,10 +1125,8 @@ void jkxWeaponSaber::SetBladeTravel( bool extend, bool playPose, const idVec3 *s
 		} else {
 			StartSound( "snd_on", SND_CHANNEL_WEAPON, 0, false, NULL );
 		}
-		StartSound( "snd_hum", SND_CHANNEL_BODY3, 0, false, NULL );
 		bladeAudible = true;
 	} else {
-		StopSound( SND_CHANNEL_BODY3, false );
 		if ( soundOrigin != NULL ) {
 			jkx::PlayHiltSound( *owner, *soundOrigin, spawnArgs.GetString( "snd_off" ) );
 		} else {
@@ -1138,15 +1137,15 @@ void jkxWeaponSaber::SetBladeTravel( bool extend, bool playPose, const idVec3 *s
 }
 
 void jkxWeaponSaber::ClearBlade( bool playOff ) {
+	if ( owner != NULL ) {
+		jkx::UpdateHeldSaberHum( *owner, viewModel, false );
+	}
 	saberMoves.ClearBladeHistory( );
 	bladeExtending = false;
 	travelLength   = 0.0f;
 	presentation.Clear( );
-	if ( bladeAudible ) {
-		StopSound( SND_CHANNEL_BODY3, false );
-		if ( playOff ) {
-			StartSound( "snd_off", SND_CHANNEL_WEAPON, 0, false, NULL );
-		}
+	if ( bladeAudible && playOff ) {
+		StartSound( "snd_off", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 	bladeAudible = false;
 	if ( ignitionPose != 0 && owner != NULL ) {

@@ -10,6 +10,8 @@ does not restore the withdrawn release. See
 
 ## JKX saber combat
 
+Kyle, Luke, Desann and enemy Jedi now use their Outcast saber hums. Throwing the saber silences the hum at the hand until the catch.
+
 Player and allied saber attacks now use Outcast's wider blade trace when striking or meeting a guard.
 
 An immersed player saber now ignores attack and throw input. Attempting a throw underwater preserves Force energy. An enemy saber cut can also knock the saber from a player with low saber defense when it breaks their guard. With manual blocking selected, a hit on the resting blade now knocks it aside even when the block button is released.
