@@ -942,17 +942,22 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	// Redirect direct bolts before impact, retaining explicit exclusions on the projectile.
 	const bool playerSaberGuard = ent->IsType( idPlayer::Type );
 	if ( !gameLocal.isClient && canDamage && IsType( jkxBoltProjectile::Type ) &&
-		 spawnArgs.GetBool( "shield_reflectable", playerSaberGuard ? "0" : "1" ) &&
 		 spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' && spawnArgs.GetInt( "saber_reflections" ) < 16 ) {
 		const float	 speedSquared = velocity.LengthSqr( );
 		idVec3		 outgoing;
 		idClipModel *clipModel = physicsObj.GetClipModel( );
 		const bool	 validFlight = clipModel != NULL && speedSquared > 0.0f && speedSquared < idMath::INFINITY;
 		idAI::saberBoltContact_t saberContact = idAI::saberBoltContact_t::MISS;
-		if ( validFlight && ent->IsType( idAI::Type ) ) {
-			saberContact = static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing );
-		} else if ( validFlight && playerSaberGuard ) {
-			saberContact = jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing );
+		const jk2::weapon_t		 weapon		  = jk2::SaberMissileWeapon( spawnArgs );
+		const bool				 blockable =
+			weapon != jk2::weapon_t::WP_NONE || spawnArgs.GetBool( "shield_reflectable", playerSaberGuard ? "0" : "1" );
+		const bool canReflect = jk2::CanReflectMissile( weapon, g_skill.GetInteger( ) );
+		if ( validFlight && blockable && ent->IsType( idAI::Type ) ) {
+			saberContact =
+				static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing, canReflect );
+		} else if ( validFlight && blockable && playerSaberGuard ) {
+			saberContact =
+				jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing, canReflect );
 		}
 		if ( saberContact == idAI::saberBoltContact_t::IMPACT ) {
 			if ( playerSaberGuard ) {

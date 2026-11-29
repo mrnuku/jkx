@@ -253,6 +253,15 @@ static bool CheckThrowRelease( ) {
 }
 
 static bool CheckReflectionAim( ) {
+	for ( int skill = 0; skill <= 3; ++skill ) {
+		if ( jk2::CanReflectMissile( jk2::weapon_t::WP_DEMP2, skill ) != ( skill == 0 ) ||
+			 jk2::CanReflectMissile( jk2::weapon_t::WP_FLECHETTE, skill ) != ( skill == 0 ) ||
+			 jk2::CanReflectMissile( jk2::weapon_t::WP_BOWCASTER, skill ) != ( skill < 2 ) ||
+			 jk2::CanReflectMissile( jk2::weapon_t::WP_REPEATER, skill ) != ( skill < 2 ) ||
+			 !jk2::CanReflectMissile( jk2::weapon_t::WP_BLASTER, skill ) ) {
+			return false;
+		}
+	}
 	IdleDraws rankOne = { { 0, 1 }, { 2, 2 }, 0, true };
 	IdleDraws high	  = { { 1, 0, 1 }, { 4, 4, 2 }, 0, true };
 	IdleDraws miss	  = { { 0, 0 }, { 4, 2 }, 0, true };

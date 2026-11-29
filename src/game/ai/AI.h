@@ -446,7 +446,7 @@ public:
 		REFLECT
 	};
 
-	virtual saberBoltContact_t TrySaberBoltParry( idEntity *, const trace_t &, const idVec3 &, idVec3 & ) {
+	virtual saberBoltContact_t TrySaberBoltParry( idEntity *, const trace_t &, const idVec3 &, idVec3 &, bool ) {
 		return saberBoltContact_t::MISS;
 	}
 

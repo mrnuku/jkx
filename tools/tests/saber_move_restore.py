@@ -45,10 +45,19 @@ def wait_for_recoil(cfg, log):
         replacement.unlink(missing_ok=True)
 
 
+MISSILE_CASES = {
+    (1, "demp2_projectile"): False, (1, "flechette_pellet"): False,
+    (2, "bowcaster_projectile"): False, (2, "repeater_primary_projectile"): False,
+    (0, "demp2_projectile"): True, (0, "flechette_pellet"): True,
+    (1, "bowcaster_projectile"): True, (1, "repeater_primary_projectile"): True,
+}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--player-only", action="store_true", help="check all player cuts and reload without the NPC recoil encounter")
+    parser.add_argument("--missiles-only", action="store_true", help="run only the held missile difficulty matrix")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -59,6 +68,7 @@ def main():
     cfg = profile / "jkx/configs" / (label + ".cfg")
     commands = ["devmap jk2/pit", "waitMsec 1200", "notarget", "pm_thirdPerson 1",
                 "saberStyle 2", "waitMsec 500"]
+    startup_end = len(commands)
     inputs = ("forward 127 right 127", "right 127", "back 127 right 127", "back 127 left 127",
               "left 127", "forward 127 left 127", "forward 127")
     for i, movement in enumerate(inputs):
@@ -87,6 +97,14 @@ def main():
         commands.extend([f"echo RANK_ONE_BLOCK_{shot}", "testMission call fireTestBolt",
                          "waitMsec 900", "listSpawnArgs player1", "testMission player1",
                          "echo RANK_ONE_DONE"])
+    missile_start = len(commands)
+    commands.append("testMission call rememberSkill")
+    for skill, bolt in MISSILE_CASES:
+        commands.extend([f"set g_skill {skill}", f"set test_missile {bolt}",
+                         f"echo GUARD_SKILL_{skill}_{bolt}", "testMission call fireSelectedBolt",
+                         "wait 60", "testMission player1", "echo GUARD_SKILL_DONE"])
+    commands.append("testMission call restoreSkill")
+    missile_end = len(commands)
     if not args.player_only:
         commands.extend(["loadGame before_block_fixture", "wait 2"])
     player_end = len(commands)
@@ -103,7 +121,12 @@ def main():
                      'spawn tavion name tavion saber_style 2 map_health 2000 origin "860 -1092 -8" angle 180',
                      'spawn luke name luke saber_style 2 map_health 2000 origin "751 -1092 -10" angle 0',
                      "waitMsec 30000", "echo CUT_COVERAGE_DONE"])
-    cfg.write_text("\n".join(commands[:player_end] if args.player_only else commands)+"\n", encoding="ascii")
+    if args.missiles_only:
+        commands = commands[:startup_end] + ["testMission call positionForBolt", "testMission call rankOneDefense",
+                                   "set g_saberAutoBlocking 1", "wait 32"] + commands[missile_start:missile_end]
+    elif args.player_only:
+        commands = commands[:player_end]
+    cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     (profile / f"jkx/logs/{label}.log").unlink(missing_ok=True)
     script = profile / "jkx/maps/jk2/pit.script"
@@ -116,20 +139,25 @@ void positionForBolt() {
     $player1.setOrigin('800 -1220 -31.75');
     $player1.setViewAngles('0 90 0');
 }
-void fireTestBolt() {
+string savedSkill;
+void rememberSkill() { savedSkill = sys.getcvar("g_skill"); }
+void restoreSkill() { sys.setcvar("g_skill", savedSkill); }
+void launchBolt(string projectile) {
     sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
-    sys.setSpawnArg("def_projectile", "e11_bolt_projectile");
+    sys.setSpawnArg("def_projectile", projectile);
     entity emitter = sys.spawn("info_player_start");
     emitter.setOrigin($player1.getOrigin() + '0 64 42');
     emitter.setAngles('0 270 0');
     emitter.activate($player1);
 }
+void fireTestBolt() { launchBolt("e11_bolt_projectile"); }
+void fireSelectedBolt() { launchBolt(sys.getcvar("test_missile")); }
 void rankOneDefense() {
     $player1.setKey("saber_defense", "1");
 }
 ''')
     try:
-        with nullcontext() if args.player_only else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
+        with nullcontext() if args.player_only or args.missiles_only else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
             native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -137,7 +165,10 @@ void rankOneDefense() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
-    verify(text, args.player_only)
+    if args.missiles_only:
+        verify_missiles(text)
+    else:
+        verify(text, args.player_only)
 
 
 def verify_guard(replay):
@@ -175,6 +206,18 @@ def verify_guard(replay):
         outcomes.extend(roll)
     assert set(outcomes) == {"0", "1"}, outcomes
     print("Rank-one guarded E-11 impacts: " + ", ".join(outcomes))
+    verify_missiles(replay)
+
+
+def verify_missiles(replay):
+    for (skill, bolt), eligible in MISSILE_CASES.items():
+        section = replay.split(f"\nGUARD_SKILL_{skill}_{bolt} ", 1)[1].split("\nGUARD_SKILL_DONE", 1)[0]
+        roll = re.findall(r"^PLAYER_BOLT_GUARD .* eligible=([01]) defense=1 reflected=([01])$", section, re.M)
+        assert len(roll) == 1 and int(roll[0][0]) == eligible, (skill, bolt, roll)
+        assert eligible or roll[0][1] == "0", (skill, bolt, roll)
+        assert "testMission: name=player1 health=100 " in section, (skill, bolt)
+    print("Verified eight difficulty and projectile combinations against held guard.")
+
 
 
 def verify(text, player_only=False):
