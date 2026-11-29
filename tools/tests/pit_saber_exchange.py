@@ -1904,12 +1904,19 @@ def check_held_disarm(trace, cause):
     if pain and not finished and int(released[1]) <= int(pain[1]) < int(recoil[2]):
         hold = re.search(rf"^JEDI_PAIN_POSE t={pain[1]} actor=reborn selected={pain[2]} until=(\d+)$", flight, re.M)
         pull = re.search(r"^DUEL_HILT_PULL t=(\d+) actor=reborn ", flight, re.M)
-        if not hold or not recovered or not int(pain[1]) < int(hold[1]) <= int(recovered[2]):
+        if not hold or not recovered or int(hold[1]) <= int(pain[1]) or int(recovered[2]) < int(pain[1]):
             raise RuntimeError("Missing pain recovery after an interrupted disarm")
+        if int(recovered[2]) < int(hold[1]):
+            # WP_SaberDrop marks the hilt returning immediately. WP_SaberThrow
+            # checks hand proximity and clearance before processing pull input.
+            catch = re.search(rf"^DUEL_CATCH_CHECK t={recovered[2]} actor=reborn distance=([\d.]+) "
+                              r"startSolid=0 fraction=1\.0000 broken=0$", flight[:recovered.start()], re.M)
+            if recovered[1] != "SABER_CATCH" or not catch or float(catch[1]) > 16:
+                raise RuntimeError("Early recovery lacked an unobstructed catch at the hand")
         if pull and not int(hold[1]) <= int(pull[1]) <= int(recovered[2]):
             raise RuntimeError("Disarmed Reborn pulled the hilt during pain")
         print(f"Reborn recoil due {recoil[2]} interrupted by {pain[2]} at {pain[1]}; "
-              f"pain ended at {hold[1]} and hilt recovered at {recovered[2]} ms")
+              f"pain deadline {hold[1]}, hilt recovered via {recovered[1]} at {recovered[2]} ms")
         return
     if not recovered or not finished or not int(recoil[2]) <= int(finished[1]) <= int(recovered[2]):
         raise RuntimeError("Reborn did not finish the recoil and recover the hilt in order")
