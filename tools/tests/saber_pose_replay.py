@@ -68,7 +68,27 @@ def normalize(v):
     return tuple(x / math.hypot(*v) for x in v)
 
 
-def radius_interval(mesh, joints, start, end, radius):
+def skin_joint_local(vertices, weights, joints):
+    transformed = []
+    for joint, weight, xyz in weights:
+        matrix = joints[joint]
+        w = f32(weight)
+        base = tuple(f32(f32(x) * w) for x in xyz) + (w,)
+        coords = []
+        for i in (0, 4, 8):
+            a, b, c, d = (f32(x * y) for x, y in zip(matrix[i:i+4], base))
+            coords.append(f32(f32(f32(a + b) + c) + d))
+        transformed.append(coords)
+    positions = []
+    for offset, size in vertices:
+        position = transformed[offset]
+        for term in transformed[offset+1:offset+size]:
+            position = tuple(f32(a + b) for a, b in zip(position, term))
+        positions.append(position)
+    return positions
+
+
+def radius_interval(mesh, joints, start, end, radius, posed_surfaces=None):
     # G2_RadiusTracePolys rejects a triangle when all three vertices lie outside one slab.
     count, surfaces = mesh
     assert len(joints) == count and radius > 0
@@ -84,27 +104,11 @@ def radius_interval(mesh, joints, start, end, radius):
     axis = normalize(side)
     other = normalize(cross(ray, side))
     distances = []
-    for vertices, weights, triangles in surfaces:
-        transformed = []
-        for joint, weight, xyz in weights:
-            matrix = joints[joint]
-            # MD5 loads preweighted joint-local positions and transforms each
-            # four-vector before adding the other influences on the vertex.
-            w = f32(weight)
-            base = tuple(f32(f32(x) * w) for x in xyz) + (w,)
-            coords = []
-            for i in (0, 4, 8):
-                a, b, c, d = (f32(x * y) for x, y in zip(matrix[i:i+4], base))
-                coords.append(f32(f32(f32(a + b) + c) + d))
-            transformed.append(coords)
+    for index, (vertices, weights, triangles) in enumerate(surfaces):
+        positions = (posed_surfaces[index] if posed_surfaces is not None else
+                     skin_joint_local(vertices, weights, joints))
         codes = []
-        positions = []
-        for offset, size in vertices:
-            terms = transformed[offset:offset+size]
-            position = terms[0]
-            for term in terms[1:]:
-                position = tuple(f32(a + b) for a, b in zip(position, term))
-            positions.append(position)
+        for position in positions:
             delta = tuple(f32(a - b) for a, b in zip(position, start))
             a, b, c = dot(delta, axis), dot(delta, other), dot(delta, ray)
             codes.append((a <= -radius) | ((a >= radius) << 1) | ((b <= -radius) << 2) |
