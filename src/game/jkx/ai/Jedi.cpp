@@ -9,6 +9,7 @@
 #include "../weapon/SaberOffense.h"
 #include "../weapon/SaberSweep.h"
 #include "../weapon/WeaponSaber.h"
+#include "../weapon/JK2CombatPolicy.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
 #include "PortableSentry.h"
@@ -3284,7 +3285,7 @@ idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const t
 		return saberBoltContact_t::MISS;
 	}
 	const int rank = spawnArgs.GetInt( "saber_defense" );
-	if ( !jk2::JediReflectBolt( JediRandomInt, rank ) ) {
+	if ( !jk2::ReflectSaberBolt( JediRandomInt, rank ) ) {
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JEDI_BOLT_NO_REFLECTION t=%d actor=%s rank=%d\n", gameLocal.time, GetName( ), rank );
 		}

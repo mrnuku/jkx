@@ -951,14 +951,17 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		idAI::saberBoltContact_t saberContact = idAI::saberBoltContact_t::MISS;
 		if ( validFlight && ent->IsType( idAI::Type ) ) {
 			saberContact = static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing );
+		} else if ( validFlight && playerSaberGuard ) {
+			saberContact = jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing );
 		}
 		if ( saberContact == idAI::saberBoltContact_t::IMPACT ) {
+			if ( playerSaberGuard ) {
+				ent->spawnArgs.SetInt( "saberBlocksCnt", ent->spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
+			}
 			Fizzle( );
 			return true;
 		}
-		if ( saberContact == idAI::saberBoltContact_t::REFLECT ||
-			 ( validFlight && playerSaberGuard &&
-			   jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing ) ) ) {
+		if ( saberContact == idAI::saberBoltContact_t::REFLECT ) {
 			RedirectSaberBolt( *static_cast<idActor *>( ent ), collision.endpos + outgoing * CM_CLIP_EPSILON, outgoing,
 							   idMath::Sqrt( speedSquared ) );
 			if ( cvarSystem->GetCVarBool( "developer" ) ) {

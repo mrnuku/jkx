@@ -14,7 +14,8 @@ public:
 	static void FilterSaberInput( idPlayer &player );
 	static bool UsingForceInFlight( const idPlayer &player );
 	bool GuardBolt( ) override;
-	static bool DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming, idVec3 &outgoing );
+	static idAI::saberBoltContact_t DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming,
+												 idVec3 &outgoing );
 
 	jkxSaberMoveController &HeldMoves( ) {
 		return saberMoves;
