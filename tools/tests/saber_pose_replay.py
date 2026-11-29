@@ -3,6 +3,39 @@
 import math
 import re
 from collections import Counter
+from ctypes import c_float
+
+
+def f32(value):
+    return c_float(value).value
+
+
+def retail_plane_distance(a, b, c, start, end):
+    """G2_RadiusTracePolys on already posed vertices, with float intermediates."""
+    def sub(x, y):
+        return tuple(f32(i - j) for i, j in zip(x, y))
+
+    def det(i, j, k, m):
+        return f32(f32(i * j) - f32(k * m))
+
+    def product(x, y):
+        return f32(f32(f32(x[0] * y[0]) + f32(x[1] * y[1])) + f32(x[2] * y[2]))
+
+    def length(x):
+        return f32(math.sqrt(product(x, x)))
+
+    ab, ac, ray = sub(b, a), sub(c, a), sub(end, start)
+    normal = tuple(det(ab[i], ac[j], ab[j], ac[i]) for i, j in ((1, 2), (2, 0), (0, 1)))
+    divisor = product(normal, ray)
+    if abs(divisor) < 1e-8:
+        fraction = f32(length(sub(a, start)) / length(ray))
+    else:
+        plane = product((a[0], b[0], c[0]), (det(b[1], c[2], c[1], b[2]),
+                                              det(c[1], a[2], a[1], c[2]),
+                                              det(a[1], b[2], b[1], a[2])))
+        fraction = f32(f32(plane - product(normal, start)) / divisor)
+    point = tuple(f32(s + f32(fraction * d)) for s, d in zip(start, ray))
+    return length(sub(point, start))
 
 
 def load_mesh(path):
@@ -13,6 +46,9 @@ def load_mesh(path):
         vertices = [(int(i), int(n)) for i, n in re.findall(r"^vert \d+ \( [^)]* \) (\d+) (\d+)$", block, re.M)]
         weights = [(int(j), float(w), tuple(map(float, xyz.split()))) for j, w, xyz in
                    re.findall(r"^weight \d+ (\d+) (\S+) \( (.*?) \)$", block, re.M)]
+        # idMD5Mesh keeps equal-weight influences in their original order.
+        for first, count in vertices:
+            weights[first:first+count] = sorted(weights[first:first+count], key=lambda v: f32(v[1]), reverse=True)
         triangles = [tuple(map(int, v.split())) for v in re.findall(r"^tri \d+ ([\d ]+)$", block, re.M)]
         assert vertices and triangles and weights, path
         surfaces.append((vertices, weights, triangles))
@@ -36,7 +72,9 @@ def radius_interval(mesh, joints, start, end, radius):
     # G2_RadiusTracePolys rejects a triangle when all three vertices lie outside one slab.
     count, surfaces = mesh
     assert len(joints) == count and radius > 0
-    ray = tuple(y-x for x, y in zip(start, end))
+    start, end = (tuple(map(f32, v)) for v in (start, end))
+    joints = [tuple(map(f32, m)) for m in joints]
+    ray = tuple(f32(y-x) for x, y in zip(start, end))
     length2 = dot(ray, ray)
     if not length2:
         return None
@@ -50,24 +88,31 @@ def radius_interval(mesh, joints, start, end, radius):
         transformed = []
         for joint, weight, xyz in weights:
             matrix = joints[joint]
-            transformed.append(tuple(weight * (dot(matrix[i:i+3], xyz) + matrix[i+3]) for i in (0, 4, 8)))
+            # MD5 loads preweighted joint-local positions and transforms each
+            # four-vector before adding the other influences on the vertex.
+            w = f32(weight)
+            base = tuple(f32(f32(x) * w) for x in xyz) + (w,)
+            coords = []
+            for i in (0, 4, 8):
+                a, b, c, d = (f32(x * y) for x, y in zip(matrix[i:i+4], base))
+                coords.append(f32(f32(f32(a + b) + c) + d))
+            transformed.append(coords)
         codes = []
         positions = []
         for offset, size in vertices:
             terms = transformed[offset:offset+size]
-            delta = tuple(sum(w[i] for w in terms) - start[i] for i in range(3))
-            positions.append(delta)
+            position = terms[0]
+            for term in terms[1:]:
+                position = tuple(f32(a + b) for a, b in zip(position, term))
+            positions.append(position)
+            delta = tuple(f32(a - b) for a, b in zip(position, start))
             a, b, c = dot(delta, axis), dot(delta, other), dot(delta, ray)
             codes.append((a <= -radius) | ((a >= radius) << 1) | ((b <= -radius) << 2) |
                          ((b >= radius) << 3) | ((c <= 0) << 4) | ((c >= length2) << 5))
         for a, b, c in triangles:
             if codes[a] & codes[b] & codes[c]:
                 continue
-            v = positions[a]
-            normal = cross(tuple(y-x for x, y in zip(v, positions[b])), tuple(y-x for x, y in zip(v, positions[c])))
-            denominator = dot(normal, ray)
-            distance = math.hypot(*v) if abs(denominator) < 1e-8 else abs(dot(normal, v)/denominator)*math.sqrt(length2)
-            distances.append(distance)
+            distances.append(retail_plane_distance(positions[a], positions[b], positions[c], start, end))
             if len(distances) == 16:
                 break
         if len(distances) == 16:
@@ -80,9 +125,12 @@ def radius_interval(mesh, joints, start, end, radius):
 def compare_actor(trace, models, actor, model):
     meshes = [load_mesh(models / (model + suffix)) for suffix in (".md5mesh", "_saber_trace.md5mesh")]
     log_lines = trace.splitlines()
+    has_triangles = any(line.startswith("SABER_TRACE_TRI ") for line in log_lines)
     lines = iter(enumerate(log_lines))
     totals = Counter()
     intervals = 0
+    triangle_count = 0
+    max_plane_error = 0.0
     depth_errors = {}
     discrepancies = []
     for line_index, line in lines:
@@ -98,11 +146,29 @@ def compare_actor(trace, models, actor, model):
             assert joint[:2] == ["SABER_TRACE_JOINT", str(i)] and len(joint) == 14
             joints.append(list(map(float, joint[2:])))
         start, end = (tuple(map(float, pose[k].split())) for k in (3, 4))
+        previous = line_index - 1
+        distances = []
+        while previous >= 0 and log_lines[previous].startswith("SABER_TRACE_TRI "):
+            triangle = re.fullmatch(r"SABER_TRACE_TRI a=\((.*?)\) b=\((.*?)\) c=\((.*?)\) distance=(\S+)", log_lines[previous])
+            assert triangle, log_lines[previous]
+            points = [tuple(f32(float(x)) for x in xyz.split()) for xyz in (*triangle.groups()[:3], pose[3], pose[4])]
+            distance = retail_plane_distance(*points)
+            distances.append(distance)
+            error = abs(distance - float(triangle[4]))
+            assert error < 0.02, (ray[0], triangle[0], distance)
+            max_plane_error = max(max_plane_error, error)
+            triangle_count += 1
+            previous -= 1
         spans = [radius_interval(mesh, joints, start, end, float(pose[2])) for mesh in meshes]
         hits = [s is not None for s in spans]
         live = re.match(r"SABER_RADIUS_INTERVAL enter=(\S+) exit=(\S+)", log_lines[row+1])
+        if has_triangles:
+            assert bool(distances) == bool(live) and len(distances) <= 16, ray[0]
         if live:
             values = tuple(map(float, live.groups()))
+            if distances:
+                exit_distance = max(distances) if len(distances) > 1 and max(distances) else math.dist(start, end)
+                assert all(abs(a-b) < 0.02 for a, b in zip(values, (min(distances), exit_distance))), ray[0]
             assert spans[1], (ray[0], values)
             depth_errors[line_index] = abs((values[1] - values[0]) - (spans[1][1] - spans[1][0]))
             if any(abs(x-y) >= 0.02 for x, y in zip(values, spans[1])):
@@ -114,6 +180,8 @@ def compare_actor(trace, models, actor, model):
             print(f"{actor} at {ray[1]} ms: native/display/trace {outcome}, ray {start} to {end}")
     assert totals, f"No posed {actor} ray to compare"
     print(f"Compared {intervals} live entry/exit pairs with the authored trace mesh")
+    if triangle_count:
+        print(f"Checked {triangle_count} live triangle distances against retail plane arithmetic; maximum error {max_plane_error:.8f}")
     for outcome, total in sorted(totals.items()):
         print(f"Native / Ghoul2 display / Ghoul2 trace mesh candidate {outcome}: {total} rays")
     # If every live ray missed, there are no intervals. The replay must still

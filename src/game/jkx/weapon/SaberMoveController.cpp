@@ -771,7 +771,7 @@ struct saberTracePose_t {
 	}
 
 	int Trace( const renderEntity_t &visual, const idVec3 &start, const idVec3 &end, float radius,
-			   saberBodyInterval_t &out ) const {
+			   saberBodyInterval_t &out, bool logTriangles = false ) const {
 		const idMat3	 inverse = visual.axis.Transpose( );
 		saberRadiusRay_t ray;
 		if ( !ray.Set( ( start - visual.origin ) * inverse, ( end - visual.origin ) * inverse, radius ) ) {
@@ -801,6 +801,10 @@ struct saberTracePose_t {
 				}
 				idVec3		normal;
 				const float distance = ray.ContactDistance( v0, v1, v2, normal );
+				if ( logTriangles ) {
+					gameLocal.Printf( "SABER_TRACE_TRI a=(%s) b=(%s) c=(%s) distance=%.9f\n", v0.ToString( 9 ),
+									  v1.ToString( 9 ), v2.ToString( 9 ), distance );
+				}
 				if ( hits == 0 || distance < out.enter ) {
 					out = { distance, ray.length, mesh->NearestJoint( surface.id, a, b, c ),
 							name,	  distance,	  normal * visual.axis };
@@ -949,7 +953,9 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t 
 		jkx::saberBodyInterval_t spans[ 32 ];
 		++pass.actorTests;
 		const int n = radius > 0.0f && tracePose.Bind( *static_cast<idActor *>( victim ) )
-						  ? tracePose.Trace( *victim->GetRenderEntity( ), start, wall.endpos, radius, spans[ 0 ] )
+						  ? tracePose.Trace( *victim->GetRenderEntity( ), start, wall.endpos, radius, spans[ 0 ],
+											 d_saberTracePose.GetBool( ) && d_saberBattleLog.GetBool( ) &&
+												 owner->IsType( idPlayer::Type ) && sweep.baseDamage >= 1.0f )
 						  : jkx::TraceSaberBody( *victim, start, wall.endpos, spans, 32, NULL, radius );
 		if ( d_saberBattleLog.GetBool( ) && owner->IsType( idPlayer::Type ) && sweep.baseDamage >= 1.0f &&
 			 victim->GetRenderEntity( ) && victim->GetModelDefHandle( ) >= 0 ) {
@@ -967,10 +973,10 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t 
 				int( pose.bounds.LineIntersection( localStart, localEnd ) ), int( front ), int( back ), n );
 			if ( d_saberTracePose.GetBool( ) && pose.joints ) {
 				gameLocal.Printf( "SABER_TRACE_POSE joints=%d radius=%.6f start=(%s) end=(%s)\n", pose.numJoints,
-								  radius, localStart.ToString( 7 ), localEnd.ToString( 7 ) );
+								  radius, localStart.ToString( 9 ), localEnd.ToString( 9 ) );
 				for ( int joint = 0; joint < pose.numJoints; ++joint ) {
 					gameLocal.Printf( "SABER_TRACE_JOINT %d %s\n", joint,
-									  idStr::FloatArrayToString( pose.joints[ joint ].ToFloatPtr( ), 12, 7 ) );
+									  idStr::FloatArrayToString( pose.joints[ joint ].ToFloatPtr( ), 12, 12 ) );
 				}
 				if ( tracePose.snapshot && n == 1 ) {
 					gameLocal.Printf( "SABER_RADIUS_INTERVAL enter=%.6f exit=%.6f\n", spans[ 0 ].enter,
