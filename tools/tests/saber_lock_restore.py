@@ -332,6 +332,9 @@ def main():
             if args.clockwise_disarm:
                 commands.append("testMission call surviveAfterDisarm")
             commands.append("wait 500" if args.clockwise_disarm else "wait 240")
+    if args.next_enemy:
+        attempt = commands.index("testHitMaterials luke saberLock reborn")
+        commands = commands[:attempt] + ("testMission call faceLockOpponent", "wait 2") + commands[attempt:]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -341,6 +344,15 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
+        if args.next_enemy:
+            stream.write("""
+void faceLockOpponent() {
+    vector origin = $reborn.getOrigin();
+    $luke.setOrigin(origin - '48 0 0');
+    $luke.setAngles('0 0 0');
+    $reborn.setAngles('0 180 0');
+}
+""")
         if args.sweep_only:
             stream.write("void beginBossExchange() { $boss.setEnemy($player1); }\n")
             stream.write("void positionShoveTarget() { $player1.setOrigin('800 -1092 -31.75'); }\n")
@@ -704,8 +716,9 @@ void watchFinisher() {
                     assert "SABER_HAND_DETACH" not in text and "clip=BOTH_RIGHTHANDCHOPPEDOFF" in events[0]
                     print("The hand finisher was lethal with dismemberment disabled and the body stayed intact.")
                     return
-                parts = re.compile(r"^SABER_HAND_DETACH .+$", re.M)
-                launch = re.compile(r"^SABER_LIMB_LAUNCH actor=\w+ part=_hand speed=200\.00 pitch=([-\d.]+) yaw=([-\d.]+)$", re.M)
+                loser = re.escape(re.search(r" loser=(\w+)", events[0])[1])
+                parts = re.compile(rf"^SABER_HAND_DETACH actor={loser} .+$", re.M)
+                launch = re.compile(rf"^SABER_LIMB_LAUNCH actor={loser} part=_hand speed=200\.00 pitch=([-\d.]+) yaw=([-\d.]+)$", re.M)
                 spins = launch.findall(continued)
                 assert len(spins) == 1 and spins == launch.findall(after) == launch.findall(hand_replay), spins
                 assert abs(float(spins[0][0])) <= 300 and abs(float(spins[0][1])) <= 800, spins
