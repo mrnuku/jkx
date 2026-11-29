@@ -458,6 +458,12 @@ void jkxWeaponSaber::Think( ) {
 	}
 	if ( owner != NULL && gameLocal.isNewFrame ) {
 		jkx::UpdateHeldSaberHum( *owner, viewModel, flight == FLIGHT_HELD && bladeExtending && owner->health > 0 );
+		if ( ( flight == FLIGHT_OUTBOUND || flight == FLIGHT_RETURNING ) && !spawnArgs.GetBool( "throw_unlit" ) ) {
+			jkx::UpdateFlightSound( *owner, spawnArgs.GetVector( "throw_position" ), spawnArgs.GetInt( "throw_rank" ),
+									flight == FLIGHT_RETURNING );
+		} else {
+			jkx::StopFlightSound( owner->spawnArgs );
+		}
 		altHeld = ( owner->usercmd.buttons & BUTTON_ZOOM ) != 0;
 	}
 }
@@ -733,6 +739,9 @@ void jkxWeaponSaber::ReturnThrow( ) {
 }
 
 void jkxWeaponSaber::ClearThrow( ) {
+	if ( owner != NULL && flight != FLIGHT_HELD ) {
+		jkx::StopFlightSound( owner->spawnArgs );
+	}
 	if ( flight != FLIGHT_HELD && developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_PLAYER_SABER_CLEAR flight=%d status=%d lower=%d disabled=%d\n", int( flight ),
 						  int( status ), int( wsfl.lowerWeapon ), int( wfl.disabled ) );
