@@ -11594,6 +11594,17 @@ void idPlayer::UpdateAnimState( ) {
 	for ( int index = 0; index < 2; ++index ) {
 		const int  channel		= channels[ index ];
 		const bool torsoChannel = channel == ANIMCHANNEL_TORSO;
+		if ( !torsoChannel ) {
+			const int end = spawnArgs.GetInt( "saberThrowLegEnd" );
+			if ( end ) {
+				// Outcast guides the thrown saber with the torso while the special finishes on the legs.
+				if ( saber && !rolling && !forceFullBody && !resistFullBody && gameLocal.time < end &&
+					 animator.CurrentAnim( channel )->GetEndTime( ) == end ) {
+					continue;
+				}
+				spawnArgs.Delete( "saberThrowLegEnd" );
+			}
+		}
 		if ( gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) &&
 			 ( torsoChannel || spawnArgs.GetInt( "gripRank" ) > 1 ) ) {
 			continue;
