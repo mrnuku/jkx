@@ -3965,8 +3965,9 @@ void jkxJedi::UpdateForcePower( ) {
 	const int now	 = gameLocal.time;
 	const int energy = spawnArgs.GetInt( "force_energy", "100" );
 	if ( CombatPhase( ) != FORCE_CAST ) {
+		const bool guidingSaber = SaberInFlight( ) && !spawnArgs.FindKey( "saberDroppedVelocity" );
 		if ( energy < 100 && now > spawnArgs.GetInt( "npc_force_regen" ) &&
-			 now >= spawnArgs.GetInt( "force_speed_until" ) && !SaberInFlight( ) ) {
+			 now >= spawnArgs.GetInt( "force_speed_until" ) && !guidingSaber ) {
 			spawnArgs.SetInt( "force_energy", energy + 1 );
 			spawnArgs.SetInt( "npc_force_regen", now + 100 );
 		}
