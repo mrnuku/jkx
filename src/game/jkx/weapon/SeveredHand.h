@@ -20,6 +20,7 @@ public:
 		idMat3			   hiltAxis;
 	};
 
+	static bool RecordLocationDamage( idActor &actor, jkx::hitLoc_t location, int damage );
 	static void Capture( idActor &actor, pose_t &pose );
 	static void Detach( idActor &actor, const pose_t &pose );
 	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location, const idVec3 &impact );

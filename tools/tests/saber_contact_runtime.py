@@ -47,6 +47,12 @@ void prepareCutTarget() {
 void qualifyArmContact() {
     $ally_target.setKey("dismemberProbArms", "100");
 }
+void highCutThreshold() {
+    $ally_target.setKey("max_health", "10000");
+}
+void lowCutThreshold() {
+    $ally_target.setKey("max_health", "10");
+}
 void equipCutTargetKey() {
     $ally_target.setKey("def_security_key", "post_goodie_key");
     $ally_target.setKey("dismemberProbArms", "100");
@@ -1029,7 +1035,7 @@ def main() -> None:
     if args.ordinary_cut:
         label = "pit-player-limb-cuts"
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
-                    "saberStyle 2", "notarget", "g_dismemberment 3", "d_saberBattleLog 1", "testMission call rebornCutSetup", "wait 24",
+                    "saberStyle 2", "notarget", "g_dismemberProbabilities 1", "g_dismemberment 3", "d_saberBattleLog 1", "testMission call rebornCutSetup", "wait 24",
                     "testMission call prepareCutTarget", "wait 2", "saveGame saber_cut_stance", "wait 2"]
         for joint in ("thoracic", "rhand", "lradius", "cranium", "pelvis", "rhumerus"):
             for move in ("", "left 50"):
@@ -1043,6 +1049,14 @@ def main() -> None:
             commands += ["loadGame saber_cut_stance", "testMission call qualifyArmContact", f"g_dismemberment {3 * visible}", f"echo CUT_VISIBLE_{visible}",
                          "wait 2", "openq4_testInput 1300 attack aim ally_target joint rhumerus",
                          "wait 105", "echo END_VISIBLE"]
+        for threshold in ("low", "high"):
+            commands += ["loadGame saber_cut_stance", "g_dismemberProbabilities 0", "g_dismemberment 3",
+                         f"testMission call {threshold}CutThreshold", f"echo CUT_THRESHOLD_{threshold}", "wait 2",
+                         "openq4_testInput 1300 attack aim ally_target joint rhumerus", "wait 105", "echo END_THRESHOLD"]
+        commands += ["loadGame saber_cut_stance", "testMission call qualifyArmContact",
+                     "g_dismemberProbabilities 201", "echo CUT_SCALE_HIGH", "wait 2",
+                     "openq4_testInput 1300 attack aim ally_target joint rhumerus", "wait 105", "echo END_SCALE"]
+        commands.append("g_dismemberProbabilities 1")
         commands.append("g_dismemberment 3")
         commands.append("echo SABER_SMOKE_DONE")
     if args.allied_contact:
@@ -1512,6 +1526,15 @@ void prepareTravel() {
         cut_contacts = [re.search(r"^SABER_CUT_CONTACT t=(\d+) victim=ally_target loc=(\d+)$", controls[str(mode)], re.M)
                         for mode in (0, 1)]
         assert all(cut_contacts) and cut_contacts[0].groups() == cut_contacts[1].groups()
+        thresholds = dict(re.findall(r"^CUT_THRESHOLD_(low|high)[^\n]*\n(.*?)^END_THRESHOLD\b", text, re.M | re.S))
+        for threshold in ("low", "high"):
+            assert re.search(first_hit, thresholds[threshold], re.M)
+            assert "SABER_CUT_CONTACT" in thresholds[threshold]
+            assert ("SABER_HAND_DETACH" in thresholds[threshold]) == (threshold == "low")
+        scaled = re.search(r"^CUT_SCALE_HIGH[^\n]*\n(.*?)^END_SCALE\b", text, re.M | re.S)[1]
+        assert re.search(first_hit, scaled, re.M) and "SABER_HAND_DETACH" not in scaled
+        assert "SABER_CUT_CONTACT" not in scaled
+        print("Zero probability scale: low location threshold detached, high threshold retained the limb.")
         print("Visible and hidden first lethal contact:", hits[0][1])
         print("Ordinary cut meshes:", sorted({pair[0] for pair in halves}), "postmortem cuts:", corpse_cuts)
         return

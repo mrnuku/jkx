@@ -12,6 +12,9 @@ END_CLASS
 static idCVar g_dismemberment( "g_dismemberment", "3", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 							   "Outcast dismemberment level (0 disables severed limbs)" );
 
+static idCVar g_dismemberProbabilities( "g_dismemberProbabilities", "1", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
+										"Outcast limb probability scale (zero or below uses location damage)" );
+
 namespace {
 struct cutPart_t {
 	const char *marker;
@@ -81,7 +84,9 @@ bool jkxSeveredHand::CanSever( idActor &actor, jkx::hitLoc_t location, const idV
 	}
 	const int chance =
 		actor.IsType( idPlayer::Type ) ? part->playerChance : actor.spawnArgs.GetInt( part->probability, "100" );
-	if ( idMath::Floor( jk2::RandomFloat( gameLocal.random, 1, 100 ) ) > 2.0f * chance ) {
+	const float scale = g_dismemberProbabilities.GetFloat( );
+	if ( scale > 0.0f && g_dismemberment.GetInteger( ) < 11381138 &&
+		 idMath::Floor( jk2::RandomFloat( gameLocal.random, 1, 100 ) * scale ) > 2.0f * chance ) {
 		return false;
 	}
 	const idDict *markers = gameLocal.FindEntityDefDict( va( "hitMarkers/%s", model->Name( ) ), false );
@@ -111,6 +116,26 @@ bool jkxSeveredHand::CanSever( idActor &actor, jkx::hitLoc_t location, const idV
 	const float	 tolerance = part->level == 3 ? 0.25f : 0.5f;
 	return ( point - origin ).LengthSqr( ) < 256.0f && idMath::Fabs( travel * normal ) < tolerance &&
 		   idMath::Fabs( blade * normal ) < tolerance;
+}
+
+// Ordinary cuts use the damage accumulated at the selected retail location. Forced finishers bypass this gate.
+bool jkxSeveredHand::RecordLocationDamage( idActor &actor, jkx::hitLoc_t location, int damage ) {
+	if ( location == jkx::HL_NONE ) {
+		return false;
+	}
+	const idStr key	  = va( "locationDamage%d", int( location ) );
+	int			total = actor.spawnArgs.GetInt( key );
+	if ( damage > 0 ) {
+		total += damage;
+		actor.spawnArgs.SetInt( key, total );
+	}
+	if ( g_dismemberProbabilities.GetFloat( ) > 0.0f || g_dismemberment.GetInteger( ) >= 11381138 ) {
+		return true;
+	}
+	const int maximum = actor.IsType( idPlayer::Type )
+							? static_cast<idPlayer &>( actor ).inventory.maxHealth
+							: actor.spawnArgs.GetInt( "max_health", actor.spawnArgs.GetString( "health", "100" ) );
+	return total >= maximum * jkx::HitWeight( location ).healthFraction;
 }
 
 void jkxSeveredHand::Capture( idActor &actor, pose_t &frame ) {
