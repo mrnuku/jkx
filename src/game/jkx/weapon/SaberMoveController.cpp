@@ -632,14 +632,21 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 }
 
 void SweepTriangles( const heldBlade_t &blade, idVec3 ( &faces )[ 2 ][ 3 ] ) {
+	// WP_SabersIntersect applies the current blade length to both hilt poses.
+	const idVec3 previousAxis = blade.previousTip - blade.previousBase;
+	const idVec3 currentAxis  = blade.tip - blade.base;
+	const float	 oldLength	  = previousAxis.Length( );
+	const idVec3 previousTip =
+		oldLength > 0.0f ? blade.previousTip + previousAxis * ( ( currentAxis.Length( ) - oldLength ) / oldLength )
+						 : blade.previousBase + currentAxis;
 	idVec3 motion = blade.base - blade.previousBase;
 	motion.Normalize( );
 	const idVec3 offset	   = motion * 16.0f;
-	idVec3		 tipMotion = blade.tip + offset - blade.previousTip;
+	idVec3		 tipMotion = blade.tip + offset - previousTip;
 	tipMotion.Normalize( );
 	for ( int i = 0; i < 2; ++i ) {
 		faces[ i ][ 0 ] = blade.previousBase;
-		faces[ i ][ 1 ] = blade.previousTip;
+		faces[ i ][ 1 ] = previousTip;
 	}
 	faces[ 0 ][ 2 ] = blade.base + offset;
 	faces[ 1 ][ 2 ] = blade.tip + offset + tipMotion * 16.0f;
@@ -2004,6 +2011,29 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 			gameLocal.Printf( "SABER_GUARD_DISTANCE gap=%.2f ordinary=%d realistic=%d crossing=%d\n", gap,
 							  int( ordinary ), int( realistic ),
 							  int( HeldGuardsMeet( moving, defender, gap, 1, true ) ) );
+		}
+
+		// Cross the old hilt plane at 24 units along a blade moving sideways.
+		heldBlade_t	 guard	  = { };
+		const idVec3 crossing = start + forward * 2.0f + across * 24.0f;
+		guard.previousBase = guard.base = crossing - up * 8.0f;
+		guard.previousTip = guard.tip = crossing + up * 8.0f;
+		const float lengths[]		  = { 8.0f, 32.0f };
+		for ( float oldLength : lengths ) {
+			for ( float length : lengths ) {
+				heldBlade_t moving	= { };
+				moving.previousBase = start;
+				moving.previousTip	= start + across * oldLength;
+				moving.base			= start + forward * 16.0f;
+				moving.tip			= moving.base + across * length;
+				idVec3 p;
+				idVec3 q;
+				SaberClosestPoints( moving.base, moving.tip, guard.base, guard.tip, p, q );
+				const float gap = ( p - q ).Length( );
+				gameLocal.Printf( "SABER_GUARD_LENGTH old=%.0f current=%.0f hit=%d reverse=%d\n", oldLength, length,
+								  int( HeldGuardsMeet( moving, guard, gap, 1, true ) ),
+								  int( HeldGuardsMeet( guard, moving, gap, 1, true ) ) );
+			}
 		}
 
 		struct arcProbe_t {

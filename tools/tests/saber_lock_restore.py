@@ -95,6 +95,10 @@ def check_sweeps(trace):
     assert distances == [("6.00", "1", "1", "1"), ("6.01", "1", "0", "1"), ("9.00", "1", "0", "1"),
                          ("10.00", "0", "0", "1"), ("35.00", "0", "0", "1"), ("36.00", "0", "0", "0")], distances
     print("Held blade distances (units, ordinary, realistic, swept realistic):", distances)
+    lengths = re.findall(r"^SABER_GUARD_LENGTH old=(\d+) current=(\d+) hit=(\d) reverse=(\d)$", trace, re.M)
+    assert lengths == [("8", "8", "0", "0"), ("8", "32", "1", "1"), ("32", "8", "0", "0"),
+                       ("32", "32", "1", "1")], lengths
+    print("Held guard crossing at 24 units, tested in both actor orders:", lengths)
     arcs = re.findall(r"^SABER_ARC_PROBE .*? rays=(\d+)$", trace, re.M)
     assert list(map(int, arcs)) == [6, 18, 18, 18, 18, 6, 18, 6], arcs
     print("Quarter-turn samples by move, pose and time scale:", arcs)
