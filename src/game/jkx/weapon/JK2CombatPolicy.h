@@ -8,6 +8,11 @@ template<class Random> inline bool ReflectSaberBolt( Random &random, int defense
 	return ( defense > 1 && random( 4 ) != 0 ) || ( defense > 0 && random( 2 ) != 0 );
 }
 
+// G_ReflectMissile tests defense before drawing for a preferred opponent.
+template<class Random> inline bool AimReflectedBolt( Random &random, int defense ) {
+	return defense > 2 || ( defense == 2 && random( 4 ) == 0 );
+}
+
 // Outcast wp_saber.cpp: ForceGrip and the FP_GRIP branch of WP_ForcePowerRun.
 inline constexpr int GRIP_MIN_ENERGY = 26;
 

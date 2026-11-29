@@ -61,6 +61,7 @@ def main():
     parser.add_argument("--guard-volume", action="store_true", help="probe the lateral edge of the wide held guard")
     parser.add_argument("--moving-guard", action="store_true", help="cross a committed cut with a live bolt")
     parser.add_argument("--jedi-guard", action="store_true", help="cross Luke and Tavion's blades during AI-selected moves")
+    parser.add_argument("--reflect-aim", action="store_true", help="measure off-axis redirects with and without an enemy")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -124,7 +125,21 @@ def main():
                      'spawn tavion name tavion saber_style 2 map_health 2000 origin "860 -1092 -8" angle 180',
                      'spawn luke name luke saber_style 2 map_health 2000 origin "751 -1092 -10" angle 0',
                      "waitMsec 30000", "echo CUT_COVERAGE_DONE"])
-    if args.jedi_guard:
+    if args.reflect_aim:
+        commands = commands[:startup_end] + ["remove tavion", "testMission call positionForBolt",
+                                             "set g_saberAutoBlocking 1", "wait 32"]
+        for case in ("shooter", "enemy"):
+            if case == "enemy":
+                commands.extend(['spawn stormtrooper name aim_target origin "751 -1092 -10"',
+                                 "wait 3", "testMission call holdAimTarget", "wait 30"])
+            commands.extend([f"echo AIM_{case}", f"testMission call aimRank_{case}"])
+            if case == "enemy":
+                commands.append("testMission aim_target")
+            commands.extend(["testMission call diagonalBolt", "wait 60"] * 16)
+            if case == "enemy":
+                commands.extend(["wait 30", "testMission aim_target"])
+            commands.append("echo AIM_END")
+    elif args.jedi_guard:
         commands = commands[:startup_end] + ["testMission call positionForBolt", "remove tavion", "wait 3",
                                              "saveGame jedi_volley_start"]
         for actor in ("luke", "tavion"):
@@ -199,6 +214,10 @@ void crossBlade(entity actor) {
 }
 void cross_luke() { crossBlade($luke); }
 void cross_tavion() { crossBlade($tavion); }
+void diagonalBolt() { aimBolt("e11_bolt_projectile", '96 64 42', '0 213.69 0'); }
+void aimRank_shooter() { $player1.setKey("saber_defense", "1"); }
+void aimRank_enemy() { $player1.setKey("saber_defense", "3"); }
+void holdAimTarget() { $aim_target.setHealth(1000); $aim_target.becomePassive(1); $aim_target.disableMovement(); }
 void lateralBolt() {
     vector offset = '0 64 42';
     offset_x = sys.strToFloat(sys.getcvar("test_lateral"));
@@ -213,7 +232,7 @@ void rankOneDefense() {
 }
 ''')
     try:
-        with nullcontext() if args.player_only or args.missiles_only or args.guard_volume or args.moving_guard or args.jedi_guard else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
+        with nullcontext() if args.player_only or args.missiles_only or args.guard_volume or args.moving_guard or args.jedi_guard or args.reflect_aim else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
             native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -221,7 +240,23 @@ void rankOneDefense() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
-    if args.jedi_guard:
+    if args.reflect_aim:
+        for case in ("shooter", "enemy"):
+            section = text.split(f"\nAIM_{case} ", 1)[1].split("\nAIM_END", 1)[0]
+            rays = re.findall(r"^PLAYER_BOLT_REFLECT .*? aimed=(\d) search=\d enemy=\S+ target=(\S+) dir=(\S+) (\S+) (\S+)$", section, re.M)
+            assert rays, case
+            for aimed, target, x, y, z in rays:
+                assert abs(float(x)**2 + float(y)**2 + float(z)**2 - 1) < 0.001
+                if case == "shooter":
+                    assert aimed == "0" and target.startswith("rvTarget_LaunchProjectile") and float(x) > 0.25, rays
+                else:
+                    assert aimed == "1" and target == "aim_target" and float(x) < -0.1, rays
+            if case == "enemy":
+                health = list(map(int, re.findall(r"testMission: name=aim_target health=(\d+)", section)))
+                assert len(health) == 2 and health[0] > health[1], health
+                print("Enemy health before and after reflected bolts:", health)
+            print(f"{case}: {len(rays)} redirects, first direction {rays[0][2:]}")
+    elif args.jedi_guard:
         verify_jedi_guard(text)
     elif args.moving_guard:
         verified = []

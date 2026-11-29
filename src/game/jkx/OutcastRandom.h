@@ -11,4 +11,9 @@ inline int RandomInteger( idRandom &random, int bound ) {
 	random.SetSeed( nextSeed );
 	return result;
 }
+
+// Raven flrand uses the same 15-bit draw as irand.
+inline float RandomFloat( idRandom &random, float minimum, float maximum ) {
+	return minimum + ( RandomInteger( random, 32768 ) * ( maximum - minimum ) ) / 32768.0f;
+}
 }
