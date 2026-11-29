@@ -2540,6 +2540,9 @@ def main():
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
+    if args.hilt_recovery and not args.reference_only:
+        from stage_pit_duelists import check_pit_navigation
+        check_pit_navigation(root / ".install")
 
     profiles = root / ".tmp/jkx/test-profiles"
     home = profiles / "saber-parity/openjk"
@@ -2941,6 +2944,9 @@ def main():
         if args.require_deflect_voice and i == 2:
             native.extend(['spawn target_setkeyval name quiet_tavion target tavion keyval "no_combat_talk;1" keyval2 "voice_next;0"',
                            "wait 2", "trigger quiet_tavion", "wait 2"])
+        if args.hilt_recovery == "blocked" and i == 4:
+            native.extend(["setviewpos 935 -1260 40 0 110 0", "openq4_testInput 120 aim desann joint thoracic",
+                           "wait 5", 'screenshot "screenshots/desann-settled-hilt.png"'])
         if args.player_grip and i in (2, 5, 7):
             native.extend(["openq4_testInput 250 aim tavion", "waitMsec 250",
                            "openq4_testInput 1800 forcegrip aim tavion", "waitMsec 1250",
@@ -3981,7 +3987,8 @@ void presentAlternateTarget() {
                 flight = flight[:end.start()]
                 if args.hilt_recovery in ("clear", "blocked"):
                     poses = re.findall(r"^SABER_FLIGHT_AXIS t=(\d+) hilt=(\S+) angles=([^\n]+?) socket=([^\n]+?) position=[^\n]+$", flight, re.M)
-                    mounted = next(name for tick, name, _, _ in poses if tick == drop[1])
+                    # A blade interception can be resolved after the hilt was presented on that tick.
+                    mounted = re.search(rf"^SABER_FLIGHT_AXIS t={drop[1]} hilt=(\S+) ", native_trace, re.M)[1]
                     falling = [angles for tick, name, angles, _ in poses if name == mounted and int(tick) < int(settle[1])]
                     if len({angles.split()[0] for angles in falling}) < 2 or len({angles.split()[2] for angles in falling}) < 2:
                         raise RuntimeError("Dropped Jedi saber failed to tumble about pitch and roll")
@@ -4036,7 +4043,7 @@ void presentAlternateTarget() {
                     for t in re.findall(r"^DUEL_(?:RECHECK|FOOTWORK|HUNT) t=(\d+) actor=desann ", grounded, re.M):
                         if t in goals:
                             raise RuntimeError(f"Desann also searched or pursued his enemy on hilt decision {t}")
-                    coasts = re.findall(r"^JEDI_PAIN_COAST t=(\d+) actor=desann cmd=\d+ origin=([^\n]+?) "
+                    coasts = re.findall(r"^JEDI_PAIN_COAST t=(\d+) actor=desann cmd=(\d+) origin=([^\n]+?) "
                                         r"input=([^\n]+?) speed=([\d.]+) coast=([\d.]+) dt=([\d.]+)$", grounded, re.M)
                     stationary = []
                     if args.hilt_recovery == "airborne":
@@ -4046,18 +4053,25 @@ void presentAlternateTarget() {
                         if len(aloft) < 2 or aloft.intersection(int(row[0]) for row in coasts):
                             raise RuntimeError(f"Invalid airborne pain decisions or grounded coast while elevated: {sorted(aloft)}")
                         print(f"Airborne pain decisions above launch: {sorted(aloft)}")
-                    moving = False
-                    for tick, origin, route_delta, speed, coast, dt in coasts:
+                    moving_on_route = False
+                    for tick, command, origin, route_delta, speed, coast, dt in coasts:
                         speed, coast, dt = float(speed), float(coast), float(dt)
                         expected = max(0, speed - max(100, speed) * 6 * dt) if speed >= 1 else 0
                         if abs(coast - expected) > 0.003:
                             raise RuntimeError(f"Desann accelerated during pain at {tick}: {speed} -> {coast}")
-                        moving |= speed > 1 and coast > 0
-                        if coast == 0 and math.hypot(*map(float, route_delta.split()[:2])) > 0.1:
+                        moving_on_route |= int(command) != 0 and speed > 1 and coast > 0 and math.hypot(*map(float, route_delta.split()[:2])) > 0.1
+                        if coast == 0 and int(command) != 0:
                             stationary.append((int(tick), tuple(map(float, origin.split()[:2]))))
-                    if args.hilt_recovery == "blocked" and (not moving or not any(0 < t2-t1 <= 16 and math.dist(p1, p2) < 0.01
+                    if args.hilt_recovery == "blocked" and (not moving_on_route or not any(0 < t2-t1 <= 16 and math.dist(p1, p2) < 0.01
                                              for (t1, p1), (t2, p2) in zip(stationary, stationary[1:]))):
                         raise RuntimeError("Desann did not coast to a physical stop with the route still active")
+                    if args.hilt_recovery == "blocked":
+                        recovery = max(end for _, end in pain)
+                        locomotion = [(legs, torso) for t, legs, torso in re.findall(
+                            r"^testMissionAnim: name=desann .*?time=(\d+) .*?legsClip=(\S+) torsoClip=(\S+)", flight, re.M)
+                            if int(t) > recovery and re.search("run|walk", legs, re.I)]
+                        assert locomotion and all(legs == torso for legs, torso in locomotion), locomotion
+                        print("Settled-hilt pursuit after pain:", locomotion)
                     print(f"Grounded pain motion: {len(coasts)} samples, {len(stationary)} stopped with pending movement")
                     print(f"Obstructed hilt received {len(goals)} decisions; {len(in_pain)} decisions during pain")
                 print(f"Disarmed at {drop[1]}, settled at {settle[1]}, {end[1]} at {end[2]} ms")
