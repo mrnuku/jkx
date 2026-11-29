@@ -763,7 +763,13 @@ def main() -> None:
                                *(["wait 4", "testMission call reportForceRecovery"] * 25), "wait 1"]
         else:
             throw_commands += ["wait 105"]
-        throw_commands += ["openq4_testInput 0", "wait 180", "testMission call reportThrowOptics", "remove throw_target",
+        throw_commands.append("openq4_testInput 0")
+        if rank == 2:
+            # Keep sampling after release so the return flight and post-catch Force ticks are both observed.
+            throw_commands += ["wait 4", "testMission call reportForceRecovery"] * 45
+        else:
+            throw_commands.append("wait 180")
+        throw_commands += ["testMission call reportThrowOptics", "wait 1", "remove throw_target",
                      f"echo THROW_END_{rank}"]
     commands += throw_commands
     cases, boss_script = deflection_cases()

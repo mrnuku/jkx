@@ -1021,8 +1021,7 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	const bool held = ( owner->usercmd.buttons & BUTTON_ZOOM ) != 0;
 	if ( ( !held && age > 1000 ) || ( rank < 3 && age > 3000 ) ) {
 		ReturnThrow( );
-	}
-	if ( rank == 3 && flight == FLIGHT_OUTBOUND && gameLocal.time >= spawnArgs.GetInt( "throw_drain" ) ) {
+	} else if ( rank == 3 && flight == FLIGHT_OUTBOUND && gameLocal.time >= spawnArgs.GetInt( "throw_drain" ) ) {
 		const int energy = owner->spawnArgs.GetInt( "force_energy", "100" );
 		if ( energy <= 0 ) {
 			ReturnThrow( );
