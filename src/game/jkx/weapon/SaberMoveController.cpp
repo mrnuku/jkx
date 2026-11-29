@@ -2295,6 +2295,21 @@ static int LockReleaseDuration( const idAnimator &animator, int animation ) {
 	return clip->NumFrames( ) * frameTime;
 }
 
+void jkxSaberMoveController::PlayLockRelease( idActor &actor, const lockRelease_t &release ) {
+	idAnimator &anim = *actor.GetAnimator( );
+	releaseAnim		 = anim.GetAnim( release.clip );
+	if ( releaseAnim ) {
+		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
+		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
+		releaseEnd = gameLocal.time + LockReleaseDuration( anim, releaseAnim );
+		SetMove( release.move );
+		if ( release.move != LS_NONE ) {
+			startTime = gameLocal.time;
+			endTime	  = releaseEnd;
+		}
+	}
+}
+
 void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t result, bool winner, bool animate,
 										 lockFinisher_t finisher ) {
 	const saberLockPose_t pose = lockPose;
@@ -2334,18 +2349,9 @@ void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t resul
 	}
 	idAnimator &anim = *actor.GetAnimator( );
 	const saberLockPose_t playing = PlayingLockPose( actor );
-	const lockRelease_t	  release = LockRelease( playing, result, winner, finisher );
-	releaseAnim					  = playing == LOCK_NONE ? 0 : anim.GetAnim( release.clip );
-	if ( releaseAnim ) {
-		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
-		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
-		releaseEnd = gameLocal.time + LockReleaseDuration( anim, releaseAnim );
-		SetMove( release.move );
-		if ( release.move != LS_NONE ) {
-			startTime = gameLocal.time;
-			endTime	  = releaseEnd;
-		}
-		if ( winner && finisher == LOCK_FINISH_HAND ) {
+	if ( playing != LOCK_NONE ) {
+		PlayLockRelease( actor, LockRelease( playing, result, winner, finisher ) );
+		if ( releaseAnim && winner && finisher == LOCK_FINISH_HAND ) {
 			weaponReadyAfterLock = releaseEnd + 500;
 		}
 	}
@@ -2399,7 +2405,24 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 		if ( linked ) {
 			peer->FinishPair( *other, LOCK_STALEMATE, false, false );
 		}
+		const saberLockPose_t orphanPose =
+			!other && !interrupted && actor.health > 0 && !actor.IsHidden( ) ? PlayingLockPose( actor ) : LOCK_NONE;
 		FinishPair( actor, LOCK_STALEMATE, false, false );
+		if ( orphanPose != LOCK_NONE ) {
+			// PM_SaberLocked calls the win animation directly when saberLockEnemy vanished.
+			lockRelease_t release = LockRelease( orphanPose, LOCK_STALEMATE, true );
+			if ( orphanPose == LOCK_BF2 ) {
+				release.move = LS_A_T2B;
+			} else if ( orphanPose == LOCK_BF1 ) {
+				release.move = LS_K1_T_;
+			}
+			PlayLockRelease( actor, release );
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "SABER_LOCK_ORPHAN t=%d actor=%s clip=%s move=%d end=%d\n", gameLocal.time,
+								  actor.GetName( ), release.clip, int( current ), releaseEnd );
+			}
+			return releaseAnim != 0;
+		}
 		return false;
 	}
 	const bool poseBroken = PlayingLockPose( actor ) == LOCK_NONE || PlayingLockPose( *other ) == LOCK_NONE;
