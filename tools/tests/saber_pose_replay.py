@@ -116,8 +116,9 @@ def compare_actor(trace, models, actor, model):
     print(f"Compared {intervals} live entry/exit pairs with the authored trace mesh")
     for outcome, total in sorted(totals.items()):
         print(f"Native / Ghoul2 display / Ghoul2 trace mesh candidate {outcome}: {total} rays")
-    if intervals:
-        assert not any(live != authored for live, _, authored in totals), totals
+    # If every live ray missed, there are no intervals. The replay must still
+    # reject any authored hit that the live resolver missed.
+    assert not any(live != authored for live, _, authored in totals), totals
     if discrepancies and actor == "ally_target" and model == "luke":
         audit_allied_damage(log_lines, depth_errors, {row for row, *_ in discrepancies})
     assert not discrepancies, discrepancies
