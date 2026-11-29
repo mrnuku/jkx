@@ -2583,7 +2583,9 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			idActor *receiver = FindHiltShove( *blade.actor.GetEntity( ), blade.previousBase, change );
 			if ( receiver ) {
 				receiver->GetPhysics( )->SetLinearVelocity( receiver->GetPhysics( )->GetLinearVelocity( ) + change );
-				if ( receiver->IsType( idPlayer::Type ) ) {
+				if ( receiver->IsType( jkxNPC::Type ) ) {
+					receiver->spawnArgs.SetInt( "saberShoveUntil", gameLocal.time + 200 );
+				} else if ( receiver->IsType( idPlayer::Type ) ) {
 					static_cast<idPhysics_Player *>( static_cast<idPlayer *>( receiver )->GetPlayerPhysics( ) )
 						->SetKnockBack( 200, true );
 				}

@@ -2946,3 +2946,32 @@ void jkxNPC::Disarm( ) {
 		}
 	}
 }
+
+// Outcast PM_WalkMove retains horizontal momentum and uses air acceleration during PMF_TIME_NOFRICTION.
+bool jkxNPC::ApplySaberShoveDelta( idVec3 &delta, float speedScale ) {
+	if ( spawnArgs.GetInt( "saberShoveUntil" ) <= gameLocal.time || !physicsObj.OnGround( ) ||
+		 GetPhysics( ) != &physicsObj || aifl.scripted || health <= 0 || gameLocal.msec <= 0 ) {
+		return false;
+	}
+	const float	  dt	   = MS2SEC( gameLocal.msec );
+	const idVec3 &gravity  = physicsObj.GetGravityNormal( );
+	const idVec3  vertical = gravity * ( delta * gravity );
+	idVec3		  wish	   = delta - vertical;
+	const float	  desired  = wish.Normalize( ) * speedScale / dt;
+	idVec3		  velocity = physicsObj.GetLinearVelocity( );
+	velocity -= gravity * ( velocity * gravity );
+	if ( velocity.LengthSqr( ) < 1.0f ) {
+		velocity.Zero( );
+	}
+	const float add = desired - velocity * wish;
+	if ( add > 0.0f ) {
+		velocity += wish * Min( add, 4.0f * dt * desired );
+	}
+	delta = vertical + velocity * dt;
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "SABER_SHOVE_STEP t=%d actor=%s until=%d desired=%.3f velocity=%s delta=%s\n", gameLocal.time,
+						  GetName( ), spawnArgs.GetInt( "saberShoveUntil" ), desired, velocity.ToString( 3 ),
+						  delta.ToString( 4 ) );
+	}
+	return true;
+}
