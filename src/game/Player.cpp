@@ -13138,6 +13138,17 @@ void idPlayer::ApplyTestInput( void ) {
 				gameLocal.Printf( "TEST_AIM t=%d target=%s origin=%s point=%s targetOrigin=%s\n", gameLocal.time,
 								  target->GetName( ), origin.ToString( 4 ), point.ToString( 4 ),
 								  target->GetPhysics( )->GetOrigin( ).ToString( 4 ) );
+				if ( target->GetAnimator( ) && openq4TestInput.aimJoint.Length( ) ) {
+					const renderEntity_t &model = *target->GetRenderEntity( );
+					const idVec3		  local = ( point - model.origin ) * model.axis.Transpose( );
+					const idAnimBlend	 *torso = target->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+					const idAnimBlend	 *legs	= target->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+					gameLocal.Printf(
+						"TEST_AIM_POSE t=%d local=%s model=%s angles=%s torso=%s start=%d legs=%s start=%d\n",
+						gameLocal.time, local.ToString( 4 ), model.origin.ToString( 4 ),
+						model.axis.ToAngles( ).ToString( 4 ), torso->AnimFullName( ), torso->GetStartTime( ),
+						legs->AnimFullName( ), legs->GetStartTime( ) );
+				}
 			}
 			if ( dir.Normalize() > 0.0f ) {
 				if ( seat ) {
