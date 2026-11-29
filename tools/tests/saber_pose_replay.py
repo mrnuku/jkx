@@ -57,15 +57,17 @@ def load_mesh(path):
 
 
 def dot(a, b):
-    return sum(x*y for x, y in zip(a, b))
+    x, y, z = (f32(i*j) for i, j in zip(a, b))
+    return f32(f32(x+y)+z)
 
 
 def cross(a, b):
-    return (a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0])
+    return tuple(f32(f32(a[i]*b[j])-f32(a[j]*b[i])) for i, j in ((1, 2), (2, 0), (0, 1)))
 
 
 def normalize(v):
-    return tuple(x / math.hypot(*v) for x in v)
+    inverse = f32(1 / f32(math.sqrt(dot(v, v))))
+    return tuple(f32(x * inverse) for x in v)
 
 
 def skin_joint_local(vertices, weights, joints):
@@ -88,7 +90,7 @@ def skin_joint_local(vertices, weights, joints):
     return positions
 
 
-def radius_interval(mesh, joints, start, end, radius, posed_surfaces=None):
+def radius_interval(mesh, joints, start, end, radius, posed_surfaces=None, fallback_axis=(-1, 0, 0)):
     # G2_RadiusTracePolys rejects a triangle when all three vertices lie outside one slab.
     count, surfaces = mesh
     assert len(joints) == count and radius > 0
@@ -100,9 +102,11 @@ def radius_interval(mesh, joints, start, end, radius, posed_surfaces=None):
         return None
     side = cross(ray, (0, 0, 1))
     if dot(side, side) < 0.1:
-        side = cross(ray, (-1, 0, 0))  # GLM +Y in converted model space.
-    axis = normalize(side)
-    other = normalize(cross(ray, side))
+        side = cross(ray, fallback_axis)
+    scale = f32(0.5 / radius)
+    axis = tuple(f32(x*scale) for x in normalize(side))
+    other = tuple(f32(x*scale) for x in normalize(cross(ray, side)))
+    depth = tuple(f32(x/length2) for x in ray)
     distances = []
     for index, (vertices, weights, triangles) in enumerate(surfaces):
         positions = (posed_surfaces[index] if posed_surfaces is not None else
@@ -110,9 +114,9 @@ def radius_interval(mesh, joints, start, end, radius, posed_surfaces=None):
         codes = []
         for position in positions:
             delta = tuple(f32(a - b) for a, b in zip(position, start))
-            a, b, c = dot(delta, axis), dot(delta, other), dot(delta, ray)
-            codes.append((a <= -radius) | ((a >= radius) << 1) | ((b <= -radius) << 2) |
-                         ((b >= radius) << 3) | ((c <= 0) << 4) | ((c >= length2) << 5))
+            a, b, c = f32(dot(delta, axis)+0.5), f32(dot(delta, other)+0.5), dot(delta, depth)
+            codes.append((a <= 0) | ((a >= 1) << 1) | ((b <= 0) << 2) |
+                         ((b >= 1) << 3) | ((c <= 0) << 4) | ((c >= 1) << 5))
         for a, b, c in triangles:
             if codes[a] & codes[b] & codes[c]:
                 continue
