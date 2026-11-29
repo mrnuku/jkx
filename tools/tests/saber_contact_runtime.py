@@ -726,6 +726,15 @@ def check_throw_ranks(text):
         assert any(int(posed) and float(offset) > 0.1 for _, posed, offset, _ in aim)
         assert any(float(distance) < 100 and float(offset) == 0 for distance, _, _, offset in aim)
         assert f"energy=20 remaining={10 if rank == 3 else 0}" in trial, f"Incorrect rank {rank} launch charge"
+        if rank == 3:
+            outbound = trial.split("JKX_PLAYER_SABER_THROW rank=3", 1)[1].split("JKX_PLAYER_SABER_RETURN", 1)[0]
+            readings = [int(value) for value in re.findall(r"^LAUNCH_FORCE (\d+)", outbound, re.M)]
+            changes = [(i, value) for i, value in enumerate(readings) if i == 0 or value != readings[i - 1]]
+            assert [value for _, value in changes] == list(range(10, -1, -1)), changes
+            # Runs with a fixed 16 ms tick: a 100 ms upkeep interval takes seven ticks.
+            assert all(b - a == 7 for (a, _), (b, _) in zip(changes[1:], changes[2:])), changes
+            assert len(readings) - changes[-1][0] == 7, "Expected return on the next unpaid upkeep tick"
+            print("Rank three spent ten single Force points while outbound, seven ticks apart.")
         if rank == 2:
             samples = re.findall(r"^THROW_OPTICS .*?flight=(\d+) active=\d+ force=(\d+)", trial, re.M)
             flying = [int(energy) for flight, energy in samples if flight == "1"]
@@ -850,6 +859,8 @@ def main() -> None:
         if rank == 2:
             throw_commands += ["wait 4", "testMission call allowForceRecovery",
                                *(["wait 4", "testMission call reportForceRecovery"] * 25), "wait 1"]
+        elif rank == 3:
+            throw_commands += ["wait 1", "testMission call reportLaunchEnergy"] * 105
         else:
             throw_commands += ["wait 105"]
         throw_commands.append("openq4_testInput 0")
