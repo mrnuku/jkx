@@ -75,13 +75,19 @@ struct saberRadiusRay_t {
 	float ContactDistance( const idVec3 &a, const idVec3 &b, const idVec3 &c, idVec3 &normal ) const {
 		normal				 = ( b - a ).Cross( c - a );
 		const float divisor	 = normal * delta;
-		float		distance = ( a - start ).Length( );
+		// G2_RadiusTracePolys calculates the plane constant from the three
+		// vertices. Reassociation changes near-parallel intersections.
+		idVec3 point;
 		if ( divisor <= -1e-8f || divisor >= 1e-8f ) {
-			const float fraction = ( normal * ( a - start ) ) / divisor;
-			distance			 = ( fraction < 0.0f ? -fraction : fraction ) * length;
+			const float determinant =
+				a.x * ( b.y * c.z - c.y * b.z ) + b.x * ( c.y * a.z - a.y * c.z ) + c.x * ( a.y * b.z - b.y * a.z );
+			const float fraction = ( normal * start - determinant ) / divisor;
+			point				 = start - delta * fraction;
+		} else {
+			point = start + delta * ( ( a - start ).Length( ) / length );
 		}
 		normal.Normalize( );
-		return distance;
+		return ( point - start ).Length( );
 	}
 };
 
