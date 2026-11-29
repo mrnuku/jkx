@@ -298,10 +298,16 @@ template<class Draw> inline saberMoveName_t BrokenParryForGuard( saberMoveName_t
 	}
 }
 
+// WP_SaberDamageTrace uses the attacker's control type for both disarm decisions.
+inline bool CanDisarmOnParry( bool npcAttack, bool realisticCombat, int defense ) {
+	return defense < 2 && ( npcAttack || realisticCombat );
+}
+
 template<class Draw>
 inline bool BrokenGuardDisarm( saberMoveName_t cut, int power, bool special, saberMoveName_t guard, bool npcAttack,
-							   int defense, Draw draw ) {
-	return AttackAgainstGuard( cut, power, special, guard ) && defense < 2 && npcAttack && draw( 3 ) == 0;
+							   bool realisticCombat, int defense, Draw draw ) {
+	return AttackAgainstGuard( cut, power, special, guard ) &&
+		   CanDisarmOnParry( npcAttack, realisticCombat, defense ) && draw( 3 ) == 0;
 }
 
 // WP_SaberDamageTrace rolls before WP_BrokenParryKnockDown checks the victim's existing guard.
