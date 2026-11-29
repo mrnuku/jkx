@@ -7,6 +7,7 @@ struct hitWeight_t {
 	float healthFraction;
 	int	  damageQuarters;
 	const char *attackCounter = "otherAttacksCnt";
+	jointHandle_t damageJoint	= INVALID_JOINT;
 };
 
 inline bool NearHitMarker( idActor &actor, const char *name, const idVec3 &point, float radius ) {
@@ -32,6 +33,16 @@ inline bool NearHitMarker( idActor &actor, const char *name, const idVec3 &point
 }
 
 inline hitWeight_t HumanoidHitWeight( idActor &actor, const char *surface, const idVec3 &point, bool saber ) {
+	if ( surface != NULL &&
+		 !idStr::Icmp( actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) ), "galak_mech" ) ) {
+		if ( !idStr::Icmp( surface, "torso_antenna" ) || !idStr::Icmp( surface, "torso_antenna_base" ) ) {
+			return { 0.0f, 4, "otherAttacksCnt", actor.GetAnimator( )->GetJointHandle( "SG" ) };
+		}
+		if ( !idStr::Icmp( surface, "torso_shield_off" ) ) {
+			return { 0.0f, 4 };
+		}
+		return { 0.30f, 4, "torsoAttacksCnt" };
+	}
 	if ( surface == NULL || actor.GetAnimator( )->GetJointHandle( "cranium" ) == INVALID_JOINT ) {
 		return { 0.0f, 4 };
 	}

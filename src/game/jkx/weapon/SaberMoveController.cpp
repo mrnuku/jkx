@@ -510,6 +510,7 @@ struct heldBlade_t {
 };
 
 struct victimContact_t {
+	jointHandle_t		  damageJoint;
 	const char			 *attackCounter;
 	float				  damage;
 	idEntityPtr<idEntity> entity;
@@ -582,18 +583,20 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 		victimContact_t &contact = *pass.victims.Alloc( );
 		contact.attackCounter	 = weight.attackCounter;
 		contact.total			 = 0.0f;
-		contact.location		 = 0.0f;
+		contact.location		 = weight.healthFraction;
+		contact.damageJoint		 = weight.damageJoint;
 		contact.entity			 = &victim;
 		contact.point			 = point;
 		contact.direction		 = direction;
 		contact.normal			 = normal;
-		contact.modifier		 = 1.0f;
+		contact.modifier		 = 0.25f * weight.damageQuarters;
 	}
 	victimContact_t &contact = pass.victims[ i ];
 	contact.total += amount;
 	contact.fraction		   = fraction;
 	if ( weight.healthFraction > contact.location ) {
 		contact.attackCounter = weight.attackCounter;
+		contact.damageJoint	  = weight.damageJoint;
 		contact.location = weight.healthFraction;
 		contact.modifier = 0.25f * weight.damageQuarters;
 	}
@@ -1028,7 +1031,7 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 			static_cast<idPlayer *>( victim )->DamageAtContact( owner, owner, sample.direction, damage, scale,
 																INVALID_JOINT, &sample.point );
 		} else {
-			victim->Damage( owner, owner, sample.direction, damage, scale, INVALID_JOINT );
+			victim->Damage( owner, owner, sample.direction, damage, scale, sample.damageJoint );
 		}
 		if ( developer.GetBool( ) && before != victim->health ) {
 			gameLocal.Printf(
