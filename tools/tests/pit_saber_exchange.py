@@ -1118,6 +1118,20 @@ def check_guided_release(trace, start, sustained=False):
             not tick - inbound[0][2] <= deadline < tick or not catch or int(catch[1]) <= tick):
         raise RuntimeError("Expected uninterrupted outbound flight, release on the first eligible tick, then a catch")
     if sustained:
+        # This level, stationary Desann is the only duelist in flight in this fixture.
+        facing = {int(t): float(yaw) for t, yaw in re.findall(
+            r"^DUEL_MOVE_STATE t=(\d+) actor=desann .*? view=([-\d.]+)", trace, re.M)}
+        axes = {int(t): tuple(map(float, angles.split())) for t, angles in re.findall(
+            r"^SABER_FLIGHT_AXIS t=(\d+) hilt=\S*duelist_hilt_\d+ angles=([^\r\n]+?) socket=", trace, re.M)}
+        if start not in facing:
+            raise RuntimeError("Missing Desann's facing at saber launch")
+        for t, returning, _, _ in steps:
+            if t not in axes or t not in facing:
+                raise RuntimeError(f"Missing hilt orientation or wielder facing at {t}")
+            yaw = facing[t] if returning else facing[start] + 0.8 * (t - start)
+            expected = (8 if returning else 0, yaw + 180, 0)
+            if any(abs((a - b + 180) % 360 - 180) > 0.02 for a, b in zip(axes[t], expected)):
+                raise RuntimeError(f"Hilt at {t}: observed {axes[t]}, expected {expected}")
         held = [(int(t), int(until)) for t, until in re.findall(
             r"^JEDI_STYLE_THROW t=(\d+) actor=desann primary=0 weaponBusy=0 until=(\d+)$", trace, re.M)]
         if not any(start < t < tick and 1000 <= until - t <= 5000 for t, until in held):

@@ -3889,6 +3889,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetInt( "force_speed_until", now + idMath::FtoiFast( 10000 * jkx::ForceSpeedScale( rank ) ) );
 	} else if ( power == FORCE_SABER_THROW ) {
 		spawnArgs.SetVector( "npc_saber_position", saberStart );
+		spawnArgs.SetFloat( "throw_yaw", ThrowViewAngles( ).yaw );
 		const float	 command	= rank == 1 ? 256.0f : 400.0f;
 		const idVec3 launchGoal = ThrownSaberAim( saberStart, command );
 		spawnArgs.SetVector( "npc_saber_aim", launchGoal );
@@ -4170,7 +4171,7 @@ bool jkxJedi::LoseHeldSaber( const idVec3 &velocity, const char *reason ) {
 	}
 	saberThrowStart = gameLocal.time;
 	saberMoves.ClearBladeHistory( );
-	DropThrownHilt( hand, velocity );
+	DropThrownHilt( hand, velocity, true );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_HELD_DISARM t=%d actor=%s cause=%s position=%s velocity=%s\n", gameLocal.time,
 						  GetName( ), reason, hand.ToString( 2 ), velocity.ToString( 2 ) );
@@ -4178,11 +4179,15 @@ bool jkxJedi::LoseHeldSaber( const idVec3 &velocity, const char *reason ) {
 	return true;
 }
 
-void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity ) {
+void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity, bool fromHand ) {
 	jkx::PlayHiltSound( *this, position, team == TEAM_MARINE ? "saber_off" : "sound/jk2/enemy_saber_off.wav" );
 	const float	   spin = jkx::HiltSpinSpeed( spawnArgs.GetInt( "force_saber_throw_level" ) );
-	const idAngles angles( 0.0f, MS2SEC( gameLocal.time - saberThrowStart ) * spin, 0.0f );
-	jkx::SetLooseHiltSpin( spawnArgs, angles, spin );
+	const bool	   returning = !fromHand && spawnArgs.GetBool( "npc_saber_return" );
+	const idAngles angles =
+		!fromHand ? jkx::FlyingHiltAngles( returning, ThrowViewAngles( ).ToForward( ),
+										   spawnArgs.GetFloat( "throw_yaw" ), spin, gameLocal.time - saberThrowStart )
+				  : ang_zero;
+	jkx::SetLooseHiltSpin( spawnArgs, angles, returning ? 0.0f : spin );
 	spawnArgs.Delete( "saberSettledTime" );
 	spawnArgs.Delete( "saberBounceCount" );
 	spawnArgs.Delete( "saberFlightBase" );
@@ -4257,13 +4262,17 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 	}
 }
 
-idVec3 jkxJedi::ThrownSaberAim( const idVec3 &hand, float distance ) {
+idAngles jkxJedi::ThrowViewAngles( ) {
 	idVec3 eye;
 	idMat3 axes;
 	GetViewPos( eye, axes );
 	idAngles aim = axes.ToAngles( );
 	aim.pitch -= 8.0f;
-	return jkx::ThrownAimPoint( *this, hand, aim.ToForward( ), distance );
+	return aim;
+}
+
+idVec3 jkxJedi::ThrownSaberAim( const idVec3 &hand, float distance ) {
+	return jkx::ThrownAimPoint( *this, hand, ThrowViewAngles( ).ToForward( ), distance );
 }
 
 void jkxJedi::UpdateThrownSaber( ) {
@@ -4401,8 +4410,6 @@ void jkxJedi::UpdateThrownSaber( ) {
 		jk2::ThrownSaberAlert( *this, position, MaxBladeLength( ) );
 	}
 	if ( !brush && !returning && trace.fraction < 1.0f ) {
-		returning = true;
-		spawnArgs.SetBool( "npc_saber_return", true );
 		if ( DeflectThrownHilt( hit, position ) ) {
 			DropThrownHilt( position, travel * speed );
 			if ( DebugActions( ) ) {
@@ -4412,6 +4419,8 @@ void jkxJedi::UpdateThrownSaber( ) {
 			PresentThrownHilt( *weapon, position, returning );
 			return;
 		}
+		returning = true;
+		spawnArgs.SetBool( "npc_saber_return", true );
 	}
 	PresentThrownHilt( *weapon, position, returning );
 }
@@ -4421,10 +4430,12 @@ void jkxJedi::PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &positio
 	renderEntity_t model;
 	idVec3		   bladeBase;
 	idMat3		   bladeAxis;
-	const float	   rotation = MS2SEC( gameLocal.time - saberThrowStart ) *
-							  jkx::HiltSpinSpeed( spawnArgs.GetInt( "force_saber_throw_level" ) );
-	const idAngles angles	= spawnArgs.FindKey( "saberDroppedVelocity" ) ? jkx::LooseHiltAngles( spawnArgs )
-																		  : idAngles( 0.0f, rotation, 0.0f );
+	const float	   spin = jkx::HiltSpinSpeed( spawnArgs.GetInt( "force_saber_throw_level" ) );
+	const idAngles angles =
+		spawnArgs.FindKey( "saberDroppedVelocity" )
+			? jkx::LooseHiltAngles( spawnArgs )
+			: jkx::FlyingHiltAngles( returning, ThrowViewAngles( ).ToForward( ), spawnArgs.GetFloat( "throw_yaw" ),
+									 spin, gameLocal.time - saberThrowStart );
 	if ( definition == NULL ||
 		 !jkx::SaberFlightModel( weapon, *definition, position, angles, model, bladeBase, bladeAxis ) ) {
 		ClearThrownSaber( );

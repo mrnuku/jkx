@@ -163,6 +163,14 @@ inline float HiltSpinSpeed( int rank ) {
 	return rank >= 3 ? 1200.0f : ( rank == 2 ? 800.0f : 600.0f );
 }
 
+// The converted blade extends along negative socket X. WP_RunSaber stops the spin on return.
+inline idAngles FlyingHiltAngles( bool returning, const idVec3 &forward, float launchYaw, float spin, int age ) {
+	if ( returning ) {
+		return ( -forward ).ToAngles( );
+	}
+	return idAngles( 0.0f, launchYaw + 180.0f + MS2SEC( age ) * spin, 0.0f );
+}
+
 inline idAngles LooseHiltAngles( const idDict &state ) {
 	return state.GetAngles( "throw_angles" ) +
 		   state.GetAngles( "throw_spin" ) * MS2SEC( gameLocal.time - state.GetInt( "throw_spin_time" ) );
