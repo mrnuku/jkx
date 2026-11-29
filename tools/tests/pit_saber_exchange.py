@@ -254,6 +254,29 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit, observation=None
         clock.unlink(missing_ok=True)
 
 
+def report_swing_reach(trace, strikes):
+    """Horizontal distance from Tavion's origin to the finite blade at attack sample times."""
+    origins = {m[1]: tuple(map(float, m.groups()[1:3])) for m in re.finditer(
+        r"^DUEL_MOVE_STATE t=(\d+) actor=tavion pos=([-\d.]+) ([-\d.]+) ", trace, re.M)}
+    poses = {m[1]: tuple(map(float, m.groups()[1:])) for m in re.finditer(
+        r"^SABER_POSE t=(\d+) actor=player1 .*? base=([-\d.]+) ([-\d.]+) [-\d.]+ "
+        r"tip=([-\d.]+) ([-\d.]+) [-\d.]+$", trace, re.M)}
+    distances = []
+    for tick, *_ in strikes:
+        if tick not in origins or tick not in poses:
+            continue
+        x, y = origins[tick]
+        ax, ay, bx, by = poses[tick]
+        dx, dy = bx - ax, by - ay
+        length2 = dx * dx + dy * dy
+        u = max(0, min(1, ((x-ax)*dx + (y-ay)*dy) / length2)) if length2 else 0
+        distances.append((math.hypot(ax + u*dx - x, ay + u*dy - y), int(tick)))
+    if distances:
+        nearest, tick = min(distances)
+        print(f"Blade to Tavion's origin in XY at {len(distances)}/{len(strikes)} attack samples: "
+              f"closest {nearest:.1f} units at {tick} ms, farthest {max(distances)[0]:.1f}")
+
+
 def check_fast_player_sweeps(trace, sweeps):
     poses = {}
     for match in re.finditer(r"^SABER_POSE t=(\d+) actor=player1 move=\d+ torso=(BOTH_A[123]_\S+) "
@@ -4083,6 +4106,7 @@ void presentAlternateTarget() {
         sweeps = re.findall(r"^SABER_PLAYER_SWEEP t=(\d+) move=(\d+) power=(\d+) baseDamage=([\d.]+) "
                             r"hiltBlocked=(\d) rays=(\d+) actorTests=(\d+) victims=(\d+) guard=(\d)$", trace, re.M)
         strikes = [s for s in sweeps if float(s[3]) >= 1]
+        report_swing_reach(trace, strikes)
         check_fast_player_sweeps(trace, sweeps)
         if args.player_speed and args.style == 2:
             check_pit_force_speed(trace, sweeps, args.player_speed)
