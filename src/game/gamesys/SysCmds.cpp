@@ -2767,6 +2767,8 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		ent->name.c_str(), ent->health, ent->IsHidden(), ent->GetPhysics()->GetContents(),
 		ent->GetPhysics()->GetOrigin().ToString(), ent->GetBindMaster() ? ent->GetBindMaster()->name.c_str() : "none" );
 	const idMat3 &axis = ent->IsType( rvVehicle::Type ) ? static_cast<rvVehicle *>( ent )->GetAxis() : ent->GetPhysics()->GetAxis();
+	gameLocal.Printf( "testMissionDef: name=%s def=%s index=%d\n", ent->GetName( ), ent->GetEntityDefName( ),
+					  ent->entityDefNumber );
 	gameLocal.Printf( "testMissionAxis: name=%s angles=(%s)\n", ent->name.c_str(), axis.ToAngles().ToString() );
 	if ( ent->IsType( idAI::Type ) ) {
 		idAI *ai = static_cast<idAI *>( ent );

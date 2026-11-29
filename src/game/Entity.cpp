@@ -871,7 +871,11 @@ void idEntity::Save( idSaveGame *savefile ) const {
 	rvClientEntity* cent;
 
 	savefile->WriteInt( entityNumber );
-	savefile->WriteInt( entityDefNumber );
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		savefile->WriteString( entityDefNumber >= 0 ? GetEntityDefName( ) : "" );
+	} else {
+		savefile->WriteInt( entityDefNumber );
+	}
 
 	// spawnNode and activeNode are restored by gameLocal
 
@@ -999,7 +1003,21 @@ void idEntity::Restore( idRestoreGame *savefile ) {
 		savefile->Error( "idEntity::Restore: entity number %d is not registered in the entity table", restoredEntityNumber );
 	}
 	entityNumber = restoredEntityNumber;
-	savefile->ReadInt( entityDefNumber );
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		idStr definitionName;
+		savefile->ReadString( definitionName );
+		entityDefNumber = -1;
+		if ( !definitionName.IsEmpty( ) ) {
+			const idDecl *definition = declManager->FindType( DECL_ENTITYDEF, definitionName, false );
+			if ( definition == NULL ) {
+				savefile->Error( "Missing saved entity definition '%s'", definitionName.c_str( ) );
+			} else {
+				entityDefNumber = definition->Index( );
+			}
+		}
+	} else {
+		savefile->ReadInt( entityDefNumber );
+	}
 
 	// spawnNode and activeNode are restored by gameLocal
 
