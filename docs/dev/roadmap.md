@@ -11241,4 +11241,4 @@ JKX-05 player saber. Pit qualification covers fast blade sweeps, the Outcast dam
 
 JKX-05 Pit now qualifies held attack on saber catch and reproduces the next damaging blade contact after a mid-swing reload. See [catch and contact measurements](jkx-sp-parity.md#catch-recovery-and-mid-contact-steering).
 
-JKX-05 saber aerial movement. Pit's authored gravity default is 800 and the staged map runs at 1066. Qualify world gravity and converted projectile scaling together before accepting absolute trajectory parity. See [strong leap and Pit gravity](jkx-sp-parity.md#strong-leap-and-pit-gravity).
+JKX-05 saber aerial movement. Fresh Pit runs at Outcast's default gravity of 800. The strong leap reached Z 12.27 and landed at Z -31.75 using native movement. Converted repeater, flechette and trip-mine gravity scales were updated with the world default. See [Outcast map gravity and the strong leap](jkx-sp-parity.md#outcast-map-gravity-and-the-strong-leap).

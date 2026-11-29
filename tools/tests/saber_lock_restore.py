@@ -181,8 +181,8 @@ def main():
     commands = (
         "devmap jk2/pit", "notarget", "noclip", "setviewpos 806 -1370 4 0 90 0",
         "remove tavion", "wait 80",
-        'spawn tavion name tavion origin "820 -1092 -8" angle 180',
-        'spawn luke name luke origin "772 -1092 -8" angle 0',
+        'spawn tavion name tavion origin "820 -1092 -31.75" angle 180',
+        'spawn luke name luke origin "772 -1092 -31.75" angle 0',
         "wait 15", "testHitMaterials luke saberLock tavion", "wait 5",
         "echo SAVE_PAIR", "saveGame saber_pair_fixture", "wait 1000",
         "echo RESUME_PAIR", "loadGame saber_pair_fixture", "exec configs/saber_contact_schedule.cfg",
