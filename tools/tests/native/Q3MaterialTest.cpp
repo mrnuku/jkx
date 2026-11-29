@@ -1181,6 +1181,20 @@ int MaterialFixtures( ) {
 		   "RGB-only lightmap filter rejected the unused Raven specular alpha" );
 	Check( !PlanMaterial( source, 5, settings, plan, diagnostic ),
 		   "visible Raven specular alpha accepted without a native equivalent" );
+	const unsigned char modelHighlight[] =
+		"models/armor {\n{ map metal rgbGen lightingDiffuse }\n"
+		"{ map highlight blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}";
+	const char	  *armorImages[] = { "textures/test/metal", "textures/test/highlight" };
+	materialFile_t armor;
+	Check( source.Open( modelHighlight, sizeof( modelHighlight ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/armor", armorImages, 2, armor, settings, diagnostic ),
+		   "native textured model highlight conversion failed" );
+	armor.bytes.Append( 0 );
+	const char *armorText = reinterpret_cast<const char *>( armor.bytes.Ptr( ) );
+	Check( strstr( armorText, "blend specularmap" ) && strstr( armorText, "textures/test/highlight" ) &&
+			   !strstr( armorText, "map _white" ),
+		   "model highlight texture replaced by constant specular" );
 	const unsigned char skies[] =
 		"textures/sky {\nsurfaceparm sky\nnotc\nq3map_sun 1 .5 .25 100 0 90\nskyParms textures/sky/day 512 -\n}\n"
 		"textures/clouds {\nsurfaceparm sky\nskyParms textures/sky/day 512 -\n{map clouds.tga}\n}\n"
