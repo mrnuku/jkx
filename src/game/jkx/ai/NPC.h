@@ -18,6 +18,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
 	bool ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull = true );
 	CLASS_PROTOTYPE( jkxNPC );

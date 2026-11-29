@@ -27,6 +27,9 @@ static void ApplyDuelistMovement( idAI &actor, idVec3 &delta ) {
 	if ( actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).ApplySpecialMoveDelta( delta, scale ) ) {
 		return;
 	}
+	if ( actor.IsType( jkxNPC::Type ) && static_cast<jkxNPC &>( actor ).ApplySaberShoveDelta( delta, scale ) ) {
+		return;
+	}
 	if ( scale != 1.0f ) {
 		const idVec3 &gravity = actor.GetPhysics( )->GetGravityNormal( );
 		delta += ( delta - gravity * ( delta * gravity ) ) * ( scale - 1.0f );

@@ -1330,6 +1330,23 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	velocity -= gravity * ( velocity * gravity );
 	const float speed = velocity.Length( );
 	const float dt	  = MS2SEC( gameLocal.msec );
+	float		desired = 0.0f;
+	idVec3		forward = vec3_zero;
+	if ( advancing ) {
+		// The converted run cycle's root speed comes from the retail NPC definition.
+		const idAnim *run = animator.GetAnim( GetAnim( ANIMCHANNEL_LEGS, "run" ) );
+		if ( !run || run->Length( ) <= 0 ) {
+			return false;
+		}
+		desired = run->TotalMovementDelta( ).Length( ) * 1000.0f * speedScale / run->Length( );
+		forward = viewAxis[ 0 ] - gravity * ( viewAxis[ 0 ] * gravity );
+		forward.Normalize( );
+	}
+	idVec3 wish = gravity * ( delta * gravity ) + forward * ( desired * dt );
+	if ( ApplySaberShoveDelta( wish, 1.0f ) ) {
+		delta = wish;
+		return true;
+	}
 	// PM_Friction and PM_Accelerate on an ordinary dry, walkable combat floor.
 	if ( speed < 1.0f ) {
 		velocity.Zero( );
@@ -1337,14 +1354,6 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 		velocity *= Max( 0.0f, speed - Max( speed, 100.0f ) * 6.0f * dt ) / speed;
 	}
 	if ( advancing ) {
-		// The converted run cycle's root speed comes from the retail NPC definition.
-		const idAnim *run = animator.GetAnim( GetAnim( ANIMCHANNEL_LEGS, "run" ) );
-		if ( !run || run->Length( ) <= 0 ) {
-			return false;
-		}
-		const float desired = run->TotalMovementDelta( ).Length( ) * 1000.0f * speedScale / run->Length( );
-		idVec3		forward = viewAxis[ 0 ] - gravity * ( viewAxis[ 0 ] * gravity );
-		forward.Normalize( );
 		velocity += forward * idMath::ClampFloat( 0.0f, 12.0f * dt * desired, desired - velocity * forward );
 	}
 	if ( DebugActions( ) && painHold && !attack ) {
