@@ -2499,6 +2499,7 @@ def main():
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
     parser.add_argument("--trace-pose", action="store_true", help="log joint matrices for offline saber mesh comparisons")
+    parser.add_argument("--running-cut", action="store_true", help="sample a medium overhead cut on running legs from the left of Pit spawn")
     parser.add_argument("--check-shielded-contact", action="store_true", help="check Tavion's saber damage against the player's partial shields on the safe-left route")
     parser.add_argument("--check-torso-power", action="store_true", help="compare unboosted safe-left sweeps with the local retail animation enum")
     parser.add_argument("--check-neutral-aim", action="store_true", help="compare neutral medium cuts with and without target selection on the saved Pit floor")
@@ -2693,6 +2694,8 @@ def main():
         parser.error("--check-shielded-contact requires --engage-tavion --style 2 --skill 1")
     if args.trace_pose and not args.engage_tavion:
         parser.error("--trace-pose requires --engage-tavion")
+    if args.running_cut and (not args.from_spawn or args.engage_tavion or args.style != 2):
+        parser.error("--running-cut requires --from-spawn --style 2")
     if args.engage_tavion and not (args.native_only and args.from_spawn):
         parser.error("--engage-tavion requires --native-only --from-spawn")
     if args.exhaust_return and args.return_wall != "solid":
@@ -2931,6 +2934,8 @@ def main():
     if args.reload_throw:
         stem += "_reload"
     label = f"pit-saber-{stem}"
+    if args.running_cut:
+        label += "_running_cut"
     if args.throw_alternate:
         label += f"_alternate_{args.throw_alternate}"
     if args.chase_voice:
@@ -3146,6 +3151,10 @@ def main():
         exchanges = [("forward", False, 90), ("forward", True, 35), ("moveleft", True, 28),
                      ("back", False, 30), ("moveright", True, 40), ("forward", False, 130),
                      ("forward", True, 48), ("moveleft", True, 40), ("back", True, 35)]
+    if args.running_cut:
+        reference.append("set cl_run 1")
+        exchanges = [("moveleft", False, 24), ("forward", False, 48), ("", False, 72),
+                     ("forward", False, 12), ("forward", True, 60)]
     if args.engage_tavion:
         # Start diagonally left relative to the authored spawn view, before locking aim.
         if args.check_shielded_contact:
@@ -3281,11 +3290,14 @@ def main():
                            "$ pit_duel_strafe $ pit_duel_amount attack aim tavion joint thoracic"])
         elif movement:
             direction = movement.removeprefix("move")
-            native.append(f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else "")
+            native.append(f"openq4_testInput {ms} {direction} 127" + (" run" if args.running_cut else "") + (" attack" if attack else "")
                           + (" aim tavion joint thoracic" if args.engage_tavion else ""))
         elif args.tap_attacks:
             native.append("openq4_testInput 0")
-        native.append(f"wait {frames}" if args.clip_ffmpeg or args.player_jump_attack else f"waitMsec {ms}")
+        if args.running_cut and attack:
+            native.extend(["wait 5", "testMission player1"] * 12)
+        else:
+            native.append(f"wait {frames}" if args.clip_ffmpeg or args.player_jump_attack else f"waitMsec {ms}")
         if args.engage_tavion:
             native.append("testMission player1")
         if args.wounded_checkpoint:
@@ -3781,7 +3793,7 @@ void presentAlternateTarget() {
                 override.unlink()
         if args.openjo_trace_module:
             trace = reference_log.read_text(encoding="utf-8", errors="replace")
-            for actor in (("luke", args.opponent) if args.spectator else (args.opponent,)):
+            for actor in (() if args.running_cut else ("luke", args.opponent) if args.spectator else (args.opponent,)):
                 ticks = re.findall(rf"DUEL_TICK t=(\d+) actor={actor} .*?legs=(\w+)", trace, re.I)
                 if not ticks:
                     raise RuntimeError(f"Missing instrumented OpenJK2 combat ticks for {actor}")
@@ -3790,6 +3802,8 @@ void presentAlternateTarget() {
                       f"leg clip entries {dict(entries)}")
             if args.from_spawn and not re.search(r"DUEL_POSE .*?actor=player .*?torso=BOTH_A", trace):
                 raise RuntimeError("Authored-start player did not reach a sampled saber attack")
+            if args.running_cut and not re.search(r"DUEL_POSE .*actor=player .*torso=BOTH_A2_T__B_ .*legs=BOTH_RUN2 ", trace):
+                raise RuntimeError("OpenJK2 did not cut while running with the active saber")
             if "DUEL_POSE " not in trace:
                 raise RuntimeError("Reference module did not report real Ghoul2 pose samples")
             if args.battle:
@@ -3955,6 +3969,8 @@ void presentAlternateTarget() {
         report_battle_timeout(engine_log.read_text(encoding="utf-8", errors="replace"), args.opponent)
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + ([] if args.native_only else reference_files)):
         raise RuntimeError("Incomplete Pit capture sequence")
+    if args.running_cut and not re.search(r"testMissionAnim: name=player1 .*legsClip=BOTH_RUN2 torsoClip=BOTH_A2_T__B_", log):
+        raise RuntimeError("JKX did not cut while running with the active saber")
     if args.taunt_approach:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
         close = re.search(r"^DUEL_TAUNT_CLOSE t=(\d+) actor=luke reach=(-?\d+)$", trace, re.M)
