@@ -2311,6 +2311,7 @@ def main():
                         help="introduce a second enemy after Desann throws and check homing with optional cover")
     parser.add_argument("--hilt-recovery", choices=("clear", "blocked", "airborne", "reload", "follower", "ledge"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
+    parser.add_argument("--reload-flight-audio", action="store_true", help="reload Desann during his sustained rank-two throw")
     parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
     parser.add_argument("--require-force-during-throw", action="store_true",
                         help="require one fighter to throw, start another Force action, then catch the same saber")
@@ -2383,6 +2384,8 @@ def main():
     args = parser.parse_args()
     if (args.return_victim or args.flight_missiles or args.cross_throws or args.throw_owner_death) and (args.hold_throw != 2 or args.sustain_throw or args.flight_strafe):
         parser.error("Flight contact fixtures require the ordinary --hold-throw 2 fixture")
+    if args.reload_flight_audio and not args.sustain_throw:
+        parser.error("--reload-flight-audio requires --sustain-throw and --hold-throw 2")
     if args.sustain_throw and args.hold_throw != 2:
         parser.error("--sustain-throw requires --hold-throw 2")
     if args.flight_strafe and (args.hold_throw != 2 or args.sustain_throw):
@@ -2903,6 +2906,14 @@ def main():
     if args.battle:
         exchanges = [(None, False, 60)] * 6
         native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
+    if args.reload_flight_audio:
+        exchanges = []
+        outbound = ["wait 20", "listSoundVoices", "waitMsec 2680"]
+        returning = ["wait 8", "listSoundVoices", "waitMsec 900", "listSoundVoices"]
+        native.extend(["waitMsec 8000", "saveGame desann_flight_audio", "echo NPC_FLIGHT_ORIGINAL", *outbound,
+                       "saveGame desann_return_audio", "echo NPC_RETURN_ORIGINAL", *returning,
+                       "loadGame desann_flight_audio", "echo NPC_FLIGHT_RESTORED", "ai_debugActions *", *outbound, *returning,
+                       "loadGame desann_return_audio", "echo NPC_RETURN_RESTORED", "ai_debugActions *", *returning])
     if args.reload_throw:
         exchanges = []
         sample = ["waitMsec 950", "testMission luke", "testMission tavion"]
@@ -2991,7 +3002,7 @@ def main():
         cycle = profile / "jkx/configs/pit_attack_taps.cfg"
         cycle.write_text("\n".join(native[input_start:]) + "\n", encoding="ascii")
         native[input_start:] = ["exec configs/pit_attack_taps.cfg"] * tap_cycles
-    if args.battle and not (args.reload_throw or reload_hilt or args.throw_owner_death):
+    if args.battle and not (args.reload_flight_audio or args.reload_throw or reload_hilt or args.throw_owner_death):
         reference.append('exec "duel_clock.cfg"')
         native.append('exec "configs/duel_clock.cfg"')
     reference.append("quit")
@@ -3349,7 +3360,7 @@ void presentAlternateTarget() {
 }
 """)
         functions[-1] = functions[-1].replace("ALTERNATE_ACTOR", "jan" if args.throw_alternate == "gunner" else "luke")
-    if reload_hilt or args.reload_throw or args.throw_owner_death:
+    if reload_hilt or args.reload_throw or args.reload_flight_audio or args.throw_owner_death:
         # Save restoration recompiles script sources by filename. Give setup commands
         # a real map script so the snapshot can recreate its original program.
         for index, command in enumerate(native):
@@ -3485,7 +3496,7 @@ void presentAlternateTarget() {
     if args.throw_owner_death:
         observation = re.compile(r"^LOOSE_SABER_RELEASE .*owner=desann hp=-?\d+ ")
         clock_commands = "wait 2\ntestMission player1"
-    with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery in ("blocked", "airborne", "follower", "ledge") or args.return_wall, functions), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
+    with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery in ("blocked", "airborne", "follower", "ledge") or args.return_wall, functions), battle_clock(args.battle and not (args.reload_throw or args.reload_flight_audio), native_cfg, engine_log,
                       clock_commands, re.compile(r"^LOOSE_SABER_EXPIRE " if args.throw_owner_death else rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"),
                       20 if reload_hilt else args.battle_limit, observation):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
@@ -3574,6 +3585,36 @@ void presentAlternateTarget() {
             raise RuntimeError("Luke did not reject the direct path while the fixture intersected his hull")
         if not re.search(r"^JKX_DUELIST_HIT luke tavion ", after, re.M):
             raise RuntimeError("Luke did not reach and damage Tavion after removing the obstacle")
+    if args.reload_flight_audio:
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        original, restored = trace.split("NPC_FLIGHT_ORIGINAL ", 1)[1].split("NPC_FLIGHT_RESTORED ", 1)
+        restored, return_only = restored.split("NPC_RETURN_RESTORED ", 1)
+        return_original = original.split("NPC_RETURN_ORIGINAL ", 1)[1]
+        catch = r"^DUEL_SABER_CATCH t=(\d+) actor=desann$"
+        catch_time = re.search(catch, original, re.M)[1]
+        for section, cues in ((original, ("saberspin2", "saberhum2")), (restored, ("saberspin2", "saberhum2")),
+                              (return_only, ("saberhum2",))):
+            completed = re.search(catch, section, re.M)
+            assert completed and completed[1] == catch_time
+            snapshots = re.findall(r"SOUND_OUTPUT .*?SOUND_VOICES_END", section[:completed.start()], re.S)
+            assert len(snapshots) == len(cues)
+            for snapshot, cue in zip(snapshots, cues, strict=True):
+                voices = re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/(saberspin2|saberhum2)\.wav$", snapshot, re.M)
+                assert voices == [cue], (cue, voices)
+            assert f"SABER_HELD_HUM t={int(catch_time) + 16} actor=desann sample=" in section
+        transition = r"^SABER_FLIGHT_SOUND .* actor=desann .*"
+        def before_catch(section, pattern):
+            return re.findall(pattern, section[:re.search(catch, section, re.M).start()], re.M)
+        events = before_catch(original, transition)
+        assert len(events) == 1 and events == before_catch(restored, transition)
+        assert not before_catch(return_only, transition)
+        poses = r"^SABER_FLIGHT_AXIS t=(\d+) hilt=\S+ (.+)$"
+        first = before_catch(original, poses)
+        tail = before_catch(return_original, poses)
+        assert first and first == before_catch(restored, poses)
+        assert tail and tail == before_catch(return_only, poses)
+        print(f"Desann restored both flight loops and caught on the same tick; {len(first)} matching poses from outbound and {len(tail)} from return.")
+        return
     if args.reload_throw:
         check_flight_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
