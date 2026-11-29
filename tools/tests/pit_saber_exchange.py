@@ -593,18 +593,18 @@ def check_natural_lock_restore(trace, disarm=False):
     before = poses.findall(live)
     after = poses.findall(restored)
     assert before and [frame for frame, _ in before] == [frame for frame, _ in after]
-    release = re.search(r"^SABER_RELEASE t=(\d+)", live, re.M)
-    assert release
+    endings = re.findall(r"^SABER_RELEASE t=\d+ actor=(\S+) .*?clipEnd=(\d+)", live, re.M)
+    assert {actor for actor, _ in endings} == {"player1", "tavion"}, endings
+    for actor, end in endings:
+        actor_ticks = [int(frame.split()[1][2:]) for frame, _ in before if f" actor={actor} " in frame]
+        assert actor_ticks and max(actor_ticks) >= int(end), (actor, end, actor_ticks[-1:])
     if disarm:
         for event in ("SABER_UNLOCK", "SABER_LOCK_FINISH", "SABER_HILT_SOUND", "SABER_FLIGHT_AXIS", "JKX_PLAYER_SABER_CATCH"):
             pattern = rf"^{event}\b.*$"
             original = re.findall(pattern, live, re.M)
             assert original and original == re.findall(pattern, restored, re.M), event
     for (frame, blade), (_, replayed) in zip(before, after):
-        if disarm or int(frame.split()[1][2:]) < int(release[1]):
-            assert blade == replayed, (frame, blade, replayed)
-        if blade != replayed:
-            print(f"Blade restore discrepancy {frame}: live {blade}, restored {replayed}")
+        assert blade == replayed, (frame, blade, replayed)
     print(f"Compared {len(before)} complete fighter poses across lock reload")
 
 
@@ -3517,6 +3517,9 @@ void presentAlternateTarget() {
     if args.check_swing_audio:
         required = {("desann", 4)} if args.battle else {("player1", args.style), ("tavion", 5)}
         check_swing_audio(engine_log.read_text(encoding="utf-8", errors="replace"), root, required)
+    if args.replay_wound or args.wounded_checkpoint:
+        if "Savegame script checksum mismatch" in engine_log.read_text(encoding="utf-8", errors="replace"):
+            raise RuntimeError("Pit restarted instead of restoring the duel. Regenerate the isolated save with --wounded-checkpoint.")
     if args.desann_guard:
         report_desann_guard(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
