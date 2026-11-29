@@ -20,10 +20,14 @@ CONTROLLED_LEDGE_MARKER = 841027
 def check_shielded_contact(trace):
     # Compare actual health and shield loss with Outcast's two successive location rules.
     samples = {}
+    flight_rates = {}
     shield = 25
     qualified = 0
     pending = None
     for line in trace.splitlines():
+        flight = re.match(r"SABER_NPC_FLIGHT t=(\d+) baseDamage=([\d.]+) .* actor=tavion$", line)
+        if flight:
+            flight_rates[flight[1]] = float(flight[2])
         sample = re.match(r"SABER_HIT_LOCATION t=(\d+) victim=player1 .*?fraction=([\d.]+) quarters=(\d+)", line)
         if sample:
             samples.setdefault(sample[1], []).append((float(sample[2]), int(sample[3])))
@@ -40,7 +44,7 @@ def check_shielded_contact(trace):
         if initial <= 0 or not regions or not regions[0][0]:
             continue
         fraction, critical = max(regions, key=lambda region: region[0])
-        base = 0.1 if definition == "damage_saber_contact" else 2.5 * int(hit[4])
+        base = flight_rates.get(hit[2], 0.1 if definition == "damage_saber_contact" else 2.5 * int(hit[4]))
         raw = math.ceil(max(5, min(50, 50 * fraction * base, float(hit[5]) * critical / 4)))
         absorbed = min(initial, math.ceil(raw * 0.4))
         expected = math.ceil((raw - absorbed) * regions[0][1] / 4)
@@ -2452,6 +2456,7 @@ def main():
     mode.add_argument("--from-spawn", action="store_true",
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
+    parser.add_argument("--trace-pose", action="store_true", help="log joint matrices for offline saber mesh comparisons")
     parser.add_argument("--check-shielded-contact", action="store_true", help="check Tavion's saber damage against the player's partial shields on the safe-left route")
     parser.add_argument("--check-torso-power", action="store_true", help="compare unboosted safe-left sweeps with the local retail animation enum")
     parser.add_argument("--check-neutral-aim", action="store_true", help="compare neutral medium cuts with and without target selection on the saved Pit floor")
@@ -2644,6 +2649,8 @@ def main():
         parser.error("--lateral-cuts requires --engage-tavion")
     if args.check_shielded_contact and not (args.engage_tavion and args.style == 2 and args.skill == 1):
         parser.error("--check-shielded-contact requires --engage-tavion --style 2 --skill 1")
+    if args.trace_pose and not args.engage_tavion:
+        parser.error("--trace-pose requires --engage-tavion")
     if args.engage_tavion and not (args.native_only and args.from_spawn):
         parser.error("--engage-tavion requires --native-only --from-spawn")
     if args.exhaust_return and args.return_wall != "solid":
@@ -3101,6 +3108,8 @@ def main():
         # Start diagonally left relative to the authored spawn view, before locking aim.
         if args.check_shielded_contact:
             native.extend(["g_debugDamage 1", "testMission call equipPartialShield"])
+        if args.trace_pose:
+            native.append("d_saberTracePose 1")
         native.extend(["set g_saberAutoBlocking 1", "set com_fixedTic 1", "wait 3", "getviewpos",
                        "openq4_testInput 1200 forward 90 left 90", "wait 78", "getviewpos",
                        "openq4_testInput 1600 forward 127", "wait 104", "getviewpos",
@@ -4009,6 +4018,9 @@ void presentAlternateTarget() {
             raise RuntimeError("No confirmed independent torso busy defense and duck against Luke")
     if args.engage_tavion:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.trace_pose:
+            from saber_pose_replay import compare_tavion
+            compare_tavion(trace, root / ".install/jkx/models/jk2")
         if args.check_shielded_contact:
             check_shielded_contact(trace)
             return
