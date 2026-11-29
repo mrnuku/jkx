@@ -1306,7 +1306,7 @@ int LockStrength( idActor &actor ) {
 	const char *type  = actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) );
 	const int base = actor.IsType( jkxJedi::Type ) && ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) )
 						 ? 5
-						 : actor.spawnArgs.GetInt( "saber_offense", "1" );
+						 : actor.spawnArgs.GetInt( "saber_offense" );
 	const int strength = base + jk2::RandomInteger( gameLocal.random, skill + 1 );
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_LOCK_STRENGTH t=%d actor=%s class=%s base=%d strength=%d\n", gameLocal.time,
@@ -2306,8 +2306,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			continue;
 		}
 		const int powerA   = ClashPower( a.power, a.specialAttack, MasterSaberDefender( *defender ) );
-		const int offenseA = attacker->spawnArgs.GetInt( "saber_offense", "1" );
-		const int offenseB = defender->spawnArgs.GetInt( "saber_offense", "1" );
+		const int offenseA = attacker->spawnArgs.GetInt( "saber_offense" );
+		const int offenseB = defender->spawnArgs.GetInt( "saber_offense" );
 		bool	  eligible = false;
 		if ( attackA && attackB ) {
 			eligible =
@@ -2378,7 +2378,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		const int defense = defender->spawnArgs.GetInt( "saber_defense" );
 		if ( !guard.activeDefense ) {
 			// WP_SaberDamageTrace breaks a ready or parrying blade even without active defense.
-			const int  margin = attacker->spawnArgs.GetInt( "saber_offense", "1" ) - defense;
+			const int  margin = attacker->spawnArgs.GetInt( "saber_offense" ) - defense;
 			const int  roll =
 				swing.power > 2 ? 0 : GuardSkillDraw( jk2::RandomInteger( gameLocal.random, 32768 ), margin + 1 );
 			const bool follow = swing.power > 2 || roll != 0;
@@ -2421,8 +2421,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				continue;
 			}
 			bool		follow;
-			if ( !WeakGuardBreak( dot, swing.posePower, defense, attacker->spawnArgs.GetInt( "saber_offense", "1" ),
-								  follow, []( int count ) {
+			if ( !WeakGuardBreak( dot, swing.posePower, defense, attacker->spawnArgs.GetInt( "saber_offense" ), follow,
+								  []( int count ) {
 									  return GuardSkillDraw( jk2::RandomInteger( gameLocal.random, 32768 ), count );
 								  } ) ) {
 				reaction.attackerRecoil = swing.controller->Bounce( );
