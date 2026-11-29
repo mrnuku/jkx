@@ -83,7 +83,9 @@ def compare_actor(trace, models, actor, model):
     lines = iter(enumerate(log_lines))
     totals = Counter()
     intervals = 0
-    for _, line in lines:
+    depth_errors = {}
+    discrepancies = []
+    for line_index, line in lines:
         ray = re.fullmatch(rf"SABER_PLAYER_RAY t=(\d+) target={re.escape(actor)} .* front=(\d) back=(\d) spans=(\d+)", line)
         if not ray:
             continue
@@ -101,7 +103,10 @@ def compare_actor(trace, models, actor, model):
         live = re.match(r"SABER_RADIUS_INTERVAL enter=(\S+) exit=(\S+)", log_lines[row+1])
         if live:
             values = tuple(map(float, live.groups()))
-            assert spans[1] and all(abs(x-y) < 0.02 for x, y in zip(values, spans[1])), (ray[0], values, spans[1])
+            assert spans[1], (ray[0], values)
+            depth_errors[line_index] = abs((values[1] - values[0]) - (spans[1][1] - spans[1][0]))
+            if any(abs(x-y) >= 0.02 for x, y in zip(values, spans[1])):
+                discrepancies.append((line_index, ray[0], values, spans[1]))
             intervals += 1
         outcome = (int(ray[4]) > 0, *hits)
         totals[outcome] += 1
@@ -113,4 +118,41 @@ def compare_actor(trace, models, actor, model):
         print(f"Native / Ghoul2 display / Ghoul2 trace mesh candidate {outcome}: {total} rays")
     if intervals:
         assert not any(live != authored for live, _, authored in totals), totals
+    if discrepancies and actor == "ally_target" and model == "luke":
+        audit_allied_damage(log_lines, depth_errors, {row for row, *_ in discrepancies})
+    assert not discrepancies, discrepancies
     return intervals
+
+
+def audit_allied_damage(lines, depth_errors, discrepancies):
+    """Bound changes to the recorded armed Luke's damage from replayed ray depths alone."""
+    errors = []
+    affected = False
+    fraction = 0.0
+    quarters = 0
+    sweep = None
+    for i, line in enumerate(lines):
+        if i in depth_errors:
+            errors.append(depth_errors[i])
+            affected |= i in discrepancies
+        sample = re.match(r"SABER_HIT_LOCATION t=\d+ victim=ally_target .*?fraction=(\S+) quarters=(\d+)", line)
+        if sample and float(sample[1]) > fraction:
+            fraction, quarters = float(sample[1]), int(sample[2])
+        end = re.match(r"SABER_PLAYER_SWEEP t=(\d+) .*?baseDamage=(\S+)", line)
+        if end:
+            # The moving ray multiplier is at most one; the stationary ray uses four.
+            # ceil(x) can move by at most ceil(abs(delta)). Include all rays in the pass.
+            rate = float(end[2])
+            margin = sum(math.ceil(error * 4 * rate) for error in errors)
+            sweep = (end[1], margin, fraction, quarters, rate) if affected else None
+            errors, affected, fraction, quarters = [], False, 0.0, 0
+        hit = re.match(r"JKX_DUELIST_HIT player1 ally_target -?\d+ t=(\d+) damage=(\d+) .*?total=(\S+)", line)
+        if hit and sweep and hit[1] == sweep[0]:
+            _, margin, fraction, quarters, rate = sweep
+            total = float(hit[3])
+            cap = 50 * fraction * rate
+            lower = max(0.0, total - margin) * quarters / 4
+            # Allow for the single-precision location constants when testing saturation.
+            result = "stays capped" if lower > cap + 0.01 else "requires exact damage replay"
+            print(f"Luke at {hit[1]} ms: raw {total:g} +/- {margin}, weighted minimum {lower:g}, "
+                  f"location cap {cap:g}, health loss {hit[2]}: {result}")
