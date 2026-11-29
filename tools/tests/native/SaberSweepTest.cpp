@@ -4,6 +4,7 @@
 #include "../../../src/idlib/math/RandomInteger.h"
 
 #include <cstring>
+#include <cmath>
 
 struct vector_t {
 	float x;
@@ -28,6 +29,17 @@ struct vector_t {
 
 	float LengthSqr( ) const {
 		return x * x + y * y + z * z;
+	}
+
+	float Length( ) const {
+		return std::sqrt( LengthSqr( ) );
+	}
+
+	void Normalize( ) {
+		const float length = Length( );
+		if ( length > 0 ) {
+			*this = *this * ( 1.0f / length );
+		}
 	}
 
 	float operator*( const vector_t &other ) const {
@@ -200,6 +212,17 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	jkx::saberRadiusRay_t ray;
+	vector_t			  normal;
+	const vector_t		  a{ 1.9f, 1.9f, 6 };
+	const vector_t		  b{ 3, 1.9f, 6 };
+	const vector_t		  c{ 1.9f, 3, 6 };
+	if ( !ray.Set( { 0, 0, 0 }, { 0, 0, 10 }, 2 ) || ( ray.Outside( a ) & ray.Outside( b ) & ray.Outside( c ) ) ||
+		 ray.ContactDistance( a, b, c, normal ) != 6 || normal.z != 1 ||
+		 !( ray.Outside( { 2, 1, 5 } ) & ray.Outside( { 3, 0, 4 } ) & ray.Outside( { 3, 3, 8 } ) ) ||
+		 ray.ContactDistance( { 3, 0, 4 }, { 3, 0, 5 }, { 3, 1, 5 }, normal ) != 5 ) {
+		return 101;
+	}
 	const jkx::saberMoveName_t rebounds[] = { jkx::LS_B1_BR, jkx::LS_B1__R, jkx::LS_B1_TR, jkx::LS_B1_T_,
 											  jkx::LS_B1_TL, jkx::LS_B1__L, jkx::LS_B1_BL, jkx::LS_B1_BR };
 	for ( int quadrant = jkx::SABER_BR; quadrant <= jkx::SABER_B; ++quadrant ) {

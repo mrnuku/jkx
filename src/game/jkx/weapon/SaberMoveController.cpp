@@ -687,8 +687,93 @@ float SaberTraceRadius( const idActor &actor ) {
 	return 0.0f;
 }
 
-bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &start, const idVec3 &end, float multiplier,
-				bool extrapolate, const idVec3 &bladeAxis ) {
+// Lifetime is one blade sweep. Reuse the posed surface triangles across its radial samples.
+struct saberTracePose_t {
+	idEntity	  *actor	= NULL;
+	idRenderModel *mesh		= NULL;
+	idRenderModel *snapshot = NULL;
+
+	~saberTracePose_t( ) {
+		delete snapshot;
+	}
+
+	bool Bind( idActor &target ) {
+		if ( actor == &target ) {
+			return snapshot != NULL;
+		}
+		delete snapshot;
+		snapshot					 = NULL;
+		actor						 = &target;
+		const renderEntity_t &visual = *target.GetRenderEntity( );
+		if ( !visual.hModel || !visual.joints || visual.hModel != target.GetAnimator( )->ModelHandle( ) ) {
+			return false;
+		}
+		idStr path = visual.hModel->Name( );
+		if ( path.Icmpn( "models/jk2/", 11 ) ) {
+			return false;
+		}
+		path.StripFileExtension( );
+		path += "_saber_trace.md5mesh";
+		mesh = renderModelManager->CheckModel( path );
+		if ( !mesh || mesh->NumJoints( ) != visual.numJoints ) {
+			return false;
+		}
+		renderEntity_t pose = visual;
+		pose.hModel			= mesh;
+		pose.customSkin		= NULL;
+		pose.customShader	= NULL;
+		snapshot			= mesh->InstantiateDynamicModel( &pose, NULL, NULL );
+		return snapshot != NULL;
+	}
+
+	int Trace( const renderEntity_t &visual, const idVec3 &start, const idVec3 &end, float radius,
+			   saberBodyInterval_t &out ) const {
+		const idMat3	 inverse = visual.axis.Transpose( );
+		saberRadiusRay_t ray;
+		if ( !ray.Set( ( start - visual.origin ) * inverse, ( end - visual.origin ) * inverse, radius ) ) {
+			return 0;
+		}
+		int			hits			= 0;
+		float		last			= 0.0f;
+		const char *previousSurface = NULL;
+		for ( int i = 0; i < snapshot->NumBaseSurfaces( ) && hits < 16; ++i ) {
+			const modelSurface_t &surface = *snapshot->Surface( i );
+			const srfTriangles_t *tri	  = surface.geometry;
+			const char			 *name	  = mesh->GetHitSurfaceName( surface.id );
+			// MD5 appends a reversed copy immediately after a two-sided material.
+			if ( !tri || !tri->verts || !name || name == previousSurface ) {
+				continue;
+			}
+			previousSurface = name;
+			for ( int j = 0; j + 2 < tri->numIndexes && hits < 16; j += 3 ) {
+				const int	  a	 = tri->indexes[ j ];
+				const int	  b	 = tri->indexes[ j + 1 ];
+				const int	  c	 = tri->indexes[ j + 2 ];
+				const idVec3 &v0 = tri->verts[ a ].xyz;
+				const idVec3 &v1 = tri->verts[ b ].xyz;
+				const idVec3 &v2 = tri->verts[ c ].xyz;
+				if ( ray.Outside( v0 ) & ray.Outside( v1 ) & ray.Outside( v2 ) ) {
+					continue;
+				}
+				idVec3		normal;
+				const float distance = ray.ContactDistance( v0, v1, v2, normal );
+				if ( hits == 0 || distance < out.enter ) {
+					out = { distance, ray.length, mesh->NearestJoint( surface.id, a, b, c ),
+							name,	  distance,	  normal * visual.axis };
+				}
+				last = Max( distance, last );
+				++hits;
+			}
+		}
+		if ( hits > 1 && last > 0.0f ) {
+			out.exit = last;
+		}
+		return hits > 0 ? 1 : 0;
+	}
+};
+
+bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t &tracePose, const idVec3 &start,
+				const idVec3 &end, float multiplier, bool extrapolate, const idVec3 &bladeAxis ) {
 	idActor	   *owner	  = sweep.actor.GetEntity( );
 	idVec3		direction = end - start;
 	const float length	  = direction.Normalize( );
@@ -801,7 +886,9 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		}
 		jkx::saberBodyInterval_t spans[ 32 ];
 		++pass.actorTests;
-		const int n = jkx::TraceSaberBody( *victim, start, wall.endpos, spans, 32, NULL, radius );
+		const int n = radius > 0.0f && tracePose.Bind( *static_cast<idActor *>( victim ) )
+						  ? tracePose.Trace( *victim->GetRenderEntity( ), start, wall.endpos, radius, spans[ 0 ] )
+						  : jkx::TraceSaberBody( *victim, start, wall.endpos, spans, 32, NULL, radius );
 		if ( d_saberBattleLog.GetBool( ) && owner->IsType( idPlayer::Type ) && sweep.baseDamage >= 1.0f &&
 			 victim->GetRenderEntity( ) && victim->GetModelDefHandle( ) >= 0 ) {
 			const renderEntity_t &pose		 = *victim->GetRenderEntity( );
@@ -822,6 +909,10 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 				for ( int joint = 0; joint < pose.numJoints; ++joint ) {
 					gameLocal.Printf( "SABER_TRACE_JOINT %d %s\n", joint,
 									  idStr::FloatArrayToString( pose.joints[ joint ].ToFloatPtr( ), 12, 7 ) );
+				}
+				if ( tracePose.snapshot && n == 1 ) {
+					gameLocal.Printf( "SABER_RADIUS_INTERVAL enter=%.6f exit=%.6f\n", spans[ 0 ].enter,
+									  spans[ 0 ].exit );
 				}
 			}
 		}
@@ -870,9 +961,9 @@ idVec3 SaberSweepDirection( const idVec3 &start, const idVec3 &end, float fracti
 	return ( from + ( end.ToAngles( ) - from ).Normalize180( ) * fraction ).ToForward( );
 }
 
-idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, idVec3 before, idVec3 after, float oldLength,
-						  float length, const idVec3 &oldTip, bool useArc ) {
-	bool		 hitWorld  = SampleRay( sweep, pass, sweep.previousBase, sweep.base, 1.0f, true, after );
+idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t &tracePose, idVec3 before,
+						  idVec3 after, float oldLength, float length, const idVec3 &oldTip, bool useArc ) {
+	bool		 hitWorld  = SampleRay( sweep, pass, tracePose, sweep.previousBase, sweep.base, 1.0f, true, after );
 	const idVec3 motion	   = sweep.base - sweep.previousBase;
 	idVec3		 finalBase = sweep.base;
 	idVec3		 finalTip  = sweep.tip;
@@ -893,7 +984,8 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, idVec3 
 		idVec3		 axis	  = fraction == 1.0f ? after : ( from + delta * fraction ).ToForward( );
 		for ( step = 8.0f; step < Min( length, oldLength ); step += 12.0f ) {
 			hitWorld =
-				SampleRay( sweep, pass, previous + before * step, base + axis * step, 1.0f, true, axis ) || hitWorld;
+				SampleRay( sweep, pass, tracePose, previous + before * step, base + axis * step, 1.0f, true, axis ) ||
+				hitWorld;
 			if ( pass.guard.fraction < 1.0f ) {
 				// Outcast saves this tip before shortening the direction for the next radial sample.
 				finalBase = sweep.previousBase + motion * pass.guard.fraction;
@@ -916,7 +1008,7 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, idVec3 
 						  sweep.actor.GetEntity( )->GetName( ), pass.guard.fraction,
 						  ( sweep.tip - finalTip ).Length( ) );
 	}
-	SampleRay( sweep, pass, oldTip, finalTip, weight, false, after );
+	SampleRay( sweep, pass, tracePose, oldTip, finalTip, weight, false, after );
 	return finalTip;
 }
 
@@ -957,11 +1049,12 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 	// points along the blade at 8, 20, 32... units, and finally the tip.
 	// WP_SaberDamageTrace constructs both tip positions at the current blade length.
 	const idVec3 oldTip = sweep.previousBase + before * length;
+	saberTracePose_t tracePose;
 	if ( sweep.base.Compare( sweep.previousBase, 0.0001f ) && sweep.tip.Compare( oldTip, 0.0001f ) ) {
-		SampleRay( sweep, pass, sweep.base, sweep.tip, 4.0f, false, after );
+		SampleRay( sweep, pass, tracePose, sweep.base, sweep.tip, 4.0f, false, after );
 		return;
 	}
-	SampleMovingBlade( sweep, pass, before, after, oldLength, length, oldTip, sweep.useArc );
+	SampleMovingBlade( sweep, pass, tracePose, before, after, oldLength, length, oldTip, sweep.useArc );
 }
 
 void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
@@ -1793,8 +1886,9 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 			const idVec3 corner			= start + forward * 8.0f + across * probe.distanceAlongBlade;
 			const idVec3 lift			= up * probe.heightAboveBlade;
 			guard.bounds = idBounds( corner - across - up + lift, corner + forward + across + up + lift );
-			const idVec3 tip =
-				SampleMovingBlade( sweep, pass, across, endAxis, probe.length, probe.length, sweep.previousTip, true );
+			saberTracePose_t tracePose;
+			const idVec3 tip = SampleMovingBlade( sweep, pass, tracePose, across, endAxis, probe.length, probe.length,
+												  sweep.previousTip, true );
 			gameLocal.Printf( "SABER_GUARD_PROBE mode=%d fraction=%.4f tipTravel=%.2f\n", i, pass.guard.fraction,
 							  ( tip - sweep.previousTip ) * forward );
 		}
@@ -1826,7 +1920,8 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 			pass.guard.fraction = 1.0f;
 			pass.guard.defender = -1;
 			const bool useArc	= SaberSweepUsesArc( probe.move, probe.torso, probe.slowed );
-			SampleMovingBlade( sweep, pass, across, forward, 48.0f, 48.0f, sweep.previousTip, useArc );
+			saberTracePose_t tracePose;
+			SampleMovingBlade( sweep, pass, tracePose, across, forward, 48.0f, 48.0f, sweep.previousTip, useArc );
 			gameLocal.Printf( "SABER_ARC_PROBE move=%d clip=%s slow=%d rays=%d\n", int( probe.move ), probe.torso,
 							  int( probe.slowed ), pass.sampleRays );
 		}

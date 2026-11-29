@@ -4019,8 +4019,8 @@ void presentAlternateTarget() {
     if args.engage_tavion:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
         if args.trace_pose:
-            from saber_pose_replay import compare_tavion
-            compare_tavion(trace, root / ".install/jkx/models/jk2")
+            from saber_pose_replay import compare_actor
+            compare_actor(trace, root / ".install/jkx/models/jk2", "tavion", "tavion")
         if args.check_shielded_contact:
             check_shielded_contact(trace)
             return
