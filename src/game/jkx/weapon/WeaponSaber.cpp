@@ -653,7 +653,8 @@ bool jkxWeaponSaber::UsingForceInFlight( const idPlayer &player ) {
 }
 
 bool jkxWeaponSaber::StartThrow( ) {
-	if ( owner == NULL || OffenseRank( ) <= 0 || !handMountReady || !IsReady( ) ||
+	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || !handMountReady || !IsReady( ) ||
 		 saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE || wfl.disabled || IsHidden( ) ||
 		 PlayerBlocksSaberLaunch( *owner ) || owner->spawnArgs.GetBool( "script_unarmed" ) ||
 		 owner->spawnArgs.GetBool( "script_player_locked" ) ) {

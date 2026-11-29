@@ -726,6 +726,7 @@ def main() -> None:
         label = "pit-player-throw-ranks"
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
                     "testWeaponScope weapon_saber", "pm_thirdPerson 1", "wait 90", "set d_saberBattleLog 1",
+                    "testMission call disableMeleeOffense", "wait 2",
                     *throw_commands, "testMission call throwRank1", "wait 60",
                     "echo SCRIPT_WEAPON_LOCK", "testMission call lockPlayerWeapons", "wait 2",
                     "openq4_testInput 32 impulse 14", "wait 100", "testMission call reportHolsteredHilt", "wait 2",
@@ -863,7 +864,8 @@ def main() -> None:
                         for rank in (1, 2, 3))
         ranks += "".join(f'void lowThrowRank{rank}() {{ throwRank{rank}(); $player1.setKey("force_energy", "19"); }}\n'
                          for rank in (1, 2, 3))
-        ranks += ('void lockPlayerWeapons() { $player1.setKey("lock_player_weapons", "1"); }\n'
+        ranks += ('void disableMeleeOffense() { $player1.setKey("saber_offense", "0"); }\n'
+                  'void lockPlayerWeapons() { $player1.setKey("lock_player_weapons", "1"); }\n'
                   'void unlockPlayerWeapons() { $player1.setKey("lock_player_weapons", "0"); }\n')
         override.write_text(SCRIPT + ranks + boss_script, encoding="ascii")
         text = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
