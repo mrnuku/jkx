@@ -532,8 +532,9 @@ def holstered_commands():
                  "openq4_testInput 1000 zoom aim throw_target joint thoracic", "wait 6",
                  "openq4_testInput 32 impulse 0", "wait 100", "openq4_testInput 0", "remove throw_target",
                  "testMission call reportHolsteredHilt", "wait 2", "saveGame blaster_loose_hilt", "wait 3",
-                 "loadGame blaster_loose_hilt", "testMission call reportHolsteredHilt", "wait 1000",
-                 "testMission call reportHolsteredHilt", "wait 2",
+                 "echo LIVE_TIMEOUT", "wait 1000", "testMission call reportHolsteredHilt", "wait 2",
+                 "echo REPLAY_TIMEOUT", "loadGame blaster_loose_hilt", "testMission call reportHolsteredHilt",
+                 "wait 1000", "testMission call reportHolsteredHilt", "wait 2", "echo TIMEOUT_END",
                  "openq4_testInput 64 impulse 2", "wait 55", "testMission call reportHolsteredHilt", "wait 2",
                  "echo SWITCH_TO_BLASTER_END", "loadGame player_throw_deflect"]
     commands += ["loadGame blaster_loose_hilt", "echo RESELECT_LOOSE_SABER", "openq4_testInput 64 impulse 2",
@@ -561,7 +562,15 @@ def check_holstered_recovery(text):
     assert len(deadlines) == 2 and int(deadlines[1]) - int(deadlines[0]) == 112, deadlines
     holstered = text.partition("SWITCH_TO_BLASTER")[2].partition("SWITCH_TO_BLASTER_END")[0]
     assert "LOOSE_SABER_RELEASE" in holstered and holstered.count("weapon=weapon_bryar loose=1") == 2, holstered[-1800:]
-    assert "sample=sound/jk2/saber_catch.wav" in holstered and "weapon=weapon_bryar loose=0" in holstered
+    saved = re.search(r"^LOOSE_SABER_SAVE owner=player1 .* settled=(\d+)$", holstered, re.M)
+    assert saved, "Expected a stationary hilt at the checkpoint"
+    settled = int(saved[1])
+    live, replay = holstered.split("LIVE_TIMEOUT ", 1)[1].split("REPLAY_TIMEOUT ", 1)
+    for interval in (live, replay.split("TIMEOUT_END ", 1)[0]):
+        catches = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch\.wav ", interval, re.M)
+        assert catches == [str(settled + (15000 // 16 + 1) * 16)], (settled, catches)
+        assert interval.count("weapon=weapon_bryar loose=0 active=0") == 1, interval[-1800:]
+    print(f"Live and restored hilts recovered once, {int(catches[0]) - settled} ms after settling, with the Bryar equipped")
     assert "weapon=weapon_saber loose=0 active=1" in holstered
     reselected = text.partition("RESELECT_LOOSE_SABER")[2].partition("RESELECT_LOOSE_END")[0]
     assert "weapon=weapon_saber loose=1 active=0" in reselected and "JKX_PLAYER_SABER_CATCH" in reselected and "weapon=weapon_saber loose=0" in reselected
