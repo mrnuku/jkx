@@ -220,7 +220,22 @@ void jkxJedi::Spawn( ) {
 	args.Set( "classname", "duelist_hilt" );
 	args.SetFloat( "s_diversity", 0.0f );
 	args.Set( "spawnclass", "idAnimatedEntity" );
-	args.Set( "model", "saber_hilt_model" );
+	const char *npcClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
+	const char *hiltDef	 = "saber_hilt_reborn";
+	if ( kyleClass ) {
+		hiltDef = "weapon_saber";
+	} else if ( !idStr::Icmp( npcClass, "luke" ) ) {
+		hiltDef = "saber_hilt_luke";
+	} else if ( !idStr::Icmp( npcClass, "desann" ) ) {
+		hiltDef = "saber_hilt_desann";
+	}
+	const idDict *definition = gameLocal.FindEntityDefDict( hiltDef, false );
+	if ( definition == NULL ) {
+		gameLocal.Error( "Missing saber hilt definition %s for %s", hiltDef, GetName( ) );
+		return;
+	}
+	args.Set( "model", definition->GetString( "model_world" ) );
+	args.Set( "throw_hilt_def", hiltDef );
 	idEntity *entity = NULL;
 	if ( gameLocal.SpawnEntityDef( args, &entity, false ) && entity != NULL ) {
 		hilt = static_cast<idAnimatedEntity *>( entity );
@@ -230,6 +245,11 @@ void jkxJedi::Spawn( ) {
 		spawnArgs.GetMatrix( "saber_hand_axis", NULL, handAxis );
 		entity->GetPhysics( )->SetAxis( handAxis );
 		entity->GetPhysics( )->SetContents( 0 );
+		if ( DebugActions( ) ) {
+			const idRenderModel *model = hilt.GetEntity( )->GetAnimator( )->ModelHandle( );
+			gameLocal.Printf( "JEDI_HILT actor=%s definition=%s mesh=%s\n", GetName( ), hiltDef,
+							  model != NULL ? model->Name( ) : "<missing>" );
+		}
 	}
 }
 
@@ -409,6 +429,7 @@ void jkxJedi::OnDeath( ) {
 		flight.SetAngles( "throw_spin", spawnArgs.GetAngles( "throw_spin" ) );
 		flight.SetInt( "throw_bounce_elapsed", spawnArgs.GetInt( "throw_bounce_elapsed" ) );
 		flight.SetInt( "throw_spin_time", gameLocal.time );
+		flight.Set( "throw_hilt_def", hilt.GetEntity( )->spawnArgs.GetString( "throw_hilt_def", "weapon_saber" ) );
 		jkxLooseSaber::Release( *this, flight, hilt.GetEntity( )->spawnArgs.GetString( "model" ) );
 		hilt.GetEntity( )->Hide( );
 	}
@@ -4426,7 +4447,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 }
 
 void jkxJedi::PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &position, bool returning ) {
-	const idDict  *definition = gameLocal.FindEntityDefDict( "weapon_saber", false );
+	const idDict  *definition = jkx::SaberHiltDefinition( weapon );
 	renderEntity_t model;
 	idVec3		   bladeBase;
 	idMat3		   bladeAxis;
@@ -4904,8 +4925,8 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 
 bool jkxJedi::ReadBladeSocket( idVec3 &base, idMat3 &axis ) {
 	idAnimatedEntity *weapon = hilt.GetEntity( );
-	const idDict	 *def	 = gameLocal.FindEntityDefDict( "weapon_saber", false );
-	if ( weapon == NULL || def == NULL ) {
+	const idDict	 *def	 = weapon ? jkx::SaberHiltDefinition( *weapon ) : NULL;
+	if ( def == NULL ) {
 		return false;
 	}
 	const jointHandle_t socket = weapon->GetAnimator( )->GetJointHandle( def->GetString( "saber_flash_joint" ) );

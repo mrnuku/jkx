@@ -4476,6 +4476,11 @@ void presentAlternateTarget() {
                         raise RuntimeError("Desann did not recover the intercepted hilt")
                     print(f"Desann switched to returning damage on the impact tick at {impact[1]} ms and caught the hilt")
                 elif args.hold_throw == 2:
+                    for wielder in ("desann", "luke"):
+                        stem = f"saber_hilt_{wielder}"
+                        expected = f"JEDI_HILT actor={wielder} definition={stem} mesh=models/jk2/{stem}.md5mesh"
+                        if expected not in native_trace.splitlines():
+                            raise RuntimeError(f"Missing retail hilt on {wielder}")
                     flight = launch + held
                     release_tick = check_guided_release(flight, int(re.search(starts, launch, re.M)[1]), args.sustain_throw)
                     realism = args.flight_realism or 0
