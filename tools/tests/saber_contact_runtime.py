@@ -171,6 +171,12 @@ void neutralRearTarget() {
 void reportRearTrace() {
     sys.println("REAR_LOOK " + $player1.getIntKey("lookEnemy"));
 }
+void holdLookSelection() {
+    $player1.setKey("lookTargetClearTime", "999999");
+}
+void forgetThrowTarget() {
+    $player1.setKey("lookEnemy", "0");
+}
 void clearLookOpponent() {
     $player1.setKey("lookEnemy", "0");
     $player1.setKey("lookTargetClearTime", "0");
@@ -619,6 +625,7 @@ def main() -> None:
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
     parser.add_argument("--flight-audio-reload", action="store_true", help="verify a player saber loop across an airborne save")
+    parser.add_argument("--throw-tracking", action="store_true", help="throw away from a nearby tracked enemy and repeat without a target")
     parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
     parser.add_argument("--travel-rank", action="store_true", help="carry rank-one saber throw through a native level exit")
     parser.add_argument("--flight-bolt", action="store_true", help="cross the player's airborne blade with an E-11 bolt")
@@ -657,7 +664,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
+    if not (args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -725,6 +732,20 @@ def main() -> None:
                     "saveGame pit_return_audio", *returning, "loadGame pit_flight_audio", "echo AUDIO_RESTORED",
                     *outbound, *returning, "loadGame pit_return_audio", "echo RETURN_RESTORED", *returning,
                     "echo SABER_SMOKE_DONE"]
+    if args.throw_tracking:
+        label = "pit-player-throw-tracking"
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "pm_thirdPerson 1", "d_saberBattleLog 1",
+                    "testMission call throwRank3", "wait 90", "testMission call faceAwayFromTarget", "wait 4",
+                    "saveGame tracked_throw_start"]
+        for case in ("tracked", "cleared"):
+            commands += ["loadGame tracked_throw_start", f"echo THROW_{case}"]
+            if case == "cleared":
+                commands += ["testMission call forgetThrowTarget"]
+            commands += ["testMission call holdLookSelection", "wait 3", "testMission call reportRearTrace",
+                         "testMission throw_target", "openq4_testInput 950 zoom", "wait 58", "testMission throw_target",
+                         "wait 100", "echo END_TRACKED_THROW"]
+        commands.append("echo SABER_SMOKE_DONE")
     if args.throw_ranks:
         label = "pit-player-throw-ranks"
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "testMission call smokeSetup", "give all",
@@ -926,6 +947,24 @@ void prepareTravel() {
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.throw_tracking:
+        for case in ("tracked", "cleared"):
+            trial = text.split(f"THROW_{case} ", 1)[1].split("END_TRACKED_THROW", 1)[0]
+            key = int(re.search(r"^REAR_LOOK (\d+)", trial, re.M)[1])
+            assert (key > 0) == (case == "tracked"), (case, key)
+            assert "JKX_PLAYER_SABER_THROW rank=3" in trial and "JKX_PLAYER_SABER_CATCH" in trial, case
+            actor = re.search(r"^testMission: name=throw_target .*?origin=\(([-\d.]+) ([-\d.]+) ", trial, re.M)
+            target = (float(actor[1]), float(actor[2]))
+            outbound = trial.split("JKX_PLAYER_SABER_RETURN", 1)[0]
+            positions = re.findall(r"^SABER_FLIGHT_AXIS .*?position=([-\d.]+) ([-\d.]+) ", outbound, re.M)
+            distances = [math.dist((float(x), float(y)), target) for x, y in positions]
+            assert len(distances) > 3, (case, positions)
+            if case == "tracked":
+                assert distances[-1] < 32 and distances[0] - distances[-1] > 100, distances
+            else:
+                assert min(distances) == distances[0] and distances[-1] - distances[0] > 100, distances
+            print(f"{case}: horizontal hilt-to-target distance {distances[0]:.1f} to {distances[-1]:.1f}")
+        return
     if args.flight_bolt:
         reflections = re.findall(r"^SABER_FLIGHT_REFLECT .*owner=player1 .*speed=1500.00 after=1500.00$", text, re.M)
         assert len(reflections) == 1 and re.search(r'^"saberBlocksCnt"\s+(?:\^7)?"1"$', text, re.M)

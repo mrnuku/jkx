@@ -910,7 +910,7 @@ idVec3 jkxWeaponSaber::ThrowTarget( int rank, const idVec3 &hand, idActor *&targ
 	}
 	const idVec3 forward = PlayerThrowForward( *owner );
 	if ( rank == 3 ) {
-		target = jkx::ThrownSaberEnemy( *owner, NULL, hand, position, false );
+		target = jkx::ThrownSaberEnemy( *owner, PlayerLookEnemy( *owner ), hand, position, false );
 		if ( target != NULL ) {
 			idVec3 goal = jkx::OutcastActorOrigin( *target );
 			goal.z += ( target->GetPhysics( )->GetAbsBounds( )[ 1 ].z - goal.z ) * 0.5f;
