@@ -19,6 +19,19 @@ enum saberLockResult_t {
 	LOCK_STALEMATE
 };
 
+// WP_SabersCheckLock tests both torso poses at each priority. Its first
+// argument is the attacker, including when the defender submitted the trace.
+inline saberMoveName_t LockLeadCut( saberMoveName_t first, saberMoveName_t second ) {
+	static const saberMoveName_t priority[] = { LS_A_BR2TL, LS_A_BL2TR, LS_A_L2R, LS_A_R2L,
+												LS_A_TR2BL, LS_A_TL2BR, LS_A_T2B };
+	for ( saberMoveName_t cut : priority ) {
+		if ( cut == first || cut == second ) {
+			return cut;
+		}
+	}
+	return LS_NONE;
+}
+
 // WP_SaberDamageTrace lowers only the tracing special against a master.
 inline int ClashPower( int power, bool special, bool master ) {
 	return power == 3 && special && master ? 2 : power;
