@@ -4346,7 +4346,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 
 	trace_t trace;
 	gameLocal.TraceBounds( this, trace, position, position + travel * Min( stride, distance ), thrownHiltBounds,
-						   returning ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX, this );
+						   saberMoves.FlyingHiltMask( CurrentBladeLength( ) > 0.0f ), this );
 	const idVec3 sweepStart = position;
 	position				= trace.endpos;
 	if ( DebugActions( ) ) {

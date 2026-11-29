@@ -132,6 +132,12 @@ void faceAwayFromTarget() {
 }
 void staggerThrowContact() {
     $throw_target.setOrigin($throw_target.getOrigin() + '0 8 0');
+    sys.setSpawnArg("mins", "-16 -16 0");
+    sys.setSpawnArg("maxs", "16 16 64");
+    sys.setSpawnArg("solid", "1");
+    entity panel = sys.spawn("func_static");
+    panel.setOrigin($throw_target.getOrigin());
+    panel.setContents(1);
 }
 void placeFlipTarget() {
     vector offset = '1 0 0' * sys.strToFloat(sys.getcvar("flipX")) + '0 1 0' * sys.strToFloat(sys.getcvar("flipY"));
@@ -966,6 +972,13 @@ void prepareTravel() {
             positions = re.findall(r"^SABER_FLIGHT_AXIS .*?position=([-\d.]+) ([-\d.]+) ", outbound, re.M)
             distances = [math.dist((float(x), float(y)), target) for x, y in positions]
             assert len(distances) > 3, (case, positions)
+            outbound_hits = re.findall(r"^JKX_DUELIST_HIT player1 throw_target \d+ t=(\d+) damage=([1-9]\d*) ", outbound, re.M)
+            if case == "tracked":
+                assert min(distances) < 8 and len(outbound_hits) >= 2, (distances, outbound_hits)
+                for tick, _ in outbound_hits:
+                    assert re.search(rf"^SABER_PLAYER_FLIGHT t={tick} baseDamage=10\.00 victims=1 blocked=0 ", outbound, re.M)
+            else:
+                assert not outbound_hits, (case, outbound_hits)
             if case != "cleared":
                 assert distances[-1] < 32 and distances[0] - distances[-1] > 100, distances
             else:
