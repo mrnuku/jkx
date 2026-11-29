@@ -297,6 +297,9 @@ def check_player_knockaway(trace, mode):
     trials = re.split(r"^PLAYER_BREAK_TRIAL_\d+ *$", trace, flags=re.M)[1:]
     assert len(trials) == 4
     for number, trial in enumerate(trials):
+        first_damage = re.search(r"^SABER_BODY_DAMAGE .*?victim=guard_attacker .*?health=(\d+)->", trial, re.M)
+        if first_damage and int(first_damage[1]) != 2000:
+            raise RuntimeError(f"Reborn had {first_damage[1]} health at the first blade hit in trial {number}")
         for hit in re.finditer(r"^DUEL_KNOCKAWAY t=(\d+) defender=guard_attacker .* attacker=player1 .* bound=1$", trial, re.M):
             tick = hit[1]
             assert re.search(rf"^SABER_INTERCEPT t={tick} attacker=player1 guard=guard_attacker ", trial, re.M)
@@ -334,6 +337,9 @@ def check_knockaway_restore(trace):
         return pattern.findall(interval.split("KNOCKAWAY_END", 1)[0])
     events = sequence(live)
     assert events == sequence(restored), "Restoring the loose hilt changed its sounds, catch or actor pose"
+    flight = re.compile(r"^SABER_FLIGHT_AXIS .*", re.M)
+    axes = flight.findall(live.split("KNOCKAWAY_END", 1)[0])
+    assert axes and axes == flight.findall(restored.split("KNOCKAWAY_END", 1)[0]), "Loose hilt trajectory changed on reload"
     assert any(f"start={start} end={end} legsClip={clip} torsoClip={clip}" in event for event in events)
     assert all("sample=saber_off " not in event for event in events)
     assert events.count("JKX_PLAYER_SABER_CATCH") == 1
@@ -561,12 +567,16 @@ def main():
         for trial in range(1 if args.reload_knockaway else 4):
             commands += ["loadGame player_strike_start", f"echo PLAYER_BREAK_TRIAL_{trial}"]
             commands += ["testMission call advanceDisarmRandom1"] * trial
-            for pulse in range(4 if args.reload_knockaway else 7):
-                if args.reload_knockaway and pulse == 1:
+            for pulse in range(3 if args.reload_knockaway else 7):
+                if args.reload_knockaway and pulse == 2:
                     commands += ["testMission player1", "saveGame pit_knockaway_recoil", "echo KNOCKAWAY_LIVE"]
                     replay_start = len(commands)
                 commands.append("openq4_testInput 800 attack aim guard_attacker joint thoracic")
-                commands += ["wait 10", "testMission player1"] * 5 if args.player_knockaway else ["wait 50"]
+                if args.reload_knockaway and pulse == 2:
+                    commands += ["wait 2", "testMission player1", "wait 8", "testMission player1"]
+                    commands += ["wait 10", "testMission player1"] * 4
+                else:
+                    commands += ["wait 10", "testMission player1"] * 5 if args.player_knockaway else ["wait 50"]
                 commands += ["openq4_testInput 0", "wait 10"]
         if args.reload_knockaway:
             replay = commands[replay_start:]
@@ -1394,13 +1404,12 @@ void setupPlayerGuard() {
     sys.setSpawnArg("angle", "270");
     sys.setSpawnArg("saber_style", "''' + ("1" if args.player_parry_timing or args.player_crossed_guard else "2" if args.player_guard_follow or args.player_guard_disarm == "unguarded-medium" else "3") + '''");
     sys.setSpawnArg("force_saber_throw_level", "0");
+    ''' + ('sys.setSpawnArg("map_health", "2000");' if args.player_break_guard or args.player_knockaway else "") + '''
     entity attacker = sys.spawn("reborn");
     placeOnFloor(attacker, '800 -1162 0');
     ''' + (f'attacker.setKey("saber_defense", "{3 if args.player_knockaway else 1}");' + '''
     attacker.setKey("no_enemy_chase", "1");
     attacker.setKey("no_acrobatics", "1");
-    attacker.setHealth(2000);
-    $player1.setHealth(2000);
     $player1.setKey("saber_offense", "3");''' if args.player_break_guard or args.player_knockaway else "") + '''
     ''' + ('attacker.setKey("saber_offense", "1");' if args.player_guard_follow else "") + '''
     attacker.setEnemy($player1);
