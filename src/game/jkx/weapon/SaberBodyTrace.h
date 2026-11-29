@@ -32,6 +32,56 @@ struct saberBodyInterval_t {
 	}
 };
 
+// Outcast SP G2_RadiusTracePolys tests a ray-aligned square prism. The impact
+// distance comes from the triangle plane even when the center ray misses its edges.
+struct saberRadiusRay_t {
+	idVec3 start;
+	idVec3 delta;
+	idVec3 side;
+	idVec3 up;
+	float  radius;
+	float  length;
+
+	bool Set( const idVec3 &from, const idVec3 &to, float width ) {
+		start  = from;
+		delta  = to - from;
+		length = delta.Length( );
+		radius = width;
+		if ( length <= 0.0f || radius <= 0.0f ) {
+			return false;
+		}
+		side = delta.Cross( idVec3{ 0, 0, 1 } );
+		if ( side.LengthSqr( ) < 0.1f ) {
+			side = delta.Cross( idVec3{ -1, 0, 0 } ); // Authored +Y in the converted coordinate system.
+		}
+		up = delta.Cross( side );
+		side.Normalize( );
+		up.Normalize( );
+		return true;
+	}
+
+	int Outside( const idVec3 &vertex ) const {
+		const idVec3 relative = vertex - start;
+		const float	 x		  = relative * side;
+		const float	 y		  = relative * up;
+		const float	 z		  = relative * delta;
+		return ( x <= -radius ) | ( ( x >= radius ) << 1 ) | ( ( y <= -radius ) << 2 ) | ( ( y >= radius ) << 3 ) |
+			   ( ( z <= 0.0f ) << 4 ) | ( ( z >= delta.LengthSqr( ) ) << 5 );
+	}
+
+	float ContactDistance( const idVec3 &a, const idVec3 &b, const idVec3 &c, idVec3 &normal ) const {
+		normal				 = ( b - a ).Cross( c - a );
+		const float divisor	 = normal * delta;
+		float		distance = ( a - start ).Length( );
+		if ( divisor <= -1e-8f || divisor >= 1e-8f ) {
+			const float fraction = ( normal * ( a - start ) ) / divisor;
+			distance			 = ( fraction < 0.0f ? -fraction : fraction ) * length;
+		}
+		normal.Normalize( );
+		return distance;
+	}
+};
+
 // Distances are measured along the same unit ray, in world units. The two
 // cursors start outside the posed model, even if both blade ends are inside.
 // Trace returns the nearest front-facing triangle and its joint.

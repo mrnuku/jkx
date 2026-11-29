@@ -738,6 +738,7 @@ def main() -> None:
     parser.add_argument("--look-corpse", action="store_true", help="check saber target selection after an opponent dies")
     parser.add_argument("--ordinary-cut", action="store_true", help="exercise lethal full-speed player cuts on a posed Pit target")
     parser.add_argument("--allied-contact", action="store_true", help="strike allied Luke with a held saber on upper Pit")
+    parser.add_argument("--trace-allied-pose", action="store_true", help="replay Luke's posed contact depths in the allied-contact fixture")
     parser.add_argument("--medium-flip", action="store_true", help="jump during a medium windup against an off-axis opponent")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
@@ -746,6 +747,8 @@ def main() -> None:
     parser.add_argument("--holstered-hilt", action="store_true", help="check timed return, manual reselect and touch with the Bryar equipped")
     parser.add_argument("--wet-input", action="store_true", help="press primary and throw with the held Pit hilt submerged, then drain it")
     args = parser.parse_args()
+    if args.trace_allied_pose and not args.allied_contact:
+        parser.error("--trace-allied-pose requires --allied-contact")
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
@@ -1033,6 +1036,8 @@ def main() -> None:
                     "saveGame allied_stance", "wait 2", "echo ALLIED_STRIKE", "testMission call reportSaberHitStats", "wait 1", "openq4_testInput 1200 attack aim ally_target joint thoracic", "wait 95",
                     "testMission ally_target", "testMission call reportSaberHitStats", "wait 2", "echo END_ALLIED_STRIKE",
                     "saveGame allied_hit_stats", "wait 2"]
+        if args.trace_allied_pose:
+            commands.insert(1, "d_saberTracePose 1")
         for joint, motion in (("pelvis", ""), ("ltibia", "crouch")):
             commands += ["loadGame allied_stance"]
             if joint == "ltibia":
@@ -1464,6 +1469,9 @@ void prepareTravel() {
         print("Ordinary cut meshes:", sorted({pair[0] for pair in halves}), "postmortem cuts:", corpse_cuts)
         return
     if args.allied_contact:
+        if args.trace_allied_pose:
+            from saber_pose_replay import compare_actor
+            assert compare_actor(text, root / ".install/jkx/models/jk2", "ally_target", "luke") > 0
         trial = text.split("ALLIED_STRIKE ", 1)[1].split("END_ALLIED_STRIKE ", 1)[0]
         stats = re.compile(r"^SABER_STATS (\d+) (\d+) (\d+) (\d+)", re.M)
         multipliers = set()
@@ -1496,7 +1504,15 @@ void prepareTravel() {
             counts, _ = check_region_counts(section)
             assert counts[index] > 0, (joint, counts)
             surface = "torso" if joint == "pelvis" else "[lr]_leg"
-            assert re.search(rf"^SABER_HIT_LOCATION .*victim=ally_target surface={surface} .*crossed=1", section, re.M)
+            direct = re.search(rf"^SABER_HIT_LOCATION .*victim=ally_target surface={surface} .*crossed=1", section, re.M)
+            # Luke's trace LOD also covers the upper legs with hips_legs. Require the
+            # corresponding strike to resolve as HL_LEG_RT or HL_LEG_LT on that tick.
+            if joint == "ltibia" and not direct:
+                hips = set(re.findall(r"^SABER_HIT_LOCATION t=(\d+) victim=ally_target surface=hips_legs .*crossed=1", section, re.M))
+                legs = set(re.findall(r"^SABER_BODY_DAMAGE t=(\d+) victim=ally_target .* location=[34] ", section, re.M))
+                assert hips & legs
+            else:
+                assert direct
             print(f"Aimed at {joint}: {counts}")
         restored = stats.findall(text.split("RESTORED_ALLIED_STATS ", 1)[1])
         assert restored == [saved], (restored, saved)
