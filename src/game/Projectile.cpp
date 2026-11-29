@@ -962,8 +962,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 			saberContact =
 				static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing, canReflect );
 		} else if ( validFlight && blockable && playerSaberGuard ) {
-			saberContact =
-				jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing, canReflect );
+			saberContact = jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), GetOwner( ), collision, dir,
+														outgoing, canReflect );
 		}
 		if ( saberContact == idAI::saberBoltContact_t::IMPACT ||
 			 ( saberContact == idAI::saberBoltContact_t::MISS &&

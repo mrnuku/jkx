@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
+#include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
 #include "SaberBlade.h"
 #include "SeveredHand.h"
@@ -1130,6 +1131,89 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	}
 	lastPassTime			 = gameLocal.time;
 	return true;
+}
+
+// Outcast Jedi_FindEnemyInCone uses the actor origins, including for the visibility trace.
+static idEntity *FindReflectionTarget( idActor &wielder, const idVec3 &forward, idEntity *fallback ) {
+	const idVec3	  origin  = jkx::OutcastActorOrigin( wielder );
+	const idBounds	  bounds  = idBounds( origin ).Expand( 1024.0f );
+	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( origin );
+	idEntity		 *best	  = fallback;
+	float			  nearest = idMath::INFINITY;
+	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( wielder.team ) ); actor;
+		  actor			 = actor->teamNode.Next( ) ) {
+		if ( actor->health <= 0 || actor->IsHidden( ) ||
+			 !bounds.IntersectsBounds( actor->GetPhysics( )->GetAbsBounds( ) ) ) {
+			continue;
+		}
+		const idVec3 target	   = jkx::OutcastActorOrigin( *actor );
+		idVec3		 direction = target - origin;
+		const float	 distance  = direction.Normalize( );
+		if ( distance >= nearest || direction * forward < 0.3f || !gameLocal.pvs.InCurrentPVS( pvs, target ) ) {
+			continue;
+		}
+		trace_t trace;
+		gameLocal.TracePoint( &wielder, trace, origin, target, MASK_SHOT_BOUNDINGBOX, &wielder );
+		if ( trace.fraction == 1.0f || gameLocal.GetTraceEntity( trace ) == actor ) {
+			best	= actor;
+			nearest = distance;
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	return best;
+}
+
+// G_ReflectMissile selects a target before perturbing the unit direction.
+idVec3 jkxSaberMoveController::ReflectedBoltDirection( idActor &wielder, idEntity *enemy, idEntity *shooter,
+													   const idVec3 &origin, const idVec3 &incoming,
+													   const idVec3 &forward, int rank, bool trace ) const {
+	int ( *draw )( int ) = []( int bound ) {
+		return jk2::RandomInteger( gameLocal.random, bound );
+	};
+	const bool seek		 = jk2::AimReflectedBolt( draw, rank );
+	const bool search	 = seek && ( !enemy || draw( 4 ) == 0 );
+	idEntity  *target	 = search ? FindReflectionTarget( wielder, forward, enemy ) : ( seek ? enemy : NULL );
+	const bool aimed	 = target != NULL;
+	idVec3	   direction = -incoming;
+	if ( aimed ) {
+		idVec3 head = target->IsType( idActor::Type ) ? static_cast<idActor *>( target )->GetEyePosition( )
+													  : target->GetPhysics( )->GetOrigin( );
+		head.x += draw( 9 ) - 4;
+		head.y += draw( 9 ) - 4;
+		head.z += draw( 21 ) - 16;
+		direction = head - origin;
+	} else if ( shooter ) {
+		target	  = shooter;
+		direction = ( shooter->IsType( idActor::Type ) ? jkx::OutcastActorOrigin( *static_cast<idActor *>( shooter ) )
+													   : shooter->GetPhysics( )->GetOrigin( ) ) -
+					origin;
+	}
+	direction.Normalize( );
+	if ( !aimed ) {
+		const float spread = rank <= 1 ? 0.4f : 0.2f;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			direction[ axis ] += jk2::RandomFloat( gameLocal.random, -spread, spread );
+		}
+	}
+	if ( current > LS_PUTAWAY && ( current < LS_PARRY_UP || current > LS_REFLECT_LL ) ) {
+		const bool attack =
+			( current >= LS_A_TL2BR && current <= LS_A_FLIP_SLASH ) || SaberInTransitionAny( current ) ||
+			SpecialAttackClip( wielder.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		const float spread = attack ? ( aimed ? 0.2f : 0.3f ) : 0.1f;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			direction[ axis ] += jk2::RandomFloat( gameLocal.random, -spread, spread );
+		}
+	}
+	if ( direction.Normalize( ) == 0.0f ) {
+		direction = -incoming;
+	}
+	if ( trace ) {
+		gameLocal.Printf( "%s_BOLT_REFLECT t=%d actor=%s rank=%d aimed=%d search=%d enemy=%s target=%s dir=%s\n",
+						  wielder.IsType( idPlayer::Type ) ? "PLAYER" : "JEDI", gameLocal.time, wielder.GetName( ),
+						  rank, int( aimed ), int( search ), enemy ? enemy->GetName( ) : "none",
+						  target ? target->GetName( ) : "none", direction.ToString( 4 ) );
+	}
+	return direction;
 }
 
 // Outcast WP_SaberUpdate uses world-aligned boxes for both guard shapes.

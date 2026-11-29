@@ -3226,37 +3226,6 @@ bool jkxJedi::DodgeInstantShot( idEntity &shooter, const idVec3 &start, const id
 	return true;
 }
 
-// Outcast Jedi_FindEnemyInCone uses the actor origins, including for the visibility trace.
-idEntity *jkxJedi::FindReflectionTarget( ) {
-	const idVec3	  origin  = jkx::OutcastActorOrigin( *this );
-	const idBounds	  bounds  = idBounds( origin ).Expand( 1024.0f );
-	const idVec3	  forward = idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( );
-	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( origin );
-	idEntity		 *best	  = GetEnemy( );
-	float			  nearest = idMath::INFINITY;
-	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
-		  actor			 = actor->teamNode.Next( ) ) {
-		if ( actor->health <= 0 || actor->IsHidden( ) ||
-			 !bounds.IntersectsBounds( actor->GetPhysics( )->GetAbsBounds( ) ) ) {
-			continue;
-		}
-		const idVec3 target	   = jkx::OutcastActorOrigin( *actor );
-		idVec3		 direction = target - origin;
-		const float	 distance  = direction.Normalize( );
-		if ( distance >= nearest || direction * forward < 0.3f || !gameLocal.pvs.InCurrentPVS( pvs, target ) ) {
-			continue;
-		}
-		trace_t trace;
-		gameLocal.TracePoint( this, trace, origin, target, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction == 1.0f || gameLocal.GetTraceEntity( trace ) == actor ) {
-			best	= actor;
-			nearest = distance;
-		}
-	}
-	gameLocal.pvs.FreeCurrentPVS( pvs );
-	return best;
-}
-
 idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
 													 idVec3 &outgoing, bool canReflect ) {
 	if ( health <= 0 || IsHidden( ) ) {
@@ -3304,41 +3273,9 @@ idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const t
 		}
 		return saberBoltContact_t::IMPACT;
 	}
-	const bool aimed  = jk2::JediAimReflectedBolt( JediRandomInt, rank );
-	const bool search = aimed && JediRandomInt( 4 ) == 0;
-	idEntity  *target = aimed ? GetEnemy( ) : attacker;
-	if ( search ) {
-		target = FindReflectionTarget( );
-	}
-	outgoing = -incoming;
-	if ( target ) {
-		idVec3 aim = target->GetPhysics( )->GetOrigin( );
-		if ( aimed ) {
-			aim = target->IsType( idActor::Type ) ? static_cast<idActor *>( target )->GetEyePosition( )
-												  : target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
-			aim.x += JediRandomInt( 9 ) - 4;
-			aim.y += JediRandomInt( 9 ) - 4;
-			aim.z += JediRandomInt( 21 ) - 16;
-		} else if ( target->IsType( idActor::Type ) ) {
-			aim = jkx::OutcastActorOrigin( *static_cast<idActor *>( target ) );
-		}
-		outgoing = aim - contact.endpos;
-	}
-	if ( !aimed ) {
-		outgoing.Normalize( );
-		const float spread = rank <= 1 ? 0.4f : 0.2f;
-		for ( int i = 0; i < 3; ++i ) {
-			outgoing[ i ] += gameLocal.random.CRandomFloat( ) * spread;
-		}
-	}
-	if ( outgoing.Normalize( ) == 0.0f ) {
-		outgoing = -incoming;
-	}
-	if ( DebugActions( ) ) {
-		gameLocal.Printf( "JEDI_BOLT_REFLECT t=%d actor=%s rank=%d aimed=%d search=%d enemy=%s target=%s\n",
-						  gameLocal.time, GetName( ), rank, int( aimed ), int( search ),
-						  GetEnemy( ) ? GetEnemy( )->GetName( ) : "none", target ? target->GetName( ) : "none" );
-	}
+	outgoing = saberMoves.ReflectedBoltDirection( *this, GetEnemy( ), attacker, contact.endpos, incoming,
+												  idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( ), rank,
+												  DebugActions( ) );
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 	RecordSaberEvent( jk2::SEF_DEFLECTED );
 	jkx::PlaySaberEntitySparks( contact, *this, incoming, false );

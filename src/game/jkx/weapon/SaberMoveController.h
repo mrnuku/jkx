@@ -16,6 +16,8 @@ public:
 
 	// Game-only contents bit used by native clip traces for Outcast direct bolts.
 	static constexpr int HELD_GUARD_CONTENTS = BIT( 28 );
+	idVec3 ReflectedBoltDirection( idActor &wielder, idEntity *enemy, idEntity *shooter, const idVec3 &origin,
+								   const idVec3 &incoming, const idVec3 &forward, int rank, bool trace ) const;
 	phase_t Phase( ) const;
 	void TracePose( idActor &actor, const idVec3 &base, const idVec3 &tip ) const;
 	static phase_t Phase( jkx::saberMoveName_t move );

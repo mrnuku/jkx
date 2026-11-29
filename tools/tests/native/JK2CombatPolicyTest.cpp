@@ -272,9 +272,8 @@ static bool CheckReflectionAim( ) {
 		return false;
 	}
 	IdleDraws draws = { { 1, 0 }, { 4, 4 }, 0, true };
-	return !jk2::JediAimReflectedBolt( draws, 1 ) && jk2::JediAimReflectedBolt( draws, 3 ) && draws.count == 0 &&
-		   !jk2::JediAimReflectedBolt( draws, 2 ) && jk2::JediAimReflectedBolt( draws, 2 ) && draws.valid &&
-		   draws.count == 2;
+	return !jk2::AimReflectedBolt( draws, 1 ) && jk2::AimReflectedBolt( draws, 3 ) && draws.count == 0 &&
+		   !jk2::AimReflectedBolt( draws, 2 ) && jk2::AimReflectedBolt( draws, 2 ) && draws.valid && draws.count == 2;
 }
 
 static bool CheckPursuitSpeech( ) {

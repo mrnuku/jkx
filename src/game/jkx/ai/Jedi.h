@@ -181,7 +181,6 @@ private:
 	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );
 	bool RequestsHiltPickup( ) const;
 	bool SaberThrowButton( ) const;
-	idEntity *FindReflectionTarget( );
 	void DropThrownHilt( const idVec3 &position, const idVec3 &velocity );
 	void PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &position, bool returning );
 	bool SaberInFlight( ) const;

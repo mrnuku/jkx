@@ -597,8 +597,8 @@ bool jkxWeaponSaber::GuardBolt( ) {
 	return true;
 }
 
-idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming,
-													  idVec3 &outgoing, bool canReflect ) {
+idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, idEntity *shooter, const trace_t &impact,
+													  const idVec3 &incoming, idVec3 &outgoing, bool canReflect ) {
 	if ( player.weapon == NULL || !player.weapon->IsType( jkxWeaponSaber::Type ) ) {
 		return idAI::saberBoltContact_t::MISS;
 	}
@@ -630,6 +630,9 @@ idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, const tr
 						  defense, int( reflected ) );
 	}
 	if ( reflected ) {
+		outgoing = saber->saberMoves.ReflectedBoltDirection( player, PlayerLookEnemy( player ), shooter, impact.endpos,
+															 incoming, player.viewAngles.ToForward( ), defense,
+															 cvarSystem->GetCVarBool( "d_saberBattleLog" ) );
 		return idAI::saberBoltContact_t::REFLECT;
 	}
 	return idAI::saberBoltContact_t::IMPACT;
