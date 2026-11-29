@@ -7898,6 +7898,19 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 			   vertex.weights[ 0 ] == 1.0f && view.ReadTriangle( 0, 0, triangle ) && triangle[ 1 ] == 1 &&
 			   triangle[ 2 ] == 2,
 		   "valid GLM geometry or bone weights were rejected" );
+	unsigned char levels[ sizeof( data ) + 184 ];
+	memcpy( levels, data, sizeof( data ) );
+	memcpy( levels + sizeof( data ), data + 312, 184 );
+	PutInt( levels + 144, 2 );
+	PutInt( levels + 160, sizeof( levels ) );
+	PutInt( levels + sizeof( data ) + 16, -int( sizeof( data ) + 8 ) );
+	PutFloat( levels + sizeof( data ) + 60, 7.0f );
+	glmView_t alternate;
+	Check( alternate.Open( levels, sizeof( levels ), skeleton ) && alternate.SelectLod( 10 ) &&
+			   alternate.ReadVertex( 0, 0, vertex ) && vertex.position[ 0 ] == 7.0f && !alternate.SelectLod( -1 ) &&
+			   alternate.ReadVertex( 0, 0, vertex ) && vertex.position[ 0 ] == 7.0f && alternate.SelectLod( 0 ) &&
+			   alternate.ReadVertex( 0, 0, vertex ) && vertex.position[ 0 ] == 3.0f,
+		   "GLM trace LOD selection or display LOD restoration failed" );
 	testFile_t md5;
 	Check( WriteMd5Mesh( md5, view, skeleton ), "validated GLM failed MD5 mesh export" );
 	md5.bytes.Append( 0 );
@@ -8102,6 +8115,16 @@ static int InspectGla( const char *name, const char *meshName = NULL ) {
 	}
 	printf( "GLM: %d surfaces, %d LODs, animation %s\n", mesh.SurfaceCount( ), mesh.LodCount( ),
 			mesh.AnimationPath( ) );
+	for ( int level = 0; level < mesh.LodCount( ); ++level ) {
+		Check( mesh.SelectLod( level ), "GLM level selection failed" );
+		int triangles = 0;
+		for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+			glmSurface_t surface;
+			Check( mesh.ReadSurface( i, surface ), "GLM level missing authored surface" );
+			triangles += surface.triangles;
+		}
+		printf( "LOD %d: %d triangles\n", level, triangles );
+	}
 	return 0;
 }
 

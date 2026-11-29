@@ -436,9 +436,6 @@ bool glmView_t::Open( const unsigned char *data, int length, const glaView_t &sk
 			starts[ i ]	  = uint32_t( start );
 			ends[ i ]	  = uint32_t( start + size );
 			seen[ index ] = true;
-			if ( level == 0 ) {
-				surfaceOffsets[ index ] = uint32_t( start );
-			}
 		}
 		lod += extent;
 	}
@@ -448,6 +445,22 @@ bool glmView_t::Open( const unsigned char *data, int length, const glaView_t &sk
 	bytes	 = data;
 	surfaces = int( count );
 	lods	 = int( lodCount );
+	return SelectLod( 0 );
+}
+
+bool glmView_t::SelectLod( int requested ) {
+	if ( bytes == NULL || requested < 0 ) {
+		return false;
+	}
+	uint32_t lod = ReadSkeletalU32( bytes + 148 );
+	for ( int level = 0; level < requested && level + 1 < lods; ++level ) {
+		lod += ReadSkeletalU32( bytes + lod );
+	}
+	for ( int i = 0; i < surfaces; ++i ) {
+		const uint32_t start	= lod + 4 + ReadSkeletalU32( bytes + lod + 4 + i * 4 );
+		const uint32_t index	= ReadSkeletalU32( bytes + start + 4 );
+		surfaceOffsets[ index ] = start;
+	}
 	return true;
 }
 
