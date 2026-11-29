@@ -1680,7 +1680,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		return NULL;
 	}
 	const idPhysics *physics = owner->GetPhysics( );
-	const idVec3	 current = physics->GetLinearVelocity( );
+	const bool		 airborneJump = !physics->HasGroundContacts( ) && owner->spawnArgs.GetInt( "takeoff_until" ) > 0;
 	const char		*legs	 = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	const bool		 stance	 = !idStr::Icmp( legs, "BOTH_STAND2" ) || !idStr::Icmp( legs, "BOTH_SABERFAST_STANCE" ) ||
 							   !idStr::Icmp( legs, "BOTH_SABERSLOW_STANCE" );
@@ -1690,7 +1690,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		return "BOTH_LUNGE2_B__T_";
 	}
 	if ( owner->spawnArgs.GetInt( "force_jump_level" ) < 2 || owner->spawnArgs.GetBool( "lock_player_weapons" ) ||
-		 crouch || ( owner->usercmd.upmove <= 0 && current.z <= 0 ) || gameLocal.time - lastGroundTime > 500 ) {
+		 crouch || ( owner->usercmd.upmove <= 0 && !airborneJump ) || gameLocal.time - lastGroundTime > 500 ) {
 		return NULL;
 	}
 	if ( style == 3 && saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE && owner->usercmd.upmove > 0 &&
@@ -1698,6 +1698,12 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		return jkx::StrongJumpAttack( forward, velocity );
 	}
 	if ( style != 2 ) {
+		return NULL;
+	}
+	// PM_SaberAttackForMovement requires a forward jump pose. PM_CheckJump
+	// can also turn an already committed cut into a flip on takeoff.
+	if ( !saberMoves.Committed( ) && idStr::Icmp( legs, "BOTH_JUMP1" ) && idStr::Icmp( legs, "BOTH_FORCEJUMP1" ) &&
+		 idStr::Icmp( legs, "BOTH_INAIR1" ) && idStr::Icmp( legs, "BOTH_FORCEINAIR1" ) ) {
 		return NULL;
 	}
 	idActor *target = PlayerLookEnemy( *owner );
