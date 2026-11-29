@@ -744,6 +744,34 @@ def check_throw_ranks(text):
             raise RuntimeError(f"Incomplete outbound/return flight at rank {rank}")
 
 
+def check_consecutive_cuts(log):
+    cases = re.findall(r"^CONSECUTIVE_(\d+_\w+) *\n(.*?)^CONSECUTIVE_END", log, re.M | re.S)
+    assert len(cases) == 6
+    verified = []
+    unmarked = []
+    for name, interval in cases:
+        damage = None
+        cuts = []
+        for line in interval.splitlines():
+            if line.startswith("SABER_BODY_DAMAGE ") and "victim=ally_target " in line:
+                damage = re.search(r"t=(\d+).*health=(-?\d+)->(-?\d+)", line)
+            if line.startswith("SABER_LIMB_LAUNCH actor=ally_target "):
+                assert damage and int(damage[3]) <= 0
+                cuts.append((int(damage[1]), line.split("part=")[1].split()[0]))
+                damage = None
+        print(name, cuts)
+        if len(cuts) >= 2:
+            assert len({part for _, part in cuts}) == len(cuts)
+            assert all(b[0] > a[0] for a, b in zip(cuts, cuts[1:]))
+            verified.append(name)
+        if name.startswith("0_"):
+            marked = {int(t) for t in re.findall(r"^SABER_CUT_CONTACT t=(\d+) victim=ally_target ", interval, re.M)}
+            unmarked.extend((name, t, part) for t, part in cuts[1:] if t not in marked)
+    assert verified, "No two player damage passes separated distinct parts"
+    assert unmarked, "No unrestricted repeat cut without a cap-angle match"
+    print("Unmarked subsequent cuts:", unmarked)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -763,6 +791,7 @@ def main() -> None:
     parser.add_argument("--limb-restore", action="store_true", help="save and restore a detached limb in Pit")
     parser.add_argument("--repeat-cut", action="store_true", help="check independent, duplicate and nested cuts after losing a limb")
     parser.add_argument("--corpse-cut", action="store_true", help="strike an intact Reborn after a lethal saber hit in Pit")
+    parser.add_argument("--consecutive-cuts", action="store_true", help="land a second separation using player attack input")
     parser.add_argument("--ordinary-cut", action="store_true", help="exercise lethal full-speed player cuts on a posed Pit target")
     parser.add_argument("--allied-contact", action="store_true", help="strike allied Luke with a held saber on upper Pit")
     parser.add_argument("--trace-allied-pose", action="store_true", help="replay Luke's posed contact depths in the allied-contact fixture")
@@ -799,7 +828,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.corpse_cut or args.limb_restore or args.limb_view or args.repeat_cut or args.medium_flip):
+    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.corpse_cut or args.consecutive_cuts or args.limb_restore or args.limb_view or args.repeat_cut or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -1103,6 +1132,20 @@ def main() -> None:
                          f"openq4_testInput 1300 attack aim ally_target joint {joint}", "wait 105",
                          "echo CORPSE_END"]
         commands += ["g_dismemberment 3", "echo SABER_SMOKE_DONE"]
+    if args.consecutive_cuts:
+        label = "pit-consecutive-saber-cuts"
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
+                    "saberStyle 2", "notarget", "d_saberBattleLog 1", "testMission call rebornCutSetup",
+                    "wait 24", "testMission call prepareCutTarget", "wait 2", "saveGame consecutive_cut_stance"]
+        commands.append("g_dismemberProbabilities 1")
+        for realistic in (0, 2):
+            for joint in ("lradius", "rhand", "rhumerus"):
+                commands += ["loadGame consecutive_cut_stance", f"g_saberRealisticCombat {realistic}",
+                             "g_dismemberment 11381138", f"echo CONSECUTIVE_{realistic}_{joint}", "wait 2",
+                             f"openq4_testInput 1300 attack aim ally_target joint {joint}", "wait 85",
+                             "openq4_testInput 1200 attack aim ally_target joint pelvis", "wait 85",
+                             "echo CONSECUTIVE_END"]
+        commands += ["g_saberRealisticCombat 0", "g_dismemberment 3", "echo SABER_SMOKE_DONE"]
     if args.ordinary_cut:
         label = "pit-player-limb-cuts"
         commands = ["g_saberRealisticCombat 0", "devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
@@ -1594,6 +1637,9 @@ void prepareTravel() {
         restored = re.findall(r"^SABER_HAND_SAVE (.+)$", replay, re.M)
         assert len(saved) == 2 and saved[0] != saved[1] and restored == saved[1:], (saved, restored)
         print("Moving limb replayed to matching owner mesh, position and velocity:", restored[0])
+        return
+    if args.consecutive_cuts:
+        check_consecutive_cuts((game / "logs" / f"{label}.log").read_text(errors="replace"))
         return
     if args.corpse_cut:
         baseline = {}

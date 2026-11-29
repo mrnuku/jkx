@@ -214,9 +214,14 @@ void jkxSeveredLimb::Capture( idActor &actor, pose_t &frame, bool severable ) {
 	if ( !level || ( !severable && level < 11381138 ) || cvarSystem->GetCVarBool( "ui_iscensored" ) ) {
 		return;
 	}
-	if ( actor.GetRenderEntity( )->hModel != actor.GetAnimator( )->ModelHandle( ) &&
-		 ( !severable || ( level < 11381138 && !cvarSystem->GetCVarBool( "g_saberRealisticCombat" ) ) ) ) {
-		return;
+	if ( actor.GetRenderEntity( )->hModel != actor.GetAnimator( )->ModelHandle( ) ) {
+		const bool unrestricted = level >= 11381138;
+		// WP_SaberApplyDamage clears the dismembered flag on a qualifying contact.
+		// With positive probabilities G_DoDismemberment skips G_Dismemberable2 altogether.
+		if ( ( !unrestricted && !cvarSystem->GetCVarBool( "g_saberRealisticCombat" ) ) ||
+			 ( !severable && g_dismemberProbabilities.GetFloat( ) <= 0.0f ) ) {
+			return;
+		}
 	}
 	idAnimator &pose = *actor.GetAnimator( );
 	frame.joints.SetNum( pose.NumJoints( ) );
