@@ -872,6 +872,12 @@ def main() -> None:
                          "wait 5", "testMission throw_target", "testMission call sampleFlipFlight", "openq4_testInput 200 jump attack", "wait 1",
                          "openq4_testInput 0", "testMission throw_target", "wait 2", "openq4_testInput 192 right 127",
                          "wait 77", "echo END_FLIP"]
+        commands += ["loadGame medium_flip_start", "set flipX 48", "set flipY 48", "set flipLocked 0",
+                     "testMission call placeFlipTarget", "wait 12", "echo THROW_DURING_FLIP",
+                     "testMission call reportTrackedOpponent", "wait 2", "openq4_testInput 160 attack",
+                     "wait 5", "openq4_testInput 200 jump attack", "wait 1", "openq4_testInput 0",
+                     "wait 4", "testMission player1", "openq4_testInput 80 zoom", "wait 3",
+                     "testMission player1", "wait 150", "testMission player1", "echo END_THROW_FLIP"]
         for case, direction, wait_frames in (("forward", "forward", 4), ("right", "right", 4), ("descending", "forward", 28)):
             commands += ["loadGame medium_flip_start", "g_saberAutoAim 0", "set flipX 20", "set flipY 70",
                          "set flipLocked 0", "testMission call placeFlipTarget", "wait 12",
@@ -1103,6 +1109,12 @@ void prepareTravel() {
             if direction == "right":
                 assert re.search(r"^SABER_BIND actor=player1 .*clip=BOTH_S2_", trial, re.M), direction
             print(f"Attack from {takeoff}: {flips}")
+        trial = text.split("THROW_DURING_FLIP ", 1)[1].split("END_THROW_FLIP", 1)[0]
+        poses = re.findall(r"^testMissionAnim: name=player1 .*?legsClip=(\w+) torsoClip=(\w+)", trial, re.M)
+        assert len(poses) == 3 and poses[0][0].startswith("BOTH_JUMPFLIP") and poses[0][0] == poses[0][1], poses
+        assert trial.count("JKX_PLAYER_SABER_THROW rank=1") == 1 and trial.count("JKX_PLAYER_SABER_CATCH") == 1, poses
+        assert poses[1] == (poses[0][0], "BOTH_SABERPULL") and poses[2][0] != poses[0][0], poses
+        print("Mid-flip throw, guide and recovery:", poses)
         flip, jump = flights["off_axis"], flights["locked"]
         assert len(flip) >= 70 and len(jump) >= 70
         def acceleration(samples):

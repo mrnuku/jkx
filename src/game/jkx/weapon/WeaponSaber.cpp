@@ -696,6 +696,12 @@ bool jkxWeaponSaber::StartThrow( ) {
 	if ( rank == 0 || energy < 20 || !jkx::SaberThrowHand( *owner, base ) || !jkx::ClearSaberLaunch( *owner, base ) ) {
 		return false;
 	}
+	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL ) {
+		const idAnimBlend &legs = *owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+		if ( actorAttack && legs.AnimNum( ) == actorAttack ) {
+			owner->spawnArgs.SetInt( "saberThrowLegEnd", legs.GetEndTime( ) );
+		}
+	}
 	StopSwing( );
 	ClearFirstPersonHilt( );
 	presentation.ClearTrail( );
@@ -1616,7 +1622,8 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 	}
 	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
 	if ( ( phase == jkxSaberMoveController::PHASE_START || phase == jkxSaberMoveController::PHASE_STRIKE ||
-		   phase == jkxSaberMoveController::PHASE_TRANSITION || phase == jkxSaberMoveController::PHASE_RETURN ) &&
+		   phase == jkxSaberMoveController::PHASE_TRANSITION || phase == jkxSaberMoveController::PHASE_RETURN ||
+		   phase == jkxSaberMoveController::PHASE_SPECIAL ) &&
 		 StartThrow( ) ) {
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
