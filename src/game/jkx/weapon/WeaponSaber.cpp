@@ -1659,7 +1659,8 @@ stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
 	}
-	if ( flight != FLIGHT_HELD || gameLocal.time < owner->spawnArgs.GetInt( "saberPainUntil" ) ) {
+	if ( flight != FLIGHT_HELD || saberMoves.Paired( ) || gameLocal.time < saberMoves.LockWeaponUntil( ) ||
+		 gameLocal.time < owner->spawnArgs.GetInt( "saberPainUntil" ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE && StartThrow( ) ) {
@@ -1689,6 +1690,9 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 		StopSwing( );
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
+	}
+	if ( saberMoves.Paired( ) || gameLocal.time < saberMoves.LockWeaponUntil( ) ) {
+		return SRESULT_WAIT;
 	}
 	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
 	if ( ( phase == jkxSaberMoveController::PHASE_START || phase == jkxSaberMoveController::PHASE_STRIKE ||
