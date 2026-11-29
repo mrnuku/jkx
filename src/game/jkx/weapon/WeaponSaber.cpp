@@ -696,6 +696,7 @@ bool jkxWeaponSaber::StartThrow( ) {
 	spawnArgs.SetBool( "throw_inflight", true );
 	owner->spawnArgs.SetBool( "saber_inflight", true );
 	flight		   = FLIGHT_OUTBOUND;
+	owner->spawnArgs.SetInt( "saberThrownCnt", owner->spawnArgs.GetInt( "saberThrownCnt" ) + 1 );
 	flightPrevious = false;
 	UpdateGuidingPose( );
 	StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );

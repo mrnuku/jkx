@@ -856,12 +856,18 @@ def main() -> None:
     if args.travel_rank:
         label = "pit-saber-throw-travel"
         commands = ["devmap jk2/pit", "wait 90", "give all", "testMission call prepareTravel",
+                    "com_fixedTic 1", "testWeaponScope weapon_saber", "wait 90",
+                    "openq4_testInput 80 zoom", "wait 180",
                     "wait 2", "echo BEFORE_TRAVEL", "listSpawnArgs player1",
                     "trigger travel_exit", "wait 160", "echo AFTER_TRAVEL", "listSpawnArgs player1",
                     "com_fixedTic 1", "testWeaponScope weapon_saber", "wait 90", "d_saberBattleLog 1",
-                    "echo SPAWN_THROW", "openq4_testInput 80 zoom", "wait 180", "echo UPPER_THROW",
+                    "echo SPAWN_THROW", "openq4_testInput 80 zoom", "wait 180",
+                    "saveGame saber_throw_count", "echo UPPER_THROW",
                     "testWeaponScope weapon_saber", "testMission call throwSetup", "wait 90",
                     "openq4_testInput 80 zoom", "wait 180",
+                    "echo COUNT_AFTER_TWO", "listSpawnArgs player1", "loadGame saber_throw_count", "wait 30",
+                    "testMission call lowThrowRank1", "wait 20", "openq4_testInput 80 zoom", "wait 60",
+                    "echo COUNT_RESTORED", "listSpawnArgs player1",
                     "echo SABER_SMOKE_DONE"]
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -905,7 +911,15 @@ void prepareTravel() {
         for segment in (before, after):
             assert re.search(r'^"saber_throw"\s+(?:\^7)?"1"$', segment, re.M), "Lost saber throw rank"
         assert '"travel_marker"' in before and '"travel_marker"' not in after
-        spawn, upper = after.split("SPAWN_THROW ", 1)[1].split("UPPER_THROW ", 1)
+        initial, launches = after.split("SPAWN_THROW ", 1)
+        spawn, upper = launches.split("UPPER_THROW ", 1)
+        upper, counts = upper.split("COUNT_AFTER_TWO ", 1)
+        twice, restored = counts.split("COUNT_RESTORED ", 1)
+        counter = re.compile(r'^"saberThrownCnt"\s+(?:\^7)?"(\d+)"$', re.M)
+        assert [counter.findall(segment) for segment in (before, initial, twice, restored)] == [["1"], [], ["2"], ["1"]]
+        assert "Saved 'saber_throw_count'" in spawn
+        assert re.search(r'^"force_energy"\s+(?:\^7)?"19"$', restored, re.M)
+        assert "JKX_PLAYER_SABER_THROW" not in twice, "Rejected throw counted as a launch"
         for location, section in (("spawn", spawn), ("upper", upper)):
             events = re.findall(r"^(?:JKX_PLAYER_SABER_(THROW rank=1 |RETURN$|CATCH$)|"
                                 r"(PLAYER_HILT_DEFLECT) .*actor=tavion rank=1 lit=0$)", section, re.M)
