@@ -740,20 +740,29 @@ struct saberTracePose_t {
 		snapshot					 = NULL;
 		actor						 = &target;
 		const renderEntity_t &visual = *target.GetRenderEntity( );
-		if ( !visual.hModel || !visual.joints || visual.hModel != target.GetAnimator( )->ModelHandle( ) ) {
+		const idRenderModel	 *original = target.GetAnimator( )->ModelHandle( );
+		if ( !visual.hModel || !visual.joints || !original ) {
 			return false;
 		}
-		idStr path = visual.hModel->Name( );
+		idStr path = original->Name( );
 		if ( path.Icmpn( "models/jk2/", 11 ) ) {
 			return false;
 		}
 		path.StripFileExtension( );
-		path += "_saber_trace.md5mesh";
+		const bool cut = visual.hModel != original;
+		if ( cut && ( idStr::Icmpn( visual.hModel->Name( ), path, path.Length( ) ) ||
+					  visual.hModel->Name( )[ path.Length( ) ] != '_' ) ) {
+			return false;
+		}
+		path += cut ? "_cut_trace.md5mesh" : "_saber_trace.md5mesh";
 		mesh = renderModelManager->CheckModel( path );
 		if ( !mesh || mesh->NumJoints( ) != visual.numJoints ) {
 			return false;
 		}
 		renderEntity_t pose = visual;
+		if ( cut && !jkxSeveredLimb::MapTraceSurfaces( visual, *mesh, pose.suppressSurfaceMask ) ) {
+			return false;
+		}
 		pose.hModel			= mesh;
 		pose.customSkin		= NULL;
 		pose.customShader	= NULL;

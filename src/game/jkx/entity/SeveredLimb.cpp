@@ -115,6 +115,27 @@ bool CutSurfaceMask( const renderEntity_t &previous, const idRenderModel &partit
 }
 }
 
+bool jkxSeveredLimb::MapTraceSurfaces( const renderEntity_t &body, const idRenderModel &trace, int &mask ) {
+	if ( !body.hModel || body.hModel->GetHitSurfaceName( 32 ) || trace.GetHitSurfaceName( 32 ) ) {
+		return false;
+	}
+	unsigned int hidden = 0;
+	bool		 shared = false;
+	for ( int i = 0; i < 32; ++i ) {
+		const char *name = trace.GetHitSurfaceName( i );
+		if ( !name ) {
+			break;
+		}
+		if ( VisibleCutSurface( *body.hModel, body.suppressSurfaceMask, name ) ) {
+			shared = true;
+		} else {
+			hidden |= 1u << i;
+		}
+	}
+	mask = static_cast<int>( hidden );
+	return shared;
+}
+
 // G_GetHitLocFromSurfName tests the back against the opposite shoulder's marker.
 bool jkxSeveredLimb::CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
 							   const idVec3 &blade, bool realistic ) {

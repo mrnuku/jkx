@@ -21,6 +21,7 @@ public:
 	};
 
 	static bool RecordLocationDamage( idActor &actor, jkx::hitLoc_t location, int damage, bool realistic );
+	static bool MapTraceSurfaces( const renderEntity_t &body, const idRenderModel &trace, int &mask );
 	static void Capture( idActor &actor, pose_t &pose, bool severable = true );
 	static void Detach( idActor &actor, const pose_t &pose );
 	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location, const idVec3 &impact );
