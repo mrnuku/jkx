@@ -1076,6 +1076,23 @@ def main() -> None:
 void exposeGalakAntenna() {
     $deflector.setAngles('0 90 0');
 }
+void raiseThrowPosition() {
+    vector origin = $deflector.getJointPos($deflector.getJointHandle("SG"));
+    vector top = origin + '-84 8 -33';
+    $player1.setViewAngles('0 0 0');
+    $player1.setOrigin(top + '0 0 1');
+    sys.setSpawnArg("mins", "-24 -24 -8");
+    sys.setSpawnArg("maxs", "24 24 0");
+    sys.setSpawnArg("name", "throw_step");
+    sys.setSpawnArg("solid", "1");
+    entity step = sys.spawn("func_static");
+    step.setOrigin(top);
+    step.setContents(1);
+}
+void leaveThrowPosition() {
+    $player1.setOrigin('800 -1220 -31.75');
+    $throw_step.remove();
+}
 void measureMechBoots() {
     float index;
     for (index = 0; index < 2; index++) {
@@ -1117,6 +1134,12 @@ void measureMechBoots() {
                      "wait 110", "openq4_testInput 0", "testMission call reportGalak", "wait 240",
                      "damage deflector 4 damage_saber_brush", "wait 2", "testMission call reportGalak",
                      "wait 4", "echo GALAK_ANTENNA_END"]
+        commands += ["loadGame galak_pending_shield", "wait 2", "testMission call exposeGalakAntenna",
+                     "damage deflector 96 damage_saber_brush SG", "testMission call raiseThrowPosition", "wait 6",
+                     "echo GALAK_MIXED", "openq4_testInput 1400 zoom", "wait 110", "openq4_testInput 0",
+                     "testMission call reportGalak", "testMission call leaveThrowPosition", "wait 240",
+                     "damage deflector 4 damage_saber_brush", "wait 2", "testMission call reportGalak",
+                     "wait 4", "echo GALAK_MIXED_END"]
         commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -1181,6 +1204,14 @@ void prepareTravel() {
         # The outbound and returning blade cross the lower body on this trajectory.
         assert surfaces and surfaces.isdisjoint({"torso_antenna", "torso_antenna_base"})
         assert len(health) == 2 and health[0] < 1000 and health[0] == health[1]
+        case = text.split("GALAK_MIXED ", 1)[1].split("GALAK_MIXED_END ", 1)[0]
+        contacts = {}
+        for tick, surface in re.findall(r"SABER_HIT_LOCATION t=(\d+) victim=deflector surface=(\w+)", case):
+            contacts.setdefault(tick, set()).add(surface)
+        assert any("torso_antenna" in surfaces and len(surfaces) > 1 for surfaces in contacts.values()), contacts
+        health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
+        assert len(health) == 2 and health[0] < 976 and health[1] == health[0], health
+        print(f"Antenna and armor in the same pass: shield recharged, health={health}")
         return
     if args.roll_input:
         for button in ("attack", "zoom"):
