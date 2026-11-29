@@ -3098,7 +3098,8 @@ def main():
     if args.throw_owner_death:
         exchanges = []
         native.extend(["set com_fixedTic 1", "exec configs/duel_clock.cfg", "echo DEAD_HILT_SAVE", "saveGame dead_hilt_fixture",
-                       "wait 360", "echo DEAD_HILT_LOAD", "loadGame dead_hilt_fixture", "wait 360"])
+                       "testMission call touchDeadHilt", "wait 360", "echo DEAD_HILT_LOAD",
+                       "loadGame dead_hilt_fixture", "testMission call touchDeadHilt", "wait 360"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     if args.wound_movement:
         exchanges = []
@@ -3443,6 +3444,25 @@ void crossThrowSetup() {
     $player1.setKey("saber_throw", "2");
     $player1.setKey("saber_active", "1");
     $player1.setKey("force_energy", "100");
+}
+""")
+    if args.throw_owner_death:
+        functions.append("""
+void touchDeadHilt() {
+    entity hilt = sys.getEntity("*" + ($desann.getIntKey("looseSaberId") & 4095));
+    while (hilt) {
+        if (hilt.getKey("throw_settled") != "" && hilt.getIntKey("throw_settled") >= 0) { break; }
+        sys.waitFrame();
+    }
+    if (!hilt) { return; }
+    vector socket = hilt.getVectorKey("throw_position");
+    if (socket_z < -60) { return; }
+    $player1.setOrigin(socket - '0 0 3');
+    sys.wait(0.16);
+    if (!hilt) { return; }
+    vector offset = hilt.getVectorKey("throw_position") - $player1.getOrigin();
+    sys.println("DEAD_HILT_CONTACT offset=" + offset + " mins=" + $player1.getMins() +
+                " maxs=" + $player1.getMaxs() + " ownerSlot=" + ($desann.getIntKey("looseSaberId") & 4095));
 }
 """)
     if args.hold_throw:
@@ -4135,6 +4155,12 @@ void presentAlternateTarget() {
                     if death != int(release[1]) or not death < settled <= end or end - death <= 5000:
                         raise RuntimeError("Dead owner's saber expired before settlement or retail timeout")
                     first, separator, replay = held.partition("DEAD_HILT_LOAD")
+                    for interval in (first, replay):
+                        touch = re.search(r"^DEAD_HILT_CONTACT offset=(.*?) mins=(.*?) maxs=(.*?) ownerSlot=(\d+)", interval, re.M)
+                        assert touch and int(touch[4]) > 0, "Missing non-owner contact with settled hilt"
+                        offset, mins, maxs = (list(map(float, re.findall(r"-?\d+(?:\.\d+)?", v))) for v in touch.groups()[:3])
+                        assert len(offset) == len(mins) == len(maxs) == 3
+                        assert all(lo <= p <= hi for p, lo, hi in zip(offset, mins, maxs)), touch[0]
                     saved = re.search(r"^LOOSE_SABER_SAVE (.+)$", first, re.M)
                     restored = re.search(r"^LOOSE_SABER_RESTORE (.+)$", replay, re.M)
                     if not separator or not saved or not restored or saved[1] != restored[1]:
