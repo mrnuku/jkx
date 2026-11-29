@@ -129,6 +129,7 @@ private:
 	int					 releaseAnim = 0;
 	int					 releaseEnd	 = 0;
 	int					 weaponReadyAfterLock = 0;
+	void PlayLockRelease( idActor &actor, const jkx::lockRelease_t &release );
 	void FinishPair( idActor &actor, jkx::saberLockResult_t result, bool winner, bool animate,
 					 jkx::lockFinisher_t finisher = jkx::LOCK_FINISH_NONE );
 	void ShowFrame( idActor &actor );

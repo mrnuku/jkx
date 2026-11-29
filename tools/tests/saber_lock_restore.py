@@ -558,14 +558,24 @@ void watchFinisher() {
         print(support[0])
     if args.partner_removal:
         assert "TEST_SABER_LOCK entered=1" in text
+        entry = re.search(r"^SABER_LOCK time=\d+ actors=luke,tavion clips=(\w+),(\w+)", text, re.M)
+        assert entry, "Missing initial lock poses"
+        poses = dict(zip(("luke", "tavion"), entry.groups(), strict=True))
+        releases = {"BOTH_BF2LOCK": "BOTH_A3_T__B_", "BOTH_BF1LOCK": "BOTH_K1_S1_T_",
+                    "BOTH_CWCIRCLELOCK": "BOTH_CWCIRCLEBREAK", "BOTH_CCWCIRCLELOCK": "BOTH_CCWCIRCLEBREAK"}
         for removed, survivor in (("tavion", "luke"), ("luke", "tavion")):
             before, fight = text.split(f"REMOVE_{removed} ", 1)[1].split(f"REPLACE_{removed} ", 1)
             fight = fight.split("END_REPLACEMENT ", 1)[0]
             ends = re.findall(rf"^SABER_LOCK_INTERRUPTED t=(\d+) actor={survivor} .*?linked=0 ", before, re.M)
             assert len(ends) == 1 and "SABER_UNLOCK " not in before, (removed, ends)
             assert "SABER_LOCK_TICK " not in before.split("SABER_LOCK_INTERRUPTED ", 1)[1]
+            release = re.findall(rf"^SABER_LOCK_ORPHAN t=(\d+) actor={survivor} clip=(\w+) move=\d+ end=(\d+)",
+                                 before, re.M)
+            assert len(release) == 1, (survivor, release)
+            start, clip, end = release[0]
+            assert start == ends[0] and clip == releases[poses[survivor]] and int(end) > int(start), release
             attacks = re.findall(rf"^SABER_BIND actor={survivor} .*?clip=(BOTH_A\w+) .*?start=(\d+)", fight, re.M)
-            assert attacks and int(attacks[0][1]) > int(ends[0]), (survivor, attacks)
+            assert attacks and int(attacks[0][1]) >= int(end), (survivor, attacks, end)
             print(f"{survivor} left the missing-partner lock at {ends[0]} ms and started {attacks[0]} after reload.")
         return
     if args.pose_break:
