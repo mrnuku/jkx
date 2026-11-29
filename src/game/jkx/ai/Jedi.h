@@ -26,7 +26,7 @@ public:
 	bool HasProtectedPainPose( );
 	bool TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact ) override;
 	saberBoltContact_t TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
-										  idVec3 &outgoing ) override;
+										  idVec3 &outgoing, bool canReflect ) override;
 
 public:
 	bool DodgeInstantShot( idEntity &shooter, const idVec3 &start, const idVec3 &end );

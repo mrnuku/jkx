@@ -50,6 +50,20 @@ enum class weapon_t {
 	WP_STUN_BATON
 };
 
+// G_MissileImpact gates reflection before drawing either defense roll.
+inline bool CanReflectMissile( weapon_t weapon, int skill ) {
+	switch ( weapon ) {
+		case weapon_t::WP_FLECHETTE:
+		case weapon_t::WP_DEMP2:
+			return skill <= 0;
+		case weapon_t::WP_BOWCASTER:
+		case weapon_t::WP_REPEATER:
+			return skill < 2;
+		default:
+			return true;
+	}
+}
+
 // Outcast NPC_combat.cpp: ChangeWeapon sets burstSpacing, and ShootThink
 // exposes that deadline to observers independently of the next shot time.
 inline int RangedAttackDebounce( weapon_t weapon, bool alternate, int skill ) {

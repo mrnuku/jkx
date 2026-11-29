@@ -3258,7 +3258,7 @@ idEntity *jkxJedi::FindReflectionTarget( ) {
 }
 
 idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
-													 idVec3 &outgoing ) {
+													 idVec3 &outgoing, bool canReflect ) {
 	if ( health <= 0 || IsHidden( ) ) {
 		return saberBoltContact_t::MISS;
 	}
@@ -3285,7 +3285,7 @@ idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const t
 		return saberBoltContact_t::MISS;
 	}
 	const int rank = spawnArgs.GetInt( "saber_defense" );
-	if ( !jk2::ReflectSaberBolt( JediRandomInt, rank ) ) {
+	if ( !canReflect || !jk2::ReflectSaberBolt( JediRandomInt, rank ) ) {
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JEDI_BOLT_NO_REFLECTION t=%d actor=%s rank=%d\n", gameLocal.time, GetName( ), rank );
 		}

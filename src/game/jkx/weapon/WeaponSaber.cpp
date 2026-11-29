@@ -598,7 +598,7 @@ bool jkxWeaponSaber::GuardBolt( ) {
 }
 
 idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming,
-													  idVec3 &outgoing ) {
+													  idVec3 &outgoing, bool canReflect ) {
 	if ( player.weapon == NULL || !player.weapon->IsType( jkxWeaponSaber::Type ) ||
 		 !player.TrySaberGuard( incoming, outgoing ) ) {
 		return idAI::saberBoltContact_t::MISS;
@@ -613,10 +613,10 @@ idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, const tr
 	int ( *draw )( int ) = []( int bound ) {
 		return jk2::RandomInteger( gameLocal.random, bound );
 	};
-	const bool reflected = jk2::ReflectSaberBolt( draw, defense );
+	const bool reflected = canReflect && jk2::ReflectSaberBolt( draw, defense );
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
-		gameLocal.Printf( "PLAYER_BOLT_GUARD t=%d defense=%d reflected=%d\n", gameLocal.time, defense,
-						  int( reflected ) );
+		gameLocal.Printf( "PLAYER_BOLT_GUARD t=%d eligible=%d defense=%d reflected=%d\n", gameLocal.time,
+						  int( canReflect ), defense, int( reflected ) );
 	}
 	if ( reflected ) {
 		return idAI::saberBoltContact_t::REFLECT;
