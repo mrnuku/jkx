@@ -1167,6 +1167,25 @@ static idEntity *FindReflectionTarget( idActor &wielder, const idVec3 &forward, 
 	return best;
 }
 
+static void ApplyReflectionSpread( idActor &wielder, jkx::saberMoveName_t current, idVec3 &direction, float scatter,
+								   bool aimed ) {
+	direction.Normalize( );
+	if ( scatter > 0.0f ) {
+		for ( int axis = 0; axis < 3; ++axis ) {
+			direction[ axis ] += jk2::RandomFloat( gameLocal.random, -scatter, scatter );
+		}
+	}
+	if ( current > LS_PUTAWAY && ( current < LS_PARRY_UP || current > LS_REFLECT_LL ) ) {
+		const bool attack =
+			( current >= LS_A_TL2BR && current <= LS_A_FLIP_SLASH ) || SaberInTransitionAny( current ) ||
+			SpecialAttackClip( wielder.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		const float spread = attack ? ( aimed ? 0.2f : 0.3f ) : 0.1f;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			direction[ axis ] += jk2::RandomFloat( gameLocal.random, -spread, spread );
+		}
+	}
+}
+
 // G_ReflectMissile selects a target before perturbing the unit direction.
 idVec3 jkxSaberMoveController::ReflectedBoltDirection( idActor &wielder, idEntity *enemy, idEntity *shooter,
 													   const idVec3 &origin, const idVec3 &incoming,
@@ -1192,22 +1211,7 @@ idVec3 jkxSaberMoveController::ReflectedBoltDirection( idActor &wielder, idEntit
 													   : shooter->GetPhysics( )->GetOrigin( ) ) -
 					origin;
 	}
-	direction.Normalize( );
-	if ( !aimed ) {
-		const float spread = rank <= 1 ? 0.4f : 0.2f;
-		for ( int axis = 0; axis < 3; ++axis ) {
-			direction[ axis ] += jk2::RandomFloat( gameLocal.random, -spread, spread );
-		}
-	}
-	if ( current > LS_PUTAWAY && ( current < LS_PARRY_UP || current > LS_REFLECT_LL ) ) {
-		const bool attack =
-			( current >= LS_A_TL2BR && current <= LS_A_FLIP_SLASH ) || SaberInTransitionAny( current ) ||
-			SpecialAttackClip( wielder.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
-		const float spread = attack ? ( aimed ? 0.2f : 0.3f ) : 0.1f;
-		for ( int axis = 0; axis < 3; ++axis ) {
-			direction[ axis ] += jk2::RandomFloat( gameLocal.random, -spread, spread );
-		}
-	}
+	ApplyReflectionSpread( wielder, current, direction, aimed ? 0.0f : ( rank <= 1 ? 0.4f : 0.2f ), aimed );
 	if ( direction.Normalize( ) == 0.0f ) {
 		direction = -incoming;
 	}
@@ -2317,22 +2321,14 @@ static void ResolveFlightMissiles( ) {
 				continue;
 			}
 			const idVec3 velocity  = missile->GetPhysics( )->GetLinearVelocity( );
-			idVec3		 direction = shooter ? shooter->GetPhysics( )->GetOrigin( ) - origin : -velocity;
-			if ( shooter && shooter->IsType( idActor::Type ) ) {
-				direction = jkx::OutcastActorOrigin( *static_cast<idActor *>( shooter ) ) - origin;
+			idVec3		 direction = -velocity;
+			if ( shooter ) {
+				const idVec3 shooterOrigin = shooter->IsType( idActor::Type )
+												 ? jkx::OutcastActorOrigin( *static_cast<idActor *>( shooter ) )
+												 : shooter->GetPhysics( )->GetOrigin( );
+				direction				   = shooterOrigin - origin;
 			}
-			direction.Normalize( );
-			const jkx::saberMoveName_t move = moves->Current( );
-			const float				   extra =
-				( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) || SaberInTransitionAny( move ) ? 0.3f : 0.1f;
-			for ( int j = 0; j < 3; ++j ) {
-				direction[ j ] += gameLocal.random.CRandomFloat( ) * 0.8f;
-			}
-			if ( move > LS_PUTAWAY && ( move < LS_PARRY_UP || move > LS_REFLECT_LL ) ) {
-				for ( int j = 0; j < 3; ++j ) {
-					direction[ j ] += gameLocal.random.CRandomFloat( ) * extra;
-				}
-			}
+			ApplyReflectionSpread( *owner, moves->Current( ), direction, 0.8f, false );
 			if ( direction.Normalize( ) != 0.0f && missile->GetPhysics( )->GetClipModel( ) ) {
 				missile->RedirectSaberBolt( *owner, origin, direction, velocity.Length( ) );
 				const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/blaster_deflect", false );
