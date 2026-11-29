@@ -474,7 +474,7 @@ def main():
     ambush.add_argument("--player-knockaway", choices=("ordinary", "realistic"),
                         help="attack a rank-three defender with a fast cut and check the player's loose hilt")
     ambush.add_argument("--player-guard-disarm", nargs="?", const="auto", choices=("auto", "unguarded", "unguarded-medium"), help="face a Reborn with rank-one saber defense on the upper Pit floor")
-    ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand", "reserve"), help="exercise the low-health player lock finishers or compare the 19/20 Force reserve")
+    ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand", "reserve", "fresh-reserve"), help="exercise the low-health player lock finishers or compare the 19/20 Force reserve")
     ambush.add_argument("--player-lock-pressure", action="store_true", help="measure held and tapped player attack against a zero-strength opponent")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
@@ -591,6 +591,7 @@ def main():
             target = "second_attacker" if args.player_crossed_guard else "guard_attacker"
             commands += [f"echo GUARD_TRIAL_{trial}", f"openq4_testInput 12000 aim {target} joint thoracic",
                          "wait 750", "testMission player1", "wait 2"]
+    compare_reserves = args.player_lock_disarm in ("reserve", "fresh-reserve")
     if args.player_lock_disarm:
         commands = ["g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
                     "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
@@ -602,7 +603,7 @@ def main():
                     "testMission call armLockTarget",
                     "wait 8", "testMission call preparePlayerDisarm", "testMission call armLockTarget", "wait 1",
                     "testHitMaterials player1 saberLock lock_target", "wait 3", "echo SAVE_DISARM_CONTEST", "saveGame player_disarm_contest"]
-        if args.player_lock_disarm == "reserve":
+        if compare_reserves:
             replay = ["loadGame player_disarm_contest"] + ["testMission call advanceDisarmRandom1"] * args.lock_rng_offset
             commands += [*replay, "echo RESERVE_PROBE", "wait 620", *replay, "exec configs/disarm_reserve_rewind.cfg",
                          "saveGame disarm_reserve_pair"]
@@ -2053,7 +2054,7 @@ void killShadow() {
     try:
         fixed_tic = args.player_knockaway or args.player_break_guard or args.player_crossed_guard or args.player_parry_timing or args.player_guard_follow or args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
         with (schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else
-              schedule_reserve_checkpoint(game, label) if args.player_lock_disarm == "reserve" else nullcontext()):
+              schedule_reserve_checkpoint(game, label) if compare_reserves else nullcontext()):
             log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                              profile, root / ".tmp/jkx/runtime-cache", label,
                              (["+set", "com_fixedTic", "1"] if fixed_tic else []) +
@@ -2524,13 +2525,15 @@ void killShadow() {
                 assert 0 <= int(value) <= 75 and int(duration) > 0, (cue, value, duration)
             else:
                 assert 1 <= int(value) <= 3 and int(duration) == 0, (cue, value, duration)
-        if args.player_lock_disarm == "reserve":
+        if compare_reserves:
             assert "NO_WINNING_TAP_OBSERVED" not in log and "Saved 'disarm_reserve_pair'" in log
-            preparation = log.split("PRE_DISARM_THROW ", 1)[1].split("PRE_DISARM_THROW_END", 1)[0]
-            axes = re.findall(r"^SABER_FLIGHT_AXIS .*? angles=(.+?) socket=", preparation, re.M)
-            assert axes and "JKX_PLAYER_SABER_CATCH" in preparation
-            caught = tuple(map(float, axes[-1].split()))
-            assert abs((caught[1] - 270 + 180) % 360 - 180) < 0.1, caught
+            caught = None
+            if args.player_lock_disarm == "reserve":
+                preparation = log.split("PRE_DISARM_THROW ", 1)[1].split("PRE_DISARM_THROW_END", 1)[0]
+                axes = re.findall(r"^SABER_FLIGHT_AXIS .*? angles=(.+?) socket=", preparation, re.M)
+                assert axes and "JKX_PLAYER_SABER_CATCH" in preparation
+                caught = tuple(map(float, axes[-1].split()))
+                assert abs((caught[1] - 270 + 180) % 360 - 180) < 0.1, caught
             compared = {}
             sections = re.findall(r"^RESERVE_CASE_(\d+)_(19|20) (.*?)^END_RESERVE_CASE ", log, re.M | re.S)
             assert [(int(i), int(energy)) for i, energy, _ in sections] == [(i, e) for i in range(8) for e in (19, 20)]
@@ -2543,7 +2546,15 @@ void killShadow() {
                     assert len(finish) == 1 and int(finish[0][1]) == applied, finish
                     if applied:
                         drop = re.search(rf"^PLAYER_DISARM_AXIS t={finish[0][0]} angles=(.+)$", section, re.M)
-                        assert drop and tuple(map(float, drop[1].split())) == caught, (caught, drop)
+                        assert drop, finish
+                        angles = tuple(map(float, drop[1].split()))
+                        if caught is None:
+                            # Negative bolt X, from Kyle's retail *flash triangle and the Ghoul2 root transform.
+                            pitch, yaw = map(math.radians, angles[:2])
+                            direction = (-math.cos(pitch) * math.cos(yaw), -math.cos(pitch) * math.sin(yaw), math.sin(pitch))
+                            assert math.dist(direction, (0.01395, 0.00889, 0.99986)) < 0.0002, angles
+                        else:
+                            assert angles == caught, (caught, angles)
                     assert re.findall(r"^HILT_RESERVE rank=(\d+) energy=(\d+)$", section, re.M) == [
                         ("3", reserve), ("1", str(int(reserve) - applied * 20))]
                     compared.setdefault((offset, finish[0][0]), set()).add(reserve)

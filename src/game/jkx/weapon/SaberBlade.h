@@ -350,23 +350,46 @@ inline bool HasActiveSaber( const idEntity &actor ) {
 	return actor.spawnArgs.GetBool( "saber_active" ) && HasEquippedSaber( actor );
 }
 
-// Place the authored socket at the flight origin. The blade extends along its negative X axis.
-inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, const idVec3 &position,
-							  const idAngles &angles, renderEntity_t &model, idVec3 &base, idMat3 &bladeAxis ) {
+inline bool SaberHiltSocket( idAnimatedEntity &hilt, const idDict &definition, idVec3 &offset, idMat3 &socket ) {
 	const jointHandle_t joint = hilt.GetAnimator( )->GetJointHandle( definition.GetString( "saber_flash_joint" ) );
 	idVec3				local;
 	idMat3				localAxis;
-	if ( joint == INVALID_JOINT ||
-		 !hilt.GetAnimator( )->GetJointTransform( joint, gameLocal.time, local, localAxis ) ) {
+	idMat3				flash;
+	if ( joint == INVALID_JOINT || !hilt.GetAnimator( )->GetJointTransform( joint, gameLocal.time, local, localAxis ) ||
+		 !definition.GetMatrix( "saber_flash_axis", NULL, flash ) ) {
 		return false;
 	}
-	idMat3 flash;
-	definition.GetMatrix( "saber_flash_axis", NULL, flash );
-	const idMat3 socket			  = flash * localAxis;
+	socket = flash * localAxis;
+	offset = local + definition.GetVector( "saber_flash_origin" ) * localAxis;
+	return true;
+}
+
+// WP_SaberDrop reads currentAngles. A newly spawned hilt has zero model rotation.
+inline bool InitDisarmAngles( idActor &owner, idAnimatedEntity &hilt ) {
+	if ( owner.spawnArgs.FindKey( "saberLastFlightAngles" ) ) {
+		return true;
+	}
+	const idDict *definition = gameLocal.FindEntityDefDict( "weapon_saber", false );
+	idVec3		  offset;
+	idMat3		  socket;
+	if ( definition == NULL || !SaberHiltSocket( hilt, *definition, offset, socket ) ) {
+		return false;
+	}
+	owner.spawnArgs.SetAngles( "saberLastFlightAngles", socket.ToAngles( ) );
+	return true;
+}
+
+// Place the authored socket at the flight origin. The blade extends along its negative X axis.
+inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, const idVec3 &position,
+							  const idAngles &angles, renderEntity_t &model, idVec3 &base, idMat3 &bladeAxis ) {
+	idVec3 socketOffset;
+	idMat3 socket;
+	if ( !SaberHiltSocket( hilt, definition, socketOffset, socket ) ) {
+		return false;
+	}
 	bladeAxis					  = angles.ToMat3( );
 	model						  = *hilt.GetRenderEntity( );
 	model.axis					  = socket.Transpose( ) * bladeAxis;
-	const idVec3 socketOffset	  = local + definition.GetVector( "saber_flash_origin" ) * localAxis;
 	model.origin				  = position - socketOffset * model.axis;
 	model.suppressSurfaceInViewID = 0;
 	model.allowSurfaceInViewID	  = 0;
