@@ -12855,3 +12855,5 @@ Disarmed Jedi now move their upper bodies with their stride after a pain reactio
 Force Speed now keeps its energy cost throughout the effect during Outcast saber fights.
 
 Reloading an Outcast save now preserves the exact health Kyle had when critically wounded.
+
+Kyle can flinch when an enemy saber wounds him and resume fighting when the reaction finishes.

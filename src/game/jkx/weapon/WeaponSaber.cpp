@@ -269,6 +269,58 @@ static bool UpdateParryFall( idPlayer &player ) {
 	return true;
 }
 
+// Outcast SP PlayerPain selects a saber flinch after damage reaches health.
+int jkxWeaponSaber::ReactToSaberWound( int damage, int priorDebounce ) {
+	const int now = gameLocal.time;
+	if ( !owner || saberMoves.Paired( ) || gameLocal.inCinematic || damage <= 0 ) {
+		return 0;
+	}
+	int deadline  = priorDebounce;
+	int knockback = 0;
+	if ( jk2::RandomInteger( gameLocal.random, 11 ) <= damage ) {
+		idAnimator		  &animator	 = *owner->GetAnimator( );
+		const idAnimBlend &torso	 = *animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		const idAnimBlend &legs		 = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		const char		  *clip		 = torso.AnimFullName( );
+		const char		  *gait		 = legs.AnimFullName( );
+		const int		   remaining = Max( 0, torso.GetEndTime( ) - now );
+		const bool		   matches = saberMoves.Committed( ) &&
+									 jkxSaberMoveController::Clip( saberMoves.Current( ), moveStyle ).Icmp( clip ) == 0;
+		const bool		   momentum =
+			jk2::StrongAttackMomentum( saberMoves.Current( ), moveStyle, matches, torso.Length( ), remaining );
+		if ( !momentum && !jkx::SpecialAttackClip( clip ) && !jkx::SpinningSaberPose( gait ) &&
+			 !jk2::InKnockdown( legs, now ) ) {
+			const bool running = !idStr::Icmpn( gait, "BOTH_RUN", 8 ) || !idStr::Icmp( gait, "BOTH_WALKTORUN1" );
+			const bool both	   = owner->GetPhysics( )->HasGroundContacts( ) && !running && !jk2::CrouchPose( gait ) &&
+								 !jkx::SpinFlipOrRollPose( gait ) && !jkx::SpecialJumpPose( gait );
+			if ( priorDebounce < now ) {
+				const int pain =
+					animator.GetAnim( jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN3" : "BOTH_PAIN2" );
+				if ( owner->StartSaberAttackPose( pain, 100, both, actorAttack ) ) {
+					swing.Cancel( );
+					saberMoves.Reset( );
+					actorAttack = pain;
+					owner->spawnArgs.SetInt( "saberPainPose", pain );
+					SetState( "Idle", 0 );
+					if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+						gameLocal.Printf( "SABER_WOUND t=%d actor=%s damage=%d clip=%s both=%d end=%d\n", now,
+										  owner->GetName( ), damage, torso.AnimFullName( ), int( both ),
+										  torso.GetEndTime( ) );
+					}
+				}
+			}
+			const int hold = Max( 0, torso.GetEndTime( ) - now );
+			owner->spawnArgs.SetInt( "saberPainUntil", now + hold );
+			if ( both && ( damage > 30 || ( priorDebounce > now && damage > 10 ) ) ) {
+				knockback = hold;
+			}
+		}
+		deadline = torso.GetEndTime( );
+	}
+	owner->SetPainDebounceTime( deadline > now ? deadline : now + 700 );
+	return knockback;
+}
+
 bool jkxWeaponSaber::PlayParryKnockdown( ) {
 	if ( !CanGuardHeldBlade( ) || owner->health <= 0 ) {
 		return false;
@@ -437,6 +489,17 @@ void jkxWeaponSaber::Think( ) {
 			lastStationaryTime = gameLocal.time;
 		}
 	}
+	if ( owner && owner->spawnArgs.GetInt( "saberPainPose" ) &&
+		 gameLocal.time >= owner->spawnArgs.GetInt( "saberPainUntil" ) ) {
+		const int pain = owner->spawnArgs.GetInt( "saberPainPose" );
+		owner->spawnArgs.Delete( "saberPainPose" );
+		if ( actorAttack == pain ) {
+			if ( owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == pain ) {
+				owner->StopSaberAttackPose( pain );
+			}
+			actorAttack = 0;
+		}
+	}
 	if ( ignitionPose != 0 && owner != NULL ) {
 		const idAnimBlend *pose = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 		if ( pose == NULL || pose->AnimNum( ) != ignitionPose || gameLocal.time >= pose->GetEndTime( ) ) {
@@ -540,7 +603,8 @@ bool jkxWeaponSaber::HoldingGuard( ) const {
 }
 
 bool jkxWeaponSaber::CanGuardHeldBlade( ) const {
-	return owner != NULL && !owner->spawnArgs.GetInt( "parryFallPose" ) && !owner->noclip && !owner->IsInVehicle( ) &&
+	return owner != NULL && gameLocal.time >= owner->spawnArgs.GetInt( "saberPainUntil" ) &&
+		   !owner->spawnArgs.GetInt( "parryFallPose" ) && !owner->noclip && !owner->IsInVehicle( ) &&
 		   owner->GetPrivateCameraView( ) == NULL && gameLocal.GetCamera( ) == NULL && !gameLocal.inCinematic &&
 		   !owner->GuiActive( ) && owner->CanFire( ) && owner->spawnArgs.GetInt( "saber_defense" ) > 0 &&
 		   !owner->spawnArgs.GetBool( "script_player_locked" ) && !owner->spawnArgs.GetBool( "script_unarmed" ) &&
@@ -992,6 +1056,9 @@ bool jkxWeaponSaber::PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &po
 }
 
 void jkxWeaponSaber::StopSwing( ) {
+	if ( owner && owner->spawnArgs.GetInt( "saberPainPose" ) == actorAttack && actorAttack != 0 ) {
+		owner->spawnArgs.Delete( "saberPainPose" );
+	}
 	swing.Cancel( );
 	if ( actorAttack != 0 && owner != NULL ) {
 		owner->StopSaberAttackPose( actorAttack );
@@ -1474,7 +1541,7 @@ stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
 	}
-	if ( flight != FLIGHT_HELD ) {
+	if ( flight != FLIGHT_HELD || gameLocal.time < owner->spawnArgs.GetInt( "saberPainUntil" ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( owner != NULL && ( owner->usercmd.buttons & BUTTON_ZOOM ) != 0 && !altHeld && StartThrow( ) ) {

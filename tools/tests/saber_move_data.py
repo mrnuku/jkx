@@ -71,7 +71,7 @@ def audit(root, retail, mod):
     movement = uncomment((retail / "bg_pmove.cpp").read_text())
     offense = uncomment((root / "src/game/jkx/weapon/SaberOffense.h").read_text())
     for rule, reference, converted in (("PM_SpinningSaberAnim", movement, "SpinningSaberPose"),
-                                       ("PM_InSpecialJump", movement, "SaberSweepUsesArc"),
+                                       ("PM_InSpecialJump", movement, "SpecialJumpPose"),
                                        ("PM_SaberInSpecialAttack", source, "SpecialAttackClip")):
         body = re.search(rf"qboolean {rule}\([^;{{}}]*\)\s*\{{(.*?)return qfalse;", reference, re.S)[1]
         expected_clips = set(re.findall(r"case (BOTH_\w+):", body))
@@ -79,6 +79,14 @@ def audit(root, retail, mod):
         actual_clips = set(re.findall(r'"(BOTH_\w+)"', converted_body))
         assert expected_clips and expected_clips == actual_clips, (rule, expected_clips ^ actual_clips)
         print(f"{rule}: all {len(actual_clips)} torso clips match retail")
+    acrobatic = offense.split("inline bool SpinFlipOrRollPose(", 1)[1].split("\n}", 1)[0]
+    expected_legs = set()
+    for rule in ("PM_FlippingAnim", "PM_RollingAnim"):
+        body = re.search(rf"qboolean {rule}\( int anim \)\s*\{{(.*?)return qfalse;", movement, re.S)[1]
+        expected_legs.update(re.findall(r"case (BOTH_\w+):", body))
+    assert set(re.findall(r'"(BOTH_\w+)"', acrobatic)) == expected_legs
+    assert "SpinningSaberPose( name )" in acrobatic
+    print(f"All {len(expected_legs)} retail flip and roll poses preserve leg animation during resistance")
     definitions = [mod / "def/kyle_presentation.def"]
     definitions.extend(path for path in sorted((mod / "def").glob("*.def"))
                        if '"spawnclass" "jkxJedi"' in path.read_text(errors="replace"))
@@ -89,6 +97,8 @@ def audit(root, retail, mod):
         clips = {name.upper(): asset for name, asset in re.findall(r'^clip "([^"]+)" "([^"]+)"', library.read_text(), re.M)}
         missing = set()
         checked = set()
+        for pain in ("BOTH_PAIN2", "BOTH_PAIN3"):
+            assert pain in clips and (mod / clips[pain]).is_file(), (path.name, pain)
         for style in range(1, 6):
             for i, row in enumerate(expected):
                 clip = row[1].strip('"')

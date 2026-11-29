@@ -164,7 +164,6 @@ private:
 							  float gravityScale = 1.0f );
 	bool CanStrongJump( bool midCut, bool advance );
 	bool TryForcePower( bool &attackPressed );
-	static bool IsSpinFlipOrRoll( const char *name );
 	static bool ResistPoseUsesBothChannels( idActor &actor );
 	bool PlayThrowResistance( idActor &caster, bool pull, bool noPenalty );
 	bool HoldingStrongGrip( ) const;
