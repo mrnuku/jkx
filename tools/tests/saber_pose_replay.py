@@ -119,14 +119,17 @@ def compare_actor(trace, models, actor, model):
     # If every live ray missed, there are no intervals. The replay must still
     # reject any authored hit that the live resolver missed.
     assert not any(live != authored for live, _, authored in totals), totals
-    if discrepancies and actor == "ally_target" and model == "luke":
-        audit_allied_damage(log_lines, depth_errors, {row for row, *_ in discrepancies})
+    if discrepancies and (actor, model) in {("ally_target", "luke"), ("tavion", "tavion")}:
+        audit_armed_damage(log_lines, depth_errors, {row for row, *_ in discrepancies}, actor)
     assert not discrepancies, discrepancies
     return intervals
 
 
-def audit_allied_damage(lines, depth_errors, discrepancies):
-    """Bound changes to the recorded armed Luke's damage from replayed ray depths alone."""
+def audit_armed_damage(lines, depth_errors, discrepancies, actor):
+    """Bound the effect of replayed depths alone on hits against a saber wielder."""
+    name = re.escape(actor)
+    held_ticks = {m[1] for line in lines if
+                  (m := re.match(rf"SABER_POSE t=(\d+) actor={name} ", line))}
     errors = []
     affected = False
     fraction = 0.0
@@ -136,7 +139,7 @@ def audit_allied_damage(lines, depth_errors, discrepancies):
         if i in depth_errors:
             errors.append(depth_errors[i])
             affected |= i in discrepancies
-        sample = re.match(r"SABER_HIT_LOCATION t=\d+ victim=ally_target .*?fraction=(\S+) quarters=(\d+)", line)
+        sample = re.match(rf"SABER_HIT_LOCATION t=\d+ victim={name} .*?fraction=(\S+) quarters=(\d+)", line)
         if sample and float(sample[1]) > fraction:
             fraction, quarters = float(sample[1]), int(sample[2])
         end = re.match(r"SABER_PLAYER_SWEEP t=(\d+) .*?baseDamage=(\S+)", line)
@@ -147,13 +150,16 @@ def audit_allied_damage(lines, depth_errors, discrepancies):
             margin = sum(math.ceil(error * 4 * rate) for error in errors)
             sweep = (end[1], margin, fraction, quarters, rate) if affected else None
             errors, affected, fraction, quarters = [], False, 0.0, 0
-        hit = re.match(r"JKX_DUELIST_HIT player1 ally_target -?\d+ t=(\d+) damage=(\d+) .*?total=(\S+)", line)
+        hit = re.match(rf"JKX_DUELIST_HIT player1 {name} -?\d+ t=(\d+) damage=(\d+) .*?total=(\S+)", line)
         if hit and sweep and hit[1] == sweep[0]:
+            if actor == "tavion" and hit[1] not in held_ticks:
+                print(f"{actor} at {hit[1]} ms: held blade unconfirmed; armed cap unverified")
+                continue
             _, margin, fraction, quarters, rate = sweep
             total = float(hit[3])
             cap = 50 * fraction * rate
             lower = max(0.0, total - margin) * quarters / 4
             # Allow for the single-precision location constants when testing saturation.
             result = "stays capped" if lower > cap + 0.01 else "requires exact damage replay"
-            print(f"Luke at {hit[1]} ms: raw {total:g} +/- {margin}, weighted minimum {lower:g}, "
+            print(f"{actor} at {hit[1]} ms: raw {total:g} +/- {margin}, weighted minimum {lower:g}, "
                   f"location cap {cap:g}, health loss {hit[2]}: {result}")
