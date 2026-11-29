@@ -1210,11 +1210,12 @@ void prepareTravel() {
         case = text.split("GALAK_MIXED ", 1)[1].split("GALAK_MIXED_END ", 1)[0]
         contacts = {}
         for tick, surface in re.findall(r"SABER_HIT_LOCATION t=(\d+) victim=deflector surface=(\w+)", case):
-            contacts.setdefault(tick, set()).add(surface)
-        assert any("torso_antenna" in surfaces and len(surfaces) > 1 for surfaces in contacts.values()), contacts
+            contacts.setdefault(tick, []).append(surface)
+        assert any(surfaces[0] == "torso_antenna" and "torso" in surfaces[1:]
+                   for surfaces in contacts.values()), contacts
         health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
-        assert len(health) == 2 and health[0] < 976 and health[1] == health[0], health
-        print(f"Antenna and armor in the same pass: shield recharged, health={health}")
+        assert len(health) == 2 and health[0] < 976 and health[1] == health[0] - 1, health
+        print(f"Antenna before armor in the same pass: shield stayed down, health={health}")
         case = text.split("GALAK_GRAZE ", 1)[1].split("GALAK_GRAZE_END ", 1)[0]
         surfaces = set(re.findall(r"SABER_HIT_LOCATION .*?victim=deflector surface=(\w+)", case))
         health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
