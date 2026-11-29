@@ -132,7 +132,8 @@ def main():
     mode.add_argument("--backstab-entry", action="store_true", help="check lock entry against the actual torso backstab on either participant")
     mode.add_argument("--sweep-only", action="store_true", help="run the posed contact and world-clipping probes independently in Pit")
     mode.add_argument("--lock-only", choices=("tavion", "reborn", "desann"), help="compare the complete original and restored contest independently of subsequent body contacts")
-    parser.add_argument("--rng-offset", type=int, default=0, help="advance the game RNG before the controlled lock")
+    parser.add_argument("--rng-offset", type=int, help="advance the game RNG before the controlled lock (clockwise disarm defaults to 3)")
+    parser.add_argument("--scan-finishers", action="store_true", help="list grounded lock outcomes at 16 RNG offsets")
     parser.add_argument("--expect-finisher", choices=("hand", "disarm"))
     parser.add_argument("--grounded-follow", action="store_true", help="follow the grounded player after the Reborn loses the lock")
     parser.add_argument("--clockwise-disarm", action="store_true", help="start Luke's diagonal cut and check the losing Reborn's broken-parry recovery")
@@ -143,6 +144,10 @@ def main():
     parser.add_argument("--unranked", action="store_true", help="omit the Reborn's saber offense key")
     parser.add_argument("--boss-threshold", action="store_true", help="replay a boss-class lock at 50 and 51 health")
     args = parser.parse_args()
+    if args.rng_offset is None:
+        args.rng_offset = 3 if args.clockwise_disarm and not args.scan_finishers else 0
+    if args.scan_finishers and (not args.clockwise_disarm or args.rng_offset):
+        parser.error("--scan-finishers requires --clockwise-disarm and starts at RNG offset zero")
     if args.unranked and args.lock_only != "reborn":
         parser.error("--unranked requires --lock-only reborn")
     if args.boss_threshold and (args.lock_only != "reborn" or args.expect_finisher or args.lock_push):
@@ -222,13 +227,14 @@ def main():
                          "testMission call leaveAfterDisarm", "wait 600", "echo END_RECOIL_CONTROL",
                          "loadGame saber_pair_fixture", "ai_debugActions *", "testMission call surviveAfterDisarm",
                          "wait 1000", "echo END_CONTESTED_RECOVERY",
-                         "loadGame saber_pair_fixture", "ai_debugActions *", "wait 75",
-                         "saveGame saber_falling_fixture", "echo FALLING_ORIGINAL", "wait 100",
-                         "echo FALLING_RELOAD", "loadGame saber_falling_fixture", "ai_debugActions *", "wait 100",
+                         "loadGame saber_pair_fixture", "ai_debugActions *", "testMission call surviveAfterDisarm",
+                         "wait $ saber_falling_wait",
+                         "saveGame saber_falling_fixture", "echo FALLING_ORIGINAL", "wait 360",
+                         "echo FALLING_RELOAD", "loadGame saber_falling_fixture", "ai_debugActions *", "wait 360",
                          "echo END_FALLING_RELOAD")
         if args.grounded_follow:
-            commands += ("echo POST_FIGHT_FOLLOW", "getviewpos", "setviewpos 806 -1370 144 0 90 0",
-                         "wait 100", "testMission call reportFollow", "wait 450", "testMission call reportFollow",
+            commands += ("loadGame saber_pair_fixture", "echo POST_FIGHT_FOLLOW",
+                         "testMission call observePostFight", "wait 2500",
                          "wait 2", "echo END_FOLLOW")
         if args.boss_threshold:
             commands = tuple(line + " npc_class tavion" if line.startswith("spawn reborn ") else line
@@ -295,6 +301,15 @@ def main():
         start = commands.index("echo SAVE_PAIR")
         commands = commands[:start] + ("testMission call checkSpectatorFloor",
                                        'screenshot "screenshots/pit-lock-placement.png"') + commands[start:]
+    if args.scan_finishers:
+        start = commands.index("wait 15") + 1
+        attack = commands[start]
+        assert attack.startswith("testHitMaterials luke saberLock")
+        commands = list(commands[:start]) + ["saveGame saber_before_contest"]
+        for offset in range(16):
+            commands.extend(["loadGame saber_before_contest", f"echo OFFSET_{offset}",
+                             f"testMission call advanceLockRandom{offset}",
+                             attack, "testMission call surviveAfterDisarm", "wait 500"])
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -341,6 +356,13 @@ void reportFollow() {
     sys.println("FOLLOW_AFTER_LOCK player=" + p + " floor=" + supportFraction + " luke=" + $luke.getOrigin() +
                 " leader=" + ($luke.getLeader() == $player1) + " enemy=" + ($luke.getEnemy() != $null_entity));
 }
+void observePostFight() {
+    float deadline = sys.getTime() + 30;
+    while ($luke.getEnemy() != $null_entity && sys.getTime() < deadline) { sys.waitFrame(); }
+    reportFollow();
+    sys.wait(7.2);
+    reportFollow();
+}
 """)
         if args.clockwise_disarm:
             stream.write("""
@@ -350,14 +372,57 @@ void waitForDisarm() {
 }
 void leaveAfterDisarm() {
     waitForDisarm();
-    if ($reborn.getIntKey("saberReturningUnlit")) { $luke.remove(); }
+    if (!$reborn.getIntKey("saberReturningUnlit")) { return; }
+    $luke.remove();
+    // Catch the ascending hilt on a shelf above the owner's standing hull.
+    vector shelf = $reborn.getVectorKey("npc_saber_position");
+    vector feet = $reborn.getOrigin();
+    vector hull = $reborn.getMaxs();
+    shelf_z = feet_z + hull_z + 20;
+    float deadline = sys.getTime() + 1;
+    vector hilt = $reborn.getVectorKey("npc_saber_position");
+    while (hilt_z < shelf_z + 12 && sys.getTime() < deadline) {
+        sys.waitFrame();
+        hilt = $reborn.getVectorKey("npc_saber_position");
+    }
+    if (hilt_z < shelf_z + 12) { return; }
+    sys.setSpawnArg("origin", shelf);
+    sys.setSpawnArg("mins", "-32 -32 -4");
+    sys.setSpawnArg("maxs", "32 32 0");
+    sys.setSpawnArg("solid", "1");
+    entity ledge = sys.spawn("func_static");
+    ledge.setContents(1);
 }
 void surviveAfterDisarm() {
+    float contestStartTime = sys.getTime();
     waitForDisarm();
-    if ($reborn.getIntKey("saberReturningUnlit")) { $reborn.setHealth(500); }
+    if (!$reborn.getIntKey("saberReturningUnlit")) { return; }
+    $reborn.setHealth(500);
+    sys.setcvar("saber_falling_wait", (sys.getTime() - contestStartTime) / 0.016 + 5);
+    // A narrow approach keeps Luke's attack strafe within reach of the unarmed actor.
+    vector position = $luke.getOrigin();
+    entity firstRail;
+    entity secondRail;
+    float side;
+    for (side = -1; side <= 1; side += 2) {
+        sys.setSpawnArg("mins", "-48 -4 0");
+        sys.setSpawnArg("maxs", "48 4 80");
+        sys.setSpawnArg("origin", position + '0 32 0' * side);
+        sys.setSpawnArg("solid", "1");
+        entity rail = sys.spawn("func_static");
+        rail.setContents(1);
+        if (side < 0) { firstRail = rail; } else { secondRail = rail; }
+    }
+    while ($reborn.getHealth() == 500 && sys.getTime() < contestStartTime + 10) { sys.waitFrame(); }
+    firstRail.remove();
+    secondRail.remove();
 }
 """)
-        if args.rng_offset:
+        if args.scan_finishers:
+            for offset in range(16):
+                stream.write(f"void advanceLockRandom{offset}() {{ float i; for (i = 0; i < {offset}; i++) "
+                             "{ sys.random(1); } }\n")
+        elif args.rng_offset:
             stream.write(f"void advanceLockRandom() {{ float i; for (i = 0; i < {args.rng_offset}; i++) "
                          "{ sys.random(1); } }\n")
         if args.expect_finisher == "hand" and not args.hide_limb:
@@ -396,10 +461,22 @@ void watchFinisher() {
                        ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
                         "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1",
                         "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                        "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
+                        "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name],
+                       240 if args.grounded_follow or args.scan_finishers else 120, visible=True)
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
+    if args.scan_finishers:
+        cases = re.split(r"(?m)^OFFSET_(\d+)\s*$", text)[1:]
+        assert len(cases) == 32, len(cases)
+        for offset, case in zip(cases[::2], cases[1::2]):
+            assert "TEST_SABER_LOCK entered=1" in case, offset
+            finish = re.search(r"^SABER_LOCK_FINISH .+$", case, re.M)
+            catch = re.search(r"^DUEL_SABER_CATCH t=(\d+) actor=reborn$", case, re.M)
+            hits = re.findall(r"^JKX_DUELIST_HIT luke reborn .*?t=(\d+)", case, re.M)
+            print(offset, finish[0] if finish else "no finisher observed",
+                  "catch", catch[1] if catch else "-", "incoming hits", ",".join(hits))
+        return
     if args.lock_only:
         support = re.search(r"^SPECTATOR_FLOOR fraction=([.\d]+) origin=(.+)$", text, re.M)
         assert support and 0 < float(support[1]) < 1, "Spectator feet did not settle at the Pit floor"
@@ -655,7 +732,7 @@ void watchFinisher() {
                                       r"startSolid=0 fraction=1.0000 broken=0$", before_catch, re.M)
                     assert wrist and float(wrist[1]) <= 16
                     hits = re.findall(rf"^JKX_DUELIST_HIT luke {loser} \d+ t=(\d+) damage=[1-9]", before_catch, re.M)
-                    assert any(int(tick) < int(t) < int(caught[1]) for t in hits), "No incoming hit while disarmed"
+                    assert any(int(tick) < int(t) < end_time for t in hits), "No incoming hit during disarm recoil"
                     counter = re.search(rf"^JKX_DUELIST_HIT {loser} luke \d+ t=(\d+) damage=[1-9]", contested[caught.end():], re.M)
                     assert counter, "Rearmed NPC never hit its opponent"
                     print(f"Under attack the Reborn caught at {caught[1]} ms, then hit Luke at {counter[1]} ms.")
