@@ -12186,7 +12186,10 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 	}
 	if ( hasStump ) {
 		const idStr path	= outputNamespace.Assets( "models" ) + stem + "_cut_body.md5mesh";
-		return WriteLimbMesh( path, mesh, skeleton, bodyMaterials, owned );
+		glmView_t	trace	  = mesh;
+		const idStr tracePath = outputNamespace.Assets( "models" ) + stem + "_cut_trace.md5mesh";
+		return WriteLimbMesh( path, mesh, skeleton, bodyMaterials, owned ) && trace.SelectLod( 10 ) &&
+			   WriteLimbMesh( tracePath, trace, skeleton, bodyMaterials, owned );
 	}
 	return true;
 }

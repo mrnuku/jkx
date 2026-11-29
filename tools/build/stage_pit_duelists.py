@@ -55,6 +55,16 @@ def limb_assets(source, actor):
                 or joints.search(mesh)[0] != skeleton):
             raise ValueError(f"Incomplete cumulative cut surfaces for {actor}")
         assets.add(path)
+        cut_trace = models / f"{actor}_cut_trace.md5mesh"
+        trace_mesh = (source / cut_trace).read_text()
+        if (surfaces.findall(trace_mesh) != surfaces.findall(mesh) or joints.search(trace_mesh)[0] != skeleton
+                or len(combined) > 32):
+            raise ValueError(f"Cut trace surfaces cannot reproduce the visible body of {actor}")
+        blocks = re.compile(r'^mesh \{\nname "([^"]+)"\n(.*?)^\}', re.M | re.S)
+        retained = {name: block for name, block in blocks.findall(trace_mesh) if name in intact}
+        if retained != dict(blocks.findall(trace)) or set(retained) != intact:
+            raise ValueError(f"Retained cut surfaces differ from the intact saber trace geometry for {actor}")
+        assets.add(cut_trace)
         for suffix, limb in limb_surfaces.items():
             nested = {cap for cap in body_caps if cap.partition("_cap_")[0] in limb and cap not in limb}
             if not nested:
