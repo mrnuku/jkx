@@ -1100,8 +1100,17 @@ void jkxWeaponSaber::UpdateThrow( ) {
 			position += trace.c.normal * CM_CLIP_EPSILON;
 		}
 	}
-	if ( rank == 1 && !returning && ( position - hand ).LengthSqr( ) >= Square( 256.0f ) ) {
-		ReturnThrow( );
+	// WP_SaberThrow samples the hand-to-hilt distance before WP_RunSaber advances the hilt.
+	if ( rank == 1 && flight == FLIGHT_OUTBOUND ) {
+		const float distanceBeforeStep = ( start - hand ).Length( );
+		if ( distanceBeforeStep >= command ) {
+			ReturnThrow( );
+		}
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_THROW_RANGE t=%d before=%.6f after=%.6f limit=%.6f returning=%d\n", gameLocal.time,
+							  distanceBeforeStep, ( position - hand ).Length( ), command,
+							  int( flight == FLIGHT_RETURNING ) );
+		}
 	}
 	if ( flight == FLIGHT_RETURNING ) {
 		command = jkx::ReturningHiltDistance( command, hand, start );
