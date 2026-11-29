@@ -1073,6 +1073,9 @@ def main() -> None:
         _, boss_script = deflection_cases(("galak_mech",))
         boss_script += 'void reportGalak() { sys.println("GALAK_HEALTH " + $deflector.getHealth()); }\n'
         boss_script += """
+void exposeGalakAntenna() {
+    $deflector.setAngles('0 90 0');
+}
 void measureMechBoots() {
     float index;
     for (index = 0; index < 2; index++) {
@@ -1109,6 +1112,11 @@ void measureMechBoots() {
             commands += ["damage deflector 4 damage_saber_brush", "wait 2", "testMission call reportGalak",
                          "wait 180", "damage deflector 4 damage_saber_brush", "wait 2",
                          "testMission call reportGalak", "wait 4", "echo GALAK_RECHARGE_END"]
+        commands += ["loadGame galak_pending_shield", "wait 2", "testMission call exposeGalakAntenna",
+                     "wait 2", "echo GALAK_ANTENNA", "openq4_testInput 1400 zoom aim deflector joint SG",
+                     "wait 110", "openq4_testInput 0", "testMission call reportGalak", "wait 240",
+                     "damage deflector 4 damage_saber_brush", "wait 2", "testMission call reportGalak",
+                     "wait 4", "echo GALAK_ANTENNA_END"]
         commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -1166,6 +1174,13 @@ void prepareTravel() {
             health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
             print(f"Galak recharge {trial}: {health}")
             assert health == expected, (trial, health)
+        case = text.split("GALAK_ANTENNA ", 1)[1].split("GALAK_ANTENNA_END ", 1)[0]
+        surfaces = set(re.findall(r"SABER_HIT_LOCATION .*?victim=deflector surface=(\w+)", case))
+        health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
+        print(f"Rank-one rear throw: surfaces={sorted(surfaces)}, health={health}")
+        # The outbound and returning blade cross the lower body on this trajectory.
+        assert surfaces and surfaces.isdisjoint({"torso_antenna", "torso_antenna_base"})
+        assert len(health) == 2 and health[0] < 1000 and health[0] == health[1]
         return
     if args.roll_input:
         for button in ("attack", "zoom"):
