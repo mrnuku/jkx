@@ -858,6 +858,8 @@ def main() -> None:
         commands = ["devmap jk2/pit", "wait 90", "give all", "testMission call prepareTravel",
                     "wait 2", "echo BEFORE_TRAVEL", "listSpawnArgs player1",
                     "trigger travel_exit", "wait 160", "echo AFTER_TRAVEL", "listSpawnArgs player1",
+                    "com_fixedTic 1", "testWeaponScope weapon_saber", "wait 90", "d_saberBattleLog 1",
+                    "echo SPAWN_THROW", "openq4_testInput 80 zoom", "wait 180", "echo UPPER_THROW",
                     "testWeaponScope weapon_saber", "testMission call throwSetup", "wait 90",
                     "openq4_testInput 80 zoom", "wait 180",
                     "echo SABER_SMOKE_DONE"]
@@ -903,8 +905,17 @@ void prepareTravel() {
         for segment in (before, after):
             assert re.search(r'^"saber_throw"\s+(?:\^7)?"1"$', segment, re.M), "Lost saber throw rank"
         assert '"travel_marker"' in before and '"travel_marker"' not in after
-        assert "JKX_PLAYER_SABER_THROW rank=1 " in after and "JKX_PLAYER_SABER_CATCH" in after
-        print("Player carried rank one through the level exit, threw the saber and caught it.")
+        spawn, upper = after.split("SPAWN_THROW ", 1)[1].split("UPPER_THROW ", 1)
+        for location, section in (("spawn", spawn), ("upper", upper)):
+            events = re.findall(r"^(?:JKX_PLAYER_SABER_(THROW rank=1 |RETURN$|CATCH$)|"
+                                r"(PLAYER_HILT_DEFLECT) .*actor=tavion rank=1 lit=0$)", section, re.M)
+            path = [flight or deflection for flight, deflection in events]
+            expected = [["THROW rank=1 ", "RETURN", "CATCH"]]
+            if location == "upper":
+                expected.append(["THROW rank=1 ", "PLAYER_HILT_DEFLECT", "CATCH"])
+            assert path in expected, (location, path)
+            assert "PLAYER_HILT_TIMEOUT" not in section
+            print(f"Pit {location}: " + " -> ".join(event.strip() for event in path))
         return
     if args.flight_audio_reload:
         original, restored = text.split("AUDIO_ORIGINAL ", 1)[1].split("AUDIO_RESTORED ", 1)
