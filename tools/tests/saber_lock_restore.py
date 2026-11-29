@@ -242,6 +242,8 @@ def main():
                         + commands[after_save:] + ("echo HAND_CHECKPOINT", "loadGame saber_pair_fixture", "wait $ saber_hand_wait",
                         "saveGame saber_hand_fixture", "wait 8", "saveGame saber_hand_sample",
                         "loadGame saber_hand_fixture", "wait 8", "saveGame saber_hand_sample", "wait 2"))
+            if args.next_enemy:
+                commands += ("wait 180",)
     if args.backstab_entry:
         attempt = "testHitMaterials luke saberLock tavion"
         commands = commands[:commands.index(attempt)] + (
@@ -572,6 +574,12 @@ void watchFinisher() {
                         assert attacks and int(attacks[0]) >= deadline, (deadline, attacks[:1])
                         assert not any(int(t) < deadline for t in re.findall(
                             r"^SABER_BIND actor=luke .*? start=(\d+)", trace[acquired.end():], re.M))
+                    resumed = hand_replay[restored_part.end():]
+                    resumed_busy = re.search(
+                        r"^JEDI_LOCK_RECOVERY t=(\d+) actor=luke enemy=second busy=1 until=(\d+)$", resumed, re.M)
+                    assert resumed_busy and end <= int(resumed_busy[1]) < deadline == int(resumed_busy[2]), resumed_busy
+                    resumed_attack = re.search(r"^SABER_BIND actor=luke .*? start=(\d+)", resumed, re.M)
+                    assert resumed_attack and resumed_attack[1] == attacks[0], (resumed_attack, attacks[0])
                     print(f"Second opponent acquired during recovery. Weapon ready at {deadline}, next attack at {attacks[0]}.")
             else:
                 loser = re.search(r" loser=(\w+)", events[0])[1]
