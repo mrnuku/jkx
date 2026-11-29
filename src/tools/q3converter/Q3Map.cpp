@@ -1250,6 +1250,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	out.Text( "\"\n" );
 	if ( settings.jk2Campaign || settings.jk2TavionDuel ) {
 		out.Text( "\"title\" \"jk2\"\n" );
+		float gravity = 0.0f;
+		bool  found	  = false;
+		if ( settings.entities != NULL && !settings.entities->Scalar( 0, "gravity", gravity, found ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		if ( found ) {
+			out.Text( "\"gravity\" \"" );
+			out.Scalar( gravity );
+			out.Text( "\"\n" );
+		}
 		if ( settings.jk2PlayerDefinition != NULL ) {
 			out.Text( "\"player\" \"" );
 			out.Text( settings.jk2PlayerDefinition );

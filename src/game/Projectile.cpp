@@ -1130,7 +1130,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				physicsObj.SetLinearVelocity( reflected );
 				if ( flechettePellet ) {
 					// Retail shrapnel starts falling only after its first ricochet.
-					physicsObj.SetGravity( gameLocal.GetCurrentGravity( this ) * ( 800.0f / 1066.0f ) );
+					physicsObj.SetGravity( gameLocal.GetCurrentGravity( this ) );
 				}
 				if ( normal.z > 0.7f && reflected.z < 40.0f ) {
 					physicsObj.PutToRest( );

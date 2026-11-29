@@ -71,9 +71,9 @@ def schedule_loose_hilt(game, label):
                                  f'script "$player1.setHealth({health});"']
                     commands += ["testMission call advanceDisarmRandom1"] * int(offset)
                     commands += ["testMission player1", f"wait {wait}", "echo END_DISARM_HEALTH"]
-                commands += ["loadGame player_loose_hilt", "g_gravity 800", "testMission call setHiltOwnerGravity",
-                             "wait 3", "echo RETAIL_HILT_GRAVITY",
-                             "testMission call sampleHiltOwnerVelocity", "wait 16", "echo END_RETAIL_HILT_GRAVITY"]
+                commands += ["loadGame player_loose_hilt", "g_gravity 1066", "testMission call setHiltOwnerGravity",
+                             "wait 3", "echo OVERRIDE_HILT_GRAVITY",
+                             "testMission call sampleHiltOwnerVelocity", "wait 16", "echo END_OVERRIDE_HILT_GRAVITY"]
                 temp = cfg.with_suffix(".next")
                 temp.write_text("\n".join(commands) + "\n", encoding="ascii")
                 temp.replace(cfg)
@@ -2426,14 +2426,14 @@ void killShadow() {
         replayed = {t: pose for t, pose in restored_axes.items() if t < landing}
         alt_axes = hilt_samples(alt)
         passive_axes = hilt_samples(passive)
-        gravity_trial = log.split("RETAIL_HILT_GRAVITY ", 1)[1].split("END_RETAIL_HILT_GRAVITY", 1)[0]
-        retail_gravity = hilt_samples(gravity_trial)
+        gravity_trial = log.split("OVERRIDE_HILT_GRAVITY ", 1)[1].split("END_OVERRIDE_HILT_GRAVITY", 1)[0]
+        override_gravity = hilt_samples(gravity_trial)
         owner_samples = re.findall(r"^HILT_OWNER_SAMPLE t=(\S+) v=\S+ \S+ (\S+)$", gravity_trial, re.M)
         t1, v1 = map(float, owner_samples[2])
         t2, v2 = map(float, owner_samples[8])
         assert math.isclose((v1 - v2) / (t2 - t1), 400, abs_tol=1), owner_samples
         # Use spaced samples to measure acceleration from position, independent of the launch velocity.
-        for samples, expected in ((passive_axes, 1066), (retail_gravity, 800)):
+        for samples, expected in ((passive_axes, 800), (override_gravity, 1066)):
             ticks = sorted(samples)
             start = ticks[1]
             interval = 64
