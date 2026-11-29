@@ -277,6 +277,10 @@ def check_catch_attack(root, profile, q4, native_run):
         "openq4_testInput 80 attack", "wait 20", "openq4_testInput 80 zoom", "wait 120",
         "trigger enough_reserve", "wait 2", "echo CUT_THROW_BEGIN",
         "openq4_testInput 80 attack", "wait 20", "openq4_testInput 80 zoom", "wait 160", "echo CUT_THROW_DONE",
+        'spawn target_setkeyval name gesture_setup target player1 keyval "force_energy;100" keyval2 "force_pull_level;3" keyval3 "saber_throw;3"',
+        "wait 2", "trigger gesture_setup", "wait 2", "echo GUIDE_GESTURE", "openq4_testInput 32 impulse 55",
+        "wait 14", "testMission player1", "openq4_testInput 1500 zoom", "wait 2", "testMission player1",
+        "wait 100", "testMission player1", "wait 160", "echo END_GUIDE_GESTURE",
     ]) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
@@ -301,6 +305,16 @@ def check_catch_attack(root, profile, q4, native_run):
     launch = int(re.search(r"^SABER_FLIGHT_AXIS t=(\d+)", cut[strike.end():], re.M)[1])
     assert int(strike[2]) <= launch < int(strike[3]) and "JKX_PLAYER_SABER_CATCH" in cut
     print(f"Threw during {strike[1]} at {launch} ms, before the cut ended at {strike[3]} ms")
+    gesture = trace.split("GUIDE_GESTURE ", 1)[1].split("END_GUIDE_GESTURE", 1)[0]
+    poses = re.findall(r"^testMissionAnim: name=player1 .*?time=(\d+) start=(\d+) end=(\d+) .*?torsoClip=(\w+)", gesture, re.M)
+    assert len(poses) == 3 and poses[0][3] == "BOTH_FORCEPULL", poses
+    assert "JKX_PLAYER_SABER_THROW rank=3" in gesture and "JKX_PLAYER_SABER_CATCH" in gesture, poses
+    assert poses[1][1:] == poses[0][1:] and int(poses[1][2]) - int(poses[1][0]) >= 300, poses
+    guided = re.search(r"^PLAYER_HILT_GUIDE t=(\d+) torso=BOTH_SABERPULL", gesture, re.M)
+    assert guided and poses[2][3] == "BOTH_SABERPULL", poses
+    remaining = int(poses[0][2]) - int(guided[1])
+    assert 284 <= remaining < 300, remaining
+    print(f"Force pull retained its torso across launch. Guiding took over with {remaining} ms left.")
 
 
 def check_brush_throw(root, profile, q4, native_run):

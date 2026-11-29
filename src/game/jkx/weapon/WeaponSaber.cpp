@@ -743,6 +743,37 @@ bool jkxWeaponSaber::StartThrow( ) {
 	return true;
 }
 
+// Outcast PM_ForceAnim protects these torso gestures until their last 300 ms.
+static bool ForceGestureOwnsTorso( const idAnimBlend &torso, int now ) {
+	const int end = torso.GetEndTime( );
+	if ( end >= 0 && end - now < 300 ) {
+		return false;
+	}
+	static const char *const gestures[] = { "BOTH_CHOKE1",
+											"BOTH_GESTURE1",
+											"BOTH_RESISTPUSH",
+											"BOTH_FORCEPUSH",
+											"BOTH_FORCEPULL",
+											"BOTH_MINDTRICK1",
+											"BOTH_MINDTRICK2",
+											"BOTH_FORCELIGHTNING",
+											"BOTH_FORCELIGHTNING_START",
+											"BOTH_FORCELIGHTNING_HOLD",
+											"BOTH_FORCELIGHTNING_RELEASE",
+											"BOTH_FORCEHEAL_START",
+											"BOTH_FORCEHEAL_STOP",
+											"BOTH_FORCEHEAL_QUICK",
+											"BOTH_FORCEGRIP1",
+											"BOTH_FORCEGRIP_HOLD",
+											"BOTH_FORCEGRIP_RELEASE" };
+	for ( const char *gesture : gestures ) {
+		if ( !idStr::Icmp( torso.AnimFullName( ), gesture ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void jkxWeaponSaber::UpdateGuidingPose( ) {
 	if ( owner == NULL || owner->health <= 0 || gameLocal.inCinematic || flight == FLIGHT_HELD ||
 		 saberMoves.Paired( ) || jkx::InBrokenParry( saberMoves.Current( ) ) ) {
@@ -761,7 +792,8 @@ void jkxWeaponSaber::UpdateGuidingPose( ) {
 			}
 			actorAttack = 0;
 		}
-	} else if ( torso->AnimNum( ) != guide && owner->StartSaberAttackPose( guide, 80 ) ) {
+	} else if ( torso->AnimNum( ) != guide && !ForceGestureOwnsTorso( *torso, gameLocal.time ) &&
+				owner->StartSaberAttackPose( guide, 80 ) ) {
 		actorAttack = guide;
 		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 			gameLocal.Printf( "PLAYER_HILT_GUIDE t=%d torso=%s\n", gameLocal.time,
