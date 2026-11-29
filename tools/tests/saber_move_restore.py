@@ -53,6 +53,20 @@ MISSILE_CASES = {
     (2, "bryar_player_projectile"): True, (2, "bryar_player_projectile_alt"): True,
 }
 
+@contextmanager
+def redirected_bolt_defs(profile):
+    """Seed the old redirect count on otherwise identical live E-11 bolts."""
+    path = profile / "jkx/def/saber_redirect_fixture.def"
+    path.parent.mkdir(exist_ok=True)
+    with path.open("x", encoding="ascii") as stream:
+        for count in (15, 16):
+            stream.write(f'entityDef redirected_{count} {{ "inherit" "e11_bolt_projectile" '
+                         f'"saber_reflections" "{count}" }}\n')
+    try:
+        yield
+    finally:
+        path.unlink()
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -177,6 +191,10 @@ def main():
             commands.extend(["loadGame explosive_guard_fixture", "wait 10", "set g_debugWeapon 1",
                              f"echo PULSE_{offset}", "listSpawnArgs player1", f"set test_lateral {offset}",
                              "testMission call lateralPulse", "wait 100", "listSpawnArgs player1", "echo PULSE_END"])
+        for count in (15, 16):
+            commands.extend(["loadGame explosive_guard_fixture", "wait 10", f"set test_missile redirected_{count}",
+                             f"echo REDIRECT_{count}", "listSpawnArgs player1", "testMission call fireSelectedBolt",
+                             "wait 60", "listSpawnArgs player1", "testMission player1", "echo REDIRECT_END"])
     elif args.player_only:
         commands = commands[:player_end]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
@@ -248,7 +266,12 @@ void rankOneDefense() {
 }
 ''')
     try:
-        with nullcontext() if args.player_only or args.missiles_only or args.guard_volume or args.moving_guard or args.jedi_guard or args.reflect_aim else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
+        short_run = any((args.player_only, args.missiles_only, args.guard_volume, args.moving_guard,
+                         args.jedi_guard, args.reflect_aim))
+        with (
+            nullcontext() if short_run else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"),
+            redirected_bolt_defs(profile) if args.missiles_only else nullcontext(),
+        ):
             native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -319,6 +342,12 @@ void rankOneDefense() {
             x, y = map(float, impacts[0])
             print(f"DEMP2 alternate at lateral offset {offset}: impact ({x}, {y}), blocks {counts}")
             assert abs(x - (800 + offset)) < 2 and ((-1220 < y < -1156) if offset == 21 else y < -1220)
+        for count in (15, 16):
+            section = text.split(f"\nREDIRECT_{count} ", 1)[1].split("\nREDIRECT_END", 1)[0]
+            blocks = re.findall(r'^"saberBlocksCnt"\s+(?:\^7)?"(\d+)"$', section, re.M)
+            assert len(blocks) == 2 and int(blocks[1]) == int(blocks[0]) + 1, (count, blocks)
+            assert "PLAYER_BOLT_GUARD" in section and "testMission: name=player1 health=100 " in section
+            print(f"E-11 seeded with {count} prior redirects: one guarded hit")
     else:
         verify(text, args.player_only)
 
