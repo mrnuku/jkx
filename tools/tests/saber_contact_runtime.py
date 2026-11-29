@@ -31,6 +31,16 @@ void smokePlayerResult() {
 void reportSaberHitStats() {
     sys.println("SABER_STATS " + $player1.getIntKey("legAttacksCnt") + " " + $player1.getIntKey("torsoAttacksCnt") + " " + $player1.getIntKey("armAttacksCnt") + " " + $player1.getIntKey("otherAttacksCnt"));
 }
+void raiseContactTarget() {
+    vector stepOrigin = $ally_target.getOrigin();
+    $ally_target.setOrigin(stepOrigin + '0 0 34');
+    sys.setSpawnArg("mins", "-20 -20 0");
+    sys.setSpawnArg("maxs", "20 20 32");
+    sys.setSpawnArg("solid", "1");
+    entity step = sys.spawn("func_static");
+    step.setOrigin(stepOrigin);
+    step.setContents(1);
+}
 void alliedContactSetup() {
     $tavion.remove();
     $player1.setOrigin('800 -1220 -31.75');
@@ -988,8 +998,18 @@ def main() -> None:
         label = "pit-player-allied-contact"
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
                     "saberStyle 2", "d_saberBattleLog 1", "testMission call alliedContactSetup", "wait 24",
-                    "echo ALLIED_STRIKE", "testMission call reportSaberHitStats", "wait 1", "openq4_testInput 1200 attack aim ally_target joint thoracic", "wait 95",
-                    "testMission ally_target", "testMission call reportSaberHitStats", "wait 2", "echo SABER_SMOKE_DONE"]
+                    "saveGame allied_stance", "wait 2", "echo ALLIED_STRIKE", "testMission call reportSaberHitStats", "wait 1", "openq4_testInput 1200 attack aim ally_target joint thoracic", "wait 95",
+                    "testMission ally_target", "testMission call reportSaberHitStats", "wait 2", "echo END_ALLIED_STRIKE",
+                    "saveGame allied_hit_stats", "wait 2"]
+        for joint, motion in (("pelvis", ""), ("ltibia", "crouch")):
+            commands += ["loadGame allied_stance"]
+            if joint == "ltibia":
+                commands += ["testMission call raiseContactTarget", "wait 12"]
+            commands += [f"echo ALLIED_REGION_{joint}", "testMission call reportSaberHitStats",
+                         "wait 1", f"openq4_testInput 2000 {motion} attack aim ally_target joint {joint}", "wait 135",
+                         "testMission call reportSaberHitStats", "wait 2", "echo END_ALLIED_REGION"]
+        commands += ["loadGame allied_hit_stats", "echo RESTORED_ALLIED_STATS", "testMission call reportSaberHitStats",
+                     "wait 2", "echo SABER_SMOKE_DONE"]
     if args.flight_bolt:
         label = "pit-player-flight-bolt"
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
@@ -1240,16 +1260,28 @@ void prepareTravel() {
               f"flip apex {max(row[1] for row in flip):.2f}, landed at {flip[-1][1]:.2f}.")
         return
     if args.allied_contact:
-        trial = text.split("ALLIED_STRIKE ", 1)[1]
-        hits = re.findall(r"^JKX_DUELIST_HIT player1 ally_target (\d+) t=(\d+) damage=(\d+) power=([1-9]\d*)", trial, re.M)
-        assert hits, "No damaging player swing against allied Luke"
-        reports = re.findall(r"^SABER_STATS (\d+) (\d+) (\d+) (\d+)", trial, re.M)
-        assert len(reports) == 2, reports
-        counted = [int(end) - int(begin) for begin, end in zip(*reports)]
-        contacts = re.findall(r"^JKX_DUELIST_HIT player1 ally_target ", trial, re.M)
-        assert min(counted) >= 0 and sum(counted) == len(contacts), (counted, len(contacts))
-        print(f"Player saber hit counts (legs, torso, arms, other): {counted}")
-        print("Player strikes on allied Luke (remaining health, tick, damage, power):", hits)
+        trial = text.split("ALLIED_STRIKE ", 1)[1].split("END_ALLIED_STRIKE ", 1)[0]
+        stats = re.compile(r"^SABER_STATS (\d+) (\d+) (\d+) (\d+)", re.M)
+        def check_region_counts(section):
+            before, after = stats.findall(section)
+            counts = [int(end) - int(begin) for begin, end in zip(before, after)]
+            hits = re.findall(r"^JKX_DUELIST_HIT player1 ally_target ", section, re.M)
+            assert hits and min(counts) >= 0 and sum(counts) == len(hits), (counts, len(hits))
+            return counts, after
+
+        counts, saved = check_region_counts(trial)
+        assert re.search(r"^JKX_DUELIST_HIT player1 ally_target \d+ t=\d+ damage=[1-9]\d* power=[1-9]", trial, re.M)
+        print(f"Initial strike counts (legs, torso, arms, other): {counts}")
+        for joint, index in (("pelvis", 1), ("ltibia", 0)):
+            section = text.split(f"ALLIED_REGION_{joint} ", 1)[1].split("END_ALLIED_REGION ", 1)[0]
+            counts, _ = check_region_counts(section)
+            assert counts[index] > 0, (joint, counts)
+            surface = "torso" if joint == "pelvis" else "[lr]_leg"
+            assert re.search(rf"^SABER_HIT_LOCATION .*victim=ally_target surface={surface} .*crossed=1", section, re.M)
+            print(f"Aimed at {joint}: {counts}")
+        restored = stats.findall(text.split("RESTORED_ALLIED_STATS ", 1)[1])
+        assert restored == [saved], (restored, saved)
+        print(f"Reload restored the initial strike counts: {saved}")
         return
     if args.look_corpse:
         targets = list(map(int, re.findall(r"^REAR_LOOK (\d+)$", text, re.M)))
