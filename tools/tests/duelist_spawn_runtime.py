@@ -60,6 +60,12 @@ def schedule_loose_hilt(game, label):
                 commands += ["testMission call advanceDisarmRandom1"] * int(offset)
                 commands += ["testMission call reportDisarmOptics", f"wait {wait}",
                              "testMission call reportDisarmOptics", "wait 2", "echo END_WEAPON_LOCK_DISARM"]
+                for reserve in (19, 20):
+                    commands += ["loadGame player_disarm_contest", f"echo DISARM_RESERVE_{reserve}",
+                                 f"testMission call setDisarmReserve{reserve}"]
+                    commands += ["testMission call advanceDisarmRandom1"] * int(offset)
+                    commands += ["testMission call reportDisarmReserve", f"wait {wait}",
+                                 "testMission call reportDisarmReserve", "wait 2", "echo END_DISARM_RESERVE"]
                 commands += ["loadGame player_loose_hilt", "g_gravity 800", "testMission call setHiltOwnerGravity",
                              "wait 3", "echo RETAIL_HILT_GRAVITY",
                              "testMission call sampleHiltOwnerVelocity", "wait 16", "echo END_RETAIL_HILT_GRAVITY"]
@@ -1301,6 +1307,10 @@ void reportDisarmOptics() {
         " flight=" + $player1.getIntKey("saber_inflight") + " active=" + $player1.getIntKey("saber_active") +
         " force=" + $player1.getIntKey("force_energy"));
 }
+''' + "".join(f'void setDisarmReserve{n}() {{ $player1.setKey("saber_throw", "3"); $player1.setKey("force_energy", "{n}"); $player1.setKey("force_regen_at", "999999"); }}\n' for n in (19, 20)) + '''
+void reportDisarmReserve() {
+    sys.println("HILT_RESERVE rank=" + $player1.getIntKey("saber_throw") + " energy=" + $player1.getIntKey("force_energy"));
+}
 void enableLockPush() {
     $player1.setKey("force_push_level", "3");
     ''' + ( '$lock_target.setKey("force_push_level", "3");' if args.player_lock_throw == "strong-guard" else "") + '''
@@ -2353,6 +2363,13 @@ void killShadow() {
         assert re.findall(r"^SABER_LOCK_FINISH t=(\d+) victor=lock_target loser=player1 outcome=disarm applied=0 hp=20 ", weapon_lock, re.M) == [replay[1]]
         assert re.findall(r"^DISARM_OPTICS goggles=0 flight=0 active=1 force=(\d+)$", weapon_lock, re.M) == energy
         print(f"At {replay[1]} ms the scripted weapon lock also prevented disarm with goggles off")
+        for reserve in (19, 20):
+            trial = log.split(f"DISARM_RESERVE_{reserve} ", 1)[1].split("END_DISARM_RESERVE", 1)[0]
+            applied = int(reserve == 20)
+            assert re.findall(r"^SABER_LOCK_FINISH t=(\d+) victor=lock_target loser=player1 outcome=disarm applied=(\d) hp=20 ", trial, re.M) == [(replay[1], str(applied))]
+            readings = re.findall(r"^HILT_RESERVE rank=(\d+) energy=(\d+)$", trial, re.M)
+            assert readings == [("3", str(reserve)), ("1", str(reserve - 20 * applied))], readings
+            print(f"Disarm at {reserve} Force: applied={applied}, final rank and energy={readings[-1]}")
         contests = log.split("PLAYER_DISARM_TRIAL_END")
         if not any("outcome=disarm applied=1 hp=20" in part and "JKX_PLAYER_SABER_CATCH" in part for part in contests):
             raise RuntimeError("No catch in an immediate pickup trial")
