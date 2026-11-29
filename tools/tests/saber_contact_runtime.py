@@ -1076,9 +1076,9 @@ def main() -> None:
 void exposeGalakAntenna() {
     $deflector.setAngles('0 90 0');
 }
-void raiseThrowPosition() {
+void placeThrowPlatform(vector offset) {
     vector origin = $deflector.getJointPos($deflector.getJointHandle("SG"));
-    vector top = origin + '-84 8 -33';
+    vector top = origin + offset;
     $player1.setViewAngles('0 0 0');
     $player1.setOrigin(top + '0 0 1');
     sys.setSpawnArg("mins", "-24 -24 -8");
@@ -1089,6 +1089,8 @@ void raiseThrowPosition() {
     step.setOrigin(top);
     step.setContents(1);
 }
+void mixedThrowPosition() { placeThrowPlatform('-84 8 -33'); }
+void grazingThrowPosition() { placeThrowPlatform('-94 -36 -25'); }
 void leaveThrowPosition() {
     $player1.setOrigin('800 -1220 -31.75');
     $throw_step.remove();
@@ -1134,12 +1136,13 @@ void measureMechBoots() {
                      "wait 110", "openq4_testInput 0", "testMission call reportGalak", "wait 240",
                      "damage deflector 4 damage_saber_brush", "wait 2", "testMission call reportGalak",
                      "wait 4", "echo GALAK_ANTENNA_END"]
-        commands += ["loadGame galak_pending_shield", "wait 2", "testMission call exposeGalakAntenna",
-                     "damage deflector 96 damage_saber_brush SG", "testMission call raiseThrowPosition", "wait 6",
-                     "echo GALAK_MIXED", "openq4_testInput 1400 zoom", "wait 110", "openq4_testInput 0",
-                     "testMission call reportGalak", "testMission call leaveThrowPosition", "wait 240",
-                     "damage deflector 4 damage_saber_brush", "wait 2", "testMission call reportGalak",
-                     "wait 4", "echo GALAK_MIXED_END"]
+        for marker, setup in (("GALAK_MIXED", "mixedThrowPosition"), ("GALAK_GRAZE", "grazingThrowPosition")):
+            commands += ["loadGame galak_pending_shield", "wait 2", "testMission call exposeGalakAntenna",
+                         "damage deflector 96 damage_saber_brush SG", f"testMission call {setup}", "wait 6",
+                         f"echo {marker}", "openq4_testInput 1400 zoom", "wait 110", "openq4_testInput 0",
+                         "testMission call reportGalak", "testMission call leaveThrowPosition", "wait 240",
+                         "damage deflector 4 damage_saber_brush", "wait 2", "testMission call reportGalak",
+                         "wait 4", f"echo {marker}_END"]
         commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -1212,6 +1215,12 @@ void prepareTravel() {
         health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
         assert len(health) == 2 and health[0] < 976 and health[1] == health[0], health
         print(f"Antenna and armor in the same pass: shield recharged, health={health}")
+        case = text.split("GALAK_GRAZE ", 1)[1].split("GALAK_GRAZE_END ", 1)[0]
+        surfaces = set(re.findall(r"SABER_HIT_LOCATION .*?victim=deflector surface=(\w+)", case))
+        health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
+        assert surfaces == {"torso_antenna"}, surfaces
+        assert len(health) == 2 and health[0] < 976 and health[1] == health[0] - 1, health
+        print(f"Antenna-only throw: shield stayed down, health={health}")
         return
     if args.roll_input:
         for button in ("attack", "zoom"):
