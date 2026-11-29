@@ -1017,13 +1017,20 @@ def check_dropped_hilt_reload(trace):
             raise RuntimeError(f"Incomplete hilt recovery: {events}")
         if "DUEL_HILT_DROP" in segment:
             raise RuntimeError("Impact replayed after the save")
-        return events, samples
+        pull, catch = int(events[1][1]), int(events[2][1])
+        steps = re.findall(r"^DUEL_HILT_STEP t=(\d+) actor=desann rank=\d+ returning=([01]) (.+)$", segment, re.M)
+        returning = [(int(tick), details) for tick, state, details in steps if pull < int(tick) < catch and state == "1"]
+        if not returning or len({tick for tick, _ in returning}) != len(returning):
+            raise RuntimeError(f"Missing or duplicated return steps between pull and catch: {returning}")
+        if not re.search(rf"^DUEL_IGNITE t={catch} actor=desann ", segment, re.M):
+            raise RuntimeError("The catch did not reactivate Desann's recovered weapon")
+        return events, samples, returning
 
     uninterrupted = outcome(original)
     restored = outcome(replay)
     if restored != uninterrupted:
         raise RuntimeError(f"Restored hilt diverged: {uninterrupted} -> {restored}")
-    print(f"Matched {len(restored[1])} falling samples and recovery: {restored[0]}")
+    print(f"Matched {len(restored[1])} falling samples, {len(restored[2])} returning steps and recovery: {restored[0]}")
 
 
 def report_jedi_decisions(trace, opponent="tavion"):
