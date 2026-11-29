@@ -4088,6 +4088,10 @@ void presentAlternateTarget() {
             check_pit_force_speed(trace, sweeps, args.player_speed)
         if not strikes:
             raise RuntimeError("No player damage-trace pass during a committed attack")
+        obstructed = [s for s in strikes if s[4] == "1"]
+        if any(int(s[5]) == 0 for s in obstructed):
+            raise RuntimeError("An obstructed wrist cancelled a committed blade sweep")
+        print(f"Blade rays sampled with an obstructed wrist: {sum(int(s[5]) for s in obstructed)}")
         rays = re.findall(r"^SABER_PLAYER_RAY t=(\d+) target=(\S+) localStart=\([^)]+\) localEnd=\([^)]+\) "
                           r"bounds=(\d) front=(\d) back=(\d) spans=(-?\d+)$", trace, re.M)
         if len(rays) != sum(int(s[6]) for s in strikes):
