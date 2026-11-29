@@ -12051,6 +12051,23 @@ static const limbMeshes_t humanoidCuts[] = {
 	{ "head", "torso", "_head", "_without_head" },	  { "torso", "hips", "_torso", "_without_torso" },
 	{ "r_leg", "hips", "_r_leg", "_without_r_leg" },  { "l_leg", "hips", "_l_leg", "_without_l_leg" } };
 
+static bool WriteLimbMesh( const idStr &path, const glmView_t &mesh, const glaView_t &skeleton,
+						   const idList<const char *> &materials, idList<idStr> &owned ) {
+	const idStr pending = path + ".pending";
+	bool		wrote	= false;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		wrote = static_cast<idFile *>( file ) &&
+				WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ), true ) && file->Sync( );
+	}
+	if ( !wrote || !fileSystem->PromoteFile( pending, path ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	owned.Append( path );
+	return true;
+}
+
 static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const glaView_t &skeleton, const char *stem,
 							  const idList<const char *> &materials, uint64_t held, bool actorFill,
 							  idList<idStr> &owned ) {
@@ -12121,6 +12138,7 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 				exportedCaps.Set( cap.shader, capMaterials[ side ] );
 			}
 			idList<const char *> selected;
+			idList<int>			 nestedStumps;
 			selected.SetNum( materials.Num( ) );
 			for ( int i = 0; i < surfaces.Num( ); ++i ) {
 				int ancestor = i;
@@ -12132,6 +12150,10 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 					ancestor = surfaces[ ancestor ].parent;
 				}
 				selected[ i ] = ( ancestor == limb ) == ( side == 0 ) ? materials[ i ] : NULL;
+				// humanoidCuts lists hands before arms, and upper limbs before the torso.
+				if ( side == 0 && ancestor == limb && !stumpMaterials[ i ].IsEmpty( ) ) {
+					nestedStumps.Append( i );
+				}
 			}
 			selected[ caps[ side ] ] = capMaterials[ side ].c_str( );
 			if ( side == 1 ) {
@@ -12139,18 +12161,19 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 			}
 			const idStr path =
 				outputNamespace.Assets( "models" ) + stem + ( side ? cut.bodySuffix : cut.limbSuffix ) + ".md5mesh";
-			const idStr pending = path + ".pending";
-			bool		wrote	= false;
-			{
-				idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-				wrote = static_cast<idFile *>( file ) &&
-						WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), selected.Ptr( ), true ) && file->Sync( );
-			}
-			if ( !wrote || !fileSystem->PromoteFile( pending, path ) ) {
-				fileSystem->RemoveFileChecked( pending );
+			if ( !WriteLimbMesh( path, mesh, skeleton, selected, owned ) ) {
 				return false;
 			}
-			owned.Append( path );
+			if ( nestedStumps.Num( ) ) {
+				for ( int index = 0; index < nestedStumps.Num( ); ++index ) {
+					const int i	  = nestedStumps[ index ];
+					selected[ i ] = stumpMaterials[ i ].c_str( );
+				}
+				const idStr nested = outputNamespace.Assets( "models" ) + stem + cut.limbSuffix + "_cut.md5mesh";
+				if ( !WriteLimbMesh( nested, mesh, skeleton, selected, owned ) ) {
+					return false;
+				}
+			}
 		}
 	}
 	idList<const char *> bodyMaterials = materials;
@@ -12163,19 +12186,7 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 	}
 	if ( hasStump ) {
 		const idStr path	= outputNamespace.Assets( "models" ) + stem + "_cut_body.md5mesh";
-		const idStr pending = path + ".pending";
-		bool		wrote	= false;
-		{
-			idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-			wrote = static_cast<idFile *>( file ) &&
-					WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), bodyMaterials.Ptr( ), true ) &&
-					file->Sync( );
-		}
-		if ( !wrote || !fileSystem->PromoteFile( pending, path ) ) {
-			fileSystem->RemoveFileChecked( pending );
-			return false;
-		}
-		owned.Append( path );
+		return WriteLimbMesh( path, mesh, skeleton, bodyMaterials, owned );
 	}
 	return true;
 }

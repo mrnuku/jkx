@@ -24,6 +24,7 @@ def limb_assets(source, actor):
     assets = {trace_path}
     shaders = set()
     body_caps = set()
+    limb_surfaces = {}
     for root, parent in (("r_hand", "r_arm"), ("l_hand", "l_arm"), ("r_arm", "torso"),
                          ("l_arm", "torso"), ("head", "torso"), ("torso", "hips"),
                          ("r_leg", "hips"), ("l_leg", "hips")):
@@ -45,6 +46,7 @@ def limb_assets(source, actor):
             raise ValueError(f"Invalid {root} separation for {actor}")
         assets.update(parts)
         body_caps.add(caps[1])
+        limb_surfaces[suffixes[0]] = limb
     if body_caps:
         path = models / f"{actor}_cut_body.md5mesh"
         mesh = (source / path).read_text()
@@ -53,6 +55,17 @@ def limb_assets(source, actor):
                 or joints.search(mesh)[0] != skeleton):
             raise ValueError(f"Incomplete cumulative cut surfaces for {actor}")
         assets.add(path)
+        for suffix, limb in limb_surfaces.items():
+            nested = {cap for cap in body_caps if cap.partition("_cap_")[0] in limb and cap not in limb}
+            if not nested:
+                continue
+            path = models / f"{actor}_{suffix}_cut.md5mesh"
+            mesh = (source / path).read_text()
+            combined = names.findall(mesh)
+            if (set(combined) != limb | nested or len(combined) != len(set(combined))
+                    or joints.search(mesh)[0] != skeleton):
+                raise ValueError(f"Incomplete detached {suffix} surfaces for {actor}")
+            assets.add(path)
     for shader in shaders:
         assets.add(Path("materials/jk2", shader + ".mtr"))
         textures = source / "textures/jk2" / shader
