@@ -1103,6 +1103,7 @@ def check_guided_release(trace, start, sustained=False):
         if any(start <= t < tick for t in checks) or not any(tick < t < int(catch[1]) for t in checks):
             raise RuntimeError("Expected enemy search to resume between guided recall and catch")
     print(f"Guided saber returned after {tick - start} ms and was caught after {int(catch[1]) - start} ms")
+    return tick
 
 
 def check_flight_reload(trace):
@@ -2592,6 +2593,8 @@ def main():
     parser.add_argument("--throw-owner-death", action="store_true", help="kill Desann during a real throw and observe his extinguished hilt settle and expire")
     parser.add_argument("--return-victim", nargs="?", const="jan", choices=("jan", "reborn"),
                         help="place a grounded gunner or wounded saber wielder across Desann's returning rank-two saber")
+    parser.add_argument("--flight-realism", type=int, choices=range(4),
+                        help="check Desann's outgoing and returning damage rates against a grounded gunner")
     parser.add_argument("--wrist-wall", action="store_true", help="test a close saber return with the caster wrist obstructed")
     parser.add_argument("--return-wall", nargs="?", const="solid", choices=("solid", "brush", "glass"), help="move a solid behind an outbound saber in the ranged Desann fixture")
     parser.add_argument("--exhaust-return", action="store_true", help="keep the return path blocked until all 300 solid impacts are consumed")
@@ -2674,6 +2677,9 @@ def main():
     parser.add_argument("--flight-strafe", action="store_true", help="enable movement and a right strafe timer after launch")
     parser.add_argument("--attack-voice", action="store_true", help="check a wounded Reborn's numbered attack voice in a duel")
     args = parser.parse_args()
+    if args.flight_realism is not None and (args.return_victim != "jan" or args.impact_tick or
+                                           args.cross_throws or args.throw_owner_death or args.flight_missiles):
+        parser.error("--flight-realism requires --return-victim jan without another contact fixture")
     if (args.impact_tick or args.return_victim or args.flight_missiles or args.cross_throws or args.throw_owner_death) and (args.hold_throw != 2 or args.sustain_throw or args.flight_strafe):
         parser.error("Flight contact fixtures require the ordinary --hold-throw 2 fixture")
     if args.reload_flight_audio and not args.sustain_throw:
@@ -2942,6 +2948,8 @@ def main():
             stem += "_missiles"
         if args.return_victim:
             stem += "_receiver" if args.return_victim == "jan" else "_wounded_jedi"
+            if args.flight_realism is not None:
+                stem += f"_realism{args.flight_realism}"
         if args.sustain_throw:
             stem += "_sustained"
         if args.flight_strafe:
@@ -3017,7 +3025,8 @@ def main():
             native.append('script "$tavion.setOrigin(\'738 -1092 -10\'); $tavion.setAngles(\'0 0 0\');"')
         reference.extend(["notarget", "noclip", "cg_drawGun 0", "cg_thirdPerson 0", f"setviewpos {x-64} {y} 12 0",
                           "wait 2", "npc spawn luke luke", "setviewpos 806 -1370 4 90"])
-        native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", "setviewpos 806 -1370 4 0 90 0",
+        observer = "620 -1360 76 15 45 0" if args.flight_realism is not None else "806 -1370 4 0 90 0"
+        native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", f"setviewpos {observer}",
                        "ai_debugActions *", f'spawn luke name luke origin "{x} {y} -10" angle 0'])
         if args.held_hunt:
             native[-1] += " no_enemy_chase 1 no_acrobatics 1"
@@ -3688,6 +3697,7 @@ void toggleThrow() {
     vector standing = sys.getTraceEndPos() + '0 0 0.5';
     sys.setSpawnArg("origin", standing);
     sys.setSpawnArg("name", "return_receiver");
+""" + ('    sys.setSpawnArg("spawnflags", "32");\n    sys.setSpawnArg("leader", "");\n' if args.flight_realism is not None else "") + r"""
 """ + ('    sys.setSpawnArg("cinematic", "1");\n    sys.setSpawnArg("team", "0");\n    sys.setSpawnArg("health", "3");\n' if args.return_victim == "reborn" else "") + r"""
     entity receiver = sys.spawn(""" + f'"{args.return_victim}"' + r""");
     receiver.becomePassive(1);
@@ -3872,6 +3882,9 @@ void presentAlternateTarget() {
                   desann_guard_commands() if args.desann_guard else
                   neutral_aim_commands(args.style) if args.check_neutral_aim else
                   wound_replay_commands(args.style, args.wound_directions, args.wounded_disarm, args.wound_rest, args.wound_cut_pulse))
+    if args.hold_throw:
+        native.insert(0, f"set g_saberRealisticCombat {args.flight_realism or 0}")
+        native.append("set g_saberRealisticCombat 0")
     native_cfg.write_text("\n".join(native) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     engine_log = profile / "jkx/logs" / f"{label}.log"
@@ -4331,6 +4344,8 @@ void presentAlternateTarget() {
         if args.spectator:
             report_attack_playback(native_trace)
             if args.hold_throw:
+                if args.flight_realism is not None and re.search(r"^JKX_DUELIST_HIT player1 ", native_trace, re.M):
+                    raise RuntimeError("The spectator's saber hit a participant in the flight fixture")
                 before, allowed, after = native_trace.partition("DUEL_THROW_ALLOWED")
                 launch, disabled, held = after.partition("DUEL_THROW_DISABLED")
                 starts = r"^DUEL_FORCE_START t=(\d+) actor=desann power=force_saber_throw_level "
@@ -4382,10 +4397,17 @@ void presentAlternateTarget() {
                         raise RuntimeError("Desann did not recover the intercepted hilt")
                     print(f"Desann switched to returning damage on the impact tick at {impact[1]} ms and caught the hilt")
                 elif args.hold_throw == 2:
-                    check_guided_release(launch + held, int(re.search(starts, launch, re.M)[1]), args.sustain_throw)
-                    for base in ("2.50", "0.10"):
-                        if not re.search(rf"^SABER_NPC_FLIGHT .*baseDamage={re.escape(base)} .*actor=desann$", launch + held, re.M):
-                            raise RuntimeError(f"Missing lit Desann throw pass with base damage {base}")
+                    flight = launch + held
+                    release_tick = check_guided_release(flight, int(re.search(starts, launch, re.M)[1]), args.sustain_throw)
+                    realism = args.flight_realism or 0
+                    outgoing = "25.00" if realism >= 2 else "2.50"
+                    returning = "25.00" if realism >= 3 else "0.10"
+                    passes = re.findall(r"^SABER_NPC_FLIGHT t=(\d+) baseDamage=([\d.]+) .*actor=desann$", flight, re.M)
+                    for inbound, expected in ((False, outgoing), (True, returning)):
+                        rates = [rate for tick, rate in passes if (int(tick) >= release_tick) == inbound]
+                        if set(rates) != {expected}:
+                            raise RuntimeError(f"Desann inbound={inbound}: expected {expected}, observed {rates}")
+                        print(f"Desann inbound={inbound}: {len(rates)} damage passes at {expected}")
                     if args.flight_missiles:
                         miss, bolt = held.split("FLIGHT_BOLT", 1)
                         bolt, rocket = bolt.split("FLIGHT_ROCKET", 1)
@@ -4403,7 +4425,7 @@ void presentAlternateTarget() {
                         print(match[0], splash[0], sep="\n")
                     if args.return_victim:
                         hits = re.findall(r"^JKX_DUELIST_HIT desann return_receiver (-?\d+) t=(\d+) damage=(\d+)", held, re.M)
-                        if not any(int(damage) > 0 and re.search(rf"^SABER_NPC_FLIGHT t={tick} baseDamage=0\.10 victims=[1-9]\d* blocked=0 actor=desann$", held, re.M) for _, tick, damage in hits):
+                        if not any(int(tick) >= release_tick and int(damage) > 0 and re.search(rf"^SABER_NPC_FLIGHT t={tick} baseDamage={re.escape(returning)} victims=[1-9]\d* blocked=0 actor=desann$", held, re.M) for _, tick, damage in hits):
                             raise RuntimeError(f"No returning blade damage to the grounded receiver: {hits}")
                         print(f"Returning blade hits (health, tick, damage): {hits}")
                         if args.return_victim == "reborn" and [(hp, damage) for hp, _, damage in hits] != [("1", "2")]:
