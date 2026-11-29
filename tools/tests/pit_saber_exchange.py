@@ -2457,10 +2457,11 @@ def main():
     parser.add_argument("--hold-throw", nargs="?", const=3, type=int, choices=(1, 2, 3),
                         help="toggle fire permission during Desann's ranged saber throw at the given rank")
     parser.add_argument("--sustain-throw", action="store_true", help="let Desann hold the rank-two throw until its retail timeout")
+    parser.add_argument("--impact-tick", action="store_true", help="intercept the outbound hilt on a blade damage tick")
     parser.add_argument("--flight-strafe", action="store_true", help="enable movement and a right strafe timer after launch")
     parser.add_argument("--attack-voice", action="store_true", help="check a wounded Reborn's numbered attack voice in a duel")
     args = parser.parse_args()
-    if (args.return_victim or args.flight_missiles or args.cross_throws or args.throw_owner_death) and (args.hold_throw != 2 or args.sustain_throw or args.flight_strafe):
+    if (args.impact_tick or args.return_victim or args.flight_missiles or args.cross_throws or args.throw_owner_death) and (args.hold_throw != 2 or args.sustain_throw or args.flight_strafe):
         parser.error("Flight contact fixtures require the ordinary --hold-throw 2 fixture")
     if args.reload_flight_audio and not args.sustain_throw:
         parser.error("--reload-flight-audio requires --sustain-throw and --hold-throw 2")
@@ -2710,6 +2711,8 @@ def main():
         stem += "_hold_fire"
     if args.hold_throw:
         stem += "_hold_throw" if args.hold_throw == 3 else f"_hold_throw{args.hold_throw}"
+        if args.impact_tick:
+            stem += "_impact"
         if args.cross_throws:
             stem += "_cross"
         if args.throw_owner_death:
@@ -3396,6 +3399,19 @@ void toggleThrow() {
 ''' if args.sustain_throw else "") + """
     $desann.setKey("no_ranged_fire", "1");
     sys.println("DUEL_THROW_DISABLED");
+""" + ("""
+    vector first = $desann.getVectorKey("npc_saber_position");
+    sys.waitFrame();
+    vector second = $desann.getVectorKey("npc_saber_position");
+    sys.setSpawnArg("mins", "-3 -3 -3");
+    sys.setSpawnArg("maxs", "3 3 3");
+    sys.setSpawnArg("solid", "1");
+    entity panel = sys.spawn("func_static");
+    panel.setOrigin(second + sys.vecNormalize(second - first) * 58);
+    panel.setContents(1);
+    while (!$desann.getIntKey("npc_saber_return")) { sys.waitFrame(); }
+    panel.remove();
+""" if args.impact_tick else "") + """
 """ + ('''    sys.setcvar("pit_cross_input", "1200");
 ''' if args.cross_throws else "") + ('''    sys.wait(0.12);
     $desann.kill();
@@ -3601,7 +3617,7 @@ void presentAlternateTarget() {
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     observation = None
-    if args.sustain_throw or args.return_victim:
+    if args.sustain_throw or args.return_victim or args.impact_tick:
         observation = (re.compile(r"^DUEL_THROW_DISABLED"), re.compile(r"^DUEL_SABER_CATCH .*actor=desann"))
     if args.busy_guard and args.skill == 2:
         observation = re.compile(r"^SABER_BIND actor=reborn .*event=predicted_guard")
@@ -4059,6 +4075,14 @@ void presentAlternateTarget() {
                     if not intercept or intercept[2] == intercept[3]:
                         raise RuntimeError("No interception between the player's and Desann's two lit throws")
                     print(intercept[0])
+                elif args.impact_tick:
+                    impact = next((m for m in re.finditer(r"^DUEL_HILT_STEP t=(\d+) actor=desann rank=2 returning=0 .*?fraction=([\d.]+)", held, re.M)
+                                   if float(m[2]) < 1), None)
+                    if not impact or not re.search(rf"^SABER_NPC_FLIGHT t={impact[1]} baseDamage=0\.10 .*actor=desann$", held, re.M):
+                        raise RuntimeError(f"No returning damage pass on Desann's impact tick: {impact}")
+                    if not re.search(r"^DUEL_SABER_CATCH .*actor=desann$", held[impact.end():], re.M):
+                        raise RuntimeError("Desann did not recover the intercepted hilt")
+                    print(f"Desann switched to returning damage on the impact tick at {impact[1]} ms and caught the hilt")
                 elif args.hold_throw == 2:
                     check_guided_release(launch + held, int(re.search(starts, launch, re.M)[1]), args.sustain_throw)
                     for base in ("2.50", "0.10"):
