@@ -32,6 +32,8 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 // RAVEN END
 
 #include "NoGameTypeInfo.h"
+#include "../jkx/entity/SeveredLimb.h"
+#include "../jkx/weapon/HitLocation.h"
 #include "../jkx/weapon/SaberModelTrace.h"
 #include "../jkx/weapon/SaberMoveController.h"
 #include "../jkx/weapon/WeaponSaber.h"
@@ -4167,6 +4169,43 @@ static void Cmd_TestWeaponScope_f( const idCmdArgs &args ) {
 static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 	if ( !gameLocal.CheatsOk() || args.Argc() < 2 ) return;
 	idEntity *entity = gameLocal.FindEntity( args.Argv( 1 ) );
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 2 ), "limbDrawPose" ) ) {
+		for ( idEntity *part = gameLocal.spawnedEntities.Next( ); part; part = part->spawnNode.Next( ) ) {
+			if ( !part->IsType( jkxSeveredLimb::Type ) ) {
+				continue;
+			}
+			idAnimator *animator = part->GetAnimator( );
+			animator->CreateFrame( gameLocal.time, false );
+			idJointMat *drawn = NULL;
+			if ( !animator->CreatePresentationFrame( gameLocal.previousTime, &drawn ) ) {
+				continue;
+			}
+			const renderEntity_t &visual   = *part->GetRenderEntity( );
+			float				  maxError = 0.0f;
+			for ( int i = 0; i < visual.numJoints; ++i ) {
+				const float error = ( drawn[ i ].ToVec3( ) - visual.joints[ i ].ToVec3( ) ).Length( );
+				if ( !( error < idMath::INFINITY ) ) {
+					maxError = idMath::INFINITY;
+					break;
+				}
+				maxError = Max( maxError, error );
+			}
+			gameLocal.Printf( "LIMB_DRAW_POSE joints=%d maxError=%.4f\n", visual.numJoints, maxError );
+		}
+		return;
+	}
+	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 2 ), "detachLimb" ) ) {
+		if ( entity && entity->IsType( idActor::Type ) ) {
+			idActor	 &actor	   = *static_cast<idActor *>( entity );
+			const int location = atoi( args.Argv( 3 ) );
+			if ( location > jkx::HL_NONE && location <= jkx::HL_HEAD ) {
+				jkxSeveredLimb::pose_t pose;
+				jkxSeveredLimb::Capture( actor, pose );
+				jkxSeveredLimb::Detach( actor, pose, static_cast<jkx::hitLoc_t>( location ), actor.GetEyePosition( ) );
+			}
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 2 ), "saberParryFall" ) ) {
 		idPlayer  *player  = gameLocal.GetLocalPlayer( );
 		const bool started = player && player == entity && player->weapon &&

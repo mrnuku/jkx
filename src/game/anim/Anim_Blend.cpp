@@ -3787,6 +3787,7 @@ void idAnimator::Restore( idRestoreGame *savefile ) {
 	// FreeData deletes every listed modifier, so list each record as soon as
 	// it is allocated rather than sizing the list over unset pointers.
 	jointMods.Clear();
+	jointModPrevs.Clear( );
 	for( i = 0; i < num; i++ ) {
 		jointMods.Append( new jointMod_t );
 		Anim_ReadSavedJointMod( savefile, *jointMods[ i ] );
@@ -3884,6 +3885,7 @@ void idAnimator::FreeData( void ) {
 	}
 
 	jointMods.DeleteContents( true );
+	jointModPrevs.Clear( );
 
 	Mem_Free16( joints );
 	joints = NULL;
@@ -4304,6 +4306,7 @@ jointMod_t* idAnimator::FindJointMod ( jointHandle_t jointnum ) {
 		jointMod = new jointMod_t;
 		jointMod->jointnum = jointnum;		
 		jointMod->mat.Identity();
+		jointMod->pos.Zero( );
 		jointMod->transform_axis = JOINTMOD_NONE;
 		jointMod->transform_pos  = JOINTMOD_NONE;
 		jointMod->angularVelocity.Init ( 0, 0, 0, 0, idAngles(0,0,0), idAngles(0,0,0) );
@@ -4396,10 +4399,8 @@ void idAnimator::SetJointPos( jointHandle_t jointnum, jointModTransform_t transf
 // RAVEN END
 
 	jointModPrev_t *prevPos = FindJointModPrev( jointnum, true );
-	if ( prevPos != NULL && prevPos->time != gameLocal.time ) {
-		prevPos->time = gameLocal.time;
-		prevPos->pos = jointMod->pos;
-		prevPos->hasPos = true;
+	if ( prevPos && jointMod->transform_pos != transform_type ) {
+		prevPos->hasPos = false;
 	}
 
 	jointMod->pos = pos;
@@ -4457,10 +4458,8 @@ void idAnimator::SetJointAxis( jointHandle_t jointnum, jointModTransform_t trans
 	// has something to interpolate from.  Only the first write in a tic shifts, so
 	// repeated sets inside one tic cannot collapse the interval.
 	jointModPrev_t *prevAxis = FindJointModPrev( jointnum, true );
-	if ( prevAxis != NULL && prevAxis->time != gameLocal.time ) {
-		prevAxis->time = gameLocal.time;
-		prevAxis->mat = jointMod->mat;
-		prevAxis->hasMat = true;
+	if ( prevAxis && jointMod->transform_axis != transform_type ) {
+		prevAxis->hasMat = false;
 	}
 
 	jointMod->mat = mat;
@@ -4646,6 +4645,10 @@ void idAnimator::ClearJoint( jointHandle_t jointnum ) {
 		if ( jointMods[ i ]->jointnum == jointnum ) {
 			delete jointMods[ i ];
 			jointMods.RemoveIndex( i );
+			jointModPrev_t *prev = FindJointModPrev( jointnum, false );
+			if ( prev ) {
+				jointModPrevs.RemoveIndex( prev - jointModPrevs.Ptr( ) );
+			}
 			ForceUpdate();
 			break;
 		} else if ( jointMods[ i ]->jointnum > jointnum ) {
@@ -4664,6 +4667,7 @@ void idAnimator::ClearAllJoints( void ) {
 		ForceUpdate();
 	}
 	jointMods.DeleteContents( true );
+	jointModPrevs.Clear( );
 }
 
 /*
@@ -5525,22 +5529,36 @@ savegame as a raw sizeof() blob, so growing it would split the save format.
 =====================
 */
 idAnimator::jointModPrev_t *idAnimator::FindJointModPrev( int jointnum, bool create ) {
+	jointModPrev_t *prev = NULL;
 	for ( int i = 0; i < jointModPrevs.Num(); i++ ) {
 		if ( jointModPrevs[ i ].jointnum == jointnum ) {
-			return &jointModPrevs[ i ];
+			prev = &jointModPrevs[ i ];
+			break;
 		}
 	}
 	if ( !create ) {
-		return NULL;
+		return prev;
 	}
-	jointModPrev_t entry;
-	entry.jointnum = jointnum;
-	entry.time = -1;
-	entry.mat.Identity();
-	entry.pos.Zero();
-	entry.hasMat = false;
-	entry.hasPos = false;
-	return &jointModPrevs[ jointModPrevs.Append( entry ) ];
+	if ( !prev ) {
+		prev		   = &jointModPrevs.Alloc( );
+		prev->jointnum = jointnum;
+		prev->time	   = -1;
+	}
+	if ( prev->time != gameLocal.time ) {
+		// Position and rotation can be written separately in the same tic.
+		// Only a previously active modifier has a pose to interpolate from.
+		const jointMod_t *mod = FindExistingJointMod( static_cast<jointHandle_t>( jointnum ), NULL );
+		prev->time			  = gameLocal.time;
+		prev->hasPos		  = mod && mod->transform_pos != JOINTMOD_NONE;
+		prev->hasMat		  = mod && mod->transform_axis != JOINTMOD_NONE;
+		if ( prev->hasPos ) {
+			prev->pos = mod->pos;
+		}
+		if ( prev->hasMat ) {
+			prev->mat = mod->mat;
+		}
+	}
+	return prev;
 }
 
 bool idAnimator::GetPresentationJointDiagnostic( int index, idVec3 &pos ) const {
@@ -5657,7 +5675,7 @@ bool idAnimator::CreatePresentationFrame( int currentTime, idJointMat **jointsPt
 	const float jointModFraction = gameLocal.GetPresentationInterpolationFraction();
 	for ( int i = 0; i < numJointMods; i++ ) {
 		const jointModPrev_t *prev = FindJointModPrev( jointMods[i]->jointnum, false );
-		if ( prev == NULL ) {
+		if ( prev == NULL || prev->time != gameLocal.time ) {
 			continue;
 		}
 		if ( prev->hasMat && jointMods[i]->transform_axis != JOINTMOD_NONE ) {
