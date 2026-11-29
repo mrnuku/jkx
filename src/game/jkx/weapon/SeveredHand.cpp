@@ -74,8 +74,9 @@ bool jkxSeveredHand::CanSever( idActor &actor, jkx::hitLoc_t location, const idV
 							   const idVec3 &blade ) {
 	const cutPart_t		*part  = CutPart( location );
 	const idRenderModel *model = actor.GetAnimator( )->ModelHandle( );
-	if ( !part || !model || actor.GetRenderEntity( )->hModel != model || !g_dismemberment.GetInteger( ) ||
-		 cvarSystem->GetCVarBool( "ui_iscensored" ) ) {
+	// G_GetHitLocFromSurfName still selects the damage location when visual cuts are disabled.
+	if ( !part || !model || actor.GetRenderEntity( )->hModel != model || travel.LengthSqr( ) == 0.0f ||
+		 blade.LengthSqr( ) == 0.0f ) {
 		return false;
 	}
 	const int chance =
