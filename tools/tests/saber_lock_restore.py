@@ -146,8 +146,8 @@ def main():
     args = parser.parse_args()
     if args.rng_offset is None:
         args.rng_offset = 3 if args.clockwise_disarm and not args.scan_finishers else 0
-    if args.scan_finishers and (not args.clockwise_disarm or args.rng_offset):
-        parser.error("--scan-finishers requires --clockwise-disarm and starts at RNG offset zero")
+    if args.scan_finishers and (not (args.clockwise_disarm or args.expect_finisher == "hand") or args.rng_offset):
+        parser.error("--scan-finishers requires a hand or clockwise disarm fixture and starts at RNG offset zero")
     if args.unranked and args.lock_only != "reborn":
         parser.error("--unranked requires --lock-only reborn")
     if args.boss_threshold and (args.lock_only != "reborn" or args.expect_finisher or args.lock_push):
@@ -308,8 +308,10 @@ def main():
         commands = list(commands[:start]) + ["saveGame saber_before_contest"]
         for offset in range(16):
             commands.extend(["loadGame saber_before_contest", f"echo OFFSET_{offset}",
-                             f"testMission call advanceLockRandom{offset}",
-                             attack, "testMission call surviveAfterDisarm", "wait 500"])
+                             f"testMission call advanceLockRandom{offset}", attack])
+            if args.clockwise_disarm:
+                commands.append("testMission call surviveAfterDisarm")
+            commands.append("wait 500" if args.clockwise_disarm else "wait 240")
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -668,6 +670,10 @@ void watchFinisher() {
                     print("The hand finisher was lethal with dismemberment disabled and the body stayed intact.")
                     return
                 parts = re.compile(r"^SABER_HAND_DETACH .+$", re.M)
+                launch = re.compile(r"^SABER_LIMB_LAUNCH actor=\w+ part=_hand speed=200\.00 pitch=([-\d.]+) yaw=([-\d.]+)$", re.M)
+                spins = launch.findall(continued)
+                assert len(spins) == 1 and spins == launch.findall(after) == launch.findall(hand_replay), spins
+                assert abs(float(spins[0][0])) <= 300 and abs(float(spins[0][1])) <= 800, spins
                 assert len(parts.findall(continued)) == 1 and parts.findall(continued) == parts.findall(after)
                 pose = re.search(r"joints=(\d+) .*poseError=([\d.]+) hilt=(\d+)", parts.search(continued)[0])
                 assert pose and int(pose[1]) > 0 and float(pose[2]) < 0.01 and int(pose[3]) == 1, pose

@@ -1450,6 +1450,17 @@ void prepareTravel() {
         halves = re.findall(r"^SABER_HAND_DETACH actor=ally_target hand=(\S+) wrist=(\S+).*?poseError=([\d.]+)", text, re.M)
         if not halves:
             raise RuntimeError("No ordinary fatal swing detached a limb")
+        launches = re.findall(r"^SABER_LIMB_LAUNCH actor=ally_target part=(\w+) speed=([\d.]+) pitch=([-\d.]+) yaw=([-\d.]+)$", text, re.M)
+        assert len(launches) == len(halves)
+        for part, speed, pitch, yaw in launches:
+            if part in ("_hand", "_l_hand"):
+                limits = (200, 300, 800)
+            elif part in ("_r_leg", "_l_leg", "_torso"):
+                limits = (100, 100, 200)
+            else:
+                assert part in ("_r_arm", "_l_arm", "_head"), part
+                limits = (150, 200, 400)
+            assert abs(float(speed) - limits[0]) < 0.02 and abs(float(pitch)) <= limits[1] and abs(float(yaw)) <= limits[2], (part, speed, pitch, yaw)
         for limb, body, error in halves:
             assert (root / ".install/jkx" / limb).is_file() and (root / ".install/jkx" / body).is_file()
             assert float(error) < 0.01, (limb, error)

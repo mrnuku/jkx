@@ -1185,7 +1185,7 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 			}
 		}
 		if ( cutPose.joints.Num( ) && victim->health <= 0 ) {
-			jkxSeveredHand::Detach( *static_cast<idActor *>( victim ), cutPose, sample.damageLocation );
+			jkxSeveredHand::Detach( *static_cast<idActor *>( victim ), cutPose, sample.damageLocation, sample.point );
 		}
 		if ( developer.GetBool( ) && before != victim->health ) {
 			gameLocal.Printf(
