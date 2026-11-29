@@ -183,7 +183,7 @@ void rvViewWeapon::ClientPredictionThink( void ) {
 rvViewWeapon::Clear
 ================
 */
-void rvViewWeapon::Clear( void ) {
+void rvViewWeapon::Clear( bool preserveSound ) {
 	DeconstructScriptObject();
 	scriptObject.Free();
 
@@ -191,7 +191,9 @@ void rvViewWeapon::Clear( void ) {
 
 	// TTimo - the weapon doesn't get a proper Event_DisableWeapon sometimes, so the sound sticks
 	// typically, client side instance join in tourney mode just wipes all ents
-	StopSound( SND_CHANNEL_ANY, false );
+	if ( !preserveSound ) {
+		StopSound( SND_CHANNEL_ANY, false );
+	}
 
 	memset( &renderEntity, 0, sizeof( renderEntity ) );
 	renderEntity.entityNum	= entityNumber;
@@ -210,18 +212,20 @@ void rvViewWeapon::Clear( void ) {
 	renderEntity.shaderParms[6] = 0.0f;
 	renderEntity.shaderParms[7] = 0.0f;
 
-	memset( &refSound, 0, sizeof( refSound_t ) );
-	refSound.referenceSoundHandle = -1;
-	
- 	// setting diversity to 0 results in no random sound.  -1 indicates random.
- 	refSound.diversity = -1.0f;
-	
-	if ( weapon && weapon->GetOwner ( ) ) {
-		// don't spatialize the weapon sounds
-		refSound.listenerId = weapon->GetOwner( )->GetListenerId();
+	if ( !preserveSound ) {
+		memset( &refSound, 0, sizeof( refSound_t ) );
+		refSound.referenceSoundHandle = -1;
+
+		// setting diversity to 0 results in no random sound.  -1 indicates random.
+		refSound.diversity = -1.0f;
+
+		if ( weapon && weapon->GetOwner( ) ) {
+			// don't spatialize the weapon sounds
+			refSound.listenerId = weapon->GetOwner( )->GetListenerId( );
+		}
 	}
 
- 	animator.ClearAllAnims( gameLocal.time, 0 );
+	animator.ClearAllAnims( gameLocal.time, 0 );
 
 	FreeModelDef();
 	FreeVRArmsDef();
@@ -858,7 +862,11 @@ rvWeapon::Spawn
 ================
 */
 void rvWeapon::Spawn ( void ) {
-	
+	InitWeaponPresentation( false );
+}
+
+void rvWeapon::InitWeaponPresentation( bool restoring ) {
+
 	memset ( &wsfl, 0, sizeof(wsfl) );
 	memset ( &wfl, 0, sizeof(wfl) );
 
@@ -956,8 +964,8 @@ void rvWeapon::Spawn ( void ) {
 	// Complex initializations Initialize 
 	InitDefs( );
 	InitWorldModel( );
-	InitViewModel( );
-	
+	InitViewModel( restoring );
+
 	// Requires the view model so must be done after it
 	InitLights( );
 
@@ -978,17 +986,15 @@ void rvWeapon::Spawn ( void ) {
 rvWeapon::InitViewModel
 ================
 */
-void rvWeapon::InitViewModel( void ) {
+void rvWeapon::InitViewModel( bool restoring ) {
 	const char*			guiName;
 	const char*			temp;
 	int					i;
 	const idKeyValue*	kv;
 
 	// Reset view model to clean state
-	viewModel->Clear ( );
-	// Make sure the sound handle is initted
-	viewModel->refSound.referenceSoundHandle = -1;
-	
+	viewModel->Clear( restoring );
+
 	// Intialize the weapon guis
 	if ( spawnArgs.GetString ( "gui", "", &guiName ) ) {
 		int g = 0;
@@ -999,7 +1005,9 @@ void rvWeapon::InitViewModel( void ) {
 	}
 
 	// Set the view models spawn args
-	viewModel->spawnArgs = weaponDef->dict;
+	if ( !restoring ) {
+		viewModel->spawnArgs = weaponDef->dict;
+	}
 
 	// Set the model for the view model
 	if ( isStrogg ) {		

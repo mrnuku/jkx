@@ -12847,3 +12847,5 @@ With the medium saber style, jumping during a swing can now flip over a nearby o
 The player’s medium saber flip and strong forward leap now follow Outcast’s slower airborne arc. Lateral input no longer steers these attacks away from their launch direction.
 
 Held saber swings now use Outcast's different sounds for fast, medium and strong attacks. A strong swing also has a separate windup sound.
+
+Loading a save with the player's saber ignited now keeps its hum playing through the load.

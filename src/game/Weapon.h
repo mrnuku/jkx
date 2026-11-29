@@ -53,7 +53,7 @@ public:
 
 
 	// Weapon definition management
-	void					Clear						( void );
+	void Clear( bool preserveSound = false );
 
 	// GUIs
 	void					PostGUIEvent				( const char* event );
@@ -298,7 +298,8 @@ public:
 	virtual void		UpdatePresentationEffects	( void );
 	void				InitLights					( void );
 	void				InitWorldModel				( void );
-	void				InitViewModel				( void );
+	void InitWeaponPresentation( bool restoring );
+	void InitViewModel( bool restoring );
 	void				InitDefs					( void );
 
 	void				FreeLight					( int lightID );
