@@ -1134,12 +1134,13 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 }
 
 // Outcast Jedi_FindEnemyInCone uses the actor origins, including for the visibility trace.
-static idEntity *FindReflectionTarget( idActor &wielder, const idVec3 &forward, idEntity *fallback ) {
+static idEntity *FindReflectionTarget( idActor &wielder, const idVec3 &forward, idEntity *fallback,
+									   bool logCandidates ) {
 	const idVec3	  origin  = jkx::OutcastActorOrigin( wielder );
 	const idBounds	  bounds  = idBounds( origin ).Expand( 1024.0f );
 	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( origin );
 	idEntity		 *best	  = fallback;
-	float			  nearest = idMath::INFINITY;
+	// Retail leaves bestDist unchanged and accepts each qualifying actor in enumeration order.
 	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( wielder.team ) ); actor;
 		  actor			 = actor->teamNode.Next( ) ) {
 		if ( actor->health <= 0 || actor->IsHidden( ) ||
@@ -1149,14 +1150,17 @@ static idEntity *FindReflectionTarget( idActor &wielder, const idVec3 &forward, 
 		const idVec3 target	   = jkx::OutcastActorOrigin( *actor );
 		idVec3		 direction = target - origin;
 		const float	 distance  = direction.Normalize( );
-		if ( distance >= nearest || direction * forward < 0.3f || !gameLocal.pvs.InCurrentPVS( pvs, target ) ) {
+		if ( direction * forward < 0.3f || !gameLocal.pvs.InCurrentPVS( pvs, target ) ) {
 			continue;
 		}
 		trace_t trace;
 		gameLocal.TracePoint( &wielder, trace, origin, target, MASK_SHOT_BOUNDINGBOX, &wielder );
 		if ( trace.fraction == 1.0f || gameLocal.GetTraceEntity( trace ) == actor ) {
-			best	= actor;
-			nearest = distance;
+			best = actor;
+			if ( logCandidates ) {
+				gameLocal.Printf( "SABER_REFLECT_CANDIDATE t=%d actor=%s candidate=%s distance=%.2f\n", gameLocal.time,
+								  wielder.name.c_str( ), actor->name.c_str( ), distance );
+			}
 		}
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
@@ -1172,7 +1176,7 @@ idVec3 jkxSaberMoveController::ReflectedBoltDirection( idActor &wielder, idEntit
 	};
 	const bool seek		 = jk2::AimReflectedBolt( draw, rank );
 	const bool search	 = seek && ( !enemy || draw( 4 ) == 0 );
-	idEntity  *target	 = search ? FindReflectionTarget( wielder, forward, enemy ) : ( seek ? enemy : NULL );
+	idEntity  *target	 = search ? FindReflectionTarget( wielder, forward, enemy, trace ) : ( seek ? enemy : NULL );
 	const bool aimed	 = target != NULL;
 	idVec3	   direction = -incoming;
 	if ( aimed ) {
