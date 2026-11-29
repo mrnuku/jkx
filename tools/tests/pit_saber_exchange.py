@@ -3938,8 +3938,11 @@ void presentAlternateTarget() {
                   desann_guard_commands() if args.desann_guard else
                   neutral_aim_commands(args.style) if args.check_neutral_aim else
                   wound_replay_commands(args.style, args.wound_directions, args.wounded_disarm, args.wound_rest, args.wound_cut_pulse))
-    if args.hold_throw:
-        native.insert(0, f"set g_saberRealisticCombat {args.flight_realism or 0}")
+    # Damage and aiming experiments share this writable profile with ordinary duels.
+    combat_mode = args.flight_realism or 0
+    combat_settings = {"g_saberRealisticCombat": combat_mode, "g_saberAutoAim": 1, "g_saberAutoBlocking": 1}
+    native[:0] = [command for key, value in combat_settings.items() for command in (f"set {key} {value}", key)]
+    if args.flight_realism:
         native.append("set g_saberRealisticCombat 0")
     native_cfg.write_text("\n".join(native) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -4012,6 +4015,10 @@ void presentAlternateTarget() {
                       "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0), visible=True)
     if re.search(r"(?m)^(?:FATAL|ERROR):", log):
         raise RuntimeError(f"Engine error in {engine_log}")
+    for key, value in combat_settings.items():
+        receipt = re.search(rf'^"{key}" is:"([^"]*)"', log, re.M)
+        if not receipt or receipt[1] != str(value):
+            raise RuntimeError(f"Pit duel did not start with {key}={value}")
     if args.check_swing_audio:
         required = {("desann", 4)} if args.battle else {("player1", args.style), ("tavion", 5)}
         check_swing_audio(engine_log.read_text(encoding="utf-8", errors="replace"), root, required)
