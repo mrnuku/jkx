@@ -351,21 +351,28 @@ int GetObstacles( const idActor* owner, const idPhysics *physics, const idAAS *a
 	numListedClipModels = gameLocal.ClipModelsTouchingBounds( owner, clipBounds, clipMask, clipModelList, MAX_GENTITIES );
 // RAVEN END
 
+	const bool outcastMap = gameLocal.world && !idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" );
 	for ( i = 0; i < numListedClipModels && numObstacles < MAX_OBSTACLES; i++ ) {
 		clipModel = clipModelList[i];
 		obEnt = clipModel->GetEntity();
 
 		// Converted solid props use collision models, and are absent from AAS
 		// structural geometry. Include their bounds in local steering.
-		const bool placedProp =
-			obEnt != NULL && obEnt->IsType( idStaticEntity::Type ) && obEnt->spawnArgs.GetBool( "solid" ) &&
-			obEnt->spawnArgs.FindKey( "source_model" ) != NULL && obEnt->spawnArgs.FindKey( "mins" ) != NULL &&
-			obEnt->spawnArgs.FindKey( "maxs" ) != NULL;
+		bool placedProp = obEnt != NULL && obEnt->IsType( idStaticEntity::Type ) &&
+						  obEnt->spawnArgs.GetBool( "solid" ) && obEnt->spawnArgs.FindKey( "source_model" ) != NULL &&
+						  obEnt->spawnArgs.FindKey( "mins" ) != NULL && obEnt->spawnArgs.FindKey( "maxs" ) != NULL;
+		if ( outcastMap && obEnt && obEnt->IsType( idStaticEntity::Type ) ) {
+			// The clip query already filters disabled models and nonblocking contents.
+			// A named inline brush model belongs to the map geometry, not a placed prop.
+			const char *model = obEnt->spawnArgs.GetString( "model" );
+			placedProp		  = placedProp || ( model[ 0 ] && idStr::Icmp( model, obEnt->GetName( ) ) != 0 );
+		}
 		// JKX crates use damageable collision models that disappear when broken.
-		const bool breakableProp = obEnt != NULL && obEnt->IsType( idDamagable::Type ) &&
-								   obEnt->spawnArgs.GetBool( "breakable" ) &&
-								   obEnt->spawnArgs.FindKey( "mins" ) != NULL &&
-								   obEnt->spawnArgs.FindKey( "maxs" ) != NULL && !obEnt->spawnArgs.GetBool( "broken" );
+		const bool breakableProp =
+			obEnt != NULL && obEnt->IsType( idDamagable::Type ) && obEnt->spawnArgs.GetBool( "breakable" ) &&
+			( outcastMap ||
+			  ( obEnt->spawnArgs.FindKey( "mins" ) != NULL && obEnt->spawnArgs.FindKey( "maxs" ) != NULL ) ) &&
+			!obEnt->spawnArgs.GetBool( "broken" );
 		if ( obEnt == NULL || ( !clipModel->IsTraceModel( ) && !placedProp && !breakableProp ) ) {
 			continue;
 		}
