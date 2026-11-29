@@ -3914,3 +3914,11 @@ Converted JK2 worlds now use the SP_worldspawn default of 800 at map startup. Th
 The converter regenerated the repeater, flechette and trip mine declarations. For each, the complete staged definition differed only in the gravity scale, from 0.750469043 to 1. The primary flechette pellet also takes local gravity on its first bounce. Thermal detonators already used scale 1. The real Galak Mech shield encounter remains open.
 
 The staged lock-disarm replay measured hilt acceleration of 800.8 units/s squared at the fresh Pit default and 1066.9 after overriding world gravity to 1066. The owner used a local 400-unit gravity area during the override trial. Mid-flight reload reproduced all 107 airborne hilt positions and orientations through landing at 12128 ms.
+
+### Galak Mech shield and saber contact
+
+Retail assets0.pk3 contains the boss spawner in maps/doom_shields.bsp, entity 75. Its class is NPC_Galak with spawn flag 1, targetname spawngalak, NPC_targetname galak_mech and NPC_target damage_level. SP_NPC_Galak chooses the Galak_Mech definition by the flag. The unflagged cinematic Galak and its staged mesh are a different actor. The definition in ext_data/npcs.cfg specifies the galak_mech player model and 1000 health.
+
+G_Damage and CheckArmor absorb the entire strike that depletes the 500-point shield. Subsequent saber hits deal one quarter damage rounded up. NPC_BSGM_Default requests a shield-hull clearance trace after a recharge deadline that increases by five seconds per depletion up to sixty seconds. It retries if blocked. At 25 accumulated generator damage a new recharge cannot start. NPC_GM_Pain requires *over* 25 on the exposed generator to cancel a pending recharge. WP_SaberImpact includes Tavion among hilt deflectors; WP_SaberDamageForTrace omits her from blade knockaway. Both include a living Galak Mech only while its shield is active.
+
+The native combat-policy fixture exercises damage, recharge, delayed clearance and generator thresholds. Actor conversion, native hull integration and contact against the rendered boss remain open.

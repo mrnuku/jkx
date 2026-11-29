@@ -1,3 +1,4 @@
+#include "../../../src/game/jkx/ai/GalakShield.h"
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 #include "../../../src/game/jkx/ai/JediTactics.h"
 #include "../../../src/game/jkx/ai/AlertSenses.h"
@@ -973,7 +974,38 @@ static bool CheckProbeFlight( ) {
 		   jk2::ProbeCanStrafe( 0.91f ) && !jk2::ProbeAdvances( 16384.75f ) && jk2::ProbeAdvances( 16385 );
 }
 
+static bool CheckGalakSaberDamage( ) {
+	jk2::galakShield_t shield;
+	shield.Raise( );
+	for ( int i = 1; i <= 13; ++i ) {
+		const int now = i * 100000;
+		if ( shield.SaberDamage( 499 ) != 0 || shield.armor != 1 || shield.SaberDamage( 20 ) != 0 ||
+			 shield.armor != 0 || shield.SaberDamage( 5 ) != 2 || shield.SaberDamage( 1 ) != 1 ) {
+			return false;
+		}
+		const int deadline = now + ( i < 12 ? i : 12 ) * 5000;
+		if ( shield.NeedsClearance( now, 0 ) || shield.NeedsClearance( deadline, 0 ) ||
+			 !shield.NeedsClearance( deadline + 1, 0 ) || shield.armor != 0 ||
+			 !shield.NeedsClearance( deadline + 100, 0 ) ) {
+			return false;
+		}
+		shield.Raise( );
+	}
+	if ( shield.BreakGenerator( 26 ) ) {
+		return false;
+	}
+	shield.SaberDamage( 500 );
+	if ( shield.NeedsClearance( 100, 0 ) || shield.BreakGenerator( 25 ) || !shield.BreakGenerator( 26 ) ) {
+		return false;
+	}
+	return !shield.NeedsClearance( 100, 25 ) && !shield.NeedsClearance( 999999, 26 ) && shield.rechargeTime == 0;
+}
+
 int main( ) {
+	if ( !CheckGalakSaberDamage( ) ) {
+		std::fprintf( stderr, "Galak shield damage or recharge mismatch\n" );
+		return 1;
+	}
 	using jk2::weapon_t;
 	if ( !jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 40, false, true, 65536, true ) ||
 		 jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 40, false, true, 65535, true ) ||
