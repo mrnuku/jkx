@@ -1429,6 +1429,7 @@ void reportDisarmOptics() {
 ''' + "".join(f'void setDisarmReserve{n}() {{ $player1.setKey("saber_throw", "3"); $player1.setKey("force_energy", "{n}"); $player1.setKey("force_regen_at", "999999"); }}\n' for n in (19, 20)) + '''
 void reportDisarmReserve() {
     sys.println("HILT_RESERVE rank=" + $player1.getIntKey("saber_throw") + " energy=" + $player1.getIntKey("force_energy"));
+    sys.println("HILT_STATS forceUses=" + $player1.getIntKey("forceUsed_saber_throw") + " throws=" + $player1.getIntKey("saberThrownCnt"));
 }
 void enableLockPush() {
     $player1.setKey("force_push_level", "3");
@@ -2499,6 +2500,8 @@ void killShadow() {
             assert re.findall(r"^SABER_LOCK_FINISH t=(\d+) victor=lock_target loser=player1 outcome=disarm applied=(\d) hp=20 ", trial, re.M) == [(replay[1], str(applied))]
             readings = re.findall(r"^HILT_RESERVE rank=(\d+) energy=(\d+)$", trial, re.M)
             assert readings == [("3", str(reserve)), ("1", str(reserve - 20 * applied))], readings
+            stats = re.findall(r"^HILT_STATS forceUses=(\d+) throws=(\d+)$", trial, re.M)
+            assert len(stats) == 2 and int(stats[1][0]) == int(stats[0][0]) + applied and stats[1][1] == stats[0][1], stats
             print(f"Disarm at {reserve} Force: applied={applied}, final rank and energy={readings[-1]}")
         contest_frames = {}
         for health in (25, 26):
