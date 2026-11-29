@@ -12289,10 +12289,27 @@ static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skele
 	sight += va( "entityDef hitMarkers/%s\n{\n", meshPath.c_str( ) );
 	static const char *const names[] = { "*l_hand",		"*r_hand",		"*l_leg_foot",
 										 "*r_leg_foot", "*hips_l_knee", "*hips_r_knee" };
+	static const char *const cutTags[] = { "*hips_cap_r_leg",	"*hips_cap_l_leg",	"*hips_cap_torso",
+										   "*torso_cap_r_arm",	"*torso_cap_l_arm", "*r_arm_cap_r_hand",
+										   "*l_arm_cap_l_hand", "*torso_cap_head" };
 	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
 		glmSurface_t surface;
 		if ( !mesh.ReadSurface( i, surface ) ) {
 			return false;
+		}
+		for ( const char *tag : cutTags ) {
+			if ( idStr::Icmp( tag, surface.name ) ) {
+				continue;
+			}
+			skeletalAttachment_t cap = { tag, idStr( ), vec3_origin, ang_zero };
+			if ( !ReadSkeletalAttachment( mesh, skeleton, cap ) ) {
+				common->Warning( "Unsupported cut tag %s on %s", tag, stem );
+				break;
+			}
+			// G_GetHitLocFromSurfName tests both directions against the tag's negative Y axis.
+			sight += va( "\"%s_joint\" \"%s\"\n\"%s_origin\" \"%s\"\n\"%s_normal\" \"%s\"\n", tag, cap.joint.c_str( ),
+						 tag, cap.offset.ToString( 8 ), tag, cap.angles.ToForward( ).ToString( 8 ) );
+			break;
 		}
 		for ( const char *name : names ) {
 			if ( idStr::Icmp( name, surface.name ) != 0 ) {
