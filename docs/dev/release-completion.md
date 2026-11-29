@@ -10,6 +10,7 @@ does not restore the withdrawn release. See
 
 ## JKX saber combat
 
+- Changing saber style during a swing lets the current cut finish and uses the selected style for the next eligible attack.
 - Loading a newly saved game restores the saber style you selected, including when you saved with a blaster equipped.
 - Changing levels carries your saber style and whether you left the blade on or off.
 

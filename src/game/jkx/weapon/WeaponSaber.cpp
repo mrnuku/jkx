@@ -475,6 +475,12 @@ void jkxWeaponSaber::CleanupWeapon( ) {
 }
 
 void jkxWeaponSaber::Think( ) {
+	// PM_WeaponLightsaber defers a requested style through the attack set.
+	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
+	if ( phase != jkxSaberMoveController::PHASE_START && phase != jkxSaberMoveController::PHASE_TRANSITION &&
+		 phase != jkxSaberMoveController::PHASE_STRIKE && phase != jkxSaberMoveController::PHASE_SPECIAL ) {
+		moveStyle = saberStyle.GetInteger( );
+	}
 	handMountReady = UpdateHandMount( );
 	// A disarm extinguishes the loose blade while the loser's release animation still owns both channels.
 	const bool inactiveHeldBlade =
@@ -1895,11 +1901,9 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 		( saberMoves.Current( ) == jkx::LS_READY || phase == jkxSaberMoveController::PHASE_STRIKE ||
 		  phase == jkxSaberMoveController::PHASE_RETURN || phase == jkxSaberMoveController::PHASE_RECOIL ||
 		  phase == jkxSaberMoveController::PHASE_GUARD );
-	const jkx::saberMoveName_t advance =
-		chooseAdvance ? AimedPlayerCut( *owner, saberStyle.GetInteger( ), true ) : jkx::LS_NONE;
+	const jkx::saberMoveName_t advance	= chooseAdvance ? AimedPlayerCut( *owner, moveStyle, true ) : jkx::LS_NONE;
 	jkx::saberMoveName_t nextMove = jkx::LS_NONE;
 	if ( saberMoves.Current( ) == jkx::LS_READY ) {
-		moveStyle  = saberStyle.GetInteger( );
 		saberMoves.Reset( );
 		idVec3 velocity;
 		const char *clip = advance == jkx::LS_NONE ? SelectSpecial( moveStyle, velocity ) : NULL;
