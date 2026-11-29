@@ -943,7 +943,10 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 		}
 		const int anim = GetAnim( ANIMCHANNEL_TORSO, painAnim );
 		if ( anim ) {
-			SetPainDebounceTime( gameLocal.time + animator.AnimLength( anim ) );
+			// NPC_ChoosePainAnimation uses PM_AnimLength, including the last frame's interval.
+			const idMD5Anim *clip	   = animator.GetAnim( anim )->MD5Anim( 0 );
+			const int		 frameMsec = ( 1000 + clip->FrameRate( ) - 1 ) / clip->FrameRate( );
+			SetPainDebounceTime( gameLocal.time + clip->NumFrames( ) * frameMsec );
 			if ( !cinematic && !aifl.scripted && gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) ) {
 				PlaySaberPain( anim );
 			}
