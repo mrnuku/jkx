@@ -511,6 +511,7 @@ struct heldBlade_t {
 
 struct victimContact_t {
 	jointHandle_t		  damageJoint;
+	bool				  hasDamageSurface;
 	const char			 *attackCounter;
 	float				  damage;
 	idEntityPtr<idEntity> entity;
@@ -571,7 +572,7 @@ int CompareWielders( const heldBlade_t *a, const heldBlade_t *b ) {
 }
 
 void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float fraction, const hitWeight_t &weight,
-					const idVec3 &point, const idVec3 &direction, const idVec3 &normal ) {
+					const idVec3 &point, const idVec3 &direction, const idVec3 &normal, const char *surface = NULL ) {
 	int i = 0;
 	while ( i < pass.victims.Num( ) && pass.victims[ i ].entity.GetEntity( ) != &victim ) {
 		++i;
@@ -584,7 +585,8 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 		contact.attackCounter	 = weight.attackCounter;
 		contact.total			 = 0.0f;
 		contact.location		 = weight.healthFraction;
-		contact.damageJoint		 = weight.damageJoint;
+		contact.damageJoint		 = INVALID_JOINT;
+		contact.hasDamageSurface = false;
 		contact.entity			 = &victim;
 		contact.point			 = point;
 		contact.direction		 = direction;
@@ -592,11 +594,15 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 		contact.modifier		 = 0.25f * weight.damageQuarters;
 	}
 	victimContact_t &contact = pass.victims[ i ];
+	// Outcast retains the first named damage location independently of the damage cap.
+	if ( !contact.hasDamageSurface && surface && surface[ 0 ] ) {
+		contact.damageJoint		 = weight.damageJoint;
+		contact.hasDamageSurface = true;
+	}
 	contact.total += amount;
 	contact.fraction		   = fraction;
 	if ( weight.healthFraction > contact.location ) {
 		contact.attackCounter = weight.attackCounter;
-		contact.damageJoint	  = weight.damageJoint;
 		contact.location = weight.healthFraction;
 		contact.modifier = 0.25f * weight.damageQuarters;
 	}
@@ -835,7 +841,7 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 			const idVec3 &damageDirection = crossedSurface ? first.normal : direction;
 			AddBodySample( pass, *victim, idMath::Ceil( depth * damage ), first.enter / reach, weight,
 						   start + direction * first.ContactDistance( ), damageDirection,
-						   crossedSurface ? first.normal : -direction );
+						   crossedSurface ? first.normal : -direction, first.surface );
 		}
 	}
 	return hitWorld;
