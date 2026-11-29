@@ -480,8 +480,10 @@ def main():
             else:
                 commands += ["openq4_testInput 200 attack", "wait 15"]
             commands += ["openq4_testInput 0", "wait 3"]
-        commands.append("echo PRESSURE_END")
-        commands += ["loadGame pit_lock_blend", "echo BLEND_RESTORED", "wait 10", "echo BLEND_RESTORED_END"]
+        commands.append("wait 90")
+        replay = commands[commands.index("echo BLEND_LIVE") + 1:]
+        commands += ["echo PRESSURE_END", "loadGame pit_lock_blend", "echo BLEND_RESTORED",
+                     *replay, "echo BLEND_RESTORED_END"]
     if args.player_throw:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "notarget",
                     "testMission call setupMindTarget", "waitMsec 400", "ai_debugActions mind_target",
@@ -2438,11 +2440,26 @@ void killShadow() {
         return
     if args.player_lock_pressure:
         assert "TEST_SABER_LOCK entered=1" in log
+        original = log.split("BLEND_LIVE ", 1)[1].split("PRESSURE_END", 1)[0]
+        restored = log.split("BLEND_RESTORED ", 1)[1].split("BLEND_RESTORED_END", 1)[0]
+        for event in ("SABER_LOCK_TICK", "SABER_UNLOCK", "SABER_RELEASE", "SABER_POSE"):
+            pattern = rf"^{event} .+$"
+            rows = re.findall(pattern, original, re.M)
+            replayed = re.findall(pattern, restored, re.M)
+            assert rows and len(rows) == len(replayed), (event, len(rows), len(replayed))
+            for first, second in zip(rows, replayed):
+                assert first == second, (first, second)
+        endings = re.findall(r"^SABER_RELEASE .*?actor=(\w+) .*?clipEnd=(\d+)", original, re.M)
+        assert {actor for actor, _ in endings} == {"player1", "lock_target"}, endings
+        for actor, end in endings:
+            assert any(int(t) >= int(end) for t in re.findall(rf"^SABER_POSE t=(\d+) actor={actor} ", original, re.M))
+        pose_count = len(re.findall(r"^SABER_POSE ", original, re.M))
+        print(f"{pose_count} full fighter pose samples matched through both lock releases")
         for actor in ("player1", "lock_target"):
             def blade_samples(section):
                 return re.findall(rf"^SABER_POSE t=(\d+) actor={actor} .*? base=(.+)$", section, re.M)
             live = blade_samples(log.split("BLEND_LIVE ", 1)[1].split("BLEND_LIVE_END", 1)[0])
-            replay = blade_samples(log.split("BLEND_RESTORED ", 1)[1].split("BLEND_RESTORED_END", 1)[0])
+            replay = blade_samples(restored.split("BLEND_LIVE_END", 1)[0])
             assert live == replay and len(live) >= 8, (actor, live, replay)
             assert len(set(pose for _, pose in live)) >= 3, (actor, live)
             print(f"{actor}: {len(live)} matched mid-blend blade samples after reload")
