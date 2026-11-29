@@ -609,6 +609,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
+    parser.add_argument("--flight-audio-reload", action="store_true", help="verify a player saber loop across an airborne save")
     parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
     parser.add_argument("--throw-optics", action="store_true", help="check both orders of selecting optics and throwing the saber")
     parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
@@ -645,7 +646,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
+    if not (args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -701,6 +702,17 @@ def main() -> None:
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 60", "remove tavion", "give all",
                     "testWeaponScope weapon_saber", "set d_saberBattleLog 1", "wait 80",
                     "saveGame player_throw_deflect", *holstered_commands(), "echo SABER_SMOKE_DONE"]
+    if args.flight_audio_reload:
+        label = "pit-player-flight-audio-reload"
+        outbound = ["wait 12", "listSoundVoices", "wait 20"]
+        returning = ["wait 12", "listSoundVoices", "wait 100", "listSoundVoices"]
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "wait 90", "testMission call throwRank1", "wait 20",
+                    "remove throw_target", "wait 2", "set d_saberBattleLog 1", "openq4_testInput 80 zoom",
+                    "wait 5", "saveGame pit_flight_audio", "echo AUDIO_ORIGINAL", *outbound,
+                    "saveGame pit_return_audio", *returning, "loadGame pit_flight_audio", "echo AUDIO_RESTORED",
+                    *outbound, *returning, "loadGame pit_return_audio", "echo RETURN_RESTORED", *returning,
+                    "echo SABER_SMOKE_DONE"]
     if args.throw_ranks:
         label = "pit-player-throw-ranks"
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
@@ -853,6 +865,27 @@ def main() -> None:
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.flight_audio_reload:
+        original, restored = text.split("AUDIO_ORIGINAL ", 1)[1].split("AUDIO_RESTORED ", 1)
+        restored, return_only = restored.split("RETURN_RESTORED ", 1)
+        for section, cues in ((original, ("saberspin3", "saberhum4", "saberhum4")),
+                              (restored, ("saberspin3", "saberhum4", "saberhum4")),
+                              (return_only, ("saberhum4", "saberhum4"))):
+            snapshots = re.findall(r"SOUND_OUTPUT .*?SOUND_VOICES_END", section, re.S)
+            assert len(snapshots) == len(cues)
+            for snapshot, cue in zip(snapshots, cues, strict=True):
+                playing = re.findall(r"^SOUND_VOICE .*?state=playing .*?sample=sound/jk2/(saber(?:spin|hum)\d+)\.wav$", snapshot, re.M)
+                assert playing == [cue], (cue, playing)
+            assert section.count("JKX_PLAYER_SABER_CATCH") == 1
+        transition = r"^SABER_FLIGHT_SOUND .*actor=player1 .+$"
+        changes = re.findall(transition, original, re.M)
+        assert len(changes) == 1 and "saberhum4.wav" in changes[0]
+        assert re.findall(transition, restored, re.M) == changes and not re.search(transition, return_only, re.M)
+        catches = [re.findall(r"^SABER_HELD_HUM t=(\d+) actor=player1 sample=", section, re.M)
+                   for section in (original, restored, return_only)]
+        assert len(catches[0]) == 1 and catches[0] == catches[1] == catches[2], catches
+        print(f"Outbound and returning saves restored their OpenAL voices; all three catches at {catches[0][0]} ms.")
+        return
     if args.medium_flip:
         flights = {}
         for case, _, _, _, expected in flip_cases:
