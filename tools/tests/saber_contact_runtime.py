@@ -44,6 +44,10 @@ void raiseContactTarget() {
 void prepareCutTarget() {
     $ally_target.setHealth(1);
 }
+void equipCutTargetKey() {
+    $ally_target.setKey("def_security_key", "post_goodie_key");
+    $ally_target.setKey("dismemberProbArms", "100");
+}
 void contactSetup(string actor) {
     $tavion.remove();
     $player1.setOrigin('800 -1220 -31.75');
@@ -1028,6 +1032,10 @@ def main() -> None:
             for move in ("", "left 50"):
                 commands += ["loadGame saber_cut_stance", f"echo CUT_TRIAL_{joint}", "wait 2",
                              f"openq4_testInput 1300 {move} attack aim ally_target joint {joint}", "wait 105", "echo CUT_TRIAL_END"]
+        for joint in ("thoracic", "lradius", "rhumerus"):
+            commands += ["loadGame saber_cut_stance", f"echo KEY_TRIAL_{joint}", "testMission call equipCutTargetKey",
+                         "wait 2", f"openq4_testInput 1300 attack aim ally_target joint {joint}",
+                         "wait 105", "echo KEY_TRIAL_END"]
         commands.append("echo SABER_SMOKE_DONE")
     if args.allied_contact:
         label = "pit-player-allied-contact"
@@ -1466,6 +1474,16 @@ void prepareTravel() {
                     corpse_cuts += int(last_damage_on_corpse)
             assert lethal_tick is not None, joint
         assert corpse_cuts, "No later damage pass severed an already-dead actor"
+        carriers = re.findall(r"^KEY_TRIAL_(?!END)(\w+)[^\n]*\n(.*?)^KEY_TRIAL_END\b", text, re.M | re.S)
+        assert len(carriers) == 3, "Incomplete key-carrier trials"
+        assert any("reborn_l_arm.md5mesh" in trial for _, trial in trials), "No unprotected left-arm separation"
+        protected = 0
+        for joint, trial in carriers:
+            assert re.search(r"^SABER_BODY_DAMAGE .*victim=ally_target .*health=1->(?:0|-\d+)$", trial, re.M), joint
+            assert not re.search(r"^SABER_HAND_DETACH actor=ally_target hand=\S+_(?:l_arm|torso)\.md5mesh", trial, re.M), joint
+            protected += trial.count("SABER_KEY_PROTECT actor=ally_target part=_l_arm")
+        assert protected, "No eligible left-arm cut reached the key-carrier protection rule"
+        print(f"Key carriers retained the left arm on {protected} eligible cut attempts")
         print("Ordinary cut meshes:", sorted({pair[0] for pair in halves}), "postmortem cuts:", corpse_cuts)
         return
     if args.allied_contact:

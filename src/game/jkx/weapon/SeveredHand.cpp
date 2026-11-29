@@ -157,6 +157,9 @@ void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 		 ( actor.spawnArgs.GetString( "message" )[ 0 ] || actor.spawnArgs.GetString( "def_security_key" )[ 0 ] ) &&
 		 ( location == jkx::HL_WAIST || location == jkx::HL_ARM_LT || location == jkx::HL_BACK_LT ||
 		   location == jkx::HL_CHEST_LT ) ) {
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_KEY_PROTECT actor=%s part=%s\n", actor.GetName( ), part->piece );
+		}
 		return;
 	}
 	renderEntity_t	   &visual = *actor.GetRenderEntity( );
