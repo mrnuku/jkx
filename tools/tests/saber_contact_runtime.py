@@ -1518,8 +1518,9 @@ void prepareTravel() {
         spawn, upper = launches.split("UPPER_THROW ", 1)
         upper, counts = upper.split("COUNT_AFTER_TWO ", 1)
         twice, restored = counts.split("COUNT_RESTORED ", 1)
-        counter = re.compile(r'^"saberThrownCnt"\s+(?:\^7)?"(\d+)"$', re.M)
-        assert [counter.findall(segment) for segment in (before, initial, twice, restored)] == [["1"], [], ["2"], ["1"]]
+        for stat in ("saberThrownCnt", "forceUsed_saber_throw"):
+            counter = re.compile(rf'^"{stat}"\s+(?:\^7)?"(\d+)"$', re.M)
+            assert [counter.findall(segment) for segment in (before, initial, twice, restored)] == [["1"], [], ["2"], ["1"]], stat
         assert "Saved 'saber_throw_count'" in spawn
         assert re.search(r'^"force_energy"\s+(?:\^7)?"19"$', restored, re.M)
         assert "JKX_PLAYER_SABER_THROW" not in twice, "Rejected throw counted as a launch"

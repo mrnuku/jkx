@@ -688,6 +688,12 @@ bool jkxWeaponSaber::UsingForceInFlight( const idPlayer &player ) {
 	return loose != NULL && loose->IsType( jkxLooseSaber::Type ) && loose->spawnArgs.GetBool( "throw_pulling" );
 }
 
+// WP_ForcePowerStart counts a successful launch even when WP_SaberLose initiated it.
+static void SpendSaberThrowForce( idPlayer &player, int energy, int rank ) {
+	player.spawnArgs.SetInt( "force_energy", energy - ( rank == 3 ? 10 : 20 ) );
+	player.spawnArgs.SetInt( "forceUsed_saber_throw", player.spawnArgs.GetInt( "forceUsed_saber_throw" ) + 1 );
+}
+
 bool jkxWeaponSaber::StartThrow( ) {
 	if ( owner == NULL || !( owner->usercmd.buttons & BUTTON_ZOOM ) || altHeld || flight != FLIGHT_HELD ||
 		 owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
@@ -720,7 +726,7 @@ bool jkxWeaponSaber::StartThrow( ) {
 	}
 	owner->spawnArgs.SetBool( "saber_active", true );
 	SetBladeTravel( true, false );
-	owner->spawnArgs.SetInt( "force_energy", energy - ( rank == 3 ? 10 : 20 ) );
+	SpendSaberThrowForce( *owner, energy, rank );
 	const float range = rank == 1 ? 256.0f : 400.0f;
 	spawnArgs.SetFloat( "throw_distance", range );
 	spawnArgs.SetInt( "throw_bounces", 300 );
@@ -823,7 +829,7 @@ bool jkxWeaponSaber::LoseHeldSaber( const idVec3 &velocity ) {
 		 !jkx::ClearSaberLaunch( *owner, hand ) ) {
 		return false;
 	}
-	owner->spawnArgs.SetInt( "force_energy", energy - 20 );
+	SpendSaberThrowForce( *owner, energy, 1 );
 	spawnArgs.SetInt( "throw_rank", 1 );
 	DropHilt( hand, velocity );
 	return true;
