@@ -1058,9 +1058,7 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 	trace_t	 clearance;
 	// WP_SaberDamageTrace clips individual blade rays. A covered wrist does not cancel the pass.
 	if ( !inFlight && d_saberBattleLog.GetBool( ) ) {
-		gameLocal.TracePoint( owner, clearance, owner->GetPhysics( )->GetAbsBounds( ).GetCenter( ), sweep.base,
-							  MASK_SOLID, owner );
-		pass.hiltObstructed = clearance.fraction < 1.0f;
+		pass.hiltObstructed = jkx::SaberWristObstructed( *owner, sweep.base, clearance );
 	}
 	if ( !inFlight ) {
 		CollectHeldGuards( sweep, pass );
@@ -1873,8 +1871,12 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 			sweep.previousTip  = sweep.previousBase + axis * 48.0f;
 			contactPass_t pass;
 			CollectPass( sweep, pass );
+			trace_t exposed;
+			jkx::TraceHeldBlade( actor, sweep.base, axis, 48.0f, exposed );
 			gameLocal.Printf( "SABER_WORLD_PROBE height=%d rays=%d wristBlocked=%d victims=%d\n", height,
 							  pass.sampleRays, int( pass.hiltObstructed ), pass.victims.Num( ) );
+			gameLocal.Printf( "SABER_EXPOSED_PROBE height=%d length=%.3f impact=%d\n", height,
+							  ( exposed.endpos - sweep.base ).Length( ), int( exposed.fraction < 1.0f ) );
 		}
 		// Place a guard eight units into an extrapolated 32-unit swipe.
 		const idVec3 start = floor.endpos + up * 72.0f;
