@@ -813,6 +813,7 @@ def main() -> None:
     parser.add_argument("--flight-audio-reload", action="store_true", help="verify a player saber loop across an airborne save")
     parser.add_argument("--galak-shield", action="store_true", help="exercise the Galak Mech shield in Pit")
     parser.add_argument("--throw-tracking", action="store_true", help="throw away from a nearby tracked enemy and repeat without a target")
+    parser.add_argument("--return-deflection", action="store_true", help="intercept a returning player hilt with Luke on upper Pit")
     parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
     parser.add_argument("--travel-rank", action="store_true", help="carry rank-one saber throw through a native level exit")
     parser.add_argument("--flight-bolt", action="store_true", help="cross the player's airborne blade with an E-11 bolt")
@@ -861,7 +862,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.corpse_cut or args.consecutive_cuts or args.limb_restore or args.limb_view or args.repeat_cut or args.medium_flip):
+    if not (args.return_deflection or args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.corpse_cut or args.consecutive_cuts or args.limb_restore or args.limb_view or args.repeat_cut or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -1357,6 +1358,30 @@ void measureMechBoots() {
                          "damage deflector 4 damage_saber_brush", "wait 2", "testMission call reportGalak",
                          "wait 4", f"echo {marker}_END"]
         commands.append("echo SABER_SMOKE_DONE")
+    if args.return_deflection:
+        label = "pit-return-deflection"
+        boss_script = """
+void prepareReturnThrow() {
+    $player1.setOrigin('800 -1220 -31.75');
+    $player1.setViewAngles('0 90 0');
+    $player1.setKey("force_energy", "100");
+    $player1.setKey("saber_throw", "1");
+}
+void interceptReturn() {
+    entity defender = $deflector;
+    defender.setOrigin($player1.getOrigin() + '0 216 24');
+    defender.setAngles('0 90 0');
+    sys.println("RETURN_INTERCEPT " + sys.getTime() + " at " + defender.getOrigin());
+}
+"""
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "set d_saberBattleLog 1", "wait 90",
+                    "remove tavion", "give all", "testWeaponScope weapon_saber", "pm_thirdPerson 1", "wait 90",
+                    "testMission call prepareReturnThrow",
+                    'spawn luke name deflector origin "900 -1220 -31.75" ignoreEnemies 1',
+                    'script "$deflector.becomePassive(1);"', "wait 20", "openq4_testInput 1400 zoom",
+                    "wait 38", "testMission call interceptReturn", "wait 15", "remove deflector",
+                    "openq4_testInput 0", "wait 120", "openq4_testInput 320 attack", "wait 160",
+                    "echo SABER_SMOKE_DONE"]
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -1910,6 +1935,21 @@ void prepareTravel() {
             assert f"THROW_OPTICS goggles={goggles} binoculars={binoculars} flight=0 active=1" in section
             assert ("clip=BOTH_LUNGE2_B__T_" in section) == (mode == "clear"), mode
         print("Verified both optics block launch, lit flight blocks both optics, and goggles work again after catch.")
+        return
+    if args.return_deflection:
+        case = text.split("JKX_PLAYER_SABER_THROW rank=1", 1)[1].split("SABER_SMOKE_DONE", 1)[0]
+        events = [line.strip() for line in case.splitlines() if line.startswith(
+            ("JKX_PLAYER_SABER_RETURN", "RETURN_INTERCEPT ", "PLAYER_HILT_IMPACT ",
+             "PLAYER_HILT_DEFLECT ", "JKX_PLAYER_SABER_CATCH", "JKX_PLAYER_SABER_THROW")
+        )]
+        assert len(events) == 5, f"Expected return, placement, direct impact, drop and catch. Observed {events}"
+        release, placed, impact, drop, catch = events
+        assert release == "JKX_PLAYER_SABER_RETURN" and placed.startswith("RETURN_INTERCEPT "), events
+        match = re.fullmatch(r"PLAYER_HILT_IMPACT t=(\d+) target=deflector returning=1", impact)
+        assert match, events
+        assert drop == f"PLAYER_HILT_DEFLECT t={match[1]} actor=deflector rank=1 lit=0", events
+        assert catch == "JKX_PLAYER_SABER_CATCH", events
+        print(impact, "followed by same-tick drop and player catch")
         return
     if args.throw_ranks:
         cut = text.split("ZERO_OFFENSE_CUT ", 1)[1].split("ZERO_OFFENSE_END", 1)[0]

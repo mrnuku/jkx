@@ -1077,6 +1077,8 @@ void jkxWeaponSaber::UpdateThrow( ) {
 			idMat3 axis;
 			PresentFlyingHilt( *hilt, position, jkx::LooseHiltAngles( spawnArgs ), base, axis );
 			if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+				gameLocal.Printf( "PLAYER_HILT_IMPACT t=%d target=%s returning=%d\n", gameLocal.time, hit->GetName( ),
+								  int( returning ) );
 				gameLocal.Printf( "PLAYER_HILT_DEFLECT t=%d actor=%s rank=%d lit=%d\n", gameLocal.time, hit->GetName( ),
 								  rank, int( owner->spawnArgs.GetBool( "saber_active" ) ) );
 			}
