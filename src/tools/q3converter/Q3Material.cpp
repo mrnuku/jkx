@@ -1101,13 +1101,20 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			return false;
 		}
 		if ( stage.sourceAlphaSpecular ) {
-			if ( kept != 0 || !opaqueLightmap || stage.blend != MATERIAL_FILTER ||
-				 stage.alphaTest != MATERIAL_ALPHA_NONE || stage.surfaceSprites || plan.sourcePortal ||
-				 plan.sourceSprite ) {
+			const bool modelHighlight =
+				kept == 1 && record->stageCount == 2 && plan.stages[ 0 ].diffuse &&
+				plan.stages[ 0 ].sourceLightingDiffuse && stage.blend == MATERIAL_ALPHA_ADD && !stage.environment &&
+				!stage.video && !stage.animated && !stage.surfaceSprites && !stage.glow && !stage.depthWrite &&
+				stage.alphaTest == MATERIAL_ALPHA_NONE && !plan.sourceSprite && !plan.sourcePortal;
+			if ( modelHighlight ) {
+				// Q4 evaluates the authored highlight texture against its native lights.
+				plan.nativeSpecular = false;
+			} else if ( kept != 0 || !opaqueLightmap || stage.blend != MATERIAL_FILTER ||
+						stage.alphaTest != MATERIAL_ALPHA_NONE || stage.surfaceSprites || plan.sourcePortal ||
+						plan.sourceSprite ) {
 				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 			}
-			// This filter multiplies framebuffer RGB without source alpha.
-			// Native diffuse already replaces the lightmap and its framebuffer alpha.
+			// Native light interactions replace the Raven vertex lighting calculation.
 			++plan.approximations;
 		}
 		if ( stage.surfaceSprites ) {
@@ -1741,7 +1748,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		out.Text( "{\nblend gl_one, gl_zero\nmirrorRenderMap 512 512\nrgb 1\n}\n" );
 	}
-	if ( UsesDetentionPanelMask( source, plan.sourceShader ) && !plan.nativeSpecular ) {
+	const bool texturedSpecular =
+		plan.stages.Num( ) == 2 && plan.stages[ 1 ].sourceAlphaSpecular && plan.stages[ 1 ].blend == MATERIAL_ALPHA_ADD;
+	if ( texturedSpecular || ( UsesDetentionPanelMask( source, plan.sourceShader ) && !plan.nativeSpecular ) ) {
 		out.Text( "bumpmap _flat\n" );
 	}
 	if ( plan.nativeSpecular ) {
@@ -1831,6 +1840,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			out.Text( "blend " );
 			if ( stage.diffuse ) {
 				out.Text( "diffusemap\n" );
+			} else if ( texturedSpecular && stage.sourceAlphaSpecular ) {
+				out.Text( "specularmap\n" );
 			} else if ( stage.blend == MATERIAL_ADD ) {
 				out.Text( "add\n" );
 			} else if ( stage.blend == MATERIAL_ALPHA_ADD ) {
@@ -1886,7 +1897,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				out.Scalar( stage.color[ 3 ] );
 				out.Text( "\n" );
 			}
-			if ( stage.sourceAlphaSpecular ) {
+			if ( stage.sourceAlphaSpecular && !texturedSpecular ) {
 				out.Text( "// Raven lightingSpecular changed only the replaced framebuffer alpha.\n" );
 			}
 			if ( stage.ignoreAlphaTest ) {
