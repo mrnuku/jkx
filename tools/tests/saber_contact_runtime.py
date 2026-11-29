@@ -735,6 +735,7 @@ def main() -> None:
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
+    parser.add_argument("--roll-input", action="store_true", help="check held attack and throw during a grounded player roll")
     parser.add_argument("--holstered-hilt", action="store_true", help="check timed return, manual reselect and touch with the Bryar equipped")
     parser.add_argument("--wet-input", action="store_true", help="press primary and throw with the held Pit hilt submerged, then drain it")
     args = parser.parse_args()
@@ -761,7 +762,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
+    if not (args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -819,6 +820,20 @@ def main() -> None:
         commands += ["waitMsec 400", f'screenshot "screenshots/saber-smoke-npc-{index}.png"']
     commands += ["wait 240", "testMission call smokeNPCResult", "waitMsec 100", "echo SABER_SMOKE_DONE"]
     label = "saber-smoke"
+    if args.roll_input:
+        label = "pit-player-roll-input"
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
+                    "testMission call throwSetup", "wait 2", "remove tavion", "remove throw_target", "pm_thirdPerson 1",
+                    "d_saberBattleLog 1", "wait 90", "saveGame pit_roll_ready", "wait 2"]
+        for button in ("attack", "zoom"):
+            commands += ["loadGame pit_roll_ready", "wait 10", f"echo ROLL_{button}", "openq4_testInput 192 forward 127 run",
+                         "wait 10", "openq4_testInput 96 forward 127 run crouch", "wait 4",
+                         "listSpawnArgs player1", "testMission player1", f"openq4_testInput 128 {button}", "wait 80",
+                         "testMission player1", "echo END_ROLL", "openq4_testInput 160 attack", "wait 55", "echo END_RECOVERY"]
+        commands += ["loadGame pit_roll_ready", "wait 10", "echo FALL_INPUTS", "testHitMaterials player1 saberParryFall",
+                     "wait 8", "openq4_testInput 128 attack", "wait 12", "openq4_testInput 128 zoom",
+                     "wait 180", "echo END_FALL_INPUTS", "openq4_testInput 160 attack", "wait 55", "echo END_RECOVERY"]
+        commands.append("echo SABER_SMOKE_DONE")
     if args.holstered_hilt:
         label = "pit-holstered-hilt"
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 60", "remove tavion", "give all",
@@ -1089,6 +1104,30 @@ void prepareTravel() {
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.roll_input:
+        for button in ("attack", "zoom"):
+            trial = text.split(f"ROLL_{button} ", 1)[1].split("END_ROLL ", 1)[0]
+            pose = re.search(r"^SABER_POSE t=(\d+) actor=player1 .*?torso=BOTH_ROLL_F .*?end=(\d+) legs=BOTH_ROLL_F", trial, re.M)
+            assert pose and not re.search(r"^SABER_BIND actor=player1 .*?clip=BOTH_[SA][123]_", trial, re.M), trial[-1000:]
+            start, end = map(int, pose.groups())
+            if button == "zoom":
+                launch = re.search(r"^SABER_THROW_AIM t=(\d+)", trial, re.M)
+                assert launch and start < int(launch[1]) < end
+                assert trial.count("JKX_PLAYER_SABER_THROW rank=3") == 1
+                print(f"Rolled at {start} ms, threw at {launch[1]} ms, roll deadline {end} ms")
+            else:
+                recovery = text.split("ROLL_attack ", 1)[1].split("END_ROLL ", 1)[1].split("END_RECOVERY", 1)[0]
+                strike = re.search(r"^SABER_BIND actor=player1 .*?clip=BOTH_A2_.*?start=(\d+)", recovery, re.M)
+                assert strike and int(strike[1]) >= end
+                print(f"Primary attack during the roll produced no cut; fresh input struck at {strike[1]} ms")
+        fall, recovery = text.split("FALL_INPUTS ", 1)[1].split("END_FALL_INPUTS ", 1)
+        assert "TEST_SABER_PARRY_FALL started=1" in fall
+        assert re.search(r"torso=BOTH_KNOCKDOWN1 .*legs=BOTH_KNOCKDOWN1 ", fall)
+        assert re.search(r"torso=BOTH_GETUP1 .*legs=BOTH_GETUP1 ", fall)
+        assert "JKX_PLAYER_SABER_THROW" not in fall and not re.search(r"^SABER_BIND actor=player1 .*?clip=BOTH_[SA][123]_", fall, re.M)
+        assert re.search(r"^SABER_BIND actor=player1 .*?clip=BOTH_A2_", recovery, re.M)
+        print("Knockdown suppressed both inputs; primary attack resumed after get-up")
+        return
     if args.style_reload:
         equipment = re.findall(r"^HILT_EQUIPMENT weapon=weapon_(\w+) ", text, re.M)
         assert equipment == ["saber", "saber", "bryar", "bryar"], equipment
