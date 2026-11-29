@@ -5,6 +5,12 @@
 
 // Outcast SP wp_blaster_rifle.cpp and g_combat.cpp, applied to converted E-11 bolts.
 namespace jk2 {
+// Outcast includes CONTENTS_LIGHTSABER in the rocket and repeater concussion shot masks.
+inline bool ExplodesOnSaberGuard( const idDict &args ) {
+	const char *splash = args.GetString( "def_splash_damage" );
+	return !idStr::Icmp( splash, "rocket_damage" ) || !idStr::Icmp( splash, "repeater_alt_damage" );
+}
+
 // Resolve direct-fire ammunition from its damage declaration, including inherited projectile defs.
 inline weapon_t SaberMissileWeapon( const idDict &args ) {
 	const char *damage = args.GetString( "def_damage" );
