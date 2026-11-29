@@ -251,10 +251,10 @@ void smokeNPCResult() {
 '''
 
 
-def deflection_cases():
+def deflection_cases(actors=("tavion", "desann", "luke")):
     cases = []
     script = ""
-    for actor in ("tavion", "desann", "luke"):
+    for actor in actors:
         script += f"""
 void deflect_{actor}() {{
     $player1.setOrigin('800 -1220 -31.75');
@@ -722,6 +722,7 @@ def main() -> None:
     parser.add_argument("--style-reload", action="store_true", help="restore the selected saber style with the saber or Bryar equipped")
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
     parser.add_argument("--flight-audio-reload", action="store_true", help="verify a player saber loop across an airborne save")
+    parser.add_argument("--galak-shield", action="store_true", help="exercise the Galak Mech shield in Pit")
     parser.add_argument("--throw-tracking", action="store_true", help="throw away from a nearby tracked enemy and repeat without a target")
     parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
     parser.add_argument("--travel-rank", action="store_true", help="carry rank-one saber throw through a native level exit")
@@ -762,7 +763,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
+    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -1067,6 +1068,37 @@ def main() -> None:
                      "wait 5", "saberStyle 3", "wait 26", "openq4_testInput 640 left 4 attack", "wait 130",
                      "echo END_PENDING_STYLE"]
         commands.append("echo SABER_SMOKE_DONE")
+    if args.galak_shield:
+        label = "pit-galak-shield"
+        _, boss_script = deflection_cases(("galak_mech",))
+        boss_script += 'void reportGalak() { sys.println("GALAK_HEALTH " + $deflector.getHealth()); }\n'
+        boss_script += """
+void measureMechBoots() {
+    float index;
+    for (index = 0; index < 2; index++) {
+        float joint = $deflector.getJointHandle("ltarsal");
+        if (index) { joint = $deflector.getJointHandle("rtarsal"); }
+        vector foot = $deflector.getJointPos(joint);
+        sys.trace(foot + '0 0 48', foot - '0 0 64', '0 0 0', '0 0 0', 1, $deflector);
+        vector floorPoint = sys.getTraceEndPos();
+        sys.println("GALAK_TARSAL_GAP " + (foot_z - floorPoint_z));
+    }
+}
+"""
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "set d_saberBattleLog 1", "wait 80",
+                    "testMission call deflect_galak_mech", "wait 20", "testMission call measureMechBoots",
+                    "testMission call reportGalak", "wait 4", "saveGame galak_shield_fixture", "wait 4",
+                    "setviewpos 720 -1260 32 8 57 0", "wait 8",
+                    'screenshot "screenshots/galak-mech-stance.png"', "wait 2"]
+        for exposed in (False, True):
+            commands += ["loadGame galak_shield_fixture", "wait 2", f"echo GALAK_THROW_{int(exposed)}"]
+            if exposed:
+                commands += ["damage deflector 500", "wait 2", "testMission call reportGalak", "wait 4",
+                             "damage deflector 5 damage_saber_brush", "wait 2", "testMission call reportGalak"]
+            commands += ["openq4_testInput 1400 zoom aim deflector joint thoracic", "wait 105",
+                         "openq4_testInput 0", "testMission call reportGalak", "wait 2", "echo GALAK_END"]
+        commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -1104,6 +1136,21 @@ void prepareTravel() {
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.galak_shield:
+        gaps = [float(v) for v in re.findall(r"^GALAK_TARSAL_GAP (-?[\d.]+)", text, re.M)]
+        print(f"Settled Galak tarsal joints above floor: {gaps}")
+        assert len(gaps) == 2 and all(3 < gap < 7 for gap in gaps)
+        for exposed in (False, True):
+            case = text.split(f"GALAK_THROW_{int(exposed)} ", 1)[1].split("GALAK_END ", 1)[0]
+            health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
+            drop = "actor=deflector rank=1 lit=0" in case
+            print(f"Galak exposed={exposed}: health={health}, hilt deflected={drop}")
+            assert health and drop != exposed
+            if exposed:
+                assert health[:2] == [1000, 998] and health[-1] < 998
+            else:
+                assert health == [1000]
+        return
     if args.roll_input:
         for button in ("attack", "zoom"):
             trial = text.split(f"ROLL_{button} ", 1)[1].split("END_ROLL ", 1)[0]

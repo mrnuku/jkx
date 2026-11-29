@@ -1,0 +1,25 @@
+model galak_mech_model {
+	mesh models/jk2/galak_mech.md5mesh
+	offset ( 0 0 24 )
+	channel torso ( *lower_lumbar *Motion -*face )
+	channel legs ( *origin -*lower_lumbar -*Motion -*face )
+	channel head ( *face )
+	anim idle models/jk2/galak_mech_idle.md5anim
+	anim walk models/jk2/galak_mech_walk.md5anim
+	anim run models/jk2/galak_mech_run.md5anim
+	anim pain models/jk2/galak_mech_pain.md5anim
+	anim death models/jk2/galak_mech_death.md5anim
+}
+
+entityDef galak_mech {
+	"spawnclass" "jkxGalakMech"
+	"model" "galak_mech_model"
+	"npc_class" "galak_mech"
+	"health" "1000"
+	"team" "1"
+	"mins" "-20 -20 0"
+	"maxs" "20 20 88"
+	"turn_rate" "50"
+	"npc_rank" "crewman"
+	"snd_saber_block" "saber_block"
+}

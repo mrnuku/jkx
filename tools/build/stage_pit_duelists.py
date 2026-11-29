@@ -41,6 +41,8 @@ def publish(root, actor):
     models = Path("models/jk2")
     binding = models / (actor + ".q3anims")
     files = {definition, binding, Path("def", f"jk2_sight_{actor}.def"), models / (actor + ".md5mesh")}
+    if actor == "galak_mech":
+        files.remove(definition)  # The actor definition ships in jkx.pk4.
     files.update(wrist_assets(source, actor))
     files.update(models / f"{actor}_{clip}.md5anim" for clip in ("idle", "walk", "run", "pain", "death"))
     library = Path((source / binding).read_text().strip().strip('"'))
