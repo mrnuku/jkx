@@ -50,6 +50,7 @@ MISSILE_CASES = {
     (2, "bowcaster_projectile"): False, (2, "repeater_primary_projectile"): False,
     (0, "demp2_projectile"): True, (0, "flechette_pellet"): True,
     (1, "bowcaster_projectile"): True, (1, "repeater_primary_projectile"): True,
+    (2, "bryar_player_projectile"): True, (2, "bryar_player_projectile_alt"): True,
 }
 
 
@@ -172,6 +173,10 @@ def main():
                              f"echo EXPLOSIVE_{missile}", "listSpawnArgs player1", "testMission player1",
                              "testMission call fireSelectedBolt", "wait 40", "listSpawnArgs player1",
                              "testMission player1", "echo EXPLOSIVE_END"])
+        for offset in (21, 32):
+            commands.extend(["loadGame explosive_guard_fixture", "wait 10", "set g_debugWeapon 1",
+                             f"echo PULSE_{offset}", "listSpawnArgs player1", f"set test_lateral {offset}",
+                             "testMission call lateralPulse", "wait 100", "listSpawnArgs player1", "echo PULSE_END"])
     elif args.player_only:
         commands = commands[:player_end]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
@@ -199,6 +204,11 @@ void aimBolt(string projectile, vector offset, vector angles) {
     emitter.activate($player1);
 }
 void launchBoltAt(string projectile, vector offset) { aimBolt(projectile, offset, '0 270 0'); }
+void lateralPulse() {
+    vector offset = '0 64 42';
+    offset_x = sys.strToFloat(sys.getcvar("test_lateral"));
+    launchBoltAt("demp2_alt_projectile", offset);
+}
 void crossingBolt() { aimBolt("e11_bolt_projectile", '-80 32 24', '0 0 0'); }
 entity volleyEmitter;
 void startJediVolley() {
@@ -300,6 +310,15 @@ void rankOneDefense() {
             assert len(health) == 2 and int(health[1]) < int(health[0]), (missile, health)
             assert "JKX_SABER_DEFLECT" not in section
             print(f"{missile}: one guard contact, splash reduced health {health[0]} to {health[1]}")
+        for offset in (21, 32):
+            section = text.split(f"\nPULSE_{offset} ", 1)[1].split("\nPULSE_END", 1)[0]
+            counts = re.findall(r'^"saberBlocksCnt"\s+(?:\^7)?"(\d+)"$', section, re.M)
+            assert len(counts) == 2 and counts[0] == counts[1], (offset, counts)
+            impacts = re.findall(r"^JK2_BOLT_IMPACT .* collision=1 position=([-.\d]+) ([-.\d]+)", section, re.M)
+            assert len(impacts) == 1, (offset, impacts)
+            x, y = map(float, impacts[0])
+            print(f"DEMP2 alternate at lateral offset {offset}: impact ({x}, {y}), blocks {counts}")
+            assert abs(x - (800 + offset)) < 2 and ((-1220 < y < -1156) if offset == 21 else y < -1220)
     else:
         verify(text, args.player_only)
 
@@ -374,7 +393,7 @@ def verify_missiles(replay):
         assert len(roll) == 1 and int(roll[0][0]) == eligible, (skill, bolt, roll)
         assert eligible or roll[0][1] == "0", (skill, bolt, roll)
         assert "testMission: name=player1 health=100 " in section, (skill, bolt)
-    print("Verified eight difficulty and projectile combinations against held guard.")
+    print(f"Verified {len(MISSILE_CASES)} difficulty and projectile combinations against held guard.")
 
 
 
