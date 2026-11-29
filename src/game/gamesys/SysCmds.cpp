@@ -36,6 +36,7 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 #include "../jkx/weapon/HitLocation.h"
 #include "../jkx/weapon/SaberModelTrace.h"
 #include "../jkx/weapon/SaberMoveController.h"
+#include "../jkx/ai/Jedi.h"
 #include "../jkx/weapon/WeaponSaber.h"
 #include "../jkx/ai/PortableSentry.h"
 
@@ -4205,6 +4206,15 @@ static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 				jkxSeveredLimb::Capture( actor, pose );
 				jkxSeveredLimb::Detach( actor, pose, static_cast<jkx::hitLoc_t>( location ), actor.GetEyePosition( ) );
 			}
+		}
+		return;
+	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 2 ), "saberDisarm" ) ) {
+		if ( entity && entity->IsType( jkxJedi::Type ) ) {
+			jkxJedi	  &jedi	   = *static_cast<jkxJedi *>( entity );
+			const bool dropped = jedi.LoseHeldSaber( idVec3( 0, 0, 350 ), "fixture" );
+			gameLocal.Printf( "TEST_SABER_DISARM actor=%s dropped=%d angles=%s\n", jedi.GetName( ), int( dropped ),
+							  jedi.spawnArgs.GetString( "throw_angles" ) );
 		}
 		return;
 	}

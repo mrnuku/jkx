@@ -2712,6 +2712,7 @@ def main():
     parser.add_argument("--hold-throw", nargs="?", const=3, type=int, choices=(1, 2, 3),
                         help="toggle fire permission during Desann's ranged saber throw at the given rank")
     parser.add_argument("--sustain-throw", action="store_true", help="let Desann hold the rank-two throw until its retail timeout")
+    parser.add_argument("--after-catch-disarm", action="store_true", help="check Desann's retained hilt orientation after turning and reloading")
     parser.add_argument("--impact-tick", action="store_true", help="intercept the outbound hilt on a blade damage tick")
     parser.add_argument("--flight-strafe", action="store_true", help="enable movement and a right strafe timer after launch")
     parser.add_argument("--attack-voice", action="store_true", help="check a wounded Reborn's numbered attack voice in a duel")
@@ -2723,6 +2724,8 @@ def main():
         parser.error("Flight contact fixtures require the ordinary --hold-throw 2 fixture")
     if args.reload_flight_audio and not args.sustain_throw:
         parser.error("--reload-flight-audio requires --sustain-throw and --hold-throw 2")
+    if args.after_catch_disarm and (not args.sustain_throw or args.reload_flight_audio):
+        parser.error("--after-catch-disarm requires the sustained throw with the battle clock")
     if args.sustain_throw and args.hold_throw != 2:
         parser.error("--sustain-throw requires --hold-throw 2")
     if args.flight_strafe and (args.hold_throw != 2 or args.sustain_throw):
@@ -3435,9 +3438,22 @@ def main():
     if args.battle and not (args.reload_flight_audio or args.reload_throw or reload_hilt or args.throw_owner_death):
         reference.append('exec "duel_clock.cfg"')
         native.append('exec "configs/duel_clock.cfg"')
+    if args.after_catch_disarm:
+        native.extend(["testMission call turnAfterCatch", "wait 2", "saveGame desann_caught_hilt",
+                       "echo DISARM_ORIGINAL", "testHitMaterials desann saberDisarm", "wait 2",
+                       "loadGame desann_caught_hilt", "echo DISARM_RESTORED",
+                       "testHitMaterials desann saberDisarm", "wait 2"])
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.after_catch_disarm:
+        functions.append("""
+void turnAfterCatch() {
+    vector facing = $desann.getAngles();
+    $desann.setAngles(facing + '0 90 0');
+    sys.println("CAUGHT_HILT angles=" + $desann.getKey("saberLastFlightAngles") + " facing=" + facing + " turned=" + $desann.getAngles());
+}
+""")
     if args.reload_player_pain:
         functions.append("""
 void savePlayerPain() {
@@ -3872,7 +3888,7 @@ void presentAlternateTarget() {
 }
 """)
         functions[-1] = functions[-1].replace("ALTERNATE_ACTOR", "jan" if args.throw_alternate == "gunner" else "luke")
-    if reload_hilt or args.reload_throw or args.reload_flight_audio or args.throw_owner_death:
+    if reload_hilt or args.reload_throw or args.reload_flight_audio or args.throw_owner_death or args.after_catch_disarm:
         # Save restoration recompiles script sources by filename. Give setup commands
         # a real map script so the snapshot can recreate its original program.
         for index, command in enumerate(native):
@@ -4029,6 +4045,21 @@ void presentAlternateTarget() {
                       "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0), visible=True)
     if re.search(r"(?m)^(?:FATAL|ERROR):", log):
         raise RuntimeError(f"Engine error in {engine_log}")
+    if args.after_catch_disarm:
+        trace = engine_log.read_text(errors="replace")
+        before, replay = trace.split("DISARM_RESTORED ", 1)
+        launch = re.search(r"^DUEL_FORCE_START t=\d+ actor=desann power=force_saber_throw_level ", before, re.M)
+        assert launch
+        flight, caught = re.split(r"(?m)^DUEL_SABER_CATCH t=\d+ actor=desann$", before[launch.end():], maxsplit=1)
+        angles = re.findall(r"^SABER_FLIGHT_AXIS .*? angles=(.+?) socket=", flight, re.M)[-1]
+        sample = re.search(r"^CAUGHT_HILT angles=(.+?) facing=(.+?) turned=(.+)$", caught, re.M)
+        assert sample and sample[1] == angles
+        def yaw(value):
+            return float(value.strip("' ").split()[1])
+        assert abs((yaw(sample[3]) - yaw(sample[2])) % 360 - 90) < 0.1, sample[0]
+        for segment in (caught.split("DISARM_ORIGINAL ", 1)[1], replay):
+            assert re.findall(r"^TEST_SABER_DISARM actor=desann dropped=1 angles=(.+)$", segment, re.M) == [angles]
+        print(f"Desann retained the caught orientation {angles} on both held disarms after turning 90 degrees.")
     for key, value in combat_settings.items():
         receipt = re.search(rf'^"{key}" is:"([^"]*)"', log, re.M)
         if not receipt or receipt[1] != str(value):
@@ -4395,6 +4426,9 @@ void presentAlternateTarget() {
             last_guard[actor] = now
     if args.spectator or args.openjo_trace_module:
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.after_catch_disarm:
+            # The ordinary fight has one timeline. The paired disarm assertions above cover the replay.
+            native_trace = native_trace.split("DISARM_RESTORED ", 1)[0]
         if args.battle:
             check_npc_lock_finishers(native_trace)
         if args.wall_chase:
