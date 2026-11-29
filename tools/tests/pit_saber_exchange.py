@@ -629,6 +629,17 @@ def check_natural_lock_restore(trace, disarm=False):
             pattern = rf"^{event}\b.*$"
             original = re.findall(pattern, live, re.M)
             assert original and original == re.findall(pattern, restored, re.M), event
+        # Per-event comparisons alone can miss a catch, bind or hit moving across another event.
+        timeline = re.compile(r"^(?:SABER_(?:LOCK_TICK|LOCK_INPUT|LOCK_STRENGTH|LOCK_FINISH|RELEASE|UNLOCK|"
+                              r"BIND|HILT_SOUND)|JKX_DUELIST_HIT|JKX_PLAYER_SABER_(?:CLEAR|CATCH))\b.*$", re.M)
+        expected = timeline.findall(live)
+        actual = timeline.findall(restored)
+        if expected != actual:
+            index = next((i for i, pair in enumerate(zip(expected, actual)) if pair[0] != pair[1]),
+                         min(len(expected), len(actual)))
+            raise AssertionError(f"Lock reload event {index}: live {expected[index:index+2]}, "
+                                 f"restored {actual[index:index+2]}")
+        print(f"Matched {len(actual)} ordered lock, damage and weapon events")
     for (frame, blade), (_, replayed) in zip(before, after):
         assert blade == replayed, (frame, blade, replayed)
     print(f"Compared {len(before)} complete fighter poses across lock reload")
