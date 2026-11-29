@@ -510,6 +510,7 @@ struct heldBlade_t {
 };
 
 struct victimContact_t {
+	const char			 *attackCounter;
 	float				  damage;
 	idEntityPtr<idEntity> entity;
 	idVec3				  point;
@@ -579,6 +580,7 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 			return;
 		}
 		victimContact_t &contact = *pass.victims.Alloc( );
+		contact.attackCounter	 = weight.attackCounter;
 		contact.total			 = 0.0f;
 		contact.location		 = 0.0f;
 		contact.entity			 = &victim;
@@ -591,6 +593,7 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 	contact.total += amount;
 	contact.fraction		   = fraction;
 	if ( weight.healthFraction > contact.location ) {
+		contact.attackCounter = weight.attackCounter;
 		contact.location = weight.healthFraction;
 		contact.modifier = 0.25f * weight.damageQuarters;
 	}
@@ -1012,7 +1015,10 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		if ( nominal <= 0.0f ) {
 			continue;
 		}
-		const int	before = victim->health;
+		if ( owner->IsType( idPlayer::Type ) ) {
+			owner->spawnArgs.SetInt( sample.attackCounter, owner->spawnArgs.GetInt( sample.attackCounter ) + 1 );
+		}
+		const int before = victim->health;
 		if ( owner->IsType( jkxJedi::Type ) ) {
 			jkxJedi *duelist = static_cast<jkxJedi *>( owner );
 			duelist->RecordSaberEvent( duelist->GetEnemy( ) == victim ? jk2::SEF_HITENEMY : jk2::SEF_HITOBJECT );

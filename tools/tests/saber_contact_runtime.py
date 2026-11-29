@@ -28,6 +28,9 @@ void smokePlayerResult() {
     sys.println( "SABER_SMOKE_TARGET_HEALTH " + $smoke_target.getHealth() );
     $smoke_target.remove();
 }
+void reportSaberHitStats() {
+    sys.println("SABER_STATS " + $player1.getIntKey("legAttacksCnt") + " " + $player1.getIntKey("torsoAttacksCnt") + " " + $player1.getIntKey("armAttacksCnt") + " " + $player1.getIntKey("otherAttacksCnt"));
+}
 void alliedContactSetup() {
     $tavion.remove();
     $player1.setOrigin('800 -1220 -31.75');
@@ -985,8 +988,8 @@ def main() -> None:
         label = "pit-player-allied-contact"
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
                     "saberStyle 2", "d_saberBattleLog 1", "testMission call alliedContactSetup", "wait 24",
-                    "echo ALLIED_STRIKE", "openq4_testInput 1200 attack aim ally_target joint thoracic", "wait 95",
-                    "testMission ally_target", "wait 2", "echo SABER_SMOKE_DONE"]
+                    "echo ALLIED_STRIKE", "testMission call reportSaberHitStats", "wait 1", "openq4_testInput 1200 attack aim ally_target joint thoracic", "wait 95",
+                    "testMission ally_target", "testMission call reportSaberHitStats", "wait 2", "echo SABER_SMOKE_DONE"]
     if args.flight_bolt:
         label = "pit-player-flight-bolt"
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
@@ -1240,6 +1243,12 @@ void prepareTravel() {
         trial = text.split("ALLIED_STRIKE ", 1)[1]
         hits = re.findall(r"^JKX_DUELIST_HIT player1 ally_target (\d+) t=(\d+) damage=(\d+) power=([1-9]\d*)", trial, re.M)
         assert hits, "No damaging player swing against allied Luke"
+        reports = re.findall(r"^SABER_STATS (\d+) (\d+) (\d+) (\d+)", trial, re.M)
+        assert len(reports) == 2, reports
+        counted = [int(end) - int(begin) for begin, end in zip(*reports)]
+        contacts = re.findall(r"^JKX_DUELIST_HIT player1 ally_target ", trial, re.M)
+        assert min(counted) >= 0 and sum(counted) == len(contacts), (counted, len(contacts))
+        print(f"Player saber hit counts (legs, torso, arms, other): {counted}")
         print("Player strikes on allied Luke (remaining health, tick, damage, power):", hits)
         return
     if args.look_corpse:
