@@ -44,6 +44,9 @@ void raiseContactTarget() {
 void prepareCutTarget() {
     $ally_target.setHealth(1);
 }
+void qualifyArmContact() {
+    $ally_target.setKey("dismemberProbArms", "100");
+}
 void equipCutTargetKey() {
     $ally_target.setKey("def_security_key", "post_goodie_key");
     $ally_target.setKey("dismemberProbArms", "100");
@@ -1026,7 +1029,7 @@ def main() -> None:
     if args.ordinary_cut:
         label = "pit-player-limb-cuts"
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
-                    "saberStyle 2", "notarget", "d_saberBattleLog 1", "testMission call rebornCutSetup", "wait 24",
+                    "saberStyle 2", "notarget", "g_dismemberment 3", "d_saberBattleLog 1", "testMission call rebornCutSetup", "wait 24",
                     "testMission call prepareCutTarget", "wait 2", "saveGame saber_cut_stance", "wait 2"]
         for joint in ("thoracic", "rhand", "lradius", "cranium", "pelvis", "rhumerus"):
             for move in ("", "left 50"):
@@ -1036,6 +1039,11 @@ def main() -> None:
             commands += ["loadGame saber_cut_stance", f"echo KEY_TRIAL_{joint}", "testMission call equipCutTargetKey",
                          "wait 2", f"openq4_testInput 1300 attack aim ally_target joint {joint}",
                          "wait 105", "echo KEY_TRIAL_END"]
+        for visible in (1, 0):
+            commands += ["loadGame saber_cut_stance", "testMission call qualifyArmContact", f"g_dismemberment {3 * visible}", f"echo CUT_VISIBLE_{visible}",
+                         "wait 2", "openq4_testInput 1300 attack aim ally_target joint rhumerus",
+                         "wait 105", "echo END_VISIBLE"]
+        commands.append("g_dismemberment 3")
         commands.append("echo SABER_SMOKE_DONE")
     if args.allied_contact:
         label = "pit-player-allied-contact"
@@ -1495,6 +1503,16 @@ void prepareTravel() {
             protected += trial.count("SABER_KEY_PROTECT actor=ally_target part=_l_arm")
         assert protected, "No eligible left-arm cut reached the key-carrier protection rule"
         print(f"Key carriers retained the left arm on {protected} eligible cut attempts")
+        controls = dict(re.findall(r"^CUT_VISIBLE_([01])[^\n]*\n(.*?)^END_VISIBLE\b", text, re.M | re.S))
+        first_hit = r"^SABER_BODY_DAMAGE t=\d+ victim=ally_target (incoming=\d+ location=\d+ quarters=\d+ health=1->-?\d+)$"
+        hits = [re.search(first_hit, controls[str(mode)], re.M) for mode in (0, 1)]
+        assert all(hits) and hits[0][1] == hits[1][1], "Hiding cuts changed the initial lethal contact"
+        assert "SABER_HAND_DETACH" not in controls["0"]
+        assert "SABER_HAND_DETACH" in controls["1"]
+        cut_contacts = [re.search(r"^SABER_CUT_CONTACT t=(\d+) victim=ally_target loc=(\d+)$", controls[str(mode)], re.M)
+                        for mode in (0, 1)]
+        assert all(cut_contacts) and cut_contacts[0].groups() == cut_contacts[1].groups()
+        print("Visible and hidden first lethal contact:", hits[0][1])
         print("Ordinary cut meshes:", sorted({pair[0] for pair in halves}), "postmortem cuts:", corpse_cuts)
         return
     if args.allied_contact:

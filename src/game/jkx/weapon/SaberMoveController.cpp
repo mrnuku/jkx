@@ -957,6 +957,10 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t 
 			const hitWeight_t		   weight		= HumanoidHitWeight( target, first.surface, surfacePoint, true );
 			const bool cut = jkxSeveredHand::CanSever( target, weight.location, surfacePoint, direction, bladeAxis );
 			if ( d_saberBattleLog.GetBool( ) && sweep.baseDamage > 0.0f ) {
+				if ( cut ) {
+					gameLocal.Printf( "SABER_CUT_CONTACT t=%d victim=%s loc=%d\n", gameLocal.time, victim->GetName( ),
+									  int( weight.location ) );
+				}
 				gameLocal.Printf( "SABER_HIT_LOCATION t=%d victim=%s surface=%s fraction=%.2f quarters=%d crossed=%d "
 								  "normal=(%s) sweep=(%s)\n",
 								  gameLocal.time, victim->GetName( ), first.surface ? first.surface : "",
