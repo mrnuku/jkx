@@ -456,6 +456,16 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
     }
     if visible and "JKX_TEST_SCREEN" in os.environ:
         variables["r_screen"] = str(int(os.environ["JKX_TEST_SCREEN"]))
+    if visible and "JKX_TEST_WINDOW_SIZE" in os.environ:
+        size = re.fullmatch(r"([1-9]\d*)x([1-9]\d*)", os.environ["JKX_TEST_WINDOW_SIZE"])
+        if not size:
+            raise ValueError("JKX_TEST_WINDOW_SIZE requires WIDTHxHEIGHT")
+        dimensions = {"r_mode": "-1", "r_windowWidth": size[1], "r_windowHeight": size[2]}
+        command = command.copy()
+        for index in range(len(command) - 2):
+            if command[index] == "+set" and command[index + 1] in dimensions:
+                command[index + 2] = dimensions[command[index + 1]]
+        variables.update(dimensions)
     arguments = [str(client)]
     for key, value in variables.items():
         arguments.extend(("+set", key, value))
