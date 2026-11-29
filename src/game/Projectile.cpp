@@ -1671,6 +1671,9 @@ void idProjectile::RedirectSaberBolt( idActor &wielder, const idVec3 &origin, co
 	physicsObj.SetAxis( axis );
 	rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
 	spawnArgs.SetInt( "saber_reflections", spawnArgs.GetInt( "saber_reflections" ) + 1 );
+	if ( wielder.IsType( idPlayer::Type ) ) {
+		wielder.spawnArgs.SetInt( "saberBlocksCnt", wielder.spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
+	}
 }
 
 /*
