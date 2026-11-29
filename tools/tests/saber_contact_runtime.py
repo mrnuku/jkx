@@ -806,6 +806,8 @@ def main() -> None:
                       ("distant", 80, 80, 0, False), ("outside_cone", 70, 8, 0, False),
                       ("fallen", 48, 48, 0, False), ("rising_early", 48, 48, 0, False),
                       ("rising_late", 48, 48, 0, True))
+        draw_offsets = {f"off_axis_draw_{n}": n for n in range(1, 5)}
+        flip_cases += tuple((case, 48, 48, 0, True) for case in draw_offsets)
         flip_poses = {"fallen": ("BOTH_KNOCKDOWN1", 8), "rising_early": ("BOTH_GETUP1", 24),
                       "rising_late": ("BOTH_GETUP1", 25)}
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
@@ -814,6 +816,9 @@ def main() -> None:
         for case, x, y, locked, _ in flip_cases:
             commands += ["loadGame medium_flip_start", f"set flipX {x}", f"set flipY {y}", f"set flipLocked {locked}",
                          "testMission call placeFlipTarget", "wait 12", f"echo FLIP_{case}"]
+            if case in draw_offsets:
+                draws = draw_offsets[case]
+                commands.append(f'script "float i; for (i=0; i<{draws}; i++) {{ sys.random(1); }}"')
             if case in flip_poses:
                 pose, delay = flip_poses[case]
                 commands += [f"set flipPose {pose}", "testMission call poseFlipTarget", f"wait {delay}"]
@@ -966,6 +971,7 @@ void prepareTravel() {
         return
     if args.medium_flip:
         flights = {}
+        off_axis_clips = set()
         for case, _, _, _, expected in flip_cases:
             trial = text.split(f"FLIP_{case} ", 1)[1].split("END_FLIP", 1)[0]
             assert "TRACKED_OPPONENT throw_target" in trial, case
@@ -983,9 +989,12 @@ void prepareTravel() {
             starts = re.findall(r"^SABER_BIND actor=player1 .*clip=(\w+) both=1 .*event=jump_attack$", trial, re.M)
             assert len(starts) == int(expected), (case, starts)
             assert all(clip in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1") for clip in starts), starts
+            if case.startswith("off_axis"):
+                off_axis_clips.update(starts)
             flights[case] = [tuple(map(float, row)) for row in re.findall(
                 r"^FLIP_FLIGHT t=([\d.]+) p=\S+ \S+ (\S+) v=(\S+) (\S+) (\S+) slow=(\d+)$", trial, re.M)]
             print(case, starts)
+        assert off_axis_clips == {"BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1"}, off_axis_clips
         flip, jump = flights["off_axis"], flights["locked"]
         assert len(flip) >= 70 and len(jump) >= 70
         def acceleration(samples):
