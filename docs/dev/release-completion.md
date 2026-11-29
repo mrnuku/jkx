@@ -12849,3 +12849,5 @@ The player’s medium saber flip and strong forward leap now follow Outcast’s 
 Held saber swings now use Outcast's different sounds for fast, medium and strong attacks. A strong swing also has a separate windup sound.
 
 Loading a save with the player's saber ignited now keeps its hum playing through the load.
+
+Disarmed Jedi now move their upper bodies with their stride after a pain reaction while their saber is on the floor.

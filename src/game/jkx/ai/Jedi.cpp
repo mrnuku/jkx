@@ -5025,6 +5025,19 @@ void jkxJedi::UpdateBlade( ) {
 							 health > 0 && !SaberInFlight( ) && spawnArgs.GetBool( "saber_active" ) );
 	if ( SaberInFlight( ) ) {
 		UpdateThrownSaber( );
+		// PM_TorsoAnimation uses the legs while a loose saber rests on the floor.
+		// Leave unfinished reactions and separately owned Force or scripted poses alone.
+		const phase_t phase = CombatPhase( );
+		if ( spawnArgs.GetInt( "saberSettledTime", "-1" ) >= 0 && health > 0 && !aifl.scripted && !cinematic &&
+			 !jkx::InBrokenParry( saberMoves.Current( ) ) &&
+			 ( phase == READY || phase == SABER_FLIGHT || phase == RECOVER ) ) {
+			const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+			const idAnimBlend *legs	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+			if ( legs->AnimNum( ) && ( torso->GetEndTime( ) < 0 || torso->IsDone( gameLocal.time ) ) &&
+				 ( torso->AnimNum( ) != legs->AnimNum( ) || torso->GetStartTime( ) != legs->GetStartTime( ) ) ) {
+				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 100 );
+			}
+		}
 		if ( SaberInFlight( ) && !spawnArgs.FindKey( "saberDroppedVelocity" ) &&
 			 !spawnArgs.GetBool( "saberReturningUnlit" ) ) {
 			jkx::UpdateFlightSound( *this, spawnArgs.GetVector( "npc_saber_position" ),
