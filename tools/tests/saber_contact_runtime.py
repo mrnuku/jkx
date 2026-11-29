@@ -618,6 +618,9 @@ def holstered_commands():
                  "wait 1000", "testMission call reportHolsteredHilt", "wait 2", "echo TIMEOUT_END",
                  "openq4_testInput 64 impulse 2", "wait 55", "testMission call reportHolsteredHilt", "wait 2",
                  "echo SWITCH_TO_BLASTER_END", "loadGame player_throw_deflect"]
+    commands += ["loadGame blaster_loose_hilt", "wait 60", "echo FIRE_WITH_LOOSE_HILT", "testMission player1",
+                 "openq4_testInput 64 attack", "wait 30", "testMission player1",
+                 "testMission call reportHolsteredHilt", "wait 2", "echo END_FIRE_WITH_LOOSE_HILT"]
     commands += ["loadGame blaster_loose_hilt", "echo RESELECT_LOOSE_SABER", "openq4_testInput 64 impulse 2",
                  "wait 55", "testMission call reportHolsteredHilt", "wait 2",
                  "openq4_testInput 64 attack", "wait 90", "testMission call reportHolsteredHilt", "wait 2",
@@ -653,14 +656,19 @@ def check_holstered_recovery(text):
         assert interval.count("weapon=weapon_bryar loose=0 active=0") == 1, interval[-1800:]
     print(f"Live and restored hilts recovered once, {int(catches[0]) - settled} ms after settling, with the Bryar equipped")
     assert "weapon=weapon_saber loose=0 active=1" in holstered
+    fired = text.split("FIRE_WITH_LOOSE_HILT ", 1)[1].split("END_FIRE_WITH_LOOSE_HILT", 1)[0]
+    ammo = [int(value) for value in re.findall(r"^testMissionAmmo: type=ammo_blaster amount=(\d+)", fired, re.M)]
+    assert len(ammo) == 2 and ammo[0] - ammo[1] == 1, ammo
+    assert "weapon=weapon_bryar loose=1 active=0" in fired and "sample=sound/jk2/saber_catch.wav" not in fired
+    print(f"Bryar fired one shot ({ammo[0]} to {ammo[1]} cells) while the saber stayed loose")
     reselected = text.partition("RESELECT_LOOSE_SABER")[2].partition("RESELECT_LOOSE_END")[0]
-    assert "weapon=weapon_saber loose=1 active=0" in reselected and "JKX_PLAYER_SABER_CATCH" in reselected and "weapon=weapon_saber loose=0" in reselected
+    assert "weapon=weapon_saber loose=1 active=0" in reselected and "JKX_PLAYER_SABER_CATCH" in reselected and "weapon=weapon_saber loose=0 active=1" in reselected
     touched = text.partition("TOUCH_LOOSE_SABER")[2].partition("TOUCH_LOOSE_END")[0]
     sounds = re.findall(r"SABER_HILT_SOUND .*?sample=(\S+) origin=(.*?) duration=(\d+)", touched)
     assert sounds and sounds[-1][0] == "sound/jk2/saber_catch.wav", sounds
     drops = [origin for sample, origin, duration in sounds if sample == "saber_off" and int(duration) > 0]
     assert drops and drops[-1] == sounds[-1][1], sounds
-    assert "sample=sound/jk2/saber_catch.wav" in touched and "weapon=weapon_saber loose=0" in touched
+    assert "sample=sound/jk2/saber_catch.wav" in touched and "weapon=weapon_saber loose=0 active=1" in touched
 
 
 def check_throw_ranks(text):
