@@ -373,9 +373,13 @@ def main():
             if args.clockwise_disarm:
                 commands.append("testMission call surviveAfterDisarm")
             commands.append("wait 500" if args.clockwise_disarm else "wait 240")
-    if args.next_enemy:
-        attempt = commands.index("testHitMaterials luke saberLock reborn")
-        commands = commands[:attempt] + ("testMission call faceLockOpponent", "wait 2") + commands[attempt:]
+    if args.next_enemy or args.clockwise_disarm:
+        if args.scan_finishers:
+            attempt = commands.index("saveGame saber_before_contest")
+        else:
+            attempt = next(i for i, line in enumerate(commands) if line.startswith("testHitMaterials luke saberLock reborn"))
+        commands = list(commands)
+        commands[attempt:attempt] = ["testMission call faceLockOpponent", "wait 2"]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -385,15 +389,22 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
-        if args.next_enemy:
+        if args.next_enemy or args.clockwise_disarm:
+            stream.write("void faceLockOpponent() {\n")
+            if args.clockwise_disarm:
+                stream.write("""
+    $luke.setEnemy($reborn);
+    $reborn.setEnemy($luke);
+""")
             stream.write("""
-void faceLockOpponent() {
     vector origin = $reborn.getOrigin();
     $luke.setOrigin(origin - '48 0 0');
     $luke.setAngles('0 0 0');
     $reborn.setAngles('0 180 0');
-}
 """)
+            if args.clockwise_disarm:
+                stream.write('    $luke.setKey("saber_active", "1");\n    $reborn.setKey("saber_active", "1");\n')
+            stream.write("}\n")
         if args.sweep_only:
             stream.write("void beginBossExchange() { $boss.setEnemy($player1); }\n")
             stream.write("void positionShoveTarget() { $player1.setOrigin('800 -1092 -31.75'); }\n")
