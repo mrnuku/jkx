@@ -12853,3 +12853,5 @@ Loading a save with the player's saber ignited now keeps its hum playing through
 Disarmed Jedi now move their upper bodies with their stride after a pain reaction while their saber is on the floor.
 
 Force Speed now keeps its energy cost throughout the effect during Outcast saber fights.
+
+Reloading an Outcast save now preserves the exact health Kyle had when critically wounded.

@@ -3375,10 +3375,10 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 		kv = spawnArgs.MatchPrefix( "pm_", kv );
 	}
 
-	// Loading a game on easy mode ensures you alwasy have 20% health when you load
-	i = spawnArgs.GetInt ( va("minRestoreHealth%d", g_skill.GetInteger ( ) ) );
-	if ( health < i ) {
-		health = i;
+	// Player objects can restore before the worldspawn's saved keys are available.
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) != 0 ) {
+		const int minimum = spawnArgs.GetInt( va( "minRestoreHealth%d", g_skill.GetInteger( ) ) );
+		health			  = Max( health, minimum );
 	}
 
 	//if there's hearing loss, make sure we post a finishing event
