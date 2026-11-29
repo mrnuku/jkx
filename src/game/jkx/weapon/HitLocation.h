@@ -6,6 +6,7 @@ namespace jkx {
 struct hitWeight_t {
 	float healthFraction;
 	int	  damageQuarters;
+	const char *attackCounter = "otherAttacksCnt";
 };
 
 inline bool NearHitMarker( idActor &actor, const char *name, const idVec3 &point, float radius ) {
@@ -39,26 +40,26 @@ inline hitWeight_t HumanoidHitWeight( idActor &actor, const char *surface, const
 	}
 	if ( !idStr::Icmpn( surface, "l_hand", 6 ) || !idStr::Icmpn( surface, "r_hand", 6 ) ||
 		 !idStr::Icmpn( surface, "w_", 2 ) ) {
-		return { 0.01f, 1 };
+		return { 0.01f, 1, "armAttacksCnt" };
 	}
 	if ( !idStr::Icmpn( surface, "r_leg", 5 ) || !idStr::Icmpn( surface, "l_leg", 5 ) ) {
 		if ( NearHitMarker( actor, surface[ 0 ] == 'r' ? "*r_leg_foot" : "*l_leg_foot", point, 10.0f ) ) {
-			return { 0.05f, 1 };
+			return { 0.05f, 1, "legAttacksCnt" };
 		}
-		return { 0.20f, 3 };
+		return { 0.20f, 3, "legAttacksCnt" };
 	}
 	if ( !idStr::Icmpn( surface, "r_arm", 5 ) || !idStr::Icmpn( surface, "l_arm", 5 ) ) {
 		if ( NearHitMarker( actor, surface[ 0 ] == 'r' ? "*r_hand" : "*l_hand", point, 16.0f ) ) {
-			return { 0.01f, 1 };
+			return { 0.01f, 1, "armAttacksCnt" };
 		}
-		return { 0.05f, 2 };
+		return { 0.05f, 2, "armAttacksCnt" };
 	}
 	if ( !idStr::Icmpn( surface, "hips", 4 ) ) {
 		if ( NearHitMarker( actor, "*hips_l_knee", point, 10.0f ) ||
 			 NearHitMarker( actor, "*hips_r_knee", point, 10.0f ) ) {
-			return { 0.20f, 3 };
+			return { 0.20f, 3, "legAttacksCnt" };
 		}
-		return { 0.30f, 4 };
+		return { 0.30f, 4, "torsoAttacksCnt" };
 	}
 	if ( !idStr::Icmpn( surface, "torso", 5 ) ) {
 		idVec3				origin;
@@ -71,17 +72,17 @@ inline hitWeight_t HumanoidHitWeight( idActor &actor, const char *surface, const
 			const float	 side	= idMath::Fabs( offset * facing[ 1 ] );
 			if ( height >= -10.0f ) {
 				if ( side > 4.0f ) {
-					return { 0.05f, 2 };
+					return { 0.05f, 2, "armAttacksCnt" };
 				}
 				if ( side > 2.0f ) {
-					return { 0.15f, 4 };
+					return { 0.15f, 4, "torsoAttacksCnt" };
 				}
 				if ( saber && height > -3.0f ) {
 					return { 0.10f, 8 };
 				}
 			}
 		}
-		return { 0.30f, 4 };
+		return { 0.30f, 4, "torsoAttacksCnt" };
 	}
 	return { 0.0f, 4 };
 }
