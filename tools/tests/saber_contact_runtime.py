@@ -62,6 +62,7 @@ void highCutThreshold() {
 void lowCutThreshold() {
     $ally_target.setKey("max_health", "10");
 }
+void carryCutTargetKey() { $ally_target.setKey("def_security_key", "post_goodie_key"); }
 void equipCutTargetKey() {
     $ally_target.setKey("def_security_key", "post_goodie_key");
     $ally_target.setKey("dismemberProbArms", "100");
@@ -1081,6 +1082,12 @@ def main() -> None:
                              f"echo CORPSE_TRIAL_{mode}_{joint}", f"testMission call {mode}CorpseCuts", "wait 2",
                              f"openq4_testInput 1300 attack aim ally_target joint {joint}", "wait 105",
                              "echo CORPSE_END"]
+        for joint in ("rhumerus", "lradius", "rhand", "thoracic"):
+            commands += ["loadGame corpse_cut_stance", "g_dismemberment 0", "g_dismemberProbabilities 1",
+                         f"echo CARRIER_TRIAL_{joint}", "testMission call carryCutTargetKey",
+                         "testMission call unrestrictedCorpseCuts", "wait 2",
+                         f"openq4_testInput 1300 attack aim ally_target joint {joint}", "wait 105",
+                         "echo CORPSE_END"]
         commands += ["g_dismemberment 3", "echo SABER_SMOKE_DONE"]
     if args.ordinary_cut:
         label = "pit-player-limb-cuts"
@@ -1551,6 +1558,7 @@ void prepareTravel() {
         print("Moving limb replayed to matching owner mesh, position and velocity:", restored[0])
         return
     if args.corpse_cut:
+        baseline = {}
         for mode in ("ordinary", "unrestricted"):
             trials = re.findall(rf"^CORPSE_TRIAL_{mode}_(\w+)[^\n]*\n(.*?)^CORPSE_END", text, re.M | re.S)
             assert len(trials) == 4, (mode, len(trials))
@@ -1562,6 +1570,8 @@ void prepareTravel() {
                 assert marker and int(marker[1]) <= 0 and "SABER_HAND_DETACH" not in trial[:marker.start()], joint
                 after = trial[marker.end():]
                 corpse_hit = re.search(r"^SABER_BODY_DAMAGE .*victim=ally_target .*health=(-?\d+)->(-?\d+)", after, re.M)
+                if mode == "unrestricted":
+                    baseline[joint] = after
                 if corpse_hit:
                     assert int(corpse_hit[1]) <= 0 and int(corpse_hit[2]) < int(corpse_hit[1]), joint
                     later_hits += 1
@@ -1573,6 +1583,25 @@ void prepareTravel() {
             print(f"{mode}: {later_hits} trials hit an already dead actor, {separated} severed a limb")
             assert later_hits and separated, mode
             assert (unaligned > 0) == (mode == "unrestricted"), (mode, unaligned)
+        protected = set()
+        allowed = set()
+        carriers = dict(re.findall(r"^CARRIER_TRIAL_(\w+)[^\n]*\n(.*?)^CORPSE_END", text, re.M | re.S))
+        assert carriers.keys() == baseline.keys()
+        for joint, original in baseline.items():
+            limb = re.search(r"^SABER_LIMB_LAUNCH actor=ally_target part=(\w+)", original, re.M)
+            if not limb:
+                continue
+            trial = carriers[joint].split("CORPSE_CUT_ARMED", 1)[1]
+            part = limb[1]
+            if part in ("_l_arm", "_torso"):
+                assert f"SABER_KEY_PROTECT actor=ally_target part={part}" in trial, joint
+                assert f"SABER_LIMB_LAUNCH actor=ally_target part={part} " not in trial, joint
+                protected.add(part)
+            else:
+                assert f"SABER_LIMB_LAUNCH actor=ally_target part={part} " in trial, joint
+                allowed.add(part)
+        assert protected == {"_l_arm", "_torso"} and allowed, (protected, allowed)
+        print("Carrier protected:", sorted(protected), "other confirmed cuts:", sorted(allowed))
         return
     if args.ordinary_cut:
         halves = re.findall(r"^SABER_HAND_DETACH actor=ally_target hand=(\S+) wrist=(\S+).*?poseError=([\d.]+)", text, re.M)
