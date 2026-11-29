@@ -73,6 +73,39 @@ def check_sweeps(trace):
     print("Floor-clipped and clear sweep ray counts:", world)
 
 
+def check_falling_hilt(falling, tick, end_time):
+    original, restored = re.split(r"(?m)^FALLING_RELOAD\s*$", falling)
+    original = re.split(r"(?m)^FALLING_ORIGINAL\s*$", original)[1]
+    restored = re.split(r"(?m)^END_FALLING_RELOAD\s*$", restored)[0]
+    observations = re.compile(
+        r"^(?:SABER_FLIGHT_AXIS|DUEL_CATCH_CHECK|DUEL_SABER_CATCH|JKX_DUELIST_HIT) .+$", re.M)
+    flight = observations.findall(original)
+    replay = observations.findall(restored)
+    assert flight == replay, next(((x, y) for x, y in zip(flight, replay) if x != y),
+                                  (len(flight), len(replay)))
+    poses = re.findall(r"^SABER_FLIGHT_AXIS t=(\d+) .*? position=(.+)$", original, re.M)
+    assert poses and int(tick) < int(poses[0][0]) < end_time
+    assert len({position for _, position in poses}) > 1
+    assert any(row.startswith("DUEL_CATCH_CHECK ") and row.endswith("broken=0") for row in flight)
+    assert sum(row.startswith("DUEL_SABER_CATCH ") for row in flight) == 1
+    assert any(row.startswith("JKX_DUELIST_HIT ") for row in flight)
+    print(f"Mid-flight save reproduced {len(flight)} ordered hilt and damage observations.")
+
+
+def check_grounded_follow(falling):
+    section = falling.split("POST_FIGHT_FOLLOW ", 1)[1].split("END_FOLLOW ", 1)[0]
+    assert "noclip OFF" in section
+    samples = re.findall(r"^FOLLOW_AFTER_LOCK player=(.+?) floor=([.\d]+) luke=(.+?) leader=1 enemy=0$", section, re.M)
+    assert len(samples) == 2, samples
+    distances = []
+    for guide, support, follower in samples:
+        assert float(support) < 1.0, samples
+        distances.append(math.dist(list(map(float, guide.split()[:2])),
+                                   list(map(float, follower.split()[:2]))))
+    assert samples[0][0] == samples[1][0] and distances[0] > 96 >= distances[1], samples
+    print(f"After combat Luke approached the grounded player from {distances[0]:.1f} to {distances[1]:.1f} units.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -85,6 +118,7 @@ def main():
     mode.add_argument("--lock-only", choices=("tavion", "reborn", "desann"), help="compare the complete original and restored contest independently of subsequent body contacts")
     parser.add_argument("--rng-offset", type=int, default=0, help="advance the game RNG before the controlled lock")
     parser.add_argument("--expect-finisher", choices=("hand", "disarm"))
+    parser.add_argument("--grounded-follow", action="store_true", help="follow the grounded player after the Reborn loses the lock")
     parser.add_argument("--clockwise-disarm", action="store_true", help="start Luke's diagonal cut and check the losing Reborn's broken-parry recovery")
     parser.add_argument("--hide-limb", action="store_true", help="verify the lethal hand finisher with dismemberment disabled")
     parser.add_argument("--next-enemy", action="store_true", help="give Luke a second opponent immediately after the hand finisher")
@@ -94,6 +128,8 @@ def main():
     args = parser.parse_args()
     if args.boss_threshold and (args.lock_only != "reborn" or args.expect_finisher or args.lock_push):
         parser.error("--boss-threshold requires --lock-only reborn without a forced finisher")
+    if args.grounded_follow and not args.clockwise_disarm:
+        parser.error("--grounded-follow requires --clockwise-disarm")
     if args.clockwise_disarm and (args.lock_only != "reborn" or args.expect_finisher != "disarm"):
         parser.error("--clockwise-disarm requires --lock-only reborn --expect-finisher disarm")
     if args.class_strength and (args.lock_only != "tavion" or args.lock_push or args.expect_finisher):
@@ -163,7 +199,15 @@ def main():
             commands += ("echo RECOIL_CONTROL", "loadGame saber_pair_fixture", "ai_debugActions *",
                          "testMission call leaveAfterDisarm", "wait 600", "echo END_RECOIL_CONTROL",
                          "loadGame saber_pair_fixture", "ai_debugActions *", "testMission call surviveAfterDisarm",
-                         "wait 1000", "echo END_CONTESTED_RECOVERY")
+                         "wait 1000", "echo END_CONTESTED_RECOVERY",
+                         "loadGame saber_pair_fixture", "ai_debugActions *", "wait 75",
+                         "saveGame saber_falling_fixture", "echo FALLING_ORIGINAL", "wait 100",
+                         "echo FALLING_RELOAD", "loadGame saber_falling_fixture", "ai_debugActions *", "wait 100",
+                         "echo END_FALLING_RELOAD")
+        if args.grounded_follow:
+            commands += ("echo POST_FIGHT_FOLLOW", "getviewpos", "setviewpos 806 -1370 144 0 90 0", "noclip",
+                         "wait 100", "testMission call reportFollow", "wait 450", "testMission call reportFollow",
+                         "wait 2", "echo END_FOLLOW")
         if args.boss_threshold:
             commands = tuple(line + " npc_class tavion" if line.startswith("spawn reborn ") else line
                              for line in commands)
@@ -253,6 +297,15 @@ def main():
         if args.boss_threshold:
             stream.write("void setEligibleHealth() { $reborn.setHealth(50); }\n"
                          "void setProtectedHealth() { $reborn.setHealth(51); }\n")
+        if args.grounded_follow:
+            stream.write("""
+void reportFollow() {
+    vector p = $player1.getOrigin();
+    float supportFraction = sys.trace(p, p - '0 0 2', $player1.getMins(), $player1.getMaxs(), 1, $player1);
+    sys.println("FOLLOW_AFTER_LOCK player=" + p + " floor=" + supportFraction + " luke=" + $luke.getOrigin() +
+                " leader=" + ($luke.getLeader() == $player1) + " enemy=" + ($luke.getEnemy() != $null_entity));
+}
+""")
         if args.clockwise_disarm:
             stream.write("""
 void waitForDisarm() {
@@ -362,6 +415,7 @@ void watchFinisher() {
     if args.clockwise_disarm:
         after, recovery = re.split(r"(?m)^RECOIL_CONTROL\s*$", after)
         recovery, contested = re.split(r"(?m)^END_RECOIL_CONTROL\s*$", recovery)
+        contested, falling = re.split(r"(?m)^END_CONTESTED_RECOVERY\s*$", contested)
     hand_replay = ""
     if args.expect_finisher == "hand" and not args.hide_limb:
         after, hand_replay = re.split(r"(?m)^HAND_CHECKPOINT\s*$", after)
@@ -552,6 +606,9 @@ void watchFinisher() {
                     counter = re.search(rf"^JKX_DUELIST_HIT {loser} luke \d+ t=(\d+) damage=[1-9]", contested[caught.end():], re.M)
                     assert counter, "Rearmed NPC never hit its opponent"
                     print(f"Under attack the Reborn caught at {caught[1]} ms, then hit Luke at {counter[1]} ms.")
+                    check_falling_hilt(falling, tick, end_time)
+                    if args.grounded_follow:
+                        check_grounded_follow(falling)
             print(events[0])
         print("Every paired frame, input and release matched across restore.")
         return
