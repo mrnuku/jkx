@@ -73,7 +73,7 @@ public:
 	void					SetMaxJumpHeight( const float newMaxJumpHeight );
 	void					SetMovementType( const pmtype_t type );
 	void					SetPlayerInput( const usercmd_t &cmd, const idAngles &newViewAngles );
-	void					SetKnockBack( const int knockBackTime );
+	void SetKnockBack( const int knockBackTime, bool replaceTimer = false );
 	void					SetDebugLevel( bool set );
 							// feed back from last physics frame
 	waterLevel_t			GetWaterLevel( void ) const;

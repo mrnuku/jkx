@@ -1941,8 +1941,8 @@ void idPhysics_Player::SetMovementType( const pmtype_t type ) {
 idPhysics_Player::SetKnockBack
 ================
 */
-void idPhysics_Player::SetKnockBack( const int knockBackTime ) {
-	if ( current.movementTime ) {
+void idPhysics_Player::SetKnockBack( const int knockBackTime, bool replaceTimer ) {
+	if ( current.movementTime && !replaceTimer ) {
 		return;
 	}
 	current.movementFlags |= PMF_TIME_KNOCKBACK;
