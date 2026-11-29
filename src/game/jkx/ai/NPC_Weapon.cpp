@@ -51,11 +51,7 @@ void jkxNPC::UpdateFollowerAim( ) {
 	if ( tracking && gameLocal.time < spawnArgs.GetInt( "followAimNext" ) ) {
 		return;
 	}
-	idVec3 muzzle;
-	idMat3 axis;
-	if ( !GetAttachedMuzzle( jkxWeaponFire::AttackName( weapon ), muzzle, axis ) ) {
-		muzzle = GetEyePosition( );
-	}
+	const idVec3 muzzle = InfantryMuzzle( jkxWeaponFire::AttackName( weapon ) );
 	idAngles   aim	 = tracking ? spawnArgs.GetAngles( "followAimAngles" ) : viewAxis[ 0 ].ToAngles( );
 	const bool inFov = jk2::ActorInFOV( *this, *static_cast<idActor *>( target ), aim.ToForward( ),
 										0.5f * spawnArgs.GetFloat( "fov", "180" ),
@@ -614,9 +610,29 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 	}
 }
 
-bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction, idVec3 *impact ) {
+bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &attachment, idEntity **obstruction, idVec3 *impact ) {
+	const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	const bool			bolt   = weapon == jk2::weapon_t::WP_BLASTER || weapon == jk2::weapon_t::WP_BRYAR_PISTOL;
+	const idVec3		muzzle = bolt ? jkxBoltProjectile::ClearMuzzle( *this, attachment ) : attachment;
 	trace_t trace;
-	gameLocal.TracePoint( this, trace, muzzle, target.GetEyePosition( ), MASK_SHOT_BOUNDINGBOX, this );
+	// NPC_ShotEntity uses SPOT_CHEST and sweeps a four-unit box for the blaster.
+	const idPhysics *body  = target.GetPhysics( );
+	idVec3			 chest = jk2::ActorHeadSpot( target );
+	if ( idStr::Icmp( target.spawnArgs.GetString( "npc_class" ), "atst" ) ) {
+		chest += body->GetGravityNormal( ) * ( Max( 0.0f, body->GetBounds( )[ 1 ].z - 24.0f ) * 0.2f );
+	}
+	if ( weapon == jk2::weapon_t::WP_BLASTER ) {
+		gameLocal.TraceBounds( this, trace, muzzle, chest, idBounds( vec3_origin ).Expand( 2.0f ),
+							   MASK_SHOT_BOUNDINGBOX, this );
+	} else {
+		gameLocal.TracePoint( this, trace, muzzle, chest, MASK_SHOT_BOUNDINGBOX, this );
+	}
+	if ( DebugActions( ) ) {
+		const idEntity *first = gameLocal.GetTraceEntity( trace );
+		gameLocal.Printf( "RIFLE_LANE actor=%s target=%s muzzle=(%s) chest=(%s) first=%s fraction=%.3f\n", GetName( ),
+						  target.GetName( ), muzzle.ToString( ), chest.ToString( ), first ? first->GetName( ) : "none",
+						  trace.fraction );
+	}
 	if ( impact ) {
 		*impact = trace.endpos;
 	}
@@ -838,7 +854,8 @@ idVec3 jkxNPC::InfantryMuzzle( const char *attackName ) {
 	if ( GetAttachedMuzzle( attackName, muzzle, axis ) ) {
 		return muzzle;
 	}
-	return GetEyePosition( );
+	GetMuzzle( INVALID_JOINT, muzzle, axis );
+	return muzzle;
 }
 
 bool jkxNPC::InfantryShotAvailable( idActor &target ) {
@@ -957,21 +974,13 @@ bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 			if ( tracking ) {
 				return spawnArgs.GetBool( "followEnemyShootable" );
 			}
-			idVec3 muzzle;
-			idMat3 axis;
-			if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {
-				muzzle = GetEyePosition( );
-			}
+			const idVec3 muzzle = InfantryMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ) );
 			return CanShootAt( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), muzzle );
 		}
 	}
 	if ( action == &actionRangedAttack && enemy.ent->IsType( idActor::Type ) &&
 		 spawnArgs.GetBool( "crouch_weapon_spine" ) && !spawnArgs.GetBool( "force_fire" ) ) {
-		idVec3 muzzle;
-		idMat3 axis;
-		if ( !GetAttachedMuzzle( "e11", muzzle, axis ) ) {
-			muzzle = GetEyePosition( );
-		}
+		const idVec3 muzzle = InfantryMuzzle( "e11" );
 		if ( !HasRifleShot( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), muzzle ) ) {
 			return false;
 		}
