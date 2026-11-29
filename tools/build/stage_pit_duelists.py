@@ -15,7 +15,13 @@ def limb_assets(source, actor):
     joints = re.compile(r'^joints \{.*?^\}', re.M | re.S)
     intact = set(names.findall(intact_mesh))
     skeleton = joints.search(intact_mesh)[0]
-    assets = set()
+    trace_path = models / (actor + "_saber_trace.md5mesh")
+    trace = (source / trace_path).read_text()
+    surfaces = re.compile(r'^name "([^"]+)"\nshader "([^"]+)"', re.M)
+    if (joints.search(trace)[0] != skeleton or surfaces.findall(trace) != surfaces.findall(intact_mesh)
+            or not re.search(r"^numtris [1-9]\d*$", trace, re.M)):
+        raise ValueError(f"Saber trace mesh does not match {actor}'s skin and joint bindings")
+    assets = {trace_path}
     shaders = set()
     for root, parent in (("r_hand", "r_arm"), ("l_hand", "l_arm"), ("r_arm", "torso"),
                          ("l_arm", "torso"), ("head", "torso"), ("torso", "hips"),

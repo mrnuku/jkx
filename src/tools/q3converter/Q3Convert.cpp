@@ -12593,6 +12593,22 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		written = ExportNpcAnimationLibrary( assets, mesh, skeleton, skeletonBytes, skeletonReference.name, stem,
 											 anatomicalHumanoid );
 	}
+	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) ) {
+		// WP_SaberDamageForTrace requests Ghoul2 LOD 10. Keep the display and attachment meshes at LOD 0.
+		const idStr tracePath	 = outputNamespace.Assets( "models" ) + stem + "_saber_trace.md5mesh";
+		const idStr tracePending = tracePath + ".pending";
+		{
+			idFileLocal file( fileSystem->OpenFileWrite( tracePending ) );
+			written = static_cast<idFile *>( file ) && mesh.SelectLod( 10 ) &&
+					  WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ), true ) && file->Sync( );
+		}
+		written = written && fileSystem->PromoteFile( tracePending, tracePath );
+		if ( written ) {
+			owned.Append( tracePath );
+		} else {
+			fileSystem->RemoveFileChecked( tracePending );
+		}
+	}
 	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
 		if ( bound ) {
 			fileSystem->RemoveFileChecked( pending );
