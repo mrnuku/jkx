@@ -142,7 +142,8 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--pose-break", action="store_true", help="interrupt a paired torso pose and check both fighters")
-    mode.add_argument("--partner-removal", action="store_true", help="restore each side of a broken lock and fight a same-name replacement")
+    mode.add_argument("--partner-removal", nargs="?", const="overhead", choices=("overhead", "circular"),
+                      help="remove either partner during the selected lock and check the survivor across reload")
     mode.add_argument("--team-entry", action="store_true", help="check lock eligibility against a hostile teammate and an opposing Jedi")
     mode.add_argument("--backstab-entry", action="store_true", help="check lock entry against the actual torso backstab on either participant")
     mode.add_argument("--sweep-only", action="store_true", help="run the posed contact and world-clipping probes independently in Pit")
@@ -349,6 +350,8 @@ def main():
             commands.extend(["loadGame saber_pose_fixture", "wait 2", f"testMission call replacePose{case}", "wait 8"])
     if args.partner_removal:
         commands = list(commands[:commands.index("echo SAVE_PAIR")]) + ["saveGame saber_pair_fixture"]
+        if args.partner_removal == "circular":
+            commands[commands.index("testHitMaterials luke saberLock tavion")] += " BOTH_A1_TL_BR"
         for removed, x, yaw in (("tavion", 845, 180), ("luke", 745, 0)):
             commands += ["loadGame saber_pair_fixture", "wait 2", f"echo REMOVE_{removed}", f"remove {removed}",
                          "wait 8", "saveGame saber_unpaired_fixture", "loadGame saber_unpaired_fixture",
@@ -561,6 +564,9 @@ void watchFinisher() {
         entry = re.search(r"^SABER_LOCK time=\d+ actors=luke,tavion clips=(\w+),(\w+)", text, re.M)
         assert entry, "Missing initial lock poses"
         poses = dict(zip(("luke", "tavion"), entry.groups(), strict=True))
+        expected = ("BOTH_CWCIRCLELOCK", "BOTH_CCWCIRCLELOCK") if args.partner_removal == "circular" else (
+            "BOTH_BF2LOCK", "BOTH_BF1LOCK")
+        assert entry.groups() == expected, entry.groups()
         releases = {"BOTH_BF2LOCK": "BOTH_A3_T__B_", "BOTH_BF1LOCK": "BOTH_K1_S1_T_",
                     "BOTH_CWCIRCLELOCK": "BOTH_CWCIRCLEBREAK", "BOTH_CCWCIRCLELOCK": "BOTH_CCWCIRCLEBREAK"}
         for removed, survivor in (("tavion", "luke"), ("luke", "tavion")):
@@ -574,6 +580,11 @@ void watchFinisher() {
             assert len(release) == 1, (survivor, release)
             start, clip, end = release[0]
             assert start == ends[0] and clip == releases[poses[survivor]] and int(end) > int(start), release
+            poses_during_release = [(int(t), torso, legs) for t, torso, legs in re.findall(
+                rf"^SABER_POSE t=(\d+) actor={survivor} .*?torso=(\w+) .*?legs=(\w+)", before + fight, re.M)
+                                    if int(start) <= int(t) < int(end)]
+            assert poses_during_release and all(torso == legs == clip for _, torso, legs in poses_during_release)
+            assert [t for t, _, _ in poses_during_release] == list(range(int(start), int(end), 16))
             attacks = re.findall(rf"^SABER_BIND actor={survivor} .*?clip=(BOTH_A\w+) .*?start=(\d+)", fight, re.M)
             assert attacks and int(attacks[0][1]) >= int(end), (survivor, attacks, end)
             print(f"{survivor} left the missing-partner lock at {ends[0]} ms and started {attacks[0]} after reload.")
