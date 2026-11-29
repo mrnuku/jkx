@@ -239,6 +239,17 @@ int main( ) {
 		 ray.ContactDistance( { 3, 0, 4 }, { 3, 0, 5 }, { 3, 1, 5 }, normal ) != 5 ) {
 		return 101;
 	}
+	// A grazing Luke triangle from the Pit trace. Ghoul2 reports the distance
+	// to the projected plane even when it lies beyond the end of the sweep.
+	if ( !ray.Set( { 6.67724514f, 22.3377686f, 41.2535477f }, { 0.473267764f, -26.3779297f, 40.2759705f }, 2 ) ) {
+		return 104;
+	}
+	const float grazingExit =
+		ray.ContactDistance( { 3.38387775f, 8.06238174f, 42.9406586f }, { 2.2480135f, -1.24901867f, 42.9584465f },
+							 { 4.17710686f, 8.19626617f, 45.7334061f }, normal );
+	if ( fabsf( grazingExit - 2711.1237793f ) > 0.001f ) {
+		return 105;
+	}
 	// Ghoul2 adds 0.5 before comparing with 1. The nearest float inside
 	// the positive edge rounds onto it. The negative edge remains distinct.
 	const float adjacent = std::nextafter( 2.0f, 0.0f );
