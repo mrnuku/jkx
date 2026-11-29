@@ -1017,6 +1017,9 @@ def main() -> None:
                                  "wait 2", "testWeaponScope weapon_saber", "wait 90"]
                 commands += [f"echo STYLE_{weapon}_{phase}", "openq4_testInput 256 right 4 attack", "wait 80",
                              "echo END_STYLE"]
+        commands += ["saberStyle 1", "wait 120", "echo PENDING_STYLE", "openq4_testInput 96 right 4 attack",
+                     "wait 5", "saberStyle 3", "wait 26", "openq4_testInput 640 left 4 attack", "wait 130",
+                     "echo END_PENDING_STYLE"]
         commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -1065,6 +1068,12 @@ void prepareTravel() {
                 styles = re.findall(r"^SABER_BIND actor=player1 .*?clip=BOTH_A([123])_", trial, re.M)
                 assert styles and set(styles) == {str(expected)}, (weapon, phase, expected, styles)
                 print(f"{weapon} {phase}: style {expected} cut")
+        pending = text.split("PENDING_STYLE ", 1)[1].split("END_PENDING_STYLE", 1)[0]
+        moves = re.findall(r"^SABER_BIND actor=player1 .*?clip=(\w+) .*?start=(\d+) end=(\d+)", pending, re.M)
+        assert len(moves) >= 5, moves
+        assert [clip[:7] for clip, _, _ in moves[:5]] == ["BOTH_S1", "BOTH_A1", "BOTH_R1", "BOTH_S3", "BOTH_A3"], moves
+        assert all(0 <= int(b[1]) - int(a[2]) < 16 for a, b in zip(moves[:4], moves[1:5])), moves
+        print("Pending strong style preserved the fast cut and return, then applied to the next attack")
         return
     if args.throw_tracking:
         for case in ("tracked", "cleared", "impact"):
