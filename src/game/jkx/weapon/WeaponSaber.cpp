@@ -1470,7 +1470,7 @@ void jkxWeaponSaber::PresentContact( const idVec3 &base, const idVec3 &tip, cons
 int jkxWeaponSaber::OffenseRank( ) const {
 	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
-		return 0;
+		return -1;
 	}
 	return owner->spawnArgs.GetInt( "saber_offense" );
 }
