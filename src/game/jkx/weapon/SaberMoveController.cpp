@@ -1036,7 +1036,8 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		const float scale  = idMath::Ceil( amount ) / nominal;
 		if ( player ) {
 			static_cast<idPlayer *>( victim )->DamageAtContact( owner, owner, sample.direction, damage, scale,
-																INVALID_JOINT, &sample.point );
+																INVALID_JOINT, &sample.point,
+																HitWeight( sample.damageLocation ).damageQuarters );
 		} else {
 			victim->Damage( owner, owner, sample.direction, damage, scale, sample.damageJoint );
 		}

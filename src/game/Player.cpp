@@ -13623,7 +13623,7 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 }
 
 void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
-								float damageScale, int location, const idVec3 *contact ) {
+								float damageScale, int location, const idVec3 *contact, int healthDamageQuarters ) {
 	idVec3		kick;
  	int			damage;
  	int			armorSave;
@@ -13720,6 +13720,9 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	// We pass in damageScale, because this function calculates a modified damageScale 
 	// based on g_skill, and we don't want to compensate for skill level twice.
 	CalcDamagePoints( inflictor, attacker, &damageDef->dict, damageScale, location, &damage, &armorSave );
+	if ( healthDamageQuarters != 4 ) {
+		damage = static_cast<int>( idMath::Ceil( damage * ( healthDamageQuarters * 0.25f ) ) );
+	}
 
 	//
 	// determine knockback
