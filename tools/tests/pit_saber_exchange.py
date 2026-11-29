@@ -3143,6 +3143,8 @@ def main():
                 native[opponent_spawn] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
                                " force_grip_level 0 force_lightning_level 0")
                 native.append('script "$luke.becomePassive(1);"')
+            if args.hilt_recovery == "clear":
+                native.append("testMission call sampleHiltEnergy")
             if args.npc_pull is not None:
                 native[opponent_spawn] += (f" no_enemy_chase 1 force_pull_level {args.npc_pull}"
                                " force_lightning_level 0 force_grip_level 0 force_saber_throw_level 0")
@@ -3756,6 +3758,20 @@ void groundOpponent() {
     sys.println("DUEL_PLACEMENT actor=" + opponent.getName() + " origin=" + rest + " normal=" + normal);
 }
 """.replace("$OPPONENT", "$" + args.opponent))
+    if args.hilt_recovery == "clear":
+        functions.append("""
+void sampleHiltEnergy() {
+    while ($desann.getKey("npc_saber_position") == "") { sys.waitFrame(); }
+    $desann.setKey("force_energy", "50");
+    float dropped = 0;
+    while (!dropped || !$desann.getIntKey("saber_active")) {
+        if ($desann.getKey("saberDroppedVelocity") != "") { dropped = 1; }
+        sys.println("HILT_ENERGY loose=" + ($desann.getKey("saberDroppedVelocity") != "")
+                    + " energy=" + $desann.getIntKey("force_energy"));
+        sys.waitFrame();
+    }
+}
+""")
     if reload_hilt:
         functions.append("""
 void sampleFallingHilt() {
@@ -4525,6 +4541,15 @@ void presentAlternateTarget() {
                 if any(int(t) < int(end[2]) for t in held_ticks):
                     raise RuntimeError("Desann ignited or submitted a held blade before recovery")
                 if args.hilt_recovery == "clear":
+                    samples = re.findall(r"^HILT_ENERGY loose=([01]) energy=(\d+)$", native_trace, re.M)
+                    guided, loose, recalled = [], [], []
+                    for dropped, energy in samples:
+                        phase = loose if dropped == "1" else recalled if loose else guided
+                        phase.append(int(energy))
+                    if (not guided or set(guided) != {50} or not loose or max(loose) <= 50
+                            or not recalled or len(set(recalled)) != 1):
+                        raise RuntimeError(f"Unexpected hilt Force recovery: {guided}, {loose}, {recalled}")
+                    print(f"Desann Force: outbound 50, loose {min(loose)}..{max(loose)}, returning {recalled[0]}")
                     if end[1] != "SABER_CATCH" or not pull or pull[2] != settle[1]:
                         raise RuntimeError("Missing a clear pull followed by wrist catch")
                     guide = re.findall(r"^DUEL_HILT_GUIDE t=(\d+) actor=desann torso=BOTH_SABERPULL$", flight[pull.end():], re.M)
