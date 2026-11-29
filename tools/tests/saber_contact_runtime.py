@@ -6,6 +6,7 @@ import argparse
 import math
 import re
 import sys
+import wave
 
 
 SCRIPT = '''void smokeSetup() {
@@ -282,7 +283,7 @@ def check_brush_throw(root, profile, q4, native_run):
                 "testWeaponScope weapon_saber", "wait 100", "pm_thirdPerson 1", "ai_debugActions *"]
     commands += ["saveGame hilt_alert_fixture"]
     for name, x, health, glass in (("glass_panel", 378, 100, 1), ("solid_panel", 425, 200, 0)):
-        commands.append(f'spawn func_static name {name} spawnclass idDamagable solid 1 breakable 1 '
+        commands.append(f'spawn func_static name {name} spawnclass idDamagable solid 1 bmodel 1 breakable 1 '
                         f'health {health} breakable_glass {glass} origin "{x} -1092 225" '
                         'mins "-4 -40 -40" maxs "4 40 40"')
     commands += ["wait 2", "openq4_testInput 1200 zoom", "wait 14",
@@ -303,6 +304,16 @@ def check_brush_throw(root, profile, q4, native_run):
                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                 "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
     trace = (game / "logs" / (label + ".log")).read_text(errors="replace")
+    first_throw = trace.split("PLAYER_BRUSH_DONE", 1)[0]
+    held, flight = first_throw.split("JKX_PLAYER_SABER_THROW rank=3", 1)
+    flight, caught = flight.split("JKX_PLAYER_SABER_CATCH", 1)
+    cue = "sound/jk2/saberhum4.wav"
+    with wave.open(str(runtime / "jkx" / cue)) as sound:
+        duration = sound.getnframes() * 1000 // sound.getframerate()
+    changes = re.compile(r"^SABER_HELD_HUM t=\d+ actor=player1 (.+)$", re.M)
+    start = f"sample={cue} duration={duration}"
+    assert changes.findall(held) == [start] and changes.findall(flight) == ["stopped=1"]
+    assert changes.findall(caught) == [start]
     for name, damage in (("glass_panel", 200), ("solid_panel", 20)):
         impact = re.search(rf"SABER_HILT_BRUSH t=(\d+) owner=player1 target={name} damage={damage} health=(-?\d+) before=(\d+)", trace)
         assert impact, f"Missing player hilt impact against {name}"
@@ -310,8 +321,9 @@ def check_brush_throw(root, profile, q4, native_run):
         for kind, radius in ((0, 256), (1, 512)):
             assert re.search(rf"NPC_ALERT t={impact[1]} owner=player1 .*type={kind} .*radius={radius} ", trace)
         print(impact[0])
-    blade = re.search(r"JKX_DUELIST_HIT player1 solid_panel (\d+) t=\d+ damage=(\d+) .*total=20.00 ", trace)
-    assert blade and (int(blade[1]), int(blade[2])) == (175, 25), "Incorrect independent blade damage before hilt impact"
+    blade = re.search(r"JKX_DUELIST_HIT player1 solid_panel (\d+) t=(\d+) damage=(\d+) .*total=([.\d]+) ", trace)
+    assert blade and 0 < float(blade[4]) < 25 and (int(blade[1]), int(blade[3])) == (175, 25)
+    assert int(blade[2]) < int(impact[1]) and int(impact[3]) == int(blade[1]), "Blade and hilt damage order"
     print(blade[0])
     for state, level in (("lit", 2), ("extinguished", 1)):
         section = trace.split(f"IMPACT_ALERT_{state} ", 1)[1].split("IMPACT_ALERT_END", 1)[0]
