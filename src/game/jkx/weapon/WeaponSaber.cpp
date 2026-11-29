@@ -845,12 +845,11 @@ void jkxWeaponSaber::KnockAwayThrow( const idEntity &defender ) {
 
 void jkxWeaponSaber::DropHilt( const idVec3 &position, const idVec3 &velocity ) {
 	const float spin   = jkx::HiltSpinSpeed( spawnArgs.GetInt( "throw_rank", "1" ) );
-	idAngles	angles = ( -PlayerThrowForward( *owner ) ).ToAngles( );
-	if ( flight == FLIGHT_OUTBOUND ) {
-		angles.Set( 0.0f,
-					spawnArgs.GetFloat( "throw_yaw" ) + 180.0f +
-						MS2SEC( gameLocal.time - spawnArgs.GetInt( "throw_started" ) ) * spin,
-					0.0f );
+	idAngles	angles = jkx::FlyingHiltAngles( flight != FLIGHT_OUTBOUND, PlayerThrowForward( *owner ),
+												spawnArgs.GetFloat( "throw_yaw" ), spin,
+												gameLocal.time - spawnArgs.GetInt( "throw_started" ) );
+	if ( flight == FLIGHT_HELD && owner->spawnArgs.FindKey( "saberLastFlightAngles" ) ) {
+		angles = owner->spawnArgs.GetAngles( "saberLastFlightAngles" );
 	}
 	jkx::SetLooseHiltSpin( spawnArgs, angles, flight == FLIGHT_RETURNING ? 0.0f : spin );
 	saberMoves.ClearBladeHistory( );
@@ -1136,6 +1135,7 @@ bool jkxWeaponSaber::PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &po
 		ClearThrow( );
 		return false;
 	}
+	owner->spawnArgs.SetAngles( "saberLastFlightAngles", angles );
 	hilt.Hide( );
 	ClearFirstPersonHilt( );
 	model.entityNum = owner->entityNumber;

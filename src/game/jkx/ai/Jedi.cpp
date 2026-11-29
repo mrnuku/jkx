@@ -4186,7 +4186,7 @@ void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity, bo
 	const idAngles angles =
 		!fromHand ? jkx::FlyingHiltAngles( returning, ThrowViewAngles( ).ToForward( ),
 										   spawnArgs.GetFloat( "throw_yaw" ), spin, gameLocal.time - saberThrowStart )
-				  : ang_zero;
+				  : spawnArgs.GetAngles( "saberLastFlightAngles" );
 	jkx::SetLooseHiltSpin( spawnArgs, angles, returning ? 0.0f : spin );
 	spawnArgs.Delete( "saberSettledTime" );
 	spawnArgs.Delete( "saberBounceCount" );
@@ -4442,6 +4442,7 @@ void jkxJedi::PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &positio
 		weapon.Show( );
 		return;
 	}
+	spawnArgs.SetAngles( "saberLastFlightAngles", angles );
 	weapon.Hide( );
 	model.entityNum = entityNumber;
 	if ( thrownHiltHandle == -1 ) {
