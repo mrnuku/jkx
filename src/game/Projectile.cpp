@@ -962,7 +962,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		return true;
 	}
 	if ( !gameLocal.isClient && canDamage && IsType( jkxBoltProjectile::Type ) &&
-		 spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' && spawnArgs.GetInt( "saber_reflections" ) < 16 ) {
+		 spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' ) {
 		const float	 speedSquared = velocity.LengthSqr( );
 		idVec3		 outgoing;
 		idClipModel *clipModel = physicsObj.GetClipModel( );
@@ -1700,7 +1700,6 @@ void idProjectile::RedirectSaberBolt( idActor &wielder, const idVec3 &origin, co
 	physicsObj.SetLinearVelocity( direction * speed );
 	physicsObj.SetAxis( axis );
 	rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
-	spawnArgs.SetInt( "saber_reflections", spawnArgs.GetInt( "saber_reflections" ) + 1 );
 	if ( wielder.IsType( idPlayer::Type ) ) {
 		wielder.spawnArgs.SetInt( "saberBlocksCnt", wielder.spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
 	}
