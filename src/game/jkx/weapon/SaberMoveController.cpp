@@ -511,7 +511,7 @@ struct heldBlade_t {
 
 struct victimContact_t {
 	jointHandle_t		  damageJoint;
-	bool				  hasDamageSurface;
+	hitLoc_t			  damageLocation;
 	const char			 *attackCounter;
 	float				  damage;
 	idEntityPtr<idEntity> entity;
@@ -572,7 +572,7 @@ int CompareWielders( const heldBlade_t *a, const heldBlade_t *b ) {
 }
 
 void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float fraction, const hitWeight_t &weight,
-					const idVec3 &point, const idVec3 &direction, const idVec3 &normal, const char *surface = NULL ) {
+					const idVec3 &point, const idVec3 &direction, const idVec3 &normal ) {
 	int i = 0;
 	while ( i < pass.victims.Num( ) && pass.victims[ i ].entity.GetEntity( ) != &victim ) {
 		++i;
@@ -586,7 +586,7 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 		contact.total			 = 0.0f;
 		contact.location		 = weight.healthFraction;
 		contact.damageJoint		 = INVALID_JOINT;
-		contact.hasDamageSurface = false;
+		contact.damageLocation	 = HL_NONE;
 		contact.entity			 = &victim;
 		contact.point			 = point;
 		contact.direction		 = direction;
@@ -595,9 +595,9 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 	}
 	victimContact_t &contact = pass.victims[ i ];
 	// Outcast retains the first named damage location independently of the damage cap.
-	if ( !contact.hasDamageSurface && surface && surface[ 0 ] ) {
+	if ( contact.damageLocation == HL_NONE && weight.location != HL_NONE ) {
 		contact.damageJoint		 = weight.damageJoint;
-		contact.hasDamageSurface = true;
+		contact.damageLocation	 = weight.location;
 	}
 	contact.total += amount;
 	contact.fraction		   = fraction;
@@ -777,8 +777,8 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 						startsInside && physics->GetBounds( ).ContainsPoint( local + ( direction * inverse ) * reach );
 					const float amount =
 						SaberBoundsDamage( sweep.baseDamage * multiplier, reach, fraction, startsInside, endsInside );
-					AddBodySample( pass, *victim, amount, fraction, { 0.0f, 4 }, start + direction * entry, direction,
-								   startsInside ? direction : -direction );
+					AddBodySample( pass, *victim, amount, fraction, HitWeight( HL_NONE ), start + direction * entry,
+								   direction, startsInside ? direction : -direction );
 				}
 			} else if ( victim == gameLocal.GetTraceEntity( wall ) ) {
 				const char *model = victim->spawnArgs.GetString( "model" );
@@ -786,7 +786,8 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 									( model[ 0 ] && !idStr::Icmp( model, victim->GetName( ) ) );
 				const float amount =
 					SaberBoundsDamage( sweep.baseDamage * multiplier, reach, wall.fraction, false, false, brush );
-				AddBodySample( pass, *victim, amount, wall.fraction, { 0.0f, 4 }, wall.endpos, direction, -direction );
+				AddBodySample( pass, *victim, amount, wall.fraction, HitWeight( HL_NONE ), wall.endpos, direction,
+							   -direction );
 			}
 			continue;
 		}
@@ -841,7 +842,7 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 			const idVec3 &damageDirection = crossedSurface ? first.normal : direction;
 			AddBodySample( pass, *victim, idMath::Ceil( depth * damage ), first.enter / reach, weight,
 						   start + direction * first.ContactDistance( ), damageDirection,
-						   crossedSurface ? first.normal : -direction, first.surface );
+						   crossedSurface ? first.normal : -direction );
 		}
 	}
 	return hitWorld;
