@@ -826,6 +826,14 @@ def main() -> None:
                          "wait 5", "testMission throw_target", "testMission call sampleFlipFlight", "openq4_testInput 200 jump attack", "wait 1",
                          "openq4_testInput 0", "testMission throw_target", "wait 2", "openq4_testInput 192 right 127",
                          "wait 77", "echo END_FLIP"]
+        for case, direction, wait_frames in (("forward", "forward", 4), ("right", "right", 4), ("descending", "forward", 28)):
+            commands += ["loadGame medium_flip_start", "g_saberAutoAim 0", "set flipX 20", "set flipY 70",
+                         "set flipLocked 0", "testMission call placeFlipTarget", "wait 12",
+                         f"echo READY_FLIP_{case}", f"openq4_testInput 96 {direction} 127 jump", f"wait {wait_frames - 1}",
+                         "testMission player1", "wait 1",
+                         "testMission call reportTrackedOpponent", "testMission player1",
+                         "openq4_testInput 48 forward 127 attack", "wait 6", "openq4_testInput 0",
+                         "wait 30", "echo END_READY_FLIP", "g_saberAutoAim 1"]
         commands.append("echo SABER_SMOKE_DONE")
     if args.rear_range:
         label = "pit-player-rear-range"
@@ -995,6 +1003,19 @@ void prepareTravel() {
                 r"^FLIP_FLIGHT t=([\d.]+) p=\S+ \S+ (\S+) v=(\S+) (\S+) (\S+) slow=(\d+)$", trial, re.M)]
             print(case, starts)
         assert off_axis_clips == {"BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1"}, off_axis_clips
+        for direction, takeoff in (("forward", "BOTH_JUMP1"), ("right", "BOTH_JUMPRIGHT1"), ("descending", "BOTH_INAIR1")):
+            trial = text.split(f"READY_FLIP_{direction} ", 1)[1].split("END_READY_FLIP", 1)[0]
+            assert "TRACKED_OPPONENT throw_target" in trial
+            assert f"legsClip={takeoff} " in trial, (direction, takeoff)
+            flips = re.findall(r"^SABER_BIND actor=player1 .*clip=(BOTH_JUMPFLIP\w+) both=1 .*event=jump_attack$", trial, re.M)
+            assert len(flips) == int(direction != "right"), (direction, flips)
+            if direction == "descending":
+                heights = re.findall(r"^testMission: name=player1 .*origin=\(\S+ \S+ ([^ )]+)\)", trial, re.M)
+                assert len(heights) == 2 and float(heights[1]) < float(heights[0]), heights
+                print(f"Player Z before the airborne cut: {heights}")
+            if direction == "right":
+                assert re.search(r"^SABER_BIND actor=player1 .*clip=BOTH_S2_", trial, re.M), direction
+            print(f"Attack from {takeoff}: {flips}")
         flip, jump = flights["off_axis"], flights["locked"]
         assert len(flip) >= 70 and len(jump) >= 70
         def acceleration(samples):
