@@ -2783,26 +2783,18 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		if ( !eligible ) {
 			continue;
 		}
-		static const saberMoveName_t priority[] = { LS_A_BR2TL, LS_A_BL2TR, LS_A_L2R, LS_A_R2L,
-													LS_A_TR2BL, LS_A_TL2BR, LS_A_T2B };
-		bool						 locked		= false;
-		const saberMoveName_t		 cutA =
-			LockCutForPose( attacker->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
-		const saberMoveName_t cutB =
-			LockCutForPose( defender->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
-		for ( int cut = 0; cut < 7; ++cut ) {
-			if ( cutA == priority[ cut ] ) {
-				locked = BeginPair( *attacker, *defender, cutA );
-				break;
-			}
-			if ( cutB == priority[ cut ] ) {
-				locked = BeginPair( *defender, *attacker, cutB );
-				break;
-			}
+		idActor				 &first	 = attackA ? *attacker : *defender;
+		idActor				 &second = attackA ? *defender : *attacker;
+		const saberMoveName_t firstCut =
+			LockCutForPose( first.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		const saberMoveName_t secondCut =
+			LockCutForPose( second.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		const saberMoveName_t lead = LockLeadCut( firstCut, secondCut );
+		if ( lead == LS_NONE ) {
+			RejectLock( first, second, "no_cut_pose" );
+			continue;
 		}
-		if ( cutA == LS_NONE && cutB == LS_NONE ) {
-			RejectLock( *attacker, *defender, "no_cut_pose" );
-		}
+		const bool locked = lead == firstCut ? BeginPair( first, second, lead ) : BeginPair( second, first, lead );
 		if ( locked ) {
 			BladeClashEffect( passes[ i ].guard.crossing );
 		}
