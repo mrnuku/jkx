@@ -3276,6 +3276,11 @@ idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const t
 	if ( !spawnArgs.GetBool( "saber_active" ) || SaberInFlight( ) ) {
 		return saberBoltContact_t::MISS;
 	}
+	if ( DebugActions( ) && contact.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS ) {
+		const float gap = GetPhysics( )->GetAbsBounds( ).ShortestDistance( contact.endpos );
+		gameLocal.Printf( "JEDI_BLADE_IMPACT t=%d actor=%s move=%d bodyGap=%.2f\n", gameLocal.time, GetName( ),
+						  int( saberMoves.Current( ) ), gap );
+	}
 	if ( CombatPhase( ) == READY && !aifl.scripted && GetEnemy( ) != NULL && viewAxis[ 0 ] * -incoming > reflectCone &&
 		 gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) ) {
 		const idVec3			   offset  = contact.endpos - GetPhysics( )->GetAbsBounds( ).GetCenter( );

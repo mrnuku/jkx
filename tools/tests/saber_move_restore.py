@@ -60,6 +60,7 @@ def main():
     parser.add_argument("--missiles-only", action="store_true", help="run only the held missile difficulty matrix")
     parser.add_argument("--guard-volume", action="store_true", help="probe the lateral edge of the wide held guard")
     parser.add_argument("--moving-guard", action="store_true", help="cross a committed cut with a live bolt")
+    parser.add_argument("--jedi-guard", action="store_true", help="cross Luke and Tavion's blades during AI-selected moves")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -123,7 +124,18 @@ def main():
                      'spawn tavion name tavion saber_style 2 map_health 2000 origin "860 -1092 -8" angle 180',
                      'spawn luke name luke saber_style 2 map_health 2000 origin "751 -1092 -10" angle 0',
                      "waitMsec 30000", "echo CUT_COVERAGE_DONE"])
-    if args.moving_guard:
+    if args.jedi_guard:
+        commands = commands[:startup_end] + ["testMission call positionForBolt", "remove tavion", "wait 3",
+                                             "saveGame jedi_volley_start"]
+        for actor in ("luke", "tavion"):
+            commands.extend(["loadGame jedi_volley_start", "wait 3",
+                             'spawn tavion name tavion map_health 15000 origin "860 -1092 -8" angle 180',
+                             'spawn luke name luke map_health 15000 origin "751 -1092 -10" angle 0',
+                             "wait 10", "testMission call startJediVolley"])
+            commands.extend([f"ai_debugActions {actor}", f"echo VOLLEY_{actor}"])
+            commands.extend([f"testMission call cross_{actor}", "wait 9"] * 180)
+            commands.append("echo VOLLEY_END")
+    elif args.moving_guard:
         commands = commands[:startup_end] + ["testMission call positionForBolt", "set g_saberAutoBlocking 0",
                                              "set g_debugWeapon 1", "wait 32"]
         for frame in (16, 18, 20, 22, 24):
@@ -167,6 +179,26 @@ void aimBolt(string projectile, vector offset, vector angles) {
 }
 void launchBoltAt(string projectile, vector offset) { aimBolt(projectile, offset, '0 270 0'); }
 void crossingBolt() { aimBolt("e11_bolt_projectile", '-80 32 24', '0 0 0'); }
+entity volleyEmitter;
+void startJediVolley() {
+    $luke.setEnemy($tavion);
+    $tavion.setEnemy($luke);
+    sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
+    sys.setSpawnArg("def_projectile", "e11_bolt_projectile");
+    volleyEmitter = sys.spawn("info_player_start");
+}
+void crossBlade(entity actor) {
+    vector angles = actor.getAngles();
+    angles_x = 0;
+    angles_z = 0;
+    vector center = actor.getOrigin() + sys.angToForward(angles) * 25 + '0 0 40';
+    angles_y = angles_y + 90;
+    volleyEmitter.setOrigin(center - sys.angToForward(angles) * 72);
+    volleyEmitter.setAngles(angles);
+    volleyEmitter.activate($player1);
+}
+void cross_luke() { crossBlade($luke); }
+void cross_tavion() { crossBlade($tavion); }
 void lateralBolt() {
     vector offset = '0 64 42';
     offset_x = sys.strToFloat(sys.getcvar("test_lateral"));
@@ -181,7 +213,7 @@ void rankOneDefense() {
 }
 ''')
     try:
-        with nullcontext() if args.player_only or args.missiles_only or args.guard_volume or args.moving_guard else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
+        with nullcontext() if args.player_only or args.missiles_only or args.guard_volume or args.moving_guard or args.jedi_guard else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
             native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -189,7 +221,9 @@ void rankOneDefense() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
-    if args.moving_guard:
+    if args.jedi_guard:
+        verify_jedi_guard(text)
+    elif args.moving_guard:
         verified = []
         for frame in (16, 18, 20, 22, 24):
             section = text.split(f"\nSWING_BOLT_{frame} ", 1)[1].split("\nSWING_BOLT_END", 1)[0]
@@ -219,6 +253,31 @@ void rankOneDefense() {
         verify_missiles(text)
     else:
         verify(text, args.player_only)
+
+
+def verify_jedi_guard(text):
+    for actor in ("luke", "tavion"):
+        section = text.split(f"\nVOLLEY_{actor} ", 1)[1].split("\nVOLLEY_END", 1)[0]
+        frames = re.findall(rf"^SABER_POSE t=(\d+) actor={actor} move=(\d+) torso=(\S+) frame=\d+ start=(\d+) end=(\d+)", section, re.M)
+        cuts = {}
+        for tick, move, clip, start, end in frames:
+            if re.match(r"BOTH_A[1-5]_", clip):
+                cuts.setdefault((move, clip, int(start), int(end)), set()).add(int(tick))
+        hits = re.findall(rf"^JEDI_BOLT_(REFLECT|NO_REFLECTION) t=(\d+) actor={actor} ", section, re.M)
+        sustained = []
+        contacts = re.findall(
+            rf"^JEDI_BLADE_IMPACT t=(\d+) actor={actor} move=(\d+) bodyGap=([.\d]+)\n"
+            rf"JEDI_BOLT_(REFLECT|NO_REFLECTION) t=\1 actor={actor} ", section, re.M)
+        for tick_text, move, gap_text, outcome in contacts:
+            tick = int(tick_text)
+            gap = float(gap_text)
+            for (cut_move, clip, start, end), ticks in cuts.items():
+                if cut_move == move and gap > 1 and tick in ticks and start < tick < end - 16 and max(ticks) >= end - 16:
+                    sustained.append((clip, tick, end, outcome, gap))
+        ready = re.findall(rf"^JEDI_BLADE_IMPACT t=\d+ actor={actor} move=1 bodyGap=([.\d]+)$", section, re.M)
+        assert any(float(gap) > 1 for gap in ready), f"No off-body ready contact for {actor}"
+        print(f"{actor}: {len(hits)} bolt contacts, {len(sustained)} during cuts that finished. Examples: {sustained[:3]}")
+        assert sustained, actor
 
 
 def verify_guard(replay):
