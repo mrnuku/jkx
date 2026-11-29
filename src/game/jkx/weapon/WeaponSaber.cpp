@@ -851,6 +851,9 @@ void jkxWeaponSaber::DropHilt( const idVec3 &position, const idVec3 &velocity ) 
 	if ( flight == FLIGHT_HELD && owner->spawnArgs.FindKey( "saberLastFlightAngles" ) ) {
 		angles = owner->spawnArgs.GetAngles( "saberLastFlightAngles" );
 	}
+	if ( flight == FLIGHT_HELD && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "PLAYER_DISARM_AXIS t=%d angles=%s\n", gameLocal.time, angles.ToString( 2 ) );
+	}
 	jkx::SetLooseHiltSpin( spawnArgs, angles, flight == FLIGHT_RETURNING ? 0.0f : spin );
 	saberMoves.ClearBladeHistory( );
 	flightPrevious = false;

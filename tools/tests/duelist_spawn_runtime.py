@@ -594,7 +594,11 @@ def main():
     if args.player_lock_disarm:
         commands = ["g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
                     "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
-                    "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300",
+                    "remove tavion", "wait 4"]
+        if args.player_lock_disarm == "reserve":
+            commands += ["echo PRE_DISARM_THROW", "testMission call faceAwayForThrow", "wait 3",
+                         "openq4_testInput 200 zoom", "wait 240", "echo PRE_DISARM_THROW_END"]
+        commands += ["testMission call setupPlayerLock", "waitMsec 300",
                     "testMission call armLockTarget",
                     "wait 8", "testMission call preparePlayerDisarm", "testMission call armLockTarget", "wait 1",
                     "testHitMaterials player1 saberLock lock_target", "wait 3", "echo SAVE_DISARM_CONTEST", "saveGame player_disarm_contest"]
@@ -1408,6 +1412,13 @@ void setupPlayerGuard() {
     placeOnFloor(second, '838 -1182 0');
     second.setEnemy($player1);''' if args.player_crossed_guard else "") + '''
     sys.println("GUARD_SETUP hp=" + $player1.getHealth() + " defense=" + $player1.getIntKey("saber_defense"));
+}
+void faceAwayForThrow() {
+    placeOnFloor($player1, '820 -1092 0');
+    $player1.setViewAngles('0 90 0');
+    $player1.setKey("saber_active", "1");
+    $player1.setKey("saber_throw", "2");
+    $player1.setKey("force_energy", "100");
 }
 void setupPlayerLock() {
     placeOnFloor($player1, '820 -1092 0');
@@ -2515,6 +2526,11 @@ void killShadow() {
                 assert 1 <= int(value) <= 3 and int(duration) == 0, (cue, value, duration)
         if args.player_lock_disarm == "reserve":
             assert "NO_WINNING_TAP_OBSERVED" not in log and "Saved 'disarm_reserve_pair'" in log
+            preparation = log.split("PRE_DISARM_THROW ", 1)[1].split("PRE_DISARM_THROW_END", 1)[0]
+            axes = re.findall(r"^SABER_FLIGHT_AXIS .*? angles=(.+?) socket=", preparation, re.M)
+            assert axes and "JKX_PLAYER_SABER_CATCH" in preparation
+            caught = tuple(map(float, axes[-1].split()))
+            assert abs((caught[1] - 270 + 180) % 360 - 180) < 0.1, caught
             compared = {}
             sections = re.findall(r"^RESERVE_CASE_(\d+)_(19|20) (.*?)^END_RESERVE_CASE ", log, re.M | re.S)
             assert [(int(i), int(energy)) for i, energy, _ in sections] == [(i, e) for i in range(8) for e in (19, 20)]
@@ -2525,6 +2541,9 @@ void killShadow() {
                 assert len(stats) == 2 and int(stats[1][0]) - int(stats[0][0]) == applied and stats[0][1] == stats[1][1], stats
                 if finish:
                     assert len(finish) == 1 and int(finish[0][1]) == applied, finish
+                    if applied:
+                        drop = re.search(rf"^PLAYER_DISARM_AXIS t={finish[0][0]} angles=(.+)$", section, re.M)
+                        assert drop and tuple(map(float, drop[1].split())) == caught, (caught, drop)
                     assert re.findall(r"^HILT_RESERVE rank=(\d+) energy=(\d+)$", section, re.M) == [
                         ("3", reserve), ("1", str(int(reserve) - applied * 20))]
                     compared.setdefault((offset, finish[0][0]), set()).add(reserve)
