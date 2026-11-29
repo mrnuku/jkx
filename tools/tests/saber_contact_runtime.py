@@ -1420,11 +1420,26 @@ void prepareTravel() {
     if args.allied_contact:
         trial = text.split("ALLIED_STRIKE ", 1)[1].split("END_ALLIED_STRIKE ", 1)[0]
         stats = re.compile(r"^SABER_STATS (\d+) (\d+) (\d+) (\d+)", re.M)
+        multipliers = set()
         def check_region_counts(section):
             before, after = stats.findall(section)
             counts = [int(end) - int(begin) for begin, end in zip(before, after)]
             hits = re.findall(r"^JKX_DUELIST_HIT player1 ally_target ", section, re.M)
             assert hits and min(counts) >= 0 and sum(counts) == len(hits), (counts, len(hits))
+            locations = {}
+            checked = 0
+            for line in section.splitlines():
+                sample = re.match(r"SABER_HIT_LOCATION t=(\d+) victim=ally_target .*?quarters=(\d+)", line)
+                if sample:
+                    locations.setdefault(sample[1], int(sample[2]))
+                body = re.match(r"SABER_BODY_DAMAGE t=(\d+) victim=ally_target incoming=(\d+) location=(\d+) quarters=(\d+) health=(\d+)->(\d+)", line)
+                if body:
+                    tick, incoming, location, quarters, initial, final = map(int, body.groups())
+                    assert location and quarters == locations[str(tick)], line
+                    assert initial - final == (incoming * quarters + 3) // 4, line
+                    multipliers.add(quarters)
+                    checked += 1
+            assert checked == len(hits), (checked, len(hits))
             return counts, after
 
         counts, saved = check_region_counts(trial)
@@ -1439,6 +1454,8 @@ void prepareTravel() {
             print(f"Aimed at {joint}: {counts}")
         restored = stats.findall(text.split("RESTORED_ALLIED_STATS ", 1)[1])
         assert restored == [saved], (restored, saved)
+        assert 4 in multipliers and any(q < 4 for q in multipliers), multipliers
+        print(f"Verified first-contact quarter multipliers against Luke's health: {sorted(multipliers)}")
         print(f"Reload restored the initial strike counts: {saved}")
         return
     if args.look_corpse:

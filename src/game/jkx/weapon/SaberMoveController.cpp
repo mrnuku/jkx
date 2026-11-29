@@ -1033,13 +1033,21 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 			jkxJedi *duelist = static_cast<jkxJedi *>( owner );
 			duelist->RecordSaberEvent( duelist->GetEnemy( ) == victim ? jk2::SEF_HITENEMY : jk2::SEF_HITOBJECT );
 		}
-		const float scale  = idMath::Ceil( amount ) / nominal;
+		const float incoming = idMath::Ceil( amount );
+		const int	quarters = HitWeight( sample.damageLocation ).damageQuarters;
 		if ( player ) {
-			static_cast<idPlayer *>( victim )->DamageAtContact( owner, owner, sample.direction, damage, scale,
-																INVALID_JOINT, &sample.point,
-																HitWeight( sample.damageLocation ).damageQuarters );
+			static_cast<idPlayer *>( victim )->DamageAtContact(
+				owner, owner, sample.direction, damage, incoming / nominal, INVALID_JOINT, &sample.point, quarters );
 		} else {
-			victim->Damage( owner, owner, sample.direction, damage, scale, sample.damageJoint );
+			// The Galak shield and scenery use neutral locations. Preserve their native damage dispatch.
+			const float healthDamage = idMath::Ceil( incoming * ( 0.25f * quarters ) );
+			victim->Damage( owner, owner, sample.direction, damage, healthDamage / nominal, sample.damageJoint );
+			if ( d_saberBattleLog.GetBool( ) && victim->IsType( idActor::Type ) ) {
+				gameLocal.Printf(
+					"SABER_BODY_DAMAGE t=%d victim=%s incoming=%.0f location=%d quarters=%d health=%d->%d\n",
+					gameLocal.time, victim->GetName( ), incoming, int( sample.damageLocation ), quarters, before,
+					victim->health );
+			}
 		}
 		if ( developer.GetBool( ) && before != victim->health ) {
 			gameLocal.Printf(
