@@ -22,6 +22,24 @@ static idCVar d_saberBattleLog( "d_saberBattleLog", "0", CVAR_GAME | CVAR_BOOL,
 static idCVar d_saberTracePose( "d_saberTracePose", "0", CVAR_GAME | CVAR_BOOL,
 								"include posed joint matrices for offline saber contact comparison" );
 
+static idCVar g_saberRealisticCombat( "g_saberRealisticCombat", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+									  "Outcast saber combat damage mode" );
+
+// WP_SaberDamageTrace adjusts held and thrown passes after selecting their ordinary damage.
+static float AdjustSaberDamage( idActor &actor, float damage ) {
+	const int mode = g_saberRealisticCombat.GetInteger( );
+	if ( mode > 1 ) {
+		return mode > 2 || damage > 0.1f ? 25.0f : damage;
+	}
+	if ( actor.IsType( idPlayer::Type ) ) {
+		const float scale = PlayerForceTimeScale( static_cast<const idPlayer &>( actor ) );
+		if ( scale < 1.0f ) {
+			return damage * ( 1.0f - scale );
+		}
+	}
+	return damage;
+}
+
 // WP_SaberBlockNonRandom and the Outcast LS_PARRY_* animation table.
 const char *jkx::MeleeParryClip( idActor &actor, float yaw, const idVec3 &contact, bool broken ) {
 	idVec3		 eye;
@@ -1138,8 +1156,10 @@ void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 		float amount = sample.total;
 		if ( amount > 0.0f ) {
 			if ( armed ) {
-				const float cap = sample.location > 0.0f ? 50.0f * sample.location : 33.0f;
-				amount			= Min( amount * sample.modifier, cap * sweep.baseDamage );
+				if ( !g_saberRealisticCombat.GetBool( ) ) {
+					const float cap = sample.location > 0.0f ? 50.0f * sample.location : 33.0f;
+					amount			= Min( amount * sample.modifier, cap * sweep.baseDamage );
+				}
 				amount			= idMath::ClampFloat( 5.0f, player ? 50.0f : 100.0f, amount );
 			} else {
 				amount = idMath::ClampFloat( 25.0f, 100.0f, amount );
@@ -1178,7 +1198,8 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 							   ( player || jkx::HasEquippedSaber( *victim ) ||
 								 !idStr::Icmp( victim->spawnArgs.GetString( "npc_class", victim->GetEntityDefName( ) ),
 											   "galak_mech" ) ) );
-		const char *damage = mild ? "damage_saber_contact" : jkx::SaberStyleDamageDef( sweep.power );
+		const char *damage = mild && !g_saberRealisticCombat.GetBool( ) ? "damage_saber_contact"
+																		: jkx::SaberStyleDamageDef( sweep.power );
 		// Native scenery consumes the computed amount only with a scaled damage definition.
 		if ( !victim->IsType( idActor::Type ) ) {
 			damage = "damage_saber_brush";
@@ -1328,12 +1349,7 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	blade.due			= true;
 	blade.useArc = SaberSweepUsesArc( current, actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
 									  SaberTimeSlowed( ) );
-	if ( actor.IsType( idPlayer::Type ) ) {
-		const float scale = PlayerForceTimeScale( static_cast<const idPlayer &>( actor ) );
-		if ( scale < 1.0f ) {
-			blade.baseDamage *= 1.0f - scale;
-		}
-	}
+	blade.baseDamage	= AdjustSaberDamage( actor, blade.baseDamage );
 	lastPassTime			 = gameLocal.time;
 	return true;
 }
@@ -1511,19 +1527,17 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	const bool slowed		= SaberTimeSlowed( );
 	blade.useArc			= blade.due && SaberSweepUsesArc( current, clip, slowed );
 	const bool matchingPose = blade.specialAttack || !idStr::Icmp( clip, Clip( current, style ) );
-	blade.baseDamage = attackWindow && matchingPose && !pose->IsDone( gameLocal.time ) ? 2.5f * blade.power : 0.0f;
+	const float poweredDamage = g_saberRealisticCombat.GetBool( )
+									? ( blade.power == 3 ? 10.0f : ( blade.power == 2 ? 5.0f : 2.5f ) )
+									: 2.5f * blade.power;
+	blade.baseDamage		  = attackWindow && matchingPose && !pose->IsDone( gameLocal.time ) ? poweredDamage : 0.0f;
 	if ( SaberInTransitionAny( current ) && Committed( ) ) {
 		if ( matchingPose && !pose->IsDone( gameLocal.time ) ) {
 			const bool powered = blade.power > 2 || FullBody( current, style ) || slowed;
-			blade.baseDamage   = powered ? 2.5f * blade.power : 0.1f;
+			blade.baseDamage   = powered ? poweredDamage : 0.1f;
 		}
 	}
-	if ( actor.IsType( idPlayer::Type ) ) {
-		const float scale = PlayerForceTimeScale( static_cast<const idPlayer &>( actor ) );
-		if ( scale < 1.0f ) {
-			blade.baseDamage *= 1.0f - scale;
-		}
-	}
+	blade.baseDamage = AdjustSaberDamage( actor, blade.baseDamage );
 	if ( !continuous || blade.due ) {
 		passBase	 = base;
 		passTip		 = tip;
