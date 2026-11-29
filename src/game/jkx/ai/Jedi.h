@@ -206,6 +206,7 @@ private:
 	void AdjustAggression( int change );
 	void CombatIdle( idEntity &opponent );
 	void ConsumeSaberEvents( );
+	int FixedSaberStyle( ) const;
 	void AdjustSaberStyle( int requested );
 	bool WeaponBusy( ) const;
 	void UpdateSaberStyle( bool attacking );

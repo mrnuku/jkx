@@ -2403,6 +2403,8 @@ def main():
     parser.add_argument("--check-blade-length", action="store_true", help="measure fully extended blades in a native fight")
     parser.add_argument("--rank-style", choices=("civilian", "crewman", "ensign", "ltjg", "lt"),
                         help="check Reborn cut selection with a different retail rank on the same actor definition")
+    parser.add_argument("--boss-class", choices=("tavion", "desann"),
+                        help="check the boss class overrides the Reborn's rank when selecting a saber style")
     parser.add_argument("--defender-leg-pose", choices=("BOTH_ROLL_F", "BOTH_KNOCKDOWN1", "BOTH_GETUP1"),
                         help="test full-body dodge exclusion during an independently bound leg pose")
     parser.add_argument("--busy-guard", action="store_true", help="pose a long Reborn torso clip while Luke attacks and verify the busy defense")
@@ -2552,6 +2554,8 @@ def main():
         parser.error("--check-blade-length requires a native battle against Desann, Reborn or Tavion")
     if args.rank_style and not (args.native_only and args.battle and args.opponent == "reborn"):
         parser.error("--rank-style requires a native Reborn battle")
+    if args.boss_class and not args.rank_style:
+        parser.error("--boss-class requires --rank-style")
     if args.defender_leg_pose and (args.busy_guard or not (args.native_only and args.battle and args.opponent == "reborn")):
         parser.error("--defender-leg-pose requires a native Reborn battle with independent leg control")
     if args.busy_guard and not (args.native_only and args.battle and args.opponent == "reborn" and args.skill in (0, 2)):
@@ -2730,6 +2734,8 @@ def main():
         stem += "_injured"
     if args.rank_style:
         stem += "_rank_" + args.rank_style
+        if args.boss_class:
+            stem += "_" + args.boss_class
     if args.defender_leg_pose:
         stem += "_" + args.defender_leg_pose.lower()
     if args.busy_guard:
@@ -2867,6 +2873,8 @@ def main():
             opponent_spawn = len(native) - 1
             if args.rank_style:
                 native[opponent_spawn] += f" npc_rank {args.rank_style} health 1000"
+                if args.boss_class:
+                    native[opponent_spawn] += f" npc_class {args.boss_class}"
             if args.busy_guard or args.defender_leg_pose:
                 if args.defender_leg_pose:
                     native[opponent_spawn] += " npc_rank ltjg"
@@ -3605,6 +3613,8 @@ void presentAlternateTarget() {
         observation = re.compile(rf"^JEDI_DODGE_LEGS .*actor=reborn clip={args.defender_leg_pose} ")
     if args.rank_style:
         expected_style = {"civilian": 1, "ltjg": 1, "crewman": 2, "ensign": 2, "lt": 3}[args.rank_style]
+        if args.boss_class:
+            expected_style = {"tavion": 5, "desann": 4}[args.boss_class]
         observation = re.compile(rf"^SABER_POSE .* actor=reborn .* torso=BOTH_A{expected_style}_")
     if args.duck_landing:
         observation = re.compile(r"^DUEL_LAND_DUCK .*actor=reborn ")
