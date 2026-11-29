@@ -1071,7 +1071,7 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	presentation.Present( *owner, base, blade.endpos, tint, 1.0f, 0, owner->GetRenderView( ), blade.fraction >= 1.0f,
 						  true, true );
 	if ( saberMoves.SubmitThrow( *owner, position, base, blade.endpos, flightOldBase, flightOldTip, flightPrevious,
-								 returning ) ) {
+								 flight == FLIGHT_RETURNING ) ) {
 		flightOldBase  = base;
 		flightOldTip   = blade.endpos;
 		flightPrevious = true;

@@ -4380,6 +4380,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 		jk2::ThrownSaberAlert( *this, position, MaxBladeLength( ) );
 	}
 	if ( !brush && !returning && trace.fraction < 1.0f ) {
+		returning = true;
 		spawnArgs.SetBool( "npc_saber_return", true );
 		if ( DeflectThrownHilt( hit, position ) ) {
 			DropThrownHilt( position, travel * speed );

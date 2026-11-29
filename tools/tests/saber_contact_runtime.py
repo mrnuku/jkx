@@ -130,6 +130,9 @@ void faceAwayFromTarget() {
     $throw_target.setOrigin($player1.getOrigin() + '64 140 0');
     $player1.setViewAngles('0 -90 0');
 }
+void staggerThrowContact() {
+    $throw_target.setOrigin($throw_target.getOrigin() + '0 8 0');
+}
 void placeFlipTarget() {
     vector offset = '1 0 0' * sys.strToFloat(sys.getcvar("flipX")) + '0 1 0' * sys.strToFloat(sys.getcvar("flipY"));
     $throw_target.setOrigin($player1.getOrigin() + offset);
@@ -738,10 +741,12 @@ def main() -> None:
                     "testWeaponScope weapon_saber", "pm_thirdPerson 1", "d_saberBattleLog 1",
                     "testMission call throwRank3", "wait 90", "testMission call faceAwayFromTarget", "wait 4",
                     "saveGame tracked_throw_start"]
-        for case in ("tracked", "cleared"):
+        for case in ("tracked", "cleared", "impact"):
             commands += ["loadGame tracked_throw_start", f"echo THROW_{case}"]
             if case == "cleared":
                 commands += ["testMission call forgetThrowTarget"]
+            if case == "impact":
+                commands += ["testMission call staggerThrowContact"]
             commands += ["testMission call holdLookSelection", "wait 3", "testMission call reportRearTrace",
                          "testMission throw_target", "openq4_testInput 950 zoom", "wait 58", "testMission throw_target",
                          "wait 100", "echo END_TRACKED_THROW"]
@@ -948,21 +953,27 @@ void prepareTravel() {
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
     if args.throw_tracking:
-        for case in ("tracked", "cleared"):
+        for case in ("tracked", "cleared", "impact"):
             trial = text.split(f"THROW_{case} ", 1)[1].split("END_TRACKED_THROW", 1)[0]
             key = int(re.search(r"^REAR_LOOK (\d+)", trial, re.M)[1])
-            assert (key > 0) == (case == "tracked"), (case, key)
+            assert (key > 0) == (case != "cleared"), (case, key)
             assert "JKX_PLAYER_SABER_THROW rank=3" in trial and "JKX_PLAYER_SABER_CATCH" in trial, case
             actor = re.search(r"^testMission: name=throw_target .*?origin=\(([-\d.]+) ([-\d.]+) ", trial, re.M)
             target = (float(actor[1]), float(actor[2]))
-            outbound = trial.split("JKX_PLAYER_SABER_RETURN", 1)[0]
+            outbound, inbound = trial.split("JKX_PLAYER_SABER_RETURN", 1)
+            return_damage = re.findall(r"^SABER_PLAYER_FLIGHT .*?baseDamage=([\d.]+)", inbound, re.M)
+            assert return_damage and all(float(value) == 0.1 for value in return_damage), (case, return_damage)
             positions = re.findall(r"^SABER_FLIGHT_AXIS .*?position=([-\d.]+) ([-\d.]+) ", outbound, re.M)
             distances = [math.dist((float(x), float(y)), target) for x, y in positions]
             assert len(distances) > 3, (case, positions)
-            if case == "tracked":
+            if case != "cleared":
                 assert distances[-1] < 32 and distances[0] - distances[-1] > 100, distances
             else:
                 assert min(distances) == distances[0] and distances[-1] - distances[0] > 100, distances
+            if case == "impact":
+                impact_time = int(re.search(r"^SABER_FLIGHT_AXIS t=(\d+)", inbound, re.M)[1])
+                assert re.search(rf"^SABER_PLAYER_FLIGHT t={impact_time} ", inbound, re.M), impact_time
+                print(f"Return damage sampled on the impact tick at {impact_time} ms")
             print(f"{case}: horizontal hilt-to-target distance {distances[0]:.1f} to {distances[-1]:.1f}")
         return
     if args.flight_bolt:
