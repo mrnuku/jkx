@@ -3899,7 +3899,6 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		saberThrowStart = now;
 		spawnArgs.SetFloat( "saberEntityDist", command );
 		saberMoves.ClearBladeHistory( );
-		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 	if ( powerDef.cue != NULL ) {
 		jkx::PlayForceCue( *this, powerDef.cue );

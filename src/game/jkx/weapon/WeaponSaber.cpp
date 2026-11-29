@@ -741,7 +741,6 @@ bool jkxWeaponSaber::StartThrow( ) {
 	owner->spawnArgs.SetInt( "saberThrownCnt", owner->spawnArgs.GetInt( "saberThrownCnt" ) + 1 );
 	flightPrevious = false;
 	UpdateGuidingPose( );
-	StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_PLAYER_SABER_THROW rank=%d origin=%s energy=%d remaining=%d\n", rank, base.ToString( 2 ),
 						  energy, owner->spawnArgs.GetInt( "force_energy" ) );
