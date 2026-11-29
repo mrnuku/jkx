@@ -432,6 +432,8 @@ def wound_replay_commands(style, directional=False, disarm=False, rest_before_at
                                  f"openq4_testInput {hold * 16} {directions[movement]} attack aim tavion joint thoracic"])
             else:
                 commands.append(f"openq4_testInput {hold * 16} attack aim tavion joint thoracic")
+            if cut_pulse is not None and pulse == 0:
+                commands[-1] += " reportAim"
             commands.extend([f"wait {hold}", "openq4_testInput 0", f"wait {rest}", "testMission player1"])
         if directional and style == 1 and movement == "diagonal_left":
             commands.append("echo WOUND_PUSH_RECOVERY")
@@ -629,6 +631,7 @@ def report_wound_trials(trace, style, require_lock=False, directional=False, res
     wounded_lock = False
     played_style = False
     control_poses = None
+    control_aim = None
     divergences = []
     for delay, hold, movement, trial in trials:
         delay = int(delay) + rest_before_attack
@@ -646,10 +649,17 @@ def report_wound_trials(trace, style, require_lock=False, directional=False, res
         if cut_pulse is not None:
             before, boundary, after = trial.partition("WOUND_PULSE_BOUNDARY")
             poses = re.findall(r"^SABER_POSE .+$", before, re.M)
+            aim = re.findall(r"^TEST_AIM .+$", before, re.M)
             assert boundary and poses and ("WOUND_DIRECTED_CUT" in after) == (movement != "stationary"), movement
+            assert aim or cut_pulse == 0, f"{movement}: missing first-attack aim trace"
             if movement == "stationary":
                 control_poses = poses
-            elif poses != control_poses:
+                control_aim = aim
+            elif aim != control_aim:
+                first = next(((a, b) for a, b in zip(aim, control_aim) if a != b), None)
+                divergences.append(f"{movement}: first-attack aim differs before the input change, "
+                                   f"{len(aim)}/{len(control_aim)} samples. Trial/control: {first}")
+            if poses != control_poses:
                 different = [sample for sample, control in zip(poses, control_poses) if sample != control]
                 divergences.append(f"{movement}: {len(different)} changed poses, {len(poses)}/{len(control_poses)} "
                                    f"samples. First difference: {different[:1]}")
