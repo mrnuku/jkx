@@ -111,7 +111,6 @@ def check_falling_hilt(falling, tick, end_time):
 
 def check_grounded_follow(falling):
     section = falling.split("POST_FIGHT_FOLLOW ", 1)[1].split("END_FOLLOW ", 1)[0]
-    assert "noclip OFF" in section
     samples = re.findall(r"^FOLLOW_AFTER_LOCK player=(.+?) floor=([.\d]+) luke=(.+?) leader=1 enemy=0$", section, re.M)
     assert len(samples) == 2, samples
     distances = []
@@ -179,7 +178,7 @@ def main():
         label = "pit-saber-lock-removal"
     cfg = profile / f"jkx/configs/{label}.cfg"
     commands = (
-        "devmap jk2/pit", "notarget", "noclip", "setviewpos 806 -1370 4 0 90 0",
+        "devmap jk2/pit", "notarget", "setviewpos 806 -1370 144 0 90 0",
         "remove tavion", "wait 80",
         'spawn tavion name tavion origin "820 -1092 -31.75" angle 180',
         'spawn luke name luke origin "772 -1092 -31.75" angle 0',
@@ -228,7 +227,7 @@ def main():
                          "echo FALLING_RELOAD", "loadGame saber_falling_fixture", "ai_debugActions *", "wait 100",
                          "echo END_FALLING_RELOAD")
         if args.grounded_follow:
-            commands += ("echo POST_FIGHT_FOLLOW", "getviewpos", "setviewpos 806 -1370 144 0 90 0", "noclip",
+            commands += ("echo POST_FIGHT_FOLLOW", "getviewpos", "setviewpos 806 -1370 144 0 90 0",
                          "wait 100", "testMission call reportFollow", "wait 450", "testMission call reportFollow",
                          "wait 2", "echo END_FOLLOW")
         if args.boss_threshold:
@@ -292,6 +291,10 @@ def main():
                          "wait 8", f"echo REPLACE_{removed}",
                          f'spawn {removed} name {removed} origin "{x} -1092 -8" angle {yaw}',
                          "wait 2", "testMission call faceReplacement", "wait 420", "echo END_REPLACEMENT"]
+    if args.lock_only:
+        start = commands.index("echo SAVE_PAIR")
+        commands = commands[:start] + ("testMission call checkSpectatorFloor",
+                                       'screenshot "screenshots/pit-lock-placement.png"') + commands[start:]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -301,6 +304,14 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
+        if args.lock_only:
+            stream.write("""
+void checkSpectatorFloor() {
+    vector p = $player1.getOrigin();
+    float fraction = sys.trace(p + '0 0 4', p - '0 0 4', $player1.getMins(), $player1.getMaxs(), 1, $player1);
+    sys.println("SPECTATOR_FLOOR fraction=" + fraction + " origin=" + p);
+}
+""")
         if args.partner_removal:
             stream.write("void faceReplacement() { $luke.setEnemy($tavion); $tavion.setEnemy($luke); }\n")
         if args.pose_break:
@@ -389,6 +400,10 @@ void watchFinisher() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
+    if args.lock_only:
+        support = re.search(r"^SPECTATOR_FLOOR fraction=([.\d]+) origin=(.+)$", text, re.M)
+        assert support and 0 < float(support[1]) < 1, "Spectator feet did not settle at the Pit floor"
+        print(support[0])
     if args.partner_removal:
         assert "TEST_SABER_LOCK entered=1" in text
         for removed, survivor in (("tavion", "luke"), ("luke", "tavion")):
