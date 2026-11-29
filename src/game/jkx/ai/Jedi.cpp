@@ -1975,7 +1975,7 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 
 void jkxJedi::AdjustSaberStyle( int requested ) {
 	const int authored = spawnArgs.GetInt( "saber_style", "0" );
-	const int offense  = spawnArgs.GetInt( "saber_offense", "3" );
+	const int offense  = spawnArgs.GetInt( "saber_offense" );
 	const int level	   = authored > 0 ? idMath::ClampInt( 1, 5, authored )
 									  : jk2::JediSaberStyle( team == TEAM_STROGG, Rank( ), requested, offense );
 	spawnArgs.SetInt( "saberAnimLevel", level );
@@ -2089,11 +2089,12 @@ void jkxJedi::UpdateSaberStyle( bool attacking ) {
 }
 
 bool jkxJedi::HasQuickReactions( ) const {
-	const int defense = spawnArgs.GetInt( "saber_defense", "3" );
+	const int	defense	 = spawnArgs.GetInt( "saber_defense" );
+	const char *npcClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
 	const int skill	  = g_skill.GetInteger( );
-	return idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0 ||
-		   ( Rank( ) == jk2::RANK_COMMANDER && idStr::Icmp( GetEntityDefName( ), "jedi" ) == 0 ) ||
-		   ( defense > 1 && skill > 1 ) || ( defense > 2 && skill > 0 );
+	return idStr::Icmp( npcClass, "tavion" ) == 0 ||
+		   ( Rank( ) == jk2::RANK_COMMANDER && idStr::Icmp( npcClass, "jedi" ) == 0 ) || ( defense > 1 && skill > 1 ) ||
+		   ( defense > 2 && skill > 0 );
 }
 
 void jkxJedi::ReadIncomingSwing( bool decide ) {
