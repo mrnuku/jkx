@@ -102,9 +102,43 @@ def stage_jedi_voices(root, retail, q4, refresh=False):
     print(f"Jedi voices: {len(profiles)} profiles, {len(files) - 2} samples, {len(changed)} changed files")
 
 
+def build_pit_navigation(root, q4):
+    from convert_kejim_campaign import native_run
+
+    runtime = root / ".install"
+    scratch = root / ".tmp/jkx/converter-scratch"
+    label = "pit-duelist-navigation"
+    local_map = scratch / "jkx/maps/jk2/pit.map"
+    if local_map.exists() and local_map.read_bytes() != (runtime / "jkx/maps/jk2/pit.map").read_bytes():
+        raise RuntimeError("Pit compiler input differs from the playable map")
+    (scratch / f"{label}-process.log").unlink(missing_ok=True)
+    (scratch / "jkx/logs" / f"{label}.log").unlink(missing_ok=True)
+    receipt = native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(strict=True), scratch,
+                         root / ".tmp/jkx/runtime-cache", label,
+                         ["+runAAS", "-type", "aas48", "-playerFlood", "jk2/pit"], 180)
+    relative = "maps/jk2/pit.aas48"
+    output = runtime / "jkx" / relative
+    if f"writing {output}".casefold() not in receipt.casefold():
+        raise RuntimeError("Compiler did not publish the requested Pit navigation file")
+    check_pit_navigation(runtime)
+
+
+def check_pit_navigation(runtime):
+    maps = runtime / "jkx/maps/jk2"
+    mesh = maps / "pit.aas48"
+    def crc(path):
+        with path.open(encoding="ascii") as source:
+            return source.readline(), source.readline(), source.readline()
+    if (not mesh.is_file() or crc(mesh) != crc(maps / "pit.aas32")
+            or not re.search(r"^areas [1-9]\d* \{", mesh.read_text(encoding="ascii"), re.M)):
+        raise RuntimeError("Pit needs its populated aas48 mesh. Run stage_pit_duelists.py --build-navigation --q4 <installation>.")
+
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("actors", choices=("kyle_gameplay", "luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser", "shadowtrooper", "shadowtrooper2"), nargs="+")
+    actors = ("kyle_gameplay", "luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser", "shadowtrooper", "shadowtrooper2")
+    parser.add_argument("actors", nargs="*", metavar="ACTOR")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh-meshes", action="store_true", help="rebuild actor meshes with their existing skin materials")
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
@@ -116,6 +150,13 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, help="Quake 4 installation")
     parser.add_argument("--build-navigation", action="store_true", help="build Pit navigation for the larger Desann hull")
     args = parser.parse_args()
+    for actor in args.actors:
+        if actor not in actors:
+            parser.error(f"unknown Pit duelist {actor}")
+    if not args.actors and not args.build_navigation:
+        parser.error("select at least one actor or --build-navigation")
+    if args.build_navigation and not args.q4:
+        parser.error("navigation compilation requires --q4")
     if "kyle_gameplay" in args.actors and not args.refresh_meshes:
         parser.error("Use --refresh-meshes for the player rig")
     root = Path(__file__).resolve().parents[2]
@@ -202,26 +243,4 @@ if __name__ == "__main__":
         else:
             publish(root, actor)
     if args.build_navigation:
-        if not args.q4:
-            parser.error("navigation compilation requires --q4")
-        from convert_kejim_campaign import native_run
-
-        runtime = root / ".install"
-        scratch = root / ".tmp/jkx/converter-scratch"
-        label = "pit-duelist-navigation"
-        local_map = scratch / "jkx/maps/jk2/pit.map"
-        if local_map.exists() and local_map.read_bytes() != (runtime / "jkx/maps/jk2/pit.map").read_bytes():
-            raise RuntimeError("Pit compiler input differs from the playable map")
-        (scratch / f"{label}-process.log").unlink(missing_ok=True)
-        (scratch / "jkx/logs" / f"{label}.log").unlink(missing_ok=True)
-        receipt = native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
-                             root / ".tmp/jkx/runtime-cache", label,
-                             ["+runAAS", "-type", "aas48", "-playerFlood", "jk2/pit"], 180)
-        relative = "maps/jk2/pit.aas48"
-        output = runtime / "jkx" / relative
-        if f"writing {output}".casefold() not in receipt.casefold():
-            raise RuntimeError("Compiler did not publish the requested Pit navigation file")
-        text = output.read_text()
-        baseline = (runtime / "jkx/maps/jk2/pit.aas32").read_text()
-        if text.splitlines()[2] != baseline.splitlines()[2] or not re.search(r"^areas [1-9]\d+ \{", text, re.M):
-            raise RuntimeError("Pit AAS48 is empty or belongs to a different map")
+        build_pit_navigation(root, args.q4)
