@@ -41,7 +41,10 @@ void raiseContactTarget() {
     step.setOrigin(stepOrigin);
     step.setContents(1);
 }
-void alliedContactSetup() {
+void prepareCutTarget() {
+    $ally_target.setHealth(1);
+}
+void contactSetup(string actor) {
     $tavion.remove();
     $player1.setOrigin('800 -1220 -31.75');
     $player1.setViewAngles('0 90 0');
@@ -50,8 +53,10 @@ void alliedContactSetup() {
     sys.setSpawnArg("angle", "90");
     sys.setSpawnArg("health", "10000");
     sys.setSpawnArg("ignoreEnemies", "1");
-    sys.spawn("luke");
+    sys.spawn(actor);
 }
+void alliedContactSetup() { contactSetup("luke"); }
+void rebornCutSetup() { contactSetup("reborn"); }
 void throwSetup() {
     $player1.setOrigin( '800 -1220 -31.75' );
     $player1.setViewAngles( '0 90 0' );
@@ -731,6 +736,7 @@ def main() -> None:
     parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
     parser.add_argument("--rear-range", action="store_true", help="check backward attack selection between two Pit opponents")
     parser.add_argument("--look-corpse", action="store_true", help="check saber target selection after an opponent dies")
+    parser.add_argument("--ordinary-cut", action="store_true", help="exercise lethal full-speed player cuts on a posed Pit target")
     parser.add_argument("--allied-contact", action="store_true", help="strike allied Luke with a held saber on upper Pit")
     parser.add_argument("--medium-flip", action="store_true", help="jump during a medium windup against an off-axis opponent")
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
@@ -763,7 +769,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
+    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -1010,6 +1016,16 @@ def main() -> None:
                     'spawn stormtrooper name live_opponent origin "840 -1050 -31.75" team 1 ignoreEnemies 1',
                     "wait 4", "testMission call clearLookOpponent", "wait 3", "testMission call reportTrackedOpponent",
                     "wait 2", "echo SABER_SMOKE_DONE"]
+    if args.ordinary_cut:
+        label = "pit-player-limb-cuts"
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
+                    "saberStyle 2", "notarget", "d_saberBattleLog 1", "testMission call rebornCutSetup", "wait 24",
+                    "testMission call prepareCutTarget", "wait 2", "saveGame saber_cut_stance", "wait 2"]
+        for joint in ("thoracic", "rhand", "lradius", "cranium", "pelvis", "rhumerus"):
+            for move in ("", "left 50"):
+                commands += ["loadGame saber_cut_stance", f"echo CUT_TRIAL_{joint}", "wait 2",
+                             f"openq4_testInput 1300 {move} attack aim ally_target joint {joint}", "wait 105", "echo CUT_TRIAL_END"]
+        commands.append("echo SABER_SMOKE_DONE")
     if args.allied_contact:
         label = "pit-player-allied-contact"
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
@@ -1416,6 +1432,15 @@ void prepareTravel() {
         assert flip[-1][5] == 0 and abs(flip[-1][4]) < 0.1
         print(f"Flip gravity {acceleration(flip):.1f}, ordinary jump {acceleration(jump):.1f}; "
               f"flip apex {max(row[1] for row in flip):.2f}, landed at {flip[-1][1]:.2f}.")
+        return
+    if args.ordinary_cut:
+        halves = re.findall(r"^SABER_HAND_DETACH actor=ally_target hand=(\S+) wrist=(\S+).*?poseError=([\d.]+)", text, re.M)
+        if not halves:
+            raise RuntimeError("No ordinary fatal swing detached a limb")
+        for limb, body, error in halves:
+            assert (root / ".install/jkx" / limb).is_file() and (root / ".install/jkx" / body).is_file()
+            assert float(error) < 0.01, (limb, error)
+        print("Ordinary fatal cut meshes:", sorted({pair[0] for pair in halves}))
         return
     if args.allied_contact:
         trial = text.split("ALLIED_STRIKE ", 1)[1].split("END_ALLIED_STRIKE ", 1)[0]
