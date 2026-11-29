@@ -66,6 +66,10 @@ def schedule_contact(cfg, log):
 
 
 def check_sweeps(trace):
+    shove = re.search(r"^SABER_SHOVE_PROBE target=first velocity=([-\d.]+) ([-\d.]+) ([-\d.]+)$", trace, re.M)
+    assert shove, "Luke's hilt segment did not reach the first enemy hull"
+    x, y, z = map(float, shove.groups())
+    assert 0 < x <= 200 and abs(y) < 0.01 and z == 0, shove[0]
     samples = re.findall(r"^SABER_PROBE_TOTAL mode=(\d) victims=(\d+) damage=([\d.]+)", trace, re.M)
     assert [int(row[1]) for row in samples] == [2, 2, 0, 2, 2, 0], samples
     assert float(samples[0][2]) == 0 and float(samples[1][2]) > 0, samples
