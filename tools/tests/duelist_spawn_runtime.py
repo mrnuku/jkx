@@ -11,6 +11,40 @@ from contextlib import contextmanager, nullcontext
 
 
 @contextmanager
+def schedule_reserve_checkpoint(game, label):
+    """Rewind a measured contest to just before its winning input."""
+    cfg = game / "configs/disarm_reserve_rewind.cfg"
+    log = game / f"logs/{label}.log"
+    log.unlink(missing_ok=True)
+    cfg.write_text("echo NO_WINNING_TAP_OBSERVED\n", encoding="ascii")
+    done = threading.Event()
+
+    def watch():
+        while not done.wait(0.1):
+            if not log.is_file():
+                continue
+            start, _, trial = log.read_text(errors="replace").partition("RESERVE_PROBE ")
+            ticks = re.findall(r"^SABER_LOCK_TICK t=(\d+)", start, re.M)
+            win = re.search(r"^SABER_UNLOCK time=(\d+) .*?winner=lock_target ", trial, re.M)
+            if ticks and win:
+                wait = (int(win[1]) - int(ticks[-1])) // 16 - 4
+                if wait > 0:
+                    temp = cfg.with_suffix(".next")
+                    temp.write_text(f"wait {wait}\n", encoding="ascii")
+                    temp.replace(cfg)
+                return
+
+    worker = threading.Thread(target=watch)
+    worker.start()
+    try:
+        yield
+    finally:
+        done.set()
+        worker.join()
+        cfg.unlink(missing_ok=True)
+
+
+@contextmanager
 def schedule_loose_hilt(game, label):
     """Replay a real winning tap and save the released hilt while it is still airborne."""
     cfg = game / "configs/player_loose_schedule.cfg"
@@ -440,7 +474,7 @@ def main():
     ambush.add_argument("--player-knockaway", choices=("ordinary", "realistic"),
                         help="attack a rank-three defender with a fast cut and check the player's loose hilt")
     ambush.add_argument("--player-guard-disarm", nargs="?", const="auto", choices=("auto", "unguarded", "unguarded-medium"), help="face a Reborn with rank-one saber defense on the upper Pit floor")
-    ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand"), help="exercise the low-health player lock finishers")
+    ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand", "reserve"), help="exercise the low-health player lock finishers or compare the 19/20 Force reserve")
     ambush.add_argument("--player-lock-pressure", action="store_true", help="measure held and tapped player attack against a zero-strength opponent")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
@@ -564,14 +598,26 @@ def main():
                     "testMission call armLockTarget",
                     "wait 8", "testMission call preparePlayerDisarm", "testMission call armLockTarget", "wait 1",
                     "testHitMaterials player1 saberLock lock_target", "wait 3", "echo SAVE_DISARM_CONTEST", "saveGame player_disarm_contest"]
-        trial_count = 12 if args.player_lock_disarm == "hand" else 4
-        for offset in range(args.lock_rng_offset, args.lock_rng_offset + trial_count):
-            commands += [f"echo DISARM_OFFSET_{offset}"]
-            if offset:
-                commands += ["loadGame player_disarm_contest"] + ["testMission call advanceDisarmRandom1"] * offset
-            commands += ["wait 700", "echo PLAYER_DISARM_TRIAL_END"]
-        if args.player_lock_disarm == "disarm":
-            commands += ["exec configs/player_loose_schedule.cfg"]
+        if args.player_lock_disarm == "reserve":
+            replay = ["loadGame player_disarm_contest"] + ["testMission call advanceDisarmRandom1"] * args.lock_rng_offset
+            commands += [*replay, "echo RESERVE_PROBE", "wait 620", *replay, "exec configs/disarm_reserve_rewind.cfg",
+                         "saveGame disarm_reserve_pair"]
+            for offset in range(8):
+                for reserve in (19, 20):
+                    commands += ["loadGame disarm_reserve_pair", f"echo RESERVE_CASE_{offset}_{reserve}",
+                                 f"testMission call setDisarmReserve{reserve}"]
+                    commands += ["testMission call advanceDisarmRandom1"] * offset
+                    commands += ["testMission call reportDisarmReserve", "wait 90", "testMission call reportDisarmReserve",
+                                 "wait 2", "echo END_RESERVE_CASE"]
+        else:
+            trial_count = 12 if args.player_lock_disarm == "hand" else 4
+            for offset in range(args.lock_rng_offset, args.lock_rng_offset + trial_count):
+                commands += [f"echo DISARM_OFFSET_{offset}"]
+                if offset:
+                    commands += ["loadGame player_disarm_contest"] + ["testMission call advanceDisarmRandom1"] * offset
+                commands += ["wait 700", "echo PLAYER_DISARM_TRIAL_END"]
+            if args.player_lock_disarm == "disarm":
+                commands += ["exec configs/player_loose_schedule.cfg"]
     if args.player_lock_throw:
         commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
                     "god", "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
@@ -1995,7 +2041,8 @@ void killShadow() {
 ''')
     try:
         fixed_tic = args.player_knockaway or args.player_break_guard or args.player_crossed_guard or args.player_parry_timing or args.player_guard_follow or args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
-        with schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else nullcontext():
+        with (schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else
+              schedule_reserve_checkpoint(game, label) if args.player_lock_disarm == "reserve" else nullcontext()):
             log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                              profile, root / ".tmp/jkx/runtime-cache", label,
                              (["+set", "com_fixedTic", "1"] if fixed_tic else []) +
@@ -2466,6 +2513,24 @@ void killShadow() {
                 assert 0 <= int(value) <= 75 and int(duration) > 0, (cue, value, duration)
             else:
                 assert 1 <= int(value) <= 3 and int(duration) == 0, (cue, value, duration)
+        if args.player_lock_disarm == "reserve":
+            assert "NO_WINNING_TAP_OBSERVED" not in log and "Saved 'disarm_reserve_pair'" in log
+            compared = {}
+            sections = re.findall(r"^RESERVE_CASE_(\d+)_(19|20) (.*?)^END_RESERVE_CASE ", log, re.M | re.S)
+            assert [(int(i), int(energy)) for i, energy, _ in sections] == [(i, e) for i in range(8) for e in (19, 20)]
+            for offset, reserve, section in sections:
+                finish = re.findall(r"^SABER_LOCK_FINISH t=(\d+) .*loser=player1 outcome=disarm applied=(\d) hp=20 ", section, re.M)
+                applied = int(bool(finish) and reserve == "20")
+                stats = re.findall(r"^HILT_STATS forceUses=(\d+) throws=(\d+)$", section, re.M)
+                assert len(stats) == 2 and int(stats[1][0]) - int(stats[0][0]) == applied and stats[0][1] == stats[1][1], stats
+                if finish:
+                    assert len(finish) == 1 and int(finish[0][1]) == applied, finish
+                    assert re.findall(r"^HILT_RESERVE rank=(\d+) energy=(\d+)$", section, re.M) == [
+                        ("3", reserve), ("1", str(int(reserve) - applied * 20))]
+                    compared.setdefault((offset, finish[0][0]), set()).add(reserve)
+            assert compared and all(reserves == {"19", "20"} for reserves in compared.values()), compared
+            print("Identical disarm decisions at 19/20 Force (offset, time):", list(compared))
+            return
         if args.player_lock_disarm == "hand":
             checked = 0
             for trial in log.split("PLAYER_DISARM_TRIAL_END"):
