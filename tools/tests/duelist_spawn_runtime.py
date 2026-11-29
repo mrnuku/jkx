@@ -66,6 +66,11 @@ def schedule_loose_hilt(game, label):
                     commands += ["testMission call advanceDisarmRandom1"] * int(offset)
                     commands += ["testMission call reportDisarmReserve", f"wait {wait}",
                                  "testMission call reportDisarmReserve", "wait 2", "echo END_DISARM_RESERVE"]
+                for health in (25, 26):
+                    commands += ["loadGame player_disarm_contest", f"echo DISARM_HEALTH_{health}",
+                                 f'script "$player1.setHealth({health});"']
+                    commands += ["testMission call advanceDisarmRandom1"] * int(offset)
+                    commands += ["testMission player1", f"wait {wait}", "echo END_DISARM_HEALTH"]
                 commands += ["loadGame player_loose_hilt", "g_gravity 800", "testMission call setHiltOwnerGravity",
                              "wait 3", "echo RETAIL_HILT_GRAVITY",
                              "testMission call sampleHiltOwnerVelocity", "wait 16", "echo END_RETAIL_HILT_GRAVITY"]
@@ -2370,6 +2375,18 @@ void killShadow() {
             readings = re.findall(r"^HILT_RESERVE rank=(\d+) energy=(\d+)$", trial, re.M)
             assert readings == [("3", str(reserve)), ("1", str(reserve - 20 * applied))], readings
             print(f"Disarm at {reserve} Force: applied={applied}, final rank and energy={readings[-1]}")
+        contest_frames = {}
+        for health in (25, 26):
+            trial = log.split(f"DISARM_HEALTH_{health} ", 1)[1].split("END_DISARM_HEALTH", 1)[0]
+            assert re.search(rf"^testMission: name=player1 .*?health={health}\b", trial, re.M), health
+            assert re.search(rf"^SABER_UNLOCK time={replay[1]} .*winner=lock_target ", trial, re.M), health
+            ticks = re.findall(r"^SABER_LOCK_TICK t=\d+ actor=player1 peer=lock_target .*?hp=(\d+),", trial, re.M)
+            assert ticks and int(ticks[-1]) == health, (health, ticks[-1:])
+            contest_frames[health] = re.findall(r"^SABER_LOCK_TICK t=(\d+) actor=player1 peer=lock_target frame=(\d+) ", trial, re.M)
+            finishes = re.findall(r"^SABER_LOCK_FINISH t=(\d+) victor=lock_target loser=player1 outcome=(\w+) applied=(\d+) hp=(-?\d+) ", trial, re.M)
+            assert finishes == ([(replay[1], "disarm", "1", "25")] if health == 25 else []), (health, finishes)
+            print(f"Same Reborn victory at {health} player health: {finishes or 'no finisher'}")
+        assert contest_frames[25] and contest_frames[25] == contest_frames[26], "Contest diverged before release"
         contests = log.split("PLAYER_DISARM_TRIAL_END")
         if not any("outcome=disarm applied=1 hp=20" in part and "JKX_PLAYER_SABER_CATCH" in part for part in contests):
             raise RuntimeError("No catch in an immediate pickup trial")
