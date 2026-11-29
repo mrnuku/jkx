@@ -1,6 +1,7 @@
 #ifndef __GAME_WEAPON_SABER_OFFENSE_H__
 #define __GAME_WEAPON_SABER_OFFENSE_H__
 
+#include "../OutcastRandom.h"
 #include "../ai/AlertEvents.h"
 #include "SaberMoveData.h"
 #include "SaberSweep.h"
@@ -25,10 +26,14 @@ inline idVec3 FlipOverVelocity( const idActor &actor, const idEntity &target, co
 	return velocity;
 }
 
+inline saberMoveName_t FlipOverMove( ) {
+	return jk2::RandomInteger( gameLocal.random, 2 ) ? LS_A_FLIP_STAB : LS_A_FLIP_SLASH;
+}
+
 inline const char *FlipOverAttack( const idActor &actor, const idEntity &target, const idVec3 &forward,
 								   idVec3 &velocity ) {
 	velocity = FlipOverVelocity( actor, target, forward );
-	return gameLocal.random.RandomInt( 2 ) != 0 ? "BOTH_JUMPFLIPSTABDOWN" : "BOTH_JUMPFLIPSLASHDOWN1";
+	return saberMoveData[ FlipOverMove( ) ].anim;
 }
 
 // Outcast wp_saber.cpp's near-blade contact tolerance, in map units.

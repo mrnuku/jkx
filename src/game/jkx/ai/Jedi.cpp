@@ -1882,7 +1882,7 @@ jkx::saberMoveName_t jkxJedi::ChooseFlipAttack( ) {
 	if ( !CanFlipOver( *target, forward ) ) {
 		return jkx::LS_NONE;
 	}
-	const jkx::saberMoveName_t flip = JediRandomInt( 2 ) ? jkx::LS_A_FLIP_STAB : jkx::LS_A_FLIP_SLASH;
+	const jkx::saberMoveName_t flip = jkx::FlipOverMove( );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_FLIP_CHOICE t=%d actor=%s from=%d request=%d airborne=%d\n", gameLocal.time, GetName( ),
 						  int( saberMoves.Current( ) ), int( flip ), int( !GetPhysics( )->HasGroundContacts( ) ) );
