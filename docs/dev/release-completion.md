@@ -10,6 +10,8 @@ does not restore the withdrawn release. See
 
 ## JKX saber combat
 
+- Saber cuts launch detached parts at their Outcast speeds. Arms travel more slowly than hands, and legs receive a smaller impulse.
+
 - Saber hits preserve the calculated damage when fractional weapon scaling would otherwise add or lose a health point.
 
 - Wounded Jedi wait the full Outcast pain interval before choosing another attack.

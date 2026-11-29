@@ -22,7 +22,7 @@ public:
 
 	static void Capture( idActor &actor, pose_t &pose );
 	static void Detach( idActor &actor, const pose_t &pose );
-	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location );
+	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location, const idVec3 &impact );
 	static bool CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
 						  const idVec3 &blade );
 	void Think( ) override;

@@ -144,10 +144,13 @@ void jkxSeveredHand::Capture( idActor &actor, pose_t &frame ) {
 }
 
 void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame ) {
-	Detach( actor, frame, jkx::HL_HAND_RT );
+	const jointHandle_t hand = actor.GetAnimator( )->GetJointHandle( "rhand" );
+	if ( hand != INVALID_JOINT && hand < frame.joints.Num( ) ) {
+		Detach( actor, frame, jkx::HL_HAND_RT, frame.origin + frame.joints[ hand ].ToVec3( ) * frame.axis );
+	}
 }
 
-void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t location ) {
+void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t location, const idVec3 &impact ) {
 	const cutPart_t *part = CutPart( location );
 	if ( !part || g_dismemberment.GetInteger( ) < part->level ) {
 		return;
@@ -220,11 +223,23 @@ void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	physics.SetBouncyness( 0.5f );
 	physics.SetFriction( 0.6f, 0.6f, 0.6f );
 	hand->SetPhysics( &physics );
-	idVec3 direction = point - frame.actorOrigin;
+	idVec3 direction = impact - frame.actorOrigin;
 	direction.Normalize( );
-	physics.SetLinearVelocity( frame.velocity + direction * 200.0f );
-	const float pitch = gameLocal.random.RandomInt( 601 ) - 300;
-	const float yaw	  = gameLocal.random.RandomInt( 1601 ) - 800;
+	int speed	   = 150;
+	int pitchLimit = 200;
+	int yawLimit   = 400;
+	if ( location == jkx::HL_HAND_RT || location == jkx::HL_HAND_LT ) {
+		speed	   = 200;
+		pitchLimit = 300;
+		yawLimit   = 800;
+	} else if ( location == jkx::HL_WAIST || location == jkx::HL_LEG_RT || location == jkx::HL_LEG_LT ) {
+		speed	   = 100;
+		pitchLimit = 100;
+		yawLimit   = 200;
+	}
+	physics.SetLinearVelocity( frame.velocity + direction * speed );
+	const float pitch = jk2::RandomInteger( gameLocal.random, 2 * pitchLimit + 1 ) - pitchLimit;
+	const float yaw	  = jk2::RandomInteger( gameLocal.random, 2 * yawLimit + 1 ) - yawLimit;
 	physics.SetAngularVelocity( idVec3( 0, DEG2RAD( pitch ), DEG2RAD( yaw ) ) );
 	hand->BecomeActive( TH_THINK | TH_PHYSICS );
 	hand->UpdateVisuals( );
@@ -248,6 +263,8 @@ void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 		idVec3 sample;
 		idMat3 sampleAxis;
 		hand->GetJointWorldTransform( wrist, gameLocal.time, sample, sampleAxis );
+		gameLocal.Printf( "SABER_LIMB_LAUNCH actor=%s part=%s speed=%.2f pitch=%.1f yaw=%.1f\n", actor.GetName( ),
+						  part->piece, ( physics.GetLinearVelocity( ) - frame.velocity ).Length( ), pitch, yaw );
 		gameLocal.Printf( "SABER_HAND_DETACH actor=%s hand=%s wrist=%s joints=%d origin=%s poseError=%.4f hilt=%d\n",
 						  actor.GetName( ), handModel->Name( ), wristModel->Name( ), hand->animator.NumJoints( ),
 						  point.ToString( 2 ), ( sample - point ).Length( ), int( heldHilt ) );
