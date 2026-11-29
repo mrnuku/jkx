@@ -12072,6 +12072,8 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 	work -= library.Diagnostic( ).references;
 	const shaderView_t			implicit;
 	const idList<unsigned char> bytes;
+	idList<idStr>				stumpMaterials;
+	stumpMaterials.SetNum( surfaces.Num( ) );
 	for ( const limbMeshes_t &cut : humanoidCuts ) {
 		int			limb	  = -1;
 		int			caps[ 2 ] = { -1, -1 };
@@ -12132,6 +12134,9 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 				selected[ i ] = ( ancestor == limb ) == ( side == 0 ) ? materials[ i ] : NULL;
 			}
 			selected[ caps[ side ] ] = capMaterials[ side ].c_str( );
+			if ( side == 1 ) {
+				stumpMaterials[ caps[ side ] ] = capMaterials[ side ];
+			}
 			const idStr path =
 				outputNamespace.Assets( "models" ) + stem + ( side ? cut.bodySuffix : cut.limbSuffix ) + ".md5mesh";
 			const idStr pending = path + ".pending";
@@ -12147,6 +12152,30 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 			}
 			owned.Append( path );
 		}
+	}
+	idList<const char *> bodyMaterials = materials;
+	bool				 hasStump	   = false;
+	for ( int i = 0; i < stumpMaterials.Num( ); ++i ) {
+		if ( !stumpMaterials[ i ].IsEmpty( ) ) {
+			bodyMaterials[ i ] = stumpMaterials[ i ].c_str( );
+			hasStump		   = true;
+		}
+	}
+	if ( hasStump ) {
+		const idStr path	= outputNamespace.Assets( "models" ) + stem + "_cut_body.md5mesh";
+		const idStr pending = path + ".pending";
+		bool		wrote	= false;
+		{
+			idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+			wrote = static_cast<idFile *>( file ) &&
+					WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), bodyMaterials.Ptr( ), true ) &&
+					file->Sync( );
+		}
+		if ( !wrote || !fileSystem->PromoteFile( pending, path ) ) {
+			fileSystem->RemoveFileChecked( pending );
+			return false;
+		}
+		owned.Append( path );
 	}
 	return true;
 }
