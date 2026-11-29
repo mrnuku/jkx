@@ -11,6 +11,7 @@ does not restore the withdrawn release. See
 ## JKX saber combat
 
 - Loading a newly saved game restores the saber style you selected, including when you saved with a blaster equipped.
+- Changing levels carries your saber style and whether you left the blade on or off.
 
 Kyle, Luke, Desann and enemy Jedi now use their Outcast saber hums. Throwing the saber silences the hum at the hand until the catch.
 

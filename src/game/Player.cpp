@@ -3786,6 +3786,11 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "saber_offense", spawnArgs.GetInt( "saber_offense" ) );
 		playerInfo.SetInt( "saber_throw", spawnArgs.GetInt( "saber_throw" ) );
 		playerInfo.SetInt( "saber_defense", spawnArgs.GetInt( "saber_defense" ) );
+		jkxWeaponSaber::StorePlayerStyle( playerInfo );
+		bool active;
+		if ( spawnArgs.GetBool( "saber_active", "0", active ) ) {
+			playerInfo.SetBool( "saber_active", active );
+		}
 		playerInfo.SetInt( "force_energy", JK2ForceEnergy( spawnArgs ) );
 		playerInfo.SetInt( "ammo_powercell", spawnArgs.GetInt( "ammo_powercell" ) );
 		playerInfo.SetInt( "ammo_metal_bolts", spawnArgs.GetInt( "ammo_metal_bolts" ) );
@@ -3841,6 +3846,7 @@ void idPlayer::RestorePersistantInfo( void ) {
 	}
 
 	if ( IsJK2ForceWorld( ) ) {
+		jkxWeaponSaber::RestorePlayerStyle( persistent );
 		const int rank	 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const int energy = JK2ForceEnergy( spawnArgs );
 		spawnArgs.SetInt( "force_jump_level", rank );

@@ -989,13 +989,16 @@ def main() -> None:
         commands = ["devmap jk2/pit", "wait 90", "give all", "testMission call prepareTravel",
                     "com_fixedTic 1", "testWeaponScope weapon_saber", "wait 90",
                     "openq4_testInput 80 zoom", "wait 180",
-                    "wait 2", "echo BEFORE_TRAVEL", "listSpawnArgs player1",
+                    "saberStyle 3", "openq4_testInput 32 impulse 2", "wait 40",
+                    "echo BEFORE_TRAVEL", "listSpawnArgs player1",
                     "trigger travel_exit", "wait 160", "echo AFTER_TRAVEL", "listSpawnArgs player1",
+                    "set d_saberBattleLog 1", "openq4_testInput 384 attack", "wait 100",
+                    "testMission call reportHolsteredHilt", "wait 2",
                     "com_fixedTic 1", "testWeaponScope weapon_saber", "wait 90", "d_saberBattleLog 1",
                     "echo SPAWN_THROW", "openq4_testInput 80 zoom", "wait 180",
                     "saveGame saber_throw_count", "echo UPPER_THROW",
                     "testWeaponScope weapon_saber", "testMission call throwSetup", "wait 90",
-                    "openq4_testInput 80 zoom", "wait 180",
+                    "openq4_testInput 80 zoom", "wait 120", "openq4_testInput 240 attack", "wait 90",
                     "echo COUNT_AFTER_TWO", "listSpawnArgs player1", "loadGame saber_throw_count", "wait 30",
                     "testMission call lowThrowRank1", "wait 20", "openq4_testInput 80 zoom", "wait 60",
                     "echo COUNT_RESTORED", "listSpawnArgs player1",
@@ -1115,6 +1118,11 @@ void prepareTravel() {
             assert re.search(r'^"saber_throw"\s+(?:\^7)?"1"$', segment, re.M), "Lost saber throw rank"
         assert '"travel_marker"' in before and '"travel_marker"' not in after
         initial, launches = after.split("SPAWN_THROW ", 1)
+        for section in (before, initial):
+            assert re.search(r'^"saber_active"\s+(?:\^7)?"0"$', section, re.M), "Lost extinguished blade during travel"
+        assert re.search(r'^"saberAnimLevel"\s+(?:\^7)?"3"$', initial, re.M), "Lost strong style during travel"
+        assert "HILT_EQUIPMENT weapon=weapon_saber loose=0 active=1" in initial
+        assert re.search(r"^SABER_BIND actor=player1 .*?clip=BOTH_A3_", initial, re.M), "Missing strong cut on arrival"
         spawn, upper = launches.split("UPPER_THROW ", 1)
         upper, counts = upper.split("COUNT_AFTER_TWO ", 1)
         twice, restored = counts.split("COUNT_RESTORED ", 1)

@@ -38,7 +38,8 @@ public:
 	void StopSwing( );
 	void InterruptMoveForForceThrow( );
 	bool ToggleSaber( ) override;
-	static void StorePlayerStyle( idPlayer &player );
+	static void StorePlayerStyle( idDict &state );
+	static void RestorePlayerStyle( const idDict &state );
 	static void SaveEquipped( const idPlayer &player, idSaveGame *savefile );
 	static void RestoreEquipped( idPlayer &player, idRestoreGame *savefile );
 	void BindRestoredModels( idPlayer &player );
