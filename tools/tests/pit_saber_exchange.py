@@ -2474,6 +2474,37 @@ def blade_intervals(trace, retail):
     return intervals
 
 
+def report_running_cut_phase(reference, native):
+    """Compare blade elevation only where both logs sampled the same authored phase."""
+    samples = []
+    for trace, retail in ((reference, True), (native, False)):
+        phases = {}
+        timing = r"range=(\d+),\d+ rate=[\d.]+" if retail else r"start=(\d+) end=(\d+)"
+        pattern = (r"(?:DUEL|SABER)_POSE t=(\d+) actor=player1? move=10 torso=BOTH_A2_T__B_ "
+                   rf"frame=([\d.]+) {timing} legs=BOTH_RUN2? .*?base=([\d. -]+) tip=([\d. -]+)$")
+        for match in re.finditer(pattern, trace, re.M):
+            values = match.groups()
+            if retail:
+                phase = float(values[1]) - int(values[2]) + 1
+            else:
+                # The 11-frame non-looping MD5 spans ten intervals from start to end.
+                tick, frame, start, end = map(int, values[:4])
+                phase = 1 + 10 * (tick - start) / (end - start)
+                if not math.isclose(phase, 11) and math.floor(phase) != frame:
+                    raise RuntimeError(f"Overhead cut phase {phase} disagrees with native frame {frame}")
+            delta = [b - a for a, b in zip(map(float, values[-2].split()), map(float, values[-1].split()))]
+            if math.hypot(*delta) > 1:
+                phases.setdefault(round(phase, 2), []).append(math.degrees(math.atan2(delta[2], math.hypot(*delta[:2]))))
+        samples.append(phases)
+    retail, native = samples
+    shared = sorted(retail.keys() & native.keys())
+    if not shared:
+        print("Running cut: no coincident fractional frame recorded")
+    for phase in shared:
+        print(f"Running cut at frame {phase:.2f}, blade elevation in degrees: "
+              f"OpenJK2 {[round(a, 1) for a in retail[phase]]}, JKX {[round(a, 1) for a in native[phase]]}")
+
+
 def report_matched_blades(reference, native):
     retail = blade_intervals(reference, True)
     staged = blade_intervals(native, False)
@@ -4812,7 +4843,10 @@ void presentAlternateTarget() {
                         raise RuntimeError(f"Luke did not face back along Desann's changed bearing: {poses[-1:]}")
                     print(f"{sample[0]} actual victim yaw={poses[-1][0]}")
         if args.openjo_trace_module and not args.native_only:
-            report_matched_blades(reference_log.read_text(errors="replace"), native_trace)
+            reference_trace = reference_log.read_text(errors="replace")
+            report_matched_blades(reference_trace, native_trace)
+            if args.running_cut:
+                report_running_cut_phase(reference_trace, native_trace)
     if args.battle:
         if any(f"testMission: name={actor} health=" not in log for actor in ("luke", args.opponent)):
             raise RuntimeError("Both duelists must be present for a full battle")
