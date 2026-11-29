@@ -422,9 +422,18 @@ def test_config_arguments(profile: Path, cinematics: bool) -> list[str]:
     for source, name in names:
         target = config_directory / name
         data = (ROOT / "tools/jkx" / source).read_bytes()
-        if target.is_symlink() or (target.exists() and target.read_bytes() != data):
+        if target.is_symlink():
             raise ValueError(f"Conflicting automation configuration: {target}")
-        if not target.exists():
+        if target.exists():
+            existing = target.read_bytes()
+            if existing != data:
+                # Refresh only the known previous copy of the shared test profile.
+                previous = [b"set s_volume 0.05" if line == b"set s_volume 0" else line
+                            for line in data.splitlines()]
+                if source != "test.cfg" or existing.splitlines() != previous:
+                    raise ValueError(f"Conflicting automation configuration: {target}")
+                target.write_bytes(data)
+        else:
             with target.open("xb") as stream:
                 stream.write(data)
         arguments.extend(("+exec", "configs/" + name))
@@ -441,7 +450,7 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
         "fs_copyfiles": "0", "com_BinaryRead": "0", "com_BinaryWrite": "0", "r_hiddenWindow": "0" if visible else "1",
         "r_fullscreen": "0", "r_renderApi": "gl", "win_noActivate": "1", "win_viewlog": "0",
         "com_skipLogoVideos": "1", "com_skipModVideos": "1", "g_autoSkipCinematics": "0" if cinematics else "1",
-        "s_volume": "0.05",
+        "s_volume": "0",
         "s_musicVolume": "0", "ui_autoJoin": "0", "logFile": "2",
         "logFileName": f"logs/{engine_log.name}",
     }
@@ -455,7 +464,8 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     with process_log.open("xb") as stream:
         subprocess.run(arguments + path_commands + config_arguments + command + ["+quit"], cwd=runtime, stdout=stream,
-                       stderr=subprocess.STDOUT, timeout=timeout, check=True, **options)
+                       stderr=subprocess.STDOUT, timeout=timeout, check=True,
+                       env={**os.environ, "ALSOFT_DRIVERS": "null"}, **options)
     process_text = process_log.read_text(encoding="utf-8", errors="replace")
     engine_text = engine_log.read_text(encoding="utf-8", errors="replace") if engine_log.is_file() else ""
     text = process_text + "\n" + engine_text
