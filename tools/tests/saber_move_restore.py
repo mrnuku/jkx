@@ -294,6 +294,9 @@ void rankOneDefense() {
                 health = list(map(int, re.findall(r"testMission: name=aim_target health=(\d+)", section)))
                 assert len(health) == 2 and health[0] > health[1], health
                 print("Enemy health before and after reflected bolts:", health)
+                impacts = re.findall(r"^SABER_RETURN_HIT actor=player1 victim=aim_target accuracy=(\d)$", section, re.M)
+                assert impacts and set(impacts) == {"0"}, impacts
+                print(f"{len(impacts)} returned bolts hit the enemy without adding player accuracy credit.")
             print(f"{case}: {len(rays)} redirects, first direction {rays[0][2:]}")
     elif args.jedi_guard:
         verify_jedi_guard(text)

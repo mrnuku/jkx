@@ -1189,21 +1189,30 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 // RAVEN BEGIN
 // jshepard: Single Player- if the the player is the attacker and the victim is teammate, don't play any blood effects.
 	bool willPlayDamageEffect = true;
+	int		   originalShooter;
+	const bool redirected		= spawnArgs.GetInt( "lastEnemy", "0", originalShooter );
+	const bool countForAccuracy = !redirected || originalShooter == owner.GetSpawnId( );
 
-// jnewquist: Use accessor for static class type 
-		if ( owner.GetEntity() && owner.GetEntity()->IsType( idPlayer::GetClassType() ) ) {
-			// if the projectile hit an ai
-			if ( ent->IsType( idAI::GetClassType() ) ) {
-				idPlayer *player = static_cast<idPlayer *>( owner.GetEntity() );
+	// jnewquist: Use accessor for static class type
+	if ( owner.GetEntity( ) && owner.GetEntity( )->IsType( idPlayer::GetClassType( ) ) ) {
+		// if the projectile hit an ai
+		if ( ent->IsType( idAI::GetClassType( ) ) ) {
+			idPlayer *player = static_cast<idPlayer *>( owner.GetEntity( ) );
+			if ( countForAccuracy ) {
 				player->AddProjectileHits( 1 );
+			}
+			if ( redirected && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+				gameLocal.Printf( "SABER_RETURN_HIT actor=%s victim=%s accuracy=%d\n", player->GetName( ),
+								  ent->GetName( ), int( countForAccuracy ) );
+			}
 
-// jshepard: Single Player- if the the player is the attacker and the victim is teammate, don't play any blood effects.
-				idAI * ai_ent = static_cast<idAI* >(ent);
-				if( ai_ent->team == player->team)	{
-					willPlayDamageEffect = false;
-				}
+			// jshepard: Single Player- if the the player is the attacker and the victim is teammate, don't play any blood effects.
+			idAI *ai_ent = static_cast<idAI *>( ent );
+			if ( ai_ent->team == player->team ) {
+				willPlayDamageEffect = false;
 			}
 		}
+	}
 
 // RAVEN END
 
@@ -1240,7 +1249,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 			}
 
 			if( owner && owner->IsType( idPlayer::GetClassType() ) && ent->IsType( idActor::GetClassType() ) ) {
-				statManager->WeaponHit( (const idActor*)(owner.GetEntity()), ent, methodOfDeath, hitCount == 0 );			
+				statManager->WeaponHit( ( const idActor * )( owner.GetEntity( ) ), ent, methodOfDeath,
+										countForAccuracy && hitCount == 0 );
 				hitCount++;
 			}
 		}
@@ -1691,6 +1701,10 @@ void idProjectile::Event_EmitDamage ( idEntity* ignore ) {
 void idProjectile::RedirectSaberBolt( idActor &wielder, const idVec3 &origin, const idVec3 &direction, float speed ) {
 	const idMat3 axis		 = direction.ToMat3( );
 	const idQuat orientation = axis.ToQuat( );
+	// G_ReflectMissile retains the first shooter when a bolt changes hands again.
+	if ( owner.GetEntity( ) && !spawnArgs.FindKey( "lastEnemy" ) ) {
+		spawnArgs.SetInt( "lastEnemy", owner.GetSpawnId( ) );
+	}
 	SetOwner( &wielder );
 	physicsObj.GetClipModel( )->SetOwner( &wielder );
 	if ( IsType( jkxBoltProjectile::Type ) ) {

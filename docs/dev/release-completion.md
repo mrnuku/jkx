@@ -12871,3 +12871,5 @@ A rocket or alternate repeater round can explode against your lightsaber. Its bl
 An alternate DEMP2 shot now bursts when it strikes a held lightsaber.
 
 A repeatedly deflected blaster bolt can still be blocked after its sixteenth redirect.
+
+Returning an enemy bolt with your saber can hurt its target without inflating your shooting accuracy.
