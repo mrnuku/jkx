@@ -1108,11 +1108,8 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	spawnArgs.SetVector( "throw_position", position );
 	idVec3		   base;
 	idMat3		   axis;
-	idAngles angles( 0.0f, spawnArgs.GetFloat( "throw_yaw" ) + MS2SEC( age ) * jkx::HiltSpinSpeed( rank ) + 180.0f,
-					 0.0f );
-	if ( returning ) {
-		angles = ( -PlayerThrowForward( *owner ) ).ToAngles( );
-	}
+	const idAngles angles = jkx::FlyingHiltAngles( returning, PlayerThrowForward( *owner ),
+												   spawnArgs.GetFloat( "throw_yaw" ), jkx::HiltSpinSpeed( rank ), age );
 	if ( !PresentFlyingHilt( *hilt, position, angles, base, axis ) || spawnArgs.GetBool( "throw_unlit" ) ) {
 		return;
 	}

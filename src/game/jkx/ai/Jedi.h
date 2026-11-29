@@ -177,11 +177,12 @@ private:
 	void EndForceChannel( bool playRelease );
 	bool ForceTrace( const idActor &target, float range ) const;
 	void UpdateThrownSaber( );
+	idAngles ThrowViewAngles( );
 	idVec3 ThrownSaberAim( const idVec3 &hand, float distance );
 	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );
 	bool RequestsHiltPickup( ) const;
 	bool SaberThrowButton( ) const;
-	void DropThrownHilt( const idVec3 &position, const idVec3 &velocity );
+	void DropThrownHilt( const idVec3 &position, const idVec3 &velocity, bool fromHand = false );
 	void PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &position, bool returning );
 	bool SaberInFlight( ) const;
 	static bool ReadLitThrow( const idActor &actor, idVec3 &position, idVec3 &direction, bool includeReturning );
