@@ -393,10 +393,22 @@ int main( ) {
 	const int  results[]  = { 2, 1, 0 };
 	const bool expected[] = { false, false, false, false, true };
 	for ( int i = 0; i < 5; ++i ) {
-		if ( jkx::BrokenGuardDisarm( jkx::LS_A_T2B, 3, false, jkx::LS_READY, i != 0, i == 1 ? 2 : 1,
+		if ( jkx::BrokenGuardDisarm( jkx::LS_A_T2B, 3, false, jkx::LS_READY, i != 0, false, i == 1 ? 2 : 1,
 									 [ & ]( int bound ) {
 										 return bound == 3 && rolls < 3 ? results[ rolls++ ] : -1;
 									 } ) != expected[ i ] ) {
+			return 34;
+		}
+	}
+	for ( int defense = 0; defense <= 3; ++defense ) {
+		int		   draws = 0;
+		const bool disarm =
+			jkx::BrokenGuardDisarm( jkx::LS_A_T2B, 3, false, jkx::LS_READY, false, true, defense, [ & ]( int count ) {
+				++draws;
+				return count == 3 ? 0 : -1;
+			} );
+		if ( disarm != ( defense < 2 ) || draws != ( defense < 2 ? 1 : 0 ) ||
+			 jkx::CanDisarmOnParry( false, false, defense ) ) {
 			return 34;
 		}
 	}
