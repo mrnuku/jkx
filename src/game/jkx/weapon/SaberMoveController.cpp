@@ -2006,7 +2006,7 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 				won = AdvanceLockFrame( side.lockPose, strength, i ? peerCount : count, i ? count : peerCount,
 										side.lockFrame, opposing.lockFrame );
 				if ( strength >= 0 && !won ) {
-					if ( strength > 0 ) {
+					if ( lockFrame != previousFrame || peer->lockFrame != previousPeerFrame ) {
 						lockBlendFrom		 = previousFrame;
 						peer->lockBlendFrom	 = previousPeerFrame;
 						lockBlendStart		 = gameLocal.time;

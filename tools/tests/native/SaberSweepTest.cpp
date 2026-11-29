@@ -425,8 +425,9 @@ int main( ) {
 	}
 
 	int frame	  = 12;
-	int peerFrame = 14;
-	if ( jkx::AdvanceLockFrame( jkx::LOCK_CW, 0, 20, 22, frame, peerFrame ) || frame != 12 || peerFrame != 14 ||
+	int peerFrame = 12;
+	if ( jkx::AdvanceLockFrame( jkx::LOCK_CW, -1, 20, 22, frame, peerFrame ) || frame != 12 || peerFrame != 12 ||
+		 jkx::AdvanceLockFrame( jkx::LOCK_CW, 0, 20, 22, frame, peerFrame ) || frame != 12 || peerFrame != 14 ||
 		 jkx::AdvanceLockFrame( jkx::LOCK_CW, 3, 20, 22, frame, peerFrame ) || frame != 15 || peerFrame != 17 ||
 		 jkx::AdvanceLockFrame( jkx::LOCK_CCW, 2, 22, 20, peerFrame, frame ) || frame != 15 || peerFrame != 15 ||
 		 !jkx::AdvanceLockFrame( jkx::LOCK_CCW, 15, 22, 20, peerFrame, frame ) || peerFrame != 0 ||
