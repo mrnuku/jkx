@@ -5028,13 +5028,28 @@ void jkxJedi::UpdateBlade( ) {
 		// PM_TorsoAnimation uses the legs while a loose saber rests on the floor.
 		// Leave unfinished reactions and separately owned Force or scripted poses alone.
 		const phase_t phase = CombatPhase( );
-		if ( spawnArgs.GetInt( "saberSettledTime", "-1" ) >= 0 && health > 0 && !aifl.scripted && !cinematic &&
+		if ( SaberInFlight( ) && health > 0 && !aifl.scripted && !cinematic &&
 			 !jkx::InBrokenParry( saberMoves.Current( ) ) &&
 			 ( phase == READY || phase == SABER_FLIGHT || phase == RECOVER ) ) {
 			const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 			const idAnimBlend *legs	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-			if ( legs->AnimNum( ) && ( torso->GetEndTime( ) < 0 || torso->IsDone( gameLocal.time ) ) &&
-				 ( torso->AnimNum( ) != legs->AnimNum( ) || torso->GetStartTime( ) != legs->GetStartTime( ) ) ) {
+			if ( spawnArgs.GetInt( "saberSettledTime", "-1" ) < 0 ) {
+				const char *clip  = torso->AnimFullName( );
+				const bool	dodge = !idStr::Icmpn( clip, "BOTH_DODGE_", 11 );
+				const bool force = !idStr::Icmpn( clip, "BOTH_FORCE", 10 ) ||
+								   !idStr::Icmpn( clip, "BOTH_MINDTRICK", 14 ) || !idStr::Icmp( clip, "BOTH_CHOKE1" ) ||
+								   !idStr::Icmp( clip, "BOTH_GESTURE1" ) || !idStr::Icmp( clip, "BOTH_RESISTPUSH" );
+				const int  pull	 = GetAnim( ANIMCHANNEL_TORSO, "BOTH_SABERPULL" );
+				if ( pull && torso->AnimNum( ) != pull && !dodge &&
+					 ( !force || ( torso->GetEndTime( ) >= 0 && torso->GetEndTime( ) - gameLocal.time < 300 ) ) ) {
+					animator.PlayAnim( ANIMCHANNEL_TORSO, pull, gameLocal.time, 100 );
+					if ( DebugActions( ) ) {
+						gameLocal.Printf( "DUEL_HILT_GUIDE t=%d actor=%s torso=%s\n", gameLocal.time, GetName( ),
+										  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+					}
+				}
+			} else if ( legs->AnimNum( ) && ( torso->GetEndTime( ) < 0 || torso->IsDone( gameLocal.time ) ) &&
+						( torso->AnimNum( ) != legs->AnimNum( ) || torso->GetStartTime( ) != legs->GetStartTime( ) ) ) {
 				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 100 );
 			}
 		}

@@ -4003,6 +4003,9 @@ void presentAlternateTarget() {
                 if args.hilt_recovery == "clear":
                     if end[1] != "SABER_CATCH" or not pull or pull[2] != settle[1]:
                         raise RuntimeError("Missing a clear pull followed by wrist catch")
+                    guide = re.findall(r"^DUEL_HILT_GUIDE t=(\d+) actor=desann torso=BOTH_SABERPULL$", flight[pull.end():], re.M)
+                    if guide != [pull[1]]:
+                        raise RuntimeError(f"Expected one guiding pose at pull {pull[1]}, got {guide}")
                 elif args.hilt_recovery == "ledge":
                     launch = re.search(r"^DUEL_CHASE_LAUNCH t=(\d+) actor=desann ", flight[settle.end():], re.M)
                     if not launch or "HILT_LEDGE" not in flight or not re.search(
