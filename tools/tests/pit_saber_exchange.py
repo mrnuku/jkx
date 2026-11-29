@@ -247,6 +247,9 @@ def check_fast_player_sweeps(trace, sweeps):
 
 
 def check_pit_force_speed(trace, sweeps, rank):
+    energy = re.search(r"^SPEED_ENERGY initial=(\d+) maxActive=(\d+) expiry=(\d+)$", trace, re.M)
+    if not energy or int(energy[1]) >= 100 or energy[1] != energy[2]:
+        raise RuntimeError(f"Player Force energy rose during Speed or was not sampled: {energy}")
     scale = 1 - 0.25 * rank
     duration = int(10000 * scale)
     tick = int(16 * scale)
@@ -2957,7 +2960,7 @@ def main():
             native.extend(["openq4_testInput 1800 forcelightning aim tavion", "waitMsec 1850"])
         if args.player_speed and i == 2:
             reference.extend(["force_speed", "wait 4"])
-            native.extend(["openq4_testInput 50 impulse 56", "waitMsec 80"])
+            native.extend(["openq4_testInput 50 impulse 56", "waitMsec 80", "testMission call observeSpeedEnergy"])
         if movement:
             reference.append("+" + movement)
         if attack:
@@ -3015,6 +3018,22 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.player_speed:
+        functions.append("""
+void observeSpeedEnergy() {
+    float expiry = $player1.getIntKey("force_speed_until");
+    float energy = $player1.getIntKey("force_energy");
+    float maxEnergy = energy;
+    while (sys.getTime() * 1000 < expiry) {
+        float current = $player1.getIntKey("force_energy");
+        if (current > maxEnergy) {
+            maxEnergy = current;
+        }
+        sys.waitFrame();
+    }
+    sys.println("SPEED_ENERGY initial=" + energy + " maxActive=" + maxEnergy + " expiry=" + expiry);
+}
+""")
     if args.wounded_checkpoint or args.replay_wound:
         functions.append("""
 void checkpointWoundedPlayer() {
