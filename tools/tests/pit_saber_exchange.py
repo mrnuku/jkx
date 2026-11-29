@@ -902,11 +902,20 @@ def check_pain_reload(trace):
 def check_wounded_replay(trace):
     original, marker, replay = trace.partition("WOUND_REPLAY ")
     wound = re.search(r"^PIT_WOUNDED hp=(\d+) opponent=(\d+)", original, re.M)
-    assert marker and wound and 0 < int(wound[1]) <= 25 and int(wound[2]) > 0, "Missing live wound"
+    if not wound:
+        hits = re.findall(r"^JKX_DUELIST_HIT tavion player1 (-?\d+) t=(\d+)", original, re.M)
+        raise AssertionError(f"No live wound checkpoint. Player hit history (health, ms): {hits}")
+    assert marker and 0 < int(wound[1]) <= 25 and int(wound[2]) > 0
     assert original.count("PIT_WOUNDED hp=") == 1 and "WOUND_REPLAY_END" in replay
     for actor, hp in (("player1", wound[1]), ("tavion", wound[2])):
         restored = re.search(rf"^testMission: name={actor} health=(-?\d+)", replay, re.M)
         assert restored and restored[1] == hp, (actor, hp, restored)
+        definition = re.search(rf"^testMissionDef: name={actor} def=(\S+)", replay, re.M)
+        original_def = re.search(rf"^testMissionDef: name={actor} def=(\S+)", original, re.M)
+        if actor == "tavion":
+            assert definition and definition[1] == "tavion", definition
+        else:
+            assert original_def and definition and original_def[1] == definition[1], (original_def, definition)
     positions = re.findall(r"^testMission: name=player1 .*?origin=\(([-.\d ]+)\)", replay, re.M)
     assert positions and all(float(point.split()[2]) >= -60 for point in positions)
     assert "SABER_PLAYER_SWEEP " in replay, "Player failed to resume blade contact tracing"
@@ -915,6 +924,22 @@ def check_wounded_replay(trace):
           f"{chances.count('1')} of {len(chances)} lock draws eligible")
     report_player_lock_results(replay)
     return original
+
+
+def check_player_finisher_health(trace):
+    """Use both fighters' health before the finisher; a lethal result already reports negative HP."""
+    ticks = {}
+    for line in trace.splitlines():
+        if line.startswith("SABER_LOCK_TICK "):
+            state = re.search(r"t=(\d+) actor=(\w+) peer=(\w+) .*?hp=(-?\d+),(-?\d+)", line)
+            if state:
+                ticks[int(state[1])] = {state[2]: int(state[4]), state[3]: int(state[5])}
+        elif line.startswith("SABER_LOCK_FINISH "):
+            finish = re.search(r"t=(\d+) victor=(\w+) loser=(\w+) outcome=(hand|disarm)", line)
+            if finish and {finish[2], finish[3]} == {"player1", "tavion"}:
+                hp = ticks[int(finish[1])][finish[3]]
+                limit = 50 if finish[3] == "tavion" else 10 if finish[4] == "hand" else 25
+                assert 0 < hp <= limit, f"Ineligible {finish[4]} against {finish[3]} at {hp} HP: {line}"
 
 
 def report_player_lock_results(trace):
@@ -3296,7 +3321,12 @@ def main():
                            "testMission player1", "echo WOUND_MOVE_END"])
     tap_cycles = 60
     if args.wounded_checkpoint:
-        native.extend(["set pit_wound_saved 0", "set pit_wound_load echo"])
+        native.extend(["set pit_wound_action echo", 'set pit_wound_arg ""', "set pit_wound_load echo",
+                       "testMission call checkpointWoundedPlayer"])
+        wound_configs = profile / "jkx/configs"
+        (wound_configs / "pit_wound_save.cfg").write_text(
+            'set pit_wound_action echo\nset pit_wound_arg ""\nsaveGame pit_wounded_duel\n', encoding="ascii")
+        wound_waits = set()
     if args.reload_player_pain:
         native.extend(["set pit_pain_saved 0", "set pit_pain_load echo"])
     input_start = len(native)
@@ -3361,7 +3391,14 @@ def main():
         if args.wounded_checkpoint:
             wound_replay.extend(native[interval_start:])
             wound_replay.append("wait 1")
-            native.extend(["testMission call checkpointWoundedPlayer", "wait 1", "$ pit_wound_action pit_wounded_duel"])
+            # One wound can last only four ticks between consecutive saber hits.
+            # Keep the input held while checking the scheduled save each tick.
+            polling = wound_configs / f"pit_wound_wait_{frames}.cfg"
+            if frames not in wound_waits:
+                polling.write_text("wait 1\n$ pit_wound_action $ pit_wound_arg\n" * max(1, round(ms / 16)), encoding="ascii")
+                wound_waits.add(frames)
+            interval = native[interval_start:]
+            native[interval_start:] = ["exec configs/" + polling.name if cmd == f"waitMsec {ms}" else cmd for cmd in interval]
         if args.reload_player_pain:
             native.extend(["testMission call savePlayerPain", "wait 1", "$ pit_pain_action pit_player_pain"])
         if i in capture_indices:
@@ -3369,8 +3406,10 @@ def main():
         if args.battle:
             native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
     if args.wounded_checkpoint:
-        native.extend(["echo WOUND_REPLAY", "$ pit_wound_load pit_wounded_duel", "wait 1", "testMission player1",
-                       "testMission tavion", *wound_replay, "echo WOUND_REPLAY_END"])
+        (wound_configs / "pit_wound_replay.cfg").write_text(
+            "\n".join(["loadGame pit_wounded_duel", "wait 1", "testMission player1", "testMission tavion",
+                       *wound_replay, "echo WOUND_REPLAY_END"]) + "\n", encoding="ascii")
+        native.extend(["echo WOUND_REPLAY", "$ pit_wound_load configs/pit_wound_replay.cfg"])
     if args.tap_attacks:
         # Expand one cycle at a time inside the console command buffer.
         cycle = profile / "jkx/configs/pit_attack_taps.cfg"
@@ -3418,13 +3457,14 @@ void observeSpeedEnergy() {
     if args.wounded_checkpoint or args.replay_wound:
         functions.append("""
 void checkpointWoundedPlayer() {
-    float hp = $player1.getHealth();
-    sys.setcvar("pit_wound_action", "echo");
-    if (sys.getcvar("pit_wound_saved") == "0" && hp > 0 && hp <= 25 && $tavion.getHealth() > 0) {
-        sys.println("PIT_WOUNDED hp=" + hp + " opponent=" + $tavion.getHealth());
-        sys.setcvar("pit_wound_action", "saveGame");
-        sys.setcvar("pit_wound_load", "loadGame");
-        sys.setcvar("pit_wound_saved", "1");
+    while ($player1.getHealth() > 25 && $tavion.getHealth() > 0) {
+        sys.waitFrame();
+    }
+    if ($player1.getHealth() > 0 && $tavion.getHealth() > 0) {
+        sys.println("PIT_WOUNDED hp=" + $player1.getHealth() + " opponent=" + $tavion.getHealth());
+        sys.setcvar("pit_wound_action", "exec");
+        sys.setcvar("pit_wound_arg", "configs/pit_wound_save.cfg");
+        sys.setcvar("pit_wound_load", "exec");
     }
 }
 """)
@@ -3979,8 +4019,10 @@ void presentAlternateTarget() {
         check_wound_movement(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
     if args.replay_wound or args.wounded_checkpoint:
-        if "Savegame script checksum mismatch" in engine_log.read_text(encoding="utf-8", errors="replace"):
+        wound_log = engine_log.read_text(encoding="utf-8", errors="replace")
+        if "Savegame script checksum mismatch" in wound_log:
             raise RuntimeError("Pit restarted instead of restoring the duel. Regenerate the isolated save with --wounded-checkpoint.")
+        check_player_finisher_health(wound_log)
     if args.desann_guard:
         report_desann_guard(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
