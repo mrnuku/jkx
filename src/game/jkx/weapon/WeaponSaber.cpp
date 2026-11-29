@@ -683,11 +683,11 @@ bool jkxWeaponSaber::UsingForceInFlight( const idPlayer &player ) {
 }
 
 bool jkxWeaponSaber::StartThrow( ) {
-	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
+	if ( owner == NULL || !( owner->usercmd.buttons & BUTTON_ZOOM ) || altHeld || flight != FLIGHT_HELD ||
+		 owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || !handMountReady || !IsReady( ) ||
-		 saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE || wfl.disabled || IsHidden( ) ||
-		 PlayerBlocksSaberLaunch( *owner ) || owner->spawnArgs.GetBool( "script_unarmed" ) ||
-		 owner->spawnArgs.GetBool( "script_player_locked" ) ) {
+		 wfl.disabled || IsHidden( ) || PlayerBlocksSaberLaunch( *owner ) ||
+		 owner->spawnArgs.GetBool( "script_unarmed" ) || owner->spawnArgs.GetBool( "script_player_locked" ) ) {
 		return false;
 	}
 	const int rank			= idMath::ClampInt( 0, 3, owner->spawnArgs.GetInt( "saber_throw" ) );
@@ -1586,7 +1586,7 @@ stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 	if ( flight != FLIGHT_HELD || gameLocal.time < owner->spawnArgs.GetInt( "saberPainUntil" ) ) {
 		return SRESULT_WAIT;
 	}
-	if ( owner != NULL && ( owner->usercmd.buttons & BUTTON_ZOOM ) != 0 && !altHeld && StartThrow( ) ) {
+	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE && StartThrow( ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( !wsfl.attack || !jkx::SaberOffenseSupported( OffenseRank( ) ) || !handMountReady || IsHidden( ) ||
@@ -1612,6 +1612,13 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 	if ( wsfl.lowerWeapon ) {
 		StopSwing( );
 		SetState( "Lower", 0 );
+		return SRESULT_DONE;
+	}
+	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
+	if ( ( phase == jkxSaberMoveController::PHASE_START || phase == jkxSaberMoveController::PHASE_STRIKE ||
+		   phase == jkxSaberMoveController::PHASE_TRANSITION || phase == jkxSaberMoveController::PHASE_RETURN ) &&
+		 StartThrow( ) ) {
+		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
 	return AdvancePlayerAttack( );

@@ -268,9 +268,15 @@ def check_catch_attack(root, profile, q4, native_run):
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text("\n".join([
         "devmap jk2/pit", "wait 100", "notarget", "remove tavion", "give all",
-        "testWeaponScope weapon_saber", "wait 100", "pm_thirdPerson 1",
+        "setviewpos 800 -1220 32 0 90 0", "testWeaponScope weapon_saber", "wait 100", "pm_thirdPerson 1",
         "openq4_testInput 100 zoom", "wait 12", "openq4_testInput 5000 attack",
-        "wait 350", "echo CATCH_ATTACK_DONE",
+        "wait 350", "echo CATCH_ATTACK_DONE", "wait 120",
+        'spawn target_setkeyval name low_reserve target player1 keyval "force_energy;19" keyval2 "force_regen_at;999999"',
+        'spawn target_setkeyval name enough_reserve target player1 keyval "force_energy;20"',
+        "wait 2", "trigger low_reserve", "wait 2", "echo LOW_CUT_THROW",
+        "openq4_testInput 80 attack", "wait 20", "openq4_testInput 80 zoom", "wait 120",
+        "trigger enough_reserve", "wait 2", "echo CUT_THROW_BEGIN",
+        "openq4_testInput 80 attack", "wait 20", "openq4_testInput 80 zoom", "wait 160", "echo CUT_THROW_DONE",
     ]) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
@@ -287,6 +293,14 @@ def check_catch_attack(root, profile, q4, native_run):
     elapsed = int(attack[2]) - int(caught[1])
     print(f"Catch at {caught[1]} ms, {attack[1]} at {attack[2]} ms, delay {elapsed} ms")
     assert 0 <= elapsed <= 16, "Held attack did not start by the next simulation tick"
+    low, cut = trace.split("LOW_CUT_THROW ", 1)[1].split("CUT_THROW_BEGIN ", 1)
+    assert "JKX_PLAYER_SABER_THROW" not in low and re.search(r"^SABER_BIND actor=player1 .*?clip=BOTH_R\d_", low, re.M)
+    cut = cut.split("CUT_THROW_DONE ", 1)[0]
+    strike = re.search(r"^SABER_BIND actor=player1 .*?clip=(BOTH_A\d_\S+) .*?start=(\d+) end=(\d+) ", cut, re.M)
+    assert strike and "JKX_PLAYER_SABER_THROW" in cut[strike.end():], "Player could not throw during the cut"
+    launch = int(re.search(r"^SABER_FLIGHT_AXIS t=(\d+)", cut[strike.end():], re.M)[1])
+    assert int(strike[2]) <= launch < int(strike[3]) and "JKX_PLAYER_SABER_CATCH" in cut
+    print(f"Threw during {strike[1]} at {launch} ms, before the cut ended at {strike[3]} ms")
 
 
 def check_brush_throw(root, profile, q4, native_run):
