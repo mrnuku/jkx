@@ -292,6 +292,9 @@ def check_catch_attack(root, profile, q4, native_run):
         "wait 2", "trigger push_setup", "wait 60", "echo ACCEPTED_CUT_PUSH",
         "openq4_testInput 80 attack", "wait 20", "testMission player1", "openq4_testInput 32 impulse 54",
         "wait 2", "testMission player1", "wait 120", "openq4_testInput 80 attack", "wait 60", "echo END_ACCEPTED_PUSH",
+        "trigger gesture_setup", "wait 60", "echo PULL_DURING_FLIGHT", "openq4_testInput 1500 zoom",
+        "wait 4", "testMission player1", "openq4_testInput 1000 zoom impulse 55", "wait 2", "testMission player1",
+        "wait 120", "testMission player1", "wait 100", "echo END_FLIGHT_PULL",
     ]) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
@@ -340,6 +343,16 @@ def check_catch_attack(root, profile, q4, native_run):
         else:
             assert after[1:] == before[1:] and "cause=force_throw" not in case, (before, after)
         print(label, before[3], "->", after[3])
+    flight = trace.split("PULL_DURING_FLIGHT ", 1)[1].split("END_FLIGHT_PULL", 1)[0]
+    poses = re.findall(r"^testMissionAnim: name=player1 .*?time=(\d+) start=(\d+) end=(-?\d+) .*?torsoClip=(\w+)", flight, re.M)
+    assert len(poses) == 3 and poses[0][3] == "BOTH_SABERPULL" and poses[1][3] == "BOTH_FORCEPULL", poses
+    assert flight.count("JKX_PLAYER_SABER_THROW") == 1 and flight.count("JKX_PLAYER_SABER_CATCH") == 1
+    before_catch = flight.split("JKX_PLAYER_SABER_CATCH", 1)[0]
+    guides = re.findall(r"^PLAYER_HILT_GUIDE t=(\d+) torso=BOTH_SABERPULL", before_catch, re.M)
+    assert len(guides) == 2 and poses[2][3] not in ("BOTH_FORCEPULL", "BOTH_SABERPULL"), poses
+    remaining = int(poses[1][2]) - int(guides[1])
+    assert 284 <= remaining < 300, remaining
+    print(f"Airborne cast began at {poses[1][1]} ms; guiding resumed with {remaining} ms left before catch.")
 
 
 def check_brush_throw(root, profile, q4, native_run):

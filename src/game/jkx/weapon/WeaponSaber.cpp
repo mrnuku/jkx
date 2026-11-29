@@ -774,6 +774,16 @@ static bool ForceGestureOwnsTorso( const idAnimBlend &torso, int now ) {
 	return false;
 }
 
+void jkxWeaponSaber::ReleaseGuidingPose( ) {
+	const int guide = owner->GetAnimator( )->GetAnim( "BOTH_SABERPULL" );
+	if ( guide && actorAttack == guide ) {
+		if ( owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == guide ) {
+			owner->StopSaberAttackPose( guide );
+		}
+		actorAttack = 0;
+	}
+}
+
 void jkxWeaponSaber::UpdateGuidingPose( ) {
 	if ( owner == NULL || owner->health <= 0 || gameLocal.inCinematic || flight == FLIGHT_HELD ||
 		 saberMoves.Paired( ) || jkx::InBrokenParry( saberMoves.Current( ) ) ) {
@@ -786,12 +796,7 @@ void jkxWeaponSaber::UpdateGuidingPose( ) {
 	const idAnimBlend *torso   = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 	const bool		   settled = flight == FLIGHT_DROPPED && spawnArgs.GetInt( "throw_settled", "-1" ) >= 0;
 	if ( settled ) {
-		if ( actorAttack == guide ) {
-			if ( torso->AnimNum( ) == guide ) {
-				owner->StopSaberAttackPose( guide );
-			}
-			actorAttack = 0;
-		}
+		ReleaseGuidingPose( );
 	} else if ( torso->AnimNum( ) != guide && !ForceGestureOwnsTorso( *torso, gameLocal.time ) &&
 				owner->StartSaberAttackPose( guide, 80 ) ) {
 		actorAttack = guide;
@@ -1136,7 +1141,11 @@ bool jkxWeaponSaber::PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &po
 }
 
 void jkxWeaponSaber::InterruptMoveForForceThrow( ) {
-	if ( flight != FLIGHT_HELD || saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE ) {
+	if ( flight != FLIGHT_HELD ) {
+		ReleaseGuidingPose( );
+		return;
+	}
+	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE ) {
 		return;
 	}
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
