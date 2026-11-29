@@ -724,9 +724,11 @@ def main() -> None:
                     "echo SABER_SMOKE_DONE"]
     if args.throw_ranks:
         label = "pit-player-throw-ranks"
-        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "remove tavion", "give all",
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "testMission call smokeSetup", "give all",
                     "testWeaponScope weapon_saber", "pm_thirdPerson 1", "wait 90", "set d_saberBattleLog 1",
                     "testMission call disableMeleeOffense", "wait 2",
+                    "echo ZERO_OFFENSE_CUT", "openq4_testInput 350 attack aim smoke_target joint thoracic",
+                    "wait 100", "testMission call smokePlayerResult", "wait 2", "echo ZERO_OFFENSE_END",
                     *throw_commands, "testMission call throwRank1", "wait 60",
                     "echo SCRIPT_WEAPON_LOCK", "testMission call lockPlayerWeapons", "wait 2",
                     "openq4_testInput 32 impulse 14", "wait 100", "testMission call reportHolsteredHilt", "wait 2",
@@ -980,6 +982,9 @@ def main() -> None:
         print("Verified both optics block launch, lit flight blocks both optics, and goggles work again after catch.")
         return
     if args.throw_ranks:
+        cut = text.split("ZERO_OFFENSE_CUT ", 1)[1].split("ZERO_OFFENSE_END", 1)[0]
+        assert re.search(r"^JKX_SABER_MOVE \d+ BOTH_A[123]_", cut, re.M), "No basic strike with zero offense"
+        assert re.search(r"^JKX_DUELIST_HIT player1 smoke_target .*?damage=[1-9]\d* power=[1-9]", cut, re.M), "No powered hit"
         check_throw_ranks(text)
         locked = text.split("SCRIPT_WEAPON_LOCK ", 1)[1].split("END_SCRIPT_WEAPON_LOCK", 1)[0]
         assert "JKX_PLAYER_SABER_THROW" not in locked and "LAUNCH_FORCE 20" in locked

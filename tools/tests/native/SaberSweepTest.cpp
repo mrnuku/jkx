@@ -499,7 +499,7 @@ int main( ) {
 		 std::strcmp( jkx::SaberStyleDamageDef( 4 ), "damage_saber_1" ) != 0 ) {
 		return 8;
 	}
-	if ( jkx::SaberOffenseSupported( -1 ) || jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) ||
+	if ( jkx::SaberOffenseSupported( -1 ) || !jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) ||
 		 !jkx::SaberOffenseSupported( 2 ) || !jkx::SaberOffenseSupported( 3 ) || jkx::SaberOffenseSupported( 4 ) ) {
 		return 1;
 	}

@@ -98,7 +98,7 @@ template<class Vector> bool SweepTrianglesMeet( const Vector ( &a )[ 3 ], const 
 }
 
 inline bool SaberOffenseSupported( int rank ) {
-	return rank >= 1 && rank <= 3;
+	return rank >= 0 && rank <= 3;
 }
 
 inline int SaberStyleIndex( int style ) {
