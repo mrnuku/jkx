@@ -2365,6 +2365,8 @@ void killShadow() {
         assert ground.count("JKX_PLAYER_SABER_CATCH") == 1 and "PLAYER_HILT_TIMEOUT" not in ground
         grounded_catch = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", ground, re.M)
         assert len(grounded_catch) == 1
+        guiding = re.findall(r"^PLAYER_HILT_GUIDE t=(\d+) torso=BOTH_SABERPULL$", ground, re.M)
+        assert len(guiding) == 1 and int(guiding[0]) < int(grounded_catch[0]), (guiding, grounded_catch)
         print(f"Attack retrieved the resting hilt at {grounded_catch[0]} ms")
         catch = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", clear, re.M)
         assert len(catch) == 1

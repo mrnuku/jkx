@@ -47,6 +47,7 @@ private:
 	bool UpdateHandMount( );
 	void PresentBlade( );
 	bool StartThrow( );
+	void UpdateGuidingPose( );
 	void UpdateThrow( );
 	void DropHilt( const idVec3 &position, const idVec3 &velocity );
 	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );

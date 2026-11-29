@@ -453,6 +453,7 @@ void jkxWeaponSaber::Think( ) {
 	rvWeapon::Think( );
 	if ( flight != FLIGHT_HELD ) {
 		UpdateThrow( );
+		UpdateGuidingPose( );
 	} else {
 		PresentBlade( );
 	}
@@ -621,16 +622,40 @@ bool jkxWeaponSaber::StartThrow( ) {
 	owner->spawnArgs.SetBool( "saber_inflight", true );
 	flight		   = FLIGHT_OUTBOUND;
 	flightPrevious = false;
-	const int pose = owner->GetAnimator( )->GetAnim( "BOTH_SABERPULL" );
-	if ( owner->StartSaberAttackPose( pose, 80 ) ) {
-		actorAttack = pose;
-	}
+	UpdateGuidingPose( );
 	StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_PLAYER_SABER_THROW rank=%d origin=%s energy=%d remaining=%d\n", rank, base.ToString( 2 ),
 						  energy, owner->spawnArgs.GetInt( "force_energy" ) );
 	}
 	return true;
+}
+
+void jkxWeaponSaber::UpdateGuidingPose( ) {
+	if ( owner == NULL || owner->health <= 0 || gameLocal.inCinematic || flight == FLIGHT_HELD ||
+		 saberMoves.Paired( ) || jkx::InBrokenParry( saberMoves.Current( ) ) ) {
+		return;
+	}
+	const int guide = owner->GetAnimator( )->GetAnim( "BOTH_SABERPULL" );
+	if ( !guide ) {
+		return;
+	}
+	const idAnimBlend *torso   = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+	const bool		   settled = flight == FLIGHT_DROPPED && spawnArgs.GetInt( "throw_settled", "-1" ) >= 0;
+	if ( settled ) {
+		if ( actorAttack == guide ) {
+			if ( torso->AnimNum( ) == guide ) {
+				owner->StopSaberAttackPose( guide );
+			}
+			actorAttack = 0;
+		}
+	} else if ( torso->AnimNum( ) != guide && owner->StartSaberAttackPose( guide, 80 ) ) {
+		actorAttack = guide;
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "PLAYER_HILT_GUIDE t=%d torso=%s\n", gameLocal.time,
+							  owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		}
+	}
 }
 
 bool jkxWeaponSaber::LoseHeldSaber( const idVec3 &velocity ) {
