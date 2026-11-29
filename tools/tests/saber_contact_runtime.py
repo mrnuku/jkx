@@ -969,6 +969,16 @@ void prepareTravel() {
             outbound, inbound = trial.split("JKX_PLAYER_SABER_RETURN", 1)
             return_damage = re.findall(r"^SABER_PLAYER_FLIGHT .*?baseDamage=([\d.]+)", inbound, re.M)
             assert return_damage and all(float(value) == 0.1 for value in return_damage), (case, return_damage)
+            samples = {}
+            for tick, depth, rate in re.findall(r"^SABER_FLIGHT_DEPTH t=(\d+) owner=player1 victim=throw_target depth=([\d.]+) rate=([\d.]+)", inbound, re.M):
+                assert float(rate) == 10.0, (case, tick, rate)
+                samples[tick] = samples.get(tick, 0) + math.ceil(float(depth) * 10)
+            hits = re.findall(r"^JKX_DUELIST_HIT player1 throw_target \d+ t=(\d+) damage=(\d+) .*?total=([\d.]+)", inbound, re.M)
+            assert set(samples) == {tick for tick, _, _ in hits}, (case, samples, hits)
+            assert bool(hits) == (case != "cleared"), (case, hits)
+            for tick, damage, total in hits:
+                assert float(total) == samples[tick] and int(damage) == max(25, min(100, samples[tick])), (case, tick, damage, total, samples)
+                print(f"{case}: return contact accumulated {samples[tick]} and applied {damage} at {tick} ms")
             positions = re.findall(r"^SABER_FLIGHT_AXIS .*?position=([-\d.]+) ([-\d.]+) ", outbound, re.M)
             distances = [math.dist((float(x), float(y)), target) for x, y in positions]
             assert len(distances) > 3, (case, positions)

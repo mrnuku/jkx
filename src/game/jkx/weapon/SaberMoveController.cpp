@@ -810,6 +810,10 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 				 idStr::Icmp( target.spawnArgs.GetString( "npc_class", target.GetEntityDefName( ) ), "galak_mech" ) ) {
 				damage = 10.0f;
 			}
+			if ( pass.thrown && d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "SABER_FLIGHT_DEPTH t=%d owner=%s victim=%s depth=%.6f rate=%.6f\n", gameLocal.time,
+								  owner->GetName( ), target.GetName( ), depth, damage );
+			}
 			const saberBodyInterval_t &first = spans[ 0 ];
 			const hitWeight_t		   weight =
 				HumanoidHitWeight( target, first.surface, start + direction * first.surfaceDistance, true );
