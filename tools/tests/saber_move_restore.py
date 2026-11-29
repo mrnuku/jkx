@@ -80,7 +80,7 @@ def main():
     ]:
         commands.extend(["loadGame block_fixture", "wait 2", f"set g_saberAutoBlocking {automatic}",
                          f"echo BLOCK_{case}", *inputs, "testMission call fireTestBolt", "waitMsec 500",
-                         "testMission player1", "echo BLOCK_END"])
+                         "testMission player1", "listSpawnArgs player1", "echo BLOCK_END"])
     commands.append("set g_saberAutoBlocking 1")
     if not args.player_only:
         commands.extend(["loadGame before_block_fixture", "wait 2"])
@@ -170,6 +170,8 @@ def verify(text, player_only=False):
         section = replay.split(f"\nBLOCK_{case} ", 1)[1].split("\nBLOCK_END", 1)[0]
         reflected = re.search(r"JKX_SABER_DEFLECT \S+ player1 ", section)
         assert bool(reflected) == (case in ("AUTO", "HELD", "GRACE")), (case, reflected)
+        blocks = re.findall(r'^"saberBlocksCnt"\s+(?:\^7)?"(\d+)"$', section, re.M)
+        assert blocks == (["1"] if reflected else []), (case, blocks)
         hp = re.search(r"testMission: name=player1 health=(-?\d+)", section)
         assert hp, case
         health[case] = int(hp[1])

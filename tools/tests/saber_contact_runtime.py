@@ -621,6 +621,7 @@ def main() -> None:
     parser.add_argument("--flight-audio-reload", action="store_true", help="verify a player saber loop across an airborne save")
     parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
     parser.add_argument("--travel-rank", action="store_true", help="carry rank-one saber throw through a native level exit")
+    parser.add_argument("--flight-bolt", action="store_true", help="cross the player's airborne blade with an E-11 bolt")
     parser.add_argument("--throw-optics", action="store_true", help="check both orders of selecting optics and throwing the saber")
     parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
     parser.add_argument("--rear-range", action="store_true", help="check backward attack selection between two Pit opponents")
@@ -656,7 +657,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
+    if not (args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -685,10 +686,11 @@ def main() -> None:
     commands += throw_commands
     cases, boss_script = deflection_cases()
     commands += ["saveGame player_throw_deflect", *cases, "loadGame player_throw_deflect"]
-    commands += ["echo PLAYER_FLIGHT_BOLT", "testMission call throwRank1", "wait 20",
+    flight_bolt = ["echo PLAYER_FLIGHT_BOLT", "testMission call throwRank1", "wait 20",
                  "openq4_testInput 600 zoom aim throw_target joint thoracic", "wait 6",
                  "testMission call crossPlayerThrow", "wait 100", "openq4_testInput 0",
-                 "echo PLAYER_FLIGHT_BOLT_END", "loadGame player_throw_deflect"]
+                 "listSpawnArgs player1", "echo PLAYER_FLIGHT_BOLT_END"]
+    commands += flight_bolt + ["loadGame player_throw_deflect"]
     commands += holstered_commands()
     commands += ["echo OWNER_DEATH_IN_FLIGHT", "testMission call throwRank1", "wait 20",
                  "openq4_testInput 1000 zoom aim throw_target joint thoracic", "wait 6",
@@ -853,6 +855,11 @@ def main() -> None:
                     "saberStyle 2", "d_saberBattleLog 1", "testMission call alliedContactSetup", "wait 24",
                     "echo ALLIED_STRIKE", "openq4_testInput 1200 attack aim ally_target joint thoracic", "wait 95",
                     "testMission ally_target", "wait 2", "echo SABER_SMOKE_DONE"]
+    if args.flight_bolt:
+        label = "pit-player-flight-bolt"
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
+                    "testWeaponScope weapon_saber", "wait 90", "d_saberBattleLog 1",
+                    *flight_bolt, "echo SABER_SMOKE_DONE"]
     if args.travel_rank:
         label = "pit-saber-throw-travel"
         commands = ["devmap jk2/pit", "wait 90", "give all", "testMission call prepareTravel",
@@ -906,6 +913,11 @@ void prepareTravel() {
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.flight_bolt:
+        reflections = re.findall(r"^SABER_FLIGHT_REFLECT .*owner=player1 .*speed=1500.00 after=1500.00$", text, re.M)
+        assert len(reflections) == 1 and re.search(r'^"saberBlocksCnt"\s+(?:\^7)?"1"$', text, re.M)
+        print("One airborne E-11 reflection recorded one player saber block.")
+        return
     if args.travel_rank:
         before, after = text.split("BEFORE_TRAVEL ", 1)[1].split("AFTER_TRAVEL ", 1)
         for segment in (before, after):
