@@ -20,12 +20,12 @@ public:
 		idMat3			   hiltAxis;
 	};
 
-	static bool RecordLocationDamage( idActor &actor, jkx::hitLoc_t location, int damage );
+	static bool RecordLocationDamage( idActor &actor, jkx::hitLoc_t location, int damage, bool realistic );
 	static void Capture( idActor &actor, pose_t &pose );
 	static void Detach( idActor &actor, const pose_t &pose );
 	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location, const idVec3 &impact );
 	static bool CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
-						  const idVec3 &blade );
+						  const idVec3 &blade, bool realistic );
 	void Think( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );

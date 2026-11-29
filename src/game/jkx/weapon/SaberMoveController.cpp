@@ -983,7 +983,8 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t 
 			const saberBodyInterval_t &first = spans[ 0 ];
 			const idVec3			   surfacePoint = start + direction * first.surfaceDistance;
 			const hitWeight_t		   weight		= HumanoidHitWeight( target, first.surface, surfacePoint, true );
-			const bool cut = jkxSeveredHand::CanSever( target, weight.location, surfacePoint, direction, bladeAxis );
+			const bool cut = jkxSeveredHand::CanSever( target, weight.location, surfacePoint, direction, bladeAxis,
+													   g_saberRealisticCombat.GetBool( ) );
 			if ( d_saberBattleLog.GetBool( ) && sweep.baseDamage > 0.0f ) {
 				if ( cut ) {
 					gameLocal.Printf( "SABER_CUT_CONTACT t=%d victim=%s loc=%d\n", gameLocal.time, victim->GetName( ),
@@ -1252,7 +1253,7 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		const bool locationReady =
 			victim->IsType( idActor::Type ) &&
 			jkxSeveredHand::RecordLocationDamage( *static_cast<idActor *>( victim ), sample.damageLocation,
-												  before - victim->health );
+												  before - victim->health, g_saberRealisticCombat.GetBool( ) );
 		if ( locationReady && cutPose.joints.Num( ) && victim->health <= 0 ) {
 			jkxSeveredHand::Detach( *static_cast<idActor *>( victim ), cutPose, sample.damageLocation, sample.point );
 		}

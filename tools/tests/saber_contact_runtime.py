@@ -1036,7 +1036,7 @@ def main() -> None:
                     "wait 2", "echo SABER_SMOKE_DONE"]
     if args.ordinary_cut:
         label = "pit-player-limb-cuts"
-        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
+        commands = ["g_saberRealisticCombat 0", "devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
                     "saberStyle 2", "notarget", "g_dismemberProbabilities 1", "g_dismemberment 3", "d_saberBattleLog 1", "testMission call rebornCutSetup", "wait 24",
                     "testMission call prepareCutTarget", "wait 2", "saveGame saber_cut_stance", "wait 2"]
         for joint in ("thoracic", "rhand", "lradius", "cranium", "pelvis", "rhumerus"):
@@ -1058,6 +1058,11 @@ def main() -> None:
         commands += ["loadGame saber_cut_stance", "testMission call qualifyArmContact",
                      "g_dismemberProbabilities 201", "echo CUT_SCALE_HIGH", "wait 2",
                      "openq4_testInput 1300 attack aim ally_target joint rhumerus", "wait 105", "echo END_SCALE"]
+        for scale in (0, 201):
+            commands += ["loadGame saber_cut_stance", "g_saberRealisticCombat 1", f"g_dismemberProbabilities {scale}",
+                         "testMission call highCutThreshold", f"echo REALISTIC_CUT_{scale}", "wait 2",
+                         "openq4_testInput 1300 attack aim ally_target joint rhumerus", "wait 105", "echo END_REALISTIC_CUT"]
+        commands.append("g_saberRealisticCombat 0")
         commands.append("g_dismemberProbabilities 1")
         commands.append("g_dismemberment 3")
         for mode in range(4):
@@ -1501,6 +1506,11 @@ void prepareTravel() {
         for limb, body, error in halves:
             assert (root / ".install/jkx" / limb).is_file() and (root / ".install/jkx" / body).is_file()
             assert float(error) < 0.01, (limb, error)
+        first_hit = r"^SABER_BODY_DAMAGE t=\d+ victim=ally_target (incoming=\d+ location=\d+ quarters=\d+ health=1->-?\d+)$"
+        for scale in (0, 201):
+            trial = re.search(rf"^REALISTIC_CUT_{scale}[^\n]*\n(.*?)^END_REALISTIC_CUT", text, re.M | re.S)[1]
+            assert re.search(first_hit, trial, re.M) and "SABER_HAND_DETACH" in trial, f"Realistic cut at scale {scale}"
+        print("Realistic cuts detached at both the high health threshold and the rejecting probability scale.")
         trials = re.findall(r"^CUT_TRIAL_(?!END)(\w+)[^\n]*\n(.*?)^CUT_TRIAL_END\b", text, re.M | re.S)
         assert len(trials) == 12, "Incomplete ordinary-cut run"
         corpse_cuts = 0
@@ -1552,7 +1562,6 @@ void prepareTravel() {
         for mode, damage in (("0", "7.50"), ("1", "10.00")):
             assert re.search(r"^SABER_PLAYER_SWEEP .* power=3 baseDamage=" + re.escape(damage) + r" ", strong[mode], re.M)
         controls = dict(re.findall(r"^CUT_VISIBLE_([01])[^\n]*\n(.*?)^END_VISIBLE\b", text, re.M | re.S))
-        first_hit = r"^SABER_BODY_DAMAGE t=\d+ victim=ally_target (incoming=\d+ location=\d+ quarters=\d+ health=1->-?\d+)$"
         hits = [re.search(first_hit, controls[str(mode)], re.M) for mode in (0, 1)]
         assert all(hits) and hits[0][1] == hits[1][1], "Hiding cuts changed the initial lethal contact"
         assert "SABER_HAND_DETACH" not in controls["0"]
