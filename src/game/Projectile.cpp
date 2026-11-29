@@ -500,9 +500,10 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	contents = 0;
 	clipMask = spawnArgs.GetBool( "clipmask_rendermodel", "1" ) ? MASK_SHOT_RENDERMODEL : MASK_SHOT_BOUNDINGBOX;
 
-	if ( IsType( jkxBoltProjectile::Type ) && !spawnArgs.GetString( "def_splash_damage" )[ 0 ] &&
-		 ( jk2::SaberMissileWeapon( spawnArgs ) != jk2::weapon_t::WP_NONE ||
-		   spawnArgs.GetBool( "shield_reflectable", "1" ) ) ) {
+	if ( jk2::ExplodesOnSaberGuard( spawnArgs ) ||
+		 ( IsType( jkxBoltProjectile::Type ) && !spawnArgs.GetString( "def_splash_damage" )[ 0 ] &&
+		   ( jk2::SaberMissileWeapon( spawnArgs ) != jk2::weapon_t::WP_NONE ||
+			 spawnArgs.GetBool( "shield_reflectable", "1" ) ) ) ) {
 		clipMask |= jkxSaberMoveController::HELD_GUARD_CONTENTS;
 	}
 
@@ -947,6 +948,18 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 
 	// Redirect direct bolts before impact, retaining explicit exclusions on the projectile.
 	const bool playerSaberGuard = ent->IsType( idPlayer::Type );
+	if ( !gameLocal.isClient && collision.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
+		 jk2::ExplodesOnSaberGuard( spawnArgs ) ) {
+		if ( playerSaberGuard ) {
+			ent->spawnArgs.SetInt( "saberBlocksCnt", ent->spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
+		}
+		// The blade receives the impact. Its wielder is still in range of the splash.
+		SetOrigin( collision.endpos );
+		GetPhysics( )->UnlinkClip( );
+		DefaultDamageEffect( collision, velocity, damageDefName );
+		Explode( &collision, false, NULL );
+		return true;
+	}
 	if ( !gameLocal.isClient && canDamage && IsType( jkxBoltProjectile::Type ) &&
 		 spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' && spawnArgs.GetInt( "saber_reflections" ) < 16 ) {
 		const float	 speedSquared = velocity.LengthSqr( );

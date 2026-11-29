@@ -166,6 +166,12 @@ def main():
     elif args.missiles_only:
         commands = commands[:startup_end] + ["testMission call positionForBolt", "testMission call rankOneDefense",
                                    "set g_saberAutoBlocking 1", "wait 32"] + commands[missile_start:missile_end]
+        commands.extend(["saveGame explosive_guard_fixture", "waitMsec 500"])
+        for missile in ("rocket_projectile", "rocket_guided", "repeater_alt_projectile"):
+            commands.extend(["loadGame explosive_guard_fixture", "wait 10", f"set test_missile {missile}",
+                             f"echo EXPLOSIVE_{missile}", "listSpawnArgs player1", "testMission player1",
+                             "testMission call fireSelectedBolt", "wait 40", "listSpawnArgs player1",
+                             "testMission player1", "echo EXPLOSIVE_END"])
     elif args.player_only:
         commands = commands[:player_end]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
@@ -286,6 +292,14 @@ void rankOneDefense() {
         assert results == [True, True, False], results
     elif args.missiles_only:
         verify_missiles(text)
+        for missile in ("rocket_projectile", "rocket_guided", "repeater_alt_projectile"):
+            section = text.split(f"\nEXPLOSIVE_{missile} ", 1)[1].split("\nEXPLOSIVE_END", 1)[0]
+            counts = re.findall(r'^"saberBlocksCnt"\s+(?:\^7)?"(\d+)"$', section, re.M)
+            health = re.findall(r"testMission: name=player1 health=(-?\d+)", section)
+            assert len(counts) == 2 and int(counts[1]) == int(counts[0]) + 1, (missile, counts)
+            assert len(health) == 2 and int(health[1]) < int(health[0]), (missile, health)
+            assert "JKX_SABER_DEFLECT" not in section
+            print(f"{missile}: one guard contact, splash reduced health {health[0]} to {health[1]}")
     else:
         verify(text, args.player_only)
 
