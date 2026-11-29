@@ -66,7 +66,7 @@ def main():
     commands.extend(["openq4_testInput 80 forward 127 attack", "wait 21",
                      "echo SAVE_CUT", "saveGame saber_move_fixture", "waitMsec 1000",
                      "echo RELOAD_CUT", "loadGame saber_move_fixture", "waitMsec 1600", "echo RESTORE_DONE"])
-    commands.extend(["echo RETURN_INPUT", "openq4_testInput 80 forward 127 attack", "waitMsec 750",
+    commands.extend(["echo RETURN_INPUT", "openq4_testInput 80 forward 127 attack", "wait 47",
                      "openq4_testInput 850 right 127 attack", "waitMsec 2200", "echo RETURN_INPUT_END"])
     if not args.player_only:
         commands.append("saveGame before_block_fixture")
@@ -81,7 +81,12 @@ def main():
         commands.extend(["loadGame block_fixture", "wait 2", f"set g_saberAutoBlocking {automatic}",
                          f"echo BLOCK_{case}", *inputs, "testMission call fireTestBolt", "waitMsec 500",
                          "testMission player1", "listSpawnArgs player1", "echo BLOCK_END"])
-    commands.append("set g_saberAutoBlocking 1")
+    commands.extend(["loadGame block_fixture", "wait 2", "set g_saberAutoBlocking 1",
+                     "testMission call rankOneDefense", "wait 2"])
+    for shot in range(8):
+        commands.extend([f"echo RANK_ONE_BLOCK_{shot}", "testMission call fireTestBolt",
+                         "waitMsec 900", "listSpawnArgs player1", "testMission player1",
+                         "echo RANK_ONE_DONE"])
     if not args.player_only:
         commands.extend(["loadGame before_block_fixture", "wait 2"])
     player_end = len(commands)
@@ -119,17 +124,57 @@ void fireTestBolt() {
     emitter.setAngles('0 270 0');
     emitter.activate($player1);
 }
+void rankOneDefense() {
+    $player1.setKey("saber_defense", "1");
+}
 ''')
     try:
         with nullcontext() if args.player_only else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
             native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                       "+set", "com_skipLoadingContinue", "1", "+exec", "configs/"+cfg.name], 120)
+                       "+set", "com_skipLoadingContinue", "1", "+exec", "configs/"+cfg.name], 150, visible=True)
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
     verify(text, args.player_only)
+
+
+def verify_guard(replay):
+    health = {}
+    for case in ("AUTO", "IDLE", "HELD", "GRACE", "EXPIRED"):
+        section = replay.split(f"\nBLOCK_{case} ", 1)[1].split("\nBLOCK_END", 1)[0]
+        reflected = re.search(r"JKX_SABER_DEFLECT \S+ player1 ", section)
+        guarded = case in ("AUTO", "HELD", "GRACE")
+        roll = re.search(r"^PLAYER_BOLT_GUARD .* reflected=([01])$", section, re.M)
+        assert bool(roll) == guarded and bool(reflected) == bool(roll and roll[1] == "1"), case
+        blocks = re.findall(r'^"saberBlocksCnt"\s+(?:\^7)?"(\d+)"$', section, re.M)
+        assert blocks == (["1"] if guarded else []), (case, blocks)
+        hp = re.search(r"testMission: name=player1 health=(-?\d+)", section)
+        assert hp, case
+        health[case] = int(hp[1])
+        if case == "HELD":
+            assert not re.search(r"SABER_BIND actor=player1 .*clip=BOTH_[AS][1-5]_", section)
+        if case == "GRACE":
+            held, released = section.split("testMission: call=fireTestBolt", 1)
+            last_held = re.findall(r"^SABER_POSE t=(\d+) actor=player1 ", held, re.M)
+            contact = re.search(r"^SABER_BIND actor=player1 .*?start=(\d+) .*?event=bolt_contact", released, re.M)
+            assert last_held and contact, case
+            elapsed = int(contact[1]) - int(last_held[-1])
+            assert 0 < elapsed < 100, elapsed
+            print(f"Released guard intercepted the bolt {elapsed} game milliseconds after the last held tick.")
+    assert health["AUTO"] == health["HELD"] == health["GRACE"] > health["IDLE"] == health["EXPIRED"], health
+    print("E-11 bolt health after automatic, idle, held, grace and expired manual block:", health)
+    outcomes = []
+    for shot in range(8):
+        section = replay.split(f"\nRANK_ONE_BLOCK_{shot} ", 1)[1].split("\nRANK_ONE_DONE", 1)[0]
+        roll = re.findall(r"^PLAYER_BOLT_GUARD .* defense=1 reflected=([01])$", section, re.M)
+        assert len(roll) == 1 and ('JKX_SABER_DEFLECT ' in section) == (roll == ['1']), shot
+        assert re.search(rf'^"saberBlocksCnt"\s+(?:\^7)?"{shot + 1}"$', section, re.M)
+        assert "testMission: name=player1 health=100 " in section
+        outcomes.extend(roll)
+    assert set(outcomes) == {"0", "1"}, outcomes
+    print("Rank-one guarded E-11 impacts: " + ", ".join(outcomes))
 
 
 def verify(text, player_only=False):
@@ -157,6 +202,7 @@ def verify(text, player_only=False):
     print(f"Seven directional cuts advanced through torso frames. Restored {saved[2]} "
           f"from frame {saved[3]} at frame {restored[3]}, start/end {saved[4:]}.")
     assert "\nRESTORE_DONE" in replay
+    verify_guard(replay)
     section = replay.split("\nRETURN_INPUT ", 1)[1].split("\nRETURN_INPUT_END", 1)[0]
     bindings = re.findall(r"^SABER_BIND actor=player1 .*?clip=(\w+) .*?start=(\d+) end=(\d+)", section, re.M)
     i = next(i for i, bind in enumerate(bindings) if bind[0] == "BOTH_R2_B__S1")
@@ -165,28 +211,6 @@ def verify(text, player_only=False):
     for prior, following in zip(chain, chain[1:]):
         assert 0 <= int(following[1]) - int(prior[2]) < 16, chain
     print("Directional attack after the completed return:", chain)
-    health = {}
-    for case in ("AUTO", "IDLE", "HELD", "GRACE", "EXPIRED"):
-        section = replay.split(f"\nBLOCK_{case} ", 1)[1].split("\nBLOCK_END", 1)[0]
-        reflected = re.search(r"JKX_SABER_DEFLECT \S+ player1 ", section)
-        assert bool(reflected) == (case in ("AUTO", "HELD", "GRACE")), (case, reflected)
-        blocks = re.findall(r'^"saberBlocksCnt"\s+(?:\^7)?"(\d+)"$', section, re.M)
-        assert blocks == (["1"] if reflected else []), (case, blocks)
-        hp = re.search(r"testMission: name=player1 health=(-?\d+)", section)
-        assert hp, case
-        health[case] = int(hp[1])
-        if case == "HELD":
-            assert not re.search(r"SABER_BIND actor=player1 .*clip=BOTH_[AS][1-5]_", section)
-        if case == "GRACE":
-            held, released = section.split("testMission: call=fireTestBolt", 1)
-            last_held = re.findall(r"^SABER_POSE t=(\d+) actor=player1 ", held, re.M)
-            contact = re.search(r"^SABER_BIND actor=player1 .*?start=(\d+) .*?event=bolt_contact", released, re.M)
-            assert last_held and contact, case
-            elapsed = int(contact[1]) - int(last_held[-1])
-            assert 0 < elapsed < 100, elapsed
-            print(f"Released guard deflected the bolt {elapsed} game milliseconds after the last held tick.")
-    assert health["AUTO"] == health["HELD"] == health["GRACE"] > health["IDLE"] == health["EXPIRED"], health
-    print("E-11 bolt health after automatic, idle, held, grace and expired manual block:", health)
     if player_only:
         return
     original, resumed = replay.split("\nRELOAD_RECOIL ", 1)
@@ -210,9 +234,9 @@ def verify(text, player_only=False):
     assert "JKX_DUELIST_HIT luke " not in hold
     print(f"Recoil resumed on {recoil_count} duelist(s). Luke yielded the torso to the scripted hold.")
     fired = resumed.split("testMission: call=fireTestBolt", 1)[1].split("\nREFLECTION_DONE", 1)[0]
-    assert re.search(r"JKX_SABER_DEFLECT \S+ player1 ", fired)
+    assert re.search(r"^PLAYER_BOLT_GUARD .* reflected=[01]$", fired, re.M)
     assert re.search(r"actor=player1 move=11[3-7] torso=BOTH_P1_", fired)
-    print("The incoming E-11 bolt reflected and the player played its LS_REFLECT pose.")
+    print("The incoming E-11 bolt reached the guard and the player played its LS_REFLECT pose.")
     actors = {}
     for actor in ("player1", "luke", "tavion"):
         cuts = re.findall(rf"SABER_POSE t=\d+ actor={actor} move=\d+ torso=(BOTH_A2_\w+) frame=(\d+)", text)

@@ -3,6 +3,11 @@
 
 namespace jk2 {
 
+// G_MissileImpact gives higher defense a second roll when the first misses.
+template<class Random> inline bool ReflectSaberBolt( Random &random, int defense ) {
+	return ( defense > 1 && random( 4 ) != 0 ) || ( defense > 0 && random( 2 ) != 0 );
+}
+
 // Outcast wp_saber.cpp: ForceGrip and the FP_GRIP branch of WP_ForcePowerRun.
 inline constexpr int GRIP_MIN_ENERGY = 26;
 

@@ -597,15 +597,31 @@ bool jkxWeaponSaber::GuardBolt( ) {
 	return true;
 }
 
-bool jkxWeaponSaber::DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming, idVec3 &outgoing ) {
+idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming,
+													  idVec3 &outgoing ) {
 	if ( player.weapon == NULL || !player.weapon->IsType( jkxWeaponSaber::Type ) ||
 		 !player.TrySaberGuard( incoming, outgoing ) ) {
-		return false;
+		return idAI::saberBoltContact_t::MISS;
 	}
 	jkxWeaponSaber			  *saber  = static_cast<jkxWeaponSaber *>( player.weapon );
 	const idVec3			   offset = impact.endpos - player.GetPhysics( )->GetAbsBounds( ).GetCenter( );
 	const jkx::saberMoveName_t move	  = saber->saberMoves.Reflect( offset, player.viewAngles.ToMat3( )[ 1 ] );
-	return saber->StartMove( move, jkxSaberMoveController::BOLT_CONTACT );
+	if ( !saber->StartMove( move, jkxSaberMoveController::BOLT_CONTACT ) ) {
+		return idAI::saberBoltContact_t::MISS;
+	}
+	const int defense	 = player.spawnArgs.GetInt( "saber_defense" );
+	int ( *draw )( int ) = []( int bound ) {
+		return jk2::RandomInteger( gameLocal.random, bound );
+	};
+	const bool reflected = jk2::ReflectSaberBolt( draw, defense );
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "PLAYER_BOLT_GUARD t=%d defense=%d reflected=%d\n", gameLocal.time, defense,
+						  int( reflected ) );
+	}
+	if ( reflected ) {
+		return idAI::saberBoltContact_t::REFLECT;
+	}
+	return idAI::saberBoltContact_t::IMPACT;
 }
 
 bool jkxWeaponSaber::HoldingGuard( ) const {
