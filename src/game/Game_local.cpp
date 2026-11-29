@@ -1291,6 +1291,9 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 
 	savegame.WriteBuildNumber( BUILD_NUMBER );
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		if ( GetLocalPlayer( ) != NULL ) {
+			jkxWeaponSaber::StorePlayerStyle( *GetLocalPlayer( ) );
+		}
 		savegame.WriteInt( SAVE_LAYOUT );
 		jk2::SaveAlertEvents( savegame );
 		jk2::SaveSquads( savegame );

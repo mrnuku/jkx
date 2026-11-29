@@ -404,6 +404,9 @@ def wound_replay_commands(style, directional=False, disarm=False, rest_before_at
             commands.append(f"saberStyle {style}")
         commands.extend([f"echo WOUND_INPUT_{delay}_{hold}_{movement}", "loadGame pit_wounded_duel", "wait 1",
                          "testMission player1", "testMission tavion", "openq4_testInput 0"])
+        if style:
+            # A checkpoint can contain a different style from the one under test.
+            commands.append(f"saberStyle {style}")
         if rest_before_attack and movement in ("approach", "step"):
             # Briefly give ground on the upper floor before the existing approach inputs.
             commands.append(f"openq4_testInput {min(rest_before_attack, 16) * 16} back 127 aim tavion joint thoracic")
