@@ -19,6 +19,8 @@ using namespace jkx;
 
 static idCVar d_saberBattleLog( "d_saberBattleLog", "0", CVAR_GAME | CVAR_BOOL,
 								"log actual held saber animation frames and world blade endpoints" );
+static idCVar d_saberTracePose( "d_saberTracePose", "0", CVAR_GAME | CVAR_BOOL,
+								"include posed joint matrices for offline saber contact comparison" );
 
 // WP_SaberBlockNonRandom and the Outcast LS_PARRY_* animation table.
 const char *jkx::MeleeParryClip( idActor &actor, float yaw, const idVec3 &contact, bool broken ) {
@@ -814,6 +816,14 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 				"SABER_PLAYER_RAY t=%d target=%s localStart=(%s) localEnd=(%s) bounds=%d front=%d back=%d spans=%d\n",
 				gameLocal.time, victim->GetName( ), localStart.ToString( 2 ), localEnd.ToString( 2 ),
 				int( pose.bounds.LineIntersection( localStart, localEnd ) ), int( front ), int( back ), n );
+			if ( d_saberTracePose.GetBool( ) && pose.joints ) {
+				gameLocal.Printf( "SABER_TRACE_POSE joints=%d radius=%.6f start=(%s) end=(%s)\n", pose.numJoints,
+								  radius, localStart.ToString( 7 ), localEnd.ToString( 7 ) );
+				for ( int joint = 0; joint < pose.numJoints; ++joint ) {
+					gameLocal.Printf( "SABER_TRACE_JOINT %d %s\n", joint,
+									  idStr::FloatArrayToString( pose.joints[ joint ].ToFloatPtr( ), 12, 7 ) );
+				}
+			}
 		}
 		float depth = 0.0f;
 		for ( int j = 0; j < n; ++j ) {
