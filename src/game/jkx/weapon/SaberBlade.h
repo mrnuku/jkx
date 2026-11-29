@@ -200,6 +200,50 @@ inline void UpdateHeldSaberHum( const idActor &owner, idEntity *model, bool acti
 	}
 }
 
+// Outcast CG_General gives the moving hilt its own positional loop.
+inline void StopFlightSound( idDict &state ) {
+	const int index = state.GetInt( "hiltLoopEmitter" );
+	if ( index == 0 ) {
+		return;
+	}
+	idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index );
+	if ( emitter != NULL ) {
+		emitter->Free( true );
+	}
+	state.Delete( "hiltLoopEmitter" );
+	state.Delete( "hiltLoopSample" );
+}
+
+inline void UpdateFlightSound( idActor &owner, const idVec3 &position, int rank, bool returning ) {
+	idDict		 &state	 = owner.spawnArgs;
+	const char	 *sample = returning ? SaberHumSample( owner )
+									 : va( "sound/jk2/saberspin%d.wav", rank == 1	? 3
+																		: rank == 2 ? 2
+																					: 1 );
+	idSoundWorld *world	 = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
+	if ( world == NULL ) {
+		return;
+	}
+	const int		index	= state.GetInt( "hiltLoopEmitter" );
+	idSoundEmitter *emitter = index ? world->EmitterForIndex( index ) : NULL;
+	if ( emitter == NULL ) {
+		emitter = world->AllocSoundEmitter( );
+		state.SetInt( "hiltLoopEmitter", emitter->Index( ) );
+		state.Delete( "hiltLoopSample" );
+	}
+	const soundShaderParms_t overrides = { };
+	emitter->UpdateEmitter( position, 0, &overrides );
+	if ( idStr::Cmp( state.GetString( "hiltLoopSample" ), sample ) != 0 ) {
+		const int duration =
+			emitter->StartSound( declManager->FindSound( sample ), SND_CHANNEL_BODY3, 0.0f, SSF_LOOPING );
+		state.Set( "hiltLoopSample", sample );
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_FLIGHT_SOUND t=%d actor=%s sample=%s origin=%s duration=%d\n", gameLocal.time,
+							  owner.GetName( ), sample, position.ToString( 2 ), duration );
+		}
+	}
+}
+
 // The hilt's render model has no sound emitter of its own.
 inline void PlayHiltSound( const idActor &owner, const idVec3 &position, const char *sample ) {
 	idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );

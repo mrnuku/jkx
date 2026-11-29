@@ -4157,6 +4157,7 @@ bool jkxJedi::SaberInFlight( ) const {
 }
 
 void jkxJedi::ClearThrownSaber( ) {
+	jkx::StopFlightSound( spawnArgs );
 	jkx::UpdateHeldSaberHum( *this, hilt.GetEntity( ), false );
 	saberThrowStart = -1;
 	spawnArgs.Delete( "saberBounceCount" );
@@ -5024,6 +5025,14 @@ void jkxJedi::UpdateBlade( ) {
 							 health > 0 && !SaberInFlight( ) && spawnArgs.GetBool( "saber_active" ) );
 	if ( SaberInFlight( ) ) {
 		UpdateThrownSaber( );
+		if ( SaberInFlight( ) && !spawnArgs.FindKey( "saberDroppedVelocity" ) &&
+			 !spawnArgs.GetBool( "saberReturningUnlit" ) ) {
+			jkx::UpdateFlightSound( *this, spawnArgs.GetVector( "npc_saber_position" ),
+									spawnArgs.GetInt( "force_saber_throw_level" ),
+									spawnArgs.GetBool( "npc_saber_return" ) );
+		} else {
+			jkx::StopFlightSound( spawnArgs );
+		}
 		return;
 	}
 	idVec3		base;

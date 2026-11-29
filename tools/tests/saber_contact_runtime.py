@@ -578,6 +578,9 @@ def check_throw_ranks(text):
         low = text.partition(f"LOW_THROW_{rank}")[2].partition("LOW_THROW_END")[0]
         assert low and "JKX_PLAYER_SABER_THROW" not in low, f"Rank {rank} launched below the 20-point reserve"
         trial = text.partition(f"THROW_CASE_{rank}")[2].partition(f"THROW_END_{rank}")[0]
+        sounds = re.findall(r"^SABER_FLIGHT_SOUND .*?actor=player1 sample=(\S+) origin=(.*?) duration=(\d+)$", trial, re.M)
+        assert [sample for sample, _, _ in sounds] == [f"sound/jk2/saberspin{4-rank}.wav", "sound/jk2/saberhum4.wav"], sounds
+        assert all(int(duration) > 0 for _, _, duration in sounds) and sounds[0][1] != sounds[1][1], sounds
         aim = re.findall(r"^SABER_THROW_AIM t=\d+ actor=player1 range=([\d.]+) posed=(\d) eyeOffset=([\d.]+) handOffset=([\d.]+)$", trial, re.M)
         assert aim and float(aim[0][0]) == (256 if rank == 1 else 400)
         assert all(int(posed) == (float(distance) >= 100) for distance, posed, _, _ in aim)
