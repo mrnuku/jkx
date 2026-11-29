@@ -1098,6 +1098,17 @@ void measureMechBoots() {
                              "damage deflector 5 damage_saber_brush", "wait 2", "testMission call reportGalak"]
             commands += ["openq4_testInput 1400 zoom aim deflector joint thoracic", "wait 105",
                          "openq4_testInput 0", "testMission call reportGalak", "wait 2", "echo GALAK_END"]
+        commands += ["loadGame galak_shield_fixture", "wait 4", "damage deflector 500",
+                     "wait 160", "saveGame galak_pending_shield", "wait 4"]
+        for trial in ("original", "restored", "broken"):
+            if trial != "original":
+                commands += ["loadGame galak_pending_shield", "wait 4"]
+            commands.append(f"echo GALAK_RECHARGE_{trial}")
+            if trial == "broken":
+                commands += ["damage deflector 104 damage_saber_brush SG", "wait 4"]
+            commands += ["damage deflector 4 damage_saber_brush", "wait 2", "testMission call reportGalak",
+                         "wait 180", "damage deflector 4 damage_saber_brush", "wait 2",
+                         "testMission call reportGalak", "wait 4", "echo GALAK_RECHARGE_END"]
         commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -1150,6 +1161,11 @@ void prepareTravel() {
                 assert health[:2] == [1000, 998] and health[-1] < 998
             else:
                 assert health == [1000]
+        for trial, expected in (("original", [999, 999]), ("restored", [999, 999]), ("broken", [973, 972])):
+            case = text.split(f"GALAK_RECHARGE_{trial} ", 1)[1].split("GALAK_RECHARGE_END ", 1)[0]
+            health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
+            print(f"Galak recharge {trial}: {health}")
+            assert health == expected, (trial, health)
         return
     if args.roll_input:
         for button in ("attack", "zoom"):
