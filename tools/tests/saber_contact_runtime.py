@@ -736,6 +736,20 @@ def check_throw_ranks(text):
         assert any(int(posed) and float(offset) > 0.1 for _, posed, offset, _ in aim)
         assert any(float(distance) < 100 and float(offset) == 0 for distance, _, _, offset in aim)
         assert f"energy=20 remaining={10 if rank == 3 else 0}" in trial, f"Incorrect rank {rank} launch charge"
+        if rank == 1:
+            ranges = re.findall(r"^SABER_THROW_RANGE t=(\d+) before=(\S+) after=(\S+) limit=(\S+) returning=(\d)$",
+                                trial, re.M)
+            assert ranges, "Missing rank-one flight distance samples"
+            crossings = []
+            returns = []
+            for tick, before, after, limit, returning in ranges:
+                before, after, limit = map(float, (before, after, limit))
+                assert limit == 256 and bool(int(returning)) == (before >= limit), (tick, before, after, limit)
+                if before < limit <= after:
+                    crossings.append(int(tick))
+                if int(returning):
+                    returns.append(int(tick))
+            assert crossings and len(returns) == 1 and returns[0] > crossings[-1], (crossings, returns)
         if rank == 3:
             outbound = trial.split("JKX_PLAYER_SABER_THROW rank=3", 1)[1].split("JKX_PLAYER_SABER_RETURN", 1)[0]
             readings = [int(value) for value in re.findall(r"^LAUNCH_FORCE (\d+)", outbound, re.M)]
