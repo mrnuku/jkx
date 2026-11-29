@@ -257,6 +257,35 @@ def check_player_parry_timing(log):
     raise RuntimeError("No intercepted rank-one player parry retained beyond 250 ms")
 
 
+def check_player_knockaway(trace, mode):
+    samples = []
+    recoveries = []
+    trials = re.split(r"^PLAYER_BREAK_TRIAL_\d+ *$", trace, flags=re.M)[1:]
+    assert len(trials) == 4
+    for number, trial in enumerate(trials):
+        for hit in re.finditer(r"^DUEL_KNOCKAWAY t=(\d+) defender=guard_attacker .* attacker=player1 .* bound=1$", trial, re.M):
+            tick = hit[1]
+            assert re.search(rf"^SABER_INTERCEPT t={tick} attacker=player1 guard=guard_attacker ", trial, re.M)
+            dropped = bool(re.search(rf"^SABER_HILT_SOUND t={tick} owner=player1 sample=saber_off ", trial, re.M))
+            samples.append((number, tick, dropped))
+            if dropped:
+                recoil = re.search(rf"^SABER_BIND actor=player1 move=\d+ clip=(BOTH_V1_\S+) .*start={tick} end=(\d+) event=blade_contact$", trial, re.M)
+                assert recoil, f"No recoil bound at knockaway {tick}"
+                recovery = trial[hit.end():].partition("DUEL_KNOCKAWAY")[0]
+                catches = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", recovery, re.M)
+                assert all(int(t) >= int(recoil[2]) for t in catches), (tick, recoil[2], catches)
+                poses = re.findall(rf"^testMissionAnim: name=player1 .* time=(\d+) start={tick} end={recoil[2]} .*torsoClip={recoil[1]}$", recovery, re.M)
+                if catches and any(int(tick) < int(t) < int(recoil[2]) for t in poses):
+                    recoveries.append((tick, recoil[2], catches[0]))
+    if not samples or any(row[2] for row in samples) != (mode == "realistic"):
+        raise RuntimeError(f"{mode}: knockaway samples {samples}")
+    if mode == "realistic" and not recoveries:
+        raise RuntimeError("No sampled broken-parry pose followed by a player catch")
+    print(f"{mode}: knockaway samples {samples}")
+    if recoveries:
+        print(f"Observed player recoil start, end and catch: {recoveries}")
+
+
 def check_player_broken_guard(trace, mode):
     trials = re.split(r"^PLAYER_BREAK_TRIAL_\d+ *$", trace, flags=re.M)[1:]
     breaks = []
@@ -383,6 +412,8 @@ def main():
     ambush.add_argument("--player-guard-follow", action="store_true", help="cross the released rank-three player guard with a lower-offense medium Reborn cut")
     ambush.add_argument("--player-break-guard", choices=("ordinary", "realistic"),
                         help="attack a rank-one defender with player input and check broken-guard disarm eligibility")
+    ambush.add_argument("--player-knockaway", choices=("ordinary", "realistic"),
+                        help="attack a rank-three defender with a fast cut and check the player's loose hilt")
     ambush.add_argument("--player-guard-disarm", nargs="?", const="auto", choices=("auto", "unguarded", "unguarded-medium"), help="face a Reborn with rank-one saber defense on the upper Pit floor")
     ambush.add_argument("--player-lock-disarm", nargs="?", const="disarm", choices=("disarm", "hand"), help="exercise the low-health player lock finishers")
     ambush.add_argument("--player-lock-pressure", action="store_true", help="measure held and tapped player attack against a zero-strength opponent")
@@ -455,18 +486,21 @@ def main():
             commands += ["testHitMaterials player1 saberParryFall", "wait 3", "openq4_testInput 0", "wait 210"]
             if ceiling:
                 commands += ["remove recovery_ceiling", "wait 8"]
-    if args.player_break_guard:
-        label = f"pit-player-break-guard-{args.player_break_guard}"
-        commands = [f"g_saberRealisticCombat {int(args.player_break_guard == 'realistic')}", "g_skill 1",
+    if args.player_break_guard or args.player_knockaway:
+        mode = args.player_knockaway or args.player_break_guard
+        action = "knockaway" if args.player_knockaway else "break-guard"
+        label = f"pit-player-{action}-{mode}"
+        commands = [f"g_saberRealisticCombat {int(mode == 'realistic')}", "g_skill 1",
                     "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60", "remove tavion",
                     "testWeaponScope weapon_saber", "wait 80", "testMission call setupPlayerGuard",
-                    "ai_debugActions guard_attacker", "saberStyle 3", "wait 3", "saveGame player_strike_start"]
+                    "ai_debugActions guard_attacker", f"saberStyle {1 if args.player_knockaway else 3}", "wait 3", "saveGame player_strike_start"]
         for trial in range(4):
             commands += ["loadGame player_strike_start", f"echo PLAYER_BREAK_TRIAL_{trial}"]
             commands += ["testMission call advanceDisarmRandom1"] * trial
             for _ in range(7):
-                commands += ["openq4_testInput 800 attack aim guard_attacker joint thoracic", "wait 50",
-                             "openq4_testInput 0", "wait 10"]
+                commands.append("openq4_testInput 800 attack aim guard_attacker joint thoracic")
+                commands += ["wait 10", "testMission player1"] * 5 if args.player_knockaway else ["wait 50"]
+                commands += ["openq4_testInput 0", "wait 10"]
         commands += ["g_saberRealisticCombat 0"]
     if args.player_guard_disarm or args.player_guard_follow or args.player_parry_timing or args.player_crossed_guard:
         label = "pit-player-guard-follow" if args.player_guard_follow else f"pit-player-guard-disarm-{args.player_guard_disarm}"
@@ -1274,12 +1308,12 @@ void setupPlayerGuard() {
     sys.setSpawnArg("force_saber_throw_level", "0");
     entity attacker = sys.spawn("reborn");
     placeOnFloor(attacker, '800 -1162 0');
-    ''' + ('''attacker.setKey("saber_defense", "1");
+    ''' + (f'attacker.setKey("saber_defense", "{3 if args.player_knockaway else 1}");' + '''
     attacker.setKey("no_enemy_chase", "1");
     attacker.setKey("no_acrobatics", "1");
     attacker.setHealth(2000);
     $player1.setHealth(2000);
-    $player1.setKey("saber_offense", "3");''' if args.player_break_guard else "") + '''
+    $player1.setKey("saber_offense", "3");''' if args.player_break_guard or args.player_knockaway else "") + '''
     ''' + ('attacker.setKey("saber_offense", "1");' if args.player_guard_follow else "") + '''
     attacker.setEnemy($player1);
     ''' + ('''sys.setSpawnArg("name", "second_attacker");
@@ -1922,7 +1956,7 @@ void killShadow() {
 }
 ''')
     try:
-        fixed_tic = args.player_break_guard or args.player_crossed_guard or args.player_parry_timing or args.player_guard_follow or args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
+        fixed_tic = args.player_knockaway or args.player_break_guard or args.player_crossed_guard or args.player_parry_timing or args.player_guard_follow or args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
         with schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else nullcontext():
             log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                              profile, root / ".tmp/jkx/runtime-cache", label,
@@ -1974,6 +2008,10 @@ void killShadow() {
         return
     if args.player_guard_follow:
         check_guard_follow(log)
+        return
+    if args.player_knockaway:
+        trace = (game / "logs" / f"{label}.log").read_text(encoding="utf-8", errors="replace")
+        check_player_knockaway(trace, args.player_knockaway)
         return
     if args.player_break_guard:
         trace = (game / "logs" / f"{label}.log").read_text(encoding="utf-8", errors="replace")

@@ -1849,6 +1849,10 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 
 stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 	const int rank = OffenseRank( );
+	if ( flight == FLIGHT_DROPPED && jkx::InBrokenParry( saberMoves.Current( ) ) && saberMoves.Committed( ) &&
+		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == actorAttack ) {
+		return SRESULT_WAIT;
+	}
 	if ( !jkx::SaberOffenseSupported( rank ) || !owner->spawnArgs.GetBool( "saber_active", "1" ) || !handMountReady ) {
 		StopSwing( );
 		SetState( "Idle", 0 );
