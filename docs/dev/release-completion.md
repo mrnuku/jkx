@@ -10,6 +10,8 @@ does not restore the withdrawn release. See
 
 ## JKX saber combat
 
+- Saber hits preserve the calculated damage when fractional weapon scaling would otherwise add or lose a health point.
+
 - Wounded Jedi wait the full Outcast pain interval before choosing another attack.
 
 - Outcast maps use their authored gravity or the retail default of 800. The strong saber leap on Pit now carries the player higher.
