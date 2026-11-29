@@ -1523,16 +1523,7 @@ bool jkxWeaponSaber::TraceBlade( idVec3 &base, idVec3 &tip, trace_t &trace ) {
 	if ( !ReadBladeSocket( base, axis ) ) {
 		return false;
 	}
-	trace_t hilt;
-	gameLocal.TracePoint( owner, hilt, owner->GetPhysics( )->GetAbsBounds( ).GetCenter( ), base, MASK_SOLID, owner );
-	if ( hilt.fraction < 1.0f ) {
-		// Still report the contact, while collapsing the exposed blade to the hilt.
-		trace = hilt;
-		tip	  = base;
-		return true;
-	}
-	const idVec3 extended = base - axis[ 0 ] * CurrentBladeLength( );
-	gameLocal.TracePoint( owner, trace, base, extended, MASK_SOLID, owner );
+	jkx::TraceHeldBlade( *owner, base, -axis[ 0 ], CurrentBladeLength( ), trace );
 	tip = trace.endpos;
 	return true;
 }

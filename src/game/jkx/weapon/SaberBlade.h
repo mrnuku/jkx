@@ -14,6 +14,24 @@ inline idVec3 OutcastActorOrigin( const idActor &actor ) {
 	return origin;
 }
 
+inline bool SaberWristObstructed( idActor &actor, const idVec3 &base, trace_t &trace ) {
+	gameLocal.TracePoint( &actor, trace, OutcastActorOrigin( actor ), base, CONTENTS_SOLID, &actor );
+	return trace.fraction < 1.0f;
+}
+
+inline void TraceHeldBlade( idActor &actor, const idVec3 &base, const idVec3 &direction, float length,
+							trace_t &trace ) {
+	if ( SaberWristObstructed( actor, base, trace ) ) {
+		// CG_AddSaberBlade shortens the blade without producing a blade impact.
+		trace			  = { };
+		trace.fraction	  = 1.0f;
+		trace.c.entityNum = ENTITYNUM_NONE;
+		trace.endpos	  = base + direction * Min( length, 0.1f );
+		return;
+	}
+	gameLocal.TracePoint( &actor, trace, base, base + direction * length, MASK_SOLID, &actor );
+}
+
 inline bool SaberThrowHand( idActor &actor, idVec3 &hand ) {
 	const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( "rhand" );
 	idMat3				axis;

@@ -4911,8 +4911,7 @@ bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace, float length ) {
 	if ( !ReadBladeSocket( base, axis ) ) {
 		return false;
 	}
-	const idVec3 tip = base - axis[ 0 ] * length;
-	gameLocal.TracePoint( this, trace, base, tip, MASK_SOLID, this );
+	jkx::TraceHeldBlade( *this, base, -axis[ 0 ], length, trace );
 	return true;
 }
 

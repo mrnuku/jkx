@@ -74,6 +74,8 @@ def check_sweeps(trace):
     world = re.findall(r"^SABER_WORLD_PROBE height=(\d+) rays=(\d+)", trace, re.M)
     assert world == [("4", "3"), ("17", "3"), ("52", "6")], world
     assert re.search(r"^SABER_WORLD_PROBE height=-4 rays=[1-9]\d* wristBlocked=1 victims=0$", trace, re.M)
+    exposed = re.findall(r"^SABER_EXPOSED_PROBE height=(-?\d+) length=([.\d]+) impact=(\d)$", trace, re.M)
+    assert ("-4", "0.100", "0") in exposed and ("52", "48.000", "0") in exposed, exposed
     guards = re.findall(r"^SABER_GUARD_PROBE mode=(\d+) fraction=([.\d]+) tipTravel=([.\d]+)", trace, re.M)
     # The guard starts at eight units. A two-unit hull reaches it after six
     # of the extrapolated ray's 32 units. Each later radial step shortens the arc again.
