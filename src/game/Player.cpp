@@ -3781,6 +3781,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "force_mindtrick_level", spawnArgs.GetInt( "force_mindtrick_level" ) );
 		playerInfo.SetInt( "force_lightning_level", spawnArgs.GetInt( "force_lightning_level" ) );
 		playerInfo.SetInt( "saber_offense", spawnArgs.GetInt( "saber_offense" ) );
+		playerInfo.SetInt( "saber_throw", spawnArgs.GetInt( "saber_throw" ) );
 		playerInfo.SetInt( "saber_defense", spawnArgs.GetInt( "saber_defense" ) );
 		playerInfo.SetInt( "force_energy", JK2ForceEnergy( spawnArgs ) );
 		playerInfo.SetInt( "ammo_powercell", spawnArgs.GetInt( "ammo_powercell" ) );

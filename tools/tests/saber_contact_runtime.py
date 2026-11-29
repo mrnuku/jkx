@@ -620,6 +620,7 @@ def main() -> None:
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
     parser.add_argument("--flight-audio-reload", action="store_true", help="verify a player saber loop across an airborne save")
     parser.add_argument("--throw-ranks", action="store_true", help="check player launch, steering and catch at all three ranks")
+    parser.add_argument("--travel-rank", action="store_true", help="carry rank-one saber throw through a native level exit")
     parser.add_argument("--throw-optics", action="store_true", help="check both orders of selecting optics and throwing the saber")
     parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
     parser.add_argument("--rear-range", action="store_true", help="check backward attack selection between two Pit opponents")
@@ -852,6 +853,14 @@ def main() -> None:
                     "saberStyle 2", "d_saberBattleLog 1", "testMission call alliedContactSetup", "wait 24",
                     "echo ALLIED_STRIKE", "openq4_testInput 1200 attack aim ally_target joint thoracic", "wait 95",
                     "testMission ally_target", "wait 2", "echo SABER_SMOKE_DONE"]
+    if args.travel_rank:
+        label = "pit-saber-throw-travel"
+        commands = ["devmap jk2/pit", "wait 90", "give all", "testMission call prepareTravel",
+                    "wait 2", "echo BEFORE_TRAVEL", "listSpawnArgs player1",
+                    "trigger travel_exit", "wait 160", "echo AFTER_TRAVEL", "listSpawnArgs player1",
+                    "testWeaponScope weapon_saber", "testMission call throwSetup", "wait 90",
+                    "openq4_testInput 80 zoom", "wait 180",
+                    "echo SABER_SMOKE_DONE"]
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -869,6 +878,17 @@ def main() -> None:
         ranks += ('void disableMeleeOffense() { $player1.setKey("saber_offense", "0"); }\n'
                   'void lockPlayerWeapons() { $player1.setKey("lock_player_weapons", "1"); }\n'
                   'void unlockPlayerWeapons() { $player1.setKey("lock_player_weapons", "0"); }\n')
+        if args.travel_rank:
+            ranks += """
+void prepareTravel() {
+    $player1.setKey("saber_throw", "1");
+    $player1.setKey("travel_marker", "1");
+    sys.setSpawnArg("name", "travel_exit");
+    sys.setSpawnArg("spawnclass", "idTarget_EndLevel");
+    sys.setSpawnArg("nextMap", "jk2/pit");
+    sys.spawn("func_static");
+}
+"""
         override.write_text(SCRIPT + ranks + boss_script, encoding="ascii")
         text = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                           profile, root / ".tmp/jkx/runtime-cache", label,
@@ -878,6 +898,14 @@ def main() -> None:
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.travel_rank:
+        before, after = text.split("BEFORE_TRAVEL ", 1)[1].split("AFTER_TRAVEL ", 1)
+        for segment in (before, after):
+            assert re.search(r'^"saber_throw"\s+(?:\^7)?"1"$', segment, re.M), "Lost saber throw rank"
+        assert '"travel_marker"' in before and '"travel_marker"' not in after
+        assert "JKX_PLAYER_SABER_THROW rank=1 " in after and "JKX_PLAYER_SABER_CATCH" in after
+        print("Player carried rank one through the level exit, threw the saber and caught it.")
+        return
     if args.flight_audio_reload:
         original, restored = text.split("AUDIO_ORIGINAL ", 1)[1].split("AUDIO_RESTORED ", 1)
         restored, return_only = restored.split("RETURN_RESTORED ", 1)
