@@ -286,6 +286,31 @@ def check_player_knockaway(trace, mode):
         print(f"Observed player recoil start, end and catch: {recoveries}")
 
 
+def check_knockaway_restore(trace):
+    before, live = trace.split("KNOCKAWAY_LIVE ", 1)
+    live, restored = live.split("KNOCKAWAY_RESTORED ", 1)
+    pose = re.findall(r"^testMissionAnim: name=player1 .* time=(\d+) start=(\d+) end=(\d+) legsClip=(BOTH_V1_\S+) torsoClip=\4$", before, re.M)
+    assert pose and "Saved 'pit_knockaway_recoil'" in before
+    saved, start, end, clip = pose[-1]
+    assert int(start) < int(saved) < int(end)
+    assert re.search(rf"^SABER_HILT_SOUND t={start} owner=player1 sample=saber_off ", before, re.M)
+    assert re.search(r"loading a v\d+ savegame", live)
+    pattern = re.compile(r"^(?:testMissionAnim: name=player1 |SABER_HILT_SOUND t=\d+ owner=player1 |PLAYER_HILT_GUIDE |JKX_PLAYER_SABER_CATCH$).*", re.M)
+    def sequence(interval):
+        return pattern.findall(interval.split("KNOCKAWAY_END", 1)[0])
+    events = sequence(live)
+    assert events == sequence(restored), "Restoring the loose hilt changed its sounds, catch or actor pose"
+    assert any(f"start={start} end={end} legsClip={clip} torsoClip={clip}" in event for event in events)
+    assert all("sample=saber_off " not in event for event in events)
+    assert events.count("JKX_PLAYER_SABER_CATCH") == 1
+    catch = next(event for event in events if "sample=sound/jk2/saber_catch.wav " in event)
+    assert int(re.search(r"t=(\d+)", catch)[1]) >= int(end)
+    for interval in (live, restored):
+        after_catch = interval.split("JKX_PLAYER_SABER_CATCH", 1)[1].split("KNOCKAWAY_END", 1)[0]
+        assert re.search(r"^JKX_SABER_PRESENTATION active=1 glow=\d+ core=\d+ length=[1-9]", after_catch, re.M), "Recovered saber must render its blade"
+    print(f"Saved {clip} at {saved} ms, recoil ended at {end}; {len(events)} matching pose and hilt events. {catch}")
+
+
 def check_player_broken_guard(trace, mode):
     trials = re.split(r"^PLAYER_BREAK_TRIAL_\d+ *$", trace, flags=re.M)[1:]
     breaks = []
@@ -421,7 +446,10 @@ def main():
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
     parser.add_argument("--lock-rng-offset", type=int, default=0,
                         help="start the controlled player finisher trials this many random draws after the saved lock")
+    parser.add_argument("--reload-knockaway", action="store_true", help="reload the loose player saber during its broken-parry recoil")
     args = parser.parse_args()
+    if args.reload_knockaway and args.player_knockaway != "realistic":
+        parser.error("--reload-knockaway requires --player-knockaway realistic")
     liquid_contents = {"water": 4, "slime": 1 << 27, "lava": 1 << 26}.get(args.submerged_saber, 4)
     if args.lock_rng_offset < 0 or (args.lock_rng_offset and not args.player_lock_disarm):
         parser.error("--lock-rng-offset requires --player-lock-disarm and a nonnegative count")
@@ -494,13 +522,22 @@ def main():
                     "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "wait 60", "remove tavion",
                     "testWeaponScope weapon_saber", "wait 80", "testMission call setupPlayerGuard",
                     "ai_debugActions guard_attacker", f"saberStyle {1 if args.player_knockaway else 3}", "wait 3", "saveGame player_strike_start"]
-        for trial in range(4):
+        if args.reload_knockaway:
+            label += "-restore"
+        for trial in range(1 if args.reload_knockaway else 4):
             commands += ["loadGame player_strike_start", f"echo PLAYER_BREAK_TRIAL_{trial}"]
             commands += ["testMission call advanceDisarmRandom1"] * trial
-            for _ in range(7):
+            for pulse in range(4 if args.reload_knockaway else 7):
+                if args.reload_knockaway and pulse == 1:
+                    commands += ["testMission player1", "saveGame pit_knockaway_recoil", "echo KNOCKAWAY_LIVE"]
+                    replay_start = len(commands)
                 commands.append("openq4_testInput 800 attack aim guard_attacker joint thoracic")
                 commands += ["wait 10", "testMission player1"] * 5 if args.player_knockaway else ["wait 50"]
                 commands += ["openq4_testInput 0", "wait 10"]
+        if args.reload_knockaway:
+            replay = commands[replay_start:]
+            commands += ["echo KNOCKAWAY_END", "loadGame pit_knockaway_recoil", "echo KNOCKAWAY_RESTORED",
+                         *replay, "echo KNOCKAWAY_END"]
         commands += ["g_saberRealisticCombat 0"]
     if args.player_guard_disarm or args.player_guard_follow or args.player_parry_timing or args.player_crossed_guard:
         label = "pit-player-guard-follow" if args.player_guard_follow else f"pit-player-guard-disarm-{args.player_guard_disarm}"
@@ -2011,7 +2048,10 @@ void killShadow() {
         return
     if args.player_knockaway:
         trace = (game / "logs" / f"{label}.log").read_text(encoding="utf-8", errors="replace")
-        check_player_knockaway(trace, args.player_knockaway)
+        if args.reload_knockaway:
+            check_knockaway_restore(trace)
+        else:
+            check_player_knockaway(trace, args.player_knockaway)
         return
     if args.player_break_guard:
         trace = (game / "logs" / f"{label}.log").read_text(encoding="utf-8", errors="replace")
