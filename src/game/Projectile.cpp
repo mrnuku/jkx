@@ -950,7 +950,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	const bool playerSaberGuard = ent->IsType( idPlayer::Type );
 	if ( !gameLocal.isClient && collision.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
 		 jk2::ExplodesOnSaberGuard( spawnArgs ) ) {
-		if ( playerSaberGuard ) {
+		// G_MissileImpact detonates the DEMP2 pulse before counting saber blocks.
+		if ( playerSaberGuard && !spawnArgs.GetBool( "demp2_alt" ) ) {
 			ent->spawnArgs.SetInt( "saberBlocksCnt", ent->spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
 		}
 		// The blade receives the impact. Its wielder is still in range of the splash.

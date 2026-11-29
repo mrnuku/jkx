@@ -12867,3 +12867,5 @@ Heavy and repeated saber hits can briefly interrupt Kyle's movement while ground
 Dropped lightsabers now carry their rebound motion across simulation ticks with Outcast's timing.
 
 A rocket or alternate repeater round can explode against your lightsaber. Its blast can still hurt you.
+
+An alternate DEMP2 shot now bursts when it strikes a held lightsaber.
