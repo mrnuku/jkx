@@ -74,12 +74,17 @@ const cutPart_t *CutPart( jkx::hitLoc_t location ) {
 
 // G_GetHitLocFromSurfName tests the back against the opposite shoulder's marker.
 bool jkxSeveredHand::CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
-							   const idVec3 &blade ) {
+							   const idVec3 &blade, bool realistic ) {
 	const cutPart_t		*part  = CutPart( location );
 	const idRenderModel *model = actor.GetAnimator( )->ModelHandle( );
 	// G_GetHitLocFromSurfName still selects the damage location when visual cuts are disabled.
-	if ( !part || !model || actor.GetRenderEntity( )->hModel != model || travel.LengthSqr( ) == 0.0f ||
-		 blade.LengthSqr( ) == 0.0f ) {
+	if ( !part || !model || actor.GetRenderEntity( )->hModel != model ) {
+		return false;
+	}
+	if ( realistic ) {
+		return true;
+	}
+	if ( travel.LengthSqr( ) == 0.0f || blade.LengthSqr( ) == 0.0f ) {
 		return false;
 	}
 	const int chance =
@@ -119,7 +124,7 @@ bool jkxSeveredHand::CanSever( idActor &actor, jkx::hitLoc_t location, const idV
 }
 
 // Ordinary cuts use the damage accumulated at the selected retail location. Forced finishers bypass this gate.
-bool jkxSeveredHand::RecordLocationDamage( idActor &actor, jkx::hitLoc_t location, int damage ) {
+bool jkxSeveredHand::RecordLocationDamage( idActor &actor, jkx::hitLoc_t location, int damage, bool realistic ) {
 	if ( location == jkx::HL_NONE ) {
 		return false;
 	}
@@ -129,7 +134,7 @@ bool jkxSeveredHand::RecordLocationDamage( idActor &actor, jkx::hitLoc_t locatio
 		total += damage;
 		actor.spawnArgs.SetInt( key, total );
 	}
-	if ( g_dismemberProbabilities.GetFloat( ) > 0.0f || g_dismemberment.GetInteger( ) >= 11381138 ) {
+	if ( realistic || g_dismemberProbabilities.GetFloat( ) > 0.0f || g_dismemberment.GetInteger( ) >= 11381138 ) {
 		return true;
 	}
 	const int maximum = actor.IsType( idPlayer::Type )
