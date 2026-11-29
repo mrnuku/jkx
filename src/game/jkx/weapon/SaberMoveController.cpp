@@ -511,6 +511,7 @@ struct heldBlade_t {
 
 struct victimContact_t {
 	jointHandle_t		  damageJoint;
+	bool				  severable;
 	hitLoc_t			  damageLocation;
 	const char			 *attackCounter;
 	float				  damage;
@@ -572,7 +573,7 @@ int CompareWielders( const heldBlade_t *a, const heldBlade_t *b ) {
 }
 
 void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float fraction, const hitWeight_t &weight,
-					const idVec3 &point, const idVec3 &direction, const idVec3 &normal ) {
+					const idVec3 &point, const idVec3 &direction, const idVec3 &normal, bool cut = false ) {
 	int i = 0;
 	while ( i < pass.victims.Num( ) && pass.victims[ i ].entity.GetEntity( ) != &victim ) {
 		++i;
@@ -587,6 +588,7 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 		contact.location		 = weight.healthFraction;
 		contact.damageJoint		 = INVALID_JOINT;
 		contact.damageLocation	 = HL_NONE;
+		contact.severable		 = false;
 		contact.entity			 = &victim;
 		contact.point			 = point;
 		contact.direction		 = direction;
@@ -595,10 +597,11 @@ void AddBodySample( contactPass_t &pass, idEntity &victim, float amount, float f
 	}
 	victimContact_t &contact = pass.victims[ i ];
 	// Outcast retains the first named damage location independently of the damage cap.
-	if ( contact.damageLocation == HL_NONE && weight.location != HL_NONE ) {
+	if ( ( contact.damageLocation == HL_NONE && weight.location != HL_NONE ) || ( !contact.severable && cut ) ) {
 		contact.damageJoint		 = weight.damageJoint;
 		contact.damageLocation	 = weight.location;
 	}
+	contact.severable = contact.severable || cut;
 	contact.total += amount;
 	contact.fraction		   = fraction;
 	if ( weight.healthFraction > contact.location ) {
@@ -683,7 +686,7 @@ float SaberTraceRadius( const idActor &actor ) {
 }
 
 bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &start, const idVec3 &end, float multiplier,
-				bool extrapolate ) {
+				bool extrapolate, const idVec3 &bladeAxis ) {
 	idActor	   *owner	  = sweep.actor.GetEntity( );
 	idVec3		direction = end - start;
 	const float length	  = direction.Normalize( );
@@ -828,8 +831,9 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 								  owner->GetName( ), target.GetName( ), depth, damage );
 			}
 			const saberBodyInterval_t &first = spans[ 0 ];
-			const hitWeight_t		   weight =
-				HumanoidHitWeight( target, first.surface, start + direction * first.surfaceDistance, true );
+			const idVec3			   surfacePoint = start + direction * first.surfaceDistance;
+			const hitWeight_t		   weight		= HumanoidHitWeight( target, first.surface, surfacePoint, true );
+			const bool cut = jkxSeveredHand::CanSever( target, weight.location, surfacePoint, direction, bladeAxis );
 			if ( d_saberBattleLog.GetBool( ) && sweep.baseDamage > 0.0f ) {
 				gameLocal.Printf( "SABER_HIT_LOCATION t=%d victim=%s surface=%s fraction=%.2f quarters=%d crossed=%d "
 								  "normal=(%s) sweep=(%s)\n",
@@ -842,7 +846,7 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 			const idVec3 &damageDirection = crossedSurface ? first.normal : direction;
 			AddBodySample( pass, *victim, idMath::Ceil( depth * damage ), first.enter / reach, weight,
 						   start + direction * first.ContactDistance( ), damageDirection,
-						   crossedSurface ? first.normal : -direction );
+						   crossedSurface ? first.normal : -direction, cut );
 		}
 	}
 	return hitWorld;
@@ -855,7 +859,7 @@ idVec3 SaberSweepDirection( const idVec3 &start, const idVec3 &end, float fracti
 
 idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, idVec3 before, idVec3 after, float oldLength,
 						  float length, const idVec3 &oldTip, bool useArc ) {
-	bool		 hitWorld  = SampleRay( sweep, pass, sweep.previousBase, sweep.base, 1.0f, true );
+	bool		 hitWorld  = SampleRay( sweep, pass, sweep.previousBase, sweep.base, 1.0f, true, after );
 	const idVec3 motion	   = sweep.base - sweep.previousBase;
 	idVec3		 finalBase = sweep.base;
 	idVec3		 finalTip  = sweep.tip;
@@ -875,7 +879,8 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, idVec3 
 		const idVec3 base	  = sweep.previousBase + ( finalBase - sweep.previousBase ) * fraction;
 		idVec3		 axis	  = fraction == 1.0f ? after : ( from + delta * fraction ).ToForward( );
 		for ( step = 8.0f; step < Min( length, oldLength ); step += 12.0f ) {
-			hitWorld = SampleRay( sweep, pass, previous + before * step, base + axis * step, 1.0f, true ) || hitWorld;
+			hitWorld =
+				SampleRay( sweep, pass, previous + before * step, base + axis * step, 1.0f, true, axis ) || hitWorld;
 			if ( pass.guard.fraction < 1.0f ) {
 				// Outcast saves this tip before shortening the direction for the next radial sample.
 				finalBase = sweep.previousBase + motion * pass.guard.fraction;
@@ -898,7 +903,7 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, idVec3 
 						  sweep.actor.GetEntity( )->GetName( ), pass.guard.fraction,
 						  ( sweep.tip - finalTip ).Length( ) );
 	}
-	SampleRay( sweep, pass, oldTip, finalTip, weight, false );
+	SampleRay( sweep, pass, oldTip, finalTip, weight, false, after );
 	return finalTip;
 }
 
@@ -940,7 +945,7 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight =
 	// WP_SaberDamageTrace constructs both tip positions at the current blade length.
 	const idVec3 oldTip = sweep.previousBase + before * length;
 	if ( sweep.base.Compare( sweep.previousBase, 0.0001f ) && sweep.tip.Compare( oldTip, 0.0001f ) ) {
-		SampleRay( sweep, pass, sweep.base, sweep.tip, 4.0f, false );
+		SampleRay( sweep, pass, sweep.base, sweep.tip, 4.0f, false, after );
 		return;
 	}
 	SampleMovingBlade( sweep, pass, before, after, oldLength, length, oldTip, sweep.useArc );
@@ -1028,7 +1033,11 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		if ( owner->IsType( idPlayer::Type ) ) {
 			owner->spawnArgs.SetInt( sample.attackCounter, owner->spawnArgs.GetInt( sample.attackCounter ) + 1 );
 		}
+		jkxSeveredHand::pose_t cutPose;
 		const int before = victim->health;
+		if ( sample.severable && before > 0 ) {
+			jkxSeveredHand::Capture( *static_cast<idActor *>( victim ), cutPose );
+		}
 		if ( owner->IsType( jkxJedi::Type ) ) {
 			jkxJedi *duelist = static_cast<jkxJedi *>( owner );
 			duelist->RecordSaberEvent( duelist->GetEnemy( ) == victim ? jk2::SEF_HITENEMY : jk2::SEF_HITOBJECT );
@@ -1048,6 +1057,9 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 					gameLocal.time, victim->GetName( ), incoming, int( sample.damageLocation ), quarters, before,
 					victim->health );
 			}
+		}
+		if ( cutPose.joints.Num( ) && victim->health <= 0 ) {
+			jkxSeveredHand::Detach( *static_cast<idActor *>( victim ), cutPose, sample.damageLocation );
 		}
 		if ( developer.GetBool( ) && before != victim->health ) {
 			gameLocal.Printf(

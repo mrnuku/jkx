@@ -3,7 +3,7 @@
 namespace jkx {
 
 // Outcast SP hitLoc_t, hitLocHealthPercentage and damageModifier.
-enum hitLoc_t {
+enum hitLoc_t : int {
 	HL_NONE,
 	HL_FOOT_RT,
 	HL_FOOT_LT,

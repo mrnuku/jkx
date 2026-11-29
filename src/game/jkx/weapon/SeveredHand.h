@@ -1,5 +1,9 @@
 #pragma once
 
+namespace jkx {
+enum hitLoc_t : int;
+}
+
 class jkxSeveredHand : public idAnimatedEntity {
 public:
 	CLASS_PROTOTYPE( jkxSeveredHand );
@@ -18,6 +22,9 @@ public:
 
 	static void Capture( idActor &actor, pose_t &pose );
 	static void Detach( idActor &actor, const pose_t &pose );
+	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location );
+	static bool CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
+						  const idVec3 &blade );
 	void Think( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
