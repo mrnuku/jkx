@@ -698,6 +698,7 @@ def check_throw_ranks(text):
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--style-reload", action="store_true", help="restore the selected saber style with the saber or Bryar equipped")
     parser.add_argument("--catch-attack", action="store_true", help="hold attack while the saber returns on Pit")
     parser.add_argument("--flight-audio-reload", action="store_true", help="verify a player saber loop across an airborne save")
     parser.add_argument("--throw-tracking", action="store_true", help="throw away from a nearby tracked enemy and repeat without a target")
@@ -999,6 +1000,21 @@ def main() -> None:
                     "testMission call lowThrowRank1", "wait 20", "openq4_testInput 80 zoom", "wait 60",
                     "echo COUNT_RESTORED", "listSpawnArgs player1",
                     "echo SABER_SMOKE_DONE"]
+    if args.style_reload:
+        label = "pit-player-style-reload"
+        commands = ["devmap jk2/pit", "set com_fixedTic 1", "wait 90", "testMission call smokeSetup", "give all",
+                    "set d_saberBattleLog 1"]
+        for weapon, saved, later in (("saber", 1, 3), ("bryar", 3, 1)):
+            commands += [f"testWeaponScope weapon_{weapon}", f"saberStyle {saved}", "wait 90",
+                         "testMission call reportHolsteredHilt", "wait 2", "saveGame pit_style_fixture",
+                         "testWeaponScope weapon_saber", f"saberStyle {later}", "wait 90"]
+            for phase in ("live", "restored"):
+                if phase == "restored":
+                    commands += ["loadGame pit_style_fixture", "wait 2", "testMission call reportHolsteredHilt",
+                                 "wait 2", "testWeaponScope weapon_saber", "wait 90"]
+                commands += [f"echo STYLE_{weapon}_{phase}", "openq4_testInput 256 right 4 attack", "wait 80",
+                             "echo END_STYLE"]
+        commands.append("echo SABER_SMOKE_DONE")
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     settings = {
@@ -1036,6 +1052,17 @@ void prepareTravel() {
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
+    if args.style_reload:
+        equipment = re.findall(r"^HILT_EQUIPMENT weapon=weapon_(\w+) ", text, re.M)
+        assert equipment == ["saber", "saber", "bryar", "bryar"], equipment
+        assert text.count("Saved 'pit_style_fixture'") == 2 and "Savegame script checksum mismatch" not in text
+        for weapon, saved, later in (("saber", 1, 3), ("bryar", 3, 1)):
+            for phase, expected in (("live", later), ("restored", saved)):
+                trial = text.split(f"STYLE_{weapon}_{phase} ", 1)[1].split("END_STYLE", 1)[0]
+                styles = re.findall(r"^SABER_BIND actor=player1 .*?clip=BOTH_A([123])_", trial, re.M)
+                assert styles and set(styles) == {str(expected)}, (weapon, phase, expected, styles)
+                print(f"{weapon} {phase}: style {expected} cut")
+        return
     if args.throw_tracking:
         for case in ("tracked", "cleared", "impact"):
             trial = text.split(f"THROW_{case} ", 1)[1].split("END_TRACKED_THROW", 1)[0]

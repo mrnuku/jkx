@@ -1167,6 +1167,10 @@ void jkxWeaponSaber::StopSwing( ) {
 	saberMoves.Reset( );
 }
 
+void jkxWeaponSaber::StorePlayerStyle( idPlayer &player ) {
+	player.spawnArgs.SetInt( "saberAnimLevel", saberStyle.GetInteger( ) );
+}
+
 void jkxWeaponSaber::SaveEquipped( const idPlayer &player, idSaveGame *savefile ) {
 	const bool equipped = player.weapon != NULL && player.weapon->IsType( jkxWeaponSaber::Type );
 	savefile->WriteBool( equipped );
@@ -1176,6 +1180,10 @@ void jkxWeaponSaber::SaveEquipped( const idPlayer &player, idSaveGame *savefile 
 }
 
 void jkxWeaponSaber::RestoreEquipped( idPlayer &player, idRestoreGame *savefile ) {
+	int style;
+	if ( player.spawnArgs.GetInt( "saberAnimLevel", "0", style ) ) {
+		saberStyle.SetInteger( style );
+	}
 	bool equipped;
 	savefile->ReadBool( equipped );
 	if ( !equipped ) {
