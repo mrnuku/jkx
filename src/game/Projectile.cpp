@@ -499,7 +499,13 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 
 	contents = 0;
 	clipMask = spawnArgs.GetBool( "clipmask_rendermodel", "1" ) ? MASK_SHOT_RENDERMODEL : MASK_SHOT_BOUNDINGBOX;
-	
+
+	if ( IsType( jkxBoltProjectile::Type ) && !spawnArgs.GetString( "def_splash_damage" )[ 0 ] &&
+		 ( jk2::SaberMissileWeapon( spawnArgs ) != jk2::weapon_t::WP_NONE ||
+		   spawnArgs.GetBool( "shield_reflectable", "1" ) ) ) {
+		clipMask |= jkxSaberMoveController::HELD_GUARD_CONTENTS;
+	}
+
 	// all projectiles are projectileclip
 	clipMask |= CONTENTS_PROJECTILECLIP;
 
@@ -959,7 +965,9 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 			saberContact =
 				jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing, canReflect );
 		}
-		if ( saberContact == idAI::saberBoltContact_t::IMPACT ) {
+		if ( saberContact == idAI::saberBoltContact_t::IMPACT ||
+			 ( saberContact == idAI::saberBoltContact_t::MISS &&
+			   collision.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS ) ) {
 			if ( playerSaberGuard ) {
 				ent->spawnArgs.SetInt( "saberBlocksCnt", ent->spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
 			}

@@ -58,6 +58,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--player-only", action="store_true", help="check all player cuts and reload without the NPC recoil encounter")
     parser.add_argument("--missiles-only", action="store_true", help="run only the held missile difficulty matrix")
+    parser.add_argument("--guard-volume", action="store_true", help="probe the lateral edge of the wide held guard")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -121,7 +122,13 @@ def main():
                      'spawn tavion name tavion saber_style 2 map_health 2000 origin "860 -1092 -8" angle 180',
                      'spawn luke name luke saber_style 2 map_health 2000 origin "751 -1092 -10" angle 0',
                      "waitMsec 30000", "echo CUT_COVERAGE_DONE"])
-    if args.missiles_only:
+    if args.guard_volume:
+        commands = commands[:startup_end] + ["testMission call positionForBolt", "set g_saberAutoBlocking 1",
+                                             "set g_debugWeapon 1", "wait 32"]
+        for offset in (0, 21, 32):
+            commands.extend([f"echo LATERAL_{offset}", f"set test_lateral {offset}",
+                             "testMission call lateralBolt", "wait 60", "testMission player1", "echo LATERAL_END"])
+    elif args.missiles_only:
         commands = commands[:startup_end] + ["testMission call positionForBolt", "testMission call rankOneDefense",
                                    "set g_saberAutoBlocking 1", "wait 32"] + commands[missile_start:missile_end]
     elif args.player_only:
@@ -142,22 +149,27 @@ void positionForBolt() {
 string savedSkill;
 void rememberSkill() { savedSkill = sys.getcvar("g_skill"); }
 void restoreSkill() { sys.setcvar("g_skill", savedSkill); }
-void launchBolt(string projectile) {
+void launchBoltAt(string projectile, vector offset) {
     sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
     sys.setSpawnArg("def_projectile", projectile);
     entity emitter = sys.spawn("info_player_start");
-    emitter.setOrigin($player1.getOrigin() + '0 64 42');
+    emitter.setOrigin($player1.getOrigin() + offset);
     emitter.setAngles('0 270 0');
     emitter.activate($player1);
 }
-void fireTestBolt() { launchBolt("e11_bolt_projectile"); }
-void fireSelectedBolt() { launchBolt(sys.getcvar("test_missile")); }
+void lateralBolt() {
+    vector offset = '0 64 42';
+    offset_x = sys.strToFloat(sys.getcvar("test_lateral"));
+    launchBoltAt("e11_bolt_projectile", offset);
+}
+void fireTestBolt() { launchBoltAt("e11_bolt_projectile", '0 64 42'); }
+void fireSelectedBolt() { launchBoltAt(sys.getcvar("test_missile"), '0 64 42'); }
 void rankOneDefense() {
     $player1.setKey("saber_defense", "1");
 }
 ''')
     try:
-        with nullcontext() if args.player_only or args.missiles_only else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
+        with nullcontext() if args.player_only or args.missiles_only or args.guard_volume else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
             native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -165,7 +177,19 @@ void rankOneDefense() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
-    if args.missiles_only:
+    if args.guard_volume:
+        results = []
+        for offset in (0, 21, 32):
+            section = text.split(f"\nLATERAL_{offset} ", 1)[1].split("\nLATERAL_END", 1)[0]
+            assert "testMission: name=player1 health=100 " in section, offset
+            assert "PLAYER_BOLT_GUARD" in section or "JK2_BOLT_IMPACT" in section, offset
+            if offset == 32:
+                impact = re.search(r"JK2_BOLT_IMPACT .* collision=1 position=(\S+) (\S+)", section)
+                assert impact and abs(float(impact[1]) - 832) < 2 and float(impact[2]) < -1220, section[-500:]
+            results.append("PLAYER_BOLT_GUARD" in section)
+        print("Held guard at lateral offsets 0, 21 and 32:", results)
+        assert results == [True, True, False], results
+    elif args.missiles_only:
         verify_missiles(text)
     else:
         verify(text, args.player_only)

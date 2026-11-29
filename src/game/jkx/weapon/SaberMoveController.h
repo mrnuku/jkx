@@ -14,6 +14,8 @@ public:
 		PHASE_SPECIAL
 	};
 
+	// Game-only contents bit used by native clip traces for Outcast direct bolts.
+	static constexpr int HELD_GUARD_CONTENTS = BIT( 28 );
 	phase_t Phase( ) const;
 	void TracePose( idActor &actor, const idVec3 &base, const idVec3 &tip ) const;
 	static phase_t Phase( jkx::saberMoveName_t move );
@@ -126,6 +128,7 @@ private:
 	void ShowFrame( idActor &actor );
 	int Pressure( idActor &actor, bool &push );
 
+	idClipModel guardClip;
 	int	   lastBladeFrame = -1;
 	int	   lastPassTime	  = -1;
 	idVec3 passBase		  = vec3_origin;
