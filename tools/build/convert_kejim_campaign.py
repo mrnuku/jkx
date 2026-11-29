@@ -454,18 +454,18 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
         "s_musicVolume": "0", "ui_autoJoin": "0", "logFile": "2",
         "logFileName": f"logs/{engine_log.name}",
     }
-    if visible and "JKX_TEST_SCREEN" in os.environ:
-        variables["r_screen"] = str(int(os.environ["JKX_TEST_SCREEN"]))
-    if visible and "JKX_TEST_WINDOW_SIZE" in os.environ:
-        size = re.fullmatch(r"([1-9]\d*)x([1-9]\d*)", os.environ["JKX_TEST_WINDOW_SIZE"])
+    if visible:
+        size = re.fullmatch(r"([1-9]\d*)x([1-9]\d*)", os.environ.get("JKX_TEST_WINDOW_SIZE", "1280x720"))
         if not size:
             raise ValueError("JKX_TEST_WINDOW_SIZE requires WIDTHxHEIGHT")
-        dimensions = {"r_mode": "-1", "r_windowWidth": size[1], "r_windowHeight": size[2]}
+        settings = {"r_screen": str(int(os.environ.get("JKX_TEST_SCREEN", "1"))), "r_mode": "-1",
+                    "r_windowWidth": size[1], "r_windowHeight": size[2], "r_fullscreen": "0",
+                    "s_volume": "0", "s_musicVolume": "0", "win_noActivate": "1"}
         command = command.copy()
         for index in range(len(command) - 2):
-            if command[index] == "+set" and command[index + 1] in dimensions:
-                command[index + 2] = dimensions[command[index + 1]]
-        variables.update(dimensions)
+            if command[index] == "+set" and command[index + 1] in settings:
+                command[index + 2] = settings[command[index + 1]]
+        variables.update(settings)
     arguments = [str(client)]
     for key, value in variables.items():
         arguments.extend(("+set", key, value))
