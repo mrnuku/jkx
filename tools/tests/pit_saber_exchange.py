@@ -689,6 +689,31 @@ def report_wound_trials(trace, style, require_lock=False, directional=False, res
     assert not style or played_style, f"No style-{style} cut played in the replay suite"
 
 
+def check_pain_reload(trace):
+    original, marker, restored = trace.partition("PIT_PAIN_RELOAD ")
+    wound = re.search(r"^PIT_PAIN_SAVE hp=(\d+) end=(\d+)", original, re.M)
+    assert marker and wound and "Savegame script checksum mismatch" not in restored, "Missing flinch save or reload"
+    deadline = int(wound[2])
+    pattern = (r"^SABER_POSE t=(\d+) actor=player1 move=(\d+) torso=(\w+) frame=(\d+) "
+               r"start=(-?\d+) end=(-?\d+) legs=(\w+) frame=(\d+)")
+    live = {int(p[0]): p[1:] for p in re.findall(pattern, original, re.M) if int(p[5]) == deadline}
+    replay = re.findall(pattern, restored, re.M)
+    hp = re.search(r"^testMission: name=player1 health=(\d+)", restored, re.M)
+    assert hp and hp[1] == wound[1] and replay, "Player health or pose missing after reload"
+    inside = [p for p in replay if int(p[0]) < deadline]
+    assert len(inside) >= 5 and int(inside[0][3]) > 1, "Expected a partly played flinch on restore"
+    ticks = [int(p[0]) for p in inside]
+    assert ticks == sorted(t for t in live if ticks[0] <= t < deadline), "Missing or repeated pose sample"
+    assert not re.search(rf"^SABER_WOUND t={inside[0][4]} actor=player1 ", restored, re.M), "Replayed wound event"
+    for tick, *pose in inside:
+        assert pose[1] in ("BOTH_PAIN2", "BOTH_PAIN3") and tuple(pose) == live.get(int(tick)), (tick, pose)
+    assert deadline - int(inside[-1][0]) <= 16
+    assert any(deadline <= int(p[0]) <= deadline + 64 and p[2] != inside[0][2] for p in replay)
+    print(f"Restored {inside[0][2]} at frame {inside[0][3]} with {hp[1]} health; "
+          f"{len(inside)} pose samples matched through the deadline at {deadline} ms")
+    return original
+
+
 def check_wounded_replay(trace):
     original, marker, replay = trace.partition("WOUND_REPLAY ")
     wound = re.search(r"^PIT_WOUNDED hp=(\d+) opponent=(\d+)", original, re.M)
@@ -2286,6 +2311,7 @@ def main():
     parser.add_argument("--require-wounded-lock", action="store_true", help="require a paired lock to resolve while the player is alive at 25 HP or less")
     parser.add_argument("--wounded-disarm", action="store_true", help="replay the medium-style clockwise Tavion victory and follow the loose hilt")
     parser.add_argument("--replay-wound", action="store_true", help="compare player input timings from the isolated naturally wounded Pit checkpoint")
+    parser.add_argument("--reload-player-pain", action="store_true", help="compare a partly played saber wound before and after loading")
     parser.add_argument("--check-player-pain", action="store_true",
                         help="require a saber wound to play through its final torso frame and release during the player exchange")
     parser.add_argument("--wound-rest", type=int, default=0, metavar="TICKS",
@@ -2550,6 +2576,8 @@ def main():
         args.spectator = True
     if args.openjo_trace_module and not (args.spectator or args.from_spawn):
         parser.error("--openjo-trace-module requires a spectator or authored-start fight")
+    if args.reload_player_pain and not (args.engage_tavion and args.tap_attacks and args.native_only):
+        parser.error("--reload-player-pain requires --engage-tavion --tap-attacks --native-only")
     if args.check_player_pain and not args.engage_tavion:
         parser.error("--check-player-pain requires --engage-tavion")
     if args.check_torso_power and not ((args.battle and args.native_only) or (args.engage_tavion and args.tap_attacks)):
@@ -2585,6 +2613,8 @@ def main():
             stem += "_lunge"
         if args.tap_attacks:
             stem += "_taps"
+        if args.reload_player_pain:
+            stem += "_pain_reload"
         if args.lateral_cuts:
             stem += "_lateral"
     if args.style:
@@ -2954,6 +2984,8 @@ def main():
     tap_cycles = 60
     if args.wounded_checkpoint:
         native.extend(["set pit_wound_saved 0", "set pit_wound_load echo"])
+    if args.reload_player_pain:
+        native.extend(["set pit_pain_saved 0", "set pit_pain_load echo"])
     input_start = len(native)
     wound_replay = []
     for i, (movement, attack, frames) in enumerate(exchanges):
@@ -3014,6 +3046,8 @@ def main():
             wound_replay.extend(native[interval_start:])
             wound_replay.append("wait 1")
             native.extend(["testMission call checkpointWoundedPlayer", "wait 1", "$ pit_wound_action pit_wounded_duel"])
+        if args.reload_player_pain:
+            native.extend(["testMission call savePlayerPain", "wait 1", "$ pit_pain_action pit_player_pain"])
         if i in capture_indices:
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
         if args.battle:
@@ -3026,12 +3060,29 @@ def main():
         cycle = profile / "jkx/configs/pit_attack_taps.cfg"
         cycle.write_text("\n".join(native[input_start:]) + "\n", encoding="ascii")
         native[input_start:] = ["exec configs/pit_attack_taps.cfg"] * tap_cycles
+    if args.reload_player_pain:
+        native.extend(["echo PIT_PAIN_RELOAD", "$ pit_pain_load pit_player_pain", "wait 1",
+                       "testMission player1", "wait 75"])
     if args.battle and not (args.reload_flight_audio or args.reload_throw or reload_hilt or args.throw_owner_death):
         reference.append('exec "duel_clock.cfg"')
         native.append('exec "configs/duel_clock.cfg"')
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.reload_player_pain:
+        functions.append("""
+void savePlayerPain() {
+    float expiry = $player1.getIntKey("saberPainUntil");
+    float left = expiry - sys.getTime() * 1000;
+    sys.setcvar("pit_pain_action", "echo");
+    if (sys.getcvar("pit_pain_saved") == "0" && $player1.getIntKey("saberPainPose") && left > 250 && left < 650) {
+        sys.println("PIT_PAIN_SAVE hp=" + $player1.getHealth() + " end=" + expiry);
+        sys.setcvar("pit_pain_action", "saveGame");
+        sys.setcvar("pit_pain_load", "loadGame");
+        sys.setcvar("pit_pain_saved", "1");
+    }
+}
+""")
     if args.player_speed:
         functions.append("""
 void observeSpeedEnergy() {
@@ -3709,6 +3760,8 @@ void presentAlternateTarget() {
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
         if args.wounded_checkpoint:
             trace = check_wounded_replay(trace)
+        if args.reload_player_pain:
+            trace = check_pain_reload(trace)
         if args.check_player_pain:
             wounds = re.findall(r"^SABER_WOUND t=(\d+) actor=player1 damage=(\d+) clip=(BOTH_PAIN[23]) both=(\d) end=(\d+)$", trace, re.M)
             poses = re.findall(r"^SABER_POSE t=(\d+) actor=player1 move=(\d+) torso=(\S+) frame=(\d+) start=(-?\d+) end=-?\d+ legs=(\S+) frame=(\d+)", trace, re.M)
