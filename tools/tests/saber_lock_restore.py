@@ -217,6 +217,15 @@ def main():
         "wait 8", "testHitMaterials luke saberPass first second",
     )
     commands = probes if args.sweep_only else commands + probes
+    if args.sweep_only:
+        commands += ("remove first", "remove second", "remove luke", "wait 3", "testMission call positionShoveTarget", "wait 16")
+        for npc in ("tavion", "desann"):
+            commands += (f'spawn {npc} name opponent origin "748 -1092 -31.75" angle 0 ignoreEnemies 1',
+                         "wait 4", f"echo PLAYER_SHOVE_{npc}", "testHitMaterials opponent saberPass player1 opponent",
+                         "echo END_PLAYER_SHOVE", "remove opponent", "wait 3")
+        commands += ("notarget", 'spawn desann name boss origin "758 -1092 -31.75" angle 0',
+                     "wait 2", "testMission call beginBossExchange", "wait 300", "echo END_BOSS_EXCHANGE")
+
     if not args.lock_only:
         commands = tuple(item for line in commands for item in
                          ((line, "ai_debugActions *") if line == "wait 15" or line.startswith("loadGame ") else (line,)))
@@ -328,6 +337,9 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
+        if args.sweep_only:
+            stream.write("void beginBossExchange() { $boss.setEnemy($player1); }\n")
+            stream.write("void positionShoveTarget() { $player1.setOrigin('800 -1092 -31.75'); }\n")
         if args.lock_only:
             stream.write("""
 void checkSpectatorFloor() {
@@ -535,7 +547,19 @@ void watchFinisher() {
         print(f"Backstab blocked lock at {blocked[-1][1]} ms remaining and admitted it at {remaining} ms.")
         return
     if args.sweep_only:
-        check_sweeps(text)
+        check_sweeps(text.split("PLAYER_SHOVE_tavion ", 1)[0])
+        cases = dict(re.findall(r"^PLAYER_SHOVE_(tavion|desann)\s*$(.*?)^END_PLAYER_SHOVE", text, re.M | re.S))
+        for npc in ("tavion", "desann"):
+            assert "SABER_PROBE_TOTAL mode=0" in cases[npc], f"Missing {npc} probe"
+        guard = re.search(r"^SABER_HILT_PLAYER_GUARD .* owner=opponent target=player1 fraction=([.\d]+)$", cases["tavion"], re.M)
+        assert guard and 0 < float(guard[1]) < 1, "Tavion's control must reach the player hull"
+        assert "SABER_SHOVE_PROBE" not in cases["tavion"], "Tavion could shove the player"
+        push = re.search(r"^SABER_SHOVE_PROBE target=player1 velocity=([-\d.]+) ([-\d.]+) ([-\d.]+)$", cases["desann"], re.M)
+        assert push and 0 < float(push[1]) <= 200 and abs(float(push[2])) < 0.1 and float(push[3]) == 0, push
+        print("Player hull shove: Tavion rejected, Desann accepted with velocity delta", *push.groups())
+        assert "END_BOSS_EXCHANGE" in text
+        impulses = re.findall(r"^SABER_HILT_SHOVE t=(\d+) owner=boss target=player1 velocityDelta=(.*)$", text, re.M)
+        print("Desann shoves during the live exchange:", impulses)
         return
     assert "TEST_SABER_LOCK entered=1" in text
     before, after = re.split(r"(?m)^RESUME_PAIR\s*$", text)

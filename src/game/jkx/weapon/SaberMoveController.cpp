@@ -1055,6 +1055,10 @@ static idActor *FindHiltShove( idActor &owner, const idVec3 &oldBase, idVec3 &ve
 	}
 	if ( target.IsType( idPlayer::Type ) &&
 		 idStr::Icmp( owner.spawnArgs.GetString( "npc_class", owner.GetEntityDefName( ) ), "desann" ) != 0 ) {
+		if ( d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf( "SABER_HILT_PLAYER_GUARD t=%d owner=%s target=%s fraction=%.4f\n", gameLocal.time,
+							  owner.GetName( ), target.GetName( ), trace.fraction );
+		}
 		return NULL;
 	}
 	idVec3		direction = trace.endpos - origin;
