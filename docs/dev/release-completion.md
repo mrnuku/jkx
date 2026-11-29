@@ -12857,3 +12857,5 @@ Force Speed now keeps its energy cost throughout the effect during Outcast saber
 Reloading an Outcast save now preserves the exact health Kyle had when critically wounded.
 
 Kyle can flinch when an enemy saber wounds him and resume fighting when the reaction finishes.
+
+Heavy and repeated saber hits can briefly interrupt Kyle's movement while grounded. A hit while running can leave his stride intact.

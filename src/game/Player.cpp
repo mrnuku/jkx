@@ -13893,7 +13893,7 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 				 !idStr::Icmpn( damageDefName, "damage_saber_", 13 ) ) {
 				const int hold = static_cast<jkxWeaponSaber *>( weapon )->ReactToSaberWound( damage, priorDebounce );
 				if ( hold > 0 ) {
-					physicsObj.SetKnockBack( hold );
+					physicsObj.SetKnockBack( hold, true );
 				}
 			}
 			if ( !g_testDeath.GetBool() ) {

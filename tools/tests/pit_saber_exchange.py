@@ -689,6 +689,23 @@ def report_wound_trials(trace, style, require_lock=False, directional=False, res
     assert not style or played_style, f"No style-{style} cut played in the replay suite"
 
 
+def check_wound_movement(trace):
+    for case in ("heavy", "repeat", "running", "light"):
+        section = trace.split("WOUND_MOVE_" + case + " ", 1)[1].split("WOUND_MOVE_END ", 1)[0]
+        wound = re.search(r"^SABER_WOUND t=(\d+) actor=player1 damage=(\d+) clip=(BOTH_PAIN[23]) both=(\d) end=(\d+)", section, re.M)
+        assert wound and int(wound[4]) == int(case != "running"), (case, wound)
+        assert int(wound[2]) == {"heavy": 40, "repeat": 20, "running": 40, "light": 30}[case]
+        positions = [tuple(map(float, p.split())) for p in
+                     re.findall(r"^testMission: name=player1 .*?origin=\(([^)]+)\)", section, re.M)]
+        assert len(positions) == 3 and min(p[2] for p in positions) > -60, (case, positions)
+        during = math.dist(positions[0], positions[1])
+        after = math.dist(positions[1], positions[2])
+        assert (during > 8 if case in ("running", "light") else during < 1) and after > 8, (case, positions)
+        if case == "running":
+            assert re.search(rf"actor=player1 move=1 torso={wound[3]} .*?legs=BOTH_RUN\w* frame=", section)
+        print(f"{case}: {wound[3]}, movement {during:.1f} units during the hold, {after:.1f} to the final sample")
+
+
 def check_pain_reload(trace):
     original, marker, restored = trace.partition("PIT_PAIN_RELOAD ")
     wound = re.search(r"^PIT_PAIN_SAVE hp=(\d+) end=(\d+)", original, re.M)
@@ -2312,6 +2329,7 @@ def main():
     parser.add_argument("--wounded-disarm", action="store_true", help="replay the medium-style clockwise Tavion victory and follow the loose hilt")
     parser.add_argument("--replay-wound", action="store_true", help="compare player input timings from the isolated naturally wounded Pit checkpoint")
     parser.add_argument("--reload-player-pain", action="store_true", help="compare a partly played saber wound before and after loading")
+    parser.add_argument("--wound-movement", action="store_true", help="apply controlled standing and running saber wounds on the upper Pit floor")
     parser.add_argument("--check-player-pain", action="store_true",
                         help="require a saber wound to play through its final torso frame and release during the player exchange")
     parser.add_argument("--wound-rest", type=int, default=0, metavar="TICKS",
@@ -2578,6 +2596,8 @@ def main():
         parser.error("--openjo-trace-module requires a spectator or authored-start fight")
     if args.reload_player_pain and not (args.engage_tavion and args.tap_attacks and args.native_only):
         parser.error("--reload-player-pain requires --engage-tavion --tap-attacks --native-only")
+    if args.wound_movement and not (args.from_spawn and args.native_only and not args.engage_tavion):
+        parser.error("--wound-movement requires --from-spawn --native-only")
     if args.check_player_pain and not args.engage_tavion:
         parser.error("--check-player-pain requires --engage-tavion")
     if args.check_torso_power and not ((args.battle and args.native_only) or (args.engage_tavion and args.tap_attacks)):
@@ -2593,6 +2613,8 @@ def main():
     home = profiles / "saber-parity/openjk"
     profile = profiles / "charge-light"
     stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
+    if args.wound_movement:
+        stem += "_wound_movement"
     if args.engage_tavion:
         stem += "_aimed"
         if args.wounded_checkpoint:
@@ -2981,6 +3003,22 @@ def main():
         native.extend(["set com_fixedTic 1", "exec configs/duel_clock.cfg", "echo DEAD_HILT_SAVE", "saveGame dead_hilt_fixture",
                        "wait 360", "echo DEAD_HILT_LOAD", "loadGame dead_hilt_fixture", "wait 360"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
+    if args.wound_movement:
+        exchanges = []
+        native.extend(["remove tavion", "set com_fixedTic 1", "openq4_testInput 350 forward 90 left 90",
+                       "wait 90", "saveGame pit_wound_movement"])
+        for case in ("heavy", "repeat", "running", "light"):
+            native.extend(["loadGame pit_wound_movement", "wait 5", "echo WOUND_MOVE_" + case])
+            if case == "running":
+                native.extend(["openq4_testInput 1600 run forward 127", "wait 12"])
+            scale = {"repeat": 0.5, "light": 0.75}.get(case, 1)
+            native.append(f"damage player1 {scale} damage_saber_1")
+            if case == "repeat":
+                native.extend(["wait 8", "damage player1 0.5 damage_saber_1"])
+            if case != "running":
+                native.append("openq4_testInput 1600 left 127")
+            native.extend(["testMission player1", "wait 20", "testMission player1", "wait 56",
+                           "testMission player1", "echo WOUND_MOVE_END"])
     tap_cycles = 60
     if args.wounded_checkpoint:
         native.extend(["set pit_wound_saved 0", "set pit_wound_load echo"])
@@ -3601,6 +3639,9 @@ void presentAlternateTarget() {
     if args.check_swing_audio:
         required = {("desann", 4)} if args.battle else {("player1", args.style), ("tavion", 5)}
         check_swing_audio(engine_log.read_text(encoding="utf-8", errors="replace"), root, required)
+    if args.wound_movement:
+        check_wound_movement(engine_log.read_text(encoding="utf-8", errors="replace"))
+        return
     if args.replay_wound or args.wounded_checkpoint:
         if "Savegame script checksum mismatch" in engine_log.read_text(encoding="utf-8", errors="replace"):
             raise RuntimeError("Pit restarted instead of restoring the duel. Regenerate the isolated save with --wounded-checkpoint.")

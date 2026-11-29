@@ -313,6 +313,7 @@ int jkxWeaponSaber::ReactToSaberWound( int damage, int priorDebounce ) {
 			owner->spawnArgs.SetInt( "saberPainUntil", now + hold );
 			if ( both && ( damage > 30 || ( priorDebounce > now && damage > 10 ) ) ) {
 				knockback = hold;
+				owner->spawnArgs.SetInt( "aimDebounceTime", now + hold );
 			}
 		}
 		deadline = torso.GetEndTime( );
@@ -351,6 +352,15 @@ bool jkxWeaponSaber::PlayThrowReaction( const char *clip ) {
 }
 
 void jkxWeaponSaber::FilterSaberInput( idPlayer &player ) {
+	// G_CheckClampUcmd leaves the view angles free while a heavy wound suppresses movement and buttons.
+	if ( player.spawnArgs.GetInt( "aimDebounceTime" ) > gameLocal.time ) {
+		player.usercmd.buttons	   = 0;
+		player.usercmd.forwardmove = 0;
+		player.usercmd.rightmove   = 0;
+		player.usercmd.upmove	   = 0;
+		player.usercmd.flags &= ~UCF_SABER_BLOCK;
+		return;
+	}
 	const jkxWeaponSaber *equipped = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type )
 										 ? static_cast<const jkxWeaponSaber *>( player.weapon )
 										 : NULL;
