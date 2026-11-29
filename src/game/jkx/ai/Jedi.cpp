@@ -205,7 +205,7 @@ void jkxJedi::Spawn( ) {
 	// Outcast starts NPCs with SCF_LOOK_FOR_ENEMIES; scripts may clear it later.
 	combat.fl.aware = true;
 	const bool kyleClass  = !idStr::Icmp( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ), "kyle" );
-	const int  fixedStyle = idMath::ClampInt( 0, 5, spawnArgs.GetInt( "saber_style" ) );
+	const int  fixedStyle = FixedSaberStyle( );
 	attackStyle = jk2::JediOpeningStyle( JediRandomInt, fixedStyle, team == TEAM_STROGG, Rank( ), IsShadowtrooper( ),
 										 kyleClass, cvarSystem->GetCVarInteger( "saberStyle" ) );
 	spawnArgs.SetInt( "saberAnimLevel", attackStyle );
@@ -1973,11 +1973,21 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 	}
 }
 
+int jkxJedi::FixedSaberStyle( ) const {
+	const char *npcClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
+	if ( !idStr::Icmp( npcClass, "tavion" ) ) {
+		return 5;
+	}
+	if ( !idStr::Icmp( npcClass, "desann" ) ) {
+		return 4;
+	}
+	return idMath::ClampInt( 0, 5, spawnArgs.GetInt( "saber_style" ) );
+}
+
 void jkxJedi::AdjustSaberStyle( int requested ) {
-	const int authored = spawnArgs.GetInt( "saber_style", "0" );
+	const int authored = FixedSaberStyle( );
 	const int offense  = spawnArgs.GetInt( "saber_offense" );
-	const int level	   = authored > 0 ? idMath::ClampInt( 1, 5, authored )
-									  : jk2::JediSaberStyle( team == TEAM_STROGG, Rank( ), requested, offense );
+	const int level = authored > 0 ? authored : jk2::JediSaberStyle( team == TEAM_STROGG, Rank( ), requested, offense );
 	spawnArgs.SetInt( "saberAnimLevel", level );
 	if ( !saberMoves.Committed( ) ) {
 		attackStyle = level;
