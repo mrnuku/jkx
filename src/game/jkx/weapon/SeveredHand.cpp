@@ -153,7 +153,8 @@ void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 		return;
 	}
 	// Outcast keeps the key-bearing left arm attached to its owner.
-	if ( !actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetString( "message" )[ 0 ] &&
+	if ( !actor.IsType( idPlayer::Type ) &&
+		 ( actor.spawnArgs.GetString( "message" )[ 0 ] || actor.spawnArgs.GetString( "def_security_key" )[ 0 ] ) &&
 		 ( location == jkx::HL_WAIST || location == jkx::HL_ARM_LT || location == jkx::HL_BACK_LT ||
 		   location == jkx::HL_CHEST_LT ) ) {
 		return;

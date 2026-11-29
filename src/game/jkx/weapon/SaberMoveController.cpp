@@ -754,7 +754,10 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = nearby[ i ];
-		if ( victim == owner || victim->IsHidden( ) || !victim->fl.takedamage || victim->health <= 0 ) {
+		if ( victim == owner || victim->IsHidden( ) || !victim->fl.takedamage ) {
+			continue;
+		}
+		if ( victim->health <= 0 && !victim->IsType( jkxNPC::Type ) && !victim->IsType( idPlayer::Type ) ) {
 			continue;
 		}
 		// Outcast protects the player from an ally's accidental hit, but allows direct hits on allied NPCs.
@@ -1035,7 +1038,7 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		}
 		jkxSeveredHand::pose_t cutPose;
 		const int before = victim->health;
-		if ( sample.severable && before > 0 ) {
+		if ( sample.severable ) {
 			jkxSeveredHand::Capture( *static_cast<idActor *>( victim ), cutPose );
 		}
 		if ( owner->IsType( jkxJedi::Type ) ) {
