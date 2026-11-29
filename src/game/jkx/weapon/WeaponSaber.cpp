@@ -826,7 +826,7 @@ bool jkxWeaponSaber::LoseHeldSaber( const idVec3 &velocity ) {
 	owner->spawnArgs.SetInt( "saber_throw", 1 );
 	const int energy = owner->spawnArgs.GetInt( "force_energy", "100" );
 	if ( energy < 20 || PlayerBlocksSaberLaunch( *owner ) || !jkx::SaberThrowHand( *owner, hand ) ||
-		 !jkx::ClearSaberLaunch( *owner, hand ) ) {
+		 !jkx::ClearSaberLaunch( *owner, hand ) || !jkx::InitDisarmAngles( *owner, *GetWorldModel( ) ) ) {
 		return false;
 	}
 	SpendSaberThrowForce( *owner, energy, 1 );
@@ -848,7 +848,7 @@ void jkxWeaponSaber::DropHilt( const idVec3 &position, const idVec3 &velocity ) 
 	idAngles	angles = jkx::FlyingHiltAngles( flight != FLIGHT_OUTBOUND, PlayerThrowForward( *owner ),
 												spawnArgs.GetFloat( "throw_yaw" ), spin,
 												gameLocal.time - spawnArgs.GetInt( "throw_started" ) );
-	if ( flight == FLIGHT_HELD && owner->spawnArgs.FindKey( "saberLastFlightAngles" ) ) {
+	if ( flight == FLIGHT_HELD ) {
 		angles = owner->spawnArgs.GetAngles( "saberLastFlightAngles" );
 	}
 	if ( flight == FLIGHT_HELD && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {

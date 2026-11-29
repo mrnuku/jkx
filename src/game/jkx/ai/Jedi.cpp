@@ -4166,7 +4166,7 @@ bool jkxJedi::LoseHeldSaber( const idVec3 &velocity, const char *reason ) {
 	spawnArgs.SetInt( "force_saber_throw_level", 1 );
 	idVec3 hand;
 	if ( spawnArgs.GetInt( "force_energy", "100" ) < 20 || !jkx::SaberThrowHand( *this, hand ) ||
-		 !jkx::ClearSaberLaunch( *this, hand ) ) {
+		 !jkx::ClearSaberLaunch( *this, hand ) || !jkx::InitDisarmAngles( *this, *hilt.GetEntity( ) ) ) {
 		return false;
 	}
 	saberThrowStart = gameLocal.time;
