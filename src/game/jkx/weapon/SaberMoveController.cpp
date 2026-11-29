@@ -645,6 +645,26 @@ void SweepTriangles( const heldBlade_t &blade, idVec3 ( &faces )[ 2 ][ 3 ] ) {
 	faces[ 1 ][ 2 ] = blade.tip + offset + tipMotion * 16.0f;
 }
 
+// WP_SaberDamageForTrace retries without the saber hull when the blades miss the collision distance.
+bool NeedsGuardSweep( float separation, int skill, bool realistic ) {
+	return separation >= ( 4 + skill ) * 2 || ( realistic && separation > 6.0f );
+}
+
+bool HeldGuardsMeet( const heldBlade_t &sweep, const heldBlade_t &other, float separation, int skill, bool realistic ) {
+	if ( separation >= ( 8 + skill ) * 4 ) {
+		return false;
+	}
+	if ( !NeedsGuardSweep( separation, skill, realistic ) ) {
+		return true;
+	}
+	idVec3 a[ 2 ][ 3 ];
+	idVec3 b[ 2 ][ 3 ];
+	SweepTriangles( sweep, a );
+	SweepTriangles( other, b );
+	return SweepTrianglesMeet( a[ 0 ], b[ 0 ] ) || SweepTrianglesMeet( a[ 0 ], b[ 1 ] ) ||
+		   SweepTrianglesMeet( a[ 1 ], b[ 0 ] ) || SweepTrianglesMeet( a[ 1 ], b[ 1 ] );
+}
+
 void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
@@ -659,18 +679,8 @@ void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 		idVec3 q;
 		SaberClosestPoints( sweep.base, sweep.tip, other.base, other.tip, p, q );
 		const float separation = ( p - q ).Length( );
-		if ( separation >= ( 8 + skill ) * 4 ) {
+		if ( !HeldGuardsMeet( sweep, other, separation, skill, g_saberRealisticCombat.GetBool( ) ) ) {
 			continue;
-		}
-		if ( separation >= ( 4 + skill ) * 2 ) {
-			idVec3 a[ 2 ][ 3 ];
-			idVec3 b[ 2 ][ 3 ];
-			SweepTriangles( sweep, a );
-			SweepTriangles( other, b );
-			if ( !SweepTrianglesMeet( a[ 0 ], b[ 0 ] ) && !SweepTrianglesMeet( a[ 0 ], b[ 1 ] ) &&
-				 !SweepTrianglesMeet( a[ 1 ], b[ 0 ] ) && !SweepTrianglesMeet( a[ 1 ], b[ 1 ] ) ) {
-				continue;
-			}
 		}
 		guardCandidate_t &candidate = pass.candidates.Alloc( );
 		candidate.defender			= i;
@@ -1975,6 +1985,26 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 							  ( tip - sweep.previousTip ) * forward );
 		}
 
+		// A stationary defender and two parallel blade segments at known distances.
+		heldBlade_t defender  = { };
+		defender.previousBase = defender.base = start;
+		defender.previousTip = defender.tip = start + across * 48.0f;
+		const float gaps[]					= { 6.0f, 6.01f, 9.0f, 10.0f, 35.0f, 36.0f };
+		for ( float gap : gaps ) {
+			heldBlade_t moving = defender;
+			moving.base += forward * gap;
+			moving.tip += forward * gap;
+			moving.previousBase	 = moving.base;
+			moving.previousTip	 = moving.tip;
+			const bool ordinary	 = HeldGuardsMeet( moving, defender, gap, 1, false );
+			const bool realistic = HeldGuardsMeet( moving, defender, gap, 1, true );
+			moving.previousBase	 = start - forward * 2.0f;
+			moving.previousTip	 = moving.previousBase + across * 48.0f;
+			gameLocal.Printf( "SABER_GUARD_DISTANCE gap=%.2f ordinary=%d realistic=%d crossing=%d\n", gap,
+							  int( ordinary ), int( realistic ),
+							  int( HeldGuardsMeet( moving, defender, gap, 1, true ) ) );
+		}
+
 		struct arcProbe_t {
 			saberMoveName_t move;
 			const char	   *torso;
@@ -2626,7 +2656,9 @@ void jkxSaberMoveController::ResolveContacts( ) {
 						"SABER_INTERCEPT t=%d attacker=%s guard=%s separation=%.3f fraction=%.4f sweptOnly=%d\n",
 						gameLocal.time, blade.actor.GetEntity( )->GetName( ),
 						heldBlades[ guard.defender ].actor.GetEntity( )->GetName( ), guard.separation,
-						pass.guard.fraction, int( guard.separation >= SaberContactTolerance( ) ) );
+						pass.guard.fraction,
+						int( NeedsGuardSweep( guard.separation, idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ),
+											  g_saberRealisticCombat.GetBool( ) ) ) );
 					break;
 				}
 			}
