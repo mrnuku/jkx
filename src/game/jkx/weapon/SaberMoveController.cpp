@@ -839,6 +839,24 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t 
 	const int count = gameLocal.EntitiesTouchingBounds(
 		owner, bounds.Expand( 2.0f ), CONTENTS_BODY | CONTENTS_RENDERMODEL | CONTENTS_SOLID | CONTENTS_CORPSE, nearby,
 		MAX_GENTITIES );
+	if ( d_saberTracePose.GetBool( ) && owner->IsType( idPlayer::Type ) && sweep.baseDamage >= 1.0f ) {
+		for ( int i = 0; i < heldBlades.Num( ); ++i ) {
+			idActor *target = heldBlades[ i ].actor.GetEntity( );
+			if ( !target || target == owner || target->health <= 0 || target->IsHidden( ) || !target->fl.takedamage ) {
+				continue;
+			}
+			int found = 0;
+			while ( found < count && nearby[ found ] != target ) {
+				++found;
+			}
+			if ( found == count && tracePose.Bind( *target ) ) {
+				saberBodyInterval_t contact;
+				const int hit = tracePose.Trace( *target->GetRenderEntity( ), start, wall.endpos, radius, contact );
+				gameLocal.Printf( "SABER_BOUNDS_SKIP t=%d target=%s posedHit=%d wall=%.6f\n", gameLocal.time,
+								  target->GetName( ), hit, wall.fraction );
+			}
+		}
+	}
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = nearby[ i ];
 		if ( victim == owner || victim->IsHidden( ) || !victim->fl.takedamage ) {

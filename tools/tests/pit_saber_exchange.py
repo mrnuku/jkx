@@ -4039,6 +4039,12 @@ void presentAlternateTarget() {
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
         if args.trace_pose:
             from saber_pose_replay import compare_actor
+            skipped = re.findall(r"^SABER_BOUNDS_SKIP t=(\d+) target=tavion posedHit=(\d+) wall=(\S+)$", trace, re.M)
+            missed = [(tick, wall) for tick, hit, wall in skipped if int(hit)]
+            print(f"Player rays omitted by the actor bounds query while Tavion held a saber: {len(skipped)}, "
+                  f"posed hits on the unobstructed segment: {len(missed)}")
+            if missed:
+                raise RuntimeError(f"Actor bounds excluded posed Tavion contacts (time, wall fraction): {missed}")
             compare_actor(trace, root / ".install/jkx/models/jk2", "tavion", "tavion")
         if args.check_shielded_contact:
             check_shielded_contact(trace)
