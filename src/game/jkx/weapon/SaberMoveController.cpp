@@ -1169,12 +1169,14 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		const float incoming = idMath::Ceil( amount );
 		const int	quarters = HitWeight( sample.damageLocation ).damageQuarters;
 		if ( player ) {
-			static_cast<idPlayer *>( victim )->DamageAtContact(
-				owner, owner, sample.direction, damage, incoming / nominal, INVALID_JOINT, &sample.point, quarters );
+			static_cast<idPlayer *>( victim )->DamageAtContact( owner, owner, sample.direction, damage,
+																jkx::SaberDamageScale( incoming, nominal, true ),
+																INVALID_JOINT, &sample.point, quarters );
 		} else {
 			// The Galak shield and scenery use neutral locations. Preserve their native damage dispatch.
 			const float healthDamage = idMath::Ceil( incoming * ( 0.25f * quarters ) );
-			victim->Damage( owner, owner, sample.direction, damage, healthDamage / nominal, sample.damageJoint );
+			victim->Damage( owner, owner, sample.direction, damage,
+							jkx::SaberDamageScale( healthDamage, nominal, false ), sample.damageJoint );
 			if ( d_saberBattleLog.GetBool( ) && victim->IsType( idActor::Type ) ) {
 				gameLocal.Printf(
 					"SABER_BODY_DAMAGE t=%d victim=%s incoming=%.0f location=%d quarters=%d health=%d->%d\n",

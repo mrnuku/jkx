@@ -212,6 +212,16 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	const float damageDefinitions[] = { 1, 40, 60, 100 };
+	for ( const float nominal : damageDefinitions ) {
+		for ( int points = 0; points <= 2048; ++points ) {
+			const float actorDamage	 = nominal * jkx::SaberDamageScale( points, nominal, false );
+			const float playerDamage = nominal * jkx::SaberDamageScale( points, nominal, true );
+			if ( static_cast<int>( actorDamage ) != points || ceilf( playerDamage ) != points ) {
+				return 102;
+			}
+		}
+	}
 	jkx::saberRadiusRay_t ray;
 	vector_t			  normal;
 	const vector_t		  a{ 1.9f, 1.9f, 6 };

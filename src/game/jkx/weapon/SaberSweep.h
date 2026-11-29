@@ -1,6 +1,9 @@
 #ifndef __GAME_WEAPON_SABER_SWEEP_H__
 #define __GAME_WEAPON_SABER_SWEEP_H__
 
+#include <float.h>
+#include <math.h>
+
 namespace jkx {
 
 constexpr int	SABER_SWEEP_STEPS	 = 12;
@@ -108,6 +111,20 @@ inline int SaberStyleIndex( int style ) {
 inline const char *SaberStyleDamageDef( int style ) {
 	static const char *const damage[] = { "damage_saber_1", "damage_saber_2", "damage_saber_3" };
 	return damage[ SaberStyleIndex( style ) ];
+}
+
+// The SDK takes a scale. Preserve the resolved whole points when its damage
+// consumer rounds the reconstructed product up (player) or down (actor).
+inline float SaberDamageScale( float points, float nominal, bool roundsUp ) {
+	const float scale	= points / nominal;
+	const float product = scale * nominal;
+	if ( roundsUp && product > points ) {
+		return nextafterf( scale, 0.0f );
+	}
+	if ( !roundsUp && product < points ) {
+		return nextafterf( scale, FLT_MAX );
+	}
+	return scale;
 }
 
 enum saberQuadrant_t {
