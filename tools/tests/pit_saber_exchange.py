@@ -2863,7 +2863,7 @@ def main():
     if args.openjo_trace_module:
         reference.insert(0, "set d_saberBattleLog 1")
     reference.append("wait 60")
-    if not reload_hilt and not args.throw_owner_death:
+    if not reload_hilt and not args.throw_owner_death and not args.reload_flight_audio:
         native.append("waitMsec 1000")
     exchanges = [("forward", False, 25), ("moveleft", True, 28), ("back", False, 20),
                  ("moveright", True, 40), ("forward", True, 30)]
@@ -2908,9 +2908,10 @@ def main():
         native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
     if args.reload_flight_audio:
         exchanges = []
-        outbound = ["wait 20", "listSoundVoices", "waitMsec 2680"]
-        returning = ["wait 8", "listSoundVoices", "waitMsec 900", "listSoundVoices"]
-        native.extend(["waitMsec 8000", "saveGame desann_flight_audio", "echo NPC_FLIGHT_ORIGINAL", *outbound,
+        native.insert(0, "set com_fixedTic 1")
+        outbound = ["wait 20", "listSoundVoices", "wait 152"]
+        returning = ["wait 8", "listSoundVoices", "wait 90", "listSoundVoices"]
+        native.extend(["wait 545", "saveGame desann_flight_audio", "echo NPC_FLIGHT_ORIGINAL", *outbound,
                        "saveGame desann_return_audio", "echo NPC_RETURN_ORIGINAL", *returning,
                        "loadGame desann_flight_audio", "echo NPC_FLIGHT_RESTORED", "ai_debugActions *", *outbound, *returning,
                        "loadGame desann_return_audio", "echo NPC_RETURN_RESTORED", "ai_debugActions *", *returning])
@@ -3594,14 +3595,22 @@ void presentAlternateTarget() {
         catch_time = re.search(catch, original, re.M)[1]
         for section, cues in ((original, ("saberspin2", "saberhum2")), (restored, ("saberspin2", "saberhum2")),
                               (return_only, ("saberhum2",))):
+            assert not re.search(r"^SABER_HELD_HUM .*actor=player1 ", section, re.M), "Idle spectator hum restarted"
             completed = re.search(catch, section, re.M)
             assert completed and completed[1] == catch_time
             snapshots = re.findall(r"SOUND_OUTPUT .*?SOUND_VOICES_END", section[:completed.start()], re.S)
             assert len(snapshots) == len(cues)
             for snapshot, cue in zip(snapshots, cues, strict=True):
                 voices = re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/(saberspin2|saberhum2)\.wav$", snapshot, re.M)
+                assert len(re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/saberhum4\.wav$", snapshot, re.M)) == 1
                 assert voices == [cue], (cue, voices)
             assert f"SABER_HELD_HUM t={int(catch_time) + 16} actor=desann sample=" in section
+        recheck = r"^DUEL_RECHECK .*actor=desann .+$"
+        decisions = re.findall(recheck, original, re.M)
+        assert decisions and decisions == re.findall(recheck, restored, re.M), decisions
+        for section in (original, restored):
+            assert section.count("DUEL_THROW_DISABLED") == 1
+            assert not re.search(r"^DUEL_FORCE_START .*actor=desann power=force_saber_throw_level ", section, re.M)
         transition = r"^SABER_FLIGHT_SOUND .* actor=desann .*"
         def before_catch(section, pattern):
             return re.findall(pattern, section[:re.search(catch, section, re.M).start()], re.M)
