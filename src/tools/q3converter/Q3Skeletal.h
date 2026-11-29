@@ -72,6 +72,8 @@ public:
 	int SurfaceCount( ) const;
 	int BoneCount( ) const;
 	int LodCount( ) const;
+	// Ghoul2 clamps requests above the last authored mesh level.
+	bool SelectLod( int requested );
 	bool ReadSurface( int surface, glmSurface_t &out ) const;
 	bool ReadVertex( int surface, int vertex, glmVertex_t &out ) const;
 	bool ReadTriangle( int surface, int triangle, uint32_t ( &out )[ 3 ] ) const;
@@ -81,7 +83,7 @@ private:
 	int					 surfaces = 0;
 	int					 lods	  = 0;
 	uint32_t			 hierarchyOffsets[ MAX_SURFACES ];
-	uint32_t			 surfaceOffsets[ MAX_SURFACES ]; // Highest-detail LOD.
+	uint32_t			 surfaceOffsets[ MAX_SURFACES ];
 };
 
 // A bolt position follows the third authored vertex, including all its influences.
