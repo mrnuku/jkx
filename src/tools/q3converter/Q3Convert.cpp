@@ -12037,36 +12037,34 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 	return true;
 }
 
-// Outcast enables the two wrist caps on opposite halves of the model in G_Dismember.
-// Keep the normal MD5 untouched. Both alternate meshes use the original joint order.
-static bool ExportWristMeshes( assetSet_t &assets, const glmView_t &mesh, const glaView_t &skeleton, const char *stem,
-							   const idList<const char *> &materials, uint64_t held, bool actorFill,
-							   idList<idStr> &owned ) {
-	int					 hand	   = -1;
-	int					 caps[ 2 ] = { -1, -1 };
+// G_Dismember enables one authored cap on the detached subtree and one on the remaining body.
+struct limbMeshes_t {
+	const char *root;
+	const char *parent;
+	const char *limbSuffix;
+	const char *bodySuffix;
+};
+
+static const limbMeshes_t humanoidCuts[] = {
+	{ "r_hand", "r_arm", "_hand", "_wrist" },		  { "l_hand", "l_arm", "_l_hand", "_without_l_hand" },
+	{ "r_arm", "torso", "_r_arm", "_without_r_arm" }, { "l_arm", "torso", "_l_arm", "_without_l_arm" },
+	{ "head", "torso", "_head", "_without_head" },	  { "torso", "hips", "_torso", "_without_torso" },
+	{ "r_leg", "hips", "_r_leg", "_without_r_leg" },  { "l_leg", "hips", "_l_leg", "_without_l_leg" } };
+
+static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const glaView_t &skeleton, const char *stem,
+							  const idList<const char *> &materials, uint64_t held, bool actorFill,
+							  idList<idStr> &owned ) {
 	idList<glmSurface_t> surfaces;
 	surfaces.SetNum( mesh.SurfaceCount( ) );
 	for ( int i = 0; i < surfaces.Num( ); ++i ) {
-		glmSurface_t &surface = surfaces[ i ];
-		if ( !mesh.ReadSurface( i, surface ) ) {
+		if ( !mesh.ReadSurface( i, surfaces[ i ] ) ) {
 			return false;
 		}
-		if ( !idStr::Icmp( surface.name, "r_hand" ) ) {
-			hand = i;
-		} else if ( !idStr::Icmp( surface.name, "r_hand_cap_r_arm_off" ) ) {
-			caps[ 0 ] = i;
-		} else if ( !idStr::Icmp( surface.name, "r_arm_cap_r_hand_off" ) ) {
-			caps[ 1 ] = i;
-		}
 	}
-	if ( hand < 0 || !materials[ hand ] || caps[ 0 ] < 0 || caps[ 1 ] < 0 ) {
-		common->Printf( "jkxQ3Convert: %s has no complete right wrist separation\n", stem );
-		return true;
-	}
+	idDict			exportedCaps;
 	uint64_t		work	  = bspSettings_t( ).maximumReferences;
 	uint64_t		output	  = 512u * 1024u * 1024u;
 	uint64_t		imageWork = output;
-	idStr			capMaterials[ 2 ];
 	shaderLibrary_t library;
 	if ( !library.Open( assets ) || library.Diagnostic( ).references > work ) {
 		return false;
@@ -12074,57 +12072,81 @@ static bool ExportWristMeshes( assetSet_t &assets, const glmView_t &mesh, const 
 	work -= library.Diagnostic( ).references;
 	const shaderView_t			implicit;
 	const idList<unsigned char> bytes;
-	for ( int side = 0; side < 2; ++side ) {
-		const glmSurface_t &cap = surfaces[ caps[ side ] ];
-		if ( side && !idStr::Icmp( cap.shader, surfaces[ caps[ 0 ] ].shader ) ) {
-			capMaterials[ side ] = capMaterials[ 0 ];
-		} else {
-			char normalized[ 512 ];
-			if ( !archiveView_t::Normalize( cap.shader, normalized ) ) {
+	for ( const limbMeshes_t &cut : humanoidCuts ) {
+		int			limb	  = -1;
+		int			caps[ 2 ] = { -1, -1 };
+		const idStr limbCap	  = va( "%s_cap_%s_off", cut.root, cut.parent );
+		const idStr bodyCap	  = va( "%s_cap_%s_off", cut.parent, cut.root );
+		for ( int i = 0; i < surfaces.Num( ); ++i ) {
+			const char *name = surfaces[ i ].name;
+			if ( !idStr::Icmp( name, cut.root ) ) {
+				limb = i;
+			} else if ( !limbCap.Icmp( name ) ) {
+				caps[ 0 ] = i;
+			} else if ( !bodyCap.Icmp( name ) ) {
+				caps[ 1 ] = i;
+			}
+		}
+		if ( limb < 0 || !materials[ limb ] || caps[ 0 ] < 0 || caps[ 1 ] < 0 ) {
+			common->Printf( "jkxQ3Convert: %s has no complete %s separation\n", stem, cut.root );
+			continue;
+		}
+		idStr capMaterials[ 2 ];
+		for ( int side = 0; side < 2; ++side ) {
+			const glmSurface_t &cap = surfaces[ caps[ side ] ];
+			if ( exportedCaps.FindKey( cap.shader ) ) {
+				capMaterials[ side ] = exportedCaps.GetString( cap.shader );
+			} else {
+				char normalized[ 512 ];
+				if ( !archiveView_t::Normalize( cap.shader, normalized ) ) {
+					return false;
+				}
+				const idStr materialStem = va( "%s_skin_%d", stem, caps[ side ] );
+				if ( fileSystem->ReadFile( outputNamespace.Assets( "materials" ) + materialStem + ".mtr", NULL ) > 0 ) {
+					capMaterials[ side ] = outputNamespace.Assets( "textures" ) + materialStem + "/material";
+				} else {
+					const libraryDefinition_t *shader = library.Definition( library.FindModelShader( normalized ) );
+					const libraryFile_t		  *source = shader ? library.File( shader->file ) : NULL;
+					const uint64_t extra = library.MemoryBytes( ) -
+										   ( source ? source->view.MemoryBytes( ) + source->bytes.NumAllocated( ) : 0 );
+					if ( !ExportMaterial( assets, source ? source->view : implicit, source ? source->bytes : bytes,
+										  shader ? shader->shader : -1, held + extra, materialStem,
+										  capMaterials[ side ], owned, work, output, imageWork,
+										  shader ? NULL : normalized, NULL, actorFill ) ) {
+						return false;
+					}
+				}
+				exportedCaps.Set( cap.shader, capMaterials[ side ] );
+			}
+			idList<const char *> selected;
+			selected.SetNum( materials.Num( ) );
+			for ( int i = 0; i < surfaces.Num( ); ++i ) {
+				int ancestor = i;
+				int depth	 = 0;
+				while ( ancestor >= 0 && ancestor != limb ) {
+					if ( ancestor >= surfaces.Num( ) || ++depth > surfaces.Num( ) ) {
+						return false;
+					}
+					ancestor = surfaces[ ancestor ].parent;
+				}
+				selected[ i ] = ( ancestor == limb ) == ( side == 0 ) ? materials[ i ] : NULL;
+			}
+			selected[ caps[ side ] ] = capMaterials[ side ].c_str( );
+			const idStr path =
+				outputNamespace.Assets( "models" ) + stem + ( side ? cut.bodySuffix : cut.limbSuffix ) + ".md5mesh";
+			const idStr pending = path + ".pending";
+			bool		wrote	= false;
+			{
+				idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+				wrote = static_cast<idFile *>( file ) &&
+						WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), selected.Ptr( ), true ) && file->Sync( );
+			}
+			if ( !wrote || !fileSystem->PromoteFile( pending, path ) ) {
+				fileSystem->RemoveFileChecked( pending );
 				return false;
 			}
-			const idStr materialStem = va( "%s_skin_%d", stem, caps[ side ] );
-			if ( fileSystem->ReadFile( outputNamespace.Assets( "materials" ) + materialStem + ".mtr", NULL ) > 0 ) {
-				capMaterials[ side ] = outputNamespace.Assets( "textures" ) + materialStem + "/material";
-			} else {
-				const libraryDefinition_t *shader = library.Definition( library.FindModelShader( normalized ) );
-				const libraryFile_t		  *source = shader ? library.File( shader->file ) : NULL;
-				const uint64_t extra = library.MemoryBytes( ) -
-									   ( source ? source->view.MemoryBytes( ) + source->bytes.NumAllocated( ) : 0 );
-				if ( !ExportMaterial( assets, source ? source->view : implicit, source ? source->bytes : bytes,
-									  shader ? shader->shader : -1, held + extra, materialStem, capMaterials[ side ],
-									  owned, work, output, imageWork, shader ? NULL : normalized, NULL, actorFill ) ) {
-					return false;
-				}
-			}
+			owned.Append( path );
 		}
-		idList<const char *> selected;
-		selected.SetNum( materials.Num( ) );
-		for ( int i = 0; i < surfaces.Num( ); ++i ) {
-			int ancestor = i;
-			int depth	 = 0;
-			while ( ancestor >= 0 && ancestor != hand ) {
-				if ( ancestor >= surfaces.Num( ) || ++depth > surfaces.Num( ) ) {
-					return false;
-				}
-				ancestor = surfaces[ ancestor ].parent;
-			}
-			selected[ i ] = ( ancestor == hand ) == ( side == 0 ) ? materials[ i ] : NULL;
-		}
-		selected[ caps[ side ] ] = capMaterials[ side ].c_str( );
-		const idStr path	= outputNamespace.Assets( "models" ) + stem + ( side ? "_wrist.md5mesh" : "_hand.md5mesh" );
-		const idStr pending = path + ".pending";
-		bool		wrote	= false;
-		{
-			idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-			wrote = static_cast<idFile *>( file ) &&
-					WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), selected.Ptr( ), true ) && file->Sync( );
-		}
-		if ( !wrote || !fileSystem->PromoteFile( pending, path ) ) {
-			fileSystem->RemoveFileChecked( pending );
-			return false;
-		}
-		owned.Append( path );
 	}
 	return true;
 }
@@ -12563,7 +12585,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		}
 	}
 	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) ) {
-		written = ExportWristMeshes( assets, mesh, skeleton, stem, materials, held, actorFill, owned );
+		written = ExportLimbMeshes( assets, mesh, skeleton, stem, materials, held, actorFill, owned );
 	}
 	if ( written && actorLibrary && refreshMesh ) {
 		written = ExportSightAttachment( mesh, skeleton, stem );

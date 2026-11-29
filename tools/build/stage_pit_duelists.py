@@ -8,24 +8,35 @@ import shutil
 from stage_jkx_runtime import stage
 
 
-def wrist_assets(source, actor):
+def limb_assets(source, actor):
     models = Path("models/jk2")
-    parts = {models / f"{actor}_{part}.md5mesh" for part in ("hand", "wrist")}
-    if not any((source / path).exists() for path in parts):
-        return set()
+    intact_mesh = (source / models / (actor + ".md5mesh")).read_text()
+    names = re.compile(r'^name "([^"]+)"', re.M)
+    joints = re.compile(r'^joints \{.*?^\}', re.M | re.S)
+    intact = set(names.findall(intact_mesh))
+    skeleton = joints.search(intact_mesh)[0]
+    assets = set()
     shaders = set()
-    groups = {}
-    for path in parts:
-        mesh = (source / path).read_text()
-        groups[path.stem] = set(re.findall(r'^name "([^"]+)"', mesh, re.M))
-        shaders.update(re.findall(r'^name "(?:r_hand_cap_r_arm_off|r_arm_cap_r_hand_off)"\nshader "textures/jk2/(\w+)/material"', mesh, re.M))
-    intact = set(re.findall(r'^name "([^"]+)"', (source / models / (actor + ".md5mesh")).read_text(), re.M))
-    hand = groups[actor + "_hand"]
-    wrist = groups[actor + "_wrist"]
-    if ("r_hand" not in hand or "r_hand_cap_r_arm_off" not in hand or "r_arm_cap_r_hand_off" not in wrist
-            or hand & wrist or (hand | wrist) - {"r_hand_cap_r_arm_off", "r_arm_cap_r_hand_off"} != intact):
-        raise ValueError(f"Invalid wrist separation for {actor}")
-    assets = parts.copy()
+    for root, parent in (("r_hand", "r_arm"), ("l_hand", "l_arm"), ("r_arm", "torso"),
+                         ("l_arm", "torso"), ("head", "torso"), ("torso", "hips"),
+                         ("r_leg", "hips"), ("l_leg", "hips")):
+        suffixes = ("hand", "wrist") if root == "r_hand" else (root, "without_" + root)
+        parts = [models / f"{actor}_{part}.md5mesh" for part in suffixes]
+        if not any((source / path).exists() for path in parts):
+            continue
+        caps = (f"{root}_cap_{parent}_off", f"{parent}_cap_{root}_off")
+        groups = []
+        for path, cap in zip(parts, caps):
+            mesh = (source / path).read_text()
+            material = re.search(rf'^name "{cap}"\nshader "textures/jk2/(\w+)/material"', mesh, re.M)
+            if not material or joints.search(mesh)[0] != skeleton:
+                raise ValueError(f"Invalid cut cap or skeleton in {path}")
+            shaders.add(material[1])
+            groups.append(set(names.findall(mesh)))
+        limb, body = groups
+        if root not in limb or limb & body or (limb | body) - set(caps) != intact:
+            raise ValueError(f"Invalid {root} separation for {actor}")
+        assets.update(parts)
     for shader in shaders:
         assets.add(Path("materials/jk2", shader + ".mtr"))
         textures = source / "textures/jk2" / shader
@@ -43,7 +54,7 @@ def publish(root, actor):
     files = {definition, binding, Path("def", f"jk2_sight_{actor}.def"), models / (actor + ".md5mesh")}
     if actor == "galak_mech":
         files.remove(definition)  # The actor definition ships in jkx.pk4.
-    files.update(wrist_assets(source, actor))
+    files.update(limb_assets(source, actor))
     files.update(models / f"{actor}_{clip}.md5anim" for clip in ("idle", "walk", "run", "pain", "death"))
     library = Path((source / binding).read_text().strip().strip('"'))
     if library.parent.parent != models / "anims" or library.name != "clips":
@@ -233,7 +244,7 @@ if __name__ == "__main__":
 
             mesh = Path("jkx/models/jk2", actor + ".md5mesh")
             atomic_copy_if_changed(scratch / mesh, runtime / mesh)
-            for path in sorted(wrist_assets(scratch / "jkx", actor)):
+            for path in sorted(limb_assets(scratch / "jkx", actor)):
                 atomic_copy_if_changed(scratch / "jkx" / path, runtime / "jkx" / path)
             sight = Path("jkx/def", f"jk2_sight_{actor}.def")
             atomic_copy_if_changed(scratch / sight, runtime / sight)
