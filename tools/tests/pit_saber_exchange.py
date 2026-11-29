@@ -17,6 +17,43 @@ import wave
 CONTROLLED_LEDGE_MARKER = 841027
 
 
+def check_shielded_contact(trace):
+    # Compare actual health and shield loss with Outcast's two successive location rules.
+    samples = {}
+    shield = 25
+    qualified = 0
+    pending = None
+    for line in trace.splitlines():
+        sample = re.match(r"SABER_HIT_LOCATION t=(\d+) victim=player1 .*?fraction=([\d.]+) quarters=(\d+)", line)
+        if sample:
+            samples.setdefault(sample[1], []).append((float(sample[2]), int(sample[3])))
+        split = re.match(r"client:\d+ health:(-?\d+) damage:(\d+) armor:(\d+) attacker:tavion .* def:(damage_saber_\w+)", line)
+        if split:
+            pending = (int(split[1]), int(split[2]), int(split[3]), split[4], shield)
+            shield -= int(split[3])
+        hit = re.match(r"JKX_DUELIST_HIT tavion player1 (-?\d+) t=(\d+) damage=(\d+) power=(\d+) .* total=([\d.]+)", line)
+        if not hit or pending is None:
+            continue
+        before, damage, spent, definition, initial = pending
+        pending = None
+        regions = samples.get(hit[2], [])
+        if initial <= 0 or not regions or not regions[0][0]:
+            continue
+        fraction, critical = max(regions, key=lambda region: region[0])
+        base = 0.1 if definition == "damage_saber_contact" else 2.5 * int(hit[4])
+        raw = math.ceil(max(5, min(50, 50 * fraction * base, float(hit[5]) * critical / 4)))
+        absorbed = min(initial, math.ceil(raw * 0.4))
+        expected = math.ceil((raw - absorbed) * regions[0][1] / 4)
+        applied = min(expected, before - 1) if definition == "damage_saber_contact" else expected
+        if (spent, damage, before - int(hit[1])) != (absorbed, expected, applied):
+            raise RuntimeError(f"At {hit[2]} ms expected shield loss {absorbed} and health loss {applied}, got {split or line}, shield loss {spent}, damage {damage}")
+        if spent and regions[0][1] != 4:
+            qualified += 1
+            print(f"At {hit[2]} ms, {raw} incoming damage spent {spent} shield and took {applied} health.")
+    if not qualified:
+        raise RuntimeError("No shielded strike with a non-neutral anatomical damage multiplier")
+
+
 @contextmanager
 def pit_fixture_script(profile, obstruction, functions):
     if not obstruction and not functions:
@@ -2415,6 +2452,7 @@ def main():
     mode.add_argument("--from-spawn", action="store_true",
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
+    parser.add_argument("--check-shielded-contact", action="store_true", help="check Tavion's saber damage against the player's partial shields on the safe-left route")
     parser.add_argument("--check-torso-power", action="store_true", help="compare unboosted safe-left sweeps with the local retail animation enum")
     parser.add_argument("--check-neutral-aim", action="store_true", help="compare neutral medium cuts with and without target selection on the saved Pit floor")
     parser.add_argument("--desann-guard", action="store_true", help="face a normally fighting Desann from the wounded Pit checkpoint")
@@ -2604,6 +2642,8 @@ def main():
         parser.error("--tap-attacks requires --engage-tavion and uses its own melee input sequence")
     if args.lateral_cuts and not args.engage_tavion:
         parser.error("--lateral-cuts requires --engage-tavion")
+    if args.check_shielded_contact and not (args.engage_tavion and args.style == 2 and args.skill == 1):
+        parser.error("--check-shielded-contact requires --engage-tavion --style 2 --skill 1")
     if args.engage_tavion and not (args.native_only and args.from_spawn):
         parser.error("--engage-tavion requires --native-only --from-spawn")
     if args.exhaust_return and args.return_wall != "solid":
@@ -3059,6 +3099,8 @@ def main():
                      ("forward", True, 48), ("moveleft", True, 40), ("back", True, 35)]
     if args.engage_tavion:
         # Start diagonally left relative to the authored spawn view, before locking aim.
+        if args.check_shielded_contact:
+            native.extend(["g_debugDamage 1", "testMission call equipPartialShield"])
         native.extend(["set g_saberAutoBlocking 1", "set com_fixedTic 1", "wait 3", "getviewpos",
                        "openq4_testInput 1200 forward 90 left 90", "wait 78", "getviewpos",
                        "openq4_testInput 1600 forward 127", "wait 104", "getviewpos",
@@ -3269,6 +3311,10 @@ void checkpointWoundedPlayer() {
         functions.append("""
 void reportPlayerOffense() {
     sys.println("DUEL_PLAYER_OFFENSE " + $player1.getIntKey("saber_offense"));
+}
+
+void equipPartialShield() {
+    $player1.setArmor(25);
 }
 
 void setJumpAttackWeaponLock() {
@@ -3963,6 +4009,9 @@ void presentAlternateTarget() {
             raise RuntimeError("No confirmed independent torso busy defense and duck against Luke")
     if args.engage_tavion:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.check_shielded_contact:
+            check_shielded_contact(trace)
+            return
         if args.wounded_checkpoint:
             trace = check_wounded_replay(trace)
         if args.reload_player_pain:
