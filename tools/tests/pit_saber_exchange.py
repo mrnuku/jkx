@@ -689,6 +689,27 @@ def report_wound_trials(trace, style, require_lock=False, directional=False, res
     assert not style or played_style, f"No style-{style} cut played in the replay suite"
 
 
+def check_hilt_rebounds(trace, hilt, settled):
+    poses = {int(t): tuple(map(float, point.split())) for t, point in re.findall(
+        rf"^SABER_FLIGHT_AXIS t=(\d+) hilt={re.escape(hilt)} .*?position=([^\n]+)$", trace, re.M)}
+    impacts = re.findall(r"^SABER_HILT_BOUNCE t=(\d+) owner=desann previous=(\d+) fraction=(\S+) "
+                         r"base=(.*?) velocity=(.*?) gravity=(.*?)$", trace, re.M)
+    contacts = {int(row[0]) for row in impacts} | {settled}
+    errors = []
+    for tick, previous, fraction, base, velocity, gravity in impacts:
+        tick, previous = int(tick), int(previous)
+        following = min(t for t in poses if t > tick)
+        if following in contacts:
+            continue
+        hit_time = previous + int((tick - previous) * float(fraction))
+        dt = (following - hit_time + 10) / 1000
+        expected = [float(x) + dt * float(v) + 0.5 * dt * dt * float(g)
+                    for x, v, g in zip(base.split(), velocity.split(), gravity.split(), strict=True)]
+        errors.append(math.dist(expected, poses[following]))
+    assert errors and max(errors) < 0.01, ("Post-impact hilt trajectory", errors)
+    print(f"{len(errors)} free-flight samples after rebound, max position error {max(errors):.4f} units")
+
+
 def check_wound_movement(trace):
     for case in ("heavy", "repeat", "running", "light"):
         section = trace.split("WOUND_MOVE_" + case + " ", 1)[1].split("WOUND_MOVE_END ", 1)[0]
@@ -4139,6 +4160,8 @@ void presentAlternateTarget() {
                     falling = [angles for tick, name, angles, _ in poses if name == mounted and int(tick) < int(settle[1])]
                     if len({angles.split()[0] for angles in falling}) < 2 or len({angles.split()[2] for angles in falling}) < 2:
                         raise RuntimeError("Dropped Jedi saber failed to tumble about pitch and roll")
+                    if args.hilt_recovery == "clear":
+                        check_hilt_rebounds(flight, mounted, int(settle[1]))
                     if args.hilt_recovery == "blocked":
                         resting = {socket for tick, name, _, socket in poses if name == mounted and int(tick) >= int(settle[1])}
                         if len(resting) != 1 or float(next(iter(resting)).split()[2]) != 0:

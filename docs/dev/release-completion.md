@@ -12859,3 +12859,5 @@ Reloading an Outcast save now preserves the exact health Kyle had when criticall
 Kyle can flinch when an enemy saber wounds him and resume fighting when the reaction finishes.
 
 Heavy and repeated saber hits can briefly interrupt Kyle's movement while grounded. A hit while running can leave his stride intact.
+
+Dropped lightsabers now carry their rebound motion across simulation ticks with Outcast's timing.

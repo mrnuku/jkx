@@ -405,6 +405,7 @@ void jkxJedi::OnDeath( ) {
 		flight.SetInt( "throw_settled", spawnArgs.GetInt( "saberSettledTime", "-1" ) );
 		flight.SetAngles( "throw_angles", jkx::LooseHiltAngles( spawnArgs ) );
 		flight.SetAngles( "throw_spin", spawnArgs.GetAngles( "throw_spin" ) );
+		flight.SetInt( "throw_bounce_elapsed", spawnArgs.GetInt( "throw_bounce_elapsed" ) );
 		flight.SetInt( "throw_spin_time", gameLocal.time );
 		jkxLooseSaber::Release( *this, flight, hilt.GetEntity( )->spawnArgs.GetString( "model" ) );
 		hilt.GetEntity( )->Hide( );

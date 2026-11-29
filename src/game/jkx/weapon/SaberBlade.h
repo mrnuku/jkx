@@ -151,6 +151,7 @@ inline idAngles LooseHiltAngles( const idDict &state ) {
 }
 
 inline void SetLooseHiltSpin( idDict &state, const idAngles &angles, float yawSpeed ) {
+	state.Delete( "throw_bounce_elapsed" );
 	idAngles spin;
 	spin.pitch = jk2::RandomInteger( gameLocal.random, 601 ) - 300;
 	spin.roll  = jk2::RandomInteger( gameLocal.random, 601 ) - 300;
@@ -264,13 +265,18 @@ inline void PlayHiltSound( const idActor &owner, const idVec3 &position, const c
 
 // WP_SaberDrop uses gravity and G_BounceMissile's half-speed bounce.
 inline bool StepDroppedHilt( idActor &owner, idDict &state, idVec3 &position, idVec3 &velocity, bool lit ) {
-	const float	 dt		 = MS2SEC( gameLocal.msec );
+	// G_BounceMissile dates the new trajectory from impactTime - 10.
+	const int elapsed = state.GetInt( "throw_bounce_elapsed" );
+	state.Delete( "throw_bounce_elapsed" );
+	const int	 frame	 = gameLocal.time - gameLocal.previousTime;
+	const float	 dt		 = MS2SEC( frame + elapsed );
 	const idVec3 gravity = gameLocal.GetGravity( );
 	trace_t		 impact;
 	gameLocal.TraceBounds( &owner, impact, position, position + dt * ( velocity + gravity * ( 0.5f * dt ) ),
 						   idBounds( vec3_origin ).Expand( 3.0f ), MASK_SOLID, &owner );
 	position = impact.endpos;
-	velocity += gravity * ( dt * impact.fraction );
+	const int hitOffset = int( frame * impact.fraction );
+	velocity += gravity * MS2SEC( elapsed + hitOffset );
 	if ( impact.fraction >= 1.0f ) {
 		return false;
 	}
@@ -289,8 +295,20 @@ inline bool StepDroppedHilt( idActor &owner, idDict &state, idVec3 &position, id
 		state.SetAngles( "throw_spin", ang_zero );
 		return true;
 	}
-	SetLooseHiltSpin( state, angles, 0.0f );
+	idAngles spin;
+	spin.pitch = jk2::RandomInteger( gameLocal.random, 601 ) - 300;
+	spin.yaw   = jk2::RandomInteger( gameLocal.random, 601 ) - 300;
+	spin.roll  = jk2::RandomInteger( gameLocal.random, 601 ) - 300;
+	state.SetAngles( "throw_angles", angles );
+	state.SetAngles( "throw_spin", spin );
+	state.SetInt( "throw_spin_time", gameLocal.time );
+	state.SetInt( "throw_bounce_elapsed", frame - hitOffset + 10 );
 	position += normal;
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_HILT_BOUNCE t=%d owner=%s previous=%d fraction=%.6f base=%s velocity=%s gravity=%s\n",
+						  gameLocal.time, owner.GetName( ), gameLocal.previousTime, impact.fraction,
+						  position.ToString( 4 ), velocity.ToString( 4 ), gravity.ToString( 4 ) );
+	}
 	return false;
 }
 
