@@ -1070,6 +1070,7 @@ bool jkx::HandleHiltImpact( idActor &owner, const trace_t &trace, const idVec3 &
 }
 
 void jkxSaberMoveController::ClearBladeHistory( ) {
+	guardClip.Unlink( );
 	lastBladeFrame = -1;
 	lastPassTime   = -1;
 }
@@ -1079,6 +1080,7 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	if ( gameLocal.isClient || gameLocal.isMultiplayer || !gameLocal.isNewFrame ) {
 		return false;
 	}
+	guardClip.Unlink( );
 	if ( flightPoseFrame != gameLocal.framenum ) {
 		flightPoses.SetNum( 0 );
 		flightPoseFrame = gameLocal.framenum;
@@ -1132,8 +1134,12 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 
 void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style,
 										  bool attackWindow ) {
-	if ( Paired( ) || gameLocal.time < releaseEnd || gameLocal.isClient || gameLocal.isMultiplayer ||
-		 !gameLocal.isNewFrame || actor.health <= 0 || lastBladeFrame == gameLocal.framenum ) {
+	if ( Paired( ) || gameLocal.time < releaseEnd || actor.health <= 0 ) {
+		guardClip.Unlink( );
+		return;
+	}
+	if ( gameLocal.isClient || gameLocal.isMultiplayer || !gameLocal.isNewFrame ||
+		 lastBladeFrame == gameLocal.framenum ) {
 		return;
 	}
 	// Rotation about the hand can move the tip by two blade lengths in one damage pass.
@@ -1153,6 +1159,20 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		blade.canGuard	 = weapon != NULL && weapon->IsType( jkxWeaponSaber::Type ) &&
 						   static_cast<jkxWeaponSaber *>( weapon )->CanGuardHeldBlade( );
 		blade.activeDefense = blade.canGuard && static_cast<jkxWeaponSaber *>( weapon )->HoldingGuard( );
+	}
+	// Outcast WP_SaberUpdate places the idle wide guard twelve units forward.
+	if ( blade.activeDefense && blade.canGuard && current == LS_READY && Blocking( ) == BLK_WIDE ) {
+		const float	   yaw	  = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).viewAngles.yaw
+															   : actor.viewAxis.ToAngles( ).yaw;
+		const idBounds bounds = actor.GetPhysics( )->GetBounds( ).Expand( 8.0f );
+		if ( !guardClip.IsTraceModel( ) || guardClip.GetBounds( ) != bounds ) {
+			guardClip.LoadModel( idTraceModel( bounds ), NULL, true );
+			guardClip.SetContents( HELD_GUARD_CONTENTS );
+		}
+		guardClip.Link( &actor, 0, actor.GetPhysics( )->GetOrigin( ) + idAngles( 0, yaw, 0 ).ToForward( ) * 12.0f,
+						mat3_identity );
+	} else {
+		guardClip.Unlink( );
 	}
 	blade.canGuard		  = blade.canGuard && Blocking( ) != jkx::BLK_NO;
 	blade.actor			  = &actor;
