@@ -761,6 +761,7 @@ def main() -> None:
     parser.add_argument("--look-corpse", action="store_true", help="check saber target selection after an opponent dies")
     parser.add_argument("--limb-view", choices=("kyle", "reborn"), help="inspect a detached head and body in Pit")
     parser.add_argument("--limb-restore", action="store_true", help="save and restore a detached limb in Pit")
+    parser.add_argument("--repeat-cut", action="store_true", help="check independent, duplicate and nested cuts after losing a limb")
     parser.add_argument("--corpse-cut", action="store_true", help="strike an intact Reborn after a lethal saber hit in Pit")
     parser.add_argument("--ordinary-cut", action="store_true", help="exercise lethal full-speed player cuts on a posed Pit target")
     parser.add_argument("--allied-contact", action="store_true", help="strike allied Luke with a held saber on upper Pit")
@@ -798,7 +799,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.corpse_cut or args.limb_restore or args.limb_view or args.medium_flip):
+    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.corpse_cut or args.limb_restore or args.limb_view or args.repeat_cut or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -1047,6 +1048,19 @@ def main() -> None:
                     'spawn stormtrooper name live_opponent origin "840 -1050 -31.75" team 1 ignoreEnemies 1',
                     "wait 4", "testMission call clearLookOpponent", "wait 3", "testMission call reportTrackedOpponent",
                     "wait 2", "echo SABER_SMOKE_DONE"]
+    if args.repeat_cut:
+        label = "pit-repeat-cut"
+        # Outcast hitLoc_t: left arm (13), its hand (15), and head (16).
+        replay = ["testHitMaterials ally_target detachLimb 13", "wait 2",
+                  "testHitMaterials ally_target detachLimb 15", "wait 2",
+                  "testHitMaterials ally_target detachLimb 16", "wait 2",
+                  "testHitMaterials ally_target detachLimb 14", "wait 2",
+                  "testHitMaterials ally_target detachLimb 12", "wait 2"]
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "notarget",
+                    "testMission call rebornCutSetup", "wait 24", "g_dismemberment 11381138",
+                    "d_saberBattleLog 1", "testHitMaterials ally_target detachLimb 13", "wait 2",
+                    "saveGame repeat_cut_arm", "echo REPEAT_CUT_LIVE", *replay,
+                    "loadGame repeat_cut_arm", "echo REPEAT_CUT_RELOAD", *replay, "echo SABER_SMOKE_DONE"]
     if args.limb_view:
         label = "pit-head-" + args.limb_view
         actor = "player1" if args.limb_view == "kyle" else "ally_target"
@@ -1542,6 +1556,30 @@ void prepareTravel() {
         assert flip[-1][5] == 0 and abs(flip[-1][4]) < 0.1
         print(f"Flip gravity {acceleration(flip):.1f}, ordinary jump {acceleration(jump):.1f}; "
               f"flip apex {max(row[1] for row in flip):.2f}, landed at {flip[-1][1]:.2f}.")
+        return
+    if args.repeat_cut:
+        start, live, restored = re.split(r"^REPEAT_CUT_(?:LIVE|RELOAD)\s*$", text, flags=re.M)
+        def parts(interval):
+            return re.findall(r"^SABER_LIMB_LAUNCH actor=ally_target part=(\w+)", interval, re.M)
+        observed = [parts(interval) for interval in (start, live, restored)]
+        expected = ["_head", "_hand", "_r_arm"]
+        assert observed == [["_l_arm"], expected, expected], f"Initial, live and restored cuts: {observed}"
+        def masks(interval):
+            return re.findall(r"^SABER_CUT_BODY actor=ally_target model=(\S+) hidden=(\w+) piece=(\S+) pieceHidden=(\w+)", interval, re.M)
+        live_masks = masks(live)
+        assert len(live_masks) == 3 and masks(restored) == live_masks
+        def visible(model, hidden):
+            mesh = (root / ".install/jkx" / model).read_text()
+            return {name for i, name in enumerate(re.findall(r'^name "([^"]+)"', mesh, re.M))
+                    if not int(hidden, 16) & (1 << i)}
+        body, hidden, arm, arm_hidden = live_masks[-1]
+        arm_surfaces = visible(arm, arm_hidden)
+        assert {"r_arm", "r_arm_cap_torso_off", "r_arm_cap_r_hand_off"} <= arm_surfaces
+        assert "r_hand" not in arm_surfaces
+        body_surfaces = visible(body, hidden)
+        assert {"torso_cap_r_arm_off", "torso_cap_l_arm_off", "torso_cap_head_off"} <= body_surfaces
+        assert not {"head", "r_hand", "r_arm", "l_hand", "l_arm", "r_arm_cap_r_hand_off"} & body_surfaces
+        print("Independent and nested cuts retained the same surfaces and stumps across reload.")
         return
     if args.limb_view:
         assert re.search(r"^SABER_HAND_DETACH .*?_head\.md5mesh ", text, re.M)

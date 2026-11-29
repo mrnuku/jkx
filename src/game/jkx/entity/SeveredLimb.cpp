@@ -70,6 +70,49 @@ const cutPart_t *CutPart( jkx::hitLoc_t location ) {
 			return NULL;
 	}
 }
+
+bool VisibleCutSurface( const idRenderModel &model, unsigned int hidden, const char *name ) {
+	for ( int i = 0; i < 32; ++i ) {
+		const char *surface = model.GetHitSurfaceName( i );
+		if ( !surface ) {
+			break;
+		}
+		if ( !idStr::Icmp( surface, name ) ) {
+			return ( hidden & ( 1u << i ) ) == 0;
+		}
+	}
+	return false;
+}
+
+// A subsequent cut takes the intersection of the old body and the new partition.
+// Keep an earlier stump only while its parent surface belongs to this partition.
+bool CutSurfaceMask( const renderEntity_t &previous, const idRenderModel &partition, const idRenderModel &output,
+					 unsigned int &hidden ) {
+	hidden = 0;
+	if ( output.GetHitSurfaceName( 32 ) || previous.hModel->GetHitSurfaceName( 32 ) ) {
+		return false;
+	}
+	for ( int i = 0; i < 32; ++i ) {
+		const char *surface = output.GetHitSurfaceName( i );
+		if ( !surface ) {
+			break;
+		}
+		const int  cap	   = idStr::FindText( surface, "_cap_" );
+		bool	   present = VisibleCutSurface( partition, 0, surface );
+		const bool old	   = VisibleCutSurface( *previous.hModel, previous.suppressSurfaceMask, surface );
+		if ( cap >= 0 ) {
+			const idStr parent( surface, 0, cap );
+			present = ( present || old ) && VisibleCutSurface( partition, 0, parent ) &&
+					  VisibleCutSurface( *previous.hModel, previous.suppressSurfaceMask, parent );
+		} else {
+			present = present && old;
+		}
+		if ( !present ) {
+			hidden |= 1u << i;
+		}
+	}
+	return true;
+}
 }
 
 // G_GetHitLocFromSurfName tests the back against the opposite shoulder's marker.
@@ -78,7 +121,8 @@ bool jkxSeveredLimb::CanSever( idActor &actor, jkx::hitLoc_t location, const idV
 	const cutPart_t		*part  = CutPart( location );
 	const idRenderModel *model = actor.GetAnimator( )->ModelHandle( );
 	// G_GetHitLocFromSurfName still selects the damage location when visual cuts are disabled.
-	if ( !part || !model || actor.GetRenderEntity( )->hModel != model ) {
+	if ( !part || !model ||
+		 ( actor.GetRenderEntity( )->hModel != model && !realistic && g_dismemberment.GetInteger( ) < 11381138 ) ) {
 		return false;
 	}
 	if ( realistic ) {
@@ -149,6 +193,10 @@ void jkxSeveredLimb::Capture( idActor &actor, pose_t &frame, bool severable ) {
 	if ( !level || ( !severable && level < 11381138 ) || cvarSystem->GetCVarBool( "ui_iscensored" ) ) {
 		return;
 	}
+	if ( actor.GetRenderEntity( )->hModel != actor.GetAnimator( )->ModelHandle( ) &&
+		 ( !severable || ( level < 11381138 && !cvarSystem->GetCVarBool( "g_saberRealisticCombat" ) ) ) ) {
+		return;
+	}
 	idAnimator &pose = *actor.GetAnimator( );
 	frame.joints.SetNum( pose.NumJoints( ) );
 	for ( int i = 0; i < frame.joints.Num( ); ++i ) {
@@ -201,11 +249,11 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	renderEntity_t	   &visual = *actor.GetRenderEntity( );
 	idAnimator		   &pose   = *actor.GetAnimator( );
 	const jointHandle_t pivot  = pose.GetJointHandle( part->pivot );
-	if ( pivot == INVALID_JOINT || !visual.hModel || visual.hModel != pose.ModelHandle( ) ||
+	if ( pivot == INVALID_JOINT || !visual.hModel || !pose.ModelHandle( ) ||
 		 frame.joints.Num( ) != pose.NumJoints( ) ) {
 		return;
 	}
-	idStr stem = visual.hModel->Name( );
+	idStr stem = pose.ModelHandle( )->Name( );
 	stem.StripFileExtension( );
 	const idStr	   limbPath	 = stem + part->piece + ".md5mesh";
 	const idStr	   bodyPath	 = stem + part->body + ".md5mesh";
@@ -214,6 +262,39 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	if ( !limbModel || !bodyModel || limbModel->NumJoints( ) != pose.NumJoints( ) ||
 		 bodyModel->NumJoints( ) != pose.NumJoints( ) ) {
 		gameLocal.Warning( "No matching limb meshes %s and %s", limbPath.c_str( ), bodyPath.c_str( ) );
+		return;
+	}
+	unsigned int limbHidden = 0;
+	unsigned int bodyHidden = 0;
+	// Use the GLM cut root, independent of the ordering of its child meshes.
+	const char *root = location == jkx::HL_HAND_RT ? "r_hand" : part->piece + 1;
+	if ( !VisibleCutSurface( *visual.hModel, visual.suppressSurfaceMask, root ) ) {
+		return;
+	}
+	if ( visual.hModel != pose.ModelHandle( ) ) {
+		idRenderModel *combined = renderModelManager->CheckModel( stem + "_cut_body.md5mesh" );
+		idRenderModel *piece	= limbModel;
+		for ( int i = 0; i < 32; ++i ) {
+			const char *surface = visual.hModel->GetHitSurfaceName( i );
+			if ( !surface ) {
+				break;
+			}
+			const int cap = idStr::FindText( surface, "_cap_" );
+			if ( cap >= 0 && !( static_cast<unsigned int>( visual.suppressSurfaceMask ) & ( 1u << i ) ) &&
+				 VisibleCutSurface( *limbModel, 0, idStr( surface, 0, cap ) ) ) {
+				piece = renderModelManager->CheckModel( stem + part->piece + "_cut.md5mesh" );
+				break;
+			}
+		}
+		if ( !combined || combined->NumJoints( ) != pose.NumJoints( ) || !piece ||
+			 piece->NumJoints( ) != pose.NumJoints( ) || !CutSurfaceMask( visual, *bodyModel, *combined, bodyHidden ) ||
+			 !CutSurfaceMask( visual, *limbModel, *piece, limbHidden ) ) {
+			return;
+		}
+		bodyModel = combined;
+		limbModel = piece;
+	} else if ( visual.suppressSurfaceMask && ( !CutSurfaceMask( visual, *bodyModel, *bodyModel, bodyHidden ) ||
+												!CutSurfaceMask( visual, *limbModel, *limbModel, limbHidden ) ) ) {
 		return;
 	}
 	const idVec3	  local = frame.joints[ pivot ].ToVec3( );
@@ -238,6 +319,7 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 		return;
 	}
 	limb->renderEntity.hModel = limbModel;
+	limb->renderEntity.suppressSurfaceMask = limbHidden;
 	limb->modelOffset		  = -local;
 	limb->wielder			  = &actor;
 	for ( int i = 0; i < pose.NumJoints( ); ++i ) {
@@ -277,10 +359,12 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	limb->BecomeActive( TH_THINK | TH_PHYSICS );
 	limb->UpdateVisuals( );
 	visual.hModel = bodyModel;
+	visual.suppressSurfaceMask = bodyHidden;
 	actor.UpdateVisuals( );
-	bool heldHilt =
-		part->holdsWeapon && actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).TransferHeldHilt( *limb );
-	if ( part->holdsWeapon && !frame.hiltModel.IsEmpty( ) ) {
+	const bool carriesHand = part->holdsWeapon && VisibleCutSurface( *limbModel, limbHidden, "r_hand" );
+	bool	   heldHilt =
+		carriesHand && actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).TransferHeldHilt( *limb );
+	if ( carriesHand && !frame.hiltModel.IsEmpty( ) ) {
 		idDict hiltArgs;
 		hiltArgs.Set( "model", frame.hiltModel );
 		idEntity *hilt = gameLocal.SpawnEntityType( idAnimatedEntity::GetClassType( ), &hiltArgs );
@@ -295,6 +379,8 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		idVec3 sample;
 		idMat3 sampleAxis;
+		gameLocal.Printf( "SABER_CUT_BODY actor=%s model=%s hidden=%08x piece=%s pieceHidden=%08x\n", actor.GetName( ),
+						  bodyModel->Name( ), bodyHidden, limbModel->Name( ), limbHidden );
 		limb->GetJointWorldTransform( pivot, gameLocal.time, sample, sampleAxis );
 		gameLocal.Printf( "SABER_LIMB_LAUNCH actor=%s part=%s speed=%.2f pitch=%.1f yaw=%.1f\n", actor.GetName( ),
 						  part->piece, ( physics.GetLinearVelocity( ) - frame.velocity ).Length( ), pitch, yaw );
