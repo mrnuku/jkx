@@ -13645,6 +13645,16 @@ static bool ReadNpcDefinition( assetSet_t &assets, const char *actor, idDict &de
 	return false;
 }
 
+// NPC_ParseParms starts each region at 100 and rejects negative authored probabilities.
+static void AppendDismemberProbabilities( idStr &fields, const idDict &npc ) {
+	const char *const regions[] = { "dismemberProbHead", "dismemberProbArms", "dismemberProbHands",
+									"dismemberProbWaist", "dismemberProbLegs" };
+	for ( const char *region : regions ) {
+		const int probability = npc.GetInt( region, "100" );
+		fields += va( "\"%s\" \"%d\"\n", region, probability >= 0 ? probability : 100 );
+	}
+}
+
 // Raven's rank_t order determines which squad member becomes commander.
 static bool ReadTrooperRank( const char *base, const char *profile, idStr &field ) {
 	assetSet_t assets;
@@ -13663,6 +13673,7 @@ static bool ReadTrooperRank( const char *base, const char *profile, idStr &field
 				return false;
 			}
 			field = va( "\"rank\" \"%d\"\n\"npc_class\" \"%s\"\n", index, npcClass );
+			AppendDismemberProbabilities( field, npc );
 			const char *const pitchFields[] = { "headPitchRangeUp", "headPitchRangeDown" };
 			for ( const char *key : pitchFields ) {
 				if ( npc.FindKey( key ) ) {
@@ -19523,6 +19534,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	definition += va( "\"evasion\" \"%d\"\n", evasion >= 1 && evasion <= 5 ? evasion : 3 );
 	definition += va( "\"voice_profile\" \"%s\"\n", npc.GetString( "snd", actor ) );
 	definition += va( "\"aggression\" \"%d\"\n", npc.GetInt( "aggression", "3" ) );
+	AppendDismemberProbabilities( definition, npc );
 	const bool seniorRank = boss || idStr::Icmp( rank, "ltcomm" ) == 0 || idStr::Icmp( rank, "commander" ) == 0 ||
 							idStr::Icmp( rank, "captain" ) == 0;
 	definition += va( "\"hard_defense_think_msec\" \"%d\"\n", seniorRank ? 50 : 100 );
