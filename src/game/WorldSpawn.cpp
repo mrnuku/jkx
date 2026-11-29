@@ -92,7 +92,11 @@ void idWorldspawn::Restore( idRestoreGame *savefile ) {
 
 // RAVEN BEGIN
 // bdube: gravity change
-	g_gravity.SetFloat( spawnArgs.GetFloat( "gravity", va( "%f", DEFAULT_GRAVITY) ) );
+	if ( idStr::Icmp( spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		g_gravity.SetFloat( -gameLocal.GetGravity( ).z );
+	} else {
+		g_gravity.SetFloat( spawnArgs.GetFloat( "gravity", va( "%f", DEFAULT_GRAVITY ) ) );
+	}
 // RAVEN END
 }
 

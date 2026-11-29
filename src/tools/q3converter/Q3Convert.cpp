@@ -20397,7 +20397,7 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 		"entityDef repeater_alt_projectile\n{\n\"inherit\" \"repeater_primary_projectile\"\n"
 		"\"def_bolt\" \"repeater_alt_bolt\"\n\"repeater_alt\" \"1\"\n\"shield_reflectable\" \"0\"\n"
 		"\"def_damage\" \"repeater_alt_damage\"\n\"def_splash_damage\" \"repeater_alt_damage\"\n"
-		"\"velocity\" \"1100 0 0\"\n\"gravity\" \"0.750469043\"\n"
+		"\"velocity\" \"1100 0 0\"\n\"gravity\" \"1\"\n"
 		"\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
 		"\"light_radius\" \"96\"\n\"light_color\" \"0.3 0.3 1\"\n\"snd_explode\" \"repeater_alt_explode\"\n"
 		"\"fx_impact\" \"effects/jk2/repeater_concussion.fx\"\n}\n"
@@ -21227,7 +21227,7 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	declarations += va( "entityDef %s_projectile\n{\n\"corpse_impacts\" \"1\"\n\"inherit\" \"projectile_grenade\"\n"
 						"\"spawnclass\" \"jkxDeployedCharge\"\n\"deploy\" \"%d\"\n"
 						"\"model\" \"models/jk2/%s_deployed.lwo\"\n\"speed\" \"%d\"\n\"velocity\" \"%d 0 0\"\n"
-						"\"gravity\" \"%s\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
+						"\"gravity\" \"1\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
 						"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_death\" \"1\"\n"
 						"\"health\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
 						"\"def_damage\" \"%s_damage\"\n\"def_splash_damage\" \"%s_damage\"\n"
@@ -21235,8 +21235,7 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 						"\"fx_fly\" \"\"\n\"fx_impact\" \"\"\n\"detonate_fx_only\" \"1\"\n"
 						"\"fx_detonate\" \"effects/explosions/surface/medium.fx\"\n"
 						"\"mtr_trip_beam\" \"jkx/tripmine/beam\"\n}\n",
-						name, pack ? 2 : 1, name, pack ? 500 : 250, pack ? 500 : 250, pack ? "1" : "0.750469043", name,
-						name, name, name );
+						name, pack ? 2 : 1, name, pack ? 500 : 250, pack ? 500 : 250, name, name, name, name );
 	if ( !pack ) {
 		declarations += "entityDef tripmine_proximity_projectile\n{\n\"inherit\" "
 						"\"tripmine_projectile\"\n\"proximity\" \"1\"\n}\n";
@@ -21477,7 +21476,7 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 		"\"model\" \"models/jk2/flechette_grenade.lwo\"\n"
 		"\"model_tracer\" \"\"\n\"fx_fly\" \"\"\n\"snd_fly\" \"\"\n"
 		"\"def_damage\" \"flechette_grenade_damage\"\n\"def_splash_damage\" \"flechette_grenade_damage\"\n"
-		"\"velocity\" \"950 0 0\"\n\"gravity\" \"0.750469043\"\n\"mass\" \"4\"\n"
+		"\"velocity\" \"950 0 0\"\n\"gravity\" \"1\"\n\"mass\" \"4\"\n"
 		"\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
 		"\"bounce\" \"0.5\"\n\"bounce_count\" \"-1\"\n"
 		"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_fuse\" \"1\"\n"

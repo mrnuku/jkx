@@ -1856,6 +1856,8 @@ void idGameLocal::LatchPhysicsMode( void ) {
 	Printf( "physics: %s simulation\n", enhancedPhysics ? "enhanced" : "legacy" );
 }
 
+static idStr gravityBeforeOutcastMap;
+
 /*
 ============idGameLocal::LoadMap
 
@@ -2039,6 +2041,11 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	if ( gameLocal.isMultiplayer ) {
 		gravity.Set( 0, 0, -g_mp_gravity.GetFloat() );
 	} else {
+		const idDict &worldArgs = mapFile->GetEntity( 0 )->epairs;
+		if ( idStr::Icmp( worldArgs.GetString( "title" ), "jk2" ) == 0 ) {
+			gravityBeforeOutcastMap = g_gravity.GetString( );
+			g_gravity.SetFloat( worldArgs.GetFloat( "gravity", "800" ) );
+		}
 		gravity.Set( 0, 0, -g_gravity.GetFloat() );
 	}
 
@@ -3265,6 +3272,10 @@ void idGameLocal::InstanceClear( void ) {
 ====idGameLocal::MapShutdown
 =====*/
 void idGameLocal::MapShutdown( void ) {
+	if ( !gravityBeforeOutcastMap.IsEmpty( ) ) {
+		g_gravity.SetString( gravityBeforeOutcastMap.c_str( ) );
+		gravityBeforeOutcastMap.Clear( );
+	}
 	jk2::ClearAlertEvents( );
 	jk2::ClearSquads( );
 	idSaveGame::ClearDictionaryCache();

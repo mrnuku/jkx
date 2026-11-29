@@ -4034,8 +4034,7 @@ void presentAlternateTarget() {
             print("Scripted weapon lock allowed the strong windup and withheld its jump attack.")
         elif args.player_jump_attack:
             assert "DUEL_WEAPON_LOCK 0" in trace
-            if args.retail_leap_gravity:
-                assert float(re.search(r"^PLAYER_LEAP_GRAVITY (\S+)", trace, re.M)[1]) == 800
+            assert float(re.search(r"^PLAYER_LEAP_GRAVITY (\S+)", trace, re.M)[1]) == 800
             check_player_jump_attack(trace)
         elif args.player_lunge:
             check_player_lunge(trace)
