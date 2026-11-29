@@ -44,6 +44,15 @@ void raiseContactTarget() {
 void prepareCutTarget() {
     $ally_target.setHealth(1);
 }
+void enableCorpseCuts(string level) {
+    while ($ally_target.getHealth() > 0) {
+        sys.waitFrame();
+    }
+    sys.setcvar("g_dismemberment", level);
+    sys.println("CORPSE_CUT_ARMED " + $ally_target.getHealth());
+}
+void ordinaryCorpseCuts() { thread enableCorpseCuts("3"); }
+void unrestrictedCorpseCuts() { thread enableCorpseCuts("11381138"); }
 void qualifyArmContact() {
     $ally_target.setKey("dismemberProbArms", "100");
 }
@@ -751,6 +760,7 @@ def main() -> None:
     parser.add_argument("--look-corpse", action="store_true", help="check saber target selection after an opponent dies")
     parser.add_argument("--limb-view", choices=("kyle", "reborn"), help="inspect a detached head and body in Pit")
     parser.add_argument("--limb-restore", action="store_true", help="save and restore a detached limb in Pit")
+    parser.add_argument("--corpse-cut", action="store_true", help="strike an intact Reborn after a lethal saber hit in Pit")
     parser.add_argument("--ordinary-cut", action="store_true", help="exercise lethal full-speed player cuts on a posed Pit target")
     parser.add_argument("--allied-contact", action="store_true", help="strike allied Luke with a held saber on upper Pit")
     parser.add_argument("--trace-allied-pose", action="store_true", help="replay Luke's posed contact depths in the allied-contact fixture")
@@ -787,7 +797,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.limb_restore or args.limb_view or args.medium_flip):
+    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.corpse_cut or args.limb_restore or args.limb_view or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -1059,6 +1069,19 @@ def main() -> None:
                     "wait 8", "saveGame limb_followup", "echo LIMB_RELOAD", "loadGame severed_limb", "wait 8",
                     "saveGame limb_followup", "noclip", "setviewpos 815 -1250 8 20 88 0", "wait 3",
                     'screenshot "screenshots/pit-severed-limb.png"', "g_saberRealisticCombat 0", "echo SABER_SMOKE_DONE"]
+    if args.corpse_cut:
+        label = "pit-corpse-cut"
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
+                    "saberStyle 2", "notarget", "g_saberRealisticCombat 0", "d_saberBattleLog 1",
+                    "testMission call rebornCutSetup", "wait 24", "testMission call prepareCutTarget",
+                    "wait 2", "saveGame corpse_cut_stance", "wait 2"]
+        for mode in ("ordinary", "unrestricted"):
+            for joint in ("rhumerus", "lradius", "rhand", "thoracic"):
+                commands += ["loadGame corpse_cut_stance", "g_dismemberment 0", "g_dismemberProbabilities 1",
+                             f"echo CORPSE_TRIAL_{mode}_{joint}", f"testMission call {mode}CorpseCuts", "wait 2",
+                             f"openq4_testInput 1300 attack aim ally_target joint {joint}", "wait 105",
+                             "echo CORPSE_END"]
+        commands += ["g_dismemberment 3", "echo SABER_SMOKE_DONE"]
     if args.ordinary_cut:
         label = "pit-player-limb-cuts"
         commands = ["g_saberRealisticCombat 0", "devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
@@ -1526,6 +1549,30 @@ void prepareTravel() {
         restored = re.findall(r"^SABER_HAND_SAVE (.+)$", replay, re.M)
         assert len(saved) == 2 and saved[0] != saved[1] and restored == saved[1:], (saved, restored)
         print("Moving limb replayed to matching owner mesh, position and velocity:", restored[0])
+        return
+    if args.corpse_cut:
+        for mode in ("ordinary", "unrestricted"):
+            trials = re.findall(rf"^CORPSE_TRIAL_{mode}_(\w+)[^\n]*\n(.*?)^CORPSE_END", text, re.M | re.S)
+            assert len(trials) == 4, (mode, len(trials))
+            separated = 0
+            later_hits = 0
+            unaligned = 0
+            for joint, trial in trials:
+                marker = re.search(r"^CORPSE_CUT_ARMED (-?\d+)", trial, re.M)
+                assert marker and int(marker[1]) <= 0 and "SABER_HAND_DETACH" not in trial[:marker.start()], joint
+                after = trial[marker.end():]
+                corpse_hit = re.search(r"^SABER_BODY_DAMAGE .*victim=ally_target .*health=(-?\d+)->(-?\d+)", after, re.M)
+                if corpse_hit:
+                    assert int(corpse_hit[1]) <= 0 and int(corpse_hit[2]) < int(corpse_hit[1]), joint
+                    later_hits += 1
+                if "SABER_HAND_DETACH actor=ally_target " in after:
+                    assert corpse_hit, joint
+                    separated += 1
+                    if "SABER_CUT_CONTACT" not in after[:after.index("SABER_HAND_DETACH")]:
+                        unaligned += 1
+            print(f"{mode}: {later_hits} trials hit an already dead actor, {separated} severed a limb")
+            assert later_hits and separated, mode
+            assert (unaligned > 0) == (mode == "unrestricted"), (mode, unaligned)
         return
     if args.ordinary_cut:
         halves = re.findall(r"^SABER_HAND_DETACH actor=ally_target hand=(\S+) wrist=(\S+).*?poseError=([\d.]+)", text, re.M)

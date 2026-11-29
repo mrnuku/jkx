@@ -1236,8 +1236,8 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		}
 		jkxSeveredLimb::pose_t cutPose;
 		const int before = victim->health;
-		if ( sample.severable ) {
-			jkxSeveredLimb::Capture( *static_cast<idActor *>( victim ), cutPose );
+		if ( sample.damageLocation != HL_NONE && victim->IsType( idActor::Type ) ) {
+			jkxSeveredLimb::Capture( *static_cast<idActor *>( victim ), cutPose, sample.severable );
 		}
 		if ( owner->IsType( jkxJedi::Type ) ) {
 			jkxJedi *duelist = static_cast<jkxJedi *>( owner );

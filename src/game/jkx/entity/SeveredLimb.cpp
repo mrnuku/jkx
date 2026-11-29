@@ -143,8 +143,10 @@ bool jkxSeveredLimb::RecordLocationDamage( idActor &actor, jkx::hitLoc_t locatio
 	return total >= maximum * jkx::HitWeight( location ).healthFraction;
 }
 
-void jkxSeveredLimb::Capture( idActor &actor, pose_t &frame ) {
-	if ( !g_dismemberment.GetInteger( ) || cvarSystem->GetCVarBool( "ui_iscensored" ) ) {
+void jkxSeveredLimb::Capture( idActor &actor, pose_t &frame, bool severable ) {
+	// WP_SaberApplyDamage also requests dismemberment on ordinary contacts in unrestricted mode.
+	const int level = g_dismemberment.GetInteger( );
+	if ( !level || ( !severable && level < 11381138 ) || cvarSystem->GetCVarBool( "ui_iscensored" ) ) {
 		return;
 	}
 	idAnimator &pose = *actor.GetAnimator( );
