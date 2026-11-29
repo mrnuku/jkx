@@ -142,6 +142,7 @@ void crossPlayerThrow() {
     emitter.activate($player1);
 }
 void reportHolsteredHilt() {
+    sys.println("HILT_RETAINED_ANGLES " + $player1.getKey("saberLastFlightAngles"));
     sys.println("HILT_EQUIPMENT weapon=" + $player1.getCurrentWeapon() + " loose=" + $player1.getIntKey("saber_inflight") + " active=" + $player1.getIntKey("saber_active"));
 }
 void touchHolsteredHilt() {
@@ -691,7 +692,16 @@ def check_holstered_recovery(text):
     assert saved, "Expected a stationary hilt at the checkpoint"
     settled = int(saved[1])
     live, replay = holstered.split("LIVE_TIMEOUT ", 1)[1].split("REPLAY_TIMEOUT ", 1)
+    before_timeout = holstered.split("LIVE_TIMEOUT ", 1)[0]
+    angles = re.findall(r"^SABER_FLIGHT_AXIS .*? hilt=jkxLooseSaber\S* angles=(.*?) socket=", before_timeout, re.M)
+    assert angles, "Missing the detached hilt's final pose before the save"
+    expected = tuple(map(float, angles[-1].split()))
     for interval in (live, replay.split("TIMEOUT_END ", 1)[0]):
+        retained = re.findall(r"^HILT_RETAINED_ANGLES (.+)$", interval, re.M)
+        assert retained
+        for sample in retained:
+            values = tuple(map(float, sample.split()))
+            assert len(values) == 3 and all(abs(a - b) <= 0.011 for a, b in zip(values, expected)), (values, expected)
         catches = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch\.wav ", interval, re.M)
         assert catches == [str(settled + (15000 // 16 + 1) * 16)], (settled, catches)
         assert interval.count("weapon=weapon_bryar loose=0 active=0") == 1, interval[-1800:]

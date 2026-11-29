@@ -100,10 +100,14 @@ void jkxLooseSaber::PositionModel( const idVec3 &position ) {
 	idVec3		   base;
 	idMat3		   axis;
 	const idDict  *definition = jkx::SaberHiltDefinition( *this );
-	if ( definition &&
-		 jkx::SaberFlightModel( *this, *definition, position, jkx::LooseHiltAngles( spawnArgs ), model, base, axis ) ) {
+	const idAngles angles	  = jkx::LooseHiltAngles( spawnArgs );
+	if ( definition && jkx::SaberFlightModel( *this, *definition, position, angles, model, base, axis ) ) {
 		SetAxis( model.axis );
 		SetOrigin( model.origin );
+		idActor *owner = wielder.GetEntity( );
+		if ( owner != NULL ) {
+			owner->spawnArgs.SetAngles( "saberLastFlightAngles", angles );
+		}
 	}
 }
 
