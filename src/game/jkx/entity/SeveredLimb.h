@@ -4,9 +4,9 @@ namespace jkx {
 enum hitLoc_t : int;
 }
 
-class jkxSeveredHand : public idAnimatedEntity {
+class jkxSeveredLimb : public idAnimatedEntity {
 public:
-	CLASS_PROTOTYPE( jkxSeveredHand );
+	CLASS_PROTOTYPE( jkxSeveredLimb );
 
 	struct pose_t {
 		idList<idJointMat> joints;

@@ -3,7 +3,7 @@
 #include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
 #include "SaberBlade.h"
-#include "SeveredHand.h"
+#include "../entity/SeveredLimb.h"
 #include "SaberOffense.h"
 #include "ForceSpeed.h"
 #include "SaberModelTrace.h"
@@ -76,12 +76,12 @@ void idPlayer::Event_SaberHandFinisher( idEntity *victor ) {
 		return;
 	}
 	spawnArgs.SetBool( "saber_hand_finisher", true );
-	jkxSeveredHand::pose_t handPose;
-	jkxSeveredHand::Capture( *this, handPose );
+	jkxSeveredLimb::pose_t handPose;
+	jkxSeveredLimb::Capture( *this, handPose );
 	ApplyDamage( victor, victor, idVec3( 0, 0, 350 ), health + 10, GetAnimator( )->GetJointHandle( "rhand" ) );
 	spawnArgs.Delete( "saber_hand_finisher" );
 	if ( health <= 0 ) {
-		jkxSeveredHand::Detach( *this, handPose );
+		jkxSeveredLimb::Detach( *this, handPose );
 	}
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_LOCK_FINISH t=%d victor=%s loser=%s outcome=hand applied=%d hp=%d clip=%s\n",
@@ -983,7 +983,7 @@ bool SampleRay( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t 
 			const saberBodyInterval_t &first = spans[ 0 ];
 			const idVec3			   surfacePoint = start + direction * first.surfaceDistance;
 			const hitWeight_t		   weight		= HumanoidHitWeight( target, first.surface, surfacePoint, true );
-			const bool cut = jkxSeveredHand::CanSever( target, weight.location, surfacePoint, direction, bladeAxis,
+			const bool cut = jkxSeveredLimb::CanSever( target, weight.location, surfacePoint, direction, bladeAxis,
 													   g_saberRealisticCombat.GetBool( ) );
 			if ( d_saberBattleLog.GetBool( ) && sweep.baseDamage > 0.0f ) {
 				if ( cut ) {
@@ -1223,10 +1223,10 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		if ( owner->IsType( idPlayer::Type ) ) {
 			owner->spawnArgs.SetInt( sample.attackCounter, owner->spawnArgs.GetInt( sample.attackCounter ) + 1 );
 		}
-		jkxSeveredHand::pose_t cutPose;
+		jkxSeveredLimb::pose_t cutPose;
 		const int before = victim->health;
 		if ( sample.severable ) {
-			jkxSeveredHand::Capture( *static_cast<idActor *>( victim ), cutPose );
+			jkxSeveredLimb::Capture( *static_cast<idActor *>( victim ), cutPose );
 		}
 		if ( owner->IsType( jkxJedi::Type ) ) {
 			jkxJedi *duelist = static_cast<jkxJedi *>( owner );
@@ -1252,10 +1252,10 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		}
 		const bool locationReady =
 			victim->IsType( idActor::Type ) &&
-			jkxSeveredHand::RecordLocationDamage( *static_cast<idActor *>( victim ), sample.damageLocation,
+			jkxSeveredLimb::RecordLocationDamage( *static_cast<idActor *>( victim ), sample.damageLocation,
 												  before - victim->health, g_saberRealisticCombat.GetBool( ) );
 		if ( locationReady && cutPose.joints.Num( ) && victim->health <= 0 ) {
-			jkxSeveredHand::Detach( *static_cast<idActor *>( victim ), cutPose, sample.damageLocation, sample.point );
+			jkxSeveredLimb::Detach( *static_cast<idActor *>( victim ), cutPose, sample.damageLocation, sample.point );
 		}
 		if ( developer.GetBool( ) && before != victim->health ) {
 			gameLocal.Printf(
@@ -2474,8 +2474,8 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 					if ( loser.GetAnimator( )->GetAnim( clip ) ) {
 						loser.spawnArgs.Set( "death_anim", clip );
 					}
-					jkxSeveredHand::pose_t handPose;
-					jkxSeveredHand::Capture( loser, handPose );
+					jkxSeveredLimb::pose_t handPose;
+					jkxSeveredLimb::Capture( loser, handPose );
 					loser.ApplyDamage( &victor, &victor, impulse, loser.health + 10,
 									   loser.GetAnimator( )->GetJointHandle( "rhand" ) );
 					if ( hadDeath ) {
@@ -2485,7 +2485,7 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 					}
 					applied = loser.health <= 0;
 					if ( applied ) {
-						jkxSeveredHand::Detach( loser, handPose );
+						jkxSeveredLimb::Detach( loser, handPose );
 					}
 				}
 				if ( d_saberBattleLog.GetBool( ) ) {

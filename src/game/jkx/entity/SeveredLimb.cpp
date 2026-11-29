@@ -1,12 +1,12 @@
 #include "../../Game_local.h"
-#include "SeveredHand.h"
-#include "HitLocation.h"
+#include "SeveredLimb.h"
+#include "../weapon/HitLocation.h"
 #include "../OutcastRandom.h"
-#include "SaberBlade.h"
-#include "WeaponSaber.h"
+#include "../weapon/SaberBlade.h"
+#include "../weapon/WeaponSaber.h"
 #include "../ai/Jedi.h"
 
-CLASS_DECLARATION( idAnimatedEntity, jkxSeveredHand )
+CLASS_DECLARATION( idAnimatedEntity, jkxSeveredLimb )
 END_CLASS
 
 static idCVar g_dismemberment( "g_dismemberment", "3", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
@@ -73,7 +73,7 @@ const cutPart_t *CutPart( jkx::hitLoc_t location ) {
 }
 
 // G_GetHitLocFromSurfName tests the back against the opposite shoulder's marker.
-bool jkxSeveredHand::CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
+bool jkxSeveredLimb::CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
 							   const idVec3 &blade, bool realistic ) {
 	const cutPart_t		*part  = CutPart( location );
 	const idRenderModel *model = actor.GetAnimator( )->ModelHandle( );
@@ -124,7 +124,7 @@ bool jkxSeveredHand::CanSever( idActor &actor, jkx::hitLoc_t location, const idV
 }
 
 // Ordinary cuts use the damage accumulated at the selected retail location. Forced finishers bypass this gate.
-bool jkxSeveredHand::RecordLocationDamage( idActor &actor, jkx::hitLoc_t location, int damage, bool realistic ) {
+bool jkxSeveredLimb::RecordLocationDamage( idActor &actor, jkx::hitLoc_t location, int damage, bool realistic ) {
 	if ( location == jkx::HL_NONE ) {
 		return false;
 	}
@@ -143,7 +143,7 @@ bool jkxSeveredHand::RecordLocationDamage( idActor &actor, jkx::hitLoc_t locatio
 	return total >= maximum * jkx::HitWeight( location ).healthFraction;
 }
 
-void jkxSeveredHand::Capture( idActor &actor, pose_t &frame ) {
+void jkxSeveredLimb::Capture( idActor &actor, pose_t &frame ) {
 	if ( !g_dismemberment.GetInteger( ) || cvarSystem->GetCVarBool( "ui_iscensored" ) ) {
 		return;
 	}
@@ -174,14 +174,14 @@ void jkxSeveredHand::Capture( idActor &actor, pose_t &frame ) {
 	}
 }
 
-void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame ) {
+void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame ) {
 	const jointHandle_t hand = actor.GetAnimator( )->GetJointHandle( "rhand" );
 	if ( hand != INVALID_JOINT && hand < frame.joints.Num( ) ) {
 		Detach( actor, frame, jkx::HL_HAND_RT, frame.origin + frame.joints[ hand ].ToVec3( ) * frame.axis );
 	}
 }
 
-void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t location, const idVec3 &impact ) {
+void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t location, const idVec3 &impact ) {
 	const cutPart_t *part = CutPart( location );
 	if ( !part || g_dismemberment.GetInteger( ) < part->level ) {
 		return;
@@ -198,23 +198,23 @@ void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	}
 	renderEntity_t	   &visual = *actor.GetRenderEntity( );
 	idAnimator		   &pose   = *actor.GetAnimator( );
-	const jointHandle_t wrist  = pose.GetJointHandle( part->pivot );
-	if ( wrist == INVALID_JOINT || !visual.hModel || visual.hModel != pose.ModelHandle( ) ||
+	const jointHandle_t pivot  = pose.GetJointHandle( part->pivot );
+	if ( pivot == INVALID_JOINT || !visual.hModel || visual.hModel != pose.ModelHandle( ) ||
 		 frame.joints.Num( ) != pose.NumJoints( ) ) {
 		return;
 	}
 	idStr stem = visual.hModel->Name( );
 	stem.StripFileExtension( );
-	const idStr	   handPath	  = stem + part->piece + ".md5mesh";
-	const idStr	   wristPath  = stem + part->body + ".md5mesh";
-	idRenderModel *handModel  = renderModelManager->CheckModel( handPath );
-	idRenderModel *wristModel = renderModelManager->CheckModel( wristPath );
-	if ( !handModel || !wristModel || handModel->NumJoints( ) != pose.NumJoints( ) ||
-		 wristModel->NumJoints( ) != pose.NumJoints( ) ) {
-		gameLocal.Warning( "No matching limb meshes %s and %s", handPath.c_str( ), wristPath.c_str( ) );
+	const idStr	   limbPath	 = stem + part->piece + ".md5mesh";
+	const idStr	   bodyPath	 = stem + part->body + ".md5mesh";
+	idRenderModel *limbModel = renderModelManager->CheckModel( limbPath );
+	idRenderModel *bodyModel = renderModelManager->CheckModel( bodyPath );
+	if ( !limbModel || !bodyModel || limbModel->NumJoints( ) != pose.NumJoints( ) ||
+		 bodyModel->NumJoints( ) != pose.NumJoints( ) ) {
+		gameLocal.Warning( "No matching limb meshes %s and %s", limbPath.c_str( ), bodyPath.c_str( ) );
 		return;
 	}
-	const idVec3	  local = frame.joints[ wrist ].ToVec3( );
+	const idVec3	  local = frame.joints[ pivot ].ToVec3( );
 	const idBounds	  bounds( idVec3( -3, -3, -6 ), idVec3( 3, 3, 6 ) );
 	idVec3			  point = frame.origin + local * frame.axis;
 	const idClipModel clearance( ( idTraceModel( bounds ) ) );
@@ -231,20 +231,20 @@ void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	// The animator needs the actor's model declaration for its joints and channel bindings.
 	args.Set( "model", pose.ModelDef( )->GetName( ) );
 	args.SetVector( "origin", point );
-	jkxSeveredHand *hand = static_cast<jkxSeveredHand *>( gameLocal.SpawnEntityType( GetClassType( ), &args ) );
-	if ( !hand ) {
+	jkxSeveredLimb *limb = static_cast<jkxSeveredLimb *>( gameLocal.SpawnEntityType( GetClassType( ), &args ) );
+	if ( !limb ) {
 		return;
 	}
-	hand->renderEntity.hModel = handModel;
-	hand->modelOffset		  = -local;
-	hand->wielder			  = &actor;
+	limb->renderEntity.hModel = limbModel;
+	limb->modelOffset		  = -local;
+	limb->wielder			  = &actor;
 	for ( int i = 0; i < pose.NumJoints( ); ++i ) {
 		const jointHandle_t joint = static_cast<jointHandle_t>( i );
-		hand->animator.SetJointPos( joint, JOINTMOD_WORLD_OVERRIDE, frame.joints[ i ].ToVec3( ) );
-		hand->animator.SetJointAxis( joint, JOINTMOD_WORLD_OVERRIDE, frame.joints[ i ].ToMat3( ) );
+		limb->animator.SetJointPos( joint, JOINTMOD_WORLD_OVERRIDE, frame.joints[ i ].ToVec3( ) );
+		limb->animator.SetJointAxis( joint, JOINTMOD_WORLD_OVERRIDE, frame.joints[ i ].ToMat3( ) );
 	}
-	idPhysics_RigidBody &physics = hand->body;
-	physics.SetSelf( hand );
+	idPhysics_RigidBody &physics = limb->body;
+	physics.SetSelf( limb );
 	physics.SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
 	physics.SetOrigin( point );
 	physics.SetAxis( frame.axis );
@@ -253,7 +253,7 @@ void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	physics.SetClipMask( MASK_SOLID );
 	physics.SetBouncyness( 0.5f );
 	physics.SetFriction( 0.6f, 0.6f, 0.6f );
-	hand->SetPhysics( &physics );
+	limb->SetPhysics( &physics );
 	idVec3 direction = impact - frame.actorOrigin;
 	direction.Normalize( );
 	int speed	   = 150;
@@ -272,18 +272,18 @@ void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	const float pitch = jk2::RandomInteger( gameLocal.random, 2 * pitchLimit + 1 ) - pitchLimit;
 	const float yaw	  = jk2::RandomInteger( gameLocal.random, 2 * yawLimit + 1 ) - yawLimit;
 	physics.SetAngularVelocity( idVec3( 0, DEG2RAD( pitch ), DEG2RAD( yaw ) ) );
-	hand->BecomeActive( TH_THINK | TH_PHYSICS );
-	hand->UpdateVisuals( );
-	visual.hModel = wristModel;
+	limb->BecomeActive( TH_THINK | TH_PHYSICS );
+	limb->UpdateVisuals( );
+	visual.hModel = bodyModel;
 	actor.UpdateVisuals( );
 	bool heldHilt =
-		part->holdsWeapon && actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).TransferHeldHilt( *hand );
+		part->holdsWeapon && actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).TransferHeldHilt( *limb );
 	if ( part->holdsWeapon && !frame.hiltModel.IsEmpty( ) ) {
 		idDict hiltArgs;
 		hiltArgs.Set( "model", frame.hiltModel );
 		idEntity *hilt = gameLocal.SpawnEntityType( idAnimatedEntity::GetClassType( ), &hiltArgs );
 		if ( hilt ) {
-			hilt->BindToJoint( hand, frame.hiltJoint, true );
+			hilt->BindToJoint( limb, frame.hiltJoint, true );
 			hilt->GetPhysics( )->SetContents( 0 );
 			hilt->GetPhysics( )->SetOrigin( frame.hiltOrigin );
 			hilt->GetPhysics( )->SetAxis( frame.hiltAxis );
@@ -293,22 +293,22 @@ void jkxSeveredHand::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		idVec3 sample;
 		idMat3 sampleAxis;
-		hand->GetJointWorldTransform( wrist, gameLocal.time, sample, sampleAxis );
+		limb->GetJointWorldTransform( pivot, gameLocal.time, sample, sampleAxis );
 		gameLocal.Printf( "SABER_LIMB_LAUNCH actor=%s part=%s speed=%.2f pitch=%.1f yaw=%.1f\n", actor.GetName( ),
 						  part->piece, ( physics.GetLinearVelocity( ) - frame.velocity ).Length( ), pitch, yaw );
 		gameLocal.Printf( "SABER_HAND_DETACH actor=%s hand=%s wrist=%s joints=%d origin=%s poseError=%.4f hilt=%d\n",
-						  actor.GetName( ), handModel->Name( ), wristModel->Name( ), hand->animator.NumJoints( ),
+						  actor.GetName( ), limbModel->Name( ), bodyModel->Name( ), limb->animator.NumJoints( ),
 						  point.ToString( 2 ), ( sample - point ).Length( ), int( heldHilt ) );
 	}
 }
 
-bool jkxSeveredHand::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+bool jkxSeveredLimb::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 	origin = modelOffset;
 	axis.Identity( );
 	return true;
 }
 
-void jkxSeveredHand::Think( ) {
+void jkxSeveredLimb::Think( ) {
 	idAnimatedEntity::Think( );
 	if ( body.IsAtRest( ) ) {
 		PostEventMS( &EV_Remove, 5000 + gameLocal.random.RandomInt( 10001 ) );
@@ -316,7 +316,7 @@ void jkxSeveredHand::Think( ) {
 	}
 }
 
-void jkxSeveredHand::Save( idSaveGame *savefile ) const {
+void jkxSeveredLimb::Save( idSaveGame *savefile ) const {
 	savefile->WriteStaticObject( body );
 	savefile->WriteVec3( modelOffset );
 	wielder.Save( savefile );
@@ -328,7 +328,7 @@ void jkxSeveredHand::Save( idSaveGame *savefile ) const {
 	}
 }
 
-void jkxSeveredHand::Restore( idRestoreGame *savefile ) {
+void jkxSeveredLimb::Restore( idRestoreGame *savefile ) {
 	savefile->ReadPhysicsObject( body, this );
 	savefile->ReadVec3( modelOffset );
 	wielder.Restore( savefile );

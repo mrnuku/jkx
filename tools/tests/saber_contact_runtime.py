@@ -749,6 +749,7 @@ def main() -> None:
     parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
     parser.add_argument("--rear-range", action="store_true", help="check backward attack selection between two Pit opponents")
     parser.add_argument("--look-corpse", action="store_true", help="check saber target selection after an opponent dies")
+    parser.add_argument("--limb-restore", action="store_true", help="save and restore a detached limb in Pit")
     parser.add_argument("--ordinary-cut", action="store_true", help="exercise lethal full-speed player cuts on a posed Pit target")
     parser.add_argument("--allied-contact", action="store_true", help="strike allied Luke with a held saber on upper Pit")
     parser.add_argument("--trace-allied-pose", action="store_true", help="replay Luke's posed contact depths in the allied-contact fixture")
@@ -785,7 +786,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.medium_flip):
+    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.limb_restore or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -1034,6 +1035,14 @@ def main() -> None:
                     'spawn stormtrooper name live_opponent origin "840 -1050 -31.75" team 1 ignoreEnemies 1',
                     "wait 4", "testMission call clearLookOpponent", "wait 3", "testMission call reportTrackedOpponent",
                     "wait 2", "echo SABER_SMOKE_DONE"]
+    if args.limb_restore:
+        label = "pit-severed-limb-restore"
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
+                    "saberStyle 2", "notarget", "g_saberRealisticCombat 1", "g_dismemberment 3", "d_saberBattleLog 1",
+                    "testMission call rebornCutSetup", "wait 24", "testMission call prepareCutTarget", "wait 4",
+                    "openq4_testInput 1300 attack aim ally_target joint rhumerus", "wait 85", "saveGame severed_limb",
+                    "wait 8", "saveGame limb_followup", "echo LIMB_RELOAD", "loadGame severed_limb", "wait 8",
+                    "saveGame limb_followup", "g_saberRealisticCombat 0", "echo SABER_SMOKE_DONE"]
     if args.ordinary_cut:
         label = "pit-player-limb-cuts"
         commands = ["g_saberRealisticCombat 0", "devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
@@ -1487,6 +1496,14 @@ void prepareTravel() {
         assert flip[-1][5] == 0 and abs(flip[-1][4]) < 0.1
         print(f"Flip gravity {acceleration(flip):.1f}, ordinary jump {acceleration(jump):.1f}; "
               f"flip apex {max(row[1] for row in flip):.2f}, landed at {flip[-1][1]:.2f}.")
+        return
+    if args.limb_restore:
+        assert re.search(r"^SABER_HAND_DETACH actor=ally_target ", text, re.M)
+        live, replay = re.split(r"^LIMB_RELOAD\s*$", text, flags=re.M)
+        saved = re.findall(r"^SABER_HAND_SAVE (.+)$", live, re.M)
+        restored = re.findall(r"^SABER_HAND_SAVE (.+)$", replay, re.M)
+        assert len(saved) == 2 and saved[0] != saved[1] and restored == saved[1:], (saved, restored)
+        print("Moving limb replayed to matching owner mesh, position and velocity:", restored[0])
         return
     if args.ordinary_cut:
         halves = re.findall(r"^SABER_HAND_DETACH actor=ally_target hand=(\S+) wrist=(\S+).*?poseError=([\d.]+)", text, re.M)
