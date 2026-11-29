@@ -599,15 +599,24 @@ bool jkxWeaponSaber::GuardBolt( ) {
 
 idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming,
 													  idVec3 &outgoing, bool canReflect ) {
-	if ( player.weapon == NULL || !player.weapon->IsType( jkxWeaponSaber::Type ) ||
-		 !player.TrySaberGuard( incoming, outgoing ) ) {
+	if ( player.weapon == NULL || !player.weapon->IsType( jkxWeaponSaber::Type ) ) {
 		return idAI::saberBoltContact_t::MISS;
 	}
-	jkxWeaponSaber			  *saber  = static_cast<jkxWeaponSaber *>( player.weapon );
-	const idVec3			   offset = impact.endpos - player.GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	const jkx::saberMoveName_t move	  = saber->saberMoves.Reflect( offset, player.viewAngles.ToMat3( )[ 1 ] );
-	if ( !saber->StartMove( move, jkxSaberMoveController::BOLT_CONTACT ) ) {
-		return idAI::saberBoltContact_t::MISS;
+	jkxWeaponSaber *saber = static_cast<jkxWeaponSaber *>( player.weapon );
+	if ( player.TrySaberGuard( incoming, outgoing ) ) {
+		const idVec3			   offset = impact.endpos - player.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		const jkx::saberMoveName_t move	  = saber->saberMoves.Reflect( offset, player.viewAngles.ToMat3( )[ 1 ] );
+		if ( !saber->StartMove( move, jkxSaberMoveController::BOLT_CONTACT ) ) {
+			return idAI::saberBoltContact_t::MISS;
+		}
+	} else {
+		if ( impact.c.contents != jkxSaberMoveController::HELD_GUARD_CONTENTS ) {
+			return idAI::saberBoltContact_t::MISS;
+		}
+		idVec3 source = impact.endpos - jkx::OutcastActorOrigin( player );
+		source.Normalize( );
+		outgoing   = player.viewAngles.ToForward( );
+		canReflect = canReflect && outgoing * source > 0.2f;
 	}
 	const int defense	 = player.spawnArgs.GetInt( "saber_defense" );
 	int ( *draw )( int ) = []( int bound ) {
@@ -615,8 +624,10 @@ idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, const tr
 	};
 	const bool reflected = canReflect && jk2::ReflectSaberBolt( draw, defense );
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
-		gameLocal.Printf( "PLAYER_BOLT_GUARD t=%d eligible=%d defense=%d reflected=%d\n", gameLocal.time,
-						  int( canReflect ), defense, int( reflected ) );
+		gameLocal.Printf( "PLAYER_BOLT_GUARD t=%d move=%d volume=%d eligible=%d defense=%d reflected=%d\n",
+						  gameLocal.time, int( saber->saberMoves.Current( ) ),
+						  int( impact.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS ), int( canReflect ),
+						  defense, int( reflected ) );
 	}
 	if ( reflected ) {
 		return idAI::saberBoltContact_t::REFLECT;

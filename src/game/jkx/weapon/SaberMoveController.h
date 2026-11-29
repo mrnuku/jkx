@@ -128,6 +128,7 @@ private:
 	void ShowFrame( idActor &actor );
 	int Pressure( idActor &actor, bool &push );
 
+	void UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending );
 	idClipModel guardClip;
 	int	   lastBladeFrame = -1;
 	int	   lastPassTime	  = -1;
