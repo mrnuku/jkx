@@ -146,6 +146,7 @@ def main():
     mode.add_argument("--team-entry", action="store_true", help="check lock eligibility against a hostile teammate and an opposing Jedi")
     mode.add_argument("--backstab-entry", action="store_true", help="check lock entry against the actual torso backstab on either participant")
     mode.add_argument("--sweep-only", action="store_true", help="run the posed contact and world-clipping probes independently in Pit")
+    mode.add_argument("--definition-restore", action="store_true", help="reload Pit after reversing two actor declaration indices")
     mode.add_argument("--lock-only", choices=("tavion", "reborn", "desann"), help="compare the complete original and restored contest independently of subsequent body contacts")
     parser.add_argument("--rng-offset", type=int, help="advance the game RNG before the controlled lock (clockwise disarm defaults to 3)")
     parser.add_argument("--scan-finishers", action="store_true", help="list grounded lock outcomes at 16 RNG offsets")
@@ -187,6 +188,39 @@ def main():
 
     profile = root / ".tmp/jkx/test-profiles/charge-light"
     runtime = root / ".install"
+    if args.definition_restore:
+        declarations = profile / "jkx/def/saber_restore_order.def"
+        cfg = profile / "jkx/configs/saber_restore_order.cfg"
+        declarations.parent.mkdir(parents=True, exist_ok=True)
+        names = ("restore_saber_first", "restore_saber_second")
+        actors = ("tavion", "first", "second")
+        samples = []
+        declarations.touch(exist_ok=False)
+        try:
+            for restore in (False, True):
+                order = reversed(names) if restore else names
+                declarations.write_text("".join(f'entityDef {name} {{ "inherit" "tavion" }}\n' for name in order))
+                commands = ["loadGame saber_definitions"] if restore else [
+                    "devmap jk2/pit", "notarget", "wait 5",
+                    'spawn restore_saber_first name first origin "772 -1092 -31.75"',
+                    'spawn restore_saber_second name second origin "820 -1092 -31.75"', "wait 2",
+                    "saveGame saber_definitions"]
+                cfg.write_text("\n".join(commands + ["wait 2"] + [f"testMission {actor}" for actor in actors]) + "\n")
+                label = "saber-definitions-" + ("restore" if restore else "save")
+                native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+                           root / ".tmp/jkx/runtime-cache", label,
+                           ["+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
+                log = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
+                definitions = {actor: (name, int(index)) for actor, name, index in
+                               re.findall(r"^testMissionDef: name=(\w+) def=(\w+) index=(\d+)$", log, re.M)}
+                assert [definitions[a][0] for a in actors] == ["tavion", *names], definitions
+                samples.append(definitions)
+        finally:
+            declarations.unlink()
+        before, after = samples
+        assert before["first"][1] < before["second"][1] and after["first"][1] > after["second"][1], samples
+        print("Pit actor definitions before and after fresh-process reload:", samples)
+        return
     label = "pit-saber-sweep" if args.sweep_only else "pit-saber-lock-restore"
     if args.backstab_entry:
         label = "pit-saber-lock-backstab"
