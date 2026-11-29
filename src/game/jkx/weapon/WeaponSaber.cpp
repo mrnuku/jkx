@@ -1071,7 +1071,7 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	if ( trace.fraction < 1.0f ) {
 		idEntity *hit = gameLocal.GetTraceEntity( trace );
 		const bool brush = jkx::HandleHiltImpact( *owner, trace, direction, CurrentBladeLength( ) > 0.0f );
-		if ( !brush && !returning && jkxJedi::DeflectThrownHilt( hit, position ) ) {
+		if ( !brush && jkxJedi::DeflectThrownHilt( hit, position ) ) {
 			DropHilt( position, direction * speed );
 			idVec3 base;
 			idMat3 axis;
