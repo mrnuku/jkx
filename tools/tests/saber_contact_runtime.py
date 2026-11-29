@@ -749,6 +749,7 @@ def main() -> None:
     parser.add_argument("--rear-optics", action="store_true", help="compare medium and strong rear attacks with clear vision and both optics")
     parser.add_argument("--rear-range", action="store_true", help="check backward attack selection between two Pit opponents")
     parser.add_argument("--look-corpse", action="store_true", help="check saber target selection after an opponent dies")
+    parser.add_argument("--limb-view", choices=("kyle", "reborn"), help="inspect a detached head and body in Pit")
     parser.add_argument("--limb-restore", action="store_true", help="save and restore a detached limb in Pit")
     parser.add_argument("--ordinary-cut", action="store_true", help="exercise lethal full-speed player cuts on a posed Pit target")
     parser.add_argument("--allied-contact", action="store_true", help="strike allied Luke with a held saber on upper Pit")
@@ -786,7 +787,7 @@ def main() -> None:
         raise RuntimeError(f"Refusing to replace an existing map override: {override}")
     override.parent.mkdir(parents=True, exist_ok=True)
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.limb_restore or args.medium_flip):
+    if not (args.galak_shield or args.roll_input or args.throw_tracking or args.travel_rank or args.flight_bolt or args.flight_audio_reload or args.holstered_hilt or args.wet_input or args.throw_ranks or args.throw_optics or args.rear_optics or args.rear_range or args.look_corpse or args.allied_contact or args.ordinary_cut or args.limb_restore or args.limb_view or args.medium_flip):
         for role, count in (("player", 6), ("npc", 12)):
             for index in range(count):
                 (game / f"screenshots/saber-smoke-{role}-{index}.png").unlink(missing_ok=True)
@@ -1035,6 +1036,20 @@ def main() -> None:
                     'spawn stormtrooper name live_opponent origin "840 -1050 -31.75" team 1 ignoreEnemies 1',
                     "wait 4", "testMission call clearLookOpponent", "wait 3", "testMission call reportTrackedOpponent",
                     "wait 2", "echo SABER_SMOKE_DONE"]
+    if args.limb_view:
+        label = "pit-head-" + args.limb_view
+        actor = "player1" if args.limb_view == "kyle" else "ally_target"
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "notarget",
+                    "testMission call rebornCutSetup", "wait 24", "g_dismemberment 3", "d_saberBattleLog 1"]
+        if actor == "player1":
+            commands += ["remove ally_target", "pm_thirdPerson 1", "pm_thirdPersonRange 120", "pm_thirdPersonAngle 135"]
+        commands += [
+            "r_shadows 1", "g_presentationInterpolation 1",
+            f"testHitMaterials {actor} detachLimb 16", f"testHitMaterials {actor} limbDrawPose",
+            "wait 2", f'screenshot "screenshots/{label}-detach.png"', "wait 8",
+            f'screenshot "screenshots/{label}-flight.png"', f"testHitMaterials {actor} limbDrawPose",
+            "echo SABER_SMOKE_DONE",
+        ]
     if args.limb_restore:
         label = "pit-severed-limb-restore"
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
@@ -1042,7 +1057,8 @@ def main() -> None:
                     "testMission call rebornCutSetup", "wait 24", "testMission call prepareCutTarget", "wait 4",
                     "openq4_testInput 1300 attack aim ally_target joint rhumerus", "wait 85", "saveGame severed_limb",
                     "wait 8", "saveGame limb_followup", "echo LIMB_RELOAD", "loadGame severed_limb", "wait 8",
-                    "saveGame limb_followup", "g_saberRealisticCombat 0", "echo SABER_SMOKE_DONE"]
+                    "saveGame limb_followup", "noclip", "setviewpos 815 -1250 8 20 88 0", "wait 3",
+                    'screenshot "screenshots/pit-severed-limb.png"', "g_saberRealisticCombat 0", "echo SABER_SMOKE_DONE"]
     if args.ordinary_cut:
         label = "pit-player-limb-cuts"
         commands = ["g_saberRealisticCombat 0", "devmap jk2/pit", "com_fixedTic 1", "wait 90", "give all", "testWeaponScope weapon_saber",
@@ -1496,6 +1512,12 @@ void prepareTravel() {
         assert flip[-1][5] == 0 and abs(flip[-1][4]) < 0.1
         print(f"Flip gravity {acceleration(flip):.1f}, ordinary jump {acceleration(jump):.1f}; "
               f"flip apex {max(row[1] for row in flip):.2f}, landed at {flip[-1][1]:.2f}.")
+        return
+    if args.limb_view:
+        assert re.search(r"^SABER_HAND_DETACH .*?_head\.md5mesh ", text, re.M)
+        samples = re.findall(r"^LIMB_DRAW_POSE joints=(\d+) maxError=([\d.]+)$", text, re.M)
+        assert len(samples) == 2 and all(int(n) > 0 and float(e) < 0.001 for n, e in samples), samples
+        print("Detached head retained its captured pose at creation and in flight:", samples)
         return
     if args.limb_restore:
         assert re.search(r"^SABER_HAND_DETACH actor=ally_target ", text, re.M)
