@@ -1183,6 +1183,10 @@ void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 				amount = idMath::ClampFloat( 25.0f, 100.0f, amount );
 			}
 		}
+		if ( player && amount > 0.0f && d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf( "SABER_PLAYER_PASS t=%d attacker=%s armed=%d incoming=%.0f\n", gameLocal.time,
+							  owner->GetName( ), int( armed ), idMath::Ceil( amount ) );
+		}
 		sample.damage = amount;
 	}
 }

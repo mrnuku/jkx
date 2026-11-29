@@ -17,6 +17,22 @@ import wave
 CONTROLLED_LEDGE_MARKER = 841027
 
 
+def check_player_pass_damage(trace, hits):
+    # WP_SaberApplyDamage caps the incoming pass. G_Damage then applies armor
+    # and the anatomical multiplier, so a head strike can take over 50 health.
+    player_passes = re.findall(
+        r"^SABER_PLAYER_PASS t=(\d+) attacker=(\S+) armed=([01]) incoming=(\d+)$", trace, re.M)
+    for tick, attacker, armed, incoming in player_passes:
+        low, high = (5, 50) if armed == "1" else (25, 100)
+        if not low <= int(incoming) <= high:
+            raise RuntimeError(f"At {tick} ms {attacker} dealt {incoming} before armor and location, expected {low}..{high}")
+    prepared = Counter((tick, attacker) for tick, attacker, _, _ in player_passes)
+    reported = Counter((tick, attacker) for attacker, victim, tick, _ in hits if victim == "player1")
+    if reported - prepared:
+        raise RuntimeError(f"Player damage missing a corresponding capped pass: {reported - prepared}")
+    print(f"Verified incoming damage limits on {len(player_passes)} player passes.")
+
+
 def check_shielded_contact(trace):
     # Compare actual health and shield loss with Outcast's two successive location rules.
     samples = {}
@@ -4197,11 +4213,10 @@ void presentAlternateTarget() {
               f"victim contact {sum(int(s[7]) > 0 for s in strikes)}, "
               f"blade interception {sum(int(s[8]) for s in strikes)}")
         hits = re.findall(r"^JKX_DUELIST_HIT (player1|tavion) (player1|tavion) -?\d+ t=(\d+) damage=([1-9]\d*)", trace, re.M)
+        check_player_pass_damage(trace, hits)
         if not args.player_jump_attack and not any(float(fraction) > 0 for _, fraction, _ in locations):
             raise RuntimeError("Player exchange produced no classified Tavion surface contact. "
                                f"Recorded damaging contacts: {hits}")
-        if any(victim == "player1" and int(damage) > 50 for _, victim, _, damage in hits):
-            raise RuntimeError(f"Saber-armed player took over 50 damage in one pass: {hits}")
         if not args.player_jump_attack and {(attacker, victim) for attacker, victim, _, _ in hits} != {("player1", "tavion"), ("tavion", "player1")}:
             raise RuntimeError(f"Missing reciprocal damage in the player-Tavion exchange: {hits}")
         print("Damaging player-Tavion contacts:", hits)
