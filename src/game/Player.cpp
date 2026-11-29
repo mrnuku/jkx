@@ -196,6 +196,9 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 	trace_t			   trace;
 	int				   moved = 0;
 	// Retail starts the cast even when there is no eligible receiver.
+	if ( player->weapon && player->weapon->IsType( jkxWeaponSaber::Type ) ) {
+		static_cast<jkxWeaponSaber *>( player->weapon )->InterruptMoveForForceThrow( );
+	}
 	StartJK2ForceGesture( *player, pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH", pull ? 200 : 650 );
 	const int castAnim = player->GetAnimator( )->GetAnim( pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH" );
 	player->spawnArgs.SetInt( "forcePushUntil", gameLocal.time + player->GetAnimator( )->AnimLength( castAnim ) + 500 );

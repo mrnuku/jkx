@@ -1135,6 +1135,18 @@ bool jkxWeaponSaber::PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &po
 	return true;
 }
 
+void jkxWeaponSaber::InterruptMoveForForceThrow( ) {
+	if ( flight != FLIGHT_HELD || saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE ) {
+		return;
+	}
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_INTERRUPT actor=%s t=%d move=%d expectedEnd=%d cause=force_throw\n", owner->GetName( ),
+						  gameLocal.time, int( saberMoves.Current( ) ), saberMoves.EndTime( ) );
+	}
+	StopSwing( );
+	SetState( "Idle", 0 );
+}
+
 void jkxWeaponSaber::StopSwing( ) {
 	if ( owner && owner->spawnArgs.GetInt( "saberPainPose" ) == actorAttack && actorAttack != 0 ) {
 		owner->spawnArgs.Delete( "saberPainPose" );

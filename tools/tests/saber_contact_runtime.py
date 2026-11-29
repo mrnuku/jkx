@@ -281,6 +281,17 @@ def check_catch_attack(root, profile, q4, native_run):
         "wait 2", "trigger gesture_setup", "wait 2", "echo GUIDE_GESTURE", "openq4_testInput 32 impulse 55",
         "wait 14", "testMission player1", "openq4_testInput 1500 zoom", "wait 2", "testMission player1",
         "wait 100", "testMission player1", "wait 160", "echo END_GUIDE_GESTURE",
+        'spawn target_setkeyval name empty_reserve target player1 keyval "force_energy;0"',
+        "wait 2", "trigger empty_reserve", "wait 2", "echo REJECTED_CUT_PULL",
+        "openq4_testInput 80 attack", "wait 20", "testMission player1", "openq4_testInput 32 impulse 55",
+        "wait 2", "testMission player1", "wait 120", "echo END_REJECTED_PULL",
+        "trigger gesture_setup", "wait 2", "echo ACCEPTED_CUT_PULL",
+        "openq4_testInput 80 attack", "wait 20", "testMission player1", "openq4_testInput 32 impulse 55",
+        "wait 2", "testMission player1", "wait 120", "openq4_testInput 80 attack", "wait 60", "echo END_ACCEPTED_PULL",
+        'spawn target_setkeyval name push_setup target player1 keyval "force_energy;100" keyval2 "force_push_level;3"',
+        "wait 2", "trigger push_setup", "wait 60", "echo ACCEPTED_CUT_PUSH",
+        "openq4_testInput 80 attack", "wait 20", "testMission player1", "openq4_testInput 32 impulse 54",
+        "wait 2", "testMission player1", "wait 120", "openq4_testInput 80 attack", "wait 60", "echo END_ACCEPTED_PUSH",
     ]) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
@@ -315,6 +326,20 @@ def check_catch_attack(root, profile, q4, native_run):
     remaining = int(poses[0][2]) - int(guided[1])
     assert 284 <= remaining < 300, remaining
     print(f"Force pull retained its torso across launch. Guiding took over with {remaining} ms left.")
+    for power, accepted in (("PULL", False), ("PULL", True), ("PUSH", True)):
+        label = "ACCEPTED" if accepted else "REJECTED"
+        case = trace.split(f"{label}_CUT_{power} ", 1)[1].split(f"END_{label}_{power}", 1)[0]
+        before, after = re.findall(r"^testMissionAnim: name=player1 .*?time=(\d+) start=(\d+) end=(\d+) .*?torsoClip=(\w+)", case, re.M)
+        assert before[3].startswith("BOTH_A") and int(after[0]) < int(before[2]), (before, after)
+        if accepted:
+            assert after[3] == f"BOTH_FORCE{power}", (before, after)
+            interrupts = re.findall(r"^SABER_INTERRUPT actor=player1 t=(\d+) move=\d+ expectedEnd=(\d+) cause=force_throw", case, re.M)
+            assert len(interrupts) == 1 and int(before[0]) <= int(interrupts[0][0]) < int(interrupts[0][1]), interrupts
+            next_move = re.search(r"^SABER_BIND actor=player1 .*?clip=(\w+)", case[case.index(f"torsoClip=BOTH_FORCE{power}"):], re.M)
+            assert next_move and next_move[1].startswith("BOTH_S"), next_move
+        else:
+            assert after[1:] == before[1:] and "cause=force_throw" not in case, (before, after)
+        print(label, before[3], "->", after[3])
 
 
 def check_brush_throw(root, profile, q4, native_run):

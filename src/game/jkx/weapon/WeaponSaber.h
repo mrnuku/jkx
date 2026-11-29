@@ -36,6 +36,7 @@ public:
 	void ReleaseLooseHilt( );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	void StopSwing( );
+	void InterruptMoveForForceThrow( );
 	bool ToggleSaber( ) override;
 	static void SaveEquipped( const idPlayer &player, idSaveGame *savefile );
 	static void RestoreEquipped( idPlayer &player, idRestoreGame *savefile );
