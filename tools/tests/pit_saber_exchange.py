@@ -2054,6 +2054,10 @@ def report_attack_playback(trace):
     wall_attack_poses = {}
     accepted_pain = {(actor, int(tick), clip): int(until) for tick, actor, clip, until in re.findall(
         r"^JEDI_PAIN_POSE t=(\d+) actor=(\w+) selected=(BOTH_PAIN[23]) until=(\d+)$", trace, re.M)}
+    for (actor, tick, clip), until in accepted_pain.items():
+        # Both Reborn pain clips in the retail humanoid table have 19 frames at 20 fps.
+        if actor == "reborn" and until - tick != 950:
+            raise RuntimeError(f"{actor} {clip} pain decision delay was {until - tick} ms, expected 950")
     legs_only_pain = {}
     landings = {(actor, stamp, clip) for stamp, actor, clip in re.findall(
         r"^DUEL_LANDING_FALL t=(\d+) actor=(\w+) jumper=\w+ clip=(BOTH_KNOCKDOWN[134])$", trace, re.M)}

@@ -10,6 +10,8 @@ does not restore the withdrawn release. See
 
 ## JKX saber combat
 
+- Wounded Jedi wait the full Outcast pain interval before choosing another attack.
+
 - Outcast maps use their authored gravity or the retail default of 800. The strong saber leap on Pit now carries the player higher.
 - Changing saber style during a swing lets the current cut finish and uses the selected style for the next eligible attack.
 - Loading a newly saved game restores the saber style you selected, including when you saved with a blaster equipped.
