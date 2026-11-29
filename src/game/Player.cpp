@@ -12919,6 +12919,7 @@ static struct {
 	idStr		aimJoint;
 	bool		aimEye;
 	bool		aimShot;
+	bool		reportAim;
 	float		yawRate;		// degrees a second added to the usercmd's angles
 	float		pitchRate;
 	float		yawOffset;		// what has been added so far
@@ -12944,7 +12945,7 @@ Cmd_OpenQ4TestInput_f
 
 openq4_testInput <msec> [attack] [block] [use] [zoom] [run] [scores] [crouch] [jump]
 	[forward|back|right|left <0-127>] [aim|aimEye|aimShot <entity>] [joint <joint>] [yaw|pitch <degrees a second>]
-	[impulse <n>]
+	[impulse <n>] [reportAim]
 
 yaw and pitch turn the usercmd's angles, as a mouse would, so vehicle turrets
 follow them. impulse sends impulse n once (weapon n, in a vehicle too).
@@ -12956,7 +12957,7 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 	if ( gameLocal.GetLocalPlayer() == NULL || !gameLocal.CheatsOk( false ) || args.Argc() < 2 ) {
 		gameLocal.Printf( "usage: openq4_testInput <msec> [attack] [block] [use] [zoom] [run] [scores] [crouch] [jump] "
 						  "[forward|back|right|left <0-127>] [aim|aimEye|aimShot <entity>] [joint <joint>] [yaw|pitch "
-						  "<deg/s>] [impulse <n>]\n" );
+						  "<deg/s>] [impulse <n>] [reportAim]\n" );
 		return;
 	}
 
@@ -12970,6 +12971,7 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 	openq4TestInput.aimEntity.Clear();
 	openq4TestInput.aimJoint.Clear();
 	openq4TestInput.aimEye = false;
+	openq4TestInput.reportAim	   = false;
 	openq4TestInput.aimShot		   = false;
 	openq4TestInput.yawRate = 0.0f;
 	openq4TestInput.pitchRate = 0.0f;
@@ -13020,6 +13022,8 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 			openq4TestInput.aimShot	  = !idStr::Icmp( arg, "aimShot" );
 			openq4TestInput.aimEye = !idStr::Icmp( arg, "aimEye" );
 			i++;
+		} else if ( !idStr::Icmp( arg, "reportAim" ) ) {
+			openq4TestInput.reportAim = true;
 		} else if ( !idStr::Icmp( arg, "joint" ) ) {
 			openq4TestInput.aimJoint = value;
 			i++;
@@ -13130,6 +13134,11 @@ void idPlayer::ApplyTestInput( void ) {
 				}
 			}
 			idVec3 dir = point - origin;
+			if ( openq4TestInput.reportAim ) {
+				gameLocal.Printf( "TEST_AIM t=%d target=%s origin=%s point=%s targetOrigin=%s\n", gameLocal.time,
+								  target->GetName( ), origin.ToString( 4 ), point.ToString( 4 ),
+								  target->GetPhysics( )->GetOrigin( ).ToString( 4 ) );
+			}
 			if ( dir.Normalize() > 0.0f ) {
 				if ( seat ) {
 					// Turrets consume usercmd angle deltas, not the driver's view.
