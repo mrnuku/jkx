@@ -1058,6 +1058,14 @@ def main() -> None:
                      "openq4_testInput 1300 attack aim ally_target joint rhumerus", "wait 105", "echo END_SCALE"]
         commands.append("g_dismemberProbabilities 1")
         commands.append("g_dismemberment 3")
+        for mode in range(4):
+            commands += ["loadGame saber_cut_stance", f"g_saberRealisticCombat {mode}", f"echo DAMAGE_MODE_{mode}",
+                         "wait 8", "openq4_testInput 1300 attack aim ally_target joint rhumerus", "wait 105", "echo END_MODE"]
+        for mode in (0, 1):
+            commands += ["loadGame saber_cut_stance", "saberStyle 3", f"g_saberRealisticCombat {mode}",
+                         f"echo STRONG_MODE_{mode}", "wait 8", "openq4_testInput 1600 attack aim ally_target joint rhumerus",
+                         "wait 125", "echo END_STRONG"]
+        commands.append("g_saberRealisticCombat 0")
         commands.append("echo SABER_SMOKE_DONE")
     if args.allied_contact:
         label = "pit-player-allied-contact"
@@ -1517,6 +1525,25 @@ void prepareTravel() {
             protected += trial.count("SABER_KEY_PROTECT actor=ally_target part=_l_arm")
         assert protected, "No eligible left-arm cut reached the key-carrier protection rule"
         print(f"Key carriers retained the left arm on {protected} eligible cut attempts")
+        modes = dict(re.findall(r"^DAMAGE_MODE_([0-3])[^\n]*\n(.*?)^END_MODE\b", text, re.M | re.S))
+        for mode in range(4):
+            passes = [(int(move), float(base)) for move, base in re.findall(
+                r"^SABER_PLAYER_SWEEP .*?move=(\d+) power=\d+ baseDamage=([\d.]+)", modes[str(mode)], re.M)]
+            assert passes and any(move == 1 for move, base in passes), (mode, passes)
+            assert all(base == (25 if mode == 3 else 0) for move, base in passes if move == 1), (mode, passes)
+            if mode >= 2:
+                assert any(base == 25 for move, base in passes if move != 1), (mode, passes)
+                assert all(base in (0, 0.1, 25) for move, base in passes), (mode, passes)
+            assert "SABER_BODY_DAMAGE" in modes[str(mode)], mode
+            print(f"Realistic combat {mode}, observed base damage:", sorted({base for _, base in passes}))
+        first_strike = r"^SABER_BODY_DAMAGE t=(\d+) victim=ally_target incoming=(\d+) location=(\d+)"
+        normal = re.search(first_strike, modes["0"], re.M)
+        realistic = re.search(first_strike, modes["1"], re.M)
+        assert normal and realistic and (normal[1], normal[3]) == (realistic[1], realistic[3])
+        assert int(normal[2]) < int(realistic[2]) <= 100, (normal[0], realistic[0])
+        strong = dict(re.findall(r"^STRONG_MODE_([01])[^\n]*\n(.*?)^END_STRONG\b", text, re.M | re.S))
+        for mode, damage in (("0", "7.50"), ("1", "10.00")):
+            assert re.search(r"^SABER_PLAYER_SWEEP .* power=3 baseDamage=" + re.escape(damage) + r" ", strong[mode], re.M)
         controls = dict(re.findall(r"^CUT_VISIBLE_([01])[^\n]*\n(.*?)^END_VISIBLE\b", text, re.M | re.S))
         first_hit = r"^SABER_BODY_DAMAGE t=\d+ victim=ally_target (incoming=\d+ location=\d+ quarters=\d+ health=1->-?\d+)$"
         hits = [re.search(first_hit, controls[str(mode)], re.M) for mode in (0, 1)]
