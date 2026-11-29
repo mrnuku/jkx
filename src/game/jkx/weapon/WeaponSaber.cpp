@@ -1007,8 +1007,8 @@ void jkxWeaponSaber::UpdateThrow( ) {
 
 	trace_t trace;
 	gameLocal.TraceBounds( owner, trace, position, position + direction * Min( distance, step ),
-						   idBounds( vec3_origin ).Expand( 3.0f ), returning ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX,
-						   owner );
+						   idBounds( vec3_origin ).Expand( 3.0f ),
+						   saberMoves.FlyingHiltMask( CurrentBladeLength( ) > 0.0f ), owner );
 	position = trace.endpos;
 	if ( !spawnArgs.GetBool( "throw_unlit" ) ) {
 		jk2::ThrownSaberAlert( *owner, position, CurrentBladeLength( ) );

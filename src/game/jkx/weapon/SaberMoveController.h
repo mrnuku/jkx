@@ -14,8 +14,12 @@ public:
 		PHASE_SPECIAL
 	};
 
-	// Game-only contents bit used by native clip traces for Outcast direct bolts.
+	// Game-only contents bit for Outcast saber guards.
 	static constexpr int HELD_GUARD_CONTENTS = BIT( 28 );
+
+	static int FlyingHiltMask( bool lit ) {
+		return lit ? MASK_SOLID | HELD_GUARD_CONTENTS : MASK_SOLID;
+	}
 	idVec3 ReflectedBoltDirection( idActor &wielder, idEntity *enemy, idEntity *shooter, const idVec3 &origin,
 								   const idVec3 &incoming, const idVec3 &forward, int rank, bool trace ) const;
 	phase_t Phase( ) const;
