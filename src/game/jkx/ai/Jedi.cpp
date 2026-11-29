@@ -12,6 +12,7 @@
 #include "../weapon/JK2CombatPolicy.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
+#include "GalakMech.h"
 #include "PortableSentry.h"
 #include "../../ai/AI_Manager.h"
 #include "../OutcastRandom.h"
@@ -4106,12 +4107,18 @@ void jkxJedi::ClearThrownSaber( ) {
 static const idBounds thrownHiltBounds( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
 
 static bool SlapsThrownSaber( const idEntity &actor ) {
+	if ( actor.IsType( jkxGalakMech::Type ) ) {
+		return static_cast<const jkxGalakMech &>( actor ).ShieldActive( );
+	}
 	const char *kind = actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) );
 	return actor.IsType( jkxJedi::Type ) && actor.health > 0 &&
 		   ( !idStr::Icmp( kind, "luke" ) || !idStr::Icmp( kind, "tavion" ) || !idStr::Icmp( kind, "desann" ) );
 }
 
 bool jkxJedi::KnocksAwayFlyingBlade( const idEntity *actor ) {
+	if ( actor != NULL && actor->IsType( jkxGalakMech::Type ) ) {
+		return static_cast<const jkxGalakMech *>( actor )->ShieldActive( );
+	}
 	if ( actor == NULL || !actor->IsType( jkxJedi::Type ) || actor->health <= 0 ) {
 		return false;
 	}
@@ -4132,7 +4139,9 @@ bool jkxJedi::DeflectThrownHilt( idEntity *hit, const idVec3 &position ) {
 	}
 	jkx::BladeClashEffect( position );
 	hit->StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
-	static_cast<jkxJedi *>( hit )->PlayDeflectSound( );
+	if ( hit->IsType( jkxJedi::Type ) ) {
+		static_cast<jkxJedi *>( hit )->PlayDeflectSound( );
+	}
 	return true;
 }
 
