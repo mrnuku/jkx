@@ -216,6 +216,7 @@ void jkxJedi::Spawn( ) {
 	move.fl.allowDirectional = true;
 	idDict args;
 	args.Set( "classname", "duelist_hilt" );
+	args.SetFloat( "s_diversity", 0.0f );
 	args.Set( "spawnclass", "idAnimatedEntity" );
 	args.Set( "model", "saber_hilt_model" );
 	idEntity *entity = NULL;
@@ -4141,6 +4142,7 @@ bool jkxJedi::TransferHeldHilt( idAnimatedEntity &hand ) {
 	if ( hand.GetAnimator( )->GetJointHandle( joint ) == INVALID_JOINT ) {
 		return false;
 	}
+	jkx::UpdateHeldSaberHum( *this, weapon, false );
 	weapon->BindToJoint( &hand, joint, true );
 	weapon->GetPhysics( )->SetOrigin( spawnArgs.GetVector( "saber_hand_origin" ) );
 	idMat3 axis;
@@ -4155,6 +4157,7 @@ bool jkxJedi::SaberInFlight( ) const {
 }
 
 void jkxJedi::ClearThrownSaber( ) {
+	jkx::UpdateHeldSaberHum( *this, hilt.GetEntity( ), false );
 	saberThrowStart = -1;
 	spawnArgs.Delete( "saberBounceCount" );
 	spawnArgs.Delete( "saberFlightBase" );
@@ -5017,6 +5020,8 @@ float jkxJedi::UpdateBladeTravel( ) {
 }
 
 void jkxJedi::UpdateBlade( ) {
+	jkx::UpdateHeldSaberHum( *this, hilt.GetEntity( ),
+							 health > 0 && !SaberInFlight( ) && spawnArgs.GetBool( "saber_active" ) );
 	if ( SaberInFlight( ) ) {
 		UpdateThrownSaber( );
 		return;
