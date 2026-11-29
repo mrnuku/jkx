@@ -95,7 +95,7 @@ inline int LockStep( saberLockPose_t pose, int strength ) {
 // are offsets in each participant's own animation, which can differ in length.
 inline bool AdvanceLockFrame( saberLockPose_t pose, int strength, int frames, int peerFrames, int &frame,
 							  int &peerFrame ) {
-	if ( strength <= 0 ) {
+	if ( strength < 0 ) {
 		return false;
 	}
 	frame += LockStep( pose, strength );
