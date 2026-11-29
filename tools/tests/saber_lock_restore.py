@@ -9,6 +9,23 @@ from contextlib import contextmanager, nullcontext
 
 
 @contextmanager
+def unranked_reborn(runtime, profile):
+    original = (runtime / "jkx/def/reborn.def").read_text(encoding="ascii")
+    actor = re.search(r"(?ms)^entityDef reborn\s*\{.*?^\}", original)
+    assert actor, "Staged Reborn declaration missing"
+    definition, count = re.subn(r'(?m)^"saber_offense"\s+"\d+"\s*$', "", actor[0])
+    assert count == 1
+    fixture = profile / "jkx/def/test_unranked_reborn.def"
+    fixture.parent.mkdir(parents=True, exist_ok=True)
+    with fixture.open("x", encoding="ascii") as stream:
+        stream.write(definition.replace("entityDef reborn", "entityDef test_unranked_reborn", 1))
+    try:
+        yield
+    finally:
+        fixture.unlink()
+
+
+@contextmanager
 def schedule_contact(cfg, log):
     """Use the uninterrupted fight to select two contacts during the same swing."""
     schedule = cfg.with_name("saber_contact_schedule.cfg")
@@ -124,8 +141,11 @@ def main():
     parser.add_argument("--next-enemy", action="store_true", help="give Luke a second opponent immediately after the hand finisher")
     parser.add_argument("--lock-push", action="store_true", help="use two civilian-rank duelists on easy to exercise the late rank-three Push decision")
     parser.add_argument("--class-strength", action="store_true", help="check a Reborn-class variant using Luke's definition")
+    parser.add_argument("--unranked", action="store_true", help="omit the Reborn's saber offense key")
     parser.add_argument("--boss-threshold", action="store_true", help="replay a boss-class lock at 50 and 51 health")
     args = parser.parse_args()
+    if args.unranked and args.lock_only != "reborn":
+        parser.error("--unranked requires --lock-only reborn")
     if args.boss_threshold and (args.lock_only != "reborn" or args.expect_finisher or args.lock_push):
         parser.error("--boss-threshold requires --lock-only reborn without a forced finisher")
     if args.grounded_follow and not args.clockwise_disarm:
@@ -193,6 +213,9 @@ def main():
         end = commands.index("echo RESUME_PAIR") + 2
         commands = tuple(line if line == "remove tavion" else line.replace("tavion", args.lock_only)
                          for line in commands[:end]) + ("wait 1000", "echo PAIR_DONE")
+        if args.unranked:
+            commands = tuple(line.replace("spawn reborn ", "spawn test_unranked_reborn ", 1)
+                             if line.startswith("spawn reborn ") else line for line in commands)
         if args.clockwise_disarm:
             commands = tuple(line + " BOTH_A1_TL_BR" if line == "testHitMaterials luke saberLock reborn" else line
                              for line in commands)
@@ -355,7 +378,8 @@ void watchFinisher() {
 }
 """)
     try:
-        with nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry or args.team_entry or args.pose_break or args.partner_removal else schedule_contact(cfg, log):
+        with (unranked_reborn(runtime, profile) if args.unranked else nullcontext(),
+              nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry or args.team_entry or args.pose_break or args.partner_removal else schedule_contact(cfg, log)):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
@@ -494,6 +518,12 @@ void watchFinisher() {
         inputs = re.compile(r"^SABER_LOCK_INPUT .+$", re.M)
         original_inputs = inputs.findall(end.split(continued, 1)[0])
         assert original_inputs and original_inputs == inputs.findall(end.split(after, 1)[0])
+        if args.unranked:
+            strength = re.compile(r"^SABER_LOCK_STRENGTH t=(\d+) actor=reborn class=\S+ base=(\d+) strength=(\d+)$", re.M)
+            rolls = strength.findall(continued)
+            assert rolls and rolls == strength.findall(after), rolls
+            assert all(base == "0" and value in ("0", "1") for _, base, value in rolls), rolls
+            print(f"Unranked Reborn: {len(rolls)} lock presses at base zero matched after reload.")
         voices = re.compile(r"^SABER_LOCK_(?:EXERT|REACTION) .+$", re.M)
         original_voices = voices.findall(end.split(continued, 1)[0])
         assert original_voices == voices.findall(end.split(after, 1)[0]), original_voices
