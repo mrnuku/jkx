@@ -454,6 +454,8 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
         "s_musicVolume": "0", "ui_autoJoin": "0", "logFile": "2",
         "logFileName": f"logs/{engine_log.name}",
     }
+    if visible and "JKX_TEST_SCREEN" in os.environ:
+        variables["r_screen"] = str(int(os.environ["JKX_TEST_SCREEN"]))
     arguments = [str(client)]
     for key, value in variables.items():
         arguments.extend(("+set", key, value))
