@@ -1034,6 +1034,36 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 	return finalTip;
 }
 
+// WP_SaberDamageTrace checks the previous hilt against living enemy hulls.
+static idActor *FindHiltShove( idActor &owner, const idVec3 &oldBase, idVec3 &velocityChange ) {
+	const idVec3 origin = OutcastActorOrigin( owner );
+	const float	 reach	= ( oldBase - origin ).Length( );
+	if ( reach <= 0.0f || owner.health <= 0 || jkxSaberMoveController::IsPaired( &owner ) ) {
+		return NULL;
+	}
+	trace_t trace;
+	gameLocal.TracePoint( &owner, trace, origin, oldBase, MASK_SHOT_BOUNDINGBOX, &owner );
+	idEntity *entity = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	if ( entity == NULL || !entity->IsType( idActor::Type ) ) {
+		return NULL;
+	}
+	idActor &target = *static_cast<idActor *>( entity );
+	if ( target.health <= 0 || target.team == owner.team || jkxSaberMoveController::IsPaired( &target ) ||
+		 target.spawnArgs.GetString( "message" )[ 0 ] || target.spawnArgs.GetString( "def_security_key" )[ 0 ] ||
+		 jk2::InKnockdown( *target.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+		return NULL;
+	}
+	if ( target.IsType( idPlayer::Type ) &&
+		 idStr::Icmp( owner.spawnArgs.GetString( "npc_class", owner.GetEntityDefName( ) ), "desann" ) != 0 ) {
+		return NULL;
+	}
+	idVec3		direction = trace.endpos - origin;
+	const float distance  = direction.Normalize( );
+	direction.z			  = 0.0f;
+	velocityChange		  = direction * ( 200.0f * ( reach - distance ) / reach );
+	return &target;
+}
+
 void CollectPass( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight = false ) {
 	pass.candidates.Clear( );
 	pass.thrown			= inFlight;
@@ -1816,6 +1846,11 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 	const idVec3 a	  = first.GetPhysics( )->GetAbsBounds( ).GetCenter( );
 	const idVec3 b	  = second.GetPhysics( )->GetAbsBounds( ).GetCenter( );
 	const idVec3 axis = ( b - a ).ToNormal( );
+	idVec3		 shove;
+	idActor		*receiver = FindHiltShove( actor, a, shove );
+	if ( receiver ) {
+		gameLocal.Printf( "SABER_SHOVE_PROBE target=%s velocity=%s\n", receiver->GetName( ), shove.ToString( 3 ) );
+	}
 	for ( int mode = 0; mode < 6; ++mode ) {
 		const idVec3 offset =
 			mode == 2
@@ -2543,6 +2578,22 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		CollectPass( heldBlades[ i ], passes[ i ] );
 		const heldBlade_t	&blade = heldBlades[ i ];
 		const contactPass_t &pass  = passes[ i ];
+		if ( blade.due && ( blade.tip - blade.base ).LengthSqr( ) > 1.0f ) {
+			idVec3	 change;
+			idActor *receiver = FindHiltShove( *blade.actor.GetEntity( ), blade.previousBase, change );
+			if ( receiver ) {
+				receiver->GetPhysics( )->SetLinearVelocity( receiver->GetPhysics( )->GetLinearVelocity( ) + change );
+				if ( receiver->IsType( idPlayer::Type ) ) {
+					static_cast<idPhysics_Player *>( static_cast<idPlayer *>( receiver )->GetPlayerPhysics( ) )
+						->SetKnockBack( 200, true );
+				}
+				if ( d_saberBattleLog.GetBool( ) ) {
+					gameLocal.Printf( "SABER_HILT_SHOVE t=%d owner=%s target=%s velocityDelta=%s\n", gameLocal.time,
+									  blade.actor.GetEntity( )->GetName( ), receiver->GetName( ),
+									  change.ToString( 3 ) );
+				}
+			}
+		}
 		if ( d_saberBattleLog.GetBool( ) && pass.guard.defender >= 0 ) {
 			for ( int j = 0; j < pass.candidates.Num( ); ++j ) {
 				const guardCandidate_t &guard = pass.candidates[ j ];
