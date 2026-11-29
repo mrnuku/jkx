@@ -162,7 +162,7 @@ void faceAwayFromTarget() {
     $player1.setViewAngles('0 -90 0');
 }
 void staggerThrowContact() {
-    $throw_target.setOrigin($throw_target.getOrigin() + '0 8 0');
+    $throw_target.setOrigin($throw_target.getOrigin() + '0 1 0' * sys.strToFloat(sys.getcvar("impactOffset")));
     sys.setSpawnArg("mins", "-16 -16 0");
     sys.setSpawnArg("maxs", "16 16 64");
     sys.setSpawnArg("solid", "1");
@@ -873,21 +873,23 @@ def main() -> None:
                     "saveGame pit_return_audio", *returning, "loadGame pit_flight_audio", "echo AUDIO_RESTORED",
                     *outbound, *returning, "loadGame pit_return_audio", "echo RETURN_RESTORED", *returning,
                     "echo SABER_SMOKE_DONE"]
+    throw_cases = (("tracked", 0), ("cleared", 0), ("impact", 0), ("between", 0), ("mode1", 1), ("mode2", 2), ("mode3", 3))
     if args.throw_tracking:
         label = "pit-player-throw-tracking"
         commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
                     "testWeaponScope weapon_saber", "pm_thirdPerson 1", "d_saberBattleLog 1",
                     "testMission call throwRank3", "wait 90", "testMission call faceAwayFromTarget", "wait 4",
                     "saveGame tracked_throw_start"]
-        for case in ("tracked", "cleared", "impact"):
-            commands += ["loadGame tracked_throw_start", f"echo THROW_{case}"]
+        for case, mode in throw_cases:
+            commands += ["loadGame tracked_throw_start", f"g_saberRealisticCombat {mode}", f"echo THROW_{case}"]
             if case == "cleared":
                 commands += ["testMission call forgetThrowTarget"]
-            if case == "impact":
-                commands += ["testMission call staggerThrowContact"]
+            if case in ("impact", "between"):
+                commands += [f"set impactOffset {4 if case == 'impact' else 8}", "testMission call staggerThrowContact"]
             commands += ["testMission call holdLookSelection", "wait 3", "testMission call reportRearTrace",
                          "testMission throw_target", "openq4_testInput 950 zoom", "wait 58", "testMission throw_target",
                          "wait 100", "echo END_TRACKED_THROW"]
+        commands.append("g_saberRealisticCombat 0")
         commands.append("echo SABER_SMOKE_DONE")
     if args.throw_ranks:
         label = "pit-player-throw-ranks"
@@ -1324,7 +1326,7 @@ void prepareTravel() {
         print("Pending strong style preserved the fast cut and return, then applied to the next attack")
         return
     if args.throw_tracking:
-        for case in ("tracked", "cleared", "impact"):
+        for case, mode in throw_cases:
             trial = text.split(f"THROW_{case} ", 1)[1].split("END_TRACKED_THROW", 1)[0]
             key = int(re.search(r"^REAR_LOOK (\d+)", trial, re.M)[1])
             assert (key > 0) == (case != "cleared"), (case, key)
@@ -1333,14 +1335,15 @@ void prepareTravel() {
             target = (float(actor[1]), float(actor[2]))
             outbound, inbound = trial.split("JKX_PLAYER_SABER_RETURN", 1)
             return_damage = re.findall(r"^SABER_PLAYER_FLIGHT .*?baseDamage=([\d.]+)", inbound, re.M)
-            assert return_damage and all(float(value) == 0.1 for value in return_damage), (case, return_damage)
+            expected_return = 25.0 if mode == 3 else 0.1
+            assert return_damage and all(float(value) == expected_return for value in return_damage), (case, return_damage)
             samples = {}
             for tick, depth, rate in re.findall(r"^SABER_FLIGHT_DEPTH t=(\d+) owner=player1 victim=throw_target depth=([\d.]+) rate=([\d.]+)", inbound, re.M):
-                assert float(rate) == 10.0, (case, tick, rate)
-                samples[tick] = samples.get(tick, 0) + math.ceil(float(depth) * 10)
+                assert float(rate) == max(10.0, expected_return), (case, tick, rate)
+                samples[tick] = samples.get(tick, 0) + math.ceil(float(depth) * float(rate))
             hits = re.findall(r"^JKX_DUELIST_HIT player1 throw_target \d+ t=(\d+) damage=(\d+) .*?total=([\d.]+)", inbound, re.M)
             assert set(samples) == {tick for tick, _, _ in hits}, (case, samples, hits)
-            assert bool(hits) == (case != "cleared"), (case, hits)
+            assert bool(hits) == (case not in ("cleared", "between")), (case, hits)
             for tick, damage, total in hits:
                 assert float(total) == samples[tick] and int(damage) == max(25, min(100, samples[tick])), (case, tick, damage, total, samples)
                 print(f"{case}: return contact accumulated {samples[tick]} and applied {damage} at {tick} ms")
@@ -1348,20 +1351,24 @@ void prepareTravel() {
             distances = [math.dist((float(x), float(y)), target) for x, y in positions]
             assert len(distances) > 3, (case, positions)
             outbound_hits = re.findall(r"^JKX_DUELIST_HIT player1 throw_target \d+ t=(\d+) damage=([1-9]\d*) ", outbound, re.M)
-            if case == "tracked":
+            if case == "tracked" or mode:
                 assert min(distances) < 8 and len(outbound_hits) >= 2, (distances, outbound_hits)
+                outbound_base = 25.0 if mode >= 2 else 10.0
+                flight_rates = re.findall(r"^SABER_PLAYER_FLIGHT .*?baseDamage=([\d.]+)", outbound, re.M)
+                assert flight_rates and all(float(value) == outbound_base for value in flight_rates), (case, flight_rates)
                 for tick, _ in outbound_hits:
-                    assert re.search(rf"^SABER_PLAYER_FLIGHT t={tick} baseDamage=10\.00 victims=1 blocked=0 ", outbound, re.M)
+                    assert re.search(rf"^SABER_PLAYER_FLIGHT t={tick} baseDamage={re.escape(format(outbound_base, '.2f'))} victims=1 blocked=0 ", outbound, re.M)
             else:
                 assert not outbound_hits, (case, outbound_hits)
             if case != "cleared":
                 assert distances[-1] < 32 and distances[0] - distances[-1] > 100, distances
             else:
                 assert min(distances) == distances[0] and distances[-1] - distances[0] > 100, distances
-            if case == "impact":
+            if case in ("impact", "between"):
                 impact_time = int(re.search(r"^SABER_FLIGHT_AXIS t=(\d+)", inbound, re.M)[1])
-                assert re.search(rf"^SABER_PLAYER_FLIGHT t={impact_time} ", inbound, re.M), impact_time
-                print(f"Return damage sampled on the impact tick at {impact_time} ms")
+                sampled = bool(re.search(rf"^SABER_PLAYER_FLIGHT t={impact_time} ", inbound, re.M))
+                assert sampled == (case == "impact"), (case, impact_time)
+                print(f"Wall impact at {impact_time} ms, damage pass due: {sampled}")
             print(f"{case}: horizontal hilt-to-target distance {distances[0]:.1f} to {distances[-1]:.1f}")
         return
     if args.flight_bolt:
