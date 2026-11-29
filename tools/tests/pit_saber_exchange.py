@@ -2286,6 +2286,8 @@ def main():
     parser.add_argument("--require-wounded-lock", action="store_true", help="require a paired lock to resolve while the player is alive at 25 HP or less")
     parser.add_argument("--wounded-disarm", action="store_true", help="replay the medium-style clockwise Tavion victory and follow the loose hilt")
     parser.add_argument("--replay-wound", action="store_true", help="compare player input timings from the isolated naturally wounded Pit checkpoint")
+    parser.add_argument("--check-player-pain", action="store_true",
+                        help="require a saber wound to play through its final torso frame and release during the player exchange")
     parser.add_argument("--wound-rest", type=int, default=0, metavar="TICKS",
                         help="wait this many simulation ticks before the first attack in each wounded input trial")
     parser.add_argument("--wounded-checkpoint", action="store_true", help="save the first live player at 25 HP or less during the Pit fight and replay from that wound")
@@ -2548,6 +2550,8 @@ def main():
         args.spectator = True
     if args.openjo_trace_module and not (args.spectator or args.from_spawn):
         parser.error("--openjo-trace-module requires a spectator or authored-start fight")
+    if args.check_player_pain and not args.engage_tavion:
+        parser.error("--check-player-pain requires --engage-tavion")
     if args.check_torso_power and not ((args.battle and args.native_only) or (args.engage_tavion and args.tap_attacks)):
         parser.error("--check-torso-power requires a native battle or --engage-tavion and --tap-attacks")
     root = Path(__file__).resolve().parents[2]
@@ -3705,6 +3709,22 @@ void presentAlternateTarget() {
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
         if args.wounded_checkpoint:
             trace = check_wounded_replay(trace)
+        if args.check_player_pain:
+            wounds = re.findall(r"^SABER_WOUND t=(\d+) actor=player1 damage=(\d+) clip=(BOTH_PAIN[23]) both=(\d) end=(\d+)$", trace, re.M)
+            poses = re.findall(r"^SABER_POSE t=(\d+) actor=player1 move=(\d+) torso=(\S+) frame=(\d+) start=(-?\d+) end=-?\d+ legs=(\S+) frame=(\d+)", trace, re.M)
+            completed = []
+            for start, damage, clip, both, end in wounds:
+                frames = [p for p in poses if int(start) < int(p[0]) < int(end)]
+                if not frames or any(p[1] != "1" or p[2] != clip or p[4] != start for p in frames):
+                    continue
+                if both == "1" and any(p[5] != clip or p[3] != p[6] for p in frames):
+                    continue
+                if int(frames[-1][3]) > int(frames[0][3]) and int(end) - int(frames[-1][0]) <= 16 and any(
+                        int(end) <= int(p[0]) <= int(end) + 64 and p[2] != clip for p in poses):
+                    completed.append((clip, int(damage), int(end) - int(start)))
+            if not completed:
+                raise RuntimeError("No complete player saber pain pose with timed release")
+            print("Verified player saber wound clips, damage and duration:", completed)
         offense = re.search(r"^DUEL_PLAYER_OFFENSE (\d+)", trace, re.M)
         assert offense, "Missing player saber offense rank"
         locks = re.findall(r"^SABER_LOCK_ALIGN .+$", trace, re.M)

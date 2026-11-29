@@ -13887,7 +13887,15 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 			blink_time = 0;
 
 			// let the anim script know we took damage
- 			pfl.pain = Pain( inflictor, attacker, damage, dir, location );
+			const int priorDebounce = GetPainDebounceTime( );
+			pfl.pain				= Pain( inflictor, attacker, damage, dir, location );
+			if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+				 !idStr::Icmpn( damageDefName, "damage_saber_", 13 ) ) {
+				const int hold = static_cast<jkxWeaponSaber *>( weapon )->ReactToSaberWound( damage, priorDebounce );
+				if ( hold > 0 ) {
+					physicsObj.SetKnockBack( hold );
+				}
+			}
 			if ( !g_testDeath.GetBool() ) {
 				lastDmgTime = gameLocal.time;
 			}

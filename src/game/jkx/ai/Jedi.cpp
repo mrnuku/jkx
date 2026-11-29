@@ -2237,7 +2237,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool		   grounded	 = wallTime <= 300 && GetPhysics( )->HasGroundContacts( );
 	const idAnimBlend &torso	 = *animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const char		  *torsoClip = torso.AnimFullName( );
-	const bool		   special	 = IsSpinFlipOrRoll( torsoClip ) || SpecialOnlySaberPose( torsoClip );
+	const bool		   special		= jkx::SpinFlipOrRollPose( torsoClip ) || SpecialOnlySaberPose( torsoClip );
 	const bool		   attacking = moveName >= jkx::LS_A_TL2BR && moveName <= jkx::LS_A_FLIP_SLASH;
 	const bool		   starting	 = moveName >= jkx::LS_S_TL2BR && moveName <= jkx::LS_S_T2B;
 	const bool legsOccupied = InChaseRoll( *legPose, gameLocal.time ) || jk2::InKnockdown( *legPose, gameLocal.time );
@@ -3505,47 +3505,7 @@ bool jkxJedi::ResistLightning( ) {
 
 bool jkxJedi::ResistPoseUsesBothChannels( idActor &actor ) {
 	return actor.GetPhysics( )->HasGroundContacts( ) &&
-		   !IsSpinFlipOrRoll( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
-}
-
-bool jkxJedi::IsSpinFlipOrRoll( const char *name ) {
-	static const char *const clips[] = {
-		"BOTH_FLIP_F",
-		"BOTH_FLIP_B",
-		"BOTH_FLIP_L",
-		"BOTH_FLIP_R",
-		"BOTH_WALL_RUN_RIGHT_FLIP",
-		"BOTH_WALL_RUN_LEFT_FLIP",
-		"BOTH_WALL_FLIP_RIGHT",
-		"BOTH_WALL_FLIP_LEFT",
-		"BOTH_FLIP_BACK1",
-		"BOTH_FLIP_BACK2",
-		"BOTH_FLIP_BACK3",
-		"BOTH_WALL_FLIP_BACK1",
-		"BOTH_WALL_RUN_RIGHT",
-		"BOTH_WALL_RUN_LEFT",
-		"BOTH_WALL_RUN_RIGHT_STOP",
-		"BOTH_WALL_RUN_LEFT_STOP",
-		"BOTH_ARIAL_LEFT",
-		"BOTH_ARIAL_RIGHT",
-		"BOTH_ARIAL_F1",
-		"BOTH_CARTWHEEL_LEFT",
-		"BOTH_CARTWHEEL_RIGHT",
-		"BOTH_ROLL_F",
-		"BOTH_ROLL_B",
-		"BOTH_ROLL_L",
-		"BOTH_ROLL_R",
-		"BOTH_ROLL_FR",
-		"BOTH_ROLL_FL",
-		"BOTH_ROLL_BR",
-		"BOTH_ROLL_BL",
-	};
-	for ( const char *clip : clips ) {
-		if ( !idStr::Icmp( name, clip ) ) {
-			return true;
-		}
-	}
-	return jkx::SpinningSaberPose( name );
+		   !jkx::SpinFlipOrRollPose( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
 }
 
 bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
@@ -3832,7 +3792,7 @@ void jkxJedi::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull,
 		const idAnimBlend &legs	   = *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
 		const char		  *legPose = legs.AnimFullName( );
 		if ( player.health > 0 && player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) &&
-			 !IsSpinFlipOrRoll( legPose ) && !jk2::InKnockdown( legs, gameLocal.time ) ) {
+			 !jkx::SpinFlipOrRollPose( legPose ) && !jk2::InKnockdown( legs, gameLocal.time ) ) {
 			const bool	strong = ( !pull && strength > 150.0f ) || !idStr::Icmp( caster.GetEntityDefName( ), "desann" );
 			const char *clip;
 			if ( !strong && ( player.spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" ) > 1 ||

@@ -74,11 +74,7 @@ inline bool SpinningSaberPose( const char *name ) {
 }
 
 // WP_SaberDamageTrace and PM_InSpecialJump read the current torso even during flight.
-inline bool SaberSweepUsesArc( saberMoveName_t move, const char *torso, bool slowed ) {
-	if ( ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) || ( slowed && SaberInTransitionAny( move ) ) ||
-		 SpecialAttackClip( torso ) || SpinningSaberPose( torso ) ) {
-		return true;
-	}
+inline bool SpecialJumpPose( const char *torso ) {
 	static const char *const jumps[] = {
 		"BOTH_WALL_RUN_RIGHT",	 "BOTH_WALL_RUN_RIGHT_STOP", "BOTH_WALL_RUN_RIGHT_FLIP",
 		"BOTH_WALL_RUN_LEFT",	 "BOTH_WALL_RUN_LEFT_STOP",	 "BOTH_WALL_RUN_LEFT_FLIP",
@@ -94,6 +90,58 @@ inline bool SaberSweepUsesArc( saberMoveName_t move, const char *torso, bool slo
 		}
 	}
 	return false;
+}
+
+inline bool SaberSweepUsesArc( saberMoveName_t move, const char *torso, bool slowed ) {
+	if ( ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) || ( slowed && SaberInTransitionAny( move ) ) ||
+		 SpecialAttackClip( torso ) || SpinningSaberPose( torso ) ) {
+		return true;
+	}
+	return SpecialJumpPose( torso );
+}
+
+inline bool SpinFlipOrRollPose( const char *name ) {
+	static const char *const clips[] = {
+		"BOTH_FLIP_F",
+		"BOTH_FLIP_B",
+		"BOTH_FLIP_L",
+		"BOTH_FLIP_R",
+		"BOTH_WALL_RUN_RIGHT_FLIP",
+		"BOTH_WALL_RUN_LEFT_FLIP",
+		"BOTH_WALL_FLIP_RIGHT",
+		"BOTH_WALL_FLIP_LEFT",
+		"BOTH_FLIP_BACK1",
+		"BOTH_FLIP_BACK2",
+		"BOTH_FLIP_BACK3",
+		"BOTH_WALL_FLIP_BACK1",
+		"BOTH_WALL_RUN_RIGHT",
+		"BOTH_WALL_RUN_LEFT",
+		"BOTH_WALL_RUN_RIGHT_STOP",
+		"BOTH_WALL_RUN_LEFT_STOP",
+		"BOTH_ARIAL_LEFT",
+		"BOTH_ARIAL_RIGHT",
+		"BOTH_ARIAL_F1",
+		"BOTH_CARTWHEEL_LEFT",
+		"BOTH_CARTWHEEL_RIGHT",
+		"BOTH_BUTTERFLY_LEFT",
+		"BOTH_BUTTERFLY_RIGHT",
+		"BOTH_JUMPFLIPSLASHDOWN1",
+		"BOTH_JUMPFLIPSTABDOWN",
+		"BOTH_ROLL_F",
+		"BOTH_ROLL_B",
+		"BOTH_ROLL_L",
+		"BOTH_ROLL_R",
+		"BOTH_ROLL_FR",
+		"BOTH_ROLL_FL",
+		"BOTH_ROLL_BR",
+		"BOTH_ROLL_BL",
+	};
+	for ( const char *clip : clips ) {
+		if ( !idStr::Icmp( name, clip ) ) {
+			return true;
+		}
+	}
+	return jkx::SpinningSaberPose( name );
 }
 
 inline bool MasterSaberDefender( const idActor &actor ) {
