@@ -1132,6 +1132,37 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	return true;
 }
 
+// Outcast WP_SaberUpdate uses world-aligned boxes for both guard shapes.
+void jkxSaberMoveController::UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending ) {
+	if ( Blocking( ) == BLK_NO ||
+		 jk2::InKnockdown( *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+		guardClip.Unlink( );
+		return;
+	}
+	idVec3	 origin;
+	idBounds bounds;
+	if ( defending && current == LS_READY && Blocking( ) == BLK_WIDE ) {
+		const float yaw = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).viewAngles.yaw
+														 : actor.viewAxis.ToAngles( ).yaw;
+		origin			= actor.GetPhysics( )->GetOrigin( ) + idAngles( 0, yaw, 0 ).ToForward( ) * 12.0f;
+		bounds			= actor.GetPhysics( )->GetBounds( ).Expand( 8.0f );
+	} else {
+		origin				= ( base + tip ) * 0.5f;
+		const bool	inflate = Committed( ) || defending || actor.IsType( jkxJedi::Type );
+		const float minimum = inflate ? ( Phase( ) == PHASE_GUARD ? 32.0f : 16.0f ) : 0.0f;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const float extent	= Max( minimum, idMath::Fabs( tip[ axis ] - base[ axis ] ) * 0.5f + 8.0f );
+			bounds[ 0 ][ axis ] = -extent;
+			bounds[ 1 ][ axis ] = extent;
+		}
+	}
+	if ( !guardClip.IsTraceModel( ) || guardClip.GetBounds( ) != bounds ) {
+		guardClip.LoadModel( idTraceModel( bounds ), NULL, true );
+		guardClip.SetContents( HELD_GUARD_CONTENTS );
+	}
+	guardClip.Link( &actor, 0, origin, mat3_identity );
+}
+
 void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style,
 										  bool attackWindow ) {
 	if ( Paired( ) || gameLocal.time < releaseEnd || actor.health <= 0 ) {
@@ -1160,20 +1191,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 						   static_cast<jkxWeaponSaber *>( weapon )->CanGuardHeldBlade( );
 		blade.activeDefense = blade.canGuard && static_cast<jkxWeaponSaber *>( weapon )->HoldingGuard( );
 	}
-	// Outcast WP_SaberUpdate places the idle wide guard twelve units forward.
-	if ( blade.activeDefense && blade.canGuard && current == LS_READY && Blocking( ) == BLK_WIDE ) {
-		const float	   yaw	  = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).viewAngles.yaw
-															   : actor.viewAxis.ToAngles( ).yaw;
-		const idBounds bounds = actor.GetPhysics( )->GetBounds( ).Expand( 8.0f );
-		if ( !guardClip.IsTraceModel( ) || guardClip.GetBounds( ) != bounds ) {
-			guardClip.LoadModel( idTraceModel( bounds ), NULL, true );
-			guardClip.SetContents( HELD_GUARD_CONTENTS );
-		}
-		guardClip.Link( &actor, 0, actor.GetPhysics( )->GetOrigin( ) + idAngles( 0, yaw, 0 ).ToForward( ) * 12.0f,
-						mat3_identity );
-	} else {
-		guardClip.Unlink( );
-	}
+	UpdateGuardClip( actor, base, tip, blade.activeDefense && blade.canGuard );
 	blade.canGuard		  = blade.canGuard && Blocking( ) != jkx::BLK_NO;
 	blade.actor			  = &actor;
 	blade.damageOrigin		= actor.GetPhysics( )->GetOrigin( );

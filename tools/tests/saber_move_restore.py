@@ -59,6 +59,7 @@ def main():
     parser.add_argument("--player-only", action="store_true", help="check all player cuts and reload without the NPC recoil encounter")
     parser.add_argument("--missiles-only", action="store_true", help="run only the held missile difficulty matrix")
     parser.add_argument("--guard-volume", action="store_true", help="probe the lateral edge of the wide held guard")
+    parser.add_argument("--moving-guard", action="store_true", help="cross a committed cut with a live bolt")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -90,7 +91,7 @@ def main():
         ("EXPIRED", 0, ["openq4_testInput 32 block", "waitMsec 180"]),
     ]:
         commands.extend(["loadGame block_fixture", "wait 2", f"set g_saberAutoBlocking {automatic}",
-                         f"echo BLOCK_{case}", *inputs, "testMission call fireTestBolt", "waitMsec 500",
+                         f"echo BLOCK_{case}", *inputs, "testMission call fireGuardControl", "waitMsec 500",
                          "testMission player1", "listSpawnArgs player1", "echo BLOCK_END"])
     commands.extend(["loadGame block_fixture", "wait 2", "set g_saberAutoBlocking 1",
                      "testMission call rankOneDefense", "wait 2"])
@@ -122,7 +123,14 @@ def main():
                      'spawn tavion name tavion saber_style 2 map_health 2000 origin "860 -1092 -8" angle 180',
                      'spawn luke name luke saber_style 2 map_health 2000 origin "751 -1092 -10" angle 0',
                      "waitMsec 30000", "echo CUT_COVERAGE_DONE"])
-    if args.guard_volume:
+    if args.moving_guard:
+        commands = commands[:startup_end] + ["testMission call positionForBolt", "set g_saberAutoBlocking 0",
+                                             "set g_debugWeapon 1", "wait 32"]
+        for frame in (16, 18, 20, 22, 24):
+            commands.extend(["testMission call positionForBolt", "wait 24", f"echo SWING_BOLT_{frame}",
+                             "openq4_testInput 80 attack forward 127", f"wait {frame}",
+                             "testMission call crossingBolt", "wait 95", "echo SWING_BOLT_END"])
+    elif args.guard_volume:
         commands = commands[:startup_end] + ["testMission call positionForBolt", "set g_saberAutoBlocking 1",
                                              "set g_debugWeapon 1", "wait 32"]
         for offset in (0, 21, 32):
@@ -149,19 +157,23 @@ void positionForBolt() {
 string savedSkill;
 void rememberSkill() { savedSkill = sys.getcvar("g_skill"); }
 void restoreSkill() { sys.setcvar("g_skill", savedSkill); }
-void launchBoltAt(string projectile, vector offset) {
+void aimBolt(string projectile, vector offset, vector angles) {
     sys.setSpawnArg("spawnclass", "rvTarget_LaunchProjectile");
     sys.setSpawnArg("def_projectile", projectile);
     entity emitter = sys.spawn("info_player_start");
     emitter.setOrigin($player1.getOrigin() + offset);
-    emitter.setAngles('0 270 0');
+    emitter.setAngles(angles);
     emitter.activate($player1);
 }
+void launchBoltAt(string projectile, vector offset) { aimBolt(projectile, offset, '0 270 0'); }
+void crossingBolt() { aimBolt("e11_bolt_projectile", '-80 32 24', '0 0 0'); }
 void lateralBolt() {
     vector offset = '0 64 42';
     offset_x = sys.strToFloat(sys.getcvar("test_lateral"));
     launchBoltAt("e11_bolt_projectile", offset);
 }
+// Aim at the opposite side of the torso from the idle blade for the manual guard tests.
+void fireGuardControl() { launchBoltAt("e11_bolt_projectile", '-8 64 42'); }
 void fireTestBolt() { launchBoltAt("e11_bolt_projectile", '0 64 42'); }
 void fireSelectedBolt() { launchBoltAt(sys.getcvar("test_missile"), '0 64 42'); }
 void rankOneDefense() {
@@ -169,7 +181,7 @@ void rankOneDefense() {
 }
 ''')
     try:
-        with nullcontext() if args.player_only or args.missiles_only or args.guard_volume else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
+        with nullcontext() if args.player_only or args.missiles_only or args.guard_volume or args.moving_guard else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
             native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -177,7 +189,21 @@ void rankOneDefense() {
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
-    if args.guard_volume:
+    if args.moving_guard:
+        verified = []
+        for frame in (16, 18, 20, 22, 24):
+            section = text.split(f"\nSWING_BOLT_{frame} ", 1)[1].split("\nSWING_BOLT_END", 1)[0]
+            if frame in (16, 18):
+                assert "PLAYER_BOLT_GUARD" not in section and "JK2_BOLT_IMPACT" in section, frame
+            for hit in re.finditer(r"^PLAYER_BOLT_GUARD t=(\d+) move=(\d+) volume=1 ", section, re.M):
+                t, move = map(int, hit.groups())
+                frames = re.findall(rf"^SABER_POSE t=(\d+) actor=player1 move={move} torso=BOTH_A2_\S+ frame=\d+ start=(\d+) end=(\d+)", section, re.M)
+                if frames and int(frames[0][1]) <= t < int(frames[0][2]):
+                    assert max(int(frame[0]) for frame in frames) >= int(frames[0][2]) - 16, (frame, t, frames)
+                    verified.append((frame, t, move))
+        assert [sample[0] for sample in verified] == [20, 22, 24], verified
+        print("Uninterrupted moving blade contacts (launch frame, time, move):", verified)
+    elif args.guard_volume:
         results = []
         for offset in (0, 21, 32):
             section = text.split(f"\nLATERAL_{offset} ", 1)[1].split("\nLATERAL_END", 1)[0]
@@ -211,7 +237,7 @@ def verify_guard(replay):
         if case == "HELD":
             assert not re.search(r"SABER_BIND actor=player1 .*clip=BOTH_[AS][1-5]_", section)
         if case == "GRACE":
-            held, released = section.split("testMission: call=fireTestBolt", 1)
+            held, released = section.split("testMission: call=fireGuardControl", 1)
             last_held = re.findall(r"^SABER_POSE t=(\d+) actor=player1 ", held, re.M)
             contact = re.search(r"^SABER_BIND actor=player1 .*?start=(\d+) .*?event=bolt_contact", released, re.M)
             assert last_held and contact, case

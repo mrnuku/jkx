@@ -3273,16 +3273,24 @@ idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const t
 		}
 	}
 	const float reflectCone = 0.2f; // Outcast's SABER_REFLECT_MISSILE_CONE.
-	if ( !spawnArgs.GetBool( "saber_active" ) || SaberInFlight( ) || CombatPhase( ) != READY || aifl.scripted ||
-		 GetEnemy( ) == NULL || viewAxis[ 0 ] * -incoming <= reflectCone ||
-		 gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
+	if ( !spawnArgs.GetBool( "saber_active" ) || SaberInFlight( ) ) {
 		return saberBoltContact_t::MISS;
 	}
-	const idVec3 offset = contact.endpos - GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	const jkx::saberMoveName_t reflect = saberMoves.Reflect( offset, viewAxis[ 1 ] );
-	if ( !StartPhase( RECOVER, saberMoves.Clip( reflect, attackStyle ), false, false, reflect,
-					  jkxSaberMoveController::BOLT_CONTACT ) ) {
-		return saberBoltContact_t::MISS;
+	if ( CombatPhase( ) == READY && !aifl.scripted && GetEnemy( ) != NULL && viewAxis[ 0 ] * -incoming > reflectCone &&
+		 gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) ) {
+		const idVec3			   offset  = contact.endpos - GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		const jkx::saberMoveName_t reflect = saberMoves.Reflect( offset, viewAxis[ 1 ] );
+		if ( !StartPhase( RECOVER, saberMoves.Clip( reflect, attackStyle ), false, false, reflect,
+						  jkxSaberMoveController::BOLT_CONTACT ) ) {
+			return saberBoltContact_t::MISS;
+		}
+	} else {
+		if ( contact.c.contents != jkxSaberMoveController::HELD_GUARD_CONTENTS ) {
+			return saberBoltContact_t::MISS;
+		}
+		idVec3 source = contact.endpos - jkx::OutcastActorOrigin( *this );
+		source.Normalize( );
+		canReflect = canReflect && viewAxis[ 0 ] * source > reflectCone;
 	}
 	const int rank = spawnArgs.GetInt( "saber_defense" );
 	if ( !canReflect || !jk2::ReflectSaberBolt( JediRandomInt, rank ) ) {
@@ -3323,8 +3331,8 @@ idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const t
 	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_BOLT_REFLECT t=%d actor=%s rank=%d aimed=%d search=%d enemy=%s target=%s\n",
-						  gameLocal.time, GetName( ), rank, int( aimed ), int( search ), GetEnemy( )->GetName( ),
-						  target ? target->GetName( ) : "none" );
+						  gameLocal.time, GetName( ), rank, int( aimed ), int( search ),
+						  GetEnemy( ) ? GetEnemy( )->GetName( ) : "none", target ? target->GetName( ) : "none" );
 	}
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 	RecordSaberEvent( jk2::SEF_DEFLECTED );
