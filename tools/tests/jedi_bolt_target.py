@@ -26,8 +26,8 @@ waitMsec 1200
 notarget
 remove tavion
 wait 2
-spawn luke name luke origin "827 -1353 -31.75" health 10000 no_enemy_chase 1 no_ranged_fire 1 no_acrobatics 1
-spawn luke name alternate origin "826 -1218 -31.75" health 10000 no_enemy_chase 1 no_ranged_fire 1 no_acrobatics 1
+spawn luke name luke origin "858 -1214 -31.75" health 10000 no_enemy_chase 1 no_ranged_fire 1 no_acrobatics 1
+spawn luke name alternate origin "823 -1161 -31.75" health 10000 no_enemy_chase 1 no_ranged_fire 1 no_acrobatics 1
 spawn desann name desann origin "860 -1092 -31.75" angle 270 health 10000 no_enemy_chase 1 no_ranged_fire 1 no_acrobatics 1 saber_defense 3 force_pull_level 0 force_grip_level 0 force_lightning_level 0
 ai_debugActions desann
 testMission call shoot
@@ -51,7 +51,13 @@ exec configs/duel_clock.cfg
     for (i = 0; i < 56; i++) {
         sys.wait(1);
         $desann.setEnemy($luke);
+        if (i == 12) {
+            $alternate.setOrigin('858 -1214 -31.75');
+            $luke.setOrigin('823 -1161 -31.75');
+        }
         if (i == 22) {
+            $luke.setOrigin('858 -1214 -31.75');
+            $alternate.setOrigin('826 -1218 -31.75');
             sys.setSpawnArg("name", "bolt_screen");
             sys.setSpawnArg("origin", "838 -1181 0");
             sys.setSpawnArg("mins", "-36 -4 -128");
@@ -90,11 +96,30 @@ exec configs/duel_clock.cfg
     if "\nBOLT_TEST_DONE" not in trace:
         raise RuntimeError("The bolt sequence did not finish")
     decisions = re.findall(r"^JEDI_BOLT_REFLECT .*?actor=desann rank=(\d) aimed=(\d) search=(\d) enemy=luke target=(\S+)", trace, re.M)
-    for rank, aimed, search, name in [("3", "1", "0", "luke"), ("3", "1", "1", "alternate"), ("1", "0", "0", "bolt_emitter")]:
+    for rank, aimed, search, name in [("3", "1", "0", "luke"), ("1", "0", "0", "bolt_emitter")]:
         count = decisions.count((rank, aimed, search, name))
         if not count:
             raise RuntimeError(f"Missing reflection rank={rank} search={search} target={name}: {decisions}")
         print(f"rank={rank} search={search} target={name} reflections={count}")
+    candidates = []
+    multiple = 0
+    farther = 0
+    for line in trace.splitlines():
+        entry = re.match(r"SABER_REFLECT_CANDIDATE t=(\d+) actor=desann candidate=(\S+) distance=([\d.]+)", line)
+        if entry:
+            candidates.append((entry[1], entry[2], float(entry[3])))
+        result = re.match(r"JEDI_BOLT_REFLECT t=(\d+) actor=desann .*search=1 enemy=luke target=(\S+)", line)
+        if result:
+            expected = candidates[-1][1] if candidates else "luke"
+            if result[2] != expected or any(t != result[1] for t, _, _ in candidates):
+                raise RuntimeError(f"Reflection chose {result[2]} from {candidates}")
+            if len(candidates) > 1:
+                multiple += 1
+                farther += candidates[-1][2] > min(distance for _, _, distance in candidates)
+            candidates.clear()
+    if not farther:
+        raise RuntimeError(f"No farther target selected in {multiple} multi-candidate searches")
+    print(f"Multiple visible targets in {multiple} searches, farther target selected {farther} times")
     covered = trace.split("\nBOLT_SCREEN", 1)[1]
     results = re.findall(r"^JEDI_BOLT_REFLECT .*actor=desann rank=3 aimed=1 search=1 enemy=luke target=(\S+)", covered, re.M)
     if not results or set(results) != {"luke"}:
