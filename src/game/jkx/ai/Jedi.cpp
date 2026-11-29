@@ -4141,11 +4141,14 @@ void jkxJedi::ClearThrownSaber( ) {
 static const idBounds thrownHiltBounds( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
 
 static bool SlapsThrownSaber( const idEntity &actor ) {
+	if ( actor.health <= 0 ) {
+		return false;
+	}
 	if ( actor.IsType( jkxGalakMech::Type ) ) {
 		return static_cast<const jkxGalakMech &>( actor ).ShieldActive( );
 	}
 	const char *kind = actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) );
-	return actor.IsType( jkxJedi::Type ) && actor.health > 0 &&
+	return actor.IsType( jkxJedi::Type ) &&
 		   ( !idStr::Icmp( kind, "luke" ) || !idStr::Icmp( kind, "tavion" ) || !idStr::Icmp( kind, "desann" ) );
 }
 
@@ -4430,16 +4433,15 @@ void jkxJedi::UpdateThrownSaber( ) {
 	if ( !spawnArgs.GetBool( "saberReturningUnlit" ) ) {
 		jk2::ThrownSaberAlert( *this, position, MaxBladeLength( ) );
 	}
-	if ( !brush && !returning && trace.fraction < 1.0f ) {
-		if ( DeflectThrownHilt( hit, position ) ) {
-			DropThrownHilt( position, travel * speed );
-			if ( DebugActions( ) ) {
-				gameLocal.Printf( "DUEL_HILT_DROP t=%d actor=%s target=%s\n", gameLocal.time, GetName( ),
-								  hit->GetName( ) );
-			}
-			PresentThrownHilt( *weapon, position, returning );
-			return;
+	if ( !brush && DeflectThrownHilt( hit, position ) ) {
+		DropThrownHilt( position, travel * speed );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_HILT_DROP t=%d actor=%s target=%s\n", gameLocal.time, GetName( ), hit->GetName( ) );
 		}
+		PresentThrownHilt( *weapon, position, returning );
+		return;
+	}
+	if ( !brush && !returning && trace.fraction < 1.0f ) {
 		returning = true;
 		spawnArgs.SetBool( "npc_saber_return", true );
 	}
