@@ -383,7 +383,7 @@ def report_wound_timing(trace):
             print(event)
 
 
-def wound_replay_commands(style, directional=False, disarm=False):
+def wound_replay_commands(style, directional=False, disarm=False, rest_before_attack=0):
     commands = ["set com_fixedTic 1"]
     timings = ((0, 8, 2), (3, 8, 2), (7, 8, 2), (0, 30, 5), (3, 30, 5), (7, 30, 5))
     trials = [(delay, hold, rest, "stationary") for delay, hold, rest in timings]
@@ -401,8 +401,11 @@ def wound_replay_commands(style, directional=False, disarm=False):
                          "testMission player1", "testMission tavion", "openq4_testInput 0"])
         if style:
             commands.append(f"saberStyle {style}")
-        if delay:
-            commands.append(f"wait {delay}")
+        if rest_before_attack and movement in ("approach", "step"):
+            # Briefly give ground on the upper floor before the existing approach inputs.
+            commands.append(f"openq4_testInput {min(rest_before_attack, 16) * 16} back 127 aim tavion joint thoracic")
+        if delay + rest_before_attack:
+            commands.append(f"wait {delay + rest_before_attack}")
         disarm_trial = disarm and hold == 30
         restore_lock = disarm_trial or (directional and style == 1 and movement == "stationary")
         replay_start = None
@@ -611,7 +614,7 @@ def check_natural_lock_restore(trace, disarm=False):
     print(f"Compared {len(before)} complete fighter poses across lock reload")
 
 
-def report_wound_trials(trace, style, require_lock=False, directional=False):
+def report_wound_trials(trace, style, require_lock=False, directional=False, rest_before_attack=0):
     if directional and style == 1:
         check_natural_lock_restore(trace)
     trials = re.findall(r"^WOUND_INPUT_(\d+)_(\d+)_([a-z_]+) *$([\s\S]*?)^WOUND_INPUT_END *$", trace, re.M)
@@ -620,6 +623,7 @@ def report_wound_trials(trace, style, require_lock=False, directional=False):
     wounded_lock = False
     played_style = False
     for delay, hold, movement, trial in trials:
+        delay = int(delay) + rest_before_attack
         state = []
         for actor in ("player1", "tavion"):
             samples = re.findall(rf"^testMission: name={actor} health=(-?\d+).*? origin=\(([-.\d ]+)\)", trial, re.M)
@@ -2282,6 +2286,8 @@ def main():
     parser.add_argument("--require-wounded-lock", action="store_true", help="require a paired lock to resolve while the player is alive at 25 HP or less")
     parser.add_argument("--wounded-disarm", action="store_true", help="replay the medium-style clockwise Tavion victory and follow the loose hilt")
     parser.add_argument("--replay-wound", action="store_true", help="compare player input timings from the isolated naturally wounded Pit checkpoint")
+    parser.add_argument("--wound-rest", type=int, default=0, metavar="TICKS",
+                        help="wait this many simulation ticks before the first attack in each wounded input trial")
     parser.add_argument("--wounded-checkpoint", action="store_true", help="save the first live player at 25 HP or less during the Pit fight and replay from that wound")
     parser.add_argument("--tap-attacks", action="store_true", help="use short repeated attack presses throughout the safe-left Pit fight, including locks")
     parser.add_argument("--lateral-cuts", action="store_true", help="approach on foot and alternate left and right attacks with released input between cuts")
@@ -2430,6 +2436,10 @@ def main():
         parser.error("--wound-directions requires --replay-wound and fast or medium style")
     if args.require_wounded_lock and not args.replay_wound:
         parser.error("--require-wounded-lock requires --replay-wound")
+    separate_wound_trial = any((args.wound_timing, args.desann_guard, args.check_neutral_aim,
+                                args.wounded_disarm, args.wound_directions))
+    if args.wound_rest < 0 or (args.wound_rest and (not args.replay_wound or separate_wound_trial)):
+        parser.error("--wound-rest requires a nonnegative delay and the ordinary wounded attack trials")
     if args.wounded_disarm and not (args.replay_wound and args.style == 2 and not any((
             args.check_neutral_aim, args.wound_directions, args.wound_timing, args.desann_guard))):
         parser.error("--wounded-disarm requires a medium-style wounded replay")
@@ -3463,7 +3473,7 @@ void presentAlternateTarget() {
         native = (wound_timing_commands() if args.wound_timing else
                   desann_guard_commands() if args.desann_guard else
                   neutral_aim_commands(args.style) if args.check_neutral_aim else
-                  wound_replay_commands(args.style, args.wound_directions, args.wounded_disarm))
+                  wound_replay_commands(args.style, args.wound_directions, args.wounded_disarm, args.wound_rest))
     native_cfg.write_text("\n".join(native) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     engine_log = profile / "jkx/logs" / f"{label}.log"
@@ -3573,7 +3583,8 @@ void presentAlternateTarget() {
             for event in re.findall(r"^(?:PLAYER_HILT_SETTLE|JKX_PLAYER_SABER_CATCH|SABER_HILT_SOUND|JKX_DUELIST_HIT)\b.*$", later, re.M):
                 print(event)
             return
-        report_wound_trials(engine_log.read_text(encoding="utf-8", errors="replace"), args.style, args.require_wounded_lock, args.wound_directions)
+        report_wound_trials(engine_log.read_text(encoding="utf-8", errors="replace"), args.style,
+                            args.require_wounded_lock, args.wound_directions, args.wound_rest)
         return
     if args.spectator and args.opponent != "tavion":
         placed = re.search(rf"^DUEL_PLACEMENT actor={args.opponent} origin=.+$", log, re.M)
