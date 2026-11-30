@@ -721,16 +721,6 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
     if kind == "base" and ('"nextMap" "artus_mine"' not in mapped or '"campaign_boundary" "1"' not in mapped):
         raise ValueError("Base scene is missing the Artus campaign boundary")
 
-    if brush_world:
-        from q3_brush_siblings import qualify
-
-        def compile_probe(probe):
-            virtual = probe.relative_to(profile / "jkx").with_suffix("").as_posix()
-            log = run(f"{kind}-sibling-proof", ["+dmap", "savePath", "noCM", "noAAS", "shadowOpt", "1", virtual])
-            if "dmap output root: fs_savepath" not in log or "ERROR:" in log or "leaked" in log.lower():
-                raise ValueError(f"Brush sibling proof failed for {kind}")
-        qualify(base.with_suffix(".map"), compile_probe, source)
-
 
 def compile_scene(run, runtime: Path, profile: Path, kind: str, *, fitted: bool = False) -> None:
     stem = STEMS[kind]

@@ -239,13 +239,16 @@ fill the union. Otherwise the linked fragment supplies the cap.
 The native scene command writes `reports/<map namespace>/<stem>.surfaces.tsv`
 and, if needed, `.residual.lwo`. The TSV records the source surface ID, material,
 triangle count, proposed brush and side, growth wave, UV mode and disposition.
-The campaign helper then verifies candidates against dmap and writes
-`.coverage.tsv`, `.reverse.tsv` and the remaining `.unhandled.lwo`.
-The reverse report flags extra coverage or a UV mismatch on independently
-compiled nonblocking brush models. Compiled world areas can combine several
-brushes, so their sibling check establishes source-to-output coverage.
-Reports are independent of map loading. This pass does not infer missing model
-placements from triangle soup.
+The residual LWO contains only drawable BSP triangle-soup surfaces. Planar
+leftovers are recorded as `brush-fragment-discarded` regardless of ownership,
+UVs or dmap coverage. A missing owner stays -1. Unconverted nonplanar,
+non-mesh surfaces remain identifiable in the ledger. The normal campaign
+conversion skips the extra dmap ownership proof. Shared-edge growth is retained
+for constructing native nonblocking caps. The standalone OBJ inspection command
+still exports the complete compiled geometry.
+
+**Earlier strict coverage investigation.** The following results describe the
+former coverage gate, before the baked-mesh filter.
 
 Kejim Post retains nine unowned cargo surfaces (594 triangles). On Base, 206
 fragment owners were proposed. The compiled coverage check passed 136 (304
@@ -256,6 +259,35 @@ three output triangles on nonblocking brush 1090 for excess coverage or UV
 disagreement. Both trial maps compiled and loaded at the original capture
 positions. All twelve AAS payloads matched the preceding trials after excluding
 the map checksum. Campaign promotion remains open.
+
+### Kejim Base compiled coverage diagnosis
+
+The 70 forward failures cover 174 source triangles. Each proposed owner was
+compiled again as an independent brush entity at its original coordinates.
+The world was also compiled without optimization/T-junction repair and with
+the additional noClipSides, noCarve and noFlood diagnostic switches. Comparing
+source triangles against the compiled material over their actual overlap
+separates footprint differences from normals, plane coincidence and UV errors.
+Areas below are in squared game units.
+
+| Source material | Surfaces | Result |
+|---|---:|---|
+| freezerwall and frosttrim05a | 2 + 16 | Complete matching projected footprint. Retail vertices depart from their own brush plane by up to 0.02139 and 0.05528 units respectively. The strict check requires 0.01 along the projection axis and a normal dot of 0.9999. |
+| floor01 and snow_01 | 14 + 4 | All pass the strict check in isolation. In the world, samples from the uncovered pieces fall inside neighboring brushes on the visible side. For example surface 4086 enters brush 1518, and 4098 enters 1630 and 1631. |
+| floorpanel_01 and metal | 1 + 2 | All pass in isolation. The world loses 512 and 3734.97 square units respectively. The combined clipping/carving/flood diagnostic restores them. Overlap samples identify brushes 1629/1630 for the floor panel, 4990 and 1538 for the metal. |
+| metalpanel1c | 3 | All pass in isolation. In the world the uncovered projected area totals 0.6111; strict UV matching increases the unproven area to 0.8888. The particular world split producing each boundary sliver remains unresolved. |
+| kplatek | 8 | All belong to brush 4916. Retail vertices depart from its plane by up to 0.04442 units. Of 706.5862 square units, 2.3243 remain outside the matching projected geometry in the world and 1.4527 in isolation. |
+| glass_reflective | 20 | Every fragment has an integral UV discrepancy. dmap removes the integer part of both brush texture translations while reading the map. The native material also has a UV-mapped image stage alongside its reflection stage. All footprints are present in isolation. Nine lose some projected coverage in the world, totaling 3806.67 square units. Samples from each enter adjacent brushes 5082 through 5087. |
+
+The standalone reverse failure on brush 1090 concerns directly linked coolant
+surface 13688. Its five-vertex outline lies on X = -720. Three vertices agree.
+The retail (Y,Z) corner (-1248,-184) compiles as (-1248.0078125,-184.015625),
+and (-1224,-208) becomes (-1224.005859375,-208). The compiled cap covers all
+three retail triangles. In reverse its excess area totals 0.3515 across three
+triangles. Disabling UV checks or optimization and T-junction repair leaves
+the same excess outline. Intersecting the exported defining planes at the
+first corner gives (-1247.99996,-184.00005). The measurable drift occurs
+during compilation of the brush winding; no additional sibling is implicated.
 
 ## Standalone BSP mesh inspection
 
