@@ -1941,7 +1941,7 @@ bool idAI::UpdateTactical ( int delay ) {
 	}
 
 	// AI Speeds
-	if ( ai_speeds.GetBool ( ) ) {
+	if ( ai_speeds.GetBool( ) || gameDebug.IsHudActive( DBGHUD_AI_PERFORM ) ) {
 		aiManager.timerFindEnemy.Start ( );
 	}
 
@@ -1956,7 +1956,7 @@ bool idAI::UpdateTactical ( int delay ) {
 	}
 
 	// AI Speeds
-	if ( ai_speeds.GetBool ( ) ) {
+	if ( ai_speeds.GetBool( ) || gameDebug.IsHudActive( DBGHUD_AI_PERFORM ) ) {
 		aiManager.timerFindEnemy.Stop ( );
 	}
 
@@ -2006,7 +2006,7 @@ bool idAI::UpdateTactical ( int delay ) {
 	}
 
 	// AI Speeds
-	if ( ai_speeds.GetBool ( ) ) {
+	if ( ai_speeds.GetBool( ) || gameDebug.IsHudActive( DBGHUD_AI_PERFORM ) ) {
 		aiManager.timerTactical.Start ( );
 	}
 
@@ -2014,10 +2014,10 @@ bool idAI::UpdateTactical ( int delay ) {
 	bool result = UpdateTactical_r ( );
 
 	// AI Speeds
-	if ( ai_speeds.GetBool ( ) ) {
+	if ( ai_speeds.GetBool( ) || gameDebug.IsHudActive( DBGHUD_AI_PERFORM ) ) {
 		aiManager.timerTactical.Stop ( );
 	}
-	
+
 	return result;
 }
 
