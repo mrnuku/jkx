@@ -95,3 +95,154 @@ baseline runtime and converter-export profile were reused, with no edits to the
 preserved playable runtime, saves or retail files. Logs, fixture and outputs
 remain ignored. Native Linux/macOS execution and retail-map compilation remain
 unqualified.
+
+## Textured world brushes in Kejim
+
+The experimental `brush-world` scene option uses the RBSP world brush sides and original patch control points.
+For a linked planar draw surface the exporter solves the two affine texture-coordinate rows in Q4's brush basis.
+Q3 rounds draw vertices to an eighth of a unit. For a brush plane with normal n the converter accepts a
+point-to-plane residual up to (abs(nx) + abs(ny) + abs(nz)) / 16 + 0.0005 units. The final term allows
+for floating-point roundoff. All source vertices must also fit the texture projection within 0.001 repeats.
+Q4 compiles the rendered side with the converted material. Brush-world scenes write the residual geometry under
+`reports/` and omit the world LWO entity from the playable map. Placed models use their existing path.
+
+Pass `brush-world` after `jk2-runners` when supplying both scene options, or use `--brush-world` in
+`tools/build/convert_kejim_campaign.py` for a full conversion. A minimal geometry export is
+`jkxQ3Convert scene <retail BSP> 0 <fresh stem> <retail GameData/base> brush-world`.
+
+Kejim Post F8 #127 looks from (1396.5, -981.9, -472.6), pitch -14.2, yaw 63.9. The original compiled world missed
+the retail `wallpanel11` at 245.70 units. Texturing the planes alone still missed. The diagnostic dmap tree attributed
+opacity in front of the panel to BSP brush 2245. With the RBSP collision compiler's `noshader` bevels omitted,
+the authored wall on brush 2230 survives at the retail distance. In Raven's released `kejim_post.map`, editor brushes
+4174 (wall) and 4159 (adjacent fixture) each have six planes matching the native conversion.
+
+Kejim Base #124 regained the console fascia, sloped controls and three green displays under the blue monitors.
+The southern tube at (960, -1584, -8) reproduces the #125 opening. From (992, -1680, 35) along +Y, the old PROC
+first intersects geometry at 120 units. The retail and candidate wall are at 72. From (992, -1580, 35) along -Y,
+the distances are 148 and 28 respectively. These are two-sided triangle intersection distances.
+The red strip and illuminated bench in #126 can be reproduced in multiple identical prison cells. The cell
+back and side walls tested at (-960, -180, -85) match retail in both conversions. Its exact cell is unresolved.
+
+With the eighth-grid check the `shadowOpt 1` trial compiles 12,127 textured brush sides and 963 textured patches
+on Post, and 12,871 sides and 649 patches on Base. Compared with the fixed 0.05-unit check, 614 Post and 469
+Base draw surfaces moved out of the world LWOs. The remaining surfaces were traced to their retail IDs:
+
+| Residual draw surfaces | Post | Base |
+| --- | ---: | ---: |
+| Linked planar surface exceeds the UV fitting tolerance | 41 | 26 |
+| Non-collision brush skipped | 1 | 29 |
+| Planar draw surface without a linked world brush side | 0 | 223 |
+| Degenerate triangles in the texture fit | 0 | 7 |
+| Baked model surfaces | 9 | 2 |
+
+The remaining LWOs contain 765 triangles on Post and 872 on Base. A material-and-position centroid
+comparison against the ordinary compiled world regained 222 retail planar triangle samples on Post and
+512 on Base. Another 32 and 11 respectively ceased matching. Compared specifically with the preceding
+brush trial, Post gained 14 samples and lost one; Base gained one. Resolve outstanding coverage
+differences before changing the default. These counts measure samples, not complete missing brush faces.
+The trial used the existing campaign entities with grid lighting disabled for inspection.
+
+### Q3 texture projection and T-junctions
+
+The brush-world trial now retries failed texture fits in the two world axes
+used for classic Q3 brush texturing. It restricts that affine projection to the
+linked brush plane for the emitted brushDef3 matrix. For subdivided windings it
+checks the indexed perimeter, interpolated edge coordinates and, when present,
+the triangle fan's averaged center. Both texture channels must reproduce every
+source vertex under the applicable compiler rule within 0.001 UV units.
+
+| Kejim map | UV rejects recovered | Remaining mesh surfaces | Remaining mesh triangles |
+| --- | ---: | ---: | ---: |
+| Post | 41 of 41 | 10 | 596 |
+| Base | 26 of 26 | 261 | 741 |
+
+Post retains nine baked model surfaces and one skipped non-collision brush
+surface. Base retains 223 planar surfaces without a world brush-side link, 29
+on skipped non-collision brushes, seven with degenerate draw triangles, and two
+baked model surfaces. All 41 recovered Post matrices were checked against the
+released source map compiled with SoF2Map and T-junction insertion disabled.
+The maximum difference at the original corners, accounting for the displacement
+from the snapped coordinates back to the brush plane, was 0.000276 UV units.
+Base was checked against the retail BSP; it lacks the independent source-map check.
+
+Both trials compiled with native dmap. Relative to the preceding rounded-plane
+trial, two additional material-matched retail triangle centroids are covered on
+Post. Base coverage is identical and neither map lost a previously matched
+sample. The ordinary campaign maps still use the existing conversion.
+
+### Split brush faces
+
+A Raven brush side can retain a link to just one of its draw surfaces. In
+brush-world exports the native converter indexes unlinked planar fragments by
+shader. It nominates a fragment only when one emitted side has the matching
+orientation and UV projection and its convex brush contains every vertex.
+The residual LWO records candidate polygon ranges in an optional Q3SG chunk
+and keeps the triangles available to standalone scene exports.
+
+The campaign helper compiles a temporary map without inline model geometry,
+then subtracts the matching compiled world triangles from each candidate's
+triangle footprint. Removal requires complete coverage with the original
+material, facing and texture coordinates. Repeating textures permit the common
+integer offset that dmap removes when grouping brush sides. Other supported
+materials require the original UVs. A failed coverage check keeps the entire
+fragment. The helper compiles the final map with its normal entities and model
+settings and removes the temporary proof map.
+
+On Kejim Base, 223 unlinked planar fragments had a same-material geometric
+candidate. Of those, 96 belonged to skipped coolant brushes. Of the 127 with
+an emitted parent, 104 passed the native sibling checks and 35 passed the
+whole-triangle dmap check. Removing those 35 eliminates 87 duplicate triangles.
+The residual drops from 261 surfaces / 741 triangles to 226 / 654. Surface
+4004 now uses brush 1512 alongside linked surface 13552. Two 0.25-unit floor
+strips (9067 and 9091) lost edge coverage in an unchecked trial and remain in
+the residual. Across all 223 fragments, the final compile retained all 1,641
+previously matched material/UV samples out of 2,076 sampled locations. Kejim
+Post had no unlinked planar candidates and retains 10 surfaces / 596 triangles.
+
+### Nonblocking brush faces and empty planar records
+
+Brush-world export now writes linked convex visible faces on nonblocking source
+brushes as native brush entities with collision disabled. The converter clips
+each visible plane to its compiled polygon before assigning the retail texture
+projection. This matters on the coolant brushes, where different draw records
+share a plane. The converter also omits a planar record if every indexed
+triangle has exactly zero area.
+
+On Kejim Post the blue security-code panel (surface 12588, brush 5896) compiled
+to two triangles with matching coverage in both directions. Kejim Base recovered
+29 linked coolant surfaces across 16 brushes. All 69 source triangles passed
+the compiled material, facing, UV and coverage check. In the reverse check,
+three of the 62 compiled coolant triangles on brush 1090 extended outside the
+matched retail polygons by a combined 0.352 square map units. Seven other Base
+records contained only zero-area triangles (27 total).
+
+The residual world model now contains 9 surfaces / 594 triangles on Post, all
+cargo model geometry, and 190 / 558 on Base. Base retains 188 unlinked planar
+surfaces and two model surfaces. Both maps compiled and loaded in the staged
+trial runtime. All 12 AAS payloads matched their preceding trials after excluding
+the map checksum. The Base world collision-model block also matched byte for byte.
+The Post code panel is visible in game. The Base coolant capture primarily shows
+the grate above the coolant, so the coolant coverage result comes from the PROC.
+
+### Shared-edge recovery and residual reports
+
+Brush-world conversion starts at the linked draw surface of each textured brush
+side. It follows positive-length, oppositely directed edges between convex
+fragments. A partial edge qualifies at a T-junction. Each wave considers the
+new neighbors until the frontier is empty. Facing, the original hull and the
+texture projection constrain every step. Fog membership may differ across a
+seam. A constant integer UV offset is accepted on repeating textures, including
+pure scrolling stages. Competing owners stay in the report. Nonblocking sides
+use the convex union only when the connected pieces have disjoint interiors and
+fill the union. Otherwise the linked fragment supplies the cap.
+
+The native scene command writes `reports/<map namespace>/<stem>.surfaces.tsv`
+and, if needed, `.residual.lwo`. The TSV records the source surface ID, material,
+triangle count, proposed brush and side, growth wave, UV mode and disposition.
+The campaign helper then verifies candidates against dmap and writes
+`.coverage.tsv`, `.reverse.tsv` and the remaining `.unhandled.lwo`.
+The reverse report flags extra coverage or a UV mismatch on independently
+compiled nonblocking brush models. Compiled world areas can combine several
+brushes, so their sibling check establishes source-to-output coverage.
+Reports are independent of map loading. This pass does not infer missing model
+placements from triangle soup.

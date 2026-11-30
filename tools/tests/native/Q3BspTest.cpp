@@ -4373,6 +4373,30 @@ static void TestLwoExport( ) {
 			   repeated.bytes.Num( ) == output.bytes.Num( ) &&
 			   memcmp( repeated.bytes.Ptr( ), output.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
 		   "LWO export is nondeterministic" );
+	// Ambiguous or unsupported fragments remain ordinary LWO triangles.
+	idList<unsigned char> owners;
+	owners.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
+	memset( owners.Ptr( ), 0, owners.Num( ) );
+	owners[ 0 ] = 1;
+	idList<siblingUV_t> materials;
+	materials.SetNum( bsp.RecordCount( LUMP_SHADERS ) );
+	for ( int i = 0; i < materials.Num( ); ++i ) {
+		materials[ i ] = SIBLING_UV_REPEAT;
+	}
+	lwoSettings_t siblingSettings;
+	siblingSettings.siblingOwners	 = &owners;
+	siblingSettings.siblingMaterials = materials.Ptr( );
+	testFile_t marked;
+	Check( WriteLwoModel( bsp, 0, marked, siblingSettings, report ), "sibling metadata export failed" );
+	const unsigned char *range = Chunk( marked, "Q3SG" );
+	Check( range && Big32( range ) == 0 && Big32( range + 4 ) == 0 && Big32( range + 8 ) == 1 &&
+			   Big32( range + 12 ) == 1 && report.triangles == 1,
+		   "sibling metadata lost its source polygon" );
+	owners[ 0 ] = 2;
+	testFile_t ambiguous;
+	Check( WriteLwoModel( bsp, 0, ambiguous, siblingSettings, report ) && !Chunk( ambiguous, "Q3SG" ) &&
+			   report.triangles == 1,
+		   "ambiguous sibling was nominated" );
 	testFile_t shortWrite;
 	shortWrite.quota = 40;
 	Check( !WriteLwoModel( bsp, 0, shortWrite, lwoSettings_t( ), report ) && report.error == LWO_WRITE_ERROR &&

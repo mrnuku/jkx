@@ -1754,7 +1754,8 @@ static bool ReadEmplacedTags( assetSet_t &assets, uint64_t available, uint64_t &
 
 static bool MapInlinesSourceWorld( idMapFile &map ) {
 	const idMapEntity *worldModel = map.FindEntity( "q3_source_world" );
-	return worldModel != NULL && worldModel->epairs.GetBool( "inline" );
+	return ( worldModel != NULL && worldModel->epairs.GetBool( "inline" ) ) ||
+		   ( map.GetNumEntities( ) > 0 && map.GetEntity( 0 )->epairs.GetBool( "q3_brush_world" ) );
 }
 
 static bool HasCompiledAreaGeometry( const idList<procAreaBounds_t> &bounds ) {
@@ -7474,6 +7475,786 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	return true;
 }
 
+// Classic Q3 texgen discards one world axis. Its vertices can be snapped off
+// the mathematical brush plane, so fit in those original coordinates first.
+struct axialBrushVertex_t {
+	idVec3 xyz;
+	idVec2 st;
+};
+
+static bool FitAxialBrushUV( const axialBrushVertex_t *v, int count, const bool *corner, int x, int y,
+							 double gradient[ 2 ][ 2 ], double origin[ 4 ] ) {
+	int used = 0;
+	for ( int i = 0; i < count; ++i ) {
+		if ( corner[ i ] ) {
+			++used;
+			origin[ 0 ] += v[ i ].xyz[ x ];
+			origin[ 1 ] += v[ i ].xyz[ y ];
+			origin[ 2 ] += v[ i ].st.x;
+			origin[ 3 ] += v[ i ].st.y;
+		}
+	}
+	if ( used < 3 ) {
+		return false;
+	}
+	for ( int j = 0; j < 4; ++j ) {
+		origin[ j ] /= used;
+	}
+	double xx			 = 0;
+	double yy			 = 0;
+	double xy			 = 0;
+	double rhs[ 2 ][ 2 ] = { };
+	for ( int i = 0; i < count; ++i ) {
+		if ( !corner[ i ] ) {
+			continue;
+		}
+		const double dx = v[ i ].xyz[ x ] - origin[ 0 ];
+		const double dy = v[ i ].xyz[ y ] - origin[ 1 ];
+		xx += dx * dx;
+		yy += dy * dy;
+		xy += dx * dy;
+		for ( int c = 0; c < 2; ++c ) {
+			const double st = v[ i ].st[ c ] - origin[ 2 + c ];
+			rhs[ c ][ 0 ] += dx * st;
+			rhs[ c ][ 1 ] += dy * st;
+		}
+	}
+	const double determinant = xx * yy - xy * xy;
+	if ( determinant <= xx * yy * 1e-12 ) {
+		return false;
+	}
+	for ( int c = 0; c < 2; ++c ) {
+		gradient[ c ][ 0 ] = ( rhs[ c ][ 0 ] * yy - rhs[ c ][ 1 ] * xy ) / determinant;
+		gradient[ c ][ 1 ] = ( rhs[ c ][ 1 ] * xx - rhs[ c ][ 0 ] * xy ) / determinant;
+	}
+	return true;
+}
+
+// q3map/tjunction.c interpolates texture coordinates along the original edge.
+static bool BrushEdgeFraction( const axialBrushVertex_t &a, const axialBrushVertex_t &b, const axialBrushVertex_t &p,
+							   float &fraction ) {
+	const idVec3 edge		   = b.xyz - a.xyz;
+	const float	 lengthSquared = edge.LengthSqr( );
+	if ( lengthSquared == 0 ) {
+		return false;
+	}
+	fraction = ( ( p.xyz - a.xyz ) * edge ) / lengthSquared;
+	return fraction > 0 && fraction < 1 && ( p.xyz - a.xyz - fraction * edge ).LengthSqr( ) <= 0.25f * 0.25f &&
+		   ( a.st + fraction * ( b.st - a.st ) ).Compare( p.st, 0.001f );
+}
+
+static const int MAX_BRUSH_UV_VERTICES = 256;
+
+static bool BrushRingCorners( const bspView_t &bsp, const bspSurface_t &surface, const axialBrushVertex_t *v,
+							  bool *corner, int &ring ) {
+	const int count = surface.vertexCount;
+	bool	  fan	= surface.indexCount == 3 * ( count - 1 );
+	ring			= fan ? count - 1 : count;
+	if ( ring < 3 || ( !fan && surface.indexCount != 3 * ( count - 2 ) ) ) {
+		return false;
+	}
+	int perimeter[ MAX_BRUSH_UV_VERTICES ] = { };
+	for ( int i = 0; i < surface.indexCount; i += 3 ) {
+		int	 tri[ 3 ];
+		bool hasCenter = false;
+		for ( int j = 0; j < 3; ++j ) {
+			if ( !bsp.ReadIndex( surface.firstIndex + i + j, tri[ j ] ) || tri[ j ] < 0 || tri[ j ] >= count ) {
+				return false;
+			}
+			hasCenter |= tri[ j ] == ring;
+		}
+		if ( fan && !hasCenter ) {
+			return false;
+		}
+		for ( int j = 0; j < 3; ++j ) {
+			const int a = tri[ j ];
+			const int b = tri[ ( j + 1 ) % 3 ];
+			if ( a == b ) {
+				return false;
+			}
+			if ( a < ring && b < ring ) {
+				if ( ( a + 1 ) % ring == b ) {
+					++perimeter[ a ];
+				} else if ( ( b + 1 ) % ring == a ) {
+					++perimeter[ b ];
+				}
+			}
+		}
+	}
+	idVec3 center = vec3_origin;
+	idVec2 centerUV( 0, 0 );
+	for ( int i = 0; i < ring; ++i ) {
+		if ( perimeter[ i ] != 1 ) {
+			return false;
+		}
+		center += v[ i ].xyz;
+		centerUV += v[ i ].st;
+	}
+	if ( fan ) {
+		if ( !( center / float( ring ) ).Compare( v[ ring ].xyz, 0.001f ) ||
+			 !( centerUV / float( ring ) ).Compare( v[ ring ].st, 0.001f ) ) {
+			return false;
+		}
+		corner[ ring ] = false;
+	}
+	int left = ring;
+	int prev = ring - 1;
+	for ( int i = 0; i < ring && left > 3; ++i ) {
+		const int next = ( i + 1 ) % ring;
+		float	  fraction;
+		if ( BrushEdgeFraction( v[ prev ], v[ next ], v[ i ], fraction ) ) {
+			corner[ i ] = false;
+			--left;
+		} else {
+			prev = i;
+		}
+	}
+	return left < ring || fan;
+}
+
+static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &side, const bspSurface_t &surface,
+									 const idVec4 axes[ 2 ], const idVec3 &normal, float matrix[ 2 ][ 3 ],
+									 float planeTolerance, const mapSettings_t &settings, mapReport_t &report ) {
+	const int count = surface.vertexCount;
+	if ( count < 3 || count > MAX_BRUSH_UV_VERTICES ) {
+		return false;
+	}
+	const uint64_t work = surface.indexCount + uint64_t( count ) * 16;
+	if ( work > settings.geometry.limits.maximumReferences - report.references ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_WORK_LIMIT;
+		return false;
+	}
+	report.references += work;
+	axialBrushVertex_t v[ MAX_BRUSH_UV_VERTICES ];
+	bool			   corner[ MAX_BRUSH_UV_VERTICES ];
+	int				   drop = 2;
+	for ( int i = 0; i < 2; ++i ) {
+		if ( idMath::Fabs( normal[ i ] ) > idMath::Fabs( normal[ drop ] ) ) {
+			drop = i;
+		}
+	}
+	const int x = ( drop + 1 ) % 3;
+	const int y = ( drop + 2 ) % 3;
+	for ( int i = 0; i < count; ++i ) {
+		bspVertex_t vertex;
+		if ( !bsp.ReadVertex( surface.firstVertex + i, vertex ) ) {
+			return false;
+		}
+		v[ i ].xyz.Set( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
+		v[ i ].st.Set( vertex.st[ 0 ], vertex.st[ 1 ] );
+		if ( idMath::Fabs( normal * v[ i ].xyz - side.plane.distance ) > planeTolerance ) {
+			return false;
+		}
+		corner[ i ] = true;
+	}
+	int ring = count;
+	for ( int attempt = 0; attempt < 2; ++attempt ) {
+		if ( attempt && !BrushRingCorners( bsp, surface, v, corner, ring ) ) {
+			return false;
+		}
+		double g[ 2 ][ 2 ];
+		double origin[ 4 ] = { };
+		if ( !FitAxialBrushUV( v, count, corner, x, y, g, origin ) ) {
+			return false;
+		}
+		idVec2 uv[ MAX_BRUSH_UV_VERTICES ];
+		int	   first = -1;
+		for ( int i = 0; i < ring; ++i ) {
+			if ( corner[ i ] ) {
+				first = i;
+				for ( int c = 0; c < 2; ++c ) {
+					uv[ i ][ c ] = float( origin[ c + 2 ] + g[ c ][ 0 ] * ( v[ i ].xyz[ x ] - origin[ 0 ] ) +
+										  g[ c ][ 1 ] * ( v[ i ].xyz[ y ] - origin[ 1 ] ) );
+				}
+			}
+		}
+		bool valid = true;
+		int	 a	   = first;
+		do {
+			int b = ( a + 1 ) % ring;
+			while ( !corner[ b ] ) {
+				b = ( b + 1 ) % ring;
+			}
+			for ( int i = ( a + 1 ) % ring; i != b; i = ( i + 1 ) % ring ) {
+				float fraction;
+				if ( !BrushEdgeFraction( v[ a ], v[ b ], v[ i ], fraction ) ) {
+					return false;
+				}
+				uv[ i ] = uv[ a ] + fraction * ( uv[ b ] - uv[ a ] );
+			}
+			a = b;
+		} while ( a != first );
+		idVec2 sum( 0, 0 );
+		for ( int i = 0; i < ring; ++i ) {
+			sum += uv[ i ];
+			valid &= uv[ i ].Compare( v[ i ].st, 0.001f );
+		}
+		if ( ring != count ) {
+			valid &= ( sum / float( ring ) ).Compare( v[ ring ].st, 0.001f );
+		}
+		if ( valid ) {
+			for ( int c = 0; c < 2; ++c ) {
+				idVec3 gradient	 = vec3_origin;
+				gradient[ x ]	 = float( g[ c ][ 0 ] );
+				gradient[ y ]	 = float( g[ c ][ 1 ] );
+				matrix[ c ][ 0 ] = gradient * axes[ 0 ].ToVec3( );
+				matrix[ c ][ 1 ] = gradient * axes[ 1 ].ToVec3( );
+				matrix[ c ][ 2 ] = float( origin[ 2 + c ] - g[ c ][ 0 ] * origin[ 0 ] - g[ c ][ 1 ] * origin[ 1 ] +
+										  ( gradient * normal ) * side.plane.distance / normal.LengthSqr( ) );
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
+// Recover the brushDef3 affine texture projection from the linked draw surface.
+// Use the map reader's own tangent basis, including its convention at axial poles.
+static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &side, const bspSurface_t &surface,
+								float matrix[ 2 ][ 3 ], const mapSettings_t &settings, mapReport_t &report ) {
+	idVec3		   rows[ 2 ];
+	const idVec3   normal( side.plane.normal[ 0 ], side.plane.normal[ 1 ], side.plane.normal[ 2 ] );
+	idMapBrushSide basis;
+	basis.SetPlane( idPlane( normal, side.plane.distance ) );
+	const idVec3 identity[ 2 ] = { idVec3( 1, 0, 0 ), idVec3( 0, 1, 0 ) };
+	basis.SetTextureMatrix( identity );
+	idVec4 axes[ 2 ];
+	basis.GetTextureVectors( axes );
+	const uint64_t work = uint64_t( surface.indexCount ) + surface.vertexCount;
+	if ( work > settings.geometry.limits.maximumReferences - report.references ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_WORK_LIMIT;
+		return false;
+	}
+	report.references += work;
+	float largest = 0;
+	for ( int i = 0; i + 2 < surface.indexCount; i += 3 ) {
+		if ( settings.geometry.limits.cancelled != NULL &&
+			 settings.geometry.limits.cancelled( settings.geometry.limits.context ) ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_CANCELLED;
+			return false;
+		}
+		idVec2		xy[ 3 ];
+		bspVertex_t points[ 3 ];
+		for ( int j = 0; j < 3; ++j ) {
+			int index;
+			if ( !bsp.ReadIndex( surface.firstIndex + i + j, index ) ||
+				 !bsp.ReadVertex( surface.firstVertex + index, points[ j ] ) ) {
+				return false;
+			}
+			const idVec3 position( points[ j ].xyz[ 0 ], points[ j ].xyz[ 1 ], points[ j ].xyz[ 2 ] );
+			xy[ j ].Set( axes[ 0 ].ToVec3( ) * position, axes[ 1 ].ToVec3( ) * position );
+		}
+		idMat2		edges( xy[ 1 ] - xy[ 0 ], xy[ 2 ] - xy[ 0 ] );
+		const float area = idMath::Fabs( edges.Determinant( ) );
+		if ( area <= largest || !edges.InverseSelf( ) ) {
+			continue;
+		}
+		largest = area;
+		for ( int channel = 0; channel < 2; ++channel ) {
+			const float	 base = points[ 0 ].st[ channel ];
+			const idVec2 gradient =
+				edges * idVec2( points[ 1 ].st[ channel ] - base, points[ 2 ].st[ channel ] - base );
+			rows[ channel ].Set( gradient.x, gradient.y, base - gradient * xy[ 0 ] );
+		}
+	}
+	if ( largest == 0 ) {
+		return false;
+	}
+	// Q3 rounds each draw coordinate to an eighth after clipping the winding.
+	// Project the half-grid error onto the stored plane and allow for float roundoff.
+	const float planeTolerance =
+		( idMath::Fabs( normal.x ) + idMath::Fabs( normal.y ) + idMath::Fabs( normal.z ) ) / 16.0f + 0.0005f;
+	for ( int i = 0; i < surface.vertexCount; ++i ) {
+		bspVertex_t vertex;
+		if ( !bsp.ReadVertex( surface.firstVertex + i, vertex ) ) {
+			return false;
+		}
+		const idVec3 position( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
+		if ( idMath::Fabs( normal * position - side.plane.distance ) > planeTolerance ) {
+			return false;
+		}
+		const idVec3 xy( axes[ 0 ].ToVec3( ) * position, axes[ 1 ].ToVec3( ) * position, 1 );
+		for ( int channel = 0; channel < 2; ++channel ) {
+			if ( idMath::Fabs( rows[ channel ] * xy - vertex.st[ channel ] ) > 0.001f ) {
+				return AxialBrushTextureMatrix( bsp, side, surface, axes, normal, matrix, planeTolerance, settings,
+												report );
+			}
+		}
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		for ( int j = 0; j < 3; ++j ) {
+			matrix[ i ][ j ] = rows[ i ][ j ];
+		}
+	}
+	return true;
+}
+
+// A Raven brush side links to only one draw surface after the face is split.
+// Index unlinked planar fragments by shader and test only emitted brush sides.
+static bool ChargeBrushWork( uint64_t cost, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( cost > settings.geometry.limits.maximumReferences - report.references ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_WORK_LIMIT;
+		return false;
+	}
+	report.references += cost;
+	return true;
+}
+
+// BSP planar draw records are convex windings, sometimes with an interior fan
+// vertex or collinear T-junctions. Check the indexed area before using the hull.
+static bool FragmentWinding( const bspView_t &bsp, const bspSurface_t &surface, const idVec3 &normal,
+							 idWinding &winding, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( surface.vertexCount < 3 || surface.vertexCount > MAX_BRUSH_UV_VERTICES || surface.indexCount < 3 ||
+		 surface.indexCount > 3 * MAX_BRUSH_UV_VERTICES ) {
+		return false;
+	}
+	if ( !ChargeBrushWork( uint64_t( surface.vertexCount ) * surface.vertexCount + surface.indexCount, settings,
+						   report ) ) {
+		return false;
+	}
+	idVec3 points[ MAX_BRUSH_UV_VERTICES ];
+	for ( int i = 0; i < surface.vertexCount; ++i ) {
+		bspVertex_t vertex;
+		if ( !bsp.ReadVertex( surface.firstVertex + i, vertex ) ) {
+			return false;
+		}
+		points[ i ].Set( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
+	}
+	// Seed the convex winding from a nondegenerate indexed triangle; later
+	// vertices can include T-junctions or an interior fan center.
+	winding.SetNumPoints( surface.vertexCount + 4 );
+	winding.SetNumPoints( 0 );
+	float area = 0;
+	for ( int i = 0; i < surface.indexCount; i += 3 ) {
+		int ids[ 3 ];
+		for ( int j = 0; j < 3; ++j ) {
+			if ( !bsp.ReadIndex( surface.firstIndex + i + j, ids[ j ] ) || ids[ j ] < 0 ||
+				 ids[ j ] >= surface.vertexCount ) {
+				return false;
+			}
+		}
+		const float tri = idWinding::TriangleArea( points[ ids[ 0 ] ], points[ ids[ 1 ] ], points[ ids[ 2 ] ] );
+		if ( tri > 0 && winding.GetNumPoints( ) == 0 ) {
+			for ( int j = 0; j < 3; ++j ) {
+				winding.AddToConvexHull( points[ ids[ j ] ], normal, 0.00001f );
+			}
+		}
+		area += tri;
+	}
+	if ( winding.GetNumPoints( ) < 3 ) {
+		return false;
+	}
+	for ( int i = 0; i < surface.vertexCount; ++i ) {
+		winding.AddToConvexHull( points[ i ], normal, 0.00001f );
+	}
+	winding.RemoveColinearPoints( normal, 0.00001f );
+	if ( winding.GetNumPoints( ) < 3 || idMath::Fabs( area - winding.GetArea( ) ) > Max( 0.0001f, area * 0.000002f ) ) {
+		return false;
+	}
+	return true;
+}
+
+// Require an interval along opposite edges. A single common corner is insufficient.
+// The convex hull builder gives both coplanar windings the same orientation.
+static bool SharedFragmentEdge( const idWinding &a, const idWinding &b ) {
+	const float epsilon = 0.0005f;
+	for ( int i = 0; i < a.GetNumPoints( ); ++i ) {
+		const idVec3 start	= a[ i ].ToVec3( );
+		idVec3		 axis	= a[ ( i + 1 ) % a.GetNumPoints( ) ].ToVec3( ) - start;
+		const float	 length = axis.Normalize( );
+		for ( int j = 0; j < b.GetNumPoints( ); ++j ) {
+			const idVec3 x	= b[ j ].ToVec3( ) - start;
+			const idVec3 y	= b[ ( j + 1 ) % b.GetNumPoints( ) ].ToVec3( ) - start;
+			const float	 hi = x * axis;
+			const float	 lo = y * axis;
+			if ( Min( length, hi ) - Max( 0.0f, lo ) > epsilon && ( x - axis * hi ).LengthSqr( ) <= epsilon * epsilon &&
+				 ( y - axis * lo ).LengthSqr( ) <= epsilon * epsilon ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+class brushSiblingIndex_t {
+	idList<int>			  head;
+	idList<int>			  next;
+	idList<unsigned char> owners;
+	idList<int>			  ownerSide;
+	idList<int>			  ownerBrush;
+	idList<int>			  depth;
+	const siblingUV_t	 *uvModes = NULL;
+
+public:
+	int Brush( int source ) const {
+		return ownerBrush[ source ];
+	}
+
+	int Depth( int source ) const {
+		return depth[ source ];
+	}
+
+	int Side( int source ) const {
+		return ownerSide[ source ];
+	}
+
+	int First( int shader ) const {
+		return head[ shader ];
+	}
+
+	int Next( int source ) const {
+		return next[ source ];
+	}
+
+public:
+	const idList<unsigned char> &Owners( ) const {
+		return owners;
+	}
+
+	bool Build( const bspView_t &bsp, int modelIndex, const siblingUV_t *modes, uint64_t &work ) {
+		uvModes = modes;
+		bspModel_t model;
+		if ( !bsp.ReadModel( modelIndex, model ) ) {
+			return false;
+		}
+		const int	   sides = bsp.RecordCount( LUMP_BRUSH_SIDES );
+		const uint64_t cost	 = uint64_t( sides ) + model.surfaceCount;
+		if ( cost > work ) {
+			return false;
+		}
+		work -= cost;
+		head.SetNum( bsp.RecordCount( LUMP_SHADERS ) );
+		next.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
+		owners.SetNum( next.Num( ) );
+		ownerSide.SetNum( next.Num( ) );
+		ownerBrush.SetNum( next.Num( ) );
+		depth.SetNum( next.Num( ) );
+		for ( int i = 0; i < head.Num( ); ++i ) {
+			head[ i ] = -1;
+		}
+		for ( int i = 0; i < next.Num( ); ++i ) {
+			next[ i ]		= -1;
+			owners[ i ]		= 0;
+			ownerSide[ i ]	= -1;
+			ownerBrush[ i ] = -1;
+			depth[ i ]		= 0;
+		}
+		for ( int i = 0; i < sides; ++i ) {
+			bspBrushSide_t side;
+			if ( !bsp.ReadBrushSide( i, side ) ) {
+				return false;
+			}
+			if ( side.surface >= 0 && side.surface < next.Num( ) ) {
+				next[ side.surface ] = -2;
+			}
+		}
+		for ( int i = model.firstSurface; i < model.firstSurface + model.surfaceCount; ++i ) {
+			bspSurface_t surface;
+			if ( !bsp.ReadSurface( i, surface ) ) {
+				return false;
+			}
+			if ( next[ i ] == -2 || surface.type != MST_PLANAR || surface.indexCount < 3 ) {
+				continue;
+			}
+			next[ i ]			   = head[ surface.shader ];
+			head[ surface.shader ] = i;
+		}
+		return true;
+	}
+
+	bool Match( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
+				const float matrix[ 2 ][ 3 ], const mapSettings_t &settings, mapReport_t &report ) {
+		if ( head[ side.source.shader ] < 0 ) {
+			return true;
+		}
+		const idVec3   normal( side.plane.normal[ 0 ], side.plane.normal[ 1 ], side.plane.normal[ 2 ] );
+		idMapBrushSide basis;
+		basis.SetPlane( idPlane( normal, side.plane.distance ) );
+		const idVec3 rows[ 2 ] = { idVec3( matrix[ 0 ][ 0 ], matrix[ 0 ][ 1 ], matrix[ 0 ][ 2 ] ),
+								   idVec3( matrix[ 1 ][ 0 ], matrix[ 1 ][ 1 ], matrix[ 1 ][ 2 ] ) };
+		basis.SetTextureMatrix( rows );
+		idVec4 axes[ 2 ];
+		basis.GetTextureVectors( axes );
+		idList<int> candidates;
+		for ( int i = head[ side.source.shader ]; i >= 0; i = next[ i ] ) {
+			bspSurface_t surface;
+			if ( !bsp.ReadSurface( i, surface ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			bool  match		 = true;
+			float shift[ 2 ] = { };
+			for ( int v = 0; v < surface.vertexCount && match; ++v ) {
+				const uint64_t cost = hull.sides.Num( ) + 1;
+				if ( cost > settings.geometry.limits.maximumReferences - report.references ) {
+					report.error		  = MAP_GEOMETRY_ERROR;
+					report.geometry.error = GEOMETRY_WORK_LIMIT;
+					return false;
+				}
+				report.references += cost;
+				bspVertex_t vertex;
+				if ( !bsp.ReadVertex( surface.firstVertex + v, vertex ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+				const idVec3 pos( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
+				const float	 distance = normal * pos - side.plane.distance;
+				const float	 tolerance =
+					( idMath::Fabs( normal.x ) + idMath::Fabs( normal.y ) + idMath::Fabs( normal.z ) ) / 16.0f +
+					0.0005f;
+				if ( idMath::Fabs( distance ) > tolerance ||
+					 normal * idVec3( vertex.normal[ 0 ], vertex.normal[ 1 ], vertex.normal[ 2 ] ) < 0.99f ) {
+					match = false;
+					break;
+				}
+				for ( int c = 0; c < 2; ++c ) {
+					const float delta = axes[ c ].ToVec3( ) * pos + axes[ c ].w - vertex.st[ c ];
+					if ( v == 0 && uvModes[ surface.shader ] == SIBLING_UV_REPEAT ) {
+						shift[ c ] = idMath::Rint( delta );
+					}
+					if ( idMath::Fabs( delta - shift[ c ] ) > 0.001f ) {
+						match = false;
+						break;
+					}
+				}
+				for ( int k = 0; k < hull.sides.Num( ) && match; ++k ) {
+					const bspPlane_t &plane = hull.sides[ k ].plane;
+					const idVec3	  n( plane.normal[ 0 ], plane.normal[ 1 ], plane.normal[ 2 ] );
+					const float		  epsilon =
+						( idMath::Fabs( n.x ) + idMath::Fabs( n.y ) + idMath::Fabs( n.z ) ) / 16.0f + 0.0005f;
+					match = n * pos - plane.distance <= epsilon;
+				}
+			}
+			if ( match ) {
+				candidates.Append( i );
+			}
+		}
+		if ( candidates.Num( ) == 0 ) {
+			return true;
+		}
+		idList<int> frontier;
+		frontier.Append( side.source.surface );
+		for ( int wave = 1; frontier.Num( ) != 0; ++wave ) {
+			idList<int> nextWave;
+			for ( int f = 0; f < frontier.Num( ); ++f ) {
+				bspSurface_t seed;
+				idWinding	 boundary;
+				if ( !bsp.ReadSurface( frontier[ f ], seed ) ||
+					 !FragmentWinding( bsp, seed, normal, boundary, settings, report ) ) {
+					if ( report.error != MAP_OK ) {
+						return false;
+					}
+					continue;
+				}
+				for ( int c = candidates.Num( ) - 1; c >= 0; --c ) {
+					const int	 id = candidates[ c ];
+					bspSurface_t fragment;
+					idWinding	 other;
+					if ( !bsp.ReadSurface( id, fragment ) ||
+						 !FragmentWinding( bsp, fragment, normal, other, settings, report ) ) {
+						if ( report.error != MAP_OK ) {
+							return false;
+						}
+						continue;
+					}
+					if ( !ChargeBrushWork( uint64_t( boundary.GetNumPoints( ) ) * other.GetNumPoints( ), settings,
+										   report ) ) {
+						return false;
+					}
+					if ( !SharedFragmentEdge( boundary, other ) ) {
+						continue;
+					}
+					if ( owners[ id ] == 0 ) {
+						ownerBrush[ id ] = hull.sourceBrush;
+						ownerSide[ id ]	 = side.sourceSide;
+						depth[ id ]		 = wave;
+						owners[ id ]	 = 1;
+					} else if ( ownerSide[ id ] != side.sourceSide ) {
+						owners[ id ] = 2;
+					}
+					nextWave.Append( id );
+					candidates.RemoveIndex( c );
+				}
+			}
+			frontier.Swap( nextWave );
+		}
+		return true;
+	}
+};
+
+static bool TranslationOnly( const idMaterial &material ) {
+	const int size = material.GetTextLength( );
+	if ( size <= 0 || size > 1024 * 1024 ) {
+		return false;
+	}
+	idList<char> text;
+	text.SetNum( size + 1 );
+	material.GetText( text.Ptr( ) );
+	idLexer lexer;
+	lexer.SetFlags( LEXFL_NOFATALERRORS );
+	lexer.LoadMemory( text.Ptr( ), size, material.GetName( ) );
+	idToken token;
+	bool	scroll = false;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( !token.Icmp( "scale" ) || !token.Icmp( "centerScale" ) || !token.Icmp( "rotate" ) ||
+			 !token.Icmp( "shear" ) ) {
+			return false;
+		}
+		if ( !token.Icmp( "scroll" ) || !token.Icmp( "translate" ) ) {
+			scroll = true;
+		}
+	}
+	return scroll && !lexer.HadError( );
+}
+
+static siblingUV_t SiblingMaterialUV( const idMaterial *material ) {
+	if ( material == NULL || ( material->Deform( ) != DFRM_NONE && material->Deform( ) != DFRM_EXPAND ) ||
+		 material->GetNumStages( ) == 0 ) {
+		return SIBLING_UV_UNSUPPORTED;
+	}
+	bool repeating = true;
+	for ( int i = 0; i < material->GetNumStages( ); ++i ) {
+		const ::shaderStage_t *stage = material->GetStage( i );
+		if ( stage->newStage != NULL || stage->vertexColor != SVC_IGNORE ) {
+			return SIBLING_UV_UNSUPPORTED;
+		}
+		const idImage *image = stage->texture.image;
+		// Animated scroll preserves integer UV offsets. A dynamic scale or rotation does not.
+		if ( stage->texture.hasMatrix && !TranslationOnly( *material ) ) {
+			repeating = false;
+		}
+		if ( image == NULL ) {
+			repeating = false;
+		} else if ( image->GetRepeat( ) != TR_REPEAT && idStr::Icmp( image->GetName( ), "_white" ) &&
+					idStr::Icmp( image->GetName( ), "_flat" ) && idStr::Icmp( image->GetName( ), "_black" ) ) {
+			repeating = false;
+		}
+	}
+	return repeating ? SIBLING_UV_REPEAT : SIBLING_UV_EXACT;
+}
+
+static bool TexturedBrushSide( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
+							   const bspSurface_t &surface, float matrix[ 2 ][ 3 ], const mapSettings_t &settings,
+							   mapReport_t &report ) {
+	return BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) &&
+		   settings.brushSiblings->Match( bsp, hull, side, matrix, settings, report );
+}
+
+// Bound a render-only brush by the retail draw winding. A single side can
+// cover several clipped fragments, particularly on translucent liquids.
+static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
+							 const bspSurface_t &surface, float matrix[ 2 ][ 3 ], idList<bspPlane_t> &planes,
+							 const mapSettings_t &settings, mapReport_t &report ) {
+	if ( surface.vertexCount < 3 || surface.vertexCount > MAX_BRUSH_UV_VERTICES || surface.indexCount < 3 ||
+		 surface.indexCount > 3 * MAX_BRUSH_UV_VERTICES ||
+		 !BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) ) {
+		return false;
+	}
+	const idVec3 normal( side.plane.normal[ 0 ], side.plane.normal[ 1 ], side.plane.normal[ 2 ] );
+	idWinding	 winding;
+	if ( !FragmentWinding( bsp, surface, normal, winding, settings, report ) ) {
+		return false;
+	}
+	idWinding combined;
+	combined			   = winding;
+	float			  area = winding.GetArea( );
+	idList<idWinding> pieces;
+	pieces.SetNum( 1 );
+	pieces[ 0 ]	   = winding;
+	bool separable = true;
+	for ( int id = settings.brushSiblings->First( surface.shader ); id >= 0; id = settings.brushSiblings->Next( id ) ) {
+		if ( settings.brushSiblings->Owners( )[ id ] != 1 || settings.brushSiblings->Side( id ) != side.sourceSide ) {
+			continue;
+		}
+		bspSurface_t fragment;
+		idWinding	 part;
+		if ( !bsp.ReadSurface( id, fragment ) || !FragmentWinding( bsp, fragment, normal, part, settings, report ) ) {
+			return false;
+		}
+		for ( int k = 0; k < pieces.Num( ); ++k ) {
+			bool apart = false;
+			if ( !ChargeBrushWork( 2u * uint64_t( pieces[ k ].GetNumPoints( ) + part.GetNumPoints( ) ) *
+									   ( pieces[ k ].GetNumPoints( ) + part.GetNumPoints( ) ),
+								   settings, report ) ) {
+				return false;
+			}
+			for ( int orientation = 0; orientation < 2 && !apart; ++orientation ) {
+				const idWinding &a = orientation ? part : pieces[ k ];
+				const idWinding &b = orientation ? pieces[ k ] : part;
+				for ( int j = 0; j < a.GetNumPoints( ) && !apart; ++j ) {
+					const idVec3 start	= a[ j ].ToVec3( );
+					idVec3		 inward = normal.Cross( a[ ( j + 1 ) % a.GetNumPoints( ) ].ToVec3( ) - start );
+					inward.Normalize( );
+					if ( inward * ( a.GetCenter( ) - start ) < 0 ) {
+						inward = -inward;
+					}
+					apart = true;
+					for ( int v = 0; v < b.GetNumPoints( ); ++v ) {
+						if ( inward * ( b[ v ].ToVec3( ) - start ) > 0.00001f ) {
+							apart = false;
+							break;
+						}
+					}
+				}
+			}
+			if ( !apart ) {
+				separable = false;
+				break;
+			}
+		}
+		if ( !separable ) {
+			break;
+		}
+		pieces.SetNum( pieces.Num( ) + 1 );
+		pieces[ pieces.Num( ) - 1 ] = part;
+		area += part.GetArea( );
+		for ( int v = 0; v < part.GetNumPoints( ); ++v ) {
+			combined.AddToConvexHull( part[ v ].ToVec3( ), normal, 0.00001f );
+		}
+	}
+	if ( separable && idMath::Fabs( combined.GetArea( ) - area ) <= Max( 0.0001f, area * 0.000002f ) ) {
+		winding = combined;
+	}
+	planes.Clear( );
+	planes.Append( side.plane );
+	for ( int i = 0; i < hull.sides.Num( ); ++i ) {
+		const collisionSide_t &back = hull.sides[ i ];
+		if ( back.sourceSide != side.sourceSide && !back.compilerBevel ) {
+			planes.Append( back.plane );
+		}
+	}
+	const idVec3 center = winding.GetCenter( );
+	for ( int i = 0; i < winding.GetNumPoints( ); ++i ) {
+		const idVec3 &a = winding[ i ].ToVec3( );
+		const idVec3 &b = winding[ ( i + 1 ) % winding.GetNumPoints( ) ].ToVec3( );
+		idVec3		  n = normal.Cross( b - a );
+		if ( n.Normalize( ) == 0 ) {
+			return false;
+		}
+		if ( n * ( center - a ) > 0 ) {
+			n = -n;
+		}
+		bspPlane_t edge		= { { n.x, n.y, n.z }, n * a };
+		bool	   parallel = false;
+		for ( int j = 1; j < planes.Num( ); ++j ) {
+			const float *v = planes[ j ].normal;
+			if ( n.Compare( idVec3( v[ 0 ], v[ 1 ], v[ 2 ] ), 0.000001f ) ) {
+				planes[ j ].distance = Min( planes[ j ].distance, edge.distance );
+				parallel			 = true;
+				break;
+			}
+		}
+		if ( !parallel ) {
+			planes.Append( edge );
+		}
+	}
+	return true;
+}
+
 static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
 					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
 					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
@@ -7483,9 +8264,18 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
 					   bool inlineWorld = false, bool bakeOnlyPoints = false,
-					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false ) {
+					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false,
+					   bool brushWorld = false ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
+	if ( brushWorld ) {
+		if ( materials == NULL || materialCount != bsp.RecordCount( LUMP_SHADERS ) ) {
+			return false;
+		}
+		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
+					 ( sizeof( bool ) + 7 * sizeof( int ) + sizeof( unsigned char ) );
+		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SHADERS ) ) + 16 ) * ( sizeof( int ) + sizeof( siblingUV_t ) );
+	}
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
 		common->Warning( "jkxQ3Convert: scene dependencies exhaust working memory" );
 		return false;
@@ -7578,11 +8368,12 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.sourceBspSha256 = sourceHash;
 	settings.assetNamespace	 = outputNamespace.assets;
 	const idStr base		 = idStr( outputNamespace.maps ) + "/" + stem;
-	idStr		outputs[ 5 ];
+	idStr		outputs[ 6 ];
 	outputs[ 0 ] = outputNamespace.Assets( "materials" ) + stem + ".mtr";
 	outputs[ 1 ] = idStr( "maps/" ) + base + ".map";
 	outputs[ 2 ] = idStr( "maps/" ) + base + ".entities.json";
-	outputs[ 3 ] = outputNamespace.Assets( "models" ) + stem + ".lwo";
+	outputs[ 3 ] =
+		brushWorld ? idStr( "reports/" ) + base + ".residual.lwo" : outputNamespace.Assets( "models" ) + stem + ".lwo";
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
 	if ( campaign == NULL && idStr::Icmp( stem, "pit" ) == 0 && idStr::Icmp( outputNamespace.maps, "jk2" ) == 0 ) {
 		settings.jk2TavionDuel		 = true;
@@ -7601,9 +8392,14 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.scriptRunners	   = campaign->entries.Ptr( );
 		settings.scriptRunnerCount = campaign->entries.Num( );
 	}
-	idStr	  pending[ 5 ];
-	const int count = campaign != NULL && campaign->script.Length( ) > 0 ? 5 : ( withModel ? 4 : 3 );
+	outputs[ 5 ] = idStr( "reports/" ) + base + ".surfaces.tsv";
+	idStr	   pending[ 6 ];
+	const bool hasScript = campaign != NULL && campaign->script.Length( ) > 0;
+	const int  count	 = brushWorld ? 6 : ( hasScript ? 5 : ( withModel ? 4 : 3 ) );
 	for ( int i = 0; i < count; ++i ) {
+		if ( i == 4 && !hasScript ) {
+			continue;
+		}
 		pending[ i ] = i == 1 && projectorAreas != NULL ? idStr( "maps/" ) + base + "_area_pending.map"
 														: outputs[ i ] + ".pending";
 		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending[ i ], NULL ) >= 0 ) {
@@ -7617,6 +8413,30 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.surfaceLightPrefix	   = surfaceLightPrefix.c_str( );
 	settings.skipProvisionalRamps  = skipProvisionalRamps;
 	settings.renderModel	= withModel ? outputs[ 3 ].c_str( ) : NULL;
+	brushSiblingIndex_t brushSiblings;
+	idList<siblingUV_t> siblingMaterials;
+	idList<bool>		nativeSurfaces;
+	if ( brushWorld ) {
+		nativeSurfaces.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
+		for ( int i = 0; i < nativeSurfaces.Num( ); ++i ) {
+			nativeSurfaces[ i ] = false;
+		}
+		siblingMaterials.SetNum( materialCount );
+		for ( int shader = 0; shader < materialCount; ++shader ) {
+			const idMaterial *material =
+				materials[ shader ] != NULL ? declManager->FindMaterial( materials[ shader ], false ) : NULL;
+			siblingMaterials[ shader ] = SiblingMaterialUV( material );
+		}
+		if ( !brushSiblings.Build( bsp, modelIndex, siblingMaterials.Ptr( ),
+								   settings.geometry.limits.maximumReferences ) ) {
+			return false;
+		}
+		settings.brushSiblings		= &brushSiblings;
+		settings.brushTextureMatrix = TexturedBrushSide;
+		settings.nonBlockingFace	= NonBlockingFace;
+		settings.brushMaterials		= materials;
+		settings.nativeSurfaces		= &nativeSurfaces;
+	}
 	mapReport_t materialReport;
 	mapReport_t mapReport;
 	mapReport_t entityReport;
@@ -7631,15 +8451,18 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	lwoReport_t modelReport;
 	bool		success = true;
-	int			created = 0;
+	bool		created[ 6 ] = { };
 	for ( int i = 0; i < count && success; ++i ) {
+		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) ) {
+			continue;
+		}
 		idFileLocal file( fileSystem->OpenFileWrite( pending[ i ] ) );
 		if ( static_cast<idFile *>( file ) == NULL ) {
 			common->Warning( "jkxQ3Convert: cannot open pending output %s", pending[ i ].c_str( ) );
 			success = false;
 			break;
 		}
-		++created;
+		created[ i ]		 = true;
 		settings.outputLimit = remainingOutput;
 		if ( i == 0 ) {
 			success = WriteCollisionMaterials( *static_cast<idFile *>( file ), settings, materialReport );
@@ -7656,16 +8479,50 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		} else if ( i == 2 ) {
 			success = WriteEntityProvenance( *static_cast<idFile *>( file ), settings, entityReport );
 			settings.geometry.limits.maximumReferences -= entityReport.references;
+		} else if ( i == 5 ) {
+			bspModel_t world   = { };
+			success			   = bsp.ReadModel( modelIndex, world );
+			const char *header = "surface\ttype\tmaterial\ttriangles\tbrush\tside\twave\tuv\tstatus\n";
+			success			   = success && file->Write( header, strlen( header ) ) == int( strlen( header ) );
+			for ( int j = world.firstSurface; success && j < world.firstSurface + world.surfaceCount; ++j ) {
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				success = bsp.ReadSurface( j, surface ) && bsp.ReadShader( surface.shader, shader );
+				if ( !success ) {
+					break;
+				}
+				const char *status =
+					nativeSurfaces[ j ]
+						? "native-or-empty"
+						: ( surface.type == MST_FLARE || ( shader.surfaceFlags & raven::SURF_NODRAW ) ||
+									( ( shader.contents & raven::CONTENTS_FOG ) && materials[ surface.shader ] == NULL )
+								? "non-drawing"
+								: ( brushSiblings.Owners( )[ j ] == 2
+										? "ambiguous"
+										: ( brushSiblings.Owners( )[ j ] == 1 ? "check-compiled-coverage"
+																			  : "no-proven-owner" ) ) );
+				const idStr line = va(
+					"%d\t%d\t%s\t%d\t%d\t%d\t%d\t%s\t%s\n", j, int( surface.type ), shader.name, surface.indexCount / 3,
+					brushSiblings.Brush( j ), brushSiblings.Side( j ), brushSiblings.Depth( j ),
+					siblingMaterials[ surface.shader ] == SIBLING_UV_REPEAT ? "repeat" : "exact", status );
+				success = uint64_t( file->Tell( ) ) + line.Length( ) <= remainingOutput &&
+						  file->Write( line.c_str( ), line.Length( ) ) == line.Length( );
+			}
 		} else if ( i == 4 ) {
 			const int length = campaign->script.Length( );
 			success			 = uint64_t( length ) <= remainingOutput &&
 							   file->Write( campaign->script.GetDataPtr( ), length ) == length;
 		} else {
 			lwoSettings_t modelSettings;
-			modelSettings.geometry = settings.geometry;
+			modelSettings.geometry			= settings.geometry;
 			modelSettings.materialNames		= materials;
 			modelSettings.materialNameCount = materialCount;
 			modelSettings.spriteMaterials	= sprites.Ptr( );
+			modelSettings.nativeSurfaces	= settings.nativeSurfaces;
+			if ( brushWorld ) {
+				modelSettings.siblingOwners	   = &brushSiblings.Owners( );
+				modelSettings.siblingMaterials = siblingMaterials.Ptr( );
+			}
 			modelSettings.omitFogBoundaries = materials != NULL;
 			modelSettings.outputLimit		= remainingOutput;
 			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), modelSettings, modelReport );
@@ -7675,7 +8532,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 							   : i == 1 ? mapReport.bytesWritten
 							   : i == 2 ? entityReport.bytesWritten
 							   : i == 3 ? modelReport.bytesWritten
-										: uint64_t( campaign->script.Length( ) );
+										: uint64_t( file->Tell( ) );
 			success = file->Sync( );
 		}
 	}
@@ -7691,11 +8548,14 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			success = false;
 		}
 	}
-	int promoted = 0;
+	bool promoted[ 6 ] = { };
 	for ( int i = 0; i < count && success; ++i ) {
+		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) ) {
+			continue;
+		}
 		success = fileSystem->PromoteFile( pending[ i ], outputs[ i ] );
 		if ( success ) {
-			++promoted;
+			promoted[ i ] = true;
 		}
 	}
 	if ( success ) {
@@ -7705,11 +8565,15 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 	}
 	if ( !success ) {
-		for ( int i = 0; i < created; ++i ) {
-			fileSystem->RemoveFileChecked( pending[ i ] );
+		for ( int i = 0; i < count; ++i ) {
+			if ( created[ i ] ) {
+				fileSystem->RemoveFileChecked( pending[ i ] );
+			}
 		}
-		for ( int i = 0; i < promoted; ++i ) {
-			fileSystem->RemoveFileChecked( outputs[ i ] );
+		for ( int i = 0; i < count; ++i ) {
+			if ( promoted[ i ] ) {
+				fileSystem->RemoveFileChecked( outputs[ i ] );
+			}
 		}
 		if ( modelReport.error == LWO_BAD_SPRITE ) {
 			common->Warning( "jkxQ3Convert: source surface %d is not a supported billboard quad",
@@ -9344,7 +10208,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
 							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL,
 							bool skipProvisionalRamps = false, const char *sourceBsp = NULL, bool captionsOnly = false,
-							bool scriptOnly = false ) {
+							bool scriptOnly = false, bool brushWorld = false ) {
 	if ( playerDefinition != NULL ) {
 		const bool bryarOnly = idStr::Cmp( playerDefinition, "player_bryar" ) == 0;
 		if ( !HasPlayerBryarSceneBundle( ) || ( !bryarOnly && !HasPlayerE11SceneBundle( ) ) ) {
@@ -10436,11 +11300,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
-								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
-								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
-								 emitRunners ? &campaign : NULL, projectorProc != NULL ? &projectorAreas : NULL,
-								 projectorMapCRC, inlineWorld, bakeOnlyPoints, triangleTrace, skipProvisionalRamps );
+			success =
+				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
+						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
+						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL,
+						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
+						   triangleTrace, skipProvisionalRamps, brushWorld );
 		}
 	}
 	if ( !success ) {
@@ -11794,8 +12659,8 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		int			count;
 	};
 
-	// The Raven torso-to-weapon mapping uses frame 0 for ready, frames 1Ã¢â‚¬â€œ6
-	// for firing, 6Ã¢â‚¬â€œ10 for dropping and 11Ã¢â‚¬â€œ14 for raising.
+	// The Raven torso-to-weapon mapping uses frame 0 for ready, frames 1ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“6
+	// for firing, 6ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“10 for dropping and 11ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“14 for raising.
 	const clip_t clips[]   = { { va( "models/jk2/%s_idle.md5anim", stem ), 0, 1 },
 							   { va( "models/jk2/%s_fire.md5anim", stem ), 1, 6 },
 							   { va( "models/jk2/%s_putaway.md5anim", stem ), 6, 5 },
@@ -22318,11 +23183,12 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	const bool areaTrim =
 		scene && optionArgc >= 9 && idStr::Icmp( args.Argv( optionArgc - 3 ), "trim-area-sides" ) == 0;
 	const int  areaArgc	   = areaTrim ? optionArgc - 3 : optionArgc;
+	const bool brushWorld	  = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "brush-world" ) == 0;
 	const bool explicitInline = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "inline-world" ) == 0;
 	const bool explicitStatic = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "static-world" ) == 0;
-	const int  worldArgc	  = areaArgc - int( explicitInline || explicitStatic );
+	const int  worldArgc	  = areaArgc - int( explicitInline || explicitStatic || brushWorld );
 	const bool emitRunners = scene && worldArgc >= 7 && idStr::Icmp( args.Argv( worldArgc - 1 ), "jk2-runners" ) == 0;
-	const bool inlineWorld = explicitInline || ( emitRunners && !explicitStatic );
+	const bool inlineWorld	  = brushWorld || explicitInline || ( emitRunners && !explicitStatic );
 	const int  runnerArgc  = worldArgc - int( emitRunners );
 	const bool bakeOnlyPoints =
 		scene && runnerArgc >= 7 && idStr::Icmp( args.Argv( runnerArgc - 1 ), "bake-only-points" ) == 0;
@@ -22355,7 +23221,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf(
 			"jkxQ3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
 			"[trim-points|trim-spots|trim-lights <spacing> <reference depth>] [surface-lights] "
-			"[group-points] [bake-only-points] [jk2-runners] [inline-world|static-world] [trim-area-sides <OS PROC "
+			"[group-points] [bake-only-points] [jk2-runners] [inline-world|static-world|brush-world] [trim-area-sides "
+			"<OS PROC "
 			"path> <map geometry CRC>] [jk2-player-bryar|jk2-player-e11|jk2-player-kyle] [jk2-next-base <converted "
 			"Base stem>] "
 			"[trim-world-triangles "
@@ -22776,7 +23643,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
 							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition,
-							skipProvisionalRamps, args.Argv( 2 ), captionsOnly, scriptOnly );
+							skipProvisionalRamps, args.Argv( 2 ), captionsOnly, scriptOnly, brushWorld );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

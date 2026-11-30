@@ -376,7 +376,7 @@ def extract_bsps(retail: Path, destination: Path) -> tuple[dict[str, Path], dict
     archives = sorted((path for path in retail.iterdir() if path.suffix.casefold() == ".pk3"),
                       key=lambda path: path.name.casefold(), reverse=True)
     if not 1 <= len(archives) <= 32 or len({path.name.casefold() for path in archives}) != len(archives):
-        raise ValueError("Expected 1–32 case-distinct retail PK3 archive names")
+        raise ValueError("Expected 1Ã¢â‚¬â€œ32 case-distinct retail PK3 archive names")
     for path in archives:
         require_file(path)
     found, identities = {}, {}
@@ -571,7 +571,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
         require_file(game / "models/jk2" / name)
 
 
-def scene_arguments(retail: Path, kind: str, source: Path, lighting: str) -> list[str]:
+def scene_arguments(retail: Path, kind: str, source: Path, lighting: str, *, brush_world: bool = False) -> list[str]:
     stem = STEMS[kind]
     command = ["+jkxQ3Convert"]
     command.extend(("--namespace", ASSET_NAMESPACE))
@@ -580,7 +580,10 @@ def scene_arguments(retail: Path, kind: str, source: Path, lighting: str) -> lis
         command.extend(("trim-lights", "8", "64", "surface-lights"))
     if lighting == GROUPED_GRID_LIGHTING:
         command.append("group-points")
-    command.extend(("jk2-runners", "jk2-player-kyle"))
+    command.append("jk2-runners")
+    if brush_world:
+        command.append("brush-world")
+    command.append("jk2-player-kyle")
     if kind == "post":
         command.extend(("jk2-next-base", STEMS["base"]))
     if lighting != "retained":
@@ -638,9 +641,9 @@ def refresh_staged_script(args, kind: str) -> None:
     print(f"{relative.as_posix()}: {prior_hash} -> {new_hash}")
 
 
-def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, lighting: str) -> None:
+def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, lighting: str, *, brush_world: bool = False) -> None:
     stem = STEMS[kind]
-    command = scene_arguments(retail, kind, source, lighting)
+    command = scene_arguments(retail, kind, source, lighting, brush_world=brush_world)
     command.extend(("+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "sight-grid", str(source), stem))
     command.extend(("+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "waypoints", str(source), stem, str(retail)))
     log = run(f"{kind}-scene", command)
@@ -655,6 +658,8 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
     mapped = base.with_suffix(".map").read_text(encoding="utf-8")
     if '"title" "jk2"' not in mapped or '"player" "player_kyle"' not in mapped:
         raise ValueError(f"Native scene did not select the native Kyle player: {kind}")
+    if brush_world and '"q3_brush_world" "1"' not in mapped:
+        raise ValueError(f"Native scene omitted the requested brush geometry: {kind}")
     native_entities = {}
     for header in re.findall(r'(?m)^\{\n((?:"[^"\n]+" "[^"\n]*"\n)+)', mapped):
         fields = dict(re.findall(r'(?m)^"([^"]+)" "([^"]*)"$', header))
@@ -715,6 +720,16 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
             raise ValueError("Post scene is missing its armed gameplay Jan actor")
     if kind == "base" and ('"nextMap" "artus_mine"' not in mapped or '"campaign_boundary" "1"' not in mapped):
         raise ValueError("Base scene is missing the Artus campaign boundary")
+
+    if brush_world:
+        from q3_brush_siblings import qualify
+
+        def compile_probe(probe):
+            virtual = probe.relative_to(profile / "jkx").with_suffix("").as_posix()
+            log = run(f"{kind}-sibling-proof", ["+dmap", "savePath", "noCM", "noAAS", "shadowOpt", "1", virtual])
+            if "dmap output root: fs_savepath" not in log or "ERROR:" in log or "leaked" in log.lower():
+                raise ValueError(f"Brush sibling proof failed for {kind}")
+        qualify(base.with_suffix(".map"), compile_probe, source)
 
 
 def compile_scene(run, runtime: Path, profile: Path, kind: str, *, fitted: bool = False) -> None:
@@ -1179,7 +1194,7 @@ def refresh_staged(args: argparse.Namespace) -> None:
         grids = {}
         surfaces = {}
         for kind in ("base", "post"):
-            export_scene(run, scratch, retail, kind, bsps[kind], args.lighting)
+            export_scene(run, scratch, retail, kind, bsps[kind], args.lighting, brush_world=args.brush_world)
             compile_scene(run, runtime, scratch, kind)
             scene = f"jk2/{STEMS[kind]}"
             checked = run(f"{kind}-load-check", [
@@ -1216,7 +1231,7 @@ def refresh_staged(args: argparse.Namespace) -> None:
             "schemaVersion": 1, "title": "jk2", "campaign": "kejim", "sourceBsp": identity,
             "maps": {kind: f"jk2/{stem}" for kind, stem in STEMS.items()},
             "compiler": ["dmap", "savePath", "shadowOpt", "1"], "assetPhases": PHASES,
-            "lighting": args.lighting, "engineSha256": engine_hash, "gameModuleSha256": module_hash,
+            "brushWorld": args.brush_world, "lighting": args.lighting, "engineSha256": engine_hash, "gameModuleSha256": module_hash,
             "outputSha256": receipts, "surfaceVolumesTrimmed": surfaces, "gridBakes": grids,
             "qualification": "Fresh conversion/compilation/bake; full gameplay remains unqualified.",
             "assetReuse": "Existing .install/jkx assets through a read-only lookup overlay.",
@@ -1260,7 +1275,7 @@ def refresh_staged(args: argparse.Namespace) -> None:
         for path in game.rglob("*"):
             if path.is_file():
                 relative = path.relative_to(scratch).as_posix()
-                if path.relative_to(game).parts[0] in (*ASSET_DIRECTORIES, "maps") and before.get(relative) != (path.stat().st_size, path.stat().st_mtime_ns):
+                if path.relative_to(game).parts[0] in (*ASSET_DIRECTORIES, "maps", "reports") and before.get(relative) != (path.stat().st_size, path.stat().st_mtime_ns):
                     owned[relative] = sha256_file(path)
         atomic_write_text(owned_path, json.dumps(owned, indent=2) + "\n")
         lock.rmdir()
@@ -1272,6 +1287,7 @@ def main() -> None:
     parser.add_argument("--title", required=True, choices=("jk2",))
     parser.add_argument("--retail-base", type=Path, required=True)
     parser.add_argument("--q4-basepath", type=Path, required=True)
+    parser.add_argument("--brush-world", action="store_true", help="use native textured world brushes and patches in the scene export")
     parser.add_argument("--lighting", choices=("retained", "raycast-all-live", GROUPED_GRID_LIGHTING), default="retained",
                         help="use retained lights, ray-trimmed surface lights, or grouped lights with native grids")
     parser.add_argument("--output", type=Path, help="fresh profile path inside this workspace's .tmp")
@@ -1393,7 +1409,7 @@ def main() -> None:
         grid_bakes = {}
         surface_fits = {}
         for kind in ("base", "post"):
-            export_scene(run, pending, retail, kind, bsps[kind], args.lighting)
+            export_scene(run, pending, retail, kind, bsps[kind], args.lighting, brush_world=args.brush_world)
             compile_scene(run, runtime, pending, kind)
             if args.lighting != "retained":
                 surface_fits[kind] = fit_surface_lights(run, pending, retail, kind, bsps[kind])
@@ -1422,7 +1438,7 @@ def main() -> None:
             "maps": {"base": f'jk2/{STEMS["base"]}', "post": f"jk2/{STEMS['post']}"},
             "compiler": ["dmap", "savePath", "shadowOpt", "1"], "assetPhases": PHASES,
             "assetBundle": asset_bundle,
-            "lighting": args.lighting,
+            "brushWorld": args.brush_world, "lighting": args.lighting,
             "engineSha256": engine_hash, "gameModuleSha256": module_hash, "outputSha256": output_hashes,
             "qualification": "Conversion and compilation checks only; full gameplay and dependencies unqualified.",
         }
