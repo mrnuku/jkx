@@ -1,0 +1,116 @@
+{
+"classname" "worldspawn"
+{
+( 512 256 -32 ) ( -512 256 -32 ) ( -512 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -512 -256 0 ) ( -512 256 0 ) ( 512 256 0 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -512 -256 0 ) ( 512 -256 0 ) ( 512 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 512 -256 0 ) ( 512 256 0 ) ( 512 256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 512 256 0 ) ( -512 256 0 ) ( -512 256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -512 256 0 ) ( -512 -256 0 ) ( -512 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+}
+{
+( 512 256 320 ) ( -512 256 320 ) ( -512 -256 320 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -512 -256 352 ) ( -512 256 352 ) ( 512 256 352 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -512 -256 352 ) ( 512 -256 352 ) ( 512 -256 320 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 512 -256 352 ) ( 512 256 352 ) ( 512 256 320 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 512 256 352 ) ( -512 256 352 ) ( -512 256 320 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -512 256 352 ) ( -512 -256 352 ) ( -512 -256 320 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+}
+{
+( -512 256 -32 ) ( -544 256 -32 ) ( -544 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -544 -256 352 ) ( -544 256 352 ) ( -512 256 352 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -544 -256 352 ) ( -512 -256 352 ) ( -512 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -512 -256 352 ) ( -512 256 352 ) ( -512 256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -512 256 352 ) ( -544 256 352 ) ( -544 256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -544 256 352 ) ( -544 -256 352 ) ( -544 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+}
+{
+( 544 256 -32 ) ( 512 256 -32 ) ( 512 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 512 -256 352 ) ( 512 256 352 ) ( 544 256 352 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 512 -256 352 ) ( 544 -256 352 ) ( 544 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 544 -256 352 ) ( 544 256 352 ) ( 544 256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 544 256 352 ) ( 512 256 352 ) ( 512 256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 512 256 352 ) ( 512 -256 352 ) ( 512 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+}
+{
+( 544 -256 -32 ) ( -544 -256 -32 ) ( -544 -288 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -544 -288 352 ) ( -544 -256 352 ) ( 544 -256 352 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -544 -288 352 ) ( 544 -288 352 ) ( 544 -288 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 544 -288 352 ) ( 544 -256 352 ) ( 544 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 544 -256 352 ) ( -544 -256 352 ) ( -544 -256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -544 -256 352 ) ( -544 -288 352 ) ( -544 -288 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+}
+{
+( 544 288 -32 ) ( -544 288 -32 ) ( -544 256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -544 256 352 ) ( -544 288 352 ) ( 544 288 352 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -544 256 352 ) ( 544 256 352 ) ( 544 256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 544 256 352 ) ( 544 288 352 ) ( 544 288 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( 544 288 352 ) ( -544 288 352 ) ( -544 288 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+( -544 288 352 ) ( -544 256 352 ) ( -544 256 -32 ) kejim/metal 0 0 0 0.5 0.5 0 0 0
+}
+}
+{
+"classname" "info_player_start"
+"origin" "0 -176 32"
+"angle" "90"
+}
+{
+"classname" "light"
+"origin" "0 0 260"
+"light" "1200"
+}
+// translate_x
+{
+"classname" "misc_model"
+"model" "models/map_objects/cairn/cargo_sm.md3"
+"origin" "-320 0 32"
+}
+// translate_xyz
+{
+"classname" "misc_model"
+"model" "models/map_objects/cairn/cargo_sm.md3"
+"origin" "-160.5 48.25 72.75"
+}
+// yaw
+{
+"classname" "misc_model"
+"model" "models/map_objects/cairn/cargo_sm.md3"
+"origin" "0 0 40"
+"angle" "37"
+}
+// identity_scale
+{
+"classname" "misc_model"
+"model" "models/map_objects/cairn/cargo_sm.md3"
+"origin" "160 0 32"
+"scale" "1 1 1"
+}
+// uniform_scale
+{
+"classname" "misc_model"
+"model" "models/map_objects/cairn/cargo_sm.md3"
+"origin" "320 0 32"
+"scale" "1.5"
+}
+// xyz_rotation
+{
+"classname" "misc_model"
+"model" "models/map_objects/cairn/cargo_sm.md3"
+"origin" "-140 150 128"
+"angles" "23 47 -31"
+}
+// xyz_scale
+{
+"classname" "misc_model"
+"model" "models/map_objects/cairn/cargo_sm.md3"
+"origin" "48 150 96"
+"scale" "0.625 1.375 1.875"
+}
+// combined
+{
+"classname" "misc_model"
+"model" "models/map_objects/cairn/cargo_sm.md3"
+"origin" "280 150 128"
+"angles" "-27 113 39"
+"scale" "0.625 1.375 1.875"
+}

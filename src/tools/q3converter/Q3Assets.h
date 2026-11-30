@@ -24,7 +24,7 @@ public:
 	bool Image( const char *name, assetReference_t &out ) const;
 	// Effective immediate children, sorted by logical path; archive overrides apply.
 	bool List( const char *directory, const char *extension, idList<assetReference_t> &out,
-			   const bspSettings_t &limits = bspSettings_t( ) );
+			   const bspSettings_t &limits = bspSettings_t( ), bool recursive = false );
 	bool Read( const assetReference_t &reference, idList<unsigned char> &out,
 			   uint64_t byteLimit = 64u * 1024u * 1024u );
 	int Count( ) const;

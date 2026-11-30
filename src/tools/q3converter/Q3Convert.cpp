@@ -8265,7 +8265,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
 					   bool inlineWorld = false, bool bakeOnlyPoints = false,
 					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false,
-					   bool brushWorld = false ) {
+					   bool brushWorld = false, const idStr *bakedEntities = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8469,6 +8469,12 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			settings.geometry.limits.maximumReferences -= materialReport.references;
 		} else if ( i == 1 ) {
 			success = WriteCollisionMap( bsp, modelIndex, *static_cast<idFile *>( file ), settings, mapReport );
+			if ( success && bakedEntities != NULL ) {
+				const int length = bakedEntities->Length( );
+				success			 = uint64_t( length ) <= remainingOutput - mapReport.bytesWritten &&
+								   file->Write( bakedEntities->c_str( ), length ) == length;
+				mapReport.bytesWritten += length;
+			}
 			if ( success && campaign != NULL && !campaign->ambienceEntities.IsEmpty( ) ) {
 				const int length = campaign->ambienceEntities.Length( );
 				success			 = uint64_t( length ) <= remainingOutput - mapReport.bytesWritten &&
@@ -10029,7 +10035,22 @@ struct placedMd3Export_t {
 };
 
 static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL,
-							 const char *entityModeShader = NULL, const placedMd3Export_t *placed = NULL );
+							 const char *entityModeShader = NULL, const placedMd3Export_t *placed = NULL,
+							 bool sourcePath = false );
+
+// Keep the retail model hierarchy. Source subdirectories disambiguate equal basenames.
+static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
+	idStr path = member;
+	path.StripFileExtension( );
+	if ( scale != idVec3( 1, 1, 1 ) ) {
+		if ( scale.x == scale.y && scale.x == scale.z ) {
+			path += va( "_%.9gx", scale.x );
+		} else {
+			path += va( "_x%.9gy%.9gz%.9g", scale.x, scale.y, scale.z );
+		}
+	}
+	return path + ".lwo";
+}
 
 static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
 								uint64_t externalMemory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
@@ -10066,6 +10087,334 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 	}
 	return true;
 }
+
+struct bakedRun_t {
+	int mesh;
+	int first;
+	int count;
+};
+
+struct bakedPlacement_t {
+	idStr			   source;
+	idVec3			   origin;
+	idMat3			   axis;
+	idVec3			   scale;
+	idList<bakedRun_t> parts;
+	idStr			   native;
+	bool			   ambiguous = false;
+};
+
+static idVec3 CornerPosition( const surfaceMesh_t &mesh, int index ) {
+	const float *xyz = mesh.vertices[ mesh.indices[ index ] ].xyz;
+	return idVec3( xyz[ 0 ], xyz[ 1 ], xyz[ 2 ] );
+}
+
+static bool FitBakedBasis( const surfaceMesh_t &local, const surfaceMesh_t &world, int first, bakedPlacement_t &fit ) {
+	const idVec3 anchor		 = CornerPosition( local, 0 );
+	const idVec3 destination = CornerPosition( world, first );
+	idMat3		 basis;
+	idMat3		 target;
+	idVec3		 normal;
+	for ( int row = 0; row < 3; ++row ) {
+		float best	 = 0;
+		int	  corner = -1;
+		for ( int i = 1; i < local.indices.Num( ); ++i ) {
+			const idVec3 delta = CornerPosition( local, i ) - anchor;
+			float		 score = delta.LengthSqr( );
+			if ( row == 1 ) {
+				score = basis[ 0 ].Cross( delta ).LengthSqr( );
+			} else if ( row == 2 ) {
+				score = idMath::Fabs( normal * delta );
+			}
+			if ( score > best ) {
+				best   = score;
+				corner = i;
+			}
+		}
+		if ( corner < 0 || best < 1e-8f ) {
+			return false;
+		}
+		basis[ row ]  = CornerPosition( local, corner ) - anchor;
+		target[ row ] = CornerPosition( world, first + corner ) - destination;
+		if ( row == 1 ) {
+			normal = basis[ 0 ].Cross( basis[ 1 ] );
+		}
+	}
+	if ( !basis.InverseSelf( ) ) {
+		return false;
+	}
+	fit.axis = basis * target;
+	for ( int i = 0; i < 3; ++i ) {
+		fit.scale[ i ] = fit.axis[ i ].Normalize( );
+		if ( !( fit.scale[ i ] > 0 && fit.scale[ i ] <= 1024 ) ) {
+			return false;
+		}
+		if ( idMath::Fabs( fit.scale[ i ] - 1 ) < 1e-5f ) {
+			fit.scale[ i ] = 1;
+		}
+	}
+	if ( !( fit.axis.Determinant( ) > 0 ) || !( fit.axis * fit.axis.Transpose( ) ).IsIdentity( 1e-4f ) ) {
+		return false;
+	}
+	fit.axis.OrthoNormalizeSelf( );
+	fit.origin =
+		destination - idVec3( anchor.x * fit.scale.x, anchor.y * fit.scale.y, anchor.z * fit.scale.z ) * fit.axis;
+	return true;
+}
+
+static bool SameModelMaterial( const surfaceMesh_t &part, const surfaceMesh_t &world ) {
+	idStr name = part.shader.name;
+	if ( name.CheckExtension( ".tga" ) || name.CheckExtension( ".jpg" ) || name.CheckExtension( ".png" ) ) {
+		name.StripFileExtension( );
+	}
+	return name.Icmp( world.shader.name ) == 0;
+}
+
+static bool MatchesBakedRun( const surfaceMesh_t &part, const surfaceMesh_t &world, int first,
+							 const bakedPlacement_t &fit ) {
+	for ( int i = 0; i < part.indices.Num( ); ++i ) {
+		const meshVertex_t &src = part.vertices[ part.indices[ i ] ];
+		const meshVertex_t &dst = world.vertices[ world.indices[ first + i ] ];
+		const idVec3 scaled( src.xyz[ 0 ] * fit.scale.x, src.xyz[ 1 ] * fit.scale.y, src.xyz[ 2 ] * fit.scale.z );
+		const idVec3 delta = fit.origin + scaled * fit.axis - CornerPosition( world, first + i );
+		if ( delta.LengthSqr( ) > 0.03125f * 0.03125f || idMath::Fabs( src.st[ 0 ] - dst.st[ 0 ] ) > 1e-5f ||
+			 idMath::Fabs( src.st[ 1 ] - dst.st[ 1 ] ) > 1e-5f ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool FindBakedParts( const idList<surfaceMesh_t> &parts, const idList<surfaceMesh_t> &world,
+							bakedPlacement_t &fit, uint64_t &work, bool &complete ) {
+	complete = false;
+	for ( int p = 0; p < parts.Num( ); ++p ) {
+		const int  count = parts[ p ].indices.Num( );
+		bakedRun_t found = { -1, 0, count };
+		for ( int j = 0; j < world.Num( ); ++j ) {
+			if ( work == 0 ) {
+				return false;
+			}
+			--work;
+			if ( count <= 0 || world[ j ].indices.Num( ) % count || !SameModelMaterial( parts[ p ], world[ j ] ) ) {
+				continue;
+			}
+			for ( int start = 0; start + count <= world[ j ].indices.Num( ); start += count ) {
+				if ( work < uint64_t( count ) ) {
+					return false;
+				}
+				work -= count;
+				if ( MatchesBakedRun( parts[ p ], world[ j ], start, fit ) ) {
+					if ( found.mesh >= 0 ) {
+						return true;
+					}
+					found.mesh	= j;
+					found.first = start;
+				}
+			}
+		}
+		if ( found.mesh < 0 ) {
+			return true;
+		}
+		for ( int i = 0; i < fit.parts.Num( ); ++i ) {
+			const bakedRun_t &other = fit.parts[ i ];
+			if ( other.mesh == found.mesh && other.first < found.first + count &&
+				 found.first < other.first + other.count ) {
+				return true;
+			}
+		}
+		fit.parts.Append( found );
+	}
+	complete = true;
+	return true;
+}
+
+static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, const char *base, assetSet_t &assets,
+							   uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned,
+							   idStr &entities ) {
+	geometrySettings_t	  settings;
+	idList<surfaceMesh_t> world;
+	for ( int i = model.firstSurface; i < model.firstSurface + model.surfaceCount; ++i ) {
+		bspSurface_t surface;
+		if ( !bsp.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( surface.type != MST_TRIANGLE_SOUP || surface.indexCount == 0 ) {
+			continue;
+		}
+		geometryDiagnostic_t diagnostic;
+		settings.limits.maximumReferences = work;
+		surfaceMesh_t mesh;
+		if ( !DecodeSurface( bsp, i, settings, mesh, diagnostic ) || diagnostic.referencesProcessed > work ) {
+			return false;
+		}
+		work -= diagnostic.referencesProcessed;
+		if ( mesh.renderable ) {
+			held += sizeof( mesh ) + mesh.vertices.Allocated( ) + mesh.indices.Allocated( );
+			if ( held >= settings.limits.memoryLimit ) {
+				return false;
+			}
+			world.Append( mesh );
+		}
+	}
+	if ( world.Num( ) == 0 ) {
+		return true;
+	}
+	idList<assetReference_t> files;
+	settings.limits.maximumReferences = work;
+	if ( !assets.List( "models", ".md3", files, settings.limits, true ) ) {
+		return false;
+	}
+	work -= assets.Diagnostic( ).references;
+	idList<bakedPlacement_t> placements;
+	for ( int f = 0; f < files.Num( ); ++f ) {
+		idList<unsigned char> bytes;
+		idList<surfaceMesh_t> parts;
+		if ( held + files.Allocated( ) + assets.MemoryBytes( ) >= settings.limits.memoryLimit ) {
+			return false;
+		}
+		const uint64_t available = settings.limits.memoryLimit - held - files.Allocated( ) - assets.MemoryBytes( );
+		if ( !assets.Read( files[ f ], bytes, Min( available, uint64_t( 64u * 1024u * 1024u ) ) ) ) {
+			return false;
+		}
+		settings.limits.maximumReferences = work;
+		bspSettings_t decodeLimits		  = settings.limits;
+		decodeLimits.memoryLimit		  = size_t( available );
+		if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), decodeLimits, parts ) ) {
+			continue;
+		}
+		const int firstPlacement = placements.Num( );
+		for ( int p = 0; p < parts.Num( ); ++p ) {
+			const int count	   = parts[ p ].indices.Num( );
+			bool	  hasBasis = false;
+			for ( int j = 0; j < world.Num( ); ++j ) {
+				if ( work == 0 ) {
+					return false;
+				}
+				--work;
+				if ( !count || world[ j ].indices.Num( ) % count || !SameModelMaterial( parts[ p ], world[ j ] ) ) {
+					continue;
+				}
+				for ( int start = 0; start + count <= world[ j ].indices.Num( ); start += count ) {
+					if ( work < 4u * count ) {
+						return false;
+					}
+					work -= 4u * count;
+					bakedPlacement_t fit;
+					if ( !FitBakedBasis( parts[ p ], world[ j ], start, fit ) ||
+						 !MatchesBakedRun( parts[ p ], world[ j ], start, fit ) ) {
+						continue;
+					}
+					bool complete;
+					if ( !FindBakedParts( parts, world, fit, work, complete ) ) {
+						return false;
+					}
+					if ( complete ) {
+						hasBasis   = true;
+						fit.source = files[ f ].name;
+						for ( int q = 0; q < placements.Num( ); ++q ) {
+							for ( int a = 0; a < fit.parts.Num( ); ++a ) {
+								for ( int b = 0; b < placements[ q ].parts.Num( ); ++b ) {
+									if ( work == 0 ) {
+										return false;
+									}
+									--work;
+									const bakedRun_t &x = fit.parts[ a ];
+									const bakedRun_t &y = placements[ q ].parts[ b ];
+									if ( x.mesh == y.mesh && x.first < y.first + y.count &&
+										 y.first < x.first + x.count ) {
+										placements[ q ].ambiguous = true;
+										fit.ambiguous			  = true;
+									}
+								}
+							}
+						}
+						held += sizeof( fit ) + fit.parts.Allocated( ) + fit.source.Length( ) + 1;
+						placements.Append( fit );
+					}
+				}
+			}
+			if ( hasBasis ) {
+				break;
+			}
+		}
+		idList<idVec3> scales;
+		scales.Append( idVec3( 1, 1, 1 ) );
+		for ( int i = firstPlacement; i < placements.Num( ); ++i ) {
+			bakedPlacement_t &fit	   = placements[ i ];
+			const idVec3	  measured = fit.scale;
+			bool			  reused   = false;
+			idVec3			  rounded;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				rounded[ axis ] = float( atof( va( "%.6g", measured[ axis ] ) ) );
+			}
+			const int existing = scales.Num( );
+			for ( int j = 0; j <= existing; ++j ) {
+				fit.scale	 = j == existing ? rounded : scales[ j ];
+				bool matches = true;
+				for ( int k = 0; k < parts.Num( ); ++k ) {
+					const bakedRun_t &run = fit.parts[ k ];
+					if ( uint64_t( run.count ) > work ) {
+						return false;
+					}
+					work -= run.count;
+					if ( !MatchesBakedRun( parts[ k ], world[ run.mesh ], run.first, fit ) ) {
+						matches = false;
+						break;
+					}
+				}
+				if ( matches ) {
+					if ( j == existing ) {
+						scales.Append( rounded );
+					}
+					reused = true;
+					break;
+				}
+			}
+			if ( !reused ) {
+				fit.scale = measured;
+				scales.Append( measured );
+			}
+		}
+	}
+	int emitted = 0;
+	for ( int i = 0; i < placements.Num( ); ++i ) {
+		bakedPlacement_t &fit = placements[ i ];
+		if ( fit.ambiguous ) {
+			continue;
+		}
+		for ( int j = 0; j < i; ++j ) {
+			if ( !placements[ j ].native.IsEmpty( ) && fit.source == placements[ j ].source &&
+				 fit.scale == placements[ j ].scale ) {
+				fit.native = placements[ j ].native;
+				break;
+			}
+		}
+		if ( fit.native.IsEmpty( ) ) {
+			mapScriptRunner_t pose = { };
+			for ( int j = 0; j < 3; ++j ) {
+				pose.placedScale[ j ] = fit.scale[ j ];
+			}
+			const placedMd3Export_t placed = { pose, assets, held, work, output };
+			fit.native					   = StaticModelPath( fit.source, fit.scale );
+			if ( !ExportStaticMd3( base, fit.source, NULL, &owned, NULL, &placed, true ) ) {
+				return false;
+			}
+		}
+		entities += va( "{\n\"classname\" \"func_static\"\n\"name\" \"baked_md3_%d\"\n\"model\" \"%s\"\n", i,
+						fit.native.c_str( ) );
+		entities += "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n";
+		entities += va( "\"origin\" \"%.9g %.9g %.9g\"\n\"rotation\" \"", fit.origin.x, fit.origin.y, fit.origin.z );
+		for ( int j = 0; j < 3; ++j ) {
+			entities +=
+				va( "%.9g %.9g %.9g%s", fit.axis[ j ].x, fit.axis[ j ].y, fit.axis[ j ].z, j == 2 ? "\"\n}\n" : " " );
+		}
+		++emitted;
+	}
+	common->Printf( "jkxQ3Convert: recovered %d baked MD3 placements\n", emitted );
+	return true;
+}
+
 
 enum sceneAlphaProof_t {
 	SCENE_ALPHA_UNCHECKED,
@@ -10416,6 +10765,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	int		 generated	 = 0;
 	uint64_t nameStorage = 0;
 	uint64_t keyStorage	 = 0;
+	idStr	 bakedEntities;
 	{
 		assetSet_t assets;
 		if ( !OpenSources( retailBase, assets, limits ) ) {
@@ -10658,6 +11008,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					}
 				}
 			}
+		}
+		if ( success && brushWorld && refreshMap == NULL ) {
+			success =
+				ExportBakedModels( bsp, model, retailBase, assets,
+								   baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+								   remainingWork, remainingOutput, owned, bakedEntities );
 		}
 		if ( success && emitRunners && sourceBsp != NULL ) {
 			success = ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned );
@@ -11303,7 +11659,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
 						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL,
 						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
-						   triangleTrace, skipProvisionalRamps, brushWorld );
+						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities );
 		}
 	}
 	if ( !success ) {
@@ -12394,7 +12750,8 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh_t> &meshes, const char *stem,
 									uint64_t meshBytes, idList<idStr> &names, idList<const char *> &materials,
 									idList<idStr> &owned, uint64_t &work, uint64_t &outputBudget,
-									const char *entityModeShader, bool viewWeapon = false ) {
+									const char *entityModeShader, bool viewWeapon = false,
+									bool shareMaterials = false ) {
 	librarySettings_t options;
 	const uint64_t bindingBytes = uint64_t( meshes.Num( ) ) * ( 2 * sizeof( idStr ) + sizeof( const char * ) + 1024 );
 	if ( meshBytes + bindingBytes >= options.shaders.limits.memoryLimit ) {
@@ -12436,6 +12793,12 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 			continue;
 		}
 		const idStr materialStem = idStr( stem ) + va( "_md3_%d", surface );
+		if ( shareMaterials &&
+			 fileSystem->ReadFile( outputNamespace.Assets( "materials" ) + materialStem + ".mtr", NULL ) > 0 ) {
+			names[ surface ]	 = outputNamespace.Assets( "textures" ) + materialStem + "/material";
+			materials[ surface ] = names[ surface ].c_str( );
+			continue;
+		}
 		uint64_t	otherHeld	 = meshBytes + bindingBytes + library.MemoryBytes( );
 		if ( source != NULL ) {
 			otherHeld -= source->view.MemoryBytes( ) + uint64_t( source->bytes.NumAllocated( ) );
@@ -12455,18 +12818,41 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 	return true;
 }
 
+static bool SameModelFile( const char *first, const char *second ) {
+	idFileLocal left( fileSystem->OpenFileRead( first ) );
+	idFileLocal right( fileSystem->OpenFileRead( second ) );
+	if ( !static_cast<idFile *>( left ) || !static_cast<idFile *>( right ) || left->Length( ) != right->Length( ) ) {
+		return false;
+	}
+	char a[ 8192 ];
+	char b[ sizeof( a ) ];
+	for ( int remaining = left->Length( ); remaining > 0; ) {
+		const int chunk = Min( remaining, int( sizeof( a ) ) );
+		if ( left->Read( a, chunk ) != chunk || right->Read( b, chunk ) != chunk || memcmp( a, b, chunk ) != 0 ) {
+			return false;
+		}
+		remaining -= chunk;
+	}
+	return true;
+}
+
 static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published,
-							 const char *entityModeShader, const placedMd3Export_t *placed ) {
+							 const char *entityModeShader, const placedMd3Export_t *placed, bool sourcePath ) {
 	char logical[ 512 ];
-	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 180 ||
+	if ( ( !sourcePath && ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 180 ) ) ||
 		 !archiveView_t::Normalize( member, logical ) || idStr::Cmpn( logical, "models/", 7 ) != 0 ||
 		 !idStr::CheckExtension( logical, ".md3" ) ) {
 		common->Warning( "jkxQ3Convert: expected a models/ MD3 member and a portable output stem" );
 		return false;
 	}
-	const idStr output	= outputNamespace.Assets( "models" ) + stem + ".lwo";
+	const idVec3 scale = placed == NULL ? idVec3( 1, 1, 1 )
+										: idVec3( placed->runner.placedScale[ 0 ], placed->runner.placedScale[ 1 ],
+												  placed->runner.placedScale[ 2 ] );
+	const idStr	 output =
+		sourcePath ? StaticModelPath( logical, scale ) : outputNamespace.Assets( "models" ) + stem + ".lwo";
 	const idStr pending = output + ".pending";
-	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+	const bool	exists	= fileSystem->ReadFile( output, NULL ) >= 0;
+	if ( ( exists && !sourcePath ) || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: MD3 output already exists: %s", output.c_str( ) );
 		return false;
 	}
@@ -12506,14 +12892,17 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 					 uint64_t( mesh.indices.NumAllocated( ) ) * sizeof( int );
 		work -= 1 + uint64_t( mesh.vertices.Num( ) ) + uint64_t( mesh.indices.Num( ) );
 	}
-	if ( placed != NULL ) {
-		const mapScriptRunner_t &pose = placed->runner;
-		const idMat3			 axis =
-			idAngles( pose.placedAngles[ 0 ], pose.placedAngles[ 1 ], pose.placedAngles[ 2 ] ).ToMat3( );
+	if ( placed != NULL || sourcePath ) {
+		const idMat3 axis		  = placed == NULL
+										? mat3_identity
+										: idAngles( placed->runner.placedAngles[ 0 ], placed->runner.placedAngles[ 1 ],
+													placed->runner.placedAngles[ 2 ] )
+											  .ToMat3( );
+		const float	 factors[ 3 ] = { scale.x, scale.y, scale.z };
 		const float rows[ 3 ][ 3 ] = { { axis[ 0 ].x, axis[ 0 ].y, axis[ 0 ].z },
 									   { axis[ 1 ].x, axis[ 1 ].y, axis[ 1 ].z },
 									   { axis[ 2 ].x, axis[ 2 ].y, axis[ 2 ].z } };
-		if ( !TransformStaticMd3( meshes, pose.placedScale, rows, limits, work ) ) {
+		if ( !TransformStaticMd3( meshes, factors, rows, limits, work ) ) {
 			return false;
 		}
 	}
@@ -12523,8 +12912,10 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	idList<const char *> materials;
 	lwoReport_t			 report;
 	bool				 staged = false;
-	bool success = BindStaticMd3Materials( assets, meshes, stem, meshBytes + held, names, materials, owned, work,
-										   outputBudget, entityModeShader );
+	const idStr			 sharedStem = va( "md3_%08x", MD4_BlockChecksum( logical, strlen( logical ) ) );
+	bool				 success =
+		BindStaticMd3Materials( assets, meshes, sourcePath ? sharedStem.c_str( ) : stem, meshBytes + held, names,
+								materials, owned, work, outputBudget, entityModeShader, false, sourcePath );
 	if ( success ) {
 		lwoSettings_t settings;
 		settings.geometry.limits				   = limits;
@@ -12536,8 +12927,12 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 		staged	= static_cast<idFile *>( destination ) != NULL;
 		success = staged && WriteLwoStaticMeshes( meshes, *destination, settings, report ) && destination->Sync( );
 	}
-	if ( !success || fileSystem->ReadFile( output, NULL ) >= 0 ||
-		 !fileSystem->PromoteFile( pending.c_str( ), output.c_str( ) ) ) {
+	if ( success && exists ) {
+		success = SameModelFile( pending, output ) && fileSystem->RemoveFileChecked( pending );
+	} else if ( success ) {
+		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->PromoteFile( pending, output );
+	}
+	if ( !success ) {
 		bool cleaned = true;
 		if ( staged ) {
 			cleaned = fileSystem->RemoveFileChecked( pending.c_str( ) );
@@ -12557,7 +12952,9 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 		for ( int i = 0; i < owned.Num( ); ++i ) {
 			published->Append( owned[ i ] );
 		}
-		published->Append( output );
+		if ( !exists ) {
+			published->Append( output );
+		}
 	}
 	common->Printf( "jkxQ3Convert: exported static MD3 %s -> %s (%u vertices, %u triangles, %d native materials)\n",
 					logical, output.c_str( ), unsigned( report.vertices ), unsigned( report.triangles ),
@@ -23054,8 +23451,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2PostBooth( );
 		return;
 	}
-	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "md3-model" ) == 0 ) {
-		ExportStaticMd3( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+	if ( ( args.Argc( ) == 4 || args.Argc( ) == 5 ) && idStr::Icmp( args.Argv( 1 ), "md3-model" ) == 0 ) {
+		ExportStaticMd3( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), NULL, NULL, NULL, args.Argc( ) == 4 );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-gameplay" ) == 0 ) {
@@ -23354,7 +23751,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf(
 			"jkxQ3Convert model <OS BSP path> <model index|all> <output stem> --bsp-mesh (inspection OBJ and MTL)\n" );
 		common->Printf( "jkxQ3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
-		common->Printf( "jkxQ3Convert md3-model <retail base directory> <logical MD3 member> <output stem>\n" );
+		common->Printf( "jkxQ3Convert md3-model <retail base directory> <logical MD3 member> [output stem]\n" );
 		common->Printf( "jkxQ3Convert shader-info <OS shader source path>\n" );
 		common->Printf( "jkxQ3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "jkxQ3Convert jk2-local-ambience <OS BSP path> <retail base directory> <output stem>\n" );
