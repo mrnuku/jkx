@@ -8491,16 +8491,17 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 				if ( !success ) {
 					break;
 				}
-				const char *status =
-					nativeSurfaces[ j ]
-						? "native-or-empty"
-						: ( surface.type == MST_FLARE || ( shader.surfaceFlags & raven::SURF_NODRAW ) ||
-									( ( shader.contents & raven::CONTENTS_FOG ) && materials[ surface.shader ] == NULL )
-								? "non-drawing"
-								: ( brushSiblings.Owners( )[ j ] == 2
-										? "ambiguous"
-										: ( brushSiblings.Owners( )[ j ] == 1 ? "check-compiled-coverage"
-																			  : "no-proven-owner" ) ) );
+				const char *status = "brush-fragment-discarded";
+				if ( nativeSurfaces[ j ] ) {
+					status = "native-or-empty";
+				} else if ( surface.type == MST_FLARE || ( shader.surfaceFlags & raven::SURF_NODRAW ) ||
+							( ( shader.contents & raven::CONTENTS_FOG ) && materials[ surface.shader ] == NULL ) ) {
+					status = "non-drawing";
+				} else if ( surface.type == MST_TRIANGLE_SOUP ) {
+					status = "baked-mesh";
+				} else if ( surface.type != MST_PLANAR ) {
+					status = "unhandled-nonmodel";
+				}
 				const idStr line = va(
 					"%d\t%d\t%s\t%d\t%d\t%d\t%d\t%s\t%s\n", j, int( surface.type ), shader.name, surface.indexCount / 3,
 					brushSiblings.Brush( j ), brushSiblings.Side( j ), brushSiblings.Depth( j ),
@@ -8519,10 +8520,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			modelSettings.materialNameCount = materialCount;
 			modelSettings.spriteMaterials	= sprites.Ptr( );
 			modelSettings.nativeSurfaces	= settings.nativeSurfaces;
-			if ( brushWorld ) {
-				modelSettings.siblingOwners	   = &brushSiblings.Owners( );
-				modelSettings.siblingMaterials = siblingMaterials.Ptr( );
-			}
+			modelSettings.triangleSoupOnly	= brushWorld;
 			modelSettings.omitFogBoundaries = materials != NULL;
 			modelSettings.outputLimit		= remainingOutput;
 			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), modelSettings, modelReport );

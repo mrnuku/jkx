@@ -377,6 +377,9 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 		if ( !Decode( bsp, model.firstSurface + i, overhead, settings, mesh, report ) ) {
 			return false;
 		}
+		if ( settings.triangleSoupOnly && mesh.source.type != MST_TRIANGLE_SOUP ) {
+			continue;
+		}
 		if ( mesh.source.type == MST_FLARE ) {
 			++report.flares;
 			continue;

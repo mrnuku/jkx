@@ -1589,8 +1589,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				 !bsp.ReadShader( surface.shader, shader ) ) {
 				return false;
 			}
-			if ( !( *settings.nativeSurfaces )[ i ] && surface.type != MST_FLARE &&
-				 ( surface.indexCount > 0 || surface.type == MST_PATCH ) &&
+			if ( !( *settings.nativeSurfaces )[ i ] && surface.type == MST_TRIANGLE_SOUP && surface.indexCount > 0 &&
 				 !( shader.surfaceFlags & raven::SURF_NODRAW ) &&
 				 !( ( shader.contents & raven::CONTENTS_FOG ) && settings.brushMaterials[ surface.shader ] == NULL ) ) {
 				report.requiresRenderModel = true;
