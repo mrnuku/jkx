@@ -246,6 +246,17 @@ compiled nonblocking brush models. Compiled world areas can combine several
 brushes, so their sibling check establishes source-to-output coverage.
 Reports are independent of map loading. This pass does not infer missing model
 placements from triangle soup.
+
+Kejim Post retains nine unowned cargo surfaces (594 triangles). On Base, 206
+fragment owners were proposed. The compiled coverage check passed 136 (304
+triangles), including all 96 coolant fragments after seven growth waves. The
+Base inspection mesh retains 70 surfaces with incomplete coverage (174 triangles)
+and 19 without an owner (167 triangles). An independent reverse check flagged
+three output triangles on nonblocking brush 1090 for excess coverage or UV
+disagreement. Both trial maps compiled and loaded at the original capture
+positions. All twelve AAS payloads matched the preceding trials after excluding
+the map checksum. Campaign promotion remains open.
+
 ## Standalone BSP mesh inspection
 
 Use the console command below to export the world model into a Blender-readable
@@ -262,3 +273,9 @@ diffuse UVs. Material slots retain the BSP shader names. The MTL supplies
 neutral inspection colors. Retail shaders, texture images, animation and
 spawn-time entity transforms are outside the export. The command writes only
 the OBJ and MTL and requires an unused output stem.
+
+
+On the retail Kejim Base BSP, `all` exported 366 models, 15,776 draw-surface
+groups and 73,998 triangles. On Kejim Post, world model `0` exported 13,141
+groups and 72,948 triangles. Each exported group's shader and model membership
+were checked against its BSP record, along with OBJ indices and MTL references.
