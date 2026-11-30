@@ -2781,6 +2781,9 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 			ai->move.obstacle.IsValid() ? ai->move.obstacle.GetEntity()->name.c_str() : "none",
 			ai->physicsObj.GetSlideMoveEntity() ? ai->physicsObj.GetSlideMoveEntity()->name.c_str() : "none",
 			ai->physicsObj.GetMaxStepHeight() );
+		gameLocal.Printf( "testMissionSteering: actor=%s command=%d destination=(%s) waypoint=(%s) steer=(%s)\n",
+						  ai->GetName( ), int( ai->move.moveCommand ), ai->move.moveDest.ToString( ),
+						  ai->move.goalPos.ToString( ), ai->move.seekPos.ToString( ) );
 	}
 	for ( rvClientEntity *cent = ent->clientEntities.Next(); cent != NULL; cent = cent->bindNode.Next() ) {
 		if ( cent->IsType( rvClientEffect::Type ) ) {

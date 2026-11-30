@@ -972,6 +972,20 @@ bool FindOptimalPath( const idActor* owner, const pathNode_t *root, const obstac
 		seekPos.ToVec2() = optimizedPath[1];
 	}
 
+	// The path tree starts outside expanded obstacles. Its first corner may
+	// already be under the actual actor, especially along a crate or wall.
+	const idVec2 &actorOrigin = owner->GetPhysics( )->GetOrigin( ).ToVec2( );
+	if ( pathToGoalExists && ( seekPos.ToVec2( ) - actorOrigin ).LengthSqr( ) <= Square( CM_CLIP_EPSILON ) &&
+		 gameLocal.world && !idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
+		numPathPoints = OptimizePath( root, bestNode, obstacles, numObstacles, optimizedPath );
+		for ( int point = 2; point < numPathPoints; ++point ) {
+			seekPos.ToVec2( ) = optimizedPath[ point ];
+			if ( ( seekPos.ToVec2( ) - actorOrigin ).LengthSqr( ) > Square( CM_CLIP_EPSILON ) ) {
+				break;
+			}
+		}
+	}
+
 	if ( owner->DebugFilter(ai_showObstacleAvoidance) ) {
 		idVec3 start, end;
 		start.z = end.z = height + 4.0f;
