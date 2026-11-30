@@ -206,7 +206,10 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	const bool escort =
 		FollowingLeader( ) && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity == leader && !aifl.scripted;
 	const bool watching = CinematicOrder( ) && aifl.scripted && spawnArgs.GetInt( "watch_target_id" );
-	if ( !move.fl.moving || ( !escort && !watching ) ) {
+	// Infantry can keep aiming at an enemy while moving to a squad combat point.
+	const bool movingToCover =
+		!aifl.scripted && enemy.ent && move.goalEntity && move.goalEntity->spawnArgs.GetBool( "combat_point" );
+	if ( !move.fl.moving || ( !escort && !watching && !movingToCover ) ) {
 		return;
 	}
 	const idVec3 &gravity  = physicsObj.GetGravityNormal( );
