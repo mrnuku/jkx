@@ -22530,6 +22530,126 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 	common->Warning( "jkxQ3Convert: player flechette export failed" );
 }
 
+// OBJ uses a common index for v/vt/vn here. Preserve per-surface groups and
+// shader names, without requiring a scene conversion or a retail texture pack.
+static bool FlushInspectionText( idFile &file, idStr &text, uint64_t &remaining ) {
+	const int bytes = text.Length( );
+	if ( uint64_t( bytes ) > remaining || file.Write( text.c_str( ), bytes ) != bytes ) {
+		return false;
+	}
+	remaining -= bytes;
+	text.Empty( );
+	return true;
+}
+
+static bool WriteInspectionMesh( const bspView_t &bsp, int index, const char *stem, idFile &obj, idFile &mtl,
+								 const lwoSettings_t &settings, int &vertices, int &faces ) {
+
+	geometrySettings_t geometry = settings.geometry;
+	idList<bool>	   declared;
+	declared.SetNum( bsp.RecordCount( LUMP_SHADERS ) );
+	for ( int i = 0; i < declared.Num( ); ++i ) {
+		declared[ i ] = false;
+	}
+	uint64_t	  remaining = settings.outputLimit;
+	idStr		  chunk		= va( "# Raven BSP inspection mesh; OBJ Y up\nmtllib %s.mtl\n", stem );
+	const int	  first		= index < 0 ? 0 : index;
+	const int	  end		= index < 0 ? bsp.RecordCount( LUMP_MODELS ) : index + 1;
+	surfaceMesh_t mesh;
+	for ( int section = first; section < end; ++section ) {
+		bspModel_t model;
+		if ( !bsp.ReadModel( section, model ) ) {
+			return false;
+		}
+		chunk += va( "o bsp_model_%d\n", section );
+		for ( int i = model.firstSurface; i < model.firstSurface + model.surfaceCount; ++i ) {
+			geometryDiagnostic_t diagnostic;
+			if ( !DecodeSurface( bsp, i, geometry, mesh, diagnostic ) ) {
+				return false;
+			}
+			geometry.limits.maximumReferences -= diagnostic.referencesProcessed;
+			if ( !mesh.renderable || mesh.indices.Num( ) == 0 ) {
+				continue;
+			}
+			for ( const char *c = mesh.shader.name; *c; ++c ) {
+				if ( static_cast<unsigned char>( *c ) < 33 || *c == '#' || *c == '\\' ) {
+					return false;
+				}
+			}
+			if ( !declared[ mesh.source.shader ] ) {
+				idStr entry = va( "newmtl %s\nKd 0.8 0.8 0.8\n\n", mesh.shader.name );
+				if ( !FlushInspectionText( mtl, entry, remaining ) ) {
+					return false;
+				}
+				declared[ mesh.source.shader ] = true;
+			}
+			chunk += va( "g surface_%d\nusemtl %s\n", i, mesh.shader.name );
+			for ( int j = 0; j < mesh.vertices.Num( ); ++j ) {
+				const meshVertex_t &v = mesh.vertices[ j ];
+				chunk += va( "v %.9g %.9g %.9g\nvt %.9g %.9g\nvn %.9g %.9g %.9g\n", v.xyz[ 0 ], v.xyz[ 2 ], -v.xyz[ 1 ],
+							 v.st[ 0 ], 1.0 - double( v.st[ 1 ] ), v.normal[ 0 ], v.normal[ 2 ], -v.normal[ 1 ] );
+				if ( chunk.Length( ) >= 65536 && !FlushInspectionText( obj, chunk, remaining ) ) {
+					return false;
+				}
+			}
+			for ( int j = 0; j < mesh.indices.Num( ); j += 3 ) {
+				const int		   *idx = &mesh.indices[ j ];
+				const meshVertex_t &v	= mesh.vertices[ idx[ 0 ] ];
+				const float		   *b	= mesh.vertices[ idx[ 1 ] ].xyz;
+				const float		   *c	= mesh.vertices[ idx[ 2 ] ].xyz;
+				const idVec3		ab( b[ 0 ] - v.xyz[ 0 ], b[ 1 ] - v.xyz[ 1 ], b[ 2 ] - v.xyz[ 2 ] );
+				const idVec3		ac( c[ 0 ] - v.xyz[ 0 ], c[ 1 ] - v.xyz[ 1 ], c[ 2 ] - v.xyz[ 2 ] );
+				const bool			flip = ab.Cross( ac ) * idVec3( v.normal[ 0 ], v.normal[ 1 ], v.normal[ 2 ] ) < 0;
+				const int			p	 = vertices + idx[ 0 ] + 1;
+				const int			q	 = vertices + idx[ flip ? 2 : 1 ] + 1;
+				const int			r	 = vertices + idx[ flip ? 1 : 2 ] + 1;
+				chunk += va( "f %d/%d/%d %d/%d/%d %d/%d/%d\n", p, p, p, q, q, q, r, r, r );
+				if ( chunk.Length( ) >= 65536 && !FlushInspectionText( obj, chunk, remaining ) ) {
+					return false;
+				}
+			}
+			vertices += mesh.vertices.Num( );
+			faces += mesh.indices.Num( ) / 3;
+		}
+	}
+	return faces > 0 && FlushInspectionText( obj, chunk, remaining ) && obj.Sync( ) && mtl.Sync( );
+}
+
+static void ExportInspectionMesh( const bspView_t &bsp, int index, const char *stem, const lwoSettings_t &settings ) {
+	const idStr path	   = idStr( "reports/" ) + outputNamespace.maps + "/" + stem;
+	const idStr obj		   = path + ".obj";
+	const idStr mtl		   = path + ".mtl";
+	const idStr objPending = obj + ".pending";
+	const idStr mtlPending = mtl + ".pending";
+	if ( fileSystem->ReadFile( obj, NULL ) >= 0 || fileSystem->ReadFile( mtl, NULL ) >= 0 ||
+		 fileSystem->ReadFile( objPending, NULL ) >= 0 || fileSystem->ReadFile( mtlPending, NULL ) >= 0 ) {
+		common->Warning( "jkxQ3Convert: inspection output already exists: %s", path.c_str( ) );
+		return;
+	}
+	int	 vertices = 0;
+	int	 faces	  = 0;
+	bool written  = false;
+	{
+		idFileLocal geometry( fileSystem->OpenFileWrite( objPending ) );
+		idFileLocal materials( fileSystem->OpenFileWrite( mtlPending ) );
+		if ( static_cast<idFile *>( geometry ) != NULL && static_cast<idFile *>( materials ) != NULL ) {
+			written = WriteInspectionMesh( bsp, index, stem, *static_cast<idFile *>( geometry ),
+										   *static_cast<idFile *>( materials ), settings, vertices, faces );
+		}
+	}
+	if ( written && fileSystem->PromoteFile( mtlPending, mtl ) ) {
+		if ( fileSystem->PromoteFile( objPending, obj ) ) {
+			common->Printf( "jkxQ3Convert: wrote inspection mesh %s (%d vertices, %d triangles)\n", obj.c_str( ),
+							vertices, faces );
+			return;
+		}
+		fileSystem->RemoveFileChecked( mtl );
+	}
+	fileSystem->RemoveFileChecked( objPending );
+	fileSystem->RemoveFileChecked( mtlPending );
+	common->Warning( "jkxQ3Convert: inspection mesh export failed for model %d", index );
+}
+
 static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "refresh-walk-ik" ) ) {
 		const idStr stem = args.Argv( 2 );
@@ -23106,6 +23226,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		MakeLightOverlapVariant( args );
 		return;
 	}
+	const bool inspectionMesh =
+		args.Argc( ) == 6 && !idStr::Icmp( args.Argv( 1 ), "model" ) && !idStr::Icmp( args.Argv( 5 ), "--bsp-mesh" );
 	const bool modelOnly = idStr::Icmp( args.Argv( 1 ), "model" ) == 0;
 	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
 	const bool captionsOnly	   = idStr::Icmp( args.Argv( 1 ), "scene-captions" ) == 0;
@@ -23204,7 +23326,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	const bool validArgs =
 		( ( !baseExit && playerDefinition == NULL ) || emitRunners ) && ( !sceneStaticModels || trimWorldTriangles ) &&
 		( !skipProvisionalRamps || emitSurfaces ) && ( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
-		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract || localAmbience ) && argc == 5 ) ||
+		( inspectionMesh || trimPoints || trimSpots ||
+		  ( ( modelOnly || collision || scene || extract || localAmbience ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
 		  ( fogInfo && argc == 4 ) || ( sightGrid && argc == 4 ) || ( waypoints && argc == 5 ) ||
 		  ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) || ( layoutCheck && argc == 4 ) ||
@@ -23230,6 +23353,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf(
 			"JK2 campaign scenes default to inline-world; static-world preserves the separate world model.\n" );
 		common->Printf( "skip-provisional-ramps creates a topology pass for surface-refresh, not a final scene.\n" );
+		common->Printf(
+			"jkxQ3Convert model <OS BSP path> <model index|all> <output stem> --bsp-mesh (inspection OBJ and MTL)\n" );
 		common->Printf( "jkxQ3Convert extract <OS PK3 path> <logical member> <output stem>\n" );
 		common->Printf( "jkxQ3Convert md3-model <retail base directory> <logical MD3 member> <output stem>\n" );
 		common->Printf( "jkxQ3Convert shader-info <OS shader source path>\n" );
@@ -23585,8 +23710,14 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		return;
 	}
 	int model;
-	if ( !ModelIndex( args.Argv( 3 ), bsp.RecordCount( LUMP_MODELS ), model ) ) {
+	if ( inspectionMesh && !idStr::Icmp( args.Argv( 3 ), "all" ) ) {
+		model = -1;
+	} else if ( !ModelIndex( args.Argv( 3 ), bsp.RecordCount( LUMP_MODELS ), model ) ) {
 		common->Warning( "jkxQ3Convert: invalid source model index" );
+		return;
+	}
+	if ( inspectionMesh ) {
+		ExportInspectionMesh( bsp, model, args.Argv( 4 ), settings );
 		return;
 	}
 	if ( !modelOnly ) {
