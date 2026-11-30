@@ -103,12 +103,13 @@ bool assetSet_t::Image( const char *name, assetReference_t &out ) const {
 	return false;
 }
 
-static bool Matches( const char *name, const char *directory, const char *extension ) {
+static bool Matches( const char *name, const char *directory, const char *extension, bool recursive ) {
 	const size_t prefix = strlen( directory );
 	const size_t suffix = strlen( extension );
 	const size_t length = strlen( name );
 	return length > prefix + suffix + 1 && memcmp( name, directory, prefix ) == 0 && name[ prefix ] == '/' &&
-		   strchr( name + prefix + 1, '/' ) == NULL && strcmp( name + length - suffix, extension ) == 0;
+		   ( recursive || strchr( name + prefix + 1, '/' ) == NULL ) &&
+		   strcmp( name + length - suffix, extension ) == 0;
 }
 
 static int CompareReferences( const assetReference_t *first, const assetReference_t *second ) {
@@ -117,7 +118,7 @@ static int CompareReferences( const assetReference_t *first, const assetReferenc
 }
 
 bool assetSet_t::List( const char *directory, const char *extension, idList<assetReference_t> &out,
-					   const bspSettings_t &limits ) {
+					   const bspSettings_t &limits, bool recursive ) {
 	out.Clear( );
 	diagnostic = archiveDiagnostic_t( );
 	char prefix[ 512 ];
@@ -141,7 +142,7 @@ bool assetSet_t::List( const char *directory, const char *extension, idList<asse
 				}
 				++diagnostic.references;
 				const archiveEntry_t *entry = archives[ i ]->Entry( j );
-				if ( !Matches( entry->name, prefix, suffix ) ) {
+				if ( !Matches( entry->name, prefix, suffix, recursive ) ) {
 					continue;
 				}
 				if ( pass == 0 ) {

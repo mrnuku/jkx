@@ -311,3 +311,11 @@ On the retail Kejim Base BSP, `all` exported 366 models, 15,776 draw-surface
 groups and 73,998 triangles. On Kejim Post, world model `0` exported 13,141
 groups and 72,948 triangles. Each exported group's shader and model membership
 were checked against its BSP record, along with OBJ indices and MTL references.
+
+### Recovering static models baked into Raven BSP geometry
+
+The native `scene ... brush-world` path searches the effective retail MD3 files for matching world triangle soups. A candidate needs a noncoplanar surface to establish the transform. Every surface must then match the material, ordered triangle corners and UVs at that same placement. Identical repeated index runs in a merged surface can represent separate instances. Conflicting matches remain in the residual report. Reordered triangles, planar-only meshes, reflections and shear are outside the current matcher.
+
+The generated Q4 map stores a rigid rotation and origin on a visual `func_static`. Positive scale is applied to the local LWO. Recovered models keep the original directory, for example `models/map_objects/cairn/cargo_sm.lwo`. Scale variants append `_2x` for uniform scale or `_x2y4z5` for separate axes. Placements of the same model try unit scale first, then previously accepted scales. They share an LWO when all triangle corners still lie within 1/32 world unit of the BSP. BSP brushes retain collision ownership.
+
+Use `tools/tests/data/baked_model_transforms.map` with Raven's `sof2map -bsp`. The tested executable preserved the translations and rotations and emitted unit scale for the tested scale keys. The `scaled` subcommand of `tools/tests/q3_baked_model_transforms.py` makes a separate controlled BSP with uniform and independent XYZ scales. Convert each with `jkxQ3Convert --namespace jk2 scene <bsp> 0 <stem> <retail-base> brush-world`. The test's `verify <bsp> <game-directory> <stem>` command reapplies the serialized map transform to the exported LWO and checks every triangle against the input BSP.
