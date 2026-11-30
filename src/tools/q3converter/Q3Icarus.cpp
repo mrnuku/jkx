@@ -296,7 +296,6 @@ static bool IsInsertedAlarmNavigation( const icarusView_t &script, const scriptB
 	const step_t steps[] = { { ID_SET, "set_behavior_state" },
 							 { ID_SET, "set_walking" },
 							 { ID_SET, "set_running" },
-							 { ID_SET, "set_no_response" },
 							 { ID_SET, "set_look_for_enemies" },
 							 { ID_SET, "set_chase_enemies" },
 							 { ID_TASK, NULL },
