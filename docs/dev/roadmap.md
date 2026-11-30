@@ -10632,7 +10632,17 @@ and a packed source-grid writer remain open.
   portals. This is an opt-in binding change for the active profile. The
   Release direct-run config loaded in JKX gameplay, and the console
   reported all eight expected bindings. The install plan places it in
-  the JKX mod directory.
+  the JKX mod directory. The SDK debug pages require the optional original
+  `debug_huds.zip`. To restore them in a fresh stage, copy the archive intact
+  to `.install/jkx/debug_huds.pk4` and restart the client. The archive contains
+  eleven GUI files. On Kejim Post, `g_showDebugHud 5` displayed the timing
+  graphs and reported 46 visible lights, matching the ordinary light counter.
+  The FX page (6) reads the BSE frame counters and shows N/A for unmeasured
+  texel coverage. AI Performance (8) samples the existing AI timers while
+  the page is open. Sound (10) reports active mixer channels, portal checks,
+  loaded samples and CPU-resident sample memory. OpenAL can retain the
+  playback buffer after the CPU copy has been released. All three pages were
+  checked in the staged Kejim Post runtime with the console profilers off.
   See [retained-light evidence](q3-converter-retained-lights.md).
   Stage-less authored sky cubes now export through bounded JPEG/TGA decoding to
   native Q4 camera cubemaps, with face provenance and explicit fallback/failure

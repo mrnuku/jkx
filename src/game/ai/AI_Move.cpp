@@ -5242,7 +5242,7 @@ void idAI::Move	( void ) {
 				!spawnArgs.FindKey( "standing_height" ) ) {
 		SetCombatPointCrouch( true );
 	}
-	if ( ai_speeds.GetBool ( ) ) {
+	if ( ai_speeds.GetBool( ) || gameDebug.IsHudActive( DBGHUD_AI_PERFORM ) ) {
 		aiManager.timerMove.Start ( );
 	}
 
@@ -5270,7 +5270,7 @@ void idAI::Move	( void ) {
 		break;
 	}
 
-	if ( ai_speeds.GetBool ( ) ) {
+	if ( ai_speeds.GetBool( ) || gameDebug.IsHudActive( DBGHUD_AI_PERFORM ) ) {
 		aiManager.timerMove.Stop ( );
 	}
 }

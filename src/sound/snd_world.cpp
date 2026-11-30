@@ -29,6 +29,8 @@ If you have questions concerning this license or the applicable additional terms
 */
 #include "snd_local.h"
 
+static int debugPortalChecks = 0;
+
 static const int SOUND_SAVEGAME_MAX_EMITTERS = 8192;
 static const int SOUND_SAVEGAME_MAX_TOTAL_CHANNELS = 8192;
 static const int SOUND_DEMO_MAX_CACHED_SOUNDS = 4096;
@@ -716,6 +718,7 @@ void idSoundWorldLocal::Update()
 	int	totalHardwareChannels = 0;
 	int	totalEmitterChannels = 0;
 
+	debugPortalChecks = 0;
 	int currentTime = GetSoundTime();
 	for( int e = emitters.Num() - 1; e >= 0; e-- )
 	{
@@ -815,6 +818,22 @@ void idSoundWorldLocal::Update()
 	// ------------------
 	const int cushionFadeChannels = Max( 0, s_cushionFadeChannels.GetInteger() );
 	const int uncushionedChannels = idMath::ClampInt( 0, maxEmitterChannels, maxEmitterChannels - cushionFadeChannels );
+	if ( game && cvarSystem->GetCVarInteger( "g_showDebugHud" ) == 10 ) {
+		int	  loaded		= 0;
+		int64 residentBytes = 0;
+		for ( int i = 0; i < soundSystemLocal.samples.Num( ); ++i ) {
+			const idSoundSample *sample = soundSystemLocal.samples[ i ];
+			if ( sample->IsLoaded( ) ) {
+				++loaded;
+				residentBytes += sample->ResidentBufferSize( );
+			}
+		}
+		game->DebugSetInt( "snd_active_sounds", activeEmitterChannels.Num( ) );
+		game->DebugSetInt( "snd_num_portal_checks", debugPortalChecks );
+		game->DebugSetInt( "snd_num_loaded_sounds", loaded );
+		game->DebugSetString( "snd_sound_memory", va( "%.2f MiB", residentBytes / ( 1024.0 * 1024.0 ) ) );
+	}
+
 	currentCushionDB = AdjustForCushionChannels( activeEmitterChannels, uncushionedChannels,
 					   currentCushionDB, s_cushionFadeRate.GetFloat() * secondsPerFrame );
 
@@ -1210,6 +1229,7 @@ void idSoundWorldLocal::ResolveOrigin( const int stackDepth, const soundPortalTr
 	newStack.prevStack = prevStack;
 
 	int numPortals = renderWorld->NumPortalsInArea( soundArea );
+	debugPortalChecks += numPortals;
 	for( int p = 0; p < numPortals; p++ )
 	{
 		exitPortal_t re = renderWorld->GetPortal( soundArea, p );
