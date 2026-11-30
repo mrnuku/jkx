@@ -330,8 +330,20 @@ struct mapScriptRunner_t {
 
 inline constexpr char PROVISIONAL_SURFACE_RAMP_DESCRIPTION[] = "JKX provisional surface projector";
 
+struct mapReport_t;
+class brushSiblingIndex_t;
+
 struct mapSettings_t {
 	bool inlineWorld = false;
+	// In the brush-world trial these arrays belong to the scene exporter.
+	const char *const	*brushMaterials																			= NULL;
+	brushSiblingIndex_t *brushSiblings																			= NULL;
+	bool ( *brushTextureMatrix )( const bspView_t &, const collisionHull_t &, const collisionSide_t &,
+								  const bspSurface_t &, float[ 2 ][ 3 ], const mapSettings_t &, mapReport_t & ) = NULL;
+	bool ( *nonBlockingFace )( const bspView_t &, const collisionHull_t &, const collisionSide_t &,
+							   const bspSurface_t &, float[ 2 ][ 3 ], idList<bspPlane_t> &, const mapSettings_t &,
+							   mapReport_t & )																	= NULL;
+	idList<bool> *nativeSurfaces																				= NULL;
 	const char *jk2PlayerDefinition = NULL;
 	// Optional source metadata for typed collision-helper declarations. When set,
 	// WriteCollisionMap requires the same BSP instance used by this declaration set.
@@ -378,6 +390,7 @@ struct mapStart_t {
 };
 
 struct mapReport_t {
+	bool				 requiresRenderModel = false;
 	mapError_t			 error = MAP_OK;
 	geometryDiagnostic_t geometry;
 	uint64_t			 bytesWritten		 = 0;

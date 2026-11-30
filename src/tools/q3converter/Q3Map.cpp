@@ -473,8 +473,7 @@ static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind,
 	}
 }
 
-// Export the original Bezier hulls to native collision. The visible patch
-// remains in the converted render mesh, and the proxy has no draw stages.
+// Preserve the original Bezier control mesh and its texture coordinates.
 static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, const mapSettings_t &settings,
 								 mapReport_t &report, mapWriter_t &out ) {
 	for ( int index = 0; index < model.surfaceCount; ++index ) {
@@ -495,7 +494,9 @@ static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, 
 		if ( !bsp.ReadShader( surface.shader, shader ) ) {
 			return false;
 		}
-		if ( ( shader.contents & raven::CONTENTS_SOLID ) == 0 || ( shader.surfaceFlags & raven::SURF_SKY ) != 0 ) {
+		const char *draw = settings.brushMaterials != NULL ? settings.brushMaterials[ surface.shader ] : NULL;
+		if ( draw == NULL &&
+			 ( ( shader.contents & raven::CONTENTS_SOLID ) == 0 || ( shader.surfaceFlags & raven::SURF_SKY ) != 0 ) ) {
 			continue;
 		}
 		const uint64_t controls = uint64_t( surface.patchWidth ) * surface.patchHeight;
@@ -508,7 +509,12 @@ static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, 
 		out.Text( "{\npatchDef2\n{\n\"" );
 		const int profile =
 			settings.surfaceSource != NULL ? NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ) ) : 0;
-		Material( out, settings, -1, profile );
+		if ( draw != NULL ) {
+			out.Text( draw );
+			( *settings.nativeSurfaces )[ model.firstSurface + index ] = true;
+		} else {
+			Material( out, settings, -1, profile );
+		}
 		out.Text( "\"\n( " );
 		out.Integer( surface.patchWidth );
 		out.Text( " " );
@@ -527,7 +533,10 @@ static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, 
 					out.Scalar( vertex.xyz[ axis ] );
 					out.Text( " " );
 				}
-				out.Text( "0 0 ) " );
+				out.Scalar( draw != NULL ? vertex.st[ 0 ] : 0 );
+				out.Text( " " );
+				out.Scalar( draw != NULL ? vertex.st[ 1 ] : 0 );
+				out.Text( " ) " );
 			}
 			out.Text( ")\n" );
 		}
@@ -1194,11 +1203,139 @@ bool WriteSurfaceMapLights( idFile &file, const mapSettings_t &settings, mapRepo
 	return WriteSurfaceLights( out, settings, report );
 }
 
+static bool WriteNonBlockingFaces( const bspView_t &bsp, const bspModel_t &model, const idList<int> &brushes,
+								   const mapSettings_t &settings, mapReport_t &report, mapWriter_t &out ) {
+	for ( int i = 0; i < brushes.Num( ); ++i ) {
+		geometrySettings_t limits = settings.geometry;
+		limits.limits.maximumReferences -= report.references;
+		collisionHull_t hull;
+		if ( !DecodeBrush( bsp, brushes[ i ], limits, hull, report.geometry ) ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		report.references += report.geometry.referencesProcessed;
+		bool opened = false;
+		for ( int j = 0; j < hull.sides.Num( ); ++j ) {
+			const collisionSide_t &side = hull.sides[ j ];
+			const int			   id	= side.source.surface;
+			if ( side.compilerBevel || id < model.firstSurface || id >= model.firstSurface + model.surfaceCount ||
+				 ( *settings.nativeSurfaces )[ id ] ) {
+				continue;
+			}
+			bspSurface_t surface;
+			if ( !bsp.ReadSurface( id, surface ) || !Poll( settings, report ) ) {
+				return false;
+			}
+			float			   rows[ 2 ][ 3 ];
+			idList<bspPlane_t> planes;
+			if ( surface.type != MST_PLANAR || side.source.shader != surface.shader ||
+				 !settings.brushMaterials[ surface.shader ] ||
+				 !settings.nonBlockingFace( bsp, hull, side, surface, rows, planes, settings, report ) ) {
+				if ( report.error != MAP_OK ) {
+					return false;
+				}
+				continue;
+			}
+			if ( !opened ) {
+				out.Text(
+					"// nonblocking source brush\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_render_brush_" );
+				out.Integer( hull.sourceBrush );
+				out.Text( "\"\n\"model\" \"q3_render_brush_" );
+				out.Integer( hull.sourceBrush );
+				out.Text( "\"\n\"origin\" \"0 0 0\"\n\"noFlood\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
+				opened = true;
+			}
+			out.Text( "// draw surface " );
+			out.Integer( id );
+			out.Text( "\n{\nbrushDef3\n{\n" );
+			for ( int k = 0; k < planes.Num( ); ++k ) {
+				out.Text( "( " );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					out.Scalar( planes[ k ].normal[ axis ] );
+					out.Text( " " );
+				}
+				out.Scalar( -planes[ k ].distance );
+				if ( k == 0 ) {
+					out.Text( " ) ( " );
+					for ( int c = 0; c < 2; ++c ) {
+						out.Text( "( " );
+						for ( int e = 0; e < 3; ++e ) {
+							out.Scalar( rows[ c ][ e ] );
+							out.Text( " " );
+						}
+						out.Text( ") " );
+					}
+					out.Text( ") \"" );
+					out.Text( settings.brushMaterials[ surface.shader ] );
+				} else {
+					out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
+					Material( out, settings, 0 );
+				}
+				out.Text( "\"\n" );
+			}
+			out.Text( "}\n}\n" );
+			( *settings.nativeSurfaces )[ id ] = true;
+		}
+		if ( opened ) {
+			out.Text( "}\n// end nonblocking source brush\n" );
+		}
+	}
+	return report.error == MAP_OK;
+}
+
+// Only discard a planar draw record when every indexed triangle has zero area.
+static bool OmitEmptyPlanarSurfaces( const bspView_t &bsp, const bspModel_t &model, const mapSettings_t &settings,
+									 mapReport_t &report ) {
+	for ( int i = model.firstSurface; i < model.firstSurface + model.surfaceCount; ++i ) {
+		if ( ( *settings.nativeSurfaces )[ i ] ) {
+			continue;
+		}
+		bspSurface_t s;
+		if ( !Poll( settings, report ) || !bsp.ReadSurface( i, s ) ) {
+			return false;
+		}
+		if ( s.type != MST_PLANAR || s.indexCount < 3 ) {
+			continue;
+		}
+		if ( uint64_t( s.indexCount ) > settings.geometry.limits.maximumReferences - report.references ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_WORK_LIMIT;
+			return false;
+		}
+		report.references += s.indexCount;
+		bool empty = true;
+		for ( int k = 0; empty && k < s.indexCount; k += 3 ) {
+			bspVertex_t v[ 3 ];
+			for ( int j = 0; j < 3; ++j ) {
+				int index;
+				if ( !bsp.ReadIndex( s.firstIndex + k + j, index ) ||
+					 !bsp.ReadVertex( s.firstVertex + index, v[ j ] ) ) {
+					return false;
+				}
+			}
+			for ( int j = 0; j < 3 && empty; ++j ) {
+				const int a = ( j + 1 ) % 3;
+				const int b = ( j + 2 ) % 3;
+				empty =
+					( double( v[ 1 ].xyz[ a ] ) - v[ 0 ].xyz[ a ] ) * ( double( v[ 2 ].xyz[ b ] ) - v[ 0 ].xyz[ b ] ) ==
+					( double( v[ 1 ].xyz[ b ] ) - v[ 0 ].xyz[ b ] ) * ( double( v[ 2 ].xyz[ a ] ) - v[ 0 ].xyz[ a ] );
+			}
+		}
+		if ( empty ) {
+			( *settings.nativeSurfaces )[ i ] = true;
+		}
+	}
+	return true;
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
 	bspModel_t model;
-	if ( ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
+	if ( ( settings.brushMaterials == NULL ) != ( settings.brushTextureMatrix == NULL ) ||
+		 ( settings.brushMaterials == NULL ) != ( settings.nativeSurfaces == NULL ) ||
+		 ( settings.nativeSurfaces != NULL && settings.nativeSurfaces->Num( ) != bsp.RecordCount( LUMP_SURFACES ) ) ||
+		 ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
 		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
 		 settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
 		 ( settings.scriptRunnerCount > 0 &&
@@ -1248,6 +1385,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n\"q3_source_model\" \"" );
 	out.Integer( modelIndex );
 	out.Text( "\"\n" );
+	if ( settings.nativeSurfaces != NULL ) {
+		out.Text( "\"q3_brush_world\" \"1\"\n" );
+	}
 	if ( settings.jk2Campaign || settings.jk2TavionDuel ) {
 		out.Text( "\"title\" \"jk2\"\n" );
 		float gravity = 0.0f;
@@ -1267,6 +1407,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 		}
 	}
+	idList<int>		nonBlockingBrushes;
 	collisionHull_t hull;
 	for ( int i = 0; i < model.brushCount; ++i ) {
 		geometrySettings_t geometry = settings.geometry;
@@ -1321,6 +1462,28 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		const int mask = FilterMask( hull.policy );
 		if ( portalCap < 0 && mask == 0 ) {
 			++report.nonCollisionBrushes;
+			if ( settings.nonBlockingFace != NULL ) {
+				nonBlockingBrushes.Append( model.firstBrush + i );
+				for ( int j = 0; j < hull.sides.Num( ); ++j ) {
+					const collisionSide_t &side = hull.sides[ j ];
+					if ( side.compilerBevel || side.source.surface < model.firstSurface ||
+						 side.source.surface >= model.firstSurface + model.surfaceCount ) {
+						continue;
+					}
+					bspSurface_t surface;
+					if ( !bsp.ReadSurface( side.source.surface, surface ) ) {
+						return false;
+					}
+					float matrix[ 2 ][ 3 ];
+					if ( surface.type == MST_PLANAR && side.source.shader == surface.shader &&
+						 settings.brushMaterials[ surface.shader ] != NULL ) {
+						settings.brushTextureMatrix( bsp, hull, side, surface, matrix, settings, report );
+						if ( report.error != MAP_OK ) {
+							return false;
+						}
+					}
+				}
+			}
 			out.Text( "// non-collision source brush: no blocking proxy\n" );
 			continue;
 		}
@@ -1335,6 +1498,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( !Poll( settings, report ) ) {
 				return false;
 			}
+			// Raven's collision compiler adds bevel planes used for swept hulls.
+			// Native dmap generates its own collision bevels from the authored hull.
+			if ( settings.brushMaterials != NULL && hull.sides[ sideIndex ].compilerBevel ) {
+				continue;
+			}
 			const bspPlane_t &plane = hull.sides[ sideIndex ].plane;
 			out.Text( "( " );
 			for ( int axis = 0; axis < 3; ++axis ) {
@@ -1342,6 +1510,30 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( " " );
 			}
 			out.Scalar( -plane.distance );
+			const collisionSide_t &side = hull.sides[ sideIndex ];
+			bspSurface_t		   surface;
+			float				   rows[ 2 ][ 3 ];
+			if ( settings.brushMaterials != NULL && portalCap < 0 && !side.compilerBevel &&
+				 side.source.surface >= model.firstSurface &&
+				 side.source.surface < model.firstSurface + model.surfaceCount &&
+				 bsp.ReadSurface( side.source.surface, surface ) && surface.type == MST_PLANAR &&
+				 surface.shader == side.source.shader && settings.brushMaterials[ surface.shader ] != NULL &&
+				 settings.brushTextureMatrix( bsp, hull, side, surface, rows, settings, report ) ) {
+				out.Text( " ) ( " );
+				for ( int channel = 0; channel < 2; ++channel ) {
+					out.Text( "( " );
+					for ( int element = 0; element < 3; ++element ) {
+						out.Scalar( rows[ channel ][ element ] );
+						out.Text( " " );
+					}
+					out.Text( ") " );
+				}
+				out.Text( ") \"" );
+				out.Text( settings.brushMaterials[ surface.shader ] );
+				out.Text( "\"\n" );
+				( *settings.nativeSurfaces )[ side.source.surface ] = true;
+				continue;
+			}
 			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
 			const int profile =
 				settings.surfaceSource != NULL
@@ -1380,7 +1572,33 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 	}
 	out.Text( "}\n" );
-	if ( settings.renderModel != NULL ) {
+	if ( settings.nonBlockingFace != NULL &&
+		 !WriteNonBlockingFaces( bsp, model, nonBlockingBrushes, settings, report, out ) ) {
+		return false;
+	}
+	if ( settings.nativeSurfaces != NULL && !OmitEmptyPlanarSurfaces( bsp, model, settings, report ) ) {
+		return false;
+	}
+	report.requiresRenderModel = settings.renderModel != NULL;
+	if ( settings.nativeSurfaces != NULL ) {
+		report.requiresRenderModel = false;
+		for ( int i = model.firstSurface; i < model.firstSurface + model.surfaceCount; ++i ) {
+			bspSurface_t surface;
+			bspShader_t	 shader;
+			if ( !Poll( settings, report ) || !bsp.ReadSurface( i, surface ) ||
+				 !bsp.ReadShader( surface.shader, shader ) ) {
+				return false;
+			}
+			if ( !( *settings.nativeSurfaces )[ i ] && surface.type != MST_FLARE &&
+				 ( surface.indexCount > 0 || surface.type == MST_PATCH ) &&
+				 !( shader.surfaceFlags & raven::SURF_NODRAW ) &&
+				 !( ( shader.contents & raven::CONTENTS_FOG ) && settings.brushMaterials[ surface.shader ] == NULL ) ) {
+				report.requiresRenderModel = true;
+				break;
+			}
+		}
+	}
+	if ( report.requiresRenderModel && settings.nativeSurfaces == NULL ) {
 		out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_source_world\"\n\"origin\" \"0 0 0\"\n\"noFlood\" "
 				  "\"1\"\n\"model\" \"" );
 		out.Text( settings.renderModel );

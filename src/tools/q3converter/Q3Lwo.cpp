@@ -335,7 +335,10 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 					lwoReport_t &report ) {
 	report = lwoReport_t( );
 	bspModel_t model;
-	if ( !bsp.ReadModel( modelIndex, model ) ) {
+	if ( !bsp.ReadModel( modelIndex, model ) ||
+		 ( settings.nativeSurfaces != NULL && settings.nativeSurfaces->Num( ) != bsp.RecordCount( LUMP_SURFACES ) ) ||
+		 ( settings.siblingOwners == NULL ) != ( settings.siblingMaterials == NULL ) ||
+		 ( settings.siblingOwners != NULL && settings.siblingOwners->Num( ) != bsp.RecordCount( LUMP_SURFACES ) ) ) {
 		report.error = LWO_BAD_MODEL;
 		return false;
 	}
@@ -368,6 +371,9 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 	uint64_t	  polygonIndexBytes = 0;
 	surfaceMesh_t mesh;
 	for ( int i = 0; i < model.surfaceCount; ++i ) {
+		if ( settings.nativeSurfaces != NULL && ( *settings.nativeSurfaces )[ model.firstSurface + i ] ) {
+			continue;
+		}
 		if ( !Decode( bsp, model.firstSurface + i, overhead, settings, mesh, report ) ) {
 			return false;
 		}
@@ -448,8 +454,18 @@ static bool WritePreparedLwo( const bspView_t *bsp, const idList<surfaceMesh_t> 
 	const uint64_t normalBytes	= 14 + vx + report.vertices * 12;
 	const uint64_t polygonBytes = 4 + report.triangles * 2 + polygonIndexBytes;
 	const uint64_t groupBytes	= 4 + IndexBytes( report.triangles ) + report.triangles * 2;
-	const uint64_t total		= 12 + 7 * 8 + tagBytes + report.vertices * 12 + uvBytes + colorBytes + normalBytes +
-								  polygonBytes + groupBytes + surfaceBytes;
+	uint32_t	   siblingCount = 0;
+	if ( settings.siblingOwners != NULL ) {
+		for ( int i = 0; i < surfaces.Num( ); ++i ) {
+			if ( ( *settings.siblingOwners )[ surfaces[ i ].source ] == 1 &&
+				 settings.siblingMaterials[ surfaces[ i ].shader ] != SIBLING_UV_UNSUPPORTED ) {
+				++siblingCount;
+			}
+		}
+	}
+	const uint64_t siblingBytes = siblingCount > 0 ? 8 + uint64_t( siblingCount ) * 16 : 0;
+	const uint64_t total		= siblingBytes + 12 + 7 * 8 + tagBytes + report.vertices * 12 + uvBytes + colorBytes +
+								  normalBytes + polygonBytes + groupBytes + surfaceBytes;
 	if ( total > settings.outputLimit || total > 0xffffffffu ) {
 		report.error = LWO_FORMAT_LIMIT;
 		return false;
@@ -543,6 +559,23 @@ static bool WritePreparedLwo( const bspView_t *bsp, const idList<surfaceMesh_t> 
 		out.ID( "SMAN" );
 		out.U16( 4 );
 		out.Float( 3.14159265f );
+	}
+	// Optional converter metadata. A direct scene export retains the full mesh.
+	if ( siblingCount > 0 ) {
+		out.Chunk( "Q3SG", uint64_t( siblingCount ) * 16 );
+		uint32_t first = 0;
+		for ( int i = 0; i < surfaces.Num( ); ++i ) {
+			const surface_t &s	   = surfaces[ i ];
+			const uint32_t	 faces = s.indices / 3;
+			if ( ( *settings.siblingOwners )[ s.source ] == 1 &&
+				 settings.siblingMaterials[ s.shader ] != SIBLING_UV_UNSUPPORTED ) {
+				out.U32( s.source );
+				out.U32( first );
+				out.U32( faces );
+				out.U32( settings.siblingMaterials[ s.shader ] == SIBLING_UV_REPEAT ? 1 : 0 );
+			}
+			first += faces;
+		}
 	}
 	if ( out.Total( ) != total ) {
 		report.error = LWO_FORMAT_LIMIT;

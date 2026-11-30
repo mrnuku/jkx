@@ -10709,6 +10709,8 @@ validation evidence in the relevant technical reference, linked from the task.
 Add newly discovered gaps here with a stable ID and acceptance condition instead
 of starting another competing plan.
 
+JKX-02 geometry trial: [textured native brushes and patches](q3-converter-native-map.md#textured-world-brushes-in-kejim) restore the Post wall and the Base console and tube housing. Q3 texture projection recovered all 67 previously UV-rejected surfaces on the two maps. Kejim Base also shed 35 duplicate split-face fragments after compilation verified their coverage and UVs. The nonblocking brush pass recovered the Post blue code and all 29 linked Base coolant faces. The world meshes now retain 9 and 190 surfaces respectively. Resolve outstanding geometry coverage differences before promoting the conversion.
+
 JKX-02/JKX-05 lighting follow-up: configured surface projectors reuse measured
 fixture-halo housing clearance for their start caps. Kejim Post refreshed 245
 of 405 projector starts and native shadows, preserving other lighting parameters,

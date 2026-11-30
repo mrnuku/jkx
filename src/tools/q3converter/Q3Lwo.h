@@ -16,6 +16,12 @@ enum lwoError_t {
 	LWO_BAD_SPRITE
 };
 
+enum siblingUV_t : unsigned char {
+	SIBLING_UV_UNSUPPORTED,
+	SIBLING_UV_EXACT,
+	SIBLING_UV_REPEAT
+};
+
 struct lwoSettings_t {
 	geometrySettings_t geometry;
 	uint64_t		   outputLimit	  = 512u * 1024u * 1024u;
@@ -26,6 +32,9 @@ struct lwoSettings_t {
 	int				   materialNameCount = 0;
 	const bool		  *spriteMaterials	 = NULL;
 	const char		  *requiredShaderNamePart = NULL;
+	const idList<bool>			*nativeSurfaces			= NULL;
+	const idList<unsigned char> *siblingOwners			= NULL;
+	const siblingUV_t			*siblingMaterials		= NULL;
 	bool			   omitFogBoundaries = false;
 };
 
