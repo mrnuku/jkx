@@ -749,6 +749,12 @@ def refresh_model_fixture_lights(run, profile: Path, retail: Path, kind: str, so
     if not any(dict(entity["pairs"]).get("model", "").casefold() in supported_models
                for entity in provenance["entities"]):
         return 0
+    # Surface fitting rewrites the map, including mover geometry on Post. The
+    # fixture pass validates its portal data against the current map CRC.
+    log = run(f"{kind}-fixture-areas", ["+dmap", "savePath", "noAAS", "noCM",
+                                        "shadowOpt", "1", f"maps/jk2/{stem}"])
+    if "seconds for dmap" not in log or (maps / (stem + ".lin")).exists():
+        raise RuntimeError(f"Could not compile portal areas for model fixtures: {kind}")
     output = stem + "_fixtures"
     log = run(f"{kind}-model-fixtures", ["+jkxQ3Convert", "--namespace", ASSET_NAMESPACE,
               "fixture-refresh", str(source), stem, output, str(retail)])
@@ -825,17 +831,20 @@ def record_surface_light_outputs(profile: Path, kind: str, hashes: dict[str, str
         hashes[path.relative_to(profile).as_posix()] = sha256_file(path)
 
 
-def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None = None) -> dict:
-    stem = STEMS[kind]
+def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None = None, bounces: int = 2) -> dict:
+    stem = STEMS.get(kind, kind)
     scene = (campaign_map_dir(kind).relative_to("jkx/maps") / stem).as_posix()
     maps = profile / campaign_map_dir(kind)
     proc = compiled_proc if compiled_proc is not None else maps / (stem + ".proc")
-    area_match = PROC_AREA_COUNT.search(proc.read_text(encoding="utf-8"))
-    if area_match is None or not 1 <= int(area_match[1]) <= GRID_PROBE_BUDGET:
+    proc_text = proc.read_text(encoding="utf-8")
+    area_match = PROC_AREA_COUNT.search(proc_text)
+    # dmap omits interAreaPortals for a single-area world.
+    single_area = re.findall(r'model\s*\{\s*/\* name = \*/\s*"_area(\d+)"', proc_text) == ["0"]
+    areas = int(area_match[1]) if area_match else int(single_area)
+    if not 1 <= areas <= GRID_PROBE_BUDGET:
         raise ValueError(f"Native scene lacks a bounded area count for grid baking: {kind}")
-    areas = int(area_match[1])
     limit = GRID_PROBE_BUDGET // areas
-    settings = f"size64 samples64 blends1 bounce1 limit{limit} grid (64 64 128)"
+    settings = f"size64 samples64 blends1 bounce{bounces} limit{limit} grid (64 64 128)"
     for suffix in GRID_SUFFIXES:
         path = maps / (stem + suffix)
         if path.exists() or path.is_symlink():
@@ -1183,6 +1192,7 @@ def refresh_staged(args: argparse.Namespace) -> None:
         bsps, identity = extract_bsps(retail, sources)
         grids = {}
         surfaces = {}
+        # Post validates its destination against the converted Base map.
         for kind in ("base", "post"):
             export_scene(run, scratch, retail, kind, bsps[kind], args.lighting, brush_world=args.brush_world)
             compile_scene(run, runtime, scratch, kind)
@@ -1195,7 +1205,7 @@ def refresh_staged(args: argparse.Namespace) -> None:
             if "ERROR:" in checked or "FATAL:" in checked or "KEJIM_LOAD_CHECK_DONE" not in checked:
                 raise RuntimeError(f"Fresh Kejim script/map failed to initialize: {kind}")
         # Both scripts must initialize before spending time on any grid bake.
-        for kind in ("base", "post"):
+        for kind in ("post", "base"):
             if args.lighting != "retained":
                 surfaces[kind] = fit_surface_lights(run, scratch, retail, kind, bsps[kind])
                 compile_scene(run, runtime, scratch, kind, fitted=True)
