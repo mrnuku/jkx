@@ -246,3 +246,19 @@ compiled nonblocking brush models. Compiled world areas can combine several
 brushes, so their sibling check establishes source-to-output coverage.
 Reports are independent of map loading. This pass does not infer missing model
 placements from triangle soup.
+## Standalone BSP mesh inspection
+
+Use the console command below to export the world model into a Blender-readable
+Wavefront OBJ with a companion MTL. Replace `0` with a BSP submodel index, or
+use `all` to include every submodel in its stored coordinates.
+
+```text
+jkxQ3Convert --namespace jk2 model "<OS path to kejim_base.bsp>" 0 kejim_base --bsp-mesh
+```
+
+Open `reports/jk2/kejim_base.obj` from the writable game directory. The OBJ
+uses Y up, preserves source surface IDs as groups, and contains normals and
+diffuse UVs. Material slots retain the BSP shader names. The MTL supplies
+neutral inspection colors. Retail shaders, texture images, animation and
+spawn-time entity transforms are outside the export. The command writes only
+the OBJ and MTL and requires an unused output stem.
