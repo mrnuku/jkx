@@ -61,8 +61,8 @@ static bool IsJK2ForceWorld( ) {
 	return idPlayer::UsesJK2MovementBounds( );
 }
 
-// Height targets from Raven's Jedi Outcast wp_saber.cpp. SDK ballistic takeoff
-// uses a fixed charge per boost; Raven can extend the ascent by holding jump.
+// Outcast wp_saber.cpp levitation ranks and ForcePowerRun drain cadence.
+static const float JK2_JUMP_VELOCITY		= 225.0f;
 static const float JK2_JUMP_HEIGHTS[]	   = { 32.0f, 96.0f, 192.0f, 384.0f };
 static const int   JK2_FORCE_MAX_ENERGY		= 100;
 static const int   JK2_JUMP_ENERGY_COST		= 5;
@@ -11380,6 +11380,8 @@ static int JK2MoveDirectionIndex( const idDict &args, const char *key ) {
 	return idMath::ClampInt( JK2_MOVE_FORWARD, JK2_MOVE_RIGHT, args.GetInt( key ) );
 }
 
+#include "jkx/gamesys/ForceJump.inl"
+
 const char *idPlayer::BodyLegClip( ) const {
 	const bool moving  = physicsObj.GetLinearVelocity( ).ToVec2( ).LengthSqr( ) > 25.0f;
 	const bool running = ( usercmd.buttons & BUTTON_RUN ) != 0;
@@ -11387,12 +11389,18 @@ const char *idPlayer::BodyLegClip( ) const {
 		return jk2RollClips[ JK2MoveDirectionIndex( spawnArgs, "roll_direction" ) ];
 	}
 	const int airDirection = JK2MoveDirectionIndex( spawnArgs, "air_direction" );
-	if ( !physicsObj.HasGroundContacts( ) ) {
+	if ( !physicsObj.HasWalkableSupport( ) ) {
+		if ( gameLocal.time < spawnArgs.GetInt( "jump_pose_end" ) ) {
+			return spawnArgs.GetString( "jump_pose" );
+		}
+		if ( spawnArgs.GetBool( "slowMoFall" ) && spawnArgs.GetString( "jump_pose" )[ 0 ] ) {
+			return "BOTH_FORCEINAIR1";
+		}
 		return gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ? jk2JumpClips[ airDirection ]
 																	: jk2AirClips[ airDirection ];
 	}
 	if ( gameLocal.time < spawnArgs.GetInt( "landing_until" ) ) {
-		return jk2LandClips[ airDirection ];
+		return spawnArgs.GetString( "landing_pose", jk2LandClips[ airDirection ] );
 	}
 	if ( physicsObj.IsCrouching( ) ) {
 		if ( !moving ) {
@@ -11557,13 +11565,16 @@ void idPlayer::UpdateAnimState( ) {
 	const char *legs		  = ( forceFullBody || resistFullBody ) ? forcePose : BodyLegClip( );
 	const char *torso = legs;
 	const bool	rolling		  = gameLocal.time < spawnArgs.GetInt( "roll_until" );
-	const bool	legTransition = forceFullBody || resistFullBody || rolling ||
+	const bool	jumpPose = !physicsObj.HasWalkableSupport( ) && gameLocal.time < spawnArgs.GetInt( "jump_pose_end" );
+	const bool	legTransition = jumpPose || forceFullBody || resistFullBody || rolling ||
 								gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ||
 								gameLocal.time < spawnArgs.GetInt( "landing_until" );
 	if ( rolling ) {
 		torso = legs;
 	} else if ( firing ) {
 		torso = fireClip;
+	} else if ( jumpPose && !spawnArgs.GetBool( "jump_legs_only" ) && ( !armed || weapon->IsReady( ) ) ) {
+		torso = legs;
 	} else if ( saber && spawnArgs.GetBool( "saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
 		// JK2's ready saber follows the locomotion clip on both channels.
 		// Kyle uses WALK1; WALK2 is selected for saber-wielding NPCs.
@@ -11952,7 +11963,7 @@ void idPlayer::Move( void ) {
 	oldVelocity = physicsObj.GetLinearVelocity();
 	pushVelocity = physicsObj.GetPushedLinearVelocity();
 	const bool jk2		   = IsJK2ForceWorld( );
-	const bool wasGrounded = physicsObj.HasGroundContacts( );
+	const bool wasGrounded = jk2 ? physicsObj.HasWalkableSupport( ) : physicsObj.HasGroundContacts( );
 	if ( jk2 ) {
 		if ( noclip || spectating || health <= 0 || IsInVehicle( ) ) {
 			spawnArgs.SetBool( "fall_tracking", false );
@@ -11978,38 +11989,11 @@ void idPlayer::Move( void ) {
 			spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_STEP );
 		}
 		forceJumpRank		   = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
-		jumpHeight			   = JK2_JUMP_HEIGHTS[ 0 ];
-		const idVec3 up		   = -physicsObj.GetGravityNormal( );
-		const bool	 canExtend = forceJumpRank > 0 && health > 0 && !IsInVehicle( ) && !noclip && !spectating &&
-								 !gameLocal.inCinematic && usercmd.upmove >= 10 && !physicsObj.HasGroundContacts( );
-		if ( canExtend && spawnArgs.GetBool( "jump_extend" ) ) {
-			idVec3		velocity = physicsObj.GetLinearVelocity( );
-			const float ascent	 = velocity * up;
-			const float height	 = physicsObj.GetOrigin( ) * up - spawnArgs.GetFloat( "jump_start_height" );
-			const float cap		 = JK2_JUMP_HEIGHTS[ forceJumpRank ];
-			if ( ascent > 0.0f && height < cap && forceJumpEnergy >= JK2_JUMP_ENERGY_COST ) {
-				const float launchSpeed = idMath::Sqrt( 2.0f * physicsObj.GetGravity( ).Length( ) * jumpHeight );
-				const float speed = launchSpeed + ( 1.0f - height / cap ) * JK2_JUMP_STRENGTHS[ forceJumpRank ] * 0.1f;
-				physicsObj.SetLinearVelocity( velocity + up * ( speed - ascent ) );
-				if ( height > jumpHeight && gameLocal.isNewFrame &&
-					 gameLocal.time >= spawnArgs.GetInt( "jump_drain_at" ) ) {
-					if ( !spawnArgs.GetBool( "jump_played_cue" ) ) {
-						jkx::PlayForceCue( *this, "snd_jump" );
-						spawnArgs.SetBool( "jump_played_cue", true );
-					}
-					spawnArgs.SetInt( "force_energy", forceJumpEnergy - JK2_JUMP_ENERGY_COST );
-					spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
-					spawnArgs.SetInt( "jump_drain_at", gameLocal.time + JK2_JUMP_DRAIN_INTERVAL );
-				}
-			} else {
-				if ( height >= cap && ascent > 0.0f ) {
-					physicsObj.SetLinearVelocity( velocity - up * ascent );
-				}
-				spawnArgs.Delete( "jump_extend" );
-			}
-		} else if ( !canExtend ) {
-			spawnArgs.Delete( "jump_extend" );
-		}
+		const float gravityMagnitude = physicsObj.GetGravity( ).Length( );
+		jumpHeight = gravityMagnitude > 0.0f ? Square( JK2_JUMP_VELOCITY ) / ( 2.0f * gravityMagnitude ) : 0.0f;
+		jk2::ExtendForceJump( *this, physicsObj, forceJumpRank, forceJumpEnergy,
+							  CanUseJK2Force( this ) && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2,
+							  viewAngles );
 	}
 	physicsObj.SetMaxJumpHeight( jumpHeight );
 
@@ -12077,6 +12061,21 @@ void idPlayer::Move( void ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		physicsObj.SetLinearVelocity( spawnArgs.GetVector( "force_grip_velocity" ) );
 	}
+	const bool acrobaticsAllowed = jk2 && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
+								   influenceActive != INFLUENCE_LEVEL2 &&
+								   !spawnArgs.GetBool( "script_player_locked" ) &&
+								   gameLocal.time >= spawnArgs.GetInt( "roll_until" ) && !legsAnim.Disabled( );
+	const bool jumpPressed		 = jk2 && usercmd.upmove >= 10 && !spawnArgs.GetBool( "jump_button_held" );
+	if ( jk2 && gameLocal.isNewFrame ) {
+		spawnArgs.SetBool( "jump_button_held", usercmd.upmove >= 10 );
+		if ( wasGrounded && !jumpPressed && moveInput.upmove >= 10 ) {
+			moveInput.upmove = 0;
+		}
+		if ( !wasGrounded ) {
+			jk2::UpdateAcrobatics( *this, physicsObj, moveInput, viewAngles, forceJumpRank, false, jumpPressed,
+								   acrobaticsAllowed, oldOrigin );
+		}
+	}
 	const bool	 saberJump = jk2 && spawnArgs.GetBool( "slowMoFall" );
 	const idVec3 gravity   = physicsObj.GetGravity( );
 	const bool	 slowFall  = saberJump && health > 0 && !noclip && !spectating && !IsInVehicle( );
@@ -12105,17 +12104,18 @@ void idPlayer::Move( void ) {
 	if ( slowFall ) {
 		physicsObj.SetGravity( gravity );
 	}
-	if ( saberJump && ( !slowFall || physicsObj.HasGroundContacts( ) ) ) {
+	if ( saberJump && ( !slowFall || physicsObj.HasWalkableSupport( ) ) ) {
 		spawnArgs.Delete( "slowMoFall" );
 	}
 	if ( jk2 && gameLocal.isNewFrame && !noclip && !spectating && health > 0 ) {
-		const bool grounded = physicsObj.HasGroundContacts( );
+		const bool grounded = physicsObj.HasWalkableSupport( );
 		if ( wasGrounded ) {
 			spawnArgs.SetInt( "last_ground", gameLocal.time );
 			if ( !grounded ) {
 				const int direction = JK2MoveDirection( usercmd );
 				spawnArgs.SetInt( "air_direction", direction );
 				spawnArgs.Delete( "landing_until" );
+				spawnArgs.Delete( "landing_pose" );
 				if ( physicsObj.HasJumped( ) ) {
 					const int clip = animator.GetAnim( jk2JumpClips[ direction ] );
 					spawnArgs.SetInt( "takeoff_until", gameLocal.time + animator.AnimLength( clip ) );
@@ -12123,9 +12123,7 @@ void idPlayer::Move( void ) {
 			}
 		} else if ( grounded ) {
 			const int direction = JK2MoveDirectionIndex( spawnArgs, "air_direction" );
-			const int clip		= animator.GetAnim( jk2LandClips[ direction ] );
-			spawnArgs.Delete( "takeoff_until" );
-			spawnArgs.SetInt( "landing_until", gameLocal.time + animator.AnimLength( clip ) );
+			jk2::LandFromJump( *this, direction );
 			if ( rollAllowed && usercmd.upmove < 0 && gameLocal.time - spawnArgs.GetInt( "last_ground" ) > 500 ) {
 				JK2TryPlayerRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs );
 			}
@@ -12137,6 +12135,11 @@ void idPlayer::Move( void ) {
 		spawnArgs.SetFloat( "jump_start_height", oldOrigin * -physicsObj.GetGravityNormal( ) );
 		spawnArgs.Delete( "jump_played_cue" );
 		spawnArgs.Delete( "jump_drain_at" );
+		jk2::UpdateAcrobatics(
+			*this, physicsObj, usercmd, viewAngles, forceJumpRank, true, jumpPressed,
+			acrobaticsAllowed && wasGrounded &&
+				( usercmd.forwardmove >= 0 || oldVelocity * -physicsObj.GetGravityNormal( ) >= 0.0f ),
+			oldOrigin );
 	}
 
 	// update our last valid AAS location for the AI
@@ -14007,6 +14010,13 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 	jkxSaberMoveController::Discontinuity( *this );
 	if ( IsJK2ForceWorld( ) ) {
 		spawnArgs.SetBool( "fall_tracking", false );
+		spawnArgs.Delete( "jump_start_height" );
+		spawnArgs.Delete( "jump_extend" );
+		spawnArgs.Delete( "jump_pose" );
+		spawnArgs.Delete( "jump_pose_end" );
+		spawnArgs.Delete( "landing_until" );
+		spawnArgs.Delete( "takeoff_until" );
+		spawnArgs.Delete( "slowMoFall" );
 	}
 	idVec3 org;
  
