@@ -319,6 +319,8 @@ def launch_plan(args: argparse.Namespace) -> dict:
         "s_musicVolume": 0.5,
         "com_skipModVideos": 0, "g_autoSkipCinematics": 0, "logFile": 2, "logFileName": "logs/interactive.log",
     }
+    if args.mode == "pit":
+        settings.update(g_debugDamage=1, d_saberBattleLog=1)
     if args.uhd:
         settings.update(r_customWidth=3840, r_customHeight=2160, r_windowWidth=3840,
                         r_windowHeight=2160, r_screenFraction=100)
