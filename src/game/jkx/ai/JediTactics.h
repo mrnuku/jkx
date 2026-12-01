@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NPCPain.h"
+#include "../gamesys/Jump.h"
 #include "../weapon/SaberMoveData.h"
 
 namespace jk2 {
@@ -563,19 +564,7 @@ template<class Random> inline void JediJumpOffDirection( Random &random, int &fo
 
 inline const char *JediTakeoffClip( int forward, int right, bool charged, jediRank_t rank ) {
 	const bool flip = charged && ( rank == RANK_CREWMAN || rank > RANK_LT_JG );
-	if ( forward > 0 ) {
-		return flip ? "BOTH_FLIP_F" : ( charged ? "BOTH_FORCEJUMP1" : "BOTH_JUMP1" );
-	}
-	if ( forward < 0 ) {
-		return flip ? "BOTH_FLIP_B" : ( charged ? "BOTH_FORCEJUMPBACK1" : "BOTH_JUMPBACK1" );
-	}
-	if ( right > 0 ) {
-		return flip ? "BOTH_FLIP_R" : ( charged ? "BOTH_FORCEJUMPRIGHT1" : "BOTH_JUMPRIGHT1" );
-	}
-	if ( right < 0 ) {
-		return flip ? "BOTH_FLIP_L" : ( charged ? "BOTH_FORCEJUMPLEFT1" : "BOTH_JUMPLEFT1" );
-	}
-	return "BOTH_JUMP1";
+	return DirectionalJumpClip( forward, right, charged, flip );
 }
 
 // PM_GetLandingAnim selects by the legs clip. Charged flips use the saved

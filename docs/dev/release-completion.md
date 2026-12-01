@@ -12886,3 +12886,7 @@ A repeatedly deflected blaster bolt can still be blocked after its sixteenth red
 Returning an enemy bolt with your saber can hurt its target without inflating your shooting accuracy.
 
 In JKX realistic saber combat, losing your hilt to a knockaway now lets the recoil animation play before you can catch it again.
+
+### JKX player Force jump
+
+In third person, hold jump and press a direction as Kyle clears normal jump height to flip. Starting a jump while moving backward selects an acrobatic backflip. With at least rank two, jump sideways into a wall to kick off, or jump forward and sideways along it to wall-run. Press jump again during the middle of the run to dismount.

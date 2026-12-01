@@ -2801,6 +2801,16 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 	if ( ent == player ) {
 		gameLocal.Printf( "testMissionPlayer: name=%s armor=%d time=%d weapon=%d weapons=%d\n", player->name.c_str(),
 			player->inventory.armor, gameLocal.time, player->GetCurrentWeapon(), player->inventory.weapons );
+		if ( player->spawnArgs.GetBool( "player_body" ) ) {
+			const idPhysics_Player &physics = *static_cast<const idPhysics_Player *>( player->GetPlayerPhysics( ) );
+			const idEntity		   *ground	= physics.GetGroundEntity( );
+			gameLocal.Printf(
+				"testMissionJump: rank=%d energy=%d vz=%.2f walkable=%d support=%s move=%s end=%d landingEnd=%d\n",
+				player->spawnArgs.GetInt( "force_jump_level" ), player->spawnArgs.GetInt( "force_energy", "100" ),
+				physics.GetLinearVelocity( ).z, int( physics.HasWalkableSupport( ) ), ground ? ground->GetName( ) : "-",
+				player->spawnArgs.GetString( "jump_pose", "-" ), player->spawnArgs.GetInt( "jump_pose_end" ),
+				player->spawnArgs.GetInt( "landing_until" ) );
+		}
 		if ( player->weapon ) {
 			const rvWeapon *weapon = player->weapon;
 			gameLocal.Printf( "testMissionWeapon: clip=%d capacity=%d available=%d ammoType=%d required=%d ready=%d reloading=%d disabled=%d attack=%d reload=%d\n",
