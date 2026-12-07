@@ -1,0 +1,12 @@
+entityDef ammo_force {
+	"spawnclass"	"idMoveableItem"
+	"model"			"models/jk2/forcegem.lwo"
+	"mins"			"-8 -8 0"
+	"maxs"			"8 8 16"
+	"triggerbounds"	"16 16 16"
+	"bouncyness"	"0.5"
+	"nodrop"		"1"
+	"inv_ammo_force" "100"
+	"inv_icon"		"textures/jk2/forcegem_icon2"
+	"snd_acquire"	"sound/jk2/enlightenment.wav"
+}

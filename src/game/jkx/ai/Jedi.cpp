@@ -277,6 +277,7 @@ void jkxJedi::Event_PostSpawn( ) {
 	}
 	spawnArgs.SetInt( "max_health", health );
 	if ( IsShadowtrooper( ) ) {
+		gameLocal.FindEntityDef( "ammo_force", false );
 		SetCloaked( true );
 	}
 	// NPC_Begin hangs Jedi with JSF_AMBUSH at their authored origin.
@@ -411,6 +412,17 @@ void jkxJedi::CheckCloak( ) {
 void jkxJedi::OnDeath( ) {
 	if ( IsShadowtrooper( ) ) {
 		SetCloaked( false );
+		idDict args;
+		args.Set( "classname", "ammo_force" );
+		args.SetBool( "dropped", true );
+		args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
+		args.Set( "target", spawnArgs.GetString( "opentarget" ) );
+		idEntity *crystal = NULL;
+		if ( gameLocal.SpawnEntityDef( args, &crystal ) && crystal != NULL ) {
+			idVec3 velocity = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( ) * 150.0f;
+			velocity.z		= 200.0f + gameLocal.random.CRandomFloat( ) * 50.0f;
+			crystal->GetPhysics( )->SetLinearVelocity( velocity );
+		}
 	}
 	saberMoves.UpdateSaberLock( *this, true );
 	saberMoves.Reset( );

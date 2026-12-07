@@ -431,6 +431,7 @@ def main():
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
     ambush.add_argument("--zero-gravity-chase", choices=("wall", "open", "long", "retry"), help="test short wall pushes, the chase retry deadline and long launches with per-actor zero gravity")
     ambush.add_argument("--unsupported-chase", action="store_true", help="check pursuit rejects an unsupported destination and recovers once it is lowered")
+    ambush.add_argument("--force-crystals", action="store_true")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
     ambush.add_argument("--cloak-save", action="store_true", help="reload during a wounded Shadowtrooper's cloak transition")
@@ -809,6 +810,15 @@ def main():
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "noclip",
                     "testMission call setupPatrol", "testMission call moveBeyondWatchRange", "waitMsec 300",
                     "ai_debugActions patroller", "waitMsec 6000", "testMission call reportPatrol", "waitMsec 100"]
+    if args.force_crystals:
+        label = "pit-force-crystals"
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "god",
+                    "testMission call spawnShadows", "testMission call crystalControl", "waitMsec 400",
+                    "testMission call reportCrystals", "testMission call dropCrystals", "waitMsec 900",
+                    "testMission call reportCrystals", "testMission call touchCrystal", "waitMsec 200",
+                    "testMission call reportCrystals", "testMission call spendForce", "waitMsec 200",
+                    "testMission call reportCrystals", "testMission call touchCrystal", "waitMsec 200",
+                    "testMission call reportCrystals", "waitMsec 200"]
     if args.shadowtroopers:
         commands = []
         for skill in range(3):
@@ -2056,6 +2066,43 @@ void gripShadow() {
 void hurtShadow() {
     sys.radiusDamage($shadow_one.getOrigin() + '0 0 20', $world, $world, $world, "damage_saber_1", 0.5);
 }
+void crystalControl() {
+    $player1.setKey("force_energy", "200");
+    $player1.setKey("force_regen_at", "9999999");
+    sys.setSpawnArg("origin", "720 -1220 -31");
+    entity control = sys.spawn("reborn");
+    control.kill();
+}
+void dropCrystals() {
+    placeOnFloor($shadow_one, '600 -1220 0');
+    placeOnFloor($shadow_two, '600 -1100 0');
+    $shadow_one.kill();
+    $shadow_two.kill();
+}
+void reportCrystals() {
+    float count = 0;
+    float i;
+    for (i = 0; i < 4096; i++) {
+        entity gem = sys.getEntity("*" + i);
+        if (gem != $null_entity && gem.getKey("classname") == "ammo_force" && !gem.isHidden()) {
+            count++;
+        }
+    }
+    sys.println("FORCE_CRYSTALS " + count + " " + $player1.getIntKey("force_energy"));
+}
+void touchCrystal() {
+    float i;
+    for (i = 0; i < 4096; i++) {
+        entity gem = sys.getEntity("*" + i);
+        if (gem != $null_entity && gem.getKey("classname") == "ammo_force" && !gem.isHidden()) {
+            $player1.setOrigin(gem.getOrigin());
+            return;
+        }
+    }
+}
+void spendForce() {
+    $player1.setKey("force_energy", "45");
+}
 void killShadow() {
     $shadow_one.kill();
 }
@@ -3102,6 +3149,12 @@ void killShadow() {
                 not 0 < int(states[3][1]) < int(states[2][1]) or int(states[-1][1]) > 0):
             raise RuntimeError(f"Shadowtrooper cloak lifecycle differs: states={states} transitions={changes}")
         print(states, changes)
+        return
+    if args.force_crystals:
+        observations = re.findall(r"^FORCE_CRYSTALS (\d+) (\d+)$", log, re.M)
+        if observations != [("0", "200"), ("2", "200"), ("2", "200"), ("1", "125"), ("0", "150")]:
+            raise RuntimeError(f"Unexpected crystal count and player Force in Pit: {observations}")
+        print("Pit crystal count and Force:", observations)
         return
     if args.shadowtroopers:
         actors = re.findall(r"^JEDI_SHADOW (\w+) (\d+) ([123]) (\d+) (\w+) jkx/npc/\5/death$", log, re.M)

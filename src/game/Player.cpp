@@ -127,7 +127,7 @@ static int FindJK2ForceBinding( const char *name ) {
 
 static int JK2ForceEnergy( const idDict &args ) {
 	const int previous = args.GetInt( "force_jump_energy", "100" );
-	return idMath::ClampInt( 0, JK2_FORCE_MAX_ENERGY, args.GetInt( "force_energy", va( "%d", previous ) ) );
+	return idMath::ClampInt( 0, 2 * JK2_FORCE_MAX_ENERGY, args.GetInt( "force_energy", va( "%d", previous ) ) );
 }
 
 static int JK2ForceRegenTime( const idDict &args ) {
@@ -5529,6 +5529,17 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 
 	if ( pfl.dead ) {
 		return false;
+	}
+
+	if ( UsesJK2MovementBounds( ) && idStr::Icmp( statname, "ammo_force" ) == 0 ) {
+		const int energy = JK2ForceEnergy( spawnArgs );
+		const int count	 = atoi( value );
+		if ( count <= 0 || energy >= 2 * JK2_FORCE_MAX_ENERGY ) {
+			return false;
+		}
+		const int gain = energy >= JK2_FORCE_MAX_ENERGY ? 25 : Min( count, JK2_FORCE_MAX_ENERGY + 25 - energy );
+		spawnArgs.SetInt( "force_energy", Min( energy + gain, 2 * JK2_FORCE_MAX_ENERGY ) );
+		return true;
 	}
 
 	// These reserves are shared with JK2 weapon spending, stations and saves.

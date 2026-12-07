@@ -80,6 +80,7 @@ runtime_data = [
   ['def', 'interrogator_runtime.def'],
   ['def', 'gonk.def'],
   ['def', 'galak_mech.def'],
+  ['def', 'forcegem.def'],
   ['def', 'mouse.def'],
   ['effects', 'probe_explosion.fx'],
   ['effects', 'turret_pain.fx'],

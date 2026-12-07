@@ -2813,7 +2813,7 @@ The local Outcast SP AI_Jedi.cpp has 55 function definitions after excluding com
 
 **Spawn and dependency findings.** NPC_Begin schedules the first retail NPC_Think for FRAMETIME plus 0�100 ms in the future, then calls NPC_SetMiscDefaultData, which initializes the Jedi timers. TIMER_Set stores the current time plus the duration. All 21 zero-duration timers have therefore expired by the first ordinary retail behavior tick. JKX reads absent timers as expired. This explains why populating 21 spawnargs with zeros is unnecessary for this case. The first-think fixture below checks the inclusive 0-100 ms draw and the first eligible simulation tick.
 
-NPC_ShadowTrooper_Precache also registers AMMO_FORCE. The consumer is the unconditional Shadowtrooper force-crystal drop in g_combat.cpp's death path. Neither the generated Shadowtrooper definition builder nor jkxJedi::OnDeath supplies this drop, and the integrated converter has no AMMO_FORCE entry. Record this as a missing item/death dependency distinct from the verified cloak and duel decisions.
+Outcast registers AMMO_FORCE in NPC_ShadowTrooper_Precache and drops it on Shadowtrooper death in g_combat.cpp. JKX now precaches ammo_force on Shadowtrooper spawn, launches its native moveable pickup on death and applies the retail overcharge limits in idPlayer::Give. The staged Pit fixture (tools/tests/duelist_spawn_runtime.py --force-crystals) counted zero crystals after killing a Reborn and two after killing one of each Shadowtrooper variant. Touching a crystal at 200 Force left it available. At 45 Force the first pickup raised the pool to 125, and the second raised it to 150.
 
 ### A blocked approach under a scripted hold order
 
@@ -2915,7 +2915,7 @@ One ordinary medium-style player run registered neither a player hit nor a Tavio
 
 For non-actor distance the fixture now reads the ignition decision before moving the target. It measured 203.6 units against an independently computed 203.577744. The preceding version compared a later roaming tick after relocation. The supported-target fixture now gives its target a 64-unit rise, selecting the long-jump branch whose takeoff pose it asserts. The previous 24-unit rise could legitimately select a blocked short hop. The unsupported destination still requires all eleven landing probes to miss on a hunt decision, followed by a successful takeoff after relocation. The separate zero-gravity cases retain their original offsets.
 
-The 55-definition inventory above distinguishes shared policies and direct observations from source-only rules. The Shadowtrooper's force-crystal item drop belongs to the external death/item path and remains outstanding.
+The 55-definition inventory above distinguishes shared policies and direct observations from source-only rules. The Shadowtrooper death and pickup paths now have a separate Pit check, documented above.
 
 The same staged module passed patrol watch, assigned and danger-triggered ambush, wounded cloak reload, follower enemy selection and scripted interruption of gloating. The native combat policy and saber sweep fixtures passed.
 
