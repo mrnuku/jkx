@@ -193,7 +193,7 @@ private:
 	float EnemyDistance( const idEntity &target, idVec3 *direction = NULL ) const;
 	void FaceDuelOpponent( const idEntity &target );
 	void CheckEnemyMovement( idEntity &opponent );
-	bool HasQuickReactions( ) const;
+	bool QuickReactions( ) const;
 	stateResult_t State_Legs_SaberDuck( const stateParms_t &parms );
 	bool LateralEvasionActive( );
 	stateResult_t State_Legs_JediJump( const stateParms_t &parms );
@@ -207,13 +207,13 @@ private:
 	void CombatIdle( idEntity &opponent );
 	void ConsumeSaberEvents( );
 	int FixedSaberStyle( ) const;
-	void AdjustSaberStyle( int requested );
+	void AdjustSaberAnimLevel( int requested );
 	bool WeaponBusy( ) const;
-	void UpdateSaberStyle( bool attacking );
-	void RateEnemy( const idEntity *target );
-	jkx::saberMoveName_t MovingAttack( );
-	jkx::saberMoveName_t AttackForEnemyPosition( bool positional );
-	jkx::saberMoveName_t AttackFromQuad( jkx::saberQuadrant_t from );
+	void CheckDecreaseSaberAnimLevel( bool attacking );
+	void RateNewEnemy( const idEntity *target );
+	jkx::saberMoveName_t SaberAttackForMovement( );
+	jkx::saberMoveName_t AttackForEnemyPos( bool positional );
+	jkx::saberMoveName_t SaberAttackFromQuad( jkx::saberQuadrant_t from );
 	bool TryFootwork( idEntity &target, bool chosePower );
 	int RequestStrafe( idEntity &target, int forward, bool walking );
 	void ApplyStrafe( idEntity &target, int forward, int right );
@@ -221,22 +221,22 @@ private:
 	bool StrafeDestination( int forward, int right, idVec3 &destination );
 	bool CanCounter( jkx::saberMoveName_t move ) const;
 	void TryAttack( jk2::jediAttack_t request );
-	jk2::jediAttack_t AttackRequest( idEntity &target );
+	jk2::jediAttack_t AttackDecide( idEntity &target );
 	phase_t CombatPhase( ) const;
 	void ReadIncomingSwing( bool decide );
-	bool BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
-							 const idVec3 &tipDelta );
+	bool SaberBlockGo( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
+					   const idVec3 &tipDelta );
 	bool EvadeApproach( idActor &opponent, bool attacking );
 	void RequestEvasionPush( idActor &opponent );
 	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase = true,
 							const idEntity *landingTarget = NULL );
-	bool ClearWalkToEnemy( const idEntity &target, const idVec3 &dest );
+	bool ClearPathToSpot( const idEntity &target, const idVec3 &dest );
 	bool FaceChaseGoal( const idEntity &opponent );
 	bool FaceChaseGoal( const idVec3 &spot );
 	void FollowLeaderJump( idActor &guide );
 	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasingHilt = false, bool allowShortJump = true );
 	void ApplyChaseCommand( );
-	jk2::jediAttack_t CombatDecisions( idEntity &opponent );
+	jk2::jediAttack_t Combat( idEntity &opponent );
 	void UpdatePhase( jk2::jediAttack_t request );
 	float UpdateBladeTravel( );
 	void UpdateBlade( );
@@ -258,7 +258,7 @@ private:
 	qhandle_t					  forceArcHandle   = -1;
 	qhandle_t					  thrownHiltHandle = -1;
 	phase_t						  tactic		   = READY;
-	int							  attackStyle	   = 5;
+	int							  saberAnimLevel   = 5;
 	int							  phaseStart	   = 0;
 	int							  phaseEnd		   = 0;
 	int							  nextAttack	   = 0;
