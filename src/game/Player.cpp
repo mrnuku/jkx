@@ -137,12 +137,18 @@ static int JK2ForceRegenTime( const idDict &args ) {
 
 static const char *const JK2_FORCE_ASSETS = "force_assets";
 
+#include "jkx/gamesys/ForceThrowLoose.inl"
+
 static bool IsJK2ForceThrowTarget( const idEntity *entity ) {
-	return entity != NULL && ( entity->IsType( idMoveable::Type ) || entity->IsType( jkxJedi::Type ) ) &&
+	return entity != NULL &&
+		   ( entity->IsType( idMoveable::Type ) || entity->IsType( jkxJedi::Type ) || IsLooseForceTarget( *entity ) ) &&
 		   !entity->IsHidden( ) && entity->GetBindMaster( ) == NULL && !entity->spawnArgs.GetBool( "force_immune" );
 }
 
 static bool ApplyJK2ForceThrow( idPlayer *player, idEntity *entity, bool pull, int rank ) {
+	if ( IsLooseForceTarget( *entity ) ) {
+		return ThrowLooseTarget( *player, *entity, pull, rank );
+	}
 	if ( entity->IsType( jkxJedi::Type ) ) {
 		return static_cast<jkxJedi *>( entity )->ReceiveForceThrow( *player, pull, rank );
 	}
@@ -205,11 +211,12 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 	jkxJedi::ReactToProtectedThrowTargets( *player, pull, range );
 	if ( cone >= 1.0f ) {
 		gameLocal.TracePoint( player, trace, eye, eye + forward * range, MASK_SHOT_BOUNDINGBOX, player );
-		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL ) {
-			idEntity *target = gameLocal.entities[ trace.c.entityNum ];
-			if ( IsJK2ForceThrowTarget( target ) && ApplyJK2ForceThrow( player, target, pull, rank ) ) {
-				moved = 1;
-			}
+		idEntity *target = trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL
+							   ? gameLocal.entities[ trace.c.entityNum ]
+							   : NULL;
+		target			 = FindAimedLooseTarget( eye, forward, range * trace.fraction, target );
+		if ( IsJK2ForceThrowTarget( target ) && ApplyJK2ForceThrow( player, target, pull, rank ) ) {
+			moved = 1;
 		}
 	} else {
 		int traces = 0;
