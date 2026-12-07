@@ -156,7 +156,7 @@ private:
 	jumpCommand_t *combatJump = NULL;
 	void ApplyJumpCommand( const jumpCommand_t &command, bool chase, bool specialAttack );
 	bool JumpOffRunningWall( int side, const idAnimBlend &legs );
-	void SetDefenseTimers( jk2::jediDefense_t defense );
+	void SetDefenseTimers( jk2::jediDefense_t defense, bool missile = false );
 	bool CanFlipOver( idEntity &target, const idVec3 &forward ) const;
 	jkx::saberMoveName_t ChooseFlipAttack( );
 	bool EvasionJumpClear( const idVec3 &launch, const char *&reason );
@@ -224,6 +224,8 @@ private:
 	jk2::jediAttack_t AttackDecide( idEntity &target );
 	phase_t CombatPhase( ) const;
 	void ReadIncomingSwing( bool decide );
+	bool SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float distance, bool missile );
+	void SaberStartMissileBlockCheck( );
 	bool SaberBlockGo( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
 					   const idVec3 &tipDelta );
 	bool EvadeApproach( idActor &opponent, bool attacking );

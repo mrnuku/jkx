@@ -16,6 +16,7 @@ public:
 
 	// Game-only contents bit for Outcast saber guards.
 	static constexpr int HELD_GUARD_CONTENTS = BIT( 28 );
+	static bool IgnoreRearBolt( const idEntity *wielder, const idEntity &moving );
 
 	static int FlyingHiltMask( bool lit ) {
 		return lit ? MASK_SOLID | HELD_GUARD_CONTENTS : MASK_SOLID;
@@ -63,7 +64,8 @@ public:
 		BOLT_CONTACT,
 		JUMP_ATTACK,
 		PREDICTED_GUARD,
-		PARRY_COUNTER
+		PARRY_COUNTER,
+		INCOMING_MISSILE
 	};
 
 	int StartTime( ) const {
