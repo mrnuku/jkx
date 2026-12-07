@@ -51,6 +51,10 @@ inline void ApplyLightningDamage( idActor &caster, idEntity *target, const idVec
 	if ( damage > 0 ) {
 		target->Damage( &caster, &caster, forward, "damage_force_lightning", damage, INVALID_JOINT );
 	}
+	if ( target->IsType( idActor::Type ) ) {
+		const int deadline = gameLocal.time + ( target->health <= 0 ? 4000 : 500 );
+		target->spawnArgs.SetInt( "shockedUntil", Max( target->spawnArgs.GetInt( "shockedUntil" ), deadline ) );
+	}
 }
 
 inline void ShootNarrowLightning( idActor &caster, const idVec3 &forward ) {
