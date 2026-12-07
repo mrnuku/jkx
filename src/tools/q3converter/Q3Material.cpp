@@ -1486,8 +1486,10 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	int imageOffset = 0;
 	int entityModeStageCount = 0;
+	bool hasDiffuseStage	  = false;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
+		hasDiffuseStage |= stage.diffuse;
 		if ( !bspView_t::FloatIsFinite( stage.frameRate ) || stage.frameRate < 0 || stage.frameRate > 1000000 ||
 			 ( !stage.animated && ( stage.frameCount != 1 || stage.frameRate != 0 || stage.oneShot ) ) ||
 			 ( stage.video && !VideoStageSupported( stage, plan.stages.Num( ) ) ) ) {
@@ -1659,6 +1661,14 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	out.Text( nativeName );
 	out.Text( "\n{\n" );
+	if ( !hasDiffuseStage && plan.stages.Num( ) > 0 ) {
+		const materialStage_t &base = plan.stages[ 0 ];
+		if ( base.blend == MATERIAL_OPAQUE && !base.video && strcmp( resolvedImages[ 0 ], "_white" ) != 0 ) {
+			out.Text( "qer_editorimage \"" );
+			out.Text( resolvedImages[ 0 ] );
+			out.Text( "\"\n" );
+		}
+	}
 	if ( plan.sourceCrystalReflectionUv ) {
 		out.Text( "// Raven crystal reflection uses scaled mesh UVs in this conversion.\n" );
 	}
