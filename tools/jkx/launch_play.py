@@ -26,6 +26,7 @@ LEGACY_MAPS = {"bespin": "jkx/jk2/ffa_bespin", "lighting-lab": "jkx/labs/imperia
 STANDALONE_JKX_MAPS = {"pit": "jk2/pit"}
 WRAPPERS = {
     "Start_Editor.cmd": "editor --windowed --skip-roqs",
+    "Bake-Pit2.cmd": "--bake-pit2",
     "Start-Pit.cmd": "pit",
     "Start-Pit-4K.cmd": "pit --4k",
     "Start-Kejim.cmd": "kejim",
@@ -217,7 +218,8 @@ def wrapper_text(destination: Path, mode: str) -> str:
         path = str(entry).replace("%", "%%")
     if any(character in path for character in ('"', "\r", "\n")):
         raise ValueError("Cannot represent the launcher path in a Windows wrapper")
-    return f'@echo off\r\npython "{path}" {mode} %*\r\nif errorlevel 1 pause\r\n'
+    on_error = "if errorlevel 1 (pause & exit /b 1)" if mode == "--bake-pit2" else "if errorlevel 1 pause"
+    return f'@echo off\r\npython "{path}" {mode} %*\r\n{on_error}\r\n'
 
 
 def generate_wrappers(destination: Path, overwrite: bool) -> list[str]:
@@ -441,6 +443,7 @@ def main() -> None:
     parser.add_argument("--content-overlay", type=Path, help="ignored root containing the q4base and jkx directory links")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--create-content-overlay", action="store_true", help="create asset-only directory links and exit")
+    action.add_argument("--bake-pit2", action="store_true", help="compile and bake the edited Pit2 map in .install")
     action.add_argument("--stage-built-jkx", action="store_true", help="publish the built module and its matching metadata")
     action.add_argument("--validate-only", action="store_true", help="check paths and print the launch plan without writing")
     action.add_argument("--generate-wrappers", type=Path, metavar="DIRECTORY", help="write Windows shortcuts and exit")
@@ -466,6 +469,13 @@ def main() -> None:
     if args.campaign_profile and args.mode not in ("kejim", "base"):
         parser.error("--campaign-profile is only used by the Kejim campaign")
     try:
+        if args.bake_pit2:
+            sys.path.insert(0, str(ROOT / "tools/build"))
+            from bake_pit2 import bake
+            if args.q4 is None:
+                parser.error("--bake-pit2 requires the retail Quake 4 path in --q4")
+            bake(require_directory(args.q4), platform_filenames()[0])
+            return
         if args.stage_built_jkx:
             stage_windows_build()
             return
