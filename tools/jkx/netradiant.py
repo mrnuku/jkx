@@ -57,7 +57,8 @@ def command(q4, map_file):
             raise FileNotFoundError(path)
     engine_path = INSTALL.as_posix() + "/"
     args = [str(executable), "-global-gamefile", "jkx.game", "-global-gamePrompt", "false",
-            "-jkx.game-EnginePath", engine_path, "-jkx.game-InstalledDevFilesPath", engine_path]
+            "-jkx.game-EnginePath", engine_path, "-jkx.game-InstalledDevFilesPath", engine_path,
+            "-jkx.game-LoadLastMap", "false"]
     for index, path in enumerate(resources):
         args.extend((f"-jkx.game-ExtraResourcePath{index}", path.as_posix() + "/"))
     if map_file:
