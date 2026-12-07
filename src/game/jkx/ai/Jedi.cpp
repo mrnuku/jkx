@@ -664,7 +664,7 @@ static bool ProtectedPainLegs( const idAnimBlend &legs, int now ) {
 bool jkxJedi::HasProtectedPainPose( ) {
 	const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const char		  *clip	 = torso->AnimFullName( );
-	if ( jkx::SpecialAttackClip( clip ) ||
+	if ( jkx::SaberInSpecialAttack( clip ) ||
 		 ProtectedPainLegs( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
 		return true;
 	}
@@ -1854,7 +1854,8 @@ jkx::saberMoveName_t jkxJedi::MovingAttack( ) {
 				return flip;
 			}
 		}
-		const jkx::saberMoveName_t cut = saberMoves.Cut( jkx::SaberStrikeDirection( forward, right, from ) );
+		const jkx::saberMoveName_t cut =
+			saberMoves.AttackMoveForQuad( jkx::SaberStrikeDirection( forward, right, from ) );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_MOVEMENT_CUT t=%d actor=%s forward=%d right=%d request=%d\n", gameLocal.time,
 							  GetName( ), forward, right, int( cut ) );
@@ -2290,7 +2291,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool legsOccupied = InChaseRoll( *legPose, gameLocal.time ) || jk2::InKnockdown( *legPose, gameLocal.time );
 	const bool		   duckActive		 = jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time );
 	const bool		   canDodge			 = grounded && !move.fl.crouching && !duckActive && !attacking && !starting &&
-										   !jkx::SpinningSaberPose( torsoClip ) && !SpecialOnlySaberPose( torsoClip );
+										   !jkx::SpinningSaberAnim( torsoClip ) && !SpecialOnlySaberPose( torsoClip );
 	const bool strongCut = attackStyle == 3 && attacking;
 	const bool busy =
 		SaberInFlight( ) ||
