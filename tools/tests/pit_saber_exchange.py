@@ -1276,7 +1276,13 @@ def report_jedi_decisions(trace, opponent="tavion"):
     strafe_deadlines = {}
     strafe_counts = Counter()
     for event in re.finditer(r"^DUEL_STRAFE_TIMER t=(\d+) actor=(\w+) right=(-?\d+) duration=(\d+) walking=([01]) next=(\d+)|"
-                             r"^JEDI_ENEMY_MOVEMENT t=(\d+) actor=(\w+) .* noStrafe=(\d+)$", trace, re.M):
+                             r"^JEDI_ENEMY_MOVEMENT t=(\d+) actor=(\w+) .* noStrafe=(\d+)$|"
+                             r"^DUEL_STRAFE_REJECT t=(\d+) actor=(\w+) owned=\d left=0 right=0 ", trace, re.M):
+        if event[10]:
+            actor = event[11]
+            _, cooldown = strafe_deadlines.get(actor, (0, 0))
+            strafe_deadlines[actor] = int(event[10]), cooldown
+            continue
         if event[7]:
             now, actor, due = int(event[7]), event[8], int(event[9])
             if not 500 <= due - now <= 1000:
@@ -2082,10 +2088,19 @@ def report_attack_playback(trace):
     # A contact-selected recoil must have an intercepted blade on this tick.
     # A stagger deadline can still be active when an unrelated new cut starts.
     intersections = set()
+    intercepted_pairs = set()
+    emitted_pairs = set()
     for line in trace.splitlines():
         contact = re.match(r"SABER_INTERCEPT t=(\d+) attacker=(\S+) guard=(\S+) ", line)
         if contact:
             intersections.update((actor, contact[1]) for actor in contact.groups()[1:])
+            intercepted_pairs.add((contact[1], frozenset(contact.groups()[1:])))
+        clash = re.fullmatch(r"SABER_CLASH t=(\d+) attacker=(\S+) guard=(\S+)", line)
+        if clash:
+            pair = (clash[1], frozenset(clash.groups()[1:]))
+            if pair not in intercepted_pairs or pair in emitted_pairs:
+                raise RuntimeError(f"Unmatched or duplicate clash: {line}")
+            emitted_pairs.add(pair)
         recoil = re.match(r"SABER_BIND actor=(\S+) move=\d+ clip=BOTH_B[1-5]_\w+ .*?start=(\d+) .*event=blade_contact$", line)
         if recoil and recoil.groups() not in intersections:
             raise RuntimeError(f"{recoil[1]} started attack recoil before a blade interception at {recoil[2]}")

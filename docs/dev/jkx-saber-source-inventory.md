@@ -35,6 +35,8 @@ Held recoil is selected during contact resolution. The player weapon and Jedi co
 
 Combat now permits Hunt while falling, refreshes the native enemy position after CombatDistance and expires blocked timed strafes in ApplyStrafe. The [navigation checks](jkx-sp-parity.md#jedi-combat-navigation-corrections-2026-12-07) separate observed decisions from the enemy-memory condition covered in the policy fixture.
 
+The held contact resolver emits feedback for each intercepted pair independently of the selected defender pose. See the [contact fixture and Pit findings](jkx-sp-parity.md#clash-feedback-and-paired-lock-evidence-2026-12-07).
+
 ## Functional crosswalk
 
 Each ID links back from either definition index. Within the NPC rows, a function such as `Jedi_Move` contributes a route request while the JKX actor and native navigation carry it out. Pairings for Force powers cover the parts used by duelists.
@@ -1739,13 +1741,14 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 8 | [`SaberDamageBeforeGuard`](../../src/game/jkx/weapon/SaberBodyTrace.h#L8) | — |
-| 14 | [`SaberBoundsDamage`](../../src/game/jkx/weapon/SaberBodyTrace.h#L14) | — |
-| 29 | [`ContactDistance`](../../src/game/jkx/weapon/SaberBodyTrace.h#L29) | — |
-| 45 | [`Set`](../../src/game/jkx/weapon/SaberBodyTrace.h#L45) | — |
-| 66 | [`Outside`](../../src/game/jkx/weapon/SaberBodyTrace.h#L66) | — |
-| 75 | [`ContactDistance`](../../src/game/jkx/weapon/SaberBodyTrace.h#L75) | — |
-| 98 | [`SaberBodyIntervals`](../../src/game/jkx/weapon/SaberBodyTrace.h#L98) | — |
+| 7 | [`SaberClashForSweep`](../../src/game/jkx/weapon/SaberBodyTrace.h#L7) | WP_SaberDamageTrace contact feedback |
+| 13 | [`SaberDamageBeforeGuard`](../../src/game/jkx/weapon/SaberBodyTrace.h#L13) | — |
+| 19 | [`SaberBoundsDamage`](../../src/game/jkx/weapon/SaberBodyTrace.h#L19) | — |
+| 34 | [`ContactDistance`](../../src/game/jkx/weapon/SaberBodyTrace.h#L34) | — |
+| 50 | [`Set`](../../src/game/jkx/weapon/SaberBodyTrace.h#L50) | — |
+| 71 | [`Outside`](../../src/game/jkx/weapon/SaberBodyTrace.h#L71) | — |
+| 80 | [`ContactDistance`](../../src/game/jkx/weapon/SaberBodyTrace.h#L80) | — |
+| 103 | [`SaberBodyIntervals`](../../src/game/jkx/weapon/SaberBodyTrace.h#L103) | — |
 
 ### [src/game/jkx/weapon/SaberClash.h](../../src/game/jkx/weapon/SaberClash.h)
 
