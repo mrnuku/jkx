@@ -23,11 +23,12 @@ CAMPAIGN_MAPS = {
 }
 CAMPAIGN_GRID_SUFFIXES = ("lightgrid", "lightgridpack")
 LEGACY_MAPS = {"bespin": "jkx/jk2/ffa_bespin", "lighting-lab": "jkx/labs/imperial_prefab_lab"}
-STANDALONE_JKX_MAPS = {"pit": "jk2/pit"}
+STANDALONE_JKX_MAPS = {"pit": "jk2/pit", "pit2": "jk2/pit2"}
 WRAPPERS = {
     "Start_Editor.cmd": "editor --windowed --skip-roqs",
     "Bake-Pit2.cmd": "--bake-pit2",
     "Start-Pit.cmd": "pit",
+    "Start-Pit2.cmd": "pit2",
     "Start-Pit-4K.cmd": "pit --4k",
     "Start-Kejim.cmd": "kejim",
     "Start-Kejim-4K.cmd": "kejim --4k",
@@ -248,6 +249,8 @@ def launch_plan(args: argparse.Namespace) -> dict:
     q4 = require_directory(args.q4)
     require_file(q4 / "q4base/pak001.pk4", q4)
     profile_name = "kejim" if campaign_map or args.mode == "menu" else args.mode
+    if args.mode == "pit2":
+        profile_name = "pit"
     if args.record_720p60:
         if args.mode != "kejim" or args.quicksave or args.profile or args.borderless:
             raise ValueError("720p60 recording starts fresh in Kejim Post with its own windowed profile")
@@ -322,7 +325,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
         "s_musicVolume": 0.5,
         "com_skipModVideos": 0, "g_autoSkipCinematics": 0, "logFile": 2, "logFileName": "logs/interactive.log",
     }
-    if args.mode == "pit":
+    if args.mode in ("pit", "pit2"):
         settings.update(g_debugDamage=1, d_saberBattleLog=1)
     if args.uhd:
         settings.update(r_customWidth=3840, r_customHeight=2160, r_windowWidth=3840,

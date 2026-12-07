@@ -5201,7 +5201,7 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		if ( ClassicHudActive( ) ) {
 			if ( health > 0 && !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "goggles_active" ) &&
 				 !spawnArgs.GetBool( "disruptor_zoom" ) ) {
-				DrawClassicHud( *this, idealWeapon, weaponSwitchTime );
+				DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false, bossEnemy.GetEntity( ) );
 			}
 		} else {
 			DrawHudWithStatusBar( _hud );
