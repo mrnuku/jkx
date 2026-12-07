@@ -696,14 +696,24 @@ void watchFinisher() {
         expected = (48 if args.clockwise_disarm else 32) + (8 * (3**0.5 * scale - 1) if scale else 0)
         pitch = -17.5 if args.lock_only == "desann" else 0
         ideal, actual, first, second = map(float, aligned.groups())
-        assert abs(ideal - expected) < 0.002 and abs(actual - ideal) < 0.3, aligned[0]
+        assert abs(ideal - expected) < 0.002, aligned[0]
         assert abs(first - pitch) < 0.5 and abs(second + first) < 0.01, aligned[0]
         if args.lock_only == "tavion":
-            # Both retail hulls are 32 units wide. On this axial approach the
-            # leading face must stop one CM_PlaneCollision epsilon from Luke.
-            assert abs(actual - 32.125) < 0.002, aligned[0]
+            # The hull faces remain axial while the actors can approach diagonally.
+            # Measure the separation on the contacted face, using both pre-trace origins.
             _, marker, approach = before[:aligned.start()].rpartition("SABER_LOCK_TRAVEL actor=tavion ")
-            assert marker and "obstruction=luke" in approach and "normal=1 0 0" in approach, approach
+            assert marker and "obstruction=luke" in approach, approach
+            start = re.search(r"SABER_LOCK_HULL actor=tavion start=(.+?) mins=", approach)
+            peer = re.search(r"SABER_LOCK_BLOCKER actor=luke origin=(.+?) mins=", approach)
+            plane = re.search(r"SABER_LOCK_CONTACT .*? normal=(.+)$", approach, re.M)
+            assert start and peer and plane, approach
+            delta = [a - b for a, b in zip(map(float, start[1].split()), map(float, peer[1].split()), strict=True)]
+            normal = tuple(map(float, plane[1].split()))
+            assert normal in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)), plane[0]
+            separation = actual * sum(d * n for d, n in zip(delta, normal, strict=True)) / math.hypot(*delta)
+            assert abs(separation - 32.125) < 0.002, (separation, aligned[0])
+        else:
+            assert abs(actual - ideal) < 0.3, aligned[0]
         print(aligned[0])
     continued = re.split(r"(?m)^SAVE_PAIR\s*$", before)[1]
     outcome = "SABER_LOCK_PUSH" if args.lock_push else "SABER_UNLOCK"

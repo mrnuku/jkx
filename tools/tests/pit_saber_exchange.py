@@ -2109,6 +2109,16 @@ def report_attack_playback(trace):
         r"^SABER_CLEAR_DAMAGE t=(\d+) attacker=(\w+) victim=(\w+) ", trace, re.M)}
     damages = {(tick, attacker, victim) for attacker, victim, tick in re.findall(
         r"^JKX_DUELIST_HIT (\w+) (\w+) -?\d+ t=(\d+) damage=[1-9]", trace, re.M)}
+    if re.search(r'^"g_saberRealisticCombat" is:"[01]"', trace, re.M):
+        incoming = {}
+        for tick, attacker, guard in re.findall(r"^SABER_INTERCEPT t=(\d+) attacker=(\w+) guard=(\w+) ", trace, re.M):
+            incoming.setdefault((tick, guard), set()).add(attacker)
+        for guard, tick in re.findall(
+                r"^SABER_BIND actor=(\w+) move=\d+ clip=BOTH_(?:P1|K1)_\S+ .*?start=(\d+) .*event=blade_contact$",
+                trace, re.M):
+            attackers = incoming.get((tick, guard), set())
+            if len(attackers) == 1 and (tick, next(iter(attackers)), guard) in damages:
+                raise RuntimeError(f"{guard} took damage from the cut it parried at {tick}")
     if cleared & damages:
         raise RuntimeError(f"A parried cut still damaged its defender: {sorted(cleared & damages)[0]}")
     if cleared:

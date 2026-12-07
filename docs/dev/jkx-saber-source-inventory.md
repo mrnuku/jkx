@@ -37,6 +37,8 @@ Combat now permits Hunt while falling, refreshes the native enemy position after
 
 The held contact resolver emits feedback for each intercepted pair independently of the selected defender pose. See the [contact fixture and Pit findings](jkx-sp-parity.md#clash-feedback-and-paired-lock-evidence-2026-12-07).
 
+The [held, lock and flight qualification](jkx-sp-parity.md#held-saber-lock-and-flight-qualification-2026-12-07) identifies the measured lock plane, returning hilt impact and Galak shield cases, including the two antenna fixture gates.
+
 ## Functional crosswalk
 
 Each ID links back from either definition index. Within the NPC rows, a function such as `Jedi_Move` contributes a route request while the JKX actor and native navigation carry it out. Pairings for Force powers cover the parts used by duelists.
