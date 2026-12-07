@@ -1367,9 +1367,19 @@ void prepareReturnThrow() {
     $player1.setKey("force_energy", "100");
     $player1.setKey("saber_throw", "1");
 }
+void readyReturnGuard() {
+    $deflector.becomePassive(1);
+    $deflector.setOrigin('858 -1092 -31.75');
+    $deflector.setKey("saber_active", "1");
+}
+void holdReturnGuard() {
+    $deflector.setOrigin('806 -1370 -31.75');
+    $deflector.setLinearVelocity('0 0 0');
+}
 void interceptReturn() {
     entity defender = $deflector;
     defender.setOrigin($player1.getOrigin() + '0 216 24');
+    defender.setLinearVelocity('0 0 0');
     defender.setAngles('0 90 0');
     sys.println("RETURN_INTERCEPT " + sys.getTime() + " at " + defender.getOrigin());
 }
@@ -1377,9 +1387,10 @@ void interceptReturn() {
         commands = ["devmap jk2/pit", "set com_fixedTic 1", "set d_saberBattleLog 1", "wait 90",
                     "remove tavion", "give all", "testWeaponScope weapon_saber", "pm_thirdPerson 1", "wait 90",
                     "testMission call prepareReturnThrow",
-                    'spawn luke name deflector origin "900 -1220 -31.75" ignoreEnemies 1',
-                    'script "$deflector.becomePassive(1);"', "wait 20", "openq4_testInput 1400 zoom",
-                    "wait 38", "testMission call interceptReturn", "wait 15", "remove deflector",
+                    'spawn luke name deflector origin "858 -1092 -31.75" ignoreEnemies 1 aggression 10 roamTime 99999',
+                    "testMission call readyReturnGuard", "wait 60", "testMission call holdReturnGuard", "wait 2",
+                    "openq4_testInput 1400 zoom",
+                    "wait 35", "testMission call interceptReturn", "wait 15", "remove deflector",
                     "openq4_testInput 0", "wait 120", "openq4_testInput 320 attack", "wait 160",
                     "echo SABER_SMOKE_DONE"]
     (game / f"configs/{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")

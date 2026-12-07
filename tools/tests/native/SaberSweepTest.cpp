@@ -546,7 +546,7 @@ int main( ) {
 			}
 		}
 		if ( clashes[ 0 ] != 0 || clashes[ 1 ] != 1 || clashes[ 2 ] != 1 ||
-			 !jkx::SaberClashForSweep( 2, 1, 2, false ) || jkx::SaberClashForSweep( 0, -1, -1, false ) ) {
+			 !jkx::SaberClashForSweep( 0, 1, 0, false ) || jkx::SaberClashForSweep( 0, -1, -1, false ) ) {
 			return 1;
 		}
 	}
