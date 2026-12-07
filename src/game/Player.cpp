@@ -11511,7 +11511,8 @@ const char *idPlayer::UpdateForcePose( ) {
 	const int  started = spawnArgs.GetInt( "force_pose_start" );
 	const bool restart = idStr::Cmp( spawnArgs.GetString( "force_pose_active" ), clip ) != 0 ||
 						 started != spawnArgs.GetInt( "force_pose_played", "-1" );
-	if ( !loop && !restart && animator.CurrentAnim( ANIMCHANNEL_TORSO )->IsDone( gameLocal.time ) ) {
+	const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	if ( !loop && !restart && ( torsoPose->AnimNum( ) != animation || torsoPose->IsDone( gameLocal.time ) ) ) {
 		spawnArgs.Delete( "force_pose" );
 		spawnArgs.Delete( "force_pose_active" );
 		return NULL;
