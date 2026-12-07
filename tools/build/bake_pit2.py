@@ -1,4 +1,11 @@
-"""Compile the edited Pit2 map and publish its two-bounce light grid."""
+"""Compile the edited Pit2 map and publish its two-bounce light grid.
+
+To recreate the saved editor map when pit2.map is absent, copy the converted
+.install/jkx/maps/jk2/pit.map to pit2.map in the same directory. From the
+repository root apply the editor delta before running Bake-Pit2.cmd:
+
+git -c core.autocrlf=false apply --no-index --directory=.install/jkx/maps/jk2 tools/jkx/pit2.patch
+"""
 
 from contextlib import ExitStack
 from pathlib import Path

@@ -1,0 +1,14 @@
+entityDef player_pit2 {
+	"inherit" "player_pit"
+	"force_jump_level" "3"
+	"force_push_level" "3"
+	"force_pull_level" "3"
+	"force_speed_level" "3"
+	"force_heal_level" "3"
+	"force_grip_level" "3"
+	"force_mindtrick_level" "3"
+	"force_lightning_level" "3"
+	"saber_throw" "3"
+	"saber_defense" "3"
+	"saber_offense" "3"
+}

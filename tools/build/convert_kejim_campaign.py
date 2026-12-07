@@ -869,6 +869,9 @@ def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None
     if (marker not in log or "bakeLightGrids: phase timings" not in log
             or f"LightGrid setup for maps/{scene} found no baked assets" not in log
             or "another copy comes first" in log):
+        error = re.search(r"^(?:\^\d)*(?:FATAL )?ERROR:\s*([^\r\n]+)", log, re.M | re.I)
+        if error:
+            raise RuntimeError(f"Grid bake failed for {scene}: {error[1]}")
         raise RuntimeError(f"Native campaign grid lacks a fresh isolated bake receipt: {kind}")
     if re.search(rf"{re.escape(scene)}\.(?:cm|aas\w*)['\"]? is out of date", log, re.I):
         raise RuntimeError(f"Native campaign grid loaded stale collision or navigation: {kind}")

@@ -3,7 +3,7 @@
 static idCVar cg_hudStyle( "cg_hudStyle", "classic", CVAR_GAME | CVAR_ARCHIVE, "JK2 gameplay HUD: classic or stock" );
 
 static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,
-						bool datapad = false ) {
+						bool datapad = false, bool topAligned = false ) {
 	const float hudScale = idMath::ClampFloat( 0.5f, 2.0f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 	const float scale	 = hudScale * float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
 						   ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
@@ -11,10 +11,12 @@ static void ClassicPic( float x, float y, float width, float height, const char 
 	const float screenX		= datapad ? x + ( x < 320 ? 34 : -34 ) : anchor + ( x - anchor ) * scale;
 	const float widthScale	= datapad ? 1.0f : scale;
 	const float heightScale = datapad ? 1.0f : hudScale;
-	const float screenY		= datapad ? y - 114 : SCREEN_HEIGHT + ( y - SCREEN_HEIGHT ) * hudScale;
-	renderSystem->DrawStretchPic( screenX + Min( width, 0.0f ) * widthScale, screenY,
-								  idMath::Fabs( width ) * widthScale, height * heightScale, width < 0 ? 1 : 0, 0,
-								  width < 0 ? 0 : 1, 1, declManager->FindMaterial( material ) );
+	const float screenY =
+		datapad ? y - 114 : ( topAligned ? y * hudScale : SCREEN_HEIGHT + ( y - SCREEN_HEIGHT ) * hudScale );
+	renderSystem->DrawStretchPic( screenX + Min( width, 0.0f ) * widthScale,
+								  screenY + Min( height, 0.0f ) * heightScale, idMath::Fabs( width ) * widthScale,
+								  idMath::Fabs( height ) * heightScale, width < 0 ? 1 : 0, height < 0 ? 1 : 0,
+								  width < 0 ? 0 : 1, height < 0 ? 0 : 1, declManager->FindMaterial( material ) );
 }
 
 static void ClassicNumber( int x, int y, int value, bool leadingZeros, bool datapad ) {
@@ -181,22 +183,35 @@ static bool ClassicHudActive( ) {
 	return IsJK2ForceWorld( ) && !gameLocal.isMultiplayer && idStr::Icmp( cg_hudStyle.GetString( ), "classic" ) == 0;
 }
 
+static void DrawClassicHealthMeter( int health, int maximum, bool topCenter ) {
+	const float x		 = topCenter ? ( SCREEN_WIDTH - 128 ) * 0.5f : 2.0f;
+	const float y		 = topCenter ? 0.0f : SCREEN_HEIGHT - 64.0f;
+	const float fraction = idMath::ClampFloat( 0, 1, float( health ) / Max( 1, maximum ) );
+	renderSystem->SetColor4( 0, 0, 0, 0.3f );
+	ClassicPic( x + ( topCenter ? 22 : 12 ), y + ( topCenter ? 18 : 14 ), 94, 32, "_white", topCenter, false,
+				topCenter );
+	renderSystem->SetColor4( 1, 0, 0, 0.5f );
+	ClassicPic( x + ( topCenter ? 25 : 16 ), y + ( topCenter ? 22 : 23 ), 87 * fraction, 19, "_white", topCenter, false,
+				topCenter );
+	renderSystem->SetColor( colorWhite );
+	if ( topCenter ) {
+		ClassicPic( x + 128, y + 64, -128, -64, "jk2/classic/atst_health_frame", true, false, true );
+	} else {
+		ClassicPic( x, y, 128, 64, "jk2/classic/atst_health_frame" );
+	}
+}
+
 static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	const int	hp		 = mount.fl.takedamage ? mount.health : player.health;
-	const int	maximum	 = mount.fl.takedamage ? mount.spawnArgs.GetInt( "health", "100" ) : player.inventory.maxHealth;
-	const float fraction = idMath::ClampFloat( 0, 1, float( hp ) / Max( 1, maximum ) );
-	renderSystem->SetColor4( 0, 0, 0, 0.3f );
-	ClassicPic( 14, 430, 94, 32, "_white" );
-	renderSystem->SetColor4( 1, 0, 0, 0.5f );
-	ClassicPic( 18, 439, 87 * fraction, 19, "_white" );
-	renderSystem->SetColor( colorWhite );
-	ClassicPic( 2, 416, 128, 64, "jk2/classic/atst_health_frame" );
+	const int health  = mount.fl.takedamage ? mount.health : player.health;
+	const int maximum = mount.fl.takedamage ? mount.spawnArgs.GetInt( "health", "100" ) : player.inventory.maxHealth;
+	DrawClassicHealthMeter( health, maximum, false );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
-static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad = false ) {
+static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
+							const idEntity *boss = NULL ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	if ( datapad ) {
@@ -271,6 +286,9 @@ static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool
 	if ( datapad ) {
 		renderSystem->SetUseUIViewportFor2D( viewport );
 		return;
+	}
+	if ( boss != NULL && boss->health > 0 ) {
+		DrawClassicHealthMeter( boss->health, player.GetHud( )->GetStateInt( "boss_maxhealth" ), true );
 	}
 	DrawClassicSelector( player, selected, switchTime );
 	const int	pickupTime = player.GetHud( )->State( ).GetInt( "pickup_until" ) - gameLocal.time;
