@@ -3900,6 +3900,7 @@ The natural mid-lock reload fixture also compares event order across event types
 Current C++ names for this audit are listed below. Historical observations and trace fields retain their recorded spelling.
 
 - **Held moves and player commands** — `Cut` → `AttackMoveForQuad`, `SetMove` → `SetSaberMove`, `SpinningSaberPose` → `SpinningSaberAnim`, `SpecialJumpPose` → `InSpecialJump`, `SpecialAttackClip` → `SaberInSpecialAttack`, `SaberPosePower` → `PowerLevelForSaberAnim`, `AdvancePlayerAttack` → `AdvanceSaberAttack`, `FilterSaberInput` → `AdjustSaberAttackStates`, `chainCount` → `saberAttackChainCount`.
+- **Contacts, locks and flight** — `BounceForAttack` → `SaberBounceForAttack`, `InBrokenParry` → `SaberInBrokenParry`, `BrokenParryForGuard` → `BrokenParryForParry`, `PlayingLockPose` → `SaberLockAnim`, `LockStrength` → `SaberLockStrength`, `BeginPair` → `BeginSaberLock`, `FinishPair` → `BreakSaberLock`, `HoldPair` → `UpdateSaberLock`, `StartThrow` → `LaunchSaber`, `ReturnThrow` → `ReturnSaber`, `UpdateThrow` → `RunThrownSaber`, `FindReflectionTarget` → `FindEnemyInCone`, `deadline` → `saberLockTime`, `AddBodySample` → `AddSaberDamage`, `SampleRay` → `SaberDamageForTrace`, `CollectPass` → `TraceSaberDamage`, `PrepareDamage` → `PrepareSaberDamage`, `ApplyPass` → `ApplySaberDamage`, `motion` → `baseDiff`, `finalBase` → `baseNew`, `finalTip` → `endNew`, `arc` → `dirInc`, `weight` → `tipDmgMod`.
 
 | Area | Evidence on JKX | Limit |
 | --- | --- | --- |

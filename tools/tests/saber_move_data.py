@@ -36,7 +36,7 @@ def check_lock_entries(root, retail, moves):
     dispatch = " ".join(controller.split("void jkxSaberMoveController::ResolveContacts(", 1)[1].split())
     for assignment in ("&first = attackA ? *attacker : *defender;", "&second = attackA ? *defender : *attacker;",
                        "lead = LockLeadCut( firstCut, secondCut );",
-                       "lead == firstCut ? BeginPair( first, second, lead ) : BeginPair( second, first, lead )"):
+                       "lead == firstCut ? BeginSaberLock( first, second, lead ) : BeginSaberLock( second, first, lead )"):
         assert assignment in dispatch, f"Incorrect lock initiator dispatch: {assignment}"
     for actor in ("first", "second"):
         assert f"{actor}Cut = LockCutForPose( {actor}.GetAnimator( )" in dispatch
