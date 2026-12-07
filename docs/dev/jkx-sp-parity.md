@@ -2759,6 +2759,12 @@ In an ordinary medium Pit bridge fight Luke started 80 units below Tavion. Tavio
 
 Final qualification on the staged Release DLL matched the pre-refactor trace event-for-event on both placements: 2,326 selected events on the bridge and 2,108 on the walkway. The walkway included 66 hunt and nine chase-jump returns. Both runs reached a death. The walkway recoil check still failed with the same two binds. All eleven controlled decision cases matched across the baseline and both extractions. Fresh clangd diagnostics reported no errors, and the native combat policy, saber sweep and move-table fixtures passed. To repeat the ordered comparison, supply a saved log from the same placement and settings to `pit_saber_exchange.py --native-only --battle <placement> --compare-combat-log <baseline-log>`.
 
+### Contact-driven recoil (2026-12-07)
+
+The walkway trace establishes one fresh interception at 47,344 ms. The two binds previously described as two contacts came from different paths. After submitting Tavion's new cut, ThinkNPC used the previous clash's 250 ms stagger deadline to bind a bounce. ResolveContacts subsequently found Luke's blade and selected the glancing deflection. The player weapon contained the same deadline-driven bounce. Outcast consumes a pending blocked attack in PM_WeaponLightsaber and clears saberBlocked after processing it. It does not infer a new impact from the time remaining on an older one.
+
+Both wielders now receive held recoil through contact resolution. A weak attack stopped by a passive guard receives its ordinary bounce there; a successful follow-through receives none. The playback gate that rejects interrupted recoil remains enabled. The pre-change trace also contains a premature Tavion bounce at 22,240 ms. The contact-only Release build completed the ordinary walkway duel through Luke's death and passed the playback gate.
+
 ### Active AI_Jedi source inventory
 
 The local Outcast SP AI_Jedi.cpp has 55 function definitions after excluding comments and the local DuelTraceEnabled instrumentation. The table assigns each to an implementation or an explicit investigation. It indexes evidence by behavior; an observed fight does not prove every conditional inside its routines. The two NPC_BSJedi entry points are dispatched separately in NPC.cpp. External users of this translation unit also include spawn, damage, missile reflection and Force code.

@@ -1874,17 +1874,6 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
-	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE &&
-		 gameLocal.time < owner->spawnArgs.GetInt( "saber_stagger_until" ) ) {
-		const jkx::saberMoveName_t recoil = saberMoves.Bounce( );
-		swing.Cancel( );
-		if ( StartMove( recoil, jkxSaberMoveController::BLADE_CONTACT ) ) {
-			return SRESULT_WAIT;
-		}
-		StopSwing( );
-		SetState( "Idle", 0 );
-		return SRESULT_DONE;
-	}
 	const usercmd_t &cmd			  = owner->usercmd;
 	const bool		 directionalInput = cmd.forwardmove != 0 || cmd.rightmove != 0;
 	idAnimator *animator = owner->GetAnimator( );

@@ -6080,9 +6080,6 @@ void jkxJedi::ThinkNPC( ) {
 		ReconsiderEnemy( *enemy, request );
 	}
 	UpdateBlade( );
-	if ( CombatPhase( ) == STRIKE && gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
-		StartMove( saberMoves.Bounce( ), jkxSaberMoveController::BLADE_CONTACT );
-	}
 	if ( traceTakeoffTime >= 0 ) {
 		gameLocal.Printf( "DUEL_TAKEOFF_POSE t=%d actor=%s torso=%s legs=%s sampled=%d\n", traceTakeoffTime, GetName( ),
 						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),

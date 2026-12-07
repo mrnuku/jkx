@@ -2864,7 +2864,9 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			reaction.broken				  = true;
 			reactions[ i ].blocksOutgoing = !follow;
 			reactions[ i ].carriesThrough = follow;
-			reaction.attackerRecoil		  = LS_NONE;
+			reaction.attackerRecoil = !follow && reactions[ i ].attacker < 0 && Phase( swing.move ) == PHASE_STRIKE
+										  ? SaberBounceForAttack( saberMoveData[ swing.move ].startQuad )
+										  : LS_NONE;
 			continue;
 		}
 		if ( reactions[ i ].attacker >= 0 ) {
