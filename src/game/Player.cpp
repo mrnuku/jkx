@@ -137,6 +137,7 @@ static int JK2ForceRegenTime( const idDict &args ) {
 
 static const char *const JK2_FORCE_ASSETS = "force_assets";
 
+#include "jkx/entity/SeveredLimb.h"
 #include "jkx/gamesys/ForceThrowLoose.inl"
 
 static bool IsJK2ForceThrowTarget( const idEntity *entity ) {
@@ -16571,17 +16572,8 @@ void idPlayer::PresentJK2ForceLightning( ) {
 	trace_t		 aim;
 	gameLocal.TracePoint( this, aim, eye, eye + aimAxis[ 0 ] * range, MASK_SHOT_BOUNDINGBOX, this );
 
-	idVec3 start = eye + aimAxis[ 0 ] * 8.0f - aimAxis[ 1 ] * 12.0f - aimAxis[ 2 ] * 12.0f;
-	if ( pm_thirdPerson.GetBool( ) || pm_modelView.GetInteger( ) == 1 ) {
-		const jointHandle_t wrist = animator.GetJointHandle( "lhand" );
-		if ( wrist != INVALID_JOINT ) {
-			idVec3 wristOrigin;
-			idMat3 wristAxis;
-			if ( GetJointWorldTransform( wrist, gameLocal.time, wristOrigin, wristAxis ) ) {
-				start = wristOrigin;
-			}
-		}
-	}
+	idVec3 start = eye;
+	jkx::ForceHandOrigin( *this, start );
 	// The visual offset must not put the emitter or its arc through a wall.
 	trace_t offset;
 	gameLocal.TracePoint( this, offset, eye, start, MASK_SHOT_BOUNDINGBOX, this );

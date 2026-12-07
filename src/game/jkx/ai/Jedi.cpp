@@ -3811,6 +3811,7 @@ void jkxJedi::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull,
 	idVec3		 velocity = previous + impulse;
 	velocity.z			  = Max( velocity.z, strength );
 	receiver.GetPhysics( )->SetLinearVelocity( velocity );
+	receiver.spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
 	const int hold = idMath::ClampInt( 50, 200, int( strength * 2 ) );
 	if ( receiver.IsType( idPlayer::Type ) ) {
 		idPlayer &player = static_cast<idPlayer &>( receiver );
@@ -3942,6 +3943,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			// Native damage impulses from one actor to another are filtered out.
 			// Force knockback supplies launch velocity to the ordinary collision solver.
 			physics->SetLinearVelocity( velocity );
+			target.spawnArgs.SetInt( "forcePushTime", now + 600 );
 		}
 	} else if ( power == FORCE_SPEED ) {
 		spawnArgs.SetInt( "force_speed_until", now + idMath::FtoiFast( 10000 * jkx::ForceSpeedScale( rank ) ) );

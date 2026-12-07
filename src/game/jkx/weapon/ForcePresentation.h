@@ -16,6 +16,117 @@ inline void PlayForceCue( idEntity &caster, const char *key ) {
 	}
 }
 
+inline bool FirstPersonForceView( idActor &actor ) {
+	return &actor == gameLocal.GetLocalPlayer( ) && !pm_thirdPerson.GetBool( ) && pm_modelView.GetInteger( ) != 1;
+}
+
+inline bool ForceHandOrigin( idActor &actor, idVec3 &point ) {
+	const jointHandle_t hand = actor.GetAnimator( )->GetJointHandle( "lhand" );
+	idMat3				axis;
+	return hand != INVALID_JOINT && actor.GetJointWorldTransform( hand, gameLocal.time, point, axis );
+}
+
+inline void ClearForceGlows( idList<qhandle_t> &handles, int keep = 0 ) {
+	while ( handles.Num( ) > keep ) {
+		const int last = handles.Num( ) - 1;
+		gameRenderWorld->FreeEntityDef( handles[ last ] );
+		handles.RemoveIndex( last );
+	}
+}
+
+// Outcast CG_ForcePushBlur emits mirrored puffs that drift at 55 units/s.
+// CG_AddPuff fades their RGB and grows their radius from 8 to 10 over 120 ms.
+inline void DrawForceGlow( idActor &actor, idList<qhandle_t> &handles, int &slot, const idVec3 &origin, bool red,
+						   const renderView_t &view, int viewID ) {
+	const float depth = ( origin - view.vieworg ) * view.viewaxis[ 0 ];
+	if ( depth <= 1.0f ) {
+		return;
+	}
+	// The first-person camera can sit only a few units behind the casting hand.
+	const float	   scale		   = viewID ? Min( 1.0f, depth / 100.0f ) : 1.0f;
+	const idVec3   color		   = red ? idVec3( 60, 8, 8 ) : idVec3( 24, 32, 40 );
+	renderEntity_t sprite		   = { };
+	sprite.entityNum			   = actor.entityNumber;
+	sprite.hModel				   = renderModelManager->FindModel( "_sprite" );
+	sprite.customShader			   = declManager->FindMaterial( "jk2/force/puff" );
+	sprite.noShadow				   = true;
+	sprite.weaponDepthHackInViewID = viewID;
+	sprite.allowSurfaceInViewID	   = viewID;
+	sprite.bounds				   = idBounds( vec3_origin ).Expand( 10.0f );
+	for ( int phase = 0; phase < 4; ++phase ) {
+		const int	age								   = ( gameLocal.time + phase * 30 ) % 120;
+		const float life							   = age / 120.0f;
+		const float brightness						   = ( 1.0f - life ) / 255.0f;
+		sprite.shaderParms[ SHADERPARM_RED ]		   = color.x * brightness;
+		sprite.shaderParms[ SHADERPARM_GREEN ]		   = color.y * brightness;
+		sprite.shaderParms[ SHADERPARM_BLUE ]		   = color.z * brightness;
+		sprite.shaderParms[ SHADERPARM_ALPHA ]		   = 1.0f;
+		sprite.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = ( 16.0f + 4.0f * life ) * scale;
+		sprite.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = sprite.shaderParms[ SHADERPARM_SPRITE_WIDTH ];
+		for ( int sign = -1; sign <= 1; sign += 2 ) {
+			sprite.axis = view.viewaxis;
+			sprite.axis[ 1 ] *= sign;
+			sprite.axis[ 2 ] *= sign;
+			sprite.origin = origin + view.viewaxis[ 1 ] * ( sign * 55.0f * MS2SEC( age ) * scale );
+			if ( slot == handles.Num( ) ) {
+				handles.Append( gameRenderWorld->AddEntityDef( &sprite ) );
+			} else {
+				gameRenderWorld->UpdateEntityDef( handles[ slot ], &sprite );
+			}
+			++slot;
+		}
+	}
+}
+
+inline void PresentForceGlow( idActor &actor, idList<qhandle_t> &handles ) {
+	const int			  now	  = gameLocal.time;
+	const bool			  thrown  = actor.spawnArgs.GetInt( "forcePushTime" ) > now;
+	const bool			  gripped = actor.spawnArgs.GetInt( "force_grip_until" ) > now;
+	const bool			  pushing = actor.spawnArgs.GetInt( "forcePushUntil" ) > now;
+	idEntityPtr<idEntity> target;
+	target.SetSpawnId(
+		actor.spawnArgs.GetInt( "force_grip_target", actor.spawnArgs.GetString( "npc_force_target", "0" ) ) );
+	const idEntity *victim	 = target.GetEntity( );
+	const bool		gripping = victim != NULL && victim->spawnArgs.GetInt( "force_grip_until" ) > now &&
+							   victim->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( &actor );
+	if ( !( thrown || gripped || pushing || gripping ) || actor.IsHidden( ) || gameLocal.inCinematic ||
+		 g_perfTest_weaponNoFX.GetBool( ) ) {
+		ClearForceGlows( handles );
+		return;
+	}
+	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
+	const renderView_t *view   = viewer ? viewer->GetRenderView( ) : NULL;
+	if ( !view ) {
+		ClearForceGlows( handles );
+		return;
+	}
+	const bool firstPerson = FirstPersonForceView( actor );
+	int		   count	   = 0;
+	if ( actor.health > 0 && ( pushing || gripping ) ) {
+		idVec3 point;
+		if ( ForceHandOrigin( actor, point ) ) {
+			DrawForceGlow( actor, handles, count, point, gripping, *view, firstPerson ? actor.entityNumber + 1 : 0 );
+		}
+	}
+	if ( !firstPerson && ( thrown || gripped ) ) {
+		// Outcast puts Grip at the head and spreads a throw across the posed body.
+		DrawForceGlow( actor, handles, count, actor.GetEyePosition( ), gripped, *view, 0 );
+		if ( thrown ) {
+			static const char *const joints[] = { "thoracic", "lhand",	 "rhand",  "ltibia",
+												  "rtibia",	  "lradius", "rradius" };
+			for ( const char *name : joints ) {
+				idVec3				point;
+				idMat3				axis;
+				const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( name );
+				if ( joint != INVALID_JOINT && actor.GetJointWorldTransform( joint, now, point, axis ) ) {
+					DrawForceGlow( actor, handles, count, point, false, *view, 0 );
+				}
+			}
+		}
+	}
+	ClearForceGlows( handles, count );
+}
+
 inline void ClearForceArc( qhandle_t &lightHandle ) {
 	if ( lightHandle != -1 ) {
 		gameRenderWorld->FreeLightDef( lightHandle );

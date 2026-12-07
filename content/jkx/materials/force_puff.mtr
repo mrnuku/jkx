@@ -1,0 +1,12 @@
+jk2/force/puff
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		zeroClamp
+		map textures/jk2/force_push.jpg
+		colored
+	}
+}

@@ -6,20 +6,8 @@ import os
 import re
 import struct
 import tempfile
-from zipfile import ZipFile
 
-from convert_kejim_campaign import MAX_BSP, ROOT, native_run, sha256_file
-
-
-def retail_member(retail: Path, member: str, limit: int) -> bytes:
-    for path in sorted(retail.glob("*.pk3"), key=lambda p: p.name.casefold(), reverse=True):
-        with ZipFile(path) as archive:
-            matches = [entry for entry in archive.infolist() if entry.filename.casefold() == member]
-            if matches:
-                if len(matches) != 1 or not 0 < matches[0].file_size <= limit:
-                    raise ValueError(f"Invalid retail member {path.name}/{member}")
-                return archive.read(matches[0])
-    raise FileNotFoundError(member)
+from convert_kejim_campaign import MAX_BSP, ROOT, native_run, retail_member, sha256_file
 
 
 def verify_graph(raw: bytes, compact: bytes) -> tuple[int, int]:
