@@ -3,6 +3,11 @@
 
 namespace jkx {
 
+// Two attacks may reach the same guard. Only reciprocal sweeps describe the same clash.
+inline bool SaberClashForSweep( int attacker, int defender, int otherDefender, bool otherStrike ) {
+	return defender >= 0 && ( otherDefender != attacker || !otherStrike || attacker > defender );
+}
+
 // WP_SaberApplyDamage compares the victim's fraction strictly against the
 // nearest interception. A broken guard allows the cut to carry through.
 inline bool SaberDamageBeforeGuard( float bodyFraction, float guardFraction, bool intercepted, bool broken ) {

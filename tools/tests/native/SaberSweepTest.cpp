@@ -534,6 +534,22 @@ int main( ) {
 	if ( !CheckBoundsDamage( ) || !CheckBodyIntervals( ) ) {
 		return 11;
 	}
+	// Actors 0 and 2 both hit 1. Only 1 reciprocates, striking 0.
+	for ( int reverse = 0; reverse < 2; ++reverse ) {
+		const int guards[]	   = { 1, 0, 1 };
+		int		  clashes[ 3 ] = { };
+		for ( int k = 0; k < 3; ++k ) {
+			const int attacker = reverse ? 2 - k : k;
+			const int defender = guards[ attacker ];
+			if ( jkx::SaberClashForSweep( attacker, defender, guards[ defender ], true ) ) {
+				++clashes[ attacker ];
+			}
+		}
+		if ( clashes[ 0 ] != 0 || clashes[ 1 ] != 1 || clashes[ 2 ] != 1 ||
+			 !jkx::SaberClashForSweep( 2, 1, 2, false ) || jkx::SaberClashForSweep( 0, -1, -1, false ) ) {
+			return 1;
+		}
+	}
 	if ( jkx::SaberDamageBeforeGuard( 0.6f, 0.4f, true, false ) ||
 		 jkx::SaberDamageBeforeGuard( 0.4f, 0.4f, true, false ) ||
 		 !jkx::SaberDamageBeforeGuard( 0.2f, 0.4f, true, false ) ||

@@ -3032,13 +3032,28 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				static_cast<jkxJedi *>( attacker )->RecordSaberEvent( jk2::SEF_BLOCKED );
 			}
 		}
-		if ( i < j && reactions[ i ].attacker == j ) {
+	}
+	// WP_SaberDamageTrace emits the block effect for each actual firing-blade interception.
+	// Two sweeps can describe one impact. Two attackers can independently strike one guard.
+	for ( int i = 0; i < passes.Num( ); ++i ) {
+		const bladeGuard_t &guard = passes[ i ].guard;
+		const int			j	  = guard.defender;
+		if ( j < 0 || guard.fraction >= 1.0f || heldBlades[ i ].baseDamage <= 0.0f ||
+			 heldBlades[ i ].controller->Paired( ) || heldBlades[ j ].controller->Paired( ) ) {
 			continue;
 		}
-		const bladeGuard_t &guard = passes[ i ].guard;
+		const bool otherStrike = passes[ j ].guard.fraction < 1.0f && heldBlades[ j ].baseDamage > 0.0f;
+		if ( !SaberClashForSweep( i, j, passes[ j ].guard.defender, otherStrike ) ) {
+			continue;
+		}
+		idActor *defender = heldBlades[ j ].actor.GetEntity( );
 		defender->StartSound( defender->IsType( idPlayer::Type ) ? "snd_block" : "snd_saber_block", SND_CHANNEL_WEAPON,
 							  0, false, NULL );
 		BladeClashEffect( guard.crossing );
+		if ( d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf( "SABER_CLASH t=%d attacker=%s guard=%s\n", gameLocal.time,
+							  heldBlades[ i ].actor.GetEntity( )->GetName( ), defender->GetName( ) );
+		}
 	}
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		if ( heldBlades[ i ].controller->Paired( ) ) {
