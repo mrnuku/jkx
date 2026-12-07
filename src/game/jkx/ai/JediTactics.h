@@ -223,9 +223,9 @@ enum class jediDefense_t {
 };
 
 template<class Random>
-inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavion,
-						   jediDefense_t defense = jediDefense_t::PARRY, int torsoRemaining = 0,
-						   bool saberInFlight = false ) {
+inline int JediReCalcParryTime( Random &random, int skill, jediRank_t rank, bool tavion,
+								jediDefense_t defense = jediDefense_t::PARRY, int torsoRemaining = 0,
+								bool saberInFlight = false ) {
 	if ( skill == 2 || ( skill == 1 && tavion ) ) {
 		return tavion ? 0 : random( 151 );
 	}
@@ -632,7 +632,8 @@ inline bool JediRecentOpponent( int now, int lastSeen, bool sameOpponent ) {
 
 // G_CheckForStrongAttackMomentum compares the move with the playing torso
 // animation before testing the strict 750 ms start and return boundaries.
-inline bool StrongAttackMomentum( jkx::saberMoveName_t move, int animStyle, bool matches, int length, int remaining ) {
+inline bool CheckForStrongAttackMomentum( jkx::saberMoveName_t move, int animStyle, bool matches, int length,
+										  int remaining ) {
 	if ( !matches || ( animStyle != 3 && animStyle != 4 ) ) {
 		return false;
 	}

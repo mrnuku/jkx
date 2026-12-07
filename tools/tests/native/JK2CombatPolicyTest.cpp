@@ -425,13 +425,13 @@ static bool CheckPainChance( ) {
 }
 
 static bool CheckParryDelays( ) {
-	if ( jk2::StrongAttackMomentum( jkx::LS_S_T2B, 3, true, 1000, 250 ) ||
-		 !jk2::StrongAttackMomentum( jkx::LS_S_T2B, 3, true, 1000, 249 ) ||
-		 jk2::StrongAttackMomentum( jkx::LS_R_T2B, 4, true, 1000, 750 ) ||
-		 !jk2::StrongAttackMomentum( jkx::LS_R_T2B, 4, true, 1000, 751 ) ||
-		 !jk2::StrongAttackMomentum( jkx::LS_A_T2B, 3, true, 400, 10 ) ||
-		 jk2::StrongAttackMomentum( jkx::LS_A_T2B, 5, true, 400, 10 ) ||
-		 jk2::StrongAttackMomentum( jkx::LS_A_T2B, 3, false, 400, 10 ) ) {
+	if ( jk2::CheckForStrongAttackMomentum( jkx::LS_S_T2B, 3, true, 1000, 250 ) ||
+		 !jk2::CheckForStrongAttackMomentum( jkx::LS_S_T2B, 3, true, 1000, 249 ) ||
+		 jk2::CheckForStrongAttackMomentum( jkx::LS_R_T2B, 4, true, 1000, 750 ) ||
+		 !jk2::CheckForStrongAttackMomentum( jkx::LS_R_T2B, 4, true, 1000, 751 ) ||
+		 !jk2::CheckForStrongAttackMomentum( jkx::LS_A_T2B, 3, true, 400, 10 ) ||
+		 jk2::CheckForStrongAttackMomentum( jkx::LS_A_T2B, 5, true, 400, 10 ) ||
+		 jk2::CheckForStrongAttackMomentum( jkx::LS_A_T2B, 3, false, 400, 10 ) ) {
 		return false;
 	}
 	for ( int skill = 0; skill <= 2; ++skill ) {
@@ -444,25 +444,26 @@ static bool CheckParryDelays( ) {
 	IdleDraws rolls = { { 103, 0, 2 }, { 151, 3, 3 }, 0, true };
 	using jk2::jediDefense_t;
 	IdleDraws disarmed = { { 0, 1, 2 }, { 3, 3, 3 }, 0, true };
-	if ( jk2::JediParryDelay( disarmed, 1, jk2::RANK_LT, true, jediDefense_t::PARRY, 0, true ) != 0 ||
-		 jk2::JediParryDelay( disarmed, 1, jk2::RANK_LT, false, jediDefense_t::DODGE, 465, true ) != 465 ||
-		 jk2::JediParryDelay( disarmed, 0, jk2::RANK_LT, true, jediDefense_t::DUCK, 0, true ) != 50 ||
-		 jk2::JediParryDelay( disarmed, 1, jk2::RANK_CREWMAN, false, jediDefense_t::JUMP, 0, true ) != 100 ||
-		 jk2::JediParryDelay( disarmed, 1, jk2::RANK_CIVILIAN, false, jediDefense_t::PARRY, 0, true ) != 150 ||
+	if ( jk2::JediReCalcParryTime( disarmed, 1, jk2::RANK_LT, true, jediDefense_t::PARRY, 0, true ) != 0 ||
+		 jk2::JediReCalcParryTime( disarmed, 1, jk2::RANK_LT, false, jediDefense_t::DODGE, 465, true ) != 465 ||
+		 jk2::JediReCalcParryTime( disarmed, 0, jk2::RANK_LT, true, jediDefense_t::DUCK, 0, true ) != 50 ||
+		 jk2::JediReCalcParryTime( disarmed, 1, jk2::RANK_CREWMAN, false, jediDefense_t::JUMP, 0, true ) != 100 ||
+		 jk2::JediReCalcParryTime( disarmed, 1, jk2::RANK_CIVILIAN, false, jediDefense_t::PARRY, 0, true ) != 150 ||
 		 !disarmed.valid || disarmed.count != 3 ) {
 		return false;
 	}
-	if ( jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, false, jediDefense_t::CARTWHEEL, 825 ) != 825 ||
-		 jk2::JediParryDelay( rolls, 1, jk2::RANK_CREWMAN, false, jediDefense_t::FORCE_JUMP ) != 200 ||
-		 jk2::JediParryDelay( rolls, 1, jk2::RANK_CREWMAN, false, jediDefense_t::JUMP ) != 150 || rolls.count != 0 ) {
+	if ( jk2::JediReCalcParryTime( rolls, 1, jk2::RANK_LT, false, jediDefense_t::CARTWHEEL, 825 ) != 825 ||
+		 jk2::JediReCalcParryTime( rolls, 1, jk2::RANK_CREWMAN, false, jediDefense_t::FORCE_JUMP ) != 200 ||
+		 jk2::JediReCalcParryTime( rolls, 1, jk2::RANK_CREWMAN, false, jediDefense_t::JUMP ) != 150 ||
+		 rolls.count != 0 ) {
 		return false;
 	}
-	return jk2::JediParryDelay( rolls, 0, jk2::RANK_LT, true ) == 100 &&
-		   jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, true ) == 0 &&
-		   jk2::JediParryDelay( rolls, 2, jk2::RANK_LT, true ) == 0 && rolls.count == 0 &&
-		   jk2::JediParryDelay( rolls, 2, jk2::RANK_LT, false ) == 103 &&
-		   jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, false ) == 50 &&
-		   jk2::JediParryDelay( rolls, 1, jk2::RANK_CIVILIAN, false ) == 300 && rolls.count == 3 && rolls.valid;
+	return jk2::JediReCalcParryTime( rolls, 0, jk2::RANK_LT, true ) == 100 &&
+		   jk2::JediReCalcParryTime( rolls, 1, jk2::RANK_LT, true ) == 0 &&
+		   jk2::JediReCalcParryTime( rolls, 2, jk2::RANK_LT, true ) == 0 && rolls.count == 0 &&
+		   jk2::JediReCalcParryTime( rolls, 2, jk2::RANK_LT, false ) == 103 &&
+		   jk2::JediReCalcParryTime( rolls, 1, jk2::RANK_LT, false ) == 50 &&
+		   jk2::JediReCalcParryTime( rolls, 1, jk2::RANK_CIVILIAN, false ) == 300 && rolls.count == 3 && rolls.valid;
 }
 
 static bool CheckChannelStart( ) {
@@ -848,7 +849,7 @@ static bool CheckDuckDecisions( ) {
 	IdleDraws direct = { { 0, 400, 0 }, { 1001, 1001, 3 }, 0, true };
 	return jk2::JediDuckDuration( direct, 6, guardSide_t::UPPER_LEFT, false, true ) == 500 &&
 		   jk2::JediDuckDuration( direct, -10, guardSide_t::TOP, true, true ) == 900 &&
-		   jk2::JediParryDelay( direct, 1, jk2::RANK_LT, false, jk2::jediDefense_t::DUCK_PARRY ) == 150 &&
+		   jk2::JediReCalcParryTime( direct, 1, jk2::RANK_LT, false, jk2::jediDefense_t::DUCK_PARRY ) == 150 &&
 		   direct.valid && direct.count == 3;
 }
 

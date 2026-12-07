@@ -286,8 +286,8 @@ int jkxWeaponSaber::ReactToSaberWound( int damage, int priorDebounce ) {
 		const int		   remaining = Max( 0, torso.GetEndTime( ) - now );
 		const bool		   matches = saberMoves.Committed( ) &&
 									 jkxSaberMoveController::Clip( saberMoves.Current( ), moveStyle ).Icmp( clip ) == 0;
-		const bool		   momentum =
-			jk2::StrongAttackMomentum( saberMoves.Current( ), moveStyle, matches, torso.Length( ), remaining );
+		const bool momentum =
+			jk2::CheckForStrongAttackMomentum( saberMoves.Current( ), moveStyle, matches, torso.Length( ), remaining );
 		if ( !momentum && !jkx::SaberInSpecialAttack( clip ) && !jkx::SpinningSaberAnim( gait ) &&
 			 !jk2::InKnockdown( legs, now ) ) {
 			const bool running = !idStr::Icmpn( gait, "BOTH_RUN", 8 ) || !idStr::Icmp( gait, "BOTH_WALKTORUN1" );
