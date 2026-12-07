@@ -236,6 +236,8 @@ private:
 	void FollowLeaderJump( idActor &guide );
 	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasingHilt = false, bool allowShortJump = true );
 	void ApplyChaseCommand( );
+	bool Hunt( idEntity &opponent, bool chaseAllowed );
+	void CombatTimersUpdate( idEntity &opponent );
 	jk2::jediAttack_t Combat( idEntity &opponent );
 	void UpdatePhase( jk2::jediAttack_t request );
 	float UpdateBladeTravel( );

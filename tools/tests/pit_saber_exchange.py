@@ -1682,6 +1682,31 @@ def check_rear_attacks(trace):
     print(f"Rear attacks requested: {len(requests)}, started on both channels: {len(played)}")
 
 
+def check_combat_early_returns(trace):
+    # A chase in flight can attack. Following a hunt route consumes the tick.
+    events = re.compile(r"^(DUEL_CHASE_FACING|DUEL_HUNT|JEDI_ROAM|DUEL_FOOTWORK|DUEL_DECIDE) "
+                        r"t=(\d+) actor=(\w+) (.*)$", re.M)
+    early = {}
+    checked = Counter()
+    for event, tick, actor, fields in events.findall(trace):
+        key = (actor, tick)
+        if event == "DUEL_CHASE_FACING":
+            early[key] = "jump"
+        elif event == "DUEL_HUNT" and fields.split()[0] in ("result=1", "result=3"):
+            early[key] = "hunt"
+        elif key in early:
+            if event in ("JEDI_ROAM", "DUEL_FOOTWORK"):
+                raise RuntimeError(f"{actor} reached {event} during a {early[key]} return at {tick}")
+            if event == "DUEL_DECIDE":
+                reason = early.pop(key)
+                if reason == "hunt" and fields.split()[0] != "request=0":
+                    raise RuntimeError(f"{actor} requested an attack while following a hunt route at {tick}")
+                checked[reason] += 1
+    if early:
+        raise RuntimeError(f"Missing decision after combat early return: {next(iter(early))}")
+    print(f"Observed combat early returns: {dict(checked)}")
+
+
 def report_ledge_exchange(trace, placement, require_trade=False, controlled=False):
     lower, upper = ("luke", "tavion") if placement == "bridge" else ("tavion", "luke")
     heights = {}
@@ -4901,6 +4926,7 @@ void presentAlternateTarget() {
                            if enemy != behind and re.search(rf"^SABER_BIND actor={actor} move={move} .*?start={stamp} ", native_trace, re.M)]
                 print(f"Secondary rear-target traces with an attack start: {started}")
             if args.opponent == "tavion" and args.battle in ("bridge", "walkway"):
+                check_combat_early_returns(native_trace)
                 report_ledge_exchange(native_trace, args.battle, args.walkway_edge, args.separate_after_trade)
             if args.npc_lightning:
                 check_npc_lightning(native_trace, args.npc_lightning)

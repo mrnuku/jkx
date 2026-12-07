@@ -5345,71 +5345,52 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 	}
 }
 
-jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
-	if ( jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), gameLocal.time ) ) {
-		// Jedi_Jumping tracks the enemy independently of the chosen landing point.
-		TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
-		if ( DebugActions( ) ) {
-			const idVec3 delta = opponent.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
-			gameLocal.Printf( "DUEL_CHASE_FACING t=%d actor=%s actual=%.2f ideal=%.2f enemyYaw=%.2f grounded=%d\n",
-							  gameLocal.time, GetName( ), viewAxis[ 0 ].ToYaw( ), move.ideal_yaw, delta.ToYaw( ),
-							  int( GetPhysics( )->HasGroundContacts( ) ) );
-		}
-		return AttackDecide( opponent );
+bool jkxJedi::Hunt( idEntity &opponent, bool chaseAllowed ) {
+	const idPhysics *other = opponent.GetPhysics( );
+	const bool		 recent =
+		jk2::JediRecentOpponent( gameLocal.time, spawnArgs.GetInt( "enemyLastSeenTime" ),
+								 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &opponent ) );
+	const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
+					  CanSee( &opponent, false ) || recent;
+	if ( seen && FaceChaseGoal( opponent ) && TryJumpChase( other->GetOrigin( ), &opponent, false, chaseAllowed ) ) {
+		return true;
 	}
-	const idPhysics *other	   = opponent.GetPhysics( );
-	const idVec3	 predicted	 = PredictedEnemyPosition( *this, opponent );
-	const bool		 holdingGrip = HoldingStrongGrip( );
-	const bool		 chaseAllowed = !spawnArgs.GetBool( "no_enemy_chase" );
-	if ( !holdingGrip &&
-		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ||
-		   GetPhysics( )->GetGravity( ).z >= 0.0f ) &&
-		 !ClearPathToSpot( opponent, predicted ) ) {
-		const bool recent =
-			jk2::JediRecentOpponent( gameLocal.time, spawnArgs.GetInt( "enemyLastSeenTime" ),
-									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &opponent ) );
-		const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
-						  CanSee( &opponent, false ) || recent;
-		if ( seen && FaceChaseGoal( opponent ) &&
-			 TryJumpChase( other->GetOrigin( ), &opponent, false, chaseAllowed ) ) {
-			return jk2::jediAttack_t::HOLD;
-		}
-		// MoveToEnemy can start a new route before avoidance has examined it.
-		// Keep the blocked flag paired with the waypoint and enemy that produced it.
-		const bool	 chasing = move.moveCommand == MOVE_TO_ENEMY && move.goalEntity.GetEntity( ) == &opponent;
-		const bool	 step	 = move.moveCommand == MOVE_TO_POSITION &&
-							   gameLocal.time < spawnArgs.GetInt( "duel_step_until" ) &&
-							   spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &opponent );
-		const bool	 blocked = move.fl.blocked && ( chasing || step );
-		const idVec3 blockedDest =
-			move.fl.goalUnreachable ? ( step ? move.moveDest : other->GetOrigin( ) ) : move.goalPos;
-		const bool			  interested = spawnArgs.GetInt( "aggression", "3" ) > 1;
-		const bool			  navigating = interested && chaseAllowed && MoveToEnemy( );
-		const jk2::jediHunt_t hunt =
-			jk2::JediHuntResult( navigating, move.fl.done, blocked, interested && !chaseAllowed );
+	// MoveToEnemy can start a new route before avoidance has examined it.
+	// Keep the blocked flag paired with the waypoint and enemy that produced it.
+	const bool chasing = move.moveCommand == MOVE_TO_ENEMY && move.goalEntity.GetEntity( ) == &opponent;
+	const bool step = move.moveCommand == MOVE_TO_POSITION && gameLocal.time < spawnArgs.GetInt( "duel_step_until" ) &&
+					  spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &opponent );
+	const bool blocked		 = move.fl.blocked && ( chasing || step );
+	const idVec3 blockedDest = move.fl.goalUnreachable ? ( step ? move.moveDest : other->GetOrigin( ) ) : move.goalPos;
+	const bool	 interested	 = spawnArgs.GetInt( "aggression", "3" ) > 1;
+	const bool	 navigating	 = interested && chaseAllowed && MoveToEnemy( );
+	const jk2::jediHunt_t hunt = jk2::JediHuntResult( navigating, move.fl.done, blocked, interested && !chaseAllowed );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_HUNT t=%d actor=%s result=%d command=%d status=%d seen=%d recent=%d "
+						  "fromArea=%d goalArea=%d\n",
+						  gameLocal.time, GetName( ), int( hunt ), int( move.moveCommand ), int( move.moveStatus ),
+						  int( seen ), int( recent ), PointReachableAreaNum( GetPhysics( )->GetOrigin( ) ),
+						  PointReachableAreaNum( other->GetOrigin( ) ) );
+	}
+	if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE || hunt == jk2::jediHunt_t::HOLD_POSITION ) {
+		PursuitSpeech( opponent, static_cast<int>( EnemyDistance( opponent ) ), true );
+		return true;
+	}
+	if ( hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST ) {
+		const bool jumped = TryJumpChase( blockedDest, NULL, false, chaseAllowed );
 		if ( DebugActions( ) ) {
-			gameLocal.Printf( "DUEL_HUNT t=%d actor=%s result=%d command=%d status=%d seen=%d recent=%d "
-							  "fromArea=%d goalArea=%d\n",
-							  gameLocal.time, GetName( ), int( hunt ), int( move.moveCommand ), int( move.moveStatus ),
-							  int( seen ), int( recent ), PointReachableAreaNum( GetPhysics( )->GetOrigin( ) ),
-							  PointReachableAreaNum( other->GetOrigin( ) ) );
+			gameLocal.Printf( "DUEL_BLOCKED_DEST t=%d actor=%s seen=%d goal=%s jumped=%d opponent=%s\n", gameLocal.time,
+							  GetName( ), int( seen ), blockedDest.ToString( 2 ), int( jumped ),
+							  other->GetOrigin( ).ToString( 2 ) );
 		}
-		if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE || hunt == jk2::jediHunt_t::HOLD_POSITION ) {
-			PursuitSpeech( opponent, static_cast<int>( EnemyDistance( opponent ) ), true );
-			return jk2::jediAttack_t::HOLD;
-		}
-		if ( hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST ) {
-			const bool jumped = TryJumpChase( blockedDest, NULL, false, chaseAllowed );
-			if ( DebugActions( ) ) {
-				gameLocal.Printf( "DUEL_BLOCKED_DEST t=%d actor=%s seen=%d goal=%s jumped=%d opponent=%s\n",
-								  gameLocal.time, GetName( ), int( seen ), blockedDest.ToString( 2 ), int( jumped ),
-								  other->GetOrigin( ).ToString( 2 ) );
-			}
-			if ( jumped ) {
-				return jk2::jediAttack_t::HOLD;
-			}
+		if ( jumped ) {
+			return true;
 		}
 	}
+	return false;
+}
+
+void jkxJedi::CombatTimersUpdate( idEntity &opponent ) {
 	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), gameLocal.time ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
 		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( opponent );
@@ -5438,6 +5419,34 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 		}
 	}
 	ConsumeSaberEvents( );
+}
+
+jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
+	if ( jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), gameLocal.time ) ) {
+		// Jedi_Jumping tracks the enemy independently of the chosen landing point.
+		TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
+		if ( DebugActions( ) ) {
+			const idVec3 delta = opponent.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+			gameLocal.Printf( "DUEL_CHASE_FACING t=%d actor=%s actual=%.2f ideal=%.2f enemyYaw=%.2f grounded=%d\n",
+							  gameLocal.time, GetName( ), viewAxis[ 0 ].ToYaw( ), move.ideal_yaw, delta.ToYaw( ),
+							  int( GetPhysics( )->HasGroundContacts( ) ) );
+		}
+		return AttackDecide( opponent );
+	}
+	const idPhysics *other		  = opponent.GetPhysics( );
+	const idVec3	 predicted	  = PredictedEnemyPosition( *this, opponent );
+	const bool		 holdingGrip  = HoldingStrongGrip( );
+	const bool		 chaseAllowed = !spawnArgs.GetBool( "no_enemy_chase" );
+	if ( !holdingGrip &&
+		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ||
+		   GetPhysics( )->GetGravity( ).z >= 0.0f ) &&
+		 !ClearPathToSpot( opponent, predicted ) ) {
+		if ( Hunt( opponent, chaseAllowed ) ) {
+			return jk2::jediAttack_t::HOLD;
+		}
+	}
+	CombatTimersUpdate( opponent );
+	const int now = gameLocal.time;
 	if ( !holdingGrip && jk2::JediTimerActive( spawnArgs.GetInt( "gripping" ), now ) ) {
 		spawnArgs.SetInt( "gripping", 0 );
 		const int until = now + JediRandomInt( 1001 );
