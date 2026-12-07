@@ -1682,6 +1682,22 @@ def check_rear_attacks(trace):
     print(f"Rear attacks requested: {len(requests)}, started on both channels: {len(played)}")
 
 
+def compare_combat_decisions(baseline, trace):
+    # Compare one actor's decisions in the context of the whole simulation tick.
+    events = re.compile(
+        r"^(?:DUEL_(?:DECIDE|STATE|HUNT|CHASE_FACING|BLOCKED_DEST|FOOTWORK|STRAFE_TIMER|"
+        r"ATTACK_STRAFE|GRIP_FACING|FORCE_START)|JEDI_(?:GRIP_RECOVERY|ROAM|PULL_INPUT)|"
+        r"DUEL_TAUNT_CLOSE) .+$", re.M)
+    expected = events.findall(baseline)
+    actual = events.findall(trace)
+    if not expected or len(expected) != len(actual):
+        raise RuntimeError(f"Combat trace length differs or is empty: baseline={len(expected)}, current={len(actual)}")
+    for previous, current in zip(expected, actual):
+        if previous != current:
+            raise RuntimeError(f"First changed combat decision:\nbaseline: {previous}\ncurrent:  {current}")
+    print(f"Matched {len(actual)} decision, movement and timer events against the supplied Pit trace.")
+
+
 def check_combat_early_returns(trace):
     # A chase in flight can attack. Following a hunt route consumes the tick.
     events = re.compile(r"^(DUEL_CHASE_FACING|DUEL_HUNT|JEDI_ROAM|DUEL_FOOTWORK|DUEL_DECIDE) "
@@ -2697,6 +2713,7 @@ def main():
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
     parser.add_argument("--wall-chase", choices=("boundary", "eligible", "waist", "feet"),
                         help="present a grounded target behind cover during Luke's actual wall run")
+    parser.add_argument("--compare-combat-log", type=Path, help="compare decision events with a saved log of the same native Pit battle")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
     parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
@@ -2908,6 +2925,10 @@ def main():
         parser.error("--opponent requires --spectator or --battle")
     if not args.native_only and not args.openjo:
         parser.error("--openjo is required for a reference run")
+    if args.compare_combat_log and not (args.battle and args.native_only):
+        parser.error("--compare-combat-log requires --battle and --native-only")
+    if args.compare_combat_log:
+        baseline_combat = args.compare_combat_log.read_text(encoding="utf-8", errors="replace")
     if args.battle:
         if (not args.openjo_trace_module and not args.native_only) or not 10 <= args.battle_limit <= 600:
             parser.error("--battle requires the OpenJK2 trace module and a limit of 10 to 600 seconds")
@@ -4451,6 +4472,10 @@ void presentAlternateTarget() {
             last_guard[actor] = now
     if args.spectator or args.openjo_trace_module:
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.compare_combat_log:
+            compare_combat_decisions(baseline_combat, native_trace)
+        if args.opponent == "tavion" and args.battle in ("bridge", "walkway"):
+            check_combat_early_returns(native_trace)
         if args.after_catch_disarm:
             # The ordinary fight has one timeline. The paired disarm assertions above cover the replay.
             native_trace = native_trace.split("DISARM_RESTORED ", 1)[0]
@@ -4926,7 +4951,6 @@ void presentAlternateTarget() {
                            if enemy != behind and re.search(rf"^SABER_BIND actor={actor} move={move} .*?start={stamp} ", native_trace, re.M)]
                 print(f"Secondary rear-target traces with an attack start: {started}")
             if args.opponent == "tavion" and args.battle in ("bridge", "walkway"):
-                check_combat_early_returns(native_trace)
                 report_ledge_exchange(native_trace, args.battle, args.walkway_edge, args.separate_after_trade)
             if args.npc_lightning:
                 check_npc_lightning(native_trace, args.npc_lightning)
