@@ -367,6 +367,7 @@ protected:
 // openQ4: the light kept on this side of walls, and the visible beam
 	idVec3					flashlightBackoff;		// joint to light, from the last trace
 	int						flashlightTraceTime;	// game time of the last placement and beam trace
+	idList<qhandle_t>		forceGlowHandles;
 	renderEntity_t			flashlightBeam;			// fx_flashlight drawn as a _CONEBEAM sheet
 	int						flashlightBeamHandle;
 	int						flashlightBeamMode;		// FLASHLIGHT_BEAM_*: which beam this actor shows

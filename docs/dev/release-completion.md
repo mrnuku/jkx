@@ -8,6 +8,11 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX Force powers
+
+- Push and Pull show blue wisps around the casting hand and thrown actors. Grip shows red wisps around the hand and the target’s head.
+- Force Push and Pull can move severed limbs, including pieces that have settled on the floor.
+
 ## JKX saber combat
 
 - Defeated Shadowtroopers drop Force crystals. Collecting them can charge the player up to twice the normal Force reserve.

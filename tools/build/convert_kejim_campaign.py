@@ -230,6 +230,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "additionalOutputs": ADDITIONAL_OUTPUTS,
         "portableSentryClips": PAS_CLIPS,
         "jediBladeCues": JEDI_SOUND_CUES,
+        "forcePuff": "gfx/effects/force_push.jpg",
     }
 
 
@@ -517,6 +518,29 @@ def export_portable_sentry(run, game: Path, retail: Path) -> None:
     require_file(game / "sound/jk2/use_sentry.wav")
 
 
+def retail_member(retail: Path, member: str, limit: int) -> bytes:
+    for path in sorted(retail.glob("*.pk3"), key=lambda p: p.name.casefold(), reverse=True):
+        with ZipFile(path) as archive:
+            matches = [entry for entry in archive.infolist() if entry.filename.casefold() == member]
+            if matches:
+                if len(matches) != 1 or not 0 < matches[0].file_size <= limit:
+                    raise ValueError(f"Invalid retail member {path.name}/{member}")
+                return archive.read(matches[0])
+    raise FileNotFoundError(member)
+
+
+def export_force_puff(game: Path, retail: Path | None) -> Path:
+    sample = Path("textures/jk2/force_push.jpg")
+    target = game / sample
+    if not target.is_file():
+        if retail is None:
+            raise ValueError("The Outcast retail base is required for the Force puff texture")
+        data = retail_member(retail, "gfx/effects/force_push.jpg", 1024 * 1024)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    return sample
+
+
 def export_jedi_sounds(run, game: Path, retail: Path | None) -> list[Path]:
     samples = [Path("sound/jk2") / f"{cue}.wav" for cue in JEDI_SOUND_CUES]
     commands = []
@@ -538,6 +562,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
     run("droid-crackle", ["+jkxQ3Convert", "sound", str(retail), "sound/effects/energy_crackle.wav", "energy_crackle"])
     require_file(game / "sound/jk2/energy_crackle.wav")
     export_jedi_sounds(run, game, retail)
+    export_force_puff(game, retail)
     export_jan_movement(run, game, retail)
     export_portable_sentry(run, game, retail)
     for phase, commands in PHASES.items():

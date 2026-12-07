@@ -1,6 +1,6 @@
 // Loose pickups and articulated corpses use different native physics from living Jedi.
 static bool IsLooseForceTarget( const idEntity &entity ) {
-	return ( entity.IsType( idItem::Type ) && entity.spawnArgs.GetBool( "dropped" ) ) ||
+	return entity.IsType( jkxSeveredLimb::Type ) || ( entity.IsType( idItem::Type ) && entity.spawnArgs.GetBool( "dropped" ) ) ||
 		   ( entity.IsType( idActor::Type ) && entity.health <= 0 &&
 			 static_cast<const idActor &>( entity ).IsActiveAF( ) );
 }
@@ -53,7 +53,8 @@ static bool ThrowLooseTarget( idPlayer &player, idEntity &entity, bool pull, int
 		velocity += up * Max( 0.0f, knockback - velocity * up );
 		physics->SetLinearVelocity( velocity );
 	} else {
-		// Apply the blast to each articulated body. Q4 handles contacts, tumbling and settling.
+		// Apply the blast to a detached limb or to each articulated body. Q4 handles contacts, tumbling and settling.
+		entity.spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
 		const float	 speed = 200.0f + 70.0f * rank;
 		const idVec3 kick  = direction * speed + up * Max( 0.0f, 0.55f * speed - direction * up * speed );
 		for ( int i = 0; i < physics->GetNumClipModels( ); ++i ) {

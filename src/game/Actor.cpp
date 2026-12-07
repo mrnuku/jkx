@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/ai/ActorShock.h"
+#include "jkx/weapon/ForcePresentation.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/SaberMoveController.h"
 
@@ -508,8 +509,9 @@ idActor::~idActor
 =====================
 */
 idActor::~idActor( void ) {
-// RAVEN BEGIN
-// bdube: flashlights
+	jkx::ClearForceGlows( forceGlowHandles );
+	// RAVEN BEGIN
+	// bdube: flashlights
 	if ( flashlightHandle != -1 )	{
 		gameRenderWorld->FreeLightDef( flashlightHandle );
 		flashlightHandle = -1;
@@ -1582,6 +1584,7 @@ idActor::Present
 */
 void idActor::Present( void ) {
 	jk2::PresentActorShock( *this );
+	jkx::PresentForceGlow( *this, forceGlowHandles );
 	idAFEntity_Gibbable::Present();
 
 	FlashlightUpdate();
