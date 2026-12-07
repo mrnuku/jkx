@@ -2105,6 +2105,15 @@ def report_attack_playback(trace):
         if recoil and recoil.groups() not in intersections:
             raise RuntimeError(f"{recoil[1]} started attack recoil before a blade interception at {recoil[2]}")
 
+    cleared = {(tick, attacker, victim) for tick, attacker, victim in re.findall(
+        r"^SABER_CLEAR_DAMAGE t=(\d+) attacker=(\w+) victim=(\w+) ", trace, re.M)}
+    damages = {(tick, attacker, victim) for attacker, victim, tick in re.findall(
+        r"^JKX_DUELIST_HIT (\w+) (\w+) -?\d+ t=(\d+) damage=[1-9]", trace, re.M)}
+    if cleared & damages:
+        raise RuntimeError(f"A parried cut still damaged its defender: {sorted(cleared & damages)[0]}")
+    if cleared:
+        print(f"Parries clearing accumulated victim damage: {len(cleared)}")
+
     held_ducks = {}
     released_ducks = 0
     for tick, actor, until, decision, replay, release, crouch, hull in re.findall(

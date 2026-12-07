@@ -1208,6 +1208,25 @@ void PrepareSaberDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 	}
 }
 
+// WP_SaberClearDamageForEntNum removes only the parrying victim from this damage pass.
+void ClearDamageForEnt( contactPass_t &pass, idActor &attacker, idActor &defender ) {
+	if ( g_saberRealisticCombat.GetInteger( ) > 1 ) {
+		return;
+	}
+	for ( int i = 0; i < pass.victims.Num( ); ++i ) {
+		const victimContact_t &hit = pass.victims[ i ];
+		if ( hit.entity.GetEntity( ) == &defender ) {
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "SABER_CLEAR_DAMAGE t=%d attacker=%s victim=%s body=%.4f guard=%.4f total=%.2f\n",
+								  gameLocal.time, attacker.GetName( ), defender.GetName( ), hit.fraction,
+								  pass.guard.fraction, hit.total );
+			}
+			pass.victims.RemoveIndex( i );
+			return;
+		}
+	}
+}
+
 void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 	idActor *owner = sweep.actor.GetEntity( );
 	if ( !owner ) {
@@ -2979,6 +2998,10 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			passes[ i ].blocked = false;
 			continue;
 		}
+		const bool knockaway = reaction.move >= LS_K1_T_ && reaction.move <= LS_K1_BL;
+		if ( !reaction.broken && ( ordinaryParry || knockaway || swing.power < 3 ) ) {
+			ClearDamageForEnt( passes[ i ], *attacker, *defender );
+		}
 		if ( disarm ) {
 			idVec3 eye;
 			idMat3 view;
@@ -2999,7 +3022,6 @@ void jkxSaberMoveController::ResolveContacts( ) {
 					? static_cast<jkxJedi *>( attacker )->PlayBladeReaction( reaction.attackerRecoil, true )
 					: static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( attacker )->weapon )
 						  ->PlayBladeReaction( reaction.attackerRecoil );
-			const bool knockaway = reaction.move >= LS_K1_T_ && reaction.move <= LS_K1_BL;
 			if ( bound && knockaway &&
 				 CanDisarmOnParry( !attacker->IsType( idPlayer::Type ), g_saberRealisticCombat.GetBool( ),
 								   attacker->spawnArgs.GetInt( "saber_defense" ) ) ) {
