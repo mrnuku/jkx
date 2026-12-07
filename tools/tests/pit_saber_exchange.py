@@ -2070,6 +2070,17 @@ def report_held_fire(native_trace):
 
 
 def report_attack_playback(trace):
+    # A contact-selected recoil must have an intercepted blade on this tick.
+    # A stagger deadline can still be active when an unrelated new cut starts.
+    intersections = set()
+    for line in trace.splitlines():
+        contact = re.match(r"SABER_INTERCEPT t=(\d+) attacker=(\S+) guard=(\S+) ", line)
+        if contact:
+            intersections.update((actor, contact[1]) for actor in contact.groups()[1:])
+        recoil = re.match(r"SABER_BIND actor=(\S+) move=\d+ clip=BOTH_B[1-5]_\w+ .*?start=(\d+) .*event=blade_contact$", line)
+        if recoil and recoil.groups() not in intersections:
+            raise RuntimeError(f"{recoil[1]} started attack recoil before a blade interception at {recoil[2]}")
+
     held_ducks = {}
     released_ducks = 0
     for tick, actor, until, decision, replay, release, crouch, hull in re.findall(

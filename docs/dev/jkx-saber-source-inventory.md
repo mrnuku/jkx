@@ -31,6 +31,8 @@ This report follows Jedi Outcast single-player from input or NPC intent through 
 - **NPC scope.** All 55 Outcast AI_Jedi behavior definitions have a row. The additional local `DuelTraceEnabled` is instrumentation. Dispatch, pain from other actors, scripted changes, missile reflection, boss shields and NPC creation live outside AI_Jedi.cpp. Those files appear in the indexes too.
 - **Presentation and adjacent behavior.** JKX’s blade halo and horizontal streak have no literal retail effect counterpart. Retail style cycling also crosses a configuration boundary in JKX: [the L binding](../../content/jkx/controls.cfg) changes `saberStyle`, while the weapon persists it. The shadowtrooper precache row is partial: the prior audit records the separate Force-crystal drop dependency. See the [Jedi evidence](jkx-sp-parity.md#active-ai_jedi-source-inventory) and [held/thrown audit](jkx-sp-parity.md#held-and-thrown-saber-gameplay-audit-2026-11-29) for tested behaviors and limits.
 
+Held recoil is selected during contact resolution. The player weapon and Jedi consume the resulting move. The [walkway evidence](jkx-sp-parity.md#contact-driven-recoil-2026-12-07) distinguishes the impact from the attack cooldown.
+
 ## Functional crosswalk
 
 Each ID links back from either definition index. Within the NPC rows, a function such as `Jedi_Move` contributes a route request while the JKX actor and native navigation carry it out. Pairings for Force powers cover the parts used by duelists.
@@ -1421,7 +1423,7 @@ Declaration, data table or other file-level reference.
 | 5485 | [`jkxJedi::Combat`](../../src/game/jkx/ai/Jedi.cpp#L5485) | [M094](#m094), [M111](#m111) · Renamed from `CombatDecisions` |
 | 5574 | [`jkxJedi::UpdateWallRun`](../../src/game/jkx/ai/Jedi.cpp#L5574) | [M071](#m071) · Retained · component of paired rule |
 | 5624 | [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5624) | [M058](#m058), [M076](#m076), [M111](#m111) · Retained · SDK dispatch |
-| 6094 | [`jkxJedi::GetWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L6094) | Calls [`jkxJedi::RearAttackWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L1397) |
+| 6091 | [`jkxJedi::GetWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L6091) | Calls [`jkxJedi::RearAttackWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L1397) |
 
 ### [src/game/jkx/ai/Jedi.h](../../src/game/jkx/ai/Jedi.h)
 
