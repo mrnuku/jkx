@@ -238,6 +238,8 @@ private:
 	void ApplyChaseCommand( );
 	bool Hunt( idEntity &opponent, bool chaseAllowed );
 	void CombatTimersUpdate( idEntity &opponent );
+	bool CombatDistance( idEntity &opponent, bool holdingGrip );
+	void TimersApply( idEntity &opponent );
 	jk2::jediAttack_t Combat( idEntity &opponent );
 	void UpdatePhase( jk2::jediAttack_t request );
 	float UpdateBladeTravel( );

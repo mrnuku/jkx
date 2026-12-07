@@ -5421,31 +5421,7 @@ void jkxJedi::CombatTimersUpdate( idEntity &opponent ) {
 	ConsumeSaberEvents( );
 }
 
-jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
-	if ( jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), gameLocal.time ) ) {
-		// Jedi_Jumping tracks the enemy independently of the chosen landing point.
-		TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
-		if ( DebugActions( ) ) {
-			const idVec3 delta = opponent.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
-			gameLocal.Printf( "DUEL_CHASE_FACING t=%d actor=%s actual=%.2f ideal=%.2f enemyYaw=%.2f grounded=%d\n",
-							  gameLocal.time, GetName( ), viewAxis[ 0 ].ToYaw( ), move.ideal_yaw, delta.ToYaw( ),
-							  int( GetPhysics( )->HasGroundContacts( ) ) );
-		}
-		return AttackDecide( opponent );
-	}
-	const idPhysics *other		  = opponent.GetPhysics( );
-	const idVec3	 predicted	  = PredictedEnemyPosition( *this, opponent );
-	const bool		 holdingGrip  = HoldingStrongGrip( );
-	const bool		 chaseAllowed = !spawnArgs.GetBool( "no_enemy_chase" );
-	if ( !holdingGrip &&
-		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ||
-		   GetPhysics( )->GetGravity( ).z >= 0.0f ) &&
-		 !ClearPathToSpot( opponent, predicted ) ) {
-		if ( Hunt( opponent, chaseAllowed ) ) {
-			return jk2::jediAttack_t::HOLD;
-		}
-	}
-	CombatTimersUpdate( opponent );
+bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 	const int now = gameLocal.time;
 	if ( !holdingGrip && jk2::JediTimerActive( spawnArgs.GetInt( "gripping" ), now ) ) {
 		spawnArgs.SetInt( "gripping", 0 );
@@ -5486,6 +5462,53 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 		   CombatPhase( ) == RECOVER ) ) {
 		TryFootwork( opponent, chosePower );
 	}
+	return tauntAttack || pullAttack;
+}
+
+void jkxJedi::TimersApply( idEntity &opponent ) {
+	const int now = gameLocal.time;
+	if ( !aifl.scripted && CanMove( ) && GetPhysics( )->HasGroundContacts( ) ) {
+		const float desired = idMath::AngleNormalize360( move.ideal_yaw );
+		const float yaw		= idMath::AngleNormalize360( move.current_yaw );
+		int			right	= 0;
+		if ( jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ) {
+			if ( desired <= yaw + 60.0f ) {
+				right = -127;
+			}
+		} else if ( jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) && desired >= yaw - 60.0f ) {
+			right = 127;
+		}
+		ApplyStrafe( opponent, spawnArgs.GetInt( "duel_forwardmove" ), right );
+	}
+}
+
+jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
+	if ( jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), gameLocal.time ) ) {
+		// Jedi_Jumping tracks the enemy independently of the chosen landing point.
+		TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
+		if ( DebugActions( ) ) {
+			const idVec3 delta = opponent.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+			gameLocal.Printf( "DUEL_CHASE_FACING t=%d actor=%s actual=%.2f ideal=%.2f enemyYaw=%.2f grounded=%d\n",
+							  gameLocal.time, GetName( ), viewAxis[ 0 ].ToYaw( ), move.ideal_yaw, delta.ToYaw( ),
+							  int( GetPhysics( )->HasGroundContacts( ) ) );
+		}
+		return AttackDecide( opponent );
+	}
+	const idPhysics *other		  = opponent.GetPhysics( );
+	const idVec3	 predicted	  = PredictedEnemyPosition( *this, opponent );
+	const bool		 holdingGrip  = HoldingStrongGrip( );
+	const bool		 chaseAllowed = !spawnArgs.GetBool( "no_enemy_chase" );
+	if ( !holdingGrip &&
+		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ||
+		   GetPhysics( )->GetGravity( ).z >= 0.0f ) &&
+		 !ClearPathToSpot( opponent, predicted ) ) {
+		if ( Hunt( opponent, chaseAllowed ) ) {
+			return jk2::jediAttack_t::HOLD;
+		}
+	}
+	CombatTimersUpdate( opponent );
+	const int  now			  = gameLocal.time;
+	const bool distanceAttack = CombatDistance( opponent, holdingGrip );
 	// Jedi_Combat refreshes the opponent timestamp after CombatDistance, including a failed hunt.
 	spawnArgs.SetInt( "seenDuelEnemy", gameLocal.GetSpawnId( &opponent ) );
 	spawnArgs.SetInt( "enemyLastSeenTime", gameLocal.time );
@@ -5505,19 +5528,7 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 			ReleaseGripTarget( );
 		}
 	}
-	if ( !aifl.scripted && CanMove( ) && GetPhysics( )->HasGroundContacts( ) ) {
-		const float desired = idMath::AngleNormalize360( move.ideal_yaw );
-		const float yaw		= idMath::AngleNormalize360( move.current_yaw );
-		int			right	= 0;
-		if ( jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ) {
-			if ( desired <= yaw + 60.0f ) {
-				right = -127;
-			}
-		} else if ( jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) && desired >= yaw - 60.0f ) {
-			right = 127;
-		}
-		ApplyStrafe( opponent, spawnArgs.GetInt( "duel_forwardmove" ), right );
-	}
+	TimersApply( opponent );
 	if ( SaberInFlight( ) || ( gripping && CombatPhase( ) == FORCE_CAST ) ) {
 		CheckEnemyMovement( opponent );
 		return jk2::jediAttack_t::HOLD;
@@ -5553,8 +5564,7 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 	}
 	// CombatDistance may already have pressed attack even if AttackDecide declines to add one.
 	CheckEnemyMovement( opponent );
-	if ( ( tauntAttack || pullAttack ) && request == jk2::jediAttack_t::HOLD &&
-		 !spawnArgs.GetBool( "no_ranged_fire" ) ) {
+	if ( distanceAttack && request == jk2::jediAttack_t::HOLD && !spawnArgs.GetBool( "no_ranged_fire" ) ) {
 		return jk2::jediAttack_t::CUT;
 	}
 	return request;
