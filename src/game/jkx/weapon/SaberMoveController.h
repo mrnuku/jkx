@@ -105,7 +105,7 @@ public:
 	void Save( idSaveGame *out ) const;
 	void Restore( idRestoreGame *in );
 	void RestoreLockPose( idActor &actor );
-	static jkx::saberMoveName_t Cut( jkx::saberQuadrant_t start );
+	static jkx::saberMoveName_t AttackMoveForQuad( jkx::saberQuadrant_t quad );
 	static jkx::saberMoveName_t Start( jkx::saberQuadrant_t start );
 	static jkx::saberMoveName_t Chain( jkx::saberQuadrant_t from, jkx::saberQuadrant_t to );
 	bool CanChain( int style, jkx::saberQuadrant_t from, jkx::saberQuadrant_t to ) const;
@@ -141,9 +141,9 @@ private:
 	int	   lastPassTime	  = -1;
 	idVec3 passBase		  = vec3_origin;
 	idVec3 passTip		  = vec3_origin;
-	void SetMove( jkx::saberMoveName_t move );
+	void SetSaberMove( jkx::saberMoveName_t newMove );
 	jkx::saberMoveName_t current	= jkx::LS_READY;
-	int					 chainCount = 0;
+	int					 saberAttackChainCount = 0;
 	int					 startTime	= 0;
 	int					 endTime	= 0;
 	bool MayStart( jkx::saberMoveName_t move, event_t event ) const;

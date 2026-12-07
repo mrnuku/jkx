@@ -11,7 +11,7 @@ public:
 	void Spawn( );
 	void Think( ) override;
 	void CleanupWeapon( ) override;
-	static void FilterSaberInput( idPlayer &player );
+	static void AdjustSaberAttackStates( idPlayer &player );
 	static bool UsingForceInFlight( const idPlayer &player );
 	bool GuardBolt( ) override;
 	static idAI::saberBoltContact_t DeflectBolt( idPlayer &player, idEntity *shooter, const trace_t &impact,
@@ -73,7 +73,7 @@ private:
 	bool StartSpecial( const char *clip, const idVec3 &velocity, int rank );
 	bool StartMove( jkx::saberMoveName_t			move,
 					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
-	stateResult_t AdvancePlayerAttack( );
+	stateResult_t AdvanceSaberAttack( );
 
 
 	stateResult_t State_Raise( const stateParms_t &parms );

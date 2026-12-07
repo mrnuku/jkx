@@ -3897,6 +3897,10 @@ The natural mid-lock reload fixture also compares event order across event types
 
 ### Held and thrown saber gameplay audit (2026-11-29)
 
+Current C++ names for this audit are listed below. Historical observations and trace fields retain their recorded spelling.
+
+- **Held moves and player commands** — `Cut` → `AttackMoveForQuad`, `SetMove` → `SetSaberMove`, `SpinningSaberPose` → `SpinningSaberAnim`, `SpecialJumpPose` → `InSpecialJump`, `SpecialAttackClip` → `SaberInSpecialAttack`, `SaberPosePower` → `PowerLevelForSaberAnim`, `AdvancePlayerAttack` → `AdvanceSaberAttack`, `FilterSaberInput` → `AdjustSaberAttackStates`, `chainCount` → `saberAttackChainCount`.
+
 | Area | Evidence on JKX | Limit |
 | --- | --- | --- |
 | Attack selection and chains | The source comparison passed for all 118 move rows, 64 quadrant transitions and seven lock entry cuts. The staged Pit player replay advanced all seven directional cuts, restored the overhead strike on frame 5, and chained a return, transition and opposite cut within one tick of each deadline. | Absolute aerial trajectories depend on the converted map's gravity. See “Strong leap and Pit gravity” above. |

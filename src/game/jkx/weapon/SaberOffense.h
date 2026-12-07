@@ -41,7 +41,7 @@ inline float SaberContactTolerance( ) {
 	return ( 4.0f + idMath::ClampInt( 0, 3, g_skill.GetInteger( ) ) ) * 2.0f;
 }
 
-inline bool SpecialAttackClip( const char *name ) {
+inline bool SaberInSpecialAttack( const char *name ) {
 	const char *specialMoves[] = { "BOTH_A2_STABBACK1",		  "BOTH_ATTACK_BACK",	  "BOTH_CROUCHATTACKBACK1",
 								   "BOTH_BUTTERFLY_LEFT",	  "BOTH_BUTTERFLY_RIGHT", "BOTH_FJSS_TR_BL",
 								   "BOTH_FJSS_TL_BR",		  "BOTH_LUNGE2_B__T_",	  "BOTH_FORCELEAP2_T__B_",
@@ -54,7 +54,7 @@ inline bool SpecialAttackClip( const char *name ) {
 	return false;
 }
 
-inline bool SpinningSaberPose( const char *name ) {
+inline bool SpinningSaberAnim( const char *name ) {
 	static const char *const clips[] = {
 		"BOTH_T1_BR_BL",		   "BOTH_T1__R__L",			"BOTH_T1__R_BL",	   "BOTH_T1_TR_BL",
 		"BOTH_T1_BR_TL",		   "BOTH_T1_BR__L",			"BOTH_T1_TL_BR",	   "BOTH_T1__L_BR",
@@ -79,7 +79,7 @@ inline bool SpinningSaberPose( const char *name ) {
 }
 
 // WP_SaberDamageTrace and PM_InSpecialJump read the current torso even during flight.
-inline bool SpecialJumpPose( const char *torso ) {
+inline bool InSpecialJump( const char *torso ) {
 	static const char *const jumps[] = {
 		"BOTH_WALL_RUN_RIGHT",	 "BOTH_WALL_RUN_RIGHT_STOP", "BOTH_WALL_RUN_RIGHT_FLIP",
 		"BOTH_WALL_RUN_LEFT",	 "BOTH_WALL_RUN_LEFT_STOP",	 "BOTH_WALL_RUN_LEFT_FLIP",
@@ -99,10 +99,10 @@ inline bool SpecialJumpPose( const char *torso ) {
 
 inline bool SaberSweepUsesArc( saberMoveName_t move, const char *torso, bool slowed ) {
 	if ( ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) || ( slowed && SaberInTransitionAny( move ) ) ||
-		 SpecialAttackClip( torso ) || SpinningSaberPose( torso ) ) {
+		 SaberInSpecialAttack( torso ) || SpinningSaberAnim( torso ) ) {
 		return true;
 	}
-	return SpecialJumpPose( torso );
+	return InSpecialJump( torso );
 }
 
 inline bool SpinFlipOrRollPose( const char *name ) {
@@ -146,7 +146,7 @@ inline bool SpinFlipOrRollPose( const char *name ) {
 			return true;
 		}
 	}
-	return jkx::SpinningSaberPose( name );
+	return jkx::SpinningSaberAnim( name );
 }
 
 inline bool MasterSaberDefender( const idActor &actor ) {
@@ -156,7 +156,7 @@ inline bool MasterSaberDefender( const idActor &actor ) {
 }
 
 // PM_PowerLevelForSaberAnim, using the converted Outcast torso clip names.
-inline int SaberPosePower( const char *name, bool special, int now, int start, int end ) {
+inline int PowerLevelForSaberAnim( const char *name, bool special, int now, int start, int end ) {
 	if ( special ) {
 		if ( !idStr::Icmp( name, "BOTH_JUMPFLIPSLASHDOWN1" ) || !idStr::Icmp( name, "BOTH_JUMPFLIPSTABDOWN" ) ) {
 			return FlipDamageWindow( now, start, end ) ? 3 : 0;
@@ -191,11 +191,11 @@ inline bool BreaksOrdinaryGuard( idActor &attacker, const idActor &defender ) {
 		return false;
 	}
 	const char *name	= pose->AnimFullName( );
-	const bool	special = SpecialAttackClip( name );
+	const bool	special = SaberInSpecialAttack( name );
 	const bool	speed =
 		attacker.IsType( idPlayer::Type ) && attacker.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
 	const int power =
-		speed ? 3 : SaberPosePower( name, special, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) );
+		speed ? 3 : PowerLevelForSaberAnim( name, special, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) );
 	return power > 2 && !( power == 3 && special && MasterSaberDefender( defender ) );
 }
 

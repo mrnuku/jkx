@@ -288,11 +288,11 @@ int jkxWeaponSaber::ReactToSaberWound( int damage, int priorDebounce ) {
 									 jkxSaberMoveController::Clip( saberMoves.Current( ), moveStyle ).Icmp( clip ) == 0;
 		const bool		   momentum =
 			jk2::StrongAttackMomentum( saberMoves.Current( ), moveStyle, matches, torso.Length( ), remaining );
-		if ( !momentum && !jkx::SpecialAttackClip( clip ) && !jkx::SpinningSaberPose( gait ) &&
+		if ( !momentum && !jkx::SaberInSpecialAttack( clip ) && !jkx::SpinningSaberAnim( gait ) &&
 			 !jk2::InKnockdown( legs, now ) ) {
 			const bool running = !idStr::Icmpn( gait, "BOTH_RUN", 8 ) || !idStr::Icmp( gait, "BOTH_WALKTORUN1" );
 			const bool both	   = owner->GetPhysics( )->HasGroundContacts( ) && !running && !jk2::CrouchPose( gait ) &&
-								 !jkx::SpinFlipOrRollPose( gait ) && !jkx::SpecialJumpPose( gait );
+								 !jkx::SpinFlipOrRollPose( gait ) && !jkx::InSpecialJump( gait );
 			if ( priorDebounce < now ) {
 				const int pain =
 					animator.GetAnim( jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN3" : "BOTH_PAIN2" );
@@ -351,7 +351,7 @@ bool jkxWeaponSaber::PlayThrowReaction( const char *clip ) {
 	return true;
 }
 
-void jkxWeaponSaber::FilterSaberInput( idPlayer &player ) {
+void jkxWeaponSaber::AdjustSaberAttackStates( idPlayer &player ) {
 	// G_CheckClampUcmd leaves the view angles free while a heavy wound suppresses movement and buttons.
 	if ( player.spawnArgs.GetInt( "aimDebounceTime" ) > gameLocal.time ) {
 		player.usercmd.buttons	   = 0;
@@ -1709,7 +1709,7 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
-	return AdvancePlayerAttack( );
+	return AdvanceSaberAttack( );
 }
 
 // PM_SaberAttackForMovement checks the current enemy before PM_CheckEnemyInBack.
@@ -1863,7 +1863,7 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 							} );
 }
 
-stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
+stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 	const int rank = OffenseRank( );
 	if ( flight == FLIGHT_DROPPED && jkx::InBrokenParry( saberMoves.Current( ) ) && saberMoves.Committed( ) &&
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == actorAttack ) {
@@ -1898,7 +1898,7 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 		if ( saberMoves.Committed( ) ) {
 			if ( jkx::CanStartJumpAttack( saberMoves.Current( ), gameLocal.time - pose->GetStartTime( ) ) &&
 				 moveStyle >= 2 && owner->usercmd.upmove > 0 && owner->usercmd.forwardmove >= 0 &&
-				 !jkx::SpinningSaberPose( animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) {
+				 !jkx::SpinningSaberAnim( animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) {
 				idVec3		velocity;
 				const char *special = SelectSpecial( moveStyle, velocity );
 				if ( special != NULL && StartSpecial( special, velocity, rank ) ) {
@@ -1957,8 +1957,9 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 											  ? jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, end )
 											  : end;
 		const jkx::saberMoveName_t intent =
-			directionalInput && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN ? saberMoves.Cut( next )
-																							: jkx::LS_NONE;
+			directionalInput && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN
+				? saberMoves.AttackMoveForQuad( next )
+				: jkx::LS_NONE;
 		nextMove = saberMoves.Successor( wsfl.attack && ( directionalInput || moveStyle == 1 ||
 														  saberMoves.Phase( ) == jkxSaberMoveController::PHASE_GUARD ||
 														  saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RECOIL ),

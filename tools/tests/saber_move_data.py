@@ -75,9 +75,9 @@ def audit(root, retail, mod):
     check_lock_entries(root, retail, {name: row[1].strip('"') for name, row in zip(names, actual)})
     movement = uncomment((retail / "bg_pmove.cpp").read_text())
     offense = uncomment((root / "src/game/jkx/weapon/SaberOffense.h").read_text())
-    for rule, reference, converted in (("PM_SpinningSaberAnim", movement, "SpinningSaberPose"),
-                                       ("PM_InSpecialJump", movement, "SpecialJumpPose"),
-                                       ("PM_SaberInSpecialAttack", source, "SpecialAttackClip")):
+    for rule, reference, converted in (("PM_SpinningSaberAnim", movement, "SpinningSaberAnim"),
+                                       ("PM_InSpecialJump", movement, "InSpecialJump"),
+                                       ("PM_SaberInSpecialAttack", source, "SaberInSpecialAttack")):
         body = re.search(rf"qboolean {rule}\([^;{{}}]*\)\s*\{{(.*?)return qfalse;", reference, re.S)[1]
         expected_clips = set(re.findall(r"case (BOTH_\w+):", body))
         converted_body = offense.split("inline bool " + converted + "(", 1)[1].split("return false;", 1)[0]
@@ -90,7 +90,7 @@ def audit(root, retail, mod):
         body = re.search(rf"qboolean {rule}\( int anim \)\s*\{{(.*?)return qfalse;", movement, re.S)[1]
         expected_legs.update(re.findall(r"case (BOTH_\w+):", body))
     assert set(re.findall(r'"(BOTH_\w+)"', acrobatic)) == expected_legs
-    assert "SpinningSaberPose( name )" in acrobatic
+    assert "SpinningSaberAnim( name )" in acrobatic
     print(f"All {len(expected_legs)} retail flip and roll poses preserve leg animation during resistance")
     definitions = [mod / "def/kyle_presentation.def"]
     definitions.extend(path for path in sorted((mod / "def").glob("*.def"))

@@ -91,17 +91,17 @@ void idPlayer::Event_SaberHandFinisher( idEntity *victor ) {
 }
 
 void jkxSaberMoveController::Reset( ) {
-	SetMove( LS_READY );
+	SetSaberMove( LS_READY );
 	startTime = 0;
 	endTime	  = 0;
 }
 
-void jkxSaberMoveController::SetMove( saberMoveName_t move ) {
-	current = move;
-	if ( move == LS_READY || move == LS_A_FLIP_STAB || move == LS_A_FLIP_SLASH ) {
-		chainCount = 0;
-	} else if ( move >= LS_A_TL2BR && move <= LS_A_JUMP_T__B_ ) {
-		++chainCount;
+void jkxSaberMoveController::SetSaberMove( saberMoveName_t newMove ) {
+	current = newMove;
+	if ( newMove == LS_READY || newMove == LS_A_FLIP_STAB || newMove == LS_A_FLIP_SLASH ) {
+		saberAttackChainCount = 0;
+	} else if ( newMove >= LS_A_TL2BR && newMove <= LS_A_JUMP_T__B_ ) {
+		++saberAttackChainCount;
 	}
 }
 
@@ -165,7 +165,7 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 						  saberMoveData[ current ].name, saberMoveData[ move ].name, endTime, gameLocal.time,
 						  reasons[ event ] );
 	}
-	SetMove( move );
+	SetSaberMove( move );
 	idAnimator	&animator = *actor.GetAnimator( );
 	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	idAnimBlend *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS );
@@ -199,7 +199,7 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 
 void jkxSaberMoveController::Save( idSaveGame *out ) const {
 	out->WriteInt( current );
-	out->WriteInt( chainCount );
+	out->WriteInt( saberAttackChainCount );
 	out->WriteInt( startTime );
 	out->WriteInt( endTime );
 	out->WriteInt( lastBladeFrame );
@@ -222,7 +222,7 @@ void jkxSaberMoveController::Save( idSaveGame *out ) const {
 void jkxSaberMoveController::Restore( idRestoreGame *in ) {
 	int saved;
 	in->ReadInt( saved );
-	in->ReadInt( chainCount );
+	in->ReadInt( saberAttackChainCount );
 	in->ReadInt( startTime );
 	in->ReadInt( endTime );
 	in->ReadInt( lastBladeFrame );
@@ -246,16 +246,16 @@ void jkxSaberMoveController::Restore( idRestoreGame *in ) {
 	in->ReadInt( releaseAnim );
 	in->ReadInt( releaseEnd );
 	in->ReadInt( weaponReadyAfterLock );
-	if ( saved < LS_NONE || saved >= LS_MOVE_MAX || chainCount < 0 ) {
+	if ( saved < LS_NONE || saved >= LS_MOVE_MAX || saberAttackChainCount < 0 ) {
 		in->Error( "Invalid saved saber move" );
 		return;
 	}
 	current = static_cast<saberMoveName_t>( saved );
 }
 
-saberMoveName_t jkxSaberMoveController::Cut( saberQuadrant_t start ) {
+saberMoveName_t jkxSaberMoveController::AttackMoveForQuad( saberQuadrant_t quad ) {
 	for ( int i = LS_A_TL2BR; i <= LS_A_T2B; ++i ) {
-		if ( saberMoveData[ i ].startQuad == start ) {
+		if ( saberMoveData[ i ].startQuad == quad ) {
 			return static_cast<saberMoveName_t>( i );
 		}
 	}
@@ -263,21 +263,21 @@ saberMoveName_t jkxSaberMoveController::Cut( saberQuadrant_t start ) {
 }
 
 saberMoveName_t jkxSaberMoveController::Start( saberQuadrant_t start ) {
-	const saberMoveName_t cut = Cut( start );
+	const saberMoveName_t cut = AttackMoveForQuad( start );
 	return cut == LS_NONE ? LS_NONE : static_cast<saberMoveName_t>( LS_S_TL2BR + cut - LS_A_TL2BR );
 }
 
 saberMoveName_t jkxSaberMoveController::Chain( saberQuadrant_t from, saberQuadrant_t to ) {
 	const saberMoveName_t transition = transitionMove[ from ][ to ];
-	return transition != LS_NONE ? transition : Cut( to );
+	return transition != LS_NONE ? transition : AttackMoveForQuad( to );
 }
 
 bool jkxSaberMoveController::CanChain( int style, saberQuadrant_t from, saberQuadrant_t to ) const {
 	if ( style == 2 ) {
-		return chainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 );
+		return saberAttackChainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 );
 	}
 	if ( style == 3 ) {
-		if ( chainCount > 2 + jk2::RandomInteger( gameLocal.random, 2 ) ) {
+		if ( saberAttackChainCount > 2 + jk2::RandomInteger( gameLocal.random, 2 ) ) {
 			return false;
 		}
 		static const int angles[ 8 ][ 8 ] = {
@@ -287,7 +287,8 @@ bool jkxSaberMoveController::CanChain( int style, saberQuadrant_t from, saberQua
 			{ 270, 215, 180, 135, 90, 45, 0, 45 }, { 45, 90, 135, 180, 135, 90, 45, 0 },
 		};
 		const int angle = angles[ from ][ to ];
-		return chainCount == 0 || ( angle >= 135 && angle <= 215 && chainCount <= ( angle == 180 ? 1 : 2 ) );
+		return saberAttackChainCount == 0 ||
+			   ( angle >= 135 && angle <= 215 && saberAttackChainCount <= ( angle == 180 ? 1 : 2 ) );
 	}
 	return true;
 }
@@ -424,8 +425,9 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 				// PM_SaberInBounce excludes the downward deflection on attack release.
 				return LS_READY;
 			}
-			if ( !chain && npc && ( style != 3 || chainCount <= jk2::RandomInteger( gameLocal.random, 2 ) ) &&
-				 ( style != 2 || chainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 ) ) ) {
+			if ( !chain && npc &&
+				 ( style != 3 || saberAttackChainCount <= jk2::RandomInteger( gameLocal.random, 2 ) ) &&
+				 ( style != 2 || saberAttackChainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 ) ) ) {
 				return data.chainAttack;
 			}
 			if ( !chain || !CanChain( style, data.endQuad, next ) ) {
@@ -434,10 +436,10 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 			if ( Phase( intent ) == PHASE_SPECIAL ) {
 				return intent;
 			}
-			return next == data.endQuad ? data.chainAttack : Cut( next );
+			return next == data.endQuad ? data.chainAttack : AttackMoveForQuad( next );
 		case PHASE_GUARD:
 			if ( chain && current >= LS_PARRY_UP ) {
-				return intent == LS_NONE ? Cut( data.endQuad ) : intent;
+				return intent == LS_NONE ? AttackMoveForQuad( data.endQuad ) : intent;
 			}
 			return LS_READY;
 		case PHASE_SPECIAL:
@@ -1436,7 +1438,7 @@ static void ApplyReflectionSpread( idActor &wielder, jkx::saberMoveName_t curren
 	if ( current > LS_PUTAWAY && ( current < LS_PARRY_UP || current > LS_REFLECT_LL ) ) {
 		const bool attack =
 			( current >= LS_A_TL2BR && current <= LS_A_FLIP_SLASH ) || SaberInTransitionAny( current ) ||
-			SpecialAttackClip( wielder.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+			SaberInSpecialAttack( wielder.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 		const float spread = attack ? ( aimed ? 0.2f : 0.3f ) : 0.1f;
 		for ( int axis = 0; axis < 3; ++axis ) {
 			direction[ axis ] += jk2::RandomFloat( gameLocal.random, -spread, spread );
@@ -1552,11 +1554,11 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.move			  = current;
 	const idAnimBlend *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 	const char		  *clip = pose->AnimFullName( );
-	blade.specialAttack		= SpecialAttackClip( clip );
+	blade.specialAttack		= SaberInSpecialAttack( clip );
 	blade.readyNoKill		= current == LS_READY;
 	blade.due			  = continuous && gameLocal.time - lastPassTime >= 50;
 	blade.posePower =
-		SaberPosePower( clip, blade.specialAttack, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) );
+		PowerLevelForSaberAnim( clip, blade.specialAttack, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) );
 	blade.power = blade.posePower;
 	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
 		blade.power = 3;
@@ -2240,7 +2242,7 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 							  controller.endTime, gameLocal.time );
 		}
 		controller.Reset( );
-		controller.SetMove( LS_NONE );
+		controller.SetSaberMove( LS_NONE );
 		controller.ClearBladeHistory( );
 		controller.partner	 = actors[ 1 - i ];
 		controller.lockPose	 = poses[ i ];
@@ -2308,7 +2310,7 @@ void jkxSaberMoveController::PlayLockRelease( idActor &actor, const lockRelease_
 		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
 		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
 		releaseEnd = gameLocal.time + LockReleaseDuration( anim, releaseAnim );
-		SetMove( release.move );
+		SetSaberMove( release.move );
 		if ( release.move != LS_NONE ) {
 			startTime = gameLocal.time;
 			endTime	  = releaseEnd;
