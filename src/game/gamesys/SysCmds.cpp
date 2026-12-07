@@ -4262,8 +4262,8 @@ static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 		}
 		idEntity  *other   = gameLocal.FindEntity( args.Argv( 3 ) );
 		const bool entered = entity && other && entity->IsType( idActor::Type ) && other->IsType( idActor::Type ) &&
-							 jkxSaberMoveController::BeginPair( *static_cast<idActor *>( entity ),
-																*static_cast<idActor *>( other ), cut );
+							 jkxSaberMoveController::BeginSaberLock( *static_cast<idActor *>( entity ),
+																	 *static_cast<idActor *>( other ), cut );
 		gameLocal.Printf( "TEST_SABER_LOCK entered=%d\n", int( entered ) );
 		return;
 	}

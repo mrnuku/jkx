@@ -30,7 +30,7 @@ public:
 	bool PlayGuard( const char *clip, bool broken );
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const;
-	void ReturnThrow( );
+	void ReturnSaber( );
 	void KnockAwayThrow( const idEntity &defender );
 	bool LoseHeldSaber( const idVec3 &velocity );
 	void ReleaseLooseHilt( );
@@ -51,10 +51,10 @@ private:
 	bool ReadBladeSocket( idVec3 &origin, idMat3 &axis );
 	bool UpdateHandMount( );
 	void PresentBlade( );
-	bool StartThrow( );
+	bool LaunchSaber( );
 	void UpdateGuidingPose( );
 	void ReleaseGuidingPose( );
-	void UpdateThrow( );
+	void RunThrownSaber( );
 	void DropHilt( const idVec3 &position, const idVec3 &velocity );
 	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );
 	bool PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles, idVec3 &base,

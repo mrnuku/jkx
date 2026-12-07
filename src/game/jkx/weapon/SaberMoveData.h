@@ -190,7 +190,7 @@ inline saberMoveName_t FrontalSaberCut( float side, float height, saberMoveName_
 }
 
 // PM_SaberBounceForAttack shares the bottom-right recoil for cuts starting below.
-inline saberMoveName_t BounceForAttack( saberQuadrant_t start ) {
+inline saberMoveName_t SaberBounceForAttack( saberQuadrant_t start ) {
 	if ( start == SABER_B ) {
 		return LS_B1_BR;
 	}
@@ -200,7 +200,7 @@ inline saberMoveName_t BounceForAttack( saberQuadrant_t start ) {
 	return static_cast<saberMoveName_t>( LS_B1_BR + start );
 }
 
-inline bool InBrokenParry( saberMoveName_t move ) {
+inline bool SaberInBrokenParry( saberMoveName_t move ) {
 	return move >= LS_V1_BR && move <= LS_H1_BL;
 }
 
@@ -279,7 +279,7 @@ template<class Draw> inline bool KnockAwayParry( int style, int posePower, int d
 	return style != 5 && ( posePower > 2 || ( defense > 2 && draw( style + 1 ) != 0 ) );
 }
 
-template<class Draw> inline saberMoveName_t BrokenParryForGuard( saberMoveName_t move, Draw draw ) {
+template<class Draw> inline saberMoveName_t BrokenParryForParry( saberMoveName_t move, Draw draw ) {
 	switch ( move ) {
 		case LS_PARRY_UP:
 			return draw( 2 ) ? LS_H1_B_ : LS_H1_T_;

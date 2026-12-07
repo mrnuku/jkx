@@ -412,7 +412,7 @@ void jkxJedi::OnDeath( ) {
 	if ( IsShadowtrooper( ) ) {
 		SetCloaked( false );
 	}
-	saberMoves.HoldPair( *this, true );
+	saberMoves.UpdateSaberLock( *this, true );
 	saberMoves.Reset( );
 	saberMoves.ClearBladeHistory( );
 	EndForceChannel( false );
@@ -1192,7 +1192,7 @@ bool jkxJedi::SaberThrowButton( ) const {
 		   ( SaberInFlight( ) && !spawnArgs.GetBool( "npc_saber_return" ) &&
 			 jk2::JediHoldThrow( spawnArgs.GetInt( "force_saber_throw_level" ), spawnArgs.GetBool( "no_ranged_fire" ),
 								 gameLocal.time < spawnArgs.GetInt( "force_speed_until" ),
-								 jkx::InBrokenParry( saberMoves.Current( ) ) ) );
+								 jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) );
 }
 
 void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
@@ -2080,7 +2080,7 @@ void jkxJedi::ConsumeSaberEvents( ) {
 	}
 	if ( flags & jk2::SEF_BLOCKED ) {
 		const jkx::saberMoveName_t move	  = saberMoves.Current( );
-		const bool				   broken = jkx::InBrokenParry( move );
+		const bool				   broken = jkx::SaberInBrokenParry( move );
 		if ( broken ) {
 			AdjustAggression( SaberInFlight( ) ? -5 : -2 );
 		} else if ( JediRandomInt( 3 ) == 0 ) {
@@ -2241,7 +2241,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const phase_t			   phase	= CombatPhase( );
 	const jkx::saberMoveName_t moveName = saberMoves.Current( );
 	const bool				   spin		= saberMoves.FullBody( moveName, attackStyle );
-	const bool				   broken	= jkx::InBrokenParry( moveName );
+	const bool				   broken	= jkx::SaberInBrokenParry( moveName );
 	if ( aifl.scripted || LateralEvasionActive( ) ||
 		 ( phase == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel" ) != FORCE_GRIP ) || phase == JUMP_CHASE ) {
 		return false;
@@ -3337,7 +3337,7 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 	}
 	// A disarmed Jedi must finish the broken parry before retrieving the hilt.
 	if ( gameLocal.time < spawnArgs.GetInt( "cartwheelWeaponUntil" ) || CombatPhase( ) == READY ||
-		 CombatPhase( ) == FORCE_CAST || ( SaberInFlight( ) && !jkx::InBrokenParry( saberMoves.Current( ) ) ) ||
+		 CombatPhase( ) == FORCE_CAST || ( SaberInFlight( ) && !jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) ||
 		 ( saberMoves.Current( ) == jkx::LS_READY ? gameLocal.time < phaseEnd : saberMoves.Committed( ) ) ) {
 		return;
 	}
@@ -4255,7 +4255,7 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 	const bool request = settled >= 0 && RequestsHiltPickup( );
 	// WP_SaberPull and WP_SaberReturn still reject the actual broken-parry
 	// move even after the AI has selected the hilt as its movement goal.
-	if ( jkx::InBrokenParry( saberMoves.Current( ) ) ) {
+	if ( jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) {
 		return;
 	}
 	if ( settled >= 0 && now - settled > 5000 ) {
@@ -4322,7 +4322,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 		bool	startSolid;
 		jkx::TraceSaberCatch( *this, handPoint, clearance, startSolid );
 		const jkx::saberMoveName_t moveName = saberMoves.Current( );
-		const bool				   broken	= jkx::InBrokenParry( moveName );
+		const bool				   broken	= jkx::SaberInBrokenParry( moveName );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_CATCH_CHECK t=%d actor=%s distance=%.2f startSolid=%d fraction=%.4f broken=%d\n",
 							  gameLocal.time, GetName( ), ( position - handPoint ).Length( ), int( startSolid ),
@@ -4354,7 +4354,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 	if ( !returning && spawnArgs.GetBool( "saber_active" ) &&
 		 ( atLimit || jk2::JediReleaseThrow( elapsed, rank, spawnArgs.GetBool( "no_ranged_fire" ),
 											 gameLocal.time < spawnArgs.GetInt( "force_speed_until" ),
-											 jkx::InBrokenParry( saberMoves.Current( ) ) ) ) ) {
+											 jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) ) ) {
 		returning = true;
 		spawnArgs.SetBool( "npc_saber_return", true );
 		if ( DebugActions( ) ) {
@@ -5009,7 +5009,7 @@ void jkxJedi::UpdateBlade( ) {
 		// Leave unfinished reactions and separately owned Force or scripted poses alone.
 		const phase_t phase = CombatPhase( );
 		if ( SaberInFlight( ) && health > 0 && !aifl.scripted && !cinematic &&
-			 !jkx::InBrokenParry( saberMoves.Current( ) ) &&
+			 !jkx::SaberInBrokenParry( saberMoves.Current( ) ) &&
 			 ( phase == READY || phase == SABER_FLIGHT || phase == RECOVER ) ) {
 			const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 			const idAnimBlend *legs	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
@@ -5838,7 +5838,7 @@ void jkxJedi::ThinkNPC( ) {
 	}
 	const bool saberDeactivated = !spawnArgs.GetBool( "saber_active" ) && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
 								  ( !SaberInFlight( ) || saberMoves.Paired( ) );
-	if ( saberMoves.HoldPair( *this, IsHidden( ) || aifl.scripted || saberDeactivated ) ) {
+	if ( saberMoves.UpdateSaberLock( *this, IsHidden( ) || aifl.scripted || saberDeactivated ) ) {
 		StopMove( MOVE_STATUS_DONE );
 		UpdateBlade( );
 		return;

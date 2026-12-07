@@ -334,7 +334,7 @@ bool jkxWeaponSaber::PlayParryKnockdown( ) {
 bool jkxWeaponSaber::PlayThrowReaction( const char *clip ) {
 	if ( saberMoves.Paired( ) ) {
 		owner->StopSaberAttackPose( owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) );
-		saberMoves.HoldPair( *owner, true );
+		saberMoves.UpdateSaberLock( *owner, true );
 	}
 	const int pose = owner->GetAnimator( )->GetAnim( clip );
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
@@ -486,12 +486,12 @@ void jkxWeaponSaber::Think( ) {
 	const bool inactiveHeldBlade =
 		owner && !owner->spawnArgs.GetBool( "saber_active", "1" ) && ( flight == FLIGHT_HELD || saberMoves.Paired( ) );
 	if ( owner && ( owner->spawnArgs.GetInt( "parryFallPose" ) ||
-					saberMoves.HoldPair( *owner, owner->health <= 0 || gameLocal.inCinematic || inactiveHeldBlade ||
-													 wsfl.lowerWeapon ) ) ) {
+					saberMoves.UpdateSaberLock( *owner, owner->health <= 0 || gameLocal.inCinematic ||
+															inactiveHeldBlade || wsfl.lowerWeapon ) ) ) {
 		if ( flight == FLIGHT_HELD ) {
 			PresentBlade( );
 		} else if ( spawnArgs.GetInt( "throw_started" ) < gameLocal.time ) {
-			UpdateThrow( );
+			RunThrownSaber( );
 		}
 		return;
 	}
@@ -531,7 +531,7 @@ void jkxWeaponSaber::Think( ) {
 	}
 	rvWeapon::Think( );
 	if ( flight != FLIGHT_HELD ) {
-		UpdateThrow( );
+		RunThrownSaber( );
 		UpdateGuidingPose( );
 	} else {
 		PresentBlade( );
@@ -694,7 +694,7 @@ static void SpendSaberThrowForce( idPlayer &player, int energy, int rank ) {
 	player.spawnArgs.SetInt( "forceUsed_saber_throw", player.spawnArgs.GetInt( "forceUsed_saber_throw" ) + 1 );
 }
 
-bool jkxWeaponSaber::StartThrow( ) {
+bool jkxWeaponSaber::LaunchSaber( ) {
 	if ( owner == NULL || !( owner->usercmd.buttons & BUTTON_ZOOM ) || altHeld || flight != FLIGHT_HELD ||
 		 owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || !handMountReady || !IsReady( ) ||
@@ -797,7 +797,7 @@ void jkxWeaponSaber::ReleaseGuidingPose( ) {
 
 void jkxWeaponSaber::UpdateGuidingPose( ) {
 	if ( owner == NULL || owner->health <= 0 || gameLocal.inCinematic || flight == FLIGHT_HELD ||
-		 saberMoves.Paired( ) || jkx::InBrokenParry( saberMoves.Current( ) ) ) {
+		 saberMoves.Paired( ) || jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) {
 		return;
 	}
 	const int guide = owner->GetAnimator( )->GetAnim( "BOTH_SABERPULL" );
@@ -886,7 +886,7 @@ void jkxWeaponSaber::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 		spawnArgs.SetVector( "throw_position", position );
 		spawnArgs.SetVector( "throw_velocity", velocity );
 	}
-	if ( jkx::InBrokenParry( saberMoves.Current( ) ) ) {
+	if ( jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) {
 		return;
 	}
 	if ( settled >= 0 && gameLocal.time - settled > 15000 ) {
@@ -916,8 +916,8 @@ void jkxWeaponSaber::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 	jkx::PlayForceCue( *owner, "snd_pull" );
 }
 
-void jkxWeaponSaber::ReturnThrow( ) {
-	if ( flight == FLIGHT_OUTBOUND && !jkx::InBrokenParry( saberMoves.Current( ) ) ) {
+void jkxWeaponSaber::ReturnSaber( ) {
+	if ( flight == FLIGHT_OUTBOUND && !jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) {
 		flight = FLIGHT_RETURNING;
 		if ( developer.GetBool( ) ) {
 			gameLocal.Printf( "JKX_PLAYER_SABER_RETURN\n" );
@@ -987,7 +987,7 @@ bool jkxWeaponSaber::ReadThrow( idVec3 &position, idVec3 &direction, bool includ
 	return true;
 }
 
-void jkxWeaponSaber::UpdateThrow( ) {
+void jkxWeaponSaber::RunThrownSaber( ) {
 	if ( !gameLocal.isNewFrame ) {
 		return;
 	}
@@ -1009,7 +1009,7 @@ void jkxWeaponSaber::UpdateThrow( ) {
 		trace_t catchTrace;
 		bool	startSolid;
 		jkx::TraceSaberCatch( *owner, hand, catchTrace, startSolid );
-		if ( !startSolid && catchTrace.fraction >= 1.0f && !jkx::InBrokenParry( saberMoves.Current( ) ) ) {
+		if ( !startSolid && catchTrace.fraction >= 1.0f && !jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) {
 			jkx::PlayHiltSound( *owner, position, "sound/jk2/saber_catch.wav" );
 			ClearThrow( );
 			owner->spawnArgs.SetBool( "saber_active", true );
@@ -1033,11 +1033,11 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	const int  age	= gameLocal.time - spawnArgs.GetInt( "throw_started" );
 	const bool held = ( owner->usercmd.buttons & BUTTON_ZOOM ) != 0;
 	if ( ( !held && age > 1000 ) || ( rank < 3 && age > 3000 ) ) {
-		ReturnThrow( );
+		ReturnSaber( );
 	} else if ( rank == 3 && flight == FLIGHT_OUTBOUND && gameLocal.time >= spawnArgs.GetInt( "throw_drain" ) ) {
 		const int energy = owner->spawnArgs.GetInt( "force_energy", "100" );
 		if ( energy <= 0 ) {
-			ReturnThrow( );
+			ReturnSaber( );
 		} else {
 			owner->spawnArgs.SetInt( "force_energy", energy - 1 );
 			spawnArgs.SetInt( "throw_drain", gameLocal.time + 100 );
@@ -1087,7 +1087,7 @@ void jkxWeaponSaber::UpdateThrow( ) {
 		if ( brush ) {
 			StartSound( "snd_hit", SND_CHANNEL_WEAPON, 0, false, NULL );
 		} else {
-			ReturnThrow( );
+			ReturnSaber( );
 		}
 		if ( !brush && hit != NULL && !hit->fl.takedamage && flight == FLIGHT_RETURNING ) {
 			int remaining = spawnArgs.GetInt( "throw_bounces", "300" );
@@ -1106,7 +1106,7 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	if ( rank == 1 && flight == FLIGHT_OUTBOUND ) {
 		const float distanceBeforeStep = ( start - hand ).Length( );
 		if ( distanceBeforeStep >= command ) {
-			ReturnThrow( );
+			ReturnSaber( );
 		}
 		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 			gameLocal.Printf( "SABER_THROW_RANGE t=%d before=%.6f after=%.6f limit=%.6f returning=%d\n", gameLocal.time,
@@ -1670,7 +1670,7 @@ stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 		 gameLocal.time < owner->spawnArgs.GetInt( "saberPainUntil" ) ) {
 		return SRESULT_WAIT;
 	}
-	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE && StartThrow( ) ) {
+	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE && LaunchSaber( ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( !wsfl.attack || !jkx::SaberOffenseSupported( OffenseRank( ) ) || !handMountReady || IsHidden( ) ||
@@ -1705,7 +1705,7 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 	if ( ( phase == jkxSaberMoveController::PHASE_START || phase == jkxSaberMoveController::PHASE_STRIKE ||
 		   phase == jkxSaberMoveController::PHASE_TRANSITION || phase == jkxSaberMoveController::PHASE_RETURN ||
 		   phase == jkxSaberMoveController::PHASE_SPECIAL ) &&
-		 StartThrow( ) ) {
+		 LaunchSaber( ) ) {
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
@@ -1865,7 +1865,7 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 
 stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 	const int rank = OffenseRank( );
-	if ( flight == FLIGHT_DROPPED && jkx::InBrokenParry( saberMoves.Current( ) ) && saberMoves.Committed( ) &&
+	if ( flight == FLIGHT_DROPPED && jkx::SaberInBrokenParry( saberMoves.Current( ) ) && saberMoves.Committed( ) &&
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == actorAttack ) {
 		return SRESULT_WAIT;
 	}

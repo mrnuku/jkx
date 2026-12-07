@@ -263,7 +263,7 @@ int main( ) {
 	const jkx::saberMoveName_t rebounds[] = { jkx::LS_B1_BR, jkx::LS_B1__R, jkx::LS_B1_TR, jkx::LS_B1_T_,
 											  jkx::LS_B1_TL, jkx::LS_B1__L, jkx::LS_B1_BL, jkx::LS_B1_BR };
 	for ( int quadrant = jkx::SABER_BR; quadrant <= jkx::SABER_B; ++quadrant ) {
-		if ( jkx::BounceForAttack( static_cast<jkx::saberQuadrant_t>( quadrant ) ) != rebounds[ quadrant ] ) {
+		if ( jkx::SaberBounceForAttack( static_cast<jkx::saberQuadrant_t>( quadrant ) ) != rebounds[ quadrant ] ) {
 			return 54;
 		}
 	}
@@ -446,7 +446,7 @@ int main( ) {
 												jkx::LS_H1_TL, jkx::LS_H1_BR, jkx::LS_H1_BL, jkx::LS_NONE };
 	int						   parryDraws	= 0;
 	for ( int i = 0; i < 8; ++i ) {
-		if ( jkx::BrokenParryForGuard( guardPoses[ i ], [ & ]( int count ) {
+		if ( jkx::BrokenParryForParry( guardPoses[ i ], [ & ]( int count ) {
 				 return count == 2 ? parryDraws++ : -1;
 			 } ) != broken[ i ] ) {
 			return 51;
@@ -491,8 +491,8 @@ int main( ) {
 		 jkx::CanDeflectCut( jkx::LS_A_FLIP_SLASH, jkx::ClashPower( 3, true, false ), true, jkx::LS_READY ) ||
 		 jkx::CanDeflectCut( jkx::LS_S_TL2BR, 2, false, jkx::LS_READY ) ||
 		 jkx::CanDeflectCut( jkx::LS_A_T2B, 2, false, jkx::LS_A_T2B ) ||
-		 jkx::CanDeflectCut( jkx::LS_READY, 1, false, jkx::LS_PARRY_LL ) || !jkx::InBrokenParry( jkx::LS_V1_BR ) ||
-		 !jkx::InBrokenParry( jkx::LS_H1_BL ) || jkx::InBrokenParry( jkx::LS_K1_T_ ) ) {
+		 jkx::CanDeflectCut( jkx::LS_READY, 1, false, jkx::LS_PARRY_LL ) || !jkx::SaberInBrokenParry( jkx::LS_V1_BR ) ||
+		 !jkx::SaberInBrokenParry( jkx::LS_H1_BL ) || jkx::SaberInBrokenParry( jkx::LS_K1_T_ ) ) {
 		return 31;
 	}
 

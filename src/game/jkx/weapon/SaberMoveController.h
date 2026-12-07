@@ -50,8 +50,8 @@ public:
 		return lockPose != jkx::LOCK_NONE;
 	}
 
-	bool HoldPair( idActor &actor, bool interrupted );
-	static bool BeginPair( idActor &a, idActor &b, jkx::saberMoveName_t cut );
+	bool UpdateSaberLock( idActor &actor, bool interrupted );
+	static bool BeginSaberLock( idActor &a, idActor &b, jkx::saberMoveName_t cut );
 
 	static void ResolveContacts( );
 	static void Discontinuity( idEntity &entity );
@@ -123,15 +123,15 @@ private:
 	int					 lockFrame	 = 0;
 	int					 lockBlendFrom		  = 0;
 	int					 lockBlendStart		  = 0;
-	int					 deadline	 = 0;
+	int					 saberLockTime		  = 0;
 	int					 nextPress	 = 0;
 	bool				 pressed	 = false;
 	int					 releaseAnim = 0;
 	int					 releaseEnd	 = 0;
 	int					 weaponReadyAfterLock = 0;
 	void PlayLockRelease( idActor &actor, const jkx::lockRelease_t &release );
-	void FinishPair( idActor &actor, jkx::saberLockResult_t result, bool winner, bool animate,
-					 jkx::lockFinisher_t finisher = jkx::LOCK_FINISH_NONE );
+	void BreakSaberLock( idActor &actor, jkx::saberLockResult_t result, bool winner, bool animate,
+						 jkx::lockFinisher_t finisher = jkx::LOCK_FINISH_NONE );
 	void ShowFrame( idActor &actor );
 	int Pressure( idActor &actor, bool &push );
 
