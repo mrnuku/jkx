@@ -16588,7 +16588,7 @@ void idPlayer::PresentJK2ForceLightning( ) {
 	start = offset.endpos;
 	trace_t arc;
 	gameLocal.TracePoint( this, arc, start, aim.endpos, MASK_SHOT_BOUNDINGBOX, this );
-	jkx::PresentForceArc( jk2ForceLightningHandle, entityNumber, start, arc.endpos );
+	jkx::PresentForceArc( jk2ForceLightningHandle, *this, start, arc.endpos );
 }
 
 bool idPlayer::TrySaberGuard( const idVec3 &incoming, idVec3 &outgoing ) {

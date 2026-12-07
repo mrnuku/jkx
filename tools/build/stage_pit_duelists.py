@@ -250,7 +250,7 @@ if __name__ == "__main__":
         if args.crystal_only:
             raise SystemExit(0)
     if args.export or args.blade_audio_only or args.hilts_only:
-        from convert_kejim_campaign import export_jedi_blade_sounds, native_run
+        from convert_kejim_campaign import export_jedi_sounds, native_run
         scratch = root / ".tmp/jkx/converter-scratch"
         runtime = root / ".install"
         def run(label, commands):
@@ -283,7 +283,7 @@ if __name__ == "__main__":
                 stage(installed, scratch / "jedi-hilts-stage.json", [(str(game / path), path) for path in sorted(files)])
             if args.hilts_only:
                 raise SystemExit(0)
-        samples = export_jedi_blade_sounds(run, scratch / "jkx", args.retail)
+        samples = export_jedi_sounds(run, scratch / "jkx", args.retail)
         stage(runtime / "jkx", scratch / "jedi-blade-sounds-stage.json",
               [(str(scratch / "jkx" / sample), sample.as_posix()) for sample in samples])
         if args.blade_audio_only:

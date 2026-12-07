@@ -3873,6 +3873,14 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			return false;
 		}
 	}
+	if ( power != FORCE_SPEED ) {
+		const idVec3 aimPoint = target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		FaceChaseGoal( aimPoint );
+		const idVec3 forward = idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( );
+		if ( forward * ( aimPoint - GetEyePosition( ) ).ToNormal( ) < 0.95f ) {
+			return false;
+		}
+	}
 	const char *clip = power == FORCE_LIGHTNING && rank == 1 ? "BOTH_FORCELIGHTNING" : powerDef.clip;
 	const bool	forceThrow = power == FORCE_PUSH || power == FORCE_PULL;
 	const bool	moving	   = physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f;
@@ -3951,6 +3959,10 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetFloat( "saberEntityDist", command );
 		saberMoves.ClearBladeHistory( );
 	}
+	if ( power == FORCE_LIGHTNING && rank > 1 ) {
+		StartSoundShader( declManager->FindSound( "sound/jk2/lightning_loop.wav" ), SND_CHANNEL_POWERUP, SSF_LOOPING,
+						  false, NULL );
+	}
 	if ( powerDef.cue != NULL ) {
 		jkx::PlayForceCue( *this, powerDef.cue );
 	}
@@ -3991,6 +4003,7 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 		ReleaseGripTarget( );
 	}
 	if ( !grip ) {
+		StopSound( SND_CHANNEL_POWERUP, false );
 		const int delay = spawnArgs.GetInt( "force_lightning_level" ) < 2 ? 3000 : 1000;
 		spawnArgs.SetInt( "lightningDebounce", gameLocal.time + delay );
 		spawnArgs.Delete( "holdLightning" );
@@ -4049,6 +4062,7 @@ void jkxJedi::UpdateForcePower( ) {
 		EndForceChannel( true );
 		return;
 	}
+	FaceChaseGoal( target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) );
 	if ( grip ) {
 		if ( target->spawnArgs.GetInt( "force_grip_owner" ) != gameLocal.GetSpawnId( this ) ||
 			 ( spawnArgs.GetInt( "force_grip_level" ) == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
@@ -4084,16 +4098,12 @@ void jkxJedi::UpdateForcePower( ) {
 			animator.CycleAnim( ANIMCHANNEL_TORSO, GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCELIGHTNING_HOLD" ), now, 0 );
 			spawnArgs.Delete( "lightningStartEnd" );
 		}
-		idVec3				wrist = GetEyePosition( );
-		idMat3				axis;
-		const jointHandle_t hand = animator.GetJointHandle( "lhand" );
-		if ( hand != INVALID_JOINT ) {
-			GetJointWorldTransform( hand, now, wrist, axis );
-		}
+		const idVec3 wrist	 = jkx::LightningHand( *this );
+		const idVec3 forward = idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( );
+		const float	 range	 = spawnArgs.GetInt( "force_lightning_level" ) >= 3 ? 512.0f : 2048.0f;
 		trace_t arc;
-		gameLocal.TracePoint( this, arc, wrist, target->GetPhysics( )->GetAbsBounds( ).GetCenter( ),
-							  MASK_SHOT_BOUNDINGBOX, this );
-		jkx::PresentForceArc( forceArcHandle, entityNumber, wrist, arc.endpos );
+		gameLocal.TracePoint( this, arc, wrist, wrist + range * forward, MASK_SHOT_BOUNDINGBOX, this );
+		jkx::PresentForceArc( forceArcHandle, *this, wrist, arc.endpos );
 	}
 	const int due = spawnArgs.GetInt( "npc_force_tick" );
 	if ( grip ? now > due : now >= due ) {

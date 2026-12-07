@@ -83,6 +83,7 @@ runtime_data = [
   ['def', 'player_pit2.def'],
   ['def', 'forcegem.def'],
   ['def', 'mouse.def'],
+  ['effects', 'force_arc.fx'],
   ['effects', 'probe_explosion.fx'],
   ['effects', 'turret_pain.fx'],
   ['effects', 'turret_explosion.fx'],

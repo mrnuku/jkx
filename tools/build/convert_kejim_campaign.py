@@ -195,7 +195,8 @@ def archive_inputs(directory: Path, suffix: str, *, verify_members: bool = False
     return result
 
 
-JEDI_BLADE_CUES = {
+JEDI_SOUND_CUES = {
+    "lightning_loop": "sound/weapons/force/lightning2.wav",
     **{f"player_pain{level}": f"sound/chars/kyle/misc/pain{level}.mp3" for level in (25, 50, 75, 100)},
     "player_pushed1": "sound/chars/kyle/misc/pushed1.mp3",
     "player_pushed2": "sound/chars/kyle/misc/pushed2.mp3",
@@ -228,7 +229,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),
         "additionalOutputs": ADDITIONAL_OUTPUTS,
         "portableSentryClips": PAS_CLIPS,
-        "jediBladeCues": JEDI_BLADE_CUES,
+        "jediBladeCues": JEDI_SOUND_CUES,
     }
 
 
@@ -516,14 +517,14 @@ def export_portable_sentry(run, game: Path, retail: Path) -> None:
     require_file(game / "sound/jk2/use_sentry.wav")
 
 
-def export_jedi_blade_sounds(run, game: Path, retail: Path | None) -> list[Path]:
-    samples = [Path("sound/jk2") / f"{cue}.wav" for cue in JEDI_BLADE_CUES]
+def export_jedi_sounds(run, game: Path, retail: Path | None) -> list[Path]:
+    samples = [Path("sound/jk2") / f"{cue}.wav" for cue in JEDI_SOUND_CUES]
     commands = []
     for sample in samples:
         if not (game / sample).is_file():
             if retail is None:
-                raise ValueError("The Outcast retail base is required to convert missing Jedi saber sounds")
-            commands.extend(("+jkxQ3Convert", "sound", str(retail), JEDI_BLADE_CUES[sample.stem], sample.stem))
+                raise ValueError("The Outcast retail base is required to convert missing Jedi sounds")
+            commands.extend(("+jkxQ3Convert", "sound", str(retail), JEDI_SOUND_CUES[sample.stem], sample.stem))
     if commands:
         run("jedi-blade-sounds", commands)
     for sample in samples:
@@ -536,7 +537,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
     require_file(game / "sound/jk2/baton_idle.wav")
     run("droid-crackle", ["+jkxQ3Convert", "sound", str(retail), "sound/effects/energy_crackle.wav", "energy_crackle"])
     require_file(game / "sound/jk2/energy_crackle.wav")
-    export_jedi_blade_sounds(run, game, retail)
+    export_jedi_sounds(run, game, retail)
     export_jan_movement(run, game, retail)
     export_portable_sentry(run, game, retail)
     for phase, commands in PHASES.items():
