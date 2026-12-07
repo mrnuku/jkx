@@ -3,6 +3,7 @@
 
 
 #include "../Game_local.h"
+#include "../jkx/weapon/SaberMoveController.h"
 
 #define	MAX_SECTOR_DEPTH				12
 #define MAX_SECTORS						((1<<(MAX_SECTOR_DEPTH+1))-1)
@@ -1428,6 +1429,11 @@ int idClip::GetTraceClipModels( const idBounds &bounds, int contentMask, const i
 		// check if we should ignore this entity
 		if ( cm->entity == passEntity ) {
 			clipModelList[i] = NULL;			// don't clip against the pass entity
+		}
+		// G_RunMissile skips only the held saber on rear shots. Its owner's body remains a candidate.
+		else if ( cm->contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
+				  jkxSaberMoveController::IgnoreRearBolt( cm->entity, *passEntity ) ) {
+			clipModelList[ i ] = NULL;
 		}
 // RAVEN BEGIN
 // nmckenzie: we have cases where both a guy and his target need to be ignored by a translation

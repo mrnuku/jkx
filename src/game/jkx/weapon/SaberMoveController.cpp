@@ -3,6 +3,7 @@
 #include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
 #include "SaberBlade.h"
+#include "BoltProjectile.h"
 #include "../entity/SeveredLimb.h"
 #include "SaberOffense.h"
 #include "ForceSpeed.h"
@@ -117,6 +118,8 @@ bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) con
 		return true;
 	}
 	switch ( event ) {
+		case INCOMING_MISSILE:
+			return move >= LS_REFLECT_UP && move <= LS_REFLECT_LL;
 		case BLADE_CONTACT:
 			return Phase( move ) == PHASE_RECOIL || Phase( move ) == PHASE_GUARD;
 		case JUMP_ATTACK:
@@ -158,8 +161,8 @@ void jkxSaberMoveController::PlaySwingSound( idActor &actor, saberMoveName_t mov
 
 void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int style, bool civilian, bool both,
 									   event_t event ) {
-	static const char *const reasons[] = { "advance",	  "blade_contact",	 "bolt_contact",
-										   "jump_attack", "predicted_guard", "parry_counter" };
+	static const char *const reasons[] = { "advance",		  "blade_contact", "bolt_contact",	  "jump_attack",
+										   "predicted_guard", "parry_counter", "incoming_missile" };
 	if ( Committed( ) && d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_REPLACE actor=%s old=%s new=%s end=%d time=%d event=%s\n", actor.GetName( ),
 						  saberMoveData[ current ].name, saberMoveData[ move ].name, endTime, gameLocal.time,
@@ -1503,6 +1506,19 @@ idVec3 jkxSaberMoveController::ReflectedBoltDirection( idActor &wielder, idEntit
 }
 
 // Outcast WP_SaberUpdate uses world-aligned boxes for both guard shapes.
+bool jkxSaberMoveController::IgnoreRearBolt( const idEntity *wielder, const idEntity &moving ) {
+	if ( !wielder || !wielder->IsType( idActor::Type ) || !moving.IsType( jkxBoltProjectile::Type ) ) {
+		return false;
+	}
+	const idActor &actor   = *static_cast<const idActor *>( wielder );
+	const idVec3   forward = actor.IsType( idPlayer::Type )
+								 ? static_cast<const idPlayer &>( actor ).viewAngles.ToForward( )
+								 : actor.viewAxis[ 0 ];
+	idVec3		   source  = moving.GetPhysics( )->GetOrigin( ) - OutcastActorOrigin( actor );
+	source.Normalize( );
+	return forward * source <= 0.2f;
+}
+
 void jkxSaberMoveController::UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending ) {
 	if ( Blocking( ) == BLK_NO ||
 		 jk2::InKnockdown( *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {

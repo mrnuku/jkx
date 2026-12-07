@@ -1083,6 +1083,7 @@ int main( ) {
 							  jk2::JediSwingApproaches( 0.2f ) && jk2::JediSwingApproaches( 3.0f ) &&
 							  jk2::JediGuardSide( 6, 0, 1 ) == guardSide_t::TOP &&
 							  jk2::JediGuardSide( 6, 0, 0 ) == guardSide_t::UPPER_RIGHT &&
+							  jk2::JediGuardSide( 6, 0, 0, true ) == guardSide_t::TOP &&
 							  jk2::JediGuardSide( -5, -4, 1 ) == guardSide_t::UPPER_LEFT &&
 							  jk2::JediGuardSide( -12, 4, 1 ) == guardSide_t::UPPER_RIGHT &&
 							  jk2::JediGuardSide( -22, 0, 1 ) == guardSide_t::LOWER_RIGHT &&

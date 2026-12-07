@@ -788,10 +788,10 @@ inline int JediDuckDuration( Random &random, float height, guardSide_t guard, bo
 	return 500 + random( 1001 );
 }
 
-inline guardSide_t JediGuardSide( float height, float side, float verticalMotion ) {
+inline guardSide_t JediGuardSide( float height, float side, float verticalMotion, bool missile = false ) {
 	if ( height >= -5.0f ) {
 		if ( side > 12.0f || ( side > 3.0f && height < 5.0f ) ||
-			 ( verticalMotion > -0.25f && verticalMotion < 0.25f ) ) {
+			 ( !missile && verticalMotion > -0.25f && verticalMotion < 0.25f ) ) {
 			return guardSide_t::UPPER_RIGHT;
 		}
 		if ( side < -12.0f || ( side < -3.0f && height < 5.0f ) ) {
