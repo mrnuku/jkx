@@ -25,6 +25,7 @@ CAMPAIGN_GRID_SUFFIXES = ("lightgrid", "lightgridpack")
 LEGACY_MAPS = {"bespin": "jkx/jk2/ffa_bespin", "lighting-lab": "jkx/labs/imperial_prefab_lab"}
 STANDALONE_JKX_MAPS = {"pit": "jk2/pit"}
 WRAPPERS = {
+    "Start_Editor.cmd": "editor --windowed --skip-roqs",
     "Start-Pit.cmd": "pit",
     "Start-Pit-4K.cmd": "pit --4k",
     "Start-Kejim.cmd": "kejim",
@@ -233,7 +234,7 @@ def generate_wrappers(destination: Path, overwrite: bool) -> list[str]:
 
 def launch_plan(args: argparse.Namespace) -> dict:
     campaign_map = args.mode in ("kejim", "base")
-    game = "jkx" if campaign_map or args.mode == "menu" or args.mode in STANDALONE_JKX_MAPS else "baseoq4"
+    game = "jkx" if campaign_map or args.mode in ("menu", "editor") or args.mode in STANDALONE_JKX_MAPS else "baseoq4"
     runtime = require_directory(args.runtime or ROOT / ".install")
     client_name, module_name = platform_filenames()
     client = require_file(runtime / client_name, runtime)
@@ -336,7 +337,10 @@ def launch_plan(args: argparse.Namespace) -> dict:
     command = [str(client)]
     for key, value in settings.items():
         command.extend(("+set", key, str(value)))
-    command.extend(("+exec", INTERACTIVE_CFG))
+    if args.mode == "editor":
+        command.append("+editorExperimental")
+    else:
+        command.extend(("+exec", INTERACTIVE_CFG))
     if save is not None:
         command.extend(("+loadGame", save))
     elif map_name:
@@ -430,7 +434,7 @@ def main() -> None:
         epilog="Use --validate-only to inspect paths and arguments before starting the game. "
         "To refresh existing Windows shortcuts explicitly, pass --generate-wrappers .install --overwrite-wrappers.",
     )
-    parser.add_argument("mode", nargs="?", default="kejim", choices=("kejim", "base", "menu", *LEGACY_MAPS, *STANDALONE_JKX_MAPS))
+    parser.add_argument("mode", nargs="?", default="kejim", choices=("kejim", "base", "menu", "editor", *LEGACY_MAPS, *STANDALONE_JKX_MAPS))
     parser.add_argument("--q4", type=Path, default=DEFAULT_Q4, help="retail Quake 4 installation")
     parser.add_argument("--runtime", type=Path, help="existing staged runtime (default: .install)")
     parser.add_argument("--campaign-profile", type=Path, help="explicit alternate campaign conversion under .tmp/jkx/test-profiles")
@@ -455,7 +459,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.overwrite_wrappers and args.generate_wrappers is None:
         parser.error("--overwrite-wrappers requires --generate-wrappers")
-    if args.quicksave and args.mode in ("menu", "lighting-lab"):
+    if args.quicksave and args.mode in ("menu", "editor", "lighting-lab"):
         parser.error(f"{args.mode} mode does not load a quicksave")
     if (args.content_overlay or args.create_content_overlay) and not args.campaign_profile:
         parser.error("An alternate overlay requires --campaign-profile")
@@ -472,8 +476,11 @@ def main() -> None:
         if args.validate_only or args.create_content_overlay:
             print(json.dumps(plan, indent=2))
             return
-        write_config(plan)
-        prepare_screenshots(plan)
+        if args.mode != "editor":
+            write_config(plan)
+            prepare_screenshots(plan)
+        else:
+            Path(plan["profile"], plan["game"], "logs").mkdir(parents=True, exist_ok=True)
         Path(plan["cache"]).mkdir(parents=True, exist_ok=True)
         subprocess.Popen(plan["command"], cwd=plan["runtime"])
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:

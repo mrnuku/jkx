@@ -49,6 +49,7 @@
 !/subprojects/packagefiles/
 !/subprojects/stb_vorbis/
 /.install/
+/references/netradiant-custom/
 __pycache__/
 *.pyc
 _tmp_*
