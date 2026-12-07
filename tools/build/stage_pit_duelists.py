@@ -117,6 +117,37 @@ def publish(root, actor):
     print(f"{actor}: {len(changed)} changed runtime files")
 
 
+def stage_force_crystal(root, retail, q4):
+    from convert_kejim_campaign import native_run
+
+    scratch = root / ".tmp/jkx/converter-scratch"
+    runtime = root / ".install"
+    manifest = Path("models/jk2/forcegem.files")
+    source = scratch / "jkx"
+    if not (source / manifest).is_file():
+        if (runtime / "jkx" / manifest).is_file():
+            source = runtime / "jkx"
+        else:
+            if not retail or not q4:
+                raise ValueError("Force crystal conversion requires --retail and --q4")
+            label = "force-crystal"
+            (scratch / f"{label}-process.log").unlink(missing_ok=True)
+            native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(strict=True), scratch,
+                       root / ".tmp/jkx/runtime-cache", label,
+                       ["+jkxQ3Convert", "jk2-force-crystal", str(retail.resolve(strict=True))], 120)
+    files = set((source / manifest).read_text().splitlines())
+    if not {"models/jk2/forcegem.lwo", "textures/jk2/forcegem_icon2.tga", "sound/jk2/enlightenment.wav"} <= files:
+        raise ValueError("Incomplete Force crystal asset manifest")
+    entries = []
+    for path in sorted(files | {manifest.as_posix()}):
+        asset = (source / path).resolve(strict=True)
+        if not asset.is_relative_to(source) or not asset.is_file():
+            raise ValueError(f"Invalid Force crystal asset: {path}")
+        entries.append((str(asset), path))
+    if source != runtime / "jkx":
+        stage(runtime / "jkx", scratch / "force-crystal-stage.json", entries)
+
+
 def stage_jedi_voices(root, retail, q4, refresh=False):
     from stage_direct_run_game_module import atomic_copy_if_changed
     from convert_kejim_campaign import native_run
@@ -197,6 +228,7 @@ if __name__ == "__main__":
     mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
     mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann and Reborn voice bundle in place")
     mode.add_argument("--blade-audio-only", action="store_true", help="stage the retail Jedi blade and loose-hilt sounds")
+    mode.add_argument("--crystal-only", action="store_true", help="stage the Shadowtrooper death pickup")
     mode.add_argument("--hilts-only", action="store_true", help="export and stage the three retail NPC saber hilts")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
     parser.add_argument("--retail", type=Path, help="Outcast GameData/base")
@@ -206,13 +238,17 @@ if __name__ == "__main__":
     for actor in args.actors:
         if actor not in actors:
             parser.error(f"unknown Pit duelist {actor}")
-    if not args.actors and not args.build_navigation and not args.hilts_only:
-        parser.error("select an actor, --hilts-only, or --build-navigation")
+    if not args.actors and not args.build_navigation and not args.hilts_only and not args.crystal_only:
+        parser.error("select an actor, --crystal-only, --hilts-only, or --build-navigation")
     if args.build_navigation and not args.q4:
         parser.error("navigation compilation requires --q4")
     if "kyle_gameplay" in args.actors and not args.refresh_meshes:
         parser.error("Use --refresh-meshes for the player rig")
     root = Path(__file__).resolve().parents[2]
+    if args.crystal_only or any(actor in ("shadowtrooper", "shadowtrooper2") for actor in args.actors):
+        stage_force_crystal(root, args.retail, args.q4)
+        if args.crystal_only:
+            raise SystemExit(0)
     if args.export or args.blade_audio_only or args.hilts_only:
         from convert_kejim_campaign import export_jedi_blade_sounds, native_run
         scratch = root / ".tmp/jkx/converter-scratch"

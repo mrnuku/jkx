@@ -10,6 +10,8 @@ does not restore the withdrawn release. See
 
 ## JKX saber combat
 
+- Defeated Shadowtroopers drop Force crystals. Collecting them can charge the player up to twice the normal Force reserve.
+
 - Loading a JKX save preserves each actor’s identity and boss protections when content loads in a different order. Start a new mission for this JKX build. Earlier JKX saves use the previous layout.
 
 - Turning off visible dismemberment preserves the saber's hit-location selection.

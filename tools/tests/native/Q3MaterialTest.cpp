@@ -1195,6 +1195,20 @@ int MaterialFixtures( ) {
 	Check( strstr( armorText, "blend specularmap" ) && strstr( armorText, "textures/test/highlight" ) &&
 			   !strstr( armorText, "map _white" ),
 		   "model highlight texture replaced by constant specular" );
+	const unsigned char forceGem[]	= "models/gem {\nq3map_nolightmap\n{ map gem blendFunc GL_ONE GL_ZERO }\n"
+									  "{ map gem blendFunc GL_SRC_ALPHA GL_ONE alphaGen lightingSpecular }\n"
+									  "{ map gem blendFunc add rgbGen wave sin 0.4 0.28 0.5 0.45 tcMod rotate 16 }\n}";
+	const char		   *gemImages[] = { "textures/test/gem", "textures/test/gem", "textures/test/gem" };
+	materialFile_t		gem;
+	Check( source.Open( forceGem, sizeof( forceGem ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/gem", gemImages, 3, gem, settings, diagnostic ),
+		   "Force crystal material conversion failed" );
+	gem.bytes.Append( 0 );
+	const char *gemText	  = reinterpret_cast<const char *>( gem.bytes.Ptr( ) );
+	const char *highlight = strstr( gemText, "blend specularmap" );
+	const char *glow	  = highlight != NULL ? strstr( highlight, "blend add" ) : NULL;
+	Check( glow != NULL && strstr( glow, "sinTable" ) && strstr( glow, "rotate time" ),
+		   "Force crystal lost its highlight or its animated glow" );
 	const unsigned char skies[] =
 		"textures/sky {\nsurfaceparm sky\nnotc\nq3map_sun 1 .5 .25 100 0 90\nskyParms textures/sky/day 512 -\n}\n"
 		"textures/clouds {\nsurfaceparm sky\nskyParms textures/sky/day 512 -\n{map clouds.tga}\n}\n"

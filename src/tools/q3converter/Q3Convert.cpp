@@ -20970,6 +20970,46 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 }
 
 // WP_SetSaberModel selects three NPC models in addition to the player's hilt.
+static void ExportJK2ForceCrystal( const char *base ) {
+	const char *manifest = "models/jk2/forcegem.files";
+	const char *icon	 = "textures/jk2/forcegem_icon2.tga";
+	const char *sound	 = "sound/jk2/enlightenment.wav";
+	if ( !RefreshFileSlotAvailable( manifest ) || !RefreshFileSlotAvailable( icon ) ||
+		 !RefreshFileSlotAvailable( sound ) ) {
+		common->Warning( "jkxQ3Convert: Force crystal bundle already exists" );
+		return;
+	}
+	assetSet_t			  assets;
+	assetReference_t	  image;
+	assetReference_t	  sample;
+	idList<unsigned char> bytes;
+	idList<idStr>		  owned;
+	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/hud/forcegem_icon2.tga", image ) ||
+		 !assets.Read( image, bytes, 1024u * 1024u ) ||
+		 !ResolveIcarusSound( assets, "sound/player/enlightenment.wav", sample ) ||
+		 !ExportStaticMd3( base, "models/items/forcegem.md3", "forcegem", &owned ) ) {
+		common->Warning( "jkxQ3Convert: missing Force crystal resources" );
+		return;
+	}
+	if ( PublishGeneratedFile( icon, bytes.Ptr( ), bytes.Num( ) ) ) {
+		owned.Append( icon );
+		if ( ExportResolvedSound( assets, sample, sound ) ) {
+			owned.Append( sound );
+			idStr files;
+			for ( int i = 0; i < owned.Num( ); ++i ) {
+				files += owned[ i ] + "\n";
+			}
+			if ( PublishGeneratedFile( manifest, files.c_str( ), files.Length( ) ) ) {
+				return;
+			}
+		}
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "jkxQ3Convert: Force crystal export failed" );
+}
+
 static void ExportJK2JediHilts( const char *base ) {
 	const char *descriptor = "def/jedi_hilts.def";
 	const char *manifest   = "models/jk2/jedi_hilts.files";
@@ -23219,6 +23259,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2JediHilts( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-force-crystal" ) == 0 ) {
+		ExportJK2ForceCrystal( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-saber" ) == 0 ) {
 		ExportJK2PlayerSaber( args.Argv( 2 ) );
 		return;
@@ -23860,6 +23904,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-reticles <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-shield-pickups <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-cargo-assets <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-force-crystal <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-rack-items <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-floor-stations <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-tripmine <retail base directory>\n" );
