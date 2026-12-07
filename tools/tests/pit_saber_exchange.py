@@ -1699,6 +1699,15 @@ def compare_combat_decisions(baseline, trace):
 
 
 def check_combat_early_returns(trace):
+    air_hunts = set(re.findall(r"^DUEL_AIR_HUNT t=(\d+) actor=(\w+) wall=0$", trace, re.M))
+    launches = set(re.findall(r"^DUEL_CHASE_LAUNCH t=(\d+) actor=(\w+) ", trace, re.M))
+    if air_hunts & launches:
+        raise RuntimeError(f"Second chase launch during an unsupported hunt: {sorted(air_hunts & launches)[0]}")
+    rejected = re.findall(r"^DUEL_STRAFE_REJECT t=(\d+) actor=(\w+) owned=\d left=(-?\d+) right=(-?\d+)", trace, re.M)
+    for tick, actor, left, right in rejected:
+        if (left, right) != ("0", "0"):
+            raise RuntimeError(f"{actor} retained a rejected strafe at {tick}: {left}, {right}")
+    print(f"Unsupported hunts: {len(air_hunts)}. Rejected strafe orders: {len(rejected)}.")
     # A chase in flight can attack. Following a hunt route consumes the tick.
     events = re.compile(r"^(DUEL_CHASE_FACING|DUEL_HUNT|JEDI_ROAM|DUEL_FOOTWORK|DUEL_DECIDE) "
                         r"t=(\d+) actor=(\w+) (.*)$", re.M)

@@ -1582,12 +1582,28 @@ void jkxJedi::ApplyStrafe( idEntity &target, int forward, int right ) {
 	const int until = right < 0 ? Max( leftUntil, spawnArgs.GetInt( "strafeLeft" ) )
 								: Max( rightUntil, spawnArgs.GetInt( "strafeRight" ) );
 	idVec3	  destination;
-	if ( !right || !StrafeDestination( forward, right, destination ) || !MoveTo( destination, 8.0f ) ) {
-		if ( move.moveCommand == MOVE_TO_POSITION &&
-			 spawnArgs.GetInt( "strafeGoalUntil", "-1" ) == spawnArgs.GetInt( "duel_step_until" ) &&
-			 spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &target ) ) {
+	const bool blocked = right && !StrafeDestination( forward, right, destination );
+	if ( !right || blocked || !MoveTo( destination, 8.0f ) ) {
+		const bool owned = move.moveCommand == MOVE_TO_POSITION && spawnArgs.FindKey( "strafeGoalUntil" ) &&
+						   spawnArgs.GetInt( "strafeGoalUntil" ) == spawnArgs.GetInt( "duel_step_until" ) &&
+						   spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &target );
+		if ( owned ) {
 			StopMove( MOVE_STATUS_DONE );
 			spawnArgs.Delete( "strafeGoalUntil" );
+		}
+		if ( blocked ) {
+			// Jedi_Combat discards both strafe orders when the final movement probe fails.
+			spawnArgs.SetInt( "strafeLeft", 0 );
+			spawnArgs.SetInt( "strafeRight", 0 );
+			spawnArgs.SetInt( "duel_rightmove", 0 );
+			if ( owned ) {
+				MoveToEnemy( );
+			}
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_STRAFE_REJECT t=%d actor=%s owned=%d left=%d right=%d command=%d\n", now,
+								  GetName( ), int( owned ), spawnArgs.GetInt( "strafeLeft" ),
+								  spawnArgs.GetInt( "strafeRight" ), int( move.moveCommand ) );
+			}
 		}
 		return;
 	}
@@ -5498,10 +5514,11 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 	const idVec3	 predicted	  = PredictedEnemyPosition( *this, opponent );
 	const bool		 holdingGrip  = HoldingStrongGrip( );
 	const bool		 chaseAllowed = !spawnArgs.GetBool( "no_enemy_chase" );
-	if ( !holdingGrip &&
-		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ||
-		   GetPhysics( )->GetGravity( ).z >= 0.0f ) &&
-		 !ClearPathToSpot( opponent, predicted ) ) {
+	if ( !holdingGrip && !ClearPathToSpot( opponent, predicted ) ) {
+		if ( DebugActions( ) && !GetPhysics( )->HasGroundContacts( ) ) {
+			gameLocal.Printf( "DUEL_AIR_HUNT t=%d actor=%s wall=%d\n", gameLocal.time, GetName( ),
+							  spawnArgs.GetInt( "wallRunSide" ) );
+		}
 		if ( Hunt( opponent, chaseAllowed ) ) {
 			return jk2::jediAttack_t::HOLD;
 		}
@@ -5510,6 +5527,10 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 	const int  now			  = gameLocal.time;
 	const bool distanceAttack = CombatDistance( opponent, holdingGrip );
 	// Jedi_Combat refreshes the opponent timestamp after CombatDistance, including a failed hunt.
+	if ( jk2::JediUpdateLastSeenLocation( enemy.fl.lockOrigin, opponent.IsType( idActor::Type ),
+										  GetPhysics( )->HasGroundContacts( ), other->HasGroundContacts( ) ) ) {
+		enemy.lastKnownPosition = other->GetOrigin( );
+	}
 	spawnArgs.SetInt( "seenDuelEnemy", gameLocal.GetSpawnId( &opponent ) );
 	spawnArgs.SetInt( "enemyLastSeenTime", gameLocal.time );
 	// CombatDistance may have started Grip this tick. Its facing and attack

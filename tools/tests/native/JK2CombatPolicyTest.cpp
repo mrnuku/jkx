@@ -560,6 +560,13 @@ static bool CheckChaseLanding( ) {
 		}
 	}
 
+	if ( !jk2::JediUpdateLastSeenLocation( false, true, true, true ) ||
+		 jk2::JediUpdateLastSeenLocation( false, true, false, true ) ||
+		 jk2::JediUpdateLastSeenLocation( false, true, true, false ) ||
+		 !jk2::JediUpdateLastSeenLocation( false, false, false, false ) ||
+		 jk2::JediUpdateLastSeenLocation( true, true, true, true ) ) {
+		return false;
+	}
 	if ( !jk2::JediRecentOpponent( 900, 401, true ) || jk2::JediRecentOpponent( 900, 400, true ) ||
 		 jk2::JediRecentOpponent( 900, 899, false ) ) {
 		return false;
