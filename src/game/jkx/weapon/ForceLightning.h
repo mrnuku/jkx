@@ -74,7 +74,7 @@ inline void ShootNarrowLightning( idActor &caster, const idVec3 &forward ) {
 		}
 		// The retail trace continues past a saber NPC when its dodge is declined.
 		if ( target->IsType( jkxJedi::Type ) && HasEquippedSaber( *target ) &&
-			 !static_cast<jkxJedi *>( target )->DodgeInstantShot( caster, start, end ) ) {
+			 !static_cast<jkxJedi *>( target )->DodgeEvasion( caster, start, end ) ) {
 			if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 				gameLocal.Printf( "JEDI_LIGHTNING_PASS t=%d caster=%s target=%s\n", gameLocal.time, caster.GetName( ),
 								  target->GetName( ) );
