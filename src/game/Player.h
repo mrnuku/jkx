@@ -356,7 +356,13 @@ public:
 	const idDeclEntityDef*			weaponDef;
 
 
- 	idUserInterface *		hud;				// Common hud
+	idUserInterface *hud; // Common hud
+
+	struct {
+		int forceEndTime = 0;
+		int endTime		 = 0;
+		int openTime	 = 0;
+	} classicSelector;
 	idUserInterface *		powerupHudCleared;	// openQ4: hud whose powerup slots are hidden with nothing owned since
 	idUserInterface *		mphud;				// hud overlay containing MP elements
 	

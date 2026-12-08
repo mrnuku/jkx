@@ -2062,6 +2062,7 @@ void idPlayer::Init( void ) {
 	idealWeapon				= -1;
 	previousWeapon			= -1;
 	weaponSwitchTime		= 0;
+	classicSelector			= { };
 	weaponEnabled			= true;
 	startupLoadoutDepth		= 0;
  	showWeaponViewModel		= GetUserInfo()->GetBool( "ui_showGun" );
@@ -16246,7 +16247,7 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 		if ( spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
 			selectedForcePower.SetString( binding.name );
 			if ( GetHud( ) != NULL ) {
-				GetHud( )->SetStateInt( "force_select_until", gameLocal.time + 1400 );
+				classicSelector.forceEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
 			}
 			return;
 		}
