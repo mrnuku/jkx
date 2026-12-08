@@ -153,7 +153,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_Random,				idThread::Event_Random )
 	EVENT( EV_Thread_GetTime,				idThread::Event_GetTime )
 	EVENT( EV_Thread_KillThread,			idThread::Event_KillThread )
-	EVENT( EV_Thread_RegisterCinematicSkip, idThread::Event_RegisterCinematicSkip )
+	EVENT( EV_Thread_RegisterCinematicSkip, idThread::Event_SetCinematicSkipScript )
 	EVENT( EV_Thread_VideoPlay, idThread::Event_VideoPlay )
 	EVENT( EV_Thread_VideoFade, idThread::Event_VideoFade )
 	EVENT( EV_Thread_SetThreadName,			idThread::Event_SetThreadName )
@@ -1413,8 +1413,8 @@ void idThread::Event_GetTime( void ) {
 idThread::Event_KillThread
 ================
 */
-void idThread::Event_RegisterCinematicSkip( const char *sourceScript ) {
-	ReturnInt( gameLocal.RegisterCinematicSkip( sourceScript, *this ) );
+void idThread::Event_SetCinematicSkipScript( const char *sourceScript ) {
+	ReturnInt( gameLocal.SetCinematicSkipScript( sourceScript, *this ) );
 }
 
 static bool MovieWorld( ) {

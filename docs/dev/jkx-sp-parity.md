@@ -4212,3 +4212,5 @@ Pit primary throws started the warning 4,320 ms after launch and exploded 800 ms
 ### Mission scripting and cinematic source ownership
 
 Runner use and delayed execution retain separate entry points, as in Outcast. The saved count and millisecond use deadline have distinct names. RunTargetScript starts a validated native function; Affect selects its receiver and interruption policy. [Function and variable crosswalk](jkx-mission-source-inventory.md).
+
+DynamicMusicUpdate evaluates score state. Its dmBeatTime schedules the one-second threat check independently of the shorter audio polling interval. Cinematic cue playback and scripted music-state requests remain separate operations. [Function and variable crosswalk](jkx-mission-source-inventory.md).
