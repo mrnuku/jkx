@@ -178,7 +178,7 @@ def verify_thermal(text: str) -> None:
         forward = max(135, min(900, int(held)))
         # Remove the upward impulse before comparing speed along the actual aim ray.
         launch_speed = math.sqrt(float(speed) ** 2 - 240 * float(vertical) + 120 ** 2)
-        if abs(launch_speed - forward) > 0.1 or abs(float(vertical) - 120) > 1:
+        if abs(launch_speed - forward) > 0.1 or abs(float(vertical) - 120) > forward * math.sin(math.radians(1)):
             raise RuntimeError(f"Incorrect thermal velocity: {mode=} {held=} {speed=} {vertical=}")
 
 

@@ -750,7 +750,7 @@ def main():
         if args.disruptor_dodge == "pass-through":
             setup = ["testMission call spawnDisruptorBackstop"]
         before_shot = ["testMission call launchDisruptorTarget", "waitMsec 100"] if args.disruptor_dodge == "airborne" else []
-        held = 1450 if args.disruptor_dodge == "scoped" else 100
+        held = 1650 if args.disruptor_dodge == "scoped" else 100
         if args.disruptor_dodge == "scoped":
             setup = ["openq4_testInput 80 zoom", "waitMsec 200"]
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget", "give all",

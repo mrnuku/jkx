@@ -3989,7 +3989,7 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 		const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
 		if ( firedWeapon == jk2::weapon_t::WP_BOWCASTER ) {
 			dir = jkxWeaponFire::BowcasterDirection( aim, dict.GetBool( "bowcaster_alt" ), i, num_projectiles, 0.0f );
-		} else if ( firedWeapon == jk2::weapon_t::WP_BLASTER ) {
+		} else if ( firedWeapon == jk2::weapon_t::WP_BLASTER || firedWeapon == jk2::weapon_t::WP_REPEATER ) {
 			dir = jk2::BlasterDirection( aim, spread );
 		} else {
 			ang	 = idMath::Sin( spreadRad * gameLocal.random.RandomFloat( ) );

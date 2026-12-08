@@ -150,12 +150,21 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altF
 			result.energyPerShot *= result.charge;
 			result.power = float( 1 + result.charge * ( result.charge - 1 ) );
 			break;
-		case jk2::weapon_t::WP_DISRUPTOR:
-			result		  = { 0.0f, altFire ? 1300 : 600, 3 };
-			result.charge = altFire ? idMath::ClampInt( 1, 10, 1 + held / 150 ) : 1;
-			result.energyPerShot *= result.charge;
-			result.power = float( result.charge );
+		case jk2::weapon_t::WP_DISRUPTOR: {
+			result = { 0.0f, altFire ? 1300 : 600, 3 };
+			if ( altFire ) {
+				int count	   = idMath::ClampInt( 1, 10, held / 150 );
+				int chargeTime = held;
+				if ( availableAmmo >= 0 && availableAmmo < count * 3 ) {
+					count	   = Max( 1, availableAmmo / 3 );
+					chargeTime = count * 150;
+				}
+				result.energyPerShot = availableAmmo < 0 ? count * 3 : Min( availableAmmo, count * 3 );
+				result.charge		 = idMath::ClampInt( 1, 10, ( chargeTime - 50 ) / 150 );
+				result.power		 = ( 12 * result.charge + 7 ) / 12.0f;
+			}
 			break;
+		}
 		case jk2::weapon_t::WP_STUN_BATON:
 			result.energyPerShot = 0;
 			break;
@@ -201,6 +210,35 @@ idVec3 jkxWeaponFire::Direction( const idMat3 &aim, float spread, bool flechette
 
 void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jk2::weapon_t weapon, float impactCharge ) {
 	const bool flechette = weapon == jk2::weapon_t::WP_FLECHETTE;
+	const idEntity *shooter	  = projectile.GetOwner( );
+	if ( shooter != NULL && !shooter->IsType( idPlayer::Type ) ) {
+		const char *base = NULL;
+		switch ( weapon ) {
+			case jk2::weapon_t::WP_BOWCASTER:
+				base = "bowcaster_damage";
+				break;
+			case jk2::weapon_t::WP_ROCKET_LAUNCHER:
+				base = "rocket_damage";
+				break;
+			case jk2::weapon_t::WP_REPEATER:
+				base =
+					projectile.spawnArgs.GetBool( "repeater_alt" ) ? "repeater_alt_damage" : "repeater_primary_damage";
+				break;
+			case jk2::weapon_t::WP_FLECHETTE:
+				if ( !projectile.spawnArgs.GetBool( "flechette_grenade" ) ) {
+					projectile.spawnArgs.SetInt( "speed", 1750 );
+					projectile.spawnArgs.Set( "def_damage", "flechette_npc_pellet_damage" );
+				}
+				break;
+			default:
+				break;
+		}
+		if ( base != NULL ) {
+			const char *skills[ 3 ] = { "easy", "normal", "hard" };
+			projectile.spawnArgs.Set(
+				"def_damage", va( "%s_npc_%s", base, skills[ idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ] ) );
+		}
+	}
 	if ( weapon == jk2::weapon_t::WP_BOWCASTER && !projectile.spawnArgs.GetBool( "bowcaster_alt" ) ) {
 		projectile.spawnArgs.SetFloat( "speed", 1300.0f * ( 1.0f + 0.3f * gameLocal.random.CRandomFloat( ) ) );
 	}
@@ -235,9 +273,10 @@ void jkxWeaponFire::PrepareHitscan( idDict &attack, jk2::weapon_t weapon, bool a
 		return;
 	}
 	const bool full = charge == 10;
-	attack.SetFloat( "penetrate", full ? 1.0f : 0.0f );
-	attack.SetBool( "penetrate_damageable", full );
-	attack.SetInt( "penetrate_max_hits", full ? 3 : 0 );
+	const int  traces = charge < 3 ? 1 : ( charge < 6 ? 2 : 3 );
+	attack.SetFloat( "penetrate", traces > 1 ? 1.0f : 0.0f );
+	attack.SetBool( "penetrate_damageable", traces > 1 );
+	attack.SetInt( "penetrate_max_hits", traces );
 	attack.SetBool( "hide_killed", full );
 }
 

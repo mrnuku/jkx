@@ -1,0 +1,64 @@
+entityDef rocket_damage_npc_easy {
+    "inherit" "rocket_damage"
+    "damage" "20"
+}
+
+entityDef rocket_damage_npc_normal {
+    "inherit" "rocket_damage"
+    "damage" "40"
+}
+
+entityDef rocket_damage_npc_hard {
+    "inherit" "rocket_damage"
+    "damage" "60"
+}
+
+entityDef repeater_primary_damage_npc_easy {
+    "inherit" "repeater_primary_damage"
+    "damage" "2"
+}
+
+entityDef repeater_primary_damage_npc_normal {
+    "inherit" "repeater_primary_damage"
+    "damage" "4"
+}
+
+entityDef repeater_primary_damage_npc_hard {
+    "inherit" "repeater_primary_damage"
+    "damage" "6"
+}
+
+entityDef repeater_alt_damage_npc_easy {
+    "inherit" "repeater_alt_damage"
+    "damage" "15"
+}
+
+entityDef repeater_alt_damage_npc_normal {
+    "inherit" "repeater_alt_damage"
+    "damage" "30"
+}
+
+entityDef repeater_alt_damage_npc_hard {
+    "inherit" "repeater_alt_damage"
+    "damage" "45"
+}
+
+entityDef bowcaster_damage_npc_easy {
+    "inherit" "bowcaster_damage"
+    "damage" "12"
+}
+
+entityDef bowcaster_damage_npc_normal {
+    "inherit" "bowcaster_damage"
+    "damage" "24"
+}
+
+entityDef bowcaster_damage_npc_hard {
+    "inherit" "bowcaster_damage"
+    "damage" "36"
+}
+
+entityDef flechette_npc_pellet_damage {
+    "inherit" "flechette_pellet_damage"
+    "damage" "11"
+}

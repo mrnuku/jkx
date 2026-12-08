@@ -4192,3 +4192,7 @@ In Pit, five ordinary 100 ms primary presses exhausted the DetPack reserve. The 
 ### DEMP2 alternate shell
 
 In Pit, alternate releases consumed 10, 20 and 30 cells and launched at 4,096 units/s. The floor-directed shell crossed the shooter once per shot and reached Tavion around 115 units out after 1,088 ms. The retail missile stores charge-scaled damage, but G_MissileImpact dispatches alternate hits directly to DEMP2_AltDetonate. DEMP2_AltRadiusDamage uses the base alternate damage independently of charge. The shared JKX projectile now follows that ordering and preserves the pending shell tick through native event serialization. Mid-pulse save/load remains unobserved.
+
+### Scoped and NPC ranged fire
+
+In the staged Pit scoped-shot encounter, a fully charged beam reached the guarding Jedi, who dodged at 3,664 ms and kept 40 health. Chargeable player hitscan now accounts separately for ammo and damage tiers. NPC sniper fire uses the retail difficulty damage. Repeater spread, rocket target selection and NPC direct-hit damage definitions were compared against the respective wp_ sources. The final roster fixture distinguishes projectile trajectories, ammo and shell crossings from the 48 player/NPC firing cues.
