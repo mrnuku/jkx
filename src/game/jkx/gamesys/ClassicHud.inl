@@ -134,25 +134,25 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 }
 
 // The selector spans the gap between the two independently anchored HUD dials.
+static constexpr int CLASSIC_SELECTOR_HOLD_TIME = 1400;
+
 static void DrawClassicSelector( idPlayer &player, int selected, int switchTime ) {
-	const int		 holdTime	 = 1400;
 	const int		 travelTime	 = 130;
-	idUserInterface &hud		 = *player.GetHud( );
-	const int		 forceEnd	 = hud.State( ).GetInt( "force_select_until" );
-	const int		 weaponEnd	 = switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + holdTime : 0;
+	const int		 forceEnd	 = player.classicSelector.forceEndTime;
+	const int		 weaponEnd	 = switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
 	const int		 end		 = Max( forceEnd, weaponEnd );
 	const bool		 force		 = forceEnd > weaponEnd;
 	const int		 now		 = gameLocal.time;
-	const int		 previousEnd = hud.State( ).GetInt( "selector_end" );
+	const int		 previousEnd = player.classicSelector.endTime;
 	if ( end != previousEnd ) {
-		const int start = end - holdTime;
+		const int start = end - CLASSIC_SELECTOR_HOLD_TIME;
 		if ( !previousEnd || start >= previousEnd || end < previousEnd ) {
-			hud.SetStateInt( "selector_opened", start );
+			player.classicSelector.openTime = start;
 		}
-		hud.SetStateInt( "selector_end", end );
+		player.classicSelector.endTime = end;
 	}
 	const bool	open	 = end > 0 && now < end;
-	const float opening	 = float( now - hud.State( ).GetInt( "selector_opened" ) ) / travelTime;
+	const float opening	 = float( now - player.classicSelector.openTime ) / travelTime;
 	const float closing	 = 1.0f - float( now - end ) / travelTime;
 	const float fraction = end > 0 ? idMath::ClampFloat( 0, 1, open ? opening : closing ) : 0.0f;
 	const int	offset	 = int( 8 * fraction );

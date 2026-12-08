@@ -10,6 +10,8 @@ does not restore the withdrawn release. See
 
 ## JKX Force powers
 
+- The Classic HUD now enters each map with the Force selector closed and remembers which power you selected.
+
 - Mind Trick plays its blue glow and sound where it lands. Allies respond using their available Outcast voice lines. With cheats enabled, `setForceMindTrick 4` lets you control an enemy for up to 30 seconds. Jump or cast again to return to Kyle.
 
 - Rank-one Heal now lowers the lightsaber and plays the meditation and recovery poses. Mind Trick can distract enemies at a distant surface and temporarily recruit an armed enemy at rank three.
