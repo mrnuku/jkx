@@ -16926,7 +16926,7 @@ void idPlayer::ClearRemoteMouse( ) {
 void idPlayer::ApplyRemoteMouseInput( ) {
 	if ( privateCameraView != NULL && privateCameraView->IsType( jkxMouseCamera::Type ) ) {
 		jkxMouseCamera	 *camera = static_cast<jkxMouseCamera *>( privateCameraView );
-		idEntity		 *mouse	 = camera->GetMouse( );
+		idEntity		 *mouse	   = camera->GetViewEntity( );
 		const int		  deadline = camera->spawnArgs.GetInt( "controlledTime" );
 		const bool		  recast =
 			deadline &&
@@ -16973,7 +16973,7 @@ void idPlayer::Event_SetViewEntity( const char *target ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	if ( currentCamera != NULL && mouse == currentCamera->GetMouse( ) ) {
+	if ( currentCamera != NULL && mouse == currentCamera->GetViewEntity( ) ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
