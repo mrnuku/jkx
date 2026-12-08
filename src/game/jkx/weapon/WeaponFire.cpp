@@ -143,9 +143,12 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altF
 		}
 		case jk2::weapon_t::WP_DEMP2:
 			result		  = altFire ? weaponFireProfile_t{ 0.0f, 1200, 10 } : weaponFireProfile_t{ 0.0f, 450, 8 };
-			result.charge = altFire ? idMath::ClampInt( 1, 3, 1 + held / 500 ) : 1;
+			result.charge = altFire ? idMath::ClampInt( 1, 3, held / 500 ) : 1;
+			if ( availableAmmo >= 0 && altFire ) {
+				result.charge = Min( result.charge, Max( 1, availableAmmo / result.energyPerShot ) );
+			}
 			result.energyPerShot *= result.charge;
-			result.power = float( result.charge );
+			result.power = float( 1 + result.charge * ( result.charge - 1 ) );
 			break;
 		case jk2::weapon_t::WP_DISRUPTOR:
 			result		  = { 0.0f, altFire ? 1300 : 600, 3 };

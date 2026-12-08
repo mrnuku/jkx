@@ -8,7 +8,10 @@
 #include "../ai/AlertEvents.h"
 #include "../OutcastRandom.h"
 
+static const idEventDef EV_DempAltRadiusDamage( "<dempAltRadiusDamage>", "vdf" );
+
 CLASS_DECLARATION( idProjectile, jkxBoltProjectile )
+EVENT( EV_DempAltRadiusDamage, jkxBoltProjectile::AltRadiusDamage )
 END_CLASS
 
 jkxBoltProjectile::~jkxBoltProjectile( ) {
@@ -48,7 +51,57 @@ void jkxBoltProjectile::Explode( const trace_t *collision, bool showExplodeFX, i
 		jk2::AddAlertEvent( *owner.GetEntity( ), position, 512.0f, jk2::alertLevel_t::DISCOVERED,
 							jk2::alertType_t::SIGHT );
 	}
+	const bool	 pulse	= state == LAUNCHED && !gameLocal.isClient && spawnArgs.GetBool( "demp2_alt" );
+	const idVec3 origin = collision ? collision->endpos : GetPhysics( )->GetOrigin( );
+	if ( pulse ) {
+		// The expanding shell owns all impact damage, including a direct hit.
+		spawnArgs.Set( "def_splash_damage", "" );
+	}
 	idProjectile::Explode( collision, showExplodeFX, ignore, sndExplode );
+	if ( pulse ) {
+		CancelEvents( &EV_Remove );
+		PostEventMS( &EV_DempAltRadiusDamage, 50, origin, gameLocal.time, 0.0f );
+	}
+}
+
+void jkxBoltProjectile::AltRadiusDamage( const idVec3 &origin, int startTime, float lastRadius ) {
+	const float fraction = ( gameLocal.time - startTime ) / 1300.0f;
+	const float radius	 = 200.0f * fraction * fraction * fraction;
+	idEntity   *targets[ MAX_GENTITIES ];
+	const int	count =
+		gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( radius ), -1, targets, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *target = targets[ i ];
+		if ( !target->fl.takedamage || !target->GetPhysics( )->GetContents( ) ) {
+			continue;
+		}
+		const idBounds &bounds	= target->GetPhysics( )->GetAbsBounds( );
+		idVec3			nearest = origin;
+		nearest.Clamp( bounds[ 0 ], bounds[ 1 ] );
+		idVec3 delta = nearest - origin;
+		delta.z *= 0.5f;
+		const float distance = delta.Length( );
+		if ( distance < lastRadius || distance >= radius ) {
+			continue;
+		}
+		idVec3 direction = target->GetPhysics( )->GetOrigin( ) - origin;
+		direction.z += 12.0f;
+		direction.Normalize( );
+		target->Damage( this, GetOwner( ), direction, "demp2_pulse_damage", 1.0f, INVALID_JOINT );
+		if ( target->IsType( idActor::Type ) && target->fl.takedamage ) {
+			target->spawnArgs.SetInt( "shockedUntil",
+									  Max( target->spawnArgs.GetInt( "shockedUntil" ), gameLocal.time + 2000 ) );
+		}
+		if ( g_debugWeapon.GetBool( ) ) {
+			gameLocal.Printf( "DEMP2_PULSE_HIT target=%s elapsed=%d radius=%.2f distance=%.2f\n", target->GetName( ),
+							  gameLocal.time - startTime, radius, distance );
+		}
+	}
+	if ( fraction < 1.0f ) {
+		PostEventMS( &EV_DempAltRadiusDamage, 50, origin, startTime, radius );
+	} else {
+		PostEventMS( &EV_Remove, 0 );
+	}
 }
 
 void jkxBoltProjectile::FreeLayers( ) {
@@ -117,6 +170,16 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 								float timeSinceFire, float damagePower ) {
 	spawnArgs.SetInt( "bolt_birth", gameLocal.time - SEC2MS( timeSinceFire ) );
 	spawnArgs.SetBool( "bolt_charged", damagePower > 1.0f && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0' );
+	if ( spawnArgs.GetBool( "demp2_alt" ) ) {
+		spawnArgs.SetInt( "speed", 4096 );
+		spawnArgs.SetFloat( "fuse", 1.0f );
+		spawnArgs.SetBool( "detonate_on_fuse", true );
+		spawnArgs.Set( "def_damage", "" );
+	} else if ( owner && !owner->IsType( idPlayer::Type ) &&
+				!idStr::Icmp( spawnArgs.GetString( "def_bolt" ), "demp2_bolt" ) ) {
+		const int skill = g_skill.GetInteger( );
+		damagePower *= ( skill <= 0 ? 6.0f : skill == 1 ? 12.0f : 18.0f ) / 15.0f;
+	}
 	const bool rifle = jk2::IsBlasterBolt( this );
 	if ( rifle || jk2::IsBryarBolt( this ) ) {
 		spawnArgs.SetBool( "clipmask_rendermodel", true );

@@ -4188,3 +4188,7 @@ Six staged Pit throws covered primary and alternate release at 64, 448 and 1,088
 ### Remote charges and mine ownership
 
 In Pit, five ordinary 100 ms primary presses exhausted the DetPack reserve. The remote still fired with zero ammunition and accepted all five packs. Each pack schedules its explosion 100–200 ms later. Trip mines retire the oldest owned mine on the eleventh placement. This replacement rule was compared with WP_RemoveOldTraps in source.
+
+### DEMP2 alternate shell
+
+In Pit, alternate releases consumed 10, 20 and 30 cells and launched at 4,096 units/s. The floor-directed shell crossed the shooter once per shot and reached Tavion around 115 units out after 1,088 ms. The retail missile stores charge-scaled damage, but G_MissileImpact dispatches alternate hits directly to DEMP2_AltDetonate. DEMP2_AltRadiusDamage uses the base alternate damage independently of charge. The shared JKX projectile now follows that ordering and preserves the pending shell tick through native event serialization. Mid-pulse save/load remains unobserved.

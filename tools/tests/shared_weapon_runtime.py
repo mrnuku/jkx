@@ -112,6 +112,7 @@ def fixture() -> tuple[str, str]:
             commands += ["waitMsec 1500", "give all"]
     commands.extend(bowcaster_commands())
     commands.extend(thermal_commands())
+    commands.extend(demp_commands())
     commands += [
         "echo SHARED_LAST_PACK_BEGIN", "testWeaponScope weapon_detpack", "waitMsec 800",
         *(["openq4_testInput 100 attack", "waitMsec 1200"] * 4),
@@ -181,11 +182,34 @@ def verify_thermal(text: str) -> None:
             raise RuntimeError(f"Incorrect thermal velocity: {mode=} {held=} {speed=} {vertical=}")
 
 
+def demp_commands() -> list[str]:
+    commands = ["give all", "testWeaponScope weapon_demp2", "waitMsec 800",
+                "setviewpos 800 -1220 32 80 90 0", "waitMsec 1000", "g_debugWeapon 1", "echo DEMP_RANGE_BEGIN"]
+    for held in (600, 1100, 1600):
+        commands += [f"openq4_testInput {held} zoom", f"waitMsec {held + 2300}"]
+    return commands + ["echo DEMP_RANGE_END", "g_debugWeapon 0"]
+
+
+def verify_demp(text: str) -> None:
+    import re
+    section = text.split("DEMP_RANGE_BEGIN", 1)[1].split("DEMP_RANGE_END", 1)[0]
+    shots = re.findall(r"JKX_DEMP2_SHOT \d+ (\d) (\d+) ([.\d]+)", section)
+    if [(int(tier), int(ammo), float(speed)) for tier, ammo, speed in shots] != [
+        (1, 290, 4096), (2, 270, 4096), (3, 240, 4096)
+    ]:
+        raise RuntimeError(f"Incorrect DEMP2 charge, ammo or flight speed: {shots}")
+    sections = section.split("JKX_DEMP2_SHOT")[1:]
+    for shot in sections:
+        if len(re.findall(r"DEMP2_PULSE_HIT target=player1 ", shot)) != 1:
+            raise RuntimeError("The floor-directed pulse should reach the stationary shooter once")
+
+
 def verify_log( text: str ) -> dict:
     if "ERROR:" in text or "FATAL:" in text or "SHARED_WEAPONS_DONE" not in text:
         raise RuntimeError("Native weapon fixture failed; inspect shared-weapons.log")
     verify_bowcaster(text)
     verify_thermal(text)
+    verify_demp(text)
     cases = []
     for role, actor in (("NPC", "weapon_actor"), ("PLAYER", "player1")):
         for weapon in WEAPONS:

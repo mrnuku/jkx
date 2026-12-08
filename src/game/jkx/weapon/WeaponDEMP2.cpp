@@ -26,13 +26,11 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 		if ( altFire ) {
 			return;
 		}
-		const int charge =
-			jkxWeaponFire::Profile( jk2::weapon_t::WP_DEMP2, true, gameLocal.time - weaponChargeTime ).charge;
+		const fireProfile_t profile = jkxWeaponFire::Profile( jk2::weapon_t::WP_DEMP2, true,
+															  gameLocal.time - weaponChargeTime, AmmoAvailable( ) );
 		CancelTrigger( );
-		fireProfile_t profile = FireProfile( true );
-		profile.energyPerShot *= charge;
-		firingCharge = charge;
-		FireShot( true, profile, float( charge ) );
+		firingCharge = profile.charge;
+		FireShot( true, profile, profile.power );
 		firingCharge = 0;
 		return;
 	}
