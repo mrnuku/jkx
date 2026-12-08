@@ -42,6 +42,8 @@ void jkxMouseCamera::ReleaseTarget( ) {
 	idEntity *target = mouse.GetEntity( );
 	if ( target && target->IsType( jkxGroundDroid::Type ) ) {
 		static_cast<jkxGroundDroid *>( target )->ClearRemoteCommand( );
+	} else if ( target && target->IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( target )->EndControl( );
 	}
 }
 
@@ -49,11 +51,14 @@ void jkxMouseCamera::Initialize( idEntity *target, const idAngles &playerAngles,
 	mouse		 = target;
 	returnAngles = playerAngles;
 	mouseAngles	 = idAngles( 0.0f, target->GetPhysics( )->GetAxis( )[ 0 ].ToYaw( ), 0.0f );
-	if ( target->IsType( jkxGroundDroid::Type ) ) {
+	if ( target->IsType( jkxNPC::Type ) ) {
 		idVec3 eye;
 		idMat3 axis;
-		static_cast<jkxGroundDroid *>( target )->GetViewPos( eye, axis );
+		static_cast<jkxNPC *>( target )->GetViewPos( eye, axis );
 		mouseAngles = axis.ToAngles( );
+	}
+	if ( spawnArgs.FindKey( "controlledTime" ) ) {
+		static_cast<jkxNPC *>( target )->BeginControl( );
 	}
 	commandAngles.Zero( );
 	for ( int axis = 0; axis < 2; ++axis ) {
@@ -70,6 +75,10 @@ void jkxMouseCamera::UpdateCommand( const usercmd_t &command ) {
 	mouseAngles.pitch = idMath::ClampFloat( -75.0f, 75.0f, mouseAngles.pitch );
 	mouseAngles.yaw	  = idMath::AngleNormalize180( mouseAngles.yaw );
 	idEntity *target  = mouse.GetEntity( );
+	if ( spawnArgs.FindKey( "controlledTime" ) ) {
+		static_cast<jkxNPC *>( target )->ControlCommand( mouseAngles, command );
+		return;
+	}
 	static_cast<jkxGroundDroid *>( target )->SetRemoteCommand( mouseAngles.yaw, float( command.forwardmove ) / 127.0f,
 															   ( command.buttons & BUTTON_RUN ) != 0 );
 }
@@ -85,9 +94,8 @@ void jkxMouseCamera::GetViewParms( renderView_t *view ) {
 		player->GetViewPos( view->vieworg, view->viewaxis );
 		return;
 	}
-	view->vieworg  = target->IsType( jkxGroundDroid::Type )
-						 ? static_cast<jkxGroundDroid *>( target )->GetEyePosition( )
-						 : target->GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 8.0f );
+	view->vieworg  = target->IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( target )->GetEyePosition( )
+													: target->GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 8.0f );
 	view->viewaxis = mouseAngles.ToMat3( );
 	view->viewID   = target->entityNumber + 1;
 	SetOrigin( view->vieworg );

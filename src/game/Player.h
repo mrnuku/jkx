@@ -838,6 +838,7 @@ public:
 	idCamera *				GetPrivateCameraView( void ) const { return privateCameraView;
 	}
 
+	bool BeginRemoteView( idEntity *target, int duration );
 	void ClearRemoteMouse( );
 	bool BeginSecurityCamera( class jkxSecurityViewCamera *camera );
 	void ClearSecurityCamera( bool notify = true );

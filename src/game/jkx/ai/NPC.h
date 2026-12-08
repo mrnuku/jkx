@@ -20,6 +20,9 @@ class jkxNPC : public idAI {
 public:
 	int PlayNumberedVoice( const char *key, int variant, bool interrupt = false );
 	void Charm( idPlayer &caster, int duration );
+	void BeginControl( );
+	void EndControl( );
+	void ControlCommand( const idAngles &angles, const usercmd_t &cmd );
 	void RespondToMindTrick( idPlayer &caster );
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
