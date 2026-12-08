@@ -23,6 +23,10 @@ void jkxThermalProjectile::Launch( const idVec3 &start, const idVec3 &dir, const
 }
 
 bool jkxThermalProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) {
+	if ( g_debugWeapon.GetBool( ) && state == LAUNCHED && GetOwner( ) && GetOwner( )->IsType( idAI::Type ) ) {
+		const idEntity *hit = gameLocal.GetTraceEntity( collision );
+		gameLocal.Printf( "THERMAL_TOUCH id=%d hit=%s\n", gameLocal.GetSpawnId( this ), hit ? hit->GetName( ) : "" );
+	}
 	const bool handled = idProjectile::Collide( collision, velocity, hitTeleporter );
 	if ( state == LAUNCHED && !hitTeleporter && !spawnArgs.GetBool( "thermal_alt" ) &&
 		 collision.c.contents & CONTENTS_SOLID ) {
