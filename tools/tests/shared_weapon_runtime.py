@@ -340,6 +340,61 @@ def verify_npc_bow(text: str) -> dict:
     return report
 
 
+def npc_lob_fixture() -> tuple[str, str]:
+    script = SETUP_SCRIPT + """
+void throwAtEnemy() {
+    entity actor = sys.getEntity( "weapon_actor" );
+    actor.setOrigin( '700 -1300 -31' );
+    actor.setAngles( '0 0 0' );
+    $player1.setOrigin( '900 -1300 -31' );
+    actor.setEnemy( $player1 );
+    actor.setKey( "view_aim_point", "900 -1300 0" );
+    actor.attack( "thermal", "rhand" );
+}
+"""
+    wall = 'name lob_wall origin "805 -1300 -40" mins "-5 -160 -80" maxs "5 160 500" solid 1'
+    commands = ["devmap jk2/pit", "waitMsec 1600", "god", "testMission call setupWeapons", "waitMsec 600",
+                "g_debugWeapon 1"]
+    for mode in ("open", "solid", "breakable"):
+        if mode != "open":
+            entity = "func_static" if mode == "solid" else "func_static spawnclass idDamagable breakable 1 health 5000"
+            commands += [f"spawn {entity} {wall}", "waitMsec 120"]
+        commands += [f"echo LOB_{mode}_BEGIN", "testMission call throwAtEnemy", "waitMsec 1200",
+                     f"echo LOB_{mode}_END"]
+        if mode != "open":
+            commands += ["remove lob_wall", "waitMsec 100"]
+    return script, "\n".join(commands + ["quit", ""])
+
+
+def verify_npc_lob(text: str) -> dict:
+    import re
+    report = {}
+    for mode in ("open", "solid", "breakable"):
+        section = text.split(f"LOB_{mode}_BEGIN", 1)[1].split(f"LOB_{mode}_END", 1)[0]
+        rows = re.findall(r"THERMAL_ARC speed=(\d+) blocked=(\d) miss2=([.\d]+) hit=(\S+) velocity=\(([^)]+)\)", section)
+        result = re.search(r"THERMAL_LOB solid=0 velocity=\(([^)]+)\)", section)
+        if not result:
+            raise RuntimeError(f"No valid NPC thermal launch in {mode}: {section[-1600:]}")
+        if mode == "open":
+            if rows and rows[-1][1] == "1" and len(rows) == 7:
+                raise RuntimeError(f"Open thermal route never found a usable arc: {rows}")
+        else:
+            if [r[0] for r in rows] != ["300", "200", "400", "500", "600", "700", "800"] or any(
+                blocked != "1" or hit != "lob_wall" for _, blocked, _, hit, _ in rows
+            ):
+                raise RuntimeError(f"Expected seven blocked thermal arcs at the {mode} wall: {rows}")
+            best = min(rows, key=lambda row: float(row[2])) if mode == "solid" else rows[-1]
+            if result[1] != best[4]:
+                raise RuntimeError(f"Wrong fallback for {mode}: {result[1]} vs {best}")
+        launch_id = re.search(r"THERMAL_EVENT \d+ (\d+) launch", section)[1]
+        touches = re.findall(rf"THERMAL_TOUCH id={launch_id} hit=(\S+)", section)
+        expected = "player1" if mode == "open" else "lob_wall"
+        if expected not in touches:
+            raise RuntimeError(f"Native projectile missed {expected} in {mode}: {touches}")
+        report[mode] = {"attempts_hitting_geometry": len(rows), "velocity": result[1]}
+    return report
+
+
 def verify_log( text: str ) -> dict:
     if "ERROR:" in text or "FATAL:" in text or "SHARED_WEAPONS_DONE" not in text:
         raise RuntimeError("Native weapon fixture failed; inspect shared-weapons.log")
@@ -374,6 +429,7 @@ def main() -> None:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--q4", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--npc-lob", action="store_true", help="check blocked and clear NPC thermal throws")
     mode.add_argument("--npc-bow", action="store_true", help="measure NPC Bowcaster dispersion across aim ratings")
     mode.add_argument("--pulse-save", action="store_true", help="compare a DEMP2 target before and after restoring an active shell")
     mode.add_argument("--deploy-save", action="store_true", help="check remote reselection, ownership and the ten-mine limit")
@@ -384,7 +440,9 @@ def main() -> None:
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
 
-    if args.npc_bow:
+    if args.npc_lob:
+        label, scenario, verify = "npc-lob", npc_lob_fixture, verify_npc_lob
+    elif args.npc_bow:
         label, scenario, verify = "npc-bow", npc_bow_fixture, verify_npc_bow
     elif args.deploy_save:
         label, scenario, verify = "deploy-save", deploy_save_fixture, verify_deploy_save
@@ -424,6 +482,9 @@ def main() -> None:
     (root / f".tmp/jkx/{label}-report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8",
     )
+    if args.npc_lob:
+        print("NPC thermal trajectories", report)
+        return
     if args.npc_bow:
         print("NPC Bowcaster peak yaw/pitch deviations in degrees", report)
         return

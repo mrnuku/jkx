@@ -271,14 +271,65 @@ static void AimThermalAtEnemy( const idAI &owner, idProjectile &projectile, idVe
 		target[ axis ] += gameLocal.random.CRandomFloat( ) * 5.0f;
 		target[ axis ] += gameLocal.random.CRandomFloat( ) * error;
 	}
-	const float speeds[] = { 300, 200, 400, 500, 600, 700, 800 };
+	idVec3		direction = target - origin;
+	const float distance  = direction.Normalize( );
+	if ( distance <= 0.0f ) {
+		return;
+	}
+	const float speeds[]	 = { 300, 200, 400, 500, 600, 700, 800 };
+	float		bestDistance = idMath::INFINITY;
+	const bool	startSolid	 = gameLocal.Contents( &projectile, origin, physics->GetClipModel( ), mat3_identity,
+												   physics->GetClipMask( ), &owner ) != 0;
 	for ( float speed : speeds ) {
-		idVec3 aim;
-		if ( idAI::PredictTrajectory( origin, target, speed, physics->GetGravity( ), physics->GetClipModel( ),
-									  physics->GetClipMask( ), idMath::INFINITY, &owner, enemy, 0, aim ) ) {
-			velocity = aim * speed;
-			return;
+		const float	 travelTime = distance / speed;
+		const idVec3 launch		= direction * speed - physics->GetGravity( ) * ( 0.5f * travelTime );
+		if ( speed == speeds[ 0 ] ) {
+			velocity = launch;
 		}
+		if ( startSolid ) {
+			break;
+		}
+		bool   blocked	= false;
+		idVec3 previous = origin;
+		for ( int step = 1;; ++step ) {
+			const float	 time  = Min( step * 0.5f, travelTime );
+			const idVec3 point = origin + launch * time + physics->GetGravity( ) * ( 0.5f * time * time );
+			trace_t		 trace;
+			gameLocal.Translation( &projectile, trace, previous, point, physics->GetClipModel( ), mat3_identity,
+								   physics->GetClipMask( ), &owner );
+			if ( trace.fraction < 1.0f ) {
+				const idEntity *hit			   = gameLocal.GetTraceEntity( trace );
+				const float		impactDistance = ( trace.endpos - target ).LengthSqr( );
+				blocked = hit != enemy && !( trace.c.normal.z > 0.7f && impactDistance < Square( 64.0f ) );
+				if ( blocked ) {
+					if ( impactDistance < bestDistance ) {
+						bestDistance = impactDistance;
+						velocity	 = launch;
+					}
+					if ( hit != NULL && hit->fl.takedamage &&
+						 !( hit->IsType( idActor::Type ) &&
+							static_cast<const idActor *>( hit )->team == owner.team ) ) {
+						velocity = launch;
+					}
+				}
+				if ( g_debugWeapon.GetBool( ) ) {
+					gameLocal.Printf( "THERMAL_ARC speed=%.0f blocked=%d miss2=%.2f hit=%s velocity=(%s)\n", speed,
+									  blocked, impactDistance, hit ? hit->GetName( ) : "", launch.ToString( 5 ) );
+				}
+				break;
+			}
+			if ( time >= travelTime ) {
+				break;
+			}
+			previous = point;
+		}
+		if ( !blocked ) {
+			velocity = launch;
+			break;
+		}
+	}
+	if ( g_debugWeapon.GetBool( ) ) {
+		gameLocal.Printf( "THERMAL_LOB solid=%d velocity=(%s)\n", startSolid, velocity.ToString( 5 ) );
 	}
 }
 
