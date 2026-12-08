@@ -105,7 +105,7 @@ void aimAtFloor() {
 def response_commands():
     commands = ["developer 1", "devmap jk2/pit", "waitMsec 600", "remove tavion", "notarget", "god",
                 "ai_debugActions *", "ai_disableAttacks 1"]
-    cast = ["openq4_testInput 120 aim ally_target", "wait 4", "force mindtrick", "wait 6",
+    cast = ["openq4_testInput 400 aim ally_target reportAim", "waitMsec 320", "force mindtrick", "wait 6",
             "testMission call reportResponse", "wait 4"]
     for actor in ("jan", "luke"):
         commands += [f"testMission call setup{actor.title()}", "waitMsec 650", *cast,
