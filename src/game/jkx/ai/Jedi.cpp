@@ -5206,38 +5206,6 @@ int jkxJedi::PlayLockPushedVoice( int variant ) {
 	return length;
 }
 
-int jkxJedi::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
-	const char *name = spawnArgs.GetString( key );
-	if ( !*name || ( !interrupt && IsSpeaking( ) ) ) {
-		return 0;
-	}
-	const idSoundShader *shader = declManager->FindSound( name );
-	const int			 count	= shader->GetNumSounds( );
-	if ( !count ) {
-		return 0;
-	}
-	// Converted Jedi voice shaders contain the available numbered retail samples in order.
-	// CG_RegisterCustomSounds falls back to variant one for missing numbered lines.
-	int sample = 0;
-	for ( int i = 0; i < count; ++i ) {
-		idStr path = shader->GetSound( i );
-		path.StripFileExtension( );
-		if ( path.Length( ) && path[ path.Length( ) - 1 ] == '0' + variant ) {
-			sample = i;
-			break;
-		}
-	}
-	const float previous = refSound.diversity;
-	refSound.diversity	 = ( sample + 0.5f ) / count;
-	int length			 = 0;
-	StartSound( key, SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
-	refSound.diversity = previous;
-	if ( length > 0 ) {
-		spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
-	}
-	return length;
-}
-
 // Outcast NPC_Jedi_PlayConfusionSound selects a line even if a previous speech event is still debounced.
 void jkxJedi::ResistMindTrick( ) {
 	if ( spawnArgs.GetBool( "no_mind_trick" ) ) {

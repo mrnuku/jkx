@@ -17,6 +17,18 @@ SCRIPT = """void setupHeal() {
 void printHeal() {
     sys.println("HEAL_RESULT " + $player1.getIntKey("saber_active") + " " + $player1.getHealth());
 }
+void setupAlly() {
+    $player1.setOrigin('940 -1092 0');
+    $player1.setKey("force_mindtrick_level", "1");
+    $player1.setKey("forcePower", "100");
+    sys.setSpawnArg("name", "ally_target");
+    sys.setSpawnArg("origin", "820 -1092 4");
+    sys.spawn("jan");
+}
+void reportAlly() {
+    sys.println("ALLY_RESPONSE " + $player1.getIntKey("forcePower") + " " +
+        $ally_target.getIntKey("voice_count") + " " + $ally_target.getIntKey("blockedSpeechDebounceTime"));
+}
 void setupTrooper() {
     $player1.setOrigin('940 -1092 0');
     $player1.setKey("forcePower", "100");
@@ -48,6 +60,8 @@ def run(q4):
         "testMission call printHeal", "testMission player1", 'screenshot "screenshots/force-heal-meditation.png"',
         "openq4_testInput 120 forward 127",
         "waitMsec 120", "testMission player1", "waitMsec 1500", "testMission player1",
+        "testMission call setupAlly", "waitMsec 600", "openq4_testInput 120 impulse 58 aim ally_target",
+        "waitMsec 200", "testMission call reportAlly", "wait 4", "remove ally_target", "waitMsec 1000",
         "testMission call setupTrooper", "waitMsec 600", "openq4_testInput 120 impulse 58 aim charm_target",
         "waitMsec 200", "testMission call reportCharm", "wait 8", "saveGame force_charm_fixture",
         "wait 8", "loadGame force_charm_fixture", "wait 10", "testMission call reportCharm",
@@ -72,6 +86,8 @@ def run(q4):
     assert poses == [(clip, clip) for clip in expected], poses
     heal = re.search(r"^HEAL_RESULT 0 (\d+)", log, re.M)
     assert heal and int(heal[1]) > 40
+    ally = re.search(r"^ALLY_RESPONSE (\d+) (\d+) (\d+)", log, re.M)
+    assert ally and ally[1] == "99" and int(ally[2]) > 0 and int(ally[3]) > 0, ally
     casts = re.findall(r"^CHARM_RESULT (\d+) (\d+) (\d+)", log, re.M)
     assert len(casts) == 3 and casts[0][0] == "50" and casts[0][2] == "1", casts
     assert casts[0][1:] == casts[1][1:] and casts[2][1:] == ("0", "0"), casts

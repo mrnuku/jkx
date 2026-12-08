@@ -23,12 +23,75 @@ static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_le
 											   "bs_wander", "bs_flee",	  "bs_advance_fight" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
+int jkxNPC::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
+	const char *name = spawnArgs.GetString( key );
+	if ( !*name || ( !interrupt && IsSpeaking( ) ) ) {
+		return 0;
+	}
+	const idSoundShader *shader = declManager->FindSound( name );
+	const int			 count	= shader->GetNumSounds( );
+	if ( !count ) {
+		return 0;
+	}
+	// Converted NPC voice shaders contain the available numbered retail samples in order.
+	// CG_RegisterCustomSounds falls back to variant one for missing numbered lines.
+	int sample = 0;
+	for ( int i = 0; i < count; ++i ) {
+		idStr path = shader->GetSound( i );
+		path.StripFileExtension( );
+		if ( path.Length( ) && path[ path.Length( ) - 1 ] == '0' + variant ) {
+			sample = i;
+			break;
+		}
+	}
+	const float previous = refSound.diversity;
+	refSound.diversity	 = ( sample + 0.5f ) / count;
+	int length			 = 0;
+	StartSound( key, SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
+	refSound.diversity = previous;
+	if ( length > 0 ) {
+		spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
+	}
+	return length;
+}
+
 void jkxNPC::RespondToMindTrick( idPlayer &caster ) {
 	if ( IsSpeaking( ) || gameLocal.time < spawnArgs.GetInt( "blockedSpeechDebounceTime" ) ) {
 		return;
 	}
-	if ( !jk2::RandomInteger( gameLocal.random, 2 ) ) {
+	if ( !jk2::RandomInteger( gameLocal.random, 2 ) && ( !focusEntity.GetEntity( ) || focusTime < gameLocal.time ) ) {
 		LookAtEntity( &caster, MS2SEC( 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) ) );
+	}
+	const char *actorClass = spawnArgs.GetString( "npc_class", spawnArgs.GetString( "voice_profile" ) );
+	const char *cue		   = NULL;
+	int			variant	   = 1;
+	if ( !idStr::Icmp( actorClass, "jan" ) ) {
+		if ( GetEnemy( ) ) {
+			if ( !jk2::RandomInteger( gameLocal.random, 3 ) ) {
+				cue = "snd_chase";
+				variant += jk2::RandomInteger( gameLocal.random, 3 );
+			} else if ( jk2::RandomInteger( gameLocal.random, 2 ) ) {
+				cue = "snd_outflank";
+				variant += jk2::RandomInteger( gameLocal.random, 2 );
+			} else {
+				cue = "snd_cover";
+				variant += jk2::RandomInteger( gameLocal.random, 5 );
+			}
+		} else if ( !jk2::RandomInteger( gameLocal.random, 3 ) ) {
+			cue		= "snd_suspicious";
+			variant = 4;
+		} else {
+			cue = jk2::RandomInteger( gameLocal.random, 2 ) ? "snd_confuse" : "snd_sound";
+		}
+	} else if ( !idStr::Icmp( actorClass, "luke" ) ) {
+		cue = GetEnemy( ) ? "snd_cover" : "snd_sound";
+		if ( !GetEnemy( ) ) {
+			variant += jk2::RandomInteger( gameLocal.random, 3 );
+		}
+	}
+	if ( cue ) {
+		spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 3000 );
+		PlayNumberedVoice( cue, variant );
 	}
 }
 
@@ -889,7 +952,8 @@ void jkxNPC::BindVoiceProfile( ) {
 		{ "victory", "snd_victory" },	 { "gloat", "snd_gloat" },		   { "pushed", "snd_pushed" },
 		{ "confuse", "snd_confuse" },	 { "jump", "snd_jump" },		   { "land", "snd_land" },
 		{ "ffturn", "snd_ffturn" },		 { "ffwarn", "snd_ffwarn" },	   { "choke", "snd_choke" },
-		{ "gasp", "snd_gasp" },			 { "pushfail", "snd_pushfail" } };
+		{ "outflank", "snd_outflank" },	 { "sound", "snd_sound" },		   { "gasp", "snd_gasp" },
+		{ "pushfail", "snd_pushfail" } };
 	for ( const binding_t &binding : bindings ) {
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {

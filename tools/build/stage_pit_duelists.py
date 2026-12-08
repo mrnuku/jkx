@@ -148,16 +148,19 @@ def stage_force_crystal(root, retail, q4):
         stage(runtime / "jkx", scratch / "force-crystal-stage.json", entries)
 
 
-def stage_jedi_voices(root, retail, q4, refresh=False):
+def stage_jedi_voices(root, retail, q4, refresh=False, bundle="jedi"):
     from stage_direct_run_game_module import atomic_copy_if_changed
     from convert_kejim_campaign import native_run
 
+    if bundle not in {"jedi", "npc"}:
+        raise ValueError(f"Unknown voice bundle: {bundle}")
+    stem = f"{bundle}_voices"
     scratch = root / ".tmp/jkx/converter-scratch"
     source = scratch / "jkx"
     runtime = root / ".install"
-    definition = Path("def/jedi_voices.def")
-    sounds = Path("sound/jedi_voices.sndshd")
-    export = source / "voice-refresh/jedi_voices" if refresh else source
+    definition = Path(f"def/{stem}.def")
+    sounds = Path(f"sound/{stem}.sndshd")
+    export = source / "voice-refresh" / stem if refresh else source
     if export.resolve() != export:
         raise ValueError(f"Unexpected voice export path: {export}")
     if refresh or not (source / definition).is_file():
@@ -165,20 +168,22 @@ def stage_jedi_voices(root, retail, q4, refresh=False):
             raise ValueError("Generating Jedi voices requires --retail and --q4")
         if refresh and export.exists():
             shutil.rmtree(export)
-        label = "jedi-voices"
+        label = f"{bundle}-voices"
         (scratch / f"{label}-process.log").unlink(missing_ok=True)
         native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(strict=True), scratch,
                    root / ".tmp/jkx/runtime-cache", label,
-                   ["+jkxQ3Convert", "jk2-jedi-voices", str(retail.resolve(strict=True)), *(["refresh"] if refresh else [])], 120)
+                   ["+jkxQ3Convert", f"jk2-{bundle}-voices", str(retail.resolve(strict=True)), *(["refresh"] if refresh else [])], 120)
     samples = re.findall(r"^sound/jk2/npc_voice/[\w]+/[\w]+\.wav$", (export / sounds).read_text(), re.M)
     profiles = set(re.findall(r"^entityDef voice_(\w+)$", (export / definition).read_text(), re.M))
-    if profiles != {"desann", "reborn1", "reborn2", "reborn3"} or not samples:
+    expected = ({"desann", "reborn1", "reborn2", "reborn3"} if bundle == "jedi" else
+                {"stormtrooper", "stofficer", "stcommander", "imperial", "jan", "tavion", "luke"})
+    if profiles != expected or not samples:
         raise RuntimeError(f"Incomplete Jedi voice bundle: {sorted(profiles)}")
     files = {definition, sounds, *map(Path, samples)}
     if refresh:
         for path in files:
             atomic_copy_if_changed(export / path, source / path)
-    changed = stage(runtime / "jkx", scratch / "jedi-voices-stage.json",
+    changed = stage(runtime / "jkx", scratch / f"{bundle}-voices-stage.json",
                     [(str((source / path).resolve(strict=True)), path.as_posix()) for path in sorted(files)])
     if refresh:
         shutil.rmtree(export)
@@ -245,6 +250,8 @@ if __name__ == "__main__":
     if "kyle_gameplay" in args.actors and not args.refresh_meshes:
         parser.error("Use --refresh-meshes for the player rig")
     root = Path(__file__).resolve().parents[2]
+    if args.refresh_voices and any(actor in ("luke", "tavion") for actor in args.actors):
+        stage_jedi_voices(root, args.retail, args.q4, True, "npc")
     if args.crystal_only or any(actor in ("shadowtrooper", "shadowtrooper2") for actor in args.actors):
         stage_force_crystal(root, args.retail, args.q4)
         if args.crystal_only:
@@ -290,7 +297,7 @@ if __name__ == "__main__":
         if args.blade_audio_only:
             raise SystemExit(0)
     needs_jedi_voices = any(actor == "desann" or actor.startswith("reborn") for actor in args.actors)
-    if (args.voices_only or args.refresh_voices) and (not needs_jedi_voices or args.build_navigation):
+    if (args.voices_only or args.refresh_voices) and ((not needs_jedi_voices and not (args.refresh_voices and any(actor in ("luke", "tavion") for actor in args.actors))) or args.build_navigation):
         parser.error("--voices-only requires a Desann or Reborn actor and excludes navigation")
     if needs_jedi_voices and not args.refresh_meshes:
         stage_jedi_voices(root, args.retail, args.q4, args.refresh_voices)

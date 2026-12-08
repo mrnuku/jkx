@@ -18,6 +18,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	int PlayNumberedVoice( const char *key, int variant, bool interrupt = false );
 	void Charm( idPlayer &caster, int duration );
 	void RespondToMindTrick( idPlayer &caster );
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
