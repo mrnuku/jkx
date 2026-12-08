@@ -605,12 +605,12 @@ float jkxJedi::EnemyDistance( const idEntity &target, idVec3 *direction ) const 
 }
 
 // Outcast's Jedi_Aggression bounds for friendly Jedi and ordinary dark Jedi.
-void jkxJedi::AdjustAggression( int change ) {
+void jkxJedi::Aggression( int change ) {
 	const bool friendly = team == TEAM_MARINE;
-	const int  minimum	= spawnArgs.GetInt( "aggression_min", friendly ? "1" : "3" );
-	const int  maximum	= spawnArgs.GetInt( "aggression_max", friendly ? "7" : "10" );
-	spawnArgs.SetInt( "aggression",
-					  idMath::ClampInt( minimum, maximum, spawnArgs.GetInt( "aggression", "3" ) + change ) );
+	const int  lowerThreshold = spawnArgs.GetInt( "aggression_min", friendly ? "1" : "3" );
+	const int  upperThreshold = spawnArgs.GetInt( "aggression_max", friendly ? "7" : "10" );
+	spawnArgs.SetInt( "aggression", idMath::ClampInt( lowerThreshold, upperThreshold,
+													  spawnArgs.GetInt( "aggression", "3" ) + change ) );
 }
 
 
@@ -855,14 +855,14 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 			AdjustSaberAnimLevel( 1 + JediRandomInt( 3 ) );
 		}
 		if ( JediRandomInt( 2 ) == 0 ) {
-			AdjustAggression( -1 );
+			Aggression( -1 );
 		}
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_PAIN t=%d actor=%s damage=%d rank=%d skill=%d defenseDelay=%d\n", gameLocal.time,
 							  GetName( ), damage, Rank( ), g_skill.GetInteger( ), delay );
 		}
 	} else {
-		AdjustAggression( 1 );
+		Aggression( 1 );
 	}
 	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP ) {
 		EndForceChannel( true );
@@ -1300,7 +1300,7 @@ bool jkxJedi::UpdateGloat( bool decide ) {
 	if ( armed ) {
 		if ( !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), now ) ) {
 			spawnArgs.SetInt( "roamTime", now + 2000 + JediRandomInt( 3001 ) );
-			AdjustAggression( -3 );
+			Aggression( -3 );
 		}
 		spawnArgs.SetInt( "gloatTime", now + 10000 );
 	}
@@ -1331,11 +1331,11 @@ void jkxJedi::RateNewEnemy( const idEntity *target ) {
 		return;
 	}
 	const jk2::weapon_t weapon		 = jkxWeaponFire::Equipped( *target );
-	const float fraction	 = float( health ) / 200.0f;
-	float				healthAggression = fraction * 8.0f;
+	const float			healthFraction	 = float( health ) / 200.0f;
+	float				healthAggression = healthFraction * 8.0f;
 	int					weaponAggression = 6;
 	if ( weapon == jk2::weapon_t::WP_SABER ) {
-		healthAggression = fraction * 6.0f;
+		healthAggression = healthFraction * 6.0f;
 		weaponAggression = 7;
 	} else if ( weapon == jk2::weapon_t::WP_BLASTER ) {
 		const bool nearEnemy =
@@ -1345,8 +1345,9 @@ void jkxJedi::RateNewEnemy( const idEntity *target ) {
 			healthAggression = 8.0f - healthAggression;
 		}
 	}
-	const int current = spawnArgs.GetInt( "aggression", "3" );
-	AdjustAggression( int( idMath::Ceil( ( healthAggression + weaponAggression + current ) / 3.0f ) ) - current );
+	const int currentAggression = spawnArgs.GetInt( "aggression", "3" );
+	Aggression( int( idMath::Ceil( ( healthAggression + weaponAggression + currentAggression ) / 3.0f ) ) -
+				currentAggression );
 	spawnArgs.SetInt( "chatter", gameLocal.time + 4000 + JediRandomInt( 3001 ) );
 }
 
@@ -2096,9 +2097,9 @@ void jkxJedi::ConsumeSaberEvents( ) {
 		spawnArgs.SetInt( "parryTime", 0 );
 		const bool knockaway = jkxSaberMoveController::InKnockaway( GetEnemy( ) );
 		if ( knockaway ) {
-			AdjustAggression( 1 );
+			Aggression( 1 );
 		} else if ( JediRandomInt( 2 ) == 0 ) {
-			AdjustAggression( -1 );
+			Aggression( -1 );
 		}
 		if ( knockaway || JediRandomInt( 2 ) == 0 ) {
 			AdjustSaberAnimLevel( spawnArgs.GetInt( "saberAnimLevel" ) - 1 );
@@ -2109,7 +2110,7 @@ void jkxJedi::ConsumeSaberEvents( ) {
 			pending |= jk2::SEF_HITENEMY;
 		} else {
 			if ( JediRandomInt( 2 ) == 0 ) {
-				AdjustAggression( -1 );
+				Aggression( -1 );
 				const int	now		= gameLocal.time;
 				const idStr teamKey = va( "jediSpeechDebounceTime%d", team );
 				const int	event =
@@ -2134,9 +2135,9 @@ void jkxJedi::ConsumeSaberEvents( ) {
 		const jkx::saberMoveName_t move	  = saberMoves.Current( );
 		const bool				   broken = jkx::SaberInBrokenParry( move );
 		if ( broken ) {
-			AdjustAggression( SaberInFlight( ) ? -5 : -2 );
+			Aggression( SaberInFlight( ) ? -5 : -2 );
 		} else if ( JediRandomInt( 3 ) == 0 ) {
-			AdjustAggression( -1 );
+			Aggression( -1 );
 		}
 		if ( broken || JediRandomInt( 2 ) == 0 ) {
 			AdjustSaberAnimLevel( spawnArgs.GetInt( "saberAnimLevel" ) + 1 );
@@ -3096,7 +3097,7 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 			idVec3		toSelf		  = GetPhysics( )->GetOrigin( ) - throwPosition;
 			const float throwDistance = toSelf.Normalize( );
 			if ( JediRandomInt( 4 ) == 0 ) {
-				AdjustAggression( 1 );
+				Aggression( 1 );
 			}
 			if ( throwDirection * toSelf > 0.5f ) {
 				if ( throwDistance < 100.0f ) {
@@ -3314,7 +3315,7 @@ bool jkxJedi::DodgeInstantShot( idEntity &shooter, const idVec3 &start, const id
 		spawnArgs.SetInt( "force_speed_until", phaseEnd );
 		jkx::PlayForceCue( *this, "snd_speed" );
 		if ( !GetEnemy( ) && SetEnemy( &shooter ) ) {
-			AdjustAggression( 10 );
+			Aggression( 10 );
 		}
 	}
 	if ( DebugActions( ) ) {
@@ -5504,7 +5505,7 @@ void jkxJedi::CombatTimersUpdate( idEntity &opponent ) {
 		const int delta = jk2::JediRoamAggression( weapon, opponent.spawnArgs.GetBool( "saber_active", "1" ), reach,
 												   attackUntil, gameLocal.time );
 		if ( delta ) {
-			AdjustAggression( delta );
+			Aggression( delta );
 		}
 		if ( DebugActions( ) ) {
 			gameLocal.Printf(
@@ -5600,10 +5601,10 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 		return AttackDecide( opponent );
 	}
 	const idPhysics *other		  = opponent.GetPhysics( );
-	const idVec3	 predicted	  = PredictedEnemyPosition( *this, opponent );
+	const idVec3	 enemyDest	  = PredictedEnemyPosition( *this, opponent );
 	const bool		 holdingGrip  = HoldingStrongGrip( );
 	const bool		 chaseAllowed = !spawnArgs.GetBool( "no_enemy_chase" );
-	if ( !holdingGrip && !ClearPathToSpot( opponent, predicted ) ) {
+	if ( !holdingGrip && !ClearPathToSpot( opponent, enemyDest ) ) {
 		if ( DebugActions( ) && !GetPhysics( )->HasGroundContacts( ) ) {
 			gameLocal.Printf( "DUEL_AIR_HUNT t=%d actor=%s wall=%d\n", gameLocal.time, GetName( ),
 							  spawnArgs.GetInt( "wallRunSide" ) );
@@ -6013,7 +6014,7 @@ void jkxJedi::ThinkNPC( ) {
 	if ( behaviorDue && !idlePatrolSearchDisabled && !gloating && !aifl.scripted && enemy == NULL && !watching &&
 		 !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), gameLocal.time ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
-		AdjustAggression( -1 );
+		Aggression( -1 );
 	}
 	RateNewEnemy( enemy );
 	const bool active = enemy != NULL && enemy->health > 0 && !IsHidden( );

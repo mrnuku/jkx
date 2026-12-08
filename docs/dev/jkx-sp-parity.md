@@ -2790,7 +2790,7 @@ The controlled post-trade walkway fixture put Tavion 80.1 units below Luke at 14
 
 ### Active AI_Jedi source inventory
 
-The [Jedi NPC function and variable crosswalk](jkx-jedi-source-inventory.md) links the current decision owners, timers and actor state to Outcast.
+Current aggression bounds use the retail lower and upper thresholds. The [Jedi NPC function and variable crosswalk](jkx-jedi-source-inventory.md) links the current decision owners, timers and actor state to Outcast.
 
 The local Outcast SP AI_Jedi.cpp has 55 function definitions after excluding comments and the local DuelTraceEnabled instrumentation. The table assigns each to an implementation or an explicit investigation. It indexes evidence by behavior; an observed fight does not prove every conditional inside its routines. The two NPC_BSJedi entry points are dispatched separately in NPC.cpp. External users of this translation unit also include spawn, damage, missile reflection and Force code.
 
@@ -2799,7 +2799,7 @@ The local Outcast SP AI_Jedi.cpp has 55 function definitions after excluding com
 | NPC_ShadowTrooper_Precache, Jedi_ClearTimers | Shadowtrooper assets and Jedi spawn/decision timers | Cloak sound was exercised. See the spawn and force-crystal findings below. |
 | Jedi_PlayBlockedPushSound, Jedi_PlayDeflectSound, NPC_Jedi_PlayConfusionSound | ResistJediThrow/PlayThrowResistance, PlayDeflectSound, ResistMindTrick | Push resistance, reflection and mind-trick tests cover event selection. Audio duration depends on the actor's retail voice set. |
 | Jedi_Cloak, Jedi_Decloak, Jedi_CheckCloak | SetCloaked, CheckCloak | Shadowtrooper cloak, pain and save/restore checks. |
-| Jedi_Aggression, Jedi_AggressionErosion, NPC_Jedi_RateNewEnemy, Jedi_BattleTaunt | AdjustAggression, RateNewEnemy, UpdateGloat, BattleTaunt and JediTactics policies | Patrol erosion, target acquisition, combat speech and exact timer tests. |
+| Jedi_Aggression, Jedi_AggressionErosion, NPC_Jedi_RateNewEnemy, Jedi_BattleTaunt | Aggression, RateNewEnemy, UpdateGloat, BattleTaunt and JediTactics policies | Patrol erosion, target acquisition, combat speech and exact timer tests. |
 | Jedi_ClearPathToSpot, NPC_MoveDirClear, Jedi_HoldPosition, Jedi_Move, Jedi_Hunt, Jedi_Retreat, Jedi_Advance, Jedi_Strafe | ClearPathToSpot, Hunt, MoveToEnemy, TryFootwork, RequestStrafe, ApplyStrafe and SDK movement | Direct and blocked approaches, world and actor obstacles, unsupported destinations, Kejim intermediate waypoints and Pit ledges. Hull sweeps establish local clearance; navigation outcomes also depend on native AAS. |
 | Jedi_AdjustSaberAnimLevel, Jedi_CheckDecreaseSaberAnimLevel | AdjustSaberAnimLevel, CheckDecreaseSaberAnimLevel | Rank fixtures and opening, ordinary, locked and thrown-saber style traces. |
 | Jedi_CombatDistance, Jedi_SetEnemyInfo, Jedi_FaceEnemy, Jedi_DebounceDirectionChanges, Jedi_TimersApply, Jedi_CombatTimersUpdate | CombatDistance, predicted position and reach, FaceDuelOpponent, TryFootwork, TimersApply, ApplyStrafe, CombatTimersUpdate, ConsumeSaberEvents | Pursuit, facing, aggression, Grip facing, thrown-saber movement and directional deadline fixtures. |
