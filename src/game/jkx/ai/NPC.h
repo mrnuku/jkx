@@ -18,6 +18,8 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	void Charm( idPlayer &caster, int duration );
+	void RespondToMindTrick( idPlayer &caster );
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
 	bool ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull = true );
@@ -29,6 +31,7 @@ public:
 
 
 protected:
+	void RestoreCharm( );
 	const idRenderModel *sightModel = NULL;
 	jointHandle_t		 sightJoint = INVALID_JOINT;
 	idVec3				 sightOffset;

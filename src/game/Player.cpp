@@ -19,6 +19,9 @@
 #include "ai/AI.h"
 #include "jkx/ai/Jedi.h"
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/ai/GroundDroid.h"
+#include "jkx/ai/ImperialProbe.h"
+#include "jkx/ai/GalakMech.h"
 #include "jkx/OutcastRandom.h"
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
@@ -16480,11 +16483,6 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 }
 
-static bool IsJK2ForceHostile( const idPlayer *player, const idEntity *target ) {
-	return target != NULL && target->IsType( idAI::Type ) && target->health > 0 && target->fl.takedamage &&
-		   !target->IsHidden( ) && !target->spawnArgs.GetBool( "force_immune" ) &&
-		   static_cast<const idActor *>( target )->team != player->team;
-}
 
 void idPlayer::ClearJK2MindTrick( ) {
 	const int targetSpawnId = spawnArgs.GetInt( "mind_trick_target" );
@@ -16515,30 +16513,60 @@ void idPlayer::ForceTelepathy( ) {
 		return;
 	}
 	idEntity *target = gameLocal.GetTraceEntity( trace );
-	if ( !IsJK2ForceHostile( this, target ) ) {
+	if ( !target || target->spawnArgs.GetBool( "force_immune" ) || trace.fraction <= 0.0f ||
+		 jkxSaberMoveController::IsPaired( this ) ||
+		 spawnArgs.GetInt( "force_weapon_until" ) - gameLocal.time >= 800 ) {
 		return;
 	}
-	const bool resisted =
-		target->IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *target ) == jk2::weapon_t::WP_SABER;
-	const bool protectedTarget = target->spawnArgs.GetBool( "no_mind_trick" );
-	if ( !resisted && !protectedTarget && !target->spawnArgs.GetBool( "mind_trickable" ) ) {
-		return;
-	}
-	if ( resisted ) {
-		static_cast<jkxJedi *>( target )->ResistMindTrick( );
-	} else if ( !protectedTarget ) {
-		ClearJK2MindTrick( );
-		target->spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( this ) );
-		target->spawnArgs.SetInt( "mind_trick_until", gameLocal.time + 5000 * powerLevel );
-		spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( target ) );
+	int			cost	= JK2_MIND_TRICK_COST;
+	const char *gesture = "BOTH_MINDTRICK1";
+	const bool	organic = target->IsType( jkxNPC::Type ) && !target->IsType( jkxGroundDroid::Type ) &&
+						  !target->IsType( jkxImperialProbe::Type ) && !target->IsType( jkxGalakMech::Type );
+	if ( organic || ( target->IsType( idAI::Type ) && !target->IsType( jkxNPC::Type ) &&
+					  target->spawnArgs.GetBool( "mind_trickable" ) ) ) {
 		idAI *actor = static_cast<idAI *>( target );
-		if ( actor->GetEnemy( ) == this ) {
+		if ( actor->health <= 0 || actor->IsHidden( ) ) {
+			return;
+		}
+		if ( actor->team == team ) {
+			cost = actor->spawnArgs.GetBool( "no_response" ) ? 0 : 1;
+			if ( cost && actor->IsType( jkxNPC::Type ) ) {
+				static_cast<jkxNPC *>( actor )->RespondToMindTrick( *this );
+			}
+		} else if ( actor->spawnArgs.GetBool( "no_mind_trick" ) ) {
+			// Protected actors still consume the cast.
+		} else if ( actor->IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *actor ) == jk2::weapon_t::WP_SABER ) {
+			static_cast<jkxJedi *>( actor )->ResistMindTrick( );
+		} else if ( powerLevel == 3 && actor->IsType( jkxNPC::Type ) ) {
+			cost = 50;
+			if ( energy < cost ) {
+				return;
+			}
+			if ( jkxWeaponFire::Equipped( *actor ) != jk2::weapon_t::WP_NONE ) {
+				static_cast<jkxNPC *>( actor )->Charm( *this, 15000 );
+			}
+		} else {
+			actor->spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( this ) );
+			actor->spawnArgs.SetInt( "mind_trick_until", gameLocal.time + 5000 * powerLevel );
+			spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( actor ) );
 			actor->ClearEnemy( );
 		}
+	} else {
+		gesture = "BOTH_MINDTRICK2";
+		if ( powerLevel > 1 && trace.fraction * 2048.0f > 64.0f ) {
+			jk2::AddAlertEvent( *this, trace.endpos, 512.0f, jk2::alertLevel_t::SUSPICIOUS, jk2::alertType_t::SOUND,
+								true );
+			jk2::AddAlertEvent( *this, trace.endpos, 512.0f, jk2::alertLevel_t::SUSPICIOUS, jk2::alertType_t::SIGHT,
+								false, 50.0f );
+		} else {
+			cost = 0;
+		}
 	}
-	spawnArgs.SetInt( "forcePower", energy - JK2_MIND_TRICK_COST );
-	spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
-	StartJK2ForceGesture( *this, "BOTH_MINDTRICK1", 1000 );
+	if ( cost > 0 ) {
+		spawnArgs.SetInt( "forcePower", energy - cost );
+		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+	}
+	StartJK2ForceGesture( *this, gesture, 1000 );
 	jkx::PlayForceCue( *this, "snd_mindtrick" );
 }
 

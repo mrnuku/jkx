@@ -1,4 +1,4 @@
-"""Verify ordinary Outcast rank-one Heal in the staged Pit runtime."""
+"""Verify ordinary Outcast Heal and Telepathy casts in the staged Pit runtime."""
 import argparse
 from pathlib import Path
 import re
@@ -17,6 +17,22 @@ SCRIPT = """void setupHeal() {
 void printHeal() {
     sys.println("HEAL_RESULT " + $player1.getIntKey("saber_active") + " " + $player1.getHealth());
 }
+void setupTrooper() {
+    $player1.setOrigin('940 -1092 0');
+    $player1.setKey("forcePower", "100");
+    $player1.setKey("force_mindtrick_level", "3");
+    sys.setSpawnArg("name", "charm_target");
+    sys.setSpawnArg("origin", "820 -1092 4");
+    sys.spawn("stormtrooper");
+}
+void reportCharm() {
+    sys.println("CHARM_RESULT " + $player1.getIntKey("forcePower") + " " +
+        $charm_target.getIntKey("charmUntil") + " " + ($charm_target.getLeader() == $player1));
+}
+void aimAtWall() {
+    $player1.setViewAngles('0 90 0');
+    $player1.setKey("force_mindtrick_level", "2");
+}
 """
 
 
@@ -32,7 +48,11 @@ def run(q4):
         "testMission call printHeal", "testMission player1", 'screenshot "screenshots/force-heal-meditation.png"',
         "openq4_testInput 120 forward 127",
         "waitMsec 120", "testMission player1", "waitMsec 1500", "testMission player1",
-        "quit",
+        "testMission call setupTrooper", "waitMsec 600", "openq4_testInput 120 impulse 58 aim charm_target",
+        "waitMsec 200", "testMission call reportCharm", "wait 8", "saveGame force_charm_fixture",
+        "wait 8", "loadGame force_charm_fixture", "wait 10", "testMission call reportCharm",
+        "waitMsec 16000", "testMission call reportCharm", "wait 8", "testMission call aimAtWall",
+        "wait 8", "ai_debugActions *", "force mindtrick", "wait 10", "quit",
     ]
     cfg = game / "configs" / (label + ".cfg")
     cfg.write_text("\n".join(commands), encoding="ascii")
@@ -52,7 +72,14 @@ def run(q4):
     assert poses == [(clip, clip) for clip in expected], poses
     heal = re.search(r"^HEAL_RESULT 0 (\d+)", log, re.M)
     assert heal and int(heal[1]) > 40
+    casts = re.findall(r"^CHARM_RESULT (\d+) (\d+) (\d+)", log, re.M)
+    assert len(casts) == 3 and casts[0][0] == "50" and casts[0][2] == "1", casts
+    assert casts[0][1:] == casts[1][1:] and casts[2][1:] == ("0", "0"), casts
+    alerts = re.findall(r"NPC_ALERT .*?owner=player1 .*?type=(\d+) level=1 radius=512 ", log)
+    assert alerts == ["0", "1"], alerts
     print("Heal start, stop and recovery:", poses)
+    print("Charm before save, after restore and after expiry:", casts)
+    print("Distraction sound and sight events:", alerts)
 
 
 if __name__ == "__main__":

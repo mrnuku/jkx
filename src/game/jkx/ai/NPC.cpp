@@ -23,7 +23,46 @@ static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_le
 											   "bs_wander", "bs_flee",	  "bs_advance_fight" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
+void jkxNPC::RespondToMindTrick( idPlayer &caster ) {
+	if ( IsSpeaking( ) || gameLocal.time < spawnArgs.GetInt( "blockedSpeechDebounceTime" ) ) {
+		return;
+	}
+	if ( !jk2::RandomInteger( gameLocal.random, 2 ) ) {
+		LookAtEntity( &caster, MS2SEC( 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) ) );
+	}
+}
+
+void jkxNPC::Charm( idPlayer &caster, int duration ) {
+	spawnArgs.Delete( "mind_trick_owner" );
+	spawnArgs.Delete( "mind_trick_until" );
+	spawnArgs.SetInt( "charmPreviousTeam", team );
+	spawnArgs.SetInt( "charmPreviousLeader", leader ? gameLocal.GetSpawnId( leader ) : 0 );
+	spawnArgs.SetInt( "charmUntil", gameLocal.time + duration );
+	ClearEnemy( );
+	aiManager.RemoveTeammate( this );
+	team = caster.team;
+	aiManager.AddTeammate( this );
+	SetLeader( &caster );
+}
+
+void jkxNPC::RestoreCharm( ) {
+	if ( !spawnArgs.FindKey( "charmUntil" ) ) {
+		return;
+	}
+	idEntityPtr<idEntity> previousLeader;
+	previousLeader.SetSpawnId( spawnArgs.GetInt( "charmPreviousLeader" ) );
+	ClearEnemy( );
+	aiManager.RemoveTeammate( this );
+	team = spawnArgs.GetInt( "charmPreviousTeam" );
+	aiManager.AddTeammate( this );
+	SetLeader( previousLeader.GetEntity( ) );
+	spawnArgs.Delete( "charmUntil" );
+	spawnArgs.Delete( "charmPreviousTeam" );
+	spawnArgs.Delete( "charmPreviousLeader" );
+}
+
 void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	RestoreCharm( );
 	if ( !aifl.dead ) {
 		spawnArgs.SetInt( "deathTime", gameLocal.time );
 	}
@@ -428,6 +467,9 @@ void jkxNPC::UpdateJumpOrder( ) {
 }
 
 void jkxNPC::Think( ) {
+	if ( spawnArgs.FindKey( "charmUntil" ) && gameLocal.time >= spawnArgs.GetInt( "charmUntil" ) ) {
+		RestoreCharm( );
+	}
 	marchHeld = false;
 	if ( CanRecoverWeapon( ) ) {
 		TouchDroppedWeapons( );
