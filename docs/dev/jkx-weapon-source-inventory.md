@@ -68,7 +68,7 @@ These entries follow the [`weapon_t`](../../references/OpenJK/codeJK2/game/weapo
 
 ## Evidence and naming decisions
 
-The DEMP2 charge multiplier differs in the cited source. The DEMP2 comparison establishes the shot multiplier; a measured final health delta also depends on the native damage definition. Existing Pit and Kejim evidence covers the [E-11](jkx-sp-parity.md#e-11-rifle), [Bryar](jkx-sp-parity.md#bryar-pistol), [stun baton](jkx-sp-parity.md#stun-baton) and [Disruptor](jkx-sp-parity.md#low-airborne-scoped-and-pass-through-disruptor-checks).
+DEMP2 tiers now set missile power to 1, 3 or 7. The retail alt impact bypasses ordinary direct damage. Its expanding shell applies base alternate damage once as each stationary target enters the shell. Existing Pit and Kejim evidence covers the [E-11](jkx-sp-parity.md#e-11-rifle), [Bryar](jkx-sp-parity.md#bryar-pistol), [stun baton](jkx-sp-parity.md#stun-baton) and [Disruptor](jkx-sp-parity.md#low-airborne-scoped-and-pass-through-disruptor-checks).
 
 For a later naming pass, retain native state callbacks such as State_Idle, OnLaunchProjectile, Think and Collide. Use FireProfile for the parameter lookup and FireShot for the action that consumes ammo. Keep charge start time, elapsed hold, charge tier and visual intensity distinct. In retail the local name count can mean damage tiers, bolts per volley or live traps; JKX already has a separate owner and unit for each.
 

@@ -33,5 +33,6 @@ private:
 
 	void ReadLayers( );
 	void FreeLayers( );
+	void AltRadiusDamage( const idVec3 &origin, int startTime, float lastRadius );
 	void FlightAlerts( const idVec3 &position );
 };
