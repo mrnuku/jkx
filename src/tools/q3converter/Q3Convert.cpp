@@ -22241,6 +22241,53 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 	common->Warning( "jkxQ3Convert: player DEMP2 export failed" );
 }
 
+static bool PublishThermalDefinition( ) {
+	const char decls[] =
+		"model thermal_world_model\n{\nmesh models/jk2/thermal_world.md5mesh\n}\n"
+		"entityDef player_kyle_thermal\n{\n\"inherit\" \"player_kyle_demp2\"\n"
+		"\"def_weapon9\" \"weapon_thermal\"\n}\n"
+		"entityDef thermal_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_thermal\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"jkxWeaponThermal\"\n"
+		"\"model_view\" \"thermal_view_model\"\n\"model_view_strogg\" \"thermal_view_model\"\n"
+		"\"model_world\" \"thermal_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
+		"\"def_viewStyle\" \"thermal_view_style\"\n\"def_viewStyle1\" \"thermal_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"thermal_ammo\" \"1\"\n\"zoomFov\" "
+		"\"-1\"\n"
+		"\"fireRate\" \"0.8\"\n\"altFireRate\" \"0.4\"\n\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+		"\"def_projectile\" \"thermal_projectile\"\n\"def_altprojectile\" \"thermal_impact_projectile\"\n"
+		"\"snd_fire\" \"thermal_fire\"\n\"snd_alt_fire\" \"thermal_fire\"\n"
+		"\"snd_charge\" \"thermal_charge\"\n\"snd_raise\" \"thermal_select\"\n"
+		"\"inv_icon\" \"textures/jk2/thermal_icon\"\n\"inv_name\" \"#str_981122\"\n"
+		"\"flashRadius\" \"0\"\n\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef ammo_thermal\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/jk2/thermal_ammo.lwo\"\n\"inv_ammo_thermal\" \"4\"\n"
+		"\"inv_weapon\" \"weapon_thermal\"\n\"inv_name\" \"#str_981122\"\n"
+		"\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 16\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef weapon_thermal_pickup\n{\n\"inherit\" \"ammo_thermal\"\n"
+		"\"model\" \"models/jk2/thermal_world.md5mesh\"\n\"inv_ammo_thermal\" \"50\"\n}\n"
+		"entityDef thermal_projectile\n{\n\"corpse_impacts\" \"0\"\n\"inherit\" \"projectile_grenade\"\n"
+		"\"spawnclass\" \"jkxThermalProjectile\"\n\"model\" \"models/jk2/thermal_projectile.lwo\"\n"
+		"\"speed\" \"900\"\n\"velocity\" \"900 0 0\"\n\"gravity\" \"1\"\n\"fuse\" \"4\"\n\"fuse_atrest\" "
+		"\"0\"\n\"fuse_random\" \"0\"\n\"no_contents\" \"0\"\n\"health\" "
+		"\"15\"\n\"snd_warning\" \"thermal_warning\"\n"
+		"\"detonate_on_fuse\" \"1\"\n\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n"
+		"\"bounce\" \"0.65\"\n\"bounce_count\" \"-1\"\n\"mins\" \"-4 -4 -4\"\n\"maxs\" \"4 4 4\"\n"
+		"\"def_damage\" \"thermal_direct\"\n\"def_splash_damage\" \"thermal_damage\"\n"
+		"\"snd_fly\" \"thermal_flight\"\n\"snd_bounce\" \"thermal_bounce\"\n\"snd_explode\" "
+		"\"thermal_explode\"\n"
+		"\"fx_fly\" \"\"\n\"fx_impact\" \"\"\n\"detonate_fx_only\" \"1\"\n"
+		"\"fx_detonate\" \"effects/explosions/surface/medium.fx\"\n}\n"
+		"entityDef thermal_impact_projectile\n{\n\"inherit\" \"thermal_projectile\"\n"
+		"\"thermal_alt\" \"1\"\n\"detonate_on_world\" \"1\"\n}\n"
+		"entityDef thermal_direct\n{\n\"inherit\" \"thermal_damage\"\n\"damage\" \"100\"\n}\nentityDef "
+		"thermal_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" \"1800\"\n\"damage\" "
+		"\"90\"\n\"radius\" \"128\"\n\"noDifficultyScale\" \"1\"\n}\n";
+	return PublishGeneratedFile( "def/player_thermal.def", decls, sizeof( decls ) - 1 );
+}
+
 static void ExportJK2PlayerThermal( const char *base ) {
 	if ( fileSystem->ReadFile( "def/player_demp2.def", NULL ) <= 0 ) {
 		common->Warning( "jkxQ3Convert: export jk2-player-demp2 before the thermal bundle" );
@@ -22353,49 +22400,7 @@ static void ExportJK2PlayerThermal( const char *base ) {
 			owned.Append( textPaths[ i ] );
 		}
 	}
-	// The native projectile is the historical bounded timed/contact approximation.
-	// Raven's proximity arming and cylinder shockwave remain outside this asset stage.
-	const char decls[] =
-		"model thermal_world_model\n{\nmesh models/jk2/thermal_world.md5mesh\n}\n"
-		"entityDef player_kyle_thermal\n{\n\"inherit\" \"player_kyle_demp2\"\n"
-		"\"def_weapon9\" \"weapon_thermal\"\n}\n"
-		"entityDef thermal_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
-		"entityDef weapon_thermal\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"jkxWeaponThermal\"\n"
-		"\"model_view\" \"thermal_view_model\"\n\"model_view_strogg\" \"thermal_view_model\"\n"
-		"\"model_world\" \"thermal_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
-		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"1\"\n"
-		"\"def_viewStyle\" \"thermal_view_style\"\n\"def_viewStyle1\" \"thermal_view_style\"\n"
-		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"thermal_ammo\" \"1\"\n\"zoomFov\" "
-		"\"-1\"\n"
-		"\"fireRate\" \"0.8\"\n\"altFireRate\" \"0.4\"\n\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
-		"\"def_projectile\" \"thermal_projectile\"\n\"def_altprojectile\" \"thermal_impact_projectile\"\n"
-		"\"snd_fire\" \"thermal_fire\"\n\"snd_alt_fire\" \"thermal_fire\"\n"
-		"\"snd_charge\" \"thermal_charge\"\n\"snd_raise\" \"thermal_select\"\n"
-		"\"inv_icon\" \"textures/jk2/thermal_icon\"\n\"inv_name\" \"#str_981122\"\n"
-		"\"flashRadius\" \"0\"\n\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
-		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
-		"entityDef ammo_thermal\n{\n\"spawnclass\" \"idItem\"\n"
-		"\"model\" \"models/jk2/thermal_ammo.lwo\"\n\"inv_ammo_thermal\" \"4\"\n"
-		"\"inv_weapon\" \"weapon_thermal\"\n\"inv_name\" \"#str_981122\"\n"
-		"\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 16\"\n\"triggerbounds\" \"32 32 24\"\n"
-		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
-		"entityDef weapon_thermal_pickup\n{\n\"inherit\" \"ammo_thermal\"\n"
-		"\"model\" \"models/jk2/thermal_world.md5mesh\"\n\"inv_ammo_thermal\" \"50\"\n}\n"
-		"entityDef thermal_projectile\n{\n\"corpse_impacts\" \"1\"\n\"inherit\" \"projectile_grenade\"\n"
-		"\"spawnclass\" \"idProjectile\"\n\"model\" \"models/jk2/thermal_projectile.lwo\"\n"
-		"\"speed\" \"900\"\n\"velocity\" \"900 0 0\"\n\"gravity\" \"1\"\n\"fuse\" \"3\"\n"
-		"\"detonate_on_fuse\" \"1\"\n\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n"
-		"\"bounce\" \"0.65\"\n\"bounce_count\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
-		"\"def_damage\" \"thermal_damage\"\n\"def_splash_damage\" \"thermal_damage\"\n"
-		"\"snd_fly\" \"thermal_flight\"\n\"snd_bounce\" \"thermal_bounce\"\n\"snd_explode\" "
-		"\"thermal_explode\"\n"
-		"\"fx_fly\" \"\"\n\"fx_impact\" \"\"\n\"detonate_fx_only\" \"1\"\n"
-		"\"fx_detonate\" \"effects/explosions/surface/medium.fx\"\n}\n"
-		"entityDef thermal_impact_projectile\n{\n\"inherit\" \"thermal_projectile\"\n"
-		"\"thermal_alt\" \"1\"\n\"detonate_on_world\" \"1\"\n}\n"
-		"entityDef thermal_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" \"1800\"\n\"damage\" "
-		"\"90\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n";
-	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
+	if ( success && PublishThermalDefinition( ) ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 player thermal detonator bundle\n" );
 		return;
 	}
@@ -23163,6 +23168,13 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "jk2-player-thermal" ) &&
+		 !idStr::Icmp( args.Argv( 3 ), "--definition-only" ) ) {
+		if ( !PublishThermalDefinition( ) ) {
+			common->Warning( "jkxQ3Convert: thermal definition refresh failed" );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-thermal" ) == 0 ) {
 		ExportJK2PlayerThermal( args.Argv( 2 ) );
 		return;
@@ -23861,7 +23873,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-rocket-view <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-rocket <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-demp2 <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-player-thermal <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-player-thermal <retail base directory> [--definition-only]\n" );
 		common->Printf( "jkxQ3Convert jk2-e11-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-kyle-presentation <retail base directory> [--mesh-only]\n" );

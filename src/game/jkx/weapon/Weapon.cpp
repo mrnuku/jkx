@@ -33,6 +33,13 @@ void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float powe
 	nextAttackTime = gameLocal.time + profile.fireTime;
 	PlayAnim( ANIMCHANNEL_ALL, altFire ? "altfire" : "fire", 0 );
 	shotAnimating = true;
+	if ( AmmoAvailable( ) == 0 ) {
+		const jk2::weapon_t fired = jkxWeaponFire::FromClass( GetClassname( ) );
+		if ( fired == jk2::weapon_t::WP_THERMAL || fired == jk2::weapon_t::WP_TRIP_MINE ) {
+			jkxWeaponFire::OutOfAmmoChange( *owner, fired );
+			nextAttackTime = gameLocal.time + 50;
+		}
+	}
 }
 
 stateResult_t jkxWeapon::State_Raise( const stateParms_t &parms ) {
