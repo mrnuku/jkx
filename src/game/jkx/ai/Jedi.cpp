@@ -523,6 +523,9 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 			return RejectPhase( clip, "scripted_anim_declined" );
 		}
 	}
+	if ( spawnArgs.FindKey( "npc_force_target" ) ) {
+		EndForceChannel( false );
+	}
 	tactic = move == jkx::LS_NONE ? requested : READY;
 	if ( move == jkx::LS_A_FLIP_STAB || move == jkx::LS_A_FLIP_SLASH ) {
 		spawnArgs.SetFloat( "flipStartYaw", viewAxis[ 0 ].ToYaw( ) );
@@ -4068,7 +4071,8 @@ void jkxJedi::ReleaseGripTarget( ) {
 
 void jkxJedi::EndForceChannel( bool playRelease ) {
 	jkx::ClearForceArc( forceArcHandle );
-	if ( CombatPhase( ) != FORCE_CAST ) {
+	const bool casting = CombatPhase( ) == FORCE_CAST;
+	if ( !spawnArgs.FindKey( "npc_force_target" ) && !casting ) {
 		return;
 	}
 	const bool grip = spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP;
@@ -4083,9 +4087,12 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 		spawnArgs.Delete( "lightningStartEnd" );
 	}
 	spawnArgs.Delete( "npc_force_target" );
-	tactic = READY;
+	spawnArgs.Delete( "npc_force_channel" );
+	if ( tactic == FORCE_CAST ) {
+		tactic = READY;
+	}
 	const char *torsoClip = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
-	if ( !playRelease ) {
+	if ( !playRelease || !casting ) {
 		return;
 	}
 	if ( grip ) {
@@ -5738,6 +5745,10 @@ void jkxJedi::UpdateWallRun( ) {
 }
 
 void jkxJedi::ThinkNPC( ) {
+	// Pain and other reactions can take over the pose before the next power update.
+	if ( CombatPhase( ) != FORCE_CAST && spawnArgs.FindKey( "npc_force_target" ) ) {
+		EndForceChannel( false );
+	}
 	const int friendlyHits = spawnArgs.GetInt( "ffireCount" );
 	if ( health > 0 && friendlyHits > 0 && spawnArgs.GetInt( "ffireFadeDebounce" ) < gameLocal.time ) {
 		spawnArgs.SetInt( "ffireCount", friendlyHits - 1 );
