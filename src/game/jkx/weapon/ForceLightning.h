@@ -18,7 +18,7 @@ inline idVec3 LightningHand( idActor &caster ) {
 	return start;
 }
 
-inline void ApplyLightningDamage( idActor &caster, idEntity *target, const idVec3 &forward, int coneDamage ) {
+inline void ForceLightningDamage( idActor &caster, idEntity *target, const idVec3 &forward, int coneDamage ) {
 	if ( !target || !target->fl.takedamage || target->spawnArgs.GetBool( "force_immune" ) ) {
 		return;
 	}
@@ -85,7 +85,7 @@ inline void ShootNarrowLightning( idActor &caster, const idVec3 &forward ) {
 		}
 		break;
 	}
-	ApplyLightningDamage( caster, target, forward, 0 );
+	ForceLightningDamage( caster, target, forward, 0 );
 }
 
 inline void ShootWideLightning( idActor &caster, const idVec3 &forward ) {
@@ -127,7 +127,7 @@ inline void ShootWideLightning( idActor &caster, const idVec3 &forward ) {
 		int damage = 1;
 		damage += int( distance < 100.0f ) + int( distance < 200.0f );
 		damage += int( dot > 0.9f ) + int( dot > 0.7f );
-		ApplyLightningDamage( caster, target, direction, damage );
+		ForceLightningDamage( caster, target, direction, damage );
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
 }

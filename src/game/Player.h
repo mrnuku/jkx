@@ -1365,7 +1365,8 @@ private:
 	// mekberg:	added sethealth
 	void					Event_SetHealth					( float newHealth );
 	void					Event_SetArmor					( float newArmor );
-	void UseJK2ForceSelf( bool heal );
+	void ForceHeal( );
+	void ForceSpeed( );
 	void TriggerJK2ForceBinding( int selected );
 	void UpdateJK2ForceBinding( );
 	int	 forceHeldBinding	 = -1;
@@ -1373,7 +1374,7 @@ private:
 	bool forceJumpRequested	 = false;
 	void UpdateJK2ForceHeal( );
 	void UpdateJK2ForceGrip( );
-	void UseJK2MindTrick( );
+	void ForceTelepathy( );
 	void ClearJK2MindTrick( );
 	void UpdateJK2ForceLightning( );
 	void PresentJK2ForceLightning( );
