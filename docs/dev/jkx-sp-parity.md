@@ -3,7 +3,7 @@
 The reference is the installed Jedi Outcast PK3 stack and the original source
 release mirror at `85f58467344d3ccbc6e2501a9af573ff4488a898`. OpenJK2 source at
 `260c59c2907187af555a676fe0cc798893bf7757` supplies the readable reference
-paths below. The Kejim campaign remains open in the roadmap.
+paths below. The Kejim campaign remains open in the roadmap. For function and variable ownership, see the [mission scripting, cinematics and camera crosswalk](jkx-mission-source-inventory.md).
 
 ## Campaign coverage
 
