@@ -83,7 +83,7 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 	if ( selectingForce ) {
 		static const char *const iconsByPower[] = { "heal", "speed", "push", "pull", "telepathy", "grip", "l1" };
 		for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; ++i ) {
-			if ( player.spawnArgs.GetInt( JK2_FORCE_BINDINGS[ i ].rank ) > 0 ) {
+			if ( player.spawnArgs.GetInt( JK2_FORCE_BINDINGS[ i ].powerLevelKey ) > 0 ) {
 				if ( idStr::Icmp( selectedForcePower.GetString( ), JK2_FORCE_BINDINGS[ i ].name ) == 0 ) {
 					center = icons.Num( );
 				}
@@ -248,8 +248,8 @@ static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool
 	}
 	ClassicPic( 560, 400, 80, 80, "jk2/classic/hudright_innerframe", false, datapad );
 	for ( const jk2ForceBinding_t &binding : JK2_FORCE_BINDINGS ) {
-		if ( player.spawnArgs.GetInt( binding.rank ) > 0 ) {
-			ClassicTicks( true, float( JK2ForceEnergy( player.spawnArgs ) ) / JK2_FORCE_MAX_ENERGY, datapad );
+		if ( player.spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
+			ClassicTicks( true, float( GetForcePower( player.spawnArgs ) ) / JK2_FORCE_MAX_ENERGY, datapad );
 			break;
 		}
 	}
