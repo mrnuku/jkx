@@ -50,6 +50,8 @@ A quoted JKX key is part of an actor dictionary or a console interface. A C++ lo
 
 ### Local variables in rank-three Lightning
 
+Instant-shot evasion is owned by [jkxJedi::DodgeEvasion](jkx-jedi-source-inventory.md#m099). Force Lightning and hitscan weapons both call this actor decision.
+
 | Outcast local | JKX local | What the value measures |
 |---|---|---|
 | `self`, `traceEnt` | `caster`, `target` | The acting entity and one candidate from the area query. In this branch the candidate can be rejected before the visibility trace. |

@@ -10738,7 +10738,7 @@ idEntity* idGameLocal::HitScan(
 			if ( disruptor && !isClient && owner && dodgedShots < 10 ) {
 				idEntity *target = GetTraceEntity( tr );
 				if ( target && target->IsType( jkxJedi::Type ) &&
-					 static_cast<jkxJedi *>( target )->DodgeInstantShot( *owner, start, end ) ) {
+					 static_cast<jkxJedi *>( target )->DodgeEvasion( *owner, start, end ) ) {
 					++dodgedShots;
 					start			 = tr.endpos;
 					additionalIgnore = target;

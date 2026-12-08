@@ -29,7 +29,7 @@ public:
 										  idVec3 &outgoing, bool canReflect ) override;
 
 public:
-	bool DodgeInstantShot( idEntity &shooter, const idVec3 &start, const idVec3 &end );
+	bool DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3 &end );
 	static bool AreAllies( const idActor &a, const idActor &b );
 	bool ReceivesAlliedHit( const idEntity *attacker ) const;
 	void AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
@@ -228,7 +228,7 @@ private:
 	void SaberStartMissileBlockCheck( );
 	bool SaberBlockGo( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
 					   const idVec3 &tipDelta );
-	bool EvadeApproach( idActor &opponent, bool attacking );
+	bool EvasionSaber( idActor &opponent, bool attacking );
 	void RequestEvasionPush( idActor &opponent );
 	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase = true,
 							const idEntity *landingTarget = NULL );
