@@ -84,6 +84,7 @@ runtime_data = [
   ['def', 'forcegem.def'],
   ['def', 'mouse.def'],
   ['effects', 'force_arc.fx'],
+  ['effects', 'force_touch.fx'],
   ['materials', 'force_puff.mtr'],
   ['effects', 'probe_explosion.fx'],
   ['effects', 'turret_pain.fx'],

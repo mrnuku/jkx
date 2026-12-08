@@ -16518,6 +16518,9 @@ void idPlayer::ForceTelepathy( ) {
 		 spawnArgs.GetInt( "force_weapon_until" ) - gameLocal.time >= 800 ) {
 		return;
 	}
+	idVec3		touchPoint	   = trace.endpos;
+	idVec3		touchDirection = trace.c.normal;
+	bool		playTouch	   = false;
 	int			cost	= JK2_MIND_TRICK_COST;
 	const char *gesture = "BOTH_MINDTRICK1";
 	const bool	organic = target->IsType( jkxNPC::Type ) && !target->IsType( jkxGroundDroid::Type ) &&
@@ -16551,9 +16554,13 @@ void idPlayer::ForceTelepathy( ) {
 			spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( actor ) );
 			actor->ClearEnemy( );
 		}
+		touchDirection = actor->viewAxis[ 0 ];
+		jk2::ActorSightPose( *actor, touchPoint, &touchDirection, false );
+		playTouch = true;
 	} else {
 		gesture = "BOTH_MINDTRICK2";
 		if ( powerLevel > 1 && trace.fraction * 2048.0f > 64.0f ) {
+			playTouch = true;
 			jk2::AddAlertEvent( *this, trace.endpos, 512.0f, jk2::alertLevel_t::SUSPICIOUS, jk2::alertType_t::SOUND,
 								true );
 			jk2::AddAlertEvent( *this, trace.endpos, 512.0f, jk2::alertLevel_t::SUSPICIOUS, jk2::alertType_t::SIGHT,
@@ -16567,7 +16574,10 @@ void idPlayer::ForceTelepathy( ) {
 		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 	}
 	StartJK2ForceGesture( *this, gesture, 1000 );
-	jkx::PlayForceCue( *this, "snd_mindtrick" );
+	if ( playTouch ) {
+		gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/force_touch", false ), touchPoint,
+							  touchDirection.ToMat3( ) );
+	}
 }
 
 void idPlayer::UpdateJK2ForceLightning( ) {

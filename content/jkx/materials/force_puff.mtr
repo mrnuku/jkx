@@ -10,3 +10,6 @@ jk2/force/puff
 		colored
 	}
 }
+
+// Hold full brightness through the first half of the spark lifetime.
+table forceTouchFade { clamp { 0, 0, 0, 0, .25, .6, 1 } }
