@@ -8,6 +8,5 @@ public:
 
 protected:
 	fireProfile_t FireProfile( bool altFire ) const override;
-	void ProcessTrigger( bool altFire ) override;
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 };

@@ -229,10 +229,6 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
 			return NULL;
 		}
-		if ( ( sharedWeapon == jk2::weapon_t::WP_TRIP_MINE || sharedWeapon == jk2::weapon_t::WP_DET_PACK ) &&
-			 jkxDeployedCharge::CountOwnedCharges( this ) >= 16 ) {
-			return NULL;
-		}
 		// Resolve the firing mode in the same order as rvWeapon. A stock parent
 		// may provide a hitscan alongside the converted weapon's projectile.
 		const char *name = weaponDefinition->GetString( alternate ? "def_npcaltprojectile" : "def_npcprojectile" );

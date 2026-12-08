@@ -4184,3 +4184,7 @@ Outcast single-player applies pitch jitter up to one degree on primary fire and 
 ### Thermal throw speed
 
 Six staged Pit throws covered primary and alternate release at 64, 448 and 1,088 ms. The measured forward speeds were 135, 448 and 900 units/s respectively after removing the live thrower’s 120-unit/s vertical impulse. Previously the primary throw bypassed charge scaling entirely, while alternate fire selected one of three speeds. NPC-targeted lob selection is a separate comparison.
+
+### Remote charges and mine ownership
+
+In Pit, five ordinary 100 ms primary presses exhausted the DetPack reserve. The remote still fired with zero ammunition and accepted all five packs. Each pack schedules its explosion 100–200 ms later. Trip mines retire the oldest owned mine on the eleventh placement. This replacement rule was compared with WP_RemoveOldTraps in source.

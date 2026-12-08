@@ -14,7 +14,9 @@ public:
 	void Hide( ) override;
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 
-	static int CountOwnedCharges( const idEntity *owner );
+	void Launch( const idVec3 &start, const idVec3 &dir, const idVec3 &pushVelocity, float timeSinceFire,
+				 float damagePower ) override;
+	static bool HasDetPacks( const idEntity *owner, const char *weaponName );
 	static int DetonateDetPacks( idEntity *owner );
 
 private:

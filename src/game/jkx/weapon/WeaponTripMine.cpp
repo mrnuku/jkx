@@ -14,12 +14,6 @@ jkxWeapon::fireProfile_t jkxWeaponTripMine::FireProfile( bool altFire ) const {
 	return jkxWeaponFire::Profile( jk2::weapon_t::WP_TRIP_MINE, altFire );
 }
 
-void jkxWeaponTripMine::ProcessTrigger( bool altFire ) {
-	if ( jkxDeployedCharge::CountOwnedCharges( owner ) < 16 ) {
-		jkxWeapon::ProcessTrigger( altFire );
-	}
-}
-
 void jkxWeaponTripMine::OnLaunchProjectile( idProjectile *projectile ) {
 	jkxWeapon::OnLaunchProjectile( projectile );
 	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {

@@ -28,46 +28,62 @@ bool jkxDeployedCharge::ActiveDeployment( ) const {
 	return !IsHidden( ) && ( state == LAUNCHED || state == STUCK );
 }
 
-int jkxDeployedCharge::CountOwnedCharges( const idEntity *source ) {
-	int count = 0;
-	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
-		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL && entity->IsType( jkxDeployedCharge::Type ) ) {
-			jkxDeployedCharge *charge = static_cast<jkxDeployedCharge *>( entity );
-			if ( charge->GetOwner( ) == source && charge->ActiveDeployment( ) ) {
-				++count;
+void jkxDeployedCharge::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 &pushVelocity, float timeSinceFire,
+								float damagePower ) {
+	idProjectile::Launch( start, dir, pushVelocity, timeSinceFire, damagePower );
+	if ( spawnArgs.GetInt( "deploy" ) != 1 || gameLocal.isClient ) {
+		return;
+	}
+	idList<jkxDeployedCharge *> traps;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent != NULL; ent = ent->spawnNode.Next( ) ) {
+		if ( ent != this && ent->IsType( Type ) ) {
+			jkxDeployedCharge *trap = static_cast<jkxDeployedCharge *>( ent );
+			if ( trap->GetOwner( ) == GetOwner( ) && trap->spawnArgs.GetInt( "deploy" ) == 1 &&
+				 trap->ActiveDeployment( ) ) {
+				traps.Append( trap );
 			}
 		}
 	}
-	return count;
+	for ( int i = 0; i + 9 < traps.Num( ); ++i ) {
+		traps[ i ]->Hide( );
+		traps[ i ]->GetPhysics( )->SetContents( 0 );
+		traps[ i ]->CancelEvents( &EV_Explode );
+		traps[ i ]->PostEventMS( &EV_Remove, 0 );
+	}
+}
+
+bool jkxDeployedCharge::HasDetPacks( const idEntity *source, const char *weaponName ) {
+	if ( idStr::Icmp( weaponName, "weapon_detpack" ) ) {
+		return false;
+	}
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent != NULL; ent = ent->spawnNode.Next( ) ) {
+		if ( ent->IsType( Type ) ) {
+			const jkxDeployedCharge *pack = static_cast<jkxDeployedCharge *>( ent );
+			if ( pack->GetOwner( ) == source && pack->spawnArgs.GetInt( "deploy" ) == 2 && pack->ActiveDeployment( ) &&
+				 !pack->spawnArgs.GetBool( "remoteTriggered" ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
-	idStaticList<idEntityPtr<jkxDeployedCharge>, 16> charges;
-	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
-		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity == NULL || !entity->IsType( jkxDeployedCharge::Type ) ) {
+	int count = 0;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent != NULL; ent = ent->spawnNode.Next( ) ) {
+		if ( !ent->IsType( Type ) ) {
 			continue;
 		}
-		jkxDeployedCharge *charge = static_cast<jkxDeployedCharge *>( entity );
-		if ( charge->GetOwner( ) == source && charge->spawnArgs.GetInt( "deploy" ) == 2 &&
-			 charge->ActiveDeployment( ) ) {
-			if ( charges.Num( ) == charges.Max( ) ) {
-				gameLocal.Warning( "JKX remote charge count exceeds the native deployment limit" );
-				return 0;
-			}
-			idEntityPtr<jkxDeployedCharge> pointer;
-			pointer = charge;
-			charges.Append( pointer );
+		jkxDeployedCharge *pack = static_cast<jkxDeployedCharge *>( ent );
+		if ( pack->GetOwner( ) == source && pack->spawnArgs.GetInt( "deploy" ) == 2 && pack->ActiveDeployment( ) &&
+			 !pack->spawnArgs.GetBool( "remoteTriggered" ) ) {
+			pack->spawnArgs.SetBool( "remoteTriggered", true );
+			pack->CancelEvents( &EV_Explode );
+			pack->PostEventMS( &EV_Explode, 100 + gameLocal.random.RandomInt( 101 ) );
+			++count;
 		}
 	}
-	for ( int i = 0; i < charges.Num( ); ++i ) {
-		jkxDeployedCharge *charge = charges[ i ].GetEntity( );
-		if ( charge != NULL && charge->ActiveDeployment( ) ) {
-			charge->Explode( NULL, true );
-		}
-	}
-	return charges.Num( );
+	return count;
 }
 
 bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) {
