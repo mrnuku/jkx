@@ -66,7 +66,7 @@ def run(q4):
         "waitMsec 200", "testMission call reportCharm", "wait 8", "saveGame force_charm_fixture",
         "wait 8", "loadGame force_charm_fixture", "wait 10", "testMission call reportCharm",
         "waitMsec 16000", "testMission call reportCharm", "wait 8", "testMission call aimAtWall",
-        "wait 8", "ai_debugActions *", "force mindtrick", "wait 10", "quit",
+        "wait 8", "ai_debugActions *", "force mindtrick", "wait 10", "printEffects effects/jk2/force_touch", "quit",
     ]
     cfg = game / "configs" / (label + ".cfg")
     cfg.write_text("\n".join(commands), encoding="ascii")
@@ -91,6 +91,7 @@ def run(q4):
     casts = re.findall(r"^CHARM_RESULT (\d+) (\d+) (\d+)", log, re.M)
     assert len(casts) == 3 and casts[0][0] == "50" and casts[0][2] == "1", casts
     assert casts[0][1:] == casts[1][1:] and casts[2][1:] == ("0", "0"), casts
+    assert "effect effects/jk2/force_touch" in log and "sprite" in log
     alerts = re.findall(r"NPC_ALERT .*?owner=player1 .*?type=(\d+) level=1 radius=512 ", log)
     assert alerts == ["0", "1"], alerts
     print("Heal start, stop and recovery:", poses)
