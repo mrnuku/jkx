@@ -9,9 +9,9 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponBowcaster )
 END_CLASS
 
 void jkxWeaponBowcaster::CancelTrigger( ) {
-	if ( chargeStart >= 0 ) {
+	if ( weaponChargeTime >= 0 ) {
 		StopSound( SND_CHANNEL_ITEM, false );
-		chargeStart = -1;
+		weaponChargeTime = -1;
 	}
 }
 
@@ -20,12 +20,12 @@ void jkxWeaponBowcaster::CleanupWeapon( ) {
 }
 
 void jkxWeaponBowcaster::Save( idSaveGame *savefile ) const {
-	savefile->WriteInt( chargeStart );
+	savefile->WriteInt( weaponChargeTime );
 }
 
 void jkxWeaponBowcaster::Restore( idRestoreGame *savefile ) {
-	savefile->ReadInt( chargeStart );
-	resumeCharge = chargeStart >= 0;
+	savefile->ReadInt( weaponChargeTime );
+	resumeCharge = weaponChargeTime >= 0;
 }
 
 void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
@@ -42,11 +42,11 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		}
 		return;
 	}
-	if ( chargeStart >= 0 ) {
+	if ( weaponChargeTime >= 0 ) {
 		if ( wsfl.attack ) {
 			return;
 		}
-		const int elapsed = Max( 0, gameLocal.time - chargeStart );
+		const int			elapsed = Max( 0, gameLocal.time - weaponChargeTime );
 		const fireProfile_t profile = jkxWeaponFire::Profile( jk2::weapon_t::WP_BOWCASTER, false, elapsed );
 		CancelTrigger( );
 		// Preserve the historical all-or-nothing charged burst. Spending is
@@ -58,7 +58,7 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		return;
 	}
 	if ( wsfl.attack && gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 5 ) {
-		chargeStart = gameLocal.time;
+		weaponChargeTime = gameLocal.time;
 		StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
 	}
 }

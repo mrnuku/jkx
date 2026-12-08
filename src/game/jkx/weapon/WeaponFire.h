@@ -35,5 +35,5 @@ public:
 	static void PrepareHitscan( idDict &attack, jk2::weapon_t weapon, bool altFire, int charge );
 	static bool GuideRocket( idProjectile &projectile, idEntity *target, int lockMsec );
 	static void ShotShaderParms( idEntity &model, float diversity );
-	static bool StrikeBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction );
+	static bool FireStunBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction );
 };

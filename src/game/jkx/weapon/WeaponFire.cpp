@@ -212,7 +212,7 @@ void jkxWeaponFire::PrepareHitscan( idDict &attack, jk2::weapon_t weapon, bool a
 	attack.SetBool( "hide_killed", full );
 }
 
-bool jkxWeaponFire::StrikeBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction ) {
+bool jkxWeaponFire::FireStunBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction ) {
 	// Outcast WP_TraceSetStart and WP_FireStunBaton use the same five-unit hull.
 	const idBounds hull	  = idBounds( vec3_origin ).Expand( 5.0f );
 	idVec3		   center = owner.GetPhysics( )->GetOrigin( );

@@ -170,7 +170,7 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 			return false;
 		}
 		EnsureWeaponAttachment( attackName );
-		const bool hit = jkxWeaponFire::StrikeBaton( *this, InfantryMuzzle( attackName ), viewAxis[ 0 ] );
+		const bool hit = jkxWeaponFire::FireStunBaton( *this, InfantryMuzzle( attackName ), viewAxis[ 0 ] );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "NPC_BATON_SWING actor=%s hit=%d\n", GetName( ), int( hit ) );
 		}

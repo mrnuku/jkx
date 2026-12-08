@@ -19,9 +19,9 @@ void jkxWeaponBryar::Spawn( ) {
 }
 
 void jkxWeaponBryar::CancelCharge( ) {
-	if ( chargeStart >= 0 ) {
+	if ( weaponChargeTime >= 0 ) {
 		StopSound( SND_CHANNEL_ITEM, false );
-		chargeStart = -1;
+		weaponChargeTime = -1;
 	}
 }
 
@@ -31,20 +31,20 @@ void jkxWeaponBryar::CleanupWeapon( ) {
 
 void jkxWeaponBryar::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( nextAttackTime );
-	savefile->WriteInt( chargeStart );
+	savefile->WriteInt( weaponChargeTime );
 	savefile->WriteBool( requireAltRelease );
 	savefile->WriteBool( shotAnimating );
 }
 
 void jkxWeaponBryar::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( nextAttackTime );
-	savefile->ReadInt( chargeStart );
+	savefile->ReadInt( weaponChargeTime );
 	savefile->ReadBool( requireAltRelease );
 	savefile->ReadBool( shotAnimating );
-	resumeCharge = chargeStart >= 0;
+	resumeCharge = weaponChargeTime >= 0;
 }
 
-void jkxWeaponBryar::FireShot( bool altFire, int charge, float impactCharge ) {
+void jkxWeaponBryar::FireBryarPistol( bool altFire, int charge, float impactCharge ) {
 	// The projectile carries visual charge separately from its stepped damage.
 	if ( !AttackWithAmmoCost( altFire, 1, 0.0f, 0.0f, float( charge ), charge, true, impactCharge ) ) {
 		return;
@@ -130,35 +130,35 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		shotAnimating = false;
 	}
 	const int ammo = AmmoAvailable( );
-	if ( ammo == 0 && ( altFire || wsfl.attack || chargeStart >= 0 ) && gameLocal.time >= nextAttackTime ) {
+	if ( ammo == 0 && ( altFire || wsfl.attack || weaponChargeTime >= 0 ) && gameLocal.time >= nextAttackTime ) {
 		CancelCharge( );
 		nextAttackTime = gameLocal.time + 500;
 		jkxWeaponFire::OutOfAmmoChange( *owner, jk2::weapon_t::WP_BRYAR_PISTOL );
 		return SRESULT_WAIT;
 	}
 	if ( altFire ) {
-		if ( chargeStart < 0 && ammo != 0 && gameLocal.time >= nextAttackTime ) {
-			chargeStart = gameLocal.time;
+		if ( weaponChargeTime < 0 && ammo != 0 && gameLocal.time >= nextAttackTime ) {
+			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
 		}
 		return SRESULT_WAIT;
 	}
-	if ( chargeStart >= 0 ) {
+	if ( weaponChargeTime >= 0 ) {
 		constexpr int chargeStep = 200;
 		constexpr int maxCharge	 = 5;
-		const int	  held		 = gameLocal.time - chargeStart;
+		const int	  held		 = gameLocal.time - weaponChargeTime;
 		const int	  level		 = jkxWeaponFire::Profile( jk2::weapon_t::WP_BRYAR_PISTOL, true, held ).charge;
 		CancelCharge( );
 		if ( ammo != 0 ) {
 			const int	availableCharge = ammo < 0 ? maxCharge : Min( ammo, maxCharge );
 			const float visualCharge	= idMath::ClampFloat( 0.0f, float( availableCharge ) / maxCharge,
 															  float( held ) / ( chargeStep * maxCharge ) );
-			FireShot( true, Min( level, availableCharge ), visualCharge );
+			FireBryarPistol( true, Min( level, availableCharge ), visualCharge );
 		}
 		return SRESULT_WAIT;
 	}
 	if ( wsfl.attack && ammo != 0 && gameLocal.time >= nextAttackTime ) {
-		FireShot( false, 1 );
+		FireBryarPistol( false, 1 );
 		return SRESULT_WAIT;
 	}
 	return SRESULT_WAIT;

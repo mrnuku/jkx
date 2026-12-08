@@ -9,12 +9,12 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponDisruptor )
 END_CLASS
 
 void jkxWeaponDisruptor::Save( idSaveGame *savefile ) const {
-	savefile->WriteInt( chargeStart );
+	savefile->WriteInt( weaponChargeTime );
 }
 
 void jkxWeaponDisruptor::Restore( idRestoreGame *savefile ) {
-	savefile->ReadInt( chargeStart );
-	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
+	savefile->ReadInt( weaponChargeTime );
+	weaponChargeTime = idMath::ClampInt( -1, gameLocal.time, weaponChargeTime );
 }
 
 jkxWeapon::fireProfile_t jkxWeaponDisruptor::FireProfile( bool altFire ) const {
@@ -22,9 +22,9 @@ jkxWeapon::fireProfile_t jkxWeaponDisruptor::FireProfile( bool altFire ) const {
 }
 
 void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
-	if ( chargeStart >= 0 ) {
+	if ( weaponChargeTime >= 0 ) {
 		if ( !wsfl.attack ) {
-			ReleaseCharge( );
+			DisruptorAltFire( );
 		}
 		return;
 	}
@@ -33,7 +33,7 @@ void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 	}
 	if ( owner->IsZoomed( ) ) {
 		if ( AmmoAvailable( ) >= 3 ) {
-			chargeStart = gameLocal.time;
+			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
 		}
 		return;
@@ -45,8 +45,9 @@ void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 	}
 }
 
-void jkxWeaponDisruptor::ReleaseCharge( ) {
-	const int units = jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, true, gameLocal.time - chargeStart ).charge;
+void jkxWeaponDisruptor::DisruptorAltFire( ) {
+	const int units =
+		jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, true, gameLocal.time - weaponChargeTime ).charge;
 	CancelTrigger( );
 	fireProfile_t profile = FireProfile( true );
 	profile.energyPerShot *= units;
@@ -59,8 +60,8 @@ void jkxWeaponDisruptor::ReleaseCharge( ) {
 }
 
 void jkxWeaponDisruptor::CancelTrigger( ) {
-	if ( chargeStart >= 0 ) {
-		chargeStart = -1;
+	if ( weaponChargeTime >= 0 ) {
+		weaponChargeTime = -1;
 		StopSound( SND_CHANNEL_WEAPON, false );
 	}
 }
