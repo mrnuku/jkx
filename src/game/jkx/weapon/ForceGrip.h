@@ -95,6 +95,27 @@ inline bool TurnGrippedNPC( idAI &target, float turnRate, float &yaw, float &pit
 	return true;
 }
 
+// A grip can replace a full-body saber animation while its native channels are disabled.
+inline void RecoverPlayerGripPose( idPlayer &player, idAnimState &legs, idAnimState &torso ) {
+	const int recovery = player.spawnArgs.GetInt( "gripRecoveryUntil" );
+	if ( !recovery || gameLocal.inCinematic || player.spawnArgs.GetBool( "script_player_locked" ) ) {
+		return;
+	}
+	idAnimator *animator = player.GetAnimator( );
+	if ( legs.Disabled( ) &&
+		 idStr::Icmpn( animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
+		legs.Enable( 2 );
+	}
+	if ( torso.Disabled( ) && gameLocal.time >= player.spawnArgs.GetInt( "gripTorsoUntil" ) &&
+		 idStr::Icmpn( animator->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
+		torso.Enable( 2 );
+	}
+	if ( gameLocal.time >= recovery ) {
+		player.spawnArgs.Delete( "gripRecoveryUntil" );
+		player.spawnArgs.Delete( "gripTorsoUntil" );
+	}
+}
+
 inline void ReleaseGripHold( idEntity &target, int rank ) {
 	if ( rank > 1 ) {
 		idVec3 velocity = target.GetPhysics( )->GetLinearVelocity( );
