@@ -35,7 +35,7 @@ void jkxSentry::Spawn( ) {
 void jkxSentry::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( phase );
 	savefile->WriteInt( nextAction );
-	savefile->WriteInt( burstShots );
+	savefile->WriteInt( burstCount );
 	savefile->WriteInt( totalShots );
 	savefile->WriteInt( skill );
 }
@@ -45,7 +45,7 @@ void jkxSentry::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( savedPhase );
 	phase = static_cast<phase_t>( savedPhase );
 	savefile->ReadInt( nextAction );
-	savefile->ReadInt( burstShots );
+	savefile->ReadInt( burstCount );
 	savefile->ReadInt( totalShots );
 	savefile->ReadInt( skill );
 	ResolveMuzzles( );
@@ -68,8 +68,8 @@ void jkxSentry::SetPhase( phase_t next, int duration ) {
 	spawnArgs.SetBool( "sentry_shielded", phase == SHIELDED );
 }
 
-bool jkxSentry::FireBolt( idActor &target ) {
-	const int muzzle = burstShots % 3;
+bool jkxSentry::Fire( idActor &target ) {
+	const int muzzle = burstCount % 3;
 	idVec3	  position;
 	idMat3	  axis;
 	if ( muzzleJoints[ muzzle ] == INVALID_JOINT ||
@@ -113,7 +113,7 @@ void jkxSentry::ThinkNPC( ) {
 	switch ( phase ) {
 		case SHIELDED:
 			if ( visible ) {
-				burstShots = 0;
+				burstCount = 0;
 				PlayClip( "powerup", false );
 				StartSound( "snd_shield_open", SND_CHANNEL_ANY, 0, false, NULL );
 				StartSound( "snd_hover_combat", SND_CHANNEL_BODY, 0, false, NULL );
@@ -129,7 +129,7 @@ void jkxSentry::ThinkNPC( ) {
 				SetPhase( EXPOSED, 500 + gameLocal.random.RandomInt( 1501 ) );
 			} else {
 				const int interval = 250 - skill * 100;
-				if ( FireBolt( *static_cast<idActor *>( target ) ) && ++burstShots == 7 ) {
+				if ( Fire( *static_cast<idActor *>( target ) ) && ++burstCount == 7 ) {
 					SetPhase( EXPOSED, 500 + gameLocal.random.RandomInt( 1501 ) );
 				} else {
 					nextAction = gameLocal.time + interval;
@@ -156,7 +156,7 @@ void jkxSentry::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &d
 	if ( damage == NULL || !damage->GetBool( "demp" ) ) {
 		return;
 	}
-	burstShots = 0;
+	burstCount = 0;
 	SetPhase( SHIELDED, 9000 + gameLocal.random.RandomInt( 3001 ) );
 	PlayClip( "shield", false );
 	StartSound( "snd_pain", SND_CHANNEL_ANY, 0, false, NULL );
