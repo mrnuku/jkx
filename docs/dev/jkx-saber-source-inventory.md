@@ -4,6 +4,8 @@ This report follows Jedi Outcast single-player from input or NPC intent through 
 
 [State machine](#following-a-swing-through-the-state-machine) · [Functional crosswalk](#functional-crosswalk) · [Outcast definitions](#outcast-sp-definition-index) · [JKX definitions](#jkx-definition-index) · [Coverage and counts](#inventory-coverage) · [Naming review](#saber-naming-review)
 
+For Force spending, casting, targeting and Jedi power selection, see the [Force power function and variable crosswalk](jkx-force-source-inventory.md).
+
 ## Where to start
 
 | Question | Outcast SP | JKX |
