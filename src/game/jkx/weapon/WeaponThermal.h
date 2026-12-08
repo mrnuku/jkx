@@ -10,8 +10,8 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 protected:
-	fireProfile_t FireProfile( bool alternate ) const override;
-	void ProcessTrigger( bool alternate ) override;
+	fireProfile_t FireProfile( bool altFire ) const override;
+	void ProcessTrigger( bool altFire ) override;
 	void CancelTrigger( ) override;
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 

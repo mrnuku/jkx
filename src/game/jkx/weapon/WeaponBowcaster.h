@@ -15,7 +15,7 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 protected:
-	void ProcessTrigger( bool alternate ) override;
+	void ProcessTrigger( bool altFire ) override;
 	void CancelTrigger( ) override;
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 

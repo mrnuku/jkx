@@ -1989,7 +1989,7 @@ Declaration, data table or other file-level reference.
 | Line | Definition | Crosswalk |
 |---:|---|---|
 | 43 | [`jkxWeaponFire::Equipped`](../../src/game/jkx/weapon/WeaponFire.cpp#L43) | — |
-| 286 | [`jkxWeaponFire::SelectAfterEmpty`](../../src/game/jkx/weapon/WeaponFire.cpp#L286) | — |
+| 286 | [`jkxWeaponFire::OutOfAmmoChange`](../../src/game/jkx/weapon/WeaponFire.cpp#L286) | — |
 
 ### [src/game/jkx/weapon/WeaponSaber.cpp](../../src/game/jkx/weapon/WeaponSaber.cpp)
 

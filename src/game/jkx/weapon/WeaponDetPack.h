@@ -10,7 +10,7 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 protected:
-	void ProcessTrigger( bool alternate ) override;
+	void ProcessTrigger( bool altFire ) override;
 
 private:
 	bool remoteAnimating = false;

@@ -11,7 +11,7 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 protected:
-	fireProfile_t FireProfile( bool alternate ) const override;
+	fireProfile_t FireProfile( bool altFire ) const override;
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 
 private:

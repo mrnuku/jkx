@@ -8,8 +8,8 @@
 CLASS_DECLARATION( jkxWeapon, jkxWeaponRepeater )
 END_CLASS
 
-jkxWeapon::fireProfile_t jkxWeaponRepeater::FireProfile( bool alternate ) const {
-	return jkxWeaponFire::Profile( jk2::weapon_t::WP_REPEATER, alternate );
+jkxWeapon::fireProfile_t jkxWeaponRepeater::FireProfile( bool altFire ) const {
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_REPEATER, altFire );
 }
 
 void jkxWeaponRepeater::OnLaunchProjectile( idProjectile *projectile ) {
@@ -17,12 +17,12 @@ void jkxWeaponRepeater::OnLaunchProjectile( idProjectile *projectile ) {
 	if ( projectile == NULL ) {
 		return;
 	}
-	const bool alternate = projectile->spawnArgs.GetBool( "repeater_alt" );
+	const bool altFire	 = projectile->spawnArgs.GetBool( "repeater_alt" );
 	idVec3	   velocity	 = projectile->GetPhysics( )->GetLinearVelocity( );
 	jkxWeaponFire::FinishProjectile( *projectile );
 	velocity = projectile->GetPhysics( )->GetLinearVelocity( );
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
-		gameLocal.Printf( "JKX_REPEATER_SHOT %d %d %d %.2f %.2f\n", gameLocal.time, int( alternate ), TotalAmmoCount( ),
+		gameLocal.Printf( "JKX_REPEATER_SHOT %d %d %d %.2f %.2f\n", gameLocal.time, int( altFire ), TotalAmmoCount( ),
 						  velocity.Length( ), velocity.z );
 	}
 }

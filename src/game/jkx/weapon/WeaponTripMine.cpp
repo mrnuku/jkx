@@ -10,13 +10,13 @@
 CLASS_DECLARATION( jkxWeapon, jkxWeaponTripMine )
 END_CLASS
 
-jkxWeapon::fireProfile_t jkxWeaponTripMine::FireProfile( bool alternate ) const {
-	return jkxWeaponFire::Profile( jk2::weapon_t::WP_TRIP_MINE, alternate );
+jkxWeapon::fireProfile_t jkxWeaponTripMine::FireProfile( bool altFire ) const {
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_TRIP_MINE, altFire );
 }
 
-void jkxWeaponTripMine::ProcessTrigger( bool alternate ) {
+void jkxWeaponTripMine::ProcessTrigger( bool altFire ) {
 	if ( jkxDeployedCharge::CountOwned( owner ) < 16 ) {
-		jkxWeapon::ProcessTrigger( alternate );
+		jkxWeapon::ProcessTrigger( altFire );
 	}
 }
 

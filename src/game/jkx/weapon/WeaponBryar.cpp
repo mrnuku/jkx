@@ -44,17 +44,17 @@ void jkxWeaponBryar::Restore( idRestoreGame *savefile ) {
 	resumeCharge = chargeStart >= 0;
 }
 
-void jkxWeaponBryar::FireShot( bool alternate, int charge, float impactCharge ) {
+void jkxWeaponBryar::FireShot( bool altFire, int charge, float impactCharge ) {
 	// The projectile carries visual charge separately from its stepped damage.
-	if ( !AttackWithAmmoCost( alternate, 1, 0.0f, 0.0f, float( charge ), charge, true, impactCharge ) ) {
+	if ( !AttackWithAmmoCost( altFire, 1, 0.0f, 0.0f, float( charge ), charge, true, impactCharge ) ) {
 		return;
 	}
 	const int previousDeadline = nextAttackTime;
-	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_BRYAR_PISTOL, alternate ).cadence;
-	if ( !alternate && previousDeadline > gameLocal.previousTime ) {
+	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_BRYAR_PISTOL, altFire ).fireTime;
+	if ( !altFire && previousDeadline > gameLocal.previousTime ) {
 		nextAttackTime -= gameLocal.time - previousDeadline;
 	}
-	PlayAnim( ANIMCHANNEL_ALL, alternate ? "altfire" : "fire", 0 );
+	PlayAnim( ANIMCHANNEL_ALL, altFire ? "altfire" : "fire", 0 );
 	shotAnimating = true;
 }
 
@@ -107,22 +107,22 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
 	}
-	bool alternate = false;
-	if ( owner == NULL || !owner->GetHeldWeaponInput( alternate ) ) {
+	bool altFire = false;
+	if ( owner == NULL || !owner->GetHeldWeaponInput( altFire ) ) {
 		CancelCharge( );
 		resumeCharge	  = false;
-		requireAltRelease = alternate;
+		requireAltRelease = altFire;
 		return SRESULT_WAIT;
 	}
 	if ( resumeCharge ) {
 		// Loading while the button is up must not fire a charged shot by itself.
 		resumeCharge = false;
-		if ( !alternate ) {
+		if ( !altFire ) {
 			CancelCharge( );
 		}
 	}
 	if ( requireAltRelease ) {
-		requireAltRelease = alternate;
+		requireAltRelease = altFire;
 		return SRESULT_WAIT;
 	}
 	if ( shotAnimating && AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
@@ -130,13 +130,13 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		shotAnimating = false;
 	}
 	const int ammo = AmmoAvailable( );
-	if ( ammo == 0 && ( alternate || wsfl.attack || chargeStart >= 0 ) && gameLocal.time >= nextAttackTime ) {
+	if ( ammo == 0 && ( altFire || wsfl.attack || chargeStart >= 0 ) && gameLocal.time >= nextAttackTime ) {
 		CancelCharge( );
 		nextAttackTime = gameLocal.time + 500;
-		jkxWeaponFire::SelectAfterEmpty( *owner, jk2::weapon_t::WP_BRYAR_PISTOL );
+		jkxWeaponFire::OutOfAmmoChange( *owner, jk2::weapon_t::WP_BRYAR_PISTOL );
 		return SRESULT_WAIT;
 	}
-	if ( alternate ) {
+	if ( altFire ) {
 		if ( chargeStart < 0 && ammo != 0 && gameLocal.time >= nextAttackTime ) {
 			chargeStart = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );

@@ -15,7 +15,7 @@ public:
 
 private:
 	void CancelCharge( );
-	void FireShot( bool alternate, int charge, float impactCharge = 0.0f );
+	void FireShot( bool altFire, int charge, float impactCharge = 0.0f );
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );

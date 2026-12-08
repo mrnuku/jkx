@@ -12,13 +12,13 @@ public:
 protected:
 	using fireProfile_t = jkx::weaponFireProfile_t;
 
-	virtual fireProfile_t FireProfile( bool alternate ) const;
-	virtual void ProcessTrigger( bool alternate );
+	virtual fireProfile_t FireProfile( bool altFire ) const;
+	virtual void ProcessTrigger( bool altFire );
 
 	virtual void CancelTrigger( ) {
 	}
 
-	void FireShot( bool alternate, const fireProfile_t &profile, float power = 1.0f );
+	void FireShot( bool altFire, const fireProfile_t &profile, float power = 1.0f );
 
 private:
 	stateResult_t State_Raise( const stateParms_t &parms );

@@ -3142,6 +3142,8 @@ The Kejim checks included walking, running, turning, crouch walking, a foot losi
 
 ## E-11 rifle
 
+Current code shares the mode’s `fireTime` and `energyPerShot` between player and NPC firing. The absolute refire deadline is `nextAttackTime`. [Weapon crosswalk](jkx-weapon-source-inventory.md)
+
 Reference: Outcast SP `wp_blaster_rifle.cpp`, `PM_Weapon`, `WP_TraceSetStart`, `G_GetHitLocFromSurfName`, `G_Damage`, `FX_BlasterProjectileThink`, and retail `ext_data/weapons.dat`. Player and NPC bolts use independent pitch and yaw errors. Primary trooper spread also uses current aim. The retail player and NPC trail definitions use different lengths. Weapon energy is spent from the shared blaster reserve.
 
 Reproduce with `python tools/tests/kejim_npc_runtime.py --q4 "<Quake 4 root>" --weapons`. The fixture runs the staged game in Kejim Post. It aims from the HUD’s nominal shot ray and fires real bolts at the posed model. A primary head hit took a fresh guard from 30 to -10 health, and a separate torso hit from 30 to 10. Three primary shots spent three cells, then six alternate shots spent twelve. Refire deadlines are 350 and 150 ms with sub-tick remainder retained. Holding alternate with one cell left preserved it and selected the loaded rocket launcher. Guard launch diagnostics measured 1150, 1150 and 1610 units/s on easy, medium and hard, with base damage 6, 12 and 16. Jan retained her scripted door burst.
