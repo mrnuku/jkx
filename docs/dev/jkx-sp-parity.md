@@ -4208,3 +4208,7 @@ In the staged Pit scoped-shot encounter, a fully charged beam reached the guardi
 ### Thermal detonator projectile
 
 Pit primary throws started the warning 4,320 ms after launch and exploded 800 ms later. This includes the 300 ms proximity poll and 50 ms delay after the fuse deadline. Three alternate throws detonated on impact without entering the warning state. Player primary checks living actors after bouncing and inhibits early detonation inside the thrower's proximity radius. NPCs now evaluate Outcast's seven lob candidates with the live Q4 projectile hull and gravity. When every candidate hits an obstruction, the closest impact supplies the launch velocity. A damageable non-teammate can override that choice. With no impact candidate the initial ideal lob remains available. In the Pit --npc-lob fixture the open throw reached Kyle. All seven paths hit the solid barrier and the NPC launched the 400-speed candidate. Against the damageable barrier it selected the last damageable-hit candidate (800). The projectile's collision callback confirmed contact with the intended barrier in both blocked cases. Shoot-down during the warning remains outside this NPC lob check.
+
+### Mission scripting and cinematic source ownership
+
+Runner use and delayed execution retain separate entry points, as in Outcast. The saved count and millisecond use deadline have distinct names. RunTargetScript starts a validated native function; Affect selects its receiver and interruption policy. [Function and variable crosswalk](jkx-mission-source-inventory.md).

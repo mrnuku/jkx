@@ -2286,7 +2286,7 @@ static void StartActorCallback( idAI &actor, const char *key ) {
 			actor.spawnArgs.Delete( "actor_use_function" );
 			actor.spawnArgs.Delete( "actor_pain_function" );
 		}
-		StartTargetScript( function, &actor, name, actor );
+		RunTargetScript( function, &actor, name, actor );
 	}
 }
 

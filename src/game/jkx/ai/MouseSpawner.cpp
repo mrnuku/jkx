@@ -54,5 +54,5 @@ void jkxMouseSpawner::Event_Activate( idEntity *activator ) {
 	if ( oneShot ) {
 		spawnArgs.Delete( "source_targetname" );
 	}
-	StartTargetScript( function, mouse, callback, *this );
+	RunTargetScript( function, mouse, callback, *this );
 }

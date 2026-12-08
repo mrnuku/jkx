@@ -8414,7 +8414,7 @@ bool idGameLocal::SkipCinematic( void ) {
 		cinematicSkipRunner	 = NULL;
 		cinematicCameraOwned = false;
 		idThread::CancelCinematicScope( scope );
-		cinematicSkipThread = StartTargetScript( callback, player, name, *runner )->GetThreadNum( );
+		cinematicSkipThread = RunTargetScript( callback, player, name, *runner )->GetThreadNum( );
 		return true;
 	}
 	if ( camera ) {

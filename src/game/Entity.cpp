@@ -6149,7 +6149,7 @@ void idEntity::Event_GetLocation( ) {
 	idThread::ReturnString( "" );
 }
 
-static void StartAffect( idEntity &owner, const char *target, const char *callback, const char *source, bool insert ) {
+static void Affect( idEntity &owner, const char *target, const char *callback, const char *source, bool insert ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		gameLocal.Error( "JKX authored AFFECT requires JK2 single-player" );
@@ -6191,11 +6191,11 @@ static void StartAffect( idEntity &owner, const char *target, const char *callba
 }
 
 void idEntity::Event_Affect( const char *target, const char *callback, const char *source ) {
-	StartAffect( *this, target, callback, source, false );
+	Affect( *this, target, callback, source, false );
 }
 
 void idEntity::Event_InsertAffect( const char *target, const char *callback, const char *source ) {
-	StartAffect( *this, target, callback, source, true );
+	Affect( *this, target, callback, source, true );
 }
 
 void idEntity::Event_FlushActor( ) {

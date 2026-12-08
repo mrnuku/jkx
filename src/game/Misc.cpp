@@ -2742,7 +2742,7 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 			if ( function == NULL ) {
 				return;
 			}
-			StartTargetScript( function, this, callback, *this );
+			RunTargetScript( function, this, callback, *this );
 		}
 		const bool manual = endFrame > 0 && renderEntity.shaderParms[ 8 ] != 0.0f;
 		const bool solid  = !IsHidden( );

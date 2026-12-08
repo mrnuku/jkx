@@ -36,7 +36,7 @@ const function_t *FindTargetScript( const char *name, const idEntity &target ) {
 	return function;
 }
 
-idThread *StartTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target ) {
+idThread *RunTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target ) {
 	idThread *thread = new idThread;
 	thread->MarkIcarusTask( );
 	thread->ClearStack( );

@@ -9,12 +9,12 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
-	int	 remaining;
-	int	 nextUse;
+	int	 count;
+	int	 nextUseTime;
 	bool pending;
 	int	 useScriptSelection;
 
-	void Event_Activate( idEntity *activator );
+	void Event_Use( idEntity *activator );
 	void Event_Run( idEntity *activator );
 	void Event_SetUseScript( float selection );
 };
