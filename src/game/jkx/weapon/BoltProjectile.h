@@ -12,7 +12,7 @@ public:
 	void Explode( const trace_t *collision, bool showExplodeFX, idEntity *ignore, const char *sndExplode ) override;
 	void Hide( ) override;
 	void Present( ) override;
-	static idVec3 ClearMuzzle( idEntity &owner, const idVec3 &muzzle );
+	static idVec3 TraceSetStart( idEntity &owner, const idVec3 &muzzle );
 	void Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity, float timeSinceFire,
 				 float damagePower ) override;
 

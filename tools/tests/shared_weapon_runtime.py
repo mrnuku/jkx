@@ -111,6 +111,10 @@ def fixture() -> tuple[str, str]:
                 commands.append(f'screenshot "screenshots/shared-player-{weapon}-{mode}.tga"')
             commands += ["waitMsec 1500", "give all"]
     commands += [
+        "echo SHARED_LAST_PACK_BEGIN", "testWeaponScope weapon_detpack", "waitMsec 800",
+        *(["openq4_testInput 100 attack", "waitMsec 1200"] * 4),
+        "openq4_testInput 32 attack", "waitMsec 1200",
+        "openq4_testInput 100 zoom", "waitMsec 500", "echo SHARED_LAST_PACK_END",
         "echo SHARED_AUTOMATIC_BEGIN", "testMission call automaticRepeater", "waitMsec 2400",
         'screenshot "screenshots/shared-npc-automatic-repeater.tga"',
         "echo SHARED_AUTOMATIC_END", "remove automatic_actor", "echo SHARED_WEAPONS_DONE",
@@ -138,7 +142,10 @@ def verify_log( text: str ) -> dict:
     for weapon in ("bryar", "bowcaster", "demp2"):
         if f"WEAPON_CHARGE actor=weapon_actor weapon=weapon_{weapon} " not in text:
             raise RuntimeError(f"Missing NPC charge presentation: {weapon}")
-    return {"cases": cases, "automatic_repeater": True}
+    last_pack = text.split("SHARED_LAST_PACK_BEGIN", 1)[1].split("SHARED_LAST_PACK_END", 1)[0]
+    if "role=2 proximity=0 ammo=0" not in last_pack or "JKX_DETPACK_REMOTE count=5 ammo=0" not in last_pack:
+        raise RuntimeError("The last DetPack was not deployed and detonated with an empty reserve")
+    return {"cases": cases, "automatic_repeater": True, "last_detpack": True}
 
 
 def main() -> None:
@@ -182,7 +189,7 @@ def main() -> None:
     (root / ".tmp/jkx/shared-weapons-report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8",
     )
-    print("Verified 48 player/NPC mode cases, charging effects and generic animation callbacks.")
+    print(f"Verified {len(report['cases'])} player/NPC mode cases, charging, last-pack detonation and animation callbacks.")
 
 
 if __name__ == "__main__":

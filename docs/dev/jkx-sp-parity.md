@@ -3152,6 +3152,8 @@ Named meshes use the struck surface and local limb landmarks. Previously convert
 
 ## Bryar pistol
 
+Both ranged paths use `jkxBoltProjectile::TraceSetStart` to clear the muzzle before launch. [Weapon crosswalk](jkx-weapon-source-inventory.md)
+
 Outcast's references are wp_bryar_pistol.cpp, PM_Weapon, FX_BryarPistol.cpp, the charge sprite in cg_weapons.cpp, and retail ext_data/weapons.dat. Primary fire has a 400 ms refire and costs one cell. Alternate fire samples held time in 200 ms units, clamped to one through five and to the remaining cells. Each unit adds 14 base damage. Both shooters launch bolts at 1,800 units/s. NPC primary fire uses the shorter two-layer trail from effects/bryar/npcshot.efx. The charging light and charge-scaled wall sparks retain their JKX presentation.
 
 Run tools/tests/kejim_npc_runtime.py --weapons with --q4 pointing to the retail Q4 root. The fixture samples all five charges, held primary, a one-cell release, empty-weapon selection, player head and torso damage, and the officer's projectile speed. It captures the held charge while turning in both camera modes. The first-person sprite previously remained at the simulation muzzle between draws. The presentation pass now positions it using the submitted weapon mesh and joints. Third person uses the displayed world weapon.

@@ -15,7 +15,7 @@ jkxWeapon::fireProfile_t jkxWeaponTripMine::FireProfile( bool altFire ) const {
 }
 
 void jkxWeaponTripMine::ProcessTrigger( bool altFire ) {
-	if ( jkxDeployedCharge::CountOwned( owner ) < 16 ) {
+	if ( jkxDeployedCharge::CountOwnedCharges( owner ) < 16 ) {
 		jkxWeapon::ProcessTrigger( altFire );
 	}
 }

@@ -100,7 +100,7 @@ void jkxBoltProjectile::Hide( ) {
 	FreeLayers( );
 }
 
-idVec3 jkxBoltProjectile::ClearMuzzle( idEntity &owner, const idVec3 &muzzle ) {
+idVec3 jkxBoltProjectile::TraceSetStart( idEntity &owner, const idVec3 &muzzle ) {
 	// WP_TraceSetStart checks from the shooter's center at muzzle height.
 	idVec3 center = owner.GetPhysics( )->GetOrigin( );
 	center.z	  = muzzle.z;
@@ -144,7 +144,7 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 			damage *= spawnArgs.GetInt( "bolt_charge" );
 		}
 		spawnArgs.SetFloat( "speed", speed );
-		const idVec3 muzzle = owner ? ClearMuzzle( *owner, start ) : start;
+		const idVec3 muzzle = owner ? TraceSetStart( *owner, start ) : start;
 		idProjectile::Launch( muzzle, direction, vec3_origin, timeSinceFire, damagePower );
 		if ( g_debugWeapon.GetBool( ) ) {
 			gameLocal.Printf( "%s_LAUNCH time=%d shooter=%s speed=%.0f damage=%d\n", rifle ? "E11" : "BRYAR",

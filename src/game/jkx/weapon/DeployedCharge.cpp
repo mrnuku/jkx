@@ -28,7 +28,7 @@ bool jkxDeployedCharge::ActiveDeployment( ) const {
 	return !IsHidden( ) && ( state == LAUNCHED || state == STUCK );
 }
 
-int jkxDeployedCharge::CountOwned( const idEntity *source ) {
+int jkxDeployedCharge::CountOwnedCharges( const idEntity *source ) {
 	int count = 0;
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
@@ -42,7 +42,7 @@ int jkxDeployedCharge::CountOwned( const idEntity *source ) {
 	return count;
 }
 
-int jkxDeployedCharge::DetonateOwned( idEntity *source ) {
+int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
 	idStaticList<idEntityPtr<jkxDeployedCharge>, 16> charges;
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
@@ -143,6 +143,36 @@ void jkxDeployedCharge::Hide( ) {
 	ClearBeam( );
 }
 
+bool jkxDeployedCharge::CheckProximity( const idVec3 &start ) {
+	bool tripped = gameLocal.time >= armedAt + SEC2MS( 40 );
+	for ( int i = 0; !tripped && i < ENTITYNUM_MAX_NORMAL; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity == NULL || entity == GetOwner( ) || !entity->IsType( idActor::Type ) || entity->health <= 0 ||
+			 ( entity->GetPhysics( )->GetOrigin( ) - start ).LengthSqr( ) >= 128.0f * 128.0f ) {
+			continue;
+		}
+		idVec3 hit;
+		if ( CanDamage( entity->GetPhysics( )->GetAbsBounds( ).GetCenter( ), hit ) ) {
+			tripped = true;
+			break;
+		}
+	}
+	return tripped;
+}
+
+bool jkxDeployedCharge::TraceLaserTrap( const idVec3 &start ) {
+	trace_t		   trace;
+	const idBounds beamBounds( idVec3( -4.0f, -4.0f, -4.0f ), idVec3( 4.0f, 4.0f, 4.0f ) );
+	gameLocal.TraceBounds( this, trace, start, start + GetPhysics( )->GetAxis( )[ 0 ] * 2048.0f, beamBounds,
+						   MASK_SHOT_BOUNDINGBOX, this );
+	beamEnd			 = trace.endpos;
+	beamValid		 = true;
+	idEntity *entity = trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL
+						   ? gameLocal.entities[ trace.c.entityNum ]
+						   : NULL;
+	return entity != NULL && entity->IsType( idActor::Type );
+}
+
 void jkxDeployedCharge::Think( ) {
 	idProjectile::Think( );
 	beamValid = false;
@@ -161,30 +191,9 @@ void jkxDeployedCharge::Think( ) {
 			}
 			return;
 		}
-		tripped = gameLocal.time >= armedAt + SEC2MS( 40 );
-		for ( int i = 0; !tripped && i < ENTITYNUM_MAX_NORMAL; ++i ) {
-			idEntity *entity = gameLocal.entities[ i ];
-			if ( entity == NULL || entity == GetOwner( ) || !entity->IsType( idActor::Type ) || entity->health <= 0 ||
-				 ( entity->GetPhysics( )->GetOrigin( ) - start ).LengthSqr( ) >= 128.0f * 128.0f ) {
-				continue;
-			}
-			idVec3 hit;
-			if ( CanDamage( entity->GetPhysics( )->GetAbsBounds( ).GetCenter( ), hit ) ) {
-				tripped = true;
-				break;
-			}
-		}
+		tripped = CheckProximity( start );
 	} else {
-		trace_t		   trace;
-		const idBounds beamBounds( idVec3( -4.0f, -4.0f, -4.0f ), idVec3( 4.0f, 4.0f, 4.0f ) );
-		gameLocal.TraceBounds( this, trace, start, start + GetPhysics( )->GetAxis( )[ 0 ] * 2048.0f, beamBounds,
-							   MASK_SHOT_BOUNDINGBOX, this );
-		beamEnd			 = trace.endpos;
-		beamValid		 = true;
-		idEntity *entity = trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL
-							   ? gameLocal.entities[ trace.c.entityNum ]
-							   : NULL;
-		tripped			 = entity != NULL && entity->IsType( idActor::Type );
+		tripped = TraceLaserTrap( start );
 	}
 	if ( tripped ) {
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../Projectile.h"
+
 class jkxDeployedCharge : public idProjectile {
 public:
 	CLASS_PROTOTYPE( jkxDeployedCharge );
@@ -12,11 +14,13 @@ public:
 	void Hide( ) override;
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 
-	static int CountOwned( const idEntity *owner );
-	static int DetonateOwned( idEntity *owner );
+	static int CountOwnedCharges( const idEntity *owner );
+	static int DetonateDetPacks( idEntity *owner );
 
 private:
 	bool ActiveDeployment( ) const;
+	bool CheckProximity( const idVec3 &start );
+	bool TraceLaserTrap( const idVec3 &start );
 	void ClearBeam( );
 	int		  armedAt	 = 0;
 	idVec3	  beamEnd	 = vec3_origin;

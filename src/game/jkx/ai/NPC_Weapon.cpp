@@ -223,14 +223,14 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			return NULL;
 		}
 		if ( sharedWeapon == jk2::weapon_t::WP_DET_PACK && alternate ) {
-			jkxDeployedCharge::DetonateOwned( this );
+			jkxDeployedCharge::DetonateDetPacks( this );
 			weaponPresentation.Fired( *this, *weaponDefinition, true, GetEyePosition( ), viewAxis );
 			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.fireTime );
 			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
 			return NULL;
 		}
 		if ( ( sharedWeapon == jk2::weapon_t::WP_TRIP_MINE || sharedWeapon == jk2::weapon_t::WP_DET_PACK ) &&
-			 jkxDeployedCharge::CountOwned( this ) >= 16 ) {
+			 jkxDeployedCharge::CountOwnedCharges( this ) >= 16 ) {
 			return NULL;
 		}
 		// Resolve the firing mode in the same order as rvWeapon. A stock parent
@@ -619,7 +619,7 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &attachment, idEntity **obstruction, idVec3 *impact ) {
 	const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 	const bool			bolt   = weapon == jk2::weapon_t::WP_BLASTER || weapon == jk2::weapon_t::WP_BRYAR_PISTOL;
-	const idVec3		muzzle = bolt ? jkxBoltProjectile::ClearMuzzle( *this, attachment ) : attachment;
+	const idVec3		muzzle = bolt ? jkxBoltProjectile::TraceSetStart( *this, attachment ) : attachment;
 	trace_t trace;
 	// NPC_ShotEntity uses SPOT_CHEST and sweeps a four-unit box for the blaster.
 	const idPhysics *body  = target.GetPhysics( );
