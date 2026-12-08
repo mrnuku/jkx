@@ -118,7 +118,7 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altF
 			break;
 		case jk2::weapon_t::WP_THERMAL:
 			result		  = { 0.0f, altFire ? 400 : 800, 1 };
-			result.charge = idMath::ClampInt( 1, 3, 1 + held / 150 );
+
 			break;
 		case jk2::weapon_t::WP_TRIP_MINE:
 		case jk2::weapon_t::WP_DET_PACK:
@@ -211,15 +211,18 @@ void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jk2::weapon_t w
 	}
 }
 
-void jkxWeaponFire::FinishProjectile( idProjectile &projectile, int thermalCharge ) {
+void jkxWeaponFire::FinishProjectile( idProjectile &projectile, jk2::weapon_t weapon, int heldMsec ) {
 	idVec3 velocity = projectile.GetPhysics( )->GetLinearVelocity( );
-	if ( projectile.spawnArgs.GetBool( "repeater_alt" ) ) {
+	if ( weapon == jk2::weapon_t::WP_THERMAL ) {
+		velocity *= idMath::ClampFloat( 0.15f, 1.0f, heldMsec / 900.0f );
+		const idEntity *owner = projectile.GetOwner( );
+		if ( owner != NULL && owner->health > 0 ) {
+			velocity.z += 120.0f;
+		}
+	} else if ( projectile.spawnArgs.GetBool( "repeater_alt" ) ) {
 		velocity.z += 40.0f;
-	}
-	// Both thermal modes use the same throw-speed policy.
-	if ( projectile.spawnArgs.FindKey( "thermal_alt" ) != NULL ) {
-		velocity *= idMath::ClampInt( 1, 3, thermalCharge ) / 3.0f;
-		velocity.z += 100.0f;
+	} else {
+		return;
 	}
 	projectile.GetPhysics( )->SetLinearVelocity( velocity );
 }

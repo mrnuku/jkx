@@ -111,6 +111,7 @@ def fixture() -> tuple[str, str]:
                 commands.append(f'screenshot "screenshots/shared-player-{weapon}-{mode}.tga"')
             commands += ["waitMsec 1500", "give all"]
     commands.extend(bowcaster_commands())
+    commands.extend(thermal_commands())
     commands += [
         "echo SHARED_LAST_PACK_BEGIN", "testWeaponScope weapon_detpack", "waitMsec 800",
         *(["openq4_testInput 100 attack", "waitMsec 1200"] * 4),
@@ -155,10 +156,36 @@ def verify_bowcaster(text: str) -> None:
                 raise RuntimeError(f"Incorrect Bowcaster projectile in volley {index}: {volley}")
 
 
+def thermal_commands() -> list[str]:
+    commands = ["give all", "testWeaponScope weapon_thermal", "waitMsec 800",
+                "setviewpos 800 -1220 32 0 90 0", "waitMsec 1000", "echo THERMAL_RANGE_BEGIN"]
+    for button in ("attack", "zoom"):
+        for held in (80, 460, 1100):
+            commands += [f"openq4_testInput {held} {button}", f"waitMsec {held + 1500}"]
+    return commands + ["echo THERMAL_RANGE_END"]
+
+
+def verify_thermal(text: str) -> None:
+    import math
+    import re
+
+    section = text.split("THERMAL_RANGE_BEGIN", 1)[1].split("THERMAL_RANGE_END", 1)[0]
+    shots = re.findall(r"JKX_THERMAL_SHOT \d+ (\d) (\d+) \d+ ([.\d]+) ([.\d-]+)", section)
+    if [int(s[0]) for s in shots] != [0, 0, 0, 1, 1, 1]:
+        raise RuntimeError(f"Missing thermal throws: {shots}")
+    for mode, held, speed, vertical in shots:
+        forward = max(135, min(900, int(held)))
+        # Remove the upward impulse before comparing speed along the actual aim ray.
+        launch_speed = math.sqrt(float(speed) ** 2 - 240 * float(vertical) + 120 ** 2)
+        if abs(launch_speed - forward) > 0.1 or abs(float(vertical) - 120) > 1:
+            raise RuntimeError(f"Incorrect thermal velocity: {mode=} {held=} {speed=} {vertical=}")
+
+
 def verify_log( text: str ) -> dict:
     if "ERROR:" in text or "FATAL:" in text or "SHARED_WEAPONS_DONE" not in text:
         raise RuntimeError("Native weapon fixture failed; inspect shared-weapons.log")
     verify_bowcaster(text)
+    verify_thermal(text)
     cases = []
     for role, actor in (("NPC", "weapon_actor"), ("PLAYER", "player1")):
         for weapon in WEAPONS:

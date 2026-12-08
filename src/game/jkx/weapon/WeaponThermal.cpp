@@ -39,13 +39,11 @@ void jkxWeaponThermal::ProcessTrigger( bool altFire ) {
 }
 
 void jkxWeaponThermal::FireThermalDetonator( ) {
-	const int units =
-		jkxWeaponFire::Profile( jk2::weapon_t::WP_THERMAL, chargeAlternate, gameLocal.time - weaponChargeTime ).charge;
+	throwTime		   = gameLocal.time - weaponChargeTime;
 	const bool altFire = chargeAlternate;
 	CancelTrigger( );
-	firingUnits = units;
 	FireShot( altFire, FireProfile( altFire ) );
-	firingUnits = 0;
+	throwTime = 0;
 }
 
 void jkxWeaponThermal::CancelTrigger( ) {
@@ -60,11 +58,11 @@ void jkxWeaponThermal::OnLaunchProjectile( idProjectile *projectile ) {
 	if ( projectile == NULL ) {
 		return;
 	}
-	jkxWeaponFire::FinishProjectile( *projectile, firingUnits );
+	jkxWeaponFire::FinishProjectile( *projectile, jk2::weapon_t::WP_THERMAL, throwTime );
 	const idVec3 velocity = projectile->GetPhysics( )->GetLinearVelocity( );
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_THERMAL_SHOT %d %d %d %d %.2f %.2f\n", gameLocal.time,
-						  int( projectile->spawnArgs.GetBool( "thermal_alt" ) ), firingUnits, TotalAmmoCount( ),
+						  int( projectile->spawnArgs.GetBool( "thermal_alt" ) ), throwTime, TotalAmmoCount( ),
 						  velocity.Length( ), velocity.z );
 	}
 }

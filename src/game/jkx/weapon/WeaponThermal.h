@@ -19,5 +19,5 @@ private:
 	void FireThermalDetonator( );
 	int	 weaponChargeTime = -1;
 	bool chargeAlternate = false;
-	int	 firingUnits	 = 0;
+	int	 throwTime		  = 0;
 };
