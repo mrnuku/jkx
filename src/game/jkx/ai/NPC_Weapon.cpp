@@ -213,7 +213,13 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	const jk2::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jk2::weapon_t::WP_NONE;
 	const bool					   alternate	= UsesAlternateFire( attackName );
 	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
-	const jkx::weaponFireProfile_t profile = jkxWeaponFire::Profile( sharedWeapon, alternate, held );
+	jkx::weaponFireProfile_t	   profile		= jkxWeaponFire::Profile( sharedWeapon, alternate, held );
+	if ( sharedWeapon == jk2::weapon_t::WP_DISRUPTOR ) {
+		const int skill				= idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+		const int sniperDamage[ 3 ] = { 15, 25, 30 };
+		profile.charge				= alternate ? 10 : 1;
+		profile.power				= alternate ? sniperDamage[ skill ] / 12.0f : ( 5 + 5 * skill ) / 14.0f;
+	}
 	const idDict				  *weaponDefinition =
 		sharedWeapon != jk2::weapon_t::WP_NONE ? jkxWeaponFire::Definition( sharedWeapon ) : NULL;
 	idDict sharedAttack;
@@ -378,8 +384,14 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		} else if ( sharedWeapon == jk2::weapon_t::WP_BOWCASTER ) {
 			const float npcSpread = 0.5f + ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
 			dir					  = jkxWeaponFire::BowcasterDirection( axis, alternate, i, attack_count, npcSpread );
-		} else if ( followerShot && sharedWeapon == jk2::weapon_t::WP_REPEATER ) {
-			dir = jk2::BlasterDirection( axis, profile.spread );
+		} else if ( sharedWeapon == jk2::weapon_t::WP_REPEATER ) {
+			float		spread	 = profile.spread;
+			const char *npcClass = spawnArgs.GetString( "npc_class" );
+			if ( !alternate && ( !idStr::Icmp( npcClass, "stormtrooper" ) || !idStr::Icmp( npcClass, "swamptrooper" ) ||
+								 !idStr::Icmp( npcClass, "shadowtrooper" ) ) ) {
+				spread = 0.7f + ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
+			}
+			dir = alternate ? axis[ 0 ] : jk2::BlasterDirection( axis, spread );
 		} else {
 			const float angle = idMath::Sin( attack_spread * gameLocal.random.RandomFloat( ) );
 			const float spin  = DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat( );
@@ -424,9 +436,12 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			if ( weaponDefinition != NULL ) {
 				jkxWeaponFire::FinishProjectile( *lastProjectile, sharedWeapon, held );
 			}
-			if ( !coverFire && sharedWeapon == jk2::weapon_t::WP_ROCKET_LAUNCHER && alternate &&
-				 spawnArgs.GetInt( "attack_rocket_lock_time" ) > 0 ) {
-				jkxWeaponFire::GuideRocket( *lastProjectile, target, spawnArgs.GetInt( "attack_rocket_lock_time" ) );
+			if ( !coverFire && sharedWeapon == jk2::weapon_t::WP_ROCKET_LAUNCHER && alternate && target != NULL ) {
+				int lockMsec;
+				if ( !spawnArgs.GetInt( "attack_rocket_lock_time", "0", lockMsec ) ) {
+					lockMsec = gameLocal.time - ( 600 + gameLocal.random.RandomInt( 601 ) );
+				}
+				jkxWeaponFire::GuideRocket( *lastProjectile, target, lockMsec );
 			}
 
 

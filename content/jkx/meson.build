@@ -73,6 +73,7 @@ runtime_data = [
   ['def', 'jan.def'],
   ['def', 'emplaced.def'],
   ['def', 'blaster.def'],
+  ['def', 'npc_weapon_damage.def'],
   ['def', 'stun_baton.def'],
   ['effects', 'baton_impact.fx'],
   ['def', 'sentry.def'],

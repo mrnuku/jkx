@@ -12903,3 +12903,7 @@ In JKX realistic saber combat, losing your hilt to a knockaway now lets the reco
 ### JKX player Force jump
 
 In third person, hold jump and press a direction as Kyle clears normal jump height to flip. Starting a jump while moving backward selects an acrobatic backflip. With at least rank two, jump sideways into a wall to kick off, or jump forward and sideways along it to wall-run. Press jump again during the middle of the run to dismount.
+
+### JKX handheld weapons
+
+Bowcaster tap shots follow your aim horizontally, while charged shots spread into a centered fan. Holding a thermal detonator longer increases its throw speed smoothly. The DetPack remote stays usable after the last pack is placed. Alternate DEMP2 shots send an expanding ion pulse across nearby targets.
