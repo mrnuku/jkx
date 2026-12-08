@@ -370,7 +370,7 @@ void jkxStormtrooper::UpdatePatrolLook( ) {
 	}
 }
 
-void jkxStormtrooper::UpdateInvestigation( ) {
+void jkxStormtrooper::Investigate( ) {
 	const int deadline = spawnArgs.GetInt( "investigateUntil" );
 	const int now	   = gameLocal.time;
 	if ( !deadline ) {
@@ -482,7 +482,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		}
 		CheckForEnemy( true );
 		if ( !enemy.ent ) {
-			UpdateInvestigation( );
+			Investigate( );
 			UpdateAction( );
 			return SRESULT_WAIT;
 		}

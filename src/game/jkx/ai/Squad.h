@@ -16,19 +16,19 @@ enum class squadState_t {
 };
 
 struct squad_t {
-	int					  target;
-	int					  commander;
+	int					  enemySpawnId;
+	int					  commanderSpawnId;
 	int					  team;
-	int					  nextValidation;
+	int					  memberValidateTime;
 	int					  nextDecision;
-	int					  activeMember;
-	int					  lastSeen;
-	int					  lastClearShot;
+	int					  activeMemberNum;
+	int					  lastSeenEnemyTime;
+	int					  lastClearShotTime;
 	int					  morale;
 	int					  moraleAdjust;
 	int					  moraleDebounce;
 	int					  stateCounts[ static_cast<int>( squadState_t::COUNT ) ];
-	idVec3				  lastPosition;
+	idVec3				  enemyLastSeenPos;
 	idStaticList<int, 31> members;
 };
 
