@@ -3975,6 +3975,7 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 	spawnArgs.GetVector( "dirOffset", "0 0 0", dirOffset );
 	spawnArgs.GetVector( "startOffset", "0 0 0", startOffset );
 
+	const jk2::weapon_t firedWeapon		 = jkxWeaponFire::FromDefinition( weaponDef->GetName( ) );
 	const bool flechette		= spawnArgs.GetBool( "flechette" ) && UsesMetalBoltAmmo( );
 	const bool flechetteGrenade = flechette && dict.GetBool( "flechette_grenade" );
 	idVec3	   muzzle_pos;
@@ -3986,7 +3987,9 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 
 		// Calculate a random launch direction based on the spread
 		const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
-		if ( jkxWeaponFire::FromDefinition( weaponDef->GetName( ) ) == jk2::weapon_t::WP_BLASTER ) {
+		if ( firedWeapon == jk2::weapon_t::WP_BOWCASTER ) {
+			dir = jkxWeaponFire::BowcasterDirection( aim, dict.GetBool( "bowcaster_alt" ), i, num_projectiles, 0.0f );
+		} else if ( firedWeapon == jk2::weapon_t::WP_BLASTER ) {
 			dir = jk2::BlasterDirection( aim, spread );
 		} else {
 			ang	 = idMath::Sin( spreadRad * gameLocal.random.RandomFloat( ) );
@@ -4060,7 +4063,7 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 			muzzle_pos = tr.endpos;
 		}
 
-		jkxWeaponFire::PrepareProjectile( *proj, flechette, impactCharge );
+		jkxWeaponFire::PrepareProjectile( *proj, firedWeapon, impactCharge );
 		// Launch the actual projectile
 		proj->Launch( muzzle_pos + startOffset, dir, pushVelocity, fuseOffset, power );
 		

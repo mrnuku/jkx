@@ -379,6 +379,9 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 				const float spread = worker ? 0.5f + ( 6 - aim ) * 0.25f : ( 5 - aim ) * 0.25f;
 				dir				   = jk2::BlasterDirection( axis, spread );
 			}
+		} else if ( sharedWeapon == jk2::weapon_t::WP_BOWCASTER ) {
+			const float npcSpread = 0.5f + ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
+			dir					  = jkxWeaponFire::BowcasterDirection( axis, alternate, i, attack_count, npcSpread );
 		} else if ( followerShot && sharedWeapon == jk2::weapon_t::WP_REPEATER ) {
 			dir = jk2::BlasterDirection( axis, profile.spread );
 		} else {
@@ -418,8 +421,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			}
 			lastProjectile = projectile.GetEntity( );
 			if ( weaponDefinition != NULL ) {
-				jkxWeaponFire::PrepareProjectile( *lastProjectile, sharedWeapon == jk2::weapon_t::WP_FLECHETTE,
-												  profile.impactCharge );
+				jkxWeaponFire::PrepareProjectile( *lastProjectile, sharedWeapon, profile.impactCharge );
 			}
 			lastProjectile->Launch( muzzleOrigin, dir, pushVelocity, 0.0f,
 									weaponDefinition != NULL ? profile.power : combat.aggressiveScale );
