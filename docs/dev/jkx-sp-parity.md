@@ -2790,6 +2790,8 @@ The controlled post-trade walkway fixture put Tavion 80.1 units below Luke at 14
 
 ### Active AI_Jedi source inventory
 
+The [Jedi NPC function and variable crosswalk](jkx-jedi-source-inventory.md) links the current decision owners, timers and actor state to Outcast.
+
 The local Outcast SP AI_Jedi.cpp has 55 function definitions after excluding comments and the local DuelTraceEnabled instrumentation. The table assigns each to an implementation or an explicit investigation. It indexes evidence by behavior; an observed fight does not prove every conditional inside its routines. The two NPC_BSJedi entry points are dispatched separately in NPC.cpp. External users of this translation unit also include spawn, damage, missile reflection and Force code.
 
 | Retail definitions | JKX implementation or audit finding | Evidence and limits |
