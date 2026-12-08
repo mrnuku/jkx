@@ -115,6 +115,6 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 	// A one-shot spawner retires its dispatch alias. Cinematic actors inherit it above.
 	spawnArgs.Delete( "source_targetname" );
 	if ( function != NULL ) {
-		StartTargetScript( function, actor, callback, *this );
+		RunTargetScript( function, actor, callback, *this );
 	}
 }

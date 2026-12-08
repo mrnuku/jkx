@@ -887,7 +887,7 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 		const char		 *callback = spawnArgs.GetString( "ffire_function" );
 		const function_t *function = *callback ? FindTargetScript( callback, *this ) : NULL;
 		if ( function ) {
-			StartTargetScript( function, this, callback, *this );
+			RunTargetScript( function, this, callback, *this );
 			friendlyPainSound = previousSound;
 			return false;
 		}

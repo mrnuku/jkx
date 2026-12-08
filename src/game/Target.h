@@ -22,7 +22,7 @@ public:
 extern const idEventDef EV_SetUseScript;
 
 const function_t *FindTargetScript( const char *name, const idEntity &target );
-idThread *StartTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
+idThread *RunTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
 
 
 /*

@@ -2014,7 +2014,7 @@ void idMover::Event_Activate( idEntity *activator ) {
 		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		const function_t *function = FindTargetScript( callback, *this );
 		if ( function != NULL ) {
-			StartTargetScript( function, this, callback, *this );
+			RunTargetScript( function, this, callback, *this );
 		}
 		return;
 	}

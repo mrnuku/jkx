@@ -8,17 +8,17 @@ const idEventDef EV_RunnerExecute( "<jkxRunnerExecute>", "E" );
 
 
 CLASS_DECLARATION( idTarget, jkxScriptRunner )
-EVENT( EV_Activate, jkxScriptRunner::Event_Activate )
+EVENT( EV_Activate, jkxScriptRunner::Event_Use )
 EVENT( EV_RunnerExecute, jkxScriptRunner::Event_Run )
 EVENT( EV_SetUseScript, jkxScriptRunner::Event_SetUseScript )
 END_CLASS
 
 void jkxScriptRunner::Spawn( ) {
-	remaining = spawnArgs.GetInt( "count", "1" );
-	if ( remaining == 0 ) {
-		remaining = 1;
+	count = spawnArgs.GetInt( "count", "1" );
+	if ( count == 0 ) {
+		count = 1;
 	}
-	nextUse			   = 0;
+	nextUseTime		   = 0;
 	pending			   = false;
 	useScriptSelection = -1;
 	if ( TargetExcludedOnSkill( spawnArgs ) ) {
@@ -28,15 +28,15 @@ void jkxScriptRunner::Spawn( ) {
 }
 
 void jkxScriptRunner::Save( idSaveGame *savefile ) const {
-	savefile->WriteInt( remaining );
-	savefile->WriteInt( nextUse );
+	savefile->WriteInt( count );
+	savefile->WriteInt( nextUseTime );
 	savefile->WriteBool( pending );
 	savefile->WriteInt( useScriptSelection );
 }
 
 void jkxScriptRunner::Restore( idRestoreGame *savefile ) {
-	savefile->ReadInt( remaining );
-	savefile->ReadInt( nextUse );
+	savefile->ReadInt( count );
+	savefile->ReadInt( nextUseTime );
 	savefile->ReadBool( pending );
 	savefile->ReadInt( useScriptSelection );
 }
@@ -57,12 +57,12 @@ void jkxScriptRunner::Event_SetUseScript( float selection ) {
 	idThread::ReturnInt( 1 );
 }
 
-void jkxScriptRunner::Event_Activate( idEntity *activator ) {
+void jkxScriptRunner::Event_Use( idEntity *activator ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return;
 	}
-	if ( pending || useScriptSelection == 0 || gameLocal.time < nextUse || remaining == 0 ||
+	if ( pending || useScriptSelection == 0 || gameLocal.time < nextUse || count == 0 ||
 		 spawnArgs.GetBool( "inactive" ) ) {
 		return;
 	}
@@ -95,9 +95,9 @@ void jkxScriptRunner::Event_Run( idEntity *activator ) {
 		gameLocal.Warning( "JKX script runner '%s' has no owner or has invalid wait", GetName( ) );
 		return;
 	}
-	if ( remaining > 0 ) {
-		--remaining;
+	if ( count > 0 ) {
+		--count;
 	}
-	nextUse = gameLocal.time + SEC2MS( wait );
-	StartTargetScript( function, owner, name, *this );
+	nextUseTime = gameLocal.time + SEC2MS( wait );
+	RunTargetScript( function, owner, name, *this );
 }

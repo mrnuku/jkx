@@ -2195,7 +2195,7 @@ bool jkxNPC::ActivateBehaviorSlot( const char *key ) {
 	if ( !function ) {
 		return false;
 	}
-	StartTargetScript( function, this, name, *this );
+	RunTargetScript( function, this, name, *this );
 	return true;
 }
 

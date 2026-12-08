@@ -13,5 +13,5 @@ private:
 	bool firing;
 
 	void Event_Activate( idEntity *activator );
-	void Event_Relay( idEntity *activator );
+	void Event_UseGo( idEntity *activator );
 };

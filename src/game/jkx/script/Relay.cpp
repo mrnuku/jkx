@@ -11,7 +11,7 @@ const idEventDef EV_RelayExecute( "<jkxRelayExecute>", "E" );
 
 CLASS_DECLARATION( idTarget, jkxRelay )
 EVENT( EV_Activate, jkxRelay::Event_Activate )
-EVENT( EV_RelayExecute, jkxRelay::Event_Relay )
+EVENT( EV_RelayExecute, jkxRelay::Event_UseGo )
 END_CLASS
 
 void jkxRelay::Spawn( ) {
@@ -45,7 +45,7 @@ void jkxRelay::Event_Activate( idEntity *activator ) {
 		if ( remaining == 1 ) {
 			nextUse = -1;
 		}
-		Event_Relay( activator );
+		Event_UseGo( activator );
 		return;
 	}
 	const float delay = spawnArgs.GetFloat( "delay" );
@@ -60,10 +60,10 @@ void jkxRelay::Event_Activate( idEntity *activator ) {
 		return;
 	}
 	nextUse = wait < 0 ? -1 : gameLocal.time + SEC2MS( wait );
-	Event_Relay( activator );
+	Event_UseGo( activator );
 }
 
-void jkxRelay::Event_Relay( idEntity *activator ) {
+void jkxRelay::Event_UseGo( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "checkpoint" ) ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "saveGame checkPoint\n" );
 		return;
@@ -102,7 +102,7 @@ void jkxRelay::Event_Relay( idEntity *activator ) {
 	if ( !intermediate && callback[ 0 ] != '\0' ) {
 		const function_t *function = FindTargetScript( callback, *this );
 		if ( function != NULL ) {
-			StartTargetScript( function, this, callback, *this );
+			RunTargetScript( function, this, callback, *this );
 		}
 	}
 	if ( target[ 0 ] != '\0' || ( !intermediate && callback[ 0 ] == '\0' ) ) {
