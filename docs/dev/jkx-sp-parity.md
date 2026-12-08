@@ -4214,3 +4214,7 @@ Pit primary throws started the warning 4,320 ms after launch and exploded 800 ms
 Runner use and delayed execution retain separate entry points, as in Outcast. The saved count and millisecond use deadline have distinct names. RunTargetScript starts a validated native function; Affect selects its receiver and interruption policy. [Function and variable crosswalk](jkx-mission-source-inventory.md).
 
 DynamicMusicUpdate evaluates score state. Its dmBeatTime schedules the one-second threat check independently of the shorter audio polling interval. Cinematic cue playback and scripted music-state requests remain separate operations. [Function and variable crosswalk](jkx-mission-source-inventory.md).
+
+Follow and Track initialize camera state; FollowUpdate and TrackUpdate apply it to a sampled view. Move, Pan and Zoom take native Q4 destinations or FOV. Private camera input, world cinematics and SDK virtual callbacks retain their distinct owners. [Function and variable crosswalk](jkx-mission-source-inventory.md).
+
+The staged Release module entered Kejim Post and reported the explore score. A native script began a view at radar_cam, then requested pan, move and zoom using the existing script event names. All four requests returned success. This checks dispatch and camera state, without qualifying the appearance of the interpolation or the full opening sequence.

@@ -13,8 +13,8 @@ public:
 	void GetViewParms( renderView_t *view ) override;
 	void Stop( ) override;
 
-	idEntity *GetMouse( ) const {
-		return mouse.GetEntity( );
+	idEntity *GetViewEntity( ) const {
+		return viewEntity.GetEntity( );
 	}
 
 	const idAngles &GetReturnAngles( ) const {
@@ -22,7 +22,7 @@ public:
 	}
 
 private:
-	idEntityPtr<idEntity> mouse;
+	idEntityPtr<idEntity> viewEntity;
 	idAngles			  returnAngles;
 	idAngles			  mouseAngles;
 	idAngles			  commandAngles;

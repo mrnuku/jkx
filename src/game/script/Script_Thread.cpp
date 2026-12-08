@@ -1898,7 +1898,7 @@ static bool SetTaggedCamera( const char *tag, float openingFov ) {
 	}
 	camera->PrepareCut( openingFov != 0.0f ? NULL : TagCamera( gameLocal.GetCamera( ) ) );
 	if ( openingFov != 0.0f ) {
-		camera->SetZoom( openingFov, 0.0f );
+		camera->Zoom( openingFov, 0.0f );
 	}
 	// SetCamera can auto-skip and terminate the calling cinematic thread.
 	gameLocal.SetCamera( camera );
@@ -1926,7 +1926,7 @@ void idThread::Event_CameraPan( const char *tag, float seconds ) {
 		ReturnInt( 0 );
 		return;
 	}
-	camera->StartPan( destination->GetPhysics( )->GetAxis( ), SEC2MS( seconds ) );
+	camera->Pan( destination->GetPhysics( )->GetAxis( ), SEC2MS( seconds ) );
 	ReturnInt( 1 );
 }
 
@@ -1939,7 +1939,7 @@ void idThread::Event_CameraMove( const char *tag, float seconds ) {
 		ReturnInt( 0 );
 		return;
 	}
-	camera->StartMove( destination->GetPhysics( )->GetOrigin( ), SEC2MS( seconds ) );
+	camera->Move( destination->GetPhysics( )->GetOrigin( ), SEC2MS( seconds ) );
 	ReturnInt( 1 );
 }
 
@@ -1964,7 +1964,7 @@ void idThread::Event_CameraZoom( float angle, float seconds ) {
 		ReturnInt( 0 );
 		return;
 	}
-	camera->SetZoom( angle, seconds );
+	camera->Zoom( angle, seconds );
 	ReturnInt( 1 );
 }
 
@@ -1990,7 +1990,7 @@ void idThread::Event_CameraFollow( const char *group, float speed, float initial
 	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
 	if ( !IsCameraFollowScene( ) || camera == NULL || group[ 0 ] == '\0' || strlen( group ) >= 128 ||
 		 !( speed >= 0.0f && speed <= 1000.0f ) || ( initialLerp != 0.0f && initialLerp != 1.0f ) ||
-		 !camera->StartFollow( group, speed, initialLerp != 0.0f ) ) {
+		 !camera->Follow( group, speed, initialLerp != 0.0f ) ) {
 		gameLocal.Warning( "JKX_CAMERA_FOLLOW_INVALID (group '%s', speed %g, initial lerp %g)", group, speed,
 						   initialLerp );
 		ReturnInt( 0 );
@@ -2013,7 +2013,7 @@ void idThread::Event_CameraTrack( const char *corner, float speed, float initial
 	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
 	if ( !IsCameraFollowScene( ) || camera == NULL || corner[ 0 ] == '\0' || strlen( corner ) >= 128 ||
 		 !( speed >= 0.0f && speed <= 1000.0f ) || ( initialLerp != 0.0f && initialLerp != 1.0f ) ||
-		 !camera->StartTrack( corner, speed, initialLerp != 0.0f ) ) {
+		 !camera->Track( corner, speed, initialLerp != 0.0f ) ) {
 		gameLocal.Warning( "JKX_CAMERA_TRACK_INVALID (corner '%s', speed %g, initial lerp %g)", corner, speed,
 						   initialLerp );
 		ReturnInt( 0 );
@@ -2025,8 +2025,8 @@ void idThread::Event_CameraTrack( const char *corner, float speed, float initial
 void idThread::Event_FirstPerson( void ) {
 	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
 	if ( camera != NULL ) {
-		camera->ClearFollow( );
-		camera->ClearTrack( );
+		camera->FollowDisable( );
+		camera->TrackDisable( );
 		camera->ClearPan( );
 	}
 	gameLocal.SetCamera( NULL );

@@ -8,14 +8,14 @@ CLASS_DECLARATION( idCamera, jkxMouseCamera )
 END_CLASS
 
 void jkxMouseCamera::Save( idSaveGame *savefile ) const {
-	mouse.Save( savefile );
+	viewEntity.Save( savefile );
 	savefile->WriteAngles( returnAngles );
 	savefile->WriteAngles( mouseAngles );
 	savefile->WriteAngles( commandAngles );
 }
 
 void jkxMouseCamera::Restore( idRestoreGame *savefile ) {
-	mouse.Restore( savefile );
+	viewEntity.Restore( savefile );
 	savefile->ReadAngles( returnAngles );
 	savefile->ReadAngles( mouseAngles );
 	savefile->ReadAngles( commandAngles );
@@ -39,7 +39,7 @@ idEntity *jkxMouseCamera::FindTarget( const char *name ) {
 }
 
 void jkxMouseCamera::ReleaseTarget( ) {
-	idEntity *target = mouse.GetEntity( );
+	idEntity *target = viewEntity.GetEntity( );
 	if ( target && target->IsType( jkxGroundDroid::Type ) ) {
 		static_cast<jkxGroundDroid *>( target )->ClearRemoteCommand( );
 	} else if ( target && target->IsType( jkxNPC::Type ) ) {
@@ -48,7 +48,7 @@ void jkxMouseCamera::ReleaseTarget( ) {
 }
 
 void jkxMouseCamera::Initialize( idEntity *target, const idAngles &playerAngles, const usercmd_t &command ) {
-	mouse		 = target;
+	viewEntity	 = target;
 	returnAngles = playerAngles;
 	mouseAngles	 = idAngles( 0.0f, target->GetPhysics( )->GetAxis( )[ 0 ].ToYaw( ), 0.0f );
 	if ( target->IsType( jkxNPC::Type ) ) {
@@ -74,7 +74,7 @@ void jkxMouseCamera::UpdateCommand( const usercmd_t &command ) {
 	}
 	mouseAngles.pitch = idMath::ClampFloat( -75.0f, 75.0f, mouseAngles.pitch );
 	mouseAngles.yaw	  = idMath::AngleNormalize180( mouseAngles.yaw );
-	idEntity *target  = mouse.GetEntity( );
+	idEntity *target  = viewEntity.GetEntity( );
 	if ( spawnArgs.FindKey( "controlledTime" ) ) {
 		static_cast<jkxNPC *>( target )->ControlCommand( mouseAngles, command );
 		return;
@@ -89,7 +89,7 @@ void jkxMouseCamera::GetViewParms( renderView_t *view ) {
 		return;
 	}
 	gameLocal.CalcFov( player->DefaultFov( ), view->fov_x, view->fov_y );
-	idEntity *target = mouse.GetEntity( );
+	idEntity *target = viewEntity.GetEntity( );
 	if ( target == NULL ) {
 		player->GetViewPos( view->vieworg, view->viewaxis );
 		return;

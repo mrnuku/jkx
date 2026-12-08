@@ -62,7 +62,7 @@ void jkxScriptRunner::Event_Use( idEntity *activator ) {
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return;
 	}
-	if ( pending || useScriptSelection == 0 || gameLocal.time < nextUse || count == 0 ||
+	if ( pending || useScriptSelection == 0 || gameLocal.time < nextUseTime || count == 0 ||
 		 spawnArgs.GetBool( "inactive" ) ) {
 		return;
 	}
