@@ -287,6 +287,59 @@ def verify_pulse_save(text: str) -> dict:
     return {"crossings": crossings, "health": loaded[0], "shocked_until": loaded[1], "cases": []}
 
 
+def npc_bow_fixture() -> tuple[str, str]:
+    script = SETUP_SCRIPT
+    commands = ["devmap jk2/pit", "waitMsec 1800", "god", "notarget", "testMission call setupWeapons",
+                "waitMsec 800", "g_debugWeapon 1"]
+    for aim in (-10, 0, 5):
+        for alt in (0, 1):
+            name = f"bowAim{aim + 10}Mode{alt}"
+            script += f"""void {name}() {{
+    entity actor = sys.getEntity( "weapon_actor" );
+    actor.setKey( "currentAim", "{aim}" );
+    actor.setKey( "attack_accuracy", "7" );
+    actor.setKey( "attack_bowcaster_cone", "0" );
+    actor.setKey( "attack_bowcaster_altfire", "{alt}" );
+    actor.setKey( "attack_bowcaster_charge_time", "0" );
+    actor.attack( "bowcaster", "rhand" );
+}}
+"""
+            commands.extend([f"testMission call {name}", "waitMsec 850"] * (12 if not alt else 2))
+    return script, "\n".join(commands + ["quit", ""])
+
+
+def verify_npc_bow(text: str) -> dict:
+    import math
+    import re
+    def angles(vector):
+        x, y, z = vector
+        return math.degrees(math.atan2(y, x)), math.degrees(math.atan2(z, math.hypot(x, y)))
+    samples = {}
+    pattern = r"NPC_BOW aim=(-?\d+) alt=(\d) bolt=0 count=1 origin=\(([^)]+)\) sight=\(([^)]+)\) velocity=\(([^)]+)\)"
+    for aim, alt, origin, sight, velocity in re.findall(pattern, text):
+        yaw, pitch = angles(map(float, sight.split()))
+        target_yaw, target_pitch = angles(t - float(o) for t, o in zip((1100, -1150, 10), origin.split()))
+        if abs((yaw - target_yaw + 180) % 360 - 180) > 0.01 or abs(pitch - target_pitch) > 0.01:
+            raise RuntimeError(f"Extra dispersion before the NPC weapon calculation: {sight=} {origin=}")
+        shot_yaw, shot_pitch = angles(map(float, velocity.split()))
+        delta = abs((shot_yaw - yaw + 180) % 360 - 180), abs(shot_pitch - pitch)
+        samples.setdefault((int(aim), int(alt)), []).append(delta)
+    report = {}
+    for aim in (-10, 0, 5):
+        for alt in (0, 1):
+            hits = samples.get((aim, alt), [])
+            spread = 0 if alt else 0.5 + (6 - aim) * 0.25
+            if len(hits) != (2 if alt else 12):
+                raise RuntimeError(f"Missing NPC Bowcaster shots for {aim=}, {alt=}: {len(hits)}")
+            yaw, pitch = map(max, zip(*hits))
+            if yaw > spread + 0.01 or pitch > spread + (0 if alt else 1) + 0.01:
+                raise RuntimeError(f"Bowcaster exceeded the retail bounds: {aim=} {alt=} {yaw=} {pitch=}")
+            if not alt and yaw < spread * 0.25:
+                raise RuntimeError(f"Expected measurable horizontal NPC dispersion at {aim=}")
+            report[f"{aim}/{alt}"] = [round(yaw, 3), round(pitch, 3)]
+    return report
+
+
 def verify_log( text: str ) -> dict:
     if "ERROR:" in text or "FATAL:" in text or "SHARED_WEAPONS_DONE" not in text:
         raise RuntimeError("Native weapon fixture failed; inspect shared-weapons.log")
@@ -321,6 +374,7 @@ def main() -> None:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--q4", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--npc-bow", action="store_true", help="measure NPC Bowcaster dispersion across aim ratings")
     mode.add_argument("--pulse-save", action="store_true", help="compare a DEMP2 target before and after restoring an active shell")
     mode.add_argument("--deploy-save", action="store_true", help="check remote reselection, ownership and the ten-mine limit")
     args = parser.parse_args()
@@ -330,7 +384,9 @@ def main() -> None:
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
 
-    if args.deploy_save:
+    if args.npc_bow:
+        label, scenario, verify = "npc-bow", npc_bow_fixture, verify_npc_bow
+    elif args.deploy_save:
         label, scenario, verify = "deploy-save", deploy_save_fixture, verify_deploy_save
     elif args.pulse_save:
         label, scenario, verify = "pulse-save", pulse_save_fixture, verify_pulse_save
@@ -368,6 +424,9 @@ def main() -> None:
     (root / f".tmp/jkx/{label}-report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8",
     )
+    if args.npc_bow:
+        print("NPC Bowcaster peak yaw/pitch deviations in degrees", report)
+        return
     if args.pulse_save:
         print("Verified mid-pulse restore", report)
         return

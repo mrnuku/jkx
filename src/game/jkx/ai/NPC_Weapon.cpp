@@ -276,7 +276,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	if ( spawnArgs.FindKey( "attack_accuracy" ) != NULL ) {
 		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
-	if ( sharedWeapon == jk2::weapon_t::WP_BLASTER || sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL ) {
+	if ( sharedWeapon == jk2::weapon_t::WP_BLASTER || sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL ||
+		 sharedWeapon == jk2::weapon_t::WP_BOWCASTER ) {
 		// Outcast applies its pitch and yaw errors once, after aiming.
 		attack_accuracy = 0.0f;
 	}
@@ -435,6 +436,12 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 									weaponDefinition != NULL ? profile.power : combat.aggressiveScale );
 			if ( weaponDefinition != NULL ) {
 				jkxWeaponFire::FinishProjectile( *lastProjectile, sharedWeapon, held );
+			}
+			if ( sharedWeapon == jk2::weapon_t::WP_BOWCASTER && g_debugWeapon.GetBool( ) ) {
+				gameLocal.Printf( "NPC_BOW aim=%d alt=%d bolt=%d count=%d origin=(%s) sight=(%s) velocity=(%s)\n",
+								  spawnArgs.GetInt( "currentAim" ), alternate, i, attack_count,
+								  muzzleOrigin.ToString( 6 ), axis[ 0 ].ToString( 6 ),
+								  lastProjectile->GetPhysics( )->GetLinearVelocity( ).ToString( 6 ) );
 			}
 			if ( !coverFire && sharedWeapon == jk2::weapon_t::WP_ROCKET_LAUNCHER && alternate && target != NULL ) {
 				int lockMsec;
