@@ -24,7 +24,7 @@ void jkxWeaponDetPack::ProcessTrigger( bool altFire ) {
 	}
 	if ( altFire ) {
 		if ( gameLocal.time >= nextAttackTime ) {
-			const int count = jkxDeployedCharge::DetonateOwned( owner );
+			const int count = jkxDeployedCharge::DetonateDetPacks( owner );
 			nextAttackTime	= gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_DET_PACK, true ).fireTime;
 			weaponPresentation.Fired( *owner, spawnArgs, true, owner->GetEyePosition( ), owner->viewAngles.ToMat3( ),
 									  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );

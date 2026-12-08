@@ -123,7 +123,7 @@ void jkxImperialProbe::SetFlightClip( const char *clip ) {
 	}
 }
 
-bool jkxImperialProbe::FireBolt( idActor &target, int skill ) {
+bool jkxImperialProbe::FireBlaster( idActor &target, int skill ) {
 	idVec3				muzzle;
 	idMat3				axis;
 	const jointHandle_t joint = GetAnimator( )->GetJointHandle( spawnArgs.GetString( "probe_muzzle_joint" ) );
@@ -322,7 +322,7 @@ void jkxImperialProbe::ThinkNPC( ) {
 				const int maximum = jk2::ProbeDelayMaximum( skill );
 				spawnArgs.SetInt( "attackDelay",
 								  gameLocal.time + minimum + gameLocal.random.RandomInt( maximum - minimum + 1 ) );
-				FireBolt( *static_cast<idActor *>( target ), skill );
+				FireBlaster( *static_cast<idActor *>( target ), skill );
 			}
 		}
 		if ( chase ) {
