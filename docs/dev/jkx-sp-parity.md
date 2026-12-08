@@ -4179,19 +4179,19 @@ In the staged Pit run, ranks zero through three reached sampled heights of 31.6,
 
 ### Bowcaster single-shot and volley spread
 
-Outcast single-player applies pitch jitter up to one degree on primary fire and places the central bolt on the aim yaw. JKX previously sampled a five-degree cone on both modes. The staged Pit fixture fired five single primary shots on the same heading, followed by three- and five-bolt volleys. All five single shots held aim yaw, the fan bolts were five degrees apart, and alternate fire held pitch and yaw at 1,300 units/s. The NPC path shares the fan and applies the retail current-aim penalty on primary fire. NPC dispersion and low-ammo charging were checked in source only.
+Outcast single-player applies pitch jitter up to one degree on primary fire and places the central bolt on the aim yaw. JKX previously sampled a five-degree cone on both modes. The staged Pit fixture fired five single primary shots on the same heading, followed by three- and five-bolt volleys. All five single shots held aim yaw, the fan bolts were five degrees apart, and alternate fire held pitch and yaw at 1,300 units/s. The NPC path shares the fan and applies the retail current-aim penalty on primary fire. A full hold with 12 cells fired one centered bolt and left two cells. The NPC current-aim dispersion was checked in source only.
 
 ### Thermal throw speed
 
-Six staged Pit throws covered primary and alternate release at 64, 448 and 1,088 ms. The measured forward speeds were 135, 448 and 900 units/s respectively after removing the live thrower’s 120-unit/s vertical impulse. Previously the primary throw bypassed charge scaling entirely, while alternate fire selected one of three speeds. NPC-targeted lob selection is a separate comparison.
+Six staged Pit throws covered primary and alternate release at 64, 448 and 1,088 ms. The measured forward speeds were 135, 448 and 900 units/s respectively after removing the live throwerâ€™s 120-unit/s vertical impulse. Previously the primary throw bypassed charge scaling entirely, while alternate fire selected one of three speeds. NPC-targeted lob selection is a separate comparison.
 
 ### Remote charges and mine ownership
 
-In Pit, five ordinary 100 ms primary presses exhausted the DetPack reserve. The remote still fired with zero ammunition and accepted all five packs. Each pack schedules its explosion 100–200 ms later. Trip mines retire the oldest owned mine on the eleventh placement. This replacement rule was compared with WP_RemoveOldTraps in source.
+In Pit, five ordinary 100 ms primary presses exhausted the DetPack reserve. The remote still fired with zero ammunition and accepted all five packs. Each pack schedules its explosion 100â€“200 ms later. Trip mines retire the oldest owned mine on the eleventh placement. The staged Pit fixture identified the ten surviving charges by entity name and confirmed that only the first placement disappeared. After saving with an empty DetPack reserve, switching back through weapon impulse 11 detonated all five player packs and left the NPC pack active.
 
 ### DEMP2 alternate shell
 
-In Pit, alternate releases consumed 10, 20 and 30 cells and launched at 4,096 units/s. The floor-directed shell crossed the shooter once per shot and reached Tavion around 115 units out after 1,088 ms. The retail missile stores charge-scaled damage, but G_MissileImpact dispatches alternate hits directly to DEMP2_AltDetonate. DEMP2_AltRadiusDamage uses the base alternate damage independently of charge. The shared JKX projectile now follows that ordering and preserves the pending shell tick through native event serialization. Mid-pulse save/load remains unobserved.
+In Pit, alternate releases consumed 10, 20 and 30 cells and launched at 4,096 units/s. The floor-directed shell crossed the shooter once per shot and reached Tavion around 115 units out after 1,088 ms. The retail missile stores charge-scaled damage, but G_MissileImpact dispatches alternate hits directly to DEMP2_AltDetonate. DEMP2_AltRadiusDamage uses the base alternate damage independently of charge. The shared JKX projectile now follows that ordering and preserves the pending shell tick through native event serialization. The Pit save/load fixture saved the shell after crossing Kyle and before reaching Tavion. In both paths Tavion took 15 damage (375 to 360) at 1,088 ms, and the shock deadline was 7,456 ms.
 
 ### Scoped and NPC ranged fire
 

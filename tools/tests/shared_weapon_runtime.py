@@ -130,7 +130,9 @@ def bowcaster_commands() -> list[str]:
                 "setviewpos 800 -1220 32 0 90 0", "waitMsec 1000", "echo BOW_FAN_BEGIN"]
     for held in (100, 100, 100, 100, 440, 680, 1050):
         commands += [f"openq4_testInput {held} attack", f"waitMsec {held + 1500}"]
-    return commands + ["openq4_testInput 100 zoom", "waitMsec 800", "echo BOW_FAN_END"]
+    return commands + ["openq4_testInput 100 zoom", "waitMsec 800", "echo BOW_FAN_END",
+                       """script '$player1.setKey("ammo_powercell", "12")'""", "echo BOW_LOW_BEGIN",
+                       "openq4_testInput 1100 attack", "waitMsec 1600", "echo BOW_LOW_END"]
 
 
 def verify_bowcaster(text: str) -> None:
@@ -155,6 +157,10 @@ def verify_bowcaster(text: str) -> None:
                     or abs(pitch) > (0.02 if alternate else 1.02)
                     or not 909.99 <= speed <= 1690.01 or (alternate and abs(speed - 1300) > 0.01)):
                 raise RuntimeError(f"Incorrect Bowcaster projectile in volley {index}: {volley}")
+
+    low = text.split("BOW_LOW_BEGIN", 1)[1].split("BOW_LOW_END", 1)[0]
+    if re.findall(r"JKX_BOWCASTER_PROJECTILE time=\d+ alt=0 ammo=(\d+)", low) != ["2"]:
+        raise RuntimeError("Fully held Bowcaster with 12 cells must fire one bolt and retain two cells")
 
 
 def thermal_commands() -> list[str]:
@@ -215,6 +221,72 @@ def verify_demp(text: str) -> None:
             raise RuntimeError("The floor-directed pulse should reach the stationary shooter once")
 
 
+def deploy_save_fixture() -> tuple[str, str]:
+    commands = ["devmap jk2/pit", "waitMsec 1800", "god", "notarget", "give all", "testMission call setupWeapons",
+                "testMission call plantNpcPack", "waitMsec 500", "openq4_testInput 64 impulse 11", "waitMsec 800",
+                "setviewpos 700 -1350 32 75 270 0", "waitMsec 500"]
+    commands += ["openq4_testInput 100 attack", "waitMsec 1100"] * 5
+    commands += ["openq4_testInput 64 impulse 1", "waitMsec 800", "saveGame deploy_parity", "waitMsec 700",
+                 "loadGame deploy_parity", "waitMsec 500", "echo DEPLOY_RESTORE", "testMission player1",
+                 "openq4_testInput 64 impulse 11", "waitMsec 800", "testMission player1",
+                 "openq4_testInput 100 zoom", "waitMsec 500", "listEntities *detpack_projectile*",
+                 "echo DEPLOY_OWNERS_END", "remove weapon_actor", "give all", "testWeaponScope weapon_tripmine",
+                 "waitMsec 800", "echo MINE_LIMIT_BEGIN"]
+    for index in range(11):
+        commands += ["give all", f"setviewpos {730 + 12 * index} -1220 32 75 90 0", "waitMsec 200",
+                     "openq4_testInput 64 attack", "waitMsec 900"]
+    commands += ["listEntities *tripmine_projectile*", "echo MINE_LIMIT_END", "quit"]
+    script = SETUP_SCRIPT + """
+void plantNpcPack() {
+    entity actor = sys.getEntity( "weapon_actor" );
+    actor.setKey( "attack_detpack_altfire", "0" );
+    actor.attack( "detpack", "rhand" );
+}
+"""
+    return script, "\n".join(commands) + "\n"
+
+
+def verify_deploy_save(text: str) -> dict:
+    import re
+    restored = text.split("DEPLOY_RESTORE", 1)[1].split("DEPLOY_OWNERS_END", 1)[0]
+    if "JKX_DETPACK_REMOTE count=5 ammo=0" not in restored:
+        raise RuntimeError("Reselected remote did not detonate all five player packs after loading")
+    survivors = re.findall(r"^\s*\d+:\s+detpack_projectile\s+jkxDeployedCharge\s+(\S+)", restored, re.M)
+    if len(survivors) != 1:
+        raise RuntimeError(f"Expected the other planter's pack to survive: {survivors}")
+    mines = text.split("MINE_LIMIT_BEGIN", 1)[1].split("MINE_LIMIT_END", 1)[0]
+    placements = re.findall(r"JKX_DEPLOY_SHOT name=(\S+) role=1", mines)
+    active = set(re.findall(r"^\s*\d+:\s+tripmine_projectile\s+jkxDeployedCharge\s+(\S+)", mines, re.M))
+    if len(placements) != 11 or active != set(placements[1:]):
+        raise RuntimeError(f"Expected the ten newest mines: {placements=} {active=}")
+    return {"last_detpack": True, "both_owners": True, "oldest_mine_retired": True, "cases": []}
+
+
+def pulse_save_fixture() -> tuple[str, str]:
+    commands = ["devmap jk2/pit", "waitMsec 1800", "god", "notarget", "give all", "testWeaponScope weapon_demp2",
+                "waitMsec 800", "setviewpos 800 -1220 32 80 90 0", "waitMsec 1000", "g_debugWeapon 1",
+                "testMission tavion", "openq4_testInput 600 zoom", "waitMsec 950", "echo PULSE_SAVE",
+                "saveGame pulse_parity", "waitMsec 1300", "echo PULSE_NORMAL", "testMission tavion",
+                """script 'sys.println("PULSE_SHOCK " + $tavion.getFloatKey("shockedUntil"))'""",
+                "loadGame pulse_parity", "waitMsec 1300", "echo PULSE_LOADED", "testMission tavion",
+                """script 'sys.println("PULSE_SHOCK " + $tavion.getFloatKey("shockedUntil"))'""", "quit"]
+    return "", "\n".join(commands) + "\n"
+
+
+def verify_pulse_save(text: str) -> dict:
+    import re
+    def outcome(marker):
+        section = text.split(marker, 1)[1]
+        return (int(re.search(r"testMission: name=tavion health=(-?\d+)", section)[1]),
+                float(re.search(r"^PULSE_SHOCK ([.\d]+)", section, re.M)[1]))
+    normal = outcome("PULSE_NORMAL")
+    loaded = outcome("PULSE_LOADED")
+    crossings = re.findall(r"DEMP2_PULSE_HIT target=tavion elapsed=(\d+)", text)
+    if len(crossings) != 2 or crossings[0] != crossings[1] or loaded != normal or normal[1] <= 0:
+        raise RuntimeError(f"DEMP2 mid-shell restore differed: {crossings=} {normal=} {loaded=}")
+    return {"crossings": crossings, "health": loaded[0], "shocked_until": loaded[1], "cases": []}
+
+
 def verify_log( text: str ) -> dict:
     if "ERROR:" in text or "FATAL:" in text or "SHARED_WEAPONS_DONE" not in text:
         raise RuntimeError("Native weapon fixture failed; inspect shared-weapons.log")
@@ -248,6 +320,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--q4", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pulse-save", action="store_true", help="compare a DEMP2 target before and after restoring an active shell")
+    mode.add_argument("--deploy-save", action="store_true", help="check remote reselection, ownership and the ten-mine limit")
     args = parser.parse_args()
     root = args.root.resolve()
     profile = root / ".tmp/jkx/test-profiles/charge-light"
@@ -255,10 +330,16 @@ def main() -> None:
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
 
-    script, config = fixture()
+    if args.deploy_save:
+        label, scenario, verify = "deploy-save", deploy_save_fixture, verify_deploy_save
+    elif args.pulse_save:
+        label, scenario, verify = "pulse-save", pulse_save_fixture, verify_pulse_save
+    else:
+        label, scenario, verify = LABEL, fixture, verify_log
+    script, config = scenario()
     (game / "configs").mkdir(parents=True, exist_ok=True)
-    (game / "configs" / f"{LABEL}.cfg").write_text(config, encoding="ascii")
-    (profile / f"{LABEL}-process.log").unlink(missing_ok=True)
+    (game / "configs" / f"{label}.cfg").write_text(config, encoding="ascii")
+    (profile / f"{label}-process.log").unlink(missing_ok=True)
     override = game / "maps/jk2/pit.script"
     if override.exists():
         raise RuntimeError(f"Refusing to overwrite an existing script override: {override}")
@@ -272,19 +353,27 @@ def main() -> None:
     }
     arguments = [part for key, value in settings.items() for part in ("+set", key, value)]
     try:
-        override.write_text(script, encoding="ascii")
+        if script:
+            override.write_text(script, encoding="ascii")
         native_run(
             root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
-            profile, root / ".tmp/jkx/runtime-cache", LABEL,
-            arguments + ["+exec", f"configs/{LABEL}.cfg"], 230,
+            profile, root / ".tmp/jkx/runtime-cache", label,
+            arguments + ["+exec", f"configs/{label}.cfg"], 230,
         )
     finally:
-        override.unlink(missing_ok=True)
-    text = (game / "logs" / f"{LABEL}.log").read_text(encoding="utf-8", errors="replace")
-    report = verify_log(text)
-    (root / ".tmp/jkx/shared-weapons-report.json").write_text(
+        if script:
+            override.unlink(missing_ok=True)
+    text = (game / "logs" / f"{label}.log").read_text(encoding="utf-8", errors="replace")
+    report = verify(text)
+    (root / f".tmp/jkx/{label}-report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8",
     )
+    if args.pulse_save:
+        print("Verified mid-pulse restore", report)
+        return
+    if args.deploy_save:
+        print("Verified remote reselection after save/load, two planters and the oldest-mine limit.")
+        return
     print(f"Verified {len(report['cases'])} player/NPC mode cases, charging, last-pack detonation and animation callbacks.")
 
 
