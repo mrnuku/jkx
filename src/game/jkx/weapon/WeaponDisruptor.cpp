@@ -17,18 +17,18 @@ void jkxWeaponDisruptor::Restore( idRestoreGame *savefile ) {
 	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
 }
 
-jkxWeapon::fireProfile_t jkxWeaponDisruptor::FireProfile( bool alternate ) const {
-	return jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, alternate );
+jkxWeapon::fireProfile_t jkxWeaponDisruptor::FireProfile( bool altFire ) const {
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, altFire );
 }
 
-void jkxWeaponDisruptor::ProcessTrigger( bool alternate ) {
+void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 	if ( chargeStart >= 0 ) {
 		if ( !wsfl.attack ) {
 			ReleaseCharge( );
 		}
 		return;
 	}
-	if ( !wsfl.attack || alternate || gameLocal.time < nextAttackTime ) {
+	if ( !wsfl.attack || altFire || gameLocal.time < nextAttackTime ) {
 		return;
 	}
 	if ( owner->IsZoomed( ) ) {
@@ -49,7 +49,7 @@ void jkxWeaponDisruptor::ReleaseCharge( ) {
 	const int units = jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, true, gameLocal.time - chargeStart ).charge;
 	CancelTrigger( );
 	fireProfile_t profile = FireProfile( true );
-	profile.cost *= units;
+	profile.energyPerShot *= units;
 	jkxWeaponFire::PrepareHitscan( attackAltDict, jk2::weapon_t::WP_DISRUPTOR, true, units );
 	const int before = AmmoAvailable( );
 	FireShot( true, profile, float( units ) );

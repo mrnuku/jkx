@@ -28,14 +28,14 @@ void jkxWeaponBowcaster::Restore( idRestoreGame *savefile ) {
 	resumeCharge = chargeStart >= 0;
 }
 
-void jkxWeaponBowcaster::ProcessTrigger( bool alternate ) {
+void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 	if ( resumeCharge ) {
 		resumeCharge = false;
-		if ( !wsfl.attack || alternate ) {
+		if ( !wsfl.attack || altFire ) {
 			CancelTrigger( );
 		}
 	}
-	if ( alternate ) {
+	if ( altFire ) {
 		CancelTrigger( );
 		if ( gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 5 ) {
 			FireShot( true, jkxWeaponFire::Profile( jk2::weapon_t::WP_BOWCASTER, true ) );
@@ -51,7 +51,7 @@ void jkxWeaponBowcaster::ProcessTrigger( bool alternate ) {
 		CancelTrigger( );
 		// Preserve the historical all-or-nothing charged burst. Spending is
 		// performed once by AttackWithAmmoCost, never once per projectile.
-		const int cost = profile.cost;
+		const int cost = profile.energyPerShot;
 		if ( AmmoAvailable( ) >= cost ) {
 			FireShot( false, profile );
 		}

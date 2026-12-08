@@ -41,7 +41,7 @@ void jkxWeaponBaton::Strike( ) {
 	owner->WeaponFireFeedback( &spawnArgs );
 	jk2::AddAlertEvent( *owner, start, 256.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SOUND );
 	jk2::AddAlertEvent( *owner, start, 512.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SIGHT, false, 20.0f );
-	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_STUN_BATON, false ).cadence;
+	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_STUN_BATON, false ).fireTime;
 	weaponPresentation.Fired( *owner, spawnArgs, false, start, owner->viewAngles.ToMat3( ),
 							  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
 	PlayAnim( ANIMCHANNEL_ALL, "fire", 0 );
@@ -103,9 +103,9 @@ stateResult_t jkxWeaponBaton::State_Idle( const stateParms_t &parms ) {
 		PlayCycle( ANIMCHANNEL_ALL, "idle", 0 );
 		shotAnimating = false;
 	}
-	bool alternate = false;
-	if ( owner == NULL || wfl.disabled || IsHidden( ) || !owner->GetHeldWeaponInput( alternate ) ||
-		 gameLocal.time < nextAttackTime || ( !alternate && !wsfl.attack ) ) {
+	bool altFire = false;
+	if ( owner == NULL || wfl.disabled || IsHidden( ) || !owner->GetHeldWeaponInput( altFire ) ||
+		 gameLocal.time < nextAttackTime || ( !altFire && !wsfl.attack ) ) {
 		return SRESULT_WAIT;
 	}
 	Strike( );

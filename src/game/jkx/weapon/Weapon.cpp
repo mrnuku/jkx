@@ -25,12 +25,13 @@ void jkxWeapon::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( shotAnimating );
 }
 
-void jkxWeapon::FireShot( bool alternate, const fireProfile_t &profile, float power ) {
-	if ( !AttackWithAmmoCost( alternate, profile.projectiles, profile.spread, 0.0f, power, profile.cost, true ) ) {
+void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float power ) {
+	if ( !AttackWithAmmoCost( altFire, profile.numProjectiles, profile.spread, 0.0f, power, profile.energyPerShot,
+							  true ) ) {
 		return;
 	}
-	nextAttackTime = gameLocal.time + profile.cadence;
-	PlayAnim( ANIMCHANNEL_ALL, alternate ? "altfire" : "fire", 0 );
+	nextAttackTime = gameLocal.time + profile.fireTime;
+	PlayAnim( ANIMCHANNEL_ALL, altFire ? "altfire" : "fire", 0 );
 	shotAnimating = true;
 }
 
@@ -87,32 +88,32 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 		PlayCycle( ANIMCHANNEL_ALL, "idle", 0 );
 		shotAnimating = false;
 	}
-	bool alternate = false;
+	bool altFire = false;
 	if ( owner == NULL || wfl.disabled || IsHidden( ) || owner->health <= 0 || !owner->CanFire( ) ||
 		 owner->GuiActive( ) ) {
 		CancelTrigger( );
 		return SRESULT_WAIT;
 	}
-	if ( !owner->GetHeldWeaponInput( alternate ) ) {
+	if ( !owner->GetHeldWeaponInput( altFire ) ) {
 		CancelTrigger( );
 		return SRESULT_WAIT;
 	}
-	ProcessTrigger( alternate );
+	ProcessTrigger( altFire );
 	return SRESULT_WAIT;
 }
 
-void jkxWeapon::ProcessTrigger( bool alternate ) {
-	if ( gameLocal.time < nextAttackTime || ( !alternate && !wsfl.attack ) ) {
+void jkxWeapon::ProcessTrigger( bool altFire ) {
+	if ( gameLocal.time < nextAttackTime || ( !altFire && !wsfl.attack ) ) {
 		return;
 	}
 	// Alternate fire owns the frame even when it is unaffordable.
-	const fireProfile_t profile = FireProfile( alternate );
+	const fireProfile_t profile = FireProfile( altFire );
 	const int			ammo	= AmmoAvailable( );
-	if ( ammo < 0 || ammo >= profile.cost ) {
-		FireShot( alternate, profile );
+	if ( ammo < 0 || ammo >= profile.energyPerShot ) {
+		FireShot( altFire, profile );
 	}
 }
 
-jkxWeapon::fireProfile_t jkxWeapon::FireProfile( bool alternate ) const {
-	return jkxWeaponFire::Profile( jkxWeaponFire::FromClass( GetClassname( ) ), alternate );
+jkxWeapon::fireProfile_t jkxWeapon::FireProfile( bool altFire ) const {
+	return jkxWeaponFire::Profile( jkxWeaponFire::FromClass( GetClassname( ) ), altFire );
 }

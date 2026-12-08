@@ -7,6 +7,6 @@ public:
 	CLASS_PROTOTYPE( jkxWeaponFlechette );
 
 protected:
-	fireProfile_t FireProfile( bool alternate ) const override;
+	fireProfile_t FireProfile( bool altFire ) const override;
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 };

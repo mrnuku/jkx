@@ -17,15 +17,15 @@ void jkxWeaponDetPack::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( remoteAnimating );
 }
 
-void jkxWeaponDetPack::ProcessTrigger( bool alternate ) {
+void jkxWeaponDetPack::ProcessTrigger( bool altFire ) {
 	if ( remoteAnimating && AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
 		PlayCycle( ANIMCHANNEL_ALL, "idle", 0 );
 		remoteAnimating = false;
 	}
-	if ( alternate ) {
+	if ( altFire ) {
 		if ( gameLocal.time >= nextAttackTime ) {
 			const int count = jkxDeployedCharge::DetonateOwned( owner );
-			nextAttackTime	= gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_DET_PACK, true ).cadence;
+			nextAttackTime	= gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_DET_PACK, true ).fireTime;
 			weaponPresentation.Fired( *owner, spawnArgs, true, owner->GetEyePosition( ), owner->viewAngles.ToMat3( ),
 									  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
 			PlayAnim( ANIMCHANNEL_ALL, "altfire", 0 );

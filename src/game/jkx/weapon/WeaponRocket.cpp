@@ -8,8 +8,8 @@
 CLASS_DECLARATION( jkxWeapon, jkxWeaponRocket )
 END_CLASS
 
-jkxWeapon::fireProfile_t jkxWeaponRocket::FireProfile( bool alternate ) const {
-	return jkxWeaponFire::Profile( jk2::weapon_t::WP_ROCKET_LAUNCHER, alternate );
+jkxWeapon::fireProfile_t jkxWeaponRocket::FireProfile( bool altFire ) const {
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_ROCKET_LAUNCHER, altFire );
 }
 
 void jkxWeaponRocket::Save( idSaveGame *savefile ) const {
@@ -40,8 +40,8 @@ void jkxWeaponRocket::ClearLock( ) {
 }
 
 void jkxWeaponRocket::UpdateLock( ) {
-	bool alternate = false;
-	if ( owner == NULL || wfl.disabled || IsHidden( ) || !IsReady( ) || !owner->GetHeldWeaponInput( alternate ) ) {
+	bool altFire = false;
+	if ( owner == NULL || wfl.disabled || IsHidden( ) || !IsReady( ) || !owner->GetHeldWeaponInput( altFire ) ) {
 		ClearLock( );
 		return;
 	}
@@ -84,16 +84,16 @@ void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
 	if ( projectile == NULL ) {
 		return;
 	}
-	const bool alternate = projectile->IsType( idGuidedProjectile::GetClassType( ) );
+	const bool altFire	 = projectile->IsType( idGuidedProjectile::GetClassType( ) );
 	idEntity  *target	 = lockTarget.GetEntity( );
 	bool	   guided	 = false;
-	if ( alternate && IsLockCandidate( target ) ) {
+	if ( altFire && IsLockCandidate( target ) ) {
 		// Retail code/game/g_weapon.cpp: eight 150 ms wedges, with a
 		// partial-lock chance and a guaranteed fully acquired target.
 		guided = jkxWeaponFire::GuideRocket( *projectile, target, lockMsec );
 	}
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
-		gameLocal.Printf( "JKX_ROCKET_SHOT %d %d %d %.2f %d %s\n", gameLocal.time, int( alternate ), TotalAmmoCount( ),
+		gameLocal.Printf( "JKX_ROCKET_SHOT %d %d %d %.2f %d %s\n", gameLocal.time, int( altFire ), TotalAmmoCount( ),
 						  projectile->GetPhysics( )->GetLinearVelocity( ).Length( ), lockMsec,
 						  guided ? target->GetName( ) : "-" );
 	}

@@ -93,63 +93,63 @@ const idDict *jkxWeaponFire::Definition( jk2::weapon_t weapon ) {
 	return name[ 0 ] != '\0' ? gameLocal.FindEntityDefDict( name, false ) : NULL;
 }
 
-bool jkxWeaponFire::Charges( jk2::weapon_t weapon, bool alternate ) {
-	return ( alternate && ( weapon == jk2::weapon_t::WP_BRYAR_PISTOL || weapon == jk2::weapon_t::WP_DEMP2 ||
-							weapon == jk2::weapon_t::WP_DISRUPTOR ) ) ||
-		   ( !alternate && weapon == jk2::weapon_t::WP_BOWCASTER ) || weapon == jk2::weapon_t::WP_THERMAL;
+bool jkxWeaponFire::Charges( jk2::weapon_t weapon, bool altFire ) {
+	return ( altFire && ( weapon == jk2::weapon_t::WP_BRYAR_PISTOL || weapon == jk2::weapon_t::WP_DEMP2 ||
+						  weapon == jk2::weapon_t::WP_DISRUPTOR ) ) ||
+		   ( !altFire && weapon == jk2::weapon_t::WP_BOWCASTER ) || weapon == jk2::weapon_t::WP_THERMAL;
 }
 
-jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool alternate, int heldMsec ) {
+jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altFire, int heldMsec ) {
 	using namespace jkx;
 	weaponFireProfile_t result = { 0.0f, 400, 1 };
 	const int			held   = Max( 0, heldMsec );
 	switch ( weapon ) {
 		case jk2::weapon_t::WP_BLASTER:
-			result = alternate ? weaponFireProfile_t{ 1.5f, 150, 2 } : weaponFireProfile_t{ 0.5f, 350, 1 };
+			result = altFire ? weaponFireProfile_t{ 1.5f, 150, 2 } : weaponFireProfile_t{ 0.5f, 350, 1 };
 			break;
 		case jk2::weapon_t::WP_REPEATER:
-			result = alternate ? weaponFireProfile_t{ 0.0f, 800, 8 } : weaponFireProfile_t{ 1.4f, 50, 1 };
+			result = altFire ? weaponFireProfile_t{ 0.0f, 800, 8 } : weaponFireProfile_t{ 1.4f, 50, 1 };
 			break;
 		case jk2::weapon_t::WP_FLECHETTE:
-			result = alternate ? weaponFireProfile_t{ 0.0f, 400, 8, 2 } : weaponFireProfile_t{ 0.0f, 550, 8, 6 };
+			result = altFire ? weaponFireProfile_t{ 0.0f, 400, 8, 2 } : weaponFireProfile_t{ 0.0f, 550, 8, 6 };
 			break;
 		case jk2::weapon_t::WP_ROCKET_LAUNCHER:
-			result = { 0.0f, alternate ? 1000 : 600, 1 };
+			result = { 0.0f, altFire ? 1000 : 600, 1 };
 			break;
 		case jk2::weapon_t::WP_THERMAL:
-			result		  = { 0.0f, alternate ? 400 : 800, 1 };
+			result		  = { 0.0f, altFire ? 400 : 800, 1 };
 			result.charge = idMath::ClampInt( 1, 3, 1 + held / 150 );
 			break;
 		case jk2::weapon_t::WP_TRIP_MINE:
 		case jk2::weapon_t::WP_DET_PACK:
-			result = { 0.0f, alternate ? 400 : 800, 1 };
+			result = { 0.0f, altFire ? 400 : 800, 1 };
 			break;
 		case jk2::weapon_t::WP_BRYAR_PISTOL:
-			result.charge		= alternate ? idMath::ClampInt( 1, 5, held / 200 ) : 1;
-			result.cost			= result.charge;
+			result.charge		 = altFire ? idMath::ClampInt( 1, 5, held / 200 ) : 1;
+			result.energyPerShot = result.charge;
 			result.power		= float( result.charge );
-			result.impactCharge = alternate ? idMath::ClampFloat( 0.0f, 1.0f, held / 1000.0f ) : 0.0f;
+			result.impactCharge	 = altFire ? idMath::ClampFloat( 0.0f, 1.0f, held / 1000.0f ) : 0.0f;
 			break;
 		case jk2::weapon_t::WP_BOWCASTER:
-			result.projectiles = alternate ? 1 : 1 + Min( 4, held / 200 );
+			result.numProjectiles = altFire ? 1 : 1 + Min( 4, held / 200 );
 			result.spread	   = 5.0f;
-			result.cadence	   = alternate ? 400 : 750;
-			result.cost		   = 5 * result.projectiles;
+			result.fireTime		  = altFire ? 400 : 750;
+			result.energyPerShot  = 5 * result.numProjectiles;
 			break;
 		case jk2::weapon_t::WP_DEMP2:
-			result		  = alternate ? weaponFireProfile_t{ 0.0f, 1200, 10 } : weaponFireProfile_t{ 0.0f, 450, 8 };
-			result.charge = alternate ? idMath::ClampInt( 1, 3, 1 + held / 500 ) : 1;
-			result.cost *= result.charge;
+			result		  = altFire ? weaponFireProfile_t{ 0.0f, 1200, 10 } : weaponFireProfile_t{ 0.0f, 450, 8 };
+			result.charge = altFire ? idMath::ClampInt( 1, 3, 1 + held / 500 ) : 1;
+			result.energyPerShot *= result.charge;
 			result.power = float( result.charge );
 			break;
 		case jk2::weapon_t::WP_DISRUPTOR:
-			result		  = { 0.0f, alternate ? 1300 : 600, 3 };
-			result.charge = alternate ? idMath::ClampInt( 1, 10, 1 + held / 150 ) : 1;
-			result.cost *= result.charge;
+			result		  = { 0.0f, altFire ? 1300 : 600, 3 };
+			result.charge = altFire ? idMath::ClampInt( 1, 10, 1 + held / 150 ) : 1;
+			result.energyPerShot *= result.charge;
 			result.power = float( result.charge );
 			break;
 		case jk2::weapon_t::WP_STUN_BATON:
-			result.cost = 0;
+			result.energyPerShot = 0;
 			break;
 		default:
 			break;
@@ -201,8 +201,8 @@ void jkxWeaponFire::FinishProjectile( idProjectile &projectile, int thermalCharg
 	projectile.GetPhysics( )->SetLinearVelocity( velocity );
 }
 
-void jkxWeaponFire::PrepareHitscan( idDict &attack, jk2::weapon_t weapon, bool alternate, int charge ) {
-	if ( weapon != jk2::weapon_t::WP_DISRUPTOR || !alternate ) {
+void jkxWeaponFire::PrepareHitscan( idDict &attack, jk2::weapon_t weapon, bool altFire, int charge ) {
+	if ( weapon != jk2::weapon_t::WP_DISRUPTOR || !altFire ) {
 		return;
 	}
 	const bool full = charge == 10;
@@ -273,8 +273,8 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
 	if ( reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ] ) {
 		const jk2::weapon_t weapon = static_cast<jk2::weapon_t>( index );
-		const int			cost =
-			Min( jkxWeaponFire::Profile( weapon, false ).cost, jkxWeaponFire::Profile( weapon, true ).cost );
+		const int			cost   = Min( jkxWeaponFire::Profile( weapon, false ).energyPerShot,
+										  jkxWeaponFire::Profile( weapon, true ).energyPerShot );
 		if ( player.spawnArgs.GetInt( reserve->ammoKey ) < cost ) {
 			return false;
 		}
@@ -283,7 +283,7 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 	return true;
 }
 
-void jkxWeaponFire::SelectAfterEmpty( idPlayer &player, jk2::weapon_t empty ) {
+void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jk2::weapon_t empty ) {
 	for ( int index = int( jk2::weapon_t::WP_ROCKET_LAUNCHER ); index >= int( jk2::weapon_t::WP_SABER ); --index ) {
 		if ( index != int( empty ) && SelectReplacement( player, index ) ) {
 			return;

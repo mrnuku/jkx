@@ -19,21 +19,21 @@ void jkxWeaponThermal::Restore( idRestoreGame *savefile ) {
 	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
 }
 
-jkxWeapon::fireProfile_t jkxWeaponThermal::FireProfile( bool alternate ) const {
-	return jkxWeaponFire::Profile( jk2::weapon_t::WP_THERMAL, alternate );
+jkxWeapon::fireProfile_t jkxWeaponThermal::FireProfile( bool altFire ) const {
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_THERMAL, altFire );
 }
 
-void jkxWeaponThermal::ProcessTrigger( bool alternate ) {
+void jkxWeaponThermal::ProcessTrigger( bool altFire ) {
 	if ( chargeStart >= 0 ) {
-		const bool held = chargeAlternate ? alternate : wsfl.attack;
+		const bool held = chargeAlternate ? altFire : wsfl.attack;
 		if ( !held ) {
 			Throw( );
 		}
 		return;
 	}
-	if ( ( alternate || wsfl.attack ) && gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 1 ) {
+	if ( ( altFire || wsfl.attack ) && gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 1 ) {
 		chargeStart		= gameLocal.time;
-		chargeAlternate = alternate;
+		chargeAlternate = altFire;
 		StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 }
@@ -41,10 +41,10 @@ void jkxWeaponThermal::ProcessTrigger( bool alternate ) {
 void jkxWeaponThermal::Throw( ) {
 	const int units =
 		jkxWeaponFire::Profile( jk2::weapon_t::WP_THERMAL, chargeAlternate, gameLocal.time - chargeStart ).charge;
-	const bool alternate = chargeAlternate;
+	const bool altFire = chargeAlternate;
 	CancelTrigger( );
 	firingUnits = units;
-	FireShot( alternate, FireProfile( alternate ) );
+	FireShot( altFire, FireProfile( altFire ) );
 	firingUnits = 0;
 }
 

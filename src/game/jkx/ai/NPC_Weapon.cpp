@@ -178,7 +178,7 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 		if ( definition != NULL ) {
 			weaponPresentation.Fired( *this, *definition, false, GetEyePosition( ), viewAxis );
 		}
-		spawnArgs.SetInt( "weapon_next_baton", gameLocal.time + jkxWeaponFire::Profile( weapon, false ).cadence );
+		spawnArgs.SetInt( "weapon_next_baton", gameLocal.time + jkxWeaponFire::Profile( weapon, false ).fireTime );
 		return hit;
 	}
 	if ( attackDict == NULL ) {
@@ -225,7 +225,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		if ( sharedWeapon == jk2::weapon_t::WP_DET_PACK && alternate ) {
 			jkxDeployedCharge::DetonateOwned( this );
 			weaponPresentation.Fired( *this, *weaponDefinition, true, GetEyePosition( ), viewAxis );
-			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.cadence );
+			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.fireTime );
 			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
 			return NULL;
 		}
@@ -287,7 +287,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 
 	if ( weaponDefinition != NULL ) {
 		attack_spread  = DEG2RAD( profile.spread );
-		attack_count   = profile.projectiles;
+		attack_count   = profile.numProjectiles;
 		attack_hitscan = sharedHitscan;
 	}
 	if ( spawnArgs.GetBool( "crouch_weapon_spine" ) || spawnArgs.GetBool( "weapon_spine_applied" ) ) {
@@ -467,13 +467,13 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			spawnArgs.Set( "weapon_effect_attack", attackName );
 			// ShootThink owns E-11 refire, including the alternate burst follow-ups.
 			if ( sharedWeapon != jk2::weapon_t::WP_BLASTER || spawnArgs.GetBool( "playerControlled" ) ) {
-				spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.cadence );
+				spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.fireTime );
 			}
 			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
 			if ( developer.GetBool( ) ) {
 				gameLocal.Printf( "WEAPON_SHOT actor=%s weapon=%s alt=%d count=%d charge=%d attack=%s\n", GetName( ),
-								  jkxWeaponFire::DefinitionName( sharedWeapon ), int( alternate ), profile.projectiles,
-								  profile.charge, attackDict->GetString( "classname" ) );
+								  jkxWeaponFire::DefinitionName( sharedWeapon ), int( alternate ),
+								  profile.numProjectiles, profile.charge, attackDict->GetString( "classname" ) );
 			}
 		} else {
 			const char *fireSound = attackDict->GetString( "snd_attack" );
