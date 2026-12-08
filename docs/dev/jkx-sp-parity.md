@@ -2921,7 +2921,7 @@ The same staged module passed patrol watch, assigned and danger-triggered ambush
 
 ### Outcast NPC roster and ranged Imperial behavior ownership
 
-The [non-Jedi NPC function and variable crosswalk](jkx-npc-source-inventory.md) records current actor bindings, squad ownership and Galak Mech shield support. Current shared sources use `SearchStart`, `ReachedGoal` and `visRange`. The roster below preserves the earlier audit.
+The [non-Jedi NPC function and variable crosswalk](jkx-npc-source-inventory.md) records current actor bindings, squad ownership and Galak Mech shield support. Current shared sources use `SearchStart`, `ReachedGoal` and `visRange`. The current infantry and squad decision owners are `Investigate` and `Commander`. The roster below preserves the earlier audit.
 
 Source inventory, not a gameplay qualification. The installed SP assets0.pk3 ext_data/npcs.cfg has 78 named blocks across 42 class values, including test and cinematic definitions. This counts definitions rather than campaign appearances, spawn commands or independent brains. NPC_RunBehavior in references/OpenJK/codeJK2/game/NPC.cpp dispatches using current weapon, team, class, script flags and behavior state.
 

@@ -44,19 +44,19 @@ void Refresh( squad_t &group ) {
 	if ( !group.members.Num( ) ) {
 		return;
 	}
-	idEntity *target = Resolve( group.target );
+	idEntity *target = Resolve( group.enemySpawnId );
 	if ( !target || target->health <= 0 ) {
 		group.members.Clear( );
 		return;
 	}
-	const bool validate = gameLocal.time >= group.nextValidation;
+	const bool	validate = gameLocal.time >= group.memberValidateTime;
 	pvsHandle_t pvs;
 	if ( validate ) {
-		group.nextValidation = gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 2001 );
+		group.memberValidateTime = gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 2001 );
 		pvs					 = gameLocal.pvs.SetupCurrentPVS( target->GetPVSAreas( ), target->GetNumPVSAreas( ) );
 	}
 	memset( group.stateCounts, 0, sizeof( group.stateCounts ) );
-	group.commander = 0;
+	group.commanderSpawnId = 0;
 	group.morale	= group.moraleAdjust + EnemyMorale( target->health, jkxWeaponFire::Equipped( *target ) );
 	int rank		= -1;
 	for ( int i = 0; i < group.members.Num( ); ) {
@@ -70,8 +70,8 @@ void Refresh( squad_t &group ) {
 			if ( actor && actor->health <= 0 ) {
 				group.moraleAdjust -= actor->spawnArgs.GetInt( "rank" );
 			}
-			if ( i < group.activeMember ) {
-				--group.activeMember;
+			if ( i < group.activeMemberNum ) {
+				--group.activeMemberNum;
 			}
 			group.members.RemoveIndex( i );
 			continue;
@@ -84,7 +84,7 @@ void Refresh( squad_t &group ) {
 		group.morale += memberRank < 2 ? 1 : memberRank;
 		if ( memberRank > rank ) {
 			rank			= memberRank;
-			group.commander = group.members[ i ];
+			group.commanderSpawnId = group.members[ i ];
 		}
 		++i;
 	}
@@ -125,15 +125,15 @@ squad_t *CombatSquad( jkxNPC &self ) {
 	}
 	for ( squad_t &group : groups ) {
 		if ( group.members.FindIndex( id ) >= 0 ) {
-			if ( group.target == targetId && group.team == self.team ) {
+			if ( group.enemySpawnId == targetId && group.team == self.team ) {
 				return &group;
 			}
 			group.members.Remove( id );
-			group.nextValidation = 0;
+			group.memberValidateTime = 0;
 		}
 		if ( !available && !group.members.Num( ) ) {
 			available = &group;
-		} else if ( !matching && group.members.Num( ) && group.target == targetId && group.team == self.team &&
+		} else if ( !matching && group.members.Num( ) && group.enemySpawnId == targetId && group.team == self.team &&
 					group.members.Num( ) < group.members.Max( ) ) {
 			matching = &group;
 		}
@@ -144,23 +144,23 @@ squad_t *CombatSquad( jkxNPC &self ) {
 			return NULL;
 		}
 		matching				 = available;
-		matching->target		 = targetId;
+		matching->enemySpawnId		 = targetId;
 		matching->team			 = self.team;
-		matching->lastPosition	 = target->GetPhysics( )->GetOrigin( );
-		matching->lastSeen		 = gameLocal.time;
-		matching->lastClearShot	 = gameLocal.time;
+		matching->enemyLastSeenPos	 = target->GetPhysics( )->GetOrigin( );
+		matching->lastSeenEnemyTime	 = gameLocal.time;
+		matching->lastClearShotTime	 = gameLocal.time;
 		matching->nextDecision	 = gameLocal.time;
-		matching->activeMember	 = 0;
+		matching->activeMemberNum	 = 0;
 		matching->morale		 = 0;
 		matching->moraleAdjust	 = 0;
 		matching->moraleDebounce = 0;
-		matching->commander		 = id;
-		matching->nextValidation = gameLocal.time + 2000;
+		matching->commanderSpawnId	 = id;
+		matching->memberValidateTime = gameLocal.time + 2000;
 	}
 	matching->members.Append( id );
-	idEntity *commander = Resolve( matching->commander );
+	idEntity *commander = Resolve( matching->commanderSpawnId );
 	if ( !commander || self.spawnArgs.GetInt( "rank" ) > commander->spawnArgs.GetInt( "rank" ) ) {
-		matching->commander = id;
+		matching->commanderSpawnId = id;
 	}
 	if ( creating ) {
 		// AI_GetGroup collects same-enemy actors and unalerted actors in the
@@ -192,8 +192,8 @@ squad_t *CombatSquad( jkxNPC &self ) {
 			if ( !grouped ) {
 				matching->members.Append( candidateId );
 				if ( candidate->spawnArgs.GetInt( "rank" ) >
-					 Resolve( matching->commander )->spawnArgs.GetInt( "rank" ) ) {
-					matching->commander = candidateId;
+					 Resolve( matching->commanderSpawnId )->spawnArgs.GetInt( "rank" ) ) {
+					matching->commanderSpawnId = candidateId;
 				}
 			}
 		}
@@ -216,18 +216,18 @@ void SaveSquads( idSaveGame &save ) {
 		if ( !group.members.Num( ) ) {
 			continue;
 		}
-		save.WriteInt( group.target );
-		save.WriteInt( group.commander );
+		save.WriteInt( group.enemySpawnId );
+		save.WriteInt( group.commanderSpawnId );
 		save.WriteInt( group.team );
-		save.WriteInt( group.nextValidation );
+		save.WriteInt( group.memberValidateTime );
 		save.WriteInt( group.nextDecision );
-		save.WriteInt( group.activeMember );
-		save.WriteInt( group.lastSeen );
-		save.WriteInt( group.lastClearShot );
+		save.WriteInt( group.activeMemberNum );
+		save.WriteInt( group.lastSeenEnemyTime );
+		save.WriteInt( group.lastClearShotTime );
 		save.WriteInt( group.morale );
 		save.WriteInt( group.moraleAdjust );
 		save.WriteInt( group.moraleDebounce );
-		save.WriteVec3( group.lastPosition );
+		save.WriteVec3( group.enemyLastSeenPos );
 		for ( int i = 0; i < group.members.Num( ); ++i ) {
 			save.WriteInt( group.members[ i ] );
 		}
@@ -246,18 +246,18 @@ void RestoreSquads( idRestoreGame &save ) {
 		if ( !count ) {
 			continue;
 		}
-		save.ReadInt( group.target );
-		save.ReadInt( group.commander );
+		save.ReadInt( group.enemySpawnId );
+		save.ReadInt( group.commanderSpawnId );
 		save.ReadInt( group.team );
-		save.ReadInt( group.nextValidation );
+		save.ReadInt( group.memberValidateTime );
 		save.ReadInt( group.nextDecision );
-		save.ReadInt( group.activeMember );
-		save.ReadInt( group.lastSeen );
-		save.ReadInt( group.lastClearShot );
+		save.ReadInt( group.activeMemberNum );
+		save.ReadInt( group.lastSeenEnemyTime );
+		save.ReadInt( group.lastClearShotTime );
 		save.ReadInt( group.morale );
 		save.ReadInt( group.moraleAdjust );
 		save.ReadInt( group.moraleDebounce );
-		save.ReadVec3( group.lastPosition );
+		save.ReadVec3( group.enemyLastSeenPos );
 		for ( int i = 0; i < count; ++i ) {
 			int member;
 			save.ReadInt( member );
@@ -267,10 +267,10 @@ void RestoreSquads( idRestoreGame &save ) {
 }
 }
 
-void jkxNPC::CommandSquad( jk2::squad_t &group ) {
+void jkxNPC::Commander( jk2::squad_t &group ) {
 	if ( enemy.fl.visible ) {
-		group.lastSeen	   = gameLocal.time;
-		group.lastPosition = enemy.lastKnownPosition;
+		group.lastSeenEnemyTime = gameLocal.time;
+		group.enemyLastSeenPos	= enemy.lastKnownPosition;
 		spawnArgs.Delete( "enemyInPVSTime" );
 	} else {
 		// NPC_BSST_Attack refreshes personal sight time in PVS. The group still
@@ -283,22 +283,22 @@ void jkxNPC::CommandSquad( jk2::squad_t &group ) {
 	}
 	if ( DebugActions( ) && gameLocal.time >= spawnArgs.GetInt( "squadReportTime" ) ) {
 		idEntityPtr<idEntity> commander;
-		commander.SetSpawnId( group.commander );
+		commander.SetSpawnId( group.commanderSpawnId );
 		gameLocal.Printf( "ST_SQUAD t=%d actor=%s enemy=%s visible=%d commander=%s rank=%d members=%d morale=%d "
 						  "goal=%s state=%d point=%d lastSeen=%d clearShot=%d\n",
 						  gameLocal.time, GetName( ), enemy.ent->GetName( ), int( enemy.fl.visible ),
 						  commander.GetEntity( ) ? commander.GetEntity( )->GetName( ) : "none",
 						  spawnArgs.GetInt( "rank" ), group.members.Num( ), group.morale,
 						  move.goalEntity.GetEntity( ) ? move.goalEntity.GetEntity( )->GetName( ) : "none",
-						  spawnArgs.GetInt( "squadState" ), spawnArgs.GetInt( "cp_point" ), group.lastSeen,
-						  group.lastClearShot );
+						  spawnArgs.GetInt( "squadState" ), spawnArgs.GetInt( "cp_point" ), group.lastSeenEnemyTime,
+						  group.lastClearShotTime );
 		spawnArgs.SetInt( "squadReportTime", gameLocal.time + 1000 );
 	}
 	if ( gameLocal.time < group.nextDecision ) {
 		return;
 	}
 	group.nextDecision = gameLocal.time + 100;
-	if ( jk2::SquadEnemyContact( gameLocal.time, group.lastSeen ) == jk2::enemyContact_t::DISSOLVE ) {
+	if ( jk2::SquadEnemyContact( gameLocal.time, group.lastSeenEnemyTime ) == jk2::enemyContact_t::DISSOLVE ) {
 		const int enemyNode = enemy.ent->IsType( idActor::Type )
 								  ? jk2::NearestWaypoint( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), -1 )
 								  : -1;
@@ -311,12 +311,12 @@ void jkxNPC::CommandSquad( jk2::squad_t &group ) {
 			}
 		}
 		group.members.Clear( );
-		group.target = 0;
+		group.enemySpawnId = 0;
 		return;
 	}
-	group.activeMember = ( group.activeMember + 1 ) % group.members.Num( );
+	group.activeMemberNum = ( group.activeMemberNum + 1 ) % group.members.Num( );
 	idEntityPtr<idEntity> reference;
-	reference.SetSpawnId( group.members[ group.activeMember ] );
+	reference.SetSpawnId( group.members[ group.activeMemberNum ] );
 	idEntity *member = reference.GetEntity( );
 	if ( member && member->IsType( jkxNPC::Type ) ) {
 		static_cast<jkxNPC *>( member )->AssignManeuver( group );
@@ -581,7 +581,7 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 		spawnArgs.Delete( "underFire" );
 		if ( spawnArgs.GetInt( "squadState" ) != static_cast<int>( jk2::squadState_t::RETREAT ) ) {
 			idEntityPtr<idEntity> commander;
-			commander.SetSpawnId( group.commander );
+			commander.SetSpawnId( group.commanderSpawnId );
 			const int		  rank = commander.GetEntity( ) ? commander.GetEntity( )->spawnArgs.GetInt( "rank" ) : 0;
 			const pvsHandle_t pvs  = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
 			const bool		  inPVS =
@@ -613,16 +613,17 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 			return;
 		}
 	}
-	if ( !hitFlags && jk2::SquadEnemyContact( gameLocal.time, group.lastSeen ) == jk2::enemyContact_t::SCOUT ) {
+	if ( !hitFlags &&
+		 jk2::SquadEnemyContact( gameLocal.time, group.lastSeenEnemyTime ) == jk2::enemyContact_t::SCOUT ) {
 		ReleaseCombatPoint( );
-		if ( move.moveCommand != MOVE_TO_POSITION || !move.moveDest.Compare( group.lastPosition, 0.01f ) ) {
-			if ( MoveTo( group.lastPosition, 16 ) ) {
+		if ( move.moveCommand != MOVE_TO_POSITION || !move.moveDest.Compare( group.enemyLastSeenPos, 0.01f ) ) {
+			if ( MoveTo( group.enemyLastSeenPos, 16 ) ) {
 				spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::SCOUT ) );
 			}
 		}
 		return;
 	}
-	if ( !hitFlags && group.lastClearShot < gameLocal.time - 5000 && !spawnArgs.GetInt( "cp_point" ) &&
+	if ( !hitFlags && group.lastClearShotTime < gameLocal.time - 5000 && !spawnArgs.GetInt( "cp_point" ) &&
 		 ( gameLocal.time < spawnArgs.GetInt( "roamTime" ) ||
 		   jk2::RandomInteger( gameLocal.random, group.members.Num( ) + 1 ) ) ) {
 		return;
@@ -631,7 +632,7 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 		ReleaseCombatPoint( );
 	}
 	if ( !spawnArgs.GetInt( "cp_point" ) && gameLocal.time >= spawnArgs.GetInt( "cp_retry" ) ) {
-		const bool officer = group.commander == gameLocal.GetSpawnId( this ) &&
+		const bool officer = group.commanderSpawnId == gameLocal.GetSpawnId( this ) &&
 							 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "imperial" );
 		int		   flags =
 			hitFlags ? hitFlags : jk2::SquadPointFlags( officer, group.morale, group.members.Num( ), gameLocal.random );
@@ -653,7 +654,7 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 		}
 		if ( DebugActions( ) && spawnArgs.GetInt( "squadState" ) != static_cast<int>( state ) ) {
 			gameLocal.Printf( "ST_ORDER t=%d member=%s commander=%d point=%d state=%d\n", gameLocal.time, GetName( ),
-							  group.commander, spawnArgs.GetInt( "cp_point" ), static_cast<int>( state ) );
+							  group.commanderSpawnId, spawnArgs.GetInt( "cp_point" ), static_cast<int>( state ) );
 		}
 		spawnArgs.SetInt( "squadState", static_cast<int>( state ) );
 	} else if ( !move.fl.moving || spawnArgs.GetInt( "squadState" ) != static_cast<int>( jk2::squadState_t::SCOUT ) ) {
@@ -697,7 +698,7 @@ void jkxNPC::CheckScoutArrival( ) {
 void jkxNPC::UpdateInfantryCombat( ) {
 	jk2::squad_t *group = jk2::CombatSquad( *this );
 	if ( group ) {
-		CommandSquad( *group );
+		Commander( *group );
 		if ( !enemy.ent ) {
 			return;
 		}

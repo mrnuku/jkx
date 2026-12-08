@@ -905,7 +905,7 @@ bool jkxNPC::InfantryShotAvailable( idActor &target ) {
 		spawnArgs.SetInt( "clearShotEnemy", gameLocal.GetSpawnId( &target ) );
 		spawnArgs.SetVector( "clearShotPosition", target.GetPhysics( )->GetOrigin( ) );
 		if ( group ) {
-			group->lastClearShot = gameLocal.time;
+			group->lastClearShotTime = gameLocal.time;
 		}
 	} else if ( group && enemy.fl.visible ) {
 		const int				 now	 = gameLocal.time;
@@ -945,7 +945,7 @@ bool jkxNPC::RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, 
 	if ( state == retreat || state == transition || state == scout || physicsObj.GetLinearVelocity( ) != vec3_origin ||
 		 !( group.stateCounts[ retreat ] || group.stateCounts[ transition ] || group.stateCounts[ scout ] ) ||
 		 spawnArgs.GetInt( "clearShotEnemy" ) != gameLocal.GetSpawnId( enemy.ent.GetEntity( ) ) ||
-		 !jk2::CoverFireRecent( gameLocal.time, lastSeen, group.lastSeen ) ||
+		 !jk2::CoverFireRecent( gameLocal.time, lastSeen, group.lastSeenEnemyTime ) ||
 		 jk2::RandomInteger( gameLocal.random, 11 ) ) {
 		return false;
 	}
@@ -959,7 +959,7 @@ bool jkxNPC::RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, 
 		}
 		impact = trace.endpos;
 	}
-	const int age = gameLocal.time - Min( lastSeen, group.lastSeen );
+	const int age = gameLocal.time - Min( lastSeen, group.lastSeenEnemyTime );
 	if ( !jk2::CoverFireImpact( jkxWeaponFire::FromAttack( attackName ), UsesAlternateFire( attackName ), age,
 								( impact - muzzle ).LengthSqr( ), ( impact - point ).LengthSqr( ) ) ) {
 		return false;

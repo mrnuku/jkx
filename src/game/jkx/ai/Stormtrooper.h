@@ -24,7 +24,7 @@ private:
 	stateResult_t State_PatrolLegs( const stateParms_t &parms );
 	bool OfficerPatrolPose( ) const;
 	bool CheckSurrender( ) override;
-	void UpdateInvestigation( );
+	void Investigate( );
 	void UpdatePatrolLook( );
 	bool CanLookAround( ) const;
 	bool InvestigationDestination( const idVec3 &position, idVec3 &goal );
