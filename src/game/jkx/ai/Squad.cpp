@@ -340,7 +340,7 @@ void jkxNPC::StartLostEnemySearch( int enemyNode, bool traceGroup ) {
 	const int own  = jk2::NearestWaypoint( *this, -1, enemyNode );
 	const int home = jk2::WaypointPathCost( own, enemyNode ) < jk2::InfiniteWaypointCost ? enemyNode : own;
 	if ( home >= 0 ) {
-		StartSearch( home );
+		SearchStart( home );
 		spawnArgs.SetBool( "temporarySearch", true );
 	} else {
 		SetBehaviorOrder( 1 );
