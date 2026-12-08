@@ -115,7 +115,7 @@ def fixture() -> tuple[str, str]:
     commands += [
         "echo SHARED_LAST_PACK_BEGIN", "testWeaponScope weapon_detpack", "waitMsec 800",
         *(["openq4_testInput 100 attack", "waitMsec 1200"] * 4),
-        "openq4_testInput 32 attack", "waitMsec 1200",
+        "openq4_testInput 100 attack", "waitMsec 1200",
         "openq4_testInput 100 zoom", "waitMsec 500", "echo SHARED_LAST_PACK_END",
         "echo SHARED_AUTOMATIC_BEGIN", "testMission call automaticRepeater", "waitMsec 2400",
         'screenshot "screenshots/shared-npc-automatic-repeater.tga"',

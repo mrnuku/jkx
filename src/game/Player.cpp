@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/weapon/Blaster.h"
+#include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/JK2CombatPolicy.h"
 #include "jkx/weapon/SaberSweep.h"
@@ -4527,7 +4528,8 @@ bool idPlayer::WeaponKeyRefused( int num ) {
 	if ( !weap[ 0 ] || !( inventory.weapons & ( 1 << num ) ) ) {
 		return true;
 	}
-	return !inventory.HasAmmo( weap ) && !spawnArgs.GetBool( va( "weapon%d_allowempty", num ) );
+	return !inventory.HasAmmo( weap ) && !jkxDeployedCharge::HasDetPacks( this, weap ) &&
+		   !spawnArgs.GetBool( va( "weapon%d_allowempty", num ) );
 }
 
 /*
@@ -5467,7 +5469,8 @@ void idPlayer::FireWeapon( void ) {
 		// already lowering.
 		StopFiring();
 	} else if ( !hiddenWeapon && weapon->IsReady() ) {
-		if ( weapon->AmmoInClip() || weapon->AmmoAvailable() ) {
+		if ( weapon->AmmoInClip( ) || weapon->AmmoAvailable( ) ||
+			 jkxDeployedCharge::HasDetPacks( this, spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) ) ) ) {
 			pfl.attackHeld = true;
 			weapon->BeginAttack();
 		} else {
@@ -7318,7 +7321,7 @@ void idPlayer::NextWeapon( void ) {
 		if ( ( inventory.weapons & ( 1 << w ) ) == 0 ) {
 			continue;
 		}
-		if ( inventory.HasAmmo( weap ) ) {
+		if ( inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
 			break;
 		}
 	}
@@ -7359,7 +7362,7 @@ void idPlayer::NextWeapon( void ) {
 		if ( ( inventory.weapons & ( 1 << w ) ) == 0 ) {
 			continue;
 		}
-		if ( inventory.HasAmmo( weap ) ) {
+		if ( inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
 			break;
 		}
 	}
@@ -7417,7 +7420,7 @@ void idPlayer::PrevWeapon( void ) {
 		if ( ( inventory.weapons & ( 1 << w ) ) == 0 ) {
 			continue;
 		}
-		if ( inventory.HasAmmo( weap ) ) {
+		if ( inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
 			break;
 		}
 	}
@@ -7458,7 +7461,7 @@ void idPlayer::PrevWeapon( void ) {
 		if ( ( inventory.weapons & ( 1 << w ) ) == 0 ) {
 			continue;
 		}
-		if ( inventory.HasAmmo( weap ) ) {
+		if ( inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
 			break;
 		}
 	}
@@ -7539,14 +7542,16 @@ void idPlayer::SelectWeapon( int num, bool force ) {
 	} 
 
 	if ( force || ( inventory.weapons & ( 1 << num ) ) ) {
- 		if ( !inventory.HasAmmo( weap ) && !spawnArgs.GetBool( va( "weapon%d_allowempty", num ) ) ) {
- 			return;
- 		}
+		if ( !inventory.HasAmmo( weap ) && !jkxDeployedCharge::HasDetPacks( this, weap ) &&
+			 !spawnArgs.GetBool( va( "weapon%d_allowempty", num ) ) ) {
+			return;
+		}
 		if ( ( previousWeapon >= 0 ) && ( idealWeapon == num ) && ( spawnArgs.GetBool( va( "weapon%d_toggle", num ) ) ) ) {
  			weap = spawnArgs.GetString( va( "def_weapon%d", previousWeapon ) );
- 			if ( !inventory.HasAmmo( weap ) && !spawnArgs.GetBool( va( "weapon%d_allowempty", previousWeapon ) ) ) {
- 				return;
- 			}
+			if ( !inventory.HasAmmo( weap ) && !jkxDeployedCharge::HasDetPacks( this, weap ) &&
+				 !spawnArgs.GetBool( va( "weapon%d_allowempty", previousWeapon ) ) ) {
+				return;
+			}
 			idealWeapon = previousWeapon;
 /* NO PDA yet
 		} else if ( ( weapon_pda >= 0 ) && ( num == weapon_pda ) && ( inventory.pdas.Num() == 0 ) ) {
