@@ -426,7 +426,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			lastProjectile->Launch( muzzleOrigin, dir, pushVelocity, 0.0f,
 									weaponDefinition != NULL ? profile.power : combat.aggressiveScale );
 			if ( weaponDefinition != NULL ) {
-				jkxWeaponFire::FinishProjectile( *lastProjectile, profile.charge );
+				jkxWeaponFire::FinishProjectile( *lastProjectile, sharedWeapon, held );
 			}
 			if ( !coverFire && sharedWeapon == jk2::weapon_t::WP_ROCKET_LAUNCHER && alternate &&
 				 spawnArgs.GetInt( "attack_rocket_lock_time" ) > 0 ) {

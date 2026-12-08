@@ -4180,3 +4180,7 @@ In the staged Pit run, ranks zero through three reached sampled heights of 31.6,
 ### Bowcaster single-shot and volley spread
 
 Outcast single-player applies pitch jitter up to one degree on primary fire and places the central bolt on the aim yaw. JKX previously sampled a five-degree cone on both modes. The staged Pit fixture fired five single primary shots on the same heading, followed by three- and five-bolt volleys. All five single shots held aim yaw, the fan bolts were five degrees apart, and alternate fire held pitch and yaw at 1,300 units/s. The NPC path shares the fan and applies the retail current-aim penalty on primary fire. NPC dispersion and low-ammo charging were checked in source only.
+
+### Thermal throw speed
+
+Six staged Pit throws covered primary and alternate release at 64, 448 and 1,088 ms. The measured forward speeds were 135, 448 and 900 units/s respectively after removing the live thrower’s 120-unit/s vertical impulse. Previously the primary throw bypassed charge scaling entirely, while alternate fire selected one of three speeds. NPC-targeted lob selection is a separate comparison.
