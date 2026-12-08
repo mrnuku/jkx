@@ -16,8 +16,8 @@ protected:
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 
 private:
-	void Throw( );
-	int	 chargeStart	 = -1;
+	void FireThermalDetonator( );
+	int	 weaponChargeTime = -1;
 	bool chargeAlternate = false;
 	int	 firingUnits	 = 0;
 };

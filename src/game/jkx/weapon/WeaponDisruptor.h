@@ -14,6 +14,6 @@ protected:
 	void CancelTrigger( ) override;
 
 private:
-	void ReleaseCharge( );
-	int chargeStart = -1;
+	void DisruptorAltFire( );
+	int weaponChargeTime = -1;
 };

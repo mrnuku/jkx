@@ -3160,6 +3160,8 @@ Kejim Post measured three primary launches 400 ms apart. Five successive alterna
 
 ## Stun baton
 
+The current player and NPC strike entry point is `jkxWeaponFire::FireStunBaton`. [Weapon crosswalk](jkx-weapon-source-inventory.md)
+
 Outcast's WP_FireStunBaton and WP_TraceSetStart supply the five-unit trace hull, 25-unit reach from the muzzle, 22 damage and 1,500 ms victim shock. Both inputs use the 400 ms fire interval and spend no ammo. The equipped hum comes from weapons.dat. The contact flash follows stunBaton/flesh_impact and the actor overlay follows CG_Player's fading, intermittent shock. CG_Weapon_f selects the baton on key 1 until the player owns a saber.
 
 On a fresh Kejim Post, tools/tests/stun_baton_runtime.py measured stormtrooper health 100, 78 and 56 across primary and alternate hits. A distant swing left 56. Holding attack for 970 ms landed three strikes. A 500-health ordinary prop survived untouched, glass lost 999 health, and grate 373 changed from 10 health and solid to hidden with zero contents. The shock deadline expired. The same input selected native slot 12 before acquiring the saber and slot 2 afterwards. Two further presses extinguished and reignited the blade. In the recovered-weapon fixture a stormtrooper picked up the baton and damaged Kyle.

@@ -9,12 +9,12 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponDEMP2 )
 END_CLASS
 
 void jkxWeaponDEMP2::Save( idSaveGame *savefile ) const {
-	savefile->WriteInt( chargeStart );
+	savefile->WriteInt( weaponChargeTime );
 }
 
 void jkxWeaponDEMP2::Restore( idRestoreGame *savefile ) {
-	savefile->ReadInt( chargeStart );
-	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
+	savefile->ReadInt( weaponChargeTime );
+	weaponChargeTime = idMath::ClampInt( -1, gameLocal.time, weaponChargeTime );
 }
 
 jkxWeapon::fireProfile_t jkxWeaponDEMP2::FireProfile( bool altFire ) const {
@@ -22,11 +22,12 @@ jkxWeapon::fireProfile_t jkxWeaponDEMP2::FireProfile( bool altFire ) const {
 }
 
 void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
-	if ( chargeStart >= 0 ) {
+	if ( weaponChargeTime >= 0 ) {
 		if ( altFire ) {
 			return;
 		}
-		const int charge = jkxWeaponFire::Profile( jk2::weapon_t::WP_DEMP2, true, gameLocal.time - chargeStart ).charge;
+		const int charge =
+			jkxWeaponFire::Profile( jk2::weapon_t::WP_DEMP2, true, gameLocal.time - weaponChargeTime ).charge;
 		CancelTrigger( );
 		fireProfile_t profile = FireProfile( true );
 		profile.energyPerShot *= charge;
@@ -37,7 +38,7 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 	}
 	if ( altFire ) {
 		if ( gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= FireProfile( true ).energyPerShot ) {
-			chargeStart = gameLocal.time;
+			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
 		}
 		return;
@@ -46,8 +47,8 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 }
 
 void jkxWeaponDEMP2::CancelTrigger( ) {
-	if ( chargeStart >= 0 ) {
-		chargeStart = -1;
+	if ( weaponChargeTime >= 0 ) {
+		weaponChargeTime = -1;
 		StopSound( SND_CHANNEL_WEAPON, false );
 	}
 }

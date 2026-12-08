@@ -5,7 +5,7 @@ public:
 	CLASS_PROTOTYPE( jkxWeaponBryar );
 
 	int ChargeStart( ) const override {
-		return chargeStart;
+		return weaponChargeTime;
 	}
 
 	void Spawn( );
@@ -15,13 +15,13 @@ public:
 
 private:
 	void CancelCharge( );
-	void FireShot( bool altFire, int charge, float impactCharge = 0.0f );
+	void FireBryarPistol( bool altFire, int charge, float impactCharge = 0.0f );
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );
 	CLASS_STATES_PROTOTYPE( jkxWeaponBryar );
 
-	int	 chargeStart	   = -1;
+	int	 weaponChargeTime  = -1;
 	bool requireAltRelease = false;
 	bool shotAnimating	   = false;
 	bool resumeCharge	   = false;

@@ -7,7 +7,7 @@ public:
 	CLASS_PROTOTYPE( jkxWeaponBowcaster );
 
 	int ChargeStart( ) const override {
-		return chargeStart;
+		return weaponChargeTime;
 	}
 
 	void CleanupWeapon( ) override;
@@ -20,6 +20,6 @@ protected:
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 
 private:
-	int	 chargeStart  = -1;
+	int	 weaponChargeTime = -1;
 	bool resumeCharge = false;
 };
