@@ -120,7 +120,7 @@ protected:
 	bool RangedChaseEnabled( ) const override;
 
 	bool UsesAlternateFire( const char *attackName ) const;
-	void StartSearch( int home );
+	void SearchStart( int home );
 	void SetBehaviorOrder( int order );
 	bool RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, const char *attackName, idVec3 impact );
 	bool InfantryShotAvailable( idActor &target );
@@ -147,7 +147,7 @@ private:
 	bool StartFallbackMove( idEntity &goal, float minDist ) override;
 	bool SetActorWidth( float halfWidth );
 	idEntity *FindNavGoal( const char *goalName );
-	bool ReachedNavGoal( const idEntity &goal ) const;
+	bool ReachedGoal( const idEntity &goal ) const;
 	bool NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;

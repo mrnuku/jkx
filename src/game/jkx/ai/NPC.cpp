@@ -214,7 +214,7 @@ void jkxNPC::CustomMove( ) {
 	}
 	idEntityPtr<idEntity> goal;
 	goal.SetSpawnId( spawnArgs.GetInt( "noClipGoal" ) );
-	if ( !goal.GetEntity( ) || ReachedNavGoal( *goal.GetEntity( ) ) ) {
+	if ( !goal.GetEntity( ) || ReachedGoal( *goal.GetEntity( ) ) ) {
 		physicsObj.SetLinearVelocity( vec3_origin );
 		return;
 	}
@@ -1628,8 +1628,8 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 	if ( distance < ( blade ? 100.0f : 40.0f ) ) {
 		return NoticeEnemy( target, DecisionDelay( 500, 2500 ) );
 	}
-	const float range = Max( 1024.0f, spawnArgs.GetFloat( "vis_range", spawnArgs.GetString( "visRange", "1024" ) ) );
-	if ( distance > range ) {
+	const float visRange = Max( 1024.0f, spawnArgs.GetFloat( "vis_range", spawnArgs.GetString( "visRange", "1024" ) ) );
+	if ( distance > visRange ) {
 		return false;
 	}
 	idVec3 top			   = targetOrigin;
@@ -1655,7 +1655,7 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 		visibilityLoss = 0.15f;
 	}
 	const jk2::notice_t notice =
-		jk2::RateTrooperSight( distance / range, 1 - yaw / hfov, 1 - pitch / vfov, light,
+		jk2::RateTrooperSight( distance / visRange, 1 - yaw / hfov, 1 - pitch / vfov, light,
 							   target.GetPhysics( )->GetLinearVelocity( ).Length( ) / 250.0f, jk2::SightTurn( target ),
 							   visibilityLoss, target.IsCrouching( ) );
 	if ( notice == jk2::notice_t::REALIZED ) {
@@ -2073,7 +2073,7 @@ void jkxNPC::ClearWaypointOrder( ) {
 	spawnArgs.Delete( "nextSearchThink" );
 }
 
-void jkxNPC::StartSearch( int home ) {
+void jkxNPC::SearchStart( int home ) {
 	spawnArgs.SetInt( "searchHome", home );
 	spawnArgs.SetInt( "searchGoal", home );
 	spawnArgs.SetBool( "searchHomePending", true );
@@ -2119,7 +2119,7 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 	}
 	ClearWaypointOrder( );
 	if ( waypointOrder ) {
-		StartSearch( home );
+		SearchStart( home );
 	}
 	if ( order == 12 ) {
 		spawnArgs.SetBool( "advanceFightPending", true );
@@ -2457,7 +2457,7 @@ idEntity *jkxNPC::FindNavGoal( const char *goalName ) {
 	return NULL;
 }
 
-bool jkxNPC::ReachedNavGoal( const idEntity &goal ) const {
+bool jkxNPC::ReachedGoal( const idEntity &goal ) const {
 	return NavGoalOverlapsAt( goal, physicsObj.GetOrigin( ) );
 }
 
@@ -2648,7 +2648,7 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 	}
 	if ( spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
 		spawnArgs.SetInt( "noClipGoal", gameLocal.GetSpawnId( goal ) );
-		idThread::ReturnInt( goal == this || ReachedNavGoal( *goal ) ? 1 : 0 );
+		idThread::ReturnInt( goal == this || ReachedGoal( *goal ) ? 1 : 0 );
 		return;
 	}
 	// An authored self-goal is already reached and replaces the current move.
@@ -2657,7 +2657,7 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	if ( ReachedNavGoal( *goal ) ) {
+	if ( ReachedGoal( *goal ) ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
@@ -2715,7 +2715,7 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 		if ( !goal || aifl.dead || gameLocal.GetSpawnId( goal ) != spawnArgs.GetInt( "noClipGoal" ) ) {
 			idThread::ReturnInt( -1 );
 		} else {
-			idThread::ReturnInt( ReachedNavGoal( *goal ) ? 1 : 0 );
+			idThread::ReturnInt( ReachedGoal( *goal ) ? 1 : 0 );
 		}
 		return;
 	}
@@ -2796,7 +2796,7 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 		spawnArgs.Delete( "navgoal_platform" );
 		spawnArgs.Delete( "navgoal_landing_retry" );
 		spawnArgs.Delete( "navgoal_riding_until" );
-		if ( !aifl.dead && !ReachedNavGoal( *goal ) ) {
+		if ( !aifl.dead && !ReachedGoal( *goal ) ) {
 			ScriptedMove( goal, 1.0f, true, true );
 		}
 	}
@@ -2805,7 +2805,7 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 			idThread::ReturnInt( 1 );
 			return;
 		}
-		if ( ReachedNavGoal( *goal ) ) {
+		if ( ReachedGoal( *goal ) ) {
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "NPC_NAV_REACHED actor=%s goal=%s\n", GetName( ), goalName );
 			}
