@@ -690,7 +690,7 @@ bool jkxWeaponSaber::UsingForceInFlight( const idPlayer &player ) {
 
 // WP_ForcePowerStart counts a successful launch even when WP_SaberLose initiated it.
 static void SpendSaberThrowForce( idPlayer &player, int energy, int rank ) {
-	player.spawnArgs.SetInt( "force_energy", energy - ( rank == 3 ? 10 : 20 ) );
+	player.spawnArgs.SetInt( "forcePower", energy - ( rank == 3 ? 10 : 20 ) );
 	player.spawnArgs.SetInt( "forceUsed_saber_throw", player.spawnArgs.GetInt( "forceUsed_saber_throw" ) + 1 );
 }
 
@@ -703,7 +703,7 @@ bool jkxWeaponSaber::LaunchSaber( ) {
 		return false;
 	}
 	const int rank			= idMath::ClampInt( 0, 3, owner->spawnArgs.GetInt( "saber_throw" ) );
-	const int energy		= owner->spawnArgs.GetInt( "force_energy", "100" );
+	const int energy		= owner->spawnArgs.GetInt( "forcePower", "100" );
 	idVec3	  base;
 	if ( rank == 0 || energy < 20 || !jkx::SaberThrowHand( *owner, base ) || !jkx::ClearSaberLaunch( *owner, base ) ) {
 		return false;
@@ -749,7 +749,7 @@ bool jkxWeaponSaber::LaunchSaber( ) {
 	UpdateGuidingPose( );
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_PLAYER_SABER_THROW rank=%d origin=%s energy=%d remaining=%d\n", rank, base.ToString( 2 ),
-						  energy, owner->spawnArgs.GetInt( "force_energy" ) );
+						  energy, owner->spawnArgs.GetInt( "forcePower" ) );
 	}
 	return true;
 }
@@ -824,7 +824,7 @@ bool jkxWeaponSaber::LoseHeldSaber( const idVec3 &velocity ) {
 	}
 	idVec3 hand;
 	owner->spawnArgs.SetInt( "saber_throw", 1 );
-	const int energy = owner->spawnArgs.GetInt( "force_energy", "100" );
+	const int energy = owner->spawnArgs.GetInt( "forcePower", "100" );
 	if ( energy < 20 || PlayerBlocksSaberLaunch( *owner ) || !jkx::SaberThrowHand( *owner, hand ) ||
 		 !jkx::ClearSaberLaunch( *owner, hand ) || !jkx::InitDisarmAngles( *owner, *GetWorldModel( ) ) ) {
 		return false;
@@ -1035,11 +1035,11 @@ void jkxWeaponSaber::RunThrownSaber( ) {
 	if ( ( !held && age > 1000 ) || ( rank < 3 && age > 3000 ) ) {
 		ReturnSaber( );
 	} else if ( rank == 3 && flight == FLIGHT_OUTBOUND && gameLocal.time >= spawnArgs.GetInt( "throw_drain" ) ) {
-		const int energy = owner->spawnArgs.GetInt( "force_energy", "100" );
+		const int energy = owner->spawnArgs.GetInt( "forcePower", "100" );
 		if ( energy <= 0 ) {
 			ReturnSaber( );
 		} else {
-			owner->spawnArgs.SetInt( "force_energy", energy - 1 );
+			owner->spawnArgs.SetInt( "forcePower", energy - 1 );
 			spawnArgs.SetInt( "throw_drain", gameLocal.time + 100 );
 		}
 	}

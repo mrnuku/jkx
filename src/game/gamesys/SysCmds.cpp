@@ -991,7 +991,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		player.inventory.armor = explicitAmount ? amount : player.inventory.maxHealth;
 	}
 	if ( force ) {
-		player.spawnArgs.SetInt( "force_energy", 100 );
+		player.spawnArgs.SetInt( "forcePower", 100 );
 		player.spawnArgs.SetInt( "saber_throw", 3 );
 	}
 	if ( ammo ) {
@@ -2806,7 +2806,7 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 			const idEntity		   *ground	= physics.GetGroundEntity( );
 			gameLocal.Printf(
 				"testMissionJump: rank=%d energy=%d vz=%.2f walkable=%d support=%s move=%s end=%d landingEnd=%d\n",
-				player->spawnArgs.GetInt( "force_jump_level" ), player->spawnArgs.GetInt( "force_energy", "100" ),
+				player->spawnArgs.GetInt( "force_jump_level" ), player->spawnArgs.GetInt( "forcePower", "100" ),
 				physics.GetLinearVelocity( ).z, int( physics.HasWalkableSupport( ) ), ground ? ground->GetName( ) : "-",
 				player->spawnArgs.GetString( "jump_pose", "-" ), player->spawnArgs.GetInt( "jump_pose_end" ),
 				player->spawnArgs.GetInt( "landing_until" ) );

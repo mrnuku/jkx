@@ -95,7 +95,7 @@ static const int JK2_LIGHTNING_START_ENERGY = 25;
 static const int JK2_LIGHTNING_TICK_COST	= 2;
 static const int JK2_LIGHTNING_TICK_MSEC	= 100;
 
-static idCVar forcePower( "forcePower", "push", CVAR_GAME | CVAR_ARCHIVE, "selected JK2 Force power" );
+static idCVar selectedForcePower( "selectedForcePower", "push", CVAR_GAME | CVAR_ARCHIVE, "selected JK2 Force power" );
 
 struct jk2ForceBinding_t {
 	const char *name;
@@ -126,13 +126,11 @@ static int FindJK2ForceBinding( const char *name ) {
 }
 
 static int JK2ForceEnergy( const idDict &args ) {
-	const int previous = args.GetInt( "force_jump_energy", "100" );
-	return idMath::ClampInt( 0, 2 * JK2_FORCE_MAX_ENERGY, args.GetInt( "force_energy", va( "%d", previous ) ) );
+	return idMath::ClampInt( 0, 2 * JK2_FORCE_MAX_ENERGY, args.GetInt( "forcePower", "100" ) );
 }
 
 static int JK2ForceRegenTime( const idDict &args ) {
-	const int previous = args.GetInt( "force_jump_regen_at" );
-	return args.GetInt( "force_regen_at", va( "%d", previous ) );
+	return args.GetInt( "force_regen_at" );
 }
 
 static const char *const JK2_FORCE_ASSETS = "force_assets";
@@ -242,7 +240,7 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 	}
 
 	{
-		player->spawnArgs.SetInt( "force_energy", energy - JK2_FORCE_THROW_COST );
+		player->spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_THROW_COST );
 		player->spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 		player->spawnArgs.SetInt( "force_throw_ready", gameLocal.time + JK2_FORCE_THROW_COOLDOWN );
 		jkx::PlayForceCue( *player, pull ? "snd_pull" : "snd_push" );
@@ -3799,7 +3797,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		if ( spawnArgs.GetBool( "saber_active", "0", active ) ) {
 			playerInfo.SetBool( "saber_active", active );
 		}
-		playerInfo.SetInt( "force_energy", JK2ForceEnergy( spawnArgs ) );
+		playerInfo.SetInt( "forcePower", JK2ForceEnergy( spawnArgs ) );
 		playerInfo.SetInt( "ammo_powercell", spawnArgs.GetInt( "ammo_powercell" ) );
 		playerInfo.SetInt( "ammo_metal_bolts", spawnArgs.GetInt( "ammo_metal_bolts" ) );
 		playerInfo.SetInt( "ammo_thermal", spawnArgs.GetInt( "ammo_thermal" ) );
@@ -3858,7 +3856,7 @@ void idPlayer::RestorePersistantInfo( void ) {
 		const int rank	 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const int energy = JK2ForceEnergy( spawnArgs );
 		spawnArgs.SetInt( "force_jump_level", rank );
-		spawnArgs.SetInt( "force_energy", energy );
+		spawnArgs.SetInt( "forcePower", energy );
 		// Persistence crosses map clocks, while savegames restore the original dictionary.
 		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 	}
@@ -5546,7 +5544,7 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 			return false;
 		}
 		const int gain = energy >= JK2_FORCE_MAX_ENERGY ? 25 : Min( count, JK2_FORCE_MAX_ENERGY + 25 - energy );
-		spawnArgs.SetInt( "force_energy", Min( energy + gain, 2 * JK2_FORCE_MAX_ENERGY ) );
+		spawnArgs.SetInt( "forcePower", Min( energy + gain, 2 * JK2_FORCE_MAX_ENERGY ) );
 		return true;
 	}
 
@@ -12004,7 +12002,7 @@ void idPlayer::Move( void ) {
 			 jkx::PlayerForceTimeScale( *this ) == 1.0f && !jkxWeaponSaber::UsingForceInFlight( *this ) ) {
 			if ( forceJumpEnergy < JK2_FORCE_MAX_ENERGY ) {
 				++forceJumpEnergy;
-				spawnArgs.SetInt( "force_energy", forceJumpEnergy );
+				spawnArgs.SetInt( "forcePower", forceJumpEnergy );
 			}
 			spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_STEP );
 		}
@@ -16213,7 +16211,7 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		return;
 	}
-	const int current	= FindJK2ForceBinding( forcePower.GetString( ) );
+	const int current	= FindJK2ForceBinding( selectedForcePower.GetString( ) );
 	int		  candidate = current;
 	if ( candidate < 0 || candidate >= JK2_SELECTABLE_FORCE_COUNT ) {
 		candidate = reverse ? 0 : JK2_SELECTABLE_FORCE_COUNT - 1;
@@ -16223,7 +16221,7 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 		candidate						 = ( candidate + step ) % JK2_SELECTABLE_FORCE_COUNT;
 		const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ candidate ];
 		if ( spawnArgs.GetInt( binding.rank ) > 0 ) {
-			forcePower.SetString( binding.name );
+			selectedForcePower.SetString( binding.name );
 			if ( GetHud( ) != NULL ) {
 				GetHud( )->SetStateInt( "force_select_until", gameLocal.time + 1400 );
 			}
@@ -16248,9 +16246,9 @@ void idPlayer::UseJK2ForceBinding( const char *name ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		return;
 	}
-	const int selected = FindJK2ForceBinding( *name ? name : forcePower.GetString( ) );
+	const int selected = FindJK2ForceBinding( *name ? name : selectedForcePower.GetString( ) );
 	if ( selected < 0 ) {
-		gameLocal.Warning( "JKX: unknown Force power '%s'", *name ? name : forcePower.GetString( ) );
+		gameLocal.Warning( "JKX: unknown Force power '%s'", *name ? name : selectedForcePower.GetString( ) );
 		return;
 	}
 	const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ selected ];
@@ -16280,7 +16278,7 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 		forceHeldBinding = -1;
 	} else if ( ( oldButtons & BUTTON_FORCE ) == 0 ) {
 		forceConsoleBinding = -1;
-		forceHeldBinding	= FindJK2ForceBinding( forcePower.GetString( ) );
+		forceHeldBinding	= FindJK2ForceBinding( selectedForcePower.GetString( ) );
 		if ( !direct && forceHeldBinding >= 0 ) {
 			TriggerJK2ForceBinding( forceHeldBinding );
 		}
@@ -16318,7 +16316,7 @@ void idPlayer::UseJK2ForceSelf( bool heal ) {
 	}
 	if ( spawnArgs.GetInt( "force_speed_level" ) > 0 && gameLocal.time >= spawnArgs.GetInt( "force_speed_until" ) &&
 		 energy >= JK2_FORCE_SPEED_COST ) {
-		spawnArgs.SetInt( "force_energy", energy - JK2_FORCE_SPEED_COST );
+		spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_SPEED_COST );
 		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 		const float scale = jkx::ForceSpeedScale( spawnArgs.GetInt( "force_speed_level" ) );
 		spawnArgs.SetInt( "force_speed_until", gameLocal.time + idMath::FtoiFast( JK2_FORCE_SPEED_DURATION * scale ) );
@@ -16348,7 +16346,7 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 		++health;
 		spawnArgs.SetInt( "force_heal_remaining", remaining - 1 );
 		spawnArgs.SetInt( "force_heal_next", gameLocal.time + ( rank == 3 ? 50 : 200 ) );
-		spawnArgs.SetInt( "force_energy", energy - JK2_FORCE_HEAL_PER_POINT );
+		spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_HEAL_PER_POINT );
 		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 	}
 }
@@ -16424,7 +16422,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		spawnArgs.SetInt( "force_grip_tick", gameLocal.time + jk2::GripFirstDelay( rank ) );
 		jkx::StartGripHold( *this, *static_cast<idActor *>( target ) );
 		energy -= JK2_FORCE_GRIP_START_COST;
-		spawnArgs.SetInt( "force_energy", energy );
+		spawnArgs.SetInt( "forcePower", energy );
 		jkx::PlayForceCue( *this, "snd_grip" );
 	}
 	if ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->BreakGrip( *this ) ) {
@@ -16438,7 +16436,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 				StopJK2ForceGrip( );
 				return;
 			}
-			spawnArgs.SetInt( "force_energy", energy - JK2_FORCE_GRIP_TICK_COST );
+			spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_GRIP_TICK_COST );
 			idEntityPtr<idEntity> damaged( target );
 			target->Damage( this, this, forward, "damage_force_grip", damage, INVALID_JOINT );
 			target = damaged.GetEntity( );
@@ -16514,7 +16512,7 @@ void idPlayer::UseJK2MindTrick( ) {
 			actor->ClearEnemy( );
 		}
 	}
-	spawnArgs.SetInt( "force_energy", energy - JK2_MIND_TRICK_COST );
+	spawnArgs.SetInt( "forcePower", energy - JK2_MIND_TRICK_COST );
 	spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 	StartJK2ForceGesture( *this, "BOTH_MINDTRICK1", 1000 );
 	jkx::PlayForceCue( *this, "snd_mindtrick" );
@@ -16546,7 +16544,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 		return;
 	}
 	spawnArgs.SetInt( "force_lightning_tick", gameLocal.time + JK2_LIGHTNING_TICK_MSEC );
-	spawnArgs.SetInt( "force_energy", energy - JK2_LIGHTNING_TICK_COST );
+	spawnArgs.SetInt( "forcePower", energy - JK2_LIGHTNING_TICK_COST );
 	spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 	const idVec3 forward = viewAngles.ToForward( );
 	if ( rank < 3 ) {

@@ -1451,7 +1451,7 @@ def main() -> None:
                     """script '$player1.setKey("force_grip_level", "2")'""",
                     """script '$player1.setKey("force_mindtrick_level", "2")'""",
                     """script '$player1.setKey("force_lightning_level", "3")'""",
-                    """script '$player1.setKey("force_energy", "100")'""",
+                    """script '$player1.setKey("forcePower", "100")'""",
                     f"openq4_testInput 400 forcegrip aimEye {actor}", "waitMsec 100",
                     "echo GRIP_ATTEMPT", f"listSpawnArgs {actor}", "waitMsec 450",
                     f"openq4_testInput 100 impulse 58 aimEye {actor}", "waitMsec 150",

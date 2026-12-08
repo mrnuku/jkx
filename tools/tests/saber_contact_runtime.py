@@ -83,7 +83,7 @@ void rebornCutSetup() { contactSetup("reborn"); }
 void throwSetup() {
     $player1.setOrigin( '800 -1220 -31.75' );
     $player1.setViewAngles( '0 90 0' );
-    $player1.setKey( "force_energy", "20" );
+    $player1.setKey( "forcePower", "20" );
     $player1.setKey( "force_regen_at", "999999" );
     sys.setSpawnArg( "name", "throw_target" );
     sys.setSpawnArg( "origin", "800 -1090 -31.75" );
@@ -114,7 +114,7 @@ void blockLaunchHand() {
     panel.setContents(1);
 }
 void reportLaunchEnergy() {
-    sys.println("LAUNCH_FORCE " + $player1.getIntKey("force_energy"));
+    sys.println("LAUNCH_FORCE " + $player1.getIntKey("forcePower"));
 }
 void allowForceRecovery() {
     $player1.setKey("force_regen_at", "0");
@@ -122,15 +122,15 @@ void allowForceRecovery() {
 void reportThrowOptics() {
     sys.println("THROW_OPTICS goggles=" + $player1.getIntKey("goggles_active") + " binoculars=" +
                 $player1.getIntKey("binoculars_active") + " flight=" + $player1.getIntKey("saber_inflight") +
-                " active=" + $player1.getIntKey("saber_active") + " force=" + $player1.getIntKey("force_energy"));
+                " active=" + $player1.getIntKey("saber_active") + " force=" + $player1.getIntKey("forcePower"));
 }
 void reportForceRecovery() {
     reportThrowOptics();
-    sys.println("RECOVERY_DEADLINE energy=" + $player1.getIntKey("force_energy") +
+    sys.println("RECOVERY_DEADLINE energy=" + $player1.getIntKey("forcePower") +
                 " next=" + $player1.getIntKey("force_regen_at"));
 }
 void nearFullForce() {
-    $player1.setKey("force_energy", "99");
+    $player1.setKey("forcePower", "99");
 }
 void crossPlayerThrow() {
     vector hand = $player1.getJointPos($player1.getJointHandle("rhand"));
@@ -289,7 +289,7 @@ void deflect_{actor}() {{
     $player1.setOrigin('800 -1220 -31.75');
     $player1.setViewAngles('0 90 0');
     $player1.setKey("saber_throw", "1");
-    $player1.setKey("force_energy", "100");
+    $player1.setKey("forcePower", "100");
     sys.setSpawnArg("name", "deflector");
     sys.setSpawnArg("origin", "800 -1136 -31.75");
     entity boss = sys.spawn("{actor}");
@@ -313,24 +313,24 @@ def check_catch_attack(root, profile, q4, native_run):
         "setviewpos 800 -1220 32 0 90 0", "testWeaponScope weapon_saber", "wait 100", "pm_thirdPerson 1",
         "openq4_testInput 100 zoom", "wait 12", "openq4_testInput 5000 attack",
         "wait 350", "echo CATCH_ATTACK_DONE", "wait 120",
-        'spawn target_setkeyval name low_reserve target player1 keyval "force_energy;19" keyval2 "force_regen_at;999999"',
-        'spawn target_setkeyval name enough_reserve target player1 keyval "force_energy;20"',
+        'spawn target_setkeyval name low_reserve target player1 keyval "forcePower;19" keyval2 "force_regen_at;999999"',
+        'spawn target_setkeyval name enough_reserve target player1 keyval "forcePower;20"',
         "wait 2", "trigger low_reserve", "wait 2", "echo LOW_CUT_THROW",
         "openq4_testInput 80 attack", "wait 20", "openq4_testInput 80 zoom", "wait 120",
         "trigger enough_reserve", "wait 2", "echo CUT_THROW_BEGIN",
         "openq4_testInput 80 attack", "wait 20", "openq4_testInput 80 zoom", "wait 160", "echo CUT_THROW_DONE",
-        'spawn target_setkeyval name gesture_setup target player1 keyval "force_energy;100" keyval2 "force_pull_level;3" keyval3 "saber_throw;3"',
+        'spawn target_setkeyval name gesture_setup target player1 keyval "forcePower;100" keyval2 "force_pull_level;3" keyval3 "saber_throw;3"',
         "wait 2", "trigger gesture_setup", "wait 2", "echo GUIDE_GESTURE", "openq4_testInput 32 impulse 55",
         "wait 14", "testMission player1", "openq4_testInput 1500 zoom", "wait 2", "testMission player1",
         "wait 100", "testMission player1", "wait 160", "echo END_GUIDE_GESTURE",
-        'spawn target_setkeyval name empty_reserve target player1 keyval "force_energy;0"',
+        'spawn target_setkeyval name empty_reserve target player1 keyval "forcePower;0"',
         "wait 2", "trigger empty_reserve", "wait 2", "echo REJECTED_CUT_PULL",
         "openq4_testInput 80 attack", "wait 20", "testMission player1", "openq4_testInput 32 impulse 55",
         "wait 2", "testMission player1", "wait 120", "echo END_REJECTED_PULL",
         "trigger gesture_setup", "wait 2", "echo ACCEPTED_CUT_PULL",
         "openq4_testInput 80 attack", "wait 20", "testMission player1", "openq4_testInput 32 impulse 55",
         "wait 2", "testMission player1", "wait 120", "openq4_testInput 80 attack", "wait 60", "echo END_ACCEPTED_PULL",
-        'spawn target_setkeyval name push_setup target player1 keyval "force_energy;100" keyval2 "force_push_level;3"',
+        'spawn target_setkeyval name push_setup target player1 keyval "forcePower;100" keyval2 "force_push_level;3"',
         "wait 2", "trigger push_setup", "wait 60", "echo ACCEPTED_CUT_PUSH",
         "openq4_testInput 80 attack", "wait 20", "testMission player1", "openq4_testInput 32 impulse 54",
         "wait 2", "testMission player1", "wait 120", "openq4_testInput 80 attack", "wait 60", "echo END_ACCEPTED_PUSH",
@@ -1364,7 +1364,7 @@ void measureMechBoots() {
 void prepareReturnThrow() {
     $player1.setOrigin('800 -1220 -31.75');
     $player1.setViewAngles('0 90 0');
-    $player1.setKey("force_energy", "100");
+    $player1.setKey("forcePower", "100");
     $player1.setKey("saber_throw", "1");
 }
 void readyReturnGuard() {
@@ -1405,7 +1405,7 @@ void interceptReturn() {
     try:
         ranks = "".join(f'void throwRank{rank}() {{ throwSetup(); $player1.setKey("saber_throw", "{rank}"); }}\n'
                         for rank in (1, 2, 3))
-        ranks += "".join(f'void lowThrowRank{rank}() {{ throwRank{rank}(); $player1.setKey("force_energy", "19"); }}\n'
+        ranks += "".join(f'void lowThrowRank{rank}() {{ throwRank{rank}(); $player1.setKey("forcePower", "19"); }}\n'
                          for rank in (1, 2, 3))
         ranks += ('void disableMeleeOffense() { $player1.setKey("saber_offense", "0"); }\n'
                   'void lockPlayerWeapons() { $player1.setKey("lock_player_weapons", "1"); }\n'
@@ -1582,7 +1582,7 @@ void prepareTravel() {
             counter = re.compile(rf'^"{stat}"\s+(?:\^7)?"(\d+)"$', re.M)
             assert [counter.findall(segment) for segment in (before, initial, twice, restored)] == [["1"], [], ["2"], ["1"]], stat
         assert "Saved 'saber_throw_count'" in spawn
-        assert re.search(r'^"force_energy"\s+(?:\^7)?"19"$', restored, re.M)
+        assert re.search(r'^"forcePower"\s+(?:\^7)?"19"$', restored, re.M)
         assert "JKX_PLAYER_SABER_THROW" not in twice, "Rejected throw counted as a launch"
         for location, section in (("spawn", spawn), ("upper", upper)):
             events = re.findall(r"^(?:JKX_PLAYER_SABER_(THROW rank=1 |RETURN$|CATCH$)|"

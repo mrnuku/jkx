@@ -10,6 +10,8 @@ does not restore the withdrawn release. See
 
 ## JKX Force powers
 
+- Custom configs that select a power now use `selectedForcePower` (for example, `set selectedForcePower grip`). The default is Push. The numeric actor key `forcePower` holds the available points.
+
 - Push and Pull show blue wisps around the casting hand and thrown actors. Grip shows red wisps around the hand and the target’s head.
 - Force Push and Pull can move severed limbs, including pieces that have settled on the floor.
 
