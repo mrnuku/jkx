@@ -3572,10 +3572,10 @@ void savePlayerPain() {
         functions.append("""
 void observeSpeedEnergy() {
     float expiry = $player1.getIntKey("force_speed_until");
-    float energy = $player1.getIntKey("force_energy");
+    float energy = $player1.getIntKey("forcePower");
     float maxEnergy = energy;
     while (sys.getTime() * 1000 < expiry) {
-        float current = $player1.getIntKey("force_energy");
+        float current = $player1.getIntKey("forcePower");
         if (current > maxEnergy) {
             maxEnergy = current;
         }
@@ -3797,7 +3797,7 @@ void crossThrowSetup() {
     $player1.setViewAngles('-7 117 0');
     $player1.setKey("saber_throw", "2");
     $player1.setKey("saber_active", "1");
-    $player1.setKey("force_energy", "100");
+    $player1.setKey("forcePower", "100");
 }
 """)
     if args.throw_owner_death:
@@ -3932,12 +3932,12 @@ void groundOpponent() {
         functions.append("""
 void sampleHiltEnergy() {
     while ($desann.getKey("npc_saber_position") == "") { sys.waitFrame(); }
-    $desann.setKey("force_energy", "50");
+    $desann.setKey("forcePower", "50");
     float dropped = 0;
     while (!dropped || !$desann.getIntKey("saber_active")) {
         if ($desann.getKey("saberDroppedVelocity") != "") { dropped = 1; }
         sys.println("HILT_ENERGY loose=" + ($desann.getKey("saberDroppedVelocity") != "")
-                    + " energy=" + $desann.getIntKey("force_energy"));
+                    + " energy=" + $desann.getIntKey("forcePower"));
         sys.waitFrame();
     }
 }

@@ -114,7 +114,7 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 					}
 				}
 				if ( gameLocal.time >= args.GetInt( "jump_drain_at" ) ) {
-					args.SetInt( "force_energy", Max( 0, energy - JK2_JUMP_ENERGY_COST ) );
+					args.SetInt( "forcePower", Max( 0, energy - JK2_JUMP_ENERGY_COST ) );
 					args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 					args.SetInt( "jump_drain_at", gameLocal.time + JK2_JUMP_DRAIN_INTERVAL );
 				}
@@ -149,7 +149,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 	const char *pose	 = args.GetString( "jump_pose" );
 	const bool	runRight = !idStr::Cmp( pose, "BOTH_WALL_RUN_RIGHT" );
 	const bool	wallRun	 = runRight || !idStr::Cmp( pose, "BOTH_WALL_RUN_LEFT" );
-	if ( !wallRun && ( !pressed || args.GetInt( "force_energy", "100" ) < 10 ) ) {
+	if ( !wallRun && ( !pressed || args.GetInt( "forcePower", "100" ) < 10 ) ) {
 		return;
 	}
 	const idMat3 yaw	   = idAngles( 0, angles.yaw, 0 ).ToMat3( );
@@ -166,7 +166,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 	if ( wallRun && !takeoff ) {
 		const int remaining = args.GetInt( "jump_pose_end" ) - gameLocal.time;
 		const int length	= player.GetAnimator( )->AnimLength( player.GetAnimator( )->GetAnim( pose ) );
-		if ( pressed && remaining > 400 && remaining < length - 400 && args.GetInt( "force_energy", "100" ) >= 10 &&
+		if ( pressed && remaining > 400 && remaining < length - 400 && args.GetInt( "forcePower", "100" ) >= 10 &&
 			 JumpTrace( player, hull, from, side * 16, CONTENTS_SOLID | CONTENTS_BODY ).fraction < 1 ) {
 			velocity = idVec3( velocity.x * 0.5f, velocity.y * 0.5f, velocity.z ) - side * 150;
 			next	 = rightSide ? "BOTH_WALL_RUN_RIGHT_FLIP" : "BOTH_WALL_RUN_LEFT_FLIP";
@@ -228,7 +228,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		args.SetBool( "slowMoFall", true );
 		args.Delete( "jump_extend" );
 		if ( charge ) {
-			args.SetInt( "force_energy", args.GetInt( "force_energy", "100" ) - 10 );
+			args.SetInt( "forcePower", args.GetInt( "forcePower", "100" ) - 10 );
 			args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 			jkx::PlayForceCue( player, "snd_jump" );
 		}

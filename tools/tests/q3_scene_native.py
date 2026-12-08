@@ -1170,7 +1170,7 @@ void main() {{
         if (velocity_z > boostVelocity) {{
             boostVelocity = velocity_z;
         }}
-        float energy = $player1.getFloatKey("force_energy");
+        float energy = $player1.getFloatKey("forcePower");
         if (energy < lowestEnergy) {{
             lowestEnergy = energy;
         }}
@@ -1205,7 +1205,7 @@ void main() {{
         sys.waitFrame();
     }}
     vector blockedOrigin = forceBarrel.getWorldOrigin();
-    if (blockedOrigin_y > 62 && blockedOrigin_y < 66 && $player1.getFloatKey("force_energy") == 100) {{
+    if (blockedOrigin_y > 62 && blockedOrigin_y < 66 && $player1.getFloatKey("forcePower") == 100) {{
         sys.println("JKX_FORCE_THROW_BLOCKED");
     }}
     forceBarrel.setOrigin('-96 -36 2');
@@ -1218,7 +1218,7 @@ void main() {{
         }}
         sys.waitFrame();
     }}
-    if (pushPeak > 100 && $player1.getFloatKey("force_energy") < 90) {{
+    if (pushPeak > 100 && $player1.getFloatKey("forcePower") < 90) {{
         sys.println("JKX_FORCE_THROW_PUSH");
     }}
     forceBarrel.setOrigin('-96 -36 2');
@@ -1231,7 +1231,7 @@ void main() {{
         }}
         sys.waitFrame();
     }}
-    if (pullPeak < -25 && $player1.getFloatKey("force_energy") < 78) {{
+    if (pullPeak < -25 && $player1.getFloatKey("forcePower") < 78) {{
         sys.println("JKX_FORCE_THROW_PULL");
     }}
     $player1.useNamedTarget("fixture_throw_clear", "fixture:force");
@@ -1258,7 +1258,7 @@ void main() {{
     }}
     $player1.setOrigin('-96 -96 2');
     $player1.setLinearVelocity('0 0 0');
-    float energyBeforeSpeed = $player1.getFloatKey("force_energy");
+    float energyBeforeSpeed = $player1.getFloatKey("forcePower");
     float boostSpeedSquared = 0;
     while (sys.getcvar("fixture_force_phase") == "run_boost") {{
         vector boostRun = $player1.getLinearVelocity();
@@ -1269,15 +1269,15 @@ void main() {{
         sys.waitFrame();
     }}
     if (baseSpeedSquared > 0 && boostSpeedSquared > baseSpeedSquared * 1.3 &&
-        $player1.getFloatKey("force_energy") <= energyBeforeSpeed - 48) {{
+        $player1.getFloatKey("forcePower") <= energyBeforeSpeed - 48) {{
         sys.println("JKX_FORCE_SPEED_NATIVE");
     }}
     $player1.setHealth(50);
-    float energyBeforeHeal = $player1.getFloatKey("force_energy");
+    float energyBeforeHeal = $player1.getFloatKey("forcePower");
     while (sys.getcvar("fixture_force_phase") == "heal") {{
         sys.waitFrame();
     }}
-    if ($player1.getHealth() > 50 && $player1.getFloatKey("force_energy") < energyBeforeHeal) {{
+    if ($player1.getHealth() > 50 && $player1.getFloatKey("forcePower") < energyBeforeHeal) {{
         sys.println("JKX_FORCE_HEAL_NATIVE");
     }}
     $player1.useNamedTarget("fixture_self_clear", "fixture:force");
@@ -1307,7 +1307,7 @@ void main() {{
     $player1.useNamedTarget("fixture_grip_grant", "fixture:force");
     float gripHeight = 0;
     float gripHealth = gripTarget.getHealth();
-    float energyBeforeGrip = $player1.getFloatKey("force_energy");
+    float energyBeforeGrip = $player1.getFloatKey("forcePower");
     while (sys.getcvar("fixture_force_phase") == "grip") {{
         vector gripOrigin = gripTarget.getWorldOrigin();
         if (gripOrigin_z > gripHeight) {{
@@ -1316,7 +1316,7 @@ void main() {{
         sys.waitFrame();
     }}
     if (gripHeight > 24 && gripTarget.getHealth() < gripHealth &&
-        $player1.getFloatKey("force_energy") <= energyBeforeGrip - 20) {{
+        $player1.getFloatKey("forcePower") <= energyBeforeGrip - 20) {{
         sys.println("JKX_FORCE_GRIP_LIFT_AND_DAMAGE");
     }}
     $player1.useNamedTarget("fixture_grip_clear", "fixture:force");
@@ -1329,7 +1329,7 @@ void main() {{
     while (sys.getcvar("fixture_force_phase") == "clear_grip") {{
         sys.waitFrame();
     }}
-    $player1.setKey("force_energy", "100");
+    $player1.setKey("forcePower", "100");
     gripTarget.setOrigin('-96 -36 2');
     gripTarget.setLinearVelocity('0 0 0');
     gripTarget.setKey("mind_trickable", "1");
@@ -1347,16 +1347,16 @@ void main() {{
     gripTarget.setEnemy($player1);
     if (establishedEnemy && gripTarget.getEnemy() != $player1 &&
         gripTarget.getFloatKey("mind_trick_until") > 0 &&
-        $player1.getFloatKey("force_energy") == 80) {{
+        $player1.getFloatKey("forcePower") == 80) {{
         sys.println("JKX_MIND_TRICK_NATIVE");
     }}
     float healthBeforeLightning = gripTarget.getHealth();
-    float energyBeforeLightning = $player1.getFloatKey("force_energy");
+    float energyBeforeLightning = $player1.getFloatKey("forcePower");
     while (sys.getcvar("fixture_force_phase") == "lightning") {{
         sys.waitFrame();
     }}
     if (gripTarget.getHealth() < healthBeforeLightning &&
-        $player1.getFloatKey("force_energy") < energyBeforeLightning &&
+        $player1.getFloatKey("forcePower") < energyBeforeLightning &&
         gripTarget.getFloatKey("mind_trick_until") == 0) {{
         sys.println("JKX_LIGHTNING_NATIVE");
     }}

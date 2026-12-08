@@ -1371,7 +1371,7 @@ void samplePlayerPull() {
 void setupOutsideLock() {
     placeOnFloor($player1, '752 -1196 0');
     $player1.setKey("force_push_level", "3");
-    $player1.setKey("force_energy", "100");
+    $player1.setKey("forcePower", "100");
     sys.setSpawnArg("name", "lock_target");
     sys.setSpawnArg("angle", "180");
     sys.setSpawnArg("npc_rank", "civilian");
@@ -1438,7 +1438,7 @@ void faceAwayForThrow() {
     $player1.setViewAngles('0 90 0');
     $player1.setKey("saber_active", "1");
     $player1.setKey("saber_throw", "2");
-    $player1.setKey("force_energy", "100");
+    $player1.setKey("forcePower", "100");
 }
 void setupPlayerLock() {
     placeOnFloor($player1, '820 -1092 0');
@@ -1446,7 +1446,7 @@ void setupPlayerLock() {
     $player1.setKey("saber_active", "1");
     $player1.setKey("force_push_level", "2");
     $player1.setKey("force_pull_level", "3");
-    $player1.setKey("force_energy", "100");
+    $player1.setKey("forcePower", "100");
     sys.setSpawnArg("name", "lock_target");
     sys.setSpawnArg("angle", "180");
     sys.setSpawnArg("origin", "868 -1092 -10");
@@ -1501,17 +1501,17 @@ void preparePlayerDisarm() {
 void reportDisarmOptics() {
     sys.println("DISARM_OPTICS goggles=" + $player1.getIntKey("goggles_active") +
         " flight=" + $player1.getIntKey("saber_inflight") + " active=" + $player1.getIntKey("saber_active") +
-        " force=" + $player1.getIntKey("force_energy"));
+        " force=" + $player1.getIntKey("forcePower"));
 }
-''' + "".join(f'void setDisarmReserve{n}() {{ $player1.setKey("saber_throw", "3"); $player1.setKey("force_energy", "{n}"); $player1.setKey("force_regen_at", "999999"); }}\n' for n in (19, 20)) + '''
+''' + "".join(f'void setDisarmReserve{n}() {{ $player1.setKey("saber_throw", "3"); $player1.setKey("forcePower", "{n}"); $player1.setKey("force_regen_at", "999999"); }}\n' for n in (19, 20)) + '''
 void reportDisarmReserve() {
-    sys.println("HILT_RESERVE rank=" + $player1.getIntKey("saber_throw") + " energy=" + $player1.getIntKey("force_energy"));
+    sys.println("HILT_RESERVE rank=" + $player1.getIntKey("saber_throw") + " energy=" + $player1.getIntKey("forcePower"));
     sys.println("HILT_STATS forceUses=" + $player1.getIntKey("forceUsed_saber_throw") + " throws=" + $player1.getIntKey("saberThrownCnt"));
 }
 void enableLockPush() {
     $player1.setKey("force_push_level", "3");
     ''' + ( '$lock_target.setKey("force_push_level", "3");' if args.player_lock_throw == "strong-guard" else "") + '''
-    ''' + ( '$player1.setKey("force_energy", "0"); $player1.setKey("force_regen_at", "99999");' if args.player_lock_throw == "depleted" else "") + '''
+    ''' + ( '$player1.setKey("forcePower", "0"); $player1.setKey("force_regen_at", "99999");' if args.player_lock_throw == "depleted" else "") + '''
 }
 void prepareLockPressure() {
     $player1.setKey("saber_offense", "2");
@@ -1523,7 +1523,7 @@ void prepareSelfPowers() {
     $player1.setKey("force_heal_level", "2");
 }
 void reportLockEnergy() {
-    sys.println("LOCK_ENERGY value=" + $player1.getFloatKey("force_energy") + " ready=" + $player1.getFloatKey("force_throw_ready") + " weapon=" + $player1.getFloatKey("force_weapon_until"));
+    sys.println("LOCK_ENERGY value=" + $player1.getFloatKey("forcePower") + " ready=" + $player1.getFloatKey("force_throw_ready") + " weapon=" + $player1.getFloatKey("force_weapon_until"));
 }
 void setupMindTarget() {
     $tavion.remove();
@@ -1541,7 +1541,7 @@ void prepareThrowTarget() {
     $mind_target.setLinearVelocity('0 0 0');
     $player1.setKey("force_push_level", "1");
     $player1.setKey("force_pull_level", "3");
-    $player1.setKey("force_energy", "100");
+    $player1.setKey("forcePower", "100");
 }
 void prepareProtectedThrow() {
     prepareThrowTarget();
@@ -1558,7 +1558,7 @@ void prepareFacingThrowTarget() {
 }
 void prepareMindCast() {
     $player1.setKey("force_mindtrick_level", "3");
-    $player1.setKey("force_energy", "100");
+    $player1.setKey("forcePower", "100");
     $mind_target.setKey("voice_next", "0");
 }
 void protectMindTarget() {
@@ -1569,7 +1569,7 @@ void releaseMindTarget() {
     sys.println("MIND_RELEASE");
 }
 void reportMindCast() {
-    sys.println("MIND_RESULT energy=" + $player1.getFloatKey("force_energy") + " owner=" + $mind_target.getFloatKey("mind_trick_owner") + " until=" + $mind_target.getFloatKey("mind_trick_until") + " pose=" + $player1.getKey("force_pose"));
+    sys.println("MIND_RESULT energy=" + $player1.getFloatKey("forcePower") + " owner=" + $mind_target.getFloatKey("mind_trick_owner") + " until=" + $mind_target.getFloatKey("mind_trick_until") + " pose=" + $player1.getKey("force_pose"));
 }
 void startRangedCombat() {
     $patroller.setEnemy($player1);
@@ -2067,7 +2067,7 @@ void hurtShadow() {
     sys.radiusDamage($shadow_one.getOrigin() + '0 0 20', $world, $world, $world, "damage_saber_1", 0.5);
 }
 void crystalControl() {
-    $player1.setKey("force_energy", "200");
+    $player1.setKey("forcePower", "200");
     $player1.setKey("force_regen_at", "9999999");
     sys.setSpawnArg("origin", "720 -1220 -31");
     entity control = sys.spawn("reborn");
@@ -2088,7 +2088,7 @@ void reportCrystals() {
             count++;
         }
     }
-    sys.println("FORCE_CRYSTALS " + count + " " + $player1.getIntKey("force_energy"));
+    sys.println("FORCE_CRYSTALS " + count + " " + $player1.getIntKey("forcePower"));
 }
 void touchCrystal() {
     float i;
@@ -2101,7 +2101,7 @@ void touchCrystal() {
     }
 }
 void spendForce() {
-    $player1.setKey("force_energy", "45");
+    $player1.setKey("forcePower", "45");
 }
 void killShadow() {
     $shadow_one.kill();

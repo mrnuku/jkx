@@ -22,7 +22,7 @@ def run(q4):
         cases[name] = clip
         functions.append(f'void setup_{name}() {{ $player1.setOrigin(\'800 -1220 -30\'); '
                          f'$player1.setViewAngles(\'0 90 0\'); $player1.setLinearVelocity(\'0 0 0\'); '
-                         f'$player1.setKey("force_jump_level", "{rank}"); $player1.setKey("force_energy", "{energy}"); '
+                         f'$player1.setKey("force_jump_level", "{rank}"); $player1.setKey("forcePower", "{energy}"); '
                          '$player1.setKey("force_regen_at", "9999999"); }')
         commands.extend([f"echo BEGIN_JUMP_{name}", "openq4_testInput 0", f"testMission call setup_{name}",
                          f"pm_thirdPerson {view}"])

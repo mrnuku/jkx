@@ -20952,7 +20952,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 					  "\"weapon_bits\" \"4\"\n\"current_weapon\" \"2\"\n"
 					  "\"saber_offense\" \"3\"\n\"saber_defense\" \"3\"\n"
 					  // Outcast WP_InitForcePowers player defaults for a standalone map.
-					  "\"force_energy\" \"100\"\n\"force_jump_level\" \"2\"\n"
+					  "\"forcePower\" \"100\"\n\"force_jump_level\" \"2\"\n"
 					  "\"saber_throw\" \"2\"\n\"force_heal_level\" \"2\"\n"
 					  "\"force_push_level\" \"1\"\n\"force_pull_level\" \"1\"\n"
 					  "\"force_speed_level\" \"2\"\n\"force_mindtrick_level\" \"2\"\n"
