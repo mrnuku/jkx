@@ -10,6 +10,8 @@ does not restore the withdrawn release. See
 
 ## JKX Force powers
 
+- Rank-one Heal now lowers the lightsaber and plays the meditation and recovery poses.
+
 - Custom configs that select a power now use `selectedForcePower` (for example, `set selectedForcePower grip`). The default is Push. The numeric actor key `forcePower` holds the available points.
 
 - Push and Pull show blue wisps around the casting hand and thrown actors. Grip shows red wisps around the hand and the target’s head.

@@ -548,6 +548,16 @@ void jkxWeaponSaber::Think( ) {
 	}
 }
 
+void jkxWeaponSaber::ExtinguishForMeditation( ) {
+	if ( !owner || flight != FLIGHT_HELD || !owner->spawnArgs.GetBool( "saber_active", "1" ) ) {
+		return;
+	}
+	StopSwing( );
+	owner->spawnArgs.SetBool( "saber_active", false );
+	SetBladeTravel( false, false );
+	presentation.ClearTrail( );
+}
+
 bool jkxWeaponSaber::ToggleSaber( ) {
 	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
 		 gameLocal.inCinematic || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {

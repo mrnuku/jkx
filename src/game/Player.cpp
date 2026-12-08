@@ -11494,7 +11494,15 @@ const char *idPlayer::UpdateForcePose( ) {
 	}
 	const char *clip = spawnArgs.GetString( "force_pose" );
 	bool		loop = false;
-	if ( spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
+	const bool	meditating =
+		spawnArgs.GetInt( "force_heal_level" ) == 1 && spawnArgs.GetInt( "force_heal_remaining" ) > 0;
+	if ( meditating ) {
+		clip = "BOTH_FORCEHEAL_START";
+	} else if ( !idStr::Cmp( spawnArgs.GetString( "force_pose_active" ), "BOTH_FORCEHEAL_START" ) &&
+				!idStr::Cmp( clip, "BOTH_FORCEHEAL_START" ) ) {
+		StartJK2ForceGesture( *this, "BOTH_FORCEHEAL_STOP", 0 );
+		clip = spawnArgs.GetString( "force_pose" );
+	} else if ( spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
 		clip = "BOTH_FORCEGRIP_HOLD";
 		loop = true;
 	} else if ( gameLocal.time < spawnArgs.GetInt( "force_lightning_until" ) ) {
@@ -11522,7 +11530,8 @@ const char *idPlayer::UpdateForcePose( ) {
 	const bool restart = idStr::Cmp( spawnArgs.GetString( "force_pose_active" ), clip ) != 0 ||
 						 started != spawnArgs.GetInt( "force_pose_played", "-1" );
 	const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
-	if ( !loop && !restart && ( torsoPose->AnimNum( ) != animation || torsoPose->IsDone( gameLocal.time ) ) ) {
+	if ( !meditating && !loop && !restart &&
+		 ( torsoPose->AnimNum( ) != animation || torsoPose->IsDone( gameLocal.time ) ) ) {
 		spawnArgs.Delete( "force_pose" );
 		spawnArgs.Delete( "force_pose_active" );
 		return NULL;
@@ -11577,6 +11586,7 @@ void idPlayer::UpdateAnimState( ) {
 	const bool firing =
 		armed && !saber && sameWeaponShot && shotAge < animator.AnimLength( animator.GetAnim( fireClip ) );
 	const char *forcePose = UpdateForcePose( );
+	const bool	healFullBody = forcePose && !idStr::Cmpn( forcePose, "BOTH_FORCEHEAL_", 15 );
 	const bool	forceFullBody =
 		forcePose != NULL &&
 		( idStr::Cmp( forcePose, "BOTH_FORCEPUSH" ) == 0 || idStr::Cmp( forcePose, "BOTH_FORCEPULL" ) == 0 ) &&
@@ -11584,11 +11594,11 @@ void idPlayer::UpdateAnimState( ) {
 		physicsObj.GetLinearVelocity( ).LengthSqr( ) < 1.0f;
 	const bool resistFullBody =
 		forcePose && !idStr::Cmp( forcePose, "BOTH_RESISTPUSH" ) && spawnArgs.GetBool( "force_resist_both" );
-	const char *legs		  = ( forceFullBody || resistFullBody ) ? forcePose : BodyLegClip( );
+	const char *legs		  = ( forceFullBody || resistFullBody || healFullBody ) ? forcePose : BodyLegClip( );
 	const char *torso = legs;
 	const bool	rolling		  = gameLocal.time < spawnArgs.GetInt( "roll_until" );
 	const bool	jumpPose = !physicsObj.HasWalkableSupport( ) && gameLocal.time < spawnArgs.GetInt( "jump_pose_end" );
-	const bool	legTransition = jumpPose || forceFullBody || resistFullBody || rolling ||
+	const bool	legTransition = jumpPose || forceFullBody || resistFullBody || healFullBody || rolling ||
 								gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ||
 								gameLocal.time < spawnArgs.GetInt( "landing_until" );
 	if ( rolling ) {
@@ -16311,7 +16321,15 @@ void idPlayer::ForceHeal( ) {
 	const int energy = GetForcePower( spawnArgs );
 	if ( spawnArgs.GetInt( "force_heal_level" ) > 0 && spawnArgs.GetInt( "force_heal_remaining" ) == 0 &&
 		 health < inventory.maxHealth && energy >= JK2_FORCE_HEAL_MIN_ENERGY &&
-		 ( usercmd.buttons & BUTTON_ATTACK ) == 0 && ( lastDmgTime == 0 || gameLocal.time - lastDmgTime >= 500 ) ) {
+		 ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) == 0 &&
+		 ( lastDmgTime == 0 || gameLocal.time - lastDmgTime >= 500 ) ) {
+		if ( spawnArgs.GetInt( "force_heal_level" ) == 1 ) {
+			if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+				static_cast<jkxWeaponSaber *>( weapon )->ExtinguishForMeditation( );
+			}
+			StartJK2ForceGesture( *this, "BOTH_FORCEHEAL_START", 0 );
+		}
+		jkx::PlayForceCue( *this, "snd_heal" );
 		spawnArgs.SetInt( "force_heal_remaining", JK2_FORCE_HEAL_MAX_POINTS );
 		spawnArgs.SetInt( "force_heal_next", gameLocal.time );
 	}
@@ -16339,8 +16357,8 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 	}
 	const int  rank	  = spawnArgs.GetInt( "force_heal_level" );
 	const int  energy = GetForcePower( spawnArgs );
-	const bool interruptedByCombat =
-		( usercmd.buttons & BUTTON_ATTACK ) != 0 || ( lastDmgTime > 0 && gameLocal.time - lastDmgTime < 500 );
+	const bool interruptedByCombat = ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0 ||
+									 ( lastDmgTime > 0 && gameLocal.time - lastDmgTime < 500 );
 	const bool moving = usercmd.forwardmove != 0 || usercmd.rightmove != 0 || usercmd.upmove > 0;
 	if ( !CanUseJK2Force( this ) || rank == 0 || health >= inventory.maxHealth || energy < JK2_FORCE_HEAL_PER_POINT ||
 		 ( rank < 3 && interruptedByCombat ) || ( rank < 2 && moving ) ) {
@@ -16348,9 +16366,6 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 		return;
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "force_heal_next" ) ) {
-		if ( remaining == JK2_FORCE_HEAL_MAX_POINTS ) {
-			jkx::PlayForceCue( *this, "snd_heal" );
-		}
 		++health;
 		spawnArgs.SetInt( "force_heal_remaining", remaining - 1 );
 		spawnArgs.SetInt( "force_heal_next", gameLocal.time + ( rank == 3 ? 50 : 200 ) );

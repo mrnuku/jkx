@@ -38,6 +38,7 @@ public:
 	void StopSwing( );
 	void InterruptMoveForForceThrow( );
 	bool ToggleSaber( ) override;
+	void ExtinguishForMeditation( );
 	static void StorePlayerStyle( idDict &state );
 	static void RestorePlayerStyle( const idDict &state );
 	static void SaveEquipped( const idPlayer &player, idSaveGame *savefile );
