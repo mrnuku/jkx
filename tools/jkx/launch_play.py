@@ -35,6 +35,7 @@ WRAPPERS = {
     "Start-Bespin.cmd": "bespin",
     "Start-Lighting-Lab.cmd": "lighting-lab",
     "Start-Menu.cmd": "menu",
+    "Start-Menu-4K.cmd": "menu --4k",
     "Start-Menu-Windowed.cmd": "menu --windowed",
     "Start-Kejim-Windowed.cmd": "kejim --windowed",
     "Start-Kejim-Demo-720p60.cmd": "kejim --record-720p60",
