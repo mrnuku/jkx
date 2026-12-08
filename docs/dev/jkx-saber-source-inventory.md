@@ -10,12 +10,12 @@ For Force spending, casting, targeting and Jedi power selection, see the [Force 
 
 | Question | Outcast SP | JKX |
 |---|---|---|
-| Who decides to attack? | [`PM_WeaponLightsaber`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6704), [`Jedi_AttackDecide`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3500) | [`jkxWeaponSaber::AdvanceSaberAttack`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1866), [`jkxJedi::AttackDecide`](../../src/game/jkx/ai/Jedi.cpp#L1898) |
+| Who decides to attack? | [`PM_WeaponLightsaber`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6704), [`Jedi_AttackDecide`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3500) | [`jkxWeaponSaber::AdvanceSaberAttack`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1866), [`jkxJedi::AttackDecide`](../../src/game/jkx/ai/Jedi.cpp#L1915) |
 | Who commits the move and animates it? | [`PM_SetSaberMove`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L5716), [`PM_SaberAnimTransitionAnim`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1679) | [`jkxSaberMoveController::MayStart`](../../src/game/jkx/weapon/SaberMoveController.cpp#L112), [`jkxSaberMoveController::BindPose`](../../src/game/jkx/weapon/SaberMoveController.cpp#L159), [`jkxSaberMoveController::Successor`](../../src/game/jkx/weapon/SaberMoveController.cpp#L387) |
-| Who decides to evade or counter? | [`Jedi_EvasionSaber`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2593), [`Jedi_SaberBlockGo`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1791) | [`jkxJedi::ReadIncomingSwing`](../../src/game/jkx/ai/Jedi.cpp#L2163), [`jkxJedi::SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp#L2256), [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1888) |
+| Who decides to evade or counter? | [`Jedi_EvasionSaber`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2593), [`Jedi_SaberBlockGo`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1791) | [`jkxJedi::ReadIncomingSwing`](../../src/game/jkx/ai/Jedi.cpp#L2199), [`jkxJedi::SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp#L2292), [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1905) |
 | Who decides whether a sweep hit, and how much damage to apply? | [`WP_SaberDamageTrace`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L2517), [`WP_SaberDamageAdd`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L957), [`WP_SaberApplyDamage`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L746) | [`TraceSaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1124), [`PrepareSaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1165), [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2709) |
 | Who owns a lock after blades meet? | [`WP_SabersCheckLock`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L2078), [`PM_SaberLocked`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6426), [`PM_SaberLockBreak`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6307) | [`jkxSaberMoveController::BeginSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2193), [`jkxSaberMoveController::UpdateSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2397), [`jkxSaberMoveController::BreakSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2340) |
-| What changes when the hilt leaves the hand? | [`WP_SaberLaunch`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4077), [`WP_RunSaber`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L3923), [`WP_SaberCatch`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4233) | [`jkxWeaponSaber::LaunchSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L697), [`jkxWeaponSaber::RunThrownSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L990), [`jkxJedi::UpdateThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4319), [`TraceSaberCatch`](../../src/game/jkx/weapon/SaberBlade.h#L342) |
+| What changes when the hilt leaves the hand? | [`WP_SaberLaunch`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4077), [`WP_RunSaber`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L3923), [`WP_SaberCatch`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4233) | [`jkxWeaponSaber::LaunchSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L697), [`jkxWeaponSaber::RunThrownSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L990), [`jkxJedi::UpdateThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4443), [`TraceSaberCatch`](../../src/game/jkx/weapon/SaberBlade.h#L342) |
 | Where does the rendered blade come from? | [`CG_DoSaber`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4190), [`CG_AddSaberBlade`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4405) | [`jkxSaberPresentation::Present`](../../src/game/jkx/weapon/SaberPresentation.cpp#L30), [`jkxSaberPresentation::PresentTrail`](../../src/game/jkx/weapon/SaberPresentation.cpp#L264) |
 
 ## Following a swing through the state machine
@@ -49,15 +49,15 @@ Each ID links back from either definition index. Within the NPC rows, a function
 
 | ID | Outcast definition(s) | JKX implementation(s) |
 |---|---|---|
-| <a id="m001"></a>M001 | [`PM_WeaponLightsaber`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6704) | [`jkxWeaponSaber::State_Idle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1654), [`jkxWeaponSaber::State_Fire`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1695), [`jkxWeaponSaber::AdvanceSaberAttack`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1866), [`jkxSaberMoveController::MayStart`](../../src/game/jkx/weapon/SaberMoveController.cpp#L112), [`jkxSaberMoveController::Successor`](../../src/game/jkx/weapon/SaberMoveController.cpp#L387), [`jkxJedi::StartMove`](../../src/game/jkx/ai/Jedi.cpp#L541) |
-| <a id="m002"></a>M002 | [`PM_SetSaberMove`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L5716), [`WP_SetSaberMove`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5134) | [`jkxSaberMoveController::SetSaberMove`](../../src/game/jkx/weapon/SaberMoveController.cpp#L99), [`jkxSaberMoveController::BindPose`](../../src/game/jkx/weapon/SaberMoveController.cpp#L159), [`jkxSaberMoveController::PlaySwingSound`](../../src/game/jkx/weapon/SaberMoveController.cpp#L136), [`idPlayer::StartSaberAttackPose`](../../src/game/Player.cpp#L16623), [`jkxJedi::StartMove`](../../src/game/jkx/ai/Jedi.cpp#L541) |
-| <a id="m003"></a>M003 | [`PM_NPCSaberAttackFromQuad`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L5930) | [`jkxJedi::SaberAttackFromQuad`](../../src/game/jkx/ai/Jedi.cpp#L1838), [`JediAttackFromQuad`](../../src/game/jkx/ai/JediTactics.h#L165) |
-| <a id="m004"></a>M004 | [`PM_SaberMoveQuadrantForMovement`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6059), [`PM_SaberAttackForMovement`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1408) | [`AimedPlayerCut`](../../src/game/jkx/weapon/WeaponSaber.cpp#L163), [`jkxWeaponSaber::AdvanceSaberAttack`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1866), [`jkxJedi::SaberAttackForMovement`](../../src/game/jkx/ai/Jedi.cpp#L1849) |
-| <a id="m005"></a>M005 | [`PM_AttackForEnemyPos`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1137) | [`AimedPlayerCut`](../../src/game/jkx/weapon/WeaponSaber.cpp#L163), [`jkxJedi::AttackForEnemyPos`](../../src/game/jkx/ai/Jedi.cpp#L1766) |
+| <a id="m001"></a>M001 | [`PM_WeaponLightsaber`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6704) | [`jkxWeaponSaber::State_Idle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1654), [`jkxWeaponSaber::State_Fire`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1695), [`jkxWeaponSaber::AdvanceSaberAttack`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1866), [`jkxSaberMoveController::MayStart`](../../src/game/jkx/weapon/SaberMoveController.cpp#L112), [`jkxSaberMoveController::Successor`](../../src/game/jkx/weapon/SaberMoveController.cpp#L387), [`jkxJedi::StartMove`](../../src/game/jkx/ai/Jedi.cpp#L557) |
+| <a id="m002"></a>M002 | [`PM_SetSaberMove`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L5716), [`WP_SetSaberMove`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5134) | [`jkxSaberMoveController::SetSaberMove`](../../src/game/jkx/weapon/SaberMoveController.cpp#L99), [`jkxSaberMoveController::BindPose`](../../src/game/jkx/weapon/SaberMoveController.cpp#L159), [`jkxSaberMoveController::PlaySwingSound`](../../src/game/jkx/weapon/SaberMoveController.cpp#L136), [`idPlayer::StartSaberAttackPose`](../../src/game/Player.cpp#L16623), [`jkxJedi::StartMove`](../../src/game/jkx/ai/Jedi.cpp#L557) |
+| <a id="m003"></a>M003 | [`PM_NPCSaberAttackFromQuad`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L5930) | [`jkxJedi::SaberAttackFromQuad`](../../src/game/jkx/ai/Jedi.cpp#L1855), [`JediAttackFromQuad`](../../src/game/jkx/ai/JediTactics.h#L165) |
+| <a id="m004"></a>M004 | [`PM_SaberMoveQuadrantForMovement`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6059), [`PM_SaberAttackForMovement`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1408) | [`AimedPlayerCut`](../../src/game/jkx/weapon/WeaponSaber.cpp#L163), [`jkxWeaponSaber::AdvanceSaberAttack`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1866), [`jkxJedi::SaberAttackForMovement`](../../src/game/jkx/ai/Jedi.cpp#L1866) |
+| <a id="m005"></a>M005 | [`PM_AttackForEnemyPos`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1137) | [`AimedPlayerCut`](../../src/game/jkx/weapon/WeaponSaber.cpp#L163), [`jkxJedi::AttackForEnemyPos`](../../src/game/jkx/ai/Jedi.cpp#L1783) |
 | <a id="m006"></a>M006 | [`PM_CheckEnemyInBack`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1055), [`PM_PickBackStab`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1094) | [`PlayerRearAttack`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1716), [`JediPickBackStab`](../../src/game/jkx/ai/JediTactics.h#L112) |
 | <a id="m007"></a>M007 | [`PM_SaberLungeAttackMove`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1320) | [`jkxWeaponSaber::SelectSpecial`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1758), [`JediPositionalLunge`](../../src/game/jkx/ai/JediTactics.h#L89) |
-| <a id="m008"></a>M008 | [`PM_SaberJumpAttackMove`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1335) | [`StrongJumpAttack`](../../src/game/jkx/weapon/SaberOffense.h#L13), [`jkxJedi::CanStrongJump`](../../src/game/jkx/ai/Jedi.cpp#L1969) |
-| <a id="m009"></a>M009 | [`PM_SaberFlipOverAttackMove`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1355) | [`FlipOverAttack`](../../src/game/jkx/weapon/SaberOffense.h#L33), [`jkxJedi::ChooseFlipAttack`](../../src/game/jkx/ai/Jedi.cpp#L1924), [`FlipOverVelocity`](../../src/game/jkx/weapon/SaberOffense.h#L20) |
+| <a id="m008"></a>M008 | [`PM_SaberJumpAttackMove`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1335) | [`StrongJumpAttack`](../../src/game/jkx/weapon/SaberOffense.h#L13), [`jkxJedi::CanStrongJump`](../../src/game/jkx/ai/Jedi.cpp#L1986) |
+| <a id="m009"></a>M009 | [`PM_SaberFlipOverAttackMove`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1355) | [`FlipOverAttack`](../../src/game/jkx/weapon/SaberOffense.h#L33), [`jkxJedi::ChooseFlipAttack`](../../src/game/jkx/ai/Jedi.cpp#L1941), [`FlipOverVelocity`](../../src/game/jkx/weapon/SaberOffense.h#L20) |
 | <a id="m010"></a>M010 | [`PM_SaberKataDone`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L989), [`PM_SaberAttackChainAngle`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L980) | [`jkxSaberMoveController::CanChain`](../../src/game/jkx/weapon/SaberMoveController.cpp#L275), [`jkxSaberMoveController::Successor`](../../src/game/jkx/weapon/SaberMoveController.cpp#L387) |
 | <a id="m011"></a>M011 | [`PM_SaberAnimTransitionAnim`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L1679), [`PM_SaberStartTransAnim`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L2112) | [`jkxSaberMoveController::Chain`](../../src/game/jkx/weapon/SaberMoveController.cpp#L270), [`jkxSaberMoveController::Start`](../../src/game/jkx/weapon/SaberMoveController.cpp#L265), [`jkxSaberMoveController::Successor`](../../src/game/jkx/weapon/SaberMoveController.cpp#L387) |
 | <a id="m012"></a>M012 | [`PM_AttackMoveForQuad`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L866) | [`jkxSaberMoveController::AttackMoveForQuad`](../../src/game/jkx/weapon/SaberMoveController.cpp#L256) |
@@ -79,13 +79,13 @@ Each ID links back from either definition index. Within the NPC rows, a function
 |---|---|---|
 | <a id="m024"></a>M024 | [`WP_SaberInitBladeData`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L406), [`WP_SaberUpdateOldBladeData`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L535) | [`jkxSaberMoveController::ClearBladeHistory`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1357), [`jkxSaberMoveController::SubmitBlade`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1536) |
 | <a id="m025"></a>M025 | [`WP_SabersIntersect`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L1032), [`WP_SabersDistance`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L1150), [`WP_SabersIntersection`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L1234) | [`SaberClosestPoints`](../../src/game/jkx/weapon/SaberSweep.h#L27), [`SaberIntercepts`](../../src/game/jkx/weapon/SaberSweep.h#L49), [`HeldGuardsMeet`](../../src/game/jkx/weapon/SaberMoveController.cpp#L662), [`SweepTrianglesMeet`](../../src/game/jkx/weapon/SaberSweep.h#L81) |
-| <a id="m026"></a>M026 | [`WP_SaberDamageTrace`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L2517) | [`jkxWeaponSaber::TraceBlade`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1537), [`jkxJedi::UpdateBlade`](../../src/game/jkx/ai/Jedi.cpp#L5019), [`TraceSaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1124), [`SampleMovingBlade`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1040), [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2709) |
+| <a id="m026"></a>M026 | [`WP_SaberDamageTrace`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L2517) | [`jkxWeaponSaber::TraceBlade`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1537), [`jkxJedi::UpdateBlade`](../../src/game/jkx/ai/Jedi.cpp#L5151), [`TraceSaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1124), [`SampleMovingBlade`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1040), [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2709) |
 | <a id="m027"></a>M027 | [`WP_SaberDamageForTrace`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L1453) | [`SaberDamageForTrace`](../../src/game/jkx/weapon/SaberMoveController.cpp#L825), [`TraceSaberBody`](../../src/game/jkx/weapon/SaberModelTrace.h#L6), [`AddSaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L597) |
 | <a id="m028"></a>M028 | [`WP_SaberDamageAdd`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L957) | [`AddSaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L597), [`TraceSaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1124) |
 | <a id="m029"></a>M029 | [`WP_SaberApplyDamage`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L746) | [`PrepareSaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1165), [`ApplySaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1230), [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2709) |
 | <a id="m030"></a>M030 | [`WP_GetSaberDeflectionAngle`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L588) | [`DeflectionDot`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1617), [`DeflectionMove`](../../src/game/jkx/weapon/SaberMoveData.h#L208), [`DecideGuards`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1641) |
-| <a id="m031"></a>M031 | [`WP_SaberParry`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L2452) | [`DecideGuards`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1641), [`jkxJedi::PlayBladeReaction`](../../src/game/jkx/ai/Jedi.cpp#L3135), [`jkxWeaponSaber::PlayBladeReaction`](../../src/game/jkx/weapon/WeaponSaber.cpp#L660) |
-| <a id="m032"></a>M032 | [`WP_BrokenParryKnockDown`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L2483) | [`ParryKnockdown`](../../src/game/jkx/weapon/SaberMoveData.h#L315), [`jkxJedi::PlayParryKnockdown`](../../src/game/jkx/ai/Jedi.cpp#L692), [`jkxWeaponSaber::PlayParryKnockdown`](../../src/game/jkx/weapon/WeaponSaber.cpp#L325) |
+| <a id="m031"></a>M031 | [`WP_SaberParry`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L2452) | [`DecideGuards`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1641), [`jkxJedi::PlayBladeReaction`](../../src/game/jkx/ai/Jedi.cpp#L3185), [`jkxWeaponSaber::PlayBladeReaction`](../../src/game/jkx/weapon/WeaponSaber.cpp#L660) |
+| <a id="m032"></a>M032 | [`WP_BrokenParryKnockDown`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L2483) | [`ParryKnockdown`](../../src/game/jkx/weapon/SaberMoveData.h#L315), [`jkxJedi::PlayParryKnockdown`](../../src/game/jkx/ai/Jedi.cpp#L708), [`jkxWeaponSaber::PlayParryKnockdown`](../../src/game/jkx/weapon/WeaponSaber.cpp#L325) |
 | <a id="m033"></a>M033 | [`WP_SaberDamageEffects`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L1268) | [`jkxWeaponSaber::PresentContact`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1548), [`PlaySaberEntitySparks`](../../src/game/jkx/weapon/SaberOffense.h#L211), [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472) |
 | <a id="m034"></a>M034 | [`WP_SabersCheckLock`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L2078) | [`LockLeadCut`](../../src/game/jkx/weapon/SaberLock.h#L24), [`LockForCut`](../../src/game/jkx/weapon/SaberLock.h#L77), [`GuardLockEligible`](../../src/game/jkx/weapon/SaberLock.h#L42), [`jkxSaberMoveController::BeginSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2193) |
 | <a id="m035"></a>M035 | [`WP_SabersCheckLock2`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L1863) | [`jkxSaberMoveController::BeginSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2193), [`AlignLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1869), [`LockPair`](../../src/game/jkx/weapon/SaberLock.h#L62), [`LockClip`](../../src/game/jkx/weapon/SaberLock.h#L56) |
@@ -95,24 +95,24 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m039"></a>M039 | [`G_SaberLockStrength`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6406) | [`SaberLockStrength`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1710) |
 | <a id="m040"></a>M040 | [`PM_SaberLockWinAnim`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6133), [`PM_SaberLockLoseAnim`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6199) | [`LockRelease`](../../src/game/jkx/weapon/SaberLock.h#L150), [`LockFinisher`](../../src/game/jkx/weapon/SaberLock.h#L132), [`jkxSaberMoveController::PlayLockRelease`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2325) |
 | <a id="m041"></a>M041 | [`PM_SaberLockBreak`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6307) | [`jkxSaberMoveController::BreakSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2340), [`jkxSaberMoveController::PlayLockRelease`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2325) |
-| <a id="m042"></a>M042 | [`WP_SaberUpdate`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5140) | [`jkxWeaponSaber::TraceBlade`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1537), [`jkxJedi::UpdateBlade`](../../src/game/jkx/ai/Jedi.cpp#L5019), [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2709) |
+| <a id="m042"></a>M042 | [`WP_SaberUpdate`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5140) | [`jkxWeaponSaber::TraceBlade`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1537), [`jkxJedi::UpdateBlade`](../../src/game/jkx/ai/Jedi.cpp#L5151), [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2709) |
 
 ### Attachments, throw, return and projectile defense
 
 | ID | Outcast definition(s) | JKX implementation(s) |
 |---|---|---|
-| <a id="m043"></a>M043 | [`WP_SetSaberModel`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L365), [`G_CreateG2AttachedWeaponModel`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L265) | [`jkxWeaponSaber::UpdateHandMount`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1592), [`jkxJedi::ReadBladeSocket`](../../src/game/jkx/ai/Jedi.cpp#L4945), [`jkxWeaponSaber::ReadBladeSocket`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1612), [`ExportJK2JediHilts`](../../src/tools/q3converter/Q3Convert.cpp#L20973) |
+| <a id="m043"></a>M043 | [`WP_SetSaberModel`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L365), [`G_CreateG2AttachedWeaponModel`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L265) | [`jkxWeaponSaber::UpdateHandMount`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1592), [`jkxJedi::ReadBladeSocket`](../../src/game/jkx/ai/Jedi.cpp#L5077), [`jkxWeaponSaber::ReadBladeSocket`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1612), [`ExportJK2JediHilts`](../../src/tools/q3converter/Q3Convert.cpp#L20973) |
 | <a id="m044"></a>M044 | [`WP_SaberImpact`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L3505) | [`jkx::HandleHiltImpact`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1329), [`jkxSaberMoveController::SubmitThrow`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1363) |
 | <a id="m045"></a>M045 | [`WP_SaberInFlightReflectCheck`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L3654) | [`ResolveFlightMissiles`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2604) |
-| <a id="m046"></a>M046 | [`WP_RunSaber`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L3923), [`WP_SaberThrow`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4364) | [`jkxWeaponSaber::RunThrownSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L990), [`jkxJedi::UpdateThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4319) |
-| <a id="m047"></a>M047 | [`WP_SaberLaunch`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4077) | [`jkxWeaponSaber::LaunchSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L697), [`jkxJedi::SaberThrowButton`](../../src/game/jkx/ai/Jedi.cpp#L1190), [`ClearSaberLaunch`](../../src/game/jkx/weapon/SaberBlade.h#L41) |
-| <a id="m048"></a>M048 | [`WP_SaberCatch`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4233) | [`TraceSaberCatch`](../../src/game/jkx/weapon/SaberBlade.h#L342), [`jkxWeaponSaber::ClearThrow`](../../src/game/jkx/weapon/WeaponSaber.cpp#L928), [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4134) |
-| <a id="m049"></a>M049 | [`WP_SaberReturn`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4281) | [`jkxWeaponSaber::ReturnSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L919), [`jkxJedi::UpdateThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4319) |
-| <a id="m050"></a>M050 | [`WP_SaberDrop`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4303), [`WP_SaberLose`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4197) | [`jkxJedi::LoseHeldSaber`](../../src/game/jkx/ai/Jedi.cpp#L4203), [`jkxWeaponSaber::LoseHeldSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L821), [`jkxWeaponSaber::DropHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L846), [`jkxJedi::DropThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4223) |
-| <a id="m051"></a>M051 | [`WP_SaberPull`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4345) | [`jkxJedi::UpdateDroppedHilt`](../../src/game/jkx/ai/Jedi.cpp#L4254), [`jkxWeaponSaber::UpdateDroppedHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L876), [`jkxJedi::RequestsHiltPickup`](../../src/game/jkx/ai/Jedi.cpp#L4244) |
+| <a id="m046"></a>M046 | [`WP_RunSaber`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L3923), [`WP_SaberThrow`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4364) | [`jkxWeaponSaber::RunThrownSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L990), [`jkxJedi::UpdateThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4443) |
+| <a id="m047"></a>M047 | [`WP_SaberLaunch`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4077) | [`jkxWeaponSaber::LaunchSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L697), [`jkxJedi::SaberThrowButton`](../../src/game/jkx/ai/Jedi.cpp#L1206), [`ClearSaberLaunch`](../../src/game/jkx/weapon/SaberBlade.h#L41) |
+| <a id="m048"></a>M048 | [`WP_SaberCatch`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4233) | [`TraceSaberCatch`](../../src/game/jkx/weapon/SaberBlade.h#L342), [`jkxWeaponSaber::ClearThrow`](../../src/game/jkx/weapon/WeaponSaber.cpp#L928), [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4258) |
+| <a id="m049"></a>M049 | [`WP_SaberReturn`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4281) | [`jkxWeaponSaber::ReturnSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L919), [`jkxJedi::UpdateThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4443) |
+| <a id="m050"></a>M050 | [`WP_SaberDrop`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4303), [`WP_SaberLose`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4197) | [`jkxJedi::LoseHeldSaber`](../../src/game/jkx/ai/Jedi.cpp#L4327), [`jkxWeaponSaber::LoseHeldSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L821), [`jkxWeaponSaber::DropHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L846), [`jkxJedi::DropThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4347) |
+| <a id="m051"></a>M051 | [`WP_SaberPull`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4345) | [`jkxJedi::UpdateDroppedHilt`](../../src/game/jkx/ai/Jedi.cpp#L4378), [`jkxWeaponSaber::UpdateDroppedHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L876), [`jkxJedi::RequestsHiltPickup`](../../src/game/jkx/ai/Jedi.cpp#L4368) |
 | <a id="m052"></a>M052 | [`WP_SaberFindEnemy`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L3855), [`WP_SaberValidateEnemy`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L3806), [`WP_SaberRateEnemy`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L3844) | [`jkxWeaponSaber::ThrowTarget`](../../src/game/jkx/weapon/WeaponSaber.cpp#L960), [`ThrownSaberEnemy`](../../src/game/jkx/weapon/SaberBlade.h#L51) |
-| <a id="m053"></a>M053 | [`WP_MissileBlockForBlock`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4580), [`WP_SaberBlockNonRandom`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4603), [`WP_SaberBlock`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4723) | [`jkxWeaponSaber::GuardBolt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L595), [`TrySaberBoltParry`](../../src/game/ai/AI.h#L449), [`jkxJedi::TrySaberBoltParry`](../../src/game/jkx/ai/Jedi.cpp#L3280), [`jkxSaberMoveController::Defense`](../../src/game/jkx/weapon/SaberMoveController.cpp#L463) |
-| <a id="m054"></a>M054 | [`WP_SaberStartMissileBlockCheck`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4824), [`G_ReflectMissile`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L135) | [`idPlayer::TrySaberGuard`](../../src/game/Player.cpp#L16575), [`TrySaberBoltParry`](../../src/game/ai/AI.h#L449), [`jkxJedi::TrySaberBoltParry`](../../src/game/jkx/ai/Jedi.cpp#L3280), [`jkxSaberMoveController::ReflectedBoltDirection`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1468) |
+| <a id="m053"></a>M053 | [`WP_MissileBlockForBlock`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4580), [`WP_SaberBlockNonRandom`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4603), [`WP_SaberBlock`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4723) | [`jkxWeaponSaber::GuardBolt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L595), [`TrySaberBoltParry`](../../src/game/ai/AI.h#L449), [`jkxJedi::TrySaberBoltParry`](../../src/game/jkx/ai/Jedi.cpp#L3388), [`jkxSaberMoveController::Defense`](../../src/game/jkx/weapon/SaberMoveController.cpp#L463) |
+| <a id="m054"></a>M054 | [`WP_SaberStartMissileBlockCheck`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L4824), [`G_ReflectMissile`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L135) | [`idPlayer::TrySaberGuard`](../../src/game/Player.cpp#L16575), [`TrySaberBoltParry`](../../src/game/ai/AI.h#L449), [`jkxJedi::TrySaberBoltParry`](../../src/game/jkx/ai/Jedi.cpp#L3388), [`jkxSaberMoveController::ReflectedBoltDirection`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1468) |
 
 ### Presentation, wounds, player integration and actor dispatch
 
@@ -121,7 +121,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m055"></a>M055 | [`CG_SaberHumSoundForEnt`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4079), [`CG_StopWeaponSounds`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4116) | [`SaberHumSample`](../../src/game/jkx/weapon/SaberBlade.h#L191), [`UpdateHeldSaberHum`](../../src/game/jkx/weapon/SaberBlade.h#L205), [`StopFlightSound`](../../src/game/jkx/weapon/SaberBlade.h#L231) |
 | <a id="m056"></a>M056 | [`CG_DoSaber`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4190), [`CG_AddSaberBlade`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4405) | [`jkxSaberPresentation::Present`](../../src/game/jkx/weapon/SaberPresentation.cpp#L30), [`jkxSaberPresentation::PresentTrail`](../../src/game/jkx/weapon/SaberPresentation.cpp#L264), [`PresentSaberBlade`](../../src/game/jkx/weapon/SaberBlade.h#L466) |
 | <a id="m057"></a>M057 | [`CG_CreateSaberMarks`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4287) | [`jkxSaberPresentation::PresentScorch`](../../src/game/jkx/weapon/SaberPresentation.cpp#L373) |
-| <a id="m058"></a>M058 | [`CG_CheckSaberInWater`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4373) | [`jkxWeaponSaber::AdjustSaberAttackStates`](../../src/game/jkx/weapon/WeaponSaber.cpp#L354), [`jkxWeaponSaber::PresentBlade`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1434), [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5645) |
+| <a id="m058"></a>M058 | [`CG_CheckSaberInWater`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4373) | [`jkxWeaponSaber::AdjustSaberAttackStates`](../../src/game/jkx/weapon/WeaponSaber.cpp#L354), [`jkxWeaponSaber::PresentBlade`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1434), [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5744) |
 | <a id="m059"></a>M059 | [`CG_SaberClashFlare`](../../references/OpenJK/codeJK2/cgame/cg_view.cpp#L1511) | [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472), [`DrawBladeClash`](../../src/game/jkx/weapon/SaberPresentation.cpp#L482) |
 | <a id="m060"></a>M060 | [`CG_AddViewWeapon`](../../references/OpenJK/codeJK2/cgame/cg_weapons.cpp#L895) | [`jkxWeaponSaber::PresentFirstPersonHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1403) |
 | <a id="m061"></a>M061 | [`CG_Limb`](../../references/OpenJK/codeJK2/cgame/cg_ents.cpp#L1875), [`G_Dismember`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1780), [`LimbThink`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1520) | [`jkxSeveredLimb::Detach`](../../src/game/jkx/entity/SeveredLimb.cpp#L253), [`jkxSeveredLimb::Detach`](../../src/game/jkx/entity/SeveredLimb.cpp#L260), [`jkxSeveredLimb::Think`](../../src/game/jkx/entity/SeveredLimb.cpp#L425) |
@@ -130,82 +130,82 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m064"></a>M064 | [`G_CheckForStrongAttackMomentum`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4183) | [`CheckForStrongAttackMomentum`](../../src/game/jkx/ai/JediTactics.h#L639) |
 | <a id="m065"></a>M065 | [`PlayerPain`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4213) | [`jkxWeaponSaber::ReactToSaberWound`](../../src/game/jkx/weapon/WeaponSaber.cpp#L273) |
 | <a id="m066"></a>M066 | [`G_ChooseLookEnemy`](../../references/OpenJK/codeJK2/game/g_active.cpp#L305) | [`UpdatePlayerLookEnemy`](../../src/game/jkx/weapon/WeaponSaber.cpp#L117) |
-| <a id="m067"></a>M067 | [`PM_AdjustAnglesForSpinningFlip`](../../references/OpenJK/codeJK2/game/bg_pangles.cpp#L215) | [`jkxJedi::UpdateSpinFlip`](../../src/game/jkx/ai/Jedi.cpp#L1432), [`jkxJedi::ApplySpecialMoveDelta`](../../src/game/jkx/ai/Jedi.cpp#L1337) |
-| <a id="m068"></a>M068 | [`PM_AdjustAnglesForBackAttack`](../../references/OpenJK/codeJK2/game/bg_pangles.cpp#L302) | [`jkxJedi::RearAttackWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L1397) |
+| <a id="m067"></a>M067 | [`PM_AdjustAnglesForSpinningFlip`](../../references/OpenJK/codeJK2/game/bg_pangles.cpp#L215) | [`jkxJedi::UpdateSpinFlip`](../../src/game/jkx/ai/Jedi.cpp#L1449), [`jkxJedi::ApplySpecialMoveDelta`](../../src/game/jkx/ai/Jedi.cpp#L1354) |
+| <a id="m068"></a>M068 | [`PM_AdjustAnglesForBackAttack`](../../references/OpenJK/codeJK2/game/bg_pangles.cpp#L302) | [`jkxJedi::RearAttackWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L1414) |
 | <a id="m069"></a>M069 | [`PM_CheckJump`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L600), [`PM_GetLandingAnim`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L2293) | [`SelectRisingPose`](../../src/game/jkx/gamesys/ForceJump.inl#L61), [`ExtendForceJump`](../../src/game/jkx/gamesys/ForceJump.inl#L79), [`LandFromJump`](../../src/game/jkx/gamesys/ForceJump.inl#L34), [`UpdateAcrobatics`](../../src/game/jkx/gamesys/ForceJump.inl#L141) |
 | <a id="m070"></a>M070 | [`PM_ForceJumpAnimForJumpAnim`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L2810), [`PM_JumpForDir`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L543) | [`DirectionalJumpClip`](../../src/game/jkx/gamesys/Jump.h#L5), [`SelectRisingPose`](../../src/game/jkx/gamesys/ForceJump.inl#L61) |
-| <a id="m071"></a>M071 | [`PM_AdjustAngleForWallRun`](../../references/OpenJK/codeJK2/game/bg_pangles.cpp#L111) | [`UpdateAcrobatics`](../../src/game/jkx/gamesys/ForceJump.inl#L141), [`jkxJedi::UpdateWallRun`](../../src/game/jkx/ai/Jedi.cpp#L5595) |
+| <a id="m071"></a>M071 | [`PM_AdjustAngleForWallRun`](../../references/OpenJK/codeJK2/game/bg_pangles.cpp#L111) | [`UpdateAcrobatics`](../../src/game/jkx/gamesys/ForceJump.inl#L141), [`jkxJedi::UpdateWallRun`](../../src/game/jkx/ai/Jedi.cpp#L5694) |
 | <a id="m072"></a>M072 | [`PM_BeginWeaponChange`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L5508), [`PM_FinishWeaponChange`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L5596) | [`jkxWeaponSaber::State_Raise`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1634), [`jkxWeaponSaber::State_Lower`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1640) |
-| <a id="m073"></a>M073 | [`Q3_SetSaberActive`](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp#L6258) | [`jkxJedi::IgniteBlade`](../../src/game/jkx/ai/Jedi.cpp#L5222), [`jkxWeaponSaber::ToggleSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L551), [`ToggleSaber`](../../src/game/Weapon.h#L199) |
+| <a id="m073"></a>M073 | [`Q3_SetSaberActive`](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp#L6258) | [`jkxJedi::IgniteBlade`](../../src/game/jkx/ai/Jedi.cpp#L5322), [`jkxWeaponSaber::ToggleSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L551), [`ToggleSaber`](../../src/game/Weapon.h#L199) |
 | <a id="m074"></a>M074 | [`Svcmd_SaberAttackCycle_f`](../../references/OpenJK/codeJK2/game/g_svcmds.cpp#L298) | [`jkxWeaponSaber::StorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1192), [`jkxWeaponSaber::RestorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1196) |
-| <a id="m075"></a>M075 | [`SP_NPC_Luke`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L1766), [`SP_NPC_Desann`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L1850), [`SP_NPC_Tavion`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L1796), [`SP_NPC_Reborn`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L2331), [`SP_NPC_ShadowTrooper`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L2368), [`SP_NPC_Jedi`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L1901) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L20758), [`jkxJedi::Spawn`](../../src/game/jkx/ai/Jedi.cpp#L200) |
-| <a id="m076"></a>M076 | [`NPC_RunBehavior`](../../references/OpenJK/codeJK2/game/NPC.cpp#L1622), [`NPC_ExecuteBState`](../../references/OpenJK/codeJK2/game/NPC.cpp#L1775) | [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5645) |
-| <a id="m077"></a>M077 | [`NPC_SetMiscDefaultData`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L191), [`Jedi_ClearTimers`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L112) | [`jkxJedi::Spawn`](../../src/game/jkx/ai/Jedi.cpp#L200), [`jkxJedi::Event_PostSpawn`](../../src/game/jkx/ai/Jedi.cpp#L262) |
+| <a id="m075"></a>M075 | [`SP_NPC_Luke`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L1766), [`SP_NPC_Desann`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L1850), [`SP_NPC_Tavion`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L1796), [`SP_NPC_Reborn`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L2331), [`SP_NPC_ShadowTrooper`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L2368), [`SP_NPC_Jedi`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L1901) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L20758), [`jkxJedi::Spawn`](../../src/game/jkx/ai/Jedi.cpp#L201) |
+| <a id="m076"></a>M076 | [`NPC_RunBehavior`](../../references/OpenJK/codeJK2/game/NPC.cpp#L1622), [`NPC_ExecuteBState`](../../references/OpenJK/codeJK2/game/NPC.cpp#L1775) | [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5744) |
+| <a id="m077"></a>M077 | [`NPC_SetMiscDefaultData`](../../references/OpenJK/codeJK2/game/NPC_spawn.cpp#L191), [`Jedi_ClearTimers`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L112) | [`jkxJedi::Spawn`](../../src/game/jkx/ai/Jedi.cpp#L201), [`jkxJedi::Event_PostSpawn`](../../src/game/jkx/ai/Jedi.cpp#L263) |
 
 ### Jedi decisions, squad-independent movement and reactions
 
 | ID | Outcast definition(s) | JKX implementation(s) |
 |---|---|---|
-| <a id="m078"></a>M078 | [`NPC_ShadowTrooper_Precache`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L105) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L20758), [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L382) |
-| <a id="m079"></a>M079 | [`Jedi_PlayBlockedPushSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L137) | [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3705) |
-| <a id="m080"></a>M080 | [`Jedi_PlayDeflectSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L150) | [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5084) |
-| <a id="m081"></a>M081 | [`NPC_Jedi_PlayConfusionSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L163) | [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5140) |
-| <a id="m082"></a>M082 | [`Jedi_Cloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L182), [`Jedi_Decloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L197) | [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L382) |
-| <a id="m083"></a>M083 | [`Jedi_CheckCloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L211) | [`jkxJedi::CheckCloak`](../../src/game/jkx/ai/Jedi.cpp#L398) |
+| <a id="m078"></a>M078 | [`NPC_ShadowTrooper_Precache`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L105) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L20758), [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L384) |
+| <a id="m079"></a>M079 | [`Jedi_PlayBlockedPushSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L137) | [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3813) |
+| <a id="m080"></a>M080 | [`Jedi_PlayDeflectSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L150) | [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5216) |
+| <a id="m081"></a>M081 | [`NPC_Jedi_PlayConfusionSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L163) | [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5240) |
+| <a id="m082"></a>M082 | [`Jedi_Cloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L182), [`Jedi_Decloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L197) | [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L384) |
+| <a id="m083"></a>M083 | [`Jedi_CheckCloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L211) | [`jkxJedi::CheckCloak`](../../src/game/jkx/ai/Jedi.cpp#L400) |
 | <a id="m084"></a>M084 | [`Jedi_Aggression`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L234) | [`jkxJedi::Aggression`](../../src/game/jkx/ai/Jedi.cpp#L608) |
-| <a id="m085"></a>M085 | [`Jedi_AggressionErosion`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L271) | [`JediRoamAggression`](../../src/game/jkx/ai/JediTactics.h#L79), [`jkxJedi::UpdateGloat`](../../src/game/jkx/ai/Jedi.cpp#L1259) |
-| <a id="m086"></a>M086 | [`NPC_Jedi_RateNewEnemy`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L296) | [`jkxJedi::RateNewEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1308) |
-| <a id="m087"></a>M087 | [`Jedi_BattleTaunt`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L339) | [`jkxJedi::BattleTaunt`](../../src/game/jkx/ai/Jedi.cpp#L5182) |
-| <a id="m088"></a>M088 | [`Jedi_ClearPathToSpot`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L379) | [`jkxJedi::ClearPathToSpot`](../../src/game/jkx/ai/Jedi.cpp#L4510) |
-| <a id="m089"></a>M089 | [`NPC_MoveDirClear`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L437) | [`jkxJedi::StrafeDestination`](../../src/game/jkx/ai/Jedi.cpp#L1526), [`jkxJedi::ClearPathToSpot`](../../src/game/jkx/ai/Jedi.cpp#L4510) |
-| <a id="m090"></a>M090 | [`Jedi_HoldPosition`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L558), [`Jedi_Move`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L577), [`Jedi_Hunt`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L609) | [`jkxJedi::Hunt`](../../src/game/jkx/ai/Jedi.cpp#L5364), [`jkxJedi::MoveToEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1471), [`jkxJedi::TryJumpChase`](../../src/game/jkx/ai/Jedi.cpp#L4743) |
-| <a id="m091"></a>M091 | [`Jedi_Retreat`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L656), [`Jedi_Advance`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L668) | [`jkxJedi::TryFootwork`](../../src/game/jkx/ai/Jedi.cpp#L1622) |
-| <a id="m092"></a>M092 | [`Jedi_Strafe`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1098) | [`jkxJedi::RequestStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1543), [`jkxJedi::ApplyStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1573) |
-| <a id="m093"></a>M093 | [`Jedi_AdjustSaberAnimLevel`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L682), [`Jedi_CheckDecreaseSaberAnimLevel`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L751) | [`jkxJedi::AdjustSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2040), [`jkxJedi::CheckDecreaseSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2132) |
-| <a id="m094"></a>M094 | [`Jedi_CombatDistance`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L768) | [`jkxJedi::CombatDistance`](../../src/game/jkx/ai/Jedi.cpp#L5440), [`jkxJedi::Combat`](../../src/game/jkx/ai/Jedi.cpp#L5501), [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L577), [`jkxJedi::TryFootwork`](../../src/game/jkx/ai/Jedi.cpp#L1622) |
-| <a id="m095"></a>M095 | [`Jedi_SetEnemyInfo`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2965) | [`PredictedEnemyPosition`](../../src/game/jkx/ai/Jedi.cpp#L567), [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L577) |
-| <a id="m096"></a>M096 | [`Jedi_FaceEnemy`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2998) | [`jkxJedi::FaceDuelOpponent`](../../src/game/jkx/ai/Jedi.cpp#L1416) |
-| <a id="m097"></a>M097 | [`Jedi_DebounceDirectionChanges`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3052), [`Jedi_TimersApply`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3183) | [`jkxJedi::TimersApply`](../../src/game/jkx/ai/Jedi.cpp#L5484), [`jkxJedi::TryFootwork`](../../src/game/jkx/ai/Jedi.cpp#L1622), [`jkxJedi::ApplyStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1573) |
-| <a id="m098"></a>M098 | [`Jedi_CombatTimersUpdate`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3237) | [`jkxJedi::CombatTimersUpdate`](../../src/game/jkx/ai/Jedi.cpp#L5409), [`jkxJedi::ConsumeSaberEvents`](../../src/game/jkx/ai/Jedi.cpp#L2054), [`jkxJedi::Aggression`](../../src/game/jkx/ai/Jedi.cpp#L608) |
+| <a id="m085"></a>M085 | [`Jedi_AggressionErosion`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L271) | [`JediRoamAggression`](../../src/game/jkx/ai/JediTactics.h#L79), [`jkxJedi::UpdateGloat`](../../src/game/jkx/ai/Jedi.cpp#L1275) |
+| <a id="m086"></a>M086 | [`NPC_Jedi_RateNewEnemy`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L296) | [`jkxJedi::RateNewEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1324) |
+| <a id="m087"></a>M087 | [`Jedi_BattleTaunt`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L339) | [`jkxJedi::BattleTaunt`](../../src/game/jkx/ai/Jedi.cpp#L5282) |
+| <a id="m088"></a>M088 | [`Jedi_ClearPathToSpot`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L379) | [`jkxJedi::ClearPathToSpot`](../../src/game/jkx/ai/Jedi.cpp#L4634) |
+| <a id="m089"></a>M089 | [`NPC_MoveDirClear`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L437) | [`jkxJedi::StrafeDestination`](../../src/game/jkx/ai/Jedi.cpp#L1543), [`jkxJedi::ClearPathToSpot`](../../src/game/jkx/ai/Jedi.cpp#L4634) |
+| <a id="m090"></a>M090 | [`Jedi_HoldPosition`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L558), [`Jedi_Move`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L577), [`Jedi_Hunt`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L609) | [`jkxJedi::Hunt`](../../src/game/jkx/ai/Jedi.cpp#L5464), [`jkxJedi::MoveToEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1488), [`jkxJedi::TryJumpChase`](../../src/game/jkx/ai/Jedi.cpp#L4875) |
+| <a id="m091"></a>M091 | [`Jedi_Retreat`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L656), [`Jedi_Advance`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L668) | [`jkxJedi::TryFootwork`](../../src/game/jkx/ai/Jedi.cpp#L1639) |
+| <a id="m092"></a>M092 | [`Jedi_Strafe`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1098) | [`jkxJedi::RequestStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1560), [`jkxJedi::ApplyStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1590) |
+| <a id="m093"></a>M093 | [`Jedi_AdjustSaberAnimLevel`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L682), [`Jedi_CheckDecreaseSaberAnimLevel`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L751) | [`jkxJedi::AdjustSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2076), [`jkxJedi::CheckDecreaseSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2168) |
+| <a id="m094"></a>M094 | [`Jedi_CombatDistance`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L768) | [`jkxJedi::CombatDistance`](../../src/game/jkx/ai/Jedi.cpp#L5540), [`jkxJedi::Combat`](../../src/game/jkx/ai/Jedi.cpp#L5601), [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L593), [`jkxJedi::TryFootwork`](../../src/game/jkx/ai/Jedi.cpp#L1639) |
+| <a id="m095"></a>M095 | [`Jedi_SetEnemyInfo`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2965) | [`PredictedEnemyPosition`](../../src/game/jkx/ai/Jedi.cpp#L567), [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L593) |
+| <a id="m096"></a>M096 | [`Jedi_FaceEnemy`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2998) | [`jkxJedi::FaceDuelOpponent`](../../src/game/jkx/ai/Jedi.cpp#L1433) |
+| <a id="m097"></a>M097 | [`Jedi_DebounceDirectionChanges`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3052), [`Jedi_TimersApply`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3183) | [`jkxJedi::TimersApply`](../../src/game/jkx/ai/Jedi.cpp#L5584), [`jkxJedi::TryFootwork`](../../src/game/jkx/ai/Jedi.cpp#L1639), [`jkxJedi::ApplyStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1590) |
+| <a id="m098"></a>M098 | [`Jedi_CombatTimersUpdate`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3237) | [`jkxJedi::CombatTimersUpdate`](../../src/game/jkx/ai/Jedi.cpp#L5509), [`jkxJedi::ConsumeSaberEvents`](../../src/game/jkx/ai/Jedi.cpp#L2090), [`jkxJedi::Aggression`](../../src/game/jkx/ai/Jedi.cpp#L608) |
 | <a id="m099"></a>M099 | [`Jedi_DodgeEvasion`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1188) | [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3247) |
-| <a id="m100"></a>M100 | [`Jedi_CheckFlipEvasions`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1370) | [`jkxJedi::EvasionJumpClear`](../../src/game/jkx/ai/Jedi.cpp#L2569), [`jkxJedi::JumpOffRunningWall`](../../src/game/jkx/ai/Jedi.cpp#L2654), [`JediWallMove`](../../src/game/jkx/ai/JediTactics.h#L744), [`JediButterfly`](../../src/game/jkx/ai/JediTactics.h#L766) |
-| <a id="m101"></a>M101 | [`Jedi_ReCalcParryTime`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1611) | [`jkxJedi::SetDefenseTimers`](../../src/game/jkx/ai/Jedi.cpp#L2518), [`JediReCalcParryTime`](../../src/game/jkx/ai/JediTactics.h#L226) |
-| <a id="m102"></a>M102 | [`Jedi_QuickReactions`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1749) | [`jkxJedi::QuickReactions`](../../src/game/jkx/ai/Jedi.cpp#L2154) |
+| <a id="m100"></a>M100 | [`Jedi_CheckFlipEvasions`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1370) | [`jkxJedi::EvasionJumpClear`](../../src/game/jkx/ai/Jedi.cpp#L2617), [`jkxJedi::JumpOffRunningWall`](../../src/game/jkx/ai/Jedi.cpp#L2702), [`JediWallMove`](../../src/game/jkx/ai/JediTactics.h#L744), [`JediButterfly`](../../src/game/jkx/ai/JediTactics.h#L766) |
+| <a id="m101"></a>M101 | [`Jedi_ReCalcParryTime`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1611) | [`jkxJedi::SetDefenseTimers`](../../src/game/jkx/ai/Jedi.cpp#L2563), [`JediReCalcParryTime`](../../src/game/jkx/ai/JediTactics.h#L226) |
+| <a id="m102"></a>M102 | [`Jedi_QuickReactions`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1749) | [`jkxJedi::QuickReactions`](../../src/game/jkx/ai/Jedi.cpp#L2190) |
 | <a id="m103"></a>M103 | [`Jedi_SaberBusy`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1761) | [`JediSaberBusy`](../../src/game/jkx/ai/JediTactics.h#L515) |
-| <a id="m104"></a>M104 | [`Jedi_SaberBlockGo`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1791), [`Jedi_SaberBlock`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2369) | [`jkxJedi::SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp#L2256), [`jkxJedi::ReadIncomingSwing`](../../src/game/jkx/ai/Jedi.cpp#L2163) |
-| <a id="m105"></a>M105 | [`Jedi_EvasionSaber`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2593) | [`jkxJedi::EvasionSaber`](../../src/game/jkx/ai/Jedi.cpp#L3057), [`jkxJedi::SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp#L2256) |
+| <a id="m104"></a>M104 | [`Jedi_SaberBlockGo`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L1791), [`Jedi_SaberBlock`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2369) | [`jkxJedi::SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp#L2292), [`jkxJedi::ReadIncomingSwing`](../../src/game/jkx/ai/Jedi.cpp#L2199) |
+| <a id="m105"></a>M105 | [`Jedi_EvasionSaber`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2593) | [`jkxJedi::EvasionSaber`](../../src/game/jkx/ai/Jedi.cpp#L3057), [`jkxJedi::SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp#L2292) |
 | <a id="m106"></a>M106 | [`Jedi_FindEnemyInCone`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L2888) | [`FindEnemyInCone`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1416) |
-| <a id="m107"></a>M107 | [`Jedi_CombatIdle`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3437) | [`jkxJedi::CombatIdle`](../../src/game/jkx/ai/Jedi.cpp#L5234) |
-| <a id="m108"></a>M108 | [`Jedi_AttackDecide`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3500) | [`jkxJedi::AttackDecide`](../../src/game/jkx/ai/Jedi.cpp#L1898), [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1888) |
-| <a id="m109"></a>M109 | [`Jedi_CheckEnemyMovement`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4066) | [`jkxJedi::CheckEnemyMovement`](../../src/game/jkx/ai/Jedi.cpp#L5270) |
-| <a id="m110"></a>M110 | [`Jedi_Jump`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3634), [`Jedi_TryJump`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3880), [`Jedi_Jumping`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4017), [`Jedi_CheckJumps`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4186) | [`jkxJedi::TryJumpChase`](../../src/game/jkx/ai/Jedi.cpp#L4743), [`jkxJedi::JumpTrajectoryClear`](../../src/game/jkx/ai/Jedi.cpp#L2623), [`jkxJedi::JumpWithClearance`](../../src/game/jkx/ai/Jedi.cpp#L2812), [`jkxJedi::ApplyJumpCommand`](../../src/game/jkx/ai/Jedi.cpp#L2949) |
-| <a id="m111"></a>M111 | [`Jedi_Combat`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4299), [`Jedi_Attack`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4959), [`NPC_BSJedi_Default`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L5231) | [`jkxJedi::Combat`](../../src/game/jkx/ai/Jedi.cpp#L5501), [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5645), [`jkxJedi::ReconsiderEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1198) |
-| <a id="m112"></a>M112 | [`NPC_Jedi_Pain`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4498) | [`jkxJedi::Pain`](../../src/game/jkx/ai/Jedi.cpp#L795), [`jkxJedi::ReactToPainSource`](../../src/game/jkx/ai/Jedi.cpp#L830), [`jkxJedi::CheckPainActions`](../../src/game/jkx/ai/Jedi.cpp#L681) |
-| <a id="m113"></a>M113 | [`Jedi_CheckDanger`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4579), [`Jedi_Patrol`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4691) | [`jkxJedi::CheckForEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1019), [`jkxJedi::ReconsiderEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1198) |
-| <a id="m114"></a>M114 | [`Jedi_CheckAmbushPlayer`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4599), [`Jedi_WaitingAmbush`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4677) | [`jkxJedi::CheckAmbushPlayer`](../../src/game/jkx/ai/Jedi.cpp#L291) |
-| <a id="m115"></a>M115 | [`Jedi_Ambush`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4666) | [`jkxJedi::ReleaseCeilingHold`](../../src/game/jkx/ai/Jedi.cpp#L331) |
-| <a id="m116"></a>M116 | [`Jedi_CanPullBackSaber`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4845) | [`jkxJedi::RequestsHiltPickup`](../../src/game/jkx/ai/Jedi.cpp#L4244), [`jkxJedi::UpdateDroppedHilt`](../../src/game/jkx/ai/Jedi.cpp#L4254), [`jkxWeaponSaber::UpdateDroppedHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L876) |
-| <a id="m117"></a>M117 | [`NPC_BSJedi_FollowLeader`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4872) | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1147), [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4570) |
+| <a id="m107"></a>M107 | [`Jedi_CombatIdle`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3437) | [`jkxJedi::CombatIdle`](../../src/game/jkx/ai/Jedi.cpp#L5334) |
+| <a id="m108"></a>M108 | [`Jedi_AttackDecide`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3500) | [`jkxJedi::AttackDecide`](../../src/game/jkx/ai/Jedi.cpp#L1915), [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1905) |
+| <a id="m109"></a>M109 | [`Jedi_CheckEnemyMovement`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4066) | [`jkxJedi::CheckEnemyMovement`](../../src/game/jkx/ai/Jedi.cpp#L5370) |
+| <a id="m110"></a>M110 | [`Jedi_Jump`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3634), [`Jedi_TryJump`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L3880), [`Jedi_Jumping`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4017), [`Jedi_CheckJumps`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4186) | [`jkxJedi::TryJumpChase`](../../src/game/jkx/ai/Jedi.cpp#L4875), [`jkxJedi::JumpTrajectoryClear`](../../src/game/jkx/ai/Jedi.cpp#L2671), [`jkxJedi::JumpWithClearance`](../../src/game/jkx/ai/Jedi.cpp#L2860), [`jkxJedi::ApplyJumpCommand`](../../src/game/jkx/ai/Jedi.cpp#L2997), [`jkxJedi::Jumping`](../../src/game/jkx/ai/Jedi.cpp#L4695) |
+| <a id="m111"></a>M111 | [`Jedi_Combat`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4299), [`Jedi_Attack`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4959), [`NPC_BSJedi_Default`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L5231) | [`jkxJedi::Combat`](../../src/game/jkx/ai/Jedi.cpp#L5601), [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5744), [`jkxJedi::ReconsiderEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1214) |
+| <a id="m112"></a>M112 | [`NPC_Jedi_Pain`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4498) | [`jkxJedi::Pain`](../../src/game/jkx/ai/Jedi.cpp#L811), [`jkxJedi::ReactToPainSource`](../../src/game/jkx/ai/Jedi.cpp#L846), [`jkxJedi::CheckPainActions`](../../src/game/jkx/ai/Jedi.cpp#L697) |
+| <a id="m113"></a>M113 | [`Jedi_CheckDanger`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4579), [`Jedi_Patrol`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4691) | [`jkxJedi::CheckForEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1035), [`jkxJedi::ReconsiderEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1214) |
+| <a id="m114"></a>M114 | [`Jedi_CheckAmbushPlayer`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4599), [`Jedi_WaitingAmbush`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4677) | [`jkxJedi::CheckAmbushPlayer`](../../src/game/jkx/ai/Jedi.cpp#L293) |
+| <a id="m115"></a>M115 | [`Jedi_Ambush`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4666) | [`jkxJedi::ReleaseCeilingHold`](../../src/game/jkx/ai/Jedi.cpp#L333) |
+| <a id="m116"></a>M116 | [`Jedi_CanPullBackSaber`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4845) | [`jkxJedi::RequestsHiltPickup`](../../src/game/jkx/ai/Jedi.cpp#L4368), [`jkxJedi::UpdateDroppedHilt`](../../src/game/jkx/ai/Jedi.cpp#L4378), [`jkxWeaponSaber::UpdateDroppedHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L876) |
+| <a id="m117"></a>M117 | [`NPC_BSJedi_FollowLeader`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4872) | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1163), [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4703) |
 
 ### Force interactions during duels
 
 | ID | Outcast definition(s) | JKX implementation(s) |
 |---|---|---|
-| <a id="m118"></a>M118 | [`WP_ResistForcePush`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5431), [`WP_ForceKnockdown`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5491) | [`jkxJedi::ResistJediThrow`](../../src/game/jkx/ai/Jedi.cpp#L3641), [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3705), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3769) |
-| <a id="m119"></a>M119 | [`G_Throw`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L308), [`ForceThrow`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5605) | [`UseJK2ForceThrow`](../../src/game/Player.cpp#L178), [`jkxJedi::ApplyThrowVelocity`](../../src/game/jkx/ai/Jedi.cpp#L3783), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3769) |
+| <a id="m118"></a>M118 | [`WP_ResistForcePush`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5431), [`WP_ForceKnockdown`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5491) | [`jkxJedi::ResistJediThrow`](../../src/game/jkx/ai/Jedi.cpp#L3749), [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3813), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3877) |
+| <a id="m119"></a>M119 | [`G_Throw`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L308), [`ForceThrow`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5605) | [`UseJK2ForceThrow`](../../src/game/Player.cpp#L178), [`jkxJedi::ApplyThrowVelocity`](../../src/game/jkx/ai/Jedi.cpp#L3891), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3877) |
 | <a id="m120"></a>M120 | [`ForceSpeed`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6557) | [`ForceSpeedScale`](../../src/game/jkx/weapon/ForceSpeed.h#L6), [`PlayerForceTimeScale`](../../src/game/jkx/weapon/ForceSpeed.h#L10) |
 | <a id="m121"></a>M121 | [`ForceHeal`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6583) | [`idPlayer::UpdateJK2ForceHeal`](../../src/game/Player.cpp#L16309), [`idPlayer::UseJK2ForceSelf`](../../src/game/Player.cpp#L16285) |
-| <a id="m122"></a>M122 | [`ForceTelepathy`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6710), [`WP_CheckBreakControl`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6669) | [`idPlayer::UseJK2MindTrick`](../../src/game/Player.cpp#L16462), [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5140) |
-| <a id="m123"></a>M123 | [`ForceGrip`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6894) | [`idPlayer::UpdateJK2ForceGrip`](../../src/game/Player.cpp#L16357), [`UpdateGripHold`](../../src/game/jkx/weapon/ForceGrip.h#L49), [`jkxJedi::BreakGrip`](../../src/game/jkx/ai/Jedi.cpp#L3545) |
+| <a id="m122"></a>M122 | [`ForceTelepathy`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6710), [`WP_CheckBreakControl`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6669) | [`idPlayer::UseJK2MindTrick`](../../src/game/Player.cpp#L16462), [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5240) |
+| <a id="m123"></a>M123 | [`ForceGrip`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6894) | [`idPlayer::UpdateJK2ForceGrip`](../../src/game/Player.cpp#L16357), [`UpdateGripHold`](../../src/game/jkx/weapon/ForceGrip.h#L49), [`jkxJedi::BreakGrip`](../../src/game/jkx/ai/Jedi.cpp#L3653) |
 | <a id="m124"></a>M124 | [`ForceLightning`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7112), [`ForceLightningDamage`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7166), [`ForceShootLightning`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7264) | [`idPlayer::UpdateJK2ForceLightning`](../../src/game/Player.cpp#L16503), [`ApplyLightningDamage`](../../src/game/jkx/weapon/ForceLightning.h#L21), [`ShootNarrowLightning`](../../src/game/jkx/weapon/ForceLightning.h#L56), [`ShootWideLightning`](../../src/game/jkx/weapon/ForceLightning.h#L87) |
-| <a id="m125"></a>M125 | [`ForceJumpCharge`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7405), [`WP_GetVelocityForForceJump`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7440), [`ForceJump`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7510) | [`ExtendForceJump`](../../src/game/jkx/gamesys/ForceJump.inl#L79), [`jkxJedi::JumpWithClearance`](../../src/game/jkx/ai/Jedi.cpp#L2812) |
-| <a id="m126"></a>M126 | [`WP_ForcePowerStart`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7662), [`WP_ForcePowerStop`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7790), [`WP_ForcePowerRun`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7968), [`WP_ForcePowersUpdate`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L8324) | [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3837), [`jkxJedi::EndForceChannel`](../../src/game/jkx/ai/Jedi.cpp#L3972), [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4003), [`idPlayer::UpdateJK2ForceBinding`](../../src/game/Player.cpp#L16252) |
+| <a id="m125"></a>M125 | [`ForceJumpCharge`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7405), [`WP_GetVelocityForForceJump`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7440), [`ForceJump`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7510) | [`ExtendForceJump`](../../src/game/jkx/gamesys/ForceJump.inl#L79), [`jkxJedi::JumpWithClearance`](../../src/game/jkx/ai/Jedi.cpp#L2860) |
+| <a id="m126"></a>M126 | [`WP_ForcePowerStart`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7662), [`WP_ForcePowerStop`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7790), [`WP_ForcePowerRun`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7968), [`WP_ForcePowersUpdate`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L8324) | [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3946), [`jkxJedi::EndForceChannel`](../../src/game/jkx/ai/Jedi.cpp#L4094), [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4130), [`idPlayer::UpdateJK2ForceBinding`](../../src/game/Player.cpp#L16252) |
 | <a id="m127"></a>M127 | [`PM_ForceJumpingUp`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L489), [`PM_CrashLand`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L2514) | [`ExtendForceJump`](../../src/game/jkx/gamesys/ForceJump.inl#L79), [`LandFromJump`](../../src/game/jkx/gamesys/ForceJump.inl#L34) |
 | <a id="m128"></a>M128 | [`PM_InKnockDown`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L3699), [`PM_InKnockDownOnGround`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L3716), [`PM_CrouchGetup`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L3754), [`PM_GettingUpFromKnockDown`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L3785) | [`KnockdownRecovery`](../../src/game/jkx/weapon/SaberMoveData.h#L330), [`UpdateParryFall`](../../src/game/jkx/weapon/WeaponSaber.cpp#L215) |
 | <a id="m129"></a>M129 | [`PM_CheckForceUseButton`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L8393) | [`idPlayer::UseJK2ForceBinding`](../../src/game/Player.cpp#L16227), [`idPlayer::ReleaseJK2ForceBinding`](../../src/game/Player.cpp#L16246) |
 | <a id="m130"></a>M130 | [`PM_AdjustAttackStates`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L8543) | [`jkxWeaponSaber::AdjustSaberAttackStates`](../../src/game/jkx/weapon/WeaponSaber.cpp#L354) |
-| <a id="m131"></a>M131 | [`WP_ForcePowerRegenerate`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7615) | [`idPlayer::Move`](../../src/game/Player.cpp#L11955), [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4003) |
-| <a id="m132"></a>M132 | [`WP_ForcePowerDrain`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7639) | [`SpendSaberThrowForce`](../../src/game/jkx/weapon/WeaponSaber.cpp#L692), [`ExtendForceJump`](../../src/game/jkx/gamesys/ForceJump.inl#L79), [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4003) |
+| <a id="m131"></a>M131 | [`WP_ForcePowerRegenerate`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7615) | [`idPlayer::Move`](../../src/game/Player.cpp#L11955), [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4130) |
+| <a id="m132"></a>M132 | [`WP_ForcePowerDrain`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7639) | [`SpendSaberThrowForce`](../../src/game/jkx/weapon/WeaponSaber.cpp#L692), [`ExtendForceJump`](../../src/game/jkx/gamesys/ForceJump.inl#L79), [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4130) |
 
 ### Other NPCs, missiles, level entities and HUD
 
@@ -216,7 +216,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m135"></a>M135 | [`NPC_Surrender`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L1333), [`NPC_CheckSurrender`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L1357) | [`SurrenderToOpponent`](../../src/game/jkx/ai/SquadTactics.h#L21), [`jkxStormtrooper::CheckSurrender`](../../src/game/jkx/ai/Stormtrooper.cpp#L425), [`CanYieldWeapon`](../../src/game/jkx/ai/SquadTactics.h#L8) |
 | <a id="m136"></a>M136 | [`AI_ValidateGroupMember`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L324), [`AI_RefreshGroup`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L709) | [`AllowsSquadWeapon`](../../src/game/jkx/ai/SquadTactics.h#L79), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L110) |
 | <a id="m137"></a>M137 | [`ST_Commander`](../../references/OpenJK/codeJK2/game/AI_Stormtrooper.cpp#L1715) | [`jkxNPC::AssignManeuver`](../../src/game/jkx/ai/Squad.cpp#L560), [`UnderFirePointFlags`](../../src/game/jkx/ai/SquadTactics.h#L83), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L110) |
-| <a id="m138"></a>M138 | [`NPC_BSFollowLeader`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L543) | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1147), [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4570) |
+| <a id="m138"></a>M138 | [`NPC_BSFollowLeader`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L543) | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1163), [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4703) |
 | <a id="m139"></a>M139 | [`CG_DrawHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L748), [`CG_DrawAmmo`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L344) | [`DrawClassicHud`](../../src/game/jkx/gamesys/ClassicHud.inl#L199) |
 | <a id="m140"></a>M140 | [`G_MissileImpact`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L550), [`G_RunMissile`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L1166) | [`idProjectile::Collide`](../../src/game/Projectile.cpp#L819), [`idProjectile::RedirectSaberBolt`](../../src/game/Projectile.cpp#L1701) |
 | <a id="m141"></a>M141 | [`G_Damage`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794) | [`idPlayer::DamageAtContact`](../../src/game/Player.cpp#L13628), [`ApplySaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1230), [`SaberDamage`](../../src/game/jkx/ai/GalakShield.h#L13) |
@@ -1053,6 +1053,8 @@ Declaration, data table or other file-level reference.
 
 Reviewed all 253 paired JKX definitions against their Outcast functions on December 7, 2026. The JKX index records **38 renamed**, **12 already aligned**, and **203 retained with a reason**. Overloads count separately. Entries marked “Calls” are callers outside that count. Each M-number still identifies the original behavioral comparison.
 
+The December 8 [Jedi audit](jkx-jedi-source-inventory.md) subsequently renamed three decision owners and extracted shared chase-jump facing. The December 7 totals above describe that earlier revision.
+
 | Why a name was retained | How to read the pairing |
 |---|---|
 | SDK dispatch or integration | The name identifies a callback, state, or operation on an SDK object. For example, player movement provides a hook for Force regeneration. |
@@ -1114,7 +1116,7 @@ Declaration, data table or other file-level reference.
 | 128 | [`JK2ForceEnergy`](../../src/game/Player.cpp#L128) | — |
 | 133 | [`JK2ForceRegenTime`](../../src/game/Player.cpp#L133) | — |
 | 140 | [`IsJK2ForceThrowTarget`](../../src/game/Player.cpp#L140) | — |
-| 145 | [`ApplyJK2ForceThrow`](../../src/game/Player.cpp#L145) | Calls [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3769) |
+| 145 | [`ApplyJK2ForceThrow`](../../src/game/Player.cpp#L145) | Calls [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3877) |
 | 166 | [`CanUseJK2Force`](../../src/game/Player.cpp#L166) | — |
 | 172 | [`StartJK2ForceGesture`](../../src/game/Player.cpp#L172) | — |
 | 178 | [`UseJK2ForceThrow`](../../src/game/Player.cpp#L178) | [M119](#m119) · Retained · SDK integration |
@@ -1216,7 +1218,7 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 25 | [`ApplyDuelistMovement`](../../src/game/ai/AI_Move.cpp#L25) | Calls [`jkxJedi::ApplySpecialMoveDelta`](../../src/game/jkx/ai/Jedi.cpp#L1337) |
+| 25 | [`ApplyDuelistMovement`](../../src/game/ai/AI_Move.cpp#L25) | Calls [`jkxJedi::ApplySpecialMoveDelta`](../../src/game/jkx/ai/Jedi.cpp#L1354) |
 | 1411 | [`AvoidsEnemySaber`](../../src/game/ai/AI_Move.cpp#L1411) | — |
 | 1419 | [`idAI::EvaluateCombatPoint`](../../src/game/ai/AI_Move.cpp#L1419) | — |
 | 1457 | [`idAI::FindCombatPoint`](../../src/game/ai/AI_Move.cpp#L1457) | — |
@@ -1259,179 +1261,179 @@ Declaration, data table or other file-level reference.
 | Line | Definition | Crosswalk |
 |---:|---|---|
 | 39 | [`JediRandomInt`](../../src/game/jkx/ai/Jedi.cpp#L39) | — |
-| 46 | [`jkxJedi::CombatPhase`](../../src/game/jkx/ai/Jedi.cpp#L46) | — |
-| 70 | [`jkxJedi::State_Legs_SaberDuck`](../../src/game/jkx/ai/Jedi.cpp#L70) | — |
-| 90 | [`jkxJedi::LateralEvasionActive`](../../src/game/jkx/ai/Jedi.cpp#L90) | — |
+| 47 | [`jkxJedi::CombatPhase`](../../src/game/jkx/ai/Jedi.cpp#L47) | — |
+| 71 | [`jkxJedi::State_Legs_SaberDuck`](../../src/game/jkx/ai/Jedi.cpp#L71) | — |
+| 91 | [`jkxJedi::LateralEvasionActive`](../../src/game/jkx/ai/Jedi.cpp#L91) | — |
 | 97 | [`WallRunSide`](../../src/game/jkx/ai/Jedi.cpp#L97) | — |
-| 104 | [`jkxJedi::State_Legs_SaberEvasion`](../../src/game/jkx/ai/Jedi.cpp#L104) | — |
-| 113 | [`jkxJedi::State_Legs_JediJump`](../../src/game/jkx/ai/Jedi.cpp#L113) | — |
-| 161 | [`jkxJedi::State_Legs_SaberSpin`](../../src/game/jkx/ai/Jedi.cpp#L161) | — |
-| 166 | [`jkxJedi::State_Legs_SaberPain`](../../src/game/jkx/ai/Jedi.cpp#L166) | — |
-| 172 | [`jkxJedi::State_Legs_ForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L172) | — |
-| 181 | [`jkxJedi::State_Torso_SaberMove`](../../src/game/jkx/ai/Jedi.cpp#L181) | — |
-| 200 | [`jkxJedi::Spawn`](../../src/game/jkx/ai/Jedi.cpp#L200) | [M075](#m075), [M077](#m077) · Retained · SDK dispatch |
-| 256 | [`jkxJedi::~jkxJedi`](../../src/game/jkx/ai/Jedi.cpp#L256) | Calls [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4134) |
-| 262 | [`jkxJedi::Event_PostSpawn`](../../src/game/jkx/ai/Jedi.cpp#L262) | [M077](#m077) · Retained · SDK dispatch |
-| 291 | [`jkxJedi::CheckAmbushPlayer`](../../src/game/jkx/ai/Jedi.cpp#L291) | [M114](#m114) · Already aligned |
-| 331 | [`jkxJedi::ReleaseCeilingHold`](../../src/game/jkx/ai/Jedi.cpp#L331) | [M115](#m115) · Retained · component of paired rule |
-| 339 | [`jkxJedi::Save`](../../src/game/jkx/ai/Jedi.cpp#L339) | — |
-| 355 | [`jkxJedi::Restore`](../../src/game/jkx/ai/Jedi.cpp#L355) | — |
-| 378 | [`jkxJedi::IsShadowtrooper`](../../src/game/jkx/ai/Jedi.cpp#L378) | — |
-| 382 | [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L382) | [M078](#m078), [M082](#m082) · Retained · combined rules |
-| 398 | [`jkxJedi::CheckCloak`](../../src/game/jkx/ai/Jedi.cpp#L398) | [M083](#m083) · Already aligned |
-| 411 | [`jkxJedi::OnDeath`](../../src/game/jkx/ai/Jedi.cpp#L411) | Calls [`jkxSaberMoveController::ClearBladeHistory`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1357), [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4134), [`jkxJedi::DropThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4223) |
-| 441 | [`jkxJedi::RejectPhase`](../../src/game/jkx/ai/Jedi.cpp#L441) | — |
-| 448 | [`jkxJedi::StartPhase`](../../src/game/jkx/ai/Jedi.cpp#L448) | Calls [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L577), [`jkxJedi::FaceDuelOpponent`](../../src/game/jkx/ai/Jedi.cpp#L1416), [`jkxJedi::MoveToEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1471) |
-| 541 | [`jkxJedi::StartMove`](../../src/game/jkx/ai/Jedi.cpp#L541) | [M001](#m001), [M002](#m002) · Retained · combined rules |
+| 105 | [`jkxJedi::State_Legs_SaberEvasion`](../../src/game/jkx/ai/Jedi.cpp#L105) | — |
+| 114 | [`jkxJedi::State_Legs_JediJump`](../../src/game/jkx/ai/Jedi.cpp#L114) | — |
+| 162 | [`jkxJedi::State_Legs_SaberSpin`](../../src/game/jkx/ai/Jedi.cpp#L162) | — |
+| 167 | [`jkxJedi::State_Legs_SaberPain`](../../src/game/jkx/ai/Jedi.cpp#L167) | — |
+| 173 | [`jkxJedi::State_Legs_ForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L173) | — |
+| 182 | [`jkxJedi::State_Torso_SaberMove`](../../src/game/jkx/ai/Jedi.cpp#L182) | — |
+| 201 | [`jkxJedi::Spawn`](../../src/game/jkx/ai/Jedi.cpp#L201) | [M075](#m075), [M077](#m077) · Retained · SDK dispatch |
+| 256 | [`jkxJedi::~jkxJedi`](../../src/game/jkx/ai/Jedi.cpp#L256) | Calls [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4258) |
+| 263 | [`jkxJedi::Event_PostSpawn`](../../src/game/jkx/ai/Jedi.cpp#L263) | [M077](#m077) · Retained · SDK dispatch |
+| 293 | [`jkxJedi::CheckAmbushPlayer`](../../src/game/jkx/ai/Jedi.cpp#L293) | [M114](#m114) · Already aligned |
+| 333 | [`jkxJedi::ReleaseCeilingHold`](../../src/game/jkx/ai/Jedi.cpp#L333) | [M115](#m115) · Retained · component of paired rule |
+| 341 | [`jkxJedi::Save`](../../src/game/jkx/ai/Jedi.cpp#L341) | — |
+| 357 | [`jkxJedi::Restore`](../../src/game/jkx/ai/Jedi.cpp#L357) | — |
+| 380 | [`jkxJedi::IsShadowtrooper`](../../src/game/jkx/ai/Jedi.cpp#L380) | — |
+| 384 | [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L384) | [M078](#m078), [M082](#m082) · Retained · combined rules |
+| 400 | [`jkxJedi::CheckCloak`](../../src/game/jkx/ai/Jedi.cpp#L400) | [M083](#m083) · Already aligned |
+| 413 | [`jkxJedi::OnDeath`](../../src/game/jkx/ai/Jedi.cpp#L413) | Calls [`jkxSaberMoveController::ClearBladeHistory`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1357), [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4258), [`jkxJedi::DropThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4347) |
+| 454 | [`jkxJedi::RejectPhase`](../../src/game/jkx/ai/Jedi.cpp#L454) | — |
+| 461 | [`jkxJedi::StartPhase`](../../src/game/jkx/ai/Jedi.cpp#L461) | Calls [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L593), [`jkxJedi::FaceDuelOpponent`](../../src/game/jkx/ai/Jedi.cpp#L1433), [`jkxJedi::MoveToEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1488) |
+| 557 | [`jkxJedi::StartMove`](../../src/game/jkx/ai/Jedi.cpp#L557) | [M001](#m001), [M002](#m002) · Retained · combined rules |
 | 567 | [`PredictedEnemyPosition`](../../src/game/jkx/ai/Jedi.cpp#L567) | [M095](#m095) · Retained · geometry or physics |
-| 577 | [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L577) | [M094](#m094), [M095](#m095) · Retained · component of paired rule |
-| 608 | [`jkxJedi::Aggression`](../../src/game/jkx/ai/Jedi.cpp#L608) | [M084](#m084), [M098](#m098) · Retained · component of paired rule |
+| 593 | [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L593) | [M094](#m094), [M095](#m095) · Retained · component of paired rule |
+| 608 | [`jkxJedi::Aggression`](../../src/game/jkx/ai/Jedi.cpp#L608) | [M084](#m084), [M098](#m098) · Renamed in the December 8 Jedi audit |
 | 602 | [`InChaseRoll`](../../src/game/jkx/ai/Jedi.cpp#L602) | — |
 | 610 | [`ProtectedPainLegs`](../../src/game/jkx/ai/Jedi.cpp#L610) | — |
-| 664 | [`jkxJedi::HasProtectedPainPose`](../../src/game/jkx/ai/Jedi.cpp#L664) | Calls [`SaberInSpecialAttack`](../../src/game/jkx/weapon/SaberOffense.h#L44), [`CheckForStrongAttackMomentum`](../../src/game/jkx/ai/JediTactics.h#L639) |
-| 681 | [`jkxJedi::CheckPainActions`](../../src/game/jkx/ai/Jedi.cpp#L681) | [M112](#m112) · Retained · component of paired rule |
+| 680 | [`jkxJedi::HasProtectedPainPose`](../../src/game/jkx/ai/Jedi.cpp#L680) | Calls [`SaberInSpecialAttack`](../../src/game/jkx/weapon/SaberOffense.h#L44), [`CheckForStrongAttackMomentum`](../../src/game/jkx/ai/JediTactics.h#L639) |
+| 697 | [`jkxJedi::CheckPainActions`](../../src/game/jkx/ai/Jedi.cpp#L697) | [M112](#m112) · Retained · component of paired rule |
 | 686 | [`PainOnLegsOnly`](../../src/game/jkx/ai/Jedi.cpp#L686) | — |
-| 692 | [`jkxJedi::PlayParryKnockdown`](../../src/game/jkx/ai/Jedi.cpp#L692) | [M032](#m032) · Retained · presentation |
-| 712 | [`jkxJedi::PlaySaberPain`](../../src/game/jkx/ai/Jedi.cpp#L712) | — |
-| 750 | [`jkxJedi::Damage`](../../src/game/jkx/ai/Jedi.cpp#L750) | — |
-| 756 | [`jkxJedi::AreAllies`](../../src/game/jkx/ai/Jedi.cpp#L756) | — |
-| 766 | [`jkxJedi::ReceivesAlliedHit`](../../src/game/jkx/ai/Jedi.cpp#L766) | — |
-| 771 | [`jkxJedi::AlliedSplashDamage`](../../src/game/jkx/ai/Jedi.cpp#L771) | — |
-| 776 | [`jkxJedi::AdjustHealthByDamage`](../../src/game/jkx/ai/Jedi.cpp#L776) | — |
-| 783 | [`jkxJedi::DamageFrom`](../../src/game/jkx/ai/Jedi.cpp#L783) | — |
-| 795 | [`jkxJedi::Pain`](../../src/game/jkx/ai/Jedi.cpp#L795) | [M112](#m112) · Retained · SDK dispatch |
-| 810 | [`jkxJedi::PlayPainSound`](../../src/game/jkx/ai/Jedi.cpp#L810) | — |
-| 830 | [`jkxJedi::ReactToPainSource`](../../src/game/jkx/ai/Jedi.cpp#L830) | [M112](#m112) · Retained · component of paired rule |
-| 1001 | [`jkxJedi::ReadLitThrow`](../../src/game/jkx/ai/Jedi.cpp#L1001) | — |
-| 1019 | [`jkxJedi::CheckForEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1019) | [M113](#m113) · Retained · component of paired rule |
-| 1147 | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1147) | [M117](#m117), [M138](#m138) · Retained · combined rules |
-| 1190 | [`jkxJedi::SaberThrowButton`](../../src/game/jkx/ai/Jedi.cpp#L1190) | [M047](#m047) · Retained · component of paired rule |
-| 1198 | [`jkxJedi::ReconsiderEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1198) | [M111](#m111), [M113](#m113) · Retained · combined rules |
-| 1222 | [`jkxJedi::RecordOpponentDeath`](../../src/game/jkx/ai/Jedi.cpp#L1222) | — |
-| 1234 | [`jkxJedi::BehaviorInterval`](../../src/game/jkx/ai/Jedi.cpp#L1234) | — |
-| 1238 | [`jkxJedi::VictorySpeech`](../../src/game/jkx/ai/Jedi.cpp#L1238) | — |
-| 1259 | [`jkxJedi::UpdateGloat`](../../src/game/jkx/ai/Jedi.cpp#L1259) | [M085](#m085) · Retained · component of paired rule |
-| 1308 | [`jkxJedi::RateNewEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1308) | [M086](#m086) · Renamed from `RateEnemy` |
-| 1337 | [`jkxJedi::ApplySpecialMoveDelta`](../../src/game/jkx/ai/Jedi.cpp#L1337) | [M067](#m067) · Retained · component of paired rule |
-| 1397 | [`jkxJedi::RearAttackWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L1397) | [M068](#m068) · Retained · component of paired rule |
-| 1416 | [`jkxJedi::FaceDuelOpponent`](../../src/game/jkx/ai/Jedi.cpp#L1416) | [M096](#m096) · Retained · explicit target |
-| 1425 | [`jkxJedi::CanMove`](../../src/game/jkx/ai/Jedi.cpp#L1425) | — |
-| 1432 | [`jkxJedi::UpdateSpinFlip`](../../src/game/jkx/ai/Jedi.cpp#L1432) | [M067](#m067) · Retained · component of paired rule |
-| 1462 | [`jkxJedi::HoldingStrongGrip`](../../src/game/jkx/ai/Jedi.cpp#L1462) | — |
-| 1467 | [`jkxJedi::CanTurn`](../../src/game/jkx/ai/Jedi.cpp#L1467) | — |
-| 1471 | [`jkxJedi::MoveToEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1471) | [M090](#m090) · Retained · SDK dispatch |
-| 1486 | [`jkxJedi::UpdateRunStatus`](../../src/game/jkx/ai/Jedi.cpp#L1486) | — |
-| 1512 | [`jkxJedi::Rank`](../../src/game/jkx/ai/Jedi.cpp#L1512) | — |
-| 1526 | [`jkxJedi::StrafeDestination`](../../src/game/jkx/ai/Jedi.cpp#L1526) | [M089](#m089) · Retained · geometry or physics |
-| 1543 | [`jkxJedi::RequestStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1543) | [M092](#m092) · Retained · component of paired rule |
-| 1573 | [`jkxJedi::ApplyStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1573) | [M092](#m092), [M097](#m097) · Retained · component of paired rule |
-| 1622 | [`jkxJedi::TryFootwork`](../../src/game/jkx/ai/Jedi.cpp#L1622) | [M091](#m091), [M094](#m094), [M097](#m097) · Retained · combined rules |
-| 1766 | [`jkxJedi::AttackForEnemyPos`](../../src/game/jkx/ai/Jedi.cpp#L1766) | [M005](#m005) · Renamed from `AttackForEnemyPosition` |
-| 1838 | [`jkxJedi::SaberAttackFromQuad`](../../src/game/jkx/ai/Jedi.cpp#L1838) | [M003](#m003) · Renamed from `AttackFromQuad` |
-| 1849 | [`jkxJedi::SaberAttackForMovement`](../../src/game/jkx/ai/Jedi.cpp#L1849) | [M004](#m004) · Renamed from `MovingAttack` |
-| 1888 | [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1888) | [M108](#m108) · Retained · component of paired rule |
-| 1898 | [`jkxJedi::AttackDecide`](../../src/game/jkx/ai/Jedi.cpp#L1898) | [M108](#m108) · Renamed from `AttackRequest` |
-| 1924 | [`jkxJedi::ChooseFlipAttack`](../../src/game/jkx/ai/Jedi.cpp#L1924) | [M009](#m009) · Retained · component of paired rule |
-| 1945 | [`jkxJedi::CanFlipOver`](../../src/game/jkx/ai/Jedi.cpp#L1945) | — |
-| 1969 | [`jkxJedi::CanStrongJump`](../../src/game/jkx/ai/Jedi.cpp#L1969) | [M008](#m008) · Retained · component of paired rule |
-| 1981 | [`jkxJedi::TryAttack`](../../src/game/jkx/ai/Jedi.cpp#L1981) | Calls [`jkxJedi::AdjustSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2040), [`jkxJedi::SaberAttackFromQuad`](../../src/game/jkx/ai/Jedi.cpp#L1838), [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1888) |
-| 2029 | [`jkxJedi::FixedSaberStyle`](../../src/game/jkx/ai/Jedi.cpp#L2029) | — |
-| 2040 | [`jkxJedi::AdjustSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2040) | [M093](#m093) · Renamed from `AdjustSaberStyle` |
-| 2050 | [`jkxJedi::RecordSaberEvent`](../../src/game/jkx/ai/Jedi.cpp#L2050) | — |
-| 2054 | [`jkxJedi::ConsumeSaberEvents`](../../src/game/jkx/ai/Jedi.cpp#L2054) | [M098](#m098) · Retained · component of paired rule |
-| 2124 | [`jkxJedi::WeaponBusy`](../../src/game/jkx/ai/Jedi.cpp#L2124) | — |
-| 2132 | [`jkxJedi::CheckDecreaseSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2132) | [M093](#m093) · Renamed from `UpdateSaberStyle` |
-| 2154 | [`jkxJedi::QuickReactions`](../../src/game/jkx/ai/Jedi.cpp#L2154) | [M102](#m102) · Renamed from `HasQuickReactions` |
-| 2163 | [`jkxJedi::ReadIncomingSwing`](../../src/game/jkx/ai/Jedi.cpp#L2163) | [M104](#m104) · Retained · component of paired rule |
+| 708 | [`jkxJedi::PlayParryKnockdown`](../../src/game/jkx/ai/Jedi.cpp#L708) | [M032](#m032) · Retained · presentation |
+| 728 | [`jkxJedi::PlaySaberPain`](../../src/game/jkx/ai/Jedi.cpp#L728) | — |
+| 766 | [`jkxJedi::Damage`](../../src/game/jkx/ai/Jedi.cpp#L766) | — |
+| 772 | [`jkxJedi::AreAllies`](../../src/game/jkx/ai/Jedi.cpp#L772) | — |
+| 782 | [`jkxJedi::ReceivesAlliedHit`](../../src/game/jkx/ai/Jedi.cpp#L782) | — |
+| 787 | [`jkxJedi::AlliedSplashDamage`](../../src/game/jkx/ai/Jedi.cpp#L787) | — |
+| 792 | [`jkxJedi::AdjustHealthByDamage`](../../src/game/jkx/ai/Jedi.cpp#L792) | — |
+| 799 | [`jkxJedi::DamageFrom`](../../src/game/jkx/ai/Jedi.cpp#L799) | — |
+| 811 | [`jkxJedi::Pain`](../../src/game/jkx/ai/Jedi.cpp#L811) | [M112](#m112) · Retained · SDK dispatch |
+| 826 | [`jkxJedi::PlayPainSound`](../../src/game/jkx/ai/Jedi.cpp#L826) | — |
+| 846 | [`jkxJedi::ReactToPainSource`](../../src/game/jkx/ai/Jedi.cpp#L846) | [M112](#m112) · Retained · component of paired rule |
+| 1017 | [`jkxJedi::ReadLitThrow`](../../src/game/jkx/ai/Jedi.cpp#L1017) | — |
+| 1035 | [`jkxJedi::CheckForEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1035) | [M113](#m113) · Retained · component of paired rule |
+| 1163 | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1163) | [M117](#m117), [M138](#m138) · Retained · combined rules |
+| 1206 | [`jkxJedi::SaberThrowButton`](../../src/game/jkx/ai/Jedi.cpp#L1206) | [M047](#m047) · Retained · component of paired rule |
+| 1214 | [`jkxJedi::ReconsiderEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1214) | [M111](#m111), [M113](#m113) · Retained · combined rules |
+| 1238 | [`jkxJedi::RecordOpponentDeath`](../../src/game/jkx/ai/Jedi.cpp#L1238) | — |
+| 1250 | [`jkxJedi::BehaviorInterval`](../../src/game/jkx/ai/Jedi.cpp#L1250) | — |
+| 1254 | [`jkxJedi::VictorySpeech`](../../src/game/jkx/ai/Jedi.cpp#L1254) | — |
+| 1275 | [`jkxJedi::UpdateGloat`](../../src/game/jkx/ai/Jedi.cpp#L1275) | [M085](#m085) · Retained · component of paired rule |
+| 1324 | [`jkxJedi::RateNewEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1324) | [M086](#m086) · Renamed from `RateEnemy` |
+| 1354 | [`jkxJedi::ApplySpecialMoveDelta`](../../src/game/jkx/ai/Jedi.cpp#L1354) | [M067](#m067) · Retained · component of paired rule |
+| 1414 | [`jkxJedi::RearAttackWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L1414) | [M068](#m068) · Retained · component of paired rule |
+| 1433 | [`jkxJedi::FaceDuelOpponent`](../../src/game/jkx/ai/Jedi.cpp#L1433) | [M096](#m096) · Retained · explicit target |
+| 1442 | [`jkxJedi::CanMove`](../../src/game/jkx/ai/Jedi.cpp#L1442) | — |
+| 1449 | [`jkxJedi::UpdateSpinFlip`](../../src/game/jkx/ai/Jedi.cpp#L1449) | [M067](#m067) · Retained · component of paired rule |
+| 1479 | [`jkxJedi::HoldingStrongGrip`](../../src/game/jkx/ai/Jedi.cpp#L1479) | — |
+| 1484 | [`jkxJedi::CanTurn`](../../src/game/jkx/ai/Jedi.cpp#L1484) | — |
+| 1488 | [`jkxJedi::MoveToEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1488) | [M090](#m090) · Retained · SDK dispatch |
+| 1503 | [`jkxJedi::UpdateRunStatus`](../../src/game/jkx/ai/Jedi.cpp#L1503) | — |
+| 1529 | [`jkxJedi::Rank`](../../src/game/jkx/ai/Jedi.cpp#L1529) | — |
+| 1543 | [`jkxJedi::StrafeDestination`](../../src/game/jkx/ai/Jedi.cpp#L1543) | [M089](#m089) · Retained · geometry or physics |
+| 1560 | [`jkxJedi::RequestStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1560) | [M092](#m092) · Retained · component of paired rule |
+| 1590 | [`jkxJedi::ApplyStrafe`](../../src/game/jkx/ai/Jedi.cpp#L1590) | [M092](#m092), [M097](#m097) · Retained · component of paired rule |
+| 1639 | [`jkxJedi::TryFootwork`](../../src/game/jkx/ai/Jedi.cpp#L1639) | [M091](#m091), [M094](#m094), [M097](#m097) · Retained · combined rules |
+| 1783 | [`jkxJedi::AttackForEnemyPos`](../../src/game/jkx/ai/Jedi.cpp#L1783) | [M005](#m005) · Renamed from `AttackForEnemyPosition` |
+| 1855 | [`jkxJedi::SaberAttackFromQuad`](../../src/game/jkx/ai/Jedi.cpp#L1855) | [M003](#m003) · Renamed from `AttackFromQuad` |
+| 1866 | [`jkxJedi::SaberAttackForMovement`](../../src/game/jkx/ai/Jedi.cpp#L1866) | [M004](#m004) · Renamed from `MovingAttack` |
+| 1905 | [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1905) | [M108](#m108) · Retained · component of paired rule |
+| 1915 | [`jkxJedi::AttackDecide`](../../src/game/jkx/ai/Jedi.cpp#L1915) | [M108](#m108) · Renamed from `AttackRequest` |
+| 1941 | [`jkxJedi::ChooseFlipAttack`](../../src/game/jkx/ai/Jedi.cpp#L1941) | [M009](#m009) · Retained · component of paired rule |
+| 1962 | [`jkxJedi::CanFlipOver`](../../src/game/jkx/ai/Jedi.cpp#L1962) | — |
+| 1986 | [`jkxJedi::CanStrongJump`](../../src/game/jkx/ai/Jedi.cpp#L1986) | [M008](#m008) · Retained · component of paired rule |
+| 2017 | [`jkxJedi::TryAttack`](../../src/game/jkx/ai/Jedi.cpp#L2017) | Calls [`jkxJedi::AdjustSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2076), [`jkxJedi::SaberAttackFromQuad`](../../src/game/jkx/ai/Jedi.cpp#L1855), [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1905) |
+| 2065 | [`jkxJedi::FixedSaberStyle`](../../src/game/jkx/ai/Jedi.cpp#L2065) | — |
+| 2076 | [`jkxJedi::AdjustSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2076) | [M093](#m093) · Renamed from `AdjustSaberStyle` |
+| 2086 | [`jkxJedi::RecordSaberEvent`](../../src/game/jkx/ai/Jedi.cpp#L2086) | — |
+| 2090 | [`jkxJedi::ConsumeSaberEvents`](../../src/game/jkx/ai/Jedi.cpp#L2090) | [M098](#m098) · Retained · component of paired rule |
+| 2160 | [`jkxJedi::WeaponBusy`](../../src/game/jkx/ai/Jedi.cpp#L2160) | — |
+| 2168 | [`jkxJedi::CheckDecreaseSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp#L2168) | [M093](#m093) · Renamed from `UpdateSaberStyle` |
+| 2190 | [`jkxJedi::QuickReactions`](../../src/game/jkx/ai/Jedi.cpp#L2190) | [M102](#m102) · Renamed from `HasQuickReactions` |
+| 2199 | [`jkxJedi::ReadIncomingSwing`](../../src/game/jkx/ai/Jedi.cpp#L2199) | [M104](#m104) · Retained · component of paired rule |
 | 2237 | [`SpecialOnlySaberPose`](../../src/game/jkx/ai/Jedi.cpp#L2237) | — |
 | 2244 | [`SpecialAttackPose`](../../src/game/jkx/ai/Jedi.cpp#L2244) | — |
-| 2256 | [`jkxJedi::SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp#L2256) | [M104](#m104), [M105](#m105) · Renamed from `BlockIncomingSwing` |
-| 2518 | [`jkxJedi::SetDefenseTimers`](../../src/game/jkx/ai/Jedi.cpp#L2518) | [M101](#m101) · Retained · component of paired rule |
-| 2569 | [`jkxJedi::EvasionJumpClear`](../../src/game/jkx/ai/Jedi.cpp#L2569) | [M100](#m100) · Retained · geometry or physics |
-| 2623 | [`jkxJedi::JumpTrajectoryClear`](../../src/game/jkx/ai/Jedi.cpp#L2623) | [M110](#m110) · Retained · geometry or physics |
-| 2654 | [`jkxJedi::JumpOffRunningWall`](../../src/game/jkx/ai/Jedi.cpp#L2654) | [M100](#m100) · Retained · component of paired rule |
-| 2710 | [`jkxJedi::PlayJumpTakeoff`](../../src/game/jkx/ai/Jedi.cpp#L2710) | — |
-| 2740 | [`jkxJedi::JumpOffGroundActor`](../../src/game/jkx/ai/Jedi.cpp#L2740) | Calls [`jkxJedi::ReactToPainSource`](../../src/game/jkx/ai/Jedi.cpp#L830) |
-| 2786 | [`jkxJedi::JumpFromSupport`](../../src/game/jkx/ai/Jedi.cpp#L2786) | — |
-| 2812 | [`jkxJedi::JumpWithClearance`](../../src/game/jkx/ai/Jedi.cpp#L2812) | [M110](#m110), [M125](#m125) · Retained · component of paired rule |
-| 2949 | [`jkxJedi::ApplyJumpCommand`](../../src/game/jkx/ai/Jedi.cpp#L2949) | [M110](#m110) · Retained · component of paired rule |
-| 2986 | [`jkxJedi::LockInput`](../../src/game/jkx/ai/Jedi.cpp#L2986) | — |
-| 2995 | [`jkxJedi::PushLockOpponent`](../../src/game/jkx/ai/Jedi.cpp#L2995) | Calls [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3837) |
-| 3000 | [`jkxJedi::RequestEvasionPush`](../../src/game/jkx/ai/Jedi.cpp#L3000) | Calls [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3837) |
-| 3057 | [`jkxJedi::EvasionSaber`](../../src/game/jkx/ai/Jedi.cpp#L3057) | [M105](#m105) · Retained · component of paired rule |
-| 3126 | [`jkxJedi::CanGuardHeldBlade`](../../src/game/jkx/ai/Jedi.cpp#L3126) | Calls [`jkxJedi::QuickReactions`](../../src/game/jkx/ai/Jedi.cpp#L2154) |
-| 3135 | [`jkxJedi::PlayBladeReaction`](../../src/game/jkx/ai/Jedi.cpp#L3135) | [M031](#m031) · Retained · presentation |
-| 3149 | [`jkxJedi::TrySaberMeleeParry`](../../src/game/jkx/ai/Jedi.cpp#L3149) | Calls [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472), [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1888), [`jkxJedi::QuickReactions`](../../src/game/jkx/ai/Jedi.cpp#L2154) |
-| 3247 | [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3247) | [M099](#m099) · Retained · component of paired rule |
-| 3280 | [`jkxJedi::TrySaberBoltParry`](../../src/game/jkx/ai/Jedi.cpp#L3280) | [M053](#m053), [M054](#m054) · Retained · component of paired rule |
-| 3336 | [`jkxJedi::UpdatePhase`](../../src/game/jkx/ai/Jedi.cpp#L3336) | Calls [`jkxJedi::SaberAttackFromQuad`](../../src/game/jkx/ai/Jedi.cpp#L1838), [`jkxSaberMoveController::ClearBladeHistory`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1357), [`SaberInBrokenParry`](../../src/game/jkx/weapon/SaberMoveData.h#L203) |
-| 3384 | [`jkxJedi::ForceTrace`](../../src/game/jkx/ai/Jedi.cpp#L3384) | — |
-| 3395 | [`jkxJedi::TryForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3395) | Calls [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L577), [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3837) |
-| 3506 | [`jkxJedi::ResistLightning`](../../src/game/jkx/ai/Jedi.cpp#L3506) | Calls [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5084) |
-| 3520 | [`jkxJedi::ResistPoseUsesBothChannels`](../../src/game/jkx/ai/Jedi.cpp#L3520) | — |
-| 3525 | [`jkxJedi::RepelGrip`](../../src/game/jkx/ai/Jedi.cpp#L3525) | Calls [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5084) |
-| 3538 | [`jkxJedi::PushGripCaster`](../../src/game/jkx/ai/Jedi.cpp#L3538) | Calls [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3837) |
-| 3545 | [`jkxJedi::BreakGrip`](../../src/game/jkx/ai/Jedi.cpp#L3545) | [M123](#m123) · Retained · component of paired rule |
-| 3563 | [`jkxJedi::HoldForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3563) | — |
-| 3582 | [`jkxJedi::PlayerResistsThrow`](../../src/game/jkx/ai/Jedi.cpp#L3582) | — |
-| 3641 | [`jkxJedi::ResistJediThrow`](../../src/game/jkx/ai/Jedi.cpp#L3641) | [M118](#m118) · Retained · combined rules |
-| 3705 | [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3705) | [M079](#m079), [M118](#m118) · Retained · pose, movement and sound |
-| 3756 | [`jkxJedi::ReactToProtectedThrowTargets`](../../src/game/jkx/ai/Jedi.cpp#L3756) | Calls [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3705) |
-| 3769 | [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3769) | [M118](#m118), [M119](#m119) · Retained · component of paired rule |
-| 3783 | [`jkxJedi::ApplyThrowVelocity`](../../src/game/jkx/ai/Jedi.cpp#L3783) | [M119](#m119) · Retained · combined rules |
-| 3837 | [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3837) | [M126](#m126) · Already aligned |
-| 3956 | [`jkxJedi::ReleaseGripTarget`](../../src/game/jkx/ai/Jedi.cpp#L3956) | — |
-| 3972 | [`jkxJedi::EndForceChannel`](../../src/game/jkx/ai/Jedi.cpp#L3972) | [M126](#m126) · Retained · component of paired rule |
-| 4003 | [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4003) | [M126](#m126), [M131](#m131), [M132](#m132) · Retained · component of paired rule |
-| 4111 | [`jkxJedi::TransferHeldHilt`](../../src/game/jkx/ai/Jedi.cpp#L4111) | Calls [`UpdateHeldSaberHum`](../../src/game/jkx/weapon/SaberBlade.h#L205) |
-| 4130 | [`jkxJedi::SaberInFlight`](../../src/game/jkx/ai/Jedi.cpp#L4130) | — |
-| 4134 | [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4134) | [M048](#m048) · Retained · component of paired rule |
+| 2292 | [`jkxJedi::SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp#L2292) | [M104](#m104), [M105](#m105) · Renamed from `BlockIncomingSwing` |
+| 2563 | [`jkxJedi::SetDefenseTimers`](../../src/game/jkx/ai/Jedi.cpp#L2563) | [M101](#m101) · Retained · component of paired rule |
+| 2617 | [`jkxJedi::EvasionJumpClear`](../../src/game/jkx/ai/Jedi.cpp#L2617) | [M100](#m100) · Retained · geometry or physics |
+| 2671 | [`jkxJedi::JumpTrajectoryClear`](../../src/game/jkx/ai/Jedi.cpp#L2671) | [M110](#m110) · Retained · geometry or physics |
+| 2702 | [`jkxJedi::JumpOffRunningWall`](../../src/game/jkx/ai/Jedi.cpp#L2702) | [M100](#m100) · Retained · component of paired rule |
+| 2758 | [`jkxJedi::PlayJumpTakeoff`](../../src/game/jkx/ai/Jedi.cpp#L2758) | — |
+| 2788 | [`jkxJedi::JumpOffGroundActor`](../../src/game/jkx/ai/Jedi.cpp#L2788) | Calls [`jkxJedi::ReactToPainSource`](../../src/game/jkx/ai/Jedi.cpp#L846) |
+| 2834 | [`jkxJedi::JumpFromSupport`](../../src/game/jkx/ai/Jedi.cpp#L2834) | — |
+| 2860 | [`jkxJedi::JumpWithClearance`](../../src/game/jkx/ai/Jedi.cpp#L2860) | [M110](#m110), [M125](#m125) · Retained · component of paired rule |
+| 2997 | [`jkxJedi::ApplyJumpCommand`](../../src/game/jkx/ai/Jedi.cpp#L2997) | [M110](#m110) · Retained · component of paired rule |
+| 3034 | [`jkxJedi::LockInput`](../../src/game/jkx/ai/Jedi.cpp#L3034) | — |
+| 3043 | [`jkxJedi::PushLockOpponent`](../../src/game/jkx/ai/Jedi.cpp#L3043) | Calls [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3946) |
+| 3048 | [`jkxJedi::RequestEvasionPush`](../../src/game/jkx/ai/Jedi.cpp#L3048) | Calls [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3946) |
+| 3057 | [`jkxJedi::EvasionSaber`](../../src/game/jkx/ai/Jedi.cpp#L3057) | [M105](#m105) · Renamed in the December 8 Jedi audit |
+| 3176 | [`jkxJedi::CanGuardHeldBlade`](../../src/game/jkx/ai/Jedi.cpp#L3176) | Calls [`jkxJedi::QuickReactions`](../../src/game/jkx/ai/Jedi.cpp#L2190) |
+| 3185 | [`jkxJedi::PlayBladeReaction`](../../src/game/jkx/ai/Jedi.cpp#L3185) | [M031](#m031) · Retained · presentation |
+| 3199 | [`jkxJedi::TrySaberMeleeParry`](../../src/game/jkx/ai/Jedi.cpp#L3199) | Calls [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472), [`jkxJedi::CanCounter`](../../src/game/jkx/ai/Jedi.cpp#L1905), [`jkxJedi::QuickReactions`](../../src/game/jkx/ai/Jedi.cpp#L2190) |
+| 3247 | [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3247) | [M099](#m099) · Renamed in the December 8 Jedi audit |
+| 3388 | [`jkxJedi::TrySaberBoltParry`](../../src/game/jkx/ai/Jedi.cpp#L3388) | [M053](#m053), [M054](#m054) · Retained · component of paired rule |
+| 3444 | [`jkxJedi::UpdatePhase`](../../src/game/jkx/ai/Jedi.cpp#L3444) | Calls [`jkxJedi::SaberAttackFromQuad`](../../src/game/jkx/ai/Jedi.cpp#L1855), [`jkxSaberMoveController::ClearBladeHistory`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1357), [`SaberInBrokenParry`](../../src/game/jkx/weapon/SaberMoveData.h#L203) |
+| 3492 | [`jkxJedi::ForceTrace`](../../src/game/jkx/ai/Jedi.cpp#L3492) | — |
+| 3503 | [`jkxJedi::TryForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3503) | Calls [`jkxJedi::EnemyDistance`](../../src/game/jkx/ai/Jedi.cpp#L593), [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3946) |
+| 3614 | [`jkxJedi::ResistLightning`](../../src/game/jkx/ai/Jedi.cpp#L3614) | Calls [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5216) |
+| 3628 | [`jkxJedi::ResistPoseUsesBothChannels`](../../src/game/jkx/ai/Jedi.cpp#L3628) | — |
+| 3633 | [`jkxJedi::RepelGrip`](../../src/game/jkx/ai/Jedi.cpp#L3633) | Calls [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5216) |
+| 3646 | [`jkxJedi::PushGripCaster`](../../src/game/jkx/ai/Jedi.cpp#L3646) | Calls [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3946) |
+| 3653 | [`jkxJedi::BreakGrip`](../../src/game/jkx/ai/Jedi.cpp#L3653) | [M123](#m123) · Retained · component of paired rule |
+| 3671 | [`jkxJedi::HoldForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3671) | — |
+| 3690 | [`jkxJedi::PlayerResistsThrow`](../../src/game/jkx/ai/Jedi.cpp#L3690) | — |
+| 3749 | [`jkxJedi::ResistJediThrow`](../../src/game/jkx/ai/Jedi.cpp#L3749) | [M118](#m118) · Retained · combined rules |
+| 3813 | [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3813) | [M079](#m079), [M118](#m118) · Retained · pose, movement and sound |
+| 3864 | [`jkxJedi::ReactToProtectedThrowTargets`](../../src/game/jkx/ai/Jedi.cpp#L3864) | Calls [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3813) |
+| 3877 | [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3877) | [M118](#m118), [M119](#m119) · Retained · component of paired rule |
+| 3891 | [`jkxJedi::ApplyThrowVelocity`](../../src/game/jkx/ai/Jedi.cpp#L3891) | [M119](#m119) · Retained · combined rules |
+| 3946 | [`jkxJedi::StartForcePower`](../../src/game/jkx/ai/Jedi.cpp#L3946) | [M126](#m126) · Already aligned |
+| 4078 | [`jkxJedi::ReleaseGripTarget`](../../src/game/jkx/ai/Jedi.cpp#L4078) | — |
+| 4094 | [`jkxJedi::EndForceChannel`](../../src/game/jkx/ai/Jedi.cpp#L4094) | [M126](#m126) · Retained · component of paired rule |
+| 4130 | [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4130) | [M126](#m126), [M131](#m131), [M132](#m132) · Retained · component of paired rule |
+| 4235 | [`jkxJedi::TransferHeldHilt`](../../src/game/jkx/ai/Jedi.cpp#L4235) | Calls [`UpdateHeldSaberHum`](../../src/game/jkx/weapon/SaberBlade.h#L205) |
+| 4254 | [`jkxJedi::SaberInFlight`](../../src/game/jkx/ai/Jedi.cpp#L4254) | — |
+| 4258 | [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4258) | [M048](#m048) · Retained · component of paired rule |
 | 4160 | [`SlapsThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4160) | — |
-| 4172 | [`jkxJedi::KnocksAwayFlyingBlade`](../../src/game/jkx/ai/Jedi.cpp#L4172) | — |
-| 4183 | [`jkxJedi::KnockAwayThrow`](../../src/game/jkx/ai/Jedi.cpp#L4183) | Calls [`jkxJedi::DropThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4223) |
-| 4190 | [`jkxJedi::DeflectThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4190) | Calls [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472), [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5084) |
-| 4203 | [`jkxJedi::LoseHeldSaber`](../../src/game/jkx/ai/Jedi.cpp#L4203) | [M050](#m050) · Retained · component of paired rule |
-| 4223 | [`jkxJedi::DropThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4223) | [M050](#m050) · Retained · component of paired rule |
-| 4244 | [`jkxJedi::RequestsHiltPickup`](../../src/game/jkx/ai/Jedi.cpp#L4244) | [M051](#m051), [M116](#m116) · Retained · combined rules |
-| 4254 | [`jkxJedi::UpdateDroppedHilt`](../../src/game/jkx/ai/Jedi.cpp#L4254) | [M051](#m051), [M116](#m116) · Retained · combined rules |
-| 4306 | [`jkxJedi::ThrowViewAngles`](../../src/game/jkx/ai/Jedi.cpp#L4306) | — |
-| 4315 | [`jkxJedi::ThrownSaberAim`](../../src/game/jkx/ai/Jedi.cpp#L4315) | — |
-| 4319 | [`jkxJedi::UpdateThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4319) | [M046](#m046), [M049](#m049) · Retained · combined rules |
-| 4468 | [`jkxJedi::PresentThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4468) | Calls [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4134), [`jkxSaberMoveController::SubmitThrow`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1363) |
-| 4510 | [`jkxJedi::ClearPathToSpot`](../../src/game/jkx/ai/Jedi.cpp#L4510) | [M088](#m088), [M089](#m089) · Renamed from `ClearWalkToEnemy` |
-| 4543 | [`jkxJedi::FaceChaseGoal`](../../src/game/jkx/ai/Jedi.cpp#L4543) | — |
-| 4549 | [`jkxJedi::FaceChaseGoal`](../../src/game/jkx/ai/Jedi.cpp#L4549) | — |
-| 4570 | [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4570) | [M117](#m117), [M138](#m138) · Retained · component of paired rule |
-| 4662 | [`jkxJedi::ApplyChaseCommand`](../../src/game/jkx/ai/Jedi.cpp#L4662) | — |
+| 4296 | [`jkxJedi::KnocksAwayFlyingBlade`](../../src/game/jkx/ai/Jedi.cpp#L4296) | — |
+| 4307 | [`jkxJedi::KnockAwayThrow`](../../src/game/jkx/ai/Jedi.cpp#L4307) | Calls [`jkxJedi::DropThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4347) |
+| 4314 | [`jkxJedi::DeflectThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4314) | Calls [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472), [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5216) |
+| 4327 | [`jkxJedi::LoseHeldSaber`](../../src/game/jkx/ai/Jedi.cpp#L4327) | [M050](#m050) · Retained · component of paired rule |
+| 4347 | [`jkxJedi::DropThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4347) | [M050](#m050) · Retained · component of paired rule |
+| 4368 | [`jkxJedi::RequestsHiltPickup`](../../src/game/jkx/ai/Jedi.cpp#L4368) | [M051](#m051), [M116](#m116) · Retained · combined rules |
+| 4378 | [`jkxJedi::UpdateDroppedHilt`](../../src/game/jkx/ai/Jedi.cpp#L4378) | [M051](#m051), [M116](#m116) · Retained · combined rules |
+| 4430 | [`jkxJedi::ThrowViewAngles`](../../src/game/jkx/ai/Jedi.cpp#L4430) | — |
+| 4439 | [`jkxJedi::ThrownSaberAim`](../../src/game/jkx/ai/Jedi.cpp#L4439) | — |
+| 4443 | [`jkxJedi::UpdateThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4443) | [M046](#m046), [M049](#m049) · Retained · combined rules |
+| 4592 | [`jkxJedi::PresentThrownHilt`](../../src/game/jkx/ai/Jedi.cpp#L4592) | Calls [`jkxJedi::ClearThrownSaber`](../../src/game/jkx/ai/Jedi.cpp#L4258), [`jkxSaberMoveController::SubmitThrow`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1363) |
+| 4634 | [`jkxJedi::ClearPathToSpot`](../../src/game/jkx/ai/Jedi.cpp#L4634) | [M088](#m088), [M089](#m089) · Renamed from `ClearWalkToEnemy` |
+| 4667 | [`jkxJedi::FaceChaseGoal`](../../src/game/jkx/ai/Jedi.cpp#L4667) | — |
+| 4667 | [`jkxJedi::FaceChaseGoal`](../../src/game/jkx/ai/Jedi.cpp#L4667) | — |
+| 4695 | [`jkxJedi::Jumping`](../../src/game/jkx/ai/Jedi.cpp#L4695) | [M110](#m110) · Ongoing chase-jump facing |
+| 4703 | [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4703) | [M117](#m117), [M138](#m138) · Retained · component of paired rule |
+| 4794 | [`jkxJedi::ApplyChaseCommand`](../../src/game/jkx/ai/Jedi.cpp#L4794) | — |
 | 4670 | [`ChaseWallLanding`](../../src/game/jkx/ai/Jedi.cpp#L4670) | — |
 | 4698 | [`PreferredChaseArc`](../../src/game/jkx/ai/Jedi.cpp#L4698) | — |
-| 4743 | [`jkxJedi::TryJumpChase`](../../src/game/jkx/ai/Jedi.cpp#L4743) | [M090](#m090), [M110](#m110) · Retained · component of paired rule |
-| 4945 | [`jkxJedi::ReadBladeSocket`](../../src/game/jkx/ai/Jedi.cpp#L4945) | [M043](#m043) · Retained · presentation |
-| 4962 | [`jkxJedi::MaxBladeLength`](../../src/game/jkx/ai/Jedi.cpp#L4962) | — |
-| 4966 | [`jkxJedi::ReadBlade`](../../src/game/jkx/ai/Jedi.cpp#L4966) | — |
-| 4970 | [`jkxJedi::ReadBlade`](../../src/game/jkx/ai/Jedi.cpp#L4970) | — |
-| 4979 | [`jkxJedi::PresentBlade`](../../src/game/jkx/ai/Jedi.cpp#L4979) | Calls [`jkxSaberPresentation::PresentScorch`](../../src/game/jkx/weapon/SaberPresentation.cpp#L373) |
-| 4991 | [`jkxJedi::CurrentBladeLength`](../../src/game/jkx/ai/Jedi.cpp#L4991) | — |
-| 4996 | [`jkxJedi::UpdateBladeTravel`](../../src/game/jkx/ai/Jedi.cpp#L4996) | — |
-| 5019 | [`jkxJedi::UpdateBlade`](../../src/game/jkx/ai/Jedi.cpp#L5019) | [M026](#m026), [M042](#m042) · Retained · component of paired rule |
-| 5084 | [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5084) | [M080](#m080) · Already aligned |
-| 5097 | [`jkxJedi::PlayLockPushedVoice`](../../src/game/jkx/ai/Jedi.cpp#L5097) | — |
-| 5107 | [`jkxJedi::PlayNumberedVoice`](../../src/game/jkx/ai/Jedi.cpp#L5107) | — |
-| 5140 | [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5140) | [M081](#m081), [M122](#m122) · Retained · component of paired rule |
-| 5159 | [`jkxJedi::PursuitSpeech`](../../src/game/jkx/ai/Jedi.cpp#L5159) | — |
-| 5182 | [`jkxJedi::BattleTaunt`](../../src/game/jkx/ai/Jedi.cpp#L5182) | [M087](#m087) · Already aligned |
-| 5207 | [`jkxJedi::PlayBladeSwitchSound`](../../src/game/jkx/ai/Jedi.cpp#L5207) | — |
-| 5222 | [`jkxJedi::IgniteBlade`](../../src/game/jkx/ai/Jedi.cpp#L5222) | [M073](#m073) · Retained · component of paired rule |
-| 5234 | [`jkxJedi::CombatIdle`](../../src/game/jkx/ai/Jedi.cpp#L5234) | [M107](#m107) · Already aligned |
-| 5270 | [`jkxJedi::CheckEnemyMovement`](../../src/game/jkx/ai/Jedi.cpp#L5270) | [M109](#m109) · Already aligned |
-| 5364 | [`jkxJedi::Hunt`](../../src/game/jkx/ai/Jedi.cpp#L5364) | [M090](#m090) · Extracted decision phase |
-| 5409 | [`jkxJedi::CombatTimersUpdate`](../../src/game/jkx/ai/Jedi.cpp#L5409) | [M098](#m098) · Extracted decision phase |
-| 5440 | [`jkxJedi::CombatDistance`](../../src/game/jkx/ai/Jedi.cpp#L5440) | [M094](#m094) · Extracted decision phase |
-| 5484 | [`jkxJedi::TimersApply`](../../src/game/jkx/ai/Jedi.cpp#L5484) | [M097](#m097) · Extracted decision phase |
-| 5501 | [`jkxJedi::Combat`](../../src/game/jkx/ai/Jedi.cpp#L5501) | [M094](#m094), [M111](#m111) · Renamed from `CombatDecisions` |
-| 5595 | [`jkxJedi::UpdateWallRun`](../../src/game/jkx/ai/Jedi.cpp#L5595) | [M071](#m071) · Retained · component of paired rule |
-| 5645 | [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5645) | [M058](#m058), [M076](#m076), [M111](#m111) · Retained · SDK dispatch |
-| 6112 | [`jkxJedi::GetWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L6112) | Calls [`jkxJedi::RearAttackWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L1397) |
+| 4875 | [`jkxJedi::TryJumpChase`](../../src/game/jkx/ai/Jedi.cpp#L4875) | [M090](#m090), [M110](#m110) · Retained · component of paired rule |
+| 5077 | [`jkxJedi::ReadBladeSocket`](../../src/game/jkx/ai/Jedi.cpp#L5077) | [M043](#m043) · Retained · presentation |
+| 5094 | [`jkxJedi::MaxBladeLength`](../../src/game/jkx/ai/Jedi.cpp#L5094) | — |
+| 5098 | [`jkxJedi::ReadBlade`](../../src/game/jkx/ai/Jedi.cpp#L5098) | — |
+| 5098 | [`jkxJedi::ReadBlade`](../../src/game/jkx/ai/Jedi.cpp#L5098) | — |
+| 5111 | [`jkxJedi::PresentBlade`](../../src/game/jkx/ai/Jedi.cpp#L5111) | Calls [`jkxSaberPresentation::PresentScorch`](../../src/game/jkx/weapon/SaberPresentation.cpp#L373) |
+| 5123 | [`jkxJedi::CurrentBladeLength`](../../src/game/jkx/ai/Jedi.cpp#L5123) | — |
+| 5128 | [`jkxJedi::UpdateBladeTravel`](../../src/game/jkx/ai/Jedi.cpp#L5128) | — |
+| 5151 | [`jkxJedi::UpdateBlade`](../../src/game/jkx/ai/Jedi.cpp#L5151) | [M026](#m026), [M042](#m042) · Retained · component of paired rule |
+| 5216 | [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5216) | [M080](#m080) · Already aligned |
+| 5229 | [`jkxJedi::PlayLockPushedVoice`](../../src/game/jkx/ai/Jedi.cpp#L5229) | — |
+| 5240 | [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5240) | [M081](#m081), [M122](#m122) · Retained · component of paired rule |
+| 5259 | [`jkxJedi::PursuitSpeech`](../../src/game/jkx/ai/Jedi.cpp#L5259) | — |
+| 5282 | [`jkxJedi::BattleTaunt`](../../src/game/jkx/ai/Jedi.cpp#L5282) | [M087](#m087) · Already aligned |
+| 5307 | [`jkxJedi::PlayBladeSwitchSound`](../../src/game/jkx/ai/Jedi.cpp#L5307) | — |
+| 5322 | [`jkxJedi::IgniteBlade`](../../src/game/jkx/ai/Jedi.cpp#L5322) | [M073](#m073) · Retained · component of paired rule |
+| 5334 | [`jkxJedi::CombatIdle`](../../src/game/jkx/ai/Jedi.cpp#L5334) | [M107](#m107) · Already aligned |
+| 5370 | [`jkxJedi::CheckEnemyMovement`](../../src/game/jkx/ai/Jedi.cpp#L5370) | [M109](#m109) · Already aligned |
+| 5464 | [`jkxJedi::Hunt`](../../src/game/jkx/ai/Jedi.cpp#L5464) | [M090](#m090) · Extracted decision phase |
+| 5509 | [`jkxJedi::CombatTimersUpdate`](../../src/game/jkx/ai/Jedi.cpp#L5509) | [M098](#m098) · Extracted decision phase |
+| 5540 | [`jkxJedi::CombatDistance`](../../src/game/jkx/ai/Jedi.cpp#L5540) | [M094](#m094) · Extracted decision phase |
+| 5584 | [`jkxJedi::TimersApply`](../../src/game/jkx/ai/Jedi.cpp#L5584) | [M097](#m097) · Extracted decision phase |
+| 5601 | [`jkxJedi::Combat`](../../src/game/jkx/ai/Jedi.cpp#L5601) | [M094](#m094), [M111](#m111) · Renamed from `CombatDecisions` |
+| 5694 | [`jkxJedi::UpdateWallRun`](../../src/game/jkx/ai/Jedi.cpp#L5694) | [M071](#m071) · Retained · component of paired rule |
+| 5744 | [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5744) | [M058](#m058), [M076](#m076), [M111](#m111) · Retained · SDK dispatch |
+| 6218 | [`jkxJedi::GetWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L6218) | Calls [`jkxJedi::RearAttackWatchPoint`](../../src/game/jkx/ai/Jedi.cpp#L1414) |
 
 ### [src/game/jkx/ai/Jedi.h](../../src/game/jkx/ai/Jedi.h)
 
@@ -1523,6 +1525,7 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
+| 26 | [`jkxNPC::PlayNumberedVoice`](../../src/game/jkx/ai/NPC.cpp#L26) | Inherited Jedi speech playback |
 | 280 | [`jkxNPC::ForcedMarch`](../../src/game/jkx/ai/NPC.cpp#L280) | — |
 | 1024 | [`jkxNPC::NearestVisibleEnemy`](../../src/game/jkx/ai/NPC.cpp#L1024) | — |
 | 1059 | [`jkxNPC::RecordPlayerOpponent`](../../src/game/jkx/ai/NPC.cpp#L1059) | — |

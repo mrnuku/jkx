@@ -2790,7 +2790,9 @@ The controlled post-trade walkway fixture put Tavion 80.1 units below Luke at 14
 
 ### Active AI_Jedi source inventory
 
-Current aggression bounds use the retail lower and upper thresholds. EvasionSaber owns the approach-defense decision, while DodgeEvasion handles an instant shot. The [Jedi NPC function and variable crosswalk](jkx-jedi-source-inventory.md) links the current decision owners, timers and actor state to Outcast.
+Current aggression bounds use the retail lower and upper thresholds. EvasionSaber owns the approach-defense decision, while DodgeEvasion handles an instant shot. Jumping owns ongoing chase-jump facing. Combat still owns attack arbitration on that tick. The [Jedi NPC function and variable crosswalk](jkx-jedi-source-inventory.md) links the current decision owners, timers and actor state to Outcast.
+
+December 8 naming and chase-facing checks on the staged Release module: in the Pit bridge fight Luke started 80 units below Tavion and hit her at 6,992 ms. On the walkway, Tavion damaged Luke at 25,120 ms and both remained alive at the 30-second observation limit. That run did not reproduce the paired grounded ledge sample. In the controlled follower test the Jedi reached the leader’s level from 80 units below, while the no-acrobatics control stayed at the lower elevation.
 
 The local Outcast SP AI_Jedi.cpp has 55 function definitions after excluding comments and the local DuelTraceEnabled instrumentation. The table assigns each to an implementation or an explicit investigation. It indexes evidence by behavior; an observed fight does not prove every conditional inside its routines. The two NPC_BSJedi entry points are dispatched separately in NPC.cpp. External users of this translation unit also include spawn, damage, missile reflection and Force code.
 

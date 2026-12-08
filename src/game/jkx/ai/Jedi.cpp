@@ -4691,6 +4691,15 @@ bool jkxJedi::FaceChaseGoal( const idVec3 &spot ) {
 	return facing;
 }
 
+// Outcast Jedi_Jumping faces the chase goal until the active jump ends.
+bool jkxJedi::Jumping( const idVec3 &goal, int now ) {
+	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), now ) ) {
+		return false;
+	}
+	TurnToward( goal );
+	return true;
+}
+
 void jkxJedi::FollowLeaderJump( idActor &guide ) {
 	const int now = gameLocal.time;
 	if ( guide.health <= 0 || cinematic || aifl.scripted ) {
@@ -4699,8 +4708,7 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 	const idVec3 start	  = GetPhysics( )->GetOrigin( );
 	const bool	 chasingHilt = RequestsHiltPickup( );
 	const idVec3 goal = chasingHilt ? spawnArgs.GetVector( "npc_saber_position" ) : guide.GetPhysics( )->GetOrigin( );
-	if ( jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), now ) ) {
-		TurnToward( goal );
+	if ( Jumping( goal, now ) ) {
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JEDI_FOLLOW_FACING t=%d actor=%s ideal=%.2f goalYaw=%.2f yaw=%.2f\n", now, GetName( ),
 							  move.ideal_yaw, ( goal - start ).ToYaw( ), move.current_yaw );
@@ -5591,9 +5599,8 @@ void jkxJedi::TimersApply( idEntity &opponent ) {
 }
 
 jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
-	if ( jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), gameLocal.time ) ) {
-		// Jedi_Jumping tracks the enemy independently of the chosen landing point.
-		TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
+	// Face the opponent independently of the chosen landing point.
+	if ( Jumping( opponent.GetPhysics( )->GetOrigin( ), gameLocal.time ) ) {
 		if ( DebugActions( ) ) {
 			const idVec3 delta = opponent.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
 			gameLocal.Printf( "DUEL_CHASE_FACING t=%d actor=%s actual=%.2f ideal=%.2f enemyYaw=%.2f grounded=%d\n",

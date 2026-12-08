@@ -235,6 +235,7 @@ private:
 	bool ClearPathToSpot( const idEntity &target, const idVec3 &dest );
 	bool FaceChaseGoal( const idEntity &opponent );
 	bool FaceChaseGoal( const idVec3 &spot );
+	bool Jumping( const idVec3 &goal, int now );
 	void FollowLeaderJump( idActor &guide );
 	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasingHilt = false, bool allowShortJump = true );
 	void ApplyChaseCommand( );
