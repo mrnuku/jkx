@@ -25,7 +25,7 @@ public:
 private:
 	scoreState_t	state		   = SCORE_START;
 	int				nextCheck	   = 0;
-	int				nextThreat	   = 0;
+	int				dmBeatTime	   = 0;
 	int				phaseStart	   = 0;
 	int				phaseOffset	   = 0;
 	int				phaseDuration  = 0;
@@ -44,7 +44,7 @@ private:
 	bool PlayLoop( const char *cue, int duration, int offset, scoreState_t nextState );
 	bool HostileThreat( const idPlayer &player ) const;
 	int PassedExit( const idDict &profile, const char *track ) const;
-	void ChooseScore( const idDict &profile, const idPlayer &player );
+	void DynamicMusicUpdate( const idDict &profile, const idPlayer &player );
 	void Publish( );
 };
 

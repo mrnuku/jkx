@@ -69,7 +69,7 @@ void jkxScore::Spawn( ) {
 void jkxScore::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( int( state ) );
 	savefile->WriteInt( nextCheck );
-	savefile->WriteInt( nextThreat );
+	savefile->WriteInt( dmBeatTime );
 	savefile->WriteInt( phaseStart );
 	savefile->WriteInt( phaseOffset );
 	savefile->WriteInt( phaseDuration );
@@ -94,7 +94,7 @@ void jkxScore::Restore( idRestoreGame *savefile ) {
 	}
 	state = scoreState_t( savedState );
 	savefile->ReadInt( nextCheck );
-	savefile->ReadInt( nextThreat );
+	savefile->ReadInt( dmBeatTime );
 	savefile->ReadInt( phaseStart );
 	savefile->ReadInt( phaseOffset );
 	savefile->ReadInt( phaseDuration );
@@ -183,12 +183,12 @@ bool jkxScore::PlayLoop( const char *cue, int duration, int offset, scoreState_t
 }
 
 bool jkxScore::HostileThreat( const idPlayer &player ) const {
-	const idVec3 position = player.GetPhysics( )->GetOrigin( );
+	const idVec3 center = player.GetPhysics( )->GetOrigin( );
 	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
 		if ( !entity->IsType( idAI::GetClassType( ) ) || entity->health <= 0 || entity->IsHidden( ) ||
 			 entity->spawnArgs.GetInt( "team" ) != 1 || entity->spawnArgs.GetBool( "cinematic" ) ||
 			 entity->spawnArgs.GetBool( "no_npc_shots" ) || entity->spawnArgs.GetBool( "no_ranged_fire" ) ||
-			 ( entity->GetPhysics( )->GetOrigin( ) - position ).LengthSqr( ) > 2048.0f * 2048.0f ||
+			 ( entity->GetPhysics( )->GetOrigin( ) - center ).LengthSqr( ) > 2048.0f * 2048.0f ||
 			 !gameLocal.InPlayerPVS( entity ) ) {
 			continue;
 		}
@@ -231,7 +231,7 @@ void jkxScore::SetCinematicCue( const char *cue, bool restart ) {
 	nextCheck = gameLocal.time;
 }
 
-void jkxScore::ChooseScore( const idDict &profile, const idPlayer &player ) {
+void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player ) {
 	idStr request = spawnArgs.GetString( "music_request", "dm_auto" );
 	request.ToLower( );
 	if ( request.Icmpn( "dm_", 3 ) == 0 ) {
@@ -277,8 +277,8 @@ void jkxScore::ChooseScore( const idDict &profile, const idPlayer &player ) {
 		request = "auto";
 	}
 	if ( request == "auto" ) {
-		if ( gameLocal.time >= nextThreat ) {
-			nextThreat = gameLocal.time + 1000;
+		if ( gameLocal.time >= dmBeatTime ) {
+			dmBeatTime = gameLocal.time + 1000;
 			threat	   = HostileThreat( player );
 		}
 		request = threat ? "action" : "explore";
@@ -352,7 +352,7 @@ void jkxScore::Think( ) {
 	const idPlayer *player	= gameLocal.GetLocalPlayer( );
 	const idDict   *profile = gameLocal.FindEntityDefDict( spawnArgs.GetString( "music_profile" ), false );
 	if ( player != NULL && profile != NULL ) {
-		ChooseScore( *profile, *player );
+		DynamicMusicUpdate( *profile, *player );
 		Publish( );
 	}
 }

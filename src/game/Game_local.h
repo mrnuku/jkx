@@ -911,7 +911,7 @@ public:
 	void					SetCamera( idCamera *cam );
 	idCamera *				GetCamera( void ) const;
 	bool					SkipCinematic( void );
-	bool RegisterCinematicSkip( const char *sourceScript, idThread &thread );
+	bool SetCinematicSkipScript( const char *sourceScript, idThread &thread );
 	bool IsCinematicSkipRunning( ) const;
 
 	// RAVEN BEGIN

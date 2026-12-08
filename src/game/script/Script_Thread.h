@@ -104,7 +104,7 @@ private:
 	void						Event_Random( float range ) const;
 	void						Event_GetTime( void );
 	void						Event_KillThread( const char *name );
-	void Event_RegisterCinematicSkip( const char *sourceScript );
+	void Event_SetCinematicSkipScript( const char *sourceScript );
 	void Event_VideoPlay( const char *name );
 	void Event_VideoFade( const char *direction, float enabled );
 	int cinematicScope	   = 0;

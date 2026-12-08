@@ -8345,11 +8345,11 @@ idCamera *idGameLocal::GetCamera( void ) const {
 	return camera;
 }
 
-bool idGameLocal::RegisterCinematicSkip( const char *sourceScript, idThread &thread ) {
+bool idGameLocal::SetCinematicSkipScript( const char *scriptName, idThread &thread ) {
 	if ( world == NULL || isMultiplayer || idStr::Icmp( world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return false;
 	}
-	if ( sourceScript[ 0 ] == '\0' ) {
+	if ( scriptName[ 0 ] == '\0' ) {
 		if ( thread.GetCinematicScope( ) == cinematicActiveScope || thread.GetThreadNum( ) == cinematicSkipThread ) {
 			cinematicSkipRunner	 = NULL;
 			cinematicActiveScope = 0;
@@ -8365,16 +8365,16 @@ bool idGameLocal::RegisterCinematicSkip( const char *sourceScript, idThread &thr
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = entities[ i ];
 		if ( entity != NULL && entity->IsType( jkxScriptRunner::Type ) &&
-			 idStr::Icmp( sourceScript, entity->spawnArgs.GetString( "source_script" ) ) == 0 ) {
+			 idStr::Icmp( scriptName, entity->spawnArgs.GetString( "source_script" ) ) == 0 ) {
 			if ( runner != NULL ) {
-				Warning( "Ambiguous JKX cinematic skip script '%s'", sourceScript );
+				Warning( "Ambiguous JKX cinematic skip script '%s'", scriptName );
 				return false;
 			}
 			runner = entity;
 		}
 	}
 	if ( runner == NULL || FindTargetScript( runner->spawnArgs.GetString( "function" ), *runner ) == NULL ) {
-		Warning( "Missing JKX cinematic skip script '%s'", sourceScript );
+		Warning( "Missing JKX cinematic skip script '%s'", scriptName );
 		return false;
 	}
 	// A finished skip can queue the next cinematic before its removal event runs.
