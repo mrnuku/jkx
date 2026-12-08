@@ -47,10 +47,9 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 			return;
 		}
 		const int			elapsed = Max( 0, gameLocal.time - weaponChargeTime );
-		const fireProfile_t profile = jkxWeaponFire::Profile( jk2::weapon_t::WP_BOWCASTER, false, elapsed );
+		const fireProfile_t profile =
+			jkxWeaponFire::Profile( jk2::weapon_t::WP_BOWCASTER, false, elapsed, AmmoAvailable( ) );
 		CancelTrigger( );
-		// Preserve the historical all-or-nothing charged burst. Spending is
-		// performed once by AttackWithAmmoCost, never once per projectile.
 		const int cost = profile.energyPerShot;
 		if ( AmmoAvailable( ) >= cost ) {
 			FireShot( false, profile );

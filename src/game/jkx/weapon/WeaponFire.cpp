@@ -99,7 +99,7 @@ bool jkxWeaponFire::Charges( jk2::weapon_t weapon, bool altFire ) {
 		   ( !altFire && weapon == jk2::weapon_t::WP_BOWCASTER ) || weapon == jk2::weapon_t::WP_THERMAL;
 }
 
-jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altFire, int heldMsec ) {
+jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altFire, int heldMsec, int availableAmmo ) {
 	using namespace jkx;
 	weaponFireProfile_t result = { 0.0f, 400, 1 };
 	const int			held   = Max( 0, heldMsec );
@@ -130,12 +130,17 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altF
 			result.power		= float( result.charge );
 			result.impactCharge	 = altFire ? idMath::ClampFloat( 0.0f, 1.0f, held / 1000.0f ) : 0.0f;
 			break;
-		case jk2::weapon_t::WP_BOWCASTER:
-			result.numProjectiles = altFire ? 1 : 1 + Min( 4, held / 200 );
-			result.spread	   = 5.0f;
-			result.fireTime		  = altFire ? 400 : 750;
-			result.energyPerShot  = 5 * result.numProjectiles;
+		case jk2::weapon_t::WP_BOWCASTER: {
+			int count = altFire ? 1 : idMath::ClampInt( 1, 5, held / 200 );
+			count -= ( count + 1 ) % 2;
+			if ( availableAmmo >= 0 ) {
+				count = Min( count, Max( 1, availableAmmo / 5 ) );
+			}
+			result.numProjectiles = count - ( count + 1 ) % 2;
+			result.energyPerShot  = 5 * count;
+			result.fireTime		  = altFire ? 400 : ( count < 3 ? 262 : 750 );
 			break;
+		}
 		case jk2::weapon_t::WP_DEMP2:
 			result		  = altFire ? weaponFireProfile_t{ 0.0f, 1200, 10 } : weaponFireProfile_t{ 0.0f, 450, 8 };
 			result.charge = altFire ? idMath::ClampInt( 1, 3, 1 + held / 500 ) : 1;
@@ -155,6 +160,20 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altF
 			break;
 	}
 	return result;
+}
+
+idVec3 jkxWeaponFire::BowcasterDirection( const idMat3 &aim, bool altFire, int bolt, int count, float npcSpread ) {
+	if ( altFire ) {
+		return aim[ 0 ];
+	}
+	idAngles angles = aim[ 0 ].ToAngles( );
+	angles.pitch += gameLocal.random.CRandomFloat( );
+	angles.yaw += 5.0f * ( bolt - ( count - 1 ) * 0.5f );
+	if ( npcSpread > 0.0f ) {
+		angles.pitch += gameLocal.random.CRandomFloat( ) * npcSpread;
+		angles.yaw += gameLocal.random.CRandomFloat( ) * npcSpread;
+	}
+	return angles.ToForward( );
 }
 
 idVec3 jkxWeaponFire::Direction( const idMat3 &aim, float spread, bool flechette, bool grenade, int pellet ) {
@@ -177,7 +196,11 @@ idVec3 jkxWeaponFire::Direction( const idMat3 &aim, float spread, bool flechette
 	return direction;
 }
 
-void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, bool flechette, float impactCharge ) {
+void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jk2::weapon_t weapon, float impactCharge ) {
+	const bool flechette = weapon == jk2::weapon_t::WP_FLECHETTE;
+	if ( weapon == jk2::weapon_t::WP_BOWCASTER && !projectile.spawnArgs.GetBool( "bowcaster_alt" ) ) {
+		projectile.spawnArgs.SetFloat( "speed", 1300.0f * ( 1.0f + 0.3f * gameLocal.random.CRandomFloat( ) ) );
+	}
 	if ( flechette && projectile.spawnArgs.GetBool( "flechette_grenade" ) ) {
 		projectile.spawnArgs.SetFloat( "speed", 950.0f + gameLocal.random.RandomFloat( ) * 700.0f );
 	} else if ( flechette ) {

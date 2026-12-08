@@ -110,6 +110,7 @@ def fixture() -> tuple[str, str]:
             if weapon in ("e11", "bryar", "bowcaster", "flechette", "disruptor"):
                 commands.append(f'screenshot "screenshots/shared-player-{weapon}-{mode}.tga"')
             commands += ["waitMsec 1500", "give all"]
+    commands.extend(bowcaster_commands())
     commands += [
         "echo SHARED_LAST_PACK_BEGIN", "testWeaponScope weapon_detpack", "waitMsec 800",
         *(["openq4_testInput 100 attack", "waitMsec 1200"] * 4),
@@ -122,9 +123,42 @@ def fixture() -> tuple[str, str]:
     return script, "\n".join(commands) + "\n"
 
 
+def bowcaster_commands() -> list[str]:
+    commands = ["give all", "testWeaponScope weapon_bowcaster", "waitMsec 800",
+                "setviewpos 800 -1220 32 0 90 0", "waitMsec 1000", "echo BOW_FAN_BEGIN"]
+    for held in (100, 100, 100, 100, 440, 680, 1050):
+        commands += [f"openq4_testInput {held} attack", f"waitMsec {held + 1500}"]
+    return commands + ["openq4_testInput 100 zoom", "waitMsec 800", "echo BOW_FAN_END"]
+
+
+def verify_bowcaster(text: str) -> None:
+    import math
+    import re
+
+    section = text.split("BOW_FAN_BEGIN", 1)[1].split("BOW_FAN_END", 1)[0]
+    volleys = {}
+    for tick, alt, speed, x, y, z in re.findall(
+        r"JKX_BOWCASTER_PROJECTILE time=(\d+) alt=(\d) ammo=\d+ speed=([.\d]+) direction=([.\d-]+) ([.\d-]+) ([.\d-]+)", section
+    ):
+        yaw = math.degrees(math.atan2(float(y), float(x))) - 90
+        pitch = math.degrees(math.asin(float(z)))
+        volleys.setdefault(tick, []).append((int(alt), float(speed), yaw, pitch))
+    if [len(v) for v in volleys.values()] != [1, 1, 1, 1, 1, 3, 5, 1]:
+        raise RuntimeError(f"Incorrect Bowcaster charge progression: {volleys}")
+    for index, volley in enumerate(volleys.values()):
+        alternate = index == 7
+        for bolt, (alt, speed, yaw, pitch) in enumerate(volley):
+            expected_yaw = 5 * (bolt - (len(volley) - 1) / 2)
+            if (bool(alt) != alternate or abs(yaw - expected_yaw) > 0.02
+                    or abs(pitch) > (0.02 if alternate else 1.02)
+                    or not 909.99 <= speed <= 1690.01 or (alternate and abs(speed - 1300) > 0.01)):
+                raise RuntimeError(f"Incorrect Bowcaster projectile in volley {index}: {volley}")
+
+
 def verify_log( text: str ) -> dict:
     if "ERROR:" in text or "FATAL:" in text or "SHARED_WEAPONS_DONE" not in text:
         raise RuntimeError("Native weapon fixture failed; inspect shared-weapons.log")
+    verify_bowcaster(text)
     cases = []
     for role, actor in (("NPC", "weapon_actor"), ("PLAYER", "player1")):
         for weapon in WEAPONS:
