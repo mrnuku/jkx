@@ -25,7 +25,7 @@ private:
 	void EndTracking( );
 	bool Friendly( const idEntity *entity ) const;
 	bool CanSee( idActor &actor, bool acquiring ) const;
-	idActor *FindTarget( ) const;
+	idActor *FindEnemies( ) const;
 	bool GetMuzzle( idVec3 &position, idVec3 &direction );
 	void Fire( const idVec3 &position, const idVec3 &direction );
 	void ExplosionDamage( idEntity *attacker );

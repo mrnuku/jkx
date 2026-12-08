@@ -192,7 +192,7 @@ bool jkxCeilingTurret::CanSee( idActor &actor, bool acquiring ) const {
 		   ( trace.c.entityNum == actor.entityNumber || ( acquiring && trace.fraction == 1.0f ) );
 }
 
-idActor *jkxCeilingTurret::FindTarget( ) const {
+idActor *jkxCeilingTurret::FindEnemies( ) const {
 	idActor		*target		  = NULL;
 	float		 bestDistance = radius * radius;
 	const idVec3 origin		  = GetPhysics( )->GetOrigin( );
@@ -262,7 +262,7 @@ void jkxCeilingTurret::Think( ) {
 			StartSound( "snd_ping", SND_CHANNEL_VOICE, 0, false, NULL );
 			nextPing = gameLocal.time + 1000;
 		}
-		target = FindTarget( );
+		target = FindEnemies( );
 		if ( target ) {
 			visible = true;
 			enemy	= target;

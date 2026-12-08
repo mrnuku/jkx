@@ -30,12 +30,12 @@ private:
 
 	void SetPhase( phase_t next, int duration );
 	void PlayClip( const char *name, bool loop );
-	bool FireBolt( idActor &target );
+	bool Fire( idActor &target );
 	void ResolveMuzzles( );
 
 	phase_t		  phase		 = SHIELDED;
 	int			  nextAction = 0;
-	int			  burstShots = 0;
+	int			  burstCount = 0;
 	int			  totalShots = 0;
 	int			  skill		 = 1;
 	jointHandle_t muzzleJoints[ 3 ];

@@ -15,5 +15,5 @@ protected:
 	void OnDeath( ) override;
 
 private:
-	void SeekEnemy( const idVec3 &origin, idEntity &target, const idVec3 &targetOrigin, bool inRange );
+	void Hunt( const idVec3 &origin, idEntity &target, const idVec3 &targetOrigin, bool inRange );
 };

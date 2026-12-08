@@ -43,7 +43,7 @@ void jkxInterrogator::OnEnemyChange( idEntity *oldEnemy ) {
 	}
 }
 
-void jkxInterrogator::SeekEnemy( const idVec3 &origin, idEntity &target, const idVec3 &targetOrigin, bool inRange ) {
+void jkxInterrogator::Hunt( const idVec3 &origin, idEntity &target, const idVec3 &targetOrigin, bool inRange ) {
 	idVec3 destination = targetOrigin;
 	destination.z += 32.0f;
 	if ( inRange ) {
@@ -92,7 +92,7 @@ void jkxInterrogator::ThinkNPC( ) {
 	const idBounds bounds = target->GetPhysics( )->GetAbsBounds( );
 	const bool inHeight	  = origin.z >= bounds[ 0 ].z && origin.z + physicsObj.GetBounds( )[ 0 ].z + 8 < bounds[ 1 ].z;
 	if ( !spawnArgs.GetBool( "no_enemy_chase" ) && ( !inRange || !inHeight ) && IsEnemyVisible( ) ) {
-		SeekEnemy( origin, *target, targetOrigin, inRange );
+		Hunt( origin, *target, targetOrigin, inRange );
 	} else if ( move.moveCommand == MOVE_TO_POSITION ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
