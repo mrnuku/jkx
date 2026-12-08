@@ -125,6 +125,9 @@ bool jkxNPC::GetFollowerAim( idVec3 &direction ) const {
 }
 
 bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
+	if ( spawnArgs.FindKey( "controlledAlt" ) ) {
+		return spawnArgs.GetBool( "controlledAlt" );
+	}
 	if ( spawnArgs.FindKey( "alt_fire" ) ) {
 		return spawnArgs.GetBool( "alt_fire" );
 	}
@@ -303,7 +306,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 
 	idVec3	   coverPoint;
-	const bool coverFire = !authoredFire && spawnArgs.GetVector( "coverFirePoint", NULL, coverPoint );
+	const bool coverFire = !spawnArgs.GetBool( "playerControlled" ) && !authoredFire &&
+						   spawnArgs.GetVector( "coverFirePoint", NULL, coverPoint );
 	if ( coverFire ) {
 		const int sightAge = gameLocal.time - spawnArgs.GetInt( "coverFireSightTime" );
 		if ( sightAge >= 10000 || !target || target != enemy.ent.GetEntity( ) ||
@@ -344,7 +348,9 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 	const bool followerShot = !authoredFire && !coverFire && target == enemy.ent.GetEntity( ) && weaponDefinition &&
 							  sharedWeapon == jkxWeaponFire::Equipped( *this ) && GetFollowerAim( dir );
-	if ( followerShot ) {
+	if ( spawnArgs.GetBool( "playerControlled" ) ) {
+		axis = spawnArgs.GetAngles( "controlledAim" ).ToMat3( );
+	} else if ( followerShot ) {
 		// FireWeapon uses lastAngles for an NPC sniper. Other weapons use the current view.
 		if ( sharedWeapon == jk2::weapon_t::WP_DISRUPTOR && alternate &&
 			 spawnArgs.GetInt( "followAimChanged" ) == gameLocal.time ) {
@@ -460,7 +466,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			weaponPresentation.Fired( *this, *weaponDefinition, alternate, muzzleOrigin, muzzleAxis );
 			spawnArgs.Set( "weapon_effect_attack", attackName );
 			// ShootThink owns E-11 refire, including the alternate burst follow-ups.
-			if ( sharedWeapon != jk2::weapon_t::WP_BLASTER ) {
+			if ( sharedWeapon != jk2::weapon_t::WP_BLASTER || spawnArgs.GetBool( "playerControlled" ) ) {
 				spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.cadence );
 			}
 			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
@@ -690,6 +696,9 @@ bool jkxNPC::GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &
 }
 
 void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
+	if ( spawnArgs.GetBool( "playerControlled" ) ) {
+		return;
+	}
 	if ( gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		if ( idStr::Cmp( attackName, "weapon" ) == 0 ) {
 			attackName = spawnArgs.GetString( "weapon_attack" );
@@ -804,6 +813,9 @@ void jkxNPC::Event_ScriptedE11Shot( const char *jointName ) {
 }
 
 void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
+	if ( spawnArgs.GetBool( "playerControlled" ) ) {
+		return;
+	}
 	idEntity *target = enemy.ent.GetEntity( );
 	if ( health <= 0 ||
 		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&

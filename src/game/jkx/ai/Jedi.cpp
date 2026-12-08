@@ -1994,6 +1994,25 @@ bool jkxJedi::CanStrongJump( bool midCut, bool advance ) {
 		spawnArgs.GetBool( "script_unarmed" ) || spawnArgs.GetBool( "no_acrobatics" ), Rank( ) );
 }
 
+void jkxJedi::ControlledSaber( const usercmd_t &cmd ) {
+	const bool attack = ( cmd.buttons & BUTTON_ATTACK ) != 0;
+	if ( attack ) {
+		IgniteBlade( NULL, false );
+	}
+	if ( !saberMoves.Committed( ) && !saberMoves.Paired( ) && !SaberInFlight( ) ) {
+		const jkx::saberQuadrant_t from		 = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
+		const jkx::saberQuadrant_t direction = jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, from );
+		const jkx::saberMoveName_t next		 = saberMoves.Successor( attack, direction, saberAnimLevel );
+		if ( next > jkx::LS_READY ) {
+			StartMove( next );
+		} else if ( saberMoves.Current( ) != jkx::LS_READY ) {
+			saberMoves.Reset( );
+			tactic = READY;
+		}
+	}
+	UpdateBlade( );
+}
+
 void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 	// PM_WeaponLightsaber returns after consuming saberBlocked, even if
 	// Jedi_AttackDecide requested a counter on that same movement tick.

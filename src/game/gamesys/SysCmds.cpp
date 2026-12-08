@@ -5367,6 +5367,18 @@ Let the system know about all of our commands
 so it can perform tab completion
 =================
 */
+static void Cmd_SetForceMindTrick_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || !gameLocal.world || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ||
+		 !gameLocal.CheatsOk( false ) ) {
+		return;
+	}
+	if ( args.Argc( ) == 2 ) {
+		player->spawnArgs.SetInt( "force_mindtrick_level", idMath::ClampInt( 0, 4, atoi( args.Argv( 1 ) ) ) );
+	}
+	gameLocal.Printf( "Mind Trick level: %d\n", player->spawnArgs.GetInt( "force_mindtrick_level" ) );
+}
+
 static void Cmd_ForceBinding_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL ) {
@@ -5455,6 +5467,8 @@ static void Cmd_OpenQ4AFBodyProbe_f( const idCmdArgs &args ) {
 }
 
 void idGameLocal::InitConsoleCommands( void ) {
+	cmdSystem->AddCommand( "setForceMindTrick", Cmd_SetForceMindTrick_f, CMD_FL_GAME | CMD_FL_CHEAT,
+						   "set Mind Trick rank (0-4)" );
 	cmdSystem->AddCommand( "force", Cmd_ForceBinding_f, CMD_FL_GAME, "use a JK2 Force power" );
 	cmdSystem->AddCommand( "forceStop", Cmd_ForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
 	cmdSystem->AddCommand( "forceNext", Cmd_ForceBinding_f, CMD_FL_GAME, "select the next unlocked JK2 Force power" );

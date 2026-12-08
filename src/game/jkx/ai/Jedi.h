@@ -36,6 +36,7 @@ public:
 							 float scale, int location );
 	bool ApplySpecialMoveDelta( idVec3 &delta, float speedScale );
 	bool RearAttackWatchPoint( idVec3 &point );
+	void ControlledSaber( const usercmd_t &cmd );
 	jkxSaberMoveController &HeldMoves( ) {
 		return saberMoves;
 	}

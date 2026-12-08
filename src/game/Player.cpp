@@ -16249,6 +16249,11 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 
 void idPlayer::TriggerJK2ForceBinding( int selected ) {
 	const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ selected ];
+	if ( binding.impulse == JK2_MIND_TRICK_IMPULSE && privateCameraView &&
+		 privateCameraView->spawnArgs.FindKey( "controlledTime" ) ) {
+		ClearRemoteMouse( );
+		return;
+	}
 	if ( !CanUseJK2Force( this ) || spawnArgs.GetInt( binding.powerLevelKey ) <= 0 ) {
 		return;
 	}
@@ -16500,7 +16505,7 @@ void idPlayer::ClearJK2MindTrick( ) {
 }
 
 void idPlayer::ForceTelepathy( ) {
-	const int powerLevel = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_mindtrick_level" ) );
+	const int powerLevel = idMath::ClampInt( 0, 4, spawnArgs.GetInt( "force_mindtrick_level" ) );
 	const int energy	 = GetForcePower( spawnArgs );
 	if ( powerLevel == 0 || energy < JK2_MIND_TRICK_COST || !CanUseJK2Force( this ) ||
 		 spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
@@ -16509,7 +16514,11 @@ void idPlayer::ForceTelepathy( ) {
 	const idVec3 eye = GetEyePosition( );
 	trace_t		 trace;
 	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * 2048.0f, MASK_SHOT_BOUNDINGBOX, this );
+	const bool debug = !idStr::Cmp( ai_debugActions.GetString( ), "*" );
 	if ( trace.fraction >= 1.0f ) {
+		if ( debug ) {
+			gameLocal.Printf( "FORCE_TOUCH_SKIP miss\n" );
+		}
 		return;
 	}
 	idEntity *target = gameLocal.GetTraceEntity( trace );
@@ -16538,6 +16547,10 @@ void idPlayer::ForceTelepathy( ) {
 			}
 		} else if ( actor->spawnArgs.GetBool( "no_mind_trick" ) ) {
 			// Protected actors still consume the cast.
+		} else if ( powerLevel == 4 && actor->IsType( jkxNPC::Type ) ) {
+			if ( !BeginRemoteView( actor, 30000 ) ) {
+				return;
+			}
 		} else if ( actor->IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *actor ) == jk2::weapon_t::WP_SABER ) {
 			static_cast<jkxJedi *>( actor )->ResistMindTrick( );
 		} else if ( powerLevel == 3 && actor->IsType( jkxNPC::Type ) ) {
@@ -16566,6 +16579,9 @@ void idPlayer::ForceTelepathy( ) {
 			jk2::AddAlertEvent( *this, trace.endpos, 512.0f, jk2::alertLevel_t::SUSPICIOUS, jk2::alertType_t::SIGHT,
 								false, 50.0f );
 		} else {
+			if ( debug && powerLevel > 1 ) {
+				gameLocal.Printf( "FORCE_TOUCH_SKIP close\n" );
+			}
 			cost = 0;
 		}
 	}
@@ -16575,8 +16591,13 @@ void idPlayer::ForceTelepathy( ) {
 	}
 	StartJK2ForceGesture( *this, gesture, 1000 );
 	if ( playTouch ) {
-		gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/force_touch", false ), touchPoint,
-							  touchDirection.ToMat3( ) );
+		rvClientEffect *effect =
+			gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/force_touch", false ), touchPoint,
+								  touchDirection.ToMat3( ) );
+		if ( debug && effect ) {
+			gameLocal.Printf( "FORCE_TOUCH target=%s origin=%s direction=%s\n", target->GetName( ),
+							  touchPoint.ToString( 2 ), touchDirection.ToString( 2 ) );
+		}
 	}
 }
 
@@ -16883,18 +16904,33 @@ void idPlayer::ClearRemoteMouse( ) {
 		return;
 	}
 	jkxMouseCamera	 *camera = static_cast<jkxMouseCamera *>( privateCameraView );
+	if ( camera->spawnArgs.FindKey( "controlledTime" ) && !idStr::Cmp( ai_debugActions.GetString( ), "*" ) ) {
+		gameLocal.Printf( "CONTROL_RELEASE t=%d deadline=%d\n", gameLocal.time,
+						  camera->spawnArgs.GetInt( "controlledTime" ) );
+	}
 	camera->ReleaseTarget( );
 	privateCameraView = NULL;
 	SetViewAngles( camera->GetReturnAngles( ) );
 	camera->PostEventMS( &EV_Remove, 0 );
-	spawnArgs.SetInt( "remote_mouse_exit_until", gameLocal.time + 500 );
+	if ( !camera->spawnArgs.FindKey( "controlledTime" ) || usercmd.upmove > 0 ) {
+		spawnArgs.SetInt( "remote_mouse_exit_until", gameLocal.time + 500 );
+	}
 }
 
 void idPlayer::ApplyRemoteMouseInput( ) {
 	if ( privateCameraView != NULL && privateCameraView->IsType( jkxMouseCamera::Type ) ) {
 		jkxMouseCamera	 *camera = static_cast<jkxMouseCamera *>( privateCameraView );
 		idEntity		 *mouse	 = camera->GetMouse( );
-		if ( mouse == NULL || mouse->health <= 0 || health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ||
+		const int		  deadline = camera->spawnArgs.GetInt( "controlledTime" );
+		const bool		  recast =
+			deadline &&
+			( ( ( usercmd.flags ^ oldFlags ) & UCF_IMPULSE_SEQUENCE && usercmd.impulse == JK2_MIND_TRICK_IMPULSE ) ||
+			  ( ( usercmd.buttons & BUTTON_FORCE ) && !camera->spawnArgs.GetBool( "controlForceHeld" ) &&
+				!idStr::Icmp( selectedForcePower.GetString( ), "mindtrick" ) ) );
+		camera->spawnArgs.SetBool( "controlForceHeld", ( usercmd.buttons & BUTTON_FORCE ) != 0 );
+		if ( recast ||
+			 ( deadline && ( gameLocal.time >= deadline || spawnArgs.GetInt( "force_mindtrick_level" ) < 4 ) ) ||
+			 mouse == NULL || mouse->health <= 0 || health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ||
 			 usercmd.upmove > 0 ) {
 			ClearRemoteMouse( );
 		} else {
@@ -16936,15 +16972,22 @@ void idPlayer::Event_SetViewEntity( const char *target ) {
 		return;
 	}
 	ClearRemoteMouse( );
+	idThread::ReturnInt( BeginRemoteView( mouse, 0 ) );
+}
+
+bool idPlayer::BeginRemoteView( idEntity *mouse, int duration ) {
 	idDict args;
+	if ( duration ) {
+		args.SetInt( "controlledTime", gameLocal.time + duration );
+		args.SetBool( "controlForceHeld", ( usercmd.buttons & BUTTON_FORCE ) != 0 );
+	}
 	args.SetBool( "noclipmodel", true );
 	args.SetBool( "cinematic", true );
 	args.SetVector( "origin", mouse->GetPhysics( )->GetOrigin( ) );
 	idEntity *camera = gameLocal.SpawnEntityType( *jkxMouseCamera::Type, &args );
 	if ( camera == NULL ) {
 		gameLocal.Warning( "JKX_VIEW_ENTITY_CAMERA_FAILED on '%s'", GetName( ) );
-		idThread::ReturnInt( 0 );
-		return;
+		return false;
 	}
 	jkxMouseCamera *remoteCamera = static_cast<jkxMouseCamera *>( camera );
 	remoteCamera->Initialize( mouse, viewAngles, usercmd );
@@ -16952,7 +16995,7 @@ void idPlayer::Event_SetViewEntity( const char *target ) {
 	privateCameraView = remoteCamera;
 	StopFiring( );
 	physicsObj.SetLinearVelocity( vec3_origin );
-	idThread::ReturnInt( 1 );
+	return true;
 }
 
 void idPlayer::Event_GetArmor( ) {

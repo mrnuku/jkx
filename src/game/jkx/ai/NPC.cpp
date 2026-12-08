@@ -529,7 +529,59 @@ void jkxNPC::UpdateJumpOrder( ) {
 	}
 }
 
+void jkxNPC::BeginControl( ) {
+	spawnArgs.SetBool( "playerControlled", true );
+	CancelScriptedShots( );
+	CancelWeaponCharge( );
+	StopMove( MOVE_STATUS_DONE );
+	renderEntity.suppressSurfaceInViewID = entityNumber + 1;
+	UpdateVisuals( );
+}
+
+void jkxNPC::EndControl( ) {
+	spawnArgs.Delete( "playerControlled" );
+	spawnArgs.Delete( "controlledAim" );
+	physicsObj.SetDelta( vec3_origin );
+	move.ideal_yaw						 = move.current_yaw;
+	renderEntity.suppressSurfaceInViewID = 0;
+	UpdateVisuals( );
+}
+
+void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
+	move.current_yaw	   = angles.yaw;
+	viewAxis			   = idAngles( 0, angles.yaw, 0 ).ToMat3( );
+	const idVec3 direction = viewAxis[ 0 ] * cmd.forwardmove - viewAxis[ 1 ] * cmd.rightmove;
+	const float	 speed = spawnArgs.GetFloat( cmd.buttons & BUTTON_RUN ? "script_run_speed" : "script_walk_speed",
+											 spawnArgs.GetString( cmd.buttons & BUTTON_RUN ? "runSpeed" : "walkSpeed",
+																  cmd.buttons & BUTTON_RUN ? "300" : "90" ) );
+	idVec3		 delta = direction / 127.0f;
+	delta.Truncate( 1.0f );
+	physicsObj.SetDelta( delta * speed * MS2SEC( gameLocal.msec ) );
+	const char *clip = direction.LengthSqr( ) == 0 ? "idle" : ( cmd.buttons & BUTTON_RUN ? "run" : "walk" );
+	const int	anim = animator.GetAnim( clip );
+	if ( anim && animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != anim ) {
+		animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 100 );
+	}
+	if ( IsType( jkxJedi::Type ) ) {
+		static_cast<jkxJedi *>( this )->ControlledSaber( cmd );
+	} else if ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) {
+		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		if ( weapon != jk2::weapon_t::WP_NONE ) {
+			spawnArgs.SetAngles( "controlledAim", angles );
+			spawnArgs.SetBool( "controlledAlt", ( cmd.buttons & BUTTON_ZOOM ) != 0 );
+			Attack( jkxWeaponFire::AttackName( weapon ), INVALID_JOINT, NULL, vec3_origin );
+			spawnArgs.Delete( "controlledAlt" );
+		}
+	}
+	UpdateVisuals( );
+}
+
 void jkxNPC::Think( ) {
+	if ( health > 0 && spawnArgs.GetBool( "playerControlled" ) ) {
+		idAnimatedEntity::Think( );
+		TouchTriggers( );
+		return;
+	}
 	if ( spawnArgs.FindKey( "charmUntil" ) && gameLocal.time >= spawnArgs.GetInt( "charmUntil" ) ) {
 		RestoreCharm( );
 	}
