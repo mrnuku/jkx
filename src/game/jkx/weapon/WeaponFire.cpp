@@ -252,6 +252,36 @@ void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jk2::weapon_t w
 	}
 }
 
+// WP_LobFire tests the ideal speed first, then searches slower and faster arcs.
+static void AimThermalAtEnemy( const idAI &owner, idProjectile &projectile, idVec3 &velocity ) {
+	const idEntity *enemy	= owner.GetEnemy( );
+	idPhysics	   *physics = projectile.GetPhysics( );
+	if ( enemy == NULL || physics->GetClipModel( ) == NULL ) {
+		return;
+	}
+	const idVec3 origin = physics->GetOrigin( );
+	idVec3		 target = enemy->GetPhysics( )->GetOrigin( );
+	if ( target.z <= origin.z ) {
+		idVec3 direction = target - origin;
+		direction.Normalize( );
+		target -= direction * ( gameLocal.random.RandomFloat( ) * 32.0f );
+	}
+	const float error = ( 6 - owner.spawnArgs.GetInt( "currentAim" ) ) * 2.0f;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		target[ axis ] += gameLocal.random.CRandomFloat( ) * 5.0f;
+		target[ axis ] += gameLocal.random.CRandomFloat( ) * error;
+	}
+	const float speeds[] = { 300, 200, 400, 500, 600, 700, 800 };
+	for ( float speed : speeds ) {
+		idVec3 aim;
+		if ( idAI::PredictTrajectory( origin, target, speed, physics->GetGravity( ), physics->GetClipModel( ),
+									  physics->GetClipMask( ), idMath::INFINITY, &owner, enemy, 0, aim ) ) {
+			velocity = aim * speed;
+			return;
+		}
+	}
+}
+
 void jkxWeaponFire::FinishProjectile( idProjectile &projectile, jk2::weapon_t weapon, int heldMsec ) {
 	idVec3 velocity = projectile.GetPhysics( )->GetLinearVelocity( );
 	if ( weapon == jk2::weapon_t::WP_THERMAL ) {
@@ -259,6 +289,9 @@ void jkxWeaponFire::FinishProjectile( idProjectile &projectile, jk2::weapon_t we
 		const idEntity *owner = projectile.GetOwner( );
 		if ( owner != NULL && owner->health > 0 ) {
 			velocity.z += 120.0f;
+			if ( owner->IsType( idAI::Type ) ) {
+				AimThermalAtEnemy( *static_cast<const idAI *>( owner ), projectile, velocity );
+			}
 		}
 	} else if ( projectile.spawnArgs.GetBool( "repeater_alt" ) ) {
 		velocity.z += 40.0f;

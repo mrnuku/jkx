@@ -159,11 +159,11 @@ def verify_bowcaster(text: str) -> None:
 
 def thermal_commands() -> list[str]:
     commands = ["give all", "testWeaponScope weapon_thermal", "waitMsec 800",
-                "setviewpos 800 -1220 32 0 90 0", "waitMsec 1000", "echo THERMAL_RANGE_BEGIN"]
+                "setviewpos 800 -1220 32 0 90 0", "waitMsec 1000", "g_debugWeapon 1", "echo THERMAL_RANGE_BEGIN"]
     for button in ("attack", "zoom"):
         for held in (80, 460, 1100):
             commands += [f"openq4_testInput {held} {button}", f"waitMsec {held + 1500}"]
-    return commands + ["echo THERMAL_RANGE_END"]
+    return commands + ["waitMsec 5000", "echo THERMAL_RANGE_END", "g_debugWeapon 0"]
 
 
 def verify_thermal(text: str) -> None:
@@ -180,6 +180,17 @@ def verify_thermal(text: str) -> None:
         launch_speed = math.sqrt(float(speed) ** 2 - 240 * float(vertical) + 120 ** 2)
         if abs(launch_speed - forward) > 0.1 or abs(float(vertical) - 120) > forward * math.sin(math.radians(1)):
             raise RuntimeError(f"Incorrect thermal velocity: {mode=} {held=} {speed=} {vertical=}")
+
+    events = {}
+    for time, projectile, event, mode in re.findall(r"THERMAL_EVENT (\d+) (\d+) (launch|warning|impact|fuse)(?: ([01]))?", section):
+        events.setdefault(projectile, {})[event] = (int(time), mode)
+    timed = [e for e in events.values() if "launch" in e and "warning" in e and "fuse" in e]
+    if not timed or not any(4050 <= e["warning"][0] - e["launch"][0] <= 4366 for e in timed):
+        raise RuntimeError(f"No full four-second thermal fuse: {events}")
+    if any(not 800 <= e["fuse"][0] - e["warning"][0] <= 832 for e in timed):
+        raise RuntimeError(f"Incorrect thermal warning duration: {events}")
+    if not any(e.get("launch", (0, ""))[1] == "1" and "impact" in e and "warning" not in e for e in events.values()):
+        raise RuntimeError(f"No direct-impact alternate thermal: {events}")
 
 
 def demp_commands() -> list[str]:

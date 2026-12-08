@@ -4196,3 +4196,7 @@ In Pit, alternate releases consumed 10, 20 and 30 cells and launched at 4,096 un
 ### Scoped and NPC ranged fire
 
 In the staged Pit scoped-shot encounter, a fully charged beam reached the guarding Jedi, who dodged at 3,664 ms and kept 40 health. Chargeable player hitscan now accounts separately for ammo and damage tiers. NPC sniper fire uses the retail difficulty damage. Repeater spread, rocket target selection and NPC direct-hit damage definitions were compared against the respective wp_ sources. The final roster fixture distinguishes projectile trajectories, ammo and shell crossings from the 48 player/NPC firing cues.
+
+### Thermal detonator projectile
+
+Pit primary throws started the warning 4,320 ms after launch and exploded 800 ms later. This includes the 300 ms proximity poll and 50 ms delay after the fuse deadline. Three alternate throws detonated on impact without entering the warning state. Player primary checks living actors after bouncing and inhibits early detonation inside the thrower's proximity radius. NPCs try up to seven Q4 hull-tested ballistic speeds against their active enemy. If all trajectories fail, JKX keeps the ordinary throw velocity. Outcast retains a candidate impact from its sampled trajectories. This fallback and shoot-down during the warning have no matched gameplay observation.
