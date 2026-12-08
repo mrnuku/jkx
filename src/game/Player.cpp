@@ -180,7 +180,7 @@ static void StartJK2ForceGesture( idPlayer &player, const char *clip, int weapon
 	player.spawnArgs.SetInt( "force_weapon_until", gameLocal.time + weaponHold );
 }
 
-static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
+static void ForceThrow( idPlayer *player, bool pull ) {
 	if ( !CanUseJK2Force( player ) || gameLocal.time < player->spawnArgs.GetInt( "force_throw_ready" ) ) {
 		return;
 	}
@@ -10893,15 +10893,19 @@ void idPlayer::PerformImpulse( int impulse ) {
 		}
 
 		if ( impulse == JK2_FORCE_PUSH_IMPULSE || impulse == JK2_FORCE_PULL_IMPULSE ) {
-			UseJK2ForceThrow( this, impulse == JK2_FORCE_PULL_IMPULSE );
+			ForceThrow( this, impulse == JK2_FORCE_PULL_IMPULSE );
 			return;
 		}
-		if ( impulse == JK2_FORCE_SPEED_IMPULSE || impulse == JK2_FORCE_HEAL_IMPULSE ) {
-			UseJK2ForceSelf( impulse == JK2_FORCE_HEAL_IMPULSE );
+		if ( impulse == JK2_FORCE_HEAL_IMPULSE ) {
+			ForceHeal( );
+			return;
+		}
+		if ( impulse == JK2_FORCE_SPEED_IMPULSE ) {
+			ForceSpeed( );
 			return;
 		}
 		if ( impulse == JK2_MIND_TRICK_IMPULSE ) {
-			UseJK2MindTrick( );
+			ForceTelepathy( );
 			return;
 		}
 	}
@@ -16300,20 +16304,24 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 	}
 }
 
-void idPlayer::UseJK2ForceSelf( bool heal ) {
+void idPlayer::ForceHeal( ) {
 	if ( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) ) {
 		return;
 	}
 	const int energy = GetForcePower( spawnArgs );
-	if ( heal ) {
-		if ( spawnArgs.GetInt( "force_heal_level" ) > 0 && spawnArgs.GetInt( "force_heal_remaining" ) == 0 &&
-			 health < inventory.maxHealth && energy >= JK2_FORCE_HEAL_MIN_ENERGY &&
-			 ( usercmd.buttons & BUTTON_ATTACK ) == 0 && ( lastDmgTime == 0 || gameLocal.time - lastDmgTime >= 500 ) ) {
-			spawnArgs.SetInt( "force_heal_remaining", JK2_FORCE_HEAL_MAX_POINTS );
-			spawnArgs.SetInt( "force_heal_next", gameLocal.time );
-		}
+	if ( spawnArgs.GetInt( "force_heal_level" ) > 0 && spawnArgs.GetInt( "force_heal_remaining" ) == 0 &&
+		 health < inventory.maxHealth && energy >= JK2_FORCE_HEAL_MIN_ENERGY &&
+		 ( usercmd.buttons & BUTTON_ATTACK ) == 0 && ( lastDmgTime == 0 || gameLocal.time - lastDmgTime >= 500 ) ) {
+		spawnArgs.SetInt( "force_heal_remaining", JK2_FORCE_HEAL_MAX_POINTS );
+		spawnArgs.SetInt( "force_heal_next", gameLocal.time );
+	}
+}
+
+void idPlayer::ForceSpeed( ) {
+	if ( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) ) {
 		return;
 	}
+	const int energy = GetForcePower( spawnArgs );
 	if ( spawnArgs.GetInt( "force_speed_level" ) > 0 && gameLocal.time >= spawnArgs.GetInt( "force_speed_until" ) &&
 		 energy >= JK2_FORCE_SPEED_COST ) {
 		spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_SPEED_COST );
@@ -16478,7 +16486,7 @@ void idPlayer::ClearJK2MindTrick( ) {
 	}
 }
 
-void idPlayer::UseJK2MindTrick( ) {
+void idPlayer::ForceTelepathy( ) {
 	const int powerLevel = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_mindtrick_level" ) );
 	const int energy	 = GetForcePower( spawnArgs );
 	if ( powerLevel == 0 || energy < JK2_MIND_TRICK_COST || !CanUseJK2Force( this ) ||
