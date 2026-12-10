@@ -305,6 +305,9 @@ static bool FindEntitySideProjection( const bspView_t &bsp, const bspModel_t &mo
 	return false;
 }
 
+static int FilterMask( const collisionPolicy_t &policy );
+static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind, int profile );
+
 static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model, const char *material, mapWriter_t &out,
 								  const mapSettings_t &settings, mapReport_t &report, bool canonicalCoreShield = false,
 								  const mapScriptRunner_t *owner = NULL ) {
@@ -361,7 +364,15 @@ static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model,
 				return false;
 			}
 			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
-			out.Text( material );
+			if ( owner != NULL && !owner->hologram && !hull.policy.occludes &&
+				 !( hull.shader.contents & raven::CONTENTS_SOLID ) && FilterMask( hull.policy ) != 0 ) {
+				const int profile = settings.surfaceSource != NULL
+										? NativeSurfaceKey( NativeRavenSurface( face.shader.surfaceFlags ) )
+										: 0;
+				Material( out, settings, FilterMask( hull.policy ), profile );
+			} else {
+				out.Text( material );
+			}
 			out.Text( "\"\n" );
 		}
 		out.Text( "}\n}\n" );
