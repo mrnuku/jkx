@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import struct
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -66,12 +67,31 @@ def recipe():
     # Pit uses the retail point lights and its standalone Tavion player setup.
     maps["pit"] = {"commands": [convert("--namespace", "jk2", "scene", "@bsp@", "0", "pit", retail, "brush-world"),
                                 convert("--namespace", "jk2", "waypoints", "@bsp@", "pit", retail)]}
+    maps["pit2"] = {"source": "pit2.map"}
     return {"phases": phases, "maps": maps}
+
+
+def build_grids(target, plan, baked_maps, pit2):
+    with ZipFile(target, "x", ZIP_DEFLATED, compresslevel=6) as pk4:
+        for stem, spec in plan["maps"].items():
+            source = pit2 if stem == "pit2" else baked_maps / (stem + ".map")
+            metadata = source.with_suffix(".lightgrid").read_text(encoding="utf-8")
+            pack = source.with_suffix(".lightgridpack").read_bytes()
+            if (len(pack) <= 20 or pack[:4] != b"LGPK" or
+                    f'map "maps/jk2/{stem}"' not in metadata or " bounces 2 " not in metadata or
+                    f"settingshash 0x{struct.unpack_from('<I', pack, 16)[0]:08x}" not in metadata.lower() or
+                    source.stat().st_mtime_ns > source.with_suffix(".lightgridpack").stat().st_mtime_ns):
+                raise ValueError(f"Invalid or stale two-bounce grid for {stem}")
+            spec["gridMapHash"] = hashlib.sha256(source.read_bytes()).hexdigest()
+            pk4.writestr(f"maps/jk2/{stem}.lightgridpack", pack)
+    plan["gridPackHash"] = hashlib.sha256(target.read_bytes()).hexdigest()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, default=ROOT / ".install")
+    parser.add_argument("--pit2", type=Path, default=ROOT / ".install/jkx/maps/jk2/pit2.map")
+    parser.add_argument("--baked-maps", type=Path, help="Include two-bounce grids from a completed setup's content/jkx/maps/jk2 and the Pit2 source directory")
     parser.add_argument("--output", type=Path, help="defaults to builddir/jkx-<version>-windows-x64.zip")
     parser.add_argument("--test-install", type=Path, metavar="EMPTY_DIRECTORY",
                         help="extract this ZIP, run retail setup and enter each packaged map on Windows")
@@ -88,7 +108,13 @@ def main():
         parser.error("Choose a new ZIP filename")
     with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         product = Path(temp) / args.output.name
+        plan = recipe()
         with ZipFile(product, "x", ZIP_DEFLATED, compresslevel=1) as archive:
+            archive.write(args.pit2, "pit2.map")
+            if args.baked_maps:
+                grids = Path(temp) / "jkx_grids.pk4"
+                build_grids(grids, plan, args.baked_maps, args.pit2)
+                archive.write(grids, "jkx/jkx_grids.pk4", compress_type=0)
             for name in FILES:
                 archive.write(args.runtime / name, name)
             for name in ("LICENSE", "LICENSING.md", "CONTRIBUTORS.md"):
@@ -98,7 +124,7 @@ def main():
                     archive.write(path, path.relative_to(ROOT))
             for path in sorted(TEMPLATES.iterdir()):
                 archive.write(path, path.name)
-            archive.writestr("conversion.json", json.dumps(recipe(), indent=2))
+            archive.writestr("conversion.json", json.dumps(plan, indent=2))
         product.rename(args.output)
     with args.output.open("rb") as stream:
         print(hashlib.file_digest(stream, "sha256").hexdigest(), args.output, flush=True)
