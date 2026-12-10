@@ -10704,6 +10704,16 @@ and a packed source-grid writer remain open.
   ordinary flood validation and `shadowOpt 1`, using 3,060 and 4,699
   reconstructed brushes respectively. Native portals, gameplay and rendered
   lighting still need separate qualification.
+  The editable brush-world path now retains authored collision brushes and
+  omits reconstructed solid leaves at export. Mesh worlds retain the earlier
+  sealing path. Two fresh Base exports matched byte for byte with 6,409
+  brushes. Normal dmap flood validation still reaches `q3_light_19` at
+  (-1684, -996, -88) through a 90-point leak trace. This blocks a fresh
+  two-map setup until the opening is resolved. The entity is the flood
+  endpoint and does not establish where the opening is.
+  Post (6,694 brushes) and Pit (150) also matched across two scene exports
+  each and passed the dmap flood check with no AAS or CM generation. Post
+  used the previously compiled Base destination for its exit validation.
 
 ## Plan archive and traceability
 

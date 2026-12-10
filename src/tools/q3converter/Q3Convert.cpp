@@ -8380,7 +8380,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.groupPoints	   = groupPoints;
 	settings.suns			 = suns;
 	settings.sunCount		 = sunCount;
-	settings.structuralCells = materials != NULL;
+	// Brush worlds already retain the authored solids. Reconstruct BSP cells only for mesh worlds.
+	settings.structuralCells = materials != NULL && !brushWorld;
 	unsigned char digest[ 32 ];
 	idCrypto::SHA256( sourceBytes, size_t( bsp.FileBytes( ) ), digest );
 	char		sourceHash[ 65 ];

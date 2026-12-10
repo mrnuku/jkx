@@ -685,6 +685,8 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
         raise ValueError(f"Native scene did not select the native Kyle player: {kind}")
     if brush_world and '"q3_brush_world" "1"' not in mapped:
         raise ValueError(f"Native scene omitted the requested brush geometry: {kind}")
+    if brush_world and "// source solid leaf " in mapped:
+        raise ValueError(f"Unexpected reconstructed solid leaves in {stem}. Check the staged converter.")
     native_entities = {}
     for header in re.findall(r'(?m)^\{\n((?:"[^"\n]+" "[^"\n]*"\n)+)', mapped):
         fields = dict(re.findall(r'(?m)^"([^"]+)" "([^"]*)"$', header))
@@ -1236,12 +1238,6 @@ def refresh_staged(args: argparse.Namespace) -> None:
         # Post validates its destination against the converted Base map.
         for kind in ("base", "post"):
             export_scene(run, scratch, retail, kind, bsps[kind], args.lighting, brush_world=args.brush_world)
-            if args.omit_solid_leaves:
-                from omit_solid_leaves import omit_solid_leaves
-                path = scratch / campaign_map_dir(kind) / (STEMS[kind] + ".map")
-                compact, count = omit_solid_leaves(path.read_bytes())
-                path.write_bytes(compact)
-                print(f"{kind}: omitted {count} reconstructed solid-leaf brushes", flush=True)
             compile_scene(run, runtime, scratch, kind)
             scene = f"jk2/{STEMS[kind]}"
             checked = run(f"{kind}-load-check", [
@@ -1343,15 +1339,12 @@ def main() -> None:
     parser.add_argument("--refresh-staged-script", choices=("post", "base"), help="regenerate only a staged campaign mission script")
     parser.add_argument("--source-bsp", type=Path, help="extracted retail BSP for a script-only refresh")
     parser.add_argument("--refresh-staged", action="store_true", help="reconvert staged maps using existing assets and one reusable scratch profile")
-    parser.add_argument("--omit-solid-leaves", action="store_true", help="omit reconstructed solid-leaf brushes before compiling staged brush-world maps")
     parser.add_argument("--refresh-staged-surfaces", choices=("post", "base", "both"),
                         help="refresh the selected staged surface lights and grids in .install")
     parser.add_argument("--refresh-staged-post-surfaces", action="store_true",
                         help="refresh only the current Kejim Post surface lights and grid in .install")
     parser.add_argument("--timeout", type=int, default=900, help="seconds per native phase")
     args = parser.parse_args()
-    if args.omit_solid_leaves and not (args.refresh_staged and args.brush_world):
-        parser.error("--omit-solid-leaves requires --refresh-staged and --brush-world")
     if sys.platform not in ("win32", "linux") or args.timeout < 1:
         parser.error("Requires the Windows/Linux staged client and a positive timeout")
 
