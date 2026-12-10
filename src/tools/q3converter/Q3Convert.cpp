@@ -4135,7 +4135,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( sentry ) {
 			if ( fileSystem->ReadFile( "def/sentry_model.def", NULL ) <= 0 ||
 				 fileSystem->ReadFile( "models/jk2/sentry.md5mesh", NULL ) <= 0 ||
-				 fileSystem->ReadFile( "sound/sentry.sndshd", NULL ) <= 0 ) {
+				 fileSystem->ReadFile( "sound/jk2_sentry.sndshd", NULL ) <= 0 ) {
 				common->Warning( "jkxQ3Convert: deferred Base sentry %d (missing model or sound bundle)", index );
 				continue;
 			}
@@ -14951,7 +14951,13 @@ static bool JK2AnatomicalGuardReady( ) {
 			}
 		}
 	}
-	if ( depth != 0 || !hasOffset || !hasMesh || lexer.HadError( ) || lexer.ReadToken( &token ) ) {
+	if ( depth != 0 || !hasOffset || !hasMesh || lexer.HadError( ) ) {
+		return false;
+	}
+	// PublishWalkIKDefinition can append the mesh's native walking IK declaration.
+	if ( lexer.ReadToken( &token ) &&
+		 ( token != "entityDef" || !lexer.ExpectTokenString( "walk_ik/models/jk2/stormtrooper_af.md5mesh" ) ||
+		   !lexer.SkipBracedSection( true ) || lexer.ReadToken( &token ) || lexer.HadError( ) ) ) {
 		return false;
 	}
 	for ( int number = 1; number <= 26; ++number ) {
@@ -16145,7 +16151,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 	if ( success ) {
 		idStr definition = "model default_imperial_model\n{\ninherit base_security_officer_model\n"
 						   "mesh models/jk2/default_imperial.md5mesh\n";
-		AppendJK2ActorChannels( definition );
+		AppendJK2ActorChannels( definition, true );
 		definition += "anim idle models/jk2/default_imperial_idle.md5anim\n"
 					  "anim ranged_attack models/jk2/default_imperial_attack.md5anim\n"
 					  "{\nframe 2 ai_attack weapon rhand\n}\n}\n"
@@ -17583,7 +17589,7 @@ static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle
 }
 
 static void ExportJK2SentrySounds( const char *base ) {
-	const idStr output = "sound/sentry.sndshd";
+	const idStr output = "sound/jk2_sentry.sndshd";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 sentry sound bundle already exists" );
 		return;
