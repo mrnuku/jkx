@@ -13,7 +13,9 @@ does not restore the withdrawn release. See
 - JKX includes the core openQ4 pack. Quake 4 light grids and load screens are optional for JKX. Installed packs still require matching checksums.
 
 - Extract the Windows ZIP into a writable directory and run `Setup-JKX.cmd`. Setup finds the installed Quake 4 and Jedi Outcast Steam libraries or opens a folder picker. It converts the retail content locally. Run `Start-JKX.cmd` to play.
-- Maintainers can build the ZIP from the staged Release runtime with `python tools/build/package_jkx_windows.py --output JKX-Windows-x64.zip`. Use a new output filename for each candidate.
+- JKX now shows its own calendar version alongside the running openQ4 version in the startup console and log. Include both when reporting a problem.
+- For a release, tag the intended commit `jkx-YYYY.MM.DD`. Use `.1`, `.2` and so on for same-day fixes. Build and stage `jkx-mod` **after** tagging. The latest date and highest numeric revision on a clean HEAD win. Leave `v*` tags to openQ4.
+- Run `python tools/build/package_jkx_windows.py` to name the archive from the staged manifest, for example `builddir/jkx-2026.12.10-windows-x64.zip`. Use `--output` to choose a different destination. Existing archives are never overwritten.
 
 ## JKX Force powers
 

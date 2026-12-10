@@ -58,12 +58,21 @@ runtime_module = custom_target(
   install_dir: [install_dir, false],
 )
 
-manifest_conf = configuration_data()
-manifest_conf.set('OPENQ4_VERSION_BASE', openq4_version_base)
-manifest = configure_file(
-  input: 'mod.json.in', output: 'mod.json', configuration: manifest_conf,
+# Tagging HEAD or changing branches need not trigger Meson reconfiguration.
+manifest = custom_target(
+  'jkx-manifest',
+  input: 'mod.json.in',
+  output: 'mod.json',
+  command: [
+    py, files('../../tools/build/jkx_version.py'),
+    '--template', '@INPUT@', '--output', '@OUTPUT@',
+    '--engine', openq4_version_base,
+  ],
+  build_always_stale: true,
+  build_by_default: true,
+  install: true,
+  install_dir: install_dir,
 )
-install_data(manifest, install_dir: install_dir)
 
 runtime_data = [
   ['materials', 'shield_impact.mtr'],
@@ -170,6 +179,7 @@ direct_run = custom_target(
 alias_target('jkx-mod', direct_run)
 
 if not meson.is_cross_build()
+  test('jkx-version', py, args: files('../../tools/tests/jkx_version_test.py'), suite: 'jkx')
   test('jkx-incremental-staging', py, args: files('../../tools/tests/stage_runtime.py'), suite: 'jkx')
   test(
     'jkx-native-module',

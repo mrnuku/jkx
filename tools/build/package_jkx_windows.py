@@ -9,6 +9,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import convert_kejim_campaign as campaign
+from jkx_version import archive_name
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "tools/release/jkx"
@@ -69,10 +70,13 @@ def recipe():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, default=ROOT / ".install")
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--output", type=Path, help="defaults to builddir/jkx-<version>-windows-x64.zip")
     parser.add_argument("--test-install", type=Path, metavar="EMPTY_DIRECTORY",
                         help="extract this ZIP, run retail setup and enter all three maps on Windows")
     args = parser.parse_args()
+    default_name = archive_name(args.runtime / "jkx/mod.json")
+    if args.output is None:
+        args.output = ROOT / "builddir" / default_name
     if args.test_install and (os.name != "nt" or
                               (args.test_install.exists() and
                                (not args.test_install.is_dir() or any(args.test_install.iterdir())))):

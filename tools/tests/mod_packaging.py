@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,9 +30,16 @@ class PackagingTests(unittest.TestCase):
         for path in (self.module, self.native):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"synthetic identity fixture, never executed")
+        content = ROOT / "content/jkx"
+        pack = self.native.with_name("jkx.pk4")
+        with ZipFile(pack, "w") as archive:
+            for member in [content / "controls.cfg", content / "def/script_runner.def",
+                           *(content / "strings").glob("*_jkx.lang")]:
+                archive.write(member, member.relative_to(content))
+        self.module.with_name("jkx.pk4").write_bytes(pack.read_bytes())
         self.manifest = self.build / "jkx/mod.json"
-        self.metadata = {"name": "JKX", "version": "0.13.2", "releaseDate": "2026-11-08",
-                         "website": "https://github.com/themuffinator/openQ4", "author": "JKX contributors",
+        self.metadata = {"name": "JKX", "version": "2026.11.08", "releaseDate": "2026-11-08",
+                         "website": "https://github.com/mrnuku/jkx", "author": "JKX contributors",
                          "requiredopenQ4Version": "0.13.2"}
         self.manifest.write_text(json.dumps(self.metadata), encoding="utf-8")
 

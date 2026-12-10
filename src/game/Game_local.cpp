@@ -898,6 +898,12 @@ void idGameLocal::Init( void ) {
 
 	Printf( "------------- Initializing Game -------------\n" );
 	Printf( "gamename: %s\n", GAME_VERSION );
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		idModInfo modInfo;
+		if ( fileSystem->GetModInfo( "jkx", modInfo ) ) {
+			Printf( "JKX %s | %s\n", modInfo.version.c_str( ), cvarSystem->GetCVarString( "si_version" ) );
+		}
+	}
 	Printf( "gamedate: %s\n", __DATE__ );
 
 // RAVEN BEGIN

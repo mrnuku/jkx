@@ -7959,6 +7959,13 @@ and a packed source-grid writer remain open.
   Package/localization identity remains unchanged; incompatible JKX saves
   were removed without migration. See the existing SP parity evidence.
 
+  JKX release identity is independent of the engine, ABI, save and converter
+  versions. The manifest uses the release tag date or, for development builds,
+  the commit date with `-dev+<sha>` and a `.dirty` suffix for tracked edits.
+  Without Git history, use `SOURCE_DATE_EPOCH` or the current UTC date and
+  `-dev+source`. The engine compatibility field still uses the openQ4 base
+  version. See [packaging](release-completion.md#jkx-windows-player-package).
+
   gameplay and presentation in bounded reviewed components with explicit types,
   consistent formatting, diagnostics, builds and relevant behavior evidence.
   The rebuilt game module must contain no STL use in game-owned code; use the
