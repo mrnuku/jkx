@@ -893,7 +893,7 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 	out.Text( "\"\n\"q3_light_style\" \"" );
 	out.Integer( light.style );
 	out.Text( "\"\n" );
-	out.VectorKey( "origin", bounds.trimmed ? bounds.origin : light.origin );
+	out.VectorKey( "origin", light.origin );
 	float color[ 3 ] = { };
 	if ( !light.subtractive ) {
 		for ( int component = 0; component < 3; ++component ) {
@@ -934,6 +934,7 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 		const float radius[ 3 ] = { light.nativeRadius, light.nativeRadius, light.nativeRadius };
 		out.VectorKey( "light_radius", bounds.trimmed ? bounds.radius : radius );
 		if ( bounds.trimmed ) {
+			out.VectorKey( "light_origin", bounds.origin );
 			out.VectorKey( "light_center", bounds.center );
 			out.Text( "\"q3_point_trim_escape_mask\" \"" );
 			out.Integer( bounds.escapedFaces );
