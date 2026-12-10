@@ -1,0 +1,23 @@
+diff --git a/code/AssetLib/MD5/MD5Parser.cpp b/code/AssetLib/MD5/MD5Parser.cpp
+index 03b4044..7682fa5 100644
+--- a/code/AssetLib/MD5/MD5Parser.cpp
++++ b/code/AssetLib/MD5/MD5Parser.cpp
+@@ -204,13 +204,12 @@ bool MD5Parser::ParseSection(Section &out) {
+         } else if (!IsSpaceOrNewLine(*buffer)) {
+             // it is an element at global scope. Parse its value and go on
+             sz = buffer;
+-            while (!IsSpaceOrNewLine(*buffer++)) {
+-                if (buffer == bufferEnd) {
+-                    return false;
+-		        }
++            while (buffer < bufferEnd && !IsSpaceOrNewLine(*buffer)) {
++                ++buffer;
+             }
+-            out.mGlobalValue = std::string(sz, (uintptr_t)(buffer - sz));
+-            continue;
++            out.mGlobalValue.assign(sz, buffer);
++            // Leave the delimiter to the section separator below, including a single LF.
++            break;
+         }
+         break;
+     }
