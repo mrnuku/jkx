@@ -57,6 +57,12 @@ function Read-Member($member, $destination) {
     }
     throw "Required retail asset missing: $member"
 }
+function Get-Sha256($path) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($path)
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+    finally { $stream.Dispose(); $sha.Dispose() }
+}
 function Require-Output($relative) {
     $file = Get-Item -LiteralPath (Join-Path $game $relative)
     if (!$file.Length) { throw "Empty conversion output: $relative" }
@@ -140,7 +146,7 @@ if ($Setup) {
     $plan = Get-Content -LiteralPath "$PSScriptRoot/conversion.json" -Raw | ConvertFrom-Json
     $grids = "$PSScriptRoot/jkx/jkx_grids.pk4"
     $prebaked = Test-Path -LiteralPath $grids -PathType Leaf
-    if ($prebaked -and (Get-FileHash -LiteralPath $grids -Algorithm SHA256).Hash -ne $plan.gridPackHash) {
+    if ($prebaked -and (Get-Sha256 $grids) -ne $plan.gridPackHash) {
         throw 'The lighting pack does not match this release. Extract the matching jkx_grids.pk4 or remove it to bake locally.'
     }
     [IO.Directory]::CreateDirectory($pending) | Out-Null
@@ -164,12 +170,8 @@ if ($Setup) {
         } else {
             $bsp = "$pending/input/$stem.bsp"
             Read-Member "maps/$stem.bsp" $bsp
-            if ($spec.sha256) {
-                $sha = [Security.Cryptography.SHA256]::Create()
-                $stream = [IO.File]::OpenRead($bsp)
-                try { $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
-                finally { $stream.Dispose(); $sha.Dispose() }
-                if ($digest -ne $spec.sha256) { throw "Unexpected retail BSP for $stem" }
+            if ($spec.sha256 -and (Get-Sha256 $bsp) -ne $spec.sha256) {
+                throw "Unexpected retail BSP for $stem"
             }
             $lines = foreach ($cmd in $spec.commands) { Format-Command $cmd }
             if (!(Test-Path -LiteralPath "$maps/$stem.scene-ok")) {
@@ -193,7 +195,7 @@ if ($Setup) {
         if ($prebaked -or !(Test-Path -LiteralPath "$maps/$stem.grid-ok")) {
             Compile-Map $stem
             if ($prebaked) {
-                if ((Get-FileHash -LiteralPath "$maps/$stem.map" -Algorithm SHA256).Hash -ne $spec.gridMapHash) {
+                if ((Get-Sha256 "$maps/$stem.map") -ne $spec.gridMapHash) {
                     throw "The $stem map differs from the lighting pack. Remove jkx_grids.pk4 and run setup again to bake locally."
                 }
                 Write-Host "JKX: $stem uses jkx_grids.pk4"
