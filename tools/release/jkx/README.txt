@@ -3,7 +3,8 @@ JKX for Windows x64
 Extract the entire ZIP into a writable folder. Run Setup-JKX.cmd once.
 Keep Quake 4 and Jedi Outcast installed. Setup looks in Steam libraries and
 otherwise opens a folder picker. It converts the installed Outcast assets,
-compiles Kejim Post, Kejim Base and Pit, and bakes their light grids locally.
+compiles Kejim Post and Pit, and bakes their light grids locally.
+Kejim Post is standalone. The exit to Kejim Base is disabled in this build.
 Setup requires time and several GB of free space. Progress appears in the
 console and detailed logs are under content.pending\jkx\logs during setup.
 

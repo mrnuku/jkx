@@ -19,9 +19,9 @@ The first stop is **Jedi Outcast single-player**. Follow Jan into the Imperial o
 
 | Map | Gameplay | Fresh Windows setup |
 | --- | --- | --- |
-| **[Kejim Post][post]** · `kejim_post` | Playable · infiltration, security codes and the bridge | Included, blocked by Kejim Base |
-| **Kejim Base** · `kejim_base` | Playable on an earlier build · mission testing continues | Blocked by a map leak |
-| **Pit** · `pit` | Playable · duel Tavion in the original arena | Included, blocked by Kejim Base |
+| **[Kejim Post][post]** · `kejim_post` | Playable · infiltration, security codes and the bridge | Included as a standalone mission |
+| **Kejim Base** · `kejim_base` | Playable on an earlier build · mission testing continues | Temporarily excluded due to a map leak |
+| **Pit** · `pit` | Playable · duel Tavion in the original arena | Included |
 | **[Pit 2][pit2]** · `pit2` | Playable · JKX arena variant with revised lighting and a boss meter | [Separate development build](../tools/build/bake_pit2.py) |
 
 The transition between the Kejim missions still needs a full playthrough on a fresh build. The remaining Outcast missions, starting with Artus Mine, and the Jedi Academy campaign are not yet playable. See [campaign coverage](../docs/dev/jkx-sp-parity.md#campaign-coverage) for the full mission list.
@@ -31,7 +31,7 @@ The transition between the Kejim missions still needs a full playthrough on a fr
 You’ll need **Quake 4** and **Jedi Outcast** installed, plus several GB of free space. JKX converts the game data locally from your own copies.
 
 > [!IMPORTANT]
-> Fresh setup currently stops while compiling Kejim Base. The steps below apply to a packaged Windows build once that blocker is resolved. GitHub’s **Download ZIP** contains source code.
+> Use the Windows x64 package. GitHub’s **Download ZIP** contains source code. This build ends at Kejim Post and does not continue into Kejim Base.
 
 1. Extract the Windows x64 package into a writable folder.
 2. Run `Setup-JKX.cmd` once. It checks your Steam libraries and asks you to locate either game if needed. Leave it running while it converts the maps and bakes the lighting.
@@ -39,7 +39,6 @@ You’ll need **Quake 4** and **Jedi Outcast** installed, plus several GB of fre
 
 ```bat
 Start-JKX.cmd -Map kejim_post
-Start-JKX.cmd -Map kejim_base
 Start-JKX.cmd -Map pit
 ```
 
