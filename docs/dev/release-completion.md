@@ -10,7 +10,7 @@ does not restore the withdrawn release. See
 
 ## JKX Windows player package
 
-- [JKX 2026.12.10](releases/jkx-2026.12.10.md) includes standalone Kejim Post and Pit. Setup omits Kejim Base while its brush-world leak is open. The development campaign still checks the Post exit against a compiled Base destination.
+- [JKX 2026.12.10](releases/jkx-2026.12.10.md) includes standalone Kejim Post, Pit and Pit 2 with a separate two-bounce lighting pack. Setup omits Kejim Base while its brush-world leak is open. The development campaign still checks the Post exit against a compiled Base destination.
 - JKX includes the core openQ4 pack. Quake 4 light grids and load screens are optional for JKX. Installed packs still require matching checksums.
 
 - Extract the Windows ZIP into a writable directory and run `Setup-JKX.cmd`. Setup finds the installed Quake 4 and Jedi Outcast Steam libraries or opens a folder picker. It converts the retail content locally. Run `Start-JKX.cmd` to play.

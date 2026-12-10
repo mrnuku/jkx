@@ -22,11 +22,30 @@ spec.loader.exec_module(check)
 
 
 class ReleaseMapTests(unittest.TestCase):
+    def test_grid_pack_only_contains_matching_two_bounce_grids(self):
+        plan = package.recipe()
+        (ROOT / '.tmp').mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / '.tmp') as tmp:
+            folder = Path(tmp)
+            for stem in plan["maps"]:
+                (folder / f"{stem}.map").write_bytes(b"map")
+                (folder / f"{stem}.lightgrid").write_text(
+                    f'map "maps/jk2/{stem}" bounces 2 settingsHash 0x12345678')
+                (folder / f"{stem}.lightgridpack").write_bytes(b"LGPK" + bytes(12) + b"xV4\x12!")
+            target = folder / "jkx_grids.pk4"
+            package.build_grids(target, plan, folder, folder / "pit2.map")
+            with ZipFile(target) as archive:
+                self.assertEqual(archive.namelist(), [f"maps/jk2/{stem}.lightgridpack" for stem in plan["maps"]])
+            (folder / "pit.lightgrid").write_text("bounces 1")
+            with self.assertRaisesRegex(ValueError, "pit"):
+                package.build_grids(folder / "bad.pk4", plan, folder, folder / "pit2.map")
+
     def test_standalone_post_does_not_require_base(self):
         maps = package.recipe()["maps"]
-        self.assertEqual(list(maps), ["kejim_post", "pit"])
+        self.assertEqual(list(maps), ["kejim_post", "pit", "pit2"])
         self.assertNotIn("jk2-next-base", maps["kejim_post"]["commands"][0])
-        for entry in maps.values():
+        self.assertEqual(maps["pit2"], {"source": "pit2.map"})
+        for entry in (maps["kejim_post"], maps["pit"]):
             self.assertIn("brush-world", entry["commands"][0])
         campaign = package.campaign
         linked = campaign.scene_arguments(Path("retail"), "post", Path("post.bsp"), campaign.GROUPED_GRID_LIGHTING)

@@ -3,13 +3,15 @@ JKX for Windows x64
 Extract the entire ZIP into a writable folder. Run Setup-JKX.cmd once.
 Keep Quake 4 and Jedi Outcast installed. Setup looks in Steam libraries and
 otherwise opens a folder picker. It converts the installed Outcast assets,
-compiles Kejim Post and Pit, and bakes their light grids locally.
+compiles Kejim Post, Pit and the included pit2.map, and checks the grids
+in jkx\jkx_grids.pk4. Without that file setup bakes lighting locally.
 Kejim Post is standalone. The exit to Kejim Base is disabled in this build.
 Setup requires time and several GB of free space. Progress appears in the
 console and detailed logs are under content.pending\jkx\logs during setup.
 
 Start-JKX.cmd opens the menu. Start-JKX.cmd -Map kejim_post and
-Start-JKX.cmd -Map pit start those maps directly. Saves and settings go in
+Start-JKX.cmd -Map pit start those maps directly.
+Use Start-JKX.cmd -Map pit2 for the edited arena. Saves and settings go in
 %LOCALAPPDATA%\JKX\player. Neither Python nor a source checkout is required.
 
 For unattended setup use Setup-JKX.cmd -Quake4 "Q4 folder" -Outcast "JO folder".

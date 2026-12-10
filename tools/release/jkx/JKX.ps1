@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([switch]$Setup, [string]$Quake4, [string]$Outcast,
-      [ValidateSet('menu','kejim_post','pit')][string]$Map='menu',
+      [ValidateSet('menu','kejim_post','pit','pit2')][string]$Map='menu',
       [switch]$SmokeTest)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -138,6 +138,11 @@ if ($Setup) {
     $retail = Find-Game $Outcast 'Jedi Outcast' $libraries
     $archives = Get-ChildItem -LiteralPath $retail -Filter '*.pk3' -File | Sort-Object Name -Descending
     $plan = Get-Content -LiteralPath "$PSScriptRoot/conversion.json" -Raw | ConvertFrom-Json
+    $grids = "$PSScriptRoot/jkx/jkx_grids.pk4"
+    $prebaked = Test-Path -LiteralPath $grids -PathType Leaf
+    if ($prebaked -and (Get-FileHash -LiteralPath $grids -Algorithm SHA256).Hash -ne $plan.gridPackHash) {
+        throw 'The lighting pack does not match this release. Extract the matching jkx_grids.pk4 or remove it to bake locally.'
+    }
     [IO.Directory]::CreateDirectory($pending) | Out-Null
     $game = Join-Path $pending 'jkx'
     $maps = Join-Path $game 'maps/jk2'
@@ -153,39 +158,50 @@ if ($Setup) {
         foreach ($path in $phase.outputs) { Require-Output $path }
     }
     foreach ($stem in $plan.maps.PSObject.Properties.Name) {
-        $bsp = "$pending/input/$stem.bsp"
-        Read-Member "maps/$stem.bsp" $bsp
         $spec = $plan.maps.$stem
-        if ($spec.sha256) {
-            $sha = [Security.Cryptography.SHA256]::Create()
-            $stream = [IO.File]::OpenRead($bsp)
-            try { $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
-            finally { $stream.Dispose(); $sha.Dispose() }
-            if ($digest -ne $spec.sha256) { throw "Unexpected retail BSP for $stem" }
-        }
-        $lines = foreach ($cmd in $spec.commands) { Format-Command $cmd }
-        if (!(Test-Path -LiteralPath "$maps/$stem.scene-ok")) {
-            Invoke-Phase "$stem-scene" @($lines)
-            foreach ($suffix in 'map','entities.json','waypoints') { Require-Output "maps/jk2/$stem.$suffix" }
-            if ($stem -ne 'pit') {
-                foreach ($suffix in 'script','sightgrid') { Require-Output "maps/jk2/$stem.$suffix" }
+        if ($spec.source) {
+            [IO.File]::Copy("$PSScriptRoot/$($spec.source)","$maps/$stem.map",$true)
+        } else {
+            $bsp = "$pending/input/$stem.bsp"
+            Read-Member "maps/$stem.bsp" $bsp
+            if ($spec.sha256) {
+                $sha = [Security.Cryptography.SHA256]::Create()
+                $stream = [IO.File]::OpenRead($bsp)
+                try { $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+                finally { $stream.Dispose(); $sha.Dispose() }
+                if ($digest -ne $spec.sha256) { throw "Unexpected retail BSP for $stem" }
             }
-            [IO.File]::WriteAllText("$maps/$stem.scene-ok",'')
+            $lines = foreach ($cmd in $spec.commands) { Format-Command $cmd }
+            if (!(Test-Path -LiteralPath "$maps/$stem.scene-ok")) {
+                Invoke-Phase "$stem-scene" @($lines)
+                foreach ($suffix in 'map','entities.json','waypoints') { Require-Output "maps/jk2/$stem.$suffix" }
+                if ($stem -ne 'pit') {
+                    foreach ($suffix in 'script','sightgrid') { Require-Output "maps/jk2/$stem.$suffix" }
+                }
+                [IO.File]::WriteAllText("$maps/$stem.scene-ok",'')
+            }
         }
         if ([IO.File]::ReadAllText("$maps/$stem.map").Contains('// source solid leaf ')) {
             throw "Unexpected reconstructed solid leaves in $stem. Check the converter and pending setup files."
         }
-        if ($stem -ne 'pit' -and !(Test-Path -LiteralPath "$maps/$stem.fit-ok")) {
+        if (!$spec.source -and $stem -ne 'pit' -and !(Test-Path -LiteralPath "$maps/$stem.fit-ok")) {
             Compile-Map $stem
             Fit-Map $stem
             [IO.File]::WriteAllText("$maps/$stem.fit-ok",'')
         }
-        if (!(Test-Path -LiteralPath "$maps/$stem.grid-ok")) {
+        if (!$spec.source) { [IO.File]::Delete($bsp) }
+        if ($prebaked -or !(Test-Path -LiteralPath "$maps/$stem.grid-ok")) {
             Compile-Map $stem
-            Bake-Map $stem
-            [IO.File]::WriteAllText("$maps/$stem.grid-ok",'')
+            if ($prebaked) {
+                if ((Get-FileHash -LiteralPath "$maps/$stem.map" -Algorithm SHA256).Hash -ne $spec.gridMapHash) {
+                    throw "The $stem map differs from the lighting pack. Remove jkx_grids.pk4 and run setup again to bake locally."
+                }
+                Write-Host "JKX: $stem uses jkx_grids.pk4"
+            } else {
+                Bake-Map $stem
+            }
+            if (!$prebaked) { [IO.File]::WriteAllText("$maps/$stem.grid-ok",'') }
         }
-        [IO.File]::Delete($bsp)
     }
     # The conversion profile uses a muted, hidden window. Keep those archived
     # cvars out of the game's search path when the player starts the release.
@@ -212,6 +228,9 @@ if ($SmokeTest) {
     $argsList += @('+set','developer','1','+set','r_windowWidth','1280','+set','r_windowHeight','720','+set','r_mode','-1','+set','r_hiddenWindow','1','+set','win_noActivate','1','+set','r_borderless','0','+set','s_volume','0','+set','s_musicVolume','0','+set','com_skipLogoVideos','1','+set','com_skipModVideos','1','+set','g_autoSkipCinematics','1','+set','com_skipLoadingContinue','1','+set','com_loadingContinueAutoAdvance','1','+set','logFile','2','+set','logFileName',"logs/verify-$Map.log",'+map',"jk2/$Map",'+wait','180','+screenshot',"screenshots/verify_$Map.png",'+echo','JKX_PLAYABLE','+quit')
     & $client @argsList | Out-Null
     $text = [IO.File]::ReadAllText("$player/jkx/logs/verify-$Map.log")
+    if ((Test-Path -LiteralPath "$PSScriptRoot/jkx/jkx_grids.pk4") -and !$text.Contains("Loaded light-grid pack maps/jk2/$Map.lightgridpack")) {
+        throw "Packaged light grid did not load for $Map"
+    }
     if ($LASTEXITCODE -ne 0 -or !$text.Contains("Map: jk2/$Map") -or !$text.Contains('JKX_PLAYABLE') -or $text -notmatch 'SpawnPlayer|Spawning player|Spawned player|map spawned' -or $text -match '(?im)^(?:\^\d)*(?:FATAL(?: ERROR)?|ERROR):') { throw "Gameplay check failed: $Map" }
 } else {
     if ($Map -ne 'menu') { $argsList += @('+map',"jk2/$Map") }
