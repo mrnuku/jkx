@@ -597,7 +597,8 @@ def export_assets(run, game: Path, retail: Path) -> None:
         require_file(game / "models/jk2" / name)
 
 
-def scene_arguments(retail: Path, kind: str, source: Path, lighting: str, *, brush_world: bool = True) -> list[str]:
+def scene_arguments(retail: Path, kind: str, source: Path, lighting: str, *, brush_world: bool = True,
+                    link_base: bool = True) -> list[str]:
     stem = STEMS[kind]
     command = ["+jkxQ3Convert"]
     command.extend(("--namespace", ASSET_NAMESPACE))
@@ -609,7 +610,7 @@ def scene_arguments(retail: Path, kind: str, source: Path, lighting: str, *, bru
     command.append("jk2-runners")
     command.append("brush-world" if brush_world else "inline-world")
     command.append("jk2-player-kyle")
-    if kind == "post":
+    if kind == "post" and link_base:
         command.extend(("jk2-next-base", STEMS["base"]))
     if lighting != "retained":
         command.append("skip-provisional-ramps")

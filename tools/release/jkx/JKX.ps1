@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([switch]$Setup, [string]$Quake4, [string]$Outcast,
-      [ValidateSet('menu','kejim_post','kejim_base','pit')][string]$Map='menu',
+      [ValidateSet('menu','kejim_post','pit')][string]$Map='menu',
       [switch]$SmokeTest)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -152,7 +152,7 @@ if ($Setup) {
         }
         foreach ($path in $phase.outputs) { Require-Output $path }
     }
-    foreach ($stem in 'kejim_base','kejim_post','pit') {
+    foreach ($stem in $plan.maps.PSObject.Properties.Name) {
         $bsp = "$pending/input/$stem.bsp"
         Read-Member "maps/$stem.bsp" $bsp
         $spec = $plan.maps.$stem
@@ -189,7 +189,7 @@ if ($Setup) {
     }
     # The conversion profile uses a muted, hidden window. Keep those archived
     # cvars out of the game's search path when the player starts the release.
-    foreach ($stem in 'kejim_base','kejim_post','pit') {
+    foreach ($stem in $plan.maps.PSObject.Properties.Name) {
         foreach ($checkpoint in 'scene-ok','fit-ok','grid-ok') { [IO.File]::Delete("$maps/$stem.$checkpoint") }
     }
     [IO.File]::Delete("$game/openQ4Config.cfg")

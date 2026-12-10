@@ -13,9 +13,24 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
+import package_jkx_windows as package
+
 spec = importlib.util.spec_from_file_location("module_check", Path(__file__).with_name("mod_module.py"))
 check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
+
+
+class ReleaseMapTests(unittest.TestCase):
+    def test_standalone_post_does_not_require_base(self):
+        maps = package.recipe()["maps"]
+        self.assertEqual(list(maps), ["kejim_post", "pit"])
+        self.assertNotIn("jk2-next-base", maps["kejim_post"]["commands"][0])
+        for entry in maps.values():
+            self.assertIn("brush-world", entry["commands"][0])
+        campaign = package.campaign
+        linked = campaign.scene_arguments(Path("retail"), "post", Path("post.bsp"), campaign.GROUPED_GRID_LIGHTING)
+        self.assertEqual(linked[linked.index("jk2-next-base") + 1], "kejim_base")
 
 
 class PackagingTests(unittest.TestCase):

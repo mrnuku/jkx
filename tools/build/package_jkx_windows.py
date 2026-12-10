@@ -56,11 +56,13 @@ def recipe():
     phase("movies", [convert("roq", retail, "video/" + name + ".roq", name)
                      for name in ("jk0101", "jk0101_sw")], ["video/jk2/jk0101.roq","video/jk2/jk0101_sw.roq"])
     maps = {}
-    for kind, stem in campaign.STEMS.items():
-        args = campaign.scene_arguments(Path(retail), kind, Path("@bsp@"), campaign.GROUPED_GRID_LIGHTING)
-        maps[stem] = {"commands": [[args[0][1:], *args[1:]]], "sha256": campaign.MAP_HASHES[kind]}
-        for cmd, tail in (("sight-grid", []), ("waypoints", [retail])):
-            maps[stem]["commands"].append(convert("--namespace", "jk2", cmd, "@bsp@", stem, *tail))
+    # Standalone Post must not require a compiled Base destination.
+    stem = campaign.STEMS["post"]
+    args = campaign.scene_arguments(Path(retail), "post", Path("@bsp@"), campaign.GROUPED_GRID_LIGHTING,
+                                    link_base=False)
+    maps[stem] = {"commands": [[args[0][1:], *args[1:]]], "sha256": campaign.MAP_HASHES["post"]}
+    for cmd, tail in (("sight-grid", []), ("waypoints", [retail])):
+        maps[stem]["commands"].append(convert("--namespace", "jk2", cmd, "@bsp@", stem, *tail))
     # Pit uses the retail point lights and its standalone Tavion player setup.
     maps["pit"] = {"commands": [convert("--namespace", "jk2", "scene", "@bsp@", "0", "pit", retail, "brush-world"),
                                 convert("--namespace", "jk2", "waypoints", "@bsp@", "pit", retail)]}
@@ -72,7 +74,7 @@ def main():
     parser.add_argument("--runtime", type=Path, default=ROOT / ".install")
     parser.add_argument("--output", type=Path, help="defaults to builddir/jkx-<version>-windows-x64.zip")
     parser.add_argument("--test-install", type=Path, metavar="EMPTY_DIRECTORY",
-                        help="extract this ZIP, run retail setup and enter all three maps on Windows")
+                        help="extract this ZIP, run retail setup and enter each packaged map on Windows")
     args = parser.parse_args()
     default_name = archive_name(args.runtime / "jkx/mod.json")
     if args.output is None:
@@ -108,7 +110,7 @@ def main():
         run = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-STA",
                "-File", str(install / "JKX.ps1")]
         subprocess.run([*run, "-Setup"], cwd=install, check=True)
-        for stem in ("kejim_post", "kejim_base", "pit"):
+        for stem in json.loads((install / "conversion.json").read_text(encoding="utf-8"))["maps"]:
             print(f"Checking gameplay in {stem}", flush=True)
             subprocess.run([*run, "-Map", stem, "-SmokeTest"], cwd=install, check=True)
 
