@@ -30,8 +30,11 @@ def install():
     with archive.open("rb") as source:
         if hashlib.file_digest(source, "sha256").hexdigest() != DIGEST:
             raise ValueError(f"Unexpected checksum for {archive}")
+    from netradiant_assimp import build
+    importer = build(ROOT)
     with zipfile.ZipFile(archive) as release:
         release.extractall(EDITOR)
+    shutil.copy2(importer, EDITOR / importer.name)
     packs = EDITOR / "gamepacks"
     game = ET.parse(packs / "games/q4.game")
     game.getroot().attrib.update(
@@ -69,6 +72,7 @@ def command(q4, map_file):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install", action="store_true", help="stage the Windows editor, JKX profile and launcher")
+    parser.add_argument("--debug", action="store_true", help="run the editor under GDB and print the stack on a stop")
     parser.add_argument("--q4", type=Path, default=DEFAULT_Q4, help="retail Quake 4 directory")
     parser.add_argument("map", type=Path, nargs="?", help="optional .map to open")
     args = parser.parse_args()
@@ -76,5 +80,14 @@ if __name__ == "__main__":
         parser.error("this launcher uses the Windows x64 distribution")
     if args.install:
         install()
+    elif args.debug:
+        debugger_bin = ROOT / ".tmp/netradiant-build/deps/mingw64/bin"
+        msys_bin = Path(os.environ.get("MINGW_PREFIX", "C:/msys64/mingw64")) / "bin"
+        env = os.environ.copy()
+        env["PATH"] = os.pathsep.join((str(debugger_bin), str(msys_bin), env["PATH"]))
+        subprocess.run([debugger_bin / "gdb.exe", "-q", "-ex", "set pagination off",
+                        "-ex", "set cwd " + EDITOR.as_posix(), "-ex", "set environment PATH " + os.environ["PATH"], "-ex", "run",
+                        "-ex", "thread apply all bt", "--args", *command(args.q4, args.map)],
+                       cwd=ROOT, env=env, check=True)
     else:
         subprocess.Popen(command(args.q4, args.map), cwd=EDITOR)
