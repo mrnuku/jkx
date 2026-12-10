@@ -7792,6 +7792,30 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 	return true;
 }
 
+// Brush planes in brushDef3 are model-local. Q4 adds the entity origin to
+// its texture vectors on parse, so remove that offset from the stored shift.
+static bool EntityTextureMatrix( const bspView_t &bsp, const collisionSide_t &side, const bspSurface_t &surface,
+								 const float *origin, float matrix[ 2 ][ 3 ], const mapSettings_t &settings,
+								 mapReport_t &report ) {
+	if ( !BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) ) {
+		return false;
+	}
+	if ( origin != NULL ) {
+		idMapBrushSide basis;
+		basis.SetPlane( idPlane( idVec3( side.plane.normal[ 0 ], side.plane.normal[ 1 ], side.plane.normal[ 2 ] ),
+								 -side.plane.distance ) );
+		const idVec3 rows[ 2 ] = { idVec3( matrix[ 0 ][ 0 ], matrix[ 0 ][ 1 ], matrix[ 0 ][ 2 ] ),
+								   idVec3( matrix[ 1 ][ 0 ], matrix[ 1 ][ 1 ], matrix[ 1 ][ 2 ] ) };
+		basis.SetTextureMatrix( rows );
+		idVec4 vectors[ 2 ];
+		basis.GetTextureVectors( vectors );
+		for ( int i = 0; i < 2; ++i ) {
+			matrix[ i ][ 2 ] -= vectors[ i ].ToVec3( ) * idVec3( origin[ 0 ], origin[ 1 ], origin[ 2 ] );
+		}
+	}
+	return true;
+}
+
 // A Raven brush side links to only one draw surface after the face is split.
 // Index unlinked planar fragments by shader and test only emitted brush sides.
 static bool ChargeBrushWork( uint64_t cost, const mapSettings_t &settings, mapReport_t &report ) {
@@ -8433,6 +8457,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 		settings.brushSiblings		= &brushSiblings;
 		settings.brushTextureMatrix = TexturedBrushSide;
+		settings.entityTextureMatrix = EntityTextureMatrix;
 		settings.nonBlockingFace	= NonBlockingFace;
 		settings.brushMaterials		= materials;
 		settings.nativeSurfaces		= &nativeSurfaces;
@@ -11570,7 +11595,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		idList<int> exportedUsables;
 		for ( int i = 0; i < campaign.entries.Num( ) && success; ++i ) {
 			const int usableModel = campaign.entries[ i ].usableModel;
-			if ( usableModel == 0 || campaign.entries[ i ].placedModel[ 0 ] != '\0' ||
+			if ( brushWorld || usableModel == 0 || campaign.entries[ i ].placedModel[ 0 ] != '\0' ||
 				 exportedUsables.FindIndex( usableModel ) >= 0 ) {
 				continue;
 			}
@@ -23783,11 +23808,12 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	const bool areaTrim =
 		scene && optionArgc >= 9 && idStr::Icmp( args.Argv( optionArgc - 3 ), "trim-area-sides" ) == 0;
 	const int  areaArgc	   = areaTrim ? optionArgc - 3 : optionArgc;
-	const bool brushWorld	  = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "brush-world" ) == 0;
+	const bool explicitBrush  = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "brush-world" ) == 0;
 	const bool explicitInline = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "inline-world" ) == 0;
 	const bool explicitStatic = scene && areaArgc >= 7 && idStr::Icmp( args.Argv( areaArgc - 1 ), "static-world" ) == 0;
-	const int  worldArgc	  = areaArgc - int( explicitInline || explicitStatic || brushWorld );
+	const int  worldArgc	  = areaArgc - int( explicitInline || explicitStatic || explicitBrush );
 	const bool emitRunners = scene && worldArgc >= 7 && idStr::Icmp( args.Argv( worldArgc - 1 ), "jk2-runners" ) == 0;
+	const bool brushWorld	  = explicitBrush || ( emitRunners && !explicitStatic && !explicitInline );
 	const bool inlineWorld	  = brushWorld || explicitInline || ( emitRunners && !explicitStatic );
 	const int  runnerArgc  = worldArgc - int( emitRunners );
 	const bool bakeOnlyPoints =

@@ -255,9 +255,10 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 		if ( surfaces && completeMap && validateRampMaterial && name.Icmp( moverName ) == 0 ) {
 			if ( hasRampOwner || name != moverName || classname != "func_mover" || !scriptedMover ||
 				 sourceId != moverSource || ( mover != NULL ? origin != moverOrigin : !ValidMoverOrigin( origin ) ) ||
-				 scriptAlias != moverAlias || model.Cmpn( "models/jk2/", 11 ) != 0 ||
-				 model.Length( ) <= moverModelSuffix.Length( ) ||
-				 model.Right( moverModelSuffix.Length( ) ) != moverModelSuffix ) {
+				 scriptAlias != moverAlias ||
+				 ( !( hasPrimitives && model == moverName ) &&
+				   ( model.Cmpn( "models/jk2/", 11 ) != 0 || model.Length( ) <= moverModelSuffix.Length( ) ||
+					 model.Right( moverModelSuffix.Length( ) ) != moverModelSuffix ) ) ) {
 				return false;
 			}
 			hasRampOwner = true;

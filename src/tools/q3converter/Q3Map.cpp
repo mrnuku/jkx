@@ -267,9 +267,47 @@ static bool SameShieldHalfSpace( const collisionSide_t &face, const collisionSid
 	return true;
 }
 
+static bool FindEntitySideProjection( const bspView_t &bsp, const bspModel_t &model, const collisionSide_t &face,
+									  const mapScriptRunner_t &owner, const mapSettings_t &settings,
+									  mapReport_t &report, float rows[ 2 ][ 3 ] ) {
+	const int shader = face.source.shader;
+	if ( owner.collisionOnlyMover || settings.brushMaterials[ shader ] == NULL ||
+		 ( face.shader.surfaceFlags & raven::SURF_NODRAW ) ||
+		 ( owner.consoleSymbolOverlay && strstr( face.shader.name, "_puzzle0" ) == NULL ) ) {
+		return false;
+	}
+	// Prefer the compiler's side link. A split face can instead link from a
+	// sibling on the same submodel and shader. Internal sides have no draw UVs.
+	for ( int j = -1; j < model.surfaceCount; ++j ) {
+		const int index = j < 0 ? face.source.surface : model.firstSurface + j;
+		if ( index < model.firstSurface || index >= model.firstSurface + model.surfaceCount ) {
+			continue;
+		}
+		if ( !Poll( settings, report ) || report.references >= settings.geometry.limits.maximumReferences ) {
+			report.error = MAP_GEOMETRY_ERROR;
+			return false;
+		}
+		++report.references;
+		bspSurface_t surface;
+		if ( !bsp.ReadSurface( index, surface ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		if ( surface.type == MST_PLANAR && surface.shader == shader &&
+			 settings.entityTextureMatrix( bsp, face, surface, owner.scriptedMover ? owner.origin : NULL, rows,
+										   settings, report ) ) {
+			return true;
+		}
+		if ( report.error != MAP_OK ) {
+			return false;
+		}
+	}
+	return false;
+}
+
 static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model, const char *material, mapWriter_t &out,
-								  const mapSettings_t &settings, mapReport_t &report,
-								  bool canonicalCoreShield = false ) {
+								  const mapSettings_t &settings, mapReport_t &report, bool canonicalCoreShield = false,
+								  const mapScriptRunner_t *owner = NULL ) {
 	collisionHull_t hull;
 	for ( int i = 0; i < model.brushCount; ++i ) {
 		geometrySettings_t geometry = settings.geometry;
@@ -292,7 +330,7 @@ static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model,
 			if ( !Poll( settings, report ) ) {
 				return false;
 			}
-			if ( canonicalCoreShield && side >= 9 ) {
+			if ( ( canonicalCoreShield && side >= 9 ) || ( owner != NULL && hull.sides[ side ].compilerBevel ) ) {
 				continue;
 			}
 			const bspPlane_t &plane = hull.sides[ side ].plane;
@@ -302,6 +340,26 @@ static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model,
 				out.Text( " " );
 			}
 			out.Scalar( -plane.distance );
+			float				   rows[ 2 ][ 3 ];
+			const collisionSide_t &face = hull.sides[ side ];
+			if ( owner != NULL && FindEntitySideProjection( bsp, model, face, *owner, settings, report, rows ) ) {
+				out.Text( " ) ( " );
+				for ( int row = 0; row < 2; ++row ) {
+					out.Text( "( " );
+					for ( int col = 0; col < 3; ++col ) {
+						out.Scalar( rows[ row ][ col ] );
+						out.Text( " " );
+					}
+					out.Text( ") " );
+				}
+				out.Text( ") \"" );
+				out.Text( settings.brushMaterials[ face.source.shader ] );
+				out.Text( "\"\n" );
+				continue;
+			}
+			if ( report.error != MAP_OK ) {
+				return false;
+			}
 			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
 			out.Text( material );
 			out.Text( "\"\n" );
@@ -475,7 +533,7 @@ static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind,
 
 // Preserve the original Bezier control mesh and its texture coordinates.
 static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, const mapSettings_t &settings,
-								 mapReport_t &report, mapWriter_t &out ) {
+								 mapReport_t &report, mapWriter_t &out, const float *origin = NULL ) {
 	for ( int index = 0; index < model.surfaceCount; ++index ) {
 		bspSurface_t surface;
 		if ( report.references == settings.geometry.limits.maximumReferences ) {
@@ -530,7 +588,7 @@ static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, 
 				}
 				out.Text( "( " );
 				for ( int axis = 0; axis < 3; ++axis ) {
-					out.Scalar( vertex.xyz[ axis ] );
+					out.Scalar( vertex.xyz[ axis ] + ( origin != NULL ? origin[ axis ] : 0.0f ) );
 					out.Text( " " );
 				}
 				out.Scalar( draw != NULL ? vertex.st[ 0 ] : 0 );
@@ -2791,10 +2849,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Text( spawn );
 			out.Integer( runner.sourceEntity );
+			const bool editable		= settings.entityTextureMatrix != NULL && !placedBrushMover;
 			const bool hasCollision = model.brushCount > 0 && !runner.hologram;
 			const bool thinProxy	= runner.breakableThin && !hasCollision;
 			const bool shieldProxy	= runner.projectileShield && !hasCollision;
-			if ( runner.collisionOnlyMover || runner.externalBrushClip ) {
+			if ( !editable && ( runner.collisionOnlyMover || runner.externalBrushClip ) ) {
 				out.Text( "\"\n\"clipmodel\" \"models/" );
 				out.Text( settings.assetNamespace );
 				out.Text( "/" );
@@ -2802,13 +2861,19 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "_clip_b" );
 				out.Integer( runner.usableModel );
 				out.Text( ".lwo" );
-			} else if ( hasCollision ) {
+			} else if ( hasCollision && !editable ) {
 				out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
 				out.Integer( runner.sourceEntity );
 			}
 			out.Text( "\"\n\"model\" \"" );
 			if ( placedBrushMover ) {
 				out.Text( runner.placedModel );
+			} else if ( editable ) {
+				out.Text( runner.slidingDoor	 ? "q3_door_"
+						  : runner.scriptedMover ? "q3_mover_"
+						  : runner.breakable	 ? "q3_breakable_"
+												 : "q3_usable_" );
+				out.Integer( runner.sourceEntity );
 			} else if ( !runner.collisionOnlyMover ) {
 				out.Text( "models/" );
 				out.Text( settings.assetNamespace );
@@ -3005,10 +3070,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.aimUse ) {
 				out.Text( "\"aim_use\" \"1\"\n" );
 			}
-			if ( !WriteCampaignNumericParms( out, runner ) || !out.Text( "}\n" ) ) {
+			if ( !WriteCampaignNumericParms( out, runner ) ) {
 				return false;
 			}
-			if ( !hasCollision || runner.collisionOnlyMover || runner.externalBrushClip ) {
+			if ( editable ) {
+				const char *hiddenMaterial = hasCollision ? "textures/common/caulk" : "textures/common/nodraw";
+				if ( !WriteCampaignBrushes( bsp, model, hiddenMaterial, out, settings, report,
+											runner.canonicalCoreShield, &runner ) ||
+					 !WritePatchCollision( bsp, model, settings, report, out,
+										   runner.scriptedMover ? runner.origin : NULL ) ) {
+					return false;
+				}
+			}
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			if ( editable || !hasCollision || runner.collisionOnlyMover || runner.externalBrushClip ) {
 				continue;
 			}
 			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );

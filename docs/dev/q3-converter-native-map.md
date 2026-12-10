@@ -98,7 +98,7 @@ unqualified.
 
 ## Textured world brushes in Kejim
 
-The experimental `brush-world` scene option uses the RBSP world brush sides and original patch control points.
+Campaign scenes with `jk2-runners` default to `brush-world`. The converter uses the RBSP brush sides and original patch control points for the world and for inline models on gameplay entities.
 For a linked planar draw surface the exporter solves the two affine texture-coordinate rows in Q4's brush basis.
 Q3 rounds draw vertices to an eighth of a unit. For a brush plane with normal n the converter accepts a
 point-to-plane residual up to (abs(nx) + abs(ny) + abs(nz)) / 16 + 0.0005 units. The final term allows
@@ -106,8 +106,15 @@ for floating-point roundoff. All source vertices must also fit the texture proje
 Q4 compiles the rendered side with the converted material. Brush-world scenes write the residual geometry under
 `reports/` and omit the world LWO entity from the playable map. Placed models use their existing path.
 
-Pass `brush-world` after `jk2-runners` when supplying both scene options, or use `--brush-world` in
-`tools/build/convert_kejim_campaign.py` for a full conversion. A minimal geometry export is
+Doors, movers, breakables and statics retain their spawnargs and own their brush and patch primitives.
+Their model key names the owning entity so dmap generates a named inline model. Placed MD3 assets still
+use converted LWO files. On Kejim Post, 244 visible submodels contain 433 brushes and 73 patches. The
+collision-only radar mover owns another four brushes. Its visible dish remains a separate model.
+The 34 former external collision keys comprise 32 breakables, the start-open door and the radar mover.
+Two glass hulls now compile as solid without the opaque contents bit, consistent with the retail glass flags.
+The legacy world modes remain available explicitly for comparison.
+
+A minimal geometry export is
 `jkxQ3Convert scene <retail BSP> 0 <fresh stem> <retail GameData/base> brush-world`.
 
 Kejim Post F8 #127 looks from (1396.5, -981.9, -472.6), pitch -14.2, yaw 63.9. The original compiled world missed
