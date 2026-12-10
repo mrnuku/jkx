@@ -1882,7 +1882,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			if ( stage.clamp ) {
 				out.Text( "clamp\n" );
 			}
-			if ( stage.vertexColor ) {
+			if ( stage.vertexColor && !settings.vertexColorIsWhite ) {
 				out.Text( "vertexColor\n" );
 			}
 			if ( stage.inverseVertexColor ) {

@@ -688,8 +688,8 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
 							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL,
 							bool actorFill = false, bool *opaqueOccluder = NULL, bool entityModeFrames = false,
-							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false,
-							bool noSelfShadow = false ) {
+							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false, bool noSelfShadow = false,
+							bool vertexColorIsWhite = false ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
@@ -698,6 +698,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	settings.actorFill					   = actorFill;
 	settings.entityModeFrames			   = entityModeFrames;
 	settings.vertexAlphaIsOpaque		   = vertexAlphaIsOpaque;
+	settings.vertexColorIsWhite			   = vertexColorIsWhite;
 	settings.boundWorldMirror			   = boundWorldMirror;
 	settings.limits.maximumReferences	   = remainingWork;
 	settings.assumeZeroEntityTextureOffset = compiledShader != NULL;
@@ -10443,6 +10444,7 @@ static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, co
 
 enum sceneAlphaProof_t {
 	SCENE_ALPHA_UNCHECKED,
+	SCENE_RGBA_WHITE,
 	SCENE_ALPHA_OPAQUE,
 	SCENE_ALPHA_VARIABLE
 };
@@ -10471,7 +10473,9 @@ static bool VerifySceneVertexAlpha( const bspView_t &bsp, const idList<int> &use
 			return false;
 		}
 		remainingWork -= uint64_t( surface.vertexCount );
-		proof[ surface.shader ] = SCENE_ALPHA_OPAQUE;
+		if ( proof[ surface.shader ] == SCENE_ALPHA_UNCHECKED ) {
+			proof[ surface.shader ] = SCENE_RGBA_WHITE;
+		}
 		for ( int j = 0; j < surface.vertexCount; ++j ) {
 			bspVertex_t vertex;
 			if ( !bsp.ReadVertex( surface.firstVertex + j, vertex ) ) {
@@ -10481,6 +10485,9 @@ static bool VerifySceneVertexAlpha( const bspView_t &bsp, const idList<int> &use
 			if ( vertex.color[ 0 ][ 3 ] != 255 ) {
 				proof[ surface.shader ] = SCENE_ALPHA_VARIABLE;
 				break;
+			}
+			if ( vertex.color[ 0 ][ 0 ] != 255 || vertex.color[ 0 ][ 1 ] != 255 || vertex.color[ 0 ][ 2 ] != 255 ) {
+				proof[ surface.shader ] = SCENE_ALPHA_OPAQUE;
 			}
 		}
 	}
@@ -11001,8 +11008,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				assets, file != NULL ? file->view : implicitSource, file != NULL ? file->bytes : implicitBytes,
 				definition != NULL ? definition->shader : -1, other, materialStem, names[ i ], owned, remainingWork,
 				remainingOutput, remainingImageWork, definition == NULL ? shader.name : NULL, &shader, false,
-				trimWorldTriangles ? &opaqueOccluders[ i ] : NULL, false, vertexAlphaProof[ i ] == SCENE_ALPHA_OPAQUE,
-				boundWorldMirror );
+				trimWorldTriangles ? &opaqueOccluders[ i ] : NULL, false,
+				vertexAlphaProof[ i ] == SCENE_ALPHA_OPAQUE || vertexAlphaProof[ i ] == SCENE_RGBA_WHITE,
+				boundWorldMirror, false, brushWorld && vertexAlphaProof[ i ] == SCENE_RGBA_WHITE );
 			if ( success ) {
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				if ( selected >= 0 ) {

@@ -1176,6 +1176,18 @@ int MaterialFixtures( ) {
 			   plan.stages[ 0 ].vertexColor && plan.stages[ 0 ].constantAlpha &&
 			   plan.stages[ 0 ].color[ 3 ] == 127.0f / 255.0f,
 		   "verified opaque vertex alpha lost the authored constant stage alpha" );
+	for ( int i = 0; i < 2; ++i ) {
+		materialSettings_t brushSettings = bspMaterial;
+		brushSettings.vertexColorIsWhite = i != 0;
+		materialFile_t brushOutput;
+		Check( WriteMaterial( source, plan, "textures/test/brushcolor", images, 1, brushOutput, brushSettings,
+							  diagnostic ),
+			   "brush vertex color material write failed" );
+		brushOutput.bytes.Append( 0 );
+		const char *brushText = reinterpret_cast<const char *>( brushOutput.bytes.Ptr( ) );
+		Check( ( strstr( brushText, "\nvertexColor\n" ) == NULL ) == brushSettings.vertexColorIsWhite,
+			   "brush vertex modulation must be retained unless the source color is proven white" );
+	}
 	Check( PlanMaterial( source, 4, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
 			   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].sourceAlphaSpecular,
 		   "RGB-only lightmap filter rejected the unused Raven specular alpha" );

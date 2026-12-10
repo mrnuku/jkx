@@ -201,6 +201,7 @@ struct materialSettings_t {
 	bool		  assumeZeroEntityTextureOffset = false;
 	// Caller has verified opaque alpha on the exported geometry using this material.
 	bool vertexAlphaIsOpaque = false;
+	bool vertexColorIsWhite	 = false;
 	// First-person weapon receivers ignore local actor shadows without hiding world casters.
 	bool noSelfShadow = false;
 };
