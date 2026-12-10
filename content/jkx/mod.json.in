@@ -1,8 +1,8 @@
 {
   "name": "JKX",
-  "version": "@OPENQ4_VERSION_BASE@",
-  "releaseDate": "2026-11-08",
-  "website": "https://github.com/themuffinator/openQ4",
-  "author": "openQ4 JKX contributors",
+  "version": "@JKX_VERSION@",
+  "releaseDate": "@JKX_DATE@",
+  "website": "https://github.com/mrnuku/jkx",
+  "author": "JKX contributors",
   "requiredopenQ4Version": "@OPENQ4_VERSION_BASE@"
 }
