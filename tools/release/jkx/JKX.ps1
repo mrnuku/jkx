@@ -172,6 +172,9 @@ if ($Setup) {
             }
             [IO.File]::WriteAllText("$maps/$stem.scene-ok",'')
         }
+        if ([IO.File]::ReadAllText("$maps/$stem.map").Contains('// source solid leaf ')) {
+            throw "Unexpected reconstructed solid leaves in $stem. Check the converter and pending setup files."
+        }
         if ($stem -ne 'pit' -and !(Test-Path -LiteralPath "$maps/$stem.fit-ok")) {
             Compile-Map $stem
             Fit-Map $stem
