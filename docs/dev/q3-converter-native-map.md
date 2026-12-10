@@ -114,6 +114,12 @@ The 34 former external collision keys comprise 32 breakables, the start-open doo
 Two glass hulls now compile as solid without the opaque contents bit, consistent with the retail glass flags.
 The legacy world modes remain available explicitly for comparison.
 
+Non-solid player and NPC clip brushes on movers retain their collision filter.
+Kejim Post's main lift (entity 384, inline model `*152`) has four
+`textures/kejim/grate02` patches inside brush 6341, an authored
+`textures/system/clip` hull. Emitting that hull as opaque caulk causes dmap
+to discard all four panels even though the editable map contains them.
+
 A minimal geometry export is
 `jkxQ3Convert scene <retail BSP> 0 <fresh stem> <retail GameData/base> brush-world`.
 
