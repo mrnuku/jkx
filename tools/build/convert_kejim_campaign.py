@@ -597,7 +597,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
         require_file(game / "models/jk2" / name)
 
 
-def scene_arguments(retail: Path, kind: str, source: Path, lighting: str, *, brush_world: bool = False) -> list[str]:
+def scene_arguments(retail: Path, kind: str, source: Path, lighting: str, *, brush_world: bool = True) -> list[str]:
     stem = STEMS[kind]
     command = ["+jkxQ3Convert"]
     command.extend(("--namespace", ASSET_NAMESPACE))
@@ -607,8 +607,7 @@ def scene_arguments(retail: Path, kind: str, source: Path, lighting: str, *, bru
     if lighting == GROUPED_GRID_LIGHTING:
         command.append("group-points")
     command.append("jk2-runners")
-    if brush_world:
-        command.append("brush-world")
+    command.append("brush-world" if brush_world else "inline-world")
     command.append("jk2-player-kyle")
     if kind == "post":
         command.extend(("jk2-next-base", STEMS["base"]))
@@ -667,7 +666,7 @@ def refresh_staged_script(args, kind: str) -> None:
     print(f"{relative.as_posix()}: {prior_hash} -> {new_hash}")
 
 
-def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, lighting: str, *, brush_world: bool = False) -> None:
+def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, lighting: str, *, brush_world: bool = True) -> None:
     stem = STEMS[kind]
     command = scene_arguments(retail, kind, source, lighting, brush_world=brush_world)
     command.extend(("+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "sight-grid", str(source), stem))
@@ -691,6 +690,12 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
         fields = dict(re.findall(r'(?m)^"([^"]+)" "([^"]*)"$', header))
         if "name" in fields:
             native_entities[fields["name"]] = fields
+    if brush_world:
+        external_brush = re.compile(rf"models/{ASSET_NAMESPACE}/{re.escape(stem)}_(?:clip_)?b[0-9]+\.lwo", re.I)
+        for name, fields in native_entities.items():
+            for key in ("model", "clipmodel"):
+                if external_brush.fullmatch(fields.get(key, "")):
+                    raise ValueError(f"{name} still stores its BSP brush geometry in an external {key}")
     restored_classes = {
         "misc_trip_mine": "q3_tripmine_",
         "misc_exploding_crate": "q3_breakable_",
@@ -734,10 +739,12 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
         for name in ("radar_dish", "radar_dish1"):
             if radar_movers.get(name, {}).get("cinematic") != "1":
                 raise ValueError(f"Post scene is missing its cinematic mover {name}")
-        radar_clip = radar_movers["radar_dish1"].get("clipmodel")
-        if not radar_clip:
-            raise ValueError("Post scene is missing its authored radar collision")
-        require_file((profile / "jkx" / radar_clip).with_suffix(".cm"))
+        radar = radar_movers["radar_dish1"]
+        if radar.get("model") != radar.get("name"):
+            radar_clip = radar.get("clipmodel")
+            if brush_world or not radar_clip:
+                raise ValueError("Post scene is missing radar collision on its mover")
+            require_file((profile / "jkx" / radar_clip).with_suffix(".cm"))
         jan = '"classname" "jan"\n"name" "q3_jan_347"\n"q3_source_entity" "347"\n"source_targetname" "jan"'
         jan_fields = mapped.partition(jan)[2].split("\n}", 1)[0]
         if ('"def_attach_e11" "jan_e11_held"' not in jan_fields
@@ -1161,7 +1168,12 @@ def refresh_staged(args: argparse.Namespace) -> None:
         if source.is_file():
             if destination.exists():
                 if not os.path.samefile(source, destination):
-                    raise ValueError(f"Unexpected converter asset file: {destination}")
+                    # Atomic staging replaces the source inode. Refresh its old
+                    # hard link only inside the converter-owned lookup overlay.
+                    if not destination.is_file() or destination.resolve() != destination or not destination.is_relative_to(overlay_game):
+                        raise ValueError(f"Unexpected converter asset file: {destination}")
+                    destination.unlink()
+                    os.link(source, destination)
             else:
                 os.link(source, destination)
             return
@@ -1224,6 +1236,12 @@ def refresh_staged(args: argparse.Namespace) -> None:
         # Post validates its destination against the converted Base map.
         for kind in ("base", "post"):
             export_scene(run, scratch, retail, kind, bsps[kind], args.lighting, brush_world=args.brush_world)
+            if args.omit_solid_leaves:
+                from omit_solid_leaves import omit_solid_leaves
+                path = scratch / campaign_map_dir(kind) / (STEMS[kind] + ".map")
+                compact, count = omit_solid_leaves(path.read_bytes())
+                path.write_bytes(compact)
+                print(f"{kind}: omitted {count} reconstructed solid-leaf brushes", flush=True)
             compile_scene(run, runtime, scratch, kind)
             scene = f"jk2/{STEMS[kind]}"
             checked = run(f"{kind}-load-check", [
@@ -1316,7 +1334,8 @@ def main() -> None:
     parser.add_argument("--title", required=True, choices=("jk2",))
     parser.add_argument("--retail-base", type=Path, required=True)
     parser.add_argument("--q4-basepath", type=Path, required=True)
-    parser.add_argument("--brush-world", action="store_true", help="use native textured world brushes and patches in the scene export")
+    parser.add_argument("--brush-world", action=argparse.BooleanOptionalAction, default=True,
+                        help="export editable world and entity brushes and patches (default: enabled)")
     parser.add_argument("--lighting", choices=("retained", "raycast-all-live", GROUPED_GRID_LIGHTING), default="retained",
                         help="use retained lights, ray-trimmed surface lights, or grouped lights with native grids")
     parser.add_argument("--output", type=Path, help="fresh profile path inside this workspace's .tmp")
@@ -1324,12 +1343,15 @@ def main() -> None:
     parser.add_argument("--refresh-staged-script", choices=("post", "base"), help="regenerate only a staged campaign mission script")
     parser.add_argument("--source-bsp", type=Path, help="extracted retail BSP for a script-only refresh")
     parser.add_argument("--refresh-staged", action="store_true", help="reconvert staged maps using existing assets and one reusable scratch profile")
+    parser.add_argument("--omit-solid-leaves", action="store_true", help="omit reconstructed solid-leaf brushes before compiling staged brush-world maps")
     parser.add_argument("--refresh-staged-surfaces", choices=("post", "base", "both"),
                         help="refresh the selected staged surface lights and grids in .install")
     parser.add_argument("--refresh-staged-post-surfaces", action="store_true",
                         help="refresh only the current Kejim Post surface lights and grid in .install")
     parser.add_argument("--timeout", type=int, default=900, help="seconds per native phase")
     args = parser.parse_args()
+    if args.omit_solid_leaves and not (args.refresh_staged and args.brush_world):
+        parser.error("--omit-solid-leaves requires --refresh-staged and --brush-world")
     if sys.platform not in ("win32", "linux") or args.timeout < 1:
         parser.error("Requires the Windows/Linux staged client and a positive timeout")
 

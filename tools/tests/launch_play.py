@@ -29,6 +29,11 @@ class LauncherTest(unittest.TestCase):
                 Path("retail"), kind, Path("input.bsp"), "raycast-grouped-grid")
             index = arguments.index("--namespace")
             self.assertEqual(arguments[index + 1], "jk2")
+            self.assertIn("brush-world", arguments)
+            legacy = converter["scene_arguments"](
+                Path("retail"), kind, Path("input.bsp"), "retained", brush_world=False)
+            self.assertIn("inline-world", legacy)
+            self.assertNotIn("brush-world", legacy)
 
     def test_content_overlay_plan_and_quicksave(self):
         scratch = ROOT / ".tmp/jkx"
