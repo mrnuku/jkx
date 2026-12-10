@@ -1,0 +1,113 @@
+"""Build the standalone Windows JKX player ZIP from the staged Release runtime."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from zipfile import ZIP_DEFLATED, ZipFile
+
+import convert_kejim_campaign as campaign
+
+ROOT = Path(__file__).resolve().parents[2]
+TEMPLATES = ROOT / "tools/release/jkx"
+FILES = (
+    "openQ4-client_x64.exe", "renderer-gl_x64.dll", "OpenAL32.dll",
+    "baseoq4/game-sp_x64.dll", "baseoq4/mod.json", "baseoq4/pak0.pk4",
+    "jkx/game-sp_x64.dll", "jkx/mod.json", "jkx/jkx.pk4",
+)
+
+
+def recipe():
+    phases = []
+
+    def phase(name, commands, outputs):
+        phases.append(dict(name=name, commands=commands, outputs=outputs))
+
+    retail = "@retail@"
+    def convert(command, *args):
+        return ["jkxQ3Convert", command, *args]
+
+    phase("sound", [convert("sound", retail, path, cue) for cue, path in {
+        **campaign.JEDI_SOUND_CUES, "baton_idle": "sound/weapons/baton/idle.wav",
+        "energy_crackle": "sound/effects/energy_crackle.wav",
+        "use_sentry": "sound/player/use_sentry.mp3",
+    }.items()], ["sound/jk2/lightning_loop.wav", "sound/jk2/use_sentry.wav"])
+    phase("jan", [convert(cmd, retail) for cmd in
+                  ("jk2-gameplay-facial-poses", "jk2-jan-gameplay")], ["def/jan_gameplay_media.def"])
+    for name, items in campaign.PHASES.items():
+        phase(name, [convert(cmd, *([] if cmd in campaign.NO_RETAIL_ARGUMENT else [retail]))
+                     for cmd, _ in items], [path for _, path in items] +
+              [campaign.ADDITIONAL_OUTPUTS[cmd] for cmd, _ in items if cmd in campaign.ADDITIONAL_OUTPUTS])
+    for actor in ("tavion", "luke", "desann", "reborn"):
+        phase(actor, [convert("jk2-" + actor, retail)], ["def/" + actor + ".def"])
+    phase("duel-media", [convert(cmd, retail) for cmd in ("jk2-jedi-voices", "jk2-force-crystal")],
+          ["def/jedi_voices.def", "models/jk2/forcegem.files"])
+    for source, model, clips in (
+        (campaign.PAS, "psgun", campaign.PAS_CLIPS),
+        (campaign.CHAIR, "turret_chair", {"idle": (0, 1, 1), "fire": (0, 3, 12)}),
+    ):
+        args = [retail, source + ".glm", source + ".gla"]
+        phase(model, [convert("skeletal-skin", *args, "-", model)] + [
+            convert("skeletal-anim", *args, model + "_" + name, *map(str, values))
+            for name, values in clips.items()], ["models/jk2/" + model + ".md5mesh"])
+    phase("movies", [convert("roq", retail, "video/" + name + ".roq", name)
+                     for name in ("jk0101", "jk0101_sw")], ["video/jk2/jk0101.roq","video/jk2/jk0101_sw.roq"])
+    maps = {}
+    for kind, stem in campaign.STEMS.items():
+        args = campaign.scene_arguments(Path(retail), kind, Path("@bsp@"), campaign.GROUPED_GRID_LIGHTING)
+        maps[stem] = {"commands": [[args[0][1:], *args[1:]]], "sha256": campaign.MAP_HASHES[kind]}
+        for cmd, tail in (("sight-grid", []), ("waypoints", [retail])):
+            maps[stem]["commands"].append(convert("--namespace", "jk2", cmd, "@bsp@", stem, *tail))
+    # Pit uses the retail point lights and its standalone Tavion player setup.
+    maps["pit"] = {"commands": [convert("--namespace", "jk2", "scene", "@bsp@", "0", "pit", retail, "brush-world"),
+                                convert("--namespace", "jk2", "waypoints", "@bsp@", "pit", retail)]}
+    return {"phases": phases, "maps": maps}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime", type=Path, default=ROOT / ".install")
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--test-install", type=Path, metavar="EMPTY_DIRECTORY",
+                        help="extract this ZIP, run retail setup and enter all three maps on Windows")
+    args = parser.parse_args()
+    if args.test_install and (os.name != "nt" or
+                              (args.test_install.exists() and
+                               (not args.test_install.is_dir() or any(args.test_install.iterdir())))):
+        parser.error("--test-install requires Windows and a new or empty directory")
+    args.output.parent.mkdir(exist_ok=True, parents=True)
+    if args.output.exists():
+        parser.error("Choose a new ZIP filename")
+    with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
+        product = Path(temp) / args.output.name
+        with ZipFile(product, "x", ZIP_DEFLATED, compresslevel=1) as archive:
+            for name in FILES:
+                archive.write(args.runtime / name, name)
+            for name in ("LICENSE", "LICENSING.md", "CONTRIBUTORS.md"):
+                archive.write(ROOT / name, name)
+            for path in sorted((ROOT / "LICENSES").rglob("*")):
+                if path.is_file():
+                    archive.write(path, path.relative_to(ROOT))
+            for path in sorted(TEMPLATES.iterdir()):
+                archive.write(path, path.name)
+            archive.writestr("conversion.json", json.dumps(recipe(), indent=2))
+        product.rename(args.output)
+    with args.output.open("rb") as stream:
+        print(hashlib.file_digest(stream, "sha256").hexdigest(), args.output, flush=True)
+    if args.test_install:
+        install = args.test_install.resolve()
+        install.mkdir(parents=True, exist_ok=True)
+        with ZipFile(args.output) as archive:
+            archive.extractall(install)
+        run = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-STA",
+               "-File", str(install / "JKX.ps1")]
+        subprocess.run([*run, "-Setup"], cwd=install, check=True)
+        for stem in ("kejim_post", "kejim_base", "pit"):
+            print(f"Checking gameplay in {stem}", flush=True)
+            subprocess.run([*run, "-Map", stem, "-SmokeTest"], cwd=install, check=True)
+
+
+if __name__ == "__main__":
+    main()

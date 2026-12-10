@@ -8,6 +8,13 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX Windows player package
+
+- JKX includes the core openQ4 pack. Quake 4 light grids and load screens are optional for JKX. Installed packs still require matching checksums.
+
+- Extract the Windows ZIP into a writable directory and run `Setup-JKX.cmd`. Setup finds the installed Quake 4 and Jedi Outcast Steam libraries or opens a folder picker. It converts the retail content locally. Run `Start-JKX.cmd` to play.
+- Maintainers can build the ZIP from the staged Release runtime with `python tools/build/package_jkx_windows.py --output JKX-Windows-x64.zip`. Use a new output filename for each candidate.
+
 ## JKX Force powers
 
 - The Classic HUD now enters each map with the Force selector closed and remembers which power you selected.
