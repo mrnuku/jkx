@@ -289,6 +289,25 @@ the same excess outline. Intersecting the exported defining planes at the
 first corner gives (-1247.99996,-184.00005). The measurable drift occurs
 during compilation of the brush winding; no additional sibling is implicated.
 
+### Fitted point lights and the outside flood
+
+Retained point lights keep the BSP emitter in `origin`. The fitted box uses
+Q4's world-space `light_origin` and half-extents in `light_radius`.
+`light_center` is the local offset back to the emitter. This lets dmap flood
+from the authored entity position even when asymmetric trimming puts the
+center of the render volume outside the sealed world.
+
+Kejim Post source light 578 reproduces the distinction. Its emitter is at
+`3976 -56 -568`, while the fitted box is centered at
+`3883.51782 -233.982208 -768.482178`. Using the latter for the entity origin
+produced a leak on the map without reconstructed solid-leaf brushes. The same
+map passed the flood with the authored origin and the original fitted bounds.
+
+The two-bounce Post grid baked all 14 areas and loaded in game. Outdoor
+brightness remains an open regression: the mean RGB values increased in all
+14 ambient atlases compared with the previous two-bounce bake. This run also
+removed 4,699 reconstructed solid-leaf brushes, so it does not isolate the cause.
+
 ## Standalone BSP mesh inspection
 
 Use the console command below to export the world model into a Blender-readable
