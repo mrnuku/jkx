@@ -1,0 +1,216 @@
+[CmdletBinding()]
+param([switch]$Setup, [string]$Quake4, [string]$Outcast,
+      [ValidateSet('menu','kejim_post','kejim_base','pit')][string]$Map='menu',
+      [switch]$SmokeTest)
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath $PSScriptRoot
+$client = Join-Path $PSScriptRoot 'openQ4-client_x64.exe'
+$data = Join-Path $PSScriptRoot 'content'
+$pending = Join-Path $PSScriptRoot 'content.pending'
+$utf8 = New-Object Text.UTF8Encoding($false)
+function Resolve-Game($dir, $kind) {
+    if (!$dir) { return }
+    $suffixes = if ($kind -eq 'Quake 4') { @('q4base/pak001.pk4') } else {
+        @('GameData/base/assets0.pk3','base/assets0.pk3','assets0.pk3')
+    }
+    foreach ($suffix in $suffixes) {
+        $file = Join-Path $dir $suffix
+        if (Test-Path -LiteralPath $file -PathType Leaf) {
+            if ($kind -eq 'Quake 4') { return (Resolve-Path -LiteralPath $dir).ProviderPath }
+            return (Get-Item -LiteralPath $file).Directory.FullName
+        }
+    }
+}
+function Find-Game($given, $kind, $libraries) {
+    if ($given) {
+        $path = Resolve-Game $given $kind
+        if (!$path) { throw "Cannot find retail $kind archives in $given" }
+        return $path
+    }
+    foreach ($lib in $libraries) {
+        $path = Resolve-Game (Join-Path $lib "steamapps/common/$kind") $kind
+        if ($path) { return $path }
+    }
+    Add-Type -AssemblyName System.Windows.Forms
+    $dialog = New-Object Windows.Forms.FolderBrowserDialog
+    $dialog.Description = "Select the installed $kind folder"
+    $dialog.ShowNewFolderButton = $false
+    try {
+        while ($dialog.ShowDialog() -eq 'OK') {
+            $path = Resolve-Game $dialog.SelectedPath $kind
+            if ($path) { return $path }
+            [void][Windows.Forms.MessageBox]::Show("This folder does not contain the $kind retail archives.")
+        }
+        throw 'Setup cancelled.'
+    } finally { $dialog.Dispose() }
+}
+function Read-Member($member, $destination) {
+    foreach ($archive in $archives) {
+        $zip = [IO.Compression.ZipFile]::OpenRead($archive.FullName)
+        try {
+            $entry = $zip.GetEntry($member)
+            if ($null -eq $entry) { continue }
+            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$destination,$true)
+            return
+        } finally { $zip.Dispose() }
+    }
+    throw "Required retail asset missing: $member"
+}
+function Require-Output($relative) {
+    $file = Get-Item -LiteralPath (Join-Path $game $relative)
+    if (!$file.Length) { throw "Empty conversion output: $relative" }
+}
+function Invoke-Phase($name, [string[]]$lines) {
+    Write-Host "JKX: $name"
+    $cfg = Join-Path $game 'configs/setup.cfg'
+    $marker = 'JKX_END_' + $name.Replace('-','_')
+    [IO.File]::WriteAllLines($cfg, [string[]]($lines + "echo $marker" + 'quit'), $utf8)
+    $log = Join-Path $game "logs/$name.log"
+    if (Test-Path -LiteralPath $log) { [IO.File]::Delete($log) }
+    & $client +set fs_game jkx +set fs_basepath $q4 +set fs_homepath $pending +set fs_savepath $pending +set fs_cachepath $pending +set fs_devpath $pending +set r_hiddenWindow 1 +set r_fullscreen 0 +set r_fullscreenDesktop 0 +set r_borderless 0 +set r_borderlessDefaultMigrated 1 +set r_renderApi gl +set r_mode -1 +set r_windowWidth 1280 +set r_windowHeight 720 +set win_noActivate 1 +set win_viewlog 0 +set s_volume 0 +set s_musicVolume 0 +set com_skipLogoVideos 1 +set com_skipModVideos 1 +set g_autoSkipCinematics 1 +set ui_autoJoin 0 +set logFile 2 +set logFileName "logs/$name.log" +exec configs/setup.cfg | Out-Null
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $log)) { throw "$name failed. See $log" }
+    $text = [IO.File]::ReadAllText($log)
+    if (!$text.Contains($marker) -or $text -match '(?im)^\s*(?:\^\d)*(?:FATAL(?: ERROR)?|ERROR):|\*{3,}\s+leaked|was not fully rebuilt') {
+        throw "$name failed validation. See $log"
+    }
+    if ($name.EndsWith('-bake') -and !$text.Contains('bakeLightGrids: phase timings')) {
+        throw "The light grid did not finish baking. See $log"
+    }
+}
+function Format-Command($words) {
+    $tokens = foreach ($word in $words) {
+        $value = ([string]$word).Replace('@retail@',$retail).Replace('@bsp@',[string]$bsp).Replace('\','/')
+        if ($value -match '["\r\n]') { throw "Unsupported command argument: $value" }
+        '"' + $value + '"'
+    }
+    return $tokens -join ' '
+}
+function Compile-Map($stem) {
+    Invoke-Phase "$stem-compile" @("dmap savePath shadowOpt 1 maps/jk2/$stem")
+    foreach ($suffix in 'proc','cm','aas32') { Require-Output "maps/jk2/$stem.$suffix" }
+}
+function Fit-Map($stem) {
+    $fitted = "${stem}_fitted"
+    $words = @('jkxQ3Convert','--namespace','jk2','surface-refresh',$bsp,$stem,$fitted,$retail,'trim-depth','8','64','trim-area-sides','trim-world-triangles','trim-static-models')
+    if ($stem -eq 'kejim_post') { $words += 'refresh-movers' }
+    Invoke-Phase "$stem-fit" @((Format-Command $words))
+    Require-Output "maps/jk2/$fitted.map"
+    [IO.File]::Copy("$maps/$fitted.map","$maps/$stem.map",$true)
+    foreach ($suffix in 'map','script','entities.json') { [IO.File]::Delete("$maps/$fitted.$suffix") }
+    if ($stem -ne 'pit') {
+        $entities = Get-Content -Raw -LiteralPath "$maps/$stem.entities.json" | ConvertFrom-Json
+        $fixtures = $entities.entities | Where-Object { ($_.pairs | Where-Object { $_[0] -eq 'model' -and $_[1] -in 'models/map_objects/cairn/light.md3','models/map_objects/cairn/floorlight.md3' }) } | Select-Object -First 1
+        if ($fixtures) {
+            Invoke-Phase "$stem-portals" @("dmap savePath noAAS noCM shadowOpt 1 maps/jk2/$stem")
+            $output = "${stem}_fixtures"
+            Invoke-Phase "$stem-fixtures" @((Format-Command @('jkxQ3Convert','--namespace','jk2','fixture-refresh',$bsp,$stem,$output,$retail)))
+            foreach ($pair in @(@("$maps/$output.map","$maps/$stem.map"),@("$game/materials/jk2/$($output)_fixtures.mtr","$game/materials/jk2/$($stem)_fixtures.mtr"))) {
+                $text = [IO.File]::ReadAllText($pair[0]).Replace("lights/jk2/$output/","lights/jk2/$stem/")
+                [IO.File]::WriteAllText($pair[1],$text,$utf8)
+            }
+            [IO.Directory]::CreateDirectory("$game/lights/jk2/$stem") | Out-Null
+            Get-ChildItem -LiteralPath "$game/lights/jk2/$output" -File | ForEach-Object { [IO.File]::Copy($_.FullName,"$game/lights/jk2/$stem/$($_.Name)",$true) }
+            [IO.File]::Delete("$game/materials/jk2/$($output)_fixtures.mtr")
+            foreach ($suffix in 'map','script','entities.json') { [IO.File]::Delete("$maps/$output.$suffix") }
+        }
+    }
+}
+function Bake-Map($stem) {
+    $proc = [IO.File]::ReadAllText("$maps/$stem.proc")
+    $areas = if ($proc -match 'interAreaPortals\s*\{\s*/\* numAreas = \*/\s*(\d+)') { [int]$Matches[1] } else { 1 }
+    $limit = [math]::Floor(8192/$areas)
+    Invoke-Phase "$stem-bake" @('set com_skipLoadingContinue 1','set com_loadingContinueAutoAdvance 1','set r_useLightGrid 0','set r_lightGridPreload 0','set r_useLightPortalFlow 1','set r_surfaceLights 3','set r_untaggedLights 1','set r_subLights 1','set r_shadows 1','set r_useShadowMap 0',"devmap jk2/$stem",'wait 160','set g_stopTime 1',"bakeLightGrids force size64 samples64 blends1 bounce2 limit$limit grid (64 64 128)",'set g_stopTime 0')
+    foreach ($suffix in 'lightgrid','lightgridpack') { Require-Output "maps/jk2/$stem.$suffix" }
+}
+if ($Setup) {
+    if (Test-Path -LiteralPath $data) { throw "Content already exists at $data. Run Start-JKX.cmd." }
+    $steam = (Get-ItemProperty 'HKCU:/Software/Valve/Steam' -ErrorAction SilentlyContinue).SteamPath
+    $libraries = @()
+    if ($steam) {
+        $libraries += $steam
+        $vdf = Join-Path $steam 'steamapps/libraryfolders.vdf'
+        if (Test-Path -LiteralPath $vdf) {
+            $libraries += [regex]::Matches([IO.File]::ReadAllText($vdf),'"path"\s+"([^"]+)"') | ForEach-Object { $_.Groups[1].Value.Replace('\\','\') }
+        }
+    }
+    $q4 = Find-Game $Quake4 'Quake 4' $libraries
+    $retail = Find-Game $Outcast 'Jedi Outcast' $libraries
+    $archives = Get-ChildItem -LiteralPath $retail -Filter '*.pk3' -File | Sort-Object Name -Descending
+    $plan = Get-Content -LiteralPath "$PSScriptRoot/conversion.json" -Raw | ConvertFrom-Json
+    [IO.Directory]::CreateDirectory($pending) | Out-Null
+    $game = Join-Path $pending 'jkx'
+    $maps = Join-Path $game 'maps/jk2'
+    foreach ($sub in 'jkx/configs','jkx/logs','input') { [IO.Directory]::CreateDirectory("$pending/$sub") | Out-Null }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    Read-Member 'gfx/effects/force_push.jpg' "$game/textures/jk2/force_push.jpg"
+    foreach ($phase in $plan.phases) {
+        $incomplete = @($phase.outputs | Where-Object { !(Test-Path -LiteralPath "$game/$_" -PathType Leaf) })
+        if ($incomplete.Count) {
+            $lines = foreach ($cmd in $phase.commands) { Format-Command $cmd }
+            Invoke-Phase $phase.name @($lines)
+        }
+        foreach ($path in $phase.outputs) { Require-Output $path }
+    }
+    foreach ($stem in 'kejim_base','kejim_post','pit') {
+        $bsp = "$pending/input/$stem.bsp"
+        Read-Member "maps/$stem.bsp" $bsp
+        $spec = $plan.maps.$stem
+        if ($spec.sha256) {
+            $sha = [Security.Cryptography.SHA256]::Create()
+            $stream = [IO.File]::OpenRead($bsp)
+            try { $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+            finally { $stream.Dispose(); $sha.Dispose() }
+            if ($digest -ne $spec.sha256) { throw "Unexpected retail BSP for $stem" }
+        }
+        $lines = foreach ($cmd in $spec.commands) { Format-Command $cmd }
+        if (!(Test-Path -LiteralPath "$maps/$stem.scene-ok")) {
+            Invoke-Phase "$stem-scene" @($lines)
+            foreach ($suffix in 'map','entities.json','waypoints') { Require-Output "maps/jk2/$stem.$suffix" }
+            if ($stem -ne 'pit') {
+                foreach ($suffix in 'script','sightgrid') { Require-Output "maps/jk2/$stem.$suffix" }
+            }
+            [IO.File]::WriteAllText("$maps/$stem.scene-ok",'')
+        }
+        if ($stem -ne 'pit' -and !(Test-Path -LiteralPath "$maps/$stem.fit-ok")) {
+            Compile-Map $stem
+            Fit-Map $stem
+            [IO.File]::WriteAllText("$maps/$stem.fit-ok",'')
+        }
+        if (!(Test-Path -LiteralPath "$maps/$stem.grid-ok")) {
+            Compile-Map $stem
+            Bake-Map $stem
+            [IO.File]::WriteAllText("$maps/$stem.grid-ok",'')
+        }
+        [IO.File]::Delete($bsp)
+    }
+    # The conversion profile uses a muted, hidden window. Keep those archived
+    # cvars out of the game's search path when the player starts the release.
+    foreach ($stem in 'kejim_base','kejim_post','pit') {
+        foreach ($checkpoint in 'scene-ok','fit-ok','grid-ok') { [IO.File]::Delete("$maps/$stem.$checkpoint") }
+    }
+    [IO.File]::Delete("$game/openQ4Config.cfg")
+    [IO.File]::Delete("$pending/baseoq4/openQ4Config.cfg")
+    [IO.File]::Delete("$game/configs/setup.cfg")
+    [IO.File]::WriteAllText("$pending/paths.json", (@{quake4=$q4;outcast=$retail} | ConvertTo-Json), $utf8)
+    [IO.Directory]::Move($pending,$data)
+    Write-Host 'Setup complete. Run Start-JKX.cmd.'
+    exit 0
+}
+if (!(Test-Path -LiteralPath "$data/paths.json")) { throw 'Run Setup-JKX.cmd first.' }
+$paths = Get-Content -Raw -LiteralPath "$data/paths.json" | ConvertFrom-Json
+$q4 = Resolve-Game $paths.quake4 'Quake 4'
+if (!$q4) { throw 'The configured Quake 4 installation is missing.' }
+$player = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'JKX/player'
+if ($SmokeTest) { $player = Join-Path $PSScriptRoot 'qualification' }
+$argsList = @('+set','fs_game','jkx','+set','fs_basepath',$q4,'+set','fs_savepath',$player,'+set','fs_homepath',$player,'+set','fs_cachepath',$data,'+set','r_renderApi','gl','+set','r_fullscreen','0','+set','r_fullscreenDesktop','0','+set','r_borderless','1','+set','r_screen','0','+set','ui_autoJoin','0','+exec','controls.cfg','+exec','force_controls.cfg','+exec','lighting.cfg')
+if ($SmokeTest) {
+    if ($Map -eq 'menu') { throw 'Select a map for the gameplay check.' }
+    $argsList += @('+set','developer','1','+set','r_windowWidth','1280','+set','r_windowHeight','720','+set','r_mode','-1','+set','r_hiddenWindow','1','+set','win_noActivate','1','+set','r_borderless','0','+set','s_volume','0','+set','s_musicVolume','0','+set','com_skipLogoVideos','1','+set','com_skipModVideos','1','+set','g_autoSkipCinematics','1','+set','com_skipLoadingContinue','1','+set','com_loadingContinueAutoAdvance','1','+set','logFile','2','+set','logFileName',"logs/verify-$Map.log",'+map',"jk2/$Map",'+wait','180','+screenshot',"screenshots/verify_$Map.png",'+echo','JKX_PLAYABLE','+quit')
+    & $client @argsList | Out-Null
+    $text = [IO.File]::ReadAllText("$player/jkx/logs/verify-$Map.log")
+    if ($LASTEXITCODE -ne 0 -or !$text.Contains("Map: jk2/$Map") -or !$text.Contains('JKX_PLAYABLE') -or $text -notmatch 'SpawnPlayer|Spawning player|Spawned player|map spawned' -or $text -match '(?im)^(?:\^\d)*(?:FATAL(?: ERROR)?|ERROR):') { throw "Gameplay check failed: $Map" }
+} else {
+    if ($Map -ne 'menu') { $argsList += @('+map',"jk2/$Map") }
+    & $client @argsList
+}

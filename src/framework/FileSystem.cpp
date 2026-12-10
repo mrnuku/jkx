@@ -6359,6 +6359,13 @@ bool idFileSystemLocal::ValidateOpenQ4Paks( idStr &errors, bool &onlyClientPacks
 #endif
 
 		if ( !pack ) {
+			// JKX builds its own map grids and can use the core loading UI.
+			// Installed bulk packs still go through normal checksum validation.
+			if ( expected.clientOnly && expected.bulk && !idStr::Icmp( fs_game.GetString( ), "jkx" ) ) {
+				common->Printf( "JKX: optional %s/%s (%s) is absent\n", OPENQ4_GAMEDIR, expected.name,
+								expected.contents );
+				continue;
+			}
 			if ( optional ) {
 				common->Printf( "Client-only pk4 %s/%s (%s) is not installed; this server does not need it\n",
 					OPENQ4_GAMEDIR, expected.name, expected.contents );
