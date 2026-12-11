@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import urllib.request
@@ -18,6 +19,78 @@ ARCHIVE = f"netradiant-custom-{TAG}-windows-x86_64.zip"
 DIGEST = "25c2e14e2b0bd7a9897b2f943c8821458873c8713973f9c3d68d49f26fe79e35"
 INSTALL = ROOT / ".install"
 EDITOR = INSTALL / "netradiant-custom"
+
+# JK2 system.shader editor opacity. Q4's material parser does not accept
+# qer_trans, so mount these declarations only in the editor's resource path.
+OPACITY = {
+    "player_clip": "0.15", "monster_clip": "0.15", "monster_full_clip": "0.15",
+    "aassolid": "0.15", "aasobstacle": "0.15", "slick": "0.15",
+    "ladder": "0.4", "itemnodrop": "0.5", "cushion": "0.5",
+}
+VOLUME = re.compile(
+    rb"(?im)^textures/(?:(?:common|editor)/([\w]+)|(?:jk2|jk3)/[\w-]+/collision/"
+    rb"filtered_(\d+)(?:/surface_\d+)?)[ \t]*\r?\n\s*\{[^{}]*\}"
+)
+
+
+def editor_volume(match):
+    block = match[0]
+    if b"qer_trans" in block.lower():
+        return block
+    if match[2]:
+        # Use the actual contents, including combined masks and surface variants.
+        flags = set(block.lower().split())
+        actors = flags & {b"playerclip", b"monsterclip"}
+        if len(actors) == 1 or (not actors and b"aassolid" in flags and b"shotclip" not in flags):
+            opacity = "0.15"
+        elif actors or b"shotclip" in flags:
+            opacity = "0.3"
+        else:
+            return block
+    else:
+        name = match[1].decode().lower()
+        opacity = OPACITY.get(name)
+        if name.startswith(("trig", "visportal")):
+            opacity = "0.5"
+        elif not opacity and (name.startswith("clip") or name.endswith("_clip")):
+            opacity = "0.3"
+        if not opacity:
+            return block
+    # NetRadiant resets the alpha to 1 when it reads 'translucent'.
+    return block[:-1] + f"\nqer_trans {opacity}\n}}".encode()
+
+
+def editor_materials(editor, game, retail):
+    root = editor / "gamepacks/jkx.game/brush-preview"
+    invisible = Path("materials/invisible.mtr")
+    for archive in sorted(retail.glob("pak[0-9][0-9][0-9].pk4"), reverse=True):
+        with zipfile.ZipFile(archive) as package:
+            if invisible.as_posix() in package.namelist():
+                stock = package.read(invisible.as_posix())
+                break
+    else:
+        raise FileNotFoundError(invisible)
+
+    def publish(relative, source):
+        target = root / relative
+        preview = VOLUME.sub(editor_volume, source)
+        if preview != source:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists() or target.read_bytes() != preview:
+                target.write_bytes(preview)
+            published.add(target)
+
+    published = set()
+    publish(invisible, stock)
+    for title in ("jk2", "jk3"):
+        for source in (game / "materials" / title).glob("*.mtr"):
+            data = source.read_bytes()
+            if b"/collision/filtered_" in data:
+                publish(source.relative_to(game), data)
+        for old in (root / "materials" / title).glob("*.mtr"):
+            if old not in published:
+                old.unlink()
+    return root
 
 
 def install():
@@ -62,7 +135,8 @@ def command(q4, map_file):
     args = [str(executable), "-global-gamefile", "jkx.game", "-global-gamePrompt", "false",
             "-jkx.game-EnginePath", engine_path, "-jkx.game-InstalledDevFilesPath", engine_path,
             "-jkx.game-LoadLastMap", "false"]
-    for index, path in enumerate(resources):
+    preview = editor_materials(EDITOR, resources[0], resources[2])
+    for index, path in enumerate((preview, *resources)):
         args.extend((f"-jkx.game-ExtraResourcePath{index}", path.as_posix() + "/"))
     if map_file:
         args.append(str(map_file.resolve(strict=True)))
