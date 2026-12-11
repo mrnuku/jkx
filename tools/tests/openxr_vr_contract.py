@@ -102,8 +102,8 @@ def check_abi() -> None:
     if slots.index("RendererDeviceEvent") > slots.index("TakeFrameInputClocks"):
         raise AssertionError("frame timing services must append after the device lifetime service")
     vr_start = slots.index("RecordFrameInputToSwap") + 1
-    if slots[vr_start:vr_start + 4] != ["CreateVulkanInstanceForVR", "GetVulkanPhysicalDeviceForVR", "CreateVulkanDeviceForVR", "GenerateEvents"]:
-        raise AssertionError("the Vulkan VR services and event pump must retain their order")
+    if slots[vr_start:vr_start + 3] != ["CreateVulkanInstanceForVR", "GetVulkanPhysicalDeviceForVR", "CreateVulkanDeviceForVR"]:
+        raise AssertionError("the Vulkan VR services must retain their order")
 
     render_system = read("src/renderer/RenderSystem.h")
     anchor = "virtual void ResetRetainedFontCache() = 0;"
@@ -112,8 +112,8 @@ def check_abi() -> None:
     # the VR slots follow the retained font slots in their original order;
     # later ABI versions only append after them
     if slots[:4] != ["GetVRGraphicsBinding", "SetVRFrame", "SetVRRenderTarget", "GetVRFrameResult"] \
-            or slots[4:13] != ["PresentScaledScene", "BeginGuiRoot", "BeginSavePreview", "PollSavePreview", "CancelSavePreview",
-                             "ReloadGeneratedCacheImages", "UploadImageRegion", "SetLightGridBakeFilter", "GetDebugHudStats"]:
+            or slots[4:11] != ["PresentScaledScene", "BeginGuiRoot", "BeginSavePreview", "PollSavePreview", "CancelSavePreview",
+                             "ReloadGeneratedCacheImages", "UploadImageRegion"]:
         raise AssertionError(f"the VR slots must retain their order before scaled presentation, GUI roots, checkpoint previews, the pure image-cache reload and region uploads, found {slots}")
 
     # game modules call through idVRSystem too: its slots only ever grow at the end

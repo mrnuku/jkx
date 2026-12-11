@@ -47,6 +47,26 @@ def probe(path: Path) -> dict:
             "editingInterface": True, "initializedGameplay": False}
 
 
+def check_renderer_slots(api: str, system: str) -> None:
+    """Keep JKX extensions adjacent to their current ABI predecessors."""
+    def declarations(text, start, end):
+        block = text.split(start, 1)[1].split(end, 1)[0]
+        return re.sub(r"//[^\n]*|/\*.*?\*/", "", block, flags=re.S)
+
+    services = declarations(api, "typedef struct renderModuleServices_s {", "} renderModuleServices_t;")
+    event = (r"\(\s*\*CreateVulkanDeviceForVR\s*\)[^;]*;\s*"
+             r"void\s*\(\s*\*GenerateEvents\s*\)\s*\(\s*void\s*\)\s*;")
+    if not re.search(event, services) or services.count("GenerateEvents") != 1:
+        raise RuntimeError("Check the GenerateEvents service signature and slot after CreateVulkanDeviceForVR")
+    interface = declarations(system, "class idRenderSystem {", "extern idRenderSystem")
+    extensions = (r"\bUploadImageRegion\s*\([^;]*;\s*"
+                  r"virtual\s+void\s+SetLightGridBakeFilter\s*\(\s*renderLightGridBakeFilter_t(?:\s+\w+)?\s*\)\s*=\s*0\s*;\s*"
+                  r"virtual\s+void\s+GetDebugHudStats\s*\(\s*renderDebugHudStats_t\s*&\s*\w*\s*\)\s*const\s*=\s*0\s*;")
+    if (not re.search(extensions, interface) or interface.count("SetLightGridBakeFilter") != 1
+            or interface.count("GetDebugHudStats") != 1):
+        raise RuntimeError("Check the JKX bake filter and debug HUD signatures and slots after UploadImageRegion")
+
+
 def validate(build: Path) -> dict:
     build = build.resolve()
     modules = sorted((build / "jkx").glob(module_filename(sys.platform, "*")))
@@ -88,6 +108,7 @@ def validate(build: Path) -> dict:
     source = (ROOT / "src/game/Game.h").read_text(encoding="utf-8")
     expected_api = int(re.search(r"GAME_API_VERSION\s*=\s*(\d+)", source).group(1))
     renderer = (ROOT / "src/renderer/RenderModuleAPI.h").read_text(encoding="utf-8")
+    check_renderer_slots(renderer, (ROOT / "src/renderer/RenderSystem.h").read_text(encoding="utf-8"))
     renderer_api = int(re.search(r"(?m)^#define\s+RENDER_API_VERSION\s+(\d+)$", renderer).group(1))
     if (expected_api, renderer_api) != (63, 38):
         raise RuntimeError(f"Review the merged game and renderer ABIs: found {expected_api}, {renderer_api}")
