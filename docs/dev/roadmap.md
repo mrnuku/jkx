@@ -7856,10 +7856,13 @@ The Kejim alarm, zap, and examination-bed callbacks now have native
 bindings. The normal-input Post-to-Base route and Base exit remain
 runtime acceptance gates.
 
-The `jkx` branch starts at `main` (`ef29a3c2`), not at the old feature tip.
+The standalone repository uses `main` for JKX development and releases.
+Local `upstream/openq4` tracks `upstream/main` for openQ4 integrations.
+The original rebuild began on `jkx` at openQ4 commit `ef29a3c2`.
+Earlier records use `main` for openQ4 and `jkx` for the integration branch.
 `feature/jkx` and `codex/jkx-lighting-experiments` retain the previous port as
-references. Main remains the upstream tracking branch. The separate
-`feature/q3-converter` branch also starts from main and owns the reusable integrated Q3-family
+references. The separate
+`feature/q3-converter` branch also started from that baseline and owns the reusable integrated Q3-family
 converter rebuild. Shared corrections,
 including the SDL Hungarian console-key fix, BSP compiler split correction and
 OpenGL cull-state correction, are reviewed independently on
@@ -7868,7 +7871,7 @@ or import those fixes.
 
 Branch ownership and port order: `feature/build-tooling` owns compiler/Python/
 analysis support; `feature/engine-fixes` owns reusable engine corrections. Both
-start at `ef29a3c2`. Integrate their qualified commits into `jkx`, then root
+start at `ef29a3c2`. Integrate their qualified commits into `main`, then root
 `feature/jkx-mod` at that foundation. `feature/q3-converter` starts at the common
 baseline and merges required tooling/engine dependencies. Root
 `feature/jkx-gameplay` at the real mod foundation once available. Port mod loading,
