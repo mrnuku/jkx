@@ -10999,6 +10999,58 @@ also exposed an early return ahead of script-thread dispatch instrumentation.
 Its probe now covers that return, and the SP/MP comparison checks the shared
 effect code and the SP-only charge placement separately.
 
+### JKX upstream preparation, 11 December 2026
+
+Previewed openQ4 `9453fe45b` from common base `d9fe3dd5e`, without merging.
+The initial preview at `d33dc1ebb` had 85 conflicting paths. After `8d42934f3`
+and `5ce496d9d`, 84 remain (184 text blocks in 80 paths and four deletions).
+Windows runtime discovery now merges cleanly. The Windows clang-cl Release
+client, GL renderer, stock SP and JKX targets built. The native export probe
+reported game API 63. Desktop filename, staging, packaging, VR, loader and
+negative slot checks passed on JKX. No merged binary has been qualified.
+
+**Module and ABI review.** Upstream `22159d559` unifies the two SDK trees.
+The preview leaves `content/jkx/meson.build` referencing three removed
+variables. Switch to `game_binary_name`, `game_core_library` and
+`game_module_defs_file` and gate the mod on `build_games`. Keep the JKX
+module in its own directory. Use upstream's `game_layer.GAME_MODULE_STEM`
+in `tools/build/jkx_runtime.py` and update the desktop fixture. Verify
+`gameImport_t::mode` through the loader and both stock modes. Check clean
+packaging without either legacy DLL.
+
+Git silently inserts the JKX bake filter and HUD methods before upstream
+video capture. Preserve the upstream vtable through `SetViewDepthOfField`,
+append the two JKX methods and update the predecessor check in
+`tools/tests/mod_module.py`. Preserve `GenerateEvents` after the three VR
+services. Review the combined versions against game 66 and renderer 40 and
+reject mismatched binaries. Twelve test paths conflict only on version
+checks. Review the VR slot conflict separately and remove the redundant
+version pin in the cleanly added `video_capture_contract.py`. Retain its
+video slot checks. Keep exact version checks in the JKX module probe.
+
+**Retired multiplayer files.** All four JKX changes already have counterparts
+in the preview under `src/game`. Accept the four `src/mpgame` deletions once
+these survive resolution. In `Game_local.cpp` register the filter in Init
+and clear it on Shutdown before module unload. Keep
+`client/ClientEffect.h`'s GetEffectDefHandle and `client/ClientMoveable.h`'s
+GetModelDefHandle for the exact handle checks in LightGridBakeFilter.h.
+Keep the clang-cl single-inheritance forward declaration of idClass in
+`gamesys/Event.h` before callback member pointers are formed.
+
+**Shared gameplay review.** Player.cpp has 30 blocks. Keep weapon wheel,
+VR and multiplayer gates around their own inputs while retaining the JKX
+selection, Classic HUD, Force movement, camera and teleport discontinuity
+hooks. AI.cpp has 12 blocks. Keep authored target ownership and death
+notifications alongside upstream simple-think removal. In AI_Move.cpp
+preserve the no-chase guard, the paired AAS position and area, and the
+script and duelist movement adjustments without applying them twice.
+Weapon.cpp has ten blocks. Upstream already selects the world animator's
+own index in PlayAnim. Keep that implementation and isolate JKX presentation
+from stock effects. In Anim_Blend.cpp check separate position and axis
+updates within a tick, inherited meshes, torso gestures and AF pose offsets.
+Verify input, Jan's escort, Pit movement, animation and grid loading after
+the merge. The current release tag remains on the split-module build.
+
 JKX-05 equipment check, 23 November 2026. Kejim Base's suspended light
 amplification goggles retain their retail height and use the N binding. The
 Kejim Post mouse-droid room comparison used a fixed view in both engines.
