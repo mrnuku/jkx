@@ -10,6 +10,248 @@ the [development roadmap](../roadmap.md) for current scope.
 
 ## Highlights
 
+- **Complete mobile and touch menu overhaul (`AND-04`).** Every retained menu
+  screen now has a dedicated physical-dp touch layout in Quake 4's Marine,
+  Strogg and *The Awakening* styles — from Title, Mods, Updates and Pause
+  Objectives through Load/Save, Chapters, Arena Campaign, Demos, Credits,
+  on-screen keyboard, Multiplayer with 3D Player Setup, Join Game, Create
+  Server and all in-match multiplayer menus (Welcome, Escape, Buy and Match
+  Summary) — adapting cleanly from 360 dp portrait phones to landscape phones
+  and tablets without clipping or horizontal overflow. Touch interaction adds
+  finger drag and fling scrolling inside dropdown choice lists, vertical-scroll
+  vs. slider disambiguation, 500 ms long-press tooltip pinning and family-aware
+  prefetching; Display hides desktop-only window and resolution rows on phones
+  and tablets, Controls leads with **Touch / On-Screen Controls** and hides
+  keyboard/mouse-only rows and binding tabs until a keyboard, mouse or
+  controller connects, and loading screens prompt **Tap to continue** in all 12
+  languages.
+
+- **VR usability, Steam Frame controllers, Blaster two-handed grip and 3D interact brackets.**
+  Based on Steam Frame playtest feedback: adds native `XR_VALVE_frame_controller_interaction`
+  support (full right A/B/X/Y + Menu, left four-way D-pad + View, and bumpers
+  instead of collapsed Touch fallback); moves the weapon wheel to the
+  weapon-hand grip (with off-hand grip dedicated to two-handed rifle foregrip
+  and new **two-handed Blaster pistol grip**); preserves `previousWeapon` across
+  campaign level loads and accepts either thumbstick on the single-player weapon
+  wheel; fixes the flickering double-cursor in VR menus (suppresses OS desktop
+  mouse sync/motion and hides the flat stock arrow cursor on menu GUIs while VR
+  owns the pointer); exposes **Weapon Aim Pitch** (`vr_weaponPitch`, now tilting
+  shots, laser sight, world-GUI rays and the weapon together), **Weapon Aim
+  Yaw** (`vr_weaponYaw`), and **VR HUD Size** (`vr_hudWidth`, enlarged from
+  `1.2` m to `2.0` m with one-time migration) on the Virtual Reality settings
+  tab in all 12 languages; replaces the misaligned flat 2D HUD terminal
+  brackets with per-eye **3D world-space "INTERACT" brackets** projected onto
+  the focused terminal itself; magnetically docks the health/armor wrist
+  display cleanly above the weapon/ammo block with smooth spring clip/unclip
+  motion whenever the hands come close together (such as the Blaster's
+  two-handed pistol grip); and adds analytic sub-pixel edge antialiasing across
+  VR wrist displays, world brackets, hit arcs, pointers, and laser beams under
+  a unified `ui_antialias` control (on by default).
+
+- **Co-op Horde Mode (`MP-26`).** Quake 4's Strogg army enters multiplayer in a
+  12-wave or endless co-operative survival mode (solo with bots or co-op with
+  friends), featuring flanking swarm AI (`g_hordeSwarmCoord`), jump-pad and
+  teleporter pathing, auto-built arena AAS navigation, an octagonal heading-up
+  **Tactical Radar** (`hud_hordeRadar`), Quad-shelled **Champions**, 6 opt-in
+  **Wildcard Waves**, kill-streak **Momentum** & magnetic drops, **Gauntlet**
+  armour shards, earned **Squad Rallies**, 4 Strogg bosses (Gladiator, Heavy
+  Hover Tank, Network Guardian, Makron), and **Horde over The Awakening**
+  (`si_hordeAwakening 1`) adding the expansion's Strogg plus **Valkaryne** and
+  **Pain Lord** bosses. See the [Horde guide](../../user/horde.md).
+
+- **Experimental Vulkan hardware ray tracing (`Hybrid` and `Path Traced`).**
+  Opt-in **Ray Tracing** (`r_rayTracing`: Off, Hybrid, Path Traced) under
+  **Settings → Display → Experimental** adds hardware ray-queried shadows, RTAO
+  and specular reflections (**Hybrid**) or a clean-room GPLv3 multi-bounce GPU
+  path tracer with ReSTIR-DI light sampling, SVGF denoising, glass/water
+  refraction and automatic Rule 6 lighting calibration (**Path Traced**) using
+  stock Quake 4 assets only. Off by default with clean automatic fallback on
+  non-RT GPUs and OpenGL; qualified on Windows x64 NVIDIA RTX while welcoming
+  AMD RDNA 2+, Intel Arc and Linux x64 reports.
+
+- **Experimental Character Mesh Detail (`REN-14`).** Opt-in
+  **Character Mesh Detail** (`r_md5Subdivision`: Off, Medium [4×], High [16×])
+  under **Settings → Display → Experimental** refines MD5 character silhouettes
+  with seam-safe welded normals and crease preservation without replacement
+  assets or any effect on gameplay, saves or hit detection.
+
+- **Major heavy-combat and Awakening M01 performance gains (`FPS-08`).** Four
+  CPU and GPU optimization rounds eliminate redundant depth/color copy passes,
+  gather 4×4 point-shadow blocks, add hardware depth bounds for light
+  interactions, default Vulkan SSAO to deferred normal reconstruction
+  (`r_vkSSAODeferredNormal 1`), streamline SSE2 skinning/decal culling and
+  clip-sector queries, and remove per-frame OpenGL driver stalls — lifting
+  `airdefense1` heavy combat by +29% to +52% on the Vulkan presets and by up
+  to +28% on OpenGL (measured against the 4 December tree, not 0.15.0), and
+  bringing *The Awakening*'s `m01` outdoor battle from 57.5 to 91–103 fps on
+  OpenGL and from 84.8 to 99–102 fps on Vulkan, with frozen-frame pixel parity.
+
+- **Ten newly voiced Awakening characters, animated weapon crosshairs and sticky
+  Goob Gun globs.** Ten principal *The Awakening* roles (Valkaryne, Darnell,
+  Strauss, Tak, Markswell, Mitchell, Navajas, Dekard, Meakim and Lt. Rose) now
+  ship with newly designed English voices, retimed lip-sync and retail-matched
+  radio filtering in new `pak3.pk4` and `zpak_english_awakening.pk4` packs,
+  alongside bespoke animated crosshairs for the Freeze Gun, Napalm Launcher,
+  Core Cannon, Gauntlet and every vehicle (including Walker canopy-glass
+  projection), burning Goob Gun globs that stick to enemies, the Bio-Processing
+  wave-2 crash fix (`#266`), and Valkaryne's on-foot boss fight and blast wave.
+
+- **Multiplayer Preferences, Score Plums, match polish, acrobatic bots and clean
+  memory teardown.** Multiplayer client options move to a dedicated 4-tab
+  **Multiplayer → Preferences** menu with independent **Announcer Volume**
+  (`s_announcerVolume`) and **MP Ambient Volume** (`s_mpAmbientVolume`) sliders
+  and a focused 3D **Player Setup**; matches gain Quake Live-style countdowns
+  and `FIGHT!`, persistent timeout banners, `Next Game` early review ready-up,
+  Quake III-style floating **Score Plums** (`hud_scorePlums`), graphical
+  ready-up chips, antialiased powerup rings, and Start Server Auto-Join by
+  default; bots now strafe-jump, crouch-slide, swim and Classic double-jump
+  with refined character profiles and SP-faithful chat banks, and (5 December)
+  lead their rockets, sidestep grenade and napalm clouds, play the CTF, DeadZone,
+  Freeze Tag, Quad Hog and Horde objectives better and pick weapons and pickups
+  by personality, at lower CPU cost; multiplayer advances
+  to **network protocol 2.43** for clean 0.16.0 peer isolation while preserving
+  `2.42`, `2.41` and retail `2.85` demo playback; and disconnecting
+  or changing maps cleanly unloads level assets from memory alongside four
+  multi-subsystem hardening rounds and native two-layer vertex-color PBR
+  blending.
+
+- **A new multiplayer announcer that calls the whole match.** openQ4 has its
+  own announcer, a deep, commanding voice that says everything Quake 4's did
+  and much that it left silent: the round number, match point and the final
+  round, round wins and losses, overtime, forfeits, timeouts and pauses, who
+  controls the DeadZone, One Flag CTF's flag, Freeze Tag freezes and thaws,
+  the Quad Hog, the last thirty and ten seconds, countdown lead-ins, 8
+  randomized Horde wave-start lines, every Horde wildcard/boss/rally callout,
+  First Frag, the 10-frag Rampage medal, and every power-up. A tied team match
+  is now called a draw instead of telling one side it won, and spectators hear
+  which team scored or won. Prefer the original voice? Pick **Quake 4** under
+  **Announcer** on **Multiplayer → Preferences → Audio**.
+
+- **A modern console you can use with a controller.** The console now drops
+  down as a clean, translucent panel in the style of the new menus, with sharp
+  scalable text in colour, a proper scrollbar, a completion list that shows
+  each setting's value and a count of new lines while you scroll back. Bind
+  `toggleConsole` to a controller button and it opens without a keyboard; an
+  on-screen keyboard appears under it with keys to complete, recall earlier
+  commands and scroll, and touch screens and VR headsets can use it as well.
+  `con_retained 0` brings back the classic console. See
+  [the console with a controller](../../user/input-settings.md#the-console-with-a-controller-touch-or-a-headset).
+
+- **New effects one click away.** A new **Experimental** tab in Settings >
+  Display turns on openQ4's newest rendering effects without the console:
+  volumetric lighting whose beams stop at shadows, screen-space reflections
+  and bounced light, dynamic resolution that keeps the frame rate up when
+  your graphics card is busy, and GPU skinning. They are off by default, take
+  effect as soon as you tick them, and the presets leave them alone. See
+  [Experimental features](../../user/display-settings.md#experimental-features).
+
+- **HDR on Vulkan, as a preview.** With an HDR display and HDR turned on in
+  your operating system, **HDR Output** in Settings > Display > Screen shows
+  the game in HDR: menus and the HUD keep their normal brightness while
+  bright lights, fire and sky in the 3D scene get brighter (with **HDR
+  Tonemap** on). Set your display's peak brightness and the brightness of
+  white with the two rows beside it and the built-in calibration pattern.
+  It is off by default and has been checked by measurement, not yet on a
+  physical HDR display. Screenshots and videos are unchanged. See
+  [Display settings](../../user/display-settings.md#hdr-displays).
+
+- **A scoreline worth watching.** The Competitive HUD layout now puts the
+  score across the top in Duel, Tourney and team games: big scores either side
+  of the clock, and each side's players beside them by their initials, with
+  ammunition, health and armour bars, and a skull while they are down.
+  Spectators see both sides at a glance without the old side lists, the item
+  timers show each powerup and armour with where it lies and how close it is
+  to returning, and kill feed lines slide in with a quick glint.
+
+- **The weapon wheel focuses like a camera.** While the wheel is open, your
+  weapon stays raised and it and everything close by stay sharp while the
+  distance falls softly out of focus, instead of the whole screen blurring,
+  and the crosshair gets out of the way. **Depth of Field** in Settings >
+  Display > Effects turns it on or off (on from the Enhanced preset up), and
+  map scripts can now use it to pull focus in cutscenes. For screenshots and videos there is a full depth-of-field camera
+  too, with autofocus, aperture, bokeh shape and more, kept to the console as
+  a cheat. See [Depth of Field for Screenshots and Video](../../user/depth-of-field.md).
+
+- **Native resolution, always.** The game starts at your display's native
+  resolution with the 3D scene at full size, and no graphics preset or
+  Auto-Detect ever changes your resolution or resolution scale again. The
+  lower presets save their performance with lighter effects, shadows and
+  textures instead of a blurrier picture; **Resolution Scale** stays yours to
+  lower if you want more speed.
+
+- **Record video of your games.** Bind **Record Video** in Settings >
+  Controls > Other (or type `recordVideo` in the console) and openQ4 saves an
+  MP4 of what you see and hear, ready to upload. In single-player the video
+  stays perfectly smooth even if your computer struggles to keep up; format
+  (MP4, MKV, WebM, MOV, AVI, GIF), quality, frame rate, resolution, sound and
+  timing are under Video Capture in Settings > Game Options. See
+  [Record Video](../../user/video-capture.md).
+
+- **Film your matches like a cinematographer.** Camera rigs (`camRigPlay`)
+  play a scripted camera while you watch a multi-view demo or play single
+  player: crane shots, orbits round a player, a pull-out from a player's
+  eyes to over their shoulder, telephoto tracking and monster close-ups, with
+  depth of field that follows the subject and cameras that keep clear of
+  walls. Video of a multi-view demo now records one demo step per frame, so
+  every move is smooth. See [Camera Rigs](../../user/camera-rig.md).
+
+- **VR finds your headset, and the menus fit the headset.** VR Mode now
+  has Off, On and **Automatic**: Automatic starts in VR when your headset
+  answers at launch and otherwise plays on the desktop, offering a headset you
+  switch on later rather than taking over. If a VR runtime is installed and
+  you never chose, the title asks once. In the headset, **VR SETUP** (seated
+  or standing, your height, recentre, turning, weapon hand, comfort vignette)
+  opens the first time and stays on the pause menu, Settings opens on Virtual
+  Reality, desktop-only settings step aside, menu text is larger, and typing
+  uses the in-game keyboard. Off never touches your VR software. During play
+  the menu grows out of your off hand on a panel, with the level still around
+  you: a light beam points from your other hand, buttons grow and light up
+  under it and your hand ticks as you move between them. The controllers now
+  tell you which side a hit came from and buzz with nearby blasts, each
+  reload step, a drawn weapon and a hard landing, always alongside a sound or
+  a sight (`vr_hapticEvents` turns those down without touching shots and
+  hits). See the [VR guide](../../user/vr.md#vr-mode-and-headset-detection).
+- **No HUD in your way in VR.** Health and armor show on your off-hand wrist
+  and ammunition on your weapon hand's, in clear figures beside the HUD's own
+  icons, turned towards you like a watch: the magazine and what you carry,
+  the infinity sign for the blaster, amber when low, red with RELOAD when
+  empty, and a red pulse when your health runs low. Only captions, hit
+  arrows, the weapon wheel, vehicle HUDs and multiplayer's scores and chat
+  stay in front of your eyes. **Status Display** on the Virtual Reality tab
+  and in VR SETUP brings the classic HUD back. See the
+  [VR guide](../../user/vr.md#health-and-ammunition-on-your-wrists).
+- **Play in 3D without a headset.** Turn on **Stereoscopic 3D** in Settings >
+  Game Options > Virtual Reality and the game draws a view for each eye: side
+  by side or top and bottom for 3D televisions and monitors, full-resolution
+  side by side for video glasses, interlaced for passive 3D displays, or a
+  red/cyan anaglyph for paper glasses. The HUD and menus stay readable at the
+  screen's depth, and Stereo Depth and Convergence tune how far the world
+  stands out. See [Stereoscopic 3D](../../user/stereoscopic-3d.md).
+
+- **Sharper textures at lower resolution scales, and on Vulkan with NVIDIA
+  cards.** When the game draws the 3D scene below your screen's resolution
+  and upscales it, the world's textures now keep more of their detail: 16-18%
+  more at 50% scale. On NVIDIA graphics cards the Vulkan renderer used to
+  draw angled textures a little softer than OpenGL did; it now matches.
+  `image_lodbias` is a new sharpness setting of your own, off by default.
+
+- **Controllers, reworked.** Every connected controller is ready, and the one
+  you pick up takes over. Stick aim is set in degrees per second with a dead
+  zone for each stick, an optional turn boost and three response presets;
+  gyro aim has its own settings and a calibrate button; and optional aim
+  assist for sticks is off unless you turn it on (servers decide in
+  multiplayer). Votes, Ready, chat, buying and quick save have buttons, with
+  Bumper Jumper and one-handed layouts to choose from. Triggers, a
+  DualSense's trigger resistance and the controller's light join in where the
+  controller has them. A **Test Controller** panel shows what the game sees
+  from your sticks, triggers, buttons and gyro, and selecting a text field
+  with a controller brings up an on-screen keyboard with every letter the
+  game's languages use. Your current dead zone and sensitivity carry over, so
+  nothing changes until you change it. See
+  [Input Settings](../../user/input-settings.md#controllers). No physical
+  controller has been through the [hardware checklist](../controller-qualification.md)
+  yet, and the new menu text is machine-translated outside English.
+
 - **Startup and loading screens that never stutter.** Both screens now
   animate at your display's refresh rate, in even steps, for the whole time the
   game starts or a level loads, instead of about 25 frames a second on average
@@ -39,6 +281,22 @@ the [development roadmap](../roadmap.md) for current scope.
   tabs, icons, prices and a reason for anything you cannot buy yet. Mods stay
   on your weapon after you die, and Capture the Flag servers with buying on
   start their matches again. See [Buying in multiplayer](../../user/buying.md).
+
+- **Run a match the way CPMA, Muff Mode and Q4MAX players expect.** Lock your
+  team with `lock` where the server allows it, `forfeit` a Duel you are not
+  winning, take timeouts in Duel, and list everyone with `players`. Server
+  admins can now run a casual match from their own console while they play:
+  pause it, end it, ready everyone, move or shuffle players, lock a team,
+  change the map and settle a vote. See
+  [Match commands](../../user/multiplayer.md#match-commands).
+
+- **Host every server setting from Create Server.** The page now offers what
+  only the console could set: Casual or Competitive matches, the share of
+  players who must be ready to start (a majority by default), the countdown,
+  round and timeout lengths, team locks, vote rules, the tick rate, a message
+  of the day and the admin and referee passwords. Each tab is in titled
+  sections, and every setting explains itself when you rest on it. See
+  [Hosting from the game](../../user/server-setup.md#hosting-from-the-game).
 
 - **Build levels in the experimental editor.** `editorExperimental` now edits
   brushes and patches as well as entities: move, turn and scale them in new
@@ -104,9 +362,8 @@ the [development roadmap](../roadmap.md) for current scope.
   Capable Macs using Apple's compatibility renderer are no longer forced to
   Minimum because modern post effects are unavailable. An unset legacy quality
   marker no longer resets saved graphics settings at startup.
-  On high-resolution displays, Auto-Detect also reduces scene render scale to
-  suit the hardware, keeping the interface sharp, and leaves unsupported post
-  AA off. Stock quality controls now use the same presets and preserve your
+  On high-resolution displays, Auto-Detect picks a lighter preset rather than
+  lowering the resolution, and leaves unsupported post AA off. Stock quality controls now use the same presets and preserve your
   display mode and VSync preference.
 
 - **Less wasted Vulkan rendering work.** High-resolution shadow maps avoid clearing
@@ -405,7 +662,7 @@ the [development roadmap](../roadmap.md) for current scope.
 - **Cleaner outdoor shadows.** Shadow mapping removes repeating terrain lines in Sandstorm and restores terrain brightness and debris shadows in Air Defense 1's opening, on OpenGL and Vulkan. Keep cascaded shadow maps enabled for distant outdoor lighting.
 - Railings and other objects first seen at a distance now regain their mapped shadows as you approach, fixing missing entrance shadows in Air Defense 1.
 - **Shadow maps come on with the top presets.** Choosing **Quality** or **Ultra** in Settings > System now turns shadow maps on. Shadows from projected lights, such as the flashlight, stay sharp where an object touches a surface and soften with distance. Lower presets keep Quake 4's original shadows.
-- **Sharper, smoother image at lower render scales.** When the 3D scene renders below your screen's resolution, as the **Performance**, **Low Power** and **Minimum** presets do, temporal anti-aliasing now rebuilds it at full resolution instead of stretching it. Edges stay smooth and fine detail returns. It also tracks animated characters and your weapon exactly while they move, so they no longer shimmer or lose their anti-aliasing. At native resolution nothing changes unless you turn it on with `r_temporalAA 1`. See [Temporal AA](../../user/temporal-presentation.md).
+- **Sharper, smoother image at lower render scales.** When you set the 3D scene below your screen's resolution with **Resolution Scale**, temporal anti-aliasing now rebuilds it at full resolution instead of stretching it. Edges stay smooth and fine detail returns. It also tracks animated characters and your weapon exactly while they move, so they no longer shimmer or lose their anti-aliasing. At native resolution nothing changes unless you turn it on with `r_temporalAA 1`. See [Temporal AA](../../user/temporal-presentation.md).
 - **Physically based materials for mods.** Maps and mods can now ship PBR materials that render by default on OpenGL and Vulkan, beside the stock surfaces. Their metalness, roughness and ambient occlusion shape how every light (shadows included), the map's ambient light and its baked light grids fall on them. Glow maps shine on their own, and SSAO darkens only their bounced light. Reflection probes can follow a room's walls and be captured in the game. Stock content has no PBR materials and looks exactly as before. See the [PBR materials guide](../../user/pbr-materials.md).
 - **Smarter multiplayer bots you can give orders to.** Bots plan safer routes around jump pads, ledges and hazardous floors, recover when knocked off their route, and make running jumps across gaps. They hear gunfire and footsteps, time armour and weapon respawns, back off from fights they can't win and go hunting while they have quad damage. In team games you can give the bots on your side orders in team chat, such as `kane defend`, `everyone follow me` or `sorg hold here`, and they answer in character. Navigation and decision-making also use less processor time. See [Giving bots orders](../../user/multiplayer.md#give-bots-orders).
 - Bots account for their health and armour before taking drops or jump pads, and check the ground beyond a touchdown before continuing. Running jumps check their current position and momentum against the player's collision shape, and bots avoid walking through jump pads that have no safe landing route.
@@ -420,6 +677,38 @@ the [development roadmap](../roadmap.md) for current scope.
 
 ## Upgrade Notes
 
+- **Multiplayer has a new announcer voice by default.** To keep Quake 4's
+  original announcer, open Multiplayer, then Player Setup, and on the HUD tab
+  set **Announcer** to **Quake 4** (or `g_announcer 0` in the console).
+
+- **3D headphone audio (HRTF) is now off unless you choose it.** If you had
+  **Headphone HRTF** on Auto, which was the default, it is moved to Off once. To
+  have it back, open Settings, then Audio, and set **Headphone HRTF** to **On**
+  or **Auto**. VR is not affected: the game uses it by itself while you wear
+  the headset, unless you turn **Headset 3D Audio** off on the Virtual Reality
+  tab of Game Options.
+
+- **Low** no longer draws shadows, so it holds its 60 FPS cap on low-end
+  graphics. Select Low again (or accept the system check's recommendation) to
+  adopt it. If your PC can afford them, turn **Shadows** back on or choose
+  **Performance**, the first preset with Quake 4's original shadows.
+
+- **PCs with only integrated graphics are now recommended Low** instead of
+  Balanced, which chips of the Intel Iris Xe class could not hold. The game
+  offers its system check once on the next start; a preset you chose yourself
+  stays until you accept the new one. If your integrated graphics are fast (a
+  recent Radeon or Arc), choose **Performance** or **Balanced** yourself. Apple
+  Silicon, the Steam Deck, phones and ARM boards are recommended what they were.
+
+- If an earlier preset lowered your resolution scale (Performance 85%, Low and
+  Low Power 75%, Minimum 50%, or less from Auto-Detect on a large display),
+  the first start returns it to 100% once. A scale you set in `autoexec.cfg`,
+  or after that start, is kept. Because the presets changed, the system check
+  offers its recommendation again before the main menu.
+
+- Multiplayer-only settings that earlier versions lost (field of view, HUD
+  options such as item timers or damage numbers, Create Server options) do not
+  come back by themselves: set them once more and they now stay set.
 - Servers and players must run the same build for buying: the player state now
   carries weapon mods, and the buying vote names Off, Quake 4 or The Awakening.
   Replace the engine and both game modules together.
@@ -486,6 +775,332 @@ the [development roadmap](../roadmap.md) for current scope.
   muzzle. The glow grows and flickers while held, casts shadows, and follows the
   weapon in both camera modes. Set `g_jkxChargeLight 0` to turn it off.
 
+- **JPEG screenshots and compact savegame thumbnails.** **Settings → Game
+  Options → General → Screenshot Format** now offers **JPG**
+  (`r_screenshotFormat 2`) alongside **TGA** (`0`, default) and **PNG** (`1`),
+  making 1440p and 4K screenshots roughly 8× smaller than PNG for easy sharing.
+  Adjust screenshot quality with `r_screenshotJpgQuality` (1–100, default 90),
+  or save an individual shot as JPEG anytime with `screenshot <name>.jpg` (or
+  `.jpeg`). Savegame thumbnails are now also saved as compact low-quality
+  JPEGs (~5 KB instead of 300 KB TGA) while continuing to display existing TGA
+  thumbnails from earlier saves.
+
+- **Quake III Arena–style score plums in multiplayer.** Whenever you earn or
+  lose points during a live match—frags, flag captures, returns and carrier
+  bonuses, assault points, Clan Arena points, Freeze Tag thaws, Horde kills, or
+  penalties—the point delta floats upward from where it happened over four
+  seconds and fades out, visible only to you and spectators following your view.
+  Enabled by default (`hud_scorePlums 1`) and toggleable under **Score Plums**
+  on **Multiplayer → Player Setup → HUD** and in-match **Settings → HUD**.
+
+- **Horde co-op wave mode feels sharper, fairer, and more readable.**
+  Opening waves now start calm and relaxed—smaller squads arriving at an
+  unhurried pace under a gently climbing simultaneous enemy cap—before
+  building steady, unmistakable momentum wave by wave through wave 12 and into
+  endless play. A new heading-up octagonal **Tactical Radar** (`hud_hordeRadar`)
+  tracks Strogg, Champions, Bosses, and Marine squadmates across the arena with
+  height indicators (`^`/`v`), rim clamping for distant threats, and adjustable
+  corner placement, scale, and range. Boss waves display a dedicated health bar
+  at the top of the screen with smooth trailing damage drain, a low-health
+  pulse, and visibility for eliminated spectators, while active Wildcard Waves,
+  rally kill progress, and personal Momentum tiers show live HUD badges and
+  bosses, champions, and the last remaining monsters show directional threat
+  markers. Remote players now hear full monster gunfire, shield hums, pain,
+  death, and ambient audio alongside animation sounds. Hitmarkers, hit tones,
+  damage numbers, Vampiric Damage, Instagib, and server-side hitscan lag
+  compensation now work on Horde monsters just like on players, and the Horde
+  scoreboard now displays all fighters and marks who is eliminated. Champions
+  move and attack faster as waves climb, consecutive kills without dying build
+  kill-streak Momentum tiers that boost score and upgrade monster-profiled item
+  drops (filtered to weapons available on the map or in squad inventories, with
+  bosses able to drop powerups), Gauntlet melee kills scatter bonus armour
+  shards, nearby unobstructed drops gently glide toward the closest living
+  fighter, wave clears name the top slayer without blanking flawless bonuses,
+  battered survivors recover some health and base ammo between waves, active
+  powerups pause between waves, and non-weapon pickups respawn more slowly so
+  drops matter. Boss waves deploy reliably—including the Wave 6 Gladiator—
+  interleave escorts if a tight arena delays boss placement, slowly regenerate
+  health after a brief combat lull to prevent passive kiting, and award an
+  extra life to any fighter who deals more than half of a boss's damage and
+  lands the killing blow. Rallies now stay earned and tense: kill targets scale
+  with squad size, wave tier, and repeated rallies (with Champions counting
+  double and boss kills completing an active rally), returning the
+  longest-waiting fallen fighter beside a safe living squadmate with brief
+  post-spawn protection, battle-scarred comeback health, and at most one modest
+  backup weapon so dying never turns into a free weapon farm. Pacing adapts
+  smoothly to live combat pressure, monsters coordinate flanks and spread out
+  intelligently across fighters, co-op bots spread across packs and focus
+  bosses, warmup spawns practice monsters, stray split-monster fragments clean
+  up across waves, deserted bot-only runs end cleanly once every human leaves,
+  Horde stays unranked without PvP ratings or awards reels, built-in **Horde**
+  and **Horde Endless** presets are available in Create Server and the console,
+  and hosts can opt into six Wildcard Wave modifiers (`g_hordeWildcardChance`)
+  or place typed spawn anchors in community maps. See
+  [Horde](../../user/horde.md).
+- **A new multiplayer announcer.** An original openQ4 voice records the
+  whole announcer set and voices events Quake 4 left silent or told with the
+  wrong line: round numbers, match point, round and match results for players
+  and spectators, overtime, forfeit, mercy rule, abort, timeouts and pauses,
+  CTF for spectators, One Flag CTF's neutral flag, DeadZone control, Freeze
+  Tag, the Quad Hog, the CTF power-ups and adrenaline, the last thirty and
+  ten seconds, limits, telefrags, coin tosses and team shuffles. In Horde it
+  calls each wave, the final wave, bosses by name, cleared waves and your
+  last life, and everyone hears Victory or Defeat at the end instead of
+  "You win" for the top scorer alone. The awards use it too. A tied team
+  match no longer tells the Strogg they won.
+  **Announcer** on Player Setup's HUD tab (`g_announcer`) switches back to
+  Quake 4's, which plays exactly what it did before.
+- **The Awakening's grenade launcher upgrade no longer hurts you from afar.**
+  The upgraded launcher's wide blast hurt you even when the grenade went off
+  far away: a burst 450 units off cost about 40 health. Your own blast now
+  hurts you only up close, as in the expansion's original code, while enemies
+  still feel its full reach.
+- **The console is redrawn in the new interface's style, and works without a
+  keyboard.** It drops down as a panel with scalable Profont text, coloured
+  output, a thin scrollbar, a completion list with each setting's value (in
+  orange where it differs from the default), a count of the lines below a
+  scrolled-back view and a framed command line. Its keys and mouse editing,
+  selection and scrolling are the console's own, unchanged. `toggleConsole`
+  opens it from any bound button, and the
+  on-screen keyboard types into it, with keys for completion, history and
+  scrolling, on a controller, a touch screen or in a headset. `con_retained 0`
+  draws the classic console, which also stays in use with the stock interface
+  (`ui_retained 0`).
+- **The Walker moves straight on a controller.** On Construction Zone, pushing
+  the left stick forward with a slight sideways tilt used to snap the Walker
+  into full-speed diagonal strafing, making it veer left and right until the
+  stick sat dead centre. Walker movement, thruster vehicles and spline vehicles
+  now scale smoothly with analog stick travel, and minor vertical stick wander
+  while strafing sideways no longer bumps the Walker into forward or backward
+  walk cycles. Keyboard controls behave identically to before.
+- **D-pad right now selects the next weapon.** On a controller, D-pad right
+  steps to the next weapon and D-pad left to the previous one, the way most
+  games do it. This is the default for new players and after **Reset
+  Controller**; if you already play with a controller your buttons stay as they
+  were and the Layout row shows Custom, so choose **Classic** to switch. In VR,
+  pushing the weapon-hand stick up still selects the next weapon either way.
+- **Centre View works online, and the default keys cover every weapon.**
+  Centre View (`End`, or clicking the right stick) now levels your view in
+  multiplayer too, easing it back as Quake 4 did; before, it snapped back at
+  once on a server. In The Awakening, `=` and `Backspace` select the goob gun
+  and the freeze gun, which had no key. The keypad Enter key no longer prints
+  "Unknown command". These are the defaults for new players and for **Reset
+  Keyboard and Mouse**; your own bindings are left as they are.
+- **Enhanced Physics behaves more like real objects, and costs less.** With
+  the optional **Enhanced Physics** setting on, crates and barrels now tumble
+  when a blast throws them instead of sliding upright, a light object hit by a
+  heavy one no longer shoots off, a stack that is bumped from below stays a
+  stack, and bodies come to rest sooner. In testing it now takes no more
+  processor time than the original simulation in any of the measured scenes on
+  Windows and Linux, and about half as much where crates and barrels pile up. A body
+  with a limb caught under another body no longer shows a stretched joint
+  when it is nudged. The option is still off by default while its last checks are
+  finished and until it has been reviewed in play.
+- **Buying by The Awakening's rules is safer and clearer.** Buying FC Armor
+  Regen no longer ends the match with an error on the standard Quake 4 game
+  files. As the expansion named it, it now strengthens your team's flag
+  carrier, whose armour builds past its maximum for 30 seconds, and it is sold
+  only in Capture the Flag. Holding a DeadZone zone no longer lets your credits
+  pass the server's limit. The `buy` console command now lists what a server
+  sells, with prices, says why you cannot buy something, and accepts the
+  expansion's own name for the nailgun mod. See
+  [Buying in multiplayer](../../user/buying.md).
+- **A copy you build from a source archive can save and load.** If you build
+  openQ4 from a downloaded source archive (GitHub's "Download ZIP") instead of
+  a git clone, saving and loading did not work. Both now do. Release packages
+  and builds from a git clone were never affected.
+- **The Awakening's pause and settings menus run smoothly at high
+  resolutions.** At 2560x1440 they drew at 16 to 29 frames a second, because
+  their frost, snow and glowing frame edges were drawn with costly smoothing
+  on every pixel row; they now hold your full frame rate, as Quake 4's menus
+  do, and look the same. At some window sizes (2560x1440 among them) a
+  frame's glowing edge, or the title menu's wordmark halo, could also vanish;
+  they now always draw.
+- **The first launch gets to the menu several seconds sooner**, from openPR06,
+  thanks to danperisse-hue's report. It used to start the renderer, load the
+  interface, then shut everything down and start again with the detected
+  graphics preset. Now it detects the preset as soon as the renderer is up and
+  loads everything once (in testing, ready 5.2 s sooner on OpenGL and 8 s
+  sooner on Vulkan). Only an OpenGL window that carries its own antialiasing
+  samples still restarts when the preset changes them. On every start the
+  menu music's loudness track, which lip sync and sound-driven effects read,
+  is worked out in the background instead of holding up the menu.
+- **Quicker loads and a menu that appears without a stall**, from openPR06,
+  thanks to danperisse-hue. A sound or model read back and forth inside a pack
+  is inflated once instead of again at each seek (openPR06 measured first
+  visits of six maps 26% faster and revisits 11.5% faster). With the
+  level-load cache on, animation caches are written in the background (28%
+  off a first visit there). The game no longer rewrites its configuration file
+  at every launch, which held the screen for up to half a second as the menu
+  appeared. On Linux, level loads no longer probe every loose folder in every
+  letter case (about five times faster in openPR06), memory stays lower from
+  map to map, and the crash-report folder is created on a first run.
+- Weapons, creatures, voices and ambience sound clearer. Most Quake 4 sounds are
+  recorded at 22 kHz, and the filter that converts them to your sound device's
+  rate was too short: it removed most of what they have above 6 kHz, which made
+  them dull, as if heavily compressed. A longer filter keeps it, still without
+  adding distortion. Nothing to change.
+- **Original Game Sound** in Settings, Audio gives the original game's sound
+  instead: it repeats samples to bring 22 kHz sounds up to the mixing rate, as
+  Quake 4's own mixer did, which adds a bright, gritty edge the recordings do
+  not have. Those sounds take twice the sound memory.
+- **Headphone HRTF** no longer switches itself on when your system says the
+  output is headphones, which many laptop and front-panel outputs do whatever
+  is plugged in. It thinned the bass of every sound in the world beside your
+  own weapon and the music. It is a choice in Settings, Audio: Off (default),
+  On, or Auto for the old behaviour.
+- In VR, sounds are placed around your head whatever that desktop choice is:
+  the game turns 3D headphone audio on while it presents to a headset and back
+  to your choice afterwards, without interrupting the sound.
+- The **Low** preset holds its 60 FPS cap on low-end graphics again. Since the
+  presets stopped lowering the resolution, Low drew every pixel and fell to
+  44-55 FPS in battles and open areas on an Intel Iris Xe at 1080p. It now
+  leaves out shadows and the baked indirect light, as Low Power and Minimum
+  do, and stays at 60 FPS in every tested scene there with time to spare.
+  **Performance** is now the first preset with Quake 4's original shadows. The
+  classic menu's Low quality uses the same preset. Because the presets
+  changed, the game offers its graphics system check once more on the next
+  start.
+- **Minimum**, **Low Power** and **Low** run about 55% faster on integrated
+  graphics with Vulkan (103 to 161 frames a second in a heavy fight on an Intel
+  Iris Xe at 1080p, with the frame cap off), which leaves slower chips room
+  under the 60 FPS cap. On those presets heat haze can again bend the weapon
+  in front of it, as in the original game; Performance and higher keep the
+  fix. Outdoor maps also draw slightly faster on Vulkan at Performance and
+  Balanced.
+- Zooming in with the machine gun, nailgun or railgun, and crewing the
+  air-defence cannon, cost far less: their scope pictures are drawn once and
+  reused instead of being redrawn every frame (the railgun scope went from
+  about 4 ms a frame to under 1 ms in testing). The weapon and quick-chat
+  wheels and the HUD artwork load faster, their files a quarter of the size.
+- The Competitive HUD layout has a scoreline across the top in Duel, Tourney
+  and team games: large scores either side of the timer and, further out, up
+  to four players a side named by their initials, with a bar for the
+  ammunition of the weapon in hand (in its colour) and health and armour bars
+  where you may see them (your own side, or both sides when you spectate), and
+  a skull while they are dead. It replaces the team lists at the screen's
+  edges, and lists where your team mates stand under their tiles (Team
+  Locations). Deathmatch keeps the leader, the runner-up and the timer at the
+  top left. Item timers in every layout now show each item's symbol, where it lies
+  and a line filling as it respawns, and kill feed lines arrive with a quick
+  slide and glint and glide up as older lines leave. See
+  [Spectate](../../user/multiplayer.md#spectate) and
+  [Item timers](../../user/multiplayer-client-options.md#item-timers).
+- `recordVideo` records what you play, with its sound, to a video file:
+  an MP4 at your window's resolution and 60 frames a second by default,
+  smooth even when your computer is busy. MKV, WebM, MOV and GIF use FFmpeg
+  if you have it, and an AVI needs nothing at all. `aviGame` and `aviDemo`
+  now record video too. Settings > Game Options has a Video Capture section
+  for its format, quality, frame rate, resolution, sound and timing, and
+  Settings > Controls > Other has a Record Video key. See
+  [Record Video](../../user/video-capture.md).
+- Stereoscopic 3D without a headset (`r_stereo3D`) on OpenGL and Vulkan:
+  side by side (half and full resolution), top and bottom, red/cyan anaglyph
+  and row interlaced, with Stereo Depth (`r_stereoSeparation`), Stereo
+  Convergence (`r_stereoConvergence`) and Swap Eyes (`r_stereoSwapEyes`) in
+  Settings > Game Options > Virtual Reality and in the classic Game Options'
+  new last section. Single-player, multiplayer, cutscenes and menus all show
+  in the chosen layout, and window-sized screenshots capture it. See
+  [Stereoscopic 3D](../../user/stereoscopic-3d.md).
+- The weapon wheel uses a depth of field focused on your weapon and the
+  world within about three metres, keeps your weapon raised (single player
+  used to put it away) and hides the crosshair while it is open;
+  where post-processing is off it keeps the old soft blur. For promotional
+  shots, `r_dof` and its settings (cheats, no menu entry) add a thin-lens
+  camera with autofocus, f-stop, focal length, focus range, round or bladed
+  bokeh and a focus view, on OpenGL and Vulkan. See
+  [Depth of Field for Screenshots and Video](../../user/depth-of-field.md).
+- Your weapon holds still while the weapon wheel is open, and while quick
+  chat is open in multiplayer. If you had been turning just before, it used
+  to swing back and forth through that turn about once a second until the
+  wheel closed.
+- The weapon wheel shows where your mouse points as a dot, which stays inside
+  the wheel: pushing past the edge slides it round the rim instead of
+  wandering off. While the wheel is open, the weapon keys, the mouse wheel,
+  `[` / `]` and the D-pad choose on it (next and previous step to the
+  weapons you have) and releasing switches, instead of changing weapon behind
+  the wheel. Quick chat shows the same dot. See
+  [Keyboard and mouse](../../user/input-settings.md#keyboard-and-mouse).
+- The classic interface's weapon wheel draws its shaded segments, inner ring
+  and the arrow pointing at your choice again; only the spokes, icons and
+  text had been showing.
+- **Depth of Field** (Settings > Display > Effects, `r_depthOfField`) turns
+  the game's own depth of field on or off: the weapon wheel's focus,
+  focus on the in-world screen you are using (the screen stays sharp, the
+  room behind it softens) and scripted cutscene focus. Enhanced, Quality, Ultra and Maximum turn it on.
+  Because the presets changed, the game offers its graphics system check once
+  more on the next start.
+- Map and mod scripts can drive depth of field with `sys.setDepthOfField`,
+  `sys.setDepthOfFieldFocus` (follows a character), `sys.setDepthOfFieldLens`
+  and `sys.clearDepthOfField`, with smooth focus pulls, kept in saved games;
+  Quake 4's own scripts and existing saves are unaffected. See
+  [scripted depth of field](../../user/depth-of-field.md#for-map-and-mod-authors-scripted-depth-of-field).
+- Classic multiplayer ruleset corrections: quad damage is four times, seeking
+  nails lose Quake 4's splash, the expansion maps' napalm launcher respawns in
+  30 seconds, Scout carriers take no armour, health from Regeneration drains
+  after it ends, rockets keep their range, and the CTF defence and assist
+  bonuses follow Threewave CTF. See
+  [Classic Multiplayer Ruleset](../../user/classic-ruleset.md).
+- Render demos recorded with the original Quake 4 (`recordDemo`) now play:
+  from **Demos**, where they are listed as **Retail Quake 4 render demo** with
+  their level, or with `playDemo`. They show the recorded view, HUD, screens,
+  effects and sound with your openQ4 graphics settings, and need the same
+  Quake 4 game files as the recording. Retail `.netdemo` files are still not
+  playable. See
+  [What each format can do](../../user/multiview-demos.md#what-each-format-can-do).
+- Demo playback lists the players to follow by name, steps back a frame,
+  and `demoExport` writes a demo as pictures; the library shows who played and
+  a picture from each recording, and `demoFind` searches it.
+- `demoExport` also writes the demo's sound, a WAV file exactly as long as the
+  pictures, in your sound device's rate and speaker layout. Nothing plays
+  through your speakers while it runs. See
+  [Export a demo as pictures](../../user/multiview-demos.md#export-a-demo-as-pictures).
+- `ui_autoAction "demo ss stats"` records every match you play, screenshots the
+  result and writes its stats; servers can do the same with `si_autoAction`.
+  `timeDemo name.mvd` benchmarks a multi-view demo. See
+  [Record every match automatically](../../user/multiview-demos.md#record-every-match-automatically).
+- You can record your own view of a match on any server you join: `record
+  match_name`, then `stopRecord`. The recording appears in **Demos** and plays
+  back from your point of view. See
+  [Record your view on any server](../../user/multiview-demos.md#record-your-view-on-any-server).
+- Server hosts can have the end-of-match scoreboard name the next map and
+  read out each player's awards (`g_intermissionAnnounce 1`; off by default).
+  See [Picking the next map](../../user/server-setup.md#picking-the-next-map).
+- Linux packages are also offered as `.tar.gz`, with exactly the same files as
+  the `.tar.xz`, for sites that do not take xz archives such as ModDB.
+- Server hosts can run their own master server (`tools/master/openq4_master.py`),
+  and the server browser can also read an HTTPS server list such a master
+  publishes (`net_serverListUrl`). Both are off until you set them up. See
+  [Run a master server](../../user/server-setup.md#run-a-master-server).
+- The Windows symbols download now includes the OpenGL and Vulkan renderer
+  modules and the updater, so crash reports from them can be read.
+- Servers recognise a returning player. Your game proves to each server that
+  you are the same player as before, with a key kept only on your computer and
+  different for every server; leave a casual match and return within five
+  minutes and your team and score come back (`ghost <code>` does it without an
+  identity). Bans also cover the player's identity, `status` shows it, a
+  server may keep a local ranking table (`g_ranking 1`, `rankings`), and your
+  game keeps your match history (`history`). Turn it off with Player Setup's
+  **Player Identity**. See
+  [Your identity](../../user/multiplayer.md#your-identity-and-coming-back-after-a-dropped-connection).
+- Multiplayer-only settings are kept between sessions. Field of view, the
+  HUD's damage numbers, speedometer, input display, item timers, hit sound and
+  other multiplayer options, and the Create Server bot and server options, were
+  dropped from the config whenever it was saved before a match had loaded the
+  multiplayer module, and came back at their defaults. A new profile's
+  multiplayer character is the default marine instead of the Failed Transfer
+  monster.
+- Players can vote on more of the match. `callvote quadhog 1`, `vampiric`,
+  `frenzy` and `modifier <name> 0|1` turn a modifier on or off, `callvote arena
+  rocketlauncher` (or `none`) plays a single-weapon arena, `callvote preset
+  <name>` applies a preset, and `callvote spectatorchat 1` lets spectators talk
+  to the players. The in-match **Vote** page offers each of them, and **Mute
+  Instead of Kicking** turns its player vote into a mute. Each restarts the
+  match where the rules change, and a server can forbid each with
+  `si_voteFlags` (bits 21 to 24). See [Vote](../../user/multiplayer.md#vote).
+- The Admin page's **Ban** takes a length (10 minutes to permanent) and a
+  reason, and its ban list shows each ban's reason and time left. See
+  [The in-match Admin page](../../user/server-security.md#bans-mutes-and-chat-limits).
 - Vulkan spends less GPU time on scenes with smoke, heat haze or SSAO when MSAA is
   on: each copy of the scene depth those effects read costs about a quarter of
   what it did (about 1 ms a frame outdoors at 8x on the reference laptop, less at
@@ -505,6 +1120,13 @@ the [development roadmap](../roadmap.md) for current scope.
   history or written to the server's log. If you typed it at a console in an
   earlier build, the old line is removed from the history file the next time
   the game starts; consider changing the password anyway.
+- Server moderation was audited and tightened. Ban and mute commands act on
+  exactly what you type (IPv6 addresses need no brackets, and a reason may
+  begin with a digit); an IPv6 player is banned, muted and counted by their
+  `/64`; a ban list the server cannot read is left untouched instead of
+  being replaced; a muted player keeps their name and clan tag; admins stay
+  logged in across map changes, and the host can list them and end their
+  logins with `admin`, `admin revoke` and `admin off`.
 - When openQ4 stops with an error on Windows, it now saves the message and
   the startup log to `fatal.log` in the `baseoq4\logs` folder of your save
   folder, and the error window says where. Attach that file to a report: until
@@ -541,6 +1163,15 @@ the [development roadmap](../roadmap.md) for current scope.
   tune its brightness, sunlight, resolution and the lights with stencil
   shadows; `rendererVolumetricStatus` reports what it drew. See
   [advanced screen-space lighting](../../user/advanced-screen-space-lighting.md#volumetric-lighting).
+- **Not in 0.15.0:** with the experimental volumetric lighting on, the fog
+  patches in Quake 4's levels now catch the light. A lamp shining into mist
+  glows in it and casts its shafts and shadows through it, in the fog's own
+  colour, while the fog itself looks as it always did. Rooms no longer wash
+  out either: each light's haze levels off instead of piling up, and
+  shadowless fill lights add only a faint lift, so the milky wall some large
+  rooms turned into is gone and the beams stay. `r_volumetricLightLimit`,
+  `r_volumetricFillLimit`, `r_volumetricFogVolumes` and
+  `r_volumetricFogIntensity` tune or undo it.
 - Changing texture quality no longer freezes the game. Lowering or raising
   texture detail on the Display page, with a Performance Preset or from the
   console used to reload every texture in one pause of 4 to 7 seconds in Air
@@ -1189,6 +1820,8 @@ the [development roadmap](../roadmap.md) for current scope.
 - Levels load faster: sounds now decode on background threads while the rest of the level loads, cutting the sound share of loading Air Defense from about a second to about a quarter of that.
 - Sound memory no longer grows with every level you play: sounds a new level does not use are freed, so two levels in a row hold about 120 MB instead of 230 MB, and sounds load without an extra copy.
 - A damaged sound file is reported in the log instead of playing a beep, ending the game or playing as noise.
+- In The Awakening's first mission, aiming at Navajas no longer names him
+  "PFC Darnell", and he no longer wears Darnell's face.
 - The Awakening's speeder bike now handles as the expansion intended. It reaches
   racing speed instead of crawling, a held turn stays steady instead of spinning
   faster and faster, the bike stops turning as soon as you let go, and it holds
@@ -1216,6 +1849,11 @@ the [development roadmap](../roadmap.md) for current scope.
 - Overlapping see-through effects now draw farthest first, as in the original game.
 - Napalm impacts now match the original game, which places part of the flame column far from the impact.
 - Modders can again use `bseStats` and `bseLog` to list effect statistics and how often each effect has played.
+- A config file that runs itself, or a `vstr` that runs itself without a `wait`, no longer freezes the game. openQ4 stops after 65,536 commands in a row and says so in the console.
+- If your settings cannot be saved, for example because the drive is full or read-only, openQ4 warns once and tries again every few seconds instead of on every frame.
+- Damaged or hand-edited bot navigation (`.aas`) files, map export blocks, materials and menu scripts that loop on themselves are now refused with a warning instead of crashing or hanging the game.
+- The Vulkan renderer no longer starts drawing a frame into an image the display may still be showing, which could cause rare flicker or tearing on some drivers.
+- A brush model that meets its room along only one face, such as a pane or a floor built into the surrounding wall, is now drawn. It used to be left out of every room, so it was invisible though it still blocked you. From openPR06, thanks to Zekken01.
 
 ## Rebuilt shared engine fixes
 

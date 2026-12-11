@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -227,7 +227,7 @@ void idCompiler::Error( const char *message, ... ) const {
 	char	string[ 1024 ];
 
 	va_start( argptr, message );
-	vsprintf( string, message, argptr );
+	idStr::vsnPrintf( string, sizeof( string ), message, argptr );
 	va_end( argptr );
 
 	throw idCompileError( string );
@@ -245,7 +245,7 @@ void idCompiler::Warning( const char *message, ... ) const {
 	char	string[ 1024 ];
 
 	va_start( argptr, message );
-	vsprintf( string, message, argptr );
+	idStr::vsnPrintf( string, sizeof( string ), message, argptr );
 	va_end( argptr );
 
 	parserPtr->Warning( "%s", string );
@@ -602,7 +602,15 @@ idVarDef *idCompiler::OptimizeOpcode( const opcode_t *op, idVarDef *var_a, idVar
 		case OP_MUL_FV:		vec_c = *var_b->value.vectorPtr * *var_a->value.floatPtr; type = &type_vector; break;
 		case OP_MUL_VF:		vec_c = *var_a->value.vectorPtr * *var_b->value.floatPtr; type = &type_vector; break;
 		case OP_DIV_F:		c._float = Divide( *var_a->value.floatPtr, *var_b->value.floatPtr ); type = &type_float; break;
-		case OP_MOD_F:		c._float = (int)*var_a->value.floatPtr % (int)*var_b->value.floatPtr; type = &type_float; break;
+		case OP_MOD_F: {
+			const int modRhs = (int)*var_b->value.floatPtr;
+			if ( modRhs == 0 ) {
+				Error( "Divide by zero" );
+			}
+			c._float = ( modRhs == -1 ) ? 0.0f : (float)( (int)*var_a->value.floatPtr % modRhs );
+			type = &type_float;
+			break;
+		}
 		case OP_BITAND:		c._float = ( int )*var_a->value.floatPtr & ( int )*var_b->value.floatPtr; type = &type_float; break;
 		case OP_BITOR:		c._float = ( int )*var_a->value.floatPtr | ( int )*var_b->value.floatPtr; type = &type_float; break;
 		case OP_GE:			c._float = *var_a->value.floatPtr >= *var_b->value.floatPtr; type = &type_float; break;
@@ -627,7 +635,15 @@ idVarDef *idCompiler::OptimizeOpcode( const opcode_t *op, idVarDef *var_a, idVar
 		case OP_USUB_F:		c._float = *var_b->value.floatPtr - *var_a->value.floatPtr; type = &type_float; break;
 		case OP_UMUL_F:		c._float = *var_b->value.floatPtr * *var_a->value.floatPtr; type = &type_float; break;
 		case OP_UDIV_F:		c._float = Divide( *var_b->value.floatPtr, *var_a->value.floatPtr ); type = &type_float; break;
-		case OP_UMOD_F:		c._float = ( int ) *var_b->value.floatPtr % ( int )*var_a->value.floatPtr; type = &type_float; break;
+		case OP_UMOD_F: {
+			const int modRhs = (int)*var_a->value.floatPtr;
+			if ( modRhs == 0 ) {
+				Error( "Divide by zero" );
+			}
+			c._float = ( modRhs == -1 ) ? 0.0f : (float)( (int)*var_b->value.floatPtr % modRhs );
+			type = &type_float;
+			break;
+		}
 		case OP_UOR_F:		c._float = ( int )*var_b->value.floatPtr | ( int )*var_a->value.floatPtr; type = &type_float; break;
 		case OP_UAND_F: 	c._float = ( int )*var_b->value.floatPtr & ( int )*var_a->value.floatPtr; type = &type_float; break;
 		case OP_UINC_F:		c._float = *var_a->value.floatPtr + 1; type = &type_float; break;
@@ -769,6 +785,7 @@ void idCompiler::NextToken( void ) {
 	currentFileNumber = gameLocal.program.GetFilenum( parserPtr->GetFileName() );
 
 	if ( !parserPtr->ReadToken( &token ) ) {
+		token.Clear();
 		eof = true;
 		return;
 	}
@@ -929,6 +946,9 @@ For error recovery
 */
 void idCompiler::SkipToSemicolon( void ) {
 	do {
+		if ( eof ) {
+			Error( "Unexpected end of file while skipping to ';'." );
+		}
 		if ( CheckToken( ";" ) ) {
 			return;
 		}
@@ -1371,6 +1391,9 @@ idVarDef *idCompiler::ParseValue( void ) {
 
 	ParseName( name );
 	def = LookupDef( name, basetype );
+	if ( !def ) {
+		def = DeclareImplicitEvent( name );
+	}
 	if ( !def ) {
 		if ( basetype ) {
 			Error( "%s is not a member of %s", name.c_str(), basetype->TypeDef()->Name() );
@@ -1816,7 +1839,7 @@ void idCompiler::ParseReturnStatement( void ) {
 
 	assert( op->name );
 
-	while( !TypeMatches( type_a, op->type_a->Type() ) || !TypeMatches( type_b, op->type_b->Type() ) ) {
+	while( !TypeMatches( type_b, op->type_a->Type() ) || !TypeMatches( type_a, op->type_b->Type() ) ) {
 		op++;
 		if ( !op->name || idStr::Cmp( op->name, "=" ) ) {
 			Error( "type mismatch for return value" );
@@ -2050,6 +2073,9 @@ void idCompiler::ParseStatement( void ) {
 
 	if ( CheckToken( "{" ) ) {
 		do {
+			if ( eof ) {
+				Error( "Unexpected end of file inside block. Missing closing '}'." );
+			}
 			ParseStatement();
 		} while( !CheckToken( "}" ) );
 
@@ -2159,6 +2185,9 @@ void idCompiler::ParseObjectDef( const char *objname ) {
 	ExpectToken( "{" );
 
 	do {
+		if ( eof ) {
+			Error( "Unexpected end of file inside object '%s'. Missing closing '}'.", objname );
+		}
 		if ( CheckToken( ";" ) ) {
 			// skip semicolons, which are harmless and ok syntax
 			continue;
@@ -2326,6 +2355,9 @@ void idCompiler::ParseFunctionDef( idTypeDef *returnType, const char *name ) {
 
 	// parse regular statements
 	while( !CheckToken( "}" ) ) {
+		if ( eof ) {
+			Error( "Unexpected end of file inside function '%s'. Missing closing '}'.", name );
+		}
 		ParseStatement();
 	}
 
@@ -2596,6 +2628,64 @@ void idCompiler::ParseEventDef( idTypeDef *returnType, const char *name ) {
 		// mark the parms as local
 		func.locals	= func.parmTotal;
 	}
+}
+
+/*
+================
+idCompiler::DeclareImplicitEvent
+
+openQ4: script events openQ4 adds are declared here the first time a script
+names one, as if a "scriptEvent" line for it had been compiled, instead of in
+a declaration file every program compiles. Quake 4's own scripts never name
+them, so their compiled programs - and the checksums their savegames carry -
+stay exactly as they were. Returns NULL for any other name.
+================
+*/
+idVarDef *idCompiler::DeclareImplicitEvent( const char *name ) {
+	static const char *const implicitEvents[] = {
+		"setDepthOfField", "setDepthOfFieldFocus", "setDepthOfFieldLens", "clearDepthOfField"
+	};
+	bool listed = false;
+	for ( int i = 0; i < int( sizeof( implicitEvents ) / sizeof( implicitEvents[0] ) ); i++ ) {
+		if ( !idStr::Cmp( name, implicitEvents[i] ) ) {
+			listed = true;
+			break;
+		}
+	}
+	const idEventDef *ev = listed ? idEventDef::FindEvent( name ) : NULL;
+	if ( ev == NULL ) {
+		return NULL;
+	}
+	idTypeDef *existing = gameLocal.program.FindType( name );
+	if ( existing != NULL ) {
+		return existing->def;
+	}
+	idTypeDef *returnType = const_cast<idTypeDef *>( GetTypeForEventArg( ev->GetReturnType() ) );
+	if ( returnType == NULL ) {
+		Error( "Invalid return type '%c' in the implicit declaration of '%s'", ev->GetReturnType(), name );
+	}
+	idTypeDef newtype( ev_function, NULL, name, type_function.Size(), returnType );
+	const char *format = ev->GetArgFormat();
+	const int num = idLib::SizeToInt( strlen( format ), "idCompiler::DeclareImplicitEvent" );
+	for ( int i = 0; i < num; i++ ) {
+		const idTypeDef *argType = GetTypeForEventArg( format[i] );
+		if ( argType == NULL || argType == &type_void ) {
+			Error( "Invalid parameter '%c' in the implicit declaration of '%s'", format[i], name );
+		}
+		newtype.AddFunctionParm( const_cast<idTypeDef *>( argType ), "" );
+	}
+	idTypeDef *type = gameLocal.program.AllocType( newtype );
+	type->def = gameLocal.program.AllocDef( type, name, &def_namespace, true );
+	function_t &func = gameLocal.program.AllocFunction( type->def );
+	func.eventdef = ev;
+	func.parmSize.SetNum( num );
+	for ( int i = 0; i < num; i++ ) {
+		const idTypeDef *argType = newtype.GetParmType( i );
+		func.parmTotal += argType->Size();
+		func.parmSize[i] = argType->Size();
+	}
+	func.locals = func.parmTotal;
+	return type->def;
 }
 
 /*

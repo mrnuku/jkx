@@ -4,8 +4,8 @@
 // Copyright 2002-2004 Raven Software
 //----------------------------------------------------------------
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "CTF.h"
 
@@ -25,6 +25,7 @@ rvCTF_AssaultPoint::rvCTF_AssaultPoint() {
 	trigger = NULL;
 	linked = false;
 	owner = AS_NEUTRAL;
+	index = -1;
 }
 
 rvCTF_AssaultPoint::~rvCTF_AssaultPoint() {
@@ -86,6 +87,9 @@ void rvCTF_AssaultPoint::ResetIndices( void ) {
 	int assignIndices = 0;
 	index = assignIndices++;
 	rvCTF_AssaultPoint* ap = this;
+	if ( !ap->toStrogg ) {
+		gameLocal.Error( "rvCTF_AssaultPoint::ResetIndices() - break in assault point chain" );
+	}
 	while( !ap->toStrogg->IsType ( rvItemCTFFlag::GetClassType() ) ) {
 		if( !ap->toStrogg->IsType ( rvCTF_AssaultPoint::GetClassType() ) ) {
 			gameLocal.Error( "rvCTF_AssaultPoint::ResetIndices() - non assault point targeted in assault point chain" );
@@ -112,7 +116,8 @@ rvCTF_AssaultPoint::Event_Activate
 ================
 */
 void rvCTF_AssaultPoint::Event_Touch( idEntity *activator, trace_t *trace ) {
-	if( !activator->IsType( idPlayer::GetClassType() ) || ((gameLocal.mpGame.GetGameState())->GetMPGameState() != GAMEON && !cvarSystem->GetCVarBool( "g_testCTF" )) ) {
+	rvGameState *gs = gameLocal.mpGame.GetGameState();
+	if( activator == NULL || !activator->IsType( idPlayer::GetClassType() ) || gs == NULL || ( gs->GetMPGameState() != GAMEON && !cvarSystem->GetCVarBool( "g_testCTF" ) ) ) {
 		return;
 	}
 
@@ -188,11 +193,11 @@ void rvCTF_AssaultPoint::Event_Touch( idEntity *activator, trace_t *trace ) {
 		gameLocal.ClearForwardSpawns();
 		
 		if( oldOwner == TEAM_MARINE ) {
-			if( static_cast<rvCTF_AssaultPoint*>(toMarine.GetEntity())->IsType( rvCTF_AssaultPoint::Type ) ) {
+			if( toMarine.GetEntity() && static_cast<rvCTF_AssaultPoint*>(toMarine.GetEntity())->IsType( rvCTF_AssaultPoint::Type ) ) {
 				static_cast<rvCTF_AssaultPoint*>(toMarine.GetEntity())->ResetSpawns( oldOwner );
 			}
 		} else if( oldOwner == TEAM_STROGG ) {
-			if( static_cast<rvCTF_AssaultPoint*>(toStrogg.GetEntity())->IsType( rvCTF_AssaultPoint::Type ) ) {
+			if( toStrogg.GetEntity() && static_cast<rvCTF_AssaultPoint*>(toStrogg.GetEntity())->IsType( rvCTF_AssaultPoint::Type ) ) {
 				static_cast<rvCTF_AssaultPoint*>(toStrogg.GetEntity())->ResetSpawns( oldOwner );
 			}
 		}
@@ -200,8 +205,11 @@ void rvCTF_AssaultPoint::Event_Touch( idEntity *activator, trace_t *trace ) {
 		rvItemCTFFlag::ResetFlag ( enemyPowerup );
 
 		gameLocal.mpGame.AddPlayerTeamScore( player, 2 );
+		rvScorePlums::ServerSend( player, GetPhysics()->GetAbsBounds().GetCenter(), 2 );
 
-		((rvCTFGameState*)gameLocal.mpGame.GetGameState())->SetAPOwner( index, owner );
+		if ( gs->IsType( rvCTFGameState::GetClassType() ) ) {
+			static_cast<rvCTFGameState *>( gs )->SetAPOwner( index, owner );
+		}
 
 		ActivateTargets( this );
 
@@ -220,11 +228,11 @@ void rvCTF_AssaultPoint::ResetSpawns( int team ) {
 		ActivateTargets( this );
 	} else {
 		if( team == TEAM_MARINE ) {
-			if( static_cast<rvCTF_AssaultPoint*>(toMarine.GetEntity())->IsType( rvCTF_AssaultPoint::Type ) ) {
+			if( toMarine.GetEntity() && static_cast<rvCTF_AssaultPoint*>(toMarine.GetEntity())->IsType( rvCTF_AssaultPoint::Type ) ) {
 				static_cast<rvCTF_AssaultPoint*>(toMarine.GetEntity())->ResetSpawns( team );
 			}
 		} else if( team == TEAM_STROGG ) {
-			if( static_cast<rvCTF_AssaultPoint*>(toStrogg.GetEntity())->IsType( rvCTF_AssaultPoint::Type ) ) {
+			if( toStrogg.GetEntity() && static_cast<rvCTF_AssaultPoint*>(toStrogg.GetEntity())->IsType( rvCTF_AssaultPoint::Type ) ) {
 				static_cast<rvCTF_AssaultPoint*>(toStrogg.GetEntity())->ResetSpawns( team );
 			}
 		}	
@@ -295,7 +303,7 @@ void rvCTFAssaultPlayerStart::Spawn(void) {
 }
 
 void rvCTFAssaultPlayerStart::Event_Activate( idEntity *activator ) {
-	if ( !activator->IsType( rvCTF_AssaultPoint::GetClassType() ) ) {
+	if ( activator == NULL || !activator->IsType( rvCTF_AssaultPoint::GetClassType() ) ) {
 		gameLocal.Warning( "rvCTFAssaultPlayerStart::Event_Activate() - was activated by something other than an assault point\n" );
 		return;
 	}

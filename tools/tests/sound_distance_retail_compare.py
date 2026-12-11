@@ -574,7 +574,7 @@ def run_openq4(output: Path, install: Path, runtime: Path, cases: list[dict]) ->
         "s_numberOfSpeakers": "0",
         # A fresh profile runs the one-time audio migration, which turns room
         # reverb back on for some presets; mark it applied so the mix stays dry.
-        "s_audioDefaultsMigrated": "2", "logFile": "2", "logFileName": "logs/openq4.log", "developer": "0",
+        "s_audioDefaultsMigrated": "3", "logFile": "2", "logFileName": "logs/openq4.log", "developer": "0",
         "com_skipLoadingContinue": "1", "g_autoExecAfterMapLoad": "cmp_probe.cfg",
         "g_autoExecAfterMapLoadDelayMs": "3000",
     }
@@ -650,7 +650,7 @@ def main() -> None:
                  "tools/tests/sound_distance_retail_compare.py"):
         report["source_sha256"][name] = sha(ROOT / name)
     executable = runtime / "openQ4-client_x64.exe"
-    for path in (executable, runtime / "baseoq4/game-sp_x64.dll", runtime / "OpenAL32.dll",
+    for path in (executable, runtime / "baseoq4/game_x64.dll", runtime / "OpenAL32.dll",
                  runtime / "baseoq4/pak0.pk4"):
         if path.is_file():
             report["runtime_sha256"][path.relative_to(runtime).as_posix()] = sha(path)

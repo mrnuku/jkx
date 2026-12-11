@@ -61,6 +61,7 @@ private:
 
 	idEntityPtr<rvVehicleDriver>	driver;
 	int								flags;
+	int								nextNodeSearchTime;		// transient, unsaved retry throttle for CustomMove
 };
 
 ID_INLINE void rvVehicleAI::Random ( void ) {
@@ -69,7 +70,9 @@ ID_INLINE void rvVehicleAI::Random ( void ) {
 }
 
 ID_INLINE void rvVehicleAI::StraightToEnemy ( void ) {
-	driver->ProcessEvent( &AI_ScriptedMove, enemy.ent.GetEntity(), 0.0f, 0 );
+	if ( driver ) {
+		driver->ProcessEvent( &AI_ScriptedMove, enemy.ent.GetEntity(), 0.0f, 0 );
+	}
 }
 
 ID_INLINE void rvVehicleAI::ChaseEnemy ( void ) {
@@ -84,7 +87,9 @@ ID_INLINE void rvVehicleAI::AvoidEnemy ( void ) {
 
 ID_INLINE void rvVehicleAI::Stop ( void ) {
 	flags = ( flags & 0x03 ) | VAIF_Freeze;
-	driver->ProcessEvent( &AI_ScriptedStop );
+	if ( driver ) {
+		driver->ProcessEvent( &AI_ScriptedStop );
+	}
 }
 
 ID_INLINE void rvVehicleAI::Start ( void ) {

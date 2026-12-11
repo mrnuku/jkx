@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "PhysicsTelemetry.h"
@@ -116,7 +116,11 @@ bool idPhysics_RigidBody::CollisionImpulse( const trace_t &collision, idVec3 &im
 	idEntity *ent;
 
 	// get info from other entity involved
-	ent = gameLocal.entities[collision.c.entityNum];
+	ent = ( collision.c.entityNum >= 0 && collision.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[collision.c.entityNum] : NULL;
+	if ( !ent ) {
+		impulse.Zero();
+		return false;
+	}
 	ent->GetImpactInfo( self, collision.c.id, collision.c.point, &info );
 
 	// collision point relative to the body center of mass
@@ -143,7 +147,11 @@ bool idPhysics_RigidBody::CollisionImpulse( const trace_t &collision, idVec3 &im
 	if ( info.invMass ) {
 		impulseDenominator += info.invMass + ( ( info.invInertiaTensor * info.position.Cross( collision.c.normal ) ).Cross( info.position ) * collision.c.normal );
 	}
-	impulse = (impulseNumerator / impulseDenominator) * collision.c.normal;
+	if ( impulseDenominator > 1e-6f ) {
+		impulse = (impulseNumerator / impulseDenominator) * collision.c.normal;
+	} else {
+		impulse.Zero();
+	}
 
 	// update linear and angular momentum with impulse
 	current.i.linearMomentum += impulse;
@@ -249,11 +257,13 @@ void idPhysics_RigidBody::ContactFriction( float deltaTime ) {
 		magnitude = normal.Normalize();
 		impulseNumerator = contactFriction * magnitude;
 		impulseDenominator = inverseMass + ( ( inverseWorldInertiaTensor * r.Cross( normal ) ).Cross( r ) * normal );
-		impulse = (impulseNumerator / impulseDenominator) * normal;
+		if ( impulseDenominator > 1e-6f ) {
+			impulse = (impulseNumerator / impulseDenominator) * normal;
 
-		// apply friction impulse
-		current.i.linearMomentum += impulse;
-		current.i.angularMomentum += r.Cross(impulse);
+			// apply friction impulse
+			current.i.linearMomentum += impulse;
+			current.i.angularMomentum += r.Cross(impulse);
+		}
 
 		// if moving towards the surface at the contact point
 		if ( normalVelocity * contacts[i].normal < 0.0f ) {
@@ -261,11 +271,13 @@ void idPhysics_RigidBody::ContactFriction( float deltaTime ) {
 			normal = -normalVelocity;
 			impulseNumerator = normal.Normalize();
 			impulseDenominator = inverseMass + ( ( inverseWorldInertiaTensor * r.Cross( normal ) ).Cross( r ) * normal );
-			impulse = (impulseNumerator / impulseDenominator) * normal;
+			if ( impulseDenominator > 1e-6f ) {
+				impulse = (impulseNumerator / impulseDenominator) * normal;
 
-			// apply impulse
-			current.i.linearMomentum += impulse;
-			current.i.angularMomentum += r.Cross( impulse );
+				// apply impulse
+				current.i.linearMomentum += impulse;
+				current.i.angularMomentum += r.Cross( impulse );
+			}
 		}
 	}
 }
@@ -427,19 +439,25 @@ void idPhysics_RigidBody::DebugDraw( void ) {
 	}
 
 	if ( rb_showMass.GetBool() ) {
+		idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+		if ( localPlayer != NULL ) {
 // RAVEN BEGIN
 // bdube: draw center of mass at the center of mass
-		gameRenderWorld->DrawText( va( "\n%1.2f", mass ), current.i.position + centerOfMass * current.i.orientation, 0.08f, colorCyan, gameLocal.GetLocalPlayer()->viewAngles.ToMat3(), 1 );
+			gameRenderWorld->DrawText( va( "\n%1.2f", mass ), current.i.position + centerOfMass * current.i.orientation, 0.08f, colorCyan, localPlayer->viewAngles.ToMat3(), 1 );
 // RAVEN END
+		}
 	}
 
 	if ( rb_showInertia.GetBool() ) {
-		idMat3 &I = inertiaTensor;
-		gameRenderWorld->DrawText( va( "\n\n\n( %.1f %.1f %.1f )\n( %.1f %.1f %.1f )\n( %.1f %.1f %.1f )",
-									I[0].x, I[0].y, I[0].z,
-									I[1].x, I[1].y, I[1].z,
-									I[2].x, I[2].y, I[2].z ),
-									current.i.position, 0.05f, colorCyan, gameLocal.GetLocalPlayer()->viewAngles.ToMat3(), 1 );
+		idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+		if ( localPlayer != NULL ) {
+			idMat3 &I = inertiaTensor;
+			gameRenderWorld->DrawText( va( "\n\n\n( %.1f %.1f %.1f )\n( %.1f %.1f %.1f )\n( %.1f %.1f %.1f )",
+										I[0].x, I[0].y, I[0].z,
+										I[1].x, I[1].y, I[1].z,
+										I[2].x, I[2].y, I[2].z ),
+										current.i.position, 0.05f, colorCyan, localPlayer->viewAngles.ToMat3(), 1 );
+		}
 	}
 
 	if ( rb_showVelocity.GetBool() ) {
@@ -510,6 +528,7 @@ idPhysics_RigidBody::idPhysics_RigidBody( void ) {
 	enhancedEligibility = -1;
 	enhancedQuietFrames = 0;
 	enhancedUndisturbed = true;
+	enhancedEarlyRestBlocked = false;
 	enhancedNumCached = 0;
 
 #ifdef RB_TIMINGS
@@ -644,6 +663,8 @@ idPhysics_RigidBody::SetClipModel
 #define MAX_INERTIA_SCALE		10.0f
 
 void idPhysics_RigidBody::SetClipModel( idClipModel *model, const float density, int id, bool freeOld ) {
+	// openQ4: the enhanced manifold and quiet count belong to the state this replaces
+	ResetEnhancedState();
 	int minIndex;
 	idMat3 inertiaScale;
 
@@ -675,6 +696,10 @@ void idPhysics_RigidBody::SetClipModel( idClipModel *model, const float density,
 
 	// check whether or not the inertia tensor is balanced
 	minIndex = Min3Index( inertiaTensor[0][0], inertiaTensor[1][1], inertiaTensor[2][2] );
+	if ( inertiaTensor[minIndex][minIndex] <= FLT_EPSILON || FLOAT_IS_NAN( inertiaTensor[minIndex][minIndex] ) ) {
+		inertiaTensor.Identity();
+		minIndex = 0;
+	}
 	inertiaScale.Identity();
 	inertiaScale[0][0] = inertiaTensor[0][0] / inertiaTensor[minIndex][minIndex];
 	inertiaScale[1][1] = inertiaTensor[1][1] / inertiaTensor[minIndex][minIndex];
@@ -713,7 +738,7 @@ idPhysics_RigidBody::GetNumClipModels
 ================
 */
 int idPhysics_RigidBody::GetNumClipModels( void ) const {
-	return 1;
+	return clipModel != NULL ? 1 : 0;
 }
 
 /*
@@ -723,7 +748,12 @@ idPhysics_RigidBody::SetMass
 */
 void idPhysics_RigidBody::SetMass( float mass, int id ) {
 	assert( mass > 0.0f );
-	inertiaTensor *= mass / this->mass;
+	if ( mass <= 0.0f || !OpenQ4Physics::IsFinite( mass ) ) {
+		return;
+	}
+	if ( this->mass > 0.0f ) {
+		inertiaTensor *= mass / this->mass;
+	}
 	inverseInertiaTensor = inertiaTensor.Inverse() * (1.0f / 6.0f);
 	this->mass = mass;
 	inverseMass = 1.0f / mass;
@@ -825,6 +855,10 @@ void idPhysics_RigidBody::Activate( void ) {
 	if ( current.atRest >= 0 ) {
 		OpenQ4Physics::GetTelemetry().NoteCounter( OpenQ4Physics::COUNTER_WAKES );
 		enhancedQuietFrames = 0;
+		// A body whose rest did not hold (it is woken again this soon) is part of
+		// something that is still settling: it waits for the whole quiet window
+		// next time instead of resting early with its island.
+		enhancedEarlyRestBlocked = gameLocal.time - current.atRest < ENHANCED_EARLY_REST_HOLD_MSEC;
 	}
 	current.atRest = -1;
 	self->BecomeActive( TH_PHYSICS );
@@ -874,7 +908,7 @@ idPhysics_RigidBody::GetContents
 ================
 */
 int idPhysics_RigidBody::GetContents( int id ) const {
-	return clipModel->GetContents();
+	return clipModel != NULL ? clipModel->GetContents() : 0;
 }
 
 /*
@@ -936,7 +970,6 @@ bool idPhysics_RigidBody::EvaluateLegacy( int timeStepMSec, int endTimeMSec ) {
 // ddynerman: multiple clip worlds
 		clipModel->Link( self, clipModel->GetId(), current.i.position, current.i.orientation );
 // RAVEN END
-
 		const bool movedWithMaster = ( current.i.position != oldOrigin || current.i.orientation != oldAxis );
 		if ( movedWithMaster ) {
 			// Bound rigid bodies do not normally run pusher logic. For scripted
@@ -966,10 +999,14 @@ bool idPhysics_RigidBody::EvaluateLegacy( int timeStepMSec, int endTimeMSec ) {
 				gameLocal.push.ClipPush( pushResults, self, 0, oldOrigin, oldAxis, pushedOrigin, pushedAxis );
 			}
 		}
-
-		current.i.linearMomentum = mass * ( ( current.i.position - oldOrigin ) / timeStep );
-		current.i.angularMomentum = RigidBodyWorldInertiaTensor( current.i.orientation, inertiaTensor ) *
-									( ( current.i.orientation * oldAxis.Transpose() ).ToAngularVelocity() / timeStep );
+		if ( timeStep > 0.0f ) {
+			current.i.linearMomentum = mass * ( ( current.i.position - oldOrigin ) / timeStep );
+			current.i.angularMomentum = RigidBodyWorldInertiaTensor( current.i.orientation, inertiaTensor ) *
+										( ( current.i.orientation * oldAxis.Transpose() ).ToAngularVelocity() / timeStep );
+		} else {
+			current.i.linearMomentum.Zero();
+			current.i.angularMomentum.Zero();
+		}
 		current.externalForce.Zero();
 		current.externalTorque.Zero();
 
@@ -1005,7 +1042,12 @@ bool idPhysics_RigidBody::EvaluateLegacy( int timeStepMSec, int endTimeMSec ) {
 	collisionIterations = 0;
 	numImpactCollisions = 0;
 
+	const idVec3 baseExternalForce = current.externalForce;
+	const idVec3 baseExternalTorque = current.externalTorque;
+
 	while ( remainingTime > RB_COLLISION_MIN_TIMESTEP ) {
+		current.externalForce = baseExternalForce;
+		current.externalTorque = baseExternalTorque;
 		next = current;
 
 		// Treat liquid as a damping medium instead of a one-time blocking collision hack.
@@ -1066,7 +1108,8 @@ bool idPhysics_RigidBody::EvaluateLegacy( int timeStepMSec, int endTimeMSec ) {
 			current.atRest = gameLocal.time;
 		}
 
-		if ( numImpactCollisions < RB_MAX_COLLISION_ITERATIONS ) {
+		if ( numImpactCollisions < RB_MAX_COLLISION_ITERATIONS &&
+			 collision.c.entityNum >= 0 && collision.c.entityNum < MAX_GENTITIES ) {
 			impactCollisions[numImpactCollisions] = collision;
 			impactImpulses[numImpactCollisions] = impulse;
 			numImpactCollisions++;
@@ -1122,7 +1165,8 @@ bool idPhysics_RigidBody::EvaluateLegacy( int timeStepMSec, int endTimeMSec ) {
 
 	for ( i = 0; i < numImpactCollisions; i++ ) {
 		// if the rigid body didn't come to rest or the other entity is not at rest
-		ent = gameLocal.entities[impactCollisions[i].c.entityNum];
+		const int entNum = impactCollisions[i].c.entityNum;
+		ent = ( entNum >= 0 && entNum < MAX_GENTITIES ) ? gameLocal.entities[entNum] : NULL;
 		if ( ent && ( !cameToRest || !ent->IsAtRest() ) ) {
 			// apply impact to other entity
 			ent->ApplyImpulse( self, impactCollisions[i].c.id, impactCollisions[i].c.point, -impactImpulses[i] );
@@ -1330,6 +1374,8 @@ idPhysics_RigidBody::RestoreState
 ================
 */
 void idPhysics_RigidBody::RestoreState( void ) {
+	// openQ4: the enhanced manifold and quiet count belong to the state this replaces
+	ResetEnhancedState();
 	current = saved;
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
@@ -1345,6 +1391,8 @@ idPhysics::SetOrigin
 ================
 */
 void idPhysics_RigidBody::SetOrigin( const idVec3 &newOrigin, int id ) {
+	// openQ4: the enhanced manifold and quiet count belong to the state this replaces
+	ResetEnhancedState();
 	idVec3 masterOrigin;
 	idMat3 masterAxis;
 
@@ -1370,6 +1418,8 @@ idPhysics::SetAxis
 ================
 */
 void idPhysics_RigidBody::SetAxis( const idMat3 &newAxis, int id ) {
+	// openQ4: the enhanced manifold and quiet count belong to the state this replaces
+	ResetEnhancedState();
 	idVec3 masterOrigin;
 	idMat3 masterAxis;
 
@@ -1395,6 +1445,8 @@ idPhysics::Move
 ================
 */
 void idPhysics_RigidBody::Translate( const idVec3 &translation, int id ) {
+	// openQ4: the enhanced manifold and quiet count belong to the state this replaces
+	ResetEnhancedState();
 
 	current.localOrigin += translation;
 	current.i.position += translation;
@@ -1412,6 +1464,8 @@ idPhysics::Rotate
 ================
 */
 void idPhysics_RigidBody::Rotate( const idRotation &rotation, int id ) {
+	// openQ4: the enhanced manifold and quiet count belong to the state this replaces
+	ResetEnhancedState();
 	idVec3 masterOrigin;
 	idMat3 masterAxis;
 
@@ -1649,9 +1703,12 @@ idPhysics_RigidBody::SetPushed
 ================
 */
 void idPhysics_RigidBody::SetPushed( int deltaTime ) {
+	if ( deltaTime <= 0 ) {
+		return;
+	}
 	idRotation rotation;
 
-	rotation = ( saved.i.orientation * current.i.orientation ).ToRotation();
+	rotation = ( saved.i.orientation.Transpose() * current.i.orientation ).ToRotation();
 
 	// velocity with which the af is pushed
 	current.pushVelocity.SubVec3(0) += ( current.i.position - saved.i.position ) / ( deltaTime * idMath::M_MS2SEC );
@@ -1682,6 +1739,8 @@ idPhysics_RigidBody::SetMaster
 ================
 */
 void idPhysics_RigidBody::SetMaster( idEntity *master, const bool orientated ) {
+	// openQ4: the enhanced manifold and quiet count belong to the state this replaces
+	ResetEnhancedState();
 	idVec3 masterOrigin;
 	idMat3 masterAxis;
 
@@ -1769,39 +1828,75 @@ idPhysics_RigidBody::ReadFromSnapshot
 ================
 */
 void idPhysics_RigidBody::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	rigidBodyPState_t decoded = current;
 	idCQuat quat, localQuat;
 
-	current.atRest = msg.ReadLong();
-	current.i.position[0] = msg.ReadFloat();
-	current.i.position[1] = msg.ReadFloat();
-	current.i.position[2] = msg.ReadFloat();
+	decoded.atRest = msg.ReadLong();
+	decoded.i.position[0] = msg.ReadFloat();
+	decoded.i.position[1] = msg.ReadFloat();
+	decoded.i.position[2] = msg.ReadFloat();
 	quat.x = msg.ReadFloat();
 	quat.y = msg.ReadFloat();
 	quat.z = msg.ReadFloat();
-	current.i.linearMomentum[0] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
-	current.i.linearMomentum[1] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
-	current.i.linearMomentum[2] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
-	current.i.angularMomentum[0] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
-	current.i.angularMomentum[1] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
-	current.i.angularMomentum[2] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
-	current.localOrigin[0] = msg.ReadDeltaFloat( current.i.position[0] );
-	current.localOrigin[1] = msg.ReadDeltaFloat( current.i.position[1] );
-	current.localOrigin[2] = msg.ReadDeltaFloat( current.i.position[2] );
+	decoded.i.linearMomentum[0] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
+	decoded.i.linearMomentum[1] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
+	decoded.i.linearMomentum[2] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
+	decoded.i.angularMomentum[0] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
+	decoded.i.angularMomentum[1] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
+	decoded.i.angularMomentum[2] = msg.ReadFloat( RB_MOMENTUM_EXPONENT_BITS, RB_MOMENTUM_MANTISSA_BITS );
+	decoded.localOrigin[0] = msg.ReadDeltaFloat( decoded.i.position[0] );
+	decoded.localOrigin[1] = msg.ReadDeltaFloat( decoded.i.position[1] );
+	decoded.localOrigin[2] = msg.ReadDeltaFloat( decoded.i.position[2] );
 	localQuat.x = msg.ReadDeltaFloat( quat.x );
 	localQuat.y = msg.ReadDeltaFloat( quat.y );
 	localQuat.z = msg.ReadDeltaFloat( quat.z );
-	current.pushVelocity[0] = msg.ReadDeltaFloat( 0.0f, RB_VELOCITY_EXPONENT_BITS, RB_VELOCITY_MANTISSA_BITS );
-	current.pushVelocity[1] = msg.ReadDeltaFloat( 0.0f, RB_VELOCITY_EXPONENT_BITS, RB_VELOCITY_MANTISSA_BITS );
-	current.pushVelocity[2] = msg.ReadDeltaFloat( 0.0f, RB_VELOCITY_EXPONENT_BITS, RB_VELOCITY_MANTISSA_BITS );
-	current.externalForce[0] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
-	current.externalForce[1] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
-	current.externalForce[2] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
-	current.externalTorque[0] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
-	current.externalTorque[1] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
-	current.externalTorque[2] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
+	decoded.pushVelocity[0] = msg.ReadDeltaFloat( 0.0f, RB_VELOCITY_EXPONENT_BITS, RB_VELOCITY_MANTISSA_BITS );
+	decoded.pushVelocity[1] = msg.ReadDeltaFloat( 0.0f, RB_VELOCITY_EXPONENT_BITS, RB_VELOCITY_MANTISSA_BITS );
+	decoded.pushVelocity[2] = msg.ReadDeltaFloat( 0.0f, RB_VELOCITY_EXPONENT_BITS, RB_VELOCITY_MANTISSA_BITS );
+	decoded.externalForce[0] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
+	decoded.externalForce[1] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
+	decoded.externalForce[2] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
+	decoded.externalTorque[0] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
+	decoded.externalTorque[1] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
+	decoded.externalTorque[2] = msg.ReadDeltaFloat( 0.0f, RB_FORCE_EXPONENT_BITS, RB_FORCE_MANTISSA_BITS );
 
-	current.i.orientation = quat.ToMat3();
-	current.localAxis = localQuat.ToMat3();
+	if ( msg.IsReadOverflowed() ) {
+		return;
+	}
+	auto vecFinite = []( const idVec3 &v ) {
+		return OpenQ4Physics::IsFinite( v.x ) && OpenQ4Physics::IsFinite( v.y ) && OpenQ4Physics::IsFinite( v.z );
+	};
+	if ( !vecFinite( decoded.i.position ) || !vecFinite( decoded.i.linearMomentum ) ||
+		 !vecFinite( decoded.i.angularMomentum ) || !vecFinite( decoded.localOrigin ) ||
+		 !OpenQ4Physics::IsFinite( decoded.pushVelocity[0] ) || !OpenQ4Physics::IsFinite( decoded.pushVelocity[1] ) ||
+		 !OpenQ4Physics::IsFinite( decoded.pushVelocity[2] ) || !vecFinite( decoded.externalForce ) ||
+		 !vecFinite( decoded.externalTorque ) ||
+		 !OpenQ4Physics::IsFinite( quat.x ) || !OpenQ4Physics::IsFinite( quat.y ) || !OpenQ4Physics::IsFinite( quat.z ) ||
+		 !OpenQ4Physics::IsFinite( localQuat.x ) || !OpenQ4Physics::IsFinite( localQuat.y ) || !OpenQ4Physics::IsFinite( localQuat.z ) ) {
+		return;
+	}
+
+	idQuat fullQuat = quat.ToQuat();
+	if ( fullQuat.Length() > 0.0f ) {
+		fullQuat.Normalize();
+	} else {
+		fullQuat.Set( 0.0f, 0.0f, 0.0f, 1.0f );
+	}
+	idQuat fullLocalQuat = localQuat.ToQuat();
+	if ( fullLocalQuat.Length() > 0.0f ) {
+		fullLocalQuat.Normalize();
+	} else {
+		fullLocalQuat.Set( 0.0f, 0.0f, 0.0f, 1.0f );
+	}
+	decoded.i.orientation = fullQuat.ToMat3();
+	decoded.localAxis = fullLocalQuat.ToMat3();
+
+	// openQ4: the server's state replaces the predicted one, so quiet steps counted on the
+	// prediction do not carry over. The manifold stays: every contact in it is measured
+	// against the body's pose again before it is used, and a snapshot arrives every frame.
+	enhancedQuietFrames = 0;
+	enhancedEarlyRestBlocked = false;
+	current = decoded;
 
 	if ( clipModel ) {
 // RAVEN BEGIN

@@ -33,6 +33,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "WaveFile.h"
 #include "SoundReverbCore.h"
+#include "SoundMemoryTrim.h"
 
 // Maximum number of voices we can have allocated
 #define MAX_HARDWARE_VOICES 48
@@ -133,6 +134,16 @@ ID_INLINE_EXTERN ALenum CheckALErrors_( const char* filename, int line )
 	return err;
 }
 #define CheckALErrors() CheckALErrors_(__FILE__, __LINE__)
+
+// AL errors latch until they are read. Drain one an earlier unchecked call left
+// behind before an operation whose own error decides what happens next, so that
+// operation is not blamed for it.
+ID_INLINE_EXTERN void DrainALErrors()
+{
+	for( int i = 0; i < 4 && alGetError() != AL_NO_ERROR; i++ )
+	{
+	}
+}
 
 ID_INLINE_EXTERN ALCenum CheckALCErrors_( ALCdevice* device, const char* filename, int linenum )
 {
@@ -350,6 +361,8 @@ public:
 
 	// read a sound command from a demo file
 	virtual bool			ProcessDemoCommand( idDemoFile* readDemo );
+	virtual bool			ProcessRetailDemoCommand( idDemoFile* readDemo );
+	idSoundEmitter*			RetailDemoEmitter( int index, bool allocate );
 
 	// menu sounds
 	virtual int				PlayShaderDirectly( const char* name, int channel = -1 );
@@ -388,6 +401,7 @@ public:
 
 	idSoundChannel* 	AllocSoundChannel();
 	void				FreeSoundChannel( idSoundChannel* );
+	void				NoteFreeEmitterHint( int emitterIndex );
 
 private:
 	// Shared save/demo state decoder. demoFile is non-NULL only for the
@@ -411,6 +425,7 @@ public:
 
 	listener_t			listener;
 	idList<idSoundEmitterLocal*>	emitters;
+	int					firstFreeEmitterHint;
 
 	// Lines that finished on their own keep their last words up for a moment:
 	// the channel's logical clock reaches the end before the voice's last
@@ -506,6 +521,10 @@ public:
 
 	//----- set by Update -----
 	int			lastValidPortalArea;
+	const idRenderWorld*	cachedPointAreaWorld;
+	idVec3		cachedPointAreaOrigin;
+	int			cachedPointArea;
+	bool		cachedPointAreaValid;
 	float		directDistance;
 	float		spatializedDistance;
 	idVec3		spatializedOrigin;
@@ -577,6 +596,10 @@ private:
 	int					primarySlot;
 	unsigned int		slotGeneration;
 	idList<soundReverbPortal_t>	portals;		// scratch, the listener area's portals
+	const idRenderWorld*		cachedPortalWorld;
+	int							cachedPortalArea;
+	idList<int>					canonicalEffectIndex;
+	int							defaultEffectIndex;
 	idStr				lastShownState;			// s_showReverb
 
 	bool				LoadEffectFile( const char* fileName );
@@ -699,6 +722,10 @@ public:
 	// pause and an unpause inside one long blocking step such as a level load would
 	// both read the frame before it and hold the clock for none of that time.
 	int						RefreshSoundTime();
+	// openQ4 MP-22: Sys_Milliseconds, kept from running behind the clock a demo export left
+	int						RealSoundTime() const;
+	// mixes the sound track a demo export asked for (SoundCapture.h)
+	void					MixCapture( bool updateBetweenSlices );
 
 	// may return NULL if there are no more voices left
 	idSoundVoice* 			AllocateVoice( const idSoundSample* leadinSample, const idSoundSample* loopingSample );
@@ -759,13 +786,16 @@ public:
 	bool						needsRestart;
 
 	bool						insideLevelLoad;
-	// samples whose PCM is decoding on a job worker (LoadResourceAsync)
+	// samples whose PCM is decoding on a job worker (LoadResourceAsync), or whose
+	// streamed envelope is (LoadSampleOutsideLevelLoad)
 	idList<idSoundSample*>		decodingSamples;
 	// uploads the samples whose decode has finished, or all of them, waiting
 	void						FinishSampleDecodes( bool all );
+	// loads a sample referenced outside a level load; a streamed envelope joins later
+	void						LoadSampleOutsideLevelLoad( idSoundSample* sample );
 	// frees the audio a low-memory notice may take (SoundMemoryTrim.h); idleSeconds < 0
-	// keeps the current level's samples
-	void						TrimMemory( const char* reason, int idleSeconds );
+	// keeps the current level's samples; osLevel is the notice's Android trim level
+	void						TrimMemory( const char* reason, int idleSeconds, int osLevel = SOUND_TRIM_LEVEL_UNKNOWN );
 
 	//-------------------------
 
@@ -774,10 +804,18 @@ public:
 		soundTime( 0 ),
 		muted( false ),
 		musicMuted( false ),
-		needsRestart( false )
+		needsRestart( false ),
+		insideLevelLoad( false )
 	{}
 };
 
 extern	idSoundSystemLocal	soundSystemLocal;
+
+// The HRTF mode to ask the output for (0 auto, 1 off, 2 on): Headphone HRTF
+// (s_openALHRTF), or on while a VR headset session runs and vr_hrtf is set
+// (SoundHrtfPolicy.h). Main thread only.
+int		Sound_RequestedHrtfMode();
+// True when that mode is the headset's doing instead of the player's own choice.
+bool	Sound_HrtfRequestedForHeadset();
 
 #endif /* !__SND_LOCAL_H__ */

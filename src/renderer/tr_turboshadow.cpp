@@ -539,12 +539,12 @@ srfTriangles_t *R_CreateTurboShadowVolume( const idRenderEntityLocal *ent,
 	R_AllocStaticTriSurfShadowVerts( newTri, tri->numVerts * 2 );
 	shadowCache_t *shadowVerts = newTri->shadowVertexes;
 #else
-	shadowCache_t *shadowVerts = (shadowCache_t *)_alloca16( tri->numVerts * 2 * sizeof( shadowVerts[0] ) );
+	OPENQ4_ALLOC16_SCRATCH( shadowCache_t, shadowVerts, tri->numVerts * 2 );
 #endif
 
 	R_GlobalPointToLocal( ent->modelMatrix, light->globalLightOrigin, localLightOrigin );
 
-	int	*vertRemap = (int *)_alloca16( tri->numVerts * sizeof( vertRemap[0] ) );
+	OPENQ4_ALLOC16_SCRATCH( int, vertRemap, tri->numVerts );
 
 	SIMDProcessor->Memset( vertRemap, -1, tri->numVerts * sizeof( vertRemap[0] ) );
 
@@ -686,14 +686,16 @@ srfTriangles_t *R_CreateTurboShadowVolumeForSurface( const idRenderEntityLocal *
 #if defined( _MD5R_SUPPORT ) || defined( Q4SDK_MD5R )
 	if ( tri->primBatchMesh != NULL ) {
 		shadowTri = R_CreatePackedTurboShadowVolume( ent, tri, light, cullInfo );
+		if ( shadowTri != NULL && gpuStencilFallback ) {
+			R_GpuSkinning_RecordFallback( GPU_SKINNING_FALLBACK_STENCIL_VOLUME );
+		}
+		return shadowTri;
 	}
 #endif
 
-	if ( shadowTri == NULL && tr.backEndRendererHasVertexPrograms
-		&& r_useShadowVertexProgram.GetBool() ) {
+	if ( tr.backEndRendererHasVertexPrograms && r_useShadowVertexProgram.GetBool() ) {
 		shadowTri = R_CreateVertexProgramTurboShadowVolume( ent, tri, light, cullInfo );
-	}
-	if ( shadowTri == NULL ) {
+	} else {
 		shadowTri = R_CreateTurboShadowVolume( ent, tri, light, cullInfo );
 	}
 	if ( shadowTri != NULL && gpuStencilFallback ) {

@@ -4,8 +4,8 @@
 // Copyright 2002-2004 Raven Software
 //----------------------------------------------------------------
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "Vehicle.h"
@@ -143,7 +143,7 @@ void rvVehiclePosition::SetParts ( const idDict& args ) {
 		// Get the dictionary for the part
 		dict = gameLocal.FindEntityDefDict ( kv->GetValue() );
 		if ( !dict ) {
-			gameLocal.Error ( "Invalid vehicle part definition '%'", kv->GetValue().c_str() );
+			gameLocal.Error ( "Invalid vehicle part definition '%s'", kv->GetValue().c_str() );
 		}
 		
 		// Determine the part type
@@ -225,7 +225,7 @@ bool rvVehiclePosition::SetDriver ( idActor* driver ) {
 				mDriver->Bind ( mParent, true );
 				mDriver->GetPhysics()->SetOrigin( mDriverOffset );
 			}
-		} else {// If not bound put the vehicle first in the active list
+		} else if ( mParent->IsActive() ) {// If not bound put the vehicle first in the active list
 			mParent->activeNode.Remove();
 			mParent->activeNode.AddToFront( gameLocal.activeEntities );
 		}
@@ -403,7 +403,7 @@ void rvVehiclePosition::UpdateHUD ( idUserInterface* gui ) {
 		gui->SetStateFloat ( "vehicle_weaponcharge", weapon->GetCurrentCharge() );
 		gui->SetStateInt ( "vehicle_weaponammo", weapon->GetCurrentAmmo() );
 		weapon->UpdateHUD ( gui );
-	}
+	}	
 
 	// Calculate the rotation of the view in relation to the vehicle itself			
 	gui->SetStateFloat ( "vehicle_rotate", -idMath::AngleDelta ( mEyeAxis.ToAngles()[YAW], mParent->GetAxis ( ).ToAngles()[YAW] ) );
@@ -486,7 +486,7 @@ void rvVehiclePosition::RunPrePhysics ( void ) {
 		mParts[i]->RunPrePhysics ( );
 	}
 
-	if ( mCurrentWeapon >= 0 ) {
+	if ( mCurrentWeapon >= 0 && mCurrentWeapon < mWeapons.Num() ) {
 		mWeapons[mCurrentWeapon]->RunPrePhysics ( );
 	}
 	
@@ -511,7 +511,7 @@ void rvVehiclePosition::RunPrePhysics ( void ) {
 		static_cast<rvVehicleSound*>(mParts[mSoundPart])->Attenuate ( f, f );
 	}
 	
-	if ( mCurrentWeapon >= 0 ) {
+	if ( mCurrentWeapon >= 0 && mCurrentWeapon < mWeapons.Num() ) {
 		mWeapons[mCurrentWeapon]->RunPhysics ( );
 	}
 }
@@ -534,7 +534,7 @@ void rvVehiclePosition::RunPostPhysics ( void ) {
 		}
 	}
 
-	if ( mCurrentWeapon >= 0 ) {
+	if ( mCurrentWeapon >= 0 && mCurrentWeapon < mWeapons.Num() ) {
 		mWeapons[mCurrentWeapon]->RunPostPhysics ( );
 	}
 
@@ -684,7 +684,7 @@ rvVehiclePosition::FireWeapon
 ================
 */
 void rvVehiclePosition::FireWeapon( void ) {
-	if ( mCurrentWeapon >= 0 ) {
+	if ( mCurrentWeapon >= 0 && mCurrentWeapon < mWeapons.Num() ) {
 		static_cast<rvVehicleWeapon*>( mWeapons[mCurrentWeapon] )->Fire();
 	}
 }
@@ -700,7 +700,7 @@ void rvVehiclePosition::SelectWeapon ( int weapon ) {
 	}
 
 // mekberg: clear effect
-	if ( mCurrentWeapon != -1 ) {
+	if ( mCurrentWeapon >= 0 && mCurrentWeapon < mWeapons.Num() ) {
 		static_cast<rvVehicleWeapon*> ( mWeapons[ mCurrentWeapon ] )->Select( false );
 	}
 	
@@ -723,7 +723,8 @@ rvVehiclePosition::ReadFromSnapshot
 ================
 */
 void rvVehiclePosition::ReadFromSnapshot ( const idBitMsgDelta &msg ) {
-	mCurrentWeapon = msg.ReadBits ( 3 );
+	const int weapon = msg.ReadBits ( 3 );
+	mCurrentWeapon = ( weapon >= 0 && weapon < mWeapons.Num() ) ? weapon : -1;
 }
 
 /*

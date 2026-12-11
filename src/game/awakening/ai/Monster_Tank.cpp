@@ -36,6 +36,8 @@ public:
 
 protected:
 	virtual bool			CheckActions( void );
+	virtual void			OnDeath( void );
+	virtual bool			HordeHasRangedAttack( void ) const { return true; }
 
 private:
 	void					DestroyLauncher( void );
@@ -124,6 +126,10 @@ void riMonsterTank::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( launcherHealth );
 	savefile->ReadInt( chestHealth );
 	savefile->ReadBool( launcherSmoking );
+
+	if ( launcherSmoking && launcherHealth > 0 ) {
+		PlayEffect( EffectKey( "fx_launchersmoke", "fx_railgun_burn" ), animator.GetJointHandle( "launcher_break" ), true );
+	}
 }
 
 /*
@@ -147,34 +153,46 @@ bool riMonsterTank::CheckActions( void ) {
 
 /*
 ================
+riMonsterTank::OnDeath
+================
+*/
+void riMonsterTank::OnDeath( void ) {
+	if ( launcherSmoking ) {
+		StopEffect( EffectKey( "fx_launchersmoke", "fx_railgun_burn" ) );
+		launcherSmoking = false;
+	}
+	idAI::OnDeath();
+}
+
+/*
+================
 riMonsterTank::GetDamageForLocation
 
 The launcher and chest take hits in the tank's place.
 ================
 */
 int riMonsterTank::GetDamageForLocation( int damage, int location ) {
+	if ( aifl.dead ) {
+		return idAI::GetDamageForLocation( damage, location );
+	}
 	const char *group = GetDamageGroup( location );
 
-	if ( idStr::Icmp( group, "launcher" ) == 0 ) {
-		if ( launcherHealth > 0 ) {
-			launcherHealth -= damage;
-			if ( launcherHealth <= 0 ) {
-				DestroyLauncher();
-			} else if ( launcherHealth < TANK_LAUNCHER_SMOKE_HEALTH && !launcherSmoking ) {
-				PlayEffect( EffectKey( "fx_launchersmoke", "fx_railgun_burn" ), animator.GetJointHandle( "launcher_break" ), true );
-				spawnArgs.SetFloat( "attack_rocket_accuracy", TANK_DAMAGED_ROCKET_ACCURACY );
-				launcherSmoking = true;
-			}
+	if ( launcherHealth > 0 && idStr::Icmp( group, "launcher" ) == 0 ) {
+		launcherHealth -= damage;
+		if ( launcherHealth <= 0 ) {
+			DestroyLauncher();
+		} else if ( launcherHealth < TANK_LAUNCHER_SMOKE_HEALTH && !launcherSmoking ) {
+			PlayEffect( EffectKey( "fx_launchersmoke", "fx_railgun_burn" ), animator.GetJointHandle( "launcher_break" ), true );
+			spawnArgs.SetFloat( "attack_rocket_accuracy", TANK_DAMAGED_ROCKET_ACCURACY );
+			launcherSmoking = true;
 		}
 		return 0;
 	}
 
-	if ( idStr::Icmp( group, "chest" ) == 0 ) {
-		if ( chestHealth > 0 ) {
-			chestHealth -= damage;
-			if ( chestHealth <= 0 ) {
-				DestroyChest();
-			}
+	if ( chestHealth > 0 && idStr::Icmp( group, "chest" ) == 0 ) {
+		chestHealth -= damage;
+		if ( chestHealth <= 0 ) {
+			DestroyChest();
 		}
 		return 0;
 	}
@@ -206,7 +224,11 @@ void riMonsterTank::BreakPart( const char *surface, const char *jointName, const
 
 	idVec3 origin;
 	idMat3 axis;
-	GetJointWorldTransform( animator.GetJointHandle( jointName ), gameLocal.time, origin, axis );
+	const jointHandle_t joint = animator.GetJointHandle( jointName );
+	if ( joint == INVALID_JOINT || !GetJointWorldTransform( joint, gameLocal.time, origin, axis ) ) {
+		origin = GetPhysics()->GetOrigin();
+		axis = viewAxis;
+	}
 	gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, EffectKey( effectKey, EffectKey( authoredEffectKey, "fx_railgun_explode" ) ) ), origin, axis );
 
 	// the break staggers the tank and silences its launcher

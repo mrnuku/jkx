@@ -466,9 +466,13 @@ public:
 				do { sum += events[index++].delta; } while (index < events.size() && events[index].y == row && events[index].x == x);
 				// Intersections of tightly joined round strokes can accumulate a
 				// few ten-thousandths of pixel area (the initialization wordmark's
-				// Q is one case). Clamp that sub-quantization residue; keep rejecting
-				// genuine overlapping coverage. 1e-4 is < 0.026 of an 8-bit alpha.
-				if (sum < -1e-4 || sum > 1+1e-4) {
+				// Q is one case; the title wordmark's K halo and wide nested rim
+				// strokes reach 3.5e-4 at some sizes, e.g. 2560x1440). A failure
+				// drops the whole path, so clamp anything under half an 8-bit
+				// alpha step (1/512) and keep rejecting genuine overlapping
+				// coverage, which sums to whole pixels.
+				constexpr double residue = 1.0/512;
+				if (sum < -residue || sum > 1+residue) {
 					std::ostringstream message;
 					message.precision(17);
 					message << "normalized coverage escaped zero-to-one range at " << x << "," << row << ": " << sum;
@@ -710,7 +714,7 @@ bool HitTestPath(const VectorPath& path, const VectorOptions& options, VectorPoi
 	geometricOptions.antialias = false; // Partial-coverage pixel quads are not hit targets.
 	if (!TessellatePath(path,geometricOptions,mesh,diagnostic)) return false;
 	hit = false;
-	for (size_t i = 0; i < mesh.indices.size(); i += 3) {
+	for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
 		const auto& a = mesh.vertices[mesh.indices[i]]; const auto& b = mesh.vertices[mesh.indices[i+1]]; const auto& c = mesh.vertices[mesh.indices[i+2]];
 		const double ab = Cross({b.x-a.x,b.y-a.y},point-VectorPoint{a.x,a.y});
 		const double bc = Cross({c.x-b.x,c.y-b.y},point-VectorPoint{b.x,b.y});

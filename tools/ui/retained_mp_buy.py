@@ -6,7 +6,7 @@ the other retained screens. The buy card covers the game's buy menu
 card, header, tab strip, prompt bar and motion, at the Escape card's size.
 
 Its four tabs (WEAPONS, MODS, ARMOR & AMMO, TEAM) list the game's catalog
-(buyCatalog in src/mpgame/mp/Buying.cpp, read here so the two agree). Each
+(buyCatalog in src/game/mp/Buying.cpp, read here so the two agree). Each
 item is a plate: its HUD icon, its name, a lock where it cannot be bought
 now (a check where the player owns it), and its price in the value colour
 (the error colour where the player cannot afford it). The focused or
@@ -30,7 +30,7 @@ from build_retained_screens import (EASE_OUT, FULL, MARKER, OLIVE, ORANGE, VALUE
                                     transform, typeface, vector)
 from retained_mp_menus import (ERROR, INSET, KEY_ENTER, KEY_ESCAPE, KEY_NEXT, KEY_PREVIOUS, PAGE_TOP, PLACEHOLDER, PROMPT_BOTTOM,
                                PROMPT_H, VERB_RESUME, VERB_TABS, any_text, backdrop, bound_text, card_frame, card_header,
-                               card_motion, fit_card, keycap, padlock, page_group, prompt_entry, tab_strip, table_text)
+                               card_motion, dedupe_symbols, fit_card, keycap, padlock, page_group, prompt_entry, tab_strip, table_text)
 from retained_mp_summary import card_width
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -86,14 +86,14 @@ LABEL_SIZE, PRICE_SIZE = 16.0, 17.0
 
 def catalog() -> list:
     """The game's catalog, in its order: (item, category page, name key)."""
-    source = (ROOT / "src" / "mpgame" / "mp" / "Buying.cpp").read_text(encoding="latin-1")
+    source = (ROOT / "src" / "game" / "mp" / "Buying.cpp").read_text(encoding="latin-1")
     body = source[source.index("const buyCatalogItem_t buyCatalog[] = {"):]
     body = body[:body.index("};")]
     items = []
     for match in re.finditer(r'\{\s*"(\w+)",\s*(\d+),\s*(BUY_CATEGORY_\w+),\s*(?:true|false),\s*\d+,\s*"(#str_\d+)",\s*(?:"#str_\d+"|NULL)\s*\}', body):
         items.append((match.group(1), CATEGORY_PAGE[match.group(3)], match.group(4)))
     if not items:
-        raise SystemExit("could not read buyCatalog from src/mpgame/mp/Buying.cpp")
+        raise SystemExit("could not read buyCatalog from src/game/mp/Buying.cpp")
     missing = [item for item, _page, _name in items if item not in ICONS]
     if missing:
         raise SystemExit(f"buy catalog items without icons: {missing}")
@@ -108,7 +108,7 @@ def check_labels(items: list, width: float, height: float) -> None:
     """Fail generation when a plate's name and price would leave the plate,
     the detail's name its two lines or a reason its line, or a page's plates
     the page, in any language."""
-    reasons = ("#str_231914", "#str_231915", "#str_231916", "#str_231917", "#str_231918", "#str_231919")
+    reasons = ("#str_231914", "#str_231915", "#str_231916", "#str_231917", "#str_231918", "#str_231919", "#str_234149")
     room = LIST_W - LABEL_X - 20 - PRICE_W - 12
     over = {}
     for _item, _page, name in items:
@@ -179,7 +179,7 @@ def buy_plate(doc: Document, index: int, item: str, offset, width: float, detail
                  hud_svg.icon_nodes(small, f"{ident}-icon-g", 0, 0, ICON_H))
     name = label(f"{ident}-label", PLACEHOLDER, {"position": keyword("relative"), "display": keyword("block"), "flex-shrink": number(1),
                  "min-width": length(0), "overflow": keyword("hidden"), **typeface("marine", LABEL_SIZE, ROW_H, [1, 1, 1, 0.8]),
-                 "white-space": keyword("nowrap"), "transform": transform()})
+                 "white-space": keyword("nowrap")})
     doc.bind(f"{ident}-label.text", f"{ident}-label", "text", S(f"{key}.label"))
     lock = padlock(f"{ident}-lock", rgb(ERROR))
     check = vector(f"{ident}-check", {"position": keyword("relative"), "display": keyword("none"), "width": length(13),
@@ -188,6 +188,11 @@ def buy_plate(doc: Document, index: int, item: str, offset, width: float, detail
     locked = {"op": "&&", "args": [{"op": "!", "args": [S(f"{key}.available")]}, {"op": "!", "args": [S(f"{key}.owned")]}]}
     doc.bind(f"{ident}-lock.display", f"{ident}-lock", "display", sel(locked, "block", "none"))
     doc.bind(f"{ident}-check.display", f"{ident}-check", "display", sel(S(f"{key}.owned"), "block", "none"))
+    # The name and its lock or check pop together on a hot plate. Popped alone,
+    # the name moved and grew onto the glyph 8 dp after it, which stayed put.
+    named = group(f"{ident}-name", {"position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("row"),
+                                    "align-items": keyword("center"), "flex-shrink": number(1), "min-width": length(0),
+                                    "transform": transform()}, [name, lock, check])
     gap = group(f"{ident}-gap", {"position": keyword("relative"), "display": keyword("block"), "flex-grow": number(1), "height": length(1)})
     # The price in the value colour, or the error colour where it is out of
     # reach; one copy shows.
@@ -204,7 +209,7 @@ def buy_plate(doc: Document, index: int, item: str, offset, width: float, detail
     row = group(f"{ident}-row", {**absolute(left=LABEL_X, top=0, width=width - LABEL_X - 12, height=ROW_H), "display": keyword("flex"),
                                  "flex-direction": keyword("row"), "align-items": keyword("center"), "pointer-events": keyword("none"),
                                  "opacity": number(1)},
-                [name, lock, check, gap, price, dear])
+                [named, gap, price, dear])
 
     # The detail beside the list, shown while the plate is hot: the drawing,
     # the name, the price, why it cannot be had now (or that it is owned),
@@ -221,6 +226,8 @@ def buy_plate(doc: Document, index: int, item: str, offset, width: float, detail
     cost = label(f"{ident}-detail-price", PLACEHOLDER, {**absolute(left=0, top=DETAIL_ICON_H + 90, width=detail_w, height=28),
                  **typeface("marine", 22, 28, rgb(VALUE)), "white-space": keyword("nowrap")})
     doc.bind(f"{ident}-detail-price.text", f"{ident}-detail-price", "text", S(f"{key}.price"))
+    doc.bind(f"{ident}-detail-price.color", f"{ident}-detail-price", "color",
+             [sel(S(f"{key}.dear"), rgb(ERROR)[c], rgb(VALUE)[c]) for c in range(4)])
     what = label(f"{ident}-detail-text", PLACEHOLDER, {**absolute(left=0, top=DETAIL_ICON_H + 150, width=detail_w, height=60),
                  **typeface("lowpixel", 15, 20, [1, 1, 1, 0.8])})
     doc.bind(f"{ident}-detail-text.text", f"{ident}-detail-text", "text", S(f"{key}.detail"))
@@ -242,8 +249,8 @@ def buy_plate(doc: Document, index: int, item: str, offset, width: float, detail
     def state(plate_opacity, marker, hot, focus, tint, moved, shown_detail):
         return [(f"{ident}-plate", "opacity", number(plate_opacity)), (f"{ident}-marker", "opacity", number(marker)),
                 (f"{ident}-marker-hot", "opacity", number(hot)), (f"{ident}-focus", "opacity", number(focus)),
-                (f"{ident}-label", "color", colour(tint)), (f"{ident}-label", "transform", moved),
-                (f"{ident}-detail", "opacity", number(shown_detail))]
+                (f"{ident}-label", "color", colour(tint)), (f"{ident}-name", "transform", moved),
+                (f"{ident}-detail", "opacity", number(shown_detail), 1)]
     label_w = width - LABEL_X - 12
     ids = doc.states(ident, {
         "default": state(rest, rest, 0, 0, [1, 1, 1, 0.8], transform(), 0),
@@ -256,8 +263,10 @@ def buy_plate(doc: Document, index: int, item: str, offset, width: float, detail
     action = f"buy{index}"
     doc.actions[action] = {"operation": "session.menu", "arguments": {"command": "mpBuy", "item": index}}
     control = {"role": "button", "label": PLACEHOLDER, "event": event, "states": ids}
-    holder = group(ident, {**absolute(left=0, top=0, width=width, height=ROW_H), "display": keyword("none"), "transform": transform()},
-                   [plate, inset, marker_rest, marker_hot, icon, row, detail], control=control)
+    body = group(f"{ident}-body", {**FULL, "transform": transform(), "pointer-events": keyword("none")},
+                 [plate, inset, marker_rest, marker_hot, icon, row])
+    holder = group(ident, {**absolute(left=0, top=0, width=width, height=ROW_H), "display": keyword("none")},
+                   [body, detail], control=control)
     doc.bind(f"{ident}.display", ident, "display", sel(S(f"{key}.shown"), "block", "none"))
     if offset != 0:
         doc.bind(f"{ident}.top", ident, "top", offset)
@@ -266,8 +275,8 @@ def buy_plate(doc: Document, index: int, item: str, offset, width: float, detail
     doc.bind(f"{ident}-icon.opacity", f"{ident}-icon", "opacity", sel(S(f"{key}.available"), 1, 0.45))
     shake = f"shake-{ident}"
     doc.timelines.add(shake, 300, [
-        track(ident, "transform", [(0, transform()), (50, transform(tx=-6)), (110, transform(tx=6)), (170, transform(tx=-4)),
-                                   (230, transform(tx=3)), (300, transform())]),
+        track(f"{ident}-body", "transform", [(0, transform()), (50, transform(tx=-6)), (110, transform(tx=6)), (170, transform(tx=-4)),
+                                             (230, transform(tx=3)), (300, transform())]),
         track(f"{ident}-detail-reason", "opacity", [(0, number(1)), (100, number(0.35)), (200, number(1)), (300, number(1))]),
     ])
     doc.events[event] = [{"op": "if", "condition": S(f"{key}.available"), "then": [{"op": "action", "action": action}],
@@ -305,10 +314,10 @@ def buy_page(doc: Document, index: int, ident: str, items: list, width: float, h
                       **typeface("lowpixel", 15, 22, [1, 1, 1, 0.75]), "display": keyword("none")})
         doc.bind("page-mods-empty.display", "page-mods-empty", "display", sel({"op": "==", "args": [S(count), 0]}, "block", "none"))
         children.append(empty)
-    focus: list = []
+    focus: list = [{"op": "focus", "control": f"tab-{ident}"}]
     for catalog_index, control in reversed(list(zip(before, controls))):
         focus = [{"op": "if", "condition": S(f"mp.buy{catalog_index}.shown"), "then": [{"op": "focus", "control": control}],
-                  **({"else": focus} if focus else {})}]
+                  "else": focus}]
     return page_group(doc, index, ident, width, height, children, controls), focus
 
 
@@ -358,4 +367,4 @@ def buy_document() -> dict:
     root = group("screen", {**FULL, "font-family": b.font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])},
                  [*backdrop(doc), chrome])
     card_motion(doc, BUY_TABS, focus)
-    return fit_card(doc.build(root), width)
+    return dedupe_symbols(fit_card(doc.build(root), width))

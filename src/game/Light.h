@@ -27,6 +27,7 @@ public:
 
 	virtual void	UpdateChangeableSpawnArgs( const idDict *source );
 	virtual void	Think( void );
+	virtual void	ThinkMatchPaused( int deltaMsec );
 	virtual void	FreeLightDef( void );
 	virtual bool	GetPhysicsToSoundTransform( idVec3 &origin, idMat3 &axis );
 	void			Present( void );
@@ -62,7 +63,7 @@ public:
 // jshepard: other entities (speakers) need access to the refSound of a light object
 	void			SetRefSound( int rSound ) { refSound.referenceSoundHandle = rSound;}
 // ddynerman: sometimes the game needs to know if this light is ambient
-	bool			IsAmbient( void ) { return renderLight.shader->IsAmbientLight(); }
+	bool			IsAmbient( void ) { return renderLight.shader != NULL && renderLight.shader->IsAmbientLight(); }
 // RAVEN END
 	virtual void	ShowEditingDialog( void );
 
@@ -88,7 +89,7 @@ private:
 	bool			breakOnTrigger;
 	int				count;
 	int				triggercount;
-	idEntity *		lightParent;
+	idEntityPtr<idEntity>	lightParent;
 	idVec4			fadeFrom;
 	idVec4			fadeTo;
 	int				fadeStart;

@@ -1,9 +1,10 @@
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "ai/AI_Manager.h"
+#include "mp/match/MatchDeadline.h"
 
 // a mover will update any gui entities in it's target list with 
 // a key/val pair of "mover" "state" from below.. guis can represent
@@ -584,6 +585,21 @@ void idMover::Think( void ) {
 	}
 
 	idEntity::Think( );
+}
+
+void idMover::ThinkMatchPaused( int deltaMsec ) {
+	idEntity::ThinkMatchPaused( deltaMsec );
+	if ( deltaMsec <= 0 ) {
+		return;
+	}
+
+	if ( attenuate ) {
+		mpMatchShiftTimeOrigin( lastTime, deltaMsec );
+	}
+	if ( physicsObj.GetSpline() != NULL ) {
+		mpMatchShiftTimeOrigin( splineStartTime, deltaMsec );
+	}
+	splineStateThread.ShiftMatchTime( deltaMsec );
 }
 
 // abahr
@@ -1638,7 +1654,11 @@ void idMover::Event_MoveAccelerateTo( float speed, float time ) {
 		return;
 	}
 
-	at = OpenQ4_TurboMoverMilliseconds( this, SEC2MS( time ) );
+	if ( gameLocal.isMultiplayer ) {
+		at = idPhysics::SnapTimeToPhysicsFrame( SEC2MS( time ) );
+	} else {
+		at = OpenQ4_TurboMoverMilliseconds( this, SEC2MS( time ) );
+	}
 
 	lastCommand	= MOVER_MOVING;
 
@@ -1682,7 +1702,11 @@ void idMover::Event_MoveDecelerateTo( float speed, float time ) {
 		return;
 	}
 
-	dt = OpenQ4_TurboMoverMilliseconds( this, SEC2MS( time ) );
+	if ( gameLocal.isMultiplayer ) {
+		dt = idPhysics::SnapTimeToPhysicsFrame( SEC2MS( time ) );
+	} else {
+		dt = OpenQ4_TurboMoverMilliseconds( this, SEC2MS( time ) );
+	}
 
 	lastCommand	= MOVER_MOVING;
 
@@ -2071,16 +2095,13 @@ void idMover::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	moveStage_t oldMoveStage = move.stage;
 	moveStage_t oldRotStage = rot.stage;
 
-	bool proto69 = ( gameLocal.GetCurrentDemoProtocol() == 69 );
-	if ( !proto69 ) {
-		// sync down the TH_PHYSICS flag for movers, now that we skip ClientPredictionThink when thinkFlags == 0 and no longer force TH_PHYSICS on
-		// movers still have prediction issues though, they predict a stop and clear TH_PHYSICS too early
-		bool physics_on = ( msg.ReadBits( 1 ) != 0 );
-		if ( physics_on ) {
-			thinkFlags |= TH_PHYSICS;
-		} else {
-			thinkFlags &= ~TH_PHYSICS;
-		}
+	// sync down the TH_PHYSICS flag for movers, now that we skip ClientPredictionThink when thinkFlags == 0 and no longer force TH_PHYSICS on
+	// movers still have prediction issues though, they predict a stop and clear TH_PHYSICS too early
+	bool physics_on = ( msg.ReadBits( 1 ) != 0 );
+	if ( physics_on ) {
+		thinkFlags |= TH_PHYSICS;
+	} else {
+		thinkFlags &= ~TH_PHYSICS;
 	}
 
 	physicsObj.ReadFromSnapshot( msg );
@@ -2291,26 +2312,24 @@ idSplinePath::SortTargets
 ================
 */
 int rvSortByActiveState( const void* a, const void* b ) {
-	idEntityPtr<idSplinePath>	splineA;
-	idEntityPtr<idSplinePath>	splineB;
+	const idEntity *entA = ( *( const idEntityPtr<idEntity> * )a ).GetEntity();
+	const idEntity *entB = ( *( const idEntityPtr<idEntity> * )b ).GetEntity();
+	const int activeA = ( entA && entA->IsType( idSplinePath::GetClassType() ) ) ? static_cast<const idSplinePath *>( entA )->IsActive() : 0;
+	const int activeB = ( entB && entB->IsType( idSplinePath::GetClassType() ) ) ? static_cast<const idSplinePath *>( entB )->IsActive() : 0;
 
-	splineA	= *(idEntityPtr<idSplinePath>*)a;
-	splineB = *(idEntityPtr<idSplinePath>*)b;
-
-	return splineB->IsActive() - splineA->IsActive();
+	return activeB - activeA;
 }
 int idSplinePath::SortTargets( idList< idEntityPtr<idEntity> >& list ) {
 	int numActive = 0;
-	idSplinePath* target = NULL;
 
-	RemoveNullTargets();
+	RemoveNullTargets( list );
 
 	if ( list.Num() > 1 ) {
 		qsort( list.Ptr(), list.Num(), list.TypeSize(), rvSortByActiveState );
 	}
 	for( int ix = list.Num() - 1; ix >= 0; --ix ) {
-		target = static_cast<idSplinePath*>( list[ix].GetEntity() );
-		if( target->IsActive() ) {
+		idEntity *ent = list[ix].GetEntity();
+		if ( ent && ent->IsType( idSplinePath::GetClassType() ) && static_cast<idSplinePath *>( ent )->IsActive() ) {
 			numActive++;
 		}
 	}
@@ -2405,6 +2424,7 @@ idSplinePath::Restore
 */
 void idSplinePath::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( active );
+	SampleSpline();
 }
 
 /*
@@ -2424,11 +2444,21 @@ idSplinePath::SampleSpline
 void idSplinePath::SampleSpline ( void ) {
 	int i;
 	float splineLength;
+	if ( sampledTimes ) {
+		delete [] sampledTimes;
+		sampledTimes = NULL;
+	}
+	numSamples = 0;
+
 	idCurve_Spline<idVec3>*	tempSpline = GetSpline ( );
+	if ( !tempSpline || tempSpline->GetNumValues() < 2 ) {
+		SAFE_DELETE_PTR( tempSpline );
+		return;
+	}
 	splineLength = tempSpline->GetLengthForTime( tempSpline->GetTime(tempSpline->GetNumValues() - 1) );
 
 	if ( splineLength > SPLINE_SAMPLE_RATE ) {
-		numSamples		= int( splineLength / SPLINE_SAMPLE_RATE );
+		numSamples		= Max( 2, int( splineLength / SPLINE_SAMPLE_RATE ) );
 		sampledTimes	= new float[ numSamples ];
 		float stepSize	= splineLength / ( numSamples - 1 );
 
@@ -2449,7 +2479,7 @@ idSplinePath::GetSampledTime
 ================
 */
 float idSplinePath::GetSampledTime ( float distance ) const {
-	if ( sampledTimes && distance  >= 0.0f ) {
+	if ( sampledTimes && numSamples >= 2 && distance >= 0.0f ) {
 		int lowIndex, highIndex;
 		float lerp = distance / SPLINE_SAMPLE_RATE;
 		int actualLowIndex = int( lerp );
@@ -2662,10 +2692,8 @@ idElevator::Think
 ================
 */
 void idElevator::Think( void ) {
-	idVec3 masterOrigin;
-	idMat3 masterAxis;
-	idDoor *doorent = GetDoor( spawnArgs.GetString( "innerdoor" ) );
 	if ( state == INIT ) {
+		idDoor *doorent = GetDoor( spawnArgs.GetString( "innerdoor" ) );
 		state = IDLE;
 		if ( doorent ) {
 			doorent->BindTeam( this );
@@ -2708,6 +2736,7 @@ void idElevator::Think( void ) {
 // RAVEN END
 
 	} else if ( state == WAITING_ON_DOORS ) {
+		idDoor *doorent = GetDoor( spawnArgs.GetString( "innerdoor" ) );
 		if ( doorent ) {
 			state = doorent->IsOpen() ? WAITING_ON_DOORS : IDLE;
 		} else {
@@ -2724,6 +2753,11 @@ void idElevator::Think( void ) {
 	} 
 	RunPhysics();
 	Present();
+}
+
+void idElevator::ThinkMatchPaused( int deltaMsec ) {
+	idMover::ThinkMatchPaused( deltaMsec );
+	mpMatchShiftOptionalDeadline( lastTouchTime, deltaMsec );
 }
 
 /*
@@ -4341,6 +4375,27 @@ bool idMover_Binary::IsBlocked( void ) {
 
 /*
 ================
+idMover_Binary::GetTranslationBounds
+================
+*/
+bool idMover_Binary::GetTranslationBounds( const idBounds &worldBounds, idBounds &swept ) const {
+	if ( IsBound() || !GetPhysics() || worldBounds.IsCleared() ) {
+		return false;
+	}
+	// pos1/pos2 are world positions for an unbound binary mover. Its axis
+	// stays fixed throughout the translation, including a reversed/start-open
+	// move. Form both endpoints before writing swept, which may alias input.
+	idBounds first = worldBounds;
+	idBounds last = worldBounds;
+	first.TranslateSelf( pos1 - GetPhysics()->GetOrigin() );
+	last.TranslateSelf( pos2 - GetPhysics()->GetOrigin() );
+	swept = first;
+	swept.AddBounds( last );
+	return true;
+}
+
+/*
+================
 idMover_Binary::GetActivator
 ================
 */
@@ -4376,6 +4431,13 @@ void idMover_Binary::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			UpdateMoverSound( moverState );
 		}
 		UpdateVisuals();
+	}
+}
+
+void idMover_Binary::ThinkMatchPaused( int deltaMsec ) {
+	idEntity::ThinkMatchPaused( deltaMsec );
+	if ( moverState == MOVER_1TO2 || moverState == MOVER_2TO1 ) {
+		mpMatchShiftTimeOrigin( stateStartTime, deltaMsec );
 	}
 }
 
@@ -4494,7 +4556,7 @@ void idDoor::Save( idSaveGame *savefile ) const {
 	savefile->WriteString( syncLock );
 	savefile->WriteInt( normalAxisIndex );
 
-	savefile->WriteObject( companionDoor );
+	savefile->WriteObject( companionDoor.GetEntity() );
 
 // RAVEN BEGIN
 // abahr:
@@ -4528,7 +4590,9 @@ void idDoor::Restore( idRestoreGame *savefile ) {
 	savefile->ReadString( syncLock );
 	savefile->ReadInt( normalAxisIndex );
 
-	savefile->ReadObject( companionDoor );
+	idDoor *companionEnt = NULL;
+	savefile->ReadObject( reinterpret_cast<idClass *&>( companionEnt ) );
+	companionDoor = companionEnt;
 
 // RAVEN BEGIN
 // abahr:
@@ -4666,7 +4730,7 @@ void idDoor::Spawn( void ) {
 
 	enabled = true;
 	blocked = false;
-
+	
 // RAVEN BEGIN
 // bdube: added
 	// Instruct ai to avoid standing in doors
@@ -4704,6 +4768,11 @@ void idDoor::Think( void ) {
 			}
 		}
 	}
+}
+
+void idDoor::ThinkMatchPaused( int deltaMsec ) {
+	idMover_Binary::ThinkMatchPaused( deltaMsec );
+	mpMatchShiftOptionalDeadline( nextSndTriggerTime, deltaMsec );
 }
 
 /*
@@ -4753,7 +4822,7 @@ void idDoor::Hide( void ) {
 		for ( slave = this; slave != NULL; slave = slave->GetActivateChain() ) {
 			if ( slave->IsType( idDoor::Type ) ) {
 				slaveDoor = static_cast<idDoor *>( slave );
-				companion = slaveDoor->companionDoor;
+				companion = slaveDoor->companionDoor.GetEntity();
 				if ( companion && ( companion != master ) && ( companion->GetMoveMaster() != master ) ) {
 					companion->Hide();
 				}
@@ -4792,7 +4861,7 @@ void idDoor::Show( void ) {
 		for ( slave = this; slave != NULL; slave = slave->GetActivateChain() ) {
 			if ( slave->IsType( idDoor::Type ) ) {
 				slaveDoor = static_cast<idDoor *>( slave );
-				companion = slaveDoor->companionDoor;
+				companion = slaveDoor->companionDoor.GetEntity();
 				if ( companion && ( companion != master ) && ( companion->GetMoveMaster() != master ) ) {
 					companion->Show();
 				}
@@ -4837,8 +4906,7 @@ idDoor::Use
 ================
 */
 void idDoor::Use( idEntity *other, idEntity *activator ) {
-	const bool requirementMet = gameLocal.RequirementMet( activator, requirement, removeItem );
-	if ( requirementMet ) {
+	if ( gameLocal.RequirementMet( activator, requirement, removeItem ) ) {
 		if ( syncLock.Length() ) {
 			idEntity *sync = gameLocal.FindEntity( syncLock );
 			if ( sync && sync->IsType( idDoor::Type ) ) {
@@ -5104,7 +5172,6 @@ void idDoor::Event_SpawnDoorTrigger( void ) {
 	GetLocalTriggerPosition( trigger );
 
 	MatchActivateTeam( moverState, gameLocal.time );
-
 }
 
 /*
@@ -5220,8 +5287,9 @@ void idDoor::Event_TeamBlocked( idEntity *blockedEntity, idEntity *blockingEntit
 	// reverse direction
 	Use_BinaryMover( moveMaster->GetActivator() );
 
-	if ( companionDoor ) {
-		companionDoor->ProcessEvent( &EV_TeamBlocked, blockedEntity, blockingEntity );
+	idDoor *companionEnt = companionDoor.GetEntity();
+	if ( companionEnt ) {
+		companionEnt->ProcessEvent( &EV_TeamBlocked, blockedEntity, blockingEntity );
 	}
 }
 
@@ -6129,13 +6197,13 @@ void idPendulum::Spawn( void ) {
 			length = 8;
 		}
 
-		if( gameLocal.isMultiplayer ) {
-			freq = 1 / ( idMath::TWO_PI ) * idMath::Sqrt( g_mp_gravity.GetFloat() / ( 3 * length ) );
-		} else {
-			freq = 1 / ( idMath::TWO_PI ) * idMath::Sqrt( g_gravity.GetFloat() / ( 3 * length ) );
-		}
+		const float grav = Max( 1.0f, gameLocal.isMultiplayer ? g_mp_gravity.GetFloat() : g_gravity.GetFloat() );
+		freq = 1 / ( idMath::TWO_PI ) * idMath::Sqrt( grav / ( 3 * length ) );
 	}
 	freq = OpenQ4_TurboMoverSpeed( this, freq );
+	if ( freq <= 0.0f ) {
+		freq = 1.0f;
+	}
 	phase = OpenQ4_TurboMoverSeconds( this, phase );
 
 	physicsObj.SetSelf( this );
@@ -6366,7 +6434,10 @@ rvPusher::rvPusher
 ================
 */
 rvPusher::rvPusher( void ) {
-	parent = 0;
+	parent = NULL;
+	bindJointHandle = INVALID_JOINT;
+	pusherOrigin.Zero();
+	pusherAxis.Identity();
 }
 
 /*
@@ -6383,7 +6454,8 @@ rvPusher::Spawn
 ================
 */
 void rvPusher::Spawn( void ) {
-	parent = 0;
+	parent = NULL;
+	bindJointHandle = INVALID_JOINT;
 }
 
 /*
@@ -6396,26 +6468,27 @@ void rvPusher::Think( void ) {
 	// Total hack, but it gets the job done
 	BecomeActive( TH_ALL );
 	
-	if ( parent ) {
-		idAnimator *parentAnimator = parent->GetAnimator();
+	idEntity *parentEnt = parent.GetEntity();
+	if ( parentEnt ) {
+		idAnimator *parentAnimator = parentEnt->GetAnimator();
 		if ( parentAnimator ) {
-		
-			idStr jointName;
-			if ( spawnArgs.GetString( "attachedBone", "", jointName ) ) {	
-				bindJointHandle = parentAnimator->GetJointHandle( jointName );
-				
+			if ( bindJointHandle == INVALID_JOINT ) {
+				const char *jointName = NULL;
+				if ( spawnArgs.GetString( "attachedBone", "", &jointName ) && jointName[ 0 ] != '\0' ) {
+					bindJointHandle = parentAnimator->GetJointHandle( jointName );
+				}
+			}
+			if ( bindJointHandle != INVALID_JOINT ) {
 				trace_t pushResults;	
 				idVec3	oldOrigin;
-				idMat3	oldAxis;
 				
 				oldOrigin = GetPhysics()->GetOrigin();
-				oldAxis = GetPhysics()->GetAxis();
 
 				parentAnimator->CreateFrame( gameLocal.time, true );
 				parentAnimator->ServiceAnims( gameLocal.previousTime, gameLocal.time );
 				parentAnimator->GetJointTransform( bindJointHandle, gameLocal.time, pusherOrigin, pusherAxis );
-				pusherAxis *= parent->GetRenderEntity()->axis;
-				pusherOrigin = parent->GetRenderEntity()->origin + pusherOrigin * parent->GetRenderEntity()->axis;
+				pusherAxis *= parentEnt->GetRenderEntity()->axis;
+				pusherOrigin = parentEnt->GetRenderEntity()->origin + pusherOrigin * parentEnt->GetRenderEntity()->axis;
 				MoveToPos( pusherOrigin );
 				gameLocal.push.ClipTranslationalPush(pushResults, this, 0, pusherOrigin, pusherOrigin - oldOrigin );
 				GetPhysics()->SetOrigin ( pusherOrigin );
@@ -6423,9 +6496,9 @@ void rvPusher::Think( void ) {
 
 		}
 	} else {
-		idStr bindEntName;
-		parent = 0;
-		if ( spawnArgs.GetString( "attachedEntity", "", bindEntName ) ) {
+		bindJointHandle = INVALID_JOINT;
+		const char *bindEntName = NULL;
+		if ( spawnArgs.GetString( "attachedEntity", "", &bindEntName ) && bindEntName[ 0 ] != '\0' ) {
 			parent = gameLocal.FindEntity( bindEntName );
 		}
 	}

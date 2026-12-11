@@ -4,13 +4,18 @@
 // Copyright 2002-2005 Raven Software
 //----------------------------------------------------------------
 
-
-
+#include "../../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../../Game_local.h"
 
 #include "StatWindow.h"
 #include "StatManager.h"
+
+// openQ4: how long a stat request is considered outstanding before we're willing to re-send it.
+// lastUpdateTime only moves when the reply arrives, so without this a high framerate client
+// re-sends the request once per frame for a full round trip.
+const int STAT_REQUEST_RESEND_DELAY = 1000;
 
 /*
 ================
@@ -19,6 +24,10 @@ rvStatWindow::rvStatWindow()
 */
 rvStatWindow::rvStatWindow() {
 	statHud = NULL;
+
+	for( int i = 0; i < MAX_CLIENTS; i++ ) {
+		lastStatRequestTime[ i ] = -STAT_REQUEST_RESEND_DELAY;
+	}
 }
 
 /*
@@ -43,6 +52,9 @@ void rvStatWindow::SetupStatWindow( idUserInterface* hud, bool useSpectator ) {
 	int selectionTeam = -1;
 
 	statHud = hud;
+	if ( statHud == NULL ) {
+		return;
+	}
 
 	if( gameLocal.IsTeamGame() ) {
 		if( gameLocal.IsFlagGameType() ) {
@@ -55,32 +67,37 @@ void rvStatWindow::SetupStatWindow( idUserInterface* hud, bool useSpectator ) {
 		marinePlayers.Clear();
 
 		for( int i = 0; i < gameLocal.mpGame.GetNumRankedPlayers(); i++ ) {
-			idPlayer* player = gameLocal.mpGame.GetRankedPlayer( i );
-			
-			if( player->team == TEAM_MARINE ) {
-				marinePlayers.Append( player );
+			idPlayer* rankedPlayer = gameLocal.mpGame.GetRankedPlayer( i );
+			if ( rankedPlayer == NULL ) {
+				continue;
+			}
+			idEntityPtr<idPlayer> rankedPtr;
+			rankedPtr = rankedPlayer;
+			if( rankedPlayer->team == TEAM_MARINE ) {
+				marinePlayers.Append( rankedPtr );
 				marineScores.Append( gameLocal.mpGame.GetRankedPlayerScore( i ) );
-			} else if ( player->team == TEAM_STROGG ) {
-				stroggPlayers.Append( player );
+			} else if ( rankedPlayer->team == TEAM_STROGG ) {
+				stroggPlayers.Append( rankedPtr );
 				stroggScores.Append( gameLocal.mpGame.GetRankedPlayerScore( i ) );
 			}
 		}
 
 		for( int i = 0; i < MAX_CLIENTS; i++ ) {
-			if( i < marinePlayers.Num() ) {
+			idPlayer *marinePlayer = ( i < marinePlayers.Num() ) ? marinePlayers[ i ].GetEntity() : NULL;
+			if( marinePlayer != NULL ) {
 				statHud->SetStateString( va( "team_1_names_item_%d", i ), 
-										 va( "%s\t%s\t%s\t%d\t",	( player->IsFriend( marinePlayers[ i ] ) ? I_FRIEND_ENABLED : I_FRIEND_DISABLED ),
-																	( player->IsPlayerMuted( marinePlayers[ i ] ) ? I_VOICE_DISABLED : I_VOICE_ENABLED ),
-																	marinePlayers[ i ]->GetUserInfo()->GetString( "ui_name"), 
+										 va( "%s\t%s\t%s\t%d\t",	( player->IsFriend( marinePlayer ) ? I_FRIEND_ENABLED : I_FRIEND_DISABLED ),
+																	( player->IsPlayerMuted( marinePlayer ) ? I_VOICE_DISABLED : I_VOICE_ENABLED ),
+																	marinePlayer->GetUserInfo()->GetString( "ui_name"), 
 																	marineScores[ i ] ) );
 
 				if( useSpectator ) { 
-					if( marinePlayers[ i ]->entityNumber == player->spectator ) {
+					if( marinePlayer->entityNumber == player->spectator ) {
 						selectionTeam = TEAM_MARINE;
 						selectionIndex = i;
 					}
 				} else {
-					if( marinePlayers[ i ] == player ) {
+					if( marinePlayer == player ) {
 						selectionTeam = TEAM_MARINE;
 						selectionIndex = i;
 					}
@@ -91,19 +108,20 @@ void rvStatWindow::SetupStatWindow( idUserInterface* hud, bool useSpectator ) {
 		}
 
 		for( int i = 0; i < MAX_CLIENTS; i++ ) {
-			if( i < stroggPlayers.Num() ) {
+			idPlayer *stroggPlayer = ( i < stroggPlayers.Num() ) ? stroggPlayers[ i ].GetEntity() : NULL;
+			if( stroggPlayer != NULL ) {
 				statHud->SetStateString( va( "team_2_names_item_%d", i ), 
-					    				 va( "%s\t%s\t%s\t%d\t",	( player->IsFriend( stroggPlayers[ i ] ) ? I_FRIEND_ENABLED : I_FRIEND_DISABLED ),
-																	( player->IsPlayerMuted( stroggPlayers[ i ] ) ? I_VOICE_DISABLED : I_VOICE_ENABLED ),
-																	stroggPlayers[ i ]->GetUserInfo()->GetString( "ui_name"), 
+					    				 va( "%s\t%s\t%s\t%d\t",	( player->IsFriend( stroggPlayer ) ? I_FRIEND_ENABLED : I_FRIEND_DISABLED ),
+																	( player->IsPlayerMuted( stroggPlayer ) ? I_VOICE_DISABLED : I_VOICE_ENABLED ),
+																	stroggPlayer->GetUserInfo()->GetString( "ui_name"), 
 																	stroggScores[ i ] ) );
 				if( useSpectator ) { 
-					if( stroggPlayers[ i ]->entityNumber == player->spectator ) {
+					if( stroggPlayer->entityNumber == player->spectator ) {
 						selectionTeam = TEAM_STROGG;
 						selectionIndex = i;
 					}
 				} else {
-					if( stroggPlayers[ i ] == player ) {
+					if( stroggPlayer == player ) {
 						selectionTeam = TEAM_STROGG;
 						selectionIndex = i;
 					}
@@ -121,24 +139,30 @@ void rvStatWindow::SetupStatWindow( idUserInterface* hud, bool useSpectator ) {
 		players.Clear();
 
 		for( int i = 0; i < gameLocal.mpGame.GetNumRankedPlayers(); i++ ) {
-			players.Append( gameLocal.mpGame.GetRankedPlayer( i ) );
+			idPlayer *rankedPlayer = gameLocal.mpGame.GetRankedPlayer( i );
+			if ( rankedPlayer != NULL ) {
+				idEntityPtr<idPlayer> rankedPtr;
+				rankedPtr = rankedPlayer;
+				players.Append( rankedPtr );
+			}
 		}
 
 		for( int i = 0; i < MAX_CLIENTS; i++ ) {
-			if( i < players.Num() ) {
+			idPlayer *dmPlayer = ( i < players.Num() ) ? players[ i ].GetEntity() : NULL;
+			if( dmPlayer != NULL ) {
 				statHud->SetStateString( va( "dm_names_item_%d", i ), 
-					    				 va( "%s\t%s\t%s\t%d\t",	( player->IsFriend( players[ i ] ) ? I_FRIEND_ENABLED : I_FRIEND_DISABLED ),
-																	( player->IsPlayerMuted( players[ i ] ) ? I_VOICE_DISABLED : I_VOICE_ENABLED ),
-																	players[ i ]->GetUserInfo()->GetString( "ui_name"), 
+					    				 va( "%s\t%s\t%s\t%d\t",	( player->IsFriend( dmPlayer ) ? I_FRIEND_ENABLED : I_FRIEND_DISABLED ),
+																	( player->IsPlayerMuted( dmPlayer ) ? I_VOICE_DISABLED : I_VOICE_ENABLED ),
+																	dmPlayer->GetUserInfo()->GetString( "ui_name"), 
 								
-																	gameLocal.mpGame.GetScore( players[ i ] ) ) );
+																	gameLocal.mpGame.GetScore( dmPlayer ) ) );
 				if( useSpectator ) { 
-					if( players[ i ]->entityNumber == player->spectator ) {
+					if( dmPlayer->entityNumber == player->spectator ) {
 						selectionTeam = 0;
 						selectionIndex = i;
 					}
 				} else {
-					if( players[ i ] == player ) {
+					if( dmPlayer == player ) {
 						selectionTeam = 0;
 						selectionIndex = i;
 					}
@@ -154,23 +178,29 @@ void rvStatWindow::SetupStatWindow( idUserInterface* hud, bool useSpectator ) {
 	spectators.Clear();
 
 	for( int i = 0; i < gameLocal.mpGame.GetNumUnrankedPlayers(); i++ ) {
-		spectators.Append( gameLocal.mpGame.GetUnrankedPlayer( i ) );
+		idPlayer *unrankedPlayer = gameLocal.mpGame.GetUnrankedPlayer( i );
+		if ( unrankedPlayer != NULL ) {
+			idEntityPtr<idPlayer> specPtr;
+			specPtr = unrankedPlayer;
+			spectators.Append( specPtr );
+		}
 	}
 
 	for( int i = 0; i < MAX_CLIENTS; i++ ) {
-		if( i < spectators.Num() ) {
+		idPlayer *specPlayer = ( i < spectators.Num() ) ? spectators[ i ].GetEntity() : NULL;
+		if( specPlayer != NULL ) {
 			statHud->SetStateString( va( "spec_names_item_%d", i ), 
-									 va( "%s\t%s\t%s\t",	( player->IsFriend( spectators[ i ] ) ? I_FRIEND_ENABLED : I_FRIEND_DISABLED ),
-															( player->IsPlayerMuted( spectators[ i ] ) ? I_VOICE_DISABLED : I_VOICE_ENABLED ),
-															spectators[ i ]->GetUserInfo()->GetString( "ui_name") ) );
+									 va( "%s\t%s\t%s\t",	( player->IsFriend( specPlayer ) ? I_FRIEND_ENABLED : I_FRIEND_DISABLED ),
+															( player->IsPlayerMuted( specPlayer ) ? I_VOICE_DISABLED : I_VOICE_ENABLED ),
+															specPlayer->GetUserInfo()->GetString( "ui_name") ) );
 			
 			if( useSpectator ) { 
-				if( spectators[ i ]->entityNumber == player->spectator ) {
+				if( specPlayer->entityNumber == player->spectator ) {
 					selectionTeam = TEAM_MAX;
 					selectionIndex = i;
 				}
 			} else {
-				if( spectators[ i ] == player ) {
+				if( specPlayer == player ) {
 					selectionTeam = TEAM_MAX;
 					selectionIndex = i;
 				}
@@ -182,16 +212,19 @@ void rvStatWindow::SetupStatWindow( idUserInterface* hud, bool useSpectator ) {
 	}
 
 	statHud->SetStateInt( "gametype", gameLocal.gameType );
-	statHud->SetStateInt( "playerteam", gameLocal.GetLocalPlayer()->team );
+	idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+	statHud->SetStateInt( "playerteam", localPlayer ? localPlayer->team : TEAM_NONE );
 
 	statHud->StateChanged ( gameLocal.time );
-	statHud->Redraw( gameLocal.time );
 
 	// we shouldn't ever draw a hud unless we're in-game
-	assert( selectionIndex >= 0 && selectionTeam >= 0 );
-
-	
-	statManager->SelectStatWindow( selectionIndex, selectionTeam );
+	if ( selectionIndex >= 0 && selectionTeam >= 0 ) {
+		// openQ4: SelectPlayer() finishes with its own StateChanged/Redraw pair, so redrawing
+		// here as well drew the whole window twice on every call
+		statManager->SelectStatWindow( selectionIndex, selectionTeam );
+	} else {
+		statHud->Redraw( gameLocal.time );
+	}
 }
 
 /*
@@ -202,12 +235,17 @@ Clears the stat part of the stat window, but not the player lists boxes
 ================
 */
 void rvStatWindow::ClearWindow( void ) {
+	if ( statHud == NULL ) {
+		return;
+	}
 	for( int i = 0; i < MAX_WEAPONS; i++ ) {
 		statHud->SetStateString( va( "stat_%d_pct", i ), "" );
 	}
 
-	for( int i = 0; i < IGA_NUM_AWARDS; i++ ) {
-		statHud->SetStateString( inGameAwardInfo[ i ].name, "" );
+	for( int i = IGA_INVALID + 1; i < IGA_NUM_AWARDS; i++ ) {
+		if ( inGameAwardInfo[ i ].name != NULL ) {
+			statHud->SetStateString( inGameAwardInfo[ i ].name, "" );
+		}
 	}
 
 	// end-game awards
@@ -252,14 +290,17 @@ void rvStatWindow::SelectPlayer( int clientNum ) {
 	rvPlayerStat* clientStat = statManager->GetPlayerStat( clientNum );
 
 	if( gameLocal.isClient && ( clientStat == NULL || ( gameLocal.time - clientStat->lastUpdateTime ) > 5000 ) ) {
-		// get new stats
-		idBitMsg	outMsg;
-		byte		msgBuf[ 128 ];
+		RequestStats( clientNum );
 
-		outMsg.Init( msgBuf, sizeof( msgBuf ) );
-		outMsg.WriteByte( GAME_RELIABLE_MESSAGE_STAT );
-		outMsg.WriteByte( clientNum );
-		networkSystem->ClientSendReliableMessage( outMsg );
+		// openQ4: nothing new to paint yet, and deliberately no repaint here - SetupStatWindow()
+		// has already pushed its list changes with StateChanged, and idPlayer::DrawHUD redraws
+		// the mp hud every frame regardless
+		return;
+	}
+
+	// openQ4: GetPlayerStat() returns NULL for slots outside playerStats[]
+	if( clientStat == NULL ) {
+		ClearWindow();
 		return;
 	}
 
@@ -278,18 +319,25 @@ void rvStatWindow::SelectPlayer( int clientNum ) {
 		igAwardCount[i] = clientStat->inGameAwards[i];
 	}
 
-	for( int i = 0; i < IGA_NUM_AWARDS; i++ ) {
-		statHud->SetStateString( inGameAwardInfo[ i ].name, va( "%d", igAwardCount[ i ] ) );
+	for( int i = IGA_INVALID + 1; i < IGA_NUM_AWARDS; i++ ) {
+		if ( inGameAwardInfo[ i ].name != NULL ) {
+			statHud->SetStateString( inGameAwardInfo[ i ].name, va( "%d", igAwardCount[ i ] ) );
+		}
 	}
 
 	// end-game awards
 	for( int i = 0; i < EGA_NUM_AWARDS; i++ ) {
 		if( i < clientStat->endGameAwards.Num() ) {
-			statHud->SetStateInt( va( "eg_award%d", i ), 1 );
+			const int award = clientStat->endGameAwards[ i ];
+			if ( award > EGA_INVALID && award < EGA_NUM_AWARDS && endGameAwardInfo[ award ].name != NULL ) {
+				statHud->SetStateInt( va( "eg_award%d", i ), 1 );
 // RAVEN BEGIN
 // rhummer: Localized the award strings..
-			statHud->SetStateString( va( "eg_award%d_text", i ), common->GetLocalizedString( endGameAwardInfo[ clientStat->endGameAwards[ i ] ].name ) );
+				statHud->SetStateString( va( "eg_award%d_text", i ), common->GetLocalizedString( endGameAwardInfo[ award ].name ) );
 // RAVEN END
+			} else {
+				statHud->SetStateInt( va( "eg_award%d", i ), 0 );
+			}
 		} else {
 			statHud->SetStateInt( va( "eg_award%d", i), 0 );
 		}
@@ -305,7 +353,8 @@ void rvStatWindow::SelectPlayer( int clientNum ) {
 	int score = gameLocal.IsTeamGame() ? (gameLocal.mpGame.GetTeamScore( clientNum ) + gameLocal.mpGame.GetScore( clientNum )): gameLocal.mpGame.GetScore( clientNum );
 	statHud->SetStateString( "stat_score", va( "%d", score ) );
 
-	if( gameLocal.GetLocalPlayer()->IsFriend( clientNum ) ) {
+	idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+	if( localPlayer && localPlayer->IsFriend( clientNum ) ) {
 		// remove friend label
 		statHud->SetStateString( "friend_button", common->GetLocalizedString( "#str_200249" ) );
 	} else {
@@ -313,7 +362,7 @@ void rvStatWindow::SelectPlayer( int clientNum ) {
 		statHud->SetStateString( "friend_button", common->GetLocalizedString( "#str_200248" ) );
 	}
 
-	if( gameLocal.GetLocalPlayer()->IsPlayerMuted( clientNum ) ) {
+	if( localPlayer && localPlayer->IsPlayerMuted( clientNum ) ) {
 		// unmute label
 		statHud->SetStateString( "mute_button", common->GetLocalizedString( "#str_200251" ) );
 	} else {
@@ -327,12 +376,76 @@ void rvStatWindow::SelectPlayer( int clientNum ) {
 
 /*
 ================
+rvStatWindow::RequestStats()
+
+Asks the server for a client's stats
+================
+*/
+void rvStatWindow::RequestStats( int clientNum ) {
+	if( !gameLocal.isClient || clientNum < 0 || clientNum >= MAX_CLIENTS ) {
+		return;
+	}
+
+	// openQ4: only one request per client may be in flight - the reply is what advances
+	// lastUpdateTime, so re-asking every frame just makes the server answer the same
+	// question dozens of times.  A negative delta means the level time restarted.
+	int requestDelta = gameLocal.time - lastStatRequestTime[ clientNum ];
+
+	if( requestDelta < 0 || requestDelta >= STAT_REQUEST_RESEND_DELAY ) {
+		// get new stats
+		idBitMsg	outMsg;
+		byte		msgBuf[ 128 ];
+
+		lastStatRequestTime[ clientNum ] = gameLocal.time;
+
+		outMsg.Init( msgBuf, sizeof( msgBuf ) );
+		outMsg.WriteByte( GAME_RELIABLE_MESSAGE_STAT );
+		outMsg.WriteByte( clientNum );
+		networkSystem->ClientSendReliableMessage( outMsg );
+	}
+}
+
+/*
+================
+rvStatWindow::ClientNumFromSelection()
+
+Parses a selection index and team into a clientNum
+================
+*/
+int rvStatWindow::ResolveSelection( int selectionIndex, int selectionTeam ) const {
+	const idList< idEntityPtr<idPlayer> > *list = NULL;
+
+	if( gameLocal.IsTeamGame() ) {
+		if( selectionTeam == TEAM_MARINE ) {
+			list = &marinePlayers;
+		} else if( selectionTeam == TEAM_STROGG ) {
+			list = &stroggPlayers;
+		} else {
+			list = &spectators;
+		}
+	} else {
+		list = ( selectionTeam == TEAM_MAX ) ? &spectators : &players;
+	}
+
+	if( selectionIndex < 0 || selectionIndex >= list->Num() ) {
+		return -1;
+	}
+
+	const idPlayer *player = (*list)[ selectionIndex ].GetEntity();
+	return player ? player->entityNumber : -1;
+}
+
+/*
+================
 rvStatWindow::ClientNumFromSelection()
 
 Parses a selection index and team into a clientNum
 ================
 */
 int rvStatWindow::ClientNumFromSelection( int selectionIndex, int selectionTeam ) {
+	if ( statHud == NULL ) {
+		return -1;
+	}
 	int clientNum = -1;
 
 	if( gameLocal.IsTeamGame() ) {
@@ -341,7 +454,11 @@ int rvStatWindow::ClientNumFromSelection( int selectionIndex, int selectionTeam 
 				gameLocal.Warning( "rvStatManager::SelectPlayerStats() - invalid selection '%d'\n", selectionIndex );
 				return -1;
 			}
-			clientNum = marinePlayers[ selectionIndex ]->entityNumber;
+			idPlayer *selected = marinePlayers[ selectionIndex ].GetEntity();
+			if ( selected == NULL ) {
+				return -1;
+			}
+			clientNum = selected->entityNumber;
 			
 			// explicitly set the gui selection if we called in here not from a GUI
 			statHud->SetStateInt( "team_1_names_sel_0", selectionIndex );
@@ -353,7 +470,11 @@ int rvStatWindow::ClientNumFromSelection( int selectionIndex, int selectionTeam 
 				gameLocal.Warning( "rvStatManager::SelectPlayerStats() - invalid selection '%d'\n", selectionIndex );
 				return -1;
 			}
-			clientNum = stroggPlayers[ selectionIndex ]->entityNumber;
+			idPlayer *selected = stroggPlayers[ selectionIndex ].GetEntity();
+			if ( selected == NULL ) {
+				return -1;
+			}
+			clientNum = selected->entityNumber;
 
 			// explicitly set the gui selection if we called in here not from a GUI
 			statHud->SetStateInt( "team_2_names_sel_0", selectionIndex );
@@ -365,7 +486,11 @@ int rvStatWindow::ClientNumFromSelection( int selectionIndex, int selectionTeam 
 				gameLocal.Warning( "rvStatManager::SelectPlayerStats() - invalid selection '%d'\n", selectionIndex );
 				return -1;
 			}
-			clientNum = spectators[ selectionIndex ]->entityNumber;
+			idPlayer *selected = spectators[ selectionIndex ].GetEntity();
+			if ( selected == NULL ) {
+				return -1;
+			}
+			clientNum = selected->entityNumber;
 
 			// explicitly set the gui selection if we called in here not from a GUI
 			statHud->SetStateInt( "spec_names_sel_0", selectionIndex );
@@ -379,7 +504,11 @@ int rvStatWindow::ClientNumFromSelection( int selectionIndex, int selectionTeam 
 				gameLocal.Warning( "rvStatManager::SelectPlayerStats() - invalid selection '%d'\n", selectionIndex );
 				return -1;
 			}
-			clientNum = spectators[ selectionIndex ]->entityNumber;
+			idPlayer *selected = spectators[ selectionIndex ].GetEntity();
+			if ( selected == NULL ) {
+				return -1;
+			}
+			clientNum = selected->entityNumber;
 
 			// explicitly set the gui selection if we called in here not from a GUI
 			statHud->SetStateInt( "spec_names_sel_0", selectionIndex );
@@ -391,7 +520,11 @@ int rvStatWindow::ClientNumFromSelection( int selectionIndex, int selectionTeam 
 				gameLocal.Warning( "rvStatManager::SelectPlayerStats() - invalid selection '%d'\n", selectionIndex );
 				return -1;
 			}
-			clientNum = players[ selectionIndex ]->entityNumber;
+			idPlayer *selected = players[ selectionIndex ].GetEntity();
+			if ( selected == NULL ) {
+				return -1;
+			}
+			clientNum = selected->entityNumber;
 
 			// explicitly set the gui selection if we called in here not from a GUI
 			statHud->SetStateInt( "dm_names_sel_0", selectionIndex );

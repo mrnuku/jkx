@@ -129,7 +129,7 @@ typedef struct obstaclePath_s {
 	idEntity *			seekPosObstacle;			// if != NULL the obstacle containing the seek position 
 	// RAVEN BEGIN
 	// cdr: Alternate Routes Bug
-	idList<idEntity*>	allObstacles;
+	idStaticList<idEntity*, 32>	allObstacles;
 	// RAVEN END
 } obstaclePath_t;
 
@@ -227,6 +227,19 @@ public:
 	idEntityPtr<idEntity>	obstacle;
 	idVec3					lastMoveOrigin;
 	int						lastMoveTime;
+	// openQ4: cover-move progress watchdog (see idAI::AnimMove). Transient:
+	// never saved, so a loaded game simply starts the count again.
+	idVec3					coverProgressOrigin;
+	int						coverStallTime;			// ms of thinking without progress
+	// openQ4: general non-cover stall recovery watchdog and pre-playback moveType (transient, unsaved)
+	idVec3					stallProgressOrigin;
+	int						stallTime;
+	int						stallStage;
+	idVec3					stallSidestepPos;
+	int						stallSidestepUntil;
+	idVec3					stallOscOrigin;
+	int						stallOscTime;
+	moveType_t				prePlaybackMoveType;
 	int						anim;
 
 	int						travelFlags;

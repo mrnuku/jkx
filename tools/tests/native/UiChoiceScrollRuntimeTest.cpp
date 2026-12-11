@@ -199,8 +199,14 @@ struct SystemHost final : Host {
     unsigned errors=0; std::uint64_t frame=1;
     bool ReadFile(const std::string&,std::string&) override{return false;}
     bool ReadCVar(const std::string& name,size_t type,StateValue& value) override{
+        // SYSTEM reads its HDR Output rows from their CVars: off, with automatic levels.
+        if((name=="r_hdrOutput"||name=="r_hdrOutputPeak"||name=="r_hdrOutputPaperWhite")&&type==0){value=0.;return true;}if(name=="r_hdrOutputCalibration"&&type==1){value=false;return true;}
+  // and its EXPERIMENTAL tab from theirs: every preview off, at its default levels.
+  if((name=="r_rendererFroxelVolumetrics"||name=="r_rendererSSR"||name=="r_rendererSSGI"||name=="r_rendererDynamicResolution"||name=="r_gpuSkinning")&&type==1){value=false;return true;}if(name=="r_volumetricResolution"&&type==0){value=2.;return true;}if(name=="r_dynamicResolutionMinScale"&&type==0){value=50.;return true;}if((name=="r_rayTracing"||name=="r_md5Subdivision")&&type==0){value=0.;return true;}if(name=="r_rayTracingAvailable"&&type==1){value=true;return true;}if(name=="r_rayTracingStatus"&&type==2){value=std::string("ready");return true;}
         if(name=="sys_lang"&&type==2){value=std::string("english");return true;}
         if(name=="ui_retainedSoftFocus"&&type==1){value=false;return true;}
+        // Tooltips (ui_tooltips) stay off: this suite measures the lists.
+        if(name=="ui_tooltips"&&type==1){value=false;return true;}
         return false;
     }
     std::string Translate(const std::string& text) override{return text;}
@@ -232,14 +238,14 @@ static void SystemCandidate(const std::string& source) {
         runtime.SetReducedMotion(true,time);
         Check(runtime.SetState({{"settings.open",true},{"settings.phase",1.},{"settings.busy",false},{"settings.confirmationVisible",false},{"settings.renderer.available",true},
             {"settings.render.canChoose",true},{"settings.msaaAvailable",true},
-            {"settings.display.available",true},{"settings.display.spanAvailable",true},{"settings.display.count",2.},{"settings.display.optionCount",3.},
+            {"settings.draft.r_fullscreen",true},{"settings.display.available",true},{"settings.display.spanAvailable",true},{"settings.display.count",2.},{"settings.display.optionCount",3.},
             {"settings.display.0.label",std::string("1: Primary monitor")},{"settings.display.1.label",std::string("2: Secondary monitor")},
             {"settings.display.mode.optionCount",4.},{"settings.display.mode.selected",0.},{"settings.display.mode.0.label",std::string("Desktop Native (1920 \xC3\x97 1080)")},{"settings.display.mode.1.label",std::string("1280 \xC3\x97 720 (16:9)")},{"settings.display.mode.2.label",std::string("2560 \xC3\x97 1080 (21:9)")},{"settings.display.mode.3.label",std::string("Custom (1600 \xC3\x97 900)")},{"settings.display.refresh.optionCount",3.},{"settings.display.refresh.selected",0.},{"settings.display.refresh.0.label",std::string("Auto")},{"settings.display.refresh.1.label",std::string("60 Hz")},{"settings.display.refresh.2.label",std::string("144 Hz")}},error,time),
             "SYSTEM editing state and display lists");frame();
         auto* document=Rml::GetContext(0)->GetDocument(0);
         unsigned scrolled=0;
         for(const auto* id:{"settings_preset","settings_backend","settings_gpu","settings_renderer","settings_ui_scale","settings_text_scale",
-                            "settings_display_device","settings_multiscreen","settings_fullscreen_policy","settings_msaa","settings_vsync","settings_display_mode","settings_display_refresh",
+                            "settings_display_device","settings_window_mode","settings_msaa","settings_display_mode","settings_display_refresh",
                             "settings_postaa","settings_resolution_scale","settings_framecap","settings_anisotropy"}) {
             // A row acts only while its tab is current: run the tab_<id> event of the page holding it.
             std::string tab;for(auto* e=document->GetElementById(id);e;e=e->GetParentNode())if(e->GetId().starts_with("settings-page-")){tab=e->GetId().substr(14);break;}
@@ -265,7 +271,14 @@ static void SystemCandidate(const std::string& source) {
             w=widget(id);
             if(!(w.scroll&&w.scroll->available))std::fprintf(stderr,"%dx%d %s: End's reveal left the scroll unmeasured at %s\n",width,height,id,w.highlight.c_str());
             Check(w.scroll&&w.scroll->available,"End's reveal settles with measured scroll geometry");
-            if(w.scroll->geometry.usable)Check(Near(w.popupOffsetDp*w.scroll->dpRatio,w.scroll->geometry.range),"End's reveal scrolls the list to its last option");
+            // Performance Preset ends in Custom, which shows and cannot be chosen:
+            // End stops on the last preset, revealed whole, short of the list's end.
+            if(w.scroll->geometry.usable&&std::string(id)=="settings_preset") {
+                const auto reached=box(w.highlight),view=box(std::string(id)+"-viewport");
+                Check(w.highlight=="settings_preset-option-8"&&reached.y>=view.y-.5f&&reached.y+reached.height<=view.y+view.height+.5f,"End reveals the last preset whole");
+                Check(w.popupOffsetDp*w.scroll->dpRatio<w.scroll->geometry.range-.5,"End stops short of the entry that cannot be chosen");
+            }
+            else if(w.scroll->geometry.usable)Check(Near(w.popupOffsetDp*w.scroll->dpRatio,w.scroll->geometry.range),"End's reveal scrolls the list to its last option");
             key(MenuInput::Back);frame();Check(!widget(id).popupOpen,"SYSTEM popup closes with Back");
         }
         // Resolution Scale's nine steps outgrow the eight rows a list shows: it scrolls.
@@ -311,8 +324,35 @@ static void SemanticPopupRuntime(TestHost& host) {
         Check(!view.runtime.OpenChoicePopup("choice",view.time)&&view.runtime.TakeActions().empty(),"hidden choice cannot open or propose");
     }
 }
+static void TouchPopupDragAndFling(TestHost& host) {
+    for(float ratio:{1.f,2.f}) {
+        View view(host,Text(ScrollChoice()));view.viewport.width=1280;view.viewport.height=900;view.viewport.displayScale=ratio;view.Frame();
+        Check(view.runtime.FocusControl("choice",view.time),"focus choice for touch drag");view.Key(MenuInput::Accept);view.Frame();
+        auto vp=view.BoxOf("viewport");
+        const float cx=vp.x+vp.width*.5f, cy=vp.y+vp.height*.75f;
+        // Touch-drag vertically inside open popup scrolls rows without closing or selecting.
+        view.runtime.SetTouchPointer(true);
+        view.Point(cx,cy);view.runtime.PointerButton(true,view.time);
+        for(int i=1;i<=5;++i){view.time+=.016;view.Point(cx,cy-12*ratio*i);}
+        view.Frame();
+        const double dragged=view.Widget("choice").popupOffsetDp;
+        Check(view.Widget("choice").popupOpen&&dragged>30,"touch drag scrolls open choice popup");
+        view.runtime.PointerButton(false,view.time);view.Frame();
+        Check(view.Widget("choice").popupOpen&&view.runtime.TakeActions().empty(),"touch drag release leaves popup open and selects nothing");
+        // Inertial fling carries offset further after release.
+        const double afterFirstFrame=view.Widget("choice").popupOffsetDp;
+        for(int i=0;i<10;++i)view.Frame();
+        Check(view.Widget("choice").popupOffsetDp>=afterFirstFrame,"touch fling keeps scrolling or clamps smoothly at popup end");
+        // Clean short tap on a visible option selects it and closes the popup.
+        auto opt=view.BoxOf("option-4");
+        const float ox=opt.x+opt.width*.5f, oy=opt.y+opt.height*.5f;
+        view.Point(ox,oy);view.runtime.PointerButton(true,view.time);view.Frame();
+        view.runtime.PointerButton(false,view.time);view.Frame();
+        Check(!view.Widget("choice").popupOpen&&!view.runtime.TakeActions().empty(),"clean touch tap selects an option and closes popup");
+    }
+}
 int main(int argc,char** argv) {
-    Schema();{TestHost host;ChoiceBar(host);FramesAndLifecycle(host);TransformedBar(host);LeadingRows(host);PopupFrames(host);ChangedRowTransform(host);SemanticPopupRuntime(host);Check(host.errors==0,"choice bar runtime has no errors");}
+    Schema();{TestHost host;ChoiceBar(host);FramesAndLifecycle(host);TransformedBar(host);LeadingRows(host);PopupFrames(host);ChangedRowTransform(host);SemanticPopupRuntime(host);TouchPopupDragAndFling(host);Check(host.errors==0,"choice bar runtime has no errors");}
     LegacyValueRuntimeMain();if(argc>1){std::ifstream file(argv[1],std::ios::binary);Check(bool(file),"SYSTEM candidate readable");SystemCandidate(std::string{std::istreambuf_iterator<char>(file),{}});}
     std::printf("PASS %u checks\n",checks);return 0;
 }

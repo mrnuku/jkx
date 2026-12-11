@@ -14,6 +14,7 @@ namespace openq4::ui {
 class Host;
 struct Node;
 struct Value;
+struct TextRun;
 struct RuntimeStatistics;
 // Multiply-blended paths submit through this reserved texture source. The
 // renderer resolves it to the host's multiply material, never to an image.
@@ -40,6 +41,7 @@ class VectorGeometry {
 public:
 	void SetLinearMaskInterface(LinearMaskInterface* value) { linearMasks=value; }
 	void Configure(const std::vector<VectorPath>& paths, Host& host, RuntimeStatistics& statistics);
+	void Configure(std::shared_ptr<const std::vector<VectorPath>> paths, Host& host, RuntimeStatistics& statistics);
 	// Copy authored paths and shared host ownership only; compiled geometry is
 	// always invalidated, including when replacing an already rendered copy.
 	void CopyArtworkFrom(const VectorGeometry& source);
@@ -52,6 +54,24 @@ public:
 private:
 	friend class VectorCompileBatch;
 	bool PrepareHitGeometry(Rml::Element& element, Rml::Vector2f& origin);
+	// The output pixels the paths' coverage can reach under `options`: their
+	// resolved control points' box (which bounds the curves they shape),
+	// widened by the widest stroke's furthest join or cap and a pixel of
+	// coverage on each side. False when there is no finite point to bound.
+	bool ArtworkExtent(const VectorOptions& options, double extent[4]);
+	// ArtworkExtent's local part for one size and path generation: the
+	// control points' box in dp and the widest stroke's parameters.
+	struct LocalExtent {
+		std::uint64_t generation = ~std::uint64_t{0};
+		double width = -1, height = -1;
+		bool valid = false, stroked = false;
+		double left = 0, top = 0, right = 0, bottom = 0;
+		double strokeDp = 0, strokePixels = 0, strokeMiter = 1;
+	} localExtent;
+	const std::vector<VectorPath>& Paths() const {
+		static const std::vector<VectorPath> empty;
+		return sharedPaths ? *sharedPaths : empty;
+	}
 	// What a deferred compilation names: this geometry while it lives, its
 	// paths as they were, and their generation (a reconfiguration drops it).
 	std::shared_ptr<VectorGeometry*> self;
@@ -60,7 +80,6 @@ private:
 	std::vector<VectorMesh> hitGeometry;
 	std::array<double,6> hitSignature{};
 	bool hitPrepared = false, hitValid = false, hitArea = false;
-	std::vector<VectorPath> paths;
 	// One compiled form of the paths: meshes in output pixels for a
 	// signature (size, transform, sub-pixel phase, cache region), and their
 	// uploaded geometry at one opacity. Consecutive meshes that draw the same
@@ -87,6 +106,7 @@ private:
 	double previousX = 0, previousY = 0; // Its whole output translation.
 	double localScale = 0; // A local mesh's output scale at its last render.
 	bool valid = false;
+	bool cachedAntialias = true;
 	std::array<float,6> renderInputs{};
 	Rml::Matrix4f renderTransform=Rml::Matrix4f::Identity(), cachedTransform=Rml::Matrix4f::Identity();
 	Rml::Rectanglei renderScissor;
@@ -100,7 +120,10 @@ public:
 	explicit VectorElement(const Rml::String& tag) : Rml::Element(tag) {}
 	void Configure(const Node& node, Host& host, RuntimeStatistics& statistics);
 	void CopyArtworkFrom(const VectorElement& source);
+	void SetLiteralText(bool value) { literalText = value; }
 	void SetCanonicalText(const std::string& text);
+	void SetColoredTextRun(std::shared_ptr<const TextRun> run, std::vector<std::array<std::uint8_t,4>> glyphRgba, Rml::Vector2f lineOffset);
+	void ClearColoredTextRun();
 	bool SetImageSource(const std::string& source);
 	void SetImageCoordinate(const std::string& property, double value);
 	// A signal fault's live values (dither, strength, phase), which its
@@ -108,6 +131,14 @@ public:
 	// animating one changes paint only, never style. Null on other nodes.
 	void SetBackdropFault(int index, float value) { if (backdropFault && index>=0 && index<3) (*backdropFault)[size_t(index)]=value; }
 	std::shared_ptr<const std::array<float,3>> BackdropFault() const { return backdropFault; }
+	// Death optics live values (grade, trauma, tunnel, pulse, focus-x, focus-y,
+	// strogg, defocus), which its compiled backdrop filter and any recorded
+	// frame read as they draw: animating one changes paint only, never style.
+	void SetBackdropDeath(int index, float value) { if (backdropDeath && index>=0 && index<8) (*backdropDeath)[size_t(index)]=value; }
+	std::shared_ptr<const std::array<float,8>> BackdropDeath() const { return backdropDeath; }
+	// Wake / consciousness optics live values (focus, lids, drift, warmth).
+	void SetBackdropWake(int index, float value) { if (backdropWake && index>=0 && index<4) (*backdropWake)[size_t(index)]=value; }
+	std::shared_ptr<const std::array<float,4>> BackdropWake() const { return backdropWake; }
 	// Isolated opacity changes paint only. Canonical presentation callers can
 	// resolve this element's non-inherited filter without updating the tree.
 	bool SetPresentationOpacity(const std::string& filter, float density, Rml::Vector2f dimensions);
@@ -129,10 +160,24 @@ protected:
 private:
 	RuntimeStatistics* measurements=nullptr;
 	VectorGeometry paint, mask;
-	bool legacyText=false, legacyTextClip=false;
+	bool legacyText=false, legacyTextClip=false, literalText=false;
+	std::uint8_t authoredTextAlpha=255;
 	Host* textHost=nullptr;
 	std::string text;
-	std::vector<HudPrimitive> textItems;
+	std::shared_ptr<const TextRun> coloredRun;
+	std::vector<std::array<std::uint8_t,4>> coloredGlyphRgba;
+	Rml::Vector2f coloredLineOffset{};
+	std::vector<Rml::Geometry> coloredGeometry;
+	std::vector<Rml::Texture> coloredTextures;
+	float coloredBuiltOpacity=-1.f;
+	bool coloredDirty=false;
+	void RenderColoredText();
+	struct LegacyTextItem {
+		std::string material;
+		std::array<float,8> quad{};
+		std::array<float,4> uv{0,0,1,1}, colour{1,1,1,1};
+	};
+	std::vector<LegacyTextItem> textItems;
 	std::vector<Rml::Geometry> textGeometry;
 	std::vector<Rml::Texture> textTextures;
 	std::array<float,12> textSignature{};
@@ -147,6 +192,8 @@ private:
 	ImageSamplingInterface* imageSampling=nullptr;
 	std::shared_ptr<float> replayOpacity;
 	std::shared_ptr<std::array<float,3>> backdropFault;
+	std::shared_ptr<std::array<float,8>> backdropDeath;
+	std::shared_ptr<std::array<float,4>> backdropWake;
 	bool replayText=false;
 	std::array<double,11> imageSignature{};
 	Rml::Texture imageTexture;

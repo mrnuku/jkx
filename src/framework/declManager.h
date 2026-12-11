@@ -482,6 +482,10 @@ extern idDeclManager *		declManager;
 
 // Register one available VFS file through the normal layered decl loader.
 bool DeclManager_RegisterFile( const char *fileName, declType_t defaultType );
+// Engine only, openQ4 MP-22: where a later file defined again a decl an openQ4
+// override file defined first; false when none did.
+bool							DeclManager_ShadowedSource( declType_t type, int index, idStr &fileName, int &line );
+
 // Engine only: a campaign remount (idCommonLocal::RemountCampaign) changes the
 // search path under a running engine. ReleaseModuleDecls frees the decls the
 // game module allocated before it unloads; BeginRemount, after the filesystem

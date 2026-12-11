@@ -3,7 +3,9 @@
 SYSTEM uses the same nine performance profiles and hardware-detection policy as
 the existing engine commands (seven until Maximum and Low were added; the dated
 sections below describe the ladder as it stood on their date). `framework/PerformancePreset` owns the profile
-records, their ordered 55 assignments and the read-only detection decision.
+records, their ordered 54 assignments and the read-only detection decision.
+No profile and no detection result owns the render scale (`r_screenFraction`)
+or the display mode; see "Presets keep native resolution" below.
 Common retains its original setters, readback checks, modified flags and rollback;
 it publishes the selected profile name only after all other writes succeed.
 
@@ -15,7 +17,7 @@ The retained settings service exposes two typed draft operations:
 | `settings.system.autodetect` | None | Observe the existing platform/memory signals and expand the selected profile into the current draft. |
 
 These operations validate the entire merged draft. They replace exactly the
-55 profile fields and preserve the other 19 catalog fields, including custom
+54 profile fields and preserve the other 24 catalog fields, including custom
 Brightness and Ambient Brightness edits. They do not set CVars, run commands,
 restart devices or persist configuration. The complete local Number draft
 barrier also applies to these bulk changes.
@@ -40,7 +42,7 @@ unrelated renderer diagnostics and explicitly protected values stay protected.
 
 The isolated and root standalone suites compile the production model and
 transaction and exercise the actual Common, SYSTEM host, service and adapter
-method bodies. Golden profiles, detection boundaries, all 55 assignments,
+method bodies. Golden profiles, detection boundaries, all 54 assignments,
 untouched values, reentry, failed allocation, legacy flag/value restoration and
 the local draft barrier are covered. Windows and Linux sanitizer runs also
 reject compiled behavioral mutations. The separate MSVC debug-library test
@@ -159,8 +161,20 @@ Ultra retains its documented maximum-quality role rather than becoming an
 automatic recommendation or a performance promise.
 
 Fresh installations now bootstrap at Minimum until a real renderer exists,
-then use the same canonical detection/expansion as Auto-Detect and recreate
-video/audio resources before startup map commands. The old frequency-based
+then use the same canonical detection/expansion as Auto-Detect. Detection runs
+as soon as the device exists, before the interface, the game library and the
+main-menu precache load anything, so their media loads once, under the
+detected settings (openPR06 issue #61). The running devices take the preset as
+the Settings page applies it ([settings live apply](settings-live-apply.md)):
+images reload through `idImageManager::CheckCvars`, the upload stream resizes
+itself, and shadow, post-processing and benchmark-budget cvars are read per
+frame. 3D views multisample in render targets, so `r_multiSamples` applies
+live. `Common_StartupPresetRestartCommands` asks for `vid_restart` only while a
+renderer module selection is pending, or when the window itself carries the
+samples (OpenGL ES, or desktop OpenGL with `r_glWindowMultisample 1`) and
+`r_multiSamples` changed. It asks for `s_restart` only when the speaker layout
+or EFX changed. Either runs before startup map commands. Until then every
+first launch rebuilt the device, whatever the preset changed. The old frequency-based
 four-tier classifier no longer chooses initial settings. `setMachineSpec`
 also derives its legacy classification from the shared policy, without
 guessing VRAM from system memory. An existing saved config is preserved when
@@ -310,7 +324,8 @@ rendering. Manual choices retain the renderer's existing capability fallback.
 
 The deprecated four-way `execMachineSpec` recipes have been removed. Its 0..3
 choices map to Low Power, Performance, Balanced and Ultra through the same
-checked, atomic 55-field application. An unset/out-of-range spec or extra
+checked, atomic 55-field application. (Since 10 November 2026 choice 0 maps
+to Low, the profile added that day, not to Low Power.) An unset/out-of-range spec or extra
 argument is refused without writes. Stock `video recommended` directly invokes
 Auto-Detect, and all stock quality commands refresh the full quality GUI even
 when their coarse spec marker is unchanged. No old resolution/VSync rewrites,
@@ -648,6 +663,8 @@ step from a 75% to a 50% scene removes (8 to 22 percent). The Low windows of a
 launch agree within 4 to 6 percent. That supports the shadowless floor: the two
 profiles below the minimum requirements now shed about as much again as their
 resolution step, and Low keeps the shadows for a PC that can afford them.
+(Low has drawn no shadows since 24 November 2026; see
+[Low-end measurements](#low-end-measurements-24-november-2026).)
 
 Only these three launches count. The other three of that run (both
 `indoor_storage2` launches and one `indoor_hub2`) lost the foreground and were
@@ -705,7 +722,7 @@ scale and frame cap. It offers three answers:
 
 | Answer | Effect |
 | --- | --- |
-| Apply recommended (*Continue* when nothing would change) | Applies the detected preset through `Common_ApplyPerformancePreset`, records the device's video memory and the version. If any target moved, it runs `vid_restart` and `s_restart` before the main menu opens, as a first launch does. |
+| Apply recommended (*Continue* when nothing would change) | Applies the detected preset through `Common_ApplyPerformancePreset`, records the device's video memory and the version. If any target moved, it runs `vid_restart` and `s_restart` before the main menu opens. (A first launch restarts only what its running devices cannot take; see above.) |
 | Keep current | Records the version; no setting changes. |
 | Ask me next time (and Back/Escape) | Records nothing; no setting changes. |
 
@@ -843,3 +860,405 @@ once.
   session reported `taaRequested=1` and resolved 119 frames.
 - Not run: any ARM board, Pi or Asahi machine. The rule is covered by the
   model suite only. What the light grid and TAA cost on a Pi is not measured.
+
+## Presets keep native resolution, 23 November 2026
+
+The user asked that native resolution be the default and that graphics presets
+never change it. The display side already held: `r_mode -2` (desktop native)
+and `r_fullscreenDesktop 1` are the defaults, and no profile ever wrote the
+display mode, window size or custom size. The scene resolution did not:
+Minimum ran at 50%, Low Power and Low at 75% and Performance at 85%, and
+detection lowered any tier further to fit a scene pixel budget on a large
+drawable (a 4K integrated GPU got Performance at 50%).
+
+- `r_screenFraction` is no longer a preset target. The footprint is 54
+  assignments; `PerformancePreset::screenFraction`, the detection's
+  `screenFraction` and `scenePixelBudget`, and their self-test intent and
+  progression checks are gone. Choosing a preset, Auto-Detect, the first
+  launch's detection, the system check and the stock `execMachineSpec`
+  choices leave the render scale where the player set it (100 by default).
+  The SYSTEM catalog keeps `r_screenFraction` as an ordinary setting, so the
+  SYSTEM journal and catalog versions do not change.
+- The drawable still chooses the tier: the resolution-class ceilings that
+  lower a tier above 1080p (integrated) or 1440p (8 GiB class) are unchanged,
+  and `PerformancePresetReason::Resolution` now only names them.
+- The system check's detail line drops the render scale: `#str_232020` and
+  `#str_232021` now read "Frame rate cap %d" and "No frame rate cap" in all
+  twelve languages.
+- Migration: `r_screenFractionPresetMigrated` returns a scale below 100 to
+  100 once when `com_performancePreset` names a preset, because the old
+  presets or detection put it there. It runs on the saved configuration
+  before `autoexec.cfg`, so a scale an autoexec sets survives, and a new
+  configuration only records the flag. A custom selection is left alone.
+- The preset system version moves from `1.46eb190c` to `1.42bd63cb`, so
+  configurations saved earlier are offered the system check once.
+
+Validation:
+
+- `openq4-ui-performance-presets` (551,632 checks) and
+  `openq4-ui-system-presets` pass under MSVC. The native test now asserts that
+  no target is a render-scale, display-mode, window-size or dynamic-resolution
+  CVar, and that every detected record expands without `r_screenFraction`.
+- `ui_performance_presets.py --mutations`: the real SYSTEM host and Common
+  bodies pass and all 30 mutations are rejected (the two scene-budget
+  mutations were removed with the budget). `ui_system_settings_host.py`,
+  `performance_preset_check.py` (the pin against a compiled model) and
+  `lang_table_encoding.py` pass.
+- `performance_presets_smoke.py` now reads `r_screenFraction` and `r_mode`
+  back after every preset in gameplay and after the stock choices, and
+  requires the saved-config migration line.
+
+## Low-end measurements, 24 November 2026
+
+The user reported that the lowest presets did not hold even their own frame cap
+and asked that low-end PCs from the past decade be fully supported. Since 23
+November every preset draws the 3D scene at native resolution, so the low tiers
+now pay for every pixel the old 50-75% scene scales saved.
+
+**Method.** The low-end stand-in is the Intel Iris Xe (96 EU, i7-13700H laptop)
+through Vulkan (`r_vkDevice 2`), in a 1920x1080 window, with the timed suite
+scenarios. Frame rates on that GPU swung by 20% and more between launches: the
+machine was shared with other sessions' builds and test runs, and the Iris Xe
+also composes the 240 Hz desktop and other applications. Decisions rest on
+measurements that hold up under that: per-pass GPU timestamps
+(`r_vkGpuPhaseProfile`) in consecutive windows of one launch, toggle ladders
+that compare a window with the base windows either side of it, and runs at the
+preset's own frame cap (`com_maxfps` 30 or 60 instead of the suite's uncapped
+default) with the old and new recipes interleaved. Scripts and data:
+`.tmp/lowend-presets/`.
+
+**Before (Iris Xe, 1920x1080, Vulkan, at the cap).**
+
+| Preset | combat_airdefense1 | outdoor_airdefense1 | indoor_storage2 |
+| --- | --- | --- | --- |
+| Minimum (30 Hz) | 30.0 fps, work p50 11.8 ms | 30.0 fps, work p50 6.8 ms | 30.0 fps, work p50 4.9 ms |
+| Low (60 Hz) | **43.9 fps**, work p50 22.5 ms | **50.8 fps**, work p50 19.3 ms | 60.0 fps, work p50 4.8 ms |
+
+Minimum and Low Power held 30 Hz with room to spare; Low missed 60 Hz in the
+open and in combat. On the RTX 4060 Laptop the same Low settings take 5-11 ms of
+CPU work a frame, so on the Iris Xe the frame was GPU-bound: the renderer's frame
+trace put 18.6 ms on the GPU, with the CPU waiting in the present call.
+
+**Where Low's GPU time went** (combat, consecutive windows of one launch, each
+toggle added to the one before):
+
+| Window | GPU frame | Saved |
+| --- | --- | --- |
+| Low | 17.8 ms | |
+| + `r_softParticles 0` | 17.3 ms | 0.5 ms |
+| + `r_heatHazeDepthReject 0` | 15.2 ms | 2.0 ms |
+| + `r_useLightGrid 0` | 13.3 ms | 1.9 ms |
+| + `r_shadows 0` | 9.5 ms | 3.9 ms |
+| all restored | 18.8 ms | |
+
+Outdoors the light grid priced at 1.2 ms. The heat-haze saving is an artefact of
+that order: it appears only once soft particles are off. With soft particles on,
+the default, Low with the heat-haze depth test forced on and off measured 11.9 to
+12.0 ms in five alternating windows, so that setting was left alone. In the
+frame-rate ladder, Low with `r_shadows 0` ran 60-66 Hz in combat and the effects
+scene against 43-50 Hz in the base windows around it.
+
+**Change.** Low draws no shadows and skips the light grid: it is Low Power's
+recipe at 60 Hz with 2x anisotropic filtering. Performance is the first tier with
+Quake 4's stencil shadows. Stock Low quality (`execMachineSpec` 0) still maps to
+Low, so it no longer turns shadows on. The preset system version moves from
+`1.ac7c9a1f` to `1.d7f4b595`, so saved configurations are offered the system
+check once.
+
+**After (same GPU and window, at the cap).**
+
+| Scene | Low before (old recipe forced) | Low now | Low Power / Minimum now (30 Hz) |
+| --- | --- | --- | --- |
+| combat_airdefense1 (two rounds) | 49.8 / 50.2 fps, work p50 19.4 ms | 58.9 / 60.1 fps, work p50 9.2-11.4 ms | 30.0 / 30.0 fps |
+| effects_airdefense1 | 49.1 fps, work p50 19.8 ms | 59.2-60.0 fps, work p50 8.6-13.9 ms | 30.0 / 30.0 fps |
+| outdoor_airdefense1 | 55.4 fps, work p50 17.5 ms | 59.7-60.1 fps, work p50 5.9-6.2 ms | 30.0 / 30.1 fps |
+| outdoor_convoy1 | 60.3 fps, work p50 6.4 ms | 60.0 fps, work p50 6.4-7.9 ms | 30.0 / 30.0 fps |
+| indoor_storage2 | | 59.9 fps, work p50 6.3 ms | 30.0 / 30.0 fps |
+| indoor_hub2 | | 60.0 fps, work p50 6.6 ms | 30.0 / 30.0 fps |
+
+The "before" column was measured interleaved with "Low now", so both saw the same
+machine load. Low's median frame work is now 6-11 ms of its 16.7 ms budget on the
+Iris Xe.
+
+**Open.** Auto-Detect still recommends Balanced for an integrated GPU with 8 GB
+of memory or more at up to 1080p, which a GPU of the Iris Xe class does not hold
+at 120 Hz with stencil shadows. That is a detection decision the owner has not
+made yet. Engine costs that every tier pays on such GPUs remain: about 2 ms of
+Vulkan depth capture (`feedbackDepthCopy`: the depth leaves its attachment layout
+for a blit) and a 3-5 ms portal-sky view at 1080p. Combat CPU work on a
+decade-old quad-core CPU is not measured here (5-11 ms on the i7-13700H). These
+are tracked under FPS-10 in the roadmap. (Settled 29 November: integrated GPUs
+are detected as Low, and both costs are gone from the bottom presets; see
+[Integrated GPUs start at Low](#integrated-gpus-start-at-low-29-november-2026)
+and [Two depth copies](#two-depth-copies-the-low-tiers-no-longer-make-29-november-2026).)
+
+## One shadow ladder and a Custom state, 27 November 2026
+
+The user asked whether presets should hard-set shadow mapping, asked for a
+shadow setting with options instead of two switches, and asked that a changed
+setting show as custom with a way back to the preset's value.
+
+### What was hard-set
+
+Every preset was already nothing but CVar assignments, but its shadow recipe
+was thirteen separate fields of the preset record, and the engine self-test
+repeated most of them by preset name. The menu offered only Enable Shadows and
+Shadow Maps: the sizes, filters, atlas and cascades that make Enhanced, Quality,
+Ultra and Maximum different could be reached only by choosing a whole preset
+or from the console. Turning Shadow Maps on by hand on a low tier also kept
+that tier's budget of one or two shadow-map updates a view, which leaves
+moving shadows stale.
+
+### The ladder
+
+`ShadowQuality` (`framework/PerformancePreset`) is one table of six levels, each
+a whole recipe:
+
+| Level | Shadows | Shadow maps | Point lights | Map / cube | Taps | Filter | Atlas | Cascades | Preset |
+|---|---|---|---|---|---|---|---:|---|---|
+| off | no | | | | | | | | Minimum, Low Power, Low |
+| original | stencil | | | | | | | | Performance, Balanced |
+| low | yes | spot and parallel lights | stencil | 1024 / 512 | 5 / 5 | fixed | 4096 | none | Enhanced |
+| medium | yes | every light | mapped | 2048 / 512 | 9 / 9 | PCSS / fixed | 4096 | sunlight | Quality |
+| high | yes | every light | mapped | 4096 / 512 | 13 / 9 | PCSS / fixed | 8192 | sunlight | Ultra |
+| ultra | yes | every light | mapped | 4096 / 1024 | 13 / 13 | PCSS / Poisson | 16384 | sunlight and spotlights | Maximum |
+
+A preset names a level (`PerformancePreset::shadowQuality`) and
+`ExpandPerformancePreset` writes that level's values. Every preset expands to
+exactly the values it did before, so the preset system version stays
+`1.d7f4b595` and nobody is offered the system check for this change.
+`ShadowQualityFor` reads a level back: off and original by their two switches
+alone, a shadow-map level by every value, and -1 for a mix no level names. The
+self-test checks the ladder once (ranges, order, round trip) and each tier's
+level, in place of the per-tier value lists.
+
+### Which tiers shadow-map
+
+Considered and left as measured. Every light is shadow-mapped only on the top
+three tiers (Quality, Ultra, Maximum). Enhanced's low level maps only projected
+and parallel lights; FPS-02 measured that as free over stencil and all-stencil
+as slightly slower on the tier with the least margin (performance-report.md
+11.2 and 11.7), and its budgets are declared against it. With the ladder,
+Enhanced with Quake 4's stencil shadows throughout is one field in the preset
+table and one menu choice for a player.
+
+### The menu
+
+The retained Display page's EFFECTS tab has one **Shadows** list in place of
+Enable Shadows and Shadow Maps: Off, Original, Soft (Low), Soft (Medium),
+Soft (High), Soft (Ultra), and a Custom entry that shows and cannot be chosen.
+Choosing a level drafts its whole recipe with the update budget unlimited
+(`edit.shadow-quality`, a `settings.system.edit`). The settings catalog, the
+effect plan and the journal are unchanged: every key was already a catalog
+field. The classic page keeps its Shadows row.
+
+### Custom
+
+`com_performancePreset` keeps naming the last chosen preset. On the retained
+page, each row a preset fills compares its draft with what that preset writes;
+a row that differs shows a reset mark, a small button before its label that
+drafts the preset's value back (`reset.<row>`). While any row is marked,
+Performance Preset reads Custom, and its own mark resets every row. The
+generator (`tools/ui/retained_system.py`) reads both tables from
+`PerformancePreset.cpp`, so the page cannot drift from the presets:
+`build_retained_screens.py --check` fails when a preset value changes without
+the page. Frame Rate Cap is not compared, because detection sets it to the
+display's refresh rate.
+
+Limits: a device without post AA is given `r_postAA 0` by Auto-Detect, which
+the page shows as a changed Post AA row. The marks compare the rows on the
+page; a preset value with no row (texture sizes, sample counts, sound) can
+differ without a mark. The stock interface has no marks.
+
+### Not changed, and open
+
+- The ladder of nine presets, their other values and the detection rules.
+- FPS-10: Auto-Detect still recommends Balanced for an integrated GPU with
+  8 GB or more at up to 1080p. The one integrated GPU measured (Iris Xe) holds
+  Low's 60 Hz there and not Performance's stencil shadows, so the measured
+  answer for non-Apple integrated graphics above the 720p class is Low; that
+  under-serves strong integrated GPUs, which have no capacity signal. Owner's
+  decision. (Decided 29 November: Low; see
+  [Integrated GPUs start at Low](#integrated-gpus-start-at-low-29-november-2026).)
+
+### Validation
+
+- `openq4-ui-performance-presets` (551,767 checks) passes with the pinned
+  version unchanged, and a new section covers the ladder: round trip, custom
+  mixes, each tier's level and that a tier writes exactly its level.
+  `ui_performance_presets.py` gains three mutations (a level's recipe, a
+  tier's level, a custom mix read as a level).
+- `openq4-ui-choice-scroll-runtime` covers the preset list's end: End stops on
+  Maximum, revealed whole, short of the Custom entry that cannot be chosen.
+- `openq4-ui-system-presets` (520,030 checks, twelve languages, 40% wider
+  glyphs) drives the real page: the Shadows list reads each level, a changed
+  row is followed by its mark and a hidden mark is passed over, the mark's
+  event resolves to the preset's values and hands the focus back to its
+  row, the preset reads Custom, and a display's frame cap alone does not.
+  Its host now answers `ui_tooltips`, which had failed the suite since the
+  tooltips landed.
+- `ui_system_presets.py` evaluates the page's expressions for all nine
+  presets: nothing is marked on a preset as written, each row alone marks
+  itself and the preset, and each mark returns exactly what the preset wrote.
+- `capture_retained_screens.py --scenario settings-shadows` in a hidden-window
+  OpenGL client (RTX 4060 Laptop, fresh configuration, detected Enhanced):
+  the list shows six levels and a greyed Custom; Soft (Medium) marks the row
+  and Performance Preset reads Custom; Down reaches the mark and Accept
+  returns Soft (Low) with the focus on the row; Soft (High) applied reads
+  back `r_shadowMapSize 4096`, `r_shadowMapAtlasSize 8192`,
+  `r_shadowMapPointLights 1`, `r_shadowMapCSM 1` and an unlimited update
+  budget, with `com_performancePreset` still `enhanced`. Evidence:
+  `.tmp/presets/capture-gl/`.
+- Not run: Vulkan for this page (the page is renderer-independent and the
+  preset values did not change), the stock interface beyond its source
+  contract, and any frame-rate measurement.
+
+## Soft particles follow the tier (29 November 2026)
+
+Soft particles fade smoke and dust where they meet a wall, by sampling the
+scene's depth in the particle's fragment shader. `r_softParticles` is now
+`-1` by default, automatic: on from Performance up and off on Minimum, Low
+Power and Low, the three presets that set `com_machineSpec 0`. `0` and `1`
+force it. No preset target was added: the presets own the tier, so the
+55-field footprint, the SYSTEM catalog, the effect journal and the preset
+system version are unchanged and nobody is offered the system check again.
+
+Every existing configuration archives `r_softParticles "1"`, the old default,
+and the setting never had a menu entry. A saved `1` therefore moves to `-1`
+once (`r_softParticlesAutoMigrated`); a saved `0` stays off, and a `1` set
+afterwards stays on.
+
+**Measured** on the Intel Iris Xe (Vulkan, 1920x1080, hidden window, Low
+preset, the combat wave on `game/airdefense1`): eight alternating windows of
+200 frames in one launch, GPU phase timestamps.
+
+| `r_softParticles` | GPU frame | Portal-sky view | Main view |
+| --- | ---: | ---: | ---: |
+| `1` | 12.4 ms | 4.7 ms | 7.4 ms |
+| `-1` (off on Low) | 10.4 ms | 2.8 ms | 7.4 ms |
+
+The 2.0 ms is almost all in the portal-sky view, which drew its own soft
+particles and copied its own depth for them. The main view's depth copy
+(`feedbackDepthCopy`, 1.8 to 2.0 ms) stays: heat haze still reads depth to
+keep nearer geometry out of its refraction. On Vulkan the first soft particle
+stage logs once, and at tier 0 it never does; a legacy configuration with `1`
+logs the migration once and then draws none, and one with `0` is left alone.
+
+- Not run: OpenGL on the integrated GPU (it lands on the discrete GPU on this
+  laptop), a visible window, and the other two bottom presets, which take the
+  same path.
+
+## Integrated GPUs start at Low (29 November 2026)
+
+Auto-Detect gave every integrated GPU with 8 GiB of memory or more Balanced at
+up to 1080p: stencil shadows, 4x MSAA and a 120 Hz cap. The low-end
+measurements above put an Intel Iris Xe at 44 to 50 Hz in combat with stencil
+shadows alone, and at 60 Hz only on Low. The owner decided (29 November): a
+PC's integrated GPU starts at Low, and Apple Silicon keeps Balanced.
+
+| Machine | Before | Now |
+| --- | --- | --- |
+| x86 integrated GPU (Intel, AMD), 8 GiB or more | Balanced up to the 1080p class, Performance above | Low at every size |
+| Windows on ARM (Snapdragon X) | the same | Low |
+| Apple Silicon (macOS, Asahi Linux) | Balanced, Performance above 1080p | unchanged |
+| Steam Deck, phones, ARM boards | at most Performance | unchanged |
+| Integrated GPU with less than 8 GiB | Performance, Low or Minimum by memory | unchanged |
+
+The CPU's instruction set still ranks nothing: Windows on ARM follows the PC
+rule because it is not Apple's GPU and not a Linux board. The Steam Deck,
+phones and ARM boards keep their own ceilings, which were decided on their own
+evidence; nothing here re-measured them. The reason reported stays "shared-memory
+GPU budget". A detected start still presents at the display's refresh rate, so
+Low's 60 is its cap only on a 60 Hz panel.
+
+Detection cannot tell a Radeon 890M or an Arc 140V from an Iris Xe: there is
+no capacity signal for shared memory and a name list would not keep up. Those
+GPUs are two to three times faster and would hold Performance; their owners
+raise the preset. The preset system version moves from `1.d7f4b595` to
+`1.c4e4c2c5`, so saved configurations are offered the system check once.
+
+- Tests: `tools/tests/ui_performance_presets.py --mutations` (the native
+  detection cases, four mutations of the rule) and the in-game
+  `performancePresetSelfTest`, which now detects an x86 integrated GPU, Windows
+  on ARM and a Steam Deck on any host.
+- Not measured: an integrated GPU other than the Iris Xe (96 EU).
+
+## Two depth copies the low tiers no longer make (29 November 2026)
+
+On an integrated GPU a copy of the scene depth is expensive: 1.8 ms of a
+1080p frame on the Iris Xe, where the depth has to leave its attachment
+layout. With soft particles off on the bottom presets, two passes still made
+one each frame, and neither earned it.
+
+**Heat haze.** Heat haze tests its refracted read against the scene depth, so
+that it does not smear the weapon in front of it. That test was the last
+reader of the main view's depth copy on Minimum, Low Power and Low.
+`r_heatHazeDepthReject` is now `-1` by default: on from Performance up; on the
+three bottom presets the haze still tests wherever the view has copied the
+depth for something else (soft particles forced on, for instance) but makes no
+copy of its own, and then draws as Quake 4 shipped it. `0` and `1` force it.
+The setting is not archived and has no menu entry, so nothing migrates and no
+preset target was added. Both renderers follow it.
+
+**The Vulkan portal-sky mask.** Before a sky box is drawn, the Vulkan renderer
+drew the main view's world depth into a second target and copied it, to draw
+the sky only where the world leaves it visible
+([portal-sky mask](../presentation-owners.md#portal-sky-mask-5-november-2026)).
+That copy doubles as the SSAO world depth, and only there does the mask pay.
+Measured in the combat wave on `game/airdefense1`, mask on against off, GPU
+frame:
+
+| GPU, preset | SSAO | MSAA | Mask on | Mask off |
+| --- | --- | ---: | ---: | ---: |
+| Iris Xe 1080p, Low | no | 0 | sky view 3.7 ms | sky view 1.2 ms |
+| RTX 4060 Laptop 1440p, Performance | no | 0 | 5.89 ms | 5.69 ms |
+| RTX 4060 Laptop 1440p, Balanced | no | 4 | 6.10 ms | 5.97 ms |
+| RTX 4060 Laptop 1440p, Enhanced | yes | 0 | 6.13 ms | 6.13 ms |
+| RTX 4060 Laptop 1440p, Quality | yes | 2 | 6.19 ms | 6.13 ms |
+| RTX 4060 Laptop 1440p, Ultra | yes | 4 | 6.80 ms | 7.12 ms |
+| RTX 4060 Laptop 1440p, Maximum | yes | 8 | 13.63 ms | 14.66 ms |
+
+`r_vkPortalSkyMask` is now `-1` by default: the mask runs only for a sky whose
+main view asks for SSAO. `0` and `1` force it. Enhanced and Quality are within
+the spread of their windows either way and keep the mask with the rule; the
+presets without SSAO lose a pass that cost them time. The pictures are the
+ones the mask's own note already proved equal to the unmasked backdrop.
+
+**Measured** on the Intel Iris Xe (Vulkan, 1920x1080, hidden window with the
+frame cap lifted so the GPU stays busy, eight alternating windows of 200
+frames in one launch, GPU phase timestamps and the frame rate), both settings
+at their old value against both at `-1`:
+
+| Preset, scene | GPU frame before | now | Frame rate before | now |
+| --- | ---: | ---: | ---: | ---: |
+| Low, combat wave | 9.91 ms | 6.39 ms | 103 fps | 161 fps |
+| Low, the same view with nobody in it | 9.87 ms | 6.23 ms | 103 fps | 165 fps |
+| Minimum, combat wave | 9.92 ms | 6.29 ms | 102 fps | 162 fps |
+| Performance, combat wave | 15.52 ms | 13.94 ms | 61 fps | 68 fps |
+| Performance, nobody in view | 14.54 ms | 13.16 ms | 67 fps | 74 fps |
+
+At Low the sky view falls from 2.6 to 0.8 ms and the main view's haze stage
+from 2.05 to 0.22 ms; lighting, 3.5 ms, is the largest pass left. Performance
+keeps soft particles and its depth copies and gains only the mask. Its 68 fps
+in the combat wave leaves no room under a 60 fps cap, which is why integrated
+GPUs are detected as Low.
+
+On OpenGL (the Iris Xe selected through the Windows per-application graphics
+preference, since OpenGL otherwise starts on the laptop's discrete GPU) Low
+runs the combat wave at about 230 fps before and 245 after: only the heat-haze
+change applies there.
+
+**A measuring trap.** A hidden window never presents faster than 60 Hz, and
+under any cap an integrated GPU with time to spare lowers its clock: every
+pass then times longer the less work the frame holds. The first runs of this
+change showed lighting 2.5 ms slower once the copies were gone and no gain in
+the total, at a held 60 Hz. `com_hiddenWindowCap 0` lifts the hidden-window cap
+for a measurement, and with `com_maxfps 0` after the preset the GPU is the
+limit; lighting then reads 3.5 ms on both sides. The soft particle figures of
+the section above (12.4 to 10.4 ms) were taken in a hidden window at 60 Hz, so
+they understate what was saved; the direction stands.
+
+- Tests: `tools/tests/renderer_low_tier_costs.py` (both rules, both
+  renderers), `tools/tests/bse_retail_parity.py` (the shared tier test).
+- Scripts and data: `.tmp/fps-rem/` (`vk_ab.py`, `final_batch.py`).
+- Not run: an integrated GPU other than the Iris Xe; a visible window.

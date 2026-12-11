@@ -325,6 +325,7 @@ void	BuildFaceTree_r( node_t *node, bspface_t *list ) {
 				newFace->w = frontWinding;
 				newFace->next = childLists[0];
 				newFace->planenum = split->planenum;
+				newFace->portal = split->portal;
 				childLists[0] = newFace;
 			}
 			if ( backWinding ) {
@@ -332,6 +333,7 @@ void	BuildFaceTree_r( node_t *node, bspface_t *list ) {
 				newFace->w = backWinding;
 				newFace->next = childLists[1];
 				newFace->planenum = split->planenum;
+				newFace->portal = split->portal;
 				childLists[1] = newFace;
 			}
 			FreeBspFace( split );
@@ -341,6 +343,8 @@ void	BuildFaceTree_r( node_t *node, bspface_t *list ) {
 		} else if ( side == SIDE_BACK ) {
 			split->next = childLists[1];
 			childLists[1] = split;
+		} else {
+			FreeBspFace( split );
 		}
 	}
 

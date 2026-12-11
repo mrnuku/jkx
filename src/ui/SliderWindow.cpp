@@ -55,6 +55,9 @@ void idSliderWindow::CommonInit() {
 	scrollbar = false;
 
 	verticalFlip = false;
+	thumbWidth = 0.0f;
+	thumbHeight = 0.0f;
+	lastValue = 0.0f;
 }
 
 idSliderWindow::idSliderWindow(idDeviceContext *d, idUserInterfaceLocal *g) : idWindow(d, g) {
@@ -126,7 +129,7 @@ idWinVar *idSliderWindow::GetWinVarByName(const char *_name, bool fixup, drawWin
 const char *idSliderWindow::HandleEvent(const sysEvent_t *event, bool *updateVisuals) {
 	cmd = "";
 
-	if (!(event->evType == SE_KEY && event->evValue2)) {
+	if ( event == NULL || gui == NULL || !(event->evType == SE_KEY && event->evValue2) ) {
 		return "";
 	}
 
@@ -224,9 +227,14 @@ void idSliderWindow::RefreshForLevelLoad() {
     if (thumbMat) {
         const idStr materialName = thumbMat->GetName();
         thumbMat = declManager->FindMaterial(materialName);
-        thumbMat->SetSort(SS_GUI);
-        thumbWidth = thumbMat->GetImageWidth();
-        thumbHeight = thumbMat->GetImageHeight();
+        if (thumbMat) {
+            thumbMat->SetSort(SS_GUI);
+            thumbWidth = thumbMat->GetImageWidth();
+            thumbHeight = thumbMat->GetImageHeight();
+        } else {
+            thumbWidth = 0.0f;
+            thumbHeight = 0.0f;
+        }
     }
 }
 
@@ -234,9 +242,14 @@ void idSliderWindow::PostParse() {
 	idWindow::PostParse();
 	value = 0.0;
 	thumbMat = declManager->FindMaterial(thumbShader);
-	thumbMat->SetSort( SS_GUI );
-	thumbWidth = thumbMat->GetImageWidth();
-	thumbHeight = thumbMat->GetImageHeight();
+	if ( thumbMat != NULL ) {
+		thumbMat->SetSort( SS_GUI );
+		thumbWidth = thumbMat->GetImageWidth();
+		thumbHeight = thumbMat->GetImageHeight();
+	} else {
+		thumbWidth = 0.0f;
+		thumbHeight = 0.0f;
+	}
 	//vertical = state.GetBool("vertical");
 	//scrollbar = state.GetBool("scrollbar");
 	flags |= (WIN_HOLDCAPTURE | WIN_CANFOCUS);
@@ -249,11 +262,18 @@ void idSliderWindow::InitWithDefaults(const char *_name, const idRectangle &_rec
 	foreColor = _foreColor;
 	matColor = _matColor;
 	thumbMat = declManager->FindMaterial(thumbShader);
-	thumbMat->SetSort( SS_GUI );
-	thumbWidth = thumbMat->GetImageWidth();
-	thumbHeight = thumbMat->GetImageHeight();
+	if ( thumbMat != NULL ) {
+		thumbMat->SetSort( SS_GUI );
+		thumbWidth = thumbMat->GetImageWidth();
+		thumbHeight = thumbMat->GetImageHeight();
+	} else {
+		thumbWidth = 0.0f;
+		thumbHeight = 0.0f;
+	}
 	background = declManager->FindMaterial(_background);
-	background->SetSort( SS_GUI );
+	if ( background != NULL ) {
+		background->SetSort( SS_GUI );
+	}
 	vertical = _vertical;
 	scrollbar = _scrollbar;
 	flags |= WIN_HOLDCAPTURE;
@@ -271,6 +291,9 @@ void idSliderWindow::SetValue(float _value) {
 }
 
 void idSliderWindow::Draw(int time, float x, float y) {
+	if ( dc == NULL || gui == NULL || thumbMat == NULL ) {
+		return;
+	}
 	idVec4 color = foreColor;
 
 	if ( !cvar && !buddyWin ) {
@@ -351,7 +374,7 @@ void idSliderWindow::DrawBackground(const idRectangle &_drawRect) {
 const char *idSliderWindow::RouteMouseCoords(float xd, float yd) {
 	cmd = "";
 
-	if (!(flags & WIN_CAPTURE)) {
+	if ( gui == NULL || !(flags & WIN_CAPTURE) ) {
 		return "";
 	}
 
@@ -411,7 +434,7 @@ const char *idSliderWindow::RouteMouseCoords(float xd, float yd) {
 }
 
 float idSliderWindow::ClampAndSnapValue( float newValue ) const {
-	if ( high <= low ) {
+	if ( high <= low || !std::isfinite( newValue ) ) {
 		return low;
 	}
 
@@ -439,7 +462,7 @@ void idSliderWindow::CommitValue( void ) {
 	value = ClampAndSnapValue( value );
 	if ( buddyWin ) {
 		buddyWin->HandleBuddyUpdate( this );
-	} else {
+	} else if ( gui != NULL ) {
 		gui->SetStateFloat( cvarStr, value );
 		UpdateCvar( false );
 		if ( scrollbar ) {
@@ -482,7 +505,7 @@ idSliderWindow::InitCvar
 void idSliderWindow::InitCvar( ) {
 	if ( cvarStr[0] == '\0' ) {
 		if ( !buddyWin ) {
-			common->Warning( "idSliderWindow::InitCvar: gui '%s' window '%s' has an empty cvar string", gui->GetSourceFile(), name.c_str() );
+			common->Warning( "idSliderWindow::InitCvar: gui '%s' window '%s' has an empty cvar string", gui ? gui->GetSourceFile() : "<null>", name.c_str() );
 		}
 		cvar_init = true;
 		cvar = NULL;
@@ -491,7 +514,7 @@ void idSliderWindow::InitCvar( ) {
 
 	cvar = cvarSystem->Find( cvarStr );
 	if ( !cvar ) {
-		common->Warning( "idSliderWindow::InitCvar: gui '%s' window '%s' references undefined cvar '%s'", gui->GetSourceFile(), name.c_str(), cvarStr.c_str() );
+		common->Warning( "idSliderWindow::InitCvar: gui '%s' window '%s' references undefined cvar '%s'", gui ? gui->GetSourceFile() : "<null>", name.c_str(), cvarStr.c_str() );
 		cvar_init = true;
 		return;
 	}
@@ -503,7 +526,7 @@ idSliderWindow::UpdateCvar
 ============
 */
 void idSliderWindow::UpdateCvar( bool read, bool force ) {
-	if ( buddyWin || !cvar ) {
+	if ( buddyWin || !cvar || gui == NULL ) {
 		return;
 	}
 	if ( force || liveUpdate ) {
@@ -528,6 +551,9 @@ idSliderWindow::RunNamedEvent
 ============
 */
 void idSliderWindow::RunNamedEvent( const char* eventName ) {
+	if ( eventName == NULL ) {
+		return;
+	}
 	idStr event, group;
 	
 	if ( !idStr::Cmpn( eventName, "cvar read ", 10 ) ) {

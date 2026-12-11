@@ -1,14 +1,14 @@
 // RAVEN BEGIN
-// bdube: note that this file is no longer merged with legacy engine updates
+// bdube: note that this file is no longer merged with Doom3 updates
 //
 // MERGE_DATE 09/30/2004
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "framework/SaveGameReleases.h"
-#include "../../game/Projectile.h"
+#include "../Projectile.h"
 #include "../ai/AI.h"
 #include "../awakening/ContentRepairs.h"
 
@@ -848,6 +848,13 @@ struct frameCommandInfo_t frameCommandInfo[FC_COUNT] = {
 	{ "ai_attack",				false	},
 	{ "ai_attack_melee",		false	},
 	{ "speak",					true	},
+	{ "speak_random",			true	},
+	{ "attachment_hide",		false	},
+	{ "attachment_show",		false	},
+	{ "enableBlinking",			false	},
+	{ "disableBlinking",		false	},
+	{ "enableAutoBlink",		false	},
+	{ "disableAutoBlink",		false	},
 };
 // RAVEN END
 
@@ -858,17 +865,34 @@ struct frameCommandInfo_t frameCommandInfo[FC_COUNT] = {
 idAnim::CallFrameCommandSound
 =====================
 */
-void idAnim::CallFrameCommandSound ( const frameCommand_t& command, idEntity* ent, const s_channelType channel ) const {
+void idAnim::CallFrameCommandSound( const frameCommand_t& command, idEntity* ent, const s_channelType channel ) const {
 
 	int flags = 0;
-	if( channel == ( FC_SOUND_GLOBAL - FC_SOUND ) ) {
+	if ( channel == ( FC_SOUND_GLOBAL - FC_SOUND ) ) {
 		flags = SSF_PRIVATE_SOUND;
 	}
 	
 	if ( command.string ) {
-		ent->StartSound ( command.string->c_str(), channel, flags, false, NULL );
+
+		// multiplayer ignores frame command jump sounds:
+		// we trigger jump sounds from the player physics and explicitely send them over the network
+		if ( gameLocal.isMultiplayer && command.string->Icmp( "snd_jump" ) == 0 ) {
+			return;
+		}
+
+		ent->StartSound( command.string->c_str(), channel, flags, false, NULL );
 	} else {
 		ent->StartSoundShader( command.soundShader, channel, flags, false, NULL );
+	}
+
+	// openQ4 VR: each sound a reload animation plays on the local player's
+	// view weapon (a magazine out, a magazine in, the bolt, a shell) ticks the
+	// off hand, which goes to the gun to work it; no new sound or animation.
+	if ( name.Icmpn( "reload", 6 ) == 0 ) {
+		idPlayer *player = gameLocal.GetLocalPlayer();
+		if ( player != NULL && player->weapon != NULL && player->weapon->GetViewModel() == ent ) {
+			player->VREventPulse( false, true, 0.45f, 25, "reload" );
+		}
 	}
 }
 // RAVEN END
@@ -878,11 +902,44 @@ void idAnim::CallFrameCommandSound ( const frameCommand_t& command, idEntity* en
 idAnim::CallFrameCommands
 =====================
 */
+/*
+=====================
+FrameCommandIsPresentation
+
+openQ4 MP-26: the frame commands a client's replica of a server monster may
+run.  Everything else changes game state the server owns.
+=====================
+*/
+static bool FrameCommandIsPresentation( int type ) {
+	switch ( type ) {
+		case FC_SOUND:
+		case FC_SOUND_VOICE:
+		case FC_SOUND_VOICE2:
+		case FC_SOUND_BODY:
+		case FC_SOUND_BODY2:
+		case FC_SOUND_BODY3:
+		case FC_SOUND_WEAPON:
+		case FC_SOUND_ITEM:
+		case FC_SOUND_GLOBAL:
+		case FC_SOUND_CHATTER:
+		case FC_SKIN:
+		case FC_FX:
+		case FC_FOOTSTEP:
+		case FC_LEFTFOOT:
+		case FC_RIGHTFOOT:
+			return true;
+		default:
+			return false;
+	}
+}
+
 void idAnim::CallFrameCommands( idEntity *ent, int from, int to ) const {
 	int index;
 	int end;
 	int frame;
 	int numframes;
+	const bool replica = gameLocal.isClient && ent != NULL && ent->IsType( idAI::GetClassType() ) &&
+		static_cast< idAI * >( ent )->IsNetworkReplica();
 
 	numframes = anims[ 0 ]->NumFrames();
 
@@ -912,10 +969,32 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to ) const {
 							 command.string?command.string->c_str():"???" );
 			}
 
-			//if ( ( gameLocal.editors & EDITOR_MODVIEW ) && !frameCommandInfo[command.type].modview ) {
-			//	continue;
-			//}
+			if ( gameLocal.IsMultiplayerMode() && ( gameLocal.editors & EDITOR_MODVIEW ) && !frameCommandInfo[command.type].modview ) {
+				continue;
+			}
 // RAVEN END			
+
+			// openQ4 MP-26: a client's monster is a replica of the server's, so it
+			// only plays what its animation looks and sounds like; the server
+			// runs the attacks, damage, script calls and AI state changes
+			const bool isPresentation = FrameCommandIsPresentation( command.type );
+			if ( replica && !isPresentation ) {
+				continue;
+			}
+			// Guard presentation frame commands on the server so idEntity::StartSoundShader
+			// knows the client replica already runs this sound locally and does not
+			// broadcast a duplicate EVENT_STARTSOUNDSHADER.
+			struct frameCmdPresentationGuard_t {
+				bool prev;
+				frameCmdPresentationGuard_t( bool active ) : prev( gameLocal.inFrameCommandPresentation ) {
+					if ( active ) {
+						gameLocal.inFrameCommandPresentation = true;
+					}
+				}
+				~frameCmdPresentationGuard_t() {
+					gameLocal.inFrameCommandPresentation = prev;
+				}
+			} presentationGuard( isPresentation );
 
 			switch( command.type ) {
 				case FC_SCRIPTFUNCTION: {
@@ -938,9 +1017,7 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to ) const {
 // abahr:
 				case FC_EVENTFUNCTION_ARGS: {
 					assert( command.event );
-// jmarshall - 64bit
 					ent->ProcessEvent( command.event, (intptr_t)command.parmList );
-// jmarshall end
 					break;
 				}
 // bdube: support indirection and simplify
@@ -1495,7 +1572,7 @@ bool idAnimBlend::SetSyncedAnimWeight( int num, float weight ) {
 		return false;
 	}
 
-	if ( ( num < 0 ) || ( num > anim->NumAnims() ) ) {
+	if ( ( num < 0 ) || ( num >= anim->NumAnims() ) || ( num >= ANIM_MaxSyncedAnims ) ) {
 		return false;
 	}
 
@@ -1813,6 +1890,19 @@ void idAnimBlend::SetStartTime( int _startTime ) {
 
 	// update the anim endtime
 	SetCycleCount( cycle );
+}
+
+void idAnimBlend::ShiftTime( int deltaMsec ) {
+	if ( animNum == 0 || deltaMsec <= 0 ) {
+		return;
+	}
+	const int maxInt = 0x7fffffff;
+	starttime = starttime > maxInt - deltaMsec ? maxInt : starttime + deltaMsec;
+	blendStartTime = blendStartTime > maxInt - deltaMsec ? maxInt : blendStartTime + deltaMsec;
+	// Negative endtime is the established never-ending sentinel.
+	if ( endtime >= 0 ) {
+		endtime = endtime > maxInt - deltaMsec ? maxInt : endtime + deltaMsec;
+	}
 }
 
 /*
@@ -2293,7 +2383,7 @@ void idAnimBlend::BlendDeltaRotation( int fromtime, int totime, idQuat &blendDel
 				q1.Slerp( q1, q3, lerp );
 
 				anim->GetOriginRotation( q3, i, time2, cycle );
-				q2.Slerp( q1, q3, lerp );
+				q2.Slerp( q2, q3, lerp );
 			}
 		}
 	}
@@ -2409,10 +2499,51 @@ size_t idDeclModelDef::Size( void ) const {
 
 		size += channelJoints[i].Allocated();
 	}
+	size += jointNameHash.Allocated();
+	size += animFullNameHash.Allocated();
+	size += animNameHash.Allocated();
 
 	return( size );
 }
 // RAVEN END
+
+/*
+=====================
+idDeclModelDef::RebuildJointHash
+=====================
+*/
+void idDeclModelDef::RebuildJointHash( void ) {
+	jointNameHash.Free();
+	if ( !modelHandle || joints.Num() <= 0 ) {
+		return;
+	}
+	if ( !modelHandle->IsLoaded() ) {
+		Touch();
+	}
+	const idMD5Joint *joint = modelHandle->GetJoints();
+	const int numModelJoints = modelHandle->NumJoints();
+	if ( !joint || numModelJoints <= 0 ) {
+		return;
+	}
+	const int numJoints = ( joints.Num() < numModelJoints ) ? joints.Num() : numModelJoints;
+	for ( int i = 0; i < numJoints; i++, joint++ ) {
+		jointNameHash.Add( jointNameHash.GenerateKey( joint->name.c_str(), false ), i );
+	}
+}
+
+/*
+=====================
+idDeclModelDef::RebuildAnimHashes
+=====================
+*/
+void idDeclModelDef::RebuildAnimHashes( void ) {
+	animFullNameHash.Free();
+	animNameHash.Free();
+	for ( int i = 0; i < anims.Num(); i++ ) {
+		animFullNameHash.Add( animFullNameHash.GenerateKey( anims[ i ]->FullName(), true ), i );
+		animNameHash.Add( animNameHash.GenerateKey( anims[ i ]->Name(), true ), i );
+	}
+}
 
 /*
 =====================
@@ -2446,6 +2577,18 @@ void idDeclModelDef::CopyDecl( const idDeclModelDef *decl ) {
 	for ( i = 0; i < ANIM_NumAnimChannels; i++ ) {
 		channelJoints[i] = decl->channelJoints[i];
 	}
+
+	if ( decl->jointNameHash.Allocated() > 0 || joints.Num() <= 0 ) {
+		jointNameHash = decl->jointNameHash;
+	} else {
+		RebuildJointHash();
+	}
+	if ( decl->animFullNameHash.Allocated() > 0 || decl->animNameHash.Allocated() > 0 || anims.Num() <= 0 ) {
+		animFullNameHash = decl->animFullNameHash;
+		animNameHash = decl->animNameHash;
+	} else {
+		RebuildAnimHashes();
+	}
 }
 
 /*
@@ -2457,6 +2600,9 @@ void idDeclModelDef::FreeData( void ) {
 	anims.DeleteContents( true );
 	joints.Clear();
 	jointParents.Clear();
+	jointNameHash.Free();
+	animFullNameHash.Free();
+	animNameHash.Free();
 	modelHandle	= NULL;
 	skin = NULL;
 	offset.Zero();
@@ -2480,16 +2626,22 @@ idDeclModelDef::FindJoint
 ====================
 */
 const jointInfo_t *idDeclModelDef::FindJoint( const char *name ) const {
-	int					i;
-	const idMD5Joint	*joint;
-
-	if ( !modelHandle ) {
+	if ( !modelHandle || !name ) {
 		return NULL;
 	}
-	
-	joint = modelHandle->GetJoints();
-	for( i = 0; i < joints.Num(); i++, joint++ ) {
-		if ( !joint->name.Icmp( name ) ) {
+	if ( !modelHandle->IsLoaded() ) {
+		Touch();
+	}
+
+	const idMD5Joint *md5joints = modelHandle->GetJoints();
+	const int numModelJoints = modelHandle->NumJoints();
+	const int numJoints = ( joints.Num() < numModelJoints ) ? joints.Num() : numModelJoints;
+	if ( !md5joints || numJoints <= 0 ) {
+		return NULL;
+	}
+	const int key = jointNameHash.GenerateKey( name, false );
+	for ( int i = jointNameHash.First( key ); i != -1; i = jointNameHash.Next( i ) ) {
+		if ( i >= 0 && i < numJoints && !md5joints[ i ].name.Icmp( name ) ) {
 			return &joints[ i ];
 		}
 	}
@@ -2523,6 +2675,9 @@ void idDeclModelDef::GetJointList( const char *jointnames, idList<jointHandle_t>
 
 	if ( !modelHandle ) {
 		return;
+	}
+	if ( !modelHandle->IsLoaded() ) {
+		Touch();
 	}
 
 	jointList.Clear();
@@ -2624,6 +2779,12 @@ idDeclModelDef::GetDefaultPose
 =====================
 */
 const idJointQuat *idDeclModelDef::GetDefaultPose( void ) const {
+	if ( !modelHandle ) {
+		return NULL;
+	}
+	if ( !modelHandle->IsLoaded() ) {
+		Touch();
+	}
 	return modelHandle->GetDefaultPose();
 }
 
@@ -2642,6 +2803,9 @@ void idDeclModelDef::SetupJoints( int *numJoints, idJointMat **jointList, idBoun
 		(*jointList) = NULL;
 		frameBounds.Clear();
 		return;
+	}
+	if ( !modelHandle->IsLoaded() ) {
+		Touch();
 	}
 
 	// get the number of joints
@@ -2709,8 +2873,11 @@ bool idDeclModelDef::ParseAnim( idLexer &src, int numDefaultAnims ) {
 	}
 	alias = realname;
 
-	for( i = 0; i < anims.Num(); i++ ) {
-		if ( !idStr::Cmp( anims[ i ]->FullName(), realname ) ) {
+	const int fullKey = animFullNameHash.GenerateKey( realname.c_str(), true );
+	i = anims.Num();
+	for ( int idx = animFullNameHash.First( fullKey ); idx != -1; idx = animFullNameHash.Next( idx ) ) {
+		if ( !idStr::Cmp( anims[ idx ]->FullName(), realname ) ) {
+			i = idx;
 			break;
 		}
 	}
@@ -2721,12 +2888,14 @@ bool idDeclModelDef::ParseAnim( idLexer &src, int numDefaultAnims ) {
 		return false;
 	}
 
+	const bool appendedAnim = ( i >= numDefaultAnims );
+	int animIndex = i;
 	if ( i < numDefaultAnims ) {
 		anim = anims[ i ];
 	} else {
 		// create the alias associated with this animation
 		anim = new idAnim();
-		anims.Append( anim );
+		animIndex = anims.Append( anim );
 	}
 
 	// random anims end with a number.  find the numeric suffix of the animation.
@@ -2766,6 +2935,9 @@ bool idDeclModelDef::ParseAnim( idLexer &src, int numDefaultAnims ) {
 			return false;
 		}
 
+		if ( modelHandle && !modelHandle->IsLoaded() ) {
+			Touch();
+		}
 		md5anim->CheckModelHierarchy( modelHandle );
 
 		if ( numAnims > 0 ) {
@@ -2795,6 +2967,10 @@ bool idDeclModelDef::ParseAnim( idLexer &src, int numDefaultAnims ) {
 	}
 
 	anim->SetAnim( this, realname, alias, numAnims, md5anims );
+	if ( appendedAnim ) {
+		animFullNameHash.Add( animFullNameHash.GenerateKey( anim->FullName(), true ), animIndex );
+		animNameHash.Add( animNameHash.GenerateKey( anim->Name(), true ), animIndex );
+	}
 	memset( &flags, 0, sizeof( flags ) );
 
 	// parse any frame commands or animflags
@@ -2971,6 +3147,7 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 
 	TIME_THIS_SCOPE( __FUNCLINE__);
 	(void)noCaching;
+
 	src.LoadMemory( text, textLength, GetFileName(), GetLineNum() );
 	src.SetFlags( DECL_LEXER_FLAGS );
 	src.SkipUntilString( "{" );
@@ -3055,8 +3232,10 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 
 			// get the number of joints
 			num = modelHandle->NumJoints();
-			if ( !num ) {
+			md5joints = modelHandle->GetJoints();
+			if ( !num || !md5joints ) {
 				src.Warning( "Model '%s' has no joints", filename.c_str() );
+				num = 0;
 			}
 
 			// set up the joint hierarchy
@@ -3064,7 +3243,6 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 			joints.SetNum( num );
 			jointParents.SetNum( num );
 			channelJoints[0].SetNum( num );
-			md5joints = modelHandle->GetJoints();
 			md5joint = md5joints;
 			for( i = 0; i < num; i++, md5joint++ ) {
 				joints[i].channel = ANIMCHANNEL_ALL;
@@ -3077,6 +3255,7 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 				jointParents[i] = joints[i].parentNum;
 				channelJoints[0][i] = i;
 			}
+			RebuildJointHash();
 		} else if ( token == "remove" ) {
 			// removes any anims whos name matches
 			if( !src.ReadToken( &token2 ) ) {
@@ -3105,6 +3284,7 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 				MakeDefault();
 				return false;
 			}
+			RebuildAnimHashes();
 		} else if ( token == "anim" ) {
 			if ( !modelHandle ) {
 				src.Warning( "Must specify mesh before defining anims" );
@@ -3194,40 +3374,85 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 		}
 	}
 
-	if ( !modelHandle && inheritedModelDef && inheritedModelDef->ModelHandle() ) {
-		modelHandle = inheritedModelDef->ModelHandle();
+	// If this modelDef kept an inherited mesh without specifying its own "mesh"
+	// directive, ensure the inherited render model is loaded and marked referenced
+	// for the current level load (it may have been purged while the parent decl
+	// survived with parsedOutsideLevelLoad).
+	if ( modelHandle && inheritedModelDef && modelHandle == inheritedModelDef->ModelHandle() ) {
+		Touch();
+	}
 
-		if ( joints.Num() == 0 ) {
-			joints = inheritedModelDef->Joints();
-		}
-
-		if ( jointParents.Num() == 0 && inheritedModelDef->JointParents() ) {
-			jointParents.SetNum( inheritedModelDef->NumJoints() );
-			SIMDProcessor->Memcpy( jointParents.Ptr(), inheritedModelDef->JointParents(), jointParents.Num() * sizeof( jointParents[0] ) );
-		}
-
-		for ( i = 0; i < ANIM_NumAnimChannels; i++ ) {
-			if ( channelJoints[ i ].Num() == 0 && inheritedModelDef->NumJointsOnChannel( i ) > 0 ) {
-				channelJoints[ i ].SetNum( inheritedModelDef->NumJointsOnChannel( i ) );
-				SIMDProcessor->Memcpy( channelJoints[ i ].Ptr(), inheritedModelDef->GetChannelJoints( i ), channelJoints[ i ].Num() * sizeof( channelJoints[ i ][0] ) );
+	// openQ4 (The Awakening): clips the content exports for this model and
+	// never declares. They go last, so no saved anim number moves.
+	if ( modelHandle ) {
+		int numAuthored = 0;
+		const awakeningAuthoredAnim_t *authored = Awakening_AuthoredAnims( GetName(), numAuthored );
+		for ( i = 0; i < numAuthored; i++ ) {
+			if ( HasAnim( authored[ i ].name ) || fileSystem->ReadFile( authored[ i ].file, NULL, NULL ) <= 0 ) {
+				continue;
 			}
-		}
-
-		if ( !skin && !sawSkin ) {
-			skin = inheritedModelDef->GetDefaultSkin();
-		}
-
-		if ( !sawOffset ) {
-			offset = inheritedModelDef->GetVisualOffset();
+			const idMD5Anim *clip = animationLib->GetAnim( authored[ i ].file );
+			if ( !clip || clip->NumJoints() != modelHandle->NumJoints() ) {
+				continue;
+			}
+			const idStr block = va( "%s %s {\n%s}\n", authored[ i ].name, authored[ i ].file, authored[ i ].commands );
+			idLexer more;
+			more.LoadMemory( block.c_str(), block.Length(), "openQ4 authored anim" );
+			more.SetFlags( DECL_LEXER_FLAGS );
+			if ( !ParseAnim( more, numDefaultAnims ) ) {
+				return false;
+			}
 		}
 	}
 
-	if ( !modelHandle ) {
-		if ( GetState() != DS_DEFAULTED ) {
-			src.Warning( "Model definition '%s' has no mesh and failed to inherit one", GetName() );
-			MakeDefault();
+	// shrink the anim list down to save space
+	anims.SetGranularity( 1 );
+	anims.SetNum( anims.Num() );
+
+	// openQ4 (campaign): a modeldef whose "inherit" left it without a mesh takes the
+	// inherited one; one that still has none defaults
+	if ( !gameLocal.IsMultiplayerMode() ) {
+		if ( !modelHandle && inheritedModelDef && inheritedModelDef->ModelHandle() ) {
+			modelHandle = inheritedModelDef->ModelHandle();
+			Touch();
+
+			if ( joints.Num() == 0 ) {
+				joints = inheritedModelDef->Joints();
+			}
+			if ( inheritedModelDef->jointNameHash.Allocated() > 0 && joints.Num() == inheritedModelDef->Joints().Num() ) {
+				jointNameHash = inheritedModelDef->jointNameHash;
+			} else {
+				RebuildJointHash();
+			}
+
+			if ( jointParents.Num() == 0 && inheritedModelDef->JointParents() ) {
+				jointParents.SetNum( inheritedModelDef->NumJoints() );
+				SIMDProcessor->Memcpy( jointParents.Ptr(), inheritedModelDef->JointParents(), jointParents.Num() * sizeof( jointParents[0] ) );
+			}
+
+			for ( i = 0; i < ANIM_NumAnimChannels; i++ ) {
+				if ( channelJoints[ i ].Num() == 0 && inheritedModelDef->NumJointsOnChannel( i ) > 0 ) {
+					channelJoints[ i ].SetNum( inheritedModelDef->NumJointsOnChannel( i ) );
+					SIMDProcessor->Memcpy( channelJoints[ i ].Ptr(), inheritedModelDef->GetChannelJoints( i ), channelJoints[ i ].Num() * sizeof( channelJoints[ i ][0] ) );
+				}
+			}
+
+			if ( !skin && !sawSkin ) {
+				skin = inheritedModelDef->GetDefaultSkin();
+			}
+
+			if ( !sawOffset ) {
+				offset = inheritedModelDef->GetVisualOffset();
+			}
 		}
-		return false;
+
+		if ( !modelHandle ) {
+			if ( GetState() != DS_DEFAULTED ) {
+				src.Warning( "Model definition '%s' has no mesh and failed to inherit one", GetName() );
+				MakeDefault();
+			}
+			return false;
+		}
 	}
 	if ( !LoadAnimationLibrary( ) ) {
 		src.Warning( "Invalid animation library for '%s'", modelHandle->Name( ) );
@@ -3259,10 +3484,13 @@ idDeclModelDef::HasAnim
 =====================
 */
 bool idDeclModelDef::HasAnim( const char *name ) const {
-	int	i;
+	if ( !name ) {
+		return false;
+	}
 
 	// find any animations with same name
-	for( i = 0; i < anims.Num(); i++ ) {
+	const int key = animNameHash.GenerateKey( name, true );
+	for ( int i = animNameHash.First( key ); i != -1; i = animNameHash.Next( i ) ) {
 		if ( !idStr::Cmp( anims[ i ]->Name(), name ) ) {
 			return true;
 		}
@@ -3296,10 +3524,13 @@ Gets the exact anim for the name, without randomization.
 =====================
 */
 int idDeclModelDef::GetSpecificAnim( const char *name ) const {
-	int	i;
+	if ( !name ) {
+		return 0;
+	}
 
 	// find a specific animation
-	for( i = 0; i < anims.Num(); i++ ) {
+	const int key = animFullNameHash.GenerateKey( name, true );
+	for ( int i = animFullNameHash.First( key ); i != -1; i = animFullNameHash.Next( i ) ) {
 		if ( !idStr::Cmp( anims[ i ]->FullName(), name ) ) {
 			return i + 1;
 		}
@@ -3322,20 +3553,46 @@ int idDeclModelDef::GetAnim( const char *name ) const {
 	int				numAnims;
 	int				len;
 
+	if ( !name ) {
+		return 0;
+	}
+
 	len = idLib::SizeToInt( strlen( name ), "idDeclModelDef::GetAnim" );
 	if ( len && idStr::CharIsNumeric( name[ len - 1 ] ) ) {
 		// find a specific animation
 		return GetSpecificAnim( name );
 	}
 
-	// find all animations with same name
+	// find all animations with same name (preserving ascending index order for RNG parity)
 	numAnims = 0;
-	for( i = 0; i < anims.Num(); i++ ) {
+	bool overflowed = false;
+	const int key = animNameHash.GenerateKey( name, true );
+	for ( i = animNameHash.First( key ); i != -1; i = animNameHash.Next( i ) ) {
 		if ( !idStr::Cmp( anims[ i ]->Name(), name ) ) {
-			animList[ numAnims++ ] = i;
-			if ( numAnims >= MAX_ANIMS ) {
+			if ( numAnims < MAX_ANIMS ) {
+				animList[ numAnims++ ] = i;
+			} else {
+				overflowed = true;
 				break;
 			}
+		}
+	}
+
+	if ( overflowed ) {
+		numAnims = 0;
+		for ( i = 0; i < anims.Num(); i++ ) {
+			if ( !idStr::Cmp( anims[ i ]->Name(), name ) ) {
+				animList[ numAnims++ ] = i;
+				if ( numAnims >= MAX_ANIMS ) {
+					break;
+				}
+			}
+		}
+	} else if ( numAnims > 1 ) {
+		for ( int lo = 0, hi = numAnims - 1; lo < hi; lo++, hi-- ) {
+			const int tmp = animList[ lo ];
+			animList[ lo ] = animList[ hi ];
+			animList[ hi ] = tmp;
 		}
 	}
 
@@ -3404,7 +3661,7 @@ idDeclModelDef::GetJoint
 =====================
 */
 const jointInfo_t *idDeclModelDef::GetJoint( int jointHandle ) const {
-	if ( ( jointHandle < 0 ) || ( jointHandle > joints.Num() ) ) {
+	if ( ( jointHandle < 0 ) || ( jointHandle >= joints.Num() ) ) {
 		gameLocal.Error( "idDeclModelDef::GetJoint : joint handle out of range" );
 	}
 	return &joints[ jointHandle ];
@@ -3422,11 +3679,17 @@ const char *idDeclModelDef::GetJointName( int jointHandle ) const {
 		return NULL;
 	}
 	
-	if ( ( jointHandle < 0 ) || ( jointHandle > joints.Num() ) ) {
+	if ( ( jointHandle < 0 ) || ( jointHandle >= joints.Num() ) ) {
 		gameLocal.Error( "idDeclModelDef::GetJointName : joint handle out of range" );
 	}
 
+	if ( !modelHandle->IsLoaded() ) {
+		Touch();
+	}
 	joint = modelHandle->GetJoints();
+	if ( !joint || jointHandle >= modelHandle->NumJoints() ) {
+		return NULL;
+	}
 	return joint[ jointHandle ].name.c_str();
 }
 
@@ -3616,6 +3879,10 @@ idAnimator::idAnimator() {
 // RAVEN END
 
 	frameBounds.Clear();
+	frameBoundsJoints		= NULL;
+	frameBoundsNumJoints	= 0;
+	frameBoundsTransformTime = -1;
+	frameBoundsJointsValid	= false;
 
 	AFPoseJoints.SetGranularity( 1 );
 	AFPoseJointMods.SetGranularity( 1 );
@@ -3648,7 +3915,7 @@ idAnimator::Allocated
 size_t idAnimator::Allocated( void ) const {
 	size_t	size;
 
-	size = jointMods.Allocated() + numJoints * sizeof( joints[0] ) + ( presentationJoints ? numJoints * sizeof( presentationJoints[0] ) : 0 ) + ( presentationPrevAFJoints ? numJoints * sizeof( presentationPrevAFJoints[0] ) : 0 ) + jointMods.Num() * sizeof( jointMods[ 0 ] ) + AFPoseJointMods.Allocated() + AFPoseJointFrameSize * sizeof( AFPoseJointFrame[0] ) + AFPoseJoints.Allocated();
+	size = jointMods.Allocated() + numJoints * sizeof( joints[0] ) + ( presentationJoints ? numJoints * sizeof( presentationJoints[0] ) : 0 ) + ( presentationPrevAFJoints ? numJoints * sizeof( presentationPrevAFJoints[0] ) : 0 ) + frameBoundsNumJoints * sizeof( frameBoundsJoints[0] ) + jointMods.Num() * sizeof( jointMods[ 0 ] ) + AFPoseJointMods.Allocated() + AFPoseJointFrameSize * sizeof( AFPoseJointFrame[0] ) + AFPoseJoints.Allocated();
 
 	return size;
 }
@@ -3815,6 +4082,9 @@ void idAnimator::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( stoppedAnimatingUpdate );
 	savefile->ReadBool( forceUpdate );
 	savefile->ReadBounds( frameBounds );
+	// the pose these bounds were measured in is not saved
+	frameBoundsTransformTime = -1;
+	frameBoundsJointsValid = false;
 
 	savefile->ReadFloat( AFPoseBlendWeight );
 
@@ -3860,7 +4130,7 @@ void idAnimator::Restore( idRestoreGame *savefile ) {
 	if ( savefile->GetOpenQ4SaveGameCompatibilityVersion() >= 4 ) {
 		savefile->ReadFloat( rateMultiplier );
 		savefile->ReadFloat( playbackRateScale );
-		if ( !( playbackRateScale >= 0.001f && playbackRateScale <= 1.0f ) ) {
+		if ( !( playbackRateScale >= 0.001f && playbackRateScale <= 4.0f ) ) {
 			savefile->Error( "idAnimator::Restore: invalid playback rate scale" );
 		}
 	}
@@ -3885,7 +4155,7 @@ void idAnimator::FreeData( void ) {
 	}
 
 	jointMods.DeleteContents( true );
-	jointModPrevs.Clear( );
+	jointModPrevs.Clear();
 
 	Mem_Free16( joints );
 	joints = NULL;
@@ -3896,6 +4166,11 @@ void idAnimator::FreeData( void ) {
 	presentationPrevAFJoints = NULL;
 	presentationPrevAFTime = -1;
 	authoritativeFrameTime = -1;
+	Mem_Free16( frameBoundsJoints );
+	frameBoundsJoints = NULL;
+	frameBoundsNumJoints = 0;
+	frameBoundsTransformTime = -1;
+	frameBoundsJointsValid = false;
 	numJoints = 0;
 
 	modelDef = NULL;
@@ -3952,10 +4227,12 @@ idRenderModel *idAnimator::SetModel( const char *modelname ) {
 	
 	idRenderModel *renderModel = modelDef->ModelHandle();
 	if ( !renderModel ) {
-		// Recover from stale parsed decl state by reloading the source file once.
-		declManager->ReloadFile( modelDef->GetFileName(), true );
-		modelDef = static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, modelname, false ) );
-		renderModel = modelDef ? modelDef->ModelHandle() : NULL;
+		if ( !gameLocal.IsMultiplayerMode() ) {
+			// Recover from stale parsed decl state by reloading the source file once.
+			declManager->ReloadFile( modelDef->GetFileName(), true );
+			modelDef = static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, modelname, false ) );
+			renderModel = modelDef ? modelDef->ModelHandle() : NULL;
+		}
 	}
 	if ( !renderModel ) {
 		modelDef = NULL;
@@ -4306,11 +4583,12 @@ jointMod_t* idAnimator::FindJointMod ( jointHandle_t jointnum ) {
 		jointMod = new jointMod_t;
 		jointMod->jointnum = jointnum;		
 		jointMod->mat.Identity();
-		jointMod->pos.Zero( );
+		jointMod->pos.Zero();
 		jointMod->transform_axis = JOINTMOD_NONE;
 		jointMod->transform_pos  = JOINTMOD_NONE;
 		jointMod->angularVelocity.Init ( 0, 0, 0, 0, idAngles(0,0,0), idAngles(0,0,0) );
 		jointMod->lastTime = 0;
+		jointMod->collapseJoint = INVALID_JOINT;
 		jointMods.Insert( jointMod, i );
 	}
 	
@@ -4324,7 +4602,7 @@ idAnimator::SetPlaybackRate
 =====================
 */
 void idAnimator::SetPlaybackRateScale( float scale ) {
-	scale = idMath::ClampFloat( 0.001f, 1.0f, scale );
+	scale = idMath::ClampFloat( 0.001f, 4.0f, scale );
 	if ( scale == playbackRateScale ) {
 		return;
 	}
@@ -4398,9 +4676,13 @@ void idAnimator::SetJointPos( jointHandle_t jointnum, jointModTransform_t transf
 */
 // RAVEN END
 
-	jointModPrev_t *prevPos = FindJointModPrev( jointnum, true );
-	if ( prevPos && jointMod->transform_pos != transform_type ) {
-		prevPos->hasPos = false;
+	if ( jointMod->transform_pos != JOINTMOD_NONE ) {
+		jointModPrev_t *prevPos = FindJointModPrev( jointnum, true );
+		if ( prevPos != NULL && prevPos->posTime != gameLocal.time ) {
+			prevPos->posTime = gameLocal.time;
+			prevPos->pos = jointMod->pos;
+			prevPos->hasPos = true;
+		}
 	}
 
 	jointMod->pos = pos;
@@ -4418,48 +4700,23 @@ idAnimator::SetJointAxis
 =====================
 */
 void idAnimator::SetJointAxis( jointHandle_t jointnum, jointModTransform_t transform_type, const idMat3 &mat ) {
-// RAVEN BEGIN
-// bdube: moved old code to FindJointMod
-/*
-	int i;
-*/
-// RAVEN END
 	jointMod_t *jointMod;
 
 	if ( !modelDef || !modelDef->ModelHandle() || ( jointnum < 0 ) || ( jointnum >= numJoints ) ) {
 		return;
 	}
 
-// RAVEN BEGIN
-// bdube: moved old code to FindJointMod
-	jointMod = FindJointMod ( jointnum );
-/*
-	jointMod = NULL;
-	for( i = 0; i < jointMods.Num(); i++ ) {
-		if ( jointMods[ i ]->jointnum == jointnum ) {
-			jointMod = jointMods[ i ];
-			break;
-		} else if ( jointMods[ i ]->jointnum > jointnum ) {
-			break;
-		}
-	}
-
-	if ( !jointMod ) {
-		jointMod = new jointMod_t;
-		jointMod->jointnum = jointnum;
-		jointMod->pos.Zero();
-		jointMod->transform_pos = JOINTMOD_NONE;
-		jointMods.Insert( jointMod, i );
-	}
-*/
-// RAVEN END
-
+	jointMod = FindJointMod( jointnum );
 	// Latch what this modifier held on the previous tic so the presentation frame
 	// has something to interpolate from.  Only the first write in a tic shifts, so
 	// repeated sets inside one tic cannot collapse the interval.
-	jointModPrev_t *prevAxis = FindJointModPrev( jointnum, true );
-	if ( prevAxis && jointMod->transform_axis != transform_type ) {
-		prevAxis->hasMat = false;
+	if ( jointMod->transform_axis != JOINTMOD_NONE ) {
+		jointModPrev_t *prevAxis = FindJointModPrev( jointnum, true );
+		if ( prevAxis != NULL && prevAxis->matTime != gameLocal.time ) {
+			prevAxis->matTime = gameLocal.time;
+			prevAxis->mat = jointMod->mat;
+			prevAxis->hasMat = true;
+		}
 	}
 
 	jointMod->mat = mat;
@@ -4496,7 +4753,8 @@ Add a joint modification for the given joint to collapse it to another joint
 */
 void idAnimator::CollapseJoint ( jointHandle_t jointnum, jointHandle_t collapseTo ) {
 	jointMod_t *jointMod;
-	if ( !modelDef || !modelDef->ModelHandle() || ( jointnum < 0 ) || ( jointnum >= numJoints ) ) {
+	if ( !modelDef || !modelDef->ModelHandle() || ( jointnum < 0 ) || ( jointnum >= numJoints ) ||
+		 ( collapseTo < 0 ) || ( collapseTo >= numJoints ) ) {
 		return;
 	}
 
@@ -4645,13 +4903,15 @@ void idAnimator::ClearJoint( jointHandle_t jointnum ) {
 		if ( jointMods[ i ]->jointnum == jointnum ) {
 			delete jointMods[ i ];
 			jointMods.RemoveIndex( i );
-			jointModPrev_t *prev = FindJointModPrev( jointnum, false );
-			if ( prev ) {
-				jointModPrevs.RemoveIndex( prev - jointModPrevs.Ptr( ) );
-			}
 			ForceUpdate();
 			break;
 		} else if ( jointMods[ i ]->jointnum > jointnum ) {
+			break;
+		}
+	}
+	for( i = 0; i < jointModPrevs.Num(); i++ ) {
+		if ( jointModPrevs[ i ].jointnum == jointnum ) {
+			jointModPrevs.RemoveIndex( i );
 			break;
 		}
 	}
@@ -4667,7 +4927,7 @@ void idAnimator::ClearAllJoints( void ) {
 		ForceUpdate();
 	}
 	jointMods.DeleteContents( true );
-	jointModPrevs.Clear( );
+	jointModPrevs.Clear();
 }
 
 /*
@@ -4811,7 +5071,17 @@ bool idAnimator::GetBounds( int currentTime, idBounds &bounds ) {
 	// but keep cinematic skip fast-forward on the cheaper retail-style bounds
 	// path because those intermediate poses are never rendered.
 	if ( !( gameLocal.inCinematic && gameLocal.skipCinematic ) ) {
-		CreateFrame( currentTime, false );
+		const bool poseChanged = CreateFrame( currentTime, false );
+		if ( g_animatorBoundsFromReference.GetBool()
+				&& frameBoundsJointsValid && frameBoundsNumJoints == numJoints ) {
+			if ( !poseChanged && frameBoundsTransformTime == lastTransformTime && lastTransformTime >= 0 ) {
+				bounds = frameBounds;
+				return true;
+			}
+			if ( modelDef->ModelHandle()->BoundsFromReferencePose( frameBoundsJoints, frameBounds, joints, bounds ) ) {
+				return true;
+			}
+		}
 		if ( modelDef->ModelHandle()->BoundsFromJoints( joints, bounds ) ) {
 			if ( g_debugBounds.GetBool() ) {
 				if ( bounds[1][0] - bounds[0][0] > 2048 || bounds[1][1] - bounds[0][1] > 2048 ) {
@@ -4824,9 +5094,23 @@ bool idAnimator::GetBounds( int currentTime, idBounds &bounds ) {
 			}
 
 			frameBounds = bounds;
+			// keep the pose these bounds are exact for: a pose drawn between
+			// tics is bounded from them (GetPresentationBounds)
+			if ( frameBoundsNumJoints != numJoints ) {
+				Mem_Free16( frameBoundsJoints );
+				frameBoundsJoints = ( idJointMat * )Mem_Alloc16( numJoints * sizeof( frameBoundsJoints[0] ), MA_ANIM );
+				frameBoundsNumJoints = numJoints;
+			}
+			SIMDProcessor->Memcpy( frameBoundsJoints, joints, numJoints * sizeof( frameBoundsJoints[0] ) );
+			frameBoundsTransformTime = lastTransformTime;
+			frameBoundsJointsValid = true;
 			return true;
 		}
 	}
+
+	// the envelope bounds below are not the mesh's own
+	frameBoundsTransformTime = -1;
+	frameBoundsJointsValid = false;
 
 	if ( AFPoseJoints.Num() ) {
 		bounds = AFPoseBounds;
@@ -4874,6 +5158,26 @@ bool idAnimator::GetBounds( int currentTime, idBounds &bounds ) {
 	frameBounds = bounds;
 
 	return true;
+}
+
+/*
+=====================
+idAnimator::GetPresentationBounds
+
+A pose drawn between two tics is within a tic's travel of the pose GetBounds
+skinned, so the model widens those bounds by that travel instead of skinning
+the mesh again for every rendered frame (idRenderModel::BoundsFromReferencePose).
+=====================
+*/
+bool idAnimator::GetPresentationBounds( const idRenderModel *model, const idJointMat *poseJoints, idBounds &bounds ) const {
+	if ( model == NULL || poseJoints == NULL ) {
+		return false;
+	}
+	if ( frameBoundsJointsValid && frameBoundsNumJoints == numJoints && modelDef != NULL && modelDef->ModelHandle() == model
+			&& model->BoundsFromReferencePose( frameBoundsJoints, frameBounds, poseJoints, bounds ) ) {
+		return true;
+	}
+	return model->BoundsFromJoints( poseJoints, bounds );
 }
 
 /*
@@ -5112,6 +5416,24 @@ void idAnimator::ClearAFPose( void ) {
 idAnimator::ServiceAnims
 =====================
 */
+void idAnimator::ShiftTime( int deltaMsec ) {
+	if ( deltaMsec <= 0 ) {
+		return;
+	}
+	for ( int channelIndex = 0; channelIndex < ANIM_NumAnimChannels; ++channelIndex ) {
+		for ( int blendIndex = 0; blendIndex < ANIM_MaxAnimsPerChannel; ++blendIndex ) {
+			channels[ channelIndex ][ blendIndex ].ShiftTime( deltaMsec );
+		}
+	}
+	const int maxInt = 0x7fffffff;
+	if ( lastTransformTime >= 0 ) {
+		lastTransformTime = lastTransformTime > maxInt - deltaMsec ? maxInt : lastTransformTime + deltaMsec;
+	}
+	if ( AFPoseTime > 0 ) {
+		AFPoseTime = AFPoseTime > maxInt - deltaMsec ? maxInt : AFPoseTime + deltaMsec;
+	}
+}
+
 void idAnimator::ServiceAnims( int fromtime, int totime ) {
 	int			i, j;
 	idAnimBlend	*blend;
@@ -5227,11 +5549,11 @@ bool idAnimator::CreateFrame( int currentTime, bool force ) {
 	jointMod_t *		jointMod;
 // RAVEN END	
 	const idJointQuat *	defaultPose;
+
 	static idCVar		r_showSkel( "r_showSkel", "0", CVAR_RENDERER | CVAR_INTEGER, "draw the skeleton when model animates, 1 = draw model with skeleton, 2 = draw skeleton only, 3 = draw joints only", 0, 3, idCmdSystem::ArgCompletion_Integer<0,3> );
 
 	// Any authoritative evaluation or animation-state refresh invalidates the
-	// draw-only cache, even when the requested authoritative time was already
-	// current and CreateFrame exits early below.
+	// draw-only joints before the normal early-outs below.
 	presentationJointsValid = false;
 
 	if ( gameLocal.inCinematic && gameLocal.skipCinematic ) {
@@ -5271,6 +5593,7 @@ bool idAnimator::CreateFrame( int currentTime, bool force ) {
 	// lastTransformTime cannot date that pose: the AF calls ForceUpdate() every
 	// tic, which clears it, so the time of the pose in joints[] is kept apart.
 	if ( joints != presentationJoints ) {
+		frameBoundsTransformTime = -1;
 		if ( AFPoseJoints.Num() > 0 && joints != NULL && authoritativeFrameTime >= 0 && authoritativeFrameTime != currentTime ) {
 			if ( presentationPrevAFJoints == NULL ) {
 				presentationPrevAFJoints = ( idJointMat * )Mem_Alloc16( this->numJoints * sizeof( presentationPrevAFJoints[0] ), MA_ANIM );
@@ -5494,7 +5817,9 @@ bool idAnimator::CreateFrame( int currentTime, bool force ) {
 				break;
 
 			case JOINTMOD_COLLAPSE:
-				joints[i].SetTranslation( joints[jointMod->collapseJoint].ToVec3() );
+				if ( jointMod->collapseJoint >= 0 && jointMod->collapseJoint < numJoints ) {
+					joints[i].SetTranslation( joints[jointMod->collapseJoint].ToVec3() );
+				}
 				break;
 		}
 
@@ -5536,29 +5861,18 @@ idAnimator::jointModPrev_t *idAnimator::FindJointModPrev( int jointnum, bool cre
 			break;
 		}
 	}
-	if ( !create ) {
+	if ( !create || prev ) {
 		return prev;
 	}
-	if ( !prev ) {
-		prev		   = &jointModPrevs.Alloc( );
-		prev->jointnum = jointnum;
-		prev->time	   = -1;
-	}
-	if ( prev->time != gameLocal.time ) {
-		// Position and rotation can be written separately in the same tic.
-		// Only a previously active modifier has a pose to interpolate from.
-		const jointMod_t *mod = FindExistingJointMod( static_cast<jointHandle_t>( jointnum ), NULL );
-		prev->time			  = gameLocal.time;
-		prev->hasPos		  = mod && mod->transform_pos != JOINTMOD_NONE;
-		prev->hasMat		  = mod && mod->transform_axis != JOINTMOD_NONE;
-		if ( prev->hasPos ) {
-			prev->pos = mod->pos;
-		}
-		if ( prev->hasMat ) {
-			prev->mat = mod->mat;
-		}
-	}
-	return prev;
+	jointModPrev_t entry;
+	entry.jointnum = jointnum;
+	entry.posTime = -1;
+	entry.matTime = -1;
+	entry.mat.Identity();
+	entry.pos.Zero();
+	entry.hasMat = false;
+	entry.hasPos = false;
+	return &jointModPrevs[ jointModPrevs.Append( entry ) ];
 }
 
 bool idAnimator::GetPresentationJointDiagnostic( int index, idVec3 &pos ) const {
@@ -5675,10 +5989,10 @@ bool idAnimator::CreatePresentationFrame( int currentTime, idJointMat **jointsPt
 	const float jointModFraction = gameLocal.GetPresentationInterpolationFraction();
 	for ( int i = 0; i < numJointMods; i++ ) {
 		const jointModPrev_t *prev = FindJointModPrev( jointMods[i]->jointnum, false );
-		if ( prev == NULL || prev->time != gameLocal.time ) {
+		if ( prev == NULL ) {
 			continue;
 		}
-		if ( prev->hasMat && jointMods[i]->transform_axis != JOINTMOD_NONE ) {
+		if ( prev->hasMat && prev->matTime == gameLocal.time && jointMods[ i ]->transform_axis != JOINTMOD_NONE ) {
 			jointMods[i]->mat = gameLocal.InterpolatePresentationAxis( prev->mat,
 					authoritativeJointModMats[i], jointModFraction );
 			if ( i == 0 ) {
@@ -5686,7 +6000,7 @@ bool idAnimator::CreatePresentationFrame( int currentTime, idJointMat **jointsPt
 				lastPresentationJointModValid = true;
 			}
 		}
-		if ( prev->hasPos && jointMods[i]->transform_pos != JOINTMOD_NONE ) {
+		if ( prev->hasPos && prev->posTime == gameLocal.time && jointMods[ i ]->transform_pos != JOINTMOD_NONE ) {
 			jointMods[i]->pos.Lerp( prev->pos, authoritativeJointModPos[i], jointModFraction );
 		}
 	}
@@ -5725,6 +6039,7 @@ idAnimator::ForceUpdate
 */
 void idAnimator::ForceUpdate( void ) {
 	lastTransformTime = -1;
+	frameBoundsTransformTime = -1;
 	presentationJointsValid = false;
 	forceUpdate = true;
 }
@@ -6552,7 +6867,7 @@ idRenderModel *idGameEdit::ANIM_CreateMeshForAnim( idRenderModel *model, const c
 
 	ANIM_CreateAnimFrame( model, md5anim, ent.numJoints, ent.joints, FRAME2MS( frame ), offset, remove_origin_offset );
 
-	newmodel = model->InstantiateDynamicModel( &ent, NULL, NULL );
+	newmodel = model->InstantiateDynamicModel( &ent, NULL, NULL, ~SURF_COLLISION );
 
 	Mem_Free16( ent.joints );
 	ent.joints = NULL;

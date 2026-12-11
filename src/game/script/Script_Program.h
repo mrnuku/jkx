@@ -420,6 +420,7 @@ public:
 	varEval_t				value;
 	idVarDef *				scope; 			// function, namespace, or object the var was defined in
 	int						numUsers;		// number of users if this is a constant
+	int						compileStamp;	// compilation stamp for deleting failed compiles
 
 	typedef enum {
 		uninitialized, initializedVariable, initializedConstant, stackVariable
@@ -544,6 +545,15 @@ single idProgram.
 class idProgram {
 private:
 	friend class idCompiler;
+	// "<RESULT>" temporaries by scope; see FindFreeResultDef
+	idList<idVarDef *>							resultDefs;
+	idHashIndex									resultHash;
+	bool										resultIndexValid;
+
+	void										InvalidateResultIndex( void );
+	void										AddResultToIndex( idVarDef *def );
+	void										RemoveResultFromIndex( idVarDef *def );
+
 	// Only compiled code and operand identities contribute to this checksum.
 	mutable bool saveChecksumValid;
 	mutable int saveChecksum;
@@ -579,6 +589,8 @@ private:
 
 	void										CompileStats( void );
 
+	int											compileStamp;
+
 public:
 	idVarDef									*returnDef;
 	idVarDef									*returnStringDef;
@@ -594,13 +606,15 @@ public:
 	// (sourcePositions false): they are debug data only, and idLexer numbers
 	// the lines after a block comment differently in LF and CRLF copies of a
 	// script, which made each platform's checkout compile its own checksum.
-	int											CalculateChecksum( bool sourcePositions ) const;
+	// legacyReturnConversionOps computes the checksum with the inverted
+	// return-conversion store opcodes emitted before build 3058.
+	int											CalculateChecksum( bool sourcePositions, bool legacyReturnConversionOps = false ) const;
 
 	void										Startup( const char *defaultScript );
 	void										Restart( void );
-	bool										CompileText( const char *source, const char *text, bool console );
+	bool										CompileText( const char *source, const char *text, bool console, bool fatal = true );
 	const function_t							*CompileFunction( const char *functionName, const char *text );
-	void										CompileFile( const char *filename );
+	bool										CompileFile( const char *filename, bool fatal = true );
 	void										BeginCompilation( void );
 	void										FinishCompilation( void );
 	void										DisassembleStatement( idFile *file, int instructionPointer ) const;
@@ -742,7 +756,7 @@ idProgram::GetReturnedString
 ================
 */
 ID_INLINE const char* idProgram::GetReturnedString() {
-	return returnDef->value.stringPtr;
+	return returnStringDef->value.stringPtr;
 }
 
 /*

@@ -394,7 +394,7 @@ idMapBrush *idMapBrush::Parse( Lexer &src, const idVec3 &origin, bool newFormat,
 // RAVEN BEGIN
 // jscott: make sure the material is properly parsed
 		if ( precacheMaterials ) {
-			declManager->FindMaterial( token );
+			declManager->FindMaterial( side->material );
 		}
 // RAVEN END
 
@@ -647,6 +647,7 @@ idMapEntity *idMapEntity::Parse( Lexer &src, bool worldSpawn, int version, bool 
 	do {
 		if ( !src.ReadToken(&token) ) {
 			src.Error( "idMapEntity::Parse: EOF without closing brace" );
+			delete mapEnt;
 			return NULL;
 		}
 		if ( token == "}" ) {
@@ -657,7 +658,8 @@ idMapEntity *idMapEntity::Parse( Lexer &src, bool worldSpawn, int version, bool 
 			// parse a brush or patch
 			if ( !src.ReadToken( &token ) ) {
 				src.Error( "idMapEntity::Parse: unexpected EOF" );
-				return NULL;
+				delete mapEnt;
+			return NULL;
 			}
 
 			if ( worldent ) {
@@ -669,7 +671,8 @@ idMapEntity *idMapEntity::Parse( Lexer &src, bool worldSpawn, int version, bool 
 				mapBrush = idMapBrush::Parse( src, origin, ( !token.Icmp( "brushDef2" ) || !token.Icmp( "brushDef3" ) ),
 											  version, precacheMaterials );
 				if ( !mapBrush ) {
-					return NULL;
+					delete mapEnt;
+			return NULL;
 				}
 				mapEnt->AddPrimitive( mapBrush );
 			}
@@ -677,7 +680,8 @@ idMapEntity *idMapEntity::Parse( Lexer &src, bool worldSpawn, int version, bool 
 			else if ( token.Icmpn( "patch", 5 ) == 0 ) {
 				mapPatch = idMapPatch::Parse( src, origin, !token.Icmp( "patchDef3" ), version );
 				if ( !mapPatch ) {
-					return NULL;
+					delete mapEnt;
+			return NULL;
 				}
 				mapEnt->AddPrimitive( mapPatch );
 			}
@@ -686,7 +690,8 @@ idMapEntity *idMapEntity::Parse( Lexer &src, bool worldSpawn, int version, bool 
 				src.UnreadToken( &token );
 				mapBrush = idMapBrush::ParseQ3( src, origin );
 				if ( !mapBrush ) {
-					return NULL;
+					delete mapEnt;
+			return NULL;
 				}
 				mapEnt->AddPrimitive( mapBrush );
 			}
@@ -1572,9 +1577,10 @@ bool idMapFile::WriteExport( const char *fileName, bool fromBasePath )
 
 				if (kv->GetKey().CmpPrefix("export_") != 0)
 				{
-					char				newName[1024];
+					// keys come from the map file and have no length limit
+					idStr				newName = "export_";
 
-					sprintf(newName, "export_%s", kv->GetKey().c_str());
+					newName += kv->GetKey();
 
 					if (!ent->epairs.GetString(newName, 0))
 					{	// don't overwrite an existing export
@@ -1676,13 +1682,15 @@ bool idMapFile::ParseExport( const char *filename, bool osPath, bool precacheMat
 			mapEnt->epairs.SetInt("merged", 1);
 			for ( j = 0; j < ent->epairs.GetNumKeyVals(); j++) 
 			{
-				char				origName[1024];
 				const idKeyValue	*exportKV = ent->epairs.GetKeyVal(j);
 				const idKeyValue	*origKV, *mapKV;
 
 				if (exportKV->GetKey().CmpPrefix("export_") != 0)
 				{
-					sprintf(origName, "export_%s", exportKV->GetKey().c_str());
+					// keys come from the .export file and have no length limit
+					idStr				origName = "export_";
+
+					origName += exportKV->GetKey();
 					origKV = ent->epairs.FindKey(origName);
 					mapKV = mapEnt->epairs.FindKey(exportKV->GetKey().c_str());
 
@@ -1726,6 +1734,7 @@ bool idMapFile::ParseExport( const char *filename, bool osPath, bool precacheMat
 			if (!ent->epairs.GetInt("merged"))
 			{
 				entities.RemoveIndex(i);
+				delete ent;
 				numRemoved++;
 				i--;
 			}

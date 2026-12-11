@@ -12,10 +12,12 @@ bool VK_MaterialPrograms_NeedsStencil( const idMaterial *material, const float *
 // selection, so a cached NeedsStencil verdict must be recomputed.
 int VK_MaterialPrograms_NeedsStencilGeneration();
 bool VK_Exec_BuildAuthoredMaterialUniforms( const viewDef_t *viewDef, const drawSurf_t *surf,
-    const shaderStage_t *stage, const drawInteraction_t *interaction, oq4material::UniformBlock &block );
+    const shaderStage_t *stage, const drawInteraction_t *interaction, oq4material::UniformBlock &block,
+    std::array<float, 4> *arrayParameters = NULL );
 bool VK_MaterialPrograms_Bind( const newShaderStage_t *stage,
     const oq4material::UniformBlock &uniforms, int stateBits, bool separateColor,
-    const drawInteraction_t *interaction = NULL );
+    const drawInteraction_t *interaction = NULL,
+    const std::array<float, 4> *arrayParameters = NULL );
 
 // Authored ARB assembly. File names are the glprogs-relative names the
 // material declared; either may be NULL for the fixed-function stage it
@@ -29,6 +31,11 @@ bool VK_MaterialPrograms_BindARB( const char *vertexFile, const char *fragmentFi
 const char *VK_MaterialProgramFileName( unsigned int target, unsigned int handle );
 // Whether one ARB program, on its own, translates for this backend.
 bool VK_MaterialPrograms_ARBTranslatable( unsigned int target, const char *file );
+// Compiles the authored GLSL and translated ARB programs the material's
+// stages draw with, as their first draw would; returns how many are ready.
+// Level load calls it (R_PrecacheLevelMaterialPrograms) so glslang runs behind
+// the loading screen instead of in the first frame that shows the material.
+int VK_MaterialPrograms_Precache( const idMaterial *material );
 
 // True the first time a subject/reason pair is seen since the last reload, so
 // a rejected or approximated stage is reported once instead of every frame.

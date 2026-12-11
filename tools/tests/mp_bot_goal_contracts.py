@@ -27,8 +27,8 @@ def reject(haystack: str, needle: str, context: str) -> None:
 
 
 def main() -> None:
-    header = read("src/mpgame/bots/Bot.h")
-    source = read("src/mpgame/bots/Bot.cpp")
+    header = read("src/game/bots/Bot.h")
+    source = read("src/game/bots/Bot.cpp")
 
     # Reaching a hold objective is its own movement state. Control uses the
     # live trigger volume and rescue uses the rules' actual thaw radius.
@@ -60,13 +60,13 @@ def main() -> None:
     require(source, "goalUtility = objectivePriority;", "claim-adjusted objective hysteresis")
     require(source, "else if ( currentEnemyValid )", "live enemy hysteresis value")
     require(source, "goalUtility = enemyPriority;", "current enemy hysteresis")
-    require(source, "if ( !gameLocal.IsTeamGame() )", "no FFA goal coordination")
+    require(source, "if ( !gameLocal.PlayersShareSide() )", "no FFA goal coordination")
     require(source, "player->team != requesterPlayer->team", "same-team reservations")
 
     # Owning a weapon is not itself a pickup benefit. Its ammo keys may still
     # make the duplicate useful later in ItemUtility.
     require(source, "if ( !owned )", "unowned weapon value")
-    require(source, "utility = Max( utility, 5.0f );", "unowned weapon utility")
+    require(source, "utility = Max( utility, weaponValue );", "unowned weapon utility")
     reject(source, "owned ? 1.0f : 5.0f", "full-ammo duplicate weapon rejection")
 
     print("mp_bot_intelligence: ok")

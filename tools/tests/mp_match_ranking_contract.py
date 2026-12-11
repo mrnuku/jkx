@@ -29,8 +29,8 @@ STUBS = r'''
 #define ID_INLINE inline
 #include "idlib/containers/List.h"
 #include "idlib/containers/Pair.h"
-#include "mpgame/mp/MatchPhase.h"
-#include "mpgame/mp/GameTypeIds.h"
+#include "game/mp/MatchPhase.h"
+#include "game/mp/GameTypeIds.h"
 static unsigned arrayAllocations = 0;
 void *operator new[](std::size_t size) {
     ++arrayAllocations;
@@ -151,6 +151,7 @@ struct GameLocal {
     bool teamGame = false, isServer = true, isClient = false, isRepeater = false;
     idEntity *entities[MAX_CLIENTS] = {};
     bool IsTeamGame() { return teamGame; }
+    bool RetailSnapshotFormat() const { return false; }  // MP-22: no retail network demo plays here
     template<class... T> void Error(const char *, T...) { throw std::runtime_error("game error"); }
     template<class... T> void Warning(const char *, T...) {}
 } gameLocal;
@@ -397,11 +398,11 @@ int main() {
 
 
 def main() -> None:
-    mp = (ROOT / "src/mpgame/MultiplayerGame.cpp").read_text(encoding="utf-8")
-    header = (ROOT / "src/mpgame/MultiplayerGame.h").read_text(encoding="utf-8")
-    states = (ROOT / "src/mpgame/mp/GameState.cpp").read_text(encoding="utf-8")
-    duel_header = (ROOT / "src/mpgame/mp/Duel.h").read_text(encoding="utf-8")
-    duel = (ROOT / "src/mpgame/mp/Duel.cpp").read_text(encoding="utf-8")
+    mp = (ROOT / "src/game/MultiplayerGame.cpp").read_text(encoding="utf-8")
+    header = (ROOT / "src/game/MultiplayerGame.h").read_text(encoding="utf-8")
+    states = (ROOT / "src/game/mp/GameState.cpp").read_text(encoding="utf-8")
+    duel_header = (ROOT / "src/game/mp/Duel.h").read_text(encoding="utf-8")
+    duel = (ROOT / "src/game/mp/Duel.cpp").read_text(encoding="utf-8")
     enum_end = header.index("} playerRankMode_t;") + len("} playerRankMode_t;")
     enum_start = header.rindex("typedef enum", 0, enum_end)
     evidence = function(mp, "void idMultiplayerGame::RecordMatchEvidenceResult(")
@@ -410,7 +411,8 @@ def main() -> None:
     assert "BuildMatchTerminalEvidenceResult( reason, authorizer, forfeitingSide )" in evidence
     assert "frozen ? matchTerminalEvidenceResult" in evidence
     assert "IsRankedParticipant( player )" in function(mp, "void idMultiplayerGame::SynchronizeMatchParticipant(")
-    assert '"gametype", gameLocal.gameType == GAME_DUEL ? GAME_DM : gameLocal.gameType' in function(mp, "void idMultiplayerGame::UpdateScoreboard(")
+    # The stock scoreboard scripts lay out DM rows only for GAME_DM; Duel and Horde borrow them.
+    assert '"gametype", ( gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_HORDE ) ? GAME_DM : gameLocal.gameType' in function(mp, "void idMultiplayerGame::UpdateScoreboard(")
     bodies = [function(mp, signature) for signature in (
         "int ComparePlayersByScore(", "int CompareTeamsByScore(",
         "bool idMultiplayerGame::CanPlay(", "bool idMultiplayerGame::IsRankedParticipant(",

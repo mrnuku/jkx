@@ -91,8 +91,32 @@ class rvSegment
 {
 public:
 	friend	class			rvBSE;
-	rvSegment(void) { mFlags = 0; mParticles = NULL; mUsedHead = NULL; mUsedTail = NULL; mUsedCount = 0; mUsedHeadEnd = 0.0f; mUsedTailEnd = 0.0f; mFreeHead = NULL; mParticleCount = 0; mLoopParticleCount = 0; }
+	rvSegment(void) :
+		mSegmentTemplateHandle(-1),
+		mParticleType(PTYPE_NONE),
+		mSurfaceIndex(-1),
+		mEffectDecl(NULL),
+		mSegStartTime(0.0f),
+		mSegEndTime(0.0f),
+		mSecondsPerParticle(vec2_zero),
+		mCount(vec2_zero),
+		mParticleCount(0),
+		mLoopParticleCount(0),
+		mSoundVolume(0.0f),
+		mFreqShift(1.0f),
+		mFlags(0),
+		mLastTime(0.0f),
+		mActiveCount(0),
+		mFreeHead(NULL),
+		mUsedHead(NULL),
+		mUsedTail(NULL),
+		mUsedCount(0),
+		mUsedHeadEnd(0.0f),
+		mUsedTailEnd(0.0f),
+		mParticles(NULL) {}
 	~rvSegment(void);
+	rvSegment&				operator=(const rvSegment& other);
+	void					FreeParticleArray(void);
 
 	void					SetFlag(bool on, int flag) { on ? mFlags |= flag : mFlags &= ~flag; }
 
@@ -116,6 +140,7 @@ public:
 	void					InitTime(rvBSE* effect, rvSegmentTemplate* st, float time);
 	void					ResetTime(rvBSE* effect, float time);
 	void					Advance(rvBSE* effect);
+	void					AdvanceBy(float delta) { mSegStartTime += delta; mSegEndTime += delta; mLastTime = mSegStartTime; }
 	void					Rewind(rvBSE* effect);
 	void					Init(rvBSE* effect, const rvDeclEffect* decl, int segmentTemplateHandle, float time);
 	void					InitParticles(rvBSE* effect);
@@ -152,8 +177,6 @@ public:
 	void					RenderTrail(rvBSE* effect, const struct renderEffect_s* owner, idRenderModel* model, float time);
 	void					Render(rvBSE* effect, const struct renderEffect_s* owner, idRenderModel* model, float time);
 protected:
-	void					Sort(const idVec3& eyePos);
-
 	// Fixed at spawn time
 	int						mSegmentTemplateHandle;
 	int						mParticleType;
@@ -448,6 +471,8 @@ enum {
 	EFLAG_ORIENTATE_IDENTITY = BITT< 4 >::VALUE,
 	EFLAG_AMBIENT = BITT< 5 >::VALUE,				// Latched at Init: a looping map effect, pre-warmed
 	EFLAG_IN_CONNECTED_AREA = BITT< 6 >::VALUE,	// Owner is in an area connected to the player
+	EFLAG_ORIGIN_MOVED = BITT< 7 >::VALUE,			// Latched once current origin differs from initial origin
+	EFLAG_AXIS_ROTATED = BITT< 8 >::VALUE,			// Latched once current axis differs from initial orthonormal axis
 };
 
 class rvBSE
@@ -459,6 +484,12 @@ public:
 	void					Init(const rvDeclEffect* declEffect, struct renderEffect_s* parms, float time);
 	void					Destroy(void);
 
+	// Retail render demos (MP-22): an effect record carries the effect's live
+	// state, whose segments and particle pools the stream does not name; retail
+	// reads them from the effect as it starts it. layout gets, per segment, the
+	// PTYPE_* of the particles it holds, or -1 for none.
+	static void				DemoParticleLayout(const rvDeclEffect* declEffect, const struct renderEffect_s& parms, float time, idList<int>& layout);
+
 	void					SetFlag(bool on, int flag) { on ? mFlags |= flag : mFlags &= ~flag; }
 
 	bool					GetLooping(void) const { return(!!(mFlags & EFLAG_LOOPING)); }
@@ -468,6 +499,8 @@ public:
 	bool					GetOrientateIdentity(void) const { return(!!(mFlags & EFLAG_ORIENTATE_IDENTITY)); }
 	bool					GetAmbient(void) const { return(!!(mFlags & EFLAG_AMBIENT)); }
 	bool					GetInConnectedArea(void) const { return(!!(mFlags & EFLAG_IN_CONNECTED_AREA)); }
+	bool					HasOriginMoved(void) const { return(!!(mFlags & EFLAG_ORIGIN_MOVED)); }
+	bool					HasAxisRotated(void) const { return(!!(mFlags & EFLAG_AXIS_ROTATED)); }
 
 	void					SetLooping(bool looping) { SetFlag(looping, EFLAG_LOOPING); }
 	void					SetHasEndOrigin(bool hasEndOrigin) { SetFlag(hasEndOrigin, EFLAG_HASENDORIGIN); }
@@ -507,7 +540,7 @@ public:
 	void					InitModel(idRenderModel* model);
 	idRenderModel* Render(idRenderModel* model, const struct renderEffect_s* owner, const struct viewDef_s* view);
 	const char* GetDeclName(void);
-	rvSegment* GetTrailSegment(int child) { return(&mSegments[child]); }
+	rvSegment* GetTrailSegment(int child) { return (child >= 0 && child < mSegments.Num()) ? &mSegments[child] : NULL; }
 	rvSegment* GetTrailSegment(const idStr& name);
 
 	const idVec3& GetViewOrg(void) const { return(mViewOrg); }
@@ -629,10 +662,12 @@ public:
 	virtual bool				CanPlayRateLimited(effectCategory_t category);
 
 	void						ResetRateTimes(void);
+	bool						ServiceEffectTimed(class rvRenderEffectLocal* def, float ownerTime, float presentationTime);
 
 	virtual int							AddTraceModel(idTraceModel* model);
 	virtual idTraceModel*				GetTraceModel(int index);
 	virtual void						FreeTraceModel(int index);
+	virtual int							DemoParticleLayout(const rvDeclEffect* declEffect, const renderEffect_t* parms, float time, int* layout, int maxSegments);
 private:
 	static		idBlockAlloc<rvBSE, 256, 0>	effects;
 	static		idList<idTraceModel*>		mTraceModels;

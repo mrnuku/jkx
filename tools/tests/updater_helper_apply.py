@@ -75,7 +75,7 @@ def make_install(root: Path, helper: Path, case: str) -> tuple[Path, Path]:
     shutil.rmtree(install, ignore_errors=True)
     (install / "baseoq4").mkdir(parents=True)
     (install / "openQ4-client_x64.exe").write_bytes(b"old client")
-    (install / "baseoq4" / "game-sp_x64.dll").write_bytes(b"old game")
+    (install / "baseoq4" / "game_x64.dll").write_bytes(b"old game")
     (install / "baseoq4" / "pak0.pk4").write_bytes(b"old pak0")
     (install / "baseoq4" / "pak7.pk4").write_bytes(b"retired overlay")
     (install / "keep.txt").write_bytes(b"untouched")
@@ -135,7 +135,7 @@ def main() -> int:
     update = install / ".update"
     files = stage(install, {
         "openQ4-client_x64.exe": b"new client",
-        "baseoq4/game-sp_x64.dll": b"new game",
+        "baseoq4/game_x64.dll": b"new game",
         "baseoq4/pak0.pk4": b"new pak0",
         "docs/new.html": b"new doc",
         relaunch.name: relaunch.read_bytes(),
@@ -163,7 +163,7 @@ def main() -> int:
     update = install / ".update"
     before = tree_digest(install)
     files = stage(install, {
-        "baseoq4/game-sp_x64.dll": b"new game",
+        "baseoq4/game_x64.dll": b"new game",
         "openQ4-client_x64.exe": b"new client",
         "zz/blocked": b"cannot land",
     })
@@ -177,15 +177,25 @@ def main() -> int:
     result = read_result(update)
     check(result.get("status") == "failed" and "folder is in the way" in result.get("detail", ""), f"failed result ({result})", failures)
 
-    # 3. Incomplete plans and plans for another install change nothing.
-    for label, complete, override in (("unfinished plan", False, None), ("plan for another install", True, str(scratch / "elsewhere"))):
+    # 3. Incomplete plans, plans for another install, and out-of-tree relaunches change nothing and never relaunch.
+    for label, complete, override, bad_relaunch in (
+        ("unfinished plan", False, None, False),
+        ("plan for another install", True, str(scratch / "elsewhere"), False),
+        ("plan with out-of-tree relaunch", True, None, True),
+    ):
         install, relaunch = make_install(scratch, helper, label.replace(" ", "-"))
         update = install / ".update"
         files = stage(install, {"openQ4-client_x64.exe": b"new client"})
         before = tree_digest(install)
-        write_plan(update, install, relaunch, files, [], marker, complete=complete, install_override=override)
-        run_helper(helper, update)
+        target_relaunch = (scratch / ("outside" + helper.suffix)) if bad_relaunch else relaunch
+        if bad_relaunch:
+            shutil.copy2(helper, target_relaunch)
+        write_plan(update, install, target_relaunch, files, [], marker, complete=complete, install_override=override)
+        code = run_helper(helper, update)
+        check(code != 0, f"{label} exits non-zero (got {code})", failures)
         check(tree_digest(install) == before, f"{label} changes nothing", failures)
+        log = (update / "updater.log").read_text(encoding="utf-8", errors="replace")
+        check(target_relaunch.name not in log, f"{label} does not relaunch", failures)
 
     # 4. Only a folder named .update is accepted.
     other = scratch / "not-an-update"

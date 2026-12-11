@@ -490,8 +490,9 @@ static void WriteOutputSurfaces( int entityNum, int areaNum ) {
 
 	if ( entityNum == 0 ) {
 // jmarshall - quake 4 proc format
-		procFile->WriteFloatString( "model { /* name = */ \"_area%i\" /* numSurfaces = */ %i /* sky */ 0\n\n", 
-			areaNum, numSurfaces );
+		// The sky flag: a skycaulk side is visible in this area (MarkSkyArea).
+		procFile->WriteFloatString( "model { /* name = */ \"_area%i\" /* numSurfaces = */ %i /* sky */ %i\n\n",
+			areaNum, numSurfaces, area->sky ? 1 : 0 );
 // jmarshall end
 	} else {
 		const char *name;
@@ -686,14 +687,14 @@ static void WriteOutputEntity( int entityNum ) {
 
 	e = &dmapGlobals.uEntities[entityNum];
 
-	if ( entityNum != 0 ) {
+	// Do not mutate e->numAreas: FreeDMapFile needs the full count to free areas[1..N-1].
+	int areasToWrite = e->numAreas;
+	if ( entityNum != 0 && areasToWrite > 1 ) {
 		// entities may have enclosed, empty areas that we don't need to write out
-		if ( e->numAreas > 1 ) {
-			e->numAreas = 1;
-		}
+		areasToWrite = 1;
 	}
 
-	for ( i = 0 ; i < e->numAreas ; i++ ) {
+	for ( i = 0 ; i < areasToWrite ; i++ ) {
 		WriteOutputSurfaces( entityNum, i );
 	}
 

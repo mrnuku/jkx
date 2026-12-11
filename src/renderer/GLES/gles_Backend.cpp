@@ -211,7 +211,24 @@ static GLuint rb_glesResolutionScaleFbo = 0;
 static GLuint rb_glesResolutionScaleColor = 0;
 static int rb_glesResolutionScaleWidth = 0;
 static int rb_glesResolutionScaleHeight = 0;
+static int rb_glesResolutionScaleContextGeneration = -1;
 static bool rb_glesResolutionScaleUnavailable = false;
+
+static void RB_GLES_DestroyResolutionScaleTarget( void ) {
+	const bool canDelete = glConfig.isInitialized
+			&& rb_glesResolutionScaleContextGeneration == tr.glContextGeneration;
+	if ( rb_glesResolutionScaleFbo != 0 && canDelete ) {
+		glDeleteFramebuffers( 1, &rb_glesResolutionScaleFbo );
+	}
+	if ( rb_glesResolutionScaleColor != 0 && canDelete ) {
+		glDeleteRenderbuffers( 1, &rb_glesResolutionScaleColor );
+	}
+	rb_glesResolutionScaleFbo = 0;
+	rb_glesResolutionScaleColor = 0;
+	rb_glesResolutionScaleWidth = 0;
+	rb_glesResolutionScaleHeight = 0;
+	rb_glesResolutionScaleContextGeneration = -1;
+}
 
 /*
 ====================
@@ -234,22 +251,21 @@ static void RB_GLES_AbandonSceneResolutionScale( void ) {
 }
 
 static bool RB_GLES_EnsureResolutionScaleTarget( int width, int height ) {
+	if ( rb_glesResolutionScaleContextGeneration != tr.glContextGeneration ) {
+		rb_glesResolutionScaleFbo = 0;
+		rb_glesResolutionScaleColor = 0;
+		rb_glesResolutionScaleWidth = 0;
+		rb_glesResolutionScaleHeight = 0;
+		rb_glesResolutionScaleContextGeneration = tr.glContextGeneration;
+	}
 	if ( rb_glesResolutionScaleFbo != 0
 			&& rb_glesResolutionScaleWidth == width
 			&& rb_glesResolutionScaleHeight == height ) {
 		return true;
 	}
 
-	if ( rb_glesResolutionScaleFbo != 0 ) {
-		glDeleteFramebuffers( 1, &rb_glesResolutionScaleFbo );
-		rb_glesResolutionScaleFbo = 0;
-	}
-	if ( rb_glesResolutionScaleColor != 0 ) {
-		glDeleteRenderbuffers( 1, &rb_glesResolutionScaleColor );
-		rb_glesResolutionScaleColor = 0;
-	}
-	rb_glesResolutionScaleWidth = 0;
-	rb_glesResolutionScaleHeight = 0;
+	RB_GLES_DestroyResolutionScaleTarget();
+	rb_glesResolutionScaleContextGeneration = tr.glContextGeneration;
 
 	glGenRenderbuffers( 1, &rb_glesResolutionScaleColor );
 	glBindRenderbuffer( GL_RENDERBUFFER, rb_glesResolutionScaleColor );
@@ -265,10 +281,7 @@ static bool RB_GLES_EnsureResolutionScaleTarget( int width, int height ) {
 	if ( status != GL_FRAMEBUFFER_COMPLETE ) {
 		common->Warning( "r_screenFraction: %ix%i upscale target incomplete (0x%04x); scaling disabled.",
 				width, height, status );
-		glDeleteFramebuffers( 1, &rb_glesResolutionScaleFbo );
-		glDeleteRenderbuffers( 1, &rb_glesResolutionScaleColor );
-		rb_glesResolutionScaleFbo = 0;
-		rb_glesResolutionScaleColor = 0;
+		RB_GLES_DestroyResolutionScaleTarget();
 		return false;
 	}
 
@@ -532,6 +545,11 @@ void R_ReloadARBPrograms_f( const idCmdArgs &args ) {
 	( void )args;
 }
 
+// GLES compiles its programs as the materials parse; nothing is left for the
+// end of level load.
+void R_PrecacheLevelMaterialPrograms( void ) {
+}
+
 void R_ReportShaderPrograms_f( const idCmdArgs &args ) {
 	( void )args;
 }
@@ -593,12 +611,20 @@ bool RB_ShadowMapResourcesKnownGood( bool pointLight ) {
 	return false;
 }
 
+bool RB_ShadowMapPointPoolHasRoom( void ) {
+	return false;
+}
+
 bool RB_ShadowMapTextureBindings( rendererShadowTextureBindings_t &bindings ) {
 	( void )bindings;
 	return false;
 }
 
-void RB_ShutdownScenePostProcess( void ) { }
+void RB_ShutdownScenePostProcess( void ) {
+	RB_GLES_DestroyResolutionScaleTarget();
+	rb_glesResolutionScaleUnavailable = false;
+	RB_GLESD3_Shutdown();
+}
 void RB_ShutdownShadowMapResources( void ) { }
 
 void RB_ResetARB2InteractionHandoffBreadcrumb( void ) { }
@@ -635,6 +661,7 @@ bool RB_ShadowMapPointCubeForLight( const viewLight_t *vLight,
 }
 
 void RB_ShadowMapPointCubeMarkUsed( int lightDefIndex ) { ( void )lightDefIndex; }
+void RB_ShadowMapInvalidateDepthSamplingState( unsigned int texnum ) { ( void )texnum; }
 
 // The ARB2 shadow cache does not exist on this module, so there is never a
 // stale one to drop. Returning false leaves the caller's bindings marked
@@ -733,6 +760,30 @@ bool RB_ModernShadowMapBindings( rendererShadowTextureBindings_t & ) { return fa
 bool RB_PrepareModernLightGrid( const drawSurf_t *surf, const viewDef_t *viewDef, const LightGrid *&grid ) {
 	( void )surf; ( void )viewDef;
 	grid = NULL;
+	return false;
+}
+
+int RB_LightGridClassicAlbedoStages( const drawSurf_t *surf, idImage **bumpImage, idVec4 bumpMatrix[2],
+		idImage **diffuseImage, idVec4 diffuseMatrix[2], float diffuseColor[4], float vertexColorParams[2] ) {
+	( void )surf; ( void )bumpImage; ( void )bumpMatrix; ( void )diffuseImage; ( void )diffuseMatrix;
+	( void )diffuseColor; ( void )vertexColorParams;
+	return 0;
+}
+
+bool RB_ARB2_LightShadowsByStencilPolicy( const viewLight_t *vLight ) {
+	( void )vLight;
+	return false;
+}
+
+void RB_ARB2_StencilShadowPassForLight( const viewDef_t *viewDef, viewLight_t *vLight, const drawSurf_t *shadows ) {
+	( void )viewDef; ( void )vLight; ( void )shadows;
+}
+
+bool RB_ARB2_DrawModernClassicShadowMappedLight( const viewDef_t *viewDef, viewLight_t *vLight,
+		unsigned int targetFramebuffer, int targetWidth, int targetHeight,
+		bool drawOpaque, bool drawTranslucent, bool skipPBRReceivers, bool isFirstLightInView ) {
+	( void )viewDef; ( void )vLight; ( void )targetFramebuffer; ( void )targetWidth; ( void )targetHeight;
+	( void )drawOpaque; ( void )drawTranslucent; ( void )skipPBRReceivers; ( void )isFirstLightInView;
 	return false;
 }
 

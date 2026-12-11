@@ -112,12 +112,26 @@ struct Args {
     float GetFloat(const char* k,const char* def) const { return std::atof(GetString(k,def)); }
 };
 using idDict=Args;
+enum waterLevel_t { WATERLEVEL_NONE, WATERLEVEL_FEET, WATERLEVEL_WAIST, WATERLEVEL_HEAD };
+constexpr float CLASSIC_DOUBLE_JUMP_BOOST = 100.0f;
 struct Physics {
     idVec3 origin,velocity,gravity;
     idClipModel clip;
     float radius=1;
     int knockback=0;
+    waterLevel_t waterLevel=WATERLEVEL_NONE;
+    int classicJumpTime=0;
+    int crouchSlideTime=0;
+    bool jumpHeld=false;
+    bool waterJumping=false;
+    bool hasGroundContacts=false;
     int GetKnockBack() const { return knockback; }
+    waterLevel_t GetWaterLevel() const { return waterLevel; }
+    int GetClassicJumpTime() const { return classicJumpTime; }
+    int GetCrouchSlideTime() const { return crouchSlideTime; }
+    bool IsJumpHeld() const { return jumpHeld; }
+    bool IsWaterJumping() const { return waterJumping; }
+    bool HasGroundContacts() const { return hasGroundContacts; }
     const idVec3& GetOrigin() const { return origin; }
     const idVec3& GetLinearVelocity() const { return velocity; }
     const idVec3& GetGravity() const { return gravity; }
@@ -137,7 +151,7 @@ struct Link { idEntity* next=nullptr; idEntity* Next() const { return next; } };
 struct idEntity {
     idPhysics_Player physics;
     Args spawnArgs;
-    Link spawnNode;
+    Link spawnNode, activeNode;
     int kind=0,instance=0,entityNumber=0;
     bool hidden=false;
     Physics* GetPhysics() { return &physics; }
@@ -146,16 +160,25 @@ struct idEntity {
     bool IsHidden() const { return hidden; }
     int GetInstance() const { return instance; }
 };
-enum { NAVTRAVEL_WALK,NAVTRAVEL_JUMP,NAVTRAVEL_JUMPPAD,NAVTRAVEL_DROP,POWERUP_INVISIBILITY,POWERUP_QUADDAMAGE,POWERUP_DOUBLER,BUTTON_ATTACK,BOTCHAT_ITEM_DENIED,BUTTON_RUN,PMOD_SPEED,NAVTRAVEL_TELEPORT };
+enum { NAVTRAVEL_WALK,NAVTRAVEL_JUMP,NAVTRAVEL_JUMPPAD,NAVTRAVEL_DROP,NAVTRAVEL_RAMPJUMP,NAVTRAVEL_DOUBLEJUMP,NAVTRAVEL_WATEREXIT,POWERUP_INVISIBILITY,POWERUP_QUADDAMAGE,POWERUP_DOUBLER,BUTTON_ATTACK,BOTCHAT_ITEM_DENIED,BUTTON_RUN,PMOD_SPEED,NAVTRAVEL_TELEPORT,BOTHOOK_NONE,BOTHOOK_REEL };
+const int MPMOD_QUADHOG = 1;
+struct rvMPModifiers {
+    static float knockbackScale;
+    static float fallDamageScale;
+    static float KnockbackScale() { return knockbackScale; }
+    static float FallDamageScale() { return fallDamageScale; }
+};
+float rvMPModifiers::knockbackScale = 1.0f;
+float rvMPModifiers::fallDamageScale = 1.0f;
 struct idPlayer : idEntity {
     Physics* GetPlayerPhysics() { return &physics; }
     float deltaViewAngles[3]={};
     const float* GetDeltaViewAngles() const { return deltaViewAngles; }
     float speedModifier=1;
     float PowerUpModifier(int) const { return speedModifier; }
-    int health=100,visibilityCalls=0,powerups=0;
+    int health=100,visibilityCalls=0,powerups=0,lastWeaponFireTime=0;
     float targetScore=1;
-    bool visible=true,invisible=false;
+    bool visible=true,invisible=false,carriesObjective=false;
     bool spectating=false,godmode=false;
     int damageCalculations=0,godCounter=0;
     struct { bool onGround=true,noFallingDamage=false; } pfl;
@@ -167,14 +190,15 @@ struct idPlayer : idEntity {
     bool PowerUpActive(int p) const { return p==POWERUP_INVISIBILITY ? invisible : ( powerups & ( 1<<p ) )!=0; }
     // A deterministic damage service: policy must ask it, not assume that
     // every pad costs a fixed HP amount or that armour prevents all damage.
-    void CalcDamagePoints(idEntity* inflictor,idEntity* attacker,const idDict* def,float,int,int* damage,int* armor) {
+    void CalcDamagePoints(idEntity* inflictor,idEntity* attacker,const idDict* def,float scale,int,int* damage,int* armor) {
         CHECK(inflictor==attacker); ++damageCalculations;
-        int raw=def->GetInt("damage","0");
+        int raw=int(std::ceil(def->GetInt("damage","0")*scale));
         if(godmode && !def->GetBool("noGod","0")) { godCounter+=raw; raw=0; }
         *armor=def->GetBool("noArmor","0") ? 0 : Min(inventory.armor,Min(Max(0,raw-1),int(std::ceil(raw*0.66f))));
         *damage=raw-*armor;
     }
 };
+bool BotCarriesScoringObjective(const idPlayer* p) { return p && p->carriesObjective; }
 struct rvJumpPad : idEntity {
     rvJumpPad() { kind=4; }
     static int GetClassType() { return 4; }
@@ -200,7 +224,7 @@ template<class T> struct idEntityPtr {
     T* GetEntity() const { return ptr; }
     idEntityPtr& operator=(T* p) { ptr=p; return *this; }
 };
-enum { BOTGOAL_NONE,BOTGOAL_ROAM,BOTGOAL_ITEM,BOTGOAL_ENEMY,BOTGOAL_OBJECTIVE };
+enum { BOTGOAL_NONE,BOTGOAL_ROAM,BOTGOAL_ITEM,BOTGOAL_ENEMY,BOTGOAL_OBJECTIVE,BOTGOAL_MONSTER };
 enum { BOTOBJ_NONE,BOTOBJ_CAPTURE,BOTOBJ_INTERCEPT,BOTOBJ_RETURN,BOTOBJ_ESCORT,BOTOBJ_FETCH,BOTOBJ_RESCUE,BOTOBJ_CONTROL,BOTOBJ_DEFEND };
 const int MAX_CLIENTS=64;
 const int MAX_GENTITIES=64;
@@ -256,6 +280,7 @@ struct Nav {
         return slideCoastSafe || (slideInputSafe && wish.x>0.70f && wish.x<0.71f && wish.y>0.70f);
     }
     bool IsValid() const { return valid; }
+    int NumTransports() const { return ( transport >= 0 || !volumesAhead.empty() ) ? 1 : 0; }
     int probes=0,searches=0,fields=0,snaps=0,lastTargets=-1;
     bool roam=false,fieldLive=false;
     int transport=-1;
@@ -269,9 +294,9 @@ struct Nav {
     }
     int dodgeChecks=0;
     idVec3 lastDodgeDirection;
-    float lastDodgeSpeed=0;
-    bool DodgeJumpClear(const idVec3&,const idVec3&,const idVec3& direction,float,float speed) {
-        ++dodgeChecks; lastDodgeDirection=direction; lastDodgeSpeed=speed; return dodgeClear;
+    float lastDodgeSpeed=0,lastDodgeExtraJump=0;
+    bool DodgeJumpClear(const idVec3&,const idVec3&,const idVec3& direction,float,float speed,float extraJump=0) {
+        ++dodgeChecks; lastDodgeDirection=direction; lastDodgeSpeed=speed; lastDodgeExtraJump=extraJump; return dodgeClear;
     }
     int landingChecks=0;
     float landingImpact=0,lastImpactLimit=idMath::INFINITY;
@@ -283,14 +308,17 @@ struct Nav {
         return (it==impactAtX.end() ? landingImpact : it->second)<=limit;
     }
     bool continuationClear=true,directionalContinuation=false;
-    bool jumpTakeoffClear=false;
-    int jumpTakeoffChecks=0;
+    bool jumpTakeoffClear=false,doubleJumpClear=false;
+    int jumpTakeoffChecks=0,doubleJumpChecks=0;
     idVec3 lastJumpOrigin,lastJumpVelocity,lastJumpLanding,lastJumpFirstWish;
-    float lastJumpSpeed=0,lastJumpFirstSpeed=0;
-    bool JumpTakeoffClear(const idVec3& origin,const idVec3& velocity,const idVec3& landing,float,float speed,const idVec3* firstWish,float firstSpeed) {
+    float lastJumpSpeed=0,lastJumpFirstSpeed=0,lastJumpExtra=0;
+    bool JumpTakeoffClear(const idVec3& origin,const idVec3& velocity,const idVec3& landing,float,float speed,const idVec3* firstWish,float firstSpeed,float extraJump=0) {
         ++jumpTakeoffChecks; lastJumpOrigin=origin; lastJumpVelocity=velocity;
         lastJumpLanding=landing; lastJumpSpeed=speed; lastJumpFirstWish=*firstWish;
-        lastJumpFirstSpeed=firstSpeed; return jumpTakeoffClear;
+        lastJumpFirstSpeed=firstSpeed; lastJumpExtra=extraJump; return jumpTakeoffClear;
+    }
+    bool DoubleJumpClear(const idVec3&,const idVec3&,float,float,float,float,idVec3* =nullptr) {
+        ++doubleJumpChecks; return doubleJumpClear;
     }
     bool recoveryStepClear=false;
     int recoveryStepChecks=0;
@@ -353,7 +381,7 @@ struct Nav {
     }
 } navMesh;
 struct Command { int buttons=0; };
-struct SpeedCVar { float GetFloat() const { return 320; } } pm_speed;
+struct SpeedCVar { float val=320; float GetFloat() const { return val; } } pm_speed{320}, pm_jumpheight{48};
 struct usercmd_t { int upmove=0,forwardmove=0,rightmove=0,buttons=0; int angles[3]={}; };
 struct rvGameState { bool IsType(int) const { return false; } };
 struct rvFreezeTagGameState : rvGameState {
@@ -365,9 +393,17 @@ const int MASK_PLAYERSOLID=1;
 idVec3 lastEdgeProbe;
 struct idGameLocal {
     int time=1000,numClients=0,framenum=0;
+    bool classicRuleset=false;
+    bool IsClassicRuleset() const { return classicRuleset; }
     int GetMSec() const { return 16; }
     Args serverInfo;
-    struct { rvGameState* GetGameState() { return nullptr; } } mpGame;
+    struct {
+        bool instagib=false;
+        int modifiers=0;
+        rvGameState* GetGameState() { return nullptr; }
+        bool IsInstagib() const { return instagib; }
+        bool HasModifier(int mod) const { return (modifiers & mod) != 0; }
+    } mpGame;
     idVec3 GetCurrentGravity(const idPlayer*) const { return {0,0,-800}; }
     float edgeFloor=0;
     void TraceBounds(idPlayer*,trace_t& trace,const idVec3& start,const idVec3&,const idBounds&,int,idPlayer*) {
@@ -384,7 +420,7 @@ struct idGameLocal {
     idPlayer* GetClientByNum(int i) { return entities[i] && entities[i]->IsType(idPlayer::GetClassType()) ? static_cast<idPlayer*>(entities[i]) : nullptr; }
     Command commands[64];
     Command* usercmds=commands;
-    Link spawnedEntities;
+    Link spawnedEntities, activeEntities;
     bool padContact=true;
     int contactTests=0;
     bool ContentsModel(const idEntity*,const idVec3&,const idClipModel*,const idMat3&,int,
@@ -439,7 +475,7 @@ struct rvBotManager {
     bool PadApproachOf(int i,int& pad,int& since,idVec3& launch,idVec3& landing) const;
 } botManager;
 struct botItemCandidate_t { idItem* item; float utility,score; };
-struct botItemOption_t { idItem* item; float utility; int pendingMsec; int node; };
+struct botItemOption_t { idItem* item; float utility; int pendingMsec; int node; float itemLeg; };
 struct rvBot {
     bool probeAirActive=false;
     idVec3 probeAirDirection;
@@ -451,16 +487,18 @@ struct rvBot {
     int clientNum=0,pathCorner=0,pathTime=0,goalType=BOTGOAL_ROAM,goalGiveUpTime=0;
     int goalCommitUntil=0,goalProgressTime=1000,objectiveKind=BOTOBJ_NONE,repathFailures=0,combatSteeringTime=0;
     int enemyPathTime=0,nextGoalSelectTime=0,holdUntil=0,noRouteSince=0;
-    int traversalCorner=-1,stuckPathCorner=0,goalSelectedTime=0;
+    int traversalCorner=-1,stuckPathCorner=0,goalSelectedTime=0,goalItemWaitStart=0;
     int padHoldSince=0,stuckTime=0,stuckChecks=0,unstickUntil=0,traversalStartTime=0;
-    int padApproachEntity=-1,padApproachSince=0,padApproachTime=0,airRecoverReported=0,airRecoverLanded=0;
+    int padApproachEntity=-1,padApproachSince=0,padApproachTime=0,airRecoverReported=0,airRecoverLanded=0,jumpPressTime=0;
+    int hookPhase=BOTHOOK_NONE;
     bool airRecoverSliding=false;
     bool airRecovering=false;
     int knockbackTime=0,airborneSince=0,airRecoverPlanTime=0,knockbackFrameTime=-1;
     idVec3 knockbackFrameKick;
     bool airborneVoluntary=false;
     idVec3 airRecoverWish;
-    int LiquidAtFeet() const { return 0; }
+    int liquidAtFeet=0;
+    int LiquidAtFeet() const { return liquidAtFeet; }
     idVec3 padApproachLaunch,padApproachLanding;
     float goalUtility=0,goalBestDistance=idMath::INFINITY,stuckCornerDistance=idMath::INFINITY;
     bool objectiveHoldPosition=false,traversalEntered=false,goalItemPending=false;
@@ -471,6 +509,12 @@ struct rvBot {
     int dodgeHopStartTime=0,dodgeHopCheckTime=0;
     idVec3 dodgeHopDirection;
     float dodgeHopWishSpeed=0;
+    bool strafeJumpActive=false,strafeJumpAirborne=false;
+    float strafeJumpSide=1.0f;
+    int strafeJumpStartTime=0,strafeJumpCheckTime=0;
+    idVec3 strafeJumpRouteDir;
+    bool crouchSlideActive=false;
+    int crouchSlideEndTime=0;
     int recoverSearchTime=0,recoverWanderUntil=0;
     bool recoverValid=false;
     idVec3 recoverTarget;
@@ -479,10 +523,11 @@ struct rvBot {
     bool outmatched=false,selfStrong=false;
     float advantage=1.0f,weaponPower=1.0f;
     idVec3 goalOrigin,traversalStartOrigin;
-    idEntityPtr<idEntity> goalEntity;
+    idEntityPtr<idEntity> goalEntity,hordeTarget;
+    bool hordeTargetVisible=false;
     rvNavPath path;
     idEntityPtr<idPlayer> enemy,lastAttacker;
-    int lastAttackerTime=0,enemyLastSeenTime=0,enemyLastHeardTime=0,nextHearingTime=0;
+    int lastAttackerTime=0,enemyLastSeenTime=0,enemyLastHeardTime=0,nextHearingTime=0,enemyFireTime=0;
     int nextMistakeTime=0,onTargetTime=0;
     bool targetPickBest=true,aimBeliefValid=false,aimTrackValid=false;
     idVec3 enemyVisiblePoint,enemyLastSeenOrigin,enemyLastSeenVelocity;
@@ -499,6 +544,7 @@ struct rvBot {
     void TryDodgeJump(idPlayer*,const idVec3&,usercmd_t&);
     bool HoldDodgeJump(idPlayer*,usercmd_t&);
     void ResetDodgeJump();
+    void ResetStrafeJump();
     bool RecoverToNavMesh(idPlayer*,usercmd_t&);
     idVec3 AvoidLiquidHazard(const idVec3& direction) const { return direction; }
     bool AtObjectiveHoldPosition(idPlayer*) const;
@@ -508,8 +554,15 @@ struct rvBot {
     float BestWeaponPower(idPlayer*) const { return weaponPower; }
     bool IsAvoided(const idEntity* e) const { return std::find(avoided.begin(),avoided.end(),e)!=avoided.end(); }
     void Avoid(idEntity* e,int) { if(e) { avoided.push_back(e); ++abandoned; } }
+    void RememberRoamPoint(const idVec3&) {}
     void QueueChat(int,const char*,const char*,const char*) { ++denied; }
     idVec3 EnemyPursuitOrigin() const { return enemyLastSeenOrigin; }
+    // Horde (MP-26): the monster on offer and whether the bot is in reach of it
+    idEntity* hordeMonster=nullptr;
+    bool hordeHold=false;
+    idEntity* NearestHordeMonster(idPlayer*) const { return HordeMonsterAlive(hordeMonster) ? hordeMonster : nullptr; }
+    bool HordeMonsterAlive(const idEntity* m) const { return m && !m->hidden; }
+    bool HoldingHordeStandoff(idPlayer*,const idEntity* m) const { return hordeHold && m==hordeMonster; }
     float ItemUtility(idPlayer*,idItem* item) const { return item->utility; }
     bool IsEnemy(idPlayer* self,idPlayer* other) const { return other && other!=self && other->health>0; }
     bool CanSee(idPlayer*,idEntity* e,idVec3* point) const {
@@ -555,6 +608,7 @@ bool BotCombatProjectileLingers(const idProjectile* p) {
            p->spawnArgs.GetString("def_residual_damage","")[0];
 }
 botCombatProjectileImpact_t BotCombatFindProjectileImpact(idProjectile*,idPlayer*,float,int) { ++impactSweeps; return fixtureImpact; }
+idVec3 BotCombatTrajectoryPoint(const idVec3& o,const idVec3& v,const idVec3& g,float t) { return o+v*t+g*(0.5f*t*t); }
 float BotCombatProjectileDistanceAtTime(const idBounds& bounds,idVec3 sv,idVec3 p,idVec3 v,idVec3 g,float t,idVec3* point) {
     *point=p+v*t+g*(0.5f*t*t); return (bounds+sv*t).ShortestDistance(*point);
 }
@@ -594,6 +648,7 @@ bool rvBotManager::PadApproachOf(int i,int& pad,int& since,idVec3& launch,idVec3
 
 void Reset() {
     gameLocal=idGameLocal(); gameLocal.usercmds=gameLocal.commands;
+    rvMPModifiers::knockbackScale=1.0f; rvMPModifiers::fallDamageScale=1.0f;
     botManager=rvBotManager(); commonObject.warnings=0;
     navMesh=Nav(); fixtureObjective={}; fixtureImpact={}; impactSweeps=0; moveDirectionSafe=true; airLandingUnsafe=false;
     airChoiceSet=false; airChoices=0;
@@ -685,6 +740,19 @@ void TestGoals() {
     doomed.UpdateGoal(&self);
     CHECK(doomed.goalType!=BOTGOAL_ENEMY);
     old.utility=1;
+    // Horde: with no player to fight, a monster is hunted over a wander, the
+    // route refreshes as it moves, and in reach the bot holds and fights.
+    {
+        Reset(); idEntity monster; monster.physics.origin={300,0,0};
+        rvBot hunter; hunter.hordeMonster=&monster;
+        hunter.UpdateGoal(&self);
+        CHECK(hunter.goalType==BOTGOAL_MONSTER && hunter.goalEntity.GetEntity()==&monster && !hunter.path.IsEmpty());
+        hunter.hordeHold=true; gameLocal.time+=1000; hunter.UpdateGoal(&self);
+        CHECK(hunter.goalType==BOTGOAL_MONSTER && hunter.path.IsEmpty());
+        // a dead or vanished monster is let go
+        monster.hidden=true; hunter.hordeHold=false; navMesh.roam=true; gameLocal.time+=1000; hunter.UpdateGoal(&self);
+        CHECK(hunter.goalType!=BOTGOAL_MONSTER);
+    }
     // A fresh wander must replace the previous goal's distance baseline.
     Reset(); navMesh.roam=true; rvBot wander; wander.goalBestDistance=10;
     wander.UpdateGoal(&self); CHECK(wander.goalBestDistance==800);
@@ -708,6 +776,16 @@ void TestGoals() {
     weak.enemyLastSeenTime=gameLocal.time; weak.advantage=0.2f;
     weak.UpdateGoal(&self);
     CHECK(weak.outmatched && weak.goalType==BOTGOAL_ITEM && weak.goalEntity.GetEntity()==&armor);
+    // Quad Hog: a bot outnumbered in health/power against the Quad Hog still
+    // presses the hog instead of retreating.
+    Reset(); botManager.items.push_back(&armor);
+    gameLocal.mpGame.modifiers=MPMOD_QUADHOG;
+    foe.powerups=(1<<POWERUP_QUADDAMAGE);
+    rvBot hogHunter; hogHunter.enemy=&foe; hogHunter.enemyLastSeenOrigin=foe.physics.origin;
+    hogHunter.enemyLastSeenTime=gameLocal.time; hogHunter.advantage=0.2f;
+    hogHunter.UpdateGoal(&self);
+    CHECK(!hogHunter.outmatched && hogHunter.goalType==BOTGOAL_ENEMY);
+    foe.powerups=0;
     Reset(); botManager.items.push_back(&armor);
     rvBot strong; strong.enemy=&foe; strong.enemyLastSeenOrigin=foe.physics.origin;
     strong.enemyLastSeenTime=gameLocal.time; strong.advantage=1.5f;
@@ -843,9 +921,17 @@ void TestThreats() {
     Reset(); idPlayer self; idProjectile grenade;
     grenade.physics.origin={150,0,0}; grenade.splash=200; grenade.spawnArgs.Set("detonate_on_fuse","1");
     gameLocal.spawnedEntities.next=&grenade;
+    gameLocal.activeEntities.next=&grenade;
     idProjectile* threat=nullptr; float when=0; idVec3 where;
     CHECK(BotCombatFindIncomingProjectileThreat(&self,0.85f,52,threat,when,where));
     CHECK(threat==&grenade && when==0.25f);
+    // A hidden lingering residual cloud (e.g., detonated Napalm/DMG emit cloud)
+    // stays active and must still register as an incoming splash threat.
+    grenade.hidden=true; grenade.spawnArgs.Set("detonate_on_fuse","0");
+    grenade.spawnArgs.Set("def_residual_damage","damage_napalm");
+    CHECK(BotCombatFindIncomingProjectileThreat(&self,0.85f,52,threat,when,where));
+    CHECK(threat==&grenade && when==0.25f);
+    grenade.hidden=false; grenade.spawnArgs.Set("def_residual_damage","");
     // Explosion reach extends beyond the projectile's maximum travel.
     grenade.spawnArgs.Set("detonate_on_fuse","0"); grenade.physics.origin={1000,0,0}; grenade.physics.velocity={-1000,0,0};
     fixtureImpact.collided=true; fixtureImpact.terminating=true; fixtureImpact.time=0.85f; fixtureImpact.point={150,0,0};
@@ -861,7 +947,7 @@ void TestThreats() {
     grenade.spawnArgs.Set("detonate_on_fuse","0"); fixtureImpact={};
     CHECK(!BotCombatFindIncomingProjectileThreat(&self,0.85f,52,threat,when,where));
     CHECK(impactSweeps==0 && threat==nullptr && when==0);
-    std::puts("Threat broad phase: stationary fuse, distant rocket splash, grenade bounce, cheap remote rejection: PASS");
+    std::puts("Threat broad phase: stationary fuse, hidden residual cloud, distant rocket splash, grenade bounce, cheap remote rejection: PASS");
 }
 void TestNetwork() {
     Reset(); idPlayer bot,observer,other; observer.spectating=true; observer.spectator=1;
@@ -1762,7 +1848,138 @@ void TestSelfKnockback() {
     navMesh={};
     std::puts("Self splash: supported slide, exposure, future pose, exact push scaling and timer: PASS");
 }
+void TestBotAuditFixes() {
+    // 1. BotMaxSafeFallDelta honors Instagib and FallDamageScale.
+    {
+        Reset(); idPlayer self; self.health=3;
+        self.spawnArgs.Set("soft_fall_delta","40"); self.spawnArgs.Set("hard_fall_delta","60");
+        self.spawnArgs.Set("fatal_fall_delta","0");
+        gameLocal.damageDefs["damage_softfall"].Set("damage","5");
+        gameLocal.damageDefs["damage_hardfall"].Set("damage","10");
+        CHECK(BotMaxSafeFallDelta(&self)==40);
+        gameLocal.mpGame.instagib=true;
+        CHECK(BotMaxSafeFallDelta(&self)==idMath::INFINITY);
+        gameLocal.mpGame.instagib=false; rvMPModifiers::fallDamageScale=0.0f;
+        CHECK(BotMaxSafeFallDelta(&self)==idMath::INFINITY);
+        rvMPModifiers::fallDamageScale=0.5f;
+        CHECK(BotMaxSafeFallDelta(&self)==40); // ceil(5*0.5)=3 >= 3 HP -> soft fall still lethal
+        self.health=4;
+        CHECK(BotMaxSafeFallDelta(&self)==60); // soft=3 (<4 safe), hard=5 (>=4 lethal)
+    }
+    // 2. Lava pin-and-burn escape: when already standing on hazardous floor,
+    //    BotDeadlyDropAt does not refuse steps across the pool, while real voids stay refused.
+    {
+        Reset(); idPlayer self;
+        self.physics.origin={-50,0,-1200}; // hazardous (z < -1000)
+        gameLocal.edgeFloor=-1200;
+        CHECK(!BotDeadlyDropAt(&self,{-30,0,-1200})); // solid floor inside hazard: can walk out
+        CHECK(BotDeadlyDropAt(&self,{10,0,-1200}));   // real void (start.x > 0): still refused
+        self.physics.origin={-50,0,0}; // safe ground: stepping into hazard is refused
+        CHECK(BotDeadlyDropAt(&self,{-30,0,0}));
+    }
+    // 3. Stacked pad flights separated vertically (>256u) do not block each other.
+    {
+        Reset();
+        CHECK(BotPadFlightsShareCorridor({0,0,0},{0,800,0},{0,800,64},{0,0,64}));
+        CHECK(!BotPadFlightsShareCorridor({0,0,0},{0,800,0},{0,800,400},{0,0,400}));
+    }
+    // 4. Invisible flag carriers and recently-firing invisible players are visible.
+    {
+        Reset(); idPlayer self,foe; foe.entityNumber=1; foe.physics.origin={300,0,0};
+        foe.invisible=true; gameLocal.entities[0]=&self; gameLocal.entities[1]=&foe; gameLocal.numClients=2;
+        rvBot b; b.UpdateEnemy(&self); CHECK(b.enemy.GetEntity()==nullptr);
+        foe.carriesObjective=true; b.UpdateEnemy(&self); CHECK(b.enemy.GetEntity()==&foe);
+        foe.carriesObjective=false; b.enemy=nullptr; b.enemyLastSeenTime=0;
+        foe.lastWeaponFireTime=gameLocal.time-200; b.UpdateEnemy(&self); CHECK(b.enemy.GetEntity()==&foe);
+    }
+    // 5. Hearing does not clobber a recent visual contact's exact position/velocity.
+    {
+        Reset(); idPlayer self,foe; foe.entityNumber=1; foe.visible=false;
+        foe.physics.origin={400,0,0}; gameLocal.entities[0]=&self; gameLocal.entities[1]=&foe; gameLocal.numClients=2;
+        rvBot b; b.enemy=&foe; b.enemyLastSeenTime=gameLocal.time-200;
+        b.enemyLastSeenOrigin={400,50,0}; b.enemyLastSeenVelocity={0,300,0};
+        botManager.noises[1]={{400,0,0},1700,gameLocal.time};
+        b.UpdateHearing(&self);
+        CHECK(b.enemyLastHeardTime==gameLocal.time);
+        CHECK(b.enemyLastSeenOrigin.Compare({400,50,0}) && b.enemyLastSeenVelocity.Compare({0,300,0}));
+    }
+    // 6. HandleJumpTakeoff on an odd frame over supported ground keeps run-up momentum instead of braking.
+    {
+        Reset(); idPlayer self; gameLocal.entities[0]=&self; self.pfl.onGround=true;
+        rvBot bot; bot.path.Append({0,0,0}); bot.path.Append({200,0,0},NAVTRAVEL_JUMP);
+        bot.pathCorner=1; bot.traversalStartTime=gameLocal.time;
+        self.physics.origin={0,0,0}; self.physics.velocity={300,0,0};
+        gameLocal.framenum=1; usercmd_t cmd{};
+        CHECK(bot.HandleJumpTakeoff(&self,cmd) && cmd.upmove==0 && cmd.forwardmove>0);
+    }
+    // 7. Crossfire from behind does not drop an actively tracked target or ping-pong enemyFireTime.
+    {
+        Reset(); idPlayer self,a,b; a.entityNumber=1; b.entityNumber=2;
+        a.physics.origin={-300,50,0}; b.physics.origin={-250,-50,0};
+        a.targetScore=10; b.targetScore=4;
+        gameLocal.entities[0]=&self; gameLocal.entities[1]=&a; gameLocal.entities[2]=&b; gameLocal.numClients=3;
+        rvBot bot; bot.enemy=&a; bot.enemyLastSeenTime=gameLocal.time;
+        bot.lastAttacker=&b; bot.lastAttackerTime=gameLocal.time;
+        bot.enemyFireTime=gameLocal.time+250;
+        bot.UpdateEnemy(&self);
+        CHECK(bot.enemy.GetEntity()==&a);
+        // Once the reaction window completes, a significantly better visible attacker can take over.
+        bot.enemyFireTime=gameLocal.time;
+        bot.UpdateEnemy(&self);
+        CHECK(bot.enemy.GetEntity()==&b);
+    }
+    // 8. HoldDodgeJump and RecoverInAir grounded runout yield immediately in liquid so
+    //    UpdateLiquidMovement can swim or escape lava/slime.
+    {
+        Reset(); idPlayer self; gameLocal.entities[0]=&self; self.pfl.onGround=false;
+        rvBot bot; bot.dodgeHopActive=true; bot.dodgeHopStartTime=gameLocal.time-50;
+        bot.dodgeHopDirection={1,0,0}; bot.liquidAtFeet=1;
+        usercmd_t cmd{};
+        CHECK(!bot.HoldDodgeJump(&self,cmd) && !bot.dodgeHopActive);
+        self.pfl.onGround=true; self.physics.velocity={250,0,0};
+        bot.airRecovering=true; bot.airRecoverSliding=true;
+        CHECK(!bot.RecoverInAir(&self,cmd) && !bot.airRecovering && !bot.airRecoverSliding);
+    }
+    // 9. ApplyMove cancels 3D view-pitch vertical drift while swimming level,
+    //    leaving dry ground and explicit climb/dive upmove untouched.
+    {
+        Reset(); idPlayer self; gameLocal.entities[0]=&self;
+        rvBot bot; bot.aimAngles={30.0f,0.0f,0.0f}; // looking 30 deg down: sin(30)=+0.5
+        usercmd_t cmd{};
+        self.physics.waterLevel=WATERLEVEL_NONE;
+        bot.ApplyMove({1,0,0},cmd);
+        CHECK(cmd.forwardmove==127 && cmd.upmove==0);
+        cmd={}; self.physics.waterLevel=WATERLEVEL_WAIST;
+        bot.ApplyMove({1,0,0},cmd);
+        CHECK(cmd.forwardmove==127 && cmd.upmove==64); // cancels -sin(30)*127 = -63.5
+        cmd={}; cmd.upmove=-127; // explicit dive must not be overwritten
+        bot.ApplyMove({1,0,0},cmd);
+        CHECK(cmd.upmove==-127);
+    }
+    // 10. HandleJumpTakeoff fires Classic double jump hop #2 on the very first
+    //     grounded frame (even on an odd framenum) with +100 u/s boost, and
+    //     preserves uphill acceleration on ramp jumps.
+    {
+        Reset(); idPlayer self; gameLocal.entities[0]=&self; self.pfl.onGround=true;
+        gameLocal.classicRuleset=true; gameLocal.framenum=1; // odd frame!
+        self.physics.classicJumpTime=250; self.physics.jumpHeld=false;
+        self.physics.velocity={280,0,0};
+        navMesh.jumpTakeoffClear=true;
+        rvBot bot; bot.path.Append({0,0,0}); bot.path.Append({160,0,100},NAVTRAVEL_DOUBLEJUMP);
+        bot.pathCorner=1; bot.traversalStarted=true; bot.traversalStartTime=gameLocal.time-150;
+        usercmd_t cmd{};
+        CHECK(bot.HandleJumpTakeoff(&self,cmd) && cmd.upmove==127 && navMesh.lastJumpExtra==CLASSIC_DOUBLE_JUMP_BOOST);
+        // Ramp jump with low speed accelerates uphill while supported floor exists.
+        navMesh.jumpTakeoffClear=false; gameLocal.framenum=0;
+        self.physics.classicJumpTime=0; self.physics.velocity={60,0,0};
+        bot.path.Clear(); bot.path.Append({0,0,0}); bot.path.Append({180,0,96},NAVTRAVEL_RAMPJUMP);
+        bot.pathCorner=1; bot.traversalStarted=false; cmd={};
+        CHECK(bot.HandleJumpTakeoff(&self,cmd) && cmd.upmove==0 && cmd.forwardmove>0);
+    }
+    std::puts("Bot audit fixes: fall modifiers, lava escape, pad Z-corridor, invis reveal, hearing fix, odd-frame takeoff, crossfire stability, swim/double/ramp navigation: PASS");
+}
 int main(int argc,char** argv) {
+    if(argc==1) TestBotAuditFixes();
     if(argc==1 || !std::strcmp(argv[1],"movement")) TestRimSteering();
     if(argc==1 || !std::strcmp(argv[1],"selfknock")) TestSelfKnockback();
     if(argc==1 || !std::strcmp(argv[1],"goals")) TestGoals();

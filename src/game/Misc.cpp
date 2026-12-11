@@ -4,10 +4,11 @@ Various utility objects and functions.
 
 */
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
+#include "mp/match/MatchDeadline.h"
 
 // RAVEN BEGIN
 // nmckenzie: added ai
@@ -126,10 +127,7 @@ bool idPlayerStart::ClientReceiveEvent( int event, int time, const idBitMsg &msg
 			float z = msg.ReadFloat();
 
 			idVec3 prevOrigin( x, y, z );
-// RAVEN BEGIN
-// jnewquist: Use accessor for static class type 
 			if ( player != NULL && player->IsType( idPlayer::GetClassType() ) ) {
-// RAVEN END
 				Event_TeleportEntity( player, false, prevOrigin );
 			}
 			return true;
@@ -198,7 +196,14 @@ void idPlayerStart::TeleportPlayer( idPlayer *player ) {
 	const char *viewName = spawnArgs.GetString( "visualView", "" );
 	idEntity *ent = viewName ? gameLocal.FindEntity( viewName ) : NULL;
 
-	if ( f && ent ) {
+	// openQ4: the player draws the view through this entity as an idCamera every
+	// frame; a map that names any other entity here teleports directly instead
+	if ( ent && !ent->IsType( idCamera::GetClassType() ) ) {
+		gameLocal.Warning( "%s: visualView '%s' is not a camera; teleporting directly", name.c_str(), viewName );
+		ent = NULL;
+	}
+
+	if ( f && ent && !player->spectating ) {
 		// place in private camera view for some time
 		// the entity needs to teleport to where the camera view is to have the PVS right
 		player->Teleport( ent->GetPhysics()->GetOrigin(), ang_zero, this );
@@ -214,7 +219,7 @@ void idPlayerStart::TeleportPlayer( idPlayer *player ) {
 
 		// multiplayer hijacked this entity, so only push the player in multiplayer
 		if ( gameLocal.isMultiplayer ) {
-			//push
+			// push
 			idVec3 impulse( pushVel, 0, 0 );
 			impulse *= GetPhysics( )->GetAxis ( );
 			player->ApplyImpulse( gameLocal.world, 0, player->GetPhysics( )->GetOrigin( ), impulse );
@@ -237,6 +242,26 @@ void idPlayerStart::Teleport( idEntity* other ) {
 
 void idPlayerStart::Event_TeleportEntity( idEntity* activator, bool predicted, idVec3& prevOrigin ) {
 	idPlayer *player;
+
+	// openQ4 MP-26: a Horde monster that walks into a teleporter comes out of
+	// it as a player does, with a player's teleport effects, but only once
+	// the exit is clear (no telefrag)
+	if ( gameLocal.isMultiplayer && !gameLocal.isClient && activator->IsType( idAI::GetClassType() ) &&
+		static_cast< idAI * >( activator )->HordeTargeting() ) {
+		const idVec3 oldOrigin = activator->GetPhysics()->GetOrigin();
+		if ( static_cast< idAI * >( activator )->HordeTeleportTo( GetPhysics()->GetOrigin(), GetPhysics()->GetAxis().ToAngles() ) ) {
+			gameLocal.DPrintf( "Horde: %s took the teleporter to %s\n", activator->GetName(), GetName() );
+			const idDecl *enter = ( const idDecl * )declManager->FindEffect( "effects/mp/player_teleport.fx", false );
+			const idDecl *exit = ( const idDecl * )declManager->FindEffect( "effects/mp/player/teleport.fx", false );
+			if ( enter != NULL ) {
+				gameLocal.PlayEffect( enter, oldOrigin, idVec3( 0, 0, 1 ).ToMat3(), false, vec3_origin, true );
+			}
+			if ( exit != NULL ) {
+				gameLocal.PlayEffect( exit, activator->GetPhysics()->GetOrigin(), idVec3( 0, 0, 1 ).ToMat3(), false, vec3_origin, true );
+			}
+		}
+		return;
+	}
 
 	if ( activator->IsType( idPlayer::GetClassType() ) ) {
 		player = static_cast<idPlayer*>( activator );
@@ -278,13 +303,13 @@ void idPlayerStart::Event_TeleportEntity( idEntity* activator, bool predicted, i
 		} else {
 			idVec3 oldOrigin;
 			
-			if( gameLocal.isServer || prevOrigin == vec3_zero ) {
+			if ( gameLocal.isServer || prevOrigin == vec3_zero ) {
 				oldOrigin = activator->GetPhysics()->GetOrigin();
 			} else {
 				oldOrigin = prevOrigin;
 			}
 
-			if ( gameLocal.isServer ) {
+			if ( gameLocal.isServer && !player->spectating ) {
 				idBitMsg	msg;
 				byte		msgBuf[MAX_EVENT_PARAM_SIZE];
 
@@ -299,7 +324,7 @@ void idPlayerStart::Event_TeleportEntity( idEntity* activator, bool predicted, i
 
 			TeleportPlayer( player );
 
-			if( gameLocal.isMultiplayer ) {
+			if ( gameLocal.isMultiplayer ) {
 				gameLocal.PlayEffect( player->spawnArgs, "fx_teleport_enter", oldOrigin, idVec3(0,0,1).ToMat3(), false, vec3_origin );
 				gameLocal.PlayEffect( player->spawnArgs, "fx_teleport", player->GetPhysics()->GetOrigin(), idVec3(0,0,1).ToMat3(), false, vec3_origin );
 			}
@@ -641,6 +666,13 @@ void idDamagable::Spawn( void ) {
 	}
 }
 
+void idDamagable::ThinkMatchPaused( int deltaMsec ) {
+	idEntity::ThinkMatchPaused( deltaMsec );
+	mpMatchShiftOptionalDeadline( invincibleTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( stageEndTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( nextTriggerTime, deltaMsec );
+}
+
 /*
 ================
 idDamagable::BecomeBroken
@@ -895,7 +927,7 @@ void idDamagable::ExecuteStage ( void ) {
 							 true );
 			}
 		} else {
-			gameLocal.PlayEffect ( gameLocal.GetEffect ( *stageDict, "fx_explode" ), 
+			gameLocal.PlayEffect ( gameLocal.GetEffect ( *stageDict, kv->GetKey() ), 
 								   GetPhysics()->GetOrigin() + GetStageVector ( va("offset_%s", kv->GetKey().c_str() ) ) * GetPhysics()->GetAxis(), 
 								   GetStageVector ( va("dir_%s", kv->GetKey().c_str() ), "1 0 0" ).ToMat3() );
 		}
@@ -988,7 +1020,7 @@ float idDamagable::GetStageFloat	( const char* key, const char* defaultString ) 
 	if ( stageDict->GetFloat ( va("%s_min", key ), "", minValue ) ) {
 		float maxValue;
 		stageDict->GetFloat ( va("%s_max", key), va("%g",minValue), maxValue );
-		return minValue + (maxValue - minValue) * gameLocal.random.CRandomFloat ( );
+		return minValue + (maxValue - minValue) * gameLocal.random.RandomFloat ( );
 	}
 	
 	return stageDict->GetFloat ( key, defaultString );
@@ -1004,7 +1036,7 @@ int idDamagable::GetStageInt	( const char* key, const char* defaultString ) cons
 	if ( stageDict->GetInt ( va("%s_min", key ), "", minValue ) ) {
 		int maxValue;
 		stageDict->GetInt ( va("%s_max", key), va("%d",minValue), maxValue );
-		return minValue + (maxValue - minValue) * gameLocal.random.CRandomFloat ( );
+		return minValue + (maxValue - minValue) * gameLocal.random.RandomFloat ( );
 	}
 	
 	return stageDict->GetInt ( key, defaultString );
@@ -1336,6 +1368,25 @@ void idForceField::Spawn( void ) {
 }
 
 /*
+================
+idForceField::GetForceFieldBounds
+
+The brush clip belongs to idForce_Field after Spawn, not to the entity physics
+object.  Navigation and other systems that need the live activation volume
+must query the model that actually evaluates contacts.
+================
+*/
+bool idForceField::GetForceFieldBounds( idBounds &bounds ) const {
+	const idClipModel *clipModel = forceField.GetClipModel();
+	if ( !clipModel ) {
+		return false;
+	}
+
+	bounds = clipModel->GetAbsBounds();
+	return true;
+}
+
+/*
 ===============
 idForceField::Event_Toggle
 ================
@@ -1424,7 +1475,8 @@ void rvJumpPad::Think( void ) {
 		// If force has been applied to an entity and jump pad effect hasnt been played for a bit
 		// then play it now.
 		if ( forceField.GetLastApplyTime ( ) - lastEffectTime > JUMPPAD_EFFECT_DELAY ) {
-			const idVec3 fxOrigin = JumpPadEffectOrigin(this);
+			// openQ4: SP plays the jump effect at the pad's centre; MP keeps the retail origin
+			const idVec3 fxOrigin = gameLocal.isMultiplayer ? renderEntity.origin : JumpPadEffectOrigin(this);
 
 			// start locally
 			StartSound( "snd_jump", SND_CHANNEL_ITEM, 0, false, NULL );
@@ -1486,8 +1538,13 @@ void rvJumpPad::Event_FindTargets( void ) {
 		vert = (diff * localGravityNormal) * localGravityNormal;
 		
 		// Determine how long it would take to cover the distance along the gravity vector
-		time = idMath::Sqrt( vert.Length() / (0.5f * localGravity.Length()) );
-		if ( !time ) {
+		const float gravLen = localGravity.Length();
+		if ( gravLen <= FLT_EPSILON ) {
+			PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		time = idMath::Sqrt( vert.Length() / ( 0.5f * gravLen ) );
+		if ( time <= FLT_EPSILON ) {
 			PostEventMS( &EV_Remove, 0 );
 			return;
 		}
@@ -1517,7 +1574,8 @@ rvJumpPad::ClientReceiveEvent
 bool rvJumpPad::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	switch ( event ) {
 	case EVENT_JUMPFX: {
-		const idVec3 fxOrigin = JumpPadEffectOrigin(this);
+		// openQ4: SP plays the jump effect at the pad's centre; MP keeps the retail origin
+		const idVec3 fxOrigin = gameLocal.isMultiplayer ? renderEntity.origin : JumpPadEffectOrigin(this);
 
 		if ( spawnArgs.GetString( "fx_jump" )[ 0 ] ) {
 			PlayEffect( "fx_jump", fxOrigin, effectAxis, false, vec3_origin, false );
@@ -2134,9 +2192,9 @@ void idAnimated::Event_LaunchMissiles( const char *projectilename, const char *s
 // RAVEN BEGIN
 // nmckenzie: Do this now.  No delays.  No event loops or updates.  Just a straightforward DO THIS.  Tacky.
 	if ( numshots == 1 && framedelay == 0 ){
-		Event_LaunchMissilesUpdate ( launch, target, 1, 0 );
+		Event_LaunchMissilesUpdate ( launch, target, 0, 0 );
 	}
-	else{
+	else if ( numshots > 0 ) {
 		ProcessEvent( &EV_LaunchMissilesUpdate, launch, target, numshots - 1, framedelay );
 	}
 // RAVEN END
@@ -2183,6 +2241,11 @@ idAnimated::Event_PlayAnim
 */
 void idAnimated::Event_PlayAnim( int channel, const char *animname ) {
 	int anim;
+
+	if ( channel < 0 || channel >= ANIM_NumAnimChannels ) {
+		idThread::ReturnFloat( false );
+		return;
+	}
 	
 	anim = animator.GetAnim( animname );
 	if ( !anim ) {
@@ -2206,6 +2269,10 @@ idAnimated::Event_PlayCycle
 void idAnimated::Event_PlayCycle( int channel, const char *animname ) {
 	int anim;
 
+	if ( channel < 0 || channel >= ANIM_NumAnimChannels ) {
+		return;
+	}
+
 	anim = animator.GetAnim( animname );
 	if ( !anim ) {
 		gameLocal.Warning( "missing '%s' animation on '%s' (%s)", animname, name.c_str(), GetEntityDefName() );
@@ -2224,6 +2291,10 @@ idAnimated::Event_AnimDone2
 ===============
 */
 void idAnimated::Event_AnimDone2( int channel, int blend ) {
+	if ( channel < 0 || channel >= ANIM_NumAnimChannels ) {
+		idThread::ReturnInt( true );
+		return;
+	}
 	if ( animDoneTime[channel] - FRAME2MS( blend ) <= gameLocal.time ) {
 		idThread::ReturnInt( true );
 	} else {
@@ -4078,8 +4149,11 @@ void idEarthQuake::Think( void ) {
 			}
 			return;
 		}
-		float shakeVolume = soundSystem->CurrentShakeAmplitudeForPosition( SOUNDWORLD_GAME, gameLocal.time, gameLocal.GetLocalPlayer()->firstPersonViewOrigin );
-		gameLocal.RadiusPush( GetPhysics()->GetOrigin(), 256, 1500 * shakeVolume, this, this, 1.0f, true );
+		idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+		if ( localPlayer != NULL ) {
+			float shakeVolume = soundSystem->CurrentShakeAmplitudeForPosition( SOUNDWORLD_GAME, gameLocal.time, localPlayer->firstPersonViewOrigin );
+			gameLocal.RadiusPush( GetPhysics()->GetOrigin(), 256, 1500 * shakeVolume, this, this, 1.0f, true );
+		}
 	}
 	BecomeInactive( TH_UPDATEVISUALS );
 }
@@ -4417,7 +4491,9 @@ void idFuncRadioChatter::Event_Activate( idEntity *activator ) {
 
 // RAVEN BEGIN
 // bdube: replaced named event with method
-	player->StartRadioChatter();
+	if ( player ) {
+		player->StartRadioChatter();
+	}
 // twhitaker: for isActive() script event
 	isActive = true;
 // RAVEN END
@@ -4427,8 +4503,10 @@ void idFuncRadioChatter::Event_Activate( idEntity *activator ) {
 		if ( shader && shader->IsVO_ForPlayer()){
 			isDirectedAtPlayer = true;
 		}
-		player->StartSoundShader( shader, SND_CHANNEL_RADIO, SSF_GLOBAL, false, &length );
-		time = MS2SEC( length + 150 );
+		if ( player ) {
+			player->StartSoundShader( shader, SND_CHANNEL_RADIO, SSF_GLOBAL, false, &length );
+			time = MS2SEC( length + 150 );
+		}
 	}
 
 	if ( player && player->GetHud() ) {
@@ -4448,11 +4526,13 @@ idFuncRadioChatter::Event_ResetRadioHud
 void idFuncRadioChatter::Event_ResetRadioHud( idEntity *activator ) {
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 
-	idPlayer *player = ( activator->IsType( idPlayer::GetClassType() ) ) ? static_cast<idPlayer *>( activator ) : gameLocal.GetLocalPlayer();
+	idPlayer *player = ( activator && activator->IsType( idPlayer::GetClassType() ) ) ? static_cast<idPlayer *>( activator ) : gameLocal.GetLocalPlayer();
 // RAVEN END
 // RAVEN BEGIN
 // bdube: replaced named event with method
-	player->StopRadioChatter();
+	if ( player ) {
+		player->StopRadioChatter();
+	}
 // twhitaker: for isActive() script event
 	isActive = false;
 // RAVEN END
@@ -4466,6 +4546,16 @@ idFuncRadioChatter::Event_ResetRadioHud
 */
 void idFuncRadioChatter::Event_IsActive( void ) {
 	idThread::ReturnFloat( static_cast< float >( isActive ) );
+}
+
+/*
+================
+idFuncRadioChatter::IsPlaying
+================
+*/
+bool idFuncRadioChatter::IsPlaying( void ) {
+	const idFuncRadioChatter *radio = lastRadioChatter.GetEntity();
+	return radio != NULL && radio->isActive;
 }
 
 /*
@@ -4652,7 +4742,7 @@ void idPhantomObjects::Event_Activate( idEntity *activator ) {
 	}
 
 	// scale up the times to fit within throw_time
-	scale = throw_time / time;
+	scale = ( time > 0.0f ) ? ( throw_time / time ) : 0.0f;
 	for( i = 0; i < targetTime.Num(); i++ ) {
 		targetTime[ i ] = gameLocal.time + SEC2MS( shake_time )+ targetTime[ i ] * scale;
 	}
@@ -4740,7 +4830,8 @@ void idPhantomObjects::Think( void ) {
 			if ( !end_time ) {
 				targetTime[ i ] = 0;
 			} else {
-				targetTime[ i ] = gameLocal.time + gameLocal.random.RandomInt( max_wait - min_wait ) + min_wait;
+				const int waitSpan = max_wait - min_wait;
+				targetTime[ i ] = gameLocal.time + ( waitSpan > 0 ? gameLocal.random.RandomInt( waitSpan ) : 0 ) + min_wait;
 			}
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 
@@ -4752,7 +4843,8 @@ void idPhantomObjects::Think( void ) {
 		} else {
 			// this is not the right way to set the angular velocity, but the effect is nice, so I'm keeping it. :)
 			ang.Set( gameLocal.random.CRandomFloat() * shake_ang.x, gameLocal.random.CRandomFloat() * shake_ang.y, gameLocal.random.CRandomFloat() * shake_ang.z );
-			ang *= ( 1.0f - time / shake_time );
+			const float shakeScale = ( shake_time > 0.0f ) ? ( 1.0f - time / shake_time ) : 1.0f;
+			ang *= shakeScale;
 			entPhys->SetAngularVelocity( ang );
 		}
 	}

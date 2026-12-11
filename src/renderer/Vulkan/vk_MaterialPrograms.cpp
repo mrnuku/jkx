@@ -14,6 +14,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // Developer drill for the descriptor-refusal path on a real driver: frame
@@ -57,14 +58,15 @@ std::vector<std::unique_ptr<Program>> programs;
 // key -> version index. A key the full table refused maps to the frame
 // serial it was refused at in rejectedKeys instead, so its sources are not
 // re-read on every draw.
-std::map<std::string, int> currentPrograms;
-std::map<std::string, uint64_t> rejectedKeys;
+std::unordered_map<std::string, int> currentPrograms;
+std::unordered_map<std::string, uint64_t> rejectedKeys;
 std::mutex nativeFamilyMutex;
 std::map<std::string, vkGLSLProgramFamily_t> nativeFamilies;
 // Advances whenever nativeFamilies is cleared, so verdicts cached from
 // VK_MaterialPrograms_NeedsStencil are recomputed against the new sources.
 int nativeFamilyGeneration = 0;
-std::map<std::string, bool> arbTranslatable;
+std::mutex arbTranslatableMutex;
+std::unordered_map<std::string, bool> arbTranslatable;
 std::mutex diagnosticMutex;
 std::set<std::string> diagnostics;
 int suppressedDiagnostics = 0;
@@ -249,6 +251,19 @@ size_t StorageBytes( const Program &program ) {
         + (program.compiled.vertex.size() + program.compiled.fragment.size()) * sizeof( uint32_t );
 }
 
+bool IsGaussianArrayBinding( glslShaderParmBinding_t binding ) {
+    switch ( binding ) {
+    case GLSL_SHADERPARM_GAUSSIAN_SAMPLE_OFFSETS:
+    case GLSL_SHADERPARM_GAUSSIAN_SAMPLE_OFFSETS_HORIZONTAL:
+    case GLSL_SHADERPARM_GAUSSIAN_SAMPLE_OFFSETS_VERTICAL:
+    case GLSL_SHADERPARM_GAUSSIAN_SAMPLE_WEIGHTS:
+    case GLSL_SHADERPARM_GAUSSIAN_SAMPLE_WEIGHTS2:
+        return true;
+    default:
+        return false;
+    }
+}
+
 int ParameterComponents( const newShaderStage_t *stage, int slot ) {
     switch ( stage->shaderParmBindings[slot] ) {
     case GLSL_SHADERPARM_REGISTERS: return stage->shaderParmNumRegisters[slot];
@@ -261,16 +276,33 @@ int ParameterComponents( const newShaderStage_t *stage, int slot ) {
     }
 }
 
-Program *Find( const newShaderStage_t *stage ) {
+static void AppendInt( std::string &out, int value ) {
+    char buf[16];
+    const int n = idStr::snPrintf( buf, sizeof( buf ), "%d", value );
+    if ( n > 0 ) {
+        out.append( buf, static_cast<size_t>( n ) );
+    }
+}
+
+Program *Find( const newShaderStage_t *stage, bool precacheOnly = false ) {
     if ( stage == NULL || !stage->glslProgram ) { return NULL; }
     // Binding names, order and semantic types distinguish shared program names.
     // Numeric register values are per draw and must not cause recompilation.
-    std::string key = stage->glslProgramName;
+    thread_local std::string key;
+    key.clear();
+    key.append( stage->glslProgramName );
     for ( int i = 0; i < stage->numShaderParms; ++i ) {
-        key += "|p:" + std::string( stage->shaderParmNames[i] ) + ":" + std::to_string( stage->shaderParmBindings[i] )
-            + ":" + std::to_string( stage->shaderParmNumRegisters[i] );
+        key.append( "|p:" );
+        key.append( stage->shaderParmNames[i] );
+        key.push_back( ':' );
+        AppendInt( key, stage->shaderParmBindings[i] );
+        key.push_back( ':' );
+        AppendInt( key, stage->shaderParmNumRegisters[i] );
     }
-    for ( int i = 0; i < stage->numShaderTextures; ++i ) { key += "|t:" + std::string( stage->shaderTextureNames[i] ); }
+    for ( int i = 0; i < stage->numShaderTextures; ++i ) {
+        key.append( "|t:" );
+        key.append( stage->shaderTextureNames[i] );
+    }
     auto found = currentPrograms.find( key );
     if ( found != currentPrograms.end() ) { return programs[found->second].get(); }
     if ( RecentlyRejected( key ) ) { return NULL; }
@@ -280,6 +312,9 @@ Program *Find( const newShaderStage_t *stage ) {
     idStr vertexPath, fragmentPath;
     const bool sourcePairFound = R_FindGLSLSourcePair( stage->glslProgramName, vertexPath, fragmentPath,
         vertex, fragment, &vertexBytes, &fragmentBytes );
+    if ( precacheOnly && !sourcePairFound ) {
+        return NULL;
+    }
     if ( sourcePairFound ) {
         request.vertexName = vertexPath.c_str(); request.fragmentName = fragmentPath.c_str();
         if ( vertexBytes > 0 && fragmentBytes > 0
@@ -296,6 +331,7 @@ Program *Find( const newShaderStage_t *stage ) {
         Program &old = *programs[i];
         if ( old.key == key && old.sourcePairFound == sourcePairFound
             && old.vertexSource == request.vertexSource && old.fragmentSource == request.fragmentSource ) {
+            if ( precacheOnly && !old.valid ) { return NULL; }
             currentPrograms[key] = static_cast<int>( i );
             if ( !old.valid ) { common->Warning( "Vulkan authored GLSL '%s': %s", old.name.c_str(), old.compiled.diagnostic.c_str() ); }
             return &old;
@@ -310,14 +346,22 @@ Program *Find( const newShaderStage_t *stage ) {
     program->vertexSource = request.vertexSource;
     program->fragmentSource = request.fragmentSource;
     if ( sourcePairFound ) {
+        int arraySlot = 0;
         for ( int i = 0; i < stage->numShaderParms; ++i ) {
-            request.parameters.push_back( {stage->shaderParmNames[i], i, ParameterComponents( stage, i )} );
+            if ( IsGaussianArrayBinding( stage->shaderParmBindings[i] ) ) {
+                request.arrayParameters.push_back( {stage->shaderParmNames[i], arraySlot++, 4} );
+            } else {
+                request.parameters.push_back( {stage->shaderParmNames[i], i, ParameterComponents( stage, i )} );
+            }
         }
         for ( int i = 0; i < stage->numShaderTextures; ++i ) { request.textures.push_back( {stage->shaderTextureNames[i], i} ); }
         if ( ReserveCompilerStorage( request.vertexSource.size() + request.fragmentSource.size() ) ) {
             program->valid = oq4material::CompileGLSL( request, program->compiled );
         } else { program->compiled.diagnostic = "material compiler storage exhausted"; }
     } else { program->compiled.diagnostic = "could not find a complete vertex/fragment source pair"; }
+    if ( precacheOnly && !program->valid ) {
+        return NULL;
+    }
     program->bytes = StorageBytes( *program );
     Program *installed = Install( std::move( program ), slot );
     if ( !installed->valid ) {
@@ -346,26 +390,37 @@ bool ReadARBSource( const char *file, std::string &source ) {
     return true;
 }
 
-Program *FindARB( const char *vertexFile, const char *fragmentFile ) {
-    const std::string vertexName = vertexFile != NULL ? vertexFile : "";
-    const std::string fragmentName = fragmentFile != NULL ? fragmentFile : "";
-    if ( vertexName.empty() && fragmentName.empty() ) { return NULL; }
-    const std::string key = "arb|" + vertexName + "|" + fragmentName;
+Program *FindARB( const char *vertexFile, const char *fragmentFile, bool precacheOnly = false ) {
+    const char *vertexCStr = vertexFile != NULL ? vertexFile : "";
+    const char *fragmentCStr = fragmentFile != NULL ? fragmentFile : "";
+    if ( vertexCStr[0] == '\0' && fragmentCStr[0] == '\0' ) { return NULL; }
+    thread_local std::string key;
+    key.clear();
+    key.append( "arb|" );
+    key.append( vertexCStr );
+    key.push_back( '|' );
+    key.append( fragmentCStr );
     auto found = currentPrograms.find( key );
     if ( found != currentPrograms.end() ) { return programs[found->second].get(); }
     if ( RecentlyRejected( key ) ) { return NULL; }
+    const std::string vertexName( vertexCStr );
+    const std::string fragmentName( fragmentCStr );
     oq4material::ARBTranslateRequest request;
     request.vertexName = vertexName.empty() ? "" : "glprogs/" + vertexName;
     request.fragmentName = fragmentName.empty() ? "" : "glprogs/" + fragmentName;
     const bool vertexRead = ReadARBSource( vertexFile, request.vertexSource );
     const bool fragmentRead = ReadARBSource( fragmentFile, request.fragmentSource );
     const bool sourcesFound = vertexRead && fragmentRead;
+    if ( precacheOnly && !sourcesFound ) {
+        return NULL;
+    }
     // Reuse precedes the capacity check, as for authored GLSL.
     for ( size_t i = 0; i < programs.size(); ++i ) {
         if ( programs[i] == nullptr ) { continue; }
         Program &old = *programs[i];
         if ( old.key == key && old.sourcePairFound == sourcesFound
             && old.vertexSource == request.vertexSource && old.fragmentSource == request.fragmentSource ) {
+            if ( precacheOnly && !old.valid ) { return NULL; }
             currentPrograms[key] = static_cast<int>( i );
             if ( !old.valid ) { common->Warning( "Vulkan authored ARB '%s': %s", old.name.c_str(), old.compiled.diagnostic.c_str() ); }
             return &old;
@@ -395,6 +450,9 @@ Program *FindARB( const char *vertexFile, const char *fragmentFile ) {
             program->valid = oq4material::CompileGLSL( translation.request, program->compiled );
             program->arbParameters = translation.parameters;
         }
+    }
+    if ( precacheOnly && !program->valid ) {
+        return NULL;
     }
     program->bytes = StorageBytes( *program );
     Program *installed = Install( std::move( program ), slot );
@@ -428,15 +486,23 @@ bool CreateLayouts() {
     VkPipelineLayoutCreateInfo pipeline = {};
     pipeline.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     pipeline.setLayoutCount = 2; pipeline.pSetLayouts = layouts;
-    return vkCreatePipelineLayout( vkCtx.device, &pipeline, NULL, &pipelineLayout ) == VK_SUCCESS;
+    if ( vkCreatePipelineLayout( vkCtx.device, &pipeline, NULL, &pipelineLayout ) != VK_SUCCESS ) { return false; }
+    VK_Debug_SetObjectName( VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT, (uint64_t)uniformLayout, "vk.authoredMaterial.uniformLayout" );
+    VK_Debug_SetObjectName( VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT, (uint64_t)textureLayout, "vk.authoredMaterial.textureLayout" );
+    VK_Debug_SetObjectName( VK_OBJECT_TYPE_PIPELINE_LAYOUT, (uint64_t)pipelineLayout, "vk.authoredMaterial.pipelineLayout" );
+    return true;
 }
 
-bool CreateModule( const std::vector<uint32_t> &code, VkShaderModule &module ) {
+bool CreateModule( const std::vector<uint32_t> &code, VkShaderModule &module, const char *debugName = NULL ) {
     if ( module != VK_NULL_HANDLE ) { return true; }
     VkShaderModuleCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
     info.codeSize = code.size() * sizeof( uint32_t ); info.pCode = code.data();
-    return vkCreateShaderModule( vkCtx.device, &info, NULL, &module ) == VK_SUCCESS;
+    if ( vkCreateShaderModule( vkCtx.device, &info, NULL, &module ) != VK_SUCCESS ) { return false; }
+    if ( debugName != NULL ) {
+        VK_Debug_SetObjectName( VK_OBJECT_TYPE_SHADER_MODULE, (uint64_t)module, debugName );
+    }
+    return true;
 }
 
 // The pool this slot's next draw allocates from, chaining a new one when the
@@ -463,10 +529,12 @@ VkDescriptorPool DrawPool( int slot ) {
 } // namespace
 
 vkGLSLProgramFamily_t VK_MaterialPrograms_NativeFamily( const char *program ) {
-    std::lock_guard<std::mutex> lock( nativeFamilyMutex );
     if ( program == NULL ) { return VK_GLSL_PROGRAM_FAMILY_UNKNOWN; }
-    const auto cached = nativeFamilies.find( program );
-    if ( cached != nativeFamilies.end() ) { return cached->second; }
+    {
+        std::lock_guard<std::mutex> lock( nativeFamilyMutex );
+        const auto cached = nativeFamilies.find( program );
+        if ( cached != nativeFamilies.end() ) { return cached->second; }
+    }
     idStr canonical = program;
     canonical.BackSlashesToSlashes(); canonical.ToLower();
     if ( canonical.Cmpn( "glprogs/", 8 ) == 0 ) { canonical = canonical.Mid( 8, canonical.Length() - 8 ); }
@@ -474,12 +542,21 @@ vkGLSLProgramFamily_t VK_MaterialPrograms_NativeFamily( const char *program ) {
     for ( const auto &signature : vkNativeMaterialSources ) {
         if ( canonical == signature.program ) { candidate = signature.family; break; }
     }
-    if ( candidate == VK_GLSL_PROGRAM_FAMILY_UNKNOWN ) { return candidate; }
-    if ( nativeFamilies.size() >= MaxPrograms ) {
-        if ( Report( "native", "capacity" ) ) {
-            common->Warning( "Vulkan: native material source cache exhausted; '%s' is treated as authored", program );
+    if ( candidate == VK_GLSL_PROGRAM_FAMILY_UNKNOWN ) {
+        std::lock_guard<std::mutex> lock( nativeFamilyMutex );
+        if ( nativeFamilies.size() < MaxPrograms ) {
+            nativeFamilies.emplace( program, VK_GLSL_PROGRAM_FAMILY_UNKNOWN );
         }
         return VK_GLSL_PROGRAM_FAMILY_UNKNOWN;
+    }
+    {
+        std::lock_guard<std::mutex> lock( nativeFamilyMutex );
+        if ( nativeFamilies.size() >= MaxPrograms ) {
+            if ( Report( "native", "capacity" ) ) {
+                common->Warning( "Vulkan: native material source cache exhausted; '%s' is treated as authored", program );
+            }
+            return VK_GLSL_PROGRAM_FAMILY_UNKNOWN;
+        }
     }
     std::string vertex, fragment;
     int vertexBytes = 0, fragmentBytes = 0;
@@ -503,9 +580,20 @@ vkGLSLProgramFamily_t VK_MaterialPrograms_NativeFamily( const char *program ) {
         // with no authored source at all; a partial override must fail openly.
         selected = candidate;
     }
-    nativeFamilies.emplace( program, selected );
-    common->Printf( "Vulkan: GLSL source selection '%s': %s\n", program,
-        selected == VK_GLSL_PROGRAM_FAMILY_UNKNOWN ? "authored source" : pair ? "verified native source" : "built-in default (no source)" );
+    bool inserted = false;
+    {
+        std::lock_guard<std::mutex> lock( nativeFamilyMutex );
+        const auto existing = nativeFamilies.find( program );
+        if ( existing != nativeFamilies.end() ) { return existing->second; }
+        if ( nativeFamilies.size() < MaxPrograms ) {
+            nativeFamilies.emplace( program, selected );
+            inserted = true;
+        }
+    }
+    if ( inserted ) {
+        common->Printf( "Vulkan: GLSL source selection '%s': %s\n", program,
+            selected == VK_GLSL_PROGRAM_FAMILY_UNKNOWN ? "authored source" : pair ? "verified native source" : "built-in default (no source)" );
+    }
     return selected;
 }
 
@@ -545,9 +633,15 @@ void VK_MaterialPrograms_Reload() {
         nativeFamilies.clear();
         ++nativeFamilyGeneration;
     }
-    arbTranslatable.clear();
-    diagnostics.clear();
-    suppressedDiagnostics = 0;
+    {
+        std::lock_guard<std::mutex> lock( arbTranslatableMutex );
+        arbTranslatable.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock( diagnosticMutex );
+        diagnostics.clear();
+        suppressedDiagnostics = 0;
+    }
     capacityRejections = 0;
     for ( auto &program : programs ) {
         if ( program == nullptr ) { continue; }
@@ -611,31 +705,71 @@ namespace {
 // images[i] is consulted only for slots the compiled program samples.
 bool BindProgram( Program *program, idImage *const images[oq4material::MaxTextures],
         const oq4material::UniformBlock &uniforms, int stateBits, bool separateColor,
-        const drawInteraction_t *interaction ) {
+        const drawInteraction_t *interaction,
+        const std::array<float, 4> *arrayParameters = NULL ) {
     if ( program == NULL || !program->valid ) { return false; }
     program->lastUseFrame = frameSerial;
     if ( !VK_Exec_MainRenderingScopeOpen() ) { return Fail( *program, "no open rendering scope" ); }
-    if ( !CreateLayouts() || !CreateModule( program->compiled.vertex, program->vertex )
-        || !CreateModule( program->compiled.fragment, program->fragment ) ) { return Fail( *program, "shader resource allocation failed" ); }
+    if ( !CreateLayouts()
+        || !CreateModule( program->compiled.vertex, program->vertex, ( std::string( "authored.vs:" ) + program->name ).c_str() )
+        || !CreateModule( program->compiled.fragment, program->fragment, ( std::string( "authored.fs:" ) + program->name ).c_str() ) ) {
+        return Fail( *program, "shader resource allocation failed" );
+    }
     const int slot = VK_Exec_ActiveFrameSlot();
     if ( !framePools[slot].ready ) { return Fail( *program, "frame descriptor pool reset failed" ); }
     const VkDescriptorPool pool = DrawPool( slot );
     if ( pool == VK_NULL_HANDLE ) { return Fail( *program, "frame descriptor capacity exhausted" ); }
     VkDescriptorImageInfo descriptors[oq4material::MaxTextures] = {};
+    // Hoist the default white texture descriptor lookup once when any unused
+    // texture slot needs a fallback binding.
+    const unsigned allSlotsMask = ( oq4material::MaxTextures >= 32 ) ? ~0u : ( ( 1u << oq4material::MaxTextures ) - 1u );
+    const bool hasUnusedSlots = ( program->compiled.textureMask & allSlotsMask ) != allSlotsMask;
+    auto IsSampleableLayout = []( VkImageLayout layout ) -> bool {
+        return layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+            || layout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+            || layout == VK_IMAGE_LAYOUT_GENERAL;
+    };
+    VkDescriptorImageInfo whiteDescriptor = {};
+    if ( hasUnusedSlots ) {
+        idImage *whiteImg = globalImages->whiteImage;
+        if ( whiteImg == NULL ) { return Fail( *program, "missing shader texture" ); }
+        if ( VK_Exec_ImageDescriptor( whiteImg->GetDeviceHandle(), true ) == VK_NULL_HANDLE ) {
+            return Fail( *program, "shader texture is not resident" );
+        }
+        const vkImageEntry_t *whiteEntry = VK_Image_GetEntry( whiteImg->GetDeviceHandle() );
+        if ( whiteEntry == NULL || whiteEntry->view == VK_NULL_HANDLE || whiteEntry->sampler == VK_NULL_HANDLE
+            || !IsSampleableLayout( whiteEntry->layout ) || whiteEntry->isCube
+            || whiteEntry->viewType == VK_IMAGE_VIEW_TYPE_3D || whiteEntry->viewType == VK_IMAGE_VIEW_TYPE_2D_ARRAY
+            || whiteEntry->samples != VK_SAMPLE_COUNT_1_BIT ) {
+            return Fail( *program, "shader texture type/sample mismatch" );
+        }
+        whiteDescriptor.sampler = whiteEntry->sampler;
+        whiteDescriptor.imageView = whiteEntry->view;
+        whiteDescriptor.imageLayout = whiteEntry->layout;
+    }
     // Images Vulkan rendered keep top-down rows; the compiled program flips
     // its 2D coordinates for those slots (GLSLCompiler.cpp FlipHelpers).
     unsigned flipMask = 0;
     for ( int i = 0; i < oq4material::MaxTextures; ++i ) {
         const bool used = (program->compiled.textureMask & (1u << i)) != 0;
-        idImage *image = used ? images[i] : globalImages->whiteImage;
-        if ( image == NULL ) { return Fail( *program, "missing shader texture" ); }
         const bool cube = (program->compiled.cubeTextureMask & (1u << i)) != 0;
-        // A sampler3D or sampler2DArray slot takes an image
-        // of that view type; the shared descriptor cache never holds one.
         const bool volume = (program->compiled.volumeTextureMask & (1u << i)) != 0;
         const bool array = (program->compiled.arrayTextureMask & (1u << i)) != 0;
+        if ( !used && !cube && !volume && !array ) {
+            descriptors[i] = whiteDescriptor;
+            continue;
+        }
+        idImage *image = used ? images[i] : globalImages->whiteImage;
+        if ( image == NULL ) { return Fail( *program, "missing shader texture" ); }
+        // A sampler3D or sampler2DArray slot takes an image
+        // of that view type; the shared descriptor cache never holds one.
         if ( used && ( volume || array ) ) {
-            if ( !image->IsLoaded() ) { image->ActuallyLoadImage( true ); }
+            if ( !image->IsLoaded() ) {
+                if ( R_RenderThread_OnRenderThread() && R_RenderThread_FrontEndMayOverlap() ) {
+                    return Fail( *program, "shader volume/array texture is not resident" );
+                }
+                image->ActuallyLoadImage( true );
+            }
         } else if ( VK_Exec_ImageDescriptor( image->GetDeviceHandle(), !cube ) == VK_NULL_HANDLE ) {
             return Fail( *program, "shader texture is not resident" );
         }
@@ -644,7 +778,10 @@ bool BindProgram( Program *program, idImage *const images[oq4material::MaxTextur
             : array ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
         const bool typeMatches = entry != NULL && ( ( volume || array ) ? entry->viewType == wanted : entry->isCube == cube
             && entry->viewType != VK_IMAGE_VIEW_TYPE_3D && entry->viewType != VK_IMAGE_VIEW_TYPE_2D_ARRAY );
-        if ( entry == NULL || entry->view == VK_NULL_HANDLE || !typeMatches || entry->samples != VK_SAMPLE_COUNT_1_BIT ) { return Fail( *program, "shader texture type/sample mismatch" ); }
+        if ( entry == NULL || entry->view == VK_NULL_HANDLE || entry->sampler == VK_NULL_HANDLE
+            || !IsSampleableLayout( entry->layout ) || !typeMatches || entry->samples != VK_SAMPLE_COUNT_1_BIT ) {
+            return Fail( *program, "shader texture type/sample mismatch" );
+        }
         if ( used && !cube && entry->materialSampleFlipY ) { flipMask |= 1u << i; }
         descriptors[i].sampler = entry->sampler; descriptors[i].imageView = entry->view; descriptors[i].imageLayout = entry->layout;
     }
@@ -660,7 +797,18 @@ bool BindProgram( Program *program, idImage *const images[oq4material::MaxTextur
     if ( pipeline == VK_NULL_HANDLE ) { return Fail( *program, "material pipeline allocation failed" ); }
     VkDescriptorBufferInfo buffer = {};
     const int uniformCheckpoint = VK_Exec_InteractionUniformCheckpoint();
-    if ( !VK_Exec_AuthoredUniformAlloc( &block, sizeof( block ), buffer ) ) { return Fail( *program, "material uniform ring exhausted" ); }
+    bool uniformAllocated = false;
+    if ( program->compiled.arrayParameterMask != 0 ) {
+        oq4material::UniformBlockWithArrays extended = {};
+        extended.base = block;
+        if ( arrayParameters != NULL ) {
+            memcpy( extended.arrayParameters, arrayParameters, sizeof( extended.arrayParameters ) );
+        }
+        uniformAllocated = VK_Exec_AuthoredUniformAlloc( &extended, sizeof( extended ), buffer );
+    } else {
+        uniformAllocated = VK_Exec_AuthoredUniformAlloc( &block, sizeof( block ), buffer );
+    }
+    if ( !uniformAllocated ) { return Fail( *program, "material uniform ring exhausted" ); }
     const VkDescriptorSetLayout layouts[] = {uniformLayout, textureLayout};
     VkDescriptorSet sets[2] = {};
     VkDescriptorSetAllocateInfo allocate = {};
@@ -670,6 +818,9 @@ bool BindProgram( Program *program, idImage *const images[oq4material::MaxTextur
         // No descriptor or command references this reservation. Repeated
         // refusals must leave the remaining ring available to later draws.
         VK_Exec_InteractionUniformRestore( uniformCheckpoint );
+        // Leave frame.draws alone. Pools are sized exactly and DrawPool chains a new
+        // one every MaxDrawsPerPool draws, so a pool never fills early; a refusal here
+        // is the driver's, and the next draw must still be able to use this pool.
         return Fail( *program, "material descriptor allocation failed" );
     }
     ++framePools[slot].draws;
@@ -700,7 +851,8 @@ bool BindProgram( Program *program, idImage *const images[oq4material::MaxTextur
 
 bool VK_MaterialPrograms_Bind( const newShaderStage_t *stage,
         const oq4material::UniformBlock &uniforms, int stateBits, bool separateColor,
-        const drawInteraction_t *interaction ) {
+        const drawInteraction_t *interaction,
+        const std::array<float, 4> *arrayParameters ) {
     Program *program = Find( stage );
     if ( program == NULL || !program->valid ) { return false; }
     idImage *images[oq4material::MaxTextures] = {};
@@ -709,7 +861,7 @@ bool VK_MaterialPrograms_Bind( const newShaderStage_t *stage,
         images[i] = RB_ResolveGLSLShaderTextureImage( stage, i, interaction );
         if ( images[i] != NULL ) { images[i]->SetSamplerState( stage->shaderTextureFilters[i], stage->shaderTextureRepeats[i] ); }
     }
-    return BindProgram( program, images, uniforms, stateBits, separateColor, interaction );
+    return BindProgram( program, images, uniforms, stateBits, separateColor, interaction, arrayParameters );
 }
 
 const std::vector<oq4material::ARBParameter> *VK_MaterialPrograms_ARBParameters(
@@ -743,9 +895,15 @@ bool VK_MaterialPrograms_BindARB( const char *vertexFile, const char *fragmentFi
 
 bool VK_MaterialPrograms_ARBTranslatable( unsigned int target, const char *file ) {
     if ( file == NULL || file[0] == '\0' ) { return false; }
-    const std::string key = std::string( target == GL_VERTEX_PROGRAM_ARB ? "v|" : "f|" ) + file;
-    const auto cached = arbTranslatable.find( key );
-    if ( cached != arbTranslatable.end() ) { return cached->second; }
+    thread_local std::string key;
+    key.clear();
+    key.append( target == GL_VERTEX_PROGRAM_ARB ? "v|" : "f|" );
+    key.append( file );
+    {
+        std::lock_guard<std::mutex> lock( arbTranslatableMutex );
+        const auto cached = arbTranslatable.find( key );
+        if ( cached != arbTranslatable.end() ) { return cached->second; }
+    }
     oq4material::ARBTranslateRequest request;
     std::string source;
     bool translatable = ReadARBSource( file, source );
@@ -755,8 +913,53 @@ bool VK_MaterialPrograms_ARBTranslatable( unsigned int target, const char *file 
         oq4material::ARBTranslation translation;
         translatable = oq4material::TranslateARB( request, translation );
     }
-    if ( arbTranslatable.size() < MaxPrograms ) { arbTranslatable.emplace( key, translatable ); }
+    {
+        std::lock_guard<std::mutex> lock( arbTranslatableMutex );
+        if ( arbTranslatable.size() < MaxPrograms ) { arbTranslatable.emplace( key, translatable ); }
+    }
     return translatable;
+}
+
+int VK_MaterialPrograms_Precache( const idMaterial *material ) {
+    if ( material == NULL ) { return 0; }
+    const int translation = cvarSystem->GetCVarInteger( "r_vkARBTranslation" );
+    int programsReady = 0;
+    for ( int i = 0; i < material->GetNumStages(); ++i ) {
+        newShaderStage_t *newStage = material->GetStage( i )->newStage;
+        if ( newStage == NULL ) { continue; }
+        if ( newStage->glslProgram ) {
+            // The stock families draw with native SPIR-V; only the rest compile.
+            const vkGLSLProgramFamily_t family = R_GetGLSLProgramFamily( newStage->glslProgramName );
+            if ( family > VK_GLSL_PROGRAM_FAMILY_UNKNOWN && family < VK_GLSL_PROGRAM_FAMILY_COUNT ) { continue; }
+            const Program *program = Find( newStage, true );
+            if ( program == NULL || !program->valid ) { continue; }
+            R_ValidateGLSLProgram( newStage );
+            programsReady += 1;
+            continue;
+        }
+        if ( newStage->customLighting || translation < 1
+            || ( newStage->vertexProgram == 0 && newStage->fragmentProgram == 0 ) ) {
+            continue;
+        }
+        // The same authored test as VK_Exec_DrawProgramStage: a program
+        // without a native family on either side means a translated pair.
+        const vkMaterialProgramFamily_t fragmentFamily = R_GetARBProgramFamily( GL_FRAGMENT_PROGRAM_ARB, newStage->fragmentProgram );
+        const vkMaterialProgramFamily_t vertexFamily = R_GetARBProgramFamily( GL_VERTEX_PROGRAM_ARB, newStage->vertexProgram );
+        const bool authored = ( fragmentFamily == VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN && vertexFamily == VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN )
+            || ( newStage->vertexProgram != 0 && vertexFamily == VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN )
+            || ( newStage->fragmentProgram != 0 && fragmentFamily == VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN )
+            || ( fragmentFamily != VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN && vertexFamily != VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN
+                && fragmentFamily != vertexFamily );
+        if ( !authored && translation < 2 ) { continue; }
+        const char *vertexFile = newStage->vertexProgram != 0
+            ? VK_MaterialProgramFileName( GL_VERTEX_PROGRAM_ARB, newStage->vertexProgram ) : NULL;
+        const char *fragmentFile = newStage->fragmentProgram != 0
+            ? VK_MaterialProgramFileName( GL_FRAGMENT_PROGRAM_ARB, newStage->fragmentProgram ) : NULL;
+        if ( vertexFile == NULL && fragmentFile == NULL ) { continue; }
+        const Program *program = FindARB( vertexFile, fragmentFile, true );
+        programsReady += program != NULL && program->valid ? 1 : 0;
+    }
+    return programsReady;
 }
 
 void VK_MaterialPrograms_Shutdown() {
@@ -774,13 +977,22 @@ void VK_MaterialPrograms_Shutdown() {
     if ( uniformLayout != VK_NULL_HANDLE ) { vkDestroyDescriptorSetLayout( vkCtx.device, uniformLayout, NULL ); }
     if ( textureLayout != VK_NULL_HANDLE ) { vkDestroyDescriptorSetLayout( vkCtx.device, textureLayout, NULL ); }
     pipelineLayout = VK_NULL_HANDLE; uniformLayout = textureLayout = VK_NULL_HANDLE;
-    programs.clear(); currentPrograms.clear(); rejectedKeys.clear(); arbTranslatable.clear();
+    programs.clear(); currentPrograms.clear(); rejectedKeys.clear();
+    {
+        std::lock_guard<std::mutex> lock( arbTranslatableMutex );
+        arbTranslatable.clear();
+    }
     {
         std::lock_guard<std::mutex> lock( nativeFamilyMutex );
         nativeFamilies.clear();
         ++nativeFamilyGeneration;
     }
-    diagnostics.clear(); suppressedDiagnostics = capacityRejections = evictions = peakDraws = 0;
+    {
+        std::lock_guard<std::mutex> lock( diagnosticMutex );
+        diagnostics.clear();
+        suppressedDiagnostics = 0;
+    }
+    capacityRejections = evictions = peakDraws = 0;
     compilerBytes = 0; frameSerial = 1;
 }
 #endif

@@ -4,8 +4,8 @@
 // Copyright 2002-2004 Raven Software
 //----------------------------------------------------------------
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "VehicleAnimated.h"
@@ -18,6 +18,8 @@ static bool OpenQ4_TurboVehicleSpeedsActive( void ) {
 }
 
 rvVehicleAnimated::rvVehicleAnimated ( void ) {
+	alignmentJointHandle = INVALID_JOINT;
+	hasAlignmentJoint = false;
 }
 
 rvVehicleAnimated::~rvVehicleAnimated ( void ) {
@@ -57,6 +59,15 @@ void rvVehicleAnimated::Spawn( void ) {
 		
 	additionalDelta.Zero();
 
+	const char *alignmentJointName = NULL;
+	if ( spawnArgs.GetString( "alignment_joint", "", &alignmentJointName ) && alignmentJointName[ 0 ] != '\0' ) {
+		alignmentJointHandle = animator.GetJointHandle( alignmentJointName );
+		hasAlignmentJoint = true;
+	} else {
+		alignmentJointHandle = INVALID_JOINT;
+		hasAlignmentJoint = false;
+	}
+
 	BecomeActive( TH_THINK );		
 }
 
@@ -78,6 +89,10 @@ void rvVehicleAnimated::Think ( void ) {
 
 	rvVehicle::Think();	
 
+	if ( positions.Num() == 0 ) {
+		return;
+	}
+
 	float rate = 0.0f;
 	usercmd_t& cmd = positions[0].mInputCmd;
 	idVec3 delta;
@@ -95,16 +110,18 @@ void rvVehicleAnimated::Think ( void ) {
 
 	viewAngles.Normalize360();
 	animator.GetDelta( gameLocal.time - gameLocal.GetMSec(), gameLocal.time, delta );
+	if ( positions[0].IsOccupied() && !IsFrozen() && IsMovementEnabled() && !vfl.scripted && ( vfl.forward || vfl.backward ) ) {
+		delta *= idMath::ClampFloat( 0.0f, 1.0f, idMath::Fabs( static_cast<float>( cmd.forwardmove ) ) / 127.0f );
+	}
 	delta += additionalDelta;
 	if ( OpenQ4_TurboVehicleSpeedsActive() && positions[0].IsOccupied() && IsMovementEnabled() ) {
 		delta *= OPENQ4_TURBO_VEHICLE_SPEED_SCALE;
 	}
 
-	idStr alignmentJoint;
-	if ( g_vehicleMode.GetInteger() != 0 && spawnArgs.GetString( "alignment_joint", 0, alignmentJoint ) ) {
+	if ( g_vehicleMode.GetInteger() != 0 && hasAlignmentJoint ) {
 		idVec3 offset;
 		idMat3 axis;
-		GetJointWorldTransform( animator.GetJointHandle( alignmentJoint ), gameLocal.time, offset, axis );
+		GetJointWorldTransform( alignmentJointHandle, gameLocal.time, offset, axis );
 		delta *= axis;
 	} else {
 		viewAxis = viewAngles.ToMat3() * physicsObj.GetGravityAxis();
@@ -198,6 +215,15 @@ void rvVehicleAnimated::Restore ( idRestoreGame *savefile ) {
 	// TEMP
 
 	additionalDelta.Zero();
+
+	const char *alignmentJointName = NULL;
+	if ( spawnArgs.GetString( "alignment_joint", "", &alignmentJointName ) && alignmentJointName[ 0 ] != '\0' ) {
+		alignmentJointHandle = animator.GetJointHandle( alignmentJointName );
+		hasAlignmentJoint = true;
+	} else {
+		alignmentJointHandle = INVALID_JOINT;
+		hasAlignmentJoint = false;
+	}
 }
 
 /*

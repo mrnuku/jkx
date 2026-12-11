@@ -1,6 +1,6 @@
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "Projectile.h"
@@ -902,6 +902,7 @@ idAFEntity_Base::idAFEntity_Base( void ) {
 	spawnOrigin.Zero();
 	spawnAxis.Identity();
 	noPlayerImpactFX = false;
+	touchTriggers = false;
 }
 
 /*
@@ -944,6 +945,7 @@ void idAFEntity_Base::Restore( idRestoreGame *savefile ) {
 	LinkCombat();
 
 	af.Restore( savefile, this );
+	touchTriggers = spawnArgs.GetBool( "touchtriggers" );
 }
 
 /*
@@ -957,6 +959,7 @@ void idAFEntity_Base::Spawn( void ) {
 	nextSoundTime = 0;
 
 	noPlayerImpactFX = spawnArgs.GetBool( "noPlayerImpactFX", "0" );
+	touchTriggers = spawnArgs.GetBool( "touchtriggers" );
 }
 
 /*
@@ -1023,7 +1026,7 @@ void idAFEntity_Base::Think( void ) {
 
 // RAVEN BEGIN
 // kfuller: added
-	if (spawnArgs.GetBool("touchtriggers")) {
+	if ( touchTriggers ) {
 		TouchTriggers();
 	}
 
@@ -1600,7 +1603,8 @@ void idAFEntity_Gibbable::SpawnGibs( const idVec3 &dir, const char *damageDefNam
 			velocity += ( i & 1 ) ? dir : -dir;
 			list[i]->GetPhysics()->SetLinearVelocity( velocity * 225.0f );
 		}
-		list[i]->GetRenderEntity()->noShadow = !G_ShadowMapCorpseShadowsEnabled();
+		// openQ4: SP gibs cast shadow-map shadows when point-light shadow maps are on; MP keeps retail
+		list[i]->GetRenderEntity()->noShadow = gameLocal.isMultiplayer || !G_ShadowMapCorpseShadowsEnabled();
 		list[i]->GetRenderEntity()->shaderParms[ SHADERPARM_TIME_OF_DEATH ] = gameLocal.time * 0.001f;
 // RAVEN BEGIN
 // dluetscher: reduced the gib lifetime from 4. to 1.5
@@ -1646,7 +1650,7 @@ void idAFEntity_Gibbable::Gib( const idVec3 &dir, const char *damageDefName ) {
 		if ( gameLocal.time > gameLocal.GetGibTime() ) {
 			gameLocal.SetGibTime( gameLocal.time + GIB_DELAY );
 			SpawnGibs( dir, damageDefName );
-			renderEntity.noShadow = !G_ShadowMapCorpseShadowsEnabled();
+			renderEntity.noShadow = gameLocal.isMultiplayer || !G_ShadowMapCorpseShadowsEnabled();
 			renderEntity.shaderParms[ SHADERPARM_TIME_OF_DEATH ] = gameLocal.time * 0.001f;
 			StartSound( "snd_gibbed", SND_CHANNEL_ANY, 0, false, NULL );
 			gibbed = true;
@@ -1664,6 +1668,8 @@ void idAFEntity_Gibbable::Gib( const idVec3 &dir, const char *damageDefName ) {
 	if ( !gameLocal.isMultiplayer && this->IsType( idPlayer::GetClassType() )) {
 		return;
 	}
+	// openQ4: burning globs clinging to the body fall off rather than vanish with it
+	idProjectile::DropClingingFrom( this );
 	PostEventSec( &EV_Gibbed, spawnArgs.GetFloat ( "gibRemoveDelay", "0" ) );
 // RAVEN END
 }
@@ -2380,7 +2386,9 @@ void idAFEntity_VehicleFourWheels::Think( void ) {
 			}
 // RAVEN BEGIN
 // bdube: msec to GetMsec
-			wheelAngles[i] += velocity * MS2SEC( gameLocal.GetMSec() ) / wheelRadius;
+			if ( wheelRadius > 0.0f ) {
+				wheelAngles[i] += velocity * MS2SEC( gameLocal.GetMSec() ) / wheelRadius;
+			}
 // RAVEN END
 			// give the wheel joint an additional rotation about the wheel axis
 			rotation.SetAngle( RAD2DEG( wheelAngles[i] ) );
@@ -2561,7 +2569,9 @@ void idAFEntity_VehicleSixWheels::Think( void ) {
 			}
 // RAVEN BEGIN
 // bdube: msec to GetMsec
-			wheelAngles[i] += velocity * MS2SEC( gameLocal.GetMSec() ) / wheelRadius;
+			if ( wheelRadius > 0.0f ) {
+				wheelAngles[i] += velocity * MS2SEC( gameLocal.GetMSec() ) / wheelRadius;
+			}
 // RAVEN END
 			// give the wheel joint an additional rotation about the wheel axis
 			rotation.SetAngle( RAD2DEG( wheelAngles[i] ) );
@@ -2652,8 +2662,8 @@ void idAFEntity_SteamPipe::Spawn( void ) {
 	steamBodyName = spawnArgs.GetString( "steamBody", "" );
 	steamForce = spawnArgs.GetFloat( "steamForce", "2000" );
 	steamUpForce = spawnArgs.GetFloat( "steamUpForce", "10" );
-	steamDir = af.GetPhysics()->GetAxis( steamBody )[2];
 	steamBody = af.GetPhysics()->GetBodyId( steamBodyName );
+	steamDir = af.GetPhysics()->GetAxis( steamBody )[2];
 	force.SetPosition( af.GetPhysics(), steamBody, af.GetPhysics()->GetOrigin( steamBody ) );
 	force.SetForce( steamDir * -steamForce );
 
@@ -2782,6 +2792,10 @@ void idAFEntity_ClawFourFingers::Restore( idRestoreGame *savefile ) {
 
 	for ( i = 0; i < 4; i++ ) {
 		fingers[i] = static_cast<idAFConstraint_Hinge *>(af.GetPhysics()->GetConstraint( clawConstraintNames[i] ));
+		if ( !fingers[i] ) {
+			savefile->Error( "idAFEntity_ClawFourFingers::Restore: missing claw constraint '%s'", clawConstraintNames[i] );
+			return;
+		}
 		fingers[i]->Restore( savefile );
 	}
 
@@ -3090,16 +3104,22 @@ idRenderModel *idGameEdit::AF_CreateMesh( const idDict &args, idVec3 &meshOrigin
 	ent.customSkin = modelDef->GetSkin();
 	ent.bounds.Clear();
 	ent.numJoints = numMD5joints;
-	ent.joints = ( idJointMat * )_alloca16( ent.numJoints * sizeof( *ent.joints ) );
+	OPENQ4_ALLOC16_SCRATCH( idJointMat, entJointsScratch, Max( ent.numJoints, 1 ) );
+	ent.joints = entJointsScratch;
 
 	// create animation from of the af_pose
 	ANIM_CreateAnimFrame( md5, MD5anim, ent.numJoints, ent.joints, 1, modelDef->GetVisualOffset(), false );
 
 	// buffers to store the initial origin and axis for each body
-	bodyOrigin = (idVec3 *) _alloca16( af->bodies.Num() * sizeof( idVec3 ) );
-	bodyAxis = (idMat3 *) _alloca16( af->bodies.Num() * sizeof( idMat3 ) );
-	newBodyOrigin = (idVec3 *) _alloca16( af->bodies.Num() * sizeof( idVec3 ) );
-	newBodyAxis = (idMat3 *) _alloca16( af->bodies.Num() * sizeof( idMat3 ) );
+	const int numAFBodies = Max( af->bodies.Num(), 1 );
+	OPENQ4_ALLOC16_SCRATCH( idVec3, bodyOriginScratch, numAFBodies );
+	OPENQ4_ALLOC16_SCRATCH( idMat3, bodyAxisScratch, numAFBodies );
+	OPENQ4_ALLOC16_SCRATCH( idVec3, newBodyOriginScratch, numAFBodies );
+	OPENQ4_ALLOC16_SCRATCH( idMat3, newBodyAxisScratch, numAFBodies );
+	bodyOrigin = bodyOriginScratch;
+	bodyAxis = bodyAxisScratch;
+	newBodyOrigin = newBodyOriginScratch;
+	newBodyAxis = newBodyAxisScratch;
 
 	// finish the AF positions
 	data.ent = &ent;
@@ -3150,18 +3170,23 @@ idRenderModel *idGameEdit::AF_CreateMesh( const idDict &args, idVec3 &meshOrigin
 	}
 
 	// save the original joints
-	originalJoints = ( idJointMat * )_alloca16( numMD5joints * sizeof( originalJoints[0] ) );
+	const int jointScratchCount = Max( numMD5joints, 1 );
+	OPENQ4_ALLOC16_SCRATCH( idJointMat, originalJointsScratch, jointScratchCount );
+	originalJoints = originalJointsScratch;
 // RAVEN BEGIN
 // JSinger: Changed to call optimized memcpy
 	SIMDProcessor->Memcpy( originalJoints, ent.joints, numMD5joints * sizeof( originalJoints[0] ) );
 // RAVEN END
 
 	// buffer to store the joint mods
-	jointMod = (declAFJointMod_t *) _alloca16( numMD5joints * sizeof( declAFJointMod_t ) );
+	OPENQ4_ALLOC16_SCRATCH( declAFJointMod_t, jointModScratch, jointScratchCount );
+	jointMod = jointModScratch;
 	memset( jointMod, -1, numMD5joints * sizeof( declAFJointMod_t ) );
-	modifiedOrigin = (idVec3 *) _alloca16( numMD5joints * sizeof( idVec3 ) );
+	OPENQ4_ALLOC16_SCRATCH( idVec3, modifiedOriginScratch, jointScratchCount );
+	modifiedOrigin = modifiedOriginScratch;
 	memset( modifiedOrigin, 0, numMD5joints * sizeof( idVec3 ) );
-	modifiedAxis = (idMat3 *) _alloca16( numMD5joints * sizeof( idMat3 ) );
+	OPENQ4_ALLOC16_SCRATCH( idMat3, modifiedAxisScratch, jointScratchCount );
+	modifiedAxis = modifiedAxisScratch;
 	memset( modifiedAxis, 0, numMD5joints * sizeof( idMat3 ) );
 
 	// get all the joint modifications

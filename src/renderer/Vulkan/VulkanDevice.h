@@ -20,6 +20,7 @@
 
 #include "volk.h"
 #include "VulkanDeviceSelection.h"
+#include "VulkanRecreateAccounting.h"
 #include "../DisplayPresentation.h"
 
 // VMA handles as opaque forward declarations; TUs that call VMA include
@@ -96,6 +97,10 @@ typedef struct vkDeviceContext_s {
 	// The surface reported a zero extent (minimized); swapchain recreation
 	// waits for a real size instead of idling the device every attempt.
 	bool				surfaceExtentZero;
+	// The surface takes its size from the swapchain (currentExtent 0xFFFFFFFF,
+	// as on Wayland): no OUT_OF_DATE follows a resize, so the swap-time window
+	// poll has to rebuild the swapchain (VulkanWindowReconcile.h).
+	bool				surfaceExtentWindowDriven;
 	// A surface query or swapchain create reported VK_ERROR_SURFACE_LOST_KHR;
 	// the next recreation rebuilds the surface first.
 	bool				surfaceLost;
@@ -105,6 +110,7 @@ typedef struct vkDeviceContext_s {
 	// module services), on the GPU the headset renders with
 	bool				instanceFromVR;
 	bool				deviceFromVR;
+	bool				debugUtilsEnabled;
 	VkDebugUtilsMessengerEXT debugMessenger;
 	VkSurfaceKHR		surface;
 	VkPhysicalDevice	physicalDevice;
@@ -112,10 +118,13 @@ typedef struct vkDeviceContext_s {
 	uint32_t			physicalDeviceIndex;
 	char				physicalDeviceId[33];
 	VkPhysicalDeviceProperties deviceProperties;
+	// VkDriverId of the selected device (0 until its driver properties are read)
+	int					driverID;
 	// Fixed for the device lifetime. Zero retains the driver's native pattern.
 	// All multisample pipelines and depth-image transitions use the same pattern.
 	VkSampleCountFlags sampleLocationCounts;
 	bool				depthClampSupported;
+	bool				shaderViewportIndexLayer;	// a vertex shader may write gl_Layer
 	// Clip-space z follows OpenGL's [-w, w] in hardware
 	// (VK_EXT_depth_clip_control negativeOneToOne on every graphics pipeline):
 	// projections are then used unmodified, and window depth rounds exactly as
@@ -137,21 +146,43 @@ typedef struct vkDeviceContext_s {
 	bool				portabilitySubset;
 	bool				portabilityImageViewFormatSwizzle;
 	bool				portabilityMutableComparisonSamplers;
+	bool				portabilitySamplerMipLodBias;
+	bool				samplerAnisotropySupported;
 	bool				textureCompressionBCSupported;
 	// VK_EXT_memory_budget is enabled and VMA reads the driver's heap budgets
 	// (the texture video-memory budget in vk_Image.cpp); otherwise VMA
 	// estimates 80% of each heap against its own allocations.
 	bool				memoryBudgetEnabled;
+	// Windows: VK_KHR_get_surface_capabilities2 is enabled on the instance, and
+	// VK_EXT_full_screen_exclusive on the device, so each swapchain refuses
+	// driver-chosen exclusive control outside Exclusive Fullscreen.
+	bool				surfaceCapabilities2;
+	bool				fullScreenExclusiveControl;
 	// VK_FORMAT_R5G6B5_UNORM_PACK16 backs the light projection/falloff cookies.
 	// Metal only exposes the packed 16-bit formats on Apple GPUs, so this is
 	// probed and the image path widens to RGBA8 when it is missing.
 	bool				packed565Supported;
+	// --- Vulkan ray tracing (RT-01 / RT-02) ---
+	bool				bufferDeviceAddressEnabled;
+	bool				descriptorIndexingEnabled;
+	bool				scalarBlockLayoutEnabled;
+	bool				rayTracingSupported;
+	bool				rayTracingPipelineSupported;
+	bool				rayTracingMaintenance1Supported;
+	bool				rayTracingPositionFetchSupported;
+	uint32_t			rtMinScratchAlignment;
+	uint64_t			rtMaxInstanceCount;
+	uint64_t			rtMaxPrimitiveCount;
+	uint32_t			rtMaxBindlessImages;
+	char				rayTracingUnavailableReason[ 128 ];
 	VkDevice			device;
 	uint32_t			graphicsQueueFamily;	// also the present family (required)
 	uint32_t			graphicsTimestampValidBits;
 	VkQueue				graphicsQueue;
 
 	VkSwapchainKHR		swapchain;
+	// The format every frame is composed in: display-referred SDR, whatever is
+	// presented. Pipelines, captures and the VR mirror are built for it.
 	VkFormat			swapchainFormat;
 	VkExtent2D			swapchainExtent;
 	VkPresentModeKHR	presentMode;
@@ -159,6 +190,14 @@ typedef struct vkDeviceContext_s {
 	VkImage				swapchainImages[ VK_MAX_SWAPCHAIN_IMAGES ];
 	VkImageView			swapchainViews[ VK_MAX_SWAPCHAIN_IMAGES ];
 	bool				swapchainTransferSrc;
+	bool				swapchainTransferDst;
+	// True when the device exposes a HOST_VISIBLE | DEVICE_LOCAL heap large
+	// enough (>512 MiB, i.e. ReBAR or UMA) for direct host-mapped geometry
+	// rings and resident static geometry without starving a 256 MiB PCIe BAR.
+	bool				largeHostVisibleDeviceLocal;
+	// Throttle repeated VK_SUBOPTIMAL_KHR extent-query IPC round-trips when a
+	// surface stays persistently suboptimal at an unchanged extent (X11/Win32).
+	int					suboptimalUnchangedCheckMs;
 	// A hidden window (r_hiddenWindow) is never displayed, so its frames skip
 	// the presentation engine: each renders into its frame slot's offscreen
 	// image, which screenshots read as they read a swapchain image, and is
@@ -172,6 +211,47 @@ typedef struct vkDeviceContext_s {
 	VkImage				offscreenImages[ VK_FRAMES_IN_FLIGHT ];
 	VkImageView			offscreenViews[ VK_FRAMES_IN_FLIGHT ];
 	VmaAllocation		offscreenAllocations[ VK_FRAMES_IN_FLIGHT ];
+
+	// --- HDR display output (VK-08) ---
+	// VK_EXT_swapchain_colorspace is enabled on the instance, so the surface
+	// lists its HDR10 and scRGB formats; VK_EXT_hdr_metadata on the device.
+	bool				swapchainColorspace;
+	bool				hdrMetadata;
+	// The swapchain's own format and colour space. They differ from
+	// swapchainFormat only while hdrOutput is set: frames then compose into
+	// this slot's SDR composition image exactly as they compose into an SDR
+	// swapchain image, and the output pass (VK_HDROutput_Encode) writes the
+	// presented image from it. Screenshots, save previews and video frames keep
+	// reading the composition, so captures are the SDR presentation.
+	bool				hdrOutput;
+	VkFormat			presentFormat;
+	VkColorSpaceKHR		presentColorSpace;
+	// r_hdrOutput 2 in a hidden window whose surface lists no HDR colour space:
+	// nothing is presented there, so the output pass still runs, for the
+	// requested encoding, into the stand-in images, while the unused swapchain
+	// stays SDR. It lets the whole path run on a machine without an HDR display.
+	bool				hdrStandIn;
+	VkImage				compositionImages[ VK_FRAMES_IN_FLIGHT ];
+	VkImageView			compositionViews[ VK_FRAMES_IN_FLIGHT ];
+	VmaAllocation		compositionAllocations[ VK_FRAMES_IN_FLIGHT ];
+	// Advances with every new set of composition images: a recreated view can
+	// reuse a destroyed one's handle, so whoever caches a view compares this.
+	unsigned int		compositionGeneration;
+	// A hidden window presents nothing; its output pass writes these stand-ins
+	// for the presented image, which rendererVulkanHDROutputCapture reads.
+	VkImage				hdrProbeImages[ VK_FRAMES_IN_FLIGHT ];
+	VkImageView			hdrProbeViews[ VK_FRAMES_IN_FLIGHT ];
+	VmaAllocation		hdrProbeAllocations[ VK_FRAMES_IN_FLIGHT ];
+	// What the swapchain was created for; a difference recreates it.
+	int					hdrRequest;				// r_hdrOutput
+	int					hdrFormatRequest;		// r_hdrOutputFormat
+	unsigned int		hdrDisplayGeneration;	// renderDisplayHDRState_t::generation
+	bool				hdrSurfaceHDR10, hdrSurfaceScRGB;
+	bool				hdrDisplayOn;
+	float				hdrDisplayWhiteNits;	// the operating system's SDR white; 0 = unknown
+	float				hdrDisplayPeakNits;		// the display's reported peak; 0 = unknown
+	float				hdrMetadataPeakNits;	// peak last sent with VK_EXT_hdr_metadata
+	const char *		hdrReason;				// why the output is SDR, or "active"
 
 	VkCommandPool		commandPool;
 	VkCommandBuffer		commandBuffers[ VK_FRAMES_IN_FLIGHT ];
@@ -209,6 +289,8 @@ typedef struct vkDeviceContext_s {
 	uint64				pipelineCreateMaxMicroseconds;
 	int					pipelineSlowCreations;
 	size_t				pipelineCacheBytes;	// size of the blob last read or written
+	int					lastPipelineCreationMs;		// Sys_Milliseconds of the newest creation
+	int					lastPipelineCachePersistMs;	// Sys_Milliseconds of the last blob write
 
 	// --- Phase D ---
 	VmaAllocator		allocator;
@@ -283,7 +365,10 @@ void	VK_Device_AbandonAdapter( void );
 
 // recreates the swapchain (resize / OUT_OF_DATE / swap-interval change);
 // reads the current window pixel size through the services
+bool	VK_Device_RecreateSwapchainForReason( vkRecreateReason_t reason );
 bool	VK_Device_RecreateSwapchain( void );
+void	VK_Device_PrintSwapchainInfo( void );
+uint64_t VK_Device_TakeRecreateCounts( uint64_t outCounts[ VK_RECREATE_REASON_COUNT ] );
 // VK_ERROR_SURFACE_LOST_KHR: rebuild the surface and swapchain in place;
 // latches presentation when the window can no longer provide a surface.
 bool	VK_Device_RecoverSurface( void );
@@ -293,6 +378,15 @@ void	VK_Device_ServicePresentationRecovery( void );
 // The surface's current extent differs from the swapchain's.
 bool	VK_Device_SurfaceExtentChanged( void );
 int		VK_Device_RequestedSwapInterval( void );
+// HDR display output: the request (r_hdrOutput, r_hdrOutputFormat) or the
+// display's HDR state differs from what the swapchain was created for.
+bool	VK_Device_HDROutputChanged( void );
+// SDR white and the display peak the output pass targets, in nits, from the
+// player's settings or else the display; live, no swapchain recreation.
+void	VK_Device_HDROutputLevels( float &paperWhiteNits, float &peakNits );
+// Sends the mastering metadata again when the targeted peak has changed.
+void	VK_Device_UpdateHDRMetadata( void );
+void	VK_Device_PrintHDROutputInfo( void );
 void	VK_Device_BlockPresentation( renderDisplayOutcome_t outcome, VkResult error, const char *operation );
 
 // Accounts one ordinary indexed draw the way the OpenGL backend's
@@ -300,6 +394,10 @@ void	VK_Device_BlockPresentation( renderDisplayOutcome_t outcome, VkResult error
 // workload. Shadow-volume draws keep their own c_shadow* counters, which
 // is also what GL does, so they must not be passed here.
 void	VK_Device_CountDrawIndexed( int indexCount, int vertexCount );
+// The index count a surface's draw submits: all of it, or one triangle under
+// r_singleTriangle, as RB_DrawElementsWithCounters draws on OpenGL (the
+// benchmark command's "single tri" row measures the frame without its fill).
+uint32_t	VK_Device_DrawIndexCount( int numIndexes );
 
 // per-heap VMA usage, budget and live allocations (gfxInfo,
 // rendererVulkanMemoryInfo)
@@ -315,6 +413,10 @@ void	VK_Device_RecordPipelineCreation( uint64 microseconds );
 // level load, so a session that does not exit cleanly keeps what earlier maps
 // compiled.
 void	VK_Device_PersistPipelineCache( const char *reason );
+// Main thread, render thread joined, once per frame: persists new pipelines
+// once creation has been quiet for a few seconds, at most every half minute.
+// Android and iOS end an app by killing it, which skips the shutdown write.
+void	VK_Device_CheckpointPipelineCache( void );
 void	VK_Device_PrintPipelineInfo( void );
 
 // Presented-frame timing (r_vkPresentTiming, VK_KHR_present_wait): the id to
@@ -346,6 +448,9 @@ void	VK_Device_FlushUploadBatch( void );
 // waits out the last submitted batch and releases its staging buffers; must
 // run before deferred destroys are flushed and before wait-idle teardown
 void	VK_Device_WaitUploadBatch( void );
+// non-blocking poll: retires a finished upload batch without stalling the CPU
+// when the previous frame's upload is still executing on the GPU
+void	VK_Device_PollUploadBatch( void );
 
 // queues GPU objects for destruction once the current frame slot's fence
 // has cycled; any handle may be VK_NULL_HANDLE
@@ -354,5 +459,34 @@ void	VK_Device_DeferDestroy( VkImage image, VkImageView view, VkBuffer buffer, V
 
 // drains the destroy queue for a slot whose fence has just been waited on
 void	VK_Device_FlushDeferredDestroys( int slot );
+
+// VK_EXT_debug_utils object naming and command-buffer region labels (VK-07).
+// Safe no-ops whenever the extension is unavailable.
+void	VK_Debug_SetObjectName( VkObjectType type, uint64_t handle, const char *name );
+bool	VK_Debug_BeginLabel( VkCommandBuffer cmd, const char *name,
+			float r = 0.25f, float g = 0.55f, float b = 0.85f, float a = 1.0f );
+void	VK_Debug_EndLabel( VkCommandBuffer cmd );
+void	VK_Debug_InsertLabel( VkCommandBuffer cmd, const char *name,
+			float r = 0.55f, float g = 0.55f, float b = 0.55f, float a = 1.0f );
+void	VK_Debug_CloseOpenLabels( VkCommandBuffer cmd );
+
+class vkDebugLabelScope {
+public:
+	vkDebugLabelScope( VkCommandBuffer cmd, const char *name,
+			float r = 0.25f, float g = 0.55f, float b = 0.85f, float a = 1.0f )
+		: buffer( cmd ), active( VK_Debug_BeginLabel( cmd, name, r, g, b, a ) ) {}
+	~vkDebugLabelScope() { End(); }
+	void End() {
+		if ( active ) {
+			VK_Debug_EndLabel( buffer );
+			active = false;
+		}
+	}
+	vkDebugLabelScope( const vkDebugLabelScope & ) = delete;
+	vkDebugLabelScope &operator=( const vkDebugLabelScope & ) = delete;
+private:
+	VkCommandBuffer buffer;
+	bool active;
+};
 
 #endif /* !__VULKANDEVICE_H__ */

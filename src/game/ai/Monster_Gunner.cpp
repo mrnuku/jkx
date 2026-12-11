@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -71,7 +71,13 @@ rvMonsterGunner::rvMonsterGunner
 ================
 */
 rvMonsterGunner::rvMonsterGunner ( ) {
+	shots = 0;
+	shotsFired = 0;
+	nailgunMinShots = 5;
+	nailgunMaxShots = 20;
 	nextShootTime = 0;
+	attackRate = 300;
+	attackJoint = INVALID_JOINT;
 	q4xElite = false;
 }
 
@@ -143,6 +149,7 @@ rvMonsterGunner::OnStopMoving
 ============
 */
 void rvMonsterGunner::OnStopMoving ( aiMoveCommand_t oldMoveCommand ) {
+	idAI::OnStopMoving ( oldMoveCommand );
 	//MCG - once you get to your position, attack immediately (no pause)
 	//FIXME: Restrict this some?  Not after animmoves?  Not if move was short?  Only in certain tactical states?
 	if ( GetEnemy() )
@@ -232,14 +239,15 @@ bool rvMonsterGunner::CheckAction_SideStepLeft ( rvAIAction* action, int animNum
 		return false;
 	}
 	idVec3 moveVec;
-	TestAnimMove( animNum, NULL, &moveVec );
-	//NOTE: should we care if we can't walk all the way to the left?
-	int attAnimNum = -1;
+	if ( !TestAnimMove( animNum, NULL, &moveVec ) ) {
+		return false;
+	}
+	int attAnimNum = 0;
 	if ( actionNailgunAttack.anims.Num ( ) ) {
 		// Pick a random animation from the list
 		attAnimNum = GetAnim ( ANIMCHANNEL_TORSO, actionNailgunAttack.anims[gameLocal.random.RandomInt(actionNailgunAttack.anims.Num())] );
 	}
-	if ( attAnimNum != -1 && !CanHitEnemyFromAnim( attAnimNum, moveVec ) ) {
+	if ( attAnimNum > 0 && !CanHitEnemyFromAnim( attAnimNum, moveVec ) ) {
 		return false;
 	}
 	return true;
@@ -255,14 +263,15 @@ bool rvMonsterGunner::CheckAction_SideStepRight ( rvAIAction* action, int animNu
 		return false;
 	}
 	idVec3 moveVec;
-	TestAnimMove ( animNum, NULL, &moveVec );
-	//NOTE: should we care if we can't walk all the way to the right?
-	int attAnimNum = -1;
+	if ( !TestAnimMove ( animNum, NULL, &moveVec ) ) {
+		return false;
+	}
+	int attAnimNum = 0;
 	if ( actionNailgunAttack.anims.Num ( ) ) {
 		// Pick a random animation from the list
 		attAnimNum = GetAnim ( ANIMCHANNEL_TORSO, actionNailgunAttack.anims[gameLocal.random.RandomInt(actionNailgunAttack.anims.Num())] );
 	}
-	if ( attAnimNum != -1 && !CanHitEnemyFromAnim( attAnimNum, moveVec ) ) {
+	if ( attAnimNum > 0 && !CanHitEnemyFromAnim( attAnimNum, moveVec ) ) {
 		return false;
 	}
 	return true;
@@ -274,6 +283,14 @@ rvMonsterGunner::CheckActions
 ================
 */
 bool rvMonsterGunner::CheckActions ( void ) {
+	if ( CheckPainActions ( ) ) {
+		return true;
+	}
+
+	if ( PerformAction ( &actionMeleeAttack, (checkAction_t)&idAI::CheckAction_MeleeAttack ) ) {
+		return true;
+	}
+
 	// Fire a grenade?
 	if ( PerformAction ( &actionGrenadeAttack, (checkAction_t)&idAI::CheckAction_RangedAttack, &actionTimerSpecialAttack ) ||
 		 PerformAction ( &actionNailgunAttack, (checkAction_t)&idAI::CheckAction_RangedAttack, &actionTimerRangedAttack )     )  {
@@ -341,11 +358,14 @@ stateResult_t rvMonsterGunner::State_Torso_MovingRangedAttack ( const stateParms
 	};
 	switch ( parms.stage ) {
 		case STAGE_INIT:
-			shots = (gameLocal.random.RandomInt ( nailgunMaxShots - nailgunMinShots ) + nailgunMinShots) * combat.aggressiveScale;
+			shots = Max( 1, (int)( ( gameLocal.random.RandomInt( Max( 0, nailgunMaxShots - nailgunMinShots ) + 1 ) + nailgunMinShots ) * combat.aggressiveScale ) );
 			shotsFired = 0;
 			return SRESULT_STAGE ( STAGE_SHOOT );
 			
 		case STAGE_SHOOT:
+			if ( !enemy.ent || !enemy.fl.visible || !enemy.fl.inFov || HordeRangedFireBlocked() ) {
+				return SRESULT_DONE;
+			}
 			shots--;
 			shotsFired++;
 			nextShootTime = gameLocal.GetTime() + attackRate;
@@ -377,7 +397,7 @@ stateResult_t rvMonsterGunner::State_Torso_MovingRangedAttack ( const stateParms
 			// When the shoot animation is done either play another shot animation
 			// or finish up with post_shooting
 			if ( gameLocal.GetTime() >= nextShootTime ) {
-				if ( shots <= 0 || (!enemy.fl.inFov && shotsFired >= nailgunMinShots) || !move.fl.moving ) {
+				if ( shots <= 0 || !enemy.ent || !enemy.fl.visible || HordeRangedFireBlocked() || (!enemy.fl.inFov && shotsFired >= nailgunMinShots) || !move.fl.moving ) {
 					return SRESULT_DONE;
 				}
 				return SRESULT_STAGE ( STAGE_SHOOT);
@@ -405,7 +425,7 @@ stateResult_t rvMonsterGunner::State_Torso_NailgunAttack ( const stateParms_t& p
 	switch ( parms.stage ) {
 		case STAGE_INIT:
 			// If moving switch to the moving ranged attack (torso only)
-			if ( move.fl.moving && !actionNailgunAttack.fl.overrideLegs && FacingIdeal() && !gameLocal.random.RandomInt(1) ) {
+			if ( move.fl.moving && !actionNailgunAttack.fl.overrideLegs && FacingIdeal() && !gameLocal.random.RandomInt(2) ) {
 				PostAnimState ( ANIMCHANNEL_TORSO, "Torso_MovingRangedAttack", parms.blendFrames );
 				return SRESULT_DONE;
 			}
@@ -417,7 +437,7 @@ stateResult_t rvMonsterGunner::State_Torso_NailgunAttack ( const stateParms_t& p
 				return SRESULT_DONE;
 			}
 
-			shots = (gameLocal.random.RandomInt ( nailgunMaxShots - nailgunMinShots ) + nailgunMinShots) * combat.aggressiveScale;
+			shots = Max( 1, (int)( ( gameLocal.random.RandomInt( Max( 0, nailgunMaxShots - nailgunMinShots ) + 1 ) + nailgunMinShots ) * combat.aggressiveScale ) );
 			DisableAnimState ( ANIMCHANNEL_LEGS );
 			shotsFired = 0;
 			nailgunPrefix = nailgunAnims[shots%2];
@@ -442,7 +462,7 @@ stateResult_t rvMonsterGunner::State_Torso_NailgunAttack ( const stateParms_t& p
 		
 		case STAGE_WAITLOOP:
 			if ( AnimDone ( ANIMCHANNEL_TORSO, 0 ) ) {
-				if ( --shots <= 0 || (shotsFired >= nailgunMinShots && !enemy.fl.inFov) || aifl.damage ) {
+				if ( --shots <= 0 || !enemy.ent || !enemy.fl.visible || HordeRangedFireBlocked() || (shotsFired >= nailgunMinShots && !enemy.fl.inFov) || aifl.damage ) {
 					PlayAnim ( ANIMCHANNEL_TORSO, va("%s_end", nailgunPrefix.c_str() ), 0 );
 					return SRESULT_STAGE ( STAGE_WAITEND );
 				}

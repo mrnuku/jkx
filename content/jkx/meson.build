@@ -1,26 +1,26 @@
 # Link the complete canonical SDK implementation into an independent native
 # game module. Runtime game/title selection belongs in src/game; no JKX
 # preprocessor variant or forwarding DLL is involved.
-module_name = 'jkx-' + game_sp_binary_name
-runtime_filename = module_filename_prefix + game_sp_binary_name + game_module_filename_suffix
+module_name = 'jkx-' + game_binary_name
+runtime_filename = module_filename_prefix + game_binary_name + game_module_filename_suffix
 run_command(py, files('../../tools/build/jkx_runtime.py'), host_system, binary_arch, runtime_filename, check: true)
 install_dir = install_root_dir / 'jkx'
 
 if host_system == 'windows'
   game_module = shared_module(
     module_name,
-    link_whole: game_sp_core_library,
+    link_whole: game_core_library,
     link_with: game_idlib_library,
     override_options: game_target_override_options,
     link_args: game_module_link_args,
-    vs_module_defs: game_sp_module_defs_file,
+    vs_module_defs: game_module_defs_file,
     name_prefix: module_filename_prefix,
     install: false,
   )
 elif host_system == 'darwin'
   game_module = shared_library(
     module_name,
-    link_whole: game_sp_core_library,
+    link_whole: game_core_library,
     link_with: game_idlib_library,
     override_options: game_target_override_options,
     link_args: game_module_link_args + ['-Wl,-install_name,@loader_path/' + runtime_filename],
@@ -33,7 +33,7 @@ elif host_system == 'darwin'
 else
   game_module = shared_module(
     module_name,
-    link_whole: game_sp_core_library,
+    link_whole: game_core_library,
     link_with: game_idlib_library,
     override_options: game_target_override_options,
     link_args: game_module_link_args,

@@ -4,8 +4,8 @@
 // Copyright 2002-2004 Raven Software
 //----------------------------------------------------------------
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -117,8 +117,9 @@ void rvVehicleDriver::Think ( void ) {
 		if ( IsMoving() ) {
 
 			// if we're slowing down lerp throttle.
-			if ( pathTargetInfo.throttle < lastPathTargetInfo.throttle ) {
-				desiredThrottle			= idMath::Lerp( lastPathTargetInfo.throttle, pathTargetInfo.throttle, targetDistance / pathTargetInfo.initialDistance );
+			if ( pathTargetInfo.throttle < lastPathTargetInfo.throttle && pathTargetInfo.initialDistance > FLT_EPSILON ) {
+				const float frac = idMath::ClampFloat( 0.0f, 1.0f, targetDistance / pathTargetInfo.initialDistance );
+				desiredThrottle			= idMath::Lerp( pathTargetInfo.throttle, lastPathTargetInfo.throttle, frac );
 			} else {
 				// otherwise accelerate rapidly or maintain throttle.
 				desiredThrottle			= pathTargetInfo.throttle;
@@ -295,9 +296,13 @@ bool rvVehicleDriver::GetTargetInfo( const idEntity* target, idVec3* targetOrigi
 
 			idStr str = idStr( "decel_distance: " ) + idStr( decelDistance ) + idStr( "\nmin_distance: " ) + idStr( minDistance );
 
-			gameRenderWorld->DrawText( str, leader->GetPhysics()->GetOrigin(), 1.0f, color, gameLocal.GetLocalPlayer()->viewAxis, 1, 0, true );
+			if ( gameLocal.GetLocalPlayer() ) {
+				gameRenderWorld->DrawText( str, leader->GetPhysics()->GetOrigin(), 1.0f, color, gameLocal.GetLocalPlayer()->viewAxis, 1, 0, true );
+			}
 			gameRenderWorld->DebugLine( color, GetPhysics()->GetOrigin(), leader->GetPhysics()->GetOrigin(), 0, true );
-			gameRenderWorld->DebugBounds( color, leader->vehicleController.GetVehicle()->GetPhysics()->GetAbsBounds(), vec3_origin, 0, true );
+			if ( leader->vehicleController.GetVehicle() && leader->vehicleController.GetVehicle()->GetPhysics() ) {
+				gameRenderWorld->DebugBounds( color, leader->vehicleController.GetVehicle()->GetPhysics()->GetAbsBounds(), vec3_origin, 0, true );
+			}
 			gameRenderWorld->DebugCircle( color, leader->GetPhysics()->GetOrigin(), idVec3( 0, 0, 1 ), decelDistance, 10, 0, true );
 			gameRenderWorld->DebugCircle( color, leader->GetPhysics()->GetOrigin(), idVec3( 0, 0, 1 ), minDistance, 10, 0, true );
 		}
@@ -324,28 +329,38 @@ idEntity* rvVehicleDriver::ChooseNextNode( idEntity* target ) {
 		case VDPM_MoveTo:
 			bestDist	= FLT_MAX;
 
-			for ( int i = target->targets.Num() - 1; i; i -- ) {
-				float distance = ( target->targets[ i ]->GetPhysics()->GetOrigin() - pathingOrigin ).LengthSqr();
+			for ( int i = target->targets.Num() - 1; i >= 0; i-- ) {
+				idEntity *candidate = target->targets[ i ].GetEntity();
+				if ( !candidate || !candidate->GetPhysics() ) {
+					continue;
+				}
+				float distance = ( candidate->GetPhysics()->GetOrigin() - pathingOrigin ).LengthSqr();
 
 				if ( bestDist > distance ) {
 					bestDist = distance;
-					best = target->targets[ i ];
+					best = candidate;
 				}
 			}
 
 			break;
 
 		case VDPM_MoveAway:
-			bestDist = FLT_MIN;
+			bestDist = -1.0f;
 		
-			for ( int i = target->targets.Num() - 1; i; i -- ) {
-				float distance = ( target->targets[ i ]->GetPhysics()->GetOrigin() - pathingOrigin ).LengthSqr();
+			for ( int i = target->targets.Num() - 1; i >= 0; i-- ) {
+				idEntity *candidate = target->targets[ i ].GetEntity();
+				if ( !candidate || !candidate->GetPhysics() ) {
+					continue;
+				}
+				float distance = ( candidate->GetPhysics()->GetOrigin() - pathingOrigin ).LengthSqr();
 
 				if ( bestDist < distance ) {
 					bestDist = distance;
-					best = target->targets[ i ];
+					best = candidate;
 				}
 			}
+
+			break;
 
 		case VDPM_Custom:
 			if ( pathingEntity ) {
@@ -529,6 +544,9 @@ rvVehicleDriver::IsValidTarget
 ================
 */
 bool rvVehicleDriver::IsValidTarget( const idEntity* ent ) {
+	if ( !ent ) {
+		return false;
+	}
 	return IsValidPathNode( ent ) || ent->IsType( rvVehicle::GetClassType() ) || ent->IsType( idPlayer::GetClassType() );
 }
 
@@ -558,13 +576,16 @@ rvVehicleDriver::Event_PostSpawn
 void rvVehicleDriver::Event_PostSpawn ( void ) {
 	for ( int i = targets.Num() - 1; i >= 0; i-- ) {
 		idEntity * ent = targets[ i ].GetEntity();
-		if ( ent->IsType( rvVehicle::GetClassType() ) ) {
+		if ( ent && ent->IsType( rvVehicle::GetClassType() ) ) {
 			Event_EnterVehicle( ent );
 		}
 	}
 
 	for ( int i = targets.Num() - 1; i >= 0; i-- ) {
 		idEntity * ent = targets[ i ].GetEntity();
+		if ( !ent ) {
+			continue;
+		}
 		if ( ent->IsType( idTarget::GetClassType() ) ) {
 			Event_ScriptedMove( ent, 0, 0 );
 		}

@@ -216,7 +216,7 @@ def main() -> None:
         "s_useOcclusion": "0", "s_useEAXReverb": "0", "s_airAbsorption": "0",
         # Without this, a fresh profile's one-time audio migration turns room
         # reverb back on for the minimum/lowpower/performance presets.
-        "s_audioDefaultsMigrated": "2",
+        "s_audioDefaultsMigrated": "3",
         "logFile": "2", "logFileName": "logs/openq4.log", "developer": "1",
         "com_skipLoadingContinue": "1", "g_autoExecAfterMapLoad": "distance_probe.cfg",
         "g_autoExecAfterMapLoadDelayMs": "500",
@@ -244,7 +244,7 @@ def main() -> None:
                  "src/sound/sound.h", "src/sound/OpenAL/AL_SoundHardware.cpp", "src/sound/OpenAL/AL_SoundVoice.cpp",
                  "tools/tests/sound_distance_runtime.py"):
         report["source_sha256"][name] = sha(ROOT / name)
-    for path in (executable, runtime / "baseoq4/game-sp_x64.dll", runtime / "baseoq4/game-sp_x64.so",
+    for path in (executable, runtime / "baseoq4/game_x64.dll", runtime / "baseoq4/game_x64.so",
                  runtime / "OpenAL32.dll", runtime / "baseoq4/pak0.pk4", runtime / "baseoq4/pak1.pk4"):
         if path.is_file():
             report["runtime_sha256"][path.relative_to(runtime).as_posix()] = sha(path)

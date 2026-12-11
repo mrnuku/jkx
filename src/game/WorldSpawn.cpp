@@ -5,8 +5,8 @@ Worldspawn class.  Each map has one worldspawn which handles global spawnargs.
 
 */
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "awakening/MissionScripts.h"
@@ -79,7 +79,7 @@ void idWorldspawn::Spawn( void ) {
 idWorldspawn::Save
 =================
 */
-void idWorldspawn::Save( idRestoreGame *savefile ) {
+void idWorldspawn::Save( idSaveGame *savefile ) const {
 }
 
 /*

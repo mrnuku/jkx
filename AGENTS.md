@@ -10,22 +10,23 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Withdrawn release: 0.14.0 (tag `v0.14.000`); retain historical evidence, but do not present it as an available release. Source changes after 0.15.0 are unreleased; see `docs/user/release-status.md`.
 - Website: `www.darkmatter-quake.com`
 - Repository: `https://github.com/themuffinator/openQ4`
-- Game Sources: `src/game/` and `src/mpgame/` (SDK EULA); Awakening SP additions in `src/game/awakening/`
+- Game Sources: `src/game/` (SDK EULA), one tree for single-player and multiplayer; Awakening SP additions in `src/game/awakening/`
 
 **Goals**
 - Deliver a complete code replacement for Quake 4: a GPL-covered engine and SDK-EULA game code.
 - Preserve behavior required by the shipped Quake 4 assets (base PK4s) where practical.
 - Maintain full single-player and multiplayer parity with in-tree game code.
 - Modernize the engine and game code while keeping stock-asset compatibility as a guiding constraint.
-- Package both SP/MP under one unified game directory (`baseoq4/`) with `game_sp` + `game_mp`.
+- Ship one game module (`game_<arch>`) that serves single-player and multiplayer, loaded in the `game_sp` or `game_mp` mode, under the one unified game directory (`baseoq4/`).
 - Establish a cross-platform foundation targeting modern systems (Windows, Linux, macOS; x64 first) through SDL3 and Meson.
-- Keep canonical Quake4SDK-derived game-library sources in-tree under `src/game/` and `src/mpgame/`, with their SDK EULA and provenance preserved.
+- Keep canonical Quake4SDK-derived game-library sources in-tree under `src/game/`, with their SDK EULA and provenance preserved.
 - Keep BSE source integrated in-tree under `src/bse/` and treat it as first-party openQ4 code.
 
 **Rules**
 - Do not target compatibility with the proprietary Quake 4 game DLLs; openQ4 ships its own game modules and keeps full freedom to evolve the project.
 - Treat `openQ4-game` and `openQ4-game-awakening` as archived historical references; apply all new game-library edits in this repository.
-- For SDK/game-library work, edit canonical `src/game/` and `src/mpgame/` directly. Keep Awakening SP additive and scope campaign content/substitutions to active `q4xbase`; do not add an expansion multiplayer module.
+- For SDK/game-library work, edit canonical `src/game/` directly. Keep Awakening SP additive and scope campaign content/substitutions to active `q4xbase`; do not add an expansion multiplayer module.
+- Keep one game tree and one game module. Do not reintroduce a second game tree, a second module or a compile-time mode switch: gate a real single-player/multiplayer difference at runtime with `gameLocal.isMultiplayer` (code that runs with a map loaded) or `gameLocal.IsMultiplayerMode()` (code that can run without one), and use `idModeCVar` for a cvar whose default differs per mode. Campaign save code and multiplayer wire code must keep their formats; see `docs/dev/unified-game-module.md`.
 - Treat `src/bse/` as the canonical BSE source location.
 - Build BSE into the client executable; do not reintroduce an external `openQ4-BSE_<arch>` runtime module without an explicit project decision.
 - Dedicated server builds keep the disabled BSE manager path unless a change proves they genuinely need the full effect runtime.
@@ -40,7 +41,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Prefer changes that match Quake 4 SDK expectations and shipped content behavior.
 - Do not hardcode map-specific positions, camera poses, or waypoints in converter or gameplay logic. Read authored positions from source map data or explicit map-scoped definitions. Keep benchmark and test coordinates in fixture data or launch configuration.
 - Document significant changes in the documentation and keep `README.md` accurate.
-- Use `docs/dev/roadmap.md` as the single active development plan. Extend its stable work items and acceptance gates instead of creating parallel plans or TODO backlogs. Archived plans preserve historical scope/evidence; technical contracts and acceptance registers remain supporting references, not independent scheduling authority.
+- Use `docs/dev/roadmap.md` as the single active development plan. It is the brief index: status, priorities and one line per open task. Each category's checkpoints, acceptance conditions and evidence live in `docs/dev/roadmap/<category>.md`; record progress there, and keep the index's task lines, closed lists and counts in step (`tools/tests/roadmap_index_contract.py` checks them). Keep the index brief. Extend the stable work items and acceptance gates instead of creating parallel plans or TODO backlogs. Archived plans preserve historical scope/evidence; technical contracts and acceptance registers remain supporting references, not independent scheduling authority.
 - `README.md` is the players' front door. Add to it only a short, benefit-first feature bullet or player-guide link once players can use the feature. Keep implementation progress, developer contracts, validation evidence, investigation notes and per-release detail in `docs/dev/`, `docs/user/` and the release notes, never as README prose.
 - Treat release changelog maintenance as part of feature completion. User-facing curated release notes belong in `docs/dev/releases/vX.Y.Z.md`, and the manual release workflow will publish that file when it exists.
 - Write release notes for end users first: lead with the visible benefit, call out any action or compatibility note the reader needs, and avoid dumping internal implementation trivia unless it materially helps the audience.
@@ -53,7 +54,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Do not rely on `.install/` as a linker artifact store; keep compiler/linker intermediates and development-only outputs in `builddir/`.
 - MSVC import libraries (`*.lib`) are not runtime requirements for openQ4 execution; prefer keeping them in `builddir/` (or other developer artifact output), not in release-style `.install/` packages.
 - Use `meson install -C builddir --no-rebuild --skip-subprojects` (via `tools/build/meson_setup.ps1`) when staging `.install/` to avoid third-party subproject installs outside the package tree.
-- The multiplayer smokes qualify the staged `.install/` tree, not `builddir/`. Re-stage after every build or they measure the previous one and report the difference as a product failure; they now refuse to run against a stage older than the build, and `OPENQ4_ALLOW_STALE_RUNTIME=1` overrides that check.
+- The multiplayer smokes qualify the staged `.install/` tree, not `builddir/`. Re-stage after every build or they measure the previous one and report the difference as a product failure; they now refuse to run against a stage older than the build, and `OPENQ4_ALLOW_STALE_RUNTIME=1` overrides that check. The same guard, which also refuses a stage with no unified `game_<arch>` module (one from before CORE-07, whose engine asks for `game-sp_<arch>`), covers `renderer_validation_matrix.py` and `renderer_gameplay_benchmark.py`.
 - `tools/build/meson_setup.ps1` compiles the in-tree game sources directly; compiler inputs must not be staged from a companion checkout.
 - Use `python tools/build/meson_setup.py ...` for the JKX rebuild on Windows, Linux and macOS. It initializes the Visual Studio environment only for native Windows builds. Existing editor/packaging workflows may continue using `tools/build/meson_setup.ps1` or `.sh` until their callers and regression coverage migrate. On Windows, do not invoke raw `meson ...` from an arbitrary shell without the compiler environment.
 - Write new shared build, conversion, launch, audit and benchmark orchestration in Python 3.11+ using the standard library where practical. Keep platform-specific code behind explicit platform checks; use subprocess argument arrays rather than shell-built commands. Prefer extending existing Python helpers over adding PowerShell scripts. Retain minimal `.cmd`/shell entry points only for platform integration or double-click launchers. Migrate existing scripts with behavior tests rather than bulk translations.
@@ -62,7 +63,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Treat x64 as the baseline architecture for active support while staging additional modern architectures incrementally.
 - Keep credits accurate and add new attributions when incorporating upstream work.
 - Localize all user-facing UI text: never introduce hardcoded display strings in GUIs/UI code when a `#str_*` lookup is possible; add/update language-table entries whenever new text is needed.
-- Follow `docs/dev/ui-visual-design.md` for all UI work. The user-authorized `idtech5-ui` replacement reconstructs Quake 4 framing, controls and symbols as editable vector art, preserves the 45-degree motif, and permits bitmaps only for complex imagery. Retain stock references for fidelity; do not add extracted proprietary art to Git. Track full runtime/editor/migration completion under UI-01 through UI-11 in `docs/dev/roadmap.md`, with detailed acceptance in `docs/dev/ui/product-requirements.json` and `docs/dev/ui/migration-manifest.json`.
+- Follow `docs/dev/ui-visual-design.md` for all UI work. The user-authorized `idtech5-ui` replacement reconstructs Quake 4 framing, controls and symbols as editable vector art, preserves the 45-degree motif, and permits bitmaps only for complex imagery. Retain stock references for fidelity; do not add extracted proprietary art to Git. Track full runtime/editor/migration completion under UI-01 through UI-11 in `docs/dev/roadmap/user-interface.md`, with detailed acceptance in `docs/dev/ui/product-requirements.json` and `docs/dev/ui/migration-manifest.json`.
 - Avoid adding engine-side content files (e.g., custom material scripts) unless absolutely required for compatibility; the goal is to run with the original game assets and only openQ4 binaries (engine + game modules, plus minimal external libs).
 - Any existing custom `q4base/` content is treated as an expedient bootstrap, not a long-term solution. The goal is to remove this reliance by fixing engine compatibility issues rather than shipping replacement assets.
 - For investigations, reference the log file written by `logFileName` (VS Code launch uses `logs/openq4.log`), located under `fs_savepath\<gameDir>\` (e.g. `${workspaceFolder}\\.home\\baseoq4\\logs\\openq4.log`).
@@ -88,7 +89,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Do not use `auto`, including range variables, structured bindings, generic-lambda parameters or `decltype(auto)`, in new/rebuilt JKX code. Use explicit types or meaningful aliases. Do not disguise deduction with decltype(expression).
 - Resolve existing inferred types semantically with clangd. Preserve const/reference qualifiers, signedness, lifetime and ownership. Replace stored inferred closures with named helpers or function objects where appropriate; do not introduce blanket std::function conversions.
 - Use the warm `jkx` clangd-resolverator service with `builddir/compile_commands.json` for the rebuild. Request fresh diagnostics after header changes; cached diagnostics or timeouts cannot establish a clean check. Windows clang-cl builds use `tools/build/windows-clang-cl.ini` through the Python Meson entry point. See `docs/dev/clangd-workflow.md` for commands, validated scope and remaining warnings. Keep the preserved staged JKX runtime separate from this baseline build.
-- Game code and the rebuilt integrated Q3-family converter must not use STL containers, algorithms, strings, smart pointers, callable wrappers or related standard-library facilities for memory, files, timing or threading. This covers src/game/, src/mpgame/, game-owned helpers/headers compiled into the JKX game module, and the integrated converter under src/tools/q3converter/. Use existing idTech/SDK abstractions such as idList, idStaticList, idStr, idDict, idHashIndex, idMath and the native event, memory, filesystem and platform APIs.
+- Game code and the rebuilt integrated Q3-family converter must not use STL containers, algorithms, strings, smart pointers, callable wrappers or related standard-library facilities for memory, files, timing or threading. This covers src/game/, game-owned helpers/headers compiled into the JKX game module, and the integrated converter under src/tools/q3converter/. Use existing idTech/SDK abstractions such as idList, idStaticList, idStr, idDict, idHashIndex, idMath and the native event, memory, filesystem and platform APIs.
 - If an existing library class lacks a needed operation, add a narrow reusable method to that class/library with appropriate validation; keep shared extensions independent of JK gameplay. Do not add parallel JKX collection libraries or STL-backed aliases/adapters to bypass this rule. Preserve ownership, ordering, allocation and bounds behavior when replacing old code.
 - The no-STL game rule is separate from formatting and explicit types. It does not require rewriting the old standalone converter reference or unrelated developer tools, and it does not require modifying third-party dependencies. Existing unported game code is not implicitly compliant; audit it before accepting the rebuilt game module.
 - Formatting is layout only. It does not remove auto, split multi-variable declarations, insert required braces, rename APIs or establish semantic correctness. Keep type/behavior changes in separate reviewable stages with appropriate diagnostics/build checks.
@@ -104,7 +105,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 
 **.install/ Folder Layout (Staging Target)**
 - `.install/` is the runtime package root used by local staging and `fs_cdpath` overlays.
-- Keep executable/runtime artifacts here (for example `.install/openQ4-client_x64.exe`, `.install/openQ4-ded_x64.exe`, `.install/baseoq4/game-sp_x64.dll`, `.install/baseoq4/game-mp_x64.dll`).
+- Keep executable/runtime artifacts here (for example `.install/openQ4-client_x64.exe`, `.install/openQ4-ded_x64.exe`, `.install/baseoq4/game_x64.dll`).
 - Stage editable override content under `.install/baseoq4/` (for example GUI scripts in `.install/baseoq4/guis/`).
 - Avoid shipping build-only linker artifacts in `.install/`; keep `*.lib` in `builddir/` unless intentionally producing a developer SDK artifact set.
 
@@ -155,6 +156,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 
 **Upstream Credits**
 - [Emile Belanger (emileb)](https://github.com/emileb): original Android, SigmaTouch and GLES support; see `docs/dev/android-gles-integration.md`.
+- [rebelancap](https://github.com/rebelancap): the openQ4-ios iPhone, iPad and Apple Vision Pro port, adopted under IOS-*; see `docs/dev/ios-port-integration.md`.
 - Justin Marshall, including recovering and publishing Quake 4: The Awakening.
 - Robert Beckebans.
 - id Software.

@@ -32,8 +32,25 @@ If you have questions concerning this license or the applicable additional terms
 #include "../posix/posix_public.h"
 #include "openq4_paks_generated.h"
 
+#import <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+// idlib's Math.h undefines INFINITY (using idMath::INFINITY); restore it only
+// across Apple's Metal headers which reference C INFINITY.
+#ifndef INFINITY
+#define INFINITY __builtin_inff()
+#define OPENQ4_APPLE_RESTORED_INFINITY 1
+#endif
+#import <UIKit/UIKit.h>
+#import <Metal/Metal.h>
+#import <os/proc.h>
+#ifdef OPENQ4_APPLE_RESTORED_INFINITY
+#undef INFINITY
+#undef OPENQ4_APPLE_RESTORED_INFINITY
+#endif
+#else
 #import <AppKit/AppKit.h>
 #import <OpenGL/OpenGL.h>
+#endif
 #import <mach-o/dyld.h>
 #import <mach/mach_time.h>
 #import <pthread.h>
@@ -247,6 +264,9 @@ void Sys_AsyncThread( void ) {
 		}
 
 		usleep( 1000 );
+		if ( Sys_IsCurrentThreadStopRequested() ) {
+			return;
+		}
 
 		const int previousTicNumber = com_ticNumber;
 		common->Async();
@@ -450,9 +470,7 @@ static void Sys_AppendAlternateMacOSPackageRootEntryIfPresent( const idStr &pack
 static void Sys_AppendAlternateMacOSPackageRootGameModuleEntries( const idStr &packageDirectory, const char *gameDir, const char *arch, idStr &foundEntries ) {
 	char entry[96];
 
-	idStr::snPrintf( entry, sizeof( entry ), "%s/game-sp_%s.dylib", gameDir, arch );
-	Sys_AppendAlternateMacOSPackageRootEntryIfPresent( packageDirectory, entry, foundEntries );
-	idStr::snPrintf( entry, sizeof( entry ), "%s/game-mp_%s.dylib", gameDir, arch );
+	idStr::snPrintf( entry, sizeof( entry ), "%s/game_%s.dylib", gameDir, arch );
 	Sys_AppendAlternateMacOSPackageRootEntryIfPresent( packageDirectory, entry, foundEntries );
 }
 
@@ -476,13 +494,9 @@ static void Sys_AppendAlternateMacOSPackageRootEntries( const idStr &packageDire
 
 	Sys_AppendAlternateMacOSPackageRootGameModuleEntries( packageDirectory, BASE_GAMEDIR, expectedArch, foundEntries );
 
-	idStr::snPrintf( entry, sizeof( entry ), "%s/game-sp_%s.dll", OPENQ4_GAMEDIR, expectedArch );
+	idStr::snPrintf( entry, sizeof( entry ), "%s/game_%s.dll", OPENQ4_GAMEDIR, expectedArch );
 	Sys_AppendAlternateMacOSPackageRootEntryIfPresent( packageDirectory, entry, foundEntries );
-	idStr::snPrintf( entry, sizeof( entry ), "%s/game-mp_%s.dll", OPENQ4_GAMEDIR, expectedArch );
-	Sys_AppendAlternateMacOSPackageRootEntryIfPresent( packageDirectory, entry, foundEntries );
-	idStr::snPrintf( entry, sizeof( entry ), "%s/game-sp_%s.so", OPENQ4_GAMEDIR, expectedArch );
-	Sys_AppendAlternateMacOSPackageRootEntryIfPresent( packageDirectory, entry, foundEntries );
-	idStr::snPrintf( entry, sizeof( entry ), "%s/game-mp_%s.so", OPENQ4_GAMEDIR, expectedArch );
+	idStr::snPrintf( entry, sizeof( entry ), "%s/game_%s.so", OPENQ4_GAMEDIR, expectedArch );
 	Sys_AppendAlternateMacOSPackageRootEntryIfPresent( packageDirectory, entry, foundEntries );
 }
 
@@ -501,14 +515,11 @@ static idStr Sys_LocalizedMacOSPackageRootString( const char *key, const char *f
 	return idStr( utf8String );
 }
 
-static void Sys_CollectMacOSGameModulePairIssues( const idStr &frameworkDirectory, const char *arch, idStr &missingEntries ) {
-	char spModuleEntry[64];
-	char mpModuleEntry[64];
+static void Sys_CollectMacOSGameModuleIssues( const idStr &frameworkDirectory, const char *arch, idStr &missingEntries ) {
+	char moduleEntry[64];
 
-	idStr::snPrintf( spModuleEntry, sizeof( spModuleEntry ), "game-sp_%s.dylib", arch );
-	idStr::snPrintf( mpModuleEntry, sizeof( mpModuleEntry ), "game-mp_%s.dylib", arch );
-	Sys_RequireMacOSPackageRootExecutable( frameworkDirectory, spModuleEntry, missingEntries );
-	Sys_RequireMacOSPackageRootExecutable( frameworkDirectory, mpModuleEntry, missingEntries );
+	idStr::snPrintf( moduleEntry, sizeof( moduleEntry ), "game_%s.dylib", arch );
+	Sys_RequireMacOSPackageRootExecutable( frameworkDirectory, moduleEntry, missingEntries );
 }
 
 static void Sys_CollectMacOSAppBundleRuntimeIssues( const idStr &resourceDirectory, const idStr &frameworkDirectory, idStr &missingEntries ) {
@@ -534,18 +545,18 @@ static void Sys_CollectMacOSAppBundleRuntimeIssues( const idStr &resourceDirecto
 		Sys_RequireMacOSPackageRootRegularFile( resourceDirectory, va( "%s/%s", OPENQ4_GAMEDIR, packs[ i ].name ), missingEntries );
 	}
 
-	Sys_CollectMacOSGameModulePairIssues( frameworkDirectory, Sys_MacOSPackageRuntimeArchSuffix(), architectureModuleIssues );
+	Sys_CollectMacOSGameModuleIssues( frameworkDirectory, Sys_MacOSPackageRuntimeArchSuffix(), architectureModuleIssues );
 	if ( architectureModuleIssues.Length() == 0 ) {
 		return;
 	}
 
-	Sys_CollectMacOSGameModulePairIssues( frameworkDirectory, "universal2", universalModuleIssues );
+	Sys_CollectMacOSGameModuleIssues( frameworkDirectory, "universal2", universalModuleIssues );
 	if ( universalModuleIssues.Length() == 0 ) {
 		return;
 	}
 
-	Sys_AppendMacOSPackageRootIssue( missingEntries, architectureModuleIssues.c_str(), "architecture-specific module pair unavailable" );
-	Sys_AppendMacOSPackageRootIssue( missingEntries, universalModuleIssues.c_str(), "universal2 module pair unavailable" );
+	Sys_AppendMacOSPackageRootIssue( missingEntries, architectureModuleIssues.c_str(), "architecture-specific game module unavailable" );
+	Sys_AppendMacOSPackageRootIssue( missingEntries, universalModuleIssues.c_str(), "universal2 game module unavailable" );
 }
 
 static bool Sys_MacOSAppBundleHasEmbeddedRuntimeMarker( const idStr &resourceDirectory, const idStr &frameworkDirectory ) {
@@ -588,19 +599,16 @@ static void Sys_ErrorIfMacOSAppBundlePackageRootIncomplete( const idStr &appDire
 	const char *arch = Sys_MacOSPackageRuntimeArchSuffix();
 	char clientEntry[64];
 	char dedicatedEntry[64];
-	char spModuleEntry[96];
-	char mpModuleEntry[96];
+	char moduleEntry[96];
 
 	idStr::snPrintf( clientEntry, sizeof( clientEntry ), "openQ4-client_%s", arch );
 	idStr::snPrintf( dedicatedEntry, sizeof( dedicatedEntry ), "openQ4-ded_%s", arch );
-	idStr::snPrintf( spModuleEntry, sizeof( spModuleEntry ), "%s/game-sp_%s.dylib", OPENQ4_GAMEDIR, arch );
-	idStr::snPrintf( mpModuleEntry, sizeof( mpModuleEntry ), "%s/game-mp_%s.dylib", OPENQ4_GAMEDIR, arch );
+	idStr::snPrintf( moduleEntry, sizeof( moduleEntry ), "%s/game_%s.dylib", OPENQ4_GAMEDIR, arch );
 
 	Sys_RequireMacOSPackageRootDirectory( packageDirectory, OPENQ4_GAMEDIR, missingEntries );
 	Sys_RequireMacOSPackageRootExecutable( packageDirectory, clientEntry, missingEntries );
 	Sys_RequireMacOSPackageRootExecutable( packageDirectory, dedicatedEntry, missingEntries );
-	Sys_RequireMacOSPackageRootExecutable( packageDirectory, spModuleEntry, missingEntries );
-	Sys_RequireMacOSPackageRootExecutable( packageDirectory, mpModuleEntry, missingEntries );
+	Sys_RequireMacOSPackageRootExecutable( packageDirectory, moduleEntry, missingEntries );
 
 	if ( missingEntries.Length() == 0 ) {
 		return;
@@ -694,6 +702,11 @@ bool Sys_GetPackageRootDirectory( char *packageRoot, int packageRootSize ) {
 	}
 	exeDirectory.StripFilename();
 
+#if TARGET_OS_IPHONE
+	// iOS/iPadOS/visionOS app bundles are flat: openQ4.app/openQ4 sits beside
+	// openQ4.app/baseoq4/ and openQ4.app/Frameworks/.
+	return Sys_CopyPathIfFits( packageRoot, packageRootSize, exeDirectory.c_str() );
+#else
 	idStr contentRoot;
 	idStr moduleRoot;
 	if ( !Sys_SelectMacOSAppBundleRuntimeRoots( exeDirectory, contentRoot, moduleRoot )
@@ -702,6 +715,7 @@ bool Sys_GetPackageRootDirectory( char *packageRoot, int packageRootSize ) {
 	}
 
 	return Sys_CopyPathIfFits( packageRoot, packageRootSize, contentRoot.c_str() );
+#endif
 }
 
 bool Sys_GetGameModuleRootDirectory( char *moduleRootPath, int moduleRootSize ) {
@@ -716,6 +730,11 @@ bool Sys_GetGameModuleRootDirectory( char *moduleRootPath, int moduleRootSize ) 
 	}
 	exeDirectory.StripFilename();
 
+#if TARGET_OS_IPHONE
+	// Embedded signed game modules ship under openQ4.app/Frameworks/.
+	const idStr frameworks = exeDirectory + "/Frameworks";
+	return Sys_CopyPathIfFits( moduleRootPath, moduleRootSize, frameworks.c_str() );
+#else
 	idStr contentRoot;
 	idStr moduleRoot;
 	if ( !Sys_SelectMacOSAppBundleRuntimeRoots( exeDirectory, contentRoot, moduleRoot )
@@ -724,6 +743,7 @@ bool Sys_GetGameModuleRootDirectory( char *moduleRootPath, int moduleRootSize ) 
 	}
 
 	return Sys_CopyPathIfFits( moduleRootPath, moduleRootSize, moduleRoot.c_str() );
+#endif
 }
 
 /*
@@ -762,6 +782,21 @@ Sys_DefaultSavePath
 ==============
 */
 const char *Sys_DefaultSavePath( void ) {
+#if TARGET_OS_IPHONE
+	// App sandbox Documents directory: writable inside the container and
+	// visible in the Files app for retail q4base import, configs, and saves.
+	@autoreleasepool {
+		NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains( NSDocumentDirectory, NSUserDomainMask, YES );
+		NSString *docsPath = [paths firstObject];
+		if ( docsPath != nil ) {
+			const char *fsPath = [docsPath fileSystemRepresentation];
+			if ( fsPath != NULL && fsPath[0] != '\0' ) {
+				savepath = fsPath;
+				return savepath.c_str();
+			}
+		}
+	}
+#endif
 	idStr home;
 	if ( Sys_GetMacOSHomeDirectory( home ) ) {
 		idStr candidate = home;
@@ -919,18 +954,16 @@ Sys_ClockTicksPerSecond
 ===============
 */
 double Sys_ClockTicksPerSecond( void ) {
-	static double ticksPerSecond = 0.0;
-	if ( ticksPerSecond == 0.0 ) {
+	static const double ticksPerSecond = []() {
 		mach_timebase_info_data_t timebase;
 		timebase.numer = 0;
 		timebase.denom = 0;
 		if ( mach_timebase_info( &timebase ) == KERN_SUCCESS && timebase.numer != 0 && timebase.denom != 0 ) {
 			const double nsPerTick = (double)timebase.numer / (double)timebase.denom;
-			ticksPerSecond = 1000000000.0 / nsPerTick;
-		} else {
-			ticksPerSecond = 1000000000.0;
+			return 1000000000.0 / nsPerTick;
 		}
-	}
+		return 1000000000.0;
+	}();
 	return ticksPerSecond;
 }
 
@@ -973,6 +1006,18 @@ returns in megabytes
 ================
 */
 int Sys_GetVideoRam( void ) {
+#if TARGET_OS_IPHONE
+	// On iOS/iPadOS/visionOS unified-memory hardware, the binding limit is the
+	// Jetsam process memory allowance rather than total GPU addressable memory.
+	@autoreleasepool {
+		const uint64_t availBytes = static_cast<uint64_t>( os_proc_available_memory() );
+		if ( availBytes == 0 ) {
+			return 512;
+		}
+		const uint64_t budgetMB = ( availBytes / ( 1024ULL * 1024ULL ) ) / 3ULL;
+		return static_cast<int>( Min( budgetMB, static_cast<uint64_t>( idMath::INT_MAX ) ) );
+	}
+#else
 	CGLRendererInfoObj rendererInfo = NULL;
 	GLint rendererCount = 0;
 	unsigned long maxVRAM = 0;
@@ -1020,6 +1065,7 @@ int Sys_GetVideoRam( void ) {
 
 	(void)CGLDestroyRendererInfo( rendererInfo );
 	return static_cast<int>( Min( maxVRAM, static_cast<unsigned long>( idMath::INT_MAX ) ) );
+#endif
 }
 
 /*
@@ -1064,7 +1110,7 @@ void Sys_ShutdownSymbols( void ) {
 Sys_SetClipboardData
 ====================
 */
-#if !defined( USE_SDL3 )
+#if !defined( USE_SDL3 ) && !TARGET_OS_IPHONE
 void Sys_SetClipboardData( const char *string ) {
 	NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
 	[pasteboard clearContents];

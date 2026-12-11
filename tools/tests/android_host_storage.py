@@ -23,7 +23,7 @@ def main() -> None:
     java_home = os.environ.get("JAVA_HOME", "")
     parser.add_argument("--javac", default=shutil.which("javac") or
                         (str(Path(java_home) / "bin/javac") if java_home else None))
-    parser.add_argument("--package-source", type=Path, help="also verify and repair actual staged pak0/pak1/pak2/mod data")
+    parser.add_argument("--package-source", type=Path, help="also verify and repair actual staged packs and mod data")
     args = parser.parse_args()
     if not args.javac:
         parser.error("a JDK is required (--javac or JAVA_HOME)")
@@ -160,6 +160,8 @@ public class SDLActivity {
     public static android.view.ViewGroup mLayout;
     protected void onCreate(android.os.Bundle savedInstanceState) {}
     protected void onDestroy() {}
+    public final java.util.List<Integer> trimLevels = new java.util.ArrayList<>();
+    public void onTrimMemory(int level) { trimLevels.add(level); }
     public static Runnable nativeWork;
     protected void main() { if (nativeWork != null) nativeWork.run(); }
     public static final java.util.List<Integer> keys = new java.util.ArrayList<>();
@@ -253,6 +255,7 @@ public final class Log {
     public static final java.util.List<String> lines = new java.util.ArrayList<>();
     public static int i(String tag, String message) { lines.add("I " + message); return 0; }
     public static int e(String tag, String message, Throwable error) { lines.add("E " + message); return 0; }
+    public static int w(String tag, String message, Throwable error) { lines.add("W " + message); return 0; }
 }
 ''',
             "android/widget/Toast.java": r'''
@@ -335,6 +338,9 @@ public final class StorageTest {
         write(assets.resolve("baseoq4/pak0.pk4"), "first pack");
         write(assets.resolve("baseoq4/pak1.pk4"), "second pack");
         write(assets.resolve("baseoq4/pak2.pk4"), "third pack");
+        // Every pack in tools/build/content_packs.json is a required manifest entry.
+        write(assets.resolve("baseoq4/pak3.pk4"), "awakening pack");
+        write(assets.resolve("baseoq4/zpak_english_awakening.pk4"), "awakening english voices");
         write(assets.resolve("baseoq4/mod.json"), "{\"version\":1}");
         write(assets.resolve("baseoq4/nested/data.txt"), "nested content");
         String first = manifest(assets);
@@ -373,6 +379,14 @@ public final class StorageTest {
         SDLActivity.mLayout = new android.view.ViewGroup();
         activity.onCreate(null);
         require(SDLActivity.mLayout.listener == null, "failed SDL startup installed cutout handling");
+        // A trim notice reaches SDL whether or not the engine library loaded; with no
+        // engine entry point (this JVM has none) the level is dropped, never the notice.
+        activity.onTrimMemory(20);
+        SDLActivity.mBrokenLibraries = false;
+        activity.onTrimMemory(80);
+        require(activity.trimLevels.equals(java.util.Arrays.asList(20, 80)), "onTrimMemory did not reach SDL");
+        require(android.util.Log.lines.contains("W Engine has no trim-level entry point"), "missing entry point was not reported");
+        SDLActivity.mBrokenLibraries = true;
         SDLActivity.mBrokenLibraries = false;
         SDLActivity.mLayout = null;
         activity.onCreate(null);
@@ -429,10 +443,10 @@ public final class StorageTest {
             Math.abs(touch[2] - 1.15f) < 1e-6f, "applied touch setup not delivered");
         SDLActivity.preferences.values.put(InterfaceSettings.SAVED, "1:0123456789abcdef0123456789abcdef:0:0:0");
         SDLActivity.resources.configuration.fontScale = 1.3f;
-        require("1:0123456789abcdef0123456789abcdef:4:100:130".equals(activity.getInterfaceSetup()),
+        require("1:0123456789abcdef0123456789abcdef:4:100:195".equals(activity.getInterfaceSetup()),
             "applied interface setup not resolved for this phone");
         SDLActivity.resources.configuration.smallestScreenWidthDp = 720;
-        require("1:0123456789abcdef0123456789abcdef:5:100:130".equals(activity.getInterfaceSetup()),
+        require("1:0123456789abcdef0123456789abcdef:5:100:165".equals(activity.getInterfaceSetup()),
             "applied interface setup not resolved for this tablet");
         SDLActivity.preferences.values.put(InterfaceSettings.SAVED, "1:damaged");
         require(activity.getInterfaceSetup() == null, "damaged interface record reached the engine");
@@ -720,11 +734,11 @@ public final class StoragePackageProbe {
         subprocess.run([str(java), "-cp", str(classes), "com.darkmatter.openq4.StorageTest", str(scratch / "fixture")], check=True)
         if args.package_source:
             sys.path.insert(0, str(root / "tools/build"))
-            from android_package import package_manifest
+            from android_package import package_manifest, required_package_files
             assets = scratch / "full-package/assets"
             base = assets / "baseoq4"
             base.mkdir(parents=True)
-            for name in ("pak0.pk4", "pak1.pk4", "pak2.pk4", "mod.json"):
+            for name in sorted(required_package_files()):
                 shutil.copyfile(args.package_source.resolve() / name, base / name)
             manifest = package_manifest(base)
             (assets / "openq4-package-manifest.txt").write_bytes(manifest)

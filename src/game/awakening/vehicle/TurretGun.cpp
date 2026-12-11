@@ -45,6 +45,7 @@ public:
 	virtual void			Activate( bool activate );
 	virtual bool			Fire( void );
 	virtual void			UpdateHUD( idUserInterface *gui );
+	virtual void			GetCrosshairSignals( crosshairSignals_t &signals ) const;
 
 private:
 	void					ReadHeatParms( void );
@@ -185,6 +186,24 @@ idPlayer *idVehicleTurretGun::GetPlayerDriver( void ) const {
 
 /*
 ================
+idVehicleTurretGun::GetCrosshairSignals
+
+openQ4: the turret's crosshair wears its barrel heat.
+================
+*/
+void idVehicleTurretGun::GetCrosshairSignals( crosshairSignals_t &signals ) const {
+	rvVehicleWeapon::GetCrosshairSignals( signals );
+	if ( !signals.vehicleDesign[ 0 ] ) {
+		signals.vehicleDesign = "turret_chaingun";
+	}
+	if ( heatTolerance > 0.0f ) {
+		signals.heat = HeatFraction();
+		signals.overheated = overheated;
+	}
+}
+
+/*
+================
 idVehicleTurretGun::HeatFraction
 ================
 */
@@ -281,6 +300,9 @@ idVehicleTurretGun::RunPostPhysics
 ================
 */
 void idVehicleTurretGun::RunPostPhysics( void ) {
+	if ( !parent || !position ) {
+		return;
+	}
 	Cool();
 
 	const bool attack = ( position->mInputCmd.buttons & BUTTON_ATTACK ) != 0;

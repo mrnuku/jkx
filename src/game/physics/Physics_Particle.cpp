@@ -1,5 +1,5 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../Projectile.h"
@@ -30,7 +30,11 @@ void rvPhysics_Particle::DropToFloorAndRest( void ) {
 	if ( testSolid ) {
 		testSolid = false;
 		if ( gameLocal.Contents( self, current.origin, clipModel, clipModel->GetAxis(), clipMask, self ) ) {
-			gameLocal.Warning( "entity in solid '%s' type '%s' at (%s)",
+			// Raven's multiplayer demotes this to a developer warning
+			if ( gameLocal.isMultiplayer )
+				gameLocal.DWarning( "entity in solid '%s' type '%s' at (%s)", self->name.c_str(), self->GetType()->classname, current.origin.ToString(0) );
+			else
+				gameLocal.Warning( "entity in solid '%s' type '%s' at (%s)",
 								self->name.c_str(), self->GetType()->classname, current.origin.ToString(0) );
 			PutToRest();
 			dropToFloor = false;
@@ -247,7 +251,7 @@ rvPhysics_Particle::GetNumClipModels
 ================
 */
 int rvPhysics_Particle::GetNumClipModels( void ) const {
-	return 1;
+	return clipModel != NULL ? 1 : 0;
 }
 
 /*
@@ -313,6 +317,9 @@ rvPhysics_Particle::EvaluateContacts
 */
 bool rvPhysics_Particle::EvaluateContacts( void ) {
 	ClearContacts();
+	if ( gravityNormal == vec3_origin ) {
+		return false;
+	}
 	AddGroundContacts( clipModel );
 
 	AddContactEntitiesForContacts();
@@ -335,7 +342,7 @@ rvPhysics_Particle::GetContents
 ================
 */
 int rvPhysics_Particle::GetContents( int id ) const {
-	return clipModel->GetContents();
+	return clipModel != NULL ? clipModel->GetContents() : 0;
 }
 
 /*
@@ -766,6 +773,9 @@ rvPhysics_Particle::SetPushed
 ================
 */
 void rvPhysics_Particle::SetPushed( int deltaTime ) {
+	if ( deltaTime <= 0 ) {
+		return;
+	}
 	// velocity with which the particle is pushed
 	current.pushVelocity = ( current.origin - saved.origin ) / ( deltaTime * idMath::M_MS2SEC );
 }
@@ -831,6 +841,12 @@ void rvPhysics_Particle::CheckGround( void ) {
 		return;
 	}
 
+	// multiplayer: a particle resting on a client is not on the ground
+	if ( gameLocal.isMultiplayer && groundTrace.c.entityNum >= 0 && groundTrace.c.entityNum < MAX_CLIENTS ) {
+		current.onGround = false;
+		return;
+	}
+
 	current.onGround = true;
 }
 
@@ -845,7 +861,7 @@ void rvPhysics_Particle::ApplyFriction( float timeStep ) {
 	float	newspeed;
 	
 	// ignore slope movement, remove all velocity in gravity direction
-	vel = current.velocity + (current.velocity * gravityNormal) * gravityNormal;
+	vel = current.velocity - (current.velocity * gravityNormal) * gravityNormal;
 
 	speed = vel.Length();
 	if ( speed < 1.0f ) {
@@ -904,12 +920,14 @@ bool rvPhysics_Particle::SlideMove( idVec3 &start, idVec3 &velocity, const idVec
 		collide = self->Collide( tr, current.velocity, hitTeleporter );
 		
 		idEntity* ent;
-		ent = gameLocal.entities[tr.c.entityNum];
-		assert ( ent );
+		ent = ( tr.c.entityNum >= 0 && tr.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[tr.c.entityNum] : NULL;
+		if ( !ent ) {
+			return true;
+		}
 		
 		// If we hit a liquid just clip the move for now and keep on going
 // openQ4 BEGIN
-		const int liquidContents = gameLocal.LiquidContentsAtCollision( ent, tr );
+		const int liquidContents = ( ( moveClipMask & MASK_WATER ) != 0 ) ? gameLocal.LiquidContentsAtCollision( ent, tr ) : 0;
 		if ( liquidContents ) {
 			// Make sure we dont collide with the same surface again during this move
 			moveClipMask &= ~MASK_WATER;

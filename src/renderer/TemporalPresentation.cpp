@@ -60,10 +60,15 @@ idCVar r_temporalAADebug( "r_temporalAADebug", "0",
 	CVAR_RENDERER | CVAR_INTEGER,
 	"temporal presentation diagnostic view: 0 = final, 1 = velocity, 2 = reactive, 3 = history weight", 0, 3 );
 static bool R_TemporalPresentation_TemporalAAWanted( void );
+static void R_TemporalPresentation_UpdateLodBias( int scalePercent,
+	bool temporalAARequested, bool captureFrame );
 
 idCVar r_temporalAAReactiveEffects( "r_temporalAAReactiveEffects", "0.85",
 	CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT,
 	"temporal AA history rejection where particles, effects and translucent moving surfaces cover a pixel", 0.0f, 1.0f );
+idCVar r_temporalAALodBias( "r_temporalAALodBias", "1",
+	CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT,
+	"texture detail while temporal AA upscales a scene drawn below native resolution: material textures are sampled this share of log2( scale ) mips sharper, which the upscale resolves (1 = the full scale, 0 = off)", 0.0f, 1.5f );
 idCVar r_temporalAASharpness( "r_temporalAASharpness", "0.5",
 	CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT,
 	"contrast-adaptive sharpening applied when temporal AA presents its history (0 = off); the history itself stays unsharpened", 0.0f, 1.0f );
@@ -71,7 +76,7 @@ idCVar r_temporalAASharpness( "r_temporalAASharpness", "0.5",
 idCVar r_rendererFroxelVolumetrics( "r_rendererFroxelVolumetrics", "0",
 	CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL,
 	"volumetric lighting: interaction lights scatter through a haze, shadowed by their shadow maps (REN-09)" );
-idCVar r_froxelVolumetricDensity( "r_froxelVolumetricDensity", "0.00012",
+idCVar r_froxelVolumetricDensity( "r_froxelVolumetricDensity", "0.00006",
 	CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT,
 	"volumetric lighting: thickness of the haze (extinction per game unit)", 0.00001f, 0.01f );
 idCVar r_froxelVolumetricMaxDistance( "r_froxelVolumetricMaxDistance", "2048",
@@ -131,6 +136,7 @@ static temporalPresentationFrameState_t &R_TemporalPresentation_CurrentFrame() {
 static temporalScaleHistoryEntry_t rg_temporalScaleHistory[TEMPORAL_SCALE_HISTORY_COUNT];
 static int rg_temporalScaleHistoryCursor = 0;
 static unsigned int rg_temporalHistoryGeneration = 1;
+static int rg_temporalRootCutFrame = -1;
 static idStr rg_temporalHistoryResetReason = "renderer initialization";
 
 static const int TEMPORAL_STATS_REASON_SLOTS = 12;
@@ -281,6 +287,24 @@ static void R_TemporalPresentation_RecordFrameScale( int frameNumber,
 		( rg_temporalScaleHistoryCursor + 1 ) % TEMPORAL_SCALE_HISTORY_COUNT;
 }
 
+// com_maxfps belongs to the framework, so it is read through the cvar system.
+// The automatic temporal AA rule asks for it for every surface that keeps its
+// previous positions; finding the cvar once keeps that from being a name
+// lookup a surface.
+static int R_TemporalPresentation_MaxFps( void ) {
+	static idCVar *maxFps = NULL;
+	if ( maxFps == NULL ) {
+		if ( cvarSystem == NULL ) {
+			return 0;
+		}
+		maxFps = cvarSystem->Find( "com_maxfps" );
+		if ( maxFps == NULL ) {
+			return 0;
+		}
+	}
+	return maxFps->GetInteger();
+}
+
 static unsigned long long R_TemporalPresentation_TargetMicroseconds( void ) {
 	const float explicitMsec = r_dynamicResolutionTargetMsec.GetFloat();
 	if ( explicitMsec > 0.0f ) {
@@ -292,8 +316,8 @@ static unsigned long long R_TemporalPresentation_TargetMicroseconds( void ) {
 	if ( r_swapInterval.GetInteger() != 0 && glConfig.displayFrequency > 0 ) {
 		presentationFps = glConfig.displayFrequency;
 	}
-	if ( cvarSystem != NULL ) {
-		const int maxFps = Max( 0, cvarSystem->GetCVarInteger( "com_maxfps" ) );
+	{
+		const int maxFps = Max( 0, R_TemporalPresentation_MaxFps() );
 		if ( maxFps > 0 ) {
 			presentationFps = presentationFps > 0
 				? Min( presentationFps, maxFps ) : maxFps;
@@ -467,6 +491,7 @@ unsigned long long R_TemporalPresentation_ViewIdentity(
 
 static temporalViewHistorySlot_t *R_TemporalPresentation_FindViewHistory(
 		unsigned long long identity, bool allocate ) {
+	temporalViewHistorySlot_t *firstFree = NULL;
 	temporalViewHistorySlot_t *oldest = &rg_temporalViewHistory[0];
 	for ( int i = 0; i < TEMPORAL_VIEW_HISTORY_SLOTS; ++i ) {
 		temporalViewHistorySlot_t &slot = rg_temporalViewHistory[i];
@@ -474,8 +499,10 @@ static temporalViewHistorySlot_t *R_TemporalPresentation_FindViewHistory(
 			return &slot;
 		}
 		if ( !slot.valid ) {
-			oldest = &slot;
-			break;
+			if ( firstFree == NULL ) {
+				firstFree = &slot;
+			}
+			continue;
 		}
 		if ( slot.lastUsedFrame < oldest->lastUsedFrame ) {
 			oldest = &slot;
@@ -484,8 +511,9 @@ static temporalViewHistorySlot_t *R_TemporalPresentation_FindViewHistory(
 	if ( !allocate ) {
 		return NULL;
 	}
-	memset( oldest, 0, sizeof( *oldest ) );
-	return oldest;
+	temporalViewHistorySlot_t *chosen = firstFree != NULL ? firstFree : oldest;
+	memset( chosen, 0, sizeof( *chosen ) );
+	return chosen;
 }
 
 static void R_TemporalPresentation_BuildCameraState(
@@ -635,9 +663,15 @@ void R_TemporalPresentation_PrepareView( viewDef_t *viewDef ) {
 			|| viewDef->temporalHistoryResetReason
 				== TEMPORAL_HISTORY_RESET_EXPLICIT_CUT );
 	if ( rootCut ) {
-		const char *reason = R_TemporalPresentation_HistoryResetReasonName(
-			viewDef->temporalHistoryResetReason );
-		R_TemporalPresentation_InvalidateHistory( reason );
+		// In a stereo VR frame both eyes experience the same root cut; bump the
+		// shared generation and wipe prior-frame history once so the second eye
+		// does not wipe the first eye's freshly recorded slot for this frame.
+		if ( rg_temporalRootCutFrame != tr.frameCount ) {
+			const char *reason = R_TemporalPresentation_HistoryResetReasonName(
+				viewDef->temporalHistoryResetReason );
+			R_TemporalPresentation_InvalidateHistory( reason );
+			rg_temporalRootCutFrame = tr.frameCount;
+		}
 		viewDef->temporalHistoryGeneration = rg_temporalHistoryGeneration;
 		current.historyGeneration = rg_temporalHistoryGeneration;
 		viewDef->temporalHistoryValid = false;
@@ -855,6 +889,8 @@ void R_TemporalPresentation_BeginFrame( int nativeWidth, int nativeHeight,
 
 	R_TemporalPresentation_RecordFrameScale( tr.frameCount,
 		gpuTiming.generation, output.scalePercent, !captureFrame );
+	R_TemporalPresentation_UpdateLodBias( output.scalePercent,
+		temporalAARequested, captureFrame );
 
 	const int debug = r_dynamicResolutionDebug.GetInteger();
 	if ( debug >= 2 || ( debug >= 1
@@ -896,10 +932,7 @@ static const int TEMPORAL_AUTOMATIC_MIN_CAP_HZ = 31;
 // True when com_maxfps caps presentation below TEMPORAL_AUTOMATIC_MIN_CAP_HZ.
 // 0 is uncapped, which says nothing about the hardware.
 static bool R_TemporalPresentation_LowRateCap( void ) {
-	if ( cvarSystem == NULL ) {
-		return false;
-	}
-	const int maxFps = cvarSystem->GetCVarInteger( "com_maxfps" );
+	const int maxFps = R_TemporalPresentation_MaxFps();
 	return maxFps > 0 && maxFps < TEMPORAL_AUTOMATIC_MIN_CAP_HZ;
 }
 
@@ -963,6 +996,40 @@ float R_TemporalPresentation_PresentSharpness( void ) {
 
 static temporalOwnershipStats_t rg_temporalOwnershipStats = { -1, 0, 0, 0, 0, 0, false };
 
+// Whether the last presented scene went through the temporal resolve. A
+// spatial present or a fallback cannot resolve the aliasing a sharper mip
+// adds, so the upscaling LOD bias waits for a resolve that kept history.
+// Captures present spatially for one frame and leave it as it was. Written by
+// the backend when it records a resolve, read by the next front end.
+static volatile int rg_temporalResolveLive = 0;
+static float rg_temporalLodBiasExact = 0.0f;
+
+/*
+====================
+R_TemporalPresentation_UpdateLodBias
+
+Requests the texture LOD bias for the frame being built (REN-04). The image
+manager applies a changed step from R_CheckCvars, after this, so the frame's
+samplers match the scale it renders at.
+====================
+*/
+static void R_TemporalPresentation_UpdateLodBias( int scalePercent,
+		bool temporalAARequested, bool captureFrame ) {
+	if ( globalImages == NULL ) {
+		return;
+	}
+	if ( captureFrame ) {
+		// a screenshot or save preview keeps the samplers of the frames around it
+		return;
+	}
+	const bool temporalUpscale = temporalAARequested && rg_temporalResolveLive != 0
+		&& !R_TemporalPresentation_VRFrame();
+	rg_temporalLodBiasExact = TemporalResolutionCore_UpscaleLodBias(
+		scalePercent, temporalUpscale, r_temporalAALodBias.GetFloat() );
+	globalImages->RequestUpscaleLodBiasStep( TemporalResolutionCore_LodBiasStep(
+		rg_temporalLodBiasExact, globalImages->RequestedUpscaleLodBiasStep() ) );
+}
+
 void R_TemporalPresentation_RecordOwnership( const temporalOwnershipStats_t &stats ) {
 	rg_temporalOwnershipStats = stats;
 }
@@ -973,6 +1040,11 @@ void R_TemporalPresentation_RecordResolve( temporalResolveOutcome_t outcome,
 		return;
 	}
 	rg_temporalResolveStats.outcomes[outcome]++;
+	if ( outcome == TEMPORAL_RESOLVE_HISTORY || outcome == TEMPORAL_RESOLVE_SEEDED ) {
+		rg_temporalResolveLive = 1;
+	} else if ( outcome != TEMPORAL_RESOLVE_CAPTURE ) {
+		rg_temporalResolveLive = 0;
+	}
 	rg_temporalResolveStats.velocity[idMath::ClampInt( -1, 2, velocity ) + 1]++;
 	if ( outcome == TEMPORAL_RESOLVE_FALLBACK ) {
 		R_TemporalPresentation_CountReason( rg_temporalResolveStats.fallbacks, fallbackReason );
@@ -1201,6 +1273,14 @@ void R_TemporalPresentation_PrintStatus_f( const idCmdArgs &args ) {
 		rg_temporalResolutionState.droppedScaleChanges,
 		rg_temporalResolutionState.raisedScaleChanges,
 		rg_temporalResolutionState.discontinuityResets );
+	common->Printf(
+		"Temporal texture LOD bias: strength=%.2f exact=%.3f requested=%.2f applied=%.2f resolveLive=%d changes=%d\n",
+		r_temporalAALodBias.GetFloat(), rg_temporalLodBiasExact,
+		globalImages != NULL ? static_cast<float>( globalImages->RequestedUpscaleLodBiasStep() )
+			/ TEMPORAL_LOD_BIAS_STEPS_PER_MIP : 0.0f,
+		globalImages != NULL ? static_cast<float>( globalImages->AppliedLodBiasStep() )
+			/ TEMPORAL_LOD_BIAS_STEPS_PER_MIP : 0.0f,
+		rg_temporalResolveLive, globalImages != NULL ? globalImages->LodBiasChanges() : 0 );
 	common->Printf(
 		"Temporal ownership: frame=%d rigid=%d posed=%d weapon=%d reactive=%d missed=%d complete=%d\n",
 		rg_temporalOwnershipStats.frameNumber,

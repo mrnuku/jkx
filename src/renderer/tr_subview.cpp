@@ -162,7 +162,14 @@ bool R_PreciseCullSurface( const drawSurf_t *drawSurf, idBounds &ndcBounds ) {
 	idVec3 localView;
 	idFixedWinding w;
 
+	if ( drawSurf == NULL || drawSurf->geo == NULL || drawSurf->space == NULL ) {
+		return true;
+	}
+
 	tri = drawSurf->geo;
+	if ( tri->numVerts <= 0 || tri->numIndexes < 3 || tri->indexes == NULL ) {
+		return true;
+	}
 
 	pointAnd = (unsigned int)~0;
 
@@ -229,7 +236,7 @@ bool R_PreciseCullSurface( const drawSurf_t *drawSurf, idBounds &ndcBounds ) {
 
 			dot = normal * dir;
 			if ( dot >= 0.0f ) {
-				return true;
+				continue;
 			}
 		}
 
@@ -309,8 +316,11 @@ static viewDef_t *R_MirrorViewBySurface( drawSurf_t *drawSurf ) {
 
 	R_LocalPointToGlobal( drawSurf->space->modelMatrix, viewOrigin, parms->initialViewAreaOrigin );
 
-	// set the mirror clip plane
-	parms->numClipPlanes = 1;
+	// set the mirror clip plane, as Doom 3 and retail do: what lies behind the
+	// mirror must not draw in front of the reflection. R_SetupProjection makes
+	// it the view's oblique near plane (R_SetupObliqueNearPlane), so every pass
+	// of both backends clips with it.
+	parms->numClipPlanes = r_skipSubviewClip.GetBool() ? 0 : 1;
 	parms->clipPlanes[0] = -camera.axis[0];
 
 	parms->clipPlanes[0][3] = -( camera.origin * parms->clipPlanes[0].Normal() );
@@ -371,6 +381,8 @@ static void R_RemoteRender( drawSurf_t *surf, textureStage_t *stage ) {
 
 	parms->renderView = *surf->space->entityDef->parms.remoteRenderView;
 	parms->renderView.viewID = 0;	// clear to allow player bodies to show up, and suppress view weapons
+	// a camera elsewhere: a parent mirror's clip plane is not its own
+	parms->numClipPlanes = 0;
 	R_SyncSubviewTime( parms );
 	R_ResetSubviewTemporalState( parms );
 	parms->initialViewAreaOrigin = parms->renderView.vieworg;
@@ -594,8 +606,8 @@ void R_XrayRender( drawSurf_t *surf, textureStage_t *stage, idScreenRect scissor
 	parms->superView = tr.viewDef;
 	parms->subviewSurface = surf;
 
-	// triangle culling order changes with mirroring
-	parms->isMirror = ( ( (int)parms->isMirror ^ (int)tr.viewDef->isMirror ) != 0 );
+	// X-ray subviews inherit the current view's orientation without mirroring it.
+	parms->isMirror = tr.viewDef->isMirror;
 
 	// generate render commands for it
 	R_RenderView( parms );
@@ -644,13 +656,20 @@ bool	R_GenerateSurfaceSubview( drawSurf_t *drawSurf ) {
 	}
 
 	// crop the scissor bounds based on the precise cull
+	if ( ndcBounds[0][0] > 1.0f || ndcBounds[1][0] < -1.0f || ndcBounds[0][1] > 1.0f || ndcBounds[1][1] < -1.0f ) {
+		return false;
+	}
 	idScreenRect	scissor;
 
 	idScreenRect	*v = &tr.viewDef->viewport;
-	scissor.x1 = v->x1 + (int)( (v->x2 - v->x1 + 1 ) * 0.5f * ( ndcBounds[0][0] + 1.0f ));
-	scissor.y1 = v->y1 + (int)( (v->y2 - v->y1 + 1 ) * 0.5f * ( ndcBounds[0][1] + 1.0f ));
-	scissor.x2 = v->x1 + (int)( (v->x2 - v->x1 + 1 ) * 0.5f * ( ndcBounds[1][0] + 1.0f ));
-	scissor.y2 = v->y1 + (int)( (v->y2 - v->y1 + 1 ) * 0.5f * ( ndcBounds[1][1] + 1.0f ));
+	const float ndcMinX = idMath::ClampFloat( -1.0f, 1.0f, ndcBounds[0][0] );
+	const float ndcMinY = idMath::ClampFloat( -1.0f, 1.0f, ndcBounds[0][1] );
+	const float ndcMaxX = idMath::ClampFloat( -1.0f, 1.0f, ndcBounds[1][0] );
+	const float ndcMaxY = idMath::ClampFloat( -1.0f, 1.0f, ndcBounds[1][1] );
+	scissor.x1 = static_cast<short>( idMath::ClampInt( SHRT_MIN, SHRT_MAX, v->x1 + (int)( (v->x2 - v->x1 + 1 ) * 0.5f * ( ndcMinX + 1.0f ) ) ) );
+	scissor.y1 = static_cast<short>( idMath::ClampInt( SHRT_MIN, SHRT_MAX, v->y1 + (int)( (v->y2 - v->y1 + 1 ) * 0.5f * ( ndcMinY + 1.0f ) ) ) );
+	scissor.x2 = static_cast<short>( idMath::ClampInt( SHRT_MIN, SHRT_MAX, v->x1 + (int)( (v->x2 - v->x1 + 1 ) * 0.5f * ( ndcMaxX + 1.0f ) ) ) );
+	scissor.y2 = static_cast<short>( idMath::ClampInt( SHRT_MIN, SHRT_MAX, v->y1 + (int)( (v->y2 - v->y1 + 1 ) * 0.5f * ( ndcMaxY + 1.0f ) ) ) );
 
 	// nudge a bit for safety
 	scissor.Expand();
@@ -725,8 +744,8 @@ bool R_GenerateSubViews( void ) {
 	bool			subviews;
 	const idMaterial		*shader;
 
-	// for testing the performance hit
-	if ( r_skipSubviews.GetBool() ) {
+	// for testing the performance hit, or when no surface in this view has a subview
+	if ( r_skipSubviews.GetBool() || !tr.viewDef->hasSubviewSurfaces ) {
 		return false;
 	}
 

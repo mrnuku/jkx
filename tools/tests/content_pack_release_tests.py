@@ -91,7 +91,7 @@ class ContentPackReleaseTests(unittest.TestCase):
         write(source / openq4_pak.OPENQ4_CONTENT_PACKS_BY_NAME["pak2.pk4"].source / "gfx/guis/loadscreens/new.tga", "new\n")
         third = self.build(source, self.work / "r3", "0.20.2", previous=self.work / "r2")
         states = {pack["name"]: pack["first_published"] for pack in third["packs"]}
-        self.assertEqual(states, {"pak0.pk4": "0.20.0", "pak1.pk4": "0.20.0", "pak2.pk4": "0.20.2"})
+        self.assertEqual(states, {**{spec.name: "0.20.0" for spec in openq4_pak.OPENQ4_CONTENT_PACKS}, "pak2.pk4": "0.20.2"})
         plan = run(BUILD / "content_pack_release.py", "plan", "--source-root", source,
                    "--previous-manifest", self.work / "r2" / "content-packs.json")
         self.assertIn("pak2.pk4 build", plan.stdout)
@@ -170,7 +170,9 @@ class ContentPackReleaseTests(unittest.TestCase):
                        {f"assets/baseoq4/{name}": data for name, data in packs.items()})
         mac = make_zip(self.work / "openq4-0.20.0-macos-arm64.zip",
                        {f"openQ4.app/Contents/Resources/baseoq4/{name}": data for name, data in packs.items()}, "pkg")
-        update = make_zip(self.work / "openq4-0.20.0-windows-x64-update.zip", {"baseoq4/pak0.pk4": packs["pak0.pk4"]})
+        # an update archive carries every pack that is not bulk: pak0 and the Awakening's pak3
+        update = make_zip(self.work / "openq4-0.20.0-windows-x64-update.zip",
+                          {f"baseoq4/{spec.name}": packs[spec.name] for spec in openq4_pak.OPENQ4_CONTENT_PACKS if not spec.bulk})
         script = BUILD / "content_pack_release.py"
         result = run(script, "verify-identity", "--manifest", self.work / "r1" / "content-packs.json",
                      "--archive", windows, "--archive", apk, "--archive", mac, "--archive", update)
@@ -199,11 +201,11 @@ class ContentPackReleaseTests(unittest.TestCase):
 
     def test_packager_update_archive_is_rootless_and_omits_bulk_packs(self) -> None:
         package = self.work / "openq4-0.20.0-windows-x64"
-        for name in ("openQ4-client_x64.exe", "openQ4-client_x64.pdb", "baseoq4/game-sp_x64.dll",
-                     "baseoq4/game-sp_x64.pdb", *(f"baseoq4/{pack}" for pack in openq4_pak.OPENQ4_PACK_NAMES)):
+        for name in ("openQ4-client_x64.exe", "openQ4-client_x64.pdb", "baseoq4/game_x64.dll",
+                     "baseoq4/game_x64.pdb", *(f"baseoq4/{pack}" for pack in openq4_pak.OPENQ4_PACK_NAMES)):
             write(package / name, name)
         symbols = PACKAGER.move_windows_symbols(package, self.work / "symbols")
-        self.assertEqual({path.as_posix() for path in symbols}, {"openQ4-client_x64.pdb", "baseoq4/game-sp_x64.pdb"})
+        self.assertEqual({path.as_posix() for path in symbols}, {"openQ4-client_x64.pdb", "baseoq4/game_x64.pdb"})
         self.assertFalse(list(package.rglob("*.pdb")), "PDBs leave the player package")
         archive = self.work / "openq4-0.20.0-windows-x64-symbols.zip"
         PACKAGER.create_windows_symbol_archive(package, self.work / "symbols", archive, symbols, "0.20.0", "x64")
@@ -242,7 +244,7 @@ class ContentPackReleaseTests(unittest.TestCase):
             "verify-identity --manifest",
             "python tools/build/content_pack_release.py verify-update",
             "--update-asset-example",
-            "[[ ! \"${asset_name}\" =~ ^pak[0-9]\\.pk4$ ]]",
+            "[[ ! \"${asset_name}\" =~ ^(pak[0-9]|zpak_[a-z]+_[a-z0-9]+)\\.pk4$ ]]",
         ):
             self.assertIn(token, workflow)
         self.assertIn("OPENQ4_PREBUILT_CONTENT_PACKS", android)
@@ -371,14 +373,18 @@ class ContentPackReleaseTests(unittest.TestCase):
         for pack in table["packs"]:
             if pack["name"] == "pak2.pk4":
                 pack["generation"] = {"number": 1, "commit": commit}
-        table["packs"].append({"name": "pak3.pk4", "overlay_of": "pak2.pk4"})
+        # pak3 is the Awakening's pack, so the first free overlay number is pak4; it loads
+        # before the zpak_ language packs, which sort after every pak, so it is listed there
+        numbered = sum(1 for pack in table["packs"] if not pack["name"].startswith("zpak_"))
+        table["packs"].insert(numbered, {"name": "pak4.pk4", "overlay_of": "pak2.pk4"})
         table_path = self.work / "content_packs.json"
         table_path.write_text(json.dumps(table), encoding="utf-8")
-        self.assertEqual([spec.name for spec in openq4_pak.load_content_pack_specs(table_path)][-1], "pak3.pk4")
+        names = [spec.name for spec in openq4_pak.load_content_pack_specs(table_path)]
+        self.assertEqual([name for name in names if not name.startswith("zpak_")][-1], "pak4.pk4")
         result = run(BUILD / "content_pack_release.py", "generation-bump", "--table", table_path, "--source-root", repo,
                      "--pack", "pak2.pk4")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("folded pak3.pk4", result.stdout)
+        self.assertIn("folded pak4.pk4", result.stdout)
         bumped = json.loads(table_path.read_text(encoding="utf-8"))
         self.assertEqual(next(p for p in bumped["packs"] if p["name"] == "pak2.pk4")["generation"],
                          {"number": 2, "commit": git("rev-parse", "HEAD")})
@@ -407,9 +413,9 @@ class ContentPackReleaseTests(unittest.TestCase):
         table["packs"] = [{key: value for key, value in pack.items() if key != "generation"} for pack in table["packs"]]
         path = self.work / "content_packs.json"
         for overlay, message in (
-            ({"name": "pak3.pk4", "overlay_of": "pak2.pk4"}, "has no content generation"),
+            ({"name": "pak4.pk4", "overlay_of": "pak2.pk4"}, "has no content generation"),
             ({"name": "pak2.pk4", "overlay_of": "pak1.pk4"}, "pak3.pk4 to pak9.pk4"),
-            ({"name": "pak4.pk4", "overlay_of": "pak0.pk4"}, "bulk pack"),
+            ({"name": "pak5.pk4", "overlay_of": "pak0.pk4"}, "bulk pack"),
         ):
             path.write_text(json.dumps(dict(table, packs=table["packs"] + [overlay])), encoding="utf-8")
             with self.assertRaises(RuntimeError) as caught:

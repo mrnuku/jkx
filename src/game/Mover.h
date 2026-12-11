@@ -50,6 +50,8 @@ public:
 	void					Think( void );
 	void CancelRoff( int scope );
 	// RAVEN END
+	virtual void			ThinkMatchPaused( int deltaMsec );
+// RAVEN END
 
 	void					Save( idSaveGame *savefile ) const;
 	void					Restore( idRestoreGame *savefile );
@@ -356,6 +358,7 @@ private:
 
 	class idDoor *			GetDoor( const char *name );
 	void					Think( void );
+	virtual void			ThinkMatchPaused( int deltaMsec );
 	void					OpenInnerDoor( void );
 	void					OpenFloorDoor( int floor );
 	void					CloseAllDoors( void );
@@ -421,9 +424,13 @@ public:
 	void					SetBlocked( bool b );
 	bool					IsBlocked( void );
 	idEntity *				GetActivator( void ) const;
+	// World-space envelope of an attached volume over this linear move.
+	// A bound mover's endpoints are local; those need a separate parent proof.
+	bool					GetTranslationBounds( const idBounds &worldBounds, idBounds &swept ) const;
 
 	virtual void			WriteToSnapshot( idBitMsgDelta &msg ) const;
 	virtual void			ReadFromSnapshot( const idBitMsgDelta &msg );
+	virtual void			ThinkMatchPaused( int deltaMsec );
 
 	void					SetPortalState( bool open );
 
@@ -492,6 +499,7 @@ public:
 	void					Restore( idRestoreGame *savefile );
 
 	virtual void			Think( void );
+	virtual void			ThinkMatchPaused( int deltaMsec );
 	virtual void			PreBind( void );
 	virtual void			PostBind( void );
 	virtual void			Hide( void );
@@ -528,7 +536,7 @@ private:
 	int						removeItem;
 	idStr					syncLock;
 	int						normalAxisIndex;		// door faces X or Y for spectator teleports
-	idDoor *				companionDoor;
+	idEntityPtr<idDoor>		companionDoor;
 
 // RAVEN BEGIN
 // abahr: so we can route calls through a tramGate
@@ -712,7 +720,7 @@ public:
 
 private:
 	jointHandle_t bindJointHandle;
-	idEntity *parent;
+	idEntityPtr<idEntity> parent;
 	idVec3 pusherOrigin;
 	idMat3 pusherAxis;
 };

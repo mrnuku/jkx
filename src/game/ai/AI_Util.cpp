@@ -1,5 +1,5 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../spawner.h"
@@ -270,6 +270,12 @@ rvAITrigger::rvAITrigger
 ================
 */
 rvAITrigger::rvAITrigger( void ) {
+	conditionDead = false;
+	conditionTether = false;
+	conditionStop = false;
+	wait = -1;
+	nextTriggerTime = -1;
+	percent = 1.0f;
 }
 
 /*
@@ -422,12 +428,17 @@ void rvAITrigger::Think ( void ) {
 	}
 	
 	// If result is true then we should fire our trigger now
-	if ( count >= (int) ((float)testAI.Num()*percent) ) {
+	if ( testAI.Num() == 0 && !conditionDead ) {
+		return;
+	}
+	const int needed = ( testAI.Num() > 0 && percent > 0.0f ) ? Max( 1, (int)idMath::Ceil( (float)testAI.Num() * percent ) ) : 0;
+	if ( count >= needed ) {
 		ActivateTargets ( this );
 		
 		// If only triggering once just remove ourselves now
 		if ( wait < 0 ) {
 			nextTriggerTime = -1;
+			BecomeInactive ( TH_THINK );
 		} else {
 			nextTriggerTime = gameLocal.time + wait;
 		}
@@ -474,7 +485,7 @@ void rvAITrigger::Event_Activate( idEntity *activator ) {
 	
 	// Add spawners and ai to the list when they come in
 	if ( activator && activator->IsType ( idAI::GetClassType ( ) ) ) {
-		testAI.Append ( idEntityPtr<idAI>(static_cast<idAI*>(activator)) );	
+		testAI.AddUnique ( idEntityPtr<idAI>(static_cast<idAI*>(activator)) );	
 		return;
 	}
 
@@ -520,6 +531,7 @@ rvAITether::rvAITether
 ================
 */
 rvAITether::rvAITether ( void ) {
+	memset( &tfl, 0, sizeof( tfl ) );
 }
 
 /*
@@ -537,11 +549,11 @@ void rvAITether::InitNonPersistentSpawnArgs ( void ) {
 
 	// Check for both being set
 	if ( tfl.forceRun && tfl.forceWalk ) {
-		gameLocal.Warning ( "both forceRun and forceWalk were specified for tether '%s', forceRun will take precedence" );
+		gameLocal.Warning ( "both forceRun and forceWalk were specified for tether '%s', forceRun will take precedence", GetName() );
 		tfl.forceWalk = false;
 	}
 	if ( tfl.becomeAggressive && tfl.becomePassive ) {
-		gameLocal.Warning ( "both becomePassive and becomeAggressive were specified for tether '%s', becomeAggressive will take precedence" );
+		gameLocal.Warning ( "both becomePassive and becomeAggressive were specified for tether '%s', becomeAggressive will take precedence", GetName() );
 		tfl.becomePassive = false;
 	}
 }
@@ -656,11 +668,15 @@ rvAITether::FindGoal
 ================
 */
 bool rvAITether::FindGoal ( idAI* ai, aasGoal_t& goal ) {
+	if ( !ai || !ai->aas ) {
+		return false;
+	}
 	rvAASFindGoalForTether findGoal ( ai, this );
+	const idVec3 &aiOrigin = ai->GetPhysics()->GetOrigin();
 	if ( !ai->aas->FindNearestGoal( goal, 
-								ai->PointReachableAreaNum( ai->GetPhysics()->GetOrigin() ), 
-								ai->GetPhysics()->GetOrigin(), 
-								GetPhysics()->GetOrigin(), 
+								ai->PointReachableAreaNum( aiOrigin ), 
+								aiOrigin, 
+								aiOrigin, 
 								ai->move.travelFlags, 
 								0.0f, 0.0f,
 								NULL, 0, findGoal ) ) {
@@ -685,6 +701,11 @@ void rvAITether::Event_Activate( idEntity *activator ) {
 
 	if ( activator && activator->IsType ( idAI::GetClassType() ) ) {
 		activator->ProcessEvent ( &EV_Activate, this );
+		if ( tfl.becomeAggressive ) {
+			activator->ProcessEvent ( &AI_BecomeAggressive );
+		} else if ( tfl.becomePassive ) {
+			activator->ProcessEvent ( &AI_BecomePassive, false );
+		}
 	}
 	
 	// All targetted AI will be activated with the tether AI entity
@@ -714,8 +735,10 @@ void rvAITether::DebugDraw ( void ) {
 	const idBounds& bounds = GetPhysics()->GetAbsBounds();
 	gameRenderWorld->DebugBounds ( colorYellow, bounds.Expand ( 8.0f ) );
 	gameRenderWorld->DebugArrow ( colorWhite, bounds.GetCenter(), bounds.GetCenter() + GetPhysics()->GetAxis()[0] * 16.0f, 8.0f );
-	gameRenderWorld->DrawText( name.c_str(), bounds.GetCenter(), 0.1f, colorWhite, gameLocal.GetLocalPlayer()->viewAngles.ToMat3(), 1 );
-	gameRenderWorld->DrawText( va( "#%d", entityNumber ), bounds.GetCenter() - GetPhysics()->GetGravityNormal() * 5.0f, 0.1f, colorWhite, gameLocal.GetLocalPlayer()->viewAngles.ToMat3(), 1 );	
+	if ( idPlayer *localPlayer = gameLocal.GetLocalPlayer() ) {
+		gameRenderWorld->DrawText( name.c_str(), bounds.GetCenter(), 0.1f, colorWhite, localPlayer->viewAngles.ToMat3(), 1 );
+		gameRenderWorld->DrawText( va( "#%d", entityNumber ), bounds.GetCenter() - GetPhysics()->GetGravityNormal() * 5.0f, 0.1f, colorWhite, localPlayer->viewAngles.ToMat3(), 1 );
+	}
 }
 
 /*
@@ -842,10 +865,10 @@ rvAITetherRadius::InitNonPersistentSpawnArgs
 ================
 */
 void rvAITetherRadius::InitNonPersistentSpawnArgs ( void ) {
-	float radius;
 	if ( !spawnArgs.GetFloat ( "tetherRadius", "0", radius ) ) {	
 		radius = spawnArgs.GetFloat ( "radius", "128" );
 	}
+	radius = Max( 0.0f, radius );
 	radiusSqr = Square ( radius );
 }
 
@@ -878,7 +901,8 @@ bool rvAITetherRadius::ValidateDestination ( idAI* ai, const idVec3& dest ) {
 		return false;
 	}
 	// Are we within tether radius?
-	return ((dest - GetPhysics()->GetOrigin()).LengthSqr ( ) < radiusSqr - Square ( ai->move.range ) );
+	const float allowedRadius = Max( 0.0f, radius - ai->move.range );
+	return ( (dest - GetPhysics()->GetOrigin()).LengthSqr() < Square( allowedRadius ) );
 }
 
 

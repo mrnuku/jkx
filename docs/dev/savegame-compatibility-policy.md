@@ -173,6 +173,36 @@ present. The table is closed: every later release stamps its own build. The
 layout build is a reading of the payload, not a new claim: a build-1 payload
 whose snapshot is not listed stays at build 1 and is refused by the floor.
 
+## Builds Without Git History
+
+A source tree without git history, such as GitHub's "Download ZIP" or an
+exported tree, has no commit count and builds as build 0; Meson warns when it
+configures one. Build 0 is older than every save layout, so the floor refused
+every save such a build wrote, including the save it had just staged, and the
+build could neither save nor autosave. A payload stamped build 0 whose source
+snapshot and file count are this executable's own was written by this
+executable, so it is read as the current layout
+(`OPENQ4_SAVEGAME_CURRENT_LAYOUT`). A build-0 payload from any other source is
+still refused, with a warning that names the missing build number, because its
+layout cannot be known. A build-0 executable also accepts no unstamped legacy
+payload. Ported from openPR06 (its issue #36).
+
+Both readers of a payload take its layout build from one function,
+`OpenQ4_SaveGameReadLayoutBuild` in `SaveGameReleases.h`: the engine preflight,
+which admits or refuses the save, and the game module's
+`idRestoreGame::ReadBuildNumber`, which decodes the fields added within a
+format version. At first only the preflight applied the rule above. A build-0
+executable then wrote and admitted its saves, and the game module decoded them
+as build 0: it skipped the player's swim speed, the first field a build gates,
+and every load was abandoned four bytes later with `ReadSyncId: marker mismatch
+while reading ReadTrace`. It showed on a Linux tree exported without history
+and was first taken for a Linux fault; a numbered build on any platform was
+never affected.
+`tools/tests/savegame_unnumbered_build.py` (the `openq4-restore-unnumbered-build`
+native test) writes the production header as an unnumbered build and reads it
+back through the production reader and layout predicates, and checks that
+neither reader derives the layout build any other way.
+
 A serializer comparison of the release trees shows what this recovers. The
 first v3 build (640) and 0.10.0 share one layout; 0.11.0 adds
 `idPhysics_Player::swimSpeed`; 0.11.0 and 0.12.0 are identical; 0.13.0 adds
@@ -220,6 +250,7 @@ than a snapshot identity:
 | `idPhysics_Player::swimSpeed` | openQ4-game `2cc5a61`, 2026-08-13 | 661 |
 | `idPlayer::nextLiquidSurfaceSoundTime` | openQ4-game `d06a09d`, 2026-08-19 | 721 |
 | `idExtrapolate::cacheValid`, inside raw `jointMod_t` records and GUI transition interpolators | `f15a41f03`, 2026-10-14 (v4) | 1582 |
+| Script implicit return-conversion opcodes (`ParseReturnStatement`) | `ba691fc29`, 2026-12-05 (v5) | 3058 |
 
 The first two landed six days apart, so a save can legitimately carry the first and
 not the second. A single boolean gated both against one hard-coded v0.10 tuple,
@@ -240,6 +271,23 @@ payload whose layout build predates 1582 through `openQ4SaveGameLegacyInterpolat
 learns the payload's layout build from the session, which holds it for exactly
 the duration of the game restore, and applies it only to that file. A change to
 any type reachable from a raw save record is a format change.
+
+The fourth is a compiler fix that altered five statement opcodes in shipped
+`main.script` without changing statement count, instruction pointers, `varDefs`,
+or global variable layout: `ba691fc29` fixed `idCompiler::ParseReturnStatement`
+to match `destination = source` instead of `source = destination`, turning
+`OP_STORE_BOOLTOF` into `OP_STORE_FTOBOOL` on shipped float-to-boolean returns.
+Because `idProgram::CalculateChecksum` hashes every statement's opcode, payloads
+whose layout build predates 3058 (including 0.15.0 and all earlier releases)
+carry the pre-fix checksum; `idProgram::Restore` accepts that checksum via
+`OpenQ4_SaveGameUsesLegacyScriptReturnOps` (`SaveGameReleases.h`). In the same
+commit, `idProgram::AllocDef` had also allocated `type_object.Size()` for object
+class definitions (`ParseObjectDef`, `constant == true`), which shifted global
+script variable offsets by 24 bytes (338060 to 338084) and rejected pre-3058
+saves with `idProgram::Restore: invalid variable count 338060`; `AllocDef` now
+reserves `type_object.Size()` only for actual global object variables
+(`!constant`), keeping global variable offsets aligned with retail Quake 4 and
+earlier saves.
 
 ## GUI Content Revisions
 
@@ -315,6 +363,30 @@ build-1561 saves on hand do). GUI records hold no sync markers, so the next one
 bounds the search. The saved definitions are copies of `38bdc6872^` and must not
 be edited. A future edit to a GUI that saves adds a row and a saved definition,
 or avoids changing the saved structure.
+
+## Retained GUI Document Revisions
+
+A retained (`.rui`) GUI saves one length-prefixed record: its state
+dictionary, interaction flags, cursor and a snapshot of its runtime. The
+snapshot embeds the document's source, and `Runtime::RestoreSnapshot` refuses
+any other source text (line endings aside). Unlike a `.gui` record, the restore
+can always step over the record, but before 26 November 2026 a refused snapshot
+failed the whole load after map teardown. Editing a retained document that saves
+capture therefore broke every earlier save holding it: once the machine gun,
+nail gun and railgun scope documents were restructured to cache their static
+art (`d038da03c`, 23 November), every 0.15.0 save of a level with a hover tank
+stopped loading, because the tank's machine gun keeps the retained scope.
+
+When a snapshot names the same document id and path at other source text
+(`Runtime::SnapshotNamesOtherRevision`), the reader now rebuilds the GUI from the
+record's saved state dictionary, as reloading a changed document does, and logs
+`retained GUI <name>: saved with an earlier revision of its document; restored
+from its saved state`. The application state, interaction flags and cursor carry
+over; presentation in progress, such as a running transition or timeline,
+restarts. A malformed snapshot, or one of another document, still refuses the
+save. `savegame_gui_layout_contract.py` and the retained runtime's native test
+pin this. Editing a retained document that saves capture therefore needs no
+saved copy of the earlier revision, unlike a `.gui`.
 
 ## Non-Finite GUI Values
 

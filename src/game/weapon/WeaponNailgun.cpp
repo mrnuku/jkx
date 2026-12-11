@@ -1,5 +1,5 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../Weapon.h"
@@ -274,7 +274,7 @@ void rvWeaponNailgun::UpdateGuideStatus ( float range ) {
 			if ( guideLocked ) {
 				lockStatus = 1.0f;
 			} else {
-				lockStatus = Min((float)(gameLocal.time - guideStartTime)/(float)guideTime, 1.0f);
+				lockStatus = Min( (float)( gameLocal.time - guideStartTime ) / (float)Max( 1, guideTime ), 1.0f );
 			}
 		} else {
 			lockStatus = 0.0f;
@@ -346,7 +346,9 @@ void rvWeaponNailgun::Think ( void ) {
 
 	// If the zoom button isnt down then dont update the lock
 	if ( !wsfl.zoom || IsReloading ( ) || IsHolstered ( ) ) {
-		CancelGuide ( );
+		if ( guideEnt || guideLocked || guideEffect || jointGuideEnt != INVALID_JOINT ) {
+			CancelGuide ( );
+		}
 		return;
 	}
 
@@ -376,12 +378,16 @@ void rvWeaponNailgun::Think ( void ) {
 		return;
 	}
 	
-	ent = gameLocal.entities[tr.c.entityNum];
-	
+	ent = ( tr.c.entityNum >= 0 && tr.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[tr.c.entityNum] : NULL;
+	if ( !ent ) {
+		CancelGuide( );
+		return;
+	}
+
 	//if we're using a target nailable...
 	if( ent->IsType ( rvTarget_Nailable::GetClassType()	 )	)	{
 		const char* jointName = ent->spawnArgs.GetString("lock_joint");
-		ent = ent->targets[ 0 ].GetEntity();
+		ent = ( ent->targets.Num() > 0 ) ? ent->targets[ 0 ].GetEntity() : NULL;
 		if( !ent)	{
 			CancelGuide( );
 			return;
@@ -389,15 +395,19 @@ void rvWeaponNailgun::Think ( void ) {
 
 		if( ent->GetAnimator() )	{
 			jointGuideEnt = ent->GetAnimator()->GetJointHandle( jointName );
+		} else {
+			jointGuideEnt = INVALID_JOINT;
 		}
+	} else {
+		jointGuideEnt = INVALID_JOINT;
 	}
 
 
-	if ( !ent->IsType ( idActor::GetClassType() ) ) {
+	if ( !ent->IsType ( idActor::GetClassType() ) || ent->health <= 0 || ent->IsHidden() ) {
 		CancelGuide( );
 		return;
 	}
-	if ( gameLocal.GetLocalPlayer() && static_cast<idActor *>(ent)->team == gameLocal.GetLocalPlayer()->team ) {
+	if ( owner && ( !gameLocal.isMultiplayer || gameLocal.PlayersShareSide() ) && static_cast<idActor *>(ent)->team == owner->team ) {
 		CancelGuide( );
 		return;
 	}
@@ -678,7 +688,7 @@ stateResult_t rvWeaponNailgun::State_Fire( const stateParms_t& parms ) {
 			return SRESULT_STAGE ( STAGE_FIRE );
 			
 		case STAGE_FIRE:
-			if ( !wsfl.attack || wsfl.reload || wsfl.lowerWeapon || AmmoInClip ( ) <= 0 ) {
+			if ( !wsfl.attack || wsfl.reload || wsfl.lowerWeapon || ( gameLocal.isMultiplayer ? AmmoInClip ( ) == 0 : AmmoInClip ( ) <= 0 ) ) {
 				return SRESULT_STAGE ( STAGE_DONE );
 			}
 			if ( mods & NAILGUN_MOD_ROF_AMMO ) {
@@ -705,7 +715,7 @@ stateResult_t rvWeaponNailgun::State_Fire( const stateParms_t& parms ) {
 			return SRESULT_STAGE ( STAGE_FIREWAIT );
 
 		case STAGE_FIREWAIT:
-			if ( !wsfl.attack || wsfl.reload || wsfl.lowerWeapon || AmmoInClip ( ) <= 0 ) {
+			if ( !wsfl.attack || wsfl.reload || wsfl.lowerWeapon || ( gameLocal.isMultiplayer ? AmmoInClip ( ) == 0 : AmmoInClip ( ) <= 0 ) ) {
 				return SRESULT_STAGE ( STAGE_DONE );
 			}
 			if ( gameLocal.time >= nextAttackTime ) {

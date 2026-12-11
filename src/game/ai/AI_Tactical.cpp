@@ -4,8 +4,8 @@
 // - relaxed posture
 // - turning in place too much, rely more on look angles?
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "AI_Manager.h"
@@ -38,7 +38,22 @@ rvAITactical::rvAITactical
 ================
 */
 rvAITactical::rvAITactical ( void ) {
+	ammo = -1;
+	maxShots = 1;
+	minShots = 1;
 	shots = 0;
+	fireRate = 1000.0f;
+	burstAnimRate = 1.0f;
+	playerFocusTime = 0;
+	playerAnnoyTime = 0;
+	postureIdeal = AIPOSTURE_STAND;
+	postureCurrent = AIPOSTURE_STAND;
+	postureForce = AIPOSTURE_DEFAULT;
+	memset ( postureInfo, 0, sizeof( postureInfo ) );
+	healthRegen = 0;
+	healthRegenEnabled = false;
+	healthRegenNextTime = 0;
+	maxHealth = 100;
 	nextWallTraceTime = 0;
 	grenadeDelay = 0;
 	canThrowGrenades = false;
@@ -58,7 +73,7 @@ game code did. "grenadechance" was never read there either.
 ================
 */
 void rvAITactical::InitGrenadeThrow ( void ) {
-	actionThrowGrenade.Init ( spawnArgs, "action_throwgrenade", "Torso_ThrowGrenade", 0 );
+	actionThrowGrenade.Init ( spawnArgs, "action_throwgrenade", "Torso_ThrowGrenade", AIACTIONF_ATTACK );
 	actionThrowGrenade.fl.disabled = false;
 	grenadeDelay = spawnArgs.GetInt ( "grenadedelay", "5000" );
 	canThrowGrenades = animator.HasAnim ( "throw_grenade" );
@@ -157,6 +172,7 @@ void rvAITactical::RefreshWeaponSpawnArgs( void ) {
 	fireRate = SEC2MS ( spawnArgs.GetFloat ( "fireRate", "1" ) );
 	ammo	 = spawnArgs.GetInt ( "ammo", "-1" );
 	flashlightJoint = animator.GetJointHandle( spawnArgs.GetString ( "joint_flashlight", "flashlight" ) );
+	InvalidateTransientCaches();
 }
 
 /*
@@ -236,6 +252,9 @@ rvAITactical::Spawn
 ================
 */
 void rvAITactical::Spawn ( void ) {
+	if ( gameLocal.isClient || !g_monsters.GetBool() ) {
+		return;
+	}
 	InitSpawnArgsVariables();
 
 	// Force a posture?
@@ -264,7 +283,7 @@ void rvAITactical::Spawn ( void ) {
 	actionKillswitchAttack.Init	( spawnArgs, "action_killswitchAttack",	NULL,	AIACTIONF_ATTACK );
 	
 	actionTimerPeek.Init ( spawnArgs, "actionTimer_peek" );
-
+	
 	InitGrenadeThrow ( );
 	
 //	playerFocusTime = 0;
@@ -284,6 +303,10 @@ void rvAITactical::Think ( void ) {
 	UpdateShownWeapon ( );
 
 	idAI::Think ( );
+
+	if ( IsHidden() || fl.isDormant || IsFrozenSolid() || ai_freeze.GetBool() ) {
+		return;
+	}
 
 	// If not simple thinking and not in an action, update the posture 
 	if ( !(aifl.scripted&&move.moveCommand==MOVE_NONE) && aifl.awake && !aifl.simpleThink && !aifl.action && !aifl.dead ) {
@@ -370,9 +393,11 @@ void rvAITactical::Think ( void ) {
 	if ( facingWall ) {
 		if ( !animPrefix.Length() ) {
 			animPrefix = "nearcover";
+			animPrefixGeneration++;
 		}
 	} else if ( clearPrefix && animPrefix == "nearcover" ) {
 		animPrefix = "";
+		animPrefixGeneration++;
 	}
 }				
 
@@ -435,6 +460,15 @@ void rvAITactical::Restore( idRestoreGame *savefile ) {
 
 	InitGrenadeThrow ( );
 
+	burstAnimRate = 1.0f;
+	if ( team == AITEAM_MARINE && healthRegenEnabled && CheckDeathCausesMissionFailure() ) {
+		if ( g_skill.GetInteger() > 2 ) {
+			healthRegen = (int)( healthRegen * 1.5f );
+		} else if ( g_skill.GetInteger() > 1 ) {
+			healthRegen = (int)( healthRegen * 1.25f );
+		}
+	}
+
 	UpdateAnimPrefix ( );
 }
 
@@ -488,7 +522,7 @@ bool rvAITactical::CheckActions ( void ) {
 	// If we are pressed, fight-- do not break melee combat until you or the enemy is dead.
 	if ( IsMeleeNeeded ( ))	{
 		if ( PerformAction ( &actionMeleeAttack, (checkAction_t)&idAI::CheckAction_MeleeAttack )							 || 
-			 PerformAction ( &actionElbowAttack, (checkAction_t)&idAI::CheckAction_LeapAttack )									) {
+			 PerformAction ( &actionElbowAttack, (checkAction_t)&idAI::CheckAction_MeleeAttack )								) {
 			return true;
 		}
 		//take no actions other than fighting
@@ -509,7 +543,7 @@ bool rvAITactical::CheckActions ( void ) {
 
 	if ( IsBehindCover ( ) ) {
 		// If we have no enemy try peeking	
-		if ( !IsEnemyRecentlyVisible ( ) ) {
+		if ( postureInfo[postureCurrent].fl.canPeek && !IsEnemyRecentlyVisible ( ) ) {
 			if ( aiManager.CheckTeamTimer ( team, AITEAMTIMER_ACTION_PEEK ) ) {
 				if ( actionTimerPeek.IsDone ( actionTime ) ) {
 					actionTimerPeek.Reset ( actionTime, 0.5f );
@@ -539,7 +573,7 @@ bool rvAITactical::CheckActions ( void ) {
 
 	// Standard attacks
 	if ( PerformAction ( &actionMeleeAttack, (checkAction_t)&idAI::CheckAction_MeleeAttack )							 || 
-		 PerformAction ( &actionElbowAttack, (checkAction_t)&idAI::CheckAction_LeapAttack )									) {
+		 PerformAction ( &actionElbowAttack, (checkAction_t)&idAI::CheckAction_MeleeAttack )								) {
 		return true;
 	}
 
@@ -609,10 +643,10 @@ rvAITactical::UpdateAnimPrefix
 ================
 */
 void rvAITactical::UpdateAnimPrefix ( void ) {
-	if ( postureCurrent == AIPOSTURE_STAND ) {
-		animPrefix = "";
-	} else {
-		animPrefix = aiPostureString[postureCurrent];
+	const char *nextPrefix = ( postureCurrent == AIPOSTURE_STAND ) ? "" : aiPostureString[postureCurrent];
+	if ( animPrefix.Icmp( nextPrefix ) != 0 ) {
+		animPrefix = nextPrefix;
+		animPrefixGeneration++;
 	}
 }
 
@@ -764,18 +798,20 @@ rvAITactical::CalculateShots
 */
 void rvAITactical::CalculateShots ( const char* fireAnim ) {
 	// Random number of shots ( scale by aggression range)
-	shots = (minShots + gameLocal.random.RandomInt(maxShots-minShots+1)) * combat.aggressiveScale;
-	if ( shots > ammo ) {
+	const int range = Max( 0, maxShots - minShots );
+	shots = Max( 1, (int)( ( minShots + gameLocal.random.RandomInt( range + 1 ) ) * combat.aggressiveScale ) );
+	if ( ammo >= 0 && shots > ammo ) {
 		shots = ammo;
 	}
 	
-	// Update the firing animation playback rate
-	int	animNum;	
-	animNum = GetAnim( ANIMCHANNEL_TORSO, fireAnim );
-	if ( animNum != 0 ) {
+	// Store a per-entity burst playback rate rather than mutating the shared idDeclModelDef.
+	burstAnimRate = 1.0f;
+	int animNum = GetAnim( ANIMCHANNEL_TORSO, fireAnim );
+	if ( animNum != 0 && fireRate > 0.0f ) {
 		const idAnim* anim = GetAnimator()->GetAnim ( animNum );
-		if ( anim ) {			
-			GetAnimator()->SetPlaybackRate ( animNum, ((float)anim->Length() * combat.aggressiveScale) / fireRate );
+		if ( anim ) {
+			const float baseRate = Max( 0.01f, anim->GetPlaybackRate() );
+			burstAnimRate = Max( 0.1f, ( ( (float)anim->Length() * combat.aggressiveScale ) / fireRate ) / baseRate );
 		}
 	}
 }
@@ -786,11 +822,13 @@ rvAITactical::UseAmmo
 ================
 */
 void rvAITactical::UseAmmo ( int amount ) {
+	if ( shots > 0 ) {
+		shots--;
+	}
 	if ( ammo <= 0 ) {
 		return;
 	}
 	
-	shots--;
 	ammo-=amount;
 	if ( ammo < 0 ) {
 		ammo = 0;
@@ -960,6 +998,11 @@ stateResult_t rvAITactical::State_Torso_RangedAttack ( const stateParms_t& parms
 		
 		case STAGE_SHOOT:
 			PlayAnim ( ANIMCHANNEL_TORSO, "range_attack", 0 );
+			if ( burstAnimRate != 1.0f ) {
+				if ( idAnimBlend *blend = animator.CurrentAnim( ANIMCHANNEL_TORSO ) ) {
+					blend->SetPlaybackRate( gameLocal.time, blend->GetPlaybackRate() * burstAnimRate );
+				}
+			}
 			UseAmmo ( 1 );
 			return SRESULT_STAGE ( STAGE_SHOOT_WAIT );
 		
@@ -967,14 +1010,13 @@ stateResult_t rvAITactical::State_Torso_RangedAttack ( const stateParms_t& parms
 			// When the shoot animation is done either play another shot animation
 			// or finish up with post_shooting
 			if ( AnimDone ( ANIMCHANNEL_TORSO, 0 ) ) {
-				// If our enemy is no longer in our fov we can stop shooting
-				if ( !enemy.fl.inFov ) { 
-					return SRESULT_STAGE ( STAGE_END );
-				} else if ( enemy.fl.dead ) {
+				if ( enemy.fl.dead ) {
 					//if enemy is dead, stop shooting soon
 					if ( shots > 5 ) {
 						shots = gameLocal.random.RandomInt(6);
 					}
+				} else if ( !enemy.ent || !enemy.fl.inFov || !IsEnemyRecentlyVisible() || HordeRangedFireBlocked() ) {
+					return SRESULT_STAGE ( STAGE_END );
 				}
 				if ( shots <= 0 ) {
 					return SRESULT_STAGE ( STAGE_END );
@@ -1019,6 +1061,11 @@ stateResult_t rvAITactical::State_Torso_MovingRangedAttack ( const stateParms_t&
 		case STAGE_SHOOT:
 			UseAmmo ( 1 );
 			PlayAnim ( ANIMCHANNEL_TORSO, "range_attack_torso", 0 );
+			if ( burstAnimRate != 1.0f ) {
+				if ( idAnimBlend *blend = animator.CurrentAnim( ANIMCHANNEL_TORSO ) ) {
+					blend->SetPlaybackRate( gameLocal.time, blend->GetPlaybackRate() * burstAnimRate );
+				}
+			}
 			return SRESULT_STAGE ( STAGE_SHOOT_WAIT );
 		
 		case STAGE_SHOOT_WAIT:
@@ -1030,8 +1077,10 @@ stateResult_t rvAITactical::State_Torso_MovingRangedAttack ( const stateParms_t&
 					if ( shots > 5 ) {
 						shots = gameLocal.random.RandomInt(6);
 					}
+				} else if ( !enemy.ent || !enemy.fl.inFov || !IsEnemyRecentlyVisible() || HordeRangedFireBlocked() ) {
+					return SRESULT_DONE;
 				}
-				if ( shots <= 0 || !enemy.fl.inFov ) {
+				if ( shots <= 0 ) {
 					return SRESULT_DONE;
 				}
 				return SRESULT_STAGE ( STAGE_SHOOT);
@@ -1084,7 +1133,7 @@ stateResult_t rvAITactical::State_Torso_Reload ( const stateParms_t& parms ) {
 		
 		case STAGE_WAIT:
 			if ( AnimDone ( ANIMCHANNEL_TORSO, 2 ) ) {
-				ammo = spawnArgs.GetInt ( "ammo" );
+				ammo = spawnArgs.GetInt ( "ammo", "-1" );
 				return SRESULT_DONE;
 			}
 			return SRESULT_WAIT;			
@@ -1150,6 +1199,11 @@ stateResult_t rvAITactical::State_Torso_Cover_LeanAttack ( const stateParms_t& p
 		case STAGE_FIRE:
 			UseAmmo ( 1 );
 			PlayAnim ( ANIMCHANNEL_TORSO, "lean_attack", 0 );
+			if ( burstAnimRate != 1.0f ) {
+				if ( idAnimBlend *blend = animator.CurrentAnim( ANIMCHANNEL_TORSO ) ) {
+					blend->SetPlaybackRate( gameLocal.time, blend->GetPlaybackRate() * burstAnimRate );
+				}
+			}
 			return SRESULT_STAGE ( STAGE_FIREWAIT );
 		
 		case STAGE_FIREWAIT:
@@ -1159,6 +1213,8 @@ stateResult_t rvAITactical::State_Torso_Cover_LeanAttack ( const stateParms_t& p
 					if ( shots > 5 ) {
 						shots = gameLocal.random.RandomInt(6);
 					}
+				} else if ( !enemy.ent || !enemy.fl.inFov || !IsEnemyRecentlyVisible() || HordeRangedFireBlocked() ) {
+					return SRESULT_STAGE ( STAGE_IN );
 				}
 				if ( shots > 0 ) {
 					return SRESULT_STAGE ( STAGE_FIRE );
@@ -1213,7 +1269,10 @@ rvAITactical::State_Frame_Peek
 ================
 */
 stateResult_t rvAITactical::State_Frame_Peek ( const stateParms_t& parms ) {
-	CheckForEnemy ( true, true );
+	if ( enemy.ent ) {
+		UpdateEnemyVisibility ( );
+	}
+	CheckForEnemy ( true, !IsEnemyVisible ( ) );
 	return SRESULT_OK;
 }
 
@@ -1223,6 +1282,9 @@ rvAITactical::Event_ForcePosture
 ================
 */
 void rvAITactical::Event_ForcePosture ( int posture ) {
+	if ( posture < AIPOSTURE_DEFAULT || posture >= AIPOSTURE_MAX ) {
+		return;
+	}
 	postureForce = (aiPosture_t)posture;
 }
 
@@ -1256,11 +1318,13 @@ void rvAITactical::Event_PostSpawn( void ) {
 			{//on impossible
 				health *= 1.5f;
 				healthRegen *= 1.5f;
+				maxHealth = health;
 			}
 			else if ( g_skill.GetInteger() > 1 )
 			{//on hard
 				health *= 1.2f;
 				healthRegen *= 1.25f;
+				maxHealth = health;
 			}
 		}
 	}

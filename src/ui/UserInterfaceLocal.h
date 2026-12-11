@@ -79,6 +79,7 @@ public:
 	virtual bool				WriteToSaveGame( idFile *savefile ) const;
 	virtual bool				ReadFromSaveGame( idFile *savefile );
 	virtual bool				ReadFromSaveGameWithLayout( idFile *savefile, const char *layoutPath, int &restoredWindowValues );
+	virtual int					HoverControl( void ) override;
 	virtual void				SetKeyBindingNames( void );
 	virtual bool				IsUniqued() const { return uniqued; };
 	virtual void				SetUniqued( bool b ) { uniqued = b; };
@@ -103,6 +104,7 @@ public:
 	// Legacy implementation/editor access only; not part of the game interface.
 	idWindow *					GetDesktop() const { return desktop; }
 	void						SetBindHandler( idWindow *win ) { bindHandler = win; }
+	void						ClearBindHandler( idWindow *win ) { if ( bindHandler == win ) { bindHandler = NULL; } }
 	bool						Active() const override { return active; }
 	bool						ControllerNavigation() const { return controllerNavigation; }
 	void						SetControllerNavigation( bool enabled ) { controllerNavigation = enabled; }
@@ -153,6 +155,10 @@ private:
 	// The match summary's exit prompt key last published (-1 none yet); -2
 	// for every other GUI.
 	int							summaryExitKey = -2;
+	// HoverControl: the control the cursor last rested on (compared, never followed)
+	// and how many times it moved onto another
+	const idWindow *			hoverControl = nullptr;
+	int							hoverControlCount = 0;
 public:
 	// The Remastered layout draws this stock HUD in place of its own windows.
 	bool                        RemasteredActive() const;
@@ -219,6 +225,11 @@ private:
 
 	float						cursorX;
 	float						cursorY;
+	// openQ4: false until something places the cursor. A menu GUI's first
+	// activation then starts it at the canvas origin (the aspect-expanded
+	// top-left), not at 0,0 of the centred 4:3 virtual screen.
+	bool						cursorPlaced = false;
+	void						GetCursorBounds( float &minX, float &minY, float &maxX, float &maxY ) const;
 	void						ClampCursor( void );
 
 	int							time;
@@ -265,6 +276,7 @@ public:
 	virtual void				EndLevelLoad();
 	virtual void				Reload( bool all );
 	void						ReloadForLevelLoad();
+	void						PurgeLevelGuis();
 	virtual void				ListGuis() const;
 	virtual bool				CheckGui( const char *qpath ) const;
 	virtual idUserInterface *	Alloc( void ) const;
@@ -331,6 +343,7 @@ private:
 	bool textBoundaryActive = false, textBoundaryFailed = false;
 	// Init rebinds the global manager when the engine starts on another thread.
 	std::thread::id nativePresenceThread = std::this_thread::get_id();
+	friend bool UI_AdoptNativePresenceThread( void );
 	bool nativeBoundaryActive = false, nativeBoundaryFailed = false;
 	bool clipboardBoundaryActive = false, clipboardBoundaryFailed = false;
 	int applicationPumpDepth = 0;

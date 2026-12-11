@@ -141,7 +141,7 @@ ID_INLINE rvClientEntityPtr<type>::rvClientEntityPtr() {
 
 template< class type >
 ID_INLINE rvClientEntityPtr<type> &rvClientEntityPtr<type>::operator=( type *cent ) {
-	if ( cent == NULL ) {
+	if ( cent == NULL || cent->entityNumber < 0 || cent->entityNumber >= MAX_CENTITIES ) {
 		spawnId = 0;
 	} else {
 		spawnId = PackClientEntitySpawnId( gameLocal.clientSpawnIds[cent->entityNumber], cent->entityNumber );
@@ -151,10 +151,11 @@ ID_INLINE rvClientEntityPtr<type> &rvClientEntityPtr<type>::operator=( type *cen
 
 template< class type >
 ID_INLINE bool rvClientEntityPtr<type>::SetSpawnId( int id ) {
-	if ( id == spawnId ) {
+	// the campaign reports an unchanged id as no change; multiplayer accepts it again
+	if ( !gameLocal.IsMultiplayerMode() && id == spawnId ) {
 		return false;
 	}
-	if ( ( id >> CENTITYNUM_BITS ) == gameLocal.clientSpawnIds[ id & ( ( 1 << CENTITYNUM_BITS ) - 1 ) ] ) {
+	if ( ( ( id >> CENTITYNUM_BITS ) & ( 0xffffffff >> CENTITYNUM_BITS ) ) == gameLocal.clientSpawnIds[ id & ( ( 1 << CENTITYNUM_BITS ) - 1 ) ] ) {
 		spawnId = id;
 		return true;
 	}
@@ -214,7 +215,14 @@ public:
 
 	CLASS_PROTOTYPE( rvClientPhysics );
 
-						rvClientPhysics( void ) { currentEntityNumber = -1; }
+						rvClientPhysics( void ) {
+							currentEntityNumber = -1;
+							pushedBindMaster = NULL;
+							pushedBindJoint = INVALID_JOINT;
+							pushedOrigin.Zero();
+							pushedAxis.Identity();
+							pushedOrientated = false;
+						}
 
 	void				Spawn( void );
 

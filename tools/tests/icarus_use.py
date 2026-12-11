@@ -178,7 +178,7 @@ void main() {
             or "JKX_GATE_DISABLED_BEFORE_SAVE" in load_log
             or "JKX_COUNTER_PARTIAL_BEFORE_SAVE" in load_log
             or load_log.splitlines().count("JKX_PENDING_CALLBACK_FIRED") != 1
-            or "baseline/jkx/game-sp_x64.dll" not in load_log.replace("\\", "/")):
+            or "baseline/jkx/game_x64.dll" not in load_log.replace("\\", "/")):
         raise AssertionError("Native save did not resume the pending event and script thread exactly once")
     print("Restored the disabled relay and pending runner, and resumed the retail mousie1 wait exactly once")
 
@@ -491,7 +491,7 @@ void main() {
             play_log.count(kyle_playback) != 1 or
             "JKX_ICARUS_AFFECT_STALE" in play_log or
             play_log.index("JKX_ICARUS_COUNTER_CALLBACK_FIRED") < play_log.index("JKX_ICARUS_COUNTER_VERIFIED") or
-            "baseline/jkx/game-sp_x64.dll" not in play_log.replace("\\", "/")):
+            "baseline/jkx/game_x64.dll" not in play_log.replace("\\", "/")):
         raise AssertionError("Translated script did not activate all receivers in the JKX module")
     print("Translated retail script activated all three native receivers")
     if args.persistence:

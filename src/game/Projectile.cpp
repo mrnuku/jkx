@@ -1,13 +1,14 @@
 // RAVEN BEGIN
-// bdube: note that this file is no longer merged with legacy engine updates
+// bdube: note that this file is no longer merged with Doom3 updates
 //
 // MERGE_DATE 09/30/2004
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "ai/AI_Manager.h"
+#include "mp/match/MatchDeadline.h"
 #include "Projectile.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/WeaponSaber.h"
@@ -77,6 +78,10 @@ idProjectile::idProjectile( void ) {
 	flyEffectAttenuateSpeed = 0.0f;
 	bounceCount			= 0;
 	applyRotation		= true;
+	clinging			= false;
+	lastLiquidOrigin.Zero();
+	lastLiquidContents	= 0;
+	hasLastLiquid		= false;
 	sticky				= false;
 	passThroughActors	= false;
 	maxPinDistance		= 0.0f;
@@ -88,6 +93,7 @@ idProjectile::idProjectile( void ) {
 	fl.networkSync		= true;
 
 	prePredictTime		= 0;
+	deadReckonPrestep	= 0;
 
 	syncPhysics			= false;
 
@@ -95,6 +101,10 @@ idProjectile::idProjectile( void ) {
 	launchOrig			= vec3_origin;
 	launchDir			= vec3_origin;
 	launchSpeed			= 0.0f;
+
+	playedDamageEffect = false;
+	
+	predictedProjectiles = false;
 }
 
 /*
@@ -118,12 +128,22 @@ void idProjectile::Spawn( void ) {
  	physicsObj.PutToRest();
  	SetPhysics( &physicsObj );
 	prePredictTime = spawnArgs.GetInt( "predictTime", "0" );
+	// Set here rather than in Launch: the terminal-state reconstructions in
+	// ReadFromSnapshot rebuild a projectile without Launch ever having run, and they
+	// dead reckon too.
+	deadReckonPrestep = prePredictTime;
 	syncPhysics = spawnArgs.GetBool( "net_syncPhysics", "0" );
 
 	if ( gameLocal.isClient ) {
 		Hide();
 	}
+
+	// the campaign never predicts projectiles, whatever the archived cvar says
+	predictedProjectiles = gameLocal.IsMultiplayerMode() && g_predictedProjectiles.GetBool();
 }
+
+// The value a campaign save stores for idProjectile::STUCK (see Save).
+static const int PROJECTILE_SAVED_STUCK = 5;
 
 /*
 ================
@@ -171,7 +191,9 @@ void idProjectile::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt ( bounceCount );
 	savefile->WriteInt ( hitCount );
 
- 	savefile->WriteInt( (int)state );
+	// openQ4 (CORE-07): saves keep the single-player numbering, in which STUCK
+	// followed EXPLODED. IMPACTED is a predicted multiplayer state, never saved.
+ 	savefile->WriteInt( state == STUCK ? PROJECTILE_SAVED_STUCK : (int)state );
 }
 
 /*
@@ -181,6 +203,9 @@ idProjectile::Restore
 */
 void idProjectile::Restore( idRestoreGame *savefile ) {
 	ReadStickSettings();
+	hasLastLiquid = false;
+	lastLiquidContents = 0;
+	lastLiquidOrigin.Zero();
 	float	fset;
 	int		packedFlags;
 	idVec3	temp;
@@ -237,7 +262,14 @@ void idProjectile::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt ( bounceCount );
 	savefile->ReadInt ( hitCount );
 
-	savefile->ReadInt( (int &)state );
+	int savedState;
+	savefile->ReadInt( savedState );
+	state = ( savedState == PROJECTILE_SAVED_STUCK ) ? STUCK : (projectileState_t)savedState;
+
+	// openQ4: not saved. An exploded projectile that is still shown is a clinging burst glob,
+	// bound to what it clings to or falling from it (ClingTo); its bind and hidden state
+	// were restored with the entity.
+	clinging = ( state == EXPLODED && !IsHidden() );
 }
 
 /*
@@ -315,28 +347,13 @@ void idProjectile::Create( idEntity* _owner, const idVec3 &start, const idVec3 &
 		renderLight.noShadows = !G_DynamicLightShadowsEnabled();
 // RAVEN END
 	}
-	// openQ4: with no authored light, the classic layer decides whether this is
-	// a bright projectile and gives it an asset-matched dlight to carry.
-	else if ( !G_ClassicProjectileLight( spawnArgs, renderLight ) && gameLocal.isMultiplayer ) {
-		const char *className = spawnArgs.GetString( "classname", "" );
-		if ( !idStr::Icmpn( className, "projectile_rocket", 17 ) ) {
-			// MP rocket trail effects don't carry a light segment in stock assets.
-			// Add an explicit projectile light so rockets still illuminate nearby geometry.
-			renderLight.shader = declManager->FindMaterial( "lights/fire2", false );
-			if ( renderLight.shader ) {
-				renderLight.pointLight = true;
-				renderLight.lightRadius[0] = 200.0f;
-				renderLight.lightRadius[1] = 200.0f;
-				renderLight.lightRadius[2] = 200.0f;
-				renderLight.shaderParms[0] = 0.905882f;
-				renderLight.shaderParms[1] = 0.517647f;
-				renderLight.shaderParms[2] = 0.160784f;
-				renderLight.shaderParms[3] = 1.0f;
-				renderLight.detailLevel = DEFAULT_LIGHT_DETAIL_LEVEL;
-				renderLight.noShadows = true;
-			}
-		}
+// openQ4 BEGIN
+	// With no authored light, the classic layer decides whether this is a
+	// bright projectile and gives it an asset-matched dlight to carry.
+	else {
+		G_ClassicProjectileLight( spawnArgs, renderLight );
 	}
+// openQ4 END
 
 	// Match the native NPC muzzle flash to its converted bolt flight light.
 	// Players already submit their weapon flash; never create a second one here.
@@ -400,6 +417,36 @@ void idProjectile::FreeLightDef( void ) {
 		gameRenderWorld->FreeLightDef( lightDefHandle );
 		lightDefHandle = -1;
 	}
+}
+
+/*
+=================
+idProjectile::DeadReckonOrigin
+
+Where the server's copy of this projectile is at atTime, reproduced analytically.
+
+The server folds the def's predictTime into the projectile's FIRST physics step.  Launch
+records launchOrig before any physics has run and latches predictTime; the projectile is
+appended to gameLocal.activeEntities by BecomeActive and is therefore visited on its own
+launch frame by the forward walk in idGameLocal::RunFrame; and idEntity::RunPhysics
+evaluates ( endTime - startTime + predictTime ) once and clears it.  So the authoritative
+trajectory is launchOrig + v * ( t - launchTime + tic + prestep ).  This helper supplies
+the prestep, and every caller is followed by exactly one RunPhysics tic which supplies
+the tic.
+
+Every copy of this expression used to omit the prestep, so a client drew
+projectile_rocket_mp 46.75 units short of the server for the projectile's whole flight
+and snapped backward by that amount on its second visible frame.  Measured on a listen
+server, as the flight time the travelled distance implies minus the flight time actually
+elapsed: server 65-66 ms, remote client 13-15 ms.
+=================
+*/
+idVec3 idProjectile::DeadReckonOrigin( int atTime ) const {
+	// Clamped because a snapshot whose gameTime equals launchTime - ClientReadSnapshot
+	// winds the clock back - would otherwise seed a negative flight time and place a
+	// nailgun or hyperblaster bolt behind the muzzle, inside the shooter's own bounds.
+	const int flightMS = Max( 0, atTime - launchTime + deadReckonPrestep );
+	return launchOrig + ( flightMS * 0.001f ) * launchSpeed * launchDir;
 }
 
 /*
@@ -469,8 +516,10 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	
 	//spawn impact entity information
 	// openQ4: The Awakening's projectiles name it "impactEntity" (the goob gun's
-	// glob burst); its game code read that key only
-	impactEntity				= spawnArgs.GetString("def_impactEntity", spawnArgs.GetString("impactEntity",""));
+	// glob burst); its game code read that key only. Network play keeps the
+	// multiplayer library's def_impactEntity alone.
+	impactEntity				= gameLocal.isMultiplayer ? spawnArgs.GetString("def_impactEntity","")
+		: spawnArgs.GetString("def_impactEntity", spawnArgs.GetString("impactEntity",""));
 	numImpactEntities			= spawnArgs.GetInt("numImpactEntities","0");
 	ieMinPitch					= spawnArgs.GetInt("ieMinPitch","0");
 	ieMaxPitch					= spawnArgs.GetInt("ieMaxPitch","0");
@@ -498,7 +547,7 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	Unbind();
 
 	contents = 0;
-	clipMask = spawnArgs.GetBool( "clipmask_rendermodel", "1" ) ? MASK_SHOT_RENDERMODEL : MASK_SHOT_BOUNDINGBOX;
+	clipMask = GetClipMask( &spawnArgs );
 
 	if ( jk2::ExplodesOnSaberGuard( spawnArgs ) ||
 		 ( IsType( jkxBoltProjectile::Type ) && !spawnArgs.GetString( "def_splash_damage" )[ 0 ] &&
@@ -507,25 +556,11 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 		clipMask |= jkxSaberMoveController::HELD_GUARD_CONTENTS;
 	}
 
-	// all projectiles are projectileclip
-	clipMask |= CONTENTS_PROJECTILECLIP;
-
 	if ( spawnArgs.GetBool( "corpse_impacts" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		clipMask |= CONTENTS_CORPSE;
 	}
 
-	if ( spawnArgs.GetBool( "clipmask_largeshot", "1" ) ) {
-		clipMask |= CONTENTS_LARGESHOTCLIP;
-	}
-
-	if ( spawnArgs.GetBool( "clipmask_moveable", "0" ) ) {
-		clipMask |= CONTENTS_MOVEABLECLIP;
-	}
-	if ( spawnArgs.GetBool( "clipmask_monsterclip", "0" ) ) {
-		clipMask |= CONTENTS_MONSTERCLIP;
-	}
-	
 	if ( spawnArgs.GetBool( "detonate_on_trigger" ) ) {
 		contents |= CONTENTS_TRIGGER;
 	}
@@ -533,8 +568,6 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
  	if ( !spawnArgs.GetBool( "no_contents", "1" ) ) {
  		contents |= CONTENTS_PROJECTILE;
  	}
-
-	clipMask |= CONTENTS_PROJECTILE;
 
 	// don't do tracers on client, we don't know origin and direction
 	if ( spawnArgs.GetBool( "tracers" ) && gameLocal.random.RandomFloat() > 0.5f ) {
@@ -554,7 +587,7 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	physicsObj.SetLinearVelocity( dir * speed.GetCurrentValue(gameLocal.time) + pushVelocity );
 	physicsObj.SetOrigin( start );
 	physicsObj.SetAxis( dir.ToMat3() );
-
+	
 	if ( !gameLocal.isClient ) {
 		if ( fuse <= 0 ) {
 			// run physics for 1 second
@@ -615,7 +648,12 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 
 	hitCount = 0;
 
-	predictTime = prePredictTime;
+	// Only the server integrates the prestep through physics.  A client reproduces it
+	// analytically in DeadReckonOrigin, and letting its own RunPhysics consume
+	// predictTime as well puts the first visible frame 50 ms ahead and every frame after
+	// it 46.75 units behind.  isClient is false on a listen server, so the host keeps the
+	// authoritative behaviour.
+	predictTime = gameLocal.isClient ? 0 : prePredictTime;
 
 	if ( spawnArgs.GetFloat( "delay_emit_damage" ) > 0.0f ) {
 		PostEventSec( &EV_EmitDamage, spawnArgs.GetFloat( "wait_emit_damage", "0" ), this );
@@ -626,6 +664,10 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 		launchTime = gameLocal.time;
 		launchOrig = physicsObj.GetOrigin();
 		launchDir = dir;
+	} else {
+		if ( predictedProjectiles ) {
+			physicsObj.Evaluate( gameLocal.time - launchTime + deadReckonPrestep, gameLocal.time );
+		}
 	}
 
 	if ( g_perfTest_noProjectiles.GetBool() ) {
@@ -642,7 +684,14 @@ void idProjectile::Think( void ) {
 	// run physics
 	if ( thinkFlags & TH_PHYSICS ) {
 		const idVec3 previousOrigin = physicsObj.GetOrigin();
-		const int previousLiquid = gameLocal.LiquidContentsAtPoint( previousOrigin, this );
+		int previousLiquid = 0;
+		if ( !gameLocal.isClient ) {
+			if ( hasLastLiquid && previousOrigin == lastLiquidOrigin ) {
+				previousLiquid = lastLiquidContents;
+			} else {
+				previousLiquid = gameLocal.LiquidContentsAtPoint( previousOrigin, this );
+			}
+		}
 
 		// Update the velocity to match the changing speed
 		if ( updateVelocity ) {
@@ -657,13 +706,39 @@ void idProjectile::Think( void ) {
 		
 		RunPhysics();
 
+		// openQ4: how far this projectile has travelled along its launch direction, expressed as
+		// the flight time that displacement implies, minus the flight time actually elapsed.  Both
+		// ends derive it from the same replicated launchOrig/launchTime/launchDir, so the server's
+		// figure and a client's are directly comparable with nothing added to the wire.
+		if ( gameLocal.isMultiplayer && g_projectilePredictionDebug.GetInteger() > 0 && state == LAUNCHED && launchSpeed > 1.0f ) {
+			const float along = ( GetPhysics()->GetOrigin() - launchOrig ) * launchDir;
+			const int offsetMS = idMath::Ftoi( ( along / launchSpeed ) * 1000.0f ) - ( gameLocal.time - launchTime );
+			gameLocal.Printf( "MPProj: %s ent=%d client=%d offsetMS=%d prestep=%d\n",
+				GetEntityDefName(), entityNumber, gameLocal.isClient ? 1 : 0, offsetMS, prePredictTime );
+		}
+
 // openQ4 BEGIN
 		// The physics mask deliberately excludes liquids. Compare the endpoints of this frame's
 		// movement to find entry and exit crossings, place a splash on the actual boundary, and
 		// leave the projectile's velocity untouched.
+		// Server only: a client reaches this through ClientPredictionThink on a straight,
+		// unclipped dead-reckoned line, so it would splash on boundaries the authoritative
+		// trajectory never crossed, and it would splash again when the server's broadcast
+		// arrived.  The broadcast is the copy that is right for everyone, including clients
+		// that are not simulating this projectile.
 		const idVec3 currentOrigin = physicsObj.GetOrigin();
-		const int currentLiquid = gameLocal.LiquidContentsAtPoint( currentOrigin, this );
-		if ( previousLiquid != currentLiquid ) {
+		int currentLiquid = 0;
+		if ( !gameLocal.isClient && currentOrigin == previousOrigin ) {
+			currentLiquid = previousLiquid;
+		} else if ( hasLastLiquid && currentOrigin == lastLiquidOrigin ) {
+			currentLiquid = lastLiquidContents;
+		} else {
+			currentLiquid = gameLocal.LiquidContentsAtPoint( currentOrigin, this );
+		}
+		lastLiquidOrigin = currentOrigin;
+		lastLiquidContents = currentLiquid;
+		hasLastLiquid = true;
+		if ( !gameLocal.isClient && previousLiquid != currentLiquid ) {
 			const int crossedLiquid = previousLiquid ? previousLiquid : currentLiquid;
 			const idVec3 insidePoint = currentLiquid ? currentOrigin : previousOrigin;
 			const idVec3 outsidePoint = currentLiquid ? previousOrigin : currentOrigin;
@@ -743,8 +818,8 @@ void idProjectile::Think( void ) {
 		}
 
 		if ( applyRotation ) {
-			UpdateVisualAngles();
-		}
+		UpdateVisualAngles();
+	}
 	}
 		
 	// a stuck projectile may still have a corpse to pin
@@ -752,11 +827,30 @@ void idProjectile::Think( void ) {
 		UpdatePin();
 	}
 
+	// a clinging burst glob falls off what it clings to once that is hidden (a gib drops it
+	// before the body goes: DropClingingFrom), and burns out where it lands
+	if ( clinging ) {
+		if ( IsBound() ) {
+			if ( GetBindMaster()->IsHidden() ) {
+				DropFromAnchor();
+			}
+		} else if ( physicsObj.IsAtRest() || physicsObj.HasGroundContacts() ) {
+			LandDroppedGlob();
+		}
+	}
+
 	Present();
 
 	// add the light
  	if ( renderLight.lightRadius.x > 0.0f && g_projectileLights.GetBool() ) {
-		renderLight.origin = GetPhysics()->GetOrigin() + GetPhysics()->GetAxis() * lightOffset;
+		if ( gameLocal.isMultiplayer ) {
+			// Composed from the visual transform rather than from physics: the drawn
+			// projectile rides the presentation clock, and a light built from physics steps
+			// 15 units a tic under an eye that does not.
+			renderLight.origin = renderEntity.origin + GetPhysics()->GetAxis() * lightOffset;
+		} else {
+			renderLight.origin = GetPhysics()->GetOrigin() + GetPhysics()->GetAxis() * lightOffset;
+		}
 		renderLight.axis = GetPhysics()->GetAxis();
 		if ( ( lightDefHandle != -1 ) ) {
 			if ( lightEndTime > 0 && gameLocal.time <= lightEndTime + gameLocal.GetMSec() ) {
@@ -773,6 +867,45 @@ void idProjectile::Think( void ) {
 		} else {
 			lightDefHandle = gameRenderWorld->AddLightDef( &renderLight );
 		}
+	}
+}
+
+/*
+================
+idProjectile::ThinkMatchPaused
+
+Projectile fuses are posted events and are shifted by the central queue pass.
+The trajectory is frame-delta driven, but its acceleration, orientation,
+cheap-prediction origin and light fade retain absolute engine-time origins.
+================
+*/
+void idProjectile::ThinkMatchPaused( int deltaMsec ) {
+	idEntity::ThinkMatchPaused( deltaMsec );
+	if ( deltaMsec <= 0 ) {
+		return;
+	}
+
+	float startTime = speed.GetStartTime();
+	mpMatchShiftTimeOrigin( startTime, deltaMsec );
+	speed.SetStartTime( startTime );
+
+	startTime = rotation.GetStartTime();
+	mpMatchShiftTimeOrigin( startTime, deltaMsec );
+	rotation.SetStartTime( startTime );
+
+	if ( state >= LAUNCHED ) {
+		mpMatchShiftTimeOrigin( launchTime, deltaMsec );
+	}
+	if ( lightEndTime > 0 ) {
+		mpMatchShiftTimeOrigin( lightStartTime, deltaMsec );
+		mpMatchShiftOptionalDeadline( lightEndTime, deltaMsec );
+	}
+	if ( lightDefHandle != -1 ) {
+		renderLight.shaderParms[ SHADERPARM_TIMEOFFSET ] -= MS2SEC( deltaMsec );
+		if ( renderLight.shaderParms[ SHADERPARM_TIME_OF_DEATH ] > 0.0f ) {
+			renderLight.shaderParms[ SHADERPARM_TIME_OF_DEATH ] += MS2SEC( deltaMsec );
+		}
+		gameRenderWorld->UpdateLightDef( lightDefHandle, &renderLight );
 	}
 }
 
@@ -826,16 +959,21 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
  	
  	hitTeleporter = false;
 
-	if ( state == EXPLODED || state == FIZZLED || state == STUCK ) {
+	if ( state == EXPLODED || state == FIZZLED || state == STUCK || ( state == IMPACTED && predictedProjectiles ) ) {
 		return true;
+	}
+
+	if ( IsHidden() && predictedProjectiles ) {
+		// teleported, ignore impacts
+		return false;
 	}
 
 	// allow projectiles to hit triggers (teleports)
 	// predict this on a client
-	if( collision.c.contents & CONTENTS_TRIGGER ) {
+	if ( collision.c.contents & CONTENTS_TRIGGER ) {
 		idEntity* trigger = gameLocal.entities[ collision.c.entityNum ];
 		
-		if( trigger ) {
+		if ( trigger ) {
 			if ( trigger->RespondsTo( EV_Touch ) || trigger->HasSignal( SIG_TOUCH ) ) {
 				
 				hitTeleporter = true;
@@ -853,9 +991,19 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 					trace.c.id = 0;
 				}
 				
+				// hack to play the effect on clients when mispredicted (Hide() ensures it can't play twice for the same teleport)
+				int wasNewFrame = gameLocal.isNewFrame;
+				if ( gameLocal.isClient && predictedProjectiles ) {
+					gameLocal.isNewFrame = true;
+				}
 
 				trigger->Signal( SIG_TOUCH );
 				trigger->ProcessEvent( &EV_Touch, this, &trace );
+
+				if ( gameLocal.isClient && predictedProjectiles ) {
+					Hide();
+					gameLocal.isNewFrame = wasNewFrame;
+				}
 			}
 		}
 
@@ -886,11 +1034,17 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		}
 	}
 
-	// don't predict collisions on projectiles that need their physics synced (e.g. grenades)
-	if ( gameLocal.isClient && (!g_clientProjectileCollision.GetBool() || syncPhysics) ) {
-		// optionally do not try to predict detonates, that causes projectiles disappearing
-		// but most of the time works well to stop projectiles clipping through geometry onc lients
-		return false;
+	// network clients: heuristic to skip predicting collisions
+	if ( gameLocal.isClient ) {
+		if ( predictedProjectiles ) {
+			if ( syncPhysics ) {
+				return false;
+			}
+		} else {
+			if ( spawnArgs.GetBool( "no_impact_prediction" ) || syncPhysics ) {
+				return false;
+			}
+		}
 	}
 
  	// remove projectile when a 'noimpact' surface is hit
@@ -904,9 +1058,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
  	}
  
 	// get the entity the projectile collided with
-	ent = gameLocal.entities[ collision.c.entityNum ];
-	if ( ent == owner.GetEntity() ) {
-		// assert( 0 );		// twhitaker: this isn't necessary
+	ent = ( collision.c.entityNum >= 0 && collision.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[ collision.c.entityNum ] : NULL;
+	if ( !ent || ent == owner.GetEntity() ) {
 		return true;
 	}
 
@@ -918,9 +1071,9 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
    	}
 
 	// If the hit entity is bound to an actor use the actor instead
-	if ( ent->GetTeamMaster( ) && ent->GetTeamMaster( )->IsType ( idActor::GetClassType() ) ) {
+	if ( ent->GetTeamMaster() && ent->GetTeamMaster()->IsType ( idActor::GetClassType() ) ) {
 		actualHitEnt = ent;
-		ent = ent->GetTeamMaster( );
+		ent = ent->GetTeamMaster();
 	}
 
 	// a "passThroughActors" projectile hurts an actor only once
@@ -1056,6 +1209,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 
 	//Apply any impact force if the necessary
 	ApplyImpactForce(ent, collision, dir);
+	//ApplyImpactForce(ent, collision, dir);
  
 	// MP: projectiles open doors
 	if ( gameLocal.isMultiplayer && ent->IsType( idDoor::GetClassType() ) && !static_cast< idDoor * >(ent)->IsOpen() && !ent->spawnArgs.GetBool( "no_touch" ) ) {
@@ -1064,7 +1218,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 
 // openQ4 BEGIN
 	// A liquid surface never stops a projectile, it splashes and lets it through. This used to test
-	// only the hit entity's contents, so map water - a world brush - never splashed at all.
+	// only the hit entity's contents, so map water - a world brush - never splashed at all, and the
+	// multiplayer tree played no splash whatsoever.
 	const int liquidContents = gameLocal.LiquidContentsAtCollision( ent, collision );
 	if ( liquidContents ) {
 		if ( !physicsObj.IsInWater( ) ) {
@@ -1073,12 +1228,11 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				//flyEffect->Event_Remove();
 			}
 
-			// Match stock behavior by preferring an explicit water impact effect.
-			const rvDeclMatType* waterMaterialType = collision.c.materialType;
-			if ( waterMaterialType == NULL ) {
-				waterMaterialType = declManager->FindMaterialType( gameLocal.LiquidTypeName( liquidContents ), false );
+			const rvDeclMatType* liquidMaterialType = collision.c.materialType;
+			if ( liquidMaterialType == NULL ) {
+				liquidMaterialType = declManager->FindMaterialType( gameLocal.LiquidTypeName( liquidContents ), false );
 			}
-			const idDecl *impactEffect = gameLocal.GetEffect( spawnArgs, "fx_impact", waterMaterialType );
+			const idDecl *impactEffect = gameLocal.GetEffect( spawnArgs, "fx_impact", liquidMaterialType );
 			if ( impactEffect ) {
 				gameLocal.PlayEffect( impactEffect, collision.c.point, collision.c.normal.ToMat3(), false, vec3_origin, true );
 			} else {
@@ -1258,30 +1412,20 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	
 	ignore = ent;
 
-	// TODO: fixme
-	ent->AddDamageEffect ( collision, velocity, damageDefName, owner );
+	// single player plays the hit's damage effects first, also for a hit that
+	// sticks in a corpse or passes through a living actor
+	if ( !gameLocal.isMultiplayer ) {
+		// TODO: fixme
+		ent->AddDamageEffect ( collision, velocity, damageDefName, owner );
 
 // RAVEN BEGIN
 // jshepard: Single Player- if the the player is the attacker and the victim is teammate, don't play any effects.
 // this should make sure that only explosion effects play when the player shoots his comrades. 
-	if( willPlayDamageEffect || spawnArgs.GetBool( "friendly_impact") )	{
-		DefaultDamageEffect( collision, velocity, damageDefName );
-	}
-// RAVEN END
-
-/*
-	// if the projectile causes a damage effect
-	bool explodeFX = true;
- 	if ( spawnArgs.GetBool( "impact_damage_effect" ) ) {
-		// if the hit entity has a special damage effect
-		if ( ent->spawnArgs.GetBool( "bleed" ) ) {
- 			ent->AddDamageEffect( collision, velocity, damageDefName );
-		} else {
- 			DefaultDamageEffect( collision, velocity, damageDefName );
-			explodeFX = false;
+		if( willPlayDamageEffect || spawnArgs.GetBool( "friendly_impact") )	{
+			DefaultDamageEffect( collision, velocity, damageDefName );
 		}
+// RAVEN END
 	}
-*/
 
 	// "freezeEnemies": every hit chills the AI a little more (idAI::AddFreeze)
 	if ( spawnArgs.GetBool( "freezeEnemies" ) ) {
@@ -1294,25 +1438,59 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		}
 	}
 
-	// "sticky" projectiles stay in an actor they kill and may pin the corpse;
-	// "passThroughActors" ones hurt a living actor once and glance off it instead of detonating
-	if ( !gameLocal.isClient && canDamage && ent->IsType( idActor::GetClassType() ) ) {
-		if ( sticky && ent->health <= 0 && !gameLocal.isMultiplayer ) {
-			Stick( collision, ent, dir );
-			return true;
-		}
-		if ( passThroughActors && ent->health > 0 ) {
-			passedThrough = ent;
-			return false;
-		}
-	}
-
-	// don't predict explosions on clients
-	if( gameLocal.isClient ) {
+	// "sticky" projectiles stay in an actor they kill and may pin the corpse (single player only)
+	if ( !gameLocal.isClient && canDamage && ent->IsType( idActor::GetClassType() ) && sticky && ent->health <= 0 && !gameLocal.isMultiplayer ) {
+		Stick( collision, ent, dir );
 		return true;
 	}
 
-	Explode( &collision, false, ignore );
+	// "passThroughActors" projectiles hurt a living actor once and glance off it instead of detonating
+	if ( !gameLocal.isClient && canDamage && ent->IsType( idActor::GetClassType() ) && passThroughActors && ent->health > 0 ) {
+		if ( gameLocal.isMultiplayer ) {
+			ent->AddDamageEffect( collision, velocity, damageDefName, owner );
+		}
+		passedThrough = ent;
+		return false;
+	}
+
+	if ( predictedProjectiles ) {
+		if ( ( gameLocal.isClient || gameLocal.isListenServer ) && !playedDamageEffect ) {
+			ent->AddDamageEffect( collision, velocity, damageDefName, owner );
+		}
+
+		// hack to play the effect on clients when mispredicted (state/playedDamageEffect ensure it can't happen twice)
+		int wasNewFrame = gameLocal.isNewFrame;
+		if ( gameLocal.isClient ) {
+			gameLocal.isNewFrame = true;
+		}
+
+		// if the the player is the attacker and the victim is teammate, don't play any effects.
+		if ( ( gameLocal.isClient || gameLocal.isListenServer ) && !playedDamageEffect && ( willPlayDamageEffect || spawnArgs.GetBool( "friendly_impact") ) ) {
+			DefaultDamageEffect( collision, velocity, damageDefName );
+			playedDamageEffect = true;
+		}
+
+		Explode( &collision, false, ignore );
+
+		gameLocal.isNewFrame = wasNewFrame;
+	} else {
+		// single player played these before "freezeEnemies"
+		if ( gameLocal.isMultiplayer ) {
+			ent->AddDamageEffect ( collision, velocity, damageDefName, owner );
+
+			// if the the player is the attacker and the victim is teammate, don't play any effects.
+			if ( willPlayDamageEffect || spawnArgs.GetBool( "friendly_impact") ) {
+				DefaultDamageEffect( collision, velocity, damageDefName );
+			}
+		}
+
+		// don't predict explosions on clients
+		if ( gameLocal.isClient ) {
+			return true;
+		}
+
+		Explode( &collision, false, ignore );
+	}
 
 	return true;
 }
@@ -1327,8 +1505,8 @@ read at launch and again after a restore, so they are not saved.
 */
 void idProjectile::ReadStickSettings( void ) {
 	// openQ4: The Awakening's spike sets "applyRotation" "0" to keep its
-	// launch orientation
-	applyRotation		= spawnArgs.GetBool( "applyRotation", "1" );
+	// launch orientation; network play always turns, as the multiplayer library did
+	applyRotation		= gameLocal.isMultiplayer || spawnArgs.GetBool( "applyRotation", "1" );
 	sticky				= spawnArgs.GetBool( "sticky" );
 	passThroughActors	= spawnArgs.GetBool( "passThroughActors" );
 	maxPinDistance		= spawnArgs.GetFloat( "maxPinDistance", "0" );
@@ -1367,17 +1545,7 @@ void idProjectile::Stick( const trace_t &collision, idEntity *ent, const idVec3 
 	SetOrigin( collision.endpos );
 	GetPhysics()->UnlinkClip();
 	HoldStuck();
-
-	if ( ent != NULL && ent != gameLocal.world ) {
-		const jointHandle_t joint = CLIPMODEL_ID_TO_JOINT_HANDLE( collision.c.id );
-		if ( joint != INVALID_JOINT && ent->IsType( idAnimatedEntity::GetClassType() ) ) {
-			BindToJoint( ent, joint, true );
-		} else if ( ent->IsType( idAFEntity_Base::GetClassType() ) && static_cast<idAFEntity_Base *>( ent )->IsActiveAF() ) {
-			BindToBody( ent, collision.c.id, true );
-		} else {
-			Bind( ent, true );
-		}
-	}
+	BindToStruck( collision, ent );
 
 	if ( maxPinDistance > 0.0f && !gameLocal.isMultiplayer && ent != NULL && ent->IsType( idActor::GetClassType() ) &&
 		 ent->health <= 0 && ent->spawnArgs.GetBool( "canBePinned", "1" ) ) {
@@ -1389,6 +1557,163 @@ void idProjectile::Stick( const trace_t &collision, idEntity *ent, const idVec3 
 
 	if ( g_debugDamage.GetBool() ) {
 		gameLocal.Printf( "projectile '%s' stuck in '%s'%s\n", GetName(), ent ? ent->GetName() : "", pinVictim.IsValid() ? ", may pin it" : "" );
+	}
+}
+
+/*
+================
+idProjectile::BindToStruck
+
+Binds the projectile, where it is, to what a collision struck: the joint that
+was hit on an animated entity, the body that was hit on a ragdoll, or else
+the entity itself. Nothing for the world.
+================
+*/
+void idProjectile::BindToStruck( const trace_t &collision, idEntity *ent ) {
+	if ( ent == NULL || ent == gameLocal.world ) {
+		return;
+	}
+	const jointHandle_t joint = CLIPMODEL_ID_TO_JOINT_HANDLE( collision.c.id );
+	if ( joint != INVALID_JOINT && ent->IsType( idAnimatedEntity::GetClassType() ) ) {
+		BindToJoint( ent, joint, true );
+	} else if ( ent->IsType( idAFEntity_Base::GetClassType() ) && static_cast<idAFEntity_Base *>( ent )->IsActiveAF() ) {
+		BindToBody( ent, collision.c.id, true );
+	} else {
+		Bind( ent, true );
+	}
+}
+
+/*
+================
+idProjectile::ClingTo
+
+openQ4: a glob from an impact burst (SpawnImpactEntities) whose parent struck
+an entity bursts on it at once and clings there: bound to the joint or body
+that was hit, it carries its "fx_impact" lump and its residual burn along until
+it is removed. The Awakening's goob gun globs used to pile up on each other in
+the air where the parent hit (their clip models had no owner, so they collided
+with one another), and the burning lumps they left stayed hanging there when an
+enemy they hit moved on or died.
+================
+*/
+void idProjectile::ClingTo( const trace_t &collision, idEntity *anchor ) {
+	// Explode backs a projectile 8 units off the surface it hit; the lump belongs where the
+	// parent struck
+	SetOrigin( collision.endpos - 8.0f * collision.c.normal );
+	Explode( &collision, false, NULL );
+	if ( state != EXPLODED ) {
+		return;
+	}
+
+	// something that can move carries the glob; the world and static geometry keep the lump
+	// where it is
+	const bool moves = anchor != NULL && anchor != gameLocal.world &&
+		( !anchor->GetPhysics()->IsType( idPhysics_Static::GetClassType() ) || anchor->GetBindMaster() != NULL );
+	if ( moves ) {
+		BindToStruck( collision, anchor );
+	}
+	clinging = IsBound();
+
+	if ( clinging ) {
+		// The glob itself is the lump while it rides: the burst's "fx_impact" (the goob gun's
+		// globburn) spawns its glob once, in the world, where it would hang behind a moving
+		// enemy. The burn the glob's damage lit on the enemy carries its flames.
+		Show();
+		BecomeActive( TH_THINK );
+	} else {
+		gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_impact" ), GetPhysics()->GetOrigin(), collision.c.normal.ToMat3() );
+	}
+
+	if ( g_debugDamage.GetBool() ) {
+		gameLocal.Printf( "projectile '%s' %s '%s'\n", GetName(), clinging ? "clings to" : "burns on", anchor ? anchor->GetName() : "" );
+	}
+}
+
+/*
+================
+idProjectile::DropFromAnchor
+
+A clinging burst glob lets go of what it clung to and falls, carrying its
+residual burn, until LandDroppedGlob puts it down.
+================
+*/
+void idProjectile::DropFromAnchor( void ) {
+	if ( !clinging || !IsBound() ) {
+		return;
+	}
+
+	const idEntity *anchor = GetBindMaster();
+	Unbind();
+
+	// it lands and stays: the goob glob's def inherits a grenade's bounce
+	physicsObj.SetClipMask( MASK_SOLID );
+	physicsObj.SetBouncyness( 0.0f, false );
+	physicsObj.SetLinearVelocity( vec3_origin );
+	if ( physicsObj.GetGravity() == vec3_zero ) {
+		physicsObj.SetGravity( gameLocal.GetCurrentGravity( this ) );
+	}
+	physicsObj.Activate();
+	BecomeActive( TH_PHYSICS );
+
+	if ( g_debugDamage.GetBool() ) {
+		gameLocal.Printf( "projectile '%s' falls off '%s' at %s\n", GetName(), anchor ? anchor->GetName() : "", GetPhysics()->GetOrigin().ToString( 0 ) );
+	}
+}
+
+/*
+================
+idProjectile::LandDroppedGlob
+
+A dropped burst glob that reaches the floor rests on it, rather than on its
+clip box, and burns out there as the burst's lumps do: "fx_impact" takes over
+from the glob's own model.
+================
+*/
+void idProjectile::LandDroppedGlob( void ) {
+	const idVec3 start = physicsObj.GetOrigin();
+	trace_t tr;
+	gameLocal.TracePoint( this, tr, start, start + physicsObj.GetGravityNormal() * 64.0f, MASK_SOLID, this );
+	if ( tr.fraction >= 1.0f && !physicsObj.IsAtRest() ) {
+		// no floor under it yet: keep falling
+		return;
+	}
+	clinging = false;
+	if ( tr.fraction < 1.0f ) {
+		physicsObj.SetOrigin( tr.endpos - physicsObj.GetGravityNormal() * 2.0f );
+	}
+	physicsObj.PutToRest();
+	Hide();
+
+	const idVec3 up = -physicsObj.GetGravityNormal();
+	gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_impact" ), physicsObj.GetOrigin(),
+		( tr.fraction < 1.0f ? tr.c.normal : up ).ToMat3() );
+
+	if ( g_debugDamage.GetBool() ) {
+		gameLocal.Printf( "projectile '%s' lands at %s\n", GetName(), physicsObj.GetOrigin().ToString( 0 ) );
+	}
+}
+
+/*
+================
+idProjectile::DropClingingFrom
+
+Drops every burst glob clinging to anything in the anchor's bind team, before
+the anchor goes away: a gibbed body is removed with everything bound to it.
+================
+*/
+void idProjectile::DropClingingFrom( idEntity *anchor ) {
+	if ( anchor == NULL ) {
+		return;
+	}
+	idStaticList<idProjectile *, 128> globs;
+	idEntity *master = anchor->GetTeamMaster() ? anchor->GetTeamMaster() : anchor;
+	for ( idEntity *ent = master; ent != NULL; ent = ent->GetNextTeamEntity() ) {
+		if ( ent->IsType( idProjectile::GetClassType() ) && static_cast<idProjectile *>( ent )->clinging && globs.Num() < globs.Max() ) {
+			globs.Append( static_cast<idProjectile *>( ent ) );
+		}
+	}
+	for ( int i = 0; i < globs.Num(); i++ ) {
+		globs[ i ]->DropFromAnchor();
 	}
 }
 
@@ -1458,10 +1783,13 @@ openQ4: "impactForce" pushes whatever the projectile hits along its flight,
 as The Awakening's game code did (the spike gun knocks bodies back towards
 the wall it pins them to). An articulated figure takes the push on the body
 that was hit, anything else at the middle of its bounds. No retail def sets
-the key.
+the key. Campaign only: the multiplayer library never read it.
 ================
 */
 void idProjectile::ApplyImpactForce( idEntity *ent, const trace_t &collision, const idVec3 &dir ) {
+	if ( gameLocal.isMultiplayer ) {
+		return;
+	}
 	const float force = spawnArgs.GetFloat( "impactForce", "0" );
 	if ( force == 0.0f || ent == NULL || ent == gameLocal.world || gameLocal.isClient ) {
 		return;
@@ -1479,7 +1807,7 @@ void idProjectile::SpawnImpactEntities(const trace_t& collision, const idVec3 ve
 		return;
 
 	const idDict* impactEntityDict = gameLocal.FindEntityDefDict(impactEntity);
-	if(impactEntityDict == NULL)
+	if ( impactEntityDict == NULL || numImpactEntities <= 0 )
 		return;
 
 	idVec3 tempDirection;
@@ -1487,15 +1815,22 @@ void idProjectile::SpawnImpactEntities(const trace_t& collision, const idVec3 ve
 	direction.Zero();
 
 	idVec3 up = collision.c.normal;
+	if ( up.Normalize() == 0.0f ) {
+		up.Set( 0.0f, 0.0f, 1.0f );
+	}
 
 	//Calculate the axes for that are oriented to the impact point. 
 	idMat3 impactAxes;
 
 	idVec3 right = velocity.Cross(up);
-	idVec3 forward = up.Cross(right);
-
-	right.Normalize();
-	forward.Normalize();
+	idVec3 forward;
+	if ( right.LengthSqr() > VECTOR_EPSILON ) {
+		right.Normalize();
+		forward = up.Cross(right);
+		forward.Normalize();
+	} else {
+		up.NormalVectors( right, forward );
+	}
 	impactAxes[0] = forward;
 	impactAxes[1] = right;
 	impactAxes[2] = up;
@@ -1518,6 +1853,14 @@ void idProjectile::SpawnImpactEntities(const trace_t& collision, const idVec3 ve
 	//from colliding with the surface.
 	idVec3 origin = collision.endpos;
 	origin += 10.0f * collision.c.normal;
+
+	// openQ4: in single player a glob that would burst on contact with what this projectile
+	// struck bursts there at once and clings to it (ClingTo)
+	idEntity *struck = ( collision.c.entityNum >= 0 && collision.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[ collision.c.entityNum ] : NULL;
+	const bool struckActor = struck != NULL && ( struck->IsType( idActor::GetClassType() ) || struck->IsType( idAFAttachment::GetClassType() ) );
+	const bool cling = !gameLocal.isMultiplayer && !gameLocal.isClient && struck != NULL &&
+		impactEntityDict->GetBool( struckActor ? "detonate_on_actor" : "detonate_on_world" );
+
 	for(int i = 0;i < numImpactEntities; i++)
 	{
 		idProjectile* spawnProjectile = NULL;
@@ -1552,7 +1895,18 @@ void idProjectile::SpawnImpactEntities(const trace_t& collision, const idVec3 ve
 
 			//Now orient the direction to the surface world orientation.
 			direction = impactAxes * tempDirection;
+			// openQ4: Create gives the glob's clip model its owner, as every other launch does,
+			// so a burst neither collides with itself nor stops on the shooter
+			spawnProjectile->Create(owner.GetEntity(), origin, direction);
 			spawnProjectile->Launch(origin, direction, reflectionVelocity);
+
+			if ( g_debugDamage.GetBool() ) {
+				gameLocal.Printf( "projectile '%s' bursts '%s' at %s\n", GetName(), spawnProjectile->GetName(), origin.ToString( 0 ) );
+			}
+
+			if ( cling ) {
+				spawnProjectile->ClingTo( collision, struck );
+			}
 		}
 	}
 }
@@ -1568,17 +1922,17 @@ void idProjectile::DefaultDamageEffect( const trace_t &tr, const idVec3 &velocit
 	}
 	idEntity* ent;
 	idMat3	  axis;
-	ent = gameLocal.entities[ tr.c.entityNum ];	
+	ent = ( tr.c.entityNum >= 0 && tr.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[ tr.c.entityNum ] : NULL;
 
 	// Make sure we want to play effects
 	if  ( (!*spawnArgs.GetString( "def_splash_damage" ) || spawnArgs.GetBool( "bloodyImpactEffect" ))
-		&& owner.GetEntity( ) && !ent->CanPlayImpactEffect( owner, ent ) ) {
+		&& owner.GetEntity( ) && ent && !ent->CanPlayImpactEffect( owner, ent ) ) {
 		return;
 	}
 
 	// Effect axis when hitting actors is along the direction of impact because actor models are 
 	// very detailed.
-	if ( ent->IsType( idActor::GetClassType() ) || ent->IsType( idAFAttachment::GetClassType() ) ) {
+	if ( ent && ( ent->IsType( idActor::GetClassType() ) || ent->IsType( idAFAttachment::GetClassType() ) ) ) {
 		idVec3 dir;
 		dir = velocity;
 		dir.Normalize ( );
@@ -1587,7 +1941,7 @@ void idProjectile::DefaultDamageEffect( const trace_t &tr, const idVec3 &velocit
 		// Play an actor specific impact effect?
 		const idDecl *actorImpactEffect = gameLocal.GetEffect( spawnArgs, "fx_impact_actor", tr.c.materialType );
 		if ( actorImpactEffect ) {
-			gameLocal.PlayEffect( actorImpactEffect, tr.c.point, axis, false, vec3_origin, true );
+			gameLocal.PlayEffect( actorImpactEffect, tr.c.point, axis, false, vec3_origin, true, true );
 			return;
 		}
 	} else {
@@ -1599,10 +1953,12 @@ void idProjectile::DefaultDamageEffect( const trace_t &tr, const idVec3 &velocit
 
 	// Play an impact effect on the entity that got hit
 	rvClientEffect *effect;
-	if ( ent->IsType( idMover::GetClassType( ) ) ) {
-		effect = ent->PlayEffect( impact, tr.c.point, axis, false, vec3_origin, true );
+	if ( ent && ent->IsType( idMover::GetClassType( ) ) ) {
+		effect = ent->PlayEffect( impact, tr.c.point, axis, false, vec3_origin,
+								  spawnArgs.GetBool( "no_impact_prediction" ), true );
 	} else {
-		effect = gameLocal.PlayEffect( impact, tr.c.point, axis, false, vec3_origin, true );
+		effect = gameLocal.PlayEffect( impact, tr.c.point, axis, false, vec3_origin,
+									   spawnArgs.GetBool( "no_impact_prediction" ), true );
 	}
 	if ( effect != NULL && particleAttenuation != 1.0f ) {
 		effect->Attenuate( particleAttenuation );
@@ -1630,14 +1986,23 @@ idProjectile::Fizzle
 ================
 */
 void idProjectile::Fizzle( void ) {
-
-	if ( gameLocal.isClient || state == EXPLODED || state == FIZZLED ) {
+	if ( state == EXPLODED || state == FIZZLED ) {
 		return;
+	}
+
+	if ( predictedProjectiles ) {
+		if ( state == IMPACTED ) {
+			return;
+		}		
+	} else {
+		if ( gameLocal.isClient ) {
+			return;
+		}
 	}
 
 	StopSound( SND_CHANNEL_BODY, false );
 	StartSound( "snd_fizzle", SND_CHANNEL_BODY, 0, false, NULL );
-	
+
 	gameLocal.PlayEffect( spawnArgs, "fx_fuse", GetPhysics()->GetOrigin(), GetPhysics()->GetAxis() );
 
 	fl.takedamage = false;
@@ -1656,9 +2021,23 @@ void idProjectile::Fizzle( void ) {
 
 	state = FIZZLED;
 
-	CancelEvents( &EV_EmitDamage );
+	int removeTime = spawnArgs.GetInt( "remove_time", "1500" );
+	
+	if ( predictedProjectiles ) {
+		// ensure the projectile makes it in to at least one snapshot
+		int snapshotTime = gameLocal.GetMSec() + cvarSystem->GetCVarInteger( "net_serverSnapshotDelay" );	if ( removeTime < snapshotTime )
+		if ( removeTime < snapshotTime ) {
+			removeTime = snapshotTime;
+		}
+	}
+
+	// openQ4: a fizzled single-player projectile stops emitting damage
+	if ( !gameLocal.isMultiplayer ) {
+		CancelEvents( &EV_EmitDamage );
+	}
+
  	CancelEvents( &EV_Fizzle );
-	PostEventMS( &EV_Remove, spawnArgs.GetInt( "remove_time", "1500" ) );
+	PostEventMS( &EV_Remove, removeTime );
 }
 
 /*
@@ -1681,6 +2060,11 @@ idProjectile::Event_ResidualDamage
 void idProjectile::Event_ResidualDamage ( idEntity* ignore ) {
 	const char *residual_damage = spawnArgs.GetString( "def_residual_damage" );
 	if ( residual_damage[0] != '\0' ) {
+		if ( g_debugDamage.GetBool() ) {
+			const idEntity *anchor = GetBindMaster();
+			gameLocal.Printf( "projectile '%s' burns at %s%s%s\n", GetName(), physicsObj.GetOrigin().ToString( 0 ),
+				anchor ? " on " : "", anchor ? anchor->GetName() : "" );
+		}
 		gameLocal.RadiusDamage( physicsObj.GetOrigin(), this, owner, ignore, this, residual_damage, damagePower, &hitCount );
 	}
 
@@ -1726,11 +2110,15 @@ idProjectile::Explode
 */
 void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, idEntity *ignore, const char *sndExplode ) {
 	idVec3		normal, endpos;
-	int			removeTime;
+	int 		removeTime;
 
 	if ( state == EXPLODED || state == FIZZLED ) {
 		return;
 	}
+
+	if ( predictedProjectiles && state == IMPACTED ) {
+		return;
+	} 
 
 	CancelEvents( &EV_EmitDamage );
 
@@ -1740,7 +2128,7 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 		normal = collision ? collision->c.normal : idVec3( 0, 0, 1 );
 	}
 	endpos = ( collision ) ? collision->endpos : GetPhysics()->GetOrigin();
-
+	
 	removeTime = spawnArgs.GetInt( "remove_time", "1500" );
 
 	// play sound
@@ -1758,23 +2146,26 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 			outward.Set( 0.0f, 0.0f, 1.0f );
 		}
 		PlayDetonateEffect( endpos + outward * 4.0f, outward.ToMat3( ) );
-	} else if ( showExplodeFX ) {
+	} else {
 		idVec3 fxDir;
 		if ( physicsObj.GetGravityNormal( ) != vec3_zero ) {
 			fxDir = -physicsObj.GetGravityNormal( );
-		} else { 
+		} else {
 			fxDir = -physicsObj.GetLinearVelocity( );
 			fxDir.Normalize( );
 		}
-		// FIXME: This should be done in a better way
-		PlayDetonateEffect( endpos, fxDir.ToMat3() );
+
+		if ( predictedProjectiles ) {
+			if ( ( gameLocal.isClient || gameLocal.isListenServer ) && !playedDamageEffect ) {
+				PlayDetonateEffect( endpos, fxDir.ToMat3( ) );
+			}
+		} else if ( showExplodeFX ) {
+			PlayDetonateEffect( endpos, fxDir.ToMat3() );
+		}
 	}
 
 	// Stop the fly effect without destroying particles to ensure the trail within can persist.
 	StopEffect( "fx_fly" );	
-	if( flyEffect)	{
-		//flyEffect->Event_Remove();
-	}
 	
 	// Stop the remaining particles
 	StopAllEffects( );
@@ -1788,7 +2179,17 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 	physicsObj.SetContents( 0 );
 	physicsObj.PutToRest();
 
-	state = EXPLODED;
+	if ( predictedProjectiles ) {
+		state = showExplodeFX ? EXPLODED : IMPACTED;
+	} else {
+		state = EXPLODED;
+	}
+
+	if ( g_debugDamage.GetBool() ) {
+		const idEntity *hit = collision ? gameLocal.entities[ collision->c.entityNum ] : NULL;
+		gameLocal.Printf( "projectile '%s' exploded at %s: %s%s, ground contacts %d\n", GetName(), endpos.ToString( 0 ),
+			hit ? "hit " : "fuse", hit ? hit->GetName() : "", physicsObj.HasGroundContacts() ? 1 : 0 );
+	}
 
 	if ( gameLocal.isClient ) {
 		return;
@@ -1802,8 +2203,19 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 		Bind( gameLocal.entities[collision->c.entityNum], true );
 	}
 
+	if ( predictedProjectiles ) {
+		removeTime = spawnArgs.GetInt( "detonate_remove_time", "0" );
+	
+		// ensure the projectile makes it in to at least one snapshot
+		int snapshotTime = gameLocal.GetMSec() + cvarSystem->GetCVarInteger( "net_serverSnapshotDelay" );
+		if ( removeTime < snapshotTime ) {
+			removeTime = snapshotTime;
+		}
+	} else {
+		removeTime = 0;
+	}
+
 	// splash damage
-	removeTime = 0;
 	float delay = spawnArgs.GetFloat( "delay_splash" );
 	if ( delay ) {
 		if ( removeTime < delay * 1000 ) {
@@ -1859,6 +2271,37 @@ idVec3 idProjectile::GetGravity( const idDict *projectile ) {
 
 /*
 ================
+idProjectile::GetClipMask
+
+openQ4: what a projectile of this def collides with, as Spawn sets it. A VR
+gun held in the hand clears its launch with it before the projectile exists
+(idPlayer::GetVRAimMarker, rvWeapon::Attack).
+================
+*/
+int idProjectile::GetClipMask( const idDict *projectile ) {
+	if ( projectile == NULL ) {
+		return MASK_SHOT_RENDERMODEL | CONTENTS_PROJECTILECLIP | CONTENTS_LARGESHOTCLIP | CONTENTS_PROJECTILE;
+	}
+	int clipMask = projectile->GetBool( "clipmask_rendermodel", "1" ) ? MASK_SHOT_RENDERMODEL : MASK_SHOT_BOUNDINGBOX;
+
+	// all projectiles are projectileclip
+	clipMask |= CONTENTS_PROJECTILECLIP;
+
+	if ( projectile->GetBool( "clipmask_largeshot", "1" ) ) {
+		clipMask |= CONTENTS_LARGESHOTCLIP;
+	}
+
+	if ( projectile->GetBool( "clipmask_moveable", "0" ) ) {
+		clipMask |= CONTENTS_MOVEABLECLIP;
+	}
+	if ( projectile->GetBool( "clipmask_monsterclip", "0" ) ) {
+		clipMask |= CONTENTS_MONSTERCLIP;
+	}
+	return clipMask | CONTENTS_PROJECTILE;
+}
+
+/*
+================
 idProjectile::PlayPainEffect
 ================
 */
@@ -1887,27 +2330,28 @@ void idProjectile::PlayPainEffect ( idEntity* ent, int damage, const rvDeclMatTy
 idProjectile::PlayDetonateEffect
 ================
 */
-void idProjectile::PlayDetonateEffect( const idVec3& origin, const idMat3& axis ) {
+void idProjectile::PlayDetonateEffect( const idVec3& origin, const idMat3& axis, bool forceImpact ) {
 // openQ4 BEGIN
 	// Classic Quake II/III explosion dlight.  Nothing in the shipped Quake 4
 	// detonation effects flashes the room, so this is the whole of it.
 	G_ClassicExplosionFlash( spawnArgs, origin );
 // openQ4 END
 
-	if ( !spawnArgs.GetBool( "detonate_fx_only" ) && physicsObj.HasGroundContacts( ) ) {
+	if ( !spawnArgs.GetBool( "detonate_fx_only" ) &&
+		 ( physicsObj.HasGroundContacts( ) || ( forceImpact && predictedProjectiles ) ) ) {
 		if ( spawnArgs.GetBool( "detonateTestGroundMaterial" ) ) {
 			trace_t tr;
 			idVec3 down;
 			down = GetPhysics()->GetOrigin() + GetPhysics()->GetGravityNormal()*8.0f;
 			gameLocal.Translation( this, tr, GetPhysics()->GetOrigin(), down, GetPhysics()->GetClipModel(), GetPhysics()->GetClipModel()->GetAxis(), GetPhysics()->GetClipMask(), this );
-			gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_impact", tr.c.materialType ), origin, axis, false, vec3_origin, true );
+			gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_impact", tr.c.materialType ), origin, axis, false, vec3_origin, true, true );
 		} else {
-			gameLocal.PlayEffect( spawnArgs, "fx_impact", origin, axis, false, vec3_origin, true );
+			gameLocal.PlayEffect( spawnArgs, "fx_impact", origin, axis, false, vec3_origin, true, true );
 		}
 		return;
 	}
 
-	gameLocal.PlayEffect( spawnArgs, "fx_detonate", origin, axis, false, vec3_origin, true );
+	gameLocal.PlayEffect( spawnArgs, "fx_detonate", origin, axis, false, vec3_origin, true, true );
 }
 
 /*
@@ -1954,8 +2398,14 @@ void idProjectile::Event_Touch( idEntity *other, trace_t *trace ) {
 		memset( &collision, 0, sizeof( collision ) );
 		collision.c.point = GetPhysics()->GetOrigin();
 		collision.c.normal.Set( 0, 0, 1 );
-		DefaultDamageEffect( collision, collision.c.normal, NULL );
-		Explode( NULL, true );
+		collision.c.entityNum = other ? other->entityNumber : ENTITYNUM_NONE;
+
+		bool playDefaultDamageEffect = predictedProjectiles ? !playedDamageEffect : true;
+		if ( playDefaultDamageEffect ) {
+			DefaultDamageEffect( collision, collision.c.normal, NULL );
+			playedDamageEffect = true;
+		}
+		Explode( NULL, !predictedProjectiles );
 
 		gameLocal.currentThinkingEntity = think;
 	}
@@ -1977,11 +2427,8 @@ void idProjectile::ClientPredictionThink( void ) {
 		return;
 	}
 	if ( !syncPhysics && state == LAUNCHED ) {
-		idMat3 axis = launchDir.ToMat3();
-		idVec3 origin( launchOrig );
-		origin += ( ( gameLocal.time - launchTime ) / 1000.0f ) * launchSpeed * launchDir;
-		physicsObj.SetAxis( axis );
-		physicsObj.SetOrigin( origin );
+		physicsObj.SetAxis( launchDir.ToMat3() );
+		physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
 		physicsObj.SetLinearVelocity( launchSpeed * launchDir );
 	}
 	Think();
@@ -2005,7 +2452,16 @@ void idProjectile::WriteToSnapshot( idBitMsgDelta &msg ) const {
 		msg.WriteFloat( launchOrig[ 0 ] );
 		msg.WriteFloat( launchOrig[ 1 ] );
 		msg.WriteFloat( launchOrig[ 2 ] );
-		msg.WriteDir( launchDir, 24 );
+		// openQ4: 16 bits a component (protocol 2.42). The 24-bit direction kept 7 bits a
+		// component while the server flies the exact one, so a client drew every rocket,
+		// nail and bolt up to 0.3 degrees off its real path, about 5 units in 1,000, for
+		// the whole flight.
+		msg.WriteShort( idMath::ClampInt( -32767, 32767, idMath::FtoiFast( launchDir[ 0 ] * 32767.0f ) ) );
+		msg.WriteShort( idMath::ClampInt( -32767, 32767, idMath::FtoiFast( launchDir[ 1 ] * 32767.0f ) ) );
+		msg.WriteShort( idMath::ClampInt( -32767, 32767, idMath::FtoiFast( launchDir[ 2 ] * 32767.0f ) ) );
+
+		int ownerNum = (GetOwner() && GetOwner()->entityNumber < MAX_CLIENTS) ? GetOwner()->entityNumber : MAX_CLIENTS;
+		msg.WriteBits( ownerNum, idMath::BitsForInteger(MAX_CLIENTS) );
 	}
 }
 
@@ -2017,9 +2473,11 @@ idProjectile::ReadFromSnapshot
 void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	projectileState_t newState;
 	particlePState_t newPhysicsState;
+	idEntity *ownerEnt = NULL;
 	int newLaunchTime = launchTime;
 	idVec3 newLaunchOrig = launchOrig;
 	idVec3 newLaunchDir = launchDir;
+	int ownerNum = MAX_CLIENTS;
 
 	if ( syncPhysics ) {
 		if ( !physicsObj.DecodeSnapshotState( msg, newPhysicsState ) ) {
@@ -2033,59 +2491,175 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		newLaunchOrig[ 0 ] = msg.ReadFloat();
 		newLaunchOrig[ 1 ] = msg.ReadFloat();
 		newLaunchOrig[ 2 ] = msg.ReadFloat();
-		newLaunchDir = msg.ReadDir( 24 );
+		if ( gameLocal.LegacySnapshotFormat() ) {
+			newLaunchDir = msg.ReadDir( 24 );
+		} else {
+			newLaunchDir[ 0 ] = msg.ReadShort() * ( 1.0f / 32767.0f );
+			newLaunchDir[ 1 ] = msg.ReadShort() * ( 1.0f / 32767.0f );
+			newLaunchDir[ 2 ] = msg.ReadShort() * ( 1.0f / 32767.0f );
+			if ( newLaunchDir.Normalize() == 0.0f ) {
+				newLaunchDir = launchDir;
+			}
+		}
+
+		ownerNum = msg.ReadBits( idMath::BitsForInteger(MAX_CLIENTS) );
 	}
 	if ( msg.IsReadOverflowed() ) {
 		return;
+	}
+
+	// A teleporter relaunch on the server re-stamps launchTime AND launchOrig without
+	// re-arming predictTime, which RunPhysics already spent on the launch frame, so that
+	// leg carries no prestep.  A match-clock shift moves launchTime on both ends by the
+	// same delta and never touches launchOrig, so the origin change is what tells the two
+	// apart; launchOrig is three full floats on the wire, so exact comparison is valid.
+	// Without this a teleported rocket is drawn 46.75 units AHEAD of the server - the
+	// same error with the sign flipped, on exactly the maps that have portals.
+	if ( state == LAUNCHED && newState == LAUNCHED &&
+		 newLaunchTime != launchTime && newLaunchOrig != launchOrig ) {
+		deadReckonPrestep = 0;
 	}
 
 	if ( syncPhysics ) {
 		physicsObj.ApplySnapshotState( newPhysicsState );
 	}
 	if ( newState >= LAUNCHED ) {
-		launchTime = newLaunchTime;
 		launchOrig = newLaunchOrig;
 		launchDir = newLaunchDir;
-	}
-	// we always create and launch at the same time
-	// state on a client can be SPAWNED, LAUNCHED, EXPLODED
-	// expect never to get a CREATED projectile, they should launch right away
-	assert( state != CREATED && state != FIZZLED && newState != CREATED );
-	if ( newState != state ) {
-		switch ( newState ) {
-		case LAUNCHED:
-			Create( NULL, launchOrig, launchDir );
-			Launch( launchOrig, launchDir, vec3_origin );
-			Show();
-			break;
-		case STUCK:
-			if ( state == LAUNCHED ) {
-				HoldStuck();
+		if ( ownerNum >= 0 && ownerNum < MAX_CLIENTS && gameLocal.entities[ ownerNum ] && gameLocal.entities[ ownerNum ]->IsType( idPlayer::GetClassType() ) ) {
+			ownerEnt = gameLocal.entities[ ownerNum ];
+		}
+
+		if ( predictedProjectiles && launchTime != newLaunchTime ) {
+			launchTime = newLaunchTime;
+	
+			if ( !syncPhysics && state == LAUNCHED && newState == LAUNCHED ) {
+				physicsObj.SetAxis( launchDir.ToMat3() );
+				physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
+				physicsObj.SetLinearVelocity( launchSpeed * launchDir );
 			}
-			break;
-		case FIZZLED:
-		case EXPLODED:
-			if ( state != EXPLODED ) {
-				StopSound( SND_CHANNEL_BODY, false );
-				StopAllEffects();
-				Hide();
-				FreeLightDef();
-				state = EXPLODED;
+
+			if ( state == LAUNCHED && newState == LAUNCHED ) {
+				Show();
 			}
-			break;
+
+			UpdateVisuals();
+		}
+		
+		if ( !predictedProjectiles ) {
+			launchTime = newLaunchTime;
 		}
 	}
 
-	if ( msg.HasChanged() ) {
-		if( !syncPhysics && state == LAUNCHED ) {
-			idMat3 axis = launchDir.ToMat3();
-			idVec3 origin( launchOrig );
-			origin += ( ( gameLocal.time - launchTime ) / 1000.0f ) * launchSpeed * launchDir;
-			physicsObj.SetAxis( axis );
-			physicsObj.SetOrigin( origin );
+	// we always create and launch at the same time
+	// state on a client can be SPAWNED, LAUNCHED, EXPLODED
+	// expect never to get a CREATED projectile, they should launch right away
+	if ( predictedProjectiles ) {
+		if ( msg.HasChanged() ) {
+			if ( !syncPhysics && state == LAUNCHED && newState == LAUNCHED ) {
+				physicsObj.SetAxis( launchDir.ToMat3() );
+				physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
+				physicsObj.SetLinearVelocity( launchSpeed * launchDir );
+			}
+		}
+		UpdateVisuals();
+		
+		assert( state != CREATED && newState != CREATED );
+		
+		if ( newState != state ) {
+			if ( state < LAUNCHED && newState >= LAUNCHED ) {
+				Create( ownerEnt, launchOrig, launchDir );
+				Launch( launchOrig, launchDir, vec3_origin );
+				Show();
+			}
+			switch ( newState ) {
+			case STUCK:
+				HoldStuck();
+				break;
+			case FIZZLED:
+				Fizzle();
+				break;
+			case EXPLODED:
+			case IMPACTED:
+				Explode( NULL, newState == EXPLODED );
+				break;
+			}
+		}
+	} else {
+		assert( state != CREATED && state != FIZZLED && newState != CREATED );
+
+		if ( newState != state ) {
+			switch ( newState ) {
+			case LAUNCHED:
+				Create( ownerEnt, launchOrig, launchDir );
+				Launch( launchOrig, launchDir, vec3_origin );
+				Show();
+				break;
+			case STUCK:
+				if ( state == LAUNCHED ) {
+					HoldStuck();
+				}
+				break;
+			case FIZZLED:
+				// A short-lived projectile can reach its terminal state before
+				// this client receives a LAUNCHED snapshot.  Recreate its visual
+				// pose so the terminal effect is not silently lost.
+				if ( state < LAUNCHED ) {
+					const idVec3 snapshotOrigin = syncPhysics ? physicsObj.GetOrigin() : launchOrig;
+					const idVec3 snapshotDir = syncPhysics ? physicsObj.GetAxis()[ 0 ] : launchDir;
+					Create( ownerEnt, snapshotOrigin, snapshotDir );
+					if ( !syncPhysics ) {
+						launchSpeed = GetVelocity( &spawnArgs ).LengthFast();
+						physicsObj.SetAxis( launchDir.ToMat3() );
+						// Not followed by a RunPhysics, so this lands one tic (15 units for a
+						// rocket) short of the authoritative point.  It is a single frame of a
+						// projectile that is about to fizzle or explode, and the terminal
+						// snapshot carries no impact point to be short of.
+						physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
+						physicsObj.SetLinearVelocity( launchSpeed * launchDir );
+					}
+					UpdateVisuals();
+				}
+				if ( state != FIZZLED && state != EXPLODED ) {
+					StopSound( SND_CHANNEL_BODY, false );
+					StartSound( "snd_fizzle", SND_CHANNEL_BODY, 0, false, NULL );
+					gameLocal.PlayEffect( spawnArgs, "fx_fuse", GetPhysics()->GetOrigin(), GetPhysics()->GetAxis() );
+					StopAllEffects();
+					Hide();
+					FreeLightDef();
+					state = FIZZLED;
+				}
+				break;
+			case IMPACTED:
+			case EXPLODED:
+				if ( state < LAUNCHED ) {
+					const idVec3 snapshotOrigin = syncPhysics ? physicsObj.GetOrigin() : launchOrig;
+					const idVec3 snapshotDir = syncPhysics ? physicsObj.GetAxis()[ 0 ] : launchDir;
+					Create( ownerEnt, snapshotOrigin, snapshotDir );
+					if ( !syncPhysics ) {
+						launchSpeed = GetVelocity( &spawnArgs ).LengthFast();
+						physicsObj.SetAxis( launchDir.ToMat3() );
+						// Not followed by a RunPhysics, so this lands one tic (15 units for a
+						// rocket) short of the authoritative point.  It is a single frame of a
+						// projectile that is about to fizzle or explode, and the terminal
+						// snapshot carries no impact point to be short of.
+						physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
+						physicsObj.SetLinearVelocity( launchSpeed * launchDir );
+					}
+					UpdateVisuals();
+				}
+				if ( state != EXPLODED ) {
+					Explode( NULL, true );
+				}
+				break;
+			}
+		}
+		
+		if ( !syncPhysics && state == LAUNCHED ) {
+			physicsObj.SetAxis( launchDir.ToMat3() );
+			physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
 			physicsObj.SetLinearVelocity( launchSpeed * launchDir );
 		}
-	
 		UpdateVisuals();
 	}
 }
@@ -2230,7 +2804,7 @@ bool idGuidedProjectile::GetGuideDir ( idVec3 &outDir, float& outDist  ) {
 				return false;
 			}
 			// Use eye position for actors and center of bounds for everything else
-			if ( guideJoint != INVALID_JOINT ) {
+			if ( guideJoint != INVALID_JOINT && guideEnt->GetAnimator() != NULL ) {
 				idMat3 jointAxis;
 				guideEnt->GetAnimator()->GetJointTransform( guideJoint, gameLocal.GetTime(), outDir, jointAxis );
 				outDir = guideEnt->GetRenderEntity()->origin + (outDir*guideEnt->GetRenderEntity()->axis);
@@ -2278,7 +2852,7 @@ bool idGuidedProjectile::GetGuideDir ( idVec3 &outDir, float& outDist  ) {
 			driftTime	= gameLocal.time + driftRate;
 		} else {
 			driftAngle += driftAngleStep * MS2SEC ( gameLocal.msec );
-			idMath::AngleNormalize360 ( driftAngle );
+			driftAngle = idMath::AngleNormalize360 ( driftAngle );
 		}
 
 		float angle;
@@ -2368,6 +2942,21 @@ void idGuidedProjectile::Think( void ) {
 	} else { 
 		idProjectile::Think();
 	}
+}
+
+void idGuidedProjectile::ThinkMatchPaused( int deltaMsec ) {
+	idProjectile::ThinkMatchPaused( deltaMsec );
+	if ( deltaMsec <= 0 ) {
+		return;
+	}
+
+	if ( state >= LAUNCHED ) {
+		mpMatchShiftTimeOrigin( launchTime, deltaMsec );
+	}
+	mpMatchShiftOptionalDeadline( driftTime, deltaMsec );
+	float startTime = turn_max.GetStartTime();
+	mpMatchShiftTimeOrigin( startTime, deltaMsec );
+	turn_max.SetStartTime( startTime );
 }
 
 /*
@@ -2552,6 +3141,22 @@ void rvDriftingProjectile::Think( void ) {
 	GetPhysics ( )->SetAxis ( dir.ToMat3 ( ) );
 }
 
+void rvDriftingProjectile::ThinkMatchPaused( int deltaMsec ) {
+	idProjectile::ThinkMatchPaused( deltaMsec );
+	if ( deltaMsec <= 0 ) {
+		return;
+	}
+
+	for ( int index = 0; index < 2; ++index ) {
+		float startTime = driftOffset[ index ].GetStartTime();
+		mpMatchShiftTimeOrigin( startTime, deltaMsec );
+		driftOffset[ index ].SetStartTime( startTime );
+	}
+	float startTime = driftSpeed.GetStartTime();
+	mpMatchShiftTimeOrigin( startTime, deltaMsec );
+	driftSpeed.SetStartTime( startTime );
+}
+
 /*
 =================
 rvDriftingProjectile::Launch
@@ -2726,7 +3331,7 @@ void rvMIRVProjectile::Event_LaunchWarheads( void ) {
 	warhead = spawnArgs.GetString("def_warhead","");
 	count = spawnArgs.GetFloat("warhead_count","0");
 
-	if( warhead && warhead[0] )	{
+	if( warhead && warhead[0] && count > 0 )	{
 		
 		//start launching!
 		float angle = (360.0f / count);
@@ -2746,7 +3351,16 @@ void rvMIRVProjectile::Event_LaunchWarheads( void ) {
 			//rotate axis around normal by angle degrees.
 			axisMat = axis.ToMat3();
 			axisMat.RotateArbitrary( normal, angle * t);
-			warheadEntity =  static_cast<idProjectile*>(gameLocal.SpawnEntityDef( warhead));
+			idEntity *spawnedEnt = gameLocal.SpawnEntityDef( warhead );
+			if ( !spawnedEnt ) {
+				continue;
+			}
+			if ( !spawnedEnt->IsType( idProjectile::GetClassType() ) ) {
+				gameLocal.Warning( "rvMIRVProjectile '%s': def_warhead '%s' is not a projectile", GetName(), warhead );
+				spawnedEnt->PostEventMS( &EV_Remove, 0 );
+				continue;
+			}
+			warheadEntity = static_cast<idProjectile*>( spawnedEnt );
 			warheadEntity->Create( this->GetOwner(), this->GetPhysics()->GetOrigin(), axisMat[0], this );
 			warheadEntity->Launch( this->GetPhysics()->GetOrigin(), axisMat[0], axisMat[0] );
 

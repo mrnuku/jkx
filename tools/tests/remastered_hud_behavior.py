@@ -13,7 +13,7 @@ from filesystem_case_segments import function_body
 ROOT = Path(__file__).resolve().parents[2]
 
 SUPPORT = r'''
-#include "src/mpgame/mp/MatchPhase.h"
+#include "src/game/mp/MatchPhase.h"
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -47,7 +47,7 @@ void ProjectContext(GUI* gui,const View& clientMatchView) {
 @CONTEXT@
 }
 struct idPlayer {
-    bool spectating=false,leader=false;int health=0,minRespawnTime=0,arena=0;
+    bool spectating=false,leader=false;int health=0,minRespawnTime=0,arena=0,entityNumber=0;
     struct {bool dead=true;} pfl;
     bool IsLeader()const{return leader;}
     int GetArena()const{return arena;}
@@ -66,6 +66,9 @@ struct {int time=10000,gameType=0;} gameLocal;
 bool campaign=false;
 bool IsArenaCampaignMatch(){return campaign;}
 bool MPGameTypeHasAny(int type,int flags){return (type&flags)!=0;}
+// Horde's lives (MP-26): no Horde run in these fixtures
+struct HordeFixture {int GetLives(int)const{return 0;}};
+const HordeFixture* GetHordeState(){return nullptr;}
 void ProjectRespawn(GUI* _mphud,idPlayer* localPlayer,mpGameState_t state,bool tourney=false,bool teamGame=false) {
 @RESPAWN@
 }
@@ -141,7 +144,7 @@ def main():
     if not output.is_relative_to((ROOT / '.tmp').resolve()):
         parser.error('use a project-local .tmp output')
     output.mkdir(parents=True, exist_ok=True)
-    path = ROOT / 'src/mpgame/MultiplayerGame.cpp'
+    path = ROOT / 'src/game/MultiplayerGame.cpp'
     source = path.read_text(encoding='utf-8-sig')
     context = function_body(source, 'void idMultiplayerGame::ProjectClientManagedMatchContext(')
     start = context.index('\t// Keep the full record')

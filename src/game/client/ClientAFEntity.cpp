@@ -4,7 +4,8 @@
 // Copyright 2002-2006 Raven Software
 //----------------------------------------------------------------
 
-#include "../Game_local.h"
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 /*
 ===============================================================================
@@ -366,7 +367,7 @@ rvClientAFEntity::FreeEntityDef
 */
 void rvClientAFEntity::FreeEntityDef( void ) {
 	UnlinkCombat();
-	rvClientEntity::FreeEntityDef();
+	rvClientModel::FreeEntityDef();
 }
 
 /*
@@ -436,8 +437,12 @@ void rvClientAFAttachment::InitCopyJoints ( void ) {
 	if ( !body ) {
 		return;
 	}
-	
+
 	bodyAnimator = body->GetAnimator ( );
+
+	// a re-used attachment (an mp head survives a respawn) runs this again, so
+	// start from an empty list rather than appending a second copy of every joint
+	copyJoints.Clear();
 
 	// set up the list of joints to copy to the head
 	for( kv = spawnArgs.MatchPrefix( "copy_joint", NULL ); kv != NULL; kv = spawnArgs.MatchPrefix( "copy_joint", kv ) ) {
@@ -581,7 +586,7 @@ void rvClientAFAttachment::GetImpactInfo( idEntity *ent, int id, const idVec3 &p
 	if ( body ) {
 		body->GetImpactInfo( ent, JOINT_HANDLE_TO_CLIPMODEL_ID( damageJoint ), point, info );
 	} else {
-		rvClientAFAttachment::GetImpactInfo( ent, id, point, info );
+		rvClientAFEntity::GetImpactInfo( ent, id, point, info );
 	}
 }
 

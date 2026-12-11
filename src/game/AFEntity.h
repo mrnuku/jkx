@@ -127,7 +127,8 @@ public:
 	virtual void			UnlinkCombat( void );
 
 	// Lipsync
-	int						StartLipSyncing( const char *speechDecl );
+	// speechFlags: SSF_* added to the line, such as SSF_CREATURE_SPEECH
+	int						StartLipSyncing( const char *speechDecl, int speechFlags = 0 );
 	void					HandleLipSync( void );
 	void					EndLipSyncing( void );
 	bool					IsLipSyncing( void ) const;
@@ -232,6 +233,7 @@ protected:
 	int						nextSoundTime;	// next time this can make a sound
 
 	bool					noPlayerImpactFX;
+	bool					touchTriggers;
 
 	void					Event_SetConstraintPosition( const char *name, const idVec3 &pos );
 };

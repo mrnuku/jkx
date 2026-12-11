@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../jkx/weapon/SaberMoveController.h"
@@ -11,6 +11,14 @@ static const int MAX_SAVEGAME_TRACE_MODELS = MAX_GENTITIES + MAX_CENTITIES + 409
 
 // RAVEN BEGIN
 // ddynerman: SD's clip sector code
+typedef struct clipSectorEntry_s {
+	idClipModel *			clipModel;
+	struct clipLink_s *		link;
+	idBounds				absBounds;
+	int						effectiveContents;
+	int						rawContents;
+} clipSectorEntry_t;
+
 typedef struct clipSector_s {
 	int						contents;
 	// openQ4: a superset of the contents linked here. Unlinking only marks it
@@ -18,6 +26,9 @@ typedef struct clipSector_s {
 	int						dynamicContents;
 	bool					dynamicContentsStale;
 	struct clipLink_s *		clipLinks;
+	clipSectorEntry_t *		entries;
+	int						numEntries;
+	int						capEntries;
 } clipSector_t;
 // RAVEN END
 
@@ -27,7 +38,60 @@ typedef struct clipLink_s {
 	struct clipLink_s *		prevInSector;
 	struct clipLink_s *		nextInSector;
 	struct clipLink_s *		nextLink;
+	int						sectorIndex;
 } clipLink_t;
+
+static void ClipSectorAppendEntry( clipSector_t *sector, clipLink_t *link, idClipModel *model ) {
+	if ( sector->numEntries >= sector->capEntries ) {
+		const int newCap = sector->capEntries > 0 ? sector->capEntries * 2 : 8;
+		clipSectorEntry_t *newEntries = static_cast<clipSectorEntry_t *>( Mem_Alloc( newCap * sizeof( clipSectorEntry_t ), MA_PHYSICS ) );
+		if ( sector->entries != NULL ) {
+			if ( sector->numEntries > 0 ) {
+				memcpy( newEntries, sector->entries, sector->numEntries * sizeof( clipSectorEntry_t ) );
+			}
+			Mem_Free( sector->entries );
+		}
+		sector->entries = newEntries;
+		sector->capEntries = newCap;
+	}
+	const int idx = sector->numEntries++;
+	clipSectorEntry_t &entry = sector->entries[ idx ];
+	entry.clipModel = model;
+	entry.link = link;
+	entry.absBounds = model->GetAbsBounds();
+	entry.rawContents = model->GetContents();
+	entry.effectiveContents = model->IsEnabled() ? entry.rawContents : 0;
+	link->sectorIndex = idx;
+}
+
+static void ClipSectorRemoveEntry( clipSector_t *sector, int idx ) {
+	if ( idx < 0 || idx >= sector->numEntries ) {
+		return;
+	}
+	const int tailCount = sector->numEntries - 1 - idx;
+	if ( tailCount > 0 ) {
+		memmove( &sector->entries[ idx ], &sector->entries[ idx + 1 ], tailCount * sizeof( clipSectorEntry_t ) );
+		for ( int i = idx; i < sector->numEntries - 1; ++i ) {
+			sector->entries[ i ].link->sectorIndex = i;
+		}
+	}
+	sector->numEntries--;
+}
+
+static void FreeClipSectorEntries( clipSector_t *sectors ) {
+	if ( sectors == NULL ) {
+		return;
+	}
+	const int count = Square( CLIPSECTOR_WIDTH );
+	for ( int i = 0; i < count; ++i ) {
+		if ( sectors[ i ].entries != NULL ) {
+			Mem_Free( sectors[ i ].entries );
+			sectors[ i ].entries = NULL;
+			sectors[ i ].numEntries = 0;
+			sectors[ i ].capEntries = 0;
+		}
+	}
+}
 
 typedef struct trmCache_s {
 	idTraceModel			trm;
@@ -254,7 +318,9 @@ void idClipModel::ReplaceTraceModel( int index, const idTraceModel &trm, const i
 	entry->refCount = 1;
 	entry->hash = 0xffffffff;
 	entry->material = material;
-	if ( entry->collisionModel ) {
+
+	if(entry->collisionModel)
+	{
 		collisionModelManager->FreeModel( entry->collisionModel );
 	}
 	entry->collisionModel = collisionModelManager->ModelFromTrm( gameLocal.GetMapName(), va( "traceModel%d", index ), trm, material );
@@ -411,8 +477,6 @@ void idClipModel::FreeModel( void ) {
 	renderModelHandle = -1;
 }
 
-// RAVEN BEGIN
-// ddynerman: SD's clip sector code
 /*
 ================
 idClipModel::UpdateDynamicContents
@@ -421,7 +485,18 @@ idClipModel::UpdateDynamicContents
 void idClipModel::UpdateDynamicContents( void ) {
 	idClip::UpdateDynamicContents( this );
 }
-// RAVEN END
+
+void idClipModel::UpdateSectorEntries( void ) {
+	const int effective = enabled ? contents : 0;
+	for ( clipLink_t *link = clipLinks; link != NULL; link = link->nextLink ) {
+		clipSector_t *sector = link->sector;
+		if ( sector != NULL && link->sectorIndex >= 0 && link->sectorIndex < sector->numEntries ) {
+			clipSectorEntry_t &entry = sector->entries[ link->sectorIndex ];
+			entry.rawContents = contents;
+			entry.effectiveContents = effective;
+		}
+	}
+}
 
 /*
 ================
@@ -430,12 +505,13 @@ idClipModel::LoadModel
 */
 bool idClipModel::LoadModel( const char *name ) {
 	FreeModel();
-// jmarshall: added precache flag
-	collisionModel = collisionModelManager->LoadModel( gameLocal.GetMapName(), name, false );
-// jmarshall end
+	collisionModel = collisionModelManager->LoadModel( gameLocal.GetMapName(), name );
 	if ( collisionModel != NULL ) {
 		collisionModel->GetBounds( bounds );
 		collisionModel->GetContents( contents );
+		if ( clipLinks != NULL ) {
+			UpdateDynamicContents();
+		}
 		return true;
 	} else {
 		bounds.Zero();
@@ -449,7 +525,8 @@ idClipModel::LoadModel
 ================
 */
 void idClipModel::LoadModel( const idTraceModel &trm, const idMaterial *material, bool notHashed ) {
-	if ( !notHashed || traceModelIndex == -1 ) {
+	if ( !notHashed || traceModelIndex < 0 || traceModelIndex >= traceModelCache.Num() ||
+		 traceModelCache[traceModelIndex]->hash != (int)0xffffffff || traceModelCache[traceModelIndex]->refCount != 1 ) {
 		FreeModel();
 		traceModelIndex = AllocTraceModel( trm, material, notHashed );
 	} else {
@@ -495,6 +572,8 @@ void idClipModel::Init( void ) {
 	renderModelHandle = -1;
 	traceModelIndex = -1;
 	clipLinks = NULL;
+	linkedClipWorld = NULL;
+	countedAsLiquid = false;
 	touchCount = -1;
 // RAVEN BEGIN
 // ddynerman: SD's clip sector code
@@ -560,9 +639,7 @@ idClipModel::idClipModel( const idClipModel *model ) {
 	contents = model->contents;
 	collisionModel = NULL;
 	if ( model->collisionModel != NULL ) {
-// jmarshall - added precache flag
-		collisionModel = collisionModelManager->LoadModel( gameLocal.GetMapName(), model->collisionModel->GetName(), false );
-// jmarshall end
+		collisionModel = collisionModelManager->LoadModel( gameLocal.GetMapName(), model->collisionModel->GetName() );
 	}
 	traceModelIndex = -1;
 	if ( model->traceModelIndex != -1 ) {
@@ -570,6 +647,8 @@ idClipModel::idClipModel( const idClipModel *model ) {
 	}
 	renderModelHandle = model->renderModelHandle;
 	clipLinks = NULL;
+	linkedClipWorld = NULL;
+	countedAsLiquid = false;
 	touchCount = -1;
 // RAVEN BEGIN
 // ddynerman: SD's clip sector code
@@ -668,9 +747,7 @@ void idClipModel::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( contents );
 	savefile->ReadString( collisionModelName );
 	if ( collisionModelName.Length() ) {
-// jmarshall - added precache flag
-		collisionModel = collisionModelManager->LoadModel( gameLocal.GetMapName(), collisionModelName, false );
-// jmarshall end
+		collisionModel = collisionModelManager->LoadModel( gameLocal.GetMapName(), collisionModelName );
 	} else {
 		collisionModel = NULL;
 	}
@@ -680,8 +757,8 @@ void idClipModel::Restore( idRestoreGame *savefile ) {
 			gameLocal.Warning( "idClipModel::Restore: invalid trace model index %d (cache size %d)", traceModelIndex, traceModelCache.Num() );
 			traceModelIndex = -1;
 		} else {
-			traceModelCache[ traceModelIndex ]->refCount++;
-		}
+		traceModelCache[traceModelIndex]->refCount++;
+	}
 	}
 	savefile->ReadInt( renderModelHandle );
 	savefile->ReadBool( linked );
@@ -692,6 +769,8 @@ void idClipModel::Restore( idRestoreGame *savefile ) {
 	// the render model will be set when the clip model is linked
 	renderModelHandle = -1;
 	clipLinks = NULL;
+	linkedClipWorld = NULL;
+	countedAsLiquid = false;
 	touchCount = -1;
 
 	if ( linked ) {
@@ -759,6 +838,14 @@ idClipModel::Unlink
 void idClipModel::Unlink( void ) {
 	clipLink_t *link;
 
+	if ( countedAsLiquid && linkedClipWorld != NULL ) {
+		if ( linkedClipWorld->waterClipModelCount > 0 ) {
+			linkedClipWorld->waterClipModelCount--;
+		}
+		countedAsLiquid = false;
+	}
+	linkedClipWorld = NULL;
+
 	for ( link = clipLinks; link; link = clipLinks ) {
 		clipLinks = link->nextLink;
 		if ( link->prevInSector ) {
@@ -769,6 +856,7 @@ void idClipModel::Unlink( void ) {
 		if ( link->nextInSector ) {
 			link->nextInSector->prevInSector = link->prevInSector;
 		}
+		ClipSectorRemoveEntry( link->sector, link->sectorIndex );
 // RAVEN BEGIN
 // ddynerman: SD's clip sector code
 		// openQ4: rescanning the sector for every link a moving model leaves cost
@@ -809,6 +897,12 @@ void idClipModel::Link( void ) {
 		return;
 	}
 
+	linkedClipWorld = clp;
+	if ( ( contents & MASK_WATER ) != 0 ) {
+		countedAsLiquid = true;
+		clp->waterClipModelCount++;
+	}
+
 	// set the abs box
 	if ( axis.IsRotated() ) {
 		// expand for rotation
@@ -846,6 +940,7 @@ void idClipModel::Link( void ) {
 			sector->clipLinks = link;
 			link->nextLink = clipLinks;
 			clipLinks = link;
+			ClipSectorAppendEntry( sector, link, this );
 		}
 	}
 // RAVEN END
@@ -913,6 +1008,13 @@ idClip::idClip( void ) {
 	clipSectors = NULL;
 	world = NULL;
 	worldBounds.Zero();
+	worldContents = -1;
+	waterClipModelCount = 0;
+	worldHasLiquid = true;
+	nodeScale.Zero();
+	nodeOffset.Zero();
+	nodeOffsetVisual.Zero();
+	touchCount = 0;
 	numRotations = numTranslations = numMotions = numRenderModelTraces = numContents = numContacts = 0;
 }
 
@@ -927,6 +1029,7 @@ clipSector_t *idClip::CreateClipSectors_r( const int depth, const idBounds &boun
 // RAVEN BEGIN
 // ddynerman: SD's clip sector code
 	if( clipSectors ) {
+		FreeClipSectorEntries( clipSectors );
 		delete[] clipSectors;
 		clipSectors = NULL;
 	}
@@ -949,8 +1052,9 @@ clipSector_t *idClip::CreateClipSectors_r( const int depth, const idBounds &boun
 			nodeOffset[ i] = nodeOffset[ i] + 0.5f;
 		}
 #else 
-		nodeScale[ i ] = depth / ( bounds[ 1 ][ i ] - bounds[ 0 ][ i ] );
-		nodeOffset[ i ] = nodeOffsetVisual[ i ] + ( 0.5f / nodeScale[ i ] );
+		const float extent = bounds[ 1 ][ i ] - bounds[ 0 ][ i ];
+		nodeScale[ i ] = ( extent > 0.0f ) ? ( depth / extent ) : static_cast<float>( depth );
+		nodeOffset[ i ] = nodeOffsetVisual[ i ] + ( nodeScale[ i ] != 0.0f ? ( 0.5f / nodeScale[ i ] ) : 0.5f );
 
 #endif
 	}
@@ -970,10 +1074,19 @@ void idClip::Init( void ) {
 	idVec3 size, maxSector = vec3_origin;
 
 	// get world map bounds
-// jmarshall - added precache flag
-	world = collisionModelManager->LoadModel( gameLocal.GetMapName(), WORLD_MODEL_NAME, false );
-// jmarshall end
-	world->GetBounds( worldBounds );
+	world = collisionModelManager->LoadModel( gameLocal.GetMapName(), WORLD_MODEL_NAME );
+	worldBounds.Zero();
+	worldContents = -1;
+	waterClipModelCount = 0;
+	worldHasLiquid = true;
+	if ( world != NULL ) {
+		world->GetBounds( worldBounds );
+		int cachedContents = 0;
+		if ( world->GetContents( cachedContents ) ) {
+			worldContents = cachedContents;
+			worldHasLiquid = ( ( worldContents & MASK_WATER ) != 0 );
+		}
+	}
 
 	// create world sectors
 // RAVEN BEGIN
@@ -1000,10 +1113,14 @@ idClip::Shutdown
 ===============
 */
 void idClip::Shutdown( void ) {
+	FreeClipSectorEntries( clipSectors );
 	delete[] clipSectors;
 	clipSectors = NULL;
 	world = NULL;
 	worldBounds.Zero();
+	worldContents = -1;
+	waterClipModelCount = 0;
+	worldHasLiquid = true;
 
 	// free the trace model used for the temporaryClipModel
 	if ( temporaryClipModel.traceModelIndex != -1 ) {
@@ -1038,12 +1155,12 @@ int idClip::ClipModelsTouchingBounds( const idBounds &bounds, int contentMask, i
 
 // RAVEN BEGIN
 // ddynerman: SD's clip sector code
-	int clipCount = 0;
-	static idClipModel* clipModels[ MAX_GENTITIES ];
-
 	assert( maxCount <= MAX_GENTITIES );
 	if( maxCount > MAX_GENTITIES ) {
 		maxCount = MAX_GENTITIES;
+	}
+	if( maxCount <= 0 || clipSectors == NULL ) {
+		return 0;
 	}
 // RAVEN END
 
@@ -1067,9 +1184,18 @@ int idClip::ClipModelsTouchingBounds( const idBounds &bounds, int contentMask, i
 	int coords[ 4 ];
 	CoordsForBounds( coords, parms.bounds );
 
+	const bool useFastQueries = g_clipFastQueries.GetBool();
+	const bool singleSector = useFastQueries && ( coords[ 0 ] + 1 == coords[ 2 ] ) && ( coords[ 1 ] + 1 == coords[ 3 ] );
+	const float minX = parms.bounds[ 0 ].x;
+	const float minY = parms.bounds[ 0 ].y;
+	const float minZ = parms.bounds[ 0 ].z;
+	const float maxX = parms.bounds[ 1 ].x;
+	const float maxY = parms.bounds[ 1 ].y;
+	const float maxZ = parms.bounds[ 1 ].z;
+
 	int x, y;
-	for( x = coords[ 0 ]; x < coords[ 2 ]; x++ ) {
-		for( y = coords[ 1 ]; y < coords[ 3 ]; y++ ) {
+	for( x = coords[ 0 ]; x < coords[ 2 ] && parms.count < parms.maxCount; x++ ) {
+		for( y = coords[ 1 ]; y < coords[ 3 ] && parms.count < parms.maxCount; y++ ) {
 			clipSector_t* sector = &clipSectors[ x + ( y << CLIPSECTOR_DEPTH ) ];
 
 			if( !( sector->dynamicContents & contentMask ) ) {
@@ -1082,42 +1208,85 @@ int idClip::ClipModelsTouchingBounds( const idBounds &bounds, int contentMask, i
 				}
 			}
 
-			for ( clipLink_t* link = sector->clipLinks; link && clipCount < MAX_GENTITIES; link = link->nextInSector ) {
+			if ( useFastQueries ) {
+				const clipSectorEntry_t *entries = sector->entries;
+				if ( singleSector ) {
+					for ( int i = sector->numEntries - 1; i >= 0; --i ) {
+						const clipSectorEntry_t &entry = entries[ i ];
+						if ( ( entry.effectiveContents & contentMask ) == 0 ) {
+							continue;
+						}
+						if ( entry.absBounds[ 0 ].x > maxX ||
+							 entry.absBounds[ 1 ].x < minX ||
+							 entry.absBounds[ 0 ].y > maxY ||
+							 entry.absBounds[ 1 ].y < minY ||
+							 entry.absBounds[ 0 ].z > maxZ ||
+							 entry.absBounds[ 1 ].z < minZ ) {
+							continue;
+						}
+						parms.list[ parms.count++ ] = entry.clipModel;
+						if ( parms.count >= parms.maxCount ) {
+							break;
+						}
+					}
+				} else {
+					for ( int i = sector->numEntries - 1; i >= 0; --i ) {
+						const clipSectorEntry_t &entry = entries[ i ];
+						if ( ( entry.effectiveContents & contentMask ) == 0 ) {
+							continue;
+						}
+						if ( entry.absBounds[ 0 ].x > maxX ||
+							 entry.absBounds[ 1 ].x < minX ||
+							 entry.absBounds[ 0 ].y > maxY ||
+							 entry.absBounds[ 1 ].y < minY ||
+							 entry.absBounds[ 0 ].z > maxZ ||
+							 entry.absBounds[ 1 ].z < minZ ) {
+							continue;
+						}
+						idClipModel *model = entry.clipModel;
+						if ( model->checked ) {
+							continue;
+						}
+						model->checked = true;
+						parms.list[ parms.count++ ] = model;
+						if ( parms.count >= parms.maxCount ) {
+							break;
+						}
+					}
+				}
+				continue;
+			}
+
+			for ( clipLink_t* link = sector->clipLinks; link; link = link->nextInSector ) {
 				idClipModel* model = link->clipModel;
 
 				if( model->checked || !model->enabled || !( model->GetContents() & contentMask ) ) {
 					continue;
 				}
 
+				// Filter 3D overlap directly during collection to avoid a 32KB static staging buffer and extra passes.
+				if (	model->absBounds[0].x > parms.bounds[1].x ||
+						model->absBounds[1].x < parms.bounds[0].x ||
+						model->absBounds[0].y > parms.bounds[1].y ||
+						model->absBounds[1].y < parms.bounds[0].y ||
+						model->absBounds[0].z > parms.bounds[1].z ||
+						model->absBounds[1].z < parms.bounds[0].z ) {
+					continue;
+				}
+
 				model->checked = true;
-				clipModels[ clipCount++ ] = model;
+				parms.list[ parms.count++ ] = model;
+				if( parms.count >= parms.maxCount ) {
+					break;
+				}
 			}
 		}
 	}
 
-	for( x = 0; x < clipCount; x++ ) {
-		clipModels[ x ]->checked = false;
-	}
-
-	for( x = 0; x < clipCount; x++ ) {
-		idClipModel* model = clipModels[ x ];
-		
-		// if the bounds really do overlap
-		if (	model->absBounds[0].x > parms.bounds[1].x ||
-				model->absBounds[1].x < parms.bounds[0].x ||
-				model->absBounds[0].y > parms.bounds[1].y ||
-				model->absBounds[1].y < parms.bounds[0].y ||
-				model->absBounds[0].z > parms.bounds[1].z ||
-				model->absBounds[1].z < parms.bounds[0].z ) {
-			continue;
+	if ( !singleSector ) {
+		for( x = 0; x < parms.count; x++ ) {
+			parms.list[ x ]->checked = false;
 		}
-
-		if( parms.count >= parms.maxCount ) {
-//			gameLocal.Warning( "idClip::ClipModelsTouchingBounds Max Count Hit\n" );
-			break;
-		}
-
-		parms.list[ parms.count++ ] = model;
 	}
 // RAVEN END
 
@@ -1169,24 +1338,26 @@ int idClip::PlayersTouchingBounds( const idBounds &bounds, int contentMask, idPl
 	count = idClip::ClipModelsTouchingBounds( bounds, contentMask, clipModelList, MAX_GENTITIES );
 	playerCount = 0;
 	for ( i = 0; i < count; i++ ) {
+		idEntity *ent = clipModelList[i]->entity;
+// RAVEN BEGIN
+// jnewquist: Use accessor for static class type 
+		if ( !ent || !ent->IsType( idPlayer::GetClassType() ) ) {
+			continue;
+		}
+// RAVEN END
 		// entity could already be in the list because an entity can use multiple clip models
 		for ( j = 0; j < playerCount; j++ ) {
-			if ( playerList[j] == clipModelList[i]->entity ) {
+			if ( playerList[j] == ent ) {
 				break;
 			}
 		}
 		if ( j >= playerCount ) {
 			if ( playerCount >= maxCount ) {
-				gameLocal.Warning( "idClip::EntitiesTouchingBounds: max count" );
+				gameLocal.Warning( "idClip::PlayersTouchingBounds: max count" );
 				return playerCount;
 			}
-// RAVEN BEGIN
-// jnewquist: Use accessor for static class type 
-			if ( clipModelList[i]->entity->IsType( idPlayer::GetClassType() ) ) {
-// RAVEN END
-				playerList[playerCount] = static_cast<idPlayer*>(clipModelList[i]->entity);
-				playerCount++;
-			}
+			playerList[playerCount] = static_cast<idPlayer*>(ent);
+			playerCount++;
 		}
 	}
 
@@ -1339,6 +1510,18 @@ int idClip::PointContents(const idVec3 p)
 }
 
 /*
+============
+idClip::RoundedSectorCoords
+
+openQ4: the multiplayer mode keeps Raven's rounded clip sector coordinates;
+the campaign floors and ceils them (see CoordsForBounds).
+============
+*/
+bool idClip::RoundedSectorCoords( void ) {
+	return gameLocal.IsMultiplayerMode();
+}
+
+/*
 ====================
 idClip::GetClipSectorsStaticContents
 ====================
@@ -1399,54 +1582,47 @@ int idClip::GetTraceClipModels( const idBounds &bounds, int contentMask, const i
 
 	// Some entities may carry placeholder clip models with bounds/contents but no
 	// collision or trace model backing. They can never collide, so skip them here.
-	for ( i = 0; i < num; i++ ) {
-		cm = clipModelList[ i ];
-		if ( cm == NULL ) {
-			continue;
+	// openQ4: on a client an idActor combat model is built from modelDefHandle before the
+	// entity is first presented, and prediction frames link it without a render handle, so
+	// it reaches Contents/Rotation as a NULL collision model and fatals the client.
+	passOwner = NULL;
+	if ( passEntity != NULL && passEntity->GetPhysics() != NULL && passEntity->GetPhysics()->GetNumClipModels() > 0 ) {
+		if ( idClipModel *passCM = passEntity->GetPhysics()->GetClipModel() ) {
+			passOwner = passCM->GetOwner();
 		}
-		if ( !cm->IsRenderModel() && !cm->HasCollisionModel() ) {
-			clipModelList[ i ] = NULL;
-		}
-	}
-
-	if ( !passEntity ) {
-		return num;
-	}
-
-	if ( passEntity->GetPhysics()->GetNumClipModels() > 0 ) {
-		passOwner = passEntity->GetPhysics()->GetClipModel()->GetOwner();
-	} else {
-		passOwner = NULL;
 	}
 
 	for ( i = 0; i < num; i++ ) {
-
 		cm = clipModelList[i];
-		if ( cm == NULL ) {
+		if ( cm == NULL || ( !cm->IsRenderModel() && !cm->HasCollisionModel() ) ) {
+			clipModelList[i] = NULL;
 			continue;
 		}
-
-		// check if we should ignore this entity
-		if ( cm->entity == passEntity ) {
-			clipModelList[i] = NULL;			// don't clip against the pass entity
-		}
-		// G_RunMissile skips only the held saber on rear shots. Its owner's body remains a candidate.
-		else if ( cm->contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
-				  jkxSaberMoveController::IgnoreRearBolt( cm->entity, *passEntity ) ) {
-			clipModelList[ i ] = NULL;
-		}
-// RAVEN BEGIN
-// nmckenzie: we have cases where both a guy and his target need to be ignored by a translation
-		else if ( cm->entity == passEntity2 ){
+		if ( passEntity && cm->contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
+			 jkxSaberMoveController::IgnoreRearBolt( cm->entity, *passEntity ) ) {
 			clipModelList[i] = NULL;
-// RAVEN END
-		} else if ( cm->entity == passOwner ) {
-			clipModelList[i] = NULL;			// missiles don't clip with their owner
-		} else if ( idEntity *clipOwner = cm->GetOwner() ) {
-			if ( clipOwner == passEntity ) {
-				clipModelList[i] = NULL;		// don't clip against own missiles
-			} else if ( clipOwner == passOwner ) {
-				clipModelList[i] = NULL;		// don't clip against other missiles from same owner
+			continue;
+		}
+		if ( passEntity != NULL || passEntity2 != NULL ) {
+			if ( passEntity != NULL && cm->entity == passEntity ) {
+				clipModelList[i] = NULL;		// don't clip against the pass entity
+				continue;
+			}
+			if ( passEntity2 != NULL && cm->entity == passEntity2 ) {
+				clipModelList[i] = NULL;
+				continue;
+			}
+			if ( passOwner != NULL && cm->entity == passOwner ) {
+				clipModelList[i] = NULL;		// missiles don't clip with their owner
+				continue;
+			}
+			if ( passEntity != NULL ) {
+				if ( idEntity *clipOwner = cm->GetOwner() ) {
+					if ( clipOwner == passEntity || ( passOwner != NULL && clipOwner == passOwner ) ) {
+						clipModelList[i] = NULL;	// don't clip against own or sibling missiles
+						continue;
+					}
+				}
 			}
 		}
 	}
@@ -1588,12 +1764,16 @@ void idClip::TranslationEntities( trace_t &results, const idVec3 &start, const i
 			idClip::numRenderModelTraces++;
 			TraceRenderModel( trace, start, end, radius, trmAxis, touch );
 		} else {
+			idCollisionModel *touchModel = touch->GetCollisionModel();
+			if ( touchModel == NULL ) {
+				continue;
+			}
 			idClip::numTranslations++;
 			collisionModelManager->Translation( &trace, start, end, trm, trmAxis, contentMask,
-									touch->GetCollisionModel(), touch->origin, touch->axis );
+									touchModel, touch->origin, touch->axis );
 		}
 
-		if ( trace.fraction < results.fraction ) {
+		if ( trace.fraction < results.fraction && touch->entity != NULL ) {
 			results = trace;
 			results.c.entityNum = touch->entity->entityNumber;
 			results.c.id = touch->id;
@@ -1611,9 +1791,9 @@ idClip::Translation
 */
 // RAVEN BEGIN
 // nmckenzie: we have cases where both a guy and his target need to be ignored by a translation
-bool idClip::Translation( trace_t &results, const idVec3 &start, const idVec3 &end,
-						const idClipModel *mdl, const idMat3 &trmAxis, int contentMask, const idEntity *passEntity, const idEntity *passEntity2 ) {
-// RAVEN END
+bool idClip::TranslationTrm( trace_t &results, const idVec3 &start, const idVec3 &end,
+						const idTraceModel *trm, const idClipModel *mdlForDebug, const idMat3 &trmAxis,
+						int contentMask, const idEntity *passEntity, const idEntity *passEntity2 ) {
 	BeginClipProfile( CPT_TRANSLATION );
 
 	int i, num;
@@ -1621,7 +1801,6 @@ bool idClip::Translation( trace_t &results, const idVec3 &start, const idVec3 &e
 	idBounds traceBounds;
 	float radius;
 	trace_t trace;
-	const idTraceModel *trm;
 
 // RAVEN BEGIN
 // rjohnson: added debug line drawing for traces
@@ -1630,34 +1809,47 @@ bool idClip::Translation( trace_t &results, const idVec3 &start, const idVec3 &e
 	}
 // RAVEN END
 
-	if ( TestHugeTranslation( results, mdl, start, end, trmAxis ) ) {
+	if ( mdlForDebug != NULL ) {
+		if ( TestHugeTranslation( results, mdlForDebug, start, end, trmAxis ) ) {
+			EndClipProfile( CPT_TRANSLATION );
+			return true;
+		}
+	} else if ( trm != NULL && ( end - start ).LengthSqr() > Square( CM_MAX_TRACE_DIST ) ) {
+		assert( 0 );
+		results.fraction = 0.0f;
+		results.endpos = start;
+		results.endAxis = trmAxis;
+		memset( &results.c, 0, sizeof( results.c ) );
+		results.c.point = start;
+		results.c.entityNum = ENTITYNUM_WORLD;
+		gameLocal.Printf( "huge translation for bounds trace\n" );
 		EndClipProfile( CPT_TRANSLATION );
 		return true;
 	}
 
-	trm = TraceModelForClipModel( mdl );
-
 	if ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) {
 		if ( world ) {
-			// test world
-			idClip::numTranslations++;
-			collisionModelManager->Translation( &results, start, end, trm, trmAxis, contentMask, world, vec3_origin, mat3_default );
-			results.c.entityNum = results.fraction != 1.0f ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
-			if ( results.fraction == 0.0f ) {
-				EndClipProfile( CPT_TRANSLATION );
-				return true;		// blocked immediately by the world
-			}
-		} else {
-			memset( &results, 0, sizeof( results ) );
-			results.fraction = 1.0f;
-			results.endpos = end;
-			results.endAxis = trmAxis;
+		// test world
+		idClip::numTranslations++;
+		collisionModelManager->Translation( &results, start, end, trm, trmAxis, contentMask, world, vec3_origin, mat3_default );
+		results.c.entityNum = results.fraction != 1.0f ? ENTITYNUM_WORLD : ENTITYNUM_NONE;
+		if ( results.fraction == 0.0f ) {
+			EndClipProfile( CPT_TRANSLATION );
+			return true;		// blocked immediately by the world
 		}
 	} else {
 		memset( &results, 0, sizeof( results ) );
 		results.fraction = 1.0f;
 		results.endpos = end;
 		results.endAxis = trmAxis;
+		results.c.entityNum = ENTITYNUM_NONE;
+	}
+	} else {
+		memset( &results, 0, sizeof( results ) );
+		results.fraction = 1.0f;
+		results.endpos = end;
+		results.endAxis = trmAxis;
+		results.c.entityNum = ENTITYNUM_NONE;
 	}
 
 	if ( !trm ) {
@@ -1668,15 +1860,19 @@ bool idClip::Translation( trace_t &results, const idVec3 &start, const idVec3 &e
 		radius = trm->bounds.GetRadius();
 	}
 
-// RAVEN BEGIN
-// nmckenzie: we have cases where both a guy and his target need to be ignored by a translation
 	num = GetTraceClipModels( traceBounds, contentMask, passEntity, clipModelList, passEntity2 );
-// RAVEN END
+	bool boundsTightened = false;
 
 	for ( i = 0; i < num; i++ ) {
 		touch = clipModelList[i];
 
 		if ( !touch ) {
+			continue;
+		}
+		if ( touch->entity == NULL ) {
+			continue;
+		}
+		if ( boundsTightened && !touch->absBounds.IntersectsBounds( traceBounds ) ) {
 			continue;
 		}
 
@@ -1695,24 +1891,27 @@ bool idClip::Translation( trace_t &results, const idVec3 &start, const idVec3 &e
 
 		if ( trace.fraction < results.fraction ) {
 			results = trace;
-			if ( touch->entity == NULL ) {
-				continue;
-			}
 			results.c.entityNum = touch->entity->entityNumber;
 			results.c.id = touch->id;
 
-// RAVEN BEGIN
-// jscott: for material types
 			results.c.materialType = trace.c.materialType;
 
-// mekberg: copy contents
 			if ( touch->IsTraceModel( ) ) {
 				results.c.contents = touch->GetContents( );
 			}
-// RAVEN END
 
 			if ( results.fraction == 0.0f ) {
 				break;
+			}
+			if ( i + 1 < num ) {
+				if ( !trm ) {
+					traceBounds.FromPointTranslation( start, results.endpos - start );
+				} else {
+					traceBounds.FromBoundsTranslation( trm->bounds, start, trmAxis, results.endpos - start );
+				}
+				traceBounds[0] -= vec3_boxEpsilon;
+				traceBounds[1] += vec3_boxEpsilon;
+				boundsTightened = true;
 			}
 		}
 	}
@@ -1720,6 +1919,12 @@ bool idClip::Translation( trace_t &results, const idVec3 &start, const idVec3 &e
 	EndClipProfile( CPT_TRANSLATION );
 
 	return ( results.fraction < 1.0f );
+}
+
+bool idClip::Translation( trace_t &results, const idVec3 &start, const idVec3 &end,
+						const idClipModel *mdl, const idMat3 &trmAxis, int contentMask, const idEntity *passEntity, const idEntity *passEntity2 ) {
+// RAVEN END
+	return TranslationTrm( results, start, end, TraceModelForClipModel( mdl ), mdl, trmAxis, contentMask, passEntity, passEntity2 );
 }
 
 /*
@@ -1737,7 +1942,7 @@ bool idClip::Rotation( trace_t &results, const idVec3 &start, const idRotation &
 
 	trm = TraceModelForClipModel( mdl );
 
-	if ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) {
+	if ( world != NULL && ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) ) {
 		// test world
 		idClip::numRotations++;
 		collisionModelManager->Rotation( &results, start, rotation, trm, trmAxis, contentMask, world, vec3_origin, mat3_default );
@@ -1772,11 +1977,16 @@ bool idClip::Rotation( trace_t &results, const idVec3 &start, const idRotation &
 			continue;
 		}
 
+		idCollisionModel *touchModel = touch->GetCollisionModel();
+		if ( touchModel == NULL ) {
+			continue;
+		}
+
 		idClip::numRotations++;
 		collisionModelManager->Rotation( &trace, start, rotation, trm, trmAxis, contentMask,
-							touch->GetCollisionModel(), touch->origin, touch->axis );
+							touchModel, touch->origin, touch->axis );
 
-		if ( trace.fraction < results.fraction ) {
+		if ( trace.fraction < results.fraction && touch->entity != NULL ) {
 			results = trace;
 			results.c.entityNum = touch->entity->entityNumber;
 			results.c.id = touch->id;
@@ -1832,7 +2042,7 @@ bool idClip::Motion( trace_t &results, const idVec3 &start, const idVec3 &end, c
 
 	radius = trm->bounds.GetRadius();
 
-	if ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) {
+	if ( world != NULL && ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) ) {
 		// translational collision with world
 		idClip::numTranslations++;
 		collisionModelManager->Translation( &translationalTrace, start, end, trm, trmAxis, contentMask, world, vec3_origin, mat3_default );
@@ -1865,14 +2075,21 @@ bool idClip::Motion( trace_t &results, const idVec3 &start, const idVec3 &end, c
 			if ( !touch ) {
 				continue;
 			}
+			if ( touch->entity == NULL ) {
+				continue;
+			}
 
 			if ( touch->renderModelHandle != -1 ) {
 				idClip::numRenderModelTraces++;
 				TraceRenderModel( trace, start, end, radius, trmAxis, touch );
 			} else {
+				idCollisionModel *touchModel = touch->GetCollisionModel();
+				if ( touchModel == NULL ) {
+					continue;
+				}
 				idClip::numTranslations++;
 				collisionModelManager->Translation( &trace, start, end, trm, trmAxis, contentMask,
-										touch->GetCollisionModel(), touch->origin, touch->axis );
+										touchModel, touch->origin, touch->axis );
 			}
 
 			if ( trace.fraction < translationalTrace.fraction ) {
@@ -1892,7 +2109,7 @@ bool idClip::Motion( trace_t &results, const idVec3 &start, const idVec3 &end, c
 	endRotation = rotation;
 	endRotation.SetOrigin( endPosition );
 
-	if ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) {
+	if ( world != NULL && ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) ) {
 		// rotational collision with world
 		idClip::numRotations++;
 		collisionModelManager->Rotation( &rotationalTrace, endPosition, endRotation, trm, trmAxis, contentMask, world, vec3_origin, mat3_default );
@@ -1917,15 +2134,23 @@ bool idClip::Motion( trace_t &results, const idVec3 &start, const idVec3 &end, c
 			if ( !touch ) {
 				continue;
 			}
+			if ( touch->entity == NULL ) {
+				continue;
+			}
 
 			// no rotational collision detection with render models
 			if ( touch->renderModelHandle != -1 ) {
 				continue;
 			}
 
+			idCollisionModel *touchModel = touch->GetCollisionModel();
+			if ( touchModel == NULL ) {
+				continue;
+			}
+
 			idClip::numRotations++;
 			collisionModelManager->Rotation( &trace, endPosition, endRotation, trm, trmAxis, contentMask,
-								touch->GetCollisionModel(), touch->origin, touch->axis );
+								touchModel, touch->origin, touch->axis );
 
 			if ( trace.fraction < rotationalTrace.fraction ) {
 				rotationalTrace = trace;
@@ -1959,6 +2184,13 @@ int idClip::Contacts( contactInfo_t *contacts, const int maxContacts, const idVe
 					 const idClipModel *mdl, const idMat3 &trmAxis, int contentMask, const idEntity *passEntity ) {
 	BeginClipProfile( CPT_CONTACTS );
 
+	const idVec3 &linearDir = dir.SubVec3( 0 );
+	const bool pureTranslation = ( dir.SubVec3( 1 ) == vec3_origin );
+	if ( pureTranslation && ( linearDir == vec3_origin || depth == 0.0f ) ) {
+		EndClipProfile( CPT_CONTACTS );
+		return 0;
+	}
+
 	int i, j, num, n, numContacts;
 	idClipModel *touch, *clipModelList[MAX_GENTITIES];
 	idBounds traceBounds;
@@ -1966,7 +2198,7 @@ int idClip::Contacts( contactInfo_t *contacts, const int maxContacts, const idVe
 
 	trm = TraceModelForClipModel( mdl );
 
-	if ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) {
+	if ( world != NULL && ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) ) {
 		// test world
 		idClip::numContacts++;
 		numContacts = collisionModelManager->Contacts( contacts, maxContacts, start, dir, depth, trm, trmAxis, contentMask, world, vec3_origin, mat3_default );
@@ -1984,7 +2216,16 @@ int idClip::Contacts( contactInfo_t *contacts, const int maxContacts, const idVe
 		return numContacts;
 	}
 
-	if ( !trm ) {
+	if ( pureTranslation ) {
+		const idVec3 translation = linearDir * depth;
+		if ( !trm ) {
+			traceBounds.FromPointTranslation( start, translation );
+		} else {
+			traceBounds.FromBoundsTranslation( trm->bounds, start, trmAxis, translation );
+		}
+		traceBounds[0] -= vec3_boxEpsilon;
+		traceBounds[1] += vec3_boxEpsilon;
+	} else if ( !trm ) {
 		traceBounds = idBounds( start ).Expand( depth );
 	} else {
 		traceBounds.FromTransformedBounds( trm->bounds, start, trmAxis );
@@ -1999,16 +2240,24 @@ int idClip::Contacts( contactInfo_t *contacts, const int maxContacts, const idVe
 		if ( !touch ) {
 			continue;
 		}
+		if ( touch->entity == NULL ) {
+			continue;
+		}
 
 		// no contacts with render models
 		if ( touch->renderModelHandle != -1 ) {
 			continue;
 		}
 
+		idCollisionModel *touchModel = touch->GetCollisionModel();
+		if ( touchModel == NULL ) {
+			continue;
+		}
+
 		idClip::numContacts++;
 		n = collisionModelManager->Contacts( contacts + numContacts, maxContacts - numContacts,
 								start, dir, depth, trm, trmAxis, contentMask,
-									touch->GetCollisionModel(), touch->origin, touch->axis );
+									touchModel, touch->origin, touch->axis );
 
 		for ( j = 0; j < n; j++ ) {
 			contacts[numContacts].entityNum = touch->entity->entityNumber;
@@ -2042,9 +2291,14 @@ int idClip::Contents( const idVec3 &start, const idClipModel *mdl, const idMat3 
 	idBounds traceBounds;
 	const idTraceModel *trm;
 
+	if ( contentMask == 0 || ( ( contentMask & ~MASK_WATER ) == 0 && !HasLiquidContents() ) ) {
+		EndClipProfile( CPT_CONTENTS );
+		return 0;
+	}
+
 	trm = TraceModelForClipModel( mdl );
 
-	if ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) {
+	if ( world != NULL && ( !passEntity || passEntity->entityNumber != ENTITYNUM_WORLD ) && ( worldContents & contentMask ) != 0 ) {
 		// test world
 		idClip::numContents++;
 		contents = collisionModelManager->Contents( start, trm, trmAxis, contentMask, world, vec3_origin, mat3_default );
@@ -2090,18 +2344,21 @@ int idClip::Contents( const idVec3 &start, const idClipModel *mdl, const idMat3 
 			continue;
 		}
 
-		idClip::numContents++;
-		if ( collisionModelManager->Contents( start, trm, trmAxis, contentMask, touch->GetCollisionModel(), touch->origin, touch->axis ) ) {
-			contents |= ( touch->contents & contentMask );
+		idCollisionModel *touchModel = touch->GetCollisionModel();
+		if ( touchModel == NULL ) {
+			continue;
 		}
 
+		idClip::numContents++;
+		if ( collisionModelManager->Contents( start, trm, trmAxis, contentMask, touchModel, touch->origin, touch->axis ) ) {
+			contents |= ( touch->contents & contentMask );
 // RAVEN BEGIN
-		// Only sends back one entity for now. Ahh well, if this is a problem, have it send back a list...
-		if ( touchedEntity )
-		{
-			*touchedEntity = touch->GetEntity();
-		}
+			// Only sends back one entity for now. Ahh well, if this is a problem, have it send back a list...
+			if ( touchedEntity ) {
+				*touchedEntity = touch->GetEntity();
+			}
 // RAVEN END
+		}
 	}
 
 	EndClipProfile( CPT_CONTENTS );
@@ -2331,13 +2588,15 @@ idClip::UpdateDynamicContents
 ============
 */
 void idClip::UpdateDynamicContents( clipSector_t* sector ) {
-	sector->dynamicContents = 0;
+	int contents = 0;
 	sector->dynamicContentsStale = false;
 
-	clipLink_t* link;
-	for( link = sector->clipLinks; link; link = link->nextInSector ) {
-		sector->dynamicContents |= link->clipModel->GetContents();
+	const clipSectorEntry_t *entries = sector->entries;
+	const int count = sector->numEntries;
+	for ( int i = 0; i < count; ++i ) {
+		contents |= entries[ i ].rawContents;
 	}
+	sector->dynamicContents = contents;
 }
 
 /*
@@ -2346,10 +2605,30 @@ idClip::UpdateDynamicContents
 ============
 */
 void idClip::UpdateDynamicContents( idClipModel* clipModel ) {
+	clipModel->UpdateSectorEntries();
+	if ( clipModel->linkedClipWorld != NULL ) {
+		const bool isLiquid = ( clipModel->contents & MASK_WATER ) != 0;
+		if ( isLiquid != clipModel->countedAsLiquid ) {
+			if ( isLiquid ) {
+				clipModel->linkedClipWorld->waterClipModelCount++;
+			} else if ( clipModel->linkedClipWorld->waterClipModelCount > 0 ) {
+				clipModel->linkedClipWorld->waterClipModelCount--;
+			}
+			clipModel->countedAsLiquid = isLiquid;
+		}
+	}
 	clipLink_s* link = clipModel->clipLinks;
-	while ( link ) {
-		idClip::UpdateDynamicContents( link->sector );
-		link = link->nextLink;
+	if ( g_clipFastQueries.GetBool() ) {
+		while ( link ) {
+			link->sector->dynamicContents |= clipModel->contents;
+			link->sector->dynamicContentsStale = true;
+			link = link->nextLink;
+		}
+	} else {
+		while ( link ) {
+			idClip::UpdateDynamicContents( link->sector );
+			link = link->nextLink;
+		}
 	}
 }
 // RAVEN END

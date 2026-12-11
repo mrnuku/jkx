@@ -148,10 +148,17 @@ int FS_WriteFloatString( char *buf, int bufSize, const char *fmt, va_list argPtr
 						common->Error( "FS_WriteFloatString: invalid format %s", format.c_str() );
 						break;
 				}
+				if ( *fmt == '\0' ) {
+					break;
+				}
 				fmt++;
 				break;
 			case '\\':
 				fmt++;
+				if ( *fmt == '\0' ) {
+					common->Error( "FS_WriteFloatString: trailing escape character" );
+					break;
+				}
 				switch( *fmt ) {
 					case 't':
 						FS_AppendFloatString( buf, bufSize, index, "\t" );
@@ -329,6 +336,10 @@ int idFile::VPrintf( const char *fmt, va_list args ) {
 	int length;
 
 	length = idStr::vsnPrintf( buf, MAX_PRINT_MSG-1, fmt, args );
+	if ( length < 0 ) {
+		buf[MAX_PRINT_MSG - 1] = '\0';
+		length = idStr::Length( buf );
+	}
 	return Write( buf, length );
 }
 
@@ -455,14 +466,37 @@ int idFile::ReadString( idStr &string ) {
 		return 0;
 	}
 
-	if ( len > 0 ) {
+	if ( len == 0 ) {
+		string.Clear();
+		return 0;
+	}
+
+	// Read large or unknown-length strings in bounded chunks so a crafted
+	// header length on a stream without a known Length() (e.g. demo/network
+	// streams) cannot force a gigabyte upfront allocation before EOF.
+	const int kChunkLimit = 65536;
+	if ( len <= kChunkLimit || ( fileLength > 0 && fileTell >= 0 ) ) {
 		string.Fill( ' ', len );
 		result = Read( &string[ 0 ], len );
 		if ( result != len ) {
 			string.Clear();
 		}
-	} else {
-		string.Clear();
+		return result;
+	}
+
+	string.Clear();
+	byte chunk[kChunkLimit];
+	int remaining = len;
+	while ( remaining > 0 ) {
+		const int toRead = Min( remaining, kChunkLimit );
+		const int got = Read( chunk, toRead );
+		if ( got != toRead ) {
+			string.Clear();
+			return result + Max( got, 0 );
+		}
+		string.Append( reinterpret_cast<const char *>( chunk ), got );
+		result += got;
+		remaining -= got;
 	}
 	return result;
 }
@@ -1313,18 +1347,33 @@ int idFile_Permanent::Write( const void *buffer, int len ) {
 			}
 			else {
 				common->Printf( "idFile_Permanent::Write: 0 bytes written to %s\n", name.c_str() );
-				return 0;
+				const long curPos = ftell( o );
+				if ( curPos > fileSize ) {
+					fileSize = static_cast<int>( curPos );
+				}
+				return len - remaining;
 			}
 		}
 
 		if ( written == -1 ) {
 			common->Printf( "idFile_Permanent::Write: -1 bytes written to %s\n", name.c_str() );
-			return 0;
+			const long curPos = ftell( o );
+			if ( curPos > fileSize ) {
+				fileSize = static_cast<int>( curPos );
+			}
+			return len - remaining;
 		}
 
 		remaining -= written;
 		buf += written;
-		fileSize += written;
+	}
+	const long endPos = ftell( o );
+	if ( endPos >= 0 ) {
+		if ( endPos > fileSize ) {
+			fileSize = static_cast<int>( endPos );
+		}
+	} else {
+		fileSize += len;
 	}
 	if ( handleSync ) {
 		fflush( o );
@@ -1338,7 +1387,9 @@ idFile_Permanent::ForceFlush
 =================
 */
 void idFile_Permanent::ForceFlush( void ) {
-	setvbuf( o, NULL, _IONBF, 0 );
+	if ( o != NULL ) {
+		setvbuf( o, NULL, _IONBF, 0 );
+	}
 }
 
 /*
@@ -1347,7 +1398,9 @@ idFile_Permanent::Flush
 =================
 */
 void idFile_Permanent::Flush( void ) {
-	fflush( o );
+	if ( o != NULL ) {
+		fflush( o );
+	}
 }
 
 /*
@@ -1378,6 +1431,9 @@ idFile_Permanent::Tell
 =================
 */
 int idFile_Permanent::Tell( void ) {
+	if ( o == NULL ) {
+		return -1;
+	}
 	return ftell( o );
 }
 
@@ -1396,6 +1452,9 @@ idFile_Permanent::Timestamp
 ================
 */
 ID_TIME_T idFile_Permanent::Timestamp( void ) {
+	if ( o == NULL ) {
+		return 0;
+	}
 	return Sys_FileTimeStamp( o );
 }
 
@@ -1408,6 +1467,10 @@ idFile_Permanent::Seek
 */
 int idFile_Permanent::Seek( long offset, fsOrigin_t origin ) {
 	int _origin;
+
+	if ( o == NULL ) {
+		return -1;
+	}
 
 	switch( origin ) {
 		case FS_SEEK_CUR: {
@@ -1453,6 +1516,9 @@ idFile_InZip::idFile_InZip( void ) {
 	containerChecksum = 0;
 	contentCrc = 0;
 	memset( &z, 0, sizeof( z ) );
+	seekCache = NULL;
+	seekCacheFilled = 0;
+	seekCachePos = 0;
 }
 
 /*
@@ -1461,6 +1527,7 @@ idFile_InZip::~idFile_InZip
 =================
 */
 idFile_InZip::~idFile_InZip( void ) {
+	Mem_Free( seekCache );
 	unzCloseCurrentFile( z );
 	unzClose( z );
 }
@@ -1479,6 +1546,22 @@ int idFile_InZip::Read( void *buffer, int len ) {
 	}
 	byte *buf = static_cast<byte *>( buffer );
 	int totalRead = 0;
+
+	if ( seekCache != NULL ) {
+		const int want = Min( len, fileSize - seekCachePos );
+		if ( want <= 0 ) {
+			return 0;
+		}
+		FillSeekCache( seekCachePos + want );
+		const int got = Min( want, seekCacheFilled - seekCachePos );
+		if ( got <= 0 ) {
+			return -1;
+		}
+		memcpy( buf, seekCache + seekCachePos, got );
+		seekCachePos += got;
+		fileSystem->AddToReadCount( got );
+		return got;
+	}
 
 	while ( totalRead < len ) {
 		const int block = Min( len - totalRead, readChunkBytes );
@@ -1537,7 +1620,10 @@ idFile_InZip::Tell
 =================
 */
 int idFile_InZip::Tell( void ) {
-	return unztell( z );
+	if ( seekCache != NULL ) {
+		return seekCachePos;
+	}
+	return static_cast<int>( unztell64( z ) );
 }
 
 /*
@@ -1570,6 +1656,67 @@ ID_TIME_T idFile_InZip::ContentStamp( void ) {
 	return FS_PakMemberContentStamp( contentCrc, fileSize );
 }
 
+#define ZIP_SEEK_BUF_SIZE	(1<<15)
+#define ZIP_SEEK_CACHE_MAX_BYTES	( 32 << 20 )
+#define ZIP_SEEK_CACHE_STEP_BYTES	( 64 << 10 )
+
+/*
+=================
+idFile_InZip::BeginSeekCache
+
+A deflated member can only be read forward, so a seek used to reopen it
+and inflate everything up to the target again. A wave file's chunk scan
+and a model's chunk reader seek back and forth, which inflated most of
+the file twice or more. From the first seek on, a member that fits keeps
+what it inflates and serves reads and seeks from memory.
+=================
+*/
+bool idFile_InZip::BeginSeekCache( void ) {
+	if ( seekCache != NULL ) {
+		return true;
+	}
+	if ( fileSize <= 0 || fileSize > ZIP_SEEK_CACHE_MAX_BYTES ) {
+		return false;
+	}
+	byte *cache = static_cast<byte *>( Mem_Alloc( fileSize ) );
+	if ( cache == NULL ) {
+		return false;
+	}
+	if ( unzSetCurrentFileInfoPosition( z, zipFilePos ) != UNZ_OK ||
+		unzOpenCurrentFile( z ) != UNZ_OK ) {
+		Mem_Free( cache );
+		return false;
+	}
+	seekCache = cache;
+	seekCacheFilled = 0;
+	seekCachePos = 0;
+	return true;
+}
+
+/*
+=================
+idFile_InZip::FillSeekCache
+
+Inflates on into the cache until it holds [0, end). Small reads round up to
+a step so a chunk reader does not call into the inflater for every field.
+=================
+*/
+bool idFile_InZip::FillSeekCache( int end ) {
+	end = Min( fileSize, Max( end, Min( seekCacheFilled + ZIP_SEEK_CACHE_STEP_BYTES, fileSize ) ) );
+	while ( seekCacheFilled < end ) {
+		const int block = Min( end - seekCacheFilled, ZIP_SEEK_CACHE_STEP_BYTES );
+		const int l = unzReadCurrentFile( z, seekCache + seekCacheFilled, block );
+		if ( l <= 0 ) {
+			return false;
+		}
+		seekCacheFilled += l;
+		if ( l == ZIP_SEEK_CACHE_STEP_BYTES ) {
+			common->LoadingCheckpoint();
+		}
+	}
+	return true;
+}
+
 /*
 =================
 idFile_InZip::Seek
@@ -1577,11 +1724,37 @@ idFile_InZip::Seek
   returns zero on success and -1 on failure
 =================
 */
-#define ZIP_SEEK_BUF_SIZE	(1<<15)
-
 int idFile_InZip::Seek( long offset, fsOrigin_t origin ) {
 	int res, i;
 	char *buf;
+
+	long target;
+	switch( origin ) {
+		case FS_SEEK_CUR: {
+			const int cur = Tell();
+			target = cur >= 0 ? static_cast<long>( cur ) + offset : -1;
+			break;
+		}
+		case FS_SEEK_SET: target = offset; break;
+		case FS_SEEK_END: target = fileSize - offset; break;
+		default: target = -1; break;
+	}
+	if ( seekCache != NULL ) {
+		if ( target < 0 || target > fileSize ) {
+			return -1;
+		}
+		seekCachePos = static_cast<int>( target );
+		return 0;
+	}
+	if ( target >= 0 && target <= fileSize ) {
+		if ( target == static_cast<long>( unztell64( z ) ) ) {
+			return 0;
+		}
+		if ( BeginSeekCache() ) {
+			seekCachePos = static_cast<int>( target );
+			return 0;
+		}
+	}
 
 	switch( origin ) {
 		case FS_SEEK_END: {
@@ -1592,7 +1765,7 @@ int idFile_InZip::Seek( long offset, fsOrigin_t origin ) {
 		}
 		case FS_SEEK_SET: {
 			// set the file position in the zip file (also sets the current file info)
-			if ( unzSetCurrentFileInfoPosition( z, static_cast<unsigned long>( zipFilePos ) ) != UNZ_OK ||
+			if ( unzSetCurrentFileInfoPosition( z, zipFilePos ) != UNZ_OK ||
 				unzOpenCurrentFile( z ) != UNZ_OK ) {
 				return -1;
 			}
@@ -1604,7 +1777,7 @@ int idFile_InZip::Seek( long offset, fsOrigin_t origin ) {
 			}
 		}
 		case FS_SEEK_CUR: {
-			if ( offset < 0 ) {
+			if ( offset < 0 || offset > fileSize ) {
 				return -1;
 			}
 			buf = (char *) _alloca16( ZIP_SEEK_BUF_SIZE );
@@ -1617,7 +1790,11 @@ int idFile_InZip::Seek( long offset, fsOrigin_t origin ) {
 				// for a model's later chunks is most of a large file.
 				common->LoadingCheckpoint();
 			}
-			res = i + unzReadCurrentFile( z, buf, offset - i );
+			const int tailRead = unzReadCurrentFile( z, buf, static_cast<unsigned>( offset - i ) );
+			if ( tailRead < 0 ) {
+				return -1;
+			}
+			res = i + tailRead;
 			return ( res == offset ) ? 0 : -1;
 		}
 		default: {

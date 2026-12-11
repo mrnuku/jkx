@@ -1,16 +1,17 @@
 // RAVEN BEGIN
-// bdube: note that this file is no longer merged with legacy engine updates
+// bdube: note that this file is no longer merged with Doom3 updates
 //
 // MERGE_DATE 09/30/2004
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "jkx/ai/ActorShock.h"
 #include "jkx/weapon/ForcePresentation.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/SaberMoveController.h"
+#include "mp/match/MatchDeadline.h"
 
 
 #if !defined(__GAME_PROJECTILE_H__)
@@ -454,15 +455,16 @@ idActor::idActor( void )
 	leftEyeJoint		= INVALID_JOINT;
 	rightEyeJoint		= INVALID_JOINT;
 	soundJoint			= INVALID_JOINT;
+	eyeOffsetJoint		= INVALID_JOINT;
+	chestOffsetJoint	= INVALID_JOINT;
+	neckJoint			= INVALID_JOINT;
+	headJoint			= INVALID_JOINT;
 
 	deltaViewAngles.Zero();
 
 	painTime			= 0;
 	inDamageEvent		= false;
-// RAVEN BEGIN
-// bdube: reversed var
 	disablePain			= true;
-// RAVEN END
 	allowEyeFocus		= false;
 	
 	blink_anim			= NULL;
@@ -496,9 +498,6 @@ idActor::idActor( void )
 	deathPushForce.Zero();
 	deathPushJoint	= INVALID_JOINT;
 	
-	eyeOffsetJoint = INVALID_JOINT;
-	chestOffsetJoint = INVALID_JOINT;
-
 	lightningEffects = 0;
 	lightningNextTime = 0;
 }
@@ -1271,7 +1270,7 @@ void idActor::SetupBody( void ) {
 	// Cache the head entity pointer and determine which animator to use
 	idAFAttachment *headEnt = head.GetEntity();
 	if ( headEnt ) {
-		headAnimator = headEnt->GetAnimator ( );
+		headAnimator = headEnt->GetAnimator();
 	} else {
 		headAnimator = GetAnimator( );
 	}
@@ -1289,15 +1288,15 @@ void idActor::SetupBody( void ) {
 	rightEyeJoint = headAnimator->GetJointHandle( jointname );
 				
 	// If head height is specified, just use that
-	if ( spawnArgs.GetFloat ( "eye_height", "0", height ) ) {
-		SetEyeHeight ( height );
+	if ( spawnArgs.GetFloat( "eye_height", "0", height ) ) {
+		SetEyeHeight( height );
 	} else { 
 		// See if there is an eye offset joint specified, if not just use the left eye joint
-		if ( !headEnt || !headEnt->spawnArgs.GetString ( "joint_eyeOffset", "", &jointname ) ) {		
+		if ( !headEnt || !headEnt->spawnArgs.GetString( "joint_eyeOffset", "", &jointname ) ) {		
 			jointname = spawnArgs.GetString( "joint_eyeOffset" );
 		}
 		// Get the eye offset joint
-		eyeOffsetJoint = headAnimator->GetJointHandle ( jointname );
+		eyeOffsetJoint = headAnimator->GetJointHandle( jointname );
 		if ( eyeOffsetJoint == INVALID_JOINT ) {
 			// openQ4: the Awakening's Tank and Retch name eye joints their meshes
 			// spell differently, which left their eyes at their feet
@@ -1306,24 +1305,24 @@ void idActor::SetupBody( void ) {
 	}
 
 	// If eye height is specified, just use that
-	if ( spawnArgs.GetFloat ( "chest_height", "0", height ) ) {
-		SetChestHeight ( height );
+	if ( spawnArgs.GetFloat( "chest_height", "0", height ) ) {
+		SetChestHeight( height );
 	} else { 
 		// See if there is an eye offset joint specified, if not just use the left eye joint
-		spawnArgs.GetString ( "joint_chestOffset", "", &jointname );
+		spawnArgs.GetString( "joint_chestOffset", "", &jointname );
 		// Get the chest offset joint
-		chestOffsetJoint = animator.GetJointHandle ( jointname );
+		chestOffsetJoint = animator.GetJointHandle( jointname );
 	}
 
 	// Get the neck joint
-	spawnArgs.GetString ( "joint_look_neck", "", &jointname );
-	neckJoint = animator.GetJointHandle ( jointname );
+	spawnArgs.GetString( "joint_look_neck", "", &jointname );
+	neckJoint = animator.GetJointHandle( jointname );
 
 	// Get the head joint
-	spawnArgs.GetString ( "joint_look_head", "", &jointname );
-	headJoint = animator.GetJointHandle ( jointname );
+	spawnArgs.GetString( "joint_look_head", "", &jointname );
+	headJoint = animator.GetJointHandle( jointname );
 
-	headAnim.Init ( this, &animator, ANIMCHANNEL_HEAD );
+	headAnim.Init( this, &animator, ANIMCHANNEL_HEAD );
 	torsoAnim.Init( this, &animator, ANIMCHANNEL_TORSO );
 	legsAnim.Init( this, &animator, ANIMCHANNEL_LEGS );
 }
@@ -1344,6 +1343,28 @@ bool idActor::PointVisible(const idVec3& point) const
 
 	gameLocal.clip[0]->TracePoint(results, start, end, MASK_OPAQUE, this);
 	return (results.fraction >= 1.0f);
+}
+
+/*
+=====================
+idActor::ThinkMatchPaused
+=====================
+*/
+void idActor::ThinkMatchPaused( int deltaMsec ) {
+	idAFEntity_Gibbable::ThinkMatchPaused( deltaMsec );
+	if ( deltaMsec <= 0 ) {
+		return;
+	}
+
+	mpMatchShiftOptionalDeadline( lightningNextTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( pain_debounce_time, deltaMsec );
+	mpMatchShiftOptionalDeadline( blink_time, deltaMsec );
+	mpMatchShiftOptionalDeadline( painTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( deathPushTime, deltaMsec );
+	stateThread.ShiftMatchTime( deltaMsec );
+	headAnim.GetStateThread().ShiftMatchTime( deltaMsec );
+	torsoAnim.GetStateThread().ShiftMatchTime( deltaMsec );
+	legsAnim.GetStateThread().ShiftMatchTime( deltaMsec );
 }
 
 /*
@@ -1561,7 +1582,7 @@ idVec3 idActor::GetEyePosition( void ) const {
 idActor::GetChestPosition
 =====================
 */
-idVec3 idActor::GetChestPosition ( void ) const {
+idVec3 idActor::GetChestPosition( void ) const {
 	return GetPhysics()->GetOrigin() + chestOffset * viewAxis;
 }
 
@@ -2060,7 +2081,7 @@ bool idActor::CheckFOV( const idVec3 &pos, float ang ) const {
 	//for me to feel comfortable fixing this.  It SHOULD be:
 	//if ( ang == -1.0f )
 	// - MCG
-	if ( ang != -1.0f )
+	if ( ang == -1.0f )
 	{//not overriding dot test value
 		if (dist<fovCloseRange) {
 			testAng = fovCloseDot;	// allow a wider FOV if close enough
@@ -2110,6 +2131,12 @@ bool idActor::CanSeeFrom ( const idVec3& from, const idEntity *ent, bool useFov 
 	idVec3 toPos;
 
 	if ( !ent || ent->IsHidden() ) {
+		return false;
+	}
+
+	// openQ4 MP-26: an invisible fighter is unseen by monsters (idPlayer::HiddenFromMonsters)
+	if ( gameLocal.isMultiplayer && IsType( idAI::GetClassType() ) && ent->IsType( idPlayer::GetClassType() ) &&
+		static_cast< const idPlayer * >( ent )->HiddenFromMonsters( from ) ) {
 		return false;
 	}
 
@@ -2300,9 +2327,13 @@ bool idActor::StartRagdoll( void ) {
 	// set contact friction dent
 	af.GetPhysics()->SetContactFrictionDent( contactFrictionDent, contactFrictionDentStart, contactFrictionDentEnd );
 
-	// drop any items the actor is holding
+	// drop any items the actor is holding.  openQ4 MP-26: never in multiplayer:
+	// a client's ragdoll is presentation and must not spawn entities of its own,
+	// and Horde drops multiplayer items for kills itself
 	idList<idEntity *> list;
-	idMoveableItem::DropItems( this, "death", &list );
+	if ( !gameLocal.isMultiplayer ) {
+		idMoveableItem::DropItems( this, "death", &list );
+	}
 	for ( int i = 0; i < list.Num(); i++ ) {
 		if ( list[i] && list[i]->GetPhysics() )
 		{
@@ -2324,7 +2355,9 @@ bool idActor::StartRagdoll( void ) {
 	}
 
 	// drop any articulated figures the actor is holding
-	idAFEntity_Base::DropAFs( this, "death", NULL );
+	if ( !gameLocal.isClient ) {
+		idAFEntity_Base::DropAFs( this, "death", NULL );
+	}
 
 	RemoveAttachments();
 
@@ -2481,7 +2514,7 @@ bool idActor::UpdateAnimationControllers( void ) {
 	if ( eyeOffsetJoint != INVALID_JOINT ) {
 		headEnt->GetJointWorldTransform( eyeOffsetJoint, gameLocal.time, eyeOffset, axis );
 		eyeOffset = (eyeOffset - GetPhysics()->GetOrigin()) * viewAxis.Transpose( );
-	}	
+	}
 
 	if ( DebugFilter( ai_debugMove ) ) { // RED = Eye Pos & orientation
 		gameRenderWorld->DebugArrow( colorRed, GetEyePosition(), GetEyePosition() + viewAxis[ 0 ] * 32.0f, 4, gameLocal.msec );
@@ -2776,7 +2809,7 @@ idActor *idActor::ClosestEnemyToPoint( const idVec3 &pos, float maxRange, bool r
 		if ( distSquared < bestDistSquared ) {
 			if ( checkPVS ) {
 				// If this enemy isnt in the same pvps then use them as a backup
-				if ( pvs.i > 0 
+				if ( pvs.i >= 0 
 					&& pvs.i < MAX_CURRENT_PVS
 					&& !gameLocal.pvs.InCurrentPVS( pvs, ent->GetPVSAreas(), ent->GetNumPVSAreas() ) ) {
 					continue;
@@ -2862,8 +2895,8 @@ void idActor::GetAASLocation( idAAS *aas, idVec3 &pos, int &areaNum ) const {
 idActor::StopAnimState
 =====================
 */
-void idActor::StopAnimState ( int channel ) {
-	GetAnimState ( channel ).Shutdown ( );
+void idActor::StopAnimState( int channel ) {
+	GetAnimState( channel ).Shutdown ( );
 }
 
 /*
@@ -2871,8 +2904,8 @@ void idActor::StopAnimState ( int channel ) {
 idActor::PostAnimState
 =====================
 */
-void idActor::PostAnimState ( int channel, const char* statename, int blendFrames, int delay, int flags ) {
-	GetAnimState ( channel ).PostState ( statename, blendFrames, delay, flags );
+void idActor::PostAnimState( int channel, const char* statename, int blendFrames, int delay, int flags ) {
+	GetAnimState( channel ).PostState( statename, blendFrames, delay, flags );
 }
 
 /*
@@ -2883,23 +2916,23 @@ idActor::SetAnimState
 void idActor::SetAnimState( int channel, const char *statename, int blendFrames, int flags ) {
 	switch ( channel ) {
 		case ANIMCHANNEL_HEAD :
-			headAnim.GetStateThread().Clear ( );
+			headAnim.GetStateThread().Clear();
 			break;
 			
 		case ANIMCHANNEL_TORSO :
-			torsoAnim.GetStateThread().Clear ( );
+			torsoAnim.GetStateThread().Clear();
 			legsAnim.Enable( blendFrames );
 			break;
 
 		case ANIMCHANNEL_LEGS :
-			legsAnim.GetStateThread().Clear ( );
+			legsAnim.GetStateThread().Clear();
 			torsoAnim.Enable( blendFrames );
 			break;
 	}		
 
-	OnStateChange ( channel );
+	OnStateChange( channel );
 	
-	PostAnimState ( channel, statename, blendFrames, flags );
+	PostAnimState( channel, statename, blendFrames, 0, flags );
 }
 
 /*
@@ -3149,6 +3182,42 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 					 ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location )
 					 : GetDamageForLocation( damage, location );
 
+	if ( g_debugDamage.GetBool() ) {
+		gameLocal.Printf( "Damage: %d %s takes %d from %s (%s) via %s, health %d\n", gameLocal.time, GetName(), damage,
+			attacker ? attacker->GetName() : "-", attacker ? attacker->GetClassname() : "-",
+			damageDefName ? damageDefName : "-", health );
+	}
+
+	// openQ4 MP-26: multiplayer monsters (Horde's) fight on one side and do not
+	// hurt each other. The campaign halves such damage instead, which in an
+	// arena crowd made a monster flinch and bleed every time the one behind it
+	// fired, from a shot no player could see. That includes what a monster
+	// leaves behind once it is gone: a Slimy Transfer's acid pool hurts every
+	// second for six, and after its body is removed the pool has no owner and
+	// its hits come from the world. A shot no player owns does not hurt a
+	// monster either.
+	if ( gameLocal.isMultiplayer && attacker != this && IsType( idAI::GetClassType() ) ) {
+		const bool fromMonster = attacker->IsType( idAI::GetClassType() ) && static_cast< idActor * >( attacker )->team == team;
+		const bool unownedShot = inflictor->IsType( idProjectile::GetClassType() ) && !attacker->IsType( idPlayer::GetClassType() );
+		if ( fromMonster || unownedShot ) {
+			return;
+		}
+	}
+	// openQ4 MP-26: g_hordeDebugDamage logs every hit on a Horde monster, and
+	// Horde modifiers (Instagib, Wildcard Gauntlet Storm) scale damage before it lands
+	const bool hordeMonsterHit = gameLocal.isMultiplayer && !gameLocal.isClient &&
+		IsType( idAI::GetClassType() ) && static_cast< idAI * >( this )->HordeTargeting();
+	if ( hordeMonsterHit ) {
+		idAI *hordeAi = static_cast< idAI * >( this );
+		if ( damage > 0 && health > 0 && attacker->IsType( idPlayer::GetClassType() ) ) {
+			if ( gameLocal.mpGame.IsInstagib() ) {
+				damage = hordeAi->GetHordeMarker() == idAI::HORDE_MARKER_NONE ? Max( damage, health ) : Max( damage, 300 );
+			}
+			damage = gameLocal.mpGame.HordeModifyMonsterDamage( hordeAi, inflictor, attacker, damage, damageDefName );
+		}
+		gameLocal.mpGame.MonsterDamaged( hordeAi, attacker, damage, damageDefName );
+	}
+
 	// friendly fire damage
 	bool noDmgFeedback = false;
 	if ( attacker->IsType( idActor::Type ) && static_cast<idActor *>( attacker )->team == team &&
@@ -3230,11 +3299,13 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 				endTime = gameLocal.GetTime() + SEC2MS(damageDef->GetFloat( "dot_duration" ));
 			}
 			int interval = SEC2MS(damageDef->GetFloat( "dot_interval", "0" ));
-			if ( endTime == -1 || gameLocal.GetTime() + interval <= endTime ) {//post it again
-				PostEventMS( &EV_DamageOverTime, interval, endTime, interval, inflictor, attacker, dir, damageDefName, damageScale, location );
-			}
-			if ( damageDef->GetString( "fx_dot", NULL ) ) {
-				ProcessEvent( &EV_DamageOverTimeEffect, endTime, interval, damageDefName );
+			if ( interval > 0 ) {
+				if ( endTime == -1 || gameLocal.GetTime() + interval <= endTime ) {//post it again
+					PostEventMS( &EV_DamageOverTime, interval, endTime, interval, inflictor, attacker, dir, damageDefName, damageScale, location );
+				}
+				if ( damageDef->GetString( "fx_dot", NULL ) ) {
+					ProcessEvent( &EV_DamageOverTimeEffect, endTime, interval, damageDefName );
+				}
 			}
 			if ( damageDef->GetString( "snd_dot_start", NULL ) ) {
 				StartSound ( "snd_dot_start", SND_CHANNEL_ANY, 0, false, NULL );
@@ -3246,6 +3317,18 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	if ( damage > 0 ) {
 		int oldHealth = health;
 		AdjustHealthByDamage ( damage );
+		// openQ4 MP-26: hit feedback (hitmarkers, hit sounds, damage numbers)
+		// and Vampiric Damage when a fighter hits a living Horde monster
+		if ( hordeMonsterHit && oldHealth > 0 && health < oldHealth && attacker->IsType( idPlayer::GetClassType() ) ) {
+			idPlayer *attackingPlayer = static_cast< idPlayer * >( attacker );
+			const int appliedDamage = oldHealth - Max( 0, health );
+			int hitFlags = 0;
+			if ( health <= 0 ) {
+				hitFlags |= HITFLAG_KILL;
+			}
+			attackingPlayer->AccumulateHitFeedback( this, debugMethodOfDeath, appliedDamage, hitFlags );
+			gameLocal.mpGame.ApplyVampiricDamage( attackingPlayer, this, appliedDamage, oldHealth );
+		}
 		if ( oldHealth > 0 && health <= 0 && IsType( jkxNPC::Type ) && damageDef->GetBool( "saberNoKill" ) ) {
 			health = 1;
 		}
@@ -3261,9 +3344,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 			health = 1;
 			if ( !ai->IsFrozenSolid() ) {
 				ai->FreezeSolid( location );
-			}
-			return;
 		}
+		return;
+	}
 		if ( health <= 0 ) {
 
 			//allow for quick burning
@@ -3692,7 +3775,7 @@ idActor::EnterVehicle
 bool idActor::EnterVehicle ( idEntity* ent ) {
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 
-	if ( IsInVehicle ( ) || !ent->IsType ( rvVehicle::GetClassType() ) ) {
+	if ( IsInVehicle ( ) || !ent || !ent->IsType ( rvVehicle::GetClassType() ) ) {
 // RAVEN END
 		return false ;
 	}	
@@ -3719,7 +3802,7 @@ bool idActor::EnterVehicle ( idEntity* ent ) {
 idActor::FootStep
 =====================
 */
-void idActor::FootStep ( void ) {
+void idActor::FootStep( void ) {
 	const char*				sound;
 	const rvDeclMatType*	materialType;
 
@@ -4602,7 +4685,7 @@ void idActor::Event_DamageOverTime ( int endTime, int interval, idEntity *inflic
 		inDamageEvent = true;
 		Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 		inDamageEvent = false;
-		if ( endTime == -1 || gameLocal.GetTime() + interval <= endTime ) {
+		if ( interval > 0 && ( endTime == -1 || gameLocal.GetTime() + interval <= endTime ) ) {
 			//post it again
 			PostEventMS( &EV_DamageOverTime, interval, endTime, interval, inflictor, attacker, dir, damageDefName, damageScale, location );
 		}
@@ -4615,7 +4698,7 @@ void idActor::Event_DamageOverTimeEffect ( int endTime, int interval, const char
 		rvClientCrawlEffect* effect;
 		effect = new rvClientCrawlEffect ( gameLocal.GetEffect ( damageDef->dict, "fx_dot" ), this, interval );
 		effect->Play ( gameLocal.time, false );
-		if ( endTime == -1 || gameLocal.GetTime() + interval <= endTime ) {
+		if ( interval > 0 && ( endTime == -1 || gameLocal.GetTime() + interval <= endTime ) ) {
 			//post it again
 			PostEventMS( &EV_DamageOverTimeEffect, interval, endTime, interval, damageDefName );
 		}

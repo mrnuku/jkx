@@ -47,7 +47,7 @@ class KejimAssetCacheTest(unittest.TestCase):
     def test_reuse_and_invalidation(self):
         with patch.object(campaign, "export_assets", wraps=self.export) as export:
             first = self.prepare("first")
-            (self.runtime / "jkx/game-sp_x64.dll").write_bytes(b"changed module")
+            (self.runtime / "jkx/game_x64.dll").write_bytes(b"changed module")
             second = self.prepare("second")
             self.assertEqual(first, second)
             self.assertEqual(export.call_count, 1)

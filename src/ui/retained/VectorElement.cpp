@@ -1,6 +1,8 @@
 // Copyright (C) 2026 DarkMatter Productions. GPL-3.0-or-later.
 #include "VectorElement.h"
+#include "ColorText.h"
 #include "Runtime.h"
+#include "TextRun.h"
 #include <RmlUi/Core/ComputedValues.h>
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/ElementUtilities.h>
@@ -12,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <limits>
 
 namespace openq4::ui {
 namespace {
@@ -90,16 +93,75 @@ size_t VectorCompileBatch::Install() {
 	requests.clear();
 	return installed;
 }
+bool VectorGeometry::ArtworkExtent(const VectorOptions& options, double extent[4]) {
+	auto& local = localExtent;
+	if (local.generation != compileGeneration || local.width != options.widthDp || local.height != options.heightDp) {
+		local = {}; local.generation = compileGeneration; local.width = options.widthDp; local.height = options.heightDp;
+		double box[4] = {std::numeric_limits<double>::infinity(),std::numeric_limits<double>::infinity(),
+			-std::numeric_limits<double>::infinity(),-std::numeric_limits<double>::infinity()};
+		bool finite = true;
+		for (const auto& path : Paths()) {
+			if (path.stroke.paint.type != PaintType::None) {
+				const auto& stroke = path.stroke;
+				if (!std::isfinite(stroke.widthDp) || !std::isfinite(stroke.minimumPixels) || !std::isfinite(stroke.miterLimit)) finite = false;
+				local.stroked = true;
+				local.strokeDp = std::max(local.strokeDp,stroke.widthDp);
+				local.strokePixels = std::max(local.strokePixels,stroke.minimumPixels);
+				local.strokeMiter = std::max(local.strokeMiter,stroke.miterLimit);
+			}
+			for (const auto& command : path.commands) {
+				const unsigned count = command.op == PathOperation::Cubic ? 3 : command.op == PathOperation::Quadratic ? 2 :
+					command.op == PathOperation::Close ? 0 : 1;
+				for (unsigned i = 0; i < count; ++i) {
+					const auto p = command.points[i].Resolve(options.widthDp,options.heightDp);
+					if (!std::isfinite(p.x) || !std::isfinite(p.y)) finite = false;
+					box[0] = std::min(box[0],p.x); box[1] = std::min(box[1],p.y);
+					box[2] = std::max(box[2],p.x); box[3] = std::max(box[3],p.y);
+				}
+			}
+		}
+		local.valid = finite && box[0] <= box[2] && box[1] <= box[3];
+		local.left = box[0]; local.top = box[1]; local.right = box[2]; local.bottom = box[3];
+	}
+	if (!local.valid) return false;
+	const auto& t = options.transform;
+	const double maximumScale = t.MaximumScale();
+	const double determinant = std::abs(t.a*t.d-t.b*t.c);
+	if (!std::isfinite(maximumScale) || maximumScale <= 0 || !std::isfinite(determinant) || determinant <= 0) return false;
+	const double minimumScale = determinant/maximumScale;
+	// The tessellator's stroke half-width in dp (StrokeContours): a miter
+	// join reaches miterLimit of it, a square cap sqrt(2), a round one 1.
+	double reach = 1;
+	if (local.stroked) {
+		const double half = .5*std::max(local.strokeDp,local.strokePixels/minimumScale);
+		reach += half*std::max(local.strokeMiter,std::sqrt(2.0))*maximumScale;
+	}
+	// An affine map keeps every point inside the image of the box's corners.
+	extent[0] = extent[1] = std::numeric_limits<double>::infinity();
+	extent[2] = extent[3] = -std::numeric_limits<double>::infinity();
+	for (const double x : {local.left,local.right}) for (const double y : {local.top,local.bottom}) {
+		const auto p = t.Apply({x,y});
+		extent[0] = std::min(extent[0],p.x); extent[1] = std::min(extent[1],p.y);
+		extent[2] = std::max(extent[2],p.x); extent[3] = std::max(extent[3],p.y);
+	}
+	extent[0] -= reach; extent[1] -= reach; extent[2] += reach; extent[3] += reach;
+	return std::isfinite(extent[0]) && std::isfinite(extent[1]) && std::isfinite(extent[2]) && std::isfinite(extent[3]) &&
+		extent[0] <= extent[2] && extent[1] <= extent[3];
+}
 void VectorGeometry::Configure(const std::vector<VectorPath>& source, Host& owner, RuntimeStatistics& measurements) {
-	paths = source; host = &owner; statistics = &measurements;
-	sharedPaths.reset(); ++compileGeneration;
+	Configure(source.empty() ? std::shared_ptr<const std::vector<VectorPath>>{} : std::make_shared<const std::vector<VectorPath>>(source), owner, measurements);
+}
+void VectorGeometry::Configure(std::shared_ptr<const std::vector<VectorPath>> source, Host& owner, RuntimeStatistics& measurements) {
+	sharedPaths = (source && !source->empty()) ? std::move(source) : nullptr;
+	host = &owner; statistics = &measurements;
+	++compileGeneration;
 	replayMask.reset();
 	cache.clear(); valid = renderReady = false; slidingRenders = 0;
 	hitGeometry.clear(); hitPrepared = hitValid = hitArea = false;
 }
 void VectorGeometry::CopyArtworkFrom(const VectorGeometry& source) {
-	paths = source.paths; host = source.host; statistics = source.statistics; linearMasks=source.linearMasks; multiply = {}; coverage = {};
-	self.reset(); sharedPaths.reset(); ++compileGeneration;
+	sharedPaths = source.sharedPaths; host = source.host; statistics = source.statistics; linearMasks=source.linearMasks; multiply = {}; coverage = {};
+	self.reset(); ++compileGeneration;
 	replayMask.reset();
 	cache.clear(); valid = renderReady = false; slidingRenders = 0;
 	hitGeometry.clear(); hitPrepared = hitValid = hitArea = false;
@@ -109,13 +171,21 @@ void VectorElement::CopyArtworkFrom(const VectorElement& source) {
 	paint.CopyArtworkFrom(source.paint); mask.CopyArtworkFrom(source.mask);
 	hasMask = source.hasMask;
 	replayProjection = source.replayProjection;
-	legacyText=source.legacyText; legacyTextClip=source.legacyTextClip; textHost=source.textHost; text=source.text;
+	legacyText=source.legacyText; legacyTextClip=source.legacyTextClip; literalText=source.literalText;
+	authoredTextAlpha=source.authoredTextAlpha;
+	textHost=source.textHost; text=source.text;
+	coloredRun=source.coloredRun; coloredGlyphRgba=source.coloredGlyphRgba;
+	coloredLineOffset=source.coloredLineOffset;
+	coloredGeometry.clear(); coloredTextures.clear();
+	coloredBuiltOpacity=-1.f; coloredDirty=static_cast<bool>(coloredRun);
 	textItems.clear(); textGeometry.clear(); textTextures.clear();
 	textLayoutValid=false;
 	coordinatesImage=source.coordinatesImage; additiveImage=source.additiveImage; imageSource=source.imageSource;
 	imageCoordinates=std::make_shared<ImageCoordinates>(*source.imageCoordinates); imageSampling=source.imageSampling;
 	replayOpacity=source.replayOpacity ? std::make_shared<float>(*source.replayOpacity) : nullptr;
 	backdropFault=source.backdropFault ? std::make_shared<std::array<float,3>>(*source.backdropFault) : nullptr;
+	backdropDeath=source.backdropDeath ? std::make_shared<std::array<float,8>>(*source.backdropDeath) : nullptr;
+	backdropWake=source.backdropWake ? std::make_shared<std::array<float,4>>(*source.backdropWake) : nullptr;
 	replayText=source.replayText;
 	imageTexture={}; imageGeometry={};
 }
@@ -139,7 +209,7 @@ bool VectorGeometry::PrepareHitGeometry(Rml::Element& element, Rml::Vector2f& or
 		options.transform.b,options.transform.c,options.transform.d};
 	if (hitPrepared && signature == hitSignature) { ++statistics->vectorHitCacheHits; return hitValid; }
 	hitSignature = signature; hitPrepared = true; hitValid = hitArea = false; hitGeometry.clear();
-	for (const auto& path : paths) {
+	for (const auto& path : Paths()) {
 		// Light and shadow layers are decoration; they never enlarge a target.
 		if (path.blend != PathBlend::Normal) continue;
 		VectorMesh mesh; std::string error;
@@ -172,6 +242,7 @@ bool VectorGeometry::HitTest(Rml::Element& element, Rml::Vector2f point) {
 }
 void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	auto* manager = element.GetRenderManager();
+	const auto& paths = Paths();
 	if (paths.empty() || !host || !manager || !element.GetContext()) return;
 	// A frame drawn out of sight gathers the compilations of elements that have
 	// never drawn; one that has keeps what it has.
@@ -223,6 +294,15 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	// will require projected subdivision and their own surface-density contract.
 	if (origin.w <= 0 || std::abs(x.w) > 1e-6f || std::abs(y.w) > 1e-6f) return;
 	VectorOptions options;
+	const bool hostAntialias = !host || host->Antialias();
+	options.antialias = hostAntialias;
+	if (hostAntialias != cachedAntialias) {
+		cachedAntialias = hostAntialias;
+		cache.clear();
+		valid = false;
+		renderReady = false;
+		++compileGeneration;
+	}
 	// A mask edge can cut across high-contrast glyphs and every descendant.
 	// Use a tighter physical-pixel curve bound before analytic area coverage.
 	if (!inheritOpacity) options.tolerancePixels = .025;
@@ -236,8 +316,8 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	// edges to rebuild. Compile it in local pixels and let the render manager
 	// transform the cached triangles. Keep analytic masks and strokes (whose
 	// width can depend on the output transform) on their exact output-space path.
-	const bool localMesh = inheritOpacity && std::all_of(paths.begin(),paths.end(),[](const VectorPath& path) {
-		return !path.antialias && path.stroke.paint.type == PaintType::None;
+	const bool localMesh = inheritOpacity && std::all_of(paths.begin(),paths.end(),[&](const VectorPath& path) {
+		return !(hostAntialias && path.antialias) && path.stroke.paint.type == PaintType::None;
 	});
 	Rml::Matrix4f localTransform = Rml::Matrix4f::Identity();
 	if (localMesh) {
@@ -312,9 +392,19 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	auto lower = [](double value) { return static_cast<int>(std::clamp(std::floor(value/256)*256,-1000000.0,1000000.0)); };
 	auto upper = [](double value) { return static_cast<int>(std::clamp(std::ceil(value/256)*256,-1000000.0,1000000.0)); };
 	VectorPixelBounds cachedBounds{lower(bounds.left-offsetX),lower(bounds.top-offsetY),upper(bounds.right-offsetX),upper(bounds.bottom-offsetY)};
+	// Artwork wholly inside the visible region compiles the same mesh whatever
+	// region bounds it, so it keys on its own extent instead. A clip that grows
+	// or moves over still artwork (a page opening) otherwise recompiled it
+	// whenever an edge crossed into another cache region, dropping its
+	// sub-pixel phases too.
+	double extent[4];
+	if (!localMesh && ArtworkExtent(options,extent) && extent[0] >= bounds.left-offsetX && extent[1] >= bounds.top-offsetY &&
+			extent[2] <= bounds.right-offsetX && extent[3] <= bounds.bottom-offsetY) {
+		cachedBounds = {lower(extent[0]),lower(extent[1]),upper(extent[2]),upper(extent[3])};
+	}
 	// Only where the view alone clips it: a scissored element keeps the visible
 	// region, so its compilation still matches a fresh one vertex for vertex.
-	if (sliding && !state.scissor_region.Valid()) {
+	else if (sliding && !state.scissor_region.Valid()) {
 		// The view's region slides across a moving element, and each new block
 		// would recompile it (a scrolling data layer several views tall). Its
 		// own box does not move in this space: cover that as well, while the
@@ -336,9 +426,6 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	}
 	if (localMesh) cachedBounds = {}; // Final clipping belongs to the render manager.
 	else options.pixelBounds = cachedBounds;
-	// Fully transparent geometry adds nothing under any blend: neither
-	// tessellate nor submit it (a HUD keeps many faded nodes at zero).
-	if (opacity <= 0 && !deferred) return;
 	std::array<double,12> signature{options.widthDp,options.heightDp,options.transform.a,options.transform.b,
 		options.transform.c,options.transform.d,options.transform.tx,options.transform.ty,
 		static_cast<double>(cachedBounds.left),static_cast<double>(cachedBounds.top),static_cast<double>(cachedBounds.right),static_cast<double>(cachedBounds.bottom)};
@@ -348,7 +435,6 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 		// element keeps the state of one that has never drawn.
 		previousX = previousY = 0; localScale = 0;
 		if (!self) self = std::make_shared<VectorGeometry*>(this);
-		if (!sharedPaths) sharedPaths = std::make_shared<const std::vector<VectorPath>>(paths);
 		VectorCompileBatch::Request request;
 		request.owner = self; request.generation = compileGeneration; request.paths = sharedPaths;
 		request.options = options; request.signature = signature; request.element = element.GetId();
@@ -364,7 +450,13 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	bool moving = false;
 	if (valid) {
 		moving = !SameCompilation(signature,previous);
-		for (size_t i = 0; moving && i < signature.size(); ++i) if (i != 6 && i != 7 && signature[i] != previous[i]) moving = false;
+		// The region it compiles for (8 to 11) may change as it slides, under
+		// a clip that moves with it or a region that follows its own box; it
+		// is still moving, and keeps the compilations it made where that
+		// region differed. An element that stays put under a changing clip
+		// compiles exactly.
+		moving = moving && sliding;
+		for (size_t i = 0; moving && i < 6; ++i) if (signature[i] != previous[i]) moving = false;
 	}
 	previous = signature; valid = true;
 	slidingRenders = moving ? std::min(slidingRenders+1,SlidingHalfPhaseRenders) : 0;
@@ -458,7 +550,10 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	renderReady=true; drawCached();
 }
 bool VectorGeometry::UpdateReplayProjection(Rml::Element& element, const Rml::Matrix4f& transform) {
+	const auto& paths = Paths();
 	if (paths.empty()) return true;
+	const bool hostAntialias = !host || host->Antialias();
+	if (hostAntialias != cachedAntialias) return false;
 	const auto* context=element.GetContext();
 	if (!context) return false;
 	const float density=context->GetDensityIndependentPixelRatio();
@@ -520,12 +615,74 @@ bool VectorElement::UpdateReplayProjection() {
 }
 void VectorElement::SetCanonicalText(const std::string& value) {
 	if (legacyText) text=value;
+	else if (!literalText && HasColorEscapes(value)) SetInnerRML(BuildColoredRml(value,authoredTextAlpha));
 	else SetInnerRML(Rml::StringUtilities::EncodeRml(value));
+}
+void VectorElement::SetColoredTextRun(std::shared_ptr<const TextRun> run, std::vector<std::array<std::uint8_t,4>> glyphRgba, Rml::Vector2f lineOffset) {
+	if (coloredRun==run && coloredGlyphRgba==glyphRgba &&
+		std::abs(coloredLineOffset.x-lineOffset.x)<=1e-4f && std::abs(coloredLineOffset.y-lineOffset.y)<=1e-4f) return;
+	coloredRun=std::move(run);
+	coloredGlyphRgba=std::move(glyphRgba);
+	coloredLineOffset=lineOffset;
+	coloredDirty=true;
+}
+void VectorElement::ClearColoredTextRun() {
+	if (!coloredRun && coloredGeometry.empty()) return;
+	coloredRun.reset();
+	coloredGlyphRgba.clear();
+	coloredGeometry.clear();
+	coloredTextures.clear();
+	coloredBuiltOpacity=-1.f;
+	coloredDirty=false;
+}
+void VectorElement::RenderColoredText() {
+	if (!coloredRun || coloredRun->glyphs.empty()) return;
+	auto* manager=GetRenderManager(); if (!manager) return;
+	const float opacity=std::clamp(GetComputedValues().opacity(),0.f,1.f);
+	if (opacity<=0.f) return;
+	if (coloredDirty || std::abs(opacity-coloredBuiltOpacity)>1e-4f) {
+		coloredGeometry.clear(); coloredTextures.clear();
+		std::vector<std::pair<std::string,Rml::Mesh>> batches;
+		const auto& glyphs=coloredRun->glyphs;
+		for (std::size_t i=0;i<glyphs.size();++i) {
+			const auto& record=glyphs[i];
+			const auto& glyph=record.glyph;
+			if (glyph.material.empty() || glyph.width<=0 || glyph.height<=0) continue;
+			if (batches.empty() || batches.back().first!=glyph.material) batches.emplace_back(glyph.material,Rml::Mesh{});
+			auto& mesh=batches.back().second;
+			const int base=static_cast<int>(mesh.vertices.size());
+			const std::array<std::uint8_t,4> rgba=i<coloredGlyphRgba.size() ? coloredGlyphRgba[i] : std::array<std::uint8_t,4>{255,255,255,255};
+			const float alpha=(rgba[3]/255.f)*opacity;
+			const auto premul=[](std::uint8_t channel, float a) {
+				return static_cast<Rml::byte>(std::lround(std::clamp(channel*a,0.f,255.f)));
+			};
+			const Rml::ColourbPremultiplied tint(
+				premul(rgba[0],alpha), premul(rgba[1],alpha), premul(rgba[2],alpha),
+				static_cast<Rml::byte>(std::lround(std::clamp(alpha*255.f,0.f,255.f))));
+			const float x=coloredLineOffset.x+record.penX+glyph.left;
+			const float y=coloredLineOffset.y+glyph.top;
+			mesh.vertices.insert(mesh.vertices.end(), {
+				{{x,y},tint,{glyph.u0,glyph.v0}},
+				{{x+glyph.width,y},tint,{glyph.u1,glyph.v0}},
+				{{x+glyph.width,y+glyph.height},tint,{glyph.u1,glyph.v1}},
+				{{x,y+glyph.height},tint,{glyph.u0,glyph.v1}}});
+			mesh.indices.insert(mesh.indices.end(), {base,base+3,base+1,base+1,base+3,base+2});
+		}
+		for (auto& [material,mesh]:batches) {
+			coloredGeometry.push_back(manager->MakeGeometry(std::move(mesh)));
+			coloredTextures.push_back(manager->LoadTexture("material:"+material));
+		}
+		coloredBuiltOpacity=opacity;
+		coloredDirty=false;
+	}
+	const auto origin=GetAbsoluteOffset(Rml::BoxArea::Content).Round();
+	for (std::size_t i=0;i<coloredGeometry.size();++i) coloredGeometry[i].Render(origin,coloredTextures[i]);
 }
 void VectorElement::OnRender() {
 	paint.Render(*this,true);
 	if (coordinatesImage) RenderImage();
 	if (legacyText) RenderLegacyText();
+	if (coloredRun) RenderColoredText();
 }
 bool VectorElement::IsRenderSuppressed() {
 	// Canonical nodes own stacking contexts. Their isolated opacity filter
@@ -600,7 +757,8 @@ void VectorElement::RenderImage() {
 }
 void VectorElement::RenderLegacyText() {
 	if (!textHost || !GetContext()) return;
-	if (measurements && text.find('^')!=std::string::npos) ++measurements->liveTextRuns;
+	const bool hasEscape=text.find('^')!=std::string::npos;
+	if (measurements && hasEscape) ++measurements->liveTextRuns;
 	const float unit=1.5f*GetContext()->GetDensityIndependentPixelRatio();
 	const auto size=GetBox().GetSize(Rml::BoxArea::Border);
 	Rml::Array<Rml::Vector2f,4> quad;
@@ -613,14 +771,22 @@ void VectorElement::RenderLegacyText() {
 	// Plain glyph layout depends only on these inputs. Escapes can refer to
 	// live key bindings, so those continue to ask the host every frame.
 	const bool relayout=!textLayoutValid || layoutText!=text || layoutFamily!=css.font_family() ||
-		textLayoutSignature!=layoutSignature || text.find('^')!=std::string::npos;
+		textLayoutSignature!=layoutSignature || hasEscape;
 	bool changed=false;
 	if (relayout) {
 		std::vector<HudPrimitive> items;
 		if (!textHost->LayoutLegacyText(text,css.font_family(),scale,size.x/unit,size.y/unit,align,legacyTextClip,items)) return;
 		changed=items.size()!=textItems.size() || !std::equal(items.begin(),items.end(),textItems.begin(),
 			[](const auto& a,const auto& b) { return a.material==b.material && a.quad==b.quad && a.uv==b.uv && a.colour==b.colour; });
-		textItems=std::move(items); layoutText=text; layoutFamily=css.font_family();
+		if (changed) {
+			textItems.resize(items.size());
+			for (size_t i=0;i<items.size();++i) {
+				auto& dst=textItems[i]; const auto& src=items[i];
+				if (dst.material!=src.material) dst.material.assign(src.material.data(),src.material.size());
+				dst.quad=src.quad; dst.uv=src.uv; dst.colour=src.colour;
+			}
+		}
+		layoutText=text; layoutFamily=css.font_family();
 		textLayoutSignature=layoutSignature; textLayoutValid=true;
 	}
 	std::array<float,12> signature{quad[0].x,quad[0].y,quad[1].x,quad[1].y,quad[3].x,quad[3].y,
@@ -679,9 +845,15 @@ void VectorElement::Configure(const Node& node, Host& owner, RuntimeStatistics& 
 			}
 		});
 	legacyText=node.legacyText; legacyTextClip=node.legacyTextClip; textHost=&owner;
+	authoredTextAlpha=255;
+	if (const auto found=node.properties.find("color"); found!=node.properties.end() && found->second.type==ValueType::Colour) {
+		authoredTextAlpha=static_cast<std::uint8_t>(std::lround(std::clamp(found->second.data[3],0.0,1.0)*255.0));
+	}
+	ClearColoredTextRun();
 	textItems.clear(); textGeometry.clear(); textTextures.clear();
 	textLayoutValid=false;
-	paint.Configure(node.paths,owner,measurements);
+	if (node.sharedPaths) paint.Configure(node.sharedPaths,owner,measurements);
+	else paint.Configure(node.paths,owner,measurements);
 	mask.Configure(node.mask ? *node.mask : std::vector<VectorPath>{},owner,measurements);
 	coordinatesImage=HasImageCoordinates(node);
 	// A leaf's opacity is its isolated layer's composite, which reads the live
@@ -705,6 +877,19 @@ void VectorElement::Configure(const Node& node, Host& owner, RuntimeStatistics& 
 		if (const auto found=node.properties.find(property);found!=node.properties.end()) {
 			if (!backdropFault) backdropFault=std::make_shared<std::array<float,3>>(std::array<float,3>{0,0,0});
 			SetBackdropFault(BackdropFaultIndex(property),float(found->second.data[0]));
+		}
+	backdropDeath.reset();
+	for (const auto* property : {"backdrop-death-grade","backdrop-death-trauma","backdrop-death-tunnel",
+		"backdrop-death-pulse","backdrop-death-focus-x","backdrop-death-focus-y","backdrop-death-strogg","backdrop-death-defocus"})
+		if (const auto found=node.properties.find(property);found!=node.properties.end()) {
+			if (!backdropDeath) backdropDeath=std::make_shared<std::array<float,8>>(std::array<float,8>{0,0,0,0,.5f,.5f,0,1});
+			SetBackdropDeath(BackdropDeathIndex(property),float(found->second.data[0]));
+		}
+	backdropWake.reset();
+	for (const auto* property : {"backdrop-wake-focus","backdrop-wake-lids","backdrop-wake-drift","backdrop-wake-warmth"})
+		if (const auto found=node.properties.find(property);found!=node.properties.end()) {
+			if (!backdropWake) backdropWake=std::make_shared<std::array<float,4>>(std::array<float,4>{0,0,0,0});
+			SetBackdropWake(BackdropWakeIndex(property),float(found->second.data[0]));
 		}
 }
 namespace {

@@ -227,7 +227,10 @@ void R_ListRenderLightDefs_f( const idCmdArgs &args ) {
 		}
 		totalRef += rCount;
 
-		common->Printf( "%4i: %3i intr %2i refs %s\n", i, iCount, rCount, ldef->lightShader->GetName());
+		// the origin identifies an authored light for r_singleLight
+		common->Printf( "%4i: %3i intr %2i refs %s at %s\n", i, iCount, rCount,
+			ldef->lightShader != NULL ? ldef->lightShader->GetName() : "<null>",
+			ldef->parms.origin.ToString( 0 ) );
 		active++;
 	}
 
@@ -271,7 +274,9 @@ void R_ListRenderEntityDefs_f( const idCmdArgs &args ) {
 		}
 		totalRef += rCount;
 
-		common->Printf( "%4i: %3i intr %2i refs %s\n", i, iCount, rCount, mdef->parms.hModel->Name());
+		common->Printf( "%4i: %3i intr %2i refs %s (%.0f %.0f %.0f)\n", i, iCount, rCount,
+			mdef->parms.hModel != NULL ? mdef->parms.hModel->Name() : "<null>",
+			mdef->parms.origin.x, mdef->parms.origin.y, mdef->parms.origin.z );
 		active++;
 	}
 
@@ -296,10 +301,13 @@ idRenderWorldLocal::idRenderWorldLocal() {
 
 	portalAreas = NULL;
 	numPortalAreas = 0;
+	connectedAreaNum = 0;
 
 	lightGridAvailabilityFrame = -1;
 	anyLightGridAvailable = false;
 	lightGridPackFile = NULL;
+
+	areaScreenRect = NULL;
 
 	doublePortals = NULL;
 	numInterAreaPortals = 0;
@@ -309,6 +317,9 @@ idRenderWorldLocal::idRenderWorldLocal() {
 	interactionTableWidth = 0;
 	interactionTableHeight = 0;
 	pendingDemoTimeOffset = false;
+
+	forcedAmbientLightHandle = -1;
+	forcedAmbientLightLevel = 0.0f;
 }
 
 /*
@@ -319,6 +330,11 @@ idRenderWorldLocal::~idRenderWorldLocal
 idRenderWorldLocal::~idRenderWorldLocal() {
 	R_RenderThread_Sync( "world" );
 	R_CancelLightSweep( this );
+	for ( int i = 0; i < pendingDefOps.Num(); i++ ) {
+		delete pendingDefOps[i].winding;
+		pendingDefOps[i].winding = NULL;
+	}
+	pendingDefOps.Clear();
 	// free all the entityDefs, lightDefs, portals, etc
 	FreeWorld();
 
@@ -367,6 +383,29 @@ idRenderWorldLocal::pendingDefOp_t *idRenderWorldLocal::QueueDefOp( pendingDefOp
 	if ( !R_RenderThread_InFlight() || R_RenderThread_OnRenderThread() || R_RenderThread_FrontEndMayOverlap() ) {
 		return NULL;
 	}
+	// If the game frees an entity or light after updating it during the same
+	// in-flight frame, cancel earlier queued ops for that handle so
+	// ApplyPendingDefOps never dereferences game-owned pointers (joints,
+	// callbackData, gui) that the caller freed right after FreeEntityDef/FreeLightDef.
+	if ( type == PENDING_FREE_ENTITY ) {
+		for ( int i = 0; i < pendingDefOps.Num(); i++ ) {
+			pendingDefOp_t &prev = pendingDefOps[i];
+			if ( prev.handle == handle && ( prev.type == PENDING_UPDATE_ENTITY
+					|| prev.type == PENDING_DECAL || prev.type == PENDING_OVERLAY
+					|| prev.type == PENDING_REMOVE_DECALS ) ) {
+				delete prev.winding;
+				prev.winding = NULL;
+				prev.type = PENDING_CANCELLED;
+			}
+		}
+	} else if ( type == PENDING_FREE_LIGHT ) {
+		for ( int i = 0; i < pendingDefOps.Num(); i++ ) {
+			pendingDefOp_t &prev = pendingDefOps[i];
+			if ( prev.handle == handle && prev.type == PENDING_UPDATE_LIGHT ) {
+				prev.type = PENDING_CANCELLED;
+			}
+		}
+	}
 	pendingDefOp_t &op = pendingDefOps.Alloc();
 	op.type = type;
 	op.handle = handle;
@@ -409,6 +448,8 @@ void idRenderWorldLocal::ApplyPendingDefOps( void ) {
 		// nothing is in flight, so an applied call queues nothing more
 		pendingDefOp_t &op = pendingDefOps[i];
 		switch ( op.type ) {
+			case PENDING_CANCELLED:
+				break;
 			case PENDING_UPDATE_ENTITY:
 				UpdateEntityDef( op.handle, &op.entity );
 				break;
@@ -468,11 +509,49 @@ ResizeInteractionTable
 ===================
 */
 void idRenderWorldLocal::ResizeInteractionTable() {
-	// we overflowed the interaction table, so dump it
-	// we may want to resize this in the future if it turns out to be common
-	common->Printf( "idRenderWorldLocal::ResizeInteractionTable: overflowed interactionTableWidth, dumping\n" );
+	// openQ4: the table is sized once, with 100 spare entity and light slots,
+	// and id dumped it on overflow ("we may want to resize this in the future
+	// if it turns out to be common"). It is common: The Awakening's maps spawn
+	// past the spare slots, and without the table every visible light walked
+	// each entity's interaction list, every view, for the rest of the map.
+	// Grow it by half instead and refill it from the lights' interaction
+	// chains, which hold exactly what the table held (a light awaiting its
+	// frame's end has already left both lightDefs and the table).
+	const int newWidth = Max( entityDefs.Num() + 100, interactionTableWidth + interactionTableWidth / 2 );
+	const int newHeight = Max( lightDefs.Num() + 100, interactionTableHeight + interactionTableHeight / 2 );
+	static const size_t MAX_INTERACTION_TABLE_BYTES = 256u * 1024u * 1024u;
+	const size_t maxEntries = MAX_INTERACTION_TABLE_BYTES / sizeof( *interactionTable );
+	const bool overflowed = ( newWidth <= 0 || newHeight <= 0
+		|| static_cast<size_t>( newWidth ) > maxEntries / static_cast<size_t>( newHeight ) );
+	const size_t newBytes = overflowed
+		? ( MAX_INTERACTION_TABLE_BYTES + 1u )
+		: ( static_cast<size_t>( newWidth ) * static_cast<size_t>( newHeight ) * sizeof( *interactionTable ) );
+	if ( overflowed || newBytes > MAX_INTERACTION_TABLE_BYTES ) {
+		common->Printf( "idRenderWorldLocal::ResizeInteractionTable: %d x %d exceeds %zu bytes; dropping the table\n",
+			newWidth, newHeight, MAX_INTERACTION_TABLE_BYTES );
+		R_StaticFree( interactionTable );
+		interactionTable = NULL;
+		return;
+	}
+	idInteraction **newTable = static_cast<idInteraction **>( R_ClearedStaticAlloc( newBytes ) );
+	for ( int i = 0; i < lightDefs.Num(); i++ ) {
+		const idRenderLightLocal *ldef = lightDefs[i];
+		if ( ldef == NULL || ldef->interactionTableDetached ) {
+			continue;
+		}
+		for ( idInteraction *inter = ldef->firstInteraction; inter != NULL; inter = inter->lightNext ) {
+			if ( inter->entityDef == NULL ) {
+				continue;
+			}
+			newTable[ static_cast<size_t>( ldef->index ) * static_cast<size_t>( newWidth ) + static_cast<size_t>( inter->entityDef->index ) ] = inter;
+		}
+	}
 	R_StaticFree( interactionTable );
-	interactionTable = NULL;
+	interactionTable = newTable;
+	common->DPrintf( "idRenderWorldLocal::ResizeInteractionTable: grown to %d entities x %d lights (%zu bytes)\n",
+		newWidth, newHeight, newBytes );
+	interactionTableWidth = newWidth;
+	interactionTableHeight = newHeight;
 }
 
 /*
@@ -515,6 +594,12 @@ bool idRenderWorldLocal::UpdateEffectDef(qhandle_t effectHandle, const renderEff
 		def->world = this;
 		def->dynamicModel = NULL;
 		def->dynamicModelFrameCount = 0;
+		def->cullOriginValid = false;
+		def->cullAreasValid = false;
+		def->cachedRenderBoundsModel = NULL;
+		def->cachedRenderBoundsFrame = -1;
+		def->cachedRenderBoundsHasBounds = false;
+		def->cachedRenderBounds.Clear();
 		def->updateFramenum = -1;
 		def->newEffect = false;
 		def->expired = true;
@@ -735,7 +820,6 @@ void idRenderWorldLocal::UpdateEntityDef( qhandle_t entityHandle, const renderEn
 			&& re->hModel == def->parms.hModel
 			&& re->hModel->IsDynamicModel() == DM_CACHED
 			&& re->callback == NULL
-			&& def->parms.callback == NULL
 			&& re->callbackData == def->parms.callbackData
 			&& re->customShader == def->parms.customShader
 			&& re->customSkin == def->parms.customSkin
@@ -743,10 +827,10 @@ void idRenderWorldLocal::UpdateEntityDef( qhandle_t entityHandle, const renderEn
 			&& re->suppressSurfaceMask == def->parms.suppressSurfaceMask
 			&& re->suppressLOD == def->parms.suppressLOD
 			&& re->numJoints == def->parms.numJoints
-			&& re->joints == def->parms.joints
+			&& ( ( re->joints == NULL ) == ( def->parms.joints == NULL ) )
 			&& memcmp( re->shaderParms, def->parms.shaderParms, sizeof( re->shaderParms ) ) == 0 ) {
 			if ( re->joints == NULL ) {
-				keepDynamicModel = true;
+				keepDynamicModel = ( def->parms.callback == NULL );
 			} else if ( def->dynamicModelJointsHashValid
 				&& R_HashJointMatrices( re->joints, re->numJoints ) == def->dynamicModelJointsHash ) {
 				keepDynamicModel = true;
@@ -766,6 +850,53 @@ void idRenderWorldLocal::UpdateEntityDef( qhandle_t entityHandle, const renderEn
 					&& !session->writeDemo
 					&& memcmp( re, &def->parms, sizeof( *re ) ) == 0 ) {
 					tr.pc.c_entityUpdatesElided++;
+					def->lastModifiedFrameNum = tr.frameCount;
+					return;
+				}
+			}
+		}
+
+		// Non-callback entities (including presentation-posed skeletons and static
+		// models whose shaderParms update) keep their area references and
+		// interaction links when placement, reference bounds, model, and
+		// interaction-routing flags are unchanged.
+		if ( r_useRepeatedStateReuse.GetBool()
+			&& !re->forceUpdate
+			&& !session->readDemo
+			&& !session->writeDemo
+			&& re->callback == NULL
+			&& re->hModel != NULL
+			&& re->hModel == def->parms.hModel
+			&& def->entityRefs != NULL
+			&& re->axis == def->parms.axis
+			&& re->origin == def->parms.origin
+			&& re->callbackData == def->parms.callbackData
+			&& re->customShader == def->parms.customShader
+			&& re->customSkin == def->parms.customSkin
+			&& re->referenceShader == def->parms.referenceShader
+			&& re->suppressSurfaceMask == def->parms.suppressSurfaceMask
+			&& re->suppressLOD == def->parms.suppressLOD
+			&& re->noShadow == def->parms.noShadow
+			&& re->noSelfShadow == def->parms.noSelfShadow
+			&& re->noDynamicInteractions == def->parms.noDynamicInteractions
+			&& re->suppressSurfaceInViewID == def->parms.suppressSurfaceInViewID
+			&& re->suppressShadowInViewID == def->parms.suppressShadowInViewID
+			&& re->suppressShadowInLightID == def->parms.suppressShadowInLightID
+			&& re->allowSurfaceInViewID == def->parms.allowSurfaceInViewID
+			&& re->weaponDepthHackInViewID == def->parms.weaponDepthHackInViewID
+			&& re->modelDepthHack == def->parms.modelDepthHack ) {
+			const dynamicModel_t dynType = re->hModel->IsDynamicModel();
+			if ( dynType == DM_STATIC || dynType == DM_CACHED ) {
+				const idBounds newBounds = re->hModel->Bounds( re );
+				if ( !newBounds.IsCleared() && newBounds == def->referenceBounds ) {
+					if ( dynType == DM_STATIC || keepDynamicModel ) {
+						tr.pc.c_entityUpdatesElided++;
+						def->parms = *re;
+						def->lastModifiedFrameNum = tr.frameCount;
+						return;
+					}
+					R_ClearEntityDefDynamicModel( def );
+					def->parms = *re;
 					def->lastModifiedFrameNum = tr.frameCount;
 					return;
 				}
@@ -1061,6 +1192,21 @@ void idRenderWorldLocal::FreeLightDef( qhandle_t lightHandle ) {
 	}
 
 	if ( light->referencedFrameNum == tr.frameCount || R_RenderThread_InFlight() ) {
+		// The frame still draws this light, so its interactions live until the
+		// frame ends. Take them out of the interaction table now: the handle can
+		// be reused this frame, and a table built before the frame ends (the
+		// first game frame's GenerateAllInteractions, after a load) walks
+		// lightDefs and would never see them. Either way their table slots would
+		// not be theirs when FreeDeferredLightDefs unlinks them.
+		if ( interactionTable ) {
+			for ( idInteraction *inter = light->firstInteraction; inter != NULL; inter = inter->lightNext ) {
+				const int index = light->index * interactionTableWidth + inter->entityDef->index;
+				if ( interactionTable[index] == inter ) {
+					interactionTable[index] = NULL;
+				}
+			}
+		}
+		light->interactionTableDetached = true;
 		deferredFreeLightDefs.Append( light );
 		lightDefs[lightHandle] = NULL;
 		return;
@@ -1305,6 +1451,126 @@ void idRenderWorldLocal::SetRenderView( const renderView_t *renderView ) {
 
 /*
 ====================
+R_ForcedAmbientLightMaterial
+
+The light shader of the r_forceAmbient light: an ambient light (non-directional
+bump mapping, no specular, no shadows) whose projection and falloff are flat, so
+every surface it covers gets the same level. Generated here rather than taken
+from a material file: lights/ambientLight in the stock lights.mtr projects
+gfx/lights/squarelight1a, which would darken toward the light's edges. The
+definition is the built-in default text idMaterial::SetDefaultText gives this
+name, so it survives a decl purge or reloadDecls, and an implicit declaration
+stays out of the network decl checksum. InitFromMap calls this during the
+level load, so the parse is part of the load and not a non-precached decl.
+====================
+*/
+const idMaterial *R_ForcedAmbientLightMaterial( void ) {
+	const idMaterial *material = declManager->FindMaterial( "_forcedAmbientLight" );
+	return ( material != NULL && material->IsAmbientLight() ) ? material : NULL;
+}
+
+/*
+====================
+idRenderWorldLocal::IsForcedAmbientLight
+====================
+*/
+bool idRenderWorldLocal::IsForcedAmbientLight( const idRenderLightLocal *light ) const {
+	return light != NULL && forcedAmbientLightHandle >= 0 && light->index == forcedAmbientLightHandle
+		&& forcedAmbientLightHandle < lightDefs.Num() && lightDefs[ forcedAmbientLightHandle ] == light;
+}
+
+/*
+====================
+idRenderWorldLocal::UpdateForcedAmbientLight
+
+r_forceAmbient, the Ambient Light setting, as retail describes it: "Force a
+single ambient light throughout the level if > 0 (intensity 0..1)". While it is
+above zero, a map's world holds one ambient light of that intensity covering the
+whole map. It lights every surface through the ordinary interaction path of
+whichever back end draws the view, so surfaces keep their own colour and detail;
+the earlier full-screen lift toward white washed them out instead.
+
+The light is a point light centred on the map with twice its extent as radius,
+so the whole map sits well inside its flat projection. Its area is cleared every
+frame: from the map's centre it could otherwise land in an area behind a closed
+door and be culled for the whole view. Worlds without a map (GUI model windows)
+are left alone.
+====================
+*/
+void idRenderWorldLocal::UpdateForcedAmbientLight( void ) {
+	const float level = idMath::ClampFloat( 0.0f, 1.0f, r_forceAmbient.GetFloat() );
+	idRenderLightLocal *existing = ( forcedAmbientLightHandle >= 0 && forcedAmbientLightHandle < lightDefs.Num() )
+		? lightDefs[ forcedAmbientLightHandle ] : NULL;
+	const idMaterial *material = R_ForcedAmbientLightMaterial();
+	if ( existing != NULL && existing->lightShader != material ) {
+		existing = NULL;	// the handle went with the defs of a previous map
+	}
+	if ( existing == NULL ) {
+		forcedAmbientLightHandle = -1;
+	}
+
+	const bool wanted = level > 0.0f && material != NULL && mapName.Length() > 0
+		&& numPortalAreas > 0 && localModels.Num() > 0;
+	if ( !wanted ) {
+		if ( existing != NULL ) {
+			FreeLightDef( forcedAmbientLightHandle );
+		}
+		forcedAmbientLightHandle = -1;
+		forcedAmbientLightLevel = 0.0f;
+		return;
+	}
+
+	if ( existing != NULL ) {
+		if ( level != forcedAmbientLightLevel ) {
+			// only the colour changes, so the derived data and interactions stay
+			renderLight_t parms = existing->parms;
+			parms.shaderParms[ SHADERPARM_RED ] = level;
+			parms.shaderParms[ SHADERPARM_GREEN ] = level;
+			parms.shaderParms[ SHADERPARM_BLUE ] = level;
+			UpdateLightDef( forcedAmbientLightHandle, &parms );
+			forcedAmbientLightLevel = level;
+		}
+	} else {
+		idBounds bounds;
+		bounds.Clear();
+		for ( int i = 0; i < localModels.Num(); i++ ) {
+			if ( localModels[ i ] != NULL ) {
+				bounds.AddBounds( localModels[ i ]->Bounds() );
+			}
+		}
+		if ( bounds.IsCleared() ) {
+			return;
+		}
+		const idVec3 halfSize = ( bounds[ 1 ] - bounds[ 0 ] ) * 0.5f;
+
+		renderLight_t parms;
+		memset( &parms, 0, sizeof( parms ) );
+		parms.axis.Identity();
+		parms.origin = bounds.GetCenter();
+		parms.pointLight = true;
+		for ( int i = 0; i < 3; i++ ) {
+			parms.lightRadius[ i ] = Max( halfSize[ i ], 64.0f ) * 2.0f + 64.0f;
+		}
+		parms.shader = material;
+		parms.noShadows = true;
+		parms.noSpecular = true;
+		parms.detailLevel = DEFAULT_LIGHT_DETAIL_LEVEL;
+		parms.shaderParms[ SHADERPARM_RED ] = level;
+		parms.shaderParms[ SHADERPARM_GREEN ] = level;
+		parms.shaderParms[ SHADERPARM_BLUE ] = level;
+		parms.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
+		forcedAmbientLightHandle = AddLightDef( &parms );
+		forcedAmbientLightLevel = level;
+	}
+
+	if ( forcedAmbientLightHandle >= 0 && forcedAmbientLightHandle < lightDefs.Num()
+			&& lightDefs[ forcedAmbientLightHandle ] != NULL ) {
+		lightDefs[ forcedAmbientLightHandle ]->areaNum = -1;
+	}
+}
+
+/*
+====================
 RenderScene
 
 Draw a 3D view into a part of the window, then return
@@ -1319,7 +1585,7 @@ void idRenderWorldLocal::RenderScene( const renderView_t *renderView, int render
 #ifndef	ID_DEDICATED
 	renderView_t	copy;
 
-	if ( !glConfig.isInitialized ) {
+	if ( !glConfig.isInitialized || renderView == NULL ) {
 		return;
 	}
 
@@ -1331,13 +1597,34 @@ void idRenderWorldLocal::RenderScene( const renderView_t *renderView, int render
 		return;
 	}
 
-	if ( renderView->fov_x <= 0 || renderView->fov_y <= 0 ) {
+	if ( !( renderView->fov_x > 0.0f && renderView->fov_x < 180.0f && renderView->fov_y > 0.0f && renderView->fov_y < 180.0f ) ) {
 		common->Error( "idRenderWorld::RenderScene: bad FOVs: %f, %f", renderView->fov_x, renderView->fov_y );
+	}
+
+	// A model window (renderDef) in a GUI that is shown on a world surface
+	// asks for its scene from inside R_RenderGuiSurf, in the middle of the
+	// view that shows the GUI. Going on would flush the GUI's quads drawn so
+	// far as a full-screen 2D view, render the model's world into a rectangle
+	// of the screen under the view being built, and replace tr.primaryWorld
+	// and tr.primaryView, which the back ends read to find the main scene:
+	// the game's view lost its lighting or its post chain, differently from
+	// launch to launch and between the renderers. A model window can only
+	// draw where 2D is drawn outside a view (a full-screen GUI); here it is
+	// left out and the rest of the GUI draws on its surface.
+	if ( tr.guiRecursionLevel > 0 && ( renderFlags & RF_INDEPENDENT_VIEW ) == 0 ) {
+		static bool warned = false;
+		if ( !warned ) {
+			warned = true;
+			common->Warning( "a GUI on a world surface holds a model window (renderDef): it is not drawn there" );
+		}
+		return;
 	}
 
 	// close any gui drawing
 	tr.guiModel->EmitFullScreen();
 	tr.guiModel->Clear();
+
+	UpdateForcedAmbientLight();
 
 	int startTime = Sys_Milliseconds();
 	const bool independent = (renderFlags & RF_INDEPENDENT_VIEW) != 0;
@@ -1354,6 +1641,10 @@ void idRenderWorldLocal::RenderScene( const renderView_t *renderView, int render
 	viewDef_t		*parms = (viewDef_t *)R_ClearedFrameAlloc( sizeof( *parms ) );
 	parms->renderView = *renderView;
 	parms->renderFlags = renderFlags;
+	R_DepthOfField_LatchRequest( parms );
+	parms->underwaterAmount = tr.underwaterAmount;
+	parms->underwaterTint = tr.underwaterTint;
+	parms->underwaterFogDistance = tr.underwaterFogDistance;
 
 	// an off-axis eye frustum must enclose its axis with finite, ordered
 	// tangents; anything else renders through the symmetric fov_x/fov_y
@@ -2392,29 +2683,49 @@ void idRenderWorldLocal::GenerateAllInteractions() {
 
 	// build the interaction table
 	if ( r_useInteractionTable.GetBool() ) {
+		if ( interactionTable != NULL ) {
+			R_StaticFree( interactionTable );
+			interactionTable = NULL;
+		}
 		interactionTableWidth = entityDefs.Num() + 100;
 		interactionTableHeight = lightDefs.Num() + 100;
-		int	size =  interactionTableWidth * interactionTableHeight * sizeof( *interactionTable );
-		interactionTable = (idInteraction **)R_ClearedStaticAlloc( size );
+		static const size_t MAX_INTERACTION_TABLE_BYTES = 256u * 1024u * 1024u;
+		const size_t maxEntries = MAX_INTERACTION_TABLE_BYTES / sizeof( *interactionTable );
+		const bool overflowed = ( interactionTableWidth <= 0 || interactionTableHeight <= 0
+			|| static_cast<size_t>( interactionTableWidth ) > maxEntries / static_cast<size_t>( interactionTableHeight ) );
+		const size_t size = overflowed
+			? ( MAX_INTERACTION_TABLE_BYTES + 1u )
+			: ( static_cast<size_t>( interactionTableWidth ) * static_cast<size_t>( interactionTableHeight ) * sizeof( *interactionTable ) );
+		if ( overflowed || size > MAX_INTERACTION_TABLE_BYTES ) {
+			common->Printf( "idRenderWorld::GenerateAllInteractions: %d x %d exceeds %zu bytes; skipping interactionTable\n",
+				interactionTableWidth, interactionTableHeight, MAX_INTERACTION_TABLE_BYTES );
+			interactionTableWidth = 0;
+			interactionTableHeight = 0;
+		} else {
+			interactionTable = (idInteraction **)R_ClearedStaticAlloc( size );
 
-		int	count = 0;
-		for ( int i = 0 ; i < this->lightDefs.Num() ; i++ ) {
-			idRenderLightLocal	*ldef = this->lightDefs[i];
-			if ( !ldef ) {
-				continue;
-			}
-			idInteraction	*inter;
-			for ( inter = ldef->firstInteraction; inter != NULL; inter = inter->lightNext ) {
-				idRenderEntityLocal	*edef = inter->entityDef;
-				int index = ldef->index * interactionTableWidth + edef->index;
+			int	count = 0;
+			for ( int i = 0 ; i < this->lightDefs.Num() ; i++ ) {
+				idRenderLightLocal	*ldef = this->lightDefs[i];
+				if ( !ldef || ldef->interactionTableDetached ) {
+					continue;
+				}
+				idInteraction	*inter;
+				for ( inter = ldef->firstInteraction; inter != NULL; inter = inter->lightNext ) {
+					idRenderEntityLocal	*edef = inter->entityDef;
+					if ( edef == NULL ) {
+						continue;
+					}
+					const size_t index = static_cast<size_t>( ldef->index ) * static_cast<size_t>( interactionTableWidth ) + static_cast<size_t>( edef->index );
 
-				interactionTable[ index ] = inter;
-				count++;
+					interactionTable[ index ] = inter;
+					count++;
+				}
 			}
+
+			common->Printf( "interactionTable size: %zu bytes\n", size );
+			common->Printf( "%i interaction take %zu bytes\n", count, count * sizeof( idInteraction ) );
 		}
-
-		common->Printf( "interactionTable size: %i bytes\n", size );
-		common->Printf( "%i interaction take %zu bytes\n", count, count * sizeof( idInteraction ) );
 	}
 
 	// entities flagged as noDynamicInteractions will no longer make any
@@ -2450,6 +2761,11 @@ PushPolytopeIntoTree
 Quake 4 uses an oriented-box BSP walk for entity refs. The older
 bounding-sphere path can drop thin inline models entirely when all of the
 derived AABB corner points classify into solid space.
+
+A box that only touches a node's plane goes down both sides. A brush model
+built inside world solid with one face flush on an area's boundary (a
+caulk-backed floor or pane) reaches its area only through that face; sent to
+the solid side alone, it was in no area and never drawn.
 ==================
 */
 void idRenderWorldLocal::PushPolytopeIntoTree_r( idRenderEntityLocal *def, idRenderLightLocal *light, const idBox &box, const idVec3 *points, int numPoints, int nodeNum ) {
@@ -2457,9 +2773,11 @@ void idRenderWorldLocal::PushPolytopeIntoTree_r( idRenderEntityLocal *def, idRen
 		areaNode_t *node = areaNodes + nodeNum;
 
 		if ( r_useNodeCommonChildren.GetBool() &&
-			node->commonChildrenArea != CHILDREN_HAVE_MULTIPLE_AREAS &&
-			portalAreas[ node->commonChildrenArea ].viewCount == tr.viewCount ) {
-			return;
+			node->commonChildrenArea != CHILDREN_HAVE_MULTIPLE_AREAS ) {
+			if ( node->commonChildrenArea == AREANUM_SOLID ||
+				portalAreas[ node->commonChildrenArea ].refCount == tr.areaRefCount ) {
+				return;
+			}
 		}
 
 		const idVec3 normal = node->plane.Normal();
@@ -2471,7 +2789,7 @@ void idRenderWorldLocal::PushPolytopeIntoTree_r( idRenderEntityLocal *def, idRen
 			idMath::Fabs( ( axis[1] * normal ) * extents[1] ) +
 			idMath::Fabs( ( axis[2] * normal ) * extents[2] );
 
-		if ( distance - radius >= 0.0f ) {
+		if ( distance - radius > 0.0f ) {
 			nodeNum = node->children[0];
 			if ( !nodeNum ) {
 				return;
@@ -2479,7 +2797,7 @@ void idRenderWorldLocal::PushPolytopeIntoTree_r( idRenderEntityLocal *def, idRen
 			continue;
 		}
 
-		if ( distance + radius <= 0.0f ) {
+		if ( distance + radius < 0.0f ) {
 			nodeNum = node->children[1];
 			if ( !nodeNum ) {
 				return;
@@ -2535,10 +2853,10 @@ void idRenderWorldLocal::PushPolytopeIntoTree_r( idRenderEntityLocal *def, idRen
 	}
 
 	portalArea_t *area = &portalAreas[ -1 - nodeNum ];
-	if ( area->viewCount == tr.viewCount ) {
+	if ( area->refCount == tr.areaRefCount ) {
 		return;
 	}
-	area->viewCount = tr.viewCount;
+	area->refCount = tr.areaRefCount;
 
 	if ( def ) {
 		AddEntityRefToArea( def, area );
@@ -2565,7 +2883,7 @@ Used for both light volumes and model volumes.
 This does not clip the points by the planes, so some slop
 occurs.
 
-tr.viewCount should be bumped before calling, allowing it
+tr.areaRefCount should be bumped before calling, allowing it
 to prevent double checking areas.
 
 We might alternatively choose to do this with an area flow.
@@ -2582,10 +2900,10 @@ void idRenderWorldLocal::PushVolumeIntoTree_r( idRenderEntityLocal *def, idRende
 		int		areaNum = -1 - nodeNum;
 
 		area = &portalAreas[ areaNum ];
-		if ( area->viewCount == tr.viewCount ) {
+		if ( area->refCount == tr.areaRefCount ) {
 			return;	// already added a reference here
 		}
-		area->viewCount = tr.viewCount;
+		area->refCount = tr.areaRefCount;
 
 		if ( def ) {
 			AddEntityRefToArea( def, area );
@@ -2603,11 +2921,14 @@ void idRenderWorldLocal::PushVolumeIntoTree_r( idRenderEntityLocal *def, idRende
 	// we have already marked, we can early out
 	if ( r_useNodeCommonChildren.GetBool() &&
 		node->commonChildrenArea != CHILDREN_HAVE_MULTIPLE_AREAS ) {
+		if ( node->commonChildrenArea == AREANUM_SOLID ) {
+			return;
+		}
 		// note that we do NOT try to set a reference in this area
 		// yet, because the test volume may yet wind up being in the
 		// solid part, which would cause bounds slightly poked into
 		// a wall to show up in the next room
-		if ( portalAreas[ node->commonChildrenArea ].viewCount == tr.viewCount ) {
+		if ( portalAreas[ node->commonChildrenArea ].refCount == tr.areaRefCount ) {
 			return;
 		}
 	}
@@ -2632,70 +2953,19 @@ void idRenderWorldLocal::PushVolumeIntoTree_r( idRenderEntityLocal *def, idRende
 
 	// exact check all the points against the node plane
 	front = back = false;
-#ifdef MACOS_X	//loop unrolling & pre-fetching for performance
 	const idVec3 norm = node->plane.Normal();
 	const float plane3 = node->plane[3];
-	float D0, D1, D2, D3;
-
-	for ( i = 0 ; i < numPoints - 4; i+=4 ) {
-		D0 = points[i+0] * norm + plane3;
-		D1 = points[i+1] * norm + plane3;
-		if ( !front && D0 >= 0.0f ) {
-		    front = true;
-		} else if ( !back && D0 <= 0.0f ) {
-		    back = true;
-		}
-		D2 = points[i+1] * norm + plane3;
-		if ( !front && D1 >= 0.0f ) {
-		    front = true;
-		} else if ( !back && D1 <= 0.0f ) {
-		    back = true;
-		}
-		D3 = points[i+1] * norm + plane3;
-		if ( !front && D2 >= 0.0f ) {
-		    front = true;
-		} else if ( !back && D2 <= 0.0f ) {
-		    back = true;
-		}
-		
-		if ( !front && D3 >= 0.0f ) {
-		    front = true;
-		} else if ( !back && D3 <= 0.0f ) {
-		    back = true;
-		}
-		if ( back && front ) {
-		    break;
-		}
-	}
-	if(!(back && front)) {
-		for (; i < numPoints ; i++ ) {
-			float d;
-			d = points[i] * node->plane.Normal() + node->plane[3];
-			if ( d >= 0.0f ) {
-				front = true;
-			} else if ( d <= 0.0f ) {
-				back = true;
-			}
-			if ( back && front ) {
-				break;
-			}
-		}	
-	}
-#else
 	for ( i = 0 ; i < numPoints ; i++ ) {
-		float d;
-
-		d = points[i] * node->plane.Normal() + node->plane[3];
+		const float d = points[i] * norm + plane3;
 		if ( d >= 0.0f ) {
-		    front = true;
+			front = true;
 		} else if ( d <= 0.0f ) {
-		    back = true;
+			back = true;
 		}
 		if ( back && front ) {
-		    break;
+			break;
 		}
 	}
-#endif
 	if ( front ) {
 		nodeNum = node->children[0];
 		if ( nodeNum ) {	// 0 = solid
@@ -2720,7 +2990,7 @@ void idRenderWorldLocal::PushVolumeIntoTree( idRenderEntityLocal *def, idRenderL
 	float radSquared, lr;
 	idVec3 mid, dir;
 
-	if ( areaNodes == NULL ) {
+	if ( areaNodes == NULL || points == NULL || numPoints <= 0 ) {
 		return;
 	}
 
@@ -3062,8 +3332,15 @@ void idRenderWorldLocal::DebugScreenRect( const idVec4 &color, const idScreenRec
 	idBounds bounds;
 	idVec3 p[4];
 
+	if ( viewDef == NULL ) {
+		return;
+	}
+
 	centerx = ( viewDef->viewport.x2 - viewDef->viewport.x1 ) * 0.5f;
 	centery = ( viewDef->viewport.y2 - viewDef->viewport.y1 ) * 0.5f;
+	if ( centerx <= 0.0f || centery <= 0.0f ) {
+		return;
+	}
 
 	dScale = r_znear.GetFloat() + 1.0f;
 	hScale = dScale * idMath::Tan16( DEG2RAD( viewDef->renderView.fov_x * 0.5f ) );
@@ -3082,7 +3359,7 @@ void idRenderWorldLocal::DebugScreenRect( const idVec4 &color, const idScreenRec
 		p[i] = viewDef->renderView.vieworg + p[i] * viewDef->renderView.viewaxis;
 	}
 	for ( i = 0; i < 4; i++ ) {
-		DebugLine( color, p[i], p[(i+1)&3], false );
+		DebugLine( color, p[i], p[(i+1)&3], lifetime, false );
 	}
 }
 

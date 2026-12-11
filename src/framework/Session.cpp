@@ -33,9 +33,11 @@ If you have questions concerning this license or the applicable additional terms
 #include "Session_local.h"
 #include "NativeInputPublications.h"
 #include "ArenaCampaign.h"
+#include "async/RetailNetDemo.h"
 #include "BuildVersion.h"
 #include "SaveGameReleases.h"
 #include "VRSystemLocal.h"
+#include "SessionVR.h"
 #include "../sys/NetworkEndpoint.h"
 #if defined( __has_include )
 #if __has_include( "openq4_savegame_compat_generated.h" )
@@ -59,12 +61,14 @@ If you have questions concerning this license or the applicable additional terms
 #include "../ui/UserInterface.h"
 #include "../ui/UserInterfaceManaged.h"
 #include "../ui/UserInterfaceRetained.h"
+#include "../sound/SoundCapture.h"
 #include <functional>
 #include <memory>
 #include <chrono>
 #include "DurableFile.h"
 #include "LoadingPresentation.h"
 #include "SaveGameTransaction.h"
+#include "VideoCapture.h"
 #include <filesystem>
 #if defined( USE_SDL3 )
 #include <SDL3/SDL_filesystem.h>
@@ -967,7 +971,7 @@ static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath
 	}
 
 	if ( marker != SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_MAGIC ) {
-		const bool legacyCompatible = allowLegacyPayload && marker == BUILD_NUMBER &&
+		const bool legacyCompatible = allowLegacyPayload && BUILD_NUMBER > 0 && marker == BUILD_NUMBER &&
 			idStr::Icmp( Session_GetSaveGameWireABI(), SESSION_LEGACY_SAVEGAME_WIRE_ABI ) == 0;
 		if ( !legacyCompatible ) {
 			common->Warning( "Savegame '%s' has unsupported legacy payload build/marker %d (expected build %d or marker 0x%08x)",
@@ -1022,7 +1026,15 @@ static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath
 
 	if ( valid ) {
 		const openQ4SaveGameRelease_t *release = OpenQ4_FindSaveGameRelease( payloadBuild, payloadSourceStamp.c_str(), payloadSourceFileCount );
-		const int layoutBuild = OpenQ4_SaveGameLayoutBuild( payloadVersion, payloadBuild, payloadSourceStamp.c_str(), payloadSourceFileCount );
+		// A source tree without git history (GitHub's "Download ZIP") builds
+		// as build 0, older than every save layout, so the floor below refused
+		// every save such a build wrote, its own included. A payload with this
+		// executable's own build and exact source stamp was written by this
+		// executable: it is read as the current layout, here and by the game
+		// module, which decodes the payload with the same function.
+		const int layoutBuild = OpenQ4_SaveGameReadLayoutBuild( payloadVersion, payloadBuild,
+			payloadSourceStamp.c_str(), payloadSourceFileCount,
+			BUILD_NUMBER, OPENQ4_SAVEGAME_COMPAT_SOURCE_HASH, OPENQ4_SAVEGAME_COMPAT_SOURCE_FILE_COUNT );
 		const int minimumBuild = payloadVersion == OPENQ4_SAVEGAME_V2_VERSION ?
 			OPENQ4_SAVEGAME_V2_FIRST_RELEASE_BUILD : SESSION_OPENQ4_SAVEGAME_MINIMUM_SUPPORTED_BUILD;
 		// Version 5 loads on every build in the portable family; earlier
@@ -1039,6 +1051,10 @@ static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath
 			if ( payloadOut != NULL ) {
 				payloadOut->otherPlatform = true;
 			}
+			valid = false;
+		} else if ( layoutBuild < minimumBuild && payloadBuild <= 0 ) {
+			common->Warning( "Savegame '%s' was written by another openQ4 built without git history (build 0), whose save layout is unknown",
+				savePath.c_str() );
 			valid = false;
 		} else if ( layoutBuild < minimumBuild ) {
 			common->Warning( "Savegame '%s' was written by an older openQ4 (build %d, below build %d, the oldest this build can restore)",
@@ -1184,11 +1200,90 @@ static bool Session_ValidateStagedSavePreview( const idStr &previewPath ) {
 
 	unsigned char header[18];
 	const int bytesRead = file->Read( header, static_cast<int>( sizeof( header ) ) );
-	fileSystem->CloseFile( file );
 	if ( bytesRead != static_cast<int>( sizeof( header ) ) ) {
-		common->Warning( "Staged save preview '%s' is truncated while reading TGA header", previewPath.c_str() );
+		fileSystem->CloseFile( file );
+		common->Warning( "Staged save preview '%s' is truncated while reading header", previewPath.c_str() );
 		return false;
 	}
+
+	if ( header[0] == 0xFF && header[1] == 0xD8 ) {
+		idTempArray<unsigned char> buffer( static_cast<unsigned int>( len ) );
+		memcpy( buffer.Ptr(), header, sizeof( header ) );
+		const int remaining = len - static_cast<int>( sizeof( header ) );
+		const int tailRead = remaining > 0 ? file->Read( buffer.Ptr() + sizeof( header ), remaining ) : 0;
+		fileSystem->CloseFile( file );
+		if ( tailRead != remaining ) {
+			common->Warning( "Staged save preview '%s' is truncated while reading JPEG data", previewPath.c_str() );
+			return false;
+		}
+		const unsigned char *data = buffer.Ptr();
+		const size_t size = static_cast<size_t>( len );
+		if ( data[size - 2] != 0xFF || data[size - 1] != 0xD9 ) {
+			common->Warning( "Staged save preview '%s' is missing JPEG end-of-image marker", previewPath.c_str() );
+			return false;
+		}
+		bool sawSof = false;
+		bool sawSos = false;
+		int width = 0;
+		int height = 0;
+		size_t pos = 2;
+		while ( pos + 1 < size ) {
+			while ( pos < size && data[pos] != 0xFF ) {
+				++pos;
+			}
+			while ( pos < size && data[pos] == 0xFF ) {
+				++pos;
+			}
+			if ( pos >= size ) {
+				break;
+			}
+			const unsigned char marker = data[pos++];
+			if ( marker == 0xD9 ) {
+				break;
+			}
+			if ( marker == 0xDA ) {
+				sawSos = true;
+				break;
+			}
+			if ( marker == 0x01 || ( marker >= 0xD0 && marker <= 0xD8 ) ) {
+				continue;
+			}
+			if ( pos + 2 > size ) {
+				sawSof = false;
+				break;
+			}
+			const size_t segLen = ( static_cast<size_t>( data[pos] ) << 8 ) | static_cast<size_t>( data[pos + 1] );
+			if ( segLen < 2 || pos + segLen > size ) {
+				sawSof = false;
+				break;
+			}
+			if ( marker == 0xC0 || marker == 0xC2 ) {
+				if ( segLen < 8 ) {
+					sawSof = false;
+					break;
+				}
+				const int precision = data[pos + 2];
+				height = ( static_cast<int>( data[pos + 3] ) << 8 ) | static_cast<int>( data[pos + 4] );
+				width = ( static_cast<int>( data[pos + 5] ) << 8 ) | static_cast<int>( data[pos + 6] );
+				const int components = data[pos + 7];
+				if ( precision != 8 || ( components != 1 && components != 3 ) ||
+						width <= 0 || height <= 0 || width > 8192 || height > 8192 ) {
+					common->Warning( "Staged save preview '%s' has invalid JPEG frame %dx%d (%d-bit, %d ch)",
+						previewPath.c_str(), width, height, precision, components );
+					return false;
+				}
+				sawSof = true;
+			}
+			pos += segLen;
+		}
+		if ( !sawSof || !sawSos ) {
+			common->Warning( "Staged save preview '%s' has malformed JPEG structure", previewPath.c_str() );
+			return false;
+		}
+		return true;
+	}
+
+	fileSystem->CloseFile( file );
 
 	const int imageType = header[2];
 	const int width = header[12] | ( header[13] << 8 );
@@ -2856,9 +2951,13 @@ void idSessionLocal::PrimeMainMenuGuiResources( void ) {
 	}
 	renderSystem->PreloadImage( fallbackLevelshot );
 
-	// The GUI buffers this command when it activates. Resolve the shader during
-	// startup/level load so the first in-game menu never parses it on demand.
+	// The GUI buffers these commands when it activates. Resolve them during
+	// startup/level load so returning to the main menu never parses them late.
+	declManager->FindSound( "main_menu" );
 	declManager->FindSound( "main_menu_gameplay" );
+	if ( guiRetainedLoad != NULL ) {
+		UI_RetainedPrecacheImage( fallbackLevelshot );
+	}
 }
 
 static void Session_DrawFallbackLoadingScreen() {
@@ -3028,7 +3127,8 @@ static const char *Session_GetLongMPGameTypeName( const char *gametype ) {
 	// openQ4's own modes, by the names mp/GameTypes.cpp gives them.
 	static const char *const openQ4Modes[][2] = {
 		{ "Duel", "#str_41300" }, { "Clan Arena", "#str_41301" }, { "Freeze Tag", "#str_41302" }, { "Red Rover", "#str_41303" },
-		{ "Overload", "#str_41304" }, { "Harvester", "#str_41305" }, { "Domination", "#str_41306" }, { "Attack Defend", "#str_41307" }
+		{ "Overload", "#str_41304" }, { "Harvester", "#str_41305" }, { "Domination", "#str_41306" }, { "Attack Defend", "#str_41307" },
+		{ "Horde", "#str_41308" }
 	};
 	for ( int i = 0; i < static_cast<int>( sizeof( openQ4Modes ) / sizeof( openQ4Modes[0] ) ); ++i ) {
 		if ( !idStr::Icmp( gametype, openQ4Modes[i][0] ) ) {
@@ -4274,6 +4374,7 @@ void idSessionLocal::Clear() {
 	cinematicStateValid = false;
 	cinematicActive = false;
 	mapSpawned = false;
+	levelResourcesLoaded = false;
 	openq4::NativeInputBeforeSessionChange();
 	guiActive = NULL;
 	// uiManager owns and frees these, and an engine reload frees them with it.
@@ -4336,8 +4437,14 @@ void idSessionLocal::Clear() {
 	retainedMpPageLeft = 0;
 	retainedMpPageAt = 0;
 	retainedSetupModels.Clear(); retainedSetupNames.Clear();
+	retainedSetupMarineModels.Clear(); retainedSetupMarineNames.Clear();
+	retainedSetupStroggModels.Clear(); retainedSetupStroggNames.Clear();
 	retainedSetupCvar.Clear(); retainedSetupValue.Clear(); retainedSetupLanguage.Clear();
-	retainedSetupCatalog = 0; retainedSetupFirst = 0; retainedSetupDeclCount = -1; retainedSetupRotation = 200;
+	retainedSetupCatalog = 0; retainedSetupFirst = 0; retainedSetupDeclCount = -1; retainedSetupPreviewTeam = -1; retainedSetupRotation = 200;
+	guiRetainedMpPreferences = NULL;
+	retainedMpPreferencesParent = NULL;
+	retainedMpPreferencesParentHandle = NULL;
+	retainedMpPrefsModels.Clear(); retainedMpPrefsMarineModels.Clear(); retainedMpPrefsStroggModels.Clear();
 	guiRetainedSettingsPage = NULL;
 	retainedSettingsDest = 0;
 	retainedSettingsLeft = 0;
@@ -4369,6 +4476,12 @@ void idSessionLocal::Clear() {
 	retainedGameParent = NULL;
 	retainedGameParentHandle = NULL;
 	guiRetainedControls = NULL;
+	guiOnScreenKeyboard = NULL;
+	oskOwner = NULL;
+	oskLayer = 0;
+	oskShift = false;
+	oskEnding = false;
+	oskConsole = false;
 	retainedControlsParent = NULL;
 	retainedControlsParentHandle = NULL;
 	retainedControlsCapture = -1;
@@ -4396,6 +4509,8 @@ void idSessionLocal::Clear() {
 	retainedMultiplayerHandoffUntil = 0;
 	retainedStock.Clear();
 	retainedHandoffUntil = 0;
+	menuPointerGui = NULL;
+	menuPointerX = menuPointerY = 0.0f;
 	retainedPointerX = retainedPointerY = 0.0f;
 	retainedLoadingActive = false;
 	retainedLoadingPhase = 0;
@@ -4489,7 +4604,7 @@ called on errors and game exits
 ===============
 */
 void idSessionLocal::Stop() {
-	StopInternal( false );
+	StopInternal( false, false );
 }
 
 /*
@@ -4501,18 +4616,167 @@ world teardown until the destination GUI has received its reveal event.
 ===============
 */
 void idSessionLocal::StopPreservingWipe() {
-	StopInternal( true );
+	StopInternal( true, false );
+}
+
+/*
+===============
+idSessionLocal::StopForShutdown
+
+Stops the active game and network session before configuration flush/engine exit
+without re-priming main-menu resources that Shutdown() is about to destroy.
+===============
+*/
+void idSessionLocal::StopForShutdown() {
+	StopInternal( false, true );
+}
+
+void Session_StopForShutdown( void ) {
+	sessLocal.StopForShutdown();
+}
+
+/*
+===============
+idSessionLocal::ReleaseLevelResources
+
+Reclaims level-owned world, game, renderer, sound, decl, BSE, and GUI resources
+after disconnecting or aborting a map load, leaving front-end menus and
+persistent engine assets intact and ready to present.
+===============
+*/
+void idSessionLocal::ReleaseLevelResources( bool forShutdown ) {
+	const bool declInsideLoad = declManager != NULL && declManager->GetInsideLoad();
+	if ( !levelResourcesLoaded && currentMapName.IsEmpty() && !declInsideLoad ) {
+		return;
+	}
+
+	const int startMsec = Sys_Milliseconds();
+	levelResourcesLoaded = false;
+
+	ClearRetainedLoadingRoster();
+	Session_ReleaseLoadingBackground( !forShutdown );
+
+	currentMapName.Clear();
+	currentFilterString.Clear();
+	lastCheckPoint = -1;
+
+	mapSpawnData.serverInfo.Clear();
+	mapSpawnData.syncedCVars.Clear();
+	for ( int i = 0; i < MAX_ASYNC_CLIENTS; i++ ) {
+		mapSpawnData.userInfo[i].Clear();
+		mapSpawnData.persistentPlayerInfo[i].Clear();
+	}
+	memset( &mapSpawnData.mapSpawnUsercmd, 0, sizeof( mapSpawnData.mapSpawnUsercmd ) );
+
+	// Drop retained level screens and loading GUI references before purging.
+	ReleaseRetainedLevelGuis();
+	RetainedUI_ClearModelWorlds();
+
+	// Release game-side level state (mapFile, AAS, multiplayer game state,
+	// unused MD5 animations) while the render world is still intact.
+	if ( game != NULL ) {
+		game->HandleMainMenuCommands( "releaseLevelMemory", NULL );
+	}
+
+	// Free the render world's BSP/proc geometry, portals, light grids, and
+	// level-owned area models before the renderer purges unreferenced models
+	// and images.
+	if ( rw != NULL ) {
+		rw->InitFromMap( NULL );
+	}
+
+	if ( forShutdown ) {
+		// On engine shutdown, avoid re-priming main-menu media that Shutdown()
+		// is about to destroy, while still balancing any interrupted load.
+		if ( declInsideLoad ) {
+			if ( renderSystem != NULL ) {
+				renderSystem->EndLevelLoad();
+			}
+			if ( soundSystem != NULL ) {
+				soundSystem->EndLevelLoad( NULL );
+			}
+			declManager->EndLevelLoad();
+			if ( bse != NULL ) {
+				bse->EndLevelLoad();
+			}
+		}
+		return;
+	}
+
+	if ( renderSystem != NULL ) {
+		renderSystem->ShutdownSpecialEffects();
+	}
+
+	// Run a menu-only level-load purge cycle: mark non-persistent decls, models,
+	// images, and sounds unreferenced, purge gameplay/level GUIs, re-reference
+	// only the surviving front-end/menu GUIs and persistent materials, then free
+	// everything left unreferenced.
+	if ( declManager != NULL ) {
+		declManager->BeginLevelLoad();
+	}
+	if ( renderSystem != NULL ) {
+		renderSystem->BeginLevelLoad();
+	}
+	if ( soundSystem != NULL ) {
+		soundSystem->BeginLevelLoad();
+	}
+	if ( bse != NULL ) {
+		bse->BeginLevelLoad();
+	}
+
+	if ( uiManager != NULL ) {
+		UI_PurgeLevelGuis();
+		UI_ReloadForLevelLoad();
+	}
+
+	if ( declManager != NULL ) {
+		whiteMaterial = declManager->FindMaterial( "_white" );
+		if ( preserveWipeDuringStop && wipeMaterial != NULL ) {
+			wipeMaterial = declManager->FindMaterial( wipeMaterial->GetName() );
+		}
+	}
+
+#ifndef ID_DEDICATED
+	if ( !IsDedicatedServer() ) {
+		PrimeMainMenuGuiResources();
+	}
+#endif
+
+	if ( gameEdit != NULL ) {
+		gameEdit->FlushUnusedAnims();
+	}
+
+	if ( renderSystem != NULL ) {
+		renderSystem->EndLevelLoad();
+	}
+	if ( soundSystem != NULL ) {
+		soundSystem->EndLevelLoad( NULL );
+	}
+	if ( declManager != NULL ) {
+		declManager->EndLevelLoad();
+	}
+	if ( bse != NULL ) {
+		bse->EndLevelLoad();
+	}
+	if ( uiManager != NULL ) {
+		uiManager->EndLevelLoad();
+	}
+
+	FS_ReleaseLevelLoadCache();
+	Sys_ReleaseFreeHeapMemory();
+
+	common->DPrintf( "idSessionLocal::ReleaseLevelResources: completed in %d msec\n", Sys_Milliseconds() - startMsec );
 }
 
 /*
 ===============
 idSessionLocal::StopInternal
 
-idAsyncServer::Kill re-enters Stop after marking the server inactive. Preserve
-the outer stop's wipe policy across that nested call.
+Preserve the outer stop's wipe policy across nested Stop calls, and reclaim
+level resources once the outermost teardown completes.
 ===============
 */
-void idSessionLocal::StopInternal( bool preserveWipe ) {
+void idSessionLocal::StopInternal( bool preserveWipe, bool forShutdown ) {
 	const bool outermostStop = stopDepth == 0;
 	if ( outermostStop ) {
 		preserveWipeDuringStop = preserveWipe;
@@ -4555,15 +4819,30 @@ void idSessionLocal::StopInternal( bool preserveWipe ) {
 
 		if ( sw ) {
 			sw->StopAllSounds();
+			sw->ClearAllSoundEmitters();
 		}
 
 		insideUpdateScreen = false;
 		openq4::NativeInputBeforeSessionChange();
 		insideExecuteMapChange = false;
+		retainedLoadingActive = false;
+		loadingAssetQueueActive = false;
+		loadingAssetQueueTotal = 0;
+		loadingAssetQueueLoaded = 0;
 		ClearRetainedLoadingHold();
 
 		// drop all guis
 		SetGUI( NULL, NULL );
+
+		if ( outermostStop ) {
+			ReleaseLevelResources( forShutdown );
+			if ( !forShutdown && !IsDedicatedServer() && soundSystem != NULL ) {
+				if ( menuSoundWorld != NULL ) {
+					SetPlayingSoundWorld( menuSoundWorld );
+				}
+				soundSystem->SetMute( false );
+			}
+		}
 	}
 	catch( ... ) {
 		// A recoverable drop during MapShutdown must not poison the policy for
@@ -4587,8 +4866,9 @@ void idSessionLocal::Shutdown() {
 	if ( aviCaptureMode ) {
 		EndAVICapture();
 	}
+	VideoCapture_Shutdown();
 
-	Stop();
+	StopInternal( false, true );
 	if ( IsRenderDemoRecording() ) {
 		StopRecordingRenderDemo();
 	}
@@ -4951,10 +5231,108 @@ idSessionLocal::ClearWipe
 ================
 */
 void idSessionLocal::ClearWipe( void ) {
+	menuStartWipeHeld = false;
 	wipeToBlack = false;
 	wipeHold = false;
 	wipeStopTic = 0;
 	wipeStartTic = wipeStopTic + 1;
+}
+
+// The start-up view a game start presents (FadeToStartView). File scope: the
+// session clears its members across the game-module reload a start can make,
+// and the start runs on through it.
+static bool sessionStartView = false;
+// Draw's run of consecutive frames of the view outside a map change: a run
+// this long means nothing followed the start, and the menu comes back.
+static int sessionStartViewRunStart = 0, sessionStartViewLastDraw = 0;
+static const int SESSION_START_VIEW_IDLE_MSEC = 5000;
+
+/*
+================
+idSessionLocal::CanPresentStartView
+================
+*/
+bool idSessionLocal::CanPresentStartView() const {
+	return !IsDedicatedServer() && cvarSystem->GetCVarBool( "ui_retained" ) &&
+		renderSystem != NULL && renderSystem->IsOpenGLRunning();
+}
+
+/*
+================
+idSessionLocal::StartViewActive
+================
+*/
+bool idSessionLocal::StartViewActive() const {
+	return sessionStartView;
+}
+
+/*
+================
+idSessionLocal::FadeToStartView
+
+The live screen fades to black, as a level change's does, unless the start-up
+view already shows (no menu, no level: the fallback screen draws it).
+================
+*/
+bool idSessionLocal::FadeToStartView( bool reveal ) {
+	if ( !CanPresentStartView() ) {
+		return false;
+	}
+	if ( !sessionStartView && ( guiActive != NULL || mapSpawned ) ) {
+		StartWipe( "gfx/wipes/fade", true );
+		CompleteWipe();
+	}
+	BeginStartView( reveal );
+	return true;
+}
+
+/*
+================
+idSessionLocal::BeginStartView
+
+The black hands over to the start-up view, which opens on black and fades in
+by itself (its veil, 240 ms): its first frame presents now. With `reveal` the
+fade in plays out here, so the view, not black, stays on screen through a
+step that presents nothing.
+================
+*/
+void idSessionLocal::BeginStartView( bool reveal ) {
+	ClearWipe();
+	const bool fresh = !RetainedUI_HasInitializationView();
+	sessionStartView = true;
+	sessionStartViewRunStart = 0;
+	// Built now, it opens with its entrance. Afterwards it is already up: one
+	// built again across a module reload comes back as it is.
+	Session_BeginBlockingLoadPresentationFrame();
+	UpdateScreen( true );
+	RetainedUI_SetInitializationContinues( true );
+	if ( reveal && fresh && !cvarSystem->GetCVarBool( "ui_retainedReducedMotion" ) ) {
+		const int start = Sys_Milliseconds();
+		do {
+			Session_BeginBlockingLoadPresentationFrame();
+			UpdateScreen( true );
+			Sys_Sleep( 1 );
+		} while ( Sys_Milliseconds() - start < 260 );
+	}
+	if ( cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
+		common->Printf( "START_VIEW begin fresh=%d reveal=%d\n", fresh ? 1 : 0, reveal ? 1 : 0 );
+	}
+	if ( cvarSystem->GetCVarBool( "ui_retainedCaptureLoadFade" ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "screenshot \"screenshots/loading-start-view.tga\"" );
+	}
+}
+
+/*
+================
+idSessionLocal::EndStartView
+================
+*/
+void idSessionLocal::EndStartView() {
+	if ( sessionStartView && cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
+		common->Printf( "START_VIEW end\n" );
+	}
+	sessionStartView = false;
+	RetainedUI_SetInitializationContinues( false );
 }
 
 /*
@@ -5184,6 +5562,8 @@ static void Session_OpenQ4GuiFocus_f( const idCmdArgs &args ) {
 	common->Printf( "GUI_FOCUS %s\n", report.c_str() );
 }
 
+void Session_OnScreenKeyboard_f( const idCmdArgs &args );	// Session_menu.cpp
+
 static void Session_RetainedGui_f( const idCmdArgs &args ) {
 #ifndef ID_DEDICATED
 	// While a retained home screen covers the legacy menu, or the multiplayer
@@ -5206,7 +5586,7 @@ static void Session_RetainedGui_f( const idCmdArgs &args ) {
 		return;
 	}
 #endif
-	common->Printf( "openq4_retainedGui: requires a retained test/active GUI and report | inspect <id> | textfit <id> <text> | widget <id> | focus <id> | pointer <x> <y> | click | menu <action> <0|1> | stick <x> <y> <msec> | number <begin|replace|select|preedit|input|undo|redo|commit|keep|reload|cancel> <id> [text or offsets] | state <id> <value> | pending <key> <value> | lines <key> <line> [line ...] | presentation <alias> <value> <override:0|1> | event <name> | trigger | update | save | restore\n" );
+	common->Printf( "openq4_retainedGui: requires a retained test/active GUI and report | cursor | inspect <id> | textfit <id> <text> | widget <id> | focus <id> | pointer <x> <y> | click | menu <action> <0|1> | stick <x> <y> <msec> | number <begin|replace|select|preedit|input|undo|redo|commit|keep|reload|cancel> <id> [text or offsets] | state <id> <value> | pending <key> <value> | lines <key> <line> [line ...] | presentation <alias> <value> <override:0|1> | event <name> | trigger | update | save | restore\n" );
 }
 
 // The summary card's chat field without device input: "<text>" types it with
@@ -5227,12 +5607,40 @@ static void Session_SummaryChat_f( const idCmdArgs &args ) {
 		sessLocal.PublishRetainedSummaryChat();
 	} else if ( !idStr::Icmp( args.Argv( 1 ), "caret" ) && args.Argc() == 3 ) {
 		sessLocal.BeginRetainedSummaryChat( false );
-		sessLocal.retainedSummaryCaret = atoi( args.Argv( 2 ) );
+		const idStr current = summary->State().GetString( "chattext" );
+		int caret = idMath::ClampInt( 0, current.Length(), atoi( args.Argv( 2 ) ) );
+		while ( caret > 0 && caret < current.Length() && ( static_cast<unsigned char>( current[ caret ] ) & 0xc0 ) == 0x80 ) {
+			caret--;
+		}
+		sessLocal.retainedSummaryCaret = caret;
 		sessLocal.PublishRetainedSummaryChat();
 	} else {
 		sessLocal.BeginRetainedSummaryChat( false );
-		idStr text = args.Args( 1, -1 );
-		text = text.Left( idSessionLocal::RETAINED_SUMMARY_CHAT_LIMIT );
+		const idStr raw = args.Args( 1, -1 );
+		idStr text;
+		for ( int i = 0; i < raw.Length(); ) {
+			const unsigned char b = static_cast<unsigned char>( raw[ i ] );
+			int len = 1;
+			if ( b < 0x80 ) {
+				len = 1;
+			} else if ( ( b & 0xe0 ) == 0xc0 && i + 1 < raw.Length() && ( static_cast<unsigned char>( raw[ i + 1 ] ) & 0xc0 ) == 0x80 ) {
+				len = 2;
+			} else if ( ( b & 0xf0 ) == 0xe0 && i + 2 < raw.Length() && ( static_cast<unsigned char>( raw[ i + 1 ] ) & 0xc0 ) == 0x80 &&
+				( static_cast<unsigned char>( raw[ i + 2 ] ) & 0xc0 ) == 0x80 ) {
+				len = 3;
+			} else if ( ( b & 0xf8 ) == 0xf0 && i + 3 < raw.Length() && ( static_cast<unsigned char>( raw[ i + 1 ] ) & 0xc0 ) == 0x80 &&
+				( static_cast<unsigned char>( raw[ i + 2 ] ) & 0xc0 ) == 0x80 && ( static_cast<unsigned char>( raw[ i + 3 ] ) & 0xc0 ) == 0x80 ) {
+				len = 4;
+			} else {
+				i++;
+				continue;
+			}
+			if ( text.Length() + len > idSessionLocal::RETAINED_SUMMARY_CHAT_LIMIT ) {
+				break;
+			}
+			text.Append( raw.c_str() + i, len );
+			i += len;
+		}
 		summary->SetStateString( "chattext", text.c_str() );
 		sessLocal.retainedSummaryCaret = text.Length();
 		sessLocal.PublishRetainedSummaryChat();
@@ -5431,6 +5839,16 @@ Session_TimeDemo_f
 */
 static void Session_TimeDemo_f( const idCmdArgs &args ) {
 	if ( args.Argc() >= 2 ) {
+		// openQ4 MP-22: a multi-view demo, a recording of one player's view or a
+		// Quake 4 1.4.2 network demo times as well
+		if ( idStr( args.Argv( 1 ) ).CheckExtension( ".mvd" ) || openq4_retail::IsRetailNetDemoName( args.Argv( 1 ) ) ) {
+			// openQ4 MP-26: under the campaign it was recorded with
+			bool refused = false;
+			if ( !idMultiViewDemo::PrepareRecordedCampaign( args, args.Argv( 1 ), refused ) ) {
+				idAsyncNetwork::multiViewDemo.StartTimeDemo( args.Argv( 1 ), false );
+			}
+			return;
+		}
 		sessLocal.TimeRenderDemo( va( "demos/%s", args.Argv(1) ), ( args.Argc() > 2 ) );
 	}
 }
@@ -5441,6 +5859,15 @@ Session_TimeDemoQuit_f
 ================
 */
 static void Session_TimeDemoQuit_f( const idCmdArgs &args ) {
+	if ( args.Argc() >= 2 && ( idStr( args.Argv( 1 ) ).CheckExtension( ".mvd" ) ||
+			openq4_retail::IsRetailNetDemoName( args.Argv( 1 ) ) ) ) {
+		// openQ4 MP-26: under the campaign it was recorded with
+		bool refused = false;
+		if ( !idMultiViewDemo::PrepareRecordedCampaign( args, args.Argv( 1 ), refused ) ) {
+			idAsyncNetwork::multiViewDemo.StartTimeDemo( args.Argv( 1 ), true );
+		}
+		return;
+	}
 	sessLocal.TimeRenderDemo( va( "demos/%s", args.Argv(1) ) );
 	if ( sessLocal.timeDemo == TD_YES ) {
 		// this allows hardware vendors to automate some testing
@@ -5888,6 +6315,7 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 		return;
 	}
 	activeRenderDemoName = demoName;
+	levelResourcesLoaded = true;
 	// A campaign demo's summary gives its duration and level starts up front.
 	ResetRenderDemoPlaybackSession();
 	if ( renderDemoPlayHeader.GetInt( "durationMS", "-1" ) >= 0 ) {
@@ -5930,6 +6358,17 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 	// that's default for <= legacy engine v1.1
 	renderdemoVersion = 1;
 	savegameVersion = 16;
+	// a retail stream reads its 2D model in the legacy layout (renderdemoVersion
+	// 0) and paces its frames by their view times
+	memset( &retailPortalSkyPending, 0, sizeof( retailPortalSkyPending ) );
+	memset( &retailPortalSkyView, 0, sizeof( retailPortalSkyView ) );
+	retailLastFrameViewTime = -1;
+	if ( readDemo->IsRetailRenderStream() ) {
+		renderdemoVersion = 0;
+		renderDemoTimedFrames = true;
+		// its timeline is its frames', which keeps counting across level changes
+		renderDemoFrameClock = true;
+	}
 
 	numDemoFrames = 0;
 	memset( &currentDemoRenderView, 0, sizeof( currentDemoRenderView ) );
@@ -5959,6 +6398,20 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 		UpdateDemoMenuGui();
 		SetGUI( guiDemoMenu, NULL );
 		UpdateDemoMenuGui();
+	}
+}
+
+/*
+================
+idSessionLocal::DrawRetailPortalSky
+
+A retail render demo records the portal-sky view the frame drew before its
+main view; playback draws it the same way, as the game does.
+================
+*/
+void idSessionLocal::DrawRetailPortalSky() {
+	if ( readDemo != NULL && readDemo->IsRetailRenderStream() && retailPortalSkyView.time != 0 ) {
+		rw->RenderScene( &retailPortalSkyView, RF_DEFER_COMMAND_SUBMIT | RF_PORTAL_SKY );
 	}
 }
 
@@ -6010,10 +6463,15 @@ idSessionLocal::BeginAVICapture
 void idSessionLocal::BeginAVICapture( const char *demoName ) {
 	idStr name = demoName;
 	name.ExtractFileBase( aviDemoShortName );
+	// a video at the game's rate over com_aviDemoTics, through the ordinary
+	// video capture (com_video*): the session steps exactly that many tics,
+	// and a render demo exactly that interval, per recorded frame
+	if ( !VideoCapture_Start( aviDemoShortName.c_str(), com_aviDemoTics.GetInteger() ) ) {
+		return;
+	}
 	aviCaptureMode = true;
 	aviDemoFrameCount = 0;
 	aviTicStart = 0;
-	sw->AVIOpen( va( "demos/%s/", aviDemoShortName.c_str() ), aviDemoShortName.c_str() );
 }
 
 /*
@@ -6026,20 +6484,7 @@ void idSessionLocal::EndAVICapture() {
 		return;
 	}
 
-	sw->AVIClose();
-
-	// write a .roqParam file so the demo can be converted to a roq file
-	idFile *f = fileSystem->OpenFileWrite( va( "demos/%s/%s.roqParam", 
-		aviDemoShortName.c_str(), aviDemoShortName.c_str() ) );
-	f->Printf( "INPUT_DIR demos/%s\n", aviDemoShortName.c_str() );
-	f->Printf( "FILENAME demos/%s/%s.RoQ\n", aviDemoShortName.c_str(), aviDemoShortName.c_str() );
-	f->Printf( "FRAME_RATE %d\n", common->GetUserCmdHz() / Max( 1, com_aviDemoTics.GetInteger() ) );
-	f->Printf( "\nINPUT\n" );
-	f->Printf( "%s_*.tga [00000-%05i]\n", aviDemoShortName.c_str(), (int)( aviDemoFrameCount-1 ) );
-	f->Printf( "END_INPUT\n" );
-	delete f;
-
-	common->Printf( "captured %i frames for %s.\n", ( int )aviDemoFrameCount, aviDemoShortName.c_str() );
+	VideoCapture_Stop();
 
 	aviCaptureMode = false;
 }
@@ -6088,6 +6533,10 @@ Start AVI recording the current game session
 void idSessionLocal::AVIGame( const char *demoName ) {
 	if ( aviCaptureMode ) {
 		EndAVICapture();
+		return;
+	}
+	if ( VideoCapture_Active() ) {
+		common->Printf( "Already recording video (stopVideo ends it).\n" );
 		return;
 	}
 
@@ -6209,6 +6658,9 @@ void idSessionLocal::StartNewGame( const char *mapName, bool devmap, const char 
 
 	const char *activeModule = cvarSystem->GetCVarString( "com_activeGameModule" );
 	if ( idStr::Icmp( activeModule, "game_sp" ) != 0 ) {
+		// The module reload comes first and presents nothing while it tears the
+		// interface down: the menu goes to the start-up view before it.
+		FadeToStartView( true );
 		cvarSystem->SetCVarString( "si_gameType", "singleplayer" );
 		cvarSystem->SetCVarString( "com_nextGameModule", "game_sp" );
 		idCmdArgs reloadArgs;
@@ -6735,6 +7187,18 @@ void idSessionLocal::UnloadMap() {
 	UI_RetainedPrefetchClear();
 	CloseSystemSettings();
 	UI_SettingsLevelUnloaded();
+	EndRetainedSummaryChat( true );
+	RetireRetainedMultiplayer( false );
+	retainedPauseStrogg = -1;
+	guiRetainedReleasing = NULL;
+	retainedReleaseUntil = 0;
+	retainedMultiplayerTarget = NULL;
+	retainedMultiplayerUncovered = false;
+	retainedMultiplayerHandoff = -1;
+	retainedMultiplayerHandoffUntil = 0;
+	retainedMpPreferencesParent = NULL;
+	retainedMpPreferencesParentHandle = NULL;
+	ClearRetainedLoadingHold();
 	// A level-load generation owns worker-visible file handles and immutable
 	// staging buffers. Join it before any game, render-world, renderer-module,
 	// or filesystem state used by the outgoing map can be destroyed.
@@ -6786,6 +7250,23 @@ void idSessionLocal::UnloadMap() {
 	// frees them too, but only after the next map has already begun loading
 	if ( rw ) {
 		rw->FreeDefs();
+	}
+
+	// Clear remaining game-world sound emitters and reset transient audio
+	// modifiers (slowmo, underwater, envirosuit, class fades) now that every
+	// game entity and render def referencing them has been destroyed.
+	if ( sw ) {
+		sw->StopAllSounds();
+		sw->ClearAllSoundEmitters();
+		sw->SetSlowmoSpeed( 1.0f );
+		sw->SetEnviroSuit( false );
+		sw->SetUnderwater( false );
+		for ( int c = 0; c < SOUND_MAX_CLASSES; c++ ) {
+			sw->FadeSoundClasses( c, 0.0f, 0.0f );
+		}
+		if ( sw->IsPaused() ) {
+			sw->UnPause();
+		}
 	}
 
 	iamTheDukeActive = false;
@@ -7060,6 +7541,82 @@ idStr Session_RetainedPlayerText( const char *text, int maxBytes, int maxLines )
 	return out;
 }
 
+idStr Session_RetainedColoredText( const char *text, int maxBytes, int maxLines ) {
+	idStr colored = text != NULL ? text : "";
+	colored.RemoveEscapes( S_ESCAPE_ICON | S_ESCAPE_COMMAND );
+	idStr out;
+	int lines = 1;
+	bool lineStart = true;
+	for ( int i = 0; i < colored.Length(); i++ ) {
+		if ( colored[ i ] == '^' ) {
+			int escType = 0;
+			const int escLen = idStr::IsEscape( colored.c_str() + i, &escType );
+			if ( escLen > 0 ) {
+				if ( ( escType & ( S_ESCAPE_COLOR | S_ESCAPE_COLORINDEX ) ) != 0 ) {
+					if ( out.Length() + escLen > maxBytes ) {
+						break;
+					}
+					out.Append( colored.c_str() + i, escLen );
+				}
+				i += escLen - 1;
+				continue;
+			}
+		}
+		const unsigned char c = static_cast<unsigned char>( colored[ i ] );
+		if ( c == '\n' || c == '\t' ) {
+			const char last = out.Length() > 0 ? out[ out.Length() - 1 ] : '\n';
+			if ( c != '\t' && lines < maxLines && !lineStart ) {
+				if ( out.Length() + 1 > maxBytes ) {
+					break;
+				}
+				lines++;
+				out += '\n';
+				lineStart = true;
+			} else if ( !lineStart && last != ' ' && out.Length() < maxBytes ) {
+				out += ' ';
+			}
+			continue;
+		}
+		if ( c < 0x20 || c == 0x7f || ( c >= 0x80 && c < 0xc0 ) || c >= 0xf8 ||
+			( c == ' ' && lineStart ) ) {
+			continue;
+		}
+		const int length = c >= 0xf0 ? 4 : c >= 0xe0 ? 3 : c >= 0xc0 ? 2 : 1;
+		bool whole = i + length <= colored.Length();
+		for ( int byte = 1; whole && byte < length; byte++ ) {
+			whole = ( static_cast<unsigned char>( colored[ i + byte ] ) & 0xc0 ) == 0x80;
+		}
+		if ( !whole ) {
+			continue;
+		}
+		if ( out.Length() + length > maxBytes ) {
+			break;
+		}
+		out.Append( colored.c_str() + i, length );
+		lineStart = false;
+		i += length - 1;
+	}
+	while ( out.Length() > 0 && ( out[ out.Length() - 1 ] == '\n' || out[ out.Length() - 1 ] == ' ' ) ) {
+		out.CapLength( out.Length() - 1 );
+	}
+	idStr visible = out;
+	visible.RemoveEscapes();
+	bool anyVisible = false;
+	for ( int i = 0; i < visible.Length(); i++ ) {
+		if ( visible[ i ] != ' ' && visible[ i ] != '\n' ) {
+			anyVisible = true;
+			break;
+		}
+	}
+	if ( !anyVisible ) {
+		return "";
+	}
+	if ( idStr::Icmpn( visible.c_str(), "#str_", 5 ) == 0 ) {
+		out.Insert( ' ', 0 );
+	}
+	return out;
+}
+
 // The loading server card's rows: six names per list, then "+N more".
 static const int RETAINED_ROSTER_ROWS = 7;
 
@@ -7071,7 +7628,7 @@ void idSessionLocal::ClearRetainedLoadingRoster() {
 
 void idSessionLocal::NoteRetainedLoadingPlayer( const idDict &userInfo ) {
 	retainedRosterKnown = true;
-	const idStr name = Session_RetainedPlayerText( userInfo.GetString( "ui_name" ), 48, 1 );
+	const idStr name = Session_RetainedColoredText( userInfo.GetString( "ui_name" ), 48, 1 );
 	if ( retainedRosterCount >= RETAINED_ROSTER_SLOTS || name.Length() == 0 ) {
 		return;
 	}
@@ -7093,7 +7650,7 @@ void idSessionLocal::NoteRetainedLoadingConnecting( int count ) {
 void idSessionLocal::PublishRetainedLoadingServer( const idDict &serverInfo ) {
 	static const char *const queried[] = { "si_gameType", "si_fragLimit", "si_captureLimit", "si_controlTime", "si_roundLimit",
 		"si_scoreLimit", "si_timeLimit", "si_instagib", "si_quadHog", "si_vampiric", "si_weaponsFrenzy", "si_weaponArena",
-		"si_powerups" };
+		"si_powerups", "si_tourneyLimit", "si_hordeWaves" };
 	for ( int i = 0; i < static_cast<int>( sizeof( queried ) / sizeof( queried[0] ) ); i++ ) {
 		guiLoading->SetStateString( va( "query_%s", queried[ i ] ), serverInfo.GetString( queried[ i ] ) );
 	}
@@ -7106,7 +7663,7 @@ void idSessionLocal::PublishRetainedLoadingServer( const idDict &serverInfo ) {
 	const bool teams = answered && guiLoading->State().GetBool( "server_team_mode" );
 
 	// The card wraps the message and clips it at three lines.
-	const idStr message = Session_RetainedPlayerText( serverInfo.GetString( "si_motd" ), 256, 3 );
+	const idStr message = Session_RetainedColoredText( serverInfo.GetString( "si_motd" ), 256, 3 );
 	guiLoading->SetStateString( "server_message", message.c_str() );
 
 	idStr lists[ 3 ];
@@ -7121,6 +7678,7 @@ void idSessionLocal::PublishRetainedLoadingServer( const idDict &serverInfo ) {
 		if ( counts[ list ] < RETAINED_ROSTER_ROWS - 1 ) {
 			lists[ list ] += lists[ list ].Length() ? "\n" : "";
 			lists[ list ] += retainedRosterName[ i ];
+			lists[ list ] += "^0";
 		}
 		counts[ list ]++;
 	}
@@ -7281,7 +7839,7 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 
 			if ( serverName && serverName[ 0 ] ) {
 				guiLoading->SetStateString( "server_name", retainedLoading ?
-					Session_RetainedPlayerText( serverName, 96, 1 ).c_str() : serverName );
+					Session_RetainedColoredText( serverName, 96, 1 ).c_str() : serverName );
 			}
 			if ( serverAddress.Length() ) {
 				guiLoading->SetStateString( "server_ip", serverAddress.c_str() );
@@ -7982,8 +8540,20 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 		explicit startupHandoffScope_t( bool &flag ) : active( flag ) {}
 		~startupHandoffScope_t() { active = false; }
 	} startupHandoffScope( startupLoadingHandoff );
-	startupLoadingHandoff = !mapSpawned && guiActive == NULL && !IsDedicatedServer() && RetainedUI_HasInitializationView();
-	if ( !noFadeWipe && !startupLoadingHandoff ) {
+	// A game start that already shows that view (Create Server's, past its
+	// module reload) hands it over the same way.
+	startupLoadingHandoff = ( !mapSpawned && guiActive == NULL && !IsDedicatedServer() && RetainedUI_HasInitializationView() ) ||
+		StartViewActive();
+	// A start that already faded its menu to black and holds it (Create
+	// Server's, under ui_retained 0) must not fade again: the restarted fade
+	// would show whatever draws behind the menu that has gone.
+	const bool heldBlack = wipeToBlack && wipeHold && Sys_Milliseconds() - wipeFadeStarted >= wipeFadeDuration;
+	const bool fade = !noFadeWipe && !startupLoadingHandoff && !heldBlack;
+	// A game started from the menus (a new game, a loaded one, a server joined)
+	// fades the menu to black and goes to the start-up view at once, not to
+	// black held until the loading screen builds. A level change keeps its fade.
+	const bool startFromMenu = fade && ( guiActive != NULL || !mapSpawned ) && CanPresentStartView();
+	if ( fade ) {
 		// capture the current screen and start a wipe
 		StartWipe( "gfx/wipes/fade", true );
 
@@ -7994,6 +8564,10 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	if ( IsMultiplayer() ) {
 		// Retire the menu after its final black frame has been presented.
 		SetGUI( NULL, NULL );
+	}
+	if ( startFromMenu ) {
+		BeginStartView( false );
+		startupLoadingHandoff = true;
 	}
 
 	// extract the map name from serverinfo
@@ -8019,6 +8593,7 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 		currentFilterString = filterString;
 		lastCheckPoint = -1;
 	}
+	levelResourcesLoaded = true;
 	fileSystem->SetAssetLogName( fullMapName.c_str() );
 	// Reset before BeginLevelLoadCache can publish work.  Preload workers add
 	// their reads to this counter, so resetting after the generation starts can
@@ -8070,10 +8645,25 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 
 	// cause prints to force screen updates as a pacifier,
 	// and draw the loading gui instead of game draws
+	struct mapChangeLoadScope_t {
+		idSessionLocal &sess;
+		bool presentationActive;
+		explicit mapChangeLoadScope_t( idSessionLocal &owner ) : sess( owner ), presentationActive( false ) {}
+		~mapChangeLoadScope_t() {
+			if ( presentationActive ) {
+				LoadingPresentation_End();
+			}
+			sess.insideExecuteMapChange = false;
+			sess.retainedLoadingActive = false;
+			sess.loadingAssetQueueActive = false;
+		}
+	} mapChangeLoadScope( *this );
 	openq4::NativeInputBeforeSessionChange();
 	insideExecuteMapChange = true;
 	startupLoadingHandoff = false;
+	EndStartView();
 	LoadingPresentation_Begin( "map" );
+	mapChangeLoadScope.presentationActive = true;
 
 	// if this works out we will probably want all the sizes in a def file although this solution will 
 	// work for new maps etc. after the first load. we can also drop the sizes into the default.cfg
@@ -8421,6 +9011,7 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	}
 
 	LoadingPresentation_End();
+	mapChangeLoadScope.presentationActive = false;
 
 	// capture the current screen and start a wipe, unless a multiplayer join
 	// keeps the loading screen up for the Welcome card: its fade replaces it
@@ -8780,25 +9371,68 @@ struct sessionSavePreviewJob_t {
 	double msec = 0.0;
 };
 
-// PollSavePreview has closed the renderer's small TGA before this job starts.
+// PollSavePreview has closed the renderer's small JPEG before this job starts.
 // Persist and verify that exact image off the game thread; ordinary saves and
 // unavailable/disabled workers retain the existing checked synchronous path.
 static void Session_PersistCheckpointPreview( const idJobContext &context ) {
 	sessionSavePreviewJob_t &preview = *static_cast<sessionSavePreviewJob_t *>( context.data );
 	const auto begin = std::chrono::steady_clock::now();
-	constexpr size_t thumbnailBytes = 18 + 320 * 240 * 4;
+	constexpr size_t maxThumbnailBytes = 256 * 1024;
 	std::string bytes;
-	if ( openq4::DurableReadExact( preview.path, thumbnailBytes, bytes, preview.error ) == openq4::DurableReadResult::Present &&
-		bytes.size() == thumbnailBytes ) {
-		const unsigned char *header = reinterpret_cast<const unsigned char *>( bytes.data() );
-		// This proof is deliberately limited to the renderer's uncompressed,
-		// bottom-up 320x240 BGRA output, not arbitrary save-menu images.
-		const bool valid = header[0] == 0 && header[1] == 0 && header[2] == 2 &&
-			( header[12] | ( header[13] << 8 ) ) == 320 &&
-			( header[14] | ( header[15] << 8 ) ) == 240 && header[16] == 32 && header[17] == 0;
-		if ( valid && openq4::DurableReplaceExact( preview.path, bytes, preview.error ) ) {
+	if ( openq4::DurableReadExact( preview.path, maxThumbnailBytes, bytes, preview.error ) == openq4::DurableReadResult::Present &&
+		bytes.size() >= 18 && bytes.size() <= maxThumbnailBytes ) {
+		const unsigned char *data = reinterpret_cast<const unsigned char *>( bytes.data() );
+		const size_t size = bytes.size();
+		// This proof is deliberately limited to the renderer's baseline 8-bit
+		// 3-component 320x240 JPEG output, not arbitrary save-menu images.
+		bool valid = data[0] == 0xFF && data[1] == 0xD8 && data[size - 2] == 0xFF && data[size - 1] == 0xD9;
+		bool sawSof0 = false;
+		bool sawSos = false;
+		size_t pos = 2;
+		while ( valid && pos + 1 < size ) {
+			if ( data[pos] != 0xFF ) {
+				valid = false;
+				break;
+			}
+			while ( pos < size && data[pos] == 0xFF ) ++pos;
+			if ( pos >= size ) {
+				valid = false;
+				break;
+			}
+			const unsigned char marker = data[pos++];
+			if ( marker == 0xDA ) {
+				sawSos = true;
+				break;
+			}
+			if ( marker == 0xD9 ) break;
+			if ( marker == 0x01 || ( marker >= 0xD0 && marker <= 0xD8 ) ) continue;
+			if ( pos + 2 > size ) {
+				valid = false;
+				break;
+			}
+			const size_t segLen = ( static_cast<size_t>( data[pos] ) << 8 ) | static_cast<size_t>( data[pos + 1] );
+			if ( segLen < 2 || pos + segLen > size ) {
+				valid = false;
+				break;
+			}
+			if ( marker == 0xC0 ) {
+				if ( segLen < 8 || data[pos + 2] != 8 ||
+					( ( static_cast<int>( data[pos + 3] ) << 8 ) | static_cast<int>( data[pos + 4] ) ) != 240 ||
+					( ( static_cast<int>( data[pos + 5] ) << 8 ) | static_cast<int>( data[pos + 6] ) ) != 320 ||
+					data[pos + 7] != 3 ) {
+					valid = false;
+					break;
+				}
+				sawSof0 = true;
+			} else if ( marker >= 0xC1 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC ) {
+				valid = false;
+				break;
+			}
+			pos += segLen;
+		}
+		if ( valid && sawSof0 && sawSos && openq4::DurableReplaceExact( preview.path, bytes, preview.error ) ) {
 			std::string verified;
-			preview.success = openq4::DurableReadExact( preview.path, thumbnailBytes, verified, preview.error ) == openq4::DurableReadResult::Present &&
+			preview.success = openq4::DurableReadExact( preview.path, bytes.size(), verified, preview.error ) == openq4::DurableReadResult::Present &&
 				verified == bytes;
 		}
 	}
@@ -9126,7 +9760,9 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 	gameFile.SetFileExtension( ".save" );
 
 	previewFile = gameFile;
-	previewFile.SetFileExtension( ".tga" );
+	previewFile.SetFileExtension( ".jpg" );
+	idStr legacyPreviewFile = gameFile;
+	legacyPreviewFile.SetFileExtension( ".tga" );
 
 	descriptionFile = gameFile;
 	descriptionFile.SetFileExtension( ".txt" );
@@ -9473,6 +10109,10 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 				if ( !commit->durabilityUnconfirmed.empty() ) Session_WarnSaveDurabilityUnconfirmed( commit->durabilityUnconfirmed );
 			}
 			if ( !previewReady && !commit ) Session_RemoveRelativeSaveFile( previewFile );
+			// Remove any legacy TGA thumbnail left by an earlier build for this slot.
+			Session_RemoveRelativeSaveFile( legacyPreviewFile );
+			Session_RemoveRelativeSaveFile( legacyPreviewFile + ".tmp" );
+			Session_RemoveRelativeSaveFile( legacyPreviewFile + ".prev" );
 			if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "commit-preview" );
 
 			// A deferred save never held a frame, so there is no gap to resync.
@@ -9654,10 +10294,18 @@ bool idSessionLocal::LoadGame( const char *saveName ) {
 	idStr descriptionPath = in;
 	descriptionPath.SetFileExtension( ".txt" );
 	idStr previewPath = in;
-	previewPath.SetFileExtension( ".tga" );
+	previewPath.SetFileExtension( ".jpg" );
 	if ( !Session_RecoverInterruptedSaveFiles( in, descriptionPath, previewPath ) ) {
 		common->Warning( "Could not recover interrupted save files for '%s'", in.c_str() );
 		return false;
+	}
+	idStr legacyPreviewPath = in;
+	legacyPreviewPath.SetFileExtension( ".tga" );
+	if ( Session_RelativeSaveFileExists( legacyPreviewPath + ".tmp" ) || Session_RelativeSaveFileExists( legacyPreviewPath + ".prev" ) ) {
+		if ( !Session_RecoverInterruptedSaveFiles( in, descriptionPath, legacyPreviewPath ) ) {
+			common->Warning( "Could not recover interrupted legacy preview files for '%s'", in.c_str() );
+			return false;
+		}
 	}
 
 	// Open savegame file
@@ -9841,7 +10489,7 @@ bool idSessionLocal::DeleteGame( const char *saveName ) {
 		com_lastQuicksave.SetString( quicksaveName );
 	}
 
-	static const char *SAVE_EXTENSIONS[] = { ".save", ".tga", ".txt" };
+	static const char *SAVE_EXTENSIONS[] = { ".save", ".jpg", ".tga", ".txt" };
 	for ( int i = 0; i < static_cast<int>( sizeof( SAVE_EXTENSIONS ) / sizeof( SAVE_EXTENSIONS[0] ) ); i++ ) {
 		idStr path = va( "savegames/%s%s", deleteFile.c_str(), SAVE_EXTENSIONS[i] );
 		fileSystem->RemoveFile( path.c_str() );
@@ -10081,11 +10729,21 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 		return true;
 	}
 	if ( event->evType == SE_RETAINED_UI ) return RetainedUI_ProcessEvent( event );
+	// openQ4 (PAD-05): the on-screen keyboard over the console takes the
+	// controller, Menu included, and the pointer over its panel first
+	if ( oskConsole && console->Active() && OnScreenKeyboardEvent( event ) ) {
+		return true;
+	}
 	// hitting escape anywhere brings up the menu
 	// openQ4: except with the console down, where Escape first puts away the
 	// console (idConsoleLocal::KeyDownEvent); a second press brings up the menu
-	if ( !guiActive && !guiTest && !RetainedUI_IsOpen() && event->evType == SE_KEY && event->evValue2 == 1 &&
-		( ( event->evValue == K_ESCAPE && !console->Active() ) || event->evValue == K_JOY7 || event->evValue == K_JOY8 ) ) {
+	// The controller's Menu button does the same whatever it is bound to, so a
+	// pad can always reach the menu. The View button does not (PAD-06): in play
+	// it follows its binding, the scoreboard or the objectives while held, as
+	// the shipped layout and section 13.5 have it; inside a menu it goes back.
+	if ( !( event->evValue == K_ESCAPE && idKeyInput::IsDown( K_SHIFT ) ) &&
+		!guiActive && !guiTest && !RetainedUI_IsOpen() && event->evType == SE_KEY && event->evValue2 == 1 &&
+		( ( event->evValue == K_ESCAPE && !console->Active() ) || event->evValue == K_JOY7 ) ) {
 		console->Close();
 		if (!NativeInput_SessionCurrent()) return true;
 		if ( IsDemoPlaybackActive() ) {
@@ -10243,7 +10901,76 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 			break;
 		}
 		int		ds = DS_FINISHED;
-		const int tokenBytes = readDemo->ReadInt( ds );
+		if ( readDemo->IsRetailRenderStream() ) {
+			// A retail Quake 4 render demo: byte tokens, retail records. Its end
+			// is the end of the stream, which reads as DS_FINISHED below.
+			unsigned char retailToken = DS_FINISHED;
+			if ( readDemo->Read( &retailToken, 1 ) == 1 && retailToken != DS_FINISHED ) {
+				if ( retailToken == DS_RENDER ) {
+					renderDemoFramePayloadPending = true;
+					if ( rw->ProcessRetailDemoCommand( readDemo, &currentDemoRenderView, &retailPortalSkyPending, &demoTimeOffset ) ) {
+						renderDemoFramePayloadPending = false;
+						// the recording's own clock: the view times of its frames
+						const int viewTime = currentDemoRenderView.time;
+						const int deltaMS = retailLastFrameViewTime < 0 ? 0 : idMath::ClampInt( 0, 1000, viewTime - retailLastFrameViewTime );
+						retailLastFrameViewTime = viewTime;
+						renderDemoPendingFrameDeltaUS = deltaMS * 1000;
+						retailPortalSkyView = retailPortalSkyPending;
+						retailPortalSkyPending.time = 0;
+						CompleteRenderDemoFrame();
+						framesLeft--;
+						if ( paced && static_cast<double>( renderDemoFrameTimeUS ) > renderDemoPlayClockUS ) {
+							framesLeft = 0;
+						}
+					}
+					continue;
+				}
+				if ( retailToken == DS_SOUND ) {
+					renderDemoFramePayloadPending = true;
+					if ( !sw->ProcessRetailDemoCommand( readDemo ) ) {
+						common->Warning( "Render demo '%s' contains a malformed sound command; playback stopped safely",
+							activeRenderDemoName.c_str() );
+						Stop();
+						StartMenu( false );
+						break;
+					}
+					continue;
+				}
+				if ( retailToken == DS_VERSION ) {
+					// retail's savegame version, which nothing here depends on
+					int retailVersion = 0;
+					if ( readDemo->ReadInt( retailVersion ) != sizeof( retailVersion ) ) {
+						common->Warning( "Render demo '%s' has a truncated version token; playback stopped safely",
+							activeRenderDemoName.c_str() );
+						Stop();
+						StartMenu( false );
+						break;
+					}
+					common->Printf( "reading a retail Quake 4 render demo\n" );
+					continue;
+				}
+				// A retail stream has no end record, and the LZSS and Huffman
+				// coders decode padding past their last real byte: undecodable
+				// bytes after a complete frame, once the file is read to its end
+				// or a few bytes before it, are its end.
+				if ( !renderDemoFramePayloadPending && numDemoFrames > 0 ) {
+					byte rest[64];
+					if ( readDemo->StreamInputExhausted() ||
+						 readDemo->Read( rest, sizeof( rest ) ) < static_cast<int>( sizeof( rest ) ) ) {
+						common->DPrintf( "Render demo '%s' ends with coder padding after frame %d\n",
+							activeRenderDemoName.c_str(), numDemoFrames );
+						readDemo->Close();
+						continue;
+					}
+				}
+				common->Warning( "Render demo '%s' contains invalid retail token %d; playback stopped safely",
+					activeRenderDemoName.c_str(), static_cast<int>( retailToken ) );
+				Stop();
+				StartMenu( false );
+				break;
+			}
+		}
+		const int tokenBytes = readDemo->IsRetailRenderStream() ? 0 : readDemo->ReadInt( ds );
 		if ( tokenBytes != 0 && tokenBytes != sizeof( ds ) ) {
 			common->Warning( "Render demo '%s' has a truncated top-level token; playback stopped safely",
 				activeRenderDemoName.c_str() );
@@ -10642,7 +11369,9 @@ void idSessionLocal::Draw() {
 		DrawMovie( );
 		return;
 	}
-	if ( guiActive != NULL || mapSpawned ) RetainedUI_EndInitialization();
+	// A message box during a game start stopped it: the box shows.
+	if ( StartViewActive() && guiActive != NULL && guiActive == guiMsg ) EndStartView();
+	if ( ( guiActive != NULL || mapSpawned ) && !StartViewActive() ) RetainedUI_EndInitialization();
 	Session_RestoreLoadingBackground();
 	static const int fallbackMenuDelayMs = 3000;
 	const int presentationTime = common->GetPresentationTime();
@@ -10660,7 +11389,29 @@ void idSessionLocal::Draw() {
 		}
 		if ( guiActive == guiMsg ) {
 			guiMsg->Redraw( presentationTime );
-		} 
+		}
+	} else if ( StartViewActive() ) {
+		// A game start's start-up view, over the menu it started from or the
+		// level it leaves, until its loading screen. Outside the map change a
+		// long run of these frames means nothing followed: the menu returns.
+		if ( !startupLoadingHandoff ) {
+			const int now = Sys_Milliseconds();
+			if ( sessionStartViewRunStart == 0 || now - sessionStartViewLastDraw > 1000 ) {
+				sessionStartViewRunStart = now;
+			}
+			sessionStartViewLastDraw = now;
+			if ( now - sessionStartViewRunStart > SESSION_START_VIEW_IDLE_MSEC ) {
+				common->Warning( "idSession: no map change followed the game start; returning to the menu" );
+				EndStartView();
+				if ( guiActive == NULL && !mapSpawned ) {
+					StartMenu();
+				}
+			}
+		}
+		if ( !RetainedUI_DrawInitialization( common->GetLanguageDict()->GetString( "#str_104350" ) ) ) {
+			Session_DrawFallbackLoadingScreen();
+		}
+		fullConsole = true;
 	} else if ( guiTest ) {
 		// Transparent optical overlays can be checked over a real render target
 		// without synthesizing zoom or other host input. Black remains default.
@@ -10672,7 +11423,9 @@ void idSessionLocal::Draw() {
 		}
 		guiTest->Redraw( presentationTime );
 	} else if ( guiActive ) {
-		
+		// A screen that took input this frame presents at the pointer.
+		CarryMenuPointer();
+
 		// draw the frozen gui in the background
 		if ( guiActive == guiMsg && guiMsgRestore ) {
 			if ( guiMsgRestore == guiMainMenu && guiRetainedHome != NULL ) {
@@ -10693,9 +11446,13 @@ void idSessionLocal::Draw() {
 			// Playback controls are translucent, so keep the current recorded
 			// frame live behind them even though this GUI does not request the
 			// ordinary in-game "gameDraw" path.
+			DrawRetailPortalSky();
 			rw->RenderScene( &currentDemoRenderView );
 			renderSystem->DrawDemoPics();
-		} else if ( guiActive == guiSystem || guiActive->State().GetBool( "gameDraw" ) ) {
+		} else if ( guiActive == guiSystem || guiActive->State().GetBool( "gameDraw" ) ||
+				// In a headset every menu during play keeps the world around it:
+				// the menu is a panel in the off hand, not a screen in a void (VR-09).
+				( guiActive != guiTakeNotes && mapSpawned && vrSystem != NULL && vrSystem->IsActive() ) ) {
 			if ( mapSpawned && !com_skipGameDraw.GetBool() && GetLocalClientNum() >= 0 ) {
 				bool gameDraw = game->Draw( GetLocalClientNum() );
 				if ( !gameDraw ) {
@@ -10755,6 +11512,7 @@ void idSessionLocal::Draw() {
 			menuIntroBlackoutFadeStart = -1;
 		}
 	} else if ( readDemo ) {
+		DrawRetailPortalSky();
 		rw->RenderScene( &currentDemoRenderView );
 		renderSystem->DrawDemoPics();
 	} else if ( mapSpawned ) {
@@ -10847,7 +11605,7 @@ void idSessionLocal::Draw() {
 	fullConsole = false;
 #endif
 
-	if ( mapSpawned && !insideExecuteMapChange && !guiActive && !readDemo ) {
+	if ( mapSpawned && !insideExecuteMapChange && !guiActive && !readDemo && !StartViewActive() ) {
 		DrawIAmTheDukeOverlay();
 		Session_DrawLevelshotBounds();
 #ifdef __ANDROID__
@@ -10867,6 +11625,9 @@ void idSessionLocal::Draw() {
 	if ( guiLoadingHold != NULL && !insideExecuteMapChange ) {
 		guiLoadingHold->Redraw( presentationTime );
 	}
+
+	// the on-screen keyboard stands over whichever screen holds the field it types into
+	DrawOnScreenKeyboard( presentationTime );
 
 	// draw the wipe material on top of this if it hasn't completed yet
 	RetainedUI_Draw();
@@ -10907,6 +11668,19 @@ void idSessionLocal::UpdateScreen( bool outOfSequence ) {
 	}
 
 	insideUpdateScreen = true;
+	struct updateScreenGuard_t {
+		bool &inside;
+		bool vrBegan;
+		bool active;
+		~updateScreenGuard_t( void ) {
+			if ( active ) {
+				if ( vrBegan && vrSystem != NULL ) {
+					vrSystem->EndFrame();
+				}
+				inside = false;
+			}
+		}
+	} updateGuard = { insideUpdateScreen, false, true };
 
 	// if this is a long-operation update and we are in windowed mode,
 	// release the mouse capture back to the desktop
@@ -10916,10 +11690,16 @@ void idSessionLocal::UpdateScreen( bool outOfSequence ) {
 
 	renderSystem->SetLoadingScreenSwapIntervalBypass( insideExecuteMapChange );
 
+	// a video recording reads back the frames of the ordinary frame loop
+	if ( !outOfSequence ) {
+		VideoCapture_BeforePresent();
+	}
+
 	UI_SettingsRenderFrame settingsFrame;
 	const double presentStart = LoadingPresentation_Now();
 	// a running VR session paces this update on the headset and hands the
 	// renderer this frame's swapchain images
+	updateGuard.vrBegan = true;
 	vrSystem->BeginFrame();
 	renderSystem->BeginFrame( renderSystem->GetScreenWidth(), renderSystem->GetScreenHeight() );
 
@@ -10942,6 +11722,12 @@ void idSessionLocal::UpdateScreen( bool outOfSequence ) {
 	vrSystem->EndFrame();
 
 	insideUpdateScreen = false;
+	updateGuard.active = false;
+
+	// the frames video capture asked for, once the GPU has read them back
+	if ( !outOfSequence ) {
+		VideoCapture_AfterPresent();
+	}
 }
 
 /*
@@ -11018,14 +11804,9 @@ void idSessionLocal::Frame() {
 		Sys_GrabMouseCursor( true );
 	}
 
-	// Export the presented frame before advancing the recorded stream.
-	if ( aviCaptureMode ) {
-		console->ClearNotifyLines();
-		const int frame = static_cast<int>( aviDemoFrameCount );
-		const idStr path = va( "demos/%s/%s_%05d.tga", aviDemoShortName.c_str(), aviDemoShortName.c_str(), frame );
-		renderSystem->CaptureRenderToFile( path, true, com_aviDemoWidth.GetInteger(), com_aviDemoHeight.GetInteger() );
-		++aviDemoFrameCount;
-	}
+	// Video capture records the frame UpdateScreen presents (VideoCapture.cpp);
+	// a fixed-rate recording runs this many tics a frame, aviDemo/aviGame its own
+	const int captureTics = aviCaptureMode ? com_aviDemoTics.GetInteger() : VideoCapture_FixedTicsPerFrame();
 
 	// at startup, we may be backwards
 	if ( latchedTicNumber > com_ticNumber ) {
@@ -11047,16 +11828,16 @@ void idSessionLocal::Frame() {
 	// fixedTic lets us run a forced number of usercmd each frame without timing
 	if ( com_fixedTic.GetInteger() ) {
 		minTic = previousLatchedTicNumber;
-	} else if ( aviCaptureMode ) {
+	} else if ( captureTics > 0 ) {
 		// Fixed-rate capture should only advance once the next capture-sized block of
 		// async tics is ready; otherwise repeated-state presentation frames can
 		// incorrectly rerun capture work faster than the requested cadence.
-		minTic = lastGameTic + com_aviDemoTics.GetInteger();
+		minTic = lastGameTic + captureTics;
 	}
 
 	int requestedWaitMsec = 0;
 	int actualWaitMsec = 0;
-	const bool shouldWaitForGameTic = aviCaptureMode;
+	const bool shouldWaitForGameTic = captureTics > 0;
 	const int latchedTicBeforeWait = previousLatchedTicNumber;
 
 	if ( shouldWaitForGameTic && minTic > latchedTicBeforeWait ) {
@@ -11155,8 +11936,8 @@ void idSessionLocal::Frame() {
 		// this may cause commands run in a previous frame to
 		// be run again if we are going at above the real time rate
 		lastGameTic = latchedTicNumber - com_fixedTic.GetInteger();
-	} else if (	aviCaptureMode ) {
-		lastGameTic = latchedTicNumber - com_aviDemoTics.GetInteger();
+	} else if ( captureTics > 0 ) {
+		lastGameTic = latchedTicNumber - captureTics;
 	}
 
 	// force only one game frame update this frame.  the game code requests this after skipping cinematics
@@ -11360,20 +12141,29 @@ void idSessionLocal::RunGameTic() {
 ===============
 Session_DeclareMultiplayerMenuGameCVars
 
-The create-server menu and Player Setup edit multiplayer settings that only game_mp declares,
-but it is reachable while game_sp is loaded - the module is not swapped until
-spawnServer. A GUI widget resolves its cvar once, when the gui is parsed, and
-idChoiceWindow::InitVars warns and then does nothing at all when the name is
-absent, so those rows would be inert for anyone who reaches multiplayer from a
-cold start or straight out of single player.
+The create-server menu and Player Setup edit multiplayer settings, and the
+menu is reachable while the game module runs as game_sp - it is not reloaded
+as game_mp until spawnServer. A GUI widget resolves its cvar once, when the gui
+is parsed, and idChoiceWindow::InitVars warns and then does nothing at all when
+the name is absent. The split single-player library never declared these, so
+the rows were inert for anyone who reached multiplayer from a cold start or
+straight out of single player.
 
-Declare them here instead, with the same defaults game_mp uses so its later
-static registration matches. That registration keeps the current value and only
-adopts the reset value and range, so whatever the player picked in the menu is
-what the match starts with.
+Since CORE-07 the one game module declares them in both modes, and the menu is
+parsed after it loads, so this declaration is now a safety net for the time
+before the module loads (removing it is a CORE-07 follow-up). It keeps the
+module's defaults so the static registration matches. That registration keeps
+the current value and only adopts the reset value and range, so whatever the
+player picked in the menu is what the match starts with.
+
+Common::Init declares them before it executes the configs, so a saved value
+lands on this declaration. Declared afterwards, the config's seta created a bare
+console cvar first, this function skipped the name, and the setting lost its
+kind: the retained menu could not read it (23 November 2026, REL-01 clean-install
+run). Session::Init still calls it for any path that skipped that step.
 ===============
 */
-static void Session_DeclareMultiplayerMenuGameCVars( void ) {
+void Session_DeclareMultiplayerMenuGameCVars( void ) {
 	struct menuGameCVar_t {
 		const char *name;
 		const char *value;
@@ -11390,29 +12180,81 @@ static void Session_DeclareMultiplayerMenuGameCVars( void ) {
 		{ "si_itemTimers",			"1",	CVAR_INTEGER | CVAR_SERVERINFO },
 		{ "si_timeouts",			"0",	CVAR_INTEGER | CVAR_SERVERINFO },
 		{ "si_spectatorLock",		"0",	CVAR_INTEGER | CVAR_SERVERINFO },
+		{ "si_autoJoin",			"1",	CVAR_BOOL | CVAR_SERVERINFO },
+		{ "si_ownerAutoJoin",		"1",	CVAR_BOOL | CVAR_SERVERINFO },
 		{ "si_overtime",			"120",	CVAR_INTEGER | CVAR_SERVERINFO },
 		{ "si_mercyLimit",			"0",	CVAR_INTEGER | CVAR_SERVERINFO },
 		{ "si_roundLimit",			"8",	CVAR_INTEGER | CVAR_SERVERINFO },
 		{ "si_maxBrightskin",		"1",	CVAR_FLOAT | CVAR_SERVERINFO },
 		{ "si_forcedModels",		"1",	CVAR_BOOL | CVAR_SERVERINFO },
 		{ "ui_weaponOrder",			"",		CVAR_USERINFO },
+		// MP-17: Player Identity, on unless the player turns it off
+		{ "ui_identity",			"1",	CVAR_BOOL | CVAR_USERINFO },
+		{ "ui_autoJoin",			"0",	CVAR_BOOL | CVAR_USERINFO },
+		{ "ui_autoAction",			"",		CVAR_NOCHEAT },
+		{ "ui_model_marine",		"",		CVAR_USERINFO },
+		{ "ui_model_strogg",		"",		CVAR_USERINFO },
 		{ "g_inactivity",			"0",	CVAR_INTEGER },
+		{ "g_deathCamera",			"0",	CVAR_BOOL | CVAR_NOCHEAT },
+		{ "g_chaseCameraRange",		"96",	CVAR_FLOAT | CVAR_NOCHEAT },
+		{ "g_chaseCameraHeight",	"12",	CVAR_FLOAT | CVAR_NOCHEAT },
+		{ "g_playerLean",			"1",	CVAR_FLOAT },
+		{ "net_clientPredictWeaponSwitch", "1", CVAR_BOOL },
+		{ "g_precachePlayerModels",	"1",	CVAR_BOOL },
+		{ "net_clientLagOMeter",	"0",	CVAR_BOOL | CVAR_NOCHEAT },
 		{ "hud_hitSound",			"1",	CVAR_INTEGER },
+		{ "hud_damageNumbers",		"1",	CVAR_INTEGER },
+		{ "hud_damageNumberStyle",	"1",	CVAR_INTEGER },
+		{ "hud_damageNumberScale",	"1",	CVAR_FLOAT },
+		{ "hud_scorePlums",			"1",	CVAR_BOOL },
+		{ "hud_objectiveMarkers",	"1",	CVAR_BOOL },
+		{ "hud_hordeRadar",			"1",	CVAR_INTEGER },
+		{ "hud_hordeRadarScale",	"1.0",	CVAR_FLOAT },
+		{ "hud_hordeRadarRange",	"1400",	CVAR_FLOAT },
 		{ "hud_crosshairAmmo",		"0",	CVAR_BOOL },
 		{ "hud_crosshairNames",		"1",	CVAR_INTEGER },
 		{ "hud_itemTimers",			"1",	CVAR_BOOL },
 		{ "hud_teamLocations",		"1",	CVAR_BOOL },
 		{ "hud_localClock",			"0",	CVAR_INTEGER },
+		{ "hud_showSpeed",			"0",	CVAR_BOOL },
+		{ "hud_showInput",			"0",	CVAR_BOOL },
 		{ "ui_spectatorSpeed",		"100",	CVAR_INTEGER | CVAR_USERINFO },
-		{ "g_spectatorFollowView",	"0",	CVAR_INTEGER }
+		{ "g_spectatorFollowView",	"0",	CVAR_INTEGER },
+		// the multiplayer announcer: 1 openQ4's, 0 Quake 4's
+		{ "g_announcer",			"1",	CVAR_INTEGER },
+		{ "g_forceModel",			"",		0 },
+		{ "g_forceMarineModel",		"",		0 },
+		{ "g_forceStroggModel",		"",		0 },
+		{ "g_simpleItems",			"0",	CVAR_INTEGER },
+		{ "g_skipPlayerShadowsMP",	"0",	CVAR_BOOL },
+		{ "g_skipItemShadowsMP",	"0",	CVAR_BOOL },
+		{ "cl_player_outline_enemy",	"0",	CVAR_FLOAT },
+		{ "cl_player_outline_team",		"0",	CVAR_FLOAT },
+		{ "cl_player_outline_width",	"2.0",	CVAR_FLOAT },
+		{ "cl_player_rimlight_enemy",	"0",	CVAR_FLOAT },
+		{ "cl_player_rimlight_team",	"0",	CVAR_FLOAT },
+		{ "cl_player_visibility_enemy_color", "1 0.12 0.05", 0 },
+		{ "cl_player_visibility_team_color",  "0.1 0.85 0.25", 0 },
+		{ "cl_player_brightskin_enemy",	"0",	CVAR_FLOAT },
+		{ "cl_player_brightskin_team",	"0",	CVAR_FLOAT },
+		{ "cl_player_brightskin_enemy_color", "1 0.05 0.02", 0 },
+		{ "cl_player_brightskin_team_color",  "0.05 1 0.22", 0 }
 	};
 
 	for ( int i = 0; i < (int)( sizeof( menuGameCVars ) / sizeof( menuGameCVars[0] ) ); i++ ) {
-		if ( cvarSystem->Find( menuGameCVars[i].name ) != NULL ) {
+		const int flags = CVAR_GAME | CVAR_ARCHIVE | menuGameCVars[i].flags;
+		const idCVar *existing = cvarSystem->Find( menuGameCVars[i].name );
+		if ( existing == NULL ) {
+			cvarSystem->SetCVarString( menuGameCVars[i].name, menuGameCVars[i].value, flags );
 			continue;
 		}
-		cvarSystem->SetCVarString( menuGameCVars[i].name, menuGameCVars[i].value,
-			CVAR_GAME | CVAR_ARCHIVE | menuGameCVars[i].flags );
+		// A launch option's +set made a console cvar first. Give it this
+		// declaration's kind and archive flag and keep its value; without the
+		// kind the retained menu cannot read it.
+		if ( ( existing->GetFlags() & flags ) != flags ) {
+			const idStr value = existing->GetString();
+			cvarSystem->SetCVarString( menuGameCVars[i].name, value.c_str(), flags );
+		}
 	}
 }
 #endif
@@ -11430,6 +12272,8 @@ void idSessionLocal::Init() {
 	common->Printf( "-------- Initializing Session --------\n" );
 
 	cmdSystem->AddCommand( "writePrecache", Sess_WritePrecache_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "writes precache commands" );
+
+	VideoCapture_Init();
 
 #ifndef	ID_DEDICATED
 	cmdSystem->AddCommand( "openq4_startSingleplayer", Session_openQ4StartSingleplayer_f, CMD_FL_SYSTEM, "internal helper to start singleplayer after game-module switches" );
@@ -11473,6 +12317,9 @@ void idSessionLocal::Init() {
 #endif
 
 	cmdSystem->AddCommand( "disconnect", Session_Disconnect_f, CMD_FL_SYSTEM, "disconnects from a game" );
+	cmdSystem->AddCommand( "vr_offer", Session_VROffer_f, CMD_FL_SYSTEM,
+		"the one-time question at the title when a VR runtime is installed: status, yes, no, open, or reset to ask again" );
+	cmdSystem->AddCommand( "vr_setup", Session_VRSetup_f, CMD_FL_SYSTEM, "opens VR SETUP (play space, height, turning, weapon hand) over the retained title or pause" );
 
 #ifdef ID_DEMO_BUILD
 	cmdSystem->AddCommand( "endOfDemo", Session_EndOfDemo_f, CMD_FL_SYSTEM, "ends the demo version of the game" );
@@ -11482,6 +12329,7 @@ void idSessionLocal::Init() {
 	cmdSystem->AddCommand( "testGUI", Session_TestGUI_f, CMD_FL_SYSTEM, "tests a gui" );
 #ifndef ID_DEDICATED
 	cmdSystem->AddCommand( "openq4_retainedGui", Session_RetainedGui_f, CMD_FL_SYSTEM, "inspect a normal retained GUI or submit semantic diagnostics without device input" );
+	cmdSystem->AddCommand( "openq4_onScreenKeyboard", Session_OnScreenKeyboard_f, CMD_FL_SYSTEM, "report the on-screen keyboard or press its keys without device input" );
 	cmdSystem->AddCommand( "openq4_summaryChat", Session_SummaryChat_f, CMD_FL_SYSTEM, "type, move the caret in, stop or send the match summary card's chat entry without device input" );
 	cmdSystem->AddCommand( "openq4_system", Session_SystemSettings_f, CMD_FL_SYSTEM, "open, return or inspect the opt-in normal SYSTEM child without device input" );
 	cmdSystem->AddCommand( "ui_retainedStatus", Session_RetainedStatus_f, CMD_FL_SYSTEM, "report the ui_retained gate and the live retained screens" );
@@ -11651,7 +12499,8 @@ void idSessionLocal::UpdateSoundWorldFocus() {
 
 	idSoundWorld *targetSoundWorld = requestedSoundWorld;
 
-	if ( targetSoundWorld != NULL && Session_ShouldSilenceAudioWhenUnfocused() ) {
+	// openQ4 MP-22: a demo export records its sound track whatever has focus
+	if ( targetSoundWorld != NULL && !VideoCapture_Active() && !Sound_CaptureActive() && Session_ShouldSilenceAudioWhenUnfocused() ) {
 		targetSoundWorld = NULL;
 	}
 

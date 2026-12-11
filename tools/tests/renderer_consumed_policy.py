@@ -37,7 +37,7 @@ inline void R_RenderThread_Sync(const char*) {} // Worker ownership is exercised
 #include <thread>
 #include "RendererConsumedPolicy.h"
 template<class T>T Max(T a,T b){return a>b?a:b;}
-enum {TD_SPECULAR,TD_DIFFUSE,TD_DEFAULT,TD_BUMP,TD_HIGH_QUALITY=15,TD_MATERIAL_DATA=30,TF_LINEAR=20,TF_NEAREST=21};
+enum {TD_SPECULAR,TD_DIFFUSE,TD_DEFAULT,TD_BUMP,TD_HIGH_QUALITY=15,TD_MATERIAL_DATA=30,TD_LIGHTGRID,TD_LIGHTGRID_VISIBILITY,TD_LIGHTGRID_PROBE,TF_LINEAR=20,TF_NEAREST=21};
 using textureUsage_t=int;
 enum {PICMIP_FILTER_ALL=0,PICMIP_FILTER_TEXTURES=1,PICMIP_FILTER_MODELS=2,PICMIP_FILTER_OTHER=4,PICMIP_FILTER_MASK=7,IMAGEFLAG_NOMIPS=1};
 enum {TT_2D=1,TT_CUBIC=2,TT_3D=3,TT_2D_ARRAY=4,DS_PARSED=1,MF_DEFAULTED=1};
@@ -68,6 +68,9 @@ class idImage {public:
  idImageOpts opts;imageConsumedPolicy_t consumedPolicy{};uint64_t consumedLoadRevision=0;
  const char* GetName()const{return name;}bool IsFileBacked()const{return !scratchImage&&!opts.isPersistant;}
  bool IsLoaded()const{return loaded;}
+ bool GetConsumedPolicyInternal(imageConsumedPolicy_t&,bool)const;
+ bool GetPortableContentInternal(imagePortableContent_t&,bool)const;
+ bool GetObservedLightGridContent(imagePortableContent_t&)const;
  bool GetPortableContent(imagePortableContent_t&)const;bool GetConsumedPolicy(imageConsumedPolicy_t&)const;void InvalidateConsumedPolicy();
 };
 inline int outputHashCalls=0;
@@ -347,9 +350,10 @@ def main():
     assert 'R_ApplyMaterialHighQualityUsage(' not in material and 'R_ApplyMaterialNoMipFlags(' not in material
     assert material.count('R_ResolveMaterialHighQualityUsage( pd->qualityInputs,') == 6
     # Four stage paths, the PBR normal map, the packed ORM image (packORM) and
-    # the packed ORM+height image (packORMH, REN-11 parallax occlusion).
-    assert material.count('R_ResolveMaterialNoMipFlags( pd->qualityInputs,') == 7
-    assert 'const unsigned int flags = reference.noMips ? R_ResolveMaterialNoMipFlags( pd->qualityInputs, 0 ) : 0;\n\t\t\tidImage *packed = R_LoadMaterialImage( program.c_str(),' in material, 'packORMH must honour the reference map noMips through the resolved flags'
+    # the packed ORM+height image (packORMH, REN-11 parallax occlusion), and
+    # the same three images again for a PBR blendLayer (two-layer blend).
+    assert material.count('R_ResolveMaterialNoMipFlags( pd->qualityInputs,') == 10
+    assert material.count('const unsigned int flags = reference.noMips ? R_ResolveMaterialNoMipFlags( pd->qualityInputs, 0 ) : 0;\n\t\t\tidImage *packed = R_LoadMaterialImage( program.c_str(),') == 2, 'packORMH, for the base and the blend layer, must honour the reference map noMips through the resolved flags'
     actual_load = method(load, 'void idImage::ActuallyLoadImage(')
     assert 'R_GetImageDownsizePolicy(' not in actual_load
     assert actual_load.count('flags, &consumedDownsize );') == 2
@@ -392,7 +396,7 @@ def main():
             ('prepared-marker', 'candidate.preparedContent=true;', 'candidate.preparedContent=false;'),
             ('prepared-late', '!observing || allocated || loaded || failed || content.version!=1', '!observing || loaded || failed || content.version!=1'),
             ('unsupported-output-hash', 'if (!R_ImageFileContentValid(file) ||', 'if (false && (!R_ImageFileContentValid(file) ||'),
-            ('portable-without-completion', '!GetConsumedPolicy(actual)', '!(actual=consumedPolicy,true)'),
+            ('portable-without-completion', '!GetConsumedPolicyInternal( actual, requireCompletion )', '!(actual=consumedPolicy,true)'),
             ('portable-decoded-authority', 'actual.source == ICS_GENERATED && actual.fileContent.kind == IFC_OBSERVED_BIMAGE', 'true'),
             ('portable-stale-format', 'actual.binaryContent.format != opts.format', 'false'),
             ('portable-invalid-keeps-old', 'candidate.fileContent={}; candidate.binaryContent={};', '(void)0;'),

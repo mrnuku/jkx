@@ -1,6 +1,6 @@
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 
@@ -47,6 +47,11 @@ idPVS::idPVS( void ) {
 
 	numAreas = 0;
 	numPortals = 0;
+
+	areaVisBytes = 0;
+	areaVisDwords = 0;
+	portalVisBytes = 0;
+	portalVisDwords = 0;
 
 	connectedAreas = NULL;
 	areaQueue = NULL;
@@ -413,7 +418,7 @@ void idPVS::PassagePVS( void ) const {
 	// free the allocated stack
 	for ( s = stack; s; s = stack ) {
 		stack = stack->next;
-		delete[] s;
+		delete[] reinterpret_cast<byte *>( s );
 	}
 
 	// destroy the passages
@@ -887,8 +892,16 @@ void idPVS::Shutdown( void ) {
 			}
 // RAVEN END
 			currentPVS[i].pvs = NULL;
+			currentPVS[i].handle.i = -1;
+			currentPVS[i].handle.h = 0;
 		}
 	}
+	numAreas = 0;
+	numPortals = 0;
+	areaVisBytes = 0;
+	areaVisDwords = 0;
+	portalVisBytes = 0;
+	portalVisDwords = 0;
 }
 
 /*
@@ -1037,30 +1050,43 @@ pvsHandle_t idPVS::SetupCurrentPVS( const int *sourceAreas, const int numSourceA
 	pvsHandle_t handle;
 
 	h = 0;
-	for ( i = 0; i < numSourceAreas; i++ ) {
-		h ^= *reinterpret_cast<const unsigned int *>(&sourceAreas[i]);
+	if ( sourceAreas != NULL && numSourceAreas > 0 ) {
+		for ( i = 0; i < numSourceAreas; i++ ) {
+			h ^= *reinterpret_cast<const unsigned int *>(&sourceAreas[i]);
+		}
 	}
 	handle = AllocCurrentPVS( h );
 
-	if ( !numSourceAreas || sourceAreas[0] < 0 || sourceAreas[0] >= numAreas) {
+	if ( currentPVS[handle.i].pvs == NULL || areaVisBytes <= 0 ) {
+		return handle;
+	}
+
+	if ( sourceAreas == NULL || numSourceAreas <= 0 || sourceAreas[0] < 0 || sourceAreas[0] >= numAreas ) {
 		memset( currentPVS[handle.i].pvs, 0, areaVisBytes );
 		return handle;
 	}
 
 	if ( type != PVS_CONNECTED_AREAS ) {
 		// merge PVS of all areas the source is in
+		memset( currentPVS[handle.i].pvs, 0, areaVisBytes );
+		bool copiedFirst = false;
+		for ( i = 0; i < numSourceAreas; i++ ) {
+			if ( sourceAreas[i] < 0 || sourceAreas[i] >= numAreas ) {
+				assert( false );
+				continue;
+			}
+			if ( !copiedFirst ) {
 // RAVEN BEGIN
 // JSinger: Changed to call optimized memcpy
-		SIMDProcessor->Memcpy( currentPVS[handle.i].pvs, areaPVS + sourceAreas[0] * areaVisBytes, areaVisBytes );
+				SIMDProcessor->Memcpy( currentPVS[handle.i].pvs, areaPVS + sourceAreas[i] * areaVisBytes, areaVisBytes );
 // RAVEN END
-		for ( i = 1; i < numSourceAreas; i++ ) {
-
-			assert( sourceAreas[i] >= 0 && sourceAreas[i] < numAreas );
-
-			vis = reinterpret_cast<dword*>(areaPVS + sourceAreas[i] * areaVisBytes);
-			pvs = reinterpret_cast<dword*>(currentPVS[handle.i].pvs);
-			for ( j = 0; j < areaVisDwords; j++ ) {
-				*pvs++ |= *vis++;
+				copiedFirst = true;
+			} else {
+				vis = reinterpret_cast<dword*>(areaPVS + sourceAreas[i] * areaVisBytes);
+				pvs = reinterpret_cast<dword*>(currentPVS[handle.i].pvs);
+				for ( j = 0; j < areaVisDwords; j++ ) {
+					*pvs++ |= *vis++;
+				}
 			}
 		}
 	} else {
@@ -1075,6 +1101,9 @@ pvsHandle_t idPVS::SetupCurrentPVS( const int *sourceAreas, const int numSourceA
 
 	// get all areas connected to any of the source areas
 	for ( i = 0; i < numSourceAreas; i++ ) {
+		if ( sourceAreas[i] < 0 || sourceAreas[i] >= numAreas ) {
+			continue;
+		}
 		if ( !connectedAreas[sourceAreas[i]] ) {
 			GetConnectedAreas( sourceAreas[i], connectedAreas );
 		}
@@ -1100,12 +1129,16 @@ pvsHandle_t idPVS::MergeCurrentPVS( pvsHandle_t pvs1, pvsHandle_t pvs2 ) const {
 	dword *pvs1Ptr, *pvs2Ptr, *ptr;
 	pvsHandle_t handle;
 
-	if ( pvs1.i < 0 || pvs1.i >= MAX_CURRENT_PVS || pvs1.h != currentPVS[pvs1.i].handle.h ||
-		pvs2.i < 0 || pvs2.i >= MAX_CURRENT_PVS || pvs2.h != currentPVS[pvs2.i].handle.h ) {
+	if ( pvs1.i < 0 || pvs1.i >= MAX_CURRENT_PVS || currentPVS[pvs1.i].handle.i != pvs1.i || pvs1.h != currentPVS[pvs1.i].handle.h ||
+		pvs2.i < 0 || pvs2.i >= MAX_CURRENT_PVS || currentPVS[pvs2.i].handle.i != pvs2.i || pvs2.h != currentPVS[pvs2.i].handle.h ) {
 		gameLocal.Error( "idPVS::MergeCurrentPVS: invalid handle" );
 	}
 
 	handle = AllocCurrentPVS( pvs1.h ^ pvs2.h );
+
+	if ( currentPVS[handle.i].pvs == NULL || currentPVS[pvs1.i].pvs == NULL || currentPVS[pvs2.i].pvs == NULL || areaVisDwords <= 0 ) {
+		return handle;
+	}
 
 	ptr = reinterpret_cast<dword*>(currentPVS[handle.i].pvs);
 	pvs1Ptr = reinterpret_cast<dword*>(currentPVS[pvs1.i].pvs);
@@ -1148,10 +1181,11 @@ idPVS::FreeCurrentPVS
 ================
 */
 void idPVS::FreeCurrentPVS( pvsHandle_t handle ) const {
-	if ( handle.i < 0 || handle.i >= MAX_CURRENT_PVS || handle.h != currentPVS[handle.i].handle.h ) {
+	if ( handle.i < 0 || handle.i >= MAX_CURRENT_PVS || currentPVS[handle.i].handle.i != handle.i || handle.h != currentPVS[handle.i].handle.h ) {
 		gameLocal.Error( "idPVS::FreeCurrentPVS: invalid handle" );
 	}
 	currentPVS[handle.i].handle.i = -1;
+	currentPVS[handle.i].handle.h = 0;
 }
 
 /*
@@ -1163,13 +1197,18 @@ bool idPVS::InCurrentPVS( const pvsHandle_t handle, const idVec3 &target ) const
 	int targetArea;
 
 	if ( handle.i < 0 || handle.i >= MAX_CURRENT_PVS ||
+		currentPVS[handle.i].handle.i != handle.i ||
 		handle.h != currentPVS[handle.i].handle.h ) {
 		gameLocal.Error( "idPVS::InCurrentPVS: invalid handle" );
 	}
 
+	if ( currentPVS[handle.i].pvs == NULL ) {
+		return false;
+	}
+
 	targetArea = gameRenderWorld->PointInArea( target );
 
-	if ( targetArea == -1 ) {
+	if ( targetArea < 0 || targetArea >= numAreas ) {
 		return false;
 	}
 
@@ -1185,13 +1224,21 @@ bool idPVS::InCurrentPVS( const pvsHandle_t handle, const idBounds &target ) con
 	int i, numTargetAreas, targetAreas[MAX_BOUNDS_AREAS];
 
 	if ( handle.i < 0 || handle.i >= MAX_CURRENT_PVS ||
+		currentPVS[handle.i].handle.i != handle.i ||
 		handle.h != currentPVS[handle.i].handle.h ) {
 		gameLocal.Error( "idPVS::InCurrentPVS: invalid handle" );
+	}
+
+	if ( currentPVS[handle.i].pvs == NULL ) {
+		return false;
 	}
 
 	numTargetAreas = gameRenderWorld->BoundsInAreas( target, targetAreas, MAX_BOUNDS_AREAS );
 
 	for ( i = 0; i < numTargetAreas; i++ ) {
+		if ( targetAreas[i] < 0 || targetAreas[i] >= numAreas ) {
+			continue;
+		}
 		if ( currentPVS[handle.i].pvs[targetAreas[i]>>3] & (1 << (targetAreas[i]&7)) ) {
 			return true;
 		}
@@ -1207,8 +1254,13 @@ idPVS::InCurrentPVS
 bool idPVS::InCurrentPVS( const pvsHandle_t handle, const int targetArea ) const {
 
 	if ( handle.i < 0 || handle.i >= MAX_CURRENT_PVS ||
+		currentPVS[handle.i].handle.i != handle.i ||
 		handle.h != currentPVS[handle.i].handle.h ) {
 		gameLocal.Error( "idPVS::InCurrentPVS: invalid handle" );
+	}
+
+	if ( currentPVS[handle.i].pvs == NULL ) {
+		return false;
 	}
 
 	if ( targetArea < 0 || targetArea >= numAreas ) {
@@ -1227,8 +1279,13 @@ bool idPVS::InCurrentPVS( const pvsHandle_t handle, const int *targetAreas, int 
 	int i;
 
 	if ( handle.i < 0 || handle.i >= MAX_CURRENT_PVS ||
+		currentPVS[handle.i].handle.i != handle.i ||
 		handle.h != currentPVS[handle.i].handle.h ) {
 		gameLocal.Error( "idPVS::InCurrentPVS: invalid handle" );
+	}
+
+	if ( currentPVS[handle.i].pvs == NULL || targetAreas == NULL || numTargetAreas <= 0 ) {
+		return false;
 	}
 
 	for ( i = 0; i < numTargetAreas; i++ ) {

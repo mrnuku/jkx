@@ -24,7 +24,7 @@ class LauncherTest(unittest.TestCase):
             with self.subTest(platform=platform), patch.object(sys, "platform", platform):
                 client, module = LAUNCH["platform_filenames"]()
                 self.assertEqual(client, "openQ4-client_x64" + (".exe" if platform == "win32" else ""))
-                self.assertEqual(module, "game-sp_x64" + suffix)
+                self.assertEqual(module, "game_x64" + suffix)
 
     def test_campaign_uses_title_paths(self):
         self.assertEqual(LAUNCH["CAMPAIGN_MAPS"], {

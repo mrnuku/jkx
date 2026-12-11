@@ -98,6 +98,21 @@ enum {
 // reachability to another area
 class idReachability {
 public:
+	idReachability( void )
+		: travelType( 0 )
+		, toAreaNum( 0 )
+		, fromAreaNum( 0 )
+		, start( vec3_origin )
+		, end( vec3_origin )
+		, edgeNum( 0 )
+		, travelTime( 0 )
+		, number( 0 )
+		, disableCount( 0 )
+		, next( NULL )
+		, rev_next( NULL )
+		, areaTravelTimes( NULL ) {}
+	virtual ~idReachability( void ) = default;
+public:
 	int							travelType;			// type of travel required to get to the area
 	short						toAreaNum;			// number of the reachable area
 	short						fromAreaNum;		// number of area the reachability starts
@@ -217,8 +232,8 @@ typedef	struct aasFeature_s {
 	unsigned char				height;				// 1 Byte
 	unsigned char				weight;				// 1 Byte
 
-	idVec3&			Normal();
-	idVec3&			Origin();
+	idVec3			Normal() const;
+	idVec3			Origin() const;
 
 	void			DrawDebugInfo( int index=-1 );
   	int				GetLookPos( idVec3& lookPos, const idVec3& aimAtOrigin, const float leanDistance=16.0f );

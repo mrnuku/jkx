@@ -75,18 +75,20 @@ def main() -> None:
             start = sources[name].index(signature)
             opening = sources[name].index('{', start)
             methods.append(sources[name][start:opening] + '{' + body + '}')
-    mp = (ROOT/'src/mpgame/weapon/WeaponNapalmGun.cpp').read_text()
+    mp = (ROOT/'src/game/weapon/WeaponNapalmGun.cpp').read_text()
     assert function_body(mp, SOURCES['src/game/weapon/WeaponNapalmGun.cpp'][0], 'MP napalm').replace('if(!clipSize)', 'if(!ClipSize())') == function_body(
         sources['src/game/weapon/WeaponNapalmGun.cpp'], SOURCES['src/game/weapon/WeaponNapalmGun.cpp'][0], 'SP napalm')
     # Existing v3 byte encodings must remain selected after the writer bumps.
-    for tree in ('game', 'mpgame'):
+    for tree in ('game',):
         for path in (ROOT/'src'/tree).rglob('*.cpp'):
             assert 'GetOpenQ4SaveGameCompatibilityVersion() == OPENQ4_SAVEGAME_COMPATIBILITY_VERSION' not in path.read_text(encoding='utf-8-sig'), path
     fixture = ROOT/'tools/tests/native/AwakeningStatusBehavior.cpp'
     constants = ['static const float PAINLORD_ENRAGED_ANIM_RATE = 1.75f;']
     for source in sources.values():
         constants += re.findall(r'static const [^;\n]*\b(?:AI_FR(?:EEZ|OZ)\w*|SPACEROCKET_\w*|COCKPIT_TARGET_CONE|LOCK_TONE_CHANNEL|RETCH_\w+)\s*=[^;]*;', source)
-    constants = [line for line in constants if 'RETCH_BEAM_RANGE' not in line and 'RETCH_FALLBACK_AAS' not in line]
+    # FindBuffTarget limits the beam with RETCH_BEAM_RANGE; only the AAS
+    # fallback name is unused by the extracted methods.
+    constants = [line for line in constants if 'RETCH_FALLBACK_AAS' not in line]
     code = fixture.read_text().replace('// @PRODUCTION_CONSTANTS@', '\n'.join(constants))
     code = code.replace('// @PRODUCTION_METHODS@', '\n\n'.join(methods))
     projection = output/'behavior.cpp'

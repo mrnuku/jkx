@@ -587,7 +587,7 @@ other stage reads idDrawVert::color. RB_SetStageVertexColorPointer
 (draw_common.cpp:619) is the reference.
 ====================
 */
-static void GLESD3_BindStageVertexColor( const drawSurf_t *surf, int stage, const void *ambientBase ) {
+static void GLESD3_BindStageVertexColor( const drawSurf_t *surf, int stage ) {
 	if ( surf->decalColorCache != NULL && stage >= 0 && stage < surf->decalColorStageCount
 			&& surf->decalColorStride > 0 ) {
 		const void *colorData = vertexCache.Position( surf->decalColorCache );
@@ -596,6 +596,7 @@ static void GLESD3_BindStageVertexColor( const drawSurf_t *surf, int stage, cons
 						surf->decalColorOffset + stage * surf->decalColorStride ) );
 		return;
 	}
+	const void *ambientBase = vertexCache.Position( surf->geo->ambientCache );
 	glVertexAttribPointer( GLESD3_ATTR_COLOR, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof( idDrawVert ),
 			RB_DrawVertAttributePointer( ambientBase, offsetof( idDrawVert, color ) ) );
 }
@@ -646,6 +647,9 @@ static void RB_GLESD3_T_FillDepthBuffer( const drawSurf_t *surf, glesProgram_t *
 	}
 
 	const float *regs = surf->shaderRegisters;
+	if ( regs == NULL ) {
+		return;
+	}
 	const int stageCount = shader->GetNumStages();
 
 	// a material with every stage conditioned off contributes no depth
@@ -664,10 +668,15 @@ static void RB_GLESD3_T_FillDepthBuffer( const drawSurf_t *surf, glesProgram_t *
 		RB_SetSurfaceWinding( backEnd.currentSpace );
 	}
 	float mvp[ 16 ];
-	myGlMultMatrix( surf->space->modelViewMatrix, backEnd.viewDef->projectionMatrix, mvp );
+	RB_GLESD3_BuildSurfMVP( backEnd.viewDef, surf, mvp );
 
 	// an empty rect covers no pixels: skip rather than issue a rejected call
 	if ( !RB_GLESD3_SetScissor( surf->scissorRect ) ) {
+		return;
+	}
+
+	if ( !R_GLESD3_BindDrawVertAttributes( tri ) ) {
+		GLESD3_RecordSkip( GLESD3_SKIP_NO_GEOMETRY, shader );
 		return;
 	}
 
@@ -675,6 +684,9 @@ static void RB_GLESD3_T_FillDepthBuffer( const drawSurf_t *surf, glesProgram_t *
 		glEnable( GL_POLYGON_OFFSET_FILL );
 		glPolygonOffset( r_offsetFactor.GetFloat(),
 				r_offsetUnits.GetFloat() * shader->GetPolygonOffset() );
+	}
+	if ( surf->space->weaponDepthHack ) {
+		glDepthRange( 0.0f, 0.5f );
 	}
 
 	// r_glesD3DepthFillColor 0 masks the depth pass's colour write. The pass
@@ -697,11 +709,6 @@ static void RB_GLESD3_T_FillDepthBuffer( const drawSurf_t *surf, glesProgram_t *
 	} else {
 		color[0] = color[1] = color[2] = 0.0f;
 		color[3] = 1.0f;
-	}
-
-	if ( !R_GLESD3_BindDrawVertAttributes( tri ) ) {
-		GLESD3_RecordSkip( GLESD3_SKIP_NO_GEOMETRY, shader );
-		return;
 	}
 
 	bool drawSolid = ( shader->Coverage() == MC_OPAQUE );
@@ -777,6 +784,9 @@ static void RB_GLESD3_T_FillDepthBuffer( const drawSurf_t *surf, glesProgram_t *
 		R_GLESD3_DrawElements( tri );
 	}
 
+	if ( surf->space->weaponDepthHack ) {
+		glDepthRange( 0.0f, 1.0f );
+	}
 	if ( shader->TestMaterialFlag( MF_POLYGONOFFSET ) ) {
 		glDisable( GL_POLYGON_OFFSET_FILL );
 	}
@@ -824,6 +834,8 @@ void RB_GLESD3_FillDepthBuffer( drawSurf_t **drawSurfs, int numDrawSurfs ) {
 		}
 		RB_GLESD3_T_FillDepthBuffer( drawSurfs[i], program, alphaTestProgram );
 	}
+	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( NULL );
 }
 
 /*
@@ -1103,6 +1115,9 @@ static bool GLESD3_DrawMonochromeStage( const drawSurf_t *surf, const shaderStag
 		const float mvp[16] ) {
 	const newShaderStage_t *newStage = pStage->newStage;
 	const float *regs = surf->shaderRegisters;
+	if ( regs == NULL ) {
+		return false;
+	}
 	if ( newStage->numFragmentProgramImages < 1
 			|| newStage->fragmentProgramImages[ 0 ] == NULL ) {
 		return false;
@@ -1147,6 +1162,9 @@ static bool GLESD3_DrawHeatHazeStage( const drawSurf_t *surf, const shaderStage_
 	const srfTriangles_t *tri = surf->geo;
 	const newShaderStage_t *newStage = pStage->newStage;
 	const float *regs = surf->shaderRegisters;
+	if ( regs == NULL ) {
+		return false;
+	}
 
 	const bool masked = ( family != GLESD3_MATPROG_HEATHAZE );
 	const int numTextures = masked ? 3 : 2;
@@ -1186,9 +1204,12 @@ static bool GLESD3_DrawHeatHazeStage( const drawSurf_t *surf, const shaderStage_
 	parms[ 2 ][ 1 ] = modelView[ 6 ];
 	parms[ 2 ][ 2 ] = modelView[ 10 ];
 	parms[ 2 ][ 3 ] = modelView[ 14 ];
+	// Row 0 without its off-axis term (projection[8] times the eye depth),
+	// which would smear the haze in an off-axis or jittered view, as
+	// R_LoadARBProgram rewrites the program on desktop OpenGL.
 	parms[ 3 ][ 0 ] = projection[ 0 ];
 	parms[ 3 ][ 1 ] = projection[ 4 ];
-	parms[ 3 ][ 2 ] = projection[ 8 ];
+	parms[ 3 ][ 2 ] = 0.0f;
 	parms[ 3 ][ 3 ] = projection[ 12 ];
 	parms[ 4 ][ 0 ] = projection[ 3 ];
 	parms[ 4 ][ 1 ] = projection[ 7 ];
@@ -1349,7 +1370,7 @@ static void RB_GLESD3_T_RenderShaderPasses( const drawSurf_t *surf ) {
 		RB_SetSurfaceWinding( backEnd.currentSpace );
 	}
 	float mvp[ 16 ];
-	myGlMultMatrix( surf->space->modelViewMatrix, backEnd.viewDef->projectionMatrix, mvp );
+	RB_GLESD3_BuildSurfMVP( backEnd.viewDef, surf, mvp );
 
 	// an empty rect covers no pixels: skip rather than issue a rejected call
 	if ( !RB_GLESD3_SetScissor( surf->scissorRect ) ) {
@@ -1357,6 +1378,14 @@ static void RB_GLESD3_T_RenderShaderPasses( const drawSurf_t *surf ) {
 	}
 
 	const float *regs = surf->shaderRegisters;
+	if ( regs == NULL ) {
+		return;
+	}
+
+	if ( !R_GLESD3_BindDrawVertAttributes( tri ) ) {
+		GLESD3_RecordSkip( GLESD3_SKIP_NO_GEOMETRY, shader );
+		return;
+	}
 
 	GL_Cull( shader->GetCullType() );
 
@@ -1365,21 +1394,14 @@ static void RB_GLESD3_T_RenderShaderPasses( const drawSurf_t *surf ) {
 		glPolygonOffset( r_offsetFactor.GetFloat(),
 				r_offsetUnits.GetFloat() * shader->GetPolygonOffset() );
 	}
-
-	if ( !R_GLESD3_BindDrawVertAttributes( tri ) ) {
-		GLESD3_RecordSkip( GLESD3_SKIP_NO_GEOMETRY, shader );
-		return;
+	if ( surf->space->weaponDepthHack ) {
+		glDepthRange( 0.0f, 0.5f );
 	}
-	const void *ambientBase = vertexCache.Position( tri->ambientCache );
 
-	// uniforms are per-program: both variants get this surface's MVP up front,
-	// so the per-stage selection below only has to bind
-	if ( alphaTestProgram != NULL ) {
-		R_GLESD3_UseProgram( alphaTestProgram );
-		glUniformMatrix4fv( alphaTestProgram->uMVP, 1, GL_FALSE, mvp );
-	}
-	R_GLESD3_UseProgram( program );
-	glUniformMatrix4fv( program->uMVP, 1, GL_FALSE, mvp );
+	// Uniforms are per-program; upload uMVP lazily on first stage use so surfaces
+	// with no alpha-tested stages skip the extra alphaTestProgram bind and upload.
+	bool baseMvpUploaded = false;
+	bool alphaTestMvpUploaded = false;
 
 	const int stageCount = shader->GetNumStages();
 	for ( int stage = 0; stage < stageCount; stage++ ) {
@@ -1523,24 +1545,29 @@ static void RB_GLESD3_T_RenderShaderPasses( const drawSurf_t *surf ) {
 
 		float vertexColorPacking[ 4 ];
 		GLESD3_VertexColorPacking( pStage->vertexColor, vertexColorPacking );
-		if ( pStage->vertexColor != SVC_IGNORE ) {
-			GLESD3_BindStageVertexColor( surf, stage, ambientBase );
+		if ( pStage->vertexColor != SVC_IGNORE && hasBakedDecalStageColor ) {
+			GLESD3_BindStageVertexColor( surf, stage );
 		}
 
 		// A cube stage draws with its own program and then hands the material
-		// program back its state. uMVP survives the round trip: uniforms are
-		// per-program, and this surface's value is still the one that was set
-		// before the loop.
+		// program back its state.
 		if ( isCubeTexgen ) {
 			if ( r_glesD3SkipCubeTexgen.GetBool() ) {
 				GLESD3_RecordSkip( GLESD3_SKIP_TEXGEN, shader );
+				if ( pStage->vertexColor != SVC_IGNORE && hasBakedDecalStageColor ) {
+					const void *ambientBase = vertexCache.Position( tri->ambientCache );
+					glVertexAttribPointer( GLESD3_ATTR_COLOR, 4, GL_UNSIGNED_BYTE, GL_TRUE,
+							sizeof( idDrawVert ),
+							RB_DrawVertAttributePointer( ambientBase, offsetof( idDrawVert, color ) ) );
+				}
 				continue;
 			}
 			if ( !GLESD3_DrawCubeTexgenStage( surf, pStage, mvp, color, vertexColorPacking ) ) {
 				GLESD3_RecordSkip( GLESD3_SKIP_TEXGEN, shader );
 			}
 			R_GLESD3_UseProgram( program );
-			if ( pStage->vertexColor != SVC_IGNORE ) {
+			if ( pStage->vertexColor != SVC_IGNORE && hasBakedDecalStageColor ) {
+				const void *ambientBase = vertexCache.Position( tri->ambientCache );
 				glVertexAttribPointer( GLESD3_ATTR_COLOR, 4, GL_UNSIGNED_BYTE, GL_TRUE,
 						sizeof( idDrawVert ),
 						RB_DrawVertAttributePointer( ambientBase, offsetof( idDrawVert, color ) ) );
@@ -1559,7 +1586,9 @@ static void RB_GLESD3_T_RenderShaderPasses( const drawSurf_t *surf ) {
 			stageProgram = alphaTestProgram;
 		}
 
-		( void )glGetError();	// drain, so the step probe attributes correctly
+		if ( r_glesD3Report.GetInteger() >= 2 && !gles_stepErrorReported ) {
+			( void )glGetError();	// drain, so the step probe attributes correctly
+		}
 		GL_SelectTexture( 0 );
 		GLESD3_StepError( "GL_SelectTexture", shader );
 		GLESD3_BindStageImage( &pStage->texture, regs );
@@ -1568,6 +1597,15 @@ static void RB_GLESD3_T_RenderShaderPasses( const drawSurf_t *surf ) {
 		GLESD3_StepError( "GL_State", shader );
 
 		R_GLESD3_UseProgram( stageProgram );
+		if ( stageProgram == alphaTestProgram ) {
+			if ( !alphaTestMvpUploaded ) {
+				glUniformMatrix4fv( alphaTestProgram->uMVP, 1, GL_FALSE, mvp );
+				alphaTestMvpUploaded = true;
+			}
+		} else if ( !baseMvpUploaded ) {
+			glUniformMatrix4fv( program->uMVP, 1, GL_FALSE, mvp );
+			baseMvpUploaded = true;
+		}
 		glUniform4fv( stageProgram->uTexMatrixS, 1, matrixS.ToFloatPtr() );
 		glUniform4fv( stageProgram->uTexMatrixT, 1, matrixT.ToFloatPtr() );
 		glUniform4fv( stageProgram->uVertexColor, 1, vertexColorPacking );
@@ -1629,15 +1667,19 @@ static void RB_GLESD3_T_RenderShaderPasses( const drawSurf_t *surf ) {
 					hasBakedDecalStageColor ? 1 : 0 );
 		}
 
-		if ( pStage->vertexColor != SVC_IGNORE ) {
-			// restore the shared idDrawVert colour pointer: a decal stage may
-			// have pointed it at a different buffer with a different stride
+		if ( pStage->vertexColor != SVC_IGNORE && hasBakedDecalStageColor ) {
+			// restore the shared idDrawVert colour pointer: a decal stage pointed
+			// it at decalColorCache with a different VBO and stride
+			const void *ambientBase = vertexCache.Position( tri->ambientCache );
 			glVertexAttribPointer( GLESD3_ATTR_COLOR, 4, GL_UNSIGNED_BYTE, GL_TRUE,
 					sizeof( idDrawVert ),
 					RB_DrawVertAttributePointer( ambientBase, offsetof( idDrawVert, color ) ) );
 		}
 	}
 
+	if ( surf->space->weaponDepthHack ) {
+		glDepthRange( 0.0f, 1.0f );
+	}
 	if ( shader->TestMaterialFlag( MF_POLYGONOFFSET ) ) {
 		glDisable( GL_POLYGON_OFFSET_FILL );
 	}
@@ -1715,6 +1757,8 @@ int RB_GLESD3_DrawShaderPasses( drawSurf_t **drawSurfs, int numDrawSurfs,
 	}
 
 	GL_Cull( CT_FRONT_SIDED );
+	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( NULL );
 	return i;
 }
 

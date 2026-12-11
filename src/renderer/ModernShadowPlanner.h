@@ -138,6 +138,9 @@ typedef struct modernShadowLightDescriptor_s {
 	float				clipZExtent[MODERN_SHADOW_DESCRIPTOR_MAX_CASCADES];
 	float				bias[4];
 	float				normalOffsetScale;
+	// shadowMapProjectedLightState_t::receiverBiasScale: 0 under a map of far
+	// faces, which needs no texel-sized bias or normal offset at its receivers
+	float				receiverBiasScale;
 	int					faceIndex;
 	int					cascadeIndex;
 	int					projectedFallbackCascade;
@@ -356,6 +359,9 @@ typedef struct modernShadowPlannerStats_s {
 void R_ModernShadowPlanner_Init( const renderBackendCaps_t &caps, const renderFeatureSet_t &features );
 void R_ModernShadowPlanner_Shutdown( void );
 void R_ModernShadowPlanner_PrepareFrame( const idScenePacketFrame &packetFrame, bool requested );
+// Drops the last plan's descriptors (they point into that frame's memory) and
+// keeps the fairness history. For frames that build no plan.
+void R_ModernShadowPlanner_ForgetFrame( void );
 void R_ModernShadowPlanner_PrepareReceiverMaps( const viewDef_t *viewDef );
 const modernShadowPlannerStats_t &R_ModernShadowPlanner_Stats( void );
 const modernShadowLightDescriptor_t *R_ModernShadowPlanner_DescriptorForLight( const viewLight_t *viewLight );

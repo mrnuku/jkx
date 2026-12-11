@@ -1,5 +1,5 @@
 // RAVEN BEGIN
-// bdube: note that this file is no longer merged with legacy engine updates
+// bdube: note that this file is no longer merged with Doom3 updates
 //
 // MERGE_DATE 09/30/2004
 
@@ -144,6 +144,7 @@ public:
 	virtual bool			LoadAF( const char* keyname = NULL, bool purgeAF = false );
 	void					SetupBody( void );
 
+	virtual void			ThinkMatchPaused( int deltaMsec );
 	virtual void			CheckBlink( void );
 
 	bool					PointVisible(const idVec3& point) const;
@@ -245,6 +246,9 @@ public:
 	void					HideAttachment( const char* attachmentName );
 	void					ShowAttachment( const char* attachmentName );
 	idEntity*				GetHead() { return head; }
+	// openQ4: read-only joint accessors for cinematic focus tracking (REN-13)
+	jointHandle_t			GetHeadJoint( void ) const { return headJoint; }
+	jointHandle_t			GetEyeOffsetJoint( void ) const { return eyeOffsetJoint; }
 
 	virtual void			Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination );
 

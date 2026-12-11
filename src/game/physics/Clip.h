@@ -109,11 +109,14 @@ private:
 	int						renderModelHandle;		// render model def handle
 
 	struct clipLink_s *		clipLinks;				// links into sectors
+	idClip *				linkedClipWorld;		// clip world this model is linked into (runtime only)
+	bool					countedAsLiquid;		// true while counted in linkedClipWorld->waterClipModelCount
 	int						touchCount;
 
 	void					Init( void );			// initialize
 	void					FreeModel( void );
 	void					Link_r( struct clipSector_s *node );
+	void					UpdateSectorEntries( void );
 
 	static void				CacheCollisionModels( void );
 	static int				AllocTraceModel( const idTraceModel &trm, const idMaterial *material, bool notHashed = false );
@@ -138,14 +141,27 @@ ID_INLINE void idClipModel::Rotate( const idRotation &rotation ) {
 }
 
 ID_INLINE void idClipModel::Enable( void ) {
-	enabled = true;
+	if ( !enabled ) {
+		enabled = true;
+		if ( clipLinks != NULL ) {
+			UpdateSectorEntries();
+		}
+	}
 }
 
 ID_INLINE void idClipModel::Disable( void ) {
-	enabled = false;
+	if ( enabled ) {
+		enabled = false;
+		if ( clipLinks != NULL ) {
+			UpdateSectorEntries();
+		}
+	}
 }
 
 ID_INLINE void idClipModel::SetContents( int newContents ) {
+	if ( contents == newContents ) {
+		return;
+	}
 	contents = newContents;
 // RAVEN BEGIN
 // ddynerman: SD's clip sector code
@@ -241,6 +257,10 @@ public:
 	int						PointContents(const idVec3 p);
 // jmarshall end
 
+	// openQ4: the multiplayer mode keeps Raven's rounded clip sector coordinates,
+	// the campaign floors and ceils them (CoordsForBounds)
+	static bool				RoundedSectorCoords( void );
+
 	// clip versus the rest of the world
 // RAVEN BEGIN
 // nmckenzie: we have cases where both a guy and his target need to be ignored by a translation
@@ -300,6 +320,7 @@ public:
 
 	const idBounds &		GetWorldBounds( void ) const;
 	idCollisionModel *		GetWorldCollisionModel( void ) const { return world; }
+	bool					HasLiquidContents( void ) const { return worldHasLiquid || ( waterClipModelCount > 0 ); }
 
 // RAVEN BEGIN
 // ddynerman: change to static
@@ -339,6 +360,9 @@ private:
 	struct clipSector_s *	clipSectors;
 	idCollisionModel *		world;
 	idBounds				worldBounds;
+	int						worldContents;
+	int						waterClipModelCount;
+	bool					worldHasLiquid;
 	idClipModel				temporaryClipModel;
 
 	mutable int				touchCount;
@@ -351,6 +375,9 @@ private:
 	int						numContacts;
 
 private:
+	bool					TranslationTrm( trace_t &results, const idVec3 &start, const idVec3 &end,
+								const idTraceModel *trm, const idClipModel *mdlForDebug, const idMat3 &trmAxis,
+								int contentMask, const idEntity *passEntity, const idEntity *passEntity2 = 0 );
 	struct clipSector_s *	CreateClipSectors_r( const int depth, const idBounds &bounds, idVec3 &maxSector );
 	void					ClipModelsTouchingBounds_r( const struct clipSector_s *node, struct listParms_s &parms ) const;
 	const idTraceModel *	TraceModelForClipModel( const idClipModel *mdl ) const;
@@ -372,8 +399,8 @@ ID_INLINE bool idClip::TracePoint( trace_t &results, const idVec3 &start, const 
 }
 
 ID_INLINE bool idClip::TraceBounds( trace_t &results, const idVec3 &start, const idVec3 &end, const idBounds &bounds, int contentMask, const idEntity *passEntity ) {
-	temporaryClipModel.LoadModel( idTraceModel( bounds ), NULL, true );
-	Translation( results, start, end, &temporaryClipModel, mat3_identity, contentMask, passEntity );
+	idTraceModel trm( bounds );
+	TranslationTrm( results, start, end, &trm, NULL, mat3_identity, contentMask, passEntity );
 	return ( results.fraction < 1.0f );
 }
 
@@ -391,36 +418,25 @@ ID_INLINE void idClip::CoordsForBounds( int* coords, idBounds& bounds ) const {
 	fCoords[ 2 ] = ( bounds[ 1 ].x - nodeOffset.x ) * nodeScale.x;
 	fCoords[ 3 ] = ( bounds[ 1 ].y - nodeOffset.y ) * nodeScale.y;
 
-	// Use explicit floor/ceil quantization for deterministic sector coverage
-	// across x86/x64. FtoiFast rounding differs by platform and can miss sectors.
-	coords[ 0 ] = idMath::Ftoi( idMath::Floor( fCoords[ 0 ] ) );
-	coords[ 1 ] = idMath::Ftoi( idMath::Floor( fCoords[ 1 ] ) );
-	coords[ 2 ] = idMath::Ftoi( idMath::Ceil( fCoords[ 2 ] ) );
-	coords[ 3 ] = idMath::Ftoi( idMath::Ceil( fCoords[ 3 ] ) );
+	const bool rounded = RoundedSectorCoords();
+	int i;
+	for( i = 0; i < 4; i++ ) {
 
-	if( coords[ 0 ] < 0 ) {
-		coords[ 0 ] = 0;
-	} else if( coords[ 0 ] > CLIPSECTOR_WIDTH - 1 ) {
-		coords[ 0 ] = CLIPSECTOR_WIDTH - 1;
-	}
-	if( coords[ 1 ] < 0 ) {
-		coords[ 1 ] = 0;
-	} else if( coords[ 1 ] > CLIPSECTOR_WIDTH - 1 ) {
-		coords[ 1 ] = CLIPSECTOR_WIDTH - 1;
-	}
-	if( coords[ 2 ] < 0 ) {
-		coords[ 2 ] = 0;
-	} else if( coords[ 2 ] > CLIPSECTOR_WIDTH - 1 ) {
-		coords[ 2 ] = CLIPSECTOR_WIDTH - 1;
-	}
-	if( coords[ 3 ] < 0 ) {
-		coords[ 3 ] = 0;
-	} else if( coords[ 3 ] > CLIPSECTOR_WIDTH - 1 ) {
-		coords[ 3 ] = CLIPSECTOR_WIDTH - 1;
-	}
+		if ( rounded ) {
+			coords[ i ] = idMath::FtoiFast( fCoords[ i ] );
+		} else {
+			// Use explicit floor/ceil quantization for deterministic sector coverage
+			// across x86/x64. FtoiFast rounding differs by platform and can miss sectors.
+			coords[ i ] = idMath::Ftoi( i < 2 ? idMath::Floor( fCoords[ i ] ) : idMath::Ceil( fCoords[ i ] ) );
+		}
 
-	coords[ 2 ]++;
-	coords[ 3 ]++;
+		if( coords[ i ] < 0 ) {
+			coords[ i ] = 0;
+		} else if( coords[ i ] > CLIPSECTOR_WIDTH - 1 ) {
+			coords[ i ] = CLIPSECTOR_WIDTH - 1;
+		}
+	}
+	coords[ 2 ]++; coords[ 3 ]++;
 }
 // RAVEN END
 

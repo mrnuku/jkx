@@ -434,6 +434,15 @@ R_RenderWorld_FinalizeLoadedWorld
 ================
 */
 static void R_RenderWorld_FinalizeLoadedWorld( idRenderWorldLocal &world ) {
+	// A file with portals between areas but no node tree cannot be given the
+	// single empty area below: the portals would keep naming areas the new
+	// one-element array does not have, and the first portal state change
+	// wrote past it.
+	if ( world.numInterAreaPortals > 0 && world.areaNodes == NULL ) {
+		world.mapTimeStamp = FILE_NOT_FOUND_TIMESTAMP;
+		common->Error( "idRenderWorldLocal: '%s' has %i inter-area portals but no area nodes",
+			world.mapName.c_str(), world.numInterAreaPortals );
+	}
 	if ( !world.numPortalAreas || world.areaNodes == NULL ) {
 		world.ClearWorld();
 	}
@@ -1502,6 +1511,8 @@ idRenderWorldLocal::FreeWorld
 */
 void idRenderWorldLocal::FreeWorld() {
 	R_RenderThread_Sync( "world" );
+	// the overlap snapshot's retained versions describe this world's geometry
+	R_ClearRetainedSnapshotStreams();
 	int i;
 
 	// drop every memoized draw-surf area before the defs and portal areas the
@@ -1520,6 +1531,15 @@ void idRenderWorldLocal::FreeWorld() {
 		portal_t		*portal, *nextPortal;
 
 		area = &portalAreas[i];
+		if ( area->lightGrid.irradianceImage != NULL && area->lightGrid.irradianceImage->IsLoaded() ) {
+			area->lightGrid.irradianceImage->PurgeImage();
+		}
+		if ( area->lightGrid.visibilityImage != NULL && area->lightGrid.visibilityImage->IsLoaded() ) {
+			area->lightGrid.visibilityImage->PurgeImage();
+		}
+		if ( area->lightGrid.probeImage != NULL && area->lightGrid.probeImage->IsLoaded() ) {
+			area->lightGrid.probeImage->PurgeImage();
+		}
 		area->lightGrid.Clear();
 		for ( portal = area->portals ; portal ; portal = nextPortal ) {
 			nextPortal = portal->next;
@@ -1540,6 +1560,9 @@ void idRenderWorldLocal::FreeWorld() {
 		R_StaticFree( portalAreas );
 		portalAreas = NULL;
 		numPortalAreas = 0;
+	}
+
+	if ( areaScreenRect ) {
 		R_StaticFree( areaScreenRect );
 		areaScreenRect = NULL;
 	}
@@ -1553,7 +1576,15 @@ void idRenderWorldLocal::FreeWorld() {
 	if ( areaNodes ) {
 		R_StaticFree( areaNodes );
 		areaNodes = NULL;
+		numAreaNodes = 0;
 	}
+
+	entityDefs.Clear();
+	lightDefs.Clear();
+	effectsDef.Clear();
+	throughWorldOutlineEntities.Clear();
+	interactionTableWidth = 0;
+	interactionTableHeight = 0;
 
 	// free all the inline idRenderModels 
 	for ( i = 0 ; i < localModels.Num() ; i++ ) {
@@ -1568,8 +1599,11 @@ void idRenderWorldLocal::FreeWorld() {
 	areaNumRefAllocator.Shutdown();
 
 	mapName = "<FREED>";
+	mapTimeStamp = FILE_NOT_FOUND_TIMESTAMP;
 	mapFileCRC = 0u;
 	worldFromGeneratedCache = false;
+	anyLightGridAvailable = false;
+	lightGridAvailabilityFrame = -1;
 }
 
 /*
@@ -1771,6 +1805,12 @@ idRenderModel *idRenderWorldLocal::ParseShadowModel( Lexer *src ) {
 	R_AllocStaticTriSurfIndexes( tri, tri->numIndexes );
 	for ( j = 0 ; j < tri->numIndexes ; j++ ) {
 		tri->indexes[j] = src->ParseInt();
+		// the model surfaces and the generated cache's reader refuse an index
+		// outside the vertices; the shadow volume draw and the folded shadow
+		// map caster trusted this one
+		if ( (unsigned int)tri->indexes[j] >= (unsigned int)tri->numVerts ) {
+			src->Error( "ParseShadowModel: bad index %i of %i vertexes in %s", (int)tri->indexes[j], tri->numVerts, model->Name() );
+		}
 	}
 
 	// add the completed surface to the model
@@ -1817,9 +1857,15 @@ void idRenderWorldLocal::ParseInterAreaPortals( Lexer *src ) {
 
 	src->ExpectTokenString( "{" );
 
+	if ( portalAreas != NULL || areaScreenRect != NULL || doublePortals != NULL ) {
+		src->Error( "R_ParseInterAreaPortals: duplicate interAreaPortals section" );
+		return;
+	}
+
 	numPortalAreas = src->ParseInt();
-	if ( numPortalAreas < 0 ) {
-		src->Error( "R_ParseInterAreaPortals: bad numPortalAreas" );
+	if ( numPortalAreas < 0 || numPortalAreas > RENDER_WORLD_CACHE_MAX_AREAS ) {
+		src->Error( "R_ParseInterAreaPortals: bad numPortalAreas %i", numPortalAreas );
+		numPortalAreas = 0;
 		return;
 	}
 	portalAreas = (portalArea_t *)R_ClearedStaticAlloc( numPortalAreas * sizeof( portalAreas[0] ) );
@@ -1829,14 +1875,16 @@ void idRenderWorldLocal::ParseInterAreaPortals( Lexer *src ) {
 	SetupAreaRefs();
 
 	numInterAreaPortals = src->ParseInt();
-	if ( numInterAreaPortals < 0 ) {
-		src->Error(  "R_ParseInterAreaPortals: bad numInterAreaPortals" );
+	if ( numInterAreaPortals < 0 || numInterAreaPortals > RENDER_WORLD_CACHE_MAX_PORTALS ) {
+		src->Error( "R_ParseInterAreaPortals: bad numInterAreaPortals %i", numInterAreaPortals );
+		numInterAreaPortals = 0;
 		return;
 	}
 
 	doublePortals = (doublePortal_t *)R_ClearedStaticAlloc( numInterAreaPortals * 
 		sizeof( doublePortals [0] ) );
 
+	int totalWindingPoints = 0;
 	for ( i = 0 ; i < numInterAreaPortals ; i++ ) {
 		int		numPoints, a1, a2;
 		idWinding	*w;
@@ -1857,10 +1905,12 @@ void idRenderWorldLocal::ParseInterAreaPortals( Lexer *src ) {
 			src->Error( "R_ParseInterAreaPortals: portal %i references area out of range (%i, %i of %i)", i, a1, a2, numPortalAreas );
 			return;
 		}
-		if ( numPoints < 3 || numPoints > RENDER_WORLD_CACHE_MAX_WINDING_POINTS ) {
+		if ( numPoints < 3 || numPoints > RENDER_WORLD_CACHE_MAX_WINDING_POINTS
+				|| numPoints > RENDER_WORLD_CACHE_MAX_TOTAL_WINDING_POINTS - totalWindingPoints ) {
 			src->Error( "R_ParseInterAreaPortals: portal %i has bad point count %i", i, numPoints );
 			return;
 		}
+		totalWindingPoints += numPoints;
 
 		w = new idWinding( numPoints );
 		w->SetNumPoints( numPoints );
@@ -1927,9 +1977,16 @@ void idRenderWorldLocal::ParseNodes( Lexer *src ) {
 
 	src->ExpectTokenString( "{" );
 
+	if ( areaNodes != NULL ) {
+		src->Error( "R_ParseNodes: duplicate nodes section" );
+		return;
+	}
+
 	numAreaNodes = src->ParseInt();
-	if ( numAreaNodes < 0 ) {
-		src->Error( "R_ParseNodes: bad numAreaNodes" );
+	if ( numAreaNodes < 0 || numAreaNodes > RENDER_WORLD_CACHE_MAX_NODES ) {
+		src->Error( "R_ParseNodes: bad numAreaNodes %i", numAreaNodes );
+		numAreaNodes = 0;
+		return;
 	}
 	areaNodes = (areaNode_t *)R_ClearedStaticAlloc( numAreaNodes * sizeof( areaNodes[0] ) );
 
@@ -2000,6 +2057,20 @@ Sets up for a single area world
 =================
 */
 void idRenderWorldLocal::ClearWorld() {
+	if ( portalAreas != NULL ) {
+		R_StaticFree( portalAreas );
+		portalAreas = NULL;
+	}
+	if ( areaScreenRect != NULL ) {
+		R_StaticFree( areaScreenRect );
+		areaScreenRect = NULL;
+	}
+	if ( areaNodes != NULL ) {
+		R_StaticFree( areaNodes );
+		areaNodes = NULL;
+		numAreaNodes = 0;
+	}
+
 	numPortalAreas = 1;
 	portalAreas = (portalArea_t *)R_ClearedStaticAlloc( sizeof( portalAreas[0] ) );
 	areaScreenRect = (idScreenRect *) R_ClearedStaticAlloc( sizeof( idScreenRect ) );
@@ -2009,6 +2080,7 @@ void idRenderWorldLocal::ClearWorld() {
 	// even though we only have a single area, create a node
 	// that has both children pointing at it so we don't need to
 	//
+	numAreaNodes = 1;
 	areaNodes = (areaNode_t *)R_ClearedStaticAlloc( sizeof( areaNodes[0] ) );
 	areaNodes[0].plane[3] = 1;
 	areaNodes[0].children[0] = -1;
@@ -2127,6 +2199,10 @@ void idRenderWorldLocal::FreeDefs() {
 	ResetDemoJointHistory( -1 );
 
 	generateAllInteractionsCalled = false;
+
+	// the r_forceAmbient light goes with the other lightDefs below
+	forcedAmbientLightHandle = -1;
+	forcedAmbientLightLevel = 0.0f;
 
 	// Every def is about to be freed one by one; clearing the draw-surf area memo
 	// up front keeps each FreeEntityDef's per-entity invalidation trivial instead
@@ -2282,6 +2358,8 @@ bool idRenderWorldLocal::InitFromMap( const char *name ) {
 		return true;
 	}
 
+	// parse the r_forceAmbient light shader inside the level load
+	R_ForcedAmbientLightMaterial();
 
 	// load it
 	filename = name;
@@ -2427,8 +2505,14 @@ bool idRenderWorldLocal::InitFromMap( const char *name ) {
 	}
 
 
+	// The world carries its file's timestamp only once the whole file has
+	// parsed. Set before the header was read, it made a load that failed (a
+	// wrong id or version, or an error part of the way through the file, which
+	// leaves this function through common->Error) look like a loaded map: the
+	// same map command again, with the file unchanged, "retained" the half
+	// built world, rejected node graph included.
 	mapName = name;
-	mapTimeStamp = procTimeStamp;
+	mapTimeStamp = FILE_NOT_FOUND_TIMESTAMP;
 
 	// if we are writing a demo, archive the load command
 	if ( session->writeDemo ) {
@@ -2438,6 +2522,7 @@ bool idRenderWorldLocal::InitFromMap( const char *name ) {
 	if ( !src->ReadToken( &token ) || token.Icmp( PROC_FILE_ID ) ) {
 		common->Printf( "idRenderWorldLocal::InitFromMap: bad id '%s' instead of '%s'\n", token.c_str(), PROC_FILE_ID );
 		delete src;
+		ClearWorld();
 		return false;
 	}
 
@@ -2445,6 +2530,7 @@ bool idRenderWorldLocal::InitFromMap( const char *name ) {
 	if (!src->ReadToken(&token) || token.Icmp(PROC_FILEVERSION)) {
 		common->Printf("idRenderWorldLocal::InitFromMap: bad version '%s' instead of '%s'\n", token.c_str(), PROC_FILEVERSION);
 		delete src;
+		ClearWorld();
 		return false;
 	}
 
@@ -2498,6 +2584,9 @@ bool idRenderWorldLocal::InitFromMap( const char *name ) {
 	}
 
 	delete src;
+
+	// the whole file parsed: this world may be retained for the same file
+	mapTimeStamp = procTimeStamp;
 
 	if ( r_convertProcToMD5R.GetBool() ) {
 		ConvertProcToMD5R();

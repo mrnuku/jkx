@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -24,12 +24,15 @@ public:
 protected:
 
 	int					phaseTime;
+	int					phaseRetryTime; // transient, not saved
 	jointHandle_t		jointBansheeAttack;
+	jointHandle_t		jointCogBone; // transient, not saved
 	int					enemyStunTime;
 
 	rvAIAction			actionBansheeAttack;
 
 	virtual bool		CheckActions		( void );
+	virtual bool		HordeHasRangedAttack( void ) const { return true; }
 	
 	void				PhaseOut			( void );
 	void				PhaseIn				( void );
@@ -72,11 +75,15 @@ rvMonsterIronMaiden::rvMonsterIronMaiden
 rvMonsterIronMaiden::rvMonsterIronMaiden ( void ) {
 	enemyStunTime		= 0;
 	phaseTime			= 0;
+	phaseRetryTime		= 0;
+	jointBansheeAttack	= INVALID_JOINT;
+	jointCogBone		= INVALID_JOINT;
 }
 
 void rvMonsterIronMaiden::InitSpawnArgsVariables ( void ) {
-	// Cache the mouth joint
+	// Cache the mouth and phase joints
 	jointBansheeAttack = animator.GetJointHandle ( spawnArgs.GetString ( "joint_bansheeAttack", "mouth_effect" ) );	
+	jointCogBone = animator.GetJointHandle ( "cog_bone" );
 }
 /*
 ================
@@ -114,6 +121,8 @@ void rvMonsterIronMaiden::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt ( enemyStunTime );
 	
 	actionBansheeAttack.Restore ( savefile );
+
+	phaseRetryTime = 0;
 
 	InitSpawnArgsVariables();
 }
@@ -157,8 +166,8 @@ bool rvMonsterIronMaiden::PerformAction_PhaseIn ( void ) {
 
 	// Phase in after 10 seconds or our movement is done
 	if ( gameLocal.time - phaseTime > 10000	|| move.fl.done ) {
-		// Make sure we arent in something
-		if ( CanBecomeSolid ( ) ) {
+		// Make sure we arent in something, or fail safe after 15 seconds so we never softlock invisible
+		if ( CanBecomeSolid ( ) || gameLocal.time - phaseTime > 15000 ) {
 			PerformAction ( "Torso_PhaseIn", 4, true );
 			return true;
 		}
@@ -199,6 +208,10 @@ bool rvMonsterIronMaiden::CheckActions ( void ) {
 		return false;
 	}
 
+	if ( CheckPainActions ( ) ) {
+		return true;
+	}
+
 	if ( PerformAction ( &actionBansheeAttack, (checkAction_t)&rvMonsterIronMaiden::CheckAction_BansheeAttack, &actionTimerRangedAttack ) ) {
 		return true;
 	}
@@ -221,7 +234,7 @@ void rvMonsterIronMaiden::PhaseOut ( void ) {
 	}
 
 	rvClientEffect* effect;
-	effect = PlayEffect ( "fx_phase", animator.GetJointHandle("cog_bone") );
+	effect = PlayEffect ( "fx_phase", jointCogBone );
 	if ( effect ) {
 		effect->Unbind ( );
 	}
@@ -241,6 +254,7 @@ void rvMonsterIronMaiden::PhaseOut ( void ) {
 	SetShaderParm ( 5, MS2SEC ( gameLocal.time ) );
 		
 	phaseTime = gameLocal.time;
+	phaseRetryTime = 0;
 }
 
 /*
@@ -254,7 +268,7 @@ void rvMonsterIronMaiden::PhaseIn ( void ) {
 	}
 
 	rvClientEffect* effect;
-	effect = PlayEffect ( "fx_phase", animator.GetJointHandle("cog_bone") );
+	effect = PlayEffect ( "fx_phase", jointCogBone );
 	if ( effect ) {
 		effect->Unbind ( );
 	}
@@ -263,6 +277,7 @@ void rvMonsterIronMaiden::PhaseIn ( void ) {
 		TurnToward ( enemy.lastKnownPosition );
 	}
 
+	move.fl.allowHiddenMove = false;
 	ProcessEvent ( &AI_BecomeSolid );
 
 	Show ( );
@@ -270,6 +285,7 @@ void rvMonsterIronMaiden::PhaseIn ( void ) {
 //	PlayEffect ( "fx_dress", animator.GetJointHandle ( "cog_bone" ), true );
 
 	phaseTime = 0;
+	phaseRetryTime = 0;
 	// Wait for the action that started the phase in to finish, then go back to combat
 	SetState ( "Wait_Action" );
 	PostState ( "State_Combat" );
@@ -283,6 +299,13 @@ rvMonsterIronMaiden::OnDeath
 ================
 */
 void rvMonsterIronMaiden::OnDeath ( void ) {
+	if ( phaseTime || IsHidden() ) {
+		move.fl.allowHiddenMove = false;
+		phaseTime = 0;
+		phaseRetryTime = 0;
+		Show ( );
+	}
+
 	StopSound ( SND_CHANNEL_ITEM, false );
 
 	// Stop looping effects
@@ -332,10 +355,13 @@ rvMonsterIronMaiden::State_Phased
 ================
 */
 stateResult_t rvMonsterIronMaiden::State_Phased ( const stateParms_t& parms ) {
-	// If done moving and cant become solid here, move again
-	if ( move.fl.done ) {
+	// If done moving and cant become solid here, retry moving with a backoff
+	if ( move.fl.done && gameLocal.time >= phaseRetryTime ) {
 		if ( !CanBecomeSolid ( ) ) {
-			MoveOutOfRange ( this, 300.0f, 150.0f );
+			phaseRetryTime = gameLocal.time + 500;
+			if ( !MoveOutOfRange ( this, 300.0f, 150.0f ) && enemy.ent ) {
+				MoveToEnemy ( );
+			}
 		}
 	}
 
@@ -485,7 +511,9 @@ stateResult_t rvMonsterIronMaiden::Frame_BansheeAttack ( const stateParms_t& par
 	int			i;
 	
 	// Get mouth origin
-	GetJointWorldTransform ( jointBansheeAttack, gameLocal.time, origin, axis );
+	if ( jointBansheeAttack == INVALID_JOINT || !GetJointWorldTransform ( jointBansheeAttack, gameLocal.time, origin, axis ) ) {
+		origin = GetEyePosition ( );
+	}
 	
 	// Find all entities within the banshee attacks radius 
 	count = gameLocal.EntitiesWithinRadius ( origin, actionBansheeAttack.maxRange, entities, 1024 );
@@ -495,20 +523,27 @@ stateResult_t rvMonsterIronMaiden::Frame_BansheeAttack ( const stateParms_t& par
 			continue;
 		}
 
-		// Must be an actor that takes damage to be affected		
+		// Must be an enemy actor that takes damage to be affected
 		if ( !ent->fl.takedamage || !ent->IsType ( idActor::GetClassType() ) ) {
 			continue;
 		}
+		if ( static_cast<idActor *>( ent )->team == team ) {
+			continue;
+		}
 				
-		// Has to be within fov
-		if ( !CheckFOV ( ent->GetEyePosition ( ) ) ) {
+		// Has to be within fov and unobstructed
+		const idVec3 targetEye = ent->GetEyePosition ( );
+		if ( !CheckFOV ( targetEye ) || !CanSeeFrom ( origin, targetEye, false ) ) {
 			continue;
 		}
 
 		// Do some damage		
-		idVec3 dir;
-		dir = origin = ent->GetEyePosition ( );
-		dir.NormalizeFast ( );
+		idVec3 dir = targetEye - origin;
+		if ( dir.LengthSqr() > 1e-4f ) {
+			dir.NormalizeFast ( );
+		} else {
+			dir = viewAxis[0];
+		}
 		ent->Damage ( this, this, dir, spawnArgs.GetString ( "def_banshee_damage" ), 1.0f, 0 );
 		
 		// Cache the last time we stunned our own enemy for the phase out

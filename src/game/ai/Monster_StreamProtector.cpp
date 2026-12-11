@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -25,6 +25,8 @@ protected:
 	virtual bool		CheckPainActions				( void );
 	virtual bool		CheckActions					( void );
 	virtual bool		UpdateAnimationControllers		( void );
+	virtual void		OnStopAction					( void );
+	virtual bool		HordeHasRangedAttack			( void ) const { return true; }
 
 	jointHandle_t		jointPlasmaMuzzle;
 
@@ -68,6 +70,11 @@ rvMonsterStreamProtector::rvMonsterStreamProtector
 ================
 */
 rvMonsterStreamProtector::rvMonsterStreamProtector ( void ) {
+	jointPlasmaMuzzle = INVALID_JOINT;
+	attackEndTime	= 0;
+	attackNextTime	= 0;
+	plasmaAttackRate = 150;
+	shots			= 0;
 	painConsecutive	= 0;
 }
 
@@ -165,6 +172,16 @@ bool rvMonsterStreamProtector::CheckPainActions ( void ) {
 	actionTimerPain.Reset ( actionTime );
 	
 	return true;	
+}
+
+/*
+================
+rvMonsterStreamProtector::OnStopAction
+================
+*/
+void rvMonsterStreamProtector::OnStopAction ( void ) {
+	AnimTurn ( 0.0f, true );
+	idAI::OnStopAction ( );
 }
 
 /*
@@ -304,7 +321,7 @@ stateResult_t rvMonsterStreamProtector::State_Torso_BlasterAttack ( const stateP
 		case STAGE_INIT:
 			DisableAnimState ( ANIMCHANNEL_LEGS );
 			PlayAnim ( ANIMCHANNEL_TORSO, "range_blaster_start", parms.blendFrames );
-			shots = (gameLocal.random.RandomInt ( 8 ) + 4) * combat.aggressiveScale;
+			shots = Max( 1, (int)( ( gameLocal.random.RandomInt ( 8 ) + 4 ) * combat.aggressiveScale ) );
 			return SRESULT_STAGE ( STAGE_WAITSTART );
 			
 		case STAGE_WAITSTART:
@@ -319,7 +336,7 @@ stateResult_t rvMonsterStreamProtector::State_Torso_BlasterAttack ( const stateP
 		
 		case STAGE_WAITLOOP:
 			if ( AnimDone ( ANIMCHANNEL_TORSO, 0 ) ) {
-				if ( --shots <= 0 || (IsEnemyVisible() && !enemy.fl.inFov)  ) {
+				if ( --shots <= 0 || !enemy.ent || !IsEnemyVisible() || !enemy.fl.inFov || HordeRangedFireBlocked() ) {
 					PlayAnim ( ANIMCHANNEL_TORSO, "range_blaster_end", 0 );
 					return SRESULT_STAGE ( STAGE_WAITEND );
 				}
@@ -381,12 +398,16 @@ stateResult_t rvMonsterStreamProtector::State_Torso_PlasmaAttack ( const statePa
 			return SRESULT_STAGE ( STAGE_INITIALFIRE_WAIT );
 
 		case STAGE_INITIALFIRE_WAIT:
+			if ( !enemy.ent || HordeRangedFireBlocked() ) {
+				StopEffect ( "fx_plasma_muzzle" );
+				return SRESULT_STAGE ( STAGE_END );
+			}
 			if ( gameLocal.time > attackEndTime ) {
 				attackEndTime = gameLocal.time + SEC2MS ( 1.0f + gameLocal.random.RandomFloat ( ) * 4.0f );
 				return SRESULT_STAGE ( STAGE_FIRE_WAIT );
 			}
 			// Launch another attack?
-			if ( gameLocal.time >= attackNextTime ) {
+			if ( gameLocal.time >= attackNextTime && jointPlasmaMuzzle != INVALID_JOINT ) {
 				Attack ( "plasma", jointPlasmaMuzzle, enemy.ent );
 				attackNextTime = gameLocal.time + plasmaAttackRate;
 			}
@@ -395,12 +416,12 @@ stateResult_t rvMonsterStreamProtector::State_Torso_PlasmaAttack ( const statePa
 		case STAGE_FIRE_WAIT:
 			// If we have been using plasma too long or havent seen our enemy for at least half a second then
 			// stop now.
-			if ( gameLocal.time > attackEndTime || gameLocal.time - enemy.lastVisibleTime > 500 || (IsEnemyVisible() && !enemy.fl.inFov) ) {
+			if ( gameLocal.time > attackEndTime || !enemy.ent || gameLocal.time - enemy.lastVisibleTime > 500 || !IsEnemyVisible() || !enemy.fl.inFov || HordeRangedFireBlocked() ) {
 				StopEffect ( "fx_plasma_muzzle" );
 				return SRESULT_STAGE ( STAGE_END );
 			}
 			// Launch another attack?
-			if ( gameLocal.time >= attackNextTime  ) {
+			if ( gameLocal.time >= attackNextTime && jointPlasmaMuzzle != INVALID_JOINT ) {
 				Attack ( "plasma", jointPlasmaMuzzle, enemy.ent );
 				attackNextTime = gameLocal.time + plasmaAttackRate;
 			}
@@ -463,11 +484,10 @@ stateResult_t rvMonsterStreamProtector::State_Torso_LightningAttack ( const stat
 		
 		case STAGE_WAITLOOP:
 			if ( AnimDone ( ANIMCHANNEL_TORSO, 0 ) ) {
-				if ( gameLocal.time > attackEndTime || (IsEnemyVisible() && !enemy.fl.inFov)  ) {
+				if ( gameLocal.time > attackEndTime || !enemy.ent || !IsEnemyVisible() || !enemy.fl.inFov || HordeRangedFireBlocked() ) {
 					PlayAnim ( ANIMCHANNEL_TORSO, "range_attack_lightning_end", 0 );
 					return SRESULT_STAGE ( STAGE_WAITEND );
 				}
-				PlayAnim ( ANIMCHANNEL_TORSO, "range_attack_lightning_fire", 0 );
 				return SRESULT_STAGE ( STAGE_LOOP );
 			}
 			return SRESULT_WAIT;

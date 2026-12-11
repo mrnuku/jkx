@@ -62,6 +62,8 @@ struct Host {
     void Draw(const std::vector<openq4::ui::Vertex>& vertices,const std::vector<int>& indices,std::uintptr_t material){
         assert(indices.size()==6);drawn=vertices;drawnMaterial=material;
     }
+    // The host's one composite vertex buffer, refilled by every layer draw.
+    std::vector<openq4::ui::Vertex> scratchLayerVertices;
 '''
 MAIN = r'''
 };
@@ -147,7 +149,8 @@ template<class T> T Min(T a,T b){return a<b?a:b;}
 template<class T> T Max(T a,T b){return a>b?a:b;}
 struct idStr {static int Icmpn(const char* a,const char* b,int n){return std::strncmp(a,b,n);} static int Icmp(const char* a,const char* b){return std::strcmp(a,b);}};
 struct idMath {static float ClampFloat(float low,float high,float value){return value<low?low:value>high?high:value;}};
-struct idMaterial {std::string name; const char* GetName() const {return name.c_str();}};
+enum declState_t {DS_UNPARSED,DS_DEFAULTED,DS_PARSED};
+struct idMaterial {std::string name; declState_t state=DS_PARSED; const char* GetName() const {return name.c_str();} declState_t GetState() const {return state;}};
 struct Renderer {
     std::vector<idDrawVert> drawn; std::vector<glIndex_t> indices; const idMaterial* material=nullptr;
     int calls=0,largestVertices=0; size_t largestIndices=0,totalIndices=0;
@@ -160,7 +163,17 @@ struct Renderer {
     }
 } renderer;
 Renderer* renderSystem=&renderer;
-struct Declarations {idMaterial solid{"_retainedSolid"}; const idMaterial* FindMaterial(const char*){return &solid;}} declarations;
+// The host looks up only its two shared materials, and counts each lookup:
+// it caches them rather than asking the declaration manager per draw.
+struct Declarations {
+    idMaterial solid{"_retainedSolid"},multiply{"_retainedMultiply"};
+    int solidLookups=0,multiplyLookups=0;
+    const idMaterial* FindMaterial(const char* name){
+        if (std::strcmp(name,"_retainedSolid")==0) {++solidLookups;return &solid;}
+        assert(std::strcmp(name,"_retainedMultiply")==0);
+        ++multiplyLookups;return &multiply;
+    }
+} declarations;
 Declarations* declManager=&declarations;
 // These allocation/conversion fixtures submit immediately. The batching
 // fixture compiles and exercises the production queue and its ordering rules.
@@ -201,6 +214,12 @@ int main(){
     idMaterial generated{"_retainedGenerated/1"};
     host.Draw(quad,indices,reinterpret_cast<std::uintptr_t>(&generated));
     for (const auto& vertex : renderer.drawn) assert(vertex.color[0]==128 && vertex.color[3]==128);
+    // Multiply factors are plain colours for a dst*src blend: never
+    // unpremultiplied like a straight picture, whose tint would reach 255.
+    assert(host.MultiplyMaterial()==reinterpret_cast<std::uintptr_t>(&declarations.multiply));
+    host.Draw(quad,indices,host.MultiplyMaterial());
+    assert(renderer.material==&declarations.multiply);
+    for (const auto& vertex : renderer.drawn) assert(vertex.color[0]==128 && vertex.color[3]==128);
     // A retained mesh converts once per revision, and its release frees it.
     const auto pictureHandle=reinterpret_cast<std::uintptr_t>(&picture);
     host.DrawMesh(7,1,quad,indices,pictureHandle);
@@ -232,7 +251,19 @@ int main(){
     renderer.calls=0;
     host.Draw(far,{0,13000,1},0);
     assert(renderer.calls==1 && renderer.drawn.size()==3 && renderer.drawn[1].xyz.x==7*.5f);
-    std::puts("retained host draw: additive pictures write no coverage, straight images keep theirs, meshes convert once per revision and chunk within surface limits");
+    // Every draw above found the shared materials with one lookup each.
+    assert(declarations.solidLookups==1 && declarations.multiplyLookups==1);
+    // A defaulted multiply material is none: the runtime gets no handle, a
+    // picture is not mistaken for it, and the miss is not cached, so the
+    // material is found once it loads.
+    Host fresh; declarations.multiply.state=DS_DEFAULTED;
+    assert(fresh.MultiplyMaterial()==0 && !fresh.MultiplyMaterialDecl() && declarations.multiplyLookups==3);
+    fresh.Draw(quad,indices,pictureHandle);
+    for (const auto& vertex : renderer.drawn) assert(vertex.color[1]==255 && vertex.color[3]==128);
+    declarations.multiply.state=DS_PARSED;
+    assert(fresh.MultiplyMaterialDecl()==&declarations.multiply && fresh.MultiplyMaterial()==reinterpret_cast<std::uintptr_t>(&declarations.multiply));
+    assert(declarations.multiplyLookups==5);
+    std::puts("retained host draw: additive pictures write no coverage, straight images keep theirs, multiply factors stay plain, shared materials are looked up once, meshes convert once per revision and chunk within surface limits");
 }
 '''
 
@@ -292,8 +323,10 @@ struct Declarations {
     idMaterial backdrop{"_retainedBlur/backdrop"},scratch{"_retainedBlur/scratch"},streak{"_retainedBlur/streak"};
     idMaterial reducedScratch{"_retainedBlur/reducedScratch"},reducedResult{"_retainedBlur/reducedResult"};
     idMaterial glitch{"_retainedBlur/glitch"},glitchWindow{"_retainedBlur/glitchWindow"};
+    idMaterial death{"_retainedBlur/death"},deathWindow{"_retainedBlur/deathWindow"};
+    idMaterial wake{"_retainedBlur/wake"},wakeWindow{"_retainedBlur/wakeWindow"};
     const idMaterial* FindMaterial(const char* name){
-        for(idMaterial* material:{&backdrop,&scratch,&streak,&reducedScratch,&reducedResult,&glitch,&glitchWindow})
+        for(idMaterial* material:{&backdrop,&scratch,&streak,&reducedScratch,&reducedResult,&glitch,&glitchWindow,&death,&deathWindow,&wake,&wakeWindow})
             if(std::string(name)==material->name) return material;
         return nullptr;
     }
@@ -319,6 +352,10 @@ struct Host {
     const idMaterial* blurStreakMaterial=nullptr;
     const idMaterial* blurGlitchMaterial=nullptr;
     const idMaterial* blurGlitchWindowMaterial=nullptr;
+    const idMaterial* blurDeathMaterial=nullptr;
+    const idMaterial* blurDeathWindowMaterial=nullptr;
+    const idMaterial* blurWakeMaterial=nullptr;
+    const idMaterial* blurWakeWindowMaterial=nullptr;
     const idMaterial* linearMaskMaterial=nullptr;
     bool backdropCreated=false;
     int blurWidth=0,blurHeight=0;
@@ -336,6 +373,9 @@ struct Host {
     std::array<const idMaterial*,64> generatedMaterials{};
     std::uintptr_t generatedProbe=0;
     bool ShrinkGeneratedImage(unsigned){return true;}
+    // The cached solid and multiply materials the draw fixture qualifies.
+    mutable const idMaterial* solidMaterial=nullptr;
+    mutable const idMaterial* multiplyMaterial=nullptr;
 '''
 SOFT_MAIN = r'''
 };
@@ -454,6 +494,39 @@ int main(){
     assert(!host.GlitchBackdrop(3,.6f,0,0,region) && Count("draw")==0 && Count("capture")==0 && !host.blurGlitchMaterial &&
         !host.CanGlitchBackdropDirect(wholeView) && host.SoftenBackdrop(3,4,.9f,region));
     declarations.glitchWindow.state=1;
+    // Death optics copies the view when offset from the window and reads the
+    // Death and wake optics: read the window capture directly when whole-window
+    // (without allocating blurScratch), passing precomputed metrics and live
+    // parameters via parms and tangent/bitangent attributes.
+    renderer.calls.clear();
+    const std::array<float,8> zeroDeath{0,0,0,0,.5f,.5f,0,1}, badDeath{1.5f,0,0,0,.5f,.5f,0,1}, nanDeath{.5f,NAN,0,0,.5f,.5f,0,1};
+    const std::array<float,8> liveDeath{.8f,.6f,.4f,.5f,.62f,.44f,1.f,0.f};
+    assert(!host.DeathBackdrop(3,zeroDeath,region) && !host.DeathBackdrop(3,badDeath,region) && !host.DeathBackdrop(3,nanDeath,region) &&
+        !host.DeathBackdrop(2,liveDeath,region) && renderer.calls.empty());
+    assert(host.DeathBackdrop(3,liveDeath,region));
+    std::vector<Call> deathCalls;
+    for(const auto& call:renderer.calls) if(call.op!="image") deathCalls.push_back(call);
+    assert(deathCalls.size()==streakOrder.size());
+    for(size_t i=0;i<streakOrder.size();++i) assert(deathCalls[i].op==streakOrder[i]);
+    assert(deathCalls[0].target==nullptr && deathCalls[1].name=="_retainedBackdrop" && deathCalls[2].target==host.blurScratch &&
+        deathCalls[4].material==&declarations.backdrop && deathCalls[6].target==&destination && deathCalls[8].material==&declarations.death &&
+        renderer.bound==&destination);
+    assert(Near(deathCalls[7].parms[0],.8f) && Near(deathCalls[7].parms[1],.6f) && Near(deathCalls[7].parms[2],.4f) && Near(deathCalls[7].parms[3],.5f));
+    for(const auto& vertex:deathCalls[8].vertices)
+        assert(Near(vertex.tangents[0].x,900.f/1600.f) && Near(vertex.tangents[0].y,0.5f) && Near(vertex.tangents[0].z,.62f) &&
+            Near(vertex.tangents[1].x,.44f) && Near(vertex.tangents[1].y,1.f) && Near(vertex.tangents[1].z,0.f));
+    renderer.calls.clear();
+    assert(host.CanDeathBackdropDirect(wholeView) && !host.CanDeathBackdropDirect(region) && renderer.calls.empty());
+    assert(host.DeathBackdropDirect(liveDeath,wholeView) && Count("capture")==1 && Count("draw")==2 && renderer.bound==nullptr);
+    // Sub-viewport wake optics uses blurScratch copy cleanly.
+    const std::array<float,4> zeroWake{0,0,0,.8f}, liveWake{.7f,.5f,.3f,.9f};
+    renderer.calls.clear();
+    assert(!host.WakeBackdrop(3,zeroWake,region) && renderer.calls.empty());
+    assert(host.WakeBackdrop(3,liveWake,region) && Count("capture")==1 && Count("draw")==2 && renderer.bound==&destination);
+    host.blurDeathMaterial=host.blurDeathWindowMaterial=nullptr;declarations.death.state=DS_DEFAULTED;renderer.calls.clear();
+    assert(!host.DeathBackdrop(3,liveDeath,region) && Count("draw")==0 && Count("capture")==0 && !host.blurDeathMaterial &&
+        !host.CanDeathBackdropDirect(wholeView) && host.SoftenBackdrop(3,4,.9f,region));
+    declarations.death.state=1;
     // A region past the view is clamped to it, reach included.
     renderer.calls.clear();
     assert(host.SoftenBackdrop(3,4,.9f,{-50,-50,1700,1000}) && renderer.images.size()==2 && renderer.targets.size()==1);
@@ -488,11 +561,14 @@ int main(){
     // the reset drops every handle and calls nothing.
     destination.destroyed=false;host.layers.resize(3);host.layers[2].target=&destination;host.blurScratch=&destination;
     host.meshes.push_back(1);host.scalableFaces.push_back("face");host.fonts.push_back("font");host.fontFallbackReported=true;
+    host.solidMaterial=&declarations.backdrop;host.multiplyMaterial=&declarations.scratch;
     const size_t callsBefore=renderer.calls.size();const int resetsBefore=renderer.fontResets;
     renderSystem=nullptr;host.Reset();renderSystem=&renderer;
     assert(renderer.calls.size()==callsBefore && renderer.fontResets==resetsBefore && !destination.destroyed);
     assert(host.layers.empty() && !host.blurScratch && host.meshes.empty() && host.scalableFaces.empty() && host.fonts.empty() &&
         !host.fontFallbackReported && !host.backdropCreated);
+    // The reset forgets the cached shared materials, so the next draw finds them again.
+    assert(!host.solidMaterial && !host.multiplyMaterial);
     // With a renderer the reset clears its font cache and destroys the targets.
     host.layers.resize(1);host.layers[0].target=&destination;
     host.Reset();
@@ -529,7 +605,18 @@ int main(){
     assert(Count("draw")==2);
     reduced.ClearLayers();
     assert(!reduced.reducedBlurScratch && !reduced.reducedBlurResult && !reduced.reducedBlurMaterial && !reduced.reducedBlurResolve);
-    std::puts("retained soft focus, speed streak and signal fault: capture, separable passes, the view copy, the whole-window read, regions, GL row order, target lifetime and a reset with no renderer passed");
+    // Whole-window death and wake optics draw directly on Frame 1 with zero blurScratch allocation.
+    Host freshWhole;freshWhole.viewportX=freshWhole.viewportY=0;freshWhole.viewportWidth=freshWhole.captureWidth=1600;
+    freshWhole.viewportHeight=freshWhole.captureHeight=900;
+    renderer.calls.clear();
+    assert(freshWhole.CanDeathBackdropDirect(wholeView) && freshWhole.CanWakeBackdropDirect(wholeView));
+    assert(freshWhole.DeathBackdropDirect(liveDeath,wholeView) && Count("capture")==1 && Count("draw")==1 && !freshWhole.blurScratch);
+    for(const auto& call:renderer.calls) if(call.op=="draw") assert(call.target==nullptr && call.material==&declarations.deathWindow);
+    renderer.calls.clear();
+    assert(!freshWhole.WakeBackdropDirect(zeroWake,wholeView) && renderer.calls.empty());
+    assert(freshWhole.WakeBackdropDirect(liveWake,wholeView) && Count("capture")==1 && Count("draw")==1 && !freshWhole.blurScratch);
+    for(const auto& call:renderer.calls) if(call.op=="draw") assert(call.target==nullptr && call.material==&declarations.wakeWindow);
+    std::puts("retained soft focus, speed streak, signal fault, death and wake optics passed");
 }
 '''
 
@@ -559,9 +646,14 @@ def main():
         subprocess.run([compiler,'-std=c++17',str(source),'-o',str(binary)],check=True)
         subprocess.run([str(binary)],check=True)
         draw=Path(temp)/'draw.cpp';drawBinary=Path(temp)/'draw.exe'
-        draw_bodies=[function_body(source_text,'struct HostMesh {')+';','HostMesh scratchMesh;','std::unordered_map<std::uint64_t,HostMesh> meshes;']+[
+        # The host's cached solid and multiply materials (cleared by Reset).
+        cached_materials=['mutable const idMaterial* solidMaterial = nullptr;','mutable const idMaterial* multiplyMaterial = nullptr;']
+        for member in cached_materials:
+            assert source_text.count(member)==1,f'retained host member {member!r} moved'
+        draw_bodies=[function_body(source_text,'struct HostMesh {')+';','HostMesh scratchMesh;','std::unordered_map<std::uint64_t,HostMesh> meshes;']+cached_materials+[
             function_body(source_text,signature).replace(' override','') for signature in (
-                'void Draw(','void DrawMesh(','void DrawRaster(','void ReleaseMesh(','void DropRaster(','const idMaterial* Material(','void Convert(','void Submit(const HostMesh&')]
+                'std::uintptr_t MultiplyMaterial(','void Draw(','void DrawMesh(','void DrawRaster(','void ReleaseMesh(','void DropRaster(',
+                'const idMaterial* SolidMaterialDecl(','const idMaterial* MultiplyMaterialDecl(','const idMaterial* Material(','void Convert(','void Submit(const HostMesh&')]
         draw.write_text(DRAW_SUPPORT+'\n'.join(draw_bodies)+DRAW_MAIN,encoding='utf-8')
         subprocess.run([compiler,'-std=c++17',str(draw),'-o',str(drawBinary)],check=True)
         subprocess.run([str(drawBinary)],check=True)
@@ -569,6 +661,8 @@ def main():
         soft_bodies=[function_body(source_text,signature).replace(' override','') for signature in (
             'void BindTarget(','bool SoftenBackdrop(','bool CanSoftenBackdropDirect(','bool SoftenBackdropDirect(','bool DrawSoftenedBackdrop(',
             'bool StreakBackdrop(','bool GlitchBackdrop(','bool CanGlitchBackdropDirect(','bool GlitchBackdropDirect(','bool DrawGlitchedBackdrop(',
+            'bool DeathBackdrop(','bool CanDeathBackdropDirect(','bool DeathBackdropDirect(','bool DrawDeathBackdrop(',
+            'bool WakeBackdrop(','bool CanWakeBackdropDirect(','bool WakeBackdropDirect(','bool DrawWakeBackdrop(',
             'bool EnsureBlurTargets(','bool EnsureReducedBlurTargets(','void DrawBlurPass(','void ClearLayers(','void Reset(')]
         atlas_constants='\n'.join(line for line in source_text.splitlines() if 'static constexpr int Atlas' in line)
         soft.write_text(SOFT_SUPPORT+atlas_constants+'\n'+'\n'.join(soft_bodies)+SOFT_MAIN,encoding='utf-8')

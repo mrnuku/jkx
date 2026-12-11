@@ -31,6 +31,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "GLStateCache.h"
 #include "RendererResourceSettings.h"
 #include "DisplayPresentation.h"
 #include "../imagetools/LegacyScopeMask.h"
@@ -100,6 +101,22 @@ idCVar image_anisotropy(
 	"anisotropic filtering level for mipmapped material textures",
 	1,
 	16 );
+
+idCVar image_lodbias(
+	"image_lodbias",
+	"0",
+	CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT,
+	"mip level bias for mipmapped material textures, in mips (applied in quarter-mip steps): negative samples sharper mips, positive blurrier ones; OpenGL ES ignores it",
+	-2.0f,
+	2.0f );
+
+idCVar r_vkAnisotropicLodBias(
+	"r_vkAnisotropicLodBias",
+	"1",
+	CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT,
+	"Vulkan: scale of the mip bias that corrects a driver whose anisotropic filter samples blurrier mips than OpenGL's on the same GPU (NVIDIA's Vulkan driver; no other driver is corrected): 1 = the measured correction, 0 = off",
+	0.0f,
+	2.0f );
 
 imageFilterState_t R_GetDefaultImageFilterState() {
 	static const imageFilterState_t states[ IMAGE_FILTER_MODE_COUNT ] = {
@@ -367,7 +384,7 @@ static bool R_ImageReductionCvarsChanged( bool clear ) {
 }
 
 static bool R_ImageSamplerCvarsChanged( bool clear ) {
-	idCVar *const samplerCvars[] = { &image_filter, &image_anisotropy };
+	idCVar *const samplerCvars[] = { &image_filter, &image_anisotropy, &r_vkAnisotropicLodBias };
 	bool changed = false;
 	for ( int i = 0; i < static_cast<int>( sizeof( samplerCvars ) / sizeof( samplerCvars[0] ) ); i++ ) {
 		if ( samplerCvars[i]->IsModified() ) {
@@ -419,7 +436,8 @@ next vid_restart.
 ===============
 */
 void idImageManager::CheckCvars() {
-	const bool changed = R_ImageReductionCvarsChanged( false ) || R_ImageSamplerCvarsChanged( false );
+	const bool changed = R_ImageReductionCvarsChanged( false ) || R_ImageSamplerCvarsChanged( false )
+		|| WantedLodBiasStep() != appliedLodBiasStep;
 	if ( !changed && PendingReductionReloads() <= 0 ) {
 		return;
 	}
@@ -447,8 +465,19 @@ void idImageManager::ApplyPendingImageCvars( bool finishReloads ) {
 		ReloadReductionChangedImages();
 	}
 
+	// The upscaling LOD bias follows the scene scale, which dynamic resolution
+	// moves during play, so it changes samplers without a console line.
+	const int wantedLodBiasStep = WantedLodBiasStep();
+	const bool lodBiasChanged = wantedLodBiasStep != appliedLodBiasStep;
+	if ( lodBiasChanged ) {
+		appliedLodBiasStep = wantedLodBiasStep;
+		lodBiasChanges++;
+	}
+
 	if ( samplerChanged ) {
 		common->Printf( "Texture sampling changed, updating samplers...\n" );
+	}
+	if ( samplerChanged || lodBiasChanged ) {
 		for ( int i = 0; i < images.Num(); i++ ) {
 			idImage *image = images[i];
 			if ( image != NULL && image->IsLoaded() && image->GetFilter() == TF_DEFAULT ) {
@@ -505,6 +534,45 @@ static bool R_IsQ4PresentationImageNamespace( const char *name ) {
 		&& ( idStr::Icmpn( name, "gfx/guis/", 9 ) == 0
 			|| idStr::Icmpn( name, "fonts", 5 ) == 0
 			|| idStr::Icmpn( name, "newfonts", 8 ) == 0 );
+}
+
+/*
+===============
+idImageManager::WantedLodBiasStep
+
+image_lodbias plus the temporal-upscaling bias, in quarter mips.
+===============
+*/
+int idImageManager::WantedLodBiasStep() const {
+	const float userSteps = image_lodbias.GetFloat() * TEMPORAL_LOD_BIAS_STEPS_PER_MIP;
+	const int userStep = static_cast<int>( userSteps < 0.0f ? userSteps - 0.5f : userSteps + 0.5f );
+	return idMath::ClampInt( -3 * TEMPORAL_LOD_BIAS_STEPS_PER_MIP, 2 * TEMPORAL_LOD_BIAS_STEPS_PER_MIP,
+		userStep + requestedLodBiasStep );
+}
+
+/*
+===============
+idImage::SamplerLodBiasStep
+
+The LOD bias reaches mipmapped material textures drawn in the 3D scene. The
+interface and fonts are drawn at the output resolution, and render targets
+(names starting with an underscore) are never minified by the scene scale, so
+they keep an unbiased sampler.
+===============
+*/
+int idImage::SamplerLodBiasStep() const {
+	if ( filter != TF_DEFAULT || usage == TD_FONT || globalImages == NULL ) {
+		return 0;
+	}
+	const int step = globalImages->AppliedLodBiasStep();
+	if ( step == 0 ) {
+		return 0;
+	}
+	const char *name = imgName.c_str();
+	if ( name[0] == '_' || R_IsQ4PresentationImageNamespace( name ) ) {
+		return 0;
+	}
+	return step;
 }
 
 static bool R_AllowImageDownSizeForName( const char *name, bool allowDownSize ) {
@@ -1040,7 +1108,9 @@ system to be completely regenerated if needed.
 ==================
 */
 idImage *idImageManager::ImageFromFunction( const char *_name, void (*generatorFunction)( idImage *image ) ) {
-	R_RenderThread_Sync( "image registry" );
+	if ( !_name || !_name[0] ) {
+		return globalImages->defaultImage;
+	}
 
 	// strip any .tga file extensions from anywhere in the _name
 	idStr name = _name;
@@ -1048,8 +1118,23 @@ idImage *idImageManager::ImageFromFunction( const char *_name, void (*generatorF
 	name.BackSlashesToSlashes();
 	R_NormalizeInternalImageName( name );
 
-	// see if the image already exists
+	// see if the image already exists without joining the render thread
 	int hash = name.FileNameHash();
+	{
+		std::lock_guard<std::mutex> registryLock( imageRegistryMutex );
+		for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
+			idImage * image = images[i];
+			if ( name.Icmp( image->GetName() ) == 0 ) {
+				if ( image->generatorFunction != generatorFunction ) {
+					common->DPrintf( "WARNING: reused image %s with mixed generators\n", name.c_str() );
+				}
+				return image;
+			}
+		}
+	}
+
+	R_RenderThread_Sync( "image registry" );
+
 	for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
 		idImage * image = images[i];
 		if ( name.Icmp( image->GetName() ) == 0 ) {
@@ -1079,7 +1164,6 @@ GetImageWithParameters
 ==============
 */
 idImage	*idImageManager::GetImageWithParameters( const char *_name, textureFilter_t filter, textureRepeat_t repeat, textureUsage_t usage, cubeFiles_t cubeMap, bool allowDownSize, unsigned int flags ) const {
-	R_RenderThread_Sync( "image registry" );
 	if ( !_name || !_name[0] || idStr::Icmp( _name, "default" ) == 0 || idStr::Icmp( _name, "_default" ) == 0 ) {
 		declManager->MediaPrint( "DEFAULTED\n" );
 		return globalImages->defaultImage;
@@ -1092,27 +1176,37 @@ idImage	*idImageManager::GetImageWithParameters( const char *_name, textureFilte
 	R_NormalizeInternalImageName( name );
 	allowDownSize = R_AllowImageDownSizeForName( name.c_str(), allowDownSize );
 	int hash = name.FileNameHash();
-	for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
-		idImage	* image = images[i];
-		if ( name.Icmp( image->GetName() ) == 0 ) {
-			// the built in's, like _white and _flat always match the other options
-			if ( name[0] == '_' ) {
-				return image;
+	for ( int attempt = 0; attempt < 2; ++attempt ) {
+		{
+			std::lock_guard<std::mutex> registryLock( imageRegistryMutex );
+			for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
+				idImage	* image = images[i];
+				if ( name.Icmp( image->GetName() ) == 0 ) {
+					// the built in's, like _white and _flat always match the other options
+					if ( name[0] == '_' ) {
+						return image;
+					}
+					if ( image->cubeFiles != cubeMap ) {
+						common->Error( "Image '%s' has been referenced with conflicting cube map states", _name );
+					}
+					if ( image->filter != filter || image->repeat != repeat ) {
+						// we might want to have the system reset these parameters on every bind and
+						// share the image data
+						continue;
+					}
+					if ( image->usage != usage || image->allowDownSize != allowDownSize || image->flags != flags ) {
+						// If an image is used differently then we need 2 copies of it because usage affects the way it's compressed and swizzled
+						continue;
+					}
+					return image;
+				}
 			}
-			if ( image->cubeFiles != cubeMap ) {
-				common->Error( "Image '%s' has been referenced with conflicting cube map states", _name );
-			}
-			if ( image->filter != filter || image->repeat != repeat ) {
-				// we might want to have the system reset these parameters on every bind and
-				// share the image data
-				continue;
-			}
-			if ( image->usage != usage || image->allowDownSize != allowDownSize || image->flags != flags ) {
-				// If an image is used differently then we need 2 copies of it because usage affects the way it's compressed and swizzled
-				continue;
-			}
-			return image;
 		}
+		if ( attempt == 0 && R_RenderThread_InFlight() ) {
+			R_RenderThread_Sync( "image registry" );
+			continue;
+		}
+		break;
 	}
 	return NULL;
 }
@@ -1126,8 +1220,6 @@ Loading of the image may be deferred for dynamic loading.
 */
 idImage	*idImageManager::ImageFromFile( const char *_name, textureFilter_t filter, 
 						 textureRepeat_t repeat, textureUsage_t usage, cubeFiles_t cubeMap, bool allowDownSize, unsigned int flags ) {
-	R_RenderThread_Sync( "image registry" );
-
 	if ( !_name || !_name[0] || idStr::Icmp( _name, "default" ) == 0 || idStr::Icmp( _name, "_default" ) == 0 ) {
 		declManager->MediaPrint( "DEFAULTED\n" );
 		return globalImages->defaultImage;
@@ -1147,10 +1239,45 @@ idImage	*idImageManager::ImageFromFile( const char *_name, textureFilter_t filte
 	allowDownSize = R_AllowImageDownSizeForName( name.c_str(), allowDownSize );
 
 	//
+	// Fast read-only lookup under imageRegistryMutex so warm cache hits avoid
+	// stalling the opt-in render thread before checking the hash table.
+	//
+	int hash = name.FileNameHash();
+	{
+		std::lock_guard<std::mutex> registryLock( imageRegistryMutex );
+		for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
+			idImage	* image = images[i];
+			if ( name.Icmp( image->GetName() ) == 0 ) {
+				if ( name[0] == '_' ) {
+					return image;
+				}
+				if ( image->cubeFiles != cubeMap ) {
+					common->Error( "Image '%s' has been referenced with conflicting cube map states", _name );
+				}
+				if ( image->filter != filter || image->repeat != repeat ) {
+					continue;
+				}
+				if ( image->usage != usage || image->flags != flags ) {
+					continue;
+				}
+				const bool mergedAllowDownSize = image->allowDownSize && allowDownSize;
+				const bool allowDownSizeChanged = image->allowDownSize != mergedAllowDownSize;
+				const bool needsLoad = ( !insideLevelLoad || preloadingMapImages ) && ( !image->IsLoaded() || allowDownSizeChanged );
+				if ( !allowDownSizeChanged && !needsLoad ) {
+					image->levelLoadReferenced = true;
+					return image;
+				}
+				break;
+			}
+		}
+	}
+
+	R_RenderThread_Sync( "image registry" );
+
+	//
 	// see if the image is already loaded, unless we
 	// are in a reloadImages call
 	//
-	int hash = name.FileNameHash();
 	for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
 		idImage	* image = images[i];
 		if ( name.Icmp( image->GetName() ) == 0 ) {
@@ -1180,7 +1307,9 @@ idImage	*idImageManager::ImageFromFile( const char *_name, textureFilter_t filte
 			image->levelLoadReferenced = true;
 
 			if ( ( !insideLevelLoad  || preloadingMapImages ) && ( !image->IsLoaded() || allowDownSizeChanged ) ) {
-				image->referencedOutsideLevelLoad = ( !insideLevelLoad && !preloadingMapImages );
+				if ( !insideLevelLoad && !preloadingMapImages ) {
+					image->referencedOutsideLevelLoad = true;
+				}
 				image->ActuallyLoadImage( false );	// load is from front end
 				declManager->MediaPrint( "%ix%i %s (reload for mixed referneces)\n", image->GetUploadWidth(), image->GetUploadHeight(), image->GetName() );
 			}
@@ -1223,8 +1352,6 @@ The texture can then be streamed in lazily on first bind.
 */
 idImage *idImageManager::ImageHandleDeferred( const char *_name, textureFilter_t filter,
 						 textureRepeat_t repeat, textureUsage_t usage, cubeFiles_t cubeMap, bool allowDownSize, unsigned int flags ) {
-	R_RenderThread_Sync( "image registry" );
-
 	if ( !_name || !_name[0] || idStr::Icmp( _name, "default" ) == 0 || idStr::Icmp( _name, "_default" ) == 0 ) {
 		declManager->MediaPrint( "DEFAULTED\n" );
 		return globalImages->defaultImage;
@@ -1238,6 +1365,34 @@ idImage *idImageManager::ImageHandleDeferred( const char *_name, textureFilter_t
 	allowDownSize = R_AllowImageDownSizeForName( name.c_str(), allowDownSize );
 
 	int hash = name.FileNameHash();
+	{
+		std::lock_guard<std::mutex> registryLock( imageRegistryMutex );
+		for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
+			idImage *image = images[i];
+			if ( name.Icmp( image->GetName() ) == 0 ) {
+				if ( name[0] == '_' ) {
+					return image;
+				}
+				if ( image->cubeFiles != cubeMap ) {
+					common->Error( "Image '%s' has been referenced with conflicting cube map states", _name );
+				}
+				if ( image->filter != filter || image->repeat != repeat ) {
+					continue;
+				}
+				if ( image->usage != usage || image->flags != flags ) {
+					continue;
+				}
+				const bool mergedAllowDownSize = image->allowDownSize && allowDownSize;
+				if ( image->allowDownSize == mergedAllowDownSize ) {
+					return image;
+				}
+				break;
+			}
+		}
+	}
+
+	R_RenderThread_Sync( "image registry" );
+
 	for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
 		idImage *image = images[i];
 		if ( name.Icmp( image->GetName() ) == 0 ) {
@@ -1289,31 +1444,50 @@ idImage * idImageManager::ScratchImage( const char *_name, idImageOpts *imgOpts,
 	name.BackSlashesToSlashes();
 	R_NormalizeInternalImageName( name );
 
+	// clamp is the only repeat mode that makes sense for cube maps, but
+	// some platforms let them stay in repeat mode and get border seam issues
+	if ( imgOpts->textureType == TT_CUBIC && repeat != TR_CLAMP ) {
+		repeat = TR_CLAMP;
+	}
+
 	//
 	// see if the image is already loaded, unless we
 	// are in a reloadImages call
 	//
 	int hash = name.FileNameHash();
-	for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
-		idImage	* image = images[i];
-		if ( name.Icmp( image->GetName() ) == 0 ) {
-			if ( ( !image->scratchImage || image->usage != usage ) && !R_ImagePolicyContentMutation() ) return image;
-			image->scratchImage = true;
-			image->usage = usage;
-			image->levelLoadReferenced = true;
-			image->referencedOutsideLevelLoad = true;
-
-			if ( image->GetFilter() != filter || image->GetRepeat() != repeat || !( image->GetOpts() == *imgOpts ) || !image->IsLoaded() ) {
-				image->AllocImage( *imgOpts, filter, repeat );
+	idImage *existing = NULL;
+	{
+		std::lock_guard<std::mutex> registryLock( imageRegistryMutex );
+		for ( int i = imageHash.First( hash ); i != -1; i = imageHash.Next( i ) ) {
+			idImage	* image = images[i];
+			if ( name.Icmp( image->GetName() ) == 0 ) {
+				existing = image;
+				break;
 			}
-			return image;
 		}
 	}
+	if ( existing != NULL ) {
+		idImage *image = existing;
+		if ( ( !image->scratchImage || image->usage != usage ) && !R_ImagePolicyContentMutation() ) return image;
+		image->scratchImage = true;
+		image->usage = usage;
+		image->levelLoadReferenced = true;
+		image->referencedOutsideLevelLoad = true;
 
-	// clamp is the only repeat mode that makes sense for cube maps, but
-	// some platforms let them stay in repeat mode and get border seam issues
-	if ( imgOpts->textureType == TT_CUBIC && repeat != TR_CLAMP ) {
-		repeat = TR_CLAMP;
+		// AllocImage may keep fewer samples than it was asked for: the
+		// device's limit, or none where multisample textures are missing.
+		// The image then never equals the request, and every call (two
+		// images a view, every frame) reallocated it and warned. A repeat
+		// of the request that made the image is satisfied by what it got.
+		idImageOpts wanted = *imgOpts;
+		if ( image->scratchRequestedSamples == imgOpts->numMSAASamples ) {
+			wanted.numMSAASamples = image->GetOpts().numMSAASamples;
+		}
+		if ( image->GetFilter() != filter || image->GetRepeat() != repeat || !( image->GetOpts() == wanted ) || !image->IsLoaded() ) {
+			image->AllocImage( *imgOpts, filter, repeat );
+			image->scratchRequestedSamples = imgOpts->numMSAASamples;
+		}
+		return image;
 	}
 
 	//
@@ -1326,6 +1500,7 @@ idImage * idImageManager::ScratchImage( const char *_name, idImageOpts *imgOpts,
 		newImage->levelLoadReferenced = true;
 		newImage->referencedOutsideLevelLoad = true;
 		newImage->AllocImage( *imgOpts, filter, repeat );
+		newImage->scratchRequestedSamples = imgOpts->numMSAASamples;
 	}
 	return newImage;
 }
@@ -1594,7 +1769,7 @@ void idImageManager::UnbindAll() {
 		GL_SelectTextureNoClient(i);
 		BindNull();
 	}
-	backEnd.glState.currenttmu = oldTMU;
+	GL_SelectTextureNoClient( oldTMU );
 }
 
 /*
@@ -1612,11 +1787,24 @@ void idImageManager::BindNull() {
 	tmu = &backEnd.glState.tmu[backEnd.glState.currenttmu];
 
 	RB_LogComment("BindNull()\n");
-	if (tmu->textureType == TT_CUBIC) {
-		glDisable(GL_TEXTURE_CUBE_MAP_EXT);
+	const bool fixedFunctionTextureTargets =
+		glConfig.backendCaps.profile != RENDERER_CONTEXT_PROFILE_ES &&
+		glConfig.backendCaps.profile != RENDERER_CONTEXT_PROFILE_CORE;
+	if ( tmu->textureType == TT_CUBIC ) {
+		if ( fixedFunctionTextureTargets ) {
+			glDisable( GL_TEXTURE_CUBE_MAP_EXT );
+		} else {
+			R_GLStateCache().BindTexture( backEnd.glState.currenttmu, GL_TEXTURE_CUBE_MAP_EXT, 0 );
+		}
+		tmu->currentCubeMap = -1;
 	}
-	else if (tmu->textureType == TT_2D) {
-		glDisable(GL_TEXTURE_2D);
+	else if ( tmu->textureType == TT_2D ) {
+		if ( fixedFunctionTextureTargets ) {
+			glDisable( GL_TEXTURE_2D );
+		} else {
+			R_GLStateCache().BindTexture( backEnd.glState.currenttmu, GL_TEXTURE_2D, 0 );
+		}
+		tmu->current2DMap = -1;
 	}
 	tmu->textureType = TT_DISABLED;
 

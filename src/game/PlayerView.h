@@ -1,5 +1,5 @@
 // RAVEN BEGIN
-// bdube: note that this file is no longer merged with legacy engine updates
+// bdube: note that this file is no longer merged with Doom3 updates
 //
 // MERGE_DATE 07/07/2004
 
@@ -90,6 +90,9 @@ public:
 	// that with a warp model or in double vision mode
 	void				RenderPlayerView( idUserInterface *hud, bool menuPaused = false );
 	bool				CanReusePausedScene( const renderView_t *view ) const;
+	// openQ4: a skipped cinematic catching up over several frames: its last
+	// picture, softened, with a spinner (gamesys/CinematicSkipView.inl)
+	void				DrawCinematicSkip( bool capture );
 
 	void				Fade( idVec4 color, int time );
 
@@ -116,19 +119,34 @@ private:
 	bool pauseSceneValid = false;
 	int pauseSceneWidth = 0, pauseSceneHeight = 0, pauseSceneGeneration = -1, pauseSceneTime = -1, pauseSceneFrame = -1;
 	renderView_t pauseSceneView{};
+	bool cinematicSkipSceneValid = false;
+	int cinematicSkipStartMsec = 0;
 	void ResetRetainedViewEffects();
 	void RetainedRecoveryFade( const idVec4 &color, int duration );
 	void DrawRetainedViewEffects( bool wheelOnly = false );
+	void RequestViewDepthOfField( bool allowed, const renderView_t &view, const renderViewDepthOfField_t &scene );
+	// Depth of field on a focused in-world GUI or MP death killer: how far it
+	// has faded in (0..1), the eased focus distance and the game time it was last advanced.
+	float guiFocusBlend = 0, guiFocusDistance = 0;
+	int guiFocusTime = -1;
+	float deathFocusDofBlend = 0, deathFocusDofDistance = 0;
+	float deathFocusScreenX = 0.5f, deathFocusScreenY = 0.5f;
 	idUserInterface *presentationFx = NULL;
+	// The renderer draws the wheel's or MP killer's scene focus as depth of field this frame.
+	bool wheelSceneFocus = false, deathSceneFocus = false;
 	int deathFxStart = -1, recoveryFxUntil = 0;
 	bool recoverySequence = false;
-	int crashFxStart = -1, crashFxDuration = 0;
+	int crashFxStart = -1, crashFxDuration = 0, crashWakeStage = 0;
 	bool crashFxClosing = false;
+	float lastViewFxState[ 17 ] = {};
+	bool lastViewFxValid = false;
 // RAVEN BEGIN
 // AReis: Modified SingleView() signature to include renderFlags variable.
 	void				SingleView( idUserInterface *hud, const renderView_t *view, int renderFlags = RF_NORMAL );
 	// openQ4 VR: the 3D pass once per headset eye, the HUD on the virtual screen
 	void				VRView( idUserInterface *hud, const renderView_t *view, const vrFrameState_t &vrFrame, float trackingYaw );
+	// openQ4: desktop stereoscopic 3D (r_stereo3D); false renders the flat view
+	bool				StereoView( idUserInterface *hud, const renderView_t *view, int eyeLiquidContents );
 // RAVEN END
 	void				DoubleVision( idUserInterface *hud, const renderView_t *view, int offset );
 	void				BerserkVision( idUserInterface *hud, const renderView_t *view );
@@ -181,7 +199,6 @@ private:
 	const idMaterial *	bloodSprayMaterial; // blood spray
 //	const idMaterial *	bfgMaterial;		// when targeted with BFG
 // RAVEN END
-	const idMaterial *	lagoMaterial;		// lagometer drawing
 
 	float				lastDamageTime;		// accentuate the tunnel effect for a while
 

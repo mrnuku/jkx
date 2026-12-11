@@ -12,12 +12,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def main() -> int:
-    source = (ROOT / "src/mpgame/Player.cpp").read_text(encoding="utf-8")
+    source = (ROOT / "src/game/Player.cpp").read_text(encoding="utf-8")
     # Keep the production admission/initialization block, stopping before
     # unrelated GUI, combat and drawing adapters. The latter are qualified
     # by mp_mvd_seek_smoke.py against recorded gameplay.
     initialization = source.split("void idPlayer::UpdateWeapon( void )", 1)[1].split("{", 1)[1].split(
         "\tif ( hiddenWeapon && tipUp", 1)[0]
+    # The use-key interaction between admission and initialization is SP-only.
+    admission, interaction = initialization.split("idEntity *focused = focusEnt.GetEntity( );", 1)
+    initialization = admission + interaction.split("// always make sure the weapon is correctly setup before accessing it", 1)[1]
     harness = r'''
 #include <cassert>
 #include <cstdio>
@@ -82,7 +85,7 @@ int main() {
         cpp.write_text(harness.replace("@PRODUCTION@", initialization), encoding="utf-8")
         subprocess.run(command, cwd=directory, check=True)
         subprocess.run([str(exe)], cwd=directory, check=True)
-        control = initialization.replace("weapon->NetCatchup();", "/* lost snapshot catch-up */")
+        control = initialization.replace("weapon->NetCatchup( );", "/* lost snapshot catch-up */")
         if control == initialization:
             raise AssertionError("missing catch-up mutation anchor")
         cpp.write_text(harness.replace("@PRODUCTION@", control), encoding="utf-8")

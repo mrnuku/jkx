@@ -1,4 +1,7 @@
 // Test-only native allocator services for the unmodified engine unzip TU.
+// Unzip uses these headers before idMath takes ownership of INT_MIN and INT_MAX.
+#include <limits>
+#include <mutex>
 #define Q3_ARCHIVE_USE_NATIVE_MATH
 #include "Q3BspSupport.h"
 #include <errno.h>

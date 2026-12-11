@@ -64,8 +64,8 @@ Alternatively, open `tools/build/openq4_devcmd.cmd` first to initialise the Visu
 
 ## In-tree Game Sources
 
-The engine, single-player (`src/game/`) and multiplayer (`src/mpgame/`) sources
-are maintained and built in this checkout. Clone **openQ4 only**; the retired
+The engine and game (`src/game/`) sources are maintained and built in this
+checkout; the one game module they build serves single-player and multiplayer. Clone **openQ4 only**; the retired
 `openQ4-game` and `openQ4-game-awakening` checkouts are no longer build inputs.
 Their source histories are preserved in the import commit. See the
 [import record](docs/dev/game-source-provenance.md) and [licensing scope](LICENSING.md).
@@ -79,7 +79,8 @@ remain available in `builddir/baseoq4/` and are staged into `.install/baseoq4/`.
 The compatibility `build_gamelibs.ps1` entry point builds this engine checkout;
 `OPENQ4_BUILD_GAMELIBS` no longer starts a companion build.
 
-Awakening single-player classes are always included in `game_sp`. The old
+Awakening single-player classes are always built into `game_<arch>` and are
+active only when it runs as `game_sp`. The old
 `awakening` Meson option is deprecated and has no effect. No `q4xbase` game modules
 are built or packaged, and no expansion multiplayer layer is imported. Assets
 are user-supplied and mounted only while the Awakening campaign is selected.
@@ -89,7 +90,7 @@ See [campaign installation](docs/user/campaigns.md).
 
 ## Build Setup
 
-Third-party libraries such as SDL3, GLEW, OpenAL Soft, and stb_vorbis are managed as Meson subprojects. On Linux, the default SDL3 backend requires OpenGL/EGL plus the SDL3 runtime integration development packages. The Linux dedicated target uses the same compile-time declarations but a separate headless source/link set, so its executable does not directly depend on OpenAL, OpenGL/GLX, SDL, PipeWire, Wayland, or X11/Xext at runtime. Staged and extracted-package validation apply a fail-closed core-runtime allowlist to both that executable and the multiplayer module it loads. The bundled SDL build compiles against PipeWire, Wayland, xkbcommon, and libdecor headers, then loads their stable runtime SONAMEs dynamically; PipeWire and libdecor remain optional on the player's system. IBus support is enabled when its headers are available, with the DBus-based Fcitx path always available. The native IBus/Fcitx UI owns composition/candidate presentation and is positioned from openQ4's active console/GUI text-input area. Committed text is limited to Quake 4's stock single-byte edit-widget and bitmap-font range; codepoints outside that range are ignored instead of being corrupted into unrelated characters. X11/Xext are optional helpers used only when available for the SDL3 NVIDIA VRAM probe and XWayland fallback. Configure with `-Dlinux_x11=disabled` to build the native Wayland/EGL-only path and exclude SDL's X11 driver, GLX GLEW code, and engine X11 helpers. An explicit `enabled` or `disabled` value forces the bundled SDL fallback so the requested driver set is honored; `auto` may use a suitable system SDL and inherits its compiled driver set. The legacy `-Dplatform_backend=native` path still requires X11/GLX and VidMode development packages on Linux and the legacy Carbon framework on macOS. On macOS builds, SDL3 is the default platform path and does not link Carbon; it is also the only release backend, while the native Cocoa/OpenGL backend is comparison-only diagnostic infrastructure. `-Dmacos_graphics_bridge=metal` enables the Metal-ready SDL3/Cocoa bridge while keeping the stock-compatible OpenGL renderer rather than introducing a native Metal rewrite. The renderer/backend policy is tracked in `docs/dev/macos-renderer-backend-policy.md`, and the legacy native backend containment policy is tracked in `docs/dev/macos-native-backend-containment-policy.md`. macOS release and validation jobs use `-Dmacos_openal_provider=system` with the checksum-pinned, dynamically linked OpenAL Soft runtime built by `tools/build/prepare_macos_openal_soft.sh`; published apps carry that runtime, its LGPL notice, and its corresponding source archive. Apple's framework remains a compile-only compatibility diagnostic. The macOS audio-provider policy is tracked in `docs/dev/macos-openal-provider-policy.md`.
+Third-party libraries such as SDL3, GLEW, OpenAL Soft, stb_vorbis, and zlib-ng (statically linked; it inflates and CRC-checks PK4 members) are managed as Meson subprojects. On Linux, the default SDL3 backend requires OpenGL/EGL plus the SDL3 runtime integration development packages. The Linux dedicated target uses the same compile-time declarations but a separate headless source/link set, so its executable does not directly depend on OpenAL, OpenGL/GLX, SDL, PipeWire, Wayland, or X11/Xext at runtime. Staged and extracted-package validation apply a fail-closed core-runtime allowlist to both that executable and the multiplayer module it loads. The bundled SDL build compiles against PipeWire, Wayland, xkbcommon, and libdecor headers, then loads their stable runtime SONAMEs dynamically; PipeWire and libdecor remain optional on the player's system. IBus support is enabled when its headers are available, with the DBus-based Fcitx path always available. The native IBus/Fcitx UI owns composition/candidate presentation and is positioned from openQ4's active console/GUI text-input area. Committed text is limited to Quake 4's stock single-byte edit-widget and bitmap-font range; codepoints outside that range are ignored instead of being corrupted into unrelated characters. X11/Xext are optional helpers used only when available for the SDL3 NVIDIA VRAM probe and XWayland fallback. Configure with `-Dlinux_x11=disabled` to build the native Wayland/EGL-only path and exclude SDL's X11 driver, GLX GLEW code, and engine X11 helpers. An explicit `enabled` or `disabled` value forces the bundled SDL fallback so the requested driver set is honored; `auto` may use a suitable system SDL and inherits its compiled driver set. The legacy `-Dplatform_backend=native` path still requires X11/GLX and VidMode development packages on Linux and the legacy Carbon framework on macOS. On macOS builds, SDL3 is the default platform path and does not link Carbon; it is also the only release backend, while the native Cocoa/OpenGL backend is comparison-only diagnostic infrastructure. `-Dmacos_graphics_bridge=metal` enables the Metal-ready SDL3/Cocoa bridge while keeping the stock-compatible OpenGL renderer rather than introducing a native Metal rewrite. The renderer/backend policy is tracked in `docs/dev/macos-renderer-backend-policy.md`, and the legacy native backend containment policy is tracked in `docs/dev/macos-native-backend-containment-policy.md`. macOS release and validation jobs use `-Dmacos_openal_provider=system` with the checksum-pinned, dynamically linked OpenAL Soft runtime built by `tools/build/prepare_macos_openal_soft.sh`; published apps carry that runtime, its LGPL notice, and its corresponding source archive. Apple's framework remains a compile-only compatibility diagnostic. The macOS audio-provider policy is tracked in `docs/dev/macos-openal-provider-policy.md`.
 
 The macOS `system` option is deliberately pkg-config-only. Prepare the same
 pinned OpenAL Soft 1.25.2 dependency used by CI, expose it to Meson, then stage
@@ -129,9 +130,9 @@ Pass any of these with `-D<option>=<value>` on the `meson setup` command line:
 | Option | Default | Description |
 |--------|---------|-------------|
 | `build_engine` | `true` | Build `openQ4-client_<arch>` and `openQ4-ded_<arch>` |
-| `build_games` | `true` | Build game modules |
-| `build_game_sp` | `true` | Build single-player game module |
-| `build_game_mp` | `true` | Build multiplayer game module |
+| `build_games` | `true` | Build the game module `game_<arch>`, which serves single-player and multiplayer |
+| `build_game_sp` | `true` | Deprecated and ignored: one game module serves both modes; use `build_games` |
+| `build_game_mp` | `true` | Deprecated and ignored: one game module serves both modes; use `build_games` |
 | `platform_backend` | `sdl3` | `sdl3` or `legacy_win32` on Windows, `sdl3` or `native` on Linux/macOS; macOS `native` is comparison-only and not a release backend |
 | `linux_x11` | `auto` | Linux SDL3 X11/XWayland driver and optional engine X11 helpers: `enabled`/`disabled` force bundled SDL with that selection; `auto` may use system SDL; `disabled` is Wayland/EGL-only |
 | `macos_graphics_bridge` | `opengl` | macOS-only graphics bridge: `opengl` or `metal`; `metal` requires `platform_backend=sdl3` and keeps rendering on the OpenGL compatibility path |
@@ -148,11 +149,11 @@ Pass any of these with `-D<option>=<value>` on the `meson setup` command line:
 
 openQ4 includes local validation profiles under `tools/validation/`. They share one Python runner and use the platform build wrappers so Windows validation still goes through `tools/build/meson_setup.ps1`.
 
-The Python checks are independent and run concurrently, as many at once as the machine has CPUs, with each check's output printed in list order. Pass `--python-jobs N` (or set `OPENQ4_PYTHON_TEST_JOBS`) to change that, and `--python-jobs 1` to run them one at a time. The CI script-smoke steps feed their check list through `tools/validation/run_parallel_commands.py` the same way.
+The Python checks are independent and run concurrently, as many at once as the machine has CPUs, with each check's output printed in list order. Pass `--python-jobs N` (or set `OPENQ4_PYTHON_TEST_JOBS`) to change that, and `--python-jobs 1` to run them one at a time. `--python-shard K/N` runs only every Nth check from the Kth, so CI can split them across parallel jobs; `--skip-test-suite SUITE` leaves a Meson test suite out of the native tests. The CI script-smoke steps feed their check list through `tools/validation/run_parallel_commands.py` the same way, and its `--shard K/N` splits that list.
 
-GitHub Actions runs the same validation entrypoints on pushes to `main`, pull requests, and manual dispatches. Pushes to `main` run the faster push profile across Linux x64, Linux ARM64, macOS ARM64, macOS Intel x64 (OpenGL bridge only), Windows x64, and Windows ARM64. A branch push does not run Push Verification, because its pull request runs Commit Validation on the same commit; dispatch Push Verification manually for a branch without a pull request. Pull requests/manual dispatches run the full PR profile on Windows x64, Windows ARM64, Linux ARM64, and macOS ARM64. The Validation Script Smoke job runs the validator's Python checks once on Linux, and no build job waits for it. Build jobs pass `--skip-python-tests`, except Windows x64 and macOS ARM64 OpenGL, which repeat the checks for the MSVC STL, libc++ and arm64 behavior their native harnesses depend on. Both Windows lanes start the staged dedicated server without game data through `tools/tests/windows_dedicated_server_smoke.py`, but no job starts a Windows client; the staged Linux ARM64 client also runs an assetless no-map renderer startup smoke under a virtual X display. Native Wayland PR jobs run assetless lifecycle, fullscreen/window, input-capture, and display cases under headless Weston on both x64 and ARM64. They verify that preferred libdecor is actually loaded, that the opt-out prevents it from loading, and that the Wayland-only build has no direct X11/GLX dependency. Staged Linux package validation rejects direct PipeWire dependencies from clients and permits only core C/C++/POSIX/compiler runtimes for the x64 and ARM64 dedicated executable plus its loaded MP module. These hosted ARM64 cases prove build/package and window/compositor/input startup, not audio or real SP/MP gameplay.
+GitHub Actions runs the same validation entrypoints on pushes to `main`, pull requests, and manual dispatches. Pushes to `main` run the faster push profile across Linux x64, Linux ARM64, macOS ARM64, macOS Intel x64 (OpenGL bridge only), Windows x64, and Windows ARM64. A branch push does not run Push Verification, because its pull request runs Commit Validation on the same commit; dispatch Push Verification manually for a branch without a pull request. Pull requests/manual dispatches run the full PR profile on Windows x64, Windows ARM64, Linux ARM64, and macOS ARM64. The Validation Script Smoke job runs the validator's Python checks on Linux in two parallel halves. Separate jobs repeat them beside the builds on Windows x64 (two halves) and macOS ARM64, for the MSVC STL, libc++ and arm64 behavior their native harnesses depend on; every build job passes `--skip-python-tests`, and none waits for a check job. The SYSTEM page's native tests repeat in every shipped language; those non-English repeats form the `locales` Meson suite, which one Linux x64 job per workflow runs and the others skip with `--skip-test-suite locales`. Both Windows lanes start the staged dedicated server without game data through `tools/tests/windows_dedicated_server_smoke.py`, but no job starts a Windows client; the staged Linux ARM64 client also runs an assetless no-map renderer startup smoke under a virtual X display. Native Wayland PR jobs run assetless lifecycle, fullscreen/window, input-capture, and display cases under headless Weston on both x64 and ARM64. They verify that preferred libdecor is actually loaded, that the opt-out prevents it from loading, and that the Wayland-only build has no direct X11/GLX dependency. Staged Linux package validation rejects direct PipeWire dependencies from clients and permits only core C/C++/POSIX/compiler runtimes for the x64 and ARM64 dedicated executable plus its loaded MP module. These hosted ARM64 cases prove build/package and window/compositor/input startup, not audio or real SP/MP gameplay.
 
-Manual releases default to `linux_arm64_support_tier=preview`. Selecting `first-class` is a hard gate: the workflow requires accepted physical ARM64 native-Wayland SP/MP, stock-map dedicated-server, audio, input, display, and package evidence in [the Linux ARM64 signoff record](docs/dev/linux-arm64-signoff-evidence.md). The accepted TOML must come from an immutable `linux_arm64_evidence_ref` and match the triggering openQ4 SHA, in-tree game SHA (the same engine commit), release version/tags, exact first-class archive name, archive SHA-256, and all four runtime ELF SHA-256 values. Removing the preview label without that candidate-bound record fails before the release matrix builds.
+Manual releases default to `linux_arm64_support_tier=preview`. Selecting `first-class` is a hard gate: the workflow requires accepted physical ARM64 native-Wayland SP/MP, stock-map dedicated-server, audio, input, display, and package evidence in [the Linux ARM64 signoff record](docs/dev/linux-arm64-signoff-evidence.md). The accepted TOML must come from an immutable `linux_arm64_evidence_ref` and match the triggering openQ4 SHA, in-tree game SHA (the same engine commit), release version/tags, exact first-class archive name, archive SHA-256, and all three runtime ELF SHA-256 values. Removing the preview label without that candidate-bound record fails before the release matrix builds.
 
 Pull requests also run Linux Sanitizer Validation on x64 with ASan+UBSan enabled. The lane builds the engine and staged game-module code without precompiled headers, stages the instrumented runtime separately from release dependency validation, then runs an assetless SDL3 window/fullscreen lifecycle smoke through native Wayland under headless Weston and Mesa software rendering. Sanitizer failures stop the smoke immediately, and its logs are retained with the build diagnostics.
 
@@ -250,7 +251,7 @@ The Python checks run before Meson setup, and a few native UI checks compile the
 
 ### PR Validation
 
-Use this before opening or updating a pull request. It performs a clean release-style debug build in `.tmp/validation/pr-builddir`, stages `.install/`, and verifies the staged runtime payload contains the expected engine executables, SP/MP game modules, required `baseoq4` files, Windows diagnostic symbols when applicable, and no root-level build-only linker artifacts.
+Use this before opening or updating a pull request. It performs a clean release-style debug build in `.tmp/validation/pr-builddir`, stages `.install/`, and verifies the staged runtime payload contains the expected engine executables, the game module, required `baseoq4` files, Windows diagnostic symbols when applicable, and no root-level build-only linker artifacts.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/validation/validate_pr.ps1
@@ -339,6 +340,28 @@ Retain the exact JSON as
 the accepted manifest binds its raw bytes and the release gate validates its
 native ARM64, Wayland, physical-host, and candidate-binary identity.
 
+### Running The Stock Smokes Without A Desktop
+
+Both stock smokes need a Wayland socket, not a desktop. Without one, a headless
+Weston gives them a socket that opens no window:
+
+```bash
+export XDG_RUNTIME_DIR=$HOME/.wl-runtime
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+weston --backend=headless --renderer=pixman --socket=wayland-smoke --width=1920 --height=1080 --idle-time=0 &
+export WAYLAND_DISPLAY=wayland-smoke
+```
+
+Use Weston's `pixman` renderer: with `noop` it never answers frame callbacks,
+so the client blocks at its first buffer swap. The SP smoke fails on any OpenAL
+device error, so on a machine without an audio device set `ALSOFT_DRIVERS=null`
+to give OpenAL Soft a silent one. On WSL, Mesa picks zink, which fails there,
+and falls back to llvmpipe, which is too slow for these smokes;
+`GALLIUM_DRIVER=d3d12` uses the GPU instead. The d3d12 driver has been seen to
+end the process after 15 to 25 map loads, so longer map-cycling runs on WSL
+need llvmpipe. A headless Weston run is not physical-hardware evidence and
+never takes `--physical-hardware`.
+
 ### Linux Sanitizer Validation
 
 On Linux, use this when touching memory-sensitive code, SDL event normalization, display/window geometry, staged source handling, or parser/launcher logic:
@@ -349,10 +372,13 @@ bash tools/validation/validate_pr.sh \
   --no-install \
   --build-dir .tmp/validation/linux-sanitizer-builddir \
   --buildtype debugoptimized \
-  --jobs 2 \
+  --jobs 4 \
+  --skip-test-suite locales \
   --extra-setup-arg=-Duse_pch=false \
   --extra-setup-arg=-Db_sanitize=address,undefined
 ```
+
+`--jobs 4` matches the four-core, 16 GB CI runner; pass fewer on a machine with less memory, since instrumented optimized compiles are large.
 
 Stage the instrumented client, then run the same lifecycle case from a native Wayland session:
 
@@ -392,7 +418,7 @@ assetless runtime probe enabled for the normal diagnostic run. This is a
 lane.
 
 The workflow builds both OpenGL and Metal bridge configurations with ASan+UBSan,
-stages the instrumented client, dedicated server, and SP/MP modules, verifies
+stages the instrumented client, dedicated server, and game module, verifies
 their arm64 slices and sanitizer references, and runs
 `renderer-default-safety-selftest` without stock Quake 4 assets. It uses the
 equivalent Meson options:
@@ -589,7 +615,7 @@ Package the default SDL3 backend with OpenGL plus Wayland/EGL support, and keep 
 - Wayland decoration preference: `OPENQ4_WAYLAND_PREFER_LIBDECOR=1` when a compositor behaves better with libdecor.
 - Wayland window-operation diagnostics: `OPENQ4_WAYLAND_SYNC_WINDOW_OPS=1`; use only for troubleshooting because some compositors can block during window animations.
 
-The game sources compile directly from `src/game/` and `src/mpgame/`.
+The game sources compile directly from `src/game/`.
 `builddir/openq4_game_sources.json` records source hashes and the engine Git
 identity; both receipt source fields now identify that same commit. Keep this
 inventory with CI evidence, rather than copying source trees into runtime packages.
@@ -636,8 +662,7 @@ bash tools/build/meson_setup.sh install -C builddir --no-rebuild --skip-subproje
 | `baseoq4/pak1.pk4` | Compiled openQ4 light-grid pack (clients only) |
 | `baseoq4/pak2.pk4` | Compiled openQ4 loadscreen pack (clients only) |
 | `baseoq4/mod.json` | openQ4 game-directory manifest |
-| `baseoq4/game-sp_<arch>[.dll/.so/.dylib]` | Single-player game module |
-| `baseoq4/game-mp_<arch>[.dll/.so/.dylib]` | Multiplayer game module |
+| `baseoq4/game_<arch>[.dll/.so/.dylib]` | Game module, loaded for single-player (`game_sp`) and multiplayer (`game_mp`) |
 
 - BSE (Basic Set of Effects) is linked directly into `openQ4-client_<arch>`; the dedicated server keeps a disabled/stub path.
 - `content/baseoq4/pak0/`, `pak1/` and `pak2/` are compiled into deterministic `pak0.pk4`, `pak1.pk4` and `pak2.pk4` before the engine is built, as listed in `tools/build/content_packs.json`; their sources are checked out without end-of-line conversion so every platform packs the same bytes; the generated pack checksums are embedded into the executable so startup can reject missing or modified openQ4 runtime packs. A pack that passes is recorded under `fs_cachepath` and hashed again only when its file changes, so the first launch after a build or an install step hashes the packs it rewrote and later launches skip them ([runtime pack verification](docs/dev/runtime-pack-verification.md)).
@@ -661,10 +686,8 @@ After running the install step, `.install/` is the staged distributable package 
     ├── pak1.pk4                         # Compiled openQ4 light grids (clients only)
     ├── pak2.pk4                         # Compiled openQ4 loadscreens (clients only)
     ├── mod.json                         # openQ4 game-directory manifest
-    ├── game-sp_<arch>[.dll/.so/.dylib]   # Single-player module
-    ├── game-sp_<arch>.pdb                # (Windows) SP diagnostic symbols
-    ├── game-mp_<arch>[.dll/.so/.dylib]   # Multiplayer module
-    └── game-mp_<arch>.pdb                # (Windows) MP diagnostic symbols
+    ├── game_<arch>[.dll/.so/.dylib]      # Game module (single-player and multiplayer)
+    └── game_<arch>.pdb                   # (Windows) game-module diagnostic symbols
 ```
 
 > [!NOTE]
@@ -674,8 +697,8 @@ Repo-authored runtime overrides live under `content/baseoq4/pak0/`, `pak1/` and 
 
 For macOS release artifacts, `tools/build/package_nightly.py` transforms that
 staging layout into a self-contained `openQ4.app`: `mod.json` and the PK4s move
-to `Contents/Resources/baseoq4`, while the Mach-O SP/MP modules move flat into
-`Contents/Frameworks` so they can be signed as nested code before the outer
+to `Contents/Resources/baseoq4`, while the Mach-O game module moves flat into
+`Contents/Frameworks` so it can be signed as nested code before the outer
 app. The packaged loose client and dedicated server discover those sibling app
 roots; the large staged payload is not duplicated beside the bundle.
 
@@ -699,11 +722,15 @@ The `meson install` step (via the wrapper) stages all required binaries into `.i
 
 Release archives also generate a packaged offline HTML documentation site under `docs/`. If you run the release packager manually instead of using GitHub Actions, make sure `python -m pip install markdown` is available in the same environment.
 
-The manually dispatched GitHub release workflow publishes architecture-qualified release assets such as `openq4-<version>-windows-x64.zip`, the experimental `openq4-<version>-windows-arm64.zip`, `openq4-<version>-linux-x64.tar.xz`, `openq4-<version>-x86_64.AppImage`, and the matching Linux ARM64/aarch64 preview or first-class names. AppImage filenames use the standard `x86_64`/`aarch64` architecture spelling and omit a redundant `linux` segment. The same workflow also publishes preview macOS Apple Silicon/arm64 OpenGL and Metal bridge packages for macOS 11 or later. When Apple signing and notarization credentials are configured, those macOS packages are `openq4-<version>-macos-arm64-opengl.dmg` and `openq4-<version>-macos-arm64-metal.dmg`; otherwise they are clearly labeled fallback archives named `openq4-<version>-macos-arm64-opengl-unsigned.tar.gz` and `openq4-<version>-macos-arm64-metal-unsigned.tar.gz`. macOS `macos-x64` and `macos-universal2` artifacts are intentionally not published by the current release matrix. A first-class macOS release must use the signed/notarized DMG path and current evidence in `docs/dev/macos-signoff-evidence.md` for both the documented macOS floor and latest public macOS; the workflow input `macos_support_tier=first-class` fails the metadata job when Apple signing/notary secrets are absent. Release workflow packages use `version_track=stable` and Meson `buildtype=debugoptimized` with `b_ndebug=true` on every platform, giving end users optimized binaries while preserving diagnostics. Windows payloads include PDB files and write crash logs plus minidumps under `crashes/` beside the executable after unhandled exceptions. Linux release runs also publish detached debug-symbol archives such as `openq4-<version>-linux-x64-debugsymbols.tar.xz` and `openq4-<version>-linux-arm64-debugsymbols.tar.xz`. Credentialed macOS release payloads are signed/stapled, packed into compressed DMG images, submitted for final DMG notarization/stapling, and verified with `hdiutil` before upload. Credential-free macOS fallback archives are ad-hoc signed only for bundle validity, are not Developer ID signed or notarized, and stay marked `unsigned` in the filename. Windows payloads also get native installer executables such as `openq4-<version>-windows-x64-setup.exe` and `openq4-<version>-windows-arm64-setup.exe`. Each installer is compiled from the already-packaged Windows release directory so its file set matches the archive instead of diverging from it, writes install metadata to the registry for upgrade detection, registers a normal Windows uninstaller entry, and can optionally register `openq4://` browser links.
+The manually dispatched GitHub release workflow publishes architecture-qualified release assets such as `openq4-<version>-windows-x64.zip`, the experimental `openq4-<version>-windows-arm64.zip`, `openq4-<version>-linux-x64.tar.xz` with the same tar as `openq4-<version>-linux-x64.tar.gz` (for sites such as ModDB that do not take xz), `openq4-<version>-x86_64.AppImage`, and the matching Linux ARM64/aarch64 preview or first-class names. AppImage filenames use the standard `x86_64`/`aarch64` architecture spelling and omit a redundant `linux` segment. The same workflow also publishes preview macOS Apple Silicon/arm64 OpenGL and Metal bridge packages for macOS 11 or later. When Apple signing and notarization credentials are configured, those macOS packages are `openq4-<version>-macos-arm64-opengl.dmg` and `openq4-<version>-macos-arm64-metal.dmg`; otherwise they are clearly labeled fallback archives named `openq4-<version>-macos-arm64-opengl-unsigned.tar.gz` and `openq4-<version>-macos-arm64-metal-unsigned.tar.gz`. macOS `macos-x64` and `macos-universal2` artifacts are intentionally not published by the current release matrix. A first-class macOS release must use the signed/notarized DMG path and current evidence in `docs/dev/macos-signoff-evidence.md` for both the documented macOS floor and latest public macOS; the workflow input `macos_support_tier=first-class` fails the metadata job when Apple signing/notary secrets are absent. Release workflow packages use `version_track=stable` and Meson `buildtype=debugoptimized` with `b_ndebug=true` on every platform, giving end users optimized binaries while preserving diagnostics. Windows payloads include PDB files and write crash logs plus minidumps under `crashes/` beside the executable after unhandled exceptions. Linux release runs also publish detached debug-symbol archives such as `openq4-<version>-linux-x64-debugsymbols.tar.xz` and `openq4-<version>-linux-arm64-debugsymbols.tar.xz`. Credentialed macOS release payloads are signed/stapled, packed into compressed DMG images, submitted for final DMG notarization/stapling, and verified with `hdiutil` before upload. Credential-free macOS fallback archives are ad-hoc signed only for bundle validity, are not Developer ID signed or notarized, and stay marked `unsigned` in the filename. Windows payloads also get native installer executables such as `openq4-<version>-windows-x64-setup.exe` and `openq4-<version>-windows-arm64-setup.exe`. Each installer is compiled from the already-packaged Windows release directory so its file set matches the archive instead of diverging from it, writes install metadata to the registry for upgrade detection, registers a normal Windows uninstaller entry, and can optionally register `openq4://` browser links.
 
 Manual releases must be dispatched from the `main` branch. The metadata job freezes the triggering 40-character openQ4 SHA for every matrix job. Engine and game sources come from that one clean checkout. The in-tree source inventory and package `VERSION.txt` retain the legacy `projectGitCommit` and `gameLibsGitCommit` fields, both naming the same openQ4 commit; builds reject dirty or mismatched source inventories. Release creation and reruns are likewise bound to the triggering openQ4 `GITHUB_SHA`: an existing version tag must already resolve to that candidate, and both release/tag targets are verified after publication. The publishing job rejects missing, extra, symlinked, or non-regular downloaded assets, constructs the upload list only from the exact expected filename whitelist, rechecks a first-class Linux ARM64 archive against its accepted SHA-256 after artifact download, and verifies that the final GitHub release exposes exactly the approved asset names.
 
-Linux release validation brackets every binary mutation. The normal staged ELF/package gate runs before debug-symbol separation; immediately after `objcopy`, the workflow revalidates the stripped client, dedicated server, and distinct SP/MP modules for native architecture, PIE/RELRO/NOW/non-executable-stack hardening, the closed `GetGameAPI` module ABI, safe/resolvable `DT_NEEDED` dependencies, retained build IDs, and matching `.gnu_debuglink` filename/CRC data against the detached files. After packaging, the workflow extracts the exact `.tar.xz` upload candidate into a bounded isolated temporary directory and repeats those ELF, dependency, build-ID, and debuglink checks on the extracted bytes before artifact upload.
+**Rehearsing a release.** Dispatch the workflow with `rehearsal: true`, from `main` or any pushed branch, before release day. A rehearsal runs every build, package, smoke test and publication check, including the full asset whitelist, the content-pack identity check, the update proof against the previous release and the signed update manifest, and then stops: no tag, no GitHub release, no Discord announcement. Its summary lists the assets it verified. Release-only checks, such as the Linux debug-symbol split, run nowhere else, so a rehearsal is how a packaging break surfaces before the real dispatch rather than during it.
+
+**Release workflow speed.** The Linux and macOS packagers write each tar once and feed every compressor from that stream; `.tar.xz` uses `xz -T0` with a fixed 24 MiB block size (reproducible whatever the core count), and `.tar.gz` uses gzip level 6 with an empty name and time in its header. Python's single-threaded lzma is only the fallback when no `xz` exists: it ran at about 1 to 2 MB/s on the already-compressed content packs, so the 0.15.0 Linux packaging steps took 6 to 10 minutes for a 1.5% saving. Debug-symbol archives use `XZ_OPT=-T0` too. The prepared Windows OpenAL Soft install is cached under the hash of `tools/build/prepare_windows_openal.ps1`, with push verification on `main` keeping the cache warm. Already-compressed archives upload as workflow artifacts without recompression, the publish job checks every archive in one decompression pass on parallel threads and runs both update proofs at once, and the Discord job checks out only `.github/scripts`.
+
+Linux release validation brackets every binary mutation. The normal staged ELF/package gate runs before debug-symbol separation; immediately after `objcopy`, the workflow revalidates the stripped client, dedicated server, and game module for native architecture, PIE/RELRO/NOW/non-executable-stack hardening, the closed `GetGameAPI` module ABI, safe/resolvable `DT_NEEDED` dependencies, retained build IDs, and matching `.gnu_debuglink` filename/CRC data against the detached files. After packaging, the workflow extracts the exact `.tar.xz` and `.tar.gz` upload candidates into a bounded isolated temporary directory and repeats those ELF, dependency, build-ID, and debuglink checks on the extracted bytes before artifact upload.
 
 Linux release builds also force the bundled SDL configuration with both native Wayland and X11/XWayland enabled. After debug-symbol separation, the workflow launches the exact stripped staged client assetlessly under headless Weston with `DISPLAY` removed and SDL forced to Wayland, then under Xvfb with SDL forced to X11. After AppImage construction, the exact upload candidate repeats those two bounded lifecycle probes through AppRun. Both gates require the requested SDL driver, SDL3 renderer/window startup, renderer diagnostics, normal process exit, and SDL3 OpenGL teardown; failed runs publish the Weston, Xvfb, engine, stdout/stderr, and matrix-report diagnostics. This hosted assetless release gate improves package regression coverage but does not change the documented Linux ARM64 preview tier or replace physical-hardware gameplay, audio, input, display, and package signoff.
 
@@ -728,7 +755,7 @@ To include the icon set synchronisation step before building (validated and gene
 $env:OPENQ4_SKIP_ICON_SYNC = "1"
 ```
 
-The manually dispatched GitHub release workflow injects `version_base_override` from `tools/build/openq4_release_version.py`. That helper uses the repo version in `meson.build` as the release floor and, once stable `v*` tags exist, automatically chooses between a patch bump (`0.13.2` -> `0.13.003`) and a minor bump (`0.13.2` -> `0.14.001`, skipping withdrawn `0.14.000`) based on the scale of changes since the previous release. The workflow also accepts manual `bump_mode` choices for `auto`, `major (x..)`, `minor (.x.)`, and `patch (..x)`, plus `version_override` when a release needs an explicit version.
+The manually dispatched GitHub release workflow injects `version_base_override` from `tools/build/openq4_release_version.py`. That helper uses the repo version in `meson.build` as the release floor and, once stable `v*` tags exist, automatically chooses between a patch bump (`0.13.2` -> `0.13.003`) and a minor bump (`0.13.2` -> `0.14.001`, skipping withdrawn `0.14.000`) based on the scale of changes since the previous release. The workflow also accepts manual `bump_mode` choices for `auto`, `major (x..)`, `minor (.x.)`, and `patch (..x)`, plus `version_override` when a release needs an explicit version. The size of the changes is not their compatibility: choose the bump the [version-number policy](docs/dev/roadmap/version-1.md#version-numbers) requires, which makes any network, save, demo, game API or package-layout break a minor release.
 
 Builds that do **not** pin `version_base_override` (local builds, CI validation builds) resolve their base version through `tools/build/openq4_version.py`, which raises the `meson.build` floor to the newest non-withdrawn `v*` tag when git history is available. That keeps a development build reporting `openQ4 0.13.2-dev+g<sha>` — development since the latest available release — instead of a stale floor version that was never published. This does not make current source identical to the published 0.13.2 binaries. Withdrawals are recorded numerically in `tools/build/openq4_release_status.py`, so `0.14.0` and `0.14.000` are treated alike. Build baselines and changelog ranges skip withdrawn tags, explicit release overrides reject them, and automatic version selection skips to the next unused patch number. Historical tags are retained for reproduction. When there is no git history (an exported tarball), the `meson.build` floor is used as-is. The same helper emits `OPENQ4_VERSION_DATE`, the commit date of `HEAD` (falling back to `SOURCE_DATE_EPOCH`, then the current UTC date), which is what the main game window caption renders.
 

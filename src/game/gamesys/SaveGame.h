@@ -239,11 +239,12 @@ public:
 	bool					HasOpenQ4PlayerSwimSpeedSaveField( void ) const;
 	bool					HasOpenQ4PlayerLiquidSoundSaveField( void ) const;
 	bool					HasOpenQ4InterpolatorCacheSaveLayout( void ) const;
+	bool					UsesOpenQ4LegacyScriptReturnOps( void ) const;
 
 private:
 	bool					HasOpenQ4PlayerLiquidSaveFieldForBuild( int firstBuildWithField ) const;
 	int						buildNumber;
-	int						openQ4SaveGameLayoutBuild;	// buildNumber, or a build-1 release's own build
+	int						openQ4SaveGameLayoutBuild;	// buildNumber, a build-1 release's, or current for this unnumbered build's own payload
 	int						openQ4SaveGameCompatibilityVersion;
 	int						openQ4SaveGameCompatibilitySourceFileCount;
 	int						openQ4SaveGameNextSyncId;

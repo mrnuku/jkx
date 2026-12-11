@@ -65,8 +65,10 @@ float ModernBakedVisibility(vec3 cell, vec3 worldPosition, vec3 normal) {
 vec4 ModernBakedIrradiance(vec3 position, vec3 normal, bool pbr) {
     if (uBakedGrid[0].w < 0.5) return vec4(-1.0, -1.0, -1.0, 0.0);
     vec3 worldPosition = uBakedGrid[6].xyz + ModernBakedToWorld(position);
-    vec3 worldNormal = normalize(ModernBakedToWorld(normal));
-    vec3 coordinate = clamp((worldPosition - uBakedGrid[0].xyz) / max(uBakedGrid[1].xyz, vec3(0.001)), vec3(0.0), uBakedGrid[2].xyz - 1.0);
+    vec3 rawWorldNormal = ModernBakedToWorld(normal);
+    float worldNormalLenSq = dot(rawWorldNormal, rawWorldNormal);
+    vec3 worldNormal = worldNormalLenSq > 1e-12 ? rawWorldNormal * inversesqrt(worldNormalLenSq) : vec3(0.0, 0.0, 1.0);
+    vec3 coordinate = clamp((worldPosition - uBakedGrid[0].xyz) / max(uBakedGrid[1].xyz, vec3(0.001)), vec3(0.0), max(uBakedGrid[2].xyz - 1.0, vec3(0.0)));
     vec3 cell = floor(coordinate), fraction = fract(coordinate);
     vec2 oct = ModernBakedOct(worldNormal);
     vec3 irradiance = vec3(0.0);
@@ -77,7 +79,8 @@ vec4 ModernBakedIrradiance(vec3 position, vec3 normal, bool pbr) {
         float weight = weights.x * weights.y * weights.z;
         if (weight <= 0.0) continue;
         vec3 sampleCell = cell + corner;
-        vec3 sampleColor = pow(max(texture(uBakedIrradiance, ModernBakedAtlasUV(sampleCell, oct)).rgb, vec3(0.0)), vec3(uBakedGrid[1].w));
+        vec3 rawIrr = max(texture(uBakedIrradiance, ModernBakedAtlasUV(sampleCell, oct)).rgb, vec3(0.0));
+        vec3 sampleColor = pow(max(rawIrr, vec3(1e-6)), vec3(uBakedGrid[1].w)) * step(vec3(1e-6), rawIrr);
         if (dot(sampleColor, vec3(1.0)) < 0.0001) continue;
         // Decode each contributing probe before interpolation for linear PBR
         // transport. Black/invalid handling and visibility weights retain the

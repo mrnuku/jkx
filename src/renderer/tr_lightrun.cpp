@@ -190,9 +190,15 @@ void R_CreateEntityRefs( idRenderEntityLocal *def ) {
 						def->referenceBounds[1][1] - def->referenceBounds[0][1] );
 	}
 
-	// bump the view count so we can tell if an
-	// area already has a reference
-	tr.viewCount++;
+	// Bump the stamp that tells whether an area already has a reference.
+	// It used to be the view count, which a view being built also keeps its
+	// visible areas, entities and lights under. References can be rebuilt in
+	// the middle of a view (effects are serviced while they are added to one,
+	// and an effect can start, move or resize a light), and that pushed the
+	// count on: every "is this in the view" test of the rest of that view
+	// would fail, culling later effects as out of sight and adding an entity
+	// or light asked for again a second time.
+	tr.areaRefCount++;
 
 	idBounds placementBounds = def->referenceBounds;
 	for ( int axis = 0; axis < 3; ++axis ) {
@@ -256,9 +262,9 @@ void R_CreateLightRefs( idRenderLightLocal *light ) {
 		light->areaNum = light->world->PointInArea( light->parms.origin );
 	}
 
-	// bump the view count so we can tell if an
-	// area already has a reference
-	tr.viewCount++;
+	// bump the area reference stamp so we can tell if an area already has
+	// a reference (its own counter, not the view count: R_CreateEntityRefs)
+	tr.areaRefCount++;
 
 	// if we have a prelight model that includes all the shadows for the major world occluders,
 	// we can limit the area references to those visible through the portals from the light center.
@@ -359,10 +365,14 @@ Frees all references and lit surfaces from the light
 void R_FreeLightDefDerivedData( idRenderLightLocal *ldef ) {
 	areaReference_t	*lref, *nextRef;
 
-	// rmove any portal fog references
-	for ( doublePortal_t *dp = ldef->foggedPortals ; dp ; dp = dp->nextFoggedPortal ) {
+	// remove any portal fog references
+	doublePortal_t *nextDp = NULL;
+	for ( doublePortal_t *dp = ldef->foggedPortals ; dp ; dp = nextDp ) {
+		nextDp = dp->nextFoggedPortal;
 		dp->fogLight = NULL;
+		dp->nextFoggedPortal = NULL;
 	}
+	ldef->foggedPortals = NULL;
 
 	// free all the interactions
 	while ( ldef->firstInteraction != NULL ) {
@@ -383,6 +393,13 @@ void R_FreeLightDefDerivedData( idRenderLightLocal *ldef ) {
 	ldef->references = NULL;
 
 	R_FreeLightDefFrustum( ldef );
+
+	if ( ldef->shadowMapPrelightCaster != NULL ) {
+		R_FreeStaticTriSurf( ldef->shadowMapPrelightCaster );
+		ldef->shadowMapPrelightCaster = NULL;
+	}
+	ldef->shadowMapPrelightCasterSource = NULL;
+	ldef->shadowMapPrelightCasterSourceIndexes = 0;
 }
 
 /*
@@ -477,6 +494,8 @@ void R_ClearEntityDefDynamicModel( idRenderEntityLocal *def ) {
 	if ( def->dynamicModel ) {
 		def->dynamicModel = NULL;
 	}
+	def->dynamicModelShadowOnly = false;
+	def->dynamicModelHasTempCache = false;
 	if ( def->dynamicCollisionModel ) {
 		def->dynamicCollisionModel = NULL;
 	}

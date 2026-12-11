@@ -3,7 +3,7 @@
 import sys
 
 
-GAME_MODULE_STEM = "game-sp"
+from game_layer import GAME_MODULE_STEM
 
 
 def module_filename(platform: str, arch: str = "x64") -> str:

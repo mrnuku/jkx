@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -66,6 +66,7 @@ rvMonsterGrunt::rvMonsterGrunt
 */
 rvMonsterGrunt::rvMonsterGrunt ( void ) {
 	standingMeleeNoAttackTime = 0;
+	rageThreshold = 0;
 	q4xElite = false;
 	gravityWellMinRange = 0.0f;
 	gravityWellMaxRange = 0.0f;
@@ -179,9 +180,13 @@ rvMonsterGrunt::CheckActions
 ================
 */
 bool rvMonsterGrunt::CheckActions ( void ) {
+	if ( move.fl.moving || combat.tacticalCurrent != AITACTICAL_MELEE ) {
+		standingMeleeNoAttackTime = 0;
+	}
+
 	// The Awakening's elite grunt pulls a visible enemy in with its gravity well
-	if ( q4xElite && enemy.fl.visible && gameLocal.time > nextGravityWellTime ) {
-		if ( !enemy.range || ( enemy.range >= gravityWellMinRange && enemy.range <= gravityWellMaxRange ) ) {
+	if ( q4xElite && enemy.ent && enemy.fl.visible && enemy.fl.inFov && gameLocal.time > nextGravityWellTime ) {
+		if ( enemy.range >= gravityWellMinRange && enemy.range <= gravityWellMaxRange ) {
 			PerformAction ( "Torso_GravityWell", 0, false );
 			return true;
 		}
@@ -195,6 +200,7 @@ bool rvMonsterGrunt::CheckActions ( void ) {
 
 	// Moving melee attack?
 	if ( PerformAction ( &actionMeleeMoveAttack, (checkAction_t)&idAI::CheckAction_MeleeAttack, NULL ) ) {
+		standingMeleeNoAttackTime = 0;
 		return true;
 	}
 	
@@ -212,6 +218,7 @@ bool rvMonsterGrunt::CheckActions ( void ) {
 		standingMeleeNoAttackTime = 0;
 		return true;
 	} else {
+		bool allowRangedFallback = ( combat.tacticalCurrent != AITACTICAL_MELEE );
 		if ( actionMeleeAttack.status != rvAIAction::STATUS_FAIL_TIMER
 			&& actionMeleeAttack.status != rvAIAction::STATUS_FAIL_EXTERNALTIMER
 			&& actionMeleeAttack.status != rvAIAction::STATUS_FAIL_CHANCE )
@@ -224,12 +231,18 @@ bool rvMonsterGrunt::CheckActions ( void ) {
 				}
 				else if ( standingMeleeNoAttackTime + 2500 < gameLocal.GetTime() )
 				{//we've been standing still and not attacking for at least 2.5 seconds, fall back to ranged attack
-					//allow ranged attack
-					actionRangedAttack.fl.disabled = false;
+					allowRangedFallback = true;
 				}
 			}
 		}
+		// openQ4 MP-26: when queued in the outer melee ring or crowd-blocked behind
+		// teammates, open fire with the chaingun while flanking instead of idling.
+		if ( HordeCanUseRangedFallback() ) {
+			allowRangedFallback = true;
+		}
+		actionRangedAttack.fl.disabled = !allowRangedFallback;
 		if ( PerformAction ( &actionRangedAttack,(checkAction_t)&idAI::CheckAction_RangedAttack, &actionTimerRangedAttack ) ) {
+			standingMeleeNoAttackTime = 0;
 			return true;
 		}
 	}
@@ -273,7 +286,7 @@ rvMonsterGrunt::AdjustHealthByDamage
 void rvMonsterGrunt::AdjustHealthByDamage ( int damage ) {
 	// Take less damage during enrage process 
 	if ( rageThreshold && health < rageThreshold ) { 
-		health -= (damage * 0.25f);
+		idAI::AdjustHealthByDamage ( damage > 0 ? Max( 1, (int)( damage * 0.25f ) ) : damage );
 		return;
 	}
 	return idAI::AdjustHealthByDamage ( damage );
@@ -347,12 +360,17 @@ stateResult_t rvMonsterGrunt::State_Torso_LeapAttack ( const stateParms_t& parms
 		STAGE_ANIM_WAIT,
 	};
 	switch ( parms.stage ) {
-		case STAGE_ANIM:
+		case STAGE_ANIM: {
 			DisableAnimState ( ANIMCHANNEL_LEGS );
 			lastAttackTime = 0;
 			// Play the action animation
-			PlayAnim ( ANIMCHANNEL_TORSO, animator.GetAnim ( actionAnimNum )->FullName ( ), parms.blendFrames );
+			const idAnim *leapAnim = animator.GetAnim ( actionAnimNum );
+			if ( !leapAnim ) {
+				return SRESULT_DONE;
+			}
+			PlayAnim ( ANIMCHANNEL_TORSO, leapAnim->FullName ( ), parms.blendFrames );
 			return SRESULT_STAGE ( STAGE_ANIM_WAIT );
+		}
 		
 		case STAGE_ANIM_WAIT:
 			if ( AnimDone ( ANIMCHANNEL_TORSO, parms.blendFrames ) ) {
@@ -404,9 +422,12 @@ second for every unit of distance), when it is still within reach.
 */
 stateResult_t rvMonsterGrunt::Frame_GravityWell ( const stateParms_t& parms ) {
 	idEntity* enemyEnt = enemy.ent;
-	if ( enemyEnt && enemy.range <= gravityWellMaxRange ) {
+	if ( enemyEnt && !enemyEnt->IsHidden() ) {
 		const idVec3 toEnemy = enemyEnt->GetPhysics()->GetOrigin() - physicsObj.GetOrigin();
-		enemyEnt->GetPhysics()->SetLinearVelocity( toEnemy * -6.1f );
+		const float distSqr = toEnemy.LengthSqr();
+		if ( distSqr > 1.0f && distSqr <= Square( gravityWellMaxRange ) ) {
+			enemyEnt->GetPhysics()->SetLinearVelocity( toEnemy * -6.1f );
+		}
 	}
 	return SRESULT_OK;
 }

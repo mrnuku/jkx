@@ -877,8 +877,8 @@ landscape phone shapes, binding no evidence record. The stock GUIs (Classic
 included), multiplayer objective markers, swipe controls' 24 dp edge margin,
 fold and multi-window resizes and device acceptance remain.
 
-There are **124 partial, 233 pending and 0 verified requirements**, counting the
-42 superseded rows at their recorded states. `BEH-002`
+There are **126 partial, 237 pending and 0 verified requirements**, counting the
+46 superseded rows at their recorded states. `BEH-002`
 remains partial for the implemented settings transaction/service boundary.
 `BEH-005` remains partial for committed action delivery and cancellation; stock
 sounds and the complete device/modal/widget behavior still require implementation
@@ -1217,7 +1217,7 @@ symbols, off-screen bearings inside the safe frame, and the stereo VR HUD-plane
 projection. No active row admitted them: `FLOW-035` lists the Remastered
 multiplayer additions one by one and `FLOW-056` covers only the Remastered top.
 `FLOW-067` appends the scope and depends on both. It is pending; the
-implementation (`src/mpgame/mp/ObjectiveMarkers.cpp`) is recorded in
+implementation (`src/game/mp/ObjectiveMarkers.cpp`) is recorded in
 [the HUD notes](remastered-hud.md), and its captures are not yet bound as
 evidence. No existing requirement, evidence record or supersession changes; the
 revision re-binds the visual specification and the three evidence records that
@@ -1332,3 +1332,76 @@ a page's scroll out on Back, the high-contrast and power-saving variants and
 the acceptance captures remain. The increment re-binds the retained screens
 notes. All normative requirements, constraints, dependencies, historical rows
 and acceptance gates remain unchanged.
+
+## 22 November 2026: The on-screen keyboard
+
+[The on-screen keyboard](retained-screens.md#the-on-screen-keyboard-22-november-2026)
+adds bounded evidence (`controller-on-screen-keyboard`) to `WID-022` and
+`INP-012`, which move from pending to partial: a retained text or number
+field shows openQ4's own vector keyboard over its screen when its edit opens
+by controller or touch and the platform has no keyboard, with five layers
+covering every shipped language's letters and the specification's controller
+functions, and types UTF-8 into the field. Native tests check the layouts and
+the document; an engine run named and saved a game through its keys without a
+device. Device buttons and touch on the keys, each language's captures,
+composition, `INP-012`'s other clauses and every acceptance gate remain. The
+increment re-binds the retained screens notes, which also record the
+CONTROLLER and AIM tabs and the CONTROLLER TEST panel. All normative
+requirements, constraints, dependencies, historical rows and acceptance gates
+remain unchanged.
+
+## Revision 27: Competitive's scoreline and the item timers
+
+Visual specification 1.47 turns Competitive's match bar into a scoreline at the
+product owner's request, after Quake Champions' team, Duel and free-for-all
+layouts: in Duel, Tourney and the team modes large scores sit on slabs beside
+the timer, and each side's players stand further out as tiles with their
+weapon, health and armor where the viewer may see them and a skull for the
+dead, while deathmatch keeps the Remastered standing and timer top-leading. It
+also gives the item timers symbols, places and progress lines and steps the
+spectators' trailing list under them. `FLOW-073` supersedes the pending
+`FLOW-058`, carrying no evidence, and `FLOW-074` appends the item timers, which
+the specification had not described. Both are pending. The revision re-binds
+the visual specification, the Remastered HUD notes, and the audio voice
+evidence and performance preset notes that later commits had changed without
+re-binding; no evidence scope or result changes. There are 359
+rows, 316 active requirements and 43 historical superseded rows; the 358
+migration variants and seven final gates remain unaccepted.
+
+## Revision 28: initials, ammunition and a moving kill feed
+
+Visual specification 1.48 follows the product owner's review of revision 27:
+the scoreline's tiles name players by their initials, since Quake 4 ships no
+portraits, with a bar over each tile for the ammunition of the weapon in hand
+in the weapon's color instead of the weapon's symbol, and Competitive's side
+team lists go as clutter beside the rosters. Kill feed lines arrive with a
+quick slide, fade and glint and glide up as the top line leaves, after
+openPR06's obituary feed. `FLOW-075` supersedes `FLOW-073`, carrying no
+evidence, and `FLOW-076` appends the feed's motion. Both are pending. The
+revision re-binds the visual specification and the Remastered HUD notes; no
+evidence scope or result changes. There are 361 rows, 317 active requirements
+and 44 historical superseded rows; the 358 migration variants and seven final
+gates remain unaccepted.
+
+## Revision 29: places under the rosters
+
+Visual specification 1.49 brings back where team mates stand, which the side
+lists showed until revision 28: the product owner chose to list the places
+under the scoreline's rosters rather than retire team locations. `FLOW-077`
+supersedes `FLOW-075`, carrying no evidence, and is pending. The revision
+re-binds the visual specification and the Remastered HUD notes; no evidence
+scope or result changes. There are 362 rows, 317 active requirements and 45
+historical superseded rows; the 358 migration variants and seven final gates
+remain unaccepted.
+
+## Revision 30: the weapon wheel's depth of field
+
+Visual specification 1.50 replaces the wheel's Gaussian scene focus with the
+renderer's depth of field, focused on the view weapon and the world within
+128 units, at the product owner's request; the Gaussian stays as the fallback
+where the renderer declines, and the crosshair hides while the wheel is open.
+`WID-039` supersedes `WID-037`, carrying no evidence, and is pending. The
+revision re-binds the visual specification; no evidence scope or result
+changes. There are 363 rows, 317 active requirements and 46 historical
+superseded rows; the 358 migration variants and seven final gates remain
+unaccepted.

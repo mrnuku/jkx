@@ -68,6 +68,8 @@ idCVar				idAsyncNetwork::clientMaxRate( "net_clientMaxRate", "128000", CVAR_SYS
 idCVar				idAsyncNetwork::serverMaxUsercmdRelay( "net_serverMaxUsercmdRelay", "5", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "maximum number of usercmds from other clients the server relays to a client", 1, MAX_USERCMD_RELAY, idCmdSystem::ArgCompletion_Integer<1,MAX_USERCMD_RELAY> );
 idCVar				idAsyncNetwork::serverZombieTimeout( "net_serverZombieTimeout", "5", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "disconnected client timeout in seconds" );
 idCVar				idAsyncNetwork::serverMaxClientsPerAddress( "net_serverMaxClientsPerAddress", "0", CVAR_SYSTEM | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_NOCHEAT, "most clients one address may hold on this server; 0 for no limit", 0, MAX_ASYNC_CLIENTS );
+idCVar				idAsyncNetwork::serverRunId( "net_serverRunId", "0", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_ROM | CVAR_INTEGER, "counts the servers this process has started; the game module uses it to tell a new server from a new map" );
+idCVar				idAsyncNetwork::serverRconFrom( "net_serverRconFrom", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_ROM, "the address the remote console command now running came from, and empty otherwise; the game module's admin log reads it" );
 idCVar				idAsyncNetwork::serverLastDrop( "net_serverLastDrop", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_ROM, "the client the server last removed and why, as '<slot> <reason>'; the game module's admin log reads it" );
 idCVar				idAsyncNetwork::serverClientTimeout( "net_serverClientTimeout", "40", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "client time out in seconds" );
 idCVar				idAsyncNetwork::clientServerTimeout( "net_clientServerTimeout", "40", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "server time out in seconds" );
@@ -75,7 +77,7 @@ idCVar				idAsyncNetwork::serverDrawClient( "net_serverDrawClient", "-1", CVAR_S
 idCVar				idAsyncNetwork::serverRemoteConsolePassword( "net_serverRemoteConsolePassword", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_PRIVATE | CVAR_CASE_SENSITIVE, "private remote console password (rcon2 requires at least 12 bytes)" );
 // openQ4 (MP-18): the admin password is the game module's to check, and is declared here so
 // it is private from the moment the engine starts: a game cvar is unknown, and so not yet
-// private, while the other game module is loaded (the main menu runs the single-player one).
+// private, until the game module loads and registers it, and the configs run before that.
 idCVar				idAsyncNetwork::serverAdminPassword( "net_serverAdminPassword", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_PRIVATE | CVAR_CASE_SENSITIVE, "private password trusted players log in with as admins ('admin'); read when a map starts and then cleared, none leaves admin logins off" );
 // The referee password (competitive matches) is older and keeps its game-cvar name; the game module
 // declares it as well, and reads and clears it. Declared here for the same reason: private from startup.
@@ -96,7 +98,7 @@ idCVar				idAsyncNetwork::master3( "net_master3", "", CVAR_SYSTEM | CVAR_ARCHIVE
 idCVar				idAsyncNetwork::master4( "net_master4", "", CVAR_SYSTEM | CVAR_ARCHIVE, "4th master server address" );
 idCVar				idAsyncNetwork::LANServer( "net_LANServer", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_NOCHEAT, "config LAN games only - affects clients and servers" );
 idCVar				idAsyncNetwork::serverReloadEngine( "net_serverReloadEngine", "0", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "perform a full reload on next map restart (including flushing referenced pak files) - decreased if > 0" );
-idCVar				idAsyncNetwork::serverAllowServerMod( "net_serverAllowServerMod", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_NOCHEAT, "allow server-side mods" );
+idCVar				idAsyncNetwork::serverAllowServerMod( "net_serverAllowServerMod", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NOCHEAT, "allow server-side mods" );
 idCVar				idAsyncNetwork::idleServer( "si_idleServer", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_INIT | CVAR_SERVERINFO, "game clients are idle" );
 idCVar				idAsyncNetwork::clientDownload( "net_clientDownload", "1", CVAR_SYSTEM | CVAR_INTEGER | CVAR_ARCHIVE, "client pk4 downloads policy: 0 - never, 1 - ask, 2 - always (will still prompt for binary code)" );
 
@@ -203,8 +205,9 @@ void idAsyncNetwork::Init( void ) {
 	cmdSystem->AddCommand( "reconnect", Reconnect_f, CMD_FL_SYSTEM, "reconnect to the last server we tried to connect to" );
 	cmdSystem->AddCommand( "serverInfo", GetServerInfo_f, CMD_FL_SYSTEM, "shows server info" );
 	cmdSystem->AddCommand( "LANScan", GetLANServers_f, CMD_FL_SYSTEM, "scans LAN for servers" );
+	cmdSystem->AddCommand( "NETScan", GetNETServers_f, CMD_FL_SYSTEM, "asks the master server in net_master0, and the list in net_serverListUrl, for Internet servers" );
 	cmdSystem->AddCommand( "listServers", ListServers_f, CMD_FL_SYSTEM, "lists scanned servers" );
-	cmdSystem->AddCommand( "rcon", RemoteConsole_f, CMD_FL_SYSTEM, "sends an authenticated remote console command to the server" );
+	cmdSystem->AddCommand( "rcon", RemoteConsole_f, CMD_FL_SYSTEM | CMD_FL_RAWTEXT, "sends an authenticated remote console command to the server" );
 	cmdSystem->AddCommand( "heartbeat", Heartbeat_f, CMD_FL_SYSTEM, "send a heartbeat to the the master servers" );
 	cmdSystem->AddCommand( "kick", Kick_f, CMD_FL_SYSTEM, "kick a client by connection number" );
 	cmdSystem->AddCommand( "checkNewVersion", CheckNewVersion_f, CMD_FL_SYSTEM, "check if a new version of the game is available" );
@@ -261,6 +264,34 @@ bool idAsyncNetwork::GetMasterAddress( int index, netadr_t &adr ) {
 
 /*
 ==================
+idAsyncNetwork::IsServerListMaster
+
+The client asks every configured master for servers (GetNETServers), so a list
+from any of them counts. Only slot 0 may look its name up here, as it always
+could: this runs for every out-of-band packet, and a lookup can block. The other
+slots are resolved by the query that sent to them. Authorization and version
+messages still come from slot 0 alone.
+==================
+*/
+bool idAsyncNetwork::IsServerListMaster( const netadr_t from ) {
+	if ( Sys_CompareNetAdrBase( from, GetMasterAddress() ) ) {
+		return true;
+	}
+	for ( int index = 1; index < MAX_MASTER_SERVERS; index++ ) {
+		const master_t &master = masters[ index ];
+		if ( master.var == NULL || master.var->GetString()[0] == '\0' || !master.resolved
+				|| master.var->IsModified() || master.address.type == NA_BAD ) {
+			continue;
+		}
+		if ( Sys_CompareNetAdrBase( from, master.address ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+==================
 idAsyncNetwork::RetryMasterAddresses
 
 Lets the next GetMasterAddress look up again each master whose lookup failed.
@@ -309,6 +340,8 @@ void idAsyncNetwork::RunFrame( void ) {
 	// Dedicated-style paths can keep blocking until the next game frame because they are not
 	// trying to present repeated-state render frames in between async ticks.
 	const bool allowBlocking = ( idAsyncNetwork::serverDedicated.GetInteger() != 0 );
+	// openQ4 MP-22: a recording's thumbnail, at the point console commands run
+	multiViewDemo.ServiceThumbnail();
 	if ( multiViewDemo.IsPlaying() ) {
 		multiViewDemo.RunPlaybackFrame();
 		return;
@@ -493,7 +526,10 @@ idAsyncNetwork::AreCheatsEnabled
 ==================
 */
 bool idAsyncNetwork::AreCheatsEnabled( void ) {
-	return allowCheats.GetBool() || svCheats.GetBool();
+	// openQ4: watching a multi-view demo is offline: nothing reaches a server, so
+	// the viewer may use the cheat-protected camera and renderer settings
+	// (depth of field, the camera rig) that single-player allows
+	return allowCheats.GetBool() || svCheats.GetBool() || multiViewDemo.IsPlaying();
 }
 
 /*
@@ -526,9 +562,21 @@ expansion, a player's mod kept without the expansion beneath it. True when the
 caller must reload the engine for that.
 ==================
 */
+static idCVar net_serverAwakening( "net_serverAwakening", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_NOCHEAT,
+	"set while this multiplayer session runs over The Awakening for Horde (MP-26): a server hosting it or a client following one" );
+
+// set when spawnServer reloads the engine into The Awakening for Horde: the
+// game module's si_hordeAwakening does not survive that reload, so the replayed
+// spawnServer restores it
+static bool netHordeAwakeningReload = false;
+
 static bool Net_LeaveAwakening( void ) {
     const bool expansionGame = !idStr::Icmp( fileSystem->GetActiveGameDir(), "q4xbase" ) ||
         !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "q4xbase" );
+    // openQ4 MP-26: Horde over The Awakening keeps it
+    if ( FS_MultiplayerAwakeningAllowed() ) {
+        return false;
+    }
     if ( !expansionGame && !FS_AwakeningActive() && idStr::Icmp( cvarSystem->GetCVarString( "fs_game_base" ), "q4xbase" ) ) {
         return false;
     }
@@ -536,6 +584,39 @@ static bool Net_LeaveAwakening( void ) {
         cvarSystem->SetCVarString( "fs_game", OPENQ4_GAMEDIR );
     }
     cvarSystem->SetCVarString( "fs_game_base", "" );
+    return true;
+}
+
+/*
+==================
+Net_EnterAwakeningForHorde
+
+openQ4 MP-26: a Horde server asked to run over The Awakening (si_hordeAwakening)
+mounts it as the game, as its campaign does. True when the caller must reload
+the engine for that. Without The Awakening installed the server plays on
+Quake 4's Strogg alone and says so.
+==================
+*/
+static bool Net_EnterAwakeningForHorde( void ) {
+    if ( idStr::Icmp( cvarSystem->GetCVarString( "si_gameType" ), "Horde" ) || !cvarSystem->GetCVarBool( "si_hordeAwakening" ) ) {
+        return false;
+    }
+    const idCampaignContentInfo info = fileSystem->GetAwakeningContentInfo();
+    if ( !info.ready ) {
+        common->Warning( "si_hordeAwakening: The Awakening is not installed (%s); Horde runs with Quake 4's Strogg only",
+            info.missing.c_str() );
+        cvarSystem->SetCVarBool( "si_hordeAwakening", false );
+        return false;
+    }
+    // the multiplayer reload keeps it mounted (FS_MultiplayerAwakeningAllowed)
+    net_serverAwakening.SetBool( true );
+    if ( FS_AwakeningActive() ) {
+        return false;
+    }
+    // The Awakening as the game, openQ4's runtime beneath it, as its campaign runs
+    cvarSystem->SetCVarString( "fs_game", "q4xbase" );
+    cvarSystem->SetCVarString( "fs_game_base", "" );
+    netHordeAwakeningReload = true;
     return true;
 }
 
@@ -562,7 +643,13 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 	}
 	const bool holdDedicatedAcrossReload = serverDedicated.GetInteger() == 1 && renderSystem->IsOpenGLRunning();
 
-    if ( Net_LeaveAwakening() ) {
+    // a server never follows anyone's Awakening but its own
+    net_serverAwakening.SetBool( false );
+    if ( netHordeAwakeningReload ) {
+        netHordeAwakeningReload = false;
+        cvarSystem->SetCVarBool( "si_hordeAwakening", true );
+    }
+    if ( Net_EnterAwakeningForHorde() || Net_LeaveAwakening() ) {
         const idStr requestedGameType = cvarSystem->GetCVarString( "si_gameType" );
         common->StartupVariable( "si_gameType", true );
         cvarSystem->SetCVarString( "si_gameType", requestedGameType.c_str() );
@@ -702,6 +789,9 @@ static idStr Net_AddressArgument( const idCmdArgs &args ) {
 
 void idAsyncNetwork::Connect_f( const idCmdArgs &args ) {
 
+    // openQ4 MP-26: a new connection starts without any server's Awakening;
+    // the challenge response mounts it again when this server needs it
+    net_serverAwakening.SetBool( false );
     if ( Net_LeaveAwakening() ) {
         const idStr requestedGameType = cvarSystem->GetCVarString( "si_gameType" );
         common->StartupVariable( "si_gameType", true );
@@ -784,6 +874,18 @@ void idAsyncNetwork::GetLANServers_f( const idCmdArgs &args ) {
 
 /*
 ==================
+idAsyncNetwork::GetNETServers_f
+
+openQ4 MP-19: what the browser's Get New List does on the Internet source;
+listServers shows the result.
+==================
+*/
+void idAsyncNetwork::GetNETServers_f( const idCmdArgs &args ) {
+	client.GetNETServers();
+}
+
+/*
+==================
 idAsyncNetwork::ListServers_f
 ==================
 */
@@ -797,6 +899,28 @@ idAsyncNetwork::RemoteConsole_f
 ==================
 */
 void idAsyncNetwork::RemoteConsole_f( const idCmdArgs &args ) {
+	// openQ4: send what was typed after "rcon", not the tokens joined again. The tokenizer cuts
+	// "192.0.2.0/24" and "10m" apart and can lose a character of an IPv6 address, and the server
+	// would tokenize the damaged text a second time. A line with "$" keeps the tokens, which hold
+	// the cvar values it asked for.
+	const char *raw = cvarSystem->GetCVarString( "cmd_rawText" );
+	while ( *raw == ' ' || *raw == '\t' ) {
+		raw++;
+	}
+	if ( *raw == '/' || *raw == '\\' ) {
+		raw++;
+	}
+	if ( idStr::Icmpn( raw, "rcon", 4 ) == 0 && ( raw[ 4 ] == ' ' || raw[ 4 ] == '\t' ) && strchr( raw, '$' ) == NULL ) {
+		raw += 4;
+		while ( *raw == ' ' || *raw == '\t' ) {
+			raw++;
+		}
+		idStr line = raw;
+		line.StripTrailingWhitespace();
+		client.RemoteConsole( line.c_str() );
+		line.SecureClear();
+		return;
+	}
 	client.RemoteConsole( args.Args() );
 }
 
@@ -907,7 +1031,16 @@ void idAsyncNetwork::UpdateUI_f( const idCmdArgs &args ) {
 		common->Warning( "idAsyncNetwork::UpdateUI_f: server is not active\n" );
 		return;
 	}
-	int clientNum = atoi( args.Args( 1 ) );
+	const char *arg = args.Argv( 1 );
+	if ( !idStr::IsNumeric( arg ) ) {
+		common->Warning( "idAsyncNetwork::UpdateUI_f: invalid client number '%s'\n", arg );
+		return;
+	}
+	int clientNum = atoi( arg );
+	if ( clientNum < 0 || clientNum >= MAX_ASYNC_CLIENTS ) {
+		common->Warning( "idAsyncNetwork::UpdateUI_f: client number %d out of range\n", clientNum );
+		return;
+	}
 	server.UpdateUI( clientNum );
 }
 

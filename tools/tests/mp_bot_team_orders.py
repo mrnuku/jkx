@@ -4,7 +4,7 @@
 A human player can order the bots on their own team in team chat - "kane
 defend", "everyone follow me", "sorg and bagby hold here" - and the objective
 planner honours the order before it shares roles out.  The parser is spliced
-verbatim from src/mpgame/bots/Bot.cpp into
+verbatim from src/game/bots/Bot.cpp into
 tools/tests/native/MpBotTeamOrdersFixture.cpp and run against phrasings that
 must and must not be orders; the wiring around it - who may give orders, when
 an order lapses, how every mode's planner reads it - is pinned by source.
@@ -19,9 +19,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BOT = ROOT / "src/mpgame/bots/Bot.cpp"
-BOT_H = ROOT / "src/mpgame/bots/Bot.h"
-OBJECTIVE = ROOT / "src/mpgame/bots/BotObjective.cpp"
+BOT = ROOT / "src/game/bots/Bot.cpp"
+BOT_H = ROOT / "src/game/bots/Bot.h"
+OBJECTIVE = ROOT / "src/game/bots/BotObjective.cpp"
 
 
 def function(source: str, signature: str) -> str:
@@ -75,8 +75,8 @@ def validate_wiring(bot: str, objective: str) -> None:
             "rvBotManager::OnChatMessage order before small talk")
 
     handle = function(bot, "bool rvBotManager::HandleTeamOrder(")
-    # Only a human, only in team chat, only in a team game, only own team.
-    require(handle, "!teamOnly || !gameLocal.IsTeamGame() || IsBot( sourceClientNum )",
+    # Only a human, only in team chat, only in a team/co-op game, only own side.
+    require(handle, "!teamOnly || !gameLocal.PlayersShareSide() || IsBot( sourceClientNum )",
             "rvBotManager::HandleTeamOrder who may order")
     require(handle, "bot->team != speaker->team", "rvBotManager::HandleTeamOrder own team only")
     require(handle, "gameLocal.spawnIds[sourceClientNum]", "rvBotManager::HandleTeamOrder commander identity")

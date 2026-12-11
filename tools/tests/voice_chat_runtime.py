@@ -176,7 +176,7 @@ def main() -> int:
         if role == server_role:
             cvars.update(net_port=str(args.port), net_serverDedicated='2' if args.dedicated else '0', net_LANServer='1', net_ip='127.0.0.1', si_pure='0',
                          si_maxPlayers='4', si_gameType='DM', si_minPlayers='1', si_warmup='0', si_useReady='0',
-                         si_timeLimit='0', bot_minPlayers='0', g_matchProfile='casual')
+                         si_timeLimit='0', si_autoJoin='0', bot_minPlayers='0', g_matchProfile='casual')
         elif role == 'spectator':
             cvars.update(ui_autoJoin='0', ui_spectate='Spectate')
         command = [str(server_exe if role == server_role else exe)]
@@ -435,7 +435,7 @@ def main() -> int:
               'capture_driver': 'SDL dummy (silence)' if args.dummy_capture else None,
               'engine_sha256': hashlib.sha256(exe.read_bytes()).hexdigest(),
               'dedicated': args.dedicated, 'server_sha256': hashlib.sha256(server_exe.read_bytes()).hexdigest(),
-              'game_sha256': hashlib.sha256((runtime / 'baseoq4/game-mp_x64.dll').read_bytes()).hexdigest() if os.name == 'nt' else None,
+              'game_sha256': hashlib.sha256((runtime / 'baseoq4/game_x64.dll').read_bytes()).hexdigest() if os.name == 'nt' else None,
               'harness_sha256': harness_sha256}
     (output / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps({'result': str(output / 'result.json'), 'checks': checks, 'error': error}, indent=2))

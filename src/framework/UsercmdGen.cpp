@@ -29,14 +29,24 @@ If you have questions concerning this license or the applicable additional terms
 
 
 
+#include "ControllerAimAssist.h"
+#include "ControllerGyro.h"
+#include "ControllerLook.h"
 #include "NativeInputDispatch.h"
 #include "PresentationLook.h"
 #include "Session_local.h"
 #include "VRSystemLocal.h"
 #include "../idlib/NumericString.h"
 #include "../ui/RetainedUI.h"
+#include <atomic>
+#include <thread>
+#if defined( __ANDROID__ ) || defined( OPENQ4_APPLE_MOBILE )
+#define OPENQ4_HAS_TOUCH_MOTION 1
+#endif
 #ifdef __ANDROID__
 #include "../sys/android/android_public.h"
+#endif
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 #include "TouchInput.h"
 #endif
 
@@ -58,6 +68,22 @@ static idCVar ui_radialCancel( "ui_radialCancel", "0", CVAR_SYSTEM | CVAR_BOOL |
 // rows than it shows (ui-visual-design.md 14.14). The weapon-cycle controls
 // and the right stick then scroll it through the game's scoreboardScroll
 // command, on this client alone, and never reach the server as weapon changes.
+// openQ4 (PAD-03): aim assistance for controller sticks. in_aimAssist is the
+// player's choice; a multiplayer server may allow less (si_aimAssist). The
+// game module picks the target and publishes what the stick takes: a speed
+// scale while the crosshair is on or beside a live enemy or on a world
+// screen, and a follow rate that is a share of the target's own motion. Only
+// idUsercmdGenLocal::StickLookRate reads them, so the mouse and the gyro are
+// never assisted, and the result travels as ordinary usercmd angles.
+static idCVar in_aimAssist( "in_aimAssist", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER,
+	"controller stick aim assistance: 0 off, 1 low, 2 standard, 3 high; slows the stick near an enemy and follows a share of the "
+	"enemy's motion while a stick moves; never the mouse or the gyro, and never more than a multiplayer server allows", 0, 3 );
+static idCVar in_aimAssistSlow( "in_aimAssistSlow", "1", CVAR_SYSTEM | CVAR_FLOAT | CVAR_ROM | CVAR_NOCHEAT,
+	"set by the game: the look stick's speed scale from aim assistance, 1 for none", 0.1f, 1.0f );
+static idCVar in_aimAssistYaw( "in_aimAssistYaw", "0", CVAR_SYSTEM | CVAR_FLOAT | CVAR_ROM | CVAR_NOCHEAT,
+	"set by the game: the yaw, in degrees per second, aim assistance adds while a stick moves" );
+static idCVar in_aimAssistPitch( "in_aimAssistPitch", "0", CVAR_SYSTEM | CVAR_FLOAT | CVAR_ROM | CVAR_NOCHEAT,
+	"set by the game: the pitch, in degrees per second, aim assistance adds while a stick moves" );
 static idCVar ui_scoreboardScrolls( "ui_scoreboardScrolls", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_ROM | CVAR_NOCHEAT,
 	"set by the game while the held scoreboard scrolls: the weapon-cycle controls and the right stick scroll it" );
 
@@ -128,6 +154,7 @@ typedef enum {
 	UB_QUICKCHAT,
 	UB_USE,
 	UB_HOOK,
+	UB_GYRO,
 
 	UB_IMPULSE0,
 	UB_IMPULSE1,
@@ -225,18 +252,25 @@ userCmdString_t userCmdStrings[] = {
 	{ "_block", UB_SABER_BLOCK },
 	{ "_forceGrip", UB_FORCE_GRIP },
 	{ "_forceLightning", UB_FORCE_LIGHTNING },
-	{ "_attack", UB_ATTACK },
-	{ "_speed", UB_SPEED },
-	{ "_zoom", UB_ZOOM },
-	{ "_showScores", UB_SHOWSCORES },
-	{ "_mlook", UB_MLOOK },
-	{ "_weaponWheel", UB_WEAPONWHEEL },
-	{ "_quickChat", UB_QUICKCHAT },
-	{ "_hook", UB_HOOK },	   // openQ4: Classic ruleset grappling hook
-	{ "_altattack", UB_ZOOM }, // the Awakening's name for zoom / alternate fire
-	{ "_ingameStats", UB_BUTTON5 },
-	{ "_voiceChat", UB_BUTTON6 },
-	{ "_tourney", UB_BUTTON7 },
+	{ "_attack",		UB_ATTACK },
+	{ "_speed",			UB_SPEED },
+	{ "_zoom",			UB_ZOOM },
+	{ "_showScores",	UB_SHOWSCORES },
+	{ "_mlook",			UB_MLOOK },
+	{ "_weaponWheel",	UB_WEAPONWHEEL },
+	{ "_quickChat",		UB_QUICKCHAT },
+	{ "_hook",			UB_HOOK },		// openQ4: Classic ruleset grappling hook
+	{ "_gyro",			UB_GYRO },		// openQ4 (PAD-04): pauses or enables gyro aim, by in_gyroActivation
+	{ "_altattack",		UB_ZOOM },		// the Awakening's name for zoom / alternate fire
+	// openQ4: a key bound to centerview (default.cfg's End and R3, the
+	// expansion's End, the Controls row) recentres by the stock impulse. The
+	// console command of that name turns only the local player, which a
+	// multiplayer client's next snapshot turns straight back; the impulse
+	// reaches the server, and eases the view level as Quake 4 did.
+	{ "centerview",		UB_IMPULSE18 },
+	{ "_ingameStats",	UB_BUTTON5 },
+	{ "_voiceChat",		UB_BUTTON6 },
+	{ "_tourney",		UB_BUTTON7 },
 
 	{ "_button0", UB_BUTTON0 },
 	{ "_button1", UB_BUTTON1 },
@@ -416,7 +450,7 @@ public:
 	usercmd_t		GetDirectUsercmd( void );
 	void			TriggerImpulse( int impulseNum );
 	void			SetUsercmdButton( int action, bool down );	// not part of idUsercmdGen, see Sys_SetUsercmdButton
-#ifdef __ANDROID__
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 	void			SetTouchMotion( const openq4::touch::Motion &motion ) { touchMotion.Submit( motion ); }
 	void			ResetTouchMotion();
 	void			SetTouchButtons( unsigned buttons );
@@ -434,6 +468,9 @@ private:
 	void			AdjustAngles( void );
 	void			KeyMove( void );
 	void			JoystickMove( void );
+	void			GyroMove( void );
+	void			AddControllerLook( float yaw, float pitch );
+	bool			GyroLookActive( void );
 	void			MouseMove( void );
 	float			NormalizeMouseDeltasForCpi( float &mx, float &my, float &strafeMx, float &strafeMy ) const;
 	float			CalculateMouseSensitivity( float mx, float my, float *debugRate, float *debugPower ) const;
@@ -451,6 +488,7 @@ private:
 	void			MouseProbe( void );
 	int				MovementProbe( void );
 	bool			PresentationLookRate( float &yawRate, float &pitchRate );
+	bool			StickLookRate( const int axes[MAX_JOYSTICK_AXIS], bool radial, openq4::TurnBoostState &boost, float &yawRate, float &pitchRate );
     void MouseEvent(int action,int value);
 	void			Keyboard( void );
 	void			Joystick( void );
@@ -471,7 +509,7 @@ private:
 	int				buttonState[UB_MAX_BUTTONS];
 	bool			keyState[K_LAST_KEY];
 	bool			directButtonState[UB_MAX_BUTTONS];	// SetUsercmdButton's own held-state, see Key()'s keyState
-#ifdef __ANDROID__
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 	openq4::touch::MotionState touchMotion;
 #endif
     bool nativeUnknownKeyBlocked[K_LAST_KEY] = {};
@@ -485,6 +523,7 @@ private:
 	bool			retainedKeyBlocked[K_LAST_KEY];
 	bool			retainedDirectBlocked[UB_MAX_BUTTONS];
 	bool			retainedAxisBlocked[MAX_JOYSTICK_AXIS];
+	int				keyAction[K_LAST_KEY];		// the action each held key pressed (PAD-06 context actions)
 
 	int				inhibitCommands;	// true when in console or menu locally
 	int				lastCommandTime;
@@ -513,6 +552,19 @@ private:
 	int				joystickAxis[MAX_JOYSTICK_AXIS];	// set by joystick events
 	int				scoreboardStickDirection;			// the right stick's scroll of the held scoreboard
 	int				scoreboardStickRepeat;				// when the held stick scrolls again
+	openq4::TurnBoostState	turnBoost;					// how long the look stick has been held hard over (PAD-02)
+	std::atomic<std::thread::id> mainThreadId{ std::thread::id() };
+	friend bool		UsercmdGen_AdoptMainThread( void );
+	std::atomic<int>	pendingRadialStickActive{ -1 };
+	std::atomic<bool>	pendingRadialCancel{ false };
+	std::atomic<int>	pendingScoreboardScrollRows{ 0 };
+	std::atomic<bool>	cachedJoystickInvertLook{ false };
+
+	bool			IsMainThread( void ) const {
+		const std::thread::id owner = mainThreadId.load( std::memory_order_acquire );
+		return owner == std::thread::id() || std::this_thread::get_id() == owner;
+	}
+	void			FlushMainThreadEffects( void );
 
 	static idCVar	in_yawSpeed;
 	static idCVar	in_pitchSpeed;
@@ -525,6 +577,7 @@ private:
 	static idCVar	sensitivity;
 	static idCVar	m_pitch;
 	static idCVar	m_yaw;
+	static idCVar	m_invertLook;
 	static idCVar	m_strafeScale;
 	static idCVar	m_smooth;
 	static idCVar	m_strafeSmooth;
@@ -556,6 +609,7 @@ idCVar idUsercmdGenLocal::in_toggleZoom( "in_toggleZoom", "0", CVAR_SYSTEM | CVA
 idCVar idUsercmdGenLocal::sensitivity( "sensitivity", "5", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT, "mouse view sensitivity" );
 idCVar idUsercmdGenLocal::m_pitch( "m_pitch", "0.022", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT, "mouse pitch scale" );
 idCVar idUsercmdGenLocal::m_yaw( "m_yaw", "0.022", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT, "mouse yaw scale" );
+idCVar idUsercmdGenLocal::m_invertLook( "m_invertLook", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER, "invert mouse look axes: 0 = off, 1 = vertical (pitch), 2 = horizontal (yaw), 3 = both", 0, 3, idCmdSystem::ArgCompletion_Integer<0,3> );
 idCVar idUsercmdGenLocal::m_strafeScale( "m_strafeScale", "6.25", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT, "mouse strafe movement scale" );
 idCVar idUsercmdGenLocal::m_smooth( "m_smooth", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER, "number of samples blended for mouse viewing", 1, 8, idCmdSystem::ArgCompletion_Integer<1,8> );
 idCVar idUsercmdGenLocal::m_strafeSmooth( "m_strafeSmooth", "4", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER, "number of samples blended for mouse moving", 1, 8, idCmdSystem::ArgCompletion_Integer<1,8> );
@@ -1009,7 +1063,7 @@ void idUsercmdGenLocal::UpdateMouseAccelDebugLog( void ) {
 		return;
 	}
 
-	if ( fileSystem == NULL || !fileSystem->IsInitialized() ) {
+	if ( !IsMainThread() || fileSystem == NULL || !fileSystem->IsInitialized() ) {
 		return;
 	}
 
@@ -1025,7 +1079,7 @@ idUsercmdGenLocal::WriteMouseAccelDebugLog
 =================
 */
 void idUsercmdGenLocal::WriteMouseAccelDebugLog( float mx, float my, float rate, float power ) {
-	if ( mouseAccelDebugLog == NULL ) {
+	if ( !IsMainThread() || mouseAccelDebugLog == NULL ) {
 		return;
 	}
 
@@ -1141,14 +1195,18 @@ void idUsercmdGenLocal::MouseMove( void ) {
 		}
 	}
 
+	const int invertLookMask = m_invertLook.GetInteger();
+	const float yawInvertSign = ( invertLookMask & 2 ) != 0 ? -1.0f : 1.0f;
+	const float pitchInvertSign = ( invertLookMask & 1 ) != 0 ? -1.0f : 1.0f;
+
 	if ( !ButtonState( UB_STRAFE ) ) {
-		viewangles[YAW] -= m_yaw.GetFloat() * mouseAxisScale * mx;
+		viewangles[YAW] -= m_yaw.GetFloat() * yawInvertSign * mouseAxisScale * mx;
 	} else {
 		cmd.rightmove = idMath::ClampChar( (int)(cmd.rightmove + strafeMx) );
 	}
 
 	if ( !ButtonState( UB_STRAFE ) && ( cmd.buttons & BUTTON_MLOOK ) ) {
-		viewangles[PITCH] += m_pitch.GetFloat() * mouseAxisScale * my;
+		viewangles[PITCH] += m_pitch.GetFloat() * pitchInvertSign * mouseAxisScale * my;
 	} else {
 		cmd.forwardmove = idMath::ClampChar( (int)(cmd.forwardmove - strafeMy) );
 	}
@@ -1158,34 +1216,156 @@ void idUsercmdGenLocal::MouseMove( void ) {
 
 /*
 =================
+idUsercmdGenLocal::AddControllerLook
+
+openQ4: view rotation from the stick or the gyro. The mouse's View Filter
+(m_filter) rebuilds the view each tick from its own base and history, which
+used to throw away everything that was not the mouse, so a controller could
+not turn at all while it was on. Controller look moves the filter's base and
+history with the view: it arrives whole and unfiltered, and the mouse's part
+is filtered as before.
+=================
+*/
+void idUsercmdGenLocal::AddControllerLook( float yaw, float pitch ) {
+	viewangles[YAW] += yaw;
+	viewangles[PITCH] += pitch;
+	if ( GetMouseFilterSamples() > 0 ) {
+		mouseFilterBaseYaw += yaw;
+		mouseFilterBasePitch += pitch;
+		for ( int i = 0; i < MOUSE_FILTER_SAMPLES; i++ ) {
+			mouseFilterYaw[i] += yaw;
+			mouseFilterPitch[i] += pitch;
+		}
+	}
+}
+
+/*
+=================
+Usercmd_ControllerSetting
+
+The stick-response cvars belong to the platform layer (sdl3_backend.cpp),
+which also fills the look speeds in from the classic settings at startup. A
+build without that layer has no controller and none of them.
+=================
+*/
+static float Usercmd_ControllerSetting( idCVar *&cvar, const char *name, float fallback ) {
+	if ( cvar == NULL ) {
+		cvar = cvarSystem->Find( name );
+	}
+	return cvar != NULL ? cvar->GetFloat() : fallback;
+}
+
+/*
+=================
+idUsercmdGenLocal::StickLookRate
+
+openQ4 (PAD-02): the one stick-look transform. Degrees per second the look
+stick turns the view by, from the axes the caller sampled. The usercmd
+(JoystickMove) integrates it over its tick and advances the turn boost; the
+late-look path (PresentationLookRate) passes a copy of the boost, so it shows
+what the next usercmd will apply and changes nothing.
+
+Full-stick speed is in_joystickYawSpeed and in_joystickPitchSpeed, in degrees
+per second. Walking and running do not scale it: only the keyboard turn keys
+keep retail's in_anglespeedkey. Until the platform layer has filled the speeds
+in they are the classic product, in_yawspeed x Look Sensitivity x the run scale
+that always-run applied.
+A radial selector takes the stick as a cursor at its own fixed speed.
+=================
+*/
+bool idUsercmdGenLocal::StickLookRate( const int axes[MAX_JOYSTICK_AXIS], bool radial, openq4::TurnBoostState &boost, float &yawRate, float &pitchRate ) {
+	static idCVar *yawSpeedCVar = NULL, *pitchSpeedCVar = NULL, *sensitivityCVar = NULL, *invertCVar = NULL;
+	static idCVar *boostCVar = NULL, *boostRampCVar = NULL;
+	yawRate = 0.0f;
+	pitchRate = 0.0f;
+
+	// AXIS_ROLL is used as a backend capability flag: non-zero means dedicated look axes are available.
+	const bool hasDedicatedLookAxis = axes[AXIS_ROLL] != 0;
+	const float lookAxisX = ( hasDedicatedLookAxis ? axes[AXIS_SIDE] : axes[AXIS_YAW] ) * JOYSTICK_AXIS_LOOK_SCALE;
+	float lookAxisY = ( hasDedicatedLookAxis ? axes[AXIS_FORWARD] : -axes[AXIS_PITCH] ) * JOYSTICK_AXIS_LOOK_SCALE;
+	if ( !hasDedicatedLookAxis && Usercmd_ControllerSetting( invertCVar, "in_joystickInvertLook", 0.0f ) != 0.0f ) {
+		// backends only apply invert to dedicated look axes; the shared move/look axis is inverted here
+		lookAxisY = -lookAxisY;
+	}
+	if ( hasDedicatedLookAxis && ScoreboardScrolls() ) {
+		// the right stick scrolls the held scoreboard instead of pitching
+		lookAxisY = 0.0f;
+	}
+	if ( !hasDedicatedLookAxis && ButtonState( UB_STRAFE ) ) {
+		// a single stick held with the strafe button moves instead of turning
+		boost = openq4::TurnBoostState();
+		return false;
+	}
+
+	openq4::StickLookSettings settings;
+	openq4::TurnBoostSettings boostSettings;
+	bool boostAllowed = false;
+	if ( radial ) {
+		// Wheel navigation has its own sensitivity and must not inherit slow
+		// aiming, zoom or boost.
+		settings.yawSpeed = settings.pitchSpeed = 140.0f;
+	} else {
+		const float sensitivity = idMath::ClampFloat( 0.1f, 4.0f, Usercmd_ControllerSetting( sensitivityCVar, "in_joystickLookSensitivity", 0.75f ) );
+		const float yawSpeed = Usercmd_ControllerSetting( yawSpeedCVar, "in_joystickYawSpeed", 0.0f );
+		const float pitchSpeed = Usercmd_ControllerSetting( pitchSpeedCVar, "in_joystickPitchSpeed", 0.0f );
+		const float classicRunScale = in_alwaysRun.GetBool() ? in_angleSpeedKey.GetFloat() : 1.0f;
+		settings.yawSpeed = yawSpeed > 0.0f ? yawSpeed : in_yawSpeed.GetFloat() * sensitivity * classicRunScale;
+		settings.pitchSpeed = pitchSpeed > 0.0f ? pitchSpeed : in_pitchSpeed.GetFloat() * sensitivity * classicRunScale;
+		const float zoomScale = GetZoomLookSensitivityScale();
+		// aim assistance slows the stick, and only the stick (PAD-03)
+		settings.scale = zoomScale * idMath::ClampFloat( 0.1f, 1.0f, in_aimAssistSlow.GetFloat() );
+		settings.boostSpeed = Usercmd_ControllerSetting( boostCVar, "in_joystickTurnBoost", 0.0f );
+		boostSettings.ramp = Usercmd_ControllerSetting( boostRampCVar, "in_joystickTurnBoostRamp", boostSettings.ramp );
+		// off while zoomed
+		boostAllowed = settings.boostSpeed > 0.0f && zoomScale >= 1.0f;
+	}
+
+	const float share = openq4::AdvanceTurnBoost( boost, lookAxisX, common->GetUserCmdSec(), boostAllowed, boostSettings );
+	const openq4::StickLookRate rate = openq4::ComputeStickLookRate( lookAxisX, lookAxisY, settings, share );
+	yawRate = rate.yaw;
+	pitchRate = rate.pitch;
+	if ( !radial ) {
+		// The follow: a share of the target's own motion, while a stick is
+		// moving. With both sticks at rest the view never moves by itself.
+		const float moveAxisX = hasDedicatedLookAxis ? axes[AXIS_YAW] * JOYSTICK_AXIS_LOOK_SCALE : 0.0f;
+		const float moveAxisY = hasDedicatedLookAxis ? axes[AXIS_PITCH] * JOYSTICK_AXIS_LOOK_SCALE : 0.0f;
+		if ( openq4::AimAssistStickMoving( lookAxisX, lookAxisY, moveAxisX, moveAxisY ) ) {
+			yawRate += idMath::ClampFloat( -60.0f, 60.0f, in_aimAssistYaw.GetFloat() );
+			pitchRate += idMath::ClampFloat( -60.0f, 60.0f, in_aimAssistPitch.GetFloat() );
+		}
+	}
+	return yawRate != 0.0f || pitchRate != 0.0f;
+}
+
+/*
+=================
 idUsercmdGenLocal::JoystickMove
 =================
 */
 void idUsercmdGenLocal::JoystickMove( void ) {
-	float	anglespeed;
 	const float usercmdSeconds = common->GetUserCmdSec();
 	// AXIS_ROLL is used as a backend capability flag: non-zero means dedicated look axes are available.
 	const bool hasDedicatedLookAxis = joystickAxis[AXIS_ROLL] != 0;
-	const float lookAxisX = ( hasDedicatedLookAxis ?
-		joystickAxis[AXIS_SIDE] :
-		joystickAxis[AXIS_YAW] ) * JOYSTICK_AXIS_LOOK_SCALE;
-	float lookAxisY = ( hasDedicatedLookAxis ?
-		joystickAxis[AXIS_FORWARD] :
-		-joystickAxis[AXIS_PITCH] ) * JOYSTICK_AXIS_LOOK_SCALE;
-	if ( !hasDedicatedLookAxis && cvarSystem->GetCVarBool( "in_joystickInvertLook" ) ) {
-		// backends only apply invert to dedicated look axes; the shared move/look axis is inverted here
-		lookAxisY = -lookAxisY;
-	}
 	const int moveAxisX = joystickAxis[AXIS_YAW];
 	const int moveAxisY = joystickAxis[AXIS_PITCH];
-	cvarSystem->SetCVarBool( "ui_radialStickActive", idKeyInput::LastInputWasController() );
+	const bool controllerActive = idKeyInput::LastInputWasController();
+	if ( IsMainThread() ) {
+		ui_radialStickActive.SetBool( controllerActive );
+	} else {
+		pendingRadialStickActive.store( controllerActive ? 1 : 0, std::memory_order_relaxed );
+	}
 
 	// openQ4: while the held scoreboard scrolls (ui-visual-design.md 14.14),
 	// the right stick scrolls it a row on each push past half its travel, then
 	// every 120 ms while held, the way the stick points whatever the look
-	// inversion, and leaves the view's pitch alone.
+	// inversion, and leaves the view's pitch alone (StickLookRate).
 	if ( hasDedicatedLookAxis && ScoreboardScrolls() ) {
-		const float stickY = cvarSystem->GetCVarBool( "in_joystickInvertLook" ) ? -lookAxisY : lookAxisY;
+		// the platform layer already applied the inversion to a dedicated look axis
+		const float lookAxisY = joystickAxis[AXIS_FORWARD] * JOYSTICK_AXIS_LOOK_SCALE;
+		const bool invertLook = IsMainThread()
+			? cvarSystem->GetCVarBool( "in_joystickInvertLook" )
+			: cachedJoystickInvertLook.load( std::memory_order_relaxed );
+		const float stickY = invertLook ? -lookAxisY : lookAxisY;
 		const int direction = stickY > 0.5f ? 1 : ( stickY < -0.5f ? -1 : 0 );
 		const int now = Sys_Milliseconds();
 		if ( direction == 0 ) {
@@ -1195,35 +1375,17 @@ void idUsercmdGenLocal::JoystickMove( void ) {
 			scoreboardStickRepeat = now + ( direction != scoreboardStickDirection ? 400 : 120 );
 			scoreboardStickDirection = direction;
 		}
-		lookAxisY = 0.0f;
 	} else {
 		scoreboardStickDirection = 0;
 	}
 
-	if ( IsRunButtonActive() ) {
-		anglespeed = usercmdSeconds * in_angleSpeedKey.GetFloat();
-	} else {
-		anglespeed = usercmdSeconds;
-	}
-
-	float joystickLookSensitivity = cvarSystem->GetCVarFloat( "in_joystickLookSensitivity" );
-	if ( joystickLookSensitivity <= 0.0f ) {
-		joystickLookSensitivity = 1.0f;
-	}
-	joystickLookSensitivity = idMath::ClampFloat( 0.1f, 4.0f, joystickLookSensitivity ) * GetZoomLookSensitivityScale();
-	const bool weaponWheel = ( cmd.buttons & ( BUTTON_WEAPONWHEEL | BUTTON_QUICKCHAT ) ) != 0;
-	if ( weaponWheel ) {
-		// Wheel navigation has its own sensitivity and must not inherit slow
-		// aiming, zoom or run modifiers. These deltas use the unscaled input tic.
-		anglespeed = usercmdSeconds;
-		joystickLookSensitivity = 1.0f;
-	}
-
-	if ( hasDedicatedLookAxis || !ButtonState( UB_STRAFE ) ) {
-		// positive axis values mean stick right/down; turning right decreases yaw and
-		// looking down increases pitch, matching the mouse and keyboard handling above
-		viewangles[YAW] -= anglespeed * ( weaponWheel ? 140.0f : in_yawSpeed.GetFloat() ) * joystickLookSensitivity * lookAxisX;
-		viewangles[PITCH] += anglespeed * ( weaponWheel ? 140.0f : in_pitchSpeed.GetFloat() ) * joystickLookSensitivity * lookAxisY;
+	// positive axis values mean stick right/down; turning right decreases yaw and
+	// looking down increases pitch, matching the mouse and keyboard handling above
+	const bool radial = ( cmd.buttons & ( BUTTON_WEAPONWHEEL | BUTTON_QUICKCHAT ) ) != 0;
+	float yawRate = 0.0f;
+	float pitchRate = 0.0f;
+	if ( StickLookRate( joystickAxis, radial, turnBoost, yawRate, pitchRate ) ) {
+		AddControllerLook( yawRate * usercmdSeconds, pitchRate * usercmdSeconds );
 	}
 
 	if ( hasDedicatedLookAxis ) {
@@ -1237,6 +1399,47 @@ void idUsercmdGenLocal::JoystickMove( void ) {
 	}
 
 	cmd.upmove = idMath::ClampChar( cmd.upmove + joystickAxis[AXIS_UP] );
+}
+
+/*
+=================
+idUsercmdGenLocal::GyroLookActive
+
+openQ4 (PAD-04): whether gyro motion aims now. in_gyroActivation chooses
+always, paused while the _gyro button is held, only while it is held, or only
+while zoomed.
+=================
+*/
+bool idUsercmdGenLocal::GyroLookActive( void ) {
+	static idCVar *activationCVar = NULL;
+	const int activation = static_cast<int>( Usercmd_ControllerSetting( activationCVar, "in_gyroActivation", 0.0f ) );
+	const bool zoomed = toggled_zoom.on != 0 || in_presentationViewProbeZoom.GetBool();
+	return openq4::GyroActive( activation, ButtonState( UB_GYRO ) != 0, zoomed );
+}
+
+/*
+=================
+idUsercmdGenLocal::GyroMove
+
+openQ4 (PAD-04): gyro aim. The platform layer hands over degrees of view,
+already at the gyro's own ratio, so the mouse's sensitivity, CPI, smoothing,
+filter and acceleration never touch it; zoom scales it as it scales every
+other look input. The motion is taken whether or not it is used: what the
+controller did while the gyro was off (the ratchet) or while a radial selector
+was open is dropped, not saved up.
+=================
+*/
+void idUsercmdGenLocal::GyroMove( void ) {
+	float yaw = 0.0f;
+	float pitch = 0.0f;
+	if ( !Sys_GetGyroLook( yaw, pitch, true ) ) {
+		return;
+	}
+	if ( ( cmd.buttons & ( BUTTON_WEAPONWHEEL | BUTTON_QUICKCHAT ) ) != 0 || !GyroLookActive() ) {
+		return;
+	}
+	const float scale = GetZoomLookSensitivityScale();
+	AddControllerLook( yaw * scale, pitch * scale );
 }
 
 /*
@@ -1363,15 +1566,22 @@ void idUsercmdGenLocal::MakeCurrent( void ) {
 	int		i;
 
 	oldAngles = viewangles;
-#ifdef __ANDROID__
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 	const openq4::touch::Motion touch = touchMotion.Take();
 #ifndef OPENQ4_SIGMATOUCH
 	SetTouchButtons( touch.buttons );
 #endif
 #endif
 	
+	if ( Inhibited() ) {
+		// openQ4 (PAD-04): gyro motion made while a menu, the console or a
+		// load holds the input is dropped, not saved up for the first usercmd
+		float droppedYaw = 0.0f;
+		float droppedPitch = 0.0f;
+		(void)Sys_GetGyroLook( droppedYaw, droppedPitch, true );
+	}
 	if ( !Inhibited() ) {
-#ifdef __ANDROID__
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 		if ( touch.impulse >= 0 ) TriggerImpulse( touch.impulse );
 #endif
 		// update toggled key states
@@ -1395,7 +1605,10 @@ void idUsercmdGenLocal::MakeCurrent( void ) {
 
 		// get basic movement from joystick
 		JoystickMove();
-#ifdef __ANDROID__
+
+		// gyro aim, in its own units
+		GyroMove();
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 		cmd.rightmove = idMath::ClampChar( cmd.rightmove + idMath::FtoiFast( touch.side * 127.0f ) );
 		cmd.forwardmove = idMath::ClampChar( cmd.forwardmove + idMath::FtoiFast( touch.forward * 127.0f ) );
 		const float touchZoomScale = GetZoomLookSensitivityScale();
@@ -1427,7 +1640,7 @@ void idUsercmdGenLocal::MakeCurrent( void ) {
 	} else {
 		mouseDx = 0;
 		mouseDy = 0;
-#ifdef __ANDROID__
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 		touchMotion.Block();
 #endif
 	}
@@ -1485,10 +1698,38 @@ int idUsercmdGenLocal::ResolveImpulseCommand( const char *cmdString ) const {
 idUsercmdGenLocal::Init
 ================
 */
+static void Usercmd_TouchTap_f( const idCmdArgs &args );
+
 void idUsercmdGenLocal::Init( void ) {
+	mainThreadId.store( std::this_thread::get_id(), std::memory_order_release );
 	MigrateLegacyRunDefaults();
 	toggled_run.on = in_alwaysRun.GetBool();
+	if ( cvarSystem != NULL ) {
+		cachedJoystickInvertLook.store( cvarSystem->GetCVarBool( "in_joystickInvertLook" ), std::memory_order_relaxed );
+	}
+	cmdSystem->AddCommand( "touchTap", Usercmd_TouchTap_f, CMD_FL_SYSTEM,
+		"publishes a screen tap at -1..1 coordinates, as a finger on the free area does: touchTap <x> <y>" );
 	initialized = true;
+}
+
+void idUsercmdGenLocal::FlushMainThreadEffects( void ) {
+	if ( !IsMainThread() ) {
+		return;
+	}
+	if ( cvarSystem != NULL ) {
+		cachedJoystickInvertLook.store( cvarSystem->GetCVarBool( "in_joystickInvertLook" ), std::memory_order_relaxed );
+	}
+	const int stickActive = pendingRadialStickActive.exchange( -1, std::memory_order_relaxed );
+	if ( stickActive >= 0 ) {
+		ui_radialStickActive.SetBool( stickActive != 0 );
+	}
+	if ( pendingRadialCancel.exchange( false, std::memory_order_relaxed ) ) {
+		ui_radialCancel.SetBool( true );
+	}
+	const int scrollRows = pendingScoreboardScrollRows.exchange( 0, std::memory_order_relaxed );
+	if ( scrollRows != 0 && cmdSystem != NULL ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "scoreboardScroll %d\n", scrollRows ) );
+	}
 }
 
 /*
@@ -1527,7 +1768,7 @@ idUsercmdGenLocal::Clear
 ================
 */
 void idUsercmdGenLocal::Clear( void ) {
-#ifdef __ANDROID__
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 	touchMotion.Block();
 #endif
 	// clears all key states 
@@ -1537,6 +1778,7 @@ void idUsercmdGenLocal::Clear( void ) {
 	memset( retainedKeyBlocked, false, sizeof( retainedKeyBlocked ) );
 	memset( retainedDirectBlocked, false, sizeof( retainedDirectBlocked ) );
 	memset( retainedAxisBlocked, false, sizeof( retainedAxisBlocked ) );
+	memset( keyAction, 0, sizeof( keyAction ) );
 	toggled_zoom.Clear();
 
 	inhibitCommands = false;
@@ -1547,6 +1789,7 @@ void idUsercmdGenLocal::Clear( void ) {
 
 	scoreboardStickDirection = 0;
 	scoreboardStickRepeat = 0;
+	turnBoost = openq4::TurnBoostState();
 }
 
 /*
@@ -1567,6 +1810,7 @@ Returns a buffered usercmd
 ================
 */
 usercmd_t idUsercmdGenLocal::TicCmd( int ticNumber ) {
+	FlushMainThreadEffects();
 
 	// the packetClient code can legally ask for com_ticNumber+1, because
 	// it is in the async code and com_ticNumber hasn't been updated yet,
@@ -1615,22 +1859,34 @@ void idUsercmdGenLocal::Key( int keyNum, bool down ) {
 	// matching release too, so an east-button crouch binding cannot leak out
 	// when the selector closes on this press. An already-held binding still
 	// receives its release; a duplicate press must not steal that release.
-	const int radialOwner = cvarSystem->GetCVarInteger( "ui_radialOwner" );
+	const int radialOwner = ui_radialOwner.GetInteger();
 	if ( down && keyNum == K_JOY4 && radialOwner != 0 ) {
 		retainedKeyBlocked[keyNum] = true;
-		cvarSystem->SetCVarBool( "ui_radialCancel", true );
+		if ( IsMainThread() ) {
+			ui_radialCancel.SetBool( true );
+		} else {
+			pendingRadialCancel.store( true, std::memory_order_relaxed );
+		}
 		return;
 	}
 	keyState[ keyNum ] = down;
 
-	int action = idKeyInput::GetUsercmdAction( keyNum );
+	// openQ4 (PAD-06): a context can end while its button is still held (the
+	// vote closes, the scoreboard button comes up). The release is for the
+	// action the press began, never the button's other meaning.
+	int action = down ? idKeyInput::GetUsercmdAction( keyNum ) : keyAction[ keyNum ];
+	keyAction[ keyNum ] = down ? action : 0;
 	if ( action < 0 || action >= UB_MAX_BUTTONS ) {
 		return;
 	}
 	if ( down && ( ( radialOwner == 1 && action == UB_WEAPONWHEEL ) || ( radialOwner == 2 && action == UB_QUICKCHAT ) ) ) {
 		keyState[keyNum] = false;
 		retainedKeyBlocked[keyNum] = true;
-		cvarSystem->SetCVarBool( "ui_radialCancel", true );
+		if ( IsMainThread() ) {
+			ui_radialCancel.SetBool( true );
+		} else {
+			pendingRadialCancel.store( true, std::memory_order_relaxed );
+		}
 		return;
 	}
 
@@ -1695,7 +1951,11 @@ idUsercmdGenLocal::ScrollScoreboard
 ===================
 */
 void idUsercmdGenLocal::ScrollScoreboard( int rows ) {
-	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "scoreboardScroll %d\n", rows ) );
+	if ( IsMainThread() ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "scoreboardScroll %d\n", rows ) );
+	} else {
+		pendingScoreboardScrollRows.fetch_add( rows, std::memory_order_relaxed );
+	}
 }
 
 /*
@@ -1937,7 +2197,7 @@ void idUsercmdGenLocal::Joystick( void ) {
 }
 
 void idUsercmdGenLocal::RetainedInputChanged() {
-#ifdef __ANDROID__
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 	touchMotion.Block();
 #endif
 	for ( int key = 0; key < K_LAST_KEY; ++key )
@@ -2026,7 +2286,7 @@ void idUsercmdGenLocal::NativeInputSource(std::uint64_t route,std::uint64_t wind
     if(down){if(vacant)*vacant={route,window,device,source,key,true};else nativeSourceExhausted=true;}
 }
 void idUsercmdGenLocal::NativeInputChanged() noexcept {
-#ifdef __ANDROID__
+#ifdef OPENQ4_HAS_TOUCH_MOTION
     touchMotion.Block();
 #endif
     if(NativeInput_Inhibited()) {
@@ -2098,7 +2358,7 @@ bool idUsercmdGenLocal::GetPresentationViewAngles( float &yaw, float &pitch ) {
 	if ( !in_presentationView.GetBool() || !initialized || Inhibited() ) {
 		return false;
 	}
-#ifdef __ANDROID__
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 	// touch look arrives as a per-usercmd delta with no continuous sample
 	return false;
 #else
@@ -2133,6 +2393,10 @@ bool idUsercmdGenLocal::GetPresentationViewAngles( float &yaw, float &pitch ) {
 	const bool strafe = ButtonState( UB_STRAFE ) != 0;
 	const bool mouseLook = ( ButtonState( UB_MLOOK ) ^ in_freeLook.GetInteger() ) != 0;
 	const bool haveRate = !radial && PresentationLookRate( yawRate, pitchRate );
+	// gyro motion the next usercmd will take: looked at, never taken
+	float gyroYaw = 0.0f;
+	float gyroPitch = 0.0f;
+	const bool haveGyro = !radial && GyroLookActive() && Sys_GetGyroLook( gyroYaw, gyroPitch, false );
 	Sys_LeaveCriticalSection();
 
 	if ( radial || builtMsec < 0.0 ) {
@@ -2142,8 +2406,8 @@ bool idUsercmdGenLocal::GetPresentationViewAngles( float &yaw, float &pitch ) {
 	yaw = builtAngles[YAW];
 	pitch = builtAngles[PITCH];
 
-	// Mouse and gyro motion not yet in a usercmd, scaled exactly as MouseMove
-	// will scale it. m_smooth 1 makes its history average the raw delta.
+	// Mouse motion not yet in a usercmd, scaled exactly as MouseMove will scale
+	// it. m_smooth 1 makes its history average the raw delta.
 	const int maxMouseDelta = m_maxMouseDelta.GetInteger();
 	if ( maxMouseDelta > 0 && ( idMath::Fabs( mx ) > maxMouseDelta || idMath::Fabs( my ) > maxMouseDelta ) ) {
 		mx = my = 0.0f;
@@ -2153,12 +2417,22 @@ bool idUsercmdGenLocal::GetPresentationViewAngles( float &yaw, float &pitch ) {
 		float strafeMy = 0.0f;
 		const float mouseAxisScale = NormalizeMouseDeltasForCpi( mx, my, strafeMx, strafeMy );
 		const float mouseSensitivity = CalculateMouseSensitivity( mx, my, NULL, NULL ) * GetZoomLookSensitivityScale();
+		const int invertLookMask = m_invertLook.GetInteger();
+		const float yawInvertSign = ( invertLookMask & 2 ) != 0 ? -1.0f : 1.0f;
+		const float pitchInvertSign = ( invertLookMask & 1 ) != 0 ? -1.0f : 1.0f;
 		if ( !strafe ) {
-			yaw -= m_yaw.GetFloat() * mouseAxisScale * mx * mouseSensitivity;
+			yaw -= m_yaw.GetFloat() * yawInvertSign * mouseAxisScale * mx * mouseSensitivity;
 			if ( mouseLook ) {
-				pitch += m_pitch.GetFloat() * mouseAxisScale * my * mouseSensitivity;
+				pitch += m_pitch.GetFloat() * pitchInvertSign * mouseAxisScale * my * mouseSensitivity;
 			}
 		}
+	}
+
+	// Gyro motion not yet in a usercmd, scaled exactly as GyroMove will scale it.
+	if ( haveGyro ) {
+		const float gyroScale = GetZoomLookSensitivityScale();
+		yaw += gyroYaw * gyroScale;
+		pitch += gyroPitch * gyroScale;
 	}
 
 	// Look keys and stick deflection are rates the next usercmd integrates over
@@ -2183,8 +2457,9 @@ bool idUsercmdGenLocal::GetPresentationViewAngles( float &yaw, float &pitch ) {
 idUsercmdGenLocal::PresentationLookRate
 
 Degrees per second the next usercmd would turn by from held look keys
-(AdjustAngles) and stick deflection (JoystickMove's look branch outside the
-radial selectors). It reads current key and axis state without consuming it.
+(AdjustAngles) and stick deflection (StickLookRate, as JoystickMove applies it
+outside the radial selectors). It reads current key and axis state without
+consuming it.
 Called with the async lock held.
 ================
 */
@@ -2208,24 +2483,14 @@ bool idUsercmdGenLocal::PresentationLookRate( float &yawRate, float &pitchRate )
 		}
 		axes[axis] = idMath::ClampChar( value );
 	}
-	const bool hasDedicatedLookAxis = axes[AXIS_ROLL] != 0;
-	const float lookAxisX = ( hasDedicatedLookAxis ? axes[AXIS_SIDE] : axes[AXIS_YAW] ) * JOYSTICK_AXIS_LOOK_SCALE;
-	float lookAxisY = ( hasDedicatedLookAxis ? axes[AXIS_FORWARD] : -axes[AXIS_PITCH] ) * JOYSTICK_AXIS_LOOK_SCALE;
-	if ( !hasDedicatedLookAxis && cvarSystem->GetCVarBool( "in_joystickInvertLook" ) ) {
-		lookAxisY = -lookAxisY;
-	}
-	if ( hasDedicatedLookAxis && ScoreboardScrolls() ) {
-		// the right stick scrolls the held scoreboard instead of pitching
-		lookAxisY = 0.0f;
-	}
-	float joystickLookSensitivity = cvarSystem->GetCVarFloat( "in_joystickLookSensitivity" );
-	if ( joystickLookSensitivity <= 0.0f ) {
-		joystickLookSensitivity = 1.0f;
-	}
-	joystickLookSensitivity = idMath::ClampFloat( 0.1f, 4.0f, joystickLookSensitivity ) * GetZoomLookSensitivityScale();
-	if ( hasDedicatedLookAxis || !ButtonState( UB_STRAFE ) ) {
-		yawRate -= runScale * in_yawSpeed.GetFloat() * joystickLookSensitivity * lookAxisX;
-		pitchRate += runScale * in_pitchSpeed.GetFloat() * joystickLookSensitivity * lookAxisY;
+	// The stick, through the transform the next usercmd applies; the boost is
+	// read from a copy, so this path advances nothing.
+	openq4::TurnBoostState boostPreview = turnBoost;
+	float stickYawRate = 0.0f;
+	float stickPitchRate = 0.0f;
+	if ( StickLookRate( axes, false, boostPreview, stickYawRate, stickPitchRate ) ) {
+		yawRate += stickYawRate;
+		pitchRate += stickPitchRate;
 	}
 	return yawRate != 0.0f || pitchRate != 0.0f;
 }
@@ -2256,6 +2521,7 @@ idUsercmdGenLocal::GetDirectUsercmd
 ================
 */
 usercmd_t idUsercmdGenLocal::GetDirectUsercmd( void ) {
+	FlushMainThreadEffects();
 
 	// initialize current usercmd
 	InitCurrent();
@@ -2303,14 +2569,52 @@ void idUsercmdGenLocal::TriggerImpulse( int impulseNum ) {
 	cmd.flags	= ( cmd.flags & UCF_SABER_BLOCK ) | flags;
 }
 
-#ifdef __ANDROID__
+/*
+================
+Sys_SetTouchScreenTap
+
+The game reads the published tap through these read-only cvars, as the touch
+weapon wheel's position reaches it (ui_radialTouch*): a usercmd field would
+change the network protocol and demos for a single-player gesture. The
+sequence tells one tap from the next.
+================
+*/
+static idCVar in_touchWorldScreens( "in_touchWorldScreens", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL,
+	"a tap on a world screen operates it (touch screens, single player)" );
+static idCVar in_touchTapX( "in_touchTapX", "0", CVAR_SYSTEM | CVAR_FLOAT | CVAR_ROM | CVAR_NOCHEAT,
+	"horizontal point of the last screen tap, -1 left .. 1 right" );
+static idCVar in_touchTapY( "in_touchTapY", "0", CVAR_SYSTEM | CVAR_FLOAT | CVAR_ROM | CVAR_NOCHEAT,
+	"vertical point of the last screen tap, -1 bottom .. 1 top" );
+static idCVar in_touchTapSeq( "in_touchTapSeq", "0", CVAR_SYSTEM | CVAR_INTEGER | CVAR_ROM | CVAR_NOCHEAT,
+	"counts screen taps, so the game takes each one once" );
+
+void Sys_SetTouchScreenTap( float ndcX, float ndcY ) {
+	if ( !in_touchWorldScreens.GetBool() || !std::isfinite( ndcX ) || !std::isfinite( ndcY ) ) {
+		return;
+	}
+	in_touchTapX.SetFloat( idMath::ClampFloat( -1.0f, 1.0f, ndcX ) );
+	in_touchTapY.SetFloat( idMath::ClampFloat( -1.0f, 1.0f, ndcY ) );
+	in_touchTapSeq.SetInteger( ( in_touchTapSeq.GetInteger() + 1 ) & 0x3fffffff );
+}
+
+// The same publication a finger makes, for scripted checks without a touch screen.
+static void Usercmd_TouchTap_f( const idCmdArgs &args ) {
+	if ( args.Argc() != 3 ) {
+		common->Printf( "usage: touchTap <x> <y>, each -1..1 with +y up\n" );
+		return;
+	}
+	Sys_SetTouchScreenTap( atof( args.Argv( 1 ) ), atof( args.Argv( 2 ) ) );
+}
+
+#ifdef OPENQ4_HAS_TOUCH_MOTION
 /*
 ================
 Sys_SetUsercmdButton
 
 The touch controls have no key that could be rebound, so they name the action
-itself; this is what mobile/quake4_bridge.h's Quake4_PostButton reaches. Here
-rather than in sys/android because idUsercmdGenLocal never leaves this file.
+itself; this is shared between Android (mobile/quake4_bridge.h) and Apple
+mobile (mobile/apple/shell/). Here rather than in sys/ because
+idUsercmdGenLocal never leaves this file.
 ================
 */
 void Sys_SetUsercmdButton( int action, bool down ) {
@@ -2320,10 +2624,13 @@ void Sys_SetUsercmdButton( int action, bool down ) {
 }
 
 void idUsercmdGenLocal::SetTouchButtons( unsigned buttons ) {
-	static const int actions[QUAKE4_BTN_COUNT] = {
+	static const int actions[8] = {
 		UB_ATTACK, UB_ZOOM, UB_UP, UB_DOWN, UB_SPEED, UB_STRAFE, UB_WEAPONWHEEL, UB_SHOWSCORES
 	};
-	for ( int i = 0; i < QUAKE4_BTN_COUNT; ++i ) SetUsercmdButton( actions[i], ( buttons & ( 1u << i ) ) != 0 );
+#ifdef __ANDROID__
+	static_assert( QUAKE4_BTN_COUNT == 8, "Touch button count must match UsercmdGen actions" );
+#endif
+	for ( int i = 0; i < 8; ++i ) SetUsercmdButton( actions[i], ( buttons & ( 1u << i ) ) != 0 );
 }
 
 void idUsercmdGenLocal::ResetTouchMotion() {
@@ -2344,3 +2651,8 @@ void Sys_ResetTouchMotion() {
 	Sys_LeaveCriticalSection();
 }
 #endif
+
+bool UsercmdGen_AdoptMainThread( void ) {
+	localUsercmdGen.mainThreadId.store( std::this_thread::get_id(), std::memory_order_release );
+	return true;
+}

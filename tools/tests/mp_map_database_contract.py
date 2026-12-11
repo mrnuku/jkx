@@ -22,7 +22,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MP = ROOT / "src/mpgame"
+MP = ROOT / "src/game"
 HEADER = MP / "mp/MapDatabase.h"
 SOURCE = MP / "mp/MapDatabase.cpp"
 HOST_HEADER = MP / "mp/MapDatabaseHost.h"
@@ -205,8 +205,12 @@ def validate_rotation_and_settings() -> None:
     active = body(host, "bool mpMapDatabaseHost::RotationActive( void ) const {")
     for token in ("IsManagedMatch()", "IsArenaCampaignMatch()"):
         require(active, token, "mpMapDatabaseHost::RotationActive")
-    for signature in ("void mpMapDatabaseHost::ServerQueueSet(", "void mpMapDatabaseHost::ServerMatchEnded( void ) {"):
+    # MP-12: the match's end offers the pick (ServerOfferPick) or names the next map (ServerAnnounceNext)
+    for signature in ("void mpMapDatabaseHost::ServerQueueSet(", "bool mpMapDatabaseHost::ServerOfferPick( void ) {",
+                      "void mpMapDatabaseHost::ServerAnnounceNext( void ) {"):
         require(body(host, signature), "RotationActive()", signature)
+    require(body(host, "void mpMapDatabaseHost::ServerMatchEnded( void ) {"), "if ( !ServerOfferPick() ) {",
+            "void mpMapDatabaseHost::ServerMatchEnded( void ) {")
 
     state = read(MP / "mp/GameState.cpp")
     require(state, "mpMapHost.ServerMatchEnded();", "rvGameState::NewState GAMEREVIEW")
@@ -267,15 +271,15 @@ def validate_documents() -> None:
     guide = read(ROOT / "docs/user/server-setup.md")
     for token in ("mapdb.txt", "g_mapRotation", "g_mapQueue", "g_mapPick", "mymap", "mappick", "mapdb check", "players 2 8"):
         require(guide, token, "docs/user/server-setup.md")
-    roadmap = read(ROOT / "docs/dev/roadmap.md")
-    require(roadmap, "mp_map_database_contract.py", "docs/dev/roadmap.md MP-13")
+    roadmap = read(ROOT / "docs/dev/roadmap/multiplayer.md")
+    require(roadmap, "mp_map_database_contract.py", "docs/dev/roadmap/multiplayer.md MP-13")
     validator = read(ROOT / "tools/validation/openq4_validate.py")
     if validator.count('"mp_map_database_contract.py"') != 1:
         raise AssertionError("openq4_validate.py must run mp_map_database_contract.py exactly once")
 
 
 HARNESS = r'''
-#include "mpgame/mp/MapDatabase.h"
+#include "game/mp/MapDatabase.h"
 #include <string.h>
 #include <stdio.h>
 

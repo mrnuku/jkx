@@ -17,14 +17,14 @@ python tools/build/meson_setup.py test -C builddir jkx-native-module --no-rebuil
 ```
 
 For a fresh build, supply `-Dbuild_jkx_mod=true` during its initial setup. The
-option defaults off, requires the canonical SP build, and currently supports
+option defaults off, requires the unified SDK build, and currently supports
 desktop Windows/Linux/macOS. It introduces no JKX preprocessor variant. Existing
 base module targets and filenames remain unchanged.
 
-The link target is named `jkx-game-sp_<arch>` to avoid making existing Meson
+The link target is named `jkx-game_<arch>` to avoid making existing Meson
 target selection ambiguous. Build intermediates remain under
 `builddir/content/jkx/`; the actual loader filename is staged under
-`builddir/jkx/game-sp_<arch>.<dll|so|dylib>`, beside `mod.json` and `jkx.pk4`. The SDK core is
+`builddir/jkx/game_<arch>.<dll|so|dylib>`, beside `mod.json` and `jkx.pk4`. The SDK core is
 compiled once and linked completely into both independent modules. It does not
 become an additional runtime dependency. macOS's installed library ID uses the
 loader filename; Linux keeps the existing symbol-export policy.
