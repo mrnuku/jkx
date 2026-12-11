@@ -3,6 +3,7 @@
 # preprocessor variant or forwarding DLL is involved.
 module_name = 'jkx-' + game_sp_binary_name
 runtime_filename = module_filename_prefix + game_sp_binary_name + game_module_filename_suffix
+run_command(py, files('../../tools/build/jkx_runtime.py'), host_system, binary_arch, runtime_filename, check: true)
 install_dir = install_root_dir / 'jkx'
 
 if host_system == 'windows'

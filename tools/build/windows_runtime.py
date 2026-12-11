@@ -11,6 +11,7 @@ from pathlib import Path
 
 from game_layer import PACKAGED_LAYER_GAME_DIRS
 from openq4_pak import OPENQ4_PACK_NAMES, copy_file_if_changed
+from jkx_runtime import module_filename
 
 
 PRODUCT_NAME = "openQ4"
@@ -48,6 +49,7 @@ WINDOWS_EMPTY_STAGE_DIRECTORY_MANIFEST = (
     "baseoq4/skins",
 )
 RUNTIME_BINARY_PATTERNS = (
+    "jkx/" + module_filename("win32", "*"),
     f"{PRODUCT_NAME}-client_*.exe",
     f"{PRODUCT_NAME}-ded_*.exe",
     f"{PRODUCT_NAME}-updater_*.exe",
@@ -59,8 +61,6 @@ RUNTIME_BINARY_PATTERNS = (
     "renderer-vk_*.dll",
     f"{GAME_DIR_NAME}/game-sp_*.dll",
     f"{GAME_DIR_NAME}/game-mp_*.dll",
-    # Meson stages the optional JKX module under its loader-facing name.
-    "jkx/game-sp_*.dll",
     # game-library layers (q4xbase) ship their own game modules beside baseoq4
     *(f"{layer}/game-{kind}_*.dll" for layer in PACKAGED_LAYER_GAME_DIRS for kind in ("sp", "mp")),
 )

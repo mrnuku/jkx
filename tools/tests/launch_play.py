@@ -10,6 +10,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,6 +19,13 @@ LAUNCH = runpy.run_path(str(LAUNCHER))
 
 
 class LauncherTest(unittest.TestCase):
+    def test_desktop_modules_follow_mesons_unprefixed_names(self):
+        for platform, suffix in (("win32", ".dll"), ("linux", ".so"), ("darwin", ".dylib")):
+            with self.subTest(platform=platform), patch.object(sys, "platform", platform):
+                client, module = LAUNCH["platform_filenames"]()
+                self.assertEqual(client, "openQ4-client_x64" + (".exe" if platform == "win32" else ""))
+                self.assertEqual(module, "game-sp_x64" + suffix)
+
     def test_campaign_uses_title_paths(self):
         self.assertEqual(LAUNCH["CAMPAIGN_MAPS"], {
             "post": "jk2/kejim_post", "base": "jk2/kejim_base",

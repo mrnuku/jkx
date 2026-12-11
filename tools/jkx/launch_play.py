@@ -15,6 +15,9 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
+from jkx_runtime import module_filename
+
 SCRATCH = ROOT / ".tmp/jkx"
 DEFAULT_Q4 = Path("D:/games/steam/steamapps/common/Quake 4") if os.name == "nt" else None
 CAMPAIGN_MAPS = {
@@ -78,13 +81,8 @@ def overlap(first: Path, second: Path) -> bool:
 
 
 def platform_filenames() -> tuple[str, str]:
-    if sys.platform == "win32":
-        return "openQ4-client_x64.exe", "game-sp_x64.dll"
-    if sys.platform == "linux":
-        return "openQ4-client_x64", "libgame-sp_x64.so"
-    if sys.platform == "darwin":
-        return "openQ4-client_x64", "libgame-sp_x64.dylib"
-    raise ValueError(f"Unsupported runtime platform: {sys.platform}")
+    client = "openQ4-client_x64.exe" if sys.platform == "win32" else "openQ4-client_x64"
+    return client, module_filename(sys.platform)
 
 
 def check_campaign(campaign: Path) -> None:
@@ -420,11 +418,8 @@ def prepare_screenshots(plan: dict) -> None:
 
 
 def stage_windows_build() -> None:
-    from importlib import import_module
+    from stage_jkx_runtime import stage
 
-    build_tools = ROOT / "tools/build"
-    sys.path.insert(0, str(build_tools))
-    stage = import_module("stage_jkx_runtime").stage
     runtime = require_directory(ROOT / ".install")
     built = require_directory(ROOT / "builddir/jkx")
     _, module_name = platform_filenames()
@@ -474,7 +469,6 @@ def main() -> None:
         parser.error("--campaign-profile is only used by the Kejim campaign")
     try:
         if args.bake_pit2:
-            sys.path.insert(0, str(ROOT / "tools/build"))
             from bake_pit2 import bake
             if args.q4 is None:
                 parser.error("--bake-pit2 requires the retail Quake 4 path in --q4")
