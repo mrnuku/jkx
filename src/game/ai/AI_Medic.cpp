@@ -1,5 +1,5 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "AI_Manager.h"
@@ -14,7 +14,7 @@ const idEventDef AI_TakePatient ( "takePatient", "e" );
 CLASS_DECLARATION( rvAITactical, rvAIMedic )
 	EVENT( AI_DisableHeal,					rvAIMedic::Event_DisableHeal )
 	EVENT( AI_EnableHeal,					rvAIMedic::Event_EnableHeal )
-	EVENT( AI_TakePatient,					rvAIMedic::TakePatient )
+	EVENT( AI_TakePatient,					rvAIMedic::Event_TakePatient )
 	EVENT( AI_EnableMovement,				rvAIMedic::Event_EnableMovement )
 	EVENT( AI_DisableMovement,				rvAIMedic::Event_DisableMovement )
 	EVENT( AI_BecomePassive,				rvAIMedic::Event_BecomePassive )
@@ -45,6 +45,17 @@ rvAIMedic::rvAIMedic ( void ) {
 	approachDistance = 0.0f;
 	approachProgressTime = 0;
 	patientRetryTime = 0;
+	moveRetryTime = 0;
+	healAmt = 200;
+	patientRange = 640.0f;
+	buddyRange = 640.0f;
+	enemyRange = 1024.0f;
+	curHealValue = 0;
+	maxHealValue = 0;
+	minHealValue = 35;
+	healedAmount = 0;
+	maxPatientValue = 0;
+	healDebounceInterval = 0;
 }
 
 void rvAIMedic::InitSpawnArgsVariables( void )
@@ -74,6 +85,9 @@ rvAIMedic::Spawn
 ================
 */
 void rvAIMedic::Spawn ( void ) {
+	if ( gameLocal.isClient || !g_monsters.GetBool() ) {
+		return;
+	}
 	InitSpawnArgsVariables();
 
 	stationary = spawnArgs.GetBool( "stationary" );
@@ -152,6 +166,7 @@ void rvAIMedic::Restore( idRestoreGame *savefile ) {
 
 	approachProgressTime = 0;
 	patientRetryTime = 0;
+	moveRetryTime = 0;
 
 	// A medic saved with a patient is passive because TakePatient made it so.
 	patientPassive = ( patient.GetEntity() != NULL );
@@ -186,8 +201,20 @@ void rvAIMedic::Event_DisableHeal( void ) {
 rvAIMedic::Event_EnableMovement
 ==================
 */
+void rvAIMedic::Event_TakePatient( idEntity* pPatient ) {
+	if ( pPatient && pPatient->IsType( idPlayer::GetClassType() ) ) {
+		TakePatient( static_cast<idPlayer*>(pPatient) );
+	}
+}
+
+/*
+==================
+rvAIMedic::Event_EnableMovement
+==================
+*/
 void rvAIMedic::Event_EnableMovement( void ) {	
 	stationary = false;
+	idAI::Event_EnableMovement();
 }
 
 /*
@@ -197,6 +224,7 @@ rvAIMedic::Event_DisableMovement
 */
 void rvAIMedic::Event_DisableMovement ( void ) {
 	stationary = true;
+	idAI::Event_DisableMovement();
 }
 
 /*
@@ -244,14 +272,27 @@ bool rvAIMedic::RestorePatientCombatFlags ( void ) {
 }
 
 /*
+==================
+rvAIMedic::HealBlindsArmedHealer
+
+True while the only thing keeping a healer that carries a gun from fighting is
+the heal it is on: TakePatient made it ignore enemies, it did not before, and
+no script has set its stance since.
+==================
+*/
+bool rvAIMedic::HealBlindsArmedHealer ( void ) const {
+	return patientPassive && !wasIgnoreEnemies && spawnArgs.GetString( "def_attack_base" )[0] != '\0';
+}
+
+/*
 =====================
 rvAIMedic::TalkTo
 =====================
 */
 void rvAIMedic::TalkTo( idActor *actor )  {
-	if ( actor->IsType( idPlayer::GetClassType() ) )
+	if ( actor && actor->IsType( idPlayer::GetClassType() ) )
 	{
-		idPlayer* player = dynamic_cast<idPlayer*>(actor);
+		idPlayer* player = static_cast<idPlayer*>(actor);
 		if ( player )
 		{
 			emergencyOverride = true;
@@ -325,6 +366,9 @@ bool rvAIMedic::IsTethered ( void ) const {
 
 void rvAIMedic::TakePatient( idPlayer* pPatient )
 {
+	if ( !pPatient ) {
+		return;
+	}
 	patient = pPatient;
 	if ( emergencyOverride )
 	{
@@ -403,7 +447,7 @@ void rvAIMedic::DropPatient( void )
 	}
 
 	ForceTacticalUpdate();
-	if ( !aifl.scripted ) {
+	if ( !aifl.scripted && !aifl.action ) {
 		UpdateTactical ( 0 );
 	}
 	//FIXME: what if they stay in this state?
@@ -473,6 +517,22 @@ bool rvAIMedic::SituationAllowsPatient( void )
 	if ( !aifl.scripted && !IsHidden() && !aifl.dead )
 	{//not scripted right now
 		if ( combat.fl.ignoreEnemies ) {
+			// TakePatient blinds the healer, so this check never sees an enemy
+			// once a heal has begun. Stock's medics and techs are unarmed and
+			// heal through fire by design, but an armed one (Tak, in The
+			// Awakening, repairing armour the player rarely has) then chased
+			// the player through firefights without a shot. Such a healer
+			// breaks off on its way to the patient when its squad or patient
+			// is under attack nearby; DropPatient hands its stance back. A
+			// treatment already under way, a heal the player asked for, and a
+			// healer a script or spawnArg made blind are left as stock had them.
+			// The team check skips the healer itself (the heal cleared its
+			// enemy), so an attacker after the healer alone is asked for too.
+			if ( HealBlindsArmedHealer() && !healing && !emergencyOverride
+				&& ( aiManager.LocalTeamHasEnemies( this, buddyRange, enemyRange, true )
+					|| ClosestEnemyToPoint( GetPhysics()->GetOrigin(), enemyRange, true, true ) ) ) {
+				return false;
+			}
 			return true;
 		}
 		bool enemyInPVS = false;
@@ -560,7 +620,7 @@ void rvAIMedic::Think ( void ) {
 
 //	while( entMedic.getKey("alive") == "true" && entMedic.getKey("healer") == "1")	
 //???
-	if ( !noAutoHeal )
+	if ( !noAutoHeal && !fl.isDormant && !aifl.dead && !IsFrozenSolid() && !ai_freeze.GetBool() )
 	{
 		if ( gameLocal.GetTime() - lastPatientCheckTime > 1000 )
 		{
@@ -612,6 +672,7 @@ void rvAIMedic::OnStateThreadClear( const char *statename, int flags ) {
 			// The new state (usually a scripted sequence) does not end the
 			// heal through DropPatient, so give the combat stance back here.
 			RestorePatientCombatFlags();
+			HideAttachment( spawnArgs.GetString("def_attach") );
 		}
 	}
 }
@@ -733,9 +794,13 @@ stateResult_t rvAIMedic::State_Medic ( const stateParms_t& parms ) {
 			if ( move.fl.done )
 			{
 				if ( DistanceTo( patient ) > combat.meleeRange || !CanSee(patient,false) ) 
-				{//wtf, we're not there yet, try again!
-					if ( !stationary && !move.fl.disabled ) {
-						MoveToEntity( patient, 42 );
+				{//wtf, we're not there yet, try again (debounced to avoid per-frame path spam)!
+					if ( !stationary && !move.fl.disabled && gameLocal.GetTime() >= moveRetryTime ) {
+						if ( !MoveToEntity( patient, 42 ) ) {
+							moveRetryTime = gameLocal.GetTime() + 350;
+						} else {
+							moveRetryTime = 0;
+						}
 					}
 				}
 				else
@@ -902,12 +967,16 @@ stateResult_t rvAIMedic::State_Medic ( const stateParms_t& parms ) {
 				//jshepard: tech/medic dependent speech
 				if ( AnimDone( ANIMCHANNEL_TORSO, 4 ) || idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName(), "medic_treating_player" ) ) {
 					if ( !isTech ) {
-						patient->health = patient->health+healAmt>maxPatientValue?maxPatientValue:patient->health+healAmt;
+						if ( patient->health < maxPatientValue ) {
+							patient->health = Min( maxPatientValue, patient->health + healAmt );
+						}
 						if( !silent) {
 							Speak( "lipsync_heal_end_", true );
 						}
 					} else {
-						patient->inventory.armor = patient->inventory.armor+healAmt>maxPatientValue?maxPatientValue:patient->inventory.armor+healAmt;;
+						if ( patient->inventory.armor < maxPatientValue ) {
+							patient->inventory.armor = Min( maxPatientValue, patient->inventory.armor + healAmt );
+						}
 						if( !silent) {
 							Speak( "lipsync_heal_end_tech_", true );
 						}

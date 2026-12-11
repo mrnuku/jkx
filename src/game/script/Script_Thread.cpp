@@ -1,9 +1,10 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../../framework/MovieTransport.h"
+#include "../gamesys/ScriptedDepthOfField.h"
 #include "../awakening/ScriptEvents.h"
 
 const idEventDef EV_Thread_Execute( "<execute>", NULL );
@@ -133,6 +134,12 @@ const idEventDef EV_Thread_EndManualStreaming( "endManualStreaming" );
 
 // nrausch: change material sort order on the fly
 const idEventDef EV_Thread_SetMatSort( "setMatSort", "ss", 0 );
+// openQ4: map-scripted depth of field. The script compiler declares these
+// itself on first use (idCompiler::DeclareImplicitEvent).
+const idEventDef EV_Thread_SetDepthOfField( "setDepthOfField", "fff" );
+const idEventDef EV_Thread_SetDepthOfFieldFocus( "setDepthOfFieldFocus", "Eff" );
+const idEventDef EV_Thread_SetDepthOfFieldLens( "setDepthOfFieldLens", "fff" );
+const idEventDef EV_Thread_ClearDepthOfField( "clearDepthOfField", "f" );
 // RAVEN END
 
 CLASS_DECLARATION( idClass, idThread )
@@ -260,6 +267,10 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_BeginManualStreaming,	idThread::Event_BeginManualStreaming )
 	EVENT( EV_Thread_EndManualStreaming,	idThread::Event_EndManualStreaming )	
 	EVENT( EV_Thread_SetMatSort,				idThread::Event_SetMatSort )
+	EVENT( EV_Thread_SetDepthOfField,			idThread::Event_SetDepthOfField )
+	EVENT( EV_Thread_SetDepthOfFieldFocus,		idThread::Event_SetDepthOfFieldFocus )
+	EVENT( EV_Thread_SetDepthOfFieldLens,		idThread::Event_SetDepthOfFieldLens )
+	EVENT( EV_Thread_ClearDepthOfField,			idThread::Event_ClearDepthOfField )
 // RAVEN END
 END_CLASS
 
@@ -506,6 +517,9 @@ void idThread::Restore( idRestoreGame *savefile ) {
 
 	savefile->ReadObject( waitingForThread );
 	savefile->ReadInt( waitingFor );
+	if ( waitingFor != ENTITYNUM_NONE && ( waitingFor < 0 || waitingFor >= MAX_GENTITIES ) ) {
+		savefile->Error( "idThread::Restore: invalid waitingFor entity %d", waitingFor );
+	}
 	savefile->ReadInt( waitingUntil );
 	interpreter.Restore( savefile );
 
@@ -604,7 +618,7 @@ void idThread::DisplayInfo( void ) {
 			"      Reason: ",  lastExecuteTime, gameLocal.time - lastExecuteTime );
 		if ( waitingForThread ) {
 			gameLocal.Printf( "Waiting for thread #%3i '%s'\n", waitingForThread->GetThreadNum(), waitingForThread->GetThreadName() );
-		} else if ( ( waitingFor != ENTITYNUM_NONE ) && ( gameLocal.entities[ waitingFor ] ) ) {
+		} else if ( ( waitingFor >= 0 ) && ( waitingFor < MAX_GENTITIES ) && ( gameLocal.entities[ waitingFor ] ) ) {
 			gameLocal.Printf( "Waiting for entity #%3i '%s'\n", waitingFor, gameLocal.entities[ waitingFor ]->name.c_str() );
 		} else if ( waitingUntil ) {
 			gameLocal.Printf( "Waiting until %d (%d ms total wait time)\n", waitingUntil, waitingUntil - lastExecuteTime );
@@ -950,9 +964,7 @@ idThread::PushEntity
 ================
 */
 void idThread::PushEntity( const idEntity* ent ) {
-	assert( ent );
-
-	PushInt( ent->entityNumber + 1 );
+	PushInt( ent ? ( ent->entityNumber + 1 ) : 0 );
 }
 
 /*
@@ -1069,7 +1081,7 @@ void idThread::Error( const char *fmt, ... ) const {
 	char	text[ 1024 ];
 
 	va_start( argptr, fmt );
-	vsprintf( text, fmt, argptr );
+	idStr::vsnPrintf( text, sizeof( text ), fmt, argptr );
 	va_end( argptr );
 
 	// openQ4: the text is already formatted; as a format, a '%' in a script's
@@ -1087,7 +1099,7 @@ void idThread::Warning( const char *fmt, ... ) const {
 	char	text[ 1024 ];
 
 	va_start( argptr, fmt );
-	vsprintf( text, fmt, argptr );
+	idStr::vsnPrintf( text, sizeof( text ), fmt, argptr );
 	va_end( argptr );
 
 	interpreter.Warning( "%s", text );
@@ -1390,11 +1402,19 @@ void idThread::Event_RandomInt( float range ) const {
 
 // rjohnson: new blur special effect
 void idThread::Event_SetSpecialEffect( int Effect, int Enabled ) {
-	gameLocal.SetSpecialEffect( (ESpecialEffectType)Effect, Enabled != 0 );
+	if ( gameLocal.IsMultiplayerMode() ) {
+		renderSystem->SetSpecialEffect( (ESpecialEffectType)Effect, !!Enabled );
+	} else {
+		gameLocal.SetSpecialEffect( (ESpecialEffectType)Effect, Enabled != 0 );
+	}
 }
 
 void idThread::Event_SetSpecialEffectParm( int Effect, int Parm, float Value ) {
-	gameLocal.SetSpecialEffectParm( (ESpecialEffectType)Effect, Parm, Value );
+	if ( gameLocal.IsMultiplayerMode() ) {
+		renderSystem->SetSpecialEffectParm( (ESpecialEffectType)Effect, Parm, Value );
+	} else {
+		gameLocal.SetSpecialEffectParm( (ESpecialEffectType)Effect, Parm, Value );
+	}
 }
 
 // RAVEN END
@@ -1532,6 +1552,9 @@ idThread::Event_CopySpawnArgs
 ================
 */
 void idThread::Event_CopySpawnArgs( idEntity *ent ) {
+	if ( !ent ) {
+		return;
+	}
 	spawnArgs.Copy( ent->spawnArgs );
 }
 
@@ -1784,7 +1807,7 @@ void idThread::Event_VecToAngles( idVec3 &vec ) {
 
 void idThread::Event_VecRotate(idVec3 &vecToBeRotated, idVec3 &rotateHowMuch)
 {
-	idVec3 vecResult;
+	idVec3 vecResult( vec3_origin );
 
 //	VectorRotate3(vecToBeRotated, rotateHowMuch, vecResult);
 	gameLocal.Printf("'vecRotate' doesn't work -- I guess Keith should find a replacement for VectorRotate3 now...\n");
@@ -2099,7 +2122,7 @@ idThread::Event_GetTraceEntity
 ================
 */
 void idThread::Event_GetTraceEntity( void ) {
-	if ( trace.fraction < 1.0f ) {
+	if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
 		ReturnEntity( gameLocal.entities[ trace.c.entityNum ] );
 	} else {
 		ReturnEntity( ( idEntity * )NULL );
@@ -2112,11 +2135,11 @@ idThread::Event_GetTraceJoint
 ================
 */
 void idThread::Event_GetTraceJoint( void ) {
-	if ( trace.fraction < 1.0f && trace.c.id < 0 ) {
+	if ( trace.fraction < 1.0f && trace.c.id < 0 && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
 		idAFEntity_Base *af = static_cast<idAFEntity_Base *>( gameLocal.entities[ trace.c.entityNum ] );
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 
-		if ( af && af->IsType( idAFEntity_Base::GetClassType() ) && af->IsActiveAF() ) {
+		if ( af && af->IsType( idAFEntity_Base::GetClassType() ) && af->IsActiveAF() && af->GetAnimator() ) {
 // RAVEN END
 			ReturnString( af->GetAnimator()->GetJointName( CLIPMODEL_ID_TO_JOINT_HANDLE( trace.c.id ) ) );
 			return;
@@ -2131,11 +2154,11 @@ idThread::Event_GetTraceBody
 ================
 */
 void idThread::Event_GetTraceBody( void ) {
-	if ( trace.fraction < 1.0f && trace.c.id < 0 ) {
+	if ( trace.fraction < 1.0f && trace.c.id < 0 && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
 		idAFEntity_Base *af = static_cast<idAFEntity_Base *>( gameLocal.entities[ trace.c.entityNum ] );
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 
-		if ( af && af->IsType( idAFEntity_Base::GetClassType() ) && af->IsActiveAF() ) {
+		if ( af && af->IsType( idAFEntity_Base::GetClassType() ) && af->IsActiveAF() && af->GetAFPhysics() ) {
 // RAVEN END
 			int bodyId = af->BodyForClipModelId( trace.c.id );
 			idAFBody *body = af->GetAFPhysics()->GetBody( bodyId );
@@ -2336,7 +2359,7 @@ void idThread::Event_StrMid( const char *string, int start, int num ) {
 		start = len;
 	}
 
-	if ( start + num > len ) {
+	if ( num > len - start ) {
 		num = len - start;
 	}
 
@@ -2416,6 +2439,9 @@ idThread::Event_DebugLine
 ================
 */
 void idThread::Event_DebugLine( const idVec3 &color, const idVec3 &start, const idVec3 &end, const float lifetime ) {
+	if ( !gameRenderWorld ) {
+		return;
+	}
 	gameRenderWorld->DebugLine( idVec4( color.x, color.y, color.z, 0.0f ), start, end, SEC2MS( lifetime ) );
 }
 
@@ -2425,6 +2451,9 @@ idThread::Event_DebugArrow
 ================
 */
 void idThread::Event_DebugArrow( const idVec3 &color, const idVec3 &start, const idVec3 &end, const int size, const float lifetime ) {
+	if ( !gameRenderWorld ) {
+		return;
+	}
 	gameRenderWorld->DebugArrow( idVec4( color.x, color.y, color.z, 0.0f ), start, end, size, SEC2MS( lifetime ) );
 }
 
@@ -2434,6 +2463,9 @@ idThread::Event_DebugCircle
 ================
 */
 void idThread::Event_DebugCircle( const idVec3 &color, const idVec3 &origin, const idVec3 &dir, const float radius, const int numSteps, const float lifetime ) {
+	if ( !gameRenderWorld ) {
+		return;
+	}
 	gameRenderWorld->DebugCircle( idVec4( color.x, color.y, color.z, 0.0f ), origin, dir, radius, numSteps, SEC2MS( lifetime ) );
 }
 
@@ -2443,6 +2475,9 @@ idThread::Event_DebugBounds
 ================
 */
 void idThread::Event_DebugBounds( const idVec3 &color, const idVec3 &mins, const idVec3 &maxs, const float lifetime ) {
+	if ( !gameRenderWorld ) {
+		return;
+	}
 	gameRenderWorld->DebugBounds( idVec4( color.x, color.y, color.z, 0.0f ), idBounds( mins, maxs ), vec3_origin, SEC2MS( lifetime ) );
 }
 
@@ -2452,7 +2487,12 @@ idThread::Event_DrawText
 ================
 */
 void idThread::Event_DrawText( const char *text, const idVec3 &origin, float scale, const idVec3 &color, const int align, const float lifetime ) {
-	gameRenderWorld->DrawText( text, origin, scale, idVec4( color.x, color.y, color.z, 0.0f ), gameLocal.GetLocalPlayer()->viewAngles.ToMat3(), align, SEC2MS( lifetime ) );
+	if ( !gameRenderWorld ) {
+		return;
+	}
+	idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+	const idMat3 viewAxis = localPlayer != NULL ? localPlayer->viewAngles.ToMat3() : mat3_identity;
+	gameRenderWorld->DrawText( text, origin, scale, idVec4( color.x, color.y, color.z, 0.0f ), viewAxis, align, SEC2MS( lifetime ) );
 }
 
 /*
@@ -2643,13 +2683,17 @@ idThread::Event_SetMatSort
 void idThread::Event_SetMatSort( const char *name, const char *val ) const {
 	const idMaterial *mat = declManager->FindMaterial( name );
 	if ( mat ) {
+		// Every name maps to its own sort in both modes, as in the SDK. The
+		// mcc_1 briefing re-sorts the marines' uniform decals to SS_PREGUI so
+		// they draw before the see-through hologram GUI in front of them
+		// (#256); ignoring that in single-player drew them over the hologram.
 		int srt = SS_DECAL;
 		if ( idStr::Icmp( val, "SS_MIN" ) == 0 ) {
-			//srt = SS_MIN;		
+			srt = SS_MIN;
 		} else if ( idStr::Icmp( val, "SS_SUBVIEW" ) == 0 ) {
-			srt = SS_SUBVIEW;		
+			srt = SS_SUBVIEW;
 		} else if ( idStr::Icmp( val, "SS_PREGUI" ) == 0 ) {
-			//srt = SS_PREGUI;		
+			srt = SS_PREGUI;
 		} else if ( idStr::Icmp( val, "SS_GUI" ) == 0 ) {
 			srt = SS_GUI;		
 		} else if ( idStr::Icmp( val, "SS_BAD" ) == 0 ) {
@@ -2697,3 +2741,28 @@ void idThread::Event_EndManualStreaming()
 {
 }
 // RAVEN END
+
+/*
+================
+idThread::Event_SetDepthOfField and friends
+
+openQ4: map-scripted depth of field; gamesys/ScriptedDepthOfField.h.
+================
+*/
+#include "../gamesys/ScriptedDepthOfField.inl"
+
+void idThread::Event_SetDepthOfField( float focusDistance, float fStop, float blendTime ) {
+	ScriptedDepthOfField::Set( focusDistance, "", fStop, blendTime );
+}
+
+void idThread::Event_SetDepthOfFieldFocus( idEntity *focus, float fStop, float blendTime ) {
+	ScriptedDepthOfField::Set( 0.0f, focus != NULL ? focus->GetName() : "", fStop, blendTime );
+}
+
+void idThread::Event_SetDepthOfFieldLens( float focalLength, float focusRange, float maxBlur ) {
+	ScriptedDepthOfField::SetLens( focalLength, focusRange, maxBlur );
+}
+
+void idThread::Event_ClearDepthOfField( float blendTime ) {
+	ScriptedDepthOfField::Clear( blendTime );
+}

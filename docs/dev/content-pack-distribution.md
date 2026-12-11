@@ -219,6 +219,8 @@ verifiers and Android packaging all read it.
 | `pak0.pk4` | Core runtime, the `liquid_lab` map, the `convoy2b`/`storage1` script overrides | Clients and servers | 13.7 MB |
 | `pak1.pk4` | 51 `.lightgridpack` files and their `.lightgrid` metadata | Clients | 96.4 MB (was 267.5 MB with atlases) |
 | `pak2.pk4` | Loadscreens, TGA and DXT1 DDS | Clients | 530.2 MB (format kept; see below) |
+| `pak3.pk4` | openQ4's Awakening content (since 28 November 2026; see below) | Clients | 5.3 MB |
+| `zpak_english_awakening.pk4` | The Awakening in English: openQ4's Awakening voices (since 29 November 2026; see below) | Clients | 38.5 MB |
 
 - **Cross-platform bytes.** With `core.autocrlf true`, a Windows checkout packed
   CRLF text into pak0 and pak1 while Linux packed LF, so the packs could never
@@ -248,6 +250,70 @@ verifiers and Android packaging all read it.
   grid had irradiance atlases only and lit nothing visible (a capture with it
   matched one with `r_useLightGrid 0`). `core2.lightgrid` had no atlases at all
   and is no longer packed.
+
+### The Awakening in English, 29 November 2026
+
+**Decided by the maintainer:** openQ4's Awakening voices follow retail Quake 4's
+packaging for voice. Retail's `zpak_english.pk4` carries the English recordings
+under `sound/vo_english/`, while the sound declarations in the base packs name
+`sound/vo/...`; the engine finds a voice sample from the player's language, then
+English (`SoundSample_AppendLocalizedVOVariants`). openQ4 now does the same in
+its own language pack, `zpak_english_awakening.pk4`, "The Awakening in English"
+(`#str_231712`, in all twelve languages).
+
+- **What it holds (995 files):** every re-voiced character's Ogg Vorbis takes,
+  under `sound/vo_english/awakening/<character>/`, and their lip sync
+  (`lipsync/openq4_<character>.lipsync`), which is English: captions and English
+  mouth shapes.
+- **What stays in pak3:** the sound declarations (`sound/openq4_<character>.sndshd`),
+  which are language-neutral and name `sound/vo/awakening/<character>/<line>.ogg`,
+  and the Valkaryne's wordless creature sounds (`sound/openq4/valkaryne/`). A
+  language pack for another language would carry only takes and lip sync.
+- **The name.** `zpak_<language>_<name>.pk4`, retail's form: the engine reads it
+  as an English pack, `zpak_` loads after every `pak`, and it cannot be mistaken
+  for retail's own `q4base/zpak_english.pk4` in name-keyed checks. The pack
+  tools accept it (`CONTENT_PACK_NAME_PATTERN`: `pak0`-`pak9` or
+  `zpak_<language>_<name>`), as do the update manifest, the release asset check,
+  Android packaging and the release workflow; Android's `PackageStorage` now
+  requires it, and pak3, which it had been missing since 28 November.
+- **The update manifest lists it apart.** 0.15.0's updater refuses the whole
+  `openq4-update.json` over any name in `packs` but `pak0`-`pak9`, and every
+  release's manifest is the one 0.15.0 reads. So `tools/build/update_manifest.py`
+  puts language packs under `language_packs`, which 0.15.0 ignores and the
+  updater reads from 0.16.0 on, and refuses a bulk language pack (0.15.0 would
+  never fetch it). `tools/tests/update_manifest_tool.py` checks the generated
+  manifest against 0.15.0's rule.
+- **Client-only, not bulk:** like pak3 it changes with the code that reads it, so
+  it rides in every update archive. A dedicated server does not need it.
+- **Sizes.** pak3 drops from 43.4 to 5.3 MB; the language pack is 38.5 MB.
+
+### The Awakening's pack, 28 November 2026
+
+**Decided by the maintainer:** everything openQ4 adds for The Awakening
+moves out of pak0 into `pak3.pk4`, which ships in both the update and the full
+archives. It is a client-only pack and not bulk: like pak0 it changes with the
+code that reads it, so it rides in every update archive. The Awakening's
+thirteen loadscreen sets stay in pak2, which players download once, by the same
+decision.
+
+- **What moved (280 files):** the re-voiced characters' Ogg Vorbis takes,
+  declarations and lip-sync (`sound/vo_openq4/`, `sound/openq4/valkaryne/`,
+  `openq4_valkaryne`/`openq4_darnell`), the m01 dropship and feedback media, the
+  chaingun turret's skin, effects and definitions, the freeze gun's material,
+  `scripts/openq4/awakening/`, the legacy vehicle HUDs and their saved
+  revisions, and every retained Awakening document: the `*_awakening.rui`
+  menus and HUDs and the space cannon, MCC cannon, chaingun turret, speeder and
+  GEV HUDs. Game paths are unchanged; only the pack that carries them is new.
+- **What stays in pak0:** the string tables, which hold every language's text
+  for both campaigns, and the shared interface atlas.
+- **Sizes.** pak0 drops from 24.0 to 12.3 MB; pak3 is 11.7 MB.
+- **Generators write there.** The retained-UI, HUD, weapon-wheel, legacy-HUD,
+  nameplate, turret-skin and voice tools emit their Awakening files into
+  `content/baseoq4/pak3/`.
+- **Overlays** now start at `pak4.pk4`: `next_free_overlay_name` skips pak3.
+- **Without pak3** a client stops with the localized report (`#str_231711`,
+  "The Awakening content"), as for pak1 and pak2; a dedicated server treats it
+  as optional and never lists it as pure.
 
 ### Loadscreen format decision (PKG-03)
 
@@ -351,7 +417,7 @@ of silence as "up to date". Every constraint above holds; how each is met:
 
 | Constraint | How it is met |
 | --- | --- |
-| What may be downloaded | Each release publishes `openq4-update.json` (schema 1: version, tag, each platform's update archive with size and SHA-256, and the content packs) and `openq4-update.json.sig`, an Ed25519 signature over its exact bytes. The game fetches the manifest from `PROJECT_REPO/releases/latest/download/` and the signature from the manifest's own tag, so a release published between the two requests cannot pair mismatched files. The public key is compiled from `src/updater/UpdateSigningKey.h`; verification is `idCrypto::Ed25519Verify` (`src/idlib/Ed25519.cpp`, TweetNaCl arithmetic, verify only, rejects non-canonical `S`). Download URLs are the compiled repository, the manifest's tag and an asset name matching `[A-Za-z0-9][A-Za-z0-9._+-]*` with no `..`; every downloaded byte is hashed as it arrives and compared with the signed SHA-256. The master-server query is gone; a stray legacy reply is still read and ignored. |
+| What may be downloaded | Each release publishes `openq4-update.json` (schema 1: version, tag, each platform's update archive with size and SHA-256, and the content packs: `packs` for `pak0`-`pak9`, `language_packs` for `zpak_*`) and `openq4-update.json.sig`, an Ed25519 signature over its exact bytes. The game fetches the manifest from `PROJECT_REPO/releases/latest/download/` and the signature from the manifest's own tag, so a release published between the two requests cannot pair mismatched files. The public key is compiled from `src/updater/UpdateSigningKey.h`; verification is `idCrypto::Ed25519Verify` (`src/idlib/Ed25519.cpp`, TweetNaCl arithmetic, verify only, rejects non-canonical `S`). Download URLs are the compiled repository, the manifest's tag and an asset name matching `[A-Za-z0-9][A-Za-z0-9._+-]*` with no `..`; every downloaded byte is hashed as it arrives and compared with the signed SHA-256. The master-server query is gone; a stray legacy reply is still read and ignored. |
 | HTTPS client | `src/sys/sys_update.h`: WinHTTP on Windows (`win_update.cpp`); on Linux and macOS the system libcurl, opened with `dlopen` on first use (`posix_update.cpp`), so nothing new is linked or shipped and a system without libcurl just cannot check. GET only, HTTPS only including redirects, TLS 1.2 or later, certificate and host checks on, a size cap per request. Client builds only; the dedicated server has none of it. |
 | Replacing files | The game stages the release in `<install>/.update/stage/`, writes `.update/plan.txt` last (a plan without its `end` line is never applied), starts a copy of the new release's `openQ4-updater_<arch>` from `.update/` and quits. The helper (`src/updater/UpdateHelper.cpp`; no network, no engine code) waits for the game's process, moves each replaced file to `.update/backup/` before its new copy moves in, undoes every step in reverse if one fails, retries moves an antivirus scanner holds, writes `.update/result.txt` and starts the game with its original arguments and working directory. The game reports the result in the player's language and removes `.update/`. Bulk packs are downloaded only when the release's MD5 differs from the one this build was made with or the file is missing; numbered packs the release no longer lists are retired. |
 | Elevation | None. Before offering to install, the game writes a probe file in `.update/`; a folder it cannot write to gets the release page instead. |

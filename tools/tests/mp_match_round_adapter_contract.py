@@ -2,12 +2,13 @@
 # Preserved from openQ4-game; Quake 4 SDK EULA applies. See docs/dev/game-test-coverage.md.
 """Static transaction-order contract for the legacy round gameplay adapter."""
 
+import re
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "src/mpgame/mp/RoundGameState.cpp"
-HEADER = ROOT / "src/mpgame/mp/RoundGameState.h"
+SOURCE = ROOT / "src/game/mp/RoundGameState.cpp"
+HEADER = ROOT / "src/game/mp/RoundGameState.h"
 
 
 def require(text: str, token: str, context: str) -> None:
@@ -36,11 +37,18 @@ def main() -> None:
     for mutation in (
         "PrepareNextRound()",
         "ResetRound()",
-        "roundNumber++",
         "roundWinner = TEAM_NONE",
     ):
         if schedule.index(mutation) < commit:
             raise AssertionError(f"{mutation} occurs before authoritative round commit")
+    # Every write of the round number (the first round may start later, as Horde's
+    # si_hordeStartWave does) follows the commit.
+    advances = [match.start() for match in re.finditer(
+        r"\broundNumber\s*(?:\+\+|[-+]=|=(?!=))|(?:\+\+|--)\s*roundNumber\b", schedule)]
+    if not advances:
+        raise AssertionError("ScheduleNextRound no longer advances roundNumber")
+    if min(advances) < commit:
+        raise AssertionError("roundNumber advance occurs before authoritative round commit")
 
     run = bounded(
         source,

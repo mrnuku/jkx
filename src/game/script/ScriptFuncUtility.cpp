@@ -1,5 +1,5 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -87,7 +87,11 @@ rvScriptFuncUtility::Init
 ================
 */
 sfuReturnType rvScriptFuncUtility::Init() {
-	assert( parms.Num() );
+	if ( parms.Num() == 0 ) {
+		func = NULL;
+		returnKey.Clear();
+		return SFU_NOFUNC;
+	}
 
 	func = FindFunction( GetParm(0) );
 	if( func ) {
@@ -113,6 +117,7 @@ rvScriptFuncUtility::Clear
 void rvScriptFuncUtility::Clear() {
 	func = NULL;
 	parms.Clear();
+	returnKey.Clear();
 }
 
 /*
@@ -131,9 +136,9 @@ void rvScriptFuncUtility::Save( idSaveGame *savefile ) const {
 
 	savefile->WriteString( GetFunc()->Name() );
 
-	savefile->WriteInt( NumParms() );
-	for( int ix = 0; ix < NumParms(); ++ix ) {
-		savefile->WriteString( func->Name() );
+	savefile->WriteInt( parms.Num() );
+	for( int ix = 0; ix < parms.Num(); ++ix ) {
+		savefile->WriteString( parms[ix].c_str() );
 	}
 }
 
@@ -143,10 +148,11 @@ rvScriptFuncUtility::Restore
 ================
 */
 void rvScriptFuncUtility::Restore( idRestoreGame *savefile ) {
-	idStr value;
 	idStr element;
 	int numParms = 0;
 	bool validFunc = false;
+
+	Clear();
 
 	savefile->ReadBool( validFunc );
 	if( !validFunc ) {
@@ -155,14 +161,12 @@ void rvScriptFuncUtility::Restore( idRestoreGame *savefile ) {
 
 	savefile->ReadString( element );
 	if( element.Length() ) {
-		value += element;
-		value += ' ';
+		parms.Append( element );
 	}
 
 	savefile->ReadString( element );
 	if( element.Length() ) {
-		value += element;
-		value += ' ';
+		parms.Append( element );
 	}
 
 	savefile->ReadInt( numParms );
@@ -171,12 +175,10 @@ void rvScriptFuncUtility::Restore( idRestoreGame *savefile ) {
 	}
 	for( int ix = 0; ix < numParms; ++ix ) {
 		savefile->ReadString( element );
-		value += element;
-		value += ' ';
+		parms.Append( element );
 	}
 
-	value.StripTrailing( ' ' );
-	sfuReturnType status = Init(value.c_str());
+	sfuReturnType status = Init();
 	if ( status != SFU_OK ) {
 		assert( 0 );
 	}
@@ -291,9 +293,18 @@ rvScriptFuncUtility::InsertEntity
 ================
 */
 void rvScriptFuncUtility::InsertEntity( const idEntity* parm, int index ) {
-	assert( parm );
-
-	InsertString( parm->GetName(), index );
+	// openQ4: an entity argument can be gone by the time it is passed. A
+	// delayed relay keeps its activator only as a weak reference, so when the
+	// monster that set it off is gibbed or removed during the delay, the relay
+	// fires with no activator. Awakening's m05_bio crashed this way (#266):
+	// relay_alamo_wave_2_end waits a second after the last wave-2 kill, then
+	// relay_alamo_wave_3 calls its "call" script with that activator. Report a
+	// missing entity as the world, as the death callbacks report a missing
+	// killer (#230); scripts that ignore the argument run as authored.
+	if ( parm == NULL ) {
+		parm = gameLocal.world;
+	}
+	InsertString( parm != NULL ? parm->GetName() : "", index );
 }
 
 /*
@@ -333,7 +344,10 @@ rvScriptFuncUtility::FindFunction
 const function_t* rvScriptFuncUtility::FindFunction( const char* name ) const {
 	idTypeDef* type = gameLocal.program.FindType( name );
 	if( type ) {//Find based on type
-		return gameLocal.program.FindFunction( name, type );
+		const function_t* fn = gameLocal.program.FindFunction( name, type );
+		if ( fn ) {
+			return fn;
+		}
 	}
 
 	//Find based on scope
@@ -393,6 +407,11 @@ bool rvScriptFuncUtility::Valid() const {
 	//	gameLocal.Warning( "Number of parms doesn't equal the num required by function %s\n", func->Name() );
 	//	return false;
 	//}
+
+	if( parms.Num() < NumParms() ) {
+		gameLocal.Warning( "Number of parms (%d) is fewer than required (%d) by function %s\n", parms.Num(), NumParms(), func->Name() );
+		return false;
+	}
 
 	for( int ix = 0; ix < NumParms(); ++ix ) {
 		type = GetParmType( ix );

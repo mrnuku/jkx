@@ -1,3 +1,6 @@
+#include "../idlib/precompiled.h"
+#pragma hdrstop
+
 #include "Game_local.h"
 #include "Effect.h"
 #include "client/ClientEffect.h"
@@ -108,12 +111,12 @@ void rvEffect::Think( void ) {
 rvEffect::Save
 ================
 */
-void rvEffect::Save( idSaveGame *savefile ) const {
-	savefile->WriteBool( loop );
-	savefile->WriteBool( lookAtTarget );
-	savefile->WriteString( effect->GetName() );
-	savefile->WriteVec3( endOrigin );
-	clientEffect.Save( savefile );
+void rvEffect::Save ( idSaveGame *savefile ) const {
+	savefile->WriteBool ( loop );
+	savefile->WriteBool ( lookAtTarget );
+	savefile->WriteString ( effect ? effect->GetName() : "" );
+	savefile->WriteVec3 ( endOrigin );
+	clientEffect.Save ( savefile );
 }
 
 /*
@@ -121,15 +124,16 @@ void rvEffect::Save( idSaveGame *savefile ) const {
 rvEffect::Restore
 ================
 */
-void rvEffect::Restore( idRestoreGame *savefile ) {
+void rvEffect::Restore ( idRestoreGame *savefile ) {
 	idStr	name;
 
-	savefile->ReadBool( loop );
-	savefile->ReadBool( lookAtTarget );
-	savefile->ReadString( name );
-	effect = declManager->FindType( DECL_EFFECT, name );
-	savefile->ReadVec3( endOrigin );
-	clientEffect.Restore( savefile );
+	savefile->ReadBool ( loop );
+	savefile->ReadBool ( lookAtTarget );
+	savefile->ReadString ( name );
+	effect = name.Length() ? declManager->FindType( DECL_EFFECT, name ) : NULL;
+	savefile->ReadVec3 ( endOrigin );
+	clientEffect.Restore ( savefile );
+	lookAtTargetEnt = NULL;
 }
 
 /*
@@ -231,6 +235,7 @@ void rvEffect::UpdateChangeableSpawnArgs( const idDict *source ) {
 	source->GetBool ( "loop", "0", newLoop );
 
 	spawnArgs.Copy( *source );
+	lookAtTargetEnt = NULL;
 	
 	// IF the effect handle has changed or the loop status has changed then restart the effect
 	if ( newEffect != effect || loop != newLoop ) {
@@ -425,8 +430,20 @@ void rvEffect::Event_Activate( idEntity *activator ) {
 	if ( !loop && spawnArgs.GetBool( "retriggerOneShot" ) ) {
 		// Each trigger owns an independent transient burst.
 		gameLocal.PlayEffect( effect, renderEntity.origin, renderEntity.axis, false, endOrigin );
-	} else if ( !clientEntities.IsListEmpty( ) ) {
-		Event_Stop ( );
+		ActivateTargets( activator );
+		return;
+	}
+	// openQ4 (MP): triggered func_fx entities are "play" requests. Restart active effects so
+	// one-shot segments (including spawners) are re-fired on each activation. SP keeps the
+	// retail toggle.
+	const bool triggered = gameLocal.isMultiplayer && spawnArgs.GetBool( "triggered", "0" );
+	if( !clientEntities.IsListEmpty ( ) ) {
+		if( triggered ) {
+			Event_Stop ( );
+			Event_Start ( );
+		} else {
+			Event_Stop ( );
+		}
 	} else {
 		Event_Start ( );
 	}
@@ -442,27 +459,32 @@ Reorients the effect entity towards its target and sets the end origin as well
 ================
 */
 void rvEffect::Event_LookAtTarget ( void ) {
-	const idKeyValue	*kv;
 	idVec3				dir;		
 
 	if ( !effect || !clientEffect ) {
 		return;
 	}
 
-	kv = spawnArgs.MatchPrefix( "target", NULL );
-	while( kv ) {
-		idEntity *ent = gameLocal.FindEntity( kv->GetValue() );
-		if( ent ) {
-			if( !idStr::Icmp( ent->GetEntityDefName(), "target_null" ) ) {
-				dir = ent->GetPhysics()->GetOrigin() - GetPhysics()->GetOrigin();
-				dir.Normalize();
-				
-				clientEffect->SetEndOrigin ( ent->GetPhysics()->GetOrigin() );
-				clientEffect->SetAxis ( dir.ToMat3( ) );
-				return;						
+	idEntity *target = lookAtTargetEnt.GetEntity();
+	if ( !target ) {
+		const idKeyValue *kv = spawnArgs.MatchPrefix( "target", NULL );
+		while( kv ) {
+			idEntity *ent = gameLocal.FindEntity( kv->GetValue() );
+			if( ent && !idStr::Icmp( ent->GetEntityDefName(), "target_null" ) ) {
+				lookAtTargetEnt = ent;
+				target = ent;
+				break;
 			}
+			kv = spawnArgs.MatchPrefix( "target", kv );
 		}
-		kv = spawnArgs.MatchPrefix( "target", kv );
+	}
+
+	if ( target ) {
+		dir = target->GetPhysics()->GetOrigin() - GetPhysics()->GetOrigin();
+		dir.Normalize();
+		
+		clientEffect->SetEndOrigin ( target->GetPhysics()->GetOrigin() );
+		clientEffect->SetAxis ( dir.ToMat3( ) );
 	}
 }
 
@@ -487,6 +509,9 @@ void rvEffect::Event_EarthQuake ( float requiresLOS ) {
 		// if the player doesn't have line of sight to this fx, don't do anything
 		trace_t		trace;
 		idPlayer	*player = gameLocal.GetLocalPlayer();
+		if ( !player ) {
+			return;
+		}
 		idVec3		viewOrigin;
 		idMat3		viewAxis;
 

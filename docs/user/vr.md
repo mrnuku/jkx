@@ -4,8 +4,9 @@
 
 openQ4 can play Quake 4 on a PC VR headset through OpenXR, the cross-vendor VR
 standard. You see the game in 3D at your headset's resolution, look around with
-your head and aim with a motion controller. The HUD floats in front of you, and
-menus, loading screens and cinematics appear on a floating screen. VR works in
+your head and aim with a motion controller. Your health and ammunition show on
+your wrists, menus grow out of your hand, and loading screens and cinematics
+appear on a floating screen. VR works in
 the single-player campaign and in multiplayer, and needs nothing beyond your
 Quake 4 game files.
 
@@ -15,7 +16,8 @@ hardware, so please report how it runs on yours (see
 
 **In this guide:** [what you need](#what-you-need) ·
 [quick start](#quick-start) · [turning VR on](#turning-vr-on) ·
-[controls](#controls) · [aiming and weapons](#aiming-and-weapons) ·
+[VR Mode and headset detection](#vr-mode-and-headset-detection) ·
+[menus in VR](#menus-in-vr) · [your wrists](#health-and-ammunition-on-your-wrists) · [controls](#controls) · [aiming and weapons](#aiming-and-weapons) ·
 [your body](#your-body) · [comfort](#comfort) ·
 [seated or standing](#seated-or-standing) · [display](#display) ·
 [performance](#performance) · [weapon position](#weapon-position) ·
@@ -30,8 +32,10 @@ hardware, so please report how it runs on yours (see
    monitor.
 2. Start your headset's software (for example SteamVR or the Meta Quest Link
    app) and make it your system's active OpenXR runtime.
-3. Start openQ4, open **Settings → Game Options → Virtual Reality** and turn
-   **VR Mode** on (Enabled in the classic menus). The headset shows the menu on a floating screen.
+3. Start openQ4, open **Settings → Game Options → Virtual Reality** and set
+   **VR Mode** to **On** or **Automatic**. The headset shows the menu on a
+   floating screen. (**Not in 0.15.0:** if a VR runtime is installed, the title
+   screen asks once whether to play in VR by itself; **Yes** sets Automatic.)
 4. Stand (or sit) where you want to play, face forwards, and hold the
    weapon-hand thumbstick in for a second to recentre.
 5. Point at the menu with your right controller: a dot shows where it points,
@@ -66,9 +70,9 @@ on the same tab. If nothing appears in the headset, see
 ## Turning VR on
 
 1. Start your headset and its OpenXR runtime (for example SteamVR).
-2. In openQ4, open **Settings → Game Options → Virtual Reality** and turn
-   **VR Mode** on (Enabled in the classic menus). VR starts at once. The setting is saved, so the next
-   launch starts in VR too.
+2. In openQ4, open **Settings → Game Options → Virtual Reality** and set
+   **VR Mode** to **On** (or **Automatic**, below). VR starts at once. The
+   setting is saved, so the next launch starts in VR too.
 
 In the headset, point at a tab and pull the trigger to open it, or squeeze the
 weapon-hand grip to step to the next tab. The Virtual Reality tab holds the
@@ -78,11 +82,127 @@ the laser sight, vibration, the two-handed grip, the comfort vignette, physical
 crouching, the play space and (**not in 0.14.1**) your own body. The tables in
 this guide list every setting, including those you can only set in the console.
 
-When VR is on, the desktop window shows what your left eye sees. To turn VR off,
-turn **VR Mode** off again (Disabled in the classic menus; you can point at it in the headset).
+When VR is on, the desktop window shows what your left eye sees, or the
+floating screen while a menu is up (**not in 0.15.0**). To turn VR off, set
+**VR Mode** to **Off** again (you can point at it in the headset).
 
-From the console, `vr_enable 1` and `vr_enable 0` do the same, and you can
-launch with `+set vr_enable 1`.
+From the console, `vr_enable 1` and `vr_enable 0` do the same, `vr_enable 2`
+is Automatic, and you can launch with `+set vr_enable 1`.
+
+## VR Mode and headset detection
+
+**Not in 0.15.0.** VR Mode has three choices:
+
+- **Off** never asks your VR software for anything, so openQ4 starts exactly
+  as a desktop game.
+- **On** plays in VR whenever a headset is there, and waits for one that isn't
+  connected yet. This is what turning VR Mode on always did.
+- **Automatic** asks your VR runtime for a headset as the game starts. If one
+  answers, the game starts in VR (on OpenGL, when the renderer is left to
+  choose itself); if none does, it plays on the desktop. A headset you switch
+  on later doesn't take over in the middle of a fight: the menus show
+  **VR headset found** with **Play in VR**, and you switch when you're ready
+  (`vr_start` does the same).
+
+openQ4 finds your VR runtime by reading which one is set as active, without
+starting it: `XR_RUNTIME_JSON`, then on Windows the Khronos registry key, on
+Linux the `openxr/1/active_runtime.json` files. Only On, Automatic or **Look
+for Headset** actually ask the runtime, because asking can start it (SteamVR
+opens when a game first asks for it). With Automatic and SteamVR, expect
+SteamVR to open with openQ4.
+
+The first time openQ4 finds a VR runtime installed and you've never chosen a
+VR Mode, the title screen asks once: **play in VR by itself whenever a headset
+is connected?** **Yes** sets Automatic; **No** keeps VR off. Either answer is
+remembered and the question doesn't come back; `vr_offer reset` asks again.
+
+**Look for Headset** on the Virtual Reality tab (or `vr_detect`) asks the
+runtime now, whatever VR Mode is, and tells you what it found. Every decision
+is written to the log as a `VR_RUNTIME`, `VR_MODE`, `VR_OFFER` or `VR_DETECT`
+line, which helps when you report a problem.
+
+## Menus in VR
+
+**Not in 0.15.0.** During play the menus never take the world away. Press the
+menu button and a panel grows out of your off hand and stands above it, turned
+to face you, with the level still around you. It follows your hand when you
+move it, but a steady hand's small shake leaves it still, so what you point at
+stays put; hold it closer to read small text. Point with the weapon hand: a
+light beam runs from your hand to the panel, the button under it grows and
+lights up, and your hand ticks lightly as the pointer moves onto another
+control. You can also press the buttons with a fingertip of your weapon hand,
+as on a touch screen: bring the hand up to the panel, and the pointer follows
+your fingertip once it is within a few centimetres; push into the button to
+press it, with a firmer tick than a hover's. A hand that only rests near the
+panel presses nothing. The pause is nothing but its buttons, big and plain: Resume,
+Objectives, Save, Load, Restart, Settings, VR Setup, Quit to Menu and Exit. Set **vr_menuAnchor 0** for
+the screen hung in front of you instead; the title, loading screens and
+cinematics always use that screen.
+
+The HUD keeps out of your view too: your health and ammunition are on your
+wrists (see [Health and ammunition on your wrists](#health-and-ammunition-on-your-wrists)).
+
+The menus also adapt in other ways:
+
+- **VR SETUP** opens over the title or pause menu the first time VR starts:
+  seated or standing, **Measure My Height**, **Recentre View**, snap or smooth
+  turning, your weapon hand, the comfort vignette and **Status Display** (on
+  your wrists or a HUD in front of you). Open it again from
+  **VR SETUP** next to EXIT on the pause menu, **Comfort Setup** on the
+  Virtual Reality tab, or `vr_setup`.
+- **Settings → Game Options** opens on the Virtual Reality tab.
+- Settings that only change the desktop view leave the page while you're in
+  VR: the flat gun's position and field of view, and stereoscopic 3D.
+- Menu text is at least 25% larger (`ui_retainedVRTextScale`, from 1 to 2),
+  so it reads at the floating screen's distance.
+- Typing a name or a server address opens the game's own on-screen keyboard,
+  which you point at and click, instead of your desktop's.
+- Prompts show the controller's buttons, and the laser dot is the pointer.
+
+## Health and ammunition on your wrists
+
+**Not in 0.15.0.** In a headset there is no HUD in front of you. Instead, two
+small displays sit on your wrists, turned towards your face, so you read them at
+a glance however you hold your arms:
+
+- **Your weapon hand's wrist** shows the gun's own icon and, in large figures,
+  the rounds in its magazine with the rest you carry underneath. A weapon
+  without a magazine shows one count, and the blaster and the gauntlet, which
+  never run out, show the infinity sign. The bar under the figures empties with
+  the magazine; the figures turn amber when it runs low and red when it is
+  empty, with **RELOAD** (or **NO AMMO** when nothing is left) flashing
+  underneath. Change weapons and the new one's name shows for a moment.
+- **Your other wrist** shows your health and armor, each with its icon, its
+  figure and a bar. Below a quarter of your health the health figure, its bar
+  and the display's edge turn red and pulse. Underneath, rows appear only when
+  they matter: your air under water, a boss's health, your powerups and their
+  seconds left, a flag you carry, and the latest pickups and objective notices.
+
+The displays sit a few centimetres off each wrist: below the weapon hand's, out
+of the way of your sights, and above the other, as a watch would. They fade out
+when you bring one close to your face, for example while aiming down the gun,
+and the support hand's display dims while that hand holds a rifle's foregrip.
+When both hands come close together—for example cupping the Blaster's two-handed
+pistol grip or holding both wrists side by side—the health and armor display
+glides up and magnetically docks directly above the weapon display in one aligned
+unit so the two never overlap, then unclips smoothly back to the off-hand wrist
+when your hands part. Left-handed (**Weapon Hand: Left**) the two swap wrists.
+Vector and 3D-projected VR UI edges (wrist displays, world terminal brackets,
+hit arcs, menu pointer and laser rays) are analytically antialiased by default
+(`ui_antialias 1`). They take the colours of the HUD you would otherwise see:
+the Marine HUD's greens, or the Strogg HUD's yellows and oranges after Kane is
+Stroggified. The Awakening uses the Marine colours, as its HUD does.
+
+Only what you must see without looking down stays in front of your eyes:
+captions, red arcs round the middle of your view that point to where a hit came
+from, the weapon wheel while it is open, a vehicle's or turret's own sights and
+gauges, and in multiplayer the scores, timer, chat and announcements. Damage
+numbers and objective markers stay where they were.
+
+Prefer the classic HUD? Set **Status Display** to **HUD** on the Virtual
+Reality tab or in VR SETUP (`vr_hudMode 0`), and the whole HUD hangs in front
+of you as before (see [Display](#display)). `vr_wristWidth` sets how wide each
+display is, from 6 to 20 cm (11 by default).
 
 ### When the headset or runtime goes away
 
@@ -122,8 +242,8 @@ you can rebind them in **Settings → Controls** like any gamepad button.
 | B | Crouch | Back |
 | X | Reload | - |
 | Y | Flashlight | - |
-| Off-hand grip | Weapon wheel, or hold the gun in both hands | Previous tab |
-| Weapon-hand grip | Last weapon | Next tab |
+| Off-hand grip | Two-handed weapon grip (rifle foregrip or Blaster pistol grip); last weapon when `vr_twoHanded 0` | Previous tab |
+| Weapon-hand grip | Weapon wheel (hold) / last weapon (tap) | Next tab |
 | Off-hand stick click | Run / walk | - |
 | Weapon-hand stick click, held for a second | Recentre (**not in 0.14.1**) | - |
 | Menu button | Menu | Close menu |
@@ -135,25 +255,49 @@ you, the left stick turns, and holding the left stick in recentres. The face
 buttons stay where they are, so A still jumps and Y still toggles the
 flashlight.
 
-The table shows Meta Quest Touch controllers. Controllers with fewer buttons
-use these instead (**not in 0.14.1**; before, some had no flashlight or jump):
+The table shows Meta Quest Touch controllers. Other controllers map cleanly as
+follows:
 
 | Controller | Differences |
 | --- | --- |
+| Steam Frame | Native OpenXR profile (`XR_VALVE_frame_controller_interaction`, **after 0.15.0**): right A jumps, B crouches, X reloads, Y toggles the flashlight, Menu opens the menu, Right Grip opens the weapon wheel (tap for last weapon), Right Bumper switches to last weapon; left D-pad Up shows objectives/scores, Down opens quick chat, Right/Left cycle weapons, View shows objectives/scores, Left Bumper also opens the weapon wheel, and Left Grip holds weapons two-handed. |
 | Valve Index | Left B opens the menu. Squeeze the left trackpad firmly for the flashlight. |
 | HTC Vive wand | The trackpad is the stick. Press it to use it as buttons. Right pad: up crouches, down jumps, left and right turn, centre is the stick click. Left pad: up toggles the flashlight, down reloads, centre runs. The right menu button also crouches. A thumb resting on the right pad does nothing until you press. |
 | Windows Mixed Reality | Press the touchpad. Upper half: crouch (right) or flashlight (left). Lower half: jump (right) or reload (left). The thumbsticks work as on Touch. |
 
-Menus open on a floating screen in front of you, and the game world stays around
-you while the game is paused. Point your weapon-hand controller at the screen:
-a dot shows where it points, and the trigger clicks there like a mouse. The
-sticks and the A and B buttons work in menus too.
+During play, menus grow out of your off hand on a panel that stays above it
+(**not in 0.15.0**; see [Menus in VR](#menus-in-vr)), and the game world stays
+around you while the game is paused. Point your weapon-hand controller at the
+panel: a light beam runs from your hand to it, a round dot shows where it
+points, and the trigger clicks there like a mouse. The sticks and the A and B
+buttons work in menus too. Button prompts name your
+controller's buttons while you point (**after 0.15.0**; in 0.15.0 pointing
+switched them to keyboard keys, and the dot was square).
 
 In single player, screens in the world, such as door panels, lift calls and
 terminals, answer your weapon hand the same way: point at one and its cursor
 appears where your laser meets it. Characters you can talk to and things you
 can use also respond where you point. In multiplayer the server decides what
 you are looking at, so there they follow your view instead.
+
+**After 0.15.0**, in single player, you can also press those screens with a
+fingertip, the way you would a real one:
+
+- Reach out with your free hand: your off hand, or your weapon hand when you
+  have no weapon. Within about 6 cm of a screen, its cursor moves to the
+  point under your fingertip.
+- Push in until your fingertip meets the screen to press it. Each poke is one
+  click, a firm tick in that hand tells you it went in, and drawing your hand
+  back about 2 cm lets go. Resting a hand near a screen, or reaching through
+  it, presses nothing.
+- With **Your Body** set to With Arms (`vr_body 2`) the fingertip is the one
+  you see on your off hand. Otherwise, and for the weapon hand, it is a point
+  about 8 cm ahead of the controller, where a pointing finger would end.
+- Your hand ticks lightly each time the cursor, from your laser or your
+  fingertip, moves onto another button of a screen, as in the menus.
+  `vr_menuHaptics 0` turns these ticks off.
+- Holding the gun in both hands keeps the off hand on the gun, so it doesn't
+  press anything.
 
 ### Aiming and weapons
 
@@ -175,12 +319,35 @@ HUD crosshair only shows when you aim with your head.
   intends, wherever your gun hand hangs; they used to point the gun that way
   instead, which could start you facing a wall.
 
-To steady a gun, hold it in both hands: put your off hand in front of your
-weapon hand, where a rifle's foregrip would be, and squeeze its grip. The
-off-hand controller buzzes briefly, and the gun then points from your rear hand
-through your front hand until you let go. Squeezing the off-hand grip anywhere
-else opens the weapon wheel: turn your weapon hand towards the weapon you want
-and let go of the grip to switch to it.
+**After 0.15.0:** in single player, a gun pushed through a wall, a door or a
+crate, by reaching out or by walking up to it, can't shoot out of the far
+side. The shot starts just in front of what your gun went into and hits it,
+and the laser dot shows that. Rockets, grenades and other big shots also burst
+on the invisible barriers that stop them in a level; a gun pushed through one
+used to fire them from beyond it. Fire a rocket that way and you are caught
+in its blast, as you would be firing it at a wall at your feet. Multiplayer
+needed no change: shots there leave from your eyes.
+
+To steady a gun, hold it in both hands (**after 0.15.0**: off-hand grip is
+dedicated to two-handed weapon stabilization whenever `vr_twoHanded` is on, so
+it never triggers the weapon wheel by mistake):
+
+- **Rifles and heavy weapons**: bring your off hand forward onto the foregrip
+  and squeeze the off-hand grip. The off-hand controller ticks briefly, and the
+  gun points from your rear hand through your front hand until you let go.
+- **Blaster (pistol grip, after 0.15.0)**: cup your off hand around your weapon
+  hand's grip and squeeze the off-hand grip. Both hands steady the Blaster
+  together at your grip angle with no snap when you grab it.
+
+To switch weapons, hold the **weapon-hand grip** (or the **left bumper** on
+Steam Frame) to open the weapon wheel, or tap it quickly to swap to your last
+weapon (carried across level loads). While the wheel is open, turn your weapon
+hand or push either thumbstick in single player (the weapon-hand stick in
+multiplayer) toward a slot and release the grip to equip it.
+
+Interactive screens in the world highlight with **3D world-space "INTERACT"
+brackets** directly on the terminal in each stereo eye (**after 0.15.0**),
+replacing the misaligned flat 2D HUD brackets.
 
 The off-hand trigger zooms with a scoped weapon, such as the machinegun or the
 railgun: your whole view magnifies as the scope would, and the laser dot is
@@ -190,12 +357,32 @@ The controllers vibrate: your weapon hand with every shot, and both hands when
 you are hit, harder for bigger hits. **New in 0.15.0:** the lightning gun's
 beam and the gauntlet's blade hum in your hand too.
 
+**Not in 0.15.0.** The controllers tell you more:
+
+- **Where a hit came from.** The hand on that side feels it most, judged
+  from where your head faces; a hit from straight ahead or behind still
+  shakes both hands alike.
+- **Blasts nearby.** A rocket, a grenade, an exploding barrel or vehicle,
+  even a heavy Strogg's footfall, rumbles both hands with its screen shake,
+  harder the nearer and bigger it is, whether or not it hurts you.
+- **Reloading.** Your off hand, the one that goes to the gun, ticks with each
+  step you hear: the magazine out, the magazine in, the bolt, each shotgun
+  shell.
+- **Drawing a weapon.** Your weapon hand feels the new gun come up.
+- **Landing from a fall.** Both hands jolt, harder the farther you fell; an
+  ordinary jump stays still.
+
+Every pulse comes with a sound or something you see, so you never miss one by
+touch alone. To keep the shots and hits but turn the rest down or off, use
+`vr_hapticEvents` in the console.
+
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `vr_aimMode` | 1 | 1 aim with the controller, 0 aim with your head |
 | `vr_aimLaser` | 1 | 0 no marker, 1 laser dot, 2 laser dot and a beam from the gun |
-| `vr_twoHanded` | 1 | 1 the off-hand grip on the foregrip holds the gun in both hands, 0 it always opens the weapon wheel |
+| `vr_twoHanded` | 1 | 1 off-hand grip steadies rifles (foregrip) and the Blaster (pistol grip) in both hands; 0 off-hand grip switches to last weapon |
 | `vr_hapticStrength` | 1 | vibration strength, from 0 (off) to 1 (full) |
+| `vr_hapticEvents` | 1 | **Not in 0.15.0.** Vibration for blasts, reload steps, drawing a weapon and landing, from 0 (off) to 1; shots, hits, beams and the foregrip keep `vr_hapticStrength` alone |
 | `vr_leftHanded` | 0 | 1 holds the weapon in your left hand |
 
 ### Your body
@@ -211,7 +398,8 @@ stand, and arms that run from your shoulders to your hands.
 - Duck, lean or crouch in your room and your knees bend to follow, with your
   feet on the floor.
 - Your weapon hand stays on the gun's grip, and your arm bends at the elbow to
-  reach it wherever you hold it.
+  reach it wherever you hold it. **After 0.15.0** the hands are the size of
+  your body's (see [weapon position](#weapon-position)).
 - Your other hand follows its own controller. It goes back to the gun when you
   take the two-handed grip, and while the gun needs it: to reload, and to draw
   a weapon or put it away.
@@ -328,9 +516,10 @@ and the size of your play area.
 | --- | --- | --- |
 | `vr_renderScale` | 1.0 | multiplies the headset's recommended resolution (0.5-2.0); VR restarts by itself to apply it |
 | `vr_worldScale` | 39.37 | game units per metre; lower makes the world feel bigger |
+| `vr_hudMode` | 1 | **Not in 0.15.0.** Status Display: 1 on your wrists, 0 the whole HUD in front of you |
 | `vr_hudDistance` | 1.4 | HUD distance in metres |
-| `vr_hudWidth` | 1.2 | HUD width in metres |
-| `vr_hudHeightOffset` | -0.1 | HUD height relative to your eyes, in metres, when you aim with the controller (head aiming centres the HUD so its crosshair lines up) |
+| `vr_hudWidth` | 2.0 | **VR HUD Size** on the Virtual Reality tab: width in metres of the floating VR HUD layer (0.8–3.0 in settings, up to 4.0 in console; upgraded from 1.2 after 0.15.0) |
+| `vr_hudHeightOffset` | -0.3 | HUD height relative to your eyes, in metres, when you aim with the controller (head aiming centres the HUD so its crosshair lines up) |
 | `vr_screenDistance` | 2.5 | menu and cinematic screen distance in metres |
 | `vr_screenWidth` | 3.0 | menu and cinematic screen width in metres |
 | `vr_mirror` | 1 | desktop window: 0 black, 1 left eye, 2 the floating screen |
@@ -347,6 +536,14 @@ The floating screen and the HUD take the shape of the game window, so menus
 look the same as on your monitor. Mirrors and other reflective surfaces show
 each eye its own reflection.
 
+With **Status Display** set to **HUD**: **after 0.15.0**, when you aim with the controller, the HUD hangs below your
+line of sight, its top edge at about eye level: glance down for your health
+and ammunition, and the middle of your view stays clear for what you are
+shooting at. In 0.15.0 it sat 0.1 m below eye level, with its panels around
+the middle of your view. If your configuration still holds that old height,
+openQ4 moves it to the new one once; any other height you chose stays. For the
+old placement, set `vr_hudHeightOffset -0.1`.
+
 Multiplayer objective markers show flag bases and DeadZone zones on the HUD.
 Their symbols show status, with distance as the only text. They follow your
 head rather than your aim, keep to the HUD's size, distance and height, and
@@ -358,6 +555,21 @@ into each other, and a fast head turn starts afresh instead of smearing. The
 automatic setting (`r_temporalAA 2`) leaves it off in VR, because the headset
 already renders at its own resolution. Dynamic resolution stays off in VR. MSAA
 (`r_multiSamples`) and SMAA work as well.
+
+## Sound
+
+**Not in 0.15.0.** In VR, sounds come from where they are around your head.
+The game turns on 3D headphone audio (HRTF) by itself while it presents to a
+headset, because a headset's speakers sit on your ears, and turns it off again
+when you go back to the desktop. Your **Headphone HRTF** choice in Settings,
+Audio is for the desktop and is left as you set it.
+
+3D headphone audio changes the tone of sounds in the world: they lose some
+bass beside your own weapon and the music. If you would rather not have it in
+VR, or your headset plays through room speakers, turn **Headset 3D Audio** off
+on the Virtual Reality tab of Game Options (`vr_hrtf 0`); the headset then
+follows your Headphone HRTF choice too. The change takes a moment and does not
+interrupt the sound.
 
 ## Performance
 
@@ -381,8 +593,16 @@ eyes, and dynamic resolution stays off, so the image stays steady.
 
 ## Weapon position
 
-Each gun appears full size in your hand, gripped where its own model holds it,
-with its barrel pointing along your controller's aim and the laser. If a gun
+Each gun appears in your hand gripped where its own model holds it, with its
+barrel pointing along your controller's aim and the laser. Quake 4 builds its
+first-person guns, and the hands holding them, at about half life size, which
+a flat screen never shows. **After 0.15.0** openQ4 draws them 1.75 times as
+large in VR, so the hands match your own body's arms and the machinegun is
+about as long as a real rifle; in 0.15.0 the hands looked like a child's.
+A long gun reaches further back too: held close to your chest, the rocket
+launcher's rear comes up to your face, as a real one would rest on your
+shoulder, so hold it a little further out. `vr_weaponScale` sets the size,
+and 1 draws them as modelled. If a gun
 still doesn't sit naturally, nudge it relative to the controller:
 
 | Setting | Default | Direction |
@@ -390,7 +610,9 @@ still doesn't sit naturally, nudge it relative to the controller:
 | `vr_weaponOffsetX` | 0 | along the controller's aim, in game units |
 | `vr_weaponOffsetY` | 0 | to the controller's left |
 | `vr_weaponOffsetZ` | 0 | up |
-| `vr_weaponPitch` | 0 | tilt in degrees; positive tilts down |
+| `vr_weaponPitch` | 0 | **Weapon Aim Pitch** on the Virtual Reality tab: tilts hand-aimed weapons, shots, laser sight and menu pointer in degrees (-45 to 45); positive tilts down (**after 0.15.0** tilts both the model and the aim) |
+| `vr_weaponYaw` | 0 | **Weapon Aim Yaw** on the Virtual Reality tab: turns hand-aimed weapons, shots, laser sight and menu pointer in degrees (-30 to 30); positive turns left (**after 0.15.0**) |
+| `vr_weaponScale` | 1.75 | size of the gun and the hands holding it, from 0.5 to 3; 1 is the size Quake 4 models them at (**after 0.15.0**) |
 
 If you played an earlier openQ4 VR build, its old offsets of -5 and -3 push the
 gun out of your hand, so openQ4 resets that pair to 0 once at startup.
@@ -457,6 +679,18 @@ draws both eyes on a phone-class graphics chip.
 Enter `vr_status` in the console to see the runtime, headset, session state,
 resolution and refresh rate openQ4 is using. `vr_debug 1` logs session events.
 
+- **The game sits on the splash screen after you turn VR on**: it is preparing
+  shaders, not frozen. With VR on, openQ4 switches an automatic Rendering
+  Backend from Vulkan to OpenGL, and the first OpenGL start builds your
+  graphics driver's shader cache. In **0.15.0** this takes about four minutes
+  with no sign of progress, and closing the game before it finishes means the
+  next start begins again from scratch. Leave it running once; later starts
+  take seconds. **After 0.15.0** it takes about a minute (longer on a busy PC),
+  and a bar moves along the bottom of the splash while it works. To get back to the
+  desktop game in the meantime, change the line to `seta vr_enable "0"` in
+  `openQ4Config.cfg`, in the `baseoq4` folder of your
+  [save folder](input-settings.md#config-files)
+  (`%LOCALAPPDATA%\openQ4` on Windows).
 - **"no runtime is available"**: no OpenXR runtime is installed or active. Set
   one as active in its own settings, for example in SteamVR under
   **Settings → OpenXR**.
@@ -486,8 +720,9 @@ resolution and refresh rate openQ4 is using. `vr_debug 1` logs session events.
   about your room never causes it, so room scale is the gentlest way to move.
 - **The world feels too big or too small**: change `vr_worldScale` (lower makes
   the world bigger).
-- **The HUD is hard to read or too close**: change `vr_hudDistance`,
-  `vr_hudWidth` and `vr_hudHeightOffset`.
+- **The HUD is hard to read, too close, or in the way**: change `vr_hudDistance`,
+  `vr_hudWidth` and `vr_hudHeightOffset` (more negative hangs it lower).
+- **The gun or the hands look too big or too small**: change `vr_weaponScale`.
 - **One arm hangs at your side**: its controller has lost tracking (asleep,
   out of the sensors' view, or its battery is flat). It follows again as soon
   as the runtime tracks it.
@@ -543,8 +778,21 @@ General settings (the others are in the sections above):
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `vr_enable` | 0 | 1 plays in VR (**VR Mode** on the Virtual Reality tab); takes effect at once |
+| `vr_enable` | 0 | **VR Mode** on the Virtual Reality tab: 0 off, 1 on (plays in VR whenever a headset is there), 2 automatic (**not in 0.15.0**: VR when a headset answers at launch, else the desktop, offering one that connects later); takes effect at once |
+| `vr_offerAnswered` | 0 | **Not in 0.15.0.** 1 once you answered the title screen's one-time question about playing in VR |
+| `vr_setupDone` | 0 | **Not in 0.15.0.** 1 once VR SETUP opened at your first VR entry |
+| `vr_detect` | | **Not in 0.15.0.** Command: asks your VR runtime for a headset now and reports it |
+| `vr_start` | | **Not in 0.15.0.** Command: with Automatic, plays in VR on a headset it found after launch |
+| `vr_setup` | | **Not in 0.15.0.** Command: opens VR SETUP over the title or pause menu |
+| `vr_offer` | | **Not in 0.15.0.** Command: `status`, `yes`, `no`, `open`, or `reset` to ask the one-time question again |
+| `ui_retainedVRTextScale` | 1.25 | **Not in 0.15.0.** Menu text size while in VR, at least your usual text size |
+| `vr_menuAnchor` | 1 | **Not in 0.15.0.** Menus during play: 1 on a panel that grows out of your off hand, 0 on the screen hung in front of you |
+| `vr_menuWidth` | 0.5 | **Not in 0.15.0.** Width of the off-hand menu panel in metres (0.3 to 1.2) |
+| `vr_hudMode` | 1 | **Not in 0.15.0.** Status Display: 1 health and armor on your off-hand wrist and ammunition on your weapon hand's, with only captions, damage direction, the weapon wheel, vehicle HUDs and the multiplayer overlay in front of you; 0 the whole HUD in front of you |
+| `vr_wristWidth` | 0.11 | **Not in 0.15.0.** Width of each wrist display in metres (0.06-0.2) |
+| `vr_menuHaptics` | 1 | **Not in 0.15.0.** 1 ticks the pointing hand as the pointer moves onto another control, and the off hand as its panel opens; **after 0.15.0** also on a world screen's controls (single player), with a firmer tick for each click and fingertip press |
 | `vr_pauseOnFocusLoss` | 1 | single player: 1 opens the pause menu when the headset comes off or its own menu takes the controllers |
+| `vr_hrtf` | 1 | **Not in 0.15.0.** Headset 3D Audio: 1 uses 3D headphone audio (HRTF) while the game presents to a headset, whatever Headphone HRTF is set to for the desktop; 0 makes the headset follow that setting |
 | `vr_mirror` | 1 | desktop window: 0 black, 1 left eye, 2 the floating screen |
 | `vr_debug` | 0 | 1 logs VR session events, 2 also logs every frame (for problem reports) |
 

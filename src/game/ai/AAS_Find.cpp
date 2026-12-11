@@ -8,8 +8,8 @@ This file has all aas search classes.
 ===============================================================================
 */
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "AI.h"
@@ -58,7 +58,7 @@ bool rvAASFindGoalForHide::TestArea( class idAAS *aas, int areaNum, const aasAre
 	int	PVSAreas[ idEntity::MAX_PVS_AREAS ];
 
 	numPVSAreas = gameLocal.pvs.GetPVSAreas( idBounds( area.center ).Expand( 16.0f ).TranslateSelf(idVec3(0,0,1)), PVSAreas, idEntity::MAX_PVS_AREAS );
-	if ( !gameLocal.pvs.InCurrentPVS( hidePVS, PVSAreas, numPVSAreas ) ) {
+	if ( numPVSAreas > 0 && !gameLocal.pvs.InCurrentPVS( hidePVS, PVSAreas, numPVSAreas ) ) {
 		return true;
 	}
 
@@ -115,8 +115,20 @@ rvAASFindGoalForAttack::rvAASFindGoalForAttack
 ============
 */
 rvAASFindGoalForAttack::rvAASFindGoalForAttack( idAI* _owner ) {
-	owner		= _owner;
-	cachedIndex = 0;
+	owner			= _owner;
+	cachedIndex		= 0;
+	cachedAreaNum	= 0;
+	enemyOrigin.Zero();
+	isHordeSearch	= false;
+	targetPVS.i		= -1;
+	targetPVS.h		= 0;
+	bestGoal.areaNum = 0;
+	bestGoal.origin.Zero();
+	bestGoalScore	= -idMath::INFINITY;
+	testedCount		= 0;
+	validTested		= 0;
+	sampleCursor	= 0;
+	sampleStride	= 1;
 }
 
 /*
@@ -134,11 +146,19 @@ rvAASFindGoalForAttack::Init
 */
 void rvAASFindGoalForAttack::Init ( void ) {
 	// setup PVS
+	if ( !owner || !owner->enemy.ent ) {
+		targetPVS.i = -1;
+		return;
+	}
 	int	numPVSAreas;
+	enemyOrigin = owner->enemy.ent->GetPhysics()->GetOrigin();
+	isHordeSearch = owner->HordeTargeting();
 	numPVSAreas = gameLocal.pvs.GetPVSAreas( owner->enemy.ent->GetPhysics()->GetAbsBounds(), PVSAreas, idEntity::MAX_PVS_AREAS );
 	targetPVS	= gameLocal.pvs.SetupCurrentPVS( PVSAreas, numPVSAreas );
 	
-	cachedGoals.SetGranularity ( 1024 );
+	cachedGoals.SetGranularity ( 64 );
+	seenAreas.SetGranularity ( 64 );
+	seenAreas.SetNum( 0, false );
 }
 
 /*
@@ -147,7 +167,10 @@ rvAASFindGoalForAttack::Finish
 ============
 */
 void rvAASFindGoalForAttack::Finish ( void ) {
-	gameLocal.pvs.FreeCurrentPVS( targetPVS );
+	if ( targetPVS.i >= 0 ) {
+		gameLocal.pvs.FreeCurrentPVS( targetPVS );
+		targetPVS.i = -1;
+	}
 }
 
 /*
@@ -159,18 +182,37 @@ bool rvAASFindGoalForAttack::TestArea( class idAAS *aas, int areaNum, const aasA
 	int	numPVSAreas;
 	int	PVSAreas[ idEntity::MAX_PVS_AREAS ];
 
+	if ( !owner || !owner->enemy.ent || targetPVS.i < 0 ) {
+		return false;
+	}
+
+	// Cap Horde goal collection once enough local attack spots are gathered and
+	// avoid duplicating area candidates if SPFA re-relaxes the same area.
+	if ( isHordeSearch && cachedGoals.Num() >= 128 ) {
+		return false;
+	}
+	if ( seenAreas.FindIndex( areaNum ) >= 0 ) {
+		return false;
+	}
+	seenAreas.Append( areaNum );
+
 	cachedAreaNum = areaNum;
 
-	// If the whole area is out of range then skip it
-	float range;
-	range = area.bounds.ShortestDistance ( owner->enemy.lastKnownPosition );
-	if ( range > owner->combat.attackRange[1] ) {
-		return false;
+	// If the whole area is out of range then skip it (consistent enemyOrigin across TestArea/TestPoint)
+	const float maxRange = owner->combat.attackRange[1];
+	if ( area.bounds.IsCleared() ) {
+		if ( ( area.center - enemyOrigin ).LengthSqr() > Square( maxRange ) ) {
+			return false;
+		}
+	} else {
+		if ( area.bounds.ShortestDistance( enemyOrigin ) > maxRange ) {
+			return false;
+		}
 	}
 
 	// Out of pvs?
 	numPVSAreas = gameLocal.pvs.GetPVSAreas( idBounds( area.center ).Expand( 16.0f ), PVSAreas, idEntity::MAX_PVS_AREAS );
-	return gameLocal.pvs.InCurrentPVS( targetPVS, PVSAreas, numPVSAreas );
+	return numPVSAreas > 0 && gameLocal.pvs.InCurrentPVS( targetPVS, PVSAreas, numPVSAreas );
 }
 
 /*
@@ -179,37 +221,44 @@ rvAASFindGoalForAttack::TestPoint
 ============
 */
 bool rvAASFindGoalForAttack::TestPoint ( class idAAS *aas, const idVec3& point, const float zAllow ) {
-	float dist;
-	
+	if ( !owner || !owner->enemy.ent ) {
+		return false;
+	}
+	if ( isHordeSearch && cachedGoals.Num() >= 128 ) {
+		return false;
+	}
+
+	const bool canFly = ( owner->move.moveType == MOVETYPE_FLY );
 	idVec3 localPoint = point;
-	float bestZ = owner->enemy.ent->GetPhysics()->GetOrigin().z;
-	if ( bestZ > localPoint.z ) {
-		if ( bestZ > zAllow ) {
-			localPoint.z = zAllow;
-		} else {
-			localPoint.z = bestZ;
+	if ( canFly && zAllow > localPoint.z ) {
+		float bestZ = enemyOrigin.z;
+		if ( bestZ > localPoint.z ) {
+			localPoint.z = Min( bestZ, zAllow );
 		}
 	}
 
 	// Out of attack range?
-	dist = (localPoint - owner->enemy.ent->GetPhysics()->GetOrigin ( )).LengthFast ( );
-	if ( dist < owner->combat.attackRange[0] || dist > owner->combat.attackRange[1] ) {
+	const float distSqr = ( localPoint - enemyOrigin ).LengthSqr();
+	if ( distSqr < Square( owner->combat.attackRange[0] ) || distSqr > Square( owner->combat.attackRange[1] ) ) {
 		return false;
 	}
 
 	// If tethered make sure the point is within the tether range
 	if ( owner->tether ) {
-		idVec3 localPoint = point;
-		float bestZ = owner->tether.GetEntity()->GetPhysics()->GetOrigin().z;
-		if ( bestZ > localPoint.z ) {
-			if ( bestZ > zAllow ) {
-				localPoint.z = zAllow;
-			} else {
-				localPoint.z = bestZ;
+		idVec3 tetherPoint = localPoint;
+		if ( canFly && zAllow > tetherPoint.z ) {
+			float bestZ = owner->tether.GetEntity()->GetPhysics()->GetOrigin().z;
+			if ( bestZ > tetherPoint.z ) {
+				tetherPoint.z = Min( bestZ, zAllow );
 			}
 		}
-		if ( !owner->tether->ValidateDestination ( owner, localPoint ) ) {
+		if ( !owner->tether->ValidateDestination ( owner, tetherPoint ) ) {
 			return false;
+		}
+		// Keep the validated flying tether altitude so the goal does not immediately fail
+		// tether validation on the next frame.
+		if ( canFly ) {
+			localPoint = tetherPoint;
 		}
 	}
 	
@@ -226,11 +275,14 @@ rvAASFindGoalForAttack::TestCachedGoal
 ============
 */
 bool rvAASFindGoalForAttack::TestCachedGoal ( int index ) {
+	if ( !owner || !owner->enemy.ent ) {
+		return false;
+	}
 	const aasGoal_t& goal = cachedGoals[index];
 	
 	// Out of attack range?
-	float dist = (goal.origin - owner->enemy.ent->GetPhysics()->GetOrigin ( ) ).LengthFast ( );
-	if ( dist < owner->combat.attackRange[0] || dist > owner->combat.attackRange[1] ) {
+	const float distSqr = ( goal.origin - owner->enemy.ent->GetPhysics()->GetOrigin() ).LengthSqr();
+	if ( distSqr < Square( owner->combat.attackRange[0] ) || distSqr > Square( owner->combat.attackRange[1] ) ) {
 		return false;
 	}	
 
@@ -256,6 +308,71 @@ bool rvAASFindGoalForAttack::TestCachedGoals ( int count, aasGoal_t& goal ) {
 	int i;
 	
 	goal.areaNum = 0;
+	if ( !owner || !owner->enemy.ent ) {
+		return false;
+	}
+
+	// openQ4 MP-26: in Horde, first sample a coprime spread across the local
+	// BFS prefix (near-to-mid combat zone) so ranged shooters step into diverse
+	// unobstructed crossfire angles nearby instead of trekking across the map;
+	// only fall back to the distant tail if no local spot is valid.
+	if ( owner->HordeTargeting() && gameLocal.mpGame.HordeSwarmCoordActive() ) {
+		const int total = cachedGoals.Num();
+		if ( total <= 0 ) {
+			return false;
+		}
+		const int nearCap = Min( total, 96 );
+		if ( testedCount == 0 ) {
+			int stride = ( nearCap > 16 ) ? Max( 1, nearCap / 16 ) : 1;
+			while ( stride < nearCap ) {
+				int a = stride;
+				int b = nearCap;
+				while ( b != 0 ) {
+					const int t = a % b;
+					a = b;
+					b = t;
+				}
+				if ( a == 1 ) {
+					break;
+				}
+				stride++;
+			}
+			sampleStride = ( stride < nearCap ) ? stride : 1;
+			sampleCursor = ( owner->entityNumber * 5 ) % nearCap;
+		}
+		const int perCall = Max( count * 2, 4 );
+		for ( i = 0; i < perCall && testedCount < total; i++, testedCount++ ) {
+			const int idx = ( testedCount < nearCap )
+				? ( ( sampleCursor + testedCount * sampleStride ) % nearCap )
+				: testedCount;
+			if ( !TestCachedGoal( idx ) ) {
+				continue;
+			}
+			validTested++;
+			float score = 0.0f;
+			if ( !gameLocal.mpGame.HordeScoreAttackPos( owner, cachedGoals[ idx ].origin, score ) ) {
+				goal = cachedGoals[ idx ];
+				return true;
+			}
+			if ( bestGoal.areaNum == 0 || score > bestGoalScore ) {
+				bestGoal = cachedGoals[ idx ];
+				bestGoalScore = score;
+			}
+			// Clear firing lane in an uncrowded crossfire sector, or enough valid
+			// candidates inspected: pick the best spot without stalling further.
+			if ( ( bestGoalScore >= 210.0f && validTested >= 3 ) || validTested >= 8 ) {
+				goal = bestGoal;
+				return true;
+			}
+		}
+		// Finish as soon as the near prefix yielded at least one valid spot,
+		// or once the full cache has been exhausted.
+		if ( bestGoal.areaNum != 0 && ( testedCount >= nearCap || testedCount >= 48 || testedCount >= total ) ) {
+			goal = bestGoal;
+			return true;
+		}
+		return testedCount < total;
+	}
 	
 	// Test as many points as we are allowed to test
 	for ( i = 0; i < count && cachedIndex < cachedGoals.Num(); cachedIndex ++, i ++ ) {
@@ -303,14 +420,19 @@ rvAASFindGoalForTether::TestArea
 ============
 */
 bool rvAASFindGoalForTether::TestArea( class idAAS *aas, int areaNum, const aasArea_t& area ) {
+	if ( !tether ) {
+		return false;
+	}
 	// Test super class first
 	if ( !idAASCallback::TestArea ( aas, areaNum, area ) ) {
 		return false;
 	}
 
 	// Make sure the area bounds is remotely valid for the tether
-	idBounds tempBounds = area.bounds;
-	tempBounds[1].z = area.ceiling;
+	idBounds tempBounds = area.bounds.IsCleared() ? idBounds( area.center ) : area.bounds;
+	if ( area.ceiling > tempBounds[1].z ) {
+		tempBounds[1].z = area.ceiling;
+	}
 	if ( !tether->ValidateBounds ( tempBounds ) ) {
 		return false;
 	}
@@ -323,17 +445,15 @@ rvAASFindGoalForTether::TestPoint
 ============
 */
 bool rvAASFindGoalForTether::TestPoint ( class idAAS* aas, const idVec3& point, const float zAllow ) {
-	if ( !tether ) {
+	if ( !tether || !owner ) {
 		return false;
 	}	
 	
 	idVec3 localPoint = point;
-	float bestZ = tether->GetPhysics()->GetOrigin().z;
-	if ( bestZ > localPoint.z )	{
-		if ( bestZ > zAllow ) {
-			localPoint.z = zAllow;
-		} else {
-			localPoint.z = bestZ;
+	if ( owner->move.moveType == MOVETYPE_FLY && zAllow > localPoint.z ) {
+		float bestZ = tether->GetPhysics()->GetOrigin().z;
+		if ( bestZ > localPoint.z ) {
+			localPoint.z = Min( bestZ, zAllow );
 		}
 	}
 	if ( !tether->ValidateDestination ( owner, localPoint ) ) {

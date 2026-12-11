@@ -49,8 +49,8 @@
 //		As a result, it approximates "advancing".
 //		
 ///////////////////////////////////////////////////////////////////////////////////
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 
 ///////////////////////////////////////////////////////////////////////////////////
@@ -84,22 +84,17 @@ const float							TEST_TEAMMATE_DIST	= 150.0f;
 ///////////////////////////////////////////////////////////////////////////////
 // aasFeature_s::Normal
 ///////////////////////////////////////////////////////////////////////////////
-idVec3&	aasFeature_s::Normal()
+idVec3	aasFeature_s::Normal() const
 {
-	static idVec3 n(0,0,0);
-	n[0] = ((float)(normalx) / 127.0f) - 1.0f;
-	n[1] = ((float)(normaly) / 127.0f) - 1.0f;
-	return n;
+	return idVec3( ( (float)normalx / 127.0f ) - 1.0f, ( (float)normaly / 127.0f ) - 1.0f, 0.0f );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
 // aasFeature_s::Origin()
 ///////////////////////////////////////////////////////////////////////////////
-idVec3& aasFeature_s::Origin()
+idVec3 aasFeature_s::Origin() const
 {
-	static idVec3 o;
-	o.Set((float)x, (float)y, (float)z);
-	return o;
+	return idVec3( (float)x, (float)y, (float)z );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -239,18 +234,33 @@ struct rvTest
 	}
 
 	///////////////////////////////////////////////////////////////////////////
+	// IsActive - Returns true if this test has bounds or weight
+	///////////////////////////////////////////////////////////////////////////
+	bool			IsActive() const
+	{
+		return (mMin>-1.0f || mMax<1.0f || mWeight!=0.0f);
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	// Test - Records the value out of the range and returns true if succeeded
 	///////////////////////////////////////////////////////////////////////////
 	bool			Test(float Value, float MaxScale=1.0f)	
 	{
-		if (mMin>-1.0f || mMax<1.0f || mWeight!=0.0f)
+		if (IsActive())
 		{
 			mValue = Value;
 			if (MaxScale!=1.0f)
 			{
 				mValue /= MaxScale;
 			}
-			mValue = (mValue-mMin) / (mMax-mMin);	// Now Scale It [0.0, 1.0] Of Min And Max
+			const float span = mMax - mMin;
+			if ( span <= 0.0f )
+			{
+				const bool ok = ( mValue >= mMin && mValue <= mMax );
+				mValue = ok ? 0.5f : 0.0f;
+				return ok;
+			}
+			mValue = (mValue-mMin) / span;			// Now Scale It [0.0, 1.0] Of Min And Max
 			return (mValue>=0.0f && mValue<=1.0f);	// If Not In [0.0, 1.0], Test Fails
 		}
 		return true;	// Test Is Not Active
@@ -358,21 +368,59 @@ struct rvTestSet
 	}
 
 	///////////////////////////////////////////////////////////////////////////
+	// TestNoDistance - Runs direction/facing/direction-dot checks without distance
+	///////////////////////////////////////////////////////////////////////////
+	bool			TestNoDistance(aasFeature_t* f, float& straightDistance)
+	{
+		// First Compute The Direction
+		//-----------------------------
+		idVec3 origin	= mOrigin;
+		mDirection		= f->Origin() - origin;
+
+		// If Project Origin Is True, Then Move Origin Along Facing Vector
+		//-----------------------------------------------------------------
+		if (mProjectOrigin && mFacing.LengthSqr() > VECTOR_EPSILON)
+		{
+			mDirection.ProjectOntoVector(mFacing);
+			origin	   += mDirection;
+			mDirection	= f->Origin() - origin;
+		}
+
+		straightDistance = mDirection.Normalize();
+
+		// THE FACING TEST
+		//-----------------
+		if (!mFacingDot.Test(f->Normal()*mFacing))
+		{
+			return false;
+		}
+
+		// THE DIRECTION TEST
+		//--------------------
+		if (!mDirectionDot.Test(f->Normal()*mDirection))
+		{
+			return false;
+		}
+		return true;
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	// Test - This is the actuall feature test
 	///////////////////////////////////////////////////////////////////////////
 	bool			Test(aasFeature_t* f, float distance=0.0f)
 	{
 		// First Compute The Direction
 		//-----------------------------
-		mDirection		= f->Origin() - mOrigin;
+		idVec3 origin	= mOrigin;
+		mDirection		= f->Origin() - origin;
 
 		// If Project Origin Is True, Then Move Origin Along Facing Vector
 		//-----------------------------------------------------------------
-		if (mProjectOrigin)
+		if (mProjectOrigin && mFacing.LengthSqr() > VECTOR_EPSILON)
 		{
 			mDirection.ProjectOntoVector(mFacing);
-			mOrigin	   += mDirection;
-			mDirection	= f->Origin() - mOrigin;
+			origin	   += mDirection;
+			mDirection	= f->Origin() - origin;
 		}
 
 		// If No Override On Distance, Compute It By Normalizing The Direction
@@ -503,6 +551,13 @@ struct rvAASTacticalSensorLocal : rvAASTacticalSensor
 	int						mLookStartTime;
 	float					mLookStopDist;
 
+	// openQ4: features this owner recently failed to reach; searches skip them
+	// until the time runs out. Transient like mReserved: never saved.
+	enum { MAX_REJECTED = 8 };
+	aasFeature_t*			mRejected[MAX_REJECTED];
+	int						mRejectedUntil[MAX_REJECTED];
+	int						mRejectedNext;
+
 
 
 
@@ -535,12 +590,16 @@ struct rvAASTacticalSensorLocal : rvAASTacticalSensor
 	// Feature Testing
 	///////////////////////////////////////////////////////////////////////////////
 	void			TestSetupCurrentValues();
+	bool			TestValidExceptOwnerDistance(aasFeature_t* f, float& ownerStraightDistance);
 	bool			TestValid(aasFeature_t* f, float walkDistanceToFeature);
 	bool			TestValidWithCurrentState(aasFeature_t* f=0);
 
 	// Feature Reservation
 	///////////////////////////////////////////////////////////////////////////////
 	void			Reserve(aasFeature_t* f);
+	void			Reject(aasFeature_t* f, int durationMs);
+	void			ClearRejected();
+	bool			IsRejected(const aasFeature_t* f) const;
 
 	// Access To Results
 	///////////////////////////////////////////////////////////////////////////////
@@ -624,6 +683,7 @@ void			rvAASTacticalSensorLocal::Clear()
 	mLookStopDist			= 0.0f;
 	mSearchName				= "";
 	mFeatures.Clear();
+	ClearRejected();
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -669,6 +729,8 @@ void	rvAASTacticalSensorLocal::Restore(idRestoreGame *savefile)
 	mNear		= 0;
 	mLook		= 0;
 	mReserved	= 0;
+	mReservedOrigin.Zero();
+	ClearRejected();
 
 	// Read The Save File Search Parameters
 	//--------------------------------------
@@ -702,6 +764,12 @@ void	rvAASTacticalSensorLocal::Restore(idRestoreGame *savefile)
 ///////////////////////////////////////////////////////////////////////////////
 void	rvAASTacticalSensorLocal::Update()
 {
+	// Skip non-AI owners (e.g. idPlayer) unless tactical debug display is active.
+	if (!mOwnerAI && !ai_showTacticalFeatures.GetInteger() && !ai_debugTactical.GetInteger())
+	{
+		return;
+	}
+
 	idAAS* aas = (mOwnerAI)?(mOwnerAI->aas):(gameLocal.GetAAS(0));
 	if (!aas || !aas->GetFile() || !aas->GetFile()->GetNumFeatures() || !mOwner || mOwner->IsHidden())
 	{
@@ -713,6 +781,10 @@ void	rvAASTacticalSensorLocal::Update()
 	idVec3			velocityFwd			= mOwner->GetPhysics()->GetLinearVelocity();
 	const idVec3&	ownerOrigin			= mOwner->GetPhysics()->GetOrigin();
 	int				ownerAreaNum		= mOwnerAI ? mOwnerAI->PointReachableAreaNum ( ownerOrigin ) : aas->PointReachableAreaNum(ownerOrigin, mOwner->GetPhysics()->GetBounds(), (AREA_REACHABLE_WALK|AREA_REACHABLE_FLY) );
+	if ( ownerAreaNum <= 0 || ownerAreaNum >= file->GetNumAreas() )
+	{
+		return;
+	}
 	aasFeature_t*	feature				= 0;
 	const aasArea_t&		area				= file->GetArea(ownerAreaNum);
 	idActor*		teammate			= NULL;
@@ -720,7 +792,7 @@ void	rvAASTacticalSensorLocal::Update()
 	float			featureDotLeft		= 0.0f;
 	float			featureDotDirection	= 0.0f;
 	float			teammateDistance	= 0.0f;
-	float			closestDistance		= 0.0f;
+	float			closestDistSqr		= Square( MIN_NEAR_DISTANCE );
 	idVec3			velocityLeft;
 	idVec3			velocityDown;
 	idVec3			featureDirection;
@@ -732,10 +804,11 @@ void	rvAASTacticalSensorLocal::Update()
 	//--------------------------------------------
 	if (mNear)
 	{
-		closestDistance = mNear->Origin().Dist(ownerOrigin);
-		if (closestDistance>MIN_NEAR_DISTANCE)
+		closestDistSqr = (mNear->Origin() - ownerOrigin).LengthSqr();
+		if (closestDistSqr > Square( MIN_NEAR_DISTANCE ))
 		{
 			mNear = 0;
+			closestDistSqr = Square( MIN_NEAR_DISTANCE );
 		}
 	}
 
@@ -746,17 +819,14 @@ void	rvAASTacticalSensorLocal::Update()
 	{
 		for (int areaFeatureNum=0; areaFeatureNum<area.numFeatures; areaFeatureNum++)
 		{
-			feature				 = & (file->GetFeature(file->GetFeatureIndex(area.firstFeature+areaFeatureNum)));
+			feature = & (file->GetFeature(file->GetFeatureIndex(area.firstFeature+areaFeatureNum)));
 			if (feature!=mNear)
 			{
-				featureDirection	 = feature->Origin();
-				featureDirection	-= ownerOrigin;
-				featureDistance		 = featureDirection.NormalizeFast();
-
-				if (featureDistance<MIN_NEAR_DISTANCE && (!mNear || featureDistance<closestDistance))
+				const float distSqr = (feature->Origin() - ownerOrigin).LengthSqr();
+				if (distSqr < closestDistSqr)
 				{
 					mNear			 = feature;
-					closestDistance	 = featureDistance;
+					closestDistSqr	 = distSqr;
 				}
 			}
 		}
@@ -774,90 +844,104 @@ void	rvAASTacticalSensorLocal::Update()
 		//-------------------------------------------
 		if (mLook)
 		{
-			const idVec3& featureOrigin = mLook->Origin();
-			const idVec3& featureNormal = mLook->Normal();
+			const idVec3 featureOrigin = mLook->Origin();
+			const idVec3 featureNormal = mLook->Normal();
 
 			// Too Far?
 			//----------
-			if (featureOrigin.Dist(ownerOrigin)>mLookStopDist)
+			if ((featureOrigin - ownerOrigin).LengthSqr() > Square( mLookStopDist ))
 			{
 				mLook = 0;
 			}
-
-			// Check All Team Mates To See If This Look Points At Them
-			//---------------------------------------------------------
-			for (teammate = aiManager.GetAllyTeam ( (aiTeam_t)mOwner->team ); teammate; teammate = teammate->teamNode.Next())
+			else
 			{
-				if (teammate->fl.hidden || teammate == mOwner || teammate->health <= 0) 
+				// Check All Team Mates To See If This Look Points At Them
+				//---------------------------------------------------------
+				const float testDistSqr = Square( TEST_TEAMMATE_DIST );
+				for (teammate = aiManager.GetAllyTeam ( (aiTeam_t)mOwner->team ); teammate; teammate = teammate->teamNode.Next())
 				{
-					continue;
-				}
+					if (teammate->fl.hidden || teammate == mOwner || teammate->health <= 0) 
+					{
+						continue;
+					}
 
-				teammateDirection	= featureOrigin - teammate->GetPhysics()->GetOrigin();
-				teammateDistance	= teammateDirection.NormalizeFast();
-				if (teammateDistance<TEST_TEAMMATE_DIST && teammateDirection*featureNormal>0.85f)
-				{
-					mLook = 0;
-					break;
+					teammateDirection = teammate->GetPhysics()->GetOrigin() - featureOrigin;
+					const float tmDistSqr = teammateDirection.LengthSqr();
+					if (tmDistSqr < testDistSqr && tmDistSqr > 1e-6f)
+					{
+						teammateDistance = teammateDirection.NormalizeFast();
+						if (teammateDirection*featureNormal>0.85f)
+						{
+							mLook = 0;
+							break;
+						}
+					}
 				}
+				teammate = NULL;
 			}
-			teammate = NULL;
 		}
 
 		// And, If We Are Moving, Check The Near Feature To See If It Qualifies As A Look Feature
 		//----------------------------------------------------------------------------------------
 		if (mNear && mNear!=mLook && (gameLocal.GetTime() - mLookStartTime)>3000)
 		{
-			const idVec3& featureOrigin = mNear->Origin();
-			const idVec3& featureNormal = mNear->Normal();
+			const idVec3 featureOrigin = mNear->Origin();
+			const idVec3 featureNormal = mNear->Normal();
 
 			// Compute Feature Direction
 			//---------------------------
-			featureDirection	 = featureOrigin;
-			featureDirection	-= ownerOrigin;
-			featureDistance		 = featureDirection.NormalizeFast();
-
-			// Must Be Behind Me (I've Alreay Walked Past It)
-			//------------------------------------------------
-			if (featureDistance>16.0f && featureDirection*velocityFwd<0.0f)
+			featureDirection	 = featureOrigin - ownerOrigin;
+			if (featureDirection.LengthSqr() > Square( 16.0f ))
 			{
-				// Must Be Facing Away From Me
-				//-----------------------------
-				featureDotDirection = featureNormal*featureDirection;
-				if (featureDotDirection>-0.8f)
+				featureDistance		 = featureDirection.NormalizeFast();
+
+				// Must Be Behind Me (I've Already Walked Past It)
+				//------------------------------------------------
+				if (featureDirection*velocityFwd<0.0f)
 				{
-					// Must Be Roughly Perpendicular To My Velocity (Within 45 Degrees)
-					//------------------------------------------------------------------
-					featureDotLeft = featureNormal*velocityLeft;
-					if (fabsf(featureDotLeft)>0.5f)
+					// Must Be Facing Away From Me
+					//-----------------------------
+					featureDotDirection = featureNormal*featureDirection;
+					if (featureDotDirection>-0.8f)
 					{
-						// If On Left Of Me, Must Have A Right Lean, And Converse
-						//--------------------------------------------------------
-						if ((featureDotLeft>0.0f && mNear->flags&FEATURE_LOOK_RIGHT) || 
-							(featureDotLeft<0.0f && mNear->flags&FEATURE_LOOK_LEFT))
+						// Must Be Roughly Perpendicular To My Velocity (Within 45 Degrees)
+						//------------------------------------------------------------------
+						featureDotLeft = featureNormal*velocityLeft;
+						if (fabsf(featureDotLeft)>0.5f)
 						{
-							// Check All Team Mates To See If This Look Points At Them
-							//---------------------------------------------------------
-							for (teammate = aiManager.GetAllyTeam ( (aiTeam_t)mOwner->team ); teammate; teammate = teammate->teamNode.Next())
+							// If On Left Of Me, Must Have A Right Lean, And Converse
+							//--------------------------------------------------------
+							if ((featureDotLeft>0.0f && mNear->flags&FEATURE_LOOK_RIGHT) || 
+								(featureDotLeft<0.0f && mNear->flags&FEATURE_LOOK_LEFT))
 							{
-								if (teammate->fl.hidden || teammate == mOwner || teammate->health <= 0) 
+								// Check All Team Mates To See If This Look Points At Them
+								//---------------------------------------------------------
+								const float testDistSqr = Square( TEST_TEAMMATE_DIST );
+								for (teammate = aiManager.GetAllyTeam ( (aiTeam_t)mOwner->team ); teammate; teammate = teammate->teamNode.Next())
 								{
-									continue;
+									if (teammate->fl.hidden || teammate == mOwner || teammate->health <= 0) 
+									{
+										continue;
+									}
+
+									teammateDirection = teammate->GetPhysics()->GetOrigin() - featureOrigin;
+									const float tmDistSqr = teammateDirection.LengthSqr();
+									if (tmDistSqr < testDistSqr && tmDistSqr > 1e-6f)
+									{
+										teammateDistance = teammateDirection.NormalizeFast();
+										if (teammateDirection*featureNormal>0.85f)
+										{
+											break;
+										}
+									}
 								}
 
-								teammateDirection	= featureOrigin - teammate->GetPhysics()->GetOrigin();
-								teammateDistance	= teammateDirection.NormalizeFast();
-								if (teammateDistance<TEST_TEAMMATE_DIST && teammateDirection*featureNormal>0.85f)
+								if (!teammate)
 								{
-									break;
+									mLook			 = mNear;
+									mLookStartTime	 = gameLocal.GetTime();
+									mLookStopDist	 = rvRandom::flrand(48.0f, 80.0f);
 								}
-							}
-
-							if (!teammate)
-							{
-								mLook			 = mNear;
-								mLookStartTime	 = gameLocal.GetTime();
-								mLookStopDist	 = rvRandom::flrand(48.0f, 80.0f);
 							}
 						}
 					}
@@ -890,6 +974,61 @@ void rvAASTacticalSensorLocal::Reserve(aasFeature_t* f)
 			mReservedOrigin = f->Origin ( );
 		}	
 	}
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// rvAASTacticalSensorLocal::Reject
+//
+// openQ4: keep a feature the owner could not physically reach out of its
+// searches for a while, so the next tactical update does not send it straight
+// back to the same spot. Remembers the last MAX_REJECTED features.
+///////////////////////////////////////////////////////////////////////////////
+void rvAASTacticalSensorLocal::Reject(aasFeature_t* f, int durationMs)
+{
+	if (!f || durationMs <= 0)
+	{
+		return;
+	}
+	const int until = gameLocal.GetTime() + durationMs;
+	for (int i = 0; i < MAX_REJECTED; i++)
+	{
+		if (mRejected[i] == f)
+		{
+			mRejectedUntil[i] = until;
+			return;
+		}
+	}
+	mRejected[mRejectedNext]		= f;
+	mRejectedUntil[mRejectedNext]	= until;
+	mRejectedNext					= (mRejectedNext + 1) % MAX_REJECTED;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// rvAASTacticalSensorLocal::ClearRejected
+///////////////////////////////////////////////////////////////////////////////
+void rvAASTacticalSensorLocal::ClearRejected()
+{
+	for (int i = 0; i < MAX_REJECTED; i++)
+	{
+		mRejected[i]		= 0;
+		mRejectedUntil[i]	= 0;
+	}
+	mRejectedNext = 0;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// rvAASTacticalSensorLocal::IsRejected
+///////////////////////////////////////////////////////////////////////////////
+bool rvAASTacticalSensorLocal::IsRejected(const aasFeature_t* f) const
+{
+	for (int i = 0; i < MAX_REJECTED; i++)
+	{
+		if (mRejected[i] == f && gameLocal.GetTime() < mRejectedUntil[i])
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 
@@ -929,12 +1068,22 @@ void rvAASTacticalSensorLocal::TestSetupCurrentValues()
 	{
 		mFromEnemy.SetupOriginAndFacing(mOwnerAI->GetEnemy(), &mOwnerAI->LastKnownPosition(mOwnerAI->GetEnemy()), 0);
 	}
+	else
+	{
+		mFromEnemy.Reset();
+		mFromEnemy.mOrigin.Zero();
+		mFromEnemy.mFacing.Zero();
+	}
 
 	// Tether Test Set
 	//----------------
 	if (mOwnerAI && mOwnerAI->IsTethered ( ) )
 	{
 		mFromTether.SetupOriginAndFacing(mOwnerAI->GetTether ( ));
+	}
+	else
+	{
+		mFromTether.Reset();
 	}
 
 	// Path Test Set
@@ -982,7 +1131,7 @@ bool rvAASTacticalSensorLocal::TestValidWithCurrentState(aasFeature_t* f)
 // search parameters.  An optional walk distance may be passed into the function
 // to replace the from owner straight line distance.
 ///////////////////////////////////////////////////////////////////////////////
-bool rvAASTacticalSensorLocal::TestValid(aasFeature_t* f, float walkDistanceToFeature)
+bool rvAASTacticalSensorLocal::TestValidExceptOwnerDistance(aasFeature_t* f, float& ownerStraightDistance)
 {
  	static idVec3 LeanNormal;
  	static idVec3 Up(0.0f,0.0f,1.0f);
@@ -1007,7 +1156,7 @@ bool rvAASTacticalSensorLocal::TestValid(aasFeature_t* f, float walkDistanceToFe
 
 	// Does It Pass The Tests?
 	//-------------------------
-	if (!mFromOwner.Test(f, walkDistanceToFeature) ||
+	if (!mFromOwner.TestNoDistance(f, ownerStraightDistance) ||
 		!mFromEnemy.Test(f) ||
 		!mFromTether.Test(f) ||
 		!mFromPath.Test(f) ||
@@ -1057,6 +1206,18 @@ bool rvAASTacticalSensorLocal::TestValid(aasFeature_t* f, float walkDistanceToFe
 	// Everything Passed, This Feature Is Good To Go
 	//-----------------------------------------------
 	return true;
+}
+
+bool rvAASTacticalSensorLocal::TestValid(aasFeature_t* f, float walkDistanceToFeature)
+{
+	float ownerStraightDistance = 0.0f;
+	if (!TestValidExceptOwnerDistance(f, ownerStraightDistance))
+	{
+		return false;
+	}
+
+	const float effectiveDistance = walkDistanceToFeature ? walkDistanceToFeature : ownerStraightDistance;
+	return mFromOwner.mDistance.Test(effectiveDistance, MAX_DISTANCE);
 }
 
 
@@ -1118,13 +1279,13 @@ void rvAASTacticalSensorLocal::SearchReset(idEntity* enemyOverride, float ownerR
 	//			use this info ASSUMING you have an enemy, your test will be totally
 	//			wrong!!!
 	mFromEnemy.Reset();
-	if ( mOwnerAI && mOwnerAI->enemy.ent )
+	if ( mOwnerAI && ( mOwnerAI->enemy.ent || mEnemyOverride ) )
 	{
 		mFromEnemy.mDistance.mMin				= mOwnerAI->combat.awareRange / MAX_DISTANCE;		// must be at least 100 units from enemy
 		mFromEnemy.mDistance.mMax				= 2.0f;		// don't care how far the distance is to the enemy, let it go over max (up to 1600)
    		mFromEnemy.mDirectionDot.mMax			=-0.7f;		// Must Face Within 45 Degrees Of enemy
    		mFromEnemy.mDirectionDot.mWeight		=-0.3f;		// Prefer To Face Toward Enemy
-		if (mOwnerAI && mOwnerAI->enemy.ent )
+		if (mOwnerAI && ( mOwnerAI->enemy.ent || mEnemyOverride ) )
 		{
 			// Cap Min And Max Distances To Attack Range, and Aware Range
 			//------------------------------------------------------------
@@ -1134,6 +1295,10 @@ void rvAASTacticalSensorLocal::SearchReset(idEntity* enemyOverride, float ownerR
 			if (mFromEnemy.mDistance.mMin <		 (mOwnerAI->combat.awareRange / MAX_DISTANCE))
 			{
 				mFromEnemy.mDistance.mMin		= mOwnerAI->combat.awareRange / MAX_DISTANCE;
+			}
+			if (mFromEnemy.mDistance.mMin > mFromEnemy.mDistance.mMax)
+			{
+				mFromEnemy.mDistance.mMin		= mFromEnemy.mDistance.mMax;
 			}
 
 			// If haven't seen enemy in a while, allow you to go right to his last known spot
@@ -1191,6 +1356,7 @@ void rvAASTacticalSensorLocal::SearchRadius(const idVec3& origin, float rangeMin
 	SearchReset(0, rangeMin, rangeMax);
 	mSearchName							= "Radius";
 	mFromEnemy.Reset();								// Don't Care About Enemy At All
+	mLeanNormal.Reset();
 	if ( origin != vec3_origin ) 
 	{
 		mFromOwner.mOrigin = origin;				// Override the owner origin
@@ -1230,7 +1396,10 @@ void rvAASTacticalSensorLocal::SearchFlank()
 {
 	SearchReset();
 	mSearchName							= "Flank";
-	mFromOwner.mDistance.mMin			=  0.35f;	// Must Be A Good Distance From Where We Are
+	if ( !mOwnerAI || !mOwnerAI->IsTethered() )
+	{
+		mFromOwner.mDistance.mMin		=  0.35f;	// Must Be A Good Distance From Where We Are
+	}
 	mFromEnemy.mFacingDot.mMin			= -0.2f;	// Must Be Behind Enemy
 	mAdvance.mMin						= -0.5f;	// In Front Of Owner
 	mAdvance.mMax						=  0.8f;	// But Not Directly Along Path
@@ -1244,7 +1413,10 @@ void rvAASTacticalSensorLocal::SearchAdvance()
 {
 	SearchReset();
 	mSearchName							= "Advance";
-	mFromOwner.mDistance.mMin			=  0.15f;	// Make Sure To Move Some
+	if ( !mOwnerAI || !mOwnerAI->IsTethered() )
+	{
+		mFromOwner.mDistance.mMin		=  0.15f;	// Make Sure To Move Some
+	}
 	mAdvance.mMin						=  0.3f;	// Forward!
 	Search();
 }
@@ -1256,7 +1428,10 @@ void rvAASTacticalSensorLocal::SearchRetreat()
 {
 	SearchReset();
 	mSearchName							= "Retreat";
-	mFromOwner.mDistance.mMin			=  0.1f;	// Make Sure To Move Some
+	if ( !mOwnerAI || !mOwnerAI->IsTethered() )
+	{
+		mFromOwner.mDistance.mMin		=  0.1f;	// Make Sure To Move Some
+	}
 	mAdvance.mMax						= -0.3f;	// Backward!
 	Search( true );
 }
@@ -1268,7 +1443,10 @@ void rvAASTacticalSensorLocal::SearchAmbush()
 {
 	SearchReset();
 	mSearchName							= "Ambush";
-	mFromOwner.mDistance.mMin			=  0.35f;	// Must Be A Good Distance From Where We Are
+	if ( !mOwnerAI || !mOwnerAI->IsTethered() )
+	{
+		mFromOwner.mDistance.mMin		=  0.35f;	// Must Be A Good Distance From Where We Are
+	}
 	mFromEnemy.mFacingDot.mMax			=  0.2f;	// Must Be In Front Of Enemy
 	mAdvance.mMin						= -0.5f;	// In Front Of Owner
 	mAdvance.mMax						=  0.8f;	// But Not Directly Along Path
@@ -1387,17 +1565,23 @@ void rvAASTacticalSensorLocal::Search( bool coverSearch ) {
 	searchHeap.SetNum( 0, false );
 	// Size the workspace to this AAS and reuse it across searches. Generation
 	// marks avoid clearing the entire map for each bounded tactical query.
+	static idList<unsigned int> areaQueuedGen;
+	static idList<float> areaBestDist;
 	const int numAreas = file->GetNumAreas();
 	if ( areaVisit.Num() != numAreas ) {
 		areaVisit.SetNum( numAreas, false );
+		areaQueuedGen.SetNum( numAreas, false );
+		areaBestDist.SetNum( numAreas, false );
 		visitGeneration = 0;
 	}
 	if ( visitGeneration == 0 || ++visitGeneration == 0 ) {
 		for ( int i = 0; i < areaVisit.Num(); ++i ) {
 			areaVisit[i] = 0;
+			areaQueuedGen[i] = 0;
 		}
 		visitGeneration = 1;
 	}
+	searchHeap.SetGranularity( 256 );
 	if (!mAssignmentValid)
 	{
 		mAssignment.Reset();	// Never Worry About Squad Assignments If No Leader Is Active
@@ -1419,12 +1603,21 @@ void rvAASTacticalSensorLocal::Search( bool coverSearch ) {
 	}
 
 	if ( areaNumOwner <= 0 || areaNumOwner >= numAreas ) {
-		mFromOwner.mDistance.mMin = 0.0f;
+		if ( mFromOwner.mDistance.mMin > 0.0f ) {
+			mFromOwner.mDistance.mMin = 0.0f;
+		}
 		return;
 	}
+	const float maxSearchDistance = !mFromOwner.mDistance.IsActive()
+		? ( ( mFromOwner.mDistance.mMax > 3.0f ? mFromOwner.mDistance.mMax : 3.0f ) * MAX_DISTANCE )
+		: ( ( mFromOwner.mDistance.mMax > 1.0f ) ? ( mFromOwner.mDistance.mMax * MAX_DISTANCE )
+			: ( ( mFromOwner.mDistance.mMax > 0.0f ) ? ( mFromOwner.mDistance.mMax * MAX_DISTANCE ) : MAX_DISTANCE ) );
+	const float maxOwnerFeatureDist = mFromOwner.mDistance.mMax * MAX_DISTANCE;
 	sortReach.mAreaNum	= areaNumOwner;
 	sortReach.mDistance = 0.0f;
 	sortReach.mReach	= 0;
+	areaQueuedGen[areaNumOwner] = visitGeneration;
+	areaBestDist[areaNumOwner] = 0.0f;
 	searchHeap.Append(sortReach);
 
 
@@ -1456,31 +1649,58 @@ void rvAASTacticalSensorLocal::Search( bool coverSearch ) {
 				featurePtr		= & (file->GetFeature(file->GetFeatureIndex(area.firstFeature+areaFeatureNum)));
 				featureOrigin	= featurePtr->Origin();
 
-				// If Walk Path Is Valid, Allow From Owner Test To Use Computed Straight Line Distance
-				//-------------------------------------------------------------------------------------
-				if (aas->WalkPathValid(areaNumOwner, mFromOwner.mOrigin, sr.mAreaNum, featureOrigin, TFL_WALK, endPos, endAreaNum))
-				{
-					walkDistanceToFeature = 0.0f;	// Allows Test to use straight line distance computed
-				}
-
-				// If It Is Not Possible To Straight Line Walk To A Feature, Use The Enter Point And Distance Of The Area (Which Is A Rough Appx)
-				//--------------------------------------------------------------------------------------------------------------------------------
-				else
-				{
-					walkDistanceToFeature = sr.mDistance + ((sr.mReach)?(sr.mReach->end.Dist(featureOrigin)):(mFromOwner.mOrigin.Dist(featureOrigin)));
-				}
-
-				// Test The Feature To See If It's Valid
-				//---------------------------------------
-				if (!TestValid(featurePtr, walkDistanceToFeature))
+				// openQ4: Skip Features This Owner Recently Failed To Reach
+				//------------------------------------------------------------
+				if (IsRejected(featurePtr))
 				{
 					continue;
 				}
 
+				// Test cheap filters before running AAS WalkPathValid
+				//-----------------------------------------------------
+				float straightDistanceToFeature = 0.0f;
+				if (!TestValidExceptOwnerDistance(featurePtr, straightDistanceToFeature))
+				{
+					continue;
+				}
+
+				if (mFromOwner.mDistance.IsActive())
+				{
+					// Since walkDistanceToFeature >= straightDistanceToFeature, a feature already
+					// beyond mMax * MAX_DISTANCE in straight-line distance cannot pass mDistance.Test.
+					if (straightDistanceToFeature > maxOwnerFeatureDist)
+					{
+						continue;
+					}
+
+					// If in the same area or Walk Path Is Valid, Allow From Owner Test To Use Computed Straight Line Distance
+					//-------------------------------------------------------------------------------------
+					if (sr.mAreaNum == areaNumOwner || aas->WalkPathValid(areaNumOwner, mFromOwner.mOrigin, sr.mAreaNum, featureOrigin, TFL_WALK|TFL_AIR, endPos, endAreaNum))
+					{
+						walkDistanceToFeature = straightDistanceToFeature;
+					}
+
+					// If It Is Not Possible To Straight Line Walk To A Feature, Use The Enter Point And Distance Of The Area (Which Is A Rough Appx)
+					//--------------------------------------------------------------------------------------------------------------------------------
+					else
+					{
+						walkDistanceToFeature = sr.mDistance + ((sr.mReach)?(sr.mReach->end.Dist(featureOrigin)):(mFromOwner.mOrigin.Dist(featureOrigin)));
+						if (walkDistanceToFeature == 0.0f)
+						{
+							walkDistanceToFeature = straightDistanceToFeature;
+						}
+					}
+
+					if (!mFromOwner.mDistance.Test(walkDistanceToFeature, MAX_DISTANCE))
+					{
+						continue;
+					}
+				}
 				if ( nearestCover ) {
 					// Use owner walk distance only after the native cover validity tests.
-					const float distance =
-						walkDistanceToFeature > 0.0f ? walkDistanceToFeature : mFromOwner.mOrigin.Dist( featureOrigin );
+					const float distance = mFromOwner.mDistance.IsActive( ) && walkDistanceToFeature > 0.0f
+											   ? walkDistanceToFeature
+											   : mFromOwner.mOrigin.Dist( featureOrigin );
 					if ( nearestFeature == NULL || distance < nearestDistance ) {
 						nearestFeature	= featurePtr;
 						nearestDistance = distance;
@@ -1494,9 +1714,15 @@ void rvAASTacticalSensorLocal::Search( bool coverSearch ) {
 					weight		= SearchComputeWeight();			// Compute Weight Sum
 					weight		-= weightRangeNegative;				// Bring it into a positive range
 					weight		/= weightRangeTotal;				// Scale down to 0.0 - 1.0
-	
-					assert(weight>0.0f && weight<255.0f);
-					featurePtr->weight = (char)(weight*255);
+					if (weight < 0.0f)
+					{
+						weight = 0.0f;
+					}
+					else if (weight > 1.0f)
+					{
+						weight = 1.0f;
+					}
+					featurePtr->weight = (unsigned char)(weight * 255.0f);
 				}
 				else
 				{
@@ -1515,13 +1741,18 @@ void rvAASTacticalSensorLocal::Search( bool coverSearch ) {
 		//---------------------------------
 		for (reach=area.reach; reach; reach=reach->next)
 		{
-			if ( ( reach->travelType & TFL_WALK ) && reach->toAreaNum > 0 &&
-				reach->toAreaNum < numAreas && areaVisit[reach->toAreaNum] != visitGeneration )
+			if ( ( reach->travelType & TFL_WALK ) && !( reach->travelType & TFL_INVALID ) &&
+				reach->toAreaNum > 0 && reach->toAreaNum < numAreas &&
+				!( file->GetArea( reach->toAreaNum ).travelFlags & TFL_INVALID ) &&
+				areaVisit[reach->toAreaNum] != visitGeneration )
 			{
 				walkDistanceToFeature = sr.mDistance + ((sr.mReach)?(sr.mReach->end.Dist(reach->end)):(mFromOwner.mOrigin.Dist(reach->end)));
 
-				if (walkDistanceToFeature<MAX_DISTANCE)
+				if (walkDistanceToFeature<maxSearchDistance &&
+					( areaQueuedGen[reach->toAreaNum] != visitGeneration || walkDistanceToFeature < areaBestDist[reach->toAreaNum] ))
 				{
+					areaQueuedGen[reach->toAreaNum] = visitGeneration;
+					areaBestDist[reach->toAreaNum] = walkDistanceToFeature;
 					sortReach.mDistance		= walkDistanceToFeature;
 					sortReach.mAreaNum		= reach->toAreaNum;
 					sortReach.mReach		= reach;
@@ -1555,7 +1786,9 @@ void rvAASTacticalSensorLocal::Search( bool coverSearch ) {
 
 	// Now Reset Any Parameters Which Were Only "Temporary" During The Search, and Do Not Invalidate The Point Later
 	//----------------------------------------------------------------------------------------------------------------
-	mFromOwner.mDistance.mMin = 0.0f;	// Allow Getting Close Again
+	if ( mFromOwner.mDistance.mMin > 0.0f ) {
+		mFromOwner.mDistance.mMin = 0.0f;	// Allow Getting Close Again
+	}
 
 
 	// Print Search Results

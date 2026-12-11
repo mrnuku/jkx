@@ -4,8 +4,8 @@
 // Copyright 2002-2004 Raven Software
 //----------------------------------------------------------------
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "ClientEffect.h"
@@ -403,8 +403,6 @@ rvClientEffect::Restore
 void rvClientEffect::Restore( idRestoreGame *savefile ) {
 	savefile->ReadRenderEffect( renderEffect );
 	effectDefHandle = -1;
-	// Keep the saved emitter: the sound world restores it at the same index, and the
-	// restarted effect replaces its restored loops instead of doubling them.
 	savefile->ReadJoint( endOriginJoint );
 }
 
@@ -438,10 +436,17 @@ rvClientCrawlEffect::rvClientCrawlEffect ( void ) {
 
 rvClientCrawlEffect::rvClientCrawlEffect ( const idDecl *effect, idEntity* ent, int _crawlTime, idList<jointHandle_t>* joints ) : rvClientEffect ( effect ) {
 	int i;
-	
+
+	jointStart = 0;
+	jointEnd = 0;
+	crawlDir = 1;
+	crawlTime = 0;
+	nextCrawl = 0;
+
 	// Crawl effects require an animated entity
 	crawlEnt = dynamic_cast<idAnimatedEntity*>(ent);
-	if ( !crawlEnt) {
+	if ( !crawlEnt || !ent->GetAnimator() ) {
+		crawlEnt = NULL;
 		return;
 	}
 	

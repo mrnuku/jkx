@@ -33,7 +33,15 @@ If you have questions concerning this license or the applicable additional terms
 #include "RendererUpload.h"
 
 
+// The legacy frame-temp arena. OpenGL streams temp allocations through the
+// renderer upload ring instead, so only Vulkan fills this: effects, decals,
+// deforms and interface geometry of one frame, 1.8 MB of it in a stock
+// firefight. An allocation that does not fit takes a heap block of its own.
+#ifdef OPENQ4_RENDERER_VK_MODULE
+static const int	FRAME_MEMORY_BYTES = 0x800000;
+#else
 static const int	FRAME_MEMORY_BYTES = 0x200000;
+#endif
 static const int	EXPAND_HEADERS = 1024;
 
 idCVar idVertexCache::r_showVertexCache( "r_showVertexCache", "0", CVAR_INTEGER|CVAR_RENDERER, "" );
@@ -69,6 +77,14 @@ void idVertexCache::BindArrayBuffer( GLuint vbo ) {
 idVertexCache::BindIndexBuffer
 ==============
 */
+bool idVertexCache::BoundArrayBuffer( unsigned int &vbo ) {
+	if ( vc_boundArrayBuffer == VERTCACHE_BIND_UNKNOWN ) {
+		return false;
+	}
+	vbo = vc_boundArrayBuffer;
+	return true;
+}
+
 void idVertexCache::BindIndexBuffer( GLuint vbo ) {
 	if ( glBindBufferARB == NULL ) {
 		vc_boundIndexBuffer = VERTCACHE_BIND_UNKNOWN;
@@ -100,6 +116,9 @@ static void R_ListVertexCache_f( const idCmdArgs &args ) {
 	vertexCache.List();
 }
 
+// Serial of the last static allocation (vertCache_t::serial).
+static unsigned long long vertexCacheAllocSerial = 0;
+
 /*
 ==============
 idVertexCache::ActuallyFree
@@ -115,6 +134,8 @@ void idVertexCache::ActuallyFree( vertCache_t *block ) {
 		*block->user = NULL;
 		block->user = NULL;
 	}
+	block->serial = 0;
+	block->snapshotSource = NULL;
 
 	// temp blocks are in a shared space that won't be freed
 	if ( block->tag != TAG_TEMP ) {
@@ -226,6 +247,8 @@ void idVertexCache::ReclaimHeaderList( vertCache_t *list ) {
 		}
 		block->vbo = 0;
 		block->tag = TAG_FREE;
+		block->serial = 0;
+		block->snapshotSource = NULL;
 
 		block->next->prev = block->prev;
 		block->prev->next = block->next;
@@ -269,6 +292,8 @@ void idVertexCache::ReclaimAllHeaders() {
 		block->vbo = 0;
 		block->user = NULL;
 		block->tag = TAG_FREE;
+		block->serial = 0;
+		block->snapshotSource = NULL;
 		block->next = freeStaticHeaders.next;
 		block->prev = &freeStaticHeaders;
 		block->next->prev = block;
@@ -360,17 +385,15 @@ void idVertexCache::Init() {
 	staticAllocTotal = 0;
 	staticCountTotal = 0;
 
-	byte	*junk = (byte *)Mem_Alloc( frameBytes );
 	for ( int i = 0 ; i < NUM_VERTEX_FRAMES ; i++ ) {
 		allocatingTempBuffer = true;	// force the alloc to use GL_STREAM_DRAW_ARB
-		Alloc( junk, frameBytes, &tempBuffers[i] );
+		Alloc( NULL, frameBytes, &tempBuffers[i] );
 		allocatingTempBuffer = false;
 		tempBuffers[i]->tag = TAG_FIXED;
 		// unlink these from the static list, so they won't ever get purged
 		tempBuffers[i]->next->prev = tempBuffers[i]->prev;
 		tempBuffers[i]->prev->next = tempBuffers[i]->next;
 	}
-	Mem_Free( junk );
 
 	if ( R_RendererUpload_DynamicFrameBridgeAvailable() ) {
 		common->Printf(
@@ -489,6 +512,9 @@ void idVertexCache::Alloc( void *data, int size, vertCache_t **buffer, bool inde
 	block->size = size;
 	block->offset = 0;
 	block->tag = TAG_USED;
+	// never zero and never repeated, across re-initialization too
+	block->serial = ++vertexCacheAllocSerial;
+	block->snapshotSource = NULL;
 
 	// save data for debugging
 	staticAllocThisFrame += block->size;
@@ -507,9 +533,9 @@ void idVertexCache::Alloc( void *data, int size, vertCache_t **buffer, bool inde
 
 	block->indexBuffer = indexBuffer;
 
-	// copy the data
+	// copy the data (NULL reserves storage without an upload, e.g. compute-written GPU skinning outputs)
 	if ( !virtualMemory ) {
-		if ( !R_RendererUpload_AllocStaticBuffer( data, size, indexBuffer, allocatingTempBuffer, block->vbo ) ) {
+		if ( data == NULL || !R_RendererUpload_AllocStaticBuffer( data, size, indexBuffer, allocatingTempBuffer, block->vbo ) ) {
 			if ( block->vbo == 0 ) {
 				glGenBuffersARB( 1, &block->vbo );
 			}
@@ -524,13 +550,17 @@ void idVertexCache::Alloc( void *data, int size, vertCache_t **buffer, bool inde
 					glBufferDataARB( GL_ARRAY_BUFFER_ARB, (GLsizeiptrARB)size, data, GL_STATIC_DRAW_ARB );
 				}
 			}
-			R_RendererUpload_RecordLegacyUpload( size );
+			if ( data != NULL ) {
+				R_RendererUpload_RecordLegacyUpload( size );
+			}
 		}
 		block->virtMem = NULL;
 	} else {
 		block->virtMem = Mem_Alloc( size );
-		SIMDProcessor->Memcpy( block->virtMem, data, size );
-		R_RendererUpload_RecordLegacyUpload( size );
+		if ( data != NULL ) {
+			SIMDProcessor->Memcpy( block->virtMem, data, size );
+			R_RendererUpload_RecordLegacyUpload( size );
+		}
 	}
 }
 
@@ -551,6 +581,17 @@ void idVertexCache::Touch( vertCache_t *block ) {
 	}
 	if ( block->tag == TAG_TEMP ) {
 		common->FatalError( "idVertexCache Touch: temporary pointer" );
+	}
+
+	// A block Free has already taken waits on the deferred list for its frames
+	// to pass, with no owner left to clear. Alloc always records an owner, so
+	// none means exactly that. A frame-temp allocation that overflows the temp
+	// arena is such a block from birth (AllocFrameTemp), and its caller cannot
+	// tell it from a static one: touching it used to pull it off the deferred
+	// list back among the static blocks, where nothing ever freed it or its
+	// memory again.
+	if ( block->user == NULL ) {
+		return;
 	}
 
 	block->frameUsed = currentFrame;
@@ -611,7 +652,11 @@ vertCache_t *idVertexCache::AllocFrameTemp( void *data, int size, bool indexBuff
 		if ( size <= 0 ) return NULL;
 		vertCache_t *cache = static_cast<vertCache_t *>( R_ClearedFrameAlloc( sizeof( vertCache_t ) ) );
 		cache->virtMem = R_FrameAlloc( size );
-		memcpy( cache->virtMem, data, size );
+		if ( data != NULL ) {
+			memcpy( cache->virtMem, data, size );
+		} else {
+			memset( cache->virtMem, 0, size );
+		}
 		cache->size = size;
 		cache->tag = TAG_TEMP;
 		cache->indexBuffer = indexBuffer;
@@ -651,6 +696,8 @@ vertCache_t *idVertexCache::AllocFrameTemp( void *data, int size, bool indexBuff
 
 		block->size = size;
 		block->tag = TAG_TEMP;
+		block->serial = 0;
+		block->snapshotSource = NULL;
 		block->indexBuffer = indexBuffer;
 		block->offset = uploadAllocation.offset;
 		block->virtMem = NULL;
@@ -703,6 +750,8 @@ vertCache_t *idVertexCache::AllocFrameTemp( void *data, int size, bool indexBuff
 
 	block->size = size;
 	block->tag = TAG_TEMP;
+	block->serial = 0;
+	block->snapshotSource = NULL;
 	block->indexBuffer = indexBuffer;
 	block->offset = legacyAllocThisFrame;
 	legacyAllocThisFrame += block->size;

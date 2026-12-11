@@ -139,15 +139,31 @@ bool idRenderWorldLocal::PortalIsFoggedOut( const portal_t *p ) {
 
 	// find the current density of the fog
 	const idMaterial	*lightShader = ldef->lightShader;
-	int		size = sizeof( float ) *lightShader->GetNumRegisters();
-	float	*regs =(float *)_alloca( size );
-	idSoundEmitter *soundEmitter = R_GetPortalShaderSoundEmitter( ldef->parms.referenceSoundHandle );
-
-	lightShader->EvaluateRegisters( regs, ldef->parms.shaderParms, tr.viewDef, soundEmitter );
-
+	// A fog light material may have no stage (fogLight alone in a user's
+	// material): GetStage(0) is then an offset from a NULL array, and the
+	// flood through the portal read its colour registers. No stage, no
+	// density: the portal is not fogged out.
+	if ( lightShader == NULL || lightShader->GetNumStages() < 1 ) {
+		return false;
+	}
 	const shaderStage_t	*stage = lightShader->GetStage(0);
+	float alpha = 0.0f;
+	if ( const float *constRegs = lightShader->ConstantRegisters() ) {
+		alpha = constRegs[ stage->color.registers[3] ];
+	} else if ( ldef->portalFogViewCount == tr.viewCount ) {
+		alpha = ldef->portalFogAlpha;
+	} else {
+		const int numRegs = lightShader->GetNumRegisters();
+		float stackRegs[ 64 ];
+		idTempArray<float> heapRegs( numRegs > 64 ? numRegs : 0 );
+		float *regs = ( numRegs > 64 ) ? heapRegs.Ptr() : stackRegs;
+		idSoundEmitter *soundEmitter = R_GetPortalShaderSoundEmitter( ldef->parms.referenceSoundHandle );
 
-	float alpha = regs[ stage->color.registers[3] ];
+		lightShader->EvaluateRegisters( regs, ldef->parms.shaderParms, tr.viewDef, soundEmitter );
+		alpha = regs[ stage->color.registers[3] ];
+		ldef->portalFogViewCount = tr.viewCount;
+		ldef->portalFogAlpha = alpha;
+	}
 
 
 	// if they left the default value on, set a fog distance of 500
@@ -185,12 +201,16 @@ idRenderWorldLocal::RenderPortalFades
 ===================
 */
 void idRenderWorldLocal::RenderPortalFades( void ) {
-	// use the visibility snapshot captured for this view at frontend time
-	const bool *areaVisible = NULL;
-	for ( int i = 0; i < numPortalFadeViews; i++ ) {
-		if ( portalFadeViews[i].viewDef == backEnd.viewDef ) {
-			areaVisible = portalFadeViews[i].areaVisible;
-			break;
+	// Prefer the per-view snapshot attached to viewDef (safe when the Vulkan
+	// render thread overlaps the next frame's front end), falling back to the
+	// static table for any legacy caller without visibleAreas.
+	const bool *areaVisible = backEnd.viewDef != NULL ? backEnd.viewDef->visibleAreas : NULL;
+	if ( areaVisible == NULL ) {
+		for ( int i = 0; i < numPortalFadeViews; i++ ) {
+			if ( portalFadeViews[i].viewDef == backEnd.viewDef ) {
+				areaVisible = portalFadeViews[i].areaVisible;
+				break;
+			}
 		}
 	}
 	if ( areaVisible == NULL ) {
@@ -267,7 +287,7 @@ void idRenderWorldLocal::RenderPortalFades( void ) {
 			}
 
 			glColor4f( 1.0f, 1.0f, 1.0f, alpha );
-			portal->image->Bind();
+			RB_BindDebugImage( portal->image );
 
 			glBegin( GL_POLYGON );
 			for ( int pointIndex = 0; pointIndex < windingPointCount; pointIndex++ ) {
@@ -284,7 +304,7 @@ void idRenderWorldLocal::RenderPortalFades( void ) {
 	}
 
 	glColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-	globalImages->BindNull();
+	RB_BindNullDebugImage();
 }
 
 /*
@@ -351,6 +371,11 @@ void idRenderWorldLocal::FloodViewThroughArea_r( const idVec3 origin, int areaNu
 			continue;
 		}
 
+		// see if it is fogged out or past distance cull before copying/clipping winding
+		if ( ( r_portalsDistanceCull.GetBool() && d > p->cullFar ) || PortalIsFoggedOut( p ) ) {
+			continue;
+		}
+
 		// clip the portal winding to all of the planes
 		w = *p->w;
 		for ( j = 0; j < ps->numPortalPlanes; j++ ) {
@@ -360,11 +385,6 @@ void idRenderWorldLocal::FloodViewThroughArea_r( const idVec3 origin, int areaNu
 		}
 		if ( !w.GetNumPoints() ) {
 			continue;	// portal not visible
-		}
-
-		// see if it is fogged out
-		if ( PortalIsFoggedOut( p ) || ( r_portalsDistanceCull.GetBool() && d > p->cullFar ) ) {
-			continue;
 		}
 
 		// go through this portal
@@ -377,6 +397,9 @@ void idRenderWorldLocal::FloodViewThroughArea_r( const idVec3 origin, int areaNu
 		
 		// slop might have spread it a pixel outside, so trim it back
 		newStack.rect.Intersect( ps->rect );
+		if ( newStack.rect.IsEmpty() ) {
+			continue;
+		}
 
 		// generate a set of clipping planes that will further restrict
 		// the visible view beyond just the scissor rect
@@ -584,13 +607,15 @@ void idRenderWorldLocal::FloodLightThroughArea_r( idRenderLightLocal *light, int
 		}
 		// also always clip to the original light planes, because they aren't
 		// necessarily extending to infinitiy like a view frustum
-		for ( j = 0; j < firstPortalStack->numPortalPlanes; j++ ) {
-			if ( !w.ClipInPlace( -firstPortalStack->portalPlanes[j], 0 ) ) {
-				break;
+		if ( firstPortalStack != ps ) {
+			for ( j = 0; j < firstPortalStack->numPortalPlanes; j++ ) {
+				if ( !w.ClipInPlace( -firstPortalStack->portalPlanes[j], 0 ) ) {
+					break;
+				}
 			}
-		}
-		if ( !w.GetNumPoints() ) {
-			continue;	// portal not visible
+			if ( !w.GetNumPoints() ) {
+				continue;	// portal not visible
+			}
 		}
 
 		// go through this portal
@@ -784,6 +809,36 @@ bool idRenderWorldLocal::CullEntityByPortals( const idRenderEntityLocal *entity,
 
 /*
 ===================
+R_EntityIndexInList
+
+True when a space-separated list cvar (r_skipEntity, r_onlyEntities) names this
+render entity index. Empty lists and negative numbers name nothing.
+===================
+*/
+bool R_EntityIndexInList( const idCVar &list, int index ) {
+	const char *s = list.GetString();
+	while ( *s != '\0' ) {
+		while ( *s == ' ' || *s == ',' || *s == '\t' ) {
+			s++;
+		}
+		if ( *s == '\0' ) {
+			break;
+		}
+		char *end = NULL;
+		const long value = strtol( s, &end, 10 );
+		if ( end == s ) {
+			return false;
+		}
+		if ( value >= 0 && value == index ) {
+			return true;
+		}
+		s = end;
+	}
+	return false;
+}
+
+/*
+===================
 AddAreaEntityRefs
 
 Any models that are visible through the current portalStack will
@@ -799,36 +854,56 @@ void idRenderWorldLocal::AddAreaEntityRefs( int areaNum, const portalStack_t *ps
 
 	area = &portalAreas[ areaNum ];
 
+	const int singleEntity = r_singleEntity.GetInteger();
+	const bool hasSkipEntityList = ( r_skipEntity.GetString()[0] != '\0' );
+	const bool hasOnlyEntityList = ( r_onlyEntities.GetString()[0] != '\0' );
+	const bool skipEntities = r_skipEntities.GetBool();
+	const bool skipSuppress = r_skipSuppress.GetBool();
+	const int viewID = tr.viewDef->renderView.viewID;
+
 	for ( ref = area->entityRefs.areaNext ; ref != &area->entityRefs ; ref = ref->areaNext ) {
 		entity = ref->entity;
 		if ( R_LightGridBakeExcludesEntity( entity ) ) {
 			continue;
 		}
 
+		// If this entity is already visible in this view and its scissor rect
+		// already encloses this portal's rect, culling and unioning are a no-op.
+		if ( entity->viewCount == tr.viewCount && entity->viewEntity != NULL ) {
+			const idScreenRect &er = entity->viewEntity->scissorRect;
+			if ( er.x1 <= ps->rect.x1 && er.x2 >= ps->rect.x2 &&
+				 er.y1 <= ps->rect.y1 && er.y2 >= ps->rect.y2 ) {
+				continue;
+			}
+		}
+
 		// debug tool to allow viewing of only one entity at a time
-		if ( r_singleEntity.GetInteger() >= 0 && r_singleEntity.GetInteger() != entity->index ) {
+		if ( singleEntity >= 0 && singleEntity != entity->index ) {
 			continue;
 		}
-		if ( r_skipEntities.GetBool() &&
+		if ( hasSkipEntityList && R_EntityIndexInList( r_skipEntity, entity->index ) ) {
+			continue;
+		}
+		if ( hasOnlyEntityList && !R_EntityIndexInList( r_onlyEntities, entity->index ) ) {
+			continue;
+		}
+		if ( skipEntities &&
 			 ( entity->parms.hModel == NULL || !entity->parms.hModel->IsStaticWorldModel() ) ) {
 			continue;
 		}
 
-		// remove decals that are completely faded away
-		R_FreeEntityDefFadedDecals( entity, tr.viewDef->renderView.time );
-
-		if ( R_ShouldSuppressViewModelForLevelshot( tr.viewDef->renderView.viewID, entity->parms.allowSurfaceInViewID, entity->parms.weaponDepthHackInViewID ) ) {
+		if ( R_ShouldSuppressViewModelForLevelshot( viewID, entity->parms.allowSurfaceInViewID, entity->parms.weaponDepthHackInViewID ) ) {
 			continue;
 		}
 
 		// check for completely suppressing the model
-		if ( !r_skipSuppress.GetBool() ) {
+		if ( !skipSuppress ) {
 			if ( entity->parms.suppressSurfaceInViewID
-					&& entity->parms.suppressSurfaceInViewID == tr.viewDef->renderView.viewID ) {
+					&& entity->parms.suppressSurfaceInViewID == viewID ) {
 				continue;
 			}
 			if ( entity->parms.allowSurfaceInViewID 
-					&& entity->parms.allowSurfaceInViewID != tr.viewDef->renderView.viewID ) {
+					&& entity->parms.allowSurfaceInViewID != viewID ) {
 				continue;
 			}
 		}
@@ -838,6 +913,11 @@ void idRenderWorldLocal::AddAreaEntityRefs( int areaNum, const portalStack_t *ps
 			// we are culled out through this portal chain, but it might
 			// still be visible through others
 			continue;
+		}
+
+		// remove decals that are completely faded away once per view on first accept
+		if ( entity->viewCount != tr.viewCount ) {
+			R_FreeEntityDefFadedDecals( entity, tr.viewDef->renderView.time );
 		}
 
 		vEnt = R_SetEntityDefViewEntity( entity );
@@ -946,6 +1026,10 @@ void idRenderWorldLocal::AddAreaLightRefs( int areaNum, const portalStack_t *ps 
 	const bool baking	= R_IsLightGridProbeCapture( this );
 	const bool sweep	= R_IsLightSweepWorld( this );
 
+	const int singleLight = r_singleLight.GetInteger();
+	const float lightDetailLevel = r_lightDetailLevel.GetFloat();
+	const bool cullClosedDoorLights = ( r_useLightCulling.GetInteger() >= 3 );
+
 	for ( lref = area->lightRefs.areaNext ; lref != &area->lightRefs ; lref = lref->areaNext ) {
 		light = lref->light;
 		if ( R_LightGridBakeExcludesLight( light ) ) {
@@ -956,18 +1040,28 @@ void idRenderWorldLocal::AddAreaLightRefs( int areaNum, const portalStack_t *ps 
 			continue;
 		}
 
+		// Skip expensive 6-winding portal culling if this light is already
+		// accepted for this view and its scissor already encloses ps->rect.
+		if ( light->viewCount == tr.viewCount && light->viewLight != NULL ) {
+			const idScreenRect &lr = light->viewLight->scissorRect;
+			if ( lr.x1 <= ps->rect.x1 && lr.x2 >= ps->rect.x2 &&
+				 lr.y1 <= ps->rect.y1 && lr.y2 >= ps->rect.y2 ) {
+				continue;
+			}
+		}
+
 		// debug tool to allow viewing of only one light at a time
-		if ( r_singleLight.GetInteger() >= 0 && r_singleLight.GetInteger() != light->index ) {
+		if ( singleLight >= 0 && singleLight != light->index ) {
 			continue;
 		}
 
-		if ( light->parms.detailLevel < r_lightDetailLevel.GetFloat() ) {
+		if ( light->parms.detailLevel < lightDetailLevel ) {
 			continue;
 		}
 
 		// check for being closed off behind a door
 		// a light that doesn't cast shadows will still light even if it is behind a door
-		if ( r_useLightCulling.GetInteger() >= 3 &&
+		if ( cullClosedDoorLights &&
 				!light->parms.noShadows && light->lightShader->LightCastsShadows()
 					&& light->areaNum != -1 && !tr.viewDef->connectedAreas[ light->areaNum ] ) {
 			continue;
@@ -1135,21 +1229,32 @@ void idRenderWorldLocal::FindViewLightsAndEntities( void ) {
 		}
 	}
 
-	// snapshot the flooded areas for RenderPortalFades, which runs in the
-	// backend after later subview floods and entity updates have advanced
-	// tr.viewCount past the stamps made above
+	// snapshot the flooded areas for RenderPortalFades and backend light-grid
+	// queries, which run after later subview floods and entity updates have
+	// advanced tr.viewCount past the stamps made above
 	if ( portalFadeViewFrameCount != tr.frameCount ) {
 		portalFadeViewFrameCount = tr.frameCount;
 		numPortalFadeViews = 0;
 	}
-	if ( numPortalFadeViews < MAX_PORTAL_FADE_VIEWS && numPortalAreas > 0 ) {
+	if ( numPortalAreas > 0 ) {
 		bool *areaVisible = (bool *)R_FrameAlloc( numPortalAreas * sizeof( areaVisible[0] ) );
+		const bool preloadPortalFades = r_portalsDistanceCull.GetBool();
 		for ( int i = 0; i < numPortalAreas; i++ ) {
 			areaVisible[i] = ( portalAreas[i].viewCount == tr.viewCount );
+			if ( preloadPortalFades && areaVisible[i] ) {
+				for ( portal_t *portal = portalAreas[i].portals; portal != NULL; portal = portal->next ) {
+					if ( portal->image != NULL && !portal->image->IsLoaded() ) {
+						portal->image->ActuallyLoadImage( true );
+					}
+				}
+			}
 		}
-		portalFadeViews[numPortalFadeViews].viewDef = tr.viewDef;
-		portalFadeViews[numPortalFadeViews].areaVisible = areaVisible;
-		numPortalFadeViews++;
+		tr.viewDef->visibleAreas = areaVisible;
+		if ( numPortalFadeViews < MAX_PORTAL_FADE_VIEWS ) {
+			portalFadeViews[numPortalFadeViews].viewDef = tr.viewDef;
+			portalFadeViews[numPortalFadeViews].areaVisible = areaVisible;
+			numPortalFadeViews++;
+		}
 	}
 }
 

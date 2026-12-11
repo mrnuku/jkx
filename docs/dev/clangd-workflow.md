@@ -20,7 +20,7 @@ python tools/build/meson_setup.py setup --wipe builddir `
 
 # Subsequent incremental builds; no wipe needed:
 python tools/build/meson_setup.py compile -C builddir `
-    openQ4-client_x64 openQ4-ded_x64 renderer-gl_x64 game-sp_x64 game-mp_x64
+    openQ4-client_x64 openQ4-ded_x64 renderer-gl_x64 game_x64 jkx-mod
 ```
 
 The wrapper initializes the Visual Studio tools. The native file selects

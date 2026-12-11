@@ -39,6 +39,7 @@ If you have questions concerning this license or the applicable additional terms
 
 typedef struct commandDef_s {
 	struct commandDef_s *	next;
+	struct commandDef_s *	hashNext;
 	char *					name;
 	cmdFunction_t			function;
 	argCompletion_t			argCompletion;
@@ -46,6 +47,10 @@ typedef struct commandDef_s {
 	char *					description;
 } commandDef_t;
 
+
+// openQ4: the line, as typed, of a running command that asked for it (CMD_FL_RAWTEXT). Private,
+// because a line sent through rcon can assign a password.
+static idCVar cmd_rawText( "cmd_rawText", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_ROM | CVAR_PRIVATE, "the line, as it was typed, of the command now running, for a command that reads it itself; empty otherwise" );
 
 class idCmdSystemLocal : public idCmdSystem {
 public:
@@ -78,8 +83,10 @@ public:
 
 private:
 	static const int		MAX_CMD_BUFFER = 0x10000;
+	static const int		CMD_HASH_SIZE = 256;
 
 	commandDef_t *			commands;
+	commandDef_t *			commandHash[CMD_HASH_SIZE];
 
 	int						wait;
 	int						waitMsecEnd;
@@ -95,11 +102,16 @@ private:
 	// a command stored to be executed after a reloadEngine and all associated commands have been processed
 	idCmdArgs				postReload;
 
-private:	
+private:
+	static int				CommandHashKey( const char *cmdName );
+	commandDef_t *			FindCommand( const char *cmdName ) const;
+	void					UnlinkCommandFromHash( commandDef_t *cmd );
 	void					ExecuteTokenizedString( const idCmdArgs &args );
+	bool					WantsRawText( const idCmdArgs &args ) const;
+	void					ExecuteWithRawText( const idCmdArgs &args, const char *rawText );
 	void					ExecuteCommandText( const char *text );
 	void					InsertCommandText( const char *text );
-	void					AppendCommandText( const char *text );
+	bool					AppendCommandText( const char *text );
 
 	static void				ListByFlags( const idCmdArgs &args, cmdFlags_t flags );
 	static void				List_f( const idCmdArgs &args );
@@ -416,6 +428,7 @@ void idCmdSystemLocal::Shutdown( void ) {
 		Mem_Free( cmd->description );
 		delete cmd;
 	}
+	memset( commandHash, 0, sizeof( commandHash ) );
 
 	completionString.Clear();
 	completionParms.Clear();
@@ -425,14 +438,68 @@ void idCmdSystemLocal::Shutdown( void ) {
 
 /*
 ============
+idCmdSystemLocal::CommandHashKey
+============
+*/
+int idCmdSystemLocal::CommandHashKey( const char *cmdName ) {
+	int hash = 0;
+	for ( int i = 0; cmdName[i] != '\0'; i++ ) {
+		const unsigned char ch = static_cast<unsigned char>( cmdName[i] );
+		const unsigned char lower = ( ch >= 'A' && ch <= 'Z' ) ? static_cast<unsigned char>( ch + ( 'a' - 'A' ) ) : ch;
+		hash += lower * ( i + 119 );
+	}
+	return ( hash ^ ( hash >> 10 ) ^ ( hash >> 20 ) ) & ( CMD_HASH_SIZE - 1 );
+}
+
+/*
+============
+idCmdSystemLocal::FindCommand
+============
+*/
+commandDef_t *idCmdSystemLocal::FindCommand( const char *cmdName ) const {
+	if ( cmdName == NULL || cmdName[0] == '\0' ) {
+		return NULL;
+	}
+	const int bucket = CommandHashKey( cmdName );
+	for ( commandDef_t *cmd = commandHash[bucket]; cmd; cmd = cmd->hashNext ) {
+		if ( idStr::Icmp( cmdName, cmd->name ) == 0 ) {
+			return cmd;
+		}
+	}
+	return NULL;
+}
+
+/*
+============
+idCmdSystemLocal::UnlinkCommandFromHash
+============
+*/
+void idCmdSystemLocal::UnlinkCommandFromHash( commandDef_t *cmd ) {
+	const int bucket = CommandHashKey( cmd->name );
+	for ( commandDef_t **prev = &commandHash[bucket]; *prev; prev = &(*prev)->hashNext ) {
+		if ( *prev == cmd ) {
+			*prev = cmd->hashNext;
+			cmd->hashNext = NULL;
+			return;
+		}
+	}
+}
+
+/*
+============
 idCmdSystemLocal::AddCommand
 ============
 */
 void idCmdSystemLocal::AddCommand( const char *cmdName, cmdFunction_t function, int flags, const char *description, argCompletion_t argCompletion ) {
 	commandDef_t *cmd;
+
+	if ( cmdName == NULL || cmdName[0] == '\0' ) {
+		return;
+	}
 	
 	// fail if the command already exists
-	for ( cmd = commands; cmd; cmd = cmd->next ) {
+	const int bucket = CommandHashKey( cmdName );
+	for ( cmd = commandHash[bucket]; cmd; cmd = cmd->hashNext ) {
 		if ( idStr::Cmp( cmdName, cmd->name ) == 0 ) {
 			if ( function != cmd->function ) {
 				common->Printf( "idCmdSystemLocal::AddCommand: %s already defined\n", cmdName );
@@ -446,9 +513,11 @@ void idCmdSystemLocal::AddCommand( const char *cmdName, cmdFunction_t function, 
 	cmd->function = function;
 	cmd->argCompletion = argCompletion;
 	cmd->flags = flags;
-	cmd->description = Mem_CopyString( description );
+	cmd->description = Mem_CopyString( description ? description : "" );
 	cmd->next = commands;
 	commands = cmd;
+	cmd->hashNext = commandHash[bucket];
+	commandHash[bucket] = cmd;
 }
 
 /*
@@ -459,9 +528,14 @@ idCmdSystemLocal::RemoveCommand
 void idCmdSystemLocal::RemoveCommand( const char *cmdName ) {
 	commandDef_t *cmd, **last;
 
+	if ( cmdName == NULL || cmdName[0] == '\0' ) {
+		return;
+	}
+
 	for ( last = &commands, cmd = *last; cmd; cmd = *last ) {
 		if ( idStr::Cmp( cmdName, cmd->name ) == 0 ) {
 			*last = cmd->next;
+			UnlinkCommandFromHash( cmd );
 			Mem_Free( cmd->name );
 			Mem_Free( cmd->description );
 			delete cmd;
@@ -482,6 +556,7 @@ void idCmdSystemLocal::RemoveFlaggedCommands( int flags ) {
 	for ( last = &commands, cmd = *last; cmd; cmd = *last ) {
 		if ( cmd->flags & flags ) {
 			*last = cmd->next;
+			UnlinkCommandFromHash( cmd );
 			Mem_Free( cmd->name );
 			Mem_Free( cmd->description );
 			delete cmd;
@@ -520,14 +595,9 @@ void idCmdSystemLocal::ArgCompletion( const char *cmdString, void(*callback)( co
 		++cmdName;
 	}
 
-	for ( cmd = commands; cmd; cmd = cmd->next ) {
-		if ( !cmd->argCompletion ) {
-			continue;
-		}
-		if ( idStr::Icmp( cmdName, cmd->name ) == 0 ) {
-			cmd->argCompletion( args, callback );
-			break;
-		}
+	cmd = FindCommand( cmdName );
+	if ( cmd != NULL && cmd->argCompletion != NULL ) {
+		cmd->argCompletion( args, callback );
 	}
 }
 
@@ -537,7 +607,7 @@ idCmdSystemLocal::ExecuteTokenizedString
 ============
 */
 void idCmdSystemLocal::ExecuteTokenizedString( const idCmdArgs &args ) {	
-	commandDef_t *cmd, **prev;
+	commandDef_t *cmd;
 	const char *cmdName;
 	
 	// execute the command line
@@ -550,26 +620,16 @@ void idCmdSystemLocal::ExecuteTokenizedString( const idCmdArgs &args ) {
 		++cmdName;
 	}
 
-	// check registered command functions	
-	for ( prev = &commands; *prev; prev = &cmd->next ) {
-		cmd = *prev;
-		if ( idStr::Icmp( cmdName, cmd->name ) == 0 ) {
-			// rearrange the links so that the command will be
-			// near the head of the list next time it is used
-			*prev = cmd->next;
-			cmd->next = commands;
-			commands = cmd;
-
-			if ( ( cmd->flags & (CMD_FL_CHEAT|CMD_FL_TOOL) ) && session && session->IsMultiplayer() && !idAsyncNetwork::AreCheatsEnabled() ) {
-				common->Printf( "Command '%s' not valid in multiplayer mode.\n", cmd->name );
-				return;
-			}
-			// perform the action
-			if ( !cmd->function ) {
-				break;
-			} else {
-				cmd->function( args );
-			}
+	// check registered command functions
+	cmd = FindCommand( cmdName );
+	if ( cmd != NULL ) {
+		if ( ( cmd->flags & (CMD_FL_CHEAT|CMD_FL_TOOL) ) && session && session->IsMultiplayer() && !idAsyncNetwork::AreCheatsEnabled() ) {
+			common->Printf( "Command '%s' not valid in multiplayer mode.\n", cmd->name );
+			return;
+		}
+		// perform the action
+		if ( cmd->function != NULL ) {
+			cmd->function( args );
 			return;
 		}
 	}
@@ -603,7 +663,49 @@ Tokenizes, then executes.
 ============
 */
 void idCmdSystemLocal::ExecuteCommandText( const char *text ) {	
-	ExecuteTokenizedString( idCmdArgs( text, false ) );
+	const idCmdArgs args( text, false );
+	ExecuteWithRawText( args, WantsRawText( args ) ? text : NULL );
+}
+
+/*
+============
+idCmdSystemLocal::WantsRawText
+
+True when the command the arguments name asked for its line as typed (CMD_FL_RAWTEXT).
+============
+*/
+bool idCmdSystemLocal::WantsRawText( const idCmdArgs &args ) const {
+	if ( !args.Argc() || !args.Argv( 0 )[0] ) {
+		return false;
+	}
+	const char *cmdName = args.Argv( 0 );
+	if ( ( cmdName[0] == '/' || cmdName[0] == '\\' ) && cmdName[1] != '\0' ) {
+		++cmdName;
+	}
+	const commandDef_t *cmd = FindCommand( cmdName );
+	return cmd != NULL && ( cmd->flags & CMD_FL_RAWTEXT ) != 0;
+}
+
+/*
+============
+idCmdSystemLocal::ExecuteWithRawText
+
+Runs a tokenized command with its line as typed published in cmd_rawText, or just runs it
+when rawText is NULL. The cvar is private, so the line (which can assign a password through
+rcon) is never shown, and it goes back to what it held however the command ends.
+============
+*/
+void idCmdSystemLocal::ExecuteWithRawText( const idCmdArgs &args, const char *rawText ) {
+	if ( rawText == NULL ) {
+		ExecuteTokenizedString( args );
+		return;
+	}
+	struct rawTextScope_t {
+		idStr previous;
+		rawTextScope_t( const char *text ) : previous( cmd_rawText.GetString() ) { cmd_rawText.SetString( text ); }
+		~rawTextScope_t() { cmd_rawText.SetString( previous.c_str() ); previous.SecureClear(); }
+	} rawTextScope( rawText );
+	ExecuteTokenizedString( args );
 }
 
 /*
@@ -616,17 +718,20 @@ Adds a \n to the text
 */
 void idCmdSystemLocal::InsertCommandText( const char *text ) {
 	int		len;
-	int		i;
+
+	if ( text == NULL ) {
+		return;
+	}
 
 	len = idLib::SizeToInt( strlen( text ) + 1, "idCmdSystemLocal::InsertCommandText" );
-	if ( len + textLength > (int)sizeof( textBuf ) ) {
+	if ( len + textLength >= (int)sizeof( textBuf ) ) {
 		common->Printf( "idCmdSystemLocal::InsertText: buffer overflow\n" );
 		return;
 	}
 
 	// move the existing command text
-	for ( i = textLength - 1; i >= 0; i-- ) {
-		textBuf[ i + len ] = textBuf[ i ];
+	if ( textLength > 0 ) {
+		memmove( textBuf + len, textBuf, textLength );
 	}
 
 	// copy the new text in
@@ -645,17 +750,22 @@ idCmdSystemLocal::AppendCommandText
 Adds command text at the end of the buffer, does NOT add a final \n
 ============
 */
-void idCmdSystemLocal::AppendCommandText( const char *text ) {
+bool idCmdSystemLocal::AppendCommandText( const char *text ) {
 	int l;
+
+	if ( text == NULL ) {
+		return true;
+	}
 	
 	l = idLib::SizeToInt( strlen( text ), "idCmdSystemLocal::AppendCommandText" );
 
 	if ( textLength + l >= (int)sizeof( textBuf ) ) {
 		common->Printf( "idCmdSystemLocal::AppendText: buffer overflow\n" );
-		return;
+		return false;
 	}
 	memcpy( textBuf + textLength, text, l );
 	textLength += l;
+	return true;
 }
 
 /*
@@ -695,8 +805,9 @@ void idCmdSystemLocal::BufferCommandArgs( cmdExecution_t exec, const idCmdArgs &
 			break;
 		}
 		case CMD_EXEC_APPEND: {
-			AppendCommandText( "_execTokenized\n" );
-			tokenizedCmds.Append( args );
+			if ( AppendCommandText( "_execTokenized\n" ) ) {
+				tokenizedCmds.Append( args );
+			}
 			break;
 		}
 		default: {
@@ -710,11 +821,17 @@ void idCmdSystemLocal::BufferCommandArgs( cmdExecution_t exec, const idCmdArgs &
 idCmdSystemLocal::ExecuteCommandBuffer
 ============
 */
+// openQ4: a config that execs itself, or a cvar whose vstr runs the same
+// vstr without a wait, refilled the buffer as fast as it emptied and hung the
+// game for good. No real config comes near this many commands between waits.
+static const int CMD_MAX_COMMANDS_PER_EXECUTE = 1 << 16;
+
 void idCmdSystemLocal::ExecuteCommandBuffer( void ) {
 	int			i;
 	char *		text;
 	int			quotes;
 	idCmdArgs	args;
+	int			executed = 0;
 
 	while( textLength ) {
 
@@ -729,6 +846,18 @@ void idCmdSystemLocal::ExecuteCommandBuffer( void ) {
 		if ( wait )	{
 			// skip out while text still remains in buffer, leaving it for next frame
 			wait--;
+			break;
+		}
+
+		if ( ++executed > CMD_MAX_COMMANDS_PER_EXECUTE ) {
+			common->Warning( "more than %d commands ran without a wait (an exec or vstr loop?); the rest of the command buffer was dropped",
+				CMD_MAX_COMMANDS_PER_EXECUTE );
+			memset( textBuf, 0, textLength );
+			textLength = 0;
+			for ( int pending = 0; pending < tokenizedCmds.Num(); pending++ ) {
+				tokenizedCmds[ pending ].ClearSensitive();
+			}
+			tokenizedCmds.Clear();
 			break;
 		}
 
@@ -750,8 +879,7 @@ void idCmdSystemLocal::ExecuteCommandBuffer( void ) {
 			
 		text[i] = 0;
 
-		bool privateCommand = cvarSystem != NULL && cvarSystem->IsInitialized() &&
-			cvarSystem->CommandContainsPrivateCVar( text );
+		bool privateCommand = false;
 		if ( !idStr::Cmp( text, "_execTokenized" ) ) {
 			if ( tokenizedCmds.Num() == 0 ) {
 				common->Warning( "ignored unmatched internal tokenized-command marker" );
@@ -770,7 +898,15 @@ void idCmdSystemLocal::ExecuteCommandBuffer( void ) {
 				tokenizedCmds.RemoveIndex( 0 );
 			}
 		} else {
+			privateCommand = cvarSystem != NULL && cvarSystem->IsInitialized() &&
+				cvarSystem->CommandContainsPrivateCVar( text );
 			args.TokenizeString( text, false );
+		}
+		// a command that reads its own line gets it before the buffer below gives it up
+		idStr rawText;
+		const bool wantsRawText = WantsRawText( args );
+		if ( wantsRawText ) {
+			rawText = text;
 		}
 
 		// delete the text from the command buffer and move remaining commands down
@@ -790,7 +926,8 @@ void idCmdSystemLocal::ExecuteCommandBuffer( void ) {
 		memset( textBuf + textLength, 0, previousTextLength - textLength );
 
 		// execute the command line that we have already tokenized
-		ExecuteTokenizedString( args );
+		ExecuteWithRawText( args, wantsRawText ? rawText.c_str() : NULL );
+		rawText.SecureClear();
 		if ( privateCommand ) {
 			args.ClearSensitive();
 			idCmdArgs::ClearArgsScratch();
@@ -877,7 +1014,10 @@ void idCmdSystemLocal::ArgCompletion_DeclName( const idCmdArgs &args, void(*call
 	}
 	num = declManager->GetNumDecls( (declType_t)type );
 	for ( i = 0; i < num; i++ ) {
-		callback( idStr( args.Argv( 0 ) ) + " " + declManager->DeclByIndex( (declType_t)type, i , false )->GetName() );
+		const idDecl *decl = declManager->DeclByIndex( (declType_t)type, i, false );
+		if ( decl != NULL ) {
+			callback( idStr( args.Argv( 0 ) ) + " " + decl->GetName() );
+		}
 	}
 }
 

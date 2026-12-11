@@ -71,8 +71,10 @@ layout(set = 7, binding = 1, std140) uniform ShadowBlock {
     vec4 biasParams;   // x: constant bias, y: normal bias, z: cascade blend, w: cascade count
     vec4 texelSize;    // x,y: 1 / atlas dimensions, z: r_shadowMapTexelBiasScale,
                        // w: index + 1 of the whole-light cascade (0 = none)
-    vec4 filterParams; // x: radius, y: taps, z: mode, w: hardware compare
-    vec4 pcssParams;   // x: light radius, y: max radius, z: effective radius, w: receiver-plane bias
+    vec4 filterParams; // x: radius, y: taps, z: mode, w: how a tap compares: 0 = the nearest raw
+                       // depth, 1 = the hardware comparison sampler, 2 = raw depths, bilinear
+    vec4 pcssParams;   // x: light radius, y: max radius, z: effective radius,
+                       // w: receiver-plane bias (0 or 1) + sun penumbra tangent (ShadowSunTan)
     vec4 debugParams;  // x: debug mode, y: fallback reason, zw: PCSS ownership UV offset
     // Translucent moments live in a separate atlas whose blocks mirror the
     // depth-atlas blocks at a uniform scale: momentUV = depthUV * x + yz.
@@ -214,6 +216,23 @@ vec4 AtlasRectByIndex(int cascadeIndex) {
 const vec2 kShadowFiveTapRingA = vec2(0.670820, 0.223607);
 const vec2 kShadowFiveTapRingB = vec2(-0.223607, 0.670820);
 
+// Exact Euclidean lengths of the unrotated Poisson / ring offsets. Because
+// ShadowOffsetRotation is orthonormal, |rotation * v| == |v|, avoiding 20
+// per-fragment sqrt instructions across PCSS blocker search and PCF.
+const float kShadowLenFiveTapRing = 0.7071065;
+const float kShadowLenP1 = 0.5206649;
+const float kShadowLenP2 = 0.8433599;
+const float kShadowLenP3 = 0.8326287;
+const float kShadowLenP4 = 0.6531750;
+const float kShadowLenP5 = 0.9818944;
+const float kShadowLenP6 = 0.6742141;
+const float kShadowLenP7 = 0.9263678;
+const float kShadowLenP8 = 0.9121767;
+const float kShadowLenP9 = 0.5115044;
+const float kShadowLenP10 = 0.9867575;
+const float kShadowLenP11 = 0.9866185;
+const float kShadowLenP12 = 0.9918755;
+
 float StableShadowHash(vec3 value) {
     return fract(sin(dot(value, vec3(12.9898, 78.233, 37.719)))
         * 43758.5453);
@@ -239,157 +258,201 @@ float ShadowDepthGradient(int cascadeIndex) {
     return CascadeComponent(gShadowDepthGradients, cascadeIndex);
 }
 
-float ShadowReceiverBias(int cascadeIndex) {
+// Computes receiver bias and per-texel footprint bias once per cascade so PCSS
+// and PCF share a single sqrt/div and cascade lookup instead of recomputing
+// ShadowReceiverBias for every tap.
+void ShadowBiases(int cascadeIndex, out float receiverBias, out float footprintBias) {
     if (ShadowDebugModeIs(kShadowDebugBiasOff)) {
-        return 0.0;
+        receiverBias = 0.0;
+        footprintBias = 0.0;
+        return;
     }
     float lightCos = clamp(vShadowLightCos, 0.20, 1.0);
     float sinTheta = sqrt(max(1.0 - lightCos * lightCos, 0.0));
     float slopeBias = min(sinTheta / lightCos, 4.0);
+    float texelStep = CascadeComponent(shadow.texelDepthStep, cascadeIndex);
     float normalBias = ShadowDebugModeIs(kShadowDebugReceiverPlaneBiasOff)
         ? 0.0 : shadow.biasParams.y;
     float scalarBias = (shadow.biasParams.x + normalBias * sinTheta)
         * CascadeComponent(shadow.cascadeBiasScale, cascadeIndex);
-    float texelBias = shadow.texelSize.z * CascadeComponent(
-        shadow.texelDepthStep, cascadeIndex) * (1.0 + slopeBias);
+    float texelBias = shadow.texelSize.z * texelStep * (1.0 + slopeBias);
     float receiverPlaneBias = 0.0;
     if (shadow.pcssParams.w > 0.5
             && !ShadowDebugModeIs(kShadowDebugReceiverPlaneBiasOff)) {
         receiverPlaneBias = ShadowDepthGradient(cascadeIndex)
             * max(shadow.pcssParams.z, 1.0);
     }
-    return max(max(scalarBias, 0.0),
+    receiverBias = max(max(scalarBias, 0.0),
         max(max(texelBias, receiverPlaneBias), 0.0));
+    footprintBias = max(texelStep, 0.0) * slopeBias;
 }
 
-// Off-centre PCF taps and PCSS blocker probes read the map several texels
-// away from the receiver. A receiver at an angle to the light changes depth by
-// texelDepthStep * slope per texel, so a tap on the side nearer the light
-// would compare the receiver with its own surface and speckle it, more as the
-// filter widens. Each tap therefore adds this bias per texel of its distance
-// from the centre. The centre sample keeps the plain receiver bias, so contact
-// shadows keep their reach. glprogs/shadow_interaction.fs matches it.
-float ShadowFootprintBias(int cascadeIndex) {
-    if (ShadowDebugModeIs(kShadowDebugBiasOff)) {
-        return 0.0;
-    }
-    float lightCos = clamp(vShadowLightCos, 0.20, 1.0);
-    float sinTheta = sqrt(max(1.0 - lightCos * lightCos, 0.0));
-    float slopeBias = min(sinTheta / lightCos, 4.0);
-    return max(CascadeComponent(shadow.texelDepthStep, cascadeIndex), 0.0)
-        * slopeBias;
+float ShadowReceiverBias(int cascadeIndex) {
+    float receiverBias, footprintBias;
+    ShadowBiases(cascadeIndex, receiverBias, footprintBias);
+    return receiverBias;
 }
 
 // Fresh PCSS GLOBAL maps may store only local casters. The matching LOCAL
 // block contains global casters. All reads are NEAREST, so minimum depth here
 // is the exact union used by both blocker search and the later PCF comparisons.
-float RawShadowDepth(vec2 uv) {
-    float depth = texture(shadowRawMap, uv).r;
-    if (any(notEqual(shadow.debugParams.zw, vec2(0.0)))) {
-        depth = min(depth, texture(shadowRawMap, uv + shadow.debugParams.zw).r);
+float RawShadowDepthWithUnion(vec2 uv, bool hasUnion) {
+    float depth = textureLod(shadowRawMap, uv, 0.0).r;
+    if (hasUnion) {
+        depth = min(depth, textureLod(shadowRawMap, uv + shadow.debugParams.zw, 0.0).r);
     }
     return depth;
+}
+
+float RawShadowDepth(vec2 uv) {
+    return RawShadowDepthWithUnion(uv, any(notEqual(shadow.debugParams.zw, vec2(0.0))));
+}
+
+// One tap compared against the four texels around it and weighted as a
+// bilinear lookup weights them: what the comparison sampler does, done here on
+// raw depths. PCSS-lite needs raw depths for its blocker search, and under the
+// ownership union a texel's depth is the nearer of two tiles, which no sampler
+// can take before it compares. Compared against the nearest texel alone, as
+// OpenGL 2.1 must, nine taps give a penumbra ten grey levels and no more.
+float BilinearShadowCompare(vec2 uv, float compareDepth, vec2 atlasSize, bool hasUnion) {
+    vec2 f = fract(uv * atlasSize - vec2(0.5));
+    // textureGather: (0,1), (1,1), (1,0), (0,0) of the footprint
+    vec4 depths = textureGather(shadowRawMap, uv, 0);
+    if (hasUnion) {
+        // tile-aligned, so both footprints hold the same four texels
+        depths = min(depths, textureGather(shadowRawMap, uv + shadow.debugParams.zw, 0));
+    }
+    vec4 lit = step(vec4(compareDepth), depths);
+    vec2 omf = vec2(1.0) - f;
+    vec4 weights = vec4(omf.x * f.y, f.x * f.y, f.x * omf.y, omf.x * omf.y);
+    return dot(lit, weights);
+}
+
+float SampleShadowCompareBiased(vec2 uv, float compareDepth, vec2 atlasSize, bool hasUnion) {
+    if (shadow.filterParams.w > 1.5) {
+        return BilinearShadowCompare(uv, compareDepth, atlasSize, hasUnion);
+    }
+    if (shadow.filterParams.w > 0.5) {
+        return texture(shadowCompareMap, vec3(uv, compareDepth));
+    }
+    float storedDepth = RawShadowDepthWithUnion(uv, hasUnion);
+    return compareDepth <= storedDepth ? 1.0 : 0.0;
 }
 
 float SampleShadowCompare(vec2 uv, float depth, int cascadeIndex,
         float tapBias) {
     float compareDepth = depth - ShadowReceiverBias(cascadeIndex) - tapBias;
-    if (shadow.filterParams.w > 0.5) {
-        return texture(shadowCompareMap, vec3(uv, compareDepth));
-    }
-    float storedDepth = RawShadowDepth(uv);
-    return compareDepth <= storedDepth ? 1.0 : 0.0;
+    vec2 atlasSize = shadow.filterParams.w > 1.5
+        ? vec2(textureSize(shadowRawMap, 0)) : vec2(0.0);
+    return SampleShadowCompareBiased(uv, compareDepth, atlasSize,
+        any(notEqual(shadow.debugParams.zw, vec2(0.0))));
 }
 
-float ProjectedPCSSRadius(vec2 uv, float depth, int cascadeIndex,
-        vec2 clampMin, vec2 clampMax, vec2 texelStep, mat2 rotation) {
+// centreLit returns the centre tap's verdict when the search read it, and -1
+// when it did not: the search's first probe is the texel the filter's centre
+// tap compares, against the same biased depth, so the filter takes the answer
+// instead of reading the map again (twice, under the ownership union). A
+// search that finds no blocker has by that found the centre lit.
+// The tangent of half a sun-like light's apparent diameter, 0 for every
+// other light: what pcssParams.w holds beside the receiver-plane flag.
+float ShadowSunTan() {
+    return shadow.pcssParams.w - (shadow.pcssParams.w > 0.5 ? 1.0 : 0.0);
+}
+
+// A sun-like light's penumbra radius in shadow texels per unit of stored
+// depth between blocker and receiver, for a receiver at light depth w = 1,
+// as R_ShadowMapProjectedSunPenumbraScales computes it for OpenGL: a gap of
+// g world units leaves a penumbra g * tan wide, stored depth changes by the
+// depth row's length per world unit, and a texel spans
+// 2 w / (tile texels * the coarser of S and T across the w axis) world units.
+float SunPenumbraScale(int cascadeIndex, vec2 tileTexels) {
+    float sunTan = ShadowSunTan();
+    if (sunTan <= 0.0) {
+        return 0.0;
+    }
+    int index = clamp(cascadeIndex, 0, 3);
+    vec3 s = shadow.shadowRow0[index].xyz;
+    vec3 t = shadow.shadowRow1[index].xyz;
+    vec3 wAxis = shadow.shadowRow3[index].xyz;
+    float wAxisSqr = dot(wAxis, wAxis);
+    if (wAxisSqr > 0.0) {
+        s -= wAxis * (dot(s, wAxis) / wAxisSqr);
+        t -= wAxis * (dot(t, wAxis) / wAxisSqr);
+    }
+    float across = min(length(s) * tileTexels.x, length(t) * tileTexels.y);
+    float depthRate = length(shadow.shadowRow2[index].xyz);
+    if (!(across > 0.0) || !(depthRate > 0.0)) {
+        return 0.0;
+    }
+    return sunTan * 0.5 * across / depthRate;
+}
+
+float ProjectedPCSSRadius(vec2 uv, float baseCompareDepth, float footprintBias,
+        float receiverW, int cascadeIndex, vec2 tileTexels,
+        vec2 clampMin, vec2 clampMax, vec2 texelStep, mat2 rotation,
+        bool hasUnion, out float centreLit) {
+    centreLit = -1.0;
     float baseRadius = ShadowDebugModeIs(kShadowDebugPCFOff)
         ? 0.0 : shadow.filterParams.x;
+    // the comparison sampler (w = 1) has no raw depths to search
     if (ShadowDebugModeIs(kShadowDebugPCFOff)
-            || shadow.filterParams.z < 1.5 || shadow.filterParams.w > 0.5
+            || shadow.filterParams.z < 1.5
+            || (shadow.filterParams.w > 0.5 && shadow.filterParams.w < 1.5)
             || shadow.pcssParams.x <= 0.0
             || shadow.pcssParams.y <= 0.0) {
         return baseRadius;
     }
 
-    float compareDepth = depth - ShadowReceiverBias(cascadeIndex);
-    float searchRadius = max(shadow.pcssParams.x, 0.5);
+    // A sun's penumbra can reach the maximum radius from a blocker that far
+    // to the side, so its search looks that far.
+    float sunPenumbra = SunPenumbraScale(cascadeIndex, tileTexels);
+    float searchRadius = max(sunPenumbra > 0.0
+        ? shadow.pcssParams.y : shadow.pcssParams.x, 0.5);
     vec2 searchTap = texelStep * searchRadius;
     // Without the footprint bias a tilted receiver finds itself as a blocker.
-    float searchBias = ShadowFootprintBias(cascadeIndex) * searchRadius;
+    float searchBias = footprintBias * searchRadius;
     float blockerDepth = 0.0;
     float blockerCount = 0.0;
-    float d0 = RawShadowDepth(uv);
-    if (d0 < compareDepth) {
+    float d0 = RawShadowDepthWithUnion(uv, hasUnion);
+    // A bilinear centre tap weighs the texels around this one too: the
+    // filter takes it itself.
+    if (shadow.filterParams.w < 0.5) {
+        centreLit = baseCompareDepth <= d0 ? 1.0 : 0.0;
+    }
+    if (d0 < baseCompareDepth) {
         blockerDepth += d0;
         blockerCount += 1.0;
     }
-    vec2 o1 = rotation * vec2(-0.326212, -0.405805);
-    vec2 o2 = rotation * vec2(-0.840144, -0.073580);
-    vec2 o3 = rotation * vec2(-0.695914, 0.457137);
-    vec2 o4 = rotation * vec2(-0.203345, 0.620716);
-    vec2 o5 = rotation * vec2(0.962340, -0.194983);
-    vec2 o6 = rotation * vec2(0.473434, -0.480026);
-    vec2 o7 = rotation * vec2(0.519456, 0.767022);
-    vec2 o8 = rotation * vec2(0.185461, -0.893124);
-    float d1 = RawShadowDepth(clamp(uv + o1 * searchTap,
-        clampMin, clampMax));
-    float d2 = RawShadowDepth(clamp(uv + o2 * searchTap,
-        clampMin, clampMax));
-    float d3 = RawShadowDepth(clamp(uv + o3 * searchTap,
-        clampMin, clampMax));
-    float d4 = RawShadowDepth(clamp(uv + o4 * searchTap,
-        clampMin, clampMax));
-    float d5 = RawShadowDepth(clamp(uv + o5 * searchTap,
-        clampMin, clampMax));
-    float d6 = RawShadowDepth(clamp(uv + o6 * searchTap,
-        clampMin, clampMax));
-    float d7 = RawShadowDepth(clamp(uv + o7 * searchTap,
-        clampMin, clampMax));
-    float d8 = RawShadowDepth(clamp(uv + o8 * searchTap,
-        clampMin, clampMax));
-    if (d1 < compareDepth - length(o1) * searchBias) {
-        blockerDepth += d1;
-        blockerCount += 1.0;
-    }
-    if (d2 < compareDepth - length(o2) * searchBias) {
-        blockerDepth += d2;
-        blockerCount += 1.0;
-    }
-    if (d3 < compareDepth - length(o3) * searchBias) {
-        blockerDepth += d3;
-        blockerCount += 1.0;
-    }
-    if (d4 < compareDepth - length(o4) * searchBias) {
-        blockerDepth += d4;
-        blockerCount += 1.0;
-    }
-    if (d5 < compareDepth - length(o5) * searchBias) {
-        blockerDepth += d5;
-        blockerCount += 1.0;
-    }
-    if (d6 < compareDepth - length(o6) * searchBias) {
-        blockerDepth += d6;
-        blockerCount += 1.0;
-    }
-    if (d7 < compareDepth - length(o7) * searchBias) {
-        blockerDepth += d7;
-        blockerCount += 1.0;
-    }
-    if (d8 < compareDepth - length(o8) * searchBias) {
-        blockerDepth += d8;
-        blockerCount += 1.0;
-    }
+    float d1 = RawShadowDepthWithUnion(clamp(uv + (rotation * vec2(-0.326212, -0.405805)) * searchTap, clampMin, clampMax), hasUnion);
+    float d2 = RawShadowDepthWithUnion(clamp(uv + (rotation * vec2(-0.840144, -0.073580)) * searchTap, clampMin, clampMax), hasUnion);
+    float d3 = RawShadowDepthWithUnion(clamp(uv + (rotation * vec2(-0.695914,  0.457137)) * searchTap, clampMin, clampMax), hasUnion);
+    float d4 = RawShadowDepthWithUnion(clamp(uv + (rotation * vec2(-0.203345,  0.620716)) * searchTap, clampMin, clampMax), hasUnion);
+    if (d1 < baseCompareDepth - kShadowLenP1 * searchBias) { blockerDepth += d1; blockerCount += 1.0; }
+    if (d2 < baseCompareDepth - kShadowLenP2 * searchBias) { blockerDepth += d2; blockerCount += 1.0; }
+    if (d3 < baseCompareDepth - kShadowLenP3 * searchBias) { blockerDepth += d3; blockerCount += 1.0; }
+    if (d4 < baseCompareDepth - kShadowLenP4 * searchBias) { blockerDepth += d4; blockerCount += 1.0; }
+    float d5 = RawShadowDepthWithUnion(clamp(uv + (rotation * vec2( 0.962340, -0.194983)) * searchTap, clampMin, clampMax), hasUnion);
+    float d6 = RawShadowDepthWithUnion(clamp(uv + (rotation * vec2( 0.473434, -0.480026)) * searchTap, clampMin, clampMax), hasUnion);
+    float d7 = RawShadowDepthWithUnion(clamp(uv + (rotation * vec2( 0.519456,  0.767022)) * searchTap, clampMin, clampMax), hasUnion);
+    float d8 = RawShadowDepthWithUnion(clamp(uv + (rotation * vec2( 0.185461, -0.893124)) * searchTap, clampMin, clampMax), hasUnion);
+    if (d5 < baseCompareDepth - kShadowLenP5 * searchBias) { blockerDepth += d5; blockerCount += 1.0; }
+    if (d6 < baseCompareDepth - kShadowLenP6 * searchBias) { blockerDepth += d6; blockerCount += 1.0; }
+    if (d7 < baseCompareDepth - kShadowLenP7 * searchBias) { blockerDepth += d7; blockerCount += 1.0; }
+    if (d8 < baseCompareDepth - kShadowLenP8 * searchBias) { blockerDepth += d8; blockerCount += 1.0; }
     if (blockerCount <= 0.0) {
         return 0.0;
     }
 
     float averageBlocker = blockerDepth / blockerCount;
-    float separation = max(compareDepth - averageBlocker, 0.0);
-    float penumbra = separation
-        / max(averageBlocker, 1.0e-4);
+    float separation = max(baseCompareDepth - averageBlocker, 0.0);
+    // A point source's penumbra grows with the gap over the blocker's
+    // distance from it. A sun's rays are parallel: the gap times its
+    // apparent size, in this cascade's texels at the receiver's depth.
+    float penumbraRadius = sunPenumbra > 0.0
+        ? separation * sunPenumbra / max(receiverW, 1.0e-4)
+        : separation / max(averageBlocker, 1.0e-4) * shadow.pcssParams.x;
     float maxRadius = max(baseRadius, shadow.pcssParams.y);
-    return clamp(max(baseRadius, penumbra * shadow.pcssParams.x),
+    return clamp(max(baseRadius, penumbraRadius),
         baseRadius, maxRadius);
 }
 
@@ -460,82 +523,71 @@ float SampleShadowCascade(vec4 shadowCoord, vec4 atlasRect,
         max(tileTexels - vec2(guardRadius), vec2(guardRadius)));
     mat2 rotation = ShadowOffsetRotation(tileTexel, depth);
 
-    float filterRadius = ProjectedPCSSRadius(uv, depth, cascadeIndex,
-        clampMin, clampMax, texelStep, rotation);
+    float receiverBias, footprintBias;
+    ShadowBiases(cascadeIndex, receiverBias, footprintBias);
+    float baseCompareDepth = depth - receiverBias;
+    bool hasUnion = any(notEqual(shadow.debugParams.zw, vec2(0.0)));
+    vec2 atlasSize = shadow.filterParams.w > 1.5
+        ? vec2(textureSize(shadowRawMap, 0)) : vec2(0.0);
+
+    float centreLit;
+    float filterRadius = ProjectedPCSSRadius(uv, baseCompareDepth, footprintBias,
+        shadowCoord.w, cascadeIndex, tileTexels,
+        clampMin, clampMax, texelStep, rotation, hasUnion, centreLit);
+    if (centreLit < 0.0) {
+        centreLit = SampleShadowCompareBiased(uv, baseCompareDepth, atlasSize, hasUnion);
+    }
     if (filterRadius <= 0.0) {
-        return SampleShadowCompare(uv, depth, cascadeIndex, 0.0);
+        return centreLit;
     }
 
     vec2 tap = texelStep * filterRadius;
     // Each tap's bias grows with its distance from the centre, filterRadius * |o|.
-    float tapBias = ShadowFootprintBias(cascadeIndex) * filterRadius;
-    float result = SampleShadowCompare(uv, depth, cascadeIndex, 0.0);
+    float tapBias = footprintBias * filterRadius;
+    float result = centreLit;
     if (shadow.filterParams.y <= 1.0) {
         return result;
     }
     // The first four taps of the nine- and thirteen-tap sets all lie to one
     // side of the centre. Alone they pull the shadow 0.4 radius sideways and
     // soften one side of its edge only, so the five-tap kernel uses a ring.
-    vec2 o1 = rotation * vec2(-0.326212, -0.405805);
-    vec2 o2 = rotation * vec2(-0.840144, -0.073580);
-    vec2 o3 = rotation * vec2(-0.695914, 0.457137);
-    vec2 o4 = rotation * vec2(-0.203345, 0.620716);
     if (shadow.filterParams.y <= 5.0) {
-        o1 = rotation * kShadowFiveTapRingA;
-        o2 = rotation * kShadowFiveTapRingB;
-        o3 = -o1;
-        o4 = -o2;
-    }
-    result += SampleShadowCompare(clamp(uv + o1 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o1) * tapBias);
-    result += SampleShadowCompare(clamp(uv + o2 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o2) * tapBias);
-    result += SampleShadowCompare(clamp(uv + o3 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o3) * tapBias);
-    result += SampleShadowCompare(clamp(uv + o4 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o4) * tapBias);
-    if (shadow.filterParams.y <= 5.0) {
+        vec2 o1 = rotation * kShadowFiveTapRingA;
+        vec2 o2 = rotation * kShadowFiveTapRingB;
+        float ringCompareDepth = baseCompareDepth - kShadowLenFiveTapRing * tapBias;
+        result += SampleShadowCompareBiased(clamp(uv + o1 * tap, clampMin, clampMax), ringCompareDepth, atlasSize, hasUnion);
+        result += SampleShadowCompareBiased(clamp(uv + o2 * tap, clampMin, clampMax), ringCompareDepth, atlasSize, hasUnion);
+        result += SampleShadowCompareBiased(clamp(uv - o1 * tap, clampMin, clampMax), ringCompareDepth, atlasSize, hasUnion);
+        result += SampleShadowCompareBiased(clamp(uv - o2 * tap, clampMin, clampMax), ringCompareDepth, atlasSize, hasUnion);
         return result * (1.0 / 5.0);
     }
-    vec2 o5 = rotation * vec2(0.962340, -0.194983);
-    vec2 o6 = rotation * vec2(0.473434, -0.480026);
-    vec2 o7 = rotation * vec2(0.519456, 0.767022);
-    vec2 o8 = rotation * vec2(0.185461, -0.893124);
-    result += SampleShadowCompare(clamp(uv + o5 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o5) * tapBias);
-    result += SampleShadowCompare(clamp(uv + o6 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o6) * tapBias);
-    result += SampleShadowCompare(clamp(uv + o7 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o7) * tapBias);
-    result += SampleShadowCompare(clamp(uv + o8 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o8) * tapBias);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2(-0.326212, -0.405805)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP1 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2(-0.840144, -0.073580)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP2 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2(-0.695914,  0.457137)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP3 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2(-0.203345,  0.620716)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP4 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2( 0.962340, -0.194983)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP5 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2( 0.473434, -0.480026)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP6 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2( 0.519456,  0.767022)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP7 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2( 0.185461, -0.893124)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP8 * tapBias, atlasSize, hasUnion);
     if (shadow.filterParams.y <= 9.0) {
         return result * (1.0 / 9.0);
     }
-    vec2 o9 = rotation * vec2(0.507431, 0.064425);
-    vec2 o10 = rotation * vec2(0.896420, 0.412458);
-    vec2 o11 = rotation * vec2(-0.321940, -0.932615);
-    vec2 o12 = rotation * vec2(-0.791559, -0.597705);
-    result += SampleShadowCompare(clamp(uv + o9 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o9) * tapBias);
-    result += SampleShadowCompare(clamp(uv + o10 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o10) * tapBias);
-    result += SampleShadowCompare(clamp(uv + o11 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o11) * tapBias);
-    result += SampleShadowCompare(clamp(uv + o12 * tap,
-        clampMin, clampMax), depth, cascadeIndex,
-        length(o12) * tapBias);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2( 0.507431,  0.064425)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP9 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2( 0.896420,  0.412458)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP10 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2(-0.321940, -0.932615)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP11 * tapBias, atlasSize, hasUnion);
+    result += SampleShadowCompareBiased(clamp(uv + (rotation * vec2(-0.791559, -0.597705)) * tap, clampMin, clampMax),
+        baseCompareDepth - kShadowLenP12 * tapBias, atlasSize, hasUnion);
     return result * (1.0 / 13.0);
 }
 
@@ -969,11 +1021,16 @@ layout(location = 1) out vec4 outPBRColor;
 void main() {
     PBRParallaxBegin(pc.d.x > 0.5);
     if (shadow.pcssParams.w > 0.5) {
-        gShadowDepthGradients = vec4(
-            abs(dFdx(vShadowCoord0.z)) + abs(dFdy(vShadowCoord0.z)),
-            abs(dFdx(vShadowCoord1.z)) + abs(dFdy(vShadowCoord1.z)),
-            abs(dFdx(vShadowCoord2.z)) + abs(dFdy(vShadowCoord2.z)),
-            abs(dFdx(vShadowCoord3.z)) + abs(dFdy(vShadowCoord3.z)));
+        gShadowDepthGradients.x = abs(dFdx(vShadowCoord0.z)) + abs(dFdy(vShadowCoord0.z));
+        if (shadow.biasParams.w > 1.5) {
+            gShadowDepthGradients.y = abs(dFdx(vShadowCoord1.z)) + abs(dFdy(vShadowCoord1.z));
+            if (shadow.biasParams.w > 2.5) {
+                gShadowDepthGradients.z = abs(dFdx(vShadowCoord2.z)) + abs(dFdy(vShadowCoord2.z));
+                if (shadow.biasParams.w > 3.5) {
+                    gShadowDepthGradients.w = abs(dFdx(vShadowCoord3.z)) + abs(dFdy(vShadowCoord3.z));
+                }
+            }
+        }
     }
 
     if (pc.d.x > 2.5) {
@@ -991,6 +1048,41 @@ void main() {
     vec2 bumpTexCoord = vBumpTexCoord;
     vec2 diffuseTexCoord = vDiffuseTexCoord;
     vec2 specularTexCoord = vSpecularTexCoord;
+    if (pc.d.x > 0.5) {
+        vec3 localNormal = PBRDirectNormal(bumpTexCoord);
+        // EvaluatePBRDirect builds its radiance from these two samples, so
+        // where they are black the result is black whatever the shadow says:
+        // outside the projected image and past the falloff the filter, most
+        // of this shader's cost, has nothing to resolve.
+        vec3 reach = textureProj(lightFalloffMap, vLightFalloffTexCoord).rgb
+            * textureProj(lightProjectionMap, vLightProjectionTexCoord).rgb;
+        bool lit = max(reach.r, max(reach.g, reach.b)) > 0.0 || ShadowVisualDebugMode();
+        float shadowFactor = 1.0;
+        if (lit) {
+            shadowFactor = SampleShadowFactor();
+        }
+        vec3 packed = EvaluatePBRDirect(localNormal,
+            diffuseTexCoord, specularTexCoord, shadowFactor);
+        // Sample first: the views describe the cascade the lit path chose.
+        if (ShadowVisualDebugMode()) {
+            outColor = ShadowDebugOutput();
+            return;
+        }
+        // Direct radiance is linear in the light color, so the colored
+        // translucent transmittance can filter the evaluated result.
+        if (lit) {
+            packed *= SampleTranslucentShadow();
+        }
+        outColor = vec4(packed, PBRTransparentAlpha(diffuseTexCoord));
+        return;
+    }
+
+    // Classic additive interaction (ONE + ONE, zero alpha): keep implicit-LOD
+    // RetailTexture calls in uniform control flow for maximum TMU throughput
+    // and low register pressure across SampleShadowFactor, then skip
+    // translucent shadow lookups, specular ALU, and HDR framebuffer blends
+    // whenever the fragment receives zero light.
+    bool debugView = ShadowVisualDebugMode();
     if (pc.c.z > 0.5) {
         vec2 offset = RetailParallaxOffset();
         bumpTexCoord += offset;
@@ -999,58 +1091,53 @@ void main() {
     }
 
     vec4 bumpSample = RetailTexture(bumpMap, bumpTexCoord, gPBRBumpDx, gPBRBumpDy);
-    if (pc.d.x > 0.5) {
-        vec3 localNormal = PBRDirectNormal(bumpTexCoord);
-        vec3 packed = EvaluatePBRDirect(localNormal,
-            diffuseTexCoord, specularTexCoord, SampleShadowFactor());
-        // Sample first: the views describe the cascade the lit path chose.
-        if (ShadowVisualDebugMode()) {
-            outColor = ShadowDebugOutput();
-            return;
-        }
-        // Direct radiance is linear in the light color, so the colored
-        // translucent transmittance can filter the evaluated result.
-        packed *= SampleTranslucentShadow();
-        outColor = vec4(packed, PBRTransparentAlpha(diffuseTexCoord));
-        return;
-    }
     vec3 localNormal = EnhancedMaterialActive() ? EnhancedLocalNormal(bumpSample)
         : vec3(bumpSample.a, bumpSample.g, bumpSample.b) * 2.0 - 1.0;
 
     vec3 lightDir = (pc.a.z > 0.5) ? pc.b.xyz : SafeNormalize(vLightVector);
     float ndotl = max(dot(lightDir, localNormal), 0.0);
 
-    vec3 light = vec3(ndotl);
-    light *= textureProj(lightFalloffMap, vLightFalloffTexCoord).rgb;
-    light *= textureProj(lightProjectionMap, vLightProjectionTexCoord).rgb;
+    vec3 light = vec3(ndotl)
+        * textureProj(lightFalloffMap, vLightFalloffTexCoord).rgb
+        * textureProj(lightProjectionMap, vLightProjectionTexCoord).rgb;
     // A fragment the light does not reach (outside the projected image, past
     // the falloff, turned away) has no shadow to resolve, and the filter is
     // most of this shader's cost. The debug views still show every fragment.
-    bool lit = max(light.r, max(light.g, light.b)) > 0.0 || ShadowVisualDebugMode();
-    if (lit) {
+    bool lit = max(light.r, max(light.g, light.b)) > 0.0;
+    if (lit || debugView) {
         light *= SampleShadowFactor();
     }
-    if (ShadowVisualDebugMode()) {
+    if (debugView) {
         outColor = ShadowDebugOutput();
         return;
     }
+    lit = max(light.r, max(light.g, light.b)) > 0.0;
     if (lit) {
         light *= SampleTranslucentShadow();
+        lit = max(light.r, max(light.g, light.b)) > 0.0;
     }
 
-    vec3 diffuse = RetailTexture(diffuseMap, diffuseTexCoord, gPBRAlbedoDx, gPBRAlbedoDy).rgb * inter.diffuseColor.rgb;
+    vec3 diffuseSample = RetailTexture(diffuseMap, diffuseTexCoord, gPBRAlbedoDx, gPBRAlbedoDy).rgb;
+    vec3 specularSample = RetailTexture(specularMap, specularTexCoord, gPBRDataDx, gPBRDataDy).rgb;
+    if (!lit) {
+        discard;
+    }
+
+    vec3 diffuse = diffuseSample * inter.diffuseColor.rgb;
     diffuse = ApplyFlatDiffuseSweep(diffuse, vLightFalloffTexCoord.z);
 
     vec3 halfAngle = SafeNormalize(vHalfAngleVector);
-    vec3 specularSample = RetailTexture(specularMap, specularTexCoord, gPBRDataDx, gPBRDataDy).rgb;
     float specularTerm;
     if (EnhancedMaterialActive()) {
         // shadow_interaction.fs InteractionSpecular: no legacy doubling.
         specularTerm = CelSpecularTerm(EnhancedSpecularTerm(halfAngle, SafeNormalize(vViewVector), localNormal, specularSample));
     } else {
         float specularDot = clamp(dot(halfAngle, localNormal), 0.0, 1.0);
+        // The doubling is inside the term, as interaction.frag and the OpenGL
+        // receivers have it: cel banding clamps and steps the same value
+        // whether or not the light is shadow mapped.
         specularTerm = texture(specularTableMap, vec2(specularDot, 0.5)).r * 2.0;
-        specularTerm = CelSpecularTerm(specularTerm * 0.5) * 2.0;
+        specularTerm = CelSpecularTerm(specularTerm);
     }
     vec3 specular = specularSample * inter.specularColor.rgb * specularTerm;
 

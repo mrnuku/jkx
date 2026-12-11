@@ -68,6 +68,7 @@ struct idStr : std::string {
     operator const char*() const { return c_str(); }
     void Clear() { clear(); }
     int Length() const { return static_cast<int>(size()); }
+    static int Cmp(const char* a, const char* b) { return std::strcmp(a, b); }
     static int Icmp(const char* a, const char* b) {
         while (*a && *b && std::tolower(*a) == std::tolower(*b)) { ++a; ++b; }
         return std::tolower(*a) - std::tolower(*b);
@@ -169,16 +170,18 @@ struct idDict {
         auto at = values.begin(); std::advance(at, index); pair.key = at->first; pair.value = at->second; return &pair;
     }
 };
+enum { CVAR_ARCHIVE = 1 << 16 };
 struct CVarSystem {
     std::map<std::string, std::string> strings;
+    std::set<std::string> archived;
     const char* GetCVarString(const char* name) const { const auto found = strings.find(name); return found == strings.end() ? "" : found->second.c_str(); }
     bool GetCVarBool(const char* name) const { return std::string(GetCVarString(name)) == "1"; }
     int GetCVarInteger(const char* name) const { return std::atoi(GetCVarString(name)); }
-    void SetCVarInteger(const char* name, int value) { strings[name] = std::to_string(value); }
-    void SetCVarBool(const char* name, bool value) { strings[name] = value ? "1" : "0"; }
-    void SetCVarString(const char* name, const char* value) { strings[name] = value; }
+    void SetCVarInteger(const char* name, int value, int flags = 0) { strings[name] = std::to_string(value); if (flags & CVAR_ARCHIVE) archived.insert(name); }
+    void SetCVarBool(const char* name, bool value, int flags = 0) { strings[name] = value ? "1" : "0"; if (flags & CVAR_ARCHIVE) archived.insert(name); }
+    void SetCVarString(const char* name, const char* value, int flags = 0) { strings[name] = value; if (flags & CVAR_ARCHIVE) archived.insert(name); }
     float GetCVarFloat(const char* name) const { return static_cast<float>(std::atof(GetCVarString(name))); }
-    void SetCVarFloat(const char* name, float value) { char text[32]; std::snprintf(text, sizeof(text), "%g", value); strings[name] = text; }
+    void SetCVarFloat(const char* name, float value, int flags = 0) { char text[32]; std::snprintf(text, sizeof(text), "%g", value); strings[name] = text; if (flags & CVAR_ARCHIVE) archived.insert(name); }
 } cvarSystemObject, *cvarSystem = &cvarSystemObject;
 // The sound system's devices, as the stock AUDIO page lists them.
 static idStr audioDeviceNames, audioDeviceValues;
@@ -190,7 +193,7 @@ static bool UI_IsRetainedPath(const char* path) {
     return name.size() > 4 && name.compare(name.size() - 4, 4, ".rui") == 0;
 }
 enum { RETAINED_NOTICE_FAVORITE = 1, RETAINED_NOTICE_CONTROLLER = 2 };
-enum { RETAINED_NOTICE_UNDO_NONE, RETAINED_NOTICE_UNDO_FAVORITE };
+enum { RETAINED_NOTICE_UNDO_NONE, RETAINED_NOTICE_UNDO_FAVORITE, RETAINED_NOTICE_UNDO_VR_START };
 struct FileSystem {
     std::set<std::string> files;
     std::map<std::string, std::set<std::string>> gameDirFiles; // what each game directory itself supplies
@@ -458,6 +461,9 @@ static bool UI_RetainedViewFailed(idUserInterface* gui) { return gui->failed; }
 // The system check (Session_presetcheck.cpp) owns none of these screens.
 static bool Session_PresetCheckOwns(const idUserInterface*) { return false; }
 static void Session_PresetCheckRequest(idUserInterface*, const char*) {}
+// VR's session verbs and its notice's Play in VR (Session_vr.cpp) take none of these screens' requests.
+static bool Session_VRRequest(idUserInterface*, const char*) { return false; }
+static void Session_VRTakeOffer() {}
 // The legacy menu's timelines run to a time (each GUI, in order).
 static std::vector<std::string> timeRuns;
 static void UI_RunTimeEvents(idUserInterface* gui, int) { timeRuns.push_back(gui->source); }
@@ -502,8 +508,8 @@ static const char* va(const char* fmt, ...) {
     va_list args; va_start(args, fmt); std::vsnprintf(text, sizeof(buffers[0]), fmt, args); va_end(args); return text;
 }
 typedef enum { RETAINED_SUBPAGE_CAMPAIGN, RETAINED_SUBPAGE_ARENA, RETAINED_SUBPAGE_CREATE_SERVER, RETAINED_SUBPAGE_JOIN_GAME,
-    RETAINED_SUBPAGE_DEMOS, RETAINED_SUBPAGE_SETTINGS_CONTROLS, RETAINED_SUBPAGE_SETTINGS_GAME, RETAINED_SUBPAGE_SETTINGS_AUDIO,
-    RETAINED_SUBPAGE_SETTINGS_SYSTEM } retainedSubpage_t;
+    RETAINED_SUBPAGE_DEMOS, RETAINED_SUBPAGE_MP_PREFERENCES, RETAINED_SUBPAGE_SETTINGS_CONTROLS, RETAINED_SUBPAGE_SETTINGS_GAME,
+    RETAINED_SUBPAGE_SETTINGS_AUDIO, RETAINED_SUBPAGE_SETTINGS_SYSTEM } retainedSubpage_t;
 // Whether the SYSTEM page's draft lets it leave (its own compiled cases,
 // ui_system_session_route.py, cover a draft not applied).
 static bool systemCanReturn = true;
@@ -609,6 +615,9 @@ AsyncClient idAsyncNetwork::client;
 static idStr Session_RetainedPlayerText(const char* text, int maxBytes, int) {
     idStr out(text ? text : ""); out.RemoveColors(); out.CapLength(maxBytes); return out;
 }
+static idStr Session_RetainedColoredText(const char* text, int maxBytes, int) {
+    idStr out(text ? text : ""); out.CapLength(maxBytes); return out;
+}
 class idSessionLocal {
 public:
     idUserInterface *guiActive = nullptr, *guiMainMenu = nullptr, *guiTest = nullptr;
@@ -625,6 +634,11 @@ public:
     int retainedLoadingTip = -1, retainedLoadingTipSlot = 0, retainedLoadingTipAt = 0; void PublishRetainedLoadingTip(bool);
     void BeginRetainedSubpage(idUserInterface*, bool, retainedSubpage_t = RETAINED_SUBPAGE_CAMPAIGN); void UpdateRetainedSubpage();
     bool RetainedSubpageEvent(const sysEvent_t*);
+    // The pointer follows the mouse through a hand-over (MoveBlockedMenuPointer).
+    const idUserInterface* menuPointerGui = nullptr; float menuPointerX = 0, menuPointerY = 0;
+    void MoveBlockedMenuPointer(idUserInterface*, const sysEvent_t*);
+    // PAD-05: the on-screen keyboard's requests are its own; no page of this harness shows it.
+    idUserInterface* guiOnScreenKeyboard = nullptr; void HandleOnScreenKeyboardRequest(const char*, int) {}
     void PresentRetainedSubpage(bool, retainedSubpage_t); retainedSubpage_t retainedSubpageKind = RETAINED_SUBPAGE_CAMPAIGN;
     // Single Player's Arena sub-page.
     idUserInterface* guiRetainedArena = nullptr; idUserInterface* RetainedArenaPage();
@@ -758,6 +772,13 @@ public:
     }
     bool PublishRetainedPlayerSetup(idUserInterface*) { ++playerSetupPublishes; return playerSetupPublishOk; }
     void HandleRetainedPlayerSetupRequest(idUserInterface*, const char* request) { playerSetupRequests.push_back(request); }
+    // The Multiplayer Preferences sub-page; its readback and verbs have their own source contracts.
+    idUserInterface *guiRetainedMpPreferences = nullptr, *retainedMpPreferencesParent = nullptr;
+    HandleGuiCommand_t retainedMpPreferencesParentHandle = nullptr;
+    bool RetainedMpPreferencesAvailable() const; bool OpenRetainedMpPreferences(); void ReturnRetainedMpPreferences();
+    std::vector<idUserInterface*> mpPrefsPublishes; std::vector<std::string> mpPrefsRequests;
+    void PublishRetainedMpPreferences(idUserInterface* gui) { mpPrefsPublishes.push_back(gui); }
+    void HandleRetainedMpPreferencesRequest(idUserInterface*, const char* request) { mpPrefsRequests.push_back(request); }
     // Its Create Server sub-page and the maps it lists; the servers started.
     idUserInterface* guiRetainedCreate = nullptr; idList<int> retainedCreateMaps; int retainedCreateMapFirst = 0, retainedCreateMapSelected = -1;
     struct retainedLevelshot_t { idStr name; bool map = false, material = false; };
@@ -894,7 +915,7 @@ static const char* const DOCUMENTS[] = {"guis/menu/title.rui", "guis/menu/pause.
     "guis/menu/loadgame.rui", "guis/menu/savegame.rui", "guis/menu/restartlevel.rui",
     "guis/menu/loadgame_strogg.rui", "guis/menu/savegame_strogg.rui", "guis/menu/restartlevel_strogg.rui",
     "guis/menu/demos.rui", "guis/menu/restartmenu.rui", "guis/menu/credits.rui",
-    "guis/menu/arena.rui", "guis/menu/multiplayer.rui", "guis/menu/createserver.rui", "guis/menu/joingame.rui",
+    "guis/menu/arena.rui", "guis/menu/multiplayer.rui", "guis/menu/mp_preferences.rui", "guis/menu/createserver.rui", "guis/menu/joingame.rui",
     "guis/menu/arena_pause.rui", "guis/menu/settings/audio.rui", "guis/menu/settings/game.rui",
     "guis/menu/settings/controls.rui", "guis/menu/settings.rui", "guis/menu/mp_buy.rui"};
 // The documents that fell back to their stock screens, in order.
@@ -1576,13 +1597,13 @@ int main() {
         auto s = Session(true); s.PreloadRetainedScreens(); s.UpdateRetainedHome();
         auto* title = s.guiRetainedHome; auto* page = s.guiRetainedMpPage;
         CHECK(page && std::string(page->Name()) == "guis/menu/multiplayer.rui" && s.RetainedMultiplayerPage() == page);
-        page->state["from_create"] = page->state["from_join"] = page->state["from_demos"] = page->state["from_setup"] = "1";
+        page->state["from_create"] = page->state["from_join"] = page->state["from_demos"] = page->state["from_setup"] = page->state["from_preferences"] = "1";
         s.HandleRetainedSessionRequest(title, "multiplayer");
         CHECK(legacyActions.empty() && s.retainedPagePending == page && title->named.back() == "depart" &&
               title->named[title->named.size() - 2] == "carry_multiplayer");
         // From the title the page starts on its primary action: no section to return onto.
         CHECK(page->state["from_create"] == "0" && page->state["from_join"] == "0" && page->state["from_demos"] == "0" &&
-              page->state["from_setup"] == "0");
+              page->state["from_setup"] == "0" && page->state["from_preferences"] == "0");
         commonObject.time += 550; s.UpdateRetainedHome(); s.UpdateRetainedPage();
         CHECK(s.guiActive == page && s.RetainedPageActive() && s.retainedPageHome == title);
         s.HandleRetainedSessionRequest(page, "unknown"); CHECK(s.guiActive == page && s.retainedMpPageDest == 0);
@@ -1697,6 +1718,20 @@ int main() {
         s.HandleRetainedSessionRequest(page, "multiplayerCreate");
         CHECK(s.retainedMpPageDest == 0 && page->named.back() == "subpageEnterCreate" && s.retainedSubpageFrom == page);
     }
+    {   // MULTIPLAYER PREFERENCES goes deeper from Multiplayer, publishes on open,
+        // and mpPrefsBack climbs back onto PREFERENCES.
+        auto s = Session(true); s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        s.HandleRetainedSessionRequest(s.guiRetainedHome, "multiplayer"); commonObject.time += 550; s.UpdateRetainedHome(); s.UpdateRetainedPage();
+        auto* page = s.guiRetainedMpPage; CHECK(s.guiActive == page);
+        s.HandleRetainedSessionRequest(page, "multiplayerPreferences");
+        CHECK(s.retainedMpPageDest == 0 && page->named.back() == "subpageEnterPreferences" && s.retainedSubpageFrom == page);
+        commonObject.time += 350; s.UpdateRetainedSubpage();
+        CHECK(s.guiRetainedMpPreferences != nullptr && s.guiActive == s.guiRetainedMpPreferences && s.mpPrefsPublishes.size() == 1);
+        s.ReturnRetainedMpPreferences();
+        CHECK(s.guiRetainedMpPreferences->named.back() == "subpageLeave" && s.retainedSubpageFrom == s.guiRetainedMpPreferences);
+        commonObject.time += 300; s.UpdateRetainedSubpage();
+        CHECK(s.guiActive == page && page->state["from_preferences"] == "1" && s.retainedMpPreferencesParent == nullptr);
+    }
     {   // CREATE SERVER goes deeper as Campaign does, and at 350 ms the
         // sub-page presents with the settings, the game type's maps (si_map's
         // own chosen) and its levelshot published.
@@ -1757,7 +1792,7 @@ int main() {
               create->state["create.map0"] == "[CMP] Lost Fleet" &&
               create->state["create.map_selected"] == "0" && cvarSystemObject.strings["si_map"] == "mp/q4ctf1" &&
               create->state["create.shot"] == "gfx/guis/loadscreens/generic");
-        s.HandleRetainedSessionRequest(create, "createGameType 12"); CHECK(cvarSystemObject.strings["si_gameType"] == "CTF");
+        s.HandleRetainedSessionRequest(create, "createGameType 13"); CHECK(cvarSystemObject.strings["si_gameType"] == "CTF");
         // A game type no map declares lists every multiplayer map.
         s.HandleRetainedSessionRequest(create, "createGameType 5");
         CHECK(cvarSystemObject.strings["si_gameType"] == "DeadZone" && create->state["create.map_count"] == "3");
@@ -1779,6 +1814,35 @@ int main() {
         CHECK(cvarSystemObject.strings.count("net_serverRemoteConsolePassword") == 1 && cvarSystemObject.strings["net_serverRemoteConsolePassword"].empty());
         create->state["create.rconpassword"] = "letmein"; s.HandleRetainedSessionRequest(create, "createRconPassword");
         CHECK(cvarSystemObject.strings["net_serverRemoteConsolePassword"] == "letmein" && create->state["create.rconpassword"] == "letmein");
+        // Persistence, modified flags, per-row revert and full reset: regular
+        // Start Server settings archive; private credentials never do.
+        CHECK(cvarSystemObject.archived.count("si_fragLimit") == 1 && cvarSystemObject.archived.count("gui_createServerGameType") == 1 &&
+              cvarSystemObject.archived.count("si_name") == 1 && cvarSystemObject.archived.count("g_password") == 1 &&
+              cvarSystemObject.archived.count("net_serverRemoteConsolePassword") == 0);
+        CHECK(create->state["create.fraglimit.modified"] == "1" && create->state["create.name.modified"] == "1" &&
+              create->state["create.gametype.modified"] == "1" && create->state["create.any_modified"] == "1");
+        create->state["create.revert"] = "fraglimit"; s.HandleRetainedSessionRequest(create, "createRevert");
+        CHECK(cvarSystemObject.strings["si_fragLimit"] == "10" && create->state["create.fraglimit"] == "10" &&
+              create->state["create.fraglimit.modified"] == "0" && create->state["create.any_modified"] == "1");
+        create->state["create.revert"] = "name"; s.HandleRetainedSessionRequest(create, "createRevert");
+        CHECK(cvarSystemObject.strings["si_name"] == "openQ4 Server" && create->state["create.name.modified"] == "0");
+        create->state["create.revert"] = "nosuchsetting"; s.HandleRetainedSessionRequest(create, "createRevert");
+        CHECK(commonObject.warnings.back().find("revert unknown setting") != std::string::npos);
+        // Single-player's si_gameType does not wipe the remembered Start Server game type.
+        cvarSystemObject.strings["si_gameType"] = "singleplayer";
+        s.PublishRetainedCreateServer(create);
+        CHECK(create->state["create.gametype"] == "5" && create->state["create.gametype.modified"] == "1");
+        // CREATE SERVER syncs si_gameType from the remembered choice before starting.
+        s.HandleRetainedSessionRequest(create, "createStart");
+        CHECK(s.serverStarts == 1 && cvarSystemObject.strings["si_gameType"] == "DeadZone");
+        // Reset to Defaults restores every setting, clears any_modified and rescans DM maps.
+        s.HandleRetainedSessionRequest(create, "createResetDefaults");
+        CHECK(cvarSystemObject.strings["si_gameType"] == "DM" && cvarSystemObject.strings["gui_createServerGameType"].empty() &&
+              cvarSystemObject.strings["si_fragLimit"] == "10" && cvarSystemObject.strings["si_timeLimit"] == "10" &&
+              cvarSystemObject.strings["si_maxPlayers"] == "12" && cvarSystemObject.strings["si_minPlayers"] == "1" &&
+              cvarSystemObject.strings["g_password"].empty() && cvarSystemObject.strings["net_serverRemoteConsolePassword"].empty() &&
+              create->state["create.gametype"] == "0" && create->state["create.gametype.modified"] == "0" &&
+              create->state["create.any_modified"] == "0" && create->state["create.map_count"] == "2");
         // PLAYER BAN LIST: the game's bans as the stock popup reads them, names
         // without colors; a row chosen; REMOVE BAN removing the chosen row's
         // GUID as the session kept it, never the page's copy.
@@ -1806,12 +1870,12 @@ int main() {
         CHECK(!Session_BanListRow("3:  NoTab", name, guid) && !Session_BanListRow("3:  Trailing\t", name, guid) && !Session_BanListRow(nullptr, name, guid));
         s.HandleRetainedSessionRequest(create, "unknown"); CHECK(commonObject.warnings.back().find("unhandled Create Server request") != std::string::npos);
         // CREATE SERVER starts it as the stock page's does.
-        s.HandleRetainedSessionRequest(create, "createStart"); CHECK(s.serverStarts == 1);
+        s.HandleRetainedSessionRequest(create, "createStart"); CHECK(s.serverStarts == 2);
         // BACK climbs out: at 300 ms the Multiplayer page returns onto CREATE SERVER.
         s.HandleRetainedSessionRequest(create, "createBack");
         CHECK(s.retainedSubpageFrom == create && create->named.back() == "subpageLeave" && !s.retainedSubpageDeeper &&
               s.retainedSubpageUntil == commonObject.time + 300);
-        s.HandleRetainedSessionRequest(create, "createStart"); CHECK(s.serverStarts == 1);  // nothing else meanwhile
+        s.HandleRetainedSessionRequest(create, "createStart"); CHECK(s.serverStarts == 2);  // nothing else meanwhile
         commonObject.time += 300; s.UpdateRetainedSubpage();
         CHECK(s.guiActive == page && page->state["from_create"] == "1" && page->named.back() == "subpageReturn" && s.retainedSubpageFrom == nullptr);
         // Back while going deeper reverses the change on the page.
@@ -1873,7 +1937,7 @@ int main() {
         // text: a nameless server by its address, a negative ping as 0, the
         // players capped, the game type named.
         CHECK(join->state["join.row0.name"] == "Lost Fleet" && join->state["join.row0.ping"] == "85" && join->state["join.row0.players"] == "0/8" &&
-              join->state["join.row1.name"] == "Refinement Arena" && join->state["join.row1.fav"] == "1" && join->state["join.row1.lock"] == "0" &&
+              join->state["join.row1.name"] == "^2Refinement ^7Arena" && join->state["join.row1.fav"] == "1" && join->state["join.row1.lock"] == "0" &&
               join->state["join.row1.type"] == "Deathmatch" && join->state["join.row1.map"] == "Fragging Yard" && join->state["join.row0.fav"] == "0");
         CHECK(join->state["join.row2.name"] == "10.0.0.2:28004" && join->state["join.row2.ping"] == "0" && join->state["join.row2.players"] == "32/8" &&
               join->state["join.row2.lock"] == "1" && join->state["join.row2.type"] == "Freeze Tag" && join->state["join.row3.name"] == "" &&
@@ -2021,8 +2085,8 @@ int main() {
         scan.players[scan.servers[scan.visible[1]].adr.address] = {"^1Grunt", "Kane"};
         join->state["join.detail"] = "1"; s.UpdateRetainedJoinGame();
         CHECK(join->state["join.detail.row"] == "1" && join->state["join.detail.address"] == scan.servers[scan.visible[1]].adr.address &&
-              join->state["join.detail.name"] == "Refinement Arena" &&
-              join->state["join.detail.player0"] == "Grunt" && join->state["join.detail.player1"] == "Kane" && join->state["join.detail.player2"] == "" &&
+              join->state["join.detail.name"] == "^2Refinement ^7Arena" &&
+              join->state["join.detail.player0"] == "^1Grunt" && join->state["join.detail.player1"] == "Kane" && join->state["join.detail.player2"] == "" &&
               join->state["join.detail.setting0"].rfind("Map: ", 0) == 0 && join->state["join.detail.setting1"] == "");
         int detailChanges = join->stateChanges; s.UpdateRetainedJoinGame(); CHECK(join->stateChanges == detailChanges);   // unchanged
         join->state["join.detail"] = "9"; s.UpdateRetainedJoinGame();
@@ -2032,7 +2096,7 @@ int main() {
         const std::string firstAddress = join->state["join.detail.address"];
         std::swap(scan.visible[0], scan.visible[1]); ++scan.revision; s.UpdateRetainedJoinGame();
         CHECK(join->state["join.detail.row"] == "0" && join->state["join.detail.address"] != firstAddress &&
-              join->state["join.detail.player0"] == "Grunt");
+              join->state["join.detail.player0"] == "^1Grunt");
         std::swap(scan.visible[0], scan.visible[1]); join->state["join.detail"] = "-1"; ++scan.revision; s.UpdateRetainedJoinGame();
         scan.players.clear();
         // JOIN IP ADDRESS: nothing entered, nothing to join; an address it
@@ -2069,7 +2133,7 @@ int main() {
         join->state["join.pick"] = "1"; s.HandleRetainedSessionRequest(join, "joinPick");
         CHECK(join->state["join.selected"] == "1" && join->state["join.shot"] == "gfx/guis/loadscreens/q4dm5");
         scan.visible = {0, 1, 2}; ++scan.revision; s.UpdateRetainedJoinGame();
-        CHECK(join->state["join.selected"] == "0" && join->state["join.row0.name"] == "Refinement Arena");
+        CHECK(join->state["join.selected"] == "0" && join->state["join.row0.name"] == "^2Refinement ^7Arena");
         int changes = join->stateChanges; s.UpdateRetainedJoinGame(); CHECK(join->stateChanges == changes);
         // A heading sorts by its column, and again the other way; CLEAR
         // SORTING lists the servers as they answered.
@@ -2538,6 +2602,10 @@ int main() {
         sysEvent_t release = press; release.evValue2 = 0;
         CHECK(s.RetainedSubpageEvent(&press) && page->events.empty());
         CHECK(s.RetainedSubpageEvent(&release) && page->events.size() == 1 && page->events[0].evValue2 == 0);
+        // The pointer still follows the mouse; nothing else reaches the page.
+        sysEvent_t motion; motion.evType = SE_MOUSE; motion.evValue = 12; motion.evValue2 = -7;
+        page->SetCursor(100, 200);
+        CHECK(s.RetainedSubpageEvent(&motion) && page->events.size() == 1 && page->CursorX() == 112 && page->CursorY() == 193);
         commonObject.time += 349; s.UpdateRetainedSubpage(); CHECK(s.guiActive == page);
         commonObject.time += 1; s.UpdateRetainedSubpage(); auto* sub = s.guiActive;
         CHECK(sub && std::string(sub->Name()) == "guis/menu/campaigns.rui" && s.retainedSubpageFrom == nullptr);
@@ -2681,7 +2749,7 @@ int main() {
         audioDeviceValues = "\"__OPENQ4_DEFAULT_AUDIO_DEVICE__\";\"Speakers (Realtek)\";\"Headset \\\"Pro\\\";USB\"";
         for (const auto& [cvar, value] : std::map<std::string, std::string>{{"s_volume", "0.7"}, {"s_musicVolume", "0.4"},
                  {"s_dialogueVolume", "1"}, {"s_useOpenAL", "1"}, {"s_deviceName", "Headset \"Pro\";USB"}, {"s_useEAXReverb", "1"},
-                 {"s_numberOfSpeakers", "6"}, {"s_openALHRTF", "2"}, {"ui_subtitles", "1"}, {"ui_subtitleScale", "1.5"},
+                 {"s_numberOfSpeakers", "6"}, {"s_openALHRTF", "2"}, {"s_retailUpsampling", "1"}, {"ui_subtitles", "1"}, {"ui_subtitleScale", "1.5"},
                  {"ui_subtitleBackground", "0.3"}, {"ui_subtitleSpeakers", "0"},
                  {"ui_subtitleUntranscribed", "1"}}) cvarSystemObject.strings[cvar] = value;
         auto* settings = s.guiMainMenu; s.guiHandle = reinterpret_cast<HandleGuiCommand_t>(&audioDeviceNames);
@@ -2693,10 +2761,8 @@ int main() {
               page->state["audio.backend"] == "1" && page->state["audio.device.count"] == "3" && page->state["audio.device"] == "2" &&
               page->state["audio.device.1.label"] == "Speakers" && page->state["audio.device.2.label"] == "Headset \"Pro\"" &&
               page->state["audio.device.3.label"] == "" &&
-              page->state["audio.eax"] == "1" && page->state["audio.speakers"] == "2" && page->state["audio.hrtf"] == "2" &&
-              page->state["audio.subtitles"] == "1" && page->state["audio.subtitleSize"] == "150" &&
-              page->state["audio.subtitleBackground"] == "30" && page->state["audio.subtitleSpeakers"] == "0" &&
-              page->state["audio.subtitleUntranscribed"] == "1");
+              page->state["audio.eax"] == "1" && page->state["audio.speakers"] == "2" && page->state["audio.hrtf"] == "2" && page->state["audio.retailUpsampling"] == "1" &&
+              !page->state.count("audio.subtitles"));
         s.played.clear();
         s.HandleRetainedSessionRequest(page, "audioVolume 80");
         CHECK(cvarSystemObject.strings["s_volume"] == "0.8" && page->state["audio.volume"] == "80" &&
@@ -2714,13 +2780,10 @@ int main() {
         s.HandleRetainedSessionRequest(page, "audioBackend 0");
         CHECK(cvarSystemObject.strings["s_useOpenAL"] == "0" && s.played.back() == "sound drivar" && page->state["audio.backend"] == "0");
         s.HandleRetainedSessionRequest(page, "audioHrtf 1"); CHECK(cvarSystemObject.strings["s_openALHRTF"] == "1" && s.played.back() == "sound drivar");
-        s.HandleRetainedSessionRequest(page, "audioSubtitleSize 250"); CHECK(cvarSystemObject.strings["ui_subtitleScale"] == "2");
-        s.HandleRetainedSessionRequest(page, "audioSubtitleBackground 50"); CHECK(cvarSystemObject.strings["ui_subtitleBackground"] == "0.5");
-        s.HandleRetainedSessionRequest(page, "audioSubtitles 0"); s.HandleRetainedSessionRequest(page, "audioSubtitleSpeakers 1");
-        CHECK(cvarSystemObject.strings["ui_subtitles"] == "0" && cvarSystemObject.strings["ui_subtitleSpeakers"] == "1" &&
-              page->state["audio.subtitles"] == "0" && page->state["audio.subtitleSpeakers"] == "1");
-        s.HandleRetainedSessionRequest(page, "audioSubtitleUntranscribed 0");
-        CHECK(cvarSystemObject.strings["ui_subtitleUntranscribed"] == "0" && page->state["audio.subtitleUntranscribed"] == "0");
+        s.played.clear(); s.HandleRetainedSessionRequest(page, "audioRetailUpsampling 0");
+        CHECK(cvarSystemObject.strings["s_retailUpsampling"] == "0" && s.played.back() == "sound drivar" && page->state["audio.retailUpsampling"] == "0");
+        // The dialogue subtitles are GAME OPTIONS' rows now: the AUDIO page's old verbs do nothing.
+        s.HandleRetainedSessionRequest(page, "audioSubtitles 0"); CHECK(cvarSystemObject.strings["ui_subtitles"] == "1");
         // A malformed request, or the page's verbs from another screen, does nothing.
         s.played.clear(); s.HandleRetainedSessionRequest(page, "audioVolume"); s.HandleRetainedSessionRequest(page, "audioVolume x");
         s.HandleRetainedSessionRequest(page, "audioLoudness 5"); CHECK(s.played.empty() && cvarSystemObject.strings["s_volume"] == "0.8");
@@ -3002,10 +3065,16 @@ int main() {
         CHECK(mp.guiActive == mp.guiMainMenu && legacyActions.empty() && mp.guiMainMenu->named.back() == "fromMp_toControlsStock");
     }
     {   // CONTINUE shows a save's own screenshot, freshly read, only when it exists.
+        // Prefers the compact JPEG thumbnail and falls back to legacy TGA thumbnails.
         auto s = Session(true); s.saves = {"quick"}; describedShot = ""; fileSystemObject.files.insert("savegames/quick.tga");
         s.UpdateRetainedHome();
         CHECK(s.guiRetainedHome->state["menu_continue_shot"] == "savegames/quick.tga");
         CHECK((reloaded == std::vector<std::string>{"savegames/quick.tga"}));
+        reloaded.clear();
+        fileSystemObject.files.insert("savegames/quick.jpg");
+        s.UpdateRetainedHome();
+        CHECK(s.guiRetainedHome->state["menu_continue_shot"] == "savegames/quick.jpg");
+        CHECK((reloaded == std::vector<std::string>{"savegames/quick.jpg"}));
         auto bare = Session(true); bare.saves = {"quick"}; describedShot = ""; bare.UpdateRetainedHome();
         CHECK(bare.guiRetainedHome->state["menu_continue"] == "1" && bare.guiRetainedHome->state["menu_continue_shot"].empty() && reloaded.empty());
         auto autosave = Session(true); autosave.saves = {"autosave"}; describedShot = "gfx/guis/loadscreens/airdefense";
@@ -3432,9 +3501,12 @@ int main() {
         s.HandleRetainedSessionRequest(card, "mpCrosshair 20"); CHECK(gameObject.guiCommands.back() == "retained crosshair 20");
         card->state["card.rail"] = "6"; s.HandleRetainedSessionRequest(card, "mpRail");
         CHECK(gameObject.guiCommands.back() == "retained rail 6" && s.guiRetainedMultiplayer == card);
+        s.HandleRetainedSessionRequest(card, "mpRail 25");
+        CHECK(gameObject.guiCommands.back() == "retained rail 25" && s.guiRetainedMultiplayer == card);
         const size_t styled = gameObject.guiCommands.size();
         s.HandleRetainedSessionRequest(card, "mpModelEnemy -1"); s.HandleRetainedSessionRequest(card, "mpCrosshair x");
-        for (const char* rail : {"-1", "7"}) { card->state["card.rail"] = rail; s.HandleRetainedSessionRequest(card, "mpRail"); }
+        s.HandleRetainedSessionRequest(card, "mpRail -1"); s.HandleRetainedSessionRequest(card, "mpRail 26");
+        for (const char* rail : {"-1", "26"}) { card->state["card.rail"] = rail; s.HandleRetainedSessionRequest(card, "mpRail"); }
         CHECK(gameObject.guiCommands.size() == styled && s.guiRetainedMultiplayer == card);
         gameObject.answer = [](const char* command) -> const char* {
             static std::string menu; menu = std::string("main ") + (std::strrchr(command, ' ') + 1); return menu.c_str();
@@ -3516,7 +3588,7 @@ int main() {
         CHECK(s.guiRetainedMultiplayer == nullptr && card->state["card.tab"] == "0" && s.guiRetainedReleasing == nullptr);
         // The match summary takes the summary card, which opens on its first page
         // with the chat field at rest; its chat field asks the session to type,
-        // and Back is the summary's own close. The menu replacing the summary
+        // and Back is the summary's Next Game. The menu replacing the summary
         // retires the summary card and covers the menu with its own.
         static idUserInterface summary("guis/summary.gui"); summary = idUserInterface("guis/summary.gui"); summary.state["gameDraw"] = "1";
         gameObject.publish = [](idUserInterface* gui) { gui->SetStateInt("mp.protocol", 4); gui->SetStateBool("mp.cover_allowed", true); };
@@ -3532,9 +3604,13 @@ int main() {
         s.guiActive = &mpMenu; s.UpdateRetainedMultiplayer(); s.UpdateRetainedMultiplayer();
         CHECK(s.guiRetainedMultiplayer == card && !s.retainedMultiplayerSummary && !s.retainedSummaryTyping && !sheet->active);
         s.guiActive = &summary; s.UpdateRetainedMultiplayer(); CHECK(s.guiRetainedMultiplayer == sheet);
+        // Back over the summary is Next Game: during the review the game keeps
+        // the scores up; with no review left it closes the summary.
+        s.HandleRetainedSessionRequest(sheet, "mpClose");
+        CHECK(gameObject.guiCommands.back() == "nextGame" && s.guiActive == &summary && s.guiRetainedMultiplayer == sheet);
         gameObject.answer = [](const char*) -> const char* { return nullptr; };
         s.HandleRetainedSessionRequest(sheet, "mpClose");
-        CHECK(gameObject.guiCommands.back() == "close" && s.guiActive == nullptr && s.guiRetainedMultiplayer == nullptr &&
+        CHECK(gameObject.guiCommands.back() == "nextGame" && s.guiActive == nullptr && s.guiRetainedMultiplayer == nullptr &&
               sheet->named.back() == "release");
         s.HandleRetainedSessionRequest(card, "mpSummaryChat"); CHECK(s.summaryChats == 1);  // only over the summary
         s.guiRetainedReleasing = nullptr;
@@ -3721,7 +3797,8 @@ def retained_system_document() -> dict:
 
 
 def control_settings(value) -> set[str]:
-    """The settings a control value reads: drafts, and list selections standing for one."""
+    """The settings a control value reads: drafts, list selections standing for one, and the CVars
+    a row set at once reads back (cvar.<name>: HDR Output, the EXPERIMENTAL tab)."""
     found = set()
 
     def expressions(item):
@@ -3731,6 +3808,8 @@ def control_settings(value) -> set[str]:
                 found.add(state[len('settings.draft.'):])
             elif isinstance(state, str) and state in RETAINED_SYSTEM_DERIVED_STATE:
                 found.add(RETAINED_SYSTEM_DERIVED_STATE[state])
+            elif isinstance(state, str) and state.startswith('cvar.'):
+                found.add(state[len('cvar.'):])
             for child in item.values():
                 expressions(child)
         elif isinstance(item, list):
@@ -3741,34 +3820,72 @@ def control_settings(value) -> set[str]:
     return found
 
 
+def reset_mark_conditions(document: dict) -> dict:
+    """What shows each row's reset mark (retained_system.preset_mark), by row:
+    the draft has left the value the preset gives that row."""
+    marks = {}
+    for binding in document['bindings']:
+        value = binding['value']
+        if binding['property'] == 'display' and binding['node'].endswith('_reset') and isinstance(value, dict) and \
+                value.get('op') == 'select' and value['args'][1:] == ['block', 'none']:
+            marks[binding['node'][:-len('_reset')]] = value['args'][0]
+    return marks
+
+
+def shown_setting_value(node: dict, marks: dict):
+    """The part of a control's value that shows its own setting. Performance
+    Preset reads Custom while its reset mark shows, which compares every row the
+    preset fills with the preset's value: those reads are the mark's, not a
+    control for each row, so only the preset name it otherwise shows counts.
+    Custom is an entry that cannot be chosen, so the preset never writes it."""
+    value = node['control']['value']
+    if isinstance(value, dict) and value.get('op') == 'select' and len(value['args']) == 3 and value['args'][1] == 'custom':
+        assert node['id'] in marks and value['args'][0] == marks[node['id']], \
+            f'{node["id"]} reads Custom by a test its reset mark does not show on'
+        custom = [option for option in node['control'].get('options', []) if option['value'] == 'custom']
+        assert len(custom) == 1 and custom[0].get('enabled') is False, f'{node["id"]}: Custom must be one entry that cannot be chosen'
+        return value['args'][2]
+    return value
+
+
 def retained_system_controls() -> set[str]:
     """Every setting the retained SYSTEM page has a control for: the settings the
     values of controls that act read."""
     found = set()
+    document = retained_system_document()
+    marks = reset_mark_conditions(document)
 
     def walk(node):
         control = node.get('control')
         if isinstance(control, dict) and 'value' in control and (control.get('action') or control.get('event')):
-            found.update(control_settings(control['value']))
+            found.update(control_settings(shown_setting_value(node, marks)))
         for child in node.get('children', []):
             walk(child)
 
-    walk(retained_system_document()['root'])
+    walk(document['root'])
     return found
 
 
 def check_retained_system_control_writes() -> None:
     """A control counts for a setting only when its action writes that setting."""
     document = retained_system_document()
+    marks = reset_mark_conditions(document)
+    assert 'settings_preset' in marks, 'Performance Preset no longer has a reset mark'
 
     def walk(node):
         control = node.get('control')
         if isinstance(control, dict) and 'value' in control and control.get('action'):
             action = document['actions'][control['action']]
             operation = action['operation']
-            writes = set(action.get('arguments', {})) if operation == 'settings.system.edit' else OPERATION_WRITES.get(operation)
+            if operation == 'settings.system.edit':
+                writes = set(action.get('arguments', {}))
+            elif operation == 'settings.player.set':
+                # A row set at once (FindPlayerSetting) writes its one literal CVar.
+                writes = {action['arguments']['cvar']}
+            else:
+                writes = OPERATION_WRITES.get(operation)
             assert writes is not None, f'{node["id"]}: unknown write set for {operation}'
-            missing = control_settings(control['value']) - writes
+            missing = control_settings(shown_setting_value(node, marks)) - writes
             assert not missing, f'{node["id"]} reads {sorted(missing)} but {control["action"]} ({operation}) does not write them'
         for child in node.get('children', []):
             walk(child)
@@ -3816,9 +3933,12 @@ APPLY_CLASS_STATEMENTS = ('if (item.effects==SystemSettingImmediate || item.effe
 # through it only while CombinedPolicy gives that effect a domain in the
 # record. A missing route or domain is a reason again, as Unsupported was.
 COMBINED_ROUTE = {'src/ui/SettingsService.cpp': (
+                      # Supported() names the transaction's snapshots once and admits by them.
+                      ('bool Supported(Service& service,std::uint64_t owner,bool* invalidDraft = nullptr) {',
+                       'const auto& baseline = service.transaction.Baseline();\n    const auto& draft = service.transaction.Draft();'),
                       ('bool Supported(Service& service,std::uint64_t owner,bool* invalidDraft = nullptr) {',
                        'case SystemApplyClass::Combined:\n        if (!service.confirmationOwners.contains(owner) ||\n'
-                       '            !service.device.SupportsCombined(service.transaction.Baseline(),service.transaction.Draft())) return false;\n        break;'),
+                       '            !service.device.SupportsCombined(baseline,draft)) return false;\n        break;'),
                       ('bool UI_SettingsDispatch(std::uint64_t owner, const ActionInvocation& action, std::string& error) {',
                        'else if (kind == SystemApplyClass::Combined)\n                result = service.display.Apply(owner,Now(),')),
                   'src/ui/SettingsDisplayService.cpp': (
@@ -3907,6 +4027,7 @@ def retained_system_incomplete(adapter: str) -> dict[str, str]:
     enabled = {binding['node']: binding['value'] for binding in document['bindings'] if binding.get('property') == 'enabled'}
     roles: dict[str, set[str]] = {}
     limited: dict[str, set[str]] = {}
+    operations: dict[str, set[str]] = {}
 
     def states(value) -> set[str]:
         found = set()
@@ -3927,6 +4048,8 @@ def retained_system_incomplete(adapter: str) -> dict[str, str]:
             for key in control_settings(control['value']):
                 key = key.lower()
                 roles.setdefault(key, set()).add(control['role'])
+                if control.get('action'):
+                    operations.setdefault(key, set()).add(document['actions'][control['action']]['operation'])
                 for state in states(enabled.get(node['id'])) & set(RENDERER_LIMITED_STATES):
                     limited.setdefault(key, set()).add(state)
         for child in node.get('children', []):
@@ -3951,8 +4074,18 @@ def retained_system_incomplete(adapter: str) -> dict[str, str]:
         return 'display' if effects[key] == 'DisplayRestart' else key if key in ('r_renderer', 'r_lightgridpreload') else 'combined'
 
     targets = [target.lower() for target in preset_targets()]
+    # A stock row both pages set at once, the EXPERIMENTAL tab's Ray Tracing: its
+    # retained control writes through settings.player.set (FindPlayerSetting) and
+    # it stays out of the SYSTEM transaction, so no preset, Apply, Auto-Detect or
+    # Defaults touches it (docs/dev/vulkan-ray-tracing.md 8.1). It needs the
+    # adapter's rule, and must be neither a catalog setting nor a preset target.
+    player = {name.lower() for name in player_setting_rules(adapter)}
     reasons = {}
     for key in sorted(stock & set(roles)):
+        if operations.get(key) == {'settings.player.set'}:
+            assert key in player, f'{key} is set at once but FindPlayerSetting has no rule for it'
+            assert key not in effects and key not in targets, f'{key} is set at once and also a SystemSettingsHost setting'
+            continue
         assert key in effects, f'{key} has a retained control but no SystemSettingsHost catalog entry'
         if key == 'com_performancepreset':
             # A preset writes its targets: Apply needs every one to apply, and
@@ -4094,6 +4227,7 @@ public:
         }
         return 0;
     }
+    static int Cmp(const char* a, const char* b) { return std::strcmp(a, b); }
     static int Icmp(const char* a, const char* b) { return Icmpn(a, b, 1 << 30); }
 };
 struct idDict {
@@ -4170,7 +4304,7 @@ static std::string Clean(const char* text, int bytes = 256, int lines = 3) { ret
 int main() {
     // The sanitizer: Quake 4's own escape grammar, then lines, bytes and UTF-8.
     CHECK(Clean("^1Red^7Name") == "RedName");
-    CHECK(Clean("^c683Marine^iabcX^nqY^r") == "MarineXY");
+    CHECK(Clean("^c683Marine^idm0X^n2^idm0Y^r") == "MarineXY");
     CHECK(Clean("100^^ fun") == "100^ fun");
     CHECK(Clean("One\nTwo\nThree\nFour", 256, 3) == "One\nTwo\nThree Four");
     CHECK(Clean("\n\nHello\n\n") == "Hello");
@@ -4211,10 +4345,10 @@ int main() {
     CHECK(loading.state["query_si_gameType"] == "Team DM" && loading.state["query_si_fragLimit"] == "30");
     CHECK(loading.state["server_gametype"] == "Team Deathmatch" && loading.state["server_limit"] == "Frag Limit 30");
     CHECK(loading.state["server_roster_known"] == "1" && loading.state["server_team_mode"] == "1");
-    CHECK(loading.state["server_team_a"] == "Kane\nRhodes\nStrauss" && loading.state["server_team_b"] == "Makron\nGladiator");
+    CHECK(loading.state["server_team_a"] == "^1Kane\nRhodes\nStrauss" && loading.state["server_team_b"] == "Makron\nGladiator");
     CHECK(loading.state["server_players"].empty() && loading.state["server_roster_rows"] == "3");
     CHECK(loading.state["server_roster_extra"] == "Spectating: 1 \xc2\xb7 Connecting: 2");
-    CHECK(loading.state["server_message"] == "Welcome to the test server\nBe excellent");
+    CHECK(loading.state["server_message"] == "^3Welcome^7 to the ^1test^7 server\nBe excellent");
     CHECK(loading.changes == 1);
     CHECK(commonObject.output.find("RETAINED_LOADING_SERVER answered=1 teams=1 players=5 spectators=1 connecting=2 rows=3 message=") != std::string::npos);
     // Each load captures its own roster.
@@ -4271,7 +4405,9 @@ def check_server_card(compiler: str, directory: Path) -> None:
     rows = re.search(r'static const int RETAINED_ROSTER_ROWS = \d+;', session).group(0)
     bodies = [function_body(strings, 'int idStr::IsEscape( const char *s, int* type )'),
               function_body(strings, 'char *idStr::RemoveEscapes( char *string, int escapes )'),
-              function_body(session, 'idStr Session_RetainedPlayerText('), function_body(session, 'idStr Session_RetainedList('), rows]
+              function_body(session, 'idStr Session_RetainedPlayerText('),
+              function_body(session, 'idStr Session_RetainedColoredText('),
+              function_body(session, 'idStr Session_RetainedList('), rows]
     bodies += [function_body(session, f'void idSessionLocal::{name}(') for name in (
         'ClearRetainedLoadingRoster', 'NoteRetainedLoadingPlayer', 'NoteRetainedLoadingConnecting', 'PublishRetainedLoadingServer')]
     source = directory / 'card.cpp'
@@ -4350,20 +4486,22 @@ def check_server_card(compiler: str, directory: Path) -> None:
         'PublishRetainedLoadingServer( mapSpawnData.serverInfo );')
     assert 'if ( retainedLoading ) {\n\t\t\t\tPublishRetainedLoadingServer( mapSpawnData.serverInfo );' in loading.replace('\r\n', '\n')
     # game_mp names the mode and its limits from its own table, with the
-    # rules the scoreboard uses, and the message is server info.
-    mp = (ROOT / 'src/mpgame/Game_local.cpp').read_text(encoding='utf-8')
-    verb = mp[mp.index('if ( !idStr::Icmp( menuCommand, "retainedLoadingServer" ) ) {'):]
+    # rules the scoreboard uses, and the message is server info. The one game
+    # module answers only in its multiplayer mode: game_sp never did.
+    mp = (ROOT / 'src/game/Game_local.cpp').read_text(encoding='utf-8')
+    verb = mp[mp.index('if ( IsMultiplayerMode() && !idStr::Icmp( menuCommand, "retainedLoadingServer" ) ) {'):]
     verb = verb[:verb.index('} else if ( !idStr::Icmp( menuCommand, "initCreateServerSettings" ) ) {')]
     for token in ('MPGameTypeByName( query.GetString( "si_gameType" ) )', 'MPResolveMatchLimitFor( query, info->type, limitLabel, limitValue );',
                   'MPGameTypeHasAny( info->type, GTF_TEAM )', 'common->GetLocalizedString( info->localizedName )',
                   'gui->SetStateBool( "server_answered", true );'):
         assert token in verb, token
-    rules = (ROOT / 'src/mpgame/MultiplayerGame.cpp').read_text(encoding='utf-8')
+    rules = (ROOT / 'src/game/MultiplayerGame.cpp').read_text(encoding='utf-8')
     assert 'MPResolveMatchLimitFor( gameLocal.serverInfo, gameLocal.gameType, limitLabel, limitValue );' in \
         function_body(rules, 'static void MPResolveMatchLimit(')
-    for module in ('src/mpgame/gamesys/SysCvar.cpp', 'src/game/gamesys/SysCvar.cpp'):
-        cvars = (ROOT / module).read_text(encoding='utf-8')
-        assert re.search(r'idCVar si_motd\(\s+"si_motd",\s+"",\s+CVAR_GAME \| CVAR_SERVERINFO \| PC_CVAR_ARCHIVE', cvars), module
+    # Declared once for both modes, as a plain idCVar: no mode-specific default or flags.
+    cvars = (ROOT / 'src/game/gamesys/SysCvar.cpp').read_text(encoding='utf-8')
+    assert len(re.findall(r'\bsi_motd\(', cvars)) == 1 and \
+        re.search(r'\bidCVar si_motd\(\s+"si_motd",\s+"",\s+CVAR_GAME \| CVAR_SERVERINFO \| PC_CVAR_ARCHIVE', cvars), 'si_motd'
 
 
 HOLD = r"""
@@ -4376,6 +4514,7 @@ HOLD = r"""
 static int checks = 0;
 #define CHECK(x) do { ++checks; if (!(x)) { std::fprintf(stderr, "check failed line %d: %s\n", __LINE__, #x); std::abort(); } } while (false)
 struct idStr {
+    static int Cmp(const char* a, const char* b) { return std::strcmp(a, b); }
     static int Icmp(const char* a, const char* b) {
         for (;; ++a, ++b) {
             const int x = *a >= 'A' && *a <= 'Z' ? *a + 32 : *a, y = *b >= 'A' && *b <= 'Z' ? *b + 32 : *b;
@@ -4410,12 +4549,28 @@ struct Common {
     void Printf(const char* fmt, ...) { char text[512]; va_list args; va_start(args, fmt); std::vsnprintf(text, sizeof(text), fmt, args); va_end(args); output += text; }
 } commonObject, *common = &commonObject;
 struct CVarSystem {
-    bool autoJoin = false;
-    bool GetCVarBool(const char* name) const { return !std::strcmp(name, "ui_autoJoin") ? autoJoin : !std::strcmp(name, "ui_retainedTrace"); }
+    bool autoJoin = false, joined = false;
+    bool GetCVarBool(const char* name) const {
+        if (!std::strcmp(name, "ui_autoJoin")) return autoJoin;
+        if (!std::strcmp(name, "ui_joined")) return joined;
+        return !std::strcmp(name, "ui_retainedTrace");
+    }
 } cvarObject, *cvarSystem = &cvarObject;
 struct MultiViewDemo { bool playing = false; bool IsPlaying() const { return playing; } };
-struct idAsyncNetwork { static MultiViewDemo multiViewDemo; };
+struct AsyncServer { bool active = false; bool IsActive() const { return active; } };
+struct idAsyncNetwork { static MultiViewDemo multiViewDemo; static AsyncServer server; };
 MultiViewDemo idAsyncNetwork::multiViewDemo;
+AsyncServer idAsyncNetwork::server;
+struct ServerInfoDict {
+    bool serverAutoJoin = false, spectators = true, ownerAutoJoin = true;
+    bool GetBool(const char* key, const char* def = "0") const {
+        if (!std::strcmp(key, "si_autoJoin")) return serverAutoJoin;
+        if (!std::strcmp(key, "si_spectators")) return spectators;
+        if (!std::strcmp(key, "si_ownerAutoJoin")) return ownerAutoJoin;
+        return std::atoi(def) != 0;
+    }
+};
+struct MapSpawnData { ServerInfoDict serverInfo; };
 class idSessionLocal {
 public:
     bool multiplayer = true; void* readDemo = nullptr;
@@ -4425,6 +4580,7 @@ public:
     int retainedLoadingHoldBegan = 0, retainedLoadingHoldLive = 0, retainedLoadingHoldUntil = 0;
     bool retainedLoadingHoldFading = false;
     idStrList retainedStock;
+    MapSpawnData mapSpawnData;
     bool BeginRetainedLoadingHold(); void FadeRetainedLoadingHold(const char* reason);
     void UpdateRetainedLoadingHold(); void ClearRetainedLoadingHold();
 };
@@ -4455,6 +4611,9 @@ int main() {
         {"demo", [](idSessionLocal& s, bool on) { static int demo; s.readDemo = on ? &demo : nullptr; }},
         {"multiview demo", [](idSessionLocal&, bool on) { idAsyncNetwork::multiViewDemo.playing = on; }},
         {"auto join", [](idSessionLocal&, bool on) { cvarSystem->autoJoin = on; }},
+        {"server auto join", [](idSessionLocal& s, bool on) { s.mapSpawnData.serverInfo.serverAutoJoin = on; }},
+        {"forced join", [](idSessionLocal& s, bool on) { s.mapSpawnData.serverInfo.spectators = !on; }},
+        {"already joined", [](idSessionLocal&, bool on) { cvarSystem->joined = on; }},
         {"card off", [](idSessionLocal&, bool on) { welcomeEnabled = !on; }},
         {"card fell back", [](idSessionLocal& s, bool on) { s.retainedStock.items = on ? std::vector<std::string>{RETAINED_MP_WELCOME_GUI} : std::vector<std::string>{}; }},
         {"mod menu", [](idSessionLocal&, bool on) { modMenu = on; }},
@@ -4465,6 +4624,17 @@ int main() {
         CHECK(!session.BeginRetainedLoadingHold() && session.guiLoadingHold == nullptr);
         refusal.set(session, false);
         CHECK(session.BeginRetainedLoadingHold() && Held(session));
+    }
+    // Listen-server host with si_autoJoin 1 and si_ownerAutoJoin 0 still opens Welcome, so keeps the hold.
+    {
+        idSessionLocal session = Loaded();
+        idAsyncNetwork::server.active = true;
+        session.mapSpawnData.serverInfo.serverAutoJoin = true;
+        session.mapSpawnData.serverInfo.ownerAutoJoin = false;
+        CHECK(session.BeginRetainedLoadingHold() && Held(session));
+        session.mapSpawnData.serverInfo.ownerAutoJoin = true;
+        CHECK(!session.BeginRetainedLoadingHold() && session.guiLoadingHold == nullptr);
+        idAsyncNetwork::server.active = false;
     }
     // A listen server: the card presents in the frame the load ends, on the
     // clock the load left standing; the fade waits for the clock to move.
@@ -4687,9 +4857,12 @@ def check_prompt_glyphs(compiler: str, directory: Path) -> None:
     assert 'ui_promptStyle' not in retained, 'the menus take the HUD\'s in_promptStyle'
     assert re.search(r'#if defined\(USE_SDL3\)\n[^#]*int Sys_SDL_GamepadGlyphFamily\(int faceLabels\[4\]\);\n#endif', retained)
     assert 'cvarSystem->GetCVarInteger( "in_promptStyle" )' in function_body(keys, 'bool idKeyInput::MenuConfirmSwapped(')
-    assert 'in_gamepadFamily.SetString(SDL3_GamepadFamily(pad));' in function_body(backend, 'static bool SDL3_OpenGamepad(')
-    assert 'in_gamepadFamily.SetString("generic");' in function_body(backend, 'static bool SDL3_OpenJoystick(')
-    for signature in ('static void SDL3_CloseGamepad(', 'static void SDL3_CloseJoystick('):
+    # PAD-01: the family follows the active controller, and "none" means the
+    # active one went away with no other connected.
+    activate = function_body(backend, 'static void SDL3_ActivateController(')
+    assert 'in_gamepadFamily.SetString(SDL3_GamepadFamily(controller->pad));' in activate
+    assert 'in_gamepadFamily.SetString("generic");' in activate
+    for signature in ('static void SDL3_ApplyControllerChange(', 'static void SDL3_CloseAllControllers('):
         assert 'in_gamepadFamily.SetString("none");' in function_body(backend, signature), signature
     # The adapter publishes before the frame draws, so the frame that follows
     # a change shows it.
@@ -4729,7 +4902,8 @@ def check_prompt_glyphs(compiler: str, directory: Path) -> None:
         return None
     documents, shoulders, swapping = 0, 0, 0
     prompt_groups = {}
-    for path in sorted((ROOT / 'content/baseoq4/pak0/guis').rglob('*.rui')):
+    # pak3 is the Awakening's pack: its twins of the Quake 4 pages ship there
+    for path in sorted([*(ROOT / 'content/baseoq4/pak0/guis').rglob('*.rui'), *(ROOT / 'content/baseoq4/pak3/guis').rglob('*.rui')]):
         document = json.loads(re.sub(r'^\s*//.*$', '', path.read_text(encoding='utf-8'), flags=re.M))
         if generator.PROMPT_GLYPHS not in document.get('state', {}):
             continue
@@ -4771,7 +4945,8 @@ def check_prompt_glyphs(compiler: str, directory: Path) -> None:
         for pad in pads:
             assert pad.endswith('-pad') and pad[:-len('-pad')] in groups, (path.name, pad)
         shoulders += sum(1 for group_id in groups if group_id in ('tab-previous', 'tab-next', 'prompt-tabs-0', 'prompt-tabs-1'))
-        prompt_groups[path.relative_to(ROOT / 'content/baseoq4/pak0/guis').as_posix()] = groups
+        pak = path.relative_to(ROOT / 'content/baseoq4').parts[0]
+        prompt_groups[path.relative_to(ROOT / 'content/baseoq4' / pak / 'guis').as_posix()] = groups
     # The Awakening's family (6b6c48a1f, ac1ea4b50) restyles a page, never its
     # prompts: each twin carries its Quake 4 page's glyph groups exactly.
     twins = sorted(name for name in prompt_groups if name.endswith('_awakening.rui'))
@@ -4780,19 +4955,21 @@ def check_prompt_glyphs(compiler: str, directory: Path) -> None:
         sibling = name.replace('_awakening.rui', '.rui')
         assert prompt_groups.get(sibling) == prompt_groups[name], (name, sibling)
     # The title, both pauses, Single Player, Campaign, the campaign difficulty
-    # page and CHAPTERS, Multiplayer and SETTINGS, the seven pages with their own
-    # prompt bars and the Strogg pause's three, the loading screen, the Escape,
-    # Welcome, summary and buy cards, the Arena pause card and the CONTROLS, GAME
-    # OPTIONS, DISPLAY (SYSTEM) and AUDIO sub-pages: 29. The Awakening's pause,
-    # Load, Save and Restart pages and its SETTINGS and four sub-pages: 9 more.
-    assert documents == 38, documents
+    # page and CHAPTERS, Multiplayer and SETTINGS, the eight pages with their own
+    # prompt bars (including Multiplayer Preferences) and the Strogg pause's three,
+    # the loading screen, the Escape, Welcome, summary and buy cards, the Arena
+    # pause card and the CONTROLS, GAME OPTIONS, DISPLAY (SYSTEM) and AUDIO
+    # sub-pages: 30. The Awakening's pause, Load, Save and Restart pages and its
+    # SETTINGS and four sub-pages: 9 more. The on-screen keyboard draws the
+    # controller's button on each function key (PAD-05): 1.
+    assert documents == 40, documents
     # The cards' and the settings sub-pages' tab keys take the shoulders, as do
-    # the Escape, Welcome and buy cards' Tabs prompts, Player Setup's tab strip
-    # on the Multiplayer page and Create Server's tab strip (3f3665233): 24, and
-    # 6 on the Awakening's settings sub-pages. Every Accept and Back prompt
-    # follows Swap Confirm and Back: 57, and 19 on the Awakening's pages.
+    # the Escape, Welcome and buy cards' Tabs prompts, Multiplayer Preferences'
+    # tab strip and Create Server's tab strip: 24, and 6 on the Awakening's
+    # settings sub-pages. Every Accept and Back prompt follows Swap Confirm and
+    # Back: 59, and 19 on the Awakening's pages.
     assert shoulders == 30, shoulders
-    assert swapping == 76, swapping
+    assert swapping == 78, swapping
     print(f'ui_retained gate: prompt glyphs follow the active device in {documents} documents')
 
 
@@ -4868,8 +5045,8 @@ def check_retained_match(menu: str) -> None:
     import retained_mp_menus as cards
     tokens = tuple(re.findall(r'"([a-z_]+)"', re.search(r'RETAINED_MP_MATCH_TOKENS\[\] = \{([^}]*)\};', menu).group(1)))
     assert tokens == cards.MATCH_TOKENS, 'the session and the Match page name its actions alike'
-    mp_game = (ROOT / 'src/mpgame/MultiplayerGame.cpp').read_text(encoding='utf-8')
-    model = (ROOT / 'src/mpgame/mp/match/MatchControlModel.cpp').read_text(encoding='utf-8')
+    mp_game = (ROOT / 'src/game/MultiplayerGame.cpp').read_text(encoding='utf-8')
+    model = (ROOT / 'src/game/mp/match/MatchControlModel.cpp').read_text(encoding='utf-8')
     handler = function_body(mp_game, 'bool idMultiplayerGame::HandleMatchControlCommand(')
     for token in tokens:
         assert f'"{token}"' in mp_game or f'"{token}"' in model, f'Match Control has no "{token}" command'
@@ -4884,7 +5061,7 @@ def check_retained_match(menu: str) -> None:
         [name for name, *_ in cards.MATCH_TEAM_ACTIONS + cards.MATCH_PROPOSAL_ACTIONS + cards.MATCH_RULE_ACTIONS +
          cards.MATCH_SERIES_ACTIONS], names
     prefixes = {name: prefix for name, prefix, _label, _state in operations}
-    projection = (ROOT / 'src/mpgame/mp/match/MatchControlProjection.cpp').read_text(encoding='utf-8')
+    projection = (ROOT / 'src/game/mp/match/MatchControlProjection.cpp').read_text(encoding='utf-8')
     named = {'ready': ('match_ready_action', '#str_41714'), 'team_lock': ('match_team_lock_action', '#str_41735'),
              'broadcaster': ('match_broadcaster_action', '#str_41796')}
     for name, _token, accessible, _body in cards.MATCH_ACTIONS:
@@ -4897,7 +5074,7 @@ def check_retained_match(menu: str) -> None:
             assert f'"{named[name][1]}" : "{accessible}"' in projection, name
             assert {accessible, named[name][1]} <= set(cards.MATCH_STATUS_LABELS + cards.MATCH_TEAM_LABELS), name
             assert f'gui.SetStateString( "{named[name][0]}"' in projection, name
-    header = (ROOT / 'src/mpgame/MultiplayerGame.h').read_text(encoding='utf-8')
+    header = (ROOT / 'src/game/MultiplayerGame.h').read_text(encoding='utf-8')
     assert int(re.search(r'RETAINED_MATCH_STATUS_LINES = (\d+);', header).group(1)) == cards.MATCH_STATUS_LINES
     # The lists: the session's stock lists and tokens are the game's own
     # selection commands, in the card's order; a row index spans the longest
@@ -4907,7 +5084,7 @@ def check_retained_match(menu: str) -> None:
     assert [list_name for list_name, _token in lists] == [f'match_{key}_rows' for key in cards.MATCH_LISTS], lists
     for list_name, token in lists:
         assert f'{{ "{token}", "{list_name}_sel_0",' in handler, (list_name, token)
-    model_header = (ROOT / 'src/mpgame/mp/match/MatchControlModel.h').read_text(encoding='utf-8')
+    model_header = (ROOT / 'src/game/mp/match/MatchControlModel.h').read_text(encoding='utf-8')
     longest = max(int(value) for value in re.findall(r'MP_MATCH_CONTROL_MAX_\w+_ROWS = (\d+);', model_header))
     assert int(re.search(r'RETAINED_MP_MATCH_ROWS = (\d+);', menu).group(1)) == longest == 128
     assert int(re.search(r'RETAINED_MATCH_TEAM_ROWS = (\d+);', header).group(1)) == cards.MATCH_TEAM_ROWS
@@ -4917,7 +5094,7 @@ def check_retained_match(menu: str) -> None:
         int(re.search(r'MP_MATCH_CONTROL_MAX_PROPOSAL_TEMPLATE_ROWS = (\d+);', model_header).group(1))
     assert int(re.search(r'RETAINED_MATCH_PROFILE_ROWS = (\d+);', header).group(1)) == cards.MATCH_PROFILE_ROWS == \
         int(re.search(r'MP_MATCH_CONTROL_MAX_PROFILE_ROWS = (\d+);', model_header).group(1))
-    rules_header = (ROOT / 'src/mpgame/mp/match/MatchRules.h').read_text(encoding='utf-8')
+    rules_header = (ROOT / 'src/game/mp/match/MatchRules.h').read_text(encoding='utf-8')
     fields = re.search(r'typedef enum \{\s*MP_RULE_GAME_TYPE = 0,(.*?)MP_RULE_FIELD_COUNT', rules_header, re.S).group(1)
     assert int(re.search(r'RETAINED_MATCH_RULE_ROWS = (\d+);', header).group(1)) == cards.MATCH_RULE_ROWS == 1 + fields.count('MP_RULE_')
     # The ballot target in the stock choice's own words, which the game reads;
@@ -4928,7 +5105,7 @@ def check_retained_match(menu: str) -> None:
     assert 'choices\t"#str_41794"' in stock_page and 'values\t"global;side"' in stock_page
     assert 'strcmp( scope, "global" ) == 0' in handler and 'strcmp( scope, "side" ) == 0' in handler
     assert [key for key, _value in cards.MATCH_SCOPES] == ['#str_41738', '#str_41739']
-    rules = (ROOT / 'src/mpgame/mp/match/MatchRules.cpp').read_text(encoding='utf-8')
+    rules = (ROOT / 'src/game/mp/match/MatchRules.cpp').read_text(encoding='utf-8')
     maxima = [int(value) for value in re.findall(r'MP_RULE_FIELD\( MP_RULE_\w+, "\w+", MP_RULE_TYPE_\w+,\s*-?\d+, (\d+),', rules)]
     assert len(maxima) >= 20 and max(maxima) == cards.MATCH_RULE_VALUE_MAX == int(re.search(r'RETAINED_MP_MATCH_RULE_VALUE_MAX = (\d+);', menu).group(1))
     assert 'number > (rule ? 10000 : 999)' in (ROOT / 'src/ui/UserInterfaceRetained.cpp').read_text(encoding='utf-8')
@@ -4937,7 +5114,7 @@ def check_retained_match(menu: str) -> None:
     # The reasons the generator fits into each section's reason column are
     # every reason a row can show: the protocol's, by its own key or its
     # localization id, the wait for a view and the unknown value.
-    localization_source = (ROOT / 'src/mpgame/mp/match/MatchControlLocalization.cpp').read_text(encoding='utf-8')
+    localization_source = (ROOT / 'src/game/mp/match/MatchControlLocalization.cpp').read_text(encoding='utf-8')
     reason_keys = re.findall(r'"(#str_\d+)"', function_body(localization_source, 'const char *MPMatchControlProtocolReasonKey('))
     localized_reasons = re.findall(r'case MP_MATCH_LOCALIZATION_REASON_\w+: return "(#str_\d+)";', localization_source)
     assert reason_keys == localized_reasons and set(reason_keys) | {'#str_41774', '#str_42301'} == set(cards.MATCH_REASON_KEYS), reason_keys
@@ -4955,7 +5132,7 @@ def check_retained_match(menu: str) -> None:
     # Series and Evidence: the map pool, history and recent evidence, as many
     # rows as the card holds (past them the stock page); the history and the
     # evidence only to read, with no selection of their own on either side.
-    view_header = (ROOT / 'src/mpgame/mp/match/MatchView.h').read_text(encoding='utf-8')
+    view_header = (ROOT / 'src/game/mp/match/MatchView.h').read_text(encoding='utf-8')
     assert 'MP_MATCH_CONTROL_MAX_SERIES_MAP_ROWS = MP_MATCH_VIEW_MAX_SERIES_MAP_POOL;' in model_header
     assert int(re.search(r'RETAINED_MATCH_SERIES_MAP_ROWS = (\d+);', header).group(1)) == cards.MATCH_SERIES_MAP_ROWS <= \
         int(re.search(r'MP_MATCH_VIEW_MAX_SERIES_MAP_POOL = (\d+);', view_header).group(1))
@@ -4971,15 +5148,15 @@ def check_retained_match(menu: str) -> None:
     assert 'values\t"best_of_one;best_of_three;best_of_five"' in stock_page
     for word in ('best_of_one', 'best_of_three', 'best_of_five'):
         assert f'strcmp( profile, "{word}" ) == 0' in handler, word
-    profile_keys = function_body((ROOT / 'src/mpgame/mp/match/MatchControlLocalization.cpp').read_text(encoding='utf-8'),
+    profile_keys = function_body((ROOT / 'src/game/mp/match/MatchControlLocalization.cpp').read_text(encoding='utf-8'),
                                  'const char *MPMatchControlSeriesProfileKey(')
     for (key, _value), profile in zip(cards.MATCH_SERIES_PROFILES, ('BEST_OF_ONE', 'BEST_OF_THREE', 'BEST_OF_FIVE')):
         assert f'case MP_SERIES_PROFILE_{profile}: return "{key}";' in profile_keys, (key, profile)
     # The role choice: the protocol's roster roles, 1 to 4, by the projection's
     # own names for them; the game reads the stock choice's value.
     assert int(re.search(r'RETAINED_MP_MATCH_ROLES = (\d+);', menu).group(1)) == len(cards.MATCH_ROLES)
-    protocol_header = (ROOT / 'src/mpgame/mp/match/MatchProtocol.h').read_text(encoding='utf-8')
-    localization = (ROOT / 'src/mpgame/mp/match/MatchControlLocalization.cpp').read_text(encoding='utf-8')
+    protocol_header = (ROOT / 'src/game/mp/match/MatchProtocol.h').read_text(encoding='utf-8')
+    localization = (ROOT / 'src/game/mp/match/MatchControlLocalization.cpp').read_text(encoding='utf-8')
     role_keys = function_body(localization, 'const char *MPMatchControlProtocolRosterRoleKey(')
     for key, value in cards.MATCH_ROLES:
         role = re.search(rf'MP_MATCH_PROTOCOL_ROSTER_ROLE_(\w+) = {value}', protocol_header).group(1)
@@ -4995,7 +5172,7 @@ def check_retained_match(menu: str) -> None:
     assert '\tif ( !RetainedMenuWelcome() ) {\n\t\tPublishRetainedMatch( card, changed );' in publisher, 'only the Escape card has a Match page'
     # Each prefix is a protocol operation the projection decides; the page asks
     # first exactly where its descriptor carries a confirmation.
-    protocol = (ROOT / 'src/mpgame/mp/match/MatchProtocol.cpp').read_text(encoding='utf-8')
+    protocol = (ROOT / 'src/game/mp/match/MatchProtocol.cpp').read_text(encoding='utf-8')
     descriptors = dict(re.findall(r'\{ MP_MATCH_OP_\w+, "(\w+)",\s+MP_MATCH_LOCALIZATION_OPERATION_\w+,\s+(MP_MATCH_LOCALIZATION_\w+),', protocol))
     assert len(descriptors) == protocol.count('{ MP_MATCH_OP_'), 'every protocol descriptor reads'
     stock = (ROOT / 'content/baseoq4/pak0/guis/matchcontrol.gui').read_text(encoding='utf-8')
@@ -5078,7 +5255,7 @@ def check_create_server(menu: str) -> None:
     gametypes = re.findall(r'"([^"]+)"', re.search(r'RETAINED_CREATE_GAMETYPES\[\] = \{([^}]*)\};', text).group(1))
     assert tuple(gametypes) == create.GAMETYPES, gametypes
     # Every game type has exactly one limit row (the page chooses it).
-    assert sorted([*create.FRAG_TYPES, *create.CAPTURE_TYPES, *create.CONTROL_TYPES]) == list(range(len(create.GAMETYPES)))
+    assert sorted([*create.FRAG_TYPES, *create.CAPTURE_TYPES, *create.CONTROL_TYPES, *create.WAVE_TYPES]) == list(range(len(create.GAMETYPES)))
     rows = re.findall(r'\{ "(create[A-Za-z]+)",\s+"([a-z]+)",\s+"([A-Za-z_]+)",\s+(-?\d+), (\d+),\s+(true|false) \}',
                       re.search(r'RETAINED_CREATE_SETTINGS\[\] = \{(.*?)\n\};', text, re.S).group(1))
     offered = [(verb, state, minimum, maximum, kind) for state, verb, _label, kind, minimum, maximum, _message in create.SETTINGS
@@ -5092,20 +5269,27 @@ def check_create_server(menu: str) -> None:
         {'createGameType'} | {verb for verb, *_rest in rows}
     assert {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuCommand(') if verb.startswith('create')} == \
         {'createBack', 'createMap', 'createStart', 'createName', 'createMapCycle', 'createPassword', 'createRconPassword',
-         'createMapsNewer', 'createMapsOlder', 'createBanList', 'createBanPick', 'createBanRemove'}
+         'createMapsNewer', 'createMapsOlder', 'createBanList', 'createBanPick', 'createBanRemove', 'createMotd',
+         'createAdminPassword', 'createRefPassword', 'createRevert', 'createResetDefaults'}
     # The text fields against the generator: the name, the map cycle and the
     # two passwords, each capped at its stock field's length.
     texts = re.findall(r'\{ "(create[A-Za-z]+)",\s+"(create\.[a-z]+)",\s+"([A-Za-z_]+)",\s+(\d+) \}',
                        re.search(r'RETAINED_CREATE_TEXTS\[\] = \{(.*?)\n\};', text, re.S).group(1))
+    # The Create Server audit (30 November 2026) added the message of the day
+    # and the admin and referee passwords after them.
+    passwords = {verb: (f'create.{state}', limit) for state, verb, _label, _event, limit in create.PASSWORDS}
     assert [(verb, state, int(limit)) for verb, state, _cvar, limit in texts] == \
-        [('createName', 'create.name', create.NAME_BYTES), ('createMapCycle', 'create.mapcycle', create.MAPCYCLE_BYTES)] + \
-        [(verb, f'create.{state}', create.PASSWORD_BYTES) for state, verb, _label, _event in create.PASSWORDS], texts
-    assert [cvar for _verb, _state, cvar, _limit in texts] == ['si_name', 'g_mapCycle', 'g_password', 'net_serverRemoteConsolePassword']
+        [('createName', 'create.name', create.NAME_BYTES), ('createMapCycle', 'create.mapcycle', create.MAPCYCLE_BYTES),
+         ('createPassword', *passwords['createPassword']), ('createRconPassword', *passwords['createRconPassword']),
+         ('createMotd', 'create.motd', create.MOTD_BYTES), ('createAdminPassword', *passwords['createAdminPassword']),
+         ('createRefPassword', *passwords['createRefPassword'])], texts
+    assert [cvar for _verb, _state, cvar, _limit in texts] == ['si_name', 'g_mapCycle', 'g_password', 'net_serverRemoteConsolePassword',
+                                                               'si_motd', 'net_serverAdminPassword', 'g_refPassword']
     # Nothing of the stock page is missing, so the page is the default.
     missing = re.search(r'RETAINED_CREATE_SERVER_MISSING\[\] = \{([^}]*)\};', text).group(1)
     assert missing.strip() == 'NULL', missing
     document = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/createserver.rui').read_text(encoding='utf-8'), flags=re.M))
-    assert {'createBanList', 'createBanPick', 'createBanRemove'} <= set(document['actions'])
+    assert {'createBanList', 'createBanPick', 'createBanRemove', 'createRevert', 'createResetDefaults'} <= set(document['actions'])
     assert re.search(r'RETAINED_CREATE_BAN_ROWS = (\d+);', text).group(1) == str(create.BAN_ROWS)
     # Retail's session commands for the stock page: the player counts' guards
     # and the advanced popup's ban list, which the game fills and empties.
@@ -5125,7 +5309,10 @@ def check_create_server(menu: str) -> None:
     policy = {ident: (control.get('masked', False), control.get('allowEmpty', False), control['maxBytes'])
               for ident, control in controls.items() if control['role'] == 'text'}
     assert policy == {'create-name': (False, False, 25), 'create-mapcycle': (False, True, 200),
-                      'create-password': (True, True, 16), 'create-rconpassword': (True, True, 16)}, policy
+                      'create-password': (True, True, 16), 'create-rconpassword': (True, True, 16),
+                      # the Create Server audit (30 November 2026)
+                      'create-motd': (False, True, 256), 'create-adminpassword': (True, True, 64),
+                      'create-refpassword': (True, True, 64)}, policy
     assert ('static bool Session_RetainedCreateServerEnabled( void ) {\n\treturn Session_RetainedScreensEnabled() && '
             '( ui_retainedMultiplayer.GetBool() || RETAINED_CREATE_SERVER_MISSING[0] == NULL );') in text
     # The stock page and this one start a server the same way.
@@ -5328,7 +5515,7 @@ def check_retained_multiplayer(menu: str, session: str) -> None:
     # The game answers the protocol the session expects, and its menu stops
     # drawing while covered.
     protocol = int(re.search(r'static const int RETAINED_MP_PROTOCOL = (\d+);', menu).group(1))
-    mp_game = (ROOT / 'src/mpgame/MultiplayerGame.cpp').read_text(encoding='utf-8', errors='replace')
+    mp_game = (ROOT / 'src/game/MultiplayerGame.cpp').read_text(encoding='utf-8', errors='replace')
     assert f'static const int RETAINED_MENU_PROTOCOL = {protocol};' in mp_game
     cover = function_body(mp_game, 'void idMultiplayerGame::SetRetainedMenuCover(')
     assert 'card->SetStateInt( "mp.protocol", RETAINED_MENU_PROTOCOL );' in cover
@@ -5343,12 +5530,13 @@ def check_retained_multiplayer(menu: str, session: str) -> None:
     assert 'if ( !retainedMenuCovered ) {\n\t\t\t\tmainGui->Redraw( gameLocal.time );' in draw.replace('\r\n', '\n')
     assert 'if ( !retainedMenuCovered ) {\n\t\t\t\tbuyMenu->Redraw(gameLocal.time);' in draw.replace('\r\n', '\n')
     assert 'retainedMenuCovered = false;' in function_body(mp_game, 'void idMultiplayerGame::DisableMenu(')
-    mp_local = (ROOT / 'src/mpgame/Game_local.cpp').read_text(encoding='utf-8', errors='replace')
+    mp_local = (ROOT / 'src/game/Game_local.cpp').read_text(encoding='utf-8', errors='replace')
     for verb, call in (('retainedMultiplayerVariant', 'gui->SetStateBool( "mp.welcome", mpGame.RetainedMenuWelcome() );'),
                        ('retainedMultiplayerCover', 'mpGame.SetRetainedMenuCover( true, gui );'),
                        ('retainedMultiplayerUncover', 'mpGame.SetRetainedMenuCover( false, gui );'),
                        ('retainedMultiplayerState', 'mpGame.PublishRetainedMenu( gui );')):
-        answer = mp_local[mp_local.index(f'!idStr::Icmp( menuCommand, "{verb}" )'):]
+        # game_mp's verbs: the one game module answers them in that mode only.
+        answer = mp_local[mp_local.index(f'( IsMultiplayerMode() && !idStr::Icmp( menuCommand, "{verb}" ) ) {{'):]
         assert call in answer[:answer.index('} else if')], verb
     # The frame pump updates the card before its no-GUI return, input reaches
     # the card after the home screen's, and the card draws in the menu's place.
@@ -5401,7 +5589,7 @@ def check_retained_multiplayer(menu: str, session: str) -> None:
     # The Team page's slots: the session bounds the slot, the game derives its
     # action again from the player's state, and the document offers as many.
     slots = int(re.search(r'static const int RETAINED_MP_TEAM_SLOTS = (\d+);', menu).group(1))
-    header = (ROOT / 'src/mpgame/MultiplayerGame.h').read_text(encoding='utf-8', errors='replace')
+    header = (ROOT / 'src/game/MultiplayerGame.h').read_text(encoding='utf-8', errors='replace')
     assert f'static const int RETAINED_TEAM_SLOTS = {slots};' in header
     assert slots == retained_mp_menus.TEAM_SLOTS and all(f'team_slot_{slot}' in document['events'] for slot in range(slots))
     command = function_body(mp_game, 'bool idMultiplayerGame::HandleRetainedMenuCommand(')
@@ -5424,14 +5612,19 @@ def check_retained_multiplayer(menu: str, session: str) -> None:
     # verb with its control's value.
     assert 'vote' not in handoffs
     adapter = (ROOT / 'src/ui/UserInterfaceRetained.cpp').read_text(encoding='utf-8', errors='replace')
-    # (The Create Server page's verbs are check_create_server's.)
-    value_verbs = {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if not verb.startswith(('create', 'audio', 'game', 'controls', 'weaponOrder'))}
+    # (The Create Server and Multiplayer Preferences pages' verbs have their own checks.)
+    value_verbs = {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if not verb.startswith(('create', 'audio', 'game', 'controls', 'weaponOrder', 'mpPrefs'))}
     fields = re.findall(r'"(mpVote[A-Za-z]+)"', re.search(r'RETAINED_MP_VOTE_FIELDS\[\] = \{([^}]*)\};', menu).group(1))
     appearance = re.findall(r'"(mp[A-Za-z]+)"', re.search(r'RETAINED_MP_APPEARANCE_VALUES\[\] = \{([^}]*)\};', menu).group(1))
     choices = re.findall(r'"(mp[A-Za-z]+)"', re.search(r'RETAINED_MP_MATCH_CHOICES\[\] = \{([^}]*)\};', menu).group(1))
     admin_fields = re.findall(r'"(mpAdmin[A-Za-z]+)"', re.search(r'RETAINED_MP_ADMIN_FIELDS\[\] = \{([^}]*)\};', menu).group(1))
-    assert set(fields) | set(appearance) | set(choices) | set(admin_fields) | {'mpMatchRuleValue'} == value_verbs and \
-        len(fields) + len(appearance) + len(choices) + len(admin_fields) + 1 == len(value_verbs), (fields, appearance, choices, value_verbs)
+    # The Admin page's next Ban length and reason (MP-18), each a list by row.
+    ban_choices = re.findall(r'"(mpAdmin[A-Za-z]+)"', re.search(r'RETAINED_MP_ADMIN_BAN_CHOICES\[\] = \{([^}]*)\};', menu).group(1))
+    import retained_mp_admin
+    assert ban_choices == [verb for _key, verb, _label, _options, _count in retained_mp_admin.BAN_CHOICES]
+    assert set(fields) | set(appearance) | set(choices) | set(admin_fields) | set(ban_choices) | {'mpMatchRuleValue', 'mpRail'} == value_verbs and \
+        len(fields) + len(appearance) + len(choices) + len(admin_fields) + len(ban_choices) + 2 == len(value_verbs), \
+        (fields, appearance, choices, value_verbs)
     assert appearance == [*retained_mp_menus.MODEL_VERBS, 'mpCrosshair'] and choices == ['mpMatchRole', 'mpMatchScope', 'mpMatchSeriesProfile']
     enum = [name.strip() for name in re.search(r'enum retainedVoteField_t \{([^}]*)\};', header).group(1).split(',') if name.strip()]
     assert enum[-1] == 'RVF_COUNT'
@@ -5492,7 +5685,9 @@ def check_retained_multiplayer(menu: str, session: str) -> None:
     assert f'static const int RETAINED_MODEL_ROWS = {retained_mp_menus.MODEL_ROWS};' in header
     rails = len(retained_mp_menus.RAIL_SWATCHES)
     assert f'static const int RETAINED_RAIL_COLORS = {rails};' in header and f'static const int RETAINED_MP_RAIL_COLORS = {rails};' in menu
-    assert len(re.findall(r'"\d+ [\d.]+ 1"', function_body(mp_game, 'const char *idMultiplayerGame::RetainedRailColor('))) == rails
+    assert 'idStr::RainbowRailTint' in function_body(mp_game, 'const char *idMultiplayerGame::RetainedRailColor(')
+    str_cpp = (ROOT / 'src/idlib/Str.cpp').read_text(encoding='latin-1')
+    assert len(re.findall(r'"\d+ [\d.]+ [\d.]+"', function_body(str_cpp, 'const char * idStr::RainbowRailTint('))) == rails
     adapter_rules = player_setting_rules(adapter)
     for _label, enemy, team, _key, values in retained_mp_menus.APPEARANCE_ROWS:
         assert adapter_rules[enemy] == list(values) and adapter_rules[team] == list(values), enemy
@@ -5546,6 +5741,12 @@ def check_retained_multiplayer(menu: str, session: str) -> None:
     assert 'score = MPRetainedPlainText( GetPlayerRankText( player ), 96, 1 );' in function_body(mp_game, 'idStr idMultiplayerGame::RetainedScoreLine(')
     # The stock Friend button keeps the same mark the page shows.
     assert mp_game.count('ToggleFriend( client );') == 2
+
+
+def menu_document(name):
+    """A retained menu's source: the Awakening's ship in its own pack, pak3."""
+    pak = 'pak3' if name.endswith('_awakening') else 'pak0'
+    return ROOT / f'content/baseoq4/{pak}/guis/menu/{name}.rui'
 
 
 def main() -> int:
@@ -5603,10 +5804,12 @@ def main() -> int:
                        'guis/menu/settings/game_awakening.rui', 'guis/menu/settings/audio_awakening.rui',
                        'guis/menu/settings/system_awakening.rui',
                        'guis/menu/demos.rui', 'guis/menu/restartmenu.rui', 'guis/menu/credits.rui', 'guis/menu/arena.rui',
-                       'guis/menu/multiplayer.rui', 'guis/menu/createserver.rui', 'guis/menu/joingame.rui',
+                       'guis/menu/multiplayer.rui', 'guis/menu/mp_preferences.rui', 'guis/menu/createserver.rui', 'guis/menu/joingame.rui',
                        'guis/menu/arena_pause.rui', 'guis/menu/settings/audio.rui', 'guis/menu/settings/game.rui',
                        'guis/menu/settings/controls.rui', 'guis/menu/settings.rui', 'guis/menu/msgbox.rui',
-                       'guis/menu/mp_buy.rui'}
+                       'guis/menu/mp_buy.rui',
+                       # PAD-05: the on-screen keyboard, shown only over a retained screen's field
+                       'guis/menu/keyboard.rui'}
             assert path in allowed, f'{name} names an ungated retained document {path}'
     # The message box presents the retained pop-up only behind the gate, found
     # through FindRetainedGui; the download progress keeps the stock box.
@@ -5644,7 +5847,7 @@ def main() -> int:
     sys.path.insert(0, str(ROOT / 'tools' / 'ui'))
     import retained_audio
     adapter_audio = [verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if verb.startswith('audio')]
-    assert set(adapter_audio) == set(audio_verbs) and len(adapter_audio) == len(audio_verbs) == 13
+    assert set(adapter_audio) == set(audio_verbs) and len(adapter_audio) == len(audio_verbs) == 9
     assert [verb for _section, _heading, rows in retained_audio.SECTIONS for _kind, _ident, _label, verb, _state, _extra in rows] == audio_verbs
     audio_document = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/settings/audio.rui').read_text(encoding='utf-8'), flags=re.M))
     assert audio_document['canvas']['height'] == 720 and audio_document['actions']['back'] == {'operation': 'session.menu', 'arguments': {'command': 'audioBack'}}
@@ -5680,7 +5883,7 @@ def main() -> int:
     for verb in game_verbs:
         assert game_document['actions'][verb]['arguments'] == {'command': verb, 'value': {'input': 'value'}}, verb
     game_request = function_body(menu, 'void idSessionLocal::HandleRetainedGameRequest(')
-    for applied in ('ApplyMainMenuGunPositionChoice( guiMainMenu );', 'ApplyMainMenuForceModelChoice( guiMainMenu );',
+    for applied in ('ApplyMainMenuGunPositionChoice( guiMainMenu );',
                     'MainMenuPublishCrosshair( guiMainMenu, 0 );', 'ApplyMainMenuCorpseTimeChoice( guiMainMenu );',
                     'HandleMainMenuCommands( "reloadLanguage ; reloadGuis" );'):
         assert applied in game_request, applied
@@ -5689,6 +5892,21 @@ def main() -> int:
     assert re.findall(r'"([a-z]+)"', re.search(r'RETAINED_GAME_LANGUAGES\[\] = \{([^}]*)\};', menu).group(1)) == stock_languages
     assert len(stock_languages) == retained_game.LANGUAGES
     rules = player_setting_rules(adapter)
+    # Multiplayer Preferences (tools/ui/retained_mp_preferences.py): its value
+    # verbs match the session's table and the adapter's allowlist, its model
+    # row budget matches the session's, and every CVar row is allowlisted.
+    import retained_mp_preferences
+    mp_prefs_verbs = re.findall(r'"(mpPrefs[A-Za-z]+)"', re.search(r'RETAINED_MP_PREFS_VERBS\[\] = \{([^}]*)\};', menu).group(1))
+    adapter_mp_prefs = [verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if verb.startswith('mpPrefs')]
+    assert mp_prefs_verbs == list(retained_mp_preferences.VERBS) and sorted(adapter_mp_prefs) == sorted(mp_prefs_verbs)
+    assert f'static const int RETAINED_MP_PREFS_MODELS = {retained_mp_preferences.MODELS};' in menu
+    mp_prefs_doc = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/mp_preferences.rui').read_text(encoding='utf-8'), flags=re.M))
+    assert mp_prefs_doc['canvas']['height'] == 720 and mp_prefs_doc['actions']['back'] == {'operation': 'session.menu', 'arguments': {'command': 'mpPrefsBack'}}
+    for verb in mp_prefs_verbs:
+        assert mp_prefs_doc['actions'][verb]['operation'] == 'session.menuValue' and \
+            mp_prefs_doc['actions'][verb]['arguments'] == {'command': verb, 'value': {'input': 'value'}}, verb
+    for cvar, _kind, _extra in retained_mp_preferences.setting_rows():
+        assert cvar in rules, f'MP Preferences CVar {cvar} is not allowlisted in FindPlayerSetting'
     # A setting only the retained interface honors has no stock row: the game
     # must gate it on ui_retained, or the stock page owes players the row.
     RETAINED_ONLY_GAME_SETTINGS = {'hud_crosshairAnimated': ('src/game/gamesys/AnimatedCrosshair.inl',
@@ -5697,7 +5915,62 @@ def main() -> int:
         gated = (ROOT / source).read_text(encoding='utf-8', errors='replace')
         assert gate in gated and 'cvarSystem->Find( "ui_retained" )' in gated, f'{cvar} is not gated on ui_retained'
         assert not re.search(rf'(cvar\s+"?|consoleCMD\s+"){cvar}\b', stock_game), f'{cvar} has a stock row: drop its exemption'
+    # A setting the retained documents read themselves needs no gate in code:
+    # Menu Tooltips (ui_tooltips) shows the settings pages' tooltip card, which
+    # the stock pages do not have. The engine declares it and the adapter's
+    # rules accept it, but no code reads it and no stock GUI names it; the
+    # retained settings pages bind it to their tooltip state. Code or a stock
+    # GUI that honors it ends the exemption: then the stock page owes the row.
+    RETAINED_DOCUMENT_SETTINGS = {'ui_tooltips': ('src/ui/RetainedUI.cpp', 'tooltip.enabled')}
+    engine_sources = {path.relative_to(ROOT).as_posix(): path.read_text(encoding='utf-8', errors='replace') for path in (ROOT / 'src').rglob('*')
+                      if path.suffix in ('.c', '.cpp', '.h', '.hpp', '.inl') and path.is_file()}
+    stock_guis = {path.relative_to(ROOT).as_posix(): path.read_text(encoding='utf-8', errors='replace')
+                  for path in (ROOT / 'content').rglob('*.gui') if path.is_file()}
+    for cvar, (declared, state) in RETAINED_DOCUMENT_SETTINGS.items():
+        named = {path for path, text in engine_sources.items() if re.search(rf'\b{cvar}\b', text)}
+        assert named == {declared, 'src/ui/UserInterfaceRetained.cpp'}, f'{cvar} is named in {sorted(named)}: drop its exemption if code honors it'
+        assert re.search(rf'^idCVar {cvar}\("{cvar}",', engine_sources[declared], re.M) and f'{cvar}.Get' not in engine_sources[declared], \
+            f'{declared} must declare {cvar} and not read it'
+        assert cvar in rules, f'the player rules no longer accept {cvar}'
+        assert game_document['state'][state].get('cvar') == cvar, f'GAME OPTIONS no longer binds {cvar} to {state}'
+        assert not [path for path, text in stock_guis.items() if re.search(rf'\b{cvar}\b', text)], f'a stock GUI names {cvar}: drop its exemption'
+    del engine_sources, stock_guis
+    # The controller's Aim, Gyro and Feedback tabs (PAD-01 to PAD-08) are on
+    # the retained page first. The stock page keeps the three controller rows
+    # they refine (Stick Dead Zone, Look Sensitivity and Gyro Sensitivity,
+    # which still set both sticks, both speeds and both ratios) and owes
+    # players a row for each setting named here: the roadmap's PAD rows list
+    # "stock-menu rows" as remaining work. Take a name out when its stock row
+    # lands; a name that already has one fails here.
+    STOCK_ROWS_PENDING = {
+        'in_joystickDevicePin', 'in_joystickLayout', 'in_toggleCrouch', 'in_alwaysRun', 'in_joystickContextActions',
+        'in_joystickResponse', 'in_joystickYawSpeed', 'in_joystickPitchSpeed', 'in_joystickTurnBoost', 'in_aimAssist',
+        'in_joystickLookDeadZone', 'in_joystickLookOuterDeadZone', 'in_joystickMoveDeadZone', 'in_joystickMoveOuterDeadZone',
+        'in_joystickMoveDeadZoneAxial', 'in_joystickMoveCurve', 'in_gyroYawRatio', 'in_gyroPitchRatio', 'in_gyroSpace',
+        'in_gyroActivation', 'in_gyroInvertYaw', 'in_gyroInvertPitch', 'in_gyroDeadZone', 'in_gyroMenuPointer',
+        'in_joystickTriggerRumble', 'in_joystickAdaptiveTriggers', 'in_joystickDirectionalRumble', 'in_joystickLight',
+        'in_joystickPlayerLight', 'in_joystickLowBatteryNotice'}
+    for cvar in sorted(STOCK_ROWS_PENDING):
+        assert not re.search(rf'(cvar\s+"?|consoleCMD\s+"){cvar}\b', stock_game), f'{cvar} has a stock row: drop it from STOCK_ROWS_PENDING'
     import retained_controls
+    assert STOCK_ROWS_PENDING <= {cvar for cvar, _kind, _extra in retained_controls.setting_rows()}, 'a pending stock row names no retained setting'
+    # The built-in touch controls' settings (Android) stand on CONTROLS'
+    # ON-SCREEN CONTROLS rows, which the page shows only where the session
+    # reports those controls; the stock GUI has no Android rows, and Android's
+    # own setup also holds them.
+    TOUCH_SETTINGS = {'in_touchControls', 'in_touchLayoutPreset', 'in_touchControlsScale', 'in_touchLookSensitivity'}
+    android_touch = (ROOT / 'src/sys/android/android_touch_controls.cpp').read_text(encoding='utf-8', errors='replace')
+    for cvar in sorted(TOUCH_SETTINGS):
+        assert f'static idCVar {cvar}( "{cvar}"' in android_touch, f'{cvar} is no built-in touch control setting'
+        assert not re.search(rf'(cvar\s+"?|consoleCMD\s+"){cvar}', stock_game), f'{cvar} has a stock row: drop its exemption'
+    assert TOUCH_SETTINGS <= {cvar for cvar, _kind, _extra in retained_controls.setting_rows()}, 'a touch setting names no retained row'
+    # The dialogue subtitles stand on the stock-style AUDIO page and, in the
+    # retained menus, on GAME OPTIONS' ACCESSIBILITY tab.
+    SUBTITLE_SETTINGS = {'ui_subtitles', 'ui_subtitleScale', 'ui_subtitleBackground', 'ui_subtitleSpeakers', 'ui_subtitleUntranscribed'}
+    stock_audio = (ROOT / 'content/baseoq4/pak0/guis/menu/settings/audio.gui').read_text(encoding='utf-8', errors='replace')
+    for cvar in sorted(SUBTITLE_SETTINGS):
+        assert re.search(rf'cvar\s+"?{cvar}\b', stock_audio), f'{cvar} has no stock AUDIO row: drop its exemption'
+    assert SUBTITLE_SETTINGS <= {cvar for cvar, _kind, _extra in retained_game.setting_rows()}, 'a subtitle setting names no retained row'
     controls_document = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/settings/controls.rui').read_text(encoding='utf-8'), flags=re.M))
     # The stock page's mouse and controller rows, with Free Look, Toggle Zoom
     # and Scope Sensitivity, stand on the CONTROLS page's device tabs (issue
@@ -5707,10 +5980,19 @@ def main() -> int:
     assert not set(game_cvars) & set(controls_cvars) and {'in_freeLook', 'pm_zoomedSlow', 'sensitivity', 'in_joystick'} <= set(controls_cvars)
     for document, settings in ((game_document, retained_game.setting_rows()), (controls_document, retained_controls.setting_rows())):
         for cvar, kind, extra in settings:
-            action = document['actions'][f'set.{cvar}']
-            assert action['operation'] == 'settings.player.set' and action['arguments'] == {'cvar': cvar, 'value': {'input': 'value'}}, cvar
-            assert cvar in rules and (kind != 'choice' or not isinstance(extra[1][0], str) or rules[cvar] == list(extra[1])), cvar
-            assert cvar in RETAINED_ONLY_GAME_SETTINGS or re.search(rf'(cvar\s+"?|consoleCMD\s+"){cvar}\b', stock_game), f'{cvar} is not a stock GAME OPTIONS setting'
+            if kind == 'flag':
+                # A check box over a CVar of two texts (Invert Mouse's m_pitch): checked sets the second.
+                action = document['actions'][f'flag.{cvar}']
+                assert action == {'operation': 'settings.player.set', 'input': 'boolean', 'arguments': {
+                    'cvar': cvar, 'value': {'op': 'select', 'args': [{'input': 'value'}, extra[1], extra[0]]}}}, cvar
+                assert cvar in rules and rules[cvar] == list(extra), cvar
+            else:
+                action = document['actions'][f'set.{cvar}']
+                assert action['operation'] == 'settings.player.set' and action['arguments'] == {'cvar': cvar, 'value': {'input': 'value'}}, cvar
+                assert cvar in rules and (kind != 'choice' or not isinstance(extra[1][0], str) or rules[cvar] == list(extra[1])), cvar
+            assert cvar in RETAINED_ONLY_GAME_SETTINGS or cvar in RETAINED_DOCUMENT_SETTINGS or cvar in STOCK_ROWS_PENDING or \
+                cvar in TOUCH_SETTINGS or cvar in SUBTITLE_SETTINGS or \
+                re.search(rf'(cvar\s+"?|consoleCMD\s+"){cvar}\b', stock_game), f'{cvar} is not a stock GAME OPTIONS setting'
     # The CONTROLS page: the button's and the multiplayer menu's routes as
     # GAME OPTIONS'; its rows are the stock page's bindings in its order, the
     # session's table follows them; a binding keeps at most two keys, as the
@@ -5737,14 +6019,18 @@ def main() -> int:
     stock_controls = (ROOT / 'content/baseoq4/pak0/guis/menu/settings/controls.gui').read_text(encoding='utf-8', errors='replace')
     stock_bindings = [binding.strip('"') for binding in re.findall(r'bindDef\s+\w+\s*\{[^}]*?\bbind\s+("[^"]+"|\S+)', stock_controls)]
     session_bindings = re.findall(r'"([^"]+)"', re.search(r'RETAINED_CONTROLS_BINDINGS\[\] = \{([^}]*)\};', menu).group(1))
-    assert list(retained_controls.BINDINGS) == stock_bindings == session_bindings and len(stock_bindings) == 51
-    assert [controls_document['state'][f'controls.{row}.keys']['keyBinding'] for row in range(51)] == session_bindings
+    assert list(retained_controls.BINDINGS) == stock_bindings == session_bindings and len(stock_bindings) == 52
+    assert [controls_document['state'][f'controls.{row}.keys']['keyBinding'] for row in range(52)] == session_bindings
     controls_publish = function_body(menu, 'void idSessionLocal::PublishRetainedControls(')
     assert controls_publish.index('gui->SetKeyBindingNames();') < controls_publish.index('retainedControlsCapture >= 0') < controls_publish.index('gui->StateChanged(')
     assert {name: action['arguments']['command'] for name, action in controls_document['actions'].items()
             if action['operation'] != 'settings.player.set'} == \
         {'controlsBind': 'controlsBind', 'controlsClear': 'controlsClear', 'controlsTouchLayout': 'controlsTouchLayout',
-         'back': 'controlsBack'}
+         # PAD-06 and PAD-04: each reset restores one device, and the gyro's hold-still calibration
+         'controlsResetController': 'controlsResetController', 'controlsResetKeyboard': 'controlsResetKeyboard',
+         'controlsCalibrateGyro': 'controlsCalibrateGyro',
+         # PAD-07: the CONTROLLER TEST panel's rumble test
+         'controlsRumbleTest': 'controlsRumbleTest', 'back': 'controlsBack'}
     # A new key joins its action's keys through the menus' shared rule, two
     # keys of each device family (idKeyInput::BindForMenu): a keyboard key
     # never clears the action's controller buttons. The stock page binds the
@@ -5898,7 +6184,8 @@ def main() -> int:
     # The Strogg pause: the session asks the game the command the game answers.
     game = (ROOT / 'src/game/Game_local.cpp').read_text(encoding='utf-8')
     assert 'game->HandleMainMenuCommands( "retainedPauseFamily", guiMainMenu );' in function_body(menu, 'bool idSessionLocal::RetainedPauseIsStrogg(')
-    family = game[game.index('!idStr::Icmp( menuCommand, "retainedPauseFamily" )'):]
+    # Only game_sp answered it; the one game module keeps it to that mode.
+    family = game[game.index('( !IsMultiplayerMode() && !idStr::Icmp( menuCommand, "retainedPauseFamily" ) ) {'):]
     family = family[:family.index('}')]
     assert 'gui->SetStateBool( "pause_strogg", player != NULL && player->spawnArgs.GetBool( "strogg" ) );' in family
     assert 'retainedPauseStrogg = -1;' in function_body(menu, 'void idSessionLocal::PrepareRetainedLevel(')
@@ -5938,7 +6225,7 @@ def main() -> int:
     keep = function_body(adapter, 'bool idUserInterfaceRetained::KeepForLevelLoad(')
     assert keep.index('std::memcmp(data,source.data(),source.size()) == 0') < keep.index('impl->Quarantine(false,true,true);') < \
         keep.index('PrecacheImages(impl->document.Model().root);')
-    images = game[game.index('!idStr::Icmp( menuCommand, "retainedLevelImages" )'):]
+    images = game[game.index('( !IsMultiplayerMode() && !idStr::Icmp( menuCommand, "retainedLevelImages" ) ) {'):]
     assert 'ent->IsType( idObjective::GetClassType() )' in images[:images.index('gui->SetStateInt( "level_image_count", images );')]
     assert 'player->inventory.objectiveNames[ i ].screenshot' in images[:images.index('gui->SetStateInt( "level_image_count", images );')]
     draw = session[session.index('} else if ( mapSpawned ) {'):]
@@ -5948,7 +6235,7 @@ def main() -> int:
     assert session.count('guiRetainedReleasing->Redraw(') == 1
     release_ms = int(re.search(r'static const int RETAINED_RELEASE_MSEC = (\d+);', menu).group(1))
     for name in ('pause', 'pause_strogg', 'pause_awakening'):
-        text = (ROOT / f'content/baseoq4/pak0/guis/menu/{name}.rui').read_text(encoding='utf-8')
+        text = menu_document(name).read_text(encoding='utf-8')
         document = json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
         release = next(item for item in document['timelines'] if item['id'] == 'release')
         assert release['durationMs'] == release_ms, name
@@ -5998,11 +6285,12 @@ def main() -> int:
         {ident: timeline for ident, _row, _key, timeline in retained_settings_page.DEEPER} and len(settings_subpages) == 4
     assert ('RETAINED_SUBPAGE_SETTINGS_SYSTEM', 'display', 'RETAINED_SYSTEM_GUI', 'subpageEnterDisplay') in settings_subpages
     for name, event in (('singleplayer', 'subpageEnter'), ('campaigns', 'subpageLeave'), ('multiplayer', 'subpageEnterCreate'),
-                        ('multiplayer', 'subpageEnterJoin'), ('multiplayer', 'subpageEnterDemos'), ('createserver', 'subpageLeave'),
-                        ('joingame', 'subpageLeave'), ('demos', 'subpageLeave'),
+                        ('multiplayer', 'subpageEnterJoin'), ('multiplayer', 'subpageEnterDemos'),
+                        ('multiplayer', 'subpageEnterPreferences'), ('createserver', 'subpageLeave'),
+                        ('joingame', 'subpageLeave'), ('demos', 'subpageLeave'), ('mp_preferences', 'subpageLeave'),
                         *[('settings', enter) for *_rest, enter in settings_subpages],
                         *[(f'settings/{page}', 'subpageLeave') for page in ('controls', 'game', 'system', 'audio')]):
-        text = (ROOT / f'content/baseoq4/pak0/guis/menu/{name}.rui').read_text(encoding='utf-8')
+        text = menu_document(name).read_text(encoding='utf-8')
         document = json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
         timelines = {item['id']: item for item in document['timelines']}
         assert timelines[event]['durationMs'] == waits['DEEPER' if event.startswith('subpageEnter') else 'BACK'], name
@@ -6042,6 +6330,9 @@ def main() -> int:
     # The system check's answers, handled in its own session file.
     preset_check = (ROOT / 'src/framework/Session_presetcheck.cpp').read_text(encoding='utf-8')
     handled |= set(re.findall(r'!idStr::Icmp\(\s*request,\s*"(presetCheck[A-Za-z]*)"\s*\)', preset_check))
+    # VR SETUP's and the Virtual Reality tab's verbs, handled in VR's session file.
+    vr_session = (ROOT / 'src/framework/Session_vr.cpp').read_text(encoding='utf-8')
+    handled |= set(re.findall(r'!idStr::Icmp\(\s*request,\s*"(vr[A-Za-z]*)"\s*\)', vr_session))
     # The Arena page's verbs, each mapped to the campaign's own command.
     arena_verbs = menu[menu.index('RETAINED_ARENA_VERBS[][2] = {'):menu.index('RETAINED_ARENA_VERB_COUNT')]
     handled |= set(re.findall(r'\{ "(arena[A-Za-z0-9]*)", "arena', arena_verbs))
@@ -6054,6 +6345,9 @@ def main() -> int:
     # The SETTINGS page's sections, each asking for its page.
     settings_sections = menu[menu.index('RETAINED_SETTINGS_SECTIONS[] = {'):menu.index('RETAINED_SETTINGS_SECTION_COUNT')]
     handled |= set(re.findall(r'\{ "(settings[A-Za-z]*)",', settings_sections))
+    # The on-screen keyboard's keys while it types into the console, each mapped to a console key.
+    console_keys = function_body(menu, 'void idSessionLocal::HandleConsoleKeyboardRequest(')
+    handled |= set(re.findall(r'\{ "(osk[A-Za-z]*)", openq4::CON_OSK_[A-Z_]+ \}', console_keys))
     assert allowlist == handled, f'allowlist {sorted(allowlist)} differs from session handlers {sorted(handled)}'
     for relative in ('content/baseoq4/pak0/guis/menu/title.rui', 'content/baseoq4/pak0/guis/menu/pause.rui',
                      'content/baseoq4/pak0/guis/menu/pause_strogg.rui', 'content/baseoq4/pak0/guis/loading/loading.rui',
@@ -6086,7 +6380,13 @@ def main() -> int:
             notices = ['notice-0', 'notice-1', 'notice-2'] if relative.endswith('/pause.rui') else []
             assert [child['id'] for child in document['root']['children']] == ['scene-softfocus', 'scrim', 'chrome', *notices], relative
         if 'pause' in relative:
-            layers = [child['id'] for child in document['root']['children'][2]['children']]
+            # The desktop home (field, Objectives bar, bands, page) stands down
+            # in VR as one group; its layers keep their order inside it.
+            layers = []
+            for child in document['root']['children'][2]['children']:
+                if child['id'] == 'desktop-home':
+                    layers += [inner['id'] for inner in child['children']]
+                layers.append(child['id'])
             assert layers.index('objectives-bar') < layers.index('band-top') < layers.index('objectives'), relative
         for action in document.get('actions', {}).values():
             if action['operation'] == 'settings.player.set':
@@ -6107,7 +6407,7 @@ def main() -> int:
                 assert action['operation'] == 'session.menu' and action['arguments']['command'] in allowlist, relative
     # Only the scoped, preference-gated optical overlay adapter in game code
     # may choose retained documents. Legacy content never names one.
-    for folder in (ROOT / 'content', ROOT / 'src/game', ROOT / 'src/mpgame'):
+    for folder in (ROOT / 'content', ROOT / 'src/game'):
         if not folder.exists():
             continue
         for path in folder.rglob('*'):
@@ -6142,7 +6442,8 @@ def main() -> int:
     weapon_order = menu[order_start:order_end]
     presets_start = menu.index("// Weapon Arena's choices: si_weaponArena's tokens")
     create_presets = menu[presets_start:menu.index("// A setting's value as the page offers it.", presets_start)]
-    bodies = [gate_functions, tables, campaign_page, weapon_order, create_presets] + [function_body(menu, signature) for signature in (
+    bodies = [gate_functions, tables, campaign_page, weapon_order,
+              function_body(menu, 'static int Session_RetainedCreateGameType('), create_presets] + [function_body(menu, signature) for signature in (
         'static bool Session_RetainedHomePopup(', 'static const char *Session_RetainedHomeMissingPage(',
         'static bool Session_RetainedMultiplayerRoutes(',
         'static void Session_RetainedSaveLabel(', 'static idStr Session_RetainedSaveShot(', 'static void Session_RetainedSaveStamp(',
@@ -6160,7 +6461,7 @@ def main() -> int:
         'static const char *Session_LoadFailureText(', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
         'void idSessionLocal::BeginRetainedSubpage(', 'void idSessionLocal::UpdateRetainedSubpage(',
         'void idSessionLocal::PresentRetainedSubpage(',
-        'bool idSessionLocal::RetainedSubpageEvent(',
+        'bool idSessionLocal::RetainedSubpageEvent(', 'void idSessionLocal::MoveBlockedMenuPointer(',
         'bool idSessionLocal::BeginRetainedPage(', 'void idSessionLocal::UpdateRetainedPage(', 'void idSessionLocal::ReturnRetainedPage(',
         'void idSessionLocal::ReturnRetainedSinglePlayerHome(',
         'static bool Session_RetainedSaveOperand(', 'void idSessionLocal::BuildRetainedSaveList(',
@@ -6177,8 +6478,11 @@ def main() -> int:
         'void idSessionLocal::PublishRetainedCredits(', 'idUserInterface *idSessionLocal::RetainedArenaPage(',
         'void idSessionLocal::HandleRetainedArenaRequest(', 'idUserInterface *idSessionLocal::RetainedMultiplayerPage(',
         'bool idSessionLocal::OpenRetainedMultiplayerPage(', 'void idSessionLocal::HandleRetainedMultiplayerPageRequest(',
-        'void idSessionLocal::UpdateRetainedMultiplayerPage(', 'static int Session_RetainedCreateGameType(',
+        'void idSessionLocal::UpdateRetainedMultiplayerPage(',
         'static int Session_RetainedCreateValue(', 'static void Session_SetRetainedCreateValue(',
+        'static bool Session_RetainedCreateIsPrivateCVar(', 'static int Session_RetainedCreateArchiveFlags(',
+        'static int Session_RetainedCreateDefaultValue(', 'static const char *Session_RetainedCreateDefaultText(',
+        'static bool Session_ResetRetainedCreateSetting(', 'static void Session_ResetRetainedCreateDefaults(',
         'static bool Session_RetainedCreateSettingRequest(', 'static idStr Session_RetainedCreateText(',
         'idUserInterface *idSessionLocal::RetainedCreateServerPage(', 'void idSessionLocal::OpenRetainedCreateServer(',
         'void idSessionLocal::PublishRetainedCreateServer(', 'void idSessionLocal::PublishRetainedCreateMaps(',
@@ -6196,6 +6500,8 @@ def main() -> int:
         'void idSessionLocal::PublishRetainedAudio(', 'void idSessionLocal::HandleRetainedAudioRequest(',
         'bool idSessionLocal::RetainedGameAvailable(', 'bool idSessionLocal::OpenRetainedGame(',
         'void idSessionLocal::OpenRetainedGameRoute(', 'void idSessionLocal::ReturnRetainedGame(',
+        'bool idSessionLocal::RetainedMpPreferencesAvailable(', 'bool idSessionLocal::OpenRetainedMpPreferences(',
+        'void idSessionLocal::ReturnRetainedMpPreferences(',
         'bool idSessionLocal::RetainedSettingsParent(', 'idUserInterface *idSessionLocal::RetainedSettingsPage(',
         'bool idSessionLocal::OpenRetainedSettingsPage(', 'void idSessionLocal::HandleRetainedSettingsPageRequest(',
         'void idSessionLocal::UpdateRetainedSettingsPage(',

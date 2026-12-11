@@ -59,7 +59,9 @@ public:
 protected:
 	void					Event_Activate( idEntity *activator );
 	void					Event_SetAttachments();
-	void					SetAttachment( idEntity **e, const char *p );
+	void					SetAttachment( idEntityPtr<idEntity> &e, const char *p );
+// RAVEN BEGIN
+// bdube: changed fov to interpolated value
 	void FollowUpdate( renderView_t &view );
 	void ApplyPan( idMat3 &axis ) const;
 	void TrackUpdate( idVec3 &origin ) const;
@@ -67,8 +69,8 @@ protected:
 	// bdube: changed fov to interpolated value
 	idInterpolate<float>	fov;
 // RAVEN END
-	idEntity				*attachedTo;
-	idEntity				*attachedView;
+	idEntityPtr<idEntity>	attachedTo;
+	idEntityPtr<idEntity>	attachedView;
 
 // RAVEN BEGIN
 // bdube: added setfov event
@@ -226,6 +228,9 @@ public:
 
 	void					Spawn( void );
 	virtual void			GetViewParms( renderView_t *view );
+	// openQ4: read-only camera inspection for cinematic depth of field (REN-13)
+	const idDeclCameraDef *	GetCameraDef( void ) const { return cameraDef; }
+	bool					GetCurrentAnimFrame( int &outFrame, int &outCut ) const;
 
 private:
 	int						threadNum;

@@ -75,17 +75,19 @@ To stop the check at startup, enter `com_updateCheck 0` in the console; the **Up
 
 ### By hand
 
-openQ4's own content comes in three packs in `baseoq4/`:
+openQ4's own content comes in five packs in `baseoq4/`:
 
 | Pack | What's in it | Size |
 | --- | --- | ---: |
 | `pak0.pk4` | Menus, fonts, text, shaders and other core files | about 14 MB |
 | `pak1.pk4` | Baked light grids (pre-calculated lighting) | about 270 MB |
 | `pak2.pk4` | Loading screens | about 530 MB |
+| `pak3.pk4` | openQ4's additions to The Awakening: its menus, HUDs and mission scripts | about 5 MB |
+| `zpak_english_awakening.pk4` | The Awakening in English: openQ4's new voices for the expansion's characters | about 39 MB |
 
 The light grids and loading screens rarely change, and each release's notes say whether they did. When they didn't, you don't need the whole package:
 
-1. Download the **update archive** for your platform, for example `openq4-<version>-windows-x64-update.zip` or `openq4-<version>-linux-x64-update.tar.xz`. It holds everything except `pak1.pk4` and `pak2.pk4`.
+1. Download the **update archive** for your platform, for example `openq4-<version>-windows-x64-update.zip` or `openq4-<version>-linux-x64-update.tar.xz`. It holds everything except `pak1.pk4` and `pak2.pk4`, `pak3.pk4` included.
 2. Extract it **into your existing openQ4 folder**, replacing files. It has no folder of its own inside.
 
 If a release did change `pak1.pk4` or `pak2.pk4`, download that file from the release page too and save it in `baseoq4/` under the same name, or install the full package instead. If a pack is missing or out of date, openQ4 tells you which one and where to get it when it starts.
@@ -107,7 +109,7 @@ The Windows installer and the Linux AppImage always update as whole downloads. W
 
 - **The easiest way to play** is the AppImage, a single file that runs without installing: `openq4-<version>-x86_64.AppImage` on most PCs, or the clearly marked `openq4-<version>-preview-aarch64.AppImage` on ARM64. Make it executable with `chmod +x openq4-*.AppImage` and run it.
 - The AppImage contains openQ4 and the libraries it needs, but **not** the Quake 4 assets. It finds your Steam or GOG installation the same way the other packages do; if it doesn't, add `+set fs_basepath "/path/to/Quake 4"` when you launch it.
-- The `.tar.xz` archive has the same game as loose files, plus the dedicated server, the Steam Deck launcher and offline documentation. Extract it anywhere.
+- The `.tar.xz` archive has the same game as loose files, plus the dedicated server, the Steam Deck launcher and offline documentation. Extract it anywhere. Releases after 0.15.0 also offer the same archive as `.tar.gz`, for sites and tools that don't take `.tar.xz`.
 - openQ4 targets a 64-bit desktop comparable to Ubuntu 24.04, with working OpenGL graphics drivers. It runs on both Wayland and X11 desktops.
 - **Linux ARM64 packages are preview builds** until they have been fully tested on real ARM64 hardware. They need a 64-bit ARM computer with full desktop OpenGL drivers; boards that only offer OpenGL ES aren't supported.
 
@@ -126,7 +128,7 @@ The Windows installer and the Linux AppImage always update as whole downloads. W
 
 Our GitHub macOS packages remain a preview for Apple Silicon/arm64 Macs on macOS 11 or later. Players have run them on macOS 26, including the campaign and multiplayer with sound, but nothing older than the current macOS has been tested. Our GitHub releases do not yet publish Intel Mac or universal2 packages, and Rosetta is not a supported release target. The rest of this section is about those GitHub packages.
 
-**Installing.** Open the DMG or unpack the `-unsigned.tar.gz` archive, then drag `openQ4.app` to `/Applications` (or another folder you can write to) and open it. The app contains openQ4's `baseoq4` data and signed SP/MP modules, so the app alone is all you need to play. Keep the rest of the package only if you want the separate diagnostic client, the dedicated server or the support collector script. Don't copy Quake 4's `q4base` files into the app.
+**Installing.** Open the DMG or unpack the `-unsigned.tar.gz` archive, then drag `openQ4.app` to `/Applications` (or another folder you can write to) and open it. The app contains openQ4's `baseoq4` data and the signed game module, so the app alone is all you need to play. Keep the rest of the package only if you want the separate diagnostic client, the dedicated server or the support collector script. Don't copy Quake 4's `q4base` files into the app.
 
 **Signing and first launch.** Releases built with Apple Developer ID credentials publish signed/notarized OpenGL and Metal bridge DMGs. Those credentials aren't set up yet, so current releases publish clearly labeled `-unsigned.tar.gz` archives instead. Unsigned archives are ad-hoc signed only for bundle validity (enough for macOS to accept the app's structure) and are not notarized, so macOS asks you to approve the app the first time you open it.
 
@@ -173,7 +175,7 @@ Reproduce the problem, quit, and find `openq4.log` in the `baseoq4/logs` folder 
 | Linux and Steam Deck | `~/.local/share/openq4` |
 | macOS | `~/Library/Application Support/openQ4` |
 
-Attach the log to a new [issue](https://github.com/themuffinator/openQ4/issues) with your system, graphics card and the openQ4 version. After a Windows crash, also attach the files from the `crashes/` folder. On a Mac, follow [macOS Support Data](macos-support-data.md).
+Then [open an issue](https://github.com/themuffinator/openQ4/issues/new/choose) and pick the form that fits: a bug, a crash, a performance problem, or one of the platform and VR reports. Each form asks only a few required questions and says where to find anything else. After a Windows crash, also attach the files from the `crashes` folder next to `openQ4-client_x64.exe`. On a Mac, follow [macOS Support Data](macos-support-data.md).
 
 **If openQ4 stops with an error window on Windows**, you don't need to capture a log first: the game saves the error and its startup log to `fatal.log` in the same `baseoq4\logs` folder, and the window shows the full path. Attach that file.
 

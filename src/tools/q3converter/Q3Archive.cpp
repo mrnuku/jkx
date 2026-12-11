@@ -98,7 +98,7 @@ bool archiveView_t::Open( const char *osPath, int fileBytes, const bspSettings_t
 		Close( );
 		return Fail( ARCHIVE_BAD_DIRECTORY );
 	}
-	// Legacy engine ZIP offsets are 32-bit; ZIP64/multi-volume are not supported.
+	// The converter indexes classic PK3 archives with 32-bit offsets; ZIP64/multi-volume are not supported.
 	if ( global.number_entry >= 65535 ) {
 		Close( );
 		return Fail( ARCHIVE_UNSUPPORTED );
@@ -126,7 +126,7 @@ bool archiveView_t::Open( const char *osPath, int fileBytes, const bspSettings_t
 		}
 		char		  name[ 512 ];
 		unz_file_info info;
-		unsigned long position;
+		uint64_t	  position;
 		if ( unzGetCurrentFileInfo( static_cast<unzFile>( handle ), &info, name, sizeof( name ), NULL, 0, NULL, 0 ) !=
 				 UNZ_OK ||
 			 unzGetCurrentFileInfoPosition( static_cast<unzFile>( handle ), &position ) != UNZ_OK ||
@@ -146,7 +146,7 @@ bool archiveView_t::Open( const char *osPath, int fileBytes, const bspSettings_t
 		}
 		if ( ( info.flag & ~0x80eu ) != 0 || info.version_needed > 20 ||
 			 ( info.compression_method != 0 && info.compression_method != 8 ) || info.disk_num_start != 0 ||
-			 info.uncompressed_size == 0xffffffffu || info.compressed_size == 0xffffffffu ||
+			 info.uncompressed_size >= 0xffffffffu || info.compressed_size >= 0xffffffffu ||
 			 info.compressed_size > uint64_t( fileBytes - 22 ) ||
 			 ( info.compression_method == 0 && info.compressed_size != info.uncompressed_size ) ) {
 			Close( );

@@ -16,6 +16,9 @@ pack authors.
 
 1. Put the pack in openQ4's `baseoq4` folder: either its loose `dds/` folder,
    or the pack's PK4 file (a Quake 4 package, which is a renamed zip file).
+   **After 0.15.0:** openQ4 reads 64-bit and Zip64 PK4 archives larger than
+   2 GB / 4 GB or containing more than 65,535 entries, so large BC7 texture
+   packs no longer need to be split across multiple 2 GB archives.
 2. Start openQ4 and load a map. Replacements are on by default, so there is
    nothing to switch on.
 
@@ -187,6 +190,13 @@ openQ4 rebuilds Z from them.
 > channels into the DXT5 normal-map layout. openQ4 reads BC7 normal maps as
 > plain RGB, so such a pack shows flat lighting; encode it again without
 > `-r2a`. Only DXT5 and true `RXGB` files use the swapped layout.
+>
+> **After 0.15.0:** openQ4 recognises a BC7 normal map that keeps X in alpha,
+> as Quake 4's own DXT5 normal maps do, and reads it correctly. Such files come
+> from converting Quake 4's normal maps to BC7 without moving the channels back,
+> or from `-r2a`. In 0.15.0 they light one half of a mirrored face and darken
+> the other, or look flat; re-encoding them in the ordinary layout fixes them
+> there too.
 
 ### Stale files
 

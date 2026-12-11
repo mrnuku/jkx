@@ -1,7 +1,8 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
+#include "../mp/match/MatchDeadline.h"
 
 const int HISTORY_COUNT = 50;
 
@@ -175,31 +176,69 @@ rvStateThread::Clear
 =====================
 */
 void rvStateThread::Clear ( bool ignoreStateCalls ) {
+	decltype( states ) oldStates;
+	decltype( interrupted ) oldInterrupted;
 	stateCall_t* call;
-	
-	// Clear all states from the main state list
-	for( call = states.Next(); call != NULL; call = states.Next() ) {
-		if ( !ignoreStateCalls && (call->flags & (SFLAG_ONCLEAR|SFLAG_ONCLEARONLY) ) ) {
-			owner->ProcessState ( call->state, call->parms );
-		}
+
+	// Detach queued and interrupted calls before invoking any on-clear callbacks
+	// so callbacks cannot see a dangling insertAfter pointer or lose newly posted states.
+	while ( ( call = states.Next() ) != NULL ) {
 		call->node.Remove();
-		delete call;
-	}		
-	
-	// Clear all interrupted states
-	for( call = interrupted.Next(); call != NULL; call = interrupted.Next() ) {
-		if ( !ignoreStateCalls && (call->flags & (SFLAG_ONCLEAR|SFLAG_ONCLEARONLY) ) ) {
-			owner->ProcessState ( call->state, call->parms );
-		}
+		call->node.AddToEnd( oldStates );
+	}
+	while ( ( call = interrupted.Next() ) != NULL ) {
 		call->node.Remove();
-		delete call;
-	}		
+		call->node.AddToEnd( oldInterrupted );
+	}
 
 	insertAfter		= NULL;
 	fl.stateCleared	= true;
-	
-	states.Clear ( );
-	interrupted.Clear ( );	
+
+	// Clear all states from the main state list
+	while ( ( call = oldStates.Next() ) != NULL ) {
+		const auto state = call->state;
+		const stateParms_t parms = call->parms;
+		const int flags = call->flags;
+		call->node.Remove();
+		delete call;
+		if ( !ignoreStateCalls && ( flags & ( SFLAG_ONCLEAR | SFLAG_ONCLEARONLY ) ) ) {
+			owner->ProcessState( state, parms );
+		}
+	}
+
+	// Clear all interrupted states
+	while ( ( call = oldInterrupted.Next() ) != NULL ) {
+		const auto state = call->state;
+		const stateParms_t parms = call->parms;
+		const int flags = call->flags;
+		call->node.Remove();
+		delete call;
+		if ( !ignoreStateCalls && ( flags & ( SFLAG_ONCLEAR | SFLAG_ONCLEARONLY ) ) ) {
+			owner->ProcessState( state, parms );
+		}
+	}
+}
+
+/*
+=====================
+rvStateThread::ShiftMatchTime
+
+Queued state calls store the engine-time origin used by their delay test.
+Both queues must move together or an interrupted weapon/actor state can skip
+its remaining delay as soon as gameplay resumes.
+=====================
+*/
+void rvStateThread::ShiftMatchTime( int deltaMsec ) {
+	if ( deltaMsec <= 0 ) {
+		return;
+	}
+
+	for ( stateCall_t *call = states.Next(); call != NULL; call = call->node.Next() ) {
+		mpMatchShiftOptionalDeadline( call->parms.time, deltaMsec );
+	}
+	for ( stateCall_t *call = interrupted.Next(); call != NULL; call = call->node.Next() ) {
+		mpMatchShiftOptionalDeadline( call->parms.time, deltaMsec );
+	}
 }
 
 /*
@@ -296,10 +335,6 @@ stateResult_t rvStateThread::Execute ( void ) {
 				gameLocal.Error ( "rvStateThread: error reported by state '%s (%d)'", stateName, stateStage );
 				fl.executing = false;
 				return SRESULT_ERROR;				
-		}
-
-		if (lastResult == SRESULT_DONE) {
-			owner->StateThreadChanged();
 		}
 
 		// Dont remove the node if it was interrupted or cleared in the last process
@@ -405,6 +440,8 @@ rvStateThread::Restore
 void rvStateThread::Restore( idRestoreGame *saveFile, idClass* owner ) {
 	int numStates;
 	int packedFlags;
+
+	Clear( true );
 
 	saveFile->ReadString( name );
 

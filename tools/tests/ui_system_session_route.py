@@ -148,6 +148,8 @@ static int Sys_Milliseconds(){return 10;}
 struct Console {bool Active() const{return false;}} consoleObject,*console=&consoleObject;
 struct UserCommands {bool inhibited=false;void InhibitUsercmd(int kind,bool value){CHECK(kind==INHIBIT_SESSION);inhibited=value;}} userCommands,*usercmdGen=&userCommands;
 static void ClearMenuControllerRepeatState(){}
+// VR's question, notices and setup (Session_vr.cpp): no desktop route scenario has a headset.
+static void Session_UpdateVR(){}
 struct idSessionLocal {
     idUserInterface *guiActive=nullptr,*guiMainMenu=nullptr,*guiSystem=nullptr,*guiSystemParent=nullptr,*guiTest=nullptr,*guiMsg=nullptr,*guiMsgRestore=nullptr,*guiRestartMenu=nullptr,*guiIntro=nullptr,*guiLoading=nullptr;
     HandleGuiCommand_t guiHandle=nullptr,guiSystemParentHandle=nullptr;
@@ -157,6 +159,8 @@ struct idSessionLocal {
     bool OpenSystemSettings();bool ReturnSystemSettings();void CloseSystemSettings();void ReportSystemSettings();
     bool RetainedSystemAvailable() const;void OpenSystemSettingsRoute(bool fromMultiplayer);
     void SetGUI(idUserInterface*,HandleGuiCommand_t);void ExitMenu();void GuiFrameEvents();
+    // The start-up view a game start hands the screen to (Session.cpp); a GUI that opens over it ends it.
+    bool sessionStartView=false;void EndStartView(){sessionStartView=false;}
     // idSessionLocal::GuiFrameEvents consumes an Android app suspension first; no desktop harness has one.
     void HandleAppResume(bool) {}
     void SetPlayingSoundWorld();void SetPlayingSoundWorld(Sound* sound){requestedSoundWorld=sound;}
@@ -171,6 +175,7 @@ struct idSessionLocal {
     // Retained home screens are outside this route: they never present in these scenarios.
     idUserInterface* guiRetainedHome=nullptr;int retainedHomeUpdates=0;
     void UpdateRetainedHome(){++retainedHomeUpdates;}void RetainedHomeFrameEvent(){CHECK(guiRetainedHome==nullptr);}
+    void UpdateControllerNotices(){}void UpdateControllerTestPanel(){}void UpdateOnScreenKeyboard(){}bool OnScreenKeyboardEvent(const sysEvent_t*){return false;}
     void UpdateRetainedSubpage(){}void UpdatePendingCampaignRemount(){}void UpdateRetainedPage(){}void UpdateRetainedMultiplayerPage(){}void UpdateRetainedJoinGame(){}void UpdateRetainedNotices(){}void UpdateRetainedSettingsPage(){}void PrefetchRetainedNextPages(){}void UpdateBrowserTooltip(){}void PrecacheRetainedLevelshots(bool){}idUserInterface* guiRetainedLoad=nullptr,*guiRetainedSave=nullptr;
     // The SETTINGS page, whose DISPLAY the page is a sub-page of, and the change
     // of level its Back climbs out by (qualified by ui_retained_gate.py): each

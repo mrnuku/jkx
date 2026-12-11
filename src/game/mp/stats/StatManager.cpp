@@ -4,8 +4,8 @@
 // Copyright 2002-2004 Raven Software
 //----------------------------------------------------------------
 
-
-
+#include "../../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../../Game_local.h"
 #include "StatManager.h"
@@ -19,6 +19,27 @@ rvStatManager*	statManager = &statManagerLocal;
 comboKillState_t rvStatManager::comboKillState[ MAX_CLIENTS ] = { CKS_NONE };
 int				rvStatManager::lastRailShot[ MAX_CLIENTS ] = { -2 };
 int				rvStatManager::lastRailShotHits[ MAX_CLIENTS ] = { 0 };
+int				rvStatManager::killStreak[ MAX_CLIENTS ] = { 0 };
+
+void rvStatManager::ResetKillStreak( int clientNum ) {
+	if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
+		killStreak[ clientNum ] = 0;
+	}
+}
+
+int rvStatManager::IncrementKillStreak( int clientNum ) {
+	if ( clientNum < 0 || clientNum >= MAX_CLIENTS ) {
+		return 0;
+	}
+	return ++killStreak[ clientNum ];
+}
+
+int rvStatManager::GetKillStreak( int clientNum ) {
+	if ( clientNum < 0 || clientNum >= MAX_CLIENTS ) {
+		return 0;
+	}
+	return killStreak[ clientNum ];
+}
 
 inGameAwardInfo_t inGameAwardInfo[ IGA_NUM_AWARDS ] = {
 	//IGA_INVALID
@@ -317,10 +338,17 @@ rvStatFlagCapture *rvStatAllocator::AllocStatFlagCapture( int t, int p, int f, i
 ===============================================================================
 */
 
+// openQ4: how often the in-game stat window gets rebuilt while the stats key is held.  A rebuild
+// writes ~100 gui state keys and forces a redraw, which is far too expensive to do every frame.
+const int STAT_WINDOW_UPDATE_INTERVAL = 250;
+
 // shouchard:  stat manager start with 1 meg; we'll tune as we get better data
 rvStatManager::rvStatManager() {
 	memset( localInGameAwards, 0, sizeof( int ) * (int)IGA_NUM_AWARDS );
 	inGameAwardHudTime = 0;
+	statWindowUpdateTime = 0;
+	statWindowSpectator = -1;
+	statWindowVisible = false;
 }
 
 void rvStatManager::Init( void ) {
@@ -332,6 +360,9 @@ void rvStatManager::Init( void ) {
 	cmdSystem->AddCommand( "ShowInGameStats", showStats_f, CMD_FL_SYSTEM, "show in game stats." );
 	memset( localInGameAwards, 0, sizeof( int ) * (int)IGA_NUM_AWARDS );
 	inGameAwardHudTime = 0;
+	statWindowUpdateTime = 0;
+	statWindowSpectator = -1;
+	statWindowVisible = false;
 }
 
 void rvStatManager::Shutdown( void ) {
@@ -348,6 +379,7 @@ void rvStatManager::Shutdown( void ) {
 		comboKillState[ q ] = CKS_NONE;
 		lastRailShot[ q ] = -2;
 		lastRailShotHits[ q ] = 0;
+		killStreak[ q ] = 0;
 	}
 }
 
@@ -365,6 +397,7 @@ void rvStatManager::BeginGame( void ) {
 		comboKillState[ q ] = CKS_NONE;
 		lastRailShot[ q ] = -2;
 		lastRailShotHits[ q ] = 0;
+		killStreak[ q ] = 0;
 	}
 }
 
@@ -400,11 +433,16 @@ void rvStatManager::ClientConnect( int clientNum ) {
 	int blockNum;
 	rvStatClientConnect* stat = statAllocator.AllocStatClientConnect( gameLocal.time, clientNum, &blockNum );
 	statQueue.Append( rvPair<rvStat*,int>( (rvStat*)stat, blockNum ) );
+	ResetKillStreak( clientNum );
 }
 
 void rvStatManager::ClientDisconnect( int clientNum ) {
+	if ( clientNum < 0 || clientNum >= MAX_CLIENTS ) {
+		return;
+	}
 	// re-init player stats
 	playerStats[ clientNum ] = rvPlayerStat();
+	ResetKillStreak( clientNum );
 }
 
 void rvStatManager::Kill( const idPlayer* victim, const idEntity* killer, int methodOfDeath ) {
@@ -430,16 +468,23 @@ void rvStatManager::FlagCaptured( const idPlayer* player, int flagTeam ) {
 }
 
 void rvStatManager::WeaponFired( const idPlayer* player, int weapon, int num ) {
+	if ( player == NULL || player->entityNumber < 0 || player->entityNumber >= MAX_CLIENTS || weapon < 0 || weapon >= MAX_WEAPONS ) {
+		return;
+	}
 	playerStats[ player->entityNumber ].weaponShots[ weapon ] += num;
 	lastRailShotHits[ player->entityNumber ] = 0;
 	
 	comboKillState_t cks = comboKillState[ player->entityNumber ];
 	comboKillState[ player->entityNumber ] = CKS_NONE;
-	if ( player->GetWeaponIndex( "weapon_rocketlauncher" ) == weapon ) {
+	// openQ4: ask what this weapon is, once. Each shot used to search every
+	// weapon slot by name, twice - up to 32 formatted dictionary lookups - and
+	// the search answers slot 0 for a name the player's def does not have.
+	const char *weaponClass = player->spawnArgs.GetString( va( "def_weapon%d", weapon ), "" );
+	if ( !idStr::Icmp( weaponClass, "weapon_rocketlauncher" ) ) {
 		if ( cks == CKS_NONE ) {
 			comboKillState[ player->entityNumber ] = CKS_ROCKET_FIRED;
 		}
-	} else if ( player->GetWeaponIndex( "weapon_railgun" ) == weapon ) {
+	} else if ( !idStr::Icmp( weaponClass, "weapon_railgun" ) ) {
 		// apparently it processes hits before it does the fire....
 		if ( cks == CKS_RAIL_HIT ) {
 			comboKillState[ player->entityNumber ] = CKS_RAIL_FIRED;
@@ -454,7 +499,7 @@ void rvStatManager::WeaponHit( const idActor* attacker, const idEntity* victim, 
 		return;
 	}
 
-	if( victim && victim != attacker ) {
+	if( attacker && victim && victim != attacker ) {
 		if( attacker->IsType( idPlayer::GetClassType() ) ) {
 			// if attacker was a player, track hit and damage dealt
 			int hitBlock;
@@ -493,8 +538,11 @@ void rvStatManager::Damage( const idEntity* attacker, const idEntity* victim, in
 }
 
 void rvStatManager::FlagDropped( const idPlayer* player, const idEntity* attacker ) {
+	if ( !player ) {
+		return;
+	}
 	int blockNum;
-	rvStatFlagDrop* stat = statAllocator.AllocStatFlagDrop( gameLocal.time, player->entityNumber, attacker->entityNumber, player->team, &blockNum );
+	rvStatFlagDrop* stat = statAllocator.AllocStatFlagDrop( gameLocal.time, player->entityNumber, attacker ? attacker->entityNumber : -1, player->team, &blockNum );
 	statQueue.Append( rvPair<rvStat*, int>( (rvStat*)(stat), blockNum ) );
 }
 void rvStatManager::FlagReturned( const idPlayer* player ) {
@@ -541,6 +589,10 @@ int rvStatManager::FreeEvents( int blockNum ) {
 		}
 	}
 
+	if ( blockStart != -1 && blockEnd == -1 ) {
+		blockEnd = statQueue.Num();
+	}
+
 	if( blockStart == -1 || blockEnd == -1 ) {
 // rjohnson: commented out warning - I take it this is not a bad message?
 //		gameLocal.Warning( "rvStatManager::FreeEvents() - Could not find events with block num '%d'\n", blockNum );
@@ -550,6 +602,27 @@ int rvStatManager::FreeEvents( int blockNum ) {
 	statQueue.RemoveRange( blockStart, blockEnd - 1 );
 
 	return (blockEnd - blockStart);
+}
+
+/*
+================
+StartAwardSound
+
+openQ4: an award's voice is the announcer's, so it follows g_announcer.  The
+player definition names Quake 4's (snd_award_<name>); the openQ4 announcer
+plays its oq4_ copy of it.
+================
+*/
+static void StartAwardSound( idPlayer *player, int award ) {
+	if ( player == NULL || award <= IGA_INVALID || award >= IGA_NUM_AWARDS || inGameAwardInfo[ award ].name == NULL ) {
+		return;
+	}
+	const char *name = player->spawnArgs.GetString( va( "snd_award_%s", inGameAwardInfo[ award ].name ), "" );
+	const idSoundShader *shader = idMultiplayerGame::AnnouncerSound( name[ 0 ] ? declManager->FindSound( name, false ) : NULL );
+	if ( shader != NULL ) {
+		// the announcer is never captioned and scales with s_announcerVolume
+		player->StartSoundShader( shader, SND_CHANNEL_ANY, SSF_NO_CAPTION | SSF_MP_ANNOUNCER, false, NULL );
+	}
 }
 
 void rvStatManager::SendInGameAward( inGameAward_t award, int clientNum ) {
@@ -581,7 +654,7 @@ void rvStatManager::ReceiveInGameAward( const idBitMsg& msg ) {
 
 	// openQ4: both bytes index fixed tables below - the award counts and names,
 	// and the per-client icon rows
-	if ( award < 0 || award >= IGA_NUM_AWARDS || client < 0 || client >= MAX_CLIENTS ) {
+	if ( award <= IGA_INVALID || award >= IGA_NUM_AWARDS || client < 0 || client >= MAX_CLIENTS ) {
 		common->Warning( "Ignoring in-game award %d for client %d", (int)award, client );
 		return;
 	}
@@ -590,12 +663,12 @@ void rvStatManager::ReceiveInGameAward( const idBitMsg& msg ) {
 	idPlayer* player = gameLocal.GetLocalPlayer();
 	idPlayer* remote = gameLocal.GetClientByNum(client);
 	bool justSound = false;
-	if( client != gameLocal.localClientNum ) {
+	if ( client != gameLocal.localClientNum ) {
 		justSound = true;
 	}
 
 	if ( ( gameLocal.time - inGameAwardHudTime ) < 3000 || awardQueue.Num() > 0 ) {
-		if ( gameLocal.GetDemoFollowClient() == client || ( player && player->GetInstance() == remote->GetInstance() ) ) {
+		if ( gameLocal.GetDemoFollowClient() == client || ( player != NULL && remote != NULL && player->GetInstance() == remote->GetInstance() ) ) {
 			rvPair<int,bool> awardPair(award, justSound);
 			awardQueue.StackAdd(awardPair);
 			return;
@@ -604,9 +677,21 @@ void rvStatManager::ReceiveInGameAward( const idBitMsg& msg ) {
 	
 	if( client == gameLocal.localClientNum ) {
 		// don't count awards during warmup
+		rvGameState *gs = gameLocal.mpGame.GetGameState();
+		bool inWarmup = false;
+		if ( player != NULL && gs != NULL ) {
+			if ( gs->GetMPGameState() == WARMUP ) {
+				inWarmup = true;
+			} else if ( gameLocal.gameType == GAME_TOURNEY && gs->IsType( rvTourneyGameState::GetClassType() ) ) {
+				const int arena = player->GetArena();
+				if ( arena >= 0 && arena <= MAX_ARENAS &&
+					static_cast<rvTourneyGameState*>( gs )->GetArena( arena ).GetState() == AS_WARMUP ) {
+					inWarmup = true;
+				}
+			}
+		}
 
-		if( !player || (gameLocal.mpGame.GetGameState()->GetMPGameState() != WARMUP && 
-			(gameLocal.gameType != GAME_TOURNEY || ((rvTourneyGameState*)gameLocal.mpGame.GetGameState())->GetArena( player->GetArena() ).GetState() != AS_WARMUP )) ) {
+		if( !inWarmup ) {
 			localInGameAwards[ award ]++;
 			numAwards = localInGameAwards[ award ];
 		} else {
@@ -634,11 +719,11 @@ void rvStatManager::ReceiveInGameAward( const idBitMsg& msg ) {
 		}
 
 		if ( player ) {
-			player->StartSound( va( "snd_award_%s", inGameAwardInfo[ award ].name ), SND_CHANNEL_ANY, 0, false, NULL );
+			StartAwardSound( player, award );
 		}
 	}
-	else if ( player && remote && (player->GetInstance() == remote->GetInstance())  && (award == IGA_HOLY_SHIT || award == IGA_CAPTURE)) {
-			player->StartSound( va( "snd_award_%s", inGameAwardInfo[ award ].name ), SND_CHANNEL_ANY, 0, false, NULL );
+	else if ( player && remote && ( player->GetInstance() == remote->GetInstance() ) && (award == IGA_HOLY_SHIT || award == IGA_CAPTURE || award == IGA_HUMILIATION || award == IGA_RAMPAGE )) {
+			StartAwardSound( player, award );
 	}
 	inGameAwardHudTime = gameLocal.time;
 
@@ -663,10 +748,14 @@ void rvStatManager::CheckAwardQueue() {
 	bool justSound = awardQueue.StackTop().Second();
 	awardQueue.StackPop();
 
+	if ( award <= IGA_INVALID || award >= IGA_NUM_AWARDS ) {
+		return;
+	}
+
 	if ( player ) {
-			if(!justSound || award == IGA_HOLY_SHIT || award == IGA_CAPTURE)
+			if(!justSound || award == IGA_HOLY_SHIT || award == IGA_CAPTURE || award == IGA_HUMILIATION || award == IGA_RAMPAGE)
 			{
-				player->StartSound( va( "snd_award_%s", inGameAwardInfo[ award ].name ), SND_CHANNEL_ANY, 0, false, NULL );
+				StartAwardSound( player, award );
 			}
 	}
 
@@ -734,12 +823,17 @@ void rvStatManager::GivePlayerCashForAward( idPlayer* player, inGameAward_t awar
 
 
 void rvStatManager::GiveInGameAward( inGameAward_t award, int clientNum ) {
-	idPlayer* player = (idPlayer*)gameLocal.entities[ clientNum ];
+	if ( award <= IGA_INVALID || award >= IGA_NUM_AWARDS || clientNum < 0 || clientNum >= MAX_CLIENTS ) {
+		return;
+	}
+	idEntity *ent = gameLocal.entities[ clientNum ];
+	idPlayer* player = ( ent != NULL && ent->IsType( idPlayer::GetClassType() ) ) ? static_cast<idPlayer *>( ent ) : NULL;
 
 	if( gameLocal.isMultiplayer ) {
 		// show in-game awards during warmup, but don't actually let players accumulate them
-		if( !player || (gameLocal.mpGame.GetGameState()->GetMPGameState() != WARMUP && 
-			(gameLocal.gameType != GAME_TOURNEY || ((rvTourneyGameState*)gameLocal.mpGame.GetGameState())->GetArena( player->GetArena() ).GetState() != AS_WARMUP )) ) {
+		rvGameState *gs = gameLocal.mpGame.GetGameState();
+		if( !player || ( gs != NULL && gs->GetMPGameState() != WARMUP && 
+			(gameLocal.gameType != GAME_TOURNEY || !gs->IsType( rvTourneyGameState::GetClassType() ) || player->GetArena() < 0 || player->GetArena() >= MAX_ARENAS || static_cast<rvTourneyGameState *>( gs )->GetArena( player->GetArena() ).GetState() != AS_WARMUP )) ) {
 			playerStats[ clientNum ].inGameAwards[ award ]++;
 			GivePlayerCashForAward( player, award );
 		}
@@ -759,23 +853,50 @@ int rvStatManager::GetSelectedClientNum( int* selectionIndexOut, int* selectionT
 	return statWindow.GetSelectedClientNum( selectionIndexOut, selectionTeamOut );
 }
 
-void rvStatManager::UpdateInGameHud( idUserInterface* statHud, bool visible ) {
-	idPlayer* player = NULL;
+int rvStatManager::ResolveSelection( int selectionIndex, int selectionTeam ) const {
+	return statWindow.ResolveSelection( selectionIndex, selectionTeam );
+}
 
-	if( gameLocal.GetLocalPlayer() ) {
-		player = gameLocal.GetLocalPlayer();
+void rvStatManager::RequestPlayerStat( int clientNum ) {
+	statWindow.RequestStats( clientNum );
+}
+
+void rvStatManager::UpdateInGameHud( idUserInterface* statHud, bool visible ) {
+	idPlayer* player = gameLocal.GetLocalPlayer();
+
+	if( player != NULL && player->GetHud() != NULL ) {
 		player->GetHud()->SetStateInt( "stat_visible", visible? 1 : 0);
+	}
+
+	if ( statHud == NULL ) {
+		if ( !visible ) {
+			statWindowVisible = false;
+		}
+		return;
 	}
 
 	if( !visible ) {
 		statHud->SetStateInt( "stat_visible", 0 );
+		statWindowVisible = false;
 		return;
 	} else {
 		statHud->SetStateInt( "stat_visible", 1 );
 	}
 
 	if( player ) {
-		statWindow.SetupStatWindow( statHud, player->spectating );
+		// openQ4: rebuilding the whole window every render frame is pure overhead - refresh on a
+		// fixed interval instead, but repaint immediately when the window opens or when the player
+		// we're following changes, so the window never lags a selection change
+		int followed = player->spectating ? player->spectator : player->entityNumber;
+		int delta = gameLocal.time - statWindowUpdateTime;
+
+		if( !statWindowVisible || followed != statWindowSpectator || delta < 0 || delta >= STAT_WINDOW_UPDATE_INTERVAL ) {
+			statWindowUpdateTime = gameLocal.time;
+			statWindowSpectator = followed;
+			statWindow.SetupStatWindow( statHud, player->spectating );
+		}
+
+		statWindowVisible = true;
 	}
 }
 
@@ -806,6 +927,13 @@ void rvStatManager::ReceiveStat( const idBitMsg& msg ) {
 	
 	int client = msg.ReadByte();
 
+	// openQ4: the client num comes straight off the wire - a hostile or truncated message would
+	// otherwise write a whole rvPlayerStat past the end of playerStats[]
+	if( client < 0 || client >= MAX_CLIENTS ) {
+		gameLocal.Warning( "rvStatManager::ReceiveStat() - Stats received for invalid client num '%d'\n", client );
+		return;
+	}
+
 	playerStats[ client ].UnpackStats( msg );
 	playerStats[ client ].lastUpdateTime = gameLocal.time;
 
@@ -832,7 +960,7 @@ void rvStatManager::SendAllStats( int clientNum, bool full ) {
 	for(int i=0; i < MAX_CLIENTS; i++)
 	{
 		if ( gameLocal.entities[ i ] ) {
-			sentClients |= 1 << i;
+			sentClients |= ( 1u << i );
 		}
 	}
 
@@ -840,7 +968,7 @@ void rvStatManager::SendAllStats( int clientNum, bool full ) {
 
 	for(int i=0; i < MAX_CLIENTS; i++)
 	{
-		if ( sentClients & ( 1 << i ) ) {
+		if ( sentClients & ( 1u << i ) ) {
 			playerStats[ i ].PackStats( outMsg );
 		}
 	}
@@ -858,18 +986,25 @@ void rvStatManager::ReceiveAllStats( const idBitMsg& msg ) {
 	assert( MAX_CLIENTS <= 32 );
 
 	unsigned	sentClients = msg.ReadBits( MAX_CLIENTS );
+	if ( msg.IsReadOverflowed() ) {
+		return;
+	}
 
 	for(int i=0; i < MAX_CLIENTS; i++)
 	{
-		if ( sentClients & ( 1 << i ) ) {
+		if ( sentClients & ( 1u << i ) ) {
 			playerStats[ i ].UnpackStats( msg );
+			if ( msg.IsReadOverflowed() ) {
+				playerStats[ i ].Clear();
+				return;
+			}
 		} else {
 			playerStats[ i ].Clear();
 		}
 
 		playerStats[ i ].lastUpdateTime = gameLocal.time;
 	}
-	if ( gameLocal.mpGame.GetGameState()->GetMPGameState() == GAMEREVIEW ) {
+	if ( gameLocal.mpGame.GetGameState() != NULL && gameLocal.mpGame.GetGameState()->GetMPGameState() == GAMEREVIEW ) {
 		gameLocal.mpGame.ShowStatSummary();
 	}
 }
@@ -884,6 +1019,7 @@ void rvStatManager::ClearStats( void ) {
 	for ( int q = 0; q < MAX_CLIENTS; ++q ) {
 		lastRailShot[ q ] = -2;
 		lastRailShotHits[ q ] = 0;
+		killStreak[ q ] = 0;
 	}
 #ifdef _XENON
 	lastFullUpdate = -50000;
@@ -891,6 +1027,10 @@ void rvStatManager::ClearStats( void ) {
 }
 
 void rvStatManager::CalculateEndGameStats( void ) {
+	// openQ4 MP-26: Horde is co-operative and unranked (no PvP end-game awards).
+	if ( MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) ) {
+		return;
+	}
 	int maxKills = idMath::INT_MIN;
 	int maxKillPlayer = -1;
 
@@ -1103,6 +1243,11 @@ void rvStatManager::GetAccuracyLeaders( int accuracyLeaders[ MAX_WEAPONS ] ) {
 
 		rvPlayerStat* playerStats = GetPlayerStat( i );
 
+		// openQ4: GetPlayerStat() may return NULL for an out-of-range slot
+		if( playerStats == NULL ) {
+			continue;
+		}
+
 		for( int j = 0; j < MAX_WEAPONS; j++ ) {
 			if( playerStats->weaponShots[ j ] == 0 ) {
 				continue;
@@ -1112,7 +1257,7 @@ void rvStatManager::GetAccuracyLeaders( int accuracyLeaders[ MAX_WEAPONS ] ) {
 			float leaderAccuracy = -1.0f;
 			if( accuracyLeaders[ j ] != -1 ) {
 				rvPlayerStat* leaderStats = GetPlayerStat( accuracyLeaders[ j ] );
-				if( leaderStats->weaponShots[ j ] != 0 ) {
+				if( leaderStats != NULL && leaderStats->weaponShots[ j ] != 0 ) {
 					leaderAccuracy = (float)leaderStats->weaponHits[ j ] / (float)leaderStats->weaponShots[ j ];
 				}
 			}
@@ -1170,6 +1315,14 @@ rvStat* rvStatManager::GetLastClientStat( int clientNum, statType_t type, int ti
 				return statQueue[ i ].First();
 			}
 		}
+
+		// openQ4: stop at this client's connect marker - anything older belongs to the previous
+		// owner of the slot, and crediting it would hand the new occupant their awards.  This is
+		// exactly what rvStatManager::ClientConnect() appends the marker for.
+		if( clientNum != -1 && statQueue[ i ].First()->GetType() == ST_CLIENT_CONNECT
+			&& statQueue[ i ].First()->GetPlayerClientNum() == clientNum ) {
+			return NULL;
+		}
 	}
 
 	return NULL;
@@ -1190,6 +1343,14 @@ void rvStatManager::GetLastClientStats( int clientNum, statType_t type, int time
 					return;
 				}
 			}
+		}
+
+		// openQ4: stop at this client's connect marker - anything older belongs to the previous
+		// owner of the slot, and crediting it would hand the new occupant their awards.  This is
+		// exactly what rvStatManager::ClientConnect() appends the marker for.
+		if( clientNum != -1 && statQueue[ i ].First()->GetType() == ST_CLIENT_CONNECT
+			&& statQueue[ i ].First()->GetPlayerClientNum() == clientNum ) {
+			return;
 		}
 	}
 
@@ -1227,7 +1388,7 @@ void rvStatManager::SetupEndGameHud( idUserInterface* statHud ) {
 
 		if( p && gameLocal.mpGame.IsInGame( p->entityNumber ) ) {
 			statHud->SetStateString( va( "player%d_name", i + 1 ), va( "%d. %s", i + 1, gameLocal.userInfo[ p->entityNumber ].GetString( "ui_name" ) ) );
-			statHud->SetStateString( va( "player%d_score", i + 1 ), va( "%d", gameLocal.mpGame.GetScore( i ) ) );
+			statHud->SetStateString( va( "player%d_score", i + 1 ), va( "%d", gameLocal.mpGame.GetScore( p->entityNumber ) ) );
 			statHud->SetStateInt( va( "player%d_visible", i + 1 ), 1 );
 			statHud->SetStateInt( va( "player%d_team", i + 1 ), gameLocal.IsTeamGame() ? p->team : 0 );
 		} else {
@@ -1238,6 +1399,12 @@ void rvStatManager::SetupEndGameHud( idUserInterface* statHud ) {
 }
 
 rvPlayerStat* rvStatManager::GetPlayerStat( int clientNum ) {
+	// openQ4: callers hand us gui selections and network supplied client nums, so refuse
+	// out-of-range slots rather than handing back a pointer outside playerStats[]
+	if( clientNum < 0 || clientNum >= MAX_CLIENTS ) {
+		return NULL;
+	}
+
 	return &playerStats[ clientNum ];
 }
 
@@ -1301,6 +1468,7 @@ void rvPlayerStat::Clear( void ) {
 	memset( weaponHits, 0, sizeof(int) * MAX_WEAPONS );
 	memset( weaponKills, 0, sizeof(int) * MAX_WEAPONS );
 	memset( inGameAwards, 0, sizeof( int ) * (int)IGA_NUM_AWARDS );
+	endGameAwards.Clear();
 
 	kills = deaths = suicides = lastUpdateTime = damageTaken = damageGiven = 0;
 	damageRatio = 0.0f;
@@ -1342,9 +1510,13 @@ void rvPlayerStat::UnpackStats( const idBitMsg& msg ) {
 		inGameAwards[ i ] = msg.ReadByte();
 	}
 
-	endGameAwards.SetNum( msg.ReadByte() );
-	for( int i = 0; i < endGameAwards.Num(); i++ ) {
-		endGameAwards[ i ] = (endGameAward_t)msg.ReadByte();
+	endGameAwards.Clear();
+	const int awardCount = msg.ReadByte();
+	for( int i = 0; i < awardCount && !msg.IsReadOverflowed(); i++ ) {
+		const int award = msg.ReadByte();
+		if ( !msg.IsReadOverflowed() && award > EGA_INVALID && award < EGA_NUM_AWARDS && endGameAwards.Num() < EGA_NUM_AWARDS ) {
+			endGameAwards.Append( (endGameAward_t)award );
+		}
 	}
 
 	deaths = msg.ReadBits( ASYNC_PLAYER_DEATH_BITS );

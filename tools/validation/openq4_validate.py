@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
-import hashlib
 import json
 import os
 import platform
@@ -28,7 +27,13 @@ from linux_metadata import (  # noqa: E402
     desktop_entry_exec as parse_linux_desktop_entry_exec,
     desktop_exec_command as parse_linux_desktop_exec_command,
 )
-from game_layer import PACKAGED_LAYER_GAME_DIRS, LayerError, read_layer_mod_json  # noqa: E402
+from game_layer import (  # noqa: E402
+    GAME_MODULE_STEM,
+    PACKAGED_LAYER_GAME_DIRS,
+    RETIRED_GAME_MODULE_STEMS,
+    LayerError,
+    read_layer_mod_json,
+)
 
 
 PROFILE_DEFAULTS = {
@@ -214,6 +219,18 @@ def positive_int(value: str) -> int:
     return parsed
 
 
+def shard_spec(value: str) -> tuple[int, int]:
+    """Parse K/N: run the Kth of N interleaved slices of the Python checks."""
+    index_text, separator, count_text = value.partition("/")
+    if not separator:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a K/N shard")
+    index = positive_int(index_text)
+    count = positive_int(count_text)
+    if index > count:
+        raise argparse.ArgumentTypeError(f"{value!r} names shard {index} of only {count}")
+    return index, count
+
+
 def repo_root_from_script() -> Path:
     return Path(__file__).resolve().parents[2]
 
@@ -397,6 +414,15 @@ def test_args(build_dir: Path) -> list[str]:
     return args
 
 
+def suite_filter_args(args: argparse.Namespace) -> list[str]:
+    # A suite of repeats that one lane covers (the SYSTEM page's non-English
+    # 'locales') is left out of the others.
+    filtered: list[str] = []
+    for suite in getattr(args, "skip_test_suite", None) or []:
+        filtered += ["--no-suite", suite]
+    return filtered
+
+
 def validation_env(args: argparse.Namespace, root: Path) -> dict[str, str]:
     env = os.environ.copy()
     if args.game_libs_repo:
@@ -491,6 +517,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "renderer_selection_startup.py",
         root / "tools" / "tests" / "ui_rendering_settings.py",
         root / "tools" / "tests" / "aas_compiler_contract.py",
+        root / "tools" / "tests" / "stock_aas_availability.py",
         root / "tools" / "tests" / "aas_settings_contract.py",
         root / "tools" / "tests" / "arena_campaign.py",
         root / "tools" / "tests" / "arena_restart_in_place.py",
@@ -506,6 +533,15 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "chat_history.py",
         root / "tools" / "tests" / "mp_client_options.py",
         root / "tools" / "tests" / "mp_moderation.py",
+        root / "tools" / "tests" / "mp_identity.py",
+        root / "tools" / "tests" / "master_protocol.py",
+        root / "tools" / "tests" / "mp_server_discovery.py",
+        root / "tools" / "tests" / "mp_client_demo.py",
+        root / "tools" / "tests" / "retail_netdemo_contract.py",
+        root / "tools" / "tests" / "mp_autoaction.py",
+        root / "tools" / "tests" / "mp_match_polish_contract.py",
+        root / "tools" / "tests" / "mp_preferences_and_volumes_contract.py",
+        root / "tools" / "tests" / "mp_score_plums_contract.py",
         root / "tools" / "tests" / "choice_gui_value_contract.py",
         root / "tools" / "tests" / "list_window_selection_contract.py",
         root / "tools" / "tests" / "loading_pacifier_reentry_contract.py",
@@ -519,7 +555,9 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "cmdargs_append_contract.py",
         root / "tools" / "tests" / "console_completion_contract.py",
         root / "tools" / "tests" / "console_input_contract.py",
+        root / "tools" / "tests" / "console_presentation_contract.py",
         root / "tools" / "tests" / "arb_color_zero_floor_contract.py",
+        root / "tools" / "tests" / "script_set_mat_sort_contract.py",
         root / "tools" / "tests" / "renderer_show_shadows_color_contract.py",
         root / "tools" / "tests" / "renderer_md5r_conversion_contract.py",
         root / "tools" / "tests" / "competitive_match_layer.py",
@@ -528,7 +566,9 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "match_control_localization_bridge.py",
         root / "tools" / "tests" / "match_control_ui_contract.py",
         root / "tools" / "tests" / "campaign_demo_contract.py",
+        root / "tools" / "tests" / "video_capture_contract.py",
         root / "tools" / "tests" / "demo_playback.py",
+        root / "tools" / "tests" / "retail_render_demo_contract.py",
         root / "tools" / "tests" / "docs_link_integrity.py",
         root / "tools" / "tests" / "dmap_render_geometry_lifecycle.py",
         root / "tools" / "tests" / "dmap_vertex_sharing.py",
@@ -537,6 +577,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "dmap_tjunction_slivers.py",
         root / "tools" / "tests" / "dmap_optimizer_zero_area.py",
         root / "tools" / "tests" / "dmap_patch_texture_groups.py",
+        root / "tools" / "tests" / "dmap_sky_areas.py",
         root / "tools" / "tests" / "idstr_last_color_code.py",
         root / "tools" / "tests" / "renderer_silhouette_edges.py",
         root / "tools" / "tests" / "fatal_error_startup_safety.py",
@@ -577,6 +618,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "savegame_restore_animation.py",
         root / "tools" / "tests" / "savegame_restore_af.py",
         root / "tools" / "tests" / "savegame_restore_events.py",
+        root / "tools" / "tests" / "savegame_unnumbered_build.py",
         root / "tools" / "tests" / "vehicle_hud.py",
         root / "tools" / "tests" / "savegame_restore_gui.py",
         root / "tools" / "tests" / "savegame_restore_identity.py",
@@ -594,6 +636,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "ui_generated_images.py",
         root / "tools" / "tests" / "filesystem_case_segments.py",
         root / "tools" / "tests" / "repository_path_portability.py",
+        root / "tools" / "tests" / "roadmap_index_contract.py",
         root / "tools" / "tests" / "pinned_archive_headers.py",
         root / "tools" / "tests" / "filesystem_find_file_contract.py",
         root / "tools" / "tests" / "filesystem_duplicate_pak_contract.py",
@@ -607,6 +650,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "filesystem_write_qpath_safety.py",
         root / "tools" / "tests" / "game_class_allocator_alignment.py",
         root / "tools" / "tests" / "game_module_completion_safety.py",
+        root / "tools" / "tests" / "unified_game_mode_parity_contract.py",
         root / "tools" / "tests" / "game_type_module_selection.py",
         root / "tools" / "tests" / "gamelibs_staging.py",
         root / "tools" / "tests" / "gamelibs_layer_staging.py",
@@ -614,11 +658,13 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "awakening_speeder_physics_contract.py",
         root / "tools" / "tests" / "awakening_gameplay_contract.py",
         root / "tools" / "tests" / "awakening_content_repairs.py",
+        root / "tools" / "tests" / "voice_generation_lines.py",
         root / "tools" / "tests" / "mp_buying_rules_contract.py",
         root / "tools" / "tests" / "awakening_turret_skin_contract.py",
         root / "tools" / "tests" / "awakening_m01_dropship_contract.py",
         root / "tools" / "tests" / "awakening_m01_retch_contract.py",
         root / "tools" / "tests" / "awakening_m02_squad_contract.py",
+        root / "tools" / "tests" / "awakening_squad_patch_contract.py",
         root / "tools" / "tests" / "clip_query_fast_path_contract.py",
         root / "tools" / "tests" / "interaction_cull_bits_test.py",
         root / "tools" / "tests" / "awakening_status_behavior.py",
@@ -630,6 +676,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "lightgrid_bake_contract.py",
         root / "tools" / "tests" / "renderer_render_thread_contract.py",
         root / "tools" / "tests" / "renderer_render_thread_runtime.py",
+        root / "tools" / "tests" / "renderer_deferred_light_interaction_table.py",
         root / "tools" / "tests" / "renderer_input_latency.py",
         root / "tools" / "tests" / "renderer_special_effect_snapshot.py",
         root / "tools" / "tests" / "renderer_frame_identity.py",
@@ -638,10 +685,13 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "renderer_overlap_benchmark_test.py",
         root / "tools" / "tests" / "presentation_reference_suite_test.py",
         root / "tools" / "tests" / "hdr_postprocess_math.py",
+        root / "tools" / "tests" / "hdr_output_math.py",
         root / "tools" / "tests" / "idstr_input_safety.py",
         root / "tools" / "tests" / "lexer_input_safety.py",
         root / "tools" / "tests" / "lexer_peek_contract.py",
         root / "tools" / "tests" / "key_bind_presentation.py",
+        root / "tools" / "tests" / "keyboard_international_contract.py",
+        root / "tools" / "tests" / "zip64_container_contract.py",
         root / "tools" / "tests" / "levelshot_inventory.py",
         root / "tools" / "tests" / "linux_arm64_cross_compile.py",
         root / "tools" / "tests" / "linux_arm64_ci_coverage.py",
@@ -713,11 +763,14 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "mp_bot_server_menu.py",
         root / "tools" / "tests" / "mp_instagib_contract.py",
         root / "tools" / "tests" / "mp_casual_match_flow_contract.py",
+        root / "tools" / "tests" / "mp_match_commands_contract.py",
+        root / "tools" / "tests" / "mp_create_server_contract.py",
         root / "tools" / "tests" / "mp_classic_grapple_contract.py",
         root / "tools" / "tests" / "mp_modifiers_contract.py",
         root / "tools" / "tests" / "mp_map_database_contract.py",
         root / "tools" / "tests" / "mp_client_combat_effects.py",
         root / "tools" / "tests" / "bse_retail_parity.py",
+        root / "tools" / "tests" / "renderer_low_tier_costs.py",
         root / "tools" / "tests" / "mp_lag_compensation_contract.py",
         root / "tools" / "tests" / "mp_lag_compensation_state.py",
         root / "tools" / "tests" / "mp_predicted_hitscan_state.py",
@@ -769,6 +822,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "renderer_vulkan_gui_upload.py",
         root / "tools" / "tests" / "renderer_mp_flat_items.py",
         root / "tools" / "tests" / "renderer_pbr_materials.py",
+        root / "tools" / "tests" / "renderer_gles_symbol_closure.py",
         root / "tools" / "tests" / "parallax_occlusion_contract.py",
         root / "tools" / "tests" / "material_constant_registers_contract.py",
         root / "tools" / "tests" / "material_quality_reparse_contract.py",
@@ -798,11 +852,16 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "renderer_vulkan_md5r_compatibility.py",
         root / "tools" / "tests" / "renderer_vulkan_probe_safety.py",
         root / "tools" / "tests" / "renderer_vulkan_shadow_compatibility.py",
+        root / "tools" / "tests" / "renderer_vulkan_static_geometry.py",
         root / "tools" / "tests" / "renderer_vulkan_world_interaction_compatibility.py",
+        root / "tools" / "tests" / "renderer_hardening_contract.py",
+        root / "tools" / "tests" / "entity_ref_touching_plane.py",
+        root / "tools" / "tests" / "renderer_shadow_cache_worlds.py",
         root / "tools" / "tests" / "renderer_shared_domain_targets.py",
         root / "tools" / "tests" / "rigid_body_recovery_diagnostics.py",
         root / "tools" / "tests" / "ai_medic_approach_watchdog.py",
         root / "tools" / "tests" / "ai_medic_combat_stance_restore.py",
+        root / "tools" / "tests" / "ai_cover_move_watchdog.py",
         root / "tools" / "tests" / "savegame_corruption_contract.py",
         root / "tools" / "tests" / "savegame_gui_layout_contract.py",
         root / "tools" / "tests" / "weapon_gui_event_queue_contract.py",
@@ -847,6 +906,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / "ui_legacy_feedback.py", []),
         (root / "tools" / "tests" / 'renderer_native_ui_output.py', []),
         (root / "tools" / "tests" / 'sys_event_queue_ownership.py', []),
+        (root / "tools" / "tests" / 'sdl3_input_coalescing.py', []),
         (root / "tools" / "tests" / 'event_journal.py', []),
         (root / "tools" / "tests" / 'event_disposition_storage.py', []),
         (root / "tools" / "tests" / 'sdl3_input_disposition.py', []),
@@ -888,8 +948,11 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'sound_retail_reverb_contract.py', []),
         (root / "tools" / "tests" / 'sound_volume_retail_contract.py', []),
         (root / "tools" / "tests" / 'sound_screen_shake.py', []),
+        (root / "tools" / "tests" / 'sound_resampler.py', []),
+        (root / "tools" / "tests" / 'sound_vr_hrtf.py', []),
         (root / "tools" / "tests" / 'audio_decode_budget.py', []),
         (root / "tools" / "tests" / 'audio_memory.py', []),
+        (root / "tools" / "tests" / 'audio_memory_class.py', []),
         (root / "tools" / "tests" / 'audio_stream_budget.py', []),
         (root / "tools" / "tests" / 'audio_subtitles.py', []),
         (root / "tools" / "tests" / 'physics_enhanced_solver.py', []),
@@ -900,6 +963,9 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'voice_protocol_gating_contract.py', []),
         (root / "tools" / "tests" / 'ui_performance_presets.py', ['--mutations', '--adjacent']),
         (root / "tools" / "tests" / 'performance_preset_check.py', []),
+        (root / "tools" / "tests" / 'performance_cvar_defaults.py', []),
+        (root / "tools" / "tests" / 'performance_cvar_defaults.py', ['--self-test']),
+        (root / "tools" / "tests" / 'performance_suite.py', ['self-test']),
         (root / "tools" / "tests" / 'ui_system_number_fields.py', []),
         (root / "tools" / "tests" / 'ui_system_presets.py', []),
         (root / "tools" / "tests" / 'system_settings_archive_policy.py', []),
@@ -948,7 +1014,6 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'ui_capture_system_exit.py', []),
         (root / "tools" / "tests" / 'ui_capture_multiplayer_rosters.py', []),
         (root / "tools" / "tests" / 'ui_capture_system_refresh.py', []),
-        (root / "tools" / "tests" / 'ui_player_identity.py', []),
         (root / "tools" / "tests" / 'renderer_vid_restart_route.py', []),
         (root / "tools" / "tests" / 'renderer_image_recovery_owner.py', ['--mutations']),
         (root / "tools" / "tests" / 'renderer_image_recovery_module.py', ['--mutations']),
@@ -989,6 +1054,11 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'vk_display_color_mapping_capture.py', ['--self-test']),
         (root / "tools" / "tests" / 'savegame_restore_matrix.py', ['--self-test']),
         (root / "tools" / "tests" / 'savegame_cross_load.py', ['--self-test']),
+        (root / "tools" / "tests" / 'game_mode_switch_smoke.py', ['--self-test']),
+        (root / "tools" / "tests" / 'release_profile_runtime.py', ['self-test']),
+        (root / "tools" / "tests" / 'archived_settings_across_modules.py', []),
+        (root / "tools" / "tests" / 'release_archive_formats.py', []),
+        (root / "tools" / "validation" / 'release_qualification.py', ['self-test']),
         (root / "tools" / "tests" / 'bse_lifecycle_runtime.py', ['--self-test']),
         (root / "tools" / "tests" / 'turbo_lift_runtime.py', ['--self-test']),
         (root / "tools" / "tests" / 'awakening_vehicle_runtime.py', ['--self-test']),
@@ -1000,6 +1070,14 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
             failures.append(f"{rel(test_script, root)}: test script was not found")
             continue
         checks.append((test_script, test_args))
+
+    # CI splits the checks across parallel jobs. Interleaving keeps the slow
+    # native-harness checks, which sit together in the list, spread out.
+    shard = getattr(args, "python_shard", None)
+    if shard is not None:
+        index, count = shard
+        checks = checks[index - 1::count]
+        print(f"\n==> Python check shard {index}/{count}: {len(checks)} check(s)", flush=True)
 
     jobs = python_test_jobs(args)
     if jobs <= 1 or args.dry_run:
@@ -1026,13 +1104,13 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
 
 def ensure_game_libs_repo(env: dict[str, str]) -> None:
     game_libs_repo = validate_game_libs_repo_path(Path(env["OPENQ4_GAMELIBS_REPO"]))
-    for source_tree, label in (("game", "single-player"), ("mpgame", "multiplayer")):
-        expected = game_libs_repo / "src" / source_tree
-        if not expected.is_dir():
-            raise ValidationError(
-                f"Canonical {label} game source directory was not found. "
-                f"Expected: {expected}"
-            )
+    # one source tree builds the game module for single-player and multiplayer
+    expected = game_libs_repo / "src" / "game"
+    if not expected.is_dir():
+        raise ValidationError(
+            "Canonical game source directory was not found. "
+            f"Expected: {expected}"
+        )
 
 
 def find_any(root: Path, patterns: tuple[str, ...]) -> list[Path]:
@@ -1080,28 +1158,28 @@ def find_staged_game_modules(game_dir: Path, stem: str) -> list[Path]:
     return find_any(game_dir, (f"{stem}_*.dll", f"{stem}_*.so", f"{stem}_*.dylib"))
 
 
-def file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def find_retired_game_modules(game_dir: Path) -> list[Path]:
+    return sorted(
+        path
+        for stem in RETIRED_GAME_MODULE_STEMS
+        for path in game_dir.glob(f"{stem}_*")
+        if path.exists() or path.is_symlink()
+    )
 
 
-def validate_distinct_game_modules(root: Path, sp_modules: list[Path], mp_modules: list[Path]) -> None:
-    sp_by_arch = {staged_binary_arch(path, "game-sp"): path for path in sp_modules}
-    mp_by_arch = {staged_binary_arch(path, "game-mp"): path for path in mp_modules}
-    for arch in sorted(set(sp_by_arch).intersection(mp_by_arch)):
-        sp_path = sp_by_arch[arch]
-        mp_path = mp_by_arch[arch]
-        if sp_path.stat().st_size != mp_path.stat().st_size:
-            continue
-        if file_sha256(sp_path) == file_sha256(mp_path):
-            raise ValidationError(
-                "Staged single-player and multiplayer game modules are byte-identical for "
-                f"{arch}: {rel(sp_path, root)} and {rel(mp_path, root)}. "
-                "The MP target must compile the companion src/mpgame source tree."
-            )
+def validate_no_retired_game_modules(root: Path, game_dir: Path) -> None:
+    """Reject the split game-sp/game-mp modules that one game_<arch> module replaced.
+
+    Nothing loads them any more, so a stage or package that still holds them carries
+    an older build's code and symbols. Staging retires them; re-stage to clear them.
+    """
+    retired = find_retired_game_modules(game_dir)
+    if retired:
+        formatted = "\n".join(f"  - {rel(path, root)}" for path in retired)
+        raise ValidationError(
+            "Staged payload still holds retired split game modules (one game_<arch> module "
+            f"replaced game-sp/game-mp); re-stage to retire them:\n{formatted}"
+        )
 
 
 def validate_staged_architecture_set(
@@ -1118,8 +1196,9 @@ def validate_staged_architecture_set(
             f"clients={sorted(client_arches)} dedicated={sorted(dedicated_arches)}"
         )
 
+    validate_no_retired_game_modules(root, game_dir)
     expected_suffix = expected_game_module_suffix()
-    game_modules = find_staged_game_modules(game_dir, "game-sp") + find_staged_game_modules(game_dir, "game-mp")
+    game_modules = find_staged_game_modules(game_dir, GAME_MODULE_STEM)
     wrong_suffix_modules = sorted(path for path in game_modules if path.suffix.lower() != expected_suffix)
     if wrong_suffix_modules:
         formatted = "\n".join(f"  - {rel(path, root)}" for path in wrong_suffix_modules)
@@ -1128,14 +1207,11 @@ def validate_staged_architecture_set(
             f"expected {expected_suffix}:\n{formatted}"
         )
 
-    sp_modules = [path for path in game_modules if path.name.startswith("game-sp_") and path.suffix.lower() == expected_suffix]
-    mp_modules = [path for path in game_modules if path.name.startswith("game-mp_") and path.suffix.lower() == expected_suffix]
-    sp_arches = staged_arches(sp_modules, "game-sp", root, "single-player game module")
-    mp_arches = staged_arches(mp_modules, "game-mp", root, "multiplayer game module")
-    if sp_arches != client_arches or mp_arches != client_arches:
+    module_arches = staged_arches(game_modules, GAME_MODULE_STEM, root, "game module")
+    if module_arches != client_arches:
         raise ValidationError(
             "Staged game module architecture mismatch: "
-            f"engine={sorted(client_arches)} sp={sorted(sp_arches)} mp={sorted(mp_arches)}"
+            f"engine={sorted(client_arches)} game={sorted(module_arches)}"
         )
 
     return client_arches
@@ -1793,34 +1869,27 @@ def validate_macos_staged_metadata(
 
     bad_game_modules = sorted(
         path
-        for pattern in ("game-sp_*.dll", "game-sp_*.so", "game-mp_*.dll", "game-mp_*.so")
+        for pattern in (f"{GAME_MODULE_STEM}_*.dll", f"{GAME_MODULE_STEM}_*.so")
         for path in game_dir.glob(pattern)
     )
     if bad_game_modules:
         formatted = "\n".join(f"  - {rel(path, root)}" for path in bad_game_modules)
         raise ValidationError(f"macOS staged payload contains non-dylib game modules:\n{formatted}")
 
-    missing_game_modules: list[Path] = []
-    for module_name in (f"game-sp_{staged_arch}.dylib", f"game-mp_{staged_arch}.dylib"):
-        module_path = game_dir / module_name
-        if not module_path.is_file():
-            missing_game_modules.append(module_path)
-        elif not is_posix_executable(module_path):
-            raise ValidationError(f"macOS staged game module is not executable: {rel(module_path, root)}")
+    game_module_path = game_dir / f"{GAME_MODULE_STEM}_{staged_arch}.dylib"
+    if not game_module_path.is_file():
+        raise ValidationError(
+            f"macOS staged payload is missing the architecture-matched game module:\n  - {rel(game_module_path, root)}"
+        )
+    if not is_posix_executable(game_module_path):
+        raise ValidationError(f"macOS staged game module is not executable: {rel(game_module_path, root)}")
 
-    if missing_game_modules:
-        formatted = "\n".join(f"  - {rel(path, root)}" for path in missing_game_modules)
-        raise ValidationError(f"macOS staged payload is missing architecture-matched game modules:\n{formatted}")
-
-    expected_game_modules = {
-        game_dir / f"game-sp_{staged_arch}.dylib"
-    } | {
-        game_dir / f"game-mp_{staged_arch}.dylib"
-    }
+    # game-*.dylib also sweeps the retired split game-sp/game-mp modules
     stale_game_modules = sorted(
         path
-        for path in game_dir.glob("game-*.dylib")
-        if path not in expected_game_modules
+        for pattern in (f"{GAME_MODULE_STEM}_*.dylib", f"{GAME_MODULE_STEM}-*.dylib")
+        for path in game_dir.glob(pattern)
+        if path != game_module_path
     )
     if stale_game_modules:
         formatted = "\n".join(f"  - {rel(path, root)}" for path in stale_game_modules)
@@ -1832,8 +1901,7 @@ def validate_macos_staged_metadata(
         [
             install_root / f"openQ4-client_{staged_arch}",
             install_root / f"openQ4-ded_{staged_arch}",
-            game_dir / f"game-sp_{staged_arch}.dylib",
-            game_dir / f"game-mp_{staged_arch}.dylib",
+            game_module_path,
         ] + openal_runtime_binaries,
     )
 
@@ -1850,17 +1918,14 @@ def validate_windows_symbols(root: Path, install_root: Path, game_dir: Path, arc
     if not (install_root / "OpenAL32.dll").is_file():
         raise ValidationError("Windows staged payload is missing OpenAL32.dll.")
 
+    # The renderer modules and the updater ship beside the engine, and a crash
+    # in one of them is symbolized from the release's symbols archive too.
     required_symbols = {
-        install_root / f"openQ4-client_{arch}.pdb"
+        install_root / f"{name}_{arch}.pdb"
         for arch in arches
+        for name in ("openQ4-client", "openQ4-ded", "openQ4-updater", "renderer-gl", "renderer-vk")
     } | {
-        install_root / f"openQ4-ded_{arch}.pdb"
-        for arch in arches
-    } | {
-        game_dir / f"game-sp_{arch}.pdb"
-        for arch in arches
-    } | {
-        game_dir / f"game-mp_{arch}.pdb"
+        game_dir / f"{GAME_MODULE_STEM}_{arch}.pdb"
         for arch in arches
     }
 
@@ -1872,8 +1937,12 @@ def validate_windows_symbols(root: Path, install_root: Path, game_dir: Path, arc
     staged_symbols = (
         sorted(install_root.glob("openQ4-client_*.pdb"))
         + sorted(install_root.glob("openQ4-ded_*.pdb"))
-        + sorted(game_dir.glob("game-sp_*.pdb"))
-        + sorted(game_dir.glob("game-mp_*.pdb"))
+        + sorted(install_root.glob("openQ4-updater_*.pdb"))
+        + sorted(install_root.glob("renderer-gl_*.pdb"))
+        + sorted(install_root.glob("renderer-vk_*.pdb"))
+        + sorted(game_dir.glob(f"{GAME_MODULE_STEM}_*.pdb"))
+        # the retired split modules' symbols are stale too
+        + sorted(path for stem in RETIRED_GAME_MODULE_STEMS for path in game_dir.glob(f"{stem}_*.pdb"))
     )
     stale_symbols = [path for path in staged_symbols if path not in required_symbols]
     if stale_symbols:
@@ -1886,14 +1955,14 @@ def validate_staged_game_layers(
     install_root: Path,
     client_candidates: list[Path],
     dedicated_candidates: list[Path],
-) -> list[tuple[Path, list[Path], list[Path]]]:
-    """Check each staged game-library layer (q4xbase) the way baseoq4's modules are checked.
+) -> list[tuple[Path, list[Path]]]:
+    """Check each staged game-library layer (q4xbase) the way baseoq4's module is checked.
 
-    That means both modules, the engine's architecture, distinct SP and MP code, executable
-    dylibs with the right slices on macOS, and .pdb files on Windows. A layer holds only those
-    files and its mod.json. Builds that did not stage the layer skip it.
+    That means its game module, the engine's architecture, executable dylibs with the right
+    slices on macOS, and .pdb files on Windows. A layer holds only those files and its
+    mod.json. Builds that did not stage the layer skip it.
     """
-    layers: list[tuple[Path, list[Path], list[Path]]] = []
+    layers: list[tuple[Path, list[Path]]] = []
     for name in PACKAGED_LAYER_GAME_DIRS:
         layer_dir = install_root / name
         if layer_dir.is_symlink():
@@ -1902,17 +1971,14 @@ def validate_staged_game_layers(
             continue
         if not layer_dir.is_dir():
             raise ValidationError(f"Staged game layer is not a directory: {rel(layer_dir, root)}")
-        layer_sp = find_staged_game_modules(layer_dir, "game-sp")
-        layer_mp = find_staged_game_modules(layer_dir, "game-mp")
-        if not layer_sp or not layer_mp:
-            raise ValidationError(f"Staged {name}/ needs both its game modules: {rel(layer_dir, root)}")
+        modules = find_staged_game_modules(layer_dir, GAME_MODULE_STEM)
+        if not modules:
+            raise ValidationError(f"Staged {name}/ needs its game module: {rel(layer_dir, root)}")
         layer_arches = validate_staged_architecture_set(root, layer_dir, client_candidates, dedicated_candidates)
-        validate_distinct_game_modules(root, layer_sp, layer_mp)
         try:
             read_layer_mod_json(layer_dir / "mod.json")
         except LayerError as exc:
             raise ValidationError(str(exc)) from exc
-        modules = layer_sp + layer_mp
         allowed = {path.name for path in modules} | {"mod.json"}
         if host_is_windows():
             allowed |= {path.with_suffix(".pdb").name for path in modules}
@@ -1928,7 +1994,7 @@ def validate_staged_game_layers(
             for arch in sorted(layer_arches):
                 validate_macos_binary_architectures(root, arch, modules)
         validate_windows_symbols(root, install_root, layer_dir, layer_arches)
-        layers.append((layer_dir, layer_sp, layer_mp))
+        layers.append((layer_dir, modules))
     return layers
 
 
@@ -1962,12 +2028,9 @@ def validate_staged_payload(root: Path, *, dry_run: bool, build_dir: Path | None
         for dedicated in dedicated_candidates:
             require_posix_executable(dedicated, root, "Staged dedicated-server executable")
 
-    sp_modules = find_staged_game_modules(game_dir, "game-sp")
-    mp_modules = find_staged_game_modules(game_dir, "game-mp")
-    if not sp_modules:
-        raise ValidationError("Staged single-player game module was not found under .install/baseoq4/.")
-    if not mp_modules:
-        raise ValidationError("Staged multiplayer game module was not found under .install/baseoq4/.")
+    game_modules = find_staged_game_modules(game_dir, GAME_MODULE_STEM)
+    if not game_modules:
+        raise ValidationError("Staged game module was not found under .install/baseoq4/.")
 
     staged_arches_for_payload = validate_staged_architecture_set(
         root,
@@ -1976,7 +2039,6 @@ def validate_staged_payload(root: Path, *, dry_run: bool, build_dir: Path | None
         dedicated_candidates,
     )
     validate_no_staged_symlinks(root, install_root)
-    validate_distinct_game_modules(root, sp_modules, mp_modules)
     staged_layers = validate_staged_game_layers(root, install_root, client_candidates, dedicated_candidates)
 
     if host_is_linux():
@@ -1990,28 +2052,28 @@ def validate_staged_payload(root: Path, *, dry_run: bool, build_dir: Path | None
             linux_binary_specs.append(
                 (binary_path, staged_binary_arch(binary_path, "openQ4-ded") or "", False)
             )
-        for binary_path in sp_modules:
+        for binary_path in game_modules:
             linux_binary_specs.append(
-                (binary_path, staged_binary_arch(binary_path, "game-sp") or "", True)
+                (binary_path, staged_binary_arch(binary_path, GAME_MODULE_STEM) or "", True)
             )
-        for binary_path in mp_modules:
-            linux_binary_specs.append(
-                (binary_path, staged_binary_arch(binary_path, "game-mp") or "", True)
+        for _, layer_modules in staged_layers:
+            linux_binary_specs.extend(
+                (path, staged_binary_arch(path, GAME_MODULE_STEM) or "", True) for path in layer_modules
             )
-        for _, layer_sp, layer_mp in staged_layers:
-            linux_binary_specs.extend((path, staged_binary_arch(path, "game-sp") or "", True) for path in layer_sp)
-            linux_binary_specs.extend((path, staged_binary_arch(path, "game-mp") or "", True) for path in layer_mp)
         validate_linux_binary_hardening(root, linux_binary_specs)
         validate_linux_client_runtime_dependencies(root, client_candidates)
         dedicated_runtime_specs = [
             (binary_path, staged_binary_arch(binary_path, "openQ4-ded") or "")
             for binary_path in dedicated_candidates
         ] + [
-            (binary_path, staged_binary_arch(binary_path, "game-mp") or "")
-            for binary_path in mp_modules
+            # the dedicated server loads the game module as game_mp
+            (binary_path, staged_binary_arch(binary_path, GAME_MODULE_STEM) or "")
+            for binary_path in game_modules
         ]
         dedicated_runtime_specs.extend(
-            (path, staged_binary_arch(path, "game-mp") or "") for _, _, layer_mp in staged_layers for path in layer_mp
+            (path, staged_binary_arch(path, GAME_MODULE_STEM) or "")
+            for _, layer_modules in staged_layers
+            for path in layer_modules
         )
         validate_linux_dedicated_runtime_dependencies(root, dedicated_runtime_specs)
     if host_is_macos():
@@ -2052,9 +2114,8 @@ def validate_staged_payload(root: Path, *, dry_run: bool, build_dir: Path | None
 
     print(f"Client: {rel(client_candidates[0], root)}", flush=True)
     print(f"Dedicated server: {rel(dedicated_candidates[0], root)}", flush=True)
-    print(f"SP module: {rel(sp_modules[0], root)}", flush=True)
-    print(f"MP module: {rel(mp_modules[0], root)}", flush=True)
-    for layer_dir, _, _ in staged_layers:
+    print(f"Game module: {rel(game_modules[0], root)}", flush=True)
+    for layer_dir, _ in staged_layers:
         print(f"Game layer: {rel(layer_dir, root)}", flush=True)
 
 
@@ -2207,6 +2268,20 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=None,
         help="Python validation checks to run at once (default: OPENQ4_PYTHON_TEST_JOBS or the CPU count; 1 runs them in sequence).",
     )
+    parser.add_argument(
+        "--python-shard",
+        type=shard_spec,
+        default=None,
+        metavar="K/N",
+        help="Run only the Kth of N interleaved slices of the Python checks, so CI can split them across jobs.",
+    )
+    parser.add_argument(
+        "--skip-test-suite",
+        action="append",
+        default=[],
+        metavar="SUITE",
+        help="Leave a Meson test suite out of the native tests (repeatable), such as 'locales' on lanes another lane covers.",
+    )
     parser.add_argument("--skip-build", action="store_true", help="Skip Meson setup/compile/install steps.")
     parser.add_argument("--build-gamelibs", action="store_true", help="Deprecated: game modules now build with the engine.")
     parser.add_argument("--game-libs-repo", default="", help="Override the game-source root for validation fixtures; ordinary builds use this checkout.")
@@ -2252,6 +2327,10 @@ def main(argv: list[str]) -> int:
     print(f"Build dir: {build_dir}", flush=True)
     print(f"Build type: {args.buildtype}", flush=True)
     print(f"GameLibs repo: {env['OPENQ4_GAMELIBS_REPO']}", flush=True)
+    if args.python_shard is not None:
+        print(f"Python check shard: {args.python_shard[0]}/{args.python_shard[1]}", flush=True)
+    if args.skip_test_suite:
+        print(f"Skipped native test suites: {', '.join(args.skip_test_suite)}", flush=True)
 
     try:
         check_dirty_worktree(args, root, env)
@@ -2279,7 +2358,7 @@ def main(argv: list[str]) -> int:
                 dry_run=args.dry_run,
             )
             run_command(
-                wrapper + test_args(build_dir),
+                wrapper + test_args(build_dir) + suite_filter_args(args),
                 cwd=root,
                 env=env,
                 title="Meson native tests",

@@ -1,10 +1,11 @@
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "ai/AI_Manager.h"
 #include "script/Script_Thread.h"
+#include "mp/match/MatchDeadline.h"
 
 /*
 ===============================================================================
@@ -245,9 +246,12 @@ static const idEventDef EV_SetTriggerInactive( "jkxSetTriggerInactive", "f", 'f'
 
 CLASS_DECLARATION( idTrigger, idTrigger_Multi )
 EVENT( EV_SetTriggerInactive, idTrigger_Multi::Event_SetTriggerInactive )
-EVENT( EV_Touch, idTrigger_Multi::Event_Touch )
-EVENT( EV_Activate, idTrigger_Multi::Event_Trigger )
-EVENT( EV_TriggerAction, idTrigger_Multi::Event_TriggerAction )
+	EVENT( EV_FindTargets,		idTrigger_Multi::Event_FindTargets )
+
+	EVENT( EV_Touch,			idTrigger_Multi::Event_Touch )
+	EVENT( EV_SpectatorTouch,	idTrigger_Multi::Event_SpectatorTouch )
+	EVENT( EV_Activate,			idTrigger_Multi::Event_Trigger )
+	EVENT( EV_TriggerAction,	idTrigger_Multi::Event_TriggerAction )
 EVENT( EV_TriggerExit, idTrigger_Multi::Event_Exit )
 
 // RAVEN BEGIN
@@ -283,6 +287,7 @@ idTrigger_Multi::idTrigger_Multi( void ) {
 	touchClient = false;
 	touchOther = false;
 	touchVehicle = false;
+	touchSpec = false;
 	triggerFirst = false;
 	triggerWithSelf = false;
 	buyZoneTrigger = 0;
@@ -328,6 +333,22 @@ void idTrigger_Multi::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( touchVehicle );
 	savefile->ReadBool( triggerFirst );
 	savefile->ReadBool( triggerWithSelf );
+}
+
+/*
+================
+idTrigger_Multi::IsTeleporter
+
+Returns true if there is a single target, which is a teleporter
+================
+*/
+bool idTrigger_Multi::IsTeleporter( void ) const {
+	if ( targets.Num() != 1 ) {
+		return false;
+	}
+
+	idEntity *target = targets[ 0 ].GetEntity();
+	return ( target != NULL ) && target->IsType( idPlayerStart::GetClassType() );
 }
 
 /*
@@ -398,7 +419,19 @@ void idTrigger_Multi::Spawn( void ) {
 		GetPhysics()->SetContents( CONTENTS_TRIGGER );
 	}
 
-	BecomeActive( TH_THINK );
+	if ( controlZoneTrigger > 0 ) {
+		BecomeActive( TH_THINK );
+	}
+}
+
+/*
+================
+idTrigger_Multi::FindTargets
+================
+*/
+void idTrigger_Multi::Event_FindTargets( void ) {
+	FindTargets();
+	touchSpec = !spawnArgs.GetBool( "noSpec", IsTeleporter() ? "0" : "1" );
 }
 
 /*
@@ -408,7 +441,7 @@ idTrigger_Multi::CheckFacing
 */
 bool idTrigger_Multi::CheckFacing( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "facing" ) ) {
-		if ( !activator->IsType( idPlayer::GetClassType() ) ) {
+		if ( !activator || !activator->IsType( idPlayer::GetClassType() ) ) {
 			return true;
 		}
 		idPlayer *player = static_cast< idPlayer* >( activator );
@@ -564,10 +597,16 @@ void idTrigger_Multi::Event_Trigger( idEntity *activator ) {
 }
 
 
+static bool IsEligibleDeadZoneController( idPlayer *player, bool requiresToken ) {
+	return player != NULL && player->health > 0 && !player->spectating &&
+		!player->wantSpectate && player->team >= TEAM_MARINE && player->team < TEAM_MAX &&
+		( !requiresToken || player->PowerUpActive( POWERUP_DEADZONE ) );
+}
+
 void idTrigger_Multi::HandleControlZoneTrigger()
 {
-	// This only does something in multiplayer
-	if ( !gameLocal.isMultiplayer )
+	// This only does something in multiplayer with gameType == DeadZone
+	if ( !gameLocal.isMultiplayer || gameLocal.isClient || gameLocal.gameType != GAME_DEADZONE )
 		return;
 
 	const int TEAM_DEADLOCK = 2;
@@ -575,30 +614,37 @@ void idTrigger_Multi::HandleControlZoneTrigger()
 	int pCount = 0;
 	int count = 0, controllingTeam = TEAM_NONE;
 	count = playersInTrigger.Num();
+	const bool requiresToken = spawnArgs.GetBool( "requiresDeadZonePowerup", "1" );
+	bool haveController = false;
+	bool contested = false;
 
 	for ( int i = 0; i<count; i++ )
 	{
-		// No token? Ignore em!
-		if ( spawnArgs.GetBool("requiresDeadZonePowerup", "1") && !playersInTrigger[i]->PowerUpActive( POWERUP_DEADZONE ) )
+		idPlayer *player = playersInTrigger[ i ].GetEntity();
+		// Eligibility can change between touch collection and this update.
+		if ( !IsEligibleDeadZoneController( player, requiresToken ) )
 			continue;
 
-		if ( spawnArgs.GetBool("requiresDeadZonePowerup", "1") )
-		{
-			pCount++;
+		// Token-free custom zones still accrue one unit per eligible player.
+		pCount++;
+
+		int team = player->team;
+
+		if ( !haveController ) {
+			controllingTeam = player->team;
+			haveController = true;
 		}
-
-		int team = playersInTrigger[i]->team;
-
-		if ( i == 0 )
-			controllingTeam = playersInTrigger[i]->team;
 
 		// Assign the controlling team based on the first player
 		// for zones that accept both.
 		if ( team != controllingTeam )
 		{
-			controllingTeam = TEAM_DEADLOCK;
-			pCount = 0;
+			contested = true;
 		}
+	}
+	if ( contested ) {
+		controllingTeam = TEAM_DEADLOCK;
+		pCount = 0;
 	}
 
 	if ( controllingTeam != controlZoneTrigger-1 && controlZoneTrigger != 3 )
@@ -641,10 +687,9 @@ void idTrigger_Multi::HandleControlZoneTrigger()
 	/// Report individual credits
 	for( int i = 0; i < count; i++ )
 	{
-		idPlayer* player = playersInTrigger[i];
+		idPlayer* player = playersInTrigger[i].GetEntity();
 
-		// No token? Ignore em!
-		if ( spawnArgs.GetBool("requiresDeadZonePowerup", "1") && !player->PowerUpActive( POWERUP_DEADZONE ) )
+		if ( !IsEligibleDeadZoneController( player, requiresToken ) )
 			continue;
 
 		int team = player->team;
@@ -672,6 +717,11 @@ void idTrigger_Multi::Think()
 	// Control zone handling
 	if ( controlZoneTrigger > 0 ) 
 		HandleControlZoneTrigger();
+}
+
+void idTrigger_Multi::ThinkMatchPaused( int deltaMsec ) {
+	idTrigger::ThinkMatchPaused( deltaMsec );
+	mpMatchShiftOptionalDeadline( nextTriggerTime, deltaMsec );
 }
 
 /*
@@ -710,7 +760,7 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		);
 	}
 
-	if( triggerFirst ) {
+	if( !other || triggerFirst ) {
 		return;
 	}
 
@@ -730,6 +780,7 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 				return;
 			}
 			if ( static_cast< idPlayer * >( other )->spectating ) {
+				Event_SpectatorTouch( other, trace );
 				return;
 			}
 
@@ -746,12 +797,40 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		    // Control zone handling
 		    if ( controlZoneTrigger > 0 ) {
 			    idPlayer *p = static_cast< idPlayer * >( other );
-				if ( p->PowerUpActive(POWERUP_DEADZONE) || !spawnArgs.GetBool("requiresDeadZonePowerup", "1") )
-					playersInTrigger.Append(p);
+				if ( IsEligibleDeadZoneController( p, spawnArgs.GetBool( "requiresDeadZonePowerup", "1" ) ) ) {
+					bool alreadyIn = false;
+					for ( int idx = 0; idx < playersInTrigger.Num(); idx++ ) {
+						if ( playersInTrigger[ idx ].GetEntity() == p ) {
+							alreadyIn = true;
+							break;
+						}
+					}
+					if ( !alreadyIn ) {
+						idEntityPtr<idPlayer> playerPtr = p;
+						playersInTrigger.Append( playerPtr );
+					}
+				}
 		    }
 
 		} else if ( !touchOther ) {
-			return;
+			// openQ4: Horde monsters route through MP teleporter triggers even when the map omitted anyTouch.
+			bool allowHordeTeleporter = false;
+			if ( gameLocal.isMultiplayer && !gameLocal.isClient && gameLocal.gameType == GAME_HORDE &&
+				touchClient && other->IsType( idAI::GetClassType() ) &&
+				other->health > 0 && !static_cast< idAI * >( other )->aifl.dead &&
+				static_cast< idAI * >( other )->HordeTargeting() ) {
+				for ( int t = 0; t < targets.Num(); t++ ) {
+					idEntity *dest = targets[ t ].GetEntity();
+					if ( dest != NULL && dest->IsType( idPlayerStart::GetClassType() ) &&
+						idStr::Icmp( dest->spawnArgs.GetString( "classname" ), "info_player_teleport" ) == 0 ) {
+						allowHordeTeleporter = true;
+						break;
+					}
+				}
+			}
+			if ( !allowHordeTeleporter ) {
+				return;
+			}
 		}
 	}
 
@@ -813,6 +892,46 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 	if ( delay > 0 ) {
 		// don't allow it to trigger again until our delay has passed
 		nextTriggerTime += SEC2MS( delay + random_delay * gameLocal.random.CRandomFloat() );
+		PostEventSec( &EV_TriggerAction, delay, other );
+	} else {
+		TriggerAction( other );
+	}
+}
+
+/*
+================
+idTrigger_Multi::Event_Touch
+================
+*/
+void idTrigger_Multi::Event_SpectatorTouch( idEntity *other, trace_t *trace ) {
+	idPlayer *player;
+
+	if ( !touchSpec ) {
+		return;
+	}
+
+	if ( !other || !other->IsType( idPlayer::GetClassType() ) ) {
+		return;
+	}
+
+	player = static_cast< idPlayer* >( other );
+	if ( !player->spectating ) {
+		return;
+	}
+
+	if ( player->lastSpectateTeleport > (gameLocal.time - 1000) ) {
+		// can't retrigger until the wait is over
+		return;
+	}
+
+	if ( !CheckFacing( other ) ) {
+		return;
+	}
+
+	player->lastSpectateTeleport = gameLocal.time + 1;
+	if ( delay > 0 ) {
+		// don't allow it to trigger again until our delay has passed
+		player->lastSpectateTeleport += SEC2MS( delay + random_delay * gameLocal.random.CRandomFloat() );
 		PostEventSec( &EV_TriggerAction, delay, other );
 	} else {
 		TriggerAction( other );
@@ -951,6 +1070,11 @@ void idTrigger_EntityName::Spawn( void ) {
 	if ( !spawnArgs.GetBool( "noTouch" ) ) {
 		GetPhysics()->SetContents( CONTENTS_TRIGGER );
 	}
+}
+
+void idTrigger_EntityName::ThinkMatchPaused( int deltaMsec ) {
+	idTrigger::ThinkMatchPaused( deltaMsec );
+	mpMatchShiftOptionalDeadline( nextTriggerTime, deltaMsec );
 }
 
 /*
@@ -1202,14 +1326,14 @@ idTrigger_Timer::Event_Use
 void idTrigger_Timer::Event_Use( idEntity *activator ) {
 	// if on, turn it off
 	if ( on ) {
-		if ( offName.Length() && offName.Icmp( activator->GetName() ) ) {
+		if ( offName.Length() && ( !activator || offName.Icmp( activator->GetName() ) ) ) {
 			return;
 		}
 		on = false;
 		CancelEvents( &EV_Timer );
 	} else {
 		// turn it on
-		if ( onName.Length() && onName.Icmp( activator->GetName() ) ) {
+		if ( onName.Length() && ( !activator || onName.Icmp( activator->GetName() ) ) ) {
 			return;
 		}
 		on = true;
@@ -1386,6 +1510,13 @@ void idTrigger_Hurt::Spawn( void ) {
 	}
 }
 
+void idTrigger_Hurt::ThinkMatchPaused( int deltaMsec ) {
+	idTrigger::ThinkMatchPaused( deltaMsec );
+	if ( on ) {
+		mpMatchShiftTimeOrigin( nextTime, deltaMsec );
+	}
+}
+
 /*
 ================
 idTrigger_Hurt::Event_Touch
@@ -1397,6 +1528,10 @@ void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
 		 ( other == NULL || !other->CanTakeDamage( ) || spawnArgs.GetBool( "inactive" ) ||
 		   ( spawnArgs.GetBool( "falling_hurt" ) && other->health <= 0 ) ) ) {
+		return;
+	}
+
+	if ( !other ) {
 		return;
 	}
 
@@ -1421,8 +1556,9 @@ void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 
 		// openQ4: "velscale" scales the speed of whatever it hurts, as The
 		// Awakening's game code did; its m07 race tracks slow a speeder bike
-		// that strays into the rocks this way. No retail map sets it.
-		const float velScale = spawnArgs.GetFloat( "velscale", "1" );
+		// that strays into the rocks this way. No retail map sets it. Campaign
+		// only: the multiplayer library never read it.
+		const float velScale = gameLocal.isMultiplayer ? 1.0f : spawnArgs.GetFloat( "velscale", "1" );
 		if ( velScale != 1.0f && other->GetPhysics() != NULL ) {
 			other->GetPhysics()->SetLinearVelocity( other->GetPhysics()->GetLinearVelocity() * velScale );
 		}

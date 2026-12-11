@@ -54,6 +54,14 @@ def prompt_style(style: int) -> list[str]:
     return [f'set in_promptStyle {style}', f'testPromptDevice {"controller" if style else "desktop"}']
 
 
+# The CVars the DISPLAY page's EXPERIMENTAL rows set, read back.
+EXPERIMENTAL_SETTINGS = ['r_rendererFroxelVolumetrics', 'r_volumetricResolution', 'r_rendererSSR', 'r_rendererSSGI',
+                         'r_rayTracing', 'r_rendererDynamicResolution', 'r_dynamicResolutionMinScale', 'r_gpuSkinning',
+                         'r_md5Subdivision']
+# The video capture CVars the GAME OPTIONS page's VIDEO CAPTURE rows set, read back.
+VIDEO_SETTINGS = ['com_videoFormat', 'com_videoQuality', 'com_videoFPS', 'com_videoHeight', 'com_videoAudio', 'com_videoTiming']
+
+
 def menu_step(direction: str) -> list[str]:
     """Steps that press one semantic menu direction (no device input) and
     report where the focus went."""
@@ -229,6 +237,17 @@ SCENARIOS = {
         'waitMsec 1050', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/campaignskill-chapters.tga"',
         'openq4_retainedGui focus chapter_back', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 1200', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/campaignskill-chapters-back.tga"',
+    ]),
+    # START on the campaign's difficulty page starts the campaign: the title
+    # fades to black and the start-up view takes over at once, presenting
+    # until the loading screen (ui_retainedCaptureLoadFade captures each step).
+    'campaignstart': (None, [
+        'waitMsec 4000', 'campaignMenu', 'waitMsec 1200',
+        'openq4_retainedGui focus campaign', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1200', 'openq4_retainedGui focus quake4', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 400', 'openq4_retainedGui focus newgame', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1200', 'openq4_retainedGui focus start', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        AFTER_MAP, 'ui_retainedStatus', 'screenshot "screenshots/campaignstart-level.tga"',
     ]),
     'pause': ('game/airdefense1', [
         'openq4_assertMenuActivation 10000', 'waitMsec 1200', 'ui_retainedStatus', 'screenshot "screenshots/pause.tga"',
@@ -604,6 +623,25 @@ SCENARIOS = {
         'screenshot "screenshots/system-mp-game.tga"', 'openq4_system back', 'waitMsec 1500', 'openq4_system report',
         'openq4_guiGet desktop::active', 'openq4_guiGet desktop::curr', 'screenshot "screenshots/system-mp-game-back.tga"',
     ]),
+    # In a level, the Display page's EXPERIMENTAL tab: every preview starts
+    # off; each row sets its CVar at once (read back after the steps), the
+    # detail and minimum lists unfold once their switches are on, and the
+    # Menu button returns to the pause menu, whose game view behind it draws
+    # the effects (rendererVolumetricStatus reports them effective).
+    'system-experimental-map': ('game/airdefense1', [
+        'openq4_assertMenuActivation 10000', 'waitMsec 1500', 'GuiEvent fromMp_toSystem', 'waitMsec 2500', 'openq4_system report',
+        'openq4_retainedGui event tab_experimental', 'waitMsec 600', 'openq4_retainedGui report', *EXPERIMENTAL_SETTINGS,
+        'screenshot "screenshots/system-experimental.tga"',
+        'openq4_retainedGui focus settings_volumetric_detail', 'openq4_retainedGui report',
+        *[step for ident in ('settings_volumetrics', 'settings_ssr', 'settings_ssgi', 'settings_dynamic_resolution',
+                             'settings_gpu_skinning') for step in (f'openq4_retainedGui focus {ident}', *menu_step('accept'))],
+        'openq4_retainedGui focus settings_volumetric_detail', *menu_step('accept'), *menu_step('down'), *menu_step('accept'),
+        'openq4_retainedGui focus settings_dynamic_minimum', *menu_step('accept'), *menu_step('down'), *menu_step('accept'),
+        'waitMsec 600', *EXPERIMENTAL_SETTINGS, 'openq4_retainedGui focus settings_ssr', 'waitMsec 1200',
+        'screenshot "screenshots/system-experimental-on.tga"',
+        'openq4_retainedGui event onMenuButton', 'waitMsec 2500', 'ui_retainedStatus', 'rendererVolumetricStatus', 'gfxInfo',
+        'screenshot "screenshots/system-experimental-game.tga"',
+    ]),
     # Opted into, a SYSTEM page that cannot load: the multiplayer route opens the stock page.
     'fallback-system-mp': (None, [
         'waitMsec 4000', 'GuiEvent fromMp_toSystem', 'waitMsec 2500', 'openq4_guiGet p_settings_sys::visible',
@@ -878,7 +916,7 @@ SCENARIOS = {
         'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0', 'openq4_retainedGui menu accept 1',
         'openq4_retainedGui menu accept 0', 'waitMsec 2000', 'ui_model', 'openq4_retainedGui report',
         'screenshot "screenshots/playersetup-model.tga"',
-        'openq4_retainedGui focus "setup-rail-3"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'openq4_retainedGui focus "setup-rail"', 'openq4_retainedGui menu right 1', 'openq4_retainedGui menu right 0',
         'waitMsec 600', 'ui_hitscanTint',
         'openq4_retainedGui focus "setup-rotation"', 'openq4_retainedGui menu right 1', 'openq4_retainedGui menu right 0',
         'openq4_retainedGui menu right 1', 'openq4_retainedGui menu right 0', 'waitMsec 800', 'openq4_retainedGui report',
@@ -1164,10 +1202,45 @@ SCENARIOS = {
         'openq4_retainedGui focus audio_device', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 600', 'openq4_retainedGui report', 'screenshot "screenshots/audio-devices.tga"',
         'openq4_retainedGui menu back 1', 'openq4_retainedGui menu back 0', 'waitMsec 400',
-        'openq4_retainedGui focus audio_subtitle_size', 'waitMsec 400', 'openq4_retainedGui report',
-        'screenshot "screenshots/audio-subtitles.tga"',
+        'openq4_retainedGui focus audio_retail', 'waitMsec 400', 'openq4_retainedGui report',
+        'screenshot "screenshots/audio-effects.tga"',
         'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_guiGet p_settings_audio::visible',
         'screenshot "screenshots/audio-back.tga"',
+    ]),
+    # Settings rows that are on or off are check boxes, and the dialogue
+    # subtitles stand on GAME OPTIONS' ACCESSIBILITY tab: Dialogue Subtitles
+    # toggles there; a press on the page's background, the pointer placed
+    # without a device, lets go of the focus (report's focus=), and Down
+    # resumes on the row it left; Invert Mouse on CONTROLS' MOUSE tab is a
+    # check box over m_pitch's sign; AUDIO has no subtitle rows left.
+    'settings-checkboxes': (None, [
+        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_gameoptions',
+        'waitMsec 1500', 'openq4_retainedGui event tab_accessibility', 'waitMsec 600',
+        'openq4_retainedGui focus game_subtitles', 'waitMsec 400', 'openq4_retainedGui report',
+        'screenshot "screenshots/checkboxes-accessibility.tga"',
+        'ui_subtitles', *menu_step('accept'), 'ui_subtitles', *menu_step('accept'), 'ui_subtitles',
+        'openq4_retainedGui pointer 160 330', 'waitMsec 300', 'openq4_retainedGui report', 'openq4_retainedGui click',
+        'waitMsec 400', 'openq4_retainedGui report', 'screenshot "screenshots/checkboxes-deselected.tga"',
+        *menu_step('down'), 'openq4_retainedGui report',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_guiAction set_b_controls', 'waitMsec 1500',
+        'openq4_retainedGui event tab_mouse', 'waitMsec 600', 'openq4_retainedGui focus controls_invertmouse', 'waitMsec 400',
+        'screenshot "screenshots/checkboxes-mouse.tga"',
+        'm_pitch', *menu_step('accept'), 'm_pitch', 'screenshot "screenshots/checkboxes-mouse-inverted.tga"',
+        *menu_step('accept'), 'm_pitch',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_guiAction set_b_audio', 'waitMsec 1500',
+        'openq4_retainedGui report', 'screenshot "screenshots/checkboxes-audio.tga"',
+    ]),
+    # SYSTEM's V-Sync and Expand Across Displays are check boxes: Accept on
+    # V-Sync drafts the other setting (openq4_system report's draft).
+    'settings-checkboxes-system': (None, [
+        'waitMsec 14000', 'openq4_retainedGui focus nav_settings', *menu_step('accept'), 'waitMsec 1200',
+        'openq4_retainedGui focus display', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'openq4_retainedGui event tab_screen', 'waitMsec 600',
+        'openq4_retainedGui focus settings_vsync', 'waitMsec 400', 'openq4_retainedGui widget settings_vsync',
+        'openq4_guiGet draftVSync', 'screenshot "screenshots/checkboxes-system.tga"',
+        *menu_step('accept'), 'waitMsec 400', 'openq4_retainedGui widget settings_vsync', 'openq4_guiGet draftVSync',
+        'screenshot "screenshots/checkboxes-system-vsync.tga"',
+        'openq4_retainedGui pointer 600 120', 'waitMsec 300', 'openq4_retainedGui click', 'waitMsec 400', 'openq4_retainedGui report',
     ]),
     # The retained GAME OPTIONS page (UI-01): the GAME OPTIONS button opens it
     # on GENERAL's first row; the HUD tab's custom crosshair turns on and steps
@@ -1208,6 +1281,71 @@ SCENARIOS = {
         'screenshot "screenshots/game-mp-game.tga"', 'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_retainedGui report',
         'openq4_guiGet desktop::active', 'openq4_guiGet desktop::curr', 'screenshot "screenshots/game-mp-game-back.tga"',
     ]),
+    # The video capture rows (recordVideo): GENERAL's VIDEO CAPTURE section
+    # steps each of its CVars from the page, a GIF leaves Record Sound nothing
+    # to do, and CONTROLS > OTHER ends with Record Video (toggleVideo).
+    'game-video': (None, [
+        'waitMsec 9000', *VIDEO_SETTINGS, 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_gameoptions',
+        'waitMsec 1500', 'openq4_retainedGui focus game_videoformat', 'waitMsec 400', 'openq4_retainedGui report',
+        'screenshot "screenshots/game-video.tga"',
+        *menu_step('accept'), *menu_step('down'), *menu_step('accept'),
+        'openq4_retainedGui focus game_videoquality', *menu_step('right'),
+        'openq4_retainedGui focus game_videofps', *menu_step('accept'), *menu_step('up'), *menu_step('accept'),
+        'openq4_retainedGui focus game_videoheight', *menu_step('accept'), *menu_step('down'), *menu_step('accept'),
+        'openq4_retainedGui focus game_videoaudio', *menu_step('accept'),
+        'openq4_retainedGui focus game_videotiming', *menu_step('accept'), *menu_step('down'), *menu_step('accept'),
+        'waitMsec 400', *VIDEO_SETTINGS, 'screenshot "screenshots/game-video-set.tga"',
+        'set com_videoFormat gif', 'waitMsec 400', 'openq4_retainedGui focus game_videoaudio', 'openq4_retainedGui report',
+        'screenshot "screenshots/game-video-gif.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'bind F10 toggleVideo', 'openq4_guiAction set_b_controls', 'waitMsec 1500',
+        'openq4_retainedGui event tab_other', 'waitMsec 500', 'openq4_retainedGui focus controls_bind_51',
+        'waitMsec 400', 'openq4_retainedGui report', 'screenshot "screenshots/controls-record-video.tga"',
+    ]),
+    # In a level: the in-game menu's GAME OPTIONS route opens the page, its
+    # rows choose an AVI (which needs no FFmpeg) at 30 frames a second, and
+    # the Record Video command (toggleVideo) records with them.
+    'game-video-map': ('game/airdefense1', [
+        'openq4_assertMenuActivation 10000', 'waitMsec 1500', 'GuiEvent fromMp_toGameoptions', 'waitMsec 2000',
+        'openq4_retainedGui report', 'openq4_retainedGui focus game_videoformat', *menu_step('accept'),
+        *[step for _ in range(4) for step in menu_step('down')], *menu_step('accept'),
+        'openq4_retainedGui focus game_videofps', *menu_step('accept'), *menu_step('up'), *menu_step('accept'),
+        'waitMsec 400', *VIDEO_SETTINGS, 'screenshot "screenshots/game-video-map.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'toggleVideo videomenu', 'waitMsec 3000', 'toggleVideo', 'waitMsec 3000',
+    ]),
+    # The classic pages (ui_retained 0): Game Options ends with VIDEO CAPTURE,
+    # reached by its section, its rows following their CVars, and Controls >
+    # Other ends with Record Video.
+    'game-video-stock': (None, [
+        'waitMsec 9000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_gameoptions', 'waitMsec 1500',
+        'openq4_guiSet gui::game_section_choice 8', 'openq4_guiSet gui::gui_set_game_scroll 94', 'waitMsec 1000',
+        'openq4_guiGet set_game_video::visible', 'openq4_guiGet set_game_videotiming::visible', 'openq4_guiGet set_game_content::rect',
+        'screenshot "screenshots/stock-video.tga"',
+        'set com_videoFormat webm', 'set com_videoQuality 65', 'set com_videoFPS 30', 'set com_videoHeight 1080',
+        'set com_videoAudio 0', 'set com_videoTiming realtime', 'waitMsec 800', 'screenshot "screenshots/stock-video-set.tga"',
+        'bind F10 toggleVideo', 'openq4_guiAction set_b_controls', 'waitMsec 1500', 'openq4_guiAction set_b_controls_4', 'waitMsec 800',
+        'waitMsec 400', 'openq4_guiGet set_ctrls_other_video::visible', 'screenshot "screenshots/stock-record-video.tga"',
+    ]),
+    # Stereoscopic 3D (r_stereo3D): VIRTUAL REALITY's second column ends with
+    # its section; its depth rows are dimmed while it is off, and choosing Side
+    # by Side lays the menu itself out in both halves of the window.
+    'game-stereo': (None, [
+        'waitMsec 9000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_gameoptions',
+        'waitMsec 1500', 'openq4_retainedGui event tab_vr', 'waitMsec 500', 'openq4_retainedGui focus game_stereo3d',
+        'waitMsec 400', 'openq4_retainedGui report', 'screenshot "screenshots/game-stereo.tga"',
+        *menu_step('accept'), *menu_step('down'), *menu_step('accept'),
+        'waitMsec 800', 'r_stereo3D', 'openq4_retainedGui focus game_stereoswap', *menu_step('accept'),
+        'waitMsec 800', 'r_stereoSwapEyes', 'screenshot "screenshots/game-stereo-set.tga"',
+    ]),
+    # The classic page: Game Options ends with STEREOSCOPIC 3D, reached by its
+    # section, its rows following their CVars.
+    'game-stereo-stock': (None, [
+        'waitMsec 9000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_gameoptions', 'waitMsec 1500',
+        'openq4_guiSet gui::game_section_choice 9', 'openq4_guiSet gui::gui_set_game_scroll 99', 'waitMsec 1000',
+        'openq4_guiGet set_game_stereo::visible', 'openq4_guiGet set_game_stereoswap::visible', 'openq4_guiGet set_game_content::rect',
+        'screenshot "screenshots/stock-stereo.tga"',
+        'set r_stereo3D 4', 'set r_stereoSeparation 3', 'set r_stereoConvergence 160', 'set r_stereoSwapEyes 1', 'waitMsec 800',
+        'screenshot "screenshots/stock-stereo-set.tga"',
+    ]),
     # The settings tree (UI-01): every tab of every settings sub-page, as the
     # settings tree audit of 20 November 2026 laid them out, each reached by
     # its tab event from the SETTINGS page and left with Back.
@@ -1226,15 +1364,18 @@ SCENARIOS = {
         'ui_retainedStatus',
     ]),
     # The DISPLAY rows the audit added (Frame Rate Cap, Anisotropic Filtering,
-    # Shadow Maps, Motion Blur) edit the draft, and APPLY CHANGES sets their
+    # Shadows' shadow-map levels, Motion Blur) edit the draft, and APPLY CHANGES sets their
     # CVars: each is stepped, applied and read back.
     'settings-tree-apply': (None, [
         'waitMsec 15000', 'com_maxfps', 'image_anisotropy', 'r_useShadowMap', 'r_motionBlur',
         'openq4_guiAction main_b_settings', 'waitMsec 2000', 'openq4_guiAction set_b_system', 'waitMsec 2000',
-        *[command for tab, row, step in (('screen', 'settings_framecap', 'right'), ('image', 'settings_anisotropy', 'left'),
-                                         ('effects', 'settings_shadowmaps', 'accept'), ('effects', 'settings_motionblur', 'accept'))
+        *[command for tab, row, steps in (('screen', 'settings_framecap', ('right',)), ('image', 'settings_anisotropy', ('left',)),
+                                          # Shadows' list, opened and moved one level down it.
+                                          ('effects', 'settings_shadows', ('accept', 'down', 'accept')),
+                                          ('effects', 'settings_motionblur', ('accept',)))
           for command in (f'openq4_retainedGui event tab_{tab}', 'waitMsec 500', f'openq4_retainedGui focus {row}',
-                          *menu_step(step), 'waitMsec 400', 'openq4_retainedGui event apply', 'waitMsec 2500')],
+                          *[part for step in steps for part in menu_step(step)], 'waitMsec 400', 'openq4_retainedGui event apply',
+                          'waitMsec 2500')],
         'screenshot "screenshots/tree-apply.tga"', 'com_maxfps', 'image_anisotropy', 'r_useShadowMap', 'r_motionBlur',
     ]),
     # The retained CONTROLS page (UI-01): the CONTROLS button opens the page on Move
@@ -1316,6 +1457,54 @@ SCENARIOS = {
     # Opted into, DISPLAY on the SETTINGS page goes one level deeper to the
     # SYSTEM page, captured mid-change and presented; its Back climbs out onto
     # DISPLAY mid-change and at rest.
+    # Menu tooltips (retained_tooltips, WID-012) on GAME OPTIONS: focus a
+    # program set shows none; a keyed step shows the focused row's after
+    # 500 ms, under it; a key hides it; the pointer's row shows its own after
+    # 300 ms beside the pointer; a click hides it; on ACCESSIBILITY the second
+    # column's; and with ui_tooltips 0 none. Each `inspect tooltip` reports the
+    # card's display and bounds.
+    'settings-tooltips': (None, [
+        'waitMsec 9500', 'openq4_retainedGui focus nav_settings', *menu_step('accept'), 'waitMsec 1200',
+        'openq4_retainedGui focus game', *menu_step('accept'), 'waitMsec 1500',
+        'openq4_retainedGui focus game_autoreload', 'waitMsec 900', 'openq4_retainedGui inspect tooltip',
+        *menu_step('down'), 'waitMsec 400', 'openq4_retainedGui inspect tooltip', 'openq4_retainedGui inspect tooltip-text',
+        'screenshot "screenshots/tooltip-focus.tga"',
+        'openq4_retainedGui menu right 1', 'openq4_retainedGui menu right 0', 'waitMsec 900', 'openq4_retainedGui inspect tooltip',
+        'openq4_retainedGui pointer 150 170', 'waitMsec 600', 'openq4_retainedGui report', 'openq4_retainedGui inspect tooltip',
+        'screenshot "screenshots/tooltip-pointer.tga"',
+        'openq4_retainedGui click', 'waitMsec 600', 'openq4_retainedGui inspect tooltip',
+        'openq4_retainedGui event tab_accessibility', 'waitMsec 600', 'openq4_retainedGui pointer 470 110', 'waitMsec 600',
+        'openq4_retainedGui report', 'openq4_retainedGui inspect tooltip', 'screenshot "screenshots/tooltip-accessibility.tga"',
+        'set ui_tooltips 0', 'openq4_retainedGui pointer 470 135', 'waitMsec 900', 'openq4_retainedGui report',
+        'openq4_retainedGui inspect tooltip', 'set ui_tooltips 1',
+    ]),
+    # Show and hide transitions (docs/dev/ui/transitions.md) on GAME OPTIONS,
+    # each caught mid-flight and at rest: a tooltip's 80 ms exit (`inspect
+    # tooltip` reports its opacity while it stays shown, then none), a tab's
+    # 220 ms slide both ways (the arriving page part way in, the one leaving
+    # part way out), and a list's 100 ms entrance and 80 ms exit.
+    'menu-transitions': (None, [
+        'waitMsec 9500', 'openq4_retainedGui focus nav_settings', *menu_step('accept'), 'waitMsec 1200',
+        'openq4_retainedGui focus game', *menu_step('accept'), 'waitMsec 1500',
+        'openq4_retainedGui pointer 150 170', 'waitMsec 600', 'openq4_retainedGui inspect tooltip',
+        'openq4_retainedGui pointer 320 6', 'waitMsec 30', 'openq4_retainedGui inspect tooltip',
+        'screenshot "screenshots/transition-tooltip-leaving.tga"',
+        'waitMsec 300', 'openq4_retainedGui inspect tooltip',
+        'openq4_retainedGui event tab_hud', 'waitMsec 40',
+        'openq4_retainedGui inspect "game-page-hud"', 'openq4_retainedGui inspect "game-page-general"',
+        'screenshot "screenshots/transition-tab-forward.tga"', 'waitMsec 500',
+        'openq4_retainedGui inspect "game-page-hud"', 'openq4_retainedGui inspect "game-page-general"',
+        'screenshot "screenshots/transition-tab-rest.tga"',
+        'openq4_retainedGui event tab_general', 'waitMsec 40',
+        'openq4_retainedGui inspect "game-page-general"', 'openq4_retainedGui inspect "game-page-hud"',
+        'screenshot "screenshots/transition-tab-back.tga"', 'waitMsec 500',
+        'openq4_retainedGui focus game_screenshotformat', 'waitMsec 100', 'openq4_retainedGui choice open game_screenshotformat',
+        'waitMsec 20', 'screenshot "screenshots/transition-list-opening.tga"', 'waitMsec 400',
+        'screenshot "screenshots/transition-list-open.tga"',
+        'openq4_retainedGui menu back 1', 'openq4_retainedGui menu back 0', 'waitMsec 20',
+        'screenshot "screenshots/transition-list-closing.tga"', 'waitMsec 400', 'openq4_retainedGui report',
+        'screenshot "screenshots/transition-list-closed.tga"',
+    ]),
     'settings-system': (None, [
         'waitMsec 14000', 'openq4_retainedGui focus nav_settings', *menu_step('accept'), 'waitMsec 1200',
         'openq4_retainedGui focus display', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
@@ -1368,15 +1557,34 @@ SCENARIOS = {
         'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report',
         'screenshot "screenshots/controls-pause-back.tga"',
     ]),
+    # DISPLAY's Shadows is one list over the presets' shadow ladder, and a row
+    # moved off its preset is marked: moved a level down its list, the row shows its
+    # reset mark and Performance Preset reads Custom; the mark returns it; a
+    # level two up is then applied and its settings read back.
+    'settings-shadows': (None, [
+        'waitMsec 15000', 'com_performancePreset', 'r_shadows', 'r_useShadowMap', 'r_shadowMapSize',
+        'openq4_guiAction main_b_settings', 'waitMsec 2000', 'openq4_guiAction set_b_system', 'waitMsec 2000',
+        'openq4_retainedGui event tab_effects', 'waitMsec 500', 'openq4_retainedGui focus settings_shadows',
+        *menu_step('accept'), 'waitMsec 400', 'screenshot "screenshots/shadows-list.tga"',
+        *menu_step('down'), *menu_step('accept'), 'screenshot "screenshots/shadows-changed.tga"',
+        'openq4_retainedGui event tab_graphics', 'waitMsec 500', 'screenshot "screenshots/shadows-preset-custom.tga"',
+        'openq4_retainedGui event tab_effects', 'waitMsec 500', 'openq4_retainedGui focus settings_shadows',
+        *menu_step('down'), 'screenshot "screenshots/shadows-mark-focused.tga"',
+        *menu_step('accept'), 'screenshot "screenshots/shadows-reset.tga"',
+        'openq4_retainedGui focus settings_shadows', *menu_step('accept'), *menu_step('down'), *menu_step('down'), *menu_step('accept'),
+        'openq4_retainedGui event apply', 'waitMsec 2500', 'screenshot "screenshots/shadows-applied.tga"',
+        'com_performancePreset', 'r_shadows', 'r_useShadowMap', 'r_shadowMapSize', 'r_shadowMapPointSize', 'r_shadowMapPointLights',
+        'r_shadowMapAtlasSize', 'r_shadowMapCSM', 'r_shadowMapMaxUpdatesPerView',
+    ]),
     # The settings tree over the paused game: GAME OPTIONS' ACCESSIBILITY tab,
-    # then DISPLAY's Shadow Maps applied in the level, and play resumed.
+    # then DISPLAY's Shadows stepped up a level in the level, and play resumed.
     'settings-tree-pause': ('game/airdefense1', [
         'openq4_assertMenuActivation 10000', 'waitMsec 1200', 'r_useShadowMap', 'openq4_retainedGui focus nav_settings',
         *menu_step('accept'), 'waitMsec 1200', 'openq4_retainedGui focus game', *menu_step('accept'), 'waitMsec 1500',
         'openq4_retainedGui event tab_accessibility', 'waitMsec 500', 'screenshot "screenshots/tree-pause-accessibility.tga"',
         'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_retainedGui focus display', *menu_step('accept'),
-        'waitMsec 1500', 'openq4_retainedGui event tab_effects', 'waitMsec 500', 'openq4_retainedGui focus settings_shadowmaps',
-        *menu_step('accept'), 'openq4_retainedGui event apply', 'waitMsec 2500', 'r_useShadowMap',
+        'waitMsec 1500', 'openq4_retainedGui event tab_effects', 'waitMsec 500', 'openq4_retainedGui focus settings_shadows',
+        *menu_step('accept'), *menu_step('down'), *menu_step('accept'), 'openq4_retainedGui event apply', 'waitMsec 2500', 'r_useShadowMap',
         'screenshot "screenshots/tree-pause-effects.tga"', 'openq4_retainedGui event onBack', 'waitMsec 1500',
         'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_retainedGui focus nav_resume', *menu_step('accept'),
         'waitMsec 1500', 'ui_retainedStatus', 'screenshot "screenshots/tree-pause-resumed.tga"',
@@ -1598,6 +1806,19 @@ SCENARIOS = {
     ]),
     # Left and right step Create Server's Gametype with its list closed, and
     # wrap at either end.
+    # The Create Server audit (30 November 2026): every tab's sections, from its
+    # top and scrolled to its last row (the row's tooltip shows after 500 ms).
+    'createserver-sections': (None, [
+        'waitMsec 4000',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'openq4_retainedGui focus create', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2000', 'openq4_retainedGui focus "create-announce"', 'waitMsec 900', 'screenshot "screenshots/sections-match-end.tga"',
+        'openq4_retainedGui event tab_rules', 'waitMsec 500', 'openq4_retainedGui focus "create-ruleset"', 'waitMsec 900',
+        'screenshot "screenshots/sections-rules.tga"',
+        'openq4_retainedGui focus "create-forcedmodels"', 'waitMsec 900', 'screenshot "screenshots/sections-rules-end.tga"',
+        'openq4_retainedGui event tab_server', 'waitMsec 500', 'openq4_retainedGui focus "create-matchlog"', 'waitMsec 900',
+        'screenshot "screenshots/sections-server-end.tga"', 'openq4_retainedGui report',
+    ]),
     'createserver-stepping': (None, [
         'waitMsec 4000',
         'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
@@ -1747,7 +1968,8 @@ SCENARIO_FILES = {'arenafail': {
         'openq4_retainedGui menu accept 0', 'waitMsec 900', 'ui_arenaProgress', 'openq4_retainedGui report',
         'screenshot "screenshots/arenafail-browser.tga"'],
 }}
-SCENARIO_CVARS = {'mpcard-prompts': {'ui_retainedMultiplayer': '1'}, 'mpcard-triggers': {'ui_retainedMultiplayer': '1'},
+SCENARIO_CVARS = {'game-video-stock': {'ui_retained': '0'},
+                  'mpcard-prompts': {'ui_retainedMultiplayer': '1'}, 'mpcard-triggers': {'ui_retainedMultiplayer': '1'},
                   'settings-controller': {'ui_retained': '0'},
                   'mpadmin': {'bot_minPlayers': '3'}, 'mpadminremote': {'net_ip': '127.0.0.1', 'ui_autoJoin': '1', 'ui_spectate': 'Play'},
                   # An Arena match is a local multiplayer game, where the menu probe is a cheat.

@@ -36,8 +36,14 @@ struct StateDeclaration {
 	// Optional read-only view source: "aspect" is the window safe area's width
 	// over its height (the view's, without insets), "text" the text size it
 	// applies (1 to 2) and "safeLeft", "safeTop", "safeRight" and "safeBottom"
-	// the safe area's insets from the view's edges in dp, all refreshed as the
-	// runtime lays the document out.
+	// the safe area's insets from the view's edges in dp, and "physical" the
+	// physical dp (the platform's density-independent pixel) one document dp
+	// spans, and "target" the document dp a TouchTargetDp (48 physical dp)
+	// touch target spans in the touch variant, 0 in any other. The string sources "variant" (desktop, touch or vr) and "device"
+	// (desk, couch, handheld, phone, tablet or headset) name the interface
+	// variant and device class (InterfaceVariant.h), and the boolean sources
+	// "keyboard" and "mouse" whether one is attached or was used. All are
+	// refreshed as the runtime lays the document out, so a change applies live.
 	std::string view;
 	// Application string refreshed by the public GUI SetKeyBindingNames call.
 	// This is a binding lookup, never a command to execute. Applications can
@@ -148,11 +154,24 @@ struct Node;
 // values, none included: they animate as paint, never as style.
 std::string BackdropFaultCss(const Node& node);
 // A node's whole authored backdrop-filter: its soft focus or streak, then its
-// signal fault. Empty when it has none.
+// signal fault, then its death or wake optics. Empty when it has none.
 std::string NodeBackdropFilterCss(const Node& node);
 // The index of a signal fault property in dither, strength, phase order; -1
 // for any other name.
 int BackdropFaultIndex(const std::string& name);
+// A node's death optics, RmlUi's `death(<grade> <trauma> <tunnel> <pulse>
+// <focus-x> <focus-y> <strogg> <defocus>)` in the same backdrop-filter.
+// Empty unless the node declares one. Values animate as live paint inputs.
+std::string BackdropDeathCss(const Node& node);
+// The index of a death-optics property in grade, trauma, tunnel, pulse,
+// focus-x, focus-y, strogg, defocus order; -1 for any other name.
+int BackdropDeathIndex(const std::string& name);
+// A node's wake / consciousness optics, RmlUi's `wake(<focus> <lids> <drift>
+// <warmth>)` in the same backdrop-filter. Empty unless the node declares one.
+std::string BackdropWakeCss(const Node& node);
+// The index of a wake-optics property in focus, lids, drift, warmth order; -1
+// for any other name.
+int BackdropWakeIndex(const std::string& name);
 enum class ControlState { Default, Hover, Focus, Pressed, Disabled };
 enum class ControlRole { Button, Toggle, Slider, Choice, Number, Scrollbar };
 // The menu input an unfocusable prompt button replays (Control::input).
@@ -165,7 +184,8 @@ struct SliderSpec {
 	double minimum = 0, maximum = 1, step = 1;
 	unsigned decimals = 0;
 	bool vertical = false;
-	std::string track, fill, thumb, valueText;
+	bool rainbow = false;
+	std::string track, fill, thumb, valueText, swatch, thumbFill;
 };
 struct ChoiceOption {
 	std::string id, node, label;
@@ -216,7 +236,9 @@ struct NumberSpec {
 	// field (a password) presents one '*' per character, never hands its text
 	// to the clipboard or the native text services, and otherwise edits as any
 	// text field; its text is still its value, in document state and snapshots.
-	bool allowEmpty = false, masked = false;
+	// `colorEscapes` hides Quake 4 caret color escapes while rendering painted
+	// glyphs and opening the color editor instrument popover during active edits.
+	bool allowEmpty = false, masked = false, colorEscapes = false;
 	// A positioned/clipped viewport owns direct absolute text and paint parts.
 	// Their transform is shared through the viewport; validation stays outside.
 	std::string viewport, text, selection, caret, composition, validation;
@@ -246,6 +268,10 @@ struct Control {
 	// on the focused control or Back, as its key would.
 	bool focusable = true;
 	ControlInput input = ControlInput::None;
+	// The tooltip this control explains itself with (DocumentModel::tooltip):
+	// a localization key, or a string expression whose result is one. An
+	// empty result shows none.
+	std::optional<Expression> tooltip;
 };
 // A document's detail card (section 7's hover card). While the pointer moved
 // last, the control it is over is the subject; otherwise the focused control
@@ -260,6 +286,25 @@ struct Control {
 struct DetailSpec {
 	std::string state, card;
 	double none = -1;
+};
+// A document's tooltip (section 7's small popover, WID-012). The subject is
+// chosen as the detail card's is, never under a finger. Once the pointer has
+// rested 300 ms on a control that names a tooltip, or keyboard or controller
+// focus 500 ms on one, the runtime writes the control's text to the string
+// `state` (empty while none shows) and places `card`: 12 dp after and 15 dp
+// below the pointer, flipping to the pointer's other side before it would
+// cross the view, or 4 dp under the focused control 21 dp in, over it near
+// the foot; always 16 dp inside the safe area. While one shows, the pointer
+// reaching the next control replaces it at once. Any press, key, wheel or
+// edit hides it until the subject changes, and an open list hides it.
+// `enter`, when named, is the timeline the runtime plays as a tooltip
+// appears (not as one replaces another). `leave`, when named, is the
+// timeline it plays as a tooltip goes without another taking its place: the
+// state keeps the text for the timeline's duration, so the card stays shown
+// while it fades, and empties after it. The card holds no controls and the
+// runtime owns its left and top.
+struct TooltipSpec {
+	std::string state, card, enter, leave;
 };
 struct ControlReadback {
 	StateValue value;
@@ -284,6 +329,9 @@ struct Node {
 	std::map<std::string, Value> properties;
 	std::vector<Node> children;
 	std::vector<VectorPath> paths;
+	// Shared immutable copy of paths when sourced from a document symbol so
+	// VectorGeometry references the symbol once instead of deep-copying per node.
+	std::shared_ptr<const std::vector<VectorPath>> sharedPaths;
 	// Alpha mask of this completed subtree, in the node's border-box space.
 	// An explicitly empty mask hides the subtree; absence leaves it unmasked.
 	std::optional<std::vector<VectorPath>> mask;
@@ -329,6 +377,7 @@ struct DocumentModel {
 	std::map<std::string, PresentationAlias> aliases;
 	std::map<std::string, EventProgram> events; // Case-folded public event names.
 	std::optional<DetailSpec> detail;
+	std::optional<TooltipSpec> tooltip;
 	// Reference height in dp of a view-height canvas. A stock-composition screen
 	// (title, pause, loading) lays its 4:3 canvas out at this height and scales
 	// with the view's height; zero keeps display-density layout.
@@ -341,17 +390,26 @@ struct DocumentModel {
 	// empty when the document has none.
 	std::string extensions;
 	const Node* FindNode(const std::string& id) const;
-	// Index the tree's node IDs so FindNode answers without a search. Only a
-	// tree that no longer changes may be indexed (Document indexes the model
-	// it validated); a copy or move starts unindexed and FindNode searches.
+	// O(1) ancestry and parent queries backed by the Euler-tour index built by
+	// IndexNodes(); falls back to tree traversal when unindexed.
+	bool IsDescendant(const std::string& child, const std::string& ancestor) const;
+	const Node* ParentOf(const std::string& id) const;
+	// Index the tree's node IDs so FindNode, IsDescendant, and ParentOf answer
+	// in O(1). Only a tree that no longer changes may be indexed (Document
+	// indexes the model it validated); a copy or move starts unindexed.
 	void IndexNodes();
+	struct NodeEntry {
+		const Node* node = nullptr;
+		const Node* parent = nullptr;
+		std::uint32_t tin = 0, tout = 0;
+	};
 	struct NodeIndex {
-		std::unordered_map<std::string_view, const Node*> nodes;
+		std::unordered_map<std::string_view, NodeEntry> entries;
 		NodeIndex() = default;
 		NodeIndex(const NodeIndex&) {}
 		NodeIndex(NodeIndex&&) noexcept {}
-		NodeIndex& operator=(const NodeIndex&) { nodes.clear(); return *this; }
-		NodeIndex& operator=(NodeIndex&&) noexcept { nodes.clear(); return *this; }
+		NodeIndex& operator=(const NodeIndex&) { entries.clear(); return *this; }
+		NodeIndex& operator=(NodeIndex&&) noexcept { entries.clear(); return *this; }
 	} nodeIndex;
 	// Resolve a compiled descriptor against one supplied state snapshot.
 	// No side effects; failure preserves the caller's invocation unchanged.
@@ -386,6 +444,7 @@ public:
 	bool ReplaceValue(const std::string& jsonPointer, const std::string& jsonValue,
 		std::vector<Diagnostic>& diagnostics);
 	const std::string& Source() const;
+	std::shared_ptr<const std::string> SharedSource() const;
 	const DocumentModel& Model() const;
 	// The model with its document's lifetime: a runtime part that keeps it
 	// references the loaded document instead of copying its declarations.

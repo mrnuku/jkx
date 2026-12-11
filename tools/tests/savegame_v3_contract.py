@@ -307,11 +307,12 @@ def validate_release_layout_contract(session: str, sp: str, mp: str, minimum_bui
     for source, context in ((sp, "SP GameLib"), (mp, "MP GameLib")):
         for token in (
             '#include "framework/SaveGameReleases.h"',
-            "openQ4SaveGameLayoutBuild = OpenQ4_SaveGameLayoutBuild( openQ4SaveGameCompatibilityVersion, buildNumber,",
+            "openQ4SaveGameLayoutBuild = OpenQ4_SaveGameReadLayoutBuild( openQ4SaveGameCompatibilityVersion, buildNumber,",
             "openQ4SaveGameCompatibilityVersion < OPENQ4_SAVEGAME_V2_VERSION",
             "idStr savedWireABI = OPENQ4_SAVEGAME_V2_WIRE_ABI;",
             "return openQ4SaveGameLayoutBuild >= firstBuildWithField;",
             "return OpenQ4_SaveGameHasInterpolatorCacheFlag( openQ4SaveGameLayoutBuild );",
+            "return OpenQ4_SaveGameUsesLegacyScriptReturnOps( openQ4SaveGameLayoutBuild );",
             "OpenQ4_FindSaveGameGuiRevision( name, openQ4SaveGameLayoutBuild )",
             "!GuiRecordNamesWindow( revision->currentWindow )",
         ):
@@ -321,7 +322,7 @@ def validate_release_layout_contract(session: str, sp: str, mp: str, minimum_bui
     # build can carry the same number, so only an unstamped payload is retail.
     retail_check = "savefile->GetBuildNumber() == INITIAL_RELEASE_BUILD_NUMBER"
     guarded_check = "!savefile->HasOpenQ4SaveGameCompatibilityStamp() && " + retail_check
-    for tree in ("game", "mpgame"):
+    for tree in ("game",):
         misc = read(GAME_LIBS_ROOT / f"src/{tree}/Misc.cpp")
         if misc.count(retail_check) != misc.count(guarded_check):
             raise AssertionError(f"src/{tree} reads a stamped build-1262 payload as retail 1.0")
@@ -334,7 +335,7 @@ def validate_release_layout_contract(session: str, sp: str, mp: str, minimum_bui
     require(releases_h, 'OPENQ4_SAVEGAME_V2_WIRE_ABI = "windows-msvcabi-x64-le-raw1"', "v2 implied wire ABI")
     # Liquid support arrived with v3 itself, so a v2 payload has none of its fields.
     liquid_gate = "if ( savefile->GetOpenQ4SaveGameCompatibilityVersion() >= OPENQ4_SAVEGAME_TYPED_COMPATIBILITY_VERSION ) {"
-    for tree in ("game", "mpgame"):
+    for tree in ("game",):
         for relative, first_read in (("ai/AI.cpp", "savefile->ReadInt( liquidLevel );"),
                                      ("Player.cpp", "savefile->ReadInt( (int &)previousWaterLevel );")):
             source = read(GAME_LIBS_ROOT / f"src/{tree}/{relative}")
@@ -349,22 +350,54 @@ def validate_release_layout_contract(session: str, sp: str, mp: str, minimum_bui
     extrapolate_h = read(ROOT / "src/idlib/math/Extrapolate.h")
     if re.search(r"mutable\s+bool\s+cacheValid\s*;", extrapolate_h) is None:
         raise AssertionError("idExtrapolate lost the cache flag the legacy interpolator layout omits")
-    for anim, context in ((GAME_LIBS_ROOT / "src/game/anim/Anim_Blend.cpp", "SP"), (GAME_LIBS_ROOT / "src/mpgame/anim/Anim_Blend.cpp", "MP")):
+    for anim, context in ((GAME_LIBS_ROOT / "src/game/anim/Anim_Blend.cpp", "SP"), (GAME_LIBS_ROOT / "src/game/anim/Anim_Blend.cpp", "MP")):
         source = read(anim)
         require(source, "openQ4SaveGameLegacyInterpolate_t<idAngles> angularVelocity;", f"{context} legacy joint modifier record")
         require(source, "Anim_ReadSavedJointMod( savefile, *jointMods[ i ] );", f"{context} joint modifier decoder")
     require(read(ROOT / "src/ui/Window.cpp"), "openQ4SaveGameLegacyInterpolate_t<idVec4> saved;", "GUI transition legacy layout")
 
+    # Build 3058 (ba691fc29) fixed return-conversion opcode selection in
+    # idCompiler::ParseReturnStatement (OP_STORE_BOOLTOF -> OP_STORE_FTOBOOL on
+    # shipped float-to-boolean returns) without changing statement indices or
+    # variable layout. Object class definitions (constant == true) must keep
+    # their pre-3058 global size (0 for root objects) so variables[] offsets
+    # stay aligned with retail Quake 4 and existing savegames, and pre-3058
+    # payloads must accept the legacy return-conversion checksum.
+    if constant(releases_h, "OPENQ4_SAVEGAME_BUILD_WITH_FIXED_SCRIPT_RETURN_OPS") != 3058:
+        raise AssertionError("The script return-conversion fix entered the save at build 3058 (ba691fc29)")
+    script_program = read(GAME_LIBS_ROOT / "src/game/script/Script_Program.cpp")
+    require(
+        script_program,
+        "const int globalSize = ( !constant && def->TypeDef()->Inherits( &type_object ) ) ? type_object.Size() : def->TypeDef()->Size();",
+        "idProgram::AllocDef object-class global size preservation",
+    )
+    require(
+        script_program,
+        "if ( saved_checksum != checksum && savefile->UsesOpenQ4LegacyScriptReturnOps() ) {",
+        "idProgram::Restore legacy script return-conversion checksum fallback",
+    )
+    require(
+        script_program,
+        "checksum = CalculateChecksum( sourcePositions, true );",
+        "idProgram::Restore legacy script return-conversion checksum call",
+    )
+
     # Each GUI whose edit changed its saved structure keeps the revision older payloads saved.
     revisions = re.findall(r'\{\s*"(guis/[^"]+)",\s*(\d+),\s*"(guis/savecompat/[^"]+)",\s*"([A-Za-z0-9_]+)"\s*\}', releases_h)
     if not revisions:
         raise AssertionError("SaveGameReleases.h lists no GUI content revisions")
-    pak0 = ROOT / "content/baseoq4/pak0"
+    # openQ4's packs: the stock GUIs ship in pak0, The Awakening's HUDs and their saved revisions in pak3.
+    paks = sorted(path for path in (ROOT / "content/baseoq4").glob("pak[0-9]") if path.is_dir())
+
+    def pak_file(relative: str) -> Path:
+        """Where an openQ4 pack ships a file (pak0 when none does, so a missing file names the usual place)."""
+        return next((pak / relative for pak in paks if (pak / relative).is_file()), ROOT / "content/baseoq4/pak0" / relative)
+
     # A GUI another game ships is read from openQ4's definition of it (idLegacyHudLayout::DefinitionFor).
     definitions = dict(re.findall(r'\{"(guis/[^"]+\.gui)","(guis/openq4/[^"]+\.gui)"\}', read(ROOT / "src/ui/RetainedHud.cpp")))
     for name, _build, saved_definition, current_window in revisions:
-        current = read(pak0 / definitions.get(name, name))
-        saved = read(pak0 / saved_definition)
+        current = read(pak_file(definitions.get(name, name)))
+        saved = read(pak_file(saved_definition))
         if f"windowDef {current_window}" not in current:
             raise AssertionError(f"{name} no longer defines {current_window}, its current-revision signature")
         if f"windowDef {current_window}" in saved:
@@ -382,11 +415,11 @@ def validate_source_contracts() -> None:
     sp_class_h = read(GAME_LIBS_ROOT / "src/game/gamesys/Class.h")
     sp_player = read(GAME_LIBS_ROOT / "src/game/Player.cpp")
     sp_physics_player = read(GAME_LIBS_ROOT / "src/game/physics/Physics_Player.cpp")
-    mp = read(GAME_LIBS_ROOT / "src/mpgame/gamesys/SaveGame.cpp")
-    mp_h = read(GAME_LIBS_ROOT / "src/mpgame/gamesys/SaveGame.h")
-    mp_class_h = read(GAME_LIBS_ROOT / "src/mpgame/gamesys/Class.h")
-    mp_player = read(GAME_LIBS_ROOT / "src/mpgame/Player.cpp")
-    mp_physics_player = read(GAME_LIBS_ROOT / "src/mpgame/physics/Physics_Player.cpp")
+    mp = read(GAME_LIBS_ROOT / "src/game/gamesys/SaveGame.cpp")
+    mp_h = read(GAME_LIBS_ROOT / "src/game/gamesys/SaveGame.h")
+    mp_class_h = read(GAME_LIBS_ROOT / "src/game/gamesys/Class.h")
+    mp_player = read(GAME_LIBS_ROOT / "src/game/Player.cpp")
+    mp_physics_player = read(GAME_LIBS_ROOT / "src/game/physics/Physics_Player.cpp")
     game_file_h = read(GAME_LIBS_ROOT / "src/framework/File.h")
     releases_h = read(ROOT / "src/framework/SaveGameReleases.h")
 

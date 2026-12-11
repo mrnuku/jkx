@@ -5,6 +5,7 @@ Uses the real host implementation, presentation codec and UTF-8 validation with
 counted CVar/SDL doubles. No engine, display or input-device operation is run.
 """
 from pathlib import Path
+import json
 import os
 import re
 import shutil
@@ -163,8 +164,8 @@ static void Seed() {
 MAIN = r'''
 int main() {
     Seed();SystemSettingsHost host;std::string error;StateValues original;
-    assert(SystemSettingsHost::Schema().size()==78 && host.Read(original,error));
-    assert(original.size()==78 && writes==0);
+    assert(SystemSettingsHost::Schema().size()==79 && host.Read(original,error));
+    assert(original.size()==79 && writes==0);
     assert(std::get<double>(original.at("r_brightness"))==1.2345678901234567);
     assert(original.at("r_screenFraction")==StateValue(90.0));
     assert(original.at("image_usePrecompressedTextures")==StateValue(2.0));
@@ -179,7 +180,7 @@ int main() {
     StateValues failed={{"sentinel",true}};
     assert(!host.Read(failed,error) && failed==StateValues({{"sentinel",true}}));
     brightness.flags&=~CVAR_PRIVATE;
-    StateValues defaults;assert(host.Defaults(defaults,error) && defaults.size()==78 && writes==0);
+    StateValues defaults;assert(host.Defaults(defaults,error) && defaults.size()==79 && writes==0);
     assert(defaults.at("r_brightness")==StateValue(1.0));
     assert(defaults.at("ui_retainedScale")==StateValue(1.0) && defaults.at("ui_retainedTextScale")==StateValue(1.0));
     for(const auto* key:{"ui_retainedScale","ui_retainedTextScale"}) {
@@ -379,7 +380,7 @@ int main() {
     Seed();
     localCVarSystem.variables.at("r_brightness").value="1.2junk";failed={{"sentinel",true}};
     assert(!host.Read(failed,error) && failed==StateValues({{"sentinel",true}}));
-    std::puts("SYSTEM settings host: 78-key catalog, defaults, exact decimals, validation/rollback, patch refusal and display classification passed");
+    std::puts("SYSTEM settings host: 79-key catalog, defaults, exact decimals, validation/rollback, patch refusal and display classification passed");
 }
 '''
 
@@ -401,8 +402,21 @@ def source_checks(host_source):
     # Session_menu.cpp keeps in step with r_ssao and r_ssaoMethod.
     page |= {'r_ssao', 'r_ssaoMethod'}
     catalog = set(re.findall(r'(?:Number|Boolean|String)\("(\w+)"', host_source))
+    # The classic page also carries the EXPERIMENTAL tab's Ray Tracing row. As on
+    # the retained tab, it sets its CVar at once (FindPlayerSetting, the retained
+    # settings.player.set) and stays out of the SYSTEM transaction, so no preset,
+    # Apply, Auto-Detect or Defaults touches it (docs/dev/vulkan-ray-tracing.md 8.1).
+    retained = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/settings/system.rui').read_text(encoding='utf-8'), flags=re.M))
+    experimental = {key.lower() for key in retained['extensions']['openq4']['experimental']['settings']}
+    player = function_body((ROOT / 'src/ui/UserInterfaceRetained.cpp').read_text(encoding='utf-8'), 'const PlayerSetting* FindPlayerSetting(')
+    immediate = {key for key in page if key.lower() in experimental}
+    assert {key.lower() for key in immediate} == {'r_raytracing'}, f'classic EXPERIMENTAL rows changed: {sorted(immediate)}'
+    for key in immediate:
+        assert f'{{"{key}",{{' in player, f'{key} is set at once but FindPlayerSetting has no rule for it'
+        assert key.lower() not in {name.lower() for name in catalog | preset_keys}, f'{key} is set at once and also a SYSTEM setting'
+    page -= immediate
     assert {key.lower() for key in page | preset_keys} == {key.lower() for key in catalog}
-    assert len(preset_keys) == 55 and len(catalog) == 78
+    assert len(preset_keys) == 55 and len(catalog) == 79
     renderer = (ROOT / 'src/renderer/RenderSystem_init.cpp').read_text(encoding='utf-8')
     modes = renderer.split('vidmode_t r_vidModes[] = {', 1)[1].split('};', 1)[0]
     expected = {int(mode): (int(width), int(height)) for mode, width, height in re.findall(r'\{\s*(\d+),\s*(\d+),\s*(\d+)\s*\}', modes)}

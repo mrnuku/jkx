@@ -202,7 +202,9 @@ def validate_perception_and_damage(
         "rvBot::AcquireEnemy bounded initiative reaction scale",
     )
 
-    damage = function_body(player, "void idPlayer::Damage", "idPlayer::Damage")
+    damage = function_body(player, "void idPlayer::Damage(", "idPlayer::Damage")
+    require(damage, "DamageAtContact(", "idPlayer::Damage forwards hits")
+    damage = function_body(player, "void idPlayer::DamageAtContact(", "idPlayer::DamageAtContact")
     require(
         damage,
         "gameLocal.isMultiplayer && !gameLocal.isClient && damage > 0",
@@ -539,42 +541,61 @@ def validate_weapons_aim_and_fire(bot: str, combat: str) -> None:
         "rvBot::UpdateWeapon score-margin hysteresis",
     )
 
-    projectile_gravity = function_body(
-        bot, "idVec3 rvBot::ProjectileGravity", "rvBot::ProjectileGravity"
+    weapon_proj_data = function_body(
+        bot, "const rvBot::botWeaponProjCache_t &rvBot::WeaponProjData", "rvBot::WeaponProjData"
     )
     require_all(
-        projectile_gravity,
+        weapon_proj_data,
         (
             'GetString( "def_projectile"',
             "gameLocal.FindEntityDefDict(",
             "idProjectile::GetGravity( dict )",
         ),
-        "rvBot::ProjectileGravity live projectile definition",
+        "rvBot::WeaponProjData live projectile definition",
+    )
+    projectile_gravity = function_body(
+        bot, "idVec3 rvBot::ProjectileGravity", "rvBot::ProjectileGravity"
+    )
+    require(
+        projectile_gravity,
+        "WeaponProjData( self )",
+        "rvBot::ProjectileGravity cached projectile definition",
     )
 
     update_aim = function_body(bot, "void rvBot::UpdateAim", "rvBot::UpdateAim")
+    ballistic = function_body(bot, "static void BotSolveBallisticArc", "BotSolveBallisticArc")
     require_all(
         update_aim,
         (
             "const float speed = ProjectileSpeed( self )",
             "const idVec3 gravity = ProjectileGravity( self )",
-            "foeVel - ownVel",
-            "gravity * ( -0.5f * flight * flight )",
-            "aimBelief + lead + gravityCompensation",
+            "GetPushedLinearVelocity()",
+            "foeVel - pushVel",
+            "BotSolveBallisticArc( eye, aimBelief + lead, speed, gravity, flight, gravityCompensation )",
             "aimPoint = aimBelief + lead + gravityCompensation",
         ),
         "rvBot::UpdateAim ballistic lead/gravity compensation",
     )
+    require_all(
+        ballistic,
+        (
+            "gravity * ( -0.5f * flight * flight )",
+            "const float disc = b * b - 4.0f * a * c;",
+        ),
+        "BotSolveBallisticArc closed-form bounded gravity compensation",
+    )
     # Drop is compensated in full at every skill; skill shows in the lead.
     # Scaling gravity by aimLead landed novice grenades so short that the
     # usefulness proof refused nearly every one.
-    if "flight * flight * traits.aimLead" in update_aim:
+    if "flight * flight * traits.aimLead" in update_aim or "flight * flight * traits.aimLead" in ballistic:
         raise AssertionError("rvBot::UpdateAim scales projectile drop by lead skill")
+    if "foeVel - ownVel" in update_aim:
+        raise AssertionError("rvBot::UpdateAim must not subtract non-inherited running velocity")
     require_regex(
         update_aim,
         r"for\s*\(\s*int\s+i\s*=\s*0\s*;\s*i\s*<\s*[23]\s*;.*?"
-        r"flight\s*=.*?gravityCompensation",
-        "rvBot::UpdateAim iterative ballistic flight solution",
+        r"BotSolveBallisticArc\(",
+        "rvBot::UpdateAim iterative ballistic lead with closed-form arc",
     )
     # A pure lag trails a steady runner by speed x time constant forever, and
     # a slew damped against standing still trails anything crossing the view:
@@ -588,7 +609,7 @@ def validate_weapons_aim_and_fire(bot: str, combat: str) -> None:
             "aimBelief += aimPerceivedVelocity * ( traits.aimAnticipation * dt )",
             "const idVec3 foeVel = foeVisible ? aimPerceivedVelocity : enemyLastSeenVelocity",
             "mag / dt > BOT_AIM_RATE_JUMP",
-            "const idAngles pursuitRate = foe ? aimTargetRate : ang_zero",
+            "const idAngles pursuitRate = trackingTarget ? aimTargetRate : ang_zero;",
             "( aimRate[i] - pursuitRate[i] )",
         ),
         "rvBot::UpdateAim motion anticipation and smooth pursuit",
@@ -618,7 +639,7 @@ def validate_weapons_aim_and_fire(bot: str, combat: str) -> None:
             "const bool singleShot",
             "gameLocal.time < nextSingleShotTime",
             "self->weapon->IsReady()",
-            "BotWeaponSplashRadius( self )",
+            "WeaponSplashRadius( self )",
             # The safety proof runs down the vector the weapon actually fires
             # along - the view axis, which is what rvWeapon takes its muzzle
             # axis from - and not toward aimPoint.  The cone gate above lets
@@ -698,7 +719,7 @@ def validate_weapons_aim_and_fire(bot: str, combat: str) -> None:
     require_all(
         team_splash,
         (
-            "gameLocal.IsTeamGame()",
+            "gameLocal.PlayersShareSide()",
             "teamMate->GetInstance() != shooter->GetInstance()",
             "!gameLocal.mpGame.CanPlay( teamMate )",
             "BotCombatSameTeam( shooter, teamMate )",
@@ -865,12 +886,12 @@ def validate_tactical_coherence(bot: str, header: str) -> None:
 
 def main() -> int:
     try:
-        bot = read_game("src/mpgame/bots/Bot.cpp")
-        header = read_game("src/mpgame/bots/Bot.h")
-        player = read_game("src/mpgame/Player.cpp")
-        combat = read_game("src/mpgame/bots/BotCombat.cpp")
-        objective_header = read_game("src/mpgame/bots/BotObjective.h")
-        objective = read_game("src/mpgame/bots/BotObjective.cpp")
+        bot = read_game("src/game/bots/Bot.cpp")
+        header = read_game("src/game/bots/Bot.h")
+        player = read_game("src/game/Player.cpp")
+        combat = read_game("src/game/bots/BotCombat.cpp")
+        objective_header = read_game("src/game/bots/BotObjective.h")
+        objective = read_game("src/game/bots/BotObjective.cpp")
 
         validate_perception_and_damage(bot, header, player, combat)
         validate_dodging_and_projectiles(bot, header, combat)

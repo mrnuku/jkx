@@ -80,9 +80,16 @@ static ID_INLINE int R_ModernShadowPlanner_DescriptorKey( const viewLight_t *vie
 	return ( int )( ( ( uintptr_t )viewLight ) >> 4 );
 }
 static modernShadowPlannerFairnessHistory_t rg_modernShadowPlannerFairnessHistory[MODERN_SHADOW_FAIRNESS_HISTORY_SLOTS];
+static idHashIndex rg_modernShadowPlannerFairnessPtrHash;
+static idHashIndex rg_modernShadowPlannerFairnessIdxHash;
 static int rg_modernShadowPlannerFairnessEpoch = 0;
 static int rg_modernShadowPlannerFairnessHighWater = 0;	// count of ever-allocated (valid) fairness slots; valid slots always form the prefix [0, highWater)
 static bool rg_modernShadowPlannerInitialized = false;
+
+static ID_INLINE int R_ModernShadowPlanner_FairnessPtrKey( const idRenderLightLocal *lightDef ) {
+	const uintptr_t bits = reinterpret_cast<uintptr_t>( lightDef ) >> 4;
+	return static_cast<int>( bits ^ ( bits >> 16 ) );
+}
 
 static void R_ModernShadowPlanner_SetStatus( modernShadowPlannerStats_t &stats, const char *status ) {
 	idStr::Copynz( stats.status, status != NULL ? status : "unknown", sizeof( stats.status ) );
@@ -90,6 +97,8 @@ static void R_ModernShadowPlanner_SetStatus( modernShadowPlannerStats_t &stats, 
 
 static void R_ModernShadowPlanner_ResetFairnessHistory( void ) {
 	memset( rg_modernShadowPlannerFairnessHistory, 0, sizeof( rg_modernShadowPlannerFairnessHistory ) );
+	rg_modernShadowPlannerFairnessPtrHash.Clear();
+	rg_modernShadowPlannerFairnessIdxHash.Clear();
 	rg_modernShadowPlannerFairnessEpoch = 0;
 	rg_modernShadowPlannerFairnessHighWater = 0;
 }
@@ -110,30 +119,27 @@ static bool R_ModernShadowPlanner_FairnessHistoryMatches( const modernShadowPlan
 }
 
 static modernShadowPlannerFairnessHistory_t *R_ModernShadowPlanner_FindFairnessHistory( const modernShadowLightDescriptor_t &descriptor, const bool allocate ) {
-	if ( descriptor.lightDefIndex < 0 && R_ModernShadowPlanner_FairnessLightDef( descriptor ) == NULL ) {
+	const idRenderLightLocal *lightDef = R_ModernShadowPlanner_FairnessLightDef( descriptor );
+	if ( descriptor.lightDefIndex < 0 && lightDef == NULL ) {
 		return NULL;
 	}
 
-	// Valid slots always form the prefix [0, highWater): slots become valid only
-	// via allocation, which reuses a stale slot inside the prefix or claims the
-	// slot at the prefix end, and only ResetFairnessHistory clears slots. The
-	// scan is therefore bounded by the high-water mark and stays byte-for-byte
-	// equivalent to a full scan over all MODERN_SHADOW_FAIRNESS_HISTORY_SLOTS.
-	const int scanLimit = Min( rg_modernShadowPlannerFairnessHighWater, MODERN_SHADOW_FAIRNESS_HISTORY_SLOTS );
-	modernShadowPlannerFairnessHistory_t *oldest = &rg_modernShadowPlannerFairnessHistory[0];
-	bool oldestFromFreeSlot = false;
-	for ( int historyIndex = 0; historyIndex < scanLimit; ++historyIndex ) {
-		modernShadowPlannerFairnessHistory_t &history = rg_modernShadowPlannerFairnessHistory[historyIndex];
-		if ( R_ModernShadowPlanner_FairnessHistoryMatches( history, descriptor ) ) {
-			return &history;
+	// O(1) hash lookup first (preserving exact pointer-before-index matching semantics).
+	if ( lightDef != NULL ) {
+		const int ptrKey = R_ModernShadowPlanner_FairnessPtrKey( lightDef );
+		for ( int i = rg_modernShadowPlannerFairnessPtrHash.First( ptrKey ); i != -1; i = rg_modernShadowPlannerFairnessPtrHash.Next( i ) ) {
+			modernShadowPlannerFairnessHistory_t &history = rg_modernShadowPlannerFairnessHistory[i];
+			if ( history.valid && history.lightDef == lightDef ) {
+				return &history;
+			}
 		}
-		if ( allocate && ( !history.valid || rg_modernShadowPlannerFairnessEpoch - history.lastSeenEpoch > MODERN_SHADOW_FAIRNESS_STALE_EPOCHS ) ) {
-			oldest = &history;
-			oldestFromFreeSlot = true;
-			break;
-		}
-		if ( history.lastSeenEpoch < oldest->lastSeenEpoch ) {
-			oldest = &history;
+	}
+	if ( descriptor.lightDefIndex >= 0 ) {
+		for ( int i = rg_modernShadowPlannerFairnessIdxHash.First( descriptor.lightDefIndex ); i != -1; i = rg_modernShadowPlannerFairnessIdxHash.Next( i ) ) {
+			modernShadowPlannerFairnessHistory_t &history = rg_modernShadowPlannerFairnessHistory[i];
+			if ( R_ModernShadowPlanner_FairnessHistoryMatches( history, descriptor ) ) {
+				return &history;
+			}
 		}
 	}
 
@@ -141,20 +147,51 @@ static modernShadowPlannerFairnessHistory_t *R_ModernShadowPlanner_FindFairnessH
 		return NULL;
 	}
 
-	if ( !oldestFromFreeSlot && scanLimit < MODERN_SHADOW_FAIRNESS_HISTORY_SLOTS ) {
-		// the first invalid slot sits exactly at the prefix end; this is where the
-		// original full scan's first-free-slot break would have landed
+	// Valid slots always form the prefix [0, highWater): allocate a fresh slot
+	// when below capacity, or reuse the first stale / oldest slot on eviction.
+	const int scanLimit = Min( rg_modernShadowPlannerFairnessHighWater, MODERN_SHADOW_FAIRNESS_HISTORY_SLOTS );
+	modernShadowPlannerFairnessHistory_t *oldest = &rg_modernShadowPlannerFairnessHistory[0];
+	modernShadowPlannerFairnessHistory_t *firstReusable = NULL;
+	for ( int historyIndex = 0; historyIndex < scanLimit; ++historyIndex ) {
+		modernShadowPlannerFairnessHistory_t &history = rg_modernShadowPlannerFairnessHistory[historyIndex];
+		if ( firstReusable == NULL
+				&& ( !history.valid || rg_modernShadowPlannerFairnessEpoch - history.lastSeenEpoch > MODERN_SHADOW_FAIRNESS_STALE_EPOCHS ) ) {
+			firstReusable = &history;
+			break;
+		}
+		if ( history.lastSeenEpoch < oldest->lastSeenEpoch ) {
+			oldest = &history;
+		}
+	}
+
+	if ( firstReusable != NULL ) {
+		oldest = firstReusable;
+	} else if ( scanLimit < MODERN_SHADOW_FAIRNESS_HISTORY_SLOTS ) {
 		oldest = &rg_modernShadowPlannerFairnessHistory[scanLimit];
+	}
+	const int oldestIndex = static_cast<int>( oldest - rg_modernShadowPlannerFairnessHistory );
+	if ( oldest->valid ) {
+		if ( oldest->lightDef != NULL ) {
+			rg_modernShadowPlannerFairnessPtrHash.Remove( R_ModernShadowPlanner_FairnessPtrKey( oldest->lightDef ), oldestIndex );
+		}
+		if ( oldest->lightDefIndex >= 0 ) {
+			rg_modernShadowPlannerFairnessIdxHash.Remove( oldest->lightDefIndex, oldestIndex );
+		}
 	}
 	memset( oldest, 0, sizeof( *oldest ) );
 	oldest->valid = true;
-	oldest->lightDef = R_ModernShadowPlanner_FairnessLightDef( descriptor );
+	oldest->lightDef = lightDef;
 	oldest->lightDefIndex = descriptor.lightDefIndex;
 	oldest->lastBudgetClass = -1;
 	oldest->lastPolicy = -1;
 	oldest->lastFallbackReason = -1;
 	oldest->lastSeenEpoch = rg_modernShadowPlannerFairnessEpoch;
-	const int oldestIndex = static_cast<int>( oldest - rg_modernShadowPlannerFairnessHistory );
+	if ( lightDef != NULL ) {
+		rg_modernShadowPlannerFairnessPtrHash.Add( R_ModernShadowPlanner_FairnessPtrKey( lightDef ), oldestIndex );
+	}
+	if ( descriptor.lightDefIndex >= 0 ) {
+		rg_modernShadowPlannerFairnessIdxHash.Add( descriptor.lightDefIndex, oldestIndex );
+	}
 	if ( oldestIndex >= rg_modernShadowPlannerFairnessHighWater ) {
 		rg_modernShadowPlannerFairnessHighWater = oldestIndex + 1;
 	}
@@ -420,7 +457,9 @@ static void R_ModernShadowPlanner_ResolveArb2AtlasSlot( modernShadowLightDescrip
 	if ( !RB_ShadowMapProjectedAtlasSlotForLight( vLight, viewDef, slot ) ) {
 		return;
 	}
-	if ( slot.cascadeCount != Max( 1, descriptor.cascadeCount ) ) {
+	if ( !slot.valid || slot.cascadeCount != Max( 1, descriptor.cascadeCount )
+			|| slot.cellSpan <= 0 || slot.storageGeneration == 0
+			|| slot.lastUpdatedFrame < 0 || slot.lastUpdatedFrame > tr.frameCount ) {
 		return;
 	}
 	descriptor.arb2AtlasCellX = slot.cellX;
@@ -510,12 +549,16 @@ static modernShadowPlannerBudget_t R_ModernShadowPlanner_BuildBudget( const rend
 
 	const int tileBudget = R_ModernShadowPlanner_ShadowTileBudget( rendererBudget );
 	const int tilePixels = Max( 1, shadowMapSize ) * Max( 1, shadowMapSize );
+	const int pointShadowSize = idMath::ClampInt( 128, 2048, r_shadowMapPointSize.GetInteger() );
+	const int pointTilePixels = Max( tilePixels, pointShadowSize * pointShadowSize );
 	budget.maxAtlasTiles = tileBudget;
-	budget.budgetedPixels = tilePixels * tileBudget;
 
 	budget.tileQuota[MODERN_SHADOW_BUDGET_SINGLE_PROJECTED] = idMath::ClampInt( 2, tileBudget, Max( 2, tileBudget / 2 ) );
 	budget.tileQuota[MODERN_SHADOW_BUDGET_CASCADE] = idMath::ClampInt( 3, tileBudget, Max( 3, ( tileBudget * 3 ) / 4 ) );
 	budget.tileQuota[MODERN_SHADOW_BUDGET_POINT] = idMath::ClampInt( 6, tileBudget, Max( 6, tileBudget / 2 ) );
+	budget.budgetedPixels =
+		tilePixels * Max( 0, tileBudget - budget.tileQuota[MODERN_SHADOW_BUDGET_POINT] )
+		+ pointTilePixels * budget.tileQuota[MODERN_SHADOW_BUDGET_POINT];
 
 	budget.lightQuota[MODERN_SHADOW_BUDGET_SINGLE_PROJECTED] = Max( 1, budget.tileQuota[MODERN_SHADOW_BUDGET_SINGLE_PROJECTED] );
 	budget.lightQuota[MODERN_SHADOW_BUDGET_CASCADE] = Max( 1, budget.tileQuota[MODERN_SHADOW_BUDGET_CASCADE] / Max( 1, MODERN_SHADOW_DESCRIPTOR_MAX_CASCADES - 1 ) );
@@ -752,9 +795,9 @@ static bool R_ModernShadowPlanner_ProjectedSampleCountsReady( const modernShadow
 
 static bool R_ModernShadowPlanner_ProjectedFallbackReasonReady( const modernShadowLightDescriptor_t &descriptor ) {
 	if ( !descriptor.projectedCascadeFallback ) {
+		// Samples behind the source plane are no fallback: the fit cuts such
+		// a slice where the light begins (R_ShadowMapBuildCascadeBounds).
 		return descriptor.projectedFallbackReason == SHADOWMAP_PROJECTED_FALLBACK_NONE
-			&& descriptor.projectedMixedWSignCascades == 0
-			&& descriptor.projectedNegativeWPoints == 0
 			&& descriptor.projectedPositiveWPoints > 0;
 	}
 
@@ -852,6 +895,7 @@ static void R_ModernShadowPlanner_ClearDescriptorContract( modernShadowLightDesc
 		descriptor.cascadeBiasScale[cascadeIndex] = 1.0f;
 		descriptor.texelDepthBias[cascadeIndex] = 0.0f;
 		descriptor.worldTexelSize[cascadeIndex] = 0.0f;
+		descriptor.receiverBiasScale = 1.0f;
 		descriptor.sliceNear[cascadeIndex] = 0.0f;
 		descriptor.sliceFar[cascadeIndex] = 0.0f;
 		descriptor.depthRange[cascadeIndex] = 0.0f;
@@ -879,6 +923,7 @@ static void R_ModernShadowPlanner_ApplyProjectedContract( modernShadowLightDescr
 	}
 
 	descriptor.projectedStateReady = true;
+	descriptor.receiverBiasScale = Max( 0.0f, projectedState.receiverBiasScale );
 	descriptor.projectedCascadeFallback = projectedState.cascadeFallback;
 	descriptor.projectedFallbackCascade = projectedState.fallbackCascade;
 	descriptor.projectedFallbackReason = projectedState.fallbackReason;
@@ -1040,7 +1085,10 @@ static bool R_ModernShadowPlanner_ValidateProjectedDescriptor( modernShadowLight
 		valid &= R_ModernShadowPlanner_CheckDescriptorInvariant( descriptor, MODERN_SHADOW_DESCRIPTOR_INVARIANT_PROJECTED_STATE, R_ModernShadowPlanner_ProjectedPlanesReady( descriptor.projectedClipPlanes[cascadeIndex] ), stage, "projected clip planes contain invalid values" );
 		valid &= R_ModernShadowPlanner_CheckDescriptorInvariant( descriptor, MODERN_SHADOW_DESCRIPTOR_INVARIANT_SPLIT_DEPTHS, R_ModernShadowPlanner_FloatReady( descriptor.sliceNear[cascadeIndex] ) && R_ModernShadowPlanner_FloatReady( descriptor.sliceFar[cascadeIndex] ) && descriptor.sliceFar[cascadeIndex] > descriptor.sliceNear[cascadeIndex], stage, "projected slice range is invalid" );
 		valid &= R_ModernShadowPlanner_CheckDescriptorInvariant( descriptor, MODERN_SHADOW_DESCRIPTOR_INVARIANT_SPLIT_DEPTHS, R_ModernShadowPlanner_FloatReady( descriptor.depthRange[cascadeIndex] ) && descriptor.depthRange[cascadeIndex] > 0.0f, stage, "projected depth range is invalid" );
-		valid &= R_ModernShadowPlanner_CheckDescriptorInvariant( descriptor, MODERN_SHADOW_DESCRIPTOR_INVARIANT_SPLIT_DEPTHS, R_ModernShadowPlanner_FloatReady( descriptor.cascadeBiasScale[cascadeIndex] ) && descriptor.cascadeBiasScale[cascadeIndex] > 0.0f, stage, "projected bias scale is invalid" );
+		valid &= R_ModernShadowPlanner_CheckDescriptorInvariant( descriptor, MODERN_SHADOW_DESCRIPTOR_INVARIANT_SPLIT_DEPTHS, R_ModernShadowPlanner_FloatReady( descriptor.cascadeBiasScale[cascadeIndex] )
+			// a map of far faces scales its receiver bias to nothing: zero is its contract
+			&& ( descriptor.cascadeBiasScale[cascadeIndex] > 0.0f
+				|| ( descriptor.receiverBiasScale <= 0.0f && descriptor.cascadeBiasScale[cascadeIndex] == 0.0f ) ), stage, "projected bias scale is invalid" );
 		if ( cascadeIndex > 0 ) {
 			valid &= R_ModernShadowPlanner_CheckDescriptorInvariant( descriptor, MODERN_SHADOW_DESCRIPTOR_INVARIANT_SPLIT_DEPTHS, descriptor.sliceNear[cascadeIndex] >= descriptor.sliceFar[cascadeIndex - 1] - 0.25f, stage, "projected slice ranges are not monotonic" );
 		}
@@ -1334,6 +1382,8 @@ static void R_ModernShadowPlanner_SelectMappedLights( modernShadowPlannerStats_t
 	int mappedTiles = 0;
 	int usedPixels = 0;
 	const int tilePixels = Max( 1, stats.shadowMapSize ) * Max( 1, stats.shadowMapSize );
+	const int pointShadowSize = idMath::ClampInt( 128, 2048, r_shadowMapPointSize.GetInteger() );
+	const int pointTilePixels = Max( tilePixels, pointShadowSize * pointShadowSize );
 	const int atlasSlotsPerRow = Max( 1, static_cast<int>( idMath::Ceil( idMath::Sqrt( static_cast<float>( stats.maxAtlasTiles ) ) ) ) );
 
 	// Collect the selectable candidates once and order them exactly as the
@@ -1366,7 +1416,8 @@ static void R_ModernShadowPlanner_SelectMappedLights( modernShadowPlannerStats_t
 		const int candidateTiles = Max( 1, candidate.tileCount );
 		const int classLightQuota = R_ModernShadowPlanner_ClassLightQuota( stats, budgetClass );
 		const int classTileQuota = R_ModernShadowPlanner_ClassTileQuota( stats, budgetClass );
-		const int classPixelQuota = Max( 1, classTileQuota ) * tilePixels;
+		const int classTilePixels = ( budgetClass == MODERN_SHADOW_BUDGET_POINT ) ? pointTilePixels : tilePixels;
+		const int classPixelQuota = Max( 1, classTileQuota ) * classTilePixels;
 		const bool classLightAvailable = budgetUse.mappedLights[budgetClass] < classLightQuota;
 		const bool classTileAvailable = budgetUse.atlasTiles[budgetClass] + candidateTiles <= classTileQuota;
 		const bool classPixelAvailable = budgetUse.pixels[budgetClass] + candidate.estimatedPixels <= classPixelQuota;
@@ -1768,6 +1819,7 @@ void R_ModernShadowPlanner_Init( const renderBackendCaps_t &caps, const renderFe
 	rg_modernShadowPlannerFeatures = features;
 	rg_modernShadowPlannerInitialized = true;
 	rg_modernShadowPlannerDescriptors.Clear();
+	rg_modernShadowPlannerDescriptorHash.Clear();
 	R_ModernShadowPlanner_ResetFairnessHistory();
 	memset( &rg_modernShadowPlannerStats, 0, sizeof( rg_modernShadowPlannerStats ) );
 	rg_modernShadowPlannerStats.initialized = true;
@@ -1780,6 +1832,7 @@ void R_ModernShadowPlanner_Init( const renderBackendCaps_t &caps, const renderFe
 
 void R_ModernShadowPlanner_Shutdown( void ) {
 	rg_modernShadowPlannerDescriptors.Clear();
+	rg_modernShadowPlannerDescriptorHash.Clear();
 	memset( &rg_modernShadowPlannerStats, 0, sizeof( rg_modernShadowPlannerStats ) );
 	memset( &rg_modernShadowPlannerCaps, 0, sizeof( rg_modernShadowPlannerCaps ) );
 	memset( &rg_modernShadowPlannerFeatures, 0, sizeof( rg_modernShadowPlannerFeatures ) );
@@ -1789,6 +1842,13 @@ void R_ModernShadowPlanner_Shutdown( void ) {
 	rg_modernShadowPlannerStats.throttleHistoryLastMissLightDefIndex = -1;
 	rg_modernShadowPlannerStats.throttleHistoryLastMissBudgetClass = -1;
 	R_ModernShadowPlanner_SetStatus( rg_modernShadowPlannerStats, "off" );
+}
+
+void R_ModernShadowPlanner_ForgetFrame( void ) {
+	rg_modernShadowPlannerDescriptors.SetNum( 0, false );
+	rg_modernShadowPlannerDescriptorHash.Clear();
+	rg_modernShadowPlannerStats.descriptorCount = 0;
+	rg_modernShadowPlannerStats.frameValid = false;
 }
 
 void R_ModernShadowPlanner_PrepareFrame( const idScenePacketFrame &packetFrame, bool requested ) {
@@ -1992,31 +2052,57 @@ void R_ModernShadowPlanner_PrepareFrame( const idScenePacketFrame &packetFrame, 
 }
 
 void R_ModernShadowPlanner_PrepareReceiverMaps( const viewDef_t *viewDef ) {
-	int pointFaces = 0, projectedTiles = 0, pointSize = 128, projectedSize = 128;
-	const auto belongsToView = [viewDef]( const viewLight_t *light ) {
-		if ( viewDef == NULL ) { return false; }
-		for ( const viewLight_t *cursor = viewDef->viewLights; cursor != NULL; cursor = cursor->next ) {
-			if ( cursor == light ) { return true; }
-		}
-		return false;
-	};
-	for ( int i = 0; i < rg_modernShadowPlannerDescriptors.Num(); ++i ) {
-		modernShadowLightDescriptor_t &d = rg_modernShadowPlannerDescriptors[i];
-		if ( d.policy != MODERN_SHADOW_POLICY_MAPPED && d.policy != MODERN_SHADOW_POLICY_CACHE_REUSE ) { continue; }
-		// One binding must never mix old cache cells with current-frame cells.
-		d.arb2PointCubeReady = d.arb2AtlasSlotReady = d.currentFrameMapReady = false;
-		if ( !belongsToView( d.viewLight ) ) { continue; }
-		if ( d.pointLight ) { pointFaces += 6; pointSize = Max( pointSize, d.resolution ); }
-		else { projectedTiles += d.cascadeCount; projectedSize = Max( projectedSize, d.resolution ); }
+	if ( viewDef == NULL ) {
+		return;
 	}
-	if ( !RB_ModernShadowMapsBegin( viewDef, pointSize, pointFaces, projectedSize, projectedTiles ) ) { return; }
-	for ( int i = 0; i < rg_modernShadowPlannerDescriptors.Num(); ++i ) {
-		modernShadowLightDescriptor_t &d = rg_modernShadowPlannerDescriptors[i];
-		if ( ( d.policy != MODERN_SHADOW_POLICY_MAPPED && d.policy != MODERN_SHADOW_POLICY_CACHE_REUSE )
-				|| !belongsToView( d.viewLight ) || !d.modernReceiverSamplingReady
-				|| !R_ModernShadowPlanner_Arb2SingleResourceComplete( d.viewLight )
-				|| d.translucentCasterCount != 0 ) { continue; }
-		RB_ModernShadowMapRender( viewDef, d );
+	int pointFaces = 0, projectedTiles = 0, pointSize = 128, projectedSize = 128;
+	static idList<modernShadowLightDescriptor_t *> viewDescriptors;
+	static idList<modernShadowLightDescriptor_t *> eligibleDescriptors;
+	viewDescriptors.SetNum( 0, false );
+	eligibleDescriptors.SetNum( 0, false );
+	for ( const viewLight_t *cursor = viewDef->viewLights; cursor != NULL; cursor = cursor->next ) {
+		const int key = R_ModernShadowPlanner_DescriptorKey( cursor );
+		for ( int i = rg_modernShadowPlannerDescriptorHash.First( key ); i != -1;
+				i = rg_modernShadowPlannerDescriptorHash.Next( i ) ) {
+			if ( i >= rg_modernShadowPlannerDescriptors.Num() ) {
+				continue;
+			}
+			modernShadowLightDescriptor_t &d = rg_modernShadowPlannerDescriptors[i];
+			if ( d.viewLight != cursor ) {
+				continue;
+			}
+			if ( d.policy != MODERN_SHADOW_POLICY_MAPPED && d.policy != MODERN_SHADOW_POLICY_CACHE_REUSE ) {
+				continue;
+			}
+			viewDescriptors.Append( &d );
+			if ( !d.modernReceiverSamplingReady
+					|| !R_ModernShadowPlanner_Arb2SingleResourceComplete( d.viewLight )
+					|| d.translucentCasterCount != 0 ) {
+				continue;
+			}
+			eligibleDescriptors.Append( &d );
+			if ( d.pointLight ) {
+				pointFaces += 6;
+				pointSize = Max( pointSize, d.resolution );
+			} else {
+				projectedTiles += Max( 1, d.cascadeCount );
+				projectedSize = Max( projectedSize, d.resolution );
+			}
+		}
+	}
+	if ( eligibleDescriptors.Num() == 0 ) {
+		return;
+	}
+	if ( !RB_ModernShadowMapsBegin( viewDef, pointSize, pointFaces, projectedSize, projectedTiles ) ) {
+		return;
+	}
+	// One binding must never mix old cache cells with current-frame cells.
+	for ( int i = 0; i < viewDescriptors.Num(); ++i ) {
+		modernShadowLightDescriptor_t &d = *viewDescriptors[i];
+		d.arb2PointCubeReady = d.arb2AtlasSlotReady = d.currentFrameMapReady = false;
+	}
+	for ( int i = 0; i < eligibleDescriptors.Num(); ++i ) {
+		RB_ModernShadowMapRender( viewDef, *eligibleDescriptors[i] );
 	}
 }
 
@@ -3140,6 +3226,10 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 		common->Printf( "RendererShadowProjectedDiagnostic self-test failed (caster faces)\n" );
 		return false;
 	}
+	if ( !R_ShadowMapPrelightCasterSelfTest() ) {
+		common->Printf( "RendererShadowProjectedDiagnostic self-test failed (prelight caster)\n" );
+		return false;
+	}
 	// pure-math stabilization pins run regardless of planner availability
 	if ( !R_ShadowMapCascadeStabilitySelfTest() ) {
 		common->Printf( "RendererShadowProjectedDiagnostic self-test failed (cascade stability)\n" );
@@ -3147,6 +3237,14 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 	}
 	if ( !R_ShadowMapCascadeWholeLightSelfTest() ) {
 		common->Printf( "RendererShadowProjectedDiagnostic self-test failed (whole-light cascade)\n" );
+		return false;
+	}
+	if ( !R_ShadowMapCascadeSourcePlaneSelfTest() ) {
+		common->Printf( "RendererShadowProjectedDiagnostic self-test failed (source-plane cascade)\n" );
+		return false;
+	}
+	if ( !R_ShadowMapCascadeTurnSelfTest() ) {
+		common->Printf( "RendererShadowProjectedDiagnostic self-test failed (cascade turn)\n" );
 		return false;
 	}
 	if ( !R_ShadowMapDistantNormalOffsetSelfTest() ) {
@@ -3161,7 +3259,8 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 
 	struct rendererShadowProjectedDiagnosticStateReset_t {
 		~rendererShadowProjectedDiagnosticStateReset_t() {
-			idScenePacketFrame emptyFrame;
+			const std::unique_ptr<idScenePacketFrame> emptyFrameStorage( new idScenePacketFrame );
+			idScenePacketFrame &emptyFrame = *emptyFrameStorage;
 			emptyFrame.Clear();
 			R_ModernShadowPlanner_PrepareFrame( emptyFrame, false );
 			R_ModernShadowPlanner_ResetFairnessHistory();
@@ -3324,7 +3423,9 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 	view.scissor.y2 = 719;
 	view.viewLights = &light;
 
-	idScenePacketFrame packetFrame;
+	const std::unique_ptr<idScenePacketFrame> packetFrameStorage( new idScenePacketFrame );
+
+	idScenePacketFrame &packetFrame = *packetFrameStorage;
 	packetFrame.Clear();
 	if ( !packetFrame.AddScene( &view, true ) ) {
 		common->Printf( "RendererShadowProjectedDiagnostic self-test failed: could not add diagnostic scene\n" );
@@ -3604,34 +3705,48 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 	mixedWLight.lightProject[2] = idPlane( 0.0f, 0.0f, 0.010f, 0.0f );
 	shadowMapProjectedLightState_t mixedWState;
 	R_BuildShadowMapProjectedLightState( &mixedWLight, &view, descriptor->resolution, mixedWState );
-	const int mixedWFallbackCascade = idMath::ClampInt( 0, SHADOWMAP_PROJECTED_MAX_CASCADES - 1, mixedWState.fallbackCascade );
-	const shadowMapProjectedCascadeFit_t &mixedWFit = mixedWState.cascadeFit[mixedWFallbackCascade];
-	if ( !mixedWState.valid || !mixedWState.cascadeFallback || mixedWState.fallbackReason != SHADOWMAP_PROJECTED_FALLBACK_MIXED_W_SIGNS || mixedWState.cascadeCount != 1 || mixedWState.atlasDiv != 1 || mixedWState.fallbackCascade < 0 || !mixedWFit.attempted || !mixedWFit.mixedWSigns || mixedWFit.sampleCount != SHADOWMAP_PROJECTED_CASCADE_SAMPLE_POINT_COUNT || mixedWFit.validPoints + mixedWFit.skippedPoints != mixedWFit.sampleCount || mixedWFit.positiveWPoints <= 0 || mixedWFit.negativeWPoints <= 0 || mixedWFit.skippedPoints <= 0 ) {
+	// The light's divide row now passes through the eye's height, so every
+	// slice of the view straddles the source plane. It used to fall to one
+	// map for that; the fit now cuts each slice at the plane and the light
+	// keeps the cascades of its twin above.
+	int mixedWSlices = 0;
+	int mixedWSamples = 0, mixedWValid = 0, mixedWSkipped = 0, mixedWPositive = 0, mixedWNegative = 0;
+	bool mixedWFitsReady = true;
+	for ( int cascadeIndex = 0; cascadeIndex < mixedWState.cascadeCount && cascadeIndex < SHADOWMAP_PROJECTED_MAX_CASCADES; cascadeIndex++ ) {
+		const shadowMapProjectedCascadeFit_t &fit = mixedWState.cascadeFit[cascadeIndex];
+		mixedWFitsReady = mixedWFitsReady && fit.attempted && fit.valid
+			&& fit.fallbackReason == SHADOWMAP_PROJECTED_FALLBACK_NONE
+			&& fit.sampleCount == SHADOWMAP_PROJECTED_CASCADE_SAMPLE_POINT_COUNT
+			&& fit.validPoints + fit.skippedPoints == fit.sampleCount;
+		mixedWSlices += fit.mixedWSigns ? 1 : 0;
+		mixedWSamples += fit.sampleCount;
+		mixedWValid += fit.validPoints;
+		mixedWSkipped += fit.skippedPoints;
+		mixedWPositive += fit.positiveWPoints;
+		mixedWNegative += fit.negativeWPoints;
+	}
+	if ( !mixedWState.valid || mixedWState.cascadeFallback || mixedWState.fallbackReason != SHADOWMAP_PROJECTED_FALLBACK_NONE || mixedWState.cascadeCount != 3 || mixedWState.atlasDiv != 2 || !mixedWFitsReady || mixedWSlices <= 0 || mixedWPositive <= 0 || mixedWNegative <= 0 || mixedWSkipped <= 0 ) {
 		common->Printf(
-			"RendererShadowProjectedDiagnostic self-test failed: mixed-W fallback valid=%d fallback=%d/%d reason=%s cascades=%d atlasDiv=%d fit(attempted=%d samples=%d valid=%d skipped=%d w=+%d/-%d/zero%d/nan%d invalidNdc=%d mixed=%d collapsed=%d)\n",
+			"RendererShadowProjectedDiagnostic self-test failed: source-plane slices valid=%d fallback=%d/%d reason=%s cascades=%d atlasDiv=%d fits=%d mixed=%d samples=%d valid=%d skipped=%d w=+%d/-%d\n",
 			mixedWState.valid ? 1 : 0,
 			mixedWState.cascadeFallback ? 1 : 0,
 			mixedWState.fallbackCascade,
 			R_ShadowMapProjectedFallbackReasonName( mixedWState.fallbackReason ),
 			mixedWState.cascadeCount,
 			mixedWState.atlasDiv,
-			mixedWFit.attempted ? 1 : 0,
-			mixedWFit.sampleCount,
-			mixedWFit.validPoints,
-			mixedWFit.skippedPoints,
-			mixedWFit.positiveWPoints,
-			mixedWFit.negativeWPoints,
-			mixedWFit.nearZeroWPoints,
-			mixedWFit.nanWPoints,
-			mixedWFit.invalidNdcPoints,
-			mixedWFit.mixedWSigns ? 1 : 0,
-			mixedWFit.collapsedBounds ? 1 : 0 );
+			mixedWFitsReady ? 1 : 0,
+			mixedWSlices,
+			mixedWSamples,
+			mixedWValid,
+			mixedWSkipped,
+			mixedWPositive,
+			mixedWNegative );
 		return false;
 	}
 	shadowMapArb2ParityState_t mixedWArb2State;
-	if ( !RB_ShadowMapBuildArb2ParityState( &mixedWLight, &view, descriptor->resolution, mixedWArb2State ) || !mixedWArb2State.valid || !mixedWArb2State.projectedCascadeFallback || mixedWArb2State.projectedState.fallbackReason != SHADOWMAP_PROJECTED_FALLBACK_MIXED_W_SIGNS || mixedWArb2State.cascadeCount != 1 || mixedWArb2State.atlasDiv != 1 ) {
+	if ( !RB_ShadowMapBuildArb2ParityState( &mixedWLight, &view, descriptor->resolution, mixedWArb2State ) || !mixedWArb2State.valid || mixedWArb2State.projectedCascadeFallback || mixedWArb2State.projectedState.fallbackReason != SHADOWMAP_PROJECTED_FALLBACK_NONE || mixedWArb2State.cascadeCount != 3 || mixedWArb2State.atlasDiv != 2 ) {
 		common->Printf(
-			"RendererShadowProjectedDiagnostic self-test failed: mixed-W ARB2 fallback valid=%d fallback=%d/%d reason=%s cascades=%d atlasDiv=%d\n",
+			"RendererShadowProjectedDiagnostic self-test failed: source-plane ARB2 state valid=%d fallback=%d/%d reason=%s cascades=%d atlasDiv=%d\n",
 			mixedWArb2State.valid ? 1 : 0,
 			mixedWArb2State.projectedCascadeFallback ? 1 : 0,
 			mixedWArb2State.projectedFallbackCascade,
@@ -3641,19 +3756,16 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 		return false;
 	}
 	common->Printf(
-		"SM projected-diagnostic fallbackValidation(light=%d reason=%s cascade=%d samples=%d valid=%d skipped=%d w=+%d/-%d/zero%d/nan%d invalidNdc=%d mixed=%d arb2=%d)\n",
+		"SM projected-diagnostic sourcePlaneValidation(light=%d cascades=%d fallback=%s mixedSlices=%d samples=%d valid=%d skipped=%d w=+%d/-%d arb2=%d)\n",
 		mixedWLightDef.index,
+		mixedWState.cascadeCount,
 		R_ShadowMapProjectedFallbackReasonName( mixedWState.fallbackReason ),
-		mixedWState.fallbackCascade,
-		mixedWFit.sampleCount,
-		mixedWFit.validPoints,
-		mixedWFit.skippedPoints,
-		mixedWFit.positiveWPoints,
-		mixedWFit.negativeWPoints,
-		mixedWFit.nearZeroWPoints,
-		mixedWFit.nanWPoints,
-		mixedWFit.invalidNdcPoints,
-		mixedWFit.mixedWSigns ? 1 : 0,
+		mixedWSlices,
+		mixedWSamples,
+		mixedWValid,
+		mixedWSkipped,
+		mixedWPositive,
+		mixedWNegative,
 		mixedWArb2State.valid ? 1 : 0 );
 
 	idVec4 localLightOrigin;
@@ -3772,7 +3884,7 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 		cascadeBlend,
 		arb2State.projectedState.cascadeCount );
 	common->Printf(
-		"RendererShadowProjectedDiagnostic self-test passed (light=%d classification=%s cascades=%d atlasDiv=%d projectedGate=%d/%d/%d/%d projectedTransform(pad=%.3f scale=%.6f baseS0=%.6f rawS0=%.6f) sampleValidation(samples=%d valid=%d skipped=%d w=+%d/-%d/zero%d/nan%d invalidNdc=%d mixed=%d reason=%s) fallbackValidation(reason=%s cascade=%d samples=%d valid=%d skipped=%d mixed=%d) parity=%d split0=%.3f split1=%.3f texel=%.7f status=%s)\n",
+		"RendererShadowProjectedDiagnostic self-test passed (light=%d classification=%s cascades=%d atlasDiv=%d projectedGate=%d/%d/%d/%d projectedTransform(pad=%.3f scale=%.6f baseS0=%.6f rawS0=%.6f) sampleValidation(samples=%d valid=%d skipped=%d w=+%d/-%d/zero%d/nan%d invalidNdc=%d mixed=%d reason=%s) sourcePlaneValidation(fallback=%s cascade=%d samples=%d valid=%d skipped=%d mixed=%d) parity=%d split0=%.3f split1=%.3f texel=%.7f status=%s)\n",
 		descriptor->lightDefIndex,
 		R_ShadowMapLightClassName( classification.lightClass ),
 		descriptor->cascadeCount,
@@ -3797,10 +3909,10 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 		R_ShadowMapProjectedFallbackReasonName( descriptor->projectedFallbackReason ),
 		R_ShadowMapProjectedFallbackReasonName( mixedWState.fallbackReason ),
 		mixedWState.fallbackCascade,
-		mixedWFit.sampleCount,
-		mixedWFit.validPoints,
-		mixedWFit.skippedPoints,
-		mixedWFit.mixedWSigns ? 1 : 0,
+		mixedWSamples,
+		mixedWValid,
+		mixedWSkipped,
+		mixedWSlices,
 		parityChecks,
 		descriptor->cascadeSplitDepths[0],
 		descriptor->cascadeSplitDepths[1],

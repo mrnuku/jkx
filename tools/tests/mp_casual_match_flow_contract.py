@@ -5,9 +5,10 @@
 Casual servers get the votes Quake players type (callvote/cv with the new
 fields), a pass percentage, a per-map vote limit and a spectator-vote policy;
 team timeouts and a technical pause from the console (si_timeouts); a spectator
-lock; an inactivity policy; and a pause when a playing human disconnects. Every
-piece keeps its default off or at the inherited value, and the managed match
-keeps its own typed authority path.
+lock; an inactivity policy; a pause when a playing human disconnects; and an
+intermission that names the next map and reads out the awards. Every piece
+keeps its default off or at the inherited value, and the managed match keeps
+its own typed authority path.
 """
 from __future__ import annotations
 
@@ -49,18 +50,34 @@ def before(text: str, first: str, second: str, label: str) -> None:
 
 
 def check_votes() -> None:
-    header = read("src/mpgame/MultiplayerGame.h")
-    game = read("src/mpgame/MultiplayerGame.cpp")
-    network = read("src/mpgame/Game_network.cpp")
-    commands = read("src/mpgame/gamesys/SysCmds.cpp")
-    cvars = read("src/mpgame/gamesys/SysCvar.cpp")
+    header = read("src/game/MultiplayerGame.h")
+    game = read("src/game/MultiplayerGame.cpp")
+    network = read("src/game/Game_network.cpp")
+    commands = read("src/game/gamesys/SysCmds.cpp")
+    cvars = read("src/game/gamesys/SysCvar.cpp")
 
     for name, value in (("NEXTMAP", 0x1000), ("ROUNDLIMIT", 0x2000), ("RULESET", 0x4000), ("INSTAGIB", 0x8000),
                         ("OVERTIME", 0x10000), ("COINTOSS", 0x20000), ("RANDOMMAP", 0x40000), ("READYALL", 0x80000)):
         require(re.search(rf"VOTEFLAG_{name}\s*=\s*0x{value:X},", header, re.IGNORECASE) is not None,
                 f"VOTEFLAG_{name} keeps bit value 0x{value:X}")
-    # MP-18 added VOTEFLAG_MUTE at bit 20 (tools/tests/mp_moderation.py pins it)
-    require(re.search(r"#define\s+NUM_VOTES\s+21\b", header) is not None, "NUM_VOTES covers the new flags")
+    # MP-18 added VOTEFLAG_MUTE at bit 20 (tools/tests/mp_moderation.py pins it); the
+    # modifier, spectator chat, preset and arena votes (MP-14, MP-16) take bits 21 to 24
+    for name, value in (("MODIFIER", 0x200000), ("SPECTATORCHAT", 0x400000), ("PRESET", 0x800000), ("ARENA", 0x1000000)):
+        require(re.search(rf"VOTEFLAG_{name}\s*=\s*0x{value:X},", header, re.IGNORECASE) is not None,
+                f"VOTEFLAG_{name} keeps bit value 0x{value:X}")
+    require(re.search(r"#define\s+NUM_VOTES\s+25\b", header) is not None, "NUM_VOTES covers the new flags")
+    # their payloads follow the MP-12 fields on every message, only when their flags are set
+    require(game.count("WriteVoteExtensionFields( outMsg, voteData );") == 3, "the three vote writers send the extension fields")
+    require(network.count("idMultiplayerGame::ReadVoteExtensionFields( msg, voteData )") == 2, "both client vote readers read them")
+    require("ReadVoteExtensionFields( msg, voteData )" in function_body(game, "void idMultiplayerGame::ServerCallPackedVote"),
+            "the packed vote call reads them before the kick identity")
+    before(function_body(game, "void idMultiplayerGame::ServerCallPackedVote"), "ReadVoteExtensionFields( msg, voteData )",
+           "ReadVoteKickTarget( msg, voteData.m_kick )", "the extension fields come before the kick identity")
+    writer = function_body(game, "void idMultiplayerGame::WriteVoteExtensionFields")
+    for flag in ("VOTEFLAG_MODIFIER", "VOTEFLAG_SPECTATORCHAT", "VOTEFLAG_PRESET", "VOTEFLAG_ARENA"):
+        require(flag in writer, f"{flag} has a payload only when set")
+    for word in ('"modifier"', '"arena"', '"preset"', '"spectatorchat"'):
+        require(word in function_body(game, "void idMultiplayerGame::CallVote_f"), f"callvote takes {word}")
     for field in ("m_roundLimit", "m_ruleset", "m_instagib", "m_overtime"):
         require(field in function_body(header, "struct voteStruct_t"), f"voteStruct_t carries {field}")
 
@@ -72,7 +89,9 @@ def check_votes() -> None:
     # the flag word outgrew a short on every vote message, both ends
     require(game.count("outMsg.WriteLong( voteData.m_fieldFlags );") == 3, "three vote writers send the flag word as a long")
     require("const int wireFieldFlags = msg.ReadLong();" in game, "the packed vote call reads a long flag word")
-    require(network.count("voteData.m_fieldFlags = msg.ReadLong();") == 2, "both client vote readers read a long flag word")
+    # (a Quake 4 1.4.2 network demo's votes keep their short, MP-22)
+    require(network.count("voteData.m_fieldFlags = RetailSnapshotFormat() ? ( msg.ReadShort() & 0x0fff ) : msg.ReadLong();") == 2,
+            "both client vote readers read a long flag word")
     require("voteData.m_fieldFlags = msg.ReadShort();" not in network and "outMsg.WriteShort( voteData.m_fieldFlags );" not in game,
             "no vote message still carries a short flag word")
 
@@ -134,12 +153,12 @@ def check_votes() -> None:
 
 
 def check_timeouts() -> None:
-    game = read("src/mpgame/MultiplayerGame.cpp")
-    rules = read("src/mpgame/mp/match/MatchRules.cpp")
-    operations = read("src/mpgame/mp/match/MatchOperations.cpp")
-    operations_h = read("src/mpgame/mp/match/MatchOperations.h")
-    network = read("src/mpgame/Game_network.cpp")
-    cvars = read("src/mpgame/gamesys/SysCvar.cpp")
+    game = read("src/game/MultiplayerGame.cpp")
+    rules = read("src/game/mp/match/MatchRules.cpp")
+    operations = read("src/game/mp/match/MatchOperations.cpp")
+    operations_h = read("src/game/mp/match/MatchOperations.h")
+    network = read("src/game/Game_network.cpp")
+    cvars = read("src/game/gamesys/SysCvar.cpp")
 
     require(re.search(r'"si_timeouts",\s*"0",[^\n]*CVAR_SERVERINFO[^\n]*, 0, 10 \);', cvars) is not None, "si_timeouts defaults to none")
     require(re.search(r'"si_timeoutLength",\s*"60",[^\n]*, 10, 600 \);', cvars) is not None, "si_timeoutLength defaults to a minute")
@@ -199,12 +218,12 @@ def check_timeouts() -> None:
 
 
 def check_policies() -> None:
-    player = read("src/mpgame/Player.cpp")
-    player_h = read("src/mpgame/Player.h")
-    game = read("src/mpgame/MultiplayerGame.cpp")
-    session = read("src/mpgame/mp/match/MatchSession.cpp")
-    session_h = read("src/mpgame/mp/match/MatchSession.h")
-    cvars = read("src/mpgame/gamesys/SysCvar.cpp")
+    player = read("src/game/Player.cpp")
+    player_h = read("src/game/Player.h")
+    game = read("src/game/MultiplayerGame.cpp")
+    session = read("src/game/mp/match/MatchSession.cpp")
+    session_h = read("src/game/mp/match/MatchSession.h")
+    cvars = read("src/game/gamesys/SysCvar.cpp")
 
     require(re.search(r'"si_spectatorLock",\s*"0",[^\n]*CVAR_SERVERINFO[^\n]*, 0, 2 \);', cvars) is not None, "si_spectatorLock defaults off")
     require(re.search(r'"g_inactivity",\s*"0",[^\n]*, 0, 3600 \);', cvars) is not None, "g_inactivity defaults off")
@@ -214,8 +233,11 @@ def check_policies() -> None:
     require('gameLocal.serverInfo.GetInt( "si_spectatorLock" )' in userinfo, "the userinfo path reads the spectator lock")
     require("( liveState == SUDDENDEATH || ( livePlay && spectatorLock >= 1 ) ) && joiningPlay && !heldOpen" in userinfo,
             "lock 1 keeps spectators out during live play and sudden death stays as it was")
-    # someone arriving with ui_autoJoin is held like a spectator coming back; bots fill by their own rules
-    require("const bool arriving = !gameLocal.isClient && initialJoinPending && !botManager.IsBot( entityNumber );" in userinfo
+    # someone arriving with ui_autoJoin is held like a spectator coming back; bots fill by their own rules.
+    # A player carrying ui_joined from the previous map (MMREX join persistence) is established, not
+    # arriving; a fresh connection reaches this call with the ui_joined 0 its client sends at ENTERGAME.
+    require('const bool alreadyJoined = userInfo->GetBool( "ui_joined", "0" );' in userinfo
+            and "const bool arriving = !gameLocal.isClient && initialJoinPending && !alreadyJoined && !botManager.IsBot( entityNumber );" in userinfo
             and "const bool joiningPlay = !spec && ( wantSpectate == true || arriving );" in userinfo,
             "the lock applies to a client that connects with ui_autoJoin")
     # the side a disconnect pause is held for may take its player back
@@ -292,12 +314,48 @@ def check_strings() -> None:
             require(string_id in values and values[string_id].strip(), f"{language} defines {string_id}")
             require(values[string_id].count("%d") == english[string_id].count("%d") and values[string_id].count("%s") == english[string_id].count("%s"),
                     f"{language} {string_id} keeps the placeholders")
-    sources = "".join(read(path) for path in ("src/mpgame/MultiplayerGame.cpp", "src/mpgame/Player.cpp"))
+    sources = "".join(read(path) for path in ("src/game/MultiplayerGame.cpp", "src/game/Player.cpp"))
     referenced = set(re.findall(r'"(#str_427[5-8]\d)"', sources))
     for string_id in referenced:
         require(string_id in english, f"{string_id} used by the game code exists in the English table")
     for string_id in ("#str_42751", "#str_42757", "#str_42770", "#str_42776", "#str_42780"):
         require(string_id in referenced, f"{string_id} is used")
+
+
+def check_intermission() -> None:
+    game = read("src/game/MultiplayerGame.cpp")
+    host = read("src/game/mp/MapDatabaseHost.cpp")
+    cvars = read("src/game/gamesys/SysCvar.cpp")
+
+    require(re.search(r'"g_intermissionAnnounce",\s*"0",\s*CVAR_GAME \| CVAR_ARCHIVE \| CVAR_BOOL,', cvars) is not None,
+            "g_intermissionAnnounce defaults off: a casual server keeps Quake 4's quiet scoreboard")
+    gate = function_body(game, "bool idMultiplayerGame::IntermissionAnnounces( void ) const")
+    require("gameLocal.isServer && g_intermissionAnnounce.GetBool() && !IsManagedMatch() && !IsArenaCampaignMatch()" in gate,
+            "only a casual server that turned it on announces; a managed match and the Arena campaign keep their own flow")
+    require("RunIntermissionAwards();" in function_body(game, "void idMultiplayerGame::Run( void ) {"), "the reel runs every frame")
+    reel = function_body(game, "void idMultiplayerGame::RunIntermissionAwards( void ) {")
+    for token, label in (
+        ("gameState->GetMPGameState() != GAMEREVIEW", "the reel plays during the review only"),
+        ("intermissionAwardsMatch != identityMatchStamp", "the reel is built once a match"),
+        ("statManager->GetPlayerStat( i )", "it reads the stat manager's own end-of-match awards"),
+        ("stat->endGameAwards[ round ]", "one award a player a round"),
+        ('gameLocal.ServerSendChatMessage( -1, "server", endGameAwardInfo[ award ].name, va( ": %s", name ) );',
+         "each award is read to everyone, localized by each client"),
+        ("INTERMISSION_AWARD_GAP_MS", "one line every two seconds"),
+    ):
+        require(token in reel, label)
+    ended = function_body(host, "void mpMapDatabaseHost::ServerMatchEnded( void ) {")
+    require("if ( !ServerOfferPick() ) {" in ended and "ServerAnnounceNext();" in ended,
+            "a pick names its own candidates; otherwise the intermission names the next map")
+    announce = function_body(host, "void mpMapDatabaseHost::ServerAnnounceNext( void ) {")
+    require("gameLocal.mpGame.IntermissionAnnounces()" in announce and "ServerPredictNext( &selection )" in announce and
+            "intermissionAnnounced = database.Entry( selection.index )->token;" in announce,
+            "the intermission names the map the rotation will load")
+    advance = function_body(host, "mpMapAdvance_t mpMapDatabaseHost::ServerAdvance( void ) {")
+    require("if ( intermissionAnnounced.Icmp( entry->token ) != 0 ) {" in advance,
+            "the change does not name again the map the intermission named")
+    require("intermissionAnnounced.Clear();" in function_body(host, "void mpMapDatabaseHost::ServerMapStarted( const char *map ) {"),
+            "a new map forgets the last intermission")
 
 
 def main() -> int:
@@ -306,6 +364,7 @@ def main() -> int:
         check_timeouts()
         check_policies()
         check_strings()
+        check_intermission()
     except (AssertionError, ValueError) as error:
         print(f"mp_casual_match_flow_contract: FAIL: {error}")
         return 1

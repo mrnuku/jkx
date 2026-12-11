@@ -123,7 +123,7 @@ public:
 
 	void				UnMarkAllReachBlocked	( void );
 	void				ReMarkAllReachBlocked	( void );
-	void				MarkReachBlocked		( idAAS* aas, idReachability* reach, const idList<idEntity*>& blockers);
+	void				MarkReachBlocked		( idAAS* aas, idReachability* reach, idEntity *const *blockers, int numBlockers );
 	bool				ValidateDestination		( idAI* ignore, const idVec3& dest, bool skipCurrent = false, idActor* skipActor = NULL ) const;
 	void				AddAvoid				( const idVec3& origin, float range, int team );
 
@@ -213,14 +213,23 @@ protected:
 };
 
 ID_INLINE bool rvAIManager::CheckTeamTimer ( int team, aiTeamTimer_t timer ) {
+	if ( team < 0 || team >= AITEAM_NUM || timer < 0 || timer >= AITEAMTIMER_MAX ) {
+		return false;
+	}
 	return gameLocal.time >= teamTimers[team][timer];
 }
 
 ID_INLINE void rvAIManager::ClearTeamTimer ( int team, aiTeamTimer_t timer ) {
+	if ( team < 0 || team >= AITEAM_NUM || timer < 0 || timer >= AITEAMTIMER_MAX ) {
+		return;
+	}
 	teamTimers[team][timer] = 0;
 }
 
 ID_INLINE void rvAIManager::SetTeamTimer ( int team, aiTeamTimer_t timer, int delay ) {
+	if ( team < 0 || team >= AITEAM_NUM || timer < 0 || timer >= AITEAMTIMER_MAX ) {
+		return;
+	}
 	teamTimers[team][timer] = gameLocal.time + delay;
 }
 

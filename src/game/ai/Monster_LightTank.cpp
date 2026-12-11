@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -40,6 +40,8 @@ private:
 	bool				damaged;
 //	bool				damagedMove;
 	int					powerUpStartTime;
+	float				powerUpHealAccum; // transient, not saved
+	int					cachedSpawnHealth; // transient, not saved
 
 	rvAIAction			actionFlameThrower;
 	rvAIAction			actionPowerUp;
@@ -56,6 +58,7 @@ private:
 	// Torso States
 	stateResult_t		State_Torso_FlameThrower		( const stateParms_t& parms );
 	stateResult_t		State_Torso_FlameThrowerThink	( const stateParms_t& parms );
+	stateResult_t		State_Torso_FlameThrowerStop	( const stateParms_t& parms );
 	stateResult_t		State_Torso_Pain				( const stateParms_t& parms );
 	stateResult_t		State_Torso_RangedAttack		( const stateParms_t& parms );
 	stateResult_t		State_Torso_PowerUp				( const stateParms_t& parms );
@@ -74,8 +77,13 @@ rvMonsterLightTank::rvMonsterLightTank
 ================
 */
 rvMonsterLightTank::rvMonsterLightTank ( void ) {
+	flamethrowerHealth = 0;
+	chargeDebounce = 0;
 	damaged = false;
 	standingMeleeNoAttackTime = 0;
+	powerUpStartTime = 0;
+	powerUpHealAccum = 0.0f;
+	cachedSpawnHealth = 0;
 }
 
 /*
@@ -86,6 +94,7 @@ rvMonsterLightTank::Spawn
 void rvMonsterLightTank::Spawn ( void ) {
 //	damagedThreshold = spawnArgs.GetInt ( "health_damagedThreshold" );
 	flamethrowerHealth	= spawnArgs.GetInt ( "flamethrowerHealth", "160" );
+	cachedSpawnHealth	= spawnArgs.GetInt ( "health", "300" );
 	chargeDebounce = 0;
 	
 	actionFlameThrower.Init ( spawnArgs, "action_flameThrower", "Torso_FlameThrower", AIACTIONF_ATTACK );
@@ -137,6 +146,8 @@ void rvMonsterLightTank::Restore ( idRestoreGame *savefile ) {
 	actionChargeAttack.Restore( savefile );
 	mPostWeaponDestroyed.Restore( savefile );
 	savefile->ReadInt( standingMeleeNoAttackTime );
+	powerUpHealAccum = 0.0f;
+	cachedSpawnHealth = spawnArgs.GetInt ( "health", "300" );
 }
 
 /*
@@ -174,8 +185,10 @@ void rvMonsterLightTank::OnTacticalChange ( aiTactical_t oldTactical ) {
 			break;
 
 		default:
-			actionFlameThrower.fl.disabled = false;
-			actionRangedAttack.fl.disabled = false;
+			if ( !damaged && flamethrowerHealth > 0 ) {
+				actionFlameThrower.fl.disabled = false;
+				actionRangedAttack.fl.disabled = false;
+			}
 			break;
 	}
 }
@@ -232,6 +245,7 @@ void rvMonsterLightTank::DestroyFlamethrower ( void ) {
 	chargeDebounce = 0;
 	damaged = true;
 	animPrefix = "damage";
+	animPrefixGeneration++;
 
 	actionFlameThrower.fl.disabled = true;
 	actionRangedAttack.fl.disabled = true;
@@ -317,6 +331,7 @@ rvMonsterLightTank::OnStopMoving
 ============
 */
 void rvMonsterLightTank::OnStopMoving ( aiMoveCommand_t oldMoveCommand ) {
+	idAI::OnStopMoving ( oldMoveCommand );
 	//MCG - once you get to your position, attack immediately (no pause)
 	//FIXME: Restrict this some?  Not after animmoves?  Not if move was short?  Only in certain tactical states?
 	if ( GetEnemy() )
@@ -387,7 +402,7 @@ bool rvMonsterLightTank::CheckAction_ChargeAttack ( rvAIAction* action, int anim
 	if ( !enemy.ent || !enemy.fl.inFov ) {
 		return false;
 	}
-	if ( !CheckFOV ( enemy.ent->GetPhysics()->GetOrigin(), 10 ) ) {
+	if ( !CheckFOV ( enemy.ent->GetPhysics()->GetOrigin(), 45.0f ) ) {
 		return false;
 	}
 	if ( damaged || idStr::Icmp( "run", animator.CurrentAnim(ANIMCHANNEL_TORSO)->AnimName() ) ) {
@@ -402,10 +417,23 @@ rvMonsterLightTank::CheckActions
 ================
 */
 bool rvMonsterLightTank::CheckActions ( void ) {
+	if ( move.fl.moving || combat.tacticalCurrent != AITACTICAL_MELEE ) {
+		standingMeleeNoAttackTime = 0;
+	}
+
+	bool allowRanged = ( !damaged && flamethrowerHealth > 0 && combat.tacticalCurrent != AITACTICAL_MELEE );
+	if ( HordeCanUseRangedFallback() && !damaged && flamethrowerHealth > 0 ) {
+		allowRanged = true;
+	}
+	actionFlameThrower.fl.disabled = !allowRanged;
+	actionRangedAttack.fl.disabled = !allowRanged;
+
 	if ( PerformAction ( &actionFlameThrower, (checkAction_t)&idAI::CheckAction_RangedAttack ) ) {
+		standingMeleeNoAttackTime = 0;
 		return true;
 	}
 	if ( PerformAction ( &actionChargeAttack, (checkAction_t)&rvMonsterLightTank::CheckAction_ChargeAttack ) ) {
+		standingMeleeNoAttackTime = 0;
 		return true;
 	}
 
@@ -435,12 +463,20 @@ bool rvMonsterLightTank::CheckActions ( void ) {
 				}
 				else if ( standingMeleeNoAttackTime + 2500 < gameLocal.GetTime() )
 				{//we've been standing still and not attacking for at least 2.5 seconds, fall back to ranged attack
-					actionFlameThrower.fl.disabled = false;
-					actionRangedAttack.fl.disabled = false;
+					if ( !damaged && flamethrowerHealth > 0 ) {
+						allowRanged = true;
+					}
 				}
 			}
 		}
+		actionFlameThrower.fl.disabled = !allowRanged;
+		actionRangedAttack.fl.disabled = !allowRanged;
+		if ( allowRanged && PerformAction ( &actionFlameThrower, (checkAction_t)&idAI::CheckAction_RangedAttack ) ) {
+			standingMeleeNoAttackTime = 0;
+			return true;
+		}
 		if ( PerformAction ( &actionRangedAttack,(checkAction_t)&idAI::CheckAction_RangedAttack, &actionTimerRangedAttack ) ) {
+			standingMeleeNoAttackTime = 0;
 			return true;
 		}
 	}
@@ -463,6 +499,7 @@ CLASS_STATES_DECLARATION ( rvMonsterLightTank )
 		
 	STATE ( "Torso_FlameThrower",		rvMonsterLightTank::State_Torso_FlameThrower )
 	STATE ( "Torso_FlameThrowerThink",	rvMonsterLightTank::State_Torso_FlameThrowerThink )
+	STATE ( "Torso_FlameThrowerStop",	rvMonsterLightTank::State_Torso_FlameThrowerStop )
 	STATE ( "Torso_Pain",				rvMonsterLightTank::State_Torso_Pain )
 	STATE ( "Torso_RangedAttack",		rvMonsterLightTank::State_Torso_RangedAttack )
 	STATE ( "Torso_PowerUp",			rvMonsterLightTank::State_Torso_PowerUp )
@@ -495,7 +532,8 @@ stateResult_t rvMonsterLightTank::State_Torso_FlameThrower ( const stateParms_t&
 	PlayAnim( ANIMCHANNEL_TORSO, "flamethrower", parms.blendFrames );
 
 	// Delay start the flame thrower think to ensure he flames for a minimum time
-	PostAnimState ( ANIMCHANNEL_TORSO, "Torso_FlameThrowerThink", 0, 500 );	
+	PostAnimState ( ANIMCHANNEL_TORSO, "Torso_FlameThrowerThink", 0, 500 );
+	PostAnimState ( ANIMCHANNEL_TORSO, "Torso_FlameThrowerStop", 0, 0, SFLAG_ONCLEAR );
 
 	return SRESULT_DONE;
 }
@@ -506,12 +544,22 @@ rvMonsterLightTank::State_Torso_FlameThrowerThink
 ================
 */
 stateResult_t rvMonsterLightTank::State_Torso_FlameThrowerThink ( const stateParms_t& parms ) {
-	if ( !enemy.fl.inFov || AnimDone ( ANIMCHANNEL_TORSO, 4 ) ) {
+	if ( !enemy.ent || !enemy.fl.inFov || HordeRangedFireBlocked() || AnimDone ( ANIMCHANNEL_TORSO, 4 ) ) {
 		StopEffect ( "fx_flame_muzzle" );
 		return SRESULT_DONE;
 	}
 	
 	return SRESULT_WAIT;
+}
+
+/*
+================
+rvMonsterLightTank::State_Torso_FlameThrowerStop
+================
+*/
+stateResult_t rvMonsterLightTank::State_Torso_FlameThrowerStop ( const stateParms_t& parms ) {
+	StopEffect ( "fx_flame_muzzle" );
+	return SRESULT_DONE;
 }
 
 /*
@@ -578,6 +626,7 @@ stateResult_t rvMonsterLightTank::State_Torso_PowerUp ( const stateParms_t& parm
 			// If moving switch to the moving ranged attack (torso only)
 			//fl.takedamage = false;
 			powerUpStartTime = gameLocal.GetTime();
+			powerUpHealAccum = 0.0f;
 			DisableAnimState ( ANIMCHANNEL_LEGS );
 			PlayAnim ( ANIMCHANNEL_TORSO, "powerup_start", parms.blendFrames );
 
@@ -591,12 +640,20 @@ stateResult_t rvMonsterLightTank::State_Torso_PowerUp ( const stateParms_t& parm
 			return SRESULT_WAIT;
 
 		case STAGE_LOOP:
-			health++;
-			if ( health >= spawnArgs.GetInt( "health" )
-				|| gameLocal.GetTime() - powerUpStartTime > 3875 )
-			{//full health or been charging up for 3 full anim loops
-				PlayAnim ( ANIMCHANNEL_TORSO, "powerup_end", parms.blendFrames );
-				return SRESULT_STAGE ( STAGE_FINISH );
+			{
+				const int maxHp = cachedSpawnHealth;
+				powerUpHealAccum += 60.0f * MS2SEC( gameLocal.GetMSec() );
+				const int healPts = (int)powerUpHealAccum;
+				if ( healPts > 0 ) {
+					health = Min( maxHp, health + healPts );
+					powerUpHealAccum -= healPts;
+				}
+				if ( health >= maxHp
+					|| gameLocal.GetTime() - powerUpStartTime > 3875 )
+				{//full health or been charging up for 3 full anim loops
+					PlayAnim ( ANIMCHANNEL_TORSO, "powerup_end", parms.blendFrames );
+					return SRESULT_STAGE ( STAGE_FINISH );
+				}
 			}
 			return SRESULT_WAIT;
 

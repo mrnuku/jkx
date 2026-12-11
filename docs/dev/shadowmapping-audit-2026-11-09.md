@@ -61,13 +61,16 @@ cache (sixteen at most) against forty cubes in view.
 
 | Finding | State |
 |---|---|
-| **A `noDynamicShadows` light lost every shadow** with shadow maps on: it has no per-surface volumes and no map casters, and the mapped-light rule also dropped its dmap prelight. 364 authored lights carry the flag, nearly all in multiplayer maps; the ones with a prelight (197 by a static count of the `.proc` files) shone through walls. | **Fixed** (`R_ShadowMapsNeedPerSurfaceStencilVolumes`). Verified by code path, not yet by image. |
-| **Static world geometry with a `noSelfShadow` material stopped shadowing `noSelfShadow` receivers** under prelit lights. Retail links the combined prelight as a GLOBAL shadow; the mapped path routed those surfaces by material into the local chains, so a marine behind such a pillar or container was lit, and the light needed a second map. | **Fixed.** Static-world casters of a prelit light keep global ownership. |
+| **A `noDynamicShadows` light lost every shadow** with shadow maps on: it has no per-surface volumes and no map casters, and the mapped-light rule also dropped its dmap prelight. 364 authored lights carry the flag, nearly all in multiplayer maps; the ones with a prelight (197 by a static count of the `.proc` files) shone through walls. | **Fixed** (`R_ShadowMapsNeedPerSurfaceStencilVolumes`). Verified by image on 23 November: waste's `light_8501` (`nodynamicshadows`, prelit), isolated and frozen in six views, shadows the same 0.7% of the one view its prelight reaches under shadow maps as under stencil, with no pixel shadowed by one and lit by the other, on both backends. |
+| **Static world geometry with a `noSelfShadow` material stopped shadowing `noSelfShadow` receivers** under prelit lights. Retail links the combined prelight as a GLOBAL shadow; the mapped path routed those surfaces by material into the local chains, so a marine behind such a pillar or container was lit, and the light needed a second map. | **Fixed.** Static-world casters of a prelit light keep global ownership. Verified by image on 23 November: a stock marine crate (`noSelfShadow` material) spawned behind `noSelfShadow` world geometry under mcc_1's prelit `corey_light_3557` is as dark under shadow maps as under stencil on both backends. See "A `noSelfShadow` receiver behind `noSelfShadow` world geometry" below. |
 | **Gibs, burning corpses and fading moveables cast whenever `r_useShadowMap` was on**, including under point lights left on stencil at Enhanced, which is exactly the volume retail suppressed. | **Fixed.** They cast only when point lights are mapped too. |
 | **The five-tap kernel was one-sided**: the first four taps of the Poisson set all lie left of the centre (centroid 0.41 radius off). Enhanced uses five taps. | **Fixed, both backends.** A balanced four-tap ring. |
 | **Packed point depth wrapped at the far envelope**: `fract(1.0)` stored the nearest depth for a caster at or beyond far. Manual (non-comparison) OpenGL path only. | **Fixed.** |
 | **Shadow passes restored the viewport without the tiled-capture offset.** | **Fixed** (OpenGL). |
-| Casters are not clipped to the light volume. For a point light whose origin lies outside its box (388 authored), geometry between origin and box can shadow the box in a map and never in stencil. | **Open, unconfirmed.** convoy2's `light_9020` captured mapped and stencilled shows no such difference. mcc_landing's `light_9081` view does differ, but those captures were not controlled for the player's own shadow or the scene's animation. A fragment clip in the cube caster is the fix if a case is confirmed; Vulkan's caster push block has no room for the box. |
+| **The static world was not cut to the light volume.** For a light whose source lies outside its own box (396 point lights and 9 parallel ones in the stock maps), geometry between source and box shadowed the box in a map and never in stencil: a map drew each world surface whole, and the dmap prelight volume, which is the stencil shadow of the static world, holds only the pieces inside the light (`ClipTriByLight` and the shadow frustums). | **Fixed, both backends**, for the 296 of those lights whose prelight volume carries front caps: the static world casts into the map as those caps (`r_shadowMapPrelightCasters`). Entities need nothing: stencil does not cut them either (their run-time volumes are infinite projections of the whole surface). **Open** for the 78 whose volume folds its caps away (a perforated surface casts into it) and the 31 with no prelight. See "What the stock volumes hold" below. |
+| **mcc_landing's `light_9083` shadowed structures in its map that stencil leaves lit**: 25% to 49% of four views from the light's entity origin on both backends. A prelit fill light whose source lies 832 units outside its box. | **Fixed, both backends**: 48.9% to 0.01% of the worst view. The map held the terrain's triangles that face the light; stencil casts only from those that face away, and the light's entity origin lies 63 units under that terrain, among wall bases that only the light reaches. See "What the stock volumes hold" below. |
+| **mcc_landing's `light_9081` left lit in its map 10.4% of one view that stencil shadows**, on both backends. | **Fixed, both backends**: 10.4% to 0.22%. Its source sits 8 units above its box, inside the ceiling, and the ceiling face lies in the box's top plane: no interaction, so no map caster, while the prelight volume keeps the piece of it under the source. See "What the stock volumes hold" below. |
+| **Suns and fill lights from outside lost shadows.** The maps of parallel and distant point lights stored the triangles of open geometry that face the light, the reverse of the stencil rule. A one-sided surface lit from its front blocked the light, and geometry that only has faces turned away cast nothing: q4cmp13's three parallel suns left lit 12% to 31% of a view that stencil shadows, q4ctf2's ten distant lights 3% to 14%. | **Fixed for the static world, both backends**, by the same caster: 30.9% to 0.7% (q4cmp13, worst light, both backends) and 14.3% to 1.4% (q4ctf2, Vulkan). **Open** for the other casters of those lights. See "What the stock volumes hold" below. |
 | **A soft shadow's grain followed its tile around.** The projected filter turns its kernel by a hash of the texel, and the texel was counted within the sampled image. The grain therefore changed whenever the light's tile took another place in the atlas, and a cached map differed from the same map drawn fresh: in hub2's start view one light alone changed 19,000 pixels between the two, by up to 147 levels, on both renderers. Reading cached maps where they live on Vulkan added a third place. | **Fixed, both backends.** The hash takes the texel within the tile. See "Walking" below. |
 | **Light-facing one-sided geometry cast in maps and never in stencil.** A stencil volume is built from the triangles that face away from the light and from nothing else, and the levels are lit on that understanding: a lamp shines through the one-sided floor it hangs over. The automatic caster mode drew every open surface two-sided, so the same floor blocked its light. storage2's fourteen alarm lights lit almost nothing with shadow maps on: at eight beam angles the mapped picture differed from the stencil one in up to 32,000 pixels on Vulkan and 73,000 on OpenGL. Recorded in September as a contact-detail decision; it is a missing light. | **Fixed, both backends.** Open geometry stores the triangles that face away from the light; a sealed hull keeps its near shell. See "Which triangles cast" below. |
 | **The near shell of a sealed hull was its far shell under every parallel and distant point light**, and under any projector whose right and up vectors are left-handed against its direction. Those projections show the light's view mirrored, which swaps the face the rasterizer reports for every triangle, and the culling took no account of it. A sealed hull has the same silhouette either way, so it showed only as the detached contact shadow the near shell was chosen to avoid. | **Fixed, both backends.** The face to discard follows the projection's handedness. See "Which triangles cast" below. |
@@ -1626,6 +1629,458 @@ qualification, eight cases, all passing; the in-engine self-tests on both
 renderers; and the 54 static tests that read the touched files, all passing.
 OpenGL is not touched.
 
+### Off-centre lights against stencil
+
+Added on 23 November, from the open row "Casters are not clipped to the light
+volume" (REN-03).
+
+**The scan.** `tools/tests/renderer_shadow_stencil_parity_scan.py` reads a
+stock map's lights from the installed packs, selects shadow-casting point
+lights whose source (origin plus `light_center`) lies outside their own
+radius box, isolates each with `r_singleLight` (`listRenderLightDefs` now
+prints every render light's origin), freezes game time with the player's
+shadow, HUD and weapon off, and captures six views from the light's entity
+origin with stencil shadows, shadow maps and no shadows. "Map only" is the
+share of pixels the map shadows and stencil lights in the worst view;
+"stencil only" the reverse. Windows x64, GeForce RTX 4060 Laptop GPU,
+1280 x 720, the Quality shadow configuration; mcc_landing:
+
+| Light | Source outside the box by | Map only, OpenGL | Map only, Vulkan | Stencil only, OpenGL | Stencil only, Vulkan |
+|---|---:|---:|---:|---:|---:|
+| `light_9081` | 8 units | 0.41% | 0.42% | 10.4% | 10.4% |
+| `light_9004` | 48 | 0.00% | 0.00% | 0.11% | 0.12% |
+| `light_9058` | 128 | 0.10% | 0.10% | 0.18% | 0.18% |
+| `outdoor_Main` | 280 | 6.4% | 6.7% | 6.6% | 6.7% |
+| `light_9083` | 832 | 48.9% | 48.9% | 0.22% | 0.22% |
+| `light_8995` | 920 | 0.02% | 0.02% | 0.24% | 0.24% |
+
+`outdoor_Main` differs both ways by the same amount: the soft and the hard
+edge of one large shadow. The two backends agree throughout, so what follows
+is in the shared front end.
+
+**Casters outside the volume: confirmed.** A map draws each caster surface
+whole (`sint->ambientTris`), and an interaction exists as soon as a surface's
+bounds touch the light. For the static world stencil holds less: dmap cuts a
+prelight's casters to the light (`ClipTriByLight`, then the shadow frustums).
+With the source inside the volume that cannot matter; with it outside,
+geometry between source and box shadows the box in the map only. In
+`light_9083`'s interactions, 18 of one trim surface's 2,025 indexes reach the
+volume.
+
+A first trial withheld static surfaces with no triangle in the volume from
+such a light's casters, and then clipped the rest. It was withdrawn: both
+caster passes draw a model surface whole (OpenGL's
+`RB_ShadowMapResolveCasterDrawData` and Vulkan's
+`VK_ShadowMap_ResolveCasterGeo` resolve an index-subset surface back to its
+ambient surface), so the clipped lists were never drawn as such, and an
+admitted caster that is not linked counts as a map that failed
+(`mapMissingCasterNeedsStencil`, `prelightMapMissingCasterNeedsStencil`): on
+Vulkan `light_9081` fell back unshadowed.
+
+Two conclusions drawn from that trial the same morning were wrong, and are
+corrected in "What the stock volumes hold" below. "Clipping changes nothing
+for `light_9083`" measured nothing, because nothing was clipped. And
+"`r_skipEntities 1` changes nothing, so the blockers are world surfaces" was
+right by accident: that setting keeps entities out of the view, not out of a
+light's casters.
+
+**`nodynamicshadows`.** The same scan with `--select nodynamic` gives the
+image the fixed rule lacked: waste's `light_8501` shadows 0.7% of one view
+under maps and under stencil alike, on both backends.
+
+### What the stock volumes hold
+
+Added later on 23 November, from the two lights the scan left open.
+
+**The volume.** `_prelight_light_9083`, read from the retail
+`mcc_landing.proc`, has 2,166 vertexes in pairs (a point on the casting
+geometry, then its projection onto the light's far planes) and 6,864 indexes:
+silhouette quads, then 568 rear caps on the projected vertexes, then 568
+front caps on the others. Set against the world model of the same file, the
+front caps cover the world triangles in the light's box that face away from
+the source, and no others: by material, the covered area equals the
+away-facing area (the terrain 184,361 square units against 184,359, the
+largest wall material 830,022 against 830,022). There is no optimizer
+exclusion and no other rule:
+the stock volume follows the stencil rule of "Which triangles cast", cut to
+the light. The map compiler says the same (`BuildLightShadows` skips a group
+whose plane has the light in front, then `ClipTriByLight`).
+
+Run-time volumes are not cut. Every per-surface volume is built by the turbo
+path, an infinite projection of all the surface's away-facing triangles
+(`idInteraction::CreateInteraction` asks for the clipped builder only for a
+model wider than 3,000 units). So stencil cuts the static world of a prelit
+light, through the dmap volume, and nothing else.
+
+**`light_9083`: the terrain.** Its blocker is one world surface, the terrain
+(`textures/rock/smoothrock01_to_sharprock01_brown`, area 2): withheld from
+the map alone, the worst view's 48.9% goes to 0.0%. The light's entity origin
+lies 63 units under that terrain, so the scan's views look at the bases of
+walls set into the ground. The source is above, and sees the terrain's
+front. Stencil does not cast from a triangle that faces the light, so the
+buried walls are lit; the map held exactly those triangles. Predicted per
+pixel by casting rays through the `.proc` geometry (cells of an 80 x 45
+grid over the view, shadowed out of those predicted; three views for the
+first row, two of them for the second):
+
+| Between source and receiver | Stencil | Map before | Map with facing reversed |
+|---|---:|---:|---:|
+| only triangles that face the light | 0/1,843, 6/1,241, 4/87 | 1,832/1,843, 1,227/1,241, 82/87 | 0/1,843, 5/1,241, 0/87 |
+| triangles that face away as well | 194/198, 186/189 | 195/198, 185/189 | 193/198, 163/189 |
+
+So the map of a distant point light stores, for open geometry, the faces
+turned towards the light: the reverse of what `R_ShadowMapCasterFaces`
+intends. The same was measured on Air Defense 1's sun (`light_146`) at
+receivers the `.proc` predicts to be lit by the stencil rule and blocked by a
+light-facing surface (stencil and the reversed map lit, the map black in 61%
+and 75% of two views), on q4ctf2's ten distant lights and on q4cmp13's three
+parallel suns. `R_ShadowMapLightMirrorsCasterWinding` calls both synthesized
+projections mirrored, by the determinant of their planes, and the face to
+discard is swapped on that verdict. Measured, the swap is wrong for them. It
+is right for authored projectors (storage2's alarm lights; hub2's
+`light_7984`, where reversing it shadows 9.5% of a view that stencil
+lights). Why the determinant misjudges the synthesized projections is not
+established: the planes do have the opposite handedness from an authored
+projector's.
+
+The 11 November round measured the arena under that sun at 3,153 pixels
+differing from stencil with two-sided casters, 5,576 with the rule and no
+swap, and 3,155 with the swap, and took the swap. The swap stores what a
+two-sided map stores wherever the nearest surface faces the light, which is
+nearly everywhere; the rule without it is the stencil rule, with the light
+leaks of a far shell under a coarse map. That reading was not available then.
+
+**`light_9081`: the ceiling.** A cube light whose source is 8 units above its
+box, inside the ceiling. The ceiling face (a 256-unit square of
+`textures/common_misc/elevator_floor`) lies in the box's top plane. Its
+bounds only touch the light, so it has no interaction and was no map caster.
+dmap keeps of it what the shadow frustum of the box's bottom face cuts out: a
+window of 8.2 by 7.2 units under the source, which shadows everything inside
+that frustum down to the floor, and nothing towards the walls. That is the
+10.4%.
+
+**The caster.** For a light whose source lies outside its own box, the
+static world now casts into the map as one caster: the front caps of the
+prelight volume (`R_ShadowMapPrelightCaster`, built once per light and kept
+with it; `R_ShadowMapLinkPrelightCaster` links it into the GLOBAL caster
+chain, as the volume is a GLOBAL shadow). The world surfaces of that light
+stand aside in `idInteraction::AddActiveInteraction`, and count as held by
+the map, so no light is sent to its stencil fallback. The caps are the
+triangles stencil casts from, where stencil casts from them, so one mechanism
+gives the facing rule, the cut to the volume and the ceiling window. Each cap
+is stored in both windings, so the result does not depend on the caster
+culling mode or on the handedness verdict above. Both caster passes draw it
+as an ordinary surface with its own vertexes; neither backend changed.
+
+`r_shadowMapPrelightCasters` (archived, default 1): 0 draws each world
+surface whole as before, 1 takes the caps for a light whose source lies
+outside its box (an off-centre point light, a parallel light), 2 for every
+light with such a volume.
+
+It found one defect on the way: the view's world space had an identity model
+matrix without its last row (`R_SetViewMatrix`), which nothing had read as a
+whole matrix before. The caster passes do, and the first version of the
+caster came out with w = 0 and wrote no depth. The row is set now.
+
+Worst of six views from each light's entity origin, the share of pixels the
+map shadows and stencil lights / the reverse, before (the setting at 0) and
+after, one build:
+
+| Light | OpenGL before | OpenGL after | Vulkan before | Vulkan after |
+|---|---:|---:|---:|---:|
+| mcc_landing `light_9083` (distant) | 48.93% / 0.22% | 0.01% / 1.01% | 48.94% / 0.22% | 0.01% / 1.01% |
+| mcc_landing `light_9081` (cube, 8 units) | 0.41% / 10.4% | 0.42% / 0.22% | 0.42% / 10.4% | 0.42% / 0.22% |
+| mcc_landing `light_9058` (cube, 128) | 0.10% / 0.18% | 0.08% / 0.17% | 0.10% / 0.18% | 0.09% / 0.17% |
+| q4cmp13 `light_4895` (parallel sun) | 0.14% / 30.87% | 0.21% / 0.65% | 0.14% / 30.89% | 0.21% / 0.65% |
+| q4cmp13 `light_4894` (parallel sun) | 0.09% / 27.75% | 0.10% / 0.82% | 0.09% / 27.75% | 0.10% / 0.82% |
+| q4cmp13 `light_2` (parallel sun) | 0.28% / 11.92% | 0.38% / 0.69% | 0.28% / 11.93% | 0.39% / 0.68% |
+| q4ctf2 `light_5` (distant) | not run | not run | 0.47% / 14.28% | 0.49% / 1.39% |
+| Air Defense 1 `light_146` (the sun) | not run | not run | 0.03% / 0.03% | 0.01% / 0.04% |
+| Air Defense 1 `light_7910_cursed` (distant, 48) | not run | not run | 0.06% / 0.15% | 0.05% / 1.90% |
+
+Over 20 distant lights of q4ctf2 and hub2 (Vulkan, worst views summed): 4.5
+points map-only and 73.7 stencil-only before, 4.6 and 23.0 after. hub2's
+`light_6456` holds 13.1 of what is left: its volume folds its caps. One light
+measured is worse for it: Air Defense 1's `light_7910_cursed`, by the leak
+described first below. The four other off-centre lights of that level that
+were scanned fold their caps or changed by under 0.1 points.
+
+Checked for this change, on the final build: the scan above on both
+backends, with no stencil-fallback mark and no missing-caster report in any
+log; the continuous-motion qualification's receiver case on both; the five
+moving-door scenarios and the six caster-cycle scenarios on both, all
+passing; storage2's alarm lights, which are projectors and do not take the
+caster, by render light index from the start view with the setting at 1 and
+at 0 (map-only 0.16% at most, stencil-only 0.18%, identical between the
+settings on Vulkan); the in-engine self-tests on both renderers, including
+the new one for the caster; and the static tests that read the touched
+files.
+
+What remains after it, in the order it shows:
+
+- **`outdoor_Main` moves away from stencil with the caster.** mcc_landing's
+  main outdoor light, a cube light whose source lies 280 units outside its
+  box, was measured again when REN-02 and REN-03 were merged (23 November,
+  same scan and machine, under load). With the caster its worst view differs
+  from stencil by 9.57% map-only and 9.86% stencil-only on OpenGL (8.79% and
+  8.87% on Vulkan, both in view 0 or 1); with `r_shadowMapPrelightCasters 0`
+  its worst view is 0.60% and 1.00% (OpenGL, view 4). In the worst view the
+  map leaves lit a stretch of terrain behind the rocks that stencil shadows,
+  and darkens ground that stencil leaves lit. The caster was kept on by
+  default because the lights above improve by far more; the cause for this
+  light is not established. (Settled on 24 November: the light has no
+  prelight volume, so the caster never reached it, and the reading does not
+  repeat; see "The rest of the off-centre lights".)
+- **A far shell leaks behind itself.** The caps are the faces turned away
+  from the light, and a receiver that stands closer behind one than the
+  map's bias is lit: `light_9083`'s stencil-only share rises from 0.22% to
+  1.01% in the view of an arch whose inner wall meets its roof. Stencil has
+  no such band. The bias follows the texel, and a wide distant map is coarse
+  (22 units a texel for `light_9083`'s whole-light map). Measured on Air
+  Defense 1's `light_170` with every caster on its away-facing triangles
+  (cells of one view that the stencil rule shadows, by how far in front of
+  the receiver the first such triangle stands):
+
+  | Distance | Cells | Stencil shadows | Away-facing map | Map before (near shell) |
+  |---|---:|---:|---:|---:|
+  | under 16 units | 50 | 36 | 0 | 29 |
+  | 16 to 32 | 82 | 79 | 14 | 72 |
+  | 32 to 64 | 191 | 191 | 138 | 174 |
+  | 64 to 128 | 293 | 284 | 235 | 235 |
+  | over 128 | 201 | 201 | 181 | 184 |
+
+  Beyond 64 units the two maps agree; closer in, the near shell of the same
+  solid, further towards the light, is what kept the shadow. That is the
+  price of casting from what stencil casts from, and it is paid wherever the
+  caster is used.
+- **78 stock lights fold their caps.** dmap writes a volume with a perforated
+  caster in it with no cap ranges (the caps cannot be left out when a hole
+  shows through them). Those lights keep their per-surface casters, uncut and
+  on the reversed faces if the light is distant or parallel. The caps are
+  still in the index list: a front cap is a triangle on three even vertexes
+  (verified on `light_9083`, where that selects exactly the 568). Taking them
+  would cast the cutout solid, as stencil does, where the map now casts its
+  holes; that choice has not been made.
+- **The other casters of distant and parallel lights** (entities; the world
+  under the 78 lights above and the 31 without a prelight) keep the reversed
+  faces: open geometry its light-facing triangles, sealed hulls their far
+  shell. Reversing the verdict alone, before the caster existed, summed over
+  57 distant lights of six maps: map-only 36 to 47 points, stencil-only 98 to
+  34. With the caster in place it changes nothing in q4ctf2 and trades
+  hub2's `light_6456` from 13.1% stencil-only to 11.4% map-only (its uncut
+  casters outside the volume). On Air Defense 1's six distant lights it made
+  the worst views worse (stencil-only 3.1 to 9.7 points summed), by the leak
+  above. It also takes the contact shadow of a character standing in
+  sunlight from the near shell to the far one. Left as it is until the
+  folded volumes are decided.
+- **A mapped light's stencil fallback is not the stock shadow** for a
+  prelit light: its world surfaces carry per-surface turbo volumes, uncut,
+  and the fallback draws those. Found in passing; the fallback is rare and
+  brief.
+- dispersal's parallel `light_4722` leaves lit 24.5% of a view that stencil
+  shadows, with the faces either way. Not examined.
+
+The scan tool changed with it. An interaction keeps the stencil volumes it
+was built with, so each picture is now taken after `regenerateWorld`, from
+interactions built under that picture's settings (the numbers did not move).
+`--select` takes `distant`, `projected` and `parallel`, `--position` and
+`--view` place the camera, and `--spawn` puts stock entities in the level and
+reports the pixels they changed.
+
+### A `noSelfShadow` receiver behind `noSelfShadow` world geometry
+
+The image the fixed rule lacked. Stock maps inline many models into the
+world, and most of their materials are `noSelfShadow` (18,482 such world
+triangles in mcc_1). Under mcc_1's prelit `corey_light_3557` a stock marine
+crate (`models/mapobjects/marine/equipment/crates/crate1.lwo`, a
+`noSelfShadow` material) was spawned at `437 -1575 98`, where the `.proc`
+puts only `noSelfShadow` world triangles between it and the source, and
+viewed from `538 -1656 152`:
+
+```
+renderer_shadow_stencil_parity_scan.py --map game/mcc_1 --names corey_light_3557
+  --view 538,-1656,152,14,141
+  --spawn 'func_static name probe model models/mapobjects/marine/equipment/crates/crate1.lwo origin "437 -1575 98"'
+```
+
+| Mean brightness of the crate's pixels (33,800) | OpenGL | Vulkan |
+|---|---:|---:|
+| No shadows | 5.14 | 5.24 |
+| Stencil | 3.36 | 3.44 |
+| Shadow maps | 3.56 | 3.64 |
+
+0.2% of those pixels are shadowed by the map and lit by stencil, 0.8% the
+reverse, on both. With the world's model-material casters withheld from the
+map by a temporary switch, the crate went from 2.11 to 3.25 on a narrower
+mask where the unshadowed picture reads 3.76: it is that geometry that
+shadows it.
+
+### The rest of the off-centre lights
+
+Added on 24 November, from the four items "What the stock volumes hold" left
+open. Same scan, machine and settings (Windows x64, GeForce RTX 4060 Laptop
+GPU, 1280 x 720, the Quality shadow configuration), worst of six views from
+each light's entity origin, map only / stencil only. "Before" is the build of
+the morning (45c7c4fc7), kept as a separate runtime, "after" this round's;
+both in the same session. The before column repeats the 23 November figures.
+
+| Light | OpenGL before | OpenGL after | Vulkan before | Vulkan after |
+|---|---:|---:|---:|---:|
+| mcc_landing `light_9083` (distant) | 0.01% / 1.01% | 0.07% / 0.18% | 0.01% / 1.01% | 0.07% / 0.18% |
+| mcc_landing `outdoor_Main` (wide source) | 0.15% / 2.00% | 0.41% / 0.88% | 0.15% / 1.99% | 0.42% / 0.88% |
+| mcc_landing `light_9081` (cube, 8 units) | 0.54% / 0.12% | 0.42% / 0.26% | 0.42% / 0.23% | 0.49% / 0.17% |
+| Air Defense 1 `light_146` (the sun) | 0.01% / 0.04% | 0.01% / 0.01% | 0.01% / 0.04% | 0.00% / 0.01% |
+| Air Defense 1 `light_170` (folded) | 0.29% / 2.22% | 0.36% / 1.04% | 0.23% / 2.22% | 0.38% / 1.04% |
+| Air Defense 1 `light_7910_cursed` | 0.05% / 1.89% | 0.02% / 0.03% | 0.05% / 1.90% | 0.02% / 0.03% |
+| hub2 `light_6456` (folded) | 0.73% / 13.07% | 0.11% / 0.43% | 0.74% / 13.07% | 0.12% / 0.43% |
+| network1 `light_6365` (folded) | 6.77% / 2.15% | 7.60% / 0.73% | 6.85% / 2.14% | 7.84% / 0.73% |
+| convoy1 `light_7744` (folded) | 0.15% / 4.32% | 0.38% / 1.43% | 0.15% / 4.34% | 0.42% / 1.51% |
+| q4cmp13 `light_4895` (parallel sun) | 0.21% / 0.65% | 0.20% / 0.20% | 0.21% / 0.65% | 0.20% / 0.19% |
+| q4cmp13 `light_4894` (parallel sun) | 0.10% / 0.82% | 0.18% / 0.13% | 0.10% / 0.82% | 0.18% / 0.13% |
+| q4cmp13 `light_2` (parallel sun) | 0.38% / 0.69% | 0.36% / 0.12% | 0.39% / 0.68% | 0.37% / 0.12% |
+| Sum | 9.39 / 28.98 | 10.12 / 5.44 | 9.31 / 29.09 | 10.51 / 5.42 |
+
+Every light's two shares together fall; map only rises by a few tenths on
+some, the price of the bias below. In the order of what they moved:
+
+**1. The far shell's leak was the receiver bias.** A map that holds only the
+faces turned away from the light holds no receiver that faces it, so the bias
+that keeps such a receiver off its own depth has nothing to do there, and
+every unit of it lights a receiver that stands that close behind a caster.
+On the frozen build, with the bias terms set by hand (Vulkan): the texel bias
+alone took `light_9083`'s stencil-only share from 1.01% to 0.62% and
+`light_7910_cursed`'s from 1.90% to 1.17%; the normal offset alone moved them
+by a tenth. With every bias term and the caster offset at zero and every
+caster on its far faces, 13 lights went from 2.7 / 25.9 points summed to
+3.1 / 5.5 (network1 aside, see below); keeping a quarter of the bias gave
+2.6 / 9.3. Distant
+point and parallel lights now store every caster by the stencil rule and keep
+`r_shadowMapDistantFarShellBias` (default 0) of the receiver bias: the
+constant and normal bias through the cascade bias scale, the texel bias and
+the filter taps' bias through the texel steps, and the normal offset, all
+applied once in `R_BuildShadowMapProjectedLightState`, so both backends and
+the sealed interaction packets take it without a change of their own. The
+caster offset is left as it was. `r_shadowMapDistantFarShell 0` restores the
+earlier faces, verdict and bias.
+
+**2. The 78 folded volumes keep their caps.** A front cap is a triangle on
+three even vertexes, wherever dmap put it in the index list
+(`R_ShadowMapBuildPrelightCaster`). Alone, before the bias change, over 11 of
+those lights (Vulkan): 50.5 points summed to 41.0; hub2's `light_6456` 13.8 to
+6.1, Air Defense 1's `light_7160` 4.4 to 0.6, convoy1's `light_9015` 3.2 to
+0.0. The stencil-only share rose on others (Air Defense 1's `light_170` 2.2%
+to 5.6%, network1 2.1% to 7.1%): the same far-shell leak, which the bias
+change then removed. Cutouts are the choice left open: a perforated world
+surface that lies inside the light's box keeps a caster of its own and
+casts through its holes, and its caps are left out of the caster (a cap is a
+piece of a casting triangle, so its centre lies in that triangle);
+one that reaches outside the box casts solid from the caps, as stencil does,
+since drawn whole it would shadow from where the volume holds nothing.
+`r_shadowMapPrelightCutouts 0` casts every cutout solid. The 31 lights with
+no prelight volume keep their surface casters.
+
+**3. The face verdict of the synthesized projections was wrong, as measured.**
+With the world drawn surface by surface (`r_shadowMapPrelightCasters 0`),
+`light_9083` shadows 48.9% of a view that stencil lights with the verdict as
+it was, with every caster two-sided, and with the "far faces for every caster"
+mode alike: what the caster passes stored was the faces turned towards the
+light. Turned for the parallel and distant point projections, the same
+setting gives 0.01% / 1.01%, exactly what the prelight caps give. The
+determinant does call both mirrored (their axes come from `NormalVectors`, a
+left-handed pair), and nothing in the cascade crop or the matrix upload was
+found to turn the picture back; why the raster disagrees is still not
+established. Authored projectors keep the determinant (storage2's alarm
+lights: 0.16% / 0.18% at most, as before). Under the default caster the
+static world does not depend on the verdict, so on its own it moved the scan
+little (summed over 14 lights, 2.9 / 31.0 to 9.2 / 28.3, the rise in map
+only being network1's); it matters for
+entities, the 31 lights without a volume (`outdoor_Main` among them) and,
+above all, for the bias: a near shell at zero bias would shade itself.
+Sealed hulls under these lights take the far shell too, the stencil rule.
+
+**4. `outdoor_Main` was never the caster.** The retail `mcc_landing.proc`
+holds no prelight volume for it, so `r_shadowMapPrelightCasters` cannot reach
+it: on this build its worst view is 0.15% / 1.99% with the setting at 1 and
+0.12-0.15% / 1.99-2.00% at 0, and with `r_shadowMapWideSources 0` (the cube
+it was on 23 November) 0.61% / 1.00% both ways, the figure recorded then for
+the setting at 0. Three repeats and two earlier autoexec delays (0 and 200
+ms, the capture then falls at another moment of the level's opening) gave
+0.61% / 1.00% each time. The 9.6% / 9.9% of 23 November came from one run on
+the REN-02/REN-03 merge under load, and the 6.4% / 6.6% of that morning from
+a build that had no caster at all: an equal share both ways is one large
+shadow edge drawn differently, and it came and went with the run, not the
+setting. Since 24 November it is cascaded (`r_shadowMapWideSources`), and
+with the far shell its stencil-only share falls from 2.0% to 0.9%.
+
+**Bounded: network1's tube lights.** network1's ten folded lights (sources 32
+units outside a 256-unit box, a projection that spans 162 degrees) darken
+about 7.8–8.3% of the view up the tube that stencil leaves lit. Root cause
+established (9 December): the darkened pixels are not a grate defect — they are
+the translucent glass tube cylinder `func_static_53455` (`textures/glass/patternglass4`,
+`Z=1664..1824`) directly beneath `textures/terminal/t_wirecap` (`Z=1824.0`).
+Under stencil shadows, translucent receivers test `GL_STENCIL_TEST` against the
+stencil value at the opaque depth behind the glass, so the lit background wall
+(`stencil == 128`) falsely illuminates the cylinder across 8.1–8.3% of the view;
+under shadow maps (`r_shadowMapTranslucentReceivers 1`), the glass evaluates its
+own 3D depth behind `t_wirecap` and is accurately shadowed. Turning
+`r_shadowMapTranslucentReceivers 0` drops map-only darkening on `light_6365`
+from 8.05% / 8.27% (GL / VK) to 0.15% / 0.18%, while stencil-only rises from
+0.14% / 0.19% to 5.68% / 5.73% (the opaque center strut behind the glass),
+confirming opaque parity to 0.18%.
+
+### Projected winding handedness, apex near-clip, and no-prelight scan (9 December)
+
+Three items left open in "The rest of the off-centre lights" are now resolved:
+
+1. **Why synthesized projections rastered unmirrored against their determinant.**
+   In idTech4's right-handed world space, `idSIMD_Generic::DeriveTriPlanes`
+   defines outward normal `n = (c - a) × (b - a)` with `cullInfo.facing = (n · (L - a) >= 0)`.
+   Projecting through clip planes `(S, T, D, Q)` yields GL/Vulkan NDC signed
+   area with sign `sign(det(S, T, away)) * sign(n · (L - a))`. Standard
+   unmirrored cameras `(right, up, forward)`, point-light cube faces, and
+   `idVec3::NormalVectors(left, down)` (a 180-degree rotation, `det = -1 < 0`,
+   not a reflection) all have `det(S, T, away) < 0`: light-facing triangles
+   project CW (`GL_BACK`) and away-facing (stencil-rule) triangles project CCW
+   (`GL_FRONT`). Authored spotlights pass through `R_SetLightProject`, which
+   negates only `up` (`scale = -(0.5 * dist) / uLen`) for top-down light
+   textures, reflecting `T` and giving `det(S, T, away) > 0` (mirrored) on 407
+   of 413 stock SP spotlights. `R_ShadowMapClipPlanesMirrorWinding` previously
+   returned `determinant < 0.0` (the inverted sign), which forced the
+   `!mirrored` special case in `R_ShadowMapLightMirrorsCasterWinding` for
+   synthesized projections while leaving authored spotlights backwards. Fixing
+   the sign to `determinant > 0.0` removes the special case completely.
+2. **Perspective apex near-clip (`LIGHT_CLIP_EPSILON = 0.1`).** Authored
+   spotlights mounted flush on geometry (`hub2` `light_7984` on `pillar_02.lwo`
+   at `3.6e-5` units, `storage2` `spinnyLight_1` on `t8_square_3` at `1e-4`
+   units) previously escaped hardware near-clipping because
+   `R_ShadowMapClipPlanesToGLMatrix` wrote clip `z = 0` (`w >= 0`), so true
+   away-facing triangles at `w ~ 1e-4` exploded across the shadow map while
+   stencil dropped them via `LIGHT_CLIP_EPSILON = 0.1`. Setting
+   `matrix[14] = -(LIGHT_CLIP_EPSILON * wNormalLen)` for perspective projections
+   (orthographic maps keep `0.0f`) enforces hardware clipping `w >= 0.1` on both
+   OpenGL (`-w <= z <= w`) and Vulkan (`0 <= 0.5 * (w - nearClip) <= w`),
+   bringing `hub2` `light_7984` to 0.04%/0.02% GL and 0.03%/0.00% VK, `storage2`
+   `spinnyLight_1` to 0.00%/0.01% GL and 0.01%/0.01% VK (and 5x–55x lower error
+   across all four frozen rotation angles), and `mcc_landing` `light_9083`
+   (`r_shadowMapPrelightCasters 0`) to 0.07%/0.22% GL and 0.07%/0.21% VK.
+3. **Complete scan of the 30 stock SP off-centre/parallel lights without prelight
+   volumes** across 12 retail maps (`building_b`, `convoy1`, `core2`,
+   `dispersal`, `hub1`, `mcc_1`, `mcc_landing` `outdoor_Main`, `medlabs`,
+   `recomp`, `storage1`, `tram1b`, `waste`): 28 of 30 are `<= 0.72%` map-only
+   (27 are `0.00%–0.36%`). The only two above 1% (`convoy1` `light_8992` 5.47%,
+   `light_101` 1.28%) are a Z-pass stencil artifact (`r_useExternalShadows 1`)
+   on `SG_STATIC` canyon world areas (`_area24` bridge wall, `_area1` bunker
+   roof): under Z-fail stencil (`r_useExternalShadows 0`), `light_8992` drops to
+   0.27%/0.44% GL and 0.25%/0.42% VK, and `light_101` to 0.55%/0.46% GL and
+   0.56%/0.45% VK, confirming zero shadow-map parity defects across all 30 lights.
+
+Checked on the final build: the 30-light no-prelight scan, `mcc_landing`
+(`light_9083` with prelight 0/1, `outdoor_Main`), `hub2` (`light_7984` + 2 views),
+`storage2` (`spinnyLight_1` scan + 4 rotation angles), `network1` (`light_6365`
+with `r_shadowMapTranslucentReceivers` 0/1), `airdefense1` (all 7 distant lights
+`<= 0.34%` map-only GL/VK), `rendererShadowProjectedDiagnosticSelfTest` on both
+backends with `r_vkValidation 1` clean, and all four static shadow contract tests.
+
 ## Presets
 
 Unchanged. Enhanced keeps point lights on stencil: mapping them still costs
@@ -1647,6 +2102,15 @@ whether Enhanced can now map point lights on Vulkan.
 3. A static model that moves under still lights (a lift, a door) builds its
    volumes again each frame it moves, 40 to 45 microseconds a view in hub2.
    Leaving them out needs a mark on the entity for having moved.
+4. Stencil parity for lights whose source lies outside their box: closed on
+   9 December (see "Projected winding handedness, apex near-clip, and
+   no-prelight scan"). network1's tube lights are accurate 3D translucent glass
+   shadowing (`patternglass4` under `t_wirecap`, opaque parity 0.15%–0.18%);
+   `R_ShadowMapClipPlanesMirrorWinding` now uses the true `determinant > 0.0`
+   sign without the `!mirrored` workaround alongside hardware perspective
+   near-clipping at `LIGHT_CLIP_EPSILON`; and all 30 stock SP off-centre lights
+   without prelight volumes are verified clean (28/30 `<= 0.72%`; convoy1's
+   `light_8992` and `light_101` match Z-fail stencil at 0.25%–0.56%).
 
 Set aside after measurement: cube faces the view cannot see (see "Static
 cutout casters"); the stencil volumes of static models under lights that have

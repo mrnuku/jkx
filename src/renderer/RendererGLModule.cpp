@@ -60,6 +60,7 @@ The renderer sources reference these exactly like game code does; inside the
 module they are module-local variables bound from renderImport_t.
 ====================
 */
+#ifndef OPENQ4_RENDERER_MODULE_STATIC
 idSys *						sys = NULL;
 idCommon *					common = NULL;
 idCVarSystem *				cvarSystem = NULL;
@@ -81,6 +82,7 @@ idCVar *					idCVar::staticVars = NULL;
 // directly; RegisterStaticVars links them to the engine's internal cvars, so
 // state is shared. Definitions must match the engine's exactly (Common.cpp /
 // DeclManager.cpp).
+// Statically linked, the engine's own definitions are already in the binary.
 idCVar com_developer( "developer", "0", CVAR_BOOL|CVAR_SYSTEM|CVAR_NOCHEAT, "developer mode" );
 idCVar com_purgeAll( "com_purgeAll", "0", CVAR_BOOL | CVAR_ARCHIVE | CVAR_SYSTEM, "purge everything between level loads" );
 idCVar com_makingBuild( "com_makingBuild", "0", CVAR_BOOL | CVAR_SYSTEM, "1 when making a build" );
@@ -93,9 +95,13 @@ idCVar r_borderless( "r_borderless", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BO
 idCVar r_windowWidth( "r_windowWidth", "1280", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "windowed mode width" );
 idCVar r_windowHeight( "r_windowHeight", "720", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "windowed mode height" );
 idCVar r_skipGuiShaders( "r_skipGuiShaders", "0", CVAR_RENDERER | CVAR_INTEGER, "1 = skip all gui elements on surfaces, 2 = skip drawing but still handle events, 3 = draw but skip events", 0, 3, idCmdSystem::ArgCompletion_Integer<0,3> );
+#endif /* !OPENQ4_RENDERER_MODULE_STATIC */
 
 static const renderModuleServices_t *rgm_services = NULL;
+static const renderWindowServices_t *rgm_windowServices = NULL;
+static renderExport_t rgm_export;
 
+#ifndef OPENQ4_RENDERER_MODULE_STATIC
 void Usercmd_TakeFrameInputClocks( double &look, double &flash ) {
 	look = flash = 0.0;
 	if ( rgm_services && rgm_services->TakeFrameInputClocks ) {
@@ -108,8 +114,6 @@ void Common_RecordFrameInputToSwap( double look, double flash, double swap ) {
 		rgm_services->RecordFrameInputToSwap( look, flash, swap );
 	}
 }
-static const renderWindowServices_t *rgm_windowServices = NULL;
-static renderExport_t rgm_export;
 
 // the engine-owned window state is mirrored through the import; the module's
 // engineWindowState instance satisfies the renderer sources' references and
@@ -258,30 +262,40 @@ static void RGM_RemoveThreadInfo( xthreadInfo &info ) {
 }
 
 void Sys_RequestThreadStop( xthreadInfo &info ) {
+	Sys_EnterCriticalSection( CRITICAL_SECTION_ZERO );
 	info.stopRequested = true;
+	Sys_LeaveCriticalSection( CRITICAL_SECTION_ZERO );
 }
 
 bool Sys_IsThreadStopRequested( const xthreadInfo &info ) {
-	return info.stopRequested;
+	Sys_EnterCriticalSection( CRITICAL_SECTION_ZERO );
+	const bool stopRequested = info.stopRequested;
+	Sys_LeaveCriticalSection( CRITICAL_SECTION_ZERO );
+	return stopRequested;
 }
 
 #if defined( _WIN32 )
 
 void Sys_CreateThread( xthread_t function, void *parms, xthreadPriority priority, xthreadInfo &info, const char *name, xthreadInfo *threads[MAX_THREADS], int *thread_count ) {
 	DWORD threadId = 0;
-	HANDLE temp = CreateThread( NULL, 0, ( LPTHREAD_START_ROUTINE )function, parms, 0, &threadId );
+	info.threadHandle = 0;
+	info.threadId = 0;
+	info.stopRequested = false;
+	info.name = name;
+	HANDLE temp = CreateThread( NULL, 0, ( LPTHREAD_START_ROUTINE )function, parms, CREATE_SUSPENDED, &threadId );
+	if ( temp == NULL ) {
+		common->Warning( "Sys_CreateThread: CreateThread failed for '%s'", name != NULL ? name : "" );
+		return;
+	}
 	info.threadHandle = reinterpret_cast<uintptr_t>( temp );
 	info.threadId = static_cast<uint32_t>( threadId );
-	info.stopRequested = false;
 	if ( priority == THREAD_HIGHEST ) {
-		SetThreadPriority( reinterpret_cast<HANDLE>( info.threadHandle ), THREAD_PRIORITY_HIGHEST );
+		SetThreadPriority( temp, THREAD_PRIORITY_HIGHEST );
 	} else if ( priority == THREAD_ABOVE_NORMAL ) {
-		SetThreadPriority( reinterpret_cast<HANDLE>( info.threadHandle ), THREAD_PRIORITY_ABOVE_NORMAL );
+		SetThreadPriority( temp, THREAD_PRIORITY_ABOVE_NORMAL );
 	}
-	info.name = name;
-	// Match RGM_RemoveThreadInfo and the POSIX branch below: the slot store and
-	// the count bump have to be serialized against the readers, otherwise a
-	// weakly ordered target can expose the bumped count with a stale slot.
+	// Match RGM_RemoveThreadInfo and the POSIX branch below: publish the slot
+	// before resuming the thread so the worker cannot race with initialization.
 	Sys_EnterCriticalSection( CRITICAL_SECTION_ZERO );
 	if ( *thread_count < MAX_THREADS ) {
 		threads[( *thread_count )++] = &info;
@@ -290,6 +304,7 @@ void Sys_CreateThread( xthread_t function, void *parms, xthreadPriority priority
 		Sys_LeaveCriticalSection( CRITICAL_SECTION_ZERO );
 		common->DPrintf( "WARNING: MAX_THREADS reached\n" );
 	}
+	ResumeThread( temp );
 }
 
 bool Sys_IsCurrentThreadStopRequested( void ) {
@@ -307,6 +322,12 @@ bool Sys_IsCurrentThreadStopRequested( void ) {
 }
 
 void Sys_DestroyThread( xthreadInfo &info ) {
+	if ( info.threadHandle == 0 ) {
+		info.threadId = 0;
+		info.stopRequested = false;
+		RGM_RemoveThreadInfo( info );
+		return;
+	}
 	Sys_RequestThreadStop( info );
 	WaitForSingleObject( reinterpret_cast<HANDLE>( info.threadHandle ), INFINITE );
 	CloseHandle( reinterpret_cast<HANDLE>( info.threadHandle ) );
@@ -476,6 +497,7 @@ bool R_RendererModule_CreateVulkanDeviceForVR( void *getInstanceProcAddr, void *
 	}
 	return false;
 }
+#endif /* !OPENQ4_RENDERER_MODULE_STATIC */
 
 #if defined( OPENQ4_RENDERER_GL_MODULE ) || defined( OPENQ4_RENDERER_GLES_MODULE )
 /*
@@ -543,11 +565,19 @@ static void RGM_Shutdown( void ) {
 #ifdef OPENQ4_RENDERER_VK_MODULE
 	VK_Bringup_Shutdown();
 #endif
+#ifndef OPENQ4_RENDERER_MODULE_STATIC
+	// Dynamic renderer modules own a private copy of idlib/SIMD. Statically
+	// linked modules share the engine's live idlib and SIMDProcessor, which
+	// idCommonLocal owns across mid-session renderer teardowns (such as SP <-> MP
+	// game-module switches).
 	idSIMD::Shutdown();
 	idLib::ShutDown();
+#endif
 }
 
-#if defined( _WIN32 )
+#if defined( OPENQ4_RENDERER_MODULE_STATIC )
+	#define RENDERER_GL_MODULE_EXPORT
+#elif defined( _WIN32 )
 	#define RENDERER_GL_MODULE_EXPORT __declspec( dllexport )
 #else
 	#define RENDERER_GL_MODULE_EXPORT __attribute__( ( visibility( "default" ) ) )
@@ -572,6 +602,7 @@ renderExport_t *GetRenderAPI( renderImport_t *moduleImport ) {
 	VK_ModuleBindServices( rgm_services );
 #endif
 
+#ifndef OPENQ4_RENDERER_MODULE_STATIC
 	sys = moduleImport->sys;
 	common = moduleImport->common;
 	cvarSystem = moduleImport->cvarSystem;
@@ -595,13 +626,16 @@ renderExport_t *GetRenderAPI( renderImport_t *moduleImport ) {
 	// initialize the module's idlib copy (memory system, math tables),
 	// exactly like the game modules do on load
 	idLib::Init();
+#endif
 
 	// link the module's static cvars (r_*, image_*, ...) into the engine's
-	// cvar system
+	// cvar system (safe no-op when statically linked and already consumed)
 	idCVar::RegisterStaticVars();
 
+#ifndef OPENQ4_RENDERER_MODULE_STATIC
 	// initialize processor specific SIMD for the module's idlib copy
 	idSIMD::InitProcessor( "renderer-" OPENQ4_RENDERER_BACKEND_NAME, cvarSystem->GetCVarBool( "com_forceGenericSIMD" ) );
+#endif
 
 	rgm_export.renderSystem = renderSystem;			// the module's statically-initialized &tr
 	rgm_export.renderModelManager = renderModelManager;

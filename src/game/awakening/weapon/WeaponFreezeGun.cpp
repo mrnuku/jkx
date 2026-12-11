@@ -14,7 +14,8 @@
 	each shot holds that recharge back for FREEZEGUN_RECHARGE_DELAY ms, so a
 	sustained spray still drains it. Shader parm 6 on the view model is the
 	drained fraction of that charge (0 full, 1 empty): openQ4's override of
-	the coolant-tube material dims the tubes' glow with it.
+	the coolant-tube material dims the tubes' glow with it, and the animated
+	crosshair's ring of cells reads the same charge.
 
 ===============================================================================
 */
@@ -27,13 +28,16 @@ public:
 
 	virtual void			Spawn( void );
 	virtual void			Think( void );
+	virtual void			GetCrosshairDetail( crosshairSignals_t &signals ) const;
 	void					PreSave( void );
 	void					PostSave( void );
 
 private:
+	float					BatteryCharge( void ) const;
 	void					UpdateBatteryGlow( void );
 
 	float					shownDrain;	// last parm 6 written; not saved, rewritten after a load
+	mutable int				fullCharge;	// cached inv_start_ammo; -1 until first read, not saved
 
 	stateResult_t			State_Idle( const stateParms_t &parms );
 	stateResult_t			State_Fire( const stateParms_t &parms );
@@ -62,6 +66,7 @@ rvWeaponFreezeGun::rvWeaponFreezeGun
 */
 rvWeaponFreezeGun::rvWeaponFreezeGun( void ) {
 	shownDrain = -1.0f;
+	fullCharge = -1;
 }
 
 /*
@@ -70,6 +75,7 @@ rvWeaponFreezeGun::Spawn
 ================
 */
 void rvWeaponFreezeGun::Spawn( void ) {
+	fullCharge = -1;
 	SetState( "Raise", 0 );
 }
 
@@ -96,6 +102,41 @@ void rvWeaponFreezeGun::PostSave( void ) {
 
 /*
 ================
+rvWeaponFreezeGun::BatteryCharge
+
+0..1 of the charge the battery recharges to.
+================
+*/
+float rvWeaponFreezeGun::BatteryCharge( void ) const {
+	float charge = 1.0f;
+	if ( ClipSize() ) {
+		charge = (float)AmmoInClip() / ClipSize();
+	} else {
+		// the recharge limit: the def's starting charge
+		if ( fullCharge < 0 ) {
+			const idKeyValue *start = spawnArgs.MatchPrefix( "inv_start_ammo" );
+			fullCharge = start ? atoi( start->GetValue() ) : 0;
+		}
+		if ( fullCharge > 0 ) {
+			charge = (float)AmmoAvailable() / fullCharge;
+		}
+	}
+	return idMath::ClampFloat( 0.0f, 1.0f, charge );
+}
+
+/*
+================
+rvWeaponFreezeGun::GetCrosshairDetail
+
+openQ4: see rvWeapon::GetCrosshairSignals
+================
+*/
+void rvWeaponFreezeGun::GetCrosshairDetail( crosshairSignals_t &signals ) const {
+	signals.tank = BatteryCharge();
+}
+
+/*
+================
 rvWeaponFreezeGun::UpdateBatteryGlow
 ================
 */
@@ -103,18 +144,7 @@ void rvWeaponFreezeGun::UpdateBatteryGlow( void ) {
 	if ( viewModel == NULL ) {
 		return;
 	}
-	float charge = 1.0f;
-	if ( ClipSize() ) {
-		charge = (float)AmmoInClip() / ClipSize();
-	} else {
-		// the recharge limit: the def's starting charge
-		const idKeyValue *start = spawnArgs.MatchPrefix( "inv_start_ammo" );
-		const int full = start ? atoi( start->GetValue() ) : 0;
-		if ( full > 0 ) {
-			charge = (float)AmmoAvailable() / full;
-		}
-	}
-	const float drain = 1.0f - idMath::ClampFloat( 0.0f, 1.0f, charge );
+	const float drain = 1.0f - BatteryCharge();
 	if ( drain != shownDrain ) {
 		shownDrain = drain;
 		viewModel->SetShaderParm( FREEZEGUN_SPARM_BATTERY, drain );

@@ -86,6 +86,7 @@ SHADERS = [
     REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "shadow_caster.vert",
     REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "shadow_caster.frag",
     REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "shadow_point_caster.vert",
+    REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "shadow_point_caster_layered.vert",
     REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "shadow_point_caster.frag",
     REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "shadow_moment_caster.vert",
     REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "shadow_moment_caster.frag",
@@ -126,6 +127,9 @@ POST_SHADERS = [
     REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "post_underwater.frag",
     REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "post_debug_view.frag",
     REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "post_skymask.frag",
+    REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "post_dof.frag",
+    REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "post_stereo.frag",
+    REPO_ROOT / "src" / "renderer" / "Vulkan" / "shaders" / "post_hdr_resolve.frag",
 ]
 
 # The scene overlays (vk_SceneEffects.cpp): light grid, player visibility
@@ -182,6 +186,11 @@ EXTRA_HEADERS = [
         "__VK_COLOR_RESOLVE_SPV_H__",
     ),
     (
+        REPO_ROOT / "src/renderer/Vulkan/shaders/hdr_output_spv.h",
+        [REPO_ROOT / "src/renderer/Vulkan/shaders/hdr_output.frag"],
+        "__VK_HDR_OUTPUT_SPV_H__",
+    ),
+    (
         REPO_ROOT / "src/renderer/Vulkan/shaders/target_test_spv.h",
         [REPO_ROOT / "src/renderer/Vulkan/shaders" / name for name in
          ("target_test.vert", "target_test.frag", "target_test_five.frag", "target_test_resolve.frag")],
@@ -196,6 +205,29 @@ HDR_DOMAIN_SHADERS = [REPO_ROOT / "src/renderer/Vulkan/shaders" / name for name 
      "interaction_shadow_point.frag", "pbr_probe_environment.frag",
      "pbr_baked_environment.frag", "pbr_baked_probe_environment.frag")]
 HDR_DOMAIN_OPTIONS = ["--define", "VK_HDR_DOMAIN_MRT", "--symbol-prefix", "vk_hdr_"]
+
+PBR_BLEND_SHADERS = [REPO_ROOT / "src/renderer/Vulkan/shaders" / name for name in
+    ("interaction.frag", "interaction_shadow.frag",
+     "interaction_shadow_point.frag", "pbr_probe_environment.frag",
+     "pbr_baked_environment.frag", "pbr_baked_probe_environment.frag")]
+PBR_BLEND_COMMITTED = REPO_ROOT / "src/renderer/Vulkan/shaders/pbr_blend_spv.h"
+PBR_BLEND_OPTIONS = ["--define", "VK_PBR_BLEND_LAYER", "--symbol-prefix", "vk_pbr_blend_"]
+PBR_BLEND_HDR_COMMITTED = REPO_ROOT / "src/renderer/Vulkan/shaders/pbr_blend_hdr_spv.h"
+PBR_BLEND_HDR_OPTIONS = [
+    "--define", "VK_PBR_BLEND_LAYER",
+    "--define", "VK_HDR_DOMAIN_MRT",
+    "--symbol-prefix", "vk_pbr_blend_hdr_",
+]
+
+RT_COMMITTED = REPO_ROOT / "src/renderer/Vulkan/shaders/rt_shaders_spv.h"
+RT_SHADERS = [REPO_ROOT / "src/renderer/Vulkan/shaders" / name for name in
+    ("rt_gbuffer.vert", "rt_gbuffer.frag",
+     "interaction_rt_shadow.vert", "interaction_rt_shadow.frag",
+     "rt_ao.comp", "rt_reflections.comp",
+     "rt_restir_di.comp", "rt_pathtrace.comp",
+     "rt_denoise_temporal.comp", "rt_denoise_atrous.comp",
+     "rt_composite.comp", "rt_upscale.comp")]
+RT_OPTIONS = ["--target-env", "vulkan1.3"]
 
 
 def check_header(committed: pathlib.Path, shaders: list[pathlib.Path], guard: str | None = None,
@@ -250,6 +282,12 @@ def main() -> int:
         ok = check_header(committed, shaders, guard) and ok
     ok = check_header(HDR_DOMAIN_COMMITTED, HDR_DOMAIN_SHADERS,
                       "__VK_HDR_DOMAIN_SPV_H__", HDR_DOMAIN_OPTIONS) and ok
+    ok = check_header(PBR_BLEND_COMMITTED, PBR_BLEND_SHADERS,
+                      "__VK_PBR_BLEND_SPV_H__", PBR_BLEND_OPTIONS) and ok
+    ok = check_header(PBR_BLEND_HDR_COMMITTED, PBR_BLEND_SHADERS,
+                      "__VK_PBR_BLEND_HDR_SPV_H__", PBR_BLEND_HDR_OPTIONS) and ok
+    ok = check_header(RT_COMMITTED, RT_SHADERS,
+                      "__VK_RT_SHADERS_SPV_H__", RT_OPTIONS) and ok
     if not ok:
         return 1
 

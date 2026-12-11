@@ -33,10 +33,12 @@ enum vkGpuPhase_t {
 	// multisample resolve, then the copy into the sampled image.
 	VK_GPU_PHASE_FEEDBACK_DEPTH_RESOLVE, VK_GPU_PHASE_FEEDBACK_DEPTH_COPY,
 	VK_GPU_PHASE_FEEDBACK_COLOR,		// the frame's first colour copy out of the active target
+	VK_GPU_PHASE_DOF,					// depth of field: its captures, passes and composite
 	VK_GPU_PHASE_COUNT
 };
 bool VK_GpuPhaseTiming_Begin( VkCommandBuffer commandBuffer, vkGpuPhase_t phase );
 void VK_GpuPhaseTiming_End( VkCommandBuffer commandBuffer, vkGpuPhase_t phase );
+bool VK_GpuPhaseLabel_Begin( VkCommandBuffer commandBuffer, vkGpuPhase_t phase );
 
 // One selected projected-atlas or cascade span per profiled main view.
 // Begin/end stay in the same rendering scope; counters retire with the existing
@@ -59,12 +61,18 @@ private:
 class vkGpuPhaseScope {
 public:
 	vkGpuPhaseScope( VkCommandBuffer buffer, vkGpuPhase_t phase, bool enabled = true )
-		: buffer( buffer ), phase( phase ), active( enabled && VK_GpuPhaseTiming_Begin( buffer, phase ) ) {}
+		: buffer( buffer ), phase( phase ),
+		  timingActive( enabled && VK_GpuPhaseTiming_Begin( buffer, phase ) ),
+		  labelActive( enabled && VK_GpuPhaseLabel_Begin( buffer, phase ) ) {}
 	~vkGpuPhaseScope() { End(); }
 	void End() {
-		if ( active ) {
+		if ( labelActive ) {
+			VK_Debug_EndLabel( buffer );
+			labelActive = false;
+		}
+		if ( timingActive ) {
 			VK_GpuPhaseTiming_End( buffer, phase );
-			active = false;
+			timingActive = false;
 		}
 	}
 	vkGpuPhaseScope( const vkGpuPhaseScope& ) = delete;
@@ -72,7 +80,8 @@ public:
 private:
 	VkCommandBuffer buffer;
 	vkGpuPhase_t phase;
-	bool active;
+	bool timingActive;
+	bool labelActive;
 };
 
 #endif /* !__VULKAN_GPU_FRAME_TIMING_H__ */

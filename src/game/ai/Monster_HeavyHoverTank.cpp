@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../vehicle/Vehicle.h"
@@ -40,12 +40,14 @@ protected:
 	rvAIAction			actionStrafe;
 	
 	jointHandle_t		jointHoverEffect;
+	const idDecl*		fxDust; // transient, not saved
 	
 	rvClientEffectPtr	effectDust;
 	rvClientEffectPtr	effectHover;
 
 	virtual bool			CheckActions				( void );
 	virtual void			OnEnemyChange				( idEntity* oldEnemy );
+	virtual bool			HordeHasRangedAttack		( void ) const { return true; }
 
 //	virtual const char*		GetIdleAnimName				( void );
 
@@ -77,6 +79,8 @@ rvMonsterHeavyHoverTank::rvMonsterHeavyHoverTank ( ) {
 	weaponStateIdeal   = WEAPONSTATE_BLASTER;
 	weaponStateCurrent = weaponStateIdeal;
 	
+	jointHoverEffect = INVALID_JOINT;
+	fxDust = NULL;
 	effectDust  = NULL;
 	effectHover = NULL;
 	
@@ -89,6 +93,7 @@ rvMonsterHeavyHoverTank::rvMonsterHeavyHoverTank ( ) {
 void rvMonsterHeavyHoverTank::InitSpawnArgsVariables( void )
 {
 	jointHoverEffect = animator.GetJointHandle ( spawnArgs.GetString("joint_hover") );
+	fxDust = gameLocal.GetEffect ( spawnArgs, "fx_dust" );
 	strafeSpeed = spawnArgs.GetFloat( "strafeSpeed", "300" );
 }
 /*
@@ -116,36 +121,42 @@ rvMonsterHeavyHoverTank::Think
 void rvMonsterHeavyHoverTank::Think ( void ) {
 	idAI::Think ( );
 	
-	// If thinking we should play an effect on the ground under us
-	if ( jointHoverEffect != INVALID_JOINT ) {
+	// If thinking we should play an effect on the ground under us (client/renderer only)
+	if ( gameRenderWorld && jointHoverEffect != INVALID_JOINT ) {
 		if ( !fl.hidden && !fl.isDormant && (thinkFlags & TH_THINK ) && !aifl.dead ) {
 			trace_t tr;
 			idVec3	origin;
 			idMat3	axis;
 			
 			// Project the effect 128 units down from the hover effect joint
-			GetJointWorldTransform ( jointHoverEffect, gameLocal.time, origin, axis );
-			
+			if ( GetJointWorldTransform ( jointHoverEffect, gameLocal.time, origin, axis ) ) {
 	// RAVEN BEGIN
 	// ddynerman: multiple clip worlds
-			gameLocal.TracePoint ( this, tr, origin, origin + axis[0] * 128.0f, CONTENTS_SOLID, this );
+				gameLocal.TracePoint ( this, tr, origin, origin + axis[0] * 128.0f, CONTENTS_SOLID, this );
 	// RAVEN END
 
-			// Start the dust effect if not already started
-			if ( !effectDust ) {
-				effectDust = gameLocal.PlayEffect ( gameLocal.GetEffect ( spawnArgs, "fx_dust" ), tr.endpos, tr.c.normal.ToMat3(), true );
-			}
-			
-			// If the effect is playing we should update its attenuation as well as its origin and axis
-			if ( effectDust ) {
-				effectDust->Attenuate ( 1.0f - idMath::ClampFloat ( 0.0f, 1.0f, (tr.endpos - origin).LengthFast ( ) / 127.0f ) );
-				effectDust->SetOrigin ( tr.endpos );
-				effectDust->SetAxis ( tr.c.normal.ToMat3() );
-			}
-			
-			// If the hover effect is playing we can set its end origin to the ground
-			if ( effectHover ) {
-				effectHover->SetEndOrigin ( tr.endpos );
+				if ( tr.fraction < 1.0f ) {
+					const idMat3 normalMat = tr.c.normal.ToMat3();
+					// Start the dust effect if not already started
+					if ( !effectDust && fxDust ) {
+						effectDust = gameLocal.PlayEffect ( fxDust, tr.endpos, normalMat, true );
+					}
+					
+					// If the effect is playing we should update its attenuation as well as its origin and axis
+					if ( effectDust ) {
+						effectDust->Attenuate ( 1.0f - idMath::ClampFloat ( 0.0f, 1.0f, tr.fraction ) );
+						effectDust->SetOrigin ( tr.endpos );
+						effectDust->SetAxis ( normalMat );
+					}
+				} else if ( effectDust ) {
+					effectDust->Stop ( );
+					effectDust = NULL;
+				}
+				
+				// If the hover effect is playing we can set its end origin to the ground
+				if ( effectHover ) {
+					effectHover->SetEndOrigin ( tr.endpos );
+				}
 			}
 		} else if ( effectDust ) {
 			effectDust->Stop ( );
@@ -377,7 +388,7 @@ stateResult_t rvMonsterHeavyHoverTank::State_Torso_BlasterAttack ( const statePa
 		
 		case STAGE_WAITLOOP:
 			if ( AnimDone ( ANIMCHANNEL_TORSO, 0 ) ) {
-				if ( --shots <= 0 ) {
+				if ( --shots <= 0 || !enemy.ent || !enemy.fl.visible || !enemy.fl.inFov || HordeRangedFireBlocked() ) {
 					PlayAnim ( ANIMCHANNEL_TORSO, va("blaster_%d_postshoot", blasterAnimIndex + 1 ), 0 );
 					return SRESULT_STAGE ( STAGE_WAITEND );
 				}
@@ -466,6 +477,7 @@ stateResult_t rvMonsterHeavyHoverTank::State_Torso_ChangeWeaponState ( const sta
 						animPrefix = "";
 						break;
 				}
+				animPrefixGeneration++;
 				return SRESULT_DONE;
 			}
 			return SRESULT_WAIT;
@@ -524,11 +536,23 @@ stateResult_t rvMonsterHeavyHoverTank::State_Torso_EvadeRight ( const stateParms
 }
 
 stateResult_t rvMonsterHeavyHoverTank::State_Torso_Strafe ( const stateParms_t& parms ) {
-	//fixme: trace first for visibility & obstruction?
-	if ( gameLocal.random.RandomFloat() > 0.5f ) {
-		SetAnimState( ANIMCHANNEL_TORSO, "Torso_EvadeRight", parms.blendFrames );
-	} else {
-		SetAnimState( ANIMCHANNEL_TORSO, "Torso_EvadeLeft", parms.blendFrames );
+	const idVec3 start = GetPhysics()->GetAbsBounds().GetCenter();
+	trace_t trLeft, trRight;
+	gameLocal.TracePoint( this, trLeft, start, start + viewAxis[1] * 128.0f, MASK_MONSTERSOLID, this );
+	gameLocal.TracePoint( this, trRight, start, start - viewAxis[1] * 128.0f, MASK_MONSTERSOLID, this );
+	const bool leftClear = trLeft.fraction >= 0.75f;
+	const bool rightClear = trRight.fraction >= 0.75f;
+
+	if ( leftClear && !rightClear ) {
+		PostAnimState( ANIMCHANNEL_TORSO, "Torso_EvadeLeft", parms.blendFrames );
+	} else if ( rightClear && !leftClear ) {
+		PostAnimState( ANIMCHANNEL_TORSO, "Torso_EvadeRight", parms.blendFrames );
+	} else if ( leftClear && rightClear ) {
+		if ( gameLocal.random.RandomFloat() > 0.5f ) {
+			PostAnimState( ANIMCHANNEL_TORSO, "Torso_EvadeRight", parms.blendFrames );
+		} else {
+			PostAnimState( ANIMCHANNEL_TORSO, "Torso_EvadeLeft", parms.blendFrames );
+		}
 	}
 	return SRESULT_DONE;
 }

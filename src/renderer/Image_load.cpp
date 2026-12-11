@@ -740,6 +740,12 @@ name contains GetName() upon entry
 		// production mode where source/derived-option checks are omitted.
 		_name += "s1";
 	}
+	if ( _usage == TD_BUMP ) {
+		// Reject bump maps decoded before BC7 and uncompressed normal maps that
+		// keep X in alpha were recognised (#255). Quake 4's own precomputed
+		// bump maps upload as they are and never reach this cache.
+		_name += "n1";
+	}
 	if ( _cube != CF_2D ) {
 		// Cube faces are assembled on the CPU before they reach the generated
 		// file, so a change to that assembly invalidates every cached cube even
@@ -1052,6 +1058,11 @@ bool idImage::PublishDecodeJob( const std::shared_ptr<imageDecodeJob_t> &job ) {
 
 void idImage::ActuallyLoadImage( bool fromBackEnd ) {
 	if ( !R_ImagePolicyOperationAllowed() ) return;
+	if ( R_RenderThread_OnRenderThread() && R_RenderThread_FrontEndMayOverlap() ) {
+		// Image decoding and VFS access are single-threaded on the main thread;
+		// never mutate global parse/timing state while front-end overlap is active.
+		return;
+	}
 	R_RenderThread_Sync( "image content" );
 	if ( !R_ImagePolicyContentMutation() ) return;
 
@@ -1420,6 +1431,10 @@ void idImage::ActuallyLoadImage( bool fromBackEnd ) {
 			if ( !R_LoadCubeImages( GetName(), cubeFiles, pics, &size, &sourceFileTime ) || size == 0 ) {
 				idLib::Warning( "Couldn't load cube image: %s", GetName() );
 				// create a default so it doesn't get continuously reloaded
+				opts.textureType = TT_CUBIC;
+				repeat = TR_CLAMP;
+				opts.format = FMT_RGBA8;
+				opts.colorFormat = CFM_DEFAULT;
 				opts.width = 8;
 				opts.height = 8;
 				opts.numLevels = 1;
@@ -1676,7 +1691,7 @@ static bool R_BindTextureToUnit( int texUnit, GLenum target, GLuint texture ) {
 	}
 
 	// Experimental loaders can expose entry points absent from this context.
-	if ( GLCapabilityProbe_HasExtension( "GL_EXT_direct_state_access" ) && glBindMultiTextureEXT != NULL ) {
+	if ( GLCapabilityProbe_HasEXTDirectStateAccess() && glBindMultiTextureEXT != NULL ) {
 		glBindMultiTextureEXT( GL_TEXTURE0_ARB + texUnit, target, texture );
 		return true;
 	}
@@ -1824,6 +1839,12 @@ MakePowerOfTwo
 ================
 */
 int MakePowerOfTwo( int num ) {
+	if ( num <= 1 ) {
+		return 1;
+	}
+	if ( num >= ( 1 << 30 ) ) {
+		return ( 1 << 30 );
+	}
 	int	pot;
 	for ( pot = 1; pot < num; pot <<= 1 ) {
 	}
@@ -1991,13 +2012,111 @@ void R_BindTextureForDirectAccess( unsigned int target, int texnum ) {
 	// and do not disturb the tracked 2D / cube bindings
 }
 
-// Lazily created scratch FBOs for the CopyFramebuffer/CopyDepthbuffer blit
-// paths. They are GL context objects: the names must be forgotten (and deleted
-// while the old context is still current) before the context is destroyed, or
-// the surviving nonzero names alias the new context's render-target FBOs and
-// the next copy blit detaches a live render target's attachment.
-static GLuint r_copyFramebufferFbo = 0;
-static GLuint r_copyDepthbufferFbo = 0;
+// Persistent scratch FBO cache for the CopyFramebuffer/CopyDepthbuffer blit
+// paths (FPS-08): avoids per-copy glFramebufferTexture2D attach/detach and
+// driver FBO completeness re-validation on every copy (3 to 13 times/frame).
+// They are GL context objects: names are invalidated on PurgeImage() and
+// deleted before GLimp_Shutdown while the old context is still current so
+// surviving names can never alias FBOs of a recreated context after vid_restart.
+static const int MAX_COPY_COLOR_FBOS = 16;
+static const int MAX_COPY_DEPTH_FBOS = 8;
+
+struct glCopyFboCacheSlot_t {
+	GLuint	fbo;
+	GLenum	copyTarget;
+	GLuint	texnum;
+	uint64	lastUsedTick;
+};
+
+static glCopyFboCacheSlot_t	r_copyColorFboCache[MAX_COPY_COLOR_FBOS];
+static glCopyFboCacheSlot_t	r_copyDepthFboCache[MAX_COPY_DEPTH_FBOS];
+static uint64				r_copyFboCacheTick = 0;
+
+static GLuint R_BindCachedCopyFBO( glCopyFboCacheSlot_t *cache, int slotCount,
+		bool isDepth, GLenum copyTarget, GLuint texnum, bool storageResized ) {
+	const uint64 tick = ++r_copyFboCacheTick;
+	int hitSlot = -1;
+	int emptySlot = -1;
+	int lruSlot = 0;
+	for ( int i = 0; i < slotCount; ++i ) {
+		if ( cache[i].fbo != 0 && cache[i].texnum == texnum && cache[i].copyTarget == copyTarget ) {
+			hitSlot = i;
+			break;
+		}
+		if ( cache[i].fbo == 0 && emptySlot < 0 ) {
+			emptySlot = i;
+		} else if ( cache[i].texnum == 0 && emptySlot < 0 ) {
+			emptySlot = i;
+		}
+		if ( cache[i].lastUsedTick < cache[lruSlot].lastUsedTick ) {
+			lruSlot = i;
+		}
+	}
+
+	const GLenum attachment = isDepth ? GL_DEPTH_ATTACHMENT : GL_COLOR_ATTACHMENT0;
+	if ( hitSlot >= 0 ) {
+		cache[hitSlot].lastUsedTick = tick;
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, cache[hitSlot].fbo );
+		if ( storageResized ) {
+			glFramebufferTexture2D( GL_DRAW_FRAMEBUFFER, attachment, copyTarget, texnum, 0 );
+		}
+		return cache[hitSlot].fbo;
+	}
+
+	const int chosen = ( emptySlot >= 0 ) ? emptySlot : lruSlot;
+	glCopyFboCacheSlot_t &slot = cache[chosen];
+	if ( slot.fbo == 0 ) {
+		glGenFramebuffers( 1, &slot.fbo );
+		if ( isDepth ) {
+			// A new FBO reads from GL_COLOR_ATTACHMENT0, which a depth-only
+			// FBO never has. Before GL 4.1 (Apple GL 2.1), leaving readBuffer
+			// at COLOR_ATTACHMENT0 makes the FBO incomplete; clear it once here.
+			glBindFramebuffer( GL_READ_FRAMEBUFFER, slot.fbo );
+			glReadBuffer( GL_NONE );
+		}
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, slot.fbo );
+		glDrawBuffer( isDepth ? GL_NONE : GL_COLOR_ATTACHMENT0 );
+	} else {
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, slot.fbo );
+	}
+	glFramebufferTexture2D( GL_DRAW_FRAMEBUFFER, attachment, copyTarget, texnum, 0 );
+	slot.copyTarget = copyTarget;
+	slot.texnum = texnum;
+	slot.lastUsedTick = tick;
+	return slot.fbo;
+}
+
+#if defined( OPENQ4_RENDERER_GL_MODULE )
+static void R_GL_PurgeHDRMSAAResolveProgram( void );
+#endif
+
+/*
+====================
+R_InvalidateFramebufferCopyFBO
+
+Invalidates any cached copy FBO referencing texnum before glDeleteTextures so
+a recycled texture name can never hit a stale cached attachment.
+====================
+*/
+void R_InvalidateFramebufferCopyFBO( GLuint texnum ) {
+	if ( texnum == 0 ) {
+		return;
+	}
+	for ( int i = 0; i < MAX_COPY_COLOR_FBOS; ++i ) {
+		if ( r_copyColorFboCache[i].texnum == texnum ) {
+			r_copyColorFboCache[i].texnum = 0;
+			r_copyColorFboCache[i].copyTarget = 0;
+			r_copyColorFboCache[i].lastUsedTick = 0;
+		}
+	}
+	for ( int i = 0; i < MAX_COPY_DEPTH_FBOS; ++i ) {
+		if ( r_copyDepthFboCache[i].texnum == texnum ) {
+			r_copyDepthFboCache[i].texnum = 0;
+			r_copyDepthFboCache[i].copyTarget = 0;
+			r_copyDepthFboCache[i].lastUsedTick = 0;
+		}
+	}
+}
 
 /*
 ====================
@@ -2008,14 +2127,22 @@ old context is still current.
 ====================
 */
 void R_PurgeFramebufferCopyFBOs( void ) {
-	if ( r_copyFramebufferFbo != 0 ) {
-		glDeleteFramebuffers( 1, &r_copyFramebufferFbo );
-		r_copyFramebufferFbo = 0;
+	for ( int i = 0; i < MAX_COPY_COLOR_FBOS; ++i ) {
+		if ( r_copyColorFboCache[i].fbo != 0 ) {
+			glDeleteFramebuffers( 1, &r_copyColorFboCache[i].fbo );
+		}
 	}
-	if ( r_copyDepthbufferFbo != 0 ) {
-		glDeleteFramebuffers( 1, &r_copyDepthbufferFbo );
-		r_copyDepthbufferFbo = 0;
+	memset( r_copyColorFboCache, 0, sizeof( r_copyColorFboCache ) );
+	for ( int i = 0; i < MAX_COPY_DEPTH_FBOS; ++i ) {
+		if ( r_copyDepthFboCache[i].fbo != 0 ) {
+			glDeleteFramebuffers( 1, &r_copyDepthFboCache[i].fbo );
+		}
 	}
+	memset( r_copyDepthFboCache, 0, sizeof( r_copyDepthFboCache ) );
+	r_copyFboCacheTick = 0;
+#if defined( OPENQ4_RENDERER_GL_MODULE )
+	R_GL_PurgeHDRMSAAResolveProgram();
+#endif
 }
 
 // A cubemap is complete only when all six faces have matching storage. A
@@ -2035,6 +2162,419 @@ static void R_AllocateCopyTextureStorage( bool isCube, GLenum copyTarget,
 			NULL );
 	}
 }
+
+/*
+================================================================================
+
+	The state a screen or depth copy puts back
+
+	A copy binds its source and a framebuffer of its own, selects a read
+	buffer and turns the scissor test off, and has to leave all of that as
+	it found it. It used to ask OpenGL for each value first: four to six
+	state queries a copy, and a frame makes three to thirteen copies. A
+	query is answered from the driver's own state, so a driver that runs
+	its commands on a worker thread has to finish everything it has queued
+	before it can answer. Every copy made the main thread wait for the
+	driver.
+
+	The values are known without asking. The back end binds a render
+	target to both framebuffer bindings and selects its buffers every time
+	it makes one current (idRenderTexture::MakeCurrent and BindNull), and
+	records it in backEnd.renderTexture, which the copies already trust
+	for their source. A framebuffer object draws to and reads from its
+	first colour attachment, or none without a colour image; the default
+	framebuffer uses R_DefaultColorBuffer(). The scissor test and its box
+	are answered from what the renderer set (GLQueryShadow.h).
+
+	Each target is compared with OpenGL the first time a copy sees it and
+	every 64th copy after that; r_glCopyTargetState 2 compares at every
+	copy. A target that differs is reported once and asked about from then
+	on, and the copy that found the difference uses what OpenGL answered.
+
+================================================================================
+*/
+static idCVar r_glCopyTargetState( "r_glCopyTargetState", "1", CVAR_RENDERER | CVAR_INTEGER,
+	"OpenGL: how a screen or depth copy learns the framebuffer state it has to put back: 0 = ask OpenGL before every "
+	"copy, as before (a state query makes a driver that queues its commands for a worker thread finish them all "
+	"first), 1 = take it from the render target the back end has bound, compared with OpenGL the first time a target "
+	"is seen and every 64th copy, 2 = compare at every copy (qualification)", 0, 2,
+	idCmdSystem::ArgCompletion_Integer<0,2> );
+
+struct glCopySavedState_t {
+	GLint		readFbo;
+	GLint		drawFbo;
+	GLint		readBuffer;
+	GLint		drawBuffer;
+	GLboolean	scissorWasEnabled;
+	GLint		scissorBox[4];
+};
+
+static const int GLCOPY_KNOWN_TARGETS = 16;
+static const unsigned int GLCOPY_RECHECK_MASK = 63;
+
+struct glCopyKnownTarget_t {
+	const idRenderTexture *	target;		// NULL: the default framebuffer
+	GLint					handle;
+	GLint					buffer;
+	bool					used;
+	bool					ask;		// differed from OpenGL once: never trusted again
+};
+
+static struct glCopyKnownState_t {
+	int					contextGeneration;
+	unsigned int		copies;
+	int					nextSlot;
+	glCopyKnownTarget_t	targets[GLCOPY_KNOWN_TARGETS];
+	// since the last report
+	uint64				known, asked, compared, differed;
+} glCopyKnown = { -1 };
+
+static void R_GLCopy_AskTargetState( glCopySavedState_t &saved, const bool drawSide ) {
+	saved.readFbo = saved.drawFbo = 0;
+	saved.readBuffer = saved.drawBuffer = GL_BACK;
+	glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &saved.readFbo );
+	if ( drawSide ) {
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &saved.drawFbo );
+	}
+	glGetIntegerv( GL_READ_BUFFER, &saved.readBuffer );
+	if ( drawSide ) {
+		glGetIntegerv( GL_DRAW_BUFFER, &saved.drawBuffer );
+	}
+}
+
+static void R_GLCopy_SaveTargetState( glCopySavedState_t &saved, const bool drawSide ) {
+	saved.scissorWasEnabled = GL_FALSE;
+
+	const int mode = r_glCopyTargetState.GetInteger();
+	if ( mode == 0 ) {
+		glCopyKnown.asked++;
+		R_GLCopy_AskTargetState( saved, drawSide );
+		return;
+	}
+	if ( glCopyKnown.contextGeneration != tr.glContextGeneration ) {
+		// names and conventions of another context say nothing about this one
+		memset( glCopyKnown.targets, 0, sizeof( glCopyKnown.targets ) );
+		glCopyKnown.contextGeneration = tr.glContextGeneration;
+		glCopyKnown.nextSlot = 0;
+	}
+
+	// a caller that reads a source it has not bound names what stays bound
+	idRenderTexture *target = backEnd.copyKeepsBoundTarget ? backEnd.copyBoundTarget : backEnd.renderTexture;
+	const GLint handle = static_cast<GLint>( target != NULL ? target->GetDeviceHandle() : R_DefaultFramebufferHandle() );
+	const GLint buffer = static_cast<GLint>( target != NULL
+		? ( target->GetNumColorImages() > 0 ? GL_COLOR_ATTACHMENT0 : GL_NONE )
+		: R_DefaultColorBuffer() );
+	if ( target != NULL && handle == 0 ) {
+		// a render target without a framebuffer object of this context
+		glCopyKnown.asked++;
+		R_GLCopy_AskTargetState( saved, drawSide );
+		return;
+	}
+
+	glCopyKnownTarget_t *entry = NULL;
+	for ( int i = 0; i < GLCOPY_KNOWN_TARGETS; i++ ) {
+		glCopyKnownTarget_t &candidate = glCopyKnown.targets[i];
+		if ( candidate.used && candidate.target == target && candidate.handle == handle && candidate.buffer == buffer ) {
+			entry = &candidate;
+			break;
+		}
+	}
+	bool compare = mode == 2 || ( ++glCopyKnown.copies & GLCOPY_RECHECK_MASK ) == 0;
+	if ( entry == NULL ) {
+		entry = &glCopyKnown.targets[glCopyKnown.nextSlot];
+		glCopyKnown.nextSlot = ( glCopyKnown.nextSlot + 1 ) % GLCOPY_KNOWN_TARGETS;
+		entry->target = target;
+		entry->handle = handle;
+		entry->buffer = buffer;
+		entry->used = true;
+		entry->ask = false;
+		compare = true;
+	}
+	if ( entry->ask ) {
+		glCopyKnown.asked++;
+		R_GLCopy_AskTargetState( saved, drawSide );
+		return;
+	}
+
+	saved.readFbo = saved.drawFbo = handle;
+	saved.readBuffer = saved.drawBuffer = buffer;
+	if ( !compare ) {
+		glCopyKnown.known++;
+		return;
+	}
+
+	glCopySavedState_t asked;
+	R_GLCopy_AskTargetState( asked, true );
+	glCopyKnown.compared++;
+	if ( asked.readFbo != handle || asked.drawFbo != handle || asked.readBuffer != buffer || asked.drawBuffer != buffer ) {
+		glCopyKnown.differed++;
+		entry->ask = true;
+		common->Warning( "OpenGL copy: the %s is recorded as framebuffer %d with buffer 0x%x, but OpenGL has "
+			"read %d / draw %d with buffers 0x%x / 0x%x; copies ask for its state from now on",
+			target != NULL ? "bound render target" : "default framebuffer", handle, buffer,
+			asked.readFbo, asked.drawFbo, asked.readBuffer, asked.drawBuffer );
+		saved.readFbo = asked.readFbo;
+		saved.drawFbo = asked.drawFbo;
+		saved.readBuffer = asked.readBuffer;
+		saved.drawBuffer = asked.drawBuffer;
+		return;
+	}
+	glCopyKnown.known++;
+}
+
+static void R_GLCopy_RestoreTargetState( const glCopySavedState_t &saved, const bool drawSide ) {
+	glBindFramebuffer( GL_READ_FRAMEBUFFER, saved.readFbo );
+	if ( drawSide ) {
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, saved.drawFbo );
+	}
+	glReadBuffer( saved.readBuffer );
+	if ( drawSide ) {
+		glDrawBuffer( saved.drawBuffer );
+	}
+}
+
+// glBlitFramebuffer and the copies obey the scissor test: a copy must not be
+// clipped by the scissor of the light that was drawn last
+static void R_GLCopy_DisableScissor( glCopySavedState_t &saved ) {
+	saved.scissorWasEnabled = glIsEnabled( GL_SCISSOR_TEST );
+	if ( saved.scissorWasEnabled ) {
+		glGetIntegerv( GL_SCISSOR_BOX, saved.scissorBox );
+		glDisable( GL_SCISSOR_TEST );
+	}
+}
+
+static void R_GLCopy_RestoreScissor( const glCopySavedState_t &saved ) {
+	if ( saved.scissorWasEnabled ) {
+		glScissor( saved.scissorBox[0], saved.scissorBox[1], saved.scissorBox[2], saved.scissorBox[3] );
+		glEnable( GL_SCISSOR_TEST );
+	}
+}
+
+// r_debugRenderToTexture: how the copies since the last report found their state
+void R_GLCopy_PrintTargetStateInfo( void ) {
+	common->Printf( "OpenGL copy target state: mode=%d known=%llu asked=%llu compared=%llu differed=%llu\n",
+		r_glCopyTargetState.GetInteger(), static_cast<unsigned long long>( glCopyKnown.known ),
+		static_cast<unsigned long long>( glCopyKnown.asked ), static_cast<unsigned long long>( glCopyKnown.compared ),
+		static_cast<unsigned long long>( glCopyKnown.differed ) );
+	glCopyKnown.known = glCopyKnown.asked = glCopyKnown.compared = glCopyKnown.differed = 0;
+}
+
+#if defined( OPENQ4_RENDERER_GL_MODULE )
+#ifndef GL_TEXTURE_BINDING_2D_MULTISAMPLE
+#define GL_TEXTURE_BINDING_2D_MULTISAMPLE 0x9104
+#endif
+
+// Reversible Karis tone-mapped MSAA resolve for FP16 HDR scene targets.
+// Standard glBlitFramebuffer box-averages raw HDR subsamples before tone
+// mapping, so a single bright PBR specular sample (radiance >> 1) blows out a
+// partial-coverage silhouette edge to near-white. Pixels with max sample <= 1
+// stay bit-identical to linear averaging, and uniform bright HDR surfaces
+// invert back to their exact input radiance.
+struct glHDRMSAAResolveProgram_t {
+	GLhandleARB	program;
+	GLhandleARB	vertexShader;
+	GLhandleARB	fragmentShader;
+	GLint		sourceLoc;
+	GLint		offsetLoc;
+	GLint		sampleCountLoc;
+	int			generation;
+	bool		attempted;
+	bool		valid;
+};
+
+static glHDRMSAAResolveProgram_t g_glHDRMSAAResolve;
+
+static void R_GL_PurgeHDRMSAAResolveProgram( void ) {
+	if ( g_glHDRMSAAResolve.program != 0 ) {
+		if ( g_glHDRMSAAResolve.vertexShader != 0 ) {
+			glDetachObjectARB( g_glHDRMSAAResolve.program, g_glHDRMSAAResolve.vertexShader );
+		}
+		if ( g_glHDRMSAAResolve.fragmentShader != 0 ) {
+			glDetachObjectARB( g_glHDRMSAAResolve.program, g_glHDRMSAAResolve.fragmentShader );
+		}
+		glDeleteObjectARB( g_glHDRMSAAResolve.program );
+	}
+	if ( g_glHDRMSAAResolve.vertexShader != 0 ) {
+		glDeleteObjectARB( g_glHDRMSAAResolve.vertexShader );
+	}
+	if ( g_glHDRMSAAResolve.fragmentShader != 0 ) {
+		glDeleteObjectARB( g_glHDRMSAAResolve.fragmentShader );
+	}
+	memset( &g_glHDRMSAAResolve, 0, sizeof( g_glHDRMSAAResolve ) );
+}
+
+static bool R_GL_EnsureHDRMSAAResolveProgram( void ) {
+	if ( g_glHDRMSAAResolve.attempted && g_glHDRMSAAResolve.generation == static_cast<int>( tr.glContextGeneration ) ) {
+		return g_glHDRMSAAResolve.valid;
+	}
+	if ( g_glHDRMSAAResolve.generation == static_cast<int>( tr.glContextGeneration ) ) {
+		R_GL_PurgeHDRMSAAResolveProgram();
+	} else {
+		memset( &g_glHDRMSAAResolve, 0, sizeof( g_glHDRMSAAResolve ) );
+	}
+	g_glHDRMSAAResolve.attempted = true;
+	g_glHDRMSAAResolve.generation = static_cast<int>( tr.glContextGeneration );
+
+	if ( !glConfig.GLSLProgramAvailable || !glConfig.GLSL130Available
+			|| glConfig.backendCaps.profile == RENDERER_CONTEXT_PROFILE_ES
+			|| glConfig.backendCaps.profile == RENDERER_CONTEXT_PROFILE_CORE ) {
+		return false;
+	}
+	const bool core150 = glConfig.backendCaps.glVersion >= 3.2f;
+	if ( !core150 && !GLCapabilityProbe_HasExtension( "GL_ARB_texture_multisample" ) ) {
+		return false;
+	}
+
+	const char *vertSrc = core150
+		? "#version 150 compatibility\n"
+		  "void main() {\n"
+		  "	gl_Position = vec4( gl_Vertex.xy, 0.0, 1.0 );\n"
+		  "}\n"
+		: "#version 130\n"
+		  "void main() {\n"
+		  "	gl_Position = vec4( gl_Vertex.xy, 0.0, 1.0 );\n"
+		  "}\n";
+	const char *fragHeader = core150
+		? "#version 150 compatibility\n"
+		: "#version 130\n#extension GL_ARB_texture_multisample : require\n";
+	static const char *fragBody =
+		"uniform sampler2DMS uSource;\n"
+		"uniform ivec2 uOffset;\n"
+		"uniform int uSampleCount;\n"
+		"void main() {\n"
+		"	ivec2 texSize = textureSize( uSource );\n"
+		"	ivec2 coord = clamp( ivec2( gl_FragCoord.xy ) + uOffset, ivec2( 0 ), max( texSize - ivec2( 1 ), ivec2( 0 ) ) );\n"
+		"	vec4 sumLinear = vec4( 0.0 );\n"
+		"	vec3 sumKaris = vec3( 0.0 );\n"
+		"	float maxPeak = 0.0;\n"
+		"	int count = max( uSampleCount, 1 );\n"
+		"	for ( int i = 0; i < count; ++i ) {\n"
+		"		vec4 s = texelFetch( uSource, coord, i );\n"
+		"		vec3 c = s.rgb;\n"
+		"		if ( any( isnan( c ) ) || any( isinf( c ) ) ) {\n"
+		"			c = vec3( 0.0 );\n"
+		"		}\n"
+		"		c = clamp( c, vec3( 0.0 ), vec3( 65504.0 ) );\n"
+		"		float peak = max( max( c.r, c.g ), c.b );\n"
+		"		maxPeak = max( maxPeak, peak );\n"
+		"		sumLinear += vec4( c, s.a );\n"
+		"		sumKaris += c / ( 1.0 + peak );\n"
+		"	}\n"
+		"	float invCount = 1.0 / float( count );\n"
+		"	vec3 linearAvg = sumLinear.rgb * invCount;\n"
+		"	float alphaAvg = sumLinear.a * invCount;\n"
+		"	float hdrBlend = clamp( ( maxPeak - 1.0 ) * 2.0, 0.0, 1.0 );\n"
+		"	if ( hdrBlend <= 0.0 ) {\n"
+		"		gl_FragColor = vec4( linearAvg, alphaAvg );\n"
+		"		return;\n"
+		"	}\n"
+		"	vec3 karisCompressed = sumKaris * invCount;\n"
+		"	float karisPeak = max( max( karisCompressed.r, karisCompressed.g ), karisCompressed.b );\n"
+		"	vec3 karisAvg = karisCompressed / max( 1.0 - karisPeak, 1.0 / 65504.0 );\n"
+		"	gl_FragColor = vec4( mix( linearAvg, karisAvg, hdrBlend ), alphaAvg );\n"
+		"}\n";
+
+	GLhandleARB vs = glCreateShaderObjectARB( GL_VERTEX_SHADER_ARB );
+	GLhandleARB fs = glCreateShaderObjectARB( GL_FRAGMENT_SHADER_ARB );
+	glShaderSourceARB( vs, 1, &vertSrc, NULL );
+	glCompileShaderARB( vs );
+	GLint vsOk = GL_FALSE;
+	glGetObjectParameterivARB( vs, GL_OBJECT_COMPILE_STATUS_ARB, &vsOk );
+
+	const GLcharARB *fragParts[2] = { fragHeader, fragBody };
+	glShaderSourceARB( fs, 2, fragParts, NULL );
+	glCompileShaderARB( fs );
+	GLint fsOk = GL_FALSE;
+	glGetObjectParameterivARB( fs, GL_OBJECT_COMPILE_STATUS_ARB, &fsOk );
+
+	if ( vsOk == GL_FALSE || fsOk == GL_FALSE ) {
+		if ( vs != 0 ) glDeleteObjectARB( vs );
+		if ( fs != 0 ) glDeleteObjectARB( fs );
+		return false;
+	}
+
+	GLhandleARB prog = glCreateProgramObjectARB();
+	glAttachObjectARB( prog, vs );
+	glAttachObjectARB( prog, fs );
+	glLinkProgramARB( prog );
+	GLint linkOk = GL_FALSE;
+	glGetObjectParameterivARB( prog, GL_OBJECT_LINK_STATUS_ARB, &linkOk );
+	if ( linkOk == GL_FALSE ) {
+		glDetachObjectARB( prog, vs );
+		glDetachObjectARB( prog, fs );
+		glDeleteObjectARB( prog );
+		glDeleteObjectARB( vs );
+		glDeleteObjectARB( fs );
+		return false;
+	}
+
+	g_glHDRMSAAResolve.program = prog;
+	g_glHDRMSAAResolve.vertexShader = vs;
+	g_glHDRMSAAResolve.fragmentShader = fs;
+	g_glHDRMSAAResolve.sourceLoc = glGetUniformLocationARB( prog, "uSource" );
+	g_glHDRMSAAResolve.offsetLoc = glGetUniformLocationARB( prog, "uOffset" );
+	g_glHDRMSAAResolve.sampleCountLoc = glGetUniformLocationARB( prog, "uSampleCount" );
+	g_glHDRMSAAResolve.valid = true;
+	return true;
+}
+
+bool R_GL_ResolveHDRMSAATexture( GLuint srcTexture, int srcSamples, int srcX, int srcY, int width, int height ) {
+	if ( srcTexture == 0 || srcSamples <= 1 || width <= 0 || height <= 0 ) {
+		return false;
+	}
+	if ( !R_GL_EnsureHDRMSAAResolveProgram() ) {
+		return false;
+	}
+
+	// Save fixed-function state server-side via glPushAttrib (tracked by
+	// GLQueryShadow) rather than issuing synchronous glGet*/glIsEnabled
+	// roundtrips that stall threaded OpenGL drivers on every HDR resolve.
+	glPushAttrib( GL_VIEWPORT_BIT | GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT );
+	const int savedTmu = backEnd.glState.currenttmu;
+	glActiveTextureARB( GL_TEXTURE0_ARB );
+
+	glViewport( 0, 0, width, height );
+	glDisable( GL_DEPTH_TEST );
+	glDepthMask( GL_FALSE );
+	glDisable( GL_CULL_FACE );
+	glDisable( GL_BLEND );
+	glDisable( GL_STENCIL_TEST );
+	glDisable( GL_ALPHA_TEST );
+	glDisable( GL_SAMPLE_ALPHA_TO_COVERAGE );
+	if ( glConfig.backendCaps.hasFramebufferSRGB ) {
+		glDisable( GL_FRAMEBUFFER_SRGB );
+	}
+	glColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
+	glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
+	glDisable( GL_VERTEX_PROGRAM_ARB );
+	glDisable( GL_FRAGMENT_PROGRAM_ARB );
+
+	glBindTexture( GL_TEXTURE_2D_MULTISAMPLE, srcTexture );
+	glUseProgramObjectARB( g_glHDRMSAAResolve.program );
+	if ( g_glHDRMSAAResolve.sourceLoc >= 0 ) {
+		glUniform1iARB( g_glHDRMSAAResolve.sourceLoc, 0 );
+	}
+	if ( g_glHDRMSAAResolve.offsetLoc >= 0 ) {
+		glUniform2iARB( g_glHDRMSAAResolve.offsetLoc, srcX, srcY );
+	}
+	if ( g_glHDRMSAAResolve.sampleCountLoc >= 0 ) {
+		glUniform1iARB( g_glHDRMSAAResolve.sampleCountLoc, srcSamples );
+	}
+
+	glBegin( GL_QUADS );
+	glVertex2f( -1.0f, -1.0f );
+	glVertex2f(  1.0f, -1.0f );
+	glVertex2f(  1.0f,  1.0f );
+	glVertex2f( -1.0f,  1.0f );
+	glEnd();
+
+	glUseProgramObjectARB( 0 );
+	glBindTexture( GL_TEXTURE_2D_MULTISAMPLE, 0 );
+	glActiveTextureARB( GL_TEXTURE0_ARB + ( savedTmu >= 0 ? savedTmu : 0 ) );
+	glPopAttrib();
+	return true;
+}
+#endif
 
 /*
 ====================
@@ -2105,20 +2645,8 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 
 	if ( ( readingFromRenderTexture || readingFromMultisampledStandIn )
 			&& ( GLEW_EXT_framebuffer_blit || GLEW_ARB_framebuffer_object || GLEW_VERSION_3_0 ) ) {
-		GLint previousReadFbo = 0;
-		GLint previousDrawFbo = 0;
-		GLint previousReadBuffer = GL_BACK;
-		GLint previousDrawBuffer = GL_BACK;
-
-		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &previousReadFbo );
-		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &previousDrawFbo );
-		glGetIntegerv( GL_READ_BUFFER, &previousReadBuffer );
-		glGetIntegerv( GL_DRAW_BUFFER, &previousDrawBuffer );
-
-		if ( r_copyFramebufferFbo == 0 ) {
-			glGenFramebuffers( 1, &r_copyFramebufferFbo );
-		}
-		const GLuint copyFbo = r_copyFramebufferFbo;
+		glCopySavedState_t saved;
+		R_GLCopy_SaveTargetState( saved, true );
 
 		if ( needsStorageResize ) {
 			R_AllocateCopyTextureStorage( isCube, copyTarget,
@@ -2131,23 +2659,32 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 			glTexParameterf( textureTarget, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 		}
 
+		R_BindCachedCopyFBO( r_copyColorFboCache, MAX_COPY_COLOR_FBOS,
+			false, copyTarget, texnum, needsStorageResize );
+
 		glBindFramebuffer( GL_READ_FRAMEBUFFER, readingFromRenderTexture
 			? backEnd.renderTexture->GetDeviceHandle() : R_DefaultFramebufferHandle() );
 		glReadBuffer( readAttachment );
 
-		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, copyFbo );
-		glFramebufferTexture2D( GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, copyTarget, texnum, 0 );
-		glDrawBuffer( GL_COLOR_ATTACHMENT0 );
-
 		// glBlitFramebuffer obeys scissor state; ensure the copy is not clipped by a prior light scissor.
-		const GLboolean scissorWasEnabled = glIsEnabled( GL_SCISSOR_TEST );
-		GLint previousScissorBox[4] = { 0, 0, 0, 0 };
-		if ( scissorWasEnabled ) {
-			glGetIntegerv( GL_SCISSOR_BOX, previousScissorBox );
-			glDisable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_DisableScissor( saved );
 
-		glBlitFramebuffer( x, y, x + imageWidth, y + imageHeight, 0, 0, imageWidth, imageHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST );
+		bool resolvedHDR = false;
+#if defined( OPENQ4_RENDERER_GL_MODULE )
+		if ( readingFromRenderTexture && !isCube ) {
+			idImage *srcColor = backEnd.renderTexture->GetColorImage( 0 );
+			if ( srcColor != NULL && srcColor->GetOpts().numMSAASamples > 1
+					&& srcColor->GetOpts().format == FMT_RGBA16F ) {
+				resolvedHDR = R_GL_ResolveHDRMSAATexture(
+					srcColor->GetDeviceHandle(),
+					srcColor->GetOpts().numMSAASamples,
+					x, y, imageWidth, imageHeight );
+			}
+		}
+#endif
+		if ( !resolvedHDR ) {
+			glBlitFramebuffer( x, y, x + imageWidth, y + imageHeight, 0, 0, imageWidth, imageHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST );
+		}
 		{
 			// FPS-05: a blit out of a multisampled target is a resolve.
 			extern void R_CountMSAAResolve( bool depth );
@@ -2158,22 +2695,12 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 				R_CountMSAAResolve( false );
 			}
 		}
-		if ( scissorWasEnabled ) {
-			glScissor( previousScissorBox[0], previousScissorBox[1], previousScissorBox[2], previousScissorBox[3] );
-			glEnable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_RestoreScissor( saved );
 
-		glFramebufferTexture2D( GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, copyTarget, 0, 0 );
-
-		glBindFramebuffer( GL_READ_FRAMEBUFFER, previousReadFbo );
-		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, previousDrawFbo );
-		glReadBuffer( previousReadBuffer );
-		glDrawBuffer( previousDrawBuffer );
+		R_GLCopy_RestoreTargetState( saved, true );
 	} else {
-		GLint previousReadFbo = 0;
-		GLint previousReadBuffer = GL_BACK;
-		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &previousReadFbo );
-		glGetIntegerv( GL_READ_BUFFER, &previousReadBuffer );
+		glCopySavedState_t saved;
+		R_GLCopy_SaveTargetState( saved, false );
 
 		if ( readingFromRenderTexture ) {
 			glBindFramebuffer( GL_READ_FRAMEBUFFER, backEnd.renderTexture->GetDeviceHandle() );
@@ -2183,12 +2710,7 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 			glReadBuffer( R_DefaultColorBuffer() );
 		}
 
-		const GLboolean scissorWasEnabled = glIsEnabled( GL_SCISSOR_TEST );
-		GLint previousScissorBox[4] = { 0, 0, 0, 0 };
-		if ( scissorWasEnabled ) {
-			glGetIntegerv( GL_SCISSOR_BOX, previousScissorBox );
-			glDisable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_DisableScissor( saved );
 
 		// ES 3.0 constrains glCopyTexImage2D's internalformat more tightly than
 		// desktop does. Allocating the level with glTexImage2D and then copying
@@ -2208,13 +2730,9 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 			glCopyTexSubImage2D( copyTarget, 0, 0, 0, x, y, imageWidth, imageHeight );
 		}
 
-		if ( scissorWasEnabled ) {
-			glScissor( previousScissorBox[0], previousScissorBox[1], previousScissorBox[2], previousScissorBox[3] );
-			glEnable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_RestoreScissor( saved );
 
-		glBindFramebuffer( GL_READ_FRAMEBUFFER, previousReadFbo );
-		glReadBuffer( previousReadBuffer );
+		R_GLCopy_RestoreTargetState( saved, false );
 
 		if ( needsStorageResize ) {
 			glTexParameterf( textureTarget, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
@@ -2224,7 +2742,7 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 		}
 	}
 
-//	backEnd.pc.c_copyFrameBuffer++;
+	backEnd.c_copyFrameBuffer++;
 	return true;
 }
 
@@ -2259,11 +2777,22 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 		|| internalFormat == GL_DEPTH24_STENCIL8
 		|| internalFormat == GL_DEPTH32F_STENCIL8;
 	if ( ( !hasDepthStorage || opts.width != imageWidth || opts.height != imageHeight || IsFileBacked() ) && !R_ImagePolicyContentMutation() ) return false;
+	const int prevInternalFormat = internalFormat;
+	const int prevDataFormat = dataFormat;
+	const int prevDataType = dataType;
+	const auto prevFormat = opts.format;
+	const int prevWidth = opts.width;
+	const int prevHeight = opts.height;
+#ifdef GL_UNSIGNED_INT
+	const int depthDataType = ( glConfig.backendCaps.profile == RENDERER_CONTEXT_PROFILE_ES ) ? GL_UNSIGNED_INT : GL_FLOAT;
+#else
+	const int depthDataType = GL_FLOAT;
+#endif
 	R_BindTextureForDirectAccess( textureTarget, texnum );
 	if ( !hasDepthStorage ) {
 		internalFormat = GL_DEPTH_COMPONENT24;
 		dataFormat = GL_DEPTH_COMPONENT;
-		dataType = GL_FLOAT;
+		dataType = depthDataType;
 		opts.format = FMT_DEPTH;
 	}
 
@@ -2271,11 +2800,23 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 	opts.width = imageWidth;
 	opts.height = imageHeight;
 
+	const auto restoreDepthMetadata = [&]() {
+		internalFormat = prevInternalFormat;
+		dataFormat = prevDataFormat;
+		dataType = prevDataType;
+		opts.format = prevFormat;
+		opts.width = prevWidth;
+		opts.height = prevHeight;
+	};
+
 	const bool readingFromRenderTexture = ( backEnd.renderTexture != NULL ) && ( backEnd.renderTexture->GetDepthImage() != NULL );
 	// A strict context may intentionally differ from archived r_multiSamples.
 	// Unknown actual samples cannot safely select a default-depth copy path.
 	const int defaultSamples = readingFromRenderTexture ? 0 : R_DefaultFramebufferSamples();
-	if ( defaultSamples < 0 ) return false;
+	if ( defaultSamples < 0 ) {
+		restoreDepthMetadata();
+		return false;
+	}
 	const bool sourceDepthIsMSAA =
 		readingFromRenderTexture
 		? ( backEnd.renderTexture->GetDepthImage()->GetOpts().numMSAASamples > 1 )
@@ -2285,40 +2826,25 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 	// Prefer depth blits when sampling depth for SSAO, especially for MSAA sources.
 	// glReadPixels from multisampled depth buffers is invalid on many drivers.
 	if ( canBlitDepth && ( readingFromRenderTexture || sourceDepthIsMSAA ) ) {
-		GLint previousReadFbo = 0;
-		GLint previousDrawFbo = 0;
-		GLint previousReadBuffer = GL_BACK;
-		GLint previousDrawBuffer = GL_BACK;
-
-		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &previousReadFbo );
-		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &previousDrawFbo );
-		glGetIntegerv( GL_READ_BUFFER, &previousReadBuffer );
-		glGetIntegerv( GL_DRAW_BUFFER, &previousDrawBuffer );
-
-		if ( r_copyDepthbufferFbo == 0 ) {
-			glGenFramebuffers( 1, &r_copyDepthbufferFbo );
-			// A new FBO reads from GL_COLOR_ATTACHMENT0, which this depth-only
-			// one never has. Before GL 4.1, without ARB_ES2_compatibility
-			// (Apple's GL 2.1 context), that leaves it incomplete and every
-			// blit into it raises GL_INVALID_FRAMEBUFFER_OPERATION. The
-			// glReadBuffer( GL_NONE ) below reaches only the source, so clear
-			// this FBO's own read buffer once, here.
-			glBindFramebuffer( GL_READ_FRAMEBUFFER, r_copyDepthbufferFbo );
-			glReadBuffer( GL_NONE );
-		}
-		const GLuint copyDepthFbo = r_copyDepthbufferFbo;
+		glCopySavedState_t saved;
+		R_GLCopy_SaveTargetState( saved, true );
 
 		if ( needsStorageResize ) {
 			R_AllocateCopyTextureStorage( isCube, copyTarget,
 				internalFormat != 0 ? internalFormat : GL_DEPTH_COMPONENT24,
 				imageWidth, imageHeight,
 				dataFormat != 0 ? dataFormat : GL_DEPTH_COMPONENT,
-				dataType != 0 ? dataType : GL_FLOAT );
+				dataType != 0 ? dataType : depthDataType );
 			glTexParameterf( textureTarget, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 			glTexParameterf( textureTarget, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 			glTexParameterf( textureTarget, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
 			glTexParameterf( textureTarget, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 		}
+
+		// Bind/init the cached depth FBO BEFORE setting GL_READ_FRAMEBUFFER to the
+		// source, since first-time depth-FBO creation clears its own read buffer.
+		R_BindCachedCopyFBO( r_copyDepthFboCache, MAX_COPY_DEPTH_FBOS,
+			true, copyTarget, texnum, needsStorageResize );
 
 		if ( readingFromRenderTexture ) {
 			glBindFramebuffer( GL_READ_FRAMEBUFFER, backEnd.renderTexture->GetDeviceHandle() );
@@ -2327,17 +2853,7 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 			glReadBuffer( R_DefaultColorBuffer() );
 		}
 
-		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, copyDepthFbo );
-		glFramebufferTexture2D( GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, copyTarget, texnum, 0 );
-		glReadBuffer( GL_NONE );
-		glDrawBuffer( GL_NONE );
-
-		const GLboolean scissorWasEnabled = glIsEnabled( GL_SCISSOR_TEST );
-		GLint previousScissorBox[4] = { 0, 0, 0, 0 };
-		if ( scissorWasEnabled ) {
-			glGetIntegerv( GL_SCISSOR_BOX, previousScissorBox );
-			glDisable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_DisableScissor( saved );
 
 		glBlitFramebuffer( x, y, x + imageWidth, y + imageHeight, 0, 0, imageWidth, imageHeight, GL_DEPTH_BUFFER_BIT, GL_NEAREST );
 		if ( sourceDepthIsMSAA ) {
@@ -2345,17 +2861,10 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 			R_CountMSAAResolve( true );	// FPS-05
 		}
 
-		if ( scissorWasEnabled ) {
-			glScissor( previousScissorBox[0], previousScissorBox[1], previousScissorBox[2], previousScissorBox[3] );
-			glEnable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_RestoreScissor( saved );
 
-		glFramebufferTexture2D( GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, copyTarget, 0, 0 );
-
-		glBindFramebuffer( GL_READ_FRAMEBUFFER, previousReadFbo );
-		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, previousDrawFbo );
-		glReadBuffer( previousReadBuffer );
-		glDrawBuffer( previousDrawBuffer );
+		R_GLCopy_RestoreTargetState( saved, true );
+		backEnd.c_copyDepthBuffer++;
 		return true;
 	}
 
@@ -2366,19 +2875,15 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 			msaaDepthFallbackWarned = true;
 		}
 
-		const int pixelCount = imageWidth * imageHeight;
-		if ( pixelCount <= 0 ) {
+		const int64 pixelCount64 = static_cast<int64>( imageWidth ) * static_cast<int64>( imageHeight );
+		if ( imageWidth <= 0 || imageHeight <= 0 || pixelCount64 <= 0 || pixelCount64 > idMath::INT_MAX ) {
+			restoreDepthMetadata();
 			return false;
 		}
+		const int pixelCount = static_cast<int>( pixelCount64 );
 
-		GLint previousReadFbo = 0;
-		GLint previousDrawFbo = 0;
-		GLint previousReadBuffer = GL_BACK;
-		GLint previousDrawBuffer = GL_BACK;
-		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &previousReadFbo );
-		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &previousDrawFbo );
-		glGetIntegerv( GL_READ_BUFFER, &previousReadBuffer );
-		glGetIntegerv( GL_DRAW_BUFFER, &previousDrawBuffer );
+		glCopySavedState_t saved;
+		R_GLCopy_SaveTargetState( saved, true );
 
 		if ( readingFromRenderTexture ) {
 			glBindFramebuffer( GL_READ_FRAMEBUFFER, backEnd.renderTexture->GetDeviceHandle() );
@@ -2387,21 +2892,13 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 			glReadBuffer( R_DefaultColorBuffer() );
 		}
 
-		const GLboolean scissorWasEnabled = glIsEnabled( GL_SCISSOR_TEST );
-		GLint previousScissorBox[4] = { 0, 0, 0, 0 };
-		if ( scissorWasEnabled ) {
-			glGetIntegerv( GL_SCISSOR_BOX, previousScissorBox );
-			glDisable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_DisableScissor( saved );
 
 		static idList<float> resolvedDepthBuffer;
 		resolvedDepthBuffer.SetNum( pixelCount, false );
 		glReadPixels( x, y, imageWidth, imageHeight, GL_DEPTH_COMPONENT, GL_FLOAT, resolvedDepthBuffer.Ptr() );
 
-		if ( scissorWasEnabled ) {
-			glScissor( previousScissorBox[0], previousScissorBox[1], previousScissorBox[2], previousScissorBox[3] );
-			glEnable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_RestoreScissor( saved );
 
 		// The readback buffer always holds GL_FLOAT depth values regardless of
 		// the texture's preferred upload type.
@@ -2424,15 +2921,10 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 			glTexParameterf( textureTarget, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 		}
 
-		glBindFramebuffer( GL_READ_FRAMEBUFFER, previousReadFbo );
-		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, previousDrawFbo );
-		glReadBuffer( previousReadBuffer );
-		glDrawBuffer( previousDrawBuffer );
+		R_GLCopy_RestoreTargetState( saved, true );
 	} else {
-		GLint previousReadFbo = 0;
-		GLint previousReadBuffer = GL_BACK;
-		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &previousReadFbo );
-		glGetIntegerv( GL_READ_BUFFER, &previousReadBuffer );
+		glCopySavedState_t saved;
+		R_GLCopy_SaveTargetState( saved, false );
 
 		if ( readingFromRenderTexture ) {
 			glBindFramebuffer( GL_READ_FRAMEBUFFER, backEnd.renderTexture->GetDeviceHandle() );
@@ -2440,12 +2932,7 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 			glBindFramebuffer( GL_READ_FRAMEBUFFER, R_DefaultFramebufferHandle() );
 		}
 
-		const GLboolean scissorWasEnabled = glIsEnabled( GL_SCISSOR_TEST );
-		GLint previousScissorBox[4] = { 0, 0, 0, 0 };
-		if ( scissorWasEnabled ) {
-			glGetIntegerv( GL_SCISSOR_BOX, previousScissorBox );
-			glDisable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_DisableScissor( saved );
 
 		if ( needsStorageResize && !isCube ) {
 			glCopyTexImage2D( copyTarget, 0, internalFormat != 0 ? internalFormat : GL_DEPTH_COMPONENT, x, y, imageWidth, imageHeight, 0 );
@@ -2455,21 +2942,17 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 					internalFormat != 0 ? internalFormat : GL_DEPTH_COMPONENT,
 					imageWidth, imageHeight,
 					dataFormat != 0 ? dataFormat : GL_DEPTH_COMPONENT,
-					dataType != 0 ? dataType : GL_FLOAT );
+					dataType != 0 ? dataType : depthDataType );
 			}
 			glCopyTexSubImage2D( copyTarget, 0, 0, 0, x, y, imageWidth, imageHeight );
 		}
 
-		if ( scissorWasEnabled ) {
-			glScissor( previousScissorBox[0], previousScissorBox[1], previousScissorBox[2], previousScissorBox[3] );
-			glEnable( GL_SCISSOR_TEST );
-		}
+		R_GLCopy_RestoreScissor( saved );
 
-		glBindFramebuffer( GL_READ_FRAMEBUFFER, previousReadFbo );
-		glReadBuffer( previousReadBuffer );
+		R_GLCopy_RestoreTargetState( saved, false );
 	}
 
-	//backEnd.pc.c_copyFrameBuffer++;
+	backEnd.c_copyDepthBuffer++;
 	return true;
 }
 
@@ -2481,13 +2964,17 @@ if rows = cols * 6, assume it is a cube map animation
 =============
 */
 void idImage::UploadScratch( const byte * data, int cols, int rows ) {
+	if ( data == NULL || cols <= 0 || rows <= 0 ) {
+		return;
+	}
 
 	// if rows = cols * 6, assume it is a cube map animation
 	if ( rows == cols * 6 ) {
 		rows /= 6;
+		const size_t faceBytes = static_cast<size_t>( cols ) * static_cast<size_t>( rows ) * 4;
 		const byte * pic[6];
 		for ( int i = 0; i < 6; i++ ) {
-			pic[i] = data + cols * rows * 4 * i;
+			pic[i] = data + faceBytes * static_cast<size_t>( i );
 		}
 
 		if ( opts.textureType != TT_CUBIC || usage != TD_LOOKUP_TABLE_RGBA ) {
@@ -2542,11 +3029,18 @@ int64 idImage::StorageSize() const {
 	int levelWidth = Max( 1, opts.width );
 	int levelHeight = Max( 1, opts.height );
 	for ( int level = 0; level < levels; level++ ) {
+		int64 sliceSize;
 		if ( bytesPerBlock > 0 ) {
-			baseSize += ( ( (int64)levelWidth + 3 ) >> 2 ) * ( ( (int64)levelHeight + 3 ) >> 2 ) * bytesPerBlock;
+			sliceSize = ( ( (int64)levelWidth + 3 ) >> 2 ) * ( ( (int64)levelHeight + 3 ) >> 2 ) * bytesPerBlock;
 		} else {
-			baseSize += ( (int64)levelWidth * levelHeight * bitsPerTexel + 7 ) / 8;
+			sliceSize = ( (int64)levelWidth * levelHeight * bitsPerTexel + 7 ) / 8;
 		}
+		if ( opts.textureType == TT_3D ) {
+			sliceSize *= Max( 1, opts.depth >> level );
+		} else if ( opts.textureType == TT_2D_ARRAY ) {
+			sliceSize *= Max( 1, opts.depth );
+		}
+		baseSize += sliceSize;
 		levelWidth = Max( 1, levelWidth >> 1 );
 		levelHeight = Max( 1, levelHeight >> 1 );
 	}
@@ -2749,13 +3243,16 @@ idImage::SetSamplerState
 ========================
 */
 void idImage::SetSamplerState( textureFilter_t tf, textureRepeat_t tr ) {
-	R_RenderThread_Sync( "image content" );
 	if ( tf == filter && tr == repeat ) {
 		return;
 	}
+	R_RenderThread_Sync( "image content" );
 	if ( !R_ImagePolicyContentMutation() ) return;
 	filter = tf;
 	repeat = tr;
+	if ( !IsLoaded() ) {
+		return;
+	}
 	// a texture name binds only to the target it was created with
 	const GLenum target = opts.textureType == TT_CUBIC ? GL_TEXTURE_CUBE_MAP_EXT
 		: opts.textureType == TT_3D ? GL_TEXTURE_3D

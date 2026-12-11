@@ -4,8 +4,8 @@
 // Copyright 2002-2004 Raven Software
 //----------------------------------------------------------------
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -28,6 +28,11 @@ rvClientEntity::rvClientEntity( void ) {
 
 	bindMaster = NULL;
 	entityNumber = -1;
+	physics = NULL;
+
+	worldOrigin.Zero();
+	worldVelocity.Zero();
+	worldAxis.Identity();
 
 	bindOrigin.Zero();
 	bindAxis.Identity();
@@ -130,6 +135,10 @@ rvClientEntity::Bind
 */
 void rvClientEntity::Bind ( idEntity* master, jointHandle_t joint, bool isOrientated ) {
 	Unbind();
+
+	if ( !master ) {
+		return;
+	}
 
 	if ( joint != INVALID_JOINT && !dynamic_cast<idAnimatedEntity*>(master) ) {
 		gameLocal.Warning( "rvClientEntity::Bind: entity '%s' cannot support skeletal models.", master->GetName() );
@@ -396,6 +405,8 @@ void rvClientEntity::Restore( idRestoreGame *savefile ) {
 	savefile->ReadJoint( bindJoint );
 	
 	savefile->ReadRefSound( refSound );
+
+	InitDefaultPhysics( worldOrigin, worldAxis );
 }
 
 /*
@@ -527,7 +538,8 @@ void rvClientEntity::InitDefaultPhysics( const idVec3 &origin, const idMat3 &axi
 
 	// check if a clipmodel key/value pair is set
 	if ( spawnArgs.GetString( "clipmodel", "", &temp ) ) {
-		if ( temp != NULL && temp[ 0 ] == '\0' ) {
+		// openQ4 (campaign): an empty or unloadable clipmodel falls through to the fallbacks below
+		if ( !gameLocal.isMultiplayer && temp != NULL && temp[ 0 ] == '\0' ) {
 			temp = NULL;
 		}
 		if ( temp != NULL ) {
@@ -536,7 +548,7 @@ void rvClientEntity::InitDefaultPhysics( const idVec3 &origin, const idMat3 &axi
 		RV_PUSH_HEAP_MEM(this);
 		// RAVEN END
 		clipModel = new idClipModel();
-		if ( !clipModel->LoadModel( temp ) ) {
+		if ( !clipModel->LoadModel( temp ) && !gameLocal.isMultiplayer ) {
 			delete clipModel;
 			clipModel = NULL;
 		}
@@ -544,7 +556,7 @@ void rvClientEntity::InitDefaultPhysics( const idVec3 &origin, const idMat3 &axi
 		// mwhitlock: Dynamic memory consolidation
 		RV_POP_HEAP();
 		// RAVEN END
-		}
+	}
 	}
 
 	if ( !spawnArgs.GetBool( "noclipmodel", "0" ) ) {
@@ -603,10 +615,9 @@ void rvClientEntity::InitDefaultPhysics( const idVec3 &origin, const idMat3 &axi
 			temp = spawnArgs.GetString( "model" );
 			if ( ( temp != NULL ) && ( *temp != 0 ) ) {
 				// RAVEN BEGIN
-				// jscott: slash problems
+				// jscott:slash problems
 				idStr canonical = temp;
 				canonical.BackSlashesToSlashes();
-				// RAVEN END
 				// RAVEN BEGIN
 				// mwhitlock: Dynamic memory consolidation
 				RV_PUSH_HEAP_MEM(this);
@@ -630,7 +641,7 @@ void rvClientEntity::InitDefaultPhysics( const idVec3 &origin, const idMat3 &axi
 	}
 	if ( physicsOwner != NULL ) {
 		defaultPhysicsObj.SetSelf( physicsOwner );
-		defaultPhysicsObj.SetClipModel( clipModel, 1.0f );
+	defaultPhysicsObj.SetClipModel( clipModel, 1.0f );
 	} else {
 		delete clipModel;
 		clipModel = NULL;
@@ -662,6 +673,10 @@ rvClientPhysics::Spawn
 =====================
 */
 void rvClientPhysics::Spawn( void ) {
+	pushedBindMaster = NULL;
+	pushedBindJoint = INVALID_JOINT;
+	pushedOrigin.Zero();
+	pushedAxis.Identity();
 	pushedOrientated = false;
 }
 
@@ -688,8 +703,8 @@ rvClientPhysics::PushBindInfo
 =====================
 */
 void rvClientPhysics::PushBindInfo( idEntity* master, jointHandle_t joint, bool orientated ) {
-	pushedBindJoint = joint;
-	pushedBindMaster = master;
+	pushedBindJoint = bindJoint;
+	pushedBindMaster = bindMaster;
 	pushedOrientated = fl.bindOrientated;
 
 	bindMaster = master;

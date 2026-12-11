@@ -1312,7 +1312,7 @@ def generate_release_docs_site(
         Path("LICENSES/DOOM-3-ADDITIONAL-TERMS.txt"),
         Path("LICENSES/DOOM-3-BFG-ADDITIONAL-TERMS.txt"),
         Path("src/game/LICENSE"),
-        Path("src/mpgame/LICENSE"),
+        Path("src/game/LICENSE"),
     ):
         copy_docs_auxiliary_file(source_root, auxiliary, output_root / auxiliary)
     khronos_notice = Path("LICENSES") / "KHRONOS-GLES-MIT.txt"
@@ -1321,13 +1321,14 @@ def generate_release_docs_site(
     # Keep linked requirement/archive records, UI sources and licence notices
     # available offline. These are authored records/fixtures, not extracted art.
     for relative in (
-        "LICENSES/RmlUi.txt", "LICENSES/JsonCpp.txt", "LICENSES/libtess2.txt",
+        "LICENSES/RmlUi.txt", "LICENSES/JsonCpp.txt", "LICENSES/libtess2.txt", "LICENSES/zlib-ng.txt",
         "LICENSES/openxr-sdk.txt", "subprojects/openxr.wrap",
         "docs/dev/ui/migration-manifest.json",
         "docs/dev/ui/product-requirements.json",
         "docs/dev/ui/inventory-sources.json",
         "docs/dev/game-test-coverage.json",
         "docs/dev/performance-budgets.json",
+        "docs/dev/performance-cvar-defaults.json",
         "docs/dev/android-device-budgets.json",
         "docs/dev/voice-generation-lines.json",
         "docs/dev/retail-overlay-audit.csv",

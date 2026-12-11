@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -46,6 +46,7 @@ protected:
 private:
 
 	int					nextChatterTime;
+	bool				exploded; // transient, not saved
 
 	bool				CheckAction_CircleStrafe		( rvAIAction* action, int animNum );
 
@@ -69,8 +70,14 @@ rvMonsterSentry::rvMonsterSentry
 ================
 */
 rvMonsterSentry::rvMonsterSentry ( void ) {
+	shots		= 0;
+	minShots	= 1;
+	maxShots	= 1;
+	kamakaziHealth = 0;
 	strafeTime	= 0;
 	strafeRight = false;
+	nextChatterTime = 0;
+	exploded	= false;
 }
 
 void rvMonsterSentry::InitSpawnArgsVariables( void )
@@ -128,6 +135,8 @@ void rvMonsterSentry::Restore ( idRestoreGame *savefile ) {
 	savefile->ReadBool ( strafeRight );
 	savefile->ReadInt ( nextChatterTime );
 
+	exploded = aifl.dead;
+
 	InitSpawnArgsVariables();
 }
 
@@ -141,8 +150,8 @@ bool rvMonsterSentry::Pain ( idEntity *inflictor, idEntity *attacker, int damage
 		kamakaziHealth = 0;		
 		move.speed = move.fly_speed = spawnArgs.GetFloat ( "kamakazi_fly_speed", va("%g", move.fly_speed ) );
 		move.turnRate = spawnArgs.GetFloat ( "kamakazi_turn_rate", va("%g", move.turnRate ) );
-		move.fly_pitch_max = spawnArgs.GetFloat ( "kamakazi_fly_pitch_max" );
-		move.fly_pitch_scale = spawnArgs.GetFloat ( "kamakazi_fly_pitch_scale" );
+		move.fly_pitch_max = spawnArgs.GetFloat ( "kamakazi_fly_pitch_max", va("%g", move.fly_pitch_max ) );
+		move.fly_pitch_scale = spawnArgs.GetFloat ( "kamakazi_fly_pitch_scale", va("%g", move.fly_pitch_scale ) );
 	}
 		
 	return idAI::Pain ( inflictor, attacker, damage, dir, location );
@@ -155,7 +164,7 @@ rvMonsterSentry::Think
 */
 void rvMonsterSentry::Think ( void ) {
 	// Explode whenever we hit something 
-	if ( kamakaziHealth == 0 && physicsObj.GetSlideMoveEntity () ) {
+	if ( !aifl.dead && !exploded && kamakaziHealth == 0 && physicsObj.GetSlideMoveEntity () ) {
 		Explode ( );
 	} else {
 		/*
@@ -229,7 +238,7 @@ rvMonsterSentry::FilterTactical
 int rvMonsterSentry::FilterTactical ( int availableTactical ) {
 	// Kamakazi Health will be set to 0 when its time to kamakazi
 	if ( !kamakaziHealth ) {
-		return availableTactical & (AITACTICAL_MELEE_BIT|AITACTICAL_TURRET_BIT);
+		return idAI::FilterTactical ( availableTactical & (AITACTICAL_MELEE_BIT|AITACTICAL_TURRET_BIT) );
 	// No rush when not in kamakazi mode
 	} else {
 		availableTactical &= ~(AITACTICAL_MELEE_BIT);
@@ -244,6 +253,7 @@ rvMonsterSentry::OnDeath
 ================
 */
 void rvMonsterSentry::OnDeath ( void ) {
+	strafeTime = 0;
 	idAI::OnDeath ( );
 	
 	Explode ( true );
@@ -255,11 +265,17 @@ rvMonsterSentry::Explode
 ================
 */
 void rvMonsterSentry::Explode ( bool force ) {
+	if ( exploded ) {
+		return;
+	}
 	if ( health > 0 || force ) {
+		exploded = true;
 		gameLocal.RadiusDamage ( GetPhysics()->GetOrigin(), this, this, this, this, spawnArgs.GetString ( "def_kamakazi_damage" ), 1.0f );
 		
 		// Kill ourselves
-		Damage ( this, this, viewAxis[0], "damage_gib", 1.0f, 0 );
+		if ( health > 0 ) {
+			Damage ( this, this, viewAxis[0], "damage_gib", 1.0f, 0 );
+		}
 	}
 }
 
@@ -310,17 +326,16 @@ stateResult_t rvMonsterSentry::State_Torso_BlasterAttack ( const stateParms_t& p
 	};
 	switch ( parms.stage ) {
 		case STAGE_INIT:
-			shots = (gameLocal.random.RandomInt ( maxShots - minShots ) + minShots) * combat.aggressiveScale;
+			shots = Max( 1, (int)( ( gameLocal.random.RandomInt( Max( 0, maxShots - minShots ) + 1 ) + minShots ) * combat.aggressiveScale ) );
 			return SRESULT_STAGE ( STAGE_ATTACK );
 
 		case STAGE_ATTACK:			
 			PlayAnim ( ANIMCHANNEL_TORSO, "range_attack", parms.blendFrames );
-			shots--;
 			return SRESULT_STAGE ( STAGE_WAIT );
 			
 		case STAGE_WAIT:
 			if ( AnimDone ( ANIMCHANNEL_TORSO, 0 ) ) {
-				if ( --shots <= 0 || (IsEnemyVisible() && !enemy.fl.inFov)  ) {
+				if ( --shots <= 0 || !enemy.ent || !IsEnemyVisible() || !enemy.fl.inFov || HordeRangedFireBlocked() ) {
 					return SRESULT_DONE;
 				}
 				return SRESULT_STAGE ( STAGE_ATTACK );
@@ -358,8 +373,7 @@ stateResult_t  rvMonsterSentry::State_CircleStrafe ( const stateParms_t& parms )
 			}
 			return SRESULT_STAGE ( STAGE_CIRCLE );
 		case STAGE_CIRCLE:
-			if ( !GetEnemy() || strafeTime < gameLocal.GetTime() || !enemy.fl.visible || !enemy.fl.inFov ) {
-				//FIXME: also stop if I bump into something
+			if ( !GetEnemy() || kamakaziHealth == 0 || strafeTime < gameLocal.GetTime() || !enemy.fl.visible || !enemy.fl.inFov || physicsObj.GetSlideMoveEntity() != NULL ) {
 				strafeTime = 0;
 				SetState( "State_Combat" );
 				return SRESULT_DONE;

@@ -1,5 +1,5 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 // RAVEN BEGIN
 #include "../Game_local.h"
@@ -34,6 +34,11 @@ idAASLocal::idAASLocal
 */
 idAASLocal::idAASLocal( void ) {
 	file = NULL;
+	areaReachTable = NULL;
+	areaReachOffset = NULL;
+	areaReachCount = NULL;
+	numPortalCaches = 0;
+	wallEdgeVisitToken = 0;
 }
 
 /*
@@ -60,10 +65,18 @@ bool idAASLocal::Init( const idStr &mapName, unsigned int mapFileCRC ) {
 
 		file = AASFileManager->LoadAAS( mapName, mapFileCRC );
 		if ( !file ) {
-			// DWarning is silent unless com_developer is set, so a map whose
-			// navigation data failed to load looked completely normal while
-			// every AI that needed it silently stopped pathing
-			common->Warning( "Couldn't load AAS file: '%s' - AI that uses it cannot navigate", mapName.c_str() );
+			if ( gameLocal.IsMultiplayerMode() ) {
+				// openQ4: multiplayer bots path over the runtime navigation mesh
+				// (bots/NavMesh.cpp), and nothing else in this module navigates with
+				// AAS, so the stock MP maps, which ship none, lose nothing here. The
+				// single-player module keeps this as a warning.
+				common->DPrintf( "No AAS file '%s'; multiplayer bots use the runtime navigation mesh\n", mapName.c_str() );
+			} else {
+				// DWarning is silent unless com_developer is set, so a map whose
+				// navigation data failed to load looked completely normal while
+				// every AI that needed it silently stopped pathing
+				common->Warning( "Couldn't load AAS file: '%s' - AI that uses it cannot navigate", mapName.c_str() );
+			}
 			return false;
 		}
 // RAVEN BEGIN
@@ -91,6 +104,9 @@ void idAASLocal::Shutdown( void ) {
 		AASFileManager->FreeAAS( file );
 		file = NULL;
 	}
+	wallEdgeVisitedStamp.Clear();
+	wallEdgeAreaQueue.Clear();
+	wallEdgeVisitToken = 0;
 }
 
 /*
@@ -127,7 +143,7 @@ size_t idAASLocal::StatsSummary( void ) const {
 			+ ( areaCacheIndexSize * sizeof( idRoutingCache * ) ) 
 			+ ( portalCacheIndexSize * sizeof( idRoutingCache * ) );
 
-	return(  size );
+	return( size );
 }
 // RAVEN END
 
@@ -225,6 +241,10 @@ idAASLocal::AreaBounds
 ============
 */
 const idBounds & idAASLocal::AreaBounds( int areaNum ) const {
+	if ( !file ) {
+		static const idBounds emptyBounds( vec3_origin, vec3_origin );
+		return emptyBounds;
+	}
 	return file->GetArea( areaNum ).bounds;
 }
 /*
@@ -233,6 +253,9 @@ idAASLocal::AreaCeiling
 ============
 */
 float idAASLocal::AreaCeiling( int areaNum ) const {
+	if ( !file ) {
+		return 0.0f;
+	}
 	return file->GetArea( areaNum ).ceiling;
 }
 // RAVEN END
@@ -366,7 +389,7 @@ idAASCallback::testResult_t idAASCallback::Test ( class idAAS *aas, int areaNum,
 	}
 	
 	// Test the original origin first
-	if ( point && TestPointDistance ( origin, *point, minDistance, maxDistance) && TestPoint ( aas, *point ) ) {
+	if ( point && TestPointDistance ( origin, *point, minDistance, maxDistance) && TestPoint ( aas, *point, area.ceiling ) ) {
 		goal.areaNum = areaNum;
 		goal.origin  = *point;
 		return TEST_OK;
@@ -388,15 +411,21 @@ idAASCallback::testResult_t idAASCallback::Test ( class idAAS *aas, int areaNum,
 	int	e;
 	for ( f = 0; f < area.numFaces; f ++ ) {
 		const aasFace_t& face = file->GetFace ( abs ( file->GetFaceIndex (area.firstFace + f ) ) );
+		if ( !( face.flags & FACE_FLOOR ) ) {
+			continue;
+		}
 		
 		// for each edge test a point between the center of the edge and the center
 		for ( e = 0; e < face.numEdges; e ++ ) {
 			idVec3 edgeCenter = file->EdgeCenter ( abs( file->GetEdgeIndex( face.firstEdge + e ) ) ); 	
 			idVec3 dir        = area.center - edgeCenter;
+			if ( dir.LengthSqr() <= Square( 64.0f ) ) {
+				continue;
+			}
 			float  dist;
 			for ( dist = dir.Normalize() - 64.0f; dist > 0.0f; dist -= 64.0f ) {				
 				idVec3 testPoint = edgeCenter + dir * dist;
-				if ( ai_debugTactical.GetInteger ( ) > 1 ) {
+				if ( ai_debugTactical.GetInteger ( ) > 1 && gameRenderWorld ) {
 					gameRenderWorld->DebugLine ( colorPurple, testPoint, testPoint + idVec3(0,0,64.0f), 10000 );
 				}
 
@@ -418,11 +447,11 @@ idAASCallback::Init
 ============
 */
 bool idAASCallback::TestPointDistance ( const idVec3& origin, const idVec3& point, float minDistance, float maxDistance ) {
-	float dist = (origin - point).LengthFast ( );
-	if ( minDistance > 0.0f && dist < minDistance ) {
+	const float distSqr = (origin - point).LengthSqr();
+	if ( minDistance > 0.0f && distSqr < Square( minDistance ) ) {
 		return false;
 	}
-	if ( maxDistance > 0.0f && dist > maxDistance ) {
+	if ( maxDistance > 0.0f && distSqr > Square( maxDistance ) ) {
 		return false;
 	}
 	return true;

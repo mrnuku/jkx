@@ -1,10 +1,12 @@
 // Copyright (C) 2026 DarkMatter Productions. GPL-3.0-or-later.
 #pragma once
 #include "Document.h"
+#include "ColorText.h"
 #include "ScrollGeometry.h"
 #include "TextEdit.h"
 #include "TextEditCommand.h"
 #include "NativeTextEditor.h"
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <set>
@@ -59,9 +61,16 @@ struct NumberNativeCandidate {
 };
 // ClipboardMasked: a masked field refused a copy or cut (it stays last).
 enum class NumberEditNotice { None, ClipboardReadFailed, ClipboardWriteFailed, ClipboardRejected, ClipboardMasked };
+enum class NumberColorAction { Swatch, Default, Gradient, Clear };
 struct NumberEditView {
 	NumberEditNotice notice = NumberEditNotice::None;
 	bool masked = false; // The field presents a mask (NumberSpec::masked).
+	bool colorEscapes = false; // The field hides caret color escapes and enables the color editor.
+	ColorPaint activeBrush = ColorPaint::Default();
+	bool brushExplicit = false;
+	int gradientPreset = 0;
+	bool lastWasGradient = false;
+	std::size_t maxBytes = 1024;
 	TextEditState state;
 	std::optional<TextInputEvent> composition;
 	NumberEditIdentity identity;
@@ -190,6 +199,10 @@ public:
         std::uint64_t revision, const ScrollReadback&, bool revealConsumed);
     bool ChoiceScrollPulse(const std::string&, ScrollStep);
     bool ChoiceScrollReady(const std::string&) const;
+    // Direct touch drag scrolling inside an open choice popup (section 13.6).
+    bool SetChoiceScrollOffset(const std::string& id, double offsetPixels);
+    // Cancel an armed option/thumb press inside an open popup without closing it.
+    void CancelPopupArm();
     // Programmatic local popup state, without device events or value proposals.
     // Open requires focused eligibility and no held/armed input. Close and
     // scroll name the exact opening; scroll additionally binds current layout.
@@ -218,6 +231,16 @@ public:
 	// outside-track values during capture) or a stable popup option ID.
 	void PointerPart(const std::string& id, std::optional<double> trackFraction = {}, const std::string& option = {}, bool scrollThumb = false, bool choiceTrack = false);
 	std::string CapturedPointerControl() const { return dragging; }
+	// The choice whose list is open; empty while every list is closed.
+	const std::string& OpenPopup() const { return popup; }
+	// Whether a number or text field holds an editor: an edit begun and not
+	// yet committed or cancelled, whose caret blinks.
+	bool HasEditor(const std::string& id) const {
+		const auto found = items.find(id); return found != items.end() && found->second.number.has_value();
+	}
+	bool HasEditors() const {
+		return std::any_of(items.begin(),items.end(),[](const auto& item){return item.second.number.has_value();});
+	}
 	void Pointer(bool down);
 	void Input(MenuInput input, bool down);
     // Record held sources while native layout is unavailable, without dispatch.
@@ -235,7 +258,7 @@ public:
 	bool PopModal();
 	std::string Focused() const { return focused; }
 	std::string Hovered() const { return hovered; }
-	std::string Modal() const { return modals.empty() ? std::string{} : modals.back().root; }
+	const std::string& Modal() const { static const std::string empty; return modals.empty() ? empty : modals.back().root; }
 	std::optional<ControlState> State(const std::string& id) const;
 	std::vector<ControlFeedback> TakeFeedback();
 	std::vector<ControlAction> TakeActions();
@@ -283,6 +306,8 @@ public:
 	// A validated no-op keeps the current revision and rejected presentation.
 	bool ApplyNumberOperation(const std::string& id, NumberEditIdentity expected,
 		const TextEditOperation& operation, std::string& error);
+	bool ApplyNumberColor(const std::string& id, NumberEditIdentity expected,
+		NumberColorAction action, int swatchIndex, std::string& error);
 	bool UndoNumberEdit(const std::string& id, NumberEditIdentity expected, bool redo, std::string& error);
 	// Requires Valid parsing and no preedit, conflict or outstanding proposal.
 	// Queues one exact double, independent of a sibling slider's step/decimals.
@@ -356,6 +381,10 @@ private:
 	struct NumberEditor {
 		NumberEditNotice notice = NumberEditNotice::None;
 		TextEditBuffer buffer;
+		ColorPaint activeBrush = ColorPaint::Default();
+		bool brushExplicit = false;
+		bool lastWasGradient = false;
+		int gradientPreset = 0;
 		std::string baselineText;
 		double baselineValue = 0;
 		NumberEditIdentity identity;

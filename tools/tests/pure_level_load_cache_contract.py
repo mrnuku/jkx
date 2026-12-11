@@ -55,9 +55,9 @@ SOURCES = {
     "cm_load": "src/cm/CollisionModel_load.cpp",
     "cm_files": "src/cm/CollisionModel_files.cpp",
     "anim_sp": "src/game/anim/Anim.cpp",
-    "anim_mp": "src/mpgame/anim/Anim.cpp",
+    "anim_mp": "src/game/anim/Anim.cpp",
     "game_sp": "src/game/Game_local.cpp",
-    "game_mp": "src/mpgame/Game_local.cpp",
+    "game_mp": "src/game/Game_local.cpp",
 }
 
 TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[{}]', re.S)
@@ -433,7 +433,7 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
     "model provenance not recorded": (
         "model", "\t\tcacheModel->SetGeneratedCacheContent( true );\n", ""),
     "MD5 purge keeps provenance": (
-        "md5", "\tviewEnt = NULL;\n\tgeneratedCacheContent = false;\n", "\tviewEnt = NULL;\n"),
+        "md5", "\tposedBoundsBuilt = false;\n\tgeneratedCacheContent = false;\n", "\tposedBoundsBuilt = false;\n"),
     "MD5R conversion drops provenance": (
         "md5r", "\t// converted data is only as trustworthy as the model it came from\n\tSetGeneratedCacheContent( sourceModel.HoldsGeneratedCacheContent() );\n\n#ifndef", "\n#ifndef"),
     "model purge honours a forged reloadable flag": (
@@ -448,8 +448,8 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
     "collision provenance not recorded": (
         "cm_files", "\t\tmodel->fromGeneratedCache = true;\n", ""),
     "single-player animation reader skips the gate": (
-        "anim_sp", "\tif ( !fileSystem->GeneratedCacheReadsEnabled( GENERATED_CACHE_ANIMATION ) ) {\n\t\treturn false;\n\t}\n\tidStr cachePath;",
-        "\tidStr cachePath;"),
+        "anim_sp", "\tif ( !fileSystem->GeneratedCacheReadsEnabled( GENERATED_CACHE_ANIMATION ) ) {\n\t\treturn false;\n\t}\n\tgeneratedAnimWriter.PromoteWritten();",
+        "\tgeneratedAnimWriter.PromoteWritten();"),
     "multiplayer animations not reloaded at map load": (
         "game_mp", "\t\tconst int reloadedAnims = animationLib->ReloadGeneratedCacheAnims();\n", "\t\tconst int reloadedAnims = 0;\n"),
     "animation reload ignores provenance": (

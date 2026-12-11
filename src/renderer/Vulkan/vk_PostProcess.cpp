@@ -56,6 +56,7 @@
 #include "../ModernGLExecutor.h"
 #include "../TemporalPresentation.h"
 #include "../MotionBlurCore.h"
+#include "../DepthOfFieldCore.h"
 
 #undef snprintf
 #undef vsnprintf
@@ -67,6 +68,7 @@
 #include "vk_ExecutorHooks.h"
 #include "vk_HDRScene.h"
 #include "vk_Image.h"
+#include "vk_RayTracing.h"
 #include "shaders/post_shaders_spv.h"
 #include "shaders/hdr_luminance_spv.h"
 #include "shaders/volumetric_shaders_spv.h"
@@ -114,8 +116,12 @@ extern idCVar r_hdrMinExposure;
 extern idCVar r_hdrMaxExposure;
 extern idCVar r_hdrAdaptUpSpeed;
 extern idCVar r_hdrAdaptDownSpeed;
-static idCVar r_vkSSAODeferredNormal( "r_vkSSAODeferredNormal", "0", CVAR_RENDERER | CVAR_BOOL,
+static idCVar r_vkSSAODeferredNormal( "r_vkSSAODeferredNormal", "1", CVAR_RENDERER | CVAR_BOOL,
 	"defer SSAO normal reconstruction until after its distance fade rejects untouched pixels" );
+static idCVar r_vkReuseCurrentDepth( "r_vkReuseCurrentDepth", "1", CVAR_RENDERER | CVAR_BOOL,
+	"reuse the view's clean _currentDepth capture for post-process depth instead of resolving and blitting depth a second time" );
+static idCVar r_vkReuseEarlyWorldDepth( "r_vkReuseEarlyWorldDepth", "1", CVAR_RENDERER | CVAR_BOOL,
+	"sample the single-sample portal-sky early world depth attachment directly for the sky mask and SSAO instead of blitting it into _vkSSAOWorldDepth" );
 static idCVar r_vkHDRPrepareFailure( "r_vkHDRPrepareFailure", "0", CVAR_RENDERER | CVAR_INTEGER,
 	"diagnostic linear HDR preparation failure: 0=off, 1=exposure, 2=bloom, 3=output", 0, 3 );
 static idCVar r_vkPostDepthTransitionReference( "r_vkPostDepthTransitionReference", "0", CVAR_RENDERER | CVAR_BOOL,
@@ -158,7 +164,11 @@ enum vkPostPassKind_t {
 	VK_POST_MOTION_VECTORS_REACTIVE,
 	VK_POST_SKY_MASK,
 	VK_POST_VOLUMETRIC_INJECT,
-	VK_POST_VOLUMETRIC_COMPOSITE
+	VK_POST_VOLUMETRIC_COMPOSITE,
+	VK_POST_DOF,
+	VK_POST_STEREO,
+	// Kinds 20-28 are reserved for vk_HDRScene.cpp (within the 1-31 post range).
+	VK_POST_HDR_RESOLVE = 29
 };
 
 // scene shader modules, created the first time a pass needs one
@@ -179,6 +189,8 @@ enum vkPostSceneModule_t {
 	VK_POST_MODULE_MOTION_VECTORS_REACTIVE_VERT,
 	VK_POST_MODULE_MOTION_VECTORS_REACTIVE_FRAG,
 	VK_POST_MODULE_SKY_MASK,
+	VK_POST_MODULE_DOF,
+	VK_POST_MODULE_HDR_RESOLVE,
 	VK_POST_SCENE_MODULE_COUNT
 };
 
@@ -204,7 +216,9 @@ static const vkPostModuleSource_t vkPostSceneModuleSources[ VK_POST_SCENE_MODULE
 	{ vk_post_motionvectors_previous_vert_spv, vk_post_motionvectors_previous_vert_spv_size, "post posed motion vector vertex" },
 	{ vk_post_motionvectors_reactive_vert_spv, vk_post_motionvectors_reactive_vert_spv_size, "post reactive coverage vertex" },
 	{ vk_post_motionvectors_reactive_frag_spv, vk_post_motionvectors_reactive_frag_spv_size, "post reactive coverage fragment" },
-	{ vk_post_skymask_frag_spv, vk_post_skymask_frag_spv_size, "post portal-sky mask fragment" }
+	{ vk_post_skymask_frag_spv, vk_post_skymask_frag_spv_size, "post portal-sky mask fragment" },
+	{ vk_post_dof_frag_spv, vk_post_dof_frag_spv_size, "post depth of field fragment" },
+	{ vk_post_hdr_resolve_frag_spv, vk_post_hdr_resolve_frag_spv_size, "post HDR MSAA resolve fragment" }
 };
 
 // RB_BLOOM_MAX_LEVELS and RB_BLOOM_BASE_WEIGHTS (draw_common.cpp)
@@ -255,11 +269,16 @@ typedef struct vkPostSceneState_s {
 	bool				moduleFailed[ VK_POST_SCENE_MODULE_COUNT ];
 
 	idImage *			sceneCopy;			// the scene each pass reads, RGBA16F
+	idImage *			sceneResolveImage;	// reversible Karis HDR MSAA resolve target
+	idRenderTexture *	sceneResolveTarget;
+	idImage *			hdrOutputScene;		// the tone-mapped main view, for HDR display output
 	idImage *			finalDepth;			// depth after the post-fog passes
+	idImage *			finalDepthActive;	// finalDepth or reused clean _currentDepth for this view
 	int					finalDepthFrame;
 	int					finalDepthView;
 
 	idImage *			ssaoWorldDepth;		// RB_CaptureSSAOWorldDepthImage
+	idImage *			ssaoWorldDepthActive;	// ssaoWorldDepth or directly sampled earlyWorldDepth
 	int					ssaoWorldDepthFrame;
 	int					ssaoWorldDepthWidth;
 	int					ssaoWorldDepthHeight;
@@ -352,6 +371,8 @@ bool VK_PostProcess_HDRSceneRequested( void ) {
 		&& ( r_hdrToneMap.GetBool() || r_hdrDebugView.GetInteger() > 0 );
 }
 
+static int vkHDRSyncedFrame = -1;
+
 static void VK_Post_ResetHDRExposure( void ) {
 	++vkHDR.generation;
 	if ( vkHDR.generation == 0 ) {
@@ -359,6 +380,7 @@ static void VK_Post_ResetHDRExposure( void ) {
 	}
 	vkHDR.haveSample = false;
 	vkHDR.queuedFrame = vkHDR.completedFrame = -1;
+	vkHDRSyncedFrame = -1;
 	HDRExposure_Reset( vkHDR.adaptation );
 }
 
@@ -388,6 +410,22 @@ void R_RendererVulkanHDRInfo_f( const idCmdArgs &args ) {
 	common->Printf( "Vulkan HDR domain changes: %u (each resumes that domain's exposure and invalidates temporal history)\n",
 		vkHDRDomainChanges );
 	VK_HDRScene_PrintInfo();
+	VK_Device_PrintHDROutputInfo();
+	VK_HDROutput_PrintInfo();
+}
+
+// rendererVulkanHDROutputCapture screenshots/<name>.pfm: the next presented
+// image, decoded from its HDR10 or scRGB encoding to linear Rec. 709 nits.
+// A diagnostic, not a screenshot format: screenshots stay SDR.
+void R_RendererVulkanHDROutputCapture_f( const idCmdArgs &args ) {
+	if ( args.Argc() != 2 ) {
+		common->Printf( "usage: rendererVulkanHDROutputCapture screenshots/<name>.pfm\n" );
+		return;
+	}
+	R_RenderThread_Sync( "readback" );
+	if ( VK_HDROutput_QueueCapture( args.Argv( 1 ) ) ) {
+		common->Printf( "rendererVulkanHDROutputCapture: %s follows the next presented frame\n", args.Argv( 1 ) );
+	}
 }
 // why the last scene pass gave up, for the one-time warning
 static const char *vkPostFailReason = NULL;
@@ -430,11 +468,33 @@ static vkTemporalMotionSlot_t vkTemporalMotionStoredSlot;
 static int vkTemporalMotionActiveSlot = 0;
 static bool vkTemporalMotionStoredSlotInitialized = false;
 
+static void VK_Post_ResetMotionViewState( vkPostMotionViewState_t &state ) {
+	state.renderWorld = NULL;
+	state.mapName.Clear();
+	state.videoRestartCount = 0;
+	state.viewportWidth = 0;
+	state.viewportHeight = 0;
+	state.renderTime = 0;
+	state.fovX = 0.0f;
+	state.fovY = 0.0f;
+	state.viewOrigin.Zero();
+	state.viewAxis[ 0 ].Zero();
+	state.viewAxis[ 1 ].Zero();
+	state.viewAxis[ 2 ].Zero();
+	memset( state.reconstructInfo, 0, sizeof( state.reconstructInfo ) );
+	memset( state.projectInfo, 0, sizeof( state.projectInfo ) );
+	memset( state.depthProjection, 0, sizeof( state.depthProjection ) );
+	memset( state.projectionMatrix, 0, sizeof( state.projectionMatrix ) );
+	memset( state.worldModelViewMatrix, 0, sizeof( state.worldModelViewMatrix ) );
+	memset( state.neutralProjectOffset, 0, sizeof( state.neutralProjectOffset ) );
+	state.forceUpdate = false;
+}
+
 static void VK_PostProcess_SelectTemporalMotionSlot( int slot ) {
 	slot = slot == 1 ? 1 : 0;
 	vkTemporalMotionSlot_t &other = vkTemporalMotionStoredSlot;
 	if ( !vkTemporalMotionStoredSlotInitialized ) {
-		memset( &other.viewHistory, 0, sizeof( other.viewHistory ) );
+		VK_Post_ResetMotionViewState( other.viewHistory );
 		other.generation = 0;
 		other.viewIdentity = 0;
 		other.frame = -1;
@@ -470,6 +530,11 @@ typedef struct vkPostState_s {
 	VkShaderModule	crtFrag;
 	bool			modulesFailed;	// creation failed once; do not retry every frame
 	idImage *		backBufferCopy;
+	// desktop stereoscopic 3D: the composite, and copies of the left eye,
+	// right eye and screen layer it samples
+	VkShaderModule	stereoFrag;
+	bool			stereoFailed;
+	idImage *		stereoCopies[3];
 } vkPostState_t;
 
 static vkPostState_t vkPost;
@@ -560,6 +625,7 @@ static void VK_Post_MotionBlurRecordDisabled( const char *reason ) {
 }
 
 void VK_PostProcess_ResetTemporalMotion( void ) {
+	VK_Post_ResetMotionViewState( vkTemporalMotionViewHistory );
 	vkTemporalMotionEntityHistory.Clear();
 	vkTemporalMotionNextEntityHistory.Clear();
 	vkTemporalMotionGeneration = 0;
@@ -578,6 +644,7 @@ image manager, which frees them on its own; the render textures are ours.
 ====================
 */
 static void VK_Post_ShutdownVolumetrics( void );
+static void VK_Post_ShutdownDepthOfField( void );
 
 void VK_PostProcess_Shutdown( void ) {
 	memset( &vkLinearCapture, 0, sizeof( vkLinearCapture ) );
@@ -596,6 +663,7 @@ void VK_PostProcess_Shutdown( void ) {
 	VK_Post_ResetHDRExposure();
 	VK_Post_DestroyModule( vkPost.fullscreenVert );
 	VK_Post_DestroyModule( vkPost.crtFrag );
+	VK_Post_DestroyModule( vkPost.stereoFrag );
 	memset( &vkPost, 0, sizeof( vkPost ) );
 
 	for ( int i = 0; i < VK_POST_SCENE_MODULE_COUNT; i++ ) {
@@ -606,6 +674,8 @@ void VK_PostProcess_Shutdown( void ) {
 			delete vkPostScene.bloomTargets[ level ][ pingPong ];
 		}
 	}
+	VK_Post_ShutdownDepthOfField();
+	delete vkPostScene.sceneResolveTarget;
 	delete vkPostScene.motionVectorTarget;
 	delete vkPostScene.ssaoFieldTarget;
 	delete vkPostScene.ssaoOcclusionTarget;
@@ -784,6 +854,87 @@ void VK_PostProcess_ApplyBackBuffer( void ) {
 }
 
 /*
+====================
+VK_PostProcess_DesktopStereoComposite
+
+openQ4 desktop stereoscopic 3D (r_stereo3D): composites a stereo frame's
+finished targets into the window with post_stereo.frag, the twin of
+RB_DesktopStereo_Composite. sources are the left eye, the right eye and the
+screen layer, each the default output it was drawn on, or NULL for one the
+frame did not draw. Each is copied once into a sampled image while it is the
+output, as the back-buffer passes copy the window. Ends on the window.
+====================
+*/
+typedef struct vkPostStereoBlock_s {
+	float	params[ 4 ];	// x: stereo3DLayout_t, y: window height, z: eye height, w: 1 when the eyes were drawn
+	float	screen[ 4 ];	// x: 1 when the screen layer was drawn
+} vkPostStereoBlock_t;
+
+static void VK_Post_StereoCopyImage( idImage *image ) {
+	VK_Post_BackBufferCopyImage( image );
+}
+
+bool VK_PostProcess_DesktopStereoComposite( const vkExecDefaultOutput_t *const sources[ 3 ], int layout, int eyeHeight ) {
+	if ( !VK_GuiExecutor_FrameIsOpen() || vkPost.stereoFailed || !VK_Post_EnsureModules() || globalImages == NULL ) {
+		return false;
+	}
+	if ( vkPost.stereoFrag == VK_NULL_HANDLE ) {
+		vkPost.stereoFrag = VK_Post_CreateModule( vk_post_stereo_frag_spv,
+				vk_post_stereo_frag_spv_size, "post stereo fragment" );
+		if ( vkPost.stereoFrag == VK_NULL_HANDLE ) {
+			vkPost.stereoFailed = true;
+			return false;
+		}
+	}
+	static const char *const copyNames[ 3 ] = { "_vkStereoLeftCopy", "_vkStereoRightCopy", "_vkStereoScreenCopy" };
+	VkDescriptorSet sets[ 3 ] = { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE };
+	bool drawn[ 3 ] = { false, false, false };
+	for ( int i = 0; i < 3; i++ ) {
+		if ( sources[ i ] == NULL ) {
+			continue;
+		}
+		if ( vkPost.stereoCopies[ i ] == NULL ) {
+			vkPost.stereoCopies[ i ] = globalImages->ImageFromFunction( copyNames[ i ], VK_Post_StereoCopyImage );
+		}
+		idImage *copy = vkPost.stereoCopies[ i ];
+		if ( copy == NULL || !VK_Exec_SetDefaultOutput( sources[ i ] ) || !VK_Exec_SetRenderTarget( NULL ) ) {
+			continue;
+		}
+		const int width = VK_Exec_ActiveFramebufferWidth();
+		const int height = VK_Exec_ActiveFramebufferHeight();
+		if ( width <= 0 || height <= 0 || !VK_Exec_CopyRender( copy, 0, 0, width, height, 0, false ) ) {
+			continue;
+		}
+		VK_Exec_TransitionImageForSampling( copy );
+		sets[ i ] = VK_Exec_ImageDescriptor( copy->GetDeviceHandle(), true );
+		drawn[ i ] = sets[ i ] != VK_NULL_HANDLE;
+	}
+	if ( !VK_Exec_SetDefaultOutput( NULL ) || !VK_Exec_SetRenderTarget( NULL ) ) {
+		return false;
+	}
+	// an input the frame did not draw is weighted out; black stands in
+	for ( int i = 0; i < 3; i++ ) {
+		if ( !drawn[ i ] ) {
+			if ( globalImages->blackImage == NULL ) {
+				return false;
+			}
+			sets[ i ] = VK_Exec_ImageDescriptor( globalImages->blackImage->GetDeviceHandle(), true );
+		}
+	}
+	vkPostStereoBlock_t block;
+	memset( &block, 0, sizeof( block ) );
+	block.params[ 0 ] = (float)layout;
+	block.params[ 1 ] = (float)VK_Exec_ActiveFramebufferHeight();
+	block.params[ 2 ] = (float)Max( eyeHeight, 1 );
+	block.params[ 3 ] = drawn[ 0 ] && drawn[ 1 ] ? 1.0f : 0.0f;
+	block.screen[ 0 ] = drawn[ 2 ] ? 1.0f : 0.0f;
+	const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
+	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_STEREO,
+			vkPost.fullscreenVert, vkPost.stereoFrag, GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
+	return VK_Post_DrawFullscreen( pipeline, sets, 3, uniformOffset );
+}
+
+/*
 ===============================================================================
 
 	Scene passes
@@ -864,6 +1015,12 @@ static void VK_Post_SynchronizeHDRExposure( const viewDef_t *viewDef, bool scene
 	if ( !VK_Post_IsMainSceneView( viewDef ) || R_SubmittedTakingScreenshot() || viewDef->temporalCaptureFrame ) {
 		return;
 	}
+	// In a stereo VR frame both eyes share one adapted exposure; running the
+	// camera-cut check again on the second eye would compare its canted view
+	// axis/origin against the first eye's and reset exposure every frame.
+	if ( tr.vrFrame.active && tr.vrFrame.stereo && vkHDRSyncedFrame == backEnd.frameCount ) {
+		return;
+	}
 	const bool requested = !r_skipPostProcess.GetBool() && r_hdrToneMap.GetBool() && r_hdrAutoExposure.GetBool();
 	const idRenderTexture *target = VK_Exec_ActiveRenderTexture();
 	const idImage *scene = target != NULL && target->GetNumColorImages() > 0 ? target->GetColorImage( 0 ) : NULL;
@@ -921,10 +1078,16 @@ static void VK_Post_SynchronizeHDRExposure( const viewDef_t *viewDef, bool scene
 	vkHDR.fovY = viewDef->renderView.fov_y;
 	vkHDR.viewTime = viewDef->floatTime;
 	vkHDR.cameraValid = true;
+	vkHDRSyncedFrame = backEnd.frameCount;
 }
 
 // RB_SSAORequestedForCurrentView
 static bool VK_Post_SSAORequested( const viewDef_t *viewDef ) {
+	const int rtMode = VK_RayTracing_ActiveMode();
+	if ( rtMode == 2 || ( rtMode == 1 && r_rtAO.GetBool() ) ) {
+		// Path tracing computes GI occlusion directly; Hybrid RTAO replaces SSAO cleanly.
+		return false;
+	}
 	return !r_skipPostProcess.GetBool() && r_ssao.GetBool()
 		&& VK_Post_IsMainSceneView( viewDef )
 		&& r_ssaoRadius.GetFloat() > 0.0f && r_ssaoIntensity.GetFloat() > 0.0f;
@@ -1038,11 +1201,110 @@ static idImage *VK_Post_EnsureImage( idImage *&image, const char *name, void ( *
 	return image;
 }
 
-// Copies the view rectangle of the active target into the scene copy.
+static bool VK_Post_EnsureColorTarget( idImage *&image, idRenderTexture *&target, const char *name,
+		int width, int height, textureFilter_t filter, const char *label );
+static bool VK_Post_DrawTarget( VkPipeline pipeline, const VkDescriptorSet *imageSets,
+		int numSets, int uniformOffset );
+static VkShaderModule VK_Post_SceneModule( int index );
+
+// Copies the view rectangle of the active target into the scene copy. When the
+// active target is a multisampled FP16 HDR surface, resolve with the reversible
+// Karis filter (matching OpenGL's R_GL_ResolveHDRMSAATexture) so bright PBR
+// specular edges do not blow out MSAA coverage before tone mapping.
 static idImage *VK_Post_CaptureScene( const viewDef_t *viewDef ) {
+	idRenderTexture *sceneTarget = VK_Exec_ActiveRenderTexture();
+	const int sceneCubeFace = VK_Exec_ActiveCubeFace();
+	const int width = VK_Post_ViewWidth( viewDef );
+	const int height = VK_Post_ViewHeight( viewDef );
+	if ( sceneTarget != NULL && sceneCubeFace == 0 && sceneTarget->GetNumColorImages() > 0
+			&& width > 0 && height > 0 ) {
+		idImage *srcColor = sceneTarget->GetColorImage( 0 );
+		if ( srcColor != NULL && srcColor->GetOpts().numMSAASamples > 1
+				&& srcColor->GetOpts().format == FMT_RGBA16F ) {
+			const vkImageEntry_t *srcEntry = VK_Image_GetEntry( srcColor->GetDeviceHandle() );
+			const VkShaderModule fragModule = VK_Post_EnsureModules()
+				? VK_Post_SceneModule( VK_POST_MODULE_HDR_RESOLVE ) : VK_NULL_HANDLE;
+			if ( srcEntry != NULL && ( srcEntry->usage & VK_IMAGE_USAGE_SAMPLED_BIT ) != 0
+					&& fragModule != VK_NULL_HANDLE
+					&& VK_Post_EnsureColorTarget( vkPostScene.sceneResolveImage, vkPostScene.sceneResolveTarget,
+						"_vkPostSceneResolve", width, height, TF_LINEAR, "HDR MSAA resolve" ) ) {
+				const int fbHeight = VK_Exec_ActiveFramebufferHeight();
+				const bool sceneLowerOrigin = VK_Exec_ActiveLowerOrigin();
+				const VkDescriptorSet sourceSet = VK_Exec_ImageDescriptor( srcColor->GetDeviceHandle(), true );
+				bool drawn = false;
+				if ( sourceSet != VK_NULL_HANDLE
+						&& VK_Exec_SetRenderTarget( vkPostScene.sceneResolveTarget, 0,
+							r_vkPostDepthTransitionReference.GetBool() ) ) {
+					const float block[ 4 ] = {
+						static_cast<float>( viewDef->viewport.x1 ),
+						static_cast<float>( sceneLowerOrigin ? viewDef->viewport.y1
+							: ( fbHeight - 1 - viewDef->viewport.y1 ) ),
+						sceneLowerOrigin ? 1.0f : -1.0f,
+						static_cast<float>( srcColor->GetOpts().numMSAASamples )
+					};
+					const int uniformOffset = VK_Exec_InteractionUniformAlloc( block, sizeof( block ) );
+					const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_HDR_RESOLVE,
+						vkPost.fullscreenVert, fragModule, GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
+					drawn = VK_Post_DrawTarget( pipeline, &sourceSet, 1, uniformOffset );
+				}
+				const bool restored = VK_Exec_SetRenderTarget( sceneTarget, sceneCubeFace );
+				if ( drawn && restored ) {
+					extern void R_CountMSAAResolve( bool depth );
+					R_CountMSAAResolve( false );
+					return vkPostScene.sceneResolveImage;
+				}
+			}
+		}
+	}
 	idImage *image = VK_Post_EnsureImage( vkPostScene.sceneCopy, "_vkPostScene", VK_Post_FloatColorImage );
 	if ( image == NULL || !VK_Exec_CopyRender( image, viewDef->viewport.x1, viewDef->viewport.y1,
-			VK_Post_ViewWidth( viewDef ), VK_Post_ViewHeight( viewDef ), 0, false ) ) {
+			width, height, 0, false ) ) {
+		return NULL;
+	}
+	return image;
+}
+
+// HDR display output (VK-08): the main view as the tone map left it. The output
+// pass compares the finished frame with it, and expands the highlights of the
+// pixels that still show the scene above SDR white. Only a view that is the
+// whole picture qualifies: the pass maps the copy onto the whole window.
+static void VK_Post_CaptureHDROutputReference( const viewDef_t *viewDef ) {
+	if ( !VK_Post_IsMainSceneView( viewDef ) || viewDef->viewport.x1 != 0 || viewDef->viewport.y1 != 0
+			|| VK_Post_ViewWidth( viewDef ) != VK_Exec_ActiveFramebufferWidth()
+			|| VK_Post_ViewHeight( viewDef ) != VK_Exec_ActiveFramebufferHeight() ) {
+		return;
+	}
+	idImage *image = VK_Post_EnsureImage( vkPostScene.hdrOutputScene, "_vkHDROutputScene", VK_Post_FloatColorImage );
+	if ( image == NULL || !VK_Exec_CopyRender( image, 0, 0, VK_Post_ViewWidth( viewDef ),
+			VK_Post_ViewHeight( viewDef ), 0, false ) ) {
+		return;
+	}
+	VK_HDROutput_SetSceneReference( image );
+}
+
+static idImage *VK_Post_PrepareLinearSceneImage( const viewDef_t *viewDef ) {
+	if ( viewDef == NULL ) { return NULL; }
+	int x = viewDef->viewport.x1;
+	int y = viewDef->viewport.y1;
+	int width = VK_Post_ViewWidth( viewDef );
+	int height = VK_Post_ViewHeight( viewDef );
+	const int sourceWidth = VK_Exec_ActiveFramebufferWidth();
+	const int sourceHeight = VK_Exec_ActiveFramebufferHeight();
+	if ( x < 0 ) { width += x; x = 0; }
+	if ( y < 0 ) { height += y; y = 0; }
+	if ( x + width > sourceWidth ) { width = sourceWidth - x; }
+	if ( y + height > sourceHeight ) { height = sourceHeight - y; }
+	if ( width <= 0 || height <= 0 ) { return NULL; }
+	idImage *image = VK_Post_EnsureImage( vkLinearCapture.image, "_vkLinearScene", VK_Post_FloatColorImage );
+	if ( image == NULL ) { return NULL; }
+	if ( image->NeedsColorCopyRespecification( width, height ) ) {
+		image->RespecifyColorCopyTarget( width, height );
+	} else if ( !image->IsLoaded() || image->GetUploadWidth() != width || image->GetUploadHeight() != height ) {
+		image->Resize( width, height );
+	}
+	const vkImageEntry_t *entry = VK_Image_GetEntry( image->GetDeviceHandle() );
+	if ( entry == NULL || entry->view == VK_NULL_HANDLE || entry->samples != VK_SAMPLE_COUNT_1_BIT
+			|| ( entry->usage & VK_IMAGE_USAGE_TRANSFER_DST_BIT ) == 0 || entry->isCube ) {
 		return NULL;
 	}
 	return image;
@@ -1111,17 +1373,28 @@ static bool VK_Post_CaptureDepth( idImage *image, const viewDef_t *viewDef ) {
 
 // The finished depth of this view, captured once per VK_PostProcess_DrawSceneEffects call.
 static idImage *VK_Post_FinalDepth( const viewDef_t *viewDef ) {
+	if ( vkPostScene.finalDepthFrame == backEnd.frameCount
+			&& vkPostScene.finalDepthView == vkPostScene.viewSerial
+			&& vkPostScene.finalDepthActive != NULL ) {
+		return vkPostScene.finalDepthActive;
+	}
+	if ( r_vkReuseCurrentDepth.GetBool() ) {
+		idImage *reused = VK_Exec_CleanCurrentDepth( viewDef );
+		if ( reused != NULL ) {
+			vkPostScene.finalDepthActive = reused;
+			vkPostScene.finalDepthFrame = backEnd.frameCount;
+			vkPostScene.finalDepthView = vkPostScene.viewSerial;
+			return reused;
+		}
+	}
 	idImage *image = VK_Post_EnsureImage( vkPostScene.finalDepth, "_vkPostFinalDepth", VK_Post_DepthImage );
 	if ( image == NULL ) {
 		return NULL;
 	}
-	if ( vkPostScene.finalDepthFrame == backEnd.frameCount
-			&& vkPostScene.finalDepthView == vkPostScene.viewSerial ) {
-		return image;
-	}
 	if ( !VK_Post_CaptureDepth( image, viewDef ) ) {
 		return NULL;
 	}
+	vkPostScene.finalDepthActive = image;
 	vkPostScene.finalDepthFrame = backEnd.frameCount;
 	vkPostScene.finalDepthView = vkPostScene.viewSerial;
 	return image;
@@ -1335,6 +1608,7 @@ void VK_PostProcess_CaptureWorldDepth( const viewDef_t *viewDef, int fillPhase, 
 		idImage *image = VK_Post_EnsureImage( vkPostScene.ssaoWorldDepth, "_vkSSAOWorldDepth", VK_Post_DepthImage );
 		vkGpuPhaseScope timing( VK_Exec_ActiveCmd(), VK_GPU_PHASE_SSAO_SNAPSHOT );
 		if ( VK_Post_CaptureDepth( image, viewDef ) ) {
+			vkPostScene.ssaoWorldDepthActive = image;
 			vkPostScene.ssaoWorldDepthFrame = backEnd.frameCount;
 			vkPostScene.ssaoWorldDepthWidth = width;
 			vkPostScene.ssaoWorldDepthHeight = height;
@@ -1361,10 +1635,19 @@ covers but some samples do not. Translucent surfaces, alpha-tested holes and
 models leave far depth, so the backdrop still draws behind them. The capture
 is the SSAO world depth for the main view, which then takes no snapshot in its
 prepass. r_vkPortalSkyMask 0 restores the full backdrop and the snapshot.
+
+The mask pays for itself only through that reuse. Without SSAO the early world
+depth and its capture are extra work that the masked backdrop does not win
+back: 0.13 to 0.20 ms of GPU frame lost on an RTX 4060 Laptop at Balanced and
+Performance (1440p), and 2.4 ms on an Intel Iris Xe at Low (1080p), where the
+capture alone is two thirds of the backdrop view. With SSAO it is neutral
+without multisampling and at 2x, and saves 0.3 ms at 4x and 1.0 ms at 8x.
+The automatic setting (-1) therefore masks only a backdrop whose main view
+asks for SSAO (FPS-10).
 ====================
 */
-static idCVar r_vkPortalSkyMask( "r_vkPortalSkyMask", "1", CVAR_RENDERER | CVAR_BOOL,
-	"draw the portal-sky backdrop only where its main view's world leaves far depth" );
+static idCVar r_vkPortalSkyMask( "r_vkPortalSkyMask", "-1", CVAR_RENDERER | CVAR_INTEGER,
+	"draw the portal-sky backdrop only where its main view's world leaves far depth: -1 = when the main view's SSAO reuses the mask's depth capture, 0 = off, 1 = on", -1, 1 );
 
 static const int VK_PORTAL_SKY_MASK_MAX = 8;
 typedef struct vkPortalSkyPair_s {
@@ -1381,9 +1664,15 @@ static bool vkPortalSkyMaskPlanned = false;
 // with the mask switched off too.
 void VK_PostProcess_PlanPortalSkyMask( const emptyCommand_t *cmds ) {
 	vkPortalSkyPairCount = 0;
-	vkPortalSkyMaskPlanned = r_vkPortalSkyMask.GetBool() && !r_skipPostProcess.GetBool();
+	vkPortalSkyMaskPlanned = r_vkPortalSkyMask.GetInteger() != 0 && !r_skipPostProcess.GetBool();
 	const idRenderTexture *target = NULL;
+	int vrTarget = -2;
 	for ( const emptyCommand_t *cmd = cmds; cmd != NULL; cmd = (const emptyCommand_t *)cmd->next ) {
+		if ( cmd->commandId == RC_VR_TARGET ) {
+			vrTarget = ( (const vrTargetCommand_t *)cmd )->target;
+			target = NULL;
+			continue;
+		}
 		if ( cmd->commandId == RC_SET_RENDERTEXTURE ) {
 			target = ( (const setRenderTargetCommand_t *)cmd )->renderTexture;
 			continue;
@@ -1396,11 +1685,17 @@ void VK_PostProcess_PlanPortalSkyMask( const emptyCommand_t *cmds ) {
 				|| vkPortalSkyPairCount >= VK_PORTAL_SKY_MASK_MAX ) {
 			continue;
 		}
-		// The owner is the next main view; another target in between, or a
-		// main view that does not match, leaves this backdrop whole.
+		// The owner is the next main view on the same target and VR eye; another
+		// target in between, or a main view that does not match, leaves this backdrop whole.
 		const idRenderTexture *laterTarget = target;
+		int laterVRTarget = vrTarget;
 		for ( const emptyCommand_t *next = (const emptyCommand_t *)cmd->next; next != NULL;
 				next = (const emptyCommand_t *)next->next ) {
+			if ( next->commandId == RC_VR_TARGET ) {
+				laterVRTarget = ( (const vrTargetCommand_t *)next )->target;
+				laterTarget = NULL;
+				continue;
+			}
 			if ( next->commandId == RC_SET_RENDERTEXTURE ) {
 				laterTarget = ( (const setRenderTargetCommand_t *)next )->renderTexture;
 				continue;
@@ -1412,7 +1707,8 @@ void VK_PostProcess_PlanPortalSkyMask( const emptyCommand_t *cmds ) {
 			if ( mainView == NULL || !VK_Post_IsMainSceneView( mainView ) ) {
 				continue;
 			}
-			if ( laterTarget == target && mainView->renderWorld == portal->renderWorld
+			if ( laterVRTarget == vrTarget && laterTarget == target
+					&& mainView->renderWorld == portal->renderWorld
 					&& mainView->viewport.Equals( portal->viewport ) ) {
 				vkPortalSkyPairs[ vkPortalSkyPairCount ].portal = portal;
 				vkPortalSkyPairs[ vkPortalSkyPairCount ].mainView = mainView;
@@ -1461,8 +1757,10 @@ static bool VK_Post_EnsureEarlyWorldTarget( int width, int height ) {
 	return target != NULL && target->EnsureDeviceHandle();
 }
 
-// Depth 1 where the captured world depth or a neighbour is far, else 0;
-// colour is untouched (blend ZERO, ONE).
+// Depth 1 where the captured world depth or a neighbour is far, else 0.
+// Depth-only: every colour channel is masked and the shader writes none.
+// The gl_FragDepth write needs RADV's epilog cache, which exists only with
+// extendedDynamicState enabled (VK_Device_Init, #267).
 static bool VK_Post_DrawSkyMask( const viewDef_t *portal, idImage *worldDepth ) {
 	const VkShaderModule fragModule = VK_Post_SceneModule( VK_POST_MODULE_SKY_MASK );
 	VkCommandBuffer cmd = VK_Exec_ActiveCmd();
@@ -1473,7 +1771,7 @@ static bool VK_Post_DrawSkyMask( const viewDef_t *portal, idImage *worldDepth ) 
 	const VkDescriptorSet sets[ 1 ] = { VK_Post_Descriptor( worldDepth ) };
 	const int uniformOffset = VK_Exec_InteractionUniformAlloc( block, sizeof( block ) );
 	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_SKY_MASK, vkPost.fullscreenVert, fragModule,
-			GLS_SRCBLEND_ZERO | GLS_DSTBLEND_ONE );
+			GLS_COLORMASK | GLS_ALPHAMASK );
 	if ( !VK_Post_SetsReady( pipeline, sets, 1, uniformOffset ) ) {
 		return false;
 	}
@@ -1507,7 +1805,14 @@ const viewDef_t *VK_PostProcess_PortalSkyMainView( const viewDef_t *portal ) {
 
 bool VK_PostProcess_PortalSkyMask( const viewDef_t *portal ) {
 	const viewDef_t *mainView = vkPortalSkyMaskPlanned ? VK_PostProcess_PortalSkyMainView( portal ) : NULL;
-	if ( mainView == NULL || !mainView->viewport.Equals( portal->viewport ) || !VK_Post_EnsureModules() ) {
+	if ( mainView == NULL || !mainView->viewport.Equals( portal->viewport ) ) {
+		return false;
+	}
+	// automatic: only where the capture stands in for the SSAO snapshot
+	if ( r_vkPortalSkyMask.GetInteger() < 0 && !VK_Post_SSAORequested( mainView ) ) {
+		return false;
+	}
+	if ( !VK_Post_EnsureModules() ) {
 		return false;
 	}
 	idRenderTexture *sceneTarget = VK_Exec_ActiveRenderTexture();
@@ -1517,20 +1822,30 @@ bool VK_PostProcess_PortalSkyMask( const viewDef_t *portal ) {
 	if ( sceneTarget == NULL || sceneFace != 0 || !VK_Post_EnsureEarlyWorldTarget( fbWidth, fbHeight ) ) {
 		return false;
 	}
-	idImage *capture = VK_Post_EnsureImage( vkPostScene.ssaoWorldDepth, "_vkSSAOWorldDepth", VK_Post_DepthImage );
+	const int mainWidth = VK_Post_ViewWidth( mainView );
+	const int mainHeight = VK_Post_ViewHeight( mainView );
+	const bool directEarlyDepth = r_vkReuseEarlyWorldDepth.GetBool()
+		&& vkPostScene.earlyWorldDepth != NULL
+		&& mainView->viewport.x1 == 0 && mainView->viewport.y1 == 0
+		&& mainWidth == fbWidth && mainHeight == fbHeight;
+	idImage *capture = directEarlyDepth ? vkPostScene.earlyWorldDepth
+		: VK_Post_EnsureImage( vkPostScene.ssaoWorldDepth, "_vkSSAOWorldDepth", VK_Post_DepthImage );
 	bool captured = false;
 	if ( capture != NULL && VK_Exec_SetRenderTarget( vkPostScene.earlyWorldTarget, 0,
 			r_vkPostDepthTransitionReference.GetBool() ) ) {
-		captured = VK_Exec_DrawWorldDepth( mainView, VK_Post_SSAOWorldDepthSurf )
-			&& VK_Post_CaptureDepth( capture, mainView );
+		captured = VK_Exec_DrawWorldDepth( mainView, VK_Post_SSAOWorldDepthSurf );
+		if ( captured && !directEarlyDepth ) {
+			captured = VK_Post_CaptureDepth( capture, mainView );
+		}
 	}
 	if ( !VK_Exec_SetRenderTarget( sceneTarget, sceneFace ) || !captured ) {
 		return false;
 	}
 	vkPostScene.earlyWorldView = mainView;
 	vkPostScene.earlyWorldFrame = backEnd.frameCount;
-	vkPostScene.ssaoWorldDepthWidth = VK_Post_ViewWidth( mainView );
-	vkPostScene.ssaoWorldDepthHeight = VK_Post_ViewHeight( mainView );
+	vkPostScene.ssaoWorldDepthActive = capture;
+	vkPostScene.ssaoWorldDepthWidth = mainWidth;
+	vkPostScene.ssaoWorldDepthHeight = mainHeight;
 	const bool masked = VK_Post_DrawSkyMask( portal, capture );
 	static bool logged = false;
 	if ( !logged ) {
@@ -1697,15 +2012,20 @@ static bool VK_Post_DrawSSAO( const viewDef_t *viewDef ) {
 	const idImage *color = target != NULL && target->GetNumColorImages() == 1 ? target->GetColorImage( 0 ) : NULL;
 	const bool field = VK_Post_SSAOFieldValid( viewDef );
 	const bool debug = r_ssaoDebug.GetBool();
-	const bool composable = !field && !r_vkSSAOReferenceComposition.GetBool() && color != NULL
+	// Mode 2 (post_ssao.frag ApplyMain) already handles ssaoMultiply > 0.5, so
+	// native PBR views can multiply-blend into the MSAA target without forcing
+	// a mid-frame color resolve just like classic views.
+	const bool composable = !r_vkSSAOReferenceComposition.GetBool() && color != NULL
 		&& ( color->GetOpts().format == FMT_RGBA8 || color->GetOpts().format == FMT_RGBA16F );
 	const bool multiply = composable && !debug;
 	// the world-only snapshot when the prepass took one at this size,
 	// otherwise the finished depth, like OpenGL's _currentDepth fallback
 	idImage *worldDepth = finalDepth;
-	if ( vkPostScene.ssaoWorldDepthFrame == backEnd.frameCount && vkPostScene.ssaoWorldDepth != NULL
+	idImage *capturedWorldDepth = vkPostScene.ssaoWorldDepthActive != NULL
+		? vkPostScene.ssaoWorldDepthActive : vkPostScene.ssaoWorldDepth;
+	if ( vkPostScene.ssaoWorldDepthFrame == backEnd.frameCount && capturedWorldDepth != NULL
 			&& vkPostScene.ssaoWorldDepthWidth == width && vkPostScene.ssaoWorldDepthHeight == height ) {
-		worldDepth = vkPostScene.ssaoWorldDepth;
+		worldDepth = capturedWorldDepth;
 	}
 	idImage *scene = globalImages->whiteImage;
 	if ( !multiply && !debug )
@@ -1792,8 +2112,10 @@ bool VK_PostProcess_PrepareSSAOField( const viewDef_t *viewDef ) {
 		return false;
 	}
 	// The field filters the same occlusion target the classic resolve does.
+	idImage *worldDepth = vkPostScene.ssaoWorldDepthActive != NULL
+		? vkPostScene.ssaoWorldDepthActive : vkPostScene.ssaoWorldDepth;
 	vkPostSSAOBlock_t block;
-	if ( !VK_Post_DrawSSAOOcclusion( viewDef, fragModule, vkPostScene.ssaoWorldDepth, depth, width, height, block ) ) {
+	if ( !VK_Post_DrawSSAOOcclusion( viewDef, fragModule, worldDepth, depth, width, height, block ) ) {
 		return false;
 	}
 	bool drawn = false, fieldLowerOrigin = false;
@@ -1801,7 +2123,7 @@ bool VK_PostProcess_PrepareSSAOField( const viewDef_t *viewDef ) {
 		fieldLowerOrigin = VK_Exec_ActiveLowerOrigin();
 		block.modeInfo[ 0 ] = 1.0f;
 		const VkDescriptorSet sets[ 5 ] = {
-			VK_Post_Descriptor( globalImages->whiteImage ), VK_Post_Descriptor( vkPostScene.ssaoWorldDepth ),
+			VK_Post_Descriptor( globalImages->whiteImage ), VK_Post_Descriptor( worldDepth ),
 			VK_Post_Descriptor( depth ), VK_Post_Descriptor( vkPostScene.ssaoClassicDepth ),
 			VK_Post_Descriptor( vkPostScene.ssaoOcclusion )
 		};
@@ -2267,6 +2589,7 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 				scissor.extent.height = (uint32_t)( y2 - y1 );
 			}
 			vkCmdSetScissorClamped( cmd, 0, 1, &scissor );
+			vkSurfaceWinding_t winding( cmd, surf );
 
 			switch ( surf->material->GetCullType() ) {
 				case CT_TWO_SIDED:
@@ -2287,25 +2610,39 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 				push.params[ 1 ] = push.params[ 2 ] = push.params[ 3 ] = 0.0f;
 				vkCmdPushConstants( cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
 						0, sizeof( push ), &push );
-				vkCmdDrawIndexed( cmd, (uint32_t)tri->numIndexes, 1, 0, 0, 0 );
+				vkCmdDrawIndexed( cmd, VK_Device_DrawIndexCount( tri->numIndexes ), 1, 0, 0, 0 );
 				drew = true;
 				continue;
 			}
-			// The weapon's depth hack only rescales clip z, which the vector
-			// ignores, so last frame's plain projection still matches.
+			// The weapon's depth hack rescales clip z, which the vector ignores.
+			// cl_gunfov also replaces its field of view, the same on both
+			// frames, so last frame's projection takes this frame's refit
+			// (RB_MotionVectorPreviousProjection); without it every weapon
+			// pixel would carry a constant bogus vector.
 			vkPostMotionVectorPush_t push;
 			VK_BuildSurfMVP( viewDef, surf, push.currentMvp );
 			if ( weaponStill ) {
 				// this frame's own transform: an exact, zero vector
 				memcpy( push.previousMvp, push.currentMvp, sizeof( push.previousMvp ) );
 			} else {
+				float previousProjection[ 16 ];
+				memcpy( previousProjection, previous.projectionMatrix, sizeof( previousProjection ) );
+				if ( surf->space->weaponDepthHack ) {
+					float weaponProjection[ 16 ];
+					R_GetDepthHackProjectionMatrix( viewDef, true, 0.0f, weaponProjection );
+					if ( weaponProjection[ 0 ] != viewDef->projectionMatrix[ 0 ]
+							|| weaponProjection[ 5 ] != viewDef->projectionMatrix[ 5 ] ) {
+						previousProjection[ 0 ] = weaponProjection[ 0 ];
+						previousProjection[ 5 ] = weaponProjection[ 5 ];
+					}
+				}
 				float previousModelView[ 16 ];
 				myGlMultMatrix( previousModelMatrix, previous.worldModelViewMatrix, previousModelView );
-				myGlMultMatrix( previousModelView, previous.projectionMatrix, push.previousMvp );
+				myGlMultMatrix( previousModelView, previousProjection, push.previousMvp );
 			}
 			vkCmdPushConstants( cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
 					0, sizeof( push ), &push );
-			vkCmdDrawIndexed( cmd, (uint32_t)tri->numIndexes, 1, 0, 0, 0 );
+			vkCmdDrawIndexed( cmd, VK_Device_DrawIndexCount( tri->numIndexes ), 1, 0, 0, 0 );
 			if ( temporal ) { ++vkTemporalMotionDrawn; }
 			drew = true;
 		}
@@ -2554,6 +2891,202 @@ static bool VK_Post_MotionBlur( const viewDef_t *viewDef, idRenderTexture *scene
 	return drew;
 }
 
+// ---- depth of field (RB_STD_DepthOfField) ----
+
+// draw_common.cpp rbDofTarget_t
+enum vkPostDofTarget_t {
+	VK_POST_DOF_FOCUS0 = 0,
+	VK_POST_DOF_FOCUS1,
+	VK_POST_DOF_PREFILTER,
+	VK_POST_DOF_TILES,
+	VK_POST_DOF_TILES_DILATED,
+	VK_POST_DOF_GATHER,
+	VK_POST_DOF_POSTFILTER,
+	VK_POST_DOF_TARGET_COUNT
+};
+
+static const char *const vkPostDofTargetNames[ VK_POST_DOF_TARGET_COUNT ] = {
+	"_vkDofFocus0", "_vkDofFocus1", "_vkDofPrefilter", "_vkDofTiles", "_vkDofTilesDilated",
+	"_vkDofGather", "_vkDofPostfilter"
+};
+
+struct vkPostDofState_t {
+	idImage *			images[ VK_POST_DOF_TARGET_COUNT ];
+	idRenderTexture *	targets[ VK_POST_DOF_TARGET_COUNT ];
+	int					focusCurrent;
+	bool				focusValid;
+	int					focusMsec;
+	const idRenderWorldLocal *focusWorld;
+	int					focusVideoRestart;
+};
+static vkPostDofState_t vkPostDof;
+
+/*
+====================
+RB_DepthOfFieldAvailable
+
+The game asks from its own thread, so this creates nothing: the module is
+built the first time the pass draws, which warns once if it cannot.
+====================
+*/
+bool RB_DepthOfFieldAvailable( void ) {
+	return !r_skipPostProcess.GetBool() && vkCtx.device != VK_NULL_HANDLE
+		&& !vkPostScene.moduleFailed[ VK_POST_MODULE_DOF ];
+}
+
+static void VK_Post_ForgetDofFocus( void ) {
+	vkPostDof.focusValid = false;
+	vkPostDof.focusMsec = 0;
+}
+
+static void VK_Post_ShutdownDepthOfField( void ) {
+	for ( int i = 0; i < VK_POST_DOF_TARGET_COUNT; i++ ) {
+		delete vkPostDof.targets[ i ];
+	}
+	memset( &vkPostDof, 0, sizeof( vkPostDof ) );
+	vkPostDof.focusVideoRestart = -1;
+}
+
+// One intermediate pass: the whole target, its four inputs bound to sets 0-3.
+static bool VK_Post_DofStep( int targetIndex, VkShaderModule fragModule, const depthOfFieldBlock_t &block,
+		idImage *primary, idImage *depth, idImage *auxA, idImage *auxB ) {
+	if ( !VK_Exec_SetRenderTarget( vkPostDof.targets[ targetIndex ], 0, r_vkPostDepthTransitionReference.GetBool() ) ) {
+		return false;
+	}
+	idImage *const inputs[ 4 ] = { primary, depth, auxA, auxB };
+	VkDescriptorSet sets[ 4 ];
+	for ( int i = 0; i < 4; i++ ) {
+		sets[ i ] = VK_Post_Descriptor( inputs[ i ] != NULL ? inputs[ i ] : globalImages->blackImage );
+	}
+	const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
+	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_DOF, vkPost.fullscreenVert, fragModule,
+			GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
+	return VK_Post_DrawTarget( pipeline, sets, 4, uniformOffset );
+}
+
+// Returns true when it drew into the scene. Leaves the scene target active.
+static bool VK_Post_DepthOfField( const viewDef_t *viewDef, idRenderTexture *sceneTarget, int sceneCubeFace ) {
+	if ( !VK_Post_IsMainSceneView( viewDef ) ) {
+		return false;
+	}
+	const int width = VK_Post_ViewWidth( viewDef );
+	const int height = VK_Post_ViewHeight( viewDef );
+	depthOfFieldSettings_t settings;
+	if ( !R_DepthOfField_ResolveView( viewDef, width, height, settings ) ) {
+		VK_Post_ForgetDofFocus();
+		return false;
+	}
+	const VkShaderModule fragModule = VK_Post_SceneModule( VK_POST_MODULE_DOF );
+	if ( fragModule == VK_NULL_HANDLE ) {
+		vkPostFailReason = "depth of field program unavailable";
+		return false;
+	}
+	static const char *const label = "Vulkan depth of field";
+	const int sizes[ VK_POST_DOF_TARGET_COUNT ][ 2 ] = {
+		{ 1, 1 }, { 1, 1 },
+		{ settings.gatherWidth, settings.gatherHeight },
+		{ settings.tileWidth, settings.tileHeight },
+		{ settings.tileWidth, settings.tileHeight },
+		{ settings.gatherWidth, settings.gatherHeight },
+		{ settings.gatherWidth, settings.gatherHeight }
+	};
+	for ( int i = 0; i < VK_POST_DOF_TARGET_COUNT; i++ ) {
+		if ( !VK_Post_EnsureColorTarget( vkPostDof.images[ i ], vkPostDof.targets[ i ], vkPostDofTargetNames[ i ],
+				sizes[ i ][ 0 ], sizes[ i ][ 1 ], TF_LINEAR, label ) ) {
+			vkPostFailReason = "depth of field targets unavailable";
+			return false;
+		}
+	}
+	vkGpuPhaseScope timing( VK_Exec_ActiveCmd(), VK_GPU_PHASE_DOF );
+	// Both captures come from the scene target, before any pass moves off it.
+	idImage *depthImage = VK_Post_FinalDepth( viewDef );
+	idImage *scene = VK_Post_CaptureScene( viewDef );
+	if ( depthImage == NULL || scene == NULL ) {
+		vkPostFailReason = "scene or depth capture unavailable";
+		return false;
+	}
+	const float unitScale[ 2 ] = { 1.0f, 1.0f };
+	const float depthProjection[ 2 ] = { viewDef->projectionMatrix[ 10 ], viewDef->projectionMatrix[ 14 ] };
+
+	// The autofocus history belongs to one world and one device.
+	if ( vkPostDof.focusWorld != viewDef->renderWorld || vkPostDof.focusVideoRestart != tr.GetVideoRestartCount() ) {
+		VK_Post_ForgetDofFocus();
+		vkPostDof.focusWorld = viewDef->renderWorld;
+		vkPostDof.focusVideoRestart = tr.GetVideoRestartCount();
+	}
+
+	depthOfFieldBlock_t block;
+	idImage *focusImage = NULL;
+	if ( settings.autoFocus ) {
+		const float elapsed = R_DepthOfField_FocusElapsed( vkPostDof.focusMsec );
+		const float blend = DepthOfFieldCore_FocusBlend( R_DepthOfField_FocusSpeed(), elapsed );
+		const int next = vkPostDof.focusCurrent == VK_POST_DOF_FOCUS0 ? VK_POST_DOF_FOCUS1 : VK_POST_DOF_FOCUS0;
+		DepthOfFieldCore_FillBlock( block, settings, DOF_PASS_FOCUS, width, height, depthProjection,
+			unitScale, unitScale, blend, vkPostDof.focusValid );
+		if ( !VK_Post_DofStep( next, fragModule, block, NULL, depthImage,
+				vkPostDof.focusValid ? vkPostDof.images[ vkPostDof.focusCurrent ] : NULL, NULL ) ) {
+			VK_Post_ForgetDofFocus();
+			VK_Exec_SetRenderTarget( sceneTarget, sceneCubeFace );
+			return false;
+		}
+		vkPostDof.focusCurrent = next;
+		vkPostDof.focusValid = true;
+		focusImage = vkPostDof.images[ vkPostDof.focusCurrent ];
+	} else {
+		VK_Post_ForgetDofFocus();
+	}
+
+	struct dofStep_t {
+		depthOfFieldPass_t pass;
+		int target;
+		idImage *primary;
+		idImage *depth;
+		idImage *auxA;
+	};
+	const dofStep_t steps[] = {
+		{ DOF_PASS_PREFILTER, VK_POST_DOF_PREFILTER, scene, depthImage, focusImage },
+		{ DOF_PASS_TILE_MAX, VK_POST_DOF_TILES, vkPostDof.images[ VK_POST_DOF_PREFILTER ], NULL, NULL },
+		{ DOF_PASS_TILE_DILATE, VK_POST_DOF_TILES_DILATED, vkPostDof.images[ VK_POST_DOF_TILES ], NULL, NULL },
+		{ DOF_PASS_GATHER, VK_POST_DOF_GATHER, vkPostDof.images[ VK_POST_DOF_PREFILTER ], NULL,
+			vkPostDof.images[ VK_POST_DOF_TILES_DILATED ] },
+		{ DOF_PASS_POSTFILTER, VK_POST_DOF_POSTFILTER, vkPostDof.images[ VK_POST_DOF_GATHER ], NULL, NULL }
+	};
+	for ( int i = 0; i < int( sizeof( steps ) / sizeof( steps[ 0 ] ) ); i++ ) {
+		DepthOfFieldCore_FillBlock( block, settings, steps[ i ].pass, width, height, depthProjection,
+			unitScale, unitScale, 1.0f, false );
+		if ( !VK_Post_DofStep( steps[ i ].target, fragModule, block, steps[ i ].primary, steps[ i ].depth,
+				steps[ i ].auxA, NULL ) ) {
+			vkPostFailReason = "depth of field pass refused";
+			VK_Exec_SetRenderTarget( sceneTarget, sceneCubeFace );
+			return false;
+		}
+	}
+
+	if ( !VK_Exec_SetRenderTarget( sceneTarget, sceneCubeFace ) ) {
+		return false;
+	}
+	DepthOfFieldCore_FillBlock( block, settings, DOF_PASS_COMPOSITE, width, height, depthProjection,
+		unitScale, unitScale, 1.0f, false );
+	const VkDescriptorSet sets[ 4 ] = {
+		VK_Post_Descriptor( scene ),
+		VK_Post_Descriptor( depthImage ),
+		VK_Post_Descriptor( focusImage != NULL ? focusImage : globalImages->blackImage ),
+		VK_Post_Descriptor( vkPostDof.images[ VK_POST_DOF_POSTFILTER ] )
+	};
+	const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
+	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_DOF, vkPost.fullscreenVert, fragModule,
+			GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
+	const bool drew = VK_Post_DrawSceneRect( viewDef, pipeline, sets, 4, uniformOffset );
+	static bool logged = false;
+	if ( drew && !logged ) {
+		logged = true;
+		common->Printf( "Vulkan: first depth of field pass drew (%s, %d samples, %dx%d gather)\n",
+			settings.weaponFocus ? "view weapon focus" : ( settings.autoFocus ? "autofocus" : "manual focus" ),
+			settings.samples, settings.gatherWidth, settings.gatherHeight );
+	}
+	return drew;
+}
+
 // ---- bloom, tone map and grade (RB_STD_Bloom) ----
 
 typedef struct vkPostBloomBlurBlock_s {
@@ -2604,11 +3137,30 @@ static bool VK_Post_ExecuteSteps( const vkPostPreparedSteps_t &plan ) {
 // The same builder serves ordinary immediate passes and complete-view HDR
 // preparation. Preparing allocates every target, pipeline, descriptor and
 // uniform slice without sampling or writing any scene/pyramid contents.
+static bool VK_Post_ActiveTargetMatchesFloat1x( void ) {
+	idRenderTexture *active = VK_Exec_ActiveRenderTexture();
+	if ( active == NULL || active->GetNumColorImages() != 1 || active->GetDepthImage() != NULL ) {
+		return false;
+	}
+	idImage *color = active->GetColorImage( 0 );
+	return color != NULL && color->GetOpts().format == FMT_RGBA16F && color->GetOpts().numMSAASamples <= 1;
+}
+
 static bool VK_Post_DrawBloomStep( idRenderTexture *target, int kind, int module, idImage *source,
 		const void *block, int blockBytes, vkPostPreparedSteps_t *plan = NULL ) {
 	const VkShaderModule fragModule = VK_Post_SceneModule( module );
-	if ( fragModule == VK_NULL_HANDLE || !VK_Exec_SetRenderTarget( target, 0, r_vkPostDepthTransitionReference.GetBool() ) ) {
+	if ( fragModule == VK_NULL_HANDLE || target == NULL ) {
 		return false;
+	}
+	if ( plan == NULL || !VK_Post_ActiveTargetMatchesFloat1x() ) {
+		if ( !VK_Exec_SetRenderTarget( target, 0, r_vkPostDepthTransitionReference.GetBool() ) ) {
+			return false;
+		}
+	} else {
+		idImage *color = target->GetNumColorImages() == 1 ? target->GetColorImage( 0 ) : NULL;
+		if ( color == NULL || !color->IsLoaded() ) {
+			return false;
+		}
 	}
 	const VkDescriptorSet sourceSet = VK_Post_Descriptor( source );
 	const int uniformOffset = VK_Exec_InteractionUniformAlloc( block, blockBytes );
@@ -2868,7 +3420,11 @@ static bool VK_Post_BuildBloomPyramid( const viewDef_t *viewDef, idImage *scene,
 		} else {
 			int previousWidth, previousHeight;
 			VK_Post_BloomLevelSize( level - 1, viewWidth, viewHeight, previousWidth, previousHeight );
-			const float block[ 4 ] = { 1.0f / (float)previousWidth, 1.0f / (float)previousHeight, 0.0f, 0.0f };
+			const bool exactEvenDownsample = ( ( previousWidth & 1 ) == 0 ) && ( ( previousHeight & 1 ) == 0 );
+			const float block[ 4 ] = {
+				1.0f / (float)previousWidth, 1.0f / (float)previousHeight,
+				exactEvenDownsample ? 1.0f : 0.0f, 0.0f
+			};
 			if ( !VK_Post_DrawBloomStep( p0, VK_POST_BLOOM_DOWNSAMPLE, VK_POST_MODULE_BLOOM_DOWNSAMPLE,
 					vkPostScene.bloomImages[ level - 1 ][ 0 ], block, sizeof( block ), plan ) ) {
 				return false;
@@ -2963,10 +3519,8 @@ const char *VK_PostProcess_PrepareLinearOutput( const viewDef_t *view ) {
 	if ( target == NULL || target->GetNumColorImages() != 1 || target->GetDepthImage() == NULL
 			|| target->GetColorImage( 0 )->GetOpts().format != FMT_RGBA16F ) { return "scene-target"; }
 	if ( vkPortalSkyOwner == view ) { return "portal-sky"; }
-	idImage *scene = VK_Post_CaptureLinearScene( view );
+	idImage *scene = VK_Post_PrepareLinearSceneImage( view );
 	if ( scene == NULL ) { return "output-capture"; }
-	// The capture above records real commands. Only the subsequently reserved,
-	// never-drawn post slices may be reclaimed if any preparation stage fails.
 	vkLinearOutputPlan.uniformCheckpoint = VK_Exec_InteractionUniformCheckpoint();
 	vkLinearOutputPlan.frame = backEnd.frameCount;
 	const bool bloom = VK_Post_BloomRequested();
@@ -3688,6 +4242,17 @@ static bool VK_Post_DrawSceneEffectsInView( const viewDef_t *viewDef ) {
 			VK_Post_WarnOnce( ssaoWarned, "r_ssao" );
 		}
 	}
+	// Depth of field before motion blur and bloom, as a camera would.
+	static bool dofWarned = false;
+	vkPostFailReason = NULL;
+	if ( VK_Post_DepthOfField( viewDef, sceneTarget, sceneCubeFace ) ) {
+		drew = true;
+	} else if ( vkPostFailReason != NULL ) {
+		VK_Post_WarnOnce( dofWarned, "r_dof" );
+	}
+	if ( VK_Exec_ActiveRenderTexture() != sceneTarget && !VK_Exec_SetRenderTarget( sceneTarget, sceneCubeFace ) ) {
+		return drew;
+	}
 	// Only the main camera advances the motion-blur history.
 	if ( VK_Post_MotionBlur( viewDef, sceneTarget ) ) {
 		drew = true;
@@ -3698,11 +4263,13 @@ static bool VK_Post_DrawSceneEffectsInView( const viewDef_t *viewDef ) {
 		VK_Post_WarnOnce( motionBlurWarned, "r_motionBlur" );
 		return drew;
 	}
+	bool toneMapped = false;
 	if ( bloomPass ) {
 		const bool linearScene = R_ModernGLExecutor_PBRLinearSceneActive();
 		const bool outputSubmitted = VK_Post_DrawBloom( viewDef, sceneTarget, linearScene );
 		if ( linearScene ) { VK_HDRScene_FinishOutput( outputSubmitted ); }
 		if ( outputSubmitted ) {
+			toneMapped = r_hdrToneMap.GetBool() && r_hdrDebugView.GetInteger() == 0;
 			drew = true;
 			VK_Post_LogFirstDraw( bloomLogged, "bloom/tone map", "" );
 		} else {
@@ -3719,6 +4286,12 @@ static bool VK_Post_DrawSceneEffectsInView( const viewDef_t *viewDef ) {
 		} else if ( vkPostScene.celWorldDepthFrame == backEnd.frameCount ) {
 			VK_Post_WarnOnce( celWarned, "r_celShadingWorld outline" );
 		}
+	}
+	// HDR display output: only a tone-mapped view has a shoulder to expand; any
+	// other frame presents at SDR levels.
+	if ( toneMapped && VK_HDROutput_Active()
+			&& ( VK_Exec_ActiveRenderTexture() == sceneTarget || VK_Exec_SetRenderTarget( sceneTarget, sceneCubeFace ) ) ) {
+		VK_Post_CaptureHDROutputReference( viewDef );
 	}
 	return drew;
 }
@@ -3757,7 +4330,9 @@ bool RB_UnderwaterViewAvailable( void ) {
 	if ( r_skipPostProcess.GetBool() || !r_underwater.GetBool() ) {
 		return false;
 	}
-	return vkCtx.device != VK_NULL_HANDLE && VK_Post_SceneModule( VK_POST_MODULE_UNDERWATER ) != VK_NULL_HANDLE;
+	// The game queries this from the main thread while the render thread may be
+	// executing backend work, so never lazily create Vulkan shader modules here.
+	return vkCtx.device != VK_NULL_HANDLE && !vkPostScene.moduleFailed[ VK_POST_MODULE_UNDERWATER ];
 }
 
 // std140 layout of UnderwaterBlock in post_underwater.frag
@@ -3771,8 +4346,11 @@ typedef struct vkPostUnderwaterBlock_s {
 } vkPostUnderwaterBlock_t;
 
 bool VK_PostProcess_DrawUnderwater( const viewDef_t *viewDef ) {
-	const float amount = idMath::ClampFloat( 0.0f, 1.0f, tr.underwaterAmount );
-	if ( amount <= 0.001f || viewDef == NULL || !RB_UnderwaterViewAvailable()
+	if ( viewDef == NULL ) {
+		return false;
+	}
+	const float amount = idMath::ClampFloat( 0.0f, 1.0f, viewDef->underwaterAmount );
+	if ( amount <= 0.001f || !RB_UnderwaterViewAvailable()
 			|| !VK_Post_IsMainSceneView( viewDef ) || !VK_GuiExecutor_FrameIsOpen() ) {
 		return false;
 	}
@@ -3799,11 +4377,12 @@ bool VK_PostProcess_DrawUnderwater( const viewDef_t *viewDef ) {
 	block.depthInfo[ 0 ] = viewDef->projectionMatrix[ 10 ];
 	block.depthInfo[ 1 ] = viewDef->projectionMatrix[ 14 ];
 	block.depthInfo[ 2 ] = amount;
-	block.depthInfo[ 3 ] = (float)backEnd.frameCount * ( 1.0f / 60.0f );
-	block.tint[ 0 ] = idMath::ClampFloat( 0.0f, 1.0f, tr.underwaterTint.x );
-	block.tint[ 1 ] = idMath::ClampFloat( 0.0f, 1.0f, tr.underwaterTint.y );
-	block.tint[ 2 ] = idMath::ClampFloat( 0.0f, 1.0f, tr.underwaterTint.z );
-	block.fogParams[ 0 ] = Max( 1.0f, tr.underwaterFogDistance * Max( 0.01f, r_underwaterVisibility.GetFloat() ) );
+	// the view's own clock, not a count of rendered frames (as on OpenGL)
+	block.depthInfo[ 3 ] = viewDef->floatTime;
+	block.tint[ 0 ] = idMath::ClampFloat( 0.0f, 1.0f, viewDef->underwaterTint.x );
+	block.tint[ 1 ] = idMath::ClampFloat( 0.0f, 1.0f, viewDef->underwaterTint.y );
+	block.tint[ 2 ] = idMath::ClampFloat( 0.0f, 1.0f, viewDef->underwaterTint.z );
+	block.fogParams[ 0 ] = Max( 1.0f, viewDef->underwaterFogDistance * Max( 0.01f, r_underwaterVisibility.GetFloat() ) );
 	block.fogParams[ 1 ] = depthImage != NULL ? 1.0f : 0.0f;
 	block.fogParams[ 2 ] = (float)width / (float)height;
 	block.effectParams0[ 0 ] = idMath::ClampFloat( 0.0f, 4.0f, r_underwaterWarp.GetFloat() ) * 0.0035f;
@@ -3818,8 +4397,12 @@ bool VK_PostProcess_DrawUnderwater( const viewDef_t *viewDef ) {
 		VK_Post_Descriptor( scene ), VK_Post_Descriptor( depthImage != NULL ? depthImage : scene )
 	};
 	const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
+	const VkShaderModule underwaterModule = VK_Post_SceneModule( VK_POST_MODULE_UNDERWATER );
+	if ( underwaterModule == VK_NULL_HANDLE ) {
+		return false;
+	}
 	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_UNDERWATER, vkPost.fullscreenVert,
-			VK_Post_SceneModule( VK_POST_MODULE_UNDERWATER ), GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
+			underwaterModule, GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
 	if ( !VK_Post_DrawSceneRect( viewDef, pipeline, sets, 2, uniformOffset ) ) {
 		static bool warned = false;
 		VK_Post_WarnOnce( warned, "underwater view" );
@@ -3895,8 +4478,11 @@ bool VK_PostProcess_DrawDebugView( const viewDef_t *viewDef, int mode ) {
 	them until the next view prepares its own): each admitted light stage
 	marches the view through its map into the scattering target.
 	VK_PostProcess_CompositeVolumetrics lays the target over the opaque scene
-	before fog and translucent surfaces. The OpenGL twin is draw_volumetric.cpp
-	and the shared policy VolumetricLighting.h.
+	before fog and translucent surfaces. Lights that reach into a fog volume
+	march the overlap again into the fog scattering target, which
+	VK_PostProcess_CompositeVolumetricFog adds once the classic fog has drawn.
+	The OpenGL twin is draw_volumetric.cpp and the shared policy
+	VolumetricLighting.h.
 
 ===============================================================================
 */
@@ -3907,14 +4493,26 @@ int VK_Exec_ShadowUniformAlloc( const void *data, int bytes );
 VkPipeline VK_Exec_VolumetricShadowPipeline( bool pointLight, VkShaderModule vertModule,
 	VkShaderModule fragModule );
 
-// shaders/volumetric_inject.glsl VolumetricBlock (set 6)
+// Shared 128-byte push constant block of the interaction/shadow layouts.
+typedef struct vkVolumetricPush_s {
+	float	fogProjS[ 4 ];
+	float	fogProjT[ 4 ];
+	float	fogProjQ[ 4 ];
+	float	fogFalloffS[ 4 ];
+	float	fogPlane[ 4 ];
+	float	fogEdgeFade[ 4 ];
+	float	flags[ 4 ];			// x: fogExtinction, y: stageHasMatrix
+	float	pad0[ 4 ];
+} vkVolumetricPush_t;
+
+// shaders/volumetric_inject.glsl VolumetricBlock (set 6).
 typedef struct vkVolumetricBlock_s {
 	float	clipToWorld[ 16 ];
-	float	eye[ 4 ];			// w: march offset
-	float	forward[ 4 ];		// w: steps
-	float	targetInfo[ 4 ];	// xy: divisor / scene size
-	float	params0[ 4 ];
-	float	lightOrigin[ 4 ];
+	float	eye[ 4 ];			// w: light limit
+	float	forward[ 4 ];		// w: steps + march offset
+	float	targetInfo[ 4 ];	// xy: 1 / scene size, z: divisor, w: 0
+	float	params0[ 4 ];		// extinction, scattering (or fog extinction), anisotropy, max distance
+	float	lightOrigin[ 4 ];	// xyz origin (or unit dir if parallel), w: 1 local / 0 parallel
 	float	projS[ 4 ];
 	float	projT[ 4 ];
 	float	projQ[ 4 ];
@@ -3940,15 +4538,17 @@ typedef struct vkVolumetricShadowBlock_s {
 
 // volumetric_composite.frag VolumetricCompositeBlock (set 6)
 typedef struct vkVolumetricCompositeBlock_s {
-	float	clipToWorld[ 16 ];
-	float	eye[ 4 ];
+	float	depthRow[ 4 ];
+	float	rayScale[ 4 ];
 	float	sceneInfo[ 4 ];
 	float	params0[ 4 ];
-	float	params1[ 4 ];
+	float	params1[ 4 ];		// x: hasScatter, y: totalLimit, z: debug/additive, w: divisor
 } vkVolumetricCompositeBlock_t;
 
+static_assert( sizeof( vkVolumetricPush_t ) == 128, "volumetric push block must match the 128-byte push range" );
 static_assert( sizeof( vkVolumetricBlock_t ) <= 256, "the volumetric block must fit the set-6 slice" );
 static_assert( sizeof( vkVolumetricShadowBlock_t ) <= 512, "the volumetric shadow block must fit the set-7 slice" );
+static_assert( sizeof( vkVolumetricCompositeBlock_t ) <= 256, "the volumetric composite block must fit the set-6 slice" );
 
 enum {
 	VK_VOLUMETRIC_MODULE_UNSHADOWED,
@@ -3968,16 +4568,26 @@ static const vkPostModuleSource_t vkVolumetricModuleSources[ VK_VOLUMETRIC_MODUL
 typedef struct vkVolumetricState_s {
 	VkShaderModule		modules[ VK_VOLUMETRIC_MODULE_COUNT ];
 	bool				moduleFailed[ VK_VOLUMETRIC_MODULE_COUNT ];
-	idImage *			depth;
-	idImage *			scatter;
-	idRenderTexture *	scatterTarget;
+	// one depth copy and scattering target per view size (VolumetricLighting.h)
+	volumetricTargetPool_t pool;
+	idImage *			depth[ VOLUMETRIC_TARGET_SLOTS ];
+	idImage *			scatter[ VOLUMETRIC_TARGET_SLOTS ];
+	idRenderTexture *	scatterTarget[ VOLUMETRIC_TARGET_SLOTS ];
+	// the light scattered in fog volumes, added after the classic fog pass
+	idImage *			fogScatter[ VOLUMETRIC_TARGET_SLOTS ];
+	idRenderTexture *	fogTarget[ VOLUMETRIC_TARGET_SLOTS ];
 	// the view being drawn
+	int					slot;
 	const viewDef_t *	view;
 	volumetricViewSettings_t settings;
 	volumetricViewStats_t stats;
 	bool				began;
 	bool				depthCopied;
 	bool				targetCleared;
+	bool				fogTargetCleared;	// a light scattered in a fog volume this view
+	bool				fogPending;			// the fog target waits for its composite
+	int					fogCount;
+	volumetricFogVolume_t fog[ VOLUMETRIC_MAX_FOG_VOLUMES ];
 	int					sceneWidth;
 	int					sceneHeight;
 	int					targetWidth;
@@ -3986,6 +4596,8 @@ typedef struct vkVolumetricState_s {
 	float				clipToWorld[ 16 ];
 	float				eye[ 4 ];
 	float				forward[ 4 ];
+	float				depthRow[ 4 ];
+	float				rayScale[ 4 ];
 } vkVolumetricState_t;
 
 static vkVolumetricState_t vkVolumetric;
@@ -4004,7 +4616,10 @@ static void VK_Post_ShutdownVolumetrics( void ) {
 	for ( int i = 0; i < VK_VOLUMETRIC_MODULE_COUNT; i++ ) {
 		VK_Post_DestroyModule( vkVolumetric.modules[ i ] );
 	}
-	delete vkVolumetric.scatterTarget;
+	for ( int i = 0; i < VOLUMETRIC_TARGET_SLOTS; i++ ) {
+		delete vkVolumetric.scatterTarget[ i ];
+		delete vkVolumetric.fogTarget[ i ];
+	}
 	memset( &vkVolumetric, 0, sizeof( vkVolumetric ) );
 }
 
@@ -4016,8 +4631,15 @@ static bool VK_Post_VolumetricDepth( const viewDef_t *viewDef ) {
 	if ( state.depthCopied ) {
 		return true;
 	}
-	if ( VK_Post_EnsureImage( state.depth, "_vkVolumetricDepth", VK_Post_DepthImage ) == NULL
-			|| !VK_Post_CaptureDepth( state.depth, viewDef ) ) {
+	if ( state.depth[ state.slot ] == NULL || state.depth[ state.slot ]->GetUploadWidth() != VK_Post_ViewWidth( viewDef )
+			|| state.depth[ state.slot ]->GetUploadHeight() != VK_Post_ViewHeight( viewDef ) ) {
+		R_Volumetric_NoteTargetAllocation();
+	}
+	// Not va(): its shared ring is not thread safe and this can run on the render thread.
+	char depthName[32];
+	idStr::snPrintf( depthName, sizeof( depthName ), "_vkVolumetricDepth%d", state.slot );
+	if ( VK_Post_EnsureImage( state.depth[ state.slot ], depthName, VK_Post_DepthImage ) == NULL
+			|| !VK_Post_CaptureDepth( state.depth[ state.slot ], viewDef ) ) {
 		return false;
 	}
 	state.depthCopied = true;
@@ -4026,19 +4648,41 @@ static bool VK_Post_VolumetricDepth( const viewDef_t *viewDef ) {
 
 static bool VK_Post_VolumetricTarget( void ) {
 	vkVolumetricState_t &state = vkVolumetric;
-	return VK_Post_EnsureColorTarget( state.scatter, state.scatterTarget, "_vkVolumetricScatter",
+	if ( state.scatterTarget[ state.slot ] == NULL || state.scatterTarget[ state.slot ]->GetWidth() != state.targetWidth
+			|| state.scatterTarget[ state.slot ]->GetHeight() != state.targetHeight ) {
+		R_Volumetric_NoteTargetAllocation();
+	}
+	// Not va(), for the reason above.
+	char scatterName[32];
+	idStr::snPrintf( scatterName, sizeof( scatterName ), "_vkVolumetricScatter%d", state.slot );
+	return VK_Post_EnsureColorTarget( state.scatter[ state.slot ], state.scatterTarget[ state.slot ],
+		scatterName,
 		state.targetWidth, state.targetHeight, TF_NEAREST, "volumetric scattering" );
+}
+
+// The fog scattering target of this view's slot, at the scattering target's size.
+static bool VK_Post_VolumetricFogTarget( void ) {
+	vkVolumetricState_t &state = vkVolumetric;
+	if ( state.fogTarget[ state.slot ] == NULL || state.fogTarget[ state.slot ]->GetWidth() != state.targetWidth
+			|| state.fogTarget[ state.slot ]->GetHeight() != state.targetHeight ) {
+		R_Volumetric_NoteTargetAllocation();
+	}
+	// Not va(), for the reason above.
+	char fogName[32];
+	idStr::snPrintf( fogName, sizeof( fogName ), "_vkVolumetricFog%d", state.slot );
+	return VK_Post_EnsureColorTarget( state.fogScatter[ state.slot ], state.fogTarget[ state.slot ],
+		fogName,
+		state.targetWidth, state.targetHeight, TF_NEAREST, "volumetric fog scattering" );
 }
 
 static void VK_Post_VolumetricClear( void ) {
 	static const float black[ 4 ] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	VK_Exec_ClearRenderTarget( true, false, 1.0f, black );
-	vkVolumetric.targetCleared = true;
 }
 
-static const char *VK_Post_VolumetricDecline( const viewDef_t *viewDef, bool classicLights ) {
-	if ( !classicLights ) {
-		return "shared-interaction-stream";
+static const char *VK_Post_VolumetricDecline( const viewDef_t *viewDef, const char *externalDecline ) {
+	if ( externalDecline != NULL && externalDecline[ 0 ] != '\0' ) {
+		return externalDecline;
 	}
 	if ( r_skipPostProcess.GetBool() ) {
 		return "post-process-skipped";
@@ -4125,9 +4769,43 @@ static bool VK_Post_VolumetricShadow( const viewLight_t *vLight, volumetricShado
 	return true;
 }
 
-static void VK_Post_VolumetricDrawLight( const viewLight_t *vLight, const volumetricLightRecord_t &record,
-		volumetricShadowKind_t kind, VkDescriptorSet shadowSet, const vkVolumetricShadowBlock_t &shadowBlock ) {
+typedef struct vkVolumetricCandidate_s {
+	const viewLight_t *			vLight;
+	volumetricLightRecord_t		record;
+	volumetricShadowKind_t		kind;
+	volumetricLightOutcome_t	outcome;
+	VkDescriptorSet				shadowSet;
+	vkVolumetricShadowBlock_t	shadowBlock;
+	int							shadowOffset;
+	float						priority;
+	bool						hazeDrawn;
+	bool						fogDrawn;
+} vkVolumetricCandidate_t;
+
+static const int VK_MAX_VOLUMETRIC_CANDIDATES = 256;
+static vkVolumetricCandidate_t vkVolumetricCandidates[ VK_MAX_VOLUMETRIC_CANDIDATES ];
+static int vkVolumetricOrder[ VK_MAX_VOLUMETRIC_CANDIDATES ];
+
+// fog NULL: the haze, into the scattering target. Otherwise the overlap of the
+// light and that fog volume, into the fog scattering target.
+static bool VK_Post_VolumetricDrawLight( const viewLight_t *vLight, const volumetricLightRecord_t &record,
+		volumetricShadowKind_t kind, VkDescriptorSet shadowSet, const vkVolumetricShadowBlock_t &shadowBlock,
+		int &shadowOffset, const volumetricFogVolume_t *fog, VkDescriptorSet depthSet,
+		VkPipeline &boundPipeline, bool &stateInitialized ) {
 	vkVolumetricState_t &state = vkVolumetric;
+	int lightScissor[ 4 ] = { vLight->scissorRect.x1, vLight->scissorRect.y1,
+		vLight->scissorRect.x2, vLight->scissorRect.y2 };
+	float boundsMin[ 4 ], boundsMax[ 4 ];
+	float colorScale[ 4 ] = { 1.0f, 1.0f, 1.0f, 1.0f };
+	memcpy( boundsMin, record.boundsMin, sizeof( boundsMin ) );
+	memcpy( boundsMax, record.boundsMax, sizeof( boundsMax ) );
+	if ( fog != NULL ) {
+		int scissor[ 4 ];
+		if ( !R_Volumetric_FogPass( state.settings, record, lightScissor, *fog, boundsMin, boundsMax, scissor, colorScale ) ) {
+			return false;
+		}
+		memcpy( lightScissor, scissor, sizeof( lightScissor ) );
+	}
 	VkCommandBuffer cmd = VK_Exec_ActiveCmd();
 	const int module = kind == VOLUMETRIC_SHADOW_PROJECTED ? VK_VOLUMETRIC_MODULE_PROJECTED
 		: ( kind == VOLUMETRIC_SHADOW_POINT ? VK_VOLUMETRIC_MODULE_POINT : VK_VOLUMETRIC_MODULE_UNSHADOWED );
@@ -4137,44 +4815,65 @@ static void VK_Post_VolumetricDrawLight( const viewLight_t *vLight, const volume
 			? VK_Exec_PostPipeline( VK_POST_VOLUMETRIC_INJECT, vkPost.fullscreenVert, fragModule,
 				GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE )
 			: VK_Exec_VolumetricShadowPipeline( kind == VOLUMETRIC_SHADOW_POINT, vkPost.fullscreenVert, fragModule ) );
-	const VkDescriptorSet depthSet = VK_Post_Descriptor( state.depth );
 	const VkDescriptorSet falloffSet = VK_Post_Descriptor( record.falloffImage );
 	if ( cmd == VK_NULL_HANDLE || pipeline == VK_NULL_HANDLE
 			|| depthSet == VK_NULL_HANDLE || falloffSet == VK_NULL_HANDLE ) {
-		return;
+		return false;
 	}
-	const int shadowOffset = kind != VOLUMETRIC_SHADOW_NONE
-		? VK_Exec_ShadowUniformAlloc( &shadowBlock, sizeof( shadowBlock ) ) : 0;
-	if ( shadowOffset < 0 ) {
-		return;
+	if ( kind != VOLUMETRIC_SHADOW_NONE && shadowOffset < 0 ) {
+		shadowOffset = VK_Exec_ShadowUniformAlloc( &shadowBlock, sizeof( shadowBlock ) );
+		if ( shadowOffset < 0 ) {
+			return false;
+		}
 	}
 
-	// The whole target with a positive viewport: rows run bottom-up like the
-	// depth capture, so the light's scissor keeps OpenGL's lower origin.
-	VkViewport viewport;
-	memset( &viewport, 0, sizeof( viewport ) );
-	viewport.width = (float)state.targetWidth;
-	viewport.height = (float)state.targetHeight;
-	viewport.maxDepth = 1.0f;
 	const int divisor = state.settings.resolutionDivisor;
-	const int x1 = idMath::ClampInt( 0, state.targetWidth - 1, vLight->scissorRect.x1 / divisor );
-	const int y1 = idMath::ClampInt( 0, state.targetHeight - 1, vLight->scissorRect.y1 / divisor );
-	const int x2 = idMath::ClampInt( 0, state.targetWidth - 1, ( vLight->scissorRect.x2 + divisor - 1 ) / divisor );
-	const int y2 = idMath::ClampInt( 0, state.targetHeight - 1, ( vLight->scissorRect.y2 + divisor - 1 ) / divisor );
+	if ( !stateInitialized ) {
+		// The whole target with a positive viewport: rows run bottom-up like the
+		// depth capture, so the light's scissor keeps OpenGL's lower origin.
+		VkViewport viewport;
+		memset( &viewport, 0, sizeof( viewport ) );
+		viewport.width = (float)state.targetWidth;
+		viewport.height = (float)state.targetHeight;
+		viewport.maxDepth = 1.0f;
+		vkCmdSetViewport( cmd, 0, 1, &viewport );
+		VK_Post_ResetDrawState( cmd );
+		stateInitialized = true;
+	}
+	const int x1 = idMath::ClampInt( 0, state.targetWidth - 1, lightScissor[ 0 ] / divisor );
+	const int y1 = idMath::ClampInt( 0, state.targetHeight - 1, lightScissor[ 1 ] / divisor );
+	const int x2 = idMath::ClampInt( 0, state.targetWidth - 1, ( lightScissor[ 2 ] + divisor - 1 ) / divisor );
+	const int y2 = idMath::ClampInt( 0, state.targetHeight - 1, ( lightScissor[ 3 ] + divisor - 1 ) / divisor );
 	VkRect2D scissor;
 	scissor.offset.x = x1;
 	scissor.offset.y = y1;
 	scissor.extent.width = (uint32_t)Max( 1, x2 - x1 + 1 );
 	scissor.extent.height = (uint32_t)Max( 1, y2 - y1 + 1 );
-	vkCmdSetViewport( cmd, 0, 1, &viewport );
 	vkCmdSetScissor( cmd, 0, 1, &scissor );
-	VK_Post_ResetDrawState( cmd );
-	vkCmdBindPipeline( cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline );
+	if ( pipeline != boundPipeline ) {
+		vkCmdBindPipeline( cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline );
+		boundPipeline = pipeline;
+	}
 	const VkPipelineLayout layout = kind == VOLUMETRIC_SHADOW_NONE
 		? VK_Exec_InteractionPipelineLayout() : VK_Exec_ShadowInteractionPipelineLayout();
 
-	float params0[ 4 ], params1[ 4 ];
+	float params0[ 4 ], params1[ 4 ], params2[ 4 ];
 	R_Volumetric_PackViewParams( state.settings, params0, params1 );
+	R_Volumetric_PackMediumParams( state.settings, record, fog, params0, params2 );
+
+	vkVolumetricPush_t push;
+	memset( &push, 0, sizeof( push ) );
+	if ( fog != NULL ) {
+		memcpy( push.fogProjS, fog->projectS, sizeof( push.fogProjS ) );
+		memcpy( push.fogProjT, fog->projectT, sizeof( push.fogProjT ) );
+		memcpy( push.fogProjQ, fog->projectQ, sizeof( push.fogProjQ ) );
+		memcpy( push.fogFalloffS, fog->falloff, sizeof( push.fogFalloffS ) );
+		memcpy( push.fogPlane, fog->fogPlane, sizeof( push.fogPlane ) );
+		memcpy( push.fogEdgeFade, fog->edgeFadeInv, sizeof( push.fogEdgeFade ) );
+		push.flags[ 0 ] = fog->extinction;
+	}
+
+	bool drewAny = false;
 	for ( int i = 0; i < record.stageCount; i++ ) {
 		const volumetricLightStage_t &stage = record.stages[ i ];
 		const VkDescriptorSet projectionSet = stage.image != NULL
@@ -4186,11 +4885,12 @@ static void VK_Post_VolumetricDrawLight( const viewLight_t *vLight, const volume
 		memset( &block, 0, sizeof( block ) );
 		memcpy( block.clipToWorld, state.clipToWorld, sizeof( block.clipToWorld ) );
 		memcpy( block.eye, state.eye, sizeof( block.eye ) );
-		block.eye[ 3 ] = params1[ 1 ];
+		block.eye[ 3 ] = params2[ 0 ];
 		memcpy( block.forward, state.forward, sizeof( block.forward ) );
-		block.forward[ 3 ] = params1[ 0 ];
-		block.targetInfo[ 0 ] = (float)divisor / (float)state.sceneWidth;
-		block.targetInfo[ 1 ] = (float)divisor / (float)state.sceneHeight;
+		// whole steps plus an offset below one
+		block.forward[ 3 ] = params1[ 0 ] + params1[ 1 ];
+		block.targetInfo[ 0 ] = 1.0f / (float)state.sceneWidth;
+		block.targetInfo[ 1 ] = 1.0f / (float)state.sceneHeight;
 		block.targetInfo[ 2 ] = (float)divisor;
 		memcpy( block.params0, params0, sizeof( block.params0 ) );
 		memcpy( block.lightOrigin, record.origin, sizeof( block.lightOrigin ) );
@@ -4198,13 +4898,18 @@ static void VK_Post_VolumetricDrawLight( const viewLight_t *vLight, const volume
 		memcpy( block.projT, stage.projectT, sizeof( block.projT ) );
 		memcpy( block.projQ, stage.projectQ, sizeof( block.projQ ) );
 		memcpy( block.falloffS, stage.falloff, sizeof( block.falloffS ) );
-		memcpy( block.lightColor, stage.color, sizeof( block.lightColor ) );
-		memcpy( block.boundsMin, record.boundsMin, sizeof( block.boundsMin ) );
-		memcpy( block.boundsMax, record.boundsMax, sizeof( block.boundsMax ) );
+		for ( int c = 0; c < 3; c++ ) {
+			block.lightColor[ c ] = stage.color[ c ] * colorScale[ c ];
+			block.boundsMin[ c ] = boundsMin[ c ];
+			block.boundsMax[ c ] = boundsMax[ c ];
+		}
 		const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
 		if ( uniformOffset < 0 ) {
 			continue;
 		}
+		push.flags[ 1 ] = stage.hasMatrix ? 1.0f : 0.0f;
+		vkCmdPushConstants( cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+			0, sizeof( push ), &push );
 		const VkDescriptorSet imageSets[ 3 ] = { depthSet, projectionSet, falloffSet };
 		vkCmdBindDescriptorSets( cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 3, imageSets, 0, NULL );
 		const VkDescriptorSet uniformSet = VK_Exec_InteractionUniformSet();
@@ -4218,9 +4923,39 @@ static void VK_Post_VolumetricDrawLight( const viewLight_t *vLight, const volume
 			vkCmdBindDescriptorSets( cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 6, 2, sets, 2, dynamicOffsets );
 		}
 		vkCmdDraw( cmd, 3, 1, 0, 0 );
-		state.stats.passes++;
+		drewAny = true;
+		if ( fog != NULL ) {
+			state.stats.fogPasses++;
+		} else {
+			state.stats.passes++;
+		}
 	}
-	VK_Exec_MarkColorOrigin( false );
+	if ( drewAny ) {
+		VK_Exec_MarkColorOrigin( false );
+	}
+	return drewAny;
+}
+
+// The shadow state and policy of one light of the view.
+static volumetricLightOutcome_t VK_Post_VolumetricLightOutcome( const viewDef_t *viewDef, const viewLight_t *vLight,
+		const volumetricLightRecord_t &record, int budgetUsed, volumetricShadowKind_t &kind,
+		VkDescriptorSet &shadowSet, vkVolumetricShadowBlock_t &shadowBlock ) {
+	const bool mapped = VK_Post_VolumetricShadow( vLight, kind, shadowSet, shadowBlock );
+	const bool stencilShadowed = !mapped && r_shadows.GetBool()
+		&& ( vLight->globalShadows != NULL || vLight->localShadows != NULL );
+	// A shadow-casting light with neither a map nor volumes would leak.
+	const bool mapExpected = !mapped && !stencilShadowed && r_shadows.GetBool()
+		&& vLight->lightShader->LightCastsShadows() && vLight->shadowMapCasterCount > 0;
+	if ( !mapped ) {
+		kind = VOLUMETRIC_SHADOW_NONE;
+	}
+	const volumetricLightOutcome_t outcome = R_Volumetric_ClassifyLight( vkVolumetric.settings, viewDef, record,
+		kind, stencilShadowed, mapExpected, budgetUsed );
+	if ( vkVolumetric.settings.debug == 2 ) {
+		// r_volumetricDebug 2: the same lights with no shadow term
+		kind = VOLUMETRIC_SHADOW_NONE;
+	}
+	return outcome;
 }
 
 /*
@@ -4228,25 +4963,29 @@ static void VK_Post_VolumetricDrawLight( const viewLight_t *vLight, const volume
 VK_PostProcess_DrawVolumetricLights
 
 Right after the view's light pass, inside the open main rendering scope.
-classicLights is false when the shared interaction stream drew the lights.
-The active target is restored.
+externalDecline is non-NULL when another pass owns the view's lights
+(shared interaction stream or path-traced view). The active target is restored.
 ====================
 */
-void VK_PostProcess_DrawVolumetricLights( const viewDef_t *viewDef, bool classicLights ) {
+void VK_PostProcess_DrawVolumetricLights( const viewDef_t *viewDef, const char *externalDecline ) {
 	vkVolumetricState_t &state = vkVolumetric;
 	state.view = viewDef;
 	state.began = true;
 	state.depthCopied = false;
 	state.targetCleared = false;
+	state.fogTargetCleared = false;
+	state.fogPending = false;
+	state.fogCount = 0;
 	state.budgetUsed = 0;
 	R_Volumetric_BuildViewSettings( viewDef,
-		R_Volumetric_Requested() && viewDef != NULL ? VK_Post_VolumetricDecline( viewDef, classicLights ) : NULL,
+		R_Volumetric_Requested() && viewDef != NULL ? VK_Post_VolumetricDecline( viewDef, externalDecline ) : NULL,
 		state.settings );
-	R_Volumetric_BeginViewStats( state.stats, state.settings );
+	R_Volumetric_BeginViewStats( state.stats, state.settings, viewDef );
 	if ( !state.settings.active ) {
 		return;
 	}
-	if ( !R_Volumetric_ViewTransforms( viewDef, state.clipToWorld, state.eye, state.forward ) ) {
+	if ( !R_Volumetric_ViewTransforms( viewDef, state.clipToWorld, state.eye, state.forward,
+			state.depthRow, state.rayScale ) ) {
 		state.settings.active = false;
 		state.settings.declineReason = "singular-projection";
 		state.stats.declineReason = state.settings.declineReason;
@@ -4256,11 +4995,15 @@ void VK_PostProcess_DrawVolumetricLights( const viewDef_t *viewDef, bool classic
 	state.sceneHeight = VK_Post_ViewHeight( viewDef );
 	R_Volumetric_TargetExtent( state.settings, state.sceneWidth, state.sceneHeight,
 		state.targetWidth, state.targetHeight );
+	state.slot = R_Volumetric_ChooseTargetSlot( state.pool, state.sceneWidth, state.sceneHeight,
+		state.settings.resolutionDivisor );
+	state.fogCount = R_Volumetric_CollectFogVolumes( viewDef, state.settings, state.fog, state.stats.fogVolumesDark );
+	state.stats.fogVolumes = state.fogCount;
 
-	idRenderTexture *sceneTarget = VK_Exec_ActiveRenderTexture();
-	const int sceneFace = VK_Exec_ActiveCubeFace();
-	bool onTarget = false;
-	bool failed = false;
+	// First pass (CPU): build records and classify every eligible interaction light
+	// so r_volumetricMaxLights selects the highest-priority lights (shadow-mapped
+	// hero lights and sunlight ahead of distant fill lights).
+	int candidateCount = 0;
 	for ( const viewLight_t *vLight = viewDef->viewLights; vLight != NULL; vLight = vLight->next ) {
 		if ( vLight->lightShader == NULL || vLight->lightShader->IsFogLight() || vLight->lightShader->IsBlendLight() ) {
 			continue;
@@ -4272,57 +5015,187 @@ void VK_PostProcess_DrawVolumetricLights( const viewDef_t *viewDef, bool classic
 		if ( vLight->scissorRect.IsEmpty() ) {
 			continue;
 		}
-		volumetricLightRecord_t record;
+		if ( candidateCount >= VK_MAX_VOLUMETRIC_CANDIDATES ) {
+			R_Volumetric_CountOutcome( state.stats, VOLUMETRIC_LIGHT_SKIPPED_BUDGET );
+			continue;
+		}
+		vkVolumetricCandidate_t &cand = vkVolumetricCandidates[ candidateCount ];
 		// The Vulkan scene applies no overbright scale after the interactions.
-		if ( !R_Volumetric_BuildLightRecord( vLight, backEnd.lightScale, 1.0f, record ) ) {
+		if ( !R_Volumetric_BuildLightRecord( vLight, backEnd.lightScale, 1.0f, cand.record ) ) {
 			if ( !vLight->lightShader->IsAmbientLight() ) {
 				R_Volumetric_CountOutcome( state.stats, VOLUMETRIC_LIGHT_SKIPPED_NO_STAGE );
 			}
 			continue;
 		}
-		volumetricShadowKind_t kind;
-		VkDescriptorSet shadowSet;
-		vkVolumetricShadowBlock_t shadowBlock;
-		const bool mapped = VK_Post_VolumetricShadow( vLight, kind, shadowSet, shadowBlock );
-		const bool stencilShadowed = !mapped && r_shadows.GetBool()
-			&& ( vLight->globalShadows != NULL || vLight->localShadows != NULL );
-		// A shadow-casting light with neither a map nor volumes would leak.
-		const bool mapExpected = !mapped && !stencilShadowed && r_shadows.GetBool()
-			&& vLight->lightShader->LightCastsShadows() && vLight->shadowMapCasterCount > 0;
-		const volumetricLightOutcome_t outcome = R_Volumetric_ClassifyLight( state.settings, viewDef, record,
-			mapped ? kind : VOLUMETRIC_SHADOW_NONE, stencilShadowed, mapExpected, state.budgetUsed );
+		// Classify without budget cap first; budget admission sorts by priority below.
+		const volumetricLightOutcome_t outcome = VK_Post_VolumetricLightOutcome( viewDef, vLight, cand.record,
+			0, cand.kind, cand.shadowSet, cand.shadowBlock );
 		if ( !R_Volumetric_OutcomeScatters( outcome ) ) {
 			R_Volumetric_CountOutcome( state.stats, outcome );
 			continue;
 		}
-		if ( failed ) {
-			R_Volumetric_CountOutcome( state.stats, VOLUMETRIC_LIGHT_SKIPPED_FAILED );
-			continue;
-		}
-		if ( !onTarget ) {
-			// The depth comes from the scene target, before switching away.
-			if ( !VK_Post_VolumetricDepth( viewDef ) || !VK_Post_VolumetricTarget()
-					|| !VK_Exec_SetRenderTarget( state.scatterTarget, 0, false ) ) {
-				failed = true;
-				R_Volumetric_CountOutcome( state.stats, VOLUMETRIC_LIGHT_SKIPPED_FAILED );
-				continue;
+		cand.vLight = vLight;
+		cand.outcome = outcome;
+		cand.shadowOffset = -1;
+		cand.priority = R_Volumetric_LightPriority( viewDef, vLight, cand.record,
+			outcome == VOLUMETRIC_LIGHT_SHADOW_MAPPED ? VOLUMETRIC_SHADOW_PROJECTED : VOLUMETRIC_SHADOW_NONE );
+		cand.hazeDrawn = false;
+		cand.fogDrawn = false;
+		vkVolumetricOrder[ candidateCount ] = candidateCount;
+		candidateCount++;
+	}
+
+	int admittedCount = candidateCount;
+	if ( state.settings.maxLights > 0 && candidateCount > state.settings.maxLights ) {
+		// Insertion sort indices by descending priority (candidateCount <= 256).
+		for ( int i = 1; i < candidateCount; i++ ) {
+			const int key = vkVolumetricOrder[ i ];
+			const float keyPriority = vkVolumetricCandidates[ key ].priority;
+			int j = i - 1;
+			while ( j >= 0 && vkVolumetricCandidates[ vkVolumetricOrder[ j ] ].priority < keyPriority ) {
+				vkVolumetricOrder[ j + 1 ] = vkVolumetricOrder[ j ];
+				j--;
 			}
-			onTarget = true;
-			VK_Post_VolumetricClear();
+			vkVolumetricOrder[ j + 1 ] = key;
 		}
-		const int passes = state.stats.passes;
-		VK_Post_VolumetricDrawLight( vLight, record, mapped ? kind : VOLUMETRIC_SHADOW_NONE, shadowSet, shadowBlock );
-		if ( state.stats.passes > passes ) {
-			state.budgetUsed++;
-			R_Volumetric_CountOutcome( state.stats, outcome );
-		} else {
-			R_Volumetric_CountOutcome( state.stats, VOLUMETRIC_LIGHT_SKIPPED_FAILED );
+		admittedCount = state.settings.maxLights;
+		for ( int i = admittedCount; i < candidateCount; i++ ) {
+			R_Volumetric_CountOutcome( state.stats, VOLUMETRIC_LIGHT_SKIPPED_BUDGET );
 		}
 	}
+
+	idRenderTexture *sceneTarget = VK_Exec_ActiveRenderTexture();
+	const int sceneFace = VK_Exec_ActiveCubeFace();
+	bool onTarget = false;
+	bool failed = false;
+	VkDescriptorSet depthSet = VK_NULL_HANDLE;
+
+	// Loop 1: ambient haze passes into the scattering target.
+	// Skipped completely when r_volumetricIntensity == 0 (settings.scattering <= 0).
+	if ( state.settings.scattering > 0.0f && admittedCount > 0 ) {
+		VkPipeline boundPipeline = VK_NULL_HANDLE;
+		bool stateInitialized = false;
+		for ( int idx = 0; idx < admittedCount; idx++ ) {
+			vkVolumetricCandidate_t &cand = vkVolumetricCandidates[ vkVolumetricOrder[ idx ] ];
+			if ( cand.record.hazeScale <= 0.0f ) {
+				continue;
+			}
+			if ( failed ) {
+				break;
+			}
+			if ( !onTarget ) {
+				// The depth comes from the scene target, before switching away.
+				if ( !VK_Post_VolumetricDepth( viewDef ) || !VK_Post_VolumetricTarget()
+						|| !VK_Exec_SetRenderTarget( state.scatterTarget[ state.slot ], 0, false ) ) {
+					failed = true;
+					break;
+				}
+				depthSet = VK_Post_Descriptor( state.depth[ state.slot ] );
+				onTarget = true;
+				VK_Post_VolumetricClear();
+				state.targetCleared = true;
+			}
+			cand.hazeDrawn = VK_Post_VolumetricDrawLight( cand.vLight, cand.record, cand.kind,
+				cand.shadowSet, cand.shadowBlock, cand.shadowOffset, NULL, depthSet,
+				boundPipeline, stateInitialized );
+		}
+	}
+
+	// Loop 2: fog volume passes into the fog scattering target, reusing the
+	// already-built light records and shadow uniform allocations from Loop 1.
+	if ( state.fogCount > 0 && !failed && admittedCount > 0 ) {
+		VkPipeline boundPipeline = VK_NULL_HANDLE;
+		bool stateInitialized = false;
+		for ( int idx = 0; idx < admittedCount && !failed; idx++ ) {
+			vkVolumetricCandidate_t &cand = vkVolumetricCandidates[ vkVolumetricOrder[ idx ] ];
+			const int lightScissor[ 4 ] = { cand.vLight->scissorRect.x1, cand.vLight->scissorRect.y1,
+				cand.vLight->scissorRect.x2, cand.vLight->scissorRect.y2 };
+			for ( int f = 0; f < state.fogCount && !failed; f++ ) {
+				float boundsMin[ 4 ], boundsMax[ 4 ], colorScale[ 4 ];
+				int scissor[ 4 ];
+				if ( !R_Volumetric_FogPass( state.settings, cand.record, lightScissor, state.fog[ f ],
+						boundsMin, boundsMax, scissor, colorScale ) ) {
+					continue;
+				}
+				if ( !state.fogTargetCleared ) {
+					// Capture depth while still on the scene target if haze was skipped.
+					if ( !state.depthCopied && !VK_Post_VolumetricDepth( viewDef ) ) {
+						failed = true;
+						break;
+					}
+					if ( !VK_Post_VolumetricFogTarget()
+							|| !VK_Exec_SetRenderTarget( state.fogTarget[ state.slot ], 0, false ) ) {
+						failed = true;
+						break;
+					}
+					depthSet = VK_Post_Descriptor( state.depth[ state.slot ] );
+					onTarget = true;
+					VK_Post_VolumetricClear();
+					state.fogTargetCleared = true;
+					boundPipeline = VK_NULL_HANDLE;
+					stateInitialized = false;
+				}
+				if ( VK_Post_VolumetricDrawLight( cand.vLight, cand.record, cand.kind,
+						cand.shadowSet, cand.shadowBlock, cand.shadowOffset, &state.fog[ f ],
+						depthSet, boundPipeline, stateInitialized ) ) {
+					cand.fogDrawn = true;
+				}
+			}
+		}
+	}
+
+	for ( int idx = 0; idx < admittedCount; idx++ ) {
+		const vkVolumetricCandidate_t &cand = vkVolumetricCandidates[ vkVolumetricOrder[ idx ] ];
+		if ( cand.hazeDrawn || cand.fogDrawn ) {
+			state.budgetUsed++;
+			R_Volumetric_CountScattered( state.stats, cand.outcome, cand.record );
+		} else if ( failed ) {
+			R_Volumetric_CountOutcome( state.stats, VOLUMETRIC_LIGHT_SKIPPED_FAILED );
+		} else {
+			// Light had hazeScale == 0 or scattering == 0 and touched no fog volume.
+			R_Volumetric_CountOutcome( state.stats, VOLUMETRIC_LIGHT_SKIPPED_NO_STAGE );
+		}
+	}
+
 	if ( onTarget && !VK_Exec_SetRenderTarget( sceneTarget, sceneFace ) ) {
 		state.settings.active = false;
 		state.stats.declineReason = "target-restore-failed";
 	}
+}
+
+// The depth-aware filter of one scattering target over the active scene
+// target. additive lays it on as it is (the fog scattering); otherwise the
+// scene is attenuated by the medium first, or replaced under r_volumetricDebug.
+static bool VK_Post_VolumetricDrawComposite( const viewDef_t *viewDef, VkShaderModule fragModule,
+		idImage *scatter, bool hasScatter, bool additive ) {
+	vkVolumetricState_t &state = vkVolumetric;
+	vkVolumetricCompositeBlock_t block;
+	memset( &block, 0, sizeof( block ) );
+	memcpy( block.depthRow, state.depthRow, sizeof( block.depthRow ) );
+	memcpy( block.rayScale, state.rayScale, sizeof( block.rayScale ) );
+	block.sceneInfo[ 0 ] = (float)state.sceneWidth;
+	block.sceneInfo[ 1 ] = (float)state.sceneHeight;
+	block.sceneInfo[ 2 ] = (float)state.targetWidth;
+	block.sceneInfo[ 3 ] = (float)state.targetHeight;
+	float params1Unused[ 4 ];
+	R_Volumetric_PackViewParams( state.settings, block.params0, params1Unused );
+	const float compositeLimit = state.settings.totalLimit > 0.0f
+		? ( additive ? Max( state.settings.totalLimit, 1.0f ) : state.settings.totalLimit ) : 0.0f;
+	block.params1[ 0 ] = hasScatter ? 1.0f : 0.0f;
+	block.params1[ 1 ] = compositeLimit;
+	block.params1[ 2 ] = ( additive || state.settings.debug != 0 ) ? 1.0f : 0.0f;
+	block.params1[ 3 ] = (float)state.settings.resolutionDivisor;
+	int blend = state.settings.debug != 0 ? ( GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO )
+		: ( GLS_SRCBLEND_ONE | GLS_DSTBLEND_SRC_ALPHA );
+	if ( additive ) {
+		blend = GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE;
+	}
+	idImage *scatterBinding = hasScatter ? scatter : globalImages->blackImage;
+	const VkDescriptorSet sets[ 2 ] = { VK_Post_Descriptor( state.depth[ state.slot ] ), VK_Post_Descriptor( scatterBinding ) };
+	const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
+	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_VOLUMETRIC_COMPOSITE, vkPost.fullscreenVert,
+		fragModule, blend );
+	return VK_Post_DrawSceneRect( viewDef, pipeline, sets, 2, uniformOffset );
 }
 
 /*
@@ -4330,8 +5203,9 @@ void VK_PostProcess_DrawVolumetricLights( const viewDef_t *viewDef, bool classic
 VK_PostProcess_CompositeVolumetrics
 
 After the opaque scene and its pre-fog overlays, before fog, blend lights
-and translucent surfaces: scene * transmittance + scattering. Always records
-the view. Returns true when it drew.
+and translucent surfaces: scene * transmittance + scattering. Records the
+view unless light scattered in a fog volume: then
+VK_PostProcess_CompositeVolumetricFog does. Returns true when it drew.
 ====================
 */
 bool VK_PostProcess_CompositeVolumetrics( const viewDef_t *viewDef ) {
@@ -4347,35 +5221,11 @@ bool VK_PostProcess_CompositeVolumetrics( const viewDef_t *viewDef ) {
 		return false;
 	}
 	const VkShaderModule fragModule = VK_Post_VolumetricModule( VK_VOLUMETRIC_MODULE_COMPOSITE );
-	bool ready = fragModule != VK_NULL_HANDLE && VK_Post_VolumetricDepth( viewDef ) && VK_Post_VolumetricTarget();
-	if ( ready && !state.targetCleared ) {
-		// No light scattered: the medium still attenuates the scene.
-		idRenderTexture *sceneTarget = VK_Exec_ActiveRenderTexture();
-		const int sceneFace = VK_Exec_ActiveCubeFace();
-		ready = VK_Exec_SetRenderTarget( state.scatterTarget, 0, false );
-		if ( ready ) {
-			VK_Post_VolumetricClear();
-		}
-		ready = VK_Exec_SetRenderTarget( sceneTarget, sceneFace ) && ready;
-	}
-	bool drawn = false;
-	if ( ready ) {
-		vkVolumetricCompositeBlock_t block;
-		memset( &block, 0, sizeof( block ) );
-		memcpy( block.clipToWorld, state.clipToWorld, sizeof( block.clipToWorld ) );
-		memcpy( block.eye, state.eye, sizeof( block.eye ) );
-		block.sceneInfo[ 0 ] = (float)state.sceneWidth;
-		block.sceneInfo[ 1 ] = (float)state.sceneHeight;
-		block.sceneInfo[ 2 ] = (float)state.targetWidth;
-		block.sceneInfo[ 3 ] = (float)state.targetHeight;
-		R_Volumetric_PackViewParams( state.settings, block.params0, block.params1 );
-		const VkDescriptorSet sets[ 2 ] = { VK_Post_Descriptor( state.depth ), VK_Post_Descriptor( state.scatter ) };
-		const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
-		const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_VOLUMETRIC_COMPOSITE, vkPost.fullscreenVert,
-			fragModule, state.settings.debug ? ( GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO )
-				: ( GLS_SRCBLEND_ONE | GLS_DSTBLEND_SRC_ALPHA ) );
-		drawn = VK_Post_DrawSceneRect( viewDef, pipeline, sets, 2, uniformOffset );
-	}
+	const bool hasScatter = state.stats.passes > 0 && state.targetCleared && state.scatter[ state.slot ] != NULL;
+	const bool ready = fragModule != VK_NULL_HANDLE && VK_Post_VolumetricDepth( viewDef )
+		&& ( hasScatter || globalImages->blackImage != NULL );
+	const bool drawn = ready && VK_Post_VolumetricDrawComposite( viewDef, fragModule,
+		state.scatter[ state.slot ], hasScatter, false );
 	if ( !drawn ) {
 		static bool warned = false;
 		VK_Post_WarnOnce( warned, "volumetric lighting" );
@@ -4386,8 +5236,38 @@ bool VK_PostProcess_CompositeVolumetrics( const viewDef_t *viewDef ) {
 	state.stats.composited = true;
 	state.stats.width = state.targetWidth;
 	state.stats.height = state.targetHeight;
+	if ( state.fogTargetCleared ) {
+		// VK_PostProcess_CompositeVolumetricFog publishes, after the fog
+		state.fogPending = true;
+		return true;
+	}
 	R_Volumetric_PublishViewStats( "Vulkan", state.stats );
 	return true;
+}
+
+/*
+====================
+VK_PostProcess_CompositeVolumetricFog
+
+After fog and blend lights: adds the light scattered in the fog volumes. The
+classic fog pass has laid the fog's own colour over the scene by then, and
+the march already dimmed each step by the fog in front of it. Returns true
+when it drew.
+====================
+*/
+bool VK_PostProcess_CompositeVolumetricFog( const viewDef_t *viewDef ) {
+	vkVolumetricState_t &state = vkVolumetric;
+	if ( !state.fogPending || state.view != viewDef ) {
+		return false;
+	}
+	state.fogPending = false;
+	const VkShaderModule fragModule = VK_Post_VolumetricModule( VK_VOLUMETRIC_MODULE_COMPOSITE );
+	const bool drawn = fragModule != VK_NULL_HANDLE && state.fogScatter[ state.slot ] != NULL
+		&& state.stats.fogPasses > 0
+		&& VK_Post_VolumetricDrawComposite( viewDef, fragModule, state.fogScatter[ state.slot ], true, true );
+	state.stats.fogComposited = drawn;
+	R_Volumetric_PublishViewStats( "Vulkan", state.stats );
+	return drawn;
 }
 
 #endif /* OPENQ4_RENDERER_VK_MODULE */

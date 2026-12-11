@@ -86,10 +86,12 @@ static int ASE_ParseNonNegativeCount( const char *name )
 	return count;
 }
 
+static const int ASE_MAX_ELEMENT_COUNT = 1 << 22;
+
 static void *ASE_AllocArray( int count, int elementSize, const char *name )
 {
-	if ( count < 0 ) {
-		common->Error( "%s is negative: %d", name, count );
+	if ( count < 0 || count > ASE_MAX_ELEMENT_COUNT ) {
+		common->Error( "%s element count out of range: %d", name, count );
 	}
 	if ( elementSize <= 0 || count > 0x7fffffff / elementSize ) {
 		common->Error( "%s allocation size overflow: %d elements", name, count );
@@ -97,7 +99,7 @@ static void *ASE_AllocArray( int count, int elementSize, const char *name )
 	if ( count == 0 ) {
 		return NULL;
 	}
-	return Mem_Alloc( count * elementSize );
+	return Mem_ClearedAlloc( count * elementSize );
 }
 
 static void ASE_CheckCurrentVertex( const aseMesh_t *mesh, int count, const char *listName )
@@ -125,10 +127,12 @@ static int ASE_GetToken( bool restOfLine )
 {
 	int i = 0;
 
+	ase.token[0] = 0;
+
 	if ( ase.buffer == 0 )
 		return 0;
 
-	if ( ( ase.curpos - ase.buffer ) == ase.len )
+	if ( ( ase.curpos - ase.buffer ) >= ase.len )
 		return 0;
 
 	// skip over crap
@@ -224,13 +228,20 @@ static void ASE_KeyMAP_DIFFUSE( const char *token )
 		idStr	matname;
 
 		ASE_GetToken( false );
-
-		// remove the quotes
-		char *s = strstr( ase.token + 1, "\"" );
-		if ( s ) {
-			*s = 0;
+		if ( !ase.currentMaterial || ase.token[0] == '\0' ) {
+			return;
 		}
-		matname = ase.token + 1;
+
+		// remove the quotes if present
+		if ( ase.token[0] == '\"' ) {
+			char *s = strstr( ase.token + 1, "\"" );
+			if ( s ) {
+				*s = 0;
+			}
+			matname = ase.token + 1;
+		} else {
+			matname = ase.token;
+		}
 
 		// convert the 3DSMax material pathname to a qpath
 		matname.BackSlashesToSlashes();
@@ -239,33 +250,43 @@ static void ASE_KeyMAP_DIFFUSE( const char *token )
 	}
 	else if ( !strcmp( token, "*UVW_U_OFFSET" ) )
 	{
-		material = ase.model->materials[ase.model->materials.Num() - 1];
 		ASE_GetToken( false );
-		material->uOffset = atof( ase.token );
+		if ( ase.model->materials.Num() > 0 ) {
+			material = ase.model->materials[ase.model->materials.Num() - 1];
+			material->uOffset = atof( ase.token );
+		}
 	}
 	else if ( !strcmp( token, "*UVW_V_OFFSET" ) )
 	{
-		material = ase.model->materials[ase.model->materials.Num() - 1];
 		ASE_GetToken( false );
-		material->vOffset = atof( ase.token );
+		if ( ase.model->materials.Num() > 0 ) {
+			material = ase.model->materials[ase.model->materials.Num() - 1];
+			material->vOffset = atof( ase.token );
+		}
 	}
 	else if ( !strcmp( token, "*UVW_U_TILING" ) )
 	{
-		material = ase.model->materials[ase.model->materials.Num() - 1];
 		ASE_GetToken( false );
-		material->uTiling = atof( ase.token );
+		if ( ase.model->materials.Num() > 0 ) {
+			material = ase.model->materials[ase.model->materials.Num() - 1];
+			material->uTiling = atof( ase.token );
+		}
 	}
 	else if ( !strcmp( token, "*UVW_V_TILING" ) )
 	{
-		material = ase.model->materials[ase.model->materials.Num() - 1];
 		ASE_GetToken( false );
-		material->vTiling = atof( ase.token );
+		if ( ase.model->materials.Num() > 0 ) {
+			material = ase.model->materials[ase.model->materials.Num() - 1];
+			material->vTiling = atof( ase.token );
+		}
 	}
 	else if ( !strcmp( token, "*UVW_ANGLE" ) )
 	{
-		material = ase.model->materials[ase.model->materials.Num() - 1];
 		ASE_GetToken( false );
-		material->angle = atof( ase.token );
+		if ( ase.model->materials.Num() > 0 ) {
+			material = ase.model->materials[ase.model->materials.Num() - 1];
+			material->angle = atof( ase.token );
+		}
 	}
 	else
 	{
@@ -307,6 +328,11 @@ static void ASE_KeyMATERIAL_LIST( const char *token )
 static void ASE_KeyNODE_TM( const char *token )
 {
 	int		i;
+
+	if ( ase.currentObject == NULL ) {
+		ASE_SkipRestOfLine();
+		return;
+	}
 
 	if ( !strcmp( token, "*TM_ROW0" ) ) {
 		for ( i = 0 ; i < 3 ; i++ ) {
@@ -372,15 +398,22 @@ static void ASE_KeyMESH_FACE_LIST( const char *token )
 		// from 3DS to our standard (clockwise facing out)
 		ASE_GetToken( false );	// skip label
 		ASE_GetToken( false );	// first vertex
-		pMesh->faces[ase.currentFace].vertexNum[0] = atoi( ase.token );
+		const int v0 = atoi( ase.token );
                 
 		ASE_GetToken( false );	// skip label
 		ASE_GetToken( false );	// second vertex
-		pMesh->faces[ase.currentFace].vertexNum[2] = atoi( ase.token );
+		const int v2 = atoi( ase.token );
 
 		ASE_GetToken( false );	// skip label
 		ASE_GetToken( false );	// third vertex
-		pMesh->faces[ase.currentFace].vertexNum[1] = atoi( ase.token );
+		const int v1 = atoi( ase.token );
+
+		if ( v0 < 0 || v0 >= pMesh->numVertexes || v1 < 0 || v1 >= pMesh->numVertexes || v2 < 0 || v2 >= pMesh->numVertexes ) {
+			common->Error( "ASE MESH_FACE vertex index out of range (%d, %d, %d of %d)", v0, v1, v2, pMesh->numVertexes );
+		}
+		pMesh->faces[ase.currentFace].vertexNum[0] = v0;
+		pMesh->faces[ase.currentFace].vertexNum[2] = v2;
+		pMesh->faces[ase.currentFace].vertexNum[1] = v1;
 
 		ASE_GetToken( true );
 
@@ -448,6 +481,10 @@ static void ASE_KeyCFACE_LIST( const char *token )
 	{
 		ASE_CheckCurrentFace( pMesh, "MESH_CFACE_LIST" );
 
+		if ( pMesh->cvertexes == NULL ) {
+			common->Error( "ASE MESH_CFACE before *MESH_CVERTLIST" );
+		}
+
 		ASE_GetToken( false );
 
 		for ( int i = 0 ; i < 3 ; i++ ) {
@@ -457,9 +494,9 @@ static void ASE_KeyCFACE_LIST( const char *token )
 
 			// we flip the vertex order to change the face direction to our style
 			static int remap[3] = { 0, 2, 1 };
-			pMesh->faces[ase.currentFace].vertexColors[remap[i]][0] = pMesh->cvertexes[a][0] * 255;
-			pMesh->faces[ase.currentFace].vertexColors[remap[i]][1] = pMesh->cvertexes[a][1] * 255;
-			pMesh->faces[ase.currentFace].vertexColors[remap[i]][2] = pMesh->cvertexes[a][2] * 255;
+			pMesh->faces[ase.currentFace].vertexColors[remap[i]][0] = static_cast<byte>( idMath::ClampInt( 0, 255, idMath::Ftoi( pMesh->cvertexes[a][0] * 255.0f ) ) );
+			pMesh->faces[ase.currentFace].vertexColors[remap[i]][1] = static_cast<byte>( idMath::ClampInt( 0, 255, idMath::Ftoi( pMesh->cvertexes[a][1] * 255.0f ) ) );
+			pMesh->faces[ase.currentFace].vertexColors[remap[i]][2] = static_cast<byte>( idMath::ClampInt( 0, 255, idMath::Ftoi( pMesh->cvertexes[a][2] * 255.0f ) ) );
 			// ASE vertex colors contain RGB only. Never propagate an uninitialized
 			// fourth byte into material blending or alpha-tested coverage.
 			pMesh->faces[ase.currentFace].vertexColors[remap[i]][3] = 255;
@@ -621,6 +658,9 @@ static void ASE_KeyMESH_NORMALS( const char *token )
 static void ASE_KeyMESH( const char *token )
 {
 	aseMesh_t *pMesh = ASE_GetCurrentMesh();
+	if ( pMesh == NULL ) {
+		return;
+	}
 
 	if ( !strcmp( token, "*TIMEVALUE" ) )
 	{
@@ -633,6 +673,9 @@ static void ASE_KeyMESH( const char *token )
 	{
 		ASE_GetToken( false );
 
+		if ( pMesh->vertexes != NULL ) {
+			common->Error( "*MESH_NUMVERTEX redefined after *MESH_VERTEX_LIST" );
+		}
 		pMesh->numVertexes = ASE_ParseNonNegativeCount( "*MESH_NUMVERTEX" );
 		VERBOSE( ( ".....num vertexes: %d\n", pMesh->numVertexes ) );
 	}
@@ -640,6 +683,9 @@ static void ASE_KeyMESH( const char *token )
 	{
 		ASE_GetToken( false );
 
+		if ( pMesh->tvertexes != NULL ) {
+			common->Error( "*MESH_NUMTVERTEX redefined after *MESH_TVERTLIST" );
+		}
 		pMesh->numTVertexes = ASE_ParseNonNegativeCount( "*MESH_NUMTVERTEX" );
 		VERBOSE( ( ".....num tvertexes: %d\n", pMesh->numTVertexes ) );
 	}
@@ -647,6 +693,9 @@ static void ASE_KeyMESH( const char *token )
 	{
 		ASE_GetToken( false );
 
+		if ( pMesh->cvertexes != NULL ) {
+			common->Error( "*MESH_NUMCVERTEX redefined after *MESH_CVERTLIST" );
+		}
 		pMesh->numCVertexes = ASE_ParseNonNegativeCount( "*MESH_NUMCVERTEX" );
 		VERBOSE( ( ".....num cvertexes: %d\n", pMesh->numCVertexes ) );
 	}
@@ -654,6 +703,9 @@ static void ASE_KeyMESH( const char *token )
 	{
 		ASE_GetToken( false );
 
+		if ( pMesh->faces != NULL ) {
+			common->Error( "*MESH_NUMFACES redefined after *MESH_FACE_LIST" );
+		}
 		pMesh->numFaces = ASE_ParseNonNegativeCount( "*MESH_NUMFACES" );
 		VERBOSE( ( ".....num faces: %d\n", pMesh->numFaces ) );
 	}
@@ -683,6 +735,7 @@ static void ASE_KeyMESH( const char *token )
 	}
 	else if ( !strcmp( token, "*MESH_VERTEX_LIST" ) )
 	{
+		if ( pMesh->vertexes ) { Mem_Free( pMesh->vertexes ); pMesh->vertexes = NULL; }
 		pMesh->vertexes = (idVec3 *)ASE_AllocArray( pMesh->numVertexes, sizeof( idVec3 ), "*MESH_VERTEX_LIST" );
 		ase.currentVertex = 0;
 		VERBOSE( ( ".....parsing MESH_VERTEX_LIST\n" ) );
@@ -691,6 +744,7 @@ static void ASE_KeyMESH( const char *token )
 	else if ( !strcmp( token, "*MESH_TVERTLIST" ) )
 	{
 		ase.currentVertex = 0;
+		if ( pMesh->tvertexes ) { Mem_Free( pMesh->tvertexes ); pMesh->tvertexes = NULL; }
 		pMesh->tvertexes = (idVec2 *)ASE_AllocArray( pMesh->numTVertexes, sizeof( idVec2 ), "*MESH_TVERTLIST" );
 		VERBOSE( ( ".....parsing MESH_TVERTLIST\n" ) );
 		ASE_ParseBracedBlock( ASE_KeyMESH_TVERTLIST );
@@ -698,12 +752,14 @@ static void ASE_KeyMESH( const char *token )
 	else if ( !strcmp( token, "*MESH_CVERTLIST" ) )
 	{
 		ase.currentVertex = 0;
+		if ( pMesh->cvertexes ) { Mem_Free( pMesh->cvertexes ); pMesh->cvertexes = NULL; }
 		pMesh->cvertexes = (idVec3 *)ASE_AllocArray( pMesh->numCVertexes, sizeof( idVec3 ), "*MESH_CVERTLIST" );
 		VERBOSE( ( ".....parsing MESH_CVERTLIST\n" ) );
 		ASE_ParseBracedBlock( ASE_KeyMESH_CVERTLIST );
 	}
 	else if ( !strcmp( token, "*MESH_FACE_LIST" ) )
 	{
+		if ( pMesh->faces ) { Mem_Free( pMesh->faces ); pMesh->faces = NULL; }
 		pMesh->faces = (aseFace_t *)ASE_AllocArray( pMesh->numFaces, sizeof( aseFace_t ), "*MESH_FACE_LIST" );
 		ase.currentFace = 0;
 		VERBOSE( ( ".....parsing MESH_FACE_LIST\n" ) );
@@ -729,8 +785,13 @@ static void ASE_KeyMESH( const char *token )
 	}
 	else if ( !strcmp( token, "*MESH_NORMALS" ) )
 	{
-		if ( !pMesh->faces ) {
-			common->Warning( "*MESH_NORMALS before *MESH_FACE_LIST" );
+		// A mesh with no faces may still carry an empty normals block (The
+		// Awakening's air_assault_gunship/gunship_main.ase does). Only a mesh
+		// that declares faces but has no face list yet is malformed: its
+		// normals would index a NULL face array. Entries inside an empty
+		// mesh's block are still rejected by the per-entry range checks.
+		if ( !pMesh->faces && pMesh->numFaces > 0 ) {
+			common->Error( "*MESH_NORMALS before *MESH_FACE_LIST" );
 		}
 		ase.currentFace = 0;
 		VERBOSE( ( ".....parsing MESH_NORMALS\n" ) );
@@ -745,6 +806,10 @@ static void ASE_KeyMESH_ANIMATION( const char *token )
 	// loads a single animation frame
 	if ( !strcmp( token, "*MESH" ) )
 	{
+		if ( ase.currentObject == NULL ) {
+			ASE_SkipEnclosingBraces();
+			return;
+		}
 		VERBOSE( ( "...found MESH\n" ) );
 
 		mesh = (aseMesh_t *)Mem_Alloc( sizeof( aseMesh_t ) );
@@ -766,6 +831,9 @@ static void ASE_KeyGEOMOBJECT( const char *token )
 	aseObject_t	*object;
 
 	object = ase.currentObject;
+	if ( object == NULL ) {
+		return;
+	}
 
 	if ( !strcmp( token, "*NODE_NAME" ) )
 	{
@@ -787,7 +855,17 @@ static void ASE_KeyGEOMOBJECT( const char *token )
 	else if ( !strcmp( token, "*MESH" ) )
 	{
 		ase.currentMesh = &ase.currentObject->mesh;
-		memset( ase.currentMesh, 0, sizeof( ase.currentMesh ) );
+		// *NODE_TM appears before *MESH in ASE files and populates
+		// mesh.transform[0..3] used to rotate parsed normals; preserve it
+		// when resetting mesh arrays/counts.
+		idVec3 savedTransform[4];
+		memcpy( savedTransform, ase.currentMesh->transform, sizeof( savedTransform ) );
+		if ( ase.currentMesh->vertexes ) { Mem_Free( ase.currentMesh->vertexes ); }
+		if ( ase.currentMesh->tvertexes ) { Mem_Free( ase.currentMesh->tvertexes ); }
+		if ( ase.currentMesh->cvertexes ) { Mem_Free( ase.currentMesh->cvertexes ); }
+		if ( ase.currentMesh->faces ) { Mem_Free( ase.currentMesh->faces ); }
+		memset( ase.currentMesh, 0, sizeof( *ase.currentMesh ) );
+		memcpy( ase.currentMesh->transform, savedTransform, sizeof( savedTransform ) );
 
 		ASE_ParseBracedBlock( ASE_KeyMESH );
 	}
@@ -820,8 +898,7 @@ void ASE_ParseGeomObject( void ) {
 
 	VERBOSE( ("GEOMOBJECT" ) );
 
-	object = (aseObject_t *)Mem_Alloc( sizeof( aseObject_t ) );
-	memset( object, 0, sizeof( aseObject_t ) );
+	object = new aseObject_t;
 	ase.model->objects.Append( object );
 	ase.currentObject = object;
 
@@ -835,6 +912,31 @@ static void ASE_KeyGROUP( const char *token )
 	if ( !strcmp( token, "*GEOMOBJECT" ) ) {
 		ASE_ParseGeomObject();
 	}
+}
+
+namespace {
+struct ScopedAseParseCleanup {
+	aseModel_t *&model;
+	bool committed;
+	explicit ScopedAseParseCleanup( aseModel_t *&m ) : model( m ), committed( false ) {}
+	~ScopedAseParseCleanup() {
+		if ( !committed && model != NULL ) {
+			ASE_Free( model );
+			model = NULL;
+		}
+	}
+};
+
+struct ScopedAseFileBuffer {
+	char *buf;
+	explicit ScopedAseFileBuffer( char *b ) : buf( b ) {}
+	~ScopedAseFileBuffer() {
+		if ( buf != NULL ) {
+			fileSystem->FreeFile( buf );
+			buf = NULL;
+		}
+	}
+};
 }
 
 /*
@@ -854,7 +956,7 @@ aseModel_t *ASE_Parse( const char *buffer, bool verbose ) {
 
 	// NOTE: using new operator because aseModel_t contains idList class objects
 	ase.model = new aseModel_t;
-	memset( ase.model, 0, sizeof( aseModel_t ) );
+	ScopedAseParseCleanup cleanup( ase.model );
 	ase.model->objects.Resize( 32, 32 );
 	ase.model->materials.Resize( 32, 32 );
 
@@ -882,6 +984,7 @@ aseModel_t *ASE_Parse( const char *buffer, bool verbose ) {
 		}
 	}
 
+	cleanup.committed = true;
 	return ase.model;
 }
 
@@ -891,7 +994,7 @@ ASE_Load
 =================
 */
 aseModel_t *ASE_Load( const char *fileName ) {
-	char *buf;
+	char *buf = NULL;
 	ID_TIME_T timeStamp;
 	aseModel_t *ase;
 
@@ -900,10 +1003,9 @@ aseModel_t *ASE_Load( const char *fileName ) {
 		return NULL;
 	}
 
+	ScopedAseFileBuffer fileGuard( buf );
 	ase = ASE_Parse( buf, false );
 	ase->timeStamp = timeStamp;
-
-	fileSystem->FreeFile( buf );
 
 	return ase;
 }
@@ -957,7 +1059,7 @@ void ASE_Free( aseModel_t *ase ) {
 		if ( mesh->faces ) {
 			Mem_Free( mesh->faces );
 		}
-		Mem_Free( obj );
+		delete obj;
 	}
 	ase->objects.Clear();
 

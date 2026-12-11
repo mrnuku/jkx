@@ -6,8 +6,8 @@ Spawner.cpp
 ================
 */
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "spawner.h"
@@ -274,7 +274,7 @@ idEntity *rvSpawner::GetSpawnPoint ( void ) {
 		}
 		
 		// Skip the spawn point because its currently visible?
-		if ( skipVisible && gameLocal.GetLocalPlayer()->CanSee ( spawnEnt, true ) ) {
+		if ( skipVisible && gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->CanSee ( spawnEnt, true ) ) {
 			continue;
 		}
 

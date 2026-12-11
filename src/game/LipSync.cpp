@@ -1,5 +1,5 @@
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "awakening/ContentRepairs.h"
@@ -135,9 +135,11 @@ rvLipSyncData::rvLipSyncData( const rvDeclLipSync *ls, int time )
 	mLexer.LoadMemory( lsd, idStr::Length( lsd ), ls->GetName() ); 
 	mFlags = 0;
 	mFrame = 0;
+	mLastFrame = 0;
 	mBlendTime = 0;
 	mEmotion = "idle";
 	mNextTokenTime = time;
+	mVisemeStartTime = time;
 }
 
 void rvLipSyncData::SetFrame( int frame )
@@ -149,6 +151,9 @@ void rvLipSyncData::SetFrame( int frame )
 
 float rvLipSyncData::GetFrontLerp( void )
 {
+	if ( mBlendTime <= 0 ) {
+		return 0.0f;
+	}
 	float lerp = 1.0f - idMath::ClampFloat( 0.0f, 1.0f, ( float )( gameLocal.GetTime() + fas_timeOffset.GetInteger() - mVisemeStartTime ) / ( float )mBlendTime );
 	return( lerp );
 }
@@ -240,27 +245,44 @@ void FAS_ExtractViseme( rvLipSyncData *lsd, int time )
 		}
 		else
 		{
+			const int tokenLen = token.Length();
 			// Extract phoneme data
 			index = 0;
+			if ( index >= tokenLen ) {
+				lsd->SetFlags( FAS_ENDED );
+				return;
+			}
 			phoneme = idStr( token[index] );
 			if( isupper( (unsigned char)phoneme[0] ) )
 			{
 				index++;
+				if ( index >= tokenLen ) {
+					lsd->SetFlags( FAS_ENDED );
+					return;
+				}
 				phoneme += token[index];
 			}
 	
 			// Extract duration
 			index++;
+			if ( index >= tokenLen ) {
+				lsd->SetFlags( FAS_ENDED );
+				return;
+			}
 
 			duration = idStr( token[index] );
 			index++;
-			if( isdigit( (unsigned char)token[index] ) )
+			if( index < tokenLen && isdigit( (unsigned char)token[index] ) )
 			{
 				duration += token[index];
 				index++;
 			}
 
 			// Extract intensity
+			if ( index >= tokenLen ) {
+				lsd->SetFlags( FAS_ENDED );
+				return;
+			}
 			intensity = ( token[index] - 'a' ) * 4;
 			intensity += fas_intensityBias.GetInteger();
 
@@ -271,7 +293,7 @@ void FAS_ExtractViseme( rvLipSyncData *lsd, int time )
 			{
 				visemeTable100->Get( phoneme, &viseme );
 			}
-			if( intensity > fas_threshhold1.GetInteger() )
+			else if( intensity > fas_threshhold1.GetInteger() )
 			{
 				visemeTable66->Get( phoneme, &viseme );
 			}
@@ -363,7 +385,7 @@ void idAFAttachment::EndLipSyncing( void )
 idAFAttachment::StartLipSyncing
 ================
 */
-int idAFAttachment::StartLipSyncing( const char *speechDecl ) 
+int idAFAttachment::StartLipSyncing( const char *speechDecl, int speechFlags ) 
 {
 	int		length;
 
@@ -398,7 +420,7 @@ int idAFAttachment::StartLipSyncing( const char *speechDecl )
 		// Start the associated sound
 		refSound.diversity = 0.0f; 
 		renderEntity.referenceSoundHandle = refSound.referenceSoundHandle;
-		StartSoundShader( declManager->FindSound( speechSound ? speechSound : lipSync->GetName() ), SND_CHANNEL_VOICE, refSound.parms.soundShaderFlags | SSF_IS_VO, false, &length );
+		StartSoundShader( declManager->FindSound( speechSound ? speechSound : lipSync->GetName() ), SND_CHANNEL_VOICE, refSound.parms.soundShaderFlags | SSF_IS_VO | speechFlags, false, &length );
 
 		// Start the default emotion
 		anim = "emotion_";

@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -113,9 +113,11 @@ bool rvMonsterBerserker::CheckAction_ChargeAttack ( rvAIAction* action, int anim
 	if ( !enemy.ent || !enemy.fl.inFov ) {
 		return false;
 	}
-	if ( GetEnemy() && GetEnemy()->GetPhysics()->GetOrigin().z > GetPhysics()->GetOrigin().z + 24.0f )
-	{//this is a ground attack and enemy is above me, so don't even try it, stupid!
-		return false;
+	if ( GetEnemy() ) {
+		const float dz = GetEnemy()->GetPhysics()->GetOrigin().z - GetPhysics()->GetOrigin().z;
+		if ( dz > 24.0f || dz < -48.0f ) {//this is a ground attack and enemy is too far above/below me
+			return false;
+		}
 	}
 	if ( !IsEnemyRecentlyVisible ( ) || enemy.ent->DistanceTo ( enemy.lastKnownPosition ) > 128.0f ) {
 		return false;
@@ -140,7 +142,7 @@ bool rvMonsterBerserker::Berz_CanHitEnemyFromAnim( int animNum ) {
 	idEntity*	enemyEnt;
 
 	// Need an enemy.
-	if ( !enemy.ent ) {
+	if ( !enemy.ent || animNum < 0 || animNum >= attackAnimInfo.Num() ) {
 		return false;
 	}
 
@@ -158,9 +160,13 @@ bool rvMonsterBerserker::Berz_CanHitEnemyFromAnim( int animNum ) {
   	dir = enemy.lastVisibleChestPosition - org;
   	physicsObj.GetGravityAxis().ProjectVector( dir, local_dir );
   	local_dir.z = 0.0f;
-  	local_dir.ToVec2().Normalize();
-  	axis = local_dir.ToMat3();
-  	from = org + attackAnimInfo[ animNum ].attackOffset * axis;
+	if ( local_dir.LengthSqr() > 1e-4f ) {
+		local_dir.ToVec2().Normalize();
+		axis = local_dir.ToMat3();
+		from = org + attackAnimInfo[ animNum ].attackOffset * axis;
+	} else {
+		from = GetEyePosition();
+	}
 
 	return CanSeeFrom ( from, enemy.lastVisibleEyePosition, true );
 }
@@ -180,6 +186,9 @@ bool rvMonsterBerserker::CheckAction_RangedAttack ( rvAIAction* action, int anim
 	if ( animNum != -1 && !Berz_CanHitEnemyFromAnim( animNum ) ) {
 		return false;
 	}
+	if ( HordeRangedFireBlocked() ) {
+		return false;
+	}
 	return true;
 }
 
@@ -189,13 +198,19 @@ rvMonsterBerserker::CheckActions
 ================
 */
 bool rvMonsterBerserker::CheckActions ( void ) {
+	if ( move.fl.moving || combat.tacticalCurrent != AITACTICAL_MELEE ) {
+		standingMeleeNoAttackTime = 0;
+	}
+
 	// Pop-up attack is a forward moving melee attack that throws the enemy up in the air
 	if ( PerformAction ( &actionPopupAttack, (checkAction_t)&idAI::CheckAction_LeapAttack, &actionTimerSpecialAttack ) ) {
+		standingMeleeNoAttackTime = 0;
 		return true;
 	}
 
 	// Charge attack is where the berserker will charge up his spike and slam it in to the ground
 	if ( PerformAction ( &actionChargeAttack, (checkAction_t)&rvMonsterBerserker::CheckAction_ChargeAttack, &actionTimerSpecialAttack ) ) {
+		standingMeleeNoAttackTime = 0;
 		return true;
 	}
 
@@ -212,6 +227,7 @@ bool rvMonsterBerserker::CheckActions ( void ) {
 		standingMeleeNoAttackTime = 0;
 		return true;
 	} else {
+		bool allowRangedFallback = ( combat.tacticalCurrent != AITACTICAL_MELEE );
 		if ( actionMeleeAttack.status != rvAIAction::STATUS_FAIL_TIMER
 			&& actionMeleeAttack.status != rvAIAction::STATUS_FAIL_EXTERNALTIMER
 			&& actionMeleeAttack.status != rvAIAction::STATUS_FAIL_CHANCE )
@@ -225,11 +241,18 @@ bool rvMonsterBerserker::CheckActions ( void ) {
 				}
 				else if ( standingMeleeNoAttackTime + 2500 < gameLocal.GetTime() )
 				{//we've been standing still and not attacking for at least 2.5 seconds, fall back to ranged attack
-					actionRangedAttack.fl.disabled = false;
+					allowRangedFallback = true;
 				}
 			}
 		}
+		// openQ4 MP-26: when queued in the outer melee ring or crowd-blocked behind
+		// teammates, fire ranged attacks while flanking around the front rank.
+		if ( HordeCanUseRangedFallback() ) {
+			allowRangedFallback = true;
+		}
+		actionRangedAttack.fl.disabled = !allowRangedFallback;
 		if ( PerformAction ( &actionRangedAttack,(checkAction_t)&rvMonsterBerserker::CheckAction_RangedAttack, &actionTimerRangedAttack ) ) {
+			standingMeleeNoAttackTime = 0;
 			return true;
 		}
 	}
@@ -369,7 +392,7 @@ stateResult_t rvMonsterBerserker::State_Torso_ChargeAttack ( const stateParms_t&
 			
 		// Wait for charge attack animation to finish
 		case TORSO_CHARGEATTACK_WAIT:
-			if ( AnimDone ( ANIMCHANNEL_LEGS, 0 ) ) {
+			if ( AnimDone ( ANIMCHANNEL_TORSO, 0 ) ) {
 				return SRESULT_STAGE ( TORSO_CHARGEATTACK_RECOVER );
 			}
 			return SRESULT_WAIT;
@@ -422,7 +445,10 @@ stateResult_t rvMonsterBerserker::Frame_ChargeGroundImpact ( const stateParms_t&
 	idMat3			axis;
 	trace_t			tr;
 
-	GetJointWorldTransform ( animator.GetJointHandle ( "R_lowerArm_Real" ), gameLocal.time, start, axis );
+	const jointHandle_t armJoint = animator.GetJointHandle ( "R_lowerArm_Real" );
+	if ( armJoint == INVALID_JOINT || !GetJointWorldTransform ( armJoint, gameLocal.time, start, axis ) ) {
+		start = GetPhysics()->GetOrigin() + idVec3( 0.0f, 0.0f, 32.0f );
+	}
 	
 	end    = start;
 	end.z -= 128;
@@ -454,7 +480,10 @@ stateResult_t rvMonsterBerserker::Frame_DoBlastAttack ( const stateParms_t& parm
 		return SRESULT_OK;
 	}
 
-	GetJointWorldTransform ( animator.GetJointHandle ( "end_spike" ), gameLocal.time, start, axis );
+	const jointHandle_t spikeJoint = animator.GetJointHandle ( "end_spike" );
+	if ( spikeJoint == INVALID_JOINT || !GetJointWorldTransform ( spikeJoint, gameLocal.time, start, axis ) ) {
+		start = GetPhysics()->GetOrigin() + idVec3( 0.0f, 0.0f, 24.0f );
+	}
 
 	for( i = 0; i < 32; i++ ) {
 		angles.yaw += (360.0f / 32.0f);

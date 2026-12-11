@@ -30,10 +30,11 @@ from __future__ import annotations
 
 import math
 
-from build_retained_screens import (CANVAS_W, FULL, ORANGE, OLIVE, TEXT_LENGTHS, TEXT_STATE, U, VALUE, Document, absolute, colour,
-                                    fixed_text, group, keyword, label, length, linear, number, page_prompts, path, rgb, solid, stroke,
-                                    text_width, track, typeface, vector)
+from build_retained_screens import (CANVAS_W, FULL, ORANGE, OLIVE, TARGET_STATE, TEXT_LENGTHS, TEXT_STATE, U, VALUE, Document,
+                                    absolute, colour, fixed_text, group, keyword, label, length, linear, number, page_prompts, path,
+                                    rgb, solid, stroke, text_width, touch_target, track, transform, typeface, vector)
 from retained_create_server import header_band
+from retained_page_motion import add_switch_timelines, place_tracks, play_switch
 from retained_mp_menus import (ERROR, KEYCAP_GAP, KEYCAP_W, PLACEHOLDER, STRIP_EDGE, TAB_FLARE, TAB_PAD, TAB_RISE, TAB_SHOULDER,
                                TAB_SIZE, any_text, label_column, row_face, row_states, tab_strip, value_row, wrapped_width)
 from retained_subpage import subpage_document
@@ -51,7 +52,6 @@ VALUE_MIN = 150.0                         # dp: the value column never starts ne
 BACKING_ALPHA = 0.6                       # the stock page backing's
 BACKING_STOPS = ((4.0, 0.0), (40.0, 1.0), (636.0, 1.0), (660.0, 0.0))   # u on the canvas
 TAB_STATE, LEAVING_STATE = "page.tab", "page.leaving"   # "settings." states belong to the settings service
-TAB_FADE_MS = 150                         # the Escape card's page cross-fade
 HEADING_FACE = ("lowpixel", 14, [1, 1, 1, 0.4])   # Create Server's headings
 # A heading or a note starts where its rows' labels do, 21 dp in: at the
 # column's edge it began before the strip's backing and the header band's
@@ -67,9 +67,19 @@ TALL = {"op": "<", "args": [{"state": VIEW_STATE}, TALL_ASPECT]}
 # single column, so the note gives up the indent at its largest.
 NOTE_INSET = round(HEADING_INDENT * TALL_SCALE, 3)
 TEXT = {"state": TEXT_STATE}
-# The single column, in a tall view or at a text size above 100 %, where two
-# columns grown by the text size would not fit side by side.
-STACKED = {"op": "||", "args": [TALL, {"op": ">", "args": [TEXT, 1]}]}
+# The touch variant (docs/dev/ui/interface-variants.md): a row grows toward
+# section 13.6's 48 dp target, by the factor its 24 u pitch needs at the
+# device's physical density, at most twice its size, the largest a text size
+# grows it to. A phone in landscape needs more than that; a tablet about 1.2.
+# The runtime's view.target is that target in document dp, 0 outside the
+# touch variant, where the growth is therefore 1.
+TOUCH_GROWTH = {"op": "min", "args": [2, {"op": "max", "args": [1, {"op": "/", "args": [{"state": TARGET_STATE}, U * ROW_PITCH]}]}]}
+# A row's growth in a view of 3:4 and wider: the text size's, or the touch
+# variant's where that is larger.
+GROWTH = {"op": "max", "args": [TEXT, TOUCH_GROWTH]}
+# The single column, in a tall view or wherever the rows grow, where two
+# columns grown would not fit side by side.
+STACKED = {"op": "||", "args": [TALL, {"op": ">", "args": [GROWTH, 1]}]}
 ENTRY_W = 66.0                            # dp: a fine slider's typed number
 SCROLL_GUTTER = 4.0                       # dp: the rows' area past the rows on either side
 RANGE_MESSAGE = "#str_231560"             # "Enter a number from %s to %s.", the runtime filling the field's range
@@ -206,8 +216,21 @@ def toggle(ident: str, label_key: str, cvar: str) -> tuple:
     return ("toggle", ident, label_key, cvar, None)
 
 
+def inverted_toggle(ident: str, label_key: str, cvar: str) -> tuple:
+    """A check box over a Boolean CVar whose true value disables the feature
+    (g_skipPlayerShadowsMP): checked while the CVar is false."""
+    return ("inverted_toggle", ident, label_key, cvar, None)
+
+
 def slider(ident: str, label_key: str, cvar: str, minimum: float, maximum: float, step: float, decimals: int = 0) -> tuple:
     return ("slider", ident, label_key, cvar, (minimum, maximum, step, decimals))
+
+
+def flag(ident: str, label_key: str, cvar: str, values: tuple) -> tuple:
+    """A check box over a CVar that takes one of two texts, `values` (off,
+    on): Invert Mouse's m_pitch sign. It is checked while the CVar reads `on`,
+    as the stock list compared the text, and a change sets the other text."""
+    return ("flag", ident, label_key, cvar, values)
 
 
 def choice(ident: str, label_key: str, cvar: str, key: str, values: tuple) -> tuple:
@@ -217,7 +240,7 @@ def choice(ident: str, label_key: str, cvar: str, key: str, values: tuple) -> tu
     return ("choice", ident, label_key, cvar, (key, values))
 
 
-CVAR_KINDS = ("toggle", "slider", "choice")
+CVAR_KINDS = ("toggle", "inverted_toggle", "flag", "slider", "choice")
 FINE_STEPS = 100                          # a slider with more steps than this takes a typed number too
 
 
@@ -260,6 +283,19 @@ def cvar_row(doc: Document, row: tuple, value_x: float) -> dict:
     if kind == "toggle":
         return setting_row(doc, ident, label_key, "toggle", value_x, value=cvar_state(doc, cvar, "boolean"),
                            action=setting_action(doc, cvar, "boolean"))
+    if kind == "inverted_toggle":
+        action = f"inv.{cvar}"
+        doc.actions[action] = {"operation": "settings.player.set", "input": "boolean",
+                               "arguments": {"cvar": cvar, "value": {"op": "select", "args": [{"input": "value"}, False, True]}}}
+        checked = {"op": "!", "args": [cvar_state(doc, cvar, "boolean")]}
+        return setting_row(doc, ident, label_key, "toggle", value_x, value=checked, action=action)
+    if kind == "flag":
+        off, on = extra
+        action = f"flag.{cvar}"
+        doc.actions[action] = {"operation": "settings.player.set", "input": "boolean",
+                               "arguments": {"cvar": cvar, "value": {"op": "select", "args": [{"input": "value"}, on, off]}}}
+        checked = {"op": "==", "args": [cvar_state(doc, cvar, "string"), on]}
+        return setting_row(doc, ident, label_key, "toggle", value_x, value=checked, action=action)
     if kind == "slider":
         minimum, maximum, step, decimals = extra
         shown = cvar_state(doc, cvar, "number")
@@ -281,6 +317,27 @@ def cvar_row(doc: Document, row: tuple, value_x: float) -> dict:
                            action=setting_action(doc, cvar, kind_of),
                            entries=[((key, index), value) for index, value in enumerate(values)])
     raise SystemExit(f"{ident}: a {kind} row names no CVar")
+
+
+DEPENDENT_DIM = 0.4                       # a row another setting has turned off, as the DISPLAY page dims its own
+
+
+def requires(doc: Document, node: dict, condition: dict, low: float = DEPENDENT_DIM) -> None:
+    """A row that does nothing while `condition` is false (another setting
+    has turned it off: Rumble Strength while Rumble is off): every control it
+    holds (a fine slider and its typed number) is disabled, so Up and Down
+    pass over it and a click is refused, and dimmed, keeping its value
+    shown. The settings tree's dependencies are listed in
+    docs/dev/settings-menu-structure.md."""
+    controls = _controls(node)
+    if not controls:
+        raise SystemExit(f"{node['id']} holds no control to disable")
+    for control in controls:
+        ident = control["id"]
+        if any(binding["node"] == ident and binding["property"] in ("enabled", "opacity") for binding in doc.bindings):
+            raise SystemExit(f"{ident} already decides whether it is enabled")
+        doc.bind(f"{ident}.enabled", ident, "enabled", condition)
+        doc.bind(f"{ident}.opacity", ident, "opacity", {"op": "select", "args": [condition, 1, low]})
 
 
 def check_settings_text(tabs: list, note: str | dict | None) -> None:
@@ -370,7 +427,13 @@ def _runtime_owned(node: dict, owned: set) -> None:
     control = node.get("control") or {}
     parts = control.get("parts", {})
     if control.get("role") == "slider":
-        owned.update({(parts["fill"], "width"), (parts["thumb"], "left")})
+        if "fill" in parts:
+            owned.add((parts["fill"], "width"))
+        owned.add((parts["thumb"], "left"))
+        if "swatch" in parts:
+            owned.add((parts["swatch"], "background-color"))
+        if "thumbFill" in parts:
+            owned.add((parts["thumbFill"], "background-color"))
     elif control.get("role") == "choice":
         owned.update((parts["popup"], key) for key in ("display", "left", "top", "width", "height"))
         owned.update({(parts["viewport"], "width"), (parts["viewport"], "height"), (parts["content"], "top")})
@@ -405,12 +468,14 @@ def _in_fractions(node: dict, width: float, height: float) -> None:
 
 def grown(value: float, text_length: bool = False):
     """A row length in the single column: TALL_SCALE times it in a tall view,
-    the text size times it at a larger text size. The runtime itself grows a
-    font length by the text size, so a font length takes only the rest."""
+    otherwise GROWTH times it, the text size's or the touch variant's. The
+    runtime itself grows a font length by the text size, so a font length
+    takes only the rest (none at all when the text size leads)."""
     tall = round(value * TALL_SCALE, 4)
     if text_length:
-        return {"op": "select", "args": [TALL, {"op": "/", "args": [tall, TEXT]}, value]}
-    return {"op": "select", "args": [TALL, tall, {"op": "*", "args": [value, TEXT]}]}
+        rest = {"op": "/", "args": [{"op": "*", "args": [value, GROWTH]}, TEXT]}
+        return {"op": "select", "args": [TALL, {"op": "/", "args": [tall, TEXT]}, rest]}
+    return {"op": "select", "args": [TALL, tall, {"op": "*", "args": [value, GROWTH]}]}
 
 
 def scale_tall(doc: Document, node: dict, skip: set = frozenset()) -> None:
@@ -467,6 +532,7 @@ def _note_line(ident: str, key: str, lead: float) -> dict:
 
 def settings_subpage(doc: Document, prefix: str, title_key: str, tabs: list, *, note: str | dict | None = None,
                      activate=None, overlays: list = (), back_event: str | None = None, back_id: str | None = None,
+                     back_command: str | None = None, crumb: str = CRUMB,
                      slots: int = COLUMN_SLOTS, footer: list = (), body: str | None = None,
                      first_focus: dict | None = None, portrait: bool = True, prompts: dict | None = None) -> dict:
     """The page: `tabs` holds each tab's (id, label, columns), a column a list
@@ -490,7 +556,7 @@ def settings_subpage(doc: Document, prefix: str, title_key: str, tabs: list, *, 
     check_settings_text(tabs, note)
     tabbed = len(tabs) > 1
     if back_event is None:
-        doc.session("back", f"{prefix}Back")
+        doc.session("back", back_command or f"{prefix}Back")
     doc.state.update({TAB_STATE: {"type": "number", "initial": 0}, LEAVING_STATE: {"type": "number", "initial": -1}})
     width = U * CONTENT_W
     chrome, pages, firsts, above = [], [], [], []
@@ -518,6 +584,7 @@ def settings_subpage(doc: Document, prefix: str, title_key: str, tabs: list, *, 
     if portrait:
         doc.state[VIEW_STATE] = {"type": "number", "initial": round(4 / 3, 4), "view": "aspect"}
         doc.state[TEXT_STATE] = {"type": "number", "initial": 1, "view": "text"}
+        touch_target(doc)
     elif isinstance(note, dict):
         raise SystemExit(f"{prefix}: a note by tab needs the portrait layout")
     elif note is not None:
@@ -617,8 +684,11 @@ def settings_subpage(doc: Document, prefix: str, title_key: str, tabs: list, *, 
                 _enable_while(doc, control, current)
             shown = {"op": "||", "args": [current, {"op": "==", "args": [{"state": LEAVING_STATE}, index]}]}
             doc.bind(f"{prefix}-page-{ident}.display", f"{prefix}-page-{ident}", "display", {"op": "select", "args": [shown, "block", "none"]})
+            doc.bind(f"{prefix}-page-{ident}.pointer-events", f"{prefix}-page-{ident}", "pointer-events",
+                     {"op": "select", "args": [current, "auto", "none"]})
         pages.append(group(f"{prefix}-page-{ident}", {**FULL, "display": keyword("none" if tabbed and index else "block"),
-                                                      "opacity": number(1)}, parts))
+                                                      **({"pointer-events": keyword("none" if index else "auto")} if tabbed else {}),
+                                                      "opacity": number(1), "transform": transform()}, parts))
     focus = [(first_focus or {}).get(ident, [{"op": "focus", "control": first}]) for (ident, _key, _columns), first in zip(tabs, firsts)]
     if tabbed:
         _tab_programs(doc, prefix, tabs, focus)
@@ -633,7 +703,7 @@ def settings_subpage(doc: Document, prefix: str, title_key: str, tabs: list, *, 
         back = page_prompts(doc, back_id or f"{prefix}_back", event=back_event, **(prompts or {}))
     if body is not None:
         pages = [group(body, FULL, pages)]
-    return subpage_document(doc, prefix, CRUMB, title_key, firsts[0], [*chrome, *pages, *footer, back, *above], list(overlays),
+    return subpage_document(doc, prefix, crumb, title_key, firsts[0], [*chrome, *pages, *footer, back, *above], list(overlays),
                             stretch=tuple(scrollers), activate=activate(steps) if activate else steps,
                             backing_node=settings_backing(f"{prefix}-backing"))
 
@@ -647,23 +717,15 @@ def show_tab(doc: Document, prefix: str, tabs: list, index: int) -> list:
 
 def _tab_programs(doc: Document, prefix: str, tabs: list, focus: list) -> None:
     count = len(tabs)
+    pages = [f"{prefix}-page-{ident}" for ident, _k, _c in tabs]
     for index, (ident, _key, _columns) in enumerate(tabs):
-        page = f"{prefix}-page-{ident}"
-        others = [f"{prefix}-page-{other}" for other, _k, _c in tabs if other != ident]
-        # The page arriving fades in from nothing; every other page fades from
-        # where it stands to nothing, which leaves hidden pages at 0.
-        doc.timelines.add(f"show-{ident}", TAB_FADE_MS, [
-            track(page, "opacity", [(0, number(0)), (1, number(0)), (TAB_FADE_MS, number(1))]),
-            *[track(other, "opacity", [(0, number(1)), (TAB_FADE_MS, number(0))]) for other in others],
-        ], complete="pageShown")
-        doc.timelines.add(f"place-{ident}", 1, [
-            track(page, "opacity", [(0, number(1)), (1, number(1))]),
-            *[track(other, "opacity", [(0, number(0)), (1, number(0))]) for other in others],
-        ])
+        # Section 8's page.enter and page.leave (retained_page_motion.py).
+        add_switch_timelines(doc, pages, index, f"show-{ident}", "pageShown")
+        doc.timelines.add(f"place-{ident}", 1, place_tracks(pages, index))
         doc.events[f"tab_{ident}"] = [
             {"op": "if", "condition": {"op": "!=", "args": [{"state": TAB_STATE}, index]},
              "then": [{"op": "setState", "values": {LEAVING_STATE: {"state": TAB_STATE}, TAB_STATE: index}},
-                      {"op": "playTimeline", "timeline": f"show-{ident}"}, *focus[index]]},
+                      play_switch(LEAVING_STATE, index, f"show-{ident}"), *focus[index]]},
         ]
     doc.events["pageShown"] = [{"op": "setState", "values": {LEAVING_STATE: -1}}]
     for name, step in (("onTabPrevious", -1), ("onTabNext", 1)):

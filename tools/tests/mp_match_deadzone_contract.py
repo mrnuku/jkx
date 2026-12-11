@@ -18,22 +18,25 @@ STUBS = r'''
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
-#include "mpgame/mp/GameTypeIds.h"
-#include "mpgame/mp/MatchPhase.h"
+#include "game/mp/GameTypeIds.h"
+#include "game/mp/MatchPhase.h"
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr,"line %d: %s\n",__LINE__,#x); std::exit(1); } } while (0)
 enum { POWERUP_DEADZONE };
 struct idEntity {};
 struct idPlayer : idEntity {
     int entityNumber=0,team=TEAM_MARINE,health=100;
     bool spectating=false,wantSpectate=false,token=true;
-    float buyMenuCash=0;
+    float buyMenuCash=0; int cashCalls=0;
     bool PowerUpActive(int) const { return token; }
+    void GiveCash(float amount) { buyMenuCash+=amount; ++cashCalls; }
 };
 struct State { mpGameState_t phase=GAMEON; mpGameState_t GetMPGameState() const { return phase; } } liveState;
 struct idMultiplayerGame {
     State* gameState=&liveState;
     struct Row { int deadZoneScore=0,teamFragCount=0; } playerState[32];
-    struct Buying { int GetIntValueForKey(const char*,int) const { return 0; } } mpBuyingManager;
+    struct Buying { int GetIntValueForKey(const char*,int) const { return 20; } } mpBuyingManager;
+    bool buying=true;
+    bool IsBuyingAllowedInTheCurrentGameMode() const { return buying; }
     int reportedTeam=TEAM_NONE,reportedCount=-1,reportedSituation=-1,calls=0;
     void ReportZoneControllingPlayer(idPlayer*);
     void ReportZoneController(int team,int count,int situation,idEntity*) {
@@ -43,19 +46,33 @@ struct idMultiplayerGame {
 struct Local {
     bool isMultiplayer=true,isClient=false;
     int gameType=GAME_DEADZONE;
+    int spawnIds[64]={};
     idMultiplayerGame mpGame;
     int GetMSec() const { return 16; }
 } gameLocal;
-struct PlayerList : std::vector<idPlayer*> {
+// Mirrors idEntityPtr: the handle keeps the slot's spawn generation and stops resolving once the
+// entity is freed (its slot's generation changes), so a stale touch cannot reach a departed player.
+template<class type> struct idEntityPtr {
+    type* entity=nullptr; int entityNum=-1,spawnId=0;
+    idEntityPtr() {}
+    idEntityPtr(type* ent) { *this=ent; }
+    idEntityPtr& operator=(type* ent) {
+        entity=ent; entityNum=ent?ent->entityNumber:-1; spawnId=ent?gameLocal.spawnIds[entityNum]:0;
+        return *this;
+    }
+    type* GetEntity() const { return entityNum>=0 && gameLocal.spawnIds[entityNum]==spawnId ? entity : nullptr; }
+};
+struct PlayerList : std::vector< idEntityPtr<idPlayer> > {
     int Num() const { return int(size()); }
     void Clear() { clear(); }
-    void AddUnique(idPlayer* p) { if (std::find(begin(),end(),p)==end()) push_back(p); }
+    int Append(const idEntityPtr<idPlayer>& p) { push_back(p); return Num()-1; }
 };
 struct idTrigger_Multi : idEntity {
     struct Args { bool requireToken=true; bool GetBool(const char*,const char*) const { return requireToken; } } spawnArgs;
     PlayerList playersInTrigger;
     int controlZoneTrigger=3,prevZoneController=TEAM_NONE;
     void HandleControlZoneTrigger();
+    void TouchControlZone(idEntity* other);
 };
 '''
 
@@ -119,24 +136,56 @@ int main() {
             CHECK(gameLocal.mpGame.playerState[0].deadZoneScore==(!client && (phase==GAMEON || phase==SUDDENDEATH)?16:0));
         }
     }
+    // Control pays through GiveCash, which keeps the credit ceiling, and only where the server sells.
+    for (bool buying:{true,false}) {
+        Reset(); gameLocal.mpGame.buying=buying; marine.buyMenuCash=0; marine.cashCalls=0;
+        gameLocal.mpGame.ReportZoneControllingPlayer(&marine);
+        CHECK(marine.cashCalls==(buying?1:0) && marine.buyMenuCash==(buying?20*0.001f*16:0.0f));
+        CHECK(gameLocal.mpGame.playerState[0].deadZoneScore==16);
+    }
     Reset(); gameLocal.isClient=true; idTrigger_Multi clientZone; clientZone.playersInTrigger.push_back(&marine);
     clientZone.HandleControlZoneTrigger(); CHECK(gameLocal.mpGame.calls==0);
-    std::puts("DeadZone eligibility, token-free scoring, contest order, side restrictions and phase authority: PASS");
+    // Touches repeat every frame a player stands in the zone: Event_Touch collects each player once.
+    Reset(); idTrigger_Multi touched;
+    touched.TouchControlZone(&marine); touched.TouchControlZone(&marine);
+    touched.TouchControlZone(&strogg); touched.TouchControlZone(&marine);
+    CHECK(touched.playersInTrigger.Num()==2);
+    CHECK(touched.playersInTrigger[0].GetEntity()==&marine && touched.playersInTrigger[1].GetEntity()==&strogg);
+    idPlayer dead; dead.entityNumber=3; dead.health=0;
+    touched.TouchControlZone(&dead); CHECK(touched.playersInTrigger.Num()==2);
+    Reset(); idTrigger_Multi plain; plain.controlZoneTrigger=0; plain.TouchControlZone(&marine);
+    CHECK(plain.playersInTrigger.empty());
+    // A controller touching on every frame scores and counts once.
+    Reset(); idTrigger_Multi held; held.TouchControlZone(&strogg); held.TouchControlZone(&strogg);
+    CheckZone(held,TEAM_STROGG,1,DZ_STROGG_TAKEN);
+    CHECK(gameLocal.mpGame.playerState[1].deadZoneScore==16);
+    // A collected player whose entity is gone by the update neither scores nor contests.
+    Reset(); idTrigger_Multi left; idPlayer leaver; leaver.entityNumber=4;
+    left.TouchControlZone(&leaver); left.TouchControlZone(&strogg);
+    ++gameLocal.spawnIds[leaver.entityNumber];
+    CheckZone(left,TEAM_STROGG,1,DZ_STROGG_TAKEN);
+    CHECK(gameLocal.mpGame.playerState[4].deadZoneScore==0 && gameLocal.mpGame.playerState[1].deadZoneScore==16);
+    std::puts("DeadZone eligibility, token-free scoring, contest order, side restrictions, touch collection and phase authority: PASS");
 }
 '''
 
 
 def main() -> None:
-    trigger = (ROOT / "src/mpgame/Trigger.cpp").read_text(encoding="utf-8")
-    mp = (ROOT / "src/mpgame/MultiplayerGame.cpp").read_text(encoding="utf-8")
-    header = (ROOT / "src/mpgame/mp/GameState.h").read_text(encoding="utf-8")
+    trigger = (ROOT / "src/game/Trigger.cpp").read_text(encoding="utf-8")
+    mp = (ROOT / "src/game/MultiplayerGame.cpp").read_text(encoding="utf-8")
+    header = (ROOT / "src/game/mp/GameState.h").read_text(encoding="utf-8")
     enum_start = header.index("enum dzState_t {")
     dz_enum = header[enum_start:header.index("};", enum_start) + 2]
     bodies = function(trigger, "static bool IsEligibleDeadZoneController(")
     bodies += function(trigger, "void idTrigger_Multi::HandleControlZoneTrigger(")
     bodies += function(mp, "void idMultiplayerGame::ReportZoneControllingPlayer(")
     touch = function(trigger, "void idTrigger_Multi::Event_Touch(")
-    assert "playersInTrigger.AddUnique( p )" in touch and "playersInTrigger.Append" not in touch
+    # Event_Touch collects controllers only in its control-zone block, which the harness runs
+    # (TouchControlZone) to prove a player touching on every frame is collected once.
+    control = function(touch, "if ( controlZoneTrigger > 0 ) {")
+    assert "IsEligibleDeadZoneController(" in control and "playersInTrigger" in control
+    assert "playersInTrigger" not in touch.replace(control, ""), "Event_Touch collects controllers outside the control-zone block"
+    bodies += "void idTrigger_Multi::TouchControlZone( idEntity *other ) {\n" + control + "\n}\n"
     compiler = os.environ.get("CXX") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:
         raise RuntimeError("A C++ compiler is required for DeadZone regressions")

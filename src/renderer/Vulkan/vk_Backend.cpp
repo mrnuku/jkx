@@ -49,6 +49,8 @@
 #include "vk_HDRScene.h"
 #include "vk_PBRProbes.h"
 #include "vk_MaterialPrograms.h"
+#include "vk_RayTracing.h"
+#include "VulkanWindowReconcile.h"
 #include <chrono>
 #include <thread>
 
@@ -57,6 +59,7 @@ backEndState_t	backEnd;
 
 // defined in RenderSystem_init.cpp (shared front-end)
 bool R_GetInitialWindowSize( bool fullScreen, int *width, int *height );
+bool VK_VR_FrameMayOpenWithoutWindow( bool *forced = NULL );
 
 static const renderWindowServices_t *vkBackendServices = NULL;
 static float vkClearColor[ 4 ] = { 0.0f, 0.0f, 0.0f, 1.0f };
@@ -122,6 +125,7 @@ static const classicSubviewDomainView_t *VK_ClassicSubview_Preflight(
 
 // vk_GuiExecutor.cpp
 void VK_GuiExecutor_SetClearColor( const float color[ 4 ] );
+void VK_GuiExecutor_FrontEndFrame( int frameCount );
 void VK_GuiExecutor_Draw2DView( const viewDef_t *viewDef );
 void VK_GuiExecutor_Draw3DView( const viewDef_t *viewDef );
 void VK_GuiExecutor_PrepareSpecialEffects( const drawSpecialEffectsCommand_t *cmd );
@@ -178,6 +182,11 @@ capture instead of repeating the first. Only views drawn to the window move:
 a view drawn into a render texture (a game-owned post target sized to the
 whole capture) stays at the texture's origin, and the view that composites
 the texture to the window moves instead, as RB_TileOffsetX does on OpenGL.
+The main scene view, and the portal-sky and subview contributors drawn into
+its viewport, are moved back when they begin: they render into a scene target
+sized to the whole capture and only its composite takes the offset
+(VK_TiledCapture_Rect, vk_GuiExecutor.cpp), since their scene and
+post-process copies cannot read the part of the view off the window.
 Scissors cut at the attachment edge (vkCmdSetScissorClamped). Ordinary frames
 have a zero offset and are untouched.
 ====================
@@ -430,12 +439,18 @@ static bool VK_PrepareRenderDevice( void ) {
 				// fullscreen/mode application changed the drawable size; a
 				// failure here belongs to the window, not to the adapter
 				vkStartupDeviceStage = "resized swapchain creation";
-				if ( !VK_Device_RecreateSwapchain() ) {
+				// A window minimized at this moment has no extent: the device
+				// keeps the swapchain it has and the frame loop builds the new
+				// one when a size shows up, so that is not a failed start.
+				if ( !VK_Device_RecreateSwapchain() && !vkCtx.surfaceExtentZero ) {
 					return false;
 				}
 			}
 			vkStartupDeviceStage = "renderer resources";
 			ready = VK_GuiExecutor_PrepareStartup();
+			if ( ready ) {
+				VK_RayTracing_Init();
+			}
 		}
 		if ( ready ) {
 			if ( adapterAttempt > 1 ) {
@@ -501,9 +516,12 @@ bool VK_InitRenderDevice( void ) {
 VK_ShutdownRenderDevice
 ====================
 */
+static vkWindowReconcile_t vkWindowReconcile;
+
 void VK_ShutdownRenderDevice( void ) {
 	R_RendererMetrics_ShutdownGpuTimers();
 	VK_Device_Shutdown();
+	memset( &vkWindowReconcile, 0, sizeof( vkWindowReconcile ) );
 	// The module owns a separate backend state from the engine. Its view,
 	// space and light pointers refer to frame memory retired by video restart;
 	// console GPU work can run before another view replaces those pointers.
@@ -560,7 +578,8 @@ bool GLimp_SetScreenParms( glimpParms_t parms ) {
 		R_DisplayPresentationFailed( RDP_SCREEN_FAILED );
 		return false;
 	}
-	if ( !VK_Device_RecreateSwapchain() ) {
+	// as at start-up: a window minimized during the change keeps its swapchain
+	if ( !VK_Device_RecreateSwapchain() && !vkCtx.surfaceExtentZero ) {
 		return false;
 	}
 	glConfig.vidWidth = (int)vkCtx.swapchainExtent.width;
@@ -606,40 +625,67 @@ void VK_Backend_CompleteThreadedFrame( void ) {
 	VK_Device_ServicePresentationRecovery();
 }
 
-void GLimp_SwapBuffers( void ) {
+/*
+====================
+VK_PollWindowAndReconcileSwapchain
+
+Live window-state poll, mirroring the GL seam: adopt the front end's UI
+viewport, and rebuild the swapchain when the window's pixel size no longer
+matches it. A rebuild needs a closed frame, and every frame that drew is still
+open when its swap command runs, so GLimp_SwapBuffers polls before the present
+and again after it (VulkanWindowReconcile.h). Returns false only when a rebuild
+was tried and failed.
+====================
+*/
+static bool VK_PollWindowAndReconcileSwapchain( void ) {
+	// A frame on the render thread (r_vkRenderThread) uses the state its
+	// hand-off polled on the main thread; otherwise poll the window here.
 	const bool threaded = R_RenderThread_OnRenderThread();
-	if ( !threaded ) {
+	if ( threaded ? !vkThreadedWindowInfoValid
+			: ( vkBackendServices == NULL || vkBackendServices->RefreshNativeWindowHandles == NULL ) ) {
+		return true;
+	}
+	const unsigned long long windowBegin = r_rendererMetrics.GetInteger() > 0 ? R_RendererMetrics_CpuClock() : 0;
+	renderModuleWindowInfo_t info;
+	if ( threaded ) {
+		info = vkThreadedWindowInfo;
+	} else {
+		VK_Backend_PollWindowState( info );
+	}
+	// A surface with an extent of its own reports a resize through SUBOPTIMAL
+	// or OUT_OF_DATE, which rebuild the swapchain at the surface's new size,
+	// and SDL's pixel size can lag that by a frame: comparing against it then
+	// rebuilt the swapchain a second time at the same size. Only a
+	// window-driven surface needs the window's word for it.
+	bool reconciled = true;
+	if ( vkCtx.surfaceExtentWindowDriven
+			&& VK_WindowReconcile_ShouldRecreate( vkWindowReconcile, info.pixelWidth, info.pixelHeight,
+			vkCtx.swapchainExtent.width, vkCtx.swapchainExtent.height, VK_GuiExecutor_FrameIsOpen() ) ) {
+		common->Printf( "Vulkan: window is %dx%d, swapchain %ux%u; rebuilding the swapchain\n",
+			info.pixelWidth, info.pixelHeight, vkCtx.swapchainExtent.width, vkCtx.swapchainExtent.height );
+		if ( VK_Device_RecreateSwapchainForReason( VK_RECREATE_POLL ) ) {
+			glConfig.vidWidth = (int)vkCtx.swapchainExtent.width;
+			glConfig.vidHeight = (int)vkCtx.swapchainExtent.height;
+		} else {
+			reconciled = false;
+		}
+	}
+	R_RendererMetrics_EndPresentPhase( RENDERER_PRESENT_WINDOW_STATE, windowBegin );
+	return reconciled;
+}
+
+void GLimp_SwapBuffers( void ) {
+	if ( !R_RenderThread_OnRenderThread() ) {
 		// A latched device queues its own recovery restart (VulkanDevice.cpp).
 		VK_Device_ServicePresentationRecovery();
 	}
-	// live window-state poll, mirroring the GL seam
-	if ( threaded ? vkThreadedWindowInfoValid
-			: ( vkBackendServices != NULL && vkBackendServices->RefreshNativeWindowHandles != NULL ) ) {
-		const unsigned long long windowBegin = r_rendererMetrics.GetInteger() > 0 ? R_RendererMetrics_CpuClock() : 0;
-		renderModuleWindowInfo_t info;
-		if ( threaded ) {
-			info = vkThreadedWindowInfo;
-		} else {
-			VK_Backend_PollWindowState( info );
-		}
-		if ( info.pixelWidth > 0 && info.pixelHeight > 0
-				&& ( (uint32_t)info.pixelWidth != vkCtx.swapchainExtent.width
-					|| (uint32_t)info.pixelHeight != vkCtx.swapchainExtent.height ) ) {
-			// only recreate between frames; an open frame presents into the
-			// old swapchain and OUT_OF_DATE handling catches the rest
-			if ( !VK_GuiExecutor_FrameIsOpen() ) {
-				if ( VK_Device_RecreateSwapchain() ) {
-					glConfig.vidWidth = (int)vkCtx.swapchainExtent.width;
-					glConfig.vidHeight = (int)vkCtx.swapchainExtent.height;
-				} else return;
-			}
-		}
-		R_RendererMetrics_EndPresentPhase( RENDERER_PRESENT_WINDOW_STATE, windowBegin );
+	if ( !VK_PollWindowAndReconcileSwapchain() ) {
+		return;
 	}
 
 	// present whatever the frame holds; a frame with no draws still clears
 	VK_GuiExecutor_SetClearColor( vkClearColor );
-	if ( vkCtx.surfaceExtentZero && !VK_GuiExecutor_FrameIsOpen() && !VK_Device_RecreateSwapchain() ) {
+	if ( vkCtx.surfaceExtentZero && !VK_GuiExecutor_FrameIsOpen() && !VK_VR_FrameMayOpenWithoutWindow() && !VK_Device_RecreateSwapchain() ) {
 		// Minimized: there is nothing to present into. Pace the loop the way a
 		// blocking vsync present would instead of spinning at com_maxfps.
 		std::this_thread::sleep_for( std::chrono::milliseconds( 16 ) );
@@ -654,6 +700,14 @@ void GLimp_SwapBuffers( void ) {
 			VK_GuiExecutor_EndFrameAndPresent();
 			R_RendererMetrics_EndPresentPhase( RENDERER_PRESENT_SWAP, swapBegin );
 		}
+	}
+
+	// The frame is closed now: on window-driven surfaces (Wayland, where the
+	// driver never emits OUT_OF_DATE on resize), adopt a changed window size
+	// immediately after present. Non-window-driven surfaces (Win32/X11) already
+	// updated the UI viewport before present and rely on OUT_OF_DATE/SUBOPTIMAL.
+	if ( vkCtx.surfaceExtentWindowDriven ) {
+		(void)VK_PollWindowAndReconcileSwapchain();
 	}
 }
 
@@ -690,7 +744,9 @@ void GLimp_EnableLogging( bool enable ) {
 void GLimp_PreserveWindowOnShutdown( void ) {
 }
 
-// legacy SMP entry points referenced by dormant paths
+#ifndef OPENQ4_RENDERER_MODULE_STATIC
+// legacy SMP entry points referenced by dormant paths; statically linked,
+// src/sys/sdl3/sdl3_backend.cpp already provides these definitions.
 void GLimp_WakeBackEnd( void *data ) {
 	(void)data;
 }
@@ -706,6 +762,7 @@ bool GLimp_SpawnRenderThread( void ( *function )( void ) ) {
 	(void)function;
 	return false;
 }
+#endif
 
 /*
 ====================
@@ -720,6 +777,12 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 	if ( !glConfig.isInitialized ) {
 		return;
 	}
+	// The command counts and back-end time the OpenGL loop reports
+	// (tr_backend.cpp): com_speeds, the renderer metrics and
+	// r_debugRenderToTexture read them on either renderer.
+	const int backEndStartMsec = Sys_Milliseconds();
+	int c_draw3d = 0, c_draw2d = 0, c_setBuffers = 0, c_swapBuffers = 0, c_copyRenders = 0,
+		c_specialEffects = 0, c_renderTargetOps = 0;
 	// a VR frame moves onto its targets with RC_VR_TARGET (vk_VRPresentation.cpp)
 	RB_VR_BeginBackEnd();
 
@@ -808,19 +871,16 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 			case RC_SET_BUFFER: {
 				const setBufferCommand_t *cmd = (const setBufferCommand_t *)cmds;
 				backEnd.frameCount = cmd->frameCount;
+				c_setBuffers++;
+				VK_GuiExecutor_FrontEndFrame( cmd->frameCount );
 				VK_PostProcess_ResetLinearCapture();
-				// clear-color policy mirrors the GL RB_SetBuffer; black
-				// otherwise (the swapchain load op always clears)
-				float c[ 3 ];
-				if ( sscanf( r_clear.GetString(), "%f %f %f", &c[ 0 ], &c[ 1 ], &c[ 2 ] ) == 3 ) {
-					vkClearColor[ 0 ] = c[ 0 ];
-					vkClearColor[ 1 ] = c[ 1 ];
-					vkClearColor[ 2 ] = c[ 2 ];
-				} else if ( r_clear.GetInteger() == 1 ) {
-					vkClearColor[ 0 ] = 0.4f;
-					vkClearColor[ 1 ] = 0.0f;
-					vkClearColor[ 2 ] = 0.25f;
-				} else {
+				// The clear color is the one RB_SetBuffer uses on OpenGL
+				// (RB_FrameClearColor, shared), including the colors the
+				// debug tools pick by themselves: white under r_showOverDraw
+				// and purple under r_lockSurfaces and r_singleArea. Where
+				// OpenGL keeps the old frame (r_clear 0), the frame starts
+				// black: the swapchain load op always clears.
+				if ( !RB_FrameClearColor( vkClearColor ) ) {
 					vkClearColor[ 0 ] = vkClearColor[ 1 ] = vkClearColor[ 2 ] = 0.0f;
 				}
 				vkClearColor[ 3 ] = 1.0f;
@@ -841,19 +901,27 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 						? sharedSubview : NULL;
 					if ( cmd->viewDef->viewEntitys == NULL ) {
 						// 2D view (GUI/console/cinematics)
+						c_draw2d++;
 						VK_GuiExecutor_Draw2DView( cmd->viewDef );
 					} else if ( sharedSubview != NULL
 							&& R_ClassicSubviewDomain_IsDirect( *sharedSubview ) ) {
+						c_draw3d++;
 						VK_DrawSharedDirectSubview( *sharedSubview );
 					} else {
-						// world view: depth prepass + ambient walks (Phase E)
-						VK_GuiExecutor_Draw3DView( cmd->viewDef );
+						c_draw3d++;
+						// r_skipRender bypasses every view that has models and
+						// leaves 2D rendering visible, as RB_DrawView does
+						if ( !r_skipRender.GetBool() ) {
+							// world view: depth prepass + ambient walks (Phase E)
+							VK_GuiExecutor_Draw3DView( cmd->viewDef );
+						}
 					}
 				}
 				break;
 			}
 			case RC_SET_RENDERTEXTURE: {
 				const setRenderTargetCommand_t *cmd = (const setRenderTargetCommand_t *)cmds;
+				c_renderTargetOps++;
 				if ( cmd->renderTexture != NULL ) {
 					if ( cmd->renderTexture->MakeCurrent() ) {
 						backEnd.renderTexture = cmd->renderTexture;
@@ -867,17 +935,20 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 			}
 			case RC_DRAW_SPECIAL_EFFECTS: {
 				const drawSpecialEffectsCommand_t *cmd = (const drawSpecialEffectsCommand_t *)cmds;
+				c_specialEffects++;
 				VK_GuiExecutor_PrepareSpecialEffects( cmd );
 				break;
 			}
 			case RC_CLEAR_RENDERTARGET: {
 				const renderClearBufferCommand_t *cmd = (const renderClearBufferCommand_t *)cmds;
+				c_renderTargetOps++;
 				VK_Exec_ClearRenderTarget( cmd->clearColor, cmd->clearDepth,
 						cmd->clearDepthValue, cmd->clearColorValue.ToFloatPtr() );
 				break;
 			}
 			case RC_RESOLVE_MSAA: {
 				const resolveRenderTargetCommand_t *cmd = (const resolveRenderTargetCommand_t *)cmds;
+				c_renderTargetOps++;
 				const bool specialEffectsAwaitResolve =
 						VK_GuiExecutor_SpecialEffectsAwaitResolve(
 								cmd->msaaRenderTexture );
@@ -893,6 +964,7 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 			case RC_RESOLVE_TEMPORAL_PRESENTATION: {
 				resolveTemporalPresentationCommand_t executionCommand =
 					*reinterpret_cast<const resolveTemporalPresentationCommand_t *>( cmds );
+				c_renderTargetOps++;
 				// Save previews can enter their capture scope after the front end
 				// queued this command. Never let that late flush read or advance
 				// gameplay history.
@@ -905,6 +977,7 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 				break;
 			}
 			case RC_PRESENT_SCALED_SCENE:
+				c_renderTargetOps++;
 				(void)VK_GuiExecutor_PresentScaledScene(
 					*reinterpret_cast<const presentScaledSceneCommand_t *>( cmds ) );
 				break;
@@ -921,10 +994,12 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 						((const setPostProcessSMAAQualityCommand_t *)cmds)->quality;
 				break;
 			case RC_VR_TARGET:
+				c_renderTargetOps++;
 				RB_VR_SetTarget( cmds );
 				break;
 			case RC_COPY_RENDER: {
 				const copyRenderCommand_t *cmd = (const copyRenderCommand_t *)cmds;
+				c_copyRenders++;
 				const bool sharedCaptureMatches = pendingSharedSubview != NULL
 					&& pendingSharedSubview->backendOutcome[
 						CLASSIC_SUBVIEW_DOMAIN_BACKEND_VULKAN]
@@ -979,6 +1054,7 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 			}
 			case RC_SWAP_BUFFERS: {
 				const bool timingEnabled = r_rendererMetrics.GetInteger() > 0;
+				c_swapBuffers++;
 				const int presentBegin = timingEnabled ? Sys_Milliseconds() : 0;
 				const unsigned long long postBegin = timingEnabled ? R_RendererMetrics_CpuClock() : 0;
 				// RB_SwapBuffers runs the back-buffer passes (CRT, then
@@ -1021,6 +1097,15 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 	}
 	R_ClassicSpecialFrameDomain_FinalizeBackendFrame(
 		CLASSIC_SPECIAL_FRAME_BACKEND_VULKAN );
+
+	backEnd.pc.msec = Sys_Milliseconds() - backEndStartMsec;
+	R_RendererMetrics_RecordBackendCommands( c_draw3d, c_draw2d, c_setBuffers, c_swapBuffers,
+		c_copyRenders, c_specialEffects, c_renderTargetOps );
+	if ( r_debugRenderToTexture.GetInteger() == 1 ) {
+		common->Printf( "3d: %i, 2d: %i, SetBuf: %i, SwpBuf: %i, CpyRenders: %i, CpyFrameBuf: %i\n",
+			c_draw3d, c_draw2d, c_setBuffers, c_swapBuffers, c_copyRenders, backEnd.c_copyFrameBuffer );
+		backEnd.c_copyFrameBuffer = 0;
+	}
 }
 
 
@@ -1210,9 +1295,39 @@ void idRenderTexture::CaptureAttachmentHandles( void ) {
 }
 
 void idRenderTexture::ApplyDebugLabel( void ) const {
-	// VK_EXT_debug_utils object labels can be added once image ownership
-	// moves behind a dedicated render-target registry. The label is retained
-	// now so diagnostics and future labeling preserve the public contract.
+	if ( debugLabel.Length() <= 0 || !vkCtx.debugUtilsEnabled ) {
+		return;
+	}
+	for ( int i = 0; i < colorImages.Num(); i++ ) {
+		if ( colorImages[ i ] == NULL ) {
+			continue;
+		}
+		const vkImageEntry_t *entry = VK_Image_GetEntry( colorImages[ i ]->GetDeviceHandle() );
+		if ( entry == NULL || entry->image == VK_NULL_HANDLE ) {
+			continue;
+		}
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE, (uint64_t)entry->image,
+				va( "rt:%s.color[%d]", debugLabel.c_str(), i ) );
+		if ( entry->view != VK_NULL_HANDLE ) {
+			VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)entry->view,
+					va( "rt:%s.colorView[%d]", debugLabel.c_str(), i ) );
+		}
+	}
+	if ( depthImage != NULL ) {
+		const vkImageEntry_t *entry = VK_Image_GetEntry( depthImage->GetDeviceHandle() );
+		if ( entry != NULL && entry->image != VK_NULL_HANDLE ) {
+			VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE, (uint64_t)entry->image,
+					va( "rt:%s.depth", debugLabel.c_str() ) );
+			if ( entry->view != VK_NULL_HANDLE ) {
+				VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)entry->view,
+						va( "rt:%s.depthView", debugLabel.c_str() ) );
+			}
+			if ( entry->attachmentView != VK_NULL_HANDLE && entry->attachmentView != entry->view ) {
+				VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)entry->attachmentView,
+						va( "rt:%s.depthAttach", debugLabel.c_str() ) );
+			}
+		}
+	}
 }
 
 // --- tr_backend helpers ---
@@ -1402,7 +1517,7 @@ static bool VK_SoftParticleBlendSupported( int drawStateBits ) {
 }
 
 bool VK_SoftParticleStageSupported( const drawSurf_t *surf, const shaderStage_t *pStage ) {
-	if ( !r_softParticles.GetBool() || surf == NULL || pStage == NULL || surf->geo == NULL ) {
+	if ( !R_SoftParticlesEnabled() || surf == NULL || pStage == NULL || surf->geo == NULL ) {
 		return false;
 	}
 	if ( ( surf->dsFlags & DSF_BSE_EFFECT ) == 0 || ( surf->geo->surfaceFlags & STF_SOFT_PARTICLE_CANDIDATE ) == 0 ) {
@@ -1452,7 +1567,7 @@ static bool VK_SoftParticleStageVisible( const shaderStage_t *pStage, const floa
 }
 
 bool RB_DrawSurfHasSoftParticleStage( const drawSurf_t *surf ) {
-	if ( !r_softParticles.GetBool() || surf == NULL || surf->material == NULL || surf->geo == NULL ) {
+	if ( !R_SoftParticlesEnabled() || surf == NULL || surf->material == NULL || surf->geo == NULL ) {
 		return false;
 	}
 	const idMaterial *shader = surf->material;
@@ -1545,6 +1660,18 @@ void R_GLDebug_LabelVertexArray( unsigned int name, const char *label ) {
 idGLStateCache::idGLStateCache() {
 }
 
+void idGLStateCache::InvalidateTextureUnit( int unit ) { (void)unit; }
+void idGLStateCache::NotifyTextureDeleted( GLuint texture ) { (void)texture; }
+void idGLStateCache::NotifyFramebufferDeleted( GLuint fbo ) { (void)fbo; }
+void idGLStateCache::NotifyBufferDeleted( GLuint buffer ) { (void)buffer; }
+void idGLStateCache::NotifyProgramDeleted( GLuint prog ) { (void)prog; }
+void idGLStateCache::NotifyVertexArrayDeleted( GLuint vao ) { (void)vao; }
+void idGLStateCache::NotifySamplerDeleted( GLuint sampler ) { (void)sampler; }
+void idGLStateCache::SyncActiveTextureUnit( int unit ) { (void)unit; }
+bool idGLStateCache::TryGetProgram( GLuint &outProgram ) const { (void)outProgram; return false; }
+bool idGLStateCache::TryGetBufferBase( GLenum target, GLuint index, GLuint &outBuffer, GLintptr &outOffset, GLsizeiptr &outSize, bool &outRange ) const {
+	(void)target; (void)index; (void)outBuffer; (void)outOffset; (void)outSize; (void)outRange; return false;
+}
 bool idGLStateCache::UseProgram( GLuint program ) { (void)program; return false; }
 bool idGLStateCache::BindVertexArray( GLuint vertexArray ) { (void)vertexArray; return false; }
 bool idGLStateCache::BindBuffer( GLenum target, GLuint buffer ) { (void)target; (void)buffer; return false; }
@@ -1632,6 +1759,29 @@ void R_ReloadARBPrograms_f( const idCmdArgs &args ) {
 void R_ReloadGLSLPrograms_f( const idCmdArgs &args ) {
 	(void)args;
 	VK_MaterialPrograms_Reload();
+}
+
+// Every parsed material's authored programs compile now, behind the loading
+// screen, instead of stalling the first frame that draws them: glslang's
+// process setup plus the pair's compile cost hundreds of milliseconds there.
+void R_PrecacheLevelMaterialPrograms( void ) {
+	R_RenderThread_Sync( "material program precache" );
+	const int start = Sys_Milliseconds();
+	int materials = 0, programs = 0;
+	const int numMaterials = declManager->GetNumDecls( DECL_MATERIAL );
+	for ( int i = 0; i < numMaterials; i++ ) {
+		const idDecl *decl = declManager->DeclByIndex( DECL_MATERIAL, i, false );
+		if ( decl == NULL || decl->GetState() != DS_PARSED ) {
+			continue;
+		}
+		const int ready = VK_MaterialPrograms_Precache( static_cast<const idMaterial *>( decl ) );
+		if ( ready > 0 ) {
+			materials++;
+			programs += ready;
+		}
+	}
+	common->Printf( "Vulkan: %d authored program stages of %d materials ready in %d msec\n",
+			programs, materials, Sys_Milliseconds() - start );
 }
 
 // Vulkan keeps a stage's pipelines in its native caches, already shared by
@@ -1823,6 +1973,8 @@ void R_ModernGLExecutor_PrintGfxInfo( void ) {
 	VK_PBR_PrintGfxInfo();
 	VK_PBRProbes_PrintGfxInfo();
 	VK_HDRScene_PrintInfo();
+	VK_Device_PrintHDROutputInfo();
+	VK_HDROutput_PrintInfo();
 }
 
 bool R_ModernGLExecutor_LinearScreenshot( const char *fileName ) {
@@ -1860,6 +2012,8 @@ void R_RenderGraphResources_PrintGfxInfo( void ) {
 	VK_Device_PrintMemoryInfo();
 	common->Printf( "Vulkan images: resident=%d capacity=%d\n", VK_Image_GetResidentCount(), VK_MAX_IMAGES );
 	VK_Device_PrintPipelineInfo();
+	VK_Device_PrintSwapchainInfo();
+	VK_RayTracing_PrintInfo();
 }
 
 void R_RendererVulkanMemoryInfo_f( const idCmdArgs &args ) {
@@ -1867,7 +2021,22 @@ void R_RendererVulkanMemoryInfo_f( const idCmdArgs &args ) {
 	VK_Device_PrintMemoryInfo();
 	common->Printf( "Vulkan images: resident=%d capacity=%d\n", VK_Image_GetResidentCount(), VK_MAX_IMAGES );
 	VK_Device_PrintPipelineInfo();
+	VK_Device_PrintSwapchainInfo();
+	VK_RayTracing_PrintInfo();
 	VK_Exec_PrintResourceInfo( args.Argc() > 1 && idStr::Icmp( args.Argv( 1 ), "reset" ) == 0 );
+}
+
+void R_RendererVulkanRTInfo_f( const idCmdArgs &args ) {
+	(void)args;
+	R_RenderThread_Sync( "ray tracing info" );
+	VK_RayTracing_PrintInfo();
+}
+
+void R_RTResetAccumulation_f( const idCmdArgs &args ) {
+	(void)args;
+	R_RenderThread_Sync( "ray tracing reset" );
+	VK_RayTracing_ResetAccumulation();
+	common->Printf( "Vulkan RT: temporal/reference accumulation reset\n" );
 }
 
 void R_RenderGraphResources_DumpLatest( void ) {
@@ -1922,6 +2091,7 @@ void R_RendererUpload_RecordLegacyUpload( int bytes ) {
 
 // vk_ShadowMap.cpp narrow accessor (the shadow module state stays file-static there)
 bool VK_ShadowMap_ResourcesKnownGood( bool pointLight );
+bool VK_ShadowMap_PointPoolHasRoom( void );
 
 // Phase F3 hook for the front-end stencil-volume elision gate
 // (R_ShadowMapLightWillUseShadowMaps, tr_light.cpp). Vulkan reports the same
@@ -1930,6 +2100,10 @@ bool VK_ShadowMap_ResourcesKnownGood( bool pointLight );
 // than to a dropped receiver.
 bool RB_ShadowMapResourcesKnownGood( bool pointLight ) {
 	return VK_ShadowMap_ResourcesKnownGood( pointLight );
+}
+
+bool RB_ShadowMapPointPoolHasRoom( void ) {
+	return VK_ShadowMap_PointPoolHasRoom();
 }
 
 // shadow-map / post-process resource teardown hooks

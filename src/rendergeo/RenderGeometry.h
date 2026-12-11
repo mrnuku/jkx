@@ -158,6 +158,15 @@ public:
 													// light; keep generating stencil volumes for its fallback
 	int						shadowMapStencilFallbackFrame;	// the frame something last asked for that fallback
 	int						shadowMapStencilFallbackCleanViews;	// views the light has been through since
+	mutable bool			shadowMapReceiverCleanValid;	// every interaction on this light is view-independently map-safe
+	mutable int				shadowMapReceiverCleanGeneration;
+	mutable unsigned int	shadowMapReceiverCleanEpoch;
+
+	struct srfTriangles_s *	shadowMapPrelightCaster;	// the prelight volume's front caps as a shadow-map caster
+													// (R_ShadowMapPrelightCaster), owned by the light
+	const struct srfTriangles_s *shadowMapPrelightCasterSource;	// the prelight geometry that was asked for it,
+													// whether or not it gave one
+	int						shadowMapPrelightCasterSourceIndexes;	// and its index count then
 
 	float					modelMatrix[16];		// this is just a rearrangement of parms.axis and parms.origin
 
@@ -172,6 +181,7 @@ public:
 													// in the cached memory
 	int					referencedFrameNum;	// last frame where a viewLight captured this light
 	bool					archived;				// for demo writing
+	bool					interactionTableDetached;	// freed, awaiting the frame's end: its interactions are in no table slot
 
 
 	// derived information
@@ -192,6 +202,9 @@ public:
 
 	int						viewCount;				// if == tr.viewCount, the light is on the viewDef->viewLights list
 	struct viewLight_s *	viewLight;
+
+	int						portalFogViewCount;		// caches PortalIsFoggedOut register evaluation per view
+	float					portalFogAlpha;
 
 	areaReference_t *		references;				// each area the light is present in will have a lightRef
 	idInteraction *			firstInteraction;		// doubly linked list
@@ -243,6 +256,8 @@ public:
 	// presentation frames, movers) can keep the model-space skinned snapshot
 	unsigned long long		dynamicModelJointsHash;
 	bool					dynamicModelJointsHashValid;
+	bool					dynamicModelShadowOnly;		// dynamicModel was instantiated without tangents/non-shadow overlays for an off-screen caster
+	bool					dynamicModelHasTempCache;	// surfaces on dynamicModel may hold frame-temp ambientCache blocks from dynamicModelFrameCount
 
 	idBounds				referenceBounds;		// the local bounds used to place entityRefs, either from parms or a model
 

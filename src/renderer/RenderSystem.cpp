@@ -29,6 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "GLDebugScope.h"
 #include "Model_local.h"
 #include "ModernGLExecutor.h"
 #include "RendererBootstrap.h"
@@ -333,6 +334,40 @@ void RB_BeginCommandFrame( const emptyCommand_t *cmds ) {
 			return;
 		}
 	}
+}
+
+/*
+=============
+RB_FrameClearColor
+
+The color each frame starts from (r_clear), or false when a frame keeps what
+was there. Shared by both back ends: OpenGL clears the window with it in
+RB_SetBuffer and its own scene target in draw_common.cpp (a 3D view clears
+only depth and stencil), and Vulkan takes it as the clear value of the frame's
+targets in RC_SET_BUFFER.
+=============
+*/
+bool RB_FrameClearColor( float color[4] ) {
+	// clear screen for debugging
+	// automatically enable this with several other debug tools
+	// that might leave unrendered portions of the screen
+	if ( !( r_clear.GetFloat() || idStr::Length( r_clear.GetString() ) != 1 || r_lockSurfaces.GetBool() || r_singleArea.GetBool() || r_showOverDraw.GetBool() ) ) {
+		return false;
+	}
+	color[3] = 1.0f;
+	if ( sscanf( r_clear.GetString(), "%f %f %f", &color[0], &color[1], &color[2] ) == 3 ) {
+		return true;
+	}
+	if ( r_clear.GetInteger() == 2 ) {
+		color[0] = color[1] = color[2] = 0.0f;
+	} else if ( r_showOverDraw.GetBool() ) {
+		color[0] = color[1] = color[2] = 1.0f;
+	} else {
+		color[0] = 0.4f;
+		color[1] = 0.0f;
+		color[2] = 0.25f;
+	}
+	return true;
 }
 
 /*
@@ -661,6 +696,9 @@ evaluated interactively.
 */
 void R_LockSurfaceScene( viewDef_t *parms ) {
 	R_RenderThread_Sync( "locked surfaces" );
+	if ( tr.lockSurfacesCmd.viewDef == NULL ) {
+		return;
+	}
 	drawSurfsCommand_t	*cmd;
 	viewEntity_t			*vModel;
 
@@ -1256,6 +1294,10 @@ void idRenderSystemLocal::DrawSmallStringExt( int x, int y, const char *string, 
 	const unsigned char	*s;
 	int			xx;
 
+	if ( string == NULL ) {
+		return;
+	}
+
 	// draw the colored text
 	s = (const unsigned char*)string;
 	xx = x;
@@ -1331,6 +1373,10 @@ void idRenderSystemLocal::DrawBigStringExt( int x, int y, const char *string, co
 	idVec4		color;
 	const char	*s;
 	int			xx;
+
+	if ( string == NULL ) {
+		return;
+	}
 
 	// draw the colored text
 	s = string;
@@ -1412,18 +1458,18 @@ void idRenderSystemLocal::SetBackEndRenderer() {
 		break;
 	case BE_MODERN:
 		common->Printf( "using standalone modern renderSystem (no ARB2 bridge)\n" );
-		// Vertex programs in the sense the legacy path means -- ARB assembly
-		// vertex programs -- do not exist here. The flag drives interaction
-		// data layout and vertex-cache invalidation, and the modern executor
-		// builds its own vertex input, so it stays false.
-		backEndRendererHasVertexPrograms = false;
+		// Programmable GLSL shaders evaluate lighting, specular, and GPU shadow
+		// extrusion directly, so skip fixed-function CPU lightingCache /
+		// specularTexGen and share vertex-program shadow caches.
+		backEndRendererHasVertexPrograms = true;
 		backEndRendererMaxLight = 999;
 		break;
 	case BE_GLES_D3:
 		common->Printf( "using Doom 3-shaped GLES 3.0 renderSystem (gles_d3)\n" );
-		// Same reasoning as BE_MODERN: no ARB assembly vertex programs exist on
-		// an ES context, and this backend builds its own vertex input.
-		backEndRendererHasVertexPrograms = false;
+		// GLES 3.0 evaluates lighting, specular, and shadow extrusion in GLSL
+		// vertex shaders (glesStencilShadowShaderVP expects unextruded w=0
+		// shadow vertices paired with uLightOrigin).
+		backEndRendererHasVertexPrograms = true;
 		backEndRendererMaxLight = 999;
 		break;
 	default:
@@ -1535,6 +1581,20 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 	// here, where no draw surface of this frame references a stage yet
 	R_CheckMaterialQualityInputs();
 
+	// Shape-preserving MD5 mesh refinement (REN-14): live-reload loaded MD5
+	// character models when the setting or its geometry parameters change so
+	// Experimental-tab toggles take effect on the next frame.
+	if ( r_md5Subdivision.IsModified()
+		|| r_md5SubdivisionCreaseAngle.IsModified()
+		|| r_md5SubdivisionStrength.IsModified()
+		|| r_md5SubdivisionScope.IsModified() ) {
+		r_md5Subdivision.ClearModified();
+		r_md5SubdivisionCreaseAngle.ClearModified();
+		r_md5SubdivisionStrength.ClearModified();
+		r_md5SubdivisionScope.ClearModified();
+		R_ReloadMD5ModelsForRefinement();
+	}
+
 	guiModel->Clear();
 	if ( demoFrameGuiModel != NULL ) {
 		// a frame's recorded 2D starts empty, whatever the last frame drew
@@ -1550,8 +1610,12 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 	// for the larger-than-window tiled rendering screenshots
 	if ( tiledViewport[0] ) {
 		// glConfig takes the capture's size below; keep the real window's.
-		tiledWindow[0] = windowWidth;
-		tiledWindow[1] = windowHeight;
+		// R_ReadTiledPixels sets it for the whole capture: from the second tile
+		// on, the session passes glConfig's size, which is then the capture's.
+		if ( tiledWindow[0] <= 0 || tiledWindow[1] <= 0 ) {
+			tiledWindow[0] = windowWidth;
+			tiledWindow[1] = windowHeight;
+		}
 		windowWidth = tiledViewport[0];
 		windowHeight = tiledViewport[1];
 	} else {
@@ -1574,6 +1638,41 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 			static_cast<float>( safeHeight ) );
 		postProcessSourceColorSpace.Set( 0.0f, 2.2f, 0.0f, 0.0f );
 		postProcessSMAAQuality.Set( 0.0f, 0.10f, 8.0f, 2.0f );
+	}
+
+	// A capture larger than the window draws its 2D over the whole capture, as
+	// a one-pass render at the capture's size would. The UI viewport is the
+	// window's (the platform may narrow it to a safe area, top-left origin);
+	// kept as it is, the HUD drew at window size into the capture's top-left
+	// tile. Scale the window's rectangle to the capture, from a copy so a tile
+	// never scales it twice, and put the window's back once the capture ends.
+	const bool scaleUIViewport = tiledViewport[0] > 0 && tiledViewport[1] > 0
+		&& tiledWindow[0] > 0 && tiledWindow[1] > 0
+		&& ( tiledViewport[0] > tiledWindow[0] || tiledViewport[1] > tiledWindow[1] );
+	if ( scaleUIViewport ) {
+		if ( !tiledUIViewportSaved ) {
+			tiledUIViewport[0] = glConfig.uiViewportX;
+			tiledUIViewport[1] = glConfig.uiViewportY;
+			tiledUIViewport[2] = glConfig.uiViewportWidth;
+			tiledUIViewport[3] = glConfig.uiViewportHeight;
+			tiledUIViewportSaved = true;
+		}
+		if ( tiledUIViewport[2] > 0 && tiledUIViewport[3] > 0 ) {
+			const int x0 = static_cast<int>( static_cast<int64>( tiledUIViewport[0] ) * windowWidth / tiledWindow[0] );
+			const int y0 = static_cast<int>( static_cast<int64>( tiledUIViewport[1] ) * windowHeight / tiledWindow[1] );
+			const int x1 = static_cast<int>( static_cast<int64>( tiledUIViewport[0] + tiledUIViewport[2] ) * windowWidth / tiledWindow[0] );
+			const int y1 = static_cast<int>( static_cast<int64>( tiledUIViewport[1] + tiledUIViewport[3] ) * windowHeight / tiledWindow[1] );
+			glConfig.uiViewportX = x0;
+			glConfig.uiViewportY = y0;
+			glConfig.uiViewportWidth = x1 - x0;
+			glConfig.uiViewportHeight = y1 - y0;
+		}
+	} else if ( tiledUIViewportSaved ) {
+		glConfig.uiViewportX = tiledUIViewport[0];
+		glConfig.uiViewportY = tiledUIViewport[1];
+		glConfig.uiViewportWidth = tiledUIViewport[2];
+		glConfig.uiViewportHeight = tiledUIViewport[3];
+		tiledUIViewportSaved = false;
 	}
 
 	// Keep the 2D viewport anchored to a valid region of the current framebuffer.
@@ -1731,6 +1830,10 @@ Returns the number of msec spent in the back end
 void Usercmd_TakeFrameInputClocks( double &lookSampleClock, double &flashPressClock );
 void Common_RecordFrameInputToSwap( double lookSampleClock, double flashPressClock, double swapClock );
 
+// Back-end time of the last frame CompleteBackEndFrame finished, kept because
+// it clears backEnd.pc before EndFrame reports the frame's timings.
+static int r_completedBackEndMsec = 0;
+
 void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 	emptyCommand_t *cmd;
 
@@ -1746,11 +1849,30 @@ void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 	// At most one backend is in flight. Join after building this front end.
 	R_RenderThread_Sync( "handoff" );
 
+#ifdef OPENQ4_RENDERER_VK_MODULE
+	// with the render thread joined: keep newly compiled pipelines even if the
+	// session is killed rather than shut down
+	extern void VK_Device_CheckpointPipelineCache( void );
+	VK_Device_CheckpointPipelineCache();
+#endif
+
 	// check for dynamic changes that require some initialization
 	R_CheckCvars();
 
-    // check for errors
+	// check for errors. On the OpenGL module, glGetError() is a state query that
+	// forces a threaded driver (NVIDIA threaded optimisation, Mesa glthread) to
+	// drain the whole queued frame synchronously before answering. Skip it when
+	// errors are ignored, state-query avoidance is active, and no image-policy
+	// reload is observing errors; flush any registered GL debug callback either way.
+#if defined( OPENQ4_RENDERER_GL_MODULE )
+	if ( !r_ignoreGLErrors.GetBool() || !R_GLShadow_QueriesEnabled() || R_ImagePolicyActive() ) {
+		GL_CheckErrors();
+	} else {
+		R_GLDebugOutput_FlushMessages();
+	}
+#else
 	GL_CheckErrors();
+#endif
 
 	// add the swapbuffers command
 	cmd = (emptyCommand_t *)R_GetCommandBuffer( sizeof( *cmd ) );
@@ -1769,8 +1891,6 @@ void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 	frameSwapClock = 0.0;
 	R_RendererMetrics_MarkFrameSubmitBegin();
 	const int frameFrontEndMsec = pc.frontEndMsec;
-	// The worker can overwrite backEnd.pc as soon as we hand it this frame.
-	const int previousBackEndMsec = backEnd.pc.msec;
 	if ( R_IssueRenderCommandsOnRenderThread() ) {
 		renderThreadFrameCounters = pc;
 		renderThreadFrameCountersValid = true;
@@ -1782,23 +1902,26 @@ void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 		}
 		// The render thread owns this frame's commands, frame memory and
 		// vertex-cache temps until R_RenderThread_Sync completes the frame.
-		// The back-end time reported here is the previous frame's.
+		// The back-end time reported here is the last completed frame's.
 		if ( frontEndMsec ) {
 			*frontEndMsec = frameFrontEndMsec;
 		}
 		if ( backEndMsec ) {
-			*backEndMsec = previousBackEndMsec;
+			*backEndMsec = r_completedBackEndMsec;
 		}
 	} else {
 		R_IssueRenderCommands();
 		CompleteBackEndFrame();
 
 		// save out timing information after the backend has consumed the frame.
+		// CompleteBackEndFrame has cleared backEnd.pc by now, so the time comes
+		// from the copy it kept: read from backEnd.pc here, com_speeds'
+		// back-end column was zero on every renderer.
 		if ( frontEndMsec ) {
 			*frontEndMsec = frameFrontEndMsec;
 		}
 		if ( backEndMsec ) {
-			*backEndMsec = backEnd.pc.msec;
+			*backEndMsec = r_completedBackEndMsec;
 		}
 	}
 
@@ -1903,6 +2026,7 @@ void idRenderSystemLocal::CompleteBackEndFrame( void ) {
 	} else {
 		debugHudLastFrameMsec = 0;
 	}
+	r_completedBackEndMsec = backEnd.pc.msec;
 	R_PerformanceCounters();
 
 	R_RetireRenderSnapshots( submittedFrame );
@@ -1968,6 +2092,9 @@ void idRenderSystemLocal::RenderViewToViewport( const renderView_t *renderView, 
 static int RoundDownToPowerOfTwo( int v ) {
 	int	i;
 
+	if ( v <= 1 ) {
+		return 1;
+	}
 	for ( i = 0 ; i < 20 ; i++ ) {
 		if ( ( 1 << i ) == v ) {
 			return v;
@@ -2196,11 +2323,15 @@ void	idRenderSystemLocal::CropRenderSize( int width, int height, bool makePowerO
 
 	// Forced offscreen targets can exceed the window (density/editor previews).
 	// Their owner validates device limits and allocated target dimensions.
-	while ( width > glConfig.vidWidth && !(forceDimensions && activeRenderTexture) ) {
-		width >>= 1;
+	if ( glConfig.vidWidth > 0 && !(forceDimensions && activeRenderTexture) ) {
+		while ( width > glConfig.vidWidth && width > 1 ) {
+			width >>= 1;
+		}
 	}
-	while ( height > glConfig.vidHeight && !(forceDimensions && activeRenderTexture) ) {
-		height >>= 1;
+	if ( glConfig.vidHeight > 0 && !(forceDimensions && activeRenderTexture) ) {
+		while ( height > glConfig.vidHeight && height > 1 ) {
+			height >>= 1;
+		}
 	}
 
 	if ( currentRenderCrop >= MAX_RENDER_CROPS - 1 ) {
@@ -2273,6 +2404,9 @@ void idRenderSystemLocal::CaptureRenderToImage( const char *imageName ) {
 	// may need to sync to create the image
 	idImage	*image = globalImages->ImageFromFile(imageName, TF_DEFAULT, TR_REPEAT, TD_DEFAULT);
 
+	// openQ4: a desktop stereo frame's scene is in its eyes, not its screen layer
+	const bool stereoCapture = R_DesktopStereo_BeginCapture();
+
 	renderCrop_t *rc = &renderCrops[currentRenderCrop];
 
 	copyRenderCommand_t *cmd = (copyRenderCommand_t *)R_GetCommandBuffer( sizeof( *cmd ) );
@@ -2287,6 +2421,9 @@ void idRenderSystemLocal::CaptureRenderToImage( const char *imageName ) {
 	if ( R_ScenePackets_FrontEndCaptureRequired() ) {
 		R_ScenePackets_AddCopyRender( image, cmd->x, cmd->y,
 			cmd->imageWidth, cmd->imageHeight, cmd->cubeFace, cmd->copyDepth );
+	}
+	if ( stereoCapture ) {
+		R_DesktopStereo_EndCapture();
 	}
 
 	guiModel->Clear();
@@ -2391,6 +2528,19 @@ bool idRenderSystemLocal::BeginSavePreview() {
 	return glConfig.isInitialized && RB_RequestSavePreview();
 }
 
+static const int SAVE_PREVIEW_JPG_QUALITY = 50;
+
+static bool R_IsJpegCapturePath( const char *fileName ) {
+	if ( fileName == NULL || fileName[0] == '\0' ) {
+		return false;
+	}
+	idStr path( fileName );
+	if ( path.CheckExtension( ".tmp" ) ) {
+		path.StripFileExtension();
+	}
+	return path.CheckExtension( ".jpg" ) || path.CheckExtension( ".jpeg" );
+}
+
 int idRenderSystemLocal::PollSavePreview( const char *fileName ) {
 	R_RenderThread_Sync( "save preview" );
 	const byte *pixels = NULL;
@@ -2401,7 +2551,10 @@ int idRenderSystemLocal::PollSavePreview( const char *fileName ) {
 	if ( result == 1 ) {
 		byte *thumbnail = R_ResampleCaptureToAspectRGBA( pixels, width, height, 320, 240, topDown, bgra );
 		for ( int i = 0; i < 320 * 240; ++i ) thumbnail[i * 4 + 3] = 255;
-		if ( !R_WriteTGA( fileName, thumbnail, 320, 240, true ) ) result = -1;
+		const bool written = R_IsJpegCapturePath( fileName )
+			? R_WriteJPG( fileName, thumbnail, 320, 240, 4, SAVE_PREVIEW_JPG_QUALITY, true )
+			: R_WriteTGA( fileName, thumbnail, 320, 240, true );
+		if ( !written ) result = -1;
 		R_StaticFree( thumbnail );
 	}
 	RB_ReleaseSavePreview();
@@ -2413,6 +2566,30 @@ void idRenderSystemLocal::CancelSavePreview() {
 	RB_ReleaseSavePreview();
 }
 
+// Video capture readback (render API 37). The ring is shared with the frame on
+// the render thread, as the save preview is.
+bool idRenderSystemLocal::RequestVideoFrame( long long tag ) {
+	R_RenderThread_Sync( "video capture" );
+	return glConfig.isInitialized && RB_RequestVideoFrame( tag );
+}
+
+int idRenderSystemLocal::PollVideoFrame( renderVideoFrame_t &frame, bool wait ) {
+	R_RenderThread_Sync( "video capture" );
+	memset( &frame, 0, sizeof( frame ) );
+	if ( !glConfig.isInitialized ) return -1;
+	return RB_PollVideoFrame( frame, wait );
+}
+
+void idRenderSystemLocal::ReleaseVideoFrame() {
+	R_RenderThread_Sync( "video capture" );
+	RB_ReleaseVideoFrame();
+}
+
+void idRenderSystemLocal::EndVideoCapture() {
+	R_RenderThread_Sync( "video capture" );
+	RB_ShutdownVideoCapture();
+}
+
 bool idRenderSystemLocal::ReloadGeneratedCacheImages() {
 	// with no device no texture is resident, so nothing holds cache pixels
 	if ( !IsOpenGLRunning() || globalImages == NULL ) {
@@ -2421,9 +2598,24 @@ bool idRenderSystemLocal::ReloadGeneratedCacheImages() {
 	return globalImages->ReloadGeneratedCacheImages();
 }
 
+struct ScopedCaptureFile {
+	bool wasTakingScreenshot;
+	byte *sourceBuf;
+	byte *outputBuf;
+	~ScopedCaptureFile() {
+		tr.takingScreenshot = wasTakingScreenshot;
+		if ( outputBuf != NULL && outputBuf != sourceBuf ) {
+			R_StaticFree( outputBuf );
+		}
+		if ( sourceBuf != NULL ) {
+			R_StaticFree( sourceBuf );
+		}
+	}
+};
+
 void idRenderSystemLocal::CaptureRenderToFile( const char *fileName, bool fixAlpha,
 	int outputWidth, int outputHeight ) {
-	if ( !glConfig.isInitialized ) {
+	if ( !glConfig.isInitialized || fileName == NULL || fileName[0] == '\0' ) {
 		return;
 	}
 
@@ -2447,19 +2639,21 @@ void idRenderSystemLocal::CaptureRenderToFile( const char *fileName, bool fixAlp
 	R_RenderThread_Sync( "screenshot" );
 	guiModel->EmitFullScreen();
 	guiModel->Clear();
-	const bool wasTakingScreenshot = tr.takingScreenshot;
+
+	ScopedCaptureFile guard = { tr.takingScreenshot, NULL, NULL };
 	tr.takingScreenshot = true;
 	R_TemporalPresentation_MarkCurrentFrameCapture( "synchronous readback" );
 	R_IssueRenderCommands();
 
-	glReadBuffer( GL_BACK );
+	glReadBuffer( R_DefaultColorBuffer() );
 
 	// RGBA is naturally pack-aligned and is also the native Vulkan/ES readback
 	// format. Avoid a full-frame RGB intermediate and a second expansion copy.
 	byte *data2 = (byte *)R_StaticAlloc( (size_t)sourcePixelCount * 4 );
+	guard.sourceBuf = data2;
 	memset( data2, 0, (size_t)sourcePixelCount * 4 );
 	glReadPixels( rc->x, rc->y, rc->width, rc->height, GL_RGBA, GL_UNSIGNED_BYTE, data2 );
-	tr.takingScreenshot = wasTakingScreenshot;
+	tr.takingScreenshot = guard.wasTakingScreenshot;
 
 	// Save previews have always been opaque, regardless of framebuffer alpha.
 	for ( int64 pixel = 0; pixel < sourcePixelCount; ++pixel ) {
@@ -2472,14 +2666,24 @@ void idRenderSystemLocal::CaptureRenderToFile( const char *fileName, bool fixAlp
 	if ( resample ) {
 		outputData = R_ResampleCaptureToAspectRGBA( data2, rc->width, rc->height,
 			outputWidth, outputHeight );
+		guard.outputBuf = outputData;
 		R_StaticFree( data2 );
+		guard.sourceBuf = NULL;
 		data2 = NULL;
 		capturedWidth = outputWidth;
 		capturedHeight = outputHeight;
 	}
 
-	R_WriteTGA( fileName, outputData, capturedWidth, capturedHeight, true );
-	R_StaticFree( outputData );
+	if ( outputData != NULL ) {
+		if ( R_IsJpegCapturePath( fileName ) ) {
+			R_WriteJPG( fileName, outputData, capturedWidth, capturedHeight, 4, SAVE_PREVIEW_JPG_QUALITY, true );
+		} else {
+			R_WriteTGA( fileName, outputData, capturedWidth, capturedHeight, true );
+		}
+		R_StaticFree( outputData );
+		guard.outputBuf = NULL;
+		guard.sourceBuf = NULL;
+	}
 }
 
 
@@ -2583,6 +2787,9 @@ bool idRenderSystemLocal::UploadImageRegion( const char *imageName, const byte *
 	// A rectangle of a wider image is packed first: its rows are small, and no
 	// backend then depends on a row pitch (OpenGL ES 2 has no unpack row length).
 	if ( rowPitch != 0 && rowPitch != width ) {
+		if ( static_cast<size_t>( height ) > static_cast<size_t>( idMath::INT_MAX / 4 ) / static_cast<size_t>( rowPitch ) ) {
+			return false;
+		}
 		idTempArray<byte> packed( width * height * 4 );
 		for ( int row = 0; row < height; row++ ) {
 			memcpy( packed.Ptr() + row * width * 4, data + row * rowPitch * 4, width * 4 );
@@ -2614,6 +2821,9 @@ void idRenderSystemLocal::BeginGuiRoot() {
 }
 
 void idRenderSystemLocal::BindRenderTexture(idRenderTexture* renderTexture, idRenderTexture* feedbackRenderTexture) {
+	if ( !glConfig.isInitialized || frameData == NULL ) {
+		return;
+	}
 	setRenderTargetCommand_t* cmd;
 
 	// DrawStretchPic batches into guiModel; flush pending surfaces before
@@ -2638,6 +2848,9 @@ idRenderSystemLocal::ClearRenderTarget
 ===============
 */
 void idRenderSystemLocal::ClearRenderTarget(bool clearColor, bool clearDepth, float depthValue, float red, float green, float blue, float alpha) {
+	if ( !glConfig.isInitialized || frameData == NULL ) {
+		return;
+	}
 	renderClearBufferCommand_t* cmd;
 
 	cmd = (renderClearBufferCommand_t*)R_GetCommandBuffer(sizeof(*cmd));
@@ -2669,7 +2882,7 @@ idRenderSystemLocal::ResolveMSAA
 */
 void idRenderSystemLocal::ResolveMSAA(idRenderTexture* msaaRenderTexture, idRenderTexture* destRenderTexture, bool resolveDepth) {
 	resolveRenderTargetCommand_t* cmd;
-	if ( msaaRenderTexture == NULL || destRenderTexture == NULL ) {
+	if ( !glConfig.isInitialized || frameData == NULL || msaaRenderTexture == NULL || destRenderTexture == NULL ) {
 		return;
 	}
 
@@ -2879,6 +3092,9 @@ idRenderSystemLocal::ResizeImage
 ===============
 */
 void idRenderSystemLocal::ResizeImage(idImage* image, int width, int height) {
+	if ( image == NULL ) {
+		return;
+	}
 	R_RenderThread_Sync( "image" );
 	image->Resize(width, height);
 }
@@ -2889,6 +3105,11 @@ idRenderSystemLocal::GetImageSize
 ===============
 */
 void idRenderSystemLocal::GetImageSize(idImage* image, int& imageWidth, int& imageHeight) {
+	if ( image == NULL ) {
+		imageWidth = 0;
+		imageHeight = 0;
+		return;
+	}
 	imageWidth = image->GetOpts().width;
 	imageHeight = image->GetOpts().height;
 }

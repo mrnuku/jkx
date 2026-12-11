@@ -39,6 +39,30 @@ idUserInterface* UI_RetainedLoaded(const char* path);
 bool UI_RetainedPrefetchReady(const char* path);
 // Read semantic focus so a refreshed catalog can follow the same entry.
 std::string UI_RetainedFocusedControl(idUserInterface* gui);
+// The focused field's open edit, for the on-screen keyboard (PAD-05): 0 none,
+// 1 a text field, 2 a masked one (a password), 3 a number. `centre` receives
+// the field's vertical centre as a fraction of the view's height.
+int UI_RetainedFieldEdit(idUserInterface* gui, float* centre = nullptr);
+// Whether the pointer stands over a node of this screen.
+bool UI_RetainedPointerOver(idUserInterface* gui, const char* node);
+// openQ4: the pull-down console's retained presentation (guis/console.rui).
+// A view that serves the console keeps taking input while the console is
+// down, which pauses every other view: the on-screen keyboard typing into it.
+bool UI_RetainedServeConsole(idUserInterface* gui, bool serves);
+// A node's laid-out border box, in the virtual 640x480 units the console's
+// pointer moves in. False until the node has been laid out.
+bool UI_RetainedNodeRect(idUserInterface* gui, const char* node, float& x, float& y, float& w, float& h);
+// The caret positions of `text` (plain UTF-8) set in a visible text node's
+// font: one more than its scalar values, the first 0, in the same virtual
+// units, so a click lands on the column the document drew there.
+bool UI_RetainedTextCarets(idUserInterface* gui, const char* node, const char* text, std::vector<float>& carets);
+// The on-screen keyboard's keys on the focused field's open edit: a character
+// (any Unicode scalar value) or an editing command, the calls a real keyboard's
+// events end in. Returns whether the edit took it. UI_RetainedFieldSettled:
+// no committed value of the field is still waiting for its answer.
+enum { UI_FIELD_TYPE = 0, UI_FIELD_BACKSPACE, UI_FIELD_LEFT, UI_FIELD_RIGHT, UI_FIELD_COMMIT, UI_FIELD_CANCEL };
+bool UI_RetainedFieldInput(idUserInterface* gui, int operation, int character);
+bool UI_RetainedFieldSettled(idUserInterface* gui);
 // The right stick's vertical deflection in a retained menu (section 13.5),
 // past the rest zone in -1..1, held for `seconds`: it scrolls the detail area.
 // Whether the area moved.
@@ -56,6 +80,13 @@ class idUserInterfaceRetained final : public idUserInterfaceManaged {
 	friend bool UI_RetainedWarm(idUserInterface*, bool&);
 	friend idUserInterface* UI_RetainedLoaded(const char*);
 	friend std::string UI_RetainedFocusedControl(idUserInterface*);
+	friend int UI_RetainedFieldEdit(idUserInterface*, float*);
+	friend bool UI_RetainedPointerOver(idUserInterface*, const char*);
+	friend bool UI_RetainedServeConsole(idUserInterface*, bool);
+	friend bool UI_RetainedNodeRect(idUserInterface*, const char*, float&, float&, float&, float&);
+	friend bool UI_RetainedTextCarets(idUserInterface*, const char*, const char*, std::vector<float>&);
+	friend bool UI_RetainedFieldInput(idUserInterface*, int, int);
+	friend bool UI_RetainedFieldSettled(idUserInterface*);
 	friend bool UI_RetainedDetailStick(idUserInterface*, float, float);
 public:
 	explicit idUserInterfaceRetained(bool managed = true);

@@ -2241,6 +2241,128 @@ rows and their settings are gone, and that View Weapon stands under Crosshair.
 The gate keeps each stock GAME OPTIONS setting on one page and pins the
 binding-row-only Delete.
 
+## CONTROLLER and AIM on CONTROLS, and CONTROLLER TEST (22 November 2026)
+
+The controller experience work (roadmap PAD-01 to PAD-08) outgrew the one
+CONTROLLER tab. The strip has room for one more short tab in every language
+(804.5 dp; German and Turkish leave about 78 dp), so the controller has two:
+
+- **CONTROLLER**: STICKS (Controller, Active Controller, Test Controller,
+  Southpaw, the weapon wheel's two rows) and LAYOUT (Button Layout, Trigger
+  Press, Toggle Crouch, Always Run, Context Buttons, Reset Controller, Reset
+  Keyboard and Mouse) beside RUMBLE, LIGHTS AND NOTICES and PROMPTS.
+- **AIM**: RESPONSE (the preset, turn and look up/down speed in degrees a
+  second, Look Curve, Invert Look, Turn Boost, Aim Assist) and DEAD ZONES
+  beside GYRO and TOUCH.
+
+Both columns of CONTROLLER hold the sub-page's fourteen slots, so a further
+row there means moving one. Reset Controller, Reset Keyboard and Mouse and
+Calibrate Gyro are button rows that ask the session (`controlsResetController`,
+`controlsResetKeyboard`, `controlsCalibrateGyro`).
+
+**CONTROLLER TEST** (PAD-07, `tools/ui/retained_controller_test.py`) is a
+pop-up the Test Controller row opens with the page's own event, 620 dp wide in
+the stock confirmation's frame. It shows the controller's name, how it is
+powered and its battery where it reports one; both sticks, each a ring for the
+full throw with the dead zone filled at its centre and the outer limit drawn
+in orange inside the rim, at the sizes the AIM tab sets (the look stick's on
+the right, or on the left with Southpaw), and an orange dot where the device
+says the stick is before any dead zone; each trigger's travel as a bar with a
+mark at Trigger Press; the gyro's dot, moving with the turn it asks for,
+beside its calibration state; the motor the rumble test is running; and a row
+of the controller's buttons in the active family's glyphs
+(`retained_key_glyphs.pad_slot`), dim at 0.30 and lit while held. Where Steam
+Input manages the controller and passes no gyro or touchpad on, a line says so
+and names the Steam Deck guide.
+
+TEST RUMBLE (`controlsRumbleTest`) has the focus as the panel opens and runs
+each motor the controller has for 400 ms of a 600 ms turn: strong, light, left
+trigger, right trigger. CLOSE or Back closes the panel, so Back is the one
+input it cannot show held, and Accept is seen lit as it starts the motors.
+The dots and zones are bound transforms on decorative nodes, the bars bound
+widths: nothing in the panel lays out again as a stick moves. The session
+publishes `controllerTest.*` each frame the page shows
+(`idSessionLocal::UpdateControllerTestPanel`), from
+`Sys_GetControllerTestState`.
+
+The first time a controller family connects on a profile, two notices name the
+rows that choose its symbols, Prompt Style and Swap Confirm and Back
+(`#str_232769`, `#str_232770`, built from each language's own row labels;
+`in_joystickFamiliesSeen` keeps what has been said).
+
+Sixty-eight strings (`#str_232700` to `#str_232770`, three ids unused) are in
+all twelve languages; the eleven non-English tables are machine translations
+awaiting native review. The classic menus (`ui_retained 0`) keep their three
+controller rows; the new settings have no stock rows yet
+(`STOCK_ROWS_PENDING` in `tools/tests/ui_retained_gate.py`).
+`openq4-ui-retained-controls` drives the tabs and the panel (its event, a
+published stick, trigger and button, the rumble action, closing);
+`tools/tests/controller_runtime.py --scenario menu` and `--scenario
+testpanel` drive them in the client with an SDL virtual controller. Not yet
+captured: each family's glyph set in the panel, and any language but English.
+(Seventy-two strings with the [on-screen keyboard](#the-on-screen-keyboard-22-november-2026)'s four.)
+
+## The on-screen keyboard (22 November 2026)
+
+Roadmap PAD-05; the register's WID-022 and the text-entry part of INP-012
+([ui-visual-design.md](../ui-visual-design.md), Text entry). A retained text or
+number field took text only from a keyboard, or from the system's keyboard
+where SDL shows one. `guis/menu/keyboard.rui`
+(`tools/ui/retained_keyboard.py`) is openQ4's own, for a controller or a touch
+screen where the platform offers none.
+
+- **A screen of its own.** A field's edit lives only while the field keeps the
+  focus in its own document, so the keyboard cannot be controls beside it. The
+  session draws it over whichever retained screen holds the field
+  (`idSessionLocal::UpdateOnScreenKeyboard`, `DrawOnScreenKeyboard`): the page,
+  the retained home, the multiplayer card or the message box. The
+  controller's buttons, and the pointer or a finger over its panel, go to it;
+  a real keyboard still types into the field.
+- **Keys.** Four rows of eleven show the current layer, published by the
+  session from `src/framework/OnScreenKeyboard.h`: Latin letters and digits;
+  the accented letters of French, German, Italian, Spanish and Portuguese;
+  those of Polish, Czech, Hungarian and Turkish; Russian and Ukrainian
+  Cyrillic; symbols. Under them: SHIFT (lit while on, for one letter), the
+  layer key, which names the next layer, SPACE, the caret's two arrows, DELETE
+  and DONE. A field opens on Latin, on Cyrillic where the language is Russian
+  or Ukrainian, and a number field on symbols, where the digits are.
+- **Controller.** The D-pad or left stick moves between keys and Accept types.
+  West deletes, north adds a space, the bumpers move the caret, the left
+  trigger is SHIFT, the right trigger the next layer, Menu is DONE and Back
+  cancels the edit, each drawn on its key in the controller family's art while
+  a controller is in use.
+- **Typing.** A key's character, any Unicode scalar value, goes to the field's
+  open edit (`UI_RetainedFieldInput`), as do DELETE, the arrows, DONE (the
+  field's commit, as Enter) and Back (its cancel). The field stores UTF-8, so
+  the platform character event's U+00FF limit does not apply. DONE closes the
+  keyboard at once and ends the edit when the field's screen has answered the
+  commit; a value the field refuses keeps both.
+- **When.** While a field's edit is open and `ui_onScreenKeyboard` allows: 1
+  (default), the last input was a controller or touch and
+  `SDL_HasScreenKeyboardSupport` reports no system keyboard; 2, whenever a
+  field is edited; 0, never.
+- **Where.** The panel, 614 dp wide with 45-degree corners and the opaque black
+  frame, stands at the view's foot, or at its head while the field being
+  edited is in the lower half, so the field is never under it.
+
+Not built: field defaults that save typing (recent server addresses); the
+stock chat line, the console and the summary card's chat, which are not
+retained fields and stay keyboard-only; a per-language first layer beyond
+Cyrillic. Four strings (`#str_232771` to `#str_232774`) are in all twelve
+languages, machine-translated outside English.
+
+`openq4-on-screen-keyboard` checks the layouts (every letter each shipped
+language writes, small and capital, is on a key); `openq4-ui-on-screen-keyboard`
+the document (its 44 keys, the grid's navigation, every function from its key
+and from its controller button, SHIFT's light, the panel's two places);
+`tools/tests/controller_runtime.py --scenario keyboard` types a save's name in
+the client through `openq4_onScreenKeyboard`, with a capital, an accented
+letter and a Cyrillic one, edits it with the caret and DELETE, and saves under
+it with DONE. Not exercised: a physical controller or a touch screen on the
+keys (a hidden test window takes no device buttons), the player name, a
+server password, a number field, each language's captures, and Steam Deck
+game mode still showing Steam's keyboard.
+
 ## The multiplayer menu tree audit (20 November 2026)
 
 A review of every multiplayer page, its options and their widgets, against
@@ -2377,6 +2499,65 @@ CONTROLS check also had stale binding indices from Last Weapon (11-17),
 which made it stop at its first assertion. The capture harness's
 `settings-tree` scenario screenshots every tab of every page.
 
+## Check boxes, subtitles on ACCESSIBILITY and slider steps (28 November 2026)
+
+A settings round from play feedback:
+
+- **A press on the page's background lets go of the focus.** A click away
+  from every control (a heading, a column's empty space, a disabled row)
+  clears the focused row's rail and the Select prompt that acted on it
+  (`Interaction::Pointer`). The next navigation key resumes on the row it
+  left (`lostFocus`), so a mouse user can deselect without the keyboard
+  losing its place. A dialog keeps its focus, since it always holds one,
+  and a press away from an open list still only closes the list.
+- **Every on/off row is a check box.** V-Sync and Expand Across Displays on
+  SYSTEM's SCREEN tab were No/Yes lists, and so was Invert Mouse on CONTROLS'
+  MOUSE tab. V-Sync and Expand Across Displays edit their 0-or-1 CVars
+  through `edit.r_swapInterval-on` and `edit.r_multiScreen-on`, Boolean
+  actions as Ambient Light's. Expand Across Displays can be checked only in
+  a mode that can span (a borderless window or desktop fullscreen, with the
+  displays to span); otherwise it is dimmed and its reason line says why,
+  and a span that is already on can always be unchecked. Invert Mouse is a
+  `flag` row (`retained_settings_rows.flag`): checked while `m_pitch` reads
+  `-0.022`, and a change sets the other text. Its `flag.m_pitch` action picks
+  one of two literal values with the control's Boolean, which the adapter
+  allows only where both are values the setting takes (`ValidOperation`).
+  Lists of two named alternatives (Left/Right hand, Snap/Smooth turning,
+  TGA/PNG, Radial/Per Axis and the like) stay lists.
+- **The dialogue subtitles moved to GAME OPTIONS' ACCESSIBILITY tab**, as a
+  SUBTITLES section under VISIBILITY: Dialogue Subtitles, Subtitle Size (1 to
+  2, steps of 0.1), Subtitle Background (0 to 1, steps of 0.1), Speaker Names
+  and Untranscribed Speech, the four options greyed while subtitles are off.
+  They are an aid to hearing, not a sound setting. They set their
+  `ui_subtitle*` CVars with `settings.player.set`, whose allowlist now takes
+  them; the AUDIO page's five subtitle verbs are gone from the session and
+  the adapter. The stock-style AUDIO page (`ui_retained 0`) keeps its rows.
+- **Slider steps match what each setting needs.** A step should reach a
+  useful value in a few presses and a fine one by typing:
+  - Mouse Sensitivity steps 0.1 from 0.1 to 30 (was 0.01 from 0.01, 2999
+    presses end to end); its typed number still takes two places.
+  - Trigger Threshold steps 0.05 (was 0.01); the low-battery rumble
+    threshold and notice step 5% (were 1%).
+  - Controller Turn and Look Speed step 10 degrees per second, shown whole
+    (were 5, shown to one place); Touchpad Sensitivity steps 0.1 (was 0.05).
+  - The gun's X, Y and Z offsets step 0.1 (were 0.05, 200 steps with a typed
+    number); 100 steps now, the gun's presets being whole numbers.
+  - The rest were already sensible and stay: fine values such as Mouse
+    Accel (0.01) keep their typed number, and the 0 to 1 comfort sliders
+    step 0.1.
+  - Volume stays 0 to 200% in steps of 10%. `s_volume` 1 is the mixer's full
+    scale and 0.5 its default; Quake 4's own slider ran from 0 to 2 in steps
+    of 0.1, and openQ4 matches it (`docs/dev/audio-volume-parity.md`). The
+    readout is the CVar times 100, so the default reads 50.
+
+`openq4-ui-modal-interaction` checks the background press; the retained
+screens test checks the check boxes, the moved rows and the steps;
+`openq4-ui-system-display-catalog-*` checks when the span check box can be
+checked; `ui_retained_adapter.py` checks the flag action's allowlist; and
+the capture harness's `settings-checkboxes` and `settings-checkboxes-system`
+scenarios drive them in the client. `capture_system_exit.py` probes V-Sync
+as a check box, which reports no list geometry.
+
 ## The AUDIO page (25 October 2026)
 
 The settings screen's AUDIO button opens a retained AUDIO page while the
@@ -2390,12 +2571,17 @@ the stock order and with the stock text:
 | --- | --- |
 | LEVELS | Volume, 0 to 200% as the stock slider's 0 to 2; Music Volume and Dialogue Volume, 0 to 100% |
 | DEVICES | Sound System (Default, OpenAL) and Sound Device, the sound system's devices (up to 16) |
-| EFFECTS | EAX ADVANCED HD; Surround Speakers and Headphone HRTF (Auto, Off, On); Dialogue Subtitles; Subtitle Size, 100 to 200%; Subtitle Background, 0 to 100%; Speaker Names; Untranscribed Speech (AUD-07, 13 November 2026) |
+| EFFECTS | EAX ADVANCED HD; Surround Speakers and Headphone HRTF (Auto, Off, On); Original Game Sound |
+
+The dialogue subtitles (AUD-07) stood under EFFECTS, then under their own
+SUBTITLES heading, until 28 November 2026, when they moved to GAME OPTIONS'
+ACCESSIBILITY tab (see
+[Check boxes, subtitles on ACCESSIBILITY and slider steps](#check-boxes-subtitles-on-accessibility-and-slider-steps-28-november-2026)).
 
 Each row asks the session with its own value verb (`audioVolume` through
-`audioSubtitleUntranscribed`, allowed by the adapter's `SessionMenuValueCommand`),
+`audioRetailUpsampling`, allowed by the adapter's `SessionMenuValueCommand`),
 and the session applies the value at once, as the stock controls do. The
-levels and subtitle rows set their CVars. Sound System, Sound Device and
+level rows set their CVars. Sound System, Sound Device and
 Headphone HRTF run the stock page's `sound drivar`, EAX `sound eax` and
 Surround Speakers `sound speakers`, which restart the sound system and may
 answer with the stock message box. The session then publishes every value
@@ -2669,9 +2855,9 @@ construction CONTROLS, GAME OPTIONS and AUDIO use, generated by
 | Tab | First column | Second column |
 | --- | --- | --- |
 | GRAPHICS | Performance Preset, Auto-Detect, Rendering backend, Rendering device, Renderer Fallback and its fallback line, Restart renderer (while a change waits), the active renderer and the device notice | INTERFACE: UI scale, Text size, UI Aspect, Reset UI sizes and the fit note |
-| SCREEN | DISPLAY: Display Device and Expand Across Displays (with several displays), the span's reason line, Fullscreen, Borderless Window, Fullscreen Policy, V-Sync, Frame Rate Cap | DISPLAY SIZING: Window Width and Height, Display Resolution, the custom-size hint, Custom FS Width and Height, Refresh Rate |
+| SCREEN | DISPLAY: Display Device and Expand Across Displays (with several displays), the span's reason line, Window Mode (Windowed, Borderless, Fullscreen, Exclusive Fullscreen), V-Sync, Frame Rate Cap | DISPLAY SIZING: Window Width and Height, Display Resolution, the custom-size hint, Custom FS Width and Height, Refresh Rate |
 | IMAGE QUALITY | IMAGE QUALITY: Brightness, Resolution Scale, MSAA with its help and clamp lines, Post AA Mode, Anisotropic Filtering | RENDERING: Enable Specular, Enable Bump Maps, Enable Detailed Sky, Force ambient light, Ambient brightness |
-| EFFECTS | LIGHTING: Enable Shadows, Shadow Maps, Character Self-Shadows, Irradiance Volumes, Preload Light Grids with its help and the map's light-grid status | POST-PROCESSING: Bloom, SSAO, HDR Tonemap, Motion Blur, CRT Emulation |
+| EFFECTS | LIGHTING: Shadows (Off, Original and four shadow-map levels), Character Self-Shadows, Irradiance Volumes, Preload Light Grids with its help and the map's light-grid status | POST-PROCESSING: Bloom, SSAO, HDR Tonemap, Motion Blur, CRT Emulation |
 
 The table is the layout after the settings tree audit of 20 November 2026; MSAA was on SCREEN and EFFECTS' rows on IMAGE QUALITY before it.
 

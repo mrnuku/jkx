@@ -79,7 +79,7 @@ struct idMapFile {
     void AddEntity(idMapEntity* e) { entities.push_back(e); }
 };
 struct idDeclEntityDef { idDict dict; };
-#include "mpgame/mp/GameTypes.h"
+#include "game/mp/GameTypes.h"
 enum { MAX_CTF_FLAGS=TEAM_MAX+1 };
 struct CVar { int GetInteger() const { return 1; } } g_skill;
 struct idGameLocal {
@@ -95,6 +95,8 @@ struct idGameLocal {
     bool InhibitEntitySpawn(idDict& args);
     template<class... A> void Warning(const char*,A...) {}
 } gameLocal;
+// convoy2b's campaign-only actor suppression (a developer cvar, off by default)
+static bool OpenQ4_ShouldSuppressConvoy2bActorSpawn(const idDict&) { return false; }
 struct idEntity {};
 struct idMultiplayerGame {
     idEntity* flagEntities[MAX_CTF_FLAGS] = {};
@@ -172,15 +174,17 @@ int main() {
 
 
 def main() -> None:
-    local = (ROOT / "src/mpgame/Game_local.cpp").read_text(encoding="utf-8")
-    mp = (ROOT / "src/mpgame/MultiplayerGame.cpp").read_text(encoding="utf-8")
-    types = (ROOT / "src/mpgame/mp/GameTypes.cpp").read_text(encoding="utf-8")
+    local = (ROOT / "src/game/Game_local.cpp").read_text(encoding="utf-8")
+    mp = (ROOT / "src/game/MultiplayerGame.cpp").read_text(encoding="utf-8")
+    types = (ROOT / "src/game/mp/GameTypes.cpp").read_text(encoding="utf-8")
     begin = types.index("static const mpGameTypeInfo_t mpGameTypeInfoTable[]")
     end = types.index("\n/*", types.index("const int mpNumGameTypeInfo", begin))
     definitions = types[begin:end] + "\n".join(function(types, signature) for signature in (
         "const mpGameTypeInfo_t *MPGameType(", "bool MPGameTypeIsSelectable(", "bool MPGameTypeHasAny(",
     ))
-    bodies = function(local, "static void AddMissingNeutralFlag(") + function(local, "bool idGameLocal::InhibitEntitySpawn(")
+    # The fixture supplies declared ammo only.
+    bodies = "static bool OpenQ4_PickupAmmoUndeclared(const char*) { return false; }\n"
+    bodies += function(local, "static void AddMissingNeutralFlag(") + function(local, "bool idGameLocal::InhibitEntitySpawn(")
     bodies += function(mp, "void idMultiplayerGame::SetFlagEntity(") + function(mp, "idEntity* idMultiplayerGame::GetFlagEntity(")
     load = function(local, "void idGameLocal::LoadMap(")
     assert load.index("ApplyEntityStringFiles()") < load.index("AddMissingNeutralFlag( mapFile )") < load.index("numClients = 0")

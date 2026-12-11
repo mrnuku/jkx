@@ -13,8 +13,9 @@ Phase 5).
 - Elite grunts pull with a gravity well, elite gunners spread their fire,
   tactical elites throw grenades (only their model has the animation).
 - Space flyers honour canturn, noFaceEnemy and their master's pitch and roll.
-- The goob gun's burst, burn stacking, alternate muzzle flash and the player's
-  flamethrower pose; the spike's impact force and fixed rotation.
+- The goob gun's burst (its globs cling to what the shot struck), burn
+  stacking, alternate muzzle flash and the player's flamethrower pose; the
+  spike's impact force and fixed rotation.
 - A vehicle's script GUI events and parameters reach its HUD, as the
   expansion's rvVehicle passed them on: m07's race timer and m06's MCC health.
 - m09's flares are not single quads; R_FlareDeform warns once per material.
@@ -28,6 +29,8 @@ Phase 5).
 - Map scripts' g_fov becomes a view offset, and m07's hurt volumes honour
   velscale.
 - The headless test tools the audit relies on stay registered.
+- A script call whose entity argument is gone (a delayed relay's activator
+  gibbed during the delay) passes the world instead of crashing (#266).
 
 None of these keys appears in retail content, so stock behaviour is unchanged,
 except that retail's cinematic harvester no longer fails a turn it has no
@@ -91,6 +94,122 @@ def check_valkaryne() -> None:
                            "Monster_Valkaryne.cpp")
     require_order(lookup, ("gameLocal.program.FindFunction( name )", "ev_namespace", '"::"'),
                   "FindScriptFunctionAnyNamespace")
+    # Docked, she fires all three authored volleys: the action's own draw of
+    # the numbered two, or the death ray one time in three; the windup lock holds.
+    volley = function_body(source, "stateResult_t riMonsterValkaryne::State_Torso_PluginAttackBig(",
+                           "Monster_Valkaryne.cpp")
+    require_order(volley, ("animator.GetAnim( actionAnimNum )", '"plugin_range_attack", 19',
+                           "gameLocal.random.RandomInt( 3 ) != 0", '"plugin_range_attack_big"',
+                           "PlayAnim( ANIMCHANNEL_TORSO, volley", "enemy.fl.lockOrigin = true;"),
+                  "riMonsterValkaryne::State_Torso_PluginAttackBig")
+
+    # Docked and inside her volleys' minimum range she uses the shockwave her
+    # definition still carries the pieces of, on the volleys' timer.
+    require_order(actions, ("if ( docked ) {", "enemy.range < actionPluginAttackBig.minRange",
+                            "actionTimerSpecialAttack.IsDone( actionTime )", '"Torso_PluginShockwave"',
+                            "PerformAction( &actionPluginAttackBig,", "return CheckMobileActions();"),
+                  "riMonsterValkaryne::CheckActions")
+    shock = function_body(source, "stateResult_t riMonsterValkaryne::State_Torso_PluginShockwave(",
+                          "Monster_Valkaryne.cpp")
+    require_order(shock, ('"snd_shockwave"', "VALKARYNE_SHOCKWAVE_WINDUP", '"fx_stomp_wave"',
+                          "PostEventMS( &EV_Valkaryne_Shockwave, 0, origin, VALKARYNE_SHOCKWAVE_START );"),
+                  "riMonsterValkaryne::State_Torso_PluginShockwave")
+    ring = function_body(source, "void riMonsterValkaryne::Event_Shockwave(", "Monster_Valkaryne.cpp")
+    require_order(ring, ("radius > combat.attackRange[1]", '"def_valkarye_shockwave_damage"', "->team == team",
+                         "VALKARYNE_SHOCKWAVE_BELOW", "VALKARYNE_SHOCKWAVE_WIDTH", "FastWorldTrace(",
+                         "ent->Damage( this, this, dir, damageDef, 1.0f, 0 );",
+                         "radius + VALKARYNE_SHOCKWAVE_STEP"),
+                  "riMonsterValkaryne::Event_Shockwave")
+
+    # Undocked: she faces the enemy she last saw, turns in the clips' 45 degree
+    # steps, shoots what her arms cannot reach, reaches as far as her plugged-in
+    # volleys when she cannot close, and never stands with nothing to do. Her
+    # authored action settings are put back after each check.
+    mobile = function_body(source, "bool riMonsterValkaryne::CheckMobileActions(", "Monster_Valkaryne.cpp")
+    require_order(mobile, ("GetBindMaster() != NULL", "combat.tacticalMaskAvailable |= AITACTICAL_MELEE_BIT;",
+                           "TurnToward( enemy.lastKnownPosition );", "delta >= VALKARYNE_TURN_STEP",
+                           '"Torso_TurnRight90"', "delta <= -VALKARYNE_TURN_STEP", '"Torso_TurnLeft90"',
+                           "actionTime - quietActionTime > VALKARYNE_QUIET_TIME",
+                           "enemy.range < authoredMinRange && !TestMelee()", "actionRangedAttack.minRange = 0.0f;",
+                           "actionRangedAttack.maxRange = Max( authoredMaxRange, longReach );",
+                           "const bool acted = idAI::CheckActions();",
+                           "actionRangedAttack.minRange = authoredMinRange;",
+                           "actionRangedAttack.maxRange = authoredMaxRange;",
+                           "actionMeleeAttack.fl.disabled = authoredMeleeOff;",
+                           "combat.attackRange[1] = longReach;", "MoveToEnemy();"),
+                  "riMonsterValkaryne::CheckMobileActions")
+    require(source, "static const float	VALKARYNE_TURN_STEP		= 45.0f;", "the turn clips rotate 45 degrees")
+    # one that was never undocked (Cryofac's) keeps the expansion's turn steps and nothing else
+    require_order(mobile, ("if ( actionRangedAttack.fl.disabled ) {", "lookMax.yaw * VALKARYNE_TURN_FRACTION",
+                           "!enemy.fl.inFov", "return idAI::CheckActions();",
+                           "combat.tacticalMaskAvailable |= AITACTICAL_MELEE_BIT;"),
+                  "riMonsterValkaryne::CheckMobileActions")
+    # her unused actions are switched with her dock state, and the leap gets a range
+    docking = function_body(source, "void riMonsterValkaryne::SetDocked(", "Monster_Valkaryne.cpp")
+    require_order(docking, ("fl.neverDormant = true;", "actionEvadeLeft.fl.disabled = dock;",
+                            "actionEvadeRight.fl.disabled = dock;", "actionJumpBack.fl.disabled = dock;",
+                            "actionLeapAttack.fl.disabled = dock;",
+                            "actionLeapAttack.minRange = actionMeleeAttack.maxRange;",
+                            "actionLeapAttack.maxRange = actionMeleeAttack.maxRange + VALKARYNE_LEAP_MARGIN;"),
+                  "riMonsterValkaryne::SetDocked")
+    protected = function_body(source, "bool riMonsterValkaryne::DamageProtected(", "Monster_Valkaryne.cpp")
+    require(protected, "|| GetBindMaster() != NULL;", "a Valkaryne carried by a script mover is not killed")
+    # none of this is saved: her save layout is the four fields it was
+    save = function_body(source, "void riMonsterValkaryne::Save(", "Monster_Valkaryne.cpp")
+    if [line.strip() for line in save.splitlines() if line.strip()] != [
+            "actionPluginAttackBig.Save( savefile );", "savefile->WriteBool( docked );",
+            "savefile->WriteBool( undockRequested );", "savefile->WriteInt( nextTurnTime );"]:
+        raise AssertionError("riMonsterValkaryne::Save: her save layout changed")
+    # The blast wave: her two undeclared wave clips are added to her model,
+    # and their recoil frame fires ai_valkaryneShots stock blaster bolts,
+    # wearing her two unused effects, in a fan ahead of her.
+    repairs = read("src/game/awakening/ContentRepairs.inl")
+    require_order(repairs, ("const awakeningAuthoredAnim_t *Awakening_AuthoredAnims(",
+                            '"plugin_wave_attack", "models/monsters/valkaryne/plugin_wave_attack.md5anim"',
+                            "frame 1 sound_weapon snd_projectilespread", "frame 96 object_call Frame_BlastWave",
+                            '"ranged_wave_attack", "models/monsters/valkaryne/ranged_wave_attack.md5anim"',
+                            "frame 97 object_call Frame_BlastWave", '"model_monster_q4x_valkaryne"'),
+                  "Awakening_AuthoredAnims")
+    blend = read("src/game/anim/Anim_Blend.cpp")     # its braces in string literals defeat function_body
+    parse = blend[blend.index("bool idDeclModelDef::Parse("):blend.index("idDeclModelDef::Validate")]
+    require_order(parse, ("Awakening_AuthoredAnims( GetName(), numAuthored )", "HasAnim( authored[ i ].name )",
+                          "fileSystem->ReadFile( authored[ i ].file, NULL, NULL ) <= 0",
+                          "clip->NumJoints() != modelHandle->NumJoints()", "ParseAnim( more, numDefaultAnims )",
+                          "// shrink the anim list down to save space"),
+                  "idDeclModelDef::Parse adds authored clips last")
+    require(source, 'static idCVar ai_valkaryneShots( "ai_valkaryneShots", "60", CVAR_GAME | CVAR_INTEGER, '
+                    '"Number of projectiles the Valkaryne shoots", 1, 180 );', "the expansion's unread cvar")
+    require(source, 'STATE( "Frame_BlastWave",		riMonsterValkaryne::Frame_BlastWave )', "the clips' frame command")
+    ready = function_body(source, "bool riMonsterValkaryne::BlastWaveReady(", "Monster_Valkaryne.cpp")
+    require_order(ready, ("gameLocal.time < nextWaveTime", "!IsEnemyVisible()", "enemy.range < actionPluginAttackBig.minRange",
+                          "enemy.range > combat.aggressiveRange", "* viewAxis[ 0 ] <= 0.0f", "return BlastWaveContent();"),
+                  "riMonsterValkaryne::BlastWaveReady")
+    wave = function_body(source, "stateResult_t riMonsterValkaryne::State_Torso_BlastWave(", "Monster_Valkaryne.cpp")
+    require(wave, 'docked ? "plugin_wave_attack" : "ranged_wave_attack"', "the clip for her stance")
+    fire = function_body(source, "void riMonsterValkaryne::FireBlastWave(", "Monster_Valkaryne.cpp")
+    require_order(fire, ("gameLocal.FindEntityDefDict( VALKARYNE_BLASTWAVE_BOLT, false )", "idDict bolt = *base;",
+                         'bolt.Set( "fx_fly", VALKARYNE_BLASTWAVE_FLY );', 'bolt.Set( "fx_impact", VALKARYNE_BLASTWAVE_IMPACT );',
+                         '"l_ranged_barrell_top"', '"r_ranged_barrell_top"', "VALKARYNE_BLASTWAVE_KNEE",
+                         "gameLocal.TracePoint( this, tr, muzzle, target, MASK_SHOT_RENDERMODEL, this );",
+                         "idMath::ClampInt( 1, 180, ai_valkaryneShots.GetInteger() )", "VALKARYNE_BLASTWAVE_FAN",
+                         "CreateProjectile( &bolt, start.endpos, dir );",
+                         "shot->Launch( start.endpos, dir, vec3_origin, 0.0f, power );"),
+                  "riMonsterValkaryne::FireBlastWave")
+    # each bolt does her shockwave's damage as a scale on the stock bolt's own;
+    # the bolts do not take that definition, whose knockback stacks into a fatal fall
+    require_order(fire, ('gameLocal.FindEntityDefDict( bolt.GetString( "def_damage" ), false )',
+                         'spawnArgs.GetString( "def_valkarye_shockwave_damage" )',
+                         'power = wave->GetFloat( "damage" ) / stock->GetFloat( "damage" );'),
+                  "the blast wave's damage")
+    if 'bolt.Set( "def_damage"' in fire:
+        raise AssertionError("riMonsterValkaryne::FireBlastWave: the bolts take a damage definition again")
+    require(source, 'static const char * const	VALKARYNE_BLASTWAVE_BOLT	= "projectile_blaster_base";', "the stock bolt")
+    require_order(actions, ('"Torso_PluginShockwave"', "BlastWaveReady()", "StartBlastWave();",
+                            "PerformAction( &actionPluginAttackBig,"), "the wave takes a plugged-in volley's turn")
+    require_order(mobile, ("actionTime - quietActionTime > VALKARYNE_QUIET_TIME", "!move.fl.moving && BlastWaveReady()",
+                           "StartBlastWave();", "const bool acted = idAI::CheckActions();"), "the wave on foot")
+    # ai_debugActions also traces movement, the tool these were found with
+    require(read("src/game/ai/AI_Actions.cpp"), "void idAI::DebugMoveTrace ( const char* note ) {", "AI_Actions.cpp")
 
 
 def check_target_filter() -> None:
@@ -195,7 +314,8 @@ def check_weapons() -> None:
     projectile = read("src/game/Projectile.cpp")
     require(projectile, 'spawnArgs.GetString("def_impactEntity", spawnArgs.GetString("impactEntity",""))',
             "Projectile.cpp")
-    require(projectile, 'applyRotation		= spawnArgs.GetBool( "applyRotation", "1" );', "Projectile.cpp")
+    require(projectile, 'applyRotation		= gameLocal.isMultiplayer || spawnArgs.GetBool( "applyRotation", "1" );',
+            "Projectile.cpp")
     force = function_body(projectile, "void idProjectile::ApplyImpactForce(", "Projectile.cpp")
     require_order(force, ('spawnArgs.GetFloat( "impactForce", "0" )', "force == 0.0f"),
                   "idProjectile::ApplyImpactForce")
@@ -203,6 +323,25 @@ def check_weapons() -> None:
                                       "bool &hitTeleporter )", "Projectile.cpp"),
             "ApplyImpactForce(ent, collision, dir);", "idProjectile::Collide")
     require(read("src/game/Game_local.cpp"), '!kv->GetKey().Icmp( "impactEntity" )', "Game_local.cpp")
+    # A burst glob is created like any other launch (its clip model has an owner, so the
+    # burst neither collides with itself nor stops on the shooter), and in single player a
+    # glob that would burst on what its parent struck clings to it, its lump with it.
+    burst = function_body(projectile, "void idProjectile::SpawnImpactEntities(", "Projectile.cpp")
+    require_order(burst, ("!gameLocal.isMultiplayer", "spawnProjectile->Create(owner.GetEntity(), origin, direction);",
+                          "spawnProjectile->Launch(", "spawnProjectile->ClingTo( collision, struck );"),
+                  "idProjectile::SpawnImpactEntities")
+    # Clinging, the glob shows its own model: globburn spawns its glob once, in the world,
+    # where it would hang behind a moving enemy. Static surfaces and landings play it.
+    require_order(function_body(projectile, "void idProjectile::ClingTo(", "Projectile.cpp"),
+                  ("Explode( &collision, false, NULL );", "BindToStruck( collision, anchor );", "Show();",
+                   '"fx_impact"'),
+                  "idProjectile::ClingTo")
+    require_order(function_body(projectile, "void idProjectile::LandDroppedGlob(", "Projectile.cpp"),
+                  ("physicsObj.PutToRest();", "Hide();", '"fx_impact"'), "idProjectile::LandDroppedGlob")
+    require(function_body(projectile, "void idProjectile::Think(", "Projectile.cpp"), "DropFromAnchor();",
+            "idProjectile::Think")
+    require_order(function_body(read("src/game/AFEntity.cpp"), "void idAFEntity_Gibbable::Gib(", "AFEntity.cpp"),
+                  ("idProjectile::DropClingingFrom( this );", "PostEventSec( &EV_Gibbed"), "idAFEntity_Gibbable::Gib")
     require(read("src/game/Weapon.cpp"), '"fx_altmuzzleflash"', "Weapon.cpp")
     torso_fire = function_body(read("src/game/Player_States.cpp"), "stateResult_t idPlayer::State_Torso_Fire (",
                                "Player_States.cpp")
@@ -312,8 +451,14 @@ def check_flare_warning() -> None:
     # the last definition is the live one; an older copy sits in a comment above it
     active = deform[deform.rfind("static void R_FlareDeform( drawSurf_t *surf )"):]
     body = function_body(active, "static void R_FlareDeform( drawSurf_t *surf )", "tr_deform.cpp")
+    # The seen-list is a fixed POD table, so exit teardown never frees it after
+    # Mem_Shutdown; recording must stay inside its bounds.
     require_order(body, ("tri->numVerts != 4 || tri->numIndexes != 6",
-                         "warnedMaterials.FindIndex( surf->material ) < 0", "warnedMaterials.Append( surf->material );",
+                         "static const idMaterial *warnedMaterials[64];",
+                         "if ( warnedMaterials[w] == surf->material ) {",
+                         "if ( !alreadyWarned ) {",
+                         "if ( numWarnedMaterials < 64 ) {",
+                         "warnedMaterials[numWarnedMaterials++] = surf->material;",
                          '"R_FlareDeform: not a single quad (%s)"'), "R_FlareDeform")
 
 
@@ -352,8 +497,20 @@ def check_death_callback_killer() -> None:
             "ScriptFuncUtility.h")
 
 
+def check_missing_script_entity() -> None:
+    """m05_bio's relay_alamo_wave_3 ran its call with a gibbed activator (#266)."""
+    source = read("src/game/script/ScriptFuncUtility.cpp")
+    insert = function_body(source, "void rvScriptFuncUtility::InsertEntity(", "ScriptFuncUtility.cpp")
+    require_order(insert, ("if ( parm == NULL ) {", "parm = gameLocal.world;",
+                           "InsertString( parm != NULL ? parm->GetName() : \"\", index );"),
+                  "rvScriptFuncUtility::InsertEntity")
+    if "assert( parm );" in insert:
+        raise SystemExit("rvScriptFuncUtility::InsertEntity: a missing entity is expected, not asserted")
+
+
 def main() -> int:
     check_death_callback_killer()
+    check_missing_script_entity()
     check_valkaryne()
     check_target_filter()
     check_pain_lord()

@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -27,6 +27,7 @@ protected:
 	virtual void		OnUpdatePlayback	( const rvDeclPlaybackData& pbd );
 	virtual void		OnWakeUp			( void );
 	virtual bool		CanTurn				( void ) const;
+	virtual bool		HordeHasRangedAttack( void ) const { return true; }
 
 	rvAIAction			actionBombAttack;
 	rvAIAction			actionBlasterAttack;
@@ -69,9 +70,16 @@ rvMonsterStroggFlyer::rvMonsterStroggFlyer
 ================
 */
 rvMonsterStroggFlyer::rvMonsterStroggFlyer ( ) {
+	velocity.Zero();
 	shotCount = 0;
+	jointGunRight = INVALID_JOINT;
+	jointGunLeft = INVALID_JOINT;
 	lastAttackTime = 0;
 	attackStartTime = 0;
+	blasterAttackDuration = 1000;
+	blasterAttackRate = 250;
+	bombAttackDuration = 1000;
+	bombAttackRate = 250;
 	canTurn = true;
 }
 
@@ -162,7 +170,7 @@ void rvMonsterStroggFlyer::OnWakeUp ( void ) {
 	if ( joint != INVALID_JOINT ) {
 		PlayEffect ( "fx_exhaust", joint, true );
 	}
-	StartSound ( "snd_flyloop", SND_CHANNEL_ANY, 0, false, NULL );
+	StartSound ( "snd_flyloop", SND_CHANNEL_AMBIENT, 0, false, NULL );
 	
 	return idAI::OnWakeUp ( );
 }
@@ -308,6 +316,8 @@ rvMonsterStroggFlyer::State_Killed
 ================
 */
 stateResult_t rvMonsterStroggFlyer::State_Killed ( const stateParms_t& parms ) {
+	StopSound ( SND_CHANNEL_AMBIENT, false );
+	StopEffect ( "fx_exhaust" );
 	gameLocal.PlayEffect ( spawnArgs, "fx_death", GetPhysics()->GetOrigin(), (-GetPhysics()->GetGravityNormal()).ToMat3() );
 	return idAI::State_Killed ( parms );
 }
@@ -329,12 +339,15 @@ stateResult_t rvMonsterStroggFlyer::State_Torso_BlasterAttack ( const stateParms
 			return SRESULT_STAGE ( STAGE_BLASTER );
 		
 		case STAGE_BLASTER:
+			if ( !enemy.ent || !enemy.fl.visible || !enemy.fl.inFov || HordeRangedFireBlocked() ) {
+				return SRESULT_DONE;
+			}
 			lastAttackTime = gameLocal.time;
 			AttackBlaster ( );
 			return SRESULT_STAGE ( STAGE_BLASTERWAIT );
 		
 		case STAGE_BLASTERWAIT:
-			if ( !enemy.fl.inFov || gameLocal.time - attackStartTime > blasterAttackDuration ) {
+			if ( !enemy.ent || !enemy.fl.visible || !enemy.fl.inFov || HordeRangedFireBlocked() || gameLocal.time - attackStartTime > blasterAttackDuration ) {
 				return SRESULT_DONE;
 			}
 			if ( gameLocal.time - lastAttackTime > blasterAttackRate ) {
@@ -362,12 +375,15 @@ stateResult_t rvMonsterStroggFlyer::State_Torso_BombAttack ( const stateParms_t&
 			return SRESULT_STAGE ( STAGE_BOMB );
 		
 		case STAGE_BOMB:
+			if ( !enemy.ent || !enemy.fl.visible || !enemy.fl.inFov || HordeRangedFireBlocked() ) {
+				return SRESULT_DONE;
+			}
 			lastAttackTime = gameLocal.time;
 			AttackBomb ( );
 			return SRESULT_STAGE ( STAGE_BOMBWAIT );
 		
 		case STAGE_BOMBWAIT:
-			if ( !enemy.fl.inFov || gameLocal.time - attackStartTime > bombAttackDuration ) {
+			if ( !enemy.ent || !enemy.fl.visible || !enemy.fl.inFov || HordeRangedFireBlocked() || gameLocal.time - attackStartTime > bombAttackDuration ) {
 				return SRESULT_DONE;
 			}
 			if ( gameLocal.time - lastAttackTime > bombAttackRate ) {

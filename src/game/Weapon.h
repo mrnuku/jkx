@@ -1,5 +1,5 @@
 // RAVEN BEGIN
-// bdube: note that this file is no longer merged with legacy engine updates
+// bdube: note that this file is no longer merged with Doom3 updates
 //
 // MERGE_DATE 9/30/2004
 
@@ -143,7 +143,8 @@ public:
 
 	// Virtual overrides
 	void				Spawn						( void );
-	virtual void Think( void );
+	virtual void		Think						( void );
+	void				ShiftMatchTime				( int deltaMsec );
 
 	virtual int ChargeStart( ) const {
 		return -1;
@@ -158,8 +159,9 @@ public:
 	bool GetNominalShotRay( idVec3 &origin, idVec3 &direction );
 	virtual void		GetDebugInfo				( debugInfoProc_t proc, void* userData );
 	virtual void		SpectatorCycle				( void ) { }
-	// openQ4: true for every weapon now, matching src/mpgame/Weapon.h.  Only consulted
-	// under gameLocal.isMultiplayer, so this tree is unaffected.  See idPlayer::FireWeapon.
+	// openQ4: true for every weapon now.  A multiplayer client drops BUTTON_ATTACK for
+	// the whole of a weapon change, so a weapon that still fires server-side during that
+	// window spends ammo and spawns shots nobody rendered.  See idPlayer::FireWeapon.
 	virtual bool		NoFireWhileSwitching		( void ) const { return true; }
 
 	void				Save						( idSaveGame *savefile ) const;
@@ -205,6 +207,22 @@ public:
 	}
 	bool				IsReloading					( void ) const;
 	bool				IsHolstered					( void ) const;
+	// openQ4: server-side cooldown deadline so bots align single-shot fire with the weapon's real attack gate
+	int					GetNextAttackTime			( void ) const { return nextAttackTime; }
+	// openQ4: true when the weapon will actually accept an attack input this tic
+	// (guards RL clip-thread reloads and NapalmGun post-fire State_Reload where status stays WP_READY)
+	bool				CanFireNow					( void ) const {
+		if ( !IsReady() ) {
+			return false;
+		}
+		if ( ClipSize() > 0 && AmmoInClip() <= 0 ) {
+			return false;
+		}
+		if ( stateThread.CurrentStateIs( "Reload" ) || stateThread.CurrentStateIs( "EmptyReload" ) ) {
+			return false;
+		}
+		return true;
+	}
 	bool				ShowCrosshair				( void ) const;
 	bool				CanDrop						( void ) const;
 	bool				CanZoom						( void ) const;
@@ -220,11 +238,17 @@ public:
 	void				NetReload					( void );
 	void				NetEndReload				( void );
 	void				NetCatchup					( void );
+	// openQ4: a client weapon made for a new life raises from the game time the server's
+	// weapon began its raise, so both reach ready, and fire, on the same frames
+	void				SetNetRaiseStartTime		( int time );
 
 	// Ammo
 	static int			GetAmmoIndexForName			( const char *ammoname );
+	static bool			IsAmmoTypeDeclared			( const char *ammoname );
 	static const char*	GetAmmoNameForIndex			( int index );
 	int					GetAmmoType					( void ) const;
+	// openQ4: what the owner can carry for this weapon
+	int					GetMaxAmmo					( void ) const { return maxAmmo; }
 	int					AmmoAvailable				( void ) const;
 	int					AmmoInClip					( void ) const;
 	void				ResetAmmoClip				( void );
@@ -241,6 +265,13 @@ public:
 	void LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, const idMat3 &muzzleAxis, int num_projectiles,
 							float spread, float fuseOffset, float power, float impactCharge );
 	void				Hitscan						( const idDict& dict, const idVec3& muzzleOrigin, const idMat3& muzzleAxis, int num_hitscans, float spread, float power );
+// openQ4 BEGIN
+	// True on the frame a multiplayer client first predicts its own hit-scan shot.
+	bool				PredictsOwnHitscan			( void ) const;
+	// net_mpHitscanDebug: one line per shot, with the gap from the gun and aim this weapon
+	// holds now when it belongs to the local player.
+	void				LogHitscanDebug				( const char *kind, int hitscanDefIndex, const idVec3 &fxOrigin, const idVec3 &dir, int seed, const idEntity *hit ) const;
+// openQ4 END
 	void				AlertMonsters				( void );
 
 	// Mods
@@ -322,17 +353,31 @@ public:
 	// openQ4 VR: the muzzle where this frame draws the view model at the
 	// weapon hand. False outside hand aim or without a flash joint.
 	bool				GetVRMuzzle					( idVec3 &origin ) const;
+	// openQ4 VR: what this weapon's shot stops at: the hitscan mask, or the
+	// projectile's clip mask. altAttack asks for the alternate attack.
+	int					GetVRShotClipMask			( bool altAttack ) const;
+	// openQ4 VR: keeps an effect leaving the drawn gun (a tracer, a beam) on
+	// the near side of a wall the gun was pushed through (single player).
+	void				ClearVREffectOrigin			( idVec3 &origin ) const;
 	// openQ4 VR: how the view model holds its gun at true scale: the barrel's
 	// direction and the point the right hand grips, in model space; with
 	// leftHand, where the mirrored arms' hand grips it (GetVRArmsMirror).
 	void				GetVRHold					( idVec3 &barrel, idVec3 &grip, bool leftHand = false ) const;
+	// openQ4 VR: true when the weapon is held with both hands on a pistol grip
+	// (such as the Blaster) rather than a rifle foregrip ahead of the hand.
+	bool				IsVRPistolGrip				( void ) const;
 	// openQ4 VR: the mirrored placement of the view model's arms for a
 	// left-handed hold; false when the arms are drawn as modelled.
 	bool				GetVRArmsMirror				( idVec3 &origin, idMat3 &axis, int &armSurfaces ) const;
 	// openQ4 VR: this draw's view model joints with its arms meeting the
 	// body the headset shows (vr_body); NULL to draw the model as it is.
 	const idJointMat *	PoseVRArms					( const idJointMat *joints, int numJoints, const idVec3 &origin, const idMat3 &axis, int &hideSurfaces );
+	static void			ShortenVRViewForearm		( const vrViewArm_t &arm, float scale, idJointMat *joints );
 	bool				VROffHandBusy				( void ) const;
+	// openQ4 VR: the free support hand's index fingertip as this frame drew
+	// it (PoseVRArms), in its controller's frame (forward, left, up; units).
+	// False while that hand is on the gun or was not drawn lately.
+	bool				GetVRFingertip				( idVec3 &local ) const;
 
 	void GetAttackMuzzle( idVec3 &origin, idMat3 &axis );
 	const idMat3 &GetAttackAimAxis( const idMat3 &muzzleAxis ) const;
@@ -444,6 +489,8 @@ public:
 
  	// multiplayer
  	int								clipPredictTime;
+	// openQ4: game time the next raise starts from, -1 for now (SetNetRaiseStartTime)
+	int								netRaiseStartTime;
 
 	// these are the player render view parms, which include bobbing
 	idVec3							playerViewOrigin;
@@ -502,6 +549,7 @@ protected:
 
 	// openQ4 VR: the hold GetVRHold measured from the current view model
 	mutable bool					vrHoldKnown;
+	mutable bool					vrPistolGrip;
 	mutable idVec3					vrHoldBarrel;
 	mutable idVec3					vrHoldGrip;
 	// openQ4 VR: the muzzle in the hold, where the mirrored left hand grips,
@@ -521,6 +569,11 @@ protected:
 	int								vrArmJointCount;
 	float							vrOffHandFree;		// 0 on the gun as animated, 1 with its controller
 	int								vrOffHandTime;
+	// openQ4 VR: the support hand's last two index joints, measured with the
+	// hold, and where the free hand's fingertip was drawn (GetVRFingertip)
+	mutable jointHandle_t			vrFingerJoints[ 2 ];
+	idVec3							vrFingertipLocal;
+	int								vrFingertipTime;	// Sys_Milliseconds of that draw, 0 none
 
 	rvStateThread					stateThread;
 	int								animDoneTime[ANIM_NumAnimChannels];

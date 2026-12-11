@@ -1154,6 +1154,15 @@ bool idRenderModel::BoundsFromJoints( const idJointMat *joints, idBounds &bounds
 
 /*
 ================
+idRenderModel::BoundsFromReferencePose
+================
+*/
+bool idRenderModel::BoundsFromReferencePose( const idJointMat *referenceJoints, const idBounds &referenceBounds, const idJointMat *joints, idBounds &bounds ) const {
+	return false;
+}
+
+/*
+================
 idRenderModel::HasCollisionSurface
 ================
 */
@@ -1449,11 +1458,11 @@ void idRenderModelStatic::Print() const {
 		const idMaterial *material = surf->shader;
 		
 		if ( !tri ) {
-			common->Printf( "%2i: %s, NULL surface geometry\n", i, material->GetName() );
+			common->Printf( "%2i: %s, NULL surface geometry\n", i, material ? material->GetName() : "<NULL>" );
 			continue;
 		}
 
-		common->Printf( "%2i: %5i %5i %s", i, tri->numVerts, tri->numIndexes / 3, material->GetName() );
+		common->Printf( "%2i: %5i %5i %s", i, tri->numVerts, tri->numIndexes / 3, material ? material->GetName() : "<NULL>" );
 		if ( tri->generateNormals ) {
 			common->Printf( " (smoothed)\n" );
 		} else {
@@ -1998,6 +2007,9 @@ void idRenderModelStatic::FinishSurfaces( bool createBackSides ) {
 		bounds.Zero();
 		for ( i = 0 ; i < surfaces.Num() ; i++ ) {
 			const modelSurface_t	*surf = &surfaces[i];
+			if ( surf->geometry == NULL ) {
+				continue;
+			}
 
 			R_BoundTriSurf( surf->geometry );
 			bounds.AddBounds( surf->geometry->bounds );
@@ -2017,7 +2029,7 @@ void idRenderModelStatic::FinishSurfaces( bool createBackSides ) {
 	for ( i = 0 ; i < numOriginalSurfaces ; i++ ) {
 		const modelSurface_t	*surf = &surfaces[i];
 
-		if ( surf->geometry == NULL || surf->shader == NULL ) {
+		if ( surf->geometry == NULL ) {
 			MakeDefaultModel();
 			common->Error( "Model %s, surface %i had NULL geometry", name.c_str(), i );
 		}
@@ -2155,10 +2167,24 @@ bool idRenderModelStatic::ConvertASEToModelSurfaces( const struct aseModel_s *as
 
 	timeStamp = ase->timeStamp;
 
+	// *MATERIAL_REF comes straight from the file. One outside the material
+	// list (a list trimmed by hand, an exporter's quirk) indexed past it and
+	// the garbage was followed as a material; it draws with the first now.
+	for ( i = 0 ; i < ase->objects.Num() ; i++ ) {
+		object = ase->objects[i];
+		if ( ase->materials.Num() > 0 && ( object->materialRef < 0 || object->materialRef >= ase->materials.Num() ) ) {
+			common->Warning( "ConvertASEToModelSurfaces: %s: object %i refers to material %i of %i, using the first",
+				name.c_str(), i, object->materialRef, ase->materials.Num() );
+			object->materialRef = 0;
+		}
+	}
+
 	// the modeling programs can save out multiple surfaces with a common
 	// material, but we would like to mege them together where possible
 	// meaning that this->NumSurfaces() <= ase->objects.currentElements
-	mergeTo = (int *)_alloca( ase->objects.Num() * sizeof( *mergeTo ) ); 
+	idList<int> mergeToStorage;
+	mergeToStorage.SetNum( ase->objects.Num() );
+	mergeTo = mergeToStorage.Ptr(); 
 	surf.geometry = NULL;
 	if ( ase->materials.Num() == 0 ) {
 		// if we don't have any materials, dump everything into a single surface
@@ -2215,8 +2241,15 @@ bool idRenderModelStatic::ConvertASEToModelSurfaces( const struct aseModel_s *as
 	for ( objectNum = 0 ; objectNum < ase->objects.Num() ; objectNum++ ) {
 		object = ase->objects[objectNum];
 		mesh = &object->mesh;
-		material = ase->materials[object->materialRef];
-		im1 = declManager->FindMaterial( material->name );
+		if ( ase->materials.Num() == 0 ) {
+			// a file with no material list draws with the default material
+			// (the single surface made above); there is no entry to read
+			material = NULL;
+			im1 = tr.defaultMaterial;
+		} else {
+			material = ase->materials[object->materialRef];
+			im1 = declManager->FindMaterial( material->name );
+		}
 
 		bool normalsParsed = mesh->normalsParsed;
 
@@ -2470,21 +2503,23 @@ bool idRenderModelStatic::ConvertLWOToModelSurfaces( const struct st_lwObject *l
 
 	// the modeling programs can save out multiple surfaces with a common
 	// material, but we would like to merge them together where possible
-	mergeTo = (int *)_alloca( i * sizeof( mergeTo[0] ) ); 
+	idList<int> mergeToStorage;
+	mergeToStorage.SetNum( i );
+	mergeTo = mergeToStorage.Ptr();
 	memset( &surf, 0, sizeof( surf ) );
 
 	if ( !r_mergeModelSurfaces.GetBool() ) {
 		// don't merge any
 		for ( lwoSurf = lwo->surf, i = 0; lwoSurf; lwoSurf = lwoSurf->next, i++ ) {
 			mergeTo[i] = i;
-			surf.shader = declManager->FindMaterial( lwoSurf->name );
+			surf.shader = declManager->FindMaterial( lwoSurf->name ? lwoSurf->name : "" );
 			surf.id = this->NumSurfaces();
 			this->AddSurface( surf );
 		}
 	} else {
 		// search for material matches
 		for ( lwoSurf = lwo->surf, i = 0; lwoSurf; lwoSurf = lwoSurf->next, i++ ) {
-			im1 = declManager->FindMaterial( lwoSurf->name );
+			im1 = declManager->FindMaterial( lwoSurf->name ? lwoSurf->name : "" );
 			if ( im1->IsDiscrete() ) {
 				// flares, autosprites, etc
 				j = this->NumSurfaces();
@@ -2516,7 +2551,7 @@ bool idRenderModelStatic::ConvertLWOToModelSurfaces( const struct st_lwObject *l
 	lwLayer *layer = lwo->layer;
 
 	// vertex positions
-	if ( layer->point.count <= 0 ) {
+	if ( !layer || layer->point.count <= 0 || layer->point.pt == NULL || layer->polygon.count < 0 || ( layer->polygon.count > 0 && layer->polygon.pol == NULL ) ) {
 		common->Warning( "ConvertLWOToModelSurfaces: model \'%s\' has bad or missing vertex data", name.c_str() );
 		return false;
 	}
@@ -2533,7 +2568,7 @@ bool idRenderModelStatic::ConvertLWOToModelSurfaces( const struct st_lwObject *l
 
 	if ( layer->nvmaps ) {
 		for( lwVMap *vm = layer->vmap; vm; vm = vm->next ) {
-			if ( vm->type == LWID_('T','X','U','V') ) {
+			if ( vm->type == LWID_('T','X','U','V') && vm->val != NULL && vm->dim >= 2 ) {
 				numTVertexes += vm->nverts;
 			}
 		}
@@ -2543,7 +2578,7 @@ bool idRenderModelStatic::ConvertLWOToModelSurfaces( const struct st_lwObject *l
 		tvList = (idVec2 *)Mem_Alloc( numTVertexes * sizeof( tvList[0] ) );
 		int offset = 0;
 		for( lwVMap *vm = layer->vmap; vm; vm = vm->next ) {
-			if ( vm->type == LWID_('T','X','U','V') ) {
+			if ( vm->type == LWID_('T','X','U','V') && vm->val != NULL && vm->dim >= 2 ) {
 	  			vm->offset = offset;
 		  		for ( k = 0; k < vm->nverts; k++ ) {
 		  		   	tvList[k + offset].x = vm->val[k][0];
@@ -2658,8 +2693,13 @@ bool idRenderModelStatic::ConvertLWOToModelSurfaces( const struct st_lwObject *l
 	}
 
 	// build the surfaces
+	auto clampColorByte = []( float v ) -> byte {
+		return std::isfinite( v )
+			? static_cast<byte>( idMath::ClampInt( 0, 255, idMath::Ftoi( v * 255.0f ) ) )
+			: 0;
+	};
 	for ( lwoSurf = lwo->surf, i = 0; lwoSurf; lwoSurf = lwoSurf->next, i++ ) {
-		im1 = declManager->FindMaterial( lwoSurf->name );
+		im1 = declManager->FindMaterial( lwoSurf->name ? lwoSurf->name : "" );
 
 		bool normalsParsed = true;
 
@@ -2701,8 +2741,19 @@ bool idRenderModelStatic::ConvertLWOToModelSurfaces( const struct st_lwObject *l
 				continue;	// defensive: buckets are per surface
 			}
 
-			if ( poly->nverts != 3 ) {
+			if ( poly->nverts != 3 || poly->v == NULL ) {
 				common->Warning( "ConvertLWOToModelSurfaces: model %s has too many verts for a poly! Make sure you triplet it down", name.c_str() );
+				continue;
+			}
+			bool validPolyVerts = true;
+			for ( k = 0; k < 3; k++ ) {
+				if ( poly->v[k].index < 0 || poly->v[k].index >= layer->point.count ) {
+					validPolyVerts = false;
+					break;
+				}
+			}
+			if ( !validPolyVerts ) {
+				common->Warning( "ConvertLWOToModelSurfaces: model %s has out-of-range vertex index", name.c_str() );
 				continue;
 			}
 
@@ -2719,9 +2770,9 @@ bool idRenderModelStatic::ConvertLWOToModelSurfaces( const struct st_lwObject *l
 
 				tv = 0;
 
-				color[0] = lwoSurf->color.rgb[0] * 255;
-				color[1] = lwoSurf->color.rgb[1] * 255;
-				color[2] = lwoSurf->color.rgb[2] * 255;
+				color[0] = clampColorByte( lwoSurf->color.rgb[0] );
+				color[1] = clampColorByte( lwoSurf->color.rgb[1] );
+				color[2] = clampColorByte( lwoSurf->color.rgb[2] );
 				color[3] = 255;
 
 				// first set attributes from the vertex
@@ -2729,13 +2780,18 @@ bool idRenderModelStatic::ConvertLWOToModelSurfaces( const struct st_lwObject *l
 				int nvm;
 				for ( nvm = 0; nvm < pt->nvmaps; nvm++ ) {
 					lwVMapPt *vm = &pt->vm[nvm];
+					if ( vm->vmap == NULL ) {
+						continue;
+					}
 
-					if ( vm->vmap->type == LWID_('T','X','U','V') ) {
+					if ( vm->vmap->type == LWID_('T','X','U','V') && vm->vmap->val != NULL && vm->vmap->dim >= 2
+							&& vm->index >= 0 && vm->index + vm->vmap->offset < numTVertexes ) {
 						tv = tvRemap[vm->index + vm->vmap->offset];
 					}
-					if ( vm->vmap->type == LWID_('R','G','B','A') ) {
+					if ( vm->vmap->type == LWID_('R','G','B','A') && vm->vmap->val != NULL && vm->vmap->dim >= 4
+							&& vm->index >= 0 && vm->index < vm->vmap->nverts ) {
 						for ( int chan = 0; chan < 4; chan++ ) {
-							color[chan] = 255 * vm->vmap->val[vm->index][chan];
+							color[chan] = clampColorByte( vm->vmap->val[vm->index][chan] );
 						}
 					}
 				}
@@ -2743,13 +2799,18 @@ bool idRenderModelStatic::ConvertLWOToModelSurfaces( const struct st_lwObject *l
 				// then override with polygon attributes
 				for ( nvm = 0; nvm < poly->v[k].nvmaps; nvm++ ) {
 					lwVMapPt *vm = &poly->v[k].vm[nvm];
+					if ( vm->vmap == NULL ) {
+						continue;
+					}
 
-					if ( vm->vmap->type == LWID_('T','X','U','V') ) {
+					if ( vm->vmap->type == LWID_('T','X','U','V') && vm->vmap->val != NULL && vm->vmap->dim >= 2
+							&& vm->index >= 0 && vm->index + vm->vmap->offset < numTVertexes ) {
 						tv = tvRemap[vm->index + vm->vmap->offset];
 					}
-					if ( vm->vmap->type == LWID_('R','G','B','A') ) {
+					if ( vm->vmap->type == LWID_('R','G','B','A') && vm->vmap->val != NULL && vm->vmap->dim >= 4
+							&& vm->index >= 0 && vm->index < vm->vmap->nverts ) {
 						for ( int chan = 0; chan < 4; chan++ ) {
-							color[chan] = 255 * vm->vmap->val[vm->index][chan];
+							color[chan] = clampColorByte( vm->vmap->val[vm->index][chan] );
 						}
 					}
 				}
@@ -2843,9 +2904,15 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 	int j, k;
 	aseModel_t *ase;
 
-	if ( !obj ) {
+	if ( !obj || !obj->layer ) {
 		return NULL;
 	}
+
+	auto clampColorByte = []( float v ) -> byte {
+		return std::isfinite( v )
+			? static_cast<byte>( idMath::ClampInt( 0, 255, idMath::Ftoi( v * 255.0f ) ) )
+			: 0;
+	};
 
 	// NOTE: using new operator because aseModel_t contains idList class objects
 	ase = new aseModel_t;
@@ -2857,7 +2924,7 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 	for ( lwSurface *surf = obj->surf; surf; surf = surf->next ) {
 
 		aseMaterial_t *mat = (aseMaterial_t *)Mem_ClearedAlloc( sizeof( *mat ) );
-		idStr::Copynz( mat->name, surf->name, sizeof( mat->name ) );
+		idStr::Copynz( mat->name, surf->name ? surf->name : "", sizeof( mat->name ) );
 		mat->uTiling = mat->vTiling = 1;
 		mat->angle = mat->uOffset = mat->vOffset = 0;
 		ase->materials.Append( mat );
@@ -2870,22 +2937,22 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 		aseMesh_t *mesh = &object->mesh;
 		ase->objects.Append( object );
 
-		mesh->numFaces = layer->polygon.count;
+		mesh->numFaces = Max( 0, layer->polygon.count );
 		mesh->numTVFaces = mesh->numFaces;
-		mesh->faces = (aseFace_t *)Mem_Alloc( mesh->numFaces  * sizeof( mesh->faces[0] ) );
+		mesh->faces = ( mesh->numFaces > 0 ) ? (aseFace_t *)Mem_ClearedAlloc( mesh->numFaces * sizeof( mesh->faces[0] ) ) : NULL;
 
-		mesh->numVertexes = layer->point.count;
-		mesh->vertexes = (idVec3 *)Mem_Alloc( mesh->numVertexes * sizeof( mesh->vertexes[0] ) );
+		mesh->numVertexes = Max( 0, layer->point.count );
+		mesh->vertexes = ( mesh->numVertexes > 0 ) ? (idVec3 *)Mem_ClearedAlloc( mesh->numVertexes * sizeof( mesh->vertexes[0] ) ) : NULL;
 
 		// vertex positions
-		if ( layer->point.count <= 0 ) {
+		if ( layer->point.count <= 0 || layer->point.pt == NULL ) {
 			common->Warning( "ConvertLWOToASE: model \'%s\' has bad or missing vertex data", name.c_str() );
-		}
-
-		for ( j = 0; j < layer->point.count; j++ ) {
-			mesh->vertexes[j].x = layer->point.pt[j].pos[0];
-			mesh->vertexes[j].y = layer->point.pt[j].pos[2];
-			mesh->vertexes[j].z = layer->point.pt[j].pos[1];
+		} else {
+			for ( j = 0; j < layer->point.count; j++ ) {
+				mesh->vertexes[j].x = layer->point.pt[j].pos[0];
+				mesh->vertexes[j].y = layer->point.pt[j].pos[2];
+				mesh->vertexes[j].z = layer->point.pt[j].pos[1];
+			}
 		}
 
 		// vertex texture coords
@@ -2893,7 +2960,7 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 
 		if ( layer->nvmaps ) {
 		  	for( lwVMap *vm = layer->vmap; vm; vm = vm->next ) {
-				if ( vm->type == LWID_('T','X','U','V') ) {
+				if ( vm->type == LWID_('T','X','U','V') && vm->val != NULL && vm->dim >= 2 ) {
 					mesh->numTVertexes += vm->nverts;
 				}
 			}
@@ -2903,7 +2970,7 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 		  	mesh->tvertexes = (idVec2 *)Mem_Alloc( mesh->numTVertexes * sizeof( mesh->tvertexes[0] ) );
 		  	int offset = 0;
 		  	for( lwVMap *vm = layer->vmap; vm; vm = vm->next ) {
-				if ( vm->type == LWID_('T','X','U','V') ) {
+				if ( vm->type == LWID_('T','X','U','V') && vm->val != NULL && vm->dim >= 2 ) {
 	  				vm->offset = offset;
 		  			for ( k = 0; k < vm->nverts; k++ ) {
 		  		   		mesh->tvertexes[k + offset].x = vm->val[k][0];
@@ -2923,15 +2990,25 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 
 		// triangles
 		int faceIndex = 0;
-		for ( j = 0; j < layer->polygon.count; j++ ) {
+		for ( j = 0; layer->polygon.pol != NULL && layer->point.pt != NULL && j < layer->polygon.count; j++ ) {
 			lwPolygon *poly = &layer->polygon.pol[j];
 
 			if ( poly->surf != surf ) {
 				continue;
 			}
 
-			if ( poly->nverts != 3 ) {
+			if ( poly->nverts != 3 || poly->v == NULL ) {
 				common->Warning( "ConvertLWOToASE: model %s has too many verts for a poly! Make sure you triplet it down", fileName );
+				continue;
+			}
+			bool validPolyVerts = true;
+			for ( k = 0; k < 3; k++ ) {
+				if ( poly->v[k].index < 0 || poly->v[k].index >= layer->point.count ) {
+					validPolyVerts = false;
+					break;
+				}
+			}
+			if ( !validPolyVerts ) {
 				continue;
 			}
 	
@@ -2950,9 +3027,9 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 				// complete fallbacks
 				mesh->faces[faceIndex].tVertexNum[k] = 0;
 
-				mesh->faces[faceIndex].vertexColors[k][0] = surf->color.rgb[0] * 255;
-				mesh->faces[faceIndex].vertexColors[k][1] = surf->color.rgb[1] * 255;
-				mesh->faces[faceIndex].vertexColors[k][2] = surf->color.rgb[2] * 255;
+				mesh->faces[faceIndex].vertexColors[k][0] = clampColorByte( surf->color.rgb[0] );
+				mesh->faces[faceIndex].vertexColors[k][1] = clampColorByte( surf->color.rgb[1] );
+				mesh->faces[faceIndex].vertexColors[k][2] = clampColorByte( surf->color.rgb[2] );
 				mesh->faces[faceIndex].vertexColors[k][3] = 255;
 
 				// first set attributes from the vertex
@@ -2960,13 +3037,18 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 				int nvm;
 				for ( nvm = 0; nvm < pt->nvmaps; nvm++ ) {
 					lwVMapPt *vm = &pt->vm[nvm];
+					if ( vm->vmap == NULL ) {
+						continue;
+					}
 
-					if ( vm->vmap->type == LWID_('T','X','U','V') ) {
+					if ( vm->vmap->type == LWID_('T','X','U','V') && vm->vmap->val != NULL && vm->vmap->dim >= 2
+							&& vm->index >= 0 && vm->index + vm->vmap->offset < mesh->numTVertexes ) {
 						mesh->faces[faceIndex].tVertexNum[k] = vm->index + vm->vmap->offset;
 					}
-					if ( vm->vmap->type == LWID_('R','G','B','A') ) {
+					if ( vm->vmap->type == LWID_('R','G','B','A') && vm->vmap->val != NULL && vm->vmap->dim >= 4
+							&& vm->index >= 0 && vm->index < vm->vmap->nverts ) {
 						for ( int chan = 0; chan < 4; chan++ ) {
-							mesh->faces[faceIndex].vertexColors[k][chan] = 255 * vm->vmap->val[vm->index][chan];
+							mesh->faces[faceIndex].vertexColors[k][chan] = clampColorByte( vm->vmap->val[vm->index][chan] );
 						}
 					}
 				}
@@ -2974,13 +3056,18 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 				// then override with polygon attributes
 				for ( nvm = 0; nvm < poly->v[k].nvmaps; nvm++ ) {
 					lwVMapPt *vm = &poly->v[k].vm[nvm];
+					if ( vm->vmap == NULL ) {
+						continue;
+					}
 
-					if ( vm->vmap->type == LWID_('T','X','U','V') ) {
+					if ( vm->vmap->type == LWID_('T','X','U','V') && vm->vmap->val != NULL && vm->vmap->dim >= 2
+							&& vm->index >= 0 && vm->index + vm->vmap->offset < mesh->numTVertexes ) {
 						mesh->faces[faceIndex].tVertexNum[k] = vm->index + vm->vmap->offset;
 					}
-					if ( vm->vmap->type == LWID_('R','G','B','A') ) {
+					if ( vm->vmap->type == LWID_('R','G','B','A') && vm->vmap->val != NULL && vm->vmap->dim >= 4
+							&& vm->index >= 0 && vm->index < vm->vmap->nverts ) {
 						for ( int chan = 0; chan < 4; chan++ ) {
-							mesh->faces[faceIndex].vertexColors[k][chan] = 255 * vm->vmap->val[vm->index][chan];
+							mesh->faces[faceIndex].vertexColors[k][chan] = clampColorByte( vm->vmap->val[vm->index][chan] );
 						}
 					}
 				}
@@ -2992,10 +3079,15 @@ struct aseModel_s *idRenderModelStatic::ConvertLWOToASE( const struct st_lwObjec
 		mesh->numFaces = faceIndex;
 		mesh->numTVFaces = faceIndex;
 
-		aseFace_t *newFaces = ( aseFace_t* )Mem_Alloc( mesh->numFaces * sizeof ( mesh->faces[0] ) );
-		memcpy( newFaces, mesh->faces, sizeof( mesh->faces[0] ) * mesh->numFaces );
-		Mem_Free( mesh->faces );
-		mesh->faces = newFaces;
+		if ( mesh->numFaces > 0 ) {
+			aseFace_t *newFaces = ( aseFace_t* )Mem_Alloc( mesh->numFaces * sizeof ( mesh->faces[0] ) );
+			memcpy( newFaces, mesh->faces, sizeof( mesh->faces[0] ) * mesh->numFaces );
+			Mem_Free( mesh->faces );
+			mesh->faces = newFaces;
+		} else if ( mesh->faces != NULL ) {
+			Mem_Free( mesh->faces );
+			mesh->faces = NULL;
+		}
 	}
 
 	return ase;
@@ -3043,7 +3135,9 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 	// the modeling programs can save out multiple surfaces with a common
 	// material, but we would like to mege them together where possible
 	// meaning that this->NumSurfaces() <= ma->objects.currentElements
-	mergeTo = (int *)_alloca( ma->objects.Num() * sizeof( *mergeTo ) ); 
+	idList<int> mergeToStorage;
+	mergeToStorage.SetNum( ma->objects.Num() );
+	mergeTo = mergeToStorage.Ptr(); 
 
 	surf.geometry = NULL;
 	if ( ma->materials.Num() == 0 ) {
@@ -3059,7 +3153,7 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 		for ( i = 0 ; i < ma->objects.Num() ; i++ ) { 
 			mergeTo[i] = i;
 			object = ma->objects[i];
-			if(object->materialRef >= 0) {
+			if ( object->materialRef >= 0 && object->materialRef < ma->materials.Num() ) {
 				material = ma->materials[object->materialRef];
 				surf.shader = declManager->FindMaterial( material->name );
 			} else {
@@ -3072,7 +3166,7 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 		// search for material matches
 		for ( i = 0 ; i < ma->objects.Num() ; i++ ) { 
 			object = ma->objects[i];
-			if(object->materialRef >= 0) {
+			if ( object->materialRef >= 0 && object->materialRef < ma->materials.Num() ) {
 				material = ma->materials[object->materialRef];
 				im1 = declManager->FindMaterial( material->name );
 			} else {
@@ -3109,7 +3203,7 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 	for ( objectNum = 0 ; objectNum < ma->objects.Num() ; objectNum++ ) {
 		object = ma->objects[objectNum];
 		mesh = &object->mesh;
-		if(object->materialRef >= 0) {
+		if ( object->materialRef >= 0 && object->materialRef < ma->materials.Num() ) {
 			material = ma->materials[object->materialRef];
 			im1 = declManager->FindMaterial( material->name );
 		} else {
@@ -3123,6 +3217,14 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 		const char *rb = im1->GetRenderBump();
 		if ( rb && rb[0] ) {
 			normalsParsed = false;
+		}
+
+		if ( mesh->numVertexes <= 0 || mesh->vertexes == NULL || mesh->numFaces <= 0 || mesh->faces == NULL ) {
+			modelSurf = &this->surfaces[mergeTo[ objectNum ]];
+			if ( !modelSurf->geometry ) {
+				modelSurf->geometry = R_AllocStaticTriSurf();
+			}
+			continue;
 		}
 
 		// It seems like the tools our artists are using often generate
@@ -3152,24 +3254,27 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 			}
 		}
 
-		tvRemap = (int *)R_StaticAlloc( mesh->numTVertexes * sizeof( tvRemap[0] ) );
+		tvRemap = NULL;
+		if ( mesh->numTVertexes > 0 && mesh->tvertexes != NULL ) {
+			tvRemap = (int *)R_StaticAlloc( mesh->numTVertexes * sizeof( tvRemap[0] ) );
 
-		if ( fastLoad ) {
-			// renderbump doesn't care about vertex count
-			for ( j = 0; j < mesh->numTVertexes; j++ ) {
-				tvRemap[j] = j;
-			}
-		} else {
-			float texCoordEpsilon = r_slopTexCoord.GetFloat();
-			float expand = 2 * 32 * texCoordEpsilon;
-			idVec2 mins, maxs;
+			if ( fastLoad ) {
+				// renderbump doesn't care about vertex count
+				for ( j = 0; j < mesh->numTVertexes; j++ ) {
+					tvRemap[j] = j;
+				}
+			} else {
+				float texCoordEpsilon = r_slopTexCoord.GetFloat();
+				float expand = 2 * 32 * texCoordEpsilon;
+				idVec2 mins, maxs;
 
-			SIMDProcessor->MinMax( mins, maxs, mesh->tvertexes, mesh->numTVertexes );
-			mins -= idVec2( expand, expand );
-			maxs += idVec2( expand, expand );
-			texCoordSubset.Init( mins, maxs, 32, 1024 );
-			for ( j = 0; j < mesh->numTVertexes; j++ ) {
-				tvRemap[j] = texCoordSubset.FindVector( mesh->tvertexes, j, texCoordEpsilon );
+				SIMDProcessor->MinMax( mins, maxs, mesh->tvertexes, mesh->numTVertexes );
+				mins -= idVec2( expand, expand );
+				maxs += idVec2( expand, expand );
+				texCoordSubset.Init( mins, maxs, 32, 1024 );
+				for ( j = 0; j < mesh->numTVertexes; j++ ) {
+					tvRemap[j] = texCoordSubset.FindVector( mesh->tvertexes, j, texCoordEpsilon );
+				}
 			}
 		}
 
@@ -3201,6 +3306,11 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 				v = mesh->faces[j].vertexNum[k];
 
 				if ( v < 0 || v >= mesh->numVertexes ) {
+					R_FreeStaticTriSurf( tri );
+					R_StaticFree( mvTable );
+					R_StaticFree( mvHash );
+					if ( tvRemap != NULL ) { R_StaticFree( tvRemap ); }
+					R_StaticFree( vRemap );
 					common->Error( "ConvertMAToModelSurfaces: bad vertex index in MA file %s", name.c_str() );
 				}
 
@@ -3208,9 +3318,14 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 				v = vRemap[v];
 
 				// we may or may not have texcoords to compare
-				if ( mesh->numTVertexes != 0 ) {
+				if ( mesh->numTVertexes > 0 && tvRemap != NULL ) {
 					tv = mesh->faces[j].tVertexNum[k];
 					if ( tv < 0 || tv >= mesh->numTVertexes ) {
+						R_FreeStaticTriSurf( tri );
+						R_StaticFree( mvTable );
+						R_StaticFree( mvHash );
+						R_StaticFree( tvRemap );
+						R_StaticFree( vRemap );
 						common->Error( "ConvertMAToModelSurfaces: bad tex coord index in MA file %s", name.c_str() );
 					}
 					// collapse the tex coord if it was slightly offset
@@ -3224,9 +3339,11 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 
 				//BSM: Todo: Fix the vertex colors
 				// we may or may not have colors to compare
-				if ( mesh->faces[j].vertexColors[k] != -1 && mesh->faces[j].vertexColors[k] != -999 ) {
-
-					color = &mesh->colors[mesh->faces[j].vertexColors[k]*4];
+				const int colorIdx = mesh->faces[j].vertexColors[k];
+				if ( colorIdx != -1 && colorIdx != -999 && mesh->colors != NULL && colorIdx >= 0 && colorIdx < mesh->numColors ) {
+					color = &mesh->colors[colorIdx * 4];
+				} else {
+					color = identityColor;
 				}
 
 				// find a matching vert
@@ -3300,7 +3417,7 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 			tri->verts[ j ].xyz = mesh->vertexes[ mv->v ];
 			tri->verts[ j ].normal = mv->normal;
 			*(unsigned *)tri->verts[j].color = *(unsigned *)mv->color;
-			if ( mesh->numTVertexes != 0 ) {
+			if ( mesh->numTVertexes > 0 && mesh->tvertexes != NULL ) {
 				const idVec2 &tv = mesh->tvertexes[ mv->tv ];
 				float u = tv.x * uTiling + uOffset;
 				float v = tv.y * vTiling + vOffset;
@@ -3311,7 +3428,9 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 
 		R_StaticFree( mvTable );
 		R_StaticFree( mvHash );
-		R_StaticFree( tvRemap );
+		if ( tvRemap != NULL ) {
+			R_StaticFree( tvRemap );
+		}
 		R_StaticFree( vRemap );
 
 		// see if we need to merge with a previous surface of the same material
@@ -3331,6 +3450,30 @@ bool idRenderModelStatic::ConvertMAToModelSurfaces (const struct maModel_s *ma )
 
 /*
 =================
+R_ConvertedModelIsUsable
+
+The converters add their surfaces first and fill them afterwards, and they
+can give up in between (a LightWave object whose first layer has no points:
+the geometry is on another layer). Their result was ignored, FinishSurfaces
+then met a surface with no geometry and dropped the whole map load. A model
+left like that fails to load instead and becomes the default model. A
+converter that gave up before it added anything still leaves an empty model.
+=================
+*/
+static bool R_ConvertedModelIsUsable( const idRenderModelStatic &model, bool converted ) {
+	if ( converted ) {
+		return true;
+	}
+	for ( int i = 0; i < model.NumSurfaces(); i++ ) {
+		if ( model.Surface( i )->geometry == NULL ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/*
+=================
 idRenderModelStatic::LoadASE
 =================
 */
@@ -3342,11 +3485,11 @@ bool idRenderModelStatic::LoadASE( const char *fileName ) {
 		return false;
 	}
 
-	ConvertASEToModelSurfaces( ase );
+	const bool converted = ConvertASEToModelSurfaces( ase );
 
 	ASE_Free( ase );
 
-	return true;
+	return R_ConvertedModelIsUsable( *this, converted );
 }
 
 /*
@@ -3364,11 +3507,11 @@ bool idRenderModelStatic::LoadLWO( const char *fileName ) {
 		return false;
 	}
 
-	ConvertLWOToModelSurfaces( lwo );
+	const bool converted = ConvertLWOToModelSurfaces( lwo );
 
 	lwFreeObject( lwo );
 
-	return true;
+	return R_ConvertedModelIsUsable( *this, converted );
 }
 
 /*
@@ -3384,11 +3527,11 @@ bool idRenderModelStatic::LoadMA( const char *fileName ) {
 		return false;
 	}
 
-	ConvertMAToModelSurfaces( ma );
+	const bool converted = ConvertMAToModelSurfaces( ma );
 
 	MA_Free( ma );
 
-	return true;
+	return R_ConvertedModelIsUsable( *this, converted );
 }
 
 /*
@@ -3399,23 +3542,30 @@ USGS height map data for megaTexture experiments
 =================
 */
 bool idRenderModelStatic::LoadFLT( const char *fileName ) {
-	float	*data;
+	float	*data = NULL;
 	int		len;
 
 	len = fileSystem->ReadFile( fileName, (void **)&data );
-	if ( len <= 0 ) {
+	if ( len < 16 || data == NULL ) {
+		if ( data != NULL ) {
+			fileSystem->FreeFile( data );
+		}
 		return false;
 	}
-	int	size = sqrt( len / 4.0f );
+	int	size = (int)sqrt( len / 4.0f );
+	if ( size < 2 || (int64_t)size * (int64_t)size * 4 > (int64_t)len ) {
+		fileSystem->FreeFile( data );
+		return false;
+	}
 
 	// bound the altitudes
 	float min = 9999999;
 	float max = -9999999;
 	for ( int i = 0 ; i < len/4 ; i++ ) {
-	data[i] = BigFloat( data[i] );
-	if ( data[i] == -9999 ) {
-		data[i] = 0;		// unscanned areas
-	}
+		data[i] = BigFloat( data[i] );
+		if ( !std::isfinite( data[i] ) || data[i] == -9999 ) {
+			data[i] = 0;		// unscanned areas
+		}
 
 		if ( data[i] < min ) {
 			min = data[i];
@@ -3428,11 +3578,13 @@ bool idRenderModelStatic::LoadFLT( const char *fileName ) {
 	// write out a gray scale height map
 	byte	*image = (byte *)R_StaticAlloc( len );
 	byte	*image_p = image;
+	const float altRange = max - min;
 	for ( int i = 0 ; i < len/4 ; i++ ) {
-		float v = ( data[i] - min ) / ( max - min );
+		float v = ( altRange > 0.0f ) ? ( data[i] - min ) / altRange : 0.0f;
+		const byte gray = static_cast<byte>( idMath::ClampInt( 0, 255, idMath::Ftoi( v * 255.0f ) ) );
 		image_p[0] =
 		image_p[1] =
-		image_p[2] = v * 255;
+		image_p[2] = gray;
 		image_p[3] = 255;
 		image_p += 4;
 	}
@@ -3459,7 +3611,7 @@ bool idRenderModelStatic::LoadFLT( const char *fileName ) {
 			}
 		}
 
-		for ( maxX = size-1 ; maxX > 0 ; maxX-- ) {
+		for ( maxX = size-1 ; maxX >= 0 ; maxX-- ) {
 			for ( i = 0 ; i < size ; i++ ) {
 				if ( data[i*size + maxX] > 1.0 ) {
 					break;
@@ -3481,7 +3633,7 @@ bool idRenderModelStatic::LoadFLT( const char *fileName ) {
 			}
 		}
 
-		for ( maxY = size-1 ; maxY < size ; maxY-- ) {
+		for ( maxY = size-1 ; maxY >= 0 ; maxY-- ) {
 			for ( i = 0 ; i < size ; i++ ) {
 				if ( data[maxY*size + i] > 1.0 ) {
 					break;
@@ -3493,8 +3645,17 @@ bool idRenderModelStatic::LoadFLT( const char *fileName ) {
 		}
 	}
 
+	if ( minX >= size || maxX < minX || minY >= size || maxY < minY ) {
+		fileSystem->FreeFile( data );
+		return false;
+	}
+
 	int	width = maxX - minX + 1;
 	int height = maxY - minY + 1;
+	if ( width < 2 || height < 2 ) {
+		fileSystem->FreeFile( data );
+		return false;
+	}
 
 //width /= 2;
 	// allocate triangle surface
@@ -3623,6 +3784,9 @@ idRenderModelStatic::ReadFromDemoFile
 ================
 */
 void idRenderModelStatic::ReadFromDemoFile( class idDemoFile *f ) {
+	if ( f == NULL ) {
+		return;
+	}
 	PurgeModel();
 
 	InitEmpty( f->ReadHashString() );
@@ -3644,6 +3808,7 @@ void idRenderModelStatic::ReadFromDemoFile( class idDemoFile *f ) {
 		int numIndexes;
 		f->ReadInt( numIndexes );
 		if ( numIndexes < 0 || numIndexes > 1 << 24 || ( numIndexes % 3 ) != 0 ) {
+			R_FreeStaticTriSurf( tri );
 			common->Error( "idRenderModelStatic::ReadFromDemoFile: bad index count %d", numIndexes );
 		}
 		idList<int> demoIndexes;
@@ -3654,12 +3819,14 @@ void idRenderModelStatic::ReadFromDemoFile( class idDemoFile *f ) {
 		
 		f->ReadInt( tri->numVerts );
 		if ( tri->numVerts < 0 || tri->numVerts > 1 << 20 ) {
+			R_FreeStaticTriSurf( tri );
 			common->Error( "idRenderModelStatic::ReadFromDemoFile: bad vertex count %d", tri->numVerts );
 		}
 		tri->numIndexes = numIndexes;
 		R_AllocStaticTriSurfIndexes( tri, tri->numIndexes );
 		for ( j = 0; j < tri->numIndexes; ++j ) {
 			if ( demoIndexes[j] < 0 || demoIndexes[j] >= tri->numVerts ) {
+				R_FreeStaticTriSurf( tri );
 				common->Error( "idRenderModelStatic::ReadFromDemoFile: bad vertex index %d", demoIndexes[j] );
 			}
 			tri->indexes[j] = (glIndex_t)demoIndexes[j];
@@ -3692,6 +3859,10 @@ idRenderModelStatic::WriteToDemoFile
 void idRenderModelStatic::WriteToDemoFile( class idDemoFile *f ) {
 	int	data[1];
 
+	if ( f == NULL ) {
+		return;
+	}
+
 	// note that it has been updated
 	lastArchivedFrame = tr.frameCount;
 
@@ -3705,12 +3876,20 @@ void idRenderModelStatic::WriteToDemoFile( class idDemoFile *f ) {
 	for ( i = 0 ; i < surfaces.Num() ; i++ ) {
 		const modelSurface_t	*surf = &surfaces[i];
 		
-		f->WriteHashString( surf->shader->GetName() );
+		f->WriteHashString( surf->shader ? surf->shader->GetName() : "_default" );
 		
 		srfTriangles_t *tri = surf->geometry;
+		if ( tri == NULL ) {
+			const int zero = 0;
+			f->WriteInt( zero );
+			f->WriteInt( zero );
+			continue;
+		}
 		f->WriteInt( tri->numIndexes );
-		for ( j = 0; j < tri->numIndexes; ++j )
-			f->WriteInt( (int&)tri->indexes[j] );
+		for ( j = 0; j < tri->numIndexes; ++j ) {
+			const int indexValue = static_cast<int>( tri->indexes[j] );
+			f->WriteInt( indexValue );
+		}
 		f->WriteInt( tri->numVerts );
 		for ( j = 0; j < tri->numVerts; ++j ) {
 			f->WriteVec3( tri->verts[j].xyz );
@@ -3764,7 +3943,9 @@ void idRenderModelStatic::TouchData( void ) {
 
 		// re-find the material to make sure it gets added to the
 		// level keep list
-		declManager->FindMaterial( surf->shader->GetName() );
+		if ( surf->shader != NULL ) {
+			declManager->FindMaterial( surf->shader->GetName() );
+		}
 	}
 }
 

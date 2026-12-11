@@ -71,13 +71,15 @@ int BSE_ParticleTypeSize(int particleType) {
 namespace {
 // Insert after every particle that ends strictly earlier, so the list stays in
 // end-time order with equal end times newest first.
-ID_INLINE void InsertByEndTime(rvParticle*& head, rvParticle*& tail, float& tailEnd, rvParticle* particle) {
+ID_INLINE void InsertByEndTime(rvParticle*& head, rvParticle*& tail, float& tailEnd, rvParticle* particle, bool sorted) {
+	const bool listFast = bse_particleListEarlyOut.GetBool();
 	// openQ4: an emitter's newest particle usually ends last; the walk below would
 	// pass every particle in the list to append it, so append at the tail directly,
 	// comparing with the tail's end time as the segment keeps it. Only a strictly
 	// later end time may skip the walk: an equal one goes before.
-	if (tail && bse_particleListEarlyOut.GetBool() && particle->GetEndTime() > tailEnd) {
+	if (tail && listFast && particle->GetEndTime() > tailEnd) {
 		particle->SetNext(NULL);
+		particle->SetPrev(tail);
 		tail->SetNext(particle);
 		tail = particle;
 		tailEnd = particle->GetEndTime();
@@ -86,11 +88,44 @@ ID_INLINE void InsertByEndTime(rvParticle*& head, rvParticle*& tail, float& tail
 
 	rvParticle* prev = NULL;
 	rvParticle* cur = head;
-	while (cur && particle->GetEndTime() > cur->GetEndTime()) {
-		prev = cur;
-		cur = cur->GetNext();
+	if (sorted && listFast) {
+		// openQ4: with lifetimes that vary, a new particle belongs a little way
+		// in from the tail, behind the few that outlive it. In a list in end-time
+		// order the particles that end strictly earlier are its leading run, so
+		// the last of them is found from the tail, without walking (and missing
+		// the cache on) every older particle from the head. Lists whose end times
+		// are rewritten as they draw (constant segments) are not in order and
+		// keep the walk from the head.
+		prev = tail;
+		while (prev && !(particle->GetEndTime() > prev->GetEndTime())) {
+			prev = prev->GetPrev();
+		}
+		cur = prev ? prev->GetNext() : head;
+#ifdef BSE_VALIDATE_PARTICLE_LISTS
+		{
+			rvParticle* checkPrev = NULL;
+			rvParticle* checkCur = head;
+			while (checkCur && particle->GetEndTime() > checkCur->GetEndTime()) {
+				checkPrev = checkCur;
+				checkCur = checkCur->GetNext();
+			}
+			if (checkPrev != prev || checkCur != cur) {
+				common->Warning("BSE list validation: insertion from the tail found a different place");
+			}
+		}
+#endif
+	}
+	else {
+		while (cur && particle->GetEndTime() > cur->GetEndTime()) {
+			prev = cur;
+			cur = cur->GetNext();
+		}
 	}
 	particle->SetNext(cur);
+	particle->SetPrev(prev);
+	if (cur) {
+		cur->SetPrev(particle);
+	}
 	if (prev) {
 		prev->SetNext(particle);
 	}
@@ -102,6 +137,28 @@ ID_INLINE void InsertByEndTime(rvParticle*& head, rvParticle*& tail, float& tail
 		tailEnd = particle->GetEndTime();
 	}
 }
+
+#ifdef BSE_VALIDATE_PARTICLE_LISTS
+// The used list read forwards must match its back links, tail and count.
+void ValidateUsedList(const char* where, rvParticle* head, rvParticle* tail, int count) {
+	rvParticle* prev = NULL;
+	int walked = 0;
+	for (rvParticle* p = head; p; p = p->GetNext()) {
+		if (p->GetPrev() != prev) {
+			common->Warning("BSE list validation (%s): back link wrong at particle %d", where, walked);
+			return;
+		}
+		prev = p;
+		++walked;
+	}
+	if (prev != tail || walked != count) {
+		common->Warning("BSE list validation (%s): tail or count wrong (%d walked, %d kept)", where, walked, count);
+	}
+}
+#define BSE_VALIDATE_USED_LIST(where) ValidateUsedList(where, mUsedHead, mUsedTail, mUsedCount)
+#else
+#define BSE_VALIDATE_USED_LIST(where)
+#endif
 
 ID_INLINE int GetSegmentParticleCap() {
 	return idMath::ClampInt(0, MAX_PARTICLES, bse_maxParticles.GetInteger());
@@ -126,10 +183,7 @@ ID_INLINE void BSE_BoundTriSurf(srfTriangles_t* tri) {
 		tri->bounds.Clear();
 		return;
 	}
-	tri->bounds.Clear();
-	for (int i = 0; i < tri->numVerts; ++i) {
-		tri->bounds.AddPoint(tri->verts[i].xyz);
-	}
+	BSE_BoundDrawVerts(tri->verts, tri->numVerts, tri->bounds);
 }
 
 void BSESpawnTrace(const char* fmt, ...) {
@@ -165,45 +219,7 @@ rvParticle* rvSegment::InitParticleArray(rvBSE* effect) {
 		return NULL;
 	}
 
-	if (mParticles) {
-		switch (mParticleType) {
-		case PTYPE_LINE:
-			delete[] static_cast<rvLineParticle*>(mParticles);
-			break;
-		case PTYPE_ORIENTED:
-			delete[] static_cast<rvOrientedParticle*>(mParticles);
-			break;
-		case PTYPE_DECAL:
-			delete[] static_cast<rvDecalParticle*>(mParticles);
-			break;
-		case PTYPE_MODEL:
-			delete[] static_cast<rvModelParticle*>(mParticles);
-			break;
-		case PTYPE_LIGHT:
-			delete[] static_cast<rvLightParticle*>(mParticles);
-			break;
-		case PTYPE_ELECTRICITY:
-			delete[] static_cast<rvElectricityParticle*>(mParticles);
-			break;
-		case PTYPE_LINKED:
-			delete[] static_cast<rvLinkedParticle*>(mParticles);
-			break;
-		case PTYPE_ORIENTEDLINKED:
-			delete[] static_cast<sdOrientedLinkedParticle*>(mParticles);
-			break;
-		case PTYPE_DEBRIS:
-			delete[] static_cast<rvDebrisParticle*>(mParticles);
-			break;
-		default:
-			delete[] static_cast<rvSpriteParticle*>(mParticles);
-			break;
-		}
-	}
-	mParticles = NULL;
-	mFreeHead = NULL;
-	mUsedHead = NULL;
-	mUsedTail = NULL;
-	mUsedCount = 0;
+	FreeParticleArray();
 
 	const rvSegmentTemplate* st = GetSegmentTemplate();
 	const int requestedCount = effect->GetLooping() ? mLoopParticleCount : mParticleCount;
@@ -266,7 +282,21 @@ rvParticle* rvSegment::GetFreeParticle(rvBSE* effect) {
 	if (st->GetTemporary()) {
 		particle = mParticles;
 		if (particle) {
+			if (mUsedHead == particle) {
+				particle->Destroy();
+				mUsedHead = NULL;
+				mUsedTail = NULL;
+				mUsedCount = 0;
+				mActiveCount = 0;
+			}
+			if (mFreeHead == particle) {
+				mFreeHead = particle->GetNext();
+				if (mFreeHead == particle) {
+					mFreeHead = NULL;
+				}
+			}
 			particle->SetNext(NULL);
+			particle->SetPrev(NULL);
 		}
 	}
 	else {
@@ -276,6 +306,7 @@ rvParticle* rvSegment::GetFreeParticle(rvBSE* effect) {
 		}
 		mFreeHead = particle->GetNext();
 		particle->SetNext(NULL);
+		particle->SetPrev(NULL);
 	}
 
 	return particle;
@@ -290,17 +321,22 @@ void rvSegment::LinkUsedParticle(rvSegmentTemplate* st, rvParticle* particle) {
 		mUsedTailEnd = particle->GetEndTime();
 		mUsedCount = 1;
 		particle->SetNext(NULL);
+		particle->SetPrev(NULL);
 	}
 	else if (linked || !st->GetComplexParticle()) {
 		if (mUsedTail && st->GetInfiniteDuration()) {
 			// Render pushes a constant segment's end times on each frame.
 			mUsedTailEnd = mUsedTail->GetEndTime();
 		}
-		InsertByEndTime(mUsedHead, mUsedTail, mUsedTailEnd, particle);
+		InsertByEndTime(mUsedHead, mUsedTail, mUsedTailEnd, particle, !st->GetInfiniteDuration());
 		++mUsedCount;
 	}
 	else {
 		particle->SetNext(mUsedHead);
+		particle->SetPrev(NULL);
+		if (mUsedHead) {
+			mUsedHead->SetPrev(particle);
+		}
 		mUsedHead = particle;
 		if (!mUsedTail) {
 			mUsedTail = particle;
@@ -311,6 +347,7 @@ void rvSegment::LinkUsedParticle(rvSegmentTemplate* st, rvParticle* particle) {
 	if (mUsedHead == particle) {
 		mUsedHeadEnd = particle->GetEndTime();
 	}
+	BSE_VALIDATE_USED_LIST("link");
 }
 
 rvParticle* rvSegment::SpawnParticle(rvBSE* effect, rvSegmentTemplate* st, float birthTime, const idVec3& initOffset, const idMat3& initAxis) {
@@ -432,11 +469,13 @@ void rvSegment::UpdateSimpleParticles(float time) {
 			}
 			mUsedHead = p;
 			if (p) {
+				p->SetPrev(NULL);
 				mUsedHeadEnd = p->GetEndTime();
 			}
 			else {
 				mUsedTail = NULL;
 			}
+			BSE_VALIDATE_USED_LIST("retire");
 		}
 		mActiveCount = mUsedCount;
 		return;
@@ -459,6 +498,9 @@ void rvSegment::UpdateSimpleParticles(float time) {
 			else {
 				mUsedHead = next;
 			}
+			if (next) {
+				next->SetPrev(prev);
+			}
 			p->SetNext(mFreeHead);
 			p->Destroy();
 			mFreeHead = p;
@@ -473,6 +515,7 @@ void rvSegment::UpdateSimpleParticles(float time) {
 	if (prev) {
 		mUsedTailEnd = prev->GetEndTime();
 	}
+	BSE_VALIDATE_USED_LIST("simple walk");
 }
 
 void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, float time) {
@@ -516,7 +559,7 @@ void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, flo
 
 		if (smoker && st->mTrailSegmentIndex >= 0) {
 			rvSegment* trail = effect->GetTrailSegment(st->mTrailSegmentIndex);
-			if (trail) {
+			if (trail && trail != this) {
 				p->EmitSmokeParticles(effect, trail, &st->mParticleTemplate, time);
 			}
 		}
@@ -527,6 +570,9 @@ void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, flo
 			}
 			else {
 				mUsedHead = next;
+			}
+			if (next) {
+				next->SetPrev(prev);
 			}
 			p->SetNext(mFreeHead);
 			p->Destroy();
@@ -554,6 +600,7 @@ void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, flo
 	if (mUsedHead) {
 		mUsedHeadEnd = mUsedHead->GetEndTime();
 	}
+	BSE_VALIDATE_USED_LIST("generic walk");
 }
 
 void rvSegment::AddToParticleCount(rvBSE* effect, int count, int loopCount, float duration) {
@@ -568,13 +615,22 @@ void rvSegment::AddToParticleCount(rvBSE* effect, int count, int loopCount, floa
 
 	// ValidateSpawnRates keeps a trail's interval at 0.002s or more; the clamp only
 	// guards a trail name that resolves to a segment with no spawn rate.
-	const int mult = static_cast<int>(ceilf((duration + BSE_FUTURE) / Max(BSE_TIME_EPSILON, mSecondsPerParticle.y))) + 1;
-	mLoopParticleCount += loopCount * mult;
-	mParticleCount += count * mult;
-
 	const int particleCap = GetSegmentParticleCap();
-	mParticleCount = idMath::ClampInt(0, particleCap, mParticleCount);
-	mLoopParticleCount = idMath::ClampInt(0, particleCap, mLoopParticleCount);
+	const float capF = static_cast<float>(particleCap);
+	const float rawSteps = (duration + BSE_FUTURE) / Max(BSE_TIME_EPSILON, mSecondsPerParticle.y);
+	int64_t mult = 1;
+	if (rawSteps > 0.0f) {
+		const float ceilSteps = ceilf(rawSteps);
+		mult = (ceilSteps >= capF) ? static_cast<int64_t>(particleCap) : (static_cast<int64_t>(ceilSteps) + 1);
+	}
+	const int64_t cap64 = static_cast<int64_t>(particleCap);
+	const int64_t addLoop = (loopCount > 0) ? Min<int64_t>(cap64, static_cast<int64_t>(loopCount) * mult) : 0;
+	const int64_t addCount = (count > 0) ? Min<int64_t>(cap64, static_cast<int64_t>(count) * mult) : 0;
+	const int64_t nextLoop = static_cast<int64_t>(mLoopParticleCount) + addLoop;
+	const int64_t nextCount = static_cast<int64_t>(mParticleCount) + addCount;
+
+	mParticleCount = idMath::ClampInt(0, particleCap, static_cast<int>(Min(nextCount, cap64)));
+	mLoopParticleCount = idMath::ClampInt(0, particleCap, static_cast<int>(Min(nextLoop, cap64)));
 }
 
 void rvSegment::CalcTrailCounts(rvBSE* effect, rvSegmentTemplate* st, rvParticleTemplate* pt, float duration) {
@@ -583,7 +639,7 @@ void rvSegment::CalcTrailCounts(rvBSE* effect, rvSegmentTemplate* st, rvParticle
 	}
 	if (st->mTrailSegmentIndex >= 0) {
 		rvSegment* trail = effect->GetTrailSegment(st->mTrailSegmentIndex);
-		if (trail) {
+		if (trail && trail != this) {
 			trail->AddToParticleCount(effect, mParticleCount, mLoopParticleCount, duration);
 		}
 	}
@@ -602,43 +658,10 @@ void rvSegment::RenderMotion(rvBSE* effect, const renderEffect_s* owner, idRende
 		return;
 	}
 
+	const idVec3 localView = owner->axis.Transpose() * (effect->GetViewOrg() - owner->origin);
 	for (rvParticle* p = mUsedHead; p; p = p->GetNext()) {
-		p->RenderMotion(effect, pt, tri, owner, time);
+		p->RenderMotionLocal(effect, pt, tri, localView, time);
 	}
 
 	BSE_BoundTriSurf(tri);
-}
-
-void rvSegment::Sort(const idVec3& eyePos) {
-	if (!mUsedHead || !mUsedHead->GetNext()) {
-		return;
-	}
-
-	rvParticle* sorted = NULL;
-	rvParticle* particle = mUsedHead;
-	while (particle) {
-		rvParticle* next = particle->GetNext();
-		const float dist = particle->UpdateViewDist(eyePos);
-
-		if (!sorted || dist > sorted->UpdateViewDist(eyePos)) {
-			particle->SetNext(sorted);
-			sorted = particle;
-		}
-		else {
-			rvParticle* insertAfter = sorted;
-			while (insertAfter->GetNext()) {
-				rvParticle* compare = insertAfter->GetNext();
-				if (dist > compare->UpdateViewDist(eyePos)) {
-					break;
-				}
-				insertAfter = compare;
-			}
-			particle->SetNext(insertAfter->GetNext());
-			insertAfter->SetNext(particle);
-		}
-
-		particle = next;
-	}
-
-	mUsedHead = sorted;
 }

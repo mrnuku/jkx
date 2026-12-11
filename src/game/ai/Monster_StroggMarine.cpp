@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -42,6 +42,9 @@ private:
 	int					nextShootTime;
 	int					attackRate;
 	jointHandle_t		attackJoint;
+	bool				rangeAttackChanceInverse; // transient, not saved
+	bool				rangeAttackChance; // transient, not saved
+	int					rollFireStartTime; // transient, not saved
 
 	// Actions
 	rvAIAction			actionStrafe;
@@ -79,10 +82,19 @@ rvMonsterStroggMarine::rvMonsterStroggMarine
 ================
 */
 rvMonsterStroggMarine::rvMonsterStroggMarine ( ) {
+	maxShots = 1;
+	minShots = 1;
+	shots = 0;
+	shotsFired = 0;
 	nextShootTime = 0;
+	attackRate = 200;
+	attackJoint = INVALID_JOINT;
 	fireAnimNum = 0;
 	spraySideRight = false;
 	sweepCount = 0;
+	rangeAttackChanceInverse = false;
+	rangeAttackChance = false;
+	rollFireStartTime = 0;
 }
 
 void rvMonsterStroggMarine::InitSpawnArgsVariables( void )
@@ -91,6 +103,9 @@ void rvMonsterStroggMarine::InitSpawnArgsVariables( void )
 	minShots = spawnArgs.GetInt ( "minShots", "1" );
 	attackRate = SEC2MS( spawnArgs.GetFloat( "attackRate", "0.2" ) );
 	attackJoint = animator.GetJointHandle( spawnArgs.GetString( "attackJoint", "muzzle" ) );
+	rangeAttackChanceInverse = spawnArgs.GetBool( "rangeAttackChanceInverse" );
+	rangeAttackChance = spawnArgs.GetBool( "rangeAttackChance" );
+	rollFireStartTime = 0;
 }
 /*
 ================
@@ -165,6 +180,7 @@ rvMonsterStroggMarine::OnStopMoving
 ============
 */
 void rvMonsterStroggMarine::OnStopMoving ( aiMoveCommand_t oldMoveCommand ) {
+	idAI::OnStopMoving ( oldMoveCommand );
 	//MCG - once you get to your position, attack immediately (no pause)
 	//FIXME: Restrict this some?  Not after animmoves?  Not if move was short?  Only in certain tactical states?
 	if ( GetEnemy() )
@@ -204,7 +220,7 @@ bool rvMonsterStroggMarine::CheckAction_JumpBack ( rvAIAction* action, int animN
 	}
 
 	// Can we actually move backwards?
-	if ( !TestAnimMove ( animNum ) ) {
+	if ( animNum != -1 && !TestAnimMove ( animNum ) ) {
 		return false;
 	}
 	return true;
@@ -217,12 +233,15 @@ rvMonsterStroggMarine::CheckAction_EvadeLeft
 */
 bool rvMonsterStroggMarine::CheckAction_EvadeLeft ( rvAIAction* action, int animNum ) {
 	if ( gameLocal.time - pain.lastTakenTime > 1500 ) {
-		if( combat.shotAtAngle >= 0 || gameLocal.time - combat.shotAtTime > 100 ) {
+		if( combat.shotAtTime <= 0 || combat.shotAtAngle >= 0 || gameLocal.time - combat.shotAtTime > 100 ) {
 			return false;
 		}
+	} else if ( gameLocal.random.RandomInt( 2 ) == 0 ) {
+		// Split pain-triggered evades evenly between left and right
+		return false;
 	}
 	// TODO: dont evade unless it was coming from directly in front of us
-	if ( !TestAnimMove ( animNum ) ) {
+	if ( animNum != -1 && !TestAnimMove ( animNum ) ) {
 		return false;
 	}
 	return true;
@@ -235,12 +254,12 @@ rvMonsterStroggMarine::CheckAction_EvadeRight
 */
 bool rvMonsterStroggMarine::CheckAction_EvadeRight ( rvAIAction* action, int animNum ) {
 	if ( gameLocal.time - pain.lastTakenTime > 1500 ) {
-		if( combat.shotAtAngle < 0 || gameLocal.time - combat.shotAtTime > 100 ){
+		if( combat.shotAtTime <= 0 || combat.shotAtAngle < 0 || gameLocal.time - combat.shotAtTime > 100 ){
 			return false;
 		}
 	}
 	// TODO: Dont eveade unless it was coming from directly in front of us
-	if ( !TestAnimMove ( animNum ) ) {
+	if ( animNum != -1 && !TestAnimMove ( animNum ) ) {
 		return false;
 	}
 	return true;
@@ -264,7 +283,7 @@ bool rvMonsterStroggMarine::CheckAction_Strafe ( rvAIAction* action, int animNum
 		return false;
 	}
 
-	if ( !TestAnimMove ( animNum ) ) {
+	if ( animNum != -1 && !TestAnimMove ( animNum ) ) {
 		//well, at least try a new attack position
 		if ( combat.tacticalCurrent == AITACTICAL_RANGED ) {
 			combat.tacticalUpdateTime = 0;
@@ -284,12 +303,12 @@ bool rvMonsterStroggMarine::CheckAction_RangedAttack ( rvAIAction* action, int a
 	if ( !enemy.ent || !enemy.fl.inFov ) {
 		return false;
 	}
-	if ( spawnArgs.GetBool( "rangeAttackChanceInverse" )
+	if ( rangeAttackChanceInverse
 		&& enemy.range-action->minRange > gameLocal.random.RandomFloat()*(action->maxRange-action->minRange) ) {
 		//the father away you are, the more likely you are to not attack
 		return false;
 	}
-	if ( spawnArgs.GetBool( "rangeAttackChance" )
+	if ( rangeAttackChance
 		&& enemy.range-action->minRange < gameLocal.random.RandomFloat()*(action->maxRange-action->minRange) ) {
 		//the closer you are, the more likely you are to not attack
 		return false;
@@ -310,17 +329,20 @@ bool rvMonsterStroggMarine::CheckAction_CrouchRangedAttack ( rvAIAction* action,
 	if ( !IsEnemyRecentlyVisible ( ) || enemy.ent->DistanceTo ( enemy.lastKnownPosition ) > 128.0f ) {
 		return false;
 	}
-	if ( spawnArgs.GetBool( "rangeAttackChanceInverse" )
+	if ( rangeAttackChanceInverse
 		&& enemy.range-action->minRange > gameLocal.random.RandomFloat()*(action->maxRange-action->minRange) ) {
 		//the father away you are, the more likely you are to not attack
 		return false;
 	}
-	if ( spawnArgs.GetBool( "rangeAttackChance" )
+	if ( rangeAttackChance
 		&& enemy.range-action->minRange < gameLocal.random.RandomFloat()*(action->maxRange-action->minRange) ) {
 		//the closer you are, the more likely you are to not attack
 		return false;
 	}
 	if ( animNum != -1 && !CanHitEnemyFromAnim( animNum ) ) {
+		return false;
+	}
+	if ( HordeRangedFireBlocked() ) {
 		return false;
 	}
 	return true;
@@ -333,10 +355,10 @@ rvMonsterStroggMarine::CheckAction_RollAttack
 */
 bool rvMonsterStroggMarine::CheckAction_RollAttack ( rvAIAction* action, int animNum )
 {
-	if ( !enemy.ent || !enemy.fl.inFov || !enemy.fl.visible ) {
+	if ( !enemy.ent || !enemy.fl.inFov || !enemy.fl.visible || HordeRangedFireBlocked() ) {
 		return false;
 	}
-	if ( !TestAnimMove ( animNum ) ) {
+	if ( animNum != -1 && !TestAnimMove ( animNum ) ) {
 		return false;
 	}
 	return true;
@@ -357,6 +379,9 @@ bool rvMonsterStroggMarine::CheckAction_SprayAttack ( rvAIAction* action, int an
 	}
 	if ( GetEnemy()->GetPhysics()->GetLinearVelocity().Compare( vec3_origin ) )
 	{//not moving
+		return false;
+	}
+	if ( HordeRangedFireBlocked() ) {
 		return false;
 	}
 	return true;
@@ -453,15 +478,16 @@ stateResult_t rvMonsterStroggMarine::State_Torso_RollAttack ( const stateParms_t
 			
 		// Wait for roll animation to finish
 		case TORSO_ROLLATTACK_FACE:
-			if ( AnimDone ( ANIMCHANNEL_LEGS, 6 ) ) {
+			if ( AnimDone ( ANIMCHANNEL_TORSO, 6 ) ) {
+				rollFireStartTime = gameLocal.time;
 				return SRESULT_STAGE ( TORSO_ROLLATTACK_FIRE );
 			}
 			return SRESULT_WAIT;
 	
 		// Play fire animation
 		case TORSO_ROLLATTACK_FIRE:
-			if ( !enemy.ent || !enemy.fl.visible )
-			{//whoops! rolled out of LOS
+			if ( !enemy.ent || !enemy.fl.visible || HordeRangedFireBlocked() || ( rollFireStartTime > 0 && gameLocal.time - rollFireStartTime > 1500 ) )
+			{//whoops! rolled out of LOS, behind an ally, or took too long turning
 				return SRESULT_DONE;			
 			}
 			if ( enemy.fl.inFov )
@@ -489,7 +515,7 @@ rvMonsterStroggMarine::CalculateShots
 */
 void rvMonsterStroggMarine::CalculateShots ( void ) {
 	// Random number of shots ( scale by aggression range)
-	shots = (minShots + gameLocal.random.RandomInt(maxShots-minShots+1)) * combat.aggressiveScale;
+	shots = Max( 1, (int)( ( minShots + gameLocal.random.RandomInt( Max( 0, maxShots - minShots ) + 1 ) ) * combat.aggressiveScale ) );
 	
 	// Update the firing animation playback rate
 	/*
@@ -531,6 +557,9 @@ stateResult_t rvMonsterStroggMarine::State_Torso_RangedAttack ( const stateParms
 			DisableAnimState ( ANIMCHANNEL_LEGS );
 
 			fireAnimNum = gameLocal.random.RandomInt(2)+1;
+			if ( fireAnimNum == 2 && !HasAnim( ANIMCHANNEL_TORSO, "range_attack2_loop", true ) ) {
+				fireAnimNum = 1;
+			}
 			CalculateShots();
 			shotsFired = 0;
 
@@ -559,7 +588,7 @@ stateResult_t rvMonsterStroggMarine::State_Torso_RangedAttack ( const stateParms
 			// When the shoot animation is done either play another shot animation
 			// or finish up with post_shooting
 			if ( AnimDone ( ANIMCHANNEL_TORSO, 0 ) ) {
-				if ( shots <= 0 ) {
+				if ( shots <= 0 || !enemy.ent || !enemy.fl.visible || HordeRangedFireBlocked() ) {
 					return SRESULT_STAGE ( STAGE_END );
 				}
 				// If our enemy is no longer in our fov we can stop shooting
@@ -605,6 +634,9 @@ stateResult_t rvMonsterStroggMarine::State_Torso_MovingRangedAttack ( const stat
 			return SRESULT_STAGE ( STAGE_SHOOT );
 			
 		case STAGE_SHOOT:
+			if ( !enemy.ent || !enemy.fl.visible || !enemy.fl.inFov || HordeRangedFireBlocked() ) {
+				return SRESULT_DONE;
+			}
 			shots--;
 			shotsFired++;
 			nextShootTime = gameLocal.GetTime() + attackRate;
@@ -636,7 +668,7 @@ stateResult_t rvMonsterStroggMarine::State_Torso_MovingRangedAttack ( const stat
 			// When the shoot animation is done either play another shot animation
 			// or finish up with post_shooting
 			if ( gameLocal.GetTime() >= nextShootTime ) {
-				if ( shots <= 0 || (!enemy.fl.inFov && shotsFired >= minShots) || !move.fl.running || !move.fl.moving ) {
+				if ( shots <= 0 || !enemy.ent || !enemy.fl.visible || HordeRangedFireBlocked() || (!enemy.fl.inFov && shotsFired >= minShots) || !move.fl.running || !move.fl.moving ) {
 					return SRESULT_DONE;
 				}
 				return SRESULT_STAGE ( STAGE_SHOOT);
@@ -723,7 +755,8 @@ stateResult_t rvMonsterStroggMarine::State_Torso_SprayAttack ( const stateParms_
 		case STAGE_END:
 			if ( AnimDone ( ANIMCHANNEL_TORSO, 0 ) ) {
 				bool curEnemyMovingRight = EnemyMovingToRight();
-				if ( sweepCount < 3 
+				if ( sweepCount < 3
+					&& enemy.ent && enemy.fl.visible && enemy.fl.inFov && !HordeRangedFireBlocked()
 					&& (!gameLocal.random.RandomInt(2) 
 						|| (spraySideRight && !curEnemyMovingRight) 
 						|| (!spraySideRight && curEnemyMovingRight)) )

@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -10,6 +10,7 @@ idInterpreter::idInterpreter()
 ================
 */
 idInterpreter::idInterpreter() {
+	localstackLimit = gameLocal.IsMultiplayerMode() ? LOCALSTACK_SIZE_MULTIPLAYER : LOCALSTACK_SIZE;
 	localstackUsed = 0;
 	terminateOnExit = true;
 	debug = 0;
@@ -166,6 +167,9 @@ void idInterpreter::Restore( idRestoreGame *savefile ) {
 		if ( multiFrameEvent == NULL ) {
 			savefile->Error( "idInterpreter::Restore: unknown multi-frame event '%s'", funcname.c_str() );
 		}
+		if ( instructionPointer < 0 ) {
+			savefile->Error( "idInterpreter::Restore: invalid multi-frame instruction pointer %d", instructionPointer );
+		}
 	} else {
 		multiFrameEvent = NULL;
 	}
@@ -242,7 +246,10 @@ bool idInterpreter::GetRegisterValue( const char *name, idStr &out, int scopeDep
 	
 	if ( scopeDepth == -1 ) {
 		scopeDepth = callStackDepth;
-	}	
+	}
+	if ( scopeDepth < 0 || scopeDepth > callStackDepth ) {
+		return false;
+	}
 	
 	if ( scopeDepth == callStackDepth ) {
 		func = currentFunction;
@@ -342,7 +349,8 @@ bool idInterpreter::GetRegisterValue( const char *name, idStr &out, int scopeDep
 		}
 
 		obj = &entity->scriptObject;
-		if ( !obj ) {
+		if ( !obj || !obj->data || reg.ptrOffset < 0 ||
+			 ( obj->GetTypeDef() && reg.ptrOffset + field->Size() > obj->GetTypeDef()->Size() ) ) {
 			return false;
 		}
 		
@@ -477,8 +485,8 @@ void idInterpreter::StackTrace( void ) const {
 	}
 
 	top = callStackDepth;
-	if ( top >= MAX_STACK_DEPTH ) {
-		top = MAX_STACK_DEPTH - 1;
+	if ( top > MAX_STACK_DEPTH ) {
+		top = MAX_STACK_DEPTH;
 	}
 	
 	if ( !currentFunction ) {
@@ -487,7 +495,7 @@ void idInterpreter::StackTrace( void ) const {
 		gameLocal.Printf( "%12s : %s\n", gameLocal.program.GetFilename( currentFunction->filenum ), currentFunction->Name() );
 	}
 
-	for( i = top; i >= 0; i-- ) {
+	for( i = top - 1; i >= 0; i-- ) {
 		f = callStack[ i ].f;
 		if ( !f ) {
 			gameLocal.Printf( "<NO FUNCTION>\n" );
@@ -509,7 +517,7 @@ void idInterpreter::Error( const char *fmt, ... ) const {
 	char	text[ 1024 ];
 
 	va_start( argptr, fmt );
-	vsprintf( text, fmt, argptr );
+	idStr::vsnPrintf( text, sizeof( text ), fmt, argptr );
 	va_end( argptr );
 
 	StackTrace();
@@ -534,7 +542,7 @@ void idInterpreter::Warning( const char *fmt, ... ) const {
 	char	text[ 1024 ];
 
 	va_start( argptr, fmt );
-	vsprintf( text, fmt, argptr );
+	idStr::vsnPrintf( text, sizeof( text ), fmt, argptr );
 	va_end( argptr );
 
 	if ( ( instructionPointer >= 0 ) && ( instructionPointer < gameLocal.program.NumStatements() ) ) {
@@ -567,7 +575,8 @@ void idInterpreter::DisplayInfo( void ) const {
 			gameLocal.Printf( "%12s : %s\n", gameLocal.program.GetFilename( currentFunction->filenum ), currentFunction->Name() );
 		}
 
-		for( i = callStackDepth; i > 0; i-- ) {
+		const int top = ( callStackDepth > MAX_STACK_DEPTH ) ? MAX_STACK_DEPTH : callStackDepth;
+		for( i = top - 1; i >= 0; i-- ) {
 			gameLocal.Printf( "              " );
 			f = callStack[ i ].f;
 			if ( !f ) {
@@ -588,6 +597,10 @@ Copys the args from the calling thread's stack
 */
 void idInterpreter::ThreadCall( idInterpreter *source, const function_t *func, int args ) {
 	Reset();
+
+	if ( !source || args < 0 || args > source->localstackUsed || args > localstackLimit ) {
+		Error( "ThreadCall: invalid argument size %d", args );
+	}
 
 // RAVEN BEGIN
 // JSinger: Changed to call optimized memcpy
@@ -681,9 +694,15 @@ void idInterpreter::EnterFunction( const function_t *func, bool clearStack ) {
 	// parms are already on stack
 	c = func->locals - func->parmTotal;
 	assert( c >= 0 );
+	if ( c < 0 ) {
+		Error( "EnterFunction: invalid local size %d for '%s'\n", c, func->Name() );
+	}
 
-	if ( localstackUsed + c > LOCALSTACK_SIZE ) {
+	if ( localstackUsed + c > localstackLimit ) {
 		Error( "EnterFuncton: locals stack overflow\n" );
+	}
+	if ( localstackUsed + c < func->locals ) {
+		Error( "EnterFunction: locals stack underflow for '%s'\n", func->Name() );
 	}
 
 	// initialize local stack variables to zero
@@ -769,6 +788,7 @@ void idInterpreter::CallEvent( const function_t *func, int argsize ) {
 	int 				pos;
 	int 				start;
 	intptr_t			data[ D_EVENT_MAXARGS ];
+	memset( data, 0, sizeof( data ) );
 	const idEventDef	*evdef;
 	const char			*format;
 
@@ -779,6 +799,9 @@ void idInterpreter::CallEvent( const function_t *func, int argsize ) {
 	assert( func->eventdef );
 	evdef = func->eventdef;
 
+	if ( argsize < type_object.Size() || argsize > localstackUsed ) {
+		Error( "CallEvent: invalid argument size %d for '%s'.", argsize, evdef->GetName() );
+	}
 	start = localstackUsed - argsize;
 	var.intPtr = ( int * )&localstack[ start ];
 	eventEntity = GetEntity( *var.entityNumberPtr );
@@ -796,7 +819,9 @@ void idInterpreter::CallEvent( const function_t *func, int argsize ) {
 				const char *lastVarName = LastScriptVariable->Name();
 				// Map-authored entity symbols use '$name'. Local script vars (for example
 				// function args like 'vehicle') may legitimately be null in guard logic.
-				if ( lastVarName != NULL && lastVarName[0] == '$' && idStr::Cmp( "$null_entity", lastVarName ) ) {
+				// The multiplayer library warned for every name but $null_entity.
+				const bool warnName = gameLocal.isMultiplayer || ( lastVarName != NULL && lastVarName[0] == '$' );
+				if ( lastVarName != NULL && warnName && idStr::Cmp( "$null_entity", lastVarName ) ) {
 					Warning( "Entity '%s' is a null entity", lastVarName );
 				}
 			} else {
@@ -840,6 +865,16 @@ void idInterpreter::CallEvent( const function_t *func, int argsize ) {
 
 	format = evdef->GetArgFormat();
 	for( j = 0, i = 0, pos = type_object.Size(); ( pos < argsize ) || ( format[ i ] != 0 ); i++ ) {
+		if ( i >= D_EVENT_MAXARGS ) {
+			Error( "Too many arguments for event '%s'.", evdef->GetName() );
+		}
+		if ( j >= func->parmSize.Num() ) {
+			Error( "Argument count mismatch for event '%s'.", evdef->GetName() );
+		}
+		const int parmBytes = func->parmSize[ j++ ];
+		if ( pos < 0 || parmBytes < 0 || start + pos + parmBytes > localstackLimit ) {
+			Error( "Local stack out of bounds for event '%s'.", evdef->GetName() );
+		}
 		switch( format[ i ] ) {
 		case D_EVENT_INTEGER :
 			var.intPtr = ( int * )&localstack[ start + pos ];
@@ -848,7 +883,7 @@ void idInterpreter::CallEvent( const function_t *func, int argsize ) {
 
 		case D_EVENT_FLOAT :
 			var.intPtr = ( int * )&localstack[ start + pos ];
-			( *( float * )&data[ i ] ) = *var.floatPtr;
+			memcpy( &data[ i ], var.floatPtr, sizeof( float ) );
 			break;
 
 		case D_EVENT_VECTOR :
@@ -867,6 +902,7 @@ void idInterpreter::CallEvent( const function_t *func, int argsize ) {
 				Warning( "Entity not found for event '%s'. Terminating thread.", evdef->GetName() );
 				threadDying = true;
 				PopParms( argsize );
+				eventEntity = NULL;
 				return;
 			}
 			break;
@@ -885,7 +921,7 @@ void idInterpreter::CallEvent( const function_t *func, int argsize ) {
 			break;
 		}
 
-		pos += func->parmSize[ j++ ];
+		pos += parmBytes;
 	}
 
 	popParms = argsize;
@@ -955,6 +991,7 @@ void idInterpreter::CallSysEvent( const function_t *func, int argsize ) {
 	int 				pos;
 	int 				start;
 	intptr_t			data[ D_EVENT_MAXARGS ];
+	memset( data, 0, sizeof( data ) );
 	const idEventDef	*evdef;
 	const char			*format;
 
@@ -965,19 +1002,32 @@ void idInterpreter::CallSysEvent( const function_t *func, int argsize ) {
 	assert( func->eventdef );
 	evdef = func->eventdef;
 
+	if ( argsize < 0 || argsize > localstackUsed ) {
+		Error( "CallSysEvent: invalid argument size %d for '%s'.", argsize, evdef->GetName() );
+	}
 	start = localstackUsed - argsize;
 
 	format = evdef->GetArgFormat();
 	for( j = 0, i = 0, pos = 0; ( pos < argsize ) || ( format[ i ] != 0 ); i++ ) {
+		if ( i >= D_EVENT_MAXARGS ) {
+			Error( "Too many arguments for event '%s'.", evdef->GetName() );
+		}
+		if ( j >= func->parmSize.Num() ) {
+			Error( "Argument count mismatch for event '%s'.", evdef->GetName() );
+		}
+		const int parmBytes = func->parmSize[ j++ ];
+		if ( pos < 0 || parmBytes < 0 || start + pos + parmBytes > localstackLimit ) {
+			Error( "Local stack out of bounds for event '%s'.", evdef->GetName() );
+		}
 		switch( format[ i ] ) {
 		case D_EVENT_INTEGER :
 			source.intPtr = ( int * )&localstack[ start + pos ];
-			*( int * )&data[ i ] = int( *source.floatPtr );
+			data[ i ] = int( *source.floatPtr );
 			break;
 
 		case D_EVENT_FLOAT :
 			source.intPtr = ( int * )&localstack[ start + pos ];
-			*( float * )&data[ i ] = *source.floatPtr;
+			memcpy( &data[ i ], source.floatPtr, sizeof( float ) );
 			break;
 
 		case D_EVENT_VECTOR :
@@ -1014,7 +1064,7 @@ void idInterpreter::CallSysEvent( const function_t *func, int argsize ) {
 			break;
 		}
 
-		pos += func->parmSize[ j++ ];
+		pos += parmBytes;
 	}
 
 	popParms = argsize;
@@ -1065,24 +1115,31 @@ bool idInterpreter::Execute( void ) {
 			Error( "runaway loop error" );
 		}
 
+		if ( instructionPointer < 0 || instructionPointer >= gameLocal.program.NumStatements() ) {
+			Error( "invalid instruction pointer %d", instructionPointer );
+		}
+
 		// next statement
 		st = &gameLocal.program.GetStatement( instructionPointer );
 
 // RAVEN BEGIN
 // bdube: if the debugger is running then we need to check to see if any breakpoints have beeng hit
-// jmarshall - reval
-		//if ( gameLocal.editors & EDITOR_DEBUGGER ) {
-		//	common->DebuggerCheckBreakpoint ( this, &gameLocal.program, instructionPointer );
-		//} else if ( g_debugScript.GetBool ( ) ) {
-		//	static int lastLineNumber = -1;
-		//	if ( lastLineNumber != gameLocal.program.GetStatement ( instructionPointer ).linenumber ) {				
-		//		gameLocal.Printf ( "%s (%d)\n", 
-		//			gameLocal.program.GetFilename ( gameLocal.program.GetStatement ( instructionPointer ).file ),
-		//			gameLocal.program.GetStatement ( instructionPointer ).linenumber
-		//			);
-		//		lastLineNumber = gameLocal.program.GetStatement ( instructionPointer ).linenumber;
-		//	}
-		//}
+		// openQ4: game_sp left the debugger check and g_debugScript trace commented
+		// out (jmarshall); game_mp kept them.
+		if ( gameLocal.IsMultiplayerMode() ) {
+			if ( gameLocal.editors & EDITOR_DEBUGGER ) {
+				common->DebuggerCheckBreakpoint ( this, &gameLocal.program, instructionPointer );
+			} else if ( g_debugScript.GetBool ( ) ) {
+				static int lastLineNumber = -1;
+				if ( lastLineNumber != gameLocal.program.GetStatement ( instructionPointer ).linenumber ) {				
+					gameLocal.Printf ( "%s (%d)\n", 
+						gameLocal.program.GetFilename ( gameLocal.program.GetStatement ( instructionPointer ).file ),
+						gameLocal.program.GetStatement ( instructionPointer ).linenumber
+						);
+					lastLineNumber = gameLocal.program.GetStatement ( instructionPointer ).linenumber;
+				}
+			}
+		}
 // RAVEN END
 
 		switch( st->op ) {
@@ -1104,7 +1161,13 @@ bool idInterpreter::Execute( void ) {
 			obj = GetScriptObject( *var_a.entityNumberPtr );
 			if ( obj ) {
 				func = obj->GetTypeDef()->GetFunction( st->b->value.virtualFunction );
+				if ( !func ) {
+					Error( "OP_OBJTHREAD: invalid virtual function index %d", st->b->value.virtualFunction );
+				}
 				assert( st->c->value.argSize == func->parmTotal );
+				if ( st->c->value.argSize != func->parmTotal ) {
+					Error( "OP_OBJTHREAD: argument size mismatch (%d != %d)", st->c->value.argSize, func->parmTotal );
+				}
 				newThread = new idThread( this, GetEntity( *var_a.entityNumberPtr ), func, func->parmTotal );
 				newThread->Start();
 
@@ -1748,7 +1811,7 @@ bool idInterpreter::Execute( void ) {
 			var_b = GetVariable( st->b );
 			if ( var_b.evalPtr && var_b.evalPtr->stringPtr ) {
 				var_a = GetVariable( st->a );
-				if ( *var_a.floatPtr != 0.0f ) {
+				if ( *var_a.intPtr != 0 ) {
 					idStr::Copynz( var_b.evalPtr->stringPtr, "true", MAX_STRING_LEN );
 				} else {
 					idStr::Copynz( var_b.evalPtr->stringPtr, "false", MAX_STRING_LEN );

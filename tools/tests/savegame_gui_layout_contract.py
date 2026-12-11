@@ -37,6 +37,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PAK0 = ROOT / "content" / "baseoq4" / "pak0"
+# openQ4's packs; the Awakening's HUDs and their saved revisions ship in pak3.
+PAKS = sorted(path for path in (ROOT / "content" / "baseoq4").glob("pak[0-9]") if path.is_dir())
+
+
+def pak_file(relative: str) -> Path:
+    """Where an openQ4 pack ships a file (pak0 when none does)."""
+    return next((pak / relative for pak in PAKS if (pak / relative).exists()), PAK0 / relative)
 REVISION_ROOT = "guis/savecompat"
 
 # Git blob ids (LF-normalized) of every openQ4 GUI a save writes: player HUDs,
@@ -50,7 +57,7 @@ SERIALIZED_GUIS: dict[str, str] = {
     "guis/openq4/awakening/q4xhud.gui": "56a23a1fc2515b0ade85217725d68684d0f8bde6",
     "guis/openq4/awakening/cannonplayerhud.gui": "c9534629a60ffedf211207d5f979c7e8c5ecf598",
     "guis/openq4/awakening/speederplayerhud.gui": "91ce8efaf287ba39fa72ad03b77173142609befe",
-    "guis/openq4/awakening/turretplayerhud.gui": "e108d7a8aa51171cea6f77e9b923d629d42aad44",
+    "guis/openq4/awakening/turretplayerhud.gui": "740a7ac3a4459f8fa343154fbed7ccea91bf1b24",
     "guis/vehicles/airdef_cannon.gui": "e92ae101f581b82a2885ac970b8755a92e1cbcae",
     "guis/vehicles/hud.gui": "fcea89c5dd4a1a0b0afcb46ae3cdd4ea2beb42b1",
     "guis/vehicles/strogg_noise.gui": "d0777427b93ec45c90c6dfdf3ba6352aec981dc6",
@@ -222,6 +229,15 @@ GUI_REVISIONS: list[dict[str, object]] = [
         "savedBlob": "79d25f0c7b5035f118655e1f9f01db89157e6140",
         "shippedIn": "25ba79add",
     },
+    {
+        "gui": "guis/vehicles/airassault/turretplayerhud.gui",
+        "firstBuild": 3022,
+        "savedDefinition": "guis/savecompat/q4x_turretplayerhud_r2.gui",
+        "marker": "viewtracking_over",
+        "savedBlob": "e108d7a8aa51171cea6f77e9b923d629d42aad44",
+        "shippedIn": "b077a0a14",
+        "definition": "guis/openq4/awakening/turretplayerhud.gui",
+    },
 ]
 
 # openQ4 GUIs that single-player saves never contain: menus, loading screens and
@@ -362,14 +378,14 @@ def validate_revisions(guis: dict[str, Path]) -> None:
             if entry["savedDefinition"] != entry["gui"] or "definition" not in entry:
                 raise AssertionError(f"{entry['gui']}: an external saved definition is the game's own file, "
                                      "read through an openQ4 definition")
-            if (PAK0 / str(entry["savedDefinition"])).exists():
+            if pak_file(str(entry["savedDefinition"])).exists():
                 raise AssertionError(f"{entry['savedDefinition']} ships with openQ4; keep its revision under {REVISION_ROOT}/")
             if marker not in window_names(guis[gui].read_text(encoding="latin-1")):
                 raise AssertionError(f"{gui} no longer has marker window '{entry['marker']}'")
             continue
         if not str(entry["savedDefinition"]).startswith(REVISION_ROOT + "/"):
             raise AssertionError(f"{entry['savedDefinition']} is not under {REVISION_ROOT}/")
-        saved_path = PAK0 / str(entry["savedDefinition"])
+        saved_path = pak_file(str(entry["savedDefinition"]))
         if not saved_path.is_file():
             raise AssertionError(f"{entry['savedDefinition']} is missing; saves written before build "
                                  f"{entry['firstBuild']} could not restore {gui}")
@@ -383,7 +399,7 @@ def validate_revisions(guis: dict[str, Path]) -> None:
         if marker in window_names(saved_path.read_text(encoding="latin-1")):
             raise AssertionError(f"{entry['savedDefinition']} also has marker window '{entry['marker']}'")
 
-    shipped = {path.relative_to(PAK0).as_posix() for path in (PAK0 / REVISION_ROOT).glob("**/*.gui")}
+    shipped = {path.relative_to(pak).as_posix() for pak in PAKS for path in (pak / REVISION_ROOT).glob("**/*.gui")}
     orphaned = shipped - {str(entry["savedDefinition"]) for entry in GUI_REVISIONS}
     if orphaned:
         raise AssertionError(f"Saved GUI revisions no reader uses: {sorted(orphaned)}")
@@ -411,7 +427,7 @@ def validate_release_provenance() -> None:
 
 
 def validate_engine_migration() -> None:
-    for tree, context in (("game", "SP GameLib"), ("mpgame", "MP GameLib")):
+    for tree, context in (("game", "SP GameLib"), ("game", "MP GameLib")):
         source = read(ROOT / "src" / tree / "gamesys" / "SaveGame.cpp")
         start = source.find("void idRestoreGame::ReadUserInterfaceRevision(")
         if start < 0:
@@ -465,6 +481,47 @@ def validate_external_definitions() -> None:
             raise AssertionError(f"UserInterface.cpp lacks {token!r}: {why}")
 
 
+def validate_retained_revisions() -> None:
+    """A retained GUI saved by an earlier revision of its document still loads.
+
+    Its snapshot embeds the document source and RestoreSnapshot refuses any other
+    text, so every edit to a retained document that saves capture (the weapon
+    scopes, restructured after 0.15.0, which the hover tank's gun keeps) would
+    otherwise refuse all older saves after map teardown. The record is length-prefixed, so the reader keeps its byte
+    stream and rebuilds the GUI from the saved state dictionary instead.
+    """
+    retained = read(ROOT / "src" / "ui" / "UserInterfaceRetained.cpp")
+    reader = function_body(retained, "bool idUserInterfaceRetained::ReadFromSaveGame(")
+    restore = reader.find("RestoreSnapshot(snapshot,error,RetainedUI_PresentationTime())")
+    fallback = reader.find("SnapshotNamesOtherRevision(snapshot)", restore)
+    rebuild = reader.find("ApplicationState(impl->document.Model(),state,application,rebuildError)", fallback)
+    apply = reader.find("SetState(application,rebuildError,RetainedUI_PresentationTime())", rebuild)
+    consumed = reader.find("payload.Tell() != payload.Length()")
+    if min(restore, fallback, rebuild, apply, consumed) < 0 or not consumed < restore < fallback < rebuild < apply:
+        raise AssertionError("a retained GUI saved by an earlier document revision must rebuild from its saved state, "
+                             "after its whole record is read, instead of refusing the save")
+    runtime = read(ROOT / "src" / "ui" / "retained" / "Runtime.cpp")
+    names = function_body(runtime, "bool Runtime::SnapshotNamesOtherRevision(")
+    for token in ('identity["id"] == impl->canonical->Model().id', 'identity["path"] == impl->sourcePath',
+                  "!SnapshotSourceMatches(identity[\"source\"],impl->canonical->Source())"):
+        if token not in names:
+            raise AssertionError(f"SnapshotNamesOtherRevision lacks {token!r}: only this document's own earlier "
+                                 "revision may skip its snapshot")
+
+
+def function_body(source: str, signature: str) -> str:
+    start = source.find(signature)
+    if start < 0:
+        raise AssertionError(f"missing {signature}")
+    brace = source.index("{", start)
+    depth = 0
+    for index in range(brace, len(source)):
+        depth += {"{": 1, "}": -1}.get(source[index], 0)
+        if depth == 0:
+            return source[brace:index + 1]
+    raise AssertionError(f"unterminated {signature}")
+
+
 def main() -> None:
     guis = shipped_guis()
     validate_classification(guis)
@@ -474,6 +531,7 @@ def main() -> None:
     validate_engine_migration()
     validate_eval_transfer()
     validate_external_definitions()
+    validate_retained_revisions()
     print("savegame_gui_layout_contract: ok")
 
 

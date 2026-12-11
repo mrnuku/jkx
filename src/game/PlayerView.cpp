@@ -1,16 +1,21 @@
 // RAVEN BEGIN
-// bdube: note that this file is no longer merged with legacy engine updates
+// bdube: note that this file is no longer merged with Doom3 updates
 //
 // MERGE_DATE 07/07/2004
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "jkx/weapon/SaberClash.h"
+#include "gamesys/ScriptedDepthOfField.h"
+#include "gamesys/CinematicDepthOfField.h"
+#include "VRWristDisplay.h"
 #include "gamesys/RetainedViewEffects.inl"
+#include "gamesys/CinematicDepthOfField.inl"
 #include "gamesys/Subtitles.inl"
 #include "jkx/gamesys/LightAmpGoggles.inl"
+#include "gamesys/CinematicSkipView.inl"
 #include "awakening/M01Feedback.inl"
 
 #if defined(_XENON) && (defined(_PROFILE) || defined(_DEBUG))
@@ -37,6 +42,47 @@ void idPlayerView::DrawSecretNotice( ) const {
 const int IMPULSE_DELAY = 150;
 static idCVar ui_retainedPauseCache( "ui_retainedPauseCache", "1", CVAR_GUI | CVAR_BOOL | CVAR_NOCHEAT,
 	"reuse the paused single-player scene while keeping HUD and menu presentation live" );
+
+/*
+======================
+GetAspectCorrectScreenRect
+======================
+*/
+static void GetAspectCorrectScreenRect( float &x, float &y, float &w, float &h ) {
+	const float baseAspect = ( float )SCREEN_WIDTH / ( float )SCREEN_HEIGHT;
+	const float currentAspect = idMath::ClampFloat( 0.1f, 10.0f, gameLocal.GetScreenAspectRatio() );
+
+	if ( currentAspect >= baseAspect ) {
+		w = SCREEN_HEIGHT * currentAspect;
+		h = SCREEN_HEIGHT;
+		x = ( SCREEN_WIDTH - w ) * 0.5f;
+		y = 0.0f;
+	} else {
+		w = SCREEN_WIDTH;
+		h = SCREEN_WIDTH / currentAspect;
+		x = 0.0f;
+		y = ( SCREEN_HEIGHT - h ) * 0.5f;
+	}
+}
+
+/*
+======================
+DrawAspectCorrectFullscreenMaterial
+======================
+*/
+static void DrawAspectCorrectFullscreenMaterial( const idMaterial *material ) {
+	float x;
+	float y;
+	float w;
+	float h;
+
+	if ( material == NULL ) {
+		return;
+	}
+
+	GetAspectCorrectScreenRect( x, y, w, h );
+	renderSystem->DrawStretchPic( x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f, material );
+}
 /*
 ==============
 idPlayerView::idPlayerView
@@ -152,6 +198,7 @@ void idPlayerView::Restore( idRestoreGame *savefile ) {
 	shieldHits[ 1 ].time = -1;
 	pauseSceneValid = false;
 	ResetRetainedViewEffects();
+	CinematicDepthOfField::Reset();
 	int i;
 	screenBlob_t *blob;
 
@@ -232,7 +279,6 @@ void idPlayerView::SetPlayerEntity( idPlayer *playerEnt ) {
 		tunnelMaterial = declManager->FindMaterial( dict->GetString("mtr_tunnel") );
 		armorMaterial = declManager->FindMaterial( dict->GetString("mtr_armourEffect") );
 		bloodSprayMaterial = declManager->FindMaterial( dict->GetString("mtr_bloodspray") );
-		lagoMaterial = declManager->FindMaterial( LAGO_MATERIAL, false );
 	}
 }
 
@@ -249,6 +295,7 @@ void idPlayerView::ClearEffects() {
 	secretNoticeUntil = 0;
 	pauseSceneValid = false;
 	ResetRetainedViewEffects();
+	CinematicDepthOfField::Reset();
 	lastDamageTime = MS2SEC( gameLocal.time - 99999 );
 
 	dvFinishTime = ( gameLocal.time - 99999 );
@@ -295,7 +342,6 @@ which will determine the head kick direction
 // RAVEN BEGIN
 // jnewquist: Controller rumble
 void idPlayerView::DamageImpulse( idVec3 localKickDir, const idDict *damageDef, int damage, const char *damageDefName ) {
-
 	//
 	// double vision effect
 	//
@@ -474,8 +520,10 @@ but having it localized here lets the material be pre-looked up etc.
 ==================
 */
 void idPlayerView::AddBloodSpray( float duration ) {
-	(void)duration;
-/*
+	// openQ4: single player draws no blood spray
+	if ( !gameLocal.isMultiplayer ) {
+		return;
+	}
 	if ( duration <= 0 || bloodSprayMaterial == NULL || g_skipViewEffects.GetBool() ) {
 		return;
 	}
@@ -510,7 +558,6 @@ void idPlayerView::AddBloodSpray( float duration ) {
 	blob->t1 = t1;
 	blob->s2 = s2;
 	blob->t2 = t2;
-*/
 }
 
 /*
@@ -684,20 +731,32 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	const bool previousUIViewportMode = renderSystem->GetUseUIViewportFor2D();
 
 	if ( !( RF_GUI_ONLY & renderFlags ) ) {
-// jmarshall
+		idPresentationRendererScope rendererScope;
+		// The wheel's scene focus is part of how this view renders. The scene
+		// pass is often RF_NO_GUI, with the wheel drawn by a later GUI-only pass.
+		renderViewDepthOfField_t sceneDof = ScriptedDepthOfField::Evaluate( view->vieworg, view->viewaxis );
+		if ( sceneDof.amount > 0.001f ) {
+			CinematicDepthOfField::NoteScriptedOverride();
+		} else {
+			sceneDof = CinematicDepthOfField::Evaluate( *view );
+		}
+		RequestViewDepthOfField( !pm_thirdPerson.GetBool() && !g_skipViewEffects.GetBool() && !gameCameraRig.IsActive(),
+			*view, sceneDof );
 		// jscott: portal sky rendering with KRABS
-		//idCamera *portalSky = gameLocal.GetPortalSky();
-		//if( portalSky ) {
-		//	renderView_t portalSkyView = *view;
-		//	portalSky->GetViewParms( &portalSkyView );
-		//	gameRenderWorld->RenderScene( &portalSkyView );
-		//}
-		//gameRenderWorld->RenderScene( view );
-
-PresentShieldShell( );
-PresentGoggles( *view );
-gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky( ), renderFlags );
-// jmarshall end
+		PresentShieldShell( );
+		PresentGoggles( *view );
+		if ( gameLocal.isMultiplayer ) {
+			idCamera *portalSky = gameLocal.GetPortalSky();
+			if ( portalSky ) {
+				renderView_t portalSkyView = *view;
+				portalSky->GetViewParms( &portalSkyView );
+				gameRenderWorld->RenderScene( &portalSkyView, ( renderFlags & ( ~RF_PRIMARY_VIEW ) ) | RF_DEFER_COMMAND_SUBMIT | RF_PORTAL_SKY );
+			}
+			gameRenderWorld->RenderScene( view, renderFlags | RF_PENUMBRA_MAP );
+		} else {
+			// single player renders through the game's scene targets and post-process chain
+			gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky(), renderFlags );
+		}
 	}
 
 	if ( RF_NO_GUI & renderFlags ) {
@@ -705,22 +764,30 @@ gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky( ), renderF
 		return;
 	}
 
-	if ( !g_skipViewEffects.GetBool( ) ) {
+	// draw screen blobs (a camera rig films the world without them). A rig's
+	// stretch through a player's own eyes is that player's view, so with the
+	// HUD on it keeps their HUD, as following them without a rig does.
+	const bool rigHidesOverlay = gameCameraRig.IsActive() &&
+		!( gameCameraRig.ShowsPlayerView() && g_showHud.GetBool() );
+	if ( !g_skipViewEffects.GetBool( ) && !rigHidesOverlay ) {
 		jkx::DrawBladeClash( *view );
 	}
 
-	const bool firstPersonEffects = !pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( );
-	const bool thirdPersonHud = pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && hud != NULL &&
-								!gameLocal.isMultiplayer && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
-								player->GetPrivateCameraView( ) == NULL && gameLocal.world != NULL &&
-								idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	const bool firstPersonEffects = !pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay;
+	const bool thirdPersonHud	  = pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay &&
+									hud != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic &&
+									gameLocal.GetCamera( ) == NULL && player->GetPrivateCameraView( ) == NULL &&
+									gameLocal.world != NULL &&
+									idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 
 	// draw screen blobs
 	if ( firstPersonEffects ) {
 		// Soften the scene before damage indicators, HUD and wheel artwork.
 		DrawRetainedViewEffects( true );
-		renderSystem->SetUseUIViewportFor2D( false );
+		if ( !gameLocal.isMultiplayer ) {
+			renderSystem->SetUseUIViewportFor2D( false );
 
+		}
 		for ( int i = 0 ; i < MAX_SCREEN_BLOBS ; i++ ) {
 			screenBlob_t	*blob = &screenBlobs[i];
 			if ( blob->finishTime <= gameLocal.time ) {
@@ -742,9 +809,20 @@ gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky( ), renderF
 		// Render tunnel vision
 		if ( gameLocal.time < tvFinishTime ) {
 			renderSystem->SetColor4( 1.0f, 1.0f, 1.0f, tvScale * ((float)(tvFinishTime - gameLocal.time) / (float)(tvFinishTime - tvStartTime)) );
-			renderSystem->DrawStretchPic( 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 0.0f, 1.0f, 1.0f, tunnelMaterial );
+			if ( gameLocal.isMultiplayer ) {
+				DrawAspectCorrectFullscreenMaterial( tunnelMaterial );
+			} else {
+				renderSystem->DrawStretchPic( 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 0.0f, 1.0f, 1.0f, tunnelMaterial );
+			}
 		}
 
+		// openQ4: damage numbers project against the view that was just
+		// submitted, so they have to be drawn after the scene and before the
+		// HUD proper takes the foreground
+		if ( gameLocal.isMultiplayer ) {
+			gameLocal.mpGame.damageNumbers.Draw( view );
+			gameLocal.mpGame.scorePlums.Draw( view );
+		}
 
 /*
 		// tunnel vision
@@ -770,13 +848,17 @@ gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky( ), renderF
 	}
 
 	if ( firstPersonEffects || thirdPersonHud ) {
-		renderSystem->SetUseUIViewportFor2D( true );
+		if ( !gameLocal.isMultiplayer ) {
+			renderSystem->SetUseUIViewportFor2D( true );
+		}
 		player->DrawHUD( hud );
 
 		// Render the object system
 		// RAVEN BEGIN
 		// twhitaker: always draw objective system
-		if ( player->objectiveSystem ) {
+		// openQ4 VR: with the status on the wrists its notices go there too,
+		// and only the open objectives or a failure draw in front (VR-09)
+		if ( player->objectiveSystem && ( !VRWrist_HudOnWrists() || player->VRObjectivesInFront() ) ) {
 			player->objectiveSystem->Redraw( gameLocal.time );
 		}		
 		// RAVEN END
@@ -794,14 +876,20 @@ gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky( ), renderF
 
 	// test a single material drawn over everything
 	if ( g_testPostProcess.GetString()[0] ) {
-		renderSystem->SetUseUIViewportFor2D( false );
+		if ( !gameLocal.isMultiplayer ) {
+			renderSystem->SetUseUIViewportFor2D( false );
+		}
 		const idMaterial *mtr = declManager->FindMaterial( g_testPostProcess.GetString(), false );
 		if ( !mtr ) {
 			common->Printf( "Material not found.\n" );
 			g_testPostProcess.SetString( "" );
 		} else {
 			renderSystem->SetColor4( 1.0f, 1.0f, 1.0f, 1.0f );
-			renderSystem->DrawStretchPic( 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 0.0f, 1.0f, 1.0f, mtr );
+			if ( gameLocal.isMultiplayer ) {
+				DrawAspectCorrectFullscreenMaterial( mtr );
+			} else {
+				renderSystem->DrawStretchPic( 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 0.0f, 1.0f, 1.0f, mtr );
+			}
 		}
 	}
 
@@ -848,11 +936,18 @@ void idPlayerView::DoubleVision( idUserInterface *hud, const renderView_t *view,
 	// carry red tint if in berserk mode
 	idVec4 color(1, 1, 1, 1);
 
-	renderSystem->SetUseUIViewportFor2D( false );
+	if ( !gameLocal.isMultiplayer ) {
+		renderSystem->SetUseUIViewportFor2D( false );
+	}
 	renderSystem->SetColor4( color.x, color.y, color.z, 1.0f );
+// RAVEN BEGIN
+// jnewquist: Call DrawStretchCopy, which will flip the texcoords for D3D
+// jmarshall - DrawStretchCopy was removed from the engine interface; DrawStretchPic matches the GL path.
 	renderSystem->DrawStretchPic( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, shift, 1, 1, 0, dvMaterial );
 	renderSystem->DrawStretchPic( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0, 1, 1-shift, 0, dvMaterialBlend );
 	renderSystem->SetUseUIViewportFor2D( previousUIViewportMode );
+// jmarshall end
+// RAVEN END
 }
 
 /*
@@ -923,6 +1018,12 @@ is deliberately a bare contents query: it runs once per audible emitter per fram
 ===================
 */
 static bool OpenQ4_SoundPointInLiquid( const idVec3 &point ) {
+	// No map, no liquid. A render demo played right after a map updated
+	// emitters with no clip world, and the contents query read clip[0] of an
+	// empty list (found by openQ4-ios). MapShutdown also takes the pointer back.
+	if ( gameLocal.GameState() != GAMESTATE_ACTIVE ) {
+		return false;
+	}
 	return gameLocal.LiquidContentsAtPoint( point, NULL ) != 0;
 }
 // openQ4 END
@@ -1067,9 +1168,16 @@ void idPlayerView::ScreenFade() {
 	}
 
 	if ( fadeColor[ 3 ] != 0.0f ) {
-		renderSystem->SetUseUIViewportFor2D( false );
+		const bool vrActive = vrSystem != NULL && vrSystem->IsActive();
+		if ( !gameLocal.isMultiplayer || vrActive ) {
+			renderSystem->SetUseUIViewportFor2D( false );
+		}
 		renderSystem->SetColor4( fadeColor[ 0 ], fadeColor[ 1 ], fadeColor[ 2 ], fadeColor[ 3 ] );
-		renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
+		if ( gameLocal.isMultiplayer && !vrActive ) {
+			DrawAspectCorrectFullscreenMaterial( declManager->FindMaterial( "_white" ) );
+		} else {
+			renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
+		}
 	}
 
 	renderSystem->SetUseUIViewportFor2D( previousUIViewportMode );
@@ -1094,9 +1202,15 @@ void idPlayerView::InfluenceVision( idUserInterface *hud, const renderView_t *vi
 	}
 	if ( player->GetInfluenceMaterial() ) {
 		SingleView( hud, view );
-		renderSystem->SetUseUIViewportFor2D( false );
+		if ( !gameLocal.isMultiplayer ) {
+			renderSystem->SetUseUIViewportFor2D( false );
+		}
 		renderSystem->SetColor4( 1.0f, 1.0f, 1.0f, pct );
-		renderSystem->DrawStretchPic( 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 0.0f, 1.0f, 1.0f, player->GetInfluenceMaterial() );
+		if ( gameLocal.isMultiplayer ) {
+			DrawAspectCorrectFullscreenMaterial( player->GetInfluenceMaterial() );
+		} else {
+			renderSystem->DrawStretchPic( 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 0.0f, 1.0f, 1.0f, player->GetInfluenceMaterial() );
+		}
 	} else if ( player->GetInfluenceEntity() == NULL ) {
 		SingleView( hud, view, RF_NO_GUI );
 		renderSystem->SetUseUIViewportFor2D( previousUIViewportMode );
@@ -1115,15 +1229,18 @@ idPlayerView::VRView
 
 The world once per headset eye, each from its tracked pose with its own
 off-axis frustum; full-screen effects that tint the world (fades, the liquid
-wash) go into the eyes, while the HUD, screen blobs and objectives go to the
-virtual screen, which the headset composites as a layer in front of them.
-Double vision and influence effects are flat-screen effects and stand down.
+wash) go into the eyes, while the HUD, screen blobs, objectives and damage
+numbers go to the virtual screen, which the headset composites as a layer in
+front of them. Double vision and influence effects are flat-screen effects
+and stand down.
 ===================
 */
 void idPlayerView::VRView( idUserInterface *hud, const renderView_t *view, const vrFrameState_t &vrFrame, float trackingYaw ) {
 	// a vehicle's turret follows the head, so its HUD sights hang on the line
-	// of sight, as in head aim, wherever the weapon hand points
-	cvarSystem->SetCVarBool( "vr_hudOnSight", player->IsInVehicle() );
+	// of sight, as in head aim, wherever the weapon hand points; multiplayer
+	// has no vehicle in stereo, and a single player seat must not leave it there
+	cvarSystem->SetCVarBool( "vr_hudOnSight", !gameLocal.isMultiplayer && player->IsInVehicle() );
+	cvarSystem->SetCVarBool( "vr_weaponPistolGrip", player->IsVRPistolGrip() );
 
 	idVec3 eyeOrigin;
 	idMat3 eyeAxis;
@@ -1143,10 +1260,25 @@ void idPlayerView::VRView( idUserInterface *hud, const renderView_t *view, const
 		headForward = headAxis[0];
 	}
 
-	// where the weapon hand's shot lands, marked in each eye over its 3D pass
+	// where the shot lands, marked in each eye over its 3D pass
 	vrAimMarker_t aimMarker;
-	const bool drawAimMarker = vrFrame.aimLaser != VR_AIM_LASER_OFF && player->GetVRAimMarker( aimMarker );
-	const idMaterial *aimMaterial = drawAimMarker ? declManager->FindMaterial( "_white" ) : NULL;
+	// with a menu up the weapon hand is its pointer: its beam runs to the menu
+	// instead of the gun's laser (VR-09)
+	const bool drawAimMarker = !vrFrame.menuPointer && vrFrame.aimLaser != VR_AIM_LASER_OFF && player->GetVRAimMarker( aimMarker );
+	const int pointing = vrFrame.weaponHand == VR_HAND_LEFT ? VR_HAND_LEFT : VR_HAND_RIGHT;
+	const bool pointerValid = vrFrame.menuPointer && vrFrame.aim[pointing].valid;
+	idVec3 pointerHand( vec3_origin ), pointerForward( vec3_origin ), pointerEnd( vec3_origin );
+	if ( pointerValid ) {
+		const idVec3 headCorrection = VR_HeadOffsetCorrection( vrFrame );
+		vrPose_t handPose = vrFrame.aim[pointing];
+		handPose.origin += headCorrection;
+		idMat3 handAxis, endAxis;
+		VR_PoseToWorld( handPose, eyeOrigin, trackingYaw, pointerHand, handAxis );
+		pointerForward = handAxis[0];
+		vrPose_t end = handPose;
+		end.origin = vrFrame.menuPointerEnd + headCorrection;
+		VR_PoseToWorld( end, eyeOrigin, trackingYaw, pointerEnd, endAxis );
+	}
 	// a weapon's zoom magnifies each eye by its own ratio, eased like the flat
 	// screen's field of view; the headset's own field of view cannot narrow
 	const float zoomScale = player->VRZoomScale();
@@ -1154,8 +1286,27 @@ void idPlayerView::VRView( idUserInterface *hud, const renderView_t *view, const
 	// cut across the magnified view
 	const int aimLaser = ( zoomScale < 1.0f && vrFrame.aimLaser == VR_AIM_LASER_BEAM ) ? VR_AIM_LASER_DOT : vrFrame.aimLaser;
 	// the edges of each eye darken while the stick moves or turns the player
-	const float vignette = VRComfortVignette( vrFrame, trackingYaw );
-	const idMaterial *vignetteMaterial = vignette > 0.01f ? declManager->FindMaterial( "_white" ) : NULL;
+	// (multiplayer measures the turn on the body yaw)
+	const float vignette = VRComfortVignette( vrFrame, gameLocal.isMultiplayer ? vrFrame.bodyYaw : trackingYaw );
+	// the status on the wrists (vr_hudMode 1, VR-09): health and armor on the
+	// off hand, ammunition on the weapon hand, and the damage direction round
+	// the line of sight, drawn in each eye; a menu takes the hands and the view
+	const bool wrists = VRWrist_Selected();
+	vrWristStatus_t wristStatus;
+	wristStatus.valid = false;
+	if ( wrists ) {
+		player->GetVRWristStatus( wristStatus );
+	}
+	VRWrist_Prepare( wristStatus, vrFrame, eyeOrigin, trackingYaw, wrists && !vrFrame.menuUp, wrists && !vrFrame.menuUp );
+	vrInteractBrackets_t interactBrackets;
+	interactBrackets.valid = false;
+	if ( !vrFrame.menuUp ) {
+		player->GetVRInteractBrackets( interactBrackets );
+	}
+	VRWrist_PrepareBrackets( interactBrackets, zoomScale );
+	const idMaterial *whiteMaterial = ( drawAimMarker || pointerValid || vignette > 0.01f ) ? declManager->FindMaterial( "_white" ) : NULL;
+	const idMaterial *aimMaterial = ( drawAimMarker || pointerValid ) ? whiteMaterial : NULL;
+	const idMaterial *vignetteMaterial = vignette > 0.01f ? whiteMaterial : NULL;
 	// vr_debug 2 logs every frame: where the drawn head stands in the world,
 	// which a room-scale walk must not move, and the vignette over it
 	if ( vrFrame.head.valid && cvarSystem->GetCVarInteger( "vr_debug" ) >= 2 ) {
@@ -1189,15 +1340,68 @@ void idPlayerView::VRView( idUserInterface *hud, const renderView_t *view, const
 		gameLocal.SelectTemporalHistorySlot( 0 );
 		// the flat wash that stands in for the underwater pass belongs in the eyes
 		LiquidWash();
+		// the wrists stand where the lens shows them, whatever a zoom magnifies
+		VRWrist_DrawEye( lensView );
 		VR_DrawComfortVignette( lensView, headForward, vignette, vignetteMaterial );
 		if ( drawAimMarker ) {
 			VR_DrawAimMarker( eyeView, aimMarker, aimLaser, aimMaterial );
+		}
+		if ( vrFrame.menuPointer ) {
+			VR_DrawPointerBeam( eyeView, pointerHand, pointerForward, pointerEnd, vrFrame.menuPointerHit, aimMaterial );
 		}
 		ScreenFade();
 	}
 	renderSystem->SetVRRenderTarget( -1 );
 
+	// the HUD shares the screen image with a menu, which shows the world round
+	// its buttons in VR: with a menu up only the menu draws there (VR-09)
+	if ( !vrFrame.menuUp ) {
+		VRWrist_SetGuiPass( wrists );
+		SingleView( hud, view, RF_GUI_ONLY );
+		VRWrist_SetGuiPass( false );
+	}
+}
+
+/*
+===================
+idPlayerView::StereoView
+
+openQ4: desktop stereoscopic 3D (r_stereo3D, VRSystem.h). The renderer opens
+the frame as a stereo frame; each eye gets the scene chain on its own target
+and temporal history, the way a headset's eyes do, and the 2D that follows
+lands on the frame's screen layer, which the renderer lays over both eyes at
+the screen's depth. The view effects that capture the finished scene to draw
+it again (double vision, influence, the paused-menu snapshot) would capture
+that layer instead, so they stand down as they do in a headset.
+===================
+*/
+bool idPlayerView::StereoView( idUserInterface *hud, const renderView_t *view, int eyeLiquidContents ) {
+	const bool wantStereo = cvarSystem->GetCVarInteger( "r_stereo3D" ) > 0
+		|| cvarSystem->GetCVarBool( "r_stereoExternalPanel" );
+	if ( !wantStereo || !renderSystem->SetVRRenderTarget( 0 ) ) {
+		return false;
+	}
+	const float separation = cvarSystem->GetCVarFloat( "r_stereoSeparation" );
+	const float convergence = cvarSystem->GetCVarFloat( "r_stereoConvergence" );
+	LiquidOverlay( eyeLiquidContents, false );
+	for ( int eye = 0; eye < 2; eye++ ) {
+		if ( eye > 0 && !renderSystem->SetVRRenderTarget( eye ) ) {
+			break;
+		}
+		renderView_t eyeView = *view;
+		Stereo_BuildEyeView( eye, separation, convergence, eyeView );
+		gameLocal.SelectTemporalHistorySlot( eye );
+		SingleView( hud, &eyeView, RF_NO_GUI | RF_PRIMARY_VIEW );
+		gameLocal.SelectTemporalHistorySlot( 0 );
+		// the flat wash that stands in for the underwater pass belongs in the eyes
+		LiquidWash();
+	}
+	renderSystem->SetVRRenderTarget( -1 );
+
+	DrawRetainedViewEffects();
 	SingleView( hud, view, RF_GUI_ONLY );
+	ScreenFade();
+	return true;
 }
 
 /*
@@ -1210,7 +1414,10 @@ player's velocity, which a room-scale step leaves alone), a vehicle's speed,
 and turning the head did not do (the rate of the tracking yaw: smooth turning,
 and the turns of a vehicle that carries the view). A change of more than 15
 degrees in one frame is a snap turn or a recentre, a cut rather than motion,
-and is ignored.
+and is ignored. Multiplayer passes the body yaw as the tracking yaw and walks
+the body after a room-scale step through the usercmd, which gives it the
+stick's velocity: while the tracking space takes such a step its horizontal
+speed is the player's own walk and leaves the edges open; a fall still counts.
 ===================
 */
 float idPlayerView::VRComfortVignette( const vrFrameState_t &vrFrame, float trackingYaw ) {
@@ -1226,10 +1433,18 @@ float idPlayerView::VRComfortVignette( const vrFrameState_t &vrFrame, float trac
 	}
 	vrComfortYaw = trackingYaw;
 	vrComfortTime = now;
-	const rvVehicle *vehicle = player->IsInVehicle() ? player->GetVehicleController().GetVehicle() : NULL;
-	const idPhysics *motion = vehicle != NULL ? vehicle->GetPhysics() : player->GetPhysics();
+	float speed;
+	if ( gameLocal.isMultiplayer ) {
+		const idPhysics *physics = player->GetPhysics();
+		const idVec3 &velocity = physics->GetLinearVelocity();
+		speed = player->VRRoomScaleStepping() ? idMath::Fabs( velocity * physics->GetGravityNormal() ) : velocity.Length();
+	} else {
+		const rvVehicle *vehicle = player->IsInVehicle() ? player->GetVehicleController().GetVehicle() : NULL;
+		const idPhysics *motion = vehicle != NULL ? vehicle->GetPhysics() : player->GetPhysics();
+		speed = motion->GetLinearVelocity().Length();
+	}
 	// a paused game moves nobody: the speed it stopped at would hold the edges dark
-	const float target = ( setting > 0.0f && !gameLocal.IsPresentationMenuPaused() ) ? VR_ComfortMotion( motion->GetLinearVelocity().Length(), turnRate ) : 0.0f;
+	const float target = ( setting > 0.0f && ( gameLocal.isMultiplayer || !gameLocal.IsPresentationMenuPaused() ) ) ? VR_ComfortMotion( speed, turnRate ) : 0.0f;
 	vrComfort = VR_ComfortEase( vrComfort, target, seconds );
 	return vrComfort * setting;
 }
@@ -1343,33 +1558,36 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 	if ( !view ) {
 		return;
 	}
-
-	renderView_t *mutableView = player->GetRenderView();
-	if ( mutableView ) {
-		idCamera *camera = player->GetPrivateCameraView();
-		if ( !camera ) {
-			camera = gameLocal.GetCamera();
-		}
-
-		if ( camera ) {
-			camera->GetViewParms( mutableView );
-			Awakening_M01CameraFeedback( mutableView );
-		} else {
-			gameLocal.CalcFov( player->CalcFov( true ), mutableView->fov_x, mutableView->fov_y );
-		}
-		view = mutableView;
-	}
 	
+	if ( !gameLocal.isMultiplayer ) {
+		renderView_t *mutableView = player->GetRenderView();
+		if ( mutableView ) {
+			idCamera *camera = player->GetPrivateCameraView();
+			if ( !camera ) {
+				camera = gameLocal.GetCamera();
+			}
+
+			if ( camera ) {
+				camera->GetViewParms( mutableView );
+				Awakening_M01CameraFeedback( mutableView );
+			} else {
+				gameLocal.CalcFov( player->CalcFov( true ), mutableView->fov_x, mutableView->fov_y );
+			}
+			view = mutableView;
+		}
+	
+	}
 	bool guiRendered = false;
 
-	// place the sound origin for the player
-	soundSystem->PlaceListener( view->vieworg, view->viewaxis, player->entityNumber + 1, gameLocal.time, "Undefined" );
-
 // openQ4 BEGIN
-	// a headset presents first-person gameplay in stereo
+	// a headset presents first-person gameplay in stereo (and places the listener at the tracked head)
 	vrFrameState_t vrFrame;
 	float vrTrackingYaw = 0.0f;
 	const bool vrStereo = player->GetVRView( vrFrame, vrTrackingYaw ) && vrFrame.stereo;
+	if ( !vrStereo || !vrFrame.head.valid ) {
+		// place the sound origin for the player
+		soundSystem->PlaceListener( view->vieworg, view->viewaxis, player->entityNumber + 1, gameLocal.time, "Undefined" );
+	}
 	// the eye that is under water is the tracked head, wherever the body's own eye is
 	renderView_t liquidView = *view;
 	if ( vrStereo ) {
@@ -1381,6 +1599,18 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 		pauseSceneValid = false;
 		LiquidOverlay( eyeLiquidContents, false );
 		VRView( hud, view, vrFrame, vrTrackingYaw );
+		if ( net_clientLagOMeter.GetBool() && gameLocal.isClient && !( gameLocal.GetDemoState() == DEMO_PLAYING && ( gameLocal.IsServerDemoPlaying() || gameLocal.IsTimeDemo() ) ) ) {
+			gameLocal.lagometer.Draw();
+		}
+		return;
+	}
+
+	// a stereoscopic display: one 3D pass per eye, the 2D over both
+	if ( StereoView( hud, view, eyeLiquidContents ) ) {
+		pauseSceneValid = false;
+		if ( net_clientLagOMeter.GetBool() && gameLocal.isClient && !( gameLocal.GetDemoState() == DEMO_PLAYING && ( gameLocal.IsServerDemoPlaying() || gameLocal.IsTimeDemo() ) ) ) {
+			gameLocal.lagometer.Draw();
+		}
 		return;
 	}
 // openQ4 END
@@ -1422,11 +1652,9 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 		ScreenFade();
 	}
 
-	if ( net_clientLagOMeter.GetBool() && lagoMaterial && gameLocal.isClient && !( gameLocal.GetDemoState() == DEMO_PLAYING && ( gameLocal.IsServerDemo() || gameLocal.IsTimeDemo() ) ) ) {
-		renderSystem->SetColor4( 1.0f, 1.0f, 1.0f, 1.0f );
-		renderSystem->DrawStretchPic( 10.0f, 380.0f, 64.0f, 64.0f, 0.0f, 0.0f, 1.0f, 1.0f, lagoMaterial );
+	if ( net_clientLagOMeter.GetBool() && gameLocal.isClient && !( gameLocal.GetDemoState() == DEMO_PLAYING && ( gameLocal.IsServerDemoPlaying() || gameLocal.IsTimeDemo() ) ) ) {
+		gameLocal.lagometer.Draw();
 	}
-
 }
 
 // RAVEN END

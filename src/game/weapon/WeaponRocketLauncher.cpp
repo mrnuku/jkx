@@ -1,5 +1,5 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../Weapon.h"
@@ -37,6 +37,7 @@ protected:
 	void					SetRocketState		( const char* state, int blendFrames );
 
 	rvClientEntityPtr<rvClientEffect>	guideEffect;
+	const idDecl *						guideEffectDecl;
 	idList< idEntityPtr<idEntity> >		guideEnts;
 	float								guideSpeedSlow;
 	float								guideSpeedFast;
@@ -73,6 +74,7 @@ rvWeaponRocketLauncher::rvWeaponRocketLauncher
 ================
 */
 rvWeaponRocketLauncher::rvWeaponRocketLauncher ( void ) {
+	guideEffectDecl = NULL;
 }
 
 /*
@@ -95,6 +97,7 @@ void rvWeaponRocketLauncher::Spawn ( void ) {
 	float f;
 
 	idleEmpty = false;
+	guideEffectDecl = gameLocal.GetEffect( spawnArgs, "fx_guide" );
 	
 	spawnArgs.GetFloat ( "lockRange", "0", guideRange );
 
@@ -114,17 +117,18 @@ void rvWeaponRocketLauncher::Spawn ( void ) {
 	idAnim* anim;
 	int		animNum;
 	float	rate;
+	const float reloadRateMS = (float)SEC2MS( spawnArgs.GetFloat ( "reloadRate", ".8" ) );
 	animNum = viewModel->GetAnimator()->GetAnim ( "reload" );
-	if ( animNum ) {
+	if ( animNum && reloadRateMS > 0.0f ) {
 		anim = (idAnim*)viewModel->GetAnimator()->GetAnim ( animNum );
-		rate = (float)anim->Length() / (float)SEC2MS(spawnArgs.GetFloat ( "reloadRate", ".8" ));
+		rate = (float)anim->Length() / reloadRateMS;
 		anim->SetPlaybackRate ( rate );
 	}
 
 	animNum = viewModel->GetAnimator()->GetAnim ( "reload_empty" );
-	if ( animNum ) {
+	if ( animNum && reloadRateMS > 0.0f ) {
 		anim = (idAnim*)viewModel->GetAnimator()->GetAnim ( animNum );
-		rate = (float)anim->Length() / (float)SEC2MS(spawnArgs.GetFloat ( "reloadRate", ".8" ));
+		rate = (float)anim->Length() / reloadRateMS;
 		anim->SetPlaybackRate ( rate );
 	}
 
@@ -141,7 +145,9 @@ void rvWeaponRocketLauncher::Think ( void ) {
 	trace_t	tr;
 	int		i;
 
-	rocketThread.Execute ( );
+	if ( gameLocal.isNewFrame ) {
+		rocketThread.Execute ( );
+	}
 
 	// Let the real weapon think first
 	rvWeapon::Think ( );
@@ -158,16 +164,21 @@ void rvWeaponRocketLauncher::Think ( void ) {
 		}
 
 		for ( i = guideEnts.Num() - 1; i >= 0; i -- ) {
-			idGuidedProjectile* proj = static_cast<idGuidedProjectile*>(guideEnts[i].GetEntity());
-			if ( !proj || proj->IsHidden ( ) ) {
+			idEntity *guideEnt = guideEnts[i].GetEntity();
+			if ( !guideEnt || !guideEnt->IsType( idGuidedProjectile::GetClassType() ) || guideEnt->IsHidden ( ) ) {
 				guideEnts.RemoveIndex ( i );
 				continue;
 			}
+			idGuidedProjectile* proj = static_cast<idGuidedProjectile*>( guideEnt );
 			
 			// If the rocket is still guiding then stop the guide and slow it down
 			if ( proj->GetGuideType ( ) != idGuidedProjectile::GUIDE_NONE ) {
-				proj->CancelGuide ( );				
-				proj->SetSpeed ( guideSpeedFast, (1.0f - (proj->GetSpeed ( ) - guideSpeedSlow) / (guideSpeedFast - guideSpeedSlow)) * guideAccelTime );
+				proj->CancelGuide ( );
+				const float speedDelta = guideSpeedFast - guideSpeedSlow;
+				const float accelDuration = ( idMath::Fabs( speedDelta ) > FLT_EPSILON )
+					? ( 1.0f - ( proj->GetSpeed() - guideSpeedSlow ) / speedDelta ) * guideAccelTime
+					: 0.0f;
+				proj->SetSpeed ( guideSpeedFast, Max( 0.0f, accelDuration ) );
 			}
 		}
 
@@ -184,24 +195,37 @@ void rvWeaponRocketLauncher::Think ( void ) {
 // RAVEN END
 	
 	for ( i = guideEnts.Num() - 1; i >= 0; i -- ) {
-		idGuidedProjectile* proj = static_cast<idGuidedProjectile*>(guideEnts[i].GetEntity());
-		if ( !proj || proj->IsHidden() ) {
+		idEntity *guideEnt = guideEnts[i].GetEntity();
+		if ( !guideEnt || !guideEnt->IsType( idGuidedProjectile::GetClassType() ) || guideEnt->IsHidden() ) {
 			guideEnts.RemoveIndex ( i );
 			continue;
 		}
+		idGuidedProjectile* proj = static_cast<idGuidedProjectile*>( guideEnt );
 		
 		// If the rocket isnt guiding yet then adjust its speed back to normal
 		if ( proj->GetGuideType ( ) == idGuidedProjectile::GUIDE_NONE ) {
-			proj->SetSpeed ( guideSpeedSlow, (proj->GetSpeed ( ) - guideSpeedSlow) / (guideSpeedFast - guideSpeedSlow) * guideAccelTime );
+			const float speedDelta = guideSpeedFast - guideSpeedSlow;
+			const float decelDuration = ( idMath::Fabs( speedDelta ) > FLT_EPSILON )
+				? ( ( proj->GetSpeed() - guideSpeedSlow ) / speedDelta ) * guideAccelTime
+				: 0.0f;
+			proj->SetSpeed ( guideSpeedSlow, Max( 0.0f, decelDuration ) );
 		}
 		proj->GuideTo ( tr.endpos );				
 	}
 	
-	if ( !guideEffect ) {
-		guideEffect = gameLocal.PlayEffect ( gameLocal.GetEffect ( spawnArgs, "fx_guide" ), tr.endpos, tr.c.normal.ToMat3(), true, vec3_origin, true );
-	} else {
-		guideEffect->SetOrigin ( tr.endpos );
-		guideEffect->SetAxis ( tr.c.normal.ToMat3() );
+	// Visual-only laser guide dot: skip on dedicated servers and never broadcast
+	// a looping client effect every tic.
+	if ( !( gameLocal.isServer && !gameLocal.isListenServer ) ) {
+		const idMat3 guideAxis = ( tr.fraction < 1.0f ) ? tr.c.normal.ToMat3() : ( -playerViewAxis[ 0 ] ).ToMat3();
+		if ( !guideEffect ) {
+			if ( guideEffectDecl == NULL ) {
+				guideEffectDecl = gameLocal.GetEffect( spawnArgs, "fx_guide" );
+			}
+			guideEffect = gameLocal.PlayEffect( guideEffectDecl, tr.endpos, guideAxis, true, vec3_origin, false );
+		} else {
+			guideEffect->SetOrigin( tr.endpos );
+			guideEffect->SetAxis( guideAxis );
+		}
 	}
 }
 
@@ -213,8 +237,8 @@ rvWeaponRocketLauncher::OnLaunchProjectile
 void rvWeaponRocketLauncher::OnLaunchProjectile ( idProjectile* proj ) {
 	rvWeapon::OnLaunchProjectile(proj);
 
-	// Double check that its actually a guided projectile
-	if ( !proj || !proj->IsType ( idGuidedProjectile::GetClassType() ) ) {
+	// Only track guided rockets when the seeker mod is active
+	if ( !guideRange || !proj || !proj->IsType ( idGuidedProjectile::GetClassType() ) ) {
 		return;
 	}
 
@@ -242,7 +266,13 @@ void rvWeaponRocketLauncher::Save( idSaveGame *saveFile ) const {
 	saveFile->WriteObject( guideEffect );
 
 	idEntity* ent = NULL;
-	saveFile->WriteInt( guideEnts.Num() ); 
+	int validCount = 0;
+	for( int ix = 0; ix < guideEnts.Num(); ++ix ) {
+		if( guideEnts[ ix ].GetEntity() != NULL ) {
+			++validCount;
+		}
+	}
+	saveFile->WriteInt( validCount );
 	for( int ix = 0; ix < guideEnts.Num(); ++ix ) {
 		ent = guideEnts[ ix ].GetEntity();
 		if( ent ) {
@@ -292,6 +322,8 @@ void rvWeaponRocketLauncher::Restore( idRestoreGame *saveFile ) {
 	saveFile->ReadFloat ( reloadRate );
 	
 	rocketThread.Restore( saveFile, this );	
+	idleEmpty = ( AmmoAvailable() <= AmmoInClip() );
+	guideEffectDecl = gameLocal.GetEffect( spawnArgs, "fx_guide" );
 }
 
 /*
@@ -545,9 +577,12 @@ stateResult_t rvWeaponRocketLauncher::State_Rocket_Reload ( const stateParms_t& 
 			
 			animNum = viewModel->GetAnimator()->GetAnim ( animName );
 			if ( animNum ) {
-				idAnim* anim;
-				anim = (idAnim*)viewModel->GetAnimator()->GetAnim ( animNum );				
-				anim->SetPlaybackRate ( (float)anim->Length() / (reloadRate * owner->PowerUpModifier ( PMOD_FIRERATE )) );
+				const float effectiveReloadRate = reloadRate * owner->PowerUpModifier ( PMOD_FIRERATE );
+				if ( effectiveReloadRate > 0.0f ) {
+					idAnim* anim;
+					anim = (idAnim*)viewModel->GetAnimator()->GetAnim ( animNum );				
+					anim->SetPlaybackRate ( (float)anim->Length() / effectiveReloadRate );
+				}
 			}
 
 			PlayAnim( ANIMCHANNEL_TORSO, animName, parms.blendFrames );				

@@ -143,6 +143,7 @@ typedef struct portalArea_s {
 	idBounds		globalBounds;
 	LightGrid		lightGrid;
 	int				viewCount;		// set by R_FindViewLightsAndEntities
+	int				refCount;		// set while one entity's or light's area references are built
 	portal_t *		portals;		// never changes after load
 	areaReference_t	entityRefs;		// head/tail of doubly linked list, may change
 	areaReference_t	lightRefs;		// head/tail of doubly linked list, may change
@@ -287,6 +288,7 @@ public:
 	// and to their decals and overlays, are queued here and applied in call
 	// order by the next R_RenderThread_Sync, before the next front end runs.
 	typedef enum {
+		PENDING_CANCELLED,
 		PENDING_UPDATE_ENTITY,
 		PENDING_FREE_ENTITY,
 		PENDING_UPDATE_LIGHT,
@@ -336,6 +338,14 @@ public:
 
 	bool					generateAllInteractionsCalled;
 	bool					pendingDemoTimeOffset;	// a demo map load occurred and the next render view should refresh timing
+
+	// r_forceAmbient (the Ambient Light setting): one shadowless ambient light
+	// over the whole map, owned by the renderer and never written to demos.
+	// See UpdateForcedAmbientLight in RenderWorld.cpp.
+	qhandle_t				forcedAmbientLightHandle;
+	float					forcedAmbientLightLevel;
+	void					UpdateForcedAmbientLight( void );
+	bool					IsForcedAmbientLight( const idRenderLightLocal *light ) const;
 
 	//-----------------------
 	// RenderWorld_load.cpp
@@ -459,6 +469,15 @@ public:
 	idList<byte>			demoJointBuffer;			// one record's encoded joints
 	idList<unsigned int>	demoJointWords;				// one record's decoded joints
 
+
+	//--------------------------
+	// RenderWorld_demo_retail.cpp: retail Quake 4 render demos (MP-22)
+
+	bool					ProcessRetailDemoCommand( idDemoFile *readDemo, renderView_t *demoRenderView, renderView_t *portalSkyRenderView, int *demoTimeOffset );
+	bool					ReadRetailRenderEntity( idDemoFile *demo );
+	bool					ReadRetailRenderLight( idDemoFile *demo );
+	bool					ReadRetailRenderEffect( idDemoFile *demo, const renderView_t *demoRenderView );
+	int						retailDemoViewTime = 0;		// playback: the time of the view last read
 
 	//--------------------------
 	// RenderWorld.cpp

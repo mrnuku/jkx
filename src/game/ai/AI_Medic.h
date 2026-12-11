@@ -79,12 +79,14 @@ private:
 	float				approachDistance;
 	int					approachProgressTime;
 	int					patientRetryTime;
+	int					moveRetryTime;
 
 	void				SetHealValues					( idPlayer* player );
  	
 	void				TakePatient						( idPlayer* pPatient );
 	void				DropPatient						( void );
 	bool				RestorePatientCombatFlags		( void );
+	bool				HealBlindsArmedHealer			( void ) const;
  	bool				CheckTakePatient				( idPlayer* actor );
  	bool				SituationAllowsPatient			( void );
  	bool				AvailableToTakePatient			( void );
@@ -92,6 +94,7 @@ private:
 
 	stateResult_t		State_Medic						( const stateParms_t& parms );
 	
+	void				Event_TakePatient				( idEntity* pPatient );
 	void				Event_EnableHeal				( void );
 	void				Event_DisableHeal				( void );
 	void				Event_EnableMovement			( void );

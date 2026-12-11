@@ -1,14 +1,14 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
 
 // simple types.  function types are dynamically allocated
 idTypeDef	type_void( ev_void, &def_void, "void", 0, NULL );
-idTypeDef	type_scriptevent( ev_scriptevent, &def_scriptevent, "scriptevent", sizeof(intptr_t), NULL );
-idTypeDef	type_namespace( ev_namespace, &def_namespace, "namespace", sizeof(intptr_t), NULL );
+idTypeDef	type_scriptevent( ev_scriptevent, &def_scriptevent, "scriptevent", sizeof( intptr_t ), NULL );
+idTypeDef	type_namespace( ev_namespace, &def_namespace, "namespace", sizeof( intptr_t ), NULL );
 // RAVEN BEGIN
 // abahr
 rvTypeDefString	type_string( ev_string, &def_string, "string", MAX_STRING_LEN, NULL );
@@ -17,12 +17,12 @@ rvTypeDefVec3	type_vector( ev_vector, &def_vector, "vector", sizeof( idVec3 ), N
 rvTypeDefEntity	type_entity( ev_entity, &def_entity, "entity", sizeof( int ), NULL );						// stored as entity number
 // RAVEN END
 idTypeDef	type_field( ev_field, &def_field, "field", sizeof( int ), NULL );
-idTypeDef	type_function( ev_function, &def_function, "function", sizeof(intptr_t), &type_void );
+idTypeDef	type_function( ev_function, &def_function, "function", sizeof( intptr_t ), &type_void );
 idTypeDef	type_virtualfunction( ev_virtualfunction, &def_virtualfunction, "virtual function", sizeof( int ), NULL );
-idTypeDef	type_pointer( ev_pointer, &def_pointer, "pointer", sizeof(intptr_t), NULL );
+idTypeDef	type_pointer( ev_pointer, &def_pointer, "pointer", sizeof( intptr_t ), NULL );
 idTypeDef	type_object( ev_object, &def_object, "object", sizeof( int ), NULL );						// stored as entity number
-idTypeDef	type_jumpoffset( ev_jumpoffset, &def_jumpoffset, "<jump>", sizeof( int ), NULL );			// only used for jump opcodes
-idTypeDef	type_argsize( ev_argsize, &def_argsize, "<argsize>", sizeof( int ), NULL );					// only used for function call and thread opcodes
+idTypeDef	type_jumpoffset( ev_jumpoffset, &def_jumpoffset, "<jump>", sizeof( int ), NULL );		// only used for jump opcodes
+idTypeDef	type_argsize( ev_argsize, &def_argsize, "<argsize>", sizeof( int ), NULL );				// only used for function call and thread opcodes
 // RAVEN BEGIN
 // abahr
 rvTypeDefBool	type_boolean( ev_boolean, &def_boolean, "boolean", sizeof( int ), NULL );
@@ -508,6 +508,9 @@ idTypeDef::GetFunction
 const function_t *idTypeDef::GetFunction( int funcNumber ) const {
 	assert( funcNumber >= 0 );
 	assert( funcNumber < functions.Num() );
+	if ( funcNumber < 0 || funcNumber >= functions.Num() ) {
+		return NULL;
+	}
 	return functions[ funcNumber ];
 }
 
@@ -538,7 +541,7 @@ rvTypeDefInt::Parse
 ================
 */
 int	rvTypeDefInt::Parse( const char* source ) const {
-	int i;
+	int i = 0;
 
 	sscanf( source, Format(), &i );
 
@@ -582,7 +585,7 @@ bool rvTypeDefInt::IsValid( const char* source ) const {
 ================
 */
 float rvTypeDefFloat::Parse( const char* source ) const {
-	float f;
+	float f = 0.0f;
 
 	sscanf( source, Format(), &f );
 
@@ -626,7 +629,7 @@ rvTypeDefVec3::Parse
 ================
 */
 idVec3 rvTypeDefVec3::Parse( const char* source ) const {
-	idVec3 v;
+	idVec3 v( 0.0f, 0.0f, 0.0f );
 
 	sscanf( source, Format(), &v[0], &v[1], &v[2] );
 
@@ -663,7 +666,8 @@ rvTypeDefVec3::IsValid
 */
 bool rvTypeDefVec3::IsValid( const char* source ) const {
 	//Looking for two ' '
-	return idStr::FindChar(source, ' ', idStr::FindChar(source, ' ') ) != -1;
+	const int firstSpace = idStr::FindChar( source, ' ' );
+	return firstSpace != -1 && idStr::FindChar( source, ' ', firstSpace + 1 ) != -1;
 }
 
 /*
@@ -754,7 +758,16 @@ rvTypeDefBool::Parse
 ================
 */
 bool rvTypeDefBool::Parse( const char* source ) const {
-	unsigned int b;
+	if ( source == NULL ) {
+		return false;
+	}
+	if ( !idStr::Icmp( source, "true" ) ) {
+		return true;
+	}
+	if ( !idStr::Icmp( source, "false" ) ) {
+		return false;
+	}
+	unsigned int b = 0;
 
 	sscanf( source, Format(), &b );
 
@@ -800,7 +813,7 @@ idProgram::GetReturnedEntity
 idEntity* idProgram::GetReturnedEntity() {
 	//This is here because gameLocal isn't known about yet in the header
 	int entityNumber = *returnDef->value.entityNumberPtr;
-	if( !entityNumber ) {
+	if( entityNumber <= 0 || entityNumber > MAX_GENTITIES ) {
 		return NULL;
 	}
 
@@ -828,6 +841,7 @@ idVarDef::idVarDef( idTypeDef *typeptr ) {
 	memset( &value, 0, sizeof( value ) );
 	name		= NULL;
 	next		= NULL;
+	compileStamp = 0;
 }
 
 /*
@@ -902,9 +916,10 @@ idVarDef::SetObject
 */
 void idVarDef::SetObject( idScriptObject *object ) {
 	assert( typeDef );
-	initialized = initialized;
+	initialized = initializedVariable;
 	assert( typeDef->Inherits( &type_object ) );
-	*value.objectPtrPtr = object;
+	assert( object == NULL );
+	*value.entityNumberPtr = 0;
 }
 
 /*
@@ -1480,6 +1495,63 @@ idVarDef *idProgram::GetDefList( const char *name ) const {
 
 /*
 ============
+Result index
+
+FindFreeResultDef reuses a "<RESULT>" temporary of the same type and scope.
+It walked every result of every function compiled so far to find one, so
+each expression cost a pass over all of them. The index chains the results
+by scope, newest first, the order of the def list, and FindFreeResultDef
+applies the same tests to that chain, so it returns the def the walk
+returned. AllocDef adds each new result and FreeDef takes one out; Restart
+and FreeData drop the index and the next lookup rebuilds it.
+============
+*/
+static int ResultScopeHash( const idVarDef *scope ) {
+	const unsigned int key = static_cast<unsigned int>( reinterpret_cast<uintptr_t>( scope ) >> 4 );
+	return static_cast<int>( ( key * 2654435761u ) & 0x7fffffff );
+}
+
+/*
+============
+idProgram::AddResultToIndex
+============
+*/
+void idProgram::AddResultToIndex( idVarDef *def ) {
+	resultHash.Add( ResultScopeHash( def->scope ), resultDefs.Append( def ) );
+}
+
+/*
+============
+idProgram::RemoveResultFromIndex
+============
+*/
+void idProgram::RemoveResultFromIndex( idVarDef *def ) {
+	if ( !resultIndexValid || idStr::Cmp( def->Name(), RESULT_STRING ) != 0 ) {
+		return;
+	}
+	const int hash = ResultScopeHash( def->scope );
+	for( int i = resultHash.First( hash ); i != -1; i = resultHash.Next( i ) ) {
+		if ( resultDefs[ i ] == def ) {
+			resultHash.Remove( hash, i );
+			resultDefs[ i ] = NULL;
+			return;
+		}
+	}
+}
+
+/*
+============
+idProgram::InvalidateResultIndex
+============
+*/
+void idProgram::InvalidateResultIndex( void ) {
+	resultDefs.Clear();
+	resultHash.Free();
+	resultIndexValid = false;
+}
+
+/*
+============
 idProgram::AddDefToNameList
 ============
 */
@@ -1519,9 +1591,13 @@ idVarDef *idProgram::AllocDef( idTypeDef *type, const char *name, idVarDef *scop
 	def->scope		= scope;
 	def->numUsers	= 1;
 	def->num		= varDefs.Append( def );
+	def->compileStamp = compileStamp;
 
 	// add the def to the list with defs with this name and set the name pointer
 	AddDefToNameList( def, name );
+	if ( resultIndexValid && !strcmp( name, RESULT_STRING ) ) {
+		AddResultToIndex( def );
+	}
 
 	if ( ( type->Type() == ev_vector ) || ( ( type->Type() == ev_field ) && ( type->FieldType()->Type() == ev_vector ) ) ) {
 		//
@@ -1574,6 +1650,7 @@ idVarDef *idProgram::AllocDef( idTypeDef *type, const char *name, idVarDef *scop
 			def_x->scope		= scope;
 			def_x->numUsers		= 1;
 			def_x->num			= varDefs.Append( def_x );
+			def_x->compileStamp	= compileStamp;
 			sprintf( element, "%s_x", def->Name() );
 			AddDefToNameList( def_x, element );
 
@@ -1581,6 +1658,7 @@ idVarDef *idProgram::AllocDef( idTypeDef *type, const char *name, idVarDef *scop
 			def_y->scope		= scope;
 			def_y->numUsers		= 1;
 			def_y->num			= varDefs.Append( def_y );
+			def_y->compileStamp	= compileStamp;
 			sprintf( element, "%s_y", def->Name() );
 			AddDefToNameList( def_y, element );
 
@@ -1588,6 +1666,7 @@ idVarDef *idProgram::AllocDef( idTypeDef *type, const char *name, idVarDef *scop
 			def_z->scope		= scope;
 			def_z->numUsers		= 1;
 			def_z->num			= varDefs.Append( def_z );
+			def_z->compileStamp	= compileStamp;
 			sprintf( element, "%s_z", def->Name() );
 			AddDefToNameList( def_z, element );
 
@@ -1632,13 +1711,19 @@ idVarDef *idProgram::AllocDef( idTypeDef *type, const char *name, idVarDef *scop
 		//
 		// global variable
 		//
+		// Only allocate an entity-number handle slot for actual global object
+		// variables (constant == false). Object class definitions from
+		// ParseObjectDef (constant == true) keep their type size (0 for root
+		// objects) so global variable offsets stay aligned with retail Quake 4
+		// and existing savegames.
+		const int globalSize = ( !constant && def->TypeDef()->Inherits( &type_object ) ) ? type_object.Size() : def->TypeDef()->Size();
 		def->value.bytePtr = &variables[ numVariables ];
-		numVariables += def->TypeDef()->Size();
+		numVariables += globalSize;
 		if ( numVariables > sizeof( variables ) ) {
 			throw idCompileError( va( "Exceeded global memory size (%zu bytes)", sizeof( variables ) ) );
 		}
 
-		memset( def->value.bytePtr, 0, def->TypeDef()->Size() );
+		memset( def->value.bytePtr, 0, globalSize );
 	}
 
 	return def;
@@ -1725,6 +1810,7 @@ void idProgram::FreeDef( idVarDef *def, const idVarDef *scope ) {
 		varDefs[ i ]->num = i;
 	}
 
+	RemoveResultFromIndex( def );
 	delete def;
 }
 
@@ -1735,7 +1821,32 @@ idProgram::FindFreeResultDef
 */
 idVarDef *idProgram::FindFreeResultDef( idTypeDef *type, const char *name, idVarDef *scope, const idVarDef *a, const idVarDef *b ) {
 	idVarDef *def;
-	
+
+	if ( !strcmp( name, RESULT_STRING ) ) {
+		if ( !resultIndexValid ) {
+			idList<idVarDef *> newestFirst;
+			for( def = GetDefList( RESULT_STRING ); def != NULL; def = def->Next() ) {
+				newestFirst.Append( def );
+			}
+			resultDefs.Clear();
+			resultDefs.SetGranularity( 1024 );
+			resultHash.Clear( 4096, 1024 );
+			resultHash.SetGranularity( 1024 );
+			for( int i = newestFirst.Num() - 1; i >= 0; i-- ) {
+				AddResultToIndex( newestFirst[ i ] );
+			}
+			resultIndexValid = true;
+		}
+		for( int i = resultHash.First( ResultScopeHash( scope ) ); i != -1; i = resultHash.Next( i ) ) {
+			def = resultDefs[ i ];
+			if ( def->scope != scope || def == a || def == b || def->TypeDef() != type || def->numUsers <= 1 ) {
+				continue;
+			}
+			return def;
+		}
+		return AllocDef( type, name, scope, false );
+	}
+
 	for( def = GetDefList( name ); def != NULL; def = def->Next() ) {
 		if ( def == a || def == b ) {
 			continue;
@@ -1843,11 +1954,15 @@ function_t *idProgram::FindFunction( const char *name, const idTypeDef *type ) c
 	const idVarDef	*tdef;
 	const idVarDef	*def;
 
+	if ( !type || !type->def ) {
+		return NULL;
+	}
+
 	// look for the function
 	def = NULL;
-	for( tdef = type->def; tdef != &def_object; tdef = tdef->TypeDef()->SuperClass()->def ) {
+	for( tdef = type->def; tdef != NULL && tdef != &def_object; tdef = tdef->TypeDef()->SuperClass() ? tdef->TypeDef()->SuperClass()->def : NULL ) {
 		def = GetDef( NULL, name, tdef );
-		if ( def ) {
+		if ( def && def->Type() == ev_function ) {
 			return def->value.functionPtr;
 		}
 	}
@@ -2152,7 +2267,7 @@ size_t idProgram::ScriptSummary( const idCmdArgs &args ) {
 idProgram::CompileText
 ================
 */
-bool idProgram::CompileText( const char *source, const char *text, bool console ) {
+bool idProgram::CompileText( const char *source, const char *text, bool console, bool fatal ) {
 	idCompiler	compiler;
 	int			i;
 	idVarDef	*def;
@@ -2160,9 +2275,8 @@ bool idProgram::CompileText( const char *source, const char *text, bool console 
 
 // RAVEN BEGIN
 // bdube: Make sure the file hasnt already been loaded
-	// File includes are idempotent; console snippets are not. Every invocation
-	// of the `script` command uses the source name "console" and creates a new
-	// function. Reusing the file cache silently discarded every later command.
+	// Every console snippet defines a new function, even though its source
+	// name is reused. Only file includes may be skipped by this cache.
 	if ( !console && -1 != fileList.FindIndex ( idStr(source) ) ) {
 		return true;
 	}
@@ -2171,6 +2285,8 @@ bool idProgram::CompileText( const char *source, const char *text, bool console 
 	// use a full os path for GetFilenum since it calls OSPathToRelativePath to convert filenames from the parser
 	ospath = fileSystem->RelativePathToOSPath( source );
 	filenum = GetFilenum( ospath );
+
+	++compileStamp;
 
 	try {
 		compiler.CompileFile( text, filename, console );
@@ -2187,7 +2303,25 @@ bool idProgram::CompileText( const char *source, const char *text, bool console 
 	}
 	
 	catch( idCompileError &err ) {
-		if ( console ) {
+		// attempt to recover by deleting anything new in the script (the
+		// multiplayer library did; the campaign library kept it)
+		if ( gameLocal.IsMultiplayerMode() ) {
+			for( i = varDefs.Num() - 1; i >= 0; i-- ) {
+				if ( i >= varDefs.Num() ) {
+					i = varDefs.Num() - 1;
+					if ( i < 0 ) {
+						break;
+					}
+				}
+				def = varDefs[ i ];
+
+				if ( def->compileStamp == compileStamp ) {
+					FreeDef( def, def->scope );
+				}
+			}
+		}
+
+		if ( console || !fatal ) {
 			gameLocal.Printf( "%s\n", err.error );
 			return false;
 		} else {
@@ -2231,18 +2365,22 @@ idProgram::CompileFile
 */
 #include "../awakening/MissionScripts.inl"
 
-void idProgram::CompileFile( const char *filename ) {
+bool idProgram::CompileFile( const char *filename, bool fatal ) {
 	char *src;
 	bool result;
 	idStr missionSource;
+	// openQ4: The Awakening's corrected mission scripts (each loader refuses
+	// multiplayer and an inactive expansion)
 	if ( Awakening_LoadMissionScript( filename, missionSource ) ) {
-		result = CompileText( filename, missionSource, false );
+		result = CompileText( filename, missionSource, false, fatal );
 	} else {
-		if ( fileSystem->ReadFile( filename, ( void ** )&src, NULL ) < 0 ) {
-			gameLocal.Error( "Couldn't load %s\n", filename );
-		}
-		result = CompileText( filename, src, false );
-		fileSystem->FreeFile( src );
+	if ( fileSystem->ReadFile( filename, ( void ** )&src, NULL ) < 0 ) {
+		gameLocal.Error( "Couldn't load %s\n", filename );
+	}
+
+	result = CompileText( filename, src, false, fatal );
+
+	fileSystem->FreeFile( src );
 	}
 
 	if ( g_disasm.GetBool() ) {
@@ -2250,8 +2388,15 @@ void idProgram::CompileFile( const char *filename ) {
 	}
 
 	if ( !result ) {
-		gameLocal.Error( "Compile failed in file %s.", filename );
+		if ( fatal ) {
+			gameLocal.Error( "Compile failed in file %s.", filename );
+		} else {
+			gameLocal.Warning( "Compile failed in file %s.", filename );
+		}
+		return false;
 	}
+
+	return true;
 }
 
 /*
@@ -2265,6 +2410,7 @@ void idProgram::FreeData( void ) {
 	int i;
 
 	// free the defs
+	InvalidateResultIndex();
 	varDefs.DeleteContents( true );
 	varDefNames.DeleteContents( true );
 	varDefNameHash.Free();
@@ -2298,6 +2444,8 @@ void idProgram::FreeData( void ) {
 	top_files		= 0;
 
 	filename = "";
+
+	compileStamp	= 0;
 }
 
 /*
@@ -2447,9 +2595,13 @@ bool idProgram::Restore( idRestoreGame *savefile ) {
 	}
 
 	int saved_checksum, checksum;
+	const bool sourcePositions = savefile->GetOpenQ4SaveGameCompatibilityVersion() < OPENQ4_SAVEGAME_PORTABLE_COMPATIBILITY_VERSION;
 
 	savefile->ReadInt( saved_checksum );
-	checksum = CalculateChecksum( savefile->GetOpenQ4SaveGameCompatibilityVersion() < OPENQ4_SAVEGAME_PORTABLE_COMPATIBILITY_VERSION );
+	checksum = CalculateChecksum( sourcePositions );
+	if ( saved_checksum != checksum && savefile->UsesOpenQ4LegacyScriptReturnOps() ) {
+		checksum = CalculateChecksum( sourcePositions, true );
+	}
 
 	if ( saved_checksum != checksum ) {
 		gameLocal.Warning( "Savegame script checksum mismatch. Restarting the map with persistent player data." );
@@ -2516,7 +2668,7 @@ void idProgram::ZeroPointerLocals( byte *stack, int stackUsed, const function_t 
 idProgram::CalculateChecksum
 ================
 */
-int idProgram::CalculateChecksum( bool sourcePositions ) const {
+int idProgram::CalculateChecksum( bool sourcePositions, bool legacyReturnConversionOps ) const {
 	int i, result;
 
 	typedef struct {
@@ -2534,7 +2686,31 @@ int idProgram::CalculateChecksum( bool sourcePositions ) const {
 
 	// Copy info into new list, using the variable numbers instead of a pointer to the variable
 	for( i = 0; i < statements.Num(); i++ ) {
-		statementList[i].op = statements[i].op;
+		unsigned short op = statements[i].op;
+		if ( legacyReturnConversionOps &&
+			 returnDef != NULL &&
+			 statements[i].b == returnDef &&
+			 ( i + 1 ) < statements.Num() &&
+			 statements[i + 1].op == OP_RETURN &&
+			 statements[i + 1].a == NULL ) {
+			switch ( op ) {
+			case OP_STORE_FTOBOOL:
+				op = OP_STORE_BOOLTOF;
+				break;
+			case OP_STORE_BOOLTOF:
+				op = OP_STORE_FTOBOOL;
+				break;
+			case OP_STORE_OBJENT:
+				op = OP_STORE_ENTOBJ;
+				break;
+			case OP_STORE_ENTOBJ:
+				op = OP_STORE_OBJENT;
+				break;
+			default:
+				break;
+			}
+		}
+		statementList[i].op = op;
 
 		if ( statements[i].a ) {
 			statementList[i].a = statements[i].a->num;
@@ -2590,6 +2766,7 @@ void idProgram::Restart( void ) {
 	}
 	types.SetNum( top_types, false );
 
+	InvalidateResultIndex();
 	for( i = top_defs; i < varDefs.Num(); i++ ) {
 		delete varDefs[ i ];
 	}

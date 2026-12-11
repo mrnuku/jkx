@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -18,6 +18,7 @@ rvAIActionTimer::rvAIActionTimer
 ================
 */
 rvAIActionTimer::rvAIActionTimer ( void ) {
+	rate = 0;
 	time = 0;
 }
 
@@ -94,7 +95,16 @@ rvAIAction::rvAIAction
 */
 rvAIAction::rvAIAction ( void ) {
 	memset ( &fl, 0, sizeof(fl) );
+	blendFrames = 0;
+	failRate = 0;
+	minRange = 0.0f;
+	maxRange = 0.0f;
+	minRange2d = 0.0f;
+	maxRange2d = 0.0f;
+	chance = 1.0f;
+	diversity = 0.0f;
 	status = STATUS_UNUSED;
+	cachedAnimGen = -1;
 }
 
 /*
@@ -123,7 +133,7 @@ bool rvAIAction::Init ( const idDict& args, const char* name, const char* defaul
 	fl.noSimpleThink	= args.GetBool ( va("%s_nosimplethink",name), "0" );
 	
 	blendFrames = args.GetInt ( va("%s_blendFrames",name), "4" );
-	failRate = SEC2MS ( args.GetInt ( va("%s_failRate",name), ".1" ) );
+	failRate = SEC2MS ( args.GetFloat ( va("%s_failRate",name), ".1" ) );
 
 	minRange = args.GetInt ( va("%s_minRange",name), "0" );
 	maxRange = args.GetInt ( va("%s_maxRange",name), (_flags & AIACTIONF_ATTACK ) ? "-1" : "0" );
@@ -137,6 +147,9 @@ bool rvAIAction::Init ( const idDict& args, const char* name, const char* defaul
 	state = args.GetString ( va("%s_state",name), (!defaultState||!*defaultState) ? "Torso_Action" : defaultState );
 
 	// allow for multiple animations
+	anims.Clear ( );
+	cachedAnimNums.Clear ( );
+	cachedAnimGen = -1;
 	const char* prefix = va("%s_anim",name);
 	for ( kv = args.MatchPrefix ( prefix, NULL ); kv; kv = args.MatchPrefix ( prefix, kv ) ) {
 		if ( kv->GetValue ( ).Length ( ) ) {
@@ -216,8 +229,8 @@ void rvAIAction::Restore ( idRestoreGame *savefile ) {
 	}
 	anims.Clear ( );
 	anims.SetNum ( num );
-	for ( num--; num >= 0; num -- ) {
-		savefile->ReadString ( anims[num] );
+	for ( int i = 0; i < num; i ++ ) {
+		savefile->ReadString ( anims[i] );
 	}	
 	savefile->ReadString ( state );
 
@@ -235,6 +248,9 @@ void rvAIAction::Restore ( idRestoreGame *savefile ) {
 	savefile->ReadFloat ( diversity );
 
 	savefile->ReadInt ( (int&)status );
+
+	cachedAnimNums.Clear ( );
+	cachedAnimGen = -1;
 }
 
 /*
@@ -251,7 +267,7 @@ idAI::CheckAction_EvadeLeft
 ================
 */
 bool idAI::CheckAction_EvadeLeft ( rvAIAction* action, int animNum ) {
-	if( combat.shotAtAngle >= 0 || gameLocal.time - combat.shotAtTime > 100 ) {
+	if( combat.shotAtTime <= 0 || combat.shotAtAngle >= 0 || gameLocal.time - combat.shotAtTime > 100 ) {
 		return false;
 	}
 	// TODO: dont evade unless it was coming from directly in front of us
@@ -267,7 +283,7 @@ idAI::CheckAction_EvadeRight
 ================
 */
 bool idAI::CheckAction_EvadeRight ( rvAIAction* action, int animNum ) {
-	if( combat.shotAtAngle < 0 || gameLocal.time - combat.shotAtTime > 100 ){
+	if( combat.shotAtTime <= 0 || combat.shotAtAngle < 0 || gameLocal.time - combat.shotAtTime > 100 ){
 		return false;
 	}
 	// TODO: Dont eveade unless it was coming from directly in front of us
@@ -290,7 +306,7 @@ bool idAI::CheckAction_JumpBack ( rvAIAction* action, int animNum ) {
 	// TODO: enemy must be in front to jump backwards
 	
 	// Can we actually move backwards?
-	if ( !TestAnimMove ( animNum ) ) {
+	if ( animNum != -1 && !TestAnimMove ( animNum ) ) {
 		return false;
 	}
 	return true;
@@ -311,6 +327,12 @@ bool idAI::CheckAction_RangedAttack ( rvAIAction* action, int animNum ) {
 	if ( animNum != -1 && !CanHitEnemyFromAnim( animNum ) ) {
 		return false;
 	}
+	// openQ4 MP-26: do not waste direct-fire shots into a teammate's back;
+	// trigger a crossfire reposition instead (grenades still arc over allies).
+	const bool isLobbed = action != NULL && idStr::FindText( action->state, "Grenade", false ) >= 0;
+	if ( !isLobbed && HordeRangedFireBlocked() ) {
+		return false;
+	}
 	return true;
 }
 
@@ -323,7 +345,7 @@ bool idAI::CheckAction_MeleeAttack ( rvAIAction* action, int animNum ) {
 	if ( !enemy.ent || !enemy.fl.inFov ) {
 		return false;
 	}
-	if ( !CheckFOV ( enemy.ent->GetPhysics()->GetOrigin(), 10 ) ) {
+	if ( !CheckFOV ( enemy.ent->GetPhysics()->GetOrigin(), 60.0f ) ) {
 		return false;
 	}
 	return true;
@@ -338,11 +360,11 @@ bool idAI::CheckAction_LeapAttack ( rvAIAction* action, int animNum ) {
 	if ( !enemy.ent || !enemy.fl.inFov ) {
 		return false;
 	}
-	if ( enemy.range > 64.0f && !TestAnimMove ( animNum, enemy.ent ) ) {
+	if ( animNum != -1 && enemy.range > 64.0f && !TestAnimMove ( animNum, enemy.ent ) ) {
 		return false;
 	}
 	// Must be looking right at the enemy to leap
-	if ( !CheckFOV ( enemy.ent->GetPhysics()->GetOrigin(), 4 ) ) {
+	if ( !CheckFOV ( enemy.ent->GetPhysics()->GetOrigin(), 30.0f ) ) {
 		return false;
 	}
 	return true;
@@ -415,8 +437,8 @@ bool idAI::CheckActions ( void ) {
 			 PerformAction ( &actionJumpBack,	 (checkAction_t)&idAI::CheckAction_JumpBack, &actionTimerEvade )			 ||
 			 PerformAction ( &actionLeapAttack,  (checkAction_t)&idAI::CheckAction_LeapAttack )	) {
 			return true;
-		} else if ( PerformAction ( &actionRangedAttack,(checkAction_t)&idAI::CheckAction_RangedAttack, &actionTimerRangedAttack ) || 
-					PerformAction ( &actionMeleeAttack, (checkAction_t)&idAI::CheckAction_MeleeAttack )							    ) {
+		} else if ( PerformAction ( &actionMeleeAttack, (checkAction_t)&idAI::CheckAction_MeleeAttack )							    ||
+					PerformAction ( &actionRangedAttack,(checkAction_t)&idAI::CheckAction_RangedAttack, &actionTimerRangedAttack ) ) {
 			return true;
 		}
 	}
@@ -441,6 +463,49 @@ bool idAI::DebugActions ( void ) const {
 
 /*
 ================
+idAI::DebugMoveTrace
+
+openQ4: with ai_debugActions set, prints one line whenever this AI's movement,
+tactical state, animations or view of its enemy change, so a stall can be read
+from a log. Debug output only; nothing here is saved.
+================
+*/
+void idAI::DebugMoveTrace ( const char* note ) {
+	if ( !DebugActions ( ) ) {
+		return;
+	}
+	static int lastHash[ MAX_GENTITIES ];
+
+	const char* legs  = animator.CurrentAnim ( ANIMCHANNEL_LEGS )->AnimFullName ( );
+	const char* torso = animator.CurrentAnim ( ANIMCHANNEL_TORSO )->AnimFullName ( );
+	idStr line = va ( "%s %s st%d %s%s%s%s%s tac %s legs %s%s torso %s%s%s%s enemy %s%s",
+		note, aiMoveCommandString[ move.moveCommand ], (int)move.moveStatus,
+		move.fl.moving ? "moving " : "", move.fl.done ? "done " : "", move.fl.blocked ? "blocked " : "",
+		move.fl.obstacleInPath ? "obstacle " : "", move.fl.disabled ? "disabled " : "",
+		aiTacticalString[ combat.tacticalCurrent ],
+		legs[0] ? legs : "-", legsAnim.Disabled ( ) ? "(off)" : "",
+		torso[0] ? torso : "-", torsoAnim.Disabled ( ) ? "(off)" : "",
+		aifl.action ? " action" : "", aifl.scripted ? " scripted" : "",
+		enemy.ent ? enemy.ent->GetName ( ) : "-", enemy.fl.visible ? " vis" : "" );
+
+	const int hash = idStr::Hash ( line.c_str ( ) );
+	if ( lastHash[ entityNumber ] == hash ) {
+		return;
+	}
+	lastHash[ entityNumber ] = hash;
+
+	const idVec3& org = physicsObj.GetOrigin ( );
+	idVec3 enemyOrg = enemy.ent ? enemy.ent->GetPhysics ( )->GetOrigin ( ) : vec3_origin;
+	gameLocal.Printf ( "%d %s: %s range %d at %d %d %d yaw %d>%d dest %d %d %d enemyAt %d %d %d fov %d ranged %s melee %s evade %s\n", gameLocal.time, name.c_str ( ), line.c_str ( ),
+		enemy.ent ? (int)enemy.range : -1, (int)org.x, (int)org.y, (int)org.z,
+		(int)move.current_yaw, (int)move.ideal_yaw, (int)move.moveDest.x, (int)move.moveDest.y, (int)move.moveDest.z,
+		(int)enemyOrg.x, (int)enemyOrg.y, (int)enemyOrg.z, enemy.fl.inFov ? 1 : 0,
+		aiActionStatusString[ actionRangedAttack.status ], aiActionStatusString[ actionMeleeAttack.status ],
+		aiActionStatusString[ actionEvadeLeft.status ] );
+}
+
+/*
+================
 idAI::PerformAction
 ================
 */
@@ -451,6 +516,9 @@ void idAI::PerformAction ( const char* stateName, int blendFrames, bool noPain )
 
 	// Allow movement in actions
 	move.fl.allowAnimMove = true;
+	// Default actionSkipTime so pain-interrupting a non-rvAIAction (e.g. reload/peek)
+	// never rewinds actionTime to a stale timestamp from an earlier action.
+	actionSkipTime = actionTime;
 
 	// Start the action
 	if ( legsAnim.Disabled() ) {
@@ -491,6 +559,19 @@ bool idAI::TryAction( rvAIAction *action, checkAction_t condition, rvAIActionTim
 		return false;
 	}
 
+	// openQ4 MP-26: tally how a Horde monster's attacks fare while it sees its
+	// target (hordeStatus prints it)
+	struct hordeTally_t {
+		rvAIAction *action;
+		bool active;
+		~hordeTally_t() {
+			// an action the monster does not have counts for nothing
+			if ( active && action->status != rvAIAction::STATUS_FAIL_DISABLED && action->status >= 0 && action->status < 16 ) {
+				idAI::hordeAttackTally[ action->fl.isMelee ? 0 : 1 ][ action->status ]++;
+			}
+		}
+	} hordeTally = { action, hordeTargeting && action->fl.isAttack && enemy.ent && enemy.fl.visible };
+
 	// Is the action disabled?
 	if ( action->fl.disabled ) {
 		action->status = rvAIAction::STATUS_FAIL_DISABLED;
@@ -522,15 +603,15 @@ bool idAI::TryAction( rvAIAction *action, checkAction_t condition, rvAIActionTim
 		}
 	}		
 
-	// Min Range check
+	// Min Range check	
 	if ( !forced && action->minRange ) {
-		if ( !enemy.ent || !enemy.range || enemy.range < action->minRange ) {
+		if ( !enemy.ent || enemy.range < action->minRange ) {
 			action->status = rvAIAction::STATUS_FAIL_MINRANGE;
 			return false;
 		}
 	}
 	if ( !forced && action->minRange2d ) {
-		if ( !enemy.ent || !enemy.range2d || enemy.range2d < action->minRange2d ) {
+		if ( !enemy.ent || enemy.range2d < action->minRange2d ) {
 			action->status = rvAIAction::STATUS_FAIL_MINRANGE;
 			return false;
 		}
@@ -539,7 +620,7 @@ bool idAI::TryAction( rvAIAction *action, checkAction_t condition, rvAIActionTim
 	// Max Range check
 	if ( !forced && action->maxRange != 0 ) {
 		float maxrange = action->maxRange == -1 ? combat.attackRange[1] : action->maxRange;
-		if ( !enemy.ent || !enemy.range || enemy.range > maxrange ) {
+		if ( !enemy.ent || enemy.range > maxrange ) {
 			if ( action->fl.isMelee && GetEnemy() ) {
 				//FIXME: make work with gravity vector
 				idVec3 org = physicsObj.GetOrigin();
@@ -570,16 +651,24 @@ bool idAI::TryAction( rvAIAction *action, checkAction_t condition, rvAIActionTim
 		}
 	}
 	if ( !forced && action->maxRange2d ) {
-		if ( !enemy.ent || !enemy.range2d || enemy.range2d > action->maxRange2d ) {
+		if ( !enemy.ent || enemy.range2d > action->maxRange2d ) {
 			action->status = rvAIAction::STATUS_FAIL_MAXRANGE;
 			return false;
 		}
 	}
 
 	int animNum;
-	if ( action->anims.Num ( ) ) {
-		// Pick a random animation from the list
-		animNum = GetAnim ( ANIMCHANNEL_TORSO, action->anims[gameLocal.random.RandomInt(action->anims.Num())] );
+	const int numActionAnims = action->anims.Num ( );
+	if ( numActionAnims > 0 ) {
+		if ( action->cachedAnimGen != animPrefixGeneration || action->cachedAnimNums.Num() != numActionAnims ) {
+			action->cachedAnimNums.SetNum( numActionAnims, false );
+			for ( int animIdx = 0; animIdx < numActionAnims; animIdx++ ) {
+				action->cachedAnimNums[ animIdx ] = GetAnim ( ANIMCHANNEL_TORSO, action->anims[ animIdx ] );
+			}
+			action->cachedAnimGen = animPrefixGeneration;
+		}
+		// Pick a random animation from the cached list
+		animNum = action->cachedAnimNums[ gameLocal.random.RandomInt( numActionAnims ) ];
 		if ( !animNum ) {
 			action->status = rvAIAction::STATUS_FAIL_ANIM;
 			return false;
@@ -618,7 +707,7 @@ bool idAI::TryAction( rvAIAction *action, checkAction_t condition, rvAIActionTim
 	// When attacking scale the time by the aggression scale
 	float scale;
 	if ( action->fl.isAttack ) {
-		scale = 2.0f - combat.aggressiveScale;
+		scale = Max ( 0.25f, 2.0f - combat.aggressiveScale );
 	} else {
 		scale = 1.0f;
 	}

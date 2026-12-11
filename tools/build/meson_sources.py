@@ -14,6 +14,7 @@ GAME_SOURCES = [
     "game/AFEntity.cpp",
     "game/BrittleFracture.cpp",
     "game/Camera.cpp",
+    "game/CameraRig.cpp",
     "game/Effect.cpp",
     "game/Entity.cpp",
     "game/FreeView.cpp",
@@ -123,6 +124,8 @@ RENDERER_VK_SOURCE_GLOBS = [
 RENDERER_VK_REQUIRED_SOURCES = (
     "renderer/Vulkan/VulkanGpuFrameTiming.cpp",
     "renderer/Vulkan/vk_HDRScene.cpp",
+    "renderer/Vulkan/vk_RayTracing.cpp",
+    "renderer/Vulkan/vk_RayTracingPasses.cpp",
 )
 
 RENDERER_VK_EXCLUDED_SOURCES = (

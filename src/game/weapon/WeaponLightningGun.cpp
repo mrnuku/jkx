@@ -1,9 +1,11 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../Weapon.h"
 #include "../client/ClientEffect.h"
+
+extern idCVar ui_showGun;
 #include "../Projectile.h"
 #include "../ai/AI_Manager.h"
 
@@ -14,6 +16,8 @@ const idEventDef EV_Lightninggun_RestoreHum( "<lightninggunRestoreHum>", "" );
 
 class rvLightningPath {
 public:
+							rvLightningPath	( void ) : origin( vec3_origin ), normal( vec3_origin ) {}
+
 	idEntityPtr<idEntity>	target;
 	idVec3					origin;
 	idVec3					normal;
@@ -38,6 +42,7 @@ public:
 	virtual void			Think		( void );
 
 	virtual void			ClientStale	( void );
+	virtual void			ClientUnstale( void );
 
 	void					PreSave		( void );
 	void					PostSave	( void );
@@ -121,9 +126,10 @@ rvWeaponLightningGun::~rvWeaponLightningGun( void ) {
 	currentPath.StopEffects( );
 	StopChainLightning( );
 
-	// The weapon can be freed part way through State_Fire - a weapon change with the
-	// trigger held - in which case STAGE_DONE never ran and the looping fire state is
-	// still on the two models the *next* weapon inherits.
+	// The weapon can be freed part way through State_Fire - idPlayer::SetWeapon( -1 )
+	// out of ReadFromSnapshot, the weaponCatchup branch of Weapon_Combat, a pickup
+	// auto-switch with the trigger held - in which case STAGE_DONE never ran and the
+	// looping fire state is still on the two models the *next* weapon inherits.
 	StopFireEffects( );
 
 	for ( i = 0; i < LIGHTNINGGUN_NUM_TUBES; i ++ ) {
@@ -306,6 +312,17 @@ void rvWeaponLightningGun::Think ( void ) {
 		return;
 	}
 
+	// openQ4: the lightning gun traces itself instead of going through idGameLocal::HitScan,
+	// so it needs its own lag compensation bracket around the target selection traces.  There
+	// is no early return between the Begin and the End below, so the restore always runs.
+	idGameLocal::mpLagCompRestore_t	lagCompRestore[ idGameLocal::MP_LAGCOMP_MAX_RESTORE ];
+	int		lagCompRestoreCount = 0;
+	bool	lagCompApplied = false;
+
+	if ( gameLocal.isServer && gameLocal.isMultiplayer && owner ) {
+		lagCompApplied = gameLocal.BeginMPLagCompensation( owner, lagCompRestore, lagCompRestoreCount );
+	}
+
 	// Cast a ray out to the lock range
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
@@ -321,18 +338,36 @@ void rvWeaponLightningGun::Think ( void ) {
 	idMat3 axis;
 	
 	//fire from chest if show gun models is off.
-	if( !cvarSystem->GetCVarBool("ui_showGun"))	{
+	if( !ui_showGun.GetBool() )	{
 		GetGlobalJointTransform( true, chestJointView, origin, axis );
 	} else {
 		GetGlobalJointTransform( true, barrelJointView, origin, axis );
 	}
+	ClearVREffectOrigin( origin );
 
 	// Cache the target we are hitting
 	currentPath.origin = tr.endpos;
 	currentPath.normal = tr.c.normal;
-	currentPath.target = gameLocal.entities[tr.c.entityNum];
+	currentPath.target = ( tr.fraction < 1.0f && tr.c.entityNum >= 0 && tr.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[tr.c.entityNum] : NULL;
 
 	UpdateChainLightning();
+
+	if ( lagCompApplied ) {
+		// Selection belongs to the rewound world; endpoints and knockback belong
+		// to the present. Translate every path before consuming any restore entry,
+		// since a chain can refer to the same target as another path.
+		currentPath.origin += gameLocal.MPLagCompensationOffset( currentPath.target, lagCompRestore, lagCompRestoreCount );
+		for ( int i = 0; i < chainLightning.Num(); i++ ) {
+			chainLightning[ i ].origin += gameLocal.MPLagCompensationOffset( chainLightning[ i ].target, lagCompRestore, lagCompRestoreCount );
+			const idVec3 &parentOrigin = i > 0 ? chainLightning[ i - 1 ].origin : currentPath.origin;
+			chainLightning[ i ].normal = chainLightning[ i ].origin - parentOrigin;
+			chainLightning[ i ].normal.Normalize();
+		}
+		if ( tr.fraction < 1.0f ) {
+			gameLocal.ResolveMPLagCompensationHit( currentPath.target, lagCompRestore, lagCompRestoreCount, tr, NULL );
+		}
+		gameLocal.EndMPLagCompensation( lagCompRestore, lagCompRestoreCount );
+	}
 	
 	UpdateEffects( origin );
 	
@@ -414,9 +449,13 @@ void rvWeaponLightningGun::UpdateChainLightning ( void ) {
 	}
 
 	// Need to have a primary target that is not on the same team for chain lightning to work
+	// openQ4: sides exist in multiplayer only in a team game. Every player's team is 0
+	// in the others, so this test refused every target and the mod never chained.
 	path   = &currentPath;
 	target = dynamic_cast<idActor*>(path->target.GetEntity());
-	if ( !target || !target->health || target->team == owner->team ) {
+	const bool sameSide = target != NULL && target->team == owner->team &&
+		( !gameLocal.isMultiplayer || gameLocal.PlayersShareSide() );
+	if ( !target || !target->health || !target->fl.takedamage || sameSide ) {
 		StopChainLightning ( );
 		return;
 	}
@@ -434,6 +473,7 @@ void rvWeaponLightningGun::UpdateChainLightning ( void ) {
 		if ( !target || target->health <= 0 || !target->fl.takedamage ) {
 			path->StopEffects ( );
 			chainLightning.RemoveIndex ( i-- );
+			path = parent;
 			continue;
 		}
 
@@ -447,6 +487,7 @@ void rvWeaponLightningGun::UpdateChainLightning ( void ) {
 		if ( (path->origin - parent->origin).LengthSqr ( ) > Square ( chainLightningRange[1] ) ) {
 			path->StopEffects ( );
 			chainLightning.RemoveIndex ( i-- );
+			path = parent;
 			continue;
 		}		
 						
@@ -459,6 +500,7 @@ void rvWeaponLightningGun::UpdateChainLightning ( void ) {
 		if ( tr.c.entityNum != target->entityNumber ) {
 			path->StopEffects ( );
 			chainLightning.RemoveIndex ( i-- );
+			path = parent;
 			continue;
 		}
 		
@@ -476,46 +518,76 @@ void rvWeaponLightningGun::UpdateChainLightning ( void ) {
 	}
 	
 	// Cap the number of chain lightning jumps
-	while ( chainLightning.Num ( ) + 1 < LIGHTNINGGUN_MAX_PATHS ) {	
-		for ( target = aiManager.GetEnemyTeam ( (aiTeam_t)owner->team ); target; target = target->teamNode.Next() ) {
-			// Must be a valid entity that takes damage to chain lightning too
-			if ( !target || target->health <= 0 || !target->fl.takedamage ) {
-				continue;
-			}
-			// Must be within starting chain path range
-			if ( (target->GetPhysics()->GetOrigin() - path->target->GetPhysics()->GetOrigin()).LengthSqr() > Square ( chainLightningRange[0] ) ) {
-				continue;
-			}
-			
-			// Make sure we can trace to the target from the current path
-			trace_t	tr;
-			idVec3	origin;
-			origin = (target->GetPhysics()->GetAbsBounds().GetCenter() + target->GetEyePosition()) * 0.5f;
-			origin += target->GetPhysics()->GetGravityNormal() * (gameLocal.random.RandomFloat() * 20.0f - 10.0f);
+	// One candidate: in range of the path's end, in sight of it, and not yet used.
+	const auto tryChain = [&]( idActor *candidate ) -> bool {
+		// Must be a valid entity that takes damage to chain lightning too
+		if ( !candidate || candidate->health <= 0 || !candidate->fl.takedamage ) {
+			return false;
+		}
+		// Must be within starting chain path range
+		if ( (candidate->GetPhysics()->GetOrigin() - path->target->GetPhysics()->GetOrigin()).LengthSqr() > Square ( chainLightningRange[0] ) ) {
+			return false;
+		}
+
+		// Make sure we can trace to the target from the current path
+		trace_t	tr;
+		idVec3	origin;
+		origin = (candidate->GetPhysics()->GetAbsBounds().GetCenter() + candidate->GetEyePosition()) * 0.5f;
+		origin += candidate->GetPhysics()->GetGravityNormal() * (gameLocal.random.RandomFloat() * 20.0f - 10.0f);
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
-			gameLocal.TracePoint ( owner, tr, path->origin, origin, MASK_SHOT_RENDERMODEL, path->target );
+		gameLocal.TracePoint ( owner, tr, path->origin, origin, MASK_SHOT_RENDERMODEL, path->target );
 // RAVEN END
-			if ( tr.c.entityNum != target->entityNumber ) {
-				continue;
+		if ( tr.c.entityNum != candidate->entityNumber ) {
+			return false;
+		}
+
+		const idVec3 prevOrigin = path->origin;
+		path = &chainLightning.Alloc ( );
+		path->target = candidate;
+		path->origin = tr.endpos;
+		path->normal = tr.endpos - prevOrigin;
+		path->normal.Normalize();
+
+		// Flag this entity to ensure it is skipped
+		candidate->fl.takedamage = false;
+		return true;
+	};
+	while ( chainLightning.Num ( ) + 1 < LIGHTNINGGUN_MAX_PATHS ) {
+		bool chained = false;
+		if ( gameLocal.isMultiplayer && !MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) ) {
+			// openQ4: the single-player team lists hold an actor under the team it
+			// spawned with, until it first dies. In multiplayer that is team 0 for
+			// everyone and then nothing: a Marine's beam found nobody, and a Strogg's
+			// could arc to any player who had not died yet, its owner and its team
+			// mates included. Walk the players instead: opponents in play in the
+			// owner's instance.
+			for ( int clientNum = 0; clientNum < gameLocal.numClients && !chained; clientNum++ ) {
+				idEntity *candidate = gameLocal.entities[ clientNum ];
+				if ( candidate == NULL || !candidate->IsType( idPlayer::GetClassType() ) ) {
+					continue;
+				}
+				idPlayer *other = static_cast<idPlayer *>( candidate );
+				if ( other == owner || other->spectating || other->GetInstance() != owner->GetInstance() ||
+					( gameLocal.PlayersShareSide() && other->team == owner->team ) ) {
+					continue;
+				}
+				chained = tryChain( other );
 			}
-			
-			path = &chainLightning.Alloc ( );
-			path->target = target;
-			path->normal = tr.endpos - path->origin;
-			path->normal.Normalize();
-			path->origin = tr.endpos;
-			
-			// Flag this entity to ensure it is skipped
-			target->fl.takedamage = false;
-			break;
+		} else {
+			for ( target = aiManager.GetEnemyTeam ( (aiTeam_t)owner->team ); target && !chained; target = target->teamNode.Next() ) {
+				if ( target->GetInstance() != owner->GetInstance() ) {
+					continue;
+				}
+				chained = tryChain( target );
+			}
 		}
 		// Found nothing? just break out early
-		if ( !target ) {
+		if ( !chained ) {
 			break;
 		}
-	}	
-	
+	}
+
 	// Reset the take damage flag 
 	currentPath.target->fl.takedamage = true;
 	for ( i = chainLightning.Num() - 1; i >= 0; i -- ) {
@@ -580,6 +652,8 @@ far end deliberately stays where the simulation put it.
 ================
 */
 void rvWeaponLightningGun::UpdatePresentationEffects( void ) {
+	rvWeapon::UpdatePresentationEffects();
+
 	if ( !trailEffectView ) {
 		return;
 	}
@@ -588,11 +662,12 @@ void rvWeaponLightningGun::UpdatePresentationEffects( void ) {
 	idMat3 axis;
 
 	//fire from chest if show gun models is off.
-	if( !cvarSystem->GetCVarBool("ui_showGun") )	{
+	if( !ui_showGun.GetBool() )	{
 		GetGlobalJointTransform( true, chestJointView, origin, axis );
 	} else {
 		GetGlobalJointTransform( true, barrelJointView, origin, axis );
 	}
+	ClearVREffectOrigin( origin );
 
 	idVec3 dir = currentPath.origin - origin;
 	dir.Normalize();
@@ -717,9 +792,14 @@ rvWeaponLightningGun::UpdateTubes
 ================
 */
 void rvWeaponLightningGun::UpdateTubes( void ) {
+	if ( ( gameLocal.isServer && !gameLocal.isListenServer ) || !viewModel ) {
+		return;
+	}
 	idAnimator* animator;
 	animator = viewModel->GetAnimator ( );
-	assert ( animator );
+	if ( !animator ) {
+		return;
+	}
 
 	int i;
 	float ammo;
@@ -748,17 +828,20 @@ void rvWeaponLightningGun::UpdateTubes( void ) {
 
 		// Attenuate the tube effect to how much ammo is left in the tube
 		if ( tubeEffects[i] ) {
-			tubeEffects[i]->Attenuate ( (ammo - tubeThreshold * (float)i) / tubeThreshold );
+			float atten = ( tubeThreshold > 0.0f ) ? ( ( ammo - tubeThreshold * (float)i ) / tubeThreshold ) : 1.0f;
+			tubeEffects[i]->Attenuate ( atten );
 		}
 
 		if ( offset > tubeOffsets[i].GetEndValue ( ) ) {
 			float current;
 			current  = tubeOffsets[i].GetCurrentValue(gameLocal.time);
-			tubeOffsets[i].Init ( gameLocal.time, (1.0f - (current/tubeMaxOffset)) * (float)tubeTime, current, offset );
+			float duration = ( tubeMaxOffset > 0.0f ) ? ( ( 1.0f - ( current / tubeMaxOffset ) ) * (float)tubeTime ) : 0.0f;
+			tubeOffsets[i].Init ( gameLocal.time, duration, current, offset );
 		} else if ( offset < tubeOffsets[i].GetEndValue ( ) ) {
 			float current;
 			current  = tubeOffsets[i].GetCurrentValue(gameLocal.time);
-			tubeOffsets[i].Init ( gameLocal.time, (current/tubeMaxOffset) * (float)tubeTime, current, offset );
+			float duration = ( tubeMaxOffset > 0.0f ) ? ( ( current / tubeMaxOffset ) * (float)tubeTime ) : 0.0f;
+			tubeOffsets[i].Init ( gameLocal.time, duration, current, offset );
 		}			
 
 		animator->SetJointPos ( tubeJoints[i], JOINTMOD_LOCAL, idVec3(tubeOffsets[i].GetCurrentValue(gameLocal.time),0,0) );
@@ -955,6 +1038,15 @@ rvWeaponLightningGun::Event_RestoreHum
 void rvWeaponLightningGun::Event_RestoreHum ( void ) {
 	StopSound( SND_CHANNEL_BODY3, false );
 	StartSound( "snd_idle_hum", SND_CHANNEL_BODY3, 0, false, NULL );
+}
+
+/*
+================
+rvWeaponLightningGun::ClientUnStale
+================
+*/
+void rvWeaponLightningGun::ClientUnstale( void ) {
+	Event_RestoreHum();
 }
 
 /*

@@ -104,10 +104,12 @@ typedef struct srfTriangles_s {
 #ifdef _MD5R_SUPPORT
 	rvSilTraceVertT *			silTraceVerts;			// sil-trace vertices (system memory copy of verts for sil-trace usage)
 	rvSilTraceVertT *			silTraceVertsAlloc;		// if not NULL, same array of sil-trace vertices as above, but must be freed 
+	int							numAllocedSilTraceVerts;
 #elif defined( Q4SDK_MD5R )
 // Q4SDK: maintain compatible structure padding
 	void*						silTraceVerts;
 	void*						silTraceVertsAlloc;
+	int							numAllocedSilTraceVerts;
 #endif
 // RAVEN END
 
@@ -167,12 +169,14 @@ typedef struct srfTriangles_s {
 	float *						skinToModelTransforms;		// array of skin-to-model transforms, 4x4, stored in row-major array ordering, with translation in last column (column-major matrix)
 	float *						skinToModelTransformsAlloc;	// if not NULL, same array of skin-to-model transforms as above, but must be freed 
 	int							numSkinToModelTransforms;	// the number of skin-to-model transforms stored in the above array
+	int							numAllocedSkinToModelTransforms;
 #elif defined( Q4SDK_MD5R )
 // Q4SDK: maintain compatible structure padding
 	void*						primBatchMesh;
 	float*						skinToModelTransforms;
 	float*						skinToModelTransformsAlloc;
 	int							numSkinToModelTransforms;
+	int							numAllocedSkinToModelTransforms;
 #endif
 // RAVEN END
 
@@ -184,11 +188,14 @@ typedef struct srfTriangles_s {
 	int							numAllocedIndices;
 // rjohnson: attempt to fix editor crashes
 	int							referenceCount;
+	bool						deferredOwnerFree;
 	struct srfTriangles_s *		topAmbientSurface;
 	int							myID;
 	bool						noAmbientSurfaces;
 	bool						didSilPremultiply;
 	bool						tempAmbientCache;
+	int							tempAmbientCacheFrame;
+	int							deformedFrame;
 #ifdef _DEBUG
 	char						description[64];
 #endif
@@ -549,6 +556,14 @@ public:
 	// model members across the renderer-module ABI
 	virtual void				SetBounds( const idBounds &newBounds ) = 0;
 	virtual bool				BoundsFromJoints( const idJointMat *joints, idBounds &bounds ) const;
+	// Bounds for 'joints' from the exact answer for another pose of the same
+	// model: referenceBounds must be what BoundsFromJoints returned for
+	// referenceJoints. The result holds the posed mesh, wider than its exact
+	// bounds by the distance the joints travelled between the poses, and
+	// costs a few operations a joint where BoundsFromJoints skins every
+	// vertex. Returns false when the model cannot bound a pose this way or
+	// the poses are too far apart; the caller then asks BoundsFromJoints.
+	virtual bool				BoundsFromReferencePose( const idJointMat *referenceJoints, const idBounds &referenceBounds, const idJointMat *joints, idBounds &bounds ) const;
 
 	// returns value != 0.0f if the model requires the depth hack
 	virtual float				DepthHack( void ) const = 0;

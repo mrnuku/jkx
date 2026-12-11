@@ -92,7 +92,7 @@ public:
 	virtual idVec3			GetOrigin			( const idVec3& offset = vec3_zero ) const;
 
 	const idVec3&			GetEyeOrigin		( void ) const;
-	const idMat3&			GetEyeAxis			( void ) const;
+	const idMat3&			GetEyeAxis			( void ) const;	
 	jointHandle_t			GetEyeJoint			( void ) const;
 	rvVehicle*				GetParent			( void ) const;
 	idActor*				GetDriver			( void ) const;
@@ -218,6 +218,8 @@ public:
 	
 	bool					IsAutoCorrecting		( void ) const { return autoCorrectionBegin != 0; }
 	bool					IsStalled				( void ) const { return vfl.stalled; }
+							// game time of the last hit the vehicle took, shields or hull; 0 never
+	int						GetLastHitTime			( void ) const { return shieldHitTime; }
 
 	void					OnEnter					( void ) { funcs.enter.CallFunc( NULL ); fl.exitedVehicle=false; };
 	void					OnExit					( void ) { if ( !fl.exitedVehicle ) { fl.exitedVehicle=true; funcs.exit.CallFunc( NULL );} };
@@ -314,6 +316,7 @@ protected:
 	float						crashVelocityLarge;
 
 	bool						alwaysImpactDamage;
+	bool						touchTriggers;
 
 	void					UpdateIncomingProjectiles( void );
 	
@@ -372,7 +375,7 @@ rvVehicle inlines
 ID_INLINE bool rvVehicle::IsFlipped( void ) const {
 	return (( !vfl.flipEject ) ? false :
 			idMath::Fabs( idMath::AngleNormalize180( renderEntity.axis.ToAngles().roll ) ) > 60.f ||
-			idMath::Fabs( idMath::AngleNormalize180( renderEntity.axis.ToAngles().pitch ) > 60.0f ));
+			idMath::Fabs( idMath::AngleNormalize180( renderEntity.axis.ToAngles().pitch ) ) > 60.0f);
 }
 
 ID_INLINE bool rvVehicle::IsFrozen( void ) const {

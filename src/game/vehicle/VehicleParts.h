@@ -189,6 +189,7 @@ protected:
 	// openQ4: "traceRelativeDirection", in the vehicle's frame; from the def, never saved
 	idVec3					traceDirection;
 	bool					traceRelative;
+	jointHandle_t			gunPivotJoint;
 
 	// Dust effects
 	rvClientEntityPtr<rvClientEffect>	effectDust;
@@ -284,8 +285,9 @@ public:
 	float					GetCurrentCharge	( void ) const;
 
 	virtual void			UpdateCursorGUI		( idUserInterface* gui ) const;
-							// openQ4: what the animated crosshair reads from the seat's gun
-	void					GetCrosshairSignals	( struct crosshairSignals_t &signals ) const;
+							// openQ4: what the animated crosshair reads from the seat's gun;
+							// a gun with more to report (heat, a lock, a friend in the sights) adds it
+	virtual void			GetCrosshairSignals	( struct crosshairSignals_t &signals ) const;
 							// openQ4: the selected weapon's own state on its vehicle's HUD,
 							// after the position's (the Awakening turret's barrel heat)
 	virtual void			UpdateHUD			( idUserInterface* gui ) { }
@@ -434,6 +436,9 @@ protected:
 
 	// openQ4: The Awakening's "allowDisableMovement" (from the def, not saved)
 	bool			allowDisableMovement;
+	int				alignmentAxis;
+	float			alignmentPower;
+	float			alignmentDelta;
 	void			ReadMovementLock	( void );
 
 	// openQ4: a def that sets "playMoveSound" loops its "snd_move" while the

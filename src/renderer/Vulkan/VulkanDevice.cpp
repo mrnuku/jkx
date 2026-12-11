@@ -699,8 +699,19 @@ format remains a valid fallback. Vulkan 1.3's comparison feature bit prevents
 selecting a generally sampleable format that sampler*Shadow cannot use.
 Preserve candidate priority within each tier, but prefer a linearly filterable
 format before accepting the nearest-filter fallback.
+
+Nothing reads a shadow map's stencil (VK_ShadowMap_UseStencilAttachment), so
+a device without packed 24-bit depth (AMD, Apple) takes plain 32-bit float
+depth before the stencil-carrying form of it: the same depth values in half
+the memory, four bytes a texel instead of eight, which also restores the
+point cache's full slot count under r_shadowMapPointCacheMegs.
 ====================
 */
+static idCVar r_vkShadowDepthFormatTest( "r_vkShadowDepthFormatTest", "0", CVAR_RENDERER | CVAR_INTEGER,
+	"qualification drill: 1 = choose the shadow depth format as a device without packed 24-bit depth does "
+	"(AMD, Apple), 2 = that device's former stencil-carrying choice. Applies when the device is created.",
+	0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+
 static void VK_Device_SelectShadowDepthFormat( void ) {
 	vkCtx.shadowDepthFormat = VK_FORMAT_UNDEFINED;
 	vkCtx.shadowDepthHasStencil = false;
@@ -708,12 +719,13 @@ static void VK_Device_SelectShadowDepthFormat( void ) {
 
 	static const VkFormat candidates[] = {
 		VK_FORMAT_D24_UNORM_S8_UINT,
-		VK_FORMAT_D32_SFLOAT_S8_UINT,
 		VK_FORMAT_D32_SFLOAT,
+		VK_FORMAT_D32_SFLOAT_S8_UINT,
 		VK_FORMAT_X8_D24_UNORM_PACK32,
 		VK_FORMAT_D16_UNORM,
 		VK_FORMAT_D16_UNORM_S8_UINT
 	};
+	const int formatTest = r_vkShadowDepthFormatTest.GetInteger();
 	const VkFormatFeatureFlags2 requiredFeatures =
 			VK_FORMAT_FEATURE_2_DEPTH_STENCIL_ATTACHMENT_BIT |
 			VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT |
@@ -724,6 +736,13 @@ static void VK_Device_SelectShadowDepthFormat( void ) {
 	bool nearestFallbackHasStencil = false;
 
 	for ( int i = 0; i < (int)( sizeof( candidates ) / sizeof( candidates[ 0 ] ) ); i++ ) {
+		// The drill hides what such a device lacks; 2 also hides the format
+		// it now prefers, which leaves its former choice.
+		if ( formatTest != 0 && ( candidates[ i ] == VK_FORMAT_D24_UNORM_S8_UINT
+				|| candidates[ i ] == VK_FORMAT_X8_D24_UNORM_PACK32
+				|| ( formatTest == 2 && candidates[ i ] == VK_FORMAT_D32_SFLOAT ) ) ) {
+			continue;
+		}
 		VkFormatProperties3 props3;
 		memset( &props3, 0, sizeof( props3 ) );
 		props3.sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_3;
@@ -819,6 +838,27 @@ static void VK_Device_DestroySwapchainObjects( void ) {
 		}
 	}
 	vkCtx.offscreenFrames = false;
+	for ( int i = 0; i < VK_FRAMES_IN_FLIGHT; i++ ) {
+		if ( vkCtx.compositionViews[ i ] != VK_NULL_HANDLE ) {
+			vkDestroyImageView( vkCtx.device, vkCtx.compositionViews[ i ], NULL );
+			vkCtx.compositionViews[ i ] = VK_NULL_HANDLE;
+		}
+		if ( vkCtx.compositionImages[ i ] != VK_NULL_HANDLE ) {
+			vmaDestroyImage( vkCtx.allocator, vkCtx.compositionImages[ i ], vkCtx.compositionAllocations[ i ] );
+			vkCtx.compositionImages[ i ] = VK_NULL_HANDLE;
+			vkCtx.compositionAllocations[ i ] = NULL;
+		}
+		if ( vkCtx.hdrProbeViews[ i ] != VK_NULL_HANDLE ) {
+			vkDestroyImageView( vkCtx.device, vkCtx.hdrProbeViews[ i ], NULL );
+			vkCtx.hdrProbeViews[ i ] = VK_NULL_HANDLE;
+		}
+		if ( vkCtx.hdrProbeImages[ i ] != VK_NULL_HANDLE ) {
+			vmaDestroyImage( vkCtx.allocator, vkCtx.hdrProbeImages[ i ], vkCtx.hdrProbeAllocations[ i ] );
+			vkCtx.hdrProbeImages[ i ] = VK_NULL_HANDLE;
+			vkCtx.hdrProbeAllocations[ i ] = NULL;
+		}
+	}
+	vkCtx.hdrOutput = false;
 	for ( uint32_t i = 0; i < vkCtx.swapchainImageCount; i++ ) {
 		if ( vkCtx.swapchainViews[ i ] != VK_NULL_HANDLE ) {
 			vkDestroyImageView( vkCtx.device, vkCtx.swapchainViews[ i ], NULL );
@@ -835,6 +875,8 @@ static void VK_Device_DestroySwapchainObjects( void ) {
 	}
 	vkCtx.swapchainImageCount = 0;
 	vkCtx.swapchainTransferSrc = false;
+	vkCtx.swapchainTransferDst = false;
+	vkCtx.suboptimalUnchangedCheckMs = 0;
 
 	for ( int i = 0; i < VK_FRAMES_IN_FLIGHT; i++ ) {
 		if ( vkCtx.depthViews[ i ] != VK_NULL_HANDLE ) {
@@ -858,14 +900,28 @@ carried now so the Phase G stencil-shadow work needs no format churn.
 ====================
 */
 static bool VK_Device_CreateDepthImages( void ) {
+	static bool depthSupportsTransferSrc = true;
 	if ( vkCtx.depthFormat == VK_FORMAT_UNDEFINED ) {
 		const VkFormat candidates[ 2 ] = { VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT };
 		for ( int i = 0; i < 2; i++ ) {
 			VkFormatProperties props;
 			vkGetPhysicalDeviceFormatProperties( vkCtx.physicalDevice, candidates[ i ], &props );
-			if ( props.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT ) {
+			if ( ( props.optimalTilingFeatures & ( VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT ) )
+					== ( VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT ) ) {
 				vkCtx.depthFormat = candidates[ i ];
+				depthSupportsTransferSrc = true;
 				break;
+			}
+		}
+		if ( vkCtx.depthFormat == VK_FORMAT_UNDEFINED ) {
+			for ( int i = 0; i < 2; i++ ) {
+				VkFormatProperties props;
+				vkGetPhysicalDeviceFormatProperties( vkCtx.physicalDevice, candidates[ i ], &props );
+				if ( props.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT ) {
+					vkCtx.depthFormat = candidates[ i ];
+					depthSupportsTransferSrc = ( props.optimalTilingFeatures & VK_FORMAT_FEATURE_TRANSFER_SRC_BIT ) != 0;
+					break;
+				}
 			}
 		}
 		if ( vkCtx.depthFormat == VK_FORMAT_UNDEFINED ) {
@@ -887,7 +943,8 @@ static bool VK_Device_CreateDepthImages( void ) {
 		ici.arrayLayers = 1;
 		ici.samples = VK_SAMPLE_COUNT_1_BIT;
 		ici.tiling = VK_IMAGE_TILING_OPTIMAL;
-		ici.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+		ici.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
+			| ( depthSupportsTransferSrc ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0 );
 
 		VmaAllocationCreateInfo vaci;
 		memset( &vaci, 0, sizeof( vaci ) );
@@ -913,6 +970,8 @@ static bool VK_Device_CreateDepthImages( void ) {
 			common->Warning( "Vulkan: depth image view creation failed" );
 			return false;
 		}
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE, (uint64_t)vkCtx.depthImages[ i ], va( "vk.depthImage[%d]", i ) );
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)vkCtx.depthViews[ i ], va( "vk.depthView[%d]", i ) );
 	}
 	return true;
 }
@@ -967,8 +1026,275 @@ static bool VK_Device_CreateOffscreenImages( void ) {
 			common->Warning( "Vulkan: hidden-window frame image view creation failed" );
 			return false;
 		}
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE, (uint64_t)vkCtx.offscreenImages[ i ], va( "vk.offscreenImage[%d]", i ) );
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)vkCtx.offscreenViews[ i ], va( "vk.offscreenView[%d]", i ) );
 	}
 	return true;
+}
+
+/*
+===============================================================================
+
+	HDR display output (VK-08)
+
+	The frame is composed exactly as for an SDR swapchain: display-referred
+	values in the SDR format, HUD and menus included. With HDR output the
+	composition lands in a per-slot image instead of the swapchain image, and
+	the executor's output pass (VK_HDROutput_Encode, vk_GuiExecutor.cpp) writes
+	the presented image from it: SDR white at the paper-white level, tone-mapped
+	scene highlights above it, encoded as HDR10 or scRGB. Nothing upstream of
+	that pass changes, so r_hdrOutput 0 presents the unchanged SDR path and
+	captures, which read the composition, are the SDR presentation.
+
+===============================================================================
+*/
+
+static const float VK_HDR_DEFAULT_PAPER_WHITE_NITS = 200.0f;
+static const float VK_HDR_DEFAULT_PEAK_NITS = 1000.0f;
+
+// The surface listed an HDR format and the device could not provide the
+// swapchain or its composition images. The request then presents SDR, with
+// this reason, until it changes; vkHDRRetrySDR asks VK_Device_CreateSwapchain
+// for the one immediate SDR attempt that keeps a start or a frame from failing.
+static const char *vkHDRRefused = NULL;
+static bool vkHDRRetrySDR = false;
+// Diagnostic, off during normal rendering: 1 fails the composition images of an
+// HDR swapchain, the way an allocation failure would.
+static idCVar r_vkHDROutputFailure( "r_vkHDROutputFailure", "0", CVAR_RENDERER | CVAR_INTEGER,
+	"fault injection for HDR output: 1 = the composition images of an HDR swapchain cannot be created, so output falls back to SDR", 0, 1 );
+
+static bool VK_Device_QueryDisplayHDR( renderDisplayHDRState_t &state ) {
+	memset( &state, 0, sizeof( state ) );
+	return vkWindowServices != NULL && vkWindowServices->QueryDisplayHDRState != NULL
+		&& vkWindowServices->QueryDisplayHDRState( &state );
+}
+
+// One image per frame slot in the given format, for the composition (the SDR
+// format, sampled by the output pass) or the hidden window's stand-in for the
+// presented image.
+static bool VK_Device_CreateOutputImages( VkFormat format, VkImage *images, VkImageView *views,
+		VmaAllocation *allocations ) {
+	for ( int i = 0; i < VK_FRAMES_IN_FLIGHT; i++ ) {
+		VkImageCreateInfo ici;
+		memset( &ici, 0, sizeof( ici ) );
+		ici.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+		ici.imageType = VK_IMAGE_TYPE_2D;
+		ici.format = format;
+		ici.extent.width = vkCtx.swapchainExtent.width;
+		ici.extent.height = vkCtx.swapchainExtent.height;
+		ici.extent.depth = 1;
+		ici.mipLevels = 1;
+		ici.arrayLayers = 1;
+		ici.samples = VK_SAMPLE_COUNT_1_BIT;
+		ici.tiling = VK_IMAGE_TILING_OPTIMAL;
+		ici.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
+			| VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+		VmaAllocationCreateInfo vaci;
+		memset( &vaci, 0, sizeof( vaci ) );
+		vaci.usage = VMA_MEMORY_USAGE_AUTO;
+		if ( vmaCreateImage( vkCtx.allocator, &ici, &vaci, &images[ i ], &allocations[ i ], NULL ) != VK_SUCCESS ) {
+			return false;
+		}
+
+		VkImageViewCreateInfo ivci;
+		memset( &ivci, 0, sizeof( ivci ) );
+		ivci.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+		ivci.image = images[ i ];
+		ivci.viewType = VK_IMAGE_VIEW_TYPE_2D;
+		ivci.format = format;
+		ivci.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+		ivci.subresourceRange.levelCount = 1;
+		ivci.subresourceRange.layerCount = 1;
+		if ( vkCreateImageView( vkCtx.device, &ivci, NULL, &views[ i ] ) != VK_SUCCESS ) {
+			return false;
+		}
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE, (uint64_t)images[ i ], va( "vk.hdrOutputImage[%d]", i ) );
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)views[ i ], va( "vk.hdrOutputView[%d]", i ) );
+	}
+	return true;
+}
+
+/*
+====================
+VK_Device_SelectHDROutput
+
+Decides what the next swapchain presents and records why. False keeps the SDR
+swapchain: the request is off, the surface lists no HDR colour space, the
+display is not in HDR mode (automatic), or VR owns the device, whose headset
+and mirror are SDR.
+====================
+*/
+static bool VK_Device_SelectHDROutput( VkSurfaceFormatKHR &present, bool offscreenFrames ) {
+	if ( vkCtx.hdrRequest != r_hdrOutput.GetInteger() || vkCtx.hdrFormatRequest != r_hdrOutputFormat.GetInteger() ) {
+		// a changed request is tried afresh
+		vkHDRRefused = NULL;
+	}
+	vkCtx.hdrRequest = r_hdrOutput.GetInteger();
+	vkCtx.hdrFormatRequest = r_hdrOutputFormat.GetInteger();
+	vkCtx.hdrSurfaceHDR10 = vkCtx.hdrSurfaceScRGB = false;
+	vkCtx.hdrStandIn = false;
+	renderDisplayHDRState_t display;
+	const bool displayKnown = VK_Device_QueryDisplayHDR( display );
+	vkCtx.hdrDisplayGeneration = display.generation;
+	vkCtx.hdrDisplayOn = displayKnown && display.hdrEnabled;
+	vkCtx.hdrDisplayWhiteNits = vkCtx.hdrDisplayOn ? display.sdrWhiteLevel * 80.0f : 0.0f;
+	vkCtx.hdrDisplayPeakNits = vkCtx.hdrDisplayOn && display.hdrHeadroom > 1.0f
+		? display.sdrWhiteLevel * 80.0f * display.hdrHeadroom : 0.0f;
+
+	if ( vkCtx.instanceFromVR || vkCtx.deviceFromVR ) {
+		vkCtx.hdrReason = "VR presents SDR";
+		return false;
+	}
+	if ( !vkCtx.swapchainColorspace && !( vkCtx.hdrRequest == 2 && offscreenFrames ) ) {
+		vkCtx.hdrReason = "no VK_EXT_swapchain_colorspace";
+		return false;
+	}
+	// The complete list: an HDR format beyond a fixed array must not read as absent.
+	uint32_t count = 0;
+	idList<VkSurfaceFormatKHR> formats;
+	VkResult result = VK_INCOMPLETE;
+	for ( int attempt = 0; attempt < 4 && result == VK_INCOMPLETE; attempt++ ) {
+		result = vkGetPhysicalDeviceSurfaceFormatsKHR( vkCtx.physicalDevice, vkCtx.surface, &count, NULL );
+		if ( result != VK_SUCCESS || count == 0 ) { break; }
+		formats.SetNum( (int)count );
+		result = vkGetPhysicalDeviceSurfaceFormatsKHR( vkCtx.physicalDevice, vkCtx.surface, &count, formats.Ptr() );
+	}
+	if ( result != VK_SUCCESS ) {
+		vkCtx.hdrReason = "surface formats unavailable";
+		return false;
+	}
+	VkSurfaceFormatKHR hdr10 = {}, scRGB = {};
+	for ( int i = 0; i < (int)count; i++ ) {
+		const VkSurfaceFormatKHR &format = formats[ i ];
+		if ( format.colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT && !vkCtx.hdrSurfaceHDR10
+				&& ( format.format == VK_FORMAT_A2B10G10R10_UNORM_PACK32
+					|| format.format == VK_FORMAT_A2R10G10B10_UNORM_PACK32 ) ) {
+			hdr10 = format;
+			vkCtx.hdrSurfaceHDR10 = true;
+		}
+		if ( format.colorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT && !vkCtx.hdrSurfaceScRGB
+				&& format.format == VK_FORMAT_R16G16B16A16_SFLOAT ) {
+			scRGB = format;
+			vkCtx.hdrSurfaceScRGB = true;
+		}
+	}
+	if ( vkCtx.hdrRequest == 0 ) {
+		vkCtx.hdrReason = "off (r_hdrOutput 0)";
+		return false;
+	}
+	// this request was already refused by the device: SDR until it changes
+	if ( vkHDRRefused != NULL ) {
+		vkCtx.hdrReason = vkHDRRefused;
+		return false;
+	}
+	const bool wantHDR10 = vkCtx.hdrFormatRequest != 2 && vkCtx.hdrSurfaceHDR10;
+	const bool wantScRGB = vkCtx.hdrFormatRequest != 1 && vkCtx.hdrSurfaceScRGB;
+	if ( !wantHDR10 && !wantScRGB ) {
+		if ( vkCtx.hdrRequest == 2 && offscreenFrames ) {
+			// Nothing of a hidden window is presented: encode for the requested
+			// format into the stand-in images and leave the swapchain SDR.
+			if ( vkCtx.hdrFormatRequest == 2 ) {
+				present.format = VK_FORMAT_R16G16B16A16_SFLOAT;
+				present.colorSpace = VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT;
+			} else {
+				present.format = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+				present.colorSpace = VK_COLOR_SPACE_HDR10_ST2084_EXT;
+			}
+			vkCtx.hdrStandIn = true;
+			vkCtx.hdrReason = "active (hidden-window stand-in: the surface offers no such colour space)";
+			return true;
+		}
+		vkCtx.hdrReason = !vkCtx.hdrSurfaceHDR10 && !vkCtx.hdrSurfaceScRGB
+			? "the surface offers no HDR colour space"
+			: "the surface does not offer the requested encoding (r_hdrOutputFormat)";
+		return false;
+	}
+	if ( vkCtx.hdrRequest == 1 && !vkCtx.hdrDisplayOn ) {
+		vkCtx.hdrReason = displayKnown ? "the display is not in HDR mode" : "the display's HDR state is unknown";
+		return false;
+	}
+	present = wantHDR10 ? hdr10 : scRGB;
+	vkCtx.hdrReason = "active";
+	return true;
+}
+
+bool VK_Device_HDROutputChanged( void ) {
+	if ( !vkCtx.initialized || vkCtx.swapchain == VK_NULL_HANDLE ) {
+		return false;
+	}
+	if ( r_hdrOutput.GetInteger() != vkCtx.hdrRequest || r_hdrOutputFormat.GetInteger() != vkCtx.hdrFormatRequest ) {
+		return true;
+	}
+	// A display change matters to a request that follows the display and to the
+	// levels read from it; the next swapchain reads both again.
+	renderDisplayHDRState_t display;
+	return VK_Device_QueryDisplayHDR( display ) && display.generation != vkCtx.hdrDisplayGeneration;
+}
+
+void VK_Device_HDROutputLevels( float &paperWhiteNits, float &peakNits ) {
+	const float paperSetting = r_hdrOutputPaperWhite.GetFloat();
+	const float peakSetting = r_hdrOutputPeak.GetFloat();
+	paperWhiteNits = paperSetting > 0.0f ? paperSetting
+		: vkCtx.hdrDisplayWhiteNits > 0.0f ? vkCtx.hdrDisplayWhiteNits : VK_HDR_DEFAULT_PAPER_WHITE_NITS;
+	paperWhiteNits = idMath::ClampFloat( 40.0f, 1000.0f, paperWhiteNits );
+	peakNits = peakSetting > 0.0f ? peakSetting
+		: vkCtx.hdrDisplayPeakNits > 0.0f ? vkCtx.hdrDisplayPeakNits : VK_HDR_DEFAULT_PEAK_NITS;
+	// A peak below SDR white leaves no range above it; the output is then SDR
+	// white at the display's peak.
+	peakNits = idMath::ClampFloat( paperWhiteNits, 10000.0f, peakNits );
+}
+
+static const char *VK_Device_HDREncodingName( void ) {
+	if ( !vkCtx.hdrOutput ) { return "SDR"; }
+	return vkCtx.presentColorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT ? "HDR10" : "scRGB";
+}
+
+void VK_Device_UpdateHDRMetadata( void ) {
+	if ( !vkCtx.hdrOutput || vkCtx.hdrStandIn || !vkCtx.hdrMetadata || vkSetHdrMetadataEXT == NULL
+			|| vkCtx.swapchain == VK_NULL_HANDLE ) {
+		return;
+	}
+	float paperWhite, peak;
+	VK_Device_HDROutputLevels( paperWhite, peak );
+	if ( idMath::Fabs( peak - vkCtx.hdrMetadataPeakNits ) < 0.5f ) {
+		return;
+	}
+	// Rec. 2020 primaries and D65 for HDR10, Rec. 709 for scRGB; the levels
+	// are what the output pass never exceeds.
+	const bool hdr10 = vkCtx.presentColorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT;
+	VkHdrMetadataEXT metadata;
+	memset( &metadata, 0, sizeof( metadata ) );
+	metadata.sType = VK_STRUCTURE_TYPE_HDR_METADATA_EXT;
+	metadata.displayPrimaryRed.x = hdr10 ? 0.708f : 0.640f;
+	metadata.displayPrimaryRed.y = hdr10 ? 0.292f : 0.330f;
+	metadata.displayPrimaryGreen.x = hdr10 ? 0.170f : 0.300f;
+	metadata.displayPrimaryGreen.y = hdr10 ? 0.797f : 0.600f;
+	metadata.displayPrimaryBlue.x = hdr10 ? 0.131f : 0.150f;
+	metadata.displayPrimaryBlue.y = hdr10 ? 0.046f : 0.060f;
+	metadata.whitePoint.x = 0.3127f;
+	metadata.whitePoint.y = 0.3290f;
+	metadata.maxLuminance = peak;
+	metadata.minLuminance = 0.0f;
+	metadata.maxContentLightLevel = peak;
+	metadata.maxFrameAverageLightLevel = paperWhite;
+	vkSetHdrMetadataEXT( vkCtx.device, 1, &vkCtx.swapchain, &metadata );
+	vkCtx.hdrMetadataPeakNits = peak;
+}
+
+void VK_Device_PrintHDROutputInfo( void ) {
+	float paperWhite, peak;
+	VK_Device_HDROutputLevels( paperWhite, peak );
+	common->Printf( "Vulkan HDR output: requested=%d active=%d encoding=%s reason=%s format=%d colorSpace=%d surfaceHDR10=%d surfaceScRGB=%d displayHDR=%d standIn=%d\n",
+		r_hdrOutput.GetInteger(), vkCtx.hdrOutput ? 1 : 0, VK_Device_HDREncodingName(),
+		vkCtx.hdrReason != NULL ? vkCtx.hdrReason : "no swapchain",
+		(int)vkCtx.presentFormat, (int)vkCtx.presentColorSpace,
+		vkCtx.hdrSurfaceHDR10 ? 1 : 0, vkCtx.hdrSurfaceScRGB ? 1 : 0, vkCtx.hdrDisplayOn ? 1 : 0,
+		vkCtx.hdrStandIn ? 1 : 0 );
+	common->Printf( "Vulkan HDR output levels: paperWhite=%.0f nits (%s) peak=%.0f nits (%s) displayWhite=%.0f displayPeak=%.0f metadata=%d\n",
+		paperWhite, r_hdrOutputPaperWhite.GetFloat() > 0.0f ? "setting" : vkCtx.hdrDisplayWhiteNits > 0.0f ? "display" : "default",
+		peak, r_hdrOutputPeak.GetFloat() > 0.0f ? "setting" : vkCtx.hdrDisplayPeakNits > 0.0f ? "display" : "default",
+		vkCtx.hdrDisplayWhiteNits, vkCtx.hdrDisplayPeakNits, vkCtx.hdrMetadata ? 1 : 0 );
 }
 
 // The window's visibility comes from the request that placed it: a strict
@@ -990,7 +1316,7 @@ VK_Device_CreateSwapchain
 */
 static bool VK_Device_SelectPresentMode( int requestedInterval, bool strict, VkPresentModeKHR &selected ) {
 	VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
-	if ( requestedInterval == 0 || ( strict && requestedInterval == -1 ) ) {
+	if ( requestedInterval == 0 || requestedInterval == -1 ) {
 		// The complete list, never a truncated or partial one: a mode beyond a
 		// fixed array must not read as unsupported.
 		uint32_t modes = 0;
@@ -1014,7 +1340,24 @@ static bool VK_Device_SelectPresentMode( int requestedInterval, bool strict, VkP
 	return true;
 }
 
+static bool VK_Device_CreateSwapchainOnce( void );
+
+// An HDR swapchain the device refuses must not cost the frame, or the start:
+// the same call then creates the SDR swapchain.
 static bool VK_Device_CreateSwapchain( void ) {
+	vkHDRRetrySDR = false;
+	if ( VK_Device_CreateSwapchainOnce() ) {
+		return true;
+	}
+	if ( !vkHDRRetrySDR ) {
+		return false;
+	}
+	vkHDRRetrySDR = false;
+	common->Warning( "Vulkan: HDR output is unavailable (%s); presenting SDR", vkHDRRefused );
+	return VK_Device_CreateSwapchainOnce();
+}
+
+static bool VK_Device_CreateSwapchainOnce( void ) {
 	VkSurfaceCapabilitiesKHR caps;
 	const VkResult capsResult = vkGetPhysicalDeviceSurfaceCapabilitiesKHR( vkCtx.physicalDevice, vkCtx.surface, &caps );
 	if ( capsResult != VK_SUCCESS ) {
@@ -1039,6 +1382,15 @@ static bool VK_Device_CreateSwapchain( void ) {
 		}
 		return false;
 	}
+	// What is presented: the SDR format above, or an HDR format the output pass
+	// encodes into while frames keep composing in the SDR format.
+	// A hidden window's frames never reach the presentation engine
+	// (vkDeviceContext_t::offscreenFrames).
+	const bool offscreenFrames = VK_Device_WindowHidden() && !r_vkHiddenWindowPresent.GetBool();
+	VkSurfaceFormatKHR present = chosen;
+	const bool hdrOutput = VK_Device_SelectHDROutput( present, offscreenFrames );
+	// what the swapchain itself is created with
+	const VkSurfaceFormatKHR surfaceFormat = vkCtx.hdrStandIn ? chosen : present;
 
 	// Keep the applied typed interval across resize/out-of-date recreation.
 	// Legacy configuration resumes only when its source CVar value changes.
@@ -1059,6 +1411,7 @@ static bool VK_Device_CreateSwapchain( void ) {
 	}
 
 	VkExtent2D extent = caps.currentExtent;
+	vkCtx.surfaceExtentWindowDriven = extent.width == 0xFFFFFFFFu;
 	if ( extent.width == 0xFFFFFFFFu ) {
 		// surface size is window-driven; poll the engine window
 		renderModuleWindowInfo_t info;
@@ -1101,21 +1454,59 @@ static bool VK_Device_CreateSwapchain( void ) {
 	sci.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
 	sci.surface = vkCtx.surface;
 	sci.minImageCount = imageCount;
-	sci.imageFormat = chosen.format;
-	sci.imageColorSpace = chosen.colorSpace;
+	sci.imageFormat = surfaceFormat.format;
+	sci.imageColorSpace = surfaceFormat.colorSpace;
 	sci.imageExtent = extent;
 	sci.imageArrayLayers = 1;
-	sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+	const bool transferDstSupported = ( caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT ) != 0;
+	if ( transferDstSupported ) {
+		sci.imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	}
 	const bool transferSrcSupported = ( caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT ) != 0;
 	if ( transferSrcSupported ) {
 		sci.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 	}
 	sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	sci.preTransform = caps.currentTransform;
-	sci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+	// Wayland and embedded compositors may not advertise OPAQUE; pick the first
+	// supported mode in preference order to satisfy VUID-VkSwapchainCreateInfoKHR-compositeAlpha-01280.
+	VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+	static const VkCompositeAlphaFlagBitsKHR compositeAlphaOrder[] = {
+		VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+		VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
+		VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+		VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR
+	};
+	for ( VkCompositeAlphaFlagBitsKHR candidate : compositeAlphaOrder ) {
+		if ( ( caps.supportedCompositeAlpha & candidate ) != 0 ) {
+			compositeAlpha = candidate;
+			break;
+		}
+	}
+	sci.compositeAlpha = compositeAlpha;
 	sci.presentMode = presentMode;
 	sci.clipped = VK_TRUE;
 	sci.oldSwapchain = vkCtx.swapchain;
+#if defined( VK_USE_PLATFORM_WIN32_KHR )
+	// Exclusive Fullscreen leaves the choice to the driver as before; every
+	// other mode, a window that merely covers the display included, refuses
+	// exclusive control so switching away stays instant. Read from the window
+	// itself: the swapchain is rebuilt after every window-mode change.
+	VkSurfaceFullScreenExclusiveInfoEXT fullScreenExclusive;
+	memset( &fullScreenExclusive, 0, sizeof( fullScreenExclusive ) );
+	if ( vkCtx.fullScreenExclusiveControl ) {
+		renderWindowState_t windowState;
+		memset( &windowState, 0, sizeof( windowState ) );
+		const bool exclusiveWindow = vkWindowServices != NULL && vkWindowServices->QueryWindowState != NULL
+				&& vkWindowServices->QueryWindowState( &windowState )
+				&& windowState.fullscreen && !windowState.fullscreenDesktop;
+		fullScreenExclusive.sType = VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT;
+		fullScreenExclusive.fullScreenExclusive = exclusiveWindow
+				? VK_FULL_SCREEN_EXCLUSIVE_DEFAULT_EXT : VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT;
+		sci.pNext = &fullScreenExclusive;
+	}
+#endif
 
 	VkSwapchainKHR newSwapchain = VK_NULL_HANDLE;
 	// creating with oldSwapchain retires it: the present-timing waiter lets go first
@@ -1130,6 +1521,9 @@ static bool VK_Device_CreateSwapchain( void ) {
 		VK_Device_DestroySwapchainObjects();
 		if ( res == VK_ERROR_SURFACE_LOST_KHR ) {
 			vkCtx.surfaceLost = true;
+		} else if ( hdrOutput && !vkCtx.hdrStandIn && res != VK_ERROR_DEVICE_LOST ) {
+			vkHDRRefused = "the driver refused the HDR swapchain";
+			vkHDRRetrySDR = true;
 		}
 		return false;
 	}
@@ -1139,10 +1533,15 @@ static bool VK_Device_CreateSwapchain( void ) {
 	VK_Device_DestroySwapchainObjects();
 	vkCtx.swapchain = newSwapchain;
 	vkCtx.swapchainFormat = chosen.format;
+	vkCtx.presentFormat = present.format;
+	vkCtx.presentColorSpace = present.colorSpace;
+	vkCtx.hdrMetadataPeakNits = 0.0f;
 	vkCtx.swapchainExtent = extent;
 	VK_PresentTiming_Resume( newSwapchain );
 	vkCtx.presentMode = presentMode;
 	vkCtx.swapchainTransferSrc = transferSrcSupported;
+	vkCtx.swapchainTransferDst = transferDstSupported;
+	vkCtx.suboptimalUnchangedCheckMs = 0;
 
 	uint32_t count = 0;
 	if ( vkGetSwapchainImagesKHR( vkCtx.device, vkCtx.swapchain, &count, NULL ) != VK_SUCCESS || count == 0 ) {
@@ -1167,6 +1566,7 @@ static bool VK_Device_CreateSwapchain( void ) {
 		return false;
 	}
 	vkCtx.swapchainImageCount = count;
+	VK_Debug_SetObjectName( VK_OBJECT_TYPE_SWAPCHAIN_KHR, (uint64_t)vkCtx.swapchain, "vk.swapchain" );
 
 	for ( uint32_t i = 0; i < count; i++ ) {
 		VkImageViewCreateInfo ivci;
@@ -1174,7 +1574,7 @@ static bool VK_Device_CreateSwapchain( void ) {
 		ivci.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
 		ivci.image = vkCtx.swapchainImages[ i ];
 		ivci.viewType = VK_IMAGE_VIEW_TYPE_2D;
-		ivci.format = vkCtx.swapchainFormat;
+		ivci.format = surfaceFormat.format;
 		ivci.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		ivci.subresourceRange.levelCount = 1;
 		ivci.subresourceRange.layerCount = 1;
@@ -1194,22 +1594,54 @@ static bool VK_Device_CreateSwapchain( void ) {
 			VK_Device_DestroySwapchainObjects();
 			return false;
 		}
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE, (uint64_t)vkCtx.swapchainImages[ i ], va( "vk.swapchainImage[%u]", i ) );
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)vkCtx.swapchainViews[ i ], va( "vk.swapchainView[%u]", i ) );
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_SEMAPHORE, (uint64_t)vkCtx.renderFinishedSemaphores[ i ], va( "vk.renderFinishedSem[%u]", i ) );
 	}
 
 	if ( !VK_Device_CreateDepthImages() ) {
 		VK_Device_DestroySwapchainObjects();
 		return false;
 	}
-	const bool offscreenFrames = VK_Device_WindowHidden() && !r_vkHiddenWindowPresent.GetBool();
-	if ( offscreenFrames && !VK_Device_CreateOffscreenImages() ) {
+	// with HDR output the composition images take the offscreen images' place
+	if ( offscreenFrames && !hdrOutput && !VK_Device_CreateOffscreenImages() ) {
 		VK_Device_DestroySwapchainObjects();
 		return false;
 	}
 	vkCtx.offscreenFrames = offscreenFrames;
+	if ( hdrOutput ) {
+		// Without these nothing can compose for the HDR swapchain: the creation
+		// fails, and is tried again at once for SDR.
+		if ( r_vkHDROutputFailure.GetInteger() == 1
+				|| !VK_Device_CreateOutputImages( vkCtx.swapchainFormat, vkCtx.compositionImages,
+					vkCtx.compositionViews, vkCtx.compositionAllocations )
+				|| ( offscreenFrames && !VK_Device_CreateOutputImages( vkCtx.presentFormat, vkCtx.hdrProbeImages,
+					vkCtx.hdrProbeViews, vkCtx.hdrProbeAllocations ) ) ) {
+			common->Warning( "Vulkan: HDR output composition images could not be created (%ux%u)",
+					extent.width, extent.height );
+			VK_Device_DestroySwapchainObjects();
+			vkHDRRefused = "the composition images could not be created";
+			vkHDRRetrySDR = true;
+			return false;
+		}
+		vkCtx.compositionGeneration++;
+		vkCtx.hdrOutput = true;
+		VK_Device_UpdateHDRMetadata();
+	}
 
 	common->Printf( "Vulkan: created swapchain %ux%u format=%d colorSpace=%d images=%u presentMode=%d\n",
-			extent.width, extent.height, (int)chosen.format, (int)chosen.colorSpace,
+			extent.width, extent.height, (int)surfaceFormat.format, (int)surfaceFormat.colorSpace,
 			count, (int)presentMode );
+	{
+		float paperWhite, peak;
+		VK_Device_HDROutputLevels( paperWhite, peak );
+		if ( hdrOutput ) {
+			common->Printf( "Vulkan: HDR output %s, SDR white %.0f nits, peak %.0f nits\n",
+					VK_Device_HDREncodingName(), paperWhite, peak );
+		} else if ( vkCtx.hdrRequest != 0 ) {
+			common->Printf( "Vulkan: HDR output requested but presenting SDR: %s\n", vkCtx.hdrReason );
+		}
+	}
 	if ( offscreenFrames ) {
 		common->Printf( "Vulkan: hidden window renders offscreen and does not present (r_vkHiddenWindowPresent 0)\n" );
 	}
@@ -1240,6 +1672,10 @@ void VK_Device_CountDrawIndexed( int indexCount, int vertexCount ) {
 	backEnd.pc.c_drawElements++;
 	backEnd.pc.c_drawIndexes += indexCount;
 	backEnd.pc.c_drawVertexes += vertexCount;
+}
+
+uint32_t VK_Device_DrawIndexCount( int numIndexes ) {
+	return static_cast<uint32_t>( r_singleTriangle.GetBool() && numIndexes > 3 ? 3 : numIndexes );
 }
 
 /*
@@ -1412,6 +1848,7 @@ static void VK_Device_SavePipelineCache( void ) {
 }
 
 void VK_Device_RecordPipelineCreation( uint64 microseconds ) {
+	vkCtx.lastPipelineCreationMs = Sys_Milliseconds();
 	vkCtx.pipelineCreationsSincePersist++;
 	vkCtx.pipelineCreateMicrosecondsSincePersist += microseconds;
 	vkCtx.pipelineCreateMaxMicrosecondsSincePersist =
@@ -1437,10 +1874,38 @@ void VK_Device_PersistPipelineCache( const char *reason ) {
 		vkCtx.pipelineSlowCreationsSincePersist,
 		static_cast<double>( VK_PIPELINE_SLOW_CREATE_US ) / 1000.0 );
 	VK_Device_SavePipelineCache();
+	vkCtx.lastPipelineCachePersistMs = Sys_Milliseconds();
 	vkCtx.pipelineCreationsSincePersist = 0;
 	vkCtx.pipelineCreateMicrosecondsSincePersist = 0;
 	vkCtx.pipelineCreateMaxMicrosecondsSincePersist = 0;
 	vkCtx.pipelineSlowCreationsSincePersist = 0;
+}
+
+/*
+====================
+VK_Device_CheckpointPipelineCache
+
+The blob used to be written only at shutdown and before a level load, so a
+session that was killed (how Android and iOS end an app) lost every pipeline
+its last map compiled, and the next launch compiled them again mid-play. Wait
+for a few quiet seconds so a burst of compiles is written once, not once per
+pipeline. From openQ4-ios, which checkpointed every 600 frames on the render
+thread; this runs on the main thread with the render thread joined.
+====================
+*/
+static const int VK_PIPELINE_CACHE_QUIET_MS = 3000;
+static const int VK_PIPELINE_CACHE_CHECKPOINT_MS = 30000;
+
+void VK_Device_CheckpointPipelineCache( void ) {
+	if ( vkCtx.pipelineCreationsSincePersist <= 0 ) {
+		return;
+	}
+	const int now = Sys_Milliseconds();
+	if ( now - vkCtx.lastPipelineCreationMs < VK_PIPELINE_CACHE_QUIET_MS
+			|| now - vkCtx.lastPipelineCachePersistMs < VK_PIPELINE_CACHE_CHECKPOINT_MS ) {
+		return;
+	}
+	VK_Device_PersistPipelineCache( "since the last checkpoint" );
 }
 
 void VK_Device_PrintPipelineInfo( void ) {
@@ -1451,6 +1916,29 @@ void VK_Device_PrintPipelineInfo( void ) {
 		vkCtx.pipelineSlowCreations, vkCtx.pipelineCreationsSincePersist,
 		vkCtx.pipelineCache != VK_NULL_HANDLE ? "active" : "unavailable",
 		static_cast<unsigned long long>( vkCtx.pipelineCacheBytes / 1024 ) );
+}
+
+static vkRecreateAccounting_t vkRecreateAccounting;
+static vkRecreateReason_t vkPendingRecreateReason = VK_RECREATE_OTHER;
+
+void VK_Device_PrintSwapchainInfo( void ) {
+	const uint64_t total = VK_RecreateAccounting_LifetimeTotal( vkRecreateAccounting );
+	common->Printf( "Vulkan swapchain: extent=%ux%u recreates=%llu (poll=%llu acquire=%llu presentSuboptimal=%llu presentOutOfDate=%llu swapInterval=%llu hdr=%llu other=%llu) surfaceRecoveries=%llu lastReason=%s\n",
+		vkCtx.swapchainExtent.width, vkCtx.swapchainExtent.height,
+		static_cast<unsigned long long>( total ),
+		static_cast<unsigned long long>( vkRecreateAccounting.lifetimeCounts[ VK_RECREATE_POLL ] ),
+		static_cast<unsigned long long>( vkRecreateAccounting.lifetimeCounts[ VK_RECREATE_ACQUIRE ] ),
+		static_cast<unsigned long long>( vkRecreateAccounting.lifetimeCounts[ VK_RECREATE_PRESENT_SUBOPTIMAL ] ),
+		static_cast<unsigned long long>( vkRecreateAccounting.lifetimeCounts[ VK_RECREATE_PRESENT_OUT_OF_DATE ] ),
+		static_cast<unsigned long long>( vkRecreateAccounting.lifetimeCounts[ VK_RECREATE_SWAP_INTERVAL ] ),
+		static_cast<unsigned long long>( vkRecreateAccounting.lifetimeCounts[ VK_RECREATE_HDR_OUTPUT ] ),
+		static_cast<unsigned long long>( vkRecreateAccounting.lifetimeCounts[ VK_RECREATE_OTHER ] ),
+		static_cast<unsigned long long>( vkRecreateAccounting.surfaceRecoveries ),
+		vkRecreateAccounting.hasLast ? VK_RecreateAccounting_ReasonName( vkRecreateAccounting.lastReason ) : "none" );
+}
+
+uint64_t VK_Device_TakeRecreateCounts( uint64_t outCounts[ VK_RECREATE_REASON_COUNT ] ) {
+	return VK_RecreateAccounting_TakeWindow( vkRecreateAccounting, outCounts );
 }
 
 void VK_Device_WaitIdleForTiming( void ) {
@@ -1472,11 +1960,24 @@ bool VK_Device_DrawableSize( int &width, int &height ) {
 
 bool VK_Device_SurfaceExtentChanged( void ) {
 	if ( !vkCtx.initialized || vkCtx.surface == VK_NULL_HANDLE ) return false;
+	// Wayland surfaces report currentExtent 0xFFFFFFFF and are reconciled by the
+	// swap-time window poll (VulkanWindowReconcile.h). Skip the synchronous WSI
+	// capability query on every VK_SUBOPTIMAL_KHR present (e.g. fractional scaling).
+	if ( vkCtx.surfaceExtentWindowDriven ) return false;
+	const int nowMs = Sys_Milliseconds();
+	if ( vkCtx.suboptimalUnchangedCheckMs != 0 && ( nowMs - vkCtx.suboptimalUnchangedCheckMs ) < 250 ) {
+		return false;
+	}
 	VkSurfaceCapabilitiesKHR caps;
 	if ( vkGetPhysicalDeviceSurfaceCapabilitiesKHR( vkCtx.physicalDevice, vkCtx.surface, &caps ) != VK_SUCCESS ) return true;
-	if ( caps.currentExtent.width == 0xFFFFFFFFu ) return false;	// window-driven; the swap-time poll owns it
-	return caps.currentExtent.width != vkCtx.swapchainExtent.width
+	if ( caps.currentExtent.width == 0xFFFFFFFFu ) {
+		vkCtx.surfaceExtentWindowDriven = true;
+		return false;	// window-driven; the swap-time poll owns it
+	}
+	const bool changed = caps.currentExtent.width != vkCtx.swapchainExtent.width
 		|| caps.currentExtent.height != vkCtx.swapchainExtent.height;
+	vkCtx.suboptimalUnchangedCheckMs = changed ? 0 : ( nowMs != 0 ? nowMs : 1 );
+	return changed;
 }
 
 /*
@@ -1490,7 +1991,14 @@ VK_Device_RecreateSwapchain
 // the main thread collects it, never by waiting back on that thread.
 static bool vkThreadedRecreatePending = false;
 
+bool VK_Device_RecreateSwapchainForReason( vkRecreateReason_t reason ) {
+	vkPendingRecreateReason = reason;
+	return VK_Device_RecreateSwapchain();
+}
+
 bool VK_Device_RecreateSwapchain( void ) {
+	const vkRecreateReason_t reason = vkPendingRecreateReason;
+	vkPendingRecreateReason = VK_RECREATE_OTHER;
 	R_RenderThread_Sync( "device" );
 	if ( R_RenderThread_OnRenderThread() ) {
 		vkThreadedRecreatePending = true;
@@ -1524,6 +2032,7 @@ bool VK_Device_RecreateSwapchain( void ) {
 	if ( waited != VK_SUCCESS ) { VK_Device_BlockPresentation( RDP_WAIT_FAILED, waited, "swapchain idle wait" ); return false; }
 	R_RendererMetrics_ResetGpuFrameTiming( "Vulkan swapchain recreation" );
 	if ( !VK_Device_CreateSwapchain() ) return false;
+	VK_RecreateAccounting_Record( vkRecreateAccounting, reason, vkCtx.swapchainExtent.width, vkCtx.swapchainExtent.height );
 	presentation.Succeeded(); return true;
 }
 
@@ -1571,6 +2080,7 @@ bool VK_Device_RecoverSurface( void ) {
 	}
 	vkCtx.surfaceExtentZero = false;
 	vkCtx.surfaceLost = false;
+	VK_RecreateAccounting_RecordSurfaceRecovery( vkRecreateAccounting );
 	common->Printf( "Vulkan: surface recreated after surface loss\n" );
 	// A zero extent here is a minimized window; the next frame retries.
 	return VK_Device_CreateSwapchain();
@@ -1660,6 +2170,8 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 		vkDeviceAttempt_t &attempt ) {
 	renderDisplayChangeScope_t presentation( RDP_INIT_FAILED );
 	memset( &vkCtx, 0, sizeof( vkCtx ) );
+	VK_RecreateAccounting_Reset( vkRecreateAccounting );
+	vkPendingRecreateReason = VK_RECREATE_OTHER;
 	memset( &attempt, 0, sizeof( attempt ) );
 	vkWindowServices = windowServices;
 
@@ -1696,27 +2208,54 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	// harmless nowhere -- so it is strictly presence-gated. The flag bit is
 	// only ever set together with the extension
 	// (VUID-VkInstanceCreateInfo-flags-06559).
+	// VK_KHR_get_surface_capabilities2 is what VK_EXT_full_screen_exclusive
+	// builds on; it is only wanted where that extension exists (Windows).
 	static const char *const optionalInstanceExtensions[] = {
-		VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME, VK_EXT_DEBUG_UTILS_EXTENSION_NAME
+		VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME, VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
+		VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME
 	};
-	bool loaderExtensions[ 2 ] = { false, false };
-	if ( !VK_Device_FindInstanceExtensions( NULL, optionalInstanceExtensions, 2, loaderExtensions ) ) {
+	bool loaderExtensions[ 4 ] = { false, false, false, false };
+	if ( !VK_Device_FindInstanceExtensions( NULL, optionalInstanceExtensions, 4, loaderExtensions ) ) {
 		return false;
 	}
 	const bool portabilityEnumeration = loaderExtensions[ 0 ];
+	// HDR display output (VK-08): without this extension a surface lists only
+	// its SDR colour space, and the swapchain stays SDR.
+	if ( loaderExtensions[ 3 ] ) {
+		bool listed = false;
+		for ( int i = 0; i < extensions.Num(); i++ ) {
+			if ( idStr::Cmp( extensions[ i ], VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME ) == 0 ) { listed = true; }
+		}
+		if ( !listed ) {
+			extensions.Append( VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME );
+		}
+		vkCtx.swapchainColorspace = true;
+	}
+#if defined( VK_USE_PLATFORM_WIN32_KHR )
+	if ( loaderExtensions[ 2 ] ) {
+		bool listed = false;
+		for ( int i = 0; i < extensions.Num(); i++ ) {
+			if ( idStr::Cmp( extensions[ i ], VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME ) == 0 ) { listed = true; }
+		}
+		if ( !listed ) {
+			extensions.Append( VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME );
+		}
+		vkCtx.surfaceCapabilities2 = true;
+	}
+#endif
 
 	const char *validationLayer = "VK_LAYER_KHRONOS_validation";
 	const bool wantValidation = r_vkValidation.GetBool();
-	// Debug utils normally comes from the loader. Otherwise the validation layer
-	// provides it, and then only while that layer is enabled, so the retry
-	// without the layer below must not keep requesting it.
+	// Enable VK_EXT_debug_utils whenever the loader exposes it (so capture
+	// tools such as RenderDoc or Nsight receive object names and command-buffer
+	// region labels without requiring validation), or when validation provides it.
 	bool layerDebugUtils = false;
 	if ( wantValidation && !loaderExtensions[ 1 ] ) {
 		const char *debugUtils = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
 		VK_Device_FindInstanceExtensions( validationLayer, &debugUtils, 1, &layerDebugUtils );
 	}
 	int debugUtilsIndex = -1;
-	if ( wantValidation && ( loaderExtensions[ 1 ] || layerDebugUtils ) ) {
+	if ( loaderExtensions[ 1 ] || ( wantValidation && layerDebugUtils ) ) {
 		debugUtilsIndex = extensions.Append( VK_EXT_DEBUG_UTILS_EXTENSION_NAME );
 	}
 	if ( portabilityEnumeration ) {
@@ -1762,6 +2301,7 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 		return false;
 	}
 	volkLoadInstance( vkCtx.instance );
+	vkCtx.debugUtilsEnabled = ( debugUtilsIndex >= 0 );
 
 	if ( wantValidation && debugUtilsIndex >= 0 && vkCreateDebugUtilsMessengerEXT != NULL ) {
 		VkDebugUtilsMessengerCreateInfoEXT dmci;
@@ -1860,6 +2400,30 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	vkCtx.graphicsQueueFamily = selected.queueFamily;
 	vkCtx.graphicsTimestampValidBits = selected.timestampValidBits;
 	vkCtx.deviceProperties = selected.properties;
+	{
+		VkPhysicalDeviceMemoryProperties memProps;
+		vkGetPhysicalDeviceMemoryProperties( vkCtx.physicalDevice, &memProps );
+		VkDeviceSize maxHostVisibleDeviceLocal = 0;
+		for ( uint32_t i = 0; i < memProps.memoryTypeCount; ++i ) {
+			const VkMemoryPropertyFlags flags = memProps.memoryTypes[ i ].propertyFlags;
+			if ( ( flags & ( VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT ) )
+					== ( VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT ) ) {
+				const uint32_t heapIndex = memProps.memoryTypes[ i ].heapIndex;
+				if ( heapIndex < memProps.memoryHeapCount
+						&& memProps.memoryHeaps[ heapIndex ].size > maxHostVisibleDeviceLocal ) {
+					maxHostVisibleDeviceLocal = memProps.memoryHeaps[ heapIndex ].size;
+				}
+			}
+		}
+		// Discrete GPUs without Resizable BAR expose at most a ~214-256 MiB
+		// host-visible VRAM window; UMA / ReBAR GPUs expose > 512 MiB.
+		vkCtx.largeHostVisibleDeviceLocal =
+				vkCtx.deviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU
+				|| maxHostVisibleDeviceLocal > ( 512ull << 20 );
+		common->Printf( "Vulkan: host-visible device-local heap %.0f MiB (%s)\n",
+				(double)maxHostVisibleDeviceLocal / ( 1024.0 * 1024.0 ),
+				vkCtx.largeHostVisibleDeviceLocal ? "large/ReBAR/UMA" : "small-BAR/staged" );
+	}
 	common->Printf( "Vulkan: device %u '%s' (queue family %u, timestampValidBits=%u, timestampPeriod=%.6fns)\n",
 			selected.index, vkCtx.deviceProperties.deviceName, selected.queueFamily,
 			selected.timestampValidBits, vkCtx.deviceProperties.limits.timestampPeriod );
@@ -1876,6 +2440,7 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 		vkGetPhysicalDeviceProperties2( vkCtx.physicalDevice, &query );
 		driver.driverName[ VK_MAX_DRIVER_NAME_SIZE - 1 ] = '\0';
 		driver.driverInfo[ VK_MAX_DRIVER_INFO_SIZE - 1 ] = '\0';
+		vkCtx.driverID = (int)driver.driverID;
 		common->Printf( "Vulkan: driver '%s' '%s' (driverID %d, driverVersion 0x%08x, vendorID 0x%04x, deviceID 0x%04x, deviceType %d, api %u.%u.%u)\n",
 				driver.driverName, driver.driverInfo, (int)driver.driverID,
 				(unsigned int)vkCtx.deviceProperties.driverVersion,
@@ -1919,9 +2484,46 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	// enabled when they advertise it, and their optional subset features read
 	// back through the chained feature struct. Native drivers advertise neither,
 	// and every portability capability then stays at its permissive default.
-	const char *deviceExtensions[ 7 ];
+	const char *deviceExtensions[ 24 ];
 	uint32_t deviceExtensionCount = 0;
 	deviceExtensions[ deviceExtensionCount++ ] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+#if defined( VK_USE_PLATFORM_WIN32_KHR )
+	// A borderless or desktop-fullscreen window covers the display, and some
+	// drivers then take exclusive control of it on their own: Alt+Tab has to
+	// give that back, which is slow and blanks the screen. With the extension
+	// every swapchain says which kind of window it is (VK_Device_CreateSwapchain).
+	vkCtx.fullScreenExclusiveControl = vkCtx.surfaceCapabilities2 && selected.hasFullScreenExclusive;
+	if ( vkCtx.fullScreenExclusiveControl ) {
+		deviceExtensions[ deviceExtensionCount++ ] = VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME;
+	}
+	common->Printf( "Vulkan: exclusive fullscreen %s\n", vkCtx.fullScreenExclusiveControl
+			? "only in Exclusive Fullscreen (VK_EXT_full_screen_exclusive)"
+			: "left to the driver (no VK_EXT_full_screen_exclusive)" );
+#endif
+	// A point shadow cube is drawn as one six-layer target where the caster
+	// vertex shader may name the layer (r_shadowMapPointLayered). Prefer the
+	// extension when present, and also accept Vulkan 1.2 core shaderOutputLayer
+	// for drivers (Linux Mesa/portability) that expose core 1.2 without the EXT.
+	vkCtx.shaderViewportIndexLayer = selected.hasShaderViewportIndexLayer;
+	if ( vkCtx.shaderViewportIndexLayer ) {
+		deviceExtensions[ deviceExtensionCount++ ] = VK_EXT_SHADER_VIEWPORT_INDEX_LAYER_EXTENSION_NAME;
+	}
+	const bool enableCoreShaderOutputLayer = !vkCtx.shaderViewportIndexLayer && selected.hasShaderOutputLayer;
+	if ( enableCoreShaderOutputLayer ) {
+		vkCtx.shaderViewportIndexLayer = true;
+	}
+	common->Printf( "Vulkan: point shadow cubes %s\n",
+			selected.hasShaderViewportIndexLayer
+				? "draw as one layered target (VK_EXT_shader_viewport_index_layer)"
+				: enableCoreShaderOutputLayer
+					? "draw as one layered target (Vulkan 1.2 shaderOutputLayer)"
+					: "draw one face at a time (no shaderOutputLayer)" );
+	// HDR10 mastering metadata for an HDR swapchain (VK-08); optional, the
+	// colour space alone already selects the display's HDR mode.
+	vkCtx.hdrMetadata = vkCtx.swapchainColorspace && selected.hasHdrMetadata;
+	if ( vkCtx.hdrMetadata ) {
+		deviceExtensions[ deviceExtensionCount++ ] = VK_EXT_HDR_METADATA_EXTENSION_NAME;
+	}
 	// The driver's real heap budgets, so textures are reduced before video
 	// memory runs out rather than after (vk_Image.cpp, #217/#231).
 	vkCtx.memoryBudgetEnabled = selected.hasMemoryBudget;
@@ -1983,9 +2585,114 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 				portabilityFeatures.imageViewFormatSwizzle == VK_TRUE;
 		vkCtx.portabilityMutableComparisonSamplers =
 				portabilityFeatures.mutableComparisonSamplers == VK_TRUE;
-		common->Printf( "Vulkan: portability subset active (imageViewFormatSwizzle=%d mutableComparisonSamplers=%d)\n",
+		vkCtx.portabilitySamplerMipLodBias =
+				portabilityFeatures.samplerMipLodBias == VK_TRUE;
+		common->Printf( "Vulkan: portability subset active (imageViewFormatSwizzle=%d mutableComparisonSamplers=%d samplerMipLodBias=%d)\n",
 				vkCtx.portabilityImageViewFormatSwizzle ? 1 : 0,
-				vkCtx.portabilityMutableComparisonSamplers ? 1 : 0 );
+				vkCtx.portabilityMutableComparisonSamplers ? 1 : 0,
+				vkCtx.portabilitySamplerMipLodBias ? 1 : 0 );
+	}
+
+	VkPhysicalDeviceVulkan12Features features12;
+	memset( &features12, 0, sizeof( features12 ) );
+	features12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+	features12.shaderOutputLayer = enableCoreShaderOutputLayer ? VK_TRUE : VK_FALSE;
+
+	// Vulkan ray tracing (RT-01 / RT-02): strictly optional at logical device
+	// creation; devices without these extensions stay unaffected.
+	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelFeatures;
+	memset( &accelFeatures, 0, sizeof( accelFeatures ) );
+	accelFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+	VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures;
+	memset( &rayQueryFeatures, 0, sizeof( rayQueryFeatures ) );
+	rayQueryFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
+	bool enableRayTracing = false;
+	idStr::Copynz( vkCtx.rayTracingUnavailableReason, "not probed", sizeof( vkCtx.rayTracingUnavailableReason ) );
+	if ( !selected.hasBufferDeviceAddress ) {
+		idStr::Copynz( vkCtx.rayTracingUnavailableReason, "GPU lacks Vulkan 1.2 bufferDeviceAddress", sizeof( vkCtx.rayTracingUnavailableReason ) );
+	} else if ( !selected.hasDescriptorIndexing ) {
+		idStr::Copynz( vkCtx.rayTracingUnavailableReason, "GPU lacks Vulkan 1.2 descriptorIndexing update-after-bind", sizeof( vkCtx.rayTracingUnavailableReason ) );
+	} else if ( !selected.hasScalarBlockLayout ) {
+		idStr::Copynz( vkCtx.rayTracingUnavailableReason, "GPU lacks Vulkan 1.2 scalarBlockLayout", sizeof( vkCtx.rayTracingUnavailableReason ) );
+	} else if ( !selected.hasAccelerationStructure || !selected.hasDeferredHostOperations || !selected.hasRayQuery ) {
+		idStr::Copynz( vkCtx.rayTracingUnavailableReason, "GPU lacks VK_KHR_acceleration_structure / VK_KHR_ray_query", sizeof( vkCtx.rayTracingUnavailableReason ) );
+	} else {
+		accelFeatures.pNext = &rayQueryFeatures;
+		VkPhysicalDeviceFeatures2 rtQuery;
+		memset( &rtQuery, 0, sizeof( rtQuery ) );
+		rtQuery.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+		rtQuery.pNext = &accelFeatures;
+		vkGetPhysicalDeviceFeatures2( vkCtx.physicalDevice, &rtQuery );
+		accelFeatures.pNext = NULL;
+		rayQueryFeatures.pNext = NULL;
+		if ( accelFeatures.accelerationStructure == VK_TRUE && rayQueryFeatures.rayQuery == VK_TRUE ) {
+			VkPhysicalDeviceAccelerationStructurePropertiesKHR asProps;
+			memset( &asProps, 0, sizeof( asProps ) );
+			asProps.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR;
+			VkPhysicalDeviceDescriptorIndexingProperties diProps;
+			memset( &diProps, 0, sizeof( diProps ) );
+			diProps.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES;
+			asProps.pNext = &diProps;
+			VkPhysicalDeviceProperties2 rtPropsQuery;
+			memset( &rtPropsQuery, 0, sizeof( rtPropsQuery ) );
+			rtPropsQuery.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+			rtPropsQuery.pNext = &asProps;
+			vkGetPhysicalDeviceProperties2( vkCtx.physicalDevice, &rtPropsQuery );
+			vkCtx.rtMinScratchAlignment = Max( 16u, asProps.minAccelerationStructureScratchOffsetAlignment );
+			vkCtx.rtMaxInstanceCount = asProps.maxInstanceCount;
+			vkCtx.rtMaxPrimitiveCount = asProps.maxPrimitiveCount;
+			uint32_t maxBindless = Min( (uint32_t)4096u, diProps.maxDescriptorSetUpdateAfterBindSampledImages );
+			maxBindless = Min( maxBindless, diProps.maxPerStageDescriptorUpdateAfterBindSampledImages );
+			maxBindless = Min( maxBindless, diProps.maxPerStageDescriptorUpdateAfterBindSamplers );
+			// The RT scene descriptor set currently shares binding 10 (combined
+			// image sampler array) with a dynamic UBO without UPDATE_AFTER_BIND,
+			// so honor non-UAB per-stage and per-set sampler/sampled-image limits too.
+			const uint32_t reservedSamplers = 16u;
+			const uint32_t nonUabCap = Min(
+				Min( vkCtx.deviceProperties.limits.maxPerStageDescriptorSamplers,
+					vkCtx.deviceProperties.limits.maxPerStageDescriptorSampledImages ),
+				Min( vkCtx.deviceProperties.limits.maxDescriptorSetSamplers,
+					vkCtx.deviceProperties.limits.maxDescriptorSetSampledImages ) );
+			if ( nonUabCap > reservedSamplers ) {
+				maxBindless = Min( maxBindless, nonUabCap - reservedSamplers );
+			} else {
+				maxBindless = 0u;
+			}
+			vkCtx.rtMaxBindlessImages = maxBindless;
+			if ( vkCtx.rtMaxBindlessImages >= 512u ) {
+				enableRayTracing = true;
+				accelFeatures.accelerationStructureCaptureReplay = VK_FALSE;
+				accelFeatures.accelerationStructureIndirectBuild = VK_FALSE;
+				accelFeatures.accelerationStructureHostCommands = VK_FALSE;
+				accelFeatures.descriptorBindingAccelerationStructureUpdateAfterBind = VK_FALSE;
+				features12.bufferDeviceAddress = VK_TRUE;
+				features12.descriptorIndexing = VK_TRUE;
+				features12.runtimeDescriptorArray = VK_TRUE;
+				features12.descriptorBindingPartiallyBound = VK_TRUE;
+				features12.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+				features12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+				features12.scalarBlockLayout = VK_TRUE;
+				deviceExtensions[ deviceExtensionCount++ ] = VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME;
+				deviceExtensions[ deviceExtensionCount++ ] = VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME;
+				deviceExtensions[ deviceExtensionCount++ ] = VK_KHR_RAY_QUERY_EXTENSION_NAME;
+				vkCtx.rayTracingPipelineSupported = selected.hasRayTracingPipeline;
+				vkCtx.rayTracingMaintenance1Supported = selected.hasRayTracingMaintenance1;
+				vkCtx.rayTracingPositionFetchSupported = selected.hasRayTracingPositionFetch;
+				idStr::Copynz( vkCtx.rayTracingUnavailableReason, "available", sizeof( vkCtx.rayTracingUnavailableReason ) );
+			} else {
+				idStr::Copynz( vkCtx.rayTracingUnavailableReason, "GPU bindless sampled-image limit is below 512", sizeof( vkCtx.rayTracingUnavailableReason ) );
+			}
+		} else {
+			idStr::Copynz( vkCtx.rayTracingUnavailableReason, "GPU reported accelerationStructure/rayQuery feature disabled", sizeof( vkCtx.rayTracingUnavailableReason ) );
+		}
+	}
+	const bool enableFeatures12 = enableCoreShaderOutputLayer || enableRayTracing;
+	if ( enableFeatures12 && selected.hasShaderViewportIndexLayer ) {
+		// VUID-VkDeviceCreateInfo-ppEnabledExtensionNames-02835: when
+		// VK_EXT_shader_viewport_index_layer is enabled alongside Vulkan12Features,
+		// both Vulkan 1.2 feature bits must also be VK_TRUE.
+		features12.shaderOutputViewportIndex = VK_TRUE;
+		features12.shaderOutputLayer = VK_TRUE;
 	}
 
 	VkPhysicalDeviceVulkan13Features features13;
@@ -1993,6 +2700,15 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	features13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
 	features13.dynamicRendering = VK_TRUE;
 	features13.synchronization2 = VK_TRUE;
+	if ( enableFeatures12 ) {
+		features12.pNext = &features13;
+	}
+	void *tailPNext = NULL;
+	if ( enableRayTracing ) {
+		accelFeatures.pNext = &rayQueryFeatures;
+		rayQueryFeatures.pNext = NULL;
+		tailPNext = &accelFeatures;
+	}
 
 	// r_vkPresentTiming: present ids and waits, chained after the 1.3 features
 	VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures;
@@ -2015,14 +2731,17 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 		if ( presentTiming ) {
 			deviceExtensions[ deviceExtensionCount++ ] = VK_KHR_PRESENT_ID_EXTENSION_NAME;
 			deviceExtensions[ deviceExtensionCount++ ] = VK_KHR_PRESENT_WAIT_EXTENSION_NAME;
-			features13.pNext = &presentIdFeatures;
+			presentWaitFeatures.pNext = tailPNext;
+			tailPNext = &presentIdFeatures;
 		}
 		common->Printf( "Vulkan: presented-frame timing %s\n", presentTiming ? "enabled (VK_KHR_present_wait)" : "unavailable on this device" );
 	}
+	features13.pNext = tailPNext;
+	void *coreFeaturesChain = enableFeatures12 ? (void *)&features12 : (void *)&features13;
 	if ( vkCtx.portabilitySubset ) {
 		// the subset feature struct must stay chained on device creation so the
 		// implementation sees which optional behaviors the app relies on
-		portabilityFeatures.pNext = &features13;
+		portabilityFeatures.pNext = coreFeaturesChain;
 	}
 
 	// Base features: anisotropic filtering for the sampler cache, depth clamp
@@ -2037,8 +2756,9 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	// leaves every optional portability behavior DISABLED, so the queried struct
 	// (which already carries what the implementation supports) is chained ahead
 	// of the 1.3 features to enable them back.
-	features2.pNext = vkCtx.portabilitySubset ? (void *)&portabilityFeatures : (void *)&features13;
+	features2.pNext = vkCtx.portabilitySubset ? (void *)&portabilityFeatures : coreFeaturesChain;
 	features2.features.samplerAnisotropy = supported.samplerAnisotropy;
+	vkCtx.samplerAnisotropySupported = supported.samplerAnisotropy == VK_TRUE;
 	features2.features.depthClamp = supported.depthClamp;
 	features2.features.depthBounds = supported.depthBounds;
 	features2.features.pipelineStatisticsQuery = supported.pipelineStatisticsQuery && r_vkGpuPipelineStatistics.GetBool();
@@ -2080,6 +2800,37 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	}
 	common->Printf( "Vulkan: clip-space depth %s\n", depthClipControl
 			? "[-1, 1] (VK_EXT_depth_clip_control)" : "[0, 1] (remapped projections)" );
+
+	// Every pipeline takes depth test enable, depth write enable, compare op,
+	// cull mode, front face and stencil op as core 1.3 dynamic state, which
+	// needs no feature. RADV still compiles a fragment shader that writes
+	// gl_FragDepth under a dynamic depth test with a separate epilog (the
+	// portal-sky mask and both shadow casters), but it creates the device's
+	// epilog cache only when extendedDynamicState (or graphics pipeline
+	// libraries, shader objects, some EDS3 features) is enabled. Without it
+	// the first such draw dereferences a NULL cache (Mesa 26.3.1, #267).
+	// Enabling the feature changes nothing else: the same core entry points
+	// are called either way.
+	VkPhysicalDeviceExtendedDynamicStateFeaturesEXT extendedDynamicStateFeatures;
+	memset( &extendedDynamicStateFeatures, 0, sizeof( extendedDynamicStateFeatures ) );
+	extendedDynamicStateFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
+	bool extendedDynamicState = false;
+	if ( selected.hasExtendedDynamicState ) {
+		VkPhysicalDeviceFeatures2 extendedDynamicStateQuery;
+		memset( &extendedDynamicStateQuery, 0, sizeof( extendedDynamicStateQuery ) );
+		extendedDynamicStateQuery.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+		extendedDynamicStateQuery.pNext = &extendedDynamicStateFeatures;
+		vkGetPhysicalDeviceFeatures2( vkCtx.physicalDevice, &extendedDynamicStateQuery );
+		extendedDynamicStateFeatures.pNext = NULL;
+		extendedDynamicState = extendedDynamicStateFeatures.extendedDynamicState == VK_TRUE;
+	}
+	if ( extendedDynamicState ) {
+		deviceExtensions[ deviceExtensionCount++ ] = VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME;
+		extendedDynamicStateFeatures.pNext = features2.pNext;
+		features2.pNext = &extendedDynamicStateFeatures;
+	}
+	common->Printf( "Vulkan: extended dynamic state feature %s\n", extendedDynamicState
+			? "enabled (VK_EXT_extended_dynamic_state)" : "unavailable (core 1.3 dynamic state only)" );
 	vkCtx.depthBoundsSupported = supported.depthBounds == VK_TRUE;
 	vkCtx.textureCompressionBCSupported = supported.textureCompressionBC == VK_TRUE;
 	vkCtx.wideLinesSupported = supported.wideLines == VK_TRUE;
@@ -2107,10 +2858,35 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	}
 	volkLoadDevice( vkCtx.device );
 	vkCtx.depthClipNegativeOneToOne = depthClipControl;
+	vkCtx.bufferDeviceAddressEnabled = enableRayTracing;
+	vkCtx.descriptorIndexingEnabled = enableRayTracing;
+	vkCtx.scalarBlockLayoutEnabled = enableRayTracing;
+	vkCtx.rayTracingSupported = enableRayTracing
+			&& vkCreateAccelerationStructureKHR != NULL
+			&& vkDestroyAccelerationStructureKHR != NULL
+			&& vkGetAccelerationStructureBuildSizesKHR != NULL
+			&& vkGetAccelerationStructureDeviceAddressKHR != NULL
+			&& vkCmdBuildAccelerationStructuresKHR != NULL
+			&& vkCmdCopyAccelerationStructureKHR != NULL
+			&& vkCmdWriteAccelerationStructuresPropertiesKHR != NULL;
+	if ( enableRayTracing && !vkCtx.rayTracingSupported ) {
+		idStr::Copynz( vkCtx.rayTracingUnavailableReason, "Vulkan loader did not resolve acceleration-structure entry points", sizeof( vkCtx.rayTracingUnavailableReason ) );
+	}
+	if ( vkCtx.rayTracingSupported ) {
+		common->Printf( "Vulkan: ray tracing ready (VK_KHR_acceleration_structure, VK_KHR_ray_query, scratchAlign=%u, maxInstances=%llu, bindless=%u, rtPipeline=%d)\n",
+				vkCtx.rtMinScratchAlignment,
+				static_cast<unsigned long long>( vkCtx.rtMaxInstanceCount ),
+				vkCtx.rtMaxBindlessImages,
+				vkCtx.rayTracingPipelineSupported ? 1 : 0 );
+	} else {
+		common->Printf( "Vulkan: ray tracing unavailable (%s)\n", vkCtx.rayTracingUnavailableReason );
+	}
 	if ( presentTiming && vkWaitForPresentKHR != NULL ) {
 		VK_PresentTiming_Start( vkCtx.device );
 	}
 	vkGetDeviceQueue( vkCtx.device, vkCtx.graphicsQueueFamily, 0, &vkCtx.graphicsQueue );
+	VK_Debug_SetObjectName( VK_OBJECT_TYPE_DEVICE, (uint64_t)vkCtx.device, "openQ4.device" );
+	VK_Debug_SetObjectName( VK_OBJECT_TYPE_QUEUE, (uint64_t)vkCtx.graphicsQueue, "openQ4.graphicsQueue" );
 
 	// command pool + per-slot sync
 	VkCommandPoolCreateInfo cpci;
@@ -2123,6 +2899,7 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 		VK_Device_Shutdown();
 		return false;
 	}
+	VK_Debug_SetObjectName( VK_OBJECT_TYPE_COMMAND_POOL, (uint64_t)vkCtx.commandPool, "openQ4.frameCommandPool" );
 
 	VkCommandBufferAllocateInfo cbai;
 	memset( &cbai, 0, sizeof( cbai ) );
@@ -2134,6 +2911,9 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 		common->Warning( "Vulkan: command buffer allocation failed" );
 		VK_Device_Shutdown();
 		return false;
+	}
+	for ( int i = 0; i < VK_FRAMES_IN_FLIGHT; i++ ) {
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_COMMAND_BUFFER, (uint64_t)vkCtx.commandBuffers[ i ], va( "openQ4.frameCmd[%d]", i ) );
 	}
 
 	// VMA allocator over the volk-loaded entry points
@@ -2152,6 +2932,9 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 		aci.vulkanApiVersion = VK_API_VERSION_1_3;
 		if ( vkCtx.memoryBudgetEnabled ) {
 			aci.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;
+		}
+		if ( vkCtx.bufferDeviceAddressEnabled ) {
+			aci.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
 		}
 		if ( vmaCreateAllocator( &aci, &vkCtx.allocator ) != VK_SUCCESS ) {
 			common->Warning( "Vulkan: VMA allocator creation failed" );
@@ -2177,6 +2960,8 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 			VK_Device_Shutdown();
 			return false;
 		}
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_COMMAND_BUFFER, (uint64_t)vkCtx.uploadCommandBuffer, "openQ4.uploadCmd" );
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_FENCE, (uint64_t)vkCtx.uploadFence, "openQ4.uploadFence" );
 	}
 
 	for ( int i = 0; i < VK_FRAMES_IN_FLIGHT; i++ ) {
@@ -2193,6 +2978,12 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 			VK_Device_Shutdown();
 			return false;
 		}
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_SEMAPHORE, (uint64_t)vkCtx.acquireSemaphores[ i ], va( "openQ4.acquireSem[%d]", i ) );
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_FENCE, (uint64_t)vkCtx.frameFences[ i ], va( "openQ4.frameFence[%d]", i ) );
+	}
+
+	if ( vkCtx.debugUtilsEnabled && vkSetDebugUtilsObjectNameEXT != NULL && vkCmdBeginDebugUtilsLabelEXT != NULL ) {
+		common->Printf( "Vulkan: VK_EXT_debug_utils active (object names and command-buffer labels enabled)\n" );
 	}
 
 	// not fatal if it fails: pipeline creation accepts VK_NULL_HANDLE
@@ -2215,12 +3006,15 @@ VK_Device_Shutdown
 ====================
 */
 void VK_Device_Shutdown( void ) {
+	VK_Debug_CloseOpenLabels( VK_NULL_HANDLE );
 	vkThreadedRecreatePending = false;
 	R_DisplayPresentationShutdown();
 	// before the swapchain and device it waits on go away
 	VK_PresentTiming_Stop();
 	if ( vkCtx.device != VK_NULL_HANDLE ) {
 		vkDeviceWaitIdle( vkCtx.device );
+		extern void VK_GpuFrameTiming_Shutdown( void );
+		VK_GpuFrameTiming_Shutdown();
 	}
 	if ( vkCtx.pipelineCache != VK_NULL_HANDLE ) {
 		VK_Device_PersistPipelineCache( "this session" );
@@ -2346,6 +3140,20 @@ void VK_Device_WaitUploadBatch( void ) {
 	vkCtx.uploadBatchCompletedSerial = completedBatch;
 }
 
+void VK_Device_PollUploadBatch( void ) {
+	R_RenderThread_Sync( "device" );
+	if ( !vkCtx.uploadBatchInFlight || vkCtx.presentationBlocked ) {
+		return;
+	}
+	const VkResult status = vkGetFenceStatus( vkCtx.device, vkCtx.uploadFence );
+	if ( status == VK_NOT_READY ) {
+		return;
+	}
+	// Signaled (VK_SUCCESS) or error (e.g. VK_ERROR_DEVICE_LOST): hand off to
+	// WaitUploadBatch so retirement or presentation latching runs in one place.
+	VK_Device_WaitUploadBatch();
+}
+
 void VK_Device_FlushUploadBatch( void ) {
 	R_RenderThread_Sync( "device" );
 	if ( !vkCtx.uploadBatchOpen || vkCtx.presentationBlocked ) {
@@ -2454,13 +3262,18 @@ void VK_Device_DeferDestroy( VkImage image, VkImageView view, VkBuffer buffer, V
 }
 
 void VK_Device_FlushDeferredDestroys( int slot ) {
-	// an upload batch that is still open has recorded copies into images this
-	// slot may be about to release; the slot fence does not cover it, because
-	// it is only submitted with the next frame. Submit and retire it first.
-	if ( vkCtx.uploadBatchOpen && ( vkCtx.numDeferredDestroys[ slot ] > 0
-			|| vkDeferredDestroyOverflow[ slot ].Num() > 0 ) ) {
-		VK_Device_FlushUploadBatch();
-		VK_Device_WaitUploadBatch();
+	// An open or still-in-flight upload batch may reference images this slot
+	// is about to release; the slot fence does not cover it, because an open
+	// batch is not submitted yet and a polled in-flight batch may still be
+	// executing on the GPU. Submit and retire it before destroying anything.
+	if ( vkCtx.numDeferredDestroys[ slot ] > 0
+			|| vkDeferredDestroyOverflow[ slot ].Num() > 0 ) {
+		if ( vkCtx.uploadBatchOpen ) {
+			VK_Device_FlushUploadBatch();
+		}
+		if ( vkCtx.uploadBatchInFlight ) {
+			VK_Device_WaitUploadBatch();
+		}
 	}
 	const int fixedCount = vkCtx.numDeferredDestroys[ slot ];
 	for ( int i = 0; i < fixedCount + vkDeferredDestroyOverflow[ slot ].Num(); i++ ) {
@@ -2480,6 +3293,76 @@ void VK_Device_FlushDeferredDestroys( int slot ) {
 	}
 	vkCtx.numDeferredDestroys[ slot ] = 0;
 	vkDeferredDestroyOverflow[ slot ].Clear();
+}
+
+static int vkDebugLabelDepth = 0;
+
+void VK_Debug_SetObjectName( VkObjectType type, uint64_t handle, const char *name ) {
+	if ( !vkCtx.debugUtilsEnabled || vkCtx.device == VK_NULL_HANDLE || handle == 0
+			|| name == NULL || name[ 0 ] == '\0' || vkSetDebugUtilsObjectNameEXT == NULL ) {
+		return;
+	}
+	VkDebugUtilsObjectNameInfoEXT info;
+	memset( &info, 0, sizeof( info ) );
+	info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
+	info.objectType = type;
+	info.objectHandle = handle;
+	info.pObjectName = name;
+	vkSetDebugUtilsObjectNameEXT( vkCtx.device, &info );
+}
+
+bool VK_Debug_BeginLabel( VkCommandBuffer cmd, const char *name, float r, float g, float b, float a ) {
+	if ( !vkCtx.debugUtilsEnabled || cmd == VK_NULL_HANDLE || name == NULL || name[ 0 ] == '\0'
+			|| vkCmdBeginDebugUtilsLabelEXT == NULL || vkCmdEndDebugUtilsLabelEXT == NULL ) {
+		return false;
+	}
+	VkDebugUtilsLabelEXT label;
+	memset( &label, 0, sizeof( label ) );
+	label.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
+	label.pLabelName = name;
+	label.color[ 0 ] = r;
+	label.color[ 1 ] = g;
+	label.color[ 2 ] = b;
+	label.color[ 3 ] = a;
+	vkCmdBeginDebugUtilsLabelEXT( cmd, &label );
+	++vkDebugLabelDepth;
+	return true;
+}
+
+void VK_Debug_EndLabel( VkCommandBuffer cmd ) {
+	if ( vkDebugLabelDepth <= 0 || !vkCtx.debugUtilsEnabled || cmd == VK_NULL_HANDLE
+			|| vkCmdEndDebugUtilsLabelEXT == NULL ) {
+		return;
+	}
+	vkCmdEndDebugUtilsLabelEXT( cmd );
+	--vkDebugLabelDepth;
+}
+
+void VK_Debug_InsertLabel( VkCommandBuffer cmd, const char *name, float r, float g, float b, float a ) {
+	if ( !vkCtx.debugUtilsEnabled || cmd == VK_NULL_HANDLE || name == NULL || name[ 0 ] == '\0'
+			|| vkCmdInsertDebugUtilsLabelEXT == NULL ) {
+		return;
+	}
+	VkDebugUtilsLabelEXT label;
+	memset( &label, 0, sizeof( label ) );
+	label.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
+	label.pLabelName = name;
+	label.color[ 0 ] = r;
+	label.color[ 1 ] = g;
+	label.color[ 2 ] = b;
+	label.color[ 3 ] = a;
+	vkCmdInsertDebugUtilsLabelEXT( cmd, &label );
+}
+
+void VK_Debug_CloseOpenLabels( VkCommandBuffer cmd ) {
+	if ( !vkCtx.debugUtilsEnabled || cmd == VK_NULL_HANDLE || vkCmdEndDebugUtilsLabelEXT == NULL ) {
+		vkDebugLabelDepth = 0;
+		return;
+	}
+	while ( vkDebugLabelDepth > 0 ) {
+		vkCmdEndDebugUtilsLabelEXT( cmd );
+		--vkDebugLabelDepth;
+	}
 }
 
 #endif /* OPENQ4_RENDERER_VK_MODULE */

@@ -82,11 +82,27 @@ static void TestManifest() {
 	CHECK( manifest.packages[ "linux-x64" ].sha256 == lowered, "digests are lowercased" );
 	CHECK( manifest.packs.size() == 2 && manifest.packs[ 1 ].bulk && !manifest.packs[ 0 ].bulk, "packs" );
 
+	// 0.15.0 refuses any name but pak0-pak9 under "packs", so language packs
+	// are listed under "language_packs"; a zpak under "packs" is read too.
+	manifest = Manifest();
+	CHECK( ParseManifest( Bytes( FIXTURE_MANIFEST_LANGUAGE, FIXTURE_MANIFEST_LANGUAGE_SIZE ), manifest, error ), "language packs: %s", error.c_str() );
+	CHECK( manifest.packs.size() == 3 && manifest.packs[ 2 ].name == "zpak_english_awakening.pk4" && !manifest.packs[ 2 ].bulk,
+		"a language pack joins the pack list" );
+	manifest = Manifest();
+	CHECK( ParseManifest( Bytes( FIXTURE_MANIFEST_ZPAK_IN_PACKS, FIXTURE_MANIFEST_ZPAK_IN_PACKS_SIZE ), manifest, error ) &&
+		manifest.packs.size() == 2 && manifest.packs[ 1 ].name == "zpak_english_awakening.pk4", "a language pack under packs: %s", error.c_str() );
+	const std::vector<PackEntry> selected = SelectPacks( manifest, nullptr );
+	CHECK( selected.empty(), "a language pack is never downloaded on its own" );
+
 	const struct { const unsigned char *data; size_t size; const char *what; } bad[] = {
 		{ FIXTURE_MANIFEST_BAD_TAG, FIXTURE_MANIFEST_BAD_TAG_SIZE, "tag that does not match the version" },
 		{ FIXTURE_MANIFEST_BAD_ASSET, FIXTURE_MANIFEST_BAD_ASSET_SIZE, "asset name with a path" },
 		{ FIXTURE_MANIFEST_BAD_PRODUCT, FIXTURE_MANIFEST_BAD_PRODUCT_SIZE, "another product" },
 		{ FIXTURE_MANIFEST_BAD_VERSION, FIXTURE_MANIFEST_BAD_VERSION_SIZE, "prerelease version" },
+		{ FIXTURE_MANIFEST_BAD_LANGUAGE_NAME, FIXTURE_MANIFEST_BAD_LANGUAGE_NAME_SIZE, "numbered pack among the language packs" },
+		{ FIXTURE_MANIFEST_BAD_LANGUAGE_SHAPE, FIXTURE_MANIFEST_BAD_LANGUAGE_SHAPE_SIZE, "language pack list that is not a list" },
+		{ FIXTURE_MANIFEST_BAD_LANGUAGE_PATH, FIXTURE_MANIFEST_BAD_LANGUAGE_PATH_SIZE, "language pack name with a path" },
+		{ FIXTURE_MANIFEST_LANGUAGE_TWICE, FIXTURE_MANIFEST_LANGUAGE_TWICE_SIZE, "language pack listed twice" },
 	};
 	for ( const auto &entry : bad ) {
 		CHECK( !ParseManifest( Bytes( entry.data, entry.size ), manifest, error ), "rejects a manifest with a %s", entry.what );
@@ -267,6 +283,12 @@ static void TestStage( const fs::path &scratch ) {
 		fs::create_directories( install / "baseoq4", ec );
 		std::ofstream( install / "baseoq4" / "pak7.pk4", std::ios::binary ) << "retired overlay";
 		std::ofstream( install / "baseoq4" / "pak0.pk4", std::ios::binary ) << "current pak0";
+		// CORE-07: the split modules an update planned by 0.15.0 left behind;
+		// game-sp_x64.dll stays because the fixture archive carries that name
+		std::ofstream( install / "baseoq4" / "game-mp_x64.pdb", std::ios::binary ) << "retired symbols";
+		std::ofstream( install / "baseoq4" / "game-mp_x64.dll", std::ios::binary ) << "retired module";
+		std::ofstream( install / "baseoq4" / "game-sp_x64.dll", std::ios::binary ) << "replaced module";
+		std::ofstream( install / "baseoq4" / "game_x64.dll", std::ios::binary ) << "current module";
 	};
 	auto request = [&]() {
 		StageRequest r;
@@ -312,7 +334,8 @@ static void TestStage( const fs::path &scratch ) {
 	const fs::path updateDir = install / UPDATE_DIRECTORY;
 	CHECK( ( plan.files == std::vector<std::string> { "README.txt", "baseoq4/game-sp_x64.dll", "baseoq4/pak1.pk4", "empty.txt", "launch.sh" } ),
 		"plan lists the archive and the pack" );
-	CHECK( ( plan.removals == std::vector<std::string> { "baseoq4/pak7.pk4" } ), "an unlisted numbered pack is retired" );
+	CHECK( ( plan.removals == std::vector<std::string> { "baseoq4/pak7.pk4", "baseoq4/game-mp_x64.dll", "baseoq4/game-mp_x64.pdb" } ),
+		"an unlisted numbered pack and the retired split game modules are retired" );
 	std::string digest, planText;
 	CHECK( SHA256File( updateDir / STAGE_DIRECTORY / "baseoq4" / "pak1.pk4", digest, result.error ) && digest == Sha256Hex( pak1 ), "pack staged intact" );
 	UpdatePlan written;

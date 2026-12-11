@@ -33,8 +33,11 @@
 
 #include "../../framework/VRSystemLocal.h"
 #include "../../framework/VRMathCore.h"
+#include "../../framework/VRPanelCore.h"
+#include "../../framework/VRTouchCore.h"
 #include "../../framework/PresentationClock.h"
 #include "../../ui/RetainedUI.h"
+#include "OpenXRRuntimeProbe.h"
 
 #if defined( _WIN32 )
 #include <windows.h>
@@ -192,6 +195,9 @@ static const bool VR_GL_IS_ES = false;
 #define VR_REFRESH_RATE_EXTENSION_NAME			"XR_FB_display_refresh_rate"
 #define VR_PERFORMANCE_SETTINGS_EXTENSION_NAME	"XR_EXT_performance_settings"
 #define VR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME	"XR_KHR_android_thread_settings"
+// Steam Frame native controller interaction profile: exposes the full right
+// A/B/X/Y cluster, left four-way D-pad, bumpers and View button directly.
+#define VR_FRAME_CONTROLLER_EXTENSION_NAME		"XR_VALVE_frame_controller_interaction"
 static const int32_t VR_ANDROID_THREAD_TYPE_APPLICATION_MAIN = 1;
 static const int32_t VR_ANDROID_THREAD_TYPE_RENDERER_MAIN = 3;
 typedef XrResult ( XRAPI_PTR *vrSetAndroidApplicationThread_t )( XrSession session, int32_t threadType, uint32_t threadId );
@@ -231,6 +237,11 @@ enum vrGraphicsApi_t {
 static const int VR_SCREEN_WIDTH = 1920;
 static const int VR_SCREEN_HEIGHT = 1080;
 static const int VR_SYSTEM_RETRY_MSEC = 3000;
+// Automatic VR Mode: how long after launch, or after the player chose
+// Automatic, a headset that answers still starts VR by itself. A runtime
+// started by the first instance (SteamVR) can take this long to find its
+// headset; one that appears later is offered instead.
+static const int VR_AUTO_DECIDE_MSEC = 20000;
 // how long a queued renderer restart may wait behind a running script before
 // the session retry counts it as failed
 static const int VR_RESTART_PENDING_MSEC = 60000;
@@ -257,27 +268,41 @@ enum vrActionId_t {
 	// Vive wands and Windows Mixed Reality controllers lack
 	VR_ACTION_TRACKPAD,
 	VR_ACTION_TRACKPAD_CLICK,
+	// extra controls on controllers with full gamepad layouts (Steam Frame)
+	VR_ACTION_BUMPER,
+	VR_ACTION_FACE_X,
+	VR_ACTION_FACE_Y,
+	VR_ACTION_DPAD_UP,
+	VR_ACTION_DPAD_DOWN,
+	VR_ACTION_DPAD_LEFT,
+	VR_ACTION_DPAD_RIGHT,
+	VR_ACTION_VIEW,
 	VR_ACTION_COUNT
 };
 
 static const char *const vrActionNames[VR_ACTION_COUNT] = {
 	"aim_pose", "grip_pose", "trigger", "squeeze", "thumbstick",
 	"thumbstick_click", "primary", "secondary", "menu", "haptic",
-	"trackpad", "trackpad_click"
+	"trackpad", "trackpad_click", "bumper", "face_x", "face_y",
+	"dpad_up", "dpad_down", "dpad_left", "dpad_right", "view"
 };
 
 // localized action names are shown by runtime binding editors
 static const char *const vrActionLocalizedNames[VR_ACTION_COUNT] = {
 	"#str_230100", "#str_230101", "#str_230102", "#str_230103", "#str_230104",
 	"#str_230105", "#str_230106", "#str_230107", "#str_230108", "#str_230109",
-	"#str_230111", "#str_230112"
+	"#str_230111", "#str_230112", "#str_230113", "#str_230114", "#str_230115",
+	"#str_230116", "#str_230117", "#str_230118", "#str_230119", "#str_234133"
 };
 
 static const XrActionType vrActionTypes[VR_ACTION_COUNT] = {
 	XR_ACTION_TYPE_POSE_INPUT, XR_ACTION_TYPE_POSE_INPUT, XR_ACTION_TYPE_FLOAT_INPUT,
 	XR_ACTION_TYPE_FLOAT_INPUT, XR_ACTION_TYPE_VECTOR2F_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT,
 	XR_ACTION_TYPE_BOOLEAN_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT,
-	XR_ACTION_TYPE_VIBRATION_OUTPUT, XR_ACTION_TYPE_VECTOR2F_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT
+	XR_ACTION_TYPE_VIBRATION_OUTPUT, XR_ACTION_TYPE_VECTOR2F_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT,
+	XR_ACTION_TYPE_BOOLEAN_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT,
+	XR_ACTION_TYPE_BOOLEAN_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT,
+	XR_ACTION_TYPE_BOOLEAN_INPUT, XR_ACTION_TYPE_BOOLEAN_INPUT
 };
 
 // One suggested binding: an action and the path under /user/hand/<hand>.
@@ -372,9 +397,34 @@ static const vrBinding_t vrSimpleBindings[] = {
 	VR_BOTH_HANDS( VR_ACTION_HAPTIC, "output/haptic" ),
 };
 
+// Steam Frame controllers (XR_VALVE_frame_controller_interaction): full gamepad
+// split across both hands, with A/B/X/Y + Menu on the right hand, a four-way
+// D-pad + View on the left hand, and grips + bumpers on both.
+static const vrBinding_t vrFrameControllerBindings[] = {
+	VR_BOTH_HANDS( VR_ACTION_AIM_POSE, "input/aim/pose" ),
+	VR_BOTH_HANDS( VR_ACTION_GRIP_POSE, "input/grip/pose" ),
+	VR_BOTH_HANDS( VR_ACTION_TRIGGER, "input/trigger/value" ),
+	VR_BOTH_HANDS( VR_ACTION_SQUEEZE, "input/squeeze/value" ),
+	VR_BOTH_HANDS( VR_ACTION_BUMPER, "input/bumper/click" ),
+	VR_BOTH_HANDS( VR_ACTION_THUMBSTICK, "input/thumbstick" ),
+	VR_BOTH_HANDS( VR_ACTION_THUMBSTICK_CLICK, "input/thumbstick/click" ),
+	{ VR_ACTION_PRIMARY, VR_HAND_RIGHT, "input/a/click" },
+	{ VR_ACTION_SECONDARY, VR_HAND_RIGHT, "input/b/click" },
+	{ VR_ACTION_FACE_X, VR_HAND_RIGHT, "input/x/click" },
+	{ VR_ACTION_FACE_Y, VR_HAND_RIGHT, "input/y/click" },
+	{ VR_ACTION_MENU, VR_HAND_RIGHT, "input/menu/click" },
+	{ VR_ACTION_DPAD_UP, VR_HAND_LEFT, "input/dpad_up/click" },
+	{ VR_ACTION_DPAD_DOWN, VR_HAND_LEFT, "input/dpad_down/click" },
+	{ VR_ACTION_DPAD_LEFT, VR_HAND_LEFT, "input/dpad_left/click" },
+	{ VR_ACTION_DPAD_RIGHT, VR_HAND_LEFT, "input/dpad_right/click" },
+	{ VR_ACTION_VIEW, VR_HAND_LEFT, "input/view/click" },
+	VR_BOTH_HANDS( VR_ACTION_HAPTIC, "output/haptic" ),
+};
+
 static const vrProfile_t vrProfiles[] = {
 	{ "/interaction_profiles/oculus/touch_controller", vrTouchBindings, sizeof( vrTouchBindings ) / sizeof( vrTouchBindings[0] ) },
 	{ "/interaction_profiles/valve/index_controller", vrIndexBindings, sizeof( vrIndexBindings ) / sizeof( vrIndexBindings[0] ) },
+	{ "/interaction_profiles/valve/frame_controller_valve", vrFrameControllerBindings, sizeof( vrFrameControllerBindings ) / sizeof( vrFrameControllerBindings[0] ) },
 	{ "/interaction_profiles/htc/vive_controller", vrViveBindings, sizeof( vrViveBindings ) / sizeof( vrViveBindings[0] ) },
 	{ "/interaction_profiles/microsoft/motion_controller", vrMotionControllerBindings, sizeof( vrMotionControllerBindings ) / sizeof( vrMotionControllerBindings[0] ) },
 	{ "/interaction_profiles/khr/simple_controller", vrSimpleBindings, sizeof( vrSimpleBindings ) / sizeof( vrSimpleBindings[0] ) },
@@ -408,6 +458,15 @@ public:
 	virtual void			TurnBody( float yawDegrees );
 
 	void					RequestRestart( void ) { restartRequested = true; }
+	// VR Mode and headset detection (VR-08)
+	bool					BootDecide( void );
+	bool					SessionWanted( void ) const;
+	void					RequestDetect( void );
+	bool					ConsumeHeadsetOffer( void ) { const bool offer = headsetOfferPending; headsetOfferPending = false; return offer; }
+	int						ConsumeDetectResult( void ) { const int result = detectResult; detectResult = -1; return result; }
+	bool					HeadsetOffered( void ) const { return headsetOffered && !autoEngaged && VR_Mode() == VR_MODE_AUTOMATIC; }
+	bool					TakeHeadsetOffer( void );
+	const openq4::xr::RuntimeProbe &RuntimeProbe( void ) const { return runtimeProbe; }
 	void					RequestRecenter( void ) { recenterRequested = true; }
 	void					RequestCalibrateHeight( void ) { calibrateRequested = true; }
 	bool					ConsumeFocusLoss( void ) { const bool lost = focusLost; focusLost = false; return lost; }
@@ -444,10 +503,22 @@ private:
 		float				padX, padY;
 		bool				padClick;
 		bool				stickClickBound;
+		bool				bumper;
+		bool				faceX;
+		bool				faceY;
+		bool				dpadUp;
+		bool				dpadDown;
+		bool				dpadLeft;
+		bool				dpadRight;
+		bool				view;
 	};
 
 	// lifecycle
 	enum recovery_t { RECOVERY_NONE, RECOVERY_SESSION, RECOVERY_INSTANCE };
+	bool					InstanceWanted( void ) const;
+	void					ProbeRuntime( void );
+	void					ModeChanged( int mode );
+	void					HeadsetAnswered( bool found );
 	bool					Check( XrResult result, const char *what );
 	bool					CheckOptional( XrResult result, const char *what );
 	bool					CheckFrame( XrResult result, const char *what );
@@ -481,11 +552,14 @@ private:
 	void					PostKey( int key, bool down );
 	void					UpdateKey( int slot, int key, bool down );
 	bool					MenuMode( void ) const;
-	bool					OffHandOnForegrip( int weaponHand ) const;
+	bool					OffHandCanGripGun( int weaponHand, bool &pistol ) const;
 	void					ApplyTrackpadRegions( int weaponHand );
 	void					ApplyTwoHandedAim( int weaponHand );
 	void					UpdateMenuPointer( int weaponHand, bool menu );
+	// The weapon hand's fingertip pressing the hand panel (VRTouchCore.h)
+	void					TouchPanel( int hand, bool touching, float distance, float u, float v );
 	void					AnchorScreen( void );
+	bool					PlaceHandPanel( int offHand );
 	void					ScreenQuadSize( float &width, float &height ) const;
 	void					ScreenSizeForWindow( int &width, int &height ) const;
 	bool					ResizeScreenSwapchain( void );
@@ -505,6 +579,7 @@ private:
 	XrSpace					viewSpace;
 	XrReferenceSpaceType	baseSpaceType;
 	bool					haveLocalFloor;		// XR_EXT_local_floor is enabled
+	bool					haveFrameController;	// XR_VALVE_frame_controller_interaction is enabled
 	bool					standingPlay;		// heights are measured from the base space's floor
 	bool					playSpaceFallback;	// standing play was asked for and the runtime knows no floor
 	bool					stageBoundsValid;
@@ -532,6 +607,7 @@ private:
 	void *					vulkanPhysicalDevice;
 	void *					vulkanDevice;
 	XrInstance				vulkanCreator;		// the XR instance that made them
+	XrSystemId				vulkanSystemId;		// the XR system that made them
 	XrInstance				vulkanRestartFor;	// renderer restart already asked for this XR instance
 	int						vulkanRestartQueued;	// when it was queued, until the renderer stops; 0 none
 	bool					sessionRunning;
@@ -555,6 +631,21 @@ private:
 	idStr					runtimeName;
 	idStr					systemName;
 	idStr					interactionProfile;
+
+	// VR Mode (vr_enable) and detection, VR-08: stage one's answer, read at
+	// boot and by vr_detect; what Automatic decided; and the queries that
+	// asked the runtime for a headset
+	openq4::xr::RuntimeProbe runtimeProbe;
+	bool					runtimeProbed;
+	int						lastMode;			// VR_Mode() as StartIfRequested last applied it
+	bool					autoEngaged;		// Automatic: this session plays in VR
+	int						autoDecideUntil;	// Automatic: a headset answering before then starts VR; 0 = decided
+	bool					headsetOffered;		// Automatic settled on the desktop and a headset turned up since
+	bool					headsetOfferPending;	// that offer, until the session's notice takes it
+	bool					detectRequested;	// vr_detect: one look for a headset, VR Mode off or not
+	int						detectResult;		// its answer for the session's notice (VR_DETECT_*), -1 none new
+	int						systemQueries;		// xrGetSystem answers, a headset or none
+	float					appliedRenderScale;	// vr_renderScale the instance was set up with
 
 	swapchain_t				eyeSwapchains[VR_NUM_EYES];
 	swapchain_t				screenSwapchain;
@@ -590,12 +681,27 @@ private:
 	int						screenResizeFailedHeight;
 	XrPosef					aimLocalPoses[VR_NUM_HANDS];	// raw LOCAL space, for the menu pointer
 	bool					aimLocalValid[VR_NUM_HANDS];
+	XrPosef					gripLocalPoses[VR_NUM_HANDS];	// the same for the grips: the hand panel
+	bool					gripLocalValid[VR_NUM_HANDS];
+	XrPosef					headLocalPose;		// the head this frame, in the base space
+	bool					headLocalValid;
+	// The menu panel that grows out of the off hand (vr_menuAnchor 1, VR-09);
+	// while it shows, screenAnchor is its drawn pose and panelWidth its drawn width
+	vrHandPanel_t			handPanel;
+	bool					panelActive;
+	float					panelWidth;
+	int						panelMsec;			// when it last stepped
+	unsigned int			hoverGeneration;	// RetainedUI_HoverGeneration as the pointer last ticked for it
 	bool					pointerOnScreen;	// a menu took the pointer at ( pointerU, pointerV )
+	bool					fingerOnPanel;		// the weapon hand's fingertip, not its beam, holds the pointer
+	vrTouch_t				panelTouch;			// that fingertip's press on the hand panel
+	XrVector3f				pointerHitLocal;	// where the weapon hand's ray meets the menu, base space
 	float					pointerU;
 	float					pointerV;
-	const idMaterial *		pointerMaterial;
+	idUserInterface *		lastPointerGui;		// active stock menu GUI last updated by UpdateMenuPointer
 
 	// input (shared with the async usercmd thread under VR_INPUT_CRITICAL_SECTION)
+	static const int		VR_MAX_KEY_SLOTS = 24;
 	handInput_t				hands[VR_NUM_HANDS];
 	bool					inputValid;
 	bool					bodyYawValid;
@@ -611,8 +717,12 @@ private:
 	float					moveForward;
 	float					moveRight;
 	vrSnapTurnState_t		snapTurn;
-	int						heldKeys[16];
-	bool					twoHanded;		// the off hand holds the gun's foregrip (vr_twoHanded)
+	int						heldKeys[VR_MAX_KEY_SLOTS];
+	bool					weaponSqueezeHeld;	// weapon-hand grip hysteresis state
+	bool					offSqueezeHeld;		// off-hand grip hysteresis state
+	bool					twoHanded;		// the off hand steadies the gun (vr_twoHanded)
+	bool					twoHandedPistol;	// two-handed grip is cupping a pistol grip (e.g. Blaster)
+	vrQuat_t				pistolGripOffset;	// initial off-hand orientation relative to weapon aim on grab
 	bool					roomScaleStickIdle;	// the locomotion stick rests (multiplayer room scale)
 	int						roomScaleWalkMsec;	// when the head last walked the body through the usercmd
 	bool					roomScaleWalking;	// a usercmd walk is under way (VR_RoomScaleWalkInput)
@@ -689,8 +799,9 @@ static XrPosef VR_PoseInverse( const XrPosef &a ) {
 
 // The heading of an OpenXR orientation as a rotation about +Y only.
 static XrQuaternionf VR_YawOnly( const XrQuaternionf &orientation ) {
-	const vrVec3_t forward = VR_RotateVector( VR_QuatNormalize( VR_FromXrQuat( orientation ) ), VR_Vec3( 0.0f, 0.0f, -1.0f ) );
-	const float yaw = std::atan2( -forward.x, -forward.z );
+	vrVec3_t axis[3];
+	VR_QuatToAxis( VR_XrToEngineOrientation( VR_FromXrQuat( orientation ) ), axis );
+	const float yaw = VR_HeadingDegrees( axis[0], axis[2] ) * VR_DEG2RAD;
 	XrQuaternionf q;
 	q.x = 0.0f;
 	q.y = std::sin( yaw * 0.5f );
@@ -700,6 +811,16 @@ static XrQuaternionf VR_YawOnly( const XrQuaternionf &orientation ) {
 }
 
 idVRSystemOpenXR::idVRSystemOpenXR( void ) {
+	runtimeProbed = false;
+	lastMode = VR_MODE_OFF;
+	autoEngaged = false;
+	autoDecideUntil = 0;
+	headsetOffered = false;
+	headsetOfferPending = false;
+	detectRequested = false;
+	detectResult = -1;
+	systemQueries = 0;
+	appliedRenderScale = 1.0f;
 	instance = XR_NULL_HANDLE;
 	systemId = XR_NULL_SYSTEM_ID;
 	session = XR_NULL_HANDLE;
@@ -726,6 +847,7 @@ idVRSystemOpenXR::idVRSystemOpenXR( void ) {
 	vulkanPhysicalDevice = NULL;
 	vulkanDevice = NULL;
 	vulkanCreator = XR_NULL_HANDLE;
+	vulkanSystemId = XR_NULL_SYSTEM_ID;
 	vulkanRestartFor = XR_NULL_HANDLE;
 	vulkanRestartQueued = 0;
 	sessionRunning = false;
@@ -773,6 +895,7 @@ idVRSystemOpenXR::idVRSystemOpenXR( void ) {
 	recenterPose = VR_IdentityPose();
 	baseSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
 	haveLocalFloor = false;
+	haveFrameController = false;
 	standingPlay = false;
 	playSpaceFallback = false;
 	stageBoundsValid = false;
@@ -781,14 +904,26 @@ idVRSystemOpenXR::idVRSystemOpenXR( void ) {
 	screenAnchor = VR_IdentityPose();
 	screenAnchored = false;
 	lastFrameHud = false;
+	headLocalPose = VR_IdentityPose();
+	headLocalValid = false;
+	memset( &handPanel, 0, sizeof( handPanel ) );
+	panelActive = false;
+	panelWidth = 0.0f;
+	panelMsec = 0;
+	hoverGeneration = 0;
+	fingerOnPanel = false;
+	VR_TouchReset( panelTouch );
+	pointerHitLocal.x = pointerHitLocal.y = pointerHitLocal.z = 0.0f;
 	screenResizeFailedWidth = screenResizeFailedHeight = 0;
 	for ( int i = 0; i < VR_NUM_HANDS; i++ ) {
 		aimLocalPoses[i] = VR_IdentityPose();
 		aimLocalValid[i] = false;
+		gripLocalPoses[i] = VR_IdentityPose();
+		gripLocalValid[i] = false;
 	}
 	pointerOnScreen = false;
 	pointerU = pointerV = 0.0f;
-	pointerMaterial = NULL;
+	lastPointerGui = NULL;
 	memset( hands, 0, sizeof( hands ) );
 	inputValid = false;
 	bodyYawValid = false;
@@ -806,9 +941,13 @@ idVRSystemOpenXR::idVRSystemOpenXR( void ) {
 	moveForward = moveRight = 0.0f;
 	snapTurn.latched = false;
 	memset( heldKeys, 0, sizeof( heldKeys ) );
+	weaponSqueezeHeld = false;
+	offSqueezeHeld = false;
 	twoHanded = false;
+	twoHandedPistol = false;
+	pistolGripOffset = VR_QuatIdentity();
 	roomScaleStickIdle = true;
-	roomScaleWalkMsec = 0;
+	roomScaleWalkMsec = -1000;
 	roomScaleWalking = false;
 	physicalCrouch = false;
 }
@@ -846,22 +985,50 @@ static void VR_Status_f( const idCmdArgs &args ) {
 	}
 }
 
+static void VR_Detect_f( const idCmdArgs &args ) {
+	(void)args;
+	if ( vrOpenXR != NULL ) {
+		vrOpenXR->RequestDetect();
+	}
+}
+
+static void VR_Start_f( const idCmdArgs &args ) {
+	(void)args;
+	if ( vrOpenXR == NULL ) {
+		return;
+	}
+	if ( VR_Mode() == VR_MODE_OFF ) {
+		common->Printf( "vr_start: VR Mode is off; set vr_enable 1 (on) or 2 (automatic)\n" );
+	} else if ( !vrOpenXR->TakeHeadsetOffer() ) {
+		common->Printf( "vr_start: no headset is waiting to be taken (%s)\n", VR_Mode() == VR_MODE_ON ? "VR Mode on plays in VR whenever one is there"
+			: "Automatic VR Mode offers a headset that turns up after launch" );
+	}
+}
+
 void idVRSystemOpenXR::Init( void ) {
 	cmdSystem->AddCommand( "vr_restart", VR_Restart_f, CMD_FL_SYSTEM, "restarts the OpenXR session, applying vr_enable and vr_renderScale" );
 	cmdSystem->AddCommand( "vr_recenter", VR_Recenter_f, CMD_FL_SYSTEM, "makes the current head position and heading the VR origin" );
 	cmdSystem->AddCommand( "vr_calibrateHeight", VR_CalibrateHeight_f, CMD_FL_SYSTEM,
 		"standing play: stand up straight; your eye height becomes vr_standingHeight and the VR origin is recentred" );
 	cmdSystem->AddCommand( "vr_status", VR_Status_f, CMD_FL_SYSTEM, "prints the OpenXR runtime, session and tracking state" );
+	cmdSystem->AddCommand( "vr_detect", VR_Detect_f, CMD_FL_SYSTEM,
+		"looks for a VR headset now, whatever VR Mode is (this asks the OpenXR runtime, which can start it), and reports it" );
+	cmdSystem->AddCommand( "vr_start", VR_Start_f, CMD_FL_SYSTEM,
+		"Automatic VR Mode: plays in VR now on the headset it offered (the notice's Play in VR)" );
 	vr_enable.ClearModified();
+	appliedRenderScale = vr_renderScale.GetFloat();
 }
 
 void idVRSystemOpenXR::Shutdown( void ) {
 	DestroySession();
 	DestroyInstance();
+	recovery = RECOVERY_NONE;
 	cmdSystem->RemoveCommand( "vr_restart" );
 	cmdSystem->RemoveCommand( "vr_recenter" );
 	cmdSystem->RemoveCommand( "vr_calibrateHeight" );
 	cmdSystem->RemoveCommand( "vr_status" );
+	cmdSystem->RemoveCommand( "vr_detect" );
+	cmdSystem->RemoveCommand( "vr_start" );
 }
 
 void idVRSystemOpenXR::RendererStarted( void ) {
@@ -871,6 +1038,11 @@ void idVRSystemOpenXR::RendererStarted( void ) {
 void idVRSystemOpenXR::RendererStopping( void ) {
 	// the swapchain images live in this context's share group
 	DestroySession();
+	vulkanInstance = NULL;
+	vulkanPhysicalDevice = NULL;
+	vulkanDevice = NULL;
+	vulkanCreator = XR_NULL_HANDLE;
+	vulkanSystemId = XR_NULL_SYSTEM_ID;
 	rendererReady = false;
 	// a queued restart is under way
 	vulkanRestartQueued = 0;
@@ -885,6 +1057,16 @@ bool idVRSystemOpenXR::IsActive( void ) const {
 }
 
 void idVRSystemOpenXR::PrintStatus( void ) const {
+	static const char *const modes[3] = { "off", "on", "automatic" };
+	const int mode = VR_Mode();
+	common->Printf( "VR Mode: %s%s\n", modes[mode], mode != VR_MODE_AUTOMATIC ? "" : autoEngaged ? ", playing in VR"
+		: autoDecideUntil != 0 ? ", waiting for a headset to answer" : headsetOffered ? ", a headset is offered (vr_start)" : ", on the desktop" );
+	if ( runtimeProbe.source == openq4::xr::RuntimeSource::None ) {
+		common->Printf( "  runtime probe: none (%s)\n", runtimeProbe.note.c_str() );
+	} else {
+		common->Printf( "  runtime probe: %s from %s (%s)\n", runtimeProbe.name.c_str(), openq4::xr::RuntimeSourceName( runtimeProbe.source ),
+			runtimeProbe.manifest.c_str() );
+	}
 	common->Printf( "OpenXR: %s\n", instance != XR_NULL_HANDLE ? "instance created" : "no instance" );
 	if ( runtimeStopped ) {
 		common->Printf( "  the runtime ended VR; vr_restart starts it again\n" );
@@ -1025,6 +1207,10 @@ bool idVRSystemOpenXR::RecoverIfNeeded( void ) {
 	// the headset is gone from under a player who was using it
 	focusLost = focusLost || sessionFocused;
 	DestroySession();
+	// a lost session may come back with a new headset systemId
+	systemId = XR_NULL_SYSTEM_ID;
+	systemName.Clear();
+	systemUnavailableLogged = false;
 	if ( requested == RECOVERY_INSTANCE ) {
 		DestroyInstance();
 	}
@@ -1088,6 +1274,12 @@ static bool VR_InitializeAndroidLoader( void ) {
 	if ( runtimeJson.Length() > 0 ) {
 		loaderInfo.next = &properties;
 		common->Printf( "OpenXR: the loader uses the runtime manifest %s\n", runtimeJson.c_str() );
+	} else if ( initialized && initializedWith.Length() > 0 ) {
+		// clearing vr_runtimeJson back to empty must clear the previously set loader property
+		properties.propertyValueCount = 0;
+		properties.propertyValues = NULL;
+		loaderInfo.next = &properties;
+		common->Printf( "OpenXR: the loader returns to the system OpenXR runtime\n" );
 	}
 	const XrResult result = reinterpret_cast<PFN_xrInitializeLoaderKHR>( function )(
 		reinterpret_cast<const XrLoaderInitInfoBaseHeaderKHR *>( &loaderInfo ) );
@@ -1148,6 +1340,7 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 	bool haveRefreshRate = false;
 	bool havePerformanceSettings = false;
 	bool haveAndroidThreads = false;
+	bool haveFrameControllerExtension = false;
 	// on Android the OpenGL path is OpenGL ES, the GLES renderer's, and the
 	// only renderer: Android builds have neither a Vulkan renderer nor a
 	// desktop OpenGL context on EGL
@@ -1170,6 +1363,8 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 			havePerformanceSettings = true;
 		} else if ( idStr::Cmp( name, VR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME ) == 0 ) {
 			haveAndroidThreads = VR_GL_IS_ES;
+		} else if ( idStr::Cmp( name, VR_FRAME_CONTROLLER_EXTENSION_NAME ) == 0 ) {
+			haveFrameControllerExtension = true;
 		}
 	}
 	if ( !haveOpenGL && !haveVulkan ) {
@@ -1188,7 +1383,7 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 		return false;
 	}
 
-	const char *enabledExtensions[10];
+	const char *enabledExtensions[12];
 	uint32_t enabledCount = 0;
 	if ( VR_GL_IS_ES ) {
 		enabledExtensions[enabledCount++] = VR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME;
@@ -1216,6 +1411,9 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 	if ( haveAndroidThreads ) {
 		enabledExtensions[enabledCount++] = VR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME;
 	}
+	if ( haveFrameControllerExtension ) {
+		enabledExtensions[enabledCount++] = VR_FRAME_CONTROLLER_EXTENSION_NAME;
+	}
 	XrInstanceCreateInfo createInfo;
 	memset( &createInfo, 0, sizeof( createInfo ) );
 	createInfo.type = XR_TYPE_INSTANCE_CREATE_INFO;
@@ -1240,6 +1438,7 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 		return false;
 	}
 	haveLocalFloor = haveLocalFloorExtension;
+	haveFrameController = haveFrameControllerExtension;
 
 	XrInstanceProperties properties;
 	memset( &properties, 0, sizeof( properties ) );
@@ -1252,6 +1451,7 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 	} else {
 		runtimeName = "unknown";
 		if ( recovery != RECOVERY_NONE ) {
+			DestroyInstance();
 			return false;
 		}
 	}
@@ -1280,7 +1480,7 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 			createVulkanInstance = reinterpret_cast<vrCreateVulkanInstance_t>( functions[1] );
 			getVulkanDevice = reinterpret_cast<vrGetVulkanDevice_t>( functions[2] );
 			createVulkanDevice = reinterpret_cast<vrCreateVulkanDevice_t>( functions[3] );
-		} else if ( !haveOpenGL || instance == XR_NULL_HANDLE ) {
+		} else if ( !haveOpenGL || instance == XR_NULL_HANDLE || recovery != RECOVERY_NONE ) {
 			DestroyInstance();
 			return false;
 		}
@@ -1311,9 +1511,10 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 				setAndroidThread = reinterpret_cast<vrSetAndroidApplicationThread_t>( function );
 			}
 		}
-		if ( recovery != RECOVERY_NONE ) {
-			return false;
-		}
+	}
+	if ( recovery != RECOVERY_NONE ) {
+		DestroyInstance();
+		return false;
 	}
 	common->Printf( "OpenXR: runtime %s (%s%s%s%s)%s%s%s\n", runtimeName.c_str(), getGLRequirements != NULL ? ( VR_GL_IS_ES ? "OpenGL ES" : "OpenGL" ) : "",
 		haveEGL ? " on GLX or EGL" : "",
@@ -1333,9 +1534,12 @@ void idVRSystemOpenXR::DestroyInstance( void ) {
 		xrDestroyInstance( oldInstance );
 	}
 	systemId = XR_NULL_SYSTEM_ID;
+	systemName.Clear();
+	systemUnavailableLogged = false;
 	getGLRequirements = NULL;
 	haveEGL = false;
 	haveLocalFloor = false;
+	haveFrameController = false;
 	getVulkanRequirements = NULL;
 	createVulkanInstance = NULL;
 	getVulkanDevice = NULL;
@@ -1347,6 +1551,7 @@ void idVRSystemOpenXR::DestroyInstance( void ) {
 	setAndroidThread = NULL;
 	// the renderer keeps its Vulkan objects; they belong to no runtime now
 	vulkanCreator = XR_NULL_HANDLE;
+	vulkanSystemId = XR_NULL_SYSTEM_ID;
 	vulkanRestartFor = XR_NULL_HANDLE;
 	for ( int i = 0; i < VR_NUM_HANDS; i++ ) {
 		handPaths[i] = XR_NULL_PATH;
@@ -1373,11 +1578,16 @@ bool idVRSystemOpenXR::AcquireSystem( void ) {
 	getInfo.type = XR_TYPE_SYSTEM_GET_INFO;
 	getInfo.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
 	const XrResult result = xrGetSystem( instance, &getInfo, &systemId );
+	systemQueries++;
 	if ( result == XR_ERROR_FORM_FACTOR_UNAVAILABLE ) {
 		systemId = XR_NULL_SYSTEM_ID;
 		nextSystemRetryTime = Sys_Milliseconds() + VR_SYSTEM_RETRY_MSEC;
-		if ( !systemUnavailableLogged ) {
+		// a look the player asked for reports itself (HeadsetAnswered)
+		if ( !systemUnavailableLogged && SessionWanted() ) {
 			common->Printf( "OpenXR: no headset is connected yet; waiting for one\n" );
+			systemUnavailableLogged = true;
+		} else if ( !systemUnavailableLogged && VR_Mode() == VR_MODE_AUTOMATIC ) {
+			common->Printf( "OpenXR: no headset answered yet; Automatic VR Mode watches for one\n" );
 			systemUnavailableLogged = true;
 		}
 		return false;
@@ -1427,7 +1637,9 @@ renderer starts, before the per-frame start, so it creates both on the spot.
 ====================
 */
 bool idVRSystemOpenXR::PrepareVulkanSystem( void ) {
-	if ( !vr_enable.GetBool() || runtimeStopped ) {
+	// Automatic on the desktop leaves the device to the renderer: a headset
+	// taken later restarts the renderer once, so the runtime can make it
+	if ( !SessionWanted() || runtimeStopped ) {
 		return false;
 	}
 	if ( instance == XR_NULL_HANDLE && !CreateInstance() ) {
@@ -1482,6 +1694,7 @@ bool idVRSystemOpenXR::CreateVulkanInstance( void *getInstanceProcAddr, const vo
 		vulkanPhysicalDevice = NULL;
 		vulkanDevice = NULL;
 		vulkanCreator = instance;
+		vulkanSystemId = systemId;
 	}
 	return true;
 }
@@ -1634,6 +1847,12 @@ bool idVRSystemOpenXR::CreateSession( void ) {
 			RequestVulkanRendererRestart();
 			return false;
 		}
+		if ( vulkanSystemId != systemId ) {
+			// the headset system changed since this Vulkan device was created
+			vulkanRestartFor = XR_NULL_HANDLE;
+			RequestVulkanRendererRestart();
+			return false;
+		}
 		// the requirements call must precede the session on this instance
 		vrVulkanRequirements_t requirements;
 		memset( &requirements, 0, sizeof( requirements ) );
@@ -1763,9 +1982,9 @@ bool idVRSystemOpenXR::CreateSession( void ) {
 	}
 	for ( int i = 0; i < VR_NUM_EYES; i++ ) {
 		if ( configViews[i].recommendedImageRectWidth == 0 || configViews[i].recommendedImageRectHeight == 0
+				|| configViews[i].maxImageRectWidth < 64 || configViews[i].maxImageRectHeight < 64
 				|| configViews[i].recommendedImageRectWidth > configViews[i].maxImageRectWidth
-				|| configViews[i].recommendedImageRectHeight > configViews[i].maxImageRectHeight
-				|| configViews[i].maxImageRectWidth > 16384 || configViews[i].maxImageRectHeight > 16384 ) {
+				|| configViews[i].recommendedImageRectHeight > configViews[i].maxImageRectHeight ) {
 			common->Warning( "OpenXR: invalid or unsupported eye image dimensions" );
 			DestroySession();
 			return false;
@@ -1774,8 +1993,8 @@ bool idVRSystemOpenXR::CreateSession( void ) {
 	recommendedEyeWidth = static_cast<int>( configViews[0].recommendedImageRectWidth );
 	recommendedEyeHeight = static_cast<int>( configViews[0].recommendedImageRectHeight );
 	const float scale = idMath::ClampFloat( 0.5f, 2.0f, vr_renderScale.GetFloat() );
-	const int maxWidth = static_cast<int>( Min( configViews[0].maxImageRectWidth, configViews[1].maxImageRectWidth ) );
-	const int maxHeight = static_cast<int>( Min( configViews[0].maxImageRectHeight, configViews[1].maxImageRectHeight ) );
+	const int maxWidth = static_cast<int>( Min( Min( configViews[0].maxImageRectWidth, configViews[1].maxImageRectWidth ), static_cast<uint32_t>( 8192 ) ) );
+	const int maxHeight = static_cast<int>( Min( Min( configViews[0].maxImageRectHeight, configViews[1].maxImageRectHeight ), static_cast<uint32_t>( 8192 ) ) );
 	const int eyeWidth = idMath::ClampInt( 64, Max( 64, maxWidth ), static_cast<int>( recommendedEyeWidth * scale + 0.5f ) );
 	const int eyeHeight = idMath::ClampInt( 64, Max( 64, maxHeight ), static_cast<int>( recommendedEyeHeight * scale + 0.5f ) );
 
@@ -1867,6 +2086,12 @@ void idVRSystemOpenXR::DestroySession( void ) {
 	memset( &frame, 0, sizeof( frame ) );
 	Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
 	memset( aimLocalValid, 0, sizeof( aimLocalValid ) );
+	memset( gripLocalValid, 0, sizeof( gripLocalValid ) );
+	headLocalValid = false;
+	handPanel.valid = false;
+	panelActive = false;
+	panelMsec = 0;
+	lastFrameHud = false;
 	ReleaseRendererImages();
 	DestroyActions();
 	for ( int i = 0; i < VR_NUM_EYES; i++ ) {
@@ -1922,10 +2147,17 @@ void idVRSystemOpenXR::ReleaseInput( void ) {
 		pointerOnScreen = false;
 		Sys_PostVRPointer( false, 0.0f, 0.0f );
 	}
-	for ( int i = 0; i < 16; i++ ) {
+	lastPointerGui = NULL;
+	fingerOnPanel = false;
+	VR_TouchReset( panelTouch );
+	for ( int i = 0; i < VR_MAX_KEY_SLOTS; i++ ) {
 		UpdateKey( i, heldKeys[i], false );
 	}
+	weaponSqueezeHeld = false;
+	offSqueezeHeld = false;
 	twoHanded = false;
+	twoHandedPistol = false;
+	pistolGripOffset = VR_QuatIdentity();
 	recenterHoldMsec = 0;
 	recenterHeld = false;
 }
@@ -1994,6 +2226,10 @@ bool idVRSystemOpenXR::CreateBaseSpace( void ) {
 	spaceChangePending = false;
 	recenterRequested = true;
 	screenAnchored = false;
+	handPanel.valid = false;
+	panelActive = false;
+	panelMsec = 0;
+	lastFrameHud = false;
 	const char *const baseName = type == XR_REFERENCE_SPACE_TYPE_STAGE ? "STAGE"
 		: type == VR_REFERENCE_SPACE_TYPE_LOCAL_FLOOR ? "LOCAL_FLOOR" : "LOCAL";
 	common->Printf( "OpenXR: play space %s on %s\n", standingPlay ? "standing" : "seated", baseName );
@@ -2311,6 +2547,9 @@ bool idVRSystemOpenXR::CreateActions( void ) {
 	// rejects (an extension profile on an older runtime) is simply skipped
 	for ( size_t p = 0; p < sizeof( vrProfiles ) / sizeof( vrProfiles[0] ); p++ ) {
 		const vrProfile_t &profile = vrProfiles[p];
+		if ( !haveFrameController && idStr::Cmp( profile.path, "/interaction_profiles/valve/frame_controller_valve" ) == 0 ) {
+			continue;
+		}
 		idList<XrActionSuggestedBinding> suggested;
 		for ( int b = 0; b < profile.numBindings; b++ ) {
 			const vrBinding_t &binding = profile.bindings[b];
@@ -2394,17 +2633,28 @@ idVRSystemOpenXR::StartIfRequested
 */
 void idVRSystemOpenXR::StartIfRequested( void ) {
 	if ( restartRequested || vr_enable.IsModified() || vr_renderScale.IsModified() ) {
-		const bool restart = restartRequested || vr_renderScale.IsModified();
+		// The config restates the archived scale as it runs ("1" for "1.0"):
+		// only a new value restarts an active session, so launch asks the runtime once.
+		const bool explicitRestart = restartRequested;
+		const bool scaleChanged = vr_renderScale.IsModified() && vr_renderScale.GetFloat() != appliedRenderScale;
+		const bool restartSession = explicitRestart || ( scaleChanged && session != XR_NULL_HANDLE );
+		appliedRenderScale = vr_renderScale.GetFloat();
 		restartRequested = false;
 		vr_enable.ClearModified();
 		vr_renderScale.ClearModified();
-		if ( !vr_enable.GetBool() || restart ) {
+		if ( VR_Mode() != lastMode ) {
+			ModeChanged( VR_Mode() );
+		}
+		if ( !SessionWanted() || restartSession ) {
 			DestroySession();
 			// the instance whose runtime made the Vulkan renderer's device stays
 			// for a restart: a new one could bind only after a renderer restart
-			const bool keepForVulkan = vr_enable.GetBool() && !runtimeStopped
+			const bool keepForVulkan = SessionWanted() && !runtimeStopped && vulkanDevice != NULL
 				&& vulkanCreator != XR_NULL_HANDLE && vulkanCreator == instance;
-			if ( !keepForVulkan ) {
+			// Automatic on the desktop keeps the instance it watches for a headset with,
+			// and a render-scale resize only needs a new session
+			const bool keepForWatch = !explicitRestart && InstanceWanted();
+			if ( !keepForVulkan && !keepForWatch ) {
 				DestroyInstance();
 			}
 		}
@@ -2416,9 +2666,22 @@ void idVRSystemOpenXR::StartIfRequested( void ) {
 		nextSystemRetryTime = 0;
 		nextSessionRetryTime = 0;
 	}
+	// Automatic's window for a headset to start VR by itself closes: a headset
+	// that answers after it is offered, not switched to
+	if ( autoDecideUntil != 0 && Sys_Milliseconds() - autoDecideUntil > 0 ) {
+		autoDecideUntil = 0;
+		if ( VR_Mode() == VR_MODE_AUTOMATIC && !autoEngaged ) {
+			common->Printf( "VR_MODE decision=desktop reason=no-headset (Automatic: no headset answered within %d s; "
+				"one that turns up later is offered)\n", VR_AUTO_DECIDE_MSEC / 1000 );
+		}
+	}
+	// A finished look (vr_detect) with VR Mode off leaves no instance behind.
+	if ( !InstanceWanted() && instance != XR_NULL_HANDLE && session == XR_NULL_HANDLE ) {
+		DestroyInstance();
+	}
 	// Once the runtime has ended VR, creating an instance could relaunch it
 	// (SteamVR starts with its first client), so only vr_restart resumes.
-	if ( runtimeStopped || !vr_enable.GetBool() || !rendererReady || !renderSystem->IsOpenGLRunning() ) {
+	if ( runtimeStopped || !InstanceWanted() || !rendererReady || !renderSystem->IsOpenGLRunning() ) {
 		return;
 	}
 	if ( instance == XR_NULL_HANDLE ) {
@@ -2428,10 +2691,21 @@ void idVRSystemOpenXR::StartIfRequested( void ) {
 		if ( !CreateInstance() ) {
 			// no runtime: try again later rather than every frame
 			nextInstanceRetryTime = Sys_Milliseconds() + VR_SYSTEM_RETRY_MSEC * 3;
+			if ( detectRequested ) {
+				detectRequested = false;
+				detectResult = VR_DETECT_NO_RUNTIME;
+				common->Printf( "VR_DETECT runtime=none headset=no (the OpenXR loader found no runtime to ask)\n" );
+			}
 			return;
 		}
 	}
-	if ( !AcquireSystem() ) {
+	const int queries = systemQueries;
+	const bool hadSystem = systemId != XR_NULL_SYSTEM_ID;
+	const bool found = AcquireSystem();
+	if ( found ? ( !hadSystem || detectRequested ) : systemQueries != queries ) {
+		HeadsetAnswered( found );
+	}
+	if ( !found || !SessionWanted() ) {
 		return;
 	}
 	if ( session == XR_NULL_HANDLE ) {
@@ -2446,14 +2720,186 @@ void idVRSystemOpenXR::StartIfRequested( void ) {
 
 /*
 ====================
+VR Mode and headset detection (VR-08)
+
+Off never asks a runtime for anything. On plays in VR whenever a headset is
+there. Automatic asks at launch (VR_BootDecide, before the renderer is
+chosen) and keeps a short window open for a runtime that is still finding
+its headset: a headset that answers inside it starts VR, one that answers
+later is offered (the session's notice, vr_start) rather than switched to
+in the middle of play. Choosing Automatic in the menus opens the window
+again. vr_detect asks once, whatever the mode.
+====================
+*/
+bool idVRSystemOpenXR::SessionWanted( void ) const {
+	const int mode = VR_Mode();
+	return mode == VR_MODE_ON || ( mode == VR_MODE_AUTOMATIC && autoEngaged );
+}
+
+bool idVRSystemOpenXR::InstanceWanted( void ) const {
+	const int mode = VR_Mode();
+	// Automatic asks only a runtime stage one found: with none installed, the
+	// loader could only fail (vr_detect asks the loader regardless)
+	return detectRequested || mode == VR_MODE_ON
+		|| ( mode == VR_MODE_AUTOMATIC && ( autoEngaged || runtimeProbe.source != openq4::xr::RuntimeSource::None ) );
+}
+
+void idVRSystemOpenXR::ProbeRuntime( void ) {
+	runtimeProbe = openq4::xr::ProbeRuntime();
+	runtimeProbed = true;
+	if ( runtimeProbe.source == openq4::xr::RuntimeSource::None ) {
+		common->Printf( "VR_RUNTIME source=none (%s)\n", runtimeProbe.note.c_str() );
+		return;
+	}
+	common->Printf( "VR_RUNTIME source=%s name=\"%s\" manifest=\"%s\"%s\n", openq4::xr::RuntimeSourceName( runtimeProbe.source ),
+		runtimeProbe.name.c_str(), runtimeProbe.manifest.c_str(),
+		runtimeProbe.available > 1 ? va( " installed=%d", runtimeProbe.available ) : "" );
+}
+
+bool idVRSystemOpenXR::BootDecide( void ) {
+	static const char *const modes[3] = { "off", "on", "automatic" };
+	ProbeRuntime();
+	const int mode = VR_Mode();
+	lastMode = mode;
+	common->Printf( "VR_MODE boot mode=%s\n", modes[mode] );
+	if ( mode != VR_MODE_AUTOMATIC ) {
+		return SessionWanted();
+	}
+	if ( runtimeProbe.source == openq4::xr::RuntimeSource::None ) {
+		common->Printf( "VR_MODE decision=desktop reason=no-runtime (Automatic: no OpenXR runtime is installed)\n" );
+		return false;
+	}
+	// The player chose Automatic, so asking the runtime (which may start it,
+	// as SteamVR starts with its first client) is theirs to have asked for.
+	autoDecideUntil = Max( 1, Sys_Milliseconds() + VR_AUTO_DECIDE_MSEC );
+	if ( !CreateInstance() ) {
+		nextInstanceRetryTime = Sys_Milliseconds() + VR_SYSTEM_RETRY_MSEC * 3;
+		return false;
+	}
+	nextSystemRetryTime = 0;
+	const int queries = systemQueries;
+	if ( AcquireSystem() ) {
+		HeadsetAnswered( true );
+	} else if ( systemQueries != queries ) {
+		HeadsetAnswered( false );
+	}
+	if ( recovery != RECOVERY_NONE ) {
+		RecoverIfNeeded();
+	}
+	return SessionWanted();
+}
+
+void idVRSystemOpenXR::ModeChanged( int mode ) {
+	static const char *const modes[3] = { "off", "on", "automatic" };
+	lastMode = mode;
+	headsetOffered = headsetOfferPending = false;
+	autoDecideUntil = 0;
+	// a headset already in use stays in use when Automatic is chosen in VR
+	autoEngaged = mode == VR_MODE_AUTOMATIC && session != XR_NULL_HANDLE && systemId != XR_NULL_SYSTEM_ID;
+	if ( mode == VR_MODE_AUTOMATIC && !autoEngaged ) {
+		// chosen now, in the menus: a headset that answers soon plays at once
+		if ( !runtimeProbed ) {
+			ProbeRuntime();
+		}
+		autoDecideUntil = Max( 1, Sys_Milliseconds() + VR_AUTO_DECIDE_MSEC );
+	}
+	systemUnavailableLogged = false;
+	common->Printf( "VR_MODE mode=%s%s\n", modes[mode], autoEngaged ? " (keeps the headset in use)" : "" );
+}
+
+void idVRSystemOpenXR::HeadsetAnswered( bool found ) {
+	if ( detectRequested ) {
+		detectRequested = false;
+		detectResult = found ? VR_DETECT_HEADSET : VR_DETECT_NO_HEADSET;
+		common->Printf( "VR_DETECT runtime=\"%s\" headset=%s%s\n", runtimeName.c_str(), found ? "yes" : "no",
+			found ? va( " name=\"%s\"", systemName.c_str() ) : "" );
+	}
+	if ( !found ) {
+		headsetOffered = headsetOfferPending = false;
+		return;
+	}
+	if ( VR_Mode() != VR_MODE_AUTOMATIC || autoEngaged ) {
+		return;
+	}
+	if ( autoDecideUntil != 0 ) {
+		autoEngaged = true;
+		autoDecideUntil = 0;
+		nextSessionRetryTime = 0;
+		common->Printf( "VR_MODE decision=vr headset=\"%s\" (Automatic: a headset answered; playing in VR)\n", systemName.c_str() );
+	} else if ( !headsetOffered ) {
+		headsetOffered = headsetOfferPending = true;
+		common->Printf( "VR_MODE offer headset=\"%s\" (Automatic: a headset turned up after launch; Play in VR or vr_start takes it)\n",
+			systemName.c_str() );
+	}
+}
+
+void idVRSystemOpenXR::RequestDetect( void ) {
+	// stage one again: a runtime installed or switched since launch counts
+	ProbeRuntime();
+	detectRequested = true;
+	runtimeStopped = false;
+	if ( session == XR_NULL_HANDLE ) {
+		systemId = XR_NULL_SYSTEM_ID;
+		systemName.Clear();
+	}
+	nextInstanceRetryTime = 0;
+	nextSystemRetryTime = 0;
+}
+
+bool idVRSystemOpenXR::TakeHeadsetOffer( void ) {
+	if ( !HeadsetOffered() ) {
+		return false;
+	}
+	autoEngaged = true;
+	headsetOffered = headsetOfferPending = false;
+	nextSessionRetryTime = 0;
+	common->Printf( "VR_MODE decision=vr reason=offer-taken headset=\"%s\" (Automatic: playing in VR)\n", systemName.c_str() );
+	return true;
+}
+
+bool VR_RuntimeInstalled( void ) {
+	return vrOpenXR != NULL && vrOpenXR->RuntimeProbe().source != openq4::xr::RuntimeSource::None;
+}
+
+const char *VR_RuntimeName( void ) {
+	return vrOpenXR != NULL ? vrOpenXR->RuntimeProbe().name.c_str() : "";
+}
+
+bool VR_BootDecide( void ) {
+	VR_GetOpenXRSystem();
+	return vrOpenXR->BootDecide();
+}
+
+bool VR_WantsRenderer( void ) {
+	return vrOpenXR != NULL && vrOpenXR->SessionWanted();
+}
+
+bool VR_ConsumeHeadsetOffer( void ) {
+	return vrOpenXR != NULL && vrOpenXR->ConsumeHeadsetOffer();
+}
+
+bool VR_HeadsetOffered( void ) {
+	return vrOpenXR != NULL && vrOpenXR->HeadsetOffered();
+}
+
+bool VR_TakeHeadsetOffer( void ) {
+	return vrOpenXR != NULL && vrOpenXR->TakeHeadsetOffer();
+}
+
+int VR_ConsumeDetectResult( void ) {
+	return vrOpenXR != NULL ? vrOpenXR->ConsumeDetectResult() : -1;
+}
+
+/*
+====================
 idVRSystemOpenXR::PollEvents
 ====================
 */
 void idVRSystemOpenXR::PollEvents( void ) {
 	for ( int guard = 0; guard < 64 && instance != XR_NULL_HANDLE && recovery == RECOVERY_NONE; guard++ ) {
 		XrEventDataBuffer event;
-		memset( &event, 0, sizeof( event ) );
 		event.type = XR_TYPE_EVENT_DATA_BUFFER;
+		event.next = NULL;
 		const XrResult result = xrPollEvent( instance, &event );
 		if ( result != XR_SUCCESS ) {
 			if ( XR_FAILED( result ) ) {
@@ -2475,17 +2921,25 @@ void idVRSystemOpenXR::PollEvents( void ) {
 				runtimeStopped = true;
 				return;
 			case XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED: {
+				const XrEventDataInteractionProfileChanged *changed = reinterpret_cast<const XrEventDataInteractionProfileChanged *>( &event );
+				if ( changed->session != session || !actionsAttached ) {
+					break;
+				}
 				interactionProfile.Clear();
-				XrInteractionProfileState state;
-				memset( &state, 0, sizeof( state ) );
-				state.type = XR_TYPE_INTERACTION_PROFILE_STATE;
-				const XrPath hand = vr_leftHanded.GetBool() ? handPaths[VR_HAND_LEFT] : handPaths[VR_HAND_RIGHT];
-				if ( session != XR_NULL_HANDLE && hand != XR_NULL_PATH && CheckOptional( xrGetCurrentInteractionProfile( session, hand, &state ), "xrGetCurrentInteractionProfile" )
-						&& state.interactionProfile != XR_NULL_PATH ) {
-					char path[XR_MAX_PATH_LENGTH];
-					uint32_t length = 0;
-					if ( CheckOptional( xrPathToString( instance, state.interactionProfile, sizeof( path ), &length, path ), "xrPathToString" ) ) {
-						interactionProfile = path;
+				const int weaponHand = vr_leftHanded.GetBool() ? VR_HAND_LEFT : VR_HAND_RIGHT;
+				const XrPath handsToQuery[2] = { handPaths[weaponHand], handPaths[1 - weaponHand] };
+				for ( int h = 0; h < 2 && interactionProfile.Length() == 0; h++ ) {
+					XrInteractionProfileState state;
+					memset( &state, 0, sizeof( state ) );
+					state.type = XR_TYPE_INTERACTION_PROFILE_STATE;
+					if ( session != XR_NULL_HANDLE && handsToQuery[h] != XR_NULL_PATH
+							&& CheckOptional( xrGetCurrentInteractionProfile( session, handsToQuery[h], &state ), "xrGetCurrentInteractionProfile" )
+							&& state.interactionProfile != XR_NULL_PATH ) {
+						char path[XR_MAX_PATH_LENGTH];
+						uint32_t length = 0;
+						if ( CheckOptional( xrPathToString( instance, state.interactionProfile, sizeof( path ), &length, path ), "xrPathToString" ) ) {
+							interactionProfile = path;
+						}
 					}
 				}
 				common->Printf( "OpenXR: controllers %s\n", interactionProfile.Length() ? interactionProfile.c_str() : "disconnected" );
@@ -2497,7 +2951,7 @@ void idVRSystemOpenXR::PollEvents( void ) {
 				// changeTime on, so a recentre taken before then would measure the
 				// head in the old space and jump when the new one arrived.
 				const XrEventDataReferenceSpaceChangePending *pending = reinterpret_cast<const XrEventDataReferenceSpaceChangePending *>( &event );
-				if ( pending->session == session ) {
+				if ( pending->session == session && pending->referenceSpaceType == baseSpaceType ) {
 					spaceChangeTime = spaceChangePending ? Max( spaceChangeTime, pending->changeTime ) : pending->changeTime;
 					spaceChangePending = true;
 					if ( vr_debug.GetInteger() > 0 ) {
@@ -2519,7 +2973,9 @@ void idVRSystemOpenXR::PollEvents( void ) {
 				// lower the clocks, impaired that it already has
 				const XrEventDataPerfSettingsEXT *perf = reinterpret_cast<const XrEventDataPerfSettingsEXT *>( &event );
 				const int domain = perf->domain == XR_PERF_SETTINGS_DOMAIN_GPU_EXT ? 1 : 0;
-				thermalLevel[domain] = static_cast<int>( perf->toLevel );
+				if ( perf->subDomain == XR_PERF_SETTINGS_SUB_DOMAIN_THERMAL_EXT ) {
+					thermalLevel[domain] = static_cast<int>( perf->toLevel );
+				}
 				const char *const levelName = perf->toLevel >= XR_PERF_SETTINGS_NOTIF_LEVEL_IMPAIRED_EXT ? "impaired"
 					: perf->toLevel >= XR_PERF_SETTINGS_NOTIF_LEVEL_WARNING_EXT ? "warning" : "normal";
 				const char *const subName = perf->subDomain == XR_PERF_SETTINGS_SUB_DOMAIN_THERMAL_EXT ? "thermal"
@@ -2645,6 +3101,10 @@ void idVRSystemOpenXR::LocateFrame( XrTime time ) {
 		// the first frame located in the space the runtime moved
 		spaceChangePending = false;
 		recenterRequested = true;
+		screenAnchored = false;
+		handPanel.valid = false;
+		panelActive = false;
+		panelMsec = 0;
 		UpdateStageBounds();
 	}
 	XrViewLocateInfo locateInfo;
@@ -2688,7 +3148,9 @@ void idVRSystemOpenXR::LocateFrame( XrTime time ) {
 		return;
 	}
 	const bool headValid = ( head.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT ) != 0;
-	if ( headValid && ( head.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT ) == 0 ) {
+	const bool headPosValid = headValid && ( head.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT ) != 0
+		&& VR_IsFinite( VR_FromXrVec( head.pose.position ) );
+	if ( headValid && !headPosValid ) {
 		head.pose.position = lastHeadPositionValid ? lastHeadPosition : recenterPose.position;
 	} else if ( headValid ) {
 		lastHeadPosition = head.pose.position;
@@ -2702,16 +3164,18 @@ void idVRSystemOpenXR::LocateFrame( XrTime time ) {
 		// height wherever the head is, so a recentre while crouched or seated
 		// does not lift the floor
 		if ( calibrateRequested ) {
-			if ( standingPlay ) {
+			if ( !standingPlay ) {
+				common->Printf( "OpenXR: seated play takes your height from the recentre\n" );
+			} else if ( headPosValid ) {
 				vr_standingHeight.SetFloat( idMath::ClampFloat( VR_STANDING_HEIGHT_MIN, VR_STANDING_HEIGHT_MAX, head.pose.position.y ) );
 				common->Printf( "OpenXR: standing eye height calibrated to %.2f m\n", vr_standingHeight.GetFloat() );
 			} else {
-				common->Printf( "OpenXR: seated play takes your height from the recentre\n" );
+				common->Warning( "OpenXR: headset position is not tracked; cannot calibrate standing eye height" );
 			}
 		}
 		bool learned = false;
 		recenterPose.position.y = VR_StandingReference( standingPlay, head.pose.position.y, vr_standingHeight.GetFloat(), learned );
-		if ( learned ) {
+		if ( learned && headPosValid ) {
 			vr_standingHeight.SetFloat( recenterPose.position.y );
 			common->Printf( "OpenXR: standing eye height learned as %.2f m (vr_calibrateHeight measures it again)\n",
 				recenterPose.position.y );
@@ -2731,18 +3195,32 @@ void idVRSystemOpenXR::LocateFrame( XrTime time ) {
 		}
 	}
 
-	frame.head = ToEnginePose( head.pose, headValid );
+	const vrPose_t headPose = ToEnginePose( head.pose, headValid );
+	vrEyeView_t eyeViews[VR_NUM_EYES];
+	headLocalPose = head.pose;
+	headLocalValid = headValid;
 	for ( int i = 0; i < VR_NUM_EYES; i++ ) {
-		frame.eyes[i].pose = ToEnginePose( views[i].pose, viewsValid );
+		eyeViews[i].pose = ToEnginePose( views[i].pose, viewsValid );
 		const vrFovTangents_t fov = VR_FovTangentsFromAngles( views[i].fov.angleLeft, views[i].fov.angleRight, views[i].fov.angleUp, views[i].fov.angleDown );
-		frame.eyes[i].tanLeft = fov.left;
-		frame.eyes[i].tanRight = fov.right;
-		frame.eyes[i].tanUp = fov.up;
-		frame.eyes[i].tanDown = fov.down;
-		if ( !VR_FovTangentsValid( fov ) ) {
+		eyeViews[i].tanLeft = fov.left;
+		eyeViews[i].tanRight = fov.right;
+		eyeViews[i].tanUp = fov.up;
+		eyeViews[i].tanDown = fov.down;
+		if ( !eyeViews[i].pose.valid || !VR_FovTangentsValid( fov ) ) {
 			viewsValid = false;
 		}
 	}
+	if ( !viewsValid ) {
+		for ( int i = 0; i < VR_NUM_EYES; i++ ) {
+			eyeViews[i].pose.valid = false;
+		}
+	}
+	Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
+	frame.head = headPose;
+	for ( int i = 0; i < VR_NUM_EYES; i++ ) {
+		frame.eyes[i] = eyeViews[i];
+	}
+	Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
 
 	for ( int hand = 0; hand < VR_NUM_HANDS; hand++ ) {
 		XrSpaceLocation location;
@@ -2753,7 +3231,7 @@ void idVRSystemOpenXR::LocateFrame( XrTime time ) {
 			return;
 		}
 		bool valid = aimSpaces[hand] != XR_NULL_HANDLE && ( location.locationFlags & required ) == required;
-		frame.aim[hand] = ToEnginePose( location.pose, valid );
+		const vrPose_t aimPose = ToEnginePose( location.pose, valid );
 		aimLocalPoses[hand] = valid ? location.pose : VR_IdentityPose();
 		aimLocalValid[hand] = valid;
 		memset( &location, 0, sizeof( location ) );
@@ -2762,7 +3240,13 @@ void idVRSystemOpenXR::LocateFrame( XrTime time ) {
 			return;
 		}
 		valid = gripSpaces[hand] != XR_NULL_HANDLE && ( location.locationFlags & required ) == required;
-		frame.grip[hand] = ToEnginePose( location.pose, valid );
+		const vrPose_t gripPose = ToEnginePose( location.pose, valid );
+		gripLocalPoses[hand] = valid ? location.pose : VR_IdentityPose();
+		gripLocalValid[hand] = valid;
+		Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
+		frame.aim[hand] = aimPose;
+		frame.grip[hand] = gripPose;
+		Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
 	}
 }
 
@@ -2775,15 +3259,22 @@ bool idVRSystemOpenXR::MenuMode( void ) const {
 	return ( console != NULL && console->Active() ) || ( ::session != NULL && ::session->IsGUIActive() ) || RetainedUI_IsOpen();
 }
 
-// The off hand's palm is on the gun's foregrip: ahead of the weapon hand's
-// palm and close to the line it aims along (VR_OffHandOnForegrip).
-bool idVRSystemOpenXR::OffHandOnForegrip( int weaponHand ) const {
+// The off hand is placed to steady the gun: on a pistol-grip weapon (the
+// Blaster, vr_weaponPistolGrip) cupping the weapon hand's grip; on a rifle or
+// heavy weapon, ahead of the weapon hand's palm along the barrel (foregrip).
+bool idVRSystemOpenXR::OffHandCanGripGun( int weaponHand, bool &pistol ) const {
+	pistol = false;
 	const int offHand = 1 - weaponHand;
 	const vrPose_t &aim = frame.aim[weaponHand];
 	const vrPose_t &rear = frame.grip[weaponHand];
 	const vrPose_t &front = frame.grip[offHand];
 	if ( !aim.valid || !rear.valid || !front.valid ) {
 		return false;
+	}
+	if ( vr_weaponPistolGrip.GetBool() ) {
+		pistol = true;
+		return VR_OffHandOnPistolGrip( VR_Vec3( rear.origin.x, rear.origin.y, rear.origin.z ),
+			VR_Vec3( front.origin.x, front.origin.y, front.origin.z ), vr_worldScale.GetFloat() );
 	}
 	return VR_OffHandOnForegrip( VR_Vec3( rear.origin.x, rear.origin.y, rear.origin.z ),
 		VR_Vec3( aim.axis[0].x, aim.axis[0].y, aim.axis[0].z ),
@@ -2849,26 +3340,38 @@ void idVRSystemOpenXR::ApplyTrackpadRegions( int weaponHand ) {
 	}
 }
 
-// Two hands on the gun: the weapon hand's aim keeps its origin and roll and
-// points from its palm through the other one, so the usercmd, the drawn gun,
-// the laser and the shots all follow the steadier two-handed line.
+// Two hands on the gun: for a rifle, the aim keeps its origin and roll and
+// points from the rear palm through the front one; for a pistol grip (Blaster),
+// both hands' orientations blend around the grip offset captured on grab so
+// shots, the drawn gun and the laser follow the steadier two-handed hold.
 void idVRSystemOpenXR::ApplyTwoHandedAim( int weaponHand ) {
 	const int offHand = 1 - weaponHand;
-	vrPose_t &aim = frame.aim[weaponHand];
+	const vrPose_t &aim = frame.aim[weaponHand];
 	const vrPose_t &rear = frame.grip[weaponHand];
 	const vrPose_t &front = frame.grip[offHand];
 	if ( !aim.valid || !rear.valid || !front.valid ) {
 		return;
 	}
 	vrVec3_t rows[3];
-	if ( !VR_TwoHandedAxis( VR_Vec3( rear.origin.x, rear.origin.y, rear.origin.z ),
+	if ( twoHandedPistol ) {
+		vrVec3_t weaponAxis[3], offAxis[3];
+		for ( int i = 0; i < 3; i++ ) {
+			weaponAxis[i] = VR_Vec3( aim.axis[i].x, aim.axis[i].y, aim.axis[i].z );
+			offAxis[i] = VR_Vec3( front.axis[i].x, front.axis[i].y, front.axis[i].z );
+		}
+		if ( !VR_PistolTwoHandedAxis( weaponAxis, offAxis, pistolGripOffset, rows, 0.5f ) ) {
+			return;
+		}
+	} else if ( !VR_TwoHandedAxis( VR_Vec3( rear.origin.x, rear.origin.y, rear.origin.z ),
 			VR_Vec3( front.origin.x, front.origin.y, front.origin.z ),
 			VR_Vec3( aim.axis[2].x, aim.axis[2].y, aim.axis[2].z ), rows ) ) {
 		return;
 	}
+	Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
 	for ( int i = 0; i < 3; i++ ) {
-		aim.axis[i].Set( rows[i].x, rows[i].y, rows[i].z );
+		frame.aim[weaponHand].axis[i].Set( rows[i].x, rows[i].y, rows[i].z );
 	}
+	Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
 }
 
 void idVRSystemOpenXR::PostKey( int key, bool down ) {
@@ -2883,7 +3386,7 @@ void idVRSystemOpenXR::PostKey( int key, bool down ) {
 // A key slot remembers which key it pressed, so a release always matches its
 // press even if the menu state changed the mapping in between.
 void idVRSystemOpenXR::UpdateKey( int slot, int key, bool down ) {
-	if ( slot < 0 || slot >= 16 ) {
+	if ( slot < 0 || slot >= VR_MAX_KEY_SLOTS ) {
 		return;
 	}
 	if ( down ) {
@@ -2904,18 +3407,24 @@ void idVRSystemOpenXR::UpdateKey( int slot, int key, bool down ) {
 enum vrKeySlot_t {
 	VR_SLOT_WEAPON_TRIGGER,
 	VR_SLOT_OFF_TRIGGER,
-	VR_SLOT_WEAPON_SQUEEZE,
-	VR_SLOT_OFF_SQUEEZE,
+	VR_SLOT_WHEEL,
+	VR_SLOT_LAST_WEAPON,
 	VR_SLOT_RIGHT_PRIMARY,
 	VR_SLOT_RIGHT_SECONDARY,
 	VR_SLOT_LEFT_PRIMARY,
 	VR_SLOT_LEFT_SECONDARY,
 	VR_SLOT_MENU,
+	VR_SLOT_VIEW,
+	VR_SLOT_DPAD_UP,
+	VR_SLOT_DPAD_DOWN,
+	VR_SLOT_DPAD_RIGHT,
+	VR_SLOT_DPAD_LEFT,
 	VR_SLOT_WEAPON_STICK_CLICK,
 	VR_SLOT_OFF_STICK_CLICK,
 	VR_SLOT_WEAPON_STICK_Y,
 	VR_SLOT_MENU_STICK_X,
-	VR_SLOT_MENU_STICK_Y
+	VR_SLOT_MENU_STICK_Y,
+	VR_SLOT_FINGER_PRESS		// the weapon hand's fingertip on the hand panel (TouchPanel)
 };
 
 void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
@@ -2939,7 +3448,8 @@ void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
 		return;
 	}
 
-	memset( hands, 0, sizeof( hands ) );
+	handInput_t nextHands[VR_NUM_HANDS];
+	memset( nextHands, 0, sizeof( nextHands ) );
 	if ( synced ) {
 		for ( int hand = 0; hand < VR_NUM_HANDS; hand++ ) {
 			XrActionStateGetInfo getInfo;
@@ -2955,14 +3465,14 @@ void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
 				return;
 			}
 			if ( floatState.isActive ) {
-				hands[hand].trigger = floatState.currentState;
+				nextHands[hand].trigger = floatState.currentState;
 			}
 			getInfo.action = actions[VR_ACTION_SQUEEZE];
 			if ( !CheckFrame( xrGetActionStateFloat( session, &getInfo, &floatState ), "xrGetActionStateFloat( squeeze )" ) ) {
 				return;
 			}
 			if ( floatState.isActive ) {
-				hands[hand].squeeze = floatState.currentState;
+				nextHands[hand].squeeze = floatState.currentState;
 			}
 
 			XrActionStateVector2f vectorState;
@@ -2973,8 +3483,8 @@ void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
 				return;
 			}
 			if ( vectorState.isActive ) {
-				hands[hand].stickX = vectorState.currentState.x;
-				hands[hand].stickY = vectorState.currentState.y;
+				nextHands[hand].stickX = vectorState.currentState.x;
+				nextHands[hand].stickY = vectorState.currentState.y;
 			}
 
 			XrActionStateBoolean boolState;
@@ -2984,87 +3494,185 @@ void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
 			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( stick )" ) ) {
 				return;
 			}
-			hands[hand].stickClick = boolState.isActive && boolState.currentState;
-			hands[hand].stickClickBound = boolState.isActive != XR_FALSE;
+			nextHands[hand].stickClick = boolState.isActive && boolState.currentState;
+			nextHands[hand].stickClickBound = boolState.isActive != XR_FALSE;
 			getInfo.action = actions[VR_ACTION_PRIMARY];
 			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( primary )" ) ) {
 				return;
 			}
-			hands[hand].primary = boolState.isActive && boolState.currentState;
+			nextHands[hand].primary = boolState.isActive && boolState.currentState;
 			getInfo.action = actions[VR_ACTION_SECONDARY];
 			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( secondary )" ) ) {
 				return;
 			}
-			hands[hand].secondary = boolState.isActive && boolState.currentState;
+			nextHands[hand].secondary = boolState.isActive && boolState.currentState;
 			getInfo.action = actions[VR_ACTION_MENU];
 			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( menu )" ) ) {
 				return;
 			}
-			hands[hand].menu = boolState.isActive && boolState.currentState;
+			nextHands[hand].menu = boolState.isActive && boolState.currentState;
 
 			getInfo.action = actions[VR_ACTION_TRACKPAD];
 			if ( !CheckFrame( xrGetActionStateVector2f( session, &getInfo, &vectorState ), "xrGetActionStateVector2f( trackpad )" ) ) {
 				return;
 			}
-			hands[hand].padActive = vectorState.isActive != XR_FALSE;
+			nextHands[hand].padActive = vectorState.isActive != XR_FALSE;
 			if ( vectorState.isActive ) {
-				hands[hand].padX = vectorState.currentState.x;
-				hands[hand].padY = vectorState.currentState.y;
+				nextHands[hand].padX = vectorState.currentState.x;
+				nextHands[hand].padY = vectorState.currentState.y;
 			}
 			getInfo.action = actions[VR_ACTION_TRACKPAD_CLICK];
 			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( trackpad )" ) ) {
 				return;
 			}
-			hands[hand].padClick = boolState.isActive && boolState.currentState;
+			nextHands[hand].padClick = boolState.isActive && boolState.currentState;
+			getInfo.action = actions[VR_ACTION_BUMPER];
+			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( bumper )" ) ) {
+				return;
+			}
+			nextHands[hand].bumper = boolState.isActive && boolState.currentState;
+			getInfo.action = actions[VR_ACTION_FACE_X];
+			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( face_x )" ) ) {
+				return;
+			}
+			nextHands[hand].faceX = boolState.isActive && boolState.currentState;
+			getInfo.action = actions[VR_ACTION_FACE_Y];
+			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( face_y )" ) ) {
+				return;
+			}
+			nextHands[hand].faceY = boolState.isActive && boolState.currentState;
+			getInfo.action = actions[VR_ACTION_DPAD_UP];
+			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( dpad_up )" ) ) {
+				return;
+			}
+			nextHands[hand].dpadUp = boolState.isActive && boolState.currentState;
+			getInfo.action = actions[VR_ACTION_DPAD_DOWN];
+			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( dpad_down )" ) ) {
+				return;
+			}
+			nextHands[hand].dpadDown = boolState.isActive && boolState.currentState;
+			getInfo.action = actions[VR_ACTION_DPAD_LEFT];
+			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( dpad_left )" ) ) {
+				return;
+			}
+			nextHands[hand].dpadLeft = boolState.isActive && boolState.currentState;
+			getInfo.action = actions[VR_ACTION_DPAD_RIGHT];
+			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( dpad_right )" ) ) {
+				return;
+			}
+			nextHands[hand].dpadRight = boolState.isActive && boolState.currentState;
+			getInfo.action = actions[VR_ACTION_VIEW];
+			if ( !CheckFrame( xrGetActionStateBoolean( session, &getInfo, &boolState ), "xrGetActionStateBoolean( view )" ) ) {
+				return;
+			}
+			nextHands[hand].view = boolState.isActive && boolState.currentState;
 		}
 	}
+	Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
+	memcpy( hands, nextHands, sizeof( hands ) );
+	Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
 
 	const int weaponHand = vr_leftHanded.GetBool() ? VR_HAND_LEFT : VR_HAND_RIGHT;
 	const int offHand = 1 - weaponHand;
+	// Apply the player's ergonomic weapon aim pitch and yaw to the weapon hand's
+	// aim basis before pointer raycasting, foregrip checks, two-handed aim, and
+	// usercmd aim extraction so shots, laser sight, world GUIs and the held gun
+	// all stay aligned.
+	const float weaponPitch = idMath::ClampFloat( -45.0f, 45.0f, vr_weaponPitch.GetFloat() );
+	const float weaponYaw = idMath::ClampFloat( -30.0f, 30.0f, vr_weaponYaw.GetFloat() );
+	if ( frame.aim[weaponHand].valid && ( weaponPitch != 0.0f || weaponYaw != 0.0f ) ) {
+		vrVec3_t src[3], tilted[3];
+		for ( int i = 0; i < 3; i++ ) {
+			src[i] = VR_Vec3( frame.aim[weaponHand].axis[i].x, frame.aim[weaponHand].axis[i].y, frame.aim[weaponHand].axis[i].z );
+		}
+		VR_ApplyAimAngles( src, weaponPitch, weaponYaw, tilted );
+		Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
+		for ( int i = 0; i < 3; i++ ) {
+			frame.aim[weaponHand].axis[i].Set( tilted[i].x, tilted[i].y, tilted[i].z );
+		}
+		Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
+	}
+
 	ApplyTrackpadRegions( weaponHand );
 	const handInput_t &weapon = hands[weaponHand];
 	const handInput_t &off = hands[offHand];
 	const bool menu = MenuMode();
 	const float deadzone = idMath::ClampFloat( 0.0f, 0.9f, vr_stickDeadzone.GetFloat() );
 	UpdateMenuPointer( weaponHand, menu );
+	if ( recovery != RECOVERY_NONE ) {
+		return;
+	}
 
 	// Buttons are the SDL gamepad's JOY keys (content/baseoq4/pak0/default.cfg):
 	// RT attack, LT zoom, A jump, B crouch, X reload, Y flashlight, LB weapon
-	// wheel, RB last weapon, Start menu, L3 run, R3 centre view. Menus navigate
-	// with the same keys and the D-pad keys below. A trigger pulled while the
-	// pointer rests on a menu clicks there instead, and stays a click until it
-	// is released.
+	// wheel, RB last weapon, Start menu, View objectives, D-pad up/down/right/left,
+	// L3 run, R3 centre view. Menus navigate with the same keys and the sticks.
+	// A trigger pulled while the pointer rests on a menu clicks there instead,
+	// and stays a click until it is released.
 	const int heldTrigger = heldKeys[VR_SLOT_WEAPON_TRIGGER];
-	UpdateKey( VR_SLOT_WEAPON_TRIGGER, heldTrigger != 0 ? heldTrigger : ( pointerOnScreen ? K_MOUSE1 : K_JOY15 ),
-		weapon.trigger > ( heldTrigger != 0 ? 0.55f : 0.75f ) );
+	const bool fingerClicks = heldKeys[VR_SLOT_FINGER_PRESS] == K_MOUSE1;
+	const bool triggerPressed = weapon.trigger > ( heldTrigger != 0 ? 0.55f : 0.75f );
+	if ( heldTrigger != 0 || !pointerOnScreen || !fingerClicks ) {
+		UpdateKey( VR_SLOT_WEAPON_TRIGGER, heldTrigger != 0 ? heldTrigger : ( pointerOnScreen ? K_MOUSE1 : K_JOY15 ), triggerPressed );
+	}
+	// a click on a menu ticks the hand more firmly than a hover does
+	if ( heldTrigger != K_MOUSE1 && heldKeys[VR_SLOT_WEAPON_TRIGGER] == K_MOUSE1 && vr_menuHaptics.GetBool() ) {
+		Vibrate( weaponHand, 0.5f, 25 );
+		if ( recovery != RECOVERY_NONE ) {
+			return;
+		}
+	}
 	UpdateKey( VR_SLOT_OFF_TRIGGER, K_JOY16, off.trigger > ( heldKeys[VR_SLOT_OFF_TRIGGER] ? 0.55f : 0.75f ) );
-	UpdateKey( VR_SLOT_WEAPON_SQUEEZE, K_JOY2, weapon.squeeze > ( heldKeys[VR_SLOT_WEAPON_SQUEEZE] ? 0.55f : 0.75f ) );
-	// The off-hand squeeze opens the weapon wheel, unless it closes on the
-	// gun's foregrip: then it steadies the gun in both hands until released.
-	// Which one is decided when the squeeze closes and kept while it is held.
-	const bool offSqueezed = off.squeeze > ( ( heldKeys[VR_SLOT_OFF_SQUEEZE] || twoHanded ) ? 0.55f : 0.75f );
-	if ( !offSqueezed ) {
+	weaponSqueezeHeld = weapon.squeeze > ( weaponSqueezeHeld ? 0.55f : 0.75f );
+	offSqueezeHeld = off.squeeze > ( offSqueezeHeld ? 0.55f : 0.75f );
+	// In gameplay, weapon-hand grip (and off-hand bumper on Steam Frame) opens
+	// the weapon wheel (tap = last weapon), keeping off-hand grip dedicated to
+	// two-handed weapon stabilization (rifle foregrip or Blaster pistol grip)
+	// whenever vr_twoHanded is on so gripping the weapon never accidentally opens
+	// the wheel. With vr_twoHanded off, off-hand grip switches to last weapon.
+	// In menus, off-hand grip/bumper steps to the previous tab (JOY1) and
+	// weapon-hand grip/bumper steps to the next tab (JOY2).
+	const bool twoHandAllowed = vr_twoHanded.GetBool() && vr_aimMode.GetInteger() == VR_AIM_HAND;
+	const bool pistolGripWeapon = vr_weaponPistolGrip.GetBool();
+	if ( !offSqueezeHeld || !twoHandAllowed || menu || ( twoHanded && twoHandedPistol != pistolGripWeapon ) ) {
 		if ( twoHanded && vr_debug.GetInteger() > 0 ) {
 			common->Printf( "OpenXR: two-handed aim released\n" );
 		}
 		twoHanded = false;
-	} else if ( !twoHanded && heldKeys[VR_SLOT_OFF_SQUEEZE] == 0 && !menu && vr_twoHanded.GetBool()
-			&& vr_aimMode.GetInteger() == VR_AIM_HAND && OffHandOnForegrip( weaponHand ) ) {
+		twoHandedPistol = false;
+	}
+	bool grabPistol = false;
+	if ( offSqueezeHeld && twoHandAllowed && !twoHanded && !menu && OffHandCanGripGun( weaponHand, grabPistol ) ) {
 		twoHanded = true;
+		twoHandedPistol = grabPistol;
+		if ( twoHandedPistol ) {
+			vrVec3_t weaponAxis[3], offAxis[3];
+			for ( int i = 0; i < 3; i++ ) {
+				weaponAxis[i] = VR_Vec3( frame.aim[weaponHand].axis[i].x, frame.aim[weaponHand].axis[i].y, frame.aim[weaponHand].axis[i].z );
+				offAxis[i] = VR_Vec3( frame.grip[offHand].axis[i].x, frame.grip[offHand].axis[i].y, frame.grip[offHand].axis[i].z );
+			}
+			pistolGripOffset = VR_PistolGripOffset( weaponAxis, offAxis );
+		}
 		Vibrate( offHand, 0.35f, 20 );
 		if ( recovery != RECOVERY_NONE ) {
 			return;
 		}
 		if ( vr_debug.GetInteger() > 0 ) {
-			common->Printf( "OpenXR: two-handed aim held\n" );
+			common->Printf( "OpenXR: two-handed aim held%s\n", twoHandedPistol ? " (pistol grip)" : "" );
 		}
 	}
-	UpdateKey( VR_SLOT_OFF_SQUEEZE, K_JOY1, offSqueezed && !twoHanded );
+	UpdateKey( VR_SLOT_WHEEL, K_JOY1, menu ? ( offSqueezeHeld || off.bumper ) : ( weaponSqueezeHeld || off.bumper ) );
+	UpdateKey( VR_SLOT_LAST_WEAPON, K_JOY2, menu ? ( weaponSqueezeHeld || weapon.bumper ) : ( weapon.bumper || ( offSqueezeHeld && !twoHandAllowed ) ) );
 	UpdateKey( VR_SLOT_RIGHT_PRIMARY, K_JOY3, hands[VR_HAND_RIGHT].primary );
 	UpdateKey( VR_SLOT_RIGHT_SECONDARY, K_JOY4, hands[VR_HAND_RIGHT].secondary );
-	UpdateKey( VR_SLOT_LEFT_PRIMARY, K_JOY6, hands[VR_HAND_LEFT].primary );
-	UpdateKey( VR_SLOT_LEFT_SECONDARY, K_JOY5, hands[VR_HAND_LEFT].secondary );
+	UpdateKey( VR_SLOT_LEFT_PRIMARY, K_JOY6, hands[VR_HAND_LEFT].primary || hands[VR_HAND_RIGHT].faceX || hands[VR_HAND_LEFT].faceX );
+	UpdateKey( VR_SLOT_LEFT_SECONDARY, K_JOY5, hands[VR_HAND_LEFT].secondary || hands[VR_HAND_RIGHT].faceY || hands[VR_HAND_LEFT].faceY );
 	UpdateKey( VR_SLOT_MENU, K_JOY7, hands[VR_HAND_LEFT].menu || hands[VR_HAND_RIGHT].menu );
+	UpdateKey( VR_SLOT_VIEW, K_JOY8, hands[VR_HAND_LEFT].view || hands[VR_HAND_RIGHT].view );
+	UpdateKey( VR_SLOT_DPAD_UP, K_JOY9, hands[VR_HAND_LEFT].dpadUp || hands[VR_HAND_RIGHT].dpadUp );
+	UpdateKey( VR_SLOT_DPAD_DOWN, K_JOY10, hands[VR_HAND_LEFT].dpadDown || hands[VR_HAND_RIGHT].dpadDown );
+	UpdateKey( VR_SLOT_DPAD_RIGHT, K_JOY11, hands[VR_HAND_LEFT].dpadRight || hands[VR_HAND_RIGHT].dpadRight );
+	UpdateKey( VR_SLOT_DPAD_LEFT, K_JOY12, hands[VR_HAND_LEFT].dpadLeft || hands[VR_HAND_RIGHT].dpadLeft );
 	UpdateKey( VR_SLOT_WEAPON_STICK_CLICK, K_JOY14, weapon.stickClick );
 	// The weapon-hand stick held in for a second recentres: the only way to do
 	// it without a keyboard, which a player in a headset cannot see.
@@ -3073,7 +3681,10 @@ void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
 		recenterHeld = false;
 	} else if ( recenterHoldMsec == 0 ) {
 		recenterHoldMsec = Sys_Milliseconds();
-	} else if ( !recenterHeld && Sys_Milliseconds() - recenterHoldMsec >= 1000 ) {
+		if ( recenterHoldMsec == 0 ) {
+			recenterHoldMsec = -1;
+		}
+	} else if ( !recenterHeld && ( static_cast<unsigned int>( Sys_Milliseconds() ) - static_cast<unsigned int>( recenterHoldMsec ) ) >= 1000u ) {
 		recenterHeld = true;
 		recenterRequested = true;
 		Vibrate( VR_HAND_LEFT, 0.5f, 60 );
@@ -3096,17 +3707,61 @@ void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
 		UpdateKey( VR_SLOT_MENU_STICK_Y, stickY > 0.0f ? K_JOY9 : K_JOY10, idMath::Fabs( stickY ) > ( heldY ? 0.35f : 0.75f ) );
 		UpdateKey( VR_SLOT_MENU_STICK_X, stickX > 0.0f ? K_JOY11 : K_JOY12, idMath::Fabs( stickX ) > ( heldX ? 0.35f : 0.75f ) );
 		snapTurn.latched = true;
+		if ( vr_wheelStickX.GetFloat() != 0.0f || vr_wheelStickY.GetFloat() != 0.0f ) {
+			vr_wheelStickX.SetFloat( 0.0f );
+			vr_wheelStickY.SetFloat( 0.0f );
+		}
 	} else {
 		UpdateKey( VR_SLOT_MENU_STICK_X, 0, false );
 		UpdateKey( VR_SLOT_MENU_STICK_Y, 0, false );
-		// weapon stick up / down pages weapons (JOY12 next, JOY11 previous)
-		const int held = heldKeys[VR_SLOT_WEAPON_STICK_Y];
-		UpdateKey( VR_SLOT_WEAPON_STICK_Y, weapon.stickY > 0.0f ? K_JOY12 : K_JOY11, idMath::Fabs( weapon.stickY ) > ( held ? 0.35f : 0.75f )
-			&& idMath::Fabs( weapon.stickY ) > idMath::Fabs( weapon.stickX ) );
-		if ( vr_turnMode.GetInteger() == 1 ) {
-			turn = VR_SmoothTurn( weapon.stickX, vr_smoothTurnSpeed.GetFloat(), frameSeconds, deadzone );
+		// While the weapon wheel (or multiplayer's quick chat) is open, the
+		// weapon-hand stick points at a slot, as a gamepad's stick does, so a
+		// weapon can be picked without swinging the gun off its target. It
+		// neither turns nor pages weapons meanwhile, and a snap turn waits for
+		// the stick to come back to the middle after the wheel closes.
+		const bool radialOpen = cvarSystem->GetCVarInteger( "ui_radialOwner" ) != 0;
+		const bool weaponPadStick = weapon.padActive && !weapon.stickClickBound;
+		float rawWheelX = weaponPadStick ? weapon.padX : weapon.stickX;
+		float rawWheelY = weaponPadStick ? weapon.padY : weapon.stickY;
+		// In single player the weapon wheel suppresses locomotion anyway, so
+		// accept whichever thumbstick is pushed further; multiplayer leaves the
+		// off-hand stick free for movement.
+		if ( radialOpen && !idAsyncNetwork::IsActive() ) {
+			const bool offPadStick = off.padActive && !off.stickClickBound;
+			const float offWheelX = offPadStick ? off.padX : off.stickX;
+			const float offWheelY = offPadStick ? off.padY : off.stickY;
+			if ( offWheelX * offWheelX + offWheelY * offWheelY > rawWheelX * rawWheelX + rawWheelY * rawWheelY ) {
+				rawWheelX = offWheelX;
+				rawWheelY = offWheelY;
+			}
+		}
+		const float wheelX = radialOpen ? idMath::ClampFloat( -1.0f, 1.0f, rawWheelX ) : 0.0f;
+		const float wheelY = radialOpen ? idMath::ClampFloat( -1.0f, 1.0f, -rawWheelY ) : 0.0f;
+		if ( vr_wheelStickX.GetFloat() != wheelX ) {
+			vr_wheelStickX.SetFloat( wheelX );
+		}
+		if ( vr_wheelStickY.GetFloat() != wheelY ) {
+			vr_wheelStickY.SetFloat( wheelY );
+		}
+		if ( radialOpen ) {
+			UpdateKey( VR_SLOT_WEAPON_STICK_Y, 0, false );
+			snapTurn.latched = true;
 		} else {
-			turn = VR_SnapTurn( snapTurn, weapon.stickX, vr_snapTurnAngle.GetFloat() );
+			// weapon stick up / down pages weapons by the D-pad's keys: up is
+			// whichever of them holds next weapon. A fresh profile has it on
+			// D-pad right (JOY11); profiles from before the swap keep it on
+			// D-pad left (JOY12), and up still pages forward for them.
+			const int held = heldKeys[VR_SLOT_WEAPON_STICK_Y];
+			const bool leftIsNext = idStr::Icmp( idKeyInput::GetBinding( K_JOY12 ), "_impulse14" ) == 0;
+			const int nextKey = leftIsNext ? K_JOY12 : K_JOY11;
+			const int prevKey = leftIsNext ? K_JOY11 : K_JOY12;
+			UpdateKey( VR_SLOT_WEAPON_STICK_Y, weapon.stickY > 0.0f ? nextKey : prevKey, idMath::Fabs( weapon.stickY ) > ( held ? 0.35f : 0.75f )
+				&& idMath::Fabs( weapon.stickY ) > idMath::Fabs( weapon.stickX ) );
+			if ( vr_turnMode.GetInteger() == 1 ) {
+				turn = VR_SmoothTurn( weapon.stickX, vr_smoothTurnSpeed.GetFloat(), frameSeconds, deadzone );
+			} else {
+				turn = VR_SnapTurn( snapTurn, weapon.stickX, vr_snapTurnAngle.GetFloat() );
+			}
 		}
 	}
 
@@ -3133,8 +3788,7 @@ void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
 		const float stickY = VR_ApplyDeadzone( off.stickY, deadzone );
 		if ( stickX != 0.0f || stickY != 0.0f ) {
 			const vrPose_t &reference = ( vr_moveDirection.GetInteger() == 1 && frame.aim[offHand].valid ) ? frame.aim[offHand] : frame.head;
-			const float referenceYaw = reference.valid
-				? VR_YawDegrees( VR_Vec3( reference.axis[0].x, reference.axis[0].y, reference.axis[0].z ) ) : localYaw;
+			const float referenceYaw = reference.valid ? VR_PoseHeading( reference ) : localYaw;
 			const float delta = DEG2RAD( referenceYaw - localYaw );
 			const float c = idMath::Cos( delta ), s = idMath::Sin( delta );
 			// stick +Y forward, +X right; the engine's left is -right
@@ -3156,7 +3810,7 @@ void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
 		if ( VR_RoomScaleWalkInput( frame.head.origin.x, frame.head.origin.y, localYaw, roomScaleWalking, walkForward, walkRight ) ) {
 			forwardMove = walkForward;
 			rightMove = walkRight;
-			roomScaleWalkMsec = Sys_Milliseconds();
+			roomScaleWalkMsec = Max( 1, Sys_Milliseconds() );
 		}
 	} else {
 		roomScaleWalking = false;
@@ -3169,14 +3823,16 @@ void idVRSystemOpenXR::SyncInput( float frameSeconds ) {
 		&& VR_PhysicalCrouch( -frame.head.origin.z / unitsPerMetre, physicalCrouch );
 
 	Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
-	inputValid = sessionRunning && sessionFocused;
+	inputValid = recovery == RECOVERY_NONE && sessionRunning && sessionFocused;
 	physicalCrouch = crouching;
 	if ( bodyYawResetPending ) {
 		bodyYawResetPending = false;
 		// a yaw still waiting to be taken from the head (a new level, which
-		// recentres too) keeps waiting for the head
+		// recentres too) keeps waiting for the head; an active session keeps
+		// the world aim fixed right away so this frame's body and eyes do not
+		// jump by the recentre angle for a frame
 		if ( bodyYawValid ) {
-			bodyYawValid = false;
+			bodyYaw = VR_NormalizeDegrees180( bodyYaw + aimLocalYaw - localYaw );
 			bodyYawFromHead = false;
 		}
 	}
@@ -3273,7 +3929,8 @@ Frame loop
 */
 bool idVRSystemOpenXR::AcquireImages( void ) {
 	swapchain_t *chains[3] = { &screenSwapchain, &eyeSwapchains[0], &eyeSwapchains[1] };
-	for ( int i = 0; i < 3; i++ ) {
+	const int count = viewsValid ? 3 : 1;
+	for ( int i = 0; i < count; i++ ) {
 		swapchain_t &chain = *chains[i];
 		if ( recovery != RECOVERY_NONE ) {
 			return false;
@@ -3396,7 +4053,7 @@ bool idVRSystemOpenXR::ResizeScreenSwapchain( void ) {
 }
 
 void idVRSystemOpenXR::ScreenQuadSize( float &width, float &height ) const {
-	width = idMath::ClampFloat( 0.5f, 12.0f, vr_screenWidth.GetFloat() );
+	width = panelActive ? panelWidth : idMath::ClampFloat( 0.5f, 12.0f, vr_screenWidth.GetFloat() );
 	height = width * static_cast<float>( screenSwapchain.height ) / static_cast<float>( Max( 1, screenSwapchain.width ) );
 }
 
@@ -3412,34 +4069,112 @@ would also take focus from stick navigation.
 void idVRSystemOpenXR::UpdateMenuPointer( int weaponHand, bool menu ) {
 	const bool wasOnScreen = pointerOnScreen;
 	pointerOnScreen = false;
+	fingerOnPanel = false;
 	// the screen re-anchors on the first menu frame: point from the next one
-	if ( !menu || !screenAnchored || lastFrameHud || !aimLocalValid[weaponHand] ) {
+	if ( !menu || ( console != NULL && console->Active() ) || !screenAnchored || lastFrameHud || !aimLocalValid[weaponHand] ) {
 		if ( wasOnScreen && menu ) {
 			Sys_PostVRPointer( false, 0.0f, 0.0f );
 		}
+		lastPointerGui = NULL;
+		TouchPanel( weaponHand, false, 0.0f, 0.0f, 0.0f );
 		return;
 	}
 	float width = 0.0f, height = 0.0f;
 	ScreenQuadSize( width, height );
 	const XrPosef &aim = aimLocalPoses[weaponHand];
-	const vrVec3_t direction = VR_RotateVector( VR_FromXrQuat( aim.orientation ), VR_Vec3( 0.0f, 0.0f, -1.0f ) );
-	const vrQuadHit_t hit = VR_RayQuadIntersect( VR_FromXrVec( aim.position ), direction,
-		VR_FromXrVec( screenAnchor.position ), VR_FromXrQuat( screenAnchor.orientation ), width, height );
+	vrQuat_t rayOrientation = VR_FromXrQuat( aim.orientation );
+	const float weaponPitch = idMath::ClampFloat( -45.0f, 45.0f, vr_weaponPitch.GetFloat() );
+	const float weaponYaw = idMath::ClampFloat( -30.0f, 30.0f, vr_weaponYaw.GetFloat() );
+	if ( weaponPitch != 0.0f || weaponYaw != 0.0f ) {
+		rayOrientation = VR_QuatNormalize( VR_QuatMultiply( rayOrientation,
+			VR_EngineToXrOrientation( VR_AimAngleQuat( weaponPitch, weaponYaw ) ) ) );
+	}
+	const vrVec3_t direction = VR_RotateVector( rayOrientation, VR_Vec3( 0.0f, 0.0f, -1.0f ) );
+	// The weapon hand's fingertip near the hand panel takes the pointer from
+	// its beam and presses the panel like a touch screen (VRTouchCore.h), once
+	// the panel has grown into place
+	vrQuadTouch_t touch = { false, 0.0f, 0.0f, 0.0f };
+	if ( panelActive && handPanel.open >= 1.0f && gripLocalValid[weaponHand] ) {
+		const vrVec3_t tip = VR_FingertipPoint( VR_FromXrVec( gripLocalPoses[weaponHand].position ), VR_FromXrQuat( aim.orientation ) );
+		touch = VR_QuadTouch( tip, VR_FromXrVec( screenAnchor.position ), VR_FromXrQuat( screenAnchor.orientation ), width, height );
+	}
+	vrQuadHit_t hit = { false, 0.0f, 0.0f, 0.0f };
+	if ( touch.inReach ) {
+		hit.hit = true;
+		hit.u = touch.u;
+		hit.v = touch.v;
+		fingerOnPanel = true;
+		// the pointer sits on the face, under the fingertip
+		const vrVec3_t onFace = VR_Vec3( ( touch.u - 0.5f ) * width, ( 0.5f - touch.v ) * height, 0.0f );
+		pointerHitLocal = VR_ToXrVec( VR_Add( VR_FromXrVec( screenAnchor.position ),
+			VR_RotateVector( VR_QuatNormalize( VR_FromXrQuat( screenAnchor.orientation ) ), onFace ) ) );
+	} else {
+		hit = VR_RayQuadIntersect( VR_FromXrVec( aim.position ), direction,
+			VR_FromXrVec( screenAnchor.position ), VR_FromXrQuat( screenAnchor.orientation ), width, height );
+		if ( hit.hit ) {
+			pointerHitLocal = VR_ToXrVec( VR_Add( VR_FromXrVec( aim.position ), VR_Scale( direction, hit.distance ) ) );
+		}
+	}
 	if ( !hit.hit ) {
 		if ( wasOnScreen ) {
 			Sys_PostVRPointer( false, 0.0f, 0.0f );
 		}
+		lastPointerGui = NULL;
+		TouchPanel( weaponHand, false, 0.0f, 0.0f, 0.0f );
 		return;
 	}
+	idUserInterface *const activeGui = RetainedUI_IsOpen() ? NULL : Session_MenuInputGUI();
+	const bool guiChanged = activeGui != lastPointerGui;
 	const float deadBand = 0.0015f;
-	if ( wasOnScreen && idMath::Fabs( hit.u - pointerU ) < deadBand && idMath::Fabs( hit.v - pointerV ) < deadBand ) {
+	if ( wasOnScreen && !guiChanged && idMath::Fabs( hit.u - pointerU ) < deadBand && idMath::Fabs( hit.v - pointerV ) < deadBand ) {
 		pointerOnScreen = true;
-		return;
-	}
-	if ( Sys_PostVRPointer( true, hit.u, hit.v ) ) {
+	} else if ( Sys_PostVRPointer( true, hit.u, hit.v ) ) {
 		pointerOnScreen = true;
 		pointerU = hit.u;
 		pointerV = hit.v;
+		lastPointerGui = activeGui;
+	}
+	// the pointer moves before the button goes down, so the press lands under the fingertip
+	TouchPanel( weaponHand, fingerOnPanel && pointerOnScreen, touch.distance, hit.u, hit.v );
+	// A light tick in the pointing hand as the pointer moves onto another
+	// control: the controls also grow and light up under it (VR-09). The menu
+	// finds the control a frame after the pointer moves, while the hand holds
+	// still inside the dead band, so this looks every frame.
+	const unsigned int hover = RetainedUI_HoverGeneration();
+	if ( hover != hoverGeneration ) {
+		hoverGeneration = hover;
+		if ( pointerOnScreen && vr_menuHaptics.GetBool() ) {
+			Vibrate( weaponHand, 0.15f, 12 );
+		}
+	}
+}
+
+/*
+====================
+idVRSystemOpenXR::TouchPanel
+
+One poke of the weapon hand's fingertip on the hand panel is one click
+(VR_TouchStep), a mouse button pressed on contact and released as the finger
+draws back, with a firmer tick than a hover's. While the trigger already
+holds a click there, the fingertip leaves it alone.
+====================
+*/
+void idVRSystemOpenXR::TouchPanel( int hand, bool touching, float distance, float u, float v ) {
+	const bool triggerClicks = heldKeys[VR_SLOT_WEAPON_TRIGGER] == K_MOUSE1;
+	const vrTouchEvent_t event = VR_TouchStep( panelTouch, touching && !triggerClicks, distance, Sys_Milliseconds() );
+	if ( event == VR_TOUCH_DOWN ) {
+		UpdateKey( VR_SLOT_FINGER_PRESS, K_MOUSE1, true );
+		if ( vr_menuHaptics.GetBool() ) {
+			Vibrate( hand, 0.5f, 25 );
+		}
+		if ( vr_debug.GetInteger() > 0 ) {
+			common->Printf( "OpenXR: fingertip press on the hand panel at %.3f %.3f, %.1f mm\n", u, v, distance * 1000.0f );
+		}
+	} else if ( event == VR_TOUCH_UP ) {
+		UpdateKey( VR_SLOT_FINGER_PRESS, 0, false );
+		if ( vr_debug.GetInteger() > 0 ) {
+			common->Printf( "OpenXR: fingertip release on the hand panel\n" );
+		}
 	}
 }
 
@@ -3462,7 +4197,7 @@ bool idVRSystemOpenXR::ShiftTrackingOrigin( const idVec3 &trackingDelta ) {
 	}
 	// In multiplayer the local player reports every tic's movement; only a
 	// room-scale walk's, or its coast to a stop, belongs to the tracking space.
-	if ( idAsyncNetwork::IsActive() && ( !roomScaleStickIdle || Sys_Milliseconds() - roomScaleWalkMsec > 400 ) ) {
+	if ( idAsyncNetwork::IsActive() && ( !roomScaleStickIdle || roomScaleWalkMsec <= 0 || Sys_Milliseconds() - roomScaleWalkMsec > 400 ) ) {
 		return false;
 	}
 	ShiftOrigin( idVec3( trackingDelta.x, trackingDelta.y, 0.0f ) );
@@ -3535,7 +4270,7 @@ void idVRSystemOpenXR::Vibrate( int hand, float amplitude, int durationMsec ) {
 		return;
 	}
 	const float strength = idMath::ClampFloat( 0.0f, 1.0f, amplitude ) * idMath::ClampFloat( 0.0f, 1.0f, vr_hapticStrength.GetFloat() );
-	if ( strength <= 0.0f ) {
+	if ( !( strength > 0.0f ) ) {
 		return;
 	}
 	XrHapticActionInfo info;
@@ -3564,35 +4299,163 @@ void idVRSystemOpenXR::DrawMenuPointer( void ) {
 	if ( !frame.active || !pointerOnScreen || screenSwapchain.width <= 0 || screenSwapchain.height <= 0 ) {
 		return;
 	}
-	if ( pointerMaterial == NULL ) {
-		pointerMaterial = declManager->FindMaterial( "_white" );
+	const bool useAA = cvarSystem == NULL || cvarSystem->GetCVarBool( "ui_antialias" );
+	const idMaterial *const retainedSolid = useAA ? declManager->FindMaterial( "_retainedSolid" ) : NULL;
+	const idMaterial *const material = retainedSolid != NULL ? retainedSolid : declManager->FindMaterial( "_white" );
+	if ( material == NULL ) {
+		return;
 	}
-	// the 640x480 canvas stretches over the screen: keep the dot square
+	// the 640x480 canvas stretches over the screen: keep the dot round
 	const float aspect = static_cast<float>( screenSwapchain.width ) / static_cast<float>( screenSwapchain.height );
-	const float height = 7.0f;
-	const float width = height * ( 4.0f / 3.0f ) / aspect;
+	const float radiusY = 7.0f;
+	const float radiusX = radiusY * ( 4.0f / 3.0f ) / aspect;
 	const float x = pointerU * static_cast<float>( SCREEN_WIDTH );
 	const float y = pointerV * static_cast<float>( SCREEN_HEIGHT );
-	renderSystem->SetColor4( 0.0f, 0.0f, 0.0f, 0.8f );
-	renderSystem->DrawStretchPic( x - width, y - height, width * 2.0f, height * 2.0f, 0.0f, 0.0f, 1.0f, 1.0f, pointerMaterial );
+	// a dark ring around a white dot, with 1-pixel analytic radial antialiasing via _retainedSolid
+	const int segments = 32;
+	static bool unitCircleReady = false;
+	static float unitCos[segments + 1];
+	static float unitSin[segments + 1];
+	if ( !unitCircleReady ) {
+		for ( int i = 0; i <= segments; i++ ) {
+			idMath::SinCos( idMath::TWO_PI * static_cast<float>( i ) / static_cast<float>( segments ), unitSin[i], unitCos[i] );
+		}
+		unitCircleReady = true;
+	}
+	const bool previousUIViewportMode = renderSystem->GetUseUIViewportFor2D();
+	renderSystem->SetUseUIViewportFor2D( false );
+	const float rings[2] = { 1.0f, 0.5f };
+	const float shades[2][4] = { { 0.0f, 0.0f, 0.0f, 0.8f }, { 1.0f, 1.0f, 1.0f, 1.0f } };
+	if ( retainedSolid != NULL ) {
+		const float halfPixX = 0.55f * static_cast<float>( SCREEN_WIDTH ) / static_cast<float>( screenSwapchain.width );
+		const float halfPixY = 0.55f * static_cast<float>( SCREEN_HEIGHT ) / static_cast<float>( screenSwapchain.height );
+		idDrawVert verts[( 1 + 2 * ( segments + 1 ) ) * 2];
+		glIndex_t indices[( segments * 9 ) * 2];
+		int vCount = 0;
+		int iCount = 0;
+		auto setVert = [&]( float vx, float vy, float r, float g, float b, float a ) -> int {
+			const int idx = vCount++;
+			idDrawVert &v = verts[idx];
+			v.Clear();
+			v.xyz.Set( vx, vy, 0.0f );
+			v.normal.Set( 0.0f, 0.0f, 1.0f );
+			v.tangents[0].Set( 1.0f, 0.0f, 0.0f );
+			v.tangents[1].Set( 0.0f, 1.0f, 0.0f );
+			const float ca = idMath::ClampFloat( 0.0f, 1.0f, a );
+			v.color[0] = static_cast<byte>( idMath::ClampFloat( 0.0f, 1.0f, r * ca ) * 255.0f + 0.5f );
+			v.color[1] = static_cast<byte>( idMath::ClampFloat( 0.0f, 1.0f, g * ca ) * 255.0f + 0.5f );
+			v.color[2] = static_cast<byte>( idMath::ClampFloat( 0.0f, 1.0f, b * ca ) * 255.0f + 0.5f );
+			v.color[3] = static_cast<byte>( ca * 255.0f + 0.5f );
+			v.color2[0] = v.color2[1] = v.color2[2] = v.color2[3] = 255;
+			return idx;
+		};
+		for ( int ring = 0; ring < 2; ring++ ) {
+			const float rx = radiusX * rings[ring];
+			const float ry = radiusY * rings[ring];
+			const float inRx = Max( 0.0f, rx - halfPixX );
+			const float inRy = Max( 0.0f, ry - halfPixY );
+			const float outRx = rx + halfPixX;
+			const float outRy = ry + halfPixY;
+			const float r = shades[ring][0], g = shades[ring][1], b = shades[ring][2], a = shades[ring][3];
+			const int cIdx = setVert( x, y, r, g, b, a );
+			const int baseIn = vCount;
+			for ( int i = 0; i <= segments; i++ ) {
+				setVert( x + inRx * unitCos[i], y - inRy * unitSin[i], r, g, b, a );
+			}
+			const int baseOut = vCount;
+			for ( int i = 0; i <= segments; i++ ) {
+				setVert( x + outRx * unitCos[i], y - outRy * unitSin[i], r, g, b, 0.0f );
+			}
+			for ( int i = 0; i < segments; i++ ) {
+				indices[iCount++] = static_cast<glIndex_t>( cIdx );
+				indices[iCount++] = static_cast<glIndex_t>( baseIn + i );
+				indices[iCount++] = static_cast<glIndex_t>( baseIn + i + 1 );
+				indices[iCount++] = static_cast<glIndex_t>( baseIn + i );
+				indices[iCount++] = static_cast<glIndex_t>( baseOut + i );
+				indices[iCount++] = static_cast<glIndex_t>( baseOut + i + 1 );
+				indices[iCount++] = static_cast<glIndex_t>( baseIn + i );
+				indices[iCount++] = static_cast<glIndex_t>( baseOut + i + 1 );
+				indices[iCount++] = static_cast<glIndex_t>( baseIn + i + 1 );
+			}
+		}
+		renderSystem->SetColor4( 1.0f, 1.0f, 1.0f, 1.0f );
+		renderSystem->DrawStretchPic( verts, indices, vCount, iCount, retainedSolid, false );
+		renderSystem->SetUseUIViewportFor2D( previousUIViewportMode );
+		return;
+	}
+	const idVec2 centre( x, y );
+	for ( int ring = 0; ring < 2; ring++ ) {
+		const float rx = radiusX * rings[ring];
+		const float ry = radiusY * rings[ring];
+		renderSystem->SetColor4( shades[ring][0], shades[ring][1], shades[ring][2], shades[ring][3] );
+		idVec2 previous( x + rx, y );
+		for ( int i = 1; i <= segments; i++ ) {
+			// the canvas runs down the screen: going round the other way in it
+			// keeps the winding the 2D pass draws (as VR_DrawEyeDisc does)
+			const idVec2 next( x + rx * unitCos[i], y - ry * unitSin[i] );
+			renderSystem->DrawStretchTri( centre, previous, next, vec2_origin, vec2_origin, vec2_origin, material );
+			previous = next;
+		}
+	}
 	renderSystem->SetColor4( 1.0f, 1.0f, 1.0f, 1.0f );
-	renderSystem->DrawStretchPic( x - width * 0.5f, y - height * 0.5f, width, height, 0.0f, 0.0f, 1.0f, 1.0f, pointerMaterial );
+	renderSystem->SetUseUIViewportFor2D( previousUIViewportMode );
+}
+
+/*
+====================
+idVRSystemOpenXR::PlaceHandPanel
+
+A menu during play grows out of the off hand on a panel it holds
+(vr_menuAnchor 1, VRPanelCore.h): the world stays in view around it, and
+the weapon hand points at it. False when the off hand or the head is not
+tracked, and the screen hangs in front instead.
+====================
+*/
+bool idVRSystemOpenXR::PlaceHandPanel( int offHand ) {
+	if ( !gripLocalValid[offHand] || !headLocalValid ) {
+		return false;
+	}
+	const int now = Sys_Milliseconds();
+	const float seconds = panelMsec != 0 ? static_cast<float>( now - panelMsec ) * 0.001f : 0.0f;
+	panelMsec = now;
+	const float width = idMath::ClampFloat( 0.3f, 1.2f, vr_menuWidth.GetFloat() );
+	const float height = width * static_cast<float>( screenSwapchain.height ) / static_cast<float>( Max( 1, screenSwapchain.width ) );
+	const vrVec3_t hand = VR_FromXrVec( gripLocalPoses[offHand].position );
+	if ( VR_HandPanelStep( handPanel, hand, VR_FromXrVec( headLocalPose.position ), height, seconds ) ) {
+		if ( vr_menuHaptics.GetBool() ) {
+			Vibrate( offHand, 0.25f, 30 );
+		}
+		if ( vr_debug.GetInteger() > 0 ) {
+			common->Printf( "OpenXR: the menu panel grows out of the %s hand\n", offHand == VR_HAND_LEFT ? "left" : "right" );
+		}
+	}
+	screenAnchor.position = VR_ToXrVec( VR_HandPanelDrawnCentre( handPanel, hand ) );
+	screenAnchor.orientation = VR_ToXrQuat( handPanel.orientation );
+	panelWidth = width * VR_HandPanelDrawnScale( handPanel );
+	screenAnchored = true;
+	panelActive = true;
+	return true;
 }
 
 // The virtual screen hangs straight ahead of the head's current heading, at
 // eye height, whenever the view leaves gameplay.
 void idVRSystemOpenXR::AnchorScreen( void ) {
-	XrSpaceLocation head;
-	memset( &head, 0, sizeof( head ) );
-	head.type = XR_TYPE_SPACE_LOCATION;
 	XrPosef base = recenterPose;
-	if ( frameDisplayTime > 0 && !CheckFrame( xrLocateSpace( viewSpace, localSpace, frameDisplayTime, &head ), "xrLocateSpace( screen )" ) ) {
-		return;
-	}
-	if ( ( head.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT ) != 0 ) {
-		base.orientation = VR_YawOnly( head.pose.orientation );
-		if ( ( head.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT ) != 0 ) {
-			base.position = head.pose.position;
+	if ( headLocalValid ) {
+		base.orientation = VR_YawOnly( headLocalPose.orientation );
+		base.position = headLocalPose.position;
+	} else if ( frameDisplayTime > 0 ) {
+		XrSpaceLocation head;
+		memset( &head, 0, sizeof( head ) );
+		head.type = XR_TYPE_SPACE_LOCATION;
+		if ( !CheckFrame( xrLocateSpace( viewSpace, localSpace, frameDisplayTime, &head ), "xrLocateSpace( screen )" ) ) {
+			return;
+		}
+		if ( ( head.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT ) != 0 ) {
+			base.orientation = VR_YawOnly( head.pose.orientation );
+			if ( ( head.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT ) != 0 ) {
+				base.position = head.pose.position;
+			}
 		}
 	}
 	XrPosef offset = VR_IdentityPose();
@@ -3603,8 +4466,10 @@ void idVRSystemOpenXR::AnchorScreen( void ) {
 
 void idVRSystemOpenXR::BeginFrame( void ) {
 	renderSystem->SetVRFrame( NULL );
+	Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
 	frame.active = false;
 	frame.stereo = false;
+	Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
 
 	if ( RecoverIfNeeded() ) {
 		return;
@@ -3674,18 +4539,47 @@ void idVRSystemOpenXR::BeginFrame( void ) {
 		return;
 	}
 
+	// the menu's pointer beam, for the eyes to draw from the weapon hand (VR-09)
+	const int weaponHand = vr_leftHanded.GetBool() ? VR_HAND_LEFT : VR_HAND_RIGHT;
+	const bool consoleOpen = console != NULL && console->Active();
+	const bool menuUp = ::session != NULL && ::session->IsGUIActive();
+	const bool menuPointer = MenuMode() && !consoleOpen && screenAnchored && !lastFrameHud && aimLocalValid[weaponHand];
+	const bool menuPointerHit = menuPointer && pointerOnScreen;
+	idVec3 menuPointerEnd = vec3_origin;
+	if ( menuPointerHit ) {
+		XrPosef end = VR_IdentityPose();
+		end.position = pointerHitLocal;
+		menuPointerEnd = ToEnginePose( end, true ).origin;
+	}
+	const int aimModeVal = vr_aimMode.GetInteger();
+	const float unitsPerMetreVal = vr_worldScale.GetFloat();
+	const float headOffsetLimitVal = vr_headOffsetLimit.GetFloat();
+	const idVec3 weaponOffsetVal( vr_weaponOffsetX.GetFloat(), vr_weaponOffsetY.GetFloat(), vr_weaponOffsetZ.GetFloat() );
+	// vr_weaponPitch and vr_weaponYaw are applied directly to frame.aim[weaponHand]
+	// in SyncInput so the drawn weapon, shots, laser sight and menu pointer stay
+	// aligned; leave frame.weaponPitch at 0 so VR_WeaponTransform does not apply it twice.
+	const float weaponPitchVal = 0.0f;
+	const int aimLaserVal = idMath::ClampInt( VR_AIM_LASER_OFF, VR_AIM_LASER_BEAM, vr_aimLaser.GetInteger() );
+	const bool roomScaleVal = vr_roomScale.GetBool();
+
+	Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
+	frame.menuUp = menuUp;
+	frame.menuPointer = menuPointer;
+	frame.menuPointerHit = menuPointerHit;
+	frame.menuPointerEnd = menuPointerEnd;
 	frame.frameNumber++;
 	frame.focused = sessionFocused;
-	frame.aimMode = vr_aimMode.GetInteger();
-	frame.weaponHand = vr_leftHanded.GetBool() ? VR_HAND_LEFT : VR_HAND_RIGHT;
-	frame.unitsPerMetre = vr_worldScale.GetFloat();
-	frame.headOffsetLimit = vr_headOffsetLimit.GetFloat();
-	frame.weaponOffset.Set( vr_weaponOffsetX.GetFloat(), vr_weaponOffsetY.GetFloat(), vr_weaponOffsetZ.GetFloat() );
-	frame.weaponPitch = vr_weaponPitch.GetFloat();
-	frame.aimLaser = idMath::ClampInt( VR_AIM_LASER_OFF, VR_AIM_LASER_BEAM, vr_aimLaser.GetInteger() );
-	frame.roomScale = vr_roomScale.GetBool();
+	frame.aimMode = aimModeVal;
+	frame.weaponHand = weaponHand;
+	frame.unitsPerMetre = unitsPerMetreVal;
+	frame.headOffsetLimit = headOffsetLimitVal;
+	frame.weaponOffset = weaponOffsetVal;
+	frame.weaponPitch = weaponPitchVal;
+	frame.aimLaser = aimLaserVal;
+	frame.roomScale = roomScaleVal;
 	frame.twoHanded = twoHanded;
 	frame.body = idMath::ClampInt( VR_BODY_OFF, VR_BODY_FULL, vr_body.GetInteger() );
+	Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
 
 	if ( !frameShouldRender || !ResizeScreenSwapchain() || !AcquireImages() ) {
 		RecoverIfNeeded();
@@ -3702,22 +4596,34 @@ void idVRSystemOpenXR::BeginFrame( void ) {
 	renderFrame.screenWidth = screenSwapchain.width;
 	renderFrame.screenHeight = screenSwapchain.height;
 	if ( graphicsApi == VR_GRAPHICS_VULKAN ) {
-		for ( int i = 0; i < VR_NUM_EYES; i++ ) {
-			renderFrame.vkEyeImages[i] = eyeSwapchains[i].images[ static_cast<int>( eyeSwapchains[i].acquiredIndex ) ];
+		if ( viewsValid ) {
+			for ( int i = 0; i < VR_NUM_EYES; i++ ) {
+				renderFrame.vkEyeImages[i] = eyeSwapchains[i].images[ static_cast<int>( eyeSwapchains[i].acquiredIndex ) ];
+			}
 		}
 		renderFrame.vkScreenImage = screenImage;
 		renderFrame.vkImageFormat = static_cast<int>( swapchainFormat );
 	} else {
-		for ( int i = 0; i < VR_NUM_EYES; i++ ) {
-			renderFrame.eyeImages[i] = static_cast<unsigned int>( eyeSwapchains[i].images[ static_cast<int>( eyeSwapchains[i].acquiredIndex ) ] );
+		if ( viewsValid ) {
+			for ( int i = 0; i < VR_NUM_EYES; i++ ) {
+				renderFrame.eyeImages[i] = static_cast<unsigned int>( eyeSwapchains[i].images[ static_cast<int>( eyeSwapchains[i].acquiredIndex ) ] );
+			}
 		}
 		renderFrame.screenImage = static_cast<unsigned int>( screenImage );
 	}
 	renderFrame.mirror = idMath::ClampInt( RENDER_VR_MIRROR_NONE, RENDER_VR_MIRROR_SCREEN, vr_mirror.GetInteger() );
+	// The runtime composites a menu's screen over the eyes, so the left eye's
+	// image has no menu in it: while one is up, the desktop shows what the
+	// headset does by mirroring the screen (VR-09).
+	if ( renderFrame.mirror == RENDER_VR_MIRROR_EYE && MenuMode() ) {
+		renderFrame.mirror = RENDER_VR_MIRROR_SCREEN;
+	}
 	renderSystem->SetVRFrame( &renderFrame );
 
+	Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
 	frame.active = true;
 	frame.stereo = viewsValid;
+	Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
 }
 
 void idVRSystemOpenXR::EndFrame( void ) {
@@ -3725,8 +4631,8 @@ void idVRSystemOpenXR::EndFrame( void ) {
 		return;
 	}
 	frameOpen = false;
-	ReleaseImages();
 	renderSystem->SetVRFrame( NULL );
+	ReleaseImages();
 	if ( RecoverIfNeeded() ) {
 		return;
 	}
@@ -3765,9 +4671,25 @@ void idVRSystemOpenXR::EndFrame( void ) {
 	}
 
 	if ( result.presented ) {
-		// gameplay keeps the HUD in view; menus, loading and cinematics get a
-		// screen that stays where it was hung
+		// gameplay keeps the HUD in view; menus during play grow out of the off
+		// hand (vr_menuAnchor 1); the title, loading and cinematics get a screen
+		// that stays where it was hung
 		const bool hud = stereo && !MenuMode();
+		const int offHand = vr_leftHanded.GetBool() ? VR_HAND_RIGHT : VR_HAND_LEFT;
+		const bool handMenu = !hud && stereo && vr_menuAnchor.GetInteger() == 1 && PlaceHandPanel( offHand );
+		if ( RecoverIfNeeded() ) {
+			return;
+		}
+		if ( !handMenu ) {
+			// the next panel grows out of the hand again; a screen hung in front
+			// is hung afresh rather than where the panel was
+			handPanel.valid = false;
+			panelMsec = 0;
+			if ( panelActive ) {
+				panelActive = false;
+				screenAnchored = false;
+			}
+		}
 		float screenWidth = 0.0f, screenHeight = 0.0f;
 		ScreenQuadSize( screenWidth, screenHeight );
 		memset( &quad, 0, sizeof( quad ) );
@@ -3786,6 +4708,10 @@ void idVRSystemOpenXR::EndFrame( void ) {
 			quad.pose.position.z = -idMath::ClampFloat( 0.5f, 5.0f, vr_hudDistance.GetFloat() );
 			quad.size.width = idMath::ClampFloat( 0.3f, 4.0f, vr_hudWidth.GetFloat() );
 			quad.size.height = quad.size.width * screenHeight / screenWidth;
+			// With the status on the wrists (vr_hudMode 1) the game draws the
+			// wrist displays in the eyes and leaves on this layer only what
+			// must be seen without looking down: captions, the weapon wheel, a
+			// vehicle's HUD, the multiplayer overlay (VR-09).
 		} else {
 			if ( !screenAnchored || lastFrameHud ) {
 				AnchorScreen();
@@ -3797,6 +4723,10 @@ void idVRSystemOpenXR::EndFrame( void ) {
 			quad.pose = screenAnchor;
 			quad.size.width = screenWidth;
 			quad.size.height = screenHeight;
+			// the panel in the hand lets the world show round what the menu draws
+			if ( handMenu ) {
+				quad.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+			}
 		}
 		layers[layerCount++] = reinterpret_cast<const XrCompositionLayerBaseHeader *>( &quad );
 		lastFrameHud = hud;

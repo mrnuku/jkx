@@ -15,7 +15,7 @@ GAME_ROOT = Path(
 
 PUBLIC_VALUES = (
     "DM;Tourney;Team DM;CTF;Arena CTF;DeadZone;Duel;Clan Arena;"
-    "Freeze Tag;Red Rover;One Flag CTF;Arena One Flag CTF"
+    "Freeze Tag;Red Rover;One Flag CTF;Arena One Flag CTF;Horde"
 )
 PUBLIC_TOKENS = [
     "DM",
@@ -30,6 +30,7 @@ PUBLIC_TOKENS = [
     "Red Rover",
     "One Flag CTF",
     "Arena One Flag CTF",
+    "Horde",
 ]
 HIDDEN_TOKENS = ["Overload", "Harvester", "Domination", "Attack Defend"]
 MATCH_CONTEXT_TEXT_STATES = (
@@ -206,8 +207,8 @@ def main() -> None:
     if not GAME_ROOT.is_dir():
         raise AssertionError(f"Companion game repository not found: {GAME_ROOT}")
 
-    game_types = read(GAME_ROOT, "src/mpgame/mp/GameTypes.cpp")
-    multiplayer = read(GAME_ROOT, "src/mpgame/MultiplayerGame.cpp")
+    game_types = read(GAME_ROOT, "src/game/mp/GameTypes.cpp")
+    multiplayer = read(GAME_ROOT, "src/game/MultiplayerGame.cpp")
     main_menu = read(ROOT, "content/baseoq4/pak0/guis/mainmenu.gui")
     mp_menu = read(ROOT, "content/baseoq4/pak0/guis/mpmain.gui")
     mp_hud = read(ROOT, "content/baseoq4/pak0/guis/mphud.gui")

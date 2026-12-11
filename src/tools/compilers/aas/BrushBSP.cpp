@@ -158,7 +158,7 @@ void idBrushBSPPortal::Flip( void ) {
 	if ( backNode ) {
 		RemoveFromNode( backNode );
 	}
-	AddToNodes( frontNode, backNode );
+	AddToNodes( backNode, frontNode );
 
 	plane = -plane;
 	planeNum ^= 1;
@@ -219,7 +219,9 @@ idBrushBSPNode::idBrushBSPNode( void ) {
 	flags = 0;
 	volume = NULL;
 	portals = NULL;
+	parent = NULL;
 	children[0] = children[1] = NULL;
+	mergedInto = NULL;
 	areaNum = 0;
 	occupied = 0;
 }
@@ -345,6 +347,28 @@ bool idBrushBSPNode::Split( const idPlane &splitPlane, int splitPlaneNum ) {
 		}
 	}
 
+	// The portals need not close the node: a cell thinner than a winding
+	// idWinding::IsTiny keeps (a slab a fraction of a unit thick, as a brush
+	// entity or patch resting on a floor leaves) loses its side portals when
+	// the tree is portalized, so the clip above leaves the separating winding
+	// running to the edge of the world along the slab.  A split with such a
+	// winding succeeds whether or not the plane crosses the cell, and its
+	// children carry portals that lie outside their place in the tree, which
+	// idBrushBSP::TryMergeLeafNodes relies on to find every reference to a
+	// merged node.  The planes above the node still bound its cell.
+	idBrushBSPNode *child = this;
+	for ( idBrushBSPNode *n = parent; n && mid; child = n, n = n->parent ) {
+		if ( n->children[0] == child ) {
+			mid = mid->Clip( n->plane, 0.1f, false );
+		}
+		else if ( n->children[1] == child ) {
+			mid = mid->Clip( -n->plane, 0.1f, false );
+		}
+		else {
+			break;
+		}
+	}
+
 	if ( !mid ) {
 		return false;
 	}
@@ -435,19 +459,25 @@ idBrushBSPNode::RemoveFlagFlood
 ============
 */
 void idBrushBSPNode::RemoveFlagFlood( int flag ) {
-	int s;
-	idBrushBSPPortal *p;
-
+	idList<idBrushBSPNode *> stack;
+	stack.SetGranularity( 256 );
 	RemoveFlag( flag );
+	stack.Append( this );
 
-	for ( p = GetPortals(); p; p = p->Next(s) ) {
-		s = (p->GetNode(1) == this);
+	while ( stack.Num() > 0 ) {
+		idBrushBSPNode *node = stack[stack.Num() - 1];
+		stack.SetNum( stack.Num() - 1, false );
 
-		if ( !(p->GetNode( !s )->GetFlags() & flag ) ) {
-			continue;
+		int s;
+		for ( idBrushBSPPortal *p = node->GetPortals(); p; p = p->Next( s ) ) {
+			s = ( p->GetNode( 1 ) == node );
+			idBrushBSPNode *other = p->GetNode( !s );
+			if ( !( other->GetFlags() & flag ) ) {
+				continue;
+			}
+			other->RemoveFlag( flag );
+			stack.Append( other );
 		}
-
-		p->GetNode( !s )->RemoveFlagFlood( flag );
 	}
 }
 
@@ -512,6 +542,7 @@ idBrushBSP::~idBrushBSP
 */
 idBrushBSP::~idBrushBSP( void ) {
 
+	FinishLeafNodeMerges();
 	RemoveMultipleLeafNodeReferences_r( root );
 	Free_r( root );
 
@@ -883,7 +914,7 @@ idBrushBSPNode *idBrushBSP::ProcessGridCell( idBrushBSPNode *node, int skipConte
 
 	BuildBrushBSP_r( node, planeList, testedPlanes, skipContents );
 
-	delete testedPlanes;
+	delete[] testedPlanes;
 
 #ifdef OUPUT_BSP_STATS_PER_GRID_CELL
 	common->Printf( "\r%6d splits\n", numGridCellSplits );
@@ -1203,6 +1234,7 @@ void idBrushBSP::SplitNodePortals( idBrushBSPNode *node ) {
 
 		if ( !frontWinding && !backWinding ) {
 			// tiny windings on both sides
+			delete p;
 			continue;
 		}
 
@@ -1385,17 +1417,22 @@ void idBrushBSP::LeakFile( const idStr &fileName ) {
 
 	count = 0;
 	node = outside;
-	while( node->occupied > 1 ) {
+	while( node && node->occupied > 1 ) {
 
 		// find the best portal exit
 		next = node->occupied;
+		nextNode = NULL;
+		nextPortal = NULL;
 		for (p = node->portals; p; p = p->next[!s] ) {
 			s = (p->nodes[0] == node);
-			if ( p->nodes[s]->occupied && p->nodes[s]->occupied < next ) {
+			if ( p->nodes[s] && p->nodes[s]->occupied && p->nodes[s]->occupied < next ) {
 				nextPortal = p;
 				nextNode = p->nodes[s];
 				next = nextNode->occupied;
 			}
+		}
+		if ( !nextNode || !nextPortal || !nextPortal->winding ) {
+			break;
 		}
 		node = nextNode;
 		mid = nextPortal->winding->GetCenter();
@@ -1415,38 +1452,48 @@ idBrushBSP::FloodThroughPortals_r
 ============
 */
 void idBrushBSP::FloodThroughPortals_r( idBrushBSPNode *node, int contents, int depth ) {
-	idBrushBSPPortal *p;
-	int s;
-
-	if ( node->occupied ) {
-		common->Error( "FloodThroughPortals_r: node already occupied\n" );
-	}
 	if ( !node ) {
 		common->Error( "FloodThroughPortals_r: NULL node\n" );
+		return;
+	}
+	if ( node->occupied ) {
+		common->Error( "FloodThroughPortals_r: node already occupied\n" );
+		return;
 	}
 
+	idList<idBrushBSPNode *> queue;
+	queue.SetGranularity( 1024 );
 	node->occupied = depth;
+	queue.Append( node );
 
-	for ( p = node->portals; p; p = p->next[s] ) {
-		s = (p->nodes[1] == node);
+	for ( int head = 0; head < queue.Num(); head++ ) {
+		idBrushBSPNode *cur = queue[head];
+		const int nextDepth = cur->occupied + 1;
+		idBrushBSPPortal *p;
+		int s;
 
-		// if the node at the other side of the portal is removed
-		if ( !p->nodes[!s] ) {
-			continue;
+		for ( p = cur->portals; p; p = p->next[s] ) {
+			s = ( p->nodes[1] == cur );
+			idBrushBSPNode *other = p->nodes[!s];
+
+			// if the node at the other side of the portal is removed
+			if ( !other ) {
+				continue;
+			}
+
+			// if the node at the other side of the portal is occupied already
+			if ( other->occupied ) {
+				continue;
+			}
+
+			// can't flood through the portal if it has the seperating contents at the other side
+			if ( other->contents & contents ) {
+				continue;
+			}
+
+			other->occupied = nextDepth;
+			queue.Append( other );
 		}
-
-		// if the node at the other side of the portal is occupied already
-		if ( p->nodes[!s]->occupied ) {
-			continue;
-		}
-
-		// can't flood through the portal if it has the seperating contents at the other side
-		if ( p->nodes[!s]->contents & contents ) {
-			continue;
-		}
-
-		// flood recursively through the current portal
-		FloodThroughPortals_r( p->nodes[!s], contents, depth+1 );
 	}
 }
 
@@ -1982,9 +2029,65 @@ bool idBrushBSP::TryMergeLeafNodes( idBrushBSPPortal *portal, int side ) {
 	// replace every reference to node2 by a reference to node1
 	UpdateTreeAfterMerge_r( root, bounds, node2, node1 );
 
-	delete node2;
+	// The walk above reaches the references through the bounds of the merged
+	// node's portals, which is only as good as the portals are at describing
+	// the cells the tree gave the node.  Keep node2 until FinishLeafNodeMerges
+	// has checked every reference, so one the walk missed leads to node1
+	// rather than to freed memory.
+	node2->mergedInto = node1;
+	mergedLeafNodes.Append( node2 );
 
 	return true;
+}
+
+/*
+============
+idBrushBSP::RedirectMergedLeafNodes_r
+============
+*/
+void idBrushBSP::RedirectMergedLeafNodes_r( idBrushBSPNode *node, int &numRedirected ) {
+	int i;
+	idBrushBSPNode *leafNode;
+
+	if ( !node ) {
+		return;
+	}
+
+	if ( !node->children[0] && !node->children[1] ) {
+		return;
+	}
+
+	for ( i = 0; i < 2; i++ ) {
+		leafNode = node->children[i];
+		if ( leafNode && leafNode->mergedInto ) {
+			while ( leafNode->mergedInto ) {
+				leafNode = leafNode->mergedInto;
+			}
+			node->children[i] = leafNode;
+			numRedirected++;
+		}
+	}
+
+	RedirectMergedLeafNodes_r( node->children[0], numRedirected );
+	RedirectMergedLeafNodes_r( node->children[1], numRedirected );
+}
+
+/*
+============
+idBrushBSP::FinishLeafNodeMerges
+============
+*/
+int idBrushBSP::FinishLeafNodeMerges( void ) {
+	int numRedirected = 0;
+
+	if ( mergedLeafNodes.Num() == 0 ) {
+		return 0;
+	}
+
+	RedirectMergedLeafNodes_r( root, numRedirected );
+	mergedLeafNodes.DeleteContents( true );
+
+	return numRedirected;
 }
 
 /*

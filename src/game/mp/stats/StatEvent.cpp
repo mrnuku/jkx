@@ -4,8 +4,8 @@
 // Copyright 2002-2005 Raven Software
 //----------------------------------------------------------------
 
-
-
+#include "../../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../../Game_local.h"
 #include "StatManager.h"
@@ -21,10 +21,17 @@ rvStatHit::rvStatHit( int t, int p, int v, int w, bool countForAccuracy ) : rvSt
 }
 
 void rvStatHit::RegisterInGame( rvPlayerStat* stats ) {
-	if( playerClientNum >= 0 && playerClientNum < MAX_CLIENTS && weapon >= 0 && weapon < MAX_WEAPONS && trackAccuracy ) {
+	if( playerClientNum < 0 || playerClientNum >= MAX_CLIENTS || weapon < 0 || weapon >= MAX_WEAPONS ) {
+		return;
+	}
+	if( trackAccuracy ) {
 		stats[ playerClientNum ].weaponHits[ weapon ]++;	
 	}
-	idPlayer* player = (idPlayer*)gameLocal.entities[ playerClientNum ];
+	idEntity *playerEnt = gameLocal.entities[ playerClientNum ];
+	if ( playerEnt == NULL || !playerEnt->IsType( idPlayer::GetClassType() ) ) {
+		return;
+	}
+	idPlayer* player = static_cast<idPlayer *>( playerEnt );
 	if( !idStr::Icmp( player->spawnArgs.GetString( va( "def_weapon%d", weapon ) ), "weapon_railgun" ) ) {
 	
 		// Apparently it does the rail hit event before the rail fired event, so this is backwards for a reason
@@ -88,12 +95,19 @@ void rvStatKill::RegisterInGame( rvPlayerStat* stats ) {
 		return;
 	}
 
-	idPlayer* player = (idPlayer*)gameLocal.entities[ playerClientNum ];
-	idPlayer* victim = (idPlayer*)gameLocal.entities[ victimClientNum ];
+	idEntity *playerEnt = gameLocal.entities[ playerClientNum ];
+	idEntity *victimEnt = gameLocal.entities[ victimClientNum ];
+	if ( playerEnt == NULL || !playerEnt->IsType( idPlayer::GetClassType() ) ||
+		 victimEnt == NULL || !victimEnt->IsType( idPlayer::GetClassType() ) ) {
+		return;
+	}
+	idPlayer* player = static_cast<idPlayer *>( playerEnt );
+	idPlayer* victim = static_cast<idPlayer *>( victimEnt );
 
 	// no award processing for suicides
 	if( victimClientNum == playerClientNum ) {
 		stats[ playerClientNum ].suicides++;		
+		rvStatManager::ResetKillStreak( playerClientNum );
 		return;
 	}
 
@@ -110,6 +124,7 @@ void rvStatKill::RegisterInGame( rvPlayerStat* stats ) {
 
 	if( gameLocal.IsTeamGame() && player->team == victim->team ) {
 		teamKill = true;
+		rvStatManager::ResetKillStreak( playerClientNum );
 	}
 
 
@@ -127,11 +142,12 @@ void rvStatKill::RegisterInGame( rvPlayerStat* stats ) {
 		statManager->GiveInGameAward( IGA_EXCELLENT, playerClientNum );
 	}
 
-	// check for rampage award
-	if( !teamKill && ( gibbed && victimClientNum != playerClientNum ) && 
-		( lastKills[ 0 ] && lastKills[ 0 ]->gibbed && lastKills[ 0 ]->victimClientNum != playerClientNum ) && 
-		( lastKills[ 1 ] && lastKills[ 1 ]->gibbed && lastKills[ 1 ]->victimClientNum != playerClientNum ) ) {
+	// openQ4: Rampage medal for 10 player frags without dying (and every 10 thereafter)
+	if ( !teamKill && victimClientNum != playerClientNum && player != NULL && player->health > 0 ) {
+		const int streak = rvStatManager::IncrementKillStreak( playerClientNum );
+		if ( streak > 0 && ( streak % rvStatManager::RAMPAGE_STREAK_STEP ) == 0 ) {
 			statManager->GiveInGameAward( IGA_RAMPAGE, playerClientNum );
+		}
 	}
 
 
@@ -153,15 +169,15 @@ void rvStatKill::RegisterInGame( rvPlayerStat* stats ) {
 
 
 	// check for defense award
-	if( gameLocal.IsFlagGameType() && player->team != victim->team && player != victim ) {
+	rvGameState *gameState = gameLocal.mpGame.GetGameState();
+	if( gameLocal.IsFlagGameType() && gameState != NULL && gameState->IsType( rvCTFGameState::GetClassType() ) &&
+		player->team >= 0 && player->team < TEAM_MAX && player->team != victim->team && player != victim ) {
+		rvCTFGameState *ctfState = static_cast<rvCTFGameState *>( gameState );
 		// defense is given for two conditions
 //		assert( gameLocal.mpGame.GetFlagEntity( TEAM_STROGG ) && gameLocal.mpGame.GetFlagEntity( TEAM_MARINE ) );
-		assert( player->team >= 0 && player->team < TEAM_MAX );
-		assert( gameLocal.mpGame.GetGameState()->IsType( rvCTFGameState::GetClassType() ) );
-
 		if ( gameLocal.mpGame.GetFlagEntity( player->team ) ) {		
 			// defending your flag
-			if( ((rvCTFGameState*)gameLocal.mpGame.GetGameState())->GetFlagState( player->team ) == FS_AT_BASE || ((rvCTFGameState*)gameLocal.mpGame.GetGameState())->GetFlagState( player->team ) == FS_DROPPED ) {
+			if( ctfState->GetFlagState( player->team ) == FS_AT_BASE || ctfState->GetFlagState( player->team ) == FS_DROPPED ) {
 				if( ( gameLocal.mpGame.GetFlagEntity( player->team )->GetPhysics()->GetOrigin() - player->GetPhysics()->GetOrigin() ).LengthSqr() < 250000 ) {
 					// give award if you're close to flag and you kill an enemy
 					statManager->GiveInGameAward( IGA_DEFENSE, playerClientNum );
@@ -173,13 +189,15 @@ void rvStatKill::RegisterInGame( rvPlayerStat* stats ) {
 		}
 		
 		// defending your teammate carrying the enemy flag
-		if( ((rvCTFGameState*)gameLocal.mpGame.GetGameState())->GetFlagState( gameLocal.mpGame.OpposingTeam( player->team ) ) == FS_TAKEN ) {
-			int clientNum = ((rvCTFGameState*)gameLocal.mpGame.GetGameState())->GetFlagCarrier( gameLocal.mpGame.OpposingTeam( player->team ) );
+		if( ctfState->GetFlagState( gameLocal.mpGame.OpposingTeam( player->team ) ) == FS_TAKEN ) {
+			int clientNum = ctfState->GetFlagCarrier( gameLocal.mpGame.OpposingTeam( player->team ) );
 
 			idPlayer* flagCarrier = NULL;
 
-			if( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
-				flagCarrier = (idPlayer*)gameLocal.entities[ clientNum ];
+			if( clientNum >= 0 && clientNum < MAX_CLIENTS &&
+				gameLocal.entities[ clientNum ] != NULL &&
+				gameLocal.entities[ clientNum ]->IsType( idPlayer::GetClassType() ) ) {
+				flagCarrier = static_cast<idPlayer *>( gameLocal.entities[ clientNum ] );
 			}
 
 			if( flagCarrier ) {
@@ -195,10 +213,12 @@ void rvStatKill::RegisterInGame( rvPlayerStat* stats ) {
 	}
 
 	// check for holy shit award
-	if( gameLocal.IsFlagGameType() && player->team != victim->team && player != victim ) {
+	if( gameLocal.IsFlagGameType() && gameState != NULL && gameState->IsType( rvCTFGameState::GetClassType() ) &&
+		player->team != victim->team && player != victim ) {
+		rvCTFGameState *ctfState = static_cast<rvCTFGameState *>( gameState );
 		if( (player->team == TEAM_MARINE && victim->PowerUpActive( POWERUP_CTF_MARINEFLAG )) ||
 			(player->team == TEAM_STROGG && victim->PowerUpActive( POWERUP_CTF_STROGGFLAG )) ) {
-			if( ((rvCTFGameState*)gameLocal.mpGame.GetGameState())->GetFlagState( victim->team ) == FS_AT_BASE ) {
+			if( ctfState->GetFlagState( victim->team ) == FS_AT_BASE ) {
 				
 				// fixme: something is broken with the mpgame state
 				if ( gameLocal.mpGame.GetFlagEntity( victim->team ) ) {
@@ -225,7 +245,11 @@ rvStatDeath::rvStatDeath( int t, int p, int mod ) : rvStat( t ) {
 }
 
 void rvStatDeath::RegisterInGame( rvPlayerStat* stats ) {
+	if ( playerClientNum < 0 || playerClientNum >= MAX_CLIENTS ) {
+		return;
+	}
 	stats[ playerClientNum ].deaths++;	
+	rvStatManager::ResetKillStreak( playerClientNum );
 }
 
 /*

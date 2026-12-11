@@ -133,7 +133,16 @@ def validate_shared_backend_contract() -> None:
     # engine window state; the static renderer keeps its glConfig mirror and
     # module renderers poll the same state through the window services.
     set_ui_viewport = function_body(source, "static void SDL3_SetUIViewport( int x, int y, int width, int height ) {")
-    require(display_viewport, "SDL3_SetUIViewport( pixelLeft, pixelTop, viewportWidth, viewportHeight );", "selected-display viewport publication")
+    # The overlap rectangle is chosen first, with the full window as the
+    # fallback, and published once at the end.
+    require(display_viewport, "int uiWidth = pixelWidth;", "selected-display viewport full-window fallback width")
+    require(display_viewport, "int uiHeight = pixelHeight;", "selected-display viewport full-window fallback height")
+    for selection in ("uiX = pixelLeft;", "uiY = pixelTop;", "uiWidth = viewportWidth;", "uiHeight = viewportHeight;"):
+        require(display_viewport, selection, "selected-display viewport overlap selection")
+    publication = "SDL3_SetUIViewport( uiX, uiY, uiWidth, uiHeight );"
+    require_before(display_viewport, "uiHeight = viewportHeight;", publication, "selected-display viewport publication")
+    if display_viewport.rfind("SDL3_SetUIViewport(") != display_viewport.find(publication):
+        raise AssertionError("the selected-display viewport must be the last viewport SDL3_UpdateDisplayViewport publishes")
     require(set_ui_viewport, "engineWindowState.uiViewportX = x;", "selected-display viewport x")
     require(set_ui_viewport, "engineWindowState.uiViewportWidth = width;", "selected-display viewport width")
     require(set_ui_viewport, "glConfig.uiViewportX = x;", "selected-display viewport x mirror")
@@ -252,6 +261,36 @@ def validate_platform_wrappers() -> None:
     require(sys_display, "CGMainDisplayID()", "macOS primary display fallback")
 
 
+def validate_switching_away() -> None:
+    """Only Exclusive Fullscreen gives the display back on Alt+Tab.
+
+    Desktop-resolution fullscreen and borderless windows cover the display
+    without owning it, so switching away must not minimize them, and on
+    Windows Vulkan their swapchains refuse the exclusive control some drivers
+    take over a covering window on their own.
+    """
+    source = read("src/sys/sdl3/sdl3_backend.cpp")
+    minimize = function_body(source, "static void SDL3_MinimizeOnFullscreenFocusLoss(void) {")
+    require(minimize, 'SDL_strcasecmp(hint, "auto") == 0', "focus-loss minimize follows SDL's auto rule")
+    require(minimize, "SDL_GetWindowFullscreenMode(s_sdlWindow) == NULL", "desktop fullscreen stays up on focus loss")
+    require(minimize, "SDL_GetHintBoolean(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, false)", "an explicit hint still applies")
+    reject(minimize, "SDL_GetHintBoolean(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, true)", "focus-loss minimize")
+
+    device = read("src/renderer/Vulkan/VulkanDevice.cpp")
+    selection = read("src/renderer/Vulkan/VulkanDeviceSelection.cpp")
+    # VK_Device_CreateSwapchain retries an HDR swapchain the device refuses as
+    # SDR (5579220b5); each attempt builds its swapchain here
+    create = function_body(device, "static bool VK_Device_CreateSwapchainOnce( void ) {")
+    require(selection, '"VK_EXT_full_screen_exclusive" ) == 0 ) { candidate.hasFullScreenExclusive = true; }',
+            "admission records the exclusive-fullscreen extension")
+    require(device, "vkCtx.fullScreenExclusiveControl = vkCtx.surfaceCapabilities2 && selected.hasFullScreenExclusive;",
+            "the device extension needs its instance dependency")
+    require(create, "windowState.fullscreen && !windowState.fullscreenDesktop", "the policy reads the window itself")
+    require(create, "? VK_FULL_SCREEN_EXCLUSIVE_DEFAULT_EXT : VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT;",
+            "only Exclusive Fullscreen leaves the choice to the driver")
+    require(create, "sci.pNext = &fullScreenExclusive;", "the policy reaches the swapchain")
+
+
 def validate_ci_hooks() -> None:
     validator = read("tools/validation/openq4_validate.py")
     push = read(".github/workflows/push-verification.yml")
@@ -279,6 +318,7 @@ def validate_ci_hooks() -> None:
 def main() -> None:
     validate_shared_backend_contract()
     validate_platform_wrappers()
+    validate_switching_away()
     validate_ci_hooks()
     print("sdl3_multidisplay_windowing: ok")
 

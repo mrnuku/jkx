@@ -44,6 +44,8 @@ extern idCVar s_noSound;
 extern idCVar s_volume;
 extern idCVar s_musicVolume;
 extern idCVar s_dialogueVolume;
+extern idCVar s_announcerVolume;
+extern idCVar s_mpAmbientVolume;
 extern idCVar s_constantAmplitude;
 extern idCVar s_speakerFraction;
 extern idCVar s_radioChatterFraction;
@@ -76,7 +78,7 @@ static const int SOUND_CHANNEL_COMPLETION_GRACE_MSEC = 100;
 
 static ID_INLINE float SoundSanitizeUnitValue( const float value, const float fallback )
 {
-	if( FLOAT_IS_NAN( value ) )
+	if( !std::isfinite( value ) )
 	{
 		return fallback;
 	}
@@ -85,7 +87,7 @@ static ID_INLINE float SoundSanitizeUnitValue( const float value, const float fa
 
 static ID_INLINE float SoundSanitizePositiveValue( const float value, const float fallback )
 {
-	if( FLOAT_IS_NAN( value ) || value <= 0.0f )
+	if( !std::isfinite( value ) || value <= 0.0f )
 	{
 		return fallback;
 	}
@@ -99,7 +101,7 @@ static ID_INLINE float SoundSanitizeGainScale( const float value, const float fa
 
 static ID_INLINE float SoundSanitizeFadeScale( const float value, const float fallback )
 {
-	if( FLOAT_IS_NAN( value ) )
+	if( !std::isfinite( value ) )
 	{
 		return fallback;
 	}
@@ -113,7 +115,7 @@ static ID_INLINE int SoundSanitizeFadeMsec( const int length )
 
 static ID_INLINE int SoundFadeSecondsToMsec( const float seconds )
 {
-	if( FLOAT_IS_NAN( seconds ) || seconds <= 0.0f )
+	if( !std::isfinite( seconds ) || seconds <= 0.0f )
 	{
 		return 0;
 	}
@@ -123,7 +125,7 @@ static ID_INLINE int SoundFadeSecondsToMsec( const float seconds )
 
 static ID_INLINE float SoundFadeDBToScale( const float db )
 {
-	if( FLOAT_IS_NAN( db ) )
+	if( !std::isfinite( db ) )
 	{
 		return 0.0f;
 	}
@@ -167,7 +169,7 @@ static float SoundChannelPlaybackRate( const idSoundChannel* chan )
 	float rate = SoundChannelFrequencyShift( chan );
 	rate *= idMath::ClampFloat( 0.2f, 5.0f, SoundSanitizePositiveValue( com_timescale.GetFloat(), 1.0f ) );
 	const idSoundWorldLocal* soundWorld = ( chan->emitter != NULL ) ? chan->emitter->soundWorld : NULL;
-	if( soundWorld != NULL && !SoundUsesMusicVolume( chan->parms ) )
+	if( soundWorld != NULL && chan->allowSlow && !SoundUsesMusicVolume( chan->parms ) )
 	{
 		rate *= SoundSanitizePositiveValue( soundWorld->slowmoSpeed, 1.0f );
 	}
@@ -188,24 +190,27 @@ static float SoundChannelPlaybackTimeMsec( idSoundChannel* chan, const int curre
 	const float playbackRate = SoundChannelPlaybackRate( chan );
 	if( chan->lastFrequencyShiftTime != 0 || playbackRate != 1.0f )
 	{
-		float elapsed = 0.0f;
 		if( chan->lastFrequencyShiftTime != 0 )
 		{
-			elapsed = chan->elapsedFrequencyShiftTime + Max( 0, currentTime - chan->lastFrequencyShiftTime ) * chan->lastFrequencyShift;
-		}
-		else
-		{
-			// until now only the shader's own shift applied, or the clock would be running already
-			elapsed = Max( 0, currentTime - chan->startTime ) * frequencyShift;
+			if( currentTime > chan->lastFrequencyShiftTime )
+			{
+				const float delta = static_cast<float>( currentTime - chan->lastFrequencyShiftTime ) * chan->lastFrequencyShift;
+				chan->elapsedFrequencyShiftTime = Max( 0.0f, chan->elapsedFrequencyShiftTime + delta );
+				chan->lastFrequencyShiftTime = currentTime;
+			}
+			chan->lastFrequencyShift = playbackRate;
+			return chan->elapsedFrequencyShiftTime;
 		}
 
+		// until now only the shader's own shift applied, or the clock would be running already
+		const float elapsed = Max( 0, currentTime - chan->startTime ) * frequencyShift;
 		chan->lastFrequencyShift = playbackRate;
 		chan->elapsedFrequencyShiftTime = Max( 0.0f, elapsed );
 		chan->lastFrequencyShiftTime = currentTime;
 		return chan->elapsedFrequencyShiftTime;
 	}
 
-	return currentTime - chan->startTime;
+	return static_cast<float>( currentTime - chan->startTime );
 }
 
 // The channel's envelope at its playback position: the shader's own shakeData (Raven's
@@ -222,7 +227,7 @@ static float SoundChannelSampleAmplitude( idSoundChannel* chan, const int curren
 	if( shakeData != NULL && shakeData[0] != '\0' )
 	{
 		const int shakeDataLength = idStr::Length( shakeData );
-		int shakeIndex = SOUND_SHADER_SHAKE_RATE_HZ * relativeTime / 1000;
+		int shakeIndex = static_cast<int>( ( static_cast<int64>( SOUND_SHADER_SHAKE_RATE_HZ ) * relativeTime ) / 1000 );
 		if( ( chan->parms.soundShaderFlags & SSF_LOOPING ) != 0 )
 		{
 			shakeIndex %= shakeDataLength;
@@ -270,7 +275,7 @@ static bool SoundChannelHasCompleted( idSoundChannel* chan, const int currentTim
 	{
 		return chan->endTime > 0 && chan->endTime < currentTime;
 	}
-	if( chan->lastFrequencyShiftTime == 0 )
+	if( chan->lastFrequencyShiftTime == 0 && SoundChannelPlaybackRate( chan ) == 1.0f )
 	{
 		return chan->endTime > 0 && chan->endTime < currentTime;
 	}
@@ -280,12 +285,12 @@ static bool SoundChannelHasCompleted( idSoundChannel* chan, const int currentTim
 
 static void SoundWorldApplyDistanceFalloff( float& volumeScale, const float distance, const float minDistance, const float maxDistance )
 {
-	if( FLOAT_IS_NAN( volumeScale ) )
+	if( !std::isfinite( volumeScale ) )
 	{
 		volumeScale = 0.0f;
 		return;
 	}
-	if( FLOAT_IS_NAN( distance ) || FLOAT_IS_NAN( minDistance ) || FLOAT_IS_NAN( maxDistance ) || maxDistance <= 0.0f )
+	if( !std::isfinite( distance ) || !std::isfinite( minDistance ) || !std::isfinite( maxDistance ) || maxDistance <= 0.0f )
 	{
 		return;
 	}
@@ -325,7 +330,7 @@ static bool SoundParmsAreVoicePlayback( const soundShaderParms_t& parms, const i
 
 static int SoundPriorityFromVolumeDB( float volumeDB )
 {
-	if( FLOAT_IS_NAN( volumeDB ) )
+	if( !std::isfinite( volumeDB ) )
 	{
 		volumeDB = DB_SILENCE;
 	}
@@ -347,7 +352,7 @@ static bool SoundUsesMusicVolume( const soundShaderParms_t& parms )
 
 static int SoundSampleChoiceFromDiversity( const int numEntries, const float diversity )
 {
-	if( numEntries <= 0 || FLOAT_IS_NAN( diversity ) )
+	if( numEntries <= 0 || !std::isfinite( diversity ) )
 	{
 		return 0;
 	}
@@ -362,7 +367,7 @@ static int SoundSampleChoiceFromDiversity( const int numEntries, const float div
 
 static int SoundLoopStartOffsetFromDiversity( const int lengthMsec, const float diversity )
 {
-	if( lengthMsec <= 0 || FLOAT_IS_NAN( diversity ) )
+	if( lengthMsec <= 0 || !std::isfinite( diversity ) )
 	{
 		return 0;
 	}
@@ -415,16 +420,18 @@ void idSoundFade::Fade( float to, int length, int soundTime )
 {
 	to = SoundSanitizeFadeScale( to, 0.0f );
 	length = SoundSanitizeFadeMsec( length );
-	int startTime = soundTime;
+	const int64 startTime64 = static_cast<int64>( soundTime );
+	const int64 endTime64 = Min<int64>( startTime64 + static_cast<int64>( length ), static_cast<int64>( idMath::INT_MAX ) );
+	const int endTime = static_cast<int>( endTime64 );
 	// if it is already fading to this volume at this rate, don't change it
-	if( fadeEndTime == startTime + length && fadeEndVolume == to )
+	if( fadeEndTime == endTime && fadeEndVolume == to )
 	{
 		return;
 	}
 	fadeStartVolume = GetVolume( soundTime );
 	fadeEndVolume = to;
-	fadeStartTime = startTime;
-	fadeEndTime = startTime + length;
+	fadeStartTime = soundTime;
+	fadeEndTime = endTime;
 }
 
 /*
@@ -459,22 +466,21 @@ idSoundFade::GetVolume
 */
 float idSoundFade::GetVolume( const int soundTime ) const
 {
-	const float fadeDuration = ( fadeEndTime - fadeStartTime );
-	const int currentTime = soundTime;
-	const float playTime = ( currentTime - fadeStartTime );
+	const int64 fadeDuration64 = static_cast<int64>( fadeEndTime ) - static_cast<int64>( fadeStartTime );
 	const float startVolume = SoundSanitizeFadeScale( fadeStartVolume, 1.0f );
 	const float endVolume = SoundSanitizeFadeScale( fadeEndVolume, startVolume );
-	if( fadeDuration <= 0.0f )
+	if( fadeDuration64 <= 0 )
 	{
 		return endVolume;
 	}
-	else if( currentTime >= fadeEndTime )
+	else if( soundTime >= fadeEndTime )
 	{
 		return endVolume;
 	}
-	else if( currentTime > fadeStartTime )
+	else if( soundTime > fadeStartTime )
 	{
-		return startVolume + ( endVolume - startVolume ) * playTime / fadeDuration;
+		const int64 playTime64 = static_cast<int64>( soundTime ) - static_cast<int64>( fadeStartTime );
+		return startVolume + ( endVolume - startVolume ) * static_cast<float>( static_cast<double>( playTime64 ) / static_cast<double>( fadeDuration64 ) );
 	}
 	else
 	{
@@ -510,7 +516,7 @@ void idSoundChannel::Reset()
 	loopingSample = NULL;
 	logicalChannel = SCHANNEL_ANY;
 	choice = 0;
-	allowSlow = false;
+	allowSlow = true;
 	soundShader = NULL;
 
 	volumeFade.Clear();
@@ -697,6 +703,7 @@ static const char* SoundTranscriptText( const idSoundShader* shader, const idSou
 static bool SoundChannelSubtitle( idSoundWorldLocal* world, idSoundEmitterLocal* emitter, idSoundChannel* channel, const int now, soundSubtitle_t& cue ) {
 	if( channel == NULL || channel->soundShader == NULL || channel->leadinSample == NULL || now < channel->startTime ) return false;
 	const int flags = channel->parms.soundShaderFlags;
+	if( flags & SSF_NO_CAPTION ) return false;
 	const bool self = emitter->emitterId == world->listener.id;
 	if( ( ( flags & SSF_PRIVATE_SOUND ) && !self ) || ( ( flags & SSF_ANTI_PRIVATE_SOUND ) && self ) ) return false;
 	int cursor = idMath::FtoiFast( SoundChannelPlaybackTimeMsec( channel, now ) );
@@ -727,8 +734,7 @@ static bool SoundChannelSubtitle( idSoundWorldLocal* world, idSoundEmitterLocal*
 	if( !std::isfinite( audible ) || audible <= SOUND_WORLD_VOLUME_EPSILON ) return false;
 	SoundTranscript transcript = SoundTranscript::Undeclared;
 	const char* text = SoundTranscriptText( channel->soundShader, sample, sample == channel->leadinSample, &transcript );
-	if ( voice && text == NULL )
-		return false;
+	if( !SoundCaptionAllowed( ( flags & SSF_CREATURE_SPEECH ) != 0, transcript ) ) return false;
 	cue = { text, channel->soundShader->GetName(), emitter->Index(), emitter->emitterId,
 		channel->startTime, cursor, sample->LengthInMsec(), IsRadioChatterChannel( channel ),
 		text != NULL, transcript == SoundTranscript::Authored, transcript == SoundTranscript::Script };
@@ -957,8 +963,19 @@ void idSoundChannel::UpdateVolume( int currentTime )
 	{
 		volumeScale *= SoundSanitizeUnitValue( s_musicVolume.GetFloat(), 1.0f );
 	}
+	else if( ( parms.soundShaderFlags & SSF_MP_ANNOUNCER ) != 0 )
+	{
+		// Multiplayer announcer lines live under sound/vo/, so scale them here
+		// before dialogue classification to keep announcer volume independent of
+		// campaign s_dialogueVolume.
+		volumeScale *= SoundSanitizeUnitValue( s_announcerVolume.GetFloat(), 1.0f );
+	}
 	else
 	{
+		if( ( parms.soundShaderFlags & SSF_MP_AMBIENT ) != 0 )
+		{
+			volumeScale *= SoundSanitizeUnitValue( s_mpAmbientVolume.GetFloat(), 1.0f );
+		}
 		// Classify the sample actually playing, including a leadin/loop change.
 		// This also survives save/restore and localized fallback without storing
 		// a new flag in saves or changing retail attenuation/voice priority.
@@ -981,6 +998,9 @@ void idSoundChannel::UpdateVolume( int currentTime )
 
 	volumeScale = SoundSanitizeGainScale( volumeScale, 0.0f );
 	volumeScale = SoundSanitizeGainScale( volumeScale * SoundSanitizeGainScale( s_volume.GetFloat(), 0.0f ), 0.0f );
+	// Non-archived host audio ducking (iOS/visionOS Other App Audio policy,
+	// Android audio focus): attenuates the live mix without modifying archived s_volume.
+	volumeScale = SoundSanitizeGainScale( volumeScale * Sys_GetHostAudioDuckGain(), 0.0f );
 
 	// store the new volume on the channel
 	volumeDB = volumeScale < SOUND_WORLD_VOLUME_EPSILON ? DB_SILENCE : VolumeScaleToDB( volumeScale );
@@ -1022,7 +1042,7 @@ void idSoundChannel::UpdateHardware( float volumeAdd, int currentTime )
 	// convert volumes from decibels to linear
 	const float mixedVolumeDB = volumeDB + volumeAdd;
 	float volume = mixedVolumeDB <= DB_SILENCE ? 0.0f : Max( 0.0f, DBtoLinear( mixedVolumeDB ) );
-	if( FLOAT_IS_NAN( volume ) )
+	if( !std::isfinite( volume ) )
 	{
 		volume = 0.0f;
 	}
@@ -1065,11 +1085,13 @@ void idSoundChannel::UpdateHardware( float volumeAdd, int currentTime )
 	}
 	else
 	{
-		hardwareVoice->SetPosition( ( emitter->spatializedOrigin - soundWorld->listener.pos ) * soundWorld->listener.axis.Transpose() );
+		const idMat3& listenerAxis = soundWorld->listener.axis;
+		const idVec3 delta = emitter->spatializedOrigin - soundWorld->listener.pos;
+		hardwareVoice->SetPosition( idVec3( delta * listenerAxis[0], delta * listenerAxis[1], delta * listenerAxis[2] ) );
 		if( ( parms.soundShaderFlags & SSF_USEDOPPLER ) != 0 )
 		{
 			// OpenAL expects relative sources to provide velocity in listener space too.
-			hardwareVoice->SetVelocity( emitter->velocity * soundWorld->listener.axis.Transpose() );
+			hardwareVoice->SetVelocity( idVec3( emitter->velocity * listenerAxis[0], emitter->velocity * listenerAxis[1], emitter->velocity * listenerAxis[2] ) );
 		}
 		else
 		{
@@ -1220,6 +1242,10 @@ void idSoundEmitterLocal::Init( int i, idSoundWorldLocal* sw )
 
 	directDistance = 0.0f;
 	lastValidPortalArea = -1;
+	cachedPointAreaWorld = NULL;
+	cachedPointAreaOrigin.Zero();
+	cachedPointArea = -1;
+	cachedPointAreaValid = false;
 	spatializedDistance = 0.0f;
 	spatializedOrigin.Zero();
 	occludingPortalCount = 0;
@@ -1364,7 +1390,12 @@ bool idSoundEmitterLocal::CheckForCompletion( int currentTime )
 			soundWorld->FreeSoundChannel( chan );
 		}
 	}
-	return ( canFree && channels.Num() == 0 );
+	if( canFree && channels.Num() == 0 )
+	{
+		soundWorld->NoteFreeEmitterHint( index );
+		return true;
+	}
+	return false;
 }
 
 /*
@@ -1452,7 +1483,26 @@ void idSoundEmitterLocal::Update( int currentTime )
 	{
 		// Retail Spatialize: every emitter in range keeps the area it is in, which
 		// the area reverb routing reads even when occlusion is off.
-		int soundInArea = soundWorld->renderWorld->PointInArea( origin );
+		int soundInArea;
+		if( cachedPointAreaValid && cachedPointAreaWorld == soundWorld->renderWorld && cachedPointAreaOrigin == origin )
+		{
+			soundInArea = cachedPointArea;
+		}
+		else
+		{
+			soundInArea = soundWorld->renderWorld->PointInArea( origin );
+			if( soundInArea >= 0 )
+			{
+				cachedPointAreaWorld = soundWorld->renderWorld;
+				cachedPointAreaOrigin = origin;
+				cachedPointArea = soundInArea;
+				cachedPointAreaValid = true;
+			}
+			else
+			{
+				cachedPointAreaValid = false;
+			}
+		}
 		if( soundInArea == -1 )
 		{
 			soundInArea = lastValidPortalArea;
@@ -1548,6 +1598,10 @@ void idSoundEmitterLocal::Free( bool immediate )
 	}
 
 	canFree = true;
+	if( channels.Num() == 0 )
+	{
+		soundWorld->NoteFreeEmitterHint( index );
+	}
 }
 
 /*
@@ -1570,6 +1624,7 @@ void idSoundEmitterLocal::UpdateEmitter( const idVec3& origin, const idVec3& vel
 	assert( soundWorld != NULL );
 	assert( soundWorld->emitters[this->index] == this );
 
+	const soundShaderParms_t* effectiveParms = parms != NULL ? parms : &this->parms;
 	if( soundWorld && soundWorld->writeDemo )
 	{
 		soundWorld->writeDemo->WriteInt( DS_SOUND );
@@ -1578,22 +1633,29 @@ void idSoundEmitterLocal::UpdateEmitter( const idVec3& origin, const idVec3& vel
 		soundWorld->writeDemo->WriteVec3( origin );
 		soundWorld->writeDemo->WriteVec3( velocity );
 		soundWorld->writeDemo->WriteInt( listenerId );
-		soundWorld->writeDemo->WriteFloat( parms->minDistance );
-		soundWorld->writeDemo->WriteFloat( parms->maxDistance );
-		soundWorld->writeDemo->WriteFloat( parms->volume );
-		soundWorld->writeDemo->WriteFloat( parms->attenuatedVolume );
-		soundWorld->writeDemo->WriteFloat( parms->shakes );
-		soundWorld->writeDemo->WriteInt( parms->soundShaderFlags );
-		soundWorld->writeDemo->WriteInt( parms->soundClass );
-		soundWorld->writeDemo->WriteFloat( parms->frequencyShift );
-		soundWorld->writeDemo->WriteFloat( parms->wetLevel );
-		soundWorld->writeDemo->WriteFloat( parms->dryLevel );
+		soundWorld->writeDemo->WriteFloat( effectiveParms->minDistance );
+		soundWorld->writeDemo->WriteFloat( effectiveParms->maxDistance );
+		soundWorld->writeDemo->WriteFloat( effectiveParms->volume );
+		soundWorld->writeDemo->WriteFloat( effectiveParms->attenuatedVolume );
+		soundWorld->writeDemo->WriteFloat( effectiveParms->shakes );
+		soundWorld->writeDemo->WriteInt( effectiveParms->soundShaderFlags );
+		soundWorld->writeDemo->WriteInt( effectiveParms->soundClass );
+		soundWorld->writeDemo->WriteFloat( effectiveParms->frequencyShift );
+		soundWorld->writeDemo->WriteFloat( effectiveParms->wetLevel );
+		soundWorld->writeDemo->WriteFloat( effectiveParms->dryLevel );
 	}
 
-	this->origin = origin;
+	if( this->origin != origin )
+	{
+		this->origin = origin;
+		cachedPointAreaValid = false;
+	}
 	this->velocity = velocity;
 	this->emitterId = listenerId;
-	this->parms = *parms;
+	if( parms != NULL )
+	{
+		this->parms = *parms;
+	}
 }
 
 /*
@@ -1683,7 +1745,21 @@ int idSoundEmitterLocal::StartSound( const idSoundShader* shader, const s_channe
 	soundShaderParms_t	chanParms;
 	chanParms = shader->parms;
 	OverrideParms( &chanParms, &parms, &chanParms );
+	if( parms.frequencyShift == 0.0f && ( shader->minFrequencyShift != 1.0f || shader->maxFrequencyShift != 1.0f ) )
+	{
+		const float minShift = SoundSanitizePositiveValue( shader->minFrequencyShift, 1.0f );
+		const float maxShift = SoundSanitizePositiveValue( shader->maxFrequencyShift, minShift );
+		const float lowShift = Min( minShift, maxShift );
+		const float highShift = Max( minShift, maxShift );
+		chanParms.frequencyShift = ( highShift > lowShift )
+			? ( lowShift + ( highShift - lowShift ) * idMath::ClampFloat( 0.0f, 1.0f, soundSystemLocal.random.RandomFloat() ) )
+			: lowShift;
+	}
 	chanParms.soundShaderFlags |= shaderFlags;
+	if( chanParms.soundShaderFlags & SSF_LOCAL_ONLY )
+	{
+		chanParms.soundShaderFlags &= ~SSF_GLOBAL;
+	}
 
 	if( shader->entries.Num() == 0 )
 	{
@@ -1790,12 +1866,17 @@ int idSoundEmitterLocal::StartSound( const idSoundShader* shader, const s_channe
 	{
 		leadinSample = shader->entries[choice];
 	}
+	if( leadinSample == NULL )
+	{
+		return 0;
+	}
 	// An earlier load may have been refused under memory pressure. Retry at an
 	// explicit playback request; never substitute a permanently cached beep.
 	if( !leadinSample->IsLoaded() ) leadinSample->LoadResource();
 	if( !leadinSample->IsLoaded() ) return 0;
 	// Wall-clock, like the low-memory trim that reads it: worlds keep their own clocks.
-	leadinSample->SetLastPlayedTime( Max( 1, Sys_Milliseconds() ) );
+	const int playedNow = Max( 1, Sys_Milliseconds() );
+	leadinSample->SetLastPlayedTime( playedNow );
 
 	if( chanParms.soundShaderFlags & SSF_LOOPING )
 	{
@@ -1806,6 +1887,7 @@ int idSoundEmitterLocal::StartSound( const idSoundShader* shader, const s_channe
 		}
 		if( !loopingSample->IsLoaded() ) loopingSample->LoadResource();
 		if( !loopingSample->IsLoaded() ) return 0;
+		loopingSample->SetLastPlayedTime( playedNow );
 	}
 
 	// set all the channel parameters here,
@@ -1860,6 +1942,13 @@ int idSoundEmitterLocal::StartSound( const idSoundShader* shader, const s_channe
 	}
 
 	chan->startTime = currentTime - startOffset;
+	if( startOffset > 0 )
+	{
+		// Keep the initial random loop offset unscaled by frequency shift / slow-mo.
+		chan->lastFrequencyShiftTime = currentTime;
+		chan->lastFrequencyShift = SoundChannelPlaybackRate( chan );
+		chan->elapsedFrequencyShiftTime = static_cast<float>( startOffset );
+	}
 
 	if( ( chanParms.soundShaderFlags & SSF_LOOPING ) != 0 )
 	{
@@ -1942,6 +2031,10 @@ void idSoundEmitterLocal::StopSound( const s_channelType channel )
 	}
 	// A stopped speaker's finished line goes with it.
 	soundWorld->ForgetSubtitleTails( index, channel );
+	if( canFree && channels.Num() == 0 )
+	{
+		soundWorld->NoteFreeEmitterHint( index );
+	}
 }
 
 /*
@@ -1953,6 +2046,11 @@ void idSoundEmitterLocal::ModifySound( const s_channelType channel, const soundS
 {
 	assert( soundWorld != NULL );
 	assert( soundWorld->emitters[this->index] == this );
+
+	if( parms == NULL )
+	{
+		return;
+	}
 
 	if( soundWorld && soundWorld->writeDemo )
 	{
@@ -1981,7 +2079,7 @@ void idSoundEmitterLocal::ModifySound( const s_channelType channel, const soundS
 		}
 		if( s_showStartSound.GetBool() )
 		{
-			idLib::Printf( "%dms: ModifySound(%d:%d): %s\n", soundWorld->GetSoundTime(), index, channel, chan->soundShader->GetName() );
+			idLib::Printf( "%dms: ModifySound(%d:%d): %s\n", soundWorld->GetSoundTime(), index, channel, chan->soundShader != NULL ? chan->soundShader->GetName() : "<null>" );
 		}
 		OverrideParms( &chan->parms, parms, &chan->parms );
 	}
@@ -2017,7 +2115,7 @@ void idSoundEmitterLocal::FadeSound( const s_channelType channel, float to, floa
 		}
 		if( s_showStartSound.GetBool() )
 		{
-			idLib::Printf( "%dms: FadeSound(%d:%d): %s to %.2fdb over %.2f seconds\n", soundWorld->GetSoundTime(), index, channel, chan->soundShader->GetName(), to, over );
+			idLib::Printf( "%dms: FadeSound(%d:%d): %s to %.2fdb over %.2f seconds\n", soundWorld->GetSoundTime(), index, channel, chan->soundShader != NULL ? chan->soundShader->GetName() : "<null>", to, over );
 		}
 
 		// fade it
@@ -2086,7 +2184,7 @@ float idSoundEmitterLocal::CurrentAmplitude()
 				shakeDataLength++;
 			}
 
-			int shakeIndex = SOUND_SHADER_SHAKE_RATE_HZ * relativeTime / 1000;
+			int shakeIndex = static_cast<int>( ( static_cast<int64>( SOUND_SHADER_SHAKE_RATE_HZ ) * relativeTime ) / 1000 );
 			if( ( chan->parms.soundShaderFlags & SSF_LOOPING ) != 0 )
 			{
 				shakeIndex %= shakeDataLength;
@@ -2132,7 +2230,13 @@ emitter (retail Quake4.exe 1.4.2, FindAmplitude at 0x10173eb0).
 */
 float idSoundEmitterLocal::ShakeAmplitudeForPosition( const int currentTime, const idVec3& listenerPosition )
 {
-	const float distance = ( listenerPosition - origin ).Length();
+	if( channels.Num() == 0 )
+	{
+		return 0.0f;
+	}
+
+	bool haveDistance = false;
+	float distance = 0.0f;
 	float high = 0.0f;
 	for( int i = 0; i < channels.Num(); ++i )
 	{
@@ -2145,9 +2249,14 @@ float idSoundEmitterLocal::ShakeAmplitudeForPosition( const int currentTime, con
 		float volume = chan->parms.volume * chan->parms.shakes;
 		if( ( chan->parms.soundShaderFlags & SSF_GLOBAL ) == 0 )
 		{
+			if( !haveDistance )
+			{
+				distance = ( listenerPosition - origin ).Length();
+				haveDistance = true;
+			}
 			SoundWorldApplyDistanceFalloff( volume, distance, chan->parms.minDistance, chan->parms.maxDistance );
 		}
-		if( FLOAT_IS_NAN( volume ) || volume <= 0.0f )
+		if( !std::isfinite( volume ) || volume <= 0.0f )
 		{
 			continue;
 		}
@@ -2169,6 +2278,10 @@ float idSoundEmitterLocal::ShakeAmplitudeForPosition( const int currentTime, con
 		{
 			high = Max( high, Max( 0, shakeData[index] - 'a' ) * SOUND_SHADER_SCREEN_SHAKE_SCALE * volume );
 		}
+	}
+	if( high <= 0.0f )
+	{
+		return 0.0f;
 	}
 	return idMath::ATan( high / 32767.0f, 1.0f ) / DEG2RAD( 45.0f );
 }

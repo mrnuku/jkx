@@ -41,8 +41,12 @@ DOOM III gold:	33
 // one fragment size for both address families, reports how early commands arrive, and in
 // the game's snapshots replaces the hit-confirm bit with a counter, sends other players'
 // velocity in 16 bits, a projectile's launch direction in 48 and an entity's check tag in 8.
-// The game reads multiview demos recorded with 41 (idGameLocal::IsDemoProtocolCompatible).
-const int ASYNC_PROTOCOL_MINOR		= 42;
+// openQ4: 43 (5 December 2026, 0.16.0 Horde Edition) adds Co-Op Horde Mode snapshots and
+// game state, reliable identity/moderation messages, unreliable Score Plums, extended vote
+// fields and the expanded multiplayer announcer cue table while keeping 42's core snapshot
+// layout. The game still reads multiview demos recorded with 42, 41 and retail 85
+// (idGameLocal::IsDemoProtocolCompatible).
+const int ASYNC_PROTOCOL_MINOR		= 43;
 const int ASYNC_PROTOCOL_VERSION	= ( ASYNC_PROTOCOL_MAJOR << 16 ) + ASYNC_PROTOCOL_MINOR;
 #define MAJOR_VERSION(v) ( v >> 16 )
 
@@ -72,6 +76,7 @@ const int GAME_INIT_ID_MAP_LOAD		= -2;
 #include "MsgChannel.h"
 #include "AsyncServer.h"
 #include "ServerScan.h"
+#include "ServerListFallback.h"
 #include "PredictionMargin.h"
 #include "AsyncClient.h"
 #include "MultiViewDemo.h"
@@ -173,6 +178,9 @@ public:
 	static netadr_t			GetMasterAddress( void );
 							// look up again, at the next request, the masters that failed to resolve
 	static void				RetryMasterAddresses( void );
+							// a server-list source: slot 0, or another slot an earlier lookup
+							// resolved; never looks a name up itself
+	static bool				IsServerListMaster( const netadr_t from );
 	
 	static void				GetNETServers( );
 	
@@ -195,6 +203,8 @@ public:
 	static idCVar			serverMaxUsercmdRelay;			// maximum number of usercmds relayed to other clients
 	static idCVar			serverZombieTimeout;			// time out in seconds for zombie clients
 	static idCVar			serverMaxClientsPerAddress;		// most clients one address may hold; 0 for no limit
+	static idCVar			serverRunId;					// how many servers this process has started
+	static idCVar			serverRconFrom;					// where the rcon command now running came from
 	static idCVar			serverLastDrop;					// "<slot> <reason>" of the client the server last removed
 	static idCVar			serverClientTimeout;			// time out in seconds for connected clients
 	static idCVar			clientServerTimeout;			// time out in seconds for server
@@ -240,6 +250,7 @@ private:
 	static void				Reconnect_f( const idCmdArgs &args );
 	static void				GetServerInfo_f( const idCmdArgs &args );
 	static void				GetLANServers_f( const idCmdArgs &args );
+	static void				GetNETServers_f( const idCmdArgs &args );	// openQ4 MP-19: the browser's Get New List, from the console
 	static void				ListServers_f( const idCmdArgs &args );
 	static void				RemoteConsole_f( const idCmdArgs &args );
 	static void				Heartbeat_f( const idCmdArgs &args );

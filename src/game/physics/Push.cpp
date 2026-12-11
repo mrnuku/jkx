@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -816,6 +816,7 @@ int idPush::TryRotatePushEntity( trace_t &results, idEntity *check, idClipModel 
 	physics->Rotate( newRotation );
 
 	// set pusher into final position
+	const idMat3 oldAxis = clipModel->GetAxis();
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
 	clipModel->Link( clipModel->GetEntity(), clipModel->GetId(), clipModel->GetOrigin(), newAxis );
@@ -837,6 +838,7 @@ int idPush::TryRotatePushEntity( trace_t &results, idEntity *check, idClipModel 
 		// rotate the collision model back to axial
 		if ( !RotateEntityToAxial( check, rotationPoint ) ) {
 			// don't allow rotation if the bbox is no longer axial
+			clipModel->Link( clipModel->GetEntity(), clipModel->GetId(), clipModel->GetOrigin(), oldAxis );
 			return PUSH_BLOCKED;
 		}
 	}
@@ -929,11 +931,11 @@ int idPush::TryTranslatePushEntity( trace_t &results, idEntity *check, idClipMod
 		// move entity in reverse only colliding with pusher
 		ClipEntityTranslation( results, check, clipModel, NULL, -move );
 		// If the entity is hovering just above a fast-rising pusher, the reverse trace can
-		// miss the contact even though the pusher's final position would overlap it. Keep
-		// this compatibility nudge limited to upward movement; retail lets descending bound
-		// solids move away without turning a late destination overlap into a crush.
+		// miss the contact even though the pusher's final position would overlap it. The
+		// campaign keeps this compatibility nudge limited to upward movement; retail lets
+		// descending bound solids move away without turning a late destination overlap into a crush.
 		if ( results.fraction >= 1.0f ) {
-			if ( ( move * -physics->GetGravityNormal() ) <= 0.0f ) {
+			if ( !gameLocal.isMultiplayer && ( move * -physics->GetGravityNormal() ) <= 0.0f ) {
 				return PUSH_NO;
 			}
 
@@ -1108,8 +1110,12 @@ float idPush::ClipTranslationalPush( trace_t &results, idEntity *pusher, const i
 
 	results.fraction = 1.0f;
 	results.endpos = newOrigin;
-	results.endAxis = clipModel->GetAxis();
+	results.endAxis = clipModel ? clipModel->GetAxis() : pusher->GetPhysics()->GetAxis();
 	memset( &results.c, 0, sizeof( results.c ) );
+
+	if ( !clipModel ) {
+		return totalMass;
+	}
 
 	if ( translation == vec3_origin ) {
 		return totalMass;
@@ -1316,11 +1322,11 @@ float idPush::ClipRotationalPush( trace_t &results, idEntity *pusher, const int 
 	totalMass = 0.0f;
 
 	results.fraction = 1.0f;
-	results.endpos = clipModel->GetOrigin();
+	results.endpos = clipModel ? clipModel->GetOrigin() : pusher->GetPhysics()->GetOrigin();
 	results.endAxis = newAxis;
 	memset( &results.c, 0, sizeof( results.c ) );
 
-	if ( !rotation.GetAngle() ) {
+	if ( !clipModel || !rotation.GetAngle() ) {
 		return totalMass;
 	}
 
@@ -1528,7 +1534,9 @@ float idPush::ClipPush( trace_t &results, idEntity *pusher, const int flags,
 		newAxis.FixDenormals();
 		newAxis.FixDegeneracies();
 
-		pusher->GetPhysics()->GetClipModel()->SetPosition( newOrigin, oldAxis );
+		if ( idClipModel *clipModel = pusher->GetPhysics()->GetClipModel() ) {
+			clipModel->SetPosition( newOrigin, oldAxis );
+		}
 
 		mass += ClipRotationalPush( results, pusher, flags, newAxis, rotation );
 		if ( results.fraction < 1.0f ) {

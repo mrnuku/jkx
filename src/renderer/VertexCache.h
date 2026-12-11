@@ -49,6 +49,18 @@ typedef struct vertCache_s {
 	struct vertCache_s	**	user;				// will be set to zero when purged
 	struct vertCache_s *next, *prev;	// may be on the static list or one of the frame lists
 	int				frameUsed;			// it can't be purged if near the current frame
+	// openQ4: which allocation this header holds. Headers are recycled, so a
+	// pointer alone cannot tell a block from the one that held its header
+	// before. Every static allocation takes a serial no other has had; frame
+	// temporaries and free headers carry zero. The Vulkan back end keys its
+	// resident copies of static streams on the header and its serial.
+	unsigned long long	serial;
+	// openQ4: opaque original header address carried by a validated immutable
+	// frame-snapshot copy (r_vkRenderThread 2). Never dereferenced by the back
+	// end; used solely as a stable hash key alongside serial for Vulkan static
+	// geometry residency. Always NULL on live cache headers and dynamic/rewritten
+	// snapshots.
+	const struct vertCache_s *snapshotSource;
 } vertCache_t;
 
 // Position() may return a zero-valued byte offset when a VBO is bound.  Form
@@ -92,6 +104,8 @@ public:
 	// targets behind our back (modern executor / GL state cache) must call
 	// InvalidateBufferBindings() before the legacy backend draws again.
 	static void		BindArrayBuffer( unsigned int vbo );
+	// the array buffer last bound through BindArrayBuffer; false while that is not known
+	static bool		BoundArrayBuffer( unsigned int &vbo );
 	static void		BindIndexBuffer( unsigned int vbo );
 	static void		InvalidateBufferBindings();
 

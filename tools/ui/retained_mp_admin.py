@@ -15,7 +15,9 @@ strip of three sections, as the Match page's:
   each saying why it cannot act (no player chosen, the player's own row, a
   mode without teams, a managed match); and View ban list, which asks the
   server for its list and opens PLAYER BAN LIST, the Create Server page's
-  dialog, where REMOVE BAN lifts the chosen ban.
+  dialog with a column for each ban's reason and time left, where REMOVE BAN
+  lifts the chosen ban. Under them, the length and the reason the next Ban
+  is given (MP-18): ten minutes to permanent, and none or one of five.
 - Server: the stock page's settings drafted as the Vote page drafts a call
   (the map and game type lists, the limits the drafted game type uses,
   balance, shuffle, restart and buying), and Apply changes, unavailable until
@@ -34,9 +36,10 @@ import math
 import build_retained_screens as b
 from build_retained_screens import FULL, OLIVE, ORANGE, VALUE, group, keyword, label, length, number, path, rgb, solid, stroke, typeface, vector
 from retained_create_server import ban_list_modal, text_row
-from retained_mp_menus import (ERROR, HEADING, INSET, MATCH_LIST_ROW_H, MATCH_STRIP_GAP, MATCH_STRIP_H, PAGE_TOP, PLACEHOLDER, PROMPT_BOTTOM,
-                               PROMPT_H, SLOT_PITCH, VOTE_ROW_H, Document, action_plate, any_text, colour, heading_text, in_game_plate,
-                               MAP_CATALOG, link, page_group, row_face, section_triggers, value_row, wrapped_width)
+from retained_mp_menus import (COMPACT_SCROLL_GUTTER, ERROR, HEADING, INSET, MATCH_LIST_ROW_H, MATCH_STRIP_GAP, MATCH_STRIP_H, PAGE_TOP,
+                               PLACEHOLDER, PROMPT_BOTTOM, PROMPT_H, SLOT_PITCH, VOTE_ROW_H, Document, action_plate, any_text, colour,
+                               compact_scrollbar, heading_text, in_game_plate, MAP_CATALOG, link, page_group, row_face, section_triggers,
+                               value_row, wrapped_width)
 
 # The page's sections, in the stock sub-pages' order, with their stock names.
 SECTIONS = ("players", "server", "console")
@@ -76,6 +79,13 @@ ROWS = (
     ("buying", "mpAdminBuying", "#str_231901", ("choice", 3)),
 )
 LEFT_ROWS = ("map", "gametype", "timelimit", "fraglimit", "capturelimit", "tourneylimit", "controltime")
+# The next Ban's length and reason (MP-18): the game's key, the session verb,
+# the label and the list (its options' key and count), as idMultiplayerGame's
+# RETAINED_ADMIN_BAN_LENGTHS and RETAINED_ADMIN_BAN_REASONS order them.
+BAN_CHOICES = (
+    ("ban_length", "mpAdminBanLength", "#str_232818", "#str_232819", 5),
+    ("ban_reason", "mpAdminBanReason", "#str_232820", "#str_232821", 6),
+)
 
 
 def section_tab(doc: Document, position: int, section: str, key: str) -> tuple[dict, str]:
@@ -117,8 +127,8 @@ def player_row(doc: Document, row: int, width: float) -> tuple[dict, str]:
     chosen = group(f"{ident}-chosen", {**FULL, "display": keyword("none"), "background-color": colour(rgb(OLIVE, 0.45))})
     doc.bind(f"{ident}-chosen.display", f"{ident}-chosen", "display",
              {"op": "select", "args": [{"op": "==", "args": [{"state": "mp.admin.player.selected"}, row]}, "block", "none"]})
-    rail = vector(f"{ident}-focus", {**b.absolute(left=0, top=0, width=4, height=MATCH_LIST_ROW_H), "opacity": number(0)},
-                  [path("rail", [(0, 0), (3, 0), (3, MATCH_LIST_ROW_H), (0, MATCH_LIST_ROW_H)], fill=solid(rgb(ORANGE)))])
+    rail = group(f"{ident}-focus", {**b.absolute(left=0, top=0, width=3, height=MATCH_LIST_ROW_H),
+                                    "background-color": colour(rgb(ORANGE)), "opacity": number(0)})
     cell = {"position": keyword("relative"), "display": keyword("block"), "white-space": keyword("nowrap"), "overflow": keyword("hidden"),
             "flex-shrink": number(0), **typeface("lowpixel", 14, MATCH_LIST_ROW_H, [1, 1, 1, 0.85])}
     name = label(f"{ident}-c0", PLACEHOLDER, {**cell, "flex-grow": number(1), "flex-shrink": number(1), "min-width": length(0)})
@@ -196,7 +206,7 @@ def check_labels(page_width: float, right_w: float, apply_w: float, left_x: floa
         for language, text in any_text(key).items():
             if b.text_width("marine", text, 20) > room - 46 - 20:
                 over[(key, language)] = round(b.text_width("marine", text, 20))
-    for key, room in (*((key, right_w) for key in ("#str_231291", "#str_231292", "#str_231293", "#str_231294", "#str_231577")),
+    for key, room in (*((key, right_w) for key in ("#str_231291", "#str_231292", "#str_231293", "#str_231294", "#str_231577", "#str_234150", "#str_234151")),
                       ("#str_231294", apply_w), ("#str_231295", apply_w)):
         for language, text in any_text(key).items():
             if b.text_width("lowpixel", text, 14) > room - 26:
@@ -227,6 +237,7 @@ def admin_page(doc: Document, index: int, ident: str, width: float, height: floa
         # The fields' entered text, which the session takes and clears.
         "card.admin.password": {"type": "string", "initial": ""},
         "card.admin.command": {"type": "string", "initial": ""},
+        "card.admin.command_tab": {"type": "boolean", "initial": False},
         "mp.admin.valid": {"type": "boolean", "initial": False},
         "mp.admin.checking": {"type": "boolean", "initial": False},
         "mp.admin.notice": {"type": "string", "initial": ""},
@@ -323,12 +334,16 @@ def admin_page(doc: Document, index: int, ident: str, width: float, height: floa
     left_w = round(page_width * 0.46, 3)
     right_x = left_w + 16
     right_w = page_width - right_x
+    row_w = left_w - COMPACT_SCROLL_GUTTER
     rows = []
     for row in range(PLAYERS):
-        node, row_id = player_row(doc, row, left_w - 12)
+        node, row_id = player_row(doc, row, row_w)
         rows.append(node)
         controls.append(row_id)
-    player_list = group("admin-players", {**b.absolute(left=0, top=0, width=left_w, height=section_height), "overflow": keyword("auto")}, rows)
+    player_list = group("admin-players", {**b.absolute(left=0, top=0, width=row_w, height=section_height), "overflow": keyword("auto")}, rows)
+    player_scroll = compact_scrollbar(doc, "admin-players-scroll", "admin-players", row_w + 2, 0, section_height,
+                                      line_step=MATCH_LIST_ROW_H + 1)
+    controls.append("admin-players-scroll")
     actions = []
     for slot, (name, verb) in enumerate(ACTIONS):
         node = f"admin-{name}"
@@ -346,9 +361,28 @@ def admin_page(doc: Document, index: int, ident: str, width: float, height: floa
     bans_row = group("admin-bans-row", {**b.absolute(left=right_x, top=len(ACTIONS) * SLOT_PITCH + 8, width=right_w, height=24),
                                         "display": keyword("flex"), "flex-direction": keyword("row"), "align-items": keyword("center")}, [bans])
     controls.append("admin-bans")
-    players_section = section_group("players", 0, [player_list, group("admin-actions", b.absolute(left=right_x, top=0, width=right_w,
-                                                                                                     height=section_height), actions),
-                                                   bans_row])
+    # The next Ban's length and reason, under the list's link.
+    ban_value_x = label_column([choice[2] for choice in BAN_CHOICES], right_w, wrap=True)
+    over = {(key, language): round(wrapped_width(text)) for _key, _verb, key, _options, _count in BAN_CHOICES
+            for language, text in any_text(key).items() if wrapped_width(text) > ban_value_x - 29}
+    if over:
+        raise SystemExit(f"Admin page ban labels past their room: {over}")
+    ban_rows = []
+    for key, verb, label_key, options_key, count in BAN_CHOICES:
+        state_key = f"mp.admin.{key}"
+        doc.state[state_key] = {"type": "number", "initial": 0}
+        doc.actions[verb] = {"operation": "session.menuValue", "input": "number",
+                             "arguments": {"command": verb, "value": {"input": "value"}}}
+        row_id = f"admin-row-{key.replace('_', '')}"
+        ban_rows.append(value_row(doc, row_id, label_key, "choice", right_w, ban_value_x, value={"state": state_key}, action=verb,
+                                  entries=[((options_key, option), option) for option in range(count)], wrap=True))
+        doc.bind(f"{row_id}.enabled", row_id, "enabled", {"op": "==", "args": [{"state": "card.tab"}, index]})
+    ban_choices = group("admin-ban-choices", {**b.absolute(left=right_x, top=len(ACTIONS) * SLOT_PITCH + 44, width=right_w,
+                                                           height=len(BAN_CHOICES) * VOTE_ROW_H), "display": keyword("flex"),
+                                              "flex-direction": keyword("column")}, ban_rows)
+    players_section = section_group("players", 0, [player_list, player_scroll, group("admin-actions", b.absolute(left=right_x, top=0, width=right_w,
+                                                                                                     height=len(ACTIONS) * SLOT_PITCH), actions),
+                                                   bans_row, ban_choices])
 
     # Server: the drafted settings in two columns, Apply changes across the
     # foot.
@@ -370,16 +404,16 @@ def admin_page(doc: Document, index: int, ident: str, width: float, height: floa
         if control[0] == "choice":
             enabled = {"op": "&&", "args": [enabled, {"op": ">", "args": [{"state": f"mp.admin.{key}_count"}, 0]}]}
         doc.bind(f"admin-row-{key}.enabled", f"admin-row-{key}", "enabled", enabled)
-    server_left = group("admin-server-left", {**b.absolute(left=0, top=0, width=server_left_w, height=section_height),
+    server_left = group("admin-server-left", {**b.absolute(left=0, top=0, width=server_left_w, height=len(left_rows) * VOTE_ROW_H),
                                               "display": keyword("flex"), "flex-direction": keyword("column")}, left_rows)
     server_right = group("admin-server-right", {**b.absolute(left=server_right_x, top=0, width=server_right_w, height=len(right_rows) * VOTE_ROW_H),
                                                 "display": keyword("flex"), "flex-direction": keyword("column")}, right_rows)
     apply_name, apply_verb = APPLY
-    apply = action_plate(doc, "admin-apply", f"mp.admin.{apply_name}", apply_w, section_height - 58, "admin_apply",
+    apply = action_plate(doc, "admin-apply", f"mp.admin.{apply_name}", apply_w, 0, "admin_apply",
                          [{"op": "action", "action": apply_verb}], primary=True, menu_button=True)
     controls.append("admin-apply")
     server_section = section_group("server", 1, [server_left, server_right,
-                                                 group("admin-apply-holder", b.absolute(left=0, top=0, width=apply_w, height=section_height),
+                                                 group("admin-apply-holder", b.absolute(left=0, top=section_height - 58, width=apply_w, height=58),
                                                        [apply])])
 
     # Console: the newest lines in the stock console's frame, the field under them.
@@ -397,7 +431,8 @@ def admin_page(doc: Document, index: int, ident: str, width: float, height: floa
     command = text_row(doc, "admin-command", SECTION_KEYS[2], page_width, 8, "card.admin.command", "admin_command_entered",
                        COMMAND_BYTES, 30, allow_empty=True, caption=False)
     command["properties"].update(b.absolute(left=0, top=console_h + 8))
-    doc.events["admin_command_entered"] = [{"op": "action", "action": "mpAdminConsole"}]
+    doc.events["admin_command_entered"] = [{"op": "setState", "values": {"card.admin.command_tab": False}},
+                                           {"op": "action", "action": "mpAdminConsole"}]
     controls.append("admin-command")
     console_section = section_group("console", 2, [frame, *lines, command])
 
@@ -479,5 +514,6 @@ def admin_modals(doc: Document) -> list:
     (mp.admin.ban*), its rows choosing through mpAdminBanPick and REMOVE BAN
     lifting the chosen ban through mpAdminUnban; and Kick's and Ban's
     confirmations."""
-    return [ban_list_modal(doc, prefix="mp.admin", pick_key="card.admin_ban_pick", pick_verb="mpAdminBanPick", remove_verb="mpAdminUnban"),
+    return [ban_list_modal(doc, prefix="mp.admin", pick_key="card.admin_ban_pick", pick_verb="mpAdminBanPick", remove_verb="mpAdminUnban",
+                           details=True),
             *confirm_modals(doc)]

@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../Target.h"
@@ -103,7 +103,7 @@ const idEventDef AI_FindEnemy						( "findEnemy", "f", 'e');
 void idAI::Event_Activate( idEntity *activator )											{ Activate( activator );}
 void idAI::Event_Touch( idEntity *other, trace_t *trace )									{ OnTouch( other, trace ); }
 void idAI::Event_SetEnemy( idEntity *ent )													{ if ( !ent ) ClearEnemy(); else SetEnemy( ent );}
-void idAI::Event_DirectDamage( idEntity *damageTarget, const char *damageDefName )			{ DirectDamage( damageDefName, damageTarget ); }
+void idAI::Event_DirectDamage( idEntity *damageTarget, const char *damageDefName )			{ if ( damageTarget ) DirectDamage( damageDefName, damageTarget ); }
 void idAI::Event_RadiusDamageFromJoint( const char *jointname, const char *damageDefName )	{ RadiusDamageFromJoint( jointname, damageDefName ); }
 void idAI::Event_CanBecomeSolid( void )														{ idThread::ReturnFloat( CanBecomeSolid() ); }
 void idAI::Event_BecomeSolid( void )														{ BecomeSolid(); }
@@ -151,6 +151,8 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_SetUndying,						idAI::Event_SetUndying )
 	EVENT( AI_EnableAutoBlink,					idAI::Event_EnableAutoBlink )
 	EVENT( AI_DisableAutoBlink,					idAI::Event_DisableAutoBlink )
+	EVENT( AI_EnableMovement,					idAI::Event_EnableMovement )
+	EVENT( AI_DisableMovement,					idAI::Event_DisableMovement )
 
 	// Scripted sequences
 	EVENT( AI_ScriptedMove,						idAI::Event_ScriptedMove )
@@ -206,7 +208,6 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_IsTethered,						idAI::Event_IsTethered )
 	EVENT( AI_IsWithinTether,					idAI::Event_IsWithinTether )
 	EVENT( EV_IsMoving,							idAI::Event_IsMoving )
-	EVENT( AI_TakeDamage,						idAI::Event_TakeDamage )
 	EVENT( AI_FindEnemy,						idAI::Event_FindEnemy )
 	EVENT( EV_SetKey,							idAI::Event_SetKey )
 	// RAVEN BEGIN
@@ -624,7 +625,8 @@ idAI::Event_SetAngles
 ================
 */
 void idAI::Event_SetAngles( idAngles const &ang ) {
-	move.current_yaw = ang.yaw;
+	move.current_yaw = idMath::AngleNormalize180( ang.yaw );
+	move.ideal_yaw = move.current_yaw;
 	viewAxis = idAngles( 0, move.current_yaw, 0 ).ToMat3();
 }
 
@@ -724,6 +726,10 @@ void idAI::Event_ClosestReachableEnemyOfEntity( idEntity *team_mate ) {
 	int		enemyAreaNum;
 	aasPath_t path;
 	
+	if ( !team_mate ) {
+		idThread::ReturnEntity( NULL );
+		return;
+	}
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 
 	if ( !team_mate->IsType( idActor::GetClassType() ) ) {
@@ -885,6 +891,8 @@ void idAI::Event_CanReachEnemy( void ) {
 				return;
 			}
 			enemyAct->GetAASLocation( aas, pos, toAreaNum );
+		} else if ( enemyEnt->GetFloorPos( 64.0f, pos ) ) {
+			toAreaNum = PointReachableAreaNum( pos );
 		}
 	}  else {
 		pos = enemyEnt->GetPhysics()->GetOrigin();
@@ -914,16 +922,21 @@ void idAI::Event_GetReachableEntityPosition( idEntity *ent ) {
 	int		toAreaNum;
 	idVec3	pos;
 
+	if ( !ent ) {
+		idThread::ReturnVector( vec3_origin );
+		return;
+	}
+
 	if ( move.moveType != MOVETYPE_FLY ) {
 		if ( !ent->GetFloorPos( 64.0f, pos ) ) {
-			idThread::ReturnInt( false );
+			idThread::ReturnVector( vec3_origin );
 			return;
 		}
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 
 		if ( ent->IsType( idActor::GetClassType() ) && static_cast<idActor *>( ent )->OnLadder() ) {
 // RAVEN END
-			idThread::ReturnInt( false );
+			idThread::ReturnVector( vec3_origin );
 			return;
 		}
 	} else {
@@ -1035,20 +1048,22 @@ idAI::Event_SetMoveSpeed
 ================
 */
 void idAI::Event_SetMoveSpeed ( int speed ) {
+	const bool hasRun  = HasAnim( ANIMCHANNEL_LEGS, "run" );
+	const bool hasWalk = HasAnim( ANIMCHANNEL_LEGS, "walk" );
 	switch ( speed ) {
 		case AIMOVESPEED_DEFAULT:
-			move.fl.noRun = false;
-			move.fl.noWalk = false;
+			move.fl.noRun = !hasRun;
+			move.fl.noWalk = !hasWalk;
 			break;
 			
 		case AIMOVESPEED_RUN:
-			move.fl.noRun = false;
-			move.fl.noWalk = true;
+			move.fl.noRun = !hasRun;
+			move.fl.noWalk = hasRun;
 			break;
 			
 		case AIMOVESPEED_WALK:
-			move.fl.noRun = true;
-			move.fl.noWalk = false;
+			move.fl.noRun = hasWalk;
+			move.fl.noWalk = !hasWalk;
 			break;
 	}
 }
@@ -1067,9 +1082,8 @@ void idAI::Event_SetPassivePrefix ( const char* prefix ) {
 idAI::Event_Attack
 ================
 */
-void idAI::Event_Attack( const char *attackName, const char *jointName ) {
-	Attack( attackName, animator.GetJointHandle( jointName ),
-			enemy.ent ); // , physicsObj.GetPushedLinearVelocity ( ) );
+void idAI::Event_Attack ( const char* attackName, const char* jointName ) { 
+	Attack ( attackName, GetCachedJointHandle ( jointName ), enemy.ent ); // , physicsObj.GetPushedLinearVelocity ( ) ); 
 }
 
 
@@ -1123,6 +1137,27 @@ void idAI::Event_SetKey( const char *key, const char *value ) {
 
 /*
 ================
+idAI::Event_EnableMovement
+================
+*/
+void idAI::Event_EnableMovement( void ) {
+	move.fl.disabled = false;
+	ForceTacticalUpdate();
+}
+
+/*
+================
+idAI::Event_DisableMovement
+================
+*/
+void idAI::Event_DisableMovement( void ) {
+	move.fl.disabled = true;
+	StopMove( MOVE_STATUS_DONE );
+	ForceTacticalUpdate();
+}
+
+/*
+================
 idAI::Event_PostSpawn
 ================
 */
@@ -1132,7 +1167,7 @@ void idAI::Event_PostSpawn( void ) {
 	if ( team == TEAM_MARINE ) {
 		//health /= 1.0f + gameLocal.GetDifficultyModifier( );
 
-		//buddies are a little more healthy on hard & warlord since the baddies deal so much more damage
+		//buddies are a little more healthy on hard & nightmare since the baddies deal so much more damage
 		switch ( g_skill.GetInteger() ) {
 		case 4:
 			health *= 1.6f;
@@ -1150,7 +1185,10 @@ void idAI::Event_PostSpawn( void ) {
 		default:
 			break;
 		}
-	} else {
+	} else if ( !gameLocal.isMultiplayer ) {
+		// openQ4 MP-26: the campaign's skill is not a multiplayer setting (it
+		// cannot be changed there, but kept whatever the campaign last left);
+		// Horde has its own difficulty (si_hordeDifficulty)
 		health *= 1.0f + gameLocal.GetDifficultyModifier( );
 	}
 	// RAVEN END

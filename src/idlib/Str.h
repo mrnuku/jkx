@@ -61,6 +61,7 @@ const int COLOR_INDEX_CONSOLE		= 10;
 const int COLOR_INDEX_RAINBOW_A		= 11;
 const int COLOR_INDEX_RAINBOW_Z		= COLOR_INDEX_RAINBOW_A + 25;
 const int COLOR_INDEX_COUNT			= COLOR_INDEX_RAINBOW_Z + 1;
+const int COLOR_RAINBOW_COUNT		= 26;
 
 // color escape string
 #define S_COLOR_DEFAULT				"^0"
@@ -352,6 +353,9 @@ public:
 	static bool			CharIsTab( byte c );
 	static int			ColorIndex( int c );
 	static idVec4 &		ColorForIndex( int i );
+	static const char *	RainbowRailTint( int index );
+	static int			ParseQLRailColorNumber( const char *tint );
+	static int			RailTintToRainbowIndex( const char *tint );
 
 	friend int			sprintf( idStr &dest, const char *fmt, ... );
 	friend int			vsprintf( idStr &dest, const char *fmt, va_list ap );
@@ -612,6 +616,9 @@ ID_INLINE char &idStr::operator[]( int index ) {
 ID_INLINE void idStr::operator=( const idStr &text ) {
 	int l;
 
+	if ( this == &text ) {
+		return;
+	}
 	l = text.Length();
 	EnsureAlloced( idStrAllocationDetail::SaturatingAdd( static_cast<size_t>( l ), 1 ), false );
 	memcpy( data, text.data, l );
@@ -872,11 +879,21 @@ ID_INLINE void idStr::Append( const char *text ) {
 	int i;
 
 	if ( text ) {
-		const size_t newLength = idStrAllocationDetail::SaturatingAdd( static_cast<size_t>( len ), strlen( text ) );
+		const size_t textLen = strlen( text );
+		const uintptr_t dataBegin = reinterpret_cast<uintptr_t>( data );
+		const uintptr_t dataEnd = dataBegin + static_cast<size_t>( len ) + 1;
+		const uintptr_t textAddr = reinterpret_cast<uintptr_t>( text );
+		// data is baseBuffer or a heap block, never NULL.
+		const bool aliased = ( textAddr >= dataBegin && textAddr < dataEnd );
+		const size_t aliasOffset = aliased ? static_cast<size_t>( textAddr - dataBegin ) : 0;
+
+		const size_t newLength = idStrAllocationDetail::SaturatingAdd( static_cast<size_t>( len ), textLen );
 		EnsureAlloced( idStrAllocationDetail::SaturatingAdd( newLength, 1 ) );
 		newLen = idLib::SizeToInt( newLength, "idStr::Append" );
-		for ( i = 0; text[ i ]; i++ ) {
-			data[ len + i ] = text[ i ];
+		const char *src = aliased ? ( data + aliasOffset ) : text;
+		const int copyLen = newLen - len;
+		for ( i = 0; i < copyLen; i++ ) {
+			data[ len + i ] = src[ i ];
 		}
 		len = newLen;
 		data[ len ] = '\0';
@@ -893,16 +910,27 @@ ID_INLINE void idStr::Append( const char *text, int l ) {
 	}
 
 	if ( text && l > 0 ) {
+		const uintptr_t dataBegin = reinterpret_cast<uintptr_t>( data );
+		const uintptr_t dataEnd = dataBegin + static_cast<size_t>( len ) + 1;
+		const uintptr_t textAddr = reinterpret_cast<uintptr_t>( text );
+		// data is baseBuffer or a heap block, never NULL.
+		const bool aliased = ( textAddr >= dataBegin && textAddr < dataEnd );
+		const size_t aliasOffset = aliased ? static_cast<size_t>( textAddr - dataBegin ) : 0;
+		const int oldLen = len;
+
 		const size_t newLength = idStrAllocationDetail::SaturatingAdd(
 			static_cast<size_t>( len ), static_cast<size_t>( l )
 		);
 		EnsureAlloced( idStrAllocationDetail::SaturatingAdd( newLength, 1 ) );
 		newLen = idLib::SizeToInt( newLength, "idStr::Append" );
+		const char *src = aliased ? ( data + aliasOffset ) : text;
+		const int maxReadable = aliased ? ( oldLen - static_cast<int>( aliasOffset ) ) : l;
+		const int copyLimit = ( l < maxReadable ) ? l : maxReadable;
 		// Test the bound before reading: callers pass exact-length buffers that
 		// are not NUL-terminated. An embedded NUL ends the copy, and the length
 		// then counts only the bytes copied, not the uninitialised tail.
-		for ( i = 0; i < l && text[ i ]; i++ ) {
-			data[ len + i ] = text[ i ];
+		for ( i = 0; i < copyLimit && src[ i ]; i++ ) {
+			data[ len + i ] = src[ i ];
 		}
 		len = ( i == l ) ? newLen : len + i;
 		data[ len ] = '\0';
@@ -930,10 +958,23 @@ ID_INLINE void idStr::Insert( const char a, int index ) {
 ID_INLINE void idStr::Insert( const char *text, int index ) {
 	int i, l, newLen;
 
+	if ( !text ) {
+		return;
+	}
+
 	if ( index < 0 ) {
 		index = 0;
 	} else if ( index > len ) {
 		index = len;
+	}
+
+	const uintptr_t dataBegin = reinterpret_cast<uintptr_t>( data );
+	const uintptr_t dataEnd = dataBegin + static_cast<size_t>( len ) + 1;
+	const uintptr_t textAddr = reinterpret_cast<uintptr_t>( text );
+	if ( data != NULL && textAddr >= dataBegin && textAddr < dataEnd ) {
+		idStr copy( text );
+		Insert( copy.c_str(), index );
+		return;
 	}
 
 	const size_t newLength = idStrAllocationDetail::SaturatingAdd( static_cast<size_t>( len ), strlen( text ) );

@@ -10,14 +10,15 @@ show each other. None of them changes the rules of the game. Each has its own
 setting, and each works in the Remastered, Minimal, Competitive and Classic HUD
 layouts unless it says otherwise.
 
-Set the HUD options and how you spectate in the menus, on **Multiplayer →
-Player Setup → HUD**, or in a match on the in-match menu's **Settings → HUD**:
-**Hit Sound**, **Crosshair Names**, **Crosshair Ammo**, **Item Timers**,
-**Team Locations**, **Local Clock**, **Spectator Speed** and **Follow View**.
-Your weapon order is on **Player Setup → Player → Weapon Order** and the
-in-match **Settings → Player**. Everything else here, and the same settings,
-can be typed in the console (`~`) or put in your `autoexec.cfg`. They are
-saved with your profile.
+Configure your multiplayer preferences in the menus under **Multiplayer →
+Preferences** (organized into **Gameplay**, **Audio**, **HUD**, and **Appearance**),
+or during a match from the Escape menu's **Settings** tab (**Player**,
+**Appearance**, **HUD**, **Audio**, and the **Preferences** button for the full
+page). Character profile settings (**Name**, **Clan Tag**, **Model**, **Marine
+Model**, **Strogg Model**, **Model Rotation**, **Rail Color**, and **Handicap**)
+live in **Multiplayer → Player Setup**. Every setting here can also be typed in
+the console (`~`) or placed in your `autoexec.cfg`, and is saved with your
+profile.
 
 ## Chat tokens
 
@@ -50,6 +51,44 @@ nearest landmark on the map: a weapon, a powerup, mega health, armour or a
 flag. A custom map that places `info_location` entities is named by them
 instead. `listLocations` in the console prints a map's landmarks and the name
 of the spot you are standing on.
+
+## The announcer
+
+**Announcer** (`g_announcer`) chooses whose voice calls the match.
+
+| Value | Announcer |
+| --- | --- |
+| `1` | openQ4's (default): everything Quake 4's says, plus round numbers, match point, round and match results, overtime, forfeits, timeouts and pauses, DeadZone control, One Flag CTF's flag, Freeze Tag, the Quad Hog, the last thirty and ten seconds and every power-up |
+| `0` | Quake 4's original announcer, saying exactly what it always has |
+
+As a spectator, openQ4's announcer tells you which team scored, took a flag
+or won. A tied team match is called a draw with either announcer.
+
+## Multiplayer audio levels
+
+Two dedicated volume sliders on **Multiplayer → Preferences → Audio** (and in-match
+**Settings → Audio**) let you balance multiplayer audio without affecting the
+single-player campaign:
+
+| Setting | Default | What it scales |
+| --- | --- | --- |
+| `s_announcerVolume` | `1.0` | Multiplayer announcer callouts and medal/award voices (`0` to `1`, displayed as `0%`–`100%`). Independent of campaign Dialogue Volume (`s_dialogueVolume`). |
+| `s_mpAmbientVolume` | `1.0` | Multiplayer map ambient loops, light hums, and ambient particle effects (`0` to `1`, displayed as `0%`–`100%`). Single-player ambience is unaffected. |
+
+## Score plums
+
+**Score Plums** (`hud_scorePlums`, on by default) replicates Quake III Arena's
+floating score indicators in multiplayer. Whenever you earn or lose points in a
+live match—frags, carrier kills, flag captures, returns and assists, assault
+points, Clan Arena damage points, Freeze Tag thaws, Horde kills, or penalties—the
+point delta (`+1`, `+3`, `+5`, `-1`, and so on) floats upward from the spot where
+the points were scored over four seconds and fades out over the last second.
+
+- Only you (and spectators following your view) see your score plums.
+- Score plums are hidden during warmup and countdown unless the server turns on
+  `si_warmupScoring 1`.
+- Turn them off on **Multiplayer → Preferences → HUD**, in-match **Settings → HUD**,
+  or with `hud_scorePlums 0`.
 
 ## Hit sounds by damage
 
@@ -110,13 +149,17 @@ this version on. Buying always switches to what you bought.
 | `hud_crosshairAmmo` | `0` | `1` shows the ammunition of the weapon in hand just right of the crosshair. It turns red when the weapon is low. |
 | `hud_crosshairNames` | `1` | Names the player under your crosshair: `0` nobody, `1` everyone, `2` team mates only. A team mate also shows health and armour. |
 
-## Team list locations
+## Team info
 
-In team modes the Competitive layout lists your team with each player's weapon,
-health and armour. Each row now also names where that player is, and the list
-stays accurate for team mates on the far side of the map: the server sends
-your own team's positions and vitals to you twice a second. Opponents are
-never sent. `hud_teamLocations 0` hides the names.
+The server sends you your own team's positions, health, armour and ammunition
+twice a second, so the Competitive scoreline stays accurate for team mates on
+the far side of the map. Opponents are never sent to players. On a casual
+server someone who chose to spectate is sent every player, so both sides'
+ammunition bars and vitals stay current; a managed match keeps its own rules.
+
+With the Competitive layout, the place each team mate stands is listed under
+your team's player tiles on the scoreline, beside their initials (a spectator
+sees both teams'). `hud_teamLocations 0` hides the places.
 
 ## Item timers
 
@@ -130,9 +173,12 @@ back, with `si_itemTimers`:
 | `2` | Everyone, players included |
 
 When you are allowed to see them, up to six timers appear at the right edge of
-the screen, the items a match turns on first. An item that is there shows its
-name in green; one that is gone shows the time until it returns. A timer shows
-`--` while a Classic mega health is still held by the player who took it.
+the screen, the items a match turns on first. Each shows the item's symbol and
+where it lies on the map, so two armours are easy to tell apart. An item that
+is there reads in green; one that is gone shows the time until it returns, its
+symbol dimmed, with a line underneath that fills in the item's colour as the
+respawn runs. A timer shows `--` while a Classic mega health is still held by
+the player who took it.
 
 `hud_itemTimers 0` hides the timers on your screen. The server sends the list
 only to the people it allows, so a player on a spectators-only server has
@@ -144,6 +190,44 @@ timers; see [Competitive Matches](competitive-matches.md).
 `hud_localClock 1` shows your computer's time at the right edge of the screen
 in 24-hour form, `2` in 12-hour form, `0` (the default) hides it. The match
 clock is unchanged.
+
+## 26-color rainbow text, railgun colors, and the color editor
+
+**After 0.15.0.** openQ4 replaces Quake 4's original 7-color rail picker and
+text palette with Quake Live's full 26-color rainbow palette: 24 spectral hues
+spaced every 15 degrees (`^a` red through `^x` crimson), pure white (`^y`), and
+gray (`^z`), alongside `^0` (reset to default) and existing `^1`–`^9`/`^cDDD`
+codes for backwards compatibility.
+
+- **Railgun color (`ui_hitscanTint`):** Drag or step the 26-stop rainbow color
+  slider (paired with a live current-color preview block) on **Multiplayer →
+  Player Setup** and the in-match **Settings → Player** tab, or pick from the
+  26 rainbow swatches in the classic menus. In the console, `ui_hitscanTint`
+  accepts either `"H S V"` values (default `"120 1 1"`) or Quake Live swatch
+  numbers `1`–`26`.
+- **In-menu text color editor:** Editing **Player Name** (`ui_name`, max 23
+  bytes), **Clan Tag** (`ui_clan`, max 12 bytes), **Server Name** (`si_name`,
+  max 25 bytes), or **Server MOTD** (`si_motd`, max 256 bytes) in the retained
+  menus hides raw caret escape symbols and opens a color editor popover right
+  beside the field:
+  - Click or drag across characters (or double-click a word / click **ALL**) to
+    select text, then click any swatch to paint the selection while keeping it
+    selected for rapid auditioning.
+  - With no selection active, clicking a swatch sets the active typing color
+    for the next characters you type.
+  - **GRADIENT** smoothly sweeps colors across your selection (or whole text)
+    while automatically adapting to the field's byte limit; clicking it again
+    cycles through curated Quake color ramps, or blends between two distinct
+    endpoint hues you painted.
+  - **DEFAULT** resets the selection or typing brush to the default color, and
+    **CLEAR** strips all color escapes.
+  - Live byte-budget telemetry (`used/max` and hover projections) shows the
+    exact optimized byte count and automatically disables swatches that would
+    exceed the setting's byte limit.
+  - Keyboard shortcuts while editing: `Alt+Left`/`Alt+Right` cycles swatches,
+    `Alt+0` resets to default, `Alt+G` applies a gradient, `Alt+Backspace`
+    clears colors, `Ctrl+Z`/`Ctrl+Y` undoes or redoes, and pasting color-coded
+    text (`^a...^z`) imports colors automatically.
 
 ## What a server may restrict
 

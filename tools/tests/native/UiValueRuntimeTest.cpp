@@ -211,6 +211,42 @@ static void ReadbackAndToggle(TestHost& host) {
 	ActionInvocation invocation;std::string error;Check(view.runtime.ResolveAction(proposal.action,invocation,error,&*proposal.proposal)&&std::get<double>(invocation.arguments.at("value"))==1.1,"runtime resolves exact typed input operand");
 	view.State({{"level",1.1}});view.Ack(proposal,true);view.Frame();Check(Near(view.BoxOf("slider-fill").width,110),"accepted slider readback changes fill");
 }
+// A page of settled widgets stands as its last frame left it: no style or
+// layout walk and no interaction refresh. A value changed from outside, an
+// open list and the frame after it closes still take the full pass.
+static void WidgetsAtRest(TestHost& host) {
+	View view(host);
+	const auto quiet=[&]{const auto stats=view.runtime.Statistics();return stats.layoutUpdates==0 && stats.interactionUpdates==0;};
+	for (int frame=0;frame<3;++frame) view.Frame();
+	Check(quiet() && !host.HasColour(0,1,0),"settled widgets skip layout and interaction");
+	view.State({{"flag",true}});view.Frame();
+	Check(view.runtime.Statistics().layoutUpdates>0 && host.HasColour(0,1,0),"a readback on a resting page repaints its widget");
+	view.State({{"level",1.5}});view.Frame();
+	Check(Near(view.BoxOf("slider-fill").width,150),"a resting slider follows its readback");
+	for (int frame=0;frame<2;++frame) view.Frame();
+	Check(quiet() && host.HasColour(0,1,0),"widgets rest again with their new values");
+	// Settled widgets let a recorded frame replay; an open list never does.
+	bool replayed=false;
+	for (int frame=0;frame<6 && !replayed;++frame) { view.Frame(); replayed=view.runtime.Statistics().frameReplays>0; }
+	Check(replayed && host.HasColour(0,1,0),"a page of settled widgets replays its recorded frame");
+	view.runtime.FocusControl("choice",view.time);view.Key(MenuInput::Accept);
+	for (int frame=0;frame<3;++frame) {
+		view.Frame();
+		Check(view.Widget("choice").popupOpen && view.runtime.Statistics().frameReplays==0,"an open list never replays a recorded frame");
+	}
+	view.Key(MenuInput::Back);view.Frame();
+	Check(!view.Widget("choice").popupOpen && view.runtime.Statistics().frameReplays==0,"the frame a list closes in draws afresh");
+	auto* closing=Rml::GetContext(0)->GetDocument(0)->GetElementById("popup");
+	const auto computed=[&]()->const Rml::ComputedValues&{return closing->GetComputedValues();};
+	Check(closing && computed().display()!=Rml::Style::Display::None && computed().pointer_events()==Rml::Style::PointerEvents::None,
+		"a closed list stays where it was while it fades, and takes no pointer");
+	// It fades out over popover.leave (80 ms, 10 ms frames here), then rests.
+	bool rested=false;
+	for (int frame=0;frame<14 && !rested;++frame) { view.Frame(); rested=quiet(); }
+	Check(rested,"a closed list leaves the page at rest");
+	Check(computed().display()==Rml::Style::Display::None && computed().pointer_events()!=Rml::Style::PointerEvents::None,
+		"then it is hidden and takes the pointer again when it next opens");
+}
 // The stock menu sounds (visual section 8, MOT-006): Focus once each time a
 // device event moves the lit control or option, never for frames, programs, a
 // finger, a held button or a pointer finding what the keys already lit;
@@ -297,6 +333,8 @@ static void ProjectedDragAndHandoff(TestHost& host) {
 static void PopupAndPersistence(TestHost& host) {
 	View view(host);view.runtime.FocusControl("choice",view.time);view.Key(MenuInput::Accept);view.Frame();
 	Check(view.Widget("choice").popupOpen && view.runtime.TakeActions().empty(),"opening choice does not propose a value");
+	// Past the list's entrance fade (popover.enter): the ink checks below compose settled opacity.
+	view.time+=.1;view.Frame();
 	const auto popup=view.BoxOf("popup"), anchor=view.BoxOf("choice");
 	Check(popup.y+popup.height<=anchor.y+.05 && popup.x>=0 && popup.x+popup.width<=640.05 && popup.height>=79,"popup escapes parent clip, flips above and clamps to viewport");
 	Check(host.fonts.contains({"choice-font",18})&&host.glyphs.contains('<')&&host.glyphs.contains('>'),"portal retains inherited font and translated markup characters remain text");
@@ -463,6 +501,8 @@ static void PaddedValueParts(TestHost& host) {
         Check(Near(clip->GetClientHeight(),lastBottom-firstTop)&&firstTop>=clipTop-.05&&lastBottom<=clipTop+clip->GetClientHeight()+.05,
             "padded popup clipping area contains exactly the requested complete rows");
         Check(popup.x>=0&&popup.y>=0&&popup.x+popup.width<=view.viewport.width+.05&&popup.y+popup.height<=view.viewport.height+.05,"padded popup stays within actual host viewport");
+        // Past the list's entrance fade (popover.enter), which repaints its opacity each frame.
+        view.time+=.1;view.Frame();
         const auto before=popup;view.Frame();popup=view.BoxOf("popup");
         Check(Near(before.x,popup.x)&&Near(before.y,popup.y)&&Near(before.width,popup.width)&&Near(before.height,popup.height)&&view.runtime.Statistics().geometryCompiles==0,"framed popup settles without repeated geometry work");
         Check(view.runtime.TakeActions().empty(),"padding changes never create accepted value proposals");
@@ -528,9 +568,41 @@ static void CountedStateLabels(TestHost& host) {
 	view.Key(MenuInput::Back);view.Frame();
 }
 
+static void RainbowSlider(TestHost& host) {
+	Json::Value source; source["format"]="retained-ui"; source["version"]=1; source["id"]="rainbow-runtime";
+	source["state"]["rail"]["type"]="number"; source["state"]["rail"]["initial"]=0;
+	auto root=Box("root",0,0,400,120); root["properties"]["font-family"]=Typed("font","root-font"); root["properties"]["font-size"]=Typed("length",12,"dp");
+	auto slider=Box("rail",20,20,320,40); AttachControl(source,slider,"slider","rail","number");
+	auto& control=slider["control"]; control["minimum"]=0; control["maximum"]=25; control["step"]=1; control["decimals"]=0;
+	control["orientation"]="horizontal"; control["rainbow"]=true;
+	control["parts"]["track"]="rail-track"; control["parts"]["thumb"]="rail-thumb";
+	control["parts"]["swatch"]="rail-swatch"; control["parts"]["thumbFill"]="rail-thumb-core";
+	auto swatch=Box("rail-swatch",0,8,24,24); Colour(swatch,{0,0,0,1});
+	auto track=Box("rail-track",36,8,260,24); Colour(track,{.1,.1,.1,1});
+	auto thumb=Box("rail-thumb",0,0,10,24); Colour(thumb,{.05,.05,.05,1});
+	auto core=Box("rail-thumb-core",2,4,6,16); Colour(core,{0,0,0,1});
+	thumb["children"].append(core); track["children"].append(thumb);
+	slider["children"].append(swatch); slider["children"].append(track);
+	root["children"].append(slider); source["root"]=root;
+	View view(host,Text(source));
+	Check(host.HasColour(1,0,0),"rainbow slider paints initial Red swatch and thumb core");
+	view.State({{"rail",8.0}}); view.Frame();
+	Check(host.HasColour(0,1,0) && !host.HasColour(1,0,0),"rainbow slider updates swatch and thumb core to authoritative Green");
+	const auto box=view.BoxOf("rail-track"), knob=view.BoxOf("rail-thumb");
+	const auto stopX=[&](int idx){ return box.x + knob.width*.5f + (idx/25.f)*(box.width - knob.width); };
+	view.Point(stopX(12),box.y+box.height*.5f); view.runtime.PointerButton(true,view.time); view.Frame();
+	Check(host.HasColour(0,1,1),"dragging rainbow slider updates swatch and thumb core live to Cyan before release");
+	view.Point(stopX(24),box.y+box.height*.5f); view.Frame();
+	Check(host.HasColour(1,1,1),"continued drag updates rainbow slider live to White before release");
+	view.runtime.PointerButton(false,view.time);
+	const auto action=view.Proposal("rail",24.0); view.Ack(action,true);
+	view.State({{"rail",-1.0}}); view.Frame();
+	Check(host.HasColour(74.f/255.f,80.f/255.f,52.f/255.f),"unset rainbow index falls back to muted olive swatch");
+}
+
 int main() {
 	TestHost host;PaddedValueParts(host);ReadbackAndToggle(host);ProjectedDragAndHandoff(host);PopupAndPersistence(host);ScrollBodyAndFocusReveal(host);PositionedOverflowBoundaries(host);
-	CountedStateLabels(host); SoundCues(host);
+	CountedStateLabels(host); RainbowSlider(host); SoundCues(host); WidgetsAtRest(host);
 	Check(host.errors==0,"real Runtime/RmlUi reports no errors");
 	std::printf("Value Runtime: %u checks passed\n",checks);
     return 0;

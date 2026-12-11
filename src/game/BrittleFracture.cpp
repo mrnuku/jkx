@@ -1,6 +1,6 @@
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 
@@ -719,13 +719,25 @@ void idBrittleFracture::ProjectDecal( const idVec3 &point, const idVec3 &dir, co
 		msg.WriteFloat( dir[0] );
 		msg.WriteFloat( dir[1] );
 		msg.WriteFloat( dir[2] );
-		ServerSendInstanceEvent( EVENT_PROJECT_DECAL, &msg, true, -1 );
+		// openQ4: saveEvent must be false - saved-event replay is unimplemented here, and asking for
+		// it used to drop the server on the first bullet to hit a pane
+		ServerSendInstanceEvent( EVENT_PROJECT_DECAL, &msg, false, -1 );
 	}
 
 	if ( gameLocal.isListenServer && gameLocal.GetLocalPlayer() ) {
 		if ( GetInstance() != gameLocal.GetLocalPlayer()->GetInstance() ) {
 			return;
 		}
+	}
+
+	// openQ4: everything below this point is presentation - a bullet-hole sound
+	// and a decal winding appended to each shard.  A dedicated server has no
+	// local player to show it to, and nothing ever frees those windings until the
+	// shard drops, so shooting a pane that never shatters grew the heap without
+	// bound.  It never showed before only because the saveEvent Error above
+	// killed the server on the first bullet.
+	if ( gameLocal.isServer && !gameLocal.isListenServer ) {
+		return;
 	}
 
 	if ( time >= gameLocal.time ) {
@@ -904,7 +916,8 @@ void idBrittleFracture::Shatter( const idVec3 &point, const idVec3 &impulse, con
 		msg.WriteFloat( impulse[0] );
 		msg.WriteFloat( impulse[1] );
 		msg.WriteFloat( impulse[2] );
-		ServerSendInstanceEvent( EVENT_SHATTER, &msg, true, -1 );
+		// openQ4: saveEvent must be false - see idBrittleFracture::ProjectDecal
+		ServerSendInstanceEvent( EVENT_SHATTER, &msg, false, -1 );
 	}
 
 	if ( time > ( gameLocal.time - SHARD_ALIVE_TIME ) ) {
@@ -955,8 +968,13 @@ void idBrittleFracture::DropFloatingIslands( const idVec3 &point, const idVec3 &
 	dir = impulse;
 	dir.Normalize();
 
+	if ( shards.Num() <= 0 ) {
+		return;
+	}
+
 	numIslands = 0;
-	queue = (shard_t **) _alloca16( shards.Num() * sizeof(shard_t **) );
+	OPENQ4_ALLOC16_SCRATCH( shard_t *, queueScratch, shards.Num() );
+	queue = queueScratch;
 	for ( i = 0; i < shards.Num(); i++ ) {
 		shards[i]->islandNum = 0;
 	}
@@ -981,7 +999,8 @@ void idBrittleFracture::DropFloatingIslands( const idVec3 &point, const idVec3 &
 			touchesEdge = true;
 		}
 
-		for ( curShard = queue[queueStart]; queueStart < queueEnd; curShard = queue[++queueStart] ) {
+		while ( queueStart < queueEnd ) {
+			curShard = queue[queueStart++];
 
 			for ( j = 0; j < curShard->neighbours.Num(); j++ ) {
 
@@ -1164,27 +1183,30 @@ void idBrittleFracture::CreateFractures( const idRenderModel *renderModel ) {
 // dluetscher: added support for MD5R meshes
 		srfTriangles_t * tri = surf->geometry;
 #ifdef _MD5R_SUPPORT
+		srfTriangles_t tempTri;
+		idList<glIndex_t> tempIndexes;
+		idList<idDrawVert> tempVerts;
 		if ( tri->primBatchMesh != NULL ) {
-
-			srfTriangles_t *tempTri = (srfTriangles_t *) _alloca16( sizeof(srfTriangles_t) );
-			memset( tempTri, 0, sizeof( srfTriangles_t ) );
+			memset( &tempTri, 0, sizeof( tempTri ) );
 
 			assert( tri->silTraceVerts != NULL );
 
-			tempTri->numVerts = tri->primBatchMesh->GetNumDrawVertices();
-			tempTri->numIndexes = tri->primBatchMesh->GetNumDrawIndices();
+			tempTri.numVerts = tri->primBatchMesh->GetNumDrawVertices();
+			tempTri.numIndexes = tri->primBatchMesh->GetNumDrawIndices();
 
-			tempTri->indexes = (glIndex_t *) _alloca16( tempTri->numIndexes * sizeof( tempTri->indexes[0] ) );
-			tempTri->verts = (idDrawVert *) _alloca16( tempTri->numVerts * sizeof( idDrawVert ) );
+			tempIndexes.SetNum( tempTri.numIndexes, false );
+			tempVerts.SetNum( tempTri.numVerts, false );
+			tempTri.indexes = tempIndexes.Ptr();
+			tempTri.verts = tempVerts.Ptr();
 
-			renderSystem->CopyPrimBatchTriangles(tempTri->verts, tempTri->indexes, tri->primBatchMesh, tri->silTraceVerts );
+			renderSystem->CopyPrimBatchTriangles( tempTri.verts, tempTri.indexes, tri->primBatchMesh, tri->silTraceVerts );
 
-			tri = tempTri;
+			tri = &tempTri;
 		}
 #endif
 // RAVEN END
 
-		for ( j = 0; j < surf->geometry->numIndexes; j += 3 ) {
+		for ( j = 0; j < tri->numIndexes; j += 3 ) {
 			w.Clear();
 			for ( k = 0; k < 3; k++ ) {
 // RAVEN BEGIN

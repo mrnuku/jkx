@@ -34,8 +34,12 @@ struct SoundWorld { bool paused=true; bool IsPaused() const { return paused; } v
 struct Game { const char* HandleGuiCommands(const char*) { assert(false); return ""; } } *game=nullptr;
 struct idSessionLocal {
     idUserInterface *guiTest=nullptr,*guiActive=nullptr,*guiMainMenu=nullptr,*guiRestartMenu=nullptr,
-        *guiMsgRestore=nullptr,*guiMsg=nullptr,*guiDemoMenu=nullptr,*guiIntro=nullptr,*guiTakeNotes=nullptr,
-        *guiSystem=nullptr,*guiSystemParent=nullptr;
+        *guiGameOver=nullptr,*guiMsgRestore=nullptr,*guiMsg=nullptr,*guiDemoMenu=nullptr,*guiIntro=nullptr,
+        *guiTakeNotes=nullptr,*guiSystem=nullptr,*guiSystemParent=nullptr;
+    // The start-up view a game start hands the screen to (Session.cpp); a GUI
+    // that opens over it ends it.
+    bool sessionStartView=false;
+    void EndStartView() { sessionStartView=false; }
     HandleGuiCommand_t guiHandle=nullptr;
     bool mapSpawned=false;
     int menuProfileSaveVarsMsec=0,menuProfileMainVarsMsec=0,legacyDispatches=0,soundSelections=0;
@@ -81,6 +85,11 @@ struct idSessionLocal {
     void UpdateRetainedSettingsPage() {}
     void PrefetchRetainedNextPages() {}
     void UpdateBrowserTooltip() {}
+    // The controller's notices, test panel and on-screen keyboard (PAD-01, PAD-07, PAD-05) have their own tests.
+    void UpdateControllerNotices() {}
+    void UpdateControllerTestPanel() {}
+    void UpdateOnScreenKeyboard() {}
+    bool OnScreenKeyboardEvent(const sysEvent_t*) { return false; }
     void PrecacheRetainedLevelshots(bool) {}
     bool RetainedSubpageEvent(const sysEvent_t*) { return false; }
     void HandleRetainedSessionRequest(idUserInterface*,const char*) { assert(false); }
@@ -96,6 +105,8 @@ struct idSessionLocal {
 };
 static void PumpControllerMenuNavigation(idSessionLocal*) {}
 static void PumpControllerDetailStick(idSessionLocal*) {}
+// VR's question, notices and setup (Session_vr.cpp): no delivery scenario has a headset.
+static void Session_UpdateVR() {}
 static void SyncMainMenuSettingsScrollPages(idUserInterface* gui) {
     if(gui)assert(uiManagerLocal.allocations.Find(static_cast<idUserInterfaceManaged*>(gui)));
 }
@@ -197,8 +208,9 @@ int main() {
             old->pendingActions={"dismiss","deactivation setting"};
         };
         next->onActivate=[&](bool active) { assert(active); ++activations; next->pendingActions={"activation setting"}; };
+        s.session.sessionStartView=true;
         s.session.SetGUI(next,nullptr);
-        assert(s.session.guiActive==next && next->active && !old->active);
+        assert(s.session.guiActive==next && next->active && !old->active && !s.session.sessionStartView);
         assert(deactivations==1 && activations==1);
         assert((applicationActions==std::vector<std::string>{"deactivation setting","activation setting"}));
         next->onActivate=[&](bool active) { assert(!active && !s.session.guiActive); next->pendingActions={"dismiss","exit setting"}; };
@@ -228,6 +240,12 @@ int main() {
         s.session.TestGUI("replacement.rui");
         assert(s.session.guiTest && std::string(s.session.guiTest->Name())=="replacement.rui");
         assert(applicationActions.back()=="replace cleanup" && active->active);
+    }
+    {
+        Scenario s;
+        // Closing every GUI keeps a game start's start-up view; only a GUI that opens ends it.
+        s.session.sessionStartView=true; s.session.SetGUI(nullptr,nullptr);
+        assert(s.session.sessionStartView && !s.session.guiActive);
     }
     {
         Scenario s;

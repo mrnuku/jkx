@@ -13,11 +13,11 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MULTIPLAYER_HEADER = ROOT / "src/mpgame/MultiplayerGame.h"
-MULTIPLAYER_SOURCE = ROOT / "src/mpgame/MultiplayerGame.cpp"
-OPERATIONS_SOURCE = ROOT / "src/mpgame/mp/match/MatchOperations.cpp"
-RECOVERY_HEADER = ROOT / "src/mpgame/mp/match/MatchSeriesRecovery.h"
-RECOVERY_SOURCE = ROOT / "src/mpgame/mp/match/MatchSeriesRecovery.cpp"
+MULTIPLAYER_HEADER = ROOT / "src/game/MultiplayerGame.h"
+MULTIPLAYER_SOURCE = ROOT / "src/game/MultiplayerGame.cpp"
+OPERATIONS_SOURCE = ROOT / "src/game/mp/match/MatchOperations.cpp"
+RECOVERY_HEADER = ROOT / "src/game/mp/match/MatchSeriesRecovery.h"
+RECOVERY_SOURCE = ROOT / "src/game/mp/match/MatchSeriesRecovery.cpp"
 
 
 def require(text: str, token: str, context: str) -> None:
@@ -505,42 +505,61 @@ def artifact_status_contract(multiplayer: str) -> None:
 
 def map_shutdown_contract(multiplayer: str) -> None:
     """Execute the actual teardown with map/entity lifetime checked at sealing."""
-    local = (ROOT / "src/mpgame/Game_local.cpp").read_text(encoding="utf-8")
+    local = (ROOT / "src/game/Game_local.cpp").read_text(encoding="utf-8")
     shutdown = function(local, "void idGameLocal::MapShutdown(", "map teardown")
     prepare = function(multiplayer, "void idMultiplayerGame::PrepareForMapShutdown(", "map evidence lifetime")
     harness = r'''
 #include <cassert>
 #include <string>
 #include <cstdio>
-enum { GAMESTATE_ACTIVE, GAMESTATE_SHUTDOWN, GAMESTATE_NOMAP, MAX_CLIENTS=32 };
+enum { GAMESTATE_UNINITIALIZED, GAMESTATE_ACTIVE, GAMESTATE_SHUTDOWN, GAMESTATE_NOMAP, MAX_CLIENTS=32 };
+namespace jk2 { void ClearAlertEvents(){} void ClearSquads(){} }
+struct { bool IsEmpty() const {return true;} const char* c_str() const {return "";} void Clear(){} } gravityBeforeOutcastMap;
+struct { void SetString(const char*){} } g_gravity;
+struct { void MapShutdown(){} } gameCameraRig;
 struct Passive {
     void OnMapShutdown(){} void ShutdownSpecialEffects(){} void ShutdownPlaybacks(){}
     void Shutdown(){} void ShutdownInstances(){} void Clear(){} void Restart(){}
-    void PurgeModels(){} void FreeMap(const char*){}
-} passive, botManager, gameDebug, gameLogLocal, pvs, clip, instancesEntityIndexWatermarks,
+    void PurgeModels(){} void FreeMap(const char*){} void UnMarkAllReachBlocked(){}
+} passive, botManager, aiManager, gameDebug, gameLogLocal, pvs, clip, instancesEntityIndexWatermarks,
   program, *soundSystem=&passive, *renderSystem=&passive, *gameEdit=&passive,
   *iconManager=&passive, *collisionModelManager=&passive;
 struct idEvent { static void ClearEventList(){} };
 struct idClipModel { static void ClearTraceModelCache(){} };
+struct idAI { static void FreeObstacleAvoidanceNodes(){} };
 // This match-evidence fixture has no active save restore. Ownership and
 // attachment teardown are exercised by savegame_restore_cleanup.py.
 struct idRestoreGame { static void PrepareMapShutdown(){} static void DeleteOrphanedObjects(){} };
 struct idSaveGame { static void ClearDictionaryCache(){} };
+// No aim assistance outlives the map (PAD-03): the teardown resets its cvars.
+struct CVarSystem { int floats=0; void SetCVarFloat(const char*,float){++floats;} } cvars, *cvarSystem=&cvars;
 // The Classic ruleset's definition overlay comes off at teardown (ClassicRules.cpp).
 struct rvClassicRules { static void RevertDefinitions(){} };
 // A multiplayer server that stops gives its map's database settings back (MapDatabaseHost.cpp).
 struct MapDatabaseHost { int shutdowns=0; void ServerMapShutdown(){++shutdowns;} } mpMapHost;
-struct MapName : std::string { using std::string::operator=; void Clear(){clear();} };
+struct MapName : std::string {
+    using std::string::operator=;
+    void Clear(){clear();}
+    bool IsEmpty() const {return empty();}
+};
+struct Dict { int keys=0; void Clear(){keys=0;} };
+// The match log and live-event stream are files of the outgoing map (mpLiveEventStream::Close).
+struct EventStream { int closes=0; void Close(){++closes;} };
 struct idMultiplayerGame {
     int seals=0; bool succeeds=true;
+    EventStream matchLog, liveEvents;
+    int mapResourceReleases=0; void *renderWorldAtRelease=nullptr;
     bool FinalizeMatchEvidence(bool);
     void PrepareForMapShutdown();
+    void ShutdownMapResources();
 };
 struct idGameLocal {
     bool isServer=false, isMultiplayer=false, inCinematic=false, entitiesAlive=true, classicRuleset=false;
     int gamestate=GAMESTATE_ACTIVE, clientInstanceFirstFreeIndex=0, warnings=0;
     void *camera=nullptr, *portalSky=nullptr, *gameRenderWorld=nullptr;
-    MapName mapFileName;
+    void *demo_hud=nullptr, *demo_mphud=nullptr;
+    MapName mapFileName, mapFileNameStripped, sessionCommand;
+    Dict spawnArgs;
     idMultiplayerGame mpGame;
     const char *GetMapName(){return mapFileName.c_str();}
     void Printf(const char*){}
@@ -554,6 +573,13 @@ struct idGameLocal {
     // MP-18: a multiplayer server whose map ends forgets a serverShutdown that already stopped it
     int shutdownMapsEnded=0;
     void ServerShutdownMapEnded(){++shutdownMapsEnded;}
+    // CORE-07: one game module; this fixture is its network-play mode
+    bool mpInteractionsGenerated=false;
+    bool IsMultiplayerMode() const {return true;}
+    void ResetSpecialEffects(){}
+    // the sound world's liquid test points into the module and is taken back
+    int soundHookReleases=0;
+    void ReleaseSoundWorldHooks(){++soundHookReleases;}
     void MapShutdown();
 } gameLocal;
 bool idMultiplayerGame::FinalizeMatchEvidence(bool aborted) {
@@ -561,14 +587,24 @@ bool idMultiplayerGame::FinalizeMatchEvidence(bool aborted) {
     assert(std::string(gameLocal.GetMapName())=="mp/q4dm5");
     ++seals; return succeeds;
 }
+void idMultiplayerGame::ShutdownMapResources() {
+    ++mapResourceReleases;
+    renderWorldAtRelease=gameLocal.gameRenderWorld;
+}
+static void Player_ResetAimAssist() {}
 @PREPARE@
 @SHUTDOWN@
+static int renderWorld;
 int main() {
     for (int mask=0; mask<16; ++mask) {
         gameLocal=idGameLocal{};
         gameLocal.isServer=(mask&1)!=0;
         gameLocal.isMultiplayer=(mask&2)!=0;
-        if(mask&4) gameLocal.mapFileName="mp/q4dm5";
+        if(mask&4) { gameLocal.mapFileName="mp/q4dm5"; gameLocal.mapFileNameStripped="q4dm5"; }
+        gameLocal.gameRenderWorld=&renderWorld;
+        gameLocal.demo_hud=gameLocal.demo_mphud=&renderWorld;
+        gameLocal.spawnArgs.keys=2;
+        gameLocal.sessionCommand="disconnect";
         gameLocal.mpGame.succeeds=(mask&8)!=0;
         const int expected=(mask&7)==7 ? 1:0;
         const int databaseShutdowns=mpMapHost.shutdowns;
@@ -577,15 +613,43 @@ int main() {
         assert(mpMapHost.shutdowns==databaseShutdowns+((mask&3)==3 ? 1:0));
         assert(gameLocal.shutdownMapsEnded==((mask&3)==3 ? 1:0));
         assert(gameLocal.warnings==((mask==7) ? 1:0));
-        assert(!gameLocal.entitiesAlive && gameLocal.mapFileName.empty());
-        assert(gameLocal.gamestate==GAMESTATE_NOMAP);
+        assert(!gameLocal.entitiesAlive && gameLocal.mapFileName.empty() && gameLocal.mapFileNameStripped.empty());
+        assert(gameLocal.gamestate==GAMESTATE_NOMAP && gameLocal.gameRenderWorld==nullptr);
         assert(gameLocal.entityDefCacheClears==1);
-        // Session unload and module shutdown may request teardown twice.
+        assert(gameLocal.soundHookReleases==1);
+        // The outgoing map's event streams close, and its lights and GUIs are released
+        // while its render world still exists.
+        assert(gameLocal.mpGame.matchLog.closes==1 && gameLocal.mpGame.liveEvents.closes==1);
+        assert(gameLocal.mpGame.mapResourceReleases==1 && gameLocal.mpGame.renderWorldAtRelease==&renderWorld);
+        assert(!gameLocal.demo_hud && !gameLocal.demo_mphud);
+        assert(gameLocal.spawnArgs.keys==0 && gameLocal.sessionCommand.empty());
+        // Session unload and module shutdown may request teardown twice; the repeat is a no-op.
+        const int cvarWrites=cvars.floats;
         gameLocal.MapShutdown();
-        assert(gameLocal.mpGame.seals==expected);
-        assert(gameLocal.entityDefCacheClears==2);
+        assert(gameLocal.mpGame.seals==expected && gameLocal.warnings==((mask==7) ? 1:0));
+        assert(gameLocal.entityDefCacheClears==1 && gameLocal.soundHookReleases==1 && cvars.floats==cvarWrites);
+        assert(mpMapHost.shutdowns==databaseShutdowns+((mask&3)==3 ? 1:0));
+        assert(gameLocal.shutdownMapsEnded==((mask&3)==3 ? 1:0));
+        assert(gameLocal.mpGame.matchLog.closes==1 && gameLocal.mpGame.mapResourceReleases==1);
     }
-    puts("map shutdown lifetime: PASS (16 cases)");
+    // Nothing was ever loaded: teardown does nothing.
+    gameLocal=idGameLocal{};
+    gameLocal.gamestate=GAMESTATE_UNINITIALIZED;
+    const int idleCvarWrites=cvars.floats;
+    gameLocal.MapShutdown();
+    assert(gameLocal.entityDefCacheClears==0 && gameLocal.mpGame.mapResourceReleases==0);
+    assert(cvars.floats==idleCvarWrites && gameLocal.gamestate==GAMESTATE_UNINITIALIZED);
+    // A failed load that left a render world or a map name behind is still torn down.
+    for (int leftover=0; leftover<2; ++leftover) {
+        gameLocal=idGameLocal{};
+        gameLocal.gamestate=GAMESTATE_NOMAP;
+        if (leftover==0) gameLocal.gameRenderWorld=&renderWorld; else gameLocal.mapFileName="mp/q4dm5";
+        gameLocal.MapShutdown();
+        assert(gameLocal.entityDefCacheClears==1 && gameLocal.mpGame.mapResourceReleases==1);
+        assert(gameLocal.gameRenderWorld==nullptr && gameLocal.mapFileName.empty());
+        assert(gameLocal.gamestate==GAMESTATE_NOMAP);
+    }
+    puts("map shutdown lifetime: PASS (16 cases, repeat teardown, failed-load leftovers)");
 }
 '''.replace("@PREPARE@", prepare).replace("@SHUTDOWN@", shutdown)
     compiler = next((p for n in ("clang++", "g++", "c++") if (p := shutil.which(n))), None)
@@ -788,7 +852,7 @@ def map_asset_preflight_contract(multiplayer: str) -> None:
     scheduling = function(multiplayer,
         "bool idMultiplayerGame::ScheduleCompetitionSeriesMap", "map asset preflight")
     harness = r'''
-#include "mpgame/mp/match/MatchSeries.h"
+#include "game/mp/match/MatchSeries.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -972,7 +1036,7 @@ int main() {
         subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
                         *shlex.split(os.environ.get("CXXFLAGS", "")),
                         "-DMP_MATCH_SERIES_STANDALONE_TEST", f"-I{ROOT / 'src'}",
-                        str(cpp), str(ROOT / "src/mpgame/mp/match/MatchSeries.cpp"),
+                        str(cpp), str(ROOT / "src/game/mp/match/MatchSeries.cpp"),
                         "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
 

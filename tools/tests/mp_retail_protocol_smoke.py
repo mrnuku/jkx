@@ -39,7 +39,7 @@ from mp_round_remote_smoke import read_log, verify_runtime_is_current, write_scr
 
 ROOT = Path(__file__).resolve().parents[2]
 SUFFIX = ".exe" if os.name == "nt" else ""
-OPENQ4_PROTOCOL = (2, 42)
+OPENQ4_PROTOCOL = (2, 43)
 RETAIL_PROTOCOL = (2, 85)
 
 
@@ -114,7 +114,7 @@ def main() -> int:
     verify_runtime_is_current(runtime)
     paths = {
         "engine": runtime / f"openQ4-client_x64{SUFFIX}", "dedicated": runtime / f"openQ4-ded_x64{SUFFIX}",
-        "game_mp": runtime / "baseoq4/game-mp_x64.dll", "pak0": runtime / "baseoq4/pak0.pk4",
+        "game_mp": runtime / "baseoq4/game_x64.dll", "pak0": runtime / "baseoq4/pak0.pk4",
         "pak1": runtime / "baseoq4/pak1.pk4",
     }
     retail_paths = {"Quake4Ded.exe": retail / "Quake4Ded.exe", "Quake4.exe": retail / "Quake4.exe",
@@ -225,7 +225,10 @@ def main() -> int:
         }
         launch("client", [str(paths["engine"]), *[part for key, value in cvars.items() for part in ("+set", key, value)],
                           "+exec", "retail_client.cfg"], runtime)
-        refusal = re.compile(r"server (?:127\.0\.0\.1|localhost):%d uses protocol 2\.85, expected 2\.41 - connection refused" % retail_port)
+        refusal = re.compile(
+            r"server (?:127\.0\.0\.1|localhost):%d uses protocol %d\.%d, expected %d\.%d - connection refused"
+            % (retail_port, *RETAIL_PROTOCOL, *OPENQ4_PROTOCOL)
+        )
         mod_refusal = re.compile(r"The server requires mod 'q4mp'[^\n]*")
         deadline = time.monotonic() + args.startup_timeout
         outcome_at = None
@@ -242,7 +245,11 @@ def main() -> int:
         text = read_log(client_log)
         scan = text.partition("RETAIL_SCAN_DONE")[0]
         after = text.partition("RETAIL_CONNECT_ISSUED")[2]
-        ignored = re.search(r"server (?:127\.0\.0\.1|localhost):%d ignored - protocol 2\.85, expected 2\.41" % retail_port, scan)
+        ignored = re.search(
+            r"server (?:127\.0\.0\.1|localhost):%d ignored - protocol %d\.%d, expected %d\.%d"
+            % (retail_port, *RETAIL_PROTOCOL, *OPENQ4_PROTOCOL),
+            scan,
+        )
         listed = re.search(r"^\s*\d+: .* \((?:127\.0\.0\.1|localhost):%d\)\s*$" % retail_port, scan, re.MULTILINE)
         refused = refusal.search(after)
         tail = after[refused.end():] if refused else ""

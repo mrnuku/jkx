@@ -76,7 +76,7 @@ public:
 // RAVEN BEGIN
 // bdube: added
 	virtual float				AreaRadius( int areaNum ) const;
-	virtual const idBounds &	AreaBounds( int areaNum ) const;
+	virtual const idBounds &		AreaBounds( int areaNum ) const;
 	virtual float				AreaCeiling( int areaNum ) const;
 // RAVEN END
 	virtual int					AreaFlags( int areaNum ) const;
@@ -130,9 +130,16 @@ private:	// routing data
 	unsigned short *			goalAreaTravelTimes;	// travel times to goal areas
 	unsigned short *			areaTravelTimes;		// travel times through the areas
 	int							numAreaTravelTimes;		// number of area travel times
+	idReachability **			areaReachTable;			// flat O(1) reachability lookup table across all areas
+	int *						areaReachOffset;		// start index into areaReachTable per area
+	unsigned char *				areaReachCount;			// number of reachabilities per area
 	mutable idRoutingCache *	cacheListStart;			// start of list with cache sorted from oldest to newest
 	mutable idRoutingCache *	cacheListEnd;			// end of list with cache sorted from oldest to newest
 	mutable int					totalCacheMemory;		// total cache memory used
+	mutable int					numPortalCaches;		// active entries in portalCacheIndex
+	mutable idList<unsigned int> wallEdgeVisitedStamp;	// reusable BFS visit stamps for GetWallEdges
+	mutable unsigned int		wallEdgeVisitToken;		// monotonic stamp token for wallEdgeVisitedStamp
+	mutable idList<int>			wallEdgeAreaQueue;		// reusable BFS queue for GetWallEdges
 	idList<idRoutingObstacle *>	obstacleList;			// list with obstacles
 
 private:	// routing

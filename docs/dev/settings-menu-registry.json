@@ -597,11 +597,11 @@
       "label_key": "#str_200115",
       "target_type": "bind",
       "target": "_impulse15",
-      "default": "];MWHEELUP;JOY11",
+      "default": "];MWHEELUP;JOY12",
       "default_keys": [
         "]",
         "MWHEELUP",
-        "JOY11"
+        "JOY12"
       ],
       "restart_required": false,
       "accessibility": "Focusable bindDef row that captures the next key or button for this command."
@@ -621,11 +621,11 @@
       "label_key": "#str_200116",
       "target_type": "bind",
       "target": "_impulse14",
-      "default": "[;MWHEELDOWN;JOY12",
+      "default": "[;MWHEELDOWN;JOY11",
       "default_keys": [
         "[",
         "MWHEELDOWN",
-        "JOY12"
+        "JOY11"
       ],
       "restart_required": false,
       "accessibility": "Focusable bindDef row that captures the next key or button for this command."
@@ -1158,6 +1158,26 @@
       "accessibility": "Focusable bindDef row that captures the next key or button for this command."
     },
     {
+      "id": "controls.other.other-video",
+      "pane": "Controls",
+      "section": "Other",
+      "path": "Settings > Controls > Other > Record Video",
+      "source": "controls",
+      "container": "p_set_ctrls_other",
+      "widgets": [
+        "set_ctrls_other_video_key",
+        "set_ctrls_other_video"
+      ],
+      "widget_type": "bind",
+      "label_key": "#str_232913",
+      "target_type": "bind",
+      "target": "toggleVideo",
+      "default": "unbound",
+      "default_keys": [],
+      "restart_required": false,
+      "accessibility": "Focusable bindDef row that captures the next key or button for this command."
+    },
+    {
       "id": "audio.sound_volume",
       "pane": "Audio",
       "section": "Levels",
@@ -1299,9 +1319,32 @@
       ],
       "target_type": "cvar",
       "target": "s_openALHRTF",
-      "default": "0",
+      "default": "1",
       "restart_required": false,
       "accessibility": "Standard focusable choiceDef row."
+    },
+    {
+      "id": "audio.original_game_sound",
+      "pane": "Audio",
+      "section": "Effects",
+      "path": "Settings > Audio > Effects > Original Game Sound",
+      "source": "audio",
+      "container": "set_audio_retail",
+      "widgets": [
+        "set_audio_retail_val"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_233572",
+      "choices_key": "#str_200059",
+      "values": [
+        "0",
+        "1"
+      ],
+      "target_type": "cvar",
+      "target": "s_retailUpsampling",
+      "default": "0",
+      "restart_required": false,
+      "accessibility": "Standard focusable choiceDef row. Restarts the sound system on release, as the device rows do."
     },
     {
       "id": "audio.music_volume",
@@ -2398,36 +2441,15 @@
         "0",
         "1",
         "2",
-        "3"
+        "3",
+        "4",
+        "5"
       ],
       "target_type": "cvar",
       "target": "g_simpleItems",
       "default": "0",
       "restart_required": false,
-      "accessibility": "Focusable four-style choiceDef row; the setting is client-side and takes effect without a restart."
-    },
-    {
-      "id": "game.opponent_weapon_style",
-      "pane": "Game Options",
-      "section": "Gameplay And View",
-      "path": "Settings > Game Options > Gameplay And View > Opponent Weapon Style",
-      "source": "game",
-      "container": "set_game_opponentweaponstyle",
-      "widgets": [
-        "set_game_opponentweaponstyle_value"
-      ],
-      "widget_type": "choice",
-      "label_key": "#str_41217",
-      "choices_key": "#str_41218",
-      "values": [
-        "0",
-        "1"
-      ],
-      "target_type": "cvar",
-      "target": "g_mpFlatOpponentWeapons",
-      "default": "0",
-      "restart_required": false,
-      "accessibility": "Focusable client-side choiceDef row that leaves view weapons unchanged."
+      "accessibility": "Focusable six-style choiceDef row; the setting is client-side, applies to pickups and optionally opponent-held world weapons (never view weapons), and takes effect without a restart."
     },
     {
       "id": "game.mouse.invert",
@@ -3448,17 +3470,18 @@
       "choices_key": "#str_231776",
       "values": [
         "0",
-        "1"
+        "1",
+        "2"
       ],
       "target_type": "cvar",
       "target": "r_screenshotFormat",
       "default": "0",
       "cvar_range": {
         "low": "0",
-        "high": "1"
+        "high": "2"
       },
       "restart_required": false,
-      "accessibility": "Standard focusable choiceDef row. TGA or PNG for the numbered screenshots F12 saves from the next one on; screenshot <name>.png always writes a PNG."
+      "accessibility": "Standard focusable choiceDef row. TGA, PNG or JPG for the numbered screenshots F12 saves from the next one on; explicit .png or .jpg/.jpeg names always write that format."
     },
     {
       "id": "game.crosshair_color",
@@ -4215,16 +4238,17 @@
       ],
       "widget_type": "choice",
       "label_key": "#str_230121",
-      "choices_key": "#str_200246",
+      "choices_key": "#str_233505",
       "values": [
         "0",
-        "1"
+        "1",
+        "2"
       ],
       "target_type": "cvar",
       "target": "vr_enable",
       "default": "0",
       "restart_required": false,
-      "accessibility": "Focusable choiceDef row. Starts or ends the OpenXR session at once (OpenGL renderer)."
+      "accessibility": "Focusable choiceDef row. Off asks no runtime, On starts or ends the OpenXR session at once, Automatic plays in VR when a headset answers at launch."
     },
     {
       "id": "game.vr_aimmode",
@@ -4531,6 +4555,422 @@
       "default": "2",
       "restart_required": false,
       "accessibility": "Focusable choiceDef row. Chooses whether the headset shows the player's own body: none, legs and torso, or with arms that reach the hands."
+    },
+    {
+      "id": "game.vr_hud",
+      "pane": "Game Options",
+      "section": "Virtual Reality",
+      "path": "Settings > Game Options > Virtual Reality > Status Display",
+      "source": "game",
+      "container": "set_game_vr_hud",
+      "widgets": [
+        "set_game_vr_hud_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_233560",
+      "choices_key": "#str_233561",
+      "values": [
+        "1",
+        "0"
+      ],
+      "target_type": "cvar",
+      "target": "vr_hudMode",
+      "default": "1",
+      "restart_required": false,
+      "accessibility": "Focusable choiceDef row. Chooses whether the headset shows health, armor and ammunition on the wrists or the whole HUD in front of the eyes."
+    },
+    {
+      "id": "game.vr_hrtf",
+      "pane": "Game Options",
+      "section": "Virtual Reality",
+      "path": "Settings > Game Options > Virtual Reality > Headset 3D Audio",
+      "source": "game",
+      "container": "set_game_vr_hrtf",
+      "widgets": [
+        "set_game_vr_hrtf_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_233570",
+      "choices_key": "#str_200246",
+      "values": [
+        "0",
+        "1"
+      ],
+      "target_type": "cvar",
+      "target": "vr_hrtf",
+      "default": "1",
+      "restart_required": false,
+      "accessibility": "Focusable choiceDef row. Chooses whether a headset session uses 3D headphone audio by itself or follows the Audio page's Headphone HRTF."
+    },
+    {
+      "id": "game.vr_weaponpitch",
+      "pane": "Game Options",
+      "section": "Virtual Reality",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > Virtual Reality > Weapon Aim Pitch",
+      "container": "set_game_vr_weaponpitch",
+      "widgets": [
+        "set_game_vr_weaponpitch_slider_bar",
+        "set_game_vr_weaponpitch_value"
+      ],
+      "edit_fields": [
+        {
+          "name": "set_game_vr_weaponpitch_value",
+          "maxchars": 4
+        }
+      ],
+      "widget_type": "slider_edit",
+      "label_key": "#str_234134",
+      "target": "vr_weaponPitch",
+      "default": "0",
+      "ui_range": {
+        "low": "-45",
+        "high": "45",
+        "step": "1"
+      },
+      "accessibility": "Focusable sliderDef and numeric editDef row. Tilts hand-aimed VR weapons and shots up or down in degrees."
+    },
+    {
+      "id": "game.vr_weaponyaw",
+      "pane": "Game Options",
+      "section": "Virtual Reality",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > Virtual Reality > Weapon Aim Yaw",
+      "container": "set_game_vr_weaponyaw",
+      "widgets": [
+        "set_game_vr_weaponyaw_slider_bar",
+        "set_game_vr_weaponyaw_value"
+      ],
+      "edit_fields": [
+        {
+          "name": "set_game_vr_weaponyaw_value",
+          "maxchars": 4
+        }
+      ],
+      "widget_type": "slider_edit",
+      "label_key": "#str_234136",
+      "target": "vr_weaponYaw",
+      "default": "0",
+      "ui_range": {
+        "low": "-30",
+        "high": "30",
+        "step": "1"
+      },
+      "accessibility": "Focusable sliderDef and numeric editDef row. Turns hand-aimed VR weapons and shots left or right in degrees."
+    },
+    {
+      "id": "game.vr_hudwidth",
+      "pane": "Game Options",
+      "section": "Virtual Reality",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > Virtual Reality > VR HUD Size",
+      "container": "set_game_vr_hudwidth",
+      "widgets": [
+        "set_game_vr_hudwidth_slider_bar",
+        "set_game_vr_hudwidth_value"
+      ],
+      "edit_fields": [
+        {
+          "name": "set_game_vr_hudwidth_value",
+          "maxchars": 4
+        }
+      ],
+      "widget_type": "slider_edit",
+      "label_key": "#str_234138",
+      "target": "vr_hudWidth",
+      "default": "2.0",
+      "ui_range": {
+        "low": "0.8",
+        "high": "3.0",
+        "step": "0.1"
+      },
+      "accessibility": "Focusable sliderDef and numeric editDef row. Width in metres of the floating VR HUD layer."
+    },
+    {
+      "id": "game.videoformat",
+      "pane": "Game Options",
+      "section": "Video Capture",
+      "path": "Settings > Game Options > Video Capture > Video Format",
+      "source": "game",
+      "container": "set_game_videoformat",
+      "widgets": [
+        "set_game_videoformat_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_232903",
+      "choices_key": "#str_232904",
+      "values": [
+        "mp4",
+        "mkv",
+        "webm",
+        "mov",
+        "avi",
+        "gif"
+      ],
+      "target_type": "cvar",
+      "target": "com_videoFormat",
+      "default": "mp4",
+      "restart_required": false,
+      "accessibility": "Focusable choiceDef row. Chooses the recording's file format; MKV, WebM, MOV and GIF need FFmpeg, and without it the recording is a Motion JPEG AVI."
+    },
+    {
+      "id": "game.videoquality",
+      "pane": "Game Options",
+      "section": "Video Capture",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > Video Capture > Video Quality",
+      "container": "set_game_videoquality",
+      "widgets": [
+        "set_game_videoquality_slider_bar",
+        "set_game_videoquality_value"
+      ],
+      "edit_fields": [
+        {
+          "name": "set_game_videoquality_value",
+          "maxchars": 3
+        }
+      ],
+      "widget_type": "slider_edit",
+      "label_key": "#str_232905",
+      "target": "com_videoQuality",
+      "default": "80",
+      "ui_range": {
+        "low": "1",
+        "high": "100",
+        "step": "1"
+      },
+      "cvar_range": {
+        "low": "1",
+        "high": "100"
+      },
+      "accessibility": "Slider with paired edit field. 1 makes the smallest file, 100 the best picture; 80 is close to the screen."
+    },
+    {
+      "id": "game.videofps",
+      "pane": "Game Options",
+      "section": "Video Capture",
+      "path": "Settings > Game Options > Video Capture > Video Frame Rate",
+      "source": "game",
+      "container": "set_game_videofps",
+      "widgets": [
+        "set_game_videofps_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_232906",
+      "choices_key": "#str_232907",
+      "values": [
+        "24",
+        "30",
+        "60",
+        "120"
+      ],
+      "target_type": "cvar",
+      "target": "com_videoFPS",
+      "default": "60",
+      "restart_required": false,
+      "accessibility": "Focusable choiceDef row. Frames a second; 30 and 60 record frame-exact offline, 24 and 120 follow the clock."
+    },
+    {
+      "id": "game.videoheight",
+      "pane": "Game Options",
+      "section": "Video Capture",
+      "path": "Settings > Game Options > Video Capture > Video Resolution",
+      "source": "game",
+      "container": "set_game_videoheight",
+      "widgets": [
+        "set_game_videoheight_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_232908",
+      "choices_key": "#str_232909",
+      "values": [
+        "0",
+        "480",
+        "720",
+        "1080",
+        "1440",
+        "2160"
+      ],
+      "target_type": "cvar",
+      "target": "com_videoHeight",
+      "default": "0",
+      "restart_required": false,
+      "accessibility": "Focusable choiceDef row. Records at the window's size, or scales down to the chosen height keeping the window's shape."
+    },
+    {
+      "id": "game.videoaudio",
+      "pane": "Game Options",
+      "section": "Video Capture",
+      "path": "Settings > Game Options > Video Capture > Record Sound",
+      "source": "game",
+      "container": "set_game_videoaudio",
+      "widgets": [
+        "set_game_videoaudio_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_232910",
+      "choices_key": "#str_200059",
+      "values": [
+        "0",
+        "1"
+      ],
+      "target_type": "cvar",
+      "target": "com_videoAudio",
+      "default": "1",
+      "restart_required": false,
+      "accessibility": "Focusable choiceDef row. Records the game's sound with the video; GIFs have no sound."
+    },
+    {
+      "id": "game.videotiming",
+      "pane": "Game Options",
+      "section": "Video Capture",
+      "path": "Settings > Game Options > Video Capture > Video Timing",
+      "source": "game",
+      "container": "set_game_videotiming",
+      "widgets": [
+        "set_game_videotiming_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_232911",
+      "choices_key": "#str_232912",
+      "values": [
+        "auto",
+        "fixed",
+        "realtime"
+      ],
+      "target_type": "cvar",
+      "target": "com_videoTiming",
+      "default": "auto",
+      "restart_required": false,
+      "accessibility": "Focusable choiceDef row. Automatic records frame-exact offline and in real time online; Frame-Exact slows the game if encoding falls behind."
+    },
+    {
+      "id": "game.stereo3d",
+      "pane": "Game Options",
+      "section": "Stereoscopic 3D",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > Stereoscopic 3D > Stereoscopic 3D",
+      "container": "set_game_stereo3d",
+      "widgets": [
+        "set_game_stereo3d_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_232921",
+      "choices_key": "#str_232922",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "target": "r_stereo3D",
+      "default": "0",
+      "accessibility": "Focusable choiceDef row. Shows the game in 3D without a headset, laid out for the display or glasses: side by side, side by side at full resolution, top and bottom, red/cyan anaglyph or row interlaced."
+    },
+    {
+      "id": "game.stereodepth",
+      "pane": "Game Options",
+      "section": "Stereoscopic 3D",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > Stereoscopic 3D > Stereo Depth",
+      "container": "set_game_stereodepth",
+      "widgets": [
+        "set_game_stereodepth_slider_bar",
+        "set_game_stereodepth_value"
+      ],
+      "edit_fields": [
+        {
+          "name": "set_game_stereodepth_value",
+          "maxchars": 4
+        }
+      ],
+      "widget_type": "slider_edit",
+      "label_key": "#str_232923",
+      "target": "r_stereoSeparation",
+      "default": "2.5",
+      "ui_range": {
+        "low": "0",
+        "high": "8",
+        "step": "0.5"
+      },
+      "cvar_range": {
+        "low": "0",
+        "high": "32"
+      },
+      "range_intent": "The slider covers comfortable depths; the console reaches up to 32 units for exaggerated effects.",
+      "accessibility": "Slider with paired edit field. The distance between the eyes in game units; more deepens the 3D, 0 flattens it."
+    },
+    {
+      "id": "game.stereoconvergence",
+      "pane": "Game Options",
+      "section": "Stereoscopic 3D",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > Stereoscopic 3D > Stereo Convergence",
+      "container": "set_game_stereoconvergence",
+      "widgets": [
+        "set_game_stereoconvergence_slider_bar",
+        "set_game_stereoconvergence_value"
+      ],
+      "edit_fields": [
+        {
+          "name": "set_game_stereoconvergence_value",
+          "maxchars": 4
+        }
+      ],
+      "widget_type": "slider_edit",
+      "label_key": "#str_232924",
+      "target": "r_stereoConvergence",
+      "default": "128",
+      "ui_range": {
+        "low": "32",
+        "high": "512",
+        "step": "16"
+      },
+      "cvar_range": {
+        "low": "8",
+        "high": "4096"
+      },
+      "range_intent": "The slider covers the useful screen distances; the console reaches from 8 to 4096 units.",
+      "accessibility": "Slider with paired edit field. How far ahead the world meets the screen's surface, in game units; nearer things stand out of the screen."
+    },
+    {
+      "id": "game.stereoswap",
+      "pane": "Game Options",
+      "section": "Stereoscopic 3D",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > Stereoscopic 3D > Swap Eyes",
+      "container": "set_game_stereoswap",
+      "widgets": [
+        "set_game_stereoswap_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_232925",
+      "choices_key": "#str_200059",
+      "values": [
+        "0",
+        "1"
+      ],
+      "target": "r_stereoSwapEyes",
+      "default": "0",
+      "accessibility": "Focusable choiceDef row. Shows each eye's image to the other eye, for displays that start with the right eye or cross-eyed viewing."
     },
     {
       "id": "audio.subtitles",

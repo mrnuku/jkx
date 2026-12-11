@@ -12,14 +12,15 @@ the current engine, renderer API, multiplayer module and package checks.
 
 Android targets `arm64-v8a`, Android API 24 or later, SDL3 and OpenGL ES 3.0.
 The native application is `libquake4.so`. The renderer is
-`librenderer-gles_arm64.so`; the in-tree `src/game/` and `src/mpgame/` supply
-`libgame-sp_arm64.so` and `libgame-mp_arm64.so`. Both modes use `baseoq4/`.
+`librenderer-gles_arm64.so`; the in-tree `src/game/` supplies
+`libgame_arm64.so`, which serves single-player and multiplayer. Both modes use
+`baseoq4/`.
 Android has no dedicated-server target. Desktop defaults remain unchanged.
 
 Meson is the engine's build entry point on Android as on desktop. The port's
 older standalone engine CMake file is superseded by the current Meson source
 lists, generated version/savegame headers and renderer/game export maps.
-The engine embeds BSE and each game mode keeps its own idlib archive.
+The engine embeds BSE, and the game module links its own idlib archive.
 
 The [standalone Android application](../../mobile/android/README.md) packages
 these native outputs using Gradle and SDLActivity. It supports ordinary SDL
@@ -137,7 +138,7 @@ ABI; the phone release workflow and certificate policy remain unchanged.
 For verification, pass `--variant emulator` to
 `tools/build/verify_android_apk.py`, with the exact staged version, SDK build
 tools and the public certificate for the diagnostic signing key. It requires a
-debuggable emulator package, API 24, exactly seven matching x86_64 libraries,
+debuggable emulator package, API 24, exactly six matching x86_64 libraries,
 16 KiB alignment and the same content/notices checks. The default verifier
 continues to require a nondebuggable ARM64 phone release and rejects this APK.
 An ABI label alone does not qualify a binary: ELF machine/API and every
@@ -224,7 +225,7 @@ names the frame thread (`XR_KHR_android_thread_settings`).
 
 `verify_android_apk.py --variant quest` then requires its own application ID,
 `com.darkmatter.openq4.quest` (never the phone's, so neither APK replaces the
-other), a nondebuggable release signature, the same seven ARM64 libraries,
+other), a nondebuggable release signature, the same six ARM64 libraries,
 the marker asset, and a manifest that requires head tracking, requests the
 OpenXR runtime permission, opens the game with the immersive OpenXR and Quest
 categories and names its supported headsets. Phone and emulator APKs must
@@ -281,7 +282,16 @@ relaunches it and loads that save, which must restore the player where the app
 was left. `--mode resume --server <IPv4>:<port> --away <seconds>` joins a
 dedicated server the emulator can reach, stays in the background for the given
 time and returns the same process: a stay shorter than the 40-second time-out
-must keep its connection, a longer one must reconnect at once. Captures come from the engine's
+must keep its connection, a longer one must reconnect at once. `--mode memory`
+(AUD-03) plays with sound on and sends Android's own memory notices with `am
+send-trim-memory`: `RUNNING_MODERATE` and `RUNNING_CRITICAL` in play, then
+`COMPLETE` while the save made after them loads in the background
+(`--load-delay` seconds into the load), which the engine must answer before it
+returns. It checks the audio memory class and budgets, that voices and streams
+keep playing through the trims, that half time scale halves their pitch and that
+the save restores with its streams playing. The activity manager refuses a level
+below the one the process already holds ("Unable to set a higher trim level than
+current level"), so the levels are sent in rising order. Captures come from the engine's
 `screenshot` command. The probe starts the internal game Activity from the
 rooted AVD, so it does not qualify setup navigation or physical input. It refuses
 physical-device serials and an already running diagnostic app, preserves existing

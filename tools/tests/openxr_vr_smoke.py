@@ -36,7 +36,9 @@ Checks:
 - the weapon wheel: the off-hand grip squeezed away from the gun opens it,
   raising the weapon hand hovers the blaster at its top and releasing the grip
   switches to it (under the retained interface the hand's turn once went
-  unread, so the wheel could only ever keep the weapon in hand);
+  unread, so the wheel could only ever keep the weapon in hand); with the
+  hand held still, pushing the weapon-hand stick up hovers the blaster too,
+  without paging weapons, and the choice outlasts the stick's return;
 - room scale: half a metre's step forward walks the body after the head, so
   the head ends up within a few units of the tracking origin, while with
   vr_roomScale 0 the same step leaves the whole distance as a lean;
@@ -84,11 +86,16 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Where the scripted controller points: straight ahead from this far right of
 # and above the eyes, onto a screen vr_screenWidth metres wide hung straight
-# ahead (the simulated head looks down -Z from 1.6 m). This is the pause
-# menu's Resume row.
-POINTER_RIGHT_M = -0.84
-POINTER_UP_M = 0.15
+# ahead (the simulated head looks down -Z from 1.6 m). This is RESUME, first in
+# the pause's VR column (retained_vr.hand_menu: nine 70 dp buttons 4 dp apart,
+# centred on the 720 dp canvas, so RESUME's middle is 64 dp down).
+POINTER_RIGHT_M = 0.0
+POINTER_UP_M = round((0.5 - 64.0 / 720.0) * 3.0 * 9.0 / 16.0, 3)
 SCREEN_WIDTH_M = 3.0
+# A frame that shows the HUD: the eyes and the HUD's layer before them. With
+# vr_hudMode 1 (the default, VR-09) the wrist displays draw in the eyes and
+# the layer carries only what stays in front of them.
+HUD_LAYERS = (("projection", "quad"),)
 
 # The test runtime's eyes (OpenXRTestRuntime.cpp EyeFov, TR_IPD): signed
 # angles of each frustum, and their separation in metres.
@@ -259,6 +266,7 @@ def main(argv: list[str] | None = None) -> None:
         f"when {marker('stick_hand')} stick left 0 1",
         f"when {marker('stick_hand_stop')} stick left 0 0",
         f"when {marker('gui_point')} hand right {GUI_HAND_POSE}",
+        f"when {marker('gui_cap')} capture {profile / 'xr_gui'}",
         f"when {marker('gui_done')} hand right 0.2 1.25 -0.35 0 0 0",
         f"when {marker('cull_on')} capture {profile / 'xr_cull_on'}",
         f"when {marker('cull_off')} capture {profile / 'xr_cull_off'}",
@@ -279,10 +287,17 @@ def main(argv: list[str] | None = None) -> None:
         f"when {marker('vehicle_cap')} capture {profile / 'xr_vehicle'}",
         f"when {marker('vehicle_back')} head 0 0 0",
         f"when {marker('wheel_hands')} hand left -0.3 1.2 -0.2 0 0 0",
-        f"when {marker('wheel_open')} button left squeeze 1",
+        f"when {marker('wheel_open')} button right squeeze 1",
         f"when {marker('wheel_point')} hand right 0.2 1.25 -0.35 0 20 0",
-        f"when {marker('wheel_close')} button left squeeze 0",
+        f"when {marker('wheel_close')} button right squeeze 0",
         f"when {marker('wheel_done')} hand right {LASER_HAND_POSE}",
+        f"when {marker('wheel_stick_open')} button right squeeze 1",
+        f"when {marker('wheel_stick_push')} stick right 0 1",
+        f"when {marker('wheel_stick_let_go')} stick right 0 0",
+        f"when {marker('wheel_stick_close')} button right squeeze 0",
+        f"when {marker('pistol_grab')} hand left 0.16 1.24 -0.36 0 -10 0",
+        f"when {marker('pistol_squeeze')} button left squeeze 1",
+        f"when {marker('pistol_release')} button left squeeze 0",
         f"when {marker('unfocus')} focus 0",
         f"when {marker('refocus')} focus 1",
         f"when {marker('exit')} exit",
@@ -296,6 +311,9 @@ def main(argv: list[str] | None = None) -> None:
         # the profile persists between runs: start from the default trigger binding
         "bind JOY15 _attack",
         "condump vr_marker_gameplay.txt", "waitMsec 1000",
+        # Equip the machinegun before the rifle foregrip two-handed check; the
+        # Blaster uses two-handed pistol-grip aiming and is tested after the wheel.
+        "give weapon_machinegun", "waitMsec 500", "_impulse1", "waitMsec 2000",
         # the aim marker against a frozen world: only the marker may change
         "condump vr_marker_laser_aim.txt", "g_stopTime 1", "vr_aimLaser 0", "waitMsec 800",
         "condump vr_marker_laser_off.txt", "waitMsec 500", "vr_aimLaser 1", "waitMsec 500",
@@ -323,8 +341,7 @@ def main(argv: list[str] | None = None) -> None:
         "condump vr_marker_fire_release.txt", "waitMsec 600",
         # a scoped weapon's zoom magnifies each eye and puts no scope picture
         # on the head-locked HUD while the controller aims
-        # (give may switch to the new gun itself, so select it by its impulse)
-        "give weapon_machinegun", "waitMsec 500", "_impulse1", "waitMsec 2500",
+        "_impulse1", "waitMsec 1200",
         "condump vr_marker_zoom_off.txt", "waitMsec 400",
         "condump vr_marker_zoom.txt", "waitMsec 1500", "condump vr_marker_zoom_on.txt", "waitMsec 400",
         "condump vr_marker_unzoom.txt", "waitMsec 800",
@@ -335,6 +352,20 @@ def main(argv: list[str] | None = None) -> None:
         "condump vr_marker_wheel_point.txt", "waitMsec 600", "echo VR_WHEEL_POINTED", "testWeaponWheel",
         "condump vr_marker_wheel_close.txt", "waitMsec 1500", "echo VR_WHEEL_AFTER", "testWeaponWheel",
         "condump vr_marker_wheel_done.txt", "_impulse1", "waitMsec 2500",
+        # the wheel by the weapon-hand stick: the hand stays on its target, the
+        # stick pushed up hovers the blaster, letting the stick go keeps it, and
+        # releasing the grip takes it; the stick neither pages weapons nor turns
+        "echo VR_WHEEL_STICK_BEFORE", "testWeaponWheel",
+        "condump vr_marker_wheel_stick_open.txt", "waitMsec 600",
+        "condump vr_marker_wheel_stick_push.txt", "waitMsec 600",
+        "condump vr_marker_wheel_stick_let_go.txt", "waitMsec 400", "echo VR_WHEEL_STICK_POINTED", "testWeaponWheel",
+        "condump vr_marker_wheel_stick_close.txt", "waitMsec 1500", "echo VR_WHEEL_STICK_AFTER", "testWeaponWheel",
+        # Blaster is now equipped: cupping the pistol grip with the off hand
+        # engages two-handed pistol grip without opening the weapon wheel.
+        "echo VR_PISTOL_GRIP", "condump vr_marker_pistol_grab.txt", "waitMsec 400",
+        "condump vr_marker_pistol_squeeze.txt", "waitMsec 500",
+        "condump vr_marker_pistol_release.txt", "waitMsec 400", "echo VR_PISTOL_GRIP_DONE",
+        "_impulse1", "waitMsec 2500",
         # room scale: a step forward walks the body; without it the step is a lean
         "vr_roomScale 1", "condump vr_marker_room_walk.txt", "waitMsec 1200", "echo VR_ROOM_WALKED", "vr_status",
         "vr_roomScale 0", "condump vr_marker_room_lean.txt", "waitMsec 1000", "echo VR_ROOM_LEANED", "vr_status",
@@ -359,6 +390,7 @@ def main(argv: list[str] | None = None) -> None:
         # (the hand takes its pose first: the panel takes focus, and logs where,
         # the moment the aim meets it, and the aim is the hand's at once)
         "vr_moveDirection 0", "condump vr_marker_gui_point.txt", "waitMsec 400", f"setviewpos {GUI_POSE}", "waitMsec 900",
+        "condump vr_marker_gui_cap.txt", "waitMsec 400",
         "echo VR_GUI_POINTED", "condump vr_marker_gui_done.txt", "waitMsec 300",
         # culling never hides what an eye shows: in a frozen world, turning it
         # off must leave both eyes as they were
@@ -425,8 +457,12 @@ def main(argv: list[str] | None = None) -> None:
         "g_autoExecAfterMapLoad": "openxr_vr_smoke.cfg", "g_autoExecAfterMapLoadDelayMs": "1000",
         "g_autoSkipCinematics": "1", "com_skipLoadingContinue": "1",
         "com_loadingContinueAutoAdvance": "1", "com_allowConsole": "1",
-        "vr_enable": "1", "vr_debug": "1", "vr_aimMode": "1", "vr_turnMode": "0", "vr_snapTurnAngle": "45",
+        # VR SETUP opens at the first VR entry (retained_vr); these runs test the rest
+        "vr_enable": "1", "vr_setupDone": "1", "vr_debug": "1", "vr_aimMode": "1", "vr_turnMode": "0", "vr_snapTurnAngle": "45",
         "vr_screenDistance": "2.5", "vr_screenWidth": str(SCREEN_WIDTH_M), "vr_leftHanded": "0",
+        # the pause checks below read the screen hung in front; the hand panel,
+        # the default (VR-09), is openxr_vr_menu_smoke.py's
+        "vr_menuAnchor": "0",
         # after the launch configuration's own r_renderApi, so this one wins
         "r_renderApi": options.render_api,
     }
@@ -495,7 +531,8 @@ def main(argv: list[str] | None = None) -> None:
     localized = sorted(e["localized"] for e in events if e.get("event") == "create_action")
     assert localized == sorted(["Aim pose", "Grip pose", "Trigger", "Grip", "Thumbstick", "Thumbstick click",
                                 "Primary button", "Secondary button", "Menu", "Vibration",
-                                "Touchpad", "Touchpad click"]), localized
+                                "Touchpad", "Touchpad click", "Bumper", "X button", "Y button",
+                                "D-pad up", "D-pad down", "D-pad left", "D-pad right", "View"]), localized
     assert [e["localized"] for e in events if e.get("event") == "create_action_set"] == ["Gameplay"], \
         "the action set name is not localised"
     assert any(e.get("event") == "end_session" for e in events), "the runtime's exit request never ended the session"
@@ -505,7 +542,7 @@ def main(argv: list[str] | None = None) -> None:
     frames = [e for e in events if e.get("event") == "end_frame"]
     assert any([layer["type"] for layer in f["layers"]] == ["quad"] for f in frames), \
         "loading never presented as a lone virtual-screen quad"
-    stereo = [f for f in frames if [layer["type"] for layer in f["layers"]] == ["projection", "quad"]]
+    stereo = [f for f in frames if tuple(layer["type"] for layer in f["layers"]) in HUD_LAYERS]
     assert stereo, "gameplay never presented a stereo projection layer with the HUD"
     assert any(f["layers"][1]["flags"] & 0x2 for f in stereo), \
         "the gameplay HUD quad must blend with source alpha"
@@ -515,7 +552,7 @@ def main(argv: list[str] | None = None) -> None:
         if e.get("event") == "capture":
             stage = next(s for s in ("gameplay", "turned", "menu", "laser_off", "laser_dot", "laser_beam",
                                      "left_off", "left_dot", "two_off", "two_dot", "vignette", "zoom_off",
-                                     "zoom_on", "vehicle", "cull_on", "cull_off")
+                                     "zoom_on", "gui", "vehicle", "cull_on", "cull_off")
                          if f"xr_{s}_" in Path(e["path"]).name)
             captures[f"{stage}_{e['layer']}"] = e
     for name in ("gameplay_left", "gameplay_right", "gameplay_quad1", "turned_left", "turned_right", "menu_quad1",
@@ -523,7 +560,7 @@ def main(argv: list[str] | None = None) -> None:
                  "laser_beam_left", "laser_beam_right", "left_off_left", "left_off_right", "left_dot_left",
                  "left_dot_right", "two_off_left", "two_off_right", "two_dot_left",
                  "two_dot_right", "vignette_left", "vignette_right", "zoom_off_left", "zoom_on_left",
-                 "zoom_on_quad1", "vehicle_left", "vehicle_right",
+                 "zoom_on_quad1", "gui_left", "gui_right", "vehicle_left", "vehicle_right",
                  "cull_on_left", "cull_on_right", "cull_off_left", "cull_off_right"):
         assert name in captures and captures[name]["written"], f"missing capture {name}: {sorted(captures)}"
     for name in ("gameplay_left", "gameplay_right", "turned_left", "turned_right", "vehicle_left", "vehicle_right"):
@@ -682,7 +719,9 @@ def main(argv: list[str] | None = None) -> None:
     with Image.open(profile / "xr_gameplay_quad1.tga") as hud:
         alpha = hud.convert("RGBA").getchannel("A")
         covered = sum(alpha.histogram()[16:]) / float(hud.width * hud.height)
-    assert 0.0 < covered < 0.9, f"the HUD layer should be a partial overlay ({covered:.3f} covered)"
+    # with the status on the wrists (vr_hudMode 1, the default; VR-09) nothing of the
+    # HUD hangs in front of the eyes in plain play
+    assert covered < 0.002, f"with the status on the wrists the HUD layer should be empty in play ({covered:.3f} covered)"
 
     before = text.partition("VR_SNAP_BEFORE")[2].partition("VR_SNAP_AFTER")[0]
     after = text.partition("VR_SNAP_AFTER")[2]
@@ -725,7 +764,7 @@ def main(argv: list[str] | None = None) -> None:
         "the trigger did not click as a mouse button while pointing at the menu"
     # the hidden test window never has focus, as a desktop window seldom does
     # while the player wears the headset: the click must still reach the menu
-    assert any([layer["type"] for layer in f["layers"]] == ["projection", "quad"] and f["layers"][1]["flags"] & 0x2
+    assert any(tuple(layer["type"] for layer in f["layers"]) in HUD_LAYERS and f["layers"][1]["flags"] & 0x2
                for f in menu_frames), "clicking Resume with the pointer did not close the pause menu"
 
     # a walker in stereo: its cockpit turns after the head, about the eye,
@@ -748,7 +787,7 @@ def main(argv: list[str] | None = None) -> None:
     eye_moved = math.dist(seated[:3], looked[:3])
     assert eye_moved < 4.0, f"turning the cockpit moved the eye {eye_moved:.1f} units"
     vehicle_frames = [f for f in frames if f["frame"] >= vehicle_capture]
-    assert vehicle_frames and [layer["type"] for layer in vehicle_frames[0]["layers"]] == ["projection", "quad"], \
+    assert vehicle_frames and tuple(layer["type"] for layer in vehicle_frames[0]["layers"]) in HUD_LAYERS, \
         f"the walker should present a stereo view and the HUD: {vehicle_frames[:1]}"
     # the head aims the cockpit, so the HUD and its sights hang on the line of
     # sight even though the controller aims on foot (where it hangs lower)
@@ -767,6 +806,22 @@ def main(argv: list[str] | None = None) -> None:
     assert wheel_pointed["slot"] == 0, f"raising the weapon hand should hover the blaster at the wheel's top: {wheel_pointed}"
     assert wheel_after["active"] == 0 and wheel_after["ideal"] == 0, \
         f"releasing the grip should switch to the hovered blaster: {wheel_after}"
+    # the same choice by the weapon-hand stick, the hand held still on its target
+    stick_before, stick_pointed = wheel("VR_WHEEL_STICK_BEFORE"), wheel("VR_WHEEL_STICK_POINTED")
+    stick_after = wheel("VR_WHEEL_STICK_AFTER")
+    assert stick_before["active"] == 0 and stick_before["current"] > 0, f"the stick stage should start on the machinegun: {stick_before}"
+    assert stick_pointed["active"] == 1 and stick_pointed["slot"] == 0, \
+        f"the weapon-hand stick pushed up should hover the blaster, and keep it once let go: {stick_pointed}"
+    assert stick_after["active"] == 0 and stick_after["ideal"] == 0, \
+        f"releasing the grip should switch to the blaster the stick chose: {stick_after}"
+    stick_log = text.partition("VR_WHEEL_STICK_BEFORE")[2].partition("VR_WHEEL_STICK_AFTER")[0]
+    assert "OpenXR: JOY12 down" not in stick_log and "OpenXR: JOY11 down" not in stick_log, \
+        "the weapon-hand stick paged weapons while the wheel was open"
+    pistol_log = text.partition("VR_PISTOL_GRIP")[2].partition("VR_PISTOL_GRIP_DONE")[0]
+    assert "OpenXR: two-handed aim held (pistol grip)" in pistol_log, \
+        "cupping the Blaster grip with the off hand did not engage pistol two-handed aim"
+    assert "OpenXR: two-handed aim released" in pistol_log, "letting go of the Blaster grip did not release pistol two-handed aim"
+    assert "OpenXR: JOY1 down" not in pistol_log, "cupping the Blaster grip also opened the weapon wheel"
 
     # losing the controllers to the runtime pauses single player: the pause
     # menu's opaque, world-locked screen replaces the HUD, and it is still there
@@ -796,6 +851,8 @@ def main(argv: list[str] | None = None) -> None:
         image("xr_gameplay", name).save(profile / f"xr_gameplay_{name}.png")
     turned.save(profile / "xr_turned_left.png")
     image("xr_menu", "quad1").save(profile / "xr_menu_quad1.png")
+    for eye in ("left", "right"):
+        image("xr_gui", eye).save(profile / f"xr_gui_{eye}.png")
     for name in ("off", "dot", "beam"):
         for eye in ("left", "right"):
             image(f"xr_laser_{name}", eye).save(profile / f"xr_laser_{name}_{eye}.png")

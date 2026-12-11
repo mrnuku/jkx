@@ -445,6 +445,32 @@ struct TestHost final : Host {
 	bool GlitchBackdropDirect(float dither, float strength, float phase, const Bounds& region) override {
 		return GlitchBackdrop(0,dither,strength,phase,region);
 	}
+	struct DeathDrawn { std::uint32_t destination; std::array<float,8> values; Bounds region; };
+	std::vector<DeathDrawn> deathOptics;
+	bool DeathBackdrop(std::uint32_t destination, const std::array<float,8>& values, const Bounds& region) override {
+		deathOptics.push_back({destination,values,region});
+		if (softFocus) activeLayer = destination;
+		return softFocus;
+	}
+	bool CanDeathBackdropDirect(const Bounds& region) const override {
+		return directBackdrop && softFocus && region.x<=0 && region.y<=0 && region.x+region.width>=1280 && region.y+region.height>=720;
+	}
+	bool DeathBackdropDirect(const std::array<float,8>& values, const Bounds& region) override {
+		return DeathBackdrop(0,values,region);
+	}
+	struct WakeDrawn { std::uint32_t destination; std::array<float,4> values; Bounds region; };
+	std::vector<WakeDrawn> wakeOptics;
+	bool WakeBackdrop(std::uint32_t destination, const std::array<float,4>& values, const Bounds& region) override {
+		wakeOptics.push_back({destination,values,region});
+		if (softFocus) activeLayer = destination;
+		return softFocus;
+	}
+	bool CanWakeBackdropDirect(const Bounds& region) const override {
+		return directBackdrop && softFocus && region.x<=0 && region.y<=0 && region.x+region.width>=1280 && region.y+region.height>=720;
+	}
+	bool WakeBackdropDirect(const std::array<float,4>& values, const Bounds& region) override {
+		return WakeBackdrop(0,values,region);
+	}
 	struct Streaked { std::uint32_t destination; float strength; Bounds region; };
 	std::vector<Streaked> streaked;
 	bool StreakBackdrop(std::uint32_t destination, float strength, const Bounds& region) override {
@@ -691,6 +717,107 @@ static void CheckSignalFault(TestHost& host) {
 	runtime.Frame(viewport,2.15);
 	Check(host.glitched.size() == 1 && host.glitched[0].dither == 0 && Near(host.glitched[0].strength,.4f) && host.glitched[0].destination == 0 &&
 		runtime.Statistics().frameReplays == 1,"a fault leaving rest draws without rebuilding the frame");
+	host.directBackdrop = false;
+}
+
+// Death and wake optics: backdrop-death-* and backdrop-wake-* fold into
+// death() / wake() in backdrop-filter, animate as live paint inputs without
+// restyle, support full-view direct passes, and draw/count nothing at rest.
+static void CheckDeathOptics(TestHost& host) {
+	const auto source = [](const char* grade) {
+		return std::string(R"json({"format":"retained-ui","version":1,"id":"death-optics-test",
+	 "root":{"id":"root","type":"group","properties":{"width":{"type":"length","value":100,"unit":"%"},"height":{"type":"length","value":100,"unit":"%"}},
+	  "children":[{"id":"optics","type":"group","properties":{"position":{"type":"keyword","value":"absolute"},
+	   "left":{"type":"length","value":0,"unit":"dp"},"top":{"type":"length","value":0,"unit":"dp"},
+	   "width":{"type":"length","value":100,"unit":"%"},"height":{"type":"length","value":100,"unit":"%"},
+	   "backdrop-death-grade":{"type":"number","value":)json")+grade+R"json(},"backdrop-death-trauma":{"type":"number","value":0},
+	   "backdrop-death-tunnel":{"type":"number","value":0},"backdrop-death-pulse":{"type":"number","value":0},
+	   "backdrop-death-focus-x":{"type":"number","value":0.5},"backdrop-death-focus-y":{"type":"number","value":0.5},
+	   "backdrop-death-strogg":{"type":"number","value":0},"backdrop-death-defocus":{"type":"number","value":1}}}]},
+	 "timelines":[{"id":"hit","durationMs":200,"tracks":[
+	   {"node":"optics","property":"backdrop-death-trauma","keys":[{"atMs":0,"value":{"type":"number","value":0}},{"atMs":200,"value":{"type":"number","value":0.8}}]},
+	   {"node":"optics","property":"backdrop-death-focus-x","keys":[{"atMs":0,"value":{"type":"number","value":0.5}},{"atMs":200,"value":{"type":"number","value":0.7}}]}]}],
+	 "events":{"hit":[{"op":"playTimeline","timeline":"hit"}]}})json";
+	};
+	Document document; std::vector<Diagnostic> diagnostics;
+	Check(document.Load(source("0.5"),diagnostics),"death optics document compiles");
+	for (const char* bad : {R"json("backdrop-death-grade":{"type":"number","value":1.5})json",
+		R"json("backdrop-death-trauma":{"type":"number","value":-0.1})json",
+		R"json("backdrop-death-strogg":{"type":"number","value":2})json",
+		R"json("backdrop-death-focus-x":{"type":"number","value":1.2})json",
+		R"json("backdrop-death-defocus":{"type":"number","value":-0.2})json",
+		R"json("backdrop-death-pulse":{"type":"length","value":1,"unit":"dp"})json",
+		R"json("backdrop-wake-lids":{"type":"number","value":1.5})json"}) {
+		Document refused;
+		Check(!refused.Load(std::string(R"json({"format":"retained-ui","version":1,"id":"death-optics-range","root":{"id":"root","type":"group",
+			"properties":{)json")+bad+"}}}",diagnostics),"death or wake optics value out of range is rejected");
+	}
+	Check(NodeBackdropFilterCss(*document.Model().FindNode("optics")) == "death(0.5 0 0 0 0.5 0.5 0 1)" &&
+		BackdropDeathCss(*document.Model().FindNode("root")).empty(),"backdrop-filter carries authored death optics");
+	Runtime runtime(host);
+	Check(runtime.Initialize() && runtime.LoadDocument(source("0.5"),"death-optics.rui",diagnostics),"death optics document loads");
+	Viewport viewport; viewport.width = 1280; viewport.height = 720;
+	host.deathOptics.clear(); host.softened.clear(); host.glitched.clear(); host.streaked.clear(); host.wakeOptics.clear();
+	runtime.Frame(viewport,1);
+	Check(host.deathOptics.size() == 1 && host.softened.empty() && host.glitched.empty() && host.streaked.empty() && host.wakeOptics.empty() &&
+		Near(host.deathOptics[0].values[0],.5f) && Near(host.deathOptics[0].values[4],.5f) && Near(host.deathOptics[0].values[7],1.f) &&
+		host.deathOptics[0].destination != 0 && Near(host.deathOptics[0].region.width,1280) && Near(host.deathOptics[0].region.height,720) &&
+		runtime.Statistics().backdropComposites == 1 && runtime.Statistics().backdropFallbacks == 0 && host.errors == 0,
+		"death optics draws through the host over the node's box");
+	for (int frame = 0; frame < 3; ++frame) runtime.Frame(viewport,1.01+frame*.01);
+	host.directBackdrop = true; host.deathOptics.clear(); runtime.Frame(viewport,1.06);
+	Check(runtime.Statistics().frameReplays == 1 && host.deathOptics.size() == 1 && host.deathOptics[0].destination == 0 &&
+		runtime.Statistics().layerPushes == 0 && runtime.Statistics().backdropComposites == 1,
+		"full-view death optics finishes directly on the base surface");
+	Runtime::EventEffects effects; std::string error;
+	Check(runtime.RunEvent("hit",1.06,effects,error),"start death optics timeline");
+	host.deathOptics.clear(); runtime.Frame(viewport,1.16);
+	Check(runtime.Statistics().frameReplays == 1 && runtime.Statistics().layoutUpdates == 0 && host.deathOptics.size() == 1 &&
+		Near(host.deathOptics[0].values[0],.5f) && Near(host.deathOptics[0].values[1],.4f) && Near(host.deathOptics[0].values[4],.6f) &&
+		host.deathOptics[0].destination == 0,"animated death optics replays live values without layout updates");
+	host.softFocus = false; host.deathOptics.clear(); runtime.Frame(viewport,1.3);
+	Check(runtime.Statistics().backdropComposites == 0 && runtime.Statistics().backdropFallbacks == 1 && host.errors == 0,
+		"host without death optics counts fallback cleanly");
+	host.softFocus = true;
+	Check(runtime.LoadDocument(source("0"),"death-optics-rest.rui",diagnostics),"resting death optics loads");
+	host.deathOptics.clear();
+	for (int frame = 0; frame < 5; ++frame) {
+		runtime.Frame(viewport,2+frame*.01);
+		Check(host.deathOptics.empty() && runtime.Statistics().backdropComposites == 0 && runtime.Statistics().backdropFallbacks == 0,
+			"resting death optics draws nothing");
+	}
+	Check(runtime.Statistics().frameReplays == 1,"resting death optics replays");
+	Check(runtime.RunEvent("hit",2.05,effects,error),"wake resting death optics");
+	host.deathOptics.clear(); runtime.Frame(viewport,2.15);
+	Check(runtime.Statistics().frameReplays == 1 && host.deathOptics.size() == 1 && Near(host.deathOptics[0].values[1],.4f) &&
+		host.deathOptics[0].destination == 0,"resting death optics wakes without invalidating replay");
+
+	// Wake / consciousness optics: single-pass curved eyelids and binocular drift.
+	const std::string wakeSource = R"json({"format":"retained-ui","version":1,"id":"wake-optics-test",
+	 "root":{"id":"root","type":"group","properties":{"width":{"type":"length","value":100,"unit":"%"},"height":{"type":"length","value":100,"unit":"%"}},
+	  "children":[{"id":"wake","type":"group","properties":{"position":{"type":"keyword","value":"absolute"},
+	   "left":{"type":"length","value":0,"unit":"dp"},"top":{"type":"length","value":0,"unit":"dp"},
+	   "width":{"type":"length","value":100,"unit":"%"},"height":{"type":"length","value":100,"unit":"%"},
+	   "backdrop-wake-focus":{"type":"number","value":0},"backdrop-wake-lids":{"type":"number","value":0},
+	   "backdrop-wake-drift":{"type":"number","value":0},"backdrop-wake-warmth":{"type":"number","value":0.8}}}]},
+	 "timelines":[{"id":"open","durationMs":200,"tracks":[
+	   {"node":"wake","property":"backdrop-wake-lids","keys":[{"atMs":0,"value":{"type":"number","value":0}},{"atMs":200,"value":{"type":"number","value":0.8}}]},
+	   {"node":"wake","property":"backdrop-wake-drift","keys":[{"atMs":0,"value":{"type":"number","value":0}},{"atMs":200,"value":{"type":"number","value":0.6}}]}]}],
+	 "events":{"open":[{"op":"playTimeline","timeline":"open"}]}})json";
+	Check(document.Load(wakeSource,diagnostics) && NodeBackdropFilterCss(*document.Model().FindNode("wake")) == "wake(0 0 0 0.8)",
+		"wake optics document compiles and folds into backdrop-filter");
+	Check(runtime.LoadDocument(wakeSource,"wake-optics.rui",diagnostics),"wake optics document loads");
+	host.wakeOptics.clear();
+	for (int frame = 0; frame < 4; ++frame) {
+		runtime.Frame(viewport,3+frame*.01);
+		Check(host.wakeOptics.empty() && runtime.Statistics().backdropComposites == 0,"resting wake optics draws nothing");
+	}
+	Check(runtime.Statistics().frameReplays == 1,"resting wake optics replays");
+	Check(runtime.RunEvent("open",3.05,effects,error),"start wake optics timeline");
+	host.wakeOptics.clear(); runtime.Frame(viewport,3.15);
+	Check(runtime.Statistics().frameReplays == 1 && host.wakeOptics.size() == 1 && host.wakeOptics[0].destination == 0 &&
+		Near(host.wakeOptics[0].values[1],.4f) && Near(host.wakeOptics[0].values[2],.3f) && Near(host.wakeOptics[0].values[3],.8f),
+		"animated wake optics draws directly on the base surface without invalidating replay");
 	host.directBackdrop = false;
 }
 
@@ -1343,6 +1470,120 @@ static void CheckDetailCard(TestHost& host) {
 	StateValues values = runtime.GetState(false);
 	Check(values.contains("subject") && runtime.GetStateValue("picked",values["picked"]) && !runtime.GetStateValue("absent",values["subject"]),
 		"one state reads without copying the rest; an undeclared one is refused");
+}
+// A tooltip (TooltipSpec). It waits 300 ms under a resting pointer and 500 ms
+// on focus a key moved, never shows for focus a program set, replaces itself
+// at once from one control to the next while the pointer moves on, sits
+// 12 dp after and 15 dp below the pointer (on its other sides near the view's
+// edges) or 4 dp under the focused control 21 dp in (over it near the foot),
+// stays 16 dp inside the view, hides on a press until the subject changes,
+// and never shows under a finger.
+static void CheckTooltip(TestHost& host) {
+	const auto box = [](const char* id, double left, double top, double width, double height) {
+		return std::string(R"({"id":")")+id+R"(","type":"group","properties":{"position":{"type":"keyword","value":"absolute"},)"
+			R"("opacity":{"type":"number","value":1},"left":{"type":"length","value":)"+std::to_string(left)+R"(,"unit":"dp"},"top":{"type":"length","value":)"+std::to_string(top)+
+			R"(,"unit":"dp"},"width":{"type":"length","value":)"+std::to_string(width)+R"(,"unit":"dp"},"height":{"type":"length","value":)"+
+			std::to_string(height)+R"(,"unit":"dp"})";
+	};
+	const auto button = [](const char* id, const char* tooltip) {
+		const std::string lit = std::string(id)+"-lit";
+		return std::string(R"(,"control":{"role":"button","event":"pick","label":"#str_)")+id+R"(","states":{"default":")"+lit+
+			R"(","hover":")"+lit+R"(","focus":")"+lit+R"(","pressed":")"+lit+R"(","disabled":")"+lit+R"("})"+tooltip+"}}";
+	};
+	const auto lit = [](const char* id) {
+		return std::string(R"({"id":")")+id+R"(-lit","durationMs":100,"tracks":[{"node":")"+id+R"(","property":"opacity","keys":[)"
+			R"({"atMs":0,"value":{"type":"number","value":1}},{"atMs":100,"value":{"type":"number","value":0.8}}]}]})";
+	};
+	const std::string source = R"json({"format":"retained-ui","version":1,"id":"tooltip",
+	 "state":{"tip":{"type":"string","initial":""},"picked":{"type":"boolean","initial":false}},
+	 "root":{"id":"root","type":"group","properties":{"width":{"type":"length","value":100,"unit":"%"},"height":{"type":"length","value":100,"unit":"%"}},
+	  "children":[)json"+box("upper",40,40,1220,30)+"}"+button("upper",R"(,"tooltip":"#str_tip_upper")")+","+
+	   box("plain",40,300,300,30)+"}"+button("plain","")+","+
+	   box("lower",40,650,300,30)+"}"+button("lower",R"(,"tooltip":"#str_tip_lower")")+","+
+	   box("card",0,0,200,100)+R"json(,"display":{"type":"keyword","value":"none"},"pointer-events":{"type":"keyword","value":"none"}}}]},
+	 "timelines":[)json"+lit("upper")+","+lit("lower")+","+lit("plain")+R"json(,
+	  {"id":"in","durationMs":100,"tracks":[{"node":"card","property":"opacity","keys":[
+	   {"atMs":0,"value":{"type":"number","value":0}},{"atMs":100,"value":{"type":"number","value":1}}]}]}],
+	 "bindings":[{"id":"shown","node":"card","property":"display","value":{"op":"select","args":[{"op":"!=","args":[{"state":"tip"},""]},"block","none"]}}],
+	 "events":{"pick":[{"op":"setState","values":{"picked":true}}]},
+	 "tooltip":{"state":"tip","card":"card","enter":"in"}})json";
+	Runtime runtime(host);
+	std::vector<Diagnostic> diagnostics;
+	const bool loaded = runtime.Initialize() && runtime.LoadDocument(source,"tooltip.rui",diagnostics);
+	for (const auto& d : diagnostics) std::fprintf(stderr,"%s %s\n",d.pointer.c_str(),d.message.c_str());
+	Check(loaded,"the tooltip document loads");
+	Viewport viewport; viewport.width = 1280; viewport.height = 720;
+	const auto tip = [&] { StateValue value; return runtime.GetStateValue("tip",value) ? std::get<std::string>(value) : std::string("?"); };
+	const auto card = [&] { Bounds b{}; runtime.GetBounds("card",b); return b; };
+	Check(runtime.FocusControl("upper",1),"a program focuses the upper control");
+	runtime.Frame(viewport,1.1); runtime.Frame(viewport,2);
+	Check(tip().empty(),"focus a program set shows no tooltip: a page opening on its first control stays quiet");
+	runtime.MenuAction(MenuInput::Down,true,2.1); runtime.MenuAction(MenuInput::Down,false,2.11);
+	runtime.Frame(viewport,2.2);
+	Check(runtime.FocusedControl() == "plain" && tip().empty(),"a control without a tooltip shows none");
+	runtime.MenuAction(MenuInput::Down,true,2.3); runtime.MenuAction(MenuInput::Down,false,2.31);
+	runtime.Frame(viewport,2.4); runtime.Frame(viewport,2.7);
+	Check(runtime.FocusedControl() == "lower" && tip().empty(),"keyed focus waits 500 ms from the layout that finds it");
+	runtime.Frame(viewport,2.95);
+	Check(tip() == "#str_tip_lower","then shows the focused control's tooltip");
+	runtime.Frame(viewport,2.96);
+	Check(Near(card().x,40+21) && Near(card().y,650-4-100),"near the foot it sits 4 dp over the focused control, 21 dp in");
+	runtime.MenuAction(MenuInput::Left,true,3); runtime.MenuAction(MenuInput::Left,false,3.01); runtime.Frame(viewport,3.1);
+	runtime.Frame(viewport,4);
+	Check(tip().empty(),"a key hides it, and it stays hidden on the same control");
+	runtime.PointerMove(100,50,5); runtime.Frame(viewport,5.1);
+	Check(tip().empty(),"the pointer's control waits");
+	runtime.Frame(viewport,5.45);
+	Check(tip() == "#str_tip_upper","300 ms under a resting pointer shows its tooltip");
+	runtime.Frame(viewport,5.46);
+	Check(Near(card().x,112) && Near(card().y,65),"12 dp after and 15 dp below the pointer");
+	runtime.PointerMove(1250,60,5.5); runtime.Frame(viewport,5.55);
+	Check(Near(card().x,1250-12-200),"near the trailing edge it moves to the pointer's leading side");
+	runtime.PointerMove(900,500,5.6); runtime.Frame(viewport,5.65);
+	Check(tip().empty(),"the pointer over no control hides it");
+	runtime.PointerMove(100,660,5.7); runtime.Frame(viewport,5.71); runtime.Frame(viewport,5.72);
+	Check(tip() == "#str_tip_lower","moving straight on to the next control replaces it at once");
+	Check(Near(card().y,660-8-100),"near the foot it sits over the pointer");
+	runtime.PointerButton(true,5.8); runtime.PointerButton(false,5.81); runtime.Frame(viewport,5.9);
+	runtime.PointerMove(110,662,6); runtime.Frame(viewport,6.5);
+	Check(tip().empty(),"a press hides it until the pointer reaches another control");
+	runtime.PointerMove(900,500,7); runtime.Frame(viewport,7.1); runtime.Frame(viewport,8);
+	runtime.PointerMove(100,50,8.1); runtime.Frame(viewport,8.15);
+	Check(tip().empty(),"after a pause the next control waits again");
+	runtime.Frame(viewport,8.5);
+	Check(tip() == "#str_tip_upper","and then shows");
+	Check(runtime.FocusedControl() != "card","the card never takes the focus");
+	runtime.SetTouchPointer(true); runtime.PointerMove(100,660,9); runtime.Frame(viewport,9.1); runtime.Frame(viewport,10);
+	Check(tip().empty(),"a finger shows no tooltips");
+	runtime.SetTouchPointer(false);
+
+	// An exit (popover.leave): the card keeps its text while it fades, then
+	// goes and returns to its authored values; a replacement skips it.
+	std::string leaving = source;
+	const std::string inTimeline = R"json({"id":"in","durationMs":100)json";
+	leaving.replace(leaving.find(inTimeline),inTimeline.size(),R"json({"id":"out","durationMs":80,"tracks":[{"node":"card","property":"opacity","keys":[
+	   {"atMs":0,"value":{"type":"number","value":1}},{"atMs":80,"value":{"type":"number","value":0}}]}]},)json"+inTimeline);
+	const std::string spec = R"json("enter":"in"})json";
+	leaving.replace(leaving.find(spec),spec.size(),R"json("enter":"in","leave":"out"})json");
+	Runtime fading(host);
+	diagnostics.clear();
+	const bool fadingLoaded = fading.Initialize() && fading.LoadDocument(leaving,"tooltip-leave.rui",diagnostics);
+	for (const auto& d : diagnostics) std::fprintf(stderr,"%s %s\n",d.pointer.c_str(),d.message.c_str());
+	Check(fadingLoaded,"the tooltip document with an exit loads");
+	const auto fadingTip = [&] { StateValue value; return fading.GetStateValue("tip",value) ? std::get<std::string>(value) : std::string("?"); };
+	const auto cardOpacity = [&] { const auto value = fading.PresentedValue("card","opacity"); return value ? value->data[0] : -1.0; };
+	fading.Frame(viewport,1);
+	fading.PointerMove(100,50,1); fading.Frame(viewport,1.05); fading.Frame(viewport,1.4); fading.Frame(viewport,1.6);
+	Check(fadingTip() == "#str_tip_upper" && Near(cardOpacity(),1),"it shows as before");
+	fading.PointerMove(900,500,2); fading.Frame(viewport,2.01); fading.Frame(viewport,2.05);
+	Check(fadingTip() == "#str_tip_upper","leaving its control, the card keeps its text while it fades");
+	Check(cardOpacity() > 0.05 && cardOpacity() < 0.95,"and is part way out");
+	fading.Frame(viewport,2.1);
+	Check(fadingTip().empty() && Near(cardOpacity(),1),"after the exit it goes, back at its authored opacity");
+	fading.PointerMove(100,50,3); fading.Frame(viewport,3.05); fading.Frame(viewport,3.4); fading.Frame(viewport,3.6);
+	fading.PointerMove(900,500,3.62); fading.Frame(viewport,3.63); fading.Frame(viewport,3.65);
+	fading.PointerMove(100,660,3.66); fading.Frame(viewport,3.67); fading.Frame(viewport,3.68);
+	Check(fadingTip() == "#str_tip_lower" && Near(cardOpacity(),1),"the next control mid-exit replaces it at once, at rest");
 }
 // Accept's verb follows focus (section 13.4): the focused button's prompt,
 // a key or a string expression over state, the caller's fallback for a
@@ -2242,6 +2483,21 @@ int main(int argc, char** argv) {
 		host.cvars["ui_retainedScale"] = std::numeric_limits<double>::quiet_NaN(); reject(snapshot);
 		host.cvars["ui_retainedScale"] = 1.5;
 		{
+			// A snapshot the same document wrote is recognised by the bytes of
+			// its identity, and only what follows is parsed (a renderer restart
+			// restores every menu this way). The identity is the object's first
+			// member: a second "document" past it is still a duplicate key.
+			reject(replace(snapshot,"\"application\":{","\"document\":{},\"application\":{"));
+			// The same snapshot with its identity spelled differently takes the
+			// full parse, and restores the same instance.
+			std::string spaced = snapshot, quick, full;
+			spaced.insert(spaced.find(':')+1," ");
+			Check(spaced != snapshot && second.RestoreSnapshot(snapshot,error,20) && second.SaveSnapshot(quick,error,20.2),
+				"restore a snapshot by its identity's bytes");
+			Check(second.RestoreSnapshot(spaced,error,20) && second.SaveSnapshot(full,error,20.2) && full == quick,
+				"a fully parsed identity restores the same instance as the recognised one");
+		}
+		{
 			// A Windows checkout writes CRLF and the others LF; a save names the
 			// same document on either (roadmap Q4-06).
 			const bool crlf = actionBindingSource.find("\r\n") != std::string::npos;
@@ -2255,9 +2511,21 @@ int main(int argc, char** argv) {
 			Check(otherEndings != actionBindingSource && third.LoadDocument(otherEndings,"snapshot-bindings.rui",diagnostics),
 				"load the snapshot document with the other line endings");
 			Check(third.RestoreSnapshot(snapshot,error,30),"another checkout's line endings keep the snapshot's document identity");
+			Check(!third.SnapshotNamesOtherRevision(snapshot),"other line endings are the same revision of the document");
 		}
 		Check(second.LoadDocument(bindingSource+"\n","snapshot-bindings.rui",diagnostics),"load source revision with unchanged IDs");
 		Check(!second.RestoreSnapshot(snapshot,error,30),"exact source changes require an explicit snapshot migration");
+		// A save made before the document was edited (0.15.0's weapon scopes):
+		// the caller rebuilds from its state rather than refusing the save.
+		Check(second.SnapshotNamesOtherRevision(snapshot),"a snapshot of an earlier revision of this document is recognized as one");
+		Check(!second.SnapshotNamesOtherRevision("{\"format\":\"retained-ui-instance\"}") && !second.SnapshotNamesOtherRevision("not json") &&
+			!second.SnapshotNamesOtherRevision(replace(snapshot,"\"path\":\"snapshot-bindings.rui\"","\"path\":\"elsewhere.rui\"")),
+			"only a well-formed snapshot of this document's id and path names a revision of it");
+		{
+			Runtime other(host);
+			Check(other.LoadDocument(bindingSource+"\n","other-bindings.rui",diagnostics) && !other.SnapshotNamesOtherRevision(snapshot),
+				"another document's snapshot is not a revision of this one");
+		}
 		std::string replacementSnapshot;
 		Check(second.SaveSnapshot(replacementSnapshot,error,30) && second.RestoreSnapshot(replacementSnapshot,error,31),
 			"document replacement refreshes cached snapshot source identity");
@@ -2500,6 +2768,7 @@ int main(int argc, char** argv) {
 	Check(host.errors==0,"no library warnings or errors");
 	CheckCompletionPrograms(host);
 	CheckDetailCard(host);
+	CheckTooltip(host);
 	CheckAcceptPrompts(host);
 	CheckSharedDocument(host);
 	CheckPublicTextQueries(host);
@@ -2507,6 +2776,7 @@ int main(int argc, char** argv) {
 	CheckDirectBackdrop(host);
 	CheckSpeedStreak(host);
 	CheckSignalFault(host);
+	CheckDeathOptics(host);
 	CheckRetainedMeshes(host);
 	CheckFrameReplay(host);
 	CheckGuiStateNumbers();
@@ -2520,5 +2790,5 @@ int main(int argc, char** argv) {
 	CheckCoverageRaster();
 	CheckHiddenPresentation(host);
 	CheckCompoundPlateCache(host);
-	std::puts("Retained UI: density, layout, input, clipping, motion, bindings, independent contexts, bounded backend reuse, transactional instance snapshots, restart, completion programs, detail cards, accept prompts, shared documents, soft focus and retained meshes passed");
+	std::puts("Retained UI: density, layout, input, clipping, motion, bindings, independent contexts, bounded backend reuse, transactional instance snapshots, restart, completion programs, detail cards, tooltips, accept prompts, shared documents, soft focus and retained meshes passed");
 }

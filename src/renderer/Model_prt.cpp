@@ -68,6 +68,7 @@ idRenderModelPrt::InstantiateDynamicModel
 ====================
 */
 idRenderModel *idRenderModelPrt::InstantiateDynamicModel( const struct renderEntity_s *renderEntity, const struct viewDef_s *viewDef, idRenderModel *cachedModel ) {
+	delete cachedModel;
 	return NULL;
 }
 
@@ -86,6 +87,11 @@ idRenderModelPrt::Bounds
 ====================
 */
 idBounds idRenderModelPrt::Bounds( const struct renderEntity_s *ent ) const {
+	if ( ent == NULL ) {
+		idBounds emptyBounds;
+		emptyBounds.Zero();
+		return emptyBounds;
+	}
 	return ent->bounds;
 }
 

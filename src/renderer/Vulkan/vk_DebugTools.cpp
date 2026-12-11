@@ -173,8 +173,11 @@ static VkShaderModule VK_Debug_CreateModule( const unsigned char *code, unsigned
 	return module;
 }
 
+static void VK_Debug_DestroyModule( VkShaderModule &module );
+
 static bool VK_Debug_EnsureModules( void ) {
-	if ( vkDbg.vertModule != VK_NULL_HANDLE ) {
+	if ( vkDbg.vertModule != VK_NULL_HANDLE && vkDbg.fragModule != VK_NULL_HANDLE
+			&& vkDbg.texturedFragModule != VK_NULL_HANDLE ) {
 		return true;
 	}
 	if ( vkDbg.modulesFailed || vkCtx.device == VK_NULL_HANDLE ) {
@@ -186,6 +189,9 @@ static bool VK_Debug_EnsureModules( void ) {
 			vk_debug_draw_textured_frag_spv_size, "debug draw textured fragment" );
 	if ( vkDbg.vertModule == VK_NULL_HANDLE || vkDbg.fragModule == VK_NULL_HANDLE
 			|| vkDbg.texturedFragModule == VK_NULL_HANDLE ) {
+		VK_Debug_DestroyModule( vkDbg.vertModule );
+		VK_Debug_DestroyModule( vkDbg.fragModule );
+		VK_Debug_DestroyModule( vkDbg.texturedFragModule );
 		vkDbg.modulesFailed = true;
 		return false;
 	}
@@ -199,12 +205,17 @@ static void VK_Debug_DestroyModule( VkShaderModule &module ) {
 	module = VK_NULL_HANDLE;
 }
 
+static idList<vkDebugVert_t> vkDebugAssembled;
+static idList<vkDebugVert_t> vkDebugClip;
+
 void VK_DebugTools_Shutdown( void ) {
 	VK_Debug_DestroyModule( vkDbg.vertModule );
 	VK_Debug_DestroyModule( vkDbg.fragModule );
 	VK_Debug_DestroyModule( vkDbg.texturedFragModule );
 	vkDbg.modulesFailed = false;
 	vkDbg.verts.Clear();
+	vkDebugAssembled.Clear();
+	vkDebugClip.Clear();
 	for ( int i = 0; i < VK_DEBUG_PIXEL_IMAGES; i++ ) {
 		vkDbg.pixelImages[ i ] = NULL;
 	}
@@ -488,8 +499,6 @@ static int VK_Debug_Assemble( GLenum primitive, const idList<vkDebugVert_t> &in,
 	}
 }
 
-static idList<vkDebugVert_t> vkDebugAssembled;
-
 // Draws vertices (already a point, line or triangle list) with the current
 // state and matrices.
 static void VK_Debug_Draw( const idList<vkDebugVert_t> &verts, int topologyFlags, const float mvp[ 16 ] ) {
@@ -504,9 +513,13 @@ static void VK_Debug_Draw( const idList<vkDebugVert_t> &verts, int topologyFlags
 	VkDescriptorSet imageSet = VK_NULL_HANDLE;
 	if ( image != NULL ) {
 		if ( !image->IsLoaded() ) {
-			image->ActuallyLoadImage( true );
+			if ( R_RenderThread_OnRenderThread() && R_RenderThread_FrontEndMayOverlap() ) {
+				image = NULL;
+			} else {
+				image->ActuallyLoadImage( true );
+			}
 		}
-		imageSet = VK_Exec_ImageDescriptor( image->GetDeviceHandle(), true );
+		imageSet = ( image != NULL ) ? VK_Exec_ImageDescriptor( image->GetDeviceHandle(), true ) : VK_NULL_HANDLE;
 		if ( imageSet == VK_NULL_HANDLE ) {
 			image = NULL;
 		}
@@ -621,7 +634,7 @@ static float VK_Debug_PolygonLineOffset( const vkDebugVert_t &p0, const vkDebugV
 	const float halfWidth = 0.5f * (float)( viewDef->viewport.x2 - viewDef->viewport.x1 + 1 );
 	const float halfHeight = 0.5f * (float)( viewDef->viewport.y2 - viewDef->viewport.y1 + 1 );
 	const float depthScale = idMath::ClampFloat( 0.0f, 1.0f, vkDbg.state.depthFar );
-	if ( depthScale <= 0.0f ) {
+	if ( depthScale <= 0.0f || halfWidth <= 0.0f || halfHeight <= 0.0f ) {
 		return 0.0f;
 	}
 	float slope = 0.0f;
@@ -656,8 +669,6 @@ static void VK_Debug_EmitOffsetPolygon( const vkDebugVert_t *clip, const int *co
 	}
 }
 
-static idList<vkDebugVert_t> vkDebugClip;
-
 static void VK_Debug_AssembleOffsetEdges( GLenum primitive, const idList<vkDebugVert_t> &in,
 		const float mvp[ 16 ], idList<vkDebugVert_t> &out ) {
 	const int n = in.Num();
@@ -677,7 +688,11 @@ static void VK_Debug_AssembleOffsetEdges( GLenum primitive, const idList<vkDebug
 			break;
 		case GL_TRIANGLE_STRIP:
 			for ( int i = 0; i + 2 < n; i++ ) {
-				corners[ 0 ] = i; corners[ 1 ] = i + 1; corners[ 2 ] = i + 2;
+				if ( ( i & 1 ) != 0 ) {
+					corners[ 0 ] = i + 1; corners[ 1 ] = i; corners[ 2 ] = i + 2;
+				} else {
+					corners[ 0 ] = i; corners[ 1 ] = i + 1; corners[ 2 ] = i + 2;
+				}
 				VK_Debug_EmitOffsetPolygon( clip, corners, 3, out );
 			}
 			break;
@@ -733,7 +748,7 @@ static void VK_Debug_EmitVertex( float x, float y, float z, float w ) {
 	vert.xyzw[ 2 ] = z;
 	vert.xyzw[ 3 ] = w;
 	for ( int i = 0; i < 4; i++ ) {
-		vert.rgba[ i ] = (byte)idMath::Ftoi( idMath::ClampFloat( 0.0f, 1.0f, vkDbg.state.color[ i ] ) * 255.0f );
+		vert.rgba[ i ] = (byte)idMath::Ftoi( idMath::ClampFloat( 0.0f, 1.0f, vkDbg.state.color[ i ] ) * 255.0f + 0.5f );
 	}
 	vert.st[ 0 ] = vkDbg.texCoord[ 0 ];
 	vert.st[ 1 ] = vkDbg.texCoord[ 1 ];
@@ -973,14 +988,16 @@ void VK_DebugGL_Clear( GLbitfield mask ) {
 		color.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		memcpy( color.clearValue.color.float32, vkDbg.clearColor, sizeof( vkDbg.clearColor ) );
 	}
-	if ( ( mask & ( GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT ) ) && VK_Exec_ActiveTargetHasStencil() ) {
+	VkImageAspectFlags dsAspect = 0;
+	if ( ( mask & GL_STENCIL_BUFFER_BIT ) && VK_Exec_ActiveTargetHasStencil() ) {
+		dsAspect |= VK_IMAGE_ASPECT_STENCIL_BIT;
+	}
+	if ( ( mask & GL_DEPTH_BUFFER_BIT ) && VK_Exec_ActiveTargetHasDepth() ) {
+		dsAspect |= VK_IMAGE_ASPECT_DEPTH_BIT;
+	}
+	if ( dsAspect != 0 ) {
 		VkClearAttachment &depthStencil = attachments[ count++ ];
-		if ( mask & GL_STENCIL_BUFFER_BIT ) {
-			depthStencil.aspectMask |= VK_IMAGE_ASPECT_STENCIL_BIT;
-		}
-		if ( mask & GL_DEPTH_BUFFER_BIT ) {
-			depthStencil.aspectMask |= VK_IMAGE_ASPECT_DEPTH_BIT;
-		}
+		depthStencil.aspectMask = dsAspect;
 		depthStencil.clearValue.depthStencil.depth = 1.0f;
 		depthStencil.clearValue.depthStencil.stencil = (uint32_t)( vkDbg.clearStencil & 255 );
 	}
@@ -1060,7 +1077,7 @@ void VK_DebugGL_PopMatrix( void ) {
 }
 
 void VK_DebugGL_Ortho( double left, double right, double bottom, double top, double zNear, double zFar ) {
-	if ( !vkDbg.active ) {
+	if ( !vkDbg.active || right == left || top == bottom || zFar == zNear ) {
 		return;
 	}
 	float ortho[ 16 ];
@@ -1133,7 +1150,7 @@ void VK_DebugGL_DrawPixels( int width, int height, GLenum format, GLenum type, c
 	opts.width = width;
 	opts.height = height;
 	opts.numLevels = 1;
-	if ( image->GetUploadWidth() != width || image->GetUploadHeight() != height ) {
+	if ( !image->IsLoaded() || image->GetUploadWidth() != width || image->GetUploadHeight() != height ) {
 		image->AllocImage( opts, TF_NEAREST, TR_CLAMP );
 	}
 	image->SubImageUpload( 0, 0, 0, 0, width, height, pixels );
@@ -1307,8 +1324,9 @@ void R_GetDepthHackProjectionMatrix( const viewDef_t *viewDef, bool weaponDepthH
 	if ( !weaponDepthHack ) {
 		return;
 	}
+	// a VR eye's off-axis projection is the eye's; a symmetric gun FOV would tear it
 	const float weaponFovOverride = cl_gunfov.GetFloat();
-	if ( weaponFovOverride > 0.0f ) {
+	if ( weaponFovOverride > 0.0f && !viewDef->renderView.asymmetricFov ) {
 		const float viewportWidth = static_cast<float>( Max( 1, viewDef->viewport.x2 - viewDef->viewport.x1 + 1 ) );
 		const float viewportHeight = static_cast<float>( Max( 1, viewDef->viewport.y2 - viewDef->viewport.y1 + 1 ) );
 		float weaponFovX = idMath::ClampFloat( 30.0f, 160.0f, weaponFovOverride );
@@ -1460,7 +1478,7 @@ void VK_DebugTools_PrintStencilReadback( const byte *stencil, int width, int hei
 			counts[ stencil[ i ] ]++;
 		}
 		common->Printf( "stencil values:\n" );
-		for ( int i = 0; i < 255; i++ ) {
+		for ( int i = 0; i < 256; i++ ) {
 			if ( counts[ i ] ) {
 				common->Printf( "%i: %i\n", i, counts[ i ] );
 			}
@@ -1526,6 +1544,47 @@ static void VK_Debug_ResetState( const viewDef_t *viewDef ) {
 
 /*
 ====================
+VK_DebugTools_DrawPortalFades
+
+Draws the opt-in r_portalsDistanceCull fade quads (idRenderWorldLocal::
+RenderPortalFades) at the same point in the 3D view where OpenGL draws them,
+right after interactions and light scaling and before the ambient walks.
+====================
+*/
+bool VK_DebugTools_DrawPortalFades( const viewDef_t *viewDef ) {
+	if ( !r_portalsDistanceCull.GetBool() || viewDef == NULL || viewDef->viewEntitys == NULL
+			|| viewDef->renderWorld == NULL || !VK_GuiExecutor_FrameIsOpen()
+			|| !VK_Exec_MainRenderingScopeOpen() ) {
+		return false;
+	}
+	vkDbg.active = true;
+	vkDbg.viewDef = viewDef;
+	vkDbg.cmd = VK_Exec_ActiveCmd();
+	vkDbg.fbWidth = VK_Exec_ActiveFramebufferWidth();
+	vkDbg.fbHeight = VK_Exec_ActiveFramebufferHeight();
+	vkDbg.drew = false;
+	VK_Debug_ResetState( viewDef );
+	// RenderPortalFades inherits the world view's scissor enable from RB_STD_DrawView.
+	vkDbg.state.scissorTest = r_useScissor.GetBool();
+
+	{
+		vkDebugLabelScope fadeLabel( vkDbg.cmd, "PortalFades", 0.35f, 0.75f, 0.55f, 1.0f );
+		viewDef->renderWorld->RenderPortalFades();
+	}
+
+	const bool drew = vkDbg.drew;
+	vkDbg.active = false;
+	vkDbg.viewDef = NULL;
+	if ( drew ) {
+		VK_Exec_SetViewViewport( vkDbg.cmd, viewDef, 1.0f );
+		vkCmdSetDepthBiasEnable( vkDbg.cmd, VK_FALSE );
+		vkCmdSetStencilTestEnable( vkDbg.cmd, VK_FALSE );
+	}
+	return drew;
+}
+
+/*
+====================
 VK_DebugTools_DrawView
 
 RB_RenderDebugTools for one 3D view, at the end of RB_STD_DrawView's world:
@@ -1546,7 +1605,10 @@ void VK_DebugTools_DrawView( const viewDef_t *viewDef ) {
 	vkDbg.drew = false;
 	VK_Debug_ResetState( viewDef );
 
-	RB_RenderDebugTools( viewDef->drawSurfs, viewDef->numDrawSurfs );
+	{
+		vkDebugLabelScope debugLabel( vkDbg.cmd, "DebugTools", 0.75f, 0.75f, 0.25f, 1.0f );
+		RB_RenderDebugTools( viewDef->drawSurfs, viewDef->numDrawSurfs );
+	}
 
 	vkDbg.active = false;
 	vkDbg.viewDef = NULL;

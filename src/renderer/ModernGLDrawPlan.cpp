@@ -72,9 +72,30 @@ static bool R_ModernGLDrawPlan_SameStableSurface(
 		&& a.materialRecordIndex == b.materialRecordIndex;
 }
 
+static ID_INLINE int R_ModernGLDrawPlan_AmbientSurfaceHashKey( const srfTriangles_t *source ) {
+	const uintptr_t bits = reinterpret_cast<uintptr_t>( source );
+	return static_cast<int>( ( bits >> 4 ) ^ ( bits >> 15 ) );
+}
+
 static const drawPacket_t *R_ModernGLDrawPlan_FindPBRAmbientSurfaceOwner(
-		const idScenePacketFrame &packetFrame, const drawPacket_t &interaction ) {
+		const idScenePacketFrame &packetFrame,
+		const idHashIndex *ambientOwnerHash,
+		const drawPacket_t &interaction ) {
 	if ( interaction.passCategory != RENDER_PASS_ARB2_INTERACTION ) {
+		return NULL;
+	}
+	if ( ambientOwnerHash != NULL ) {
+		const srfTriangles_t *source = R_ModernGLDrawPlan_SourceAmbientSurface( interaction );
+		if ( source == NULL ) {
+			return NULL;
+		}
+		const int key = R_ModernGLDrawPlan_AmbientSurfaceHashKey( source );
+		for ( int packetIndex = ambientOwnerHash->First( key ); packetIndex != -1; packetIndex = ambientOwnerHash->Next( packetIndex ) ) {
+			const drawPacket_t &candidate = packetFrame.DrawPacket( packetIndex );
+			if ( R_ModernGLDrawPlan_SameStableSurface( interaction, candidate ) ) {
+				return &candidate;
+			}
+		}
 		return NULL;
 	}
 	const int drawPacketCount = packetFrame.NumDrawPackets();
@@ -133,6 +154,7 @@ typedef struct modernGLDrawPlanBuildContext_s {
 	bool			gBufferRequested;
 	bool			forwardPlusRequested;
 	const modernGLShaderProgramInfo_t *programs[MODERN_GL_SHADER_PROGRAM_KIND_COUNT];
+	const idHashIndex *ambientOwnerHash;
 } modernGLDrawPlanBuildContext_t;
 
 static bool R_ModernGLDrawPlan_HasGraphPass( const modernGLDrawPlanBuildContext_t &context, renderPassCategory_t category ) {
@@ -278,12 +300,16 @@ static bool R_ModernGLDrawPlan_ShouldUseForwardPlus( const modernGLDrawPlanBuild
 			shaderKind = MODERN_GL_SHADER_CLUSTERED_FORWARD_OPAQUE;
 			return true;
 		}
-		if ( materialRecord.alphaTest || materialRecord.materialClass == RENDER_MATERIAL_PERFORATED ) {
+		// REN-02: a material perforated only by conditioned ambient stages,
+		// all off this frame, is an opaque surface for ARB2 as well.
+		const bool inactiveCutout = draw.legacyDrawSurf != NULL
+			&& R_MaterialResourceTable_ClassicConditionalCutoutInactive( draw.legacyDrawSurf->material, draw.legacyDrawSurf->shaderRegisters );
+		if ( ( materialRecord.alphaTest || materialRecord.materialClass == RENDER_MATERIAL_PERFORATED ) && !inactiveCutout ) {
 			pipeline = MODERN_GL_DRAW_PLAN_PIPELINE_FORWARD_PLUS_ALPHA_TEST;
 			shaderKind = MODERN_GL_SHADER_CLUSTERED_FORWARD_ALPHA_TEST;
 			return true;
 		}
-		if ( materialRecord.materialClass == RENDER_MATERIAL_OPAQUE ) {
+		if ( materialRecord.materialClass == RENDER_MATERIAL_OPAQUE || inactiveCutout ) {
 			pipeline = MODERN_GL_DRAW_PLAN_PIPELINE_FORWARD_PLUS_OPAQUE;
 			shaderKind = MODERN_GL_SHADER_CLUSTERED_FORWARD_OPAQUE;
 			return true;
@@ -302,7 +328,7 @@ static bool R_ModernGLDrawPlan_PBRInteractionHasReadyClusteredOwner(
 		const idScenePacketFrame &packetFrame,
 		const drawPacket_t &interaction,
 		const materialResourceTableRecord_t &materialRecord ) {
-	const drawPacket_t *owner = R_ModernGLDrawPlan_FindPBRAmbientSurfaceOwner( packetFrame, interaction );
+	const drawPacket_t *owner = R_ModernGLDrawPlan_FindPBRAmbientSurfaceOwner( packetFrame, context.ambientOwnerHash, interaction );
 	if ( owner == NULL || !R_ModernGLDrawPlan_HasGraphPass( context, RENDER_PASS_AMBIENT ) ) {
 		return false;
 	}
@@ -457,6 +483,18 @@ bool idModernGLDrawPlan::Build( const idScenePacketFrame &packetFrame, const idR
 
 	stats.available = true;
 	const int drawPacketCount = packetFrame.NumDrawPackets();
+	static idHashIndex ambientOwnerHash;
+	ambientOwnerHash.Clear();
+	for ( int i = 0; i < drawPacketCount; ++i ) {
+		const drawPacket_t &candidate = packetFrame.DrawPacket( i );
+		if ( candidate.passCategory == RENDER_PASS_AMBIENT ) {
+			const srfTriangles_t *source = R_ModernGLDrawPlan_SourceAmbientSurface( candidate );
+			if ( source != NULL ) {
+				ambientOwnerHash.Add( R_ModernGLDrawPlan_AmbientSurfaceHashKey( source ), i );
+			}
+		}
+	}
+	context.ambientOwnerHash = &ambientOwnerHash;
 	for ( int i = 0; i < drawPacketCount; ++i ) {
 		const drawPacket_t &draw = packetFrame.DrawPacket( i );
 		modernGLDrawPlanPipeline_t pipeline;
@@ -525,9 +563,12 @@ bool idModernGLDrawPlan::Build( const idScenePacketFrame &packetFrame, const idR
 			continue;
 		}
 		const bool forwardPlusCandidate = R_ModernGLDrawPlan_ShouldUseForwardPlus( context, draw, *materialRecord, pipeline, shaderKind );
+		const bool classicUnlitOpaqueDepth = draw.passCategory == RENDER_PASS_DEPTH
+			&& R_MaterialResourceTable_ClassicUnlitAmbientOpaqueDepthEligible( *materialRecord );
 		// Corridor-only fallbacks still get commands: the frame declines unless
 		// the classic-lighting corridor owns the view (REN-02).
-		if ( !shadowDepthEligible && materialRecord->fallbackReason != MATERIAL_RESOURCE_FALLBACK_NONE
+		if ( !shadowDepthEligible && !classicUnlitOpaqueDepth
+			&& materialRecord->fallbackReason != MATERIAL_RESOURCE_FALLBACK_NONE
 			&& !R_MaterialResourceTable_ClassicCorridorOnly( *materialRecord )
 			&& ( !forwardPlusCandidate || !R_ModernGLDrawPlan_MaterialFallbackAllowedForForwardPlus( draw, *materialRecord ) ) ) {
 			stats.fallbackDraws++;
@@ -703,7 +744,9 @@ bool RendererModernGLDrawPlan_RunSelfTest( void ) {
 	fxCmd.next = &swapCmd.commandId;
 	swapCmd.next = NULL;
 
-	idScenePacketFrame packetFrame;
+	const std::unique_ptr<idScenePacketFrame> packetFrameStorage( new idScenePacketFrame );
+
+	idScenePacketFrame &packetFrame = *packetFrameStorage;
 	R_ScenePackets_BuildLegacyCommandStream( reinterpret_cast<const emptyCommand_t *>( &drawCmd ), packetFrame );
 	idRenderGraph graph;
 	R_RenderGraph_BuildFromScenePackets( packetFrame, graph );

@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -26,7 +26,20 @@ void idSaveGame::ClearDictionaryCache() {
 	dictionaryPopulationTicks = dictionaryPopulationMaxTicks = 0.0;
 }
 
-#include "NoGameTypeInfo.h"
+
+#if defined(_WIN32)
+	#if defined(__has_include)
+		#if __has_include("TypeInfo.h")
+			#include "TypeInfo.h"
+		#else
+			#include "NoGameTypeInfo.h"
+		#endif
+	#else
+		#include "TypeInfo.h"
+	#endif
+#else
+	#include "NoGameTypeInfo.h"
+#endif
 
 // The generated stamp hashes every save-relevant game source, so it changes
 // whenever one of them does. Keep it out of SaveGame.h: through Game_local.h it
@@ -1657,6 +1670,9 @@ void idRestoreGame::RestoreObjects( void ) {
 
 	// restore all the objects
 	for( i = 1; i < objects.Num(); i++ ) {
+		if ( objects[ i ] == NULL ) {
+			Error( "idRestoreGame::RestoreObjects: NULL object at index %d", i );
+		}
 		ReadSyncId( "Restore objects", objects[ i ]->GetClassname() );
 		CallRestore_r( objects[ i ]->GetType(), objects[ i ] );
 	}
@@ -1666,6 +1682,9 @@ void idRestoreGame::RestoreObjects( void ) {
 	// All forward references are now populated. Validate the complete binding
 	// teams before any visual refresh or gameplay can traverse them.
 	for ( i = 1; i < objects.Num(); i++ ) {
+		if ( objects[ i ] == NULL ) {
+			continue;
+		}
 		if ( objects[i]->IsType( idEntity::GetClassType() ) ) {
 			static_cast<idEntity *>( objects[i] )->ValidateRestoredBindings( this );
 		}
@@ -1689,6 +1708,9 @@ void idRestoreGame::RestoreObjects( void ) {
 
 	// regenerate render entities and render lights because are not saved
 	for( i = 1; i < objects.Num(); i++ ) {
+		if ( objects[ i ] == NULL ) {
+			continue;
+		}
 		if ( objects[ i ]->IsType( idEntity::GetClassType() ) ) {
 			idEntity *ent = static_cast<idEntity *>( objects[ i ] );
 			ent->UpdateVisuals();
@@ -2933,6 +2955,9 @@ void idRestoreGame::ReadContactInfo( contactInfo_t &contactInfo ) {
 	ReadInt( contactInfo.modelFeature );
 	ReadInt( contactInfo.trmFeature );
 	ReadInt( contactInfo.entityNum );
+	if ( contactInfo.entityNum < 0 || contactInfo.entityNum >= MAX_GENTITIES ) {
+		contactInfo.entityNum = ENTITYNUM_NONE;
+	}
 	ReadInt( contactInfo.id );
 	ReadMaterialType( contactInfo.materialType );
 }
@@ -3033,9 +3058,14 @@ void idRestoreGame::ReadBuildNumber( void ) {
 	ReadInt( buildNumber );
 	ReadString( openQ4SaveGameCompatibilityStamp );
 	ReadInt( openQ4SaveGameCompatibilitySourceFileCount );
-	// A release that stamped build 1 is read as its release's build.
-	openQ4SaveGameLayoutBuild = OpenQ4_SaveGameLayoutBuild( openQ4SaveGameCompatibilityVersion, buildNumber,
-		openQ4SaveGameCompatibilityStamp.c_str(), openQ4SaveGameCompatibilitySourceFileCount );
+	// A release that stamped build 1 is read as its release's build, and a
+	// payload this build wrote without a build number of its own (a tree without
+	// git history builds as build 0) as the current layout. The engine preflight
+	// admits a payload by the same function; reading the layout any other way
+	// here skips fields the payload carries and desyncs the rest of the restore.
+	openQ4SaveGameLayoutBuild = OpenQ4_SaveGameReadLayoutBuild( openQ4SaveGameCompatibilityVersion, buildNumber,
+		openQ4SaveGameCompatibilityStamp.c_str(), openQ4SaveGameCompatibilitySourceFileCount,
+		BUILD_NUMBER, OPENQ4_SAVEGAME_COMPAT_SOURCE_HASH, OPENQ4_SAVEGAME_COMPAT_SOURCE_FILE_COUNT );
 
 	if ( openQ4SaveGameCompatibilityVersion < OPENQ4_SAVEGAME_V2_VERSION ||
 		 openQ4SaveGameCompatibilityVersion > OPENQ4_SAVEGAME_COMPATIBILITY_VERSION ) {
@@ -3257,6 +3287,18 @@ bool idRestoreGame::HasOpenQ4InterpolatorCacheSaveLayout( void ) const {
 
 /*
 =====================
+idRestoreGame::UsesOpenQ4LegacyScriptReturnOps
+
+Whether the payload was saved before build 3058 fixed implicit return-conversion
+opcode selection in idCompiler::ParseReturnStatement.
+=====================
+*/
+bool idRestoreGame::UsesOpenQ4LegacyScriptReturnOps( void ) const {
+	return OpenQ4_SaveGameUsesLegacyScriptReturnOps( openQ4SaveGameLayoutBuild );
+}
+
+/*
+=====================
 idRestoreGame::HasOpenQ4PlayerLiquidSaveFieldForBuild
 =====================
 */
@@ -3295,6 +3337,7 @@ void Cmd_CheckSave_f( const idCmdArgs &args )
 	mp->Rewind();
 	idPlayer		test;
 	idRestoreGame	rg( mp );
+
 	rg.CallRestore_r( test.GetType(), &test );
 
 	common->Printf( "checkSave: save/restore round trip completed\n" );

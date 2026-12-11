@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -552,7 +552,8 @@ void idPhysics_Base::ClearContacts( void ) {
 	idEntity *ent;
 
 	for ( i = 0; i < contacts.Num(); i++ ) {
-		ent = gameLocal.entities[ contacts[i].entityNum ];
+		const int entNum = contacts[i].entityNum;
+		ent = ( entNum >= 0 && entNum < MAX_GENTITIES ) ? gameLocal.entities[ entNum ] : NULL;
 		if ( ent ) {
 			ent->RemoveContactEntity( self );
 		}
@@ -768,6 +769,10 @@ void idPhysics_Base::AddGroundContacts( const idClipModel *clipModel ) {
 	idVec6 dir;
 	int index, num;
 
+	if ( gravityNormal == vec3_origin ) {
+		return;
+	}
+
 	index = contacts.Num();
 	contacts.SetNum( index + 10, false );
 
@@ -791,7 +796,8 @@ void idPhysics_Base::AddContactEntitiesForContacts( void ) {
 	idEntity *ent;
 
 	for ( i = 0; i < contacts.Num(); i++ ) {
-		ent = gameLocal.entities[ contacts[i].entityNum ];
+		const int entNum = contacts[i].entityNum;
+		ent = ( entNum >= 0 && entNum < MAX_GENTITIES ) ? gameLocal.entities[ entNum ] : NULL;
 		if ( ent && ent != self ) {
 			ent->AddContactEntity( self );
 		}

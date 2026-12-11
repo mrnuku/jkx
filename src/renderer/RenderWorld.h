@@ -520,6 +520,25 @@ public:
 	int index;
 	idRenderModel* dynamicModel;
 	int dynamicModelFrameCount;
+
+	// openQ4: portal-area lookups for culling, kept between views and frames. The
+	// area tree does not change while a map is loaded, so the area of an origin
+	// holds until the origin moves, and the areas a box touches hold for any box
+	// inside it (R_EffectPointAreaVisible, R_EffectBoundsAreaVisible).
+	enum { MAX_CULL_AREAS = 32 };
+	bool cullOriginValid;
+	idVec3 cullOrigin;
+	int cullOriginArea;
+	bool cullAreasValid;
+	idBounds cullAreaBounds;
+	int cullAreaCount;
+	int cullAreas[MAX_CULL_AREAS];
+
+	// cached union of dynamicModel surface bounds keyed by (dynamicModel, dynamicModelFrameCount)
+	mutable const idRenderModel *cachedRenderBoundsModel;
+	mutable int cachedRenderBoundsFrame;
+	mutable bool cachedRenderBoundsHasBounds;
+	mutable idBounds cachedRenderBounds;
 };
 // RAVEN END
 
@@ -694,6 +713,11 @@ public:
 	// demoTimeOffset will be set if a new map load command was processed before
 	// the next renderScene
 	virtual bool			ProcessDemoCommand( idDemoFile *readDemo, renderView_t *demoRenderView, int *demoTimeOffset ) = 0;
+
+	// The same for a retail Quake 4 render demo (idDemoFile::IsRetailRenderStream):
+	// one render command after its DS_RENDER byte. portalSkyRenderView gets the
+	// recorded portal-sky view, which playback draws before the main view.
+	virtual bool			ProcessRetailDemoCommand( idDemoFile *readDemo, renderView_t *demoRenderView, renderView_t *portalSkyRenderView, int *demoTimeOffset ) = 0;
 
 	// this is used to regenerate all interactions ( which is currently only done during influences ), there may be a less 
 	// expensive way to do it

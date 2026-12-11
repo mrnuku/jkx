@@ -11,10 +11,11 @@ This guide covers how the game plays, looks and sounds: difficulty and Turbo Mod
 | Difficulty, Turbo Mode | The **New Game** page; during a campaign, the in-game menu's **Restart Level** | The **New Game** page; during a campaign, the in-game menu's **Difficulty** |
 | HUD layout, size and opacity | **Settings → Game Options → HUD** | Game Options, **HUD** section |
 | Crosshair, hit marker, animated crosshair | **Settings → Game Options → HUD** | Game Options, **Crosshair** section (no animated crosshair) |
-| Auto weapon switch, skip cinematics, corpses, enhanced physics, language, console access, pickup and opponent styles | **Settings → Game Options → General** | Game Options, **Gameplay** section |
+| Auto weapon switch, skip cinematics, corpses, enhanced physics, language, console access | **Settings → Game Options → General** | Game Options, **Gameplay** section |
+| Multiplayer pickup style, opponent weapons, forced models, announcer/ambient volumes, HUD, voice, and network preferences | **Multiplayer → Preferences** (or in-match **Settings → Preferences**) | Game Options / Multiplayer menus (`ui_retained 0`) |
 | Weapon field of view and position, Show Gun, Gun Position | **Settings → Game Options → View Weapon** (**General** in 0.14.1) | Game Options, **View Weapon** section |
-| View kick, screen and cinematic shake, reduced flashing, opaque menu backing | **Settings → Game Options → Accessibility** (**General** and **HUD** in 0.14.1) | Game Options, **Gameplay** and **HUD** sections |
-| Volume, room reverb, speakers, subtitles | **Settings → Audio** | **Settings → Audio** |
+| View kick, screen and cinematic shake, reduced flashing, opaque menu backing, dialogue subtitles | **Settings → Game Options → Accessibility** (**General** and **HUD** in 0.14.1; subtitles were on **Audio** in 0.15.0) | Game Options, **Gameplay** and **HUD** sections; subtitles on **Settings → Audio** |
+| Volume, room reverb, speakers | **Settings → Audio** | **Settings → Audio** |
 
 The classic Game Options page has a **Section** chooser at the top that jumps between its groups. Settings you change are saved automatically.
 
@@ -52,7 +53,7 @@ Choose a layout with **Settings → Game Options → HUD → HUD Layout**:
 
 - **Remastered** (default): the HUD follows your screen. The status bar sits centred on the bottom edge, the radio in the top-right corner and objective notices in the top corners; multiplayer's kill feed, standing, timer and chat keep to the edges.
 - **Minimal**: health, armour, ammunition and the crosshair, keeping prompts, chat and votes.
-- **Competitive** (multiplayer): a match bar at the top with both sides' scores, the timer and network quality, your team's health and armour at the left edge, and a larger status bar.
+- **Competitive** (multiplayer): in Duel, Tourney and team games a scoreline across the top with large scores, the timer between them and each side's players by their initials (with their ammunition, health and armour where you may see them, where they stand, and a skull when they are dead); in deathmatch the leader and runner-up with the timer at the top left. Network quality shows at all times and the status bar is larger.
 - **Classic**: the original Quake 4 positions.
 
 In the Remastered layout, vehicles get the same centred status bar with an Exit prompt naming your jump key (the air-defence cannon keeps its scope and adds the radio display). The objectives display lists every objective, with the completed ones below. The scoreboard adds your place, ping bars and the Tourney bracket. After you die in multiplayer, a Respawn prompt names your attack key once you can return, with a countdown while overtime delays your respawn.
@@ -127,9 +128,36 @@ Each design also has its own behaviour:
 | Napalm launcher | The shot throws the splatter ring wide and a quarter turn round; it draws back in as the next charge comes up. |
 | Gauntlet | Three teeth turn round the disc while the blade spins. |
 
+**The Awakening's weapons** borrow other weapons' crosshairs in the expansion itself: the Freeze Gun the blaster's, the Napalm Launcher the rocket launcher's, the Core Cannon the grenade launcher's and its gauntlet the shotgun's. With Animated Crosshair on, each gets a design of its own:
+
+| Crosshair | What it shows |
+| --- | --- |
+| Freeze Gun | An ice crystal inside a ring of six cells, which are the self-charging battery. Holding the trigger pushes the crystal's arms out as the spray spreads and sends frost drifting off it. The cells go dark one by one as the spray drains the battery, frost over again in order as it recharges, flash when it is full and blink when it runs low. A flat battery shatters the crystal; it knits back together as the charge returns. |
+| Napalm Launcher | A gear broken into five segments, three teeth to each: the Quake 4 patch's napalm crosshair, its splashes turned into teeth. The teeth are the fuel: they go out one by one as the clip drains and light again in turn as you reload. Each shot clicks the gear round a segment and spits burning drops out of the gaps, and the teeth flash when the next charge is ready. With the flamethrower mod, aiming draws the gear in and turns the teeth into flames, and holding the trigger runs it round like a motor. An empty launcher's segments drift apart. |
+| Core Cannon | The loaded spike, poised over the aim point between two harpoon barbs, with drop marks underneath. The shot sends the spike down through the aim point and throws the barbs apart; the next spike slides into place as the cannon cycles, and flashes when it is ready. The scope stretches the barbs into marked hairlines and the drop marks into a ladder. With no spikes left, only a ghost of one remains and the barbs hang. |
+| Gauntlet | The gauntlet's own design, as above. |
+
 **Hits.** With the [hit marker](#hit-marker) on, its marks dock into the clear space of the design in hand, and the design keeps your crosshair colour with only a light cast of the hit's colour. With the marker off, the design takes the whole tint instead. A hit that lands while the design is folded away still draws its marks at full strength round the aim point.
 
-**Vehicles** get the same treatment for your seat's gun. A cannon that recharges between shots shows the recharge as a sweep, a gun with a target closes four corners on its crosshair, and hits you land from a vehicle show on its crosshair too.
+**Vehicles** wear crosshairs of their own. In stock Quake 4 most vehicle guns borrow an infantry weapon's crosshair, three of them the machinegun's; with Animated Crosshair on, each vehicle's gun gets its own design, drawn and animated the same way, and hits you land from a vehicle dock on it too:
+
+| Vehicle and gun | What it shows |
+| --- | --- |
+| Strogg walker, chainguns | Two rails either side of a diamond. The rail of the barrel that fired jumps out, so the twin guns read in turn, and a long burst walks both rails out as the spread opens. |
+| Strogg walker, rocket pod | A ring of six segments, one per rocket. Each goes dark as its rocket leaves and they relight in order as the pod reloads. A lock turns the ring, draws it tight, closes two brackets on it and turns it yellow, then red when it holds. |
+| Hover tank, cannon | An artillery sight. The two long bars light from their outer ends as the cannon recharges, the chevron under the aim point drops with the shot and climbs back, and the range ladder below opens out while you zoom. |
+| Hover tank, machinegun | Three prongs round a dot that turn as the gun keeps firing and open out with its spread. |
+| Tram gun | Two fanged jaws round the aim. The fangs bite in and chatter while it fires, and a long burst forces the jaws apart. |
+| Flatbed gun | A diamond broken at its points, which opens out with the gun's spread. |
+| Speeder bike, machineguns | Two chevrons pointing in at the aim over a short horizon. Each shot snaps them in; a long burst opens them out and draws a fainter pair behind, like a wake. |
+| Speeder bike, cannon | A ring between the bike's chevrons that the shot empties and that draws itself back round as the next shell comes up. |
+| Chaingun turret | Three barrel arcs that spin up with the gun, over a heat gauge that turns amber, then red. An overheated gun throws its arcs apart and blinks the gauge until it has cooled. |
+| Cockpit pulse cannon (The Awakening) | Four corners round a ring, with a heat ladder either side and the two barrels' ticks lighting in turn. A friend under the crosshair turns it red and crosses the ring out; a target out of reach opens the corners and rings them with dashes. |
+| Cockpit missile launcher (The Awakening) | A lock box whose corners blink yellow while the lock builds and snap tight in green round a diamond once it holds, with the magazine as pips underneath that go dark as missiles leave and relight as they load. |
+
+**The walker's cockpit glass (preview).** The Strogg walker has a canopy, so its crosshair is projected onto the glass rather than laid flat on your screen. It sits in a pane that fills the windscreen between the canopy struts, raked back like real glass, drawn as light with a faint second reflection, and in the green of the walker's own dash display unless you have picked a crosshair colour. A heading tape along the top of the pane turns as the walker does. The pane powers up with a scan line as you climb in, jolts when the walker is hit, and fades to a flicker while the walker's electrics are stalled, booting again when they come back. The aim point never moves from the centre of the screen. It is on by default; `hud_crosshairCockpit 0` in the console lays the walker's crosshair flat again. There is no menu option for it yet.
+
+Guns without a design of their own keep their own crosshair, animated as above: a cannon that recharges between shots shows the recharge as a sweep, and a gun with a target closes four corners on its crosshair. The air defence cannon keeps its full-screen scope.
 
 Good to know:
 
@@ -137,7 +165,7 @@ Good to know:
 - It follows your crosshair size and colour. Black outlines stay black at every colour, as in the original art.
 - With **Custom** chosen, that design is the one animated on every weapon. The ten simple marks of the custom set animate as one piece.
 - **Reduced Flashing** softens the hit tint and drops the flashes. Reduced motion (`ui_retainedReducedMotion 1`) fades the design in place instead of flying it in, and stops the turning and trembling.
-- The Awakening's space cannon keeps its own lock-on reticule, which already changes with the lock.
+- With Animated Crosshair off, every vehicle shows its stock crosshair again.
 
 ### Multiplayer objective markers
 
@@ -166,6 +194,12 @@ seta hud_damageNumberStyle 2
 seta hud_damageNumberScale 1.25
 ```
 
+### Score plums (multiplayer)
+
+In multiplayer, openQ4 floats Quake III Arena–style score plums (`+1`, `+5`, `-1`, and so on) upward from the spot where you earn or lose points—frags, flag objectives, Freeze Tag thaws, Clan Arena points, and Horde kills—fading out over four seconds. They are visible only to you and spectators following you, and stay hidden during warmup.
+
+- **Score Plums** (`hud_scorePlums`, default `1`): toggle on **Multiplayer → Preferences → HUD**, in-match **Settings → HUD**, or set `hud_scorePlums 0` in the console to turn them off.
+
 ## Field of view
 
 There is no field-of-view slider in the menus; set it from the console with `g_fov` (default `90`), for example `g_fov 100`. The number is the horizontal angle on a 4:3 screen. On a wider screen openQ4 keeps the same vertical view and shows more at the sides, so you don't need to raise it for widescreen. Multiplayer accepts `90` to `175`. To make sure your value is applied every time, put `set g_fov 100` in your `autoexec.cfg` (see [Input settings](input-settings.md#config-files)).
@@ -174,9 +208,9 @@ The weapon on screen has its own controls on **Settings → Game Options → Vie
 
 ## Dialogue subtitles
 
-Turn on **Settings → Audio → Dialogue Subtitles**, under **Subtitles**. Subtitles work in both interfaces, including The Awakening, and stay visible when dialogue or master volume is muted. Up to two speakers appear at once, and long lines advance in pages as the audio plays. When a line finishes, its last words stay up for half a second more, and a short line stays up for at least a second and a half, so you have time to read it; a line that is cut off clears at once. Pausing, saving and loading keep the caption at the current point in the line. **Subtitle Size**, **Subtitle Background**, **Speaker Names** and **Untranscribed Speech** sit beside it. **Speaker Names** puts the character's name before their line, for example *Medic Anderson: There. He's stabilized for the moment.*, and **Radio** before a radio line whose speaker is unknown. **New in 0.15.0:** in 0.14.1 Speaker Names showed only the radio label, never a character's name. The emotion cues the game's dialogue text carries for its facial animation show as stage directions, for example *(Furrow) Let's not lose focus here.* **New in 0.15.0:** 0.14.1 shows them raw, as `{furrow}`.
+Turn on **Settings → Game Options → Accessibility → Dialogue Subtitles**, under **Subtitles** (**Settings → Audio** in the classic menus, and in 0.15.0). Subtitles work in both interfaces, including The Awakening, and stay visible when dialogue or master volume is muted. Up to two speakers appear at once, and long lines advance in pages as the audio plays. When a line finishes, its last words stay up for half a second more, and a short line stays up for at least a second and a half, so you have time to read it; a line that is cut off clears at once. Pausing, saving and loading keep the caption at the current point in the line. **Subtitle Size**, **Subtitle Background**, **Speaker Names** and **Untranscribed Speech** sit beside it. **Speaker Names** puts the character's name before their line, for example *Medic Anderson: There. He's stabilized for the moment.*, and **Radio** before a radio line whose speaker is unknown. **New in 0.15.0:** in 0.14.1 Speaker Names showed only the radio label, never a character's name. The emotion cues the game's dialogue text carries for its facial animation show as stage directions, for example *(Furrow) Let's not lose focus here.* **New in 0.15.0:** 0.14.1 shows them raw, as `{furrow}`.
 
-The text comes from your installed game. Most lines use its lip-sync transcripts. Radio chatter and the other lines that have none show the line as written in the game's script, which its sound files carry; now and then the actor says a shorter or slightly different take. A marine heard over the helmet radio shows the same text as when you hear them face to face. The installed text is English only (the Steam release installs English, and The Awakening's is written in English), so other menu languages show English captions. Screams, laughter, pain sounds and multiplayer announcers have no words to show. With **Untranscribed Speech** on (the default) such a sound, or any other speech without text, shows **[untranscribed speech]**, after the speaker's name when it is known, so you can tell someone is making it; where that does not fit on one line, as in a narrow window at large text sizes, it shortens to **[speech]**. Turn it off to leave those blank. Stage directions in the script, such as *(pain grunt)*, are never shown as captions. Voice chat and sound effects are not transcribed. In portrait windows, cinematic captions sit below the picture, clear of title cards; at the largest text sizes they show one line at a time there, with a second speaker above the picture. A speaker name too wide for half the line is left out.
+The text comes from your installed game. Most lines use its lip-sync transcripts. Radio chatter and the other lines that have none show the line as written in the game's script, which its sound files carry; now and then the actor says a shorter or slightly different take. A marine heard over the helmet radio shows the same text as when you hear them face to face. The installed text is English only (the Steam release installs English, and The Awakening's is written in English), so other menu languages show English captions. Screams, laughter and pain sounds have no words to show. With **Untranscribed Speech** on (the default) such a sound, or any other speech without text, shows **[untranscribed speech]**, after the speaker's name when it is known, so you can tell someone is making it; where that does not fit on one line, as in a narrow window at large text sizes, it shortens to **[speech]**. Turn it off to leave those blank. Enemies' growls, alerts and taunts are never captioned, not even with a marker, because no one ever wrote down what they say. Enemies that do speak real lines, such as the Valkaryne in The Awakening, keep their captions. The multiplayer announcer is never captioned either, not even with a marker, whichever announcer voice you choose. **New since 0.15.0:** 0.15.0 showed **[untranscribed speech]** for enemy barks, and for a few of them a developer's note about the sound. Stage directions in the script, such as *(pain grunt)*, are never shown as captions. Voice chat and sound effects are not transcribed. In portrait windows, cinematic captions sit below the picture, clear of title cards; at the largest text sizes they show one line at a time there, with a second speaker above the picture. A speaker name too wide for half the line is left out.
 
 ### Caption packs
 
@@ -197,7 +231,7 @@ To list the lines without a lip-sync transcript of their own, run `python tools/
 
 ### Music and dialogue volume
 
-**Settings → Audio** has **Volume** (everything), **Music Volume** and **Dialogue Volume**. Changes apply at once.
+**Settings → Audio** has **Volume** (everything), **Music Volume** and **Dialogue Volume**. Changes apply at once. **Volume** goes up to 200%, as Quake 4's own slider did: 50% is the default and 100% plays sounds at their recorded level. Above 100% quieter and distant sounds get louder, up to twice as loud, while most sounds still stop at their own full level, as in the original game.
 
 - **Music Volume** (`s_musicVolume`, default `0.5`) changes the music without touching the rest of the mix.
 - **Dialogue Volume** (`s_dialogueVolume`, default `1`) changes spoken dialogue without lowering weapons or music. It covers character speech, radio lines and other voice-over, including the English audio you hear in other text languages, and it is saved for both the original campaign and The Awakening. Multiplayer voice chat has its own settings. A mod that mixes speech and music into one recording cannot separate them with this slider.
@@ -219,10 +253,10 @@ Reverb needs OpenAL Soft, the sound library openQ4 ships on Windows and macOS an
 
 ### Speakers and headphones
 
-openQ4 follows your audio device by default: headphones and stereo speakers get stereo, and a 5.1 or 7.1 system gets all of its channels. When the system reports headphones, 3D headphone audio (HRTF, which makes sounds seem to come from around you) switches on by itself.
+openQ4 follows your audio device by default: headphones and stereo speakers get stereo, and a 5.1 or 7.1 system gets all of its channels. 3D headphone audio (HRTF, which makes sounds seem to come from above, behind and around you) is off unless you turn it on. It helps you place sounds on headphones, but it also changes their tone: sounds in the world lose some bass beside your own weapon and the music. It does not suit speakers. In VR the game turns it on by itself while you wear the headset; see the [VR guide](vr.md#sound).
 
 - **Settings → Audio → Surround Speakers**: **Auto** (default) uses the device's own layout, **Off** always plays stereo, as the original game did by default, and **On** always plays 5.1. On a stereo device 5.1 is downmixed and headphone audio cannot engage, so choose **On** only for a 5.1 system that reports the wrong layout.
-- **Settings → Audio → Headphone HRTF**: **Auto** (default), **Off** or **On**.
+- **Settings → Audio → Headphone HRTF**: **Off** (default), **On**, or **Auto**, which turns it on whenever your system says the output is headphones. Many laptop and front-panel outputs say so whatever is plugged in, which is why Auto is no longer the default. If you played an earlier version with this on Auto, it was moved to Off once; choose **On** or **Auto** to have it back.
 
 These changes apply straight away: sounds keep playing, and a line that is playing moves to or from the centre speaker where it is. Unplugging a headset or switching the default device keeps the sound going, including music and looping ambience, and keeps your choices. Dialogue that was playing picks up where the scene is when audio returns, and a line paused in a menu continues from where it stopped.
 
@@ -232,15 +266,22 @@ These are on by default and rarely need changing. Each takes effect after `s_res
 
 - `s_sourceRadiusScale 0.5`: gives each sound a size, so standing next to a machine or a fire surrounds you instead of jumping from ear to ear as you turn, and your own footsteps and weapons play evenly. `0` makes every positioned sound a point.
 - `s_directStereo 1`: music and other stereo sounds play straight to your speakers or headphones instead of through 3D headphone audio, which narrowed and quietened them.
-- `s_resampler auto`: most Quake 4 sounds are recorded at 22 kHz; `auto` upsamples them with a high-quality filter for cleaner high frequencies. `default` keeps OpenAL's own, and `listResamplers` lists the choices.
+- `s_resampler auto`: most Quake 4 sounds are recorded at 22 kHz and are converted to your sound device's rate as they play. `auto` uses a long filter that keeps their full treble and adds no distortion. `default` uses OpenAL's own short one, and `listResamplers` lists every choice.
+- **Settings → Audio → Original Game Sound** (`s_retailUpsampling`, off by default): turn it on for the original game's sound. The sound restarts for a moment when you change it. Quake 4's own mixer brought its 11 and 22 kHz sounds up to 44.1 kHz by repeating each sample, which keeps a little more treble and adds a bright, gritty edge above it that the recordings themselves do not have. With it on, openQ4 does exactly that, and `s_resampler` then only converts 44.1 kHz to your device's rate. Those sounds take twice the sound memory (four times at 11 kHz): Air Defense holds 213 MiB instead of 139 MiB, of a 256 MiB budget that `s_audioMemoryMB` sets (192 MiB on phones with 4 GiB of memory or less, where a few rarely heard sounds may be left out with it on). 44 kHz sounds and music are unchanged.
 - `s_outputLimiter 1`: loud scenes compress instead of clipping.
 - `s_airAbsorption 1`: distant sounds lose a little treble, as each room's reverb sets.
 
 ## Other options
 
+### Menu tooltips
+
+In the new interface, every option on the **Settings** pages (Game Options, Display, Audio and Controls) explains itself. Rest the pointer on an option for a moment, or move to it with the keyboard or a controller and wait half a second, and a short note appears beside it saying what the option does and what it costs. It never gets in your way: it waits until you stop on an option, moves aside from the pointer, disappears as soon as you click, press a key or scroll, and doesn't come back on that option until you move to another one. Touch screens don't show them. Turn them off with **Settings → Game Options → Accessibility → Menu Tooltips** (`ui_tooltips 0`). The classic menus (`ui_retained 0`) don't have them.
+
 ### Cinematics
 
 **Settings → Game Options → General → Auto Skip Cinematics** (`g_autoSkipCinematics 1`) skips every cinematic as soon as it starts, which is handy for replays and speed runs. It is off by default and affects the next cinematic, not one already playing. **Cinematic Shake** (**Settings → Game Options → Accessibility**; **General** in 0.14.1) scales the extra camera movement added to cinematics (`ui_cinematicShake`, `0` none to `1` full); VR always turns it off.
+
+Press **Esc** (or the controller's **Menu** button) to skip the cinematic that is playing. The picture softens and dims at once and a small spinner turns in the bottom-right corner while the game plays out the rest of the scene silently behind it, then you take control. A long scene takes a moment: the three-minute opening of Air Defense 1 takes about a second and a half on a fast PC. With reduced motion (`ui_retainedReducedMotion 1`) the picture softens without easing and the spinner holds still. In VR the last picture holds instead.
 
 ### Camera kick and screen shake
 
@@ -264,7 +305,7 @@ Profiles from earlier versions that still had Quake 4's default (`1`) move to Sm
 
 **Settings → Game Options → General** has **Corpse Time** (how long bodies stay) and **Corpse Sink** (how they leave). From the console:
 
-- `g_corpseRemoveDelaySP` (single-player) and `g_corpseRemoveDelayMP` (multiplayer): `0` uses the stock timing, `-1` never removes corpses, and a number above `0` is the delay in seconds before removal starts.
+- `g_corpseRemoveDelaySP` (single-player) and `g_corpseRemoveDelayMP` (multiplayer): `0` keeps bodies twice as long as the original game, `-1` never removes corpses, and a number above `0` is the delay in seconds before removal starts.
 - `g_corpseSink`: `0` uses the normal dissolve or burn-away; `1` sinks corpses into the floor, Quake 3 style, while they stay ragdolls; `2` stops the ragdoll first, then sinks.
 
 The corpse delay still decides when sinking starts, so with a delay of `-1` corpses never sink. These settings change only when bodies disappear, not health, gibbing or damage, and a new value applies best to bodies created after the change.
@@ -277,7 +318,7 @@ seta g_corpseRemoveDelayMP -1
 
 ### Enhanced physics
 
-**Settings → Game Options → General → Enhanced Physics** (`g_enhancedPhysics 1`) switches corpses, crates, barrels, debris and other loose objects to a newer simulation. Stacks settle and stay put, ragdolls fall on from the motion they had instead of dropping dead on the spot, and limbs no longer stay stretched after a blast. Hits push bodies with the same force as before, and a blast throws corpses, crates and barrels about as far as with the option off. On a slope a loose crate or barrel comes to rest sooner, where the original keeps it sliding. It costs about the same processor time as the original in most scenes and much less where piles of objects used to keep each other awake. In a few scenes it costs somewhat more than the original, most of all on Linux when several ragdolls come to rest at once. The option is off by default until that is settled and it has been reviewed in play.
+**Settings → Game Options → General → Enhanced Physics** (`g_enhancedPhysics 1`) switches corpses, crates, barrels, debris and other loose objects to a newer simulation. Stacks settle and stay put, ragdolls fall on from the motion they had instead of dropping dead on the spot, and limbs no longer stay stretched after a blast. Hits push bodies with the same force as before, and a blast throws corpses, crates and barrels about as far as with the option off; thrown crates and barrels tumble instead of sliding upright. On a slope a loose crate or barrel comes to rest sooner, where the original keeps it sliding, and a stack that is bumped there may fall over where the original leaves it standing. On Windows and Linux it costs no more processor time than the original in the measured scenes and about half as much where piles of objects used to keep each other awake. The option is off by default while its last checks are finished and until it has been reviewed in play.
 
 It is off by default; off runs the original physics exactly. A change takes effect from the next map or loaded save. In multiplayer the server's setting applies to everyone, and a demo plays back with the setting it was recorded with.
 
@@ -315,12 +356,14 @@ All of these are saved automatically. Type them in the console, or put them in a
 | `hud_crosshairAnimated` | `1` | Animated crosshair (new interface only). |
 | `ui_retainedReducedMotion` | `0` | `1` reduces decorative motion in the new interface, including the animated crosshair. |
 | `ui_retained` | `1` | `1` new interface, `0` classic interface. |
+| `ui_tooltips` | `1` | `1` explains the option you rest on in the new interface's settings pages; `0` turns those tooltips off. |
 
 ### Multiplayer feedback
 
 | Setting | Default | What it does |
 |---|---:|---|
 | `hud_objectiveMarkers` | `1` | Objective markers for CTF bases, control points and DeadZone zones. |
+| `hud_scorePlums` | `1` | Quake III Arena–style floating score plums when you earn or lose points in multiplayer. |
 | `hud_damageNumbers` | `1` | Damage numbers: `0` off, `1` opponents only, `2` everything you deal. |
 | `hud_damageNumberStyle` | `1` | `1` white to red, `2` colour per damage band, `3` colour per weapon. |
 | `hud_damageNumberScale` | `1` | Damage number size, `0.25` to `4`. |
@@ -335,11 +378,12 @@ All of these are saved automatically. Type them in the console, or put them in a
 | `ui_autoSwitch` | `2` | Weapon pickups: `0` never switch, `1` always switch (Quake 4), `2` smart. **New in 0.15.0:** Quake 4's switch was `0` or `1`, default `1`. |
 | `g_fov` | `90` | Field of view, measured on a 4:3 screen. |
 | `g_autoSkipCinematics` | `0` | `1` skips cinematics as they start. |
+| `g_cinematicSkipFrameMsec` | `33` | While a skipped cinematic catches up behind its softened picture, how many milliseconds of it run between two frames; `0` catches up in one frame with the last picture frozen, as Quake 4 did. |
 | `ui_cinematicShake` | `1` | Extra cinematic camera movement, `0` to `1`. |
 | `g_viewKick` | `1` | Camera kick and shake when you fire, `0` to `1`; aim is unchanged. |
 | `g_screenShake` | `1` | Screen shake from explosions, machinery and vehicles (single-player), `0` to `1`. |
-| `g_corpseRemoveDelaySP` | `0` | Single-player corpse delay in seconds; `0` stock, `-1` never. |
-| `g_corpseRemoveDelayMP` | `0` | Multiplayer corpse delay in seconds; `0` stock, `-1` never. |
+| `g_corpseRemoveDelaySP` | `0` | Single-player corpse delay in seconds; `0` twice the original timing, `-1` never. |
+| `g_corpseRemoveDelayMP` | `0` | Multiplayer corpse delay in seconds; `0` twice the original timing, `-1` never. |
 | `g_corpseSink` | `0` | `0` dissolve, `1` sink as a ragdoll, `2` sink without ragdoll. |
 | `g_enhancedPhysics` | `0` | `1` uses the enhanced ragdoll and object physics from the next map; multiplayer follows the server. |
 | `g_classicDynamicLights` | `1` | Dynamic lights on muzzle flashes, bright projectiles and explosions. |
@@ -355,10 +399,11 @@ All of these are saved automatically. Type them in the console, or put them in a
 | `s_useEAXReverb` | `1` | Room reverb and door muffling. Apply a console change with `s_restart`. |
 | `s_useEAXOcclusion` | `1` | Closed doors muffle sounds behind them while reverb is on. |
 | `s_numberOfSpeakers` | `0` | `0` follow the device, `2` stereo, `6` 5.1. |
-| `s_openALHRTF` | `0` | Headphone HRTF: `0` automatic, `1` off, `2` on. |
+| `s_openALHRTF` | `1` | Headphone HRTF: `0` automatic, `1` off, `2` on. A VR headset uses it regardless unless `vr_hrtf` is `0`. |
 | `s_sourceRadiusScale` | `0.5` | Sound size; `0` makes every sound a point. |
 | `s_directStereo` | `1` | Stereo sounds bypass 3D headphone audio. |
 | `s_resampler` | `auto` | Upsampling filter; `listResamplers` lists the choices. |
+| `s_retailUpsampling` | `0` | `1` repeats samples to bring 11 and 22 kHz sounds up to 44.1 kHz, as the original game's mixer did; takes effect on `s_restart`. |
 | `s_outputLimiter` | `1` | Compresses loud scenes instead of clipping. |
 | `s_airAbsorption` | `1` | Distant sounds lose a little treble. |
 | `ui_subtitles` | `0` | `1` shows dialogue subtitles. |

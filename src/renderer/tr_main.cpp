@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "RayTracingScene.h"
 #include "LevelShotDepth.h"
 #include "RendererMetrics.h"
 #include "ScenePackets.h"
@@ -59,8 +60,11 @@ idScreenRect::AddPoint
 ======================
 */
 void idScreenRect::AddPoint( float x, float y ) {
-	int	ix = idMath::FtoiFast( x );
-	int iy = idMath::FtoiFast( y );
+	if ( !( x == x ) || !( y == y ) ) {
+		return;
+	}
+	int	ix = idMath::FtoiFast( idMath::ClampFloat( -32000.0f, 32000.0f, x ) );
+	int iy = idMath::FtoiFast( idMath::ClampFloat( -32000.0f, 32000.0f, y ) );
 
 	if ( ix < x1 ) {
 		x1 = ix;
@@ -245,7 +249,11 @@ idScreenRect R_ScreenRectFromViewFrustumBounds( const idBounds &bounds ) {
 				screenRect.x1, screenRect.y1, screenRect.x2, screenRect.y2 );
 	}
 
-	if ( r_useDepthBoundsTest.GetInteger() ) {
+	// An oblique near plane makes depth depend on more than eye z; the rect
+	// keeps its full 0..1 depth range there.
+	screenRect.zmin = 0.0f;
+	screenRect.zmax = 1.0f;
+	if ( r_useDepthBoundsTest.GetInteger() && !tr.viewDef->obliqueNearPlane ) {
 		R_TransformEyeZToWin( -bounds[0].x, tr.viewDef->projectionMatrix, screenRect.zmin );
 		R_TransformEyeZToWin( -bounds[1].x, tr.viewDef->projectionMatrix, screenRect.zmax );
 	}
@@ -331,10 +339,9 @@ void R_AdvanceFrameData( void ) {
 R_ShutdownFrameData
 =====================
 */
-void R_ClearRetainedSnapshotIndexes();
 void R_ShutdownFrameData( void ) {
 	R_RenderThread_Sync( "frame shutdown" );
-	R_ClearRetainedSnapshotIndexes();
+	R_ClearRetainedSnapshotStreams();
 	R_FreeDeferredFrameSurfaces();
 	frameData = NULL;
 	R_SetBackEndFrameData( NULL );
@@ -476,7 +483,15 @@ static void R_GeoFreeTriSurfVertCache( vertCache_t *&cache ) {
 static void R_GeoFreeVertexCaches( srfTriangles_t *tri ) {
 	if ( tri->ambientSurface == NULL ) {
 		// this is a real model surface
-		R_GeoFreeTriSurfVertCache( tri->ambientCache );
+		if ( tri->tempAmbientCache ) {
+			// frame-temp allocations (including overflow fallback blocks already
+			// queued on deferredFreeList by AllocFrameTemp) retire automatically
+			tri->ambientCache = NULL;
+			tri->tempAmbientCache = false;
+			tri->tempAmbientCacheFrame = 0;
+		} else {
+			R_GeoFreeTriSurfVertCache( tri->ambientCache );
+		}
 	} else {
 		// this is a light interaction surface that references
 		// a different ambient model surface
@@ -587,16 +602,28 @@ void *R_FrameAlloc( int bytes ) {
 		return buf;
 	}
 
-	// Reuse a sufficiently large block, or insert one after the current
-	// allocation block. Large frame-owned skin/cache copies need not fit the
-	// ordinary one-megabyte arena granule.
-	block = block->next;
-	if ( block == NULL || block->size < bytes ) {
+	// Reuse a sufficiently large already-allocated block further along the
+	// unused tail (splicing it right after frame->alloc so R_CountFrameData
+	// and R_FrameMemoryContains invariants hold), or insert a fresh block.
+	frameMemoryBlock_t *prev = frame->alloc;
+	frameMemoryBlock_t *scan = prev->next;
+	while ( scan != NULL && scan->size < bytes ) {
+		prev = scan;
+		scan = scan->next;
+	}
+	if ( scan != NULL ) {
+		if ( prev != frame->alloc ) {
+			prev->next = scan->next;
+			scan->next = frame->alloc->next;
+			frame->alloc->next = scan;
+		}
+		block = scan;
+	} else {
 		const int size = Max( MEMORY_BLOCK_SIZE, bytes );
 		frameMemoryBlock_t *fresh = (frameMemoryBlock_t *)Mem_Alloc16( static_cast<size_t>( size ) + sizeof( *fresh ) );
 		fresh->size = size;
 		fresh->used = 0;
-		fresh->next = block;
+		fresh->next = frame->alloc->next;
 		frame->alloc->next = fresh;
 		block = fresh;
 	}
@@ -606,6 +633,33 @@ void *R_FrameAlloc( int bytes ) {
 	block->used = bytes;
 
 	return block->base;
+}
+
+/*
+==================
+R_FrameMemoryContains
+
+True when data was handed out by R_FrameAlloc from the arena the calling
+thread currently allocates from: frame-temporary geometry, never a model's.
+==================
+*/
+bool R_FrameMemoryContains( const void *data ) {
+	const frameData_t *frame = R_BackEndFrameData();
+	if ( frame == NULL || data == NULL ) {
+		return false;
+	}
+	const uintptr_t address = reinterpret_cast<uintptr_t>( data );
+	for ( const frameMemoryBlock_t *block = frame->memory; block != NULL; block = block->next ) {
+		const uintptr_t base = reinterpret_cast<uintptr_t>( block->base );
+		if ( address >= base && address - base < static_cast<uintptr_t>( block->used ) ) {
+			return true;
+		}
+		if ( block == frame->alloc ) {
+			// later blocks hold nothing from this frame
+			break;
+		}
+	}
+	return false;
 }
 
 /*
@@ -765,10 +819,42 @@ Returns true if the box is outside the given global frustum, (positive sides are
 =================
 */
 bool R_CullLocalBox( const idBounds &bounds, const float modelMatrix[16], int numPlanes, const idPlane *planes ) {
-	if ( R_RadiusCullLocalBox( bounds, modelMatrix, numPlanes, planes ) ) {
-		return true;
+	const int cullMode = r_useCulling.GetInteger();
+	if ( cullMode == 0 ) {
+		return false;
 	}
-	return R_CornerCullLocalBox( bounds, modelMatrix, numPlanes, planes );
+	if ( cullMode < 2 ) {
+		return R_RadiusCullLocalBox( bounds, modelMatrix, numPlanes, planes );
+	}
+
+	const idVec3 localCenter = ( bounds[0] + bounds[1] ) * 0.5f;
+	const idVec3 halfExtents(
+		idMath::Fabs( bounds[1][0] - localCenter[0] ),
+		idMath::Fabs( bounds[1][1] - localCenter[1] ),
+		idMath::Fabs( bounds[1][2] - localCenter[2] ) );
+
+	idVec3 worldCenter;
+	R_LocalPointToGlobal( modelMatrix, localCenter, worldCenter );
+
+	const idVec3 axisX( modelMatrix[0] * halfExtents.x, modelMatrix[1] * halfExtents.x, modelMatrix[2] * halfExtents.x );
+	const idVec3 axisY( modelMatrix[4] * halfExtents.y, modelMatrix[5] * halfExtents.y, modelMatrix[6] * halfExtents.y );
+	const idVec3 axisZ( modelMatrix[8] * halfExtents.z, modelMatrix[9] * halfExtents.z, modelMatrix[10] * halfExtents.z );
+
+	for ( int i = 0; i < numPlanes; i++ ) {
+		const idPlane &frust = planes[i];
+		const idVec3 &normal = frust.Normal();
+		const float projectedRadius =
+			idMath::Fabs( normal * axisX ) +
+			idMath::Fabs( normal * axisY ) +
+			idMath::Fabs( normal * axisZ );
+		if ( frust.Distance( worldCenter ) > projectedRadius ) {
+			tr.pc.c_box_cull_out++;
+			return true;
+		}
+	}
+
+	tr.pc.c_box_cull_in++;
+	return false;
 }
 
 /*
@@ -809,45 +895,32 @@ void R_GlobalToNormalizedDeviceCoordinates( const idVec3 &global, idVec3 &ndc ) 
 	idPlane	clip;
 
 	// _D3XP added work on primaryView when no viewDef
-	if ( !tr.viewDef ) {
-
-		for ( i = 0 ; i < 4 ; i ++ ) {
-			view[i] = 
-				global[0] * tr.primaryView->worldSpace.modelViewMatrix[ i + 0 * 4 ] +
-				global[1] * tr.primaryView->worldSpace.modelViewMatrix[ i + 1 * 4 ] +
-				global[2] * tr.primaryView->worldSpace.modelViewMatrix[ i + 2 * 4 ] +
-					tr.primaryView->worldSpace.modelViewMatrix[ i + 3 * 4 ];
-		}
-
-		for ( i = 0 ; i < 4 ; i ++ ) {
-			clip[i] = 
-				view[0] * tr.primaryView->projectionMatrix[ i + 0 * 4 ] +
-				view[1] * tr.primaryView->projectionMatrix[ i + 1 * 4 ] +
-				view[2] * tr.primaryView->projectionMatrix[ i + 2 * 4 ] +
-				view[3] * tr.primaryView->projectionMatrix[ i + 3 * 4 ];
-		}
-
-	} else {
-
-		for ( i = 0 ; i < 4 ; i ++ ) {
-			view[i] = 
-				global[0] * tr.viewDef->worldSpace.modelViewMatrix[ i + 0 * 4 ] +
-				global[1] * tr.viewDef->worldSpace.modelViewMatrix[ i + 1 * 4 ] +
-				global[2] * tr.viewDef->worldSpace.modelViewMatrix[ i + 2 * 4 ] +
-				tr.viewDef->worldSpace.modelViewMatrix[ i + 3 * 4 ];
-		}
-
-
-		for ( i = 0 ; i < 4 ; i ++ ) {
-			clip[i] = 
-				view[0] * tr.viewDef->projectionMatrix[ i + 0 * 4 ] +
-				view[1] * tr.viewDef->projectionMatrix[ i + 1 * 4 ] +
-				view[2] * tr.viewDef->projectionMatrix[ i + 2 * 4 ] +
-				view[3] * tr.viewDef->projectionMatrix[ i + 3 * 4 ];
-		}
-
+	const viewDef_t *activeView = tr.viewDef ? tr.viewDef : tr.primaryView;
+	if ( !activeView ) {
+		ndc.Zero();
+		return;
 	}
 
+	for ( i = 0 ; i < 4 ; i ++ ) {
+		view[i] = 
+			global[0] * activeView->worldSpace.modelViewMatrix[ i + 0 * 4 ] +
+			global[1] * activeView->worldSpace.modelViewMatrix[ i + 1 * 4 ] +
+			global[2] * activeView->worldSpace.modelViewMatrix[ i + 2 * 4 ] +
+				activeView->worldSpace.modelViewMatrix[ i + 3 * 4 ];
+	}
+
+	for ( i = 0 ; i < 4 ; i ++ ) {
+		clip[i] = 
+			view[0] * activeView->projectionMatrix[ i + 0 * 4 ] +
+			view[1] * activeView->projectionMatrix[ i + 1 * 4 ] +
+			view[2] * activeView->projectionMatrix[ i + 2 * 4 ] +
+			view[3] * activeView->projectionMatrix[ i + 3 * 4 ];
+	}
+
+	if ( idMath::Fabs( clip[3] ) < 1e-6f ) {
+		ndc.Zero();
+		return;
+	}
 	ndc[0] = clip[0] / clip[3];
 	ndc[1] = clip[1] / clip[3];
 	ndc[2] = ( clip[2] + clip[3] ) / ( 2 * clip[3] );
@@ -861,6 +934,10 @@ Clip to normalized device coordinates
 ==========================
 */
 void R_TransformClipToDevice( const idPlane &clip, const viewDef_t *view, idVec3 &normalized ) {
+	if ( idMath::Fabs( clip[3] ) < 1e-6f ) {
+		normalized.Zero();
+		return;
+	}
 	normalized[0] = clip[0] / clip[3];
 	normalized[1] = clip[1] / clip[3];
 	normalized[2] = clip[2] / clip[3];
@@ -923,6 +1000,10 @@ void R_TransposeGLMatrix( const float in[16], float out[16] ) {
 bool tr_levelshotProjectionShiftActive = false;
 float tr_levelshotProjectionShiftX = 0.0f;
 float tr_levelshotProjectionShiftY = 0.0f;
+float tr_levelshotRegionScaleX = 1.0f;
+float tr_levelshotRegionScaleY = 1.0f;
+float tr_levelshotTileShiftX = 0.0f;
+float tr_levelshotTileShiftY = 0.0f;
 levelshotDepthCapture_t tr_levelshotDepthCapture = { NULL, 0, 0, false };
 
 /*
@@ -957,6 +1038,7 @@ static bool R_ViewUsesOffAxisFrustum( void ) {
 }
 
 static void R_GetViewFrustumExtents( float &zNear, float &xmin, float &xmax, float &ymin, float &ymax );
+static void R_SetupObliqueNearPlane( void );
 
 /*
 =================
@@ -986,6 +1068,10 @@ void R_SetViewMatrix( viewDef_t *viewDef ) {
 	world->modelMatrix[0*4+0] = 1;
 	world->modelMatrix[1*4+1] = 1;
 	world->modelMatrix[2*4+2] = 1;
+	// including its last row: a shadow-map caster pass multiplies whole model
+	// matrices, and a caster drawn in world space (the prelight front caps)
+	// came out with w = 0 and wrote no depth at all
+	world->modelMatrix[3*4+3] = 1;
 
 	// transform by the camera placement
 	origin = viewDef->renderView.vieworg;
@@ -1092,7 +1178,73 @@ void R_SetupProjection( void ) {
 	tr.viewDef->projectionMatrix[11] = -1;
 	tr.viewDef->projectionMatrix[15] = 0;
 
+	R_SetupObliqueNearPlane();
+
 	R_TemporalPresentation_FinalizeViewProjection( tr.viewDef );
+}
+
+/*
+===============
+R_SetupObliqueNearPlane
+
+A mirror view sees the world from behind its surface: R_MirrorViewBySurface
+gives it one clip plane, and everything between the camera and that plane
+must not draw. Doom 3 clipped only its depth fill, with an alpha-tested texgen
+that no programmable pass (and no Vulkan pass) honours, so the clip is made
+the near plane of the projection instead (Lengyel's oblique frustum). Every
+pass of both backends then clips with it, with no shader involved. Consumers
+that linearise depth from projectionMatrix[10] and [14] must check
+viewDef_t::obliqueNearPlane (soft particles draw plain there).
+
+The far plane is at infinity, so the frustum's farthest corner is a direction:
+the row that maps it to the far plane is scaled by 0.999, as the main
+projection is, so vertexes at infinity do not land on the wraparound point.
+===============
+*/
+static void R_SetupObliqueNearPlane( void ) {
+	viewDef_t *view = tr.viewDef;
+	view->obliqueNearPlane = false;
+	if ( view->numClipPlanes <= 0 ) {
+		return;
+	}
+
+	// the clip plane in eye space; the view matrix is orthonormal, mirrored
+	// or not, so the normal rotates like a direction
+	const float *m = view->worldSpace.modelViewMatrix;
+	const idPlane &world = view->clipPlanes[0];
+	const idVec3 point = world.Normal() * -world[3];
+	idVec4 plane;
+	float pointDot = 0.0f;
+	for ( int row = 0; row < 3; row++ ) {
+		plane[row] = m[0 * 4 + row] * world[0] + m[1 * 4 + row] * world[1] + m[2 * 4 + row] * world[2];
+		const float eyePoint = m[0 * 4 + row] * point[0] + m[1 * 4 + row] * point[1]
+			+ m[2 * 4 + row] * point[2] + m[3 * 4 + row];
+		pointDot += plane[row] * eyePoint;
+	}
+	plane[3] = -pointDot;
+
+	// A camera on the visible side (or on the plane) would put the near plane
+	// behind the eye: keep the ordinary projection for it.
+	if ( plane[3] >= -0.01f ) {
+		return;
+	}
+
+	float *p = view->projectionMatrix;
+	const idVec3 corner(
+		( ( plane[0] >= 0.0f ? 1.0f : -1.0f ) + p[8] ) / p[0],
+		( ( plane[1] >= 0.0f ? 1.0f : -1.0f ) + p[9] ) / p[5],
+		-1.0f );
+	const float cornerDot = plane[0] * corner[0] + plane[1] * corner[1] + plane[2] * corner[2];
+	if ( cornerDot <= 1e-6f ) {
+		// no direction of the frustum reaches the visible side
+		return;
+	}
+	const float scale = 0.999f * 2.0f / cornerDot;
+	p[2] = plane[0] * scale;
+	p[6] = plane[1] * scale;
+	p[10] = plane[2] * scale + 1.0f;
+	p[14] = plane[3] * scale;
+	view->obliqueNearPlane = true;
 }
 
 static void R_GetViewFrustumExtents( float &zNear, float &xmin, float &xmax, float &ymin, float &ymax ) {
@@ -1233,7 +1385,14 @@ static void R_ConstrainViewFrustum( void ) {
 		bounds.AddBounds( vLight->lightDef->frustumTris->bounds );
 	}
 	for ( viewEntity_t *vEntity = tr.viewDef->viewEntitys; vEntity; vEntity = vEntity->next ) {
-		bounds.AddBounds( vEntity->entityDef->referenceBounds );
+		if ( !vEntity->entityDef->referenceBounds.IsCleared() ) {
+			idBounds worldBounds;
+			worldBounds.FromTransformedBounds(
+				vEntity->entityDef->referenceBounds,
+				vEntity->entityDef->parms.origin,
+				vEntity->entityDef->parms.axis );
+			bounds.AddBounds( worldBounds );
+		}
 	}
 	tr.viewDef->viewFrustum.ConstrainToBounds( bounds );
 
@@ -1381,6 +1540,7 @@ void R_RenderView( viewDef_t *parms ) {
 	oldView = tr.viewDef;
 
 	tr.viewDef = parms;
+	parms->hasSubviewSurfaces = false;
 
 	tr.sortOffset = 0;
 
@@ -1535,6 +1695,7 @@ void R_RenderView( viewDef_t *parms ) {
 		// if we are debugging subviews, allow the skipping of the
 		// main view draw
 		if ( r_subviewOnly.GetBool() ) {
+			tr.viewDef = oldView;
 			return;
 		}
 	} else if ( reportViewBuildTimes ) {
@@ -1563,6 +1724,7 @@ void R_RenderView( viewDef_t *parms ) {
 	// that view. Keep the command adjacent so both renderer backends consume
 	// the same viewDef lifetime and ordering contract.
 	R_AddSpecialEffects( parms );
+	R_RayTracing_BuildSceneSet( parms );
 	R_AddDrawViewCmd( parms );
 	if ( reportViewBuildTimes ) {
 		const int now = Sys_Milliseconds();
@@ -1631,11 +1793,18 @@ void R_FreeDeferredTriSurfs( frameData_t *frame ) {
 			continue;
 		}
 
-		if ( tri->topAmbientSurface != NULL
-			&& tri->verts == tri->topAmbientSurface->verts
-			&& tri->topAmbientSurface->referenceCount > 0 ) {
-			--tri->topAmbientSurface->referenceCount;
+		if ( tri->topAmbientSurface != NULL ) {
+			srfTriangles_t *owner = tri->topAmbientSurface;
 			tri->topAmbientSurface = NULL;
+			if ( tri->verts == owner->verts && owner->referenceCount > 0 ) {
+				--owner->referenceCount;
+				// Clear the borrowed pointer now so the free pass below never
+				// has to dereference tri->ambientSurface after owner is freed.
+				tri->verts = NULL;
+				if ( owner->referenceCount == 0 && owner->deferredOwnerFree ) {
+					R_ReallyFreeStaticTriSurf( owner );
+				}
+			}
 		}
 	}
 

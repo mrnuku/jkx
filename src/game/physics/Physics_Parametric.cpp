@@ -1,6 +1,6 @@
 
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 
@@ -420,12 +420,15 @@ idPhysics_Parametric::SetSpline
 ================
 */
 void idPhysics_Parametric::SetSpline( idCurve_Spline<idVec3> *spline, int accelTime, int decelTime, bool useSplineAngles ) {
-	if ( current.spline != NULL ) {
+	if ( current.spline != NULL && current.spline != spline ) {
+		if ( saved.spline == current.spline ) {
+			saved.spline = NULL;
+		}
 		delete current.spline;
 		current.spline = NULL;
 	}
 	current.spline = spline;
-	if ( current.spline != NULL ) {
+	if ( current.spline != NULL && current.spline->GetNumValues() > 0 ) {
 		float startTime = current.spline->GetTime( 0 );
 		float endTime = current.spline->GetTime( current.spline->GetNumValues() - 1 );
 		float length = current.spline->GetLengthForTime( endTime );
@@ -761,6 +764,10 @@ idPhysics_Parametric::RestoreState
 */
 void idPhysics_Parametric::RestoreState( void ) {
 
+	if ( current.spline != NULL && current.spline != saved.spline ) {
+		delete current.spline;
+		current.spline = NULL;
+	}
 	current = saved;
 
 	if ( clipModel ) {
@@ -994,7 +1001,7 @@ idPhysics_Parametric::GetBlockingEntity
 ================
 */
 idEntity *idPhysics_Parametric::GetBlockingEntity( void ) const {
-	if ( isBlocked ) {
+	if ( isBlocked && pushResults.c.entityNum >= 0 && pushResults.c.entityNum < MAX_GENTITIES ) {
 		return gameLocal.entities[ pushResults.c.entityNum ];
 	}
 	return NULL;
@@ -1047,7 +1054,7 @@ idPhysics_Parametric::GetLinearEndTime
 */
 int idPhysics_Parametric::GetLinearEndTime( void ) const {
 	if ( current.spline != NULL ) {
-		if ( current.spline->GetBoundaryType() != idCurve_Spline<idVec3>::BT_CLOSED ) {
+		if ( current.spline->GetBoundaryType() != idCurve_Spline<idVec3>::BT_CLOSED && current.spline->GetNumValues() > 0 ) {
 			return current.spline->GetTime( current.spline->GetNumValues() - 1 );
 		} else {
 			return 0;

@@ -70,6 +70,7 @@ bool idImage::ReadPixelsRGBA8( idList<byte> &pixels ) {
 }
 
 extern idCVar image_anisotropy;
+extern idCVar r_vkAnisotropicLodBias;
 
 /*
 ====================
@@ -218,6 +219,13 @@ static bool VK_Image_GetFormatInfo( const idImageOpts &opts,
 		case FMT_DEPTH:
 			info.format = VK_FORMAT_D32_SFLOAT;
 			info.bytesPerBlock = 4;
+			// Match OpenGL's default GL_DEPTH_TEXTURE_MODE = GL_LUMINANCE
+			// (d, d, d, 1) when sampled in colour material stages (e.g.
+			// _currentDepth). Attachment views keep identity swizzle below.
+			info.swizzle.r = VK_COMPONENT_SWIZZLE_R;
+			info.swizzle.g = VK_COMPONENT_SWIZZLE_R;
+			info.swizzle.b = VK_COMPONENT_SWIZZLE_R;
+			info.swizzle.a = VK_COMPONENT_SWIZZLE_ONE;
 			break;
 		case FMT_DEPTH_STENCIL:
 			// Match the device-selected attachment format. Some Vulkan
@@ -226,6 +234,10 @@ static bool VK_Image_GetFormatInfo( const idImageOpts &opts,
 			info.format = vkCtx.depthFormat != VK_FORMAT_UNDEFINED
 					? vkCtx.depthFormat : VK_FORMAT_D24_UNORM_S8_UINT;
 			info.bytesPerBlock = 4;
+			info.swizzle.r = VK_COMPONENT_SWIZZLE_R;
+			info.swizzle.g = VK_COMPONENT_SWIZZLE_R;
+			info.swizzle.b = VK_COMPONENT_SWIZZLE_R;
+			info.swizzle.a = VK_COMPONENT_SWIZZLE_ONE;
 			break;
 		case FMT_RGB565:
 			// CPU packs big-endian byte pairs (GL compensates with
@@ -276,15 +288,48 @@ typedef struct vkSamplerKey_s {
 	int				anisotropy;
 	int				defaultFilterMode;
 	bool			explicitMipChain;
+	int				lodBiasStep;	// quarter mips: image_lodbias plus the temporal-upscaling bias
+	int				driverBiasMillis;	// thousandths of a mip: the anisotropic driver correction
 } vkSamplerKey_t;
 
-static const int VK_MAX_SAMPLERS = 64;
+/*
+====================
+VK_Image_AnisotropicDriverBiasMillis
+
+NVIDIA's Vulkan driver filters an anisotropic sampler from blurrier mips than
+its OpenGL driver does on the same GPU, and than its own trilinear filter
+does for a footprint with no anisotropy at all: with identical sampler state
+the frame loses detail as soon as maxAnisotropy passes 1, where OpenGL and
+Intel's Vulkan driver gain it (REN-04; docs/dev/temporal-presentation.md).
+The top mip and trilinear filtering match OpenGL exactly, so the difference is
+the driver's level selection under anisotropy. A negative mip bias on those
+samplers restores the OpenGL result; r_vkAnisotropicLodBias scales it, 0 off.
+====================
+*/
+static int VK_Image_AnisotropicDriverBiasMillis( int anisotropy ) {
+	if ( anisotropy <= 1 || vkCtx.driverID != (int)VK_DRIVER_ID_NVIDIA_PROPRIETARY ) {
+		return 0;
+	}
+	// Thousandths of a mip at 2x, 4x, 8x and 16x: the bias at which a view
+	// straight down onto textured ground holds the detail OpenGL's holds
+	// (GeForce RTX 4060 Laptop GPU, 23 November 2026).
+	static const int measured[] = { -150, -210, -250, -250 };
+	const int level = anisotropy >= 16 ? 3 : anisotropy >= 8 ? 2 : anisotropy >= 4 ? 1 : 0;
+	return static_cast<int>( measured[ level ] * idMath::ClampFloat( 0.0f, 2.0f, r_vkAnisotropicLodBias.GetFloat() ) );
+}
+
+// Each upscaling LOD-bias step adds a sampler per default-filter address mode,
+// and so does each anisotropy, filter mode and driver bias tried in a session:
+// nothing evicts, and 160 was within reach of a few texture-filter changes
+// with dynamic resolution moving the bias. A sampler is a few bytes of device
+// state (maxSamplerAllocationCount is at least 4000).
+static const int VK_MAX_SAMPLERS = 1024;
 static vkSamplerKey_t vkSamplerKeys[ VK_MAX_SAMPLERS ];
 static VkSampler vkSamplers[ VK_MAX_SAMPLERS ];
 static int vkNumSamplers = 0;
 
 static VkSampler VK_Image_GetSampler( textureFilter_t filter, textureRepeat_t repeat, bool mips,
-		bool explicitMipChain = false ) {
+		bool explicitMipChain = false, int lodBiasStep = 0 ) {
 	const imageFilterState_t defaultFilter = R_GetDefaultImageFilterState();
 	const int defaultFilterMode = filter == TF_DEFAULT ? static_cast<int>( defaultFilter.mode ) : -1;
 	// Explicit linear/nearest filters select the base level even if the image
@@ -296,8 +341,11 @@ static VkSampler VK_Image_GetSampler( textureFilter_t filter, textureRepeat_t re
 	if ( !explicitMipChain && ( filter != TF_DEFAULT || !defaultFilter.usesMipmaps ) ) {
 		mips = false;
 	}
+	if ( filter != TF_DEFAULT || !mips ) {
+		lodBiasStep = 0;
+	}
 	int anisotropy = 0;
-	if ( filter == TF_DEFAULT && mips && defaultFilter.minLinear ) {
+	if ( vkCtx.samplerAnisotropySupported && filter == TF_DEFAULT && mips && defaultFilter.minLinear ) {
 		anisotropy = image_anisotropy.GetInteger();
 		if ( anisotropy < 0 ) {
 			anisotropy = 0;
@@ -307,18 +355,41 @@ static VkSampler VK_Image_GetSampler( textureFilter_t filter, textureRepeat_t re
 		}
 	}
 
+	const int driverBiasMillis = VK_Image_AnisotropicDriverBiasMillis( anisotropy );
+
 	for ( int i = 0; i < vkNumSamplers; i++ ) {
 		if ( vkSamplerKeys[ i ].filter == filter && vkSamplerKeys[ i ].repeat == repeat
 				&& vkSamplerKeys[ i ].mips == mips && vkSamplerKeys[ i ].anisotropy == anisotropy
 				&& vkSamplerKeys[ i ].defaultFilterMode == defaultFilterMode
-				&& vkSamplerKeys[ i ].explicitMipChain == explicitMipChain ) {
+				&& vkSamplerKeys[ i ].explicitMipChain == explicitMipChain
+				&& vkSamplerKeys[ i ].lodBiasStep == lodBiasStep
+				&& vkSamplerKeys[ i ].driverBiasMillis == driverBiasMillis ) {
 			return vkSamplers[ i ];
 		}
 	}
 	if ( vkNumSamplers >= VK_MAX_SAMPLERS ) {
-		R_ImagePolicyObserveError( "Vulkan sampler cache exhausted" );
-		common->Warning( "Vulkan: sampler cache exhausted" );
-		return vkSamplers[ 0 ];
+		// Full: answer with the sampler that differs least. The filter and the
+		// address mode decide what a texture looks like at all (the first
+		// sampler made, which this used to return, could wrap a clamped image
+		// or blur a nearest one); anisotropy and the biases only tune it.
+		int best = 0, bestScore = -1;
+		for ( int i = 0; i < vkNumSamplers; i++ ) {
+			const vkSamplerKey_t &key = vkSamplerKeys[ i ];
+			const int score = ( key.repeat == repeat ? 16 : 0 ) + ( key.filter == filter ? 8 : 0 )
+				+ ( key.mips == mips ? 4 : 0 ) + ( key.explicitMipChain == explicitMipChain ? 2 : 0 )
+				+ ( key.defaultFilterMode == defaultFilterMode ? 1 : 0 );
+			if ( score > bestScore ) {
+				bestScore = score;
+				best = i;
+			}
+		}
+		static bool warned = false;
+		if ( !warned ) {
+			warned = true;
+			R_ImagePolicyObserveError( "Vulkan sampler cache exhausted" );
+			common->Warning( "Vulkan: sampler cache exhausted (%d samplers); new filter settings reuse the nearest existing sampler until the renderer restarts", VK_MAX_SAMPLERS );
+		}
+		return vkSamplers[ best ];
 	}
 
 	VkSamplerCreateInfo sci;
@@ -342,6 +413,13 @@ static VkSampler VK_Image_GetSampler( textureFilter_t filter, textureRepeat_t re
 			break;
 	}
 	sci.maxLod = mips ? VK_LOD_CLAMP_NONE : 0.25f;
+	if ( ( lodBiasStep != 0 || driverBiasMillis != 0 )
+			&& ( !vkCtx.portabilitySubset || vkCtx.portabilitySamplerMipLodBias ) ) {
+		const float maxBias = vkCtx.deviceProperties.limits.maxSamplerLodBias;
+		sci.mipLodBias = idMath::ClampFloat( -maxBias, maxBias,
+			static_cast<float>( lodBiasStep ) / TEMPORAL_LOD_BIAS_STEPS_PER_MIP
+			+ static_cast<float>( driverBiasMillis ) * 0.001f );
+	}
 
 	VkSamplerAddressMode addressMode = VK_SAMPLER_ADDRESS_MODE_REPEAT;
 	switch ( repeat ) {
@@ -368,7 +446,7 @@ static VkSampler VK_Image_GetSampler( textureFilter_t filter, textureRepeat_t re
 	sci.addressModeV = addressMode;
 	sci.addressModeW = addressMode;
 
-	if ( anisotropy > 1 ) {
+	if ( vkCtx.samplerAnisotropySupported && anisotropy > 1 ) {
 		sci.anisotropyEnable = VK_TRUE;
 		sci.maxAnisotropy = (float)anisotropy;
 	}
@@ -386,6 +464,8 @@ static VkSampler VK_Image_GetSampler( textureFilter_t filter, textureRepeat_t re
 	vkSamplerKeys[ vkNumSamplers ].anisotropy = anisotropy;
 	vkSamplerKeys[ vkNumSamplers ].defaultFilterMode = defaultFilterMode;
 	vkSamplerKeys[ vkNumSamplers ].explicitMipChain = explicitMipChain;
+	vkSamplerKeys[ vkNumSamplers ].lodBiasStep = lodBiasStep;
+	vkSamplerKeys[ vkNumSamplers ].driverBiasMillis = driverBiasMillis;
 	vkSamplers[ vkNumSamplers ] = sampler;
 	vkNumSamplers++;
 	return sampler;
@@ -542,6 +622,8 @@ vkImageEntry_t *VK_Image_AcquireDepthResolveScratch( int width, int height,
 	vkDepthResolveScratch.everUploaded = false;
 	vkDepthResolveScratch.inUse = false;
 	vkDepthResolveScratch.generation = 0;
+	VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE, (uint64_t)newImage, "vk.depthResolveScratch" );
+	VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)attachmentView, "vk.depthResolveScratch.view" );
 	return &vkDepthResolveScratch;
 }
 
@@ -1192,12 +1274,19 @@ void idImage::AllocImage( void ) {
 		return;
 	}
 	entry.attachmentView = entry.view;
-	if ( attachmentAspect != sampledAspect ) {
+	const bool nonIdentitySwizzle = info.swizzle.r != VK_COMPONENT_SWIZZLE_IDENTITY
+			|| info.swizzle.g != VK_COMPONENT_SWIZZLE_IDENTITY
+			|| info.swizzle.b != VK_COMPONENT_SWIZZLE_IDENTITY
+			|| info.swizzle.a != VK_COMPONENT_SWIZZLE_IDENTITY;
+	const bool canBeAttachment = ( ici.usage
+			& ( VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT ) ) != 0;
+	if ( attachmentAspect != sampledAspect || ( nonIdentitySwizzle && canBeAttachment ) ) {
+		ivci.components = VK_SWIZZLE_IDENTITY;
 		ivci.subresourceRange.aspectMask = attachmentAspect;
 		const VkResult attachmentResult = vkCreateImageView( vkCtx.device, &ivci, NULL, &entry.attachmentView );
-	if ( attachmentResult != VK_SUCCESS ) {
-		R_ImagePolicyObserveError( "Vulkan image resource creation failed", attachmentResult );
-			common->Warning( "Vulkan: depth/stencil attachment view creation failed" );
+		if ( attachmentResult != VK_SUCCESS ) {
+			R_ImagePolicyObserveError( "Vulkan image resource creation failed", attachmentResult );
+			common->Warning( "Vulkan: attachment view creation failed" );
 			vkDestroyImageView( vkCtx.device, entry.view, NULL );
 			vmaDestroyImage( vkCtx.allocator, entry.image, entry.allocation );
 			memset( &entry, 0, sizeof( entry ) );
@@ -1219,9 +1308,16 @@ void idImage::AllocImage( void ) {
 	entry.isCube = isCube;
 	entry.viewType = viewType;
 	entry.depth = isVolume ? layeredDepth : 1;
+	if ( imgName.Length() > 0 ) {
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE, (uint64_t)entry.image, va( "img:%s", imgName.c_str() ) );
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)entry.view, va( "view:%s", imgName.c_str() ) );
+		if ( entry.attachmentView != entry.view ) {
+			VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)entry.attachmentView, va( "attach:%s", imgName.c_str() ) );
+		}
+	}
 	entry.everUploaded = false;
 	entry.generation = vkImageGenerationCounter++;
-	entry.sampler = VK_Image_GetSampler( filter, repeat, entry.numMips > 1 );
+	entry.sampler = VK_Image_GetSampler( filter, repeat, entry.numMips > 1, false, SamplerLodBiasStep() );
 	if ( entry.sampler == VK_NULL_HANDLE ) R_ImagePolicyObserveError( "Vulkan image sampler creation failed" );
 	if ( droppedLevels > 0 ) {
 		VK_Image_NoteBudgetReduction( info, opts.width, opts.height, numMips, numLayers, droppedLevels );
@@ -1274,11 +1370,21 @@ bool VK_Image_MakeDepthCopyTarget( idImage *image, int width, int height,
 	if ( entry == NULL ) {
 		return false;
 	}
+	const bool hasStencil = depthFormat == VK_FORMAT_D16_UNORM_S8_UINT
+			|| depthFormat == VK_FORMAT_D24_UNORM_S8_UINT
+			|| depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT;
+	VkFormatProperties formatProperties;
+	memset( &formatProperties, 0, sizeof( formatProperties ) );
+	vkGetPhysicalDeviceFormatProperties( vkCtx.physicalDevice, depthFormat, &formatProperties );
+	const bool canResolveAttachment = !isCube
+			&& ( formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT ) != 0;
 	const VkImageUsageFlags requiredUsage =
-			VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+			VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
+			| ( canResolveAttachment ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : 0 );
 	if ( entry->format == depthFormat
 			&& entry->width == width && entry->height == height
 			&& entry->view != VK_NULL_HANDLE
+			&& ( !canResolveAttachment || entry->attachmentView != VK_NULL_HANDLE )
 			&& entry->samples == VK_SAMPLE_COUNT_1_BIT
 			&& entry->aspectMask == VK_IMAGE_ASPECT_DEPTH_BIT
 			&& entry->isCube == isCube && entry->numLayers == (int)numLayers
@@ -1321,7 +1427,11 @@ bool VK_Image_MakeDepthCopyTarget( idImage *image, int width, int height,
 	ivci.image = newImage;
 	ivci.viewType = isCube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
 	ivci.format = depthFormat;
-	ivci.components = VK_SWIZZLE_IDENTITY;
+	// Match OpenGL's default GL_DEPTH_TEXTURE_MODE = GL_LUMINANCE when sampled.
+	ivci.components.r = VK_COMPONENT_SWIZZLE_R;
+	ivci.components.g = VK_COMPONENT_SWIZZLE_R;
+	ivci.components.b = VK_COMPONENT_SWIZZLE_R;
+	ivci.components.a = VK_COMPONENT_SWIZZLE_ONE;
 	ivci.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
 	ivci.subresourceRange.levelCount = 1;
 	ivci.subresourceRange.layerCount = numLayers;
@@ -1333,6 +1443,22 @@ bool VK_Image_MakeDepthCopyTarget( idImage *image, int width, int height,
 		return false;
 	}
 
+	// Dynamic rendering requires identity component swizzle on attachment views.
+	VkImageView newAttachmentView = newView;
+	if ( canResolveAttachment ) {
+		VkImageViewCreateInfo avci = ivci;
+		avci.components = VK_SWIZZLE_IDENTITY;
+		avci.subresourceRange.aspectMask = hasStencil
+				? ( VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT )
+				: VK_IMAGE_ASPECT_DEPTH_BIT;
+		if ( vkCreateImageView( vkCtx.device, &avci, NULL, &newAttachmentView ) != VK_SUCCESS ) {
+			common->Warning( "Vulkan: depth-copy attachment view creation failed" );
+			vkDestroyImageView( vkCtx.device, newView, NULL );
+			vmaDestroyImage( vkCtx.allocator, newImage, newAllocation );
+			return false;
+		}
+	}
+
 	VK_Image_ReleaseCubeAttachmentViews( *entry, true );
 	VK_Device_DeferDestroy( entry->image, entry->view, VK_NULL_HANDLE,
 			entry->allocation,
@@ -1341,7 +1467,7 @@ bool VK_Image_MakeDepthCopyTarget( idImage *image, int width, int height,
 	entry->image = newImage;
 	entry->allocation = newAllocation;
 	entry->view = newView;
-	entry->attachmentView = newView;
+	entry->attachmentView = newAttachmentView;
 	entry->sampler = VK_Image_GetSampler( TF_NEAREST, TR_CLAMP, false );
 	entry->format = depthFormat;
 	entry->usage = requiredUsage;
@@ -1357,6 +1483,13 @@ bool VK_Image_MakeDepthCopyTarget( idImage *image, int width, int height,
 	entry->depth = 1;
 	entry->everUploaded = false;
 	entry->generation = vkImageGenerationCounter++;
+	if ( image->GetName() != NULL && image->GetName()[ 0 ] != '\0' ) {
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE, (uint64_t)newImage, va( "img:%s", image->GetName() ) );
+		VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)newView, va( "view:%s", image->GetName() ) );
+		if ( newAttachmentView != newView ) {
+			VK_Debug_SetObjectName( VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)newAttachmentView, va( "attach:%s", image->GetName() ) );
+		}
+	}
 	return true;
 }
 
@@ -1386,11 +1519,40 @@ static void VK_Image_RecordUpload( VkCommandBuffer cmd, void *user ) {
 	VkImageMemoryBarrier2 toTransfer;
 	memset( &toTransfer, 0, sizeof( toTransfer ) );
 	toTransfer.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-	toTransfer.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+	switch ( ctx->oldLayout ) {
+		case VK_IMAGE_LAYOUT_UNDEFINED:
+			toTransfer.srcStageMask = VK_PIPELINE_STAGE_2_NONE;
+			toTransfer.srcAccessMask = 0;
+			break;
+		case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
+			toTransfer.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT
+				| VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT
+				| VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+			toTransfer.srcAccessMask = 0;
+			break;
+		case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
+			toTransfer.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+			toTransfer.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+			break;
+		case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
+			toTransfer.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+			toTransfer.srcAccessMask = 0;
+			break;
+		case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:
+			toTransfer.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+			toTransfer.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+			break;
+		default:
+			toTransfer.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+			toTransfer.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT;
+			break;
+	}
 	toTransfer.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
 	toTransfer.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
 	toTransfer.oldLayout = ctx->oldLayout;
 	toTransfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+	toTransfer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+	toTransfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 	toTransfer.image = ctx->entry->image;
 	toTransfer.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 	toTransfer.subresourceRange.baseMipLevel = 0;
@@ -1423,7 +1585,9 @@ static void VK_Image_RecordUpload( VkCommandBuffer cmd, void *user ) {
 	VkImageMemoryBarrier2 toShader = toTransfer;
 	toShader.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
 	toShader.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-	toShader.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+	toShader.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT
+		| VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT
+		| VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
 	toShader.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
 	toShader.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
 	toShader.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -1630,8 +1794,15 @@ void idImage::SetTexParameters( void ) {
 	if ( entry == NULL ) {
 		return;
 	}
-	entry->sampler = VK_Image_GetSampler( filter, repeat, entry->numMips > 1, entry->explicitMipChain );
-	entry->generation = vkImageGenerationCounter++;
+	const VkSampler sampler = VK_Image_GetSampler( filter, repeat, entry->numMips > 1, entry->explicitMipChain,
+		SamplerLodBiasStep() );
+	// openQ4: a new generation drops every cached descriptor for the image.
+	// A refresh that resolves to the sampler it already has (a LOD-bias or
+	// anisotropy change that does not apply to it) leaves them valid.
+	if ( sampler != entry->sampler ) {
+		entry->sampler = sampler;
+		entry->generation = vkImageGenerationCounter++;
+	}
 }
 
 /*

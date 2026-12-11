@@ -42,7 +42,7 @@ def main():
  try:
   storage.ROOT=ROOT;storage.queues.ROOT=ROOT
   sources=['src/framework/NativeInputRoute.cpp','src/sys/EventDisposition.cpp','src/sys/EventQueueContinuity.cpp','src/sys/sdl3/NativeQueueBatch.cpp','src/sys/sdl3/NativeEventDisposition.cpp','src/ui/application/NativeTextCollectionCoordinator.cpp']
-  sources+=['src/ui/retained/'+n+'.cpp' for n in ['Interaction','TextInput','TextEdit','NativeTextDocument','NativeTextEditor','Input','ScrollGeometry']]
+  sources+=['src/ui/retained/'+n+'.cpp' for n in ['Interaction','ColorText','TextInput','TextEdit','NativeTextDocument','NativeTextEditor','Input','ScrollGeometry']]
   objects=[obj(ROOT/n,'core-'+str(i)) for i,n in enumerate(sources)]
   valid=out/'valid.cpp';doc=read('src/ui/retained/Document.cpp');valid.write_text('#include "Interaction.h"\n#include <cmath>\nnamespace openq4::ui {\n'+function_body(doc,'bool Utf8(')+function_body(doc,'bool ValidStateValue(')+'}\n');objects.append(obj(valid,'valid'))
   enums=storage.sdl.enum(read('src/framework/KeyInput.h'),'keyNum_t')+'\n'+storage.queues.event_types()+'\n'+storage.sdl.enum(read('src/sys/sys_public.h'),'sys_mEvents');(out/'engine_enums.inc').write_text(enums)
@@ -54,19 +54,21 @@ def main():
    body=body.replace('static void Mem_Free(void* pointer) {','static std::function<void()> onFree;\nstatic void Mem_Free(void* pointer) {\n auto call=std::exchange(onFree,nullptr);if(call)call();')
    body=body.replace('void SetInteger(int v){value=v;}','bool GetBool()const{return value!=0;} void SetInteger(int v){value=v;}')
    body=body.replace('struct Common {','struct Common {\n    int GetPresentationTime()const{return 100;}')
-   body=body.replace('struct Cvars {','struct Cvars { int GetCVarInteger(const char*)const{return 0;} void SetCVarBool(const char*,bool){}')
+   body=body.replace('struct Cvars {','struct Cvars { int GetCVarInteger(const char*)const{return 0;} bool GetCVarBool(const char*)const{return false;} void SetCVarBool(const char*,bool){}')
    body='#include <functional>\n#include <deque>\n#include <utility>\n'+body+'\n#include "src/sys/sdl3/NativeInputDriver.h"\n#define CHECK(...) Check((__VA_ARGS__),#__VA_ARGS__)\n'
    body+='static long failAfter=-1;static bool noAllocation=false;\nnamespace native_model {\nusing namespace openq4;using namespace openq4::ui;\nstatic bool Same(const TextEditState&a,const TextEditState&b){return a.text==b.text&&a.anchor==b.anchor&&a.caret==b.caret;}\n'+fixture+'}\n'
    body+='\nusing namespace openq4;\nstatic idCVar com_asyncInput;\nint idEventLoop::JournalLevel()const{return com_journal.GetInteger();}\n'
    body+=function_body(sys,'sysEventTransfer_t Sys_PeekEventDispositionTag(')+function_body(loop,'sysEventTransfer_t idEventLoop::PeekEventDispositionTag(')
-   body+=read('tools/tests/native/NativeInputDriverSupport.inc')
+   user=read('src/framework/UsercmdGen.cpp')
+   # The production inline thread test, declared inside idUsercmdGenLocal.
+   body+=read('tools/tests/native/NativeInputDriverSupport.inc').replace('/*IS_MAIN_THREAD*/','bool '+function_body(user,'IsMainThread( void ) const {'))
    body+=function_body(read('src/framework/KeyInput.cpp'),'static bool Key_IsValidKeyNum(')+'\n'
+   body+=function_body(read('src/framework/KeyInput.cpp'),'static bool Key_IsMouseKey(')+'\n'
    body+=function_body(read('src/framework/KeyInput.cpp'),'void idKeyInput::PreliminaryKeyEvent(')+'\n'
    body+=function_body(read('src/framework/Session.cpp'),'bool idSessionLocal::ProcessEvent(')+'\n'
    body+=function_body(read('src/framework/Session_menu.cpp'),'void idSessionLocal::MenuEvent(')+'\n'
    for name in ['void idEventLoop::ProcessEvent(', 'void idEventLoop::ContinueNativeInput(', 'int idEventLoop::RunEventLoop(']:body+=function_body(loop,name)+'\n'
-   user=read('src/framework/UsercmdGen.cpp')
-   for name in ['bool idUsercmdGenLocal::Inhibited(', 'void idUsercmdGenLocal::Key(', 'void idUsercmdGenLocal::MouseEvent(', 'void idUsercmdGenLocal::Mouse(', 'void idUsercmdGenLocal::Keyboard(', 'bool idUsercmdGenLocal::NativeKeyBlocked(', 'void idUsercmdGenLocal::NativeInputSource(', 'void idUsercmdGenLocal::NativeInputChanged(', 'void Usercmd_NativeInputChanged(', 'void Usercmd_NativeInputSource(', 'usercmd_t idUsercmdGenLocal::GetDirectUsercmd(']:body+=function_body(user,name)+'\n'
+   for name in ['bool idUsercmdGenLocal::Inhibited(', 'void idUsercmdGenLocal::Key(', 'void idUsercmdGenLocal::MouseEvent(', 'void idUsercmdGenLocal::Mouse(', 'void idUsercmdGenLocal::Keyboard(', 'bool idUsercmdGenLocal::NativeKeyBlocked(', 'void idUsercmdGenLocal::NativeInputSource(', 'void idUsercmdGenLocal::NativeInputChanged(', 'void Usercmd_NativeInputChanged(', 'void Usercmd_NativeInputSource(', 'void idUsercmdGenLocal::FlushMainThreadEffects(', 'usercmd_t idUsercmdGenLocal::GetDirectUsercmd(']:body+=function_body(user,name)+'\n'
    body+=read('src/sys/sdl3/NativeInputTransfers.cpp').replace('#include "../../idlib/precompiled.h"\n','')
    body+=read('src/sys/sdl3/NativeInputDriver.cpp').replace('#include "../../idlib/precompiled.h"\n','')
    body+='\n#include "tools/tests/native/NativeInputDriverTest.cpp"\n'

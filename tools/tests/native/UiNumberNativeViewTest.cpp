@@ -227,7 +227,10 @@ static void PoolClippingAndLifetime(){
  // Expired observers also protect destruction when the caller has already
  // released the document; the context remains alive until Runtime shutdown.
  Check(view.input.Focus("number")&&view.input.BeginNumberEdit("number",view.error),"resume local buffer after restore");view.Frame();
- view.document->Close();view.context->Update();view.document=nullptr;view.paint.Reset();Check(true,"reset safely tolerates already destroyed DOM");
+ view.runtime.CloseDocument( );
+ view.document = nullptr;
+ view.paint.Reset( );
+ Check( view.context->GetNumDocuments( ) == 0, "reset safely tolerates already destroyed DOM" );
 }
 static void EmptyRangeAndSettledNative(){
  NativeView view;view.Attach();
@@ -281,6 +284,11 @@ static void CopiedGeometryAndDestroyedDocument(){
  view.Change([&](auto lock){Check(view.native.BeginComposition(lock,1,0,2,view.error),"first cache range");Check(view.native.BeginComposition(lock,2,2,4,view.error),"second cache range");Check(view.native.SelectACP(lock,0,0,view.error),"remove selection ink");});view.Frame();Check(view.GreenDraws()==2,"both original and copied vector geometry have compiled");
  auto* original=static_cast<VectorElement*>(view.E("composition-art"));auto* copy=static_cast<VectorElement*>(view.Parts()[1]->GetChild(0)->GetChild(0));Node changed=*view.model.Model().FindNode("composition-art");changed.paths[0].fill.colour={1,1,0,1};
  original->Configure(changed,view.host,statistics);copy->CopyArtworkFrom(*original);view.host.draws.clear();++view.host.frame;view.context->Render();Check(view.GreenDraws()==0&&view.host.Colour(1,1,0).has_value(),"copying artwork invalidates previously compiled path and uploaded mesh");Check(statistics.vectorPathsCompiled==2,"original and copied path both rebuild after artwork replacement");
- view.NoDuplicateIds();Check(view.Parts().size()==2,"live derived observer exists before document destruction");view.document->Close();view.context->Update();view.document=nullptr;view.paint.Reset();Check(true,"derived observer reset tolerates document-first destruction");
+ view.NoDuplicateIds( );
+ Check( view.Parts( ).size( ) == 2, "live derived observer exists before document destruction" );
+ view.runtime.CloseDocument( );
+ view.document = nullptr;
+ view.paint.Reset( );
+ Check( view.context->GetNumDocuments( ) == 0, "derived observer reset tolerates document-first destruction" );
 }
 int main(){ConcurrentRangesAndDirectionalSelection();PoolClippingAndLifetime();EmptyRangeAndSettledNative();NativeHitAndMetadata();MaskedHitAndCommandRun();CopiedGeometryAndDestroyedDocument();std::printf("UiNumberNativeViewTest: %u checks passed\n",checks);}

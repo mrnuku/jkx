@@ -1,10 +1,32 @@
 name: Linux ARM64 Cross Build
 
+# Push Verification and Commit Validation build every change natively on ARM64
+# runners. This supplementary lane checks the x64-hosted multiarch cross
+# toolchain, which only the build description and toolchain inputs can break,
+# so it runs when those change, weekly for Ubuntu ports drift, and on demand.
 on:
   push:
     branches:
       - main
+    paths:
+      - "**/meson.build"
+      - "meson_options.txt"
+      - "subprojects/**"
+      - "tools/cross/**"
+      - "tools/build/meson_setup.sh"
+      - "tools/validation/openq4_validate.py"
+      - ".github/workflows/linux-arm64-cross.yml"
   pull_request:
+    paths:
+      - "**/meson.build"
+      - "meson_options.txt"
+      - "subprojects/**"
+      - "tools/cross/**"
+      - "tools/build/meson_setup.sh"
+      - "tools/validation/openq4_validate.py"
+      - ".github/workflows/linux-arm64-cross.yml"
+  schedule:
+    - cron: "17 4 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -103,8 +125,7 @@ jobs:
           artifacts=(
             builddir-arm64-cross/openQ4-client_arm64
             builddir-arm64-cross/openQ4-ded_arm64
-            builddir-arm64-cross/baseoq4/game-sp_arm64.so
-            builddir-arm64-cross/baseoq4/game-mp_arm64.so
+            builddir-arm64-cross/baseoq4/game_arm64.so
           )
 
           for artifact in "${artifacts[@]}"; do
@@ -141,11 +162,6 @@ jobs:
               }
             '
           done
-
-          if cmp -s "${artifacts[2]}" "${artifacts[3]}"; then
-            echo "SP and MP game modules are byte-identical; src/mpgame was not compiled." >&2
-            exit 1
-          fi
 
       - name: Stage and validate Linux ARM64 package
         shell: bash

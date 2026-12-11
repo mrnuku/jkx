@@ -1,5 +1,5 @@
-
-
+#include "../../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "../Game_local.h"
 #include "../Weapon.h"
@@ -32,6 +32,7 @@ private:
 	idVec2				chargeGlow;
 	bool				fireForced;
 	int					fireHeldTime;
+	bool				fireOnPress;		// openQ4: "fire_on_press" - shoot on the press and repeat while held, no charge
 	virtual void		GetCrosshairDetail	( crosshairSignals_t &signals ) const;
 
 	stateResult_t		State_Raise				( const stateParms_t& parms );
@@ -121,6 +122,18 @@ bool rvWeaponBlaster::UpdateAttack ( void ) {
 		}
 	}
 
+	// openQ4: a fire-on-press blaster (the Classic ruleset's) shoots the moment the
+	// button goes down and keeps shooting at its fire rate while it is held.
+	if ( fireOnPress ) {
+		if ( wsfl.attack && gameLocal.time >= nextAttackTime ) {
+			nextAttackTime = gameLocal.time + (fireRate * owner->PowerUpModifier ( PMOD_FIRERATE ));
+			fireHeldTime   = gameLocal.time;
+			SetState ( "Fire", 0 );
+			return true;
+		}
+		return false;
+	}
+
 	// If the player is pressing the fire button and they have enough ammo for a shot
 	// then start the shooting process.
 	if ( wsfl.attack && gameLocal.time >= nextAttackTime ) {
@@ -143,10 +156,8 @@ bool rvWeaponBlaster::UpdateAttack ( void ) {
 		// If the fire button was let go but was pressed at one point then 
 		// release the shot.
 		if ( !wsfl.attack ) {
-			idPlayer * player = gameLocal.GetLocalPlayer();
-			if( player )	{
-			
-				if( player->GuiActive())	{
+			if ( owner ) {
+				if ( owner->GuiActive() ) {
 					//make sure the player isn't looking at a gui first
 					SetState ( "Lower", 0 );
 				} else {
@@ -172,6 +183,7 @@ void rvWeaponBlaster::Spawn ( void ) {
 	chargeGlow   = spawnArgs.GetVec2 ( "chargeGlow" );
 	chargeTime   = SEC2MS ( spawnArgs.GetFloat ( "chargeTime" ) );
 	chargeDelay  = SEC2MS ( spawnArgs.GetFloat ( "chargeDelay" ) );
+	fireOnPress  = spawnArgs.GetBool ( "fire_on_press" );
 
 	fireHeldTime		= 0;
 	fireForced			= false;
@@ -198,6 +210,7 @@ rvWeaponBlaster::Restore
 ================
 */
 void rvWeaponBlaster::Restore ( idRestoreGame *savefile ) {
+	fireOnPress = spawnArgs.GetBool ( "fire_on_press" );
 	savefile->ReadInt ( chargeTime );
 	savefile->ReadInt ( chargeDelay );
 	savefile->ReadVec2 ( chargeGlow );
@@ -428,17 +441,13 @@ stateResult_t rvWeaponBlaster::State_Fire ( const stateParms_t& parms ) {
 			StopSound ( SND_CHANNEL_ITEM, false );
 			viewModel->SetShaderParm ( BLASTER_SPARM_CHARGEGLOW, 0 );
 			//don't fire if we're targeting a gui.
-			idPlayer* player;
-			player = gameLocal.GetLocalPlayer();
-
-			//make sure the player isn't looking at a gui first
-			if( player && player->GuiActive() )	{
+			if ( owner && owner->GuiActive() ) {
 				fireHeldTime = 0;
 				SetState ( "Lower", 0 );
 				return SRESULT_DONE;
 			}
 
-			if( player && !player->CanFire() )	{
+			if ( owner && !owner->CanFire() ) {
 				fireHeldTime = 0;
 				SetState ( "Idle", 4 );
 				return SRESULT_DONE;
@@ -446,7 +455,7 @@ stateResult_t rvWeaponBlaster::State_Fire ( const stateParms_t& parms ) {
 
 
 	
-			if ( gameLocal.time - fireHeldTime > chargeTime ) {	
+			if ( !fireOnPress && gameLocal.time - fireHeldTime > chargeTime ) {	
 				Attack ( true, 1, spread, 0, 1.0f );
 				DisableViewEffectWeaponDepthHack( PlayEffect ( "fx_chargedflash", barrelJointView, false ) );
 				PlayAnim( ANIMCHANNEL_ALL, "chargedfire", parms.blendFrames );

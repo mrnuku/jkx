@@ -4,8 +4,8 @@ Invisible entities that affect other entities or the world when activated.
 
 */
 
-
-
+#include "../idlib/precompiled.h"
+#pragma hdrstop
 
 #include "Game_local.h"
 #include "jkx/entity/HallTrailPulse.h"
@@ -716,7 +716,13 @@ void idTarget_Give::Event_Activate( idEntity *activator ) {
 	}
 
 	static int giveNum = 0;
-	idPlayer *player = gameLocal.GetLocalPlayer();
+	// Spawn-point targets carry the player that used the spawn as their
+	// activator.  Prefer that player so target_give works for every client on
+	// both listen and dedicated multiplayer servers; the local-player fallback
+	// preserves legacy script and onSpawn uses that do not provide an activator.
+	idPlayer *player = activator && activator->IsType( idPlayer::GetClassType() )
+		? static_cast<idPlayer *>( activator )
+		: gameLocal.GetLocalPlayer();
 	if ( player ) {
 		const bool quietStartupGive = spawnArgs.GetBool( "onSpawn" ) || player->IsApplyingStartupLoadout();
 		const idKeyValue *kv = spawnArgs.MatchPrefix( "item", NULL );
@@ -916,7 +922,7 @@ void idTarget_SetInfluence::Save( idSaveGame *savefile ) const {
 	savefile->WriteString( flashInSound );
 	savefile->WriteString( flashOutSound );
 
-	savefile->WriteObject( switchToCamera );
+	savefile->WriteObject( switchToCamera.GetEntity() );
 
 	savefile->WriteFloat( fovSetting.GetStartTime() );
 	savefile->WriteFloat( fovSetting.GetDuration() );
@@ -992,7 +998,9 @@ void idTarget_SetInfluence::Restore( idRestoreGame *savefile ) {
 	savefile->ReadString( flashInSound );
 	savefile->ReadString( flashOutSound );
 
-	savefile->ReadObject( switchToCamera );
+	idEntity *switchToCamEnt = NULL;
+	savefile->ReadObject( reinterpret_cast<idClass *&>( switchToCamEnt ) );
+	switchToCamera = switchToCamEnt;
 
 	savefile->ReadFloat( set );
 	fovSetting.SetStartTime( set );
@@ -1033,6 +1041,9 @@ idTarget_SetInfluence::Event_Flash
 */
 void idTarget_SetInfluence::Event_Flash( float flash, int out ) {
 	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( !player ) {
+		return;
+	}
 	player->playerView.Fade( idVec4( 1, 1, 1, 1 ), flash );
 	const idSoundShader *shader = NULL;
 	if ( !out && flashInSound.Length() ){
@@ -1053,6 +1064,9 @@ idTarget_SetInfluence::Event_ClearFlash
 */
 void idTarget_SetInfluence::Event_ClearFlash( float flash ) {
 	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( !player ) {
+		return;
+	}
 	player->playerView.Fade( vec4_zero , flash );		
 }
 /*
@@ -1183,8 +1197,9 @@ void idTarget_SetInfluence::Event_Activate( idEntity *activator ) {
 		PostEventSec( &EV_StartSoundShader, flashIn, parm, SND_CHANNEL_ANY );
 	}
 
-	if ( switchToCamera ) {
-		switchToCamera->PostEventSec( &EV_Activate, flashIn + 0.05f, this );
+	idEntity *camEnt = switchToCamera.GetEntity();
+	if ( camEnt ) {
+		camEnt->PostEventSec( &EV_Activate, flashIn + 0.05f, this );
 	}
 
 // RAVEN BEGIN
@@ -1194,10 +1209,10 @@ void idTarget_SetInfluence::Event_Activate( idEntity *activator ) {
 	if ( fov && fovInitial) {
 		fovSetting.Init( gameLocal.time, SEC2MS( spawnArgs.GetFloat( "fovTime" ) ), fovInitial, fov );
 		BecomeActive( TH_THINK );
-	} else if ( fov ) {
+	} else if ( fov && player ) {
 		fovSetting.Init( gameLocal.time, SEC2MS( spawnArgs.GetFloat( "fovTime" ) ), player->DefaultFov(), fov );
 		BecomeActive( TH_THINK );
-	} else if ( fovInitial ) {
+	} else if ( fovInitial && player ) {
 		fovSetting.Init( gameLocal.time, SEC2MS( spawnArgs.GetFloat( "fovTime" ) ), fovInitial, player->DefaultFov() );
 		BecomeActive( TH_THINK );
 	}
@@ -1273,19 +1288,21 @@ void idTarget_SetInfluence::Event_Activate( idEntity *activator ) {
 	
 	}
 
-	player->SetInfluenceLevel( spawnArgs.GetInt( "influenceLevel" ) );
+	if ( player ) {
+		player->SetInfluenceLevel( spawnArgs.GetInt( "influenceLevel" ) );
 
-	int snapAngle = spawnArgs.GetInt( "snapAngle" );
-	if ( snapAngle ) {
-		idAngles ang( 0, snapAngle, 0 );
-		player->SetViewAngles( ang );
-		player->SetAngles( ang );
-	}
+		int snapAngle = spawnArgs.GetInt( "snapAngle" );
+		if ( snapAngle ) {
+			idAngles ang( 0, snapAngle, 0 );
+			player->SetViewAngles( ang );
+			player->SetAngles( ang );
+		}
 
-	if ( spawnArgs.GetBool( "effect_vision" ) ) {
-		parm = spawnArgs.GetString( "mtrVision" );
-		skin = spawnArgs.GetString( "skinVision" );
-		player->SetInfluenceView( parm, skin, spawnArgs.GetInt( "visionRadius" ), this ); 
+		if ( spawnArgs.GetBool( "effect_vision" ) ) {
+			parm = spawnArgs.GetString( "mtrVision" );
+			skin = spawnArgs.GetString( "skinVision" );
+			player->SetInfluenceView( parm, skin, spawnArgs.GetInt( "visionRadius" ), this ); 
+		}
 	}
 
 	parm = spawnArgs.GetString( "mtrWorld" );
@@ -1306,9 +1323,11 @@ idTarget_SetInfluence::Think
 void idTarget_SetInfluence::Think( void ) {
 	if ( thinkFlags & TH_THINK ) {
 		idPlayer *player = gameLocal.GetLocalPlayer();
-		player->SetInfluenceFov( fovSetting.GetCurrentValue( gameLocal.time ) );
+		if ( player ) {
+			player->SetInfluenceFov( fovSetting.GetCurrentValue( gameLocal.time ) );
+		}
 		if ( fovSetting.IsDone( gameLocal.time ) ) {
-			if ( !spawnArgs.GetBool( "leaveFOV" ) ) {
+			if ( player && !spawnArgs.GetBool( "leaveFOV" ) ) {
 				player->SetInfluenceFov( 0 );
 			}
 			BecomeInactive( TH_THINK );
@@ -1338,8 +1357,9 @@ void idTarget_SetInfluence::Event_RestoreInfluence() {
 		PostEventSec( &EV_Flash, 0.0f, flashOut, 1 );
 	}
 
-	if ( switchToCamera ) {
-		switchToCamera->PostEventMS( &EV_Activate, 0.0f, this );
+	idEntity *camEnt = switchToCamera.GetEntity();
+	if ( camEnt ) {
+		camEnt->PostEventMS( &EV_Activate, 0.0f, this );
 	}
 
 	for ( i = 0; i < genericList.Num(); i++ ) {
@@ -1385,7 +1405,7 @@ void idTarget_SetInfluence::Event_RestoreInfluence() {
 
 	for ( i = 0; i < guiList.Num(); i++ ) {
 		ent = gameLocal.entities[guiList[i]];
-		if ( ent == NULL || GetRenderEntity() == NULL ) {
+		if ( ent == NULL || ent->GetRenderEntity() == NULL ) {
 			continue;
 		}
 		update = false;
@@ -1402,9 +1422,11 @@ void idTarget_SetInfluence::Event_RestoreInfluence() {
 	}
 
 	idPlayer *player = gameLocal.GetLocalPlayer();
-	player->SetInfluenceLevel( 0 );
-	player->SetInfluenceView( NULL, NULL, 0.0f, NULL );
-	player->SetInfluenceFov( 0 );
+	if ( player ) {
+		player->SetInfluenceLevel( 0 );
+		player->SetInfluenceView( NULL, NULL, 0.0f, NULL );
+		player->SetInfluenceFov( 0 );
+	}
 	gameLocal.SetGlobalMaterial( NULL );
 	float fadeTime = spawnArgs.GetFloat( "fadeWorldSounds" );
 	if ( fadeTime ) {
@@ -1673,7 +1695,8 @@ rvTarget_BossBattle::Event_AllowShieldBar
 */
 void rvTarget_BossBattle::Event_AllowShieldBar( float activate )
 {
-	idUserInterface *hud = gameLocal.GetLocalPlayer()->GetHud();
+	idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+	idUserInterface *hud = localPlayer ? localPlayer->GetHud() : NULL;
 	if ( hud ) 
 	{
 		if( activate )	{
@@ -1692,7 +1715,8 @@ rvTarget_BossBattle::Event_AllowShieldWarningBar
 */
 void rvTarget_BossBattle::Event_AllowShieldWarningBar( float activate )
 {
-	idUserInterface *hud = gameLocal.GetLocalPlayer()->GetHud();
+	idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+	idUserInterface *hud = localPlayer ? localPlayer->GetHud() : NULL;
 	if ( hud ) 
 	{
 		if( activate )	{
@@ -1711,7 +1735,8 @@ rvTarget_BossBattle::Event_SetShieldPercent
 */
 void rvTarget_BossBattle::Event_SetShieldPercent( float percent ) {
 
-	idUserInterface *hud = gameLocal.GetLocalPlayer()->GetHud();
+	idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+	idUserInterface *hud = localPlayer ? localPlayer->GetHud() : NULL;
 	if ( hud ) 
 	{
 		hud->SetStateFloat( "boss_shield_percent", percent );
@@ -1726,7 +1751,8 @@ rvTarget_BossBattle::Event_SetMaxBossHealth
 */
 void rvTarget_BossBattle::Event_SetBossMaxHealth( float f ) {
 
-	idUserInterface *hud = gameLocal.GetLocalPlayer()->GetHud();
+	idPlayer *localPlayer = gameLocal.GetLocalPlayer();
+	idUserInterface *hud = localPlayer ? localPlayer->GetHud() : NULL;
 	if ( hud ) 
 	{
 
@@ -1858,11 +1884,15 @@ rvTarget_AmmoStash
 ===============================================================================
 */
 
-int CompareAmmoData( const void* ammo1, const void* ammo2)	{
-	if ((( ammodata_t *)ammo2)->percentFull > (( ammodata_t *)ammo1)->percentFull )	{
-		return -1;
-	} else	{
-		return 1;
+static void SortAmmoDataByNeed( ammodata_t *ammoArray, int count ) {
+	for ( int i = 1; i < count; i++ ) {
+		ammodata_t key = ammoArray[ i ];
+		int j = i - 1;
+		while ( j >= 0 && ammoArray[ j ].percentFull > key.percentFull ) {
+			ammoArray[ j + 1 ] = ammoArray[ j ];
+			j--;
+		}
+		ammoArray[ j + 1 ] = key;
 	}
 }
 
@@ -1874,24 +1904,28 @@ void rvTarget_AmmoStash::Event_Activate( idEntity *activator )	{
 
 	const idKeyValue*	kv;
 	idPlayer*			player;
-	int					typeCount;
+	int					typeCount = 0;
 	idEntity*			entAmmo;
-	idItem*				item;
 	idDict				args;
 
 
 	player = gameLocal.GetLocalPlayer();
+	if ( !player ) {
+		return;
+	}
 
-	//set up the array
-	memset( AmmoArray, 0, sizeof( ammodata_t) * AMMO_ARRAY_SIZE);
-	for( int t= 0; t < AMMO_ARRAY_SIZE; t++)	{
+	//set up the array safely without clobbering idStr internals via memset
+	for( int t = 0; t < AMMO_ARRAY_SIZE; t++ )	{
+		AmmoArray[ t ].ammoName.Clear();
+		AmmoArray[ t ].ammoIndex = 0;
+		AmmoArray[ t ].ammoMax = 0;
+		AmmoArray[ t ].ammoCount = 0;
 		AmmoArray[ t ].percentFull = 2.0f;
 	}
 
 	// we only check for certain types of ammo.
 	kv = spawnArgs.MatchPrefix ( "def_ammo", NULL );
 	if ( kv ) {
-		kv->GetValue();
 		for ( typeCount = 0; typeCount < AMMO_ARRAY_SIZE && kv; kv = spawnArgs.MatchPrefix ( "def_ammo", kv ) ) {
 
 			AmmoArray[ typeCount ].ammoName = kv->GetValue();
@@ -1904,7 +1938,7 @@ void rvTarget_AmmoStash::Event_Activate( idEntity *activator )	{
 			AmmoArray[ typeCount ].ammoCount = player->inventory.HasAmmo( AmmoArray[ typeCount ].ammoIndex, 1);
 
 			if( AmmoArray[ typeCount ].ammoMax > 0)	{
-				AmmoArray[ typeCount ].percentFull = float( AmmoArray[ typeCount ].ammoCount / AmmoArray[ typeCount ].ammoMax );
+				AmmoArray[ typeCount ].percentFull = (float)AmmoArray[ typeCount ].ammoCount / (float)AmmoArray[ typeCount ].ammoMax;
 			} else	{
 				AmmoArray[ typeCount ].percentFull = 2.0f;
 			}
@@ -1918,26 +1952,19 @@ void rvTarget_AmmoStash::Event_Activate( idEntity *activator )	{
 		return;
 	}
 
-	//TEMP: print out the ammo counts
-	//for( int t= 0; t < AMMO_ARRAY_SIZE; t++)	{
-	//	gameLocal.Printf("Ammo %d is %s and %f full\n", t, AmmoArray[ t ].ammoName.c_str(), AmmoArray[ t].percentFull);
-	//}
-	
-	//sort the types of ammo by need. The most-needed ammo will be placed.
-	qsort( ( void * )AmmoArray, AMMO_ARRAY_SIZE ,sizeof( ammodata_t), CompareAmmoData );						
+	if ( typeCount <= 0 ) {
+		return;
+	}
 
-	//TEMP: print out the ammo counts
-	//gameLocal.Printf("--------------------------------\nresorting\n--------------------------------\n" );
-	//for( int t= 0; t < AMMO_ARRAY_SIZE; t++)	{
-	//	gameLocal.Printf("Ammo %d is %s and %f full\n", t, AmmoArray[ t ].ammoName.c_str(), AmmoArray[ t].percentFull);
-	//}	
+	//sort the types of ammo by need. The most-needed ammo will be placed.
+	SortAmmoDataByNeed( AmmoArray, typeCount );
 
 	int i;
 	//run through our targets until we have no more targets.
 	for ( i = targets.Num() - 1; i >= 0; i -- ) {
 		idEntity* ent;
-		ent = targets[i];
-		if ( idStr::Icmp ( ent->spawnArgs.GetString ( "classname" ), "target_null" ) ) {
+		ent = targets[i].GetEntity();
+		if ( !ent || idStr::Icmp ( ent->spawnArgs.GetString ( "classname" ), "target_null" ) ) {
 			continue;
 		}
 	
@@ -1946,27 +1973,27 @@ void rvTarget_AmmoStash::Event_Activate( idEntity *activator )	{
 		args.SetFloat  ( "angle",			ent->GetPhysics()->GetAxis().ToAngles()[YAW] );
 		args.Set	   ( "classname",		AmmoArray[ 0 ].ammoName );	
 
+		entAmmo = NULL;
 		gameLocal.SpawnEntityDef ( args, &entAmmo );
+		if ( !entAmmo ) {
+			continue;
+		}
 		
 		//now assume that the item was picked up.
-		item = static_cast< idItem* >(entAmmo);		
 		kv = entAmmo->spawnArgs.MatchPrefix ( "inv_ammo", NULL );
 		
 		if( kv )	{
 			
 			//add the ammo as if the player picked it up
-			AmmoArray[ 0 ].ammoCount +=  atoi(kv->GetValue().c_str());
-			AmmoArray[ 0 ].percentFull = (float)AmmoArray[ 0 ].ammoCount / (float)AmmoArray[ 0 ].ammoMax;
+			AmmoArray[ 0 ].ammoCount += atoi(kv->GetValue().c_str());
+			if ( AmmoArray[ 0 ].ammoMax > 0 ) {
+				AmmoArray[ 0 ].percentFull = (float)AmmoArray[ 0 ].ammoCount / (float)AmmoArray[ 0 ].ammoMax;
+			} else {
+				AmmoArray[ 0 ].percentFull = 2.0f;
+			}
 
 			//resort the ammo.
-			qsort( ( void * )AmmoArray, AMMO_ARRAY_SIZE ,sizeof( ammodata_t), CompareAmmoData );		
-
-			
-			//TEMP: print out the ammo counts
-			//gameLocal.Printf("--------------------------------\nresorting\n--------------------------------\n" );
-			//for( int t= 0; t < AMMO_ARRAY_SIZE; t++)	{
-			//	gameLocal.Printf("Ammo %d is %s and %f full\n", t, AmmoArray[ t ].ammoName.c_str(), AmmoArray[ t].percentFull);
-			//}				
+			SortAmmoDataByNeed( AmmoArray, typeCount );
 		} else {
 			gameLocal.Warning("Bad ammo data on target_ammostash '%s'", this->GetName());
 			return;

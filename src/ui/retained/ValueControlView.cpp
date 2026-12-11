@@ -1,5 +1,7 @@
 // Copyright (C) 2026 DarkMatter Productions. GPL-3.0-or-later.
 #include "ValueControlView.h"
+#include "ColorText.h"
+#include "FloatChars.h"
 #include "PopupPlacement.h"
 #include <RmlUi/Core/Box.h>
 #include <RmlUi/Core/ComputedValues.h>
@@ -13,22 +15,38 @@
 #include <RmlUi/Core/StringUtilities.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <iomanip>
 #include <limits>
 #include <optional>
 #include <string_view>
-#include <locale>
-#include <sstream>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace openq4::ui {
 namespace {
 std::string Number(double value, int decimals = -1) {
-	std::ostringstream stream; stream.imbue(std::locale::classic());
-	if (decimals >= 0) { if (std::abs(value) < .5*std::pow(10.0,-decimals)) value = 0; stream << std::fixed << std::setprecision(decimals); }
-	else stream << std::setprecision(std::numeric_limits<double>::max_digits10);
-	stream << value; return stream.str();
+	char buffer[64];
+	if (decimals >= 0) {
+		if (std::abs(value) < .5*std::pow(10.0,-decimals)) value = 0;
+		const auto res = FloatToChars(buffer,buffer+sizeof(buffer),value,std::chars_format::fixed,decimals);
+		if (res.ec == std::errc{}) return std::string(buffer,res.ptr);
+	} else {
+		const auto res = FloatToChars(buffer,buffer+sizeof(buffer),value);
+		if (res.ec == std::errc{}) return std::string(buffer,res.ptr);
+	}
+	return "0";
 }
-std::string Pixels(float value) { return Number(std::round(value*1000.0)/1000.0)+"px"; }
+std::string Pixels(float value) {
+	char buffer[64];
+	const auto res = FloatToChars(buffer,buffer+sizeof(buffer),std::round(value*1000.0)/1000.0);
+	if (res.ec == std::errc{}) {
+		std::string out(buffer,res.ptr);
+		out += "px";
+		return out;
+	}
+	return "0px";
+}
 bool Within(Rml::Element* element, Rml::Element* root) {
 	for (; element; element = element->GetParentNode()) if (element == root) return true;
 	return false;
@@ -136,7 +154,29 @@ struct ValueControlView::Impl {
 		std::optional<ControlReadback> painted;
 		std::uint64_t paintedPass = 0;
 		bool paintedOpen = false;
+		// The list's presentation fade (section 8's popover.enter and
+		// popover.leave): it fades in from the opening that shows it, and a
+		// list that was shown fades out where it stood after it closes, taking
+		// no pointer. Only the popup's filter opacity moves, never a box.
+		std::uint64_t fadeOpening = 0;
+		double fadeStart = 0, fadeFrom = 1;
+		bool fadeShown = false, fadeClosing = false;
 	};
+	// Section 8: popover.enter 100 ms, popover.leave 80 ms; reduced motion
+	// keeps them as opacity alone, within 80 ms.
+	static constexpr double ListEnterSeconds = 0.1, ListLeaveSeconds = 0.08, ReducedFadeSeconds = 0.08;
+	double now = 0;
+	bool reducedMotion = false;
+	double EnterSeconds() const { return reducedMotion ? std::min(ListEnterSeconds,ReducedFadeSeconds) : ListEnterSeconds; }
+	double LeaveSeconds() const { return reducedMotion ? std::min(ListLeaveSeconds,ReducedFadeSeconds) : ListLeaveSeconds; }
+	// The fade's share of the list's opacity: an ease-out entrance, then a
+	// linear exit from wherever the entrance had reached.
+	double Fade(const Entry& entry) const {
+		if (entry.fadeClosing) return entry.fadeFrom*(1-std::clamp((now-entry.fadeStart)/LeaveSeconds(),0.0,1.0));
+		if (!entry.fadeOpening) return 1;
+		const double progress = std::clamp((now-entry.fadeStart)/EnterSeconds(),0.0,1.0);
+		return 1-(1-progress)*(1-progress);
+	}
 	// What a write requested and what the element then held: a later write of
 	// the same request is skipped while the element still holds that value.
 	// openQ4: properties compare as RmlUi values, not as formatted strings,
@@ -171,6 +211,9 @@ struct ValueControlView::Impl {
 	std::unordered_map<std::string_view,Rml::Element*> elements;
 	std::unordered_map<std::string_view,const std::map<std::string,Value>*> authored;
 	std::map<std::pair<std::string,std::string>,Applied,AppliedLess> applied;
+	// The nodes a choice's paint writes (its value text, its popup's subtree
+	// and its parts) and those whose opacity its popup's filter reads.
+	std::unordered_set<std::string> paintedNodes, opacityNodes;
 	Rml::Element* Element(const std::string& id) const { const auto found = elements.find(id); return found == elements.end() ? nullptr : found->second; }
 	const std::map<std::string,Value>& Authored(const std::string& id) const { return *authored.at(id); }
 	bool Property(const std::string& id, const std::string& property, const std::string& value) {
@@ -198,6 +241,10 @@ struct ValueControlView::Impl {
 		const auto shown = found != properties.end() && found->second.text != "none" ? found->second.text : "block";
 		return Property(id,"display",visible ? shown : "none");
 	}
+	std::string AuthoredKeyword(const std::string& id, const std::string& property, const std::string& fallback) const {
+		const auto& properties = Authored(id); const auto found = properties.find(property);
+		return found != properties.end() && found->second.type == ValueType::Keyword ? found->second.text : fallback;
+	}
 	std::string Translate(const std::string& value) const { return translate ? translate(value) : value; }
 	// An unavailable option's label reads at the visual specification's
 	// disabled-text strength, 40%, from its authored colour.
@@ -212,7 +259,7 @@ struct ValueControlView::Impl {
 	static std::size_t Shown(const Entry& entry, const ChoiceSpec& choice) { return std::min(entry.optionCount,choice.options.size()); }
 	// A state label is the application's text; it translates as any text does.
 	std::string Label(const ChoiceOption& option, const ControlReadback& readback, std::size_t index) const {
-		if (!option.labelState.empty()) return index < readback.optionLabels.size() ? readback.optionLabels[index] : std::string{};
+		if (!option.labelState.empty()) return index < readback.optionLabels.size() ? Translate(readback.optionLabels[index]) : std::string{};
 		const auto label = Translate(option.label);
 		if (!option.labelIndex) return label;
 		size_t begin = 0;
@@ -385,11 +432,30 @@ struct ValueControlView::Impl {
 		// Absolute row content can leave RmlUi's scroll extent equal to its
 		// client extent. This viewport still always clips its authored rows.
 		changed |= Property(choice.viewport,"clip","always");
-		double alpha = 1;
+		if (view.popupOpen && entry.fadeOpening != view.popupToken) {
+			// A new opening fades in, from where a list still fading out stood.
+			const double carried = entry.fadeClosing ? Fade(entry) : 0;
+			entry.fadeOpening = view.popupToken; entry.fadeClosing = false;
+			entry.fadeStart = now-(1-std::sqrt(std::max(0.0,1-carried)))*EnterSeconds();
+		} else if (!view.popupOpen && entry.fadeOpening && !entry.fadeClosing) {
+			if (entry.fadeShown) { entry.fadeFrom = Fade(entry); entry.fadeStart = now; entry.fadeClosing = true; }
+			else entry.fadeOpening = 0;
+		}
+		const double fade = Fade(entry);
+		double alpha = fade;
 		for (const auto& id : entry.opacityAncestry) alpha *= std::clamp(opacity(id),0.0,1.0);
 		changed |= Property(choice.popup,"filter",alpha < 1 ? "opacity("+Number(alpha)+")" : "none");
+		if (entry.fadeClosing) {
+			// Closed: it stays where its last placement left it while it fades,
+			// and the pointer reaches what lies beneath.
+			if (fade > 0 && entry.anchor->IsVisible(true) && width > 0 && height > 0) return Property(choice.popup,"pointer-events","none") || changed;
+			entry.fadeClosing = false; entry.fadeOpening = 0;
+		}
+		changed |= Property(choice.popup,"pointer-events",AuthoredKeyword(choice.popup,"pointer-events","auto"));
 		const bool open = view.popupOpen && entry.anchor->IsVisible(true) && width > 0 && height > 0;
-		const bool shown = Display(choice.popup,open); changed |= shown; if (!open) return changed;
+		const bool shown = Display(choice.popup,open); changed |= shown;
+		entry.fadeShown = open;
+		if (!open) return changed;
 		// A popup shown in this pass, and rows changed in it, still hold the
 		// boxes of their last layout: another size, text scale or list. Those
 		// boxes may place the popup but never refuse it, as a refusal hides the
@@ -610,13 +676,41 @@ bool ValueControlView::Initialize(std::shared_ptr<const DocumentModel> model, Rm
 	const std::function<Rml::Element*(const std::string&)>& find) {
 	error.clear(); auto candidate = std::make_unique<Impl>(); candidate->document = &document; candidate->translate = std::move(translate);
 	candidate->model = std::move(model);
+	const auto registerPart = [&](const std::string& id) -> Rml::Element* {
+		if (id.empty()) return nullptr;
+		if (const auto existing = candidate->elements.find(id); existing != candidate->elements.end()) return existing->second;
+		const auto* node = candidate->model->FindNode(id);
+		auto* element = find ? find(id) : document.GetElementById(id);
+		if (!node || !element) { error = "Missing canonical value-control view node '"+id+"'"; return nullptr; }
+		candidate->elements[node->id] = element;
+		candidate->authored[node->id] = &node->properties;
+		return element;
+	};
 	std::vector<const Node*> pending{&candidate->model->root};
 	while (!pending.empty()) {
 		const auto* node = pending.back(); pending.pop_back();
-		auto* element = find ? find(node->id) : document.GetElementById(node->id);
-		if (!element) { error = "Missing canonical value-control view node '"+node->id+"'"; return false; }
-		candidate->elements[node->id] = element; candidate->authored[node->id] = &node->properties;
-		if (node->control && node->control->role != ControlRole::Button) candidate->entries[node->id] = {*node->control,element,nullptr};
+		if (node->control && node->control->role != ControlRole::Button) {
+			auto* element = registerPart(node->id);
+			if (!element) return false;
+			if (const auto* toggle = std::get_if<ToggleSpec>(&node->control->widget)) {
+				if (!registerPart(toggle->checkedPart)) return false;
+				if (!toggle->mixedPart.empty() && !registerPart(toggle->mixedPart)) return false;
+			} else if (const auto* slider = std::get_if<SliderSpec>(&node->control->widget)) {
+				for (const auto* part : {&slider->track,&slider->fill,&slider->thumb,&slider->valueText,&slider->swatch,&slider->thumbFill})
+					if (!part->empty() && !registerPart(*part)) return false;
+			} else if (const auto* choice = std::get_if<ChoiceSpec>(&node->control->widget)) {
+				for (const auto* part : {&choice->popup,&choice->viewport,&choice->content,&choice->valueText,&choice->placementBounds})
+					if (!part->empty() && !registerPart(*part)) return false;
+				if (choice->scrollbar) {
+					if (!registerPart(choice->scrollbar->track) || !registerPart(choice->scrollbar->thumb)) return false;
+				}
+				for (const auto& option : choice->options) {
+					for (const auto* part : {&option.node,&option.labelPart,&option.selectedPart,&option.highlightPart})
+						if (!part->empty() && !registerPart(*part)) return false;
+				}
+			}
+			candidate->entries[node->id] = {*node->control,element,nullptr};
+		}
 		for (const auto& child : node->children) pending.push_back(&child);
 	}
 	for (auto& [id,entry] : candidate->entries) if (const auto* choice = std::get_if<ChoiceSpec>(&entry.control.widget)) {
@@ -628,8 +722,27 @@ bool ValueControlView::Initialize(std::shared_ptr<const DocumentModel> model, Rm
 			if (!entry.placementBounds) {error="Missing choice placement bounds";return false;}
 			for (auto* ancestor=entry.anchor;ancestor;ancestor=ancestor->GetParentNode()) entry.placementAncestors.push_back(ancestor);
 		}
-		for (auto* ancestor = popup; ancestor && ancestor != &document; ancestor = ancestor->GetParentNode())
-			if (candidate->authored.contains(ancestor->GetId())) entry.opacityAncestry.push_back(ancestor->GetId());
+		for (auto* ancestor = popup; ancestor && ancestor != &document; ancestor = ancestor->GetParentNode()) {
+			if (const auto* ancNode = candidate->model->FindNode(ancestor->GetId())) {
+				candidate->authored[ancNode->id] = &ancNode->properties;
+				entry.opacityAncestry.push_back(ancNode->id);
+			}
+		}
+		candidate->opacityNodes.insert(entry.opacityAncestry.begin(),entry.opacityAncestry.end());
+		auto& painted = candidate->paintedNodes;
+		for (const auto* part : {&choice->popup,&choice->viewport,&choice->content,&choice->valueText})
+			if (!part->empty()) painted.insert(*part);
+		for (const auto& option : choice->options)
+			for (const auto* part : {&option.node,&option.labelPart,&option.selectedPart,&option.highlightPart})
+				if (!part->empty()) painted.insert(*part);
+		if (const auto* popupNode = candidate->model->FindNode(choice->popup)) {
+			std::vector<const Node*> subtree{popupNode};
+			while (!subtree.empty()) {
+				const auto* node = subtree.back(); subtree.pop_back();
+				painted.insert(node->id);
+				for (const auto& child : node->children) subtree.push_back(&child);
+			}
+		}
 	}
 	for (const auto& [id,entry] : candidate->entries) if (const auto* choice = std::get_if<ChoiceSpec>(&entry.control.widget)) {
 		auto* popup = candidate->Element(choice->popup);
@@ -643,6 +756,18 @@ bool ValueControlView::Initialize(std::shared_ptr<const DocumentModel> model, Rm
 		candidate->Display(choice->popup,false);
 	}
 	impl = std::move(candidate); return true;
+}
+bool ValueControlView::PaintsNode(const std::string& id, const std::string& property) const {
+	return impl->paintedNodes.contains(id) || (property == "opacity" && impl->opacityNodes.contains(id));
+}
+void ValueControlView::SetClock(double seconds, bool reducedMotion) {
+	if (std::isfinite(seconds)) impl->now = seconds;
+	impl->reducedMotion = reducedMotion;
+}
+bool ValueControlView::Fading() const {
+	for (const auto& [id,entry] : impl->entries)
+		if (entry.fadeClosing || (entry.fadeOpening && impl->now-entry.fadeStart < impl->EnterSeconds())) return true;
+	return false;
 }
 void ValueControlView::SetSafeArea(float left, float top, float right, float bottom) {
 	const auto inset = [](float value) { return std::isfinite(value) ? std::max(value,0.f) : 0.f; };
@@ -672,14 +797,31 @@ bool ValueControlView::Paint(Interaction& interaction, const std::map<std::strin
 			const auto parent = thumb->GetOffsetParent(); const auto parentOffset = parent ? parent->GetAbsoluteOffset(Rml::BoxArea::Padding) : Rml::Vector2f{};
 			const float margin = thumb->GetBox().GetEdge(Rml::BoxArea::Margin,slider->vertical ? Rml::BoxEdge::Top : Rml::BoxEdge::Left);
 			const float start = (slider->vertical ? offset.y-parentOffset.y : offset.x-parentOffset.x)-margin;
-			changed |= impl->Property(slider->fill,slider->vertical ? "height" : "width",Pixels(CssExtent(impl->Element(slider->fill),static_cast<float>(extent*fraction),slider->vertical)));
+			if (!slider->fill.empty()) {
+				changed |= impl->Property(slider->fill,slider->vertical ? "height" : "width",Pixels(CssExtent(impl->Element(slider->fill),static_cast<float>(extent*fraction),slider->vertical)));
+			}
 			changed |= impl->Property(slider->thumb,slider->vertical ? "top" : "left",Pixels(start+static_cast<float>(travel*(slider->vertical ? 1-fraction : fraction))));
-			changed |= impl->Text(slider->valueText,Number(value,static_cast<int>(slider->decimals)));
+			if (!slider->valueText.empty()) {
+				changed |= impl->Text(slider->valueText,Number(value,static_cast<int>(slider->decimals)));
+			}
+			if (slider->rainbow) {
+				const int idx = static_cast<int>(std::llround(value));
+				char css[32];
+				if (idx >= 0 && idx < kRainbowColorCount) {
+					const ColorRgb rgb = RainbowColor(idx);
+					std::snprintf(css, sizeof(css), "rgba(%u,%u,%u,255)",
+						static_cast<unsigned>(rgb.r), static_cast<unsigned>(rgb.g), static_cast<unsigned>(rgb.b));
+				} else {
+					std::snprintf(css, sizeof(css), "rgba(74,80,52,255)");
+				}
+				if (!slider->swatch.empty()) changed |= impl->Property(slider->swatch, "background-color", css);
+				if (!slider->thumbFill.empty()) changed |= impl->Property(slider->thumbFill, "background-color", css);
+			}
 		} else if (const auto* choice = std::get_if<ChoiceSpec>(&entry.control.widget)) {
 			// A settled closed list: its value, labels, availability and rows
 			// stand as its last paint left them.
 			if (pass != 0 && !view->popupOpen && !entry.paintedOpen && entry.paintedPass == pass && entry.painted == accepted) continue;
-			entry.painted = accepted; entry.paintedPass = pass; entry.paintedOpen = view->popupOpen;
+			entry.painted = accepted; entry.paintedPass = pass;
 			std::string value = impl->ValueText(accepted.value);
 			entry.optionCount = accepted.optionCount ? std::min(*accepted.optionCount,choice->options.size()) : choice->options.size();
 			bool rows = false;
@@ -697,6 +839,8 @@ bool ValueControlView::Paint(Interaction& interaction, const std::map<std::strin
 			changed |= rows;
 			changed |= impl->Text(choice->valueText,value);
 			changed |= impl->Popup(entry,*choice,*view,interaction,id,width,height,ratio,opacity,rows);
+			// A list fading out repaints each pass until it has gone.
+			entry.paintedOpen = view->popupOpen || entry.fadeClosing;
 		}
 	}
 	return changed;

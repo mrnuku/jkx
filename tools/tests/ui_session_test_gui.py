@@ -118,6 +118,11 @@ struct idSessionLocal {
     void UpdateRetainedSettingsPage() {}
     void PrefetchRetainedNextPages() {}
     void UpdateBrowserTooltip() {}
+    // The controller's notices, test panel and on-screen keyboard (PAD-01, PAD-07, PAD-05) have their own tests.
+    void UpdateControllerNotices() {}
+    void UpdateControllerTestPanel() {}
+    void UpdateOnScreenKeyboard() {}
+    bool OnScreenKeyboardEvent(const sysEvent_t*) { return false; }
     void PrecacheRetainedLevelshots(bool) {}
     // Nor does the multiplayer card, or a loading screen held over a join.
     void UpdateRetainedMultiplayer() {}
@@ -138,6 +143,8 @@ struct UserCommands {
 static bool RetainedUI_IsOpen() { return false; }
 static void RetainedUI_FrameInput() { assert(false); }
 static void ClearMenuControllerRepeatState() {}
+// VR's question, notices and setup (Session_vr.cpp): no test GUI scenario has a headset.
+static void Session_UpdateVR() {}
 static void PumpControllerMenuNavigation(idSessionLocal*) {}
 static void PumpControllerDetailStick(idSessionLocal*) {}
 static std::vector<idUserInterface*> synchronized;

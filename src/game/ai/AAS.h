@@ -76,12 +76,7 @@ public:
 	virtual size_t				StatsSummary( void ) const = 0;
 // RAVEN END
 
-// RAVEN BEGIN
-// mwhitlock: Dynamic memory consolidation
-#if defined(_RV_MEM_SYS_SUPPORT)
 	virtual void				Shutdown( void ) = 0;
-#endif
-// RAVEN END
 								// Print AAS stats.
 	virtual void				Stats( void ) const = 0;
 								// Test from the given origin.
@@ -102,7 +97,7 @@ public:
 // bdube: added
 								// Returns a reachable point inside the given area.
 	virtual float				AreaRadius( int areaNum ) const = 0;
-	virtual const idBounds &	AreaBounds( int areaNum ) const = 0;
+	virtual const idBounds &		AreaBounds( int areaNum ) const = 0;
 	virtual float				AreaCeiling( int areaNum ) const = 0;
 // RAVEN END	
 								// Returns the area flags.

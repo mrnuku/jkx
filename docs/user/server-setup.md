@@ -19,47 +19,86 @@ which also covers joining, game types and what players can do in a match.
 Open **Multiplayer → Create Server** to host a listen server: you play on it
 while it serves the other players. Pick a map on the left; the settings on the
 right are in four tabs (switch with Q and E, or a controller's shoulder
-buttons). Before the 20 November 2026 development build the page showed a few
-of them and kept the rest behind **Advanced Server Options**.
+buttons), each in titled sections. Rest the pointer on a setting, or move to it
+with the keyboard or a controller, and a short note says what it does (turn
+these off with **Menu Tooltips** under Settings → Game Options →
+Accessibility). Settings that cannot act on the chosen game type dim, and a
+setting that depends on another, such as the join password, dims until that
+one is on.
 
-- **Match** starts with the **Gametype**, then its limits, **Max Players** and
-  **Min Players**, **Fill With Bots** and **Bot Skill** (see [Bots](#bots)),
-  **Warmup**, **Ready Up**, and what follows a match: **Map Rotation**
-  (**Same Map**, **In Order**, **Shuffled** or your **Map Cycle Script**) and
-  **Map Requests**, which lets players queue a map with `mymap`. See
-  [Maps, rotation and the map queue](#maps-rotation-and-the-map-queue). **New in 0.15.0**
-- **Rules** holds how the match plays: the **Ruleset** and its grappling hook,
-  the team settings (**Auto Balance**, **Shuffle Teams**, **Team Damage** and
-  **Timeouts per Team**, which dim outside team modes), **Weapon Stay**,
-  **Buying**, the **Overtime Period (Seconds)**, the **Mercy Lead**, **Item
-  Timers** (who sees respawn timers), **Highlight Limit** and **Allow Forced
-  Models** (what players may show each other), **Allow Spectators** and the
-  **Spectator Lock**. **New in 0.15.0**
-- **Modifiers** (**New in 0.15.0**) changes how any game type plays:
-  a **Preset**, **Instagib**, **Quad Hog**, **Vampiric Damage**, **Weapons
-  Frenzy**, a **Weapon Arena**, the **Powerups** switch, weapon respawn and
-  the self-damage, knockback and fall-damage scales. See
-  [Modifiers and presets](#modifiers-and-presets).
-- **Server** holds the server's name, who can join and how it runs, below.
-- **Buying** (**New in 0.15.0**), on the **Rules** tab, replaces the weapon,
-  armour and ammunition pickups with a buy menu: **Off**, **Quake 4**'s rules or
-  **The Awakening**'s, with its prices, weapon mods and FC Armor Regen. See
-  [Buying in multiplayer](buying.md).
+After 0.15.0 the page also offers what only the console set before: the match
+type, the ready-up share, the countdown, round and timeout lengths, team
+locks, the disconnect pause and rejoin window, vote rules, the tick rate, the
+message of the day and the admin and referee passwords.
 
-On the **Server** tab:
+**Match**
+
+- **Game:** the **Game Type**; the **Match Type**, **Casual** or
+  **Competitive** (a [managed match](competitive-matches.md) under the game
+  type's competitive profile, with its own fixed rules); the game type's
+  limits; in the round modes, the **Round Time**; and in Horde, the **Horde
+  Waves** (0 runs until everyone falls), **Lives per Wave** and **Horde over
+  The Awakening** (see [Horde](#horde)).
+- **Players:** **Max Players**, **Min Players**, **Fill With Bots** and **Bot
+  Skill** (see [Bots](#bots)).
+- **Start:** **Warmup**, **Ready-Up**, **Ready to Start (percent)** (the share
+  of players who must be ready, 51 by default, a majority) and the
+  **Countdown (seconds)**.
+- **After the match:** the **Scoreboard Time**, **Map Rotation** (**Same
+  Map**, **In Order**, **Shuffled** or your **Map Cycle Script**), **Map
+  Requests** (players queue a map with `mymap`), **Map Vote After the Match**
+  (players pick the next of three maps) and **Announce Awards**. See
+  [Maps, rotation and the map queue](#maps-rotation-and-the-map-queue).
+
+**Rules**
+
+- **Gameplay:** the **Ruleset** and its grappling hook, **Weapon Stay**,
+  **Buying** ([Buying in multiplayer](buying.md)) and **Team Damage**.
+- **Teams:** **Auto Balance**, **Shuffle Teams** and **Players Lock Teams**
+  (players may lock their own team with `lock`).
+- **Ending early:** **Overtime (seconds)**, the **Mercy Lead** and **Forfeit
+  Empty Team**.
+- **Pauses and returns:** **Timeouts per Side** (each team, or each Duel
+  player), the **Timeout Length**, **Pause on Disconnect** and the **Rejoin
+  Window** (how long a player who leaves keeps their team and score).
+- **Spectators:** **Spectators**, the **Spectator Lock**, **Spectator Chat**,
+  **Open Caster View** and **Item Timers**.
+- **What players may use:** **Hit Feedback**, **Aim Assist**, the **Highlight
+  Limit** and **Forced Models**.
+
+**Modifiers** holds a **Preset**, the modifiers (**Instagib**, **Quad Hog**,
+**Vampiric Damage**, **Weapons Frenzy**, a **Weapon Arena** and the
+**Powerups** switch) and their tuning: weapon respawn and the self-damage,
+knockback and fall-damage scales. See [Modifiers and presets](#modifiers-and-presets).
+
+**Server**
+
+- **Server:** the **Server Name**, the **Message of the Day** players read
+  while the map loads, the **Server Type** and **Dedicated**.
+- **Access:** **Require Password** and its **Join Password**, **Connections
+  per Address** and the **Idle Timeout**.
+- **Administration:** the **Remote Console Password**, the **Admin Password**
+  ([Admins](server-security.md#admins)), the **Referee Password**
+  ([Referee](competitive-matches.md#referee)) and the **Ban List**.
+- **Voting:** **Voting**, **Votes Needed to Pass**, **Votes per Player** and
+  **Spectators Vote** (see [Vote](multiplayer.md#vote)).
+- **Network:** the **Server Tick Rate**, **Upload Rate**, **Pure Server**,
+  **Server-Side Mods** and **Voice Chat**.
+- **Records:** **Player Identities**, **Rankings** and the **Match Log**.
+
+A few notes on the **Server** tab:
 
 - **Server Type** decides who can join. **Internet** lists the server on the
   master servers and accepts players from anywhere; **LAN** keeps it off the
   master servers and accepts only players on your local network.
-- **Dedicated** set to **Yes** hosts without playing, as in the original game.
+- **Dedicated** hosts without playing, as in the original game.
   When the server starts, the game window closes and the openQ4 console window
   takes its place. Type server commands there, such as `spawnServer mp/q4dm2`,
   `kick` and `quit`, and close the window to stop the server. To play on it
   from the same computer, start openQ4 again and join from the server browser.
-- **Idle Timeout** (**New in 0.15.0**) moves a player who sends no input for
-  one, two, five or ten minutes to the spectators (`g_inactivity`).
-- The passwords, **Allow Voting**, **Voice Chat**, **Pure Server**, **Max
-  Rate** and **View Local Server Ban List** are here too.
+- The **Admin Password** must be at least 8 characters; the server reads it
+  when the map starts and then forgets it, so set it again for each new
+  server you start from this page.
 
 ## Instagib
 
@@ -82,6 +121,16 @@ Turn it on with **Instagib** on Create Server's **Modifiers** tab, or with `si_i
 it, for example "Instagib Deathmatch". If you change `si_instagib` during a
 match, it takes effect at the next map or restart. Run `rescanSI` to restart
 the match with the new setting straight away.
+
+## Horde
+
+Horde (`si_gameType Horde`) is co-operative: the players fight waves of
+server-spawned Strogg together. One player is enough to start a run. The
+first load of a stock map builds the monsters' navigation and saves it, which
+takes about ten seconds once. `si_hordeWaves`, `si_hordeLives` and the
+`g_horde*` settings shape a run. `si_hordeAwakening 1` adds The Awakening's
+Strogg, but then every player needs The Awakening installed to join. See
+[Horde](horde.md) for every setting.
 
 ## Modifiers and presets
 
@@ -193,8 +242,10 @@ For a public server, prefer 4 GB or more, a wired connection and enough upload
 bandwidth for the player count you advertise.
 
 Of openQ4's own content packs, a dedicated server needs only
-`baseoq4/pak0.pk4`. A server-only install can delete `pak1.pk4` (light grids)
-and `pak2.pk4` (loading screens) to save about 800 MB; the server log then
+`baseoq4/pak0.pk4`. A server-only install can delete `pak1.pk4` (light grids),
+`pak2.pk4` (loading screens), `pak3.pk4` (The Awakening's content) and
+`zpak_english_awakening.pk4` (The Awakening's voices) to save
+about 830 MB; the server log then
 notes that they are missing. Players keep using their own copies on your
 server, pure or not, because those packs never enter a server's pure list.
 
@@ -305,8 +356,8 @@ it, for example `connect [2001:db8::1]:28004`. Every address form is under
 
 | Setting | What it controls |
 |---|---|
-| `si_name` | Server name shown to players |
-| `si_motd` | A message players read on the loading screen. Up to 256 bytes, wrapped to three lines; colour codes are dropped |
+| `si_name` | Server name shown to players (up to 25 bytes; supports 26-color rainbow escapes and the in-menu color editor) |
+| `si_motd` | A message players read on the loading screen. Up to 256 bytes, wrapped to three lines; supports 26-color rainbow escapes and the in-menu color editor |
 | `si_map` | Starting map |
 | `si_gameType` | Game type. In the console, type `si_gameType ` and press Tab to list them |
 | `si_maxPlayers` | Most players allowed (default 12, up to 16) |
@@ -319,6 +370,7 @@ it, for example `connect [2001:db8::1]:28004`. Every address form is under
 | `si_ruleset` | `1` plays the [Classic ruleset](classic-ruleset.md), inspired by Quake 2; `0` is Quake 4's (**Ruleset**). It takes effect when the map next loads or restarts (`serverMapRestart`). **New in 0.15.0** |
 | `si_classicGrapple` | Under the Classic ruleset, where the grappling hook works: `0` nowhere, `1` flag modes (default), `2` every mode (**Grappling Hook**). **New in 0.15.0** |
 | `si_warmup` | Whether matches start with a warmup |
+| `si_autoJoin`, `si_ownerAutoJoin` | `si_autoJoin 1` (default) automatically joins connecting players into active play instead of stopping at the welcome screen (**Auto-Join Players** on **Start Server → Match**). `si_ownerAutoJoin 1` (default) applies the same behavior to the listen server host (**Host Auto-Join**). **After 0.15.0** |
 | `si_isBuyingEnabled`, `si_buyingRules` | Buying on (`1`) and its rules: `0` Quake 4, `1` The Awakening (**New in 0.15.0**; see [Buying](buying.md)) |
 | `si_instagib` | `1` plays any game type as [Instagib](#instagib): railguns only, and one hit kills (**New in 0.15.0**) |
 | `si_quadHog`, `si_vampiric`, `si_weaponsFrenzy`, `si_weaponArena`, `si_powerups` | The other [modifiers](#modifiers-and-presets) (**New in 0.15.0**) |
@@ -329,13 +381,17 @@ it, for example `connect [2001:db8::1]:28004`. Every address form is under
 | `g_mapRotation` | What follows a match: `0` the same map, `1` the rotation (default), `2` a shuffled rotation, `3` the `g_mapCycle` script (**New in 0.15.0**) |
 | `g_mapQueue` | `1` lets players queue maps with `mymap` (default); `0` turns the queue off (**New in 0.15.0**) |
 | `g_mapPick` | `1` offers three maps to pick from when a match ends (**New in 0.15.0**) |
+| `si_autoAction` | What the server does for every match it runs: `demo` records a multi-view demo, `stats` writes `stats/<match>.json`, e.g. `si_autoAction "demo stats"`. Players see it in the server information. A managed match records itself. **After 0.15.0** |
+| `g_intermissionAnnounce` | `1` names the next map while the final scoreboard is up and reads out each player's end-of-match awards; see [Picking the next map](#picking-the-next-map). Off by default. **After 0.15.0** |
+| `g_gameReviewReady` | `1` (default) lets players leave the final scoreboard early with Next Game, fire or `ready`: the next game starts when every player has asked, or 10 seconds after the first, never under 5 seconds; `0` always waits `g_gameReviewPause`. **After 0.15.0** |
 | `g_mapDatabase` | The file that adjusts the map database, `mapdb.txt` by default (**New in 0.15.0**) |
 | `g_mapCycle` | Map cycle script. In 0.14.1 it runs whenever `si_mapCycle` is empty; from 0.15.0 only with `g_mapRotation 3` |
 | `si_allowVoting`, `si_voteFlags` | `si_allowVoting 1` lets players call votes; `si_voteFlags` is a bit mask of the votes you forbid (type `si_voteFlags` for the bits) |
 | `g_votePercent` | Percentage of the players eligible when a vote starts that must vote yes for it to pass (default 51, a plain majority). **New in 0.15.0** |
 | `g_voteLimit` | Most votes one player may call on a map; `0` for no limit. **New in 0.15.0** |
 | `si_spectatorVote` | `1` lets spectators call and cast votes. A player who is out for the round or on the scoreboard is not a spectator and can always vote. **New in 0.15.0** |
-| `si_timeouts`, `si_timeoutLength` | Team timeouts each side may call in a team match (`0` for none) and how long one lasts, in seconds. See [Timeouts](multiplayer.md#timeouts). **New in 0.15.0** |
+| `si_timeouts`, `si_timeoutLength` | Team timeouts each side may call in a team match (`0` for none) and how long one lasts, in seconds. See [Timeouts](multiplayer.md#timeouts). **New in 0.15.0**; each Duel seat gets them too after 0.15.0 |
+| `g_teamLock` | `1` lets players lock and unlock their own team with `lock` and `unlock`; `0` (the default) leaves team locks to the host, admins, referees and the console. See [Match commands](multiplayer.md#match-commands). **After 0.15.0** |
 | `si_spectatorLock` | During live play, `1` keeps spectators, and anyone who connects, from joining the game until it ends and `2` keeps players from leaving it too. **New in 0.15.0** |
 | `g_inactivity` | Seconds a playing human may send no input before being moved to spectators (or dropped when `si_spectators` is off); `0` turns it off. **New in 0.15.0** |
 | `g_pauseOnDisconnect` | Seconds a live team match pauses when a playing human loses their connection, so they can reconnect; `0` turns it off. One pause a side a match; it ends when the player is back, and a kick or an idle drop does not start one. **New in 0.15.0** |
@@ -351,6 +407,66 @@ Bot settings are listed under [Bots](#bots).
 On **Create Server → Rules** they are **Item Timers**, **Highlight Limit** (Off, Low, Medium or High, which is
 no limit) and **Allow Forced Models**.
 See [Multiplayer Client Options](multiplayer-client-options.md#for-server-operators).
+
+## Identities, returning players and rankings
+
+> **After 0.15.0.** This describes the development build.
+
+Players' games prove an identity to your server when they join (see
+[Your identity](multiplayer.md#your-identity-and-coming-back-after-a-dropped-connection)).
+Your server keeps its own random id in `identity_server.txt` in its save
+folder; keep that file to keep your players' identities across restarts and
+moves.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `g_identity` | `1` | Ask each player whose game offers one for their identity. `status` shows it and `ban id:<identity>` bans it |
+| `g_reconnectRestore` | `300` | Seconds a player who leaves a casual match keeps their team and score for their return, by identity or by the six-letter ghost code the server told them. `0` forgets them at once |
+| `g_ranking` | `0` | Keep a local ranking table in `ranking.txt`: an Elo rating for each identity and game type, updated when a casual match ends |
+
+**Rankings.** With `g_ranking 1`, the end of every casual match rates the
+players who proved an identity: in team modes each against the other team's
+average, in free-for-all modes every player against every other by score. A
+player's first twenty rated matches count more (K 48, then 32). Tourney and
+matches with fewer than two rated players (one a side in team modes) are not
+rated. `rankings [game type]` lists the table, best first. The file is written
+whole each time; a file this build cannot read is left as it is and not
+updated.
+
+## Run a master server
+
+> **After 0.15.0.** The program is in the source tree; openQ4 does not run one
+> for you yet.
+
+A master server is how players' browsers find Internet servers. openQ4
+servers announce themselves to the masters in `net_master0` to `net_master4`
+when a map starts and every five minutes, unless `net_LANServer 1`.
+`tools/master/openq4_master.py` is a master you can run yourself, with nothing
+but Python 3.10 or later:
+
+```
+python openq4_master.py --port 27650 --json /var/www/openq4/servers.json
+```
+
+- It lists a server only once the server answers the master's own challenge,
+  so nobody can list an address that is not theirs, and drops one that has not
+  announced itself for fifteen minutes.
+- It answers both the old list request and the newer one, so players on IPv6
+  find IPv6 servers.
+- With `--json` it writes the list to a file every minute. Publish that file
+  over HTTPS and players can set `net_serverListUrl` to it: their browser then
+  lists your servers even when no master answers.
+- `--allow-private` lists servers on private and loopback addresses, for a LAN
+  or a test. By default only public addresses are listed.
+
+Point your servers at it with `net_master1 <host>:27650` (they announce to
+every master set). Players' browsers ask only the first master,
+`net_master0`, which is read-only in the console: players start openQ4 with
+`+set net_master0 <host>:27650` on its command line instead.
+
+To check it from a game, start openQ4 with that `+set`, type `NETScan` in the
+console (the browser's **Get New List** on the Internet source), then
+`listServers` a few seconds later: your server should be in the list.
 
 ## Maps, rotation and the map queue
 
@@ -479,16 +595,29 @@ Players choose with `mappick 1`, `mappick 2` or `mappick 3` while the
 scoreboard is up, and can change their mind. The most picked map is next; a
 tie is settled at random between the leaders, and if nobody picks, the first
 map, which is the rotation's own, is played. Give players time with
-`g_gameReviewPause` (seconds).
+`g_gameReviewPause` (seconds). Players who choose Next Game can end the scoreboard
+sooner; see `g_gameReviewReady`.
 
 The pick is not offered when a map is queued, in Tourney, or when fewer than
 two maps can be offered.
+
+**After 0.15.0:** with `g_intermissionAnnounce 1`, the scoreboard that ends a
+casual match also names the next map in chat, so players know where they are
+going before the map changes, and then reads out each player's awards from the
+match (the stats screen's Perfect, Rail Master and the rest), one every two
+seconds. A pick, when one is offered, names its own maps instead. Managed
+matches and the Arena campaign keep their own flow.
 
 Managed matches and series choose their maps and set their own rules; see
 the [competitive matches guide](competitive-matches.md). While one runs, the
 queue and the pick are off and a map's `set` lines are not applied.
 
 ## Console commands
+
+The identity commands (after 0.15.0): `identity` (your identity on this
+server), `identityReset confirm`, `ghost <code>`, `history` (on a player's
+game) and `rankings [game type]` (on the server).
+
 
 | Command | What it does |
 |---|---|
@@ -502,7 +631,7 @@ queue and the pick are off and a map's `set` lines are not applied.
 | `kick` | Kicks a player by slot number |
 | `gameKick` | Kicks a player by name |
 | `status`, `ban`, `unban`, `banlist`, `mute`, `unmute` | See who is connected, ban an address and mute a player; see [Bans, mutes and chat limits](server-security.md#bans-mutes-and-chat-limits). **After 0.15.0** |
-| `admin` | Typed by a trusted player: logs them in with the server's admin password so they can kick, mute and ban from their own console; see [Admins](server-security.md#admins). **After 0.15.0** |
+| `admin` | Typed by a trusted player: logs them in with the server's admin password so they can kick, mute and ban from their own console. On the server: lists the admins; `admin revoke <slot\|name\|all>` ends a login and `admin off` turns admin logins off. See [Admins](server-security.md#admins). **After 0.15.0** |
 | `serverShutdown <match\|now\|time\|cancel>` | Stops the server after telling the players, at the end of the match or after a time; see [Stopping the server](server-security.md#stopping-the-server). **After 0.15.0** |
 | `addbot` | Adds one bot, optionally by name and skill |
 | `removebot` | Removes one bot, optionally by name |
@@ -512,6 +641,8 @@ queue and the pick are off and a map's `set` lines are not applied.
 | `timeout [marine\|strogg]` | Calls a team timeout; players call one for their own side, the dedicated console names the side. **New in 0.15.0** |
 | `timein`, `unpause` | Ends the running timeout or pause early. **New in 0.15.0** |
 | `pause` | Pauses the match with no timeout charged (host, referee or dedicated console); `timein` resumes. **New in 0.15.0** |
+| `abort`, `allready`, `forfeit <side>`, `lock <team>`, `unlock <team>`, `setteam <player> <team>`, `shuffle`, `resetmatch`, `setmap <map>`, `forcevote yes\|no` | Run the match: end it without a result, ready everyone, concede for a side, lock a team, move a player, shuffle, restart, change the map, settle a vote. A logged-in admin can type them too. See [Match commands](multiplayer.md#match-commands). **After 0.15.0** |
+| `players` | Lists the players with their slot, team and ready state, and the locked teams. **After 0.15.0** |
 | `modifier <name> <0\|1>` | Turns `instagib`, `quadhog`, `vampiric` or `frenzy` on or off and restarts the match; alone, it lists them (**New in 0.15.0**) |
 | `weaponArena <weapon\|none>` | Starts or ends a [weapon arena](#modifiers-and-presets) and restarts the match (**New in 0.15.0**) |
 | `preset <name>` | Applies a [preset](#presets) and restarts the match (**New in 0.15.0**) |

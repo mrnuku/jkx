@@ -92,6 +92,10 @@ public:
     int Append(const T &t){data.push_back(t);return Num()-1;}
     int FindIndex(const T &t) const {auto i=std::find(data.begin(),data.end(),t);return i==data.end()?-1:static_cast<int>(i-data.begin());}
     int AddUnique(const T &t){int i=FindIndex(t);return i<0?Append(t):i;}
+    // List.h: the value goes before position index, clamped to 0..Num().
+    int Insert(const T &t,int index){index=std::clamp(index,0,Num());data.insert(data.begin()+index,t);return index;}
+    // List.h: the exact count; a shorter list keeps its storage unless resize.
+    void SetNum(int count,bool resize=true){assert(count>=0);data.resize(static_cast<size_t>(count));if(resize)data.shrink_to_fit();}
     void RemoveIndex(int i){data.erase(data.begin()+i);}
     T &operator[](int i){assert(i>=0 && i<Num());return data[i];}
     const T &operator[](int i) const {assert(i>=0 && i<Num());return data[i];}
@@ -220,6 +224,10 @@ struct Files {
     bool PromoteFile(const char *pending,const char *final){if(failPromote)return false;files[final]=files[pending];files.erase(pending);return true;}
     void RemoveFile(const char *path){files.erase(path);}
     void FindMapScreenshot(const char *map,char *out,int length){screenshot=map;std::snprintf(out,length,"shot/%s",map);}
+    // MP-26: whether The Awakening is installed here, for Horde over The Awakening servers
+    struct AwakeningInfo{bool present=false,ready=false;};
+    bool awakening=false;
+    AwakeningInfo GetAwakeningContentInfo(){AwakeningInfo info;info.present=info.ready=awakening;return info;}
 } fileValue,*fileSystem=&fileValue;
 struct NetworkClient {
     std::vector<std::string> queries;
@@ -328,8 +336,8 @@ int main(){
      scan.ToggleFilter(idServerScan::BROWSER_FILTER_PASSWORD);assert(gui_filter_password.GetInteger()==0&&count()==2);
      scan[1].serverInfo.Set("si_usePass","0");
      const int before=scan.GetRevision();
-     scan.StepGameTypeFilter(-1);assert(scan.GetGameTypeFilter()==12&&count()==0&&scan.GetRevision()>before);
-     assert(!std::strcmp(idServerScan::GameTypeFilterName(12),"#str_107682"));
+     scan.StepGameTypeFilter(-1);assert(scan.GetGameTypeFilter()==13&&count()==0&&scan.GetRevision()>before);
+     assert(!std::strcmp(idServerScan::GameTypeFilterName(12),"#str_107682"));assert(!std::strcmp(idServerScan::GameTypeFilterName(13),"#str_41308"));
      scan.StepGameTypeFilter(1);assert(scan.GetGameTypeFilter()==0&&!*idServerScan::GameTypeFilterName(0)&&count()==2);
      scan.StepGameTypeFilter(1);assert(scan.GetGameTypeFilter()==1&&!std::strcmp(idServerScan::GameTypeFilterName(1),"#str_107679")&&count()==2);
      gui_filter_gameType.SetString("99");assert(!*idServerScan::GameTypeFilterName(99));
@@ -537,7 +545,7 @@ def main() -> None:
             raise AssertionError(f"Browser labels missing from {language}: {sorted(missing)}")
     # The limit the browser's details name for each public game type is the
     # one the game's descriptor table ends the match on.
-    types = (ROOT / "src/mpgame/mp/GameTypes.cpp").read_text(encoding="utf-8")
+    types = (ROOT / "src/game/mp/GameTypes.cpp").read_text(encoding="utf-8")
     table = types[types.index("mpGameTypeInfoTable[] = {"):types.index("};", types.index("mpGameTypeInfoTable[] = {"))]
     expected = {}
     for name, flags, public in re.findall(r'\{\s*GAME_\w+,\s*"([^"]+)",[^{}]*?\n\s*([A-Z_| ]+?),\s*(?:\n\s*)?MP_GAMESTATE_\w+,\s*(true|false)\s*\}', table):
@@ -545,14 +553,18 @@ def main() -> None:
             continue
         flags = {flag.strip() for flag in flags.split("|")}
         expected[name] = ("si_captureLimit" if "GTF_CAPTURELIMIT" in flags else "si_roundLimit" if "GTF_ROUNDLIMIT" in flags
-                          else "si_controlTime" if "GTF_DEADZONE" in flags else "si_fragLimit" if "GTF_FRAGLIMIT" in flags else "?")
+                          else "si_controlTime" if "GTF_DEADZONE" in flags else "si_fragLimit" if "GTF_FRAGLIMIT" in flags
+                          else "si_hordeWaves" if "GTF_HORDE" in flags else "?")
     limits = scan[scan.index("static void ServerBrowserMatchLimit("):scan.index("static const char *ServerBrowserGameType(")]
     listed = lambda array: re.findall(r'"([^"]+)"', re.search(array + r'\[\] = \{([^}]*)\}', limits).group(1))
     actual = {name: "si_fragLimit" for name in expected}
     actual.update({name: "si_captureLimit" for name in listed("capture")})
     actual.update({name: "si_roundLimit" for name in listed("rounds")})
     actual["DeadZone"] = "si_controlTime"
-    if len(expected) != 12 or "?" in expected.values() or actual != expected:
+    # MP-26: a Horde run ends on its wave count
+    if 'key = "si_hordeWaves";' in limits and '"Horde"' in limits:
+        actual["Horde"] = "si_hordeWaves"
+    if len(expected) != 13 or "?" in expected.values() or actual != expected:
         raise AssertionError(f"the browser's match limits drifted from the game types: {expected} != {actual}")
     compiler = next((p for name in ("clang++", "g++", "c++") if (p := shutil.which(name))), None)
     if compiler is None:

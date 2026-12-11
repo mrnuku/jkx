@@ -16,7 +16,8 @@ effects look or sound, with no warning anywhere:
   * Sound segments start with a random diversity, rvRandom::flrand(0, 1), for
     one-shot and looping sounds alike.  A fixed 0.0 made every multi-sample
     shader play its first sample, so bullet impacts, ricochets, blaster hits
-    and rocket and grenade explosions sounded the same every time.
+    and rocket and grenade explosions sounded the same every time.  Single
+    player passes retail's flags; only multiplayer adds openQ4's local flags.
   * Particle envelopes run at the rate fixed at spawn.  Infinite-duration
     segments push mEndTime forward every frame, so reading the live duration
     slowed their envelopes to a crawl.
@@ -66,8 +67,12 @@ def body_of(source: str, signature: str, context: str) -> str:
 
 
 def validate_single_value_tables() -> None:
-    table = read("src", "framework", "DeclTable.cpp")
-    lookup = body_of(table, "float idDeclTable::TableLookup", "DeclTable.cpp")
+    # The lookup's arithmetic is an inline member so BSE envelopes can evaluate it
+    # without a virtual call; the virtual TableLookup must stay that same code.
+    table = read("src", "framework", "declTable.h")
+    lookup = body_of(table, "ID_INLINE float idDeclTable::TableLookupInline", "declTable.h")
+    virtual = body_of(read("src", "framework", "DeclTable.cpp"), "float idDeclTable::TableLookup", "DeclTable.cpp")
+    require(virtual, "return TableLookupInline( index );", "idDeclTable::TableLookup")
     if not re.search(r"if \( domain <= 1 \) \{\s*return 1\.0f;", lookup):
         raise AssertionError(
             "idDeclTable::TableLookup must return 1.0 for a single-value table; missing tables "
@@ -82,7 +87,7 @@ def validate_sound_emitter_ownership() -> None:
         forbid(destroy, needle, "rvBSE::Destroy",
                "the client effect owns the reference emitter and keeps it across effect restarts")
 
-    for tree in ("game", "mpgame"):
+    for tree in ("game",):
         source = read("src", tree, "client", "ClientEffect.cpp")
         context = f"src/{tree}/client/ClientEffect.cpp"
         dtor = body_of(source, "rvClientEffect::~rvClientEffect( void ) {", context)
@@ -102,7 +107,15 @@ def validate_sound_segment_diversity() -> None:
         raise AssertionError("Missing the SEG_SOUND case in rvSegment::Check")
     end = check.find("\n\tcase ", start + 1)
     sound = check[start:end if end != -1 else len(check)]
-    for kind, flags in (("one-shot", "0"), ("looping", "SSF_LOOPING")):
+    # openQ4 multiplayer (MP-26 d89bcd194, 808736d1a) adds SSF_LOCAL_ONLY, and
+    # SSF_MP_AMBIENT for ambient effects, through localFlag. Outside multiplayer
+    # localFlag is 0, so single player keeps retail's flags.
+    if not re.search(r"const int localFlag = \(game != NULL && game->IsMultiplayer\(\)\) \? [^\n]+ : 0;\n", sound):
+        raise AssertionError(
+            "rvSegment::Check must pass retail's sound flags outside multiplayer: localFlag must be "
+            "'(game != NULL && game->IsMultiplayer()) ? ... : 0'"
+        )
+    for kind, flags in (("one-shot", "localFlag"), ("looping", "SSF_LOOPING | localFlag")):
         needle = f"emitter->StartSound(st->mSoundShader, channel, rvRandom::flrand(0.0f, 1.0f), {flags}, false);"
         if needle not in sound:
             raise AssertionError(
@@ -110,6 +123,11 @@ def validate_sound_segment_diversity() -> None:
                 "rvRandom::flrand(0, 1) as the diversity, and a fixed value makes every multi-sample shader "
                 "(impacts, ricochets, explosions) repeat one sample"
             )
+    diversities = re.findall(r"StartSound\(st->mSoundShader, channel, ((?:[^,()]|\([^()]*\))+),", sound)
+    if any(diversity != "rvRandom::flrand(0.0f, 1.0f)" for diversity in diversities):
+        raise AssertionError(
+            f"every sound segment start must use the random diversity rvRandom::flrand(0.0f, 1.0f), found {diversities!r}"
+        )
 
 
 def validate_envelope_rate() -> None:
@@ -133,8 +151,13 @@ def validate_envelope_rate() -> None:
 def validate_vertex_colour() -> None:
     particle = read("src", "bse", "BSE_Particle.cpp")
     to_byte = body_of(particle, "ID_INLINE byte ToByte(float x) {", "BSE_Particle.cpp")
-    require(to_byte, "lrintf(x * 255.0f)", "ToByte")
+    require(to_byte, "BSE_RoundToByte(x * 255.0f)", "ToByte")
     forbid(to_byte, "Clamp", "ToByte", "retail packs the low byte of the rounded value without clamping")
+    # BSE_RoundToByte is lrintf's low byte (ParticleMath.h; BSEParticleMathTest holds it to lrint)
+    math = read("src", "bse", "ParticleMath.h")
+    round_to_byte = body_of(math, "inline unsigned char RoundToByte( float x ) {", "ParticleMath.h")
+    require(round_to_byte, "std::lrint( x )", "RoundToByte")
+    forbid(round_to_byte, "Clamp", "RoundToByte", "retail packs the low byte of the rounded value without clamping")
 
     tint = body_of(particle, "dword rvParticle::HandleTint(", "BSE_Particle.cpp")
     require(tint, "GetAdditive() ? 1.0f : effect->GetAlpha()", "rvParticle::HandleTint")
@@ -185,6 +208,55 @@ def validate_manager_surface() -> None:
     require(manager, 'cmdSystem->AddCommand("bseLog",', "rvBSEManagerLocal::Init")
 
 
+def validate_particle_runtime_cost() -> None:
+    # The used list keeps retail's order (end time, equal times newest first). A new
+    # particle may be placed from the tail only in a list that is in that order:
+    # constant segments rewrite their end times as they draw.
+    runtime = read("src", "bse", "BSE_SegmentRuntime.cpp")
+    insert = body_of(runtime, "ID_INLINE void InsertByEndTime(", "BSE_SegmentRuntime.cpp")
+    require(insert, "if (sorted && listFast) {", "InsertByEndTime")
+    require(insert, "while (prev && !(particle->GetEndTime() > prev->GetEndTime())) {", "InsertByEndTime")
+    require(insert, "while (cur && particle->GetEndTime() > cur->GetEndTime()) {", "InsertByEndTime")
+    link = body_of(runtime, "void rvSegment::LinkUsedParticle(", "BSE_SegmentRuntime.cpp")
+    require(link, "InsertByEndTime(mUsedHead, mUsedTail, mUsedTailEnd, particle, !st->GetInfiniteDuration());",
+            "rvSegment::LinkUsedParticle")
+    forbid(runtime, "void rvSegment::Sort(", "BSE_SegmentRuntime.cpp",
+           "sorting the used list by distance in place breaks the end-time order expiry and insertion rely on; "
+           "depth-sorted segments sort a copy (ParticleOrder.h)")
+
+    # A portal sky is one more view: it culls effects like any other, so the map's
+    # effects are neither built for the sky camera nor drawn into the sky.
+    light = read("src", "renderer", "tr_light.cpp")
+    if not re.search(r'idCVar bse_cullPortalSky\(\s*"bse_cullPortalSky",\s*"1",', light):
+        raise AssertionError("bse_cullPortalSky must default to 1")
+    for signature in ("static bool R_CullEffectByArea(", "static bool R_CullEffectByFrustum("):
+        body = body_of(light, signature, "tr_light.cpp")
+        require(body, "R_IsPortalSkyView() && !bse_cullPortalSky.GetBool()", signature)
+    areas = body_of(light, "static bool R_EffectBoundsAreaVisible(", "tr_light.cpp")
+    require(areas, "numAreas >= rvRenderEffectLocal::MAX_CULL_AREAS", "R_EffectBoundsAreaVisible")
+
+
+def validate_soft_particle_tier() -> None:
+    # Soft particles are automatic by preset tier: off where com_machineSpec is 0
+    # (Minimum, Low Power, Low). Both renderers must ask the resolved setting, and a
+    # saved 1 from before the automatic default moves to it once.
+    init = read("src", "renderer", "RenderSystem_init.cpp")
+    require(init, 'idCVar r_softParticles( "r_softParticles", "-1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER,', "RenderSystem_init.cpp")
+    enabled = body_of(init, "bool R_SoftParticlesEnabled( void ) {", "RenderSystem_init.cpp")
+    require(enabled, "return !R_BottomPresetTier();", "R_SoftParticlesEnabled")
+    tier = body_of(init, "static bool R_BottomPresetTier( void ) {", "RenderSystem_init.cpp")
+    require(tier, 'cvarSystem->Find( "com_machineSpec" )', "R_BottomPresetTier")
+    require(tier, "machineSpec != NULL && machineSpec->GetInteger() == 0", "R_BottomPresetTier")
+    for parts in (("src", "renderer", "draw_common.cpp"), ("src", "renderer", "Vulkan", "vk_Backend.cpp")):
+        source = read(*parts)
+        forbid(source, "r_softParticles.GetBool()", parts[-1], "-1 is true as a bool: ask R_SoftParticlesEnabled()")
+        require(source, "R_SoftParticlesEnabled()", parts[-1])
+    common = read("src", "framework", "Common.cpp")
+    migrate = body_of(common, "static void Common_MigrateLegacySoftParticles( void ) {", "Common.cpp")
+    require(migrate, 'cvarSystem->GetCVarInteger( "r_softParticles" ) == 1', "Common_MigrateLegacySoftParticles")
+    require(common, "\tCommon_MigrateLegacySoftParticles();", "Common.cpp")
+
+
 def main() -> int:
     try:
         validate_single_value_tables()
@@ -196,6 +268,8 @@ def main() -> int:
         validate_effect_timing_and_order()
         validate_spawn_domains()
         validate_manager_surface()
+        validate_particle_runtime_cost()
+        validate_soft_particle_tier()
     except AssertionError as error:
         print(f"bse_retail_parity: FAILED - {error}")
         return 1

@@ -18,6 +18,7 @@ from remastered_hud_base import (AND, BOUND_TEXT, NOT, OR, S, U, HudDocument, an
                                  gameplay_root,
                                  layout_state, num, op, play, pts_path, rgb, rounded_rect, sel, stroke, svg_path, tr, transform_value,
                                  u, vec, when)
+from remastered_hud_groups import flash_cap
 from remastered_hud_status import MP_ROSTER, full
 
 NOTE, MAR, STR, MAR_T, STR_T = "#FFFF8D", "#6AA42B", "#FF7B04", "#AAE355", "#FF8E00"
@@ -389,17 +390,25 @@ FEED_FIELDS = {"attacker": "", "victim": "", "weapon": -1, "kind": 0, "quad": Fa
 
 
 # Competitive: on a view too narrow for the kill feed's longest line beside
-# the match bar's network readout (about 16:10 and narrower at any HUD scale),
+# the scoreline's network readout (about 16:10 and narrower at any HUD scale),
 # the top-trailing groups step down under the bar by this much.
 UNDER_BAR_DROP = 38
+# The kill feed's arrival and glide: hard deceleration, no overshoot.
+FEED_EASE = [0.16, 1.0, 0.3, 1.0]
+
+
+def scoreline_shown() -> dict:
+    """Competitive's scoreline holds the top center in every mode but
+    deathmatch, which keeps the Remastered standing and timer."""
+    return AND(op("==", S("hud.layout"), 3), op("!=", S("gametype"), 1))
 
 
 def under_match_bar() -> dict:
-    """True in Competitive when the trailing anchor's edge lies within
-    806 u of the view's center (scaled), so the feed's 204 u line, 3 u in
-    from it, would meet the network readout ending 190 u right of center."""
+    """True while the scoreline shows and the trailing anchor's edge lies
+    within 844 u of the view's center (scaled), so the feed's 204 u line, 3 u
+    in from it, would meet the network readout ending 215 u right of center."""
     room = op("/", op("-", S("hud.width"), op("*", 2, S("hud.right"))), S("hud.scale"))
-    return AND(op("==", S("hud.layout"), 3), op("<", room, u(806)))
+    return AND(scoreline_shown(), op("<", room, u(844)))
 
 
 def kill_feed(doc: HudDocument) -> dict:
@@ -410,7 +419,16 @@ def kill_feed(doc: HudDocument) -> dict:
     world, the teal telefrag mark), a TEAM tag on a team kill, the victim;
     names cut with an ellipsis at 84 u, white for you, the team's text color
     in team modes, #FFFF8D otherwise. The game times the lines (2000 ms hold,
-    1000 ms fade, one leaves every 3.1 s)."""
+    1000 ms fade, one leaves every 3.1 s).
+
+    Motion (openQ4): a line arrives from 22 u toward the trailing edge,
+    decelerating into place over 240 ms on cubic (0.16, 1, 0.3, 1) as it fades
+    in over 140 ms; its weapon mark settles from 155% over 260 ms, and a white
+    glint over its plate peaks at 0.45 at 60 ms and is gone by 280 ms (capped
+    at 0.40 under reduced flashing). When the top line leaves, the lines below
+    glide up into its place over 200 ms instead of jumping. The game names
+    each change (oq4_feedIn<slot>, oq4_feedShift); reduced motion seats the
+    lines at once."""
     tourney = op("==", S("gametype"), 2)
     rows = []
     for slot in range(4):
@@ -441,7 +459,8 @@ def kill_feed(doc: HudDocument) -> dict:
             doc.show(holder["id"], op("==", S(f("kind")), kind))
             marks.append(holder)
         mark = ui.group(lid + "-mark", {"position": ui.keyword("relative"), "display": ui.keyword("block"), "width": ui.length(u(11)),
-                                        "height": ui.length(u(11)), "margin-right": ui.length(u(5))}, marks)
+                                        "height": ui.length(u(11)), "margin-right": ui.length(u(5)), "transform": transform_value()},
+                        marks)
         team_tag = tag_node(doc, lid + "-tag", "#str_231001", [("m", rgb(MAR_T), op("!=", S(f("victimTeam")), 1)),
                                                                ("s", rgb(STR_T), op("==", S(f("victimTeam")), 1))],
                             **{"margin-right": ui.length(u(4)), "display": ui.keyword("none")})
@@ -455,8 +474,16 @@ def kill_feed(doc: HudDocument) -> dict:
         doc.show(plate["id"], NOT(S(f("you"))))
         doc.show(band["id"], S(f("you")))
         doc.show(mark_you["id"], S(f("you")))
-        content = flex_row(lid + "-c", [plate, band, mark_you, attacker, quad, mark, team_tag, victim],
-                           **{"height": ui.length(u(15)), "padding-left": ui.length(u(6)), "padding-right": ui.length(u(4))})
+        # The arrival glint: a white plate the timeline flashes (its leaf holds
+        # the reduced-flashing cap).
+        glint_path = fitted_plate_path("g", u(15), r=u(1), fill=ui.solid([1, 1, 1, 1]))
+        glint_path["blend"] = "additive"
+        glint_leaf = vec(lid + "-glint-v", [glint_path], {"opacity": num(1)})
+        glint = full(lid + "-glint", [glint_leaf], opacity=num(0))
+        flash_cap(doc, [glint_leaf["id"]], 0.45)
+        content = flex_row(lid + "-c", [plate, band, glint, mark_you, attacker, quad, mark, team_tag, victim],
+                           **{"height": ui.length(u(15)), "padding-left": ui.length(u(6)), "padding-right": ui.length(u(4)),
+                              "opacity": num(1), "transform": transform_value()})
         top = 24 - 11.5 + slot * 15
         row = ui.group(lid, {**ui.absolute(left=0, top=u(top), width=u(637), height=u(15)), "display": ui.keyword("none"),
                              "flex-direction": ui.keyword("row"), "justify-content": ui.keyword("flex-end"), "opacity": num(1)},
@@ -468,8 +495,19 @@ def kill_feed(doc: HudDocument) -> dict:
         doc.bind(lid + ".top", lid, "top", sel(under_match_bar(), u(top + UNDER_BAR_DROP),
                                                  sel(AND(tourney, NOT(competitive)), u(top + 46), u(top))))
         doc.bind(lid + ".opacity", lid, "opacity", S(f("alpha")))
+        rest = transform_value()
+        doc.timeline(lid + "-in", 280, [
+            tr(lid + "-c", "opacity", [(0, num(0)), (140, num(1))]),
+            tr(lid + "-c", "transform", [(0, transform_value(tx=u(22)), FEED_EASE), (240, rest)]),
+            tr(lid + "-mark", "transform", [(0, transform_value(sx=1.55, sy=1.55), FEED_EASE), (260, rest)]),
+            tr(lid + "-glint", "opacity", [(0, num(0)), (60, num(0.45)), (280, num(0))])])
+        doc.on(f"oq4_feedIn{slot}", play(lid + "-in"))
         rows.append(row)
-    return full("feed", rows)
+    # The lines that stay glide up together: one track on the feed, not one
+    # per line (an event's cost grows with the tracks it starts).
+    doc.timeline("feed-shift", 200, [tr("feed", "transform", [(0, transform_value(ty=u(15)), FEED_EASE), (200, transform_value())])])
+    doc.on("oq4_feedShift", play("feed-shift"))
+    return full("feed", rows, transform=transform_value())
 
 
 # ======================================================= top-leading group
@@ -860,9 +898,11 @@ def timer(doc: HudDocument) -> dict:
                               "margin-top": ui.length(u(2)), "display": ui.keyword("none")})
     doc.show("round-clock", op("!=", S("roundtime"), ""))
     doc.bind("round-c.display", "round-c", "display", sel(S("showround"), "flex", "none"))
+    # Competitive deathmatch keeps network quality under the timer (13.13).
+    from remastered_hud_competitive import deathmatch_net
     column = ui.group("timer", {**ui.absolute(left=u(6), top=u(82)), "display": ui.keyword("flex"),
                                 "flex-direction": ui.keyword("column"), "align-items": ui.keyword("flex-start")},
-                      [content, round_plate, *match_notes(doc)])
+                      [content, round_plate, *match_notes(doc), deathmatch_net(doc)])
     team = AND(S("oq4_team_game"), op("!=", gametype, 2))
     doc.bind("timer.top", "timer", "top", sel(op("==", gametype, 8), u(107), sel(team, u(90), u(82))))
     # Tourney sets its timer under the message bar (tourney).
@@ -880,8 +920,10 @@ def center_column(doc: HudDocument) -> dict:
     follow card instead of the stock lines, and the countdown is the timer's."""
     declare(doc, {"frag_notice_text": "", "frag_notice_persist": False, "main_notice_text": "", "main_notice_persist": False,
                   "oq4_rank_notice_text": "", "oq4_rank_notice_pre": "", "oq4_rank_notice_lead": "", "oq4_rank_notice_post": "",
-                  "spectatetext1": "", "oq4_spectating": False, "oq4.frag": False, "oq4.main": False, "oq4.award": False,
-                  "ig_awards": 0, "ig_award": "", "ig_award_num": "", "arena_hudHidden": False})
+                  "spectatetext1": "", "oq4_warmup_status": "", "oq4_warmup_ready": "", "oq4_warmup_ready_pre": "",
+                  "oq4_warmup_ready_post": "", "oq4_key_ready_hold": "", "oq4_key_ready": "", "oq4_warmup_is_ready": False,
+                  "oq4_spectating": False, "oq4.frag": False, "oq4.main": False, "oq4.award": False,
+                  "ig_awards": 0, "ig_award": "", "ig_award_num": "", "arena_hudHidden": False, "oq4_begins_text": ""})
 
     def notice(ident, size, children):
         h = size * 1.35
@@ -903,14 +945,59 @@ def center_column(doc: HudDocument) -> dict:
     for part in ("main-pre", "main-lead", "main-post"):
         doc.show(part, rank_notice)
     doc.bind("main.display", "main", "display", sel(AND(S("oq4.main"), op("!=", S("main_notice_text"), "")), "flex", "none"))
-    # Warm-up: the ready reason, breathing (the stock 900 ms cycle); not for spectators.
-    warm = notice("warm", 12.5, [bound_label(doc, "warm-text", S("spectatetext1"), 12.5, rgb(SPEC_TEXT), line=12.5 * 1.35,
+    # Quake Live's "Begins in 3" under the notice while a match, round or wave
+    # counts down; the game writes the text only while one does.
+    begins = notice("begins", 12.5, [bound_label(doc, "begins-text", S("oq4_begins_text"), 12.5, WHITE, line=12.5 * 1.35)])
+    doc.bind("begins.display", "begins", "display", sel(AND(op("!=", S("oq4_begins_text"), ""), NOT(shot)), "flex", "none"))
+    # Warm-up (Quake Live style): top status line in neutral light text, and
+    # ready action prompt directly underneath in red (not ready) or green (ready),
+    # rendering the active ready binding with graphical keycap / mouse / controller
+    # glyphs (including two-button controller chords such as View + A).
+    warm_status_expr = sel(op("!=", S("oq4_warmup_status"), ""), S("oq4_warmup_status"), S("spectatetext1"))
+    warm = notice("warm", 12.5, [bound_label(doc, "warm-text", warm_status_expr, 12.5, WHITE, line=12.5 * 1.35,
                                              **{"opacity": num(1)})])
     doc.bind("warm.display", "warm", "display", sel(AND(op("==", S("oq4_state"), 1), NOT(S("oq4_spectating")),
-                                                       op("!=", S("spectatetext1"), ""), op("!=", S("gametype"), 2), NOT(shot)),
+                                                       op("!=", warm_status_expr, ""), op("!=", S("gametype"), 2), NOT(shot)),
                                                    "flex", "none"))
-    doc.timeline("warm-breathe", 900, [tr("warm-text", "opacity", [(0, num(1)), (495, num(0.69)), (504, num(0.5)), (603, num(1)),
-                                                                   (900, num(1))])], iterations=0)
+    ready_colour = colour_of([(S("oq4_warmup_is_ready"), rgb("#54E064"))], rgb("#FF5242"))
+    warm_ready_hold = glyph_chip(doc, "warm-ready-hold", S("oq4_key_ready_hold"), h=13, size=7.6, cut=3, pad=(4, 3), gap=0)
+    warm_ready_key = glyph_chip(doc, "warm-ready-key", S("oq4_key_ready"), h=13, size=7.6, cut=3, pad=(4, 3), gap=0)
+    # Icon-only controller/mouse glyphs (View, Cross/Circle/Square/Triangle, LMB/RMB,
+    # D-pad, etc.) have an empty label string and a non-zero .glyph kind. Check both
+    # so every input device stays visible.
+    has_ready_key = OR(op("!=", S("oq4_key_ready"), ""), op("!=", S("oq4_key_ready.glyph"), 0))
+    has_ready_hold = AND(has_ready_key, OR(op("!=", S("oq4_key_ready_hold"), ""), op("!=", S("oq4_key_ready_hold.glyph"), 0)))
+    warm_ready_pre = bound_label(doc, "warm-ready-pre", S("oq4_warmup_ready_pre"), 11.5, rgb("#FF5242"), line=11.5 * 1.35,
+                                 **{"display": ui.keyword("none"), "margin-right": ui.length(u(4))})
+    doc.bind("warm-ready-pre.color", "warm-ready-pre", "color", ready_colour)
+    doc.show("warm-ready-pre", AND(has_ready_key, op("!=", S("oq4_warmup_ready_pre"), "")))
+    warm_ready_hold["properties"]["display"] = ui.keyword("none")
+    doc.bind("warm-ready-hold.display", warm_ready_hold["id"], "display", sel(has_ready_hold, "flex", "none"))
+    warm_ready_plus = label("warm-ready-plus", PLUS, 10.5, rgb("#FF5242"), line=11.5 * 1.35,
+                            **{"display": ui.keyword("none"), "margin-left": ui.length(u(3)), "margin-right": ui.length(u(3))})
+    doc.bind("warm-ready-plus.color", "warm-ready-plus", "color", ready_colour)
+    doc.show("warm-ready-plus", has_ready_hold)
+    warm_ready_key["properties"]["display"] = ui.keyword("none")
+    doc.bind("warm-ready-key.display", warm_ready_key["id"], "display", sel(has_ready_key, "flex", "none"))
+    warm_ready_post = bound_label(doc, "warm-ready-post", S("oq4_warmup_ready_post"), 11.5, rgb("#FF5242"), line=11.5 * 1.35,
+                                  **{"display": ui.keyword("none"), "margin-left": ui.length(u(4))})
+    doc.bind("warm-ready-post.color", "warm-ready-post", "color", ready_colour)
+    doc.show("warm-ready-post", AND(has_ready_key, op("!=", S("oq4_warmup_ready_post"), "")))
+    warm_ready_label = bound_label(doc, "warm-ready-text", S("oq4_warmup_ready"), 11.5, rgb("#FF5242"), line=11.5 * 1.35,
+                                   **{"display": ui.keyword("none")})
+    doc.bind("warm-ready-text.color", "warm-ready-text", "color", ready_colour)
+    doc.show("warm-ready-text", AND(NOT(has_ready_key), op("!=", S("oq4_warmup_ready"), "")))
+    warm_ready_row = flex_row("warm-ready-row", [warm_ready_pre, warm_ready_hold, warm_ready_plus, warm_ready_key,
+                                                 warm_ready_post, warm_ready_label], **{"opacity": num(1)})
+    warm_ready = notice("warm-ready", 12.2, [warm_ready_row])
+    doc.bind("warm-ready.display", "warm-ready", "display",
+             sel(AND(op("==", S("oq4_state"), 1), NOT(S("oq4_spectating")),
+                     OR(has_ready_key, op("!=", S("oq4_warmup_ready"), "")), NOT(shot)),
+                 "flex", "none"))
+    doc.timeline("warm-breathe", 900, [
+        tr("warm-text", "opacity", [(0, num(1)), (495, num(0.69)), (504, num(0.5)), (603, num(1)), (900, num(1))]),
+        tr("warm-ready-row", "opacity", [(0, num(1)), (495, num(0.76)), (504, num(0.62)), (603, num(1)), (900, num(1))]),
+    ], iterations=0)
     # Awards: the earned medal once per time earned (up to nine), else one and a count.
     medals = []
     for k in range(10):
@@ -930,7 +1017,7 @@ def center_column(doc: HudDocument) -> dict:
                         children)
     column = ui.group("center", {**ui.absolute(left=0, top=u(81), width=u(640)), "display": ui.keyword("flex"),
                                  "flex-direction": ui.keyword("column"), "align-items": ui.keyword("center")},
-                      [frag, stack("center-b1", [main, stack("center-b2", [warm, awards])])])
+                      [frag, stack("center-b1", [main, begins, stack("center-b2", [warm, warm_ready, awards])])])
     # Timing: 2000 ms hold, 500 ms fade; a persisting notice stays. The lines
     # below move down for a notice and close up after it with page.enter
     # easing (220 ms, cubic 0.16 1 0.3 1); reduced motion reflows at once.
@@ -1032,10 +1119,11 @@ def vote(doc: HudDocument) -> dict:
                        {"padding-left": ui.length(u(6)), "padding-top": ui.length(u(4)), "padding-bottom": ui.length(u(5))},
                        plate, [head, *lines, tallies, ramp_row])
     doc.bind("vote.display", "vote", "display", sel(op("!=", S("voteNotice"), 0), "block", "none"))
-    # Competitive: the top-leading corner the standing left (36 u from the top
-    # inset, the card's cl anchor rebased onto tl's), clear of the team status.
+    # Competitive: the top-leading corner the panels left (36 u from the top
+    # inset, the card's cl anchor rebased onto tl's); deathmatch keeps its
+    # standing there, and the vote its place.
     rebased = op("+", op("/", op("-", S("hud.top"), op("/", S("hud.height"), 2)), S("hud.scale")), u(240) + u(36))
-    doc.bind("vote.top", "vote", "top", sel(op("==", S("hud.layout"), 3), rebased, u(150)))
+    doc.bind("vote.top", "vote", "top", sel(scoreline_shown(), rebased, u(150)))
     return card
 
 
@@ -1088,8 +1176,9 @@ def voice(doc: HudDocument) -> list:
 
 CHAT_FIELDS = {"name": "", "text": "", "kind": 0, "team": -1, "you": False, "live": False, "alpha": 0}
 # The open input's history (up to eight messages), the stock message limit
-# (the message-mode edit control's maxchars) and the line pitch, 20 dp.
-CHAT_SLOTS, CHAT_LIMIT, CHAT_PITCH = 8, 128, 13.3
+# (the message-mode edit control's maxchars), the line pitch, 18 dp, and the
+# type, Lowpixel 14.4 dp: nine tenths of the HUD's 16 dp on its 20 dp pitch.
+CHAT_SLOTS, CHAT_LIMIT, CHAT_PITCH, CHAT_TYPE = 8, 128, 12.0, 9.6
 # Under the lines while the input is open (atlas mpChat): a 7 u gap, the
 # prompt row (9 u, or two rows 4 u apart where the box is too narrow for the
 # prompts; the peer measures it, oq4.chatPrompts in canvas dp), 4 u, then the
@@ -1097,45 +1186,50 @@ CHAT_SLOTS, CHAT_LIMIT, CHAT_PITCH = 8, 128, 13.3
 CHAT_INPUT = 38
 
 
+# The widest practical pickup line (14.8), in u at the center scale: every
+# English pickup with a repeat count (Dark Matter Cores x2, 161 u) and every
+# translated one but two team regeneration powerups fit. The follow card a
+# spectator sees in its place is 236 u.
+CHAT_PICKUP_CLEAR, CHAT_FOLLOW_CLEAR = 200, 236
+
+
 def chat_geometry() -> tuple:
     """The chat box's bottom above the bottom edge and its width, in the
-    bottom-leading anchor's dp (see chat_box)."""
+    bottom-leading anchor's dp (see chat_box). The box stands 8 u above the
+    status bar and runs from its 8 u inset toward the center of the view, up to
+    half the view's width, ending 8 u short of the widest practical pickup line
+    centered over the status bar (a spectator's follow card instead), so a line
+    is as long as it can be without reaching what shows there."""
     from remastered_hud_base import status_scale
     scale = S("hud.scale")
     bar_scale = status_scale(True)
-    beside = lambda half: op("/", op("-", op("-", op("/", S("hud.width"), 2), op("*", u(half), bar_scale)), S("hud.left")), scale)
-    room = op("-", beside(219), u(16))
-    wide = op(">=", room, u(180))
-    competitive = op("==", S("hud.layout"), 3)
-    strip_room = op("clamp", op("-", beside(165), u(14)), u(120), u(200))
-    width = sel(wide, op("min", room, u(300)), sel(competitive, strip_room, u(200)))
+    to_center = op("/", op("-", op("/", S("hud.width"), 2), S("hud.left")), scale)
+    pickup = op("/", op("*", u(CHAT_PICKUP_CLEAR / 2), bar_scale), scale)
+    card = op("/", op("*", u(CHAT_FOLLOW_CLEAR / 2), S("hud.centerScale")), scale)
+    reserve = sel(S("oq4_spectating"), op("max", pickup, card), pickup)
+    half_view = op("/", op("/", S("hud.width"), 2), scale)
+    width = op("clamp", op("-", op("-", to_center, u(16)), reserve), u(120), half_view)
     # Its bottom clears the status bar's top (51 u, 15% higher in Competitive) by 8 u.
-    clearance = op("+", op("/", op("*", u(51), bar_scale), scale), u(8))
-    return sel(competitive, clearance, sel(wide, u(59), u(150))), width
+    bottom = op("+", op("/", op("*", u(51), bar_scale), scale), u(8))
+    return bottom, width
 
 
 def chat_history_room() -> tuple:
     """The room for history above the open input (14.9: up to eight
-    messages, as many as the space above allows), up to 6 u under the leading
-    group above the box: Competitive's team status (its rows end 16.5 u apart
-    from y 150 of the center-leading canvas) or the vote card (45 u and 12 u
-    a field from its top). The center-leading canvas centers on the view; the
-    bottom-leading one stands on the bottom inset; both scale by the HUD scale.
-    Returns the room's height (dp) and the messages of one line it holds."""
-    from remastered_hud_competitive import competitive, team_mode
+    messages, as many as the space above allows), up to 6 u under the vote
+    card above the box (45 u and 12 u a field from its top). The center-leading
+    canvas centers on the view; the bottom-leading one stands on the bottom
+    inset; both scale by the HUD scale. Returns the room's height (dp) and the
+    messages of one line it holds."""
     half = op("/", op("-", op("/", S("hud.height"), 2), S("hud.bottom")), S("hud.scale"))
     far = u(10000)
-    spectating, mine = S("oq4_spectating"), S("oq4_my_team")
-    rows = sel(OR(spectating, op("==", mine, 0)), S("oq4_ts0_count"), S("oq4_ts1_count"))
-    team_shown = AND(competitive(), team_mode(), op(">", rows, 0))
-    team_top = op("-", op("+", half, u(92)), op("*", rows, u(16.5)))
     fields = u(0)
     for k in range(1, 7):
         fields = op("+", fields, sel(op("!=", S(f"voteInfo_{k}"), ""), u(12), 0))
     rebased = op("+", op("/", op("-", S("hud.top"), op("/", S("hud.height"), 2)), S("hud.scale")), u(240) + u(36))
-    vote_top = sel(competitive(), rebased, u(150))
+    vote_top = sel(scoreline_shown(), rebased, u(150))
     vote_bottom = op("-", half, op("-", op("+", op("+", vote_top, u(45)), fields), u(240)))
-    limit = op("min", sel(team_shown, team_top, far), sel(op("!=", S("voteNotice"), 0), vote_bottom, far))
+    limit = sel(op("!=", S("voteNotice"), 0), vote_bottom, far)
     bottom, _ = chat_geometry()
     prompts = op("+", u(CHAT_INPUT - 9), op("/", S("oq4.chatPrompts"), S("hud.scale")))
     space = op("max", 0, op("-", op("-", op("-", limit, bottom), prompts), u(6)))
@@ -1144,7 +1238,7 @@ def chat_history_room() -> tuple:
 
 def chat_lines(doc: HudDocument) -> list:
     """The chat box's lines (14.9): four messages at rest, newest at the
-    bottom, Lowpixel 16 dp on a 20 dp pitch; each on its own plate at 0.35
+    bottom, Lowpixel 14.4 dp on an 18 dp pitch; each on its own plate at 0.35
     as wide as its text; a team message opens with the TEAM tag and takes the
     team's text color; all-chat is #FFFF8D with white names; server and vote
     lines carry the information symbol in white at 0.70; your lines use the
@@ -1155,7 +1249,7 @@ def chat_lines(doc: HudDocument) -> list:
     column from its bottom (the newest first, reversed) that the room clips,
     so wrapped history never reaches the group above."""
     declare(doc, {"oq4_chatting": False, "oq4_chat_count": 0, "oq4_spectating": False, "oq4_my_team": 0, "voteNotice": 0,
-                  "oq4_ts0_count": 0, "oq4_ts1_count": 0, "oq4_team_game": False, "oq4.chatPrompts": u(9), "oq4.chatFirst": 0})
+                  "oq4_team_game": False, "oq4.chatPrompts": u(9), "oq4.chatFirst": 0})
     for k in range(1, 7):
         doc.string(f"voteInfo_{k}")
     room, fitting = chat_history_room()
@@ -1190,15 +1284,15 @@ def chat_lines(doc: HudDocument) -> list:
                              "stroke": {"paint": ui.solid([1, 1, 1, 0.7]), "widthDp": u(1.1), "minimumPixels": 0, "join": "miter",
                                         "cap": "butt"}}])])
         doc.show(info["id"], server)
-        name = ui.label(cid + "-name", BOUND_TEXT, {**ui.typeface(FACE, u(10.7), u(13.3), WHITE), "display": ui.keyword("inline")})
+        name = ui.label(cid + "-name", BOUND_TEXT, {**ui.typeface(FACE, u(CHAT_TYPE), u(CHAT_PITCH), WHITE), "display": ui.keyword("inline")})
         doc.bind(cid + "-name.text", cid + "-name", "text", S(f("name")))
         doc.bind(cid + "-name.color", cid + "-name", "color", name_colour)
-        colon = ui.label(cid + "-colon", "#str_231227", {**ui.typeface(FACE, u(10.7), u(13.3), WHITE), "display": ui.keyword("inline"),
+        colon = ui.label(cid + "-colon", "#str_231227", {**ui.typeface(FACE, u(CHAT_TYPE), u(CHAT_PITCH), WHITE), "display": ui.keyword("inline"),
                                                          "white-space": ui.keyword("pre")})
         doc.bind(cid + "-colon.color", cid + "-colon", "color", name_colour)
         doc.bind(cid + "-name.display", cid + "-name", "display", sel(server, "none", "inline"))
         doc.bind(cid + "-colon.display", cid + "-colon", "display", sel(server, "none", "inline"))
-        body = ui.label(cid + "-text", BOUND_TEXT, {**ui.typeface(FACE, u(10.7), u(13.3), rgb(NOTE)), "display": ui.keyword("inline")})
+        body = ui.label(cid + "-text", BOUND_TEXT, {**ui.typeface(FACE, u(CHAT_TYPE), u(CHAT_PITCH), rgb(NOTE)), "display": ui.keyword("inline")})
         doc.bind(cid + "-text.text", cid + "-text", "text", S(f("text")))
         doc.bind(cid + "-text.color", cid + "-text", "color", text_colour)
         words = ui.group(cid + "-words", {"position": ui.keyword("relative"), "display": ui.keyword("block"), "flex-shrink": ui.number(1),
@@ -1236,20 +1330,13 @@ def chat_lines(doc: HudDocument) -> list:
 
 
 def chat_box(doc: HudDocument, children: list) -> dict:
-    """The leading-side box (14.9). Its bottom clears the status bar by 8 u
-    (59 u above the bottom edge); where at least 180 u lie between the
-    leading edge and the status bar it spans that space, up to 300 u;
-    otherwise it is 200 u wide and rises to 150 u above the bottom edge,
-    clear of the weapon strip. The voice plates sit directly above it.
-
-    Competitive grows the status bar, the strip and the pickups by 15% and
-    puts the team status at the leading edge from y 150, where a risen box
-    would meet them: the box keeps its bottom 8 u above the enlarged status
-    bar and, where it is not wide, is 200 u wide or as wide as the space
-    beside the widest strip (eleven weapons), down to 120 u."""
+    """The leading-side box (14.9): its bottom 8 u above the status bar
+    (59 u above the bottom edge; Competitive's 15% larger bar lifts it), and
+    as wide as the view allows short of the pickup lines (chat_geometry), up
+    to half the view. The voice plates sit directly above it."""
     # Anchor-local dp (the bl anchor is scaled by hud.scale about its corner).
     bottom, width = chat_geometry()
-    box = ui.group("chatbox", {**ui.absolute(left=u(8), width=u(300), height=u(400)), "bottom": ui.length(u(59)), "display": ui.keyword("flex"),
+    box = ui.group("chatbox", {**ui.absolute(left=u(8), width=u(311), height=u(400)), "bottom": ui.length(u(59)), "display": ui.keyword("flex"),
                                "flex-direction": ui.keyword("column"), "justify-content": ui.keyword("flex-end"),
                                "align-items": ui.keyword("flex-start")}, children)
     doc.bind("chatbox.width", "chatbox", "width", width)
@@ -1302,7 +1389,7 @@ def chat_input(doc: HudDocument) -> dict:
     to 0.55 at the trailing end, with #CCCC51 rails down the leading side,
     along the lower-leading cut and the first 70% of the bottom. In the field
     the channel tag (ALL in #FFFF8D, TEAM in your team's text color), then the
-    entry in Lowpixel 10.7 u #FFFF8D with the caret (a bar, or an underline
+    entry in Lowpixel 9.6 u #FFFF8D with the caret (a bar, or an underline
     while overstriking) blinking once a second, steady under reduced motion.
     The entry scrolls sideways to keep the caret 3 u inside its view; text
     clipped before the view fades under a #FFFF8D mark, and from 80% of the
@@ -1332,7 +1419,7 @@ def chat_input(doc: HudDocument) -> dict:
     tag_team = tag_node(doc, "chatin-team", "#str_231001", [("m", rgb(MAR_T), NOT(strogg)), ("s", rgb(STR_T), strogg)],
                         display=ui.keyword("none"))
     doc.bind("chatin-team.display", "chatin-team", "display", sel(team, "block", "none"))
-    entry = {**ui.typeface(FACE, u(10.7), u(18), rgb(NOTE)), "white-space": ui.keyword("pre")}
+    entry = {**ui.typeface(FACE, u(CHAT_TYPE), u(18), rgb(NOTE)), "white-space": ui.keyword("pre")}
     clear = [0, 0, 0, 0]
     # The text before the caret three times: an invisible spacer in the view's
     # flow, which lays out as wide as the text but no wider than the view
@@ -1356,7 +1443,7 @@ def chat_input(doc: HudDocument) -> dict:
     carets = []
     over = S("oq4_chatin_overstrike")
     for cid, steady in (("chatin-caret", False), ("chatin-caret-steady", True)):
-        caret = ui.group(cid, {**ui.absolute(left=u(0.2), top=u(4), width=u(1.2), height=u(10)), "display": ui.keyword("block"),
+        caret = ui.group(cid, {**ui.absolute(left=u(0.2), top=u(4.5), width=u(1.2), height=u(9)), "display": ui.keyword("block"),
                                "background-color": ui.colour(rgb(NOTE)), "opacity": num(1)})
         doc.bind(cid + ".width", cid, "width", sel(over, u(5), u(1.2)))
         doc.bind(cid + ".height", cid, "height", sel(over, u(1.2), u(10)))
@@ -2122,18 +2209,18 @@ def mp_document() -> dict:
     lag = connection_notice(doc)
     arena = arena_presentation(doc)
     tags = name_tags(doc)
-    from remastered_hud_competitive import competitive, crosshair_ammo, item_timers, match_bar, team_status
+    from remastered_hud_competitive import competitive, crosshair_ammo, item_timers, match_bar
     matchbar = match_bar(doc)
-    leading, trailing = team_status(doc)
     # The client options (MP-15) show in every layout: each has its own setting.
     ammo = crosshair_ammo(doc)
     timers = item_timers(doc)
     doc.on("hudJoin", *doc.joins)
     doc.on("onInit", *doc.joins)
-    # Competitive (ui_hudLayout 3) trades the standing or team panels, the
-    # timer and the Tourney strip for the match bar and the team status.
+    # Competitive (ui_hudLayout 3) trades the team panels, the timer and the
+    # Tourney strip for the scoreline; deathmatch keeps the standing and the
+    # timer.
     remastered_top = full("tl-rem", [stand, teams, clock])
-    doc.show("tl-rem", NOT(competitive()))
+    doc.show("tl-rem", NOT(scoreline_shown()))
     strip_slot = full("tc-strip", [strip, bar])
     doc.show("tc-strip", NOT(competitive()))
     # Minimal (ui_hudLayout 2) keeps the held statistics, the vote, chat and
@@ -2151,9 +2238,9 @@ def mp_document() -> dict:
                                                             chrome("banners-shot", [banners])]),
                              chrome("matchbar-shot", [matchbar])]),
         anchor(doc, "tr", [chrome("tr-shot", [beyond_minimal(doc, "tr-full", [feed, ctx, lag])])]),
-        anchor(doc, "cr", [chrome("cr-shot", [trailing, stats, timers])]),
+        anchor(doc, "cr", [chrome("cr-shot", [stats, timers])]),
         anchor(doc, "cc", [chrome("cc-shot", [beyond_minimal(doc, "cc-full", [aim]), ammo])]),
-        anchor(doc, "cl", [chrome("cl-shot", [leading, ballot])]),
+        anchor(doc, "cl", [chrome("cl-shot", [ballot])]),
         anchor(doc, "bl", [chrome("bl-shot", [chat_box(doc, talkers + lines + [chat_input(doc)])])]),
         anchor(doc, "bc", [chrome("bc-shot", [follow, respawn])], scale="hud.centerScale"),
         arena,
