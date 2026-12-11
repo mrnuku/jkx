@@ -15,6 +15,8 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
+from jkx_runtime import module_filename
 
 
 def digest(path: Path) -> str:
@@ -47,10 +49,7 @@ def probe(path: Path) -> dict:
 
 def validate(build: Path) -> dict:
     build = build.resolve()
-    suffix = {"win32": ".dll", "linux": ".so", "darwin": ".dylib"}.get(sys.platform)
-    if suffix is None:
-        raise RuntimeError(f"No native module probe for {sys.platform}")
-    modules = sorted((build / "jkx").glob("game-sp_*" + suffix))
+    modules = sorted((build / "jkx").glob(module_filename(sys.platform, "*")))
     if len(modules) != 1:
         raise RuntimeError(f"Expected one current JKX module, found {len(modules)}: {modules}")
     module = modules[0]

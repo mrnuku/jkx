@@ -15,6 +15,8 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 import package_jkx_windows as package
+import windows_runtime
+from stage_jkx_runtime import stage
 
 spec = importlib.util.spec_from_file_location("module_check", Path(__file__).with_name("mod_module.py"))
 check = importlib.util.module_from_spec(spec)
@@ -22,6 +24,20 @@ spec.loader.exec_module(check)
 
 
 class ReleaseMapTests(unittest.TestCase):
+    def test_both_windows_modules_are_staged_checked_and_packaged(self):
+        (ROOT / ".tmp").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:
+            root = Path(tmp)
+            for game in ("baseoq4", "jkx"):
+                source = root / (game + ".dll")
+                source.write_bytes(game.encode())
+                name = check.module_filename("win32")
+                stage(root / game, root / (game + ".stamp"), [(str(source), name)])
+                member = f"{game}/{name}"
+                self.assertEqual((root / member).read_bytes(), game.encode())
+                self.assertEqual(package.FILES.count(member), 1)
+                self.assertIn(root / member, windows_runtime.collect_runtime_binaries(root))
+
     def test_grid_pack_only_contains_matching_two_bounce_grids(self):
         plan = package.recipe()
         (ROOT / '.tmp').mkdir(exist_ok=True)
@@ -58,8 +74,7 @@ class PackagingTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(dir=ROOT / ".tmp")
         self.addCleanup(self.temp.cleanup)
         self.build = Path(self.temp.name)
-        self.suffix = {"win32": ".dll", "linux": ".so", "darwin": ".dylib"}[sys.platform]
-        self.module = self.build / "jkx" / ("game-sp_x64" + self.suffix)
+        self.module = self.build / "jkx" / check.module_filename(sys.platform)
         self.native = self.build / "content/jkx" / ("jkx-" + self.module.name)
         for path in (self.module, self.native):
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -92,7 +107,7 @@ class PackagingTests(unittest.TestCase):
         self.assertTrue(base.is_file())
 
     def test_ambiguous_architecture_is_not_guessed(self):
-        self.module.with_name("game-sp_arm64" + self.suffix).write_bytes(b"other")
+        self.module.with_name(check.module_filename(sys.platform, "arm64")).write_bytes(b"other")
         self.reject_before_native_load("Expected one current JKX module")
 
     def test_stale_stage_does_not_load(self):
