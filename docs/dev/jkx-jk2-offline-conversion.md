@@ -8,7 +8,7 @@ separate qualification.
 
 ## Reproduce the inventory pass
 
-From the jkx checkout with a current Release client and its native JKX module in
+From the JKX checkout on `main` with a current Release client and its native JKX module in
 builddir, run the following. Supply the locations of the two read-only retail
 installations on the test machine.
 
