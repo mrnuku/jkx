@@ -3742,6 +3742,32 @@ bool WriteSurfaceLightMaterials( idFile &file, const mapSettings_t &settings, ma
 	return WriteSurfaceMaterialDeclarations( out, settings, report );
 }
 
+// Match the stock editor swatches without substituting stock collision flags.
+static const char *CollisionEditorImage( int kind ) {
+	if ( kind == -2 ) {
+		return "textures/common/caulk.tga";
+	}
+	if ( kind == -1 ) {
+		return "textures/common/nodrawsolid.tga";
+	}
+	switch ( kind & 7 ) {
+		case 1:
+		case 5:
+			return "textures/common/player_clip.tga";
+		case 2:
+		case 6:
+			return "textures/common/monster_clip.tga";
+		case 3:
+			return "textures/common/clip.tga";
+		case 4:
+			return "textures/common/shotclip.tga";
+		case 7:
+			return "textures/common/full_clip.tga";
+		default:
+			return ( kind & 8 ) != 0 ? "textures/editor/aassolid.tga" : "textures/common/nodraw.tga";
+	}
+}
+
 bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapReport_t &report ) {
 	report = mapReport_t( );
 	if ( !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) ||
@@ -3835,7 +3861,9 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 				return false;
 			}
 			Material( out, settings, kind, profile );
-			out.Text( "\n{\nnoShadows\n" );
+			out.Text( "\n{\nqer_editorimage " );
+			out.Text( CollisionEditorImage( kind ) );
+			out.Text( "\nnoShadows\n" );
 			const nativeSurfaceProfile_t surface = NativeSurfaceFromKey( profile );
 			const char					*type	 = NativeSurfaceName( surface.type );
 			if ( type[ 0 ] != '\0' ) {

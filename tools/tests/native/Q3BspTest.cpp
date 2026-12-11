@@ -4051,12 +4051,27 @@ static void TestCollisionMap( ) {
 	Check( WriteCollisionMaterials( materials, settings, report ), "collision helpers failed" );
 	materials.bytes.Append( 0 );
 	const char *definitions = reinterpret_cast<const char *>( materials.bytes.Ptr( ) );
-	Check( strstr( definitions, "/opaque\n{\nnoShadows\nforceOpaque\n}" ) != NULL &&
-			   strstr( definitions, "/solid_translucent\n{\nnoShadows\ntranslucent\n}" ) != NULL &&
-			   strstr( definitions,
-					   "/filtered_5\n{\nnoShadows\ntranslucent\nnonsolid\nplayerclip\nprojectileclip\nshotclip\n}" ) !=
-				   NULL,
-		   "helper opacity/filtered collision regression" );
+	Check(
+		strstr( definitions, "/opaque\n{\nqer_editorimage textures/common/caulk.tga\nnoShadows\nforceOpaque\n}" ) !=
+				NULL &&
+			strstr(
+				definitions,
+				"/solid_translucent\n{\nqer_editorimage textures/common/nodrawsolid.tga\nnoShadows\ntranslucent\n}" ) !=
+				NULL &&
+			strstr( definitions,
+					"/filtered_5\n{\nqer_editorimage "
+					"textures/common/"
+					"player_clip.tga\nnoShadows\ntranslucent\nnonsolid\nplayerclip\nprojectileclip\nshotclip\n}" ) !=
+				NULL,
+		"helper opacity/filtered collision regression" );
+	Check( strstr( definitions, "/filtered_0\n{\nqer_editorimage textures/common/nodraw.tga\n" ) &&
+			   strstr( definitions, "/filtered_2\n{\nqer_editorimage textures/common/monster_clip.tga\n" ) &&
+			   strstr( definitions, "/filtered_3\n{\nqer_editorimage textures/common/clip.tga\n" ) &&
+			   strstr( definitions, "/filtered_4\n{\nqer_editorimage textures/common/shotclip.tga\n" ) &&
+			   strstr( definitions, "/filtered_7\n{\nqer_editorimage textures/common/full_clip.tga\n" ) &&
+			   strstr( definitions, "/filtered_8\n{\nqer_editorimage textures/editor/aassolid.tga\n" ) &&
+			   strstr( definitions, "/filtered_15\n{\nqer_editorimage textures/common/full_clip.tga\n" ),
+		   "collision editor images do not distinguish clip contents" );
 	testFile_t failure;
 	failure.quota = 40;
 	Check( !WriteCollisionMap( bsp, 0, failure, settings, report ) && report.error == MAP_WRITE_ERROR,
@@ -4110,12 +4125,14 @@ static void TestCollisionMap( ) {
 	Check( WriteCollisionMaterials( typedMaterials, settings, report ), "typed collision declarations failed" );
 	typedMaterials.bytes.Append( 0 );
 	definitions = reinterpret_cast<const char *>( typedMaterials.bytes.Ptr( ) );
-	Check(
-		strstr( definitions,
-				"/opaque/"
-				"surface_95\n{\nnoShadows\nmetal\nslick\nnodamage\nnoimpact\nnoOverlays\nnosteps\nforceOpaque\n}" ) &&
-			strstr( definitions, "/solid_translucent/surface_132\n{\nnoShadows\nglass\nnoimpact\ntranslucent\n}" ),
-		"typed helper feedback changed opaque versus transparent semantics" );
+	Check( strstr( definitions,
+				   "/opaque/"
+				   "surface_95\n{\nqer_editorimage "
+				   "textures/common/"
+				   "caulk.tga\nnoShadows\nmetal\nslick\nnodamage\nnoimpact\nnoOverlays\nnosteps\nforceOpaque\n}" ) &&
+			   strstr( definitions, "/solid_translucent/surface_132\n{\nqer_editorimage "
+									"textures/common/nodrawsolid.tga\nnoShadows\nglass\nnoimpact\ntranslucent\n}" ),
+		   "typed helper feedback changed opaque versus transparent semantics" );
 	bspView_t differentSource;
 	Check( differentSource.Open( bytes.Ptr( ), bytes.Num( ) ), "secondary typed source invalid" );
 	settings.surfaceSource = &differentSource;
