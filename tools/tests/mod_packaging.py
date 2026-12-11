@@ -23,6 +23,25 @@ check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
 
 
+class ModuleInterfaceTests(unittest.TestCase):
+    def test_reject_missing_reordered_or_incompatible_slots(self):
+        api = (ROOT / "src/renderer/RenderModuleAPI.h").read_text(encoding="utf-8")
+        system = (ROOT / "src/renderer/RenderSystem.h").read_text(encoding="utf-8")
+        check.check_renderer_slots(api, system)
+        lines = system.splitlines(keepends=True)
+        bake = next(i for i, line in enumerate(lines) if "virtual void SetLightGridBakeFilter" in line)
+        hud = next(i for i, line in enumerate(lines) if "virtual void GetDebugHudStats" in line)
+        lines[bake], lines[hud] = lines[hud], lines[bake]
+        for reason, services, interface in (
+            ("missing event pump", api.replace("GenerateEvents", "Removed"), system),
+            ("reordered overrides", api, "".join(lines)),
+            ("wrong stats signature", api, system.replace("renderDebugHudStats_t &", "renderDebugHudStats_t *")),
+            ("missing filter", api, system.replace("SetLightGridBakeFilter", "Removed")),
+        ):
+            with self.subTest(reason=reason), self.assertRaises(RuntimeError):
+                check.check_renderer_slots(services, interface)
+
+
 class ReleaseMapTests(unittest.TestCase):
     def test_both_windows_modules_are_staged_checked_and_packaged(self):
         (ROOT / ".tmp").mkdir(exist_ok=True)
