@@ -839,11 +839,22 @@ def publish_rosh_voice(base, members, run):
 
 def publish_movies(base, members, run):
     """Use native RoQ validation and the Academy cl_cin.cpp crawl timings."""
+    from shared_music import DESTINATION, MEMBER, PCM, share, recipe
+    from convert_kejim_campaign import retail_member
     receipt = ROOT / ".tmp/jkx/jk3-movies.json"
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
     names = ("jk0101_sw", "ja01", "ja02")
     languages = ("english", "french", "german", "spanish")
-    keys = [f"video/jk3/{name}.roq" for name in names] + ["sound/jk3/crawl.wav"]
+    game = RUNTIME / "jkx"
+    shared = game / DESTINATION
+    music = "sound/jk3/crawl.wav"
+    original = retail_member(base, MEMBER, 16 * 1024 * 1024)
+    matching = sha256(original).hexdigest() == recipe("jk3")["source"]
+    if shared.exists() and matching and sha256(shared.read_bytes()).hexdigest() != PCM:
+        raise FileExistsError(shared)
+    if not matching:
+        print(f"Academy {MEMBER} differs from shared input, retaining local audio")
+    keys = [f"video/jk3/{name}.roq" for name in names] + [music]
     textures = {lang: f"textures/jk3/crawl/tc_{lang}.tga" for lang in languages}
     keys.extend([*textures.values(), "materials/jk3/opening.mtr", "def/jk3_opening_movies.def", "sound/jk3_opening.sndshd"])
     for key in keys:
@@ -853,7 +864,12 @@ def publish_movies(base, members, run):
             raise FileExistsError(source)
         if installed.is_symlink() or (installed.exists() and sha256(installed.read_bytes()).hexdigest() != previous.get(key)):
             raise FileExistsError(installed)
-    if previous and all((RUNTIME / "jkx" / key).is_file() for key in keys):
+    if previous and matching and music not in previous and shared.exists() and all(
+            (game / key).is_file() for key in keys if key != music):
+        if DESTINATION in (game / "sound/jk3_opening.sndshd").read_text():
+            return
+    if previous and matching and all((game / key).is_file() for key in keys):
+        share(game, "jk3", original, receipt)
         return
     command = []
     for name in names:
@@ -896,6 +912,7 @@ def publish_movies(base, members, run):
     for key in keys:
         require_file(PROFILE / "jkx" / key)
     promote_scene(PROFILE / "jkx", RUNTIME / "jkx", keys, previous, receipt)
+    share(game, "jk3", original, receipt)
 
 
 def publish_presentation(members):
