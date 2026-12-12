@@ -43,7 +43,7 @@ These entries follow the [`weapon_t`](../../references/OpenJK/codeJK2/game/weapo
 - **WP_TURRET**. [`WP_TURRET`](../../references/OpenJK/codeJK2/game/weapons.h#L63). [`GetMuzzle`](../../src/game/jkx/ai/CeilingTurret.cpp#L218), [`Fire`](../../src/game/jkx/ai/CeilingTurret.cpp#L326) are actor operations. A turret enum alone cannot identify the mounted weapon or ceiling-turret implementation.
 - **WP_ATST_MAIN / WP_ATST_SIDE**. [`WP_ATSTMainFire`](../../references/OpenJK/codeJK2/game/wp_atst.cpp#L33), [`WP_ATSTSideFire`](../../references/OpenJK/codeJK2/game/wp_atst.cpp#L125), [`WP_ATSTSideAltFire`](../../references/OpenJK/codeJK2/game/wp_atst.cpp#L68). No paired AT-ST firing owner identified in the JKX weapon and vehicle paths.
 - **WP_TIE_FIGHTER / WP_RAPID_FIRE_CONC**. [`case WP_TIE_FIGHTER:`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L676). Retail dispatches TIE fire to the emplacement routine. Rapid-fire concussion selects emplacement or repeater alt. The shared projectile families do not demonstrate corresponding JKX vehicle dispatch.
-- **WP_BLASTER_PISTOL**. [`case WP_BLASTER_PISTOL:`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L697). Retail forces Bryar primary. The [`WP_BLASTER_PISTOL`](../../src/tools/q3converter/Q3Convert.cpp#L16129) converter recognizes the officer’s distinct world model. Model identity alone does not establish the firing mode.
+- **WP_BLASTER_PISTOL**. [`case WP_BLASTER_PISTOL:`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L697). Retail forces Bryar primary. The [`WP_BLASTER_PISTOL`](../../src/tools/q3converter/Q3Convert.cpp#L16194) converter recognizes the officer’s distinct world model. Model identity alone does not establish the firing mode.
 
 ## Variable crosswalk
 

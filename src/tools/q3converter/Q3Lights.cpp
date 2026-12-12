@@ -182,7 +182,7 @@ bool SameSkySurfaceFill( const sunLight_t &first, const sunLight_t &second ) {
 	return true;
 }
 
-bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out ) {
+bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out, bool academy ) {
 	out = ambientLight_t( );
 	if ( !source.IsValid( ) || source.Count( ) == 0 ) {
 		return false;
@@ -190,6 +190,11 @@ bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, am
 	float intensity = 0;
 	bool  authored;
 	if ( !source.Scalar( 0, "ambient", intensity, authored ) || intensity < 0 ) {
+		return false;
+	}
+	// Academy compiles world minimum illumination into the BSP. Preserve that floor
+	// as a native ambient contribution when there is no explicit ambient key.
+	if ( academy && !authored && ( !source.Scalar( 0, "_minlight", intensity, authored ) || intensity < 0 ) ) {
 		return false;
 	}
 	if ( !authored ) {

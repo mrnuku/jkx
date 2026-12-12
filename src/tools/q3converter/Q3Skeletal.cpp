@@ -1035,8 +1035,9 @@ static bool SetHumanoidParent( const idList<glaBone_t> &bones, int *parents, con
 }
 
 bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_t::MAX_BONES ] ) {
-	// The experimental rig is restricted to the verified retail Outcast GLA family.
-	if ( skeleton.BoneCount( ) != 72 || skeleton.IsDefault( ) ) {
+	// Academy removes the tarsals and simplifies the finger chains.
+	const bool academy = skeleton.BoneCount( ) == 53;
+	if ( ( !academy && skeleton.BoneCount( ) != 72 ) || skeleton.IsDefault( ) ) {
 		return false;
 	}
 	idList<glaBone_t> bones;
@@ -1060,6 +1061,9 @@ bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_
 	};
 	for ( char side : sides ) {
 		for ( const char *const( &link )[ 2 ] : links ) {
+			if ( academy && !idStr::Icmp( link[ 0 ], "tarsal" ) ) {
+				continue;
+			}
 			char child[ 32 ];
 			char parent[ 32 ];
 			idStr::snPrintf( child, sizeof( child ), "%c%s", side, link[ 0 ] );
@@ -1069,9 +1073,12 @@ bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_
 			}
 		}
 		for ( int digit = 1; digit <= 5; ++digit ) {
+			if ( academy && ( digit == 3 || digit == 5 ) ) {
+				continue;
+			}
 			char parent[ 32 ];
 			idStr::snPrintf( parent, sizeof( parent ), "%chand", side );
-			for ( int joint = 1; joint <= 3; ++joint ) {
+			for ( int joint = 1; joint <= ( academy ? 2 : 3 ); ++joint ) {
 				char child[ 32 ];
 				idStr::snPrintf( child, sizeof( child ), "%c_d%d_j%d", side, digit, joint );
 				if ( !SetHumanoidParent( bones, parents, child, parent ) ) {
@@ -1080,6 +1087,10 @@ bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_
 				idStr::snPrintf( parent, sizeof( parent ), "%s", child );
 			}
 		}
+	}
+	if ( academy ) {
+		return SetHumanoidParent( bones, parents, "rhang_tag_bone", "rhand" ) &&
+			   SetHumanoidParent( bones, parents, "lhang_tag_bone", "lhand" );
 	}
 	return SetHumanoidParent( bones, parents, "rhang_tag_bone", "rhand" ) &&
 		   SetHumanoidParent( bones, parents, "mc5", "lhand" ) && SetHumanoidParent( bones, parents, "mc7", "rhand" );

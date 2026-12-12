@@ -12,7 +12,8 @@ struct ambientLight_t {
 	float color[ 3 ]  = { };
 };
 
-bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out );
+bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out,
+						 bool academy = false );
 
 struct surfaceMesh_t;
 class procAreaView_t;

@@ -36,6 +36,7 @@
 namespace q3converter {
 
 struct outputNamespace_t {
+	bool		academy = false;
 	const char *assets = "jk2";
 	const char *maps   = "q3convert";
 
@@ -8324,7 +8325,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	ambientLight_t	   ambient;
 	if ( materials != NULL && modelIndex == 0 ) {
 		bspModel_t world;
-		if ( !bsp.ReadModel( 0, world ) || !DecodeAmbientLight( entities, world, ambient ) ) {
+		if ( !bsp.ReadModel( 0, world ) || !DecodeAmbientLight( entities, world, ambient, outputNamespace.academy ) ) {
 			common->Warning( "jkxQ3Convert: invalid worldspawn ambient lighting or world bounds" );
 			return false;
 		}
@@ -8393,6 +8394,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	sourceHash[ 64 ]		 = '\0';
 	settings.sourceBspSha256 = sourceHash;
 	settings.assetNamespace	 = outputNamespace.assets;
+	settings.academyScene	 = outputNamespace.academy && modelIndex == 0 && materials != NULL;
 	const idStr base		 = idStr( outputNamespace.maps ) + "/" + stem;
 	idStr		outputs[ 6 ];
 	outputs[ 0 ] = outputNamespace.Assets( "materials" ) + stem + ".mtr";
@@ -8413,7 +8415,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			return false;
 		}
 		settings.jk2PlayerDefinition = campaign->playerDefinition;
-		settings.jk2Campaign	   = true;
+		settings.jk2Campaign		 = !settings.academyScene;
 		settings.campaignModelStem = stem;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
 		settings.scriptRunnerCount = campaign->entries.Num( );
@@ -10067,7 +10069,7 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 
 // Keep the retail model hierarchy. Source subdirectories disambiguate equal basenames.
 static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
-	idStr path = member;
+	idStr path = outputNamespace.academy ? outputNamespace.Assets( "models" ) + ( member + 7 ) : idStr( member );
 	path.StripFileExtension( );
 	if ( scale != idVec3( 1, 1, 1 ) ) {
 		if ( scale.x == scale.y && scale.x == scale.z ) {
@@ -10077,6 +10079,35 @@ static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
 		}
 	}
 	return path + ".lwo";
+}
+
+static bool ReadAcademyScenery( const bspView_t &bsp, campaignRunners_t &campaign, uint64_t &work ) {
+	entityView_t	 entities;
+	entitySettings_t limits;
+	limits.limits.maximumReferences = work;
+	if ( !entities.Open( bsp, limits ) ) {
+		return false;
+	}
+	work -= entities.Diagnostic( ).references;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		if ( !entities.Find( i, "classname" ) ||
+			 !entities.Equal( *entities.Find( i, "classname" ), "misc_model_static" ) ) {
+			continue;
+		}
+		mapScriptRunner_t runner = { };
+		runner.sourceEntity		 = i;
+		bool found;
+		if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", runner.origin, found ) || !found ||
+			 !ReadPlacedModel( entities, i, true, 0, runner ) ) {
+			common->Warning( "jkxQ3Convert: invalid Academy static model %d", i );
+			return false;
+		}
+		const idMat3 axis =
+			idAngles( runner.placedAngles[ 0 ], runner.placedAngles[ 1 ], runner.placedAngles[ 2 ] ).ToMat3( );
+		memcpy( runner.placedAxis, axis.ToFloatPtr( ), sizeof( runner.placedAxis ) );
+		campaign.entries.Append( runner );
+	}
+	return true;
 }
 
 static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
@@ -10094,12 +10125,31 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 			const mapScriptRunner_t &previous = campaign.entries[ j ];
 			if ( previous.placedModel[ 0 ] != '\0' && strcmp( runner.placedSource, previous.placedSource ) == 0 &&
 				 memcmp( runner.placedScale, previous.placedScale, sizeof( runner.placedScale ) ) == 0 &&
-				 memcmp( runner.placedAngles, previous.placedAngles, sizeof( runner.placedAngles ) ) == 0 ) {
+				 ( outputNamespace.academy ||
+				   memcmp( runner.placedAngles, previous.placedAngles, sizeof( runner.placedAngles ) ) == 0 ) ) {
 				idStr::Copynz( runner.placedModel, previous.placedModel, sizeof( runner.placedModel ) );
 				break;
 			}
 		}
 		if ( runner.placedModel[ 0 ] != '\0' ) {
+			continue;
+		}
+		if ( outputNamespace.academy && runner.placedScenery ) {
+			mapScriptRunner_t pose = { };
+			idVec3			  scale;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				scale[ axis ]			 = runner.placedScale[ axis ];
+				pose.placedScale[ axis ] = scale[ axis ];
+			}
+			const placedMd3Export_t placed = { pose, assets, externalMemory + PathMemory( owned ), work, output };
+			const idStr				path   = StaticModelPath( runner.placedSource, scale );
+			if ( size_t( path.Length( ) ) >= sizeof( runner.placedModel ) ||
+				 !ExportStaticMd3( base, runner.placedSource, NULL, &owned, NULL, &placed, true ) ) {
+				common->Warning( "jkxQ3Convert: cannot export Academy model %s at entity %d", runner.placedSource,
+								 runner.sourceEntity );
+				return false;
+			}
+			idStr::Copynz( runner.placedModel, path, sizeof( runner.placedModel ) );
 			continue;
 		}
 		const idStr				stem   = idStr( scene ) + va( "_prop_%d", runner.sourceEntity );
@@ -11052,6 +11102,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		if ( success && emitRunners && sourceBsp != NULL ) {
 			success = ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned );
 		}
+		if ( success && outputNamespace.academy && modelIndex == 0 && !refreshMap ) {
+			success =
+				ReadAcademyScenery( bsp, campaign, remainingWork ) &&
+				ExportPlacedModels( retailBase, stem, assets, campaign,
+									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+									remainingWork, remainingOutput, owned );
+		}
 		if ( success && emitRunners ) {
 			success =
 				ExportLocalAmbience( bsp, assets, stem, campaign.ambienceEntities, remainingOutput, remainingWork,
@@ -11688,12 +11745,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success =
-				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
-						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
-						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints, emitRunners ? &campaign : NULL,
-						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
-						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities );
+			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
+								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
+								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
+								 ( emitRunners || outputNamespace.academy ) ? &campaign : NULL,
+								 projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld,
+								 bakeOnlyPoints, triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities );
 		}
 	}
 	if ( !success ) {
@@ -12719,7 +12776,7 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 		return;
 	}
 	icarusView_t view;
-	if ( !view.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+	if ( !view.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), outputNamespace.academy ) ) {
 		common->Warning( "jkxQ3Convert: invalid ICARUS '%s' (error %d at byte %d)", reference.name,
 						 int( view.Error( ) ), view.ErrorOffset( ) );
 		return;
@@ -13224,10 +13281,9 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
 								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
-								   const char *entityModeShader, bool reuseMaterials ) {
+								   const char *entityModeShader, bool reuseMaterials, idList<ravenSkinEntry_t> &skin ) {
 	assetReference_t		 reference;
 	idList<unsigned char>	 skinBytes;
-	idList<ravenSkinEntry_t> skin;
 	shaderLibrary_t			 library;
 	if ( strcmp( skinMember, "-" ) != 0 &&
 		 ( !assets.Find( skinMember, reference ) || !assets.Read( reference, skinBytes, 1024 * 1024 ) ||
@@ -13364,7 +13420,7 @@ static bool WriteLimbMesh( const idStr &path, const glmView_t &mesh, const glaVi
 
 static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const glaView_t &skeleton, const char *stem,
 							  const idList<const char *> &materials, uint64_t held, bool actorFill,
-							  idList<idStr> &owned ) {
+							  idList<idStr> &owned, const idList<ravenSkinEntry_t> &skin ) {
 	idList<glmSurface_t> surfaces;
 	surfaces.SetNum( mesh.SurfaceCount( ) );
 	for ( int i = 0; i < surfaces.Num( ); ++i ) {
@@ -13406,12 +13462,19 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 		}
 		idStr capMaterials[ 2 ];
 		for ( int side = 0; side < 2; ++side ) {
-			const glmSurface_t &cap = surfaces[ caps[ side ] ];
-			if ( exportedCaps.FindKey( cap.shader ) ) {
-				capMaterials[ side ] = exportedCaps.GetString( cap.shader );
+			glmSurface_t cap = surfaces[ caps[ side ] ];
+			// A separation makes the hidden cap visible. Academy binds its material through the skin.
+			cap.flags &= ~2u; // G2SURFACEFLAG_OFF
+			const char *capShader = outputNamespace.academy ? RavenSurfaceShader( cap, skin ) : cap.shader;
+			if ( !capShader ) {
+				common->Warning( "jkxQ3Convert: missing cap shader for %s on %s", cap.name, stem );
+				return false;
+			}
+			if ( exportedCaps.FindKey( capShader ) ) {
+				capMaterials[ side ] = exportedCaps.GetString( capShader );
 			} else {
 				char normalized[ 512 ];
-				if ( !archiveView_t::Normalize( cap.shader, normalized ) ) {
+				if ( !archiveView_t::Normalize( capShader, normalized ) ) {
 					return false;
 				}
 				const idStr materialStem = va( "%s_skin_%d", stem, caps[ side ] );
@@ -13429,7 +13492,7 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 						return false;
 					}
 				}
-				exportedCaps.Set( cap.shader, capMaterials[ side ] );
+				exportedCaps.Set( capShader, capMaterials[ side ] );
 			}
 			idList<const char *> selected;
 			idList<int>			 nestedStumps;
@@ -13688,7 +13751,7 @@ static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skele
 		}
 	}
 	sight += "}\n";
-	const idStr sightPath = va( "def/jk2_sight_%s.def", stem );
+	const idStr sightPath = va( "def/%s_sight_%s.def", outputNamespace.assets, stem );
 	return PublishGeneratedFile( sightPath, sight.c_str( ), sight.Length( ) );
 }
 
@@ -13718,8 +13781,8 @@ static bool ExportNpcAnimationLibrary( assetSet_t &assets, const glmView_t &mesh
 	char tableHash[ 65 ];
 	HashSourceBytes( skeletonBytes, skeletonHash );
 	HashSourceBytes( bytes, tableHash );
-	const idStr library =
-		va( "models/jk2/anims/v2_%.20s_%.20s_%d_%d", skeletonHash, tableHash, int( anatomicalHumanoid ), radius );
+	const idStr library	  = outputNamespace.Assets( "models" ) + va( "anims/v2_%.20s_%.20s_%d_%d", skeletonHash,
+																	 tableHash, int( anatomicalHumanoid ), radius );
 	const idStr index	  = library + "/clips";
 	idStr		inventory = va( "version 1\nsource \"%s\"\n", config.c_str( ) );
 	int			exported  = 0;
@@ -13862,9 +13925,9 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		return;
 	}
 	assetReference_t jk2Reference;
-	const bool		 actorLibrary = !useDefault && clip == NULL && clipName == NULL &&
-									idStr::Icmpn( meshMember, "models/players/", 15 ) == 0 &&
-									( libraryOnly || assets.Find( "maps/kejim_post.bsp", jk2Reference ) );
+	const bool		 actorLibrary =
+		!useDefault && clip == NULL && clipName == NULL && idStr::Icmpn( meshMember, "models/players/", 15 ) == 0 &&
+		( libraryOnly || outputNamespace.academy || assets.Find( "maps/kejim_post.bsp", jk2Reference ) );
 	if ( libraryOnly ) {
 		if ( !actorLibrary || !ExportNpcAnimationLibrary( assets, mesh, skeleton, skeletonBytes, skeletonReference.name,
 														  stem, anatomicalHumanoid ) ) {
@@ -13903,9 +13966,10 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	idList<idStr>		 nativeMaterials;
 	idList<const char *> materials;
 	const uint64_t		 held = uint64_t( meshBytes.NumAllocated( ) ) + skeletonBytes.NumAllocated( );
-	const bool			 bound =
-		skinMember == NULL || BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials,
-													 owned, actorFill, hiddenSurface, entityModeShader, refreshMesh );
+	idList<ravenSkinEntry_t> skin;
+	const bool bound   = skinMember == NULL ||
+						 BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials, owned,
+												actorFill, hiddenSurface, entityModeShader, refreshMesh, skin );
 	bool	   written = false;
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
@@ -13922,7 +13986,10 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		}
 	}
 	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) ) {
-		written = ExportLimbMeshes( assets, mesh, skeleton, stem, materials, held, actorFill, owned );
+		written = ExportLimbMeshes( assets, mesh, skeleton, stem, materials, held, actorFill, owned, skin );
+		if ( !written ) {
+			common->Warning( "jkxQ3Convert: could not export limb meshes for %s", stem );
+		}
 	}
 	if ( written && actorLibrary && refreshMesh ) {
 		written = ExportSightAttachment( mesh, skeleton, stem );
@@ -23678,7 +23745,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			return;
 		}
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ),
-						0.0f, actorFill );
+						0.0f, actorFill, NULL, NULL, NULL, NULL, 1, false, NULL,
+						outputNamespace.academy &&
+							!idStr::Icmp( args.Argv( 4 ), "models/players/_humanoid/_humanoid.gla" ) );
 		return;
 	}
 	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
@@ -23858,7 +23927,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) &&
 			( !surfaceRefreshStaticModels || ( surfaceRefreshTriangles && surfaceRefreshAreas ) ) ) );
 	if ( !validArgs ) {
-		common->Printf( "jkxQ3Convert [--namespace jk2|jk3|jkx] model|collision|scene <OS BSP path> <model index> "
+		common->Printf( "jkxQ3Convert [--title jk2|jk3] [--namespace jk2|jk3|jkx] model|collision|scene <OS BSP path> "
+						"<model index> "
 						"<output stem>\n" );
 		common->Printf(
 			"jkxQ3Convert scene <OS BSP path> <model index> <output stem> <retail base directory> "
@@ -24361,6 +24431,27 @@ void Convert_f( const idCmdArgs &args ) {
 								  args.Argc( ) == 7 ? args.Argv( 5 ) : NULL, uv ) ) {
 			common->Warning( "jkxQ3Convert: emission mask export failed; no completed output published" );
 		}
+		return;
+	}
+	if ( idStr::Cmp( args.Argv( 1 ), "--title" ) == 0 ) {
+		const char *title = args.Argv( 2 );
+		if ( args.Argc( ) < 4 || ( idStr::Cmp( title, "jk2" ) != 0 && idStr::Cmp( title, "jk3" ) != 0 ) ) {
+			common->Warning( "jkxQ3Convert: expected --title jk2 or jk3 before the command" );
+			return;
+		}
+		idCmdArgs rest;
+		rest.AppendArg( args.Argv( 0 ) );
+		for ( int i = 3; i < args.Argc( ); ++i ) {
+			if ( idStr::Cmp( args.Argv( i ), "--title" ) == 0 ||
+				 ( idStr::Cmp( title, "jk3" ) == 0 && idStr::Cmpn( args.Argv( i ), "jk2-", 4 ) == 0 ) ) {
+				common->Warning( "jkxQ3Convert: conflicting source title or campaign options" );
+				return;
+			}
+			rest.AppendArg( args.Argv( i ) );
+		}
+		const outputNamespaceScope_t scope( title );
+		outputNamespace.academy = idStr::Cmp( title, "jk3" ) == 0;
+		Convert_f( rest );
 		return;
 	}
 	if ( args.Argc( ) < 2 || idStr::Cmp( args.Argv( 1 ), "--namespace" ) != 0 ) {

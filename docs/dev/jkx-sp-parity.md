@@ -4259,3 +4259,14 @@ The first animation index correction exposed stale entries when replacing a pare
 Before restoring MD5 surface names, the animation-corrected bridge had 18 clashes and no damaging hit. After restoration, the bridge fixture recorded Luke below Tavion by 80 units at 704 ms and a hit at 2304 ms, reducing Tavion from 375 to 371. Twenty body hits matched health loss. The 45-second observation ended with Luke at 172 and Tavion at 286. The walkway had 18 matched hits and ended with Luke defeated. That run did not sample the reverse ledge setup. No geometry, skinning, damage scales or collision tolerances changed. The optional refinement metadata copy is source-checked only.
 
 Titles now live with the map and entity spawn arguments. The pre-title save layout is rejected before decoding objects. Runtime transition qualification follows staging.
+
+### 2026-12-12 · Academy Yavin first conversion and navigation limit
+
+The first geometry pass used the retail Academy RBSPs, editable brush worlds and the default collision-leaf policy. Both worlds passed the outside flood. This pass preceded the addition of separate static scenery and minimum lighting. It does not qualify those later outputs.
+
+| Scene | Source entities | Flooded leaves | Native result |
+|---|---:|---:|---|
+| `jk3/yavin1` | 339 | 37,595 | 91 seconds for dmap. PROC, CM and AAS produced. |
+| `jk3/yavin1b` | 624 | 84,635 | 196 seconds for dmap. PROC and CM produced. AAS failed during clustering. |
+
+**Deferred failure, not a leak.** The second map reached 54,797 areas, 54,796 reachable areas and 493,625 reachabilities. The compiler stopped with `ERROR: cluster 7 touched cluster 1 at area -32750`. See the isolated profile log `jkx/logs/yavin1b-compile.log`. [Face and reachability area references](../../src/aas/AASFile.h) use signed shorts. 32,786 becomes −32,750 when narrowed to signed 16 bits. [Cluster flood](../../src/tools/compilers/aas/AASCluster.cpp) cannot safely traverse that graph. This establishes the range violation, without identifying every affected edge. No Yavin1b navigation, bake, mixed combat or launch is qualified. Recheck all index producers, file readers and routing consumers before lifting the limit. No alternate hull, sealing brush or bypass was used.

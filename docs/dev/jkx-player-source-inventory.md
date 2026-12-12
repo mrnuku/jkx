@@ -25,7 +25,7 @@ These are source comparisons. An entry naming a native service identifies where 
 
 | ID | Outcast | JKX or SDK | Decision and limits |
 |---|---|---|---|
-| PX01 | [`PM_SaberInAttack`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L606) | [`idDeclModelDef::LoadAnimationLibrary`](../../src/game/anim/Anim_Blend.cpp#L3065), [`idDeclModelDef::Parse`](../../src/game/anim/Anim_Blend.cpp#L3128), [`idDeclModelDef::RebuildAnimHashes`](../../src/game/anim/Anim_Blend.cpp#L2539) | Native dependency for animation-driven decisions. The default_imperial_model inherits base_security_officer_model, then replaces its mesh. Removing parent library clips invalidates both name-to-index chains. Rebuild once after the removals, before parsing overrides or querying clips. The officer fixture exercises this load. Neither clip numbers in the source files nor saved actor fields change. |
+| PX01 | [`PM_SaberInAttack`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L606) | [`idDeclModelDef::LoadAnimationLibrary`](../../src/game/anim/Anim_Blend.cpp#L3065), [`idDeclModelDef::Parse`](../../src/game/anim/Anim_Blend.cpp#L3130), [`idDeclModelDef::RebuildAnimHashes`](../../src/game/anim/Anim_Blend.cpp#L2539) | Native dependency for animation-driven decisions. The default_imperial_model inherits base_security_officer_model, then replaces its mesh. Removing parent library clips invalidates both name-to-index chains. Rebuild once after the removals, before parsing overrides or querying clips. The officer fixture exercises this load. Neither clip numbers in the source files nor saved actor fields change. |
 
 ## Additional responsibility checks
 

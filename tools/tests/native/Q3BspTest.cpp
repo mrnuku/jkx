@@ -6342,6 +6342,15 @@ static void TestIcarusPresentationInsert( ) {
 	Check( strstr( script, "owner.jkxInsertAffect( \"jan\", \"icarus_insert_affect_8\"" ) != NULL &&
 			   strstr( script, "owner.jkxViewTarget( \"kyle\" )" ) != NULL,
 		   "ICARUS presentation INSERT lost the actor or action" );
+	testFile_t academy;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "insert", &academy, result ),
+		   "Academy INSERT failed to translate" );
+	academy.bytes.Append( 0 );
+	const char *qualified = reinterpret_cast<const char *>( academy.bytes.Ptr( ) );
+	Check( strstr( qualified, "namespace jk3 {" ) != NULL &&
+			   strstr( qualified, "jk3::icarus_insert_affect_8" ) != NULL &&
+			   strstr( qualified, "owner.jkxViewTarget( \"kyle\" )" ) != NULL,
+		   "Academy callback lost namespace or shared target" );
 	bytes[ field + 8 ] = 'X';
 	testFile_t invalid;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "insert", &invalid, result ) && result.opcode == 19,
