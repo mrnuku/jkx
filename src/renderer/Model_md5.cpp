@@ -46,7 +46,8 @@ static idCVar r_posedBoundsReferenceLimit( "r_posedBoundsReferenceLimit", "16", 
 namespace {
 	static const unsigned int MD5_MODEL_CACHE_MAGIC = 0x4d34514fU; // "OQ4M"
 	static const int MD5_MODEL_CACHE_VERSION = 2;
-	static const unsigned int MD5_MODEL_GENERATED_CACHE_PARSER_VERSION = 0x00020003U;	// bump when R_BuildDeformInfo or MD5 refinement derivation changes: cache hits no longer cross-check against a fresh rebuild
+	static const unsigned int MD5_MODEL_GENERATED_CACHE_PARSER_VERSION =
+		0x00020004U; // bump when R_BuildDeformInfo or MD5 refinement derivation changes: cache hits no longer cross-check against a fresh rebuild
 	static const int MD5_CACHE_MAX_JOINTS = 65536;
 	static const int MD5_CACHE_MAX_MESHES = 65536;
 	static const int MD5_CACHE_MAX_VERTS = 1 << 20;
@@ -217,6 +218,7 @@ typedef struct vertexWeight_s {
 } vertexWeight_t;
 
 struct md5ParsedMesh_s {
+	idStr						surfaceName;
 	const idMaterial *			shader;
 	idList<idVec2>				texCoords;
 	idList<int>					tris;
@@ -245,6 +247,7 @@ static void R_ParseMD5MeshData( idLexer &parser, int numJoints, md5ParsedMesh_s 
 
 	if ( parser.CheckTokenString( "name" ) ) {
 		parser.ReadToken( &name );
+		parsed.surfaceName = name;
 	}
 
 	parser.ExpectTokenString( "shader" );
@@ -1165,6 +1168,7 @@ void idMD5Mesh::BuildFromParsedMesh( const md5ParsedMesh_s &parsed, int numJoint
 		deformInfo = NULL;
 	}
 
+	surfaceName			   = parsed.surfaceName;
 	shader = parsed.shader;
 	texCoords = parsed.texCoords;
 	numWeights = parsed.numWeights;
@@ -2140,6 +2144,7 @@ void idRenderModelMD5::LoadModel() {
 				}
 
 				md5ParsedMesh_s refinedParsed;
+				refinedParsed.surfaceName = origParsed.surfaceName;
 				refinedParsed.shader = origParsed.shader;
 				const int outVertCount = static_cast<int>( refined.positions.size() );
 				const int outIndexCount = static_cast<int>( refined.indexes.size() );

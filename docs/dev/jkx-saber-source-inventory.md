@@ -2331,3 +2331,7 @@ These Python functions operate on the combat implementation from outside the gam
 - [tools/tests/saber_skinning_replay.py](../../tools/tests/saber_skinning_replay.py) — [`dot`](../../tools/tests/saber_skinning_replay.py#L11), [`transform`](../../tools/tests/saber_skinning_replay.py#L18), [`bind_matrices`](../../tools/tests/saber_skinning_replay.py#L22), [`aggregate`](../../tools/tests/saber_skinning_replay.py#L39), [`compose`](../../tools/tests/saber_skinning_replay.py#L43), [`vertices`](../../tools/tests/saber_skinning_replay.py#L48), [`compare`](../../tools/tests/saber_skinning_replay.py#L67)
 
 PlayerSaber.inl groups the human guard and pose adapters. The shared controller still owns the move. No NPC request, guard priority or timer changed in the extraction.
+
+## Posed contact regression check
+
+SaberDamageForTrace consumes named surfaces from the trace mesh. In [Model_md5.cpp](../../src/renderer/Model_md5.cpp) preserve name through R_ParseMD5MeshData and BuildFromParsedMesh, including refinedParsed. A valid blade clash can occur even if all body intervals fail. Run tools/tests/duel_model_contract.py against the two Pit battle logs. It requires both actors to bind clips and matches positive location, health loss, tick and victim to a distinct attacker.

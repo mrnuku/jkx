@@ -4242,3 +4242,7 @@ The JKX loader appended entries after Q4 switched lookup to name hashes. Both th
 ## Inherited mesh replacement
 
 The first animation index correction exposed stale entries when replacing a parent mesh. Two automated requests crashed in GetSpecificAnim at module offset 0x3BAF7E. After rebuilding the indexes on inherited clip removal, the same Kejim Post officer fixture loaded, targeted Jan, counted ten positions including combat point 1478 and observed Bryar fire. Use tools/tests/kejim_npc_runtime.py --officer with the staged campaign and --q4 path. The earlier failed builds are not qualification baselines.
+
+## Named surface recovery
+
+Before restoring MD5 surface names, the animation-corrected bridge had 18 clashes and no damaging hit. After restoration, the bridge fixture recorded Luke below Tavion by 80 units at 704 ms and a hit at 2304 ms, reducing Tavion from 375 to 371. Twenty body hits matched health loss. The 45-second observation ended with Luke at 172 and Tavion at 286. The walkway had 18 matched hits and ended with Luke defeated. That run did not sample the reverse ledge setup. No geometry, skinning, damage scales or collision tolerances changed. The optional refinement metadata copy is source-checked only.
