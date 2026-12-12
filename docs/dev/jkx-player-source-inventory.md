@@ -42,3 +42,7 @@ These are source comparisons. An entry naming a native service identifies where 
 Outcast [`PM_JumpForDir`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L543) and Academy [`PM_JumpForDir`](../../references/OpenJK/code/game/bg_pmove.cpp#L1007). Common for directional jump selection. Forward/back precedes strafe. Charged acrobatics require a separate comparison. Source review only.
 
 UsesJediMovementBounds selects the common single-player hull and view conventions. Title checks use resolved mission identity for world services, actor and weapon identity for held and launched saber paths. Existing score, presentation library, security and specialized droid content remains Outcast-only. This does not qualify Academy acrobatics.
+
+### Shared directional jump selection · 2026-12-12
+
+Both SP versions of `PM_JumpForDir` test forward, back, right and left in that order. Both use 420/590/840 charged strength and 96/192/384 nominal height in their respective wp_saber tables. [DirectionalJumpClip](../../src/game/jkx/gamesys/Jump.h) is shared by the player and Jedi takeoff selector. AI rank still owns flip eligibility. This is a source comparison. The title diagnostic now emits mission, effective actor and model independently. Outcast-only droid and turret spawns check their resolved identity, including a mouse created by its spawner.

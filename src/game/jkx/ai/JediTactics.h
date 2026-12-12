@@ -564,7 +564,7 @@ template<class Random> inline void JediJumpOffDirection( Random &random, int &fo
 
 inline const char *JediTakeoffClip( int forward, int right, bool charged, jediRank_t rank ) {
 	const bool flip = charged && ( rank == RANK_CREWMAN || rank > RANK_LT_JG );
-	return DirectionalJumpClip( forward, right, charged, flip );
+	return jkx::DirectionalJumpClip( forward, right, charged, flip );
 }
 
 // PM_GetLandingAnim selects by the legs clip. Charged flips use the saved

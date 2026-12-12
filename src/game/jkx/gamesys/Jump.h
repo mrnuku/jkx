@@ -1,7 +1,7 @@
 #pragma once
 
-namespace jk2 {
-// Outcast PM_JumpForDir and ForceJump both prioritize forward/back over strafe.
+namespace jkx {
+// Both retail PM_JumpForDir and ForceJump both prioritize forward/back over strafe.
 inline const char *DirectionalJumpClip( int forward, int right, bool charged, bool flip ) {
 	if ( forward > 0 ) {
 		return flip ? "BOTH_FLIP_F" : ( charged ? "BOTH_FORCEJUMP1" : "BOTH_JUMP1" );
@@ -17,4 +17,4 @@ inline const char *DirectionalJumpClip( int forward, int right, bool charged, bo
 	}
 	return "BOTH_JUMP1";
 }
-} // namespace jk2
+} // namespace jkx

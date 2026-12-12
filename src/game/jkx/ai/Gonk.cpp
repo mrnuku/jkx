@@ -13,7 +13,7 @@ EVENT( EV_Activate, jkxGonk::Event_Use )
 END_CLASS
 
 void jkxGonk::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle != jkx::GAME_JK2 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK2 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}

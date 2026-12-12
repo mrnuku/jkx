@@ -14,7 +14,7 @@ CLASS_DECLARATION( jkxNPC, jkxInterrogator )
 END_CLASS
 
 void jkxInterrogator::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle != jkx::GAME_JK2 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK2 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}

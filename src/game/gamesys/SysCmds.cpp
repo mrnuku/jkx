@@ -3008,6 +3008,11 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		gameLocal.Printf( "testMission: missing=%s\n", args.Argv( 1 ) );
 		return;
 	}
+	if ( gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		gameLocal.Printf( "testMissionTitle: name=%s mission=%s effective=%s model=%s\n", ent->GetName( ),
+						  jkx::GameTitleName( gameLocal.gameTitle ), jkx::GameTitleName( ent->GetGameTitle( ) ),
+						  ent->spawnArgs.GetString( "model" ) );
+	}
 	gameLocal.Printf( "testMission: name=%s health=%d hidden=%d contents=%d origin=(%s) bind=%s\n",
 		ent->name.c_str(), ent->health, ent->IsHidden(), ent->GetPhysics()->GetContents(),
 		ent->GetPhysics()->GetOrigin().ToString(), ent->GetBindMaster() ? ent->GetBindMaster()->name.c_str() : "none" );

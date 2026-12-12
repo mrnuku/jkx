@@ -21,7 +21,7 @@ void jkxMouseSpawner::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxMouseSpawner::Event_Activate( idEntity *activator ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle != jkx::GAME_JK2 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK2 ||
 		 ( liveMouse.GetEntity( ) != NULL && liveMouse.GetEntity( )->health > 0 ) ) {
 		return;
 	}
@@ -34,6 +34,7 @@ void jkxMouseSpawner::Event_Activate( idEntity *activator ) {
 	}
 	idDict args;
 	args.Set( "classname", "mouse_droid" );
+	args.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
 	args.Set( "source_script_targetname", alias );
 	args.Set( "source_targetname", alias );
 	const bool oneShot = spawnArgs.GetBool( "mouse_one_shot" );

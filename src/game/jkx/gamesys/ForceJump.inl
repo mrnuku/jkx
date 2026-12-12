@@ -61,7 +61,7 @@ static void LandFromJump( idPlayer &player, int direction ) {
 static void SelectRisingPose( idPlayer &player, int rank, const idVec3 &velocity, const idAngles &angles ) {
 	const usercmd_t &input = player.usercmd;
 	if ( JumpCameraAllowsFlip( player ) && ( input.forwardmove || input.rightmove ) ) {
-		SetJumpPose( player, DirectionalJumpClip( input.forwardmove, input.rightmove, true, true ) );
+		SetJumpPose( player, jkx::DirectionalJumpClip( input.forwardmove, input.rightmove, true, true ) );
 	} else if ( rank > 1 ) {
 		const idMat3 yaw	 = idAngles( 0, angles.yaw, 0 ).ToMat3( );
 		const float	 forward = velocity * yaw[ 0 ];
