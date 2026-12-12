@@ -14147,6 +14147,10 @@ void idPlayer::Think( void ) {
 	const bool requestedZoom =
 		disruptorZoom ? spawnArgs.GetBool( "disruptor_zoom" ) : ( usercmd.buttons & BUTTON_ZOOM ) != 0;
 	bool zoom = requestedZoom && CanZoom( );
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
+		zoom = static_cast<jkxMultiplayerPlayer *>( this )->ScopeZoom( usercmd,
+																	   currentWeapon == idealWeapon && CanZoom( ) );
+	}
 	if ( zoom != zoomed ) {
 		if ( zoom ) {
 			ProcessEvent ( &EV_Player_ZoomIn );
@@ -20225,6 +20229,10 @@ void idPlayer::LocalClientPredictionThink( void ) {
 
 	// zooming
 	bool zoom = (usercmd.buttons & BUTTON_ZOOM) && CanZoom();
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
+		zoom = static_cast<jkxMultiplayerPlayer *>( this )->ScopeZoom( usercmd,
+																	   currentWeapon == idealWeapon && CanZoom( ) );
+	}
 	if ( zoom != zoomed ) {
 		if ( zoom ) {
 			ProcessEvent( &EV_Player_ZoomIn );
@@ -20477,6 +20485,10 @@ void idPlayer::NonLocalClientPredictionThink( void ) {
 
 	// zooming
 	bool zoom = (usercmd.buttons & BUTTON_ZOOM) && CanZoom();
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
+		zoom = static_cast<jkxMultiplayerPlayer *>( this )->ScopeZoom( usercmd,
+																	   currentWeapon == idealWeapon && CanZoom( ) );
+	}
 	if ( zoom != zoomed ) {
 		if ( zoom ) {
 			ProcessEvent( &EV_Player_ZoomIn );

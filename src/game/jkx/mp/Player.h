@@ -1,8 +1,10 @@
 #pragma once
+#include "../jk2mp/Scope.h"
 
 // Owner command state. No handles, entity pointers or presentation clocks.
 namespace jkx {
 struct predictionState_t {
+	disruptorScope_t scope;
 	int	  life			  = 0;
 	int	  forcePower	  = 100;
 	int	  forceRegenTime  = 0;
@@ -38,6 +40,12 @@ public:
 	void BeginMove( idPhysics_Player &physics, const usercmd_t &cmd );
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
 	void ForceImpulse( int impulse );
+
+	bool ScopeLocked( ) const {
+		return predicted.scope.locked;
+	}
+
+	bool ScopeZoom( const usercmd_t &cmd, bool enabled );
 	bool HoldCharge( int start );
 	float ForceSpeedScale( );
 
