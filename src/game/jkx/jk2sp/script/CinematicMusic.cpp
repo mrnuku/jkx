@@ -1,6 +1,6 @@
 #include "Score.h"
-#include "../../Game_local.h"
-#include "../../awakening/PrisonAlarms.h"
+#include "../../../Game_local.h"
+#include "../../../awakening/PrisonAlarms.h"
 #include "CinematicMusic.h"
 
 CLASS_DECLARATION( idEntity, jkxCinematicMusic )

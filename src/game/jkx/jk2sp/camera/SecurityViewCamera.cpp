@@ -1,4 +1,4 @@
-#include "../../Game_local.h"
+#include "../../../Game_local.h"
 #include "SecurityViewCamera.h"
 
 CLASS_DECLARATION( idCamera, jkxSecurityViewCamera )

@@ -1,10 +1,10 @@
-#include "../../Game_local.h"
-#include "../../../framework/GameDirPolicy.h"
-#include "../../Projectile.h"
-#include "../../vehicle/VehicleStatic.h"
+#include "../../../Game_local.h"
+#include "../../../../framework/GameDirPolicy.h"
+#include "../../../Projectile.h"
+#include "../../../vehicle/VehicleStatic.h"
 #include "Relay.h"
 #include "ScriptRunner.h"
-#include "../vehicle/Emplaced.h"
+#include "../../vehicle/Emplaced.h"
 
 const idEventDef EV_RelayExecute( "<jkxRelayExecute>", "E" );
 

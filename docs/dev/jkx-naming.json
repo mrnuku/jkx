@@ -6,15 +6,15 @@
       "new": "jkxMouseCamera",
       "source": "src/game/Camera.h",
       "base": "idCamera",
-      "header": "src/game/jkx/camera/MouseCamera.h",
-      "implementation": "src/game/jkx/camera/MouseCamera.cpp"
+      "header": "src/game/jkx/jk2sp/camera/MouseCamera.h",
+      "implementation": "src/game/jkx/jk2sp/camera/MouseCamera.cpp"
     },
     "idJKXSecurityCamera": {
       "new": "jkxSecurityViewCamera",
       "source": "src/game/Camera.h",
       "base": "idCamera",
-      "header": "src/game/jkx/camera/SecurityViewCamera.h",
-      "implementation": "src/game/jkx/camera/SecurityViewCamera.cpp"
+      "header": "src/game/jkx/jk2sp/camera/SecurityViewCamera.h",
+      "implementation": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp"
     },
     "idJKXArsenalPickup": {
       "new": "jkxArsenalPickup",
@@ -83,15 +83,15 @@
       "new": "jkxScore",
       "source": "src/game/Sound.cpp",
       "base": "idEntity",
-      "header": "src/game/jkx/script/Score.h",
-      "implementation": "src/game/jkx/script/Score.cpp"
+      "header": "src/game/jkx/jk2sp/script/Score.h",
+      "implementation": "src/game/jkx/jk2sp/script/Score.cpp"
     },
     "idJKXCinematicMusic": {
       "new": "jkxCinematicMusic",
       "source": "src/game/Sound.h",
       "base": "idEntity",
-      "header": "src/game/jkx/script/CinematicMusic.h",
-      "implementation": "src/game/jkx/script/CinematicMusic.cpp"
+      "header": "src/game/jkx/jk2sp/script/CinematicMusic.h",
+      "implementation": "src/game/jkx/jk2sp/script/CinematicMusic.cpp"
     },
     "idJKXHallTrailPulse": {
       "new": "jkxHallTrailPulse",
@@ -111,22 +111,22 @@
       "new": "jkxCinematicSpawner",
       "source": "src/game/Target.h",
       "base": "idTarget",
-      "header": "src/game/jkx/script/CinematicSpawner.h",
-      "implementation": "src/game/jkx/script/CinematicSpawner.cpp"
+      "header": "src/game/jkx/sp/script/CinematicSpawner.h",
+      "implementation": "src/game/jkx/sp/script/CinematicSpawner.cpp"
     },
     "idTarget_JKXRelay": {
       "new": "jkxRelay",
       "source": "src/game/Target.h",
       "base": "idTarget",
-      "header": "src/game/jkx/script/Relay.h",
-      "implementation": "src/game/jkx/script/Relay.cpp"
+      "header": "src/game/jkx/sp/script/Relay.h",
+      "implementation": "src/game/jkx/sp/script/Relay.cpp"
     },
     "idTarget_JKXScriptRunner": {
       "new": "jkxScriptRunner",
       "source": "src/game/Target.h",
       "base": "idTarget",
-      "header": "src/game/jkx/script/ScriptRunner.h",
-      "implementation": "src/game/jkx/script/ScriptRunner.cpp"
+      "header": "src/game/jkx/sp/script/ScriptRunner.h",
+      "implementation": "src/game/jkx/sp/script/ScriptRunner.cpp"
     },
     "idJKXCeilingTurret": {
       "new": "jkxCeilingTurret",

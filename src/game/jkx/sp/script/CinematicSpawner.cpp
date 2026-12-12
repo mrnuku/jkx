@@ -1,7 +1,7 @@
-#include "../../Game_local.h"
-#include "../../../framework/GameDirPolicy.h"
-#include "../../Projectile.h"
-#include "../../vehicle/VehicleStatic.h"
+#include "../../../Game_local.h"
+#include "../../../../framework/GameDirPolicy.h"
+#include "../../../Projectile.h"
+#include "../../../vehicle/VehicleStatic.h"
 #include "CinematicSpawner.h"
 
 CLASS_DECLARATION( idTarget, jkxCinematicSpawner )
@@ -51,7 +51,7 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 			return;
 		}
 	}
-	idDict args;
+	idDict		  args;
 	const idDict *definition = gameLocal.FindEntityDefDict( actorDef, false );
 	const int	  variants	 = definition != NULL ? definition->GetInt( "spawn_variants" ) : 0;
 	if ( variants > 0 ) {

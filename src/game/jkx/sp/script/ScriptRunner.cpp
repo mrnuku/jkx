@@ -1,7 +1,7 @@
-#include "../../Game_local.h"
-#include "../../../framework/GameDirPolicy.h"
-#include "../../Projectile.h"
-#include "../../vehicle/VehicleStatic.h"
+#include "../../../Game_local.h"
+#include "../../../../framework/GameDirPolicy.h"
+#include "../../../Projectile.h"
+#include "../../../vehicle/VehicleStatic.h"
 #include "ScriptRunner.h"
 
 const idEventDef EV_RunnerExecute( "<jkxRunnerExecute>", "E" );
