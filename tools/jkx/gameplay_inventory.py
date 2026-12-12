@@ -93,8 +93,23 @@ def owner(path):
 def symbol(node):
     while node and node.type not in ("identifier", "field_identifier", "qualified_identifier",
                                       "destructor_name", "operator_name", "type_identifier"):
-        node = node.child_by_field_name("declarator") or node.child_by_field_name("name")
+        if node.type == "parenthesized_declarator" and node.named_child_count == 1:
+            node = node.named_child(0)
+        else:
+            node = node.child_by_field_name("declarator") or node.child_by_field_name("name")
     return node.text.decode(errors="replace") if node else ""
+
+
+def declaration_kind(declarator, kind):
+    """Distinguish member data and callbacks from function prototypes."""
+    while declarator:
+        if declarator.type == "function_declarator":
+            inner = declarator.child_by_field_name("declarator")
+            if inner and inner.type != "parenthesized_declarator":
+                return "prototype"
+            break
+        declarator = declarator.child_by_field_name("declarator")
+    return kind
 
 
 def index(path):
@@ -107,6 +122,13 @@ def index(path):
                 names = [node.text.decode(errors="replace").split("->")[-1].split(".")[-1]]
             else:
                 decls = node.children_by_field_name("declarator")
+                if decls and kind in ("field", "variable"):
+                    for decl in decls:
+                        name = symbol(decl)
+                        if name:
+                            entries.append((node.start_point.row + 1, declaration_kind(decl, kind),
+                                            name, node.end_point.row + 1))
+                    continue
                 names = [symbol(d) for d in decls] if decls else [symbol(node)]
             for name in names:
                 if name:
@@ -131,7 +153,7 @@ def refresh(report, data, write):
     def resolve(m):
         label, path, number = m.groups()
         line = int(number)
-        if not Path(path).is_file():
+        if line < 1 or not Path(path).is_file():
             errors.append(m[0])
             return m[0]
         name = label.strip(chr(96))
@@ -152,7 +174,7 @@ def refresh(report, data, write):
                     line = min(hits, key=lambda x: abs(x - line))
                 else:
                     errors.append(m[0])
-        if line > len(content):
+        if line < 1 or line > len(content):
             errors.append(m[0])
         return f"[{label}](../../{path}#L{line})"
 
@@ -186,7 +208,9 @@ NATIVE = {
 }
 
 
-def disposition(path, group, refs):
+def disposition(path, group, refs, functions):
+    if path == "src/game/ai/AI_events.cpp":
+        return "Inherited dispatch, include only"
     stem = Path(path).stem.lower()
     if group == "Outcast":
         if stem in MISSING_AI:
@@ -199,6 +223,8 @@ def disposition(path, group, refs):
             return "Partial via conversion and SDK scripts"
     if group == "Converter":
         return "Conversion input or binding"
+    if not refs and path.endswith((".h", ".hpp")) and group != "Converter" and "/icarus/" not in path:
+        return "Unreviewed inline definitions" if functions else "Declarations and data"
     return "Crosswalk reference" if refs else "Indexed only"
 
 
@@ -247,13 +273,13 @@ def main():
             "9453fe45b before attributing a method to JKX.", "",
             " · ".join(f"[{r.title()}](jkx-{r}-source-inventory.md)" for r in REPORTS), "",
             "Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. "
-            "The local JSON records start line, kind, name and end line for definitions, fields, variables, "
+            "The local JSON records start line, kind, name and end line for definitions, fields, prototypes, variables, "
             "parameters, enums, constants and calls. The C++ syntax parser sees inactive branches and macros. "
             "Counts describe source coverage, not verified behavior. The owner is a starting point for mixed files.", "",
             "Cited counts function starts with an exact line reference in the eleven crosswalks. "
             "SDK touched counts functions intersecting at least one current upstream-diff line. "
             "This includes modifications inside inherited functions and excludes pure deletions. "
-            "Indexed only means there is no linked line in a crosswalk. Missing specialized AI "
+            "Uncited headers are split by the presence of parsed function bodies. Fields exclude method prototypes. Missing specialized AI "
             "uses the non-Jedi dispatch audit. A Q4 replacement names the host service, without "
             "claiming that every retail decision in the file is represented.", "",
             "| Source | File | Primary review | Disposition | Functions | Cited | SDK touched | Fields |",
@@ -268,7 +294,7 @@ def main():
             touched = sum(not changed[path].isdisjoint(range(a, b + 1)) for a, b in functions)
         area = owner(path)
         rows.append(f"| {group} | [{path}](../../{path}) | [{area}](jkx-{area}-source-inventory.md) | "
-                    f"{disposition(path, group, refs)} | {len(functions)} | {cited} | {touched} | {fields} |")
+                    f"{disposition(path, group, refs, functions)} | {len(functions)} | {cited} | {touched} | {fields} |")
     output = DOC / "jkx-gameplay-inventory.md"
     content = "\n".join(rows) + "\n"
     if args.write:
