@@ -298,7 +298,8 @@ void jkxNPC::Commander( jk2::squad_t &group ) {
 		return;
 	}
 	group.nextDecision = gameLocal.time + 100;
-	if ( jk2::SquadEnemyContact( gameLocal.time, group.lastSeenEnemyTime ) == jk2::enemyContact_t::DISSOLVE ) {
+	if ( jkx::SquadEnemyContact( gameLocal.time, group.lastSeenEnemyTime, GetGameTitle( ) == jkx::GAME_JK3 ) ==
+		 jkx::enemyContact_t::DISSOLVE ) {
 		const int enemyNode = enemy.ent->IsType( idActor::Type )
 								  ? jk2::NearestWaypoint( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), -1 )
 								  : -1;
@@ -613,8 +614,8 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 			return;
 		}
 	}
-	if ( !hitFlags &&
-		 jk2::SquadEnemyContact( gameLocal.time, group.lastSeenEnemyTime ) == jk2::enemyContact_t::SCOUT ) {
+	if ( !hitFlags && jkx::SquadEnemyContact( gameLocal.time, group.lastSeenEnemyTime,
+											  GetGameTitle( ) == jkx::GAME_JK3 ) == jkx::enemyContact_t::SCOUT ) {
 		ReleaseCombatPoint( );
 		if ( move.moveCommand != MOVE_TO_POSITION || !move.moveDest.Compare( group.enemyLastSeenPos, 0.01f ) ) {
 			if ( MoveTo( group.enemyLastSeenPos, 16 ) ) {
@@ -623,7 +624,8 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 		}
 		return;
 	}
-	if ( !hitFlags && group.lastClearShotTime < gameLocal.time - 5000 && !spawnArgs.GetInt( "cp_point" ) &&
+	if ( !hitFlags && GetGameTitle( ) == jkx::GAME_JK2 && group.lastClearShotTime < gameLocal.time - 5000 &&
+		 !spawnArgs.GetInt( "cp_point" ) &&
 		 ( gameLocal.time < spawnArgs.GetInt( "roamTime" ) ||
 		   jk2::RandomInteger( gameLocal.random, group.members.Num( ) + 1 ) ) ) {
 		return;

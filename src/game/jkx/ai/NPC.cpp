@@ -624,7 +624,7 @@ void jkxNPC::Think( ) {
 	}
 	const idAngles before( lookAng.pitch, move.current_yaw, 0 );
 	ThinkNPC( );
-	jk2::RecordSightTurn( *this, before, idAngles( lookAng.pitch, move.current_yaw, 0 ) );
+	jkx::RecordSightTurn( *this, before, idAngles( lookAng.pitch, move.current_yaw, 0 ) );
 }
 
 bool jkxNPC::DoDormantTests( ) {
@@ -862,7 +862,7 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 				gameLocal.time >= spawnArgs.GetInt( "sleepCheckTime" ) ) {
 		spawnArgs.SetInt( "sleepCheckTime", gameLocal.time + 100 );
 		// Retail G_CheckAlertEvents queries both senses even for NPC_BSSleep.
-		if ( jk2::CheckAlertEvents( *this ) ) {
+		if ( jkx::CheckAlertEvents( *this ) ) {
 			ActivateBehaviorSlot( "awakescript" );
 		}
 	}
@@ -1581,10 +1581,10 @@ idEntity *jkxNPC::AlertOpponent( bool following ) {
 	if ( spawnArgs.GetBool( "ignore_alerts" ) || !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
 		return NULL;
 	}
-	const jk2::alertEvent_t *event = following
-										 ? jk2::CheckAlertEvents( *this )
-										 : jk2::CheckAlertEvents( *this, -1, jk2::alertLevel_t::DISCOVERED, true );
-	if ( !event || ( following && event->level < jk2::alertLevel_t::SUSPICIOUS ) ||
+	const jkx::alertEvent_t *event = following
+										 ? jkx::CheckAlertEvents( *this )
+										 : jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::DISCOVERED, true );
+	if ( !event || ( following && event->level < jkx::alertLevel_t::SUSPICIOUS ) ||
 		 ( !following && event->id == spawnArgs.GetInt( "lastAlertID", "-1" ) ) ) {
 		return NULL;
 	}
@@ -1656,7 +1656,7 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 	}
 	const jk2::notice_t notice =
 		jk2::RateTrooperSight( distance / visRange, 1 - yaw / hfov, 1 - pitch / vfov, light,
-							   target.GetPhysics( )->GetLinearVelocity( ).Length( ) / 250.0f, jk2::SightTurn( target ),
+							   target.GetPhysics( )->GetLinearVelocity( ).Length( ) / 250.0f, jkx::SightTurn( target ),
 							   visibilityLoss, target.IsCrouching( ) );
 	if ( notice == jk2::notice_t::REALIZED ) {
 		return NoticeEnemy( target, DecisionDelay( 500, 2500 ) );

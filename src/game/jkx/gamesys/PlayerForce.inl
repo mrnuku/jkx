@@ -347,9 +347,9 @@ void idPlayer::ForceTelepathy( ) {
 		gesture = "BOTH_MINDTRICK2";
 		if ( powerLevel > 1 && trace.fraction * 2048.0f > 64.0f ) {
 			playTouch = true;
-			jk2::AddAlertEvent( *this, trace.endpos, 512.0f, jk2::alertLevel_t::SUSPICIOUS, jk2::alertType_t::SOUND,
+			jkx::AddAlertEvent( *this, trace.endpos, 512.0f, jkx::alertLevel_t::SUSPICIOUS, jkx::alertType_t::SOUND,
 								true );
-			jk2::AddAlertEvent( *this, trace.endpos, 512.0f, jk2::alertLevel_t::SUSPICIOUS, jk2::alertType_t::SIGHT,
+			jkx::AddAlertEvent( *this, trace.endpos, 512.0f, jkx::alertLevel_t::SUSPICIOUS, jkx::alertType_t::SIGHT,
 								false, 50.0f );
 		} else {
 			if ( debug && powerLevel > 1 ) {

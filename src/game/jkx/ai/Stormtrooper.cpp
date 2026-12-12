@@ -191,13 +191,13 @@ void jkxStormtrooper::InvestigateEvent( const idVec3 &position, int level ) {
 	const bool searching = spawnArgs.GetInt( "investigateUntil" ) > gameLocal.time;
 	const int  count	 = Min( 4, spawnArgs.GetInt( "investigateCount" ) + ( searching ? 2 : 1 ) );
 	idVec3	   goal		 = position;
-	const bool walk		 = level > int( jk2::alertLevel_t::MINOR ) && count > 1 && RangedChaseEnabled( ) &&
+	const bool walk		 = level > int( jkx::alertLevel_t::MINOR ) && count > 1 && RangedChaseEnabled( ) &&
 						   InvestigationDestination( position, goal );
 	spawnArgs.SetInt( "investigateCount", count );
 	spawnArgs.SetVector( "investigateGoal", walk ? goal : position );
 	spawnArgs.SetInt( "pauseTime", gameLocal.time );
 	const int duration =
-		level >= int( jk2::alertLevel_t::DANGER ) ? DecisionDelay( 500, 2500 ) : count * ( walk ? 5000 : 1000 );
+		level >= int( jkx::alertLevel_t::DANGER ) ? DecisionDelay( 500, 2500 ) : count * ( walk ? 5000 : 1000 );
 	spawnArgs.SetInt( "investigateUntil", gameLocal.time + duration );
 	spawnArgs.SetBool( "investigateWalk", walk );
 	PlayCombatVoice( "suspicious" );
@@ -237,14 +237,14 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 	if ( !sleeping && spawnArgs.GetBool( "ignore_alerts" ) ) {
 		return false;
 	}
-	const jk2::alertEvent_t *event =
-		jk2::CheckAlertEvents( *this, sleeping ? -1 : spawnArgs.GetInt( "lastAlertID", "-1" ) );
+	const jkx::alertEvent_t *event =
+		jkx::CheckAlertEvents( *this, sleeping ? -1 : spawnArgs.GetInt( "lastAlertID", "-1" ) );
 	if ( event == NULL ) {
 		return false;
 	}
 	if ( sleeping ) {
 		idPlayer *player = gameLocal.GetLocalPlayer( );
-		if ( look && event->level == jk2::alertLevel_t::DISCOVERED && player && player->health > 0 ) {
+		if ( look && event->level == jkx::alertLevel_t::DISCOVERED && player && player->health > 0 ) {
 			return SetEnemy( player );
 		}
 		if ( ActivateBehaviorSlot( "awakescript" ) ) {
@@ -266,7 +266,7 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		return false;
 	}
 	spawnArgs.SetInt( "lastAlertID", event->id );
-	if ( look && event->level == jk2::alertLevel_t::DISCOVERED ) {
+	if ( look && event->level == jkx::alertLevel_t::DISCOVERED ) {
 		idEntityPtr<idEntity> owner;
 		owner.SetSpawnId( event->ownerSpawnId );
 		idEntity *entity = owner.GetEntity( );
@@ -275,13 +275,13 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 			return false;
 		}
 		if ( NoticeEnemy( *static_cast<idActor *>( entity ), DecisionDelay( 500, 2500 ) ) ) {
-			if ( event->type == jk2::alertType_t::SOUND ) {
+			if ( event->type == jkx::alertType_t::SOUND ) {
 				spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 500, 2500 ) );
 			}
 			return true;
 		}
 	}
-	if ( event->type == jk2::alertType_t::SOUND ||
+	if ( event->type == jkx::alertType_t::SOUND ||
 		 event->addLight + jk2::DirectedLightLevel( event->position ) * 255 >= DecisionDelay( 30, 180 ) ) {
 		InvestigateEvent( event->position, static_cast<int>( event->level ) );
 		if ( DebugActions( ) ) {
@@ -289,7 +289,7 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 			owner.SetSpawnId( event->ownerSpawnId );
 			gameLocal.Printf( "ST_INVESTIGATE t=%d actor=%s owner=%s type=%s level=%d walk=%d enemy=%s\n",
 							  gameLocal.time, GetName( ), owner.GetEntity( ) ? owner.GetEntity( )->GetName( ) : "none",
-							  event->type == jk2::alertType_t::SOUND ? "sound" : "sight", int( event->level ),
+							  event->type == jkx::alertType_t::SOUND ? "sound" : "sight", int( event->level ),
 							  int( spawnArgs.GetBool( "investigateWalk" ) ),
 							  enemy.ent ? enemy.ent->GetName( ) : "none" );
 		}

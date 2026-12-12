@@ -4,7 +4,7 @@
 #include "SightGrid.h"
 #include "Waypoints.h"
 
-namespace jk2 {
+namespace jkx {
 
 static idStaticList<alertEvent_t, 32> alerts;
 static int							  nextAlertId;
@@ -32,7 +32,7 @@ float SightTurn( const idActor &actor ) {
 }
 
 void ThrownSaberAlert( idActor &owner, const idVec3 &position, float bladeLength ) {
-	if ( bladeLength > 0.0f && RandomInteger( gameLocal.random, 11 ) == 0 ) {
+	if ( bladeLength > 0.0f && jk2::RandomInteger( gameLocal.random, 11 ) == 0 ) {
 		AddAlertEvent( owner, position, 3.0f * bladeLength, alertLevel_t::DANGER, alertType_t::SIGHT, false, 100.0f );
 	}
 }
@@ -140,8 +140,8 @@ const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId, alertLev
 }
 
 void ClearAlertEvents( ) {
-	ClearSightGrid( );
-	ClearWaypoints( );
+	jk2::ClearSightGrid( );
+	jk2::ClearWaypoints( );
 	alerts.Clear( );
 	nextAlertId = 0;
 }
@@ -170,7 +170,7 @@ void RestoreAlertEvents( idRestoreGame &save ) {
 	int count;
 	save.ReadInt( count );
 	if ( count < 0 || count > alerts.Max( ) ) {
-		save.Error( "Invalid JK2 alert event count %d", count );
+		save.Error( "Invalid mission alert event count %d", count );
 		return;
 	}
 	for ( int i = 0; i < count; ++i ) {

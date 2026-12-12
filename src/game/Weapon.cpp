@@ -4179,9 +4179,9 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		if ( owner == gameLocal.GetLocalPlayer( ) && sharedWeapon != jk2::weapon_t::WP_TRIP_MINE &&
 			 sharedWeapon != jk2::weapon_t::WP_DET_PACK ) {
 			const float radius = sharedWeapon == jk2::weapon_t::WP_DISRUPTOR ? 50.0f : 256.0f;
-			jk2::AddAlertEvent( *owner, muzzleOrigin, radius, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SOUND );
-			jk2::AddAlertEvent( *owner, muzzleOrigin, radius * 2.0f, jk2::alertLevel_t::DISCOVERED,
-								jk2::alertType_t::SIGHT );
+			jkx::AddAlertEvent( *owner, muzzleOrigin, radius, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SOUND );
+			jkx::AddAlertEvent( *owner, muzzleOrigin, radius * 2.0f, jkx::alertLevel_t::DISCOVERED,
+								jkx::alertType_t::SIGHT );
 		}
 		weaponPresentation.Fired( *owner, weaponDef->dict, altAttack, muzzleOrigin, muzzleAxis,
 								  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );

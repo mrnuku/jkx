@@ -1334,9 +1334,9 @@ bool jkx::HandleHiltImpact( idActor &owner, const trace_t &trace, const idVec3 &
 	if ( target == NULL || !target->fl.takedamage || target->health <= 0 ||
 		 !target->spawnArgs.GetBool( "breakable" ) ) {
 		if ( owner.IsType( idPlayer::Type ) ) {
-			const jk2::alertLevel_t level = lit ? jk2::alertLevel_t::DISCOVERED : jk2::alertLevel_t::SUSPICIOUS;
-			jk2::AddAlertEvent( owner, trace.endpos, 128.0f, level, jk2::alertType_t::SOUND );
-			jk2::AddAlertEvent( owner, trace.endpos, 256.0f, level, jk2::alertType_t::SIGHT, false,
+			const jkx::alertLevel_t level = lit ? jkx::alertLevel_t::DISCOVERED : jkx::alertLevel_t::SUSPICIOUS;
+			jkx::AddAlertEvent( owner, trace.endpos, 128.0f, level, jkx::alertType_t::SOUND );
+			jkx::AddAlertEvent( owner, trace.endpos, 256.0f, level, jkx::alertType_t::SIGHT, false,
 								lit ? 50.0f : 0.0f );
 		}
 		return false;
@@ -1346,8 +1346,8 @@ bool jkx::HandleHiltImpact( idActor &owner, const trace_t &trace, const idVec3 &
 	target->Damage( &owner, &owner, direction, "damage_saber_brush", amount, INVALID_JOINT );
 	jkx::PlaySaberEntitySparks( trace, *target, direction );
 	if ( owner.IsType( idPlayer::Type ) ) {
-		jk2::AddAlertEvent( owner, trace.endpos, 256.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SOUND );
-		jk2::AddAlertEvent( owner, trace.endpos, 512.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SIGHT, false,
+		jkx::AddAlertEvent( owner, trace.endpos, 256.0f, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SOUND );
+		jkx::AddAlertEvent( owner, trace.endpos, 512.0f, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SIGHT, false,
 							50.0f );
 	}
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {

@@ -1423,7 +1423,7 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 		}
 		savegame.WriteInt( SAVE_LAYOUT );
 		savegame.WriteInt( gameTitle );
-		jk2::SaveAlertEvents( savegame );
+		jkx::SaveAlertEvents( savegame );
 		jk2::SaveSquads( savegame );
 	}
 
@@ -3355,7 +3355,7 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 			return false;
 		}
 		gameTitle = static_cast<jkx::gameTitle_t>( title );
-		jk2::RestoreAlertEvents( savegame );
+		jkx::RestoreAlertEvents( savegame );
 		jk2::RestoreSquads( savegame );
 	}
 
@@ -3900,7 +3900,7 @@ void idGameLocal::MapShutdown( void ) {
 		g_gravity.SetString( gravityBeforeOutcastMap.c_str( ) );
 		gravityBeforeOutcastMap.Clear( );
 	}
-	jk2::ClearAlertEvents( );
+	jkx::ClearAlertEvents( );
 	jk2::ClearSquads( );
 	if ( ( gamestate == GAMESTATE_NOMAP || gamestate == GAMESTATE_UNINITIALIZED ) &&
 		mapFileName.IsEmpty() && gameRenderWorld == NULL ) {

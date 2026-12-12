@@ -1076,7 +1076,7 @@ void jkxWeaponSaber::RunThrownSaber( ) {
 						   saberMoves.FlyingHiltMask( CurrentBladeLength( ) > 0.0f ), owner );
 	position = trace.endpos;
 	if ( !spawnArgs.GetBool( "throw_unlit" ) ) {
-		jk2::ThrownSaberAlert( *owner, position, CurrentBladeLength( ) );
+		jkx::ThrownSaberAlert( *owner, position, CurrentBladeLength( ) );
 	}
 	if ( trace.fraction < 1.0f ) {
 		idEntity *hit = gameLocal.GetTraceEntity( trace );

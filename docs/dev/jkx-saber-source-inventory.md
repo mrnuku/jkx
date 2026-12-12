@@ -214,8 +214,8 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m133"></a>M133 | [`NPC_CheckEnemyStealth`](../../references/OpenJK/codeJK2/game/AI_Stormtrooper.cpp#L501) | [`jkxNPC::CheckEnemyStealth`](../../src/game/jkx/ai/NPC.cpp#L1624) |
 | <a id="m134"></a>M134 | [`NPC_BSST_Attack`](../../references/OpenJK/codeJK2/game/AI_Stormtrooper.cpp#L2399), [`NPC_BSEmplaced`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L1656) | [`jkxNPC::EnemyInSaberDuel`](../../src/game/jkx/ai/NPC_Weapon.cpp#L865), [`jkxNPC::InfantryShotAvailable`](../../src/game/jkx/ai/NPC_Weapon.cpp#L889) |
 | <a id="m135"></a>M135 | [`NPC_Surrender`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L1333), [`NPC_CheckSurrender`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L1357) | [`SurrenderToOpponent`](../../src/game/jkx/ai/SquadTactics.h#L21), [`jkxStormtrooper::CheckSurrender`](../../src/game/jkx/ai/Stormtrooper.cpp#L425), [`CanYieldWeapon`](../../src/game/jkx/ai/SquadTactics.h#L8) |
-| <a id="m136"></a>M136 | [`AI_ValidateGroupMember`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L324), [`AI_RefreshGroup`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L709) | [`AllowsSquadWeapon`](../../src/game/jkx/ai/SquadTactics.h#L79), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L110) |
-| <a id="m137"></a>M137 | [`ST_Commander`](../../references/OpenJK/codeJK2/game/AI_Stormtrooper.cpp#L1715) | [`jkxNPC::AssignManeuver`](../../src/game/jkx/ai/Squad.cpp#L560), [`UnderFirePointFlags`](../../src/game/jkx/ai/SquadTactics.h#L83), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L110) |
+| <a id="m136"></a>M136 | [`AI_ValidateGroupMember`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L324), [`AI_RefreshGroup`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L709) | [`AllowsSquadWeapon`](../../src/game/jkx/ai/SquadTactics.h#L86), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L117) |
+| <a id="m137"></a>M137 | [`ST_Commander`](../../references/OpenJK/codeJK2/game/AI_Stormtrooper.cpp#L1715) | [`jkxNPC::AssignManeuver`](../../src/game/jkx/ai/Squad.cpp#L561), [`UnderFirePointFlags`](../../src/game/jkx/ai/SquadTactics.h#L90), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L117) |
 | <a id="m138"></a>M138 | [`NPC_BSFollowLeader`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L543) | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1165), [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4705) |
 | <a id="m139"></a>M139 | [`CG_DrawHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L748), [`CG_DrawAmmo`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L344) | [`DrawClassicHud`](../../src/game/jkx/gamesys/ClassicHud.inl#L213) |
 | <a id="m140"></a>M140 | [`G_MissileImpact`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L550), [`G_RunMissile`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L1166) | [`idProjectile::Collide`](../../src/game/Projectile.cpp#L952), [`idProjectile::RedirectSaberBolt`](../../src/game/Projectile.cpp#L2085) |
@@ -1557,7 +1557,7 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 560 | [`jkxNPC::AssignManeuver`](../../src/game/jkx/ai/Squad.cpp#L560) | [M137](#m137) · Retained · component of paired rule |
+| 561 | [`jkxNPC::AssignManeuver`](../../src/game/jkx/ai/Squad.cpp#L561) | [M137](#m137) · Retained · component of paired rule |
 
 ### [src/game/jkx/ai/SquadTactics.h](../../src/game/jkx/ai/SquadTactics.h)
 
@@ -1565,9 +1565,9 @@ Declaration, data table or other file-level reference.
 |---:|---|---|
 | 8 | [`CanYieldWeapon`](../../src/game/jkx/ai/SquadTactics.h#L8) | [M135](#m135) · Retained · component of paired rule |
 | 21 | [`SurrenderToOpponent`](../../src/game/jkx/ai/SquadTactics.h#L21) | [M135](#m135) · Retained · component of paired rule |
-| 79 | [`AllowsSquadWeapon`](../../src/game/jkx/ai/SquadTactics.h#L79) | [M136](#m136) · Retained · component of paired rule |
-| 83 | [`UnderFirePointFlags`](../../src/game/jkx/ai/SquadTactics.h#L83) | [M137](#m137) · Retained · component of paired rule |
-| 110 | [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L110) | [M136](#m136), [M137](#m137) · Retained · component of paired rule |
+| 86 | [`AllowsSquadWeapon`](../../src/game/jkx/ai/SquadTactics.h#L86) | [M136](#m136) · Retained · component of paired rule |
+| 90 | [`UnderFirePointFlags`](../../src/game/jkx/ai/SquadTactics.h#L90) | [M137](#m137) · Retained · component of paired rule |
+| 117 | [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L117) | [M136](#m136), [M137](#m137) · Retained · component of paired rule |
 
 ### [src/game/jkx/ai/Stormtrooper.cpp](../../src/game/jkx/ai/Stormtrooper.cpp)
 
