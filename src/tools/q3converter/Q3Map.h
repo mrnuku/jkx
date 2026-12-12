@@ -142,6 +142,7 @@ struct mapScriptRunner_t {
 	bool				 campaignBoundary;
 	int	  triggerModel;
 	int					 navigationObstacleModel;
+	bool				  toggleFloor;
 	int					 toggleActorClipModel;
 	char				 locationName[ 128 ];
 	float				 locationBounds[ 2 ][ 3 ];

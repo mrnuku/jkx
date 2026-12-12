@@ -10346,6 +10346,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				runner.usableModel	 = modelIndex;
 				runner.scriptedMover = mover || ( usable && runner.scriptTargetName[ 0 ] );
 				runner.inactive		 = usable && ( flags == 1 || flags == 17 );
+				// STARTOFF | BLOCKCHECK collision brushes become walkable when enabled.
+				runner.toggleFloor = usable && !runner.scriptedMover && flags == 17 && model.surfaceCount == 0;
 				if ( breakable ) {
 					float health;
 					if ( flags != 2128 || !entities.Scalar( i, "health", health, found ) || !found || health < 1 ||
