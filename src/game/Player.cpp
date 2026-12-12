@@ -7,6 +7,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/mp/Player.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/sp/hud/Datapad.h"
@@ -13228,6 +13229,11 @@ void idPlayer::Move( void ) {
 
 	physicsObj.SetDebugLevel( g_debugMove.GetBool() );
 	usercmd_t  moveInput   = usercmd;
+	jkxMultiplayerPlayer *networkPlayer =
+		IsType( jkxMultiplayerPlayer::GetClassType( ) ) ? static_cast<jkxMultiplayerPlayer *>( this ) : NULL;
+	if ( networkPlayer ) {
+		networkPlayer->BeginMove( physicsObj, moveInput );
+	}
 	const bool rollAllowed = jk2 && pm_thirdPerson.GetBool( ) && !zoomed && !noclip && !spectating && health > 0 &&
 							 !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
 							 privateCameraView == NULL && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
@@ -13316,6 +13322,9 @@ void idPlayer::Move( void ) {
 		RunPhysics();
 	}
 
+	if ( networkPlayer ) {
+		networkPlayer->EndMove( physicsObj, oldOrigin );
+	}
 	if ( slowFall ) {
 		physicsObj.SetGravity( gravity );
 	}

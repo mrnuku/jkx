@@ -1,5 +1,8 @@
 #include "../../Game_local.h"
 #include "Player.h"
+#include "../jk2mp/Movement.h"
+
+static idCVar d_predictionLog( "d_predictionLog", "0", CVAR_GAME | CVAR_BOOL, "Trace JKX multiplayer prediction" );
 
 CLASS_DECLARATION( idPlayer, jkxMultiplayerPlayer )
 END_CLASS
@@ -42,4 +45,59 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	idPlayer::ReadFromSnapshot( msg );
 	predicted.Read( msg );
+}
+
+void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, const usercmd_t &cmd ) {
+	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
+		predicted.jumping	 = false;
+		predicted.levitating = false;
+		return;
+	}
+	const float gravity = physics.GetGravity( ).Length( );
+	if ( gravity <= 0 ) {
+		return;
+	}
+	physics.SetMaxJumpHeight( jkx::normalJumpVelocity * jkx::normalJumpVelocity / ( 2 * gravity ) );
+	physics.SetMaxStepHeight( 18.0f );
+	if ( gameLocal.isClient && !IsLocalClient( ) ) {
+		return;
+	}
+	if ( !predicted.levitating && predicted.forcePower < 100 && predicted.forceRegenTime < gameLocal.time ) {
+		predicted.forcePower++;
+		predicted.forceRegenTime = gameLocal.time + 200;
+	}
+	if ( !predicted.jumping || physics.OnLadder( ) || physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ) {
+		return;
+	}
+	const idVec3 up		  = -physics.GetGravityNormal( );
+	const float	 height	  = physics.GetOrigin( ) * up - predicted.jumpStart;
+	const idVec3 velocity = physics.GetLinearVelocity( );
+	const float	 speed	  = velocity * up;
+	const int	 rank	  = spawnArgs.GetInt( "force_jump_level" );
+	const float	 next = jkx::ForceJumpVelocity( rank, height, speed, cmd.upmove >= 10, gameLocal.time,
+												predicted.forcePower, predicted.jumpDrainTime, predicted.levitating );
+	if ( next != speed ) {
+		physics.SetLinearVelocity( velocity + up * ( next - speed ) );
+	}
+	if ( cmd.upmove < 10 || speed <= 0 || height < 0 ) {
+		predicted.jumping = false;
+	}
+}
+
+void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin ) {
+	if ( gameLocal.isClient && !IsLocalClient( ) ) {
+		return;
+	}
+	if ( physics.HasJumped( ) && health > 0 && !spectating && !noclip ) {
+		predicted.jumpStart = origin * -physics.GetGravityNormal( );
+		predicted.jumping	= true;
+	} else if ( physics.HasWalkableSupport( ) ) {
+		predicted.jumping	 = false;
+		predicted.levitating = false;
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_MOVE client=%d life=%d frame=%d replay=%d up=%d z=%.2f jump=%d force=%d energy=%d\n",
+						  entityNumber, predicted.life, gameLocal.framenum, !gameLocal.isNewFrame, usercmd.upmove,
+						  physics.GetOrigin( ).z, predicted.jumping, predicted.levitating, predicted.forcePower );
+	}
 }

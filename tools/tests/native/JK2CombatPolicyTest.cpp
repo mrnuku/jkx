@@ -1,4 +1,5 @@
 #include "src/game/jkx/GameVariant.h"
+#include "src/game/jkx/jk2mp/Movement.h"
 using jkx::gameVariant_t;
 static_assert( jkx::GameVariant( jkx::GAME_JK2, false ) == gameVariant_t::JK2SP );
 static_assert( jkx::GameVariant( jkx::GAME_JK2, true ) == gameVariant_t::JK2MP );
@@ -1038,6 +1039,23 @@ static bool CheckGalakSaberDamage( ) {
 }
 
 int main( ) {
+	for ( int rank = 0; rank <= 3; rank++ ) {
+		int			power	 = 100;
+		int			deadline = 0;
+		bool		active	 = false;
+		const float speed	 = jkx::ForceJumpVelocity( rank, 33, 180, true, 100, power, deadline, active );
+		if ( active != ( rank > 0 ) || ( rank == 0 ? speed != 180 : speed <= 225 ) ) {
+			return 1;
+		}
+		if ( rank > 0 ) {
+			jkx::ForceJumpVelocity( rank, 45, speed, true, 116, power, deadline, active );
+			if ( power != 95 || deadline != ( rank == 1 ? 316 : 416 ) ||
+				 jkx::ForceJumpVelocity( rank, 60, speed, false, 132, power, deadline, active ) != 225 ||
+				 power != 95 ) {
+				return 1;
+			}
+		}
+	}
 	const int nextPacket = jk2::StationDeadline( 500, true );
 	const int done		 = jk2::StationDeadline( 500, false );
 	if ( jk2::StationReady( 600, nextPacket ) || !jk2::StationReady( 601, nextPacket ) ||
