@@ -69,6 +69,7 @@ const idEventDef		AI_SetActor( "jkxSetActor", "sf", 'd' );
 static const idEventDef EV_LoopSound( "jkxLoopSound", "s", 'd' );
 const idEventDef		EV_Objective( "jkxObjective", "sd", 'd' );
 const idEventDef		EV_SetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
+const idEventDef		EV_MakeNonSolid( "jkxMakeNonSolid", NULL, 'd' );
 const idEventDef		EV_SetBrushVisible( "jkxSetBrushVisible", "f", 'd' );
 static const idEventDef EV_CrystalProperty( "jkxCrystalProperty", "df", 'd' );
 const idEventDef		AI_StartNavGoal( "jkxStartNavGoal", "s", 'd' );
@@ -200,6 +201,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_Objective, idEntity::Event_Objective )
 	EVENT( EV_LoopSound, idEntity::Event_LoopSound )
 	EVENT( EV_SetBrushFrame, idEntity::Event_SetBrushFrame )
+	EVENT( EV_MakeNonSolid, idEntity::Event_MakeNonSolid )
 	EVENT( EV_SetBrushVisible, idEntity::Event_SetBrushVisible )
 	EVENT( EV_CrystalProperty, idEntity::Event_CrystalProperty )
 	EVENT( AI_NavGoalStatus, idEntity::Event_NavGoalUnsupported )

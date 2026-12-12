@@ -13039,7 +13039,11 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 				  WriteIcarusScript( view, stem, file, result, CollectIcarusSound, &sounds, actorSpawn ) &&
 				  file->Sync( );
 	}
-	if ( !success && result.opcode == ravenIcarus::ID_RUN && !result.writeFailed ) {
+	icarusInstruction_t unresolved;
+	const bool callback = !success && view.AcademySource( ) && !actorSpawn && result.opcode == ravenIcarus::ID_SET &&
+						  view.ReadInstruction( result.offset, unresolved ) &&
+						  view.LiteralDependency( unresolved ) != NULL;
+	if ( !success && !result.writeFailed && ( result.opcode == ravenIcarus::ID_RUN || callback ) ) {
 		sounds.entries.Clear( );
 		sounds.linked					= true;
 		campaignRunContext_t runContext = { assets, workBudget };

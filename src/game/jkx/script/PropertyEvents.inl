@@ -67,6 +67,16 @@ void idEntity::Event_CrystalProperty( int property, float value ) {
 	idThread::ReturnInt( 1 );
 }
 
+void idEntity::Event_MakeNonSolid( ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET || GetPhysics( ) == NULL ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	// Q3_SetSolid retains projectile contact on a visible non-blocking model.
+	GetPhysics( )->SetContents( IsHidden( ) ? 0 : CONTENTS_CORPSE );
+	idThread::ReturnInt( 1 );
+}
+
 void idEntity::Event_SetBrushVisible( float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !spawnArgs.GetBool( "shader_frames" ) || ( value != 0 && value != 1 ) ) {

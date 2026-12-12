@@ -644,6 +644,7 @@ protected:
 	void Event_Objective( const char *id, int action );
 	void Event_LoopSound( const char *sample );
 	void Event_SetBrushFrame( int setMode, float value );
+	void Event_MakeNonSolid( );
 	void Event_SetBrushVisible( float value );
 	void Event_CrystalProperty( int property, float value );
 	void Event_NavGoalUnsupported( const char *goalName );

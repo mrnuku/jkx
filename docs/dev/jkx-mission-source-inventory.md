@@ -145,3 +145,7 @@ Shared ICARUS opcodes have title-specific operands. Follow opening → intro →
 ### Academy objective tables
 
 `convert_yavin.py presentation` imports the four retail languages for YAVIN1_OBJ1/2 and MISSIONFAILED_ROSH from Academy STR tables. `FormatObjective` validates Academy names and `idPlayer::SetObjective` and `RefreshObjectives` select the mission table. `roshhelp` now reaches SET_ANGERSCRIPT at 3521. `intro2` accepts the lower-only zero hold at 1405 but still requires standalone CAMERA ENABLE at 77. No live Luke leg-release qualification yet.
+
+### Dynamic callback linkage and tree solidity
+
+`LinkIcarusRun` resolves non-null Academy SET_ANGERSCRIPT dependencies at conversion time. `roshhelp` assigns a qualified child function to `anger_function` for `StartActorCallback`, without calling it immediately. `Event_MakeNonSolid` maps Q3_SetSolid(false) to zero contents when hidden and corpse contents otherwise. Restoring solidity with occupancy checks is still open. Standalone CAMERA ENABLE allocates a reusable native camera before Academy’s first literal MOVE and PAN. INSERT accepts cinematic body animation and its paired hold for the student actors.

@@ -1939,6 +1939,33 @@ void idThread::Event_CameraBegin( const char *tag, float angle ) {
 		ReturnInt( 0 );
 		return;
 	}
+	if ( tag[ 0 ] == '\0' ) {
+		// Academy can enable the camera before its first MOVE/PAN pair.
+		idPlayer *player = gameLocal.GetLocalPlayer( );
+		if ( player == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+			ReturnInt( 0 );
+			return;
+		}
+		const char *name = "q3_ref_tag_";
+		idEntity   *view = gameLocal.FindEntity( name );
+		if ( view == NULL ) {
+			idDict args;
+			args.Set( "classname", "func_cameraview" );
+			args.Set( "name", name );
+			args.SetBool( "ref_tag", true );
+			gameLocal.SpawnEntityDef( args, &view );
+		}
+		idCameraView *camera = TagCamera( view );
+		if ( camera == NULL ) {
+			ReturnInt( 0 );
+			return;
+		}
+		idVec3 origin;
+		idMat3 axis;
+		player->GetViewPos( origin, axis );
+		camera->SetOrigin( origin );
+		camera->SetAxis( axis );
+	}
 	ReturnInt( SetTaggedCamera( tag, angle ) );
 }
 
