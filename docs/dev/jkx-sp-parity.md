@@ -4416,3 +4416,5 @@ Transport depth of field (2026-12-12). The pilot close-up retains the cockpit fr
 ## Mode comparison
 
 The [four reference review](jkx-mp-parity.md) separates campaign evidence from multiplayer candidates. Existing gameplay observations remain SP-only.
+
+Academy-only zero-rank mappings live in jk3sp/script/ForceRanks.h. The shared player event retains actor dispatch, range validation and inventory writes. Positive values for those extra powers remain unsupported.

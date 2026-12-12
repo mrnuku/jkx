@@ -936,6 +936,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/jk2sp/script/CinematicMusic.h](../../src/game/jkx/jk2sp/script/CinematicMusic.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2sp/script/Score.cpp](../../src/game/jkx/jk2sp/script/Score.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 16 | 16 | — | 0 |
 | JKX | [src/game/jkx/jk2sp/script/Score.h](../../src/game/jkx/jk2sp/script/Score.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 14 |
+| JKX | [src/game/jkx/jk3sp/script/ForceRanks.h](../../src/game/jkx/jk3sp/script/ForceRanks.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 0 |
 | JKX | [src/game/jkx/sp/camera/PlayerViewControl.inl](../../src/game/jkx/sp/camera/PlayerViewControl.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 7 | 5 | — | 0 |
 | JKX | [src/game/jkx/sp/script/AffectEvents.inl](../../src/game/jkx/sp/script/AffectEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 9 | 5 | — | 0 |
 | JKX | [src/game/jkx/sp/script/CinematicSpawner.cpp](../../src/game/jkx/sp/script/CinematicSpawner.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
@@ -1192,6 +1193,7 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `gamesys/ShieldContact.h` [`ShieldContactPoint`](../../src/game/jkx/gamesys/ShieldContact.h#L4)
 - `gamesys/ShieldImpact.inl` [`idPlayerView::FreeShieldShell`](../../src/game/jkx/gamesys/ShieldImpact.inl#L30)
 - `jk2sp/camera/MouseCamera.h` [`GetViewEntity`](../../src/game/jkx/jk2sp/camera/MouseCamera.h#L16)
+- `jk3sp/script/ForceRanks.h` [`ClearForceRankJK3`](../../src/game/jkx/jk3sp/script/ForceRanks.h#L5)
 - `sp/camera/PlayerViewControl.inl` [`idPlayer::ClearSecurityCamera`](../../src/game/jkx/sp/camera/PlayerViewControl.inl#L23), [`idPlayer::ApplyRemoteMouseInput`](../../src/game/jkx/sp/camera/PlayerViewControl.inl#L86)
 - `sp/script/AffectEvents.inl` [`idEntity::Event_ScriptSignal`](../../src/game/jkx/sp/script/AffectEvents.inl#L16), [`idEntity::Event_InsertLoopClear`](../../src/game/jkx/sp/script/AffectEvents.inl#L40), [`idEntity::Event_GetLocation`](../../src/game/jkx/sp/script/AffectEvents.inl#L57), [`idEntity::Event_FlushActor`](../../src/game/jkx/sp/script/AffectEvents.inl#L127)
 - `sp/script/PropertyEvents.inl` [`idEntity::Event_SetActorUnsupported`](../../src/game/jkx/sp/script/PropertyEvents.inl#L1), [`idEntity::Event_SetBrushFrame`](../../src/game/jkx/sp/script/PropertyEvents.inl#L30), [`idEntity::Event_CrystalProperty`](../../src/game/jkx/sp/script/PropertyEvents.inl#L49), [`idEntity::Event_MakeNonSolid`](../../src/game/jkx/sp/script/PropertyEvents.inl#L70), [`idEntity::Event_SetBrushVisible`](../../src/game/jkx/sp/script/PropertyEvents.inl#L80), [`idEntity::Event_NavGoalUnsupported`](../../src/game/jkx/sp/script/PropertyEvents.inl#L103)
