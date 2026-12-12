@@ -1705,7 +1705,7 @@ void idAI::Think( void ) {
 		RunPhysics( );
 	} else if ( !aifl.dead && GetPhysics( ) == &physicsObj && move.moveType == MOVETYPE_ANIM && CanTakeDamage( ) &&
 				!aifl.undying && !cinematic && !IsHidden( ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-				gameLocal.gameTitle != jkx::TITLE_UNSET &&
+				gameLocal.gameTitle != jkx::TITLE_UNSET && !spawnArgs.GetBool( "no_impact_damage" ) &&
 				( spawnArgs.GetBool( "falling_to_death" ) || HeadsIntoFatalFall( *this ) ) ) {
 		if ( !spawnArgs.GetBool( "falling_to_death" ) ) {
 			spawnArgs.SetBool( "falling_to_death", true );

@@ -10167,7 +10167,7 @@ static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
 }
 
 static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
-							   const mapScriptRunner_t &runner ) {
+							   const mapScriptRunner_t &runner, const char *role = NULL ) {
 	idList<unsigned char> bytes;
 	icarusView_t		  script;
 	if ( !LoadCampaignIcarusRun( runner.sourceScript, bytes, icarusView_t::MAX_BYTES, &context ) ||
@@ -10176,8 +10176,12 @@ static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t 
 		return false;
 	}
 	char stem[ 64 ];
-	idStr::snPrintf( stem, sizeof( stem ), runner.cinematicSkip ? "skip_runner_%d" : "runner_%d",
-					 runner.cinematicSkip ? runner.skipIndex : runner.sourceEntity );
+	if ( role ) {
+		idStr::snPrintf( stem, sizeof( stem ), "%s_%d", role, runner.sourceEntity );
+	} else {
+		idStr::snPrintf( stem, sizeof( stem ), runner.cinematicSkip ? "skip_runner_%d" : "runner_%d",
+						 runner.cinematicSkip ? runner.skipIndex : runner.sourceEntity );
+	}
 	icarusTranslation_t	   result			  = { };
 	char				   failurePath[ 512 ] = { };
 	idFile_Memory		   translated;
@@ -10195,7 +10199,9 @@ static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t 
 		 campaign.script.Write( translated.GetDataPtr( ), length ) != length ) {
 		return false;
 	}
-	campaign.entries.Append( runner );
+	if ( !role ) {
+		campaign.entries.Append( runner );
+	}
 	return true;
 }
 
@@ -10217,7 +10223,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool tag	  = entities.Equal( *type, "ref_tag" );
 		const bool exit	  = entities.Equal( *type, "target_level_change" );
 		const int  goal	  = NavGoalSize( entities, *type );
-		if ( !placed && !tag && !exit && !goal && !entities.Equal( *type, "target_scriptrunner" ) ) {
+		const bool rosh	  = entities.Equal( *type, "NPC_Rosh_Penin" );
+		if ( !rosh && !placed && !tag && !exit && !goal && !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -10229,6 +10236,47 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 						  sizeof( runner.scriptTargetName ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid Academy entity %d", i );
 			return false;
+		}
+		if ( rosh ) {
+			float flags;
+			if ( !entities.Scalar( i, "spawnflags", flags, found ) ) {
+				return false;
+			}
+			if ( !found || flags != 2 ) {
+				continue;
+			}
+			if ( !RunnerText( entities, i, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 !entities.Scalar( i, "angle", runner.actorYaw, found ) ) {
+				return false;
+			}
+			runner.actorSpawnCombat	 = true;
+			runner.actorSpawnOnStart = !runner.targetName[ 0 ];
+			idStr::Copynz( runner.actorSpawnDef, "rosh_penin_noforce", sizeof( runner.actorSpawnDef ) );
+			campaignRunContext_t context = { assets, work, NULL };
+			const char			*roles[] = { "spawn", "death" };
+			for ( int j = 0; j < 2; ++j ) {
+				char callback[ 512 ];
+				if ( !RunnerText( entities, i, j ? "deathscript" : "spawnscript", callback, sizeof( callback ) ) ) {
+					return false;
+				}
+				if ( !callback[ 0 ] ) {
+					continue;
+				}
+				mapScriptRunner_t link = { };
+				link.sourceEntity	   = i;
+				if ( !CanonicalIcarusPath( callback, link.sourceScript ) ||
+					 !LinkAcademyRunner( context, campaign, scene, link, roles[ j ] ) ) {
+					return false;
+				}
+				if ( j == 0 ) {
+					idStr::Copynz( runner.sourceScript, link.sourceScript, sizeof( runner.sourceScript ) );
+				}
+				idStr::snPrintf( j ? runner.actorDeathFunction : runner.actorSpawnFunction, 64, "jk3::icarus_%s_%d",
+								 roles[ j ], i );
+			}
+			campaign.entries.Append( runner );
+			continue;
 		}
 		if ( tag ) {
 			if ( !runner.targetName[ 0 ] || !ReadReferenceTag( entities, i, runner, work ) ) {

@@ -153,7 +153,7 @@ private:
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
 	stateResult_t State_Torso_Surrender( const stateParms_t &parms );
-	bool EquipBlaster( );
+	bool EquipBlaster( bool pistol = false );
 	bool CanRecoverWeapon( ) const;
 	void TouchDroppedWeapons( );
 	bool marchHeld = false;

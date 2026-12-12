@@ -26,7 +26,8 @@ def source_members(base):
             seen = set()
             for name in archive.namelist():
                 key = name.casefold()
-                if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_")):
+                if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
+                                       "sound/chars/rosh/misc/")):
                     if key in seen:
                         raise ValueError(f"Ambiguous source {pk}:{name}")
                     seen.add(key)
@@ -119,7 +120,7 @@ def native_programs(stem, maps, report):
     """Do not publish partial openings or a script with dangling native callbacks."""
     text = (maps / f"{stem}.script").read_text(encoding="ascii")
     scene = (maps / f"{stem}.map").read_text(encoding="utf-8")
-    callbacks = re.findall(r'^"function" "jk3::(\w+)"', scene, re.M)
+    callbacks = re.findall(r'^"(?:function|spawn_function|death_function)" "jk3::(\w+)"', scene, re.M)
     for callback in callbacks:
         if text.count(f"void {callback}( entity owner )") != 1:
             raise ValueError(f"{stem} missing or duplicate callback {callback}")
@@ -184,22 +185,45 @@ def bind_actor(game, actor):
     index = (game / f"models/jk3/{actor}.q3anims").read_text().strip().strip('"')
     if not index.startswith("models/jk3/anims/") or ".." in index:
         raise ValueError(index)
-    clips = dict(re.findall(r'^clip "(\w+)" "([^"]+)"', (game / index).read_text(), re.M))
+    def asset(key):
+        path = game / key
+        if not path.exists():
+            path = RUNTIME / "jkx" / key
+        require_file(path)
+        return path
+
+    clips = dict(re.findall(r'^clip "(\w+)" "([^"]+)"', asset(index).read_text(), re.M))
     aliases = {"ik_pose": "BOTH_STAND1", "idle": "BOTH_STAND1", "walk": "BOTH_WALK1",
                "run": "BOTH_RUN1", "pain": "BOTH_PAIN1", "death": "BOTH_DEATH1"}
     lines = [f"model {actor}_model", "{", f"mesh models/jk3/{actor}.md5mesh"]
-    if actor == "academy_reborn":
+    if actor != "jaden":
         lines.append("offset ( 0 0 24 )")
     lines += ["channel torso ( *lower_lumbar *Motion )", "channel legs ( *origin -*lower_lumbar -*Motion )"]
     for alias, name in aliases.items():
-        require_file(game / clips[name])
+        asset(clips[name])
         lines.append(f'anim {alias} "{clips[name]}"')
+    if actor == "rosh_penin":
+        asset(clips["BOTH_ATTACK2"])
+        lines += [f'anim ranged_attack "{clips["BOTH_ATTACK2"]}"', "{", "frame 2 ai_attack weapon rhand", "}"]
     lines.append("}")
     if actor == "jaden":
         # scripts/yavin1/player_setup.ibi initializes the three saber skills at one and Force powers at zero.
         lines += ["entityDef player_jaden", "{", '"inherit" "player_kyle_saber"', '"weapon_bits" "4"',
                   '"current_weapon" "2"', '"force_jump_level" "0"', '"saber_throw" "1"', '"saber_offense" "1"',
                   '"saber_defense" "1"', '"force_energy" "100"']
+    elif actor == "rosh_penin":
+        lines += ["model academy_pistol_model", "{", "mesh models/jk3/academy_pistol.md5mesh", "}",
+                  "entityDef academy_pistol_held", "{", '"spawnclass" "idAnimatedEntity"',
+                  '"model" "academy_pistol_model"', '"weapon_attachment" "1"', '"noclipmodel" "1"',
+                  '"remove" "1"', '"joint" "rhang_tag_bone"', '"angles" "0 -90 0"', '"muzzle_attack" "bryar"', "}",
+                  "entityDef rosh_penin_noforce", "{", '"inherit" "humanoid_death"', '"spawnclass" "jkxNPC"',
+                  '"npc_class" "rebel"', '"voice_profile" "rosh"', '"aim" "1"', '"team" "0"', '"health" "100"',
+                  '"force_pull_level" "1"', '"use_aas" "aas32"', '"mins" "-16 -16 0"', '"maxs" "16 16 64"',
+                  '"weapon_none" "1"', '"pistol_attachment" "academy_pistol_held"',
+                  '"action_rangedAttack" "1"', '"action_rangedAttack_anim" "ranged_attack"',
+                  '"action_rangedAttack_overrideLegs" "0"', '"def_attack_bryar" "bryar_player_projectile"',
+                  '"snd_footstep" "footstep_boot"']
+        lines.extend(f'"dismemberProb{part}" "0"' for part in ("Head", "Arms", "Hands", "Waist", "Legs"))
     else:
         lines += ["entityDef academy_reborn", "{", '"inherit" "reborn"', '"force_speed_level" "1"',
                   '"saber_offense" "1"', '"saber_defense" "1"', '"force_jump_level" "1"']
@@ -331,7 +355,7 @@ def publish_dependencies():
     print("Verified", len(required), "model dependencies, published", additions)
 
 
-def publish_followup(game):
+def publish_followup(game, refreshing=False):
     """Publish Yavin1b geometry separately, retaining Yavin1 ownership of shared dependencies."""
     installed = RUNTIME / "jkx"
     receipt = ROOT / ".tmp/jkx/yavin1b-published.json"
@@ -364,7 +388,7 @@ def publish_followup(game):
             require_file(src)
             if dest.exists():
                 raise FileExistsError(dest)
-    if receipt.exists() or len({k.casefold() for k in keys}) != len(keys):
+    if receipt.exists() != refreshing or len({k.casefold() for k in keys}) != len(keys):
         raise FileExistsError("Check existing Yavin1b ownership")
     promote_scene(game, installed, sorted(keys - first.keys()), {}, receipt)
     print("Yavin1b scene published", len(keys - first.keys()), "new,", len(keys & first.keys()), "shared")
@@ -390,11 +414,13 @@ def promote_scene(game, installed, keys, previous, publication=PUBLICATION):
 
 def refresh_scene(args):
     """The converter refuses existing VFS outputs. Park verified scene files until publication succeeds."""
-    previous = json.loads(PUBLICATION.read_text(encoding="utf-8"))
+    followup = args.map == "yavin1b"
+    receipt = ROOT / ".tmp/jkx/yavin1b-published.json" if followup else PUBLICATION
+    previous = json.loads(receipt.read_text(encoding="utf-8"))
     installed = RUNTIME / "jkx"
     game = PROFILE / "jkx"
-    pending = PROFILE / "yavin1-refresh"
-    owned = [key for key in previous if scene_file(key)]
+    pending = PROFILE / f"{args.map}-refresh"
+    owned = [key for key in previous if followup or scene_file(key)]
     if not owned or pending.exists():
         raise ValueError(f"Check scene ownership and pending refresh at {pending}")
     for key in owned:
@@ -403,8 +429,8 @@ def refresh_scene(args):
             raise FileExistsError(path)
         if sha256(path.read_bytes()).hexdigest() != previous[key]:
             raise FileExistsError(f"Edited scene file {path}")
-    metadata = [p for p in (game / "source/jk3").glob("*") if p.name.startswith(("md3_", "yavin1_"))]
-    metadata += list((game / "reports/jk3").glob("yavin1.*"))
+    metadata = [p for p in (game / "source/jk3").glob("*") if p.name.startswith(("md3_", args.map + "_"))]
+    metadata += list((game / "reports/jk3").glob(args.map + ".*"))
     if any((game / "models/jk3/map_objects").rglob("*.lwo")):
         raise FileExistsError("Pending Academy model conversion")
     parked = []
@@ -417,25 +443,28 @@ def refresh_scene(args):
             path.replace(target)
             parked.append((target, path))
         for step in ("scene", "scripts", "compile", "grid"):
-            command = [sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy), step]
+            command = [sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy), "--map", args.map, step]
             if step == "grid":
                 command.extend(["--bounces", str(args.bounces)])
             subprocess.run(command, check=True)
-        if sha256((game / SCRIPT_KEY).read_bytes()).hexdigest() != json.loads(PENDING.read_text())[SCRIPT_KEY]:
-            raise ValueError("Script changed after conversion")
-        # A newly recovered or rescaled MD3 can introduce another native mesh.
-        for mesh in (game / "models/jk3/map_objects").rglob("*.lwo"):
-            key = mesh.relative_to(game).as_posix()
-            if key not in previous:
-                owned.append(key)
-        bindings = model_dependencies(game, (game / key for key in owned if key.endswith(".lwo")))
-        bindings.update(campaign_audio(game, "yavin1"))
-        owned.extend(sorted(bindings - previous.keys()))
-        for key in owned:
-            require_file(game / key)
-            if (game / key).resolve() != game / key or (installed / key).exists():
-                raise FileExistsError(key)
-        promote_scene(game, installed, owned, previous)
+        if followup:
+            publish_followup(game, refreshing=True)
+        else:
+            if sha256((game / SCRIPT_KEY).read_bytes()).hexdigest() != json.loads(PENDING.read_text())[SCRIPT_KEY]:
+                raise ValueError("Script changed after conversion")
+            # A newly recovered or rescaled MD3 can introduce another native mesh.
+            for mesh in (game / "models/jk3/map_objects").rglob("*.lwo"):
+                key = mesh.relative_to(game).as_posix()
+                if key not in previous:
+                    owned.append(key)
+            bindings = model_dependencies(game, (game / key for key in owned if key.endswith(".lwo")))
+            bindings.update(campaign_audio(game, "yavin1"))
+            owned.extend(sorted(bindings - previous.keys()))
+            for key in owned:
+                require_file(game / key)
+                if (game / key).resolve() != game / key or (installed / key).exists():
+                    raise FileExistsError(key)
+            promote_scene(game, installed, owned, previous)
     except BaseException:
         for saved, path in reversed(parked):
             if path.exists() and path.is_relative_to(installed):
@@ -452,6 +481,59 @@ def refresh_scene(args):
                 if directory.is_dir():
                     directory.rmdir()
             pending.rmdir()
+
+
+def publish_rosh_voice(base, members, run):
+    """Use the same profile keys consumed by jkxNPC::BindVoiceProfile."""
+    receipt = ROOT / ".tmp/jkx/rosh-voice.json"
+    game = PROFILE / "jkx"
+    if receipt.exists():
+        for key, digest in json.loads(receipt.read_text()).items():
+            if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != digest:
+                raise ValueError(f"Changed voice asset {key}")
+        return
+    groups = collections.defaultdict(list)
+    for path in sorted(members):
+        if not path.startswith("sound/chars/rosh/misc/") or not path.endswith(".mp3"):
+            continue
+        name = Path(path).stem
+        cue = name if name.startswith("pain") else name.rstrip("0123456789")
+        cue = {"jchase": "chase", "jlost": "lost", "jdetected": "battle"}.get(cue, cue)
+        groups[cue].append((path, "rosh_" + name))
+    if not {"death", "anger", "pain100", "ffwarn", "combat"} <= groups.keys():
+        raise ValueError("Incomplete Rosh voice profile")
+    definitions = ["entityDef voice_rosh", "{"]
+    sounds = []
+    commands = []
+    keys = []
+    for cue, samples in sorted(groups.items()):
+        shader = "jk3/npc/rosh/" + cue
+        definitions.append(f'"{cue}" "{shader}"')
+        sounds += [shader, "{", "minDistance 80", "maxDistance 1200"]
+        for path, stem in samples:
+            key = f"sound/jk3/{stem}.wav"
+            keys.append(key)
+            sounds.append(key)
+            commands.append(CONVERT + ["sound", str(base), path, stem])
+        sounds.append("}")
+    outputs = {"def/jk3_rosh_voice.def": definitions + ["}"], "sound/jk3_rosh.sndshd": sounds}
+    keys.extend(outputs)
+    for key in keys:
+        for root in (game, RUNTIME / "jkx"):
+            path = root / key
+            if path.exists() or path.resolve() != path:
+                raise FileExistsError(path)
+    try:
+        for i in range(0, len(commands), 12):
+            run(f"rosh-voice-{i}", [arg for cmd in commands[i:i+12] for arg in cmd] + ["+quit"])
+        for key, lines in outputs.items():
+            (game / key).write_bytes(("\n".join(lines) + "\n").encode("ascii"))
+        for key in keys:
+            require_file(game / key)
+        promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
+    finally:
+        for key in keys:
+            (game / key).unlink(missing_ok=True)
 
 
 def publish_movies(base, members, run):
@@ -550,7 +632,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -582,8 +664,6 @@ def main():
         publish_dependencies()
         return
     if args.step == "refresh":
-        if args.map != "yavin1":
-            parser.error("Only yavin1 has a publication receipt")
         refresh_scene(args)
         return
     if args.step == "scripts":
@@ -636,6 +716,37 @@ def main():
             publish_followup(PROFILE / "jkx")
             return
         publish(PROFILE / "jkx")
+        return
+    if args.step == "voice":
+        publish_rosh_voice(base, members, run)
+        return
+    if args.step == "publish-companion":
+        game = PROFILE / "jkx"
+        bind_actor(game, "rosh_penin")
+        keys = ["def/jk3_rosh_penin.def", "def/jk3_sight_rosh_penin.def"]
+        for directory in ("models/jk3", "textures/jk3", "materials/jk3"):
+            for stem in ("rosh_penin", "academy_pistol"):
+                for entry in (game / directory).glob(stem + "*"):
+                    paths = entry.rglob("*") if entry.is_dir() else [entry]
+                    keys.extend(path.relative_to(game).as_posix() for path in paths if path.is_file())
+        receipt = ROOT / ".tmp/jkx/rosh-published.json"
+        if receipt.exists() or len({k.casefold() for k in keys}) != len(keys):
+            raise FileExistsError(receipt)
+        for key in keys:
+            require_file(game / key)
+            if (game / key).resolve() != game / key or (RUNTIME / "jkx" / key).exists():
+                raise FileExistsError(key)
+        promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
+        print("Published companion", len(keys))
+        return
+    if args.step == "companion":
+        directory = "models/players/rosh_penin"
+        run("rosh", CONVERT + ["skeletal-skin", str(base), f"{directory}/model.glm",
+                               "models/players/_humanoid/_humanoid.gla", f"{directory}/model_default.skin",
+                               "rosh_penin", "actor-fill"])
+        run("academy-pistol", CONVERT + ["skeletal-skin", str(base),
+                                         "models/weapons2/blaster_pistol/blaster_pistol_w.glm",
+                                         "*default", "-", "academy_pistol"])
         return
     if args.step == "actors":
         for model, actor in (("jedi_hm", "jaden"), ("reborn", "academy_reborn")):
