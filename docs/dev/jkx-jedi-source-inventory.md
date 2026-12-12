@@ -12,7 +12,7 @@ The M identifiers correspond to the [saber decision rows](jkx-saber-source-inven
 
 | ID | Outcast SP | JKX owner or helpers | Decision or boundary |
 |---|---|---|---|
-| <a id="m078"></a>M078 | [`NPC_ShadowTrooper_Precache`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L105) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L20802), [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L384) | Assets are prepared during conversion. Runtime visibility is actor state. |
+| <a id="m078"></a>M078 | [`NPC_ShadowTrooper_Precache`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L105) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L20867), [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L384) | Assets are prepared during conversion. Runtime visibility is actor state. |
 | <a id="m079"></a>M079 | [`Jedi_PlayBlockedPushSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L137) | [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3813) | Push resistance chooses a reaction and plays its associated sound. |
 | <a id="m080"></a>M080 | [`Jedi_PlayDeflectSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L150) | [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5216) | The actor owns deflection speech and its debounce. |
 | <a id="m081"></a>M081 | [`NPC_Jedi_PlayConfusionSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L163) | [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5240) | Mind-trick resistance includes actor-specific feedback. |
@@ -437,7 +437,7 @@ These are source comparisons. An entry naming a native service identifies where 
 
 | ID | Outcast | JKX or SDK | Decision and limits |
 |---|---|---|---|
-| JX01 | [`NPC_ChoosePainAnimation`](../../references/OpenJK/codeJK2/game/NPC_reactions.cpp#L219) | [`jkxJedi::PlaySaberPain`](../../src/game/jkx/ai/Jedi.cpp#L728), [`idDeclModelDef::LoadAnimationLibrary`](../../src/game/anim/Anim_Blend.cpp#L3065), [`idDeclModelDef::HasAnim`](../../src/game/anim/Anim_Blend.cpp#L3494), [`idDeclModelDef::GetSpecificAnim`](../../src/game/anim/Anim_Blend.cpp#L3534) | The JK2 duelist picks BOTH_PAIN2 or BOTH_PAIN3. Appending library animations without indexing left both lookup paths blind. The bridge run used pain at 1680 ms for 600 ms. After indexing, Luke bound BOTH_PAIN3 at 2336 ms through 3286 ms and BOTH_PAIN2 at 5392 ms through 6342 ms. The timestamps are separate runs. This verifies availability and duration, not a particular combat outcome. |
+| JX01 | [`NPC_ChoosePainAnimation`](../../references/OpenJK/codeJK2/game/NPC_reactions.cpp#L219) | [`jkxJedi::PlaySaberPain`](../../src/game/jkx/ai/Jedi.cpp#L728), [`idDeclModelDef::LoadAnimationLibrary`](../../src/game/anim/Anim_Blend.cpp#L3065), [`idDeclModelDef::HasAnim`](../../src/game/anim/Anim_Blend.cpp#L3496), [`idDeclModelDef::GetSpecificAnim`](../../src/game/anim/Anim_Blend.cpp#L3536) | The JK2 duelist picks BOTH_PAIN2 or BOTH_PAIN3. Appending library animations without indexing left both lookup paths blind. The bridge run used pain at 1680 ms for 600 ms. After indexing, Luke bound BOTH_PAIN3 at 2336 ms through 3286 ms and BOTH_PAIN2 at 5392 ms through 6342 ms. The timestamps are separate runs. This verifies availability and duration, not a particular combat outcome. |
 
 ## Academy comparison
 

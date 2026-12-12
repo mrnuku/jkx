@@ -3064,9 +3064,11 @@ idDeclModelDef::Parse
 */
 bool idDeclModelDef::LoadAnimationLibrary( ) {
 	idStr binding = modelHandle->Name( );
-	if ( idStr::Icmpn( binding, "models/jk2/", 11 ) != 0 ) {
+	if ( idStr::Icmpn( binding, "models/jk2/", 11 ) != 0 && idStr::Icmpn( binding, "models/jk3/", 11 ) != 0 &&
+		 idStr::Icmpn( binding, "models/jkx/", 11 ) != 0 ) {
 		return true;
 	}
+	const idStr libraryRoot = binding.Left( 11 ) + "anims/";
 	binding.SetFileExtension( ".q3anims" );
 	if ( fileSystem->ReadFile( binding, NULL ) < 0 ) {
 		return true;
@@ -3076,9 +3078,9 @@ bool idDeclModelDef::LoadAnimationLibrary( ) {
 	idToken index;
 	idToken token;
 	if ( !link.LoadFile( binding ) || !link.ReadToken( &index ) ||
-		 idStr::Icmpn( index, "models/jk2/anims/", 17 ) != 0 || index.Find( ".." ) != -1 || link.ReadToken( &token ) ||
-		 !clips.LoadFile( index ) || !clips.ExpectTokenString( "version" ) || clips.ParseInt( ) != 1 ||
-		 !clips.ExpectTokenString( "source" ) || !clips.ReadToken( &token ) ) {
+		 idStr::Icmpn( index, libraryRoot, libraryRoot.Length( ) ) != 0 || index.Find( ".." ) != -1 ||
+		 link.ReadToken( &token ) || !clips.LoadFile( index ) || !clips.ExpectTokenString( "version" ) ||
+		 clips.ParseInt( ) != 1 || !clips.ExpectTokenString( "source" ) || !clips.ReadToken( &token ) ) {
 		return false;
 	}
 	int records = 0;
@@ -3091,8 +3093,8 @@ bool idDeclModelDef::LoadAnimationLibrary( ) {
 			continue;
 		}
 		idToken path;
-		if ( token != "clip" || !clips.ReadToken( &path ) || idStr::Icmpn( path, "models/jk2/anims/", 17 ) != 0 ||
-			 path.Find( ".." ) != -1 ) {
+		if ( token != "clip" || !clips.ReadToken( &path ) ||
+			 idStr::Icmpn( path, libraryRoot, libraryRoot.Length( ) ) != 0 || path.Find( ".." ) != -1 ) {
 			return false;
 		}
 		const int first = clips.ParseInt( );

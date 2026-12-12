@@ -40,7 +40,8 @@ const char *icarusMember_t::Text( ) const {
 	return type == TK_STRING || type == TK_IDENTIFIER ? reinterpret_cast<const char *>( data ) : NULL;
 }
 
-bool icarusView_t::Open( const unsigned char *data, int length, const bspSettings_t &limits ) {
+bool icarusView_t::Open( const unsigned char *data, int length, const bspSettings_t &limits, bool academySource ) {
+	academy		= academySource;
 	bytes		= NULL;
 	size		= 0;
 	count		= 0;
@@ -2378,9 +2379,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( !owner.jkxInsertLoopClear( \"%s\", \"%s:%d\" ) ) { return%s; }\n", block.name,
 								 stem, block.offset, taskBody ? " 0" : "" );
 			} else {
-				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"icarus_%s_affect_%d\", \"%s:%d\" );\n",
-								 block.insertPresentation ? "jkxInsertAffect" : "jkxAffect", block.name, stem,
-								 block.offset, stem, block.offset );
+				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"%sicarus_%s_affect_%d\", \"%s:%d\" );\n",
+								 block.insertPresentation ? "jkxInsertAffect" : "jkxAffect", block.name,
+								 script.AcademySource( ) ? "jk3::" : "", stem, block.offset, stem, block.offset );
 			}
 		} else if ( instruction.opcode == ID_DO ) {
 			icarusMember_t		name;
@@ -2802,9 +2803,30 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			return false;
 		}
 	}
+	// Both 1.57 interpreters share command opcodes, but objective and failure
+	// identifiers are campaign tables. Never dispatch Academy data into Outcast's table.
+	if ( script.AcademySource( ) ) {
+		int					cursor = icarusView_t::FIRST_INSTRUCTION;
+		icarusInstruction_t instruction;
+		while ( script.ReadInstruction( cursor, instruction ) ) {
+			cursor = instruction.nextOffset;
+			if ( instruction.opcode != ID_SET ) {
+				continue;
+			}
+			icarusMember_t field;
+			const char	  *key = script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
+			if ( !key || AsciiEqual( key, "set_missionfailed" ) || AsciiEqual( key, "set_objective_clearall" ) ||
+				 AsciiEqual( key, "set_objective_hide" ) || AsciiEqual( key, "set_objective_show" ) ||
+				 AsciiEqual( key, "set_objective_succeeded" ) ) {
+				result.offset = instruction.offset;
+				result.opcode = instruction.opcode;
+				return false;
+			}
+		}
+	}
 	scriptBlock_t blocks[ MAX_SCRIPT_BLOCKS ];
-	int			  count = 0;
-	int			  end	= 0;
+	int			  count		 = 0;
+	int			  end		 = 0;
 	bool		  hasNavGoal = false;
 	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol ) ) {
 		return false;
@@ -2967,6 +2989,9 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 									 result ) ) {
 		return false;
 	}
+	if ( script.AcademySource( ) && !ScriptWrite( file, "namespace jk3 {\n", result ) ) {
+		return false;
+	}
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode == ID_IF || block.opcode == ID_ELSE || block.opcode == ID_LOOP || block.insertLoopClear ||
@@ -2985,7 +3010,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	idStr::snPrintf( line, sizeof( line ), "void icarus_%s( entity owner ) {\n", stem );
 	return ScriptWrite( file, line, result ) &&
 		   WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, icarusView_t::FIRST_INSTRUCTION,
-							end, true, false, runs, false, actorPatrol );
+							end, true, false, runs, false, actorPatrol ) &&
+		   ( !script.AcademySource( ) || ScriptWrite( file, "}\n", result ) );
 }
 
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
@@ -3205,7 +3231,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		}
 		link.remainingWork -= uint64_t( bytes.Num( ) ) * 3;
 		icarusView_t child;
-		if ( !child.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+		if ( !child.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), script.AcademySource( ) ) ) {
 			idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", path );
 			link.result.offset = child.ErrorOffset( );
 			link.result.opcode = 0;

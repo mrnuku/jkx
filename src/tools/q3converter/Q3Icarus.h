@@ -95,7 +95,12 @@ class icarusView_t {
 public:
 	static const int MAX_BYTES		   = 16 * 1024 * 1024;
 	static const int FIRST_INSTRUCTION = 8;
-	bool Open( const unsigned char *data, int length, const bspSettings_t &limits = bspSettings_t( ) );
+	bool Open( const unsigned char *data, int length, const bspSettings_t &limits = bspSettings_t( ),
+			   bool academySource = false );
+
+	bool AcademySource( ) const {
+		return academy;
+	}
 	icarusError_t Error( ) const;
 	int ErrorOffset( ) const;
 	int Count( ) const;
@@ -104,6 +109,7 @@ public:
 	const char *LiteralDependency( const icarusInstruction_t &instruction ) const;
 
 private:
+	bool academy = false;
 	bool DecodeInstruction( int offset, icarusInstruction_t &out, int &badOffset, icarusError_t &error ) const;
 	bool DecodeMember( int &cursor, icarusMember_t &out ) const;
 	const unsigned char *bytes		 = NULL;

@@ -152,6 +152,7 @@ struct materialPlan_t {
 	char					nativeReflectionImage[ 512 ] = { 0 };
 	float					nativeReflectionGain		 = 0;
 	int						nativeReflectionStage		 = -1;
+	bool					reflectionModulatesDestination = false;
 	bool					nativeReflectionAlpha		 = false;
 	int						replacedEnvironmentStages	 = 0;
 	int						enabledDetailStages		  = 0;

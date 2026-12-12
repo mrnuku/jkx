@@ -434,7 +434,8 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					} else {
 						alphaInverse = true;
 					}
-				} else if ( rgb && source.Equal( cursor, "lightingdiffuse" ) ) {
+				} else if ( rgb && ( source.Equal( cursor, "lightingdiffuse" ) ||
+									 ( settings.actorFill && source.Equal( cursor, "lightingdiffuseentity" ) ) ) ) {
 					stage.sourceLightingDiffuse = true;
 					++approximations;
 				} else if ( !rgb && source.Equal( cursor, "lightingspecular" ) ) {
@@ -765,7 +766,8 @@ void materialPlan_t::Clear( ) {
 	nativeReflectionImage[ 0 ] = '\0';
 	nativeReflectionGain	   = 0;
 	nativeReflectionStage	   = -1;
-	nativeReflectionAlpha	   = false;
+	reflectionModulatesDestination = false;
+	nativeReflectionAlpha		   = false;
 	replacedEnvironmentStages = 0;
 	enabledDetailStages		  = 0;
 	surface					 = nativeSurfaceProfile_t( );
@@ -953,6 +955,18 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			}
 			plan.sourceWaveDeform = true;
 			++plan.approximations;
+		} else if ( source.Equal( key, "q3map_shadeangle" ) ) {
+			// The input BSP already contains normals from the offline smoothing pass.
+			float angle;
+			if ( directive->tokenCount != 2 || !source.Number( key + 1, angle ) || angle < 0 || angle > 360 ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+			}
+		} else if ( directive->tokenCount == 1 &&
+					( source.Equal( key, "q3map_nonplanar" ) || source.Equal( key, "q3map_splotchfix" ) ||
+					  source.Equal( key, "q3map_alphashadow" ) || source.Equal( key, "q3map_structural" ) ||
+					  source.Equal( key, "q3map_vlight" ) ) ) {
+			// Q3Map compiler directives have no runtime stage.
+			continue;
 		} else if ( source.Equal( key, "q3map_tesssize" ) || source.Equal( key, "tesssize" ) ) {
 			if ( directive->tokenCount != 2 || !source.Number( key + 1, plan.sourceTessellationSize ) ||
 				 plan.sourceTessellationSize < 0 || plan.sourceTessellationSize > 65536 ) {
@@ -1100,10 +1114,17 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages.Clear( );
 			return false;
 		}
+		// With the default white player tint the untinted overlay samples the same diffuse texel.
+		if ( settings.actorFill && kept == 1 && stage.sourceLightingDiffuse && plan.stages[ 0 ].sourceLightingDiffuse &&
+			 stage.blend == MATERIAL_ALPHA && !stage.modifierCount && !stage.animated && !stage.glow &&
+			 !idStr::Icmp( stage.image, plan.stages[ 0 ].image ) ) {
+			continue;
+		}
 		if ( stage.sourceAlphaSpecular ) {
-			const bool opaqueModelBase = kept == 1 && plan.stages[ 0 ].diffuse &&
-										 ( plan.stages[ 0 ].sourceLightingDiffuse ||
-										   ( plan.sourceNoLightmap && plan.stages[ 0 ].blend == MATERIAL_OPAQUE ) );
+			const bool opaqueModelBase =
+				kept == 1 && plan.stages[ 0 ].diffuse &&
+				( plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].sourceLightingDiffuse ||
+				  ( plan.sourceNoLightmap && plan.stages[ 0 ].blend == MATERIAL_OPAQUE ) );
 			const bool modelHighlight  = opaqueModelBase && stage.blend == MATERIAL_ALPHA_ADD && !stage.environment &&
 										 !stage.video && !stage.animated && !stage.surfaceSprites && !stage.glow &&
 										 !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE &&
@@ -1219,10 +1240,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.sourceCrystalReflectionUv = true;
 			++plan.approximations;
 		}
+		const bool modulateDestination =
+			stage.sourceFactor == FACTOR_DST_COLOR && stage.destinationFactor == FACTOR_ONE;
 		const bool alphaWeighted = stage.blend == MATERIAL_ALPHA_ADD && stage.constantAlpha;
 		if ( stage.environment && kept > 0 && !plan.sourceSprite && !plan.nativeReflectionImage[ 0 ] &&
-			 !plan.replacedEnvironmentStages && ( stage.blend == MATERIAL_ADD || alphaWeighted ) &&
-			 stage.image[ 0 ] != '$' && strcmp( stage.image, "_white" ) != 0 && !stage.clamp && !stage.constantRgb &&
+			 !plan.replacedEnvironmentStages &&
+			 ( stage.blend == MATERIAL_ADD || alphaWeighted || modulateDestination ) && stage.image[ 0 ] != '$' &&
+			 strcmp( stage.image, "_white" ) != 0 && !stage.clamp && !stage.constantRgb &&
 			 !stage.sourceLightingDiffuse && !stage.sourceAlphaSpecular && !stage.animated && stage.frameCount == 1 &&
 			 stage.modifierCount == 0 && !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE &&
 			 !stage.vertexColor && !stage.inverseVertexColor && !stage.glow &&
@@ -1231,6 +1255,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			memcpy( plan.nativeReflectionImage, stage.image, strlen( stage.image ) + 1 );
 			plan.nativeReflectionGain  = alphaWeighted ? stage.color[ 3 ] : 1.0f;
 			plan.nativeReflectionAlpha = alphaWeighted;
+			plan.reflectionModulatesDestination = modulateDestination;
 			plan.nativeReflectionStage = kept;
 			plan.nativeSpecular		  = false;
 			++plan.approximations;
@@ -1280,6 +1305,15 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.translucent = stage.blend != MATERIAL_OPAQUE;
 			plan.noShadows	 = true;
 		} else if ( kept == 0 ) {
+			// A blended depth-writing canopy needs Q4 perforated coverage to retain depth and shadows.
+			if ( stage.depthWrite && stage.blend == MATERIAL_ALPHA && stage.alphaTest == MATERIAL_ALPHA_NONE &&
+				 ( stage.vertexColor || stage.sourceLightingDiffuse ) && plan.twoSided ) {
+				stage.alphaTest			= MATERIAL_ALPHA_GE128;
+				stage.blend				= MATERIAL_OPAQUE;
+				stage.sourceFactor		= FACTOR_ONE;
+				stage.destinationFactor = FACTOR_ZERO;
+				++plan.approximations;
+			}
 			const bool opaqueBase = stage.blend == MATERIAL_OPAQUE ||
 									( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
 									stage.alphaTest != MATERIAL_ALPHA_NONE;
@@ -1291,6 +1325,9 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		// Raven uses vertex lighting on the premultiplied crystal enclosure.
 		// Keep its base and alpha as an ambient stage because the SDK's
 		// native diffuse interaction would discard the authored blend.
+		const bool additiveGlow = stage.glow && stage.blend == MATERIAL_ADD && plan.sourceNoLightmap;
+		const bool invertedMask = kept == 1 && stage.sourceLightingDiffuse && stage.sourceFactor == FACTOR_ONE &&
+								  stage.destinationFactor == FACTOR_SRC_ALPHA && plan.sourceNoLightmap;
 		const bool ambientVertexLitBase = kept == 0 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
 										  !plan.sourceSprite && stage.sourceFactor == FACTOR_ONE &&
 										  stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA;
@@ -1322,8 +1359,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		}
 		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE && !vertexLitCutoutOverlay ) ||
 			 ( stage.depthWrite && !stage.diffuse ) ||
-			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !bactaShell &&
-			   !vertexLitAlphaOverlay && !vertexLitCutoutOverlay ) ) {
+			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !additiveGlow &&
+			   !invertedMask && !bactaShell && !vertexLitAlphaOverlay && !vertexLitCutoutOverlay ) ) {
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
@@ -1788,7 +1825,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	imageOffset = 0;
 	for ( int i = 0; i <= plan.stages.Num( ); ++i ) {
 		if ( reflection && i == plan.nativeReflectionStage ) {
-			out.Text( "{\nblend add\ntexgen reflect\ncubeMap \"" );
+			out.Text( plan.reflectionModulatesDestination ? "{\nblend gl_dst_color, gl_one\n" : "{\nblend add\n" );
+			out.Text( "texgen reflect\ncubeMap \"" );
 			out.Text( resolvedImages[ imageCount ] );
 			out.Text( "\"\n}\n" );
 		}

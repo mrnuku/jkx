@@ -1409,7 +1409,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
 		 settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
 		 ( settings.scriptRunnerCount > 0 &&
-		   ( settings.scriptRunners == NULL || !settings.jk2Campaign || modelIndex != 0 ) ) ||
+		   ( settings.scriptRunners == NULL || ( !settings.jk2Campaign && !settings.academyScene ) ||
+			 modelIndex != 0 ) ) ||
 		 ( settings.surfaceLightCount > 0 &&
 		   ( settings.surfaceLights == NULL || modelIndex != 0 || !SafePath( settings.surfaceLightPrefix ) ) ) ||
 		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||
@@ -1458,8 +1459,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	if ( settings.nativeSurfaces != NULL ) {
 		out.Text( "\"q3_brush_world\" \"1\"\n" );
 	}
-	if ( settings.jk2Campaign || settings.jk2TavionDuel ) {
-		out.Text( "\"title\" \"jk2\"\n" );
+	if ( settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) {
+		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n\"player\" \"player_jaden\"\n" : "\"title\" \"jk2\"\n" );
 		float gravity = 0.0f;
 		bool  found	  = false;
 		if ( settings.entities != NULL && !settings.entities->Scalar( 0, "gravity", gravity, found ) ) {
@@ -2308,6 +2309,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.placedModel );
 			out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n" : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
 			out.VectorKey( "origin", runner.origin );
+			if ( settings.academyScene && runner.placedScenery ) {
+				out.MatrixKey( "rotation", runner.placedAxis );
+			}
 			if ( runner.placedSolid ) {
 				out.VectorKey( "mins", runner.placedBounds[ 0 ] );
 				out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
@@ -3504,6 +3508,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_ambient\"\n\"texture\" \"" );
 		out.Text( settings.materialPrefix );
 		out.Text( "/ambient\"\n\"noshadows\" \"1\"\n\"nospecular\" \"1\"\n" );
+		// This volume represents world illumination. Its bounds center is not a map occupant.
+		if ( settings.academyScene ) {
+			out.Text( "\"noFlood\" \"1\"\n" );
+		}
 		out.VectorKey( "origin", settings.ambient->origin );
 		out.VectorKey( "light_radius", settings.ambient->radius );
 		out.VectorKey( "_color", settings.ambient->color );

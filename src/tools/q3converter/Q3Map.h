@@ -100,6 +100,7 @@ struct mapScriptRunner_t {
 	char				  placedModel[ 256 ];
 	float				  placedScale[ 3 ];
 	float				  placedAngles[ 3 ];
+	float				  placedAxis[ 3 ][ 3 ];
 	float				  placedBounds[ 2 ][ 3 ];
 	bool				  placedSolid;
 	bool				  placedScenery;
@@ -347,6 +348,7 @@ struct mapSettings_t {
 							   mapReport_t & )																	= NULL;
 	idList<bool> *nativeSurfaces																				= NULL;
 	const char *jk2PlayerDefinition = NULL;
+	bool		  academyScene																					= false;
 	// Optional source metadata for typed collision-helper declarations. When set,
 	// WriteCollisionMap requires the same BSP instance used by this declaration set.
 	const bspView_t	   *surfaceSource	= NULL;
