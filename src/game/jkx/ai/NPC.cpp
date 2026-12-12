@@ -381,7 +381,7 @@ bool jkxNPC::UnderPlayerCrosshair( idPlayer &player ) const {
 
 bool jkxNPC::ForcedMarch( ) const {
 	return !aifl.dead && health > 0 && spawnArgs.GetBool( "forced_march" ) && !CinematicOrder( ) &&
-		   jkxWeaponFire::Equipped( *this ) != jk2::weapon_t::WP_SABER;
+		   jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER;
 }
 
 bool jkxNPC::CanMove( ) const {
@@ -565,8 +565,8 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	if ( IsType( jkxJedi::Type ) ) {
 		static_cast<jkxJedi *>( this )->ControlledSaber( cmd );
 	} else if ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) {
-		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-		if ( weapon != jk2::weapon_t::WP_NONE ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		if ( weapon != jkx::weapon_t::WP_NONE ) {
 			spawnArgs.SetAngles( "controlledAim", angles );
 			spawnArgs.SetBool( "controlledAlt", ( cmd.buttons & BUTTON_ZOOM ) != 0 );
 			Attack( jkxWeaponFire::AttackName( weapon ), INVALID_JOINT, NULL, vec3_origin );
@@ -662,7 +662,7 @@ void jkxNPC::ThinkNPC( ) {
 			}
 		} else if ( gameLocal.time - enemy.checkTime >= 100 &&
 					( !opponent || ( gameLocal.time > spawnArgs.GetInt( "enemyCheckDebounceTime" ) &&
-									 jkxWeaponFire::Equipped( *this ) != jk2::weapon_t::WP_NONE ) ) ) {
+									 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE ) ) ) {
 			CheckForEnemy( true, opponent != NULL );
 		}
 	}
@@ -761,13 +761,13 @@ bool jkxNPC::Surrender( ) {
 		return false;
 	}
 	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
-		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 		// TossClientItems leaves the Imperial blaster pistol without a pickup.
-		if ( weapon != jk2::weapon_t::WP_BRYAR_PISTOL && weapon != jk2::weapon_t::WP_NONE ) {
+		if ( weapon != jkx::weapon_t::WP_BRYAR_PISTOL && weapon != jkx::weapon_t::WP_NONE ) {
 			const char *name = jkxWeaponFire::DefinitionName( weapon );
-			const idStr item = weapon == jk2::weapon_t::WP_BLASTER		? "item_e11"
-							   : weapon == jk2::weapon_t::WP_DEMP2		? "item_demp2"
-							   : weapon == jk2::weapon_t::WP_STUN_BATON ? "item_baton"
+			const idStr item = weapon == jkx::weapon_t::WP_BLASTER		? "item_e11"
+							   : weapon == jkx::weapon_t::WP_DEMP2		? "item_demp2"
+							   : weapon == jkx::weapon_t::WP_STUN_BATON ? "item_baton"
 																		: va( "%s_pickup", name );
 			idDict		args;
 			args.Set( "classname", item );
@@ -829,7 +829,7 @@ stateResult_t jkxNPC::State_DefaultCombat( const stateParms_t &parms ) {
 	}
 	if ( parms.stage && team == AITEAM_MARINE && UsesDefaultBehavior( ) && !aifl.scripted &&
 		 !CinematicOwnsBehavior( ) && !ForcedMarch( ) && enemy.ent && enemy.ent->health > 0 &&
-		 jkxWeaponFire::Equipped( *this ) != jk2::weapon_t::WP_NONE ) {
+		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE ) {
 		if ( leader && move.goalEntity == leader ) {
 			StopMove( MOVE_STATUS_DONE );
 		}
@@ -1153,7 +1153,7 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	}
 	// NPC_BSFollowLeader aims at an enemy only when the follower has a weapon.
 	if ( ( FollowingLeader( ) || DefaultLeaderIdle( ) ) && !aifl.scripted && !CinematicOwnsBehavior( ) && health > 0 &&
-		 ( !enemy.ent || jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_NONE ) ) {
+		 ( !enemy.ent || jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_NONE ) ) {
 		point = WatchHeadPoint( *this, *leader.GetEntity( ) );
 		return true;
 	}
@@ -1184,7 +1184,7 @@ idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 	float			  distance = idMath::INFINITY;
 	const bool		  useFov   = idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_stand_and_shoot" ) != 0 &&
 								 idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) != 0;
-	const float		  maxDistance = jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_SABER
+	const float		  maxDistance = jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER
 										? combat.visRange
 										: Min( combat.visRange, RangedWeaponDistance( ) );
 	const int		  previous = spawnArgs.GetInt( "lastEnemy", "-1" );
@@ -1719,7 +1719,7 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 		const float distance = ( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
 		if ( !force || spawnArgs.GetBool( "locked_enemy" ) ||
 			 ( following && gameLocal.time <= spawnArgs.GetInt( "enemyCheckDebounceTime" ) ) ||
-			 jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_SABER ||
+			 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ||
 			 distance <= Square( RangedWeaponDistance( ) ) ) {
 			return true;
 		}
@@ -2945,15 +2945,15 @@ bool jk2::TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, c
 	return false;
 }
 
-static jk2::weapon_t RecoverableWeapon( const idItem &item ) {
+static jkx::weapon_t RecoverableWeapon( const idItem &item ) {
 	const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
 	if ( droppedAt < 0 || gameLocal.time - droppedAt < 3000 || !item.CanPickUp( ) ) {
-		return jk2::weapon_t::WP_NONE;
+		return jkx::weapon_t::WP_NONE;
 	}
-	const jk2::weapon_t weapon = jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) );
-	if ( weapon != jk2::weapon_t::WP_STUN_BATON &&
-		 ( weapon < jk2::weapon_t::WP_BRYAR_PISTOL || weapon > jk2::weapon_t::WP_ROCKET_LAUNCHER ) ) {
-		return jk2::weapon_t::WP_NONE;
+	const jkx::weapon_t weapon = jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) );
+	if ( weapon != jkx::weapon_t::WP_STUN_BATON &&
+		 ( weapon < jkx::weapon_t::WP_BRYAR_PISTOL || weapon > jkx::weapon_t::WP_ROCKET_LAUNCHER ) ) {
+		return jkx::weapon_t::WP_NONE;
 	}
 	return weapon;
 }
@@ -2964,7 +2964,7 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 		idEntityPtr<idItem> item;
 		item.SetSpawnId( pending );
 		if ( item.GetEntity( ) && move.goalEntity == item.GetEntity( ) && move.fl.moving &&
-			 RecoverableWeapon( *item.GetEntity( ) ) != jk2::weapon_t::WP_NONE && CanRecoverWeapon( ) ) {
+			 RecoverableWeapon( *item.GetEntity( ) ) != jkx::weapon_t::WP_NONE && CanRecoverWeapon( ) ) {
 			return true;
 		}
 		if ( move.goalEntity.GetSpawnId( ) == pending ) {
@@ -2991,7 +2991,7 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 			continue;
 		}
 		idItem &item = *static_cast<idItem *>( candidate );
-		if ( RecoverableWeapon( item ) == jk2::weapon_t::WP_NONE ) {
+		if ( RecoverableWeapon( item ) == jkx::weapon_t::WP_NONE ) {
 			continue;
 		}
 		const idVec3 position = item.GetPhysics( )->GetOrigin( );
@@ -3050,13 +3050,13 @@ void jkxNPC::TouchDroppedWeapons( ) {
 		}
 		idItem	 &item		= *static_cast<idItem *>( entity );
 		const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
-		const jk2::weapon_t weapon	  = RecoverableWeapon( item );
-		if ( weapon == jk2::weapon_t::WP_NONE || !physicsObj.ClipContents( contacts[ i ] ) ) {
+		const jkx::weapon_t weapon	  = RecoverableWeapon( item );
+		if ( weapon == jkx::weapon_t::WP_NONE || !physicsObj.ClipContents( contacts[ i ] ) ) {
 			continue;
 		}
 
 		const char *attack = jkxWeaponFire::AttackName( weapon );
-		if ( weapon == jk2::weapon_t::WP_BLASTER ) {
+		if ( weapon == jkx::weapon_t::WP_BLASTER ) {
 			if ( !EquipBlaster( ) ) {
 				continue;
 			}
@@ -3071,7 +3071,7 @@ void jkxNPC::TouchDroppedWeapons( ) {
 		}
 		spawnArgs.Delete( "e11_drop" );
 		spawnArgs.Delete( "def_dropsItemE11" );
-		if ( weapon != jk2::weapon_t::WP_BRYAR_PISTOL ) {
+		if ( weapon != jkx::weapon_t::WP_BRYAR_PISTOL ) {
 			spawnArgs.Set( "def_dropsRecoveredWeapon", item.GetEntityDefName( ) );
 		}
 		if ( DebugActions( ) ) {

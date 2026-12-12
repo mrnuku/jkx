@@ -160,3 +160,7 @@ The staged JKX run passed. Guard launches measured 1150 units/s with 6 and 12 da
 ## Academy comparison
 
 Outcast [`FireWeapon`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L470) and Academy [`FireWeapon`](../../references/OpenJK/code/game/g_weapon.cpp#L1187). Specialized. Weapon slot 2 denotes the Bryar in Outcast and blaster pistol in Academy. Import by semantic name. Source review only.
+
+### Title-specific numeric grants · 2026-12-12
+
+The two SP wp_* tables expose different weapon numbers. SysCmds resolves give weaponnum through jkx::WeaponFromRetail using the effective player title. The shared jkx::weapon_t identifies supported behavior, independently of the public numbers. Outcast 2 and 13 are Bryar and baton. Academy uses these numbers for the blaster pistol and concussion rifle, which are unsupported here. Academy 17 and 18 give the baton and Bryar. Native policy checks cover both mappings. In the staged switch test, rejecting 2 and 13 preserved inventory 5. Granting 17 and 18 produced 4101. Pit and Pit2 returned to 5 with armor 0 and 100. No Academy-only weapon behavior is inferred from this check.

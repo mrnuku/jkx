@@ -37,7 +37,10 @@ template<class Random> inline int GripTickDelay( Random &random, int rank, bool 
 	return rank >= 3 ? 150 + random.RandomInt( 601 ) : 250 + random.RandomInt( 751 );
 }
 
-// Raven's SP weapons.h IDs. These are independent of SDK weapon slots and states.
+} // namespace jk2
+
+namespace jkx {
+// Internal identities retain the original Outcast order. Never cast Academy weapon numbers to this type.
 enum class weapon_t {
 	WP_NONE = 0,
 	WP_SABER,
@@ -55,14 +58,33 @@ enum class weapon_t {
 	WP_STUN_BATON
 };
 
+// Only the common subset of the two SP weapons.h tables has a JKX implementation.
+inline weapon_t WeaponFromRetail( int number, bool academy ) {
+	if ( academy ) {
+		switch ( number ) {
+			case 2:	 // Academy blaster pistol is not the Bryar.
+			case 13: // Concussion rifle, not the Outcast baton.
+				return weapon_t::WP_NONE;
+			case 17:
+				return weapon_t::WP_STUN_BATON;
+			case 18:
+				return weapon_t::WP_BRYAR_PISTOL;
+		}
+	}
+	return number > 0 && number <= int( weapon_t::WP_STUN_BATON ) ? static_cast<weapon_t>( number ) : weapon_t::WP_NONE;
+}
+
+} // namespace jkx
+
+namespace jk2 {
 // G_MissileImpact gates reflection before drawing either defense roll.
-inline bool CanReflectMissile( weapon_t weapon, int skill ) {
+inline bool CanReflectMissile( jkx::weapon_t weapon, int skill ) {
 	switch ( weapon ) {
-		case weapon_t::WP_FLECHETTE:
-		case weapon_t::WP_DEMP2:
+		case jkx::weapon_t::WP_FLECHETTE:
+		case jkx::weapon_t::WP_DEMP2:
 			return skill <= 0;
-		case weapon_t::WP_BOWCASTER:
-		case weapon_t::WP_REPEATER:
+		case jkx::weapon_t::WP_BOWCASTER:
+		case jkx::weapon_t::WP_REPEATER:
 			return skill < 2;
 		default:
 			return true;
@@ -71,30 +93,33 @@ inline bool CanReflectMissile( weapon_t weapon, int skill ) {
 
 // Outcast NPC_combat.cpp: ChangeWeapon sets burstSpacing, and ShootThink
 // exposes that deadline to observers independently of the next shot time.
-inline int RangedAttackDebounce( weapon_t weapon, bool alternate, int skill ) {
+inline int RangedAttackDebounce( jkx::weapon_t weapon, bool alternate, int skill ) {
 	const int difficulty = skill < 0 ? 0 : skill > 2 ? 2 : skill;
 	switch ( weapon ) {
-		case weapon_t::WP_BLASTER:
+		case jkx::weapon_t::WP_BLASTER:
 			return alternate ? 1500 - 500 * difficulty : 1000 - 250 * difficulty;
-		case weapon_t::WP_BRYAR_PISTOL:
+		case jkx::weapon_t::WP_BRYAR_PISTOL:
 			return 1000;
-		case weapon_t::WP_BOWCASTER:
+		case jkx::weapon_t::WP_BOWCASTER:
 			return 1000 - 250 * difficulty;
-		case weapon_t::WP_DISRUPTOR:
+		case jkx::weapon_t::WP_DISRUPTOR:
 			return alternate ? 2500 - 500 * difficulty : 1000;
-		case weapon_t::WP_REPEATER:
+		case jkx::weapon_t::WP_REPEATER:
 			return alternate ? 2000 : 1500 - 500 * difficulty;
-		case weapon_t::WP_DEMP2:
+		case jkx::weapon_t::WP_DEMP2:
 			return 1000;
-		case weapon_t::WP_FLECHETTE:
+		case jkx::weapon_t::WP_FLECHETTE:
 			return alternate ? 2000 : 1000;
-		case weapon_t::WP_ROCKET_LAUNCHER:
+		case jkx::weapon_t::WP_ROCKET_LAUNCHER:
 			return 2500 - 500 * difficulty;
 		default:
 			return 0;
 	}
 }
 
+} // namespace jk2
+
+namespace jkx {
 inline const char *GiveWeaponName( int number ) {
 	switch ( static_cast<weapon_t>( number ) ) {
 		case weapon_t::WP_SABER:
@@ -133,6 +158,9 @@ struct shieldDamage_t {
 	int shieldSpent;
 };
 
+} // namespace jkx
+
+namespace jk2 {
 enum jediRank_t {
 	RANK_CIVILIAN,
 	RANK_CREWMAN,
@@ -190,6 +218,9 @@ inline int JediDirection( float gap, int aggression, bool lockedEnemy, bool dont
 	return gap > 0.0f && aggression > 5 && grounded && canAdvance && ( gap > 200.0f || !dontFire ) ? 1 : 0;
 }
 
+} // namespace jk2
+
+namespace jkx {
 // Ordinary player shield behavior from Raven's g_combat.cpp CheckArmor.
 inline shieldDamage_t SplitShieldDamage( int damage, int shield, int maxHealth ) {
 	if ( damage <= 0 || shield <= 0 ) {
@@ -205,6 +236,6 @@ inline shieldDamage_t SplitShieldDamage( int damage, int shield, int maxHealth )
 	return { damage - spent, spent };
 }
 
-} // namespace jk2
+} // namespace jkx
 
 #endif

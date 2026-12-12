@@ -9,7 +9,7 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponRepeater )
 END_CLASS
 
 jkxWeapon::fireProfile_t jkxWeaponRepeater::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jk2::weapon_t::WP_REPEATER, altFire );
+	return jkxWeaponFire::Profile( jkx::weapon_t::WP_REPEATER, altFire );
 }
 
 void jkxWeaponRepeater::OnLaunchProjectile( idProjectile *projectile ) {
@@ -19,7 +19,7 @@ void jkxWeaponRepeater::OnLaunchProjectile( idProjectile *projectile ) {
 	}
 	const bool altFire	 = projectile->spawnArgs.GetBool( "repeater_alt" );
 	idVec3	   velocity	 = projectile->GetPhysics( )->GetLinearVelocity( );
-	jkxWeaponFire::FinishProjectile( *projectile, jk2::weapon_t::WP_REPEATER );
+	jkxWeaponFire::FinishProjectile( *projectile, jkx::weapon_t::WP_REPEATER );
 	velocity = projectile->GetPhysics( )->GetLinearVelocity( );
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_REPEATER_SHOT %d %d %d %.2f %.2f\n", gameLocal.time, int( altFire ), TotalAmmoCount( ),

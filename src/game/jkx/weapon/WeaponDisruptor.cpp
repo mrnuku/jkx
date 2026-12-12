@@ -18,7 +18,7 @@ void jkxWeaponDisruptor::Restore( idRestoreGame *savefile ) {
 }
 
 jkxWeapon::fireProfile_t jkxWeaponDisruptor::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, altFire );
+	return jkxWeaponFire::Profile( jkx::weapon_t::WP_DISRUPTOR, altFire );
 }
 
 void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
@@ -46,10 +46,10 @@ void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 }
 
 void jkxWeaponDisruptor::DisruptorAltFire( ) {
-	const fireProfile_t profile = jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, true,
+	const fireProfile_t profile = jkxWeaponFire::Profile( jkx::weapon_t::WP_DISRUPTOR, true,
 														  gameLocal.time - weaponChargeTime, AmmoAvailable( ) );
 	CancelTrigger( );
-	jkxWeaponFire::PrepareHitscan( attackAltDict, jk2::weapon_t::WP_DISRUPTOR, true, profile.charge );
+	jkxWeaponFire::PrepareHitscan( attackAltDict, jkx::weapon_t::WP_DISRUPTOR, true, profile.charge );
 	const int before = AmmoAvailable( );
 	FireShot( true, profile, profile.power );
 	if ( AmmoAvailable( ) < before && cvarSystem->GetCVarBool( "developer" ) ) {

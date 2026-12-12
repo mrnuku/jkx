@@ -15226,7 +15226,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	if ( damageDef->GetBool( "noArmor" ) ) {
 		armorSave = 0;
 	} else if ( UsesJediMovementBounds( ) ) {
-		const jk2::shieldDamage_t split = jk2::SplitShieldDamage( damage, inventory.armor, inventory.maxHealth );
+		const jkx::shieldDamage_t split = jkx::SplitShieldDamage( damage, inventory.armor, inventory.maxHealth );
 		damage							= split.healthDamage;
 		armorSave						= split.shieldSpent;
 	} else if ( !damageDef->GetBool( "noArmor" ) && gameLocal.IsClassicRuleset( ) ) {

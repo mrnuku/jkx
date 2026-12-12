@@ -108,3 +108,7 @@ PlayerForce.inl owns selected-power input and active updates in the Player.cpp t
 ## Academy comparison
 
 Outcast [`WP_InitForcePowers`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L8428) and Academy [`WP_InitForcePowers`](../../references/OpenJK/code/game/wp_saber.cpp#L14386). Exclusive Academy powers include Protect, Absorb, Drain and Sight. Do not pass Academy masks to Outcast. Source review only.
+
+### Academy initial ranks · 2026-12-12
+
+The two builds of [q_shared.h](../../references/OpenJK/code/qcommon/q_shared.h) share the base Force ordering, then diverge under JK2_MODE. Player setup maps the authored fields by name rather than by table index. The Academy-only setters in [PlayerEvents.inl](../../src/game/jkx/script/PlayerEvents.inl) accept rank zero for initialization only. Yavin1's runner successfully cleared absorb and restored saber throw rank one after reloading. The ordinary controls remain single-saber controls.

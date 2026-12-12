@@ -1146,8 +1146,8 @@ fresh shared-component clangd diagnostics and whitespace checks passed.
 
 `jkxWeaponFire` now supplies the implemented JK2 arsenal's primary/alternate
 cadence, ammunition costs, spread, projectile counts and charge quantization.
-It reuses the existing retail `jk2::weapon_t` IDs and canonical definition-name
-mapping. Both native controllers use its Flechette scatter/bounces, Repeater
+It reuses the internal `jkx::weapon_t` identities (formerly `jk2::weapon_t`)
+and canonical definition-name mapping. Both native controllers use its Flechette scatter/bounces, Repeater
 lob kick, Thermal throw scaling, charged Disruptor penetration and rocket
 lock-resolution helper. Baton strikes share the same range/damage trace.
 Trip mines and DetPacks continue using the same native deployed-charge class;

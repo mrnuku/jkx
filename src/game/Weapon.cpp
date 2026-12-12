@@ -4174,11 +4174,11 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		kick_endtime = gameLocal.realClientTime + muzzle_kick_maxtime;
 	}
 
-	const jk2::weapon_t sharedWeapon = jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) );
-	if ( sharedWeapon != jk2::weapon_t::WP_NONE && sharedWeapon != jk2::weapon_t::WP_SABER ) {
-		if ( owner == gameLocal.GetLocalPlayer( ) && sharedWeapon != jk2::weapon_t::WP_TRIP_MINE &&
-			 sharedWeapon != jk2::weapon_t::WP_DET_PACK ) {
-			const float radius = sharedWeapon == jk2::weapon_t::WP_DISRUPTOR ? 50.0f : 256.0f;
+	const jkx::weapon_t sharedWeapon = jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) );
+	if ( sharedWeapon != jkx::weapon_t::WP_NONE && sharedWeapon != jkx::weapon_t::WP_SABER ) {
+		if ( owner == gameLocal.GetLocalPlayer( ) && sharedWeapon != jkx::weapon_t::WP_TRIP_MINE &&
+			 sharedWeapon != jkx::weapon_t::WP_DET_PACK ) {
+			const float radius = sharedWeapon == jkx::weapon_t::WP_DISRUPTOR ? 50.0f : 256.0f;
 			jkx::AddAlertEvent( *owner, muzzleOrigin, radius, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SOUND );
 			jkx::AddAlertEvent( *owner, muzzleOrigin, radius * 2.0f, jkx::alertLevel_t::DISCOVERED,
 								jkx::alertType_t::SIGHT );
@@ -4207,7 +4207,7 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		viewModel->StartSound( "snd_quaddamage", SND_CHANNEL_VOICE, 0, false, NULL );
 	}
 
-	if ( sharedWeapon == jk2::weapon_t::WP_NONE || sharedWeapon == jk2::weapon_t::WP_SABER ) {
+	if ( sharedWeapon == jkx::weapon_t::WP_NONE || sharedWeapon == jkx::weapon_t::WP_SABER ) {
 		// Muzzle flash effect
 		// openQ4: a zoomed (alternate) attack uses "fx_altmuzzleflash" when the weapon
 		// has one, as The Awakening's game code did: its goob gun's flamethrower mod
@@ -4298,7 +4298,7 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 	spawnArgs.GetVector( "dirOffset", "0 0 0", dirOffset );
 	spawnArgs.GetVector( "startOffset", "0 0 0", startOffset );
 
-	const jk2::weapon_t firedWeapon		 = jkxWeaponFire::FromDefinition( weaponDef->GetName( ) );
+	const jkx::weapon_t firedWeapon		 = jkxWeaponFire::FromDefinition( weaponDef->GetName( ) );
 	const bool flechette		= spawnArgs.GetBool( "flechette" ) && UsesMetalBoltAmmo( );
 	const bool flechetteGrenade = flechette && dict.GetBool( "flechette_grenade" );
 	idVec3				muzzle_pos( muzzleOrigin );
@@ -4310,9 +4310,9 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 
 		// Calculate a random launch direction based on the spread
 		const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
-		if ( firedWeapon == jk2::weapon_t::WP_BOWCASTER ) {
+		if ( firedWeapon == jkx::weapon_t::WP_BOWCASTER ) {
 			dir = jkxWeaponFire::BowcasterDirection( aim, dict.GetBool( "bowcaster_alt" ), i, num_projectiles, 0.0f );
-		} else if ( firedWeapon == jk2::weapon_t::WP_BLASTER || firedWeapon == jk2::weapon_t::WP_REPEATER ) {
+		} else if ( firedWeapon == jkx::weapon_t::WP_BLASTER || firedWeapon == jkx::weapon_t::WP_REPEATER ) {
 			dir = jk2::BlasterDirection( aim, spread );
 		} else {
 			ang	 = idMath::Sin( spreadRad * gameLocal.random.RandomFloat( ) );

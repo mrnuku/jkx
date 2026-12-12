@@ -551,7 +551,7 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 
 	if ( jk2::ExplodesOnSaberGuard( spawnArgs ) ||
 		 ( IsType( jkxBoltProjectile::Type ) && !spawnArgs.GetString( "def_splash_damage" )[ 0 ] &&
-		   ( jk2::SaberMissileWeapon( spawnArgs ) != jk2::weapon_t::WP_NONE ||
+		   ( jk2::SaberMissileWeapon( spawnArgs ) != jkx::weapon_t::WP_NONE ||
 			 spawnArgs.GetBool( "shield_reflectable", "1" ) ) ) ) {
 		clipMask |= jkxSaberMoveController::HELD_GUARD_CONTENTS;
 	}
@@ -1121,9 +1121,9 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		idClipModel *clipModel = physicsObj.GetClipModel( );
 		const bool	 validFlight = clipModel != NULL && speedSquared > 0.0f && speedSquared < idMath::INFINITY;
 		idAI::saberBoltContact_t saberContact = idAI::saberBoltContact_t::MISS;
-		const jk2::weapon_t		 weapon		  = jk2::SaberMissileWeapon( spawnArgs );
+		const jkx::weapon_t		 weapon		  = jk2::SaberMissileWeapon( spawnArgs );
 		const bool				 blockable =
-			weapon != jk2::weapon_t::WP_NONE || spawnArgs.GetBool( "shield_reflectable", playerSaberGuard ? "0" : "1" );
+			weapon != jkx::weapon_t::WP_NONE || spawnArgs.GetBool( "shield_reflectable", playerSaberGuard ? "0" : "1" );
 		const bool canReflect = jk2::CanReflectMissile( weapon, g_skill.GetInteger( ) );
 		if ( validFlight && blockable && ent->IsType( idAI::Type ) ) {
 			saberContact =

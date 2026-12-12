@@ -951,7 +951,8 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		gameLocal.Warning( "JKX: invalid value for give %s", name );
 		return true;
 	}
-	const char *selectedWeapon = weaponNum ? jk2::GiveWeaponName( amount ) : NULL;
+	const jkx::weapon_t selected	   = jkx::WeaponFromRetail( amount, player.GetGameTitle( ) == jkx::GAME_JK3 );
+	const char		   *selectedWeapon = weaponNum ? jkx::GiveWeaponName( int( selected ) ) : NULL;
 	if ( weaponNum && selectedWeapon == NULL ) {
 		gameLocal.Warning( "JKX: retail weapon number %d is unsupported", amount );
 		return true;
@@ -960,18 +961,18 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 	if ( weapons ) {
 		// The campaign may start Kyle with only a Bryar and an E-11. Cheats
 		// address the installed title arsenal, including weapons not yet acquired.
-		const jk2::weapon_t arsenal[] = {
-			jk2::weapon_t::WP_BRYAR_PISTOL, jk2::weapon_t::WP_BLASTER,	 jk2::weapon_t::WP_SABER,
-			jk2::weapon_t::WP_DISRUPTOR,	jk2::weapon_t::WP_BOWCASTER, jk2::weapon_t::WP_REPEATER,
-			jk2::weapon_t::WP_DEMP2,		jk2::weapon_t::WP_FLECHETTE, jk2::weapon_t::WP_ROCKET_LAUNCHER,
-			jk2::weapon_t::WP_THERMAL,		jk2::weapon_t::WP_TRIP_MINE, jk2::weapon_t::WP_DET_PACK,
-			jk2::weapon_t::WP_STUN_BATON };
+		const jkx::weapon_t arsenal[] = {
+			jkx::weapon_t::WP_BRYAR_PISTOL, jkx::weapon_t::WP_BLASTER,	 jkx::weapon_t::WP_SABER,
+			jkx::weapon_t::WP_DISRUPTOR,	jkx::weapon_t::WP_BOWCASTER, jkx::weapon_t::WP_REPEATER,
+			jkx::weapon_t::WP_DEMP2,		jkx::weapon_t::WP_FLECHETTE, jkx::weapon_t::WP_ROCKET_LAUNCHER,
+			jkx::weapon_t::WP_THERMAL,		jkx::weapon_t::WP_TRIP_MINE, jkx::weapon_t::WP_DET_PACK,
+			jkx::weapon_t::WP_STUN_BATON };
 		for ( int slot = 0; slot < int( sizeof( arsenal ) / sizeof( arsenal[ 0 ] ) ); ++slot ) {
-			const char *weaponName	 = jk2::GiveWeaponName( int( arsenal[ slot ] ) );
+			const char *weaponName	 = jkx::GiveWeaponName( int( arsenal[ slot ] ) );
 			const idStr slotKey		 = va( "def_weapon%d", slot );
 			const int	existingSlot = player.GetWeaponIndex( weaponName );
 			if ( ( selectedWeapon == NULL || idStr::Icmp( selectedWeapon, weaponName ) == 0 ) &&
-				 jkxWeaponFire::FromDefinition( player.spawnArgs.GetString( slotKey ) ) == jk2::weapon_t::WP_NONE &&
+				 jkxWeaponFire::FromDefinition( player.spawnArgs.GetString( slotKey ) ) == jkx::weapon_t::WP_NONE &&
 				 idStr::Icmp( player.spawnArgs.GetString( va( "def_weapon%d", existingSlot ) ), weaponName ) != 0 &&
 				 gameLocal.FindEntityDef( weaponName, false ) != NULL ) {
 				player.spawnArgs.Set( slotKey, weaponName );
@@ -979,7 +980,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		}
 		for ( int slot = 0; slot < MAX_WEAPONS; ++slot ) {
 			const char *weaponName = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
-			if ( jkxWeaponFire::FromDefinition( weaponName ) == jk2::weapon_t::WP_NONE ||
+			if ( jkxWeaponFire::FromDefinition( weaponName ) == jkx::weapon_t::WP_NONE ||
 				 ( selectedWeapon != NULL && idStr::Icmp( weaponName, selectedWeapon ) != 0 ) ) {
 				continue;
 			}

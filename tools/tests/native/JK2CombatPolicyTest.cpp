@@ -35,7 +35,7 @@ static bool CheckTrooperSight( ) {
 }
 
 static bool CheckShieldDamage( int damage, int shield, int maxHealth, int expectedHealth, int expectedShield ) {
-	const jk2::shieldDamage_t result = jk2::SplitShieldDamage( damage, shield, maxHealth );
+	const jkx::shieldDamage_t result = jkx::SplitShieldDamage( damage, shield, maxHealth );
 	if ( result.healthDamage == expectedHealth && result.shieldSpent == expectedShield ) {
 		return true;
 	}
@@ -65,6 +65,7 @@ struct IdleDraws {
 
 static bool CheckSquadPointChoices( ) {
 	using namespace jk2;
+	using jkx::weapon_t;
 	if ( AllowsSquadWeapon( weapon_t::WP_SABER ) || AllowsSquadWeapon( weapon_t::WP_THERMAL ) ||
 		 AllowsSquadWeapon( weapon_t::WP_DISRUPTOR ) || !AllowsSquadWeapon( weapon_t::WP_BLASTER ) ||
 		 !AllowsSquadWeapon( weapon_t::WP_BRYAR_PISTOL ) || !AllowsSquadWeapon( weapon_t::WP_NONE ) ) {
@@ -215,7 +216,7 @@ static bool CheckRearAttacks( ) {
 }
 
 static bool CheckRoamAggression( ) {
-	using jk2::weapon_t;
+	using jkx::weapon_t;
 	for ( int number = int( weapon_t::WP_BRYAR_PISTOL ); number <= int( weapon_t::WP_ROCKET_LAUNCHER ); ++number ) {
 		const weapon_t weapon = static_cast<weapon_t>( number );
 		if ( jk2::JediRoamAggression( weapon, false, 256, 100, 100 ) != 0 ||
@@ -259,11 +260,11 @@ static bool CheckThrowRelease( ) {
 
 static bool CheckReflectionAim( ) {
 	for ( int skill = 0; skill <= 3; ++skill ) {
-		if ( jk2::CanReflectMissile( jk2::weapon_t::WP_DEMP2, skill ) != ( skill == 0 ) ||
-			 jk2::CanReflectMissile( jk2::weapon_t::WP_FLECHETTE, skill ) != ( skill == 0 ) ||
-			 jk2::CanReflectMissile( jk2::weapon_t::WP_BOWCASTER, skill ) != ( skill < 2 ) ||
-			 jk2::CanReflectMissile( jk2::weapon_t::WP_REPEATER, skill ) != ( skill < 2 ) ||
-			 !jk2::CanReflectMissile( jk2::weapon_t::WP_BLASTER, skill ) ) {
+		if ( jk2::CanReflectMissile( jkx::weapon_t::WP_DEMP2, skill ) != ( skill == 0 ) ||
+			 jk2::CanReflectMissile( jkx::weapon_t::WP_FLECHETTE, skill ) != ( skill == 0 ) ||
+			 jk2::CanReflectMissile( jkx::weapon_t::WP_BOWCASTER, skill ) != ( skill < 2 ) ||
+			 jk2::CanReflectMissile( jkx::weapon_t::WP_REPEATER, skill ) != ( skill < 2 ) ||
+			 !jk2::CanReflectMissile( jkx::weapon_t::WP_BLASTER, skill ) ) {
 			return false;
 		}
 	}
@@ -392,14 +393,23 @@ static bool CheckWeaponNumbers( ) {
 									 "weapon_rocket",	 "weapon_thermal",	"weapon_tripmine", "weapon_detpack",
 									 "weapon_baton" };
 	for ( int number = 1; number <= int( sizeof( expected ) / sizeof( expected[ 0 ] ) ); ++number ) {
-		const char *name = jk2::GiveWeaponName( number );
+		const char *name = jkx::GiveWeaponName( number );
 		if ( name == nullptr || std::strcmp( name, expected[ number - 1 ] ) != 0 ) {
 			std::fprintf( stderr, "JK2 give weaponnum %d did not select %s\n", number, expected[ number - 1 ] );
 			return false;
 		}
 	}
-	if ( jk2::GiveWeaponName( -1 ) != nullptr || jk2::GiveWeaponName( 0 ) != nullptr ||
-		 jk2::GiveWeaponName( 14 ) != nullptr ) {
+	if ( jkx::WeaponFromRetail( 2, false ) != jkx::weapon_t::WP_BRYAR_PISTOL ||
+		 jkx::WeaponFromRetail( 2, true ) != jkx::weapon_t::WP_NONE ||
+		 jkx::WeaponFromRetail( 13, false ) != jkx::weapon_t::WP_STUN_BATON ||
+		 jkx::WeaponFromRetail( 13, true ) != jkx::weapon_t::WP_NONE ||
+		 jkx::WeaponFromRetail( 17, true ) != jkx::weapon_t::WP_STUN_BATON ||
+		 jkx::WeaponFromRetail( 18, true ) != jkx::weapon_t::WP_BRYAR_PISTOL ||
+		 jkx::WeaponFromRetail( 18, false ) != jkx::weapon_t::WP_NONE ) {
+		return false;
+	}
+	if ( jkx::GiveWeaponName( -1 ) != nullptr || jkx::GiveWeaponName( 0 ) != nullptr ||
+		 jkx::GiveWeaponName( 14 ) != nullptr ) {
 		std::fprintf( stderr, "JK2 give accepted an unsupported weapon number\n" );
 		return false;
 	}
@@ -1027,7 +1037,7 @@ int main( ) {
 		std::fprintf( stderr, "Galak shield damage or recharge mismatch\n" );
 		return 1;
 	}
-	using jk2::weapon_t;
+	using jkx::weapon_t;
 	if ( !jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 40, false, true, 65536, true ) ||
 		 jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 40, false, true, 65535, true ) ||
 		 !jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 40, true, false, 0, false ) ||

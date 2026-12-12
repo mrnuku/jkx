@@ -5,13 +5,13 @@
 namespace jk2 {
 // NPC_CheckSurrender, Outcast SP. The armed actor's distance comparison in
 // NPC_behavior.cpp rejects a nearby player unless the crosshair/pain test wins.
-inline bool CanYieldWeapon( weapon_t weapon, int health, int maximumHealth, bool justShot, bool facingPlayer,
+inline bool CanYieldWeapon( jkx::weapon_t weapon, int health, int maximumHealth, bool justShot, bool facingPlayer,
 							float playerDistanceSquared, bool playerInPVS ) {
-	if ( weapon == weapon_t::WP_NONE ) {
+	if ( weapon == jkx::weapon_t::WP_NONE ) {
 		return true;
 	}
-	if ( weapon == weapon_t::WP_ROCKET_LAUNCHER || weapon == weapon_t::WP_REPEATER ||
-		 weapon == weapon_t::WP_FLECHETTE || weapon == weapon_t::WP_SABER ) {
+	if ( weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_REPEATER ||
+		 weapon == jkx::weapon_t::WP_FLECHETTE || weapon == jkx::weapon_t::WP_SABER ) {
 		return false;
 	}
 	return health <= 25 && health < maximumHealth &&
@@ -33,11 +33,12 @@ inline bool CoverFireRecent( int now, int personalSight, int groupSight ) {
 	return personalSight > 0 && now - personalSight < 10000 && now - groupSight < 10000;
 }
 
-inline bool CoverFireImpact( weapon_t weapon, bool alternate, int sightAge, float muzzleDistanceSquared,
+inline bool CoverFireImpact( jkx::weapon_t weapon, bool alternate, int sightAge, float muzzleDistanceSquared,
 							 float lastPositionDistanceSquared ) {
-	const bool	explosive = weapon == weapon_t::WP_ROCKET_LAUNCHER || weapon == weapon_t::WP_FLECHETTE ||
-							weapon == weapon_t::WP_THERMAL || weapon == weapon_t::WP_TRIP_MINE ||
-							weapon == weapon_t::WP_DET_PACK || ( weapon == weapon_t::WP_REPEATER && alternate );
+	const bool	explosive = weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_FLECHETTE ||
+							weapon == jkx::weapon_t::WP_THERMAL || weapon == jkx::weapon_t::WP_TRIP_MINE ||
+							weapon == jkx::weapon_t::WP_DET_PACK ||
+							( weapon == jkx::weapon_t::WP_REPEATER && alternate );
 	const float minimum	  = explosive ? 256.0f : 128.0f;
 	const float maximum	  = minimum * 2.0f;
 	return muzzleDistanceSquared >= minimum * minimum &&
@@ -83,13 +84,15 @@ inline enemyContact_t SquadEnemyContact( int now, int lastSeen, bool academy ) {
 
 namespace jk2 {
 // AI_ValidateGroupMember excludes these weapons among those carried by JKX infantry.
-inline bool AllowsSquadWeapon( weapon_t weapon ) {
-	return weapon != weapon_t::WP_SABER && weapon != weapon_t::WP_THERMAL && weapon != weapon_t::WP_DISRUPTOR;
+inline bool AllowsSquadWeapon( jkx::weapon_t weapon ) {
+	return weapon != jkx::weapon_t::WP_SABER && weapon != jkx::weapon_t::WP_THERMAL &&
+		   weapon != jkx::weapon_t::WP_DISRUPTOR;
 }
 
-inline int UnderFirePointFlags( weapon_t weapon, float distanceSquared, int health, int commanderRank, bool &retreat ) {
+inline int UnderFirePointFlags( jkx::weapon_t weapon, float distanceSquared, int health, int commanderRank,
+								bool &retreat ) {
 	int flags = CP_ANY;
-	if ( weapon != weapon_t::WP_SABER ) {
+	if ( weapon != jkx::weapon_t::WP_SABER ) {
 		flags = CP_COVER;
 	} else if ( distanceSquared < 256.0f * 256.0f ) {
 		flags = CP_AVOID_ENEMY | CP_COVER | CP_AVOID | CP_RETREAT;
@@ -114,26 +117,26 @@ inline int RetreatPointPass( float distanceSquared, bool cover, bool displaced, 
 	return cover ? 2 : 3;
 }
 
-inline int EnemyMorale( int health, weapon_t weapon ) {
+inline int EnemyMorale( int health, jkx::weapon_t weapon ) {
 	int morale = health < 10 ? 10 : ( health < 25 ? 5 : ( health < 50 ? 2 : 0 ) );
 	switch ( weapon ) {
-		case weapon_t::WP_SABER:
-		case weapon_t::WP_THERMAL:
+		case jkx::weapon_t::WP_SABER:
+		case jkx::weapon_t::WP_THERMAL:
 			return morale - 5;
-		case weapon_t::WP_BRYAR_PISTOL:
+		case jkx::weapon_t::WP_BRYAR_PISTOL:
 			return morale + 3;
-		case weapon_t::WP_DISRUPTOR:
+		case jkx::weapon_t::WP_DISRUPTOR:
 			return morale + 2;
-		case weapon_t::WP_REPEATER:
+		case jkx::weapon_t::WP_REPEATER:
 			return morale - 1;
-		case weapon_t::WP_FLECHETTE:
+		case jkx::weapon_t::WP_FLECHETTE:
 			return morale - 2;
-		case weapon_t::WP_ROCKET_LAUNCHER:
-		case weapon_t::WP_DET_PACK:
+		case jkx::weapon_t::WP_ROCKET_LAUNCHER:
+		case jkx::weapon_t::WP_DET_PACK:
 			return morale - 10;
-		case weapon_t::WP_TRIP_MINE:
+		case jkx::weapon_t::WP_TRIP_MINE:
 			return morale - 3;
-		case weapon_t::WP_STUN_BATON:
+		case jkx::weapon_t::WP_STUN_BATON:
 			return morale + 10;
 		default:
 			return morale;
