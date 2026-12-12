@@ -1,0 +1,243 @@
+"""Convert Academy mission scenes in the existing JKX development profile."""
+import argparse
+import collections
+import json
+import re
+import struct
+import sys
+import zipfile
+from pathlib import Path
+
+from convert_kejim_campaign import bake_scene_grid, native_run, require_file
+
+ROOT = Path(__file__).resolve().parents[2]
+PROFILE = ROOT / ".tmp/jkx/test-profiles/charge-light"
+RUNTIME = ROOT / ".install"
+SCENES = ("yavin1", "yavin1b")
+CONVERT = ["+jkxQ3Convert", "--title", "jk3", "--namespace", "jk3"]
+
+
+def source_members(base):
+    members = {}
+    for pk in sorted(base.glob("assets*.pk3")):
+        with zipfile.ZipFile(pk) as archive:
+            seen = set()
+            for name in archive.namelist():
+                key = name.casefold()
+                if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/")):
+                    if key in seen:
+                        raise ValueError(f"Ambiguous source {pk}:{name}")
+                    seen.add(key)
+                    members[key] = (pk, name)
+    return members
+
+
+def read_member(source):
+    pk, name = source
+    with zipfile.ZipFile(pk) as archive:
+        return archive.read(name)
+
+
+def script_inventory(data):
+    """Count original ICARUS blocks without treating a decoded block as executable."""
+    if data[:8] != struct.pack("<4sf", b"IBI\0", 1.57):
+        raise ValueError("Unexpected ICARUS version")
+    pos = 8
+    blocks = collections.Counter()
+    while pos < len(data):
+        opcode, count, flags = struct.unpack_from("<iiB", data, pos)
+        pos += 9
+        if not 0 <= count <= 4096:
+            raise ValueError("Invalid ICARUS block")
+        blocks[opcode] += 1
+        for _ in range(count):
+            _, size = struct.unpack_from("<ii", data, pos)
+            pos += 8
+            if not 0 <= size <= len(data) - pos:
+                raise ValueError("Invalid ICARUS operand")
+            pos += size
+    return blocks
+
+
+def inventory(stem, members, maps):
+    path = maps / f"{stem}.entities.json"
+    if not path.exists():
+        path = RUNTIME / "jkx/maps/jk3" / path.name
+    entities = json.loads(path.read_text(encoding="utf-8"))["entities"]
+    actors = collections.defaultdict(list)
+    for index, entity in enumerate(entities):
+        actors[dict(entity["pairs"])["classname"]].append(index)
+    scripts = {key: script_inventory(read_member(item)) for key, item in members.items()
+               if key.startswith("scripts/yavin1/") and key.endswith(".ibi")}
+    references = collections.defaultdict(list)
+    for index, entity in enumerate(entities):
+        for key, value in entity["pairs"]:
+            if key.lower().endswith("script") and value:
+                name = "scripts/" + value.casefold().removesuffix(".ibi") + ".ibi"
+                references[name].append([index, key])
+    return {"entities": actors, "unboundScriptsByOpcode": scripts, "unboundReferences": references,
+            "missingScripts": sorted(set(references) - members.keys()),
+            "unimplementedOpcodes": {"46": "SIGNAL", "47": "WAITSIGNAL"}}
+
+
+def bind_actor(game, actor):
+    """The animation table uses names, never the Outcast integer animation IDs."""
+    index = (game / f"models/jk3/{actor}.q3anims").read_text().strip().strip('"')
+    if not index.startswith("models/jk3/anims/") or ".." in index:
+        raise ValueError(index)
+    clips = dict(re.findall(r'^clip "(\w+)" "([^"]+)"', (game / index).read_text(), re.M))
+    aliases = {"ik_pose": "BOTH_STAND1", "idle": "BOTH_STAND1", "walk": "BOTH_WALK1",
+               "run": "BOTH_RUN1", "pain": "BOTH_PAIN1", "death": "BOTH_DEATH1"}
+    lines = [f"model {actor}_model", "{", f"mesh models/jk3/{actor}.md5mesh"]
+    if actor == "academy_reborn":
+        lines.append("offset ( 0 0 24 )")
+    lines += ["channel torso ( *lower_lumbar *Motion )", "channel legs ( *origin -*lower_lumbar -*Motion )"]
+    for alias, name in aliases.items():
+        require_file(game / clips[name])
+        lines.append(f'anim {alias} "{clips[name]}"')
+    lines.append("}")
+    if actor == "jaden":
+        # scripts/yavin1/player_setup.ibi initializes the three saber skills at one and Force powers at zero.
+        lines += ["entityDef player_jaden", "{", '"inherit" "player_kyle_saber"', '"weapon_bits" "4"',
+                  '"current_weapon" "2"', '"force_jump_level" "0"', '"saber_throw" "1"', '"saber_offense" "1"',
+                  '"saber_defense" "1"', '"force_energy" "100"']
+    else:
+        lines += ["entityDef academy_reborn", "{", '"inherit" "reborn"', '"force_speed_level" "1"',
+                  '"saber_offense" "1"', '"saber_defense" "1"', '"force_jump_level" "1"']
+    lines += [f'"model" "{actor}_model"', '"title" "jk3"', '"terrain_foot_placement" "0"',
+              '"ik_numLegs" "0"', '"ragdoll" ""', "}", ""]
+    path = game / f"def/jk3_{actor}.def"
+    with path.open("w", encoding="ascii") as stream:
+        stream.write("\n".join(lines))
+
+
+def publish(game):
+    """Move this conversion's products out of the scratch profile. Never mask existing assets."""
+    from hashlib import sha256
+    sys.path.insert(0, str(ROOT))
+    from tools.jkx.launch_play import wrapper_text
+
+    root = RUNTIME / "jkx"
+    paths = []
+    for directory in ("maps", "models", "textures", "materials"):
+        for path in (game / directory / "jk3").rglob("*"):
+            if not path.is_file():
+                continue
+            key = path.relative_to(game / directory / "jk3").parts[0]
+            if re.match(r"^(?:yavin1[_.]|md3_|jaden[_.]|academy_reborn[_.]|anims$|map_objects$)", key):
+                paths.append(path)
+    for actor in ("jaden", "academy_reborn"):
+        paths += [game / f"def/jk3_{actor}.def", game / f"def/jk3_sight_{actor}.def"]
+        for suffix in ("md5mesh", "q3anims"):
+            require_file(game / f"models/jk3/{actor}.{suffix}")
+    for suffix in ("map", "cm", "proc", "aas32", "lightgrid", "lightgridpack"):
+        require_file(game / f"maps/jk3/yavin1.{suffix}")
+    if (game / "maps/jk3/yavin1.lin").exists():
+        raise ValueError("Unresolved leak")
+    receipt = ROOT / ".tmp/jkx/yavin1-published.json"
+    previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
+    hashes = {}
+    seen = set()
+    launcher = RUNTIME / "Start-Yavin1.cmd"
+    wrapper = wrapper_text(RUNTIME, "yavin1")
+    if launcher.exists() and launcher.read_bytes() != wrapper.encode():
+        raise FileExistsError(launcher)
+    for path in paths:
+        relative = path.relative_to(game)
+        target = root / relative
+        if path.resolve() != path or target.resolve() != target or target.is_symlink():
+            raise FileExistsError(target)
+        key = relative.as_posix()
+        if target.exists() and (key not in previous or sha256(target.read_bytes()).hexdigest() != previous[key]):
+            raise FileExistsError(f"Unmanaged or locally edited file {target}")
+        if key.casefold() in seen:
+            raise ValueError(key)
+        seen.add(key.casefold())
+        hashes[key] = sha256(path.read_bytes()).hexdigest()
+    if previous.keys() - hashes.keys():
+        raise ValueError("Review obsolete owned assets before replacing this conversion")
+    for path in paths:
+        target = root / path.relative_to(game)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        path.replace(target)
+    receipt.write_text(json.dumps(hashes, indent=2, sort_keys=True), encoding="utf-8")
+    if not launcher.exists():
+        launcher.write_bytes(wrapper.encode())
+    print(len(paths), "files published", receipt)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
+    parser.add_argument("step", choices=("scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
+    parser.add_argument("--map", choices=SCENES, default="yavin1")
+    args = parser.parse_args()
+    base = args.academy.resolve(strict=True)
+    members = source_members(base)
+    maps = PROFILE / "jkx/maps/jk3"
+    if not PROFILE.is_dir():
+        raise FileNotFoundError(PROFILE)
+
+    def run(label, command):
+        (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True)
+        print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
+        if re.search(r"\*{3,}\s+leaked|(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):
+            raise RuntimeError(f"Check {label} diagnostics")
+        return log
+
+    if args.step == "scripts":
+        report = inventory(args.map, members, maps)
+        command = []
+        for script in sorted(set(report["unboundReferences"]) | {"scripts/yavin1/intro_skip_b.ibi"}):
+            stem = "academy_" + Path(script).stem
+            command += CONVERT + ["icarus-translate", str(base), script, stem]
+        label = f"{args.map}-scripts"
+        (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 300, visible=True)
+        results = [line for line in log.splitlines() if "jkxQ3Convert:" in line and "ICARUS" in line]
+        print("\n".join(results))
+        if not any("translated ICARUS" in line and "intro_skip_b" in line for line in results):
+            raise RuntimeError("The single-command USE script did not translate")
+        return
+    if args.step == "publish":
+        if args.map != "yavin1":
+            parser.error("Only yavin1 has a qualified publication path")
+        publish(PROFILE / "jkx")
+        return
+    if args.step == "actors":
+        for model, actor in (("jedi_hm", "jaden"), ("reborn", "academy_reborn")):
+            directory = f"models/players/{model}"
+            run(actor, CONVERT + ["skeletal-skin", str(base), f"{directory}/model.glm",
+                                  "models/players/_humanoid/_humanoid.gla", f"{directory}/model_default.skin",
+                                  actor, "actor-fill"])
+            require_file(PROFILE / f"jkx/models/jk3/{actor}.q3anims")
+            bind_actor(PROFILE / "jkx", actor)
+        return
+
+    stem = args.map
+    if args.step == "scene":
+        src = ROOT / ".tmp/jkx" / f"{stem}.bsp"
+        src.write_bytes(read_member(members[f"maps/{stem}.bsp"]))
+        run(f"{stem}-scene", CONVERT + ["scene", str(src), "0", stem, str(base), "trim-lights", "8",
+                                        "64", "surface-lights", "group-points", "brush-world"])
+        require_file(maps / f"{stem}.map")
+    elif args.step == "compile":
+        log = run(f"{stem}-compile", ["+dmap", "savePath", "shadowOpt", "1", f"jk3/{stem}"])
+        if "seconds to create AAS" not in log or (maps / f"{stem}.lin").exists():
+            raise RuntimeError(f"Check flood and AAS for {stem}")
+        for suffix in ("proc", "cm", "aas32"):
+            require_file(maps / f"{stem}.{suffix}")
+    elif args.step == "grid":
+        print(bake_scene_grid(run, PROFILE, stem, bounces=2))
+    elif args.step == "inventory":
+        report = inventory(stem, members, maps)
+        (ROOT / ".tmp/jkx" / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(stem, len(report["entities"]), len(report["unboundScriptsByOpcode"]))
+
+
+if __name__ == "__main__":
+    main()
