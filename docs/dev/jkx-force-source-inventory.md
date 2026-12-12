@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## JK2MP Mind Trick and trace space
+
+Raven w_force.c ForceTelepathy uses a 256-unit aimed trace at rank one, the 512-unit half-width box at rank two and potentially visible clients at rank three. WP_ForcePowerStart sets 20, 25 and 30 second deadlines. JKX records the viewer mask and cancellation time with the predicted resources. The server validates each viewer lifetime and removes witnesses of recent danger individually. Q4 provides visibility sets and traces. Force Seeing, Ysalamiri and flag restrictions depend on future powers and game modes. The live test covers one opposing viewer. Multiple simultaneous viewers and reveal by firing still need gameplay evidence.
+
 ## JK2MP command ownership
 
 Q4 transports impulses as EVENT_IMPULSE and held actions as button bits. The network player replays recorded impulses only before the server acknowledgement. At 100 ms configured latency speed activated and cancelled once on both sides (45 energy), rejecting a stop after 500 ms. The client replayed 3,487 movement ticks. The two-client Push probe spent 20 once and matched the displaced target position. Heal and other target effects remain unqualified. Push, pull, grip and mind trick start with the rank-one targeted path. Higher ranks, counter rules, target effects and cast animation parity remain open.

@@ -7,6 +7,11 @@
 #include "../weapon/WeaponBryar.h"
 #include "Player.h"
 #include "../jk2mp/Charge.h"
+#include "../jk2mp/ForcePowers.h"
+
+static idCVar d_predictionForceRank( "d_predictionForceRank", "0",
+									 CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT | CVAR_SERVERINFO,
+									 "Override JK2MP Force ranks for loopback prediction checks", 0, 3 );
 
 static idCVar d_predictionLog( "d_predictionLog", "0", CVAR_GAME | CVAR_BOOL, "Trace JKX multiplayer prediction" );
 
@@ -72,7 +77,8 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( gripReady );
 	msg.WriteLong( gripDamageTime );
 	msg.WriteLong( gripTarget );
-	msg.WriteLong( trickTarget );
+	msg.WriteLong( trickTargets );
+	msg.WriteLong( trickCancelTime );
 	msg.WriteLong( trickUntil );
 	msg.WriteLong( impulseSequence );
 	msg.WriteBits( style.saberAnimLevel, 2 );
@@ -133,7 +139,8 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	gripReady		= msg.ReadLong( );
 	gripDamageTime	= msg.ReadLong( );
 	gripTarget		= msg.ReadLong( );
-	trickTarget		= msg.ReadLong( );
+	trickTargets		  = msg.ReadLong( );
+	trickCancelTime		  = msg.ReadLong( );
 	trickUntil		= msg.ReadLong( );
 	impulseSequence		  = msg.ReadLong( );
 	style.saberAnimLevel  = msg.ReadBits( 2 );
@@ -150,6 +157,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
 	localSequence			  = 0;
+	dangerTime				  = 0;
+	wasHidden				  = false;
 	saberAttackWound		  = 0;
 	const idDict *definition  = gameLocal.FindEntityDefDict( "player_outcast_mp", false );
 	if ( definition ) {
@@ -501,7 +510,7 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 		idVec3 target = hand;
 		if ( !flight.returning ) {
 			trace_t		 aim;
-			const idVec3 eye = GetEyePosition( );
+			const idVec3 eye = CommandEyePosition( );
 			gameLocal.TracePoint( this, aim, eye, eye + forward * 4096.0f,
 								  flight.rank == 3 ? MASK_PLAYERSOLID : MASK_SOLID, this );
 			target = aim.endpos;
@@ -566,7 +575,7 @@ bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
 		return false;
 	}
 	const float			 side	   = offset * -yaw[ 1 ];
-	const float			 height	   = point.z - GetEyePosition( ).z;
+	const float			 height	   = point.z - CommandEyePosition( ).z;
 	const float			 threshold = height > 0 ? 0.3f : 0.1f;
 	jkx::saberMoveName_t move	   = jkx::LS_PARRY_UP;
 	if ( height <= -20 ) {
@@ -635,7 +644,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		predicted.jumpMove		 = jkx::jumpMove_t::None;
 		predicted.lightningUntil = 0;
 		predicted.trickUntil	 = 0;
-		predicted.trickTarget	 = 0;
+		predicted.trickTargets	 = 0;
 		predicted.speedUntil	 = 0;
 		return;
 	}
@@ -758,10 +767,20 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 	}
 }
 
+idVec3 jkxMultiplayerPlayer::CommandEyePosition( ) const {
+	// idPlayer::GetEyePosition includes the smoothed render origin on the client.
+	// A replayed command must use the current physics tick on both peers.
+	return GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetGravityNormal( ) * EyeHeight( );
+}
+
 idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {
 	trace_t		 trace;
-	const idVec3 eye = GetEyePosition( );
+	const idVec3 eye = CommandEyePosition( );
 	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * range, MASK_SHOT_BOUNDINGBOX, this );
+	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+		gameLocal.Printf( "JKX_AIM slot=%d time=%d eye=%s hit=%d end=%s fraction=%.3f\n", entityNumber, gameLocal.time,
+						  eye.ToString( 2 ), trace.c.entityNum, trace.endpos.ToString( 2 ), trace.fraction );
+	}
 	if ( trace.fraction >= 1 || trace.c.entityNum < 0 || trace.c.entityNum >= MAX_CLIENTS ) {
 		return NULL;
 	}
@@ -883,6 +902,7 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 			energy -= 20;
 			predicted.handUntil = now + ( pull ? 400 : 1000 );
 			if ( !gameLocal.isClient ) {
+				dangerTime		 = now;
 				idPlayer *target = AimedPlayer( 1024 );
 				if ( target ) {
 					idVec3		dir		 = target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
@@ -928,20 +948,9 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 			}
 			break;
 		}
-		case 58: {
-			if ( predicted.trickUntil > now || energy < 20 || spawnArgs.GetInt( "force_mindtrick_level" ) != 1 ) {
-				return;
-			}
-			idPlayer *target = AimedPlayer( 256 );
-			if ( !target ) {
-				return;
-			}
-			predicted.trickTarget = gameLocal.GetSpawnId( target );
-			predicted.trickUntil  = now + 20000;
-			predicted.handUntil	  = now + 1000;
-			energy -= 20;
-			break;
-		}
+		case 58:
+			ForceTelepathy( ForceRank( "force_mindtrick_level" ) );
+			return;
 		default:
 			return;
 	}
@@ -951,23 +960,115 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 	}
 }
 
-void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
+int jkxMultiplayerPlayer::ForceRank( const char *key ) const {
+	// Test loadouts come from the server, including during command replay.
+	const int rank = gameLocal.serverInfo.GetInt( "d_predictionForceRank" );
+	return rank > 0 && rank <= 3 ? rank : spawnArgs.GetInt( key );
+}
+
+void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 	const int now = gameLocal.time;
-	if ( predicted.trickTarget && !gameLocal.isClient ) {
-		idEntityPtr<idPlayer> target;
-		target.SetSpawnId( predicted.trickTarget );
-		idPlayer *viewer = target.GetEntity( );
-		bool	  stop	 = !viewer || viewer->health <= 0 || viewer->spectating || predicted.trickUntil <= now;
-		if ( !stop && now >= predicted.handUntil && ( cmd.buttons & BUTTON_ATTACK ) ) {
+	if ( predicted.trickUntil > now ) {
+		if ( now > predicted.trickCancelTime ) {
+			predicted.trickTargets = 0;
+			predicted.trickUntil   = 0;
+		}
+		return;
+	}
+	if ( !jkx::MindTrickDuration( rank ) || predicted.forcePower < 20 || SaberBusy( ) ) {
+		return;
+	}
+	static_assert( MAX_CLIENTS <= 32 );
+	const idVec3	origin = GetPhysics( )->GetOrigin( );
+	const idBounds	box( origin, origin );
+	const idPlayer *aimed = rank == 1 ? AimedPlayer( jkx::mindTrickDistance / 2 ) : NULL;
+	pvsHandle_t		pvs	  = { };
+	if ( rank == 3 ) {
+		pvs = gameLocal.pvs.SetupCurrentPVS( origin );
+	}
+	unsigned int targets = 0;
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		idPlayer *viewer = gameLocal.GetClientByNum( i );
+		if ( !viewer || viewer == this || viewer->spectating || viewer->health <= 0 ||
+			 viewer->GetInstance( ) != GetInstance( ) || ( gameLocal.IsTeamGame( ) && viewer->team == team ) ) {
+			continue;
+		}
+		const bool inBox =
+			rank == 2 &&
+			box.Expand( jkx::mindTrickDistance ).IntersectsBounds( viewer->GetPhysics( )->GetAbsBounds( ) );
+		const bool inPVS = rank == 3 && gameLocal.pvs.InCurrentPVS( pvs, viewer->GetPhysics( )->GetOrigin( ) );
+		if ( jkx::MindTrickTarget( rank, viewer == aimed, inBox, inPVS ) ) {
+			targets |= jkx::MindTrickBit( i );
+			if ( !gameLocal.isClient ) {
+				trickSpawnIds[ i ] = gameLocal.GetSpawnId( viewer );
+			}
+		}
+	}
+	if ( rank == 3 ) {
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+	}
+	if ( !targets ) {
+		return;
+	}
+	predicted.trickTargets	  = targets;
+	predicted.trickUntil	  = now + jkx::MindTrickDuration( rank );
+	predicted.trickCancelTime = now + ( rank == 1 ? 0 : 1500 );
+	predicted.handUntil		  = now + 1000;
+	predicted.forcePower -= 20;
+	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+		gameLocal.Printf( "JKX_TRICK slot=%d rank=%d time=%d until=%d mask=%u energy=%d\n", entityNumber, rank, now,
+						  predicted.trickUntil, targets, predicted.forcePower );
+	}
+}
+
+void jkxMultiplayerPlayer::UpdateMindTrickEnts( ) {
+	if ( !predicted.trickTargets ) {
+		return;
+	}
+	if ( predicted.trickUntil <= gameLocal.time ) {
+		predicted.trickUntil   = 0;
+		predicted.trickTargets = 0;
+		return;
+	}
+	if ( gameLocal.isClient ) {
+		return;
+	}
+	// A shot can reveal the caster independently to each viewer for four ticks.
+	const int	lastDanger = Max( dangerTime, lastWeaponFireTime );
+	const bool	reveal	   = lastDanger > 0 && gameLocal.time - lastDanger < 4 * gameLocal.msec;
+	pvsHandle_t pvs		   = { };
+	if ( reveal ) {
+		pvs = gameLocal.pvs.SetupCurrentPVS( GetPhysics( )->GetOrigin( ) );
+	}
+	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
+		const unsigned int bit = jkx::MindTrickBit( i );
+		if ( !( predicted.trickTargets & bit ) ) {
+			continue;
+		}
+		idPlayer *viewer = gameLocal.GetClientByNum( i );
+		bool stop = !viewer || viewer->health <= 0 || viewer->spectating || viewer->GetInstance( ) != GetInstance( ) ||
+					gameLocal.GetSpawnId( viewer ) != trickSpawnIds[ i ];
+		if ( !stop && reveal && gameLocal.pvs.InCurrentPVS( pvs, viewer->GetPhysics( )->GetOrigin( ) ) ) {
 			trace_t sight;
-			gameLocal.TracePoint( this, sight, viewer->GetEyePosition( ), GetEyePosition( ), MASK_OPAQUE, viewer );
+			gameLocal.TracePoint( this, sight, viewer->GetPhysics( )->GetOrigin( ), GetPhysics( )->GetOrigin( ),
+								  MASK_OPAQUE, viewer );
 			stop = sight.fraction == 1 || sight.c.entityNum == entityNumber;
 		}
 		if ( stop ) {
-			predicted.trickTarget = 0;
-			predicted.trickUntil  = 0;
+			predicted.trickTargets &= ~bit;
 		}
 	}
+	if ( reveal ) {
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+	}
+	if ( !predicted.trickTargets ) {
+		predicted.trickUntil = 0;
+	}
+}
+
+void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
+	const int now = gameLocal.time;
+	UpdateMindTrickEnts( );
 	const bool grip		 = ( cmd.buttons & BUTTON_FORCE_GRIP ) != 0;
 	const bool lightning = ( cmd.buttons & BUTTON_FORCE_LIGHTNING ) != 0;
 	if ( predicted.handUntil > now ) {
@@ -987,6 +1088,7 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 		if ( now > predicted.gripDamageTime ) {
 			predicted.gripDamageTime = now + 1000;
 			if ( !gameLocal.isClient ) {
+				dangerTime = now;
 				victim->Damage( this, this, viewAngles.ToForward( ), "damage_force_grip", 2, INVALID_JOINT );
 			}
 		}
@@ -1019,6 +1121,7 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 		if ( !gameLocal.isClient ) {
 			idPlayer *victim = AimedPlayer( 2048 );
 			if ( victim ) {
+				dangerTime = now;
 				victim->Damage( this, this, viewAngles.ToForward( ), "damage_force_lightning",
 								1 + gameLocal.random.RandomInt( 2 ), INVALID_JOINT );
 			}
@@ -1031,8 +1134,15 @@ void jkxMultiplayerPlayer::UpdateMindTrickVisibility( renderEntity_t *weaponRend
 	if ( !viewer || viewer == this ) {
 		return;
 	}
-	const bool hidden					 = health > 0 && !spectating && predicted.trickUntil > gameLocal.time &&
-										   predicted.trickTarget == gameLocal.GetSpawnId( viewer );
+	const bool hidden = health > 0 && !spectating && predicted.trickUntil > gameLocal.time &&
+						( predicted.trickTargets & jkx::MindTrickBit( viewer->entityNumber ) ) != 0;
+	if ( hidden != wasHidden ) {
+		wasHidden = hidden;
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_TRICK_VIEW slot=%d viewer=%d hidden=%d time=%d\n", entityNumber,
+							  viewer->entityNumber, int( hidden ), gameLocal.time );
+		}
+	}
 	const int  suppress					 = hidden ? viewer->entityNumber + 1 : entityNumber + 1;
 	renderEntity.suppressSurfaceInViewID = suppress;
 	if ( weaponRender ) {

@@ -26,6 +26,15 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/jk2mp/SaberStyle.h"
 #include "src/game/jkx/jk2mp/SaberContact.h"
+#include "src/game/jkx/jk2mp/ForcePowers.h"
+
+static_assert( jkx::MindTrickDuration( 1 ) == 20000 && jkx::MindTrickDuration( 2 ) == 25000 &&
+			   jkx::MindTrickDuration( 3 ) == 30000 && !jkx::MindTrickDuration( 0 ) );
+static_assert( !jkx::MindTrickTarget( 1, false, true, true ) && jkx::MindTrickTarget( 1, true, false, false ) );
+static_assert( jkx::MindTrickTarget( 2, false, true, false ) && !jkx::MindTrickTarget( 2, true, false, true ) );
+static_assert( jkx::MindTrickTarget( 3, false, false, true ) && !jkx::MindTrickTarget( 3, true, true, false ) );
+static_assert( ( ( jkx::MindTrickBit( 0 ) | jkx::MindTrickBit( 31 ) ) & ~jkx::MindTrickBit( 0 ) ) == 0x80000000u );
+static_assert( !jkx::MindTrickBit( -1 ) && !jkx::MindTrickBit( 32 ) );
 
 static_assert( !jkx::SaberLockMode( false, false ) );
 static_assert( jkx::SaberLockMode( true, false ) );

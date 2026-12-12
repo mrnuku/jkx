@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Command eye position and per-viewer deception
+
+A static rank-one trace missed at Z 284.25 on the client while the server hit at 260.25. idPlayer::GetEyePosition selected the smoothed render origin. CommandEyePosition now uses native physics origin and eye height for MP aim, steering and thrown guard height. The JKX MP snapshot replaces the single target with a 32-bit viewer mask and adds the cancellation deadline. Spawn IDs stay server-side. Both peers need the updated module.
+
 ## Duel contest snapshot
 
 The JK2MP held move transmits a 3-bit lock pose. A bound pair carries a spawn ID, server deadline, animation-relative frame and two-bit tap count. Otherwise a 3-bit release identifier selects a local clip and a nonzero release carries its expiry. ReadLock consumes the payload even before a weapon is bound. Paired clients follow server frames without applying a second force impulse. This extends only the JKX MP player payload and needs matching builds on every peer. The largest observed Duel baseline used 2,926 of 4,096 bits.

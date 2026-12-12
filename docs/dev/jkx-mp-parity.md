@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Mind Trick ranks
+
+With 100 ms latency, 10 ms jitter and 2% packet loss, --trick 1, 2 and 3 each cost 20 on both peers. Deadlines were 20, 25 and 30 seconds from activation. A second input cancelled the power. The victim recorded one hide and one restore each time. Rank one originally failed on the caster. After correcting the trace origin both ends hit slot zero at fraction 0.316 and Z 260.25. The largest observed baseline used 2879 bits. Two clients exercise one viewer, with multi-slot selection checked in native policy tests.
+
 ## JK2MP paired Duel contest
 
 The dedicated Pit MP fixture uses native Duel seats, warmup and a four-second countdown. In the 100 ms run with 10 ms jitter and 2% loss the server declined a lock at 23744 ms and began a top lock at 23808 ms. Both clients followed BF2/BF1 from frame 22 to 2. At 28176 ms the server selected the winning cut until 28851 and the loser knockdown until 29276. Both clients received the same two releases. The server alone applies velocity. A prior impaired run replicated a circle lock up to frame 27 before the timed fixture exited. The fixture now waits for each release instead of ending on the last tap.
