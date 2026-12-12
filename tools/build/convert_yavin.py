@@ -145,6 +145,28 @@ def bind_actor(game, actor):
         stream.write("\n".join(lines))
 
 
+PUBLICATION = ROOT / ".tmp/jkx/yavin1-published.json"
+PENDING = ROOT / ".tmp/jkx/yavin1-pending.json"
+SCRIPT_KEY = "maps/jk3/yavin1.script"
+
+
+def write_map_script(output, unit):
+    # A pending conversion and a published map can have different revisions.
+    installed = output == RUNTIME / "jkx" / SCRIPT_KEY
+    receipt = PUBLICATION if installed else PENDING
+    hashes = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
+    expected = hashes.get(SCRIPT_KEY)
+    separate = ROOT / ".tmp/jkx/yavin1-script.sha256"
+    if installed and expected is None and separate.exists():
+        expected = separate.read_text(encoding="ascii")
+    if output.resolve() != output or output.is_symlink() or (
+            output.exists() and sha256(output.read_bytes()).hexdigest() != expected):
+        raise FileExistsError(output)
+    output.write_bytes(unit)
+    hashes[SCRIPT_KEY] = sha256(unit).hexdigest()
+    receipt.write_text(json.dumps(hashes, indent=2, sort_keys=True), encoding="utf-8")
+
+
 def publish(game):
     """Move this conversion's products out of the scratch profile. Never mask existing assets."""
     sys.path.insert(0, str(ROOT))
@@ -163,11 +185,14 @@ def publish(game):
         paths += [game / f"def/jk3_{actor}.def", game / f"def/jk3_sight_{actor}.def"]
         for suffix in ("md5mesh", "q3anims"):
             require_file(game / f"models/jk3/{actor}.{suffix}")
-    for suffix in ("map", "cm", "proc", "aas32", "lightgrid", "lightgridpack"):
+    for suffix in ("map", "script", "cm", "proc", "aas32", "lightgrid", "lightgridpack"):
         require_file(game / f"maps/jk3/yavin1.{suffix}")
+    pending = json.loads(PENDING.read_text(encoding="utf-8"))
+    if sha256((game / SCRIPT_KEY).read_bytes()).hexdigest() != pending[SCRIPT_KEY]:
+        raise ValueError("Pending Yavin script changed after translation")
     if (game / "maps/jk3/yavin1.lin").exists():
         raise ValueError("Unresolved leak")
-    receipt = ROOT / ".tmp/jkx/yavin1-published.json"
+    receipt = PUBLICATION
     previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
     hashes = {}
     seen = set()
@@ -263,12 +288,7 @@ def main():
             output = maps / f"{args.map}.script"
             if not (maps / f"{args.map}.map").exists():
                 output = RUNTIME / "jkx/maps/jk3" / output.name
-            receipt = ROOT / ".tmp/jkx" / f"{args.map}-script.sha256"
-            if output.is_symlink() or (output.exists() and (not receipt.exists() or
-                    sha256(output.read_bytes()).hexdigest() != receipt.read_text(encoding="ascii"))):
-                raise FileExistsError(output)
-            output.write_bytes(unit)
-            receipt.write_text(sha256(unit).hexdigest(), encoding="ascii")
+            write_map_script(output, unit)
         return
     if args.step == "publish":
         if args.map != "yavin1":
