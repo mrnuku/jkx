@@ -35,12 +35,12 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2sp | [references/OpenJK/codeJK2/game/b_local.h](../../references/OpenJK/codeJK2/game/b_local.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 5 | 0 | — | 6 |
 | jk2sp | [references/OpenJK/codeJK2/game/b_public.h](../../references/OpenJK/codeJK2/game/b_public.h) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 117 |
 | jk2sp | [references/OpenJK/codeJK2/game/bg_local.h](../../references/OpenJK/codeJK2/game/bg_local.h) | [player](jkx-player-source-inventory.md) | Declarations and data | 0 | 0 | — | 12 |
-| jk2sp | [references/OpenJK/codeJK2/game/bg_misc.cpp](../../references/OpenJK/codeJK2/game/bg_misc.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 11 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/bg_pangles.cpp](../../references/OpenJK/codeJK2/game/bg_pangles.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 9 | 5 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/bg_panimate.cpp](../../references/OpenJK/codeJK2/game/bg_panimate.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 56 | 42 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/bg_pmove.cpp](../../references/OpenJK/codeJK2/game/bg_pmove.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 96 | 41 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/bg_misc.cpp](../../references/OpenJK/codeJK2/game/bg_misc.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 11 | 3 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/bg_pangles.cpp](../../references/OpenJK/codeJK2/game/bg_pangles.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 9 | 6 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/bg_panimate.cpp](../../references/OpenJK/codeJK2/game/bg_panimate.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 56 | 46 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/bg_pmove.cpp](../../references/OpenJK/codeJK2/game/bg_pmove.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 96 | 63 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/bg_public.h](../../references/OpenJK/codeJK2/game/bg_public.h) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 36 |
-| jk2sp | [references/OpenJK/codeJK2/game/bg_slidemove.cpp](../../references/OpenJK/codeJK2/game/bg_slidemove.cpp) | [player](jkx-player-source-inventory.md) | Q4 player physics | 2 | 0 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/bg_slidemove.cpp](../../references/OpenJK/codeJK2/game/bg_slidemove.cpp) | [player](jkx-player-source-inventory.md) | Q4 player physics | 2 | 2 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/boltons.h](../../references/OpenJK/codeJK2/game/boltons.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 6 |
 | jk2sp | [references/OpenJK/codeJK2/game/bset.h](../../references/OpenJK/codeJK2/game/bset.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/bstate.h](../../references/OpenJK/codeJK2/game/bstate.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
@@ -48,52 +48,52 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2sp | [references/OpenJK/codeJK2/game/dmstates.h](../../references/OpenJK/codeJK2/game/dmstates.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/events.h](../../references/OpenJK/codeJK2/game/events.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/fields.h](../../references/OpenJK/codeJK2/game/fields.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 4 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_active.cpp](../../references/OpenJK/codeJK2/game/g_active.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 36 | 11 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_breakable.cpp](../../references/OpenJK/codeJK2/game/g_breakable.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 19 | 1 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_active.cpp](../../references/OpenJK/codeJK2/game/g_active.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 36 | 19 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_breakable.cpp](../../references/OpenJK/codeJK2/game/g_breakable.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 19 | 2 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_camera.cpp](../../references/OpenJK/codeJK2/game/g_camera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 5 | 3 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_client.cpp](../../references/OpenJK/codeJK2/game/g_client.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 27 | 5 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_cmds.cpp](../../references/OpenJK/codeJK2/game/g_cmds.cpp) | [network](jkx-network-source-inventory.md) | Crosswalk reference | 29 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_combat.cpp](../../references/OpenJK/codeJK2/game/g_combat.cpp) | [combat](jkx-combat-source-inventory.md) | Crosswalk reference | 42 | 17 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_functions.cpp](../../references/OpenJK/codeJK2/game/g_functions.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 8 | 1 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_client.cpp](../../references/OpenJK/codeJK2/game/g_client.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 27 | 16 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_cmds.cpp](../../references/OpenJK/codeJK2/game/g_cmds.cpp) | [network](jkx-network-source-inventory.md) | Crosswalk reference | 29 | 12 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_combat.cpp](../../references/OpenJK/codeJK2/game/g_combat.cpp) | [combat](jkx-combat-source-inventory.md) | Crosswalk reference | 42 | 25 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_functions.cpp](../../references/OpenJK/codeJK2/game/g_functions.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 8 | 2 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_functions.h](../../references/OpenJK/codeJK2/game/g_functions.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_fx.cpp](../../references/OpenJK/codeJK2/game/g_fx.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 18 | 4 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_fx.cpp](../../references/OpenJK/codeJK2/game/g_fx.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 18 | 8 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_headers.h](../../references/OpenJK/codeJK2/game/g_headers.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_ICARUS.cpp](../../references/OpenJK/codeJK2/game/g_ICARUS.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 13 | 2 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_icarus.h](../../references/OpenJK/codeJK2/game/g_icarus.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_inventory.cpp](../../references/OpenJK/codeJK2/game/g_inventory.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 6 | 3 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_itemLoad.cpp](../../references/OpenJK/codeJK2/game/g_itemLoad.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 14 | 2 | — | 2 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_items.cpp](../../references/OpenJK/codeJK2/game/g_items.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 28 | 4 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_items.cpp](../../references/OpenJK/codeJK2/game/g_items.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 28 | 20 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_items.h](../../references/OpenJK/codeJK2/game/g_items.h) | [weapon](jkx-weapon-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_local.h](../../references/OpenJK/codeJK2/game/g_local.h) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 54 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_main.cpp](../../references/OpenJK/codeJK2/game/g_main.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 30 | 6 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_mem.cpp](../../references/OpenJK/codeJK2/game/g_mem.cpp) | [systems](jkx-systems-source-inventory.md) | Q4 allocator | 3 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_misc.cpp](../../references/OpenJK/codeJK2/game/g_misc.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 78 | 3 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_main.cpp](../../references/OpenJK/codeJK2/game/g_main.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 30 | 8 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_mem.cpp](../../references/OpenJK/codeJK2/game/g_mem.cpp) | [systems](jkx-systems-source-inventory.md) | Q4 allocator | 3 | 3 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_misc.cpp](../../references/OpenJK/codeJK2/game/g_misc.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 78 | 19 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_misc_model.cpp](../../references/OpenJK/codeJK2/game/g_misc_model.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 12 | 2 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_missile.cpp](../../references/OpenJK/codeJK2/game/g_missile.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 14 | 6 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_mover.cpp](../../references/OpenJK/codeJK2/game/g_mover.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 51 | 5 | — | 4 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_missile.cpp](../../references/OpenJK/codeJK2/game/g_missile.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 14 | 8 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_mover.cpp](../../references/OpenJK/codeJK2/game/g_mover.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 51 | 32 | — | 4 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_nav.cpp](../../references/OpenJK/codeJK2/game/g_nav.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 41 | 41 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_nav.h](../../references/OpenJK/codeJK2/game/g_nav.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_navigator.cpp](../../references/OpenJK/codeJK2/game/g_navigator.cpp) | [npc](jkx-npc-source-inventory.md) | Q4 AAS routing | 97 | 6 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_navigator.h](../../references/OpenJK/codeJK2/game/g_navigator.h) | [npc](jkx-npc-source-inventory.md) | Q4 AAS routing | 9 | 0 | — | 24 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_navnew.cpp](../../references/OpenJK/codeJK2/game/g_navnew.cpp) | [npc](jkx-npc-source-inventory.md) | Q4 AAS routing | 13 | 13 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_object.cpp](../../references/OpenJK/codeJK2/game/g_object.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 5 | 2 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_object.cpp](../../references/OpenJK/codeJK2/game/g_object.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 5 | 4 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_objectives.cpp](../../references/OpenJK/codeJK2/game/g_objectives.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 5 | 3 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_public.h](../../references/OpenJK/codeJK2/game/g_public.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 161 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_ref.cpp](../../references/OpenJK/codeJK2/game/g_ref.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 14 | 2 | — | 2 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_roff.cpp](../../references/OpenJK/codeJK2/game/g_roff.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 7 | 3 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_roff.h](../../references/OpenJK/codeJK2/game/g_roff.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 22 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_savegame.cpp](../../references/OpenJK/codeJK2/game/g_savegame.cpp) | [systems](jkx-systems-source-inventory.md) | Q4 serialization | 22 | 2 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_session.cpp](../../references/OpenJK/codeJK2/game/g_session.cpp) | [modes](jkx-modes-source-inventory.md) | Crosswalk reference | 5 | 3 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_session.cpp](../../references/OpenJK/codeJK2/game/g_session.cpp) | [modes](jkx-modes-source-inventory.md) | Crosswalk reference | 5 | 5 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_shared.h](../../references/OpenJK/codeJK2/game/g_shared.h) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 22 | 22 | — | 371 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_spawn.cpp](../../references/OpenJK/codeJK2/game/g_spawn.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 18 | 1 | — | 6 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_svcmds.cpp](../../references/OpenJK/codeJK2/game/g_svcmds.cpp) | [network](jkx-network-source-inventory.md) | Crosswalk reference | 18 | 5 | — | 6 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_target.cpp](../../references/OpenJK/codeJK2/game/g_target.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 48 | 5 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_spawn.cpp](../../references/OpenJK/codeJK2/game/g_spawn.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 18 | 12 | — | 6 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_svcmds.cpp](../../references/OpenJK/codeJK2/game/g_svcmds.cpp) | [network](jkx-network-source-inventory.md) | Crosswalk reference | 18 | 7 | — | 6 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_target.cpp](../../references/OpenJK/codeJK2/game/g_target.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 48 | 29 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/G_Timer.cpp](../../references/OpenJK/codeJK2/game/G_Timer.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 16 | 2 | — | 3 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_trigger.cpp](../../references/OpenJK/codeJK2/game/g_trigger.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 35 | 2 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_trigger.cpp](../../references/OpenJK/codeJK2/game/g_trigger.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 35 | 22 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_turret.cpp](../../references/OpenJK/codeJK2/game/g_turret.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 36 | 36 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_usable.cpp](../../references/OpenJK/codeJK2/game/g_usable.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 7 | 2 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_utils.cpp](../../references/OpenJK/codeJK2/game/g_utils.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 54 | 3 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_weapon.cpp](../../references/OpenJK/codeJK2/game/g_weapon.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 17 | 6 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_usable.cpp](../../references/OpenJK/codeJK2/game/g_usable.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 7 | 6 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_utils.cpp](../../references/OpenJK/codeJK2/game/g_utils.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 54 | 34 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_weapon.cpp](../../references/OpenJK/codeJK2/game/g_weapon.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 17 | 11 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_weaponLoad.cpp](../../references/OpenJK/codeJK2/game/g_weaponLoad.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 46 | 1 | — | 6 |
 | jk2sp | [references/OpenJK/codeJK2/game/genericparser2.cpp](../../references/OpenJK/codeJK2/game/genericparser2.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 10 | 2 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/genericparser2.h](../../references/OpenJK/codeJK2/game/genericparser2.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 9 | 0 | — | 8 |
@@ -143,41 +143,41 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2sp | [references/OpenJK/codeJK2/cgame/animtable.h](../../references/OpenJK/codeJK2/cgame/animtable.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/cg_camera.cpp](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 37 | 15 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/cg_camera.h](../../references/OpenJK/codeJK2/cgame/cg_camera.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 53 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_consolecmds.cpp](../../references/OpenJK/codeJK2/cgame/cg_consolecmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 10 | 2 | — | 2 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_consolecmds.cpp](../../references/OpenJK/codeJK2/cgame/cg_consolecmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 10 | 6 | — | 2 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/cg_credits.cpp](../../references/OpenJK/codeJK2/cgame/cg_credits.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 15 | 1 | — | 12 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_draw.cpp](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 38 | 9 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_drawtools.cpp](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 15 | 2 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_effects.cpp](../../references/OpenJK/codeJK2/cgame/cg_effects.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 11 | 2 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_ents.cpp](../../references/OpenJK/codeJK2/cgame/cg_ents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 32 | 4 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_event.cpp](../../references/OpenJK/codeJK2/cgame/cg_event.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 8 | 2 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_info.cpp](../../references/OpenJK/codeJK2/cgame/cg_info.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_lights.cpp](../../references/OpenJK/codeJK2/cgame/cg_lights.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 3 | 1 | — | 3 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_draw.cpp](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 38 | 22 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_drawtools.cpp](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 15 | 12 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_effects.cpp](../../references/OpenJK/codeJK2/cgame/cg_effects.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 11 | 9 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_ents.cpp](../../references/OpenJK/codeJK2/cgame/cg_ents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 32 | 22 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_event.cpp](../../references/OpenJK/codeJK2/cgame/cg_event.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 8 | 5 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_info.cpp](../../references/OpenJK/codeJK2/cgame/cg_info.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 2 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_lights.cpp](../../references/OpenJK/codeJK2/cgame/cg_lights.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 3 | 3 | — | 3 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/cg_local.h](../../references/OpenJK/codeJK2/cgame/cg_local.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 219 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_localents.cpp](../../references/OpenJK/codeJK2/cgame/cg_localents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 16 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_main.cpp](../../references/OpenJK/codeJK2/cgame/cg_main.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 63 | 3 | — | 8 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_marks.cpp](../../references/OpenJK/codeJK2/cgame/cg_marks.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 5 | 1 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_localents.cpp](../../references/OpenJK/codeJK2/cgame/cg_localents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 16 | 11 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_main.cpp](../../references/OpenJK/codeJK2/cgame/cg_main.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 63 | 30 | — | 8 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_marks.cpp](../../references/OpenJK/codeJK2/cgame/cg_marks.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 5 | 5 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/cg_media.h](../../references/OpenJK/codeJK2/cgame/cg_media.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 192 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_players.cpp](../../references/OpenJK/codeJK2/cgame/cg_players.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 53 | 10 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_playerstate.cpp](../../references/OpenJK/codeJK2/cgame/cg_playerstate.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 5 | 2 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_predict.cpp](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp) | [network](jkx-network-source-inventory.md) | Q4 player prediction | 11 | 2 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_players.cpp](../../references/OpenJK/codeJK2/cgame/cg_players.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 53 | 23 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_playerstate.cpp](../../references/OpenJK/codeJK2/cgame/cg_playerstate.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 5 | 5 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_predict.cpp](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp) | [network](jkx-network-source-inventory.md) | Q4 player prediction | 11 | 8 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/cg_public.h](../../references/OpenJK/codeJK2/cgame/cg_public.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 11 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_scoreboard.cpp](../../references/OpenJK/codeJK2/cgame/cg_scoreboard.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_servercmds.cpp](../../references/OpenJK/codeJK2/cgame/cg_servercmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 11 | 1 | — | 2 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_snapshot.cpp](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp) | [network](jkx-network-source-inventory.md) | Q4 snapshots | 9 | 2 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_syscalls.cpp](../../references/OpenJK/codeJK2/cgame/cg_syscalls.cpp) | [presentation](jkx-presentation-source-inventory.md) | Q4 module interface | 111 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_text.cpp](../../references/OpenJK/codeJK2/cgame/cg_text.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 9 | 2 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_view.cpp](../../references/OpenJK/codeJK2/cgame/cg_view.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 32 | 5 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/cg_weapons.cpp](../../references/OpenJK/codeJK2/cgame/cg_weapons.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 28 | 10 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_scoreboard.cpp](../../references/OpenJK/codeJK2/cgame/cg_scoreboard.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 2 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_servercmds.cpp](../../references/OpenJK/codeJK2/cgame/cg_servercmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 11 | 5 | — | 2 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_snapshot.cpp](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp) | [network](jkx-network-source-inventory.md) | Q4 snapshots | 9 | 7 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_syscalls.cpp](../../references/OpenJK/codeJK2/cgame/cg_syscalls.cpp) | [presentation](jkx-presentation-source-inventory.md) | Q4 module interface | 111 | 11 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_text.cpp](../../references/OpenJK/codeJK2/cgame/cg_text.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 9 | 4 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_view.cpp](../../references/OpenJK/codeJK2/cgame/cg_view.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 32 | 21 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/cg_weapons.cpp](../../references/OpenJK/codeJK2/cgame/cg_weapons.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 28 | 18 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/FX_ATSTMain.cpp](../../references/OpenJK/codeJK2/cgame/FX_ATSTMain.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 5 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Blaster.cpp](../../references/OpenJK/codeJK2/cgame/FX_Blaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Bowcaster.cpp](../../references/OpenJK/codeJK2/cgame/FX_Bowcaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 3 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/FX_BryarPistol.cpp](../../references/OpenJK/codeJK2/cgame/FX_BryarPistol.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 6 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/FX_DEMP2.cpp](../../references/OpenJK/codeJK2/cgame/FX_DEMP2.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 5 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Disruptor.cpp](../../references/OpenJK/codeJK2/cgame/FX_Disruptor.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 3 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Emplaced.cpp](../../references/OpenJK/codeJK2/cgame/FX_Emplaced.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 3 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Flechette.cpp](../../references/OpenJK/codeJK2/cgame/FX_Flechette.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/FX_HeavyRepeater.cpp](../../references/OpenJK/codeJK2/cgame/FX_HeavyRepeater.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 6 | 1 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/cgame/FX_RocketLauncher.cpp](../../references/OpenJK/codeJK2/cgame/FX_RocketLauncher.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 1 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Blaster.cpp](../../references/OpenJK/codeJK2/cgame/FX_Blaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Bowcaster.cpp](../../references/OpenJK/codeJK2/cgame/FX_Bowcaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 3 | 3 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/FX_BryarPistol.cpp](../../references/OpenJK/codeJK2/cgame/FX_BryarPistol.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 6 | 6 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/FX_DEMP2.cpp](../../references/OpenJK/codeJK2/cgame/FX_DEMP2.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 5 | 4 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Disruptor.cpp](../../references/OpenJK/codeJK2/cgame/FX_Disruptor.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 3 | 3 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Emplaced.cpp](../../references/OpenJK/codeJK2/cgame/FX_Emplaced.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 3 | 2 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/FX_Flechette.cpp](../../references/OpenJK/codeJK2/cgame/FX_Flechette.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/FX_HeavyRepeater.cpp](../../references/OpenJK/codeJK2/cgame/FX_HeavyRepeater.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 6 | 6 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/cgame/FX_RocketLauncher.cpp](../../references/OpenJK/codeJK2/cgame/FX_RocketLauncher.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/FxPrimitives.cpp](../../references/OpenJK/codeJK2/cgame/FxPrimitives.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 48 | 12 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/FxPrimitives.h](../../references/OpenJK/codeJK2/cgame/FxPrimitives.h) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 95 | 1 | — | 75 |
 | jk2sp | [references/OpenJK/codeJK2/cgame/FxScheduler.cpp](../../references/OpenJK/codeJK2/cgame/FxScheduler.cpp) | [presentation](jkx-presentation-source-inventory.md) | Q4 effect scheduling | 22 | 1 | — | 0 |
@@ -222,44 +222,44 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_lib.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_lib.c) | [player](jkx-player-source-inventory.md) | MP reference only | 35 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_lib.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_lib.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_local.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_local.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 12 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_misc.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_misc.c) | [player](jkx-player-source-inventory.md) | MP reference only | 29 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_panimate.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_panimate.c) | [player](jkx-player-source-inventory.md) | MP reference only | 34 | 8 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c) | [player](jkx-player-source-inventory.md) | MP reference only | 48 | 17 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_misc.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_misc.c) | [player](jkx-player-source-inventory.md) | MP reference only | 29 | 3 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_panimate.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_panimate.c) | [player](jkx-player-source-inventory.md) | MP reference only | 34 | 15 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c) | [player](jkx-player-source-inventory.md) | MP reference only | 48 | 37 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_public.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_public.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 49 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c) | [saber](jkx-saber-source-inventory.md) | MP reference only | 22 | 17 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saga.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saga.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_slidemove.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_slidemove.c) | [player](jkx-player-source-inventory.md) | MP reference only | 2 | 0 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_slidemove.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_slidemove.c) | [player](jkx-player-source-inventory.md) | MP reference only | 2 | 2 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_weapons.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_weapons.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/bg_weapons.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_weapons.h) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 0 | 0 | — | 15 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/botlib.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/botlib.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 199 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/chars.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/chars.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_active.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_active.c) | [player](jkx-player-source-inventory.md) | MP reference only | 23 | 4 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_active.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_active.c) | [player](jkx-player-source-inventory.md) | MP reference only | 23 | 12 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_arenas.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_arenas.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 1 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 27 | 0 | — | 2 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_client.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_client.c) | [player](jkx-player-source-inventory.md) | MP reference only | 32 | 2 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 45 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c) | [combat](jkx-combat-source-inventory.md) | MP reference only | 28 | 8 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_items.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_items.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 45 | 9 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_client.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_client.c) | [player](jkx-player-source-inventory.md) | MP reference only | 32 | 13 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 45 | 11 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c) | [combat](jkx-combat-source-inventory.md) | MP reference only | 28 | 14 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_items.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_items.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 45 | 25 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_local.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_local.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 237 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_log.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_log.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 33 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_main.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 39 | 3 | — | 7 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_mem.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_mem.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 3 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_misc.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_misc.c) | [world](jkx-world-source-inventory.md) | MP reference only | 42 | 2 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_missile.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_missile.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 9 | 5 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_mover.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_mover.c) | [world](jkx-world-source-inventory.md) | MP reference only | 51 | 7 | — | 4 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_object.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_object.c) | [world](jkx-world-source-inventory.md) | MP reference only | 5 | 3 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_main.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 39 | 6 | — | 7 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_mem.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_mem.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 3 | 3 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_misc.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_misc.c) | [world](jkx-world-source-inventory.md) | MP reference only | 42 | 22 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_missile.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_missile.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 9 | 7 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_mover.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_mover.c) | [world](jkx-world-source-inventory.md) | MP reference only | 51 | 39 | — | 4 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_object.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_object.c) | [world](jkx-world-source-inventory.md) | MP reference only | 5 | 5 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_public.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_public.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 17 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_saga.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_saga.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 11 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_session.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_session.c) | [modes](jkx-modes-source-inventory.md) | MP reference only | 5 | 3 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_spawn.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_spawn.c) | [world](jkx-world-source-inventory.md) | MP reference only | 13 | 1 | — | 6 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_svcmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_svcmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 11 | 0 | — | 2 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 211 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_target.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_target.c) | [world](jkx-world-source-inventory.md) | MP reference only | 28 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_team.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_team.c) | [modes](jkx-modes-source-inventory.md) | MP reference only | 36 | 0 | — | 7 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_session.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_session.c) | [modes](jkx-modes-source-inventory.md) | MP reference only | 5 | 5 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_spawn.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_spawn.c) | [world](jkx-world-source-inventory.md) | MP reference only | 13 | 12 | — | 6 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_svcmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_svcmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 11 | 2 | — | 2 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 211 | 3 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_target.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_target.c) | [world](jkx-world-source-inventory.md) | MP reference only | 28 | 25 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_team.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_team.c) | [modes](jkx-modes-source-inventory.md) | MP reference only | 36 | 1 | — | 7 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_team.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_team.h) | [modes](jkx-modes-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_trigger.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_trigger.c) | [world](jkx-world-source-inventory.md) | MP reference only | 21 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_utils.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_utils.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 42 | 3 | — | 3 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 66 | 39 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_trigger.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_trigger.c) | [world](jkx-world-source-inventory.md) | MP reference only | 21 | 21 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_utils.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_utils.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 42 | 25 | — | 3 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 66 | 44 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/inv.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/inv.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/match.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/match.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/q_math.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/q_math.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 60 | 0 | — | 0 |
@@ -267,49 +267,49 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/q_shared.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/q_shared.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 34 | 0 | — | 390 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/surfaceflags.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/surfaceflags.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/syn.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/syn.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c) | [force](jkx-force-source-inventory.md) | MP reference only | 49 | 21 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c) | [force](jkx-force-source-inventory.md) | MP reference only | 49 | 22 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c) | [saber](jkx-saber-source-inventory.md) | MP reference only | 26 | 6 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.h) | [saber](jkx-saber-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/animtable.h](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/animtable.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_consolecmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_consolecmds.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 36 | 0 | — | 2 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 63 | 8 | — | 5 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_drawtools.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_drawtools.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 24 | 2 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_effects.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_effects.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 22 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_ents.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_ents.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 28 | 2 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 15 | 3 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_info.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_info.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_light.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_light.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 3 | 1 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_consolecmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_consolecmds.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 36 | 4 | — | 2 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 63 | 26 | — | 5 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_drawtools.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_drawtools.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 24 | 12 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_effects.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_effects.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 22 | 7 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_ents.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_ents.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 28 | 19 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 15 | 6 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_info.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_info.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 3 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_light.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_light.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 3 | 3 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_lights.h](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_lights.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 3 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_local.h](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_local.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 770 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_localents.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_localents.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 21 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_main.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 56 | 1 | — | 4 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_marks.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_marks.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 28 | 1 | — | 25 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_localents.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_localents.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 21 | 11 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_main.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 56 | 24 | — | 4 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_marks.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_marks.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 28 | 5 | — | 25 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_media.h](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_media.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 30 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_playeranimate.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_playeranimate.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_players.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_players.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 53 | 6 | — | 12 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_playerstate.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_playerstate.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 8 | 2 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c) | [network](jkx-network-source-inventory.md) | MP reference only | 9 | 2 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_players.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_players.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 53 | 19 | — | 12 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_playerstate.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_playerstate.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 8 | 5 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c) | [network](jkx-network-source-inventory.md) | MP reference only | 9 | 8 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_public.h](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_public.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 47 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_saga.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_saga.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_scoreboard.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_scoreboard.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_servercmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_servercmds.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 25 | 0 | — | 17 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c) | [network](jkx-network-source-inventory.md) | MP reference only | 7 | 2 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_syscalls.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 156 | 0 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_servercmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_servercmds.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 25 | 4 | — | 17 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c) | [network](jkx-network-source-inventory.md) | MP reference only | 7 | 7 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_syscalls.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 156 | 10 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_turret.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_turret.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 2 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_view.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_view.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 33 | 5 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_view.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_view.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 33 | 21 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weaponinit.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weaponinit.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 1 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 27 | 8 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_blaster.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_blaster.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bowcaster.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bowcaster.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bryarpistol.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bryarpistol.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 9 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_demp2.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_demp2.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_disruptor.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_disruptor.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 6 | 1 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_flechette.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_flechette.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 1 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 27 | 17 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_blaster.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_blaster.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 4 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bowcaster.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bowcaster.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 3 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bryarpistol.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bryarpistol.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 9 | 7 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_demp2.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_demp2.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 4 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_disruptor.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_disruptor.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 6 | 3 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_flechette.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_flechette.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 4 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_force.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_force.c) | [force](jkx-force-source-inventory.md) | MP reference only | 1 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_heavyrepeater.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_heavyrepeater.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 6 | 1 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_heavyrepeater.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_heavyrepeater.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 6 | 6 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_local.h](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_local.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_rocketlauncher.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_rocketlauncher.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 1 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_rocketlauncher.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_rocketlauncher.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 4 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/cgame/tr_types.h](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/tr_types.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 108 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/keycodes.h](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/keycodes.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_atoms.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_atoms.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 23 | 0 | — | 0 |
@@ -317,11 +317,11 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_force.h](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_force.h) | [force](jkx-force-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_gameinfo.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_gameinfo.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 9 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_local.h](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_local.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 287 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_main.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 161 | 3 | — | 6 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_main.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 161 | 4 | — | 6 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_public.h](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_public.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 6 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_shared.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_shared.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 283 | 1 | — | 24 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_shared.h](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_shared.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 232 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 97 | 0 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 97 | 7 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_util.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_util.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/botlib/aasfile.h](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/aasfile.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 50 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_bsp.h](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_bsp.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
@@ -411,12 +411,12 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3sp | [references/OpenJK/code/game/b_local.h](../../references/OpenJK/code/game/b_local.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 5 | 0 | — | 6 |
 | jk3sp | [references/OpenJK/code/game/b_public.h](../../references/OpenJK/code/game/b_public.h) | [npc](jkx-npc-source-inventory.md) | Academy reference | 4 | 4 | — | 130 |
 | jk3sp | [references/OpenJK/code/game/bg_local.h](../../references/OpenJK/code/game/bg_local.h) | [player](jkx-player-source-inventory.md) | Unresolved | 0 | 0 | — | 12 |
-| jk3sp | [references/OpenJK/code/game/bg_misc.cpp](../../references/OpenJK/code/game/bg_misc.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 12 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/bg_pangles.cpp](../../references/OpenJK/code/game/bg_pangles.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 26 | 5 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/bg_panimate.cpp](../../references/OpenJK/code/game/bg_panimate.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 90 | 40 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/bg_pmove.cpp](../../references/OpenJK/code/game/bg_pmove.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 150 | 41 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/bg_misc.cpp](../../references/OpenJK/code/game/bg_misc.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 12 | 3 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/bg_pangles.cpp](../../references/OpenJK/code/game/bg_pangles.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 26 | 6 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/bg_panimate.cpp](../../references/OpenJK/code/game/bg_panimate.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 90 | 44 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/bg_pmove.cpp](../../references/OpenJK/code/game/bg_pmove.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 150 | 63 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/bg_public.h](../../references/OpenJK/code/game/bg_public.h) | [player](jkx-player-source-inventory.md) | Academy reference | 4 | 4 | — | 38 |
-| jk3sp | [references/OpenJK/code/game/bg_slidemove.cpp](../../references/OpenJK/code/game/bg_slidemove.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 2 | 0 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/bg_slidemove.cpp](../../references/OpenJK/code/game/bg_slidemove.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 2 | 2 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/bg_vehicleLoad.cpp](../../references/OpenJK/code/game/bg_vehicleLoad.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 18 | 0 | — | 3 |
 | jk3sp | [references/OpenJK/code/game/bset.h](../../references/OpenJK/code/game/bset.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/bstate.h](../../references/OpenJK/code/game/bstate.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
@@ -426,33 +426,33 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3sp | [references/OpenJK/code/game/events.h](../../references/OpenJK/code/game/events.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/fields.h](../../references/OpenJK/code/game/fields.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 3 |
 | jk3sp | [references/OpenJK/code/game/FighterNPC.cpp](../../references/OpenJK/code/game/FighterNPC.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 22 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_active.cpp](../../references/OpenJK/code/game/g_active.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 44 | 9 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_breakable.cpp](../../references/OpenJK/code/game/g_breakable.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 23 | 1 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_active.cpp](../../references/OpenJK/code/game/g_active.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 44 | 17 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_breakable.cpp](../../references/OpenJK/code/game/g_breakable.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 23 | 2 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_camera.cpp](../../references/OpenJK/code/game/g_camera.cpp) | [mission](jkx-mission-source-inventory.md) | Academy reference | 5 | 3 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_client.cpp](../../references/OpenJK/code/game/g_client.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 33 | 4 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_cmds.cpp](../../references/OpenJK/code/game/g_cmds.cpp) | [network](jkx-network-source-inventory.md) | Academy reference | 33 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_combat.cpp](../../references/OpenJK/code/game/g_combat.cpp) | [combat](jkx-combat-source-inventory.md) | Academy reference | 46 | 17 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_emplaced.cpp](../../references/OpenJK/code/game/g_emplaced.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 14 | 3 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_functions.cpp](../../references/OpenJK/code/game/g_functions.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 8 | 1 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_client.cpp](../../references/OpenJK/code/game/g_client.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 33 | 15 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_cmds.cpp](../../references/OpenJK/code/game/g_cmds.cpp) | [network](jkx-network-source-inventory.md) | Academy reference | 33 | 12 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_combat.cpp](../../references/OpenJK/code/game/g_combat.cpp) | [combat](jkx-combat-source-inventory.md) | Academy reference | 46 | 25 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_emplaced.cpp](../../references/OpenJK/code/game/g_emplaced.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 14 | 6 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_functions.cpp](../../references/OpenJK/code/game/g_functions.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 8 | 2 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_functions.h](../../references/OpenJK/code/game/g_functions.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_fx.cpp](../../references/OpenJK/code/game/g_fx.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 22 | 4 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_fx.cpp](../../references/OpenJK/code/game/g_fx.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 22 | 8 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_inventory.cpp](../../references/OpenJK/code/game/g_inventory.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 6 | 3 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_itemLoad.cpp](../../references/OpenJK/code/game/g_itemLoad.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 14 | 2 | — | 3 |
-| jk3sp | [references/OpenJK/code/game/g_items.cpp](../../references/OpenJK/code/game/g_items.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 32 | 4 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_items.cpp](../../references/OpenJK/code/game/g_items.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 32 | 20 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_items.h](../../references/OpenJK/code/game/g_items.h) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_local.h](../../references/OpenJK/code/game/g_local.h) | [systems](jkx-systems-source-inventory.md) | Academy reference | 6 | 6 | — | 65 |
-| jk3sp | [references/OpenJK/code/game/g_main.cpp](../../references/OpenJK/code/game/g_main.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 37 | 6 | — | 2 |
-| jk3sp | [references/OpenJK/code/game/g_mem.cpp](../../references/OpenJK/code/game/g_mem.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 3 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_misc.cpp](../../references/OpenJK/code/game/g_misc.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 90 | 3 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_main.cpp](../../references/OpenJK/code/game/g_main.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 37 | 8 | — | 2 |
+| jk3sp | [references/OpenJK/code/game/g_mem.cpp](../../references/OpenJK/code/game/g_mem.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 3 | 3 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_misc.cpp](../../references/OpenJK/code/game/g_misc.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 90 | 19 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_misc_model.cpp](../../references/OpenJK/code/game/g_misc_model.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 12 | 2 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_missile.cpp](../../references/OpenJK/code/game/g_missile.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 17 | 6 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_mover.cpp](../../references/OpenJK/code/game/g_mover.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 51 | 5 | — | 4 |
+| jk3sp | [references/OpenJK/code/game/g_missile.cpp](../../references/OpenJK/code/game/g_missile.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 17 | 8 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_mover.cpp](../../references/OpenJK/code/game/g_mover.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 51 | 32 | — | 4 |
 | jk3sp | [references/OpenJK/code/game/g_nav.cpp](../../references/OpenJK/code/game/g_nav.cpp) | [npc](jkx-npc-source-inventory.md) | Academy reference | 7 | 7 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_nav.h](../../references/OpenJK/code/game/g_nav.h) | [npc](jkx-npc-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_navigator.cpp](../../references/OpenJK/code/game/g_navigator.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 107 | 0 | — | 57 |
 | jk3sp | [references/OpenJK/code/game/g_navigator.h](../../references/OpenJK/code/game/g_navigator.h) | [npc](jkx-npc-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_navnew.cpp](../../references/OpenJK/code/game/g_navnew.cpp) | [npc](jkx-npc-source-inventory.md) | Academy reference | 5 | 3 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_object.cpp](../../references/OpenJK/code/game/g_object.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 5 | 2 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_object.cpp](../../references/OpenJK/code/game/g_object.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 5 | 4 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_objectives.cpp](../../references/OpenJK/code/game/g_objectives.cpp) | [mission](jkx-mission-source-inventory.md) | Academy reference | 5 | 3 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_public.h](../../references/OpenJK/code/game/g_public.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 161 |
 | jk3sp | [references/OpenJK/code/game/g_rail.cpp](../../references/OpenJK/code/game/g_rail.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 20 | 1 | — | 43 |
@@ -460,20 +460,20 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3sp | [references/OpenJK/code/game/g_roff.cpp](../../references/OpenJK/code/game/g_roff.cpp) | [mission](jkx-mission-source-inventory.md) | Academy reference | 9 | 3 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_roff.h](../../references/OpenJK/code/game/g_roff.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 0 | 0 | — | 22 |
 | jk3sp | [references/OpenJK/code/game/g_savegame.cpp](../../references/OpenJK/code/game/g_savegame.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 26 | 3 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_session.cpp](../../references/OpenJK/code/game/g_session.cpp) | [modes](jkx-modes-source-inventory.md) | Academy reference | 5 | 3 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_session.cpp](../../references/OpenJK/code/game/g_session.cpp) | [modes](jkx-modes-source-inventory.md) | Academy reference | 5 | 5 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_shared.h](../../references/OpenJK/code/game/g_shared.h) | [systems](jkx-systems-source-inventory.md) | Academy reference | 20 | 20 | — | 384 |
-| jk3sp | [references/OpenJK/code/game/g_spawn.cpp](../../references/OpenJK/code/game/g_spawn.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 23 | 1 | — | 6 |
-| jk3sp | [references/OpenJK/code/game/g_svcmds.cpp](../../references/OpenJK/code/game/g_svcmds.cpp) | [network](jkx-network-source-inventory.md) | Academy reference | 26 | 5 | — | 6 |
-| jk3sp | [references/OpenJK/code/game/g_target.cpp](../../references/OpenJK/code/game/g_target.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 49 | 5 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_spawn.cpp](../../references/OpenJK/code/game/g_spawn.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 23 | 12 | — | 6 |
+| jk3sp | [references/OpenJK/code/game/g_svcmds.cpp](../../references/OpenJK/code/game/g_svcmds.cpp) | [network](jkx-network-source-inventory.md) | Academy reference | 26 | 7 | — | 6 |
+| jk3sp | [references/OpenJK/code/game/g_target.cpp](../../references/OpenJK/code/game/g_target.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 49 | 29 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/G_Timer.cpp](../../references/OpenJK/code/game/G_Timer.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 15 | 2 | — | 3 |
-| jk3sp | [references/OpenJK/code/game/g_trigger.cpp](../../references/OpenJK/code/game/g_trigger.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 39 | 2 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_trigger.cpp](../../references/OpenJK/code/game/g_trigger.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 39 | 22 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_turret.cpp](../../references/OpenJK/code/game/g_turret.cpp) | [npc](jkx-npc-source-inventory.md) | Academy reference | 39 | 36 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_usable.cpp](../../references/OpenJK/code/game/g_usable.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 7 | 2 | — | 0 |
-| jk3sp | [references/OpenJK/code/game/g_utils.cpp](../../references/OpenJK/code/game/g_utils.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 63 | 3 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_usable.cpp](../../references/OpenJK/code/game/g_usable.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 7 | 6 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_utils.cpp](../../references/OpenJK/code/game/g_utils.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 63 | 34 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_vehicleLoad.cpp](../../references/OpenJK/code/game/g_vehicleLoad.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 5 | 0 | — | 3 |
 | jk3sp | [references/OpenJK/code/game/g_vehicles.cpp](../../references/OpenJK/code/game/g_vehicles.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 37 | 1 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_vehicles.h](../../references/OpenJK/code/game/g_vehicles.h) | [world](jkx-world-source-inventory.md) | Academy reference | 8 | 8 | — | 231 |
-| jk3sp | [references/OpenJK/code/game/g_weapon.cpp](../../references/OpenJK/code/game/g_weapon.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 25 | 6 | — | 0 |
+| jk3sp | [references/OpenJK/code/game/g_weapon.cpp](../../references/OpenJK/code/game/g_weapon.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 25 | 8 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/g_weaponLoad.cpp](../../references/OpenJK/code/game/g_weaponLoad.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 46 | 1 | — | 6 |
 | jk3sp | [references/OpenJK/code/game/genericparser2.cpp](../../references/OpenJK/code/game/genericparser2.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 10 | 2 | — | 0 |
 | jk3sp | [references/OpenJK/code/game/genericparser2.h](../../references/OpenJK/code/game/genericparser2.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 9 | 0 | — | 8 |
@@ -528,46 +528,46 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3sp | [references/OpenJK/code/cgame/animtable.h](../../references/OpenJK/code/cgame/animtable.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/cg_camera.cpp](../../references/OpenJK/code/cgame/cg_camera.cpp) | [mission](jkx-mission-source-inventory.md) | Academy reference | 43 | 15 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/cg_camera.h](../../references/OpenJK/code/cgame/cg_camera.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 0 | 0 | — | 55 |
-| jk3sp | [references/OpenJK/code/cgame/cg_consolecmds.cpp](../../references/OpenJK/code/cgame/cg_consolecmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 10 | 2 | — | 2 |
+| jk3sp | [references/OpenJK/code/cgame/cg_consolecmds.cpp](../../references/OpenJK/code/cgame/cg_consolecmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 10 | 6 | — | 2 |
 | jk3sp | [references/OpenJK/code/cgame/cg_credits.cpp](../../references/OpenJK/code/cgame/cg_credits.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 15 | 1 | — | 12 |
-| jk3sp | [references/OpenJK/code/cgame/cg_draw.cpp](../../references/OpenJK/code/cgame/cg_draw.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 57 | 9 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_drawtools.cpp](../../references/OpenJK/code/cgame/cg_drawtools.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 18 | 2 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_effects.cpp](../../references/OpenJK/code/cgame/cg_effects.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 17 | 2 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_ents.cpp](../../references/OpenJK/code/cgame/cg_ents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 31 | 4 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_event.cpp](../../references/OpenJK/code/cgame/cg_event.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 8 | 2 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_draw.cpp](../../references/OpenJK/code/cgame/cg_draw.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 57 | 23 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_drawtools.cpp](../../references/OpenJK/code/cgame/cg_drawtools.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 18 | 12 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_effects.cpp](../../references/OpenJK/code/cgame/cg_effects.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 17 | 9 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_ents.cpp](../../references/OpenJK/code/cgame/cg_ents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 31 | 22 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_event.cpp](../../references/OpenJK/code/cgame/cg_event.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 8 | 5 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/cg_headers.cpp](../../references/OpenJK/code/cgame/cg_headers.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/cg_headers.h](../../references/OpenJK/code/cgame/cg_headers.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_info.cpp](../../references/OpenJK/code/cgame/cg_info.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 11 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_lights.cpp](../../references/OpenJK/code/cgame/cg_lights.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 3 | 1 | — | 3 |
+| jk3sp | [references/OpenJK/code/cgame/cg_info.cpp](../../references/OpenJK/code/cgame/cg_info.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 11 | 2 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_lights.cpp](../../references/OpenJK/code/cgame/cg_lights.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 3 | 3 | — | 3 |
 | jk3sp | [references/OpenJK/code/cgame/cg_local.h](../../references/OpenJK/code/cgame/cg_local.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 210 |
-| jk3sp | [references/OpenJK/code/cgame/cg_localents.cpp](../../references/OpenJK/code/cgame/cg_localents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 16 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_main.cpp](../../references/OpenJK/code/cgame/cg_main.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 67 | 3 | — | 15 |
-| jk3sp | [references/OpenJK/code/cgame/cg_marks.cpp](../../references/OpenJK/code/cgame/cg_marks.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 5 | 1 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_localents.cpp](../../references/OpenJK/code/cgame/cg_localents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 16 | 11 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_main.cpp](../../references/OpenJK/code/cgame/cg_main.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 67 | 30 | — | 15 |
+| jk3sp | [references/OpenJK/code/cgame/cg_marks.cpp](../../references/OpenJK/code/cgame/cg_marks.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 5 | 5 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/cg_media.h](../../references/OpenJK/code/cgame/cg_media.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 185 |
-| jk3sp | [references/OpenJK/code/cgame/cg_players.cpp](../../references/OpenJK/code/cgame/cg_players.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 61 | 9 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_playerstate.cpp](../../references/OpenJK/code/cgame/cg_playerstate.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 5 | 2 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_predict.cpp](../../references/OpenJK/code/cgame/cg_predict.cpp) | [network](jkx-network-source-inventory.md) | Academy reference | 12 | 2 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_players.cpp](../../references/OpenJK/code/cgame/cg_players.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 61 | 22 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_playerstate.cpp](../../references/OpenJK/code/cgame/cg_playerstate.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 5 | 5 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_predict.cpp](../../references/OpenJK/code/cgame/cg_predict.cpp) | [network](jkx-network-source-inventory.md) | Academy reference | 12 | 9 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/cg_public.h](../../references/OpenJK/code/cgame/cg_public.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 11 |
-| jk3sp | [references/OpenJK/code/cgame/cg_scoreboard.cpp](../../references/OpenJK/code/cgame/cg_scoreboard.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_servercmds.cpp](../../references/OpenJK/code/cgame/cg_servercmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 11 | 1 | — | 2 |
-| jk3sp | [references/OpenJK/code/cgame/cg_snapshot.cpp](../../references/OpenJK/code/cgame/cg_snapshot.cpp) | [network](jkx-network-source-inventory.md) | Academy reference | 9 | 2 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_syscalls.cpp](../../references/OpenJK/code/cgame/cg_syscalls.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 119 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_text.cpp](../../references/OpenJK/code/cgame/cg_text.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 9 | 2 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_view.cpp](../../references/OpenJK/code/cgame/cg_view.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 32 | 5 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/cg_weapons.cpp](../../references/OpenJK/code/cgame/cg_weapons.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 28 | 10 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_scoreboard.cpp](../../references/OpenJK/code/cgame/cg_scoreboard.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 3 | 1 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_servercmds.cpp](../../references/OpenJK/code/cgame/cg_servercmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 11 | 5 | — | 2 |
+| jk3sp | [references/OpenJK/code/cgame/cg_snapshot.cpp](../../references/OpenJK/code/cgame/cg_snapshot.cpp) | [network](jkx-network-source-inventory.md) | Academy reference | 9 | 7 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_syscalls.cpp](../../references/OpenJK/code/cgame/cg_syscalls.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 119 | 11 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_text.cpp](../../references/OpenJK/code/cgame/cg_text.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 9 | 4 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_view.cpp](../../references/OpenJK/code/cgame/cg_view.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 32 | 21 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/cg_weapons.cpp](../../references/OpenJK/code/cgame/cg_weapons.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 28 | 17 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/common_headers.h](../../references/OpenJK/code/cgame/common_headers.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/FX_ATSTMain.cpp](../../references/OpenJK/code/cgame/FX_ATSTMain.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 5 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/FX_Blaster.cpp](../../references/OpenJK/code/cgame/FX_Blaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/FX_Bowcaster.cpp](../../references/OpenJK/code/cgame/FX_Bowcaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 3 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/FX_BryarPistol.cpp](../../references/OpenJK/code/cgame/FX_BryarPistol.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 6 | 1 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/FX_Blaster.cpp](../../references/OpenJK/code/cgame/FX_Blaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 4 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/FX_Bowcaster.cpp](../../references/OpenJK/code/cgame/FX_Bowcaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 3 | 3 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/FX_BryarPistol.cpp](../../references/OpenJK/code/cgame/FX_BryarPistol.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 6 | 6 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/FX_Concussion.cpp](../../references/OpenJK/code/cgame/FX_Concussion.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/FX_DEMP2.cpp](../../references/OpenJK/code/cgame/FX_DEMP2.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 5 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/FX_Disruptor.cpp](../../references/OpenJK/code/cgame/FX_Disruptor.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/FX_Emplaced.cpp](../../references/OpenJK/code/cgame/FX_Emplaced.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/FX_Flechette.cpp](../../references/OpenJK/code/cgame/FX_Flechette.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 1 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/FX_HeavyRepeater.cpp](../../references/OpenJK/code/cgame/FX_HeavyRepeater.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 6 | 1 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/FX_DEMP2.cpp](../../references/OpenJK/code/cgame/FX_DEMP2.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 5 | 4 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/FX_Disruptor.cpp](../../references/OpenJK/code/cgame/FX_Disruptor.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 3 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/FX_Emplaced.cpp](../../references/OpenJK/code/cgame/FX_Emplaced.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 2 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/FX_Flechette.cpp](../../references/OpenJK/code/cgame/FX_Flechette.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 4 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/FX_HeavyRepeater.cpp](../../references/OpenJK/code/cgame/FX_HeavyRepeater.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 6 | 6 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/FX_NoghriShot.cpp](../../references/OpenJK/code/cgame/FX_NoghriShot.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
-| jk3sp | [references/OpenJK/code/cgame/FX_RocketLauncher.cpp](../../references/OpenJK/code/cgame/FX_RocketLauncher.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 1 | — | 0 |
+| jk3sp | [references/OpenJK/code/cgame/FX_RocketLauncher.cpp](../../references/OpenJK/code/cgame/FX_RocketLauncher.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 4 | 4 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/FX_TuskenShot.cpp](../../references/OpenJK/code/cgame/FX_TuskenShot.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/FxPrimitives.cpp](../../references/OpenJK/code/cgame/FxPrimitives.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 48 | 12 | — | 0 |
 | jk3sp | [references/OpenJK/code/cgame/FxPrimitives.h](../../references/OpenJK/code/cgame/FxPrimitives.h) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 96 | 1 | — | 78 |
@@ -597,12 +597,12 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3sp | [references/OpenJK/code/ui/ui_atoms.cpp](../../references/OpenJK/code/ui/ui_atoms.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 15 | 1 | — | 0 |
 | jk3sp | [references/OpenJK/code/ui/ui_connect.cpp](../../references/OpenJK/code/ui/ui_connect.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
 | jk3sp | [references/OpenJK/code/ui/ui_local.h](../../references/OpenJK/code/ui/ui_local.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 78 |
-| jk3sp | [references/OpenJK/code/ui/ui_main.cpp](../../references/OpenJK/code/ui/ui_main.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 116 | 13 | — | 24 |
+| jk3sp | [references/OpenJK/code/ui/ui_main.cpp](../../references/OpenJK/code/ui/ui_main.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 116 | 14 | — | 24 |
 | jk3sp | [references/OpenJK/code/ui/ui_public.h](../../references/OpenJK/code/ui/ui_public.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 70 |
 | jk3sp | [references/OpenJK/code/ui/ui_saber.cpp](../../references/OpenJK/code/ui/ui_saber.cpp) | [saber](jkx-saber-source-inventory.md) | Academy reference | 19 | 19 | — | 0 |
 | jk3sp | [references/OpenJK/code/ui/ui_shared.cpp](../../references/OpenJK/code/ui/ui_shared.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 318 | 3 | — | 15 |
 | jk3sp | [references/OpenJK/code/ui/ui_shared.h](../../references/OpenJK/code/ui/ui_shared.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 259 |
-| jk3sp | [references/OpenJK/code/ui/ui_syscalls.cpp](../../references/OpenJK/code/ui/ui_syscalls.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 19 | 0 | — | 0 |
+| jk3sp | [references/OpenJK/code/ui/ui_syscalls.cpp](../../references/OpenJK/code/ui/ui_syscalls.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 19 | 2 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/ai.h](../../references/OpenJK/codemp/game/ai.h) | [npc](jkx-npc-source-inventory.md) | MP reference only | 0 | 0 | — | 21 |
 | jk3mp | [references/OpenJK/codemp/game/ai_main.c](../../references/OpenJK/codemp/game/ai_main.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 108 | 2 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/ai_main.h](../../references/OpenJK/codemp/game/ai_main.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 149 |
@@ -614,59 +614,59 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3mp | [references/OpenJK/codemp/game/b_public.h](../../references/OpenJK/codemp/game/b_public.h) | [npc](jkx-npc-source-inventory.md) | MP reference only | 0 | 0 | — | 116 |
 | jk3mp | [references/OpenJK/codemp/game/bg_g2_utils.c](../../references/OpenJK/codemp/game/bg_g2_utils.c) | [player](jkx-player-source-inventory.md) | MP reference only | 2 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/bg_local.h](../../references/OpenJK/codemp/game/bg_local.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 12 |
-| jk3mp | [references/OpenJK/codemp/game/bg_misc.c](../../references/OpenJK/codemp/game/bg_misc.c) | [player](jkx-player-source-inventory.md) | MP reference only | 37 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/bg_panimate.c](../../references/OpenJK/codemp/game/bg_panimate.c) | [player](jkx-player-source-inventory.md) | MP reference only | 88 | 13 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/bg_pmove.c](../../references/OpenJK/codemp/game/bg_pmove.c) | [player](jkx-player-source-inventory.md) | MP reference only | 106 | 19 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/bg_misc.c](../../references/OpenJK/codemp/game/bg_misc.c) | [player](jkx-player-source-inventory.md) | MP reference only | 37 | 3 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/bg_panimate.c](../../references/OpenJK/codemp/game/bg_panimate.c) | [player](jkx-player-source-inventory.md) | MP reference only | 88 | 20 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/bg_pmove.c](../../references/OpenJK/codemp/game/bg_pmove.c) | [player](jkx-player-source-inventory.md) | MP reference only | 106 | 39 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/bg_public.h](../../references/OpenJK/codemp/game/bg_public.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 172 |
 | jk3mp | [references/OpenJK/codemp/game/bg_saber.c](../../references/OpenJK/codemp/game/bg_saber.c) | [saber](jkx-saber-source-inventory.md) | MP reference only | 44 | 19 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/bg_saberLoad.c](../../references/OpenJK/codemp/game/bg_saberLoad.c) | [saber](jkx-saber-source-inventory.md) | MP reference only | 187 | 2 | — | 3 |
 | jk3mp | [references/OpenJK/codemp/game/bg_saga.c](../../references/OpenJK/codemp/game/bg_saga.c) | [player](jkx-player-source-inventory.md) | MP reference only | 20 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/bg_saga.h](../../references/OpenJK/codemp/game/bg_saga.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 29 |
-| jk3mp | [references/OpenJK/codemp/game/bg_slidemove.c](../../references/OpenJK/codemp/game/bg_slidemove.c) | [player](jkx-player-source-inventory.md) | MP reference only | 5 | 0 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/bg_slidemove.c](../../references/OpenJK/codemp/game/bg_slidemove.c) | [player](jkx-player-source-inventory.md) | MP reference only | 5 | 2 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/bg_vehicleLoad.c](../../references/OpenJK/codemp/game/bg_vehicleLoad.c) | [player](jkx-player-source-inventory.md) | MP reference only | 17 | 0 | — | 3 |
 | jk3mp | [references/OpenJK/codemp/game/bg_vehicles.h](../../references/OpenJK/codemp/game/bg_vehicles.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 252 |
 | jk3mp | [references/OpenJK/codemp/game/bg_weapons.c](../../references/OpenJK/codemp/game/bg_weapons.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/bg_weapons.h](../../references/OpenJK/codemp/game/bg_weapons.h) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 0 | 0 | — | 15 |
 | jk3mp | [references/OpenJK/codemp/game/chars.h](../../references/OpenJK/codemp/game/chars.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/FighterNPC.c](../../references/OpenJK/codemp/game/FighterNPC.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 28 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_active.c](../../references/OpenJK/codemp/game/g_active.c) | [player](jkx-player-source-inventory.md) | MP reference only | 35 | 4 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_active.c](../../references/OpenJK/codemp/game/g_active.c) | [player](jkx-player-source-inventory.md) | MP reference only | 35 | 12 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_bot.c](../../references/OpenJK/codemp/game/g_bot.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 27 | 0 | — | 2 |
-| jk3mp | [references/OpenJK/codemp/game/g_client.c](../../references/OpenJK/codemp/game/g_client.c) | [player](jkx-player-source-inventory.md) | MP reference only | 52 | 2 | — | 4 |
-| jk3mp | [references/OpenJK/codemp/game/g_cmds.c](../../references/OpenJK/codemp/game/g_cmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 76 | 0 | — | 10 |
-| jk3mp | [references/OpenJK/codemp/game/g_combat.c](../../references/OpenJK/codemp/game/g_combat.c) | [combat](jkx-combat-source-inventory.md) | MP reference only | 43 | 11 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_client.c](../../references/OpenJK/codemp/game/g_client.c) | [player](jkx-player-source-inventory.md) | MP reference only | 52 | 13 | — | 4 |
+| jk3mp | [references/OpenJK/codemp/game/g_cmds.c](../../references/OpenJK/codemp/game/g_cmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 76 | 11 | — | 10 |
+| jk3mp | [references/OpenJK/codemp/game/g_combat.c](../../references/OpenJK/codemp/game/g_combat.c) | [combat](jkx-combat-source-inventory.md) | MP reference only | 43 | 17 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_cvar.c](../../references/OpenJK/codemp/game/g_cvar.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 6 | 0 | — | 6 |
 | jk3mp | [references/OpenJK/codemp/game/g_exphysics.c](../../references/OpenJK/codemp/game/g_exphysics.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 1 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_ICARUScb.c](../../references/OpenJK/codemp/game/g_ICARUScb.c) | [mission](jkx-mission-source-inventory.md) | MP reference only | 161 | 17 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_ICARUScb.h](../../references/OpenJK/codemp/game/g_ICARUScb.h) | [mission](jkx-mission-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_items.c](../../references/OpenJK/codemp/game/g_items.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 68 | 8 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_items.c](../../references/OpenJK/codemp/game/g_items.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 68 | 24 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_local.h](../../references/OpenJK/codemp/game/g_local.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 519 |
 | jk3mp | [references/OpenJK/codemp/game/g_log.c](../../references/OpenJK/codemp/game/g_log.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 32 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_main.c](../../references/OpenJK/codemp/game/g_main.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 68 | 3 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_mem.c](../../references/OpenJK/codemp/game/g_mem.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 3 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_misc.c](../../references/OpenJK/codemp/game/g_misc.c) | [world](jkx-world-source-inventory.md) | MP reference only | 92 | 4 | — | 5 |
-| jk3mp | [references/OpenJK/codemp/game/g_missile.c](../../references/OpenJK/codemp/game/g_missile.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 10 | 5 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_mover.c](../../references/OpenJK/codemp/game/g_mover.c) | [world](jkx-world-source-inventory.md) | MP reference only | 72 | 7 | — | 4 |
+| jk3mp | [references/OpenJK/codemp/game/g_main.c](../../references/OpenJK/codemp/game/g_main.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 68 | 5 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_mem.c](../../references/OpenJK/codemp/game/g_mem.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 3 | 3 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_misc.c](../../references/OpenJK/codemp/game/g_misc.c) | [world](jkx-world-source-inventory.md) | MP reference only | 92 | 24 | — | 5 |
+| jk3mp | [references/OpenJK/codemp/game/g_missile.c](../../references/OpenJK/codemp/game/g_missile.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 10 | 7 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_mover.c](../../references/OpenJK/codemp/game/g_mover.c) | [world](jkx-world-source-inventory.md) | MP reference only | 72 | 39 | — | 4 |
 | jk3mp | [references/OpenJK/codemp/game/g_nav.c](../../references/OpenJK/codemp/game/g_nav.c) | [npc](jkx-npc-source-inventory.md) | MP reference only | 50 | 40 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_nav.h](../../references/OpenJK/codemp/game/g_nav.h) | [npc](jkx-npc-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_navnew.c](../../references/OpenJK/codemp/game/g_navnew.c) | [npc](jkx-npc-source-inventory.md) | MP reference only | 13 | 13 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_object.c](../../references/OpenJK/codemp/game/g_object.c) | [world](jkx-world-source-inventory.md) | MP reference only | 4 | 2 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_object.c](../../references/OpenJK/codemp/game/g_object.c) | [world](jkx-world-source-inventory.md) | MP reference only | 4 | 4 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_public.h](../../references/OpenJK/codemp/game/g_public.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 448 |
 | jk3mp | [references/OpenJK/codemp/game/g_saga.c](../../references/OpenJK/codemp/game/g_saga.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 38 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_session.c](../../references/OpenJK/codemp/game/g_session.c) | [modes](jkx-modes-source-inventory.md) | MP reference only | 5 | 3 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_spawn.c](../../references/OpenJK/codemp/game/g_spawn.c) | [world](jkx-world-source-inventory.md) | MP reference only | 23 | 1 | — | 5 |
-| jk3mp | [references/OpenJK/codemp/game/g_svcmds.c](../../references/OpenJK/codemp/game/g_svcmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 14 | 0 | — | 5 |
-| jk3mp | [references/OpenJK/codemp/game/g_syscalls.c](../../references/OpenJK/codemp/game/g_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 322 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_target.c](../../references/OpenJK/codemp/game/g_target.c) | [world](jkx-world-source-inventory.md) | MP reference only | 43 | 5 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_team.c](../../references/OpenJK/codemp/game/g_team.c) | [modes](jkx-modes-source-inventory.md) | MP reference only | 35 | 0 | — | 7 |
+| jk3mp | [references/OpenJK/codemp/game/g_session.c](../../references/OpenJK/codemp/game/g_session.c) | [modes](jkx-modes-source-inventory.md) | MP reference only | 5 | 5 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_spawn.c](../../references/OpenJK/codemp/game/g_spawn.c) | [world](jkx-world-source-inventory.md) | MP reference only | 23 | 12 | — | 5 |
+| jk3mp | [references/OpenJK/codemp/game/g_svcmds.c](../../references/OpenJK/codemp/game/g_svcmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 14 | 2 | — | 5 |
+| jk3mp | [references/OpenJK/codemp/game/g_syscalls.c](../../references/OpenJK/codemp/game/g_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 322 | 4 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_target.c](../../references/OpenJK/codemp/game/g_target.c) | [world](jkx-world-source-inventory.md) | MP reference only | 43 | 29 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_team.c](../../references/OpenJK/codemp/game/g_team.c) | [modes](jkx-modes-source-inventory.md) | MP reference only | 35 | 1 | — | 7 |
 | jk3mp | [references/OpenJK/codemp/game/g_team.h](../../references/OpenJK/codemp/game/g_team.h) | [modes](jkx-modes-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_timer.c](../../references/OpenJK/codemp/game/g_timer.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 12 | 2 | — | 3 |
-| jk3mp | [references/OpenJK/codemp/game/g_trigger.c](../../references/OpenJK/codemp/game/g_trigger.c) | [world](jkx-world-source-inventory.md) | MP reference only | 40 | 2 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_trigger.c](../../references/OpenJK/codemp/game/g_trigger.c) | [world](jkx-world-source-inventory.md) | MP reference only | 40 | 22 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_turret.c](../../references/OpenJK/codemp/game/g_turret.c) | [npc](jkx-npc-source-inventory.md) | MP reference only | 14 | 9 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_turret_G2.c](../../references/OpenJK/codemp/game/g_turret_G2.c) | [npc](jkx-npc-source-inventory.md) | MP reference only | 15 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_utils.c](../../references/OpenJK/codemp/game/g_utils.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 65 | 4 | — | 3 |
+| jk3mp | [references/OpenJK/codemp/game/g_utils.c](../../references/OpenJK/codemp/game/g_utils.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 65 | 26 | — | 3 |
 | jk3mp | [references/OpenJK/codemp/game/g_vehicles.c](../../references/OpenJK/codemp/game/g_vehicles.c) | [world](jkx-world-source-inventory.md) | MP reference only | 36 | 1 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_vehicleTurret.c](../../references/OpenJK/codemp/game/g_vehicleTurret.c) | [world](jkx-world-source-inventory.md) | MP reference only | 6 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_weapon.c](../../references/OpenJK/codemp/game/g_weapon.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 86 | 41 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/g_weapon.c](../../references/OpenJK/codemp/game/g_weapon.c) | [weapon](jkx-weapon-source-inventory.md) | MP reference only | 86 | 46 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_xcvar.h](../../references/OpenJK/codemp/game/g_xcvar.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/inv.h](../../references/OpenJK/codemp/game/inv.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/match.h](../../references/OpenJK/codemp/game/match.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
@@ -708,50 +708,50 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3mp | [references/OpenJK/codemp/game/surfaceflags.h](../../references/OpenJK/codemp/game/surfaceflags.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/teams.h](../../references/OpenJK/codemp/game/teams.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/tri_coll_test.c](../../references/OpenJK/codemp/game/tri_coll_test.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 2 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/w_force.c](../../references/OpenJK/codemp/game/w_force.c) | [force](jkx-force-source-inventory.md) | MP reference only | 53 | 20 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/w_force.c](../../references/OpenJK/codemp/game/w_force.c) | [force](jkx-force-source-inventory.md) | MP reference only | 53 | 21 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/w_saber.c](../../references/OpenJK/codemp/game/w_saber.c) | [saber](jkx-saber-source-inventory.md) | MP reference only | 78 | 12 | — | 3 |
 | jk3mp | [references/OpenJK/codemp/game/w_saber.h](../../references/OpenJK/codemp/game/w_saber.h) | [saber](jkx-saber-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/WalkerNPC.c](../../references/OpenJK/codemp/game/WalkerNPC.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 8 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/cgame/animtable.h](../../references/OpenJK/codemp/cgame/animtable.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_consolecmds.c](../../references/OpenJK/codemp/cgame/cg_consolecmds.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 17 | 0 | — | 2 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_cvar.c](../../references/OpenJK/codemp/cgame/cg_cvar.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 0 | — | 5 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_draw.c](../../references/OpenJK/codemp/cgame/cg_draw.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 105 | 8 | — | 8 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_drawtools.c](../../references/OpenJK/codemp/cgame/cg_drawtools.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 24 | 2 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_effects.c](../../references/OpenJK/codemp/cgame/cg_effects.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 17 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_ents.c](../../references/OpenJK/codemp/cgame/cg_ents.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 39 | 2 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_event.c](../../references/OpenJK/codemp/cgame/cg_event.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 20 | 3 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_info.c](../../references/OpenJK/codemp/cgame/cg_info.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_light.c](../../references/OpenJK/codemp/cgame/cg_light.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 3 | 1 | — | 3 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_consolecmds.c](../../references/OpenJK/codemp/cgame/cg_consolecmds.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 17 | 4 | — | 2 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_cvar.c](../../references/OpenJK/codemp/cgame/cg_cvar.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 2 | — | 5 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_draw.c](../../references/OpenJK/codemp/cgame/cg_draw.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 105 | 26 | — | 8 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_drawtools.c](../../references/OpenJK/codemp/cgame/cg_drawtools.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 24 | 12 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_effects.c](../../references/OpenJK/codemp/cgame/cg_effects.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 17 | 8 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_ents.c](../../references/OpenJK/codemp/cgame/cg_ents.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 39 | 19 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_event.c](../../references/OpenJK/codemp/cgame/cg_event.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 20 | 6 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_info.c](../../references/OpenJK/codemp/cgame/cg_info.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 3 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_light.c](../../references/OpenJK/codemp/cgame/cg_light.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 3 | 3 | — | 3 |
 | jk3mp | [references/OpenJK/codemp/cgame/cg_local.h](../../references/OpenJK/codemp/cgame/cg_local.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 876 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_localents.c](../../references/OpenJK/codemp/cgame/cg_localents.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 21 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_main.c](../../references/OpenJK/codemp/cgame/cg_main.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 72 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_marks.c](../../references/OpenJK/codemp/cgame/cg_marks.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 1 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_localents.c](../../references/OpenJK/codemp/cgame/cg_localents.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 21 | 11 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_main.c](../../references/OpenJK/codemp/cgame/cg_main.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 72 | 20 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_marks.c](../../references/OpenJK/codemp/cgame/cg_marks.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 5 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/cgame/cg_newDraw.c](../../references/OpenJK/codemp/cgame/cg_newDraw.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 23 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_players.c](../../references/OpenJK/codemp/cgame/cg_players.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 91 | 5 | — | 12 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_playerstate.c](../../references/OpenJK/codemp/cgame/cg_playerstate.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 8 | 2 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_predict.c](../../references/OpenJK/codemp/cgame/cg_predict.c) | [network](jkx-network-source-inventory.md) | MP reference only | 15 | 2 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_players.c](../../references/OpenJK/codemp/cgame/cg_players.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 91 | 18 | — | 12 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_playerstate.c](../../references/OpenJK/codemp/cgame/cg_playerstate.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 8 | 5 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_predict.c](../../references/OpenJK/codemp/cgame/cg_predict.c) | [network](jkx-network-source-inventory.md) | MP reference only | 15 | 8 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/cgame/cg_public.h](../../references/OpenJK/codemp/cgame/cg_public.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 313 |
 | jk3mp | [references/OpenJK/codemp/cgame/cg_saga.c](../../references/OpenJK/codemp/cgame/cg_saga.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 13 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/cgame/cg_scoreboard.c](../../references/OpenJK/codemp/cgame/cg_scoreboard.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 6 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_servercmds.c](../../references/OpenJK/codemp/cgame/cg_servercmds.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 35 | 0 | — | 2 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_snapshot.c](../../references/OpenJK/codemp/cgame/cg_snapshot.c) | [network](jkx-network-source-inventory.md) | MP reference only | 7 | 2 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_spawn.c](../../references/OpenJK/codemp/cgame/cg_spawn.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 17 | 0 | — | 2 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_syscalls.c](../../references/OpenJK/codemp/cgame/cg_syscalls.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 229 | 0 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_servercmds.c](../../references/OpenJK/codemp/cgame/cg_servercmds.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 35 | 4 | — | 2 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_snapshot.c](../../references/OpenJK/codemp/cgame/cg_snapshot.c) | [network](jkx-network-source-inventory.md) | MP reference only | 7 | 7 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_spawn.c](../../references/OpenJK/codemp/cgame/cg_spawn.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 17 | 2 | — | 2 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_syscalls.c](../../references/OpenJK/codemp/cgame/cg_syscalls.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 229 | 12 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/cgame/cg_turret.c](../../references/OpenJK/codemp/cgame/cg_turret.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 2 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_view.c](../../references/OpenJK/codemp/cgame/cg_view.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 43 | 5 | — | 2 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_view.c](../../references/OpenJK/codemp/cgame/cg_view.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 43 | 21 | — | 2 |
 | jk3mp | [references/OpenJK/codemp/cgame/cg_weaponinit.c](../../references/OpenJK/codemp/cgame/cg_weaponinit.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 1 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/cg_weapons.c](../../references/OpenJK/codemp/cgame/cg_weapons.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 28 | 8 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/cg_weapons.c](../../references/OpenJK/codemp/cgame/cg_weapons.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 28 | 17 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/cgame/cg_xcvar.h](../../references/OpenJK/codemp/cgame/cg_xcvar.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/fx_blaster.c](../../references/OpenJK/codemp/cgame/fx_blaster.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/fx_bowcaster.c](../../references/OpenJK/codemp/cgame/fx_bowcaster.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/fx_bryarpistol.c](../../references/OpenJK/codemp/cgame/fx_bryarpistol.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 13 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/fx_demp2.c](../../references/OpenJK/codemp/cgame/fx_demp2.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/fx_disruptor.c](../../references/OpenJK/codemp/cgame/fx_disruptor.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 6 | 1 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/fx_flechette.c](../../references/OpenJK/codemp/cgame/fx_flechette.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 1 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/fx_blaster.c](../../references/OpenJK/codemp/cgame/fx_blaster.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 4 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/fx_bowcaster.c](../../references/OpenJK/codemp/cgame/fx_bowcaster.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 3 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/fx_bryarpistol.c](../../references/OpenJK/codemp/cgame/fx_bryarpistol.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 13 | 7 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/fx_demp2.c](../../references/OpenJK/codemp/cgame/fx_demp2.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 5 | 4 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/fx_disruptor.c](../../references/OpenJK/codemp/cgame/fx_disruptor.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 6 | 3 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/fx_flechette.c](../../references/OpenJK/codemp/cgame/fx_flechette.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 4 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/cgame/fx_force.c](../../references/OpenJK/codemp/cgame/fx_force.c) | [force](jkx-force-source-inventory.md) | MP reference only | 1 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/fx_heavyrepeater.c](../../references/OpenJK/codemp/cgame/fx_heavyrepeater.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 7 | 1 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/fx_heavyrepeater.c](../../references/OpenJK/codemp/cgame/fx_heavyrepeater.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 7 | 6 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/cgame/fx_local.h](../../references/OpenJK/codemp/cgame/fx_local.h) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/cgame/fx_rocketlauncher.c](../../references/OpenJK/codemp/cgame/fx_rocketlauncher.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 1 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/cgame/fx_rocketlauncher.c](../../references/OpenJK/codemp/cgame/fx_rocketlauncher.c) | [presentation](jkx-presentation-source-inventory.md) | MP reference only | 4 | 4 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/icarus/BlockStream.cpp](../../references/OpenJK/codemp/icarus/BlockStream.cpp) | [mission](jkx-mission-source-inventory.md) | MP reference only | 38 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/icarus/blockstream.h](../../references/OpenJK/codemp/icarus/blockstream.h) | [mission](jkx-mission-source-inventory.md) | MP reference only | 15 | 0 | — | 11 |
 | jk3mp | [references/OpenJK/codemp/icarus/GameInterface.cpp](../../references/OpenJK/codemp/icarus/GameInterface.cpp) | [mission](jkx-mission-source-inventory.md) | MP reference only | 15 | 2 | — | 0 |
@@ -784,12 +784,12 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3mp | [references/OpenJK/codemp/ui/ui_force.h](../../references/OpenJK/codemp/ui/ui_force.h) | [force](jkx-force-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_gameinfo.c](../../references/OpenJK/codemp/ui/ui_gameinfo.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 9 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_local.h](../../references/OpenJK/codemp/ui/ui_local.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 203 |
-| jk3mp | [references/OpenJK/codemp/ui/ui_main.c](../../references/OpenJK/codemp/ui/ui_main.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 210 | 8 | — | 11 |
+| jk3mp | [references/OpenJK/codemp/ui/ui_main.c](../../references/OpenJK/codemp/ui/ui_main.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 210 | 9 | — | 11 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_public.h](../../references/OpenJK/codemp/ui/ui_public.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 149 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_saber.c](../../references/OpenJK/codemp/ui/ui_saber.c) | [saber](jkx-saber-source-inventory.md) | MP reference only | 17 | 15 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_shared.c](../../references/OpenJK/codemp/ui/ui_shared.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 319 | 3 | — | 17 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_shared.h](../../references/OpenJK/codemp/ui/ui_shared.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 280 |
-| jk3mp | [references/OpenJK/codemp/ui/ui_syscalls.c](../../references/OpenJK/codemp/ui/ui_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 142 | 0 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/ui/ui_syscalls.c](../../references/OpenJK/codemp/ui/ui_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 142 | 8 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_xcvar.h](../../references/OpenJK/codemp/ui/ui_xcvar.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/botlib/aasfile.h](../../references/OpenJK/codemp/botlib/aasfile.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 50 |
 | jk3mp | [references/OpenJK/codemp/botlib/be_aas.h](../../references/OpenJK/codemp/botlib/be_aas.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 58 |
@@ -1088,10 +1088,10 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/ClassicLights.cpp](../../src/game/ClassicLights.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 21 | 1 | 1 | 18 |
 | SDK delta | [src/game/Effect.cpp](../../src/game/Effect.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 25 | 2 | 4 | 0 |
 | SDK delta | [src/game/Effect.h](../../src/game/Effect.h) | [presentation](jkx-presentation-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | 0 | 6 |
-| SDK delta | [src/game/Entity.cpp](../../src/game/Entity.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 327 | 5 | 11 | 0 |
+| SDK delta | [src/game/Entity.cpp](../../src/game/Entity.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 327 | 6 | 11 | 0 |
 | SDK delta | [src/game/Entity.h](../../src/game/Entity.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 29 | 0 | 0 | 80 |
 | SDK delta | [src/game/Game.h](../../src/game/Game.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 6 | 0 | 0 | 44 |
-| SDK delta | [src/game/Game_local.cpp](../../src/game/Game_local.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 321 | 11 | 16 | 69 |
+| SDK delta | [src/game/Game_local.cpp](../../src/game/Game_local.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 321 | 13 | 16 | 69 |
 | SDK delta | [src/game/Game_local.h](../../src/game/Game_local.h) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 90 | 1 | 2 | 321 |
 | SDK delta | [src/game/IK.cpp](../../src/game/IK.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 28 | 5 | 3 | 0 |
 | SDK delta | [src/game/Item.cpp](../../src/game/Item.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 100 | 8 | 4 | 4 |
@@ -1099,11 +1099,11 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/Light.cpp](../../src/game/Light.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 64 | 2 | 1 | 0 |
 | SDK delta | [src/game/Light.h](../../src/game/Light.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 4 | 0 | 0 | 20 |
 | SDK delta | [src/game/LightGridBakeFilter.h](../../src/game/LightGridBakeFilter.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 2 | 0 | 2 | 0 |
-| SDK delta | [src/game/Misc.cpp](../../src/game/Misc.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 215 | 24 | 10 | 0 |
+| SDK delta | [src/game/Misc.cpp](../../src/game/Misc.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 215 | 25 | 10 | 0 |
 | SDK delta | [src/game/Misc.h](../../src/game/Misc.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 6 | 0 | 0 | 83 |
-| SDK delta | [src/game/Mover.cpp](../../src/game/Mover.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 261 | 16 | 22 | 0 |
+| SDK delta | [src/game/Mover.cpp](../../src/game/Mover.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 261 | 18 | 22 | 0 |
 | SDK delta | [src/game/Mover.h](../../src/game/Mover.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 11 | 0 | 0 | 110 |
-| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 487 | 38 | 85 | 23 |
+| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 487 | 40 | 85 | 23 |
 | SDK delta | [src/game/Player.h](../../src/game/Player.h) | [player](jkx-player-source-inventory.md) | Unreviewed inline definitions | 60 | 0 | 1 | 455 |
 | SDK delta | [src/game/PlayerView.cpp](../../src/game/PlayerView.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 37 | 2 | 8 | 0 |
 | SDK delta | [src/game/PlayerView.h](../../src/game/PlayerView.h) | [presentation](jkx-presentation-source-inventory.md) | Unreviewed inline definitions | 3 | 0 | 0 | 78 |
@@ -1142,7 +1142,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/gamesys/CinematicDepthOfFieldCore.h](../../src/game/gamesys/CinematicDepthOfFieldCore.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 13 | 0 | 2 | 85 |
 | SDK delta | [src/game/gamesys/Event.h](../../src/game/gamesys/Event.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 9 | 0 | 0 | 19 |
 | SDK delta | [src/game/gamesys/HudPrimitives.h](../../src/game/gamesys/HudPrimitives.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 6 | 0 | 1 | 1 |
-| SDK delta | [src/game/gamesys/SysCmds.cpp](../../src/game/gamesys/SysCmds.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 184 | 5 | 17 | 7 |
+| SDK delta | [src/game/gamesys/SysCmds.cpp](../../src/game/gamesys/SysCmds.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 184 | 11 | 17 | 7 |
 | SDK delta | [src/game/gamesys/WeaponWheel.inl](../../src/game/gamesys/WeaponWheel.inl) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 31 | 1 | 3 | 0 |
 | SDK delta | [src/game/physics/Clip.cpp](../../src/game/physics/Clip.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 80 | 2 | 1 | 31 |
 | SDK delta | [src/game/physics/Physics_AF.h](../../src/game/physics/Physics_AF.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 48 | 0 | 2 | 221 |

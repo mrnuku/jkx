@@ -18,3 +18,17 @@ The [inventory](jkx-gameplay-inventory.md) generates a local gameplay-inventory.
 ## Runtime boundary
 
 The map retains its title in either mode. CampaignTitle returns unset for MP, while entity overrides and projectile inheritance use the effective title. Worldspawn suppresses converted campaign startup in network sessions. The Release combat-policy target compiles assertions for four variants, both unset cases and mixed-title inheritance. Network sessions remain untested.
+
+## Body and ownership review
+
+Across the four retail roots the parser found 635 shared leaf names. Of these, 38 had identical body token streams, 560 differed and 37 were ambiguous. Across names with at least two variants the breakdown was 2,063 equal, 3,282 different, nine numeric-only and 328 ambiguous. A further 79 cross-group body matches with different names are review candidates, including SDK names. These are source comparisons only. Conditional builds and different enum values or helper implementations can change the result of identical code.
+
+| Retail function | Ownership finding |
+|---|---|
+| PM_AttackMoveForQuad | All four map Q_B and Q_BR to LS_A_BR2TL. JKX AttackMoveForQuad searches the authored start quadrant. Check whether a caller can supply Q_B before changing behavior. |
+| PM_SetSaberMove and PM_WeaponLightsaber | Four distinct bodies each. Keep common pose execution separate from variant input and prediction. |
+| NPC_BehaviorSet_Stormtrooper | Identical dispatcher tokens in JK2SP, JK3SP and JK3MP. The called tactics still require comparison. |
+| CG_PredictPlayerState | Both SP bodies match. Each MP body differs. Q4 prediction remains the integration point. |
+| SP_func_door | Both SP bodies match. Each MP body differs. Preserve native movers and review MP eligibility at activation. |
+| G_Damage, PM_CheckJump, WP_ForcePowerStart | Four distinct bodies each. Sharing resource mutation, animation or hull execution does not authorize sharing all decision rules. |
+| BotAIStartFrame | Distinct MP implementations. Campaign Jedi pursuit is not a replacement for bot planning. |
