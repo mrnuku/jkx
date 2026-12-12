@@ -1,0 +1,29 @@
+static void TryRoll( idPlayer &player, idPhysics_Player &physics, const idAnimator &animator, const usercmd_t &input,
+					 const idAngles &angles, idDict &args ) {
+	if ( input.forwardmove == 0 && input.rightmove == 0 ) {
+		return;
+	}
+	const int direction = JK2MoveDirection( input );
+	const int length	= animator.AnimLength( animator.GetAnim( jk2RollClips[ direction ] ) );
+	if ( length <= 0 ) {
+		return;
+	}
+	const idMat3 axis		  = idAngles( 0.0f, angles.yaw, 0.0f ).ToMat3( );
+	const idVec3 directions[] = { axis[ 0 ], -axis[ 0 ], axis[ 1 ], -axis[ 1 ] };
+	const idVec3 origin		  = physics.GetOrigin( );
+	const idVec3 end		  = origin + directions[ direction ] * 192.0f;
+	idBounds	 hull		  = physics.GetBounds( );
+	hull[ 0 ].z += 18.0f;
+	hull[ 1 ].z = hull[ 0 ].z - 18.0f + idPlayer::MovementHullHeight( true );
+	trace_t trace;
+	gameLocal.TraceBounds( &player, trace, origin, end, hull, CONTENTS_SOLID | CONTENTS_PLAYERCLIP, &player );
+	if ( trace.fraction < 1.0f ) {
+		return;
+	}
+	gameLocal.TraceBounds( &player, trace, end, end + physics.GetGravityNormal( ) * 256.0f, hull, CONTENTS_SOLID,
+						   &player );
+	if ( trace.fraction < 1.0f ) {
+		args.SetInt( "roll_direction", direction );
+		args.SetInt( "roll_until", gameLocal.time + length );
+	}
+}
