@@ -159,3 +159,5 @@ Academy runner ownership — `ReadAcademyScenery` and `LinkAcademyRunner` now li
 ### Academy cinematic actors · 2026-12-12
 
 `ReadAcademyScenery` binds untargeted CINEMATIC spawners by NPC alias and qualifies student spawn callbacks. The passive shuttle uses a separate native mover. `convert_yavin.py --map yavin1b cast` stages six principal model definitions, nine level animations and a datapad. The Yavin1 form additionally builds the randomized student pool. Academy uses composite head, torso and leg skins. The second human female variant currently stops on `models/players/jedi_hf/hair_03_alpha`. The five-frame interactive lever needs animated MD3 handling.
+
+Yavin1b inspection after the floor rebuild associated 365 of 624 source entities with converted outputs. The automatic help script and saber-triggered first objective transition passed. Unresolved USE targets include `howlerwaitspawn`, `run_howlers_talk` and `howler_death`. The installed archives lack `scripts/yavin1/spawn_silent.ibi` referenced by Howlers 194 and 195.

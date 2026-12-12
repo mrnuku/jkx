@@ -35,11 +35,12 @@ def main():
                 "testMission " + ACTOR, "testMission call inspectCompanion", "wait 15"]
     if args.exercise or args.trees:
         # The authored player trigger starts roshhelp. Firing the runner a second time hides regressions.
-        commands = commands[:3] + ["waitMsec 3200", "testMission " + ACTOR, "waitMsec 15000",
-                                  "testMission " + ACTOR, "waitMsec 14000", "testMission " + ACTOR]
+        commands = commands[:3] + ["waitMsec 3200", "testMission " + ACTOR, "waitMsec 10400",
+                                  "testMission " + ACTOR, "waitMsec 18600", "testMission " + ACTOR]
     if args.trees:
+        commands += [f"testMission q3_fx_{i}" for i in (570, 618, 10, 591)]
         path = "testMission path " + ACTOR + " q3_navgoal_100"
-        for runner, tree, brush, viewpoint in ((328, 327, 329, "1170 -3648 308 38 180 0"),
+        for runner, tree, brush, viewpoint in ((328, 327, 329, "1182 -3648 315 47 180 0"),
                                                (325, 115, 326, "-1552 1624 570 30 90 0")):
             mover = f"testMission q3_mover_{tree}"
             target = f"testMission q3_breakable_{brush}"
@@ -51,6 +52,9 @@ def main():
             else:
                 commands += ["setviewpos " + viewpoint, "waitMsec 550", "getviewpos",
                              "openq4_testInput 1900 attack", "waitMsec 2000", "openq4_testInput 0"]
+                if tree == 327:
+                    # Clear the landing lane after the swing so the player hull cannot pin Rosh on the bank.
+                    commands += ["openq4_testInput 1100 left 127 back 127", "waitMsec 1300", "openq4_testInput 0", "getviewpos"]
             commands += ["waitMsec 2600", mover, target]
             if tree == 327:
                 commands += [path, "waitMsec 5000", "testMission " + ACTOR, "testMission q3_usable_324"]
@@ -85,6 +89,10 @@ def main():
                 print(tree, angles)
                 if len(angles) != 3 or angles[1:] != [expected, expected] or angles[0] == expected:
                     raise RuntimeError("Tree rotation or persistence failed")
+            if args.trees == "saber":
+                for brush in (329, 326):
+                    if not re.search(rf"testMission: name=q3_breakable_{brush} health=-?\d+ hidden=1 contents=0", log):
+                        raise RuntimeError(f"Saber did not remove {brush}")
             if "JKX_NAVGOAL_UNREACHED" in log or "testMissionPath: blocked" not in log or len(positions) != 5:
                 raise RuntimeError("Check tree route and script completion")
             if abs(float(positions[3].split()[0]) - 1296) > 64:
