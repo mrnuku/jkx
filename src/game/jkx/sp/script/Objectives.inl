@@ -91,6 +91,13 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 	spawnArgs.SetInt( key, state );
 	spawnArgs.SetBool( "obj_initialized", true );
 	RefreshObjectives( );
+	if ( objectiveSystem != NULL && jkxClassicHud::ClassicHudActive( ) ) {
+		if ( action == OBJECTIVE_SHOW || action == OBJECTIVE_SUCCEED ) {
+			spawnArgs.SetBool( "pending_objective_notice", true );
+			UpdateObjectiveNotice( *this );
+		}
+		return true;
+	}
 	if ( objectiveSystem != NULL && action == OBJECTIVE_SHOW ) {
 		const char *image = presentation->GetString( va( "image_%s", id ) );
 		objectiveSystem->SetStateString( "oq4_new_title", common->GetLocalizedString( title ) );

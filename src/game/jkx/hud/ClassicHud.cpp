@@ -4,6 +4,13 @@
 #include "../sp/hud/Datapad.h"
 static idCVar cg_hudStyle( "cg_hudStyle", "classic", CVAR_GAME | CVAR_ARCHIVE, "Jedi gameplay HUD: classic or stock" );
 
+static idCVar cg_missionInfoFlashTime( "cg_missionInfoFlashTime", "10000", CVAR_GAME | CVAR_INTEGER,
+									   "Datapad update duration in milliseconds" );
+
+int jkxClassicHud::MissionInfoFlashTime( ) {
+	return Max( 0, cg_missionInfoFlashTime.GetInteger( ) );
+}
+
 void jkxClassicHud::ClassicPic( float x, float y, float width, float height, const char *material, bool centered,
 								bool datapad, bool topAligned ) {
 	const float hudScale	= idMath::ClampFloat( 0.5f, 2.0f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
@@ -43,6 +50,10 @@ void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTi
 									const idEntity *boss ) {
 	if ( !ClassicHudActive( ) ) {
 		return;
+	}
+	if ( !datapad && player.objectiveSystem && player.spawnArgs.GetBool( "pending_objective_notice" ) ) {
+		player.objectiveSystem->SetStateBool(
+			gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "mission_notice_jk3" : "mission_notice_jk2", true );
 	}
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
 		if ( datapad ) {

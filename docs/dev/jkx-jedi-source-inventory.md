@@ -12,7 +12,7 @@ The M identifiers correspond to the [saber decision rows](jkx-saber-source-inven
 
 | ID | Outcast SP | JKX owner or helpers | Decision or boundary |
 |---|---|---|---|
-| <a id="m078"></a>M078 | [`NPC_ShadowTrooper_Precache`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L105) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L21930), [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L385) | Assets are prepared during conversion. Runtime visibility is actor state. |
+| <a id="m078"></a>M078 | [`NPC_ShadowTrooper_Precache`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L105) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L21940), [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L385) | Assets are prepared during conversion. Runtime visibility is actor state. |
 | <a id="m079"></a>M079 | [`Jedi_PlayBlockedPushSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L137) | [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3815) | Push resistance chooses a reaction and plays its associated sound. |
 | <a id="m080"></a>M080 | [`Jedi_PlayDeflectSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L150) | [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5218) | The actor owns deflection speech and its debounce. |
 | <a id="m081"></a>M081 | [`NPC_Jedi_PlayConfusionSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L163) | [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5242) | Mind-trick resistance includes actor-specific feedback. |

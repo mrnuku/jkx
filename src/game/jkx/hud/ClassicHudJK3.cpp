@@ -257,11 +257,6 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 		DrawAmount( *layout, "forceamount", force, warning ? colorRed : idVec4( .359f, .524f, .722f, 1 ) );
 	}
 	DrawAmmo( player, *layout );
-	if ( player.spawnArgs.GetBool( "pending_objective_notice" ) ) {
-		renderSystem->SetColor( colorWhite );
-		ClassicPic( 600, 322, 24, 24,
-					( gameLocal.time / 600 ) % 2 ? "jk3/classic/message_off" : "jk3/classic/message_on" );
-	}
 	if ( boss && boss->health > 0 ) {
 		DrawClassicHealthMeter( boss->health, player.GetHud( )->GetStateInt( "boss_maxhealth" ), true );
 	}

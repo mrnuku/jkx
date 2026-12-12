@@ -567,6 +567,18 @@ def objectives_document(*, strogg: bool, hide_empty_shot: bool = False) -> dict:
         label["properties"]["display"] = ui.keyword("none")
         doc.show("selector-weapon-name", AND(op("!=", name, ""), NOT(S("oq4.display"))))
         layers.append(anchor(doc, "bc", [label], ident="selector-label-anchor"))
+        # CG_DrawMissionInformation uses fixed virtual coordinates in each campaign.
+        for title, edge, rows in (("jk2", "cc", [(320, "981129"), (345, "981130")]),
+                                  ("jk3", "tc", [(20, "981130")])):
+            notices = []
+            for y, key in rows:
+                ident = f"mission-{title}-{key}"
+                notice = text_box(ident, "#str_" + key, face="lowpixel", size=27,
+                                  colour=rgb("#F36140"), baseline=u(y + 16), center=u(320), width=u(630))
+                notice["properties"]["display"] = ui.keyword("none")
+                doc.show(ident, AND(S(doc.boolean("mission_notice_" + title)), NOT(S("oq4.display"))))
+                notices.append(notice)
+            layers.append(anchor(doc, edge, notices, ident="notice-anchor-" + title))
     root = full("objectives-root", layers)
     return doc.build(root, {"canvas": {"height": 720, "minWidth": 960},
                             "extensions": {"openq4": {"reference": "ui-visual-design.md 14.11",

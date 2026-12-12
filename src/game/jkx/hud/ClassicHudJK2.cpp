@@ -221,7 +221,16 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 			ClassicNumber( 589, 426, rounds, false, datapad );
 		}
 	}
-	if ( player.spawnArgs.GetBool( "pending_objective_notice" ) && ( gameLocal.time / 600 ) % 2 == 0 ) {
+	const bool messageLit =
+		!datapad && player.spawnArgs.GetBool( "pending_objective_notice" ) && ( gameLocal.time / 600 ) % 2 == 0;
+	if ( player.objectiveSystem ) {
+		if ( messageLit && !player.objectiveSystem->GetStateBool( "message_lit" ) ) {
+			player.StartSoundShader( declManager->FindSound( "sound/jk2/interface/update" ), SND_CHANNEL_ANY, 0, false,
+									 NULL );
+		}
+		player.objectiveSystem->SetStateBool( "message_lit", messageLit );
+	}
+	if ( messageLit ) {
 		renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
 		jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_on", false, datapad );
 	}
