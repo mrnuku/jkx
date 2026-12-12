@@ -16,3 +16,11 @@ Source comparison against OpenJK 260c59c2. Read each row from the retail decisio
 The ordinary shield policy is covered by JK2CombatPolicyTest. The player AT-ST override in CheckArmor requires a playable walker. Galak has a separate shield path and cannot establish the walker rule. Pose and dismemberment still require actor-specific observation.
 
 Shield feedback follows absorption. A positive armorSave in a JK2 world selects the supplied world contact, a direct projectile origin, a valid world joint or the native bounds fallback in that order. ShieldContactPoint returns world units. AddShieldHit stores the result relative to a render joint for 500 ms. Neither operation changes health or armor. This separation is source-reviewed only.
+
+## Additional responsibility checks
+
+These are source comparisons. An entry naming a native service identifies where execution occurs. It does not qualify every caller or asset.
+
+| ID | Outcast | JKX or SDK | Decision and limits |
+|---|---|---|---|
+| DX01 | [`G_Damage`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794) | [`idDeclModelDef::LoadAnimationLibrary`](../../src/game/anim/Anim_Blend.cpp#L3065), [`SaberDamageForTrace`](../../src/game/jkx/weapon/SaberMoveController.cpp#L828) | Independent prerequisites. A valid pose requires name-indexed animations. Body intervals require named mesh surfaces. In the new MD5 parse staging structure the lexer consumed name but never retained it. The renderer returned null and the saber body scan discarded the triangles. Preserve the metadata in both ordinary and refined mesh construction. Cache parser key 0x00020004 invalidates prior unnamed output without changing the serialized layout. |
