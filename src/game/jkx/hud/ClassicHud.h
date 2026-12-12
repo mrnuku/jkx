@@ -34,6 +34,7 @@ public:
 	static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,
 							bool datapad = false, bool topAligned = false );
 
+	static int WeaponAmmo( idPlayer &player, int slot, const char *weapon );
 	static const char *WeaponIconJK3( const char *weapon, bool empty = false );
 	static void InventoryCommand( const idCmdArgs &args );
 

@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../gamesys/ForceBindings.h"
 #include "ClassicHud.h"
+#include "../weapon/ArsenalPickupPolicy.h"
 
 // Academy SP cg_draw.cpp consumes the signed rectangles from ui/hud.menu.
 static void DrawElement( const idDict &layout, const char *key, const char *material ) {
@@ -76,6 +77,17 @@ static void DrawAmmo( idPlayer &player, const idDict &layout ) {
 		color = colorYellow;
 	}
 	DrawAmount( layout, "ammoamount", rounds, color );
+}
+
+int jkxClassicHud::WeaponAmmo( idPlayer &player, int slot, const char *weapon ) {
+	if ( !idStr::Icmp( weapon, "weapon_saber" ) || !idStr::Icmp( weapon, "weapon_baton" ) ) {
+		return -1;
+	}
+	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( slot );
+	if ( policy && *policy->ammoKey && !idStr::Icmp( policy->weapon, weapon ) ) {
+		return player.spawnArgs.GetInt( policy->ammoKey );
+	}
+	return player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( weapon ), 1 );
 }
 
 const char *jkxClassicHud::WeaponIconJK3( const char *weapon, bool empty ) {
@@ -182,7 +194,8 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 				center = icons.Num( );
 				label  = entry.title;
 			}
-			icons.Append( jkxClassicHud::WeaponIconJK3( entry.weapon, player.inventory.HasAmmo( entry.weapon ) == 0 ) );
+			icons.Append( jkxClassicHud::WeaponIconJK3(
+				entry.weapon, jkxClassicHud::WeaponAmmo( player, slot, entry.weapon ) == 0 ) );
 		}
 	}
 	if ( center < 0 ) {

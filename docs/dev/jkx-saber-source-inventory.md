@@ -217,7 +217,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m136"></a>M136 | [`AI_ValidateGroupMember`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L324), [`AI_RefreshGroup`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L709) | [`AllowsSquadWeapon`](../../src/game/jkx/ai/SquadTactics.h#L87), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L120) |
 | <a id="m137"></a>M137 | [`ST_Commander`](../../references/OpenJK/codeJK2/game/AI_Stormtrooper.cpp#L1715) | [`jkxNPC::AssignManeuver`](../../src/game/jkx/ai/Squad.cpp#L561), [`UnderFirePointFlags`](../../src/game/jkx/ai/SquadTactics.h#L92), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L120) |
 | <a id="m138"></a>M138 | [`NPC_BSFollowLeader`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L543) | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1165), [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4705) |
-| <a id="m139"></a>M139 | [`CG_DrawHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L748), [`CG_DrawAmmo`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L344) | [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp#L41) |
+| <a id="m139"></a>M139 | [`CG_DrawHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L748), [`CG_DrawAmmo`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L344) | [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp#L42) |
 | <a id="m140"></a>M140 | [`G_MissileImpact`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L550), [`G_RunMissile`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L1166) | [`idProjectile::Collide`](../../src/game/Projectile.cpp#L952), [`idProjectile::RedirectSaberBolt`](../../src/game/Projectile.cpp#L2085) |
 | <a id="m141"></a>M141 | [`G_Damage`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794) | [`idPlayer::DamageAtContact`](../../src/game/Player.cpp#L15279), [`ApplySaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1233), [`SaberDamage`](../../src/game/jkx/ai/GalakShield.h#L13) |
 | <a id="m142"></a>M142 | [`SP_func_breakable`](../../references/OpenJK/codeJK2/game/g_breakable.cpp#L382) | [`PrepareCampaignRunners`](../../src/tools/q3converter/Q3Convert.cpp#L2994), [`WriteCollisionMap`](../../src/tools/q3converter/Q3Map.cpp#L1406) |
@@ -1125,7 +1125,7 @@ Declaration, data table or other file-level reference.
 | 3480 | [`idPlayer::Restore`](../../src/game/Player.cpp#L3480) | — |
 | 4373 | [`idPlayer::SavePersistantInfo`](../../src/game/Player.cpp#L4373) | Calls [`jkxWeaponSaber::StorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1202) |
 | 4430 | [`idPlayer::RestorePersistantInfo`](../../src/game/Player.cpp#L4430) | Calls [`jkxWeaponSaber::RestorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1206) |
-| 23 | [`WeaponHudIcon`](../../src/game/jkx/hud/ClassicHud.cpp#L23) | — |
+| 24 | [`WeaponHudIcon`](../../src/game/jkx/hud/ClassicHud.cpp#L24) | — |
 | 8059 | [`idPlayer::Reload`](../../src/game/Player.cpp#L8059) | — |
 | 12316 | [`idPlayer::PerformImpulse`](../../src/game/Player.cpp#L12316) | Calls [`idPlayer::ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl#L99), [`ForceThrow`](../../src/game/Player.cpp#L181), [`idPlayer::ForceTelepathy`](../../src/game/jkx/gamesys/PlayerForce.inl#L280) |
 | 32 | [`idPlayer::BodyLegClip`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L32) | — |
@@ -1613,7 +1613,7 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 41 | [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp#L41) | [M139](#m139) · Retained · SDK integration |
+| 42 | [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp#L42) | [M139](#m139) · Retained · SDK integration |
 
 ### [src/game/jkx/gamesys/ForceJump.inl](../../src/game/jkx/gamesys/ForceJump.inl)
 
@@ -2339,6 +2339,10 @@ SaberDamageForTrace consumes named surfaces from the trace mesh. In [Model_md5.c
 ## Academy comparison
 
 Outcast [`PM_WeaponLightsaber`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6704) and Academy [`PM_WeaponLightsaber`](../../references/OpenJK/code/game/bg_pmove.cpp#L11916). Specialized. Academy supports staff and dual styles. Do not equate style indexes with the held move. Source review only.
+
+### Deferred Academy Moves page
+
+With Academy saber support, restore the Moves tab for Acrobatics, Fast, Medium, Strong, Dual and Staff. Check learned-style availability, localized instructions, preview model and animation, hilt and blade attachments, and jump, roll and saber sounds. Until then neither mouse nor keyboard selects that page.
 
 <!-- variants -->
 ## Four-way source candidates

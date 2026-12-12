@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "ClassicHud.h"
+#include "../sp/hud/Datapad.h"
 static idCVar cg_hudStyle( "cg_hudStyle", "classic", CVAR_GAME | CVAR_ARCHIVE, "Jedi gameplay HUD: classic or stock" );
 
 void jkxClassicHud::ClassicPic( float x, float y, float width, float height, const char *material, bool centered,
@@ -43,7 +44,11 @@ void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTi
 	if ( !ClassicHudActive( ) ) {
 		return;
 	}
-	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !datapad ) {
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+		if ( datapad ) {
+			jkxDatapad::DrawJK3( player );
+			return;
+		}
 		DrawHUDJK3( player, selected, switchTime, boss );
 	} else {
 		DrawHUDJK2( player, selected, switchTime, datapad, boss );

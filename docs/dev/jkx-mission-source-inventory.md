@@ -180,6 +180,10 @@ Yavin opening qualification (2026-12-12). tools/tests/jkx_yavin_opening.py exerc
 
 jkxClassicHud selects Classic using CampaignTitle and cg_hudStyle. Movement bounds and individual actor overrides no longer select the interface. jkxDatapad owns campaign page selection and mission rows. Stock rendering stays in idPlayer. SP dispatch is source-reviewed. MP overlays remain deferred.
 
+### Academy Classic datapad
+
+Academy SP uses the map title to select Mission, Weapons and Force. Tab opens and resumes. Horizontal input skips Outcast Inventory and the unused Moves slot. The retained UI draws localized objectives and descriptions over animated Q4 materials. Yavin1b captures verified the rescue objective, available weapons and Force powers. Outcast keeps its own four pages.
+
 <!-- variants -->
 ## Four-way source candidates
 

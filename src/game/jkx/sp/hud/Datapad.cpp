@@ -39,14 +39,21 @@ static const char *DatapadText( const idDict &strings, const char *key ) {
 
 void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index ) {
 	idUserInterface &gui	 = *player.objectiveSystem;
-	const idDict	*strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
+	const bool		 academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	gui.SetStateBool( "datapad_academy", academy );
+	const idDict *strings = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_datapad_text", false );
+	if ( academy && page == 2 ) {
+		page = 0;
+	}
 	if ( strings == NULL ) {
 		return;
 	}
 	static const char *const tabs[] = { "DP_MISSION", "WEAPONS", "INVENTORY", "DP_FORCE", "RESUME" };
 	for ( int tab = 0; tab < 5; ++tab ) {
-		gui.SetStateString( va( "datapad_tab%d", tab ), DatapadText( *strings, tabs[ tab ] ) );
+		gui.SetStateString( va( "datapad_tab%d", tab ),
+							academy && tab == 2 ? "" : DatapadText( *strings, tabs[ tab ] ) );
 	}
+	gui.SetStateString( "datapad_title", academy ? DatapadText( *strings, "DATAPADTITLE" ) : "" );
 	gui.SetStateBool( "datapad_classic", jkxClassicHud::ClassicHudActive( ) );
 	gui.SetStateInt( "datapad_page", page );
 	gui.SetStateString( "datapad_heading", DatapadText( *strings, page == 0 ? "OBJECTIVES" : tabs[ page ] ) );
@@ -62,7 +69,11 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 			if ( def != NULL && idStr::Icmp( def->GetName( ), source.weapon ) == 0 ) {
 				datapadEntry_t &entry = entries.Alloc( );
 				entry.title			  = DatapadText( *strings, source.title );
-				entry.icon			  = jkxClassicHud::WeaponHudIcon( def->dict );
+				entry.icon =
+					academy ? jkxClassicHud::WeaponIconJK3( source.weapon ) : jkxClassicHud::WeaponHudIcon( def->dict );
+				if ( academy ) {
+					entry.count = jkxClassicHud::WeaponAmmo( player, slot, source.weapon );
+				}
 				entry.description	  = DatapadText( *strings, source.description );
 			}
 		}
@@ -127,7 +138,8 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 				entry.description = DatapadText( *strings, va( "FORCE_%s_DESC", source.name ) );
 				entry.description += "\n";
 				entry.description += DatapadText( *strings, va( "FORCE_%s_LVL%d_DESC", source.name, rank ) );
-				entry.icon	= va( "textures/jk2/datapad/f_icon_%s", source.icon );
+				entry.icon =
+					academy ? ForceIconJK3( source.icon ) : va( "textures/jk2/datapad/f_icon_%s", source.icon );
 				entry.count = rank;
 			}
 		}
@@ -146,8 +158,10 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 		}
 		gui.SetStateString( va( "datapad_icon%d", offset + 3 ), icon );
 	}
-	gui.SetStateString( "datapad_amount",
-						entries.Num( ) && entries[ index ].count > 0 ? va( "%d", entries[ index ].count ) : "" );
+	gui.SetStateString( "datapad_amount", entries.Num( ) && ( entries[ index ].count > 0 ||
+															  ( academy && page == 1 && entries[ index ].count == 0 ) )
+											  ? va( "%d", entries[ index ].count )
+											  : "" );
 }
 
 void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, const usercmd_t &previous ) {
@@ -156,40 +170,32 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	const int y = idMath::ClampInt( 0, 479, gui.GetStateInt( "datapad_y", "380" ) + short( cmd.my - previous.my ) );
 	gui.SetStateInt( "datapad_x", x );
 	gui.SetStateInt( "datapad_y", y );
-	const int page	   = gui.GetStateInt( "datapad_page" );
+	const bool academy	= gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	const int  page		= gui.GetStateInt( "datapad_page" );
 	int		  selected = page;
 	int		  delta	   = 0;
 	if ( cmd.rightmove && !gui.GetStateBool( "datapad_strafing" ) ) {
-		selected = ( page + ( cmd.rightmove > 0 ? 1 : 3 ) ) % 4;
+		const int step = cmd.rightmove > 0 ? 1 : 3;
+		selected	   = ( page + step ) % 4;
+		if ( academy && selected == 2 ) {
+			selected = ( selected + step ) % 4;
+		}
 	}
 	if ( cmd.forwardmove && !gui.GetStateBool( "datapad_moving" ) ) {
 		delta = cmd.forwardmove > 0 ? -1 : 1;
 	}
 	if ( ( cmd.buttons & BUTTON_ATTACK ) && !gui.GetStateBool( "datapad_press" ) ) {
-		if ( y >= 376 && y <= 410 ) {
-			if ( x >= 130 && x <= 225 ) {
-				selected = 0;
-			} else if ( x >= 417 && x <= 512 ) {
-				player.ToggleObjectives( );
-				return;
-			} else if ( x >= 265 && x <= 297 ) {
-				delta = -1;
-			} else if ( x >= 344 && x <= 376 ) {
-				delta = 1;
-			}
-		} else if ( y >= 416 && y <= 451 ) {
-			if ( x >= 130 && x <= 225 ) {
-				selected = 1;
-			} else if ( x >= 274 && x <= 369 ) {
-				selected = 2;
-			} else if ( x >= 417 && x <= 512 ) {
-				selected = 3;
-			}
+		if ( academy ? ClickJK3( x, y, selected, delta ) : ClickJK2( x, y, selected, delta ) ) {
+			player.ToggleObjectives( );
+			return;
 		}
 	}
 	gui.SetStateBool( "datapad_strafing", cmd.rightmove != 0 );
 	gui.SetStateBool( "datapad_moving", cmd.forwardmove != 0 );
 	gui.SetStateBool( "datapad_press", ( cmd.buttons & BUTTON_ATTACK ) != 0 );
+	if ( academy && ( selected != page || delta != 0 ) ) {
+		player.StartSoundShader( declManager->FindSound( "jk3/hud_select" ), SND_CHANNEL_ITEM, 0, false, NULL );
+	}
 	if ( selected != page ) {
 		UpdateDatapadSelection( player, selected, 0 );
 	} else if ( delta != 0 && page == 0 ) {
