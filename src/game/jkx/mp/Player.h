@@ -73,6 +73,11 @@ public:
 		bladeCommandTime = gameLocal.time;
 	}
 
+	bool CanLockSaber( ) const {
+		return !predicted.levitating && !predicted.flight.rank && predicted.handUntil <= gameLocal.time &&
+			   !predicted.gripUntil && !predicted.lightningUntil && !IsCrouching( );
+	}
+
 	int SaberStyle( ) const {
 		return predicted.style.saberAnimLevel;
 	}

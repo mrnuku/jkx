@@ -63,6 +63,8 @@ public:
 	}
 
 	bool UpdateSaberLock( idActor &actor, bool interrupted );
+	void WriteLock( idBitMsgDelta &msg ) const;
+	static bool ReadLock( const idBitMsgDelta &msg, jkxSaberMoveController *controller, idPlayer *player );
 	static bool BeginSaberLock( idActor &a, idActor &b, jkx::saberMoveName_t cut );
 
 	static void ResolveContacts( );
@@ -142,6 +144,9 @@ private:
 	int					 releaseAnim = 0;
 	int					 releaseEnd	 = 0;
 	int					 weaponReadyAfterLock = 0;
+	int					 saberLockHits		  = 0;
+	int					 networkRelease		  = 0;
+	void ReleaseDuel( idActor &actor, idActor &other, int result, bool shove );
 	void PlayLockRelease( idActor &actor, const jkx::lockRelease_t &release );
 	void BreakSaberLock( idActor &actor, jkx::saberLockResult_t result, bool winner, bool animate,
 						 jkx::lockFinisher_t finisher = jkx::LOCK_FINISH_NONE );

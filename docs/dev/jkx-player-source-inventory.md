@@ -8,7 +8,7 @@ PM_CheckJump and PM_AdjustAngleForWallRun use a 15-unit half-width wall probe. T
 
 PM_CheckJump selects a flip once at normal-height crossing. BeginMove records the direction, command time and channel ownership, and remote players consume the snapshot through the existing body animator. Rank-two E-11 fixture --flips --clients 2 with 50 ms latency, 10 ms jitter and 2% loss showed left, right, forward and backward diagonal starts at 20336, 21792, 23104 and 24416 ms on all three endpoints. All 158 owner, 158 authority and 80 observer samples matched the requested leg and torso clips. Minimum energy 89 and apex Z 299.70 matched. The separate contact fixture ended at 74 health on server and victim. Weapon-busy and velocity-only selections still need live checks.
 
-[`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h#L101) selects launch and drain from the current height above takeoff, command time in milliseconds and Force rank. Q4 integrates the resulting vertical speed.
+[`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h#L100) selects launch and drain from the current height above takeoff, command time in milliseconds and Force rank. Q4 integrates the resulting vertical speed.
 
 [JK2MP ascent](../../src/game/jkx/jk2mp/Movement.h) is integrated through the network player. See [runtime checks](jkx-mp-parity.md).
 
@@ -26,7 +26,7 @@ Source comparison against OpenJK 260c59c2. Read each row from the retail decisio
 
 | ID | Outcast SP | JKX | State and execution |
 |---|---|---|---|
-| P01 | [`ClientThink_real`](../../references/OpenJK/codeJK2/game/g_active.cpp#L1983) | [`idPlayer::Think`](../../src/game/Player.cpp#L13959), [`idPlayer::Move`](../../src/game/Player.cpp#L13169) | The player consumes usercmd each frame. JKX applies restrictions to moveInput while preserving usercmd for weapon and gesture decisions. Q4 owns physics integration. |
+| P01 | [`ClientThink_real`](../../references/OpenJK/codeJK2/game/g_active.cpp#L1983) | [`idPlayer::Think`](../../src/game/Player.cpp#L13962), [`idPlayer::Move`](../../src/game/Player.cpp#L13171) | The player consumes usercmd each frame. JKX applies restrictions to moveInput while preserving usercmd for weapon and gesture decisions. Q4 owns physics integration. |
 | P02 | [`PM_WalkMove`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L1854), [`PM_AirMove`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L1735) | [`idPhysics_Player::WalkMove`](../../src/game/physics/Physics_Player.cpp#L796), [`idPhysics_Player::AirMove`](../../src/game/physics/Physics_Player.cpp#L750) | Native equivalent. Forward and right are command axes. Physics velocity is in world units per second. Ground contacts determine movement mode. |
 | P03 | [`PM_CheckJump`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L600) | [`ExtendForceJump`](../../src/game/jkx/gamesys/ForceJump.inl#L79), [`UpdateAcrobatics`](../../src/game/jkx/gamesys/ForceJump.inl#L141) | Held ascent uses rank, energy and velocity. Camera and weapon eligibility gate acrobatics. Jump pose expiry is an absolute game time in ms. |
 | P04 | [`PM_TryRoll`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L2370) | [`TryRoll`](../../src/game/jkx/gamesys/Roll.inl#L1) | Running crouch and landing share a 192-unit hull sweep and a 256-unit drop check. roll_direction indexes local clips. roll_until is a deadline. See the eligibility difference below. |
