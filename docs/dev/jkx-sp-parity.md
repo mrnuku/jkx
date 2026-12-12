@@ -4388,3 +4388,5 @@ The Release client ran Kejim Post → Yavin1b → Yavin1b save/restore → Pit �
 **Academy face bindings.** Release build and generation of 19 head-channel declarations passed. Facial motion still requires live amplitude and joint evidence.
 
 Yavin captions (2026-12-12). The table fixture checks 62 keys per language, including 682 new translations. The four installed retail tables use the original strings with the repeated German line recovered from academy2. Table coverage does not imply every script runs or every font renders.
+
+Yavin1 prop audit (2026-12-12). Verified converted entity 13 and the two staged weapon meshes, materials and texture sets. The scepter follows Tavion’s scripted gesture. Hand alignment, attack effects and Alora’s existing datapad need visual verification.

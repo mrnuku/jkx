@@ -2360,17 +2360,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
-			out.Text( runner.scriptedMover ? "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_placed_model_"
-										   : "{\n\"classname\" \"func_static\"\n\"name\" \"q3_placed_model_" );
+			const bool displaySaber = settings.academyScene && idStr::Icmp( runner.placedModel, "cin_hilt_model" ) == 0;
+			if ( displaySaber ) {
+				out.Text(
+					"{\n\"classname\" \"cinematic_hand_prop\"\n\"cinematic\" \"1\"\n\"name\" \"q3_placed_model_" );
+			} else {
+				out.Text( runner.scriptedMover ? "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_placed_model_"
+											   : "{\n\"classname\" \"func_static\"\n\"name\" \"q3_placed_model_" );
+			}
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"source_class\" \"" );
 			const bool gun	= runner.rackKind == MAP_RACK_GUN;
 			const bool ammo = runner.rackKind == MAP_RACK_AMMO;
-			out.Text( gun ? "misc_model_gun_rack"
-						  : ( ammo ? "misc_model_ammo_rack"
-								   : ( runner.placedScenery ? "misc_model_static" : "misc_model_breakable" ) ) );
+			out.Text( displaySaber ? "weapon_saber"
+					  : gun ? "misc_model_gun_rack"
+							: ( ammo ? "misc_model_ammo_rack"
+									 : ( runner.placedScenery ? "misc_model_static" : "misc_model_breakable" ) ) );
 			out.Text( "\"\n\"source_model\" \"" );
 			out.Text( runner.placedSource );
 			out.Text( "\"\n\"model\" \"" );
