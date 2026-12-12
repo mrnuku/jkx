@@ -15,7 +15,7 @@ void jkxCinematicSpawner::Spawn( ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	if ( spawnArgs.GetBool( "combat_spawn" ) && spawnArgs.GetBool( "spawn_on_start" ) ) {
+	if ( spawnArgs.GetBool( "spawn_on_start" ) ) {
 		PostEventMS( &EV_Activate, 50, this );
 	}
 }
@@ -52,7 +52,13 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 		}
 	}
 	idDict args;
-	args.Set( "classname", actorDef );
+	const idDict *definition = gameLocal.FindEntityDefDict( actorDef, false );
+	const int	  variants	 = definition != NULL ? definition->GetInt( "spawn_variants" ) : 0;
+	if ( variants > 0 ) {
+		args.Set( "classname", va( "%s_%d", actorDef, gameLocal.random.RandomInt( variants ) + 1 ) );
+	} else {
+		args.Set( "classname", actorDef );
+	}
 	const char *const behaviorKeys[] = { "awakescript", "lostenemyscript", "fleescript", "paintarget",
 										 "source_target3" };
 	for ( int i = 0; i < sizeof( behaviorKeys ) / sizeof( behaviorKeys[ 0 ] ); ++i ) {
