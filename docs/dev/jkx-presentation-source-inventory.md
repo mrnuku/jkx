@@ -87,6 +87,10 @@ Academy SP uses the map title to select Mission, Weapons and Force. Tab opens an
 
 With Academy saber support, restore the Moves tab for Acrobatics, Fast, Medium, Strong, Dual and Staff. Check learned-style availability, localized instructions, preview model and animation, hilt and blade attachments, and jump, roll and saber sounds. Until then neither mouse nor keyboard selects that page.
 
+### Classic HUD qualification on 12 December 2026
+
+The staged client loaded Yavin1b, Pit2, Kejim Post and Pit in one process. A repeat with jkx_classic_runtime.py captured 13 fresh images across Yavin1b and Pit2, including page wrap and resume. French Weapons displayed accented text. Stock showed the inherited lower panel. Yavin1 transport at 14 s showed no gameplay gauges. These were muted 720p runs. The harness checks map order, image writes and loading errors. Visual appearance needs manual review. jkx_classic_assets.py checked 25 signed rectangles, 85 bindings (55 shared images) and 94 entries in each of English, French, German and Spanish. German and Spanish were checked as data only. No MP HUD qualification.
+
 <!-- variants -->
 ## Four-way source candidates
 

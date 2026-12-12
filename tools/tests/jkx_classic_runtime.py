@@ -1,5 +1,6 @@
 """Exercise the staged Classic HUD through native input in the isolated JKX profile."""
 import argparse
+import re
 from pathlib import Path
 import sys
 
@@ -12,35 +13,58 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--gauges", action="store_true")
+    parser.add_argument("--stock", action="store_true")
+    parser.add_argument("--language", choices=("english", "french", "german", "spanish"), default="english")
     parser.add_argument("maps", nargs="+")
     args = parser.parse_args()
     cfg = PROFILE / "jkx/configs/classic-check.cfg"
-    commands = ["com_skipLoadingContinue 1", "developer 1", "cg_hudStyle classic", "ui_hudScale 1",
+    style = "stock" if args.stock else "classic"
+    prefix = style + ("-" + args.language if args.language != "english" else "")
+    commands = ["com_skipLoadingContinue 1", "developer 1", "cg_hudStyle " + style, "ui_hudScale 1",
                 "com_showFPS 0", "con_notifyTime 0"]
+    maps = []
     for stem in args.maps:
+        if not re.fullmatch("[a-z0-9_]+", stem):
+            parser.error("Expected a map stem")
         title = "jk3" if stem.startswith("yavin") else "jk2"
+        maps.append(f"{title}/{stem}")
         commands.extend([f"devmap {title}/{stem}", "waitMsec 9500" if title == "jk3" else "waitMsec 3200",
                          "notarget", "god", "waitMsec 600", "testMission player1"])
+        if args.stock:
+            commands += [f'screenshot "screenshots/{prefix}-{stem}-hud.png"', "wait 4"]
+            continue
         if args.gauges:
             for name, action in [("hud","ui_hudScale 1"),("large","ui_hudScale 1.4"),("force","setForceMindTrick 2\nforceNext"),("item","invnext")]:
-                commands.extend([action, "waitMsec 420", f'screenshot "screenshots/classic-{stem}-{name}.png"', "wait 4", "ui_hudScale 1"])
+                commands.extend([action, "waitMsec 420", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4", "ui_hudScale 1"])
             continue
-        for name, action in [("hud", ""), ("mission", "scores"), ("weapons", "right 127"),
-                             ("next", "right 127"), ("resume", "scores")]:
+        pages = [("hud", ""), ("mission", "scores"), ("weapons", "right 127")]
+        if title == "jk2":
+            pages.append(("inventory", "right 127"))
+        for name, action in pages + [("powers", "right 127"), ("wrap", "right 127"), ("resume", "scores")]:
             if action:
                 commands.extend(["openq4_testInput 100 " + action, "waitMsec 200", "openq4_testInput 0"])
-            commands.extend(["waitMsec 520", f'screenshot "screenshots/classic-{stem}-{name}.png"', "wait 4"])
+            commands.extend(["waitMsec 520", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4"])
     commands += ["echo CLASSIC_CHECK_END", "quit"]
     label = "classic-check"
+    captures = [line.split('"')[1] for line in commands if line.startswith("screenshot ")]
+    for path in captures:
+        (PROFILE / "jkx" / path).unlink(missing_ok=True)
     (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
     with cfg.open("x") as stream:
         stream.write("\n".join(commands) + "\n")
     try:
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                         ["+set", "sys_lang", args.language, "+exec", "configs/" + cfg.name],
                          420, visible=True)
-        if "CLASSIC_CHECK_END" not in log or "usage: screenshot" in log:
+        if "CLASSIC_CHECK_END" not in log or re.findall(r"^Map: (\S+)", log, re.M) != maps:
             raise RuntimeError(label)
+        if re.search(r"ERROR:|usage: screenshot|couldn.t load image .*classic", log, re.I):
+            raise RuntimeError("Review Classic runtime log")
+        for path in captures:
+            if "Wrote " + path not in log or not (PROFILE / "jkx" / path).stat().st_size:
+                raise RuntimeError(path)
+        print(prefix, maps, len(captures), "fresh captures")
     finally:
         cfg.unlink()
 
