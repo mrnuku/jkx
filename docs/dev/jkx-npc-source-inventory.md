@@ -218,3 +218,7 @@ The compiled Yavin1 AAS32 graph contains 16,519 reachable areas and 151,429 link
 [Outcast senses](../../references/OpenJK/codeJK2/game/NPC_senses.cpp) and [Academy senses](../../references/OpenJK/code/game/NPC_senses.cpp) scan sound and sight independently. Ordinary listeners share the JKX alert pool, LOS/FOV queries and tie handling. Academy's ground-only sound query is a separate unresolved capability. Native alert persistence and the 200 ms retention window are unchanged.
 
 [Outcast commander](../../references/OpenJK/codeJK2/game/AI_Stormtrooper.cpp) and [Academy commander](../../references/OpenJK/code/game/AI_Stormtrooper.cpp) both dissolve after 180 seconds. The Academy executable condition uses seven seconds to start scouting despite the comment saying ten. Outcast uses ten and checks the five-second clear-shot timer. [JKX](../../src/game/jkx/ai/Squad.cpp) selects the scout delay using the member's title. Native policy checks passed at equality and one millisecond later for both titles. Staged Outcast generator crossing spawned six, four received orders, three fired. Academy squad gameplay is unverified.
+
+### Yavin dependency audit · 2026-12-12
+
+Rosh has two cinematic instances in yavin1, distinct from yavin1b source 616 with roshSpawn and rosh_died. Never identify the follower by model alone. Two Howler spawners reference a script absent from the archives. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.

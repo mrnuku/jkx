@@ -36,3 +36,7 @@ These are source comparisons. An entry naming a native service identifies where 
 ## Academy comparison
 
 Outcast [`CG_DrawCrosshair`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1318) and Academy [`CG_DrawCrosshair`](../../references/OpenJK/code/cgame/cg_draw.cpp#L2544). Unresolved for Academy vehicle targeting. Screen projection remains a Q4 operation. Source review only.
+
+### Yavin dependency audit · 2026-12-12
+
+Academy [loading](../../references/OpenJK/code/cgame/cg_info.cpp#L823) uses a first-map title card except on full save restore. Scripted movies jk0101_sw, ja01 and ja02 need Academy media resolution. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
