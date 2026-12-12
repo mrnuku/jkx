@@ -49,7 +49,7 @@ bool idPlayer::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const
 bool idPlayer::StartSaberAttackPose( int animation, int blendMsec, bool fullBody, int previousAttack ) {
 	const idDeclModelDef *model = animator.ModelDef( );
 	const idAnimBlend	 *pose	= animator.CurrentAnim( ANIMCHANNEL_TORSO );
-	if ( !IsJK2ForceWorld( ) || health <= 0 || animation == 0 || model == NULL ||
+	if ( ( !IsJK2ForceWorld( ) && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) || health <= 0 || animation == 0 || model == NULL ||
 		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) == 0 ||
 		 ( torsoAnim.Disabled( ) && ( previousAttack == 0 || pose == NULL || pose->AnimNum( ) != previousAttack ) ) ) {
 		return false;

@@ -36,6 +36,8 @@ public:
 	void ReleaseLooseHilt( );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	void StopSwing( );
+	void WriteHeldMove( idBitMsgDelta &msg ) const;
+	static void ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime );
 	void InterruptMoveForForceThrow( );
 	bool ToggleSaber( ) override;
 	void ExtinguishForMeditation( );

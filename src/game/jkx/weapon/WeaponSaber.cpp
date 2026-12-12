@@ -479,7 +479,8 @@ void jkxWeaponSaber::Think( ) {
 	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
 	if ( phase != jkxSaberMoveController::PHASE_START && phase != jkxSaberMoveController::PHASE_TRANSITION &&
 		 phase != jkxSaberMoveController::PHASE_STRIKE && phase != jkxSaberMoveController::PHASE_SPECIAL ) {
-		moveStyle = saberStyle.GetInteger( );
+		moveStyle = gameLocal.isMultiplayer && owner ? owner->spawnArgs.GetInt( "saberAnimLevel", "2" )
+													 : saberStyle.GetInteger( );
 	}
 	handMountReady = UpdateHandMount( );
 	// A disarm extinguishes the loose blade while the loser's release animation still owns both channels.
@@ -559,8 +560,9 @@ void jkxWeaponSaber::ExtinguishForMeditation( ) {
 }
 
 bool jkxWeaponSaber::ToggleSaber( ) {
-	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 gameLocal.inCinematic || owner->GetGameTitle( ) == jkx::TITLE_UNSET ) {
+	if ( owner == NULL || owner->health <= 0 ||
+		 ( gameLocal.isMultiplayer && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) ||
+		 gameLocal.world == NULL || gameLocal.inCinematic || owner->GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
 	}
 	if ( flight == FLIGHT_DROPPED ) {
@@ -1187,6 +1189,58 @@ void jkxWeaponSaber::InterruptMoveForForceThrow( ) {
 	SetState( "Idle", 0 );
 }
 
+void jkxWeaponSaber::WriteHeldMove( idBitMsgDelta &msg ) const {
+	static_assert( jkx::LS_MOVE_MAX <= 256 );
+	msg.WriteBits( saberMoves.Current( ), 8 );
+	msg.WriteBits( moveStyle, 2 );
+	msg.WriteLong( saberMoves.StartTime( ) );
+	msg.WriteLong( saberMoves.EndTime( ) );
+	msg.WriteBits( Min( 255, saberMoves.ChainCount( ) ), 8 );
+	const idAnimBlend *legs = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	msg.WriteBits( actorAttack && legs->AnimNum( ) == actorAttack, 1 );
+	msg.WriteFloat( owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->GetPlaybackRate( ) );
+}
+
+void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime ) {
+	const int	index = msg.ReadBits( 8 );
+	const int	style = msg.ReadBits( 2 );
+	const int	start = msg.ReadLong( );
+	const int	end	  = msg.ReadLong( );
+	const int	chain = msg.ReadBits( 8 );
+	const bool	both  = msg.ReadBits( 1 ) != 0;
+	const float rate  = msg.ReadFloat( );
+	if ( !saber || !saber->owner || index >= jkx::LS_MOVE_MAX || style == 0 ||
+		 ( saber->owner->IsLocalClient( ) && snapshotTime < saber->saberMoves.StartTime( ) ) ) {
+		return;
+	}
+	if ( index <= jkx::LS_READY || end <= gameLocal.time ) {
+		if ( saber->actorAttack ) {
+			saber->StopSwing( );
+		}
+		return;
+	}
+	const jkx::saberMoveName_t move = static_cast<jkx::saberMoveName_t>( index );
+	if ( move != saber->saberMoves.Current( ) || saber->moveStyle != style ||
+		 start != saber->saberMoves.StartTime( ) ) {
+		const int anim = saber->owner->GetAnimator( )->GetAnim( jkxSaberMoveController::Clip( move, style ) );
+		if ( !anim || !saber->owner->StartSaberAttackPose( anim, jkx::saberMoveData[ move ].blendTime, both,
+														   saber->actorAttack ) ) {
+			return;
+		}
+		saber->actorAttack	 = anim;
+		saber->moveStyle	 = style;
+		const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+		for ( int channel : channels ) {
+			if ( both || channel == ANIMCHANNEL_TORSO ) {
+				idAnimBlend *pose = saber->owner->GetAnimator( )->CurrentAnim( channel );
+				pose->SetPlaybackRate( gameLocal.time, rate );
+				pose->SetStartTime( start );
+			}
+		}
+	}
+	saber->saberMoves.RestoreMove( move, start, end, chain );
+}
+
 void jkxWeaponSaber::StopSwing( ) {
 	if ( owner && owner->spawnArgs.GetInt( "saberPainPose" ) == actorAttack && actorAttack != 0 ) {
 		owner->spawnArgs.Delete( "saberPainPose" );
@@ -1445,8 +1499,9 @@ void jkxWeaponSaber::PresentBlade( ) {
 	idVec3 base;
 	idMat3 socket;
 	if ( !spawnArgs.GetBool( "saber_native_presentation" ) || owner == NULL || owner->health <= 0 ||
-		 gameLocal.isMultiplayer || gameLocal.world == NULL || owner->GetGameTitle( ) == jkx::TITLE_UNSET ||
-		 status == WP_HOLSTERED || wsfl.lowerWeapon || IsHidden( ) || !ReadBladeSocket( base, socket ) ) {
+		 ( gameLocal.isMultiplayer && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) ||
+		 gameLocal.world == NULL || owner->GetGameTitle( ) == jkx::TITLE_UNSET || status == WP_HOLSTERED ||
+		 wsfl.lowerWeapon || IsHidden( ) || !ReadBladeSocket( base, socket ) ) {
 		ClearFirstPersonHilt( );
 		ClearBlade( true );
 		return;
@@ -1591,8 +1646,9 @@ void jkxWeaponSaber::PresentContact( const idVec3 &base, const idVec3 &tip, cons
 }
 
 int jkxWeaponSaber::OffenseRank( ) const {
-	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 owner->GetGameTitle( ) == jkx::TITLE_UNSET ) {
+	if ( owner == NULL || owner->health <= 0 ||
+		 ( gameLocal.isMultiplayer && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) ||
+		 gameLocal.world == NULL || owner->GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		return -1;
 	}
 	return owner->spawnArgs.GetInt( "saber_offense" );
@@ -1682,8 +1738,9 @@ stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE && LaunchSaber( ) ) {
 		return SRESULT_WAIT;
 	}
-	if ( !wsfl.attack || !jkx::SaberOffenseSupported( OffenseRank( ) ) || !handMountReady || IsHidden( ) ||
-		 wfl.disabled || gameLocal.time < owner->spawnArgs.GetInt( "saber_stagger_until" ) ||
+	if ( ( gameLocal.isClient && !owner->IsLocalClient( ) ) || !wsfl.attack ||
+		 !jkx::SaberOffenseSupported( OffenseRank( ) ) || !handMountReady || IsHidden( ) || wfl.disabled ||
+		 gameLocal.time < owner->spawnArgs.GetInt( "saber_stagger_until" ) ||
 		 ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_GUARD && saberMoves.Committed( ) ) ) {
 		return SRESULT_WAIT;
 	}

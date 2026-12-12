@@ -1,5 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
+#include "../../ai/AI.h"
+#include "../weapon/WeaponSaber.h"
 #include "Player.h"
 #include "../jk2mp/Movement.h"
 
@@ -81,6 +83,12 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	}
 	msg.WriteBits( GetCurrentWeapon( ) + 1, 6 );
 	msg.WriteLong( weapon ? weapon->GetNextAttackTime( ) : 0 );
+	msg.WriteBits( spawnArgs.GetBool( "saber_active", "1" ), 1 );
+	const bool held = weapon && weapon->IsType( jkxWeaponSaber::Type );
+	msg.WriteBits( held, 1 );
+	if ( held ) {
+		static_cast<jkxWeaponSaber *>( weapon )->WriteHeldMove( msg );
+	}
 }
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
@@ -96,6 +104,16 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	const int slot	   = msg.ReadBits( 6 ) - 1;
 	const int deadline = msg.ReadLong( );
+	spawnArgs.SetBool( "saber_active", msg.ReadBits( 1 ) != 0 );
+	if ( msg.ReadBits( 1 ) ) {
+		jkxWeaponSaber *saber =
+			weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
+		jkxWeaponSaber::ReadHeldMove( saber, msg, snapshotTime );
+		if ( saber && !IsLocalClient( ) && d_predictionLog.GetBool( ) && saber->HeldMoves( ).Committed( ) ) {
+			gameLocal.Printf( "JKX_REMOTE slot=%d move=%d end=%d\n", entityNumber, saber->HeldMoves( ).Current( ),
+							  saber->HeldMoves( ).EndTime( ) );
+		}
+	}
 	if ( weapon && GetCurrentWeapon( ) == slot && snapshotTime >= inventory.ammoPredictTime ) {
 		weapon->nextAttackTime = deadline;
 	}
@@ -163,15 +181,22 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 	}
 	if ( d_predictionLog.GetBool( ) ) {
 		if ( weapon && gameLocal.isNewFrame && ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ) {
+			if ( weapon->IsType( jkxWeaponSaber::Type ) ) {
+				const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+				gameLocal.Printf( "JKX_CUT slot=%d frame=%d move=%d start=%d end=%d phase=%d\n", entityNumber,
+								  gameLocal.framenum, moves.Current( ), moves.StartTime( ), moves.EndTime( ),
+								  moves.Phase( ) );
+			}
 			gameLocal.Printf( "JKX_TRIGGER slot=%d frame=%d weapon=%d ammo=%d deadline=%d charge=%d\n", entityNumber,
 							  gameLocal.framenum, GetCurrentWeapon( ), weapon->AmmoAvailable( ),
 							  weapon->GetNextAttackTime( ), weapon->ChargeStart( ) );
 		}
-		gameLocal.Printf(
-			"JKX_MOVE client=%d life=%d frame=%d replay=%d up=%d z=%.2f jump=%d force=%d energy=%d speed=%d\n",
-			entityNumber, predicted.life, gameLocal.framenum, !gameLocal.isNewFrame, usercmd.upmove,
-			physics.GetOrigin( ).z, predicted.jumping, predicted.levitating, predicted.forcePower,
-			predicted.speedUntil );
+		gameLocal.Printf( "JKX_MOVE client=%d life=%d frame=%d replay=%d up=%d z=%.2f jump=%d force=%d energy=%d "
+						  "speed=%d x=%.1f y=%.1f yaw=%.1f hp=%d\n",
+						  entityNumber, predicted.life, gameLocal.framenum, !gameLocal.isNewFrame, usercmd.upmove,
+						  physics.GetOrigin( ).z, predicted.jumping, predicted.levitating, predicted.forcePower,
+						  predicted.speedUntil, physics.GetOrigin( ).x, physics.GetOrigin( ).y, viewAngles.yaw,
+						  health );
 	}
 }
 
