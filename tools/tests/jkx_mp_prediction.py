@@ -150,6 +150,14 @@ def run(args):
                 if args.push and i == 2:
                     actions = "_impulse54\nwaitMsec 1600\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.flips:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
+                directions = ("_moveLeft", "_moveRight", "_forward", "_back,_moveRight") if i == args.clients else ()
+                for direction in directions:
+                    commands += ["set in_movementProbe _moveUp", "waitMsec 50",
+                                 "set in_movementProbe _moveUp," + direction, "waitMsec 250",
+                                 'set in_movementProbe ""', "waitMsec 1400"]
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.reject:
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 1800\n"
                                                   "_impulse56\nwaitMsec 1400\necho PREDICT_END\n")
@@ -194,6 +202,28 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.flips:
+            slot = args.clients - 1
+            traces = [path, log]
+            if args.clients == 2:
+                traces.append(OUT / "client1/jkx/logs/prediction.log")
+            expected = None
+            for trace in traces:
+                data = trace.read_text(errors="replace")
+                poses = re.findall(rf"JKX_AIR slot={slot} time=\d+ start=(\d+) request=(\w+) legs=(\w+) torso=(\w+)", data)
+                observed = list(dict.fromkeys((start, clip) for start, clip, legs, torso in poses
+                                              if legs.upper() == clip and torso.upper() == clip))
+                print(trace.parents[2].name, observed, "samples", len(poses))
+                if [clip for _, clip in observed] != ["BOTH_FLIP_" + direction for direction in "LRFB"]:
+                    raise RuntimeError(f"Incorrect jump pose on {trace}: {poses[:2]}")
+                if any(legs.upper() != clip or torso.upper() != clip for _, clip, legs, torso in poses):
+                    raise RuntimeError(f"Interrupted jump animation on {trace}")
+                if expected is not None and observed != expected:
+                    raise RuntimeError(f"Jump timing diverged on {trace}: {expected} vs {observed}")
+                expected = observed
+                if trace in (path, log):
+                    check_jump(trace, slot)
+            return
         if args.reject:
             authority = log.read_text(errors="replace")
             local = path.read_text(errors="replace")
@@ -340,6 +370,7 @@ if __name__ == "__main__":
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--push", action="store_true")
     scenario.add_argument("--reject", action="store_true")
+    scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")

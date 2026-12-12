@@ -1075,6 +1075,14 @@ static bool CheckWeaponCharge( ) {
 }
 
 int main( ) {
+	using jkx::jumpMove_t;
+	if ( jkx::JumpForDirection( 1, -1, 1, true, 200 ) != jumpMove_t::FlipBack ||
+		 jkx::JumpForDirection( 1, 0, 0, true, 200 ) != jumpMove_t::None ||
+		 jkx::JumpForDirection( 2, 0, 0, true, 150 ) != jumpMove_t::None ||
+		 jkx::JumpForDirection( 2, 0, 0, false, -151 ) != jumpMove_t::ForceBack ||
+		 jkx::JumpForDirection( 3, 0, 0, true, 151 ) != jumpMove_t::ForceRight ) {
+		return 1;
+	}
 	if ( !CheckWeaponCharge( ) ) {
 		std::fprintf( stderr, "JK2MP charge accounting mismatch\n" );
 		return 1;

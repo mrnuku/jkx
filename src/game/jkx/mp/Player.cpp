@@ -5,7 +5,6 @@
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
 #include "Player.h"
-#include "../jk2mp/Movement.h"
 #include "../jk2mp/Charge.h"
 
 static idCVar d_predictionLog( "d_predictionLog", "0", CVAR_GAME | CVAR_BOOL, "Trace JKX multiplayer prediction" );
@@ -29,6 +28,11 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteFloat( jumpStart );
 	msg.WriteBits( jumping, 1 );
 	msg.WriteBits( levitating, 1 );
+	msg.WriteBits( int( jumpMove ), 5 );
+	if ( jumpMove != jumpMove_t::None ) {
+		msg.WriteLong( jumpMoveTime );
+		msg.WriteBits( jumpLegsOnly, 1 );
+	}
 	msg.WriteLong( speedUntil );
 	msg.WriteLong( speedCancelTime );
 	msg.WriteFloat( speedScale );
@@ -57,6 +61,11 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	jumpStart		= msg.ReadFloat( );
 	jumping			= msg.ReadBits( 1 ) != 0;
 	levitating		= msg.ReadBits( 1 ) != 0;
+	jumpMove		= static_cast<jumpMove_t>( msg.ReadBits( 5 ) );
+	if ( jumpMove != jumpMove_t::None ) {
+		jumpMoveTime = msg.ReadLong( );
+		jumpLegsOnly = msg.ReadBits( 1 ) != 0;
+	}
 	speedUntil		= msg.ReadLong( );
 	speedCancelTime = msg.ReadLong( );
 	speedScale		= msg.ReadFloat( );
@@ -238,12 +247,34 @@ bool jkxMultiplayerPlayer::HoldCharge( int start ) {
 	return true;
 }
 
+void jkxMultiplayerPlayer::StartJumpMove( jkx::jumpMove_t move ) {
+	predicted.jumpMove	   = move;
+	predicted.jumpMoveTime = gameLocal.time;
+	predicted.jumpLegsOnly = ( weapon && ( !weapon->IsReady( ) || weapon->GetNextAttackTime( ) > gameLocal.time ) ) ||
+							 predicted.handUntil > gameLocal.time;
+}
+
+const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly ) {
+	const char *clip = jkx::JumpClip( predicted.jumpMove );
+	if ( !clip || health <= 0 || spectating ) {
+		return NULL;
+	}
+	const int anim = GetAnimator( )->GetAnim( clip );
+	if ( !anim || gameLocal.time >= predicted.jumpMoveTime + GetAnimator( )->AnimLength( anim ) ) {
+		return NULL;
+	}
+	start	 = predicted.jumpMoveTime;
+	legsOnly = predicted.jumpLegsOnly;
+	return clip;
+}
+
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, const usercmd_t &cmd ) {
 	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 		predicted.jumping		 = false;
 		predicted.levitating = false;
 		predicted.gripUntil		 = 0;
 		predicted.gripTarget	 = 0;
+		predicted.jumpMove		 = jkx::jumpMove_t::None;
 		predicted.lightningUntil = 0;
 		predicted.trickUntil	 = 0;
 		predicted.trickTarget	 = 0;
@@ -274,8 +305,19 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, const usercmd_t
 	const idVec3 velocity = physics.GetLinearVelocity( );
 	const float	 speed	  = velocity * up;
 	const int	 rank	  = spawnArgs.GetInt( "force_jump_level" );
+	const bool	 rising	  = predicted.levitating;
 	const float	 next = jkx::ForceJumpVelocity( rank, height, speed, cmd.upmove >= 10, gameLocal.time,
 												predicted.forcePower, predicted.jumpDrainTime, predicted.levitating );
+	if ( !rising && predicted.levitating ) {
+		idVec3 forward;
+		idVec3 right;
+		idAngles( 0, viewAngles.yaw, 0 ).ToVectors( &forward, &right, NULL );
+		const float forwardSpeed = velocity * forward;
+		const float rightSpeed	 = velocity * right;
+		const bool	lateral		 = idMath::Fabs( rightSpeed ) > idMath::Fabs( forwardSpeed ) * 1.5f;
+		StartJumpMove( jkx::JumpForDirection( rank, cmd.forwardmove, cmd.rightmove, lateral,
+											  lateral ? rightSpeed : forwardSpeed ) );
+	}
 	if ( next != speed ) {
 		physics.SetLinearVelocity( velocity + up * ( next - speed ) );
 	}
@@ -289,9 +331,11 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		return;
 	}
 	if ( physics.HasJumped( ) && health > 0 && !spectating && !noclip ) {
+		predicted.jumpMove	= jkx::jumpMove_t::None;
 		predicted.jumpStart = origin * -physics.GetGravityNormal( );
 		predicted.jumping	= true;
 	} else if ( physics.HasWalkableSupport( ) ) {
+		predicted.jumpMove	 = jkx::jumpMove_t::None;
 		predicted.jumping	 = false;
 		predicted.levitating = false;
 	}
