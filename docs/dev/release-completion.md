@@ -18427,3 +18427,5 @@ Bowcaster tap shots follow your aim horizontally, while charged shots spread int
 ### JKX Academy opening preview
 
 Yavin’s opening movies can play from the installed Academy files. On Yavin1b, Rosh can follow the player and the saber can bring down both interactive trees. Students now appear in the opening. Later encounters remain incomplete.
+
+Jaden and Rosh now speak during the transport scene, and the opening cast moves their mouths with the dialogue. Enable subtitles with `ui_subtitles 1` for Yavin captions in 15 languages. Refresh the converted Academy scenes and cinematic cast together to pick up the new voice, prop and scenery data.

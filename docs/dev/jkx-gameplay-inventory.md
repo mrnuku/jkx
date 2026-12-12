@@ -779,3 +779,5 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `weapon/WeaponSaber.cpp` [`jkxWeaponSaber::ExtinguishForMeditation`](../../src/game/jkx/weapon/WeaponSaber.cpp#L551)
 
 The Academy scene inventory now separates raw script references from actual runner callbacks. Run `tools/build/convert_yavin.py` with the installed roots, `--map yavin1` or `--map yavin1b`, and `inventory` to refresh `.tmp/jkx/<map>.json`. Read `sourceBindings`, `programDependencies`, `programOpcodes`, `entityScriptReferences`, `scriptRunners` and `missingScripts` together. The mixed-title fixture targets Yavin1b for gameplay and the opening fixture starts on Yavin1.
+
+2026-12-12 Yavin cinematic checks. The mission, NPC, presentation and world inventories distinguish the staged dialogue and skip passes from unresolved seating and effects. The native RBSP and cinematic focus fixtures passed. The staged script fixture compiled nine roots. Kejim Post produced nine opening voice cues. See [single-player evidence](jkx-sp-parity.md) for timings and scope.

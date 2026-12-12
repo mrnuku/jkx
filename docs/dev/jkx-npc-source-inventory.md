@@ -238,3 +238,5 @@ Yavin1b scripted crossing uses native `TFL_WALKOFFLEDGE` for an impact-immune NA
 **2026-12-12 · Facial channels.** Academy cinematic models and playable Rosh bind the existing face hierarchy exclusively to the head channel. Four talk poses and FACE_DEAD resolve through the humanoid library. Generated declarations confirmed for 6 principal roles, 12 student variants and playable Rosh.
 
 NPC_Tavion_New selects tavion_scepter for flag 1. Academy NPC_spawn.cpp attaches WP_SCEPTER to the left hand. The cinematic double uses the Q4 actor attachment with lhang_tag_bone. This does not implement a playable scepter.
+
+Yavin runtime (2026-12-12). Nonzero talk states and changing jaw transforms were logged on the pilot, seated Jaden and Rosh, Luke, hallway Alora and playable Rosh. intro2 offset 1520 uses the hallway actor for offscreen global voices. It waits for the animation signal before BOTH_CIN_19 at offset 2825. The log shows idle during the earlier cue and BOTH_CIN_19 on both channels at about 69.5 s. The separate datapad actor receives BOTH_CIN_5. Kejim Jan and Kyle still animate during dialogue.
