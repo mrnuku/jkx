@@ -141,3 +141,7 @@ Shared ICARUS opcodes have title-specific operands. Follow opening → intro →
 ### Academy camera and visibility adapters
 
 `Q3Icarus.cpp` maps literal camera moves and pans to `idThread::Event_CameraVector` and actor visibility settings to `jkxNPC`. Native camera interpolation and actor presentation own execution. The mixed-title fixture exercises those script calls. `treefall1` translates and `roshanger` emits sound under the selected output namespace. Lower-body animation release, objective identifiers and solid-state changes still block other programs.
+
+### Academy objective tables
+
+`convert_yavin.py presentation` imports the four retail languages for YAVIN1_OBJ1/2 and MISSIONFAILED_ROSH from Academy STR tables. `FormatObjective` validates Academy names and `idPlayer::SetObjective` and `RefreshObjectives` select the mission table. `roshhelp` now reaches SET_ANGERSCRIPT at 3521. `intro2` accepts the lower-only zero hold at 1405 but still requires standalone CAMERA ENABLE at 77. No live Luke leg-release qualification yet.

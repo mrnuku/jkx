@@ -15,7 +15,7 @@ void idPlayer::RefreshObjectives( ) {
 	if ( !IsJK2ForceWorld( ) || gameLocal.isMultiplayer || !spawnArgs.GetBool( "obj_initialized" ) ) {
 		return;
 	}
-	const idDict *presentation = gameLocal.FindEntityDefDict( "jk2_presentation", false );
+	const idDict *presentation = gameLocal.FindEntityDefDict( gameLocal.gameTitle == jkx::GAME_JK3 ? "jk3_presentation" : "jk2_presentation", false );
 	if ( presentation == NULL ) {
 		return;
 	}
@@ -44,7 +44,7 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 	if ( !IsJK2ForceWorld( ) || gameLocal.isMultiplayer || action < OBJECTIVE_HIDE || action > OBJECTIVE_CLEAR_ALL ) {
 		return false;
 	}
-	const idDict *presentation = gameLocal.FindEntityDefDict( "jk2_presentation", false );
+	const idDict *presentation = gameLocal.FindEntityDefDict( gameLocal.gameTitle == jkx::GAME_JK3 ? "jk3_presentation" : "jk2_presentation", false );
 	if ( presentation == NULL ) {
 		return false;
 	}

@@ -4328,3 +4328,7 @@ After scene, compile and grid --bounces 1 with --map yavin1b, use publish with t
 ### Academy camera and mixed actor qualification
 
 The staged Yavin1b one-bounce map loaded, moved and restored Jaden in `yavinbnav.log`. The mixed-title fixture reached `TITLE_CAMERA_OK` and Luke defeated the Academy Reborn. This exercises the event interface. The full opening, companion and tree sequences remain unverified.
+
+### Mission-owned Yavin objectives
+
+The staged title-switch run passed Kejim Post → Yavin1 → save/reload → Pit → Pit2. The Yavin fixture showed OBJ2, completed it (state 1 → 3), and rejected a Kejim objective as intended. Mixed combat left visitor and resident at 229 and 7 health. The run did not exercise the generator or Rosh’s death.
