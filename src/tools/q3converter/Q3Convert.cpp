@@ -10301,7 +10301,13 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		// Animated and usable props need their own model states, not a rigid cinematic mover.
 		const bool cinematicProp = entities.Equal( *type, "misc_model_breakable" ) &&
 								   entities.Find( i, "script_targetname" ) && !entities.Find( i, "spawnflags" );
-		const bool placed		 = cinematicProp || entities.Equal( *type, "misc_model_static" );
+		const entityString_t *saberType	 = entities.Find( i, "sabertype" );
+		const entityString_t *spawnFlags = entities.Find( i, "spawnflags" );
+		// Suspended, no-glow player display. Do not turn pickups into scenery.
+		const bool displaySaber = entities.Equal( *type, "weapon_saber" ) && saberType &&
+								  entities.Equal( *saberType, "player" ) && spawnFlags &&
+								  entities.Equal( *spawnFlags, "65" );
+		const bool placed		= displaySaber || cinematicProp || entities.Equal( *type, "misc_model_static" );
 		const bool tag	  = entities.Equal( *type, "ref_tag" );
 		const bool exit	  = entities.Equal( *type, "target_level_change" );
 		const int  goal	  = NavGoalSize( entities, *type );
@@ -10560,7 +10566,14 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			continue;
 		}
 		runner.scriptedMover = cinematicProp;
-		if ( !ReadPlacedModel( entities, i, true, 0, runner ) ) {
+		if ( displaySaber ) {
+			if ( !entities.Vector( i, "angles", runner.placedAngles, found ) || !found ) {
+				return false;
+			}
+			runner.placedScenery = true;
+			idStr::Copynz( runner.placedSource, "models/weapons2/saber/saber_w.glm", sizeof( runner.placedSource ) );
+			idStr::Copynz( runner.placedModel, "cin_hilt_model", sizeof( runner.placedModel ) );
+		} else if ( !ReadPlacedModel( entities, i, true, 0, runner ) ) {
 			return false;
 		}
 		const idMat3 axis =

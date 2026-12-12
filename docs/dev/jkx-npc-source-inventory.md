@@ -236,3 +236,5 @@ Yavin1b scripted crossing uses native `TFL_WALKOFFLEDGE` for an impact-immune NA
 **2026-12-12 · Alert voice selection.** Both retail `NPC_AddVoiceEvent` implementations suppress `EV_GIVEUP1` through `EV_SUSPICIOUS5` under `SCF_NO_ALERT_TALK`. JKX checks the semantic cue before dispatch in the direct and numbered NPC voice paths. The flag is independent of combat chatter and lives with actor spawn state. Source matched, audible behavior unverified.
 
 **2026-12-12 · Facial channels.** Academy cinematic models and playable Rosh bind the existing face hierarchy exclusively to the head channel. Four talk poses and FACE_DEAD resolve through the humanoid library. Generated declarations confirmed for 6 principal roles, 12 student variants and playable Rosh.
+
+NPC_Tavion_New selects tavion_scepter for flag 1. Academy NPC_spawn.cpp attaches WP_SCEPTER to the left hand. The cinematic double uses the Q4 actor attachment with lhang_tag_bone. This does not implement a playable scepter.

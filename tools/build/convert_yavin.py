@@ -680,6 +680,13 @@ def publish_cast(base, members, run, *, students_only=False):
                                        bank, "cin_" + clip.lower(), clip, "anatomical"])
     if previous and (steplog or meshes):
         raise ValueError("Incomplete published cinematic asset set")
+    props = {"cin_datapad": "models/items/datapad.glm",
+             "cin_hilt": "models/weapons2/saber/saber_w.glm",
+             "cin_scepter": "models/weapons2/sith_scepter/sith_scepter_w.glm"}
+    if not students_only:
+        for name, source in props.items():
+            if name != "cin_datapad" and not (assets / f"models/jk3/{name}.md5mesh").exists():
+                meshes.append(CONVERT + ["skeletal-skin", str(base), source, "*default", "-", name])
     steplog.extend(meshes)
     for i in range(0, len(steplog), 6):
         run(f"academy-cast-{i}", [arg for cmd in steplog[i:i+6] for arg in cmd] + ["+quit"])
@@ -687,7 +694,13 @@ def publish_cast(base, members, run, *, students_only=False):
     if students_only:
         lines = ["entityDef cin_student", "{", f'"spawn_variants" "{len(students)}"', "}"]
     else:
-        lines = ["model cin_datapad_model", "{", "mesh models/jk3/cin_datapad.md5mesh", "}"]
+        lines = []
+        for name in props:
+            mesh = f"models/jk3/{name}.md5mesh"
+            require_file((installed if (installed / mesh).exists() else game) / mesh)
+            lines += [f"model {name}_model", "{", "mesh " + mesh, "}"]
+        lines += ["entityDef cin_tavion_scepter", "{", '"inherit" "cinematic_hand_prop"',
+                  '"model" "cin_scepter_model"', '"joint" "lhang_tag_bone"', '"angles" "0 -90 0"', "}"]
         # Cinematic doubles share meshes, not actor state or player gameplay.
         models.update(cin_jaden="jaden", cin_rosh="rosh_penin")
     for role, actor in models.items():
@@ -716,13 +729,13 @@ def publish_cast(base, members, run, *, students_only=False):
                   '"mins" "-16 -16 0"', '"maxs" "16 16 64"', '"ik_numLegs" "0"',
                   '"cinematic_hand_props" "1"', '"cinematic_datapad_model" "cin_datapad_model"', '"cinematic_hand_left_joint" "lhang_tag_bone"',
                   '"cinematic_hand_left_offset" "0 0 0"', '"cinematic_hand_left_angles" "0 -90 0"', "}"]
+        if role == "cin_tavion":
+            lines.insert(-1, '"def_attach_scepter" "cin_tavion_scepter"')
     definition = "def/jk3_students.def" if students_only else "def/jk3_intro.def"
     (game / definition).write_bytes(("\n".join(lines) + "\n").encode("ascii"))
     if previous:
         if definition not in previous:
             raise ValueError(f"Unowned cast declaration {definition}")
-        promote_scene(game, installed, [definition], previous, receipt)
-        return
     keys = [definition]
     for folder, pattern in (("models/jk3", "cin_*"), ("materials/jk3", "cin_*"),
                             ("textures/jk3", "cin_*"), ("def", "jk3_sight_cin_*.def")):
@@ -730,15 +743,17 @@ def publish_cast(base, members, run, *, students_only=False):
             if ("cin_student_" in path.name) != students_only:
                 continue
             for item in (path.rglob("*") if path.is_dir() else [path]):
+                if previous and not path.name.startswith(("cin_scepter", "cin_hilt")):
+                    continue
                 if item.is_file():
                     keys.append(item.relative_to(game).as_posix())
     if len({k.casefold() for k in keys}) != len(keys):
         raise ValueError("Cast name collision")
     for key in keys:
         require_file(game / key)
-        if (game / key).resolve() != game / key or (installed / key).exists() or (installed / key).is_symlink():
+        if (game / key).resolve() != game / key or ((installed / key).exists() and key not in previous) or (installed / key).is_symlink():
             raise FileExistsError(key)
-    promote_scene(game, installed, keys, {}, receipt)
+    promote_scene(game, installed, keys, previous, receipt)
     print("Cinematic cast", len(models), "models,", len(clips), "level clips,", len(keys), "files")
 
 
