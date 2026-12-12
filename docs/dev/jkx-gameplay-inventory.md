@@ -271,6 +271,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/gamesys/Jump.h](../../src/game/jkx/gamesys/Jump.h) | player | 1 | 0 |
 | JKX | [src/game/jkx/gamesys/LightAmpGoggles.inl](../../src/game/jkx/gamesys/LightAmpGoggles.inl) | presentation | 4 | 0 |
 | JKX | [src/game/jkx/gamesys/PlayerAnimation.inl](../../src/game/jkx/gamesys/PlayerAnimation.inl) | player | 7 | 0 |
+| JKX | [src/game/jkx/gamesys/PlayerForce.inl](../../src/game/jkx/gamesys/PlayerForce.inl) | force | 16 | 0 |
 | JKX | [src/game/jkx/gamesys/Roll.inl](../../src/game/jkx/gamesys/Roll.inl) | systems | 1 | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldContact.h](../../src/game/jkx/gamesys/ShieldContact.h) | systems | 1 | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldImpact.inl](../../src/game/jkx/gamesys/ShieldImpact.inl) | combat | 3 | 0 |
@@ -304,6 +305,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/weapon/JK2CombatPolicy.h](../../src/game/jkx/weapon/JK2CombatPolicy.h) | combat | 14 | 2 |
 | JKX | [src/game/jkx/weapon/LooseSaber.cpp](../../src/game/jkx/weapon/LooseSaber.cpp) | saber | 10 | 0 |
 | JKX | [src/game/jkx/weapon/LooseSaber.h](../../src/game/jkx/weapon/LooseSaber.h) | saber | 0 | 9 |
+| JKX | [src/game/jkx/weapon/PlayerSaber.inl](../../src/game/jkx/weapon/PlayerSaber.inl) | saber | 4 | 0 |
 | JKX | [src/game/jkx/weapon/SaberBlade.h](../../src/game/jkx/weapon/SaberBlade.h) | saber | 29 | 0 |
 | JKX | [src/game/jkx/weapon/SaberBodyTrace.h](../../src/game/jkx/weapon/SaberBodyTrace.h) | saber | 8 | 17 |
 | JKX | [src/game/jkx/weapon/SaberClash.h](../../src/game/jkx/weapon/SaberClash.h) | saber | 0 | 0 |
@@ -337,7 +339,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/weapon/WeaponDisruptor.h](../../src/game/jkx/weapon/WeaponDisruptor.h) | weapon | 0 | 7 |
 | JKX | [src/game/jkx/weapon/WeaponE11.cpp](../../src/game/jkx/weapon/WeaponE11.cpp) | weapon | 3 | 0 |
 | JKX | [src/game/jkx/weapon/WeaponE11.h](../../src/game/jkx/weapon/WeaponE11.h) | weapon | 0 | 3 |
-| JKX | [src/game/jkx/weapon/WeaponFire.cpp](../../src/game/jkx/weapon/WeaponFire.cpp) | weapon | 20 | 2 |
+| JKX | [src/game/jkx/weapon/WeaponFire.cpp](../../src/game/jkx/weapon/WeaponFire.cpp) | weapon | 24 | 6 |
 | JKX | [src/game/jkx/weapon/WeaponFire.h](../../src/game/jkx/weapon/WeaponFire.h) | weapon | 0 | 25 |
 | JKX | [src/game/jkx/weapon/WeaponFlechette.cpp](../../src/game/jkx/weapon/WeaponFlechette.cpp) | weapon | 2 | 0 |
 | JKX | [src/game/jkx/weapon/WeaponFlechette.h](../../src/game/jkx/weapon/WeaponFlechette.h) | weapon | 0 | 2 |
@@ -424,7 +426,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | SDK delta | [src/game/Entity.cpp](../../src/game/Entity.cpp) | world | 348 | 0 |
 | SDK delta | [src/game/Entity.h](../../src/game/Entity.h) | world | 29 | 423 |
 | SDK delta | [src/game/Game.h](../../src/game/Game.h) | systems | 6 | 281 |
-| SDK delta | [src/game/Game_local.cpp](../../src/game/Game_local.cpp) | systems | 323 | 73 |
+| SDK delta | [src/game/Game_local.cpp](../../src/game/Game_local.cpp) | systems | 321 | 69 |
 | SDK delta | [src/game/Game_local.h](../../src/game/Game_local.h) | systems | 88 | 749 |
 | SDK delta | [src/game/IK.cpp](../../src/game/IK.cpp) | player | 28 | 0 |
 | SDK delta | [src/game/Item.cpp](../../src/game/Item.cpp) | world | 100 | 4 |
@@ -436,7 +438,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | SDK delta | [src/game/Misc.h](../../src/game/Misc.h) | world | 6 | 285 |
 | SDK delta | [src/game/Mover.cpp](../../src/game/Mover.cpp) | world | 261 | 0 |
 | SDK delta | [src/game/Mover.h](../../src/game/Mover.h) | world | 11 | 349 |
-| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | player | 521 | 23 |
+| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | player | 501 | 23 |
 | SDK delta | [src/game/Player.h](../../src/game/Player.h) | player | 60 | 1002 |
 | SDK delta | [src/game/PlayerView.cpp](../../src/game/PlayerView.cpp) | presentation | 37 | 0 |
 | SDK delta | [src/game/PlayerView.h](../../src/game/PlayerView.h) | presentation | 3 | 122 |
@@ -448,7 +450,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | SDK delta | [src/game/Target.h](../../src/game/Target.h) | world | 0 | 91 |
 | SDK delta | [src/game/Trigger.cpp](../../src/game/Trigger.cpp) | world | 71 | 0 |
 | SDK delta | [src/game/Trigger.h](../../src/game/Trigger.h) | world | 0 | 102 |
-| SDK delta | [src/game/Weapon.cpp](../../src/game/Weapon.cpp) | weapon | 167 | 0 |
+| SDK delta | [src/game/Weapon.cpp](../../src/game/Weapon.cpp) | weapon | 165 | 0 |
 | SDK delta | [src/game/Weapon.h](../../src/game/Weapon.h) | weapon | 21 | 319 |
 | SDK delta | [src/game/WorldSpawn.cpp](../../src/game/WorldSpawn.cpp) | world | 6 | 0 |
 | SDK delta | [src/game/WorldSpawn.h](../../src/game/WorldSpawn.h) | world | 0 | 5 |

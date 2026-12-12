@@ -3860,39 +3860,6 @@ const char* rvWeapon::GetAmmoNameForIndex( int index ) {
 rvWeapon::TotalAmmoCount
 ================
 */
-bool rvWeapon::UsesMetalBoltAmmo( ) const {
-	return owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "metal_bolt_ammo" );
-}
-
-// The authored stations and campaign persistence already own these
-// reserves. Weapon spending and HUD queries use the same live dictionary.
-const char *rvWeapon::ReserveKey( int &maximum ) const {
-	maximum = 0;
-	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) ) {
-		if ( spawnArgs.GetBool( "tripmine_ammo" ) ) {
-			maximum = TRIPMINE_AMMO_MAX;
-			return "ammo_tripmine";
-		}
-		if ( spawnArgs.GetBool( "detpack_ammo" ) ) {
-			maximum = DETPACK_AMMO_MAX;
-			return "ammo_detpack";
-		}
-	}
-	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "thermal_ammo" ) ) {
-		maximum = 10;
-		return "ammo_thermal";
-	}
-	if ( UsesMetalBoltAmmo( ) ) {
-		maximum = 400;
-		return "ammo_metal_bolts";
-	}
-	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "power_cell_ammo" ) ) {
-		maximum = 300;
-		return "ammo_powercell";
-	}
-	return NULL;
-}
-
 int rvWeapon::TotalAmmoCount( void ) const {
 	int			maximum;
 	const char *key = ReserveKey( maximum );
