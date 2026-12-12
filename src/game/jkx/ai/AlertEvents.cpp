@@ -44,7 +44,7 @@ static void RemoveExpired( ) {
 }
 
 void PlayerFootstepAlert( idPlayer &player ) {
-	if ( !gameLocal.world || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
+	if ( !gameLocal.world || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) );
@@ -67,8 +67,7 @@ void PlayerFootstepAlert( idPlayer &player ) {
 
 void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alertLevel_t level, alertType_t type,
 					bool needLOS, float addLight ) {
-	if ( gameLocal.isMultiplayer || !gameLocal.world ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
+	if ( gameLocal.isMultiplayer || !gameLocal.world || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	RemoveExpired( );

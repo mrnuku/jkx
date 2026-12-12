@@ -360,9 +360,8 @@ void idProjectile::Create( idEntity* _owner, const idVec3 &start, const idVec3 &
 	// Players already submit their weapon flash; never create a second one here.
 	if ( _owner != NULL && !_owner->IsType( idPlayer::GetClassType( ) ) &&
 		 IsType( jkxBoltProjectile::GetClassType( ) ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
-		 spawnArgs.GetString( "def_bolt" )[ 0 ] != '\0' && renderLight.shader != NULL && g_muzzleFlash.GetBool( ) &&
-		 !g_perfTest_weaponNoFX.GetBool( ) ) {
+		 GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetString( "def_bolt" )[ 0 ] != '\0' &&
+		 renderLight.shader != NULL && g_muzzleFlash.GetBool( ) && !g_perfTest_weaponNoFX.GetBool( ) ) {
 		const float	 radius = spawnArgs.GetFloat( "light_radius" );
 		const idVec3 color	= spawnArgs.GetVector( "light_color" );
 		if ( radius > 0.0f && radius <= 256.0f && color.x >= 0.0f && color.x <= 1.0f && color.y >= 0.0f &&
@@ -558,7 +557,7 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	}
 
 	if ( spawnArgs.GetBool( "corpse_impacts" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 GetGameTitle( ) != jkx::TITLE_UNSET ) {
 		clipMask |= CONTENTS_CORPSE;
 	}
 
@@ -1155,7 +1154,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 
 	// JK2 reflects direct energy bolts before the ordinary impact and damage path.
 	const bool jk2 = !gameLocal.isClient && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-					 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+					 GetGameTitle( ) != jkx::TITLE_UNSET;
 	const bool forceField =
 		jk2 && ( ent->spawnArgs.GetBool( "forcefield" ) ||
 				 ( collision.c.material != NULL && ( collision.c.material->GetSurfaceFlags( ) & SURF_BOUNCE ) != 0 ) );

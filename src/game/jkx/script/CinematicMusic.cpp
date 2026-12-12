@@ -8,8 +8,7 @@ EVENT( EV_Activate, jkxCinematicMusic::Event_Activate )
 END_CLASS
 
 void jkxCinematicMusic::Event_Activate( idEntity * ) {
-	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || gameLocal.gameTitle != jkx::GAME_JK2 ) {
 		return;
 	}
 	const char *shaderName = spawnArgs.GetString( "s_shader" );

@@ -39,7 +39,7 @@ void idWorldspawn::Spawn( void ) {
 
 	assert( gameLocal.world == NULL );
 	gameLocal.world = this;
-	if ( !gameLocal.isMultiplayer && idStr::Icmp( spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+	if ( !gameLocal.isMultiplayer && gameLocal.gameTitle == jkx::GAME_JK2 ) {
 		PostEventMS( &EV_StartMapScore, 0 );
 	}
 	Awakening_PrepareLateMission( spawnArgs );
@@ -92,7 +92,7 @@ void idWorldspawn::Restore( idRestoreGame *savefile ) {
 
 // RAVEN BEGIN
 // bdube: gravity change
-	if ( idStr::Icmp( spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+	if ( gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		g_gravity.SetFloat( -gameLocal.GetGravity( ).z );
 	} else {
 		g_gravity.SetFloat( spawnArgs.GetFloat( "gravity", va( "%f", DEFAULT_GRAVITY ) ) );

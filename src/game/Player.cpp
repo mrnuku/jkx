@@ -42,21 +42,20 @@
 // The image an objective's screenshot names (Game_local.cpp).
 idStr Game_RetainedObjectiveShot( const char *shot );
 
-bool idPlayer::UsesJK2MovementBounds( ) {
-	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+bool idPlayer::UsesJediMovementBounds( ) {
+	return gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET;
 }
 
 // Raven measures its hull and view from a point 24 units above the feet.
 float idPlayer::MovementHullHeight( bool crouched ) {
-	if ( UsesJK2MovementBounds( ) ) {
+	if ( UsesJediMovementBounds( ) ) {
 		return crouched ? 40.0f : 64.0f;
 	}
 	return crouched ? pm_crouchheight.GetFloat( ) : pm_normalheight.GetFloat( );
 }
 
 float idPlayer::MovementViewHeight( bool crouched ) {
-	if ( UsesJK2MovementBounds( ) ) {
+	if ( UsesJediMovementBounds( ) ) {
 		return crouched ? 36.0f : 60.0f;
 	}
 	return crouched ? pm_crouchviewheight.GetFloat( ) : pm_normalviewheight.GetFloat( );
@@ -65,7 +64,7 @@ float idPlayer::MovementViewHeight( bool crouched ) {
 static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend );
 
 static bool IsJK2ForceWorld( ) {
-	return idPlayer::UsesJK2MovementBounds( );
+	return idPlayer::UsesJediMovementBounds( );
 }
 
 // Outcast wp_saber.cpp levitation ranks and ForcePowerRun drain cadence.
@@ -1212,7 +1211,7 @@ idInventory::MaxAmmoForAmmoClass
 */
 int idInventory::MaxAmmoForAmmoClass( idPlayer *owner, const char *ammo_classname ) const {
 	// Outcast keeps the rocket capacity even on loadouts that inherit the marine defaults.
-	if ( idPlayer::UsesJK2MovementBounds( ) && idStr::Icmp( ammo_classname, "ammo_rocketlauncher" ) == 0 ) {
+	if ( idPlayer::UsesJediMovementBounds( ) && idStr::Icmp( ammo_classname, "ammo_rocketlauncher" ) == 0 ) {
 		return ROCKET_AMMO_MAX;
 	}
 	return owner->spawnArgs.GetInt( va( "max_%s", ammo_classname ), "0" );
@@ -4455,7 +4454,7 @@ void idPlayer::RestorePersistantInfo( void ) {
 
 	// Authored JK2 startup grants any initial armor. Carried armor comes from the native inventory.
 	if ( !gameLocal.isMultiplayer && gameLocal.world != NULL && persistent.FindKey( "armor" ) == NULL &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		spawnArgs.SetInt( "armor", spawnArgs.GetInt( "start_armor" ) );
 	}
 	inventory.RestoreInventory( this, spawnArgs );
@@ -6349,7 +6348,7 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 		return false;
 	}
 
-	if ( UsesJK2MovementBounds( ) && idStr::Icmp( statname, "ammo_force" ) == 0 ) {
+	if ( UsesJediMovementBounds( ) && idStr::Icmp( statname, "ammo_force" ) == 0 ) {
 		const int energy = GetForcePower( spawnArgs );
 		const int count	 = atoi( value );
 		if ( count <= 0 || energy >= 2 * JK2_FORCE_MAX_ENERGY ) {
@@ -6362,7 +6361,7 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 
 	// These reserves are shared with JK2 weapon spending, stations and saves.
 	// idItem strips inv_ before calling Give, preserving ordinary partial pickups.
-	if ( UsesJK2MovementBounds( ) &&
+	if ( UsesJediMovementBounds( ) &&
 		 ( idStr::Icmp( statname, "ammo_powercell" ) == 0 || idStr::Icmp( statname, "ammo_metal_bolts" ) == 0 ) ) {
 		const bool	powercell = idStr::Icmp( statname, "ammo_powercell" ) == 0;
 		const char *key		  = powercell ? "ammo_powercell" : "ammo_metal_bolts";
@@ -6377,7 +6376,7 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 		return true;
 	}
 
-	if ( UsesJK2MovementBounds( ) &&
+	if ( UsesJediMovementBounds( ) &&
 		 ( idStr::Icmp( statname, "ammo_tripmine" ) == 0 || idStr::Icmp( statname, "ammo_detpack" ) == 0 ) ) {
 		const char *key		  = idStr::Icmp( statname, "ammo_tripmine" ) == 0 ? "ammo_tripmine" : "ammo_detpack";
 		const int	maximum	  = idStr::Icmp( key, "ammo_tripmine" ) == 0 ? TRIPMINE_AMMO_MAX : DETPACK_AMMO_MAX;
@@ -6390,7 +6389,7 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 		return true;
 	}
 
-	if ( UsesJK2MovementBounds( ) && idStr::Icmp( statname, "ammo_thermal" ) == 0 ) {
+	if ( UsesJediMovementBounds( ) && idStr::Icmp( statname, "ammo_thermal" ) == 0 ) {
 		const int current	= idMath::ClampInt( 0, 10, spawnArgs.GetInt( "ammo_thermal" ) );
 		const int requested = atoi( value );
 		if ( requested <= 0 || current == 10 ) {
@@ -10909,7 +10908,7 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 		// check for footstep / splash sounds
 		old = bobCycle;
 		bobCycle = (int)( old + bobmove * gameLocal.GetMSec() ) & 255;
-		if ( UsesJK2MovementBounds( ) && ( ( ( old + 64 ) ^ ( bobCycle + 64 ) ) & 128 ) ) {
+		if ( UsesJediMovementBounds( ) && ( ( ( old + 64 ) ^ ( bobCycle + 64 ) ) & 128 ) ) {
 			jk2::PlayerFootstepAlert( *this );
 		}
 		bobFoot = ( bobCycle & 128 ) >> 7;
@@ -11016,7 +11015,7 @@ void idPlayer::UpdateDeltaViewAngles( const idAngles &angles ) {
 	// openQ4 VR: a tracked aim's pitch is the controller's (or the head's) own.
 	// An offset on it would send every shot off the line the laser draws, and
 	// nothing the player does with a hand could take it out again.
-	if ( !UsesJK2MovementBounds() && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {
+	if ( !UsesJediMovementBounds( ) && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {
 		delta.pitch = 0.0f;
 		delta.roll = 0.0f;
 	}
@@ -11212,7 +11211,7 @@ void idPlayer::UpdateViewAngles( void ) {
 	// openQ4 VR: no pitch offset rides on a tracked aim (UpdateDeltaViewAngles).
 	// A spawn, a loaded save, a teleport or a pusher may have left one before
 	// this command carried the flag.
-	const bool vrAim = !UsesJK2MovementBounds() && ( usercmd.buttons & BUTTON_VRAIM ) != 0;
+	const bool vrAim = !UsesJediMovementBounds( ) && ( usercmd.buttons & BUTTON_VRAIM ) != 0;
 	if ( vrAim ) {
 		deltaViewAngles.pitch = 0.0f;
 		deltaViewAngles.roll = 0.0f;
@@ -11265,7 +11264,7 @@ void idPlayer::UpdateViewAngles( void ) {
 
 	UpdateBenchmarkViewSweep();
 
-	if ( UsesJK2MovementBounds( ) ) {
+	if ( UsesJediMovementBounds( ) ) {
 		jk2::RecordSightTurn( *this, previous, viewAngles );
 	}
 	UpdateDeltaViewAngles( viewAngles );
@@ -11861,7 +11860,7 @@ void idPlayer::SetClipModel( bool forceSpectatorBBox ) {
 	if ( spectating || forceSpectatorBBox ) {
  		bounds = idBounds( vec3_origin ).Expand( pm_spectatebbox.GetFloat() * 0.5f );
 	} else {
-		const float halfWidth = UsesJK2MovementBounds( ) ? 16.0f : pm_bboxwidth.GetFloat( ) * 0.5f;
+		const float halfWidth = UsesJediMovementBounds( ) ? 16.0f : pm_bboxwidth.GetFloat( ) * 0.5f;
 		bounds[ 0 ].Set( -halfWidth, -halfWidth, 0 );
 		bounds[ 1 ].Set( halfWidth, halfWidth, MovementHullHeight( false ) );
 	}
@@ -11892,7 +11891,7 @@ void idPlayer::SetClipModel( bool forceSpectatorBBox ) {
 	//		trm.findWalkSurfaces = true;
 			newClip	= new idClipModel( trm, NULL );
 		}
-	} else if ( pm_usecylinder.GetBool( ) && !UsesJK2MovementBounds( ) ) {
+	} else if ( pm_usecylinder.GetBool( ) && !UsesJediMovementBounds( ) ) {
 		newClip = new idClipModel( idTraceModel( bounds, 8 ), declManager->FindMaterial( "textures/flesh_boundingbox" ) );
 	} else {
 		newClip = new idClipModel( idTraceModel( bounds ), declManager->FindMaterial( "textures/flesh_boundingbox" ) );
@@ -15226,7 +15225,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	// save some from armor
 	if ( damageDef->GetBool( "noArmor" ) ) {
 		armorSave = 0;
-	} else if ( UsesJK2MovementBounds( ) ) {
+	} else if ( UsesJediMovementBounds( ) ) {
 		const jk2::shieldDamage_t split = jk2::SplitShieldDamage( damage, inventory.armor, inventory.maxHealth );
 		damage							= split.healthDamage;
 		armorSave						= split.shieldSpent;
@@ -17143,7 +17142,7 @@ void idPlayer::UpdateVRVehicleFrame( void ) {
 	const bool stereo = GetVRView( frame, trackingYaw );
 	// a seat restored from a save faces the vehicle's eye once the headset's
 	// body yaw is known again: the first usercmd VR aimed takes it afresh
-	if ( stereo && vrVehicleSeatPending && !UsesJK2MovementBounds() && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {
+	if ( stereo && vrVehicleSeatPending && !UsesJediMovementBounds( ) && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {
 		FaceVRVehicleSeat( vehicle, position, frame );
 		vrVehicleSeatPending = false;
 	}

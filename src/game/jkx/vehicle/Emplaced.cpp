@@ -10,8 +10,7 @@ EVENT( EV_Activate, jkxEmplaced::Event_Mount )
 END_CLASS
 
 void jkxEmplaced::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle != jkx::GAME_JK2 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}

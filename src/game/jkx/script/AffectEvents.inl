@@ -11,8 +11,7 @@ static idEntity *FindAffectReceiver( const char *target ) {
 }
 
 void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -29,8 +28,7 @@ void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {
 }
 
 void idEntity::Event_GetLocation( ) {
-	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		const idBounds bounds = GetPhysics( )->GetAbsBounds( );
 		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 			const idEntity *marker = gameLocal.entities[ i ];
@@ -52,8 +50,7 @@ void idEntity::Event_GetLocation( ) {
 }
 
 static void Affect( idEntity &owner, const char *target, const char *callback, const char *source, bool insert ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		gameLocal.Error( "JKX authored AFFECT requires JK2 single-player" );
 		return;
 	}
@@ -102,7 +99,7 @@ void idEntity::Event_InsertAffect( const char *target, const char *callback, con
 
 void idEntity::Event_FlushActor( ) {
 	if ( idThread::CurrentThread( ) == NULL || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 !IsType( idAI::Type ) || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		 !IsType( idAI::Type ) || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		gameLocal.Error( "JKX actor FLUSH requires a JK2 single-player actor" );
 		return;
 	}

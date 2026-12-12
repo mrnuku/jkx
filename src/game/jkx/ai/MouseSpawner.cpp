@@ -21,8 +21,7 @@ void jkxMouseSpawner::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxMouseSpawner::Event_Activate( idEntity *activator ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle != jkx::GAME_JK2 ||
 		 ( liveMouse.GetEntity( ) != NULL && liveMouse.GetEntity( )->health > 0 ) ) {
 		return;
 	}

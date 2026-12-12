@@ -15,8 +15,7 @@ void jkxArsenalPickup::Spawn( ) {
 		return;
 	}
 	spin = false;
-	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 ArsenalPickupExcluded( flags, g_skill.GetInteger( ) ) ) {
 		Hide( );
 		PostEventMS( &EV_Remove, 0 );
@@ -25,8 +24,7 @@ void jkxArsenalPickup::Spawn( ) {
 
 bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	if ( player == NULL || player->health <= 0 || player->spectating || IsHidden( ) || pickedUp ||
-		 gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		 gameLocal.isMultiplayer || gameLocal.world == NULL || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return false;
 	}
 	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( spawnArgs.GetInt( "arsenal_slot" ) );

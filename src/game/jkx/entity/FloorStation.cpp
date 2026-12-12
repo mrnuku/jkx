@@ -17,9 +17,8 @@ void jkxFloorStation::Spawn( ) {
 	const bool	ammo   = idStr::Cmp( source, "misc_ammo_floor_unit" ) == 0;
 	const int	flags  = spawnArgs.GetInt( "spawnflags" );
 	const int	count  = spawnArgs.GetInt( "station_count" );
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || ( !shield && !ammo ) ||
-		 ( flags & ~( 8 | 256 | 512 | 1024 ) ) != 0 || count < 0 || count > 1000000 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle != jkx::GAME_JK2 ||
+		 ( !shield && !ammo ) || ( flags & ~( 8 | 256 | 512 | 1024 ) ) != 0 || count < 0 || count > 1000000 ) {
 		gameLocal.Warning( "JKX: invalid floor station '%s'", GetName( ) );
 		PostEventMS( &EV_Remove, 0 );
 		return;

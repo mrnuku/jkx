@@ -928,7 +928,7 @@ static bool JK2GiveAmount( const char *value, int &amount ) {
 
 // Use the installed JK2 weapon definitions to find their native ammo pools.
 static bool GiveJK2Category( idPlayer &player, const char *name, const char *value ) {
-	if ( !idPlayer::UsesJK2MovementBounds( ) ) {
+	if ( !idPlayer::UsesJediMovementBounds( ) ) {
 		return false;
 	}
 	const bool all	   = idStr::Icmp( name, "all" ) == 0;
@@ -1215,7 +1215,7 @@ static bool LitSaberInFlight( const idPlayer &player ) {
 
 static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player == NULL || !idPlayer::UsesJK2MovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
+	if ( player == NULL || !idPlayer::UsesJediMovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->IsInVehicle( ) ) {
 		return;
 	}
@@ -1248,7 +1248,7 @@ static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 
 static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player == NULL || !idPlayer::UsesJK2MovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
+	if ( player == NULL || !idPlayer::UsesJediMovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->IsInVehicle( ) ||
 		 player->FindInventoryItem( "#str_981128" ) == NULL ) {
 		return;
@@ -1265,7 +1265,7 @@ static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 
 static void Cmd_UseSentry_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( !player || !idPlayer::UsesJK2MovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
+	if ( !player || !idPlayer::UsesJediMovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) || player->GetPrivateCameraView( ) ) {
 		return;
 	}
@@ -1278,7 +1278,7 @@ static void Cmd_UseSentry_f( const idCmdArgs &args ) {
 static void Cmd_UseBacta_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL || player->health <= 0 || gameLocal.inCinematic || gameLocal.IsCinematicSkipRunning( ) ||
-		 !idPlayer::UsesJK2MovementBounds( ) ) {
+		 !idPlayer::UsesJediMovementBounds( ) ) {
 		return;
 	}
 	idDict *item = player->FindInventoryItem( "#str_981113" );
@@ -6543,8 +6543,7 @@ so it can perform tab completion
 */
 static void Cmd_SetForceMindTrick_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( !player || !gameLocal.world || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ||
-		 !gameLocal.CheatsOk( false ) ) {
+	if ( !player || !gameLocal.world || gameLocal.gameTitle == jkx::TITLE_UNSET || !gameLocal.CheatsOk( false ) ) {
 		return;
 	}
 	if ( args.Argc( ) == 2 ) {

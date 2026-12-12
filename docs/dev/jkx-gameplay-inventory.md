@@ -425,18 +425,18 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | JKX | [src/game/jkx/ai/AlertEvents.cpp](../../src/game/jkx/ai/AlertEvents.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 14 | 10 | — | 4 |
 | JKX | [src/game/jkx/ai/AlertEvents.h](../../src/game/jkx/ai/AlertEvents.h) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 0 | 0 | — | 9 |
 | JKX | [src/game/jkx/ai/AlertSenses.h](../../src/game/jkx/ai/AlertSenses.h) | [npc](jkx-npc-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 0 |
-| JKX | [src/game/jkx/ai/CeilingTurret.cpp](../../src/game/jkx/ai/CeilingTurret.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 18 | 18 | — | 0 |
+| JKX | [src/game/jkx/ai/CeilingTurret.cpp](../../src/game/jkx/ai/CeilingTurret.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 18 | 16 | — | 0 |
 | JKX | [src/game/jkx/ai/CeilingTurret.h](../../src/game/jkx/ai/CeilingTurret.h) | [npc](jkx-npc-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 22 |
 | JKX | [src/game/jkx/ai/GalakMech.cpp](../../src/game/jkx/ai/GalakMech.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
 | JKX | [src/game/jkx/ai/GalakMech.h](../../src/game/jkx/ai/GalakMech.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 4 |
 | JKX | [src/game/jkx/ai/GalakShield.h](../../src/game/jkx/ai/GalakShield.h) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 4 | 1 | — | 5 |
-| JKX | [src/game/jkx/ai/Gonk.cpp](../../src/game/jkx/ai/Gonk.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
+| JKX | [src/game/jkx/ai/Gonk.cpp](../../src/game/jkx/ai/Gonk.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 4 | 3 | — | 0 |
 | JKX | [src/game/jkx/ai/Gonk.h](../../src/game/jkx/ai/Gonk.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/ai/GroundDroid.cpp](../../src/game/jkx/ai/GroundDroid.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 12 | 12 | — | 0 |
 | JKX | [src/game/jkx/ai/GroundDroid.h](../../src/game/jkx/ai/GroundDroid.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| JKX | [src/game/jkx/ai/ImperialProbe.cpp](../../src/game/jkx/ai/ImperialProbe.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 14 | 14 | — | 0 |
+| JKX | [src/game/jkx/ai/ImperialProbe.cpp](../../src/game/jkx/ai/ImperialProbe.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 14 | 11 | — | 0 |
 | JKX | [src/game/jkx/ai/ImperialProbe.h](../../src/game/jkx/ai/ImperialProbe.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 2 |
-| JKX | [src/game/jkx/ai/Interrogator.cpp](../../src/game/jkx/ai/Interrogator.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 6 | 6 | — | 0 |
+| JKX | [src/game/jkx/ai/Interrogator.cpp](../../src/game/jkx/ai/Interrogator.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 6 | 4 | — | 0 |
 | JKX | [src/game/jkx/ai/Interrogator.h](../../src/game/jkx/ai/Interrogator.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/ai/Jedi.cpp](../../src/game/jkx/ai/Jedi.cpp) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 177 | 177 | — | 0 |
 | JKX | [src/game/jkx/ai/Jedi.h](../../src/game/jkx/ai/Jedi.h) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 0 | 0 | — | 34 |
@@ -452,7 +452,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | JKX | [src/game/jkx/ai/PortableSentry.cpp](../../src/game/jkx/ai/PortableSentry.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 11 | 11 | — | 0 |
 | JKX | [src/game/jkx/ai/PortableSentry.h](../../src/game/jkx/ai/PortableSentry.h) | [npc](jkx-npc-source-inventory.md) | Unreviewed inline definitions | 2 | 0 | — | 14 |
 | JKX | [src/game/jkx/ai/ProbeFlight.h](../../src/game/jkx/ai/ProbeFlight.h) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 9 | 9 | — | 0 |
-| JKX | [src/game/jkx/ai/Sentry.cpp](../../src/game/jkx/ai/Sentry.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 10 | 10 | — | 0 |
+| JKX | [src/game/jkx/ai/Sentry.cpp](../../src/game/jkx/ai/Sentry.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 10 | 9 | — | 0 |
 | JKX | [src/game/jkx/ai/Sentry.h](../../src/game/jkx/ai/Sentry.h) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 1 | 0 | — | 7 |
 | JKX | [src/game/jkx/ai/SightGrid.cpp](../../src/game/jkx/ai/SightGrid.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 3 | 3 | — | 0 |
 | JKX | [src/game/jkx/ai/SightGrid.h](../../src/game/jkx/ai/SightGrid.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
@@ -597,7 +597,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | Converter | [src/tools/q3converter/Q3BespinShaping.h](../../src/tools/q3converter/Q3BespinShaping.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 4 |
 | Converter | [src/tools/q3converter/Q3Bsp.cpp](../../src/tools/q3converter/Q3Bsp.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 38 | 0 | — | 2 |
 | Converter | [src/tools/q3converter/Q3Bsp.h](../../src/tools/q3converter/Q3Bsp.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 64 |
-| Converter | [src/tools/q3converter/Q3Convert.cpp](../../src/tools/q3converter/Q3Convert.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 319 | 24 | — | 249 |
+| Converter | [src/tools/q3converter/Q3Convert.cpp](../../src/tools/q3converter/Q3Convert.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 319 | 24 | — | 250 |
 | Converter | [src/tools/q3converter/Q3Convert.h](../../src/tools/q3converter/Q3Convert.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3DoorSoundSets.cpp](../../src/tools/q3converter/Q3DoorSoundSets.cpp) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 4 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3DoorSoundSets.h](../../src/tools/q3converter/Q3DoorSoundSets.h) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 5 |
@@ -615,7 +615,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | Converter | [src/tools/q3converter/Q3Lwo.cpp](../../src/tools/q3converter/Q3Lwo.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 24 | 0 | — | 11 |
 | Converter | [src/tools/q3converter/Q3Lwo.h](../../src/tools/q3converter/Q3Lwo.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 22 |
 | Converter | [src/tools/q3converter/Q3Map.cpp](../../src/tools/q3converter/Q3Map.cpp) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 50 | 1 | — | 5 |
-| Converter | [src/tools/q3converter/Q3Map.h](../../src/tools/q3converter/Q3Map.h) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 319 |
+| Converter | [src/tools/q3converter/Q3Map.h](../../src/tools/q3converter/Q3Map.h) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 320 |
 | Converter | [src/tools/q3converter/Q3Material.cpp](../../src/tools/q3converter/Q3Material.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 31 | 0 | — | 5 |
 | Converter | [src/tools/q3converter/Q3Material.h](../../src/tools/q3converter/Q3Material.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 115 |
 | Converter | [src/tools/q3converter/Q3Md3.cpp](../../src/tools/q3converter/Q3Md3.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 11 | 0 | — | 2 |
@@ -722,11 +722,16 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `GameTitle.h` [`ParseGameTitle`](../../src/game/jkx/GameTitle.h#L11), [`GameTitleName`](../../src/game/jkx/GameTitle.h#L21)
 - `OutcastRandom.h` [`RandomInteger`](../../src/game/jkx/OutcastRandom.h#L7), [`RandomFloat`](../../src/game/jkx/OutcastRandom.h#L16)
 - `ai/ActorShock.h` [`PresentActorShock`](../../src/game/jkx/ai/ActorShock.h#L6)
-- `ai/AlertEvents.cpp` [`HasOwner`](../../src/game/jkx/ai/AlertEvents.cpp#L94), [`DistanceSquared`](../../src/game/jkx/ai/AlertEvents.cpp#L100), [`InFOV`](../../src/game/jkx/ai/AlertEvents.cpp#L104), [`ClearLOS`](../../src/game/jkx/ai/AlertEvents.cpp#L111)
+- `ai/AlertEvents.cpp` [`HasOwner`](../../src/game/jkx/ai/AlertEvents.cpp#L93), [`DistanceSquared`](../../src/game/jkx/ai/AlertEvents.cpp#L99), [`InFOV`](../../src/game/jkx/ai/AlertEvents.cpp#L103), [`ClearLOS`](../../src/game/jkx/ai/AlertEvents.cpp#L110)
 - `ai/AlertSenses.h` [`BestAlertEvent`](../../src/game/jkx/ai/AlertSenses.h#L21)
+- `ai/CeilingTurret.cpp` [`jkxCeilingTurret::Save`](../../src/game/jkx/ai/CeilingTurret.cpp#L68), [`jkxCeilingTurret::Restore`](../../src/game/jkx/ai/CeilingTurret.cpp#L90)
 - `ai/CeilingTurret.h` [`ProtectedTeam`](../../src/game/jkx/ai/CeilingTurret.h#L12)
 - `ai/GalakShield.h` [`NeedsClearance`](../../src/game/jkx/ai/GalakShield.h#L24), [`BreakGenerator`](../../src/game/jkx/ai/GalakShield.h#L38), [`Raise`](../../src/game/jkx/ai/GalakShield.h#L46)
+- `ai/Gonk.cpp` [`jkxGonk::OnDeath`](../../src/game/jkx/ai/Gonk.cpp#L30)
+- `ai/ImperialProbe.cpp` [`jkxImperialProbe::CheckActions`](../../src/game/jkx/ai/ImperialProbe.cpp#L29), [`jkxImperialProbe::Chatter`](../../src/game/jkx/ai/ImperialProbe.cpp#L169), [`jkxImperialProbe::OnDeath`](../../src/game/jkx/ai/ImperialProbe.cpp#L338)
+- `ai/Interrogator.cpp` [`jkxInterrogator::OnEnemyChange`](../../src/game/jkx/ai/Interrogator.cpp#L37), [`jkxInterrogator::OnDeath`](../../src/game/jkx/ai/Interrogator.cpp#L113)
 - `ai/PortableSentry.h` [`Ammo`](../../src/game/jkx/ai/PortableSentry.h#L14), [`Owner`](../../src/game/jkx/ai/PortableSentry.h#L18)
+- `ai/Sentry.cpp` [`jkxSentry::OnDeath`](../../src/game/jkx/ai/Sentry.cpp#L165)
 - `ai/Sentry.h` [`CheckActions`](../../src/game/jkx/ai/Sentry.h#L17)
 - `camera/MouseCamera.h` [`GetViewEntity`](../../src/game/jkx/camera/MouseCamera.h#L16)
 - `camera/PlayerViewControl.inl` [`idPlayer::ClearSecurityCamera`](../../src/game/jkx/camera/PlayerViewControl.inl#L23), [`idPlayer::ApplyRemoteMouseInput`](../../src/game/jkx/camera/PlayerViewControl.inl#L86)
@@ -743,11 +748,11 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `gamesys/PlayerAnimation.inl` [`JK2MoveDirection`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L19), [`JK2MoveDirectionIndex`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L26), [`idPlayer::StartUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L72), [`idPlayer::UpdateUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L84), [`idPlayer::UpdateForcePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L115)
 - `gamesys/ShieldContact.h` [`ShieldContactPoint`](../../src/game/jkx/gamesys/ShieldContact.h#L4)
 - `gamesys/ShieldImpact.inl` [`idPlayerView::FreeShieldShell`](../../src/game/jkx/gamesys/ShieldImpact.inl#L30)
-- `script/AffectEvents.inl` [`idEntity::Event_InsertLoopClear`](../../src/game/jkx/script/AffectEvents.inl#L13), [`idEntity::Event_GetLocation`](../../src/game/jkx/script/AffectEvents.inl#L31), [`idEntity::Event_FlushActor`](../../src/game/jkx/script/AffectEvents.inl#L103)
-- `script/PropertyEvents.inl` [`idEntity::Event_SetActorUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L1), [`idEntity::Event_SetBrushFrame`](../../src/game/jkx/script/PropertyEvents.inl#L31), [`idEntity::Event_CrystalProperty`](../../src/game/jkx/script/PropertyEvents.inl#L51), [`idEntity::Event_SetBrushVisible`](../../src/game/jkx/script/PropertyEvents.inl#L73), [`idEntity::Event_NavGoalUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L97)
-- `script/TargetEvents.inl` [`idEntity::Event_RemoveNamedTarget`](../../src/game/jkx/script/TargetEvents.inl#L10), [`idEntity::Event_Kill`](../../src/game/jkx/script/TargetEvents.inl#L57)
-- `script/VariableEvents.inl` [`FloatVarKey`](../../src/game/jkx/script/VariableEvents.inl#L1), [`idEntity::Event_TestFloatVar`](../../src/game/jkx/script/VariableEvents.inl#L98)
-- `vehicle/Emplaced.cpp` [`jkxEmplaced::Spawn`](../../src/game/jkx/vehicle/Emplaced.cpp#L12), [`jkxEmplaced::SetPowered`](../../src/game/jkx/vehicle/Emplaced.cpp#L52), [`jkxEmplaced::GetEyePosition`](../../src/game/jkx/vehicle/Emplaced.cpp#L98), [`jkxEmplaced::GetNominalShotRay`](../../src/game/jkx/vehicle/Emplaced.cpp#L117), [`jkxEmplaced::Damage`](../../src/game/jkx/vehicle/Emplaced.cpp#L123), [`jkxEmplaced::Killed`](../../src/game/jkx/vehicle/Emplaced.cpp#L136), [`jkxEmplaced::Event_Mount`](../../src/game/jkx/vehicle/Emplaced.cpp#L148)
+- `script/AffectEvents.inl` [`idEntity::Event_InsertLoopClear`](../../src/game/jkx/script/AffectEvents.inl#L13), [`idEntity::Event_GetLocation`](../../src/game/jkx/script/AffectEvents.inl#L30), [`idEntity::Event_FlushActor`](../../src/game/jkx/script/AffectEvents.inl#L100)
+- `script/PropertyEvents.inl` [`idEntity::Event_SetActorUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L1), [`idEntity::Event_SetBrushFrame`](../../src/game/jkx/script/PropertyEvents.inl#L30), [`idEntity::Event_CrystalProperty`](../../src/game/jkx/script/PropertyEvents.inl#L49), [`idEntity::Event_SetBrushVisible`](../../src/game/jkx/script/PropertyEvents.inl#L70), [`idEntity::Event_NavGoalUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L93)
+- `script/TargetEvents.inl` [`idEntity::Event_RemoveNamedTarget`](../../src/game/jkx/script/TargetEvents.inl#L9), [`idEntity::Event_Kill`](../../src/game/jkx/script/TargetEvents.inl#L55)
+- `script/VariableEvents.inl` [`FloatVarKey`](../../src/game/jkx/script/VariableEvents.inl#L1), [`idEntity::Event_TestFloatVar`](../../src/game/jkx/script/VariableEvents.inl#L97)
+- `vehicle/Emplaced.cpp` [`jkxEmplaced::Spawn`](../../src/game/jkx/vehicle/Emplaced.cpp#L12), [`jkxEmplaced::SetPowered`](../../src/game/jkx/vehicle/Emplaced.cpp#L51), [`jkxEmplaced::GetEyePosition`](../../src/game/jkx/vehicle/Emplaced.cpp#L97), [`jkxEmplaced::GetNominalShotRay`](../../src/game/jkx/vehicle/Emplaced.cpp#L116), [`jkxEmplaced::Damage`](../../src/game/jkx/vehicle/Emplaced.cpp#L122), [`jkxEmplaced::Killed`](../../src/game/jkx/vehicle/Emplaced.cpp#L135), [`jkxEmplaced::Event_Mount`](../../src/game/jkx/vehicle/Emplaced.cpp#L147)
 - `vehicle/WeaponEmplaced.cpp` [`jkxWeaponEmplaced::Spawn`](../../src/game/jkx/vehicle/WeaponEmplaced.cpp#L9), [`jkxWeaponEmplaced::RunPostPhysics`](../../src/game/jkx/vehicle/WeaponEmplaced.cpp#L21)
 - `weapon/ArsenalPickupPolicy.h` [`ArsenalPickupPolicy`](../../src/game/jkx/weapon/ArsenalPickupPolicy.h#L18), [`PlanArsenalPickup`](../../src/game/jkx/weapon/ArsenalPickupPolicy.h#L32), [`ArsenalPickupExcluded`](../../src/game/jkx/weapon/ArsenalPickupPolicy.h#L48)
 - `weapon/Blaster.h` [`IsBlasterBolt`](../../src/game/jkx/weapon/Blaster.h#L33), [`IsBryarBolt`](../../src/game/jkx/weapon/Blaster.h#L41), [`UsesBlasterImpact`](../../src/game/jkx/weapon/Blaster.h#L49), [`BlasterDirection`](../../src/game/jkx/weapon/Blaster.h#L53)

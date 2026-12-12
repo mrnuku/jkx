@@ -277,7 +277,7 @@ void idPlayer::ApplyWeaponWheelInputMask( void ) {
 
 static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend ) {
 	float scale = WeaponWheelLerp( 1.0f, WEAPON_WHEEL_TIMESCALE_SCALE, wheelBlend );
-	if ( idPlayer::UsesJK2MovementBounds( ) ) {
+	if ( idPlayer::UsesJediMovementBounds( ) ) {
 		scale *= jkx::PlayerForceTimeScale( player );
 	}
 	if ( common->GetGameTimeScale( ) != scale ) {

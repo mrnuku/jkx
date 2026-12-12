@@ -42,8 +42,7 @@ void jkxScriptRunner::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxScriptRunner::Event_SetUseScript( float selection ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !spawnArgs.GetBool( "allow_use_script_switch" ) || !( selection == 0.0f || selection == 1.0f ) ) {
 		gameLocal.Warning( "JKX runner '%s' rejected use script selection %g", GetName( ), selection );
 		idThread::ReturnInt( 0 );
@@ -58,8 +57,7 @@ void jkxScriptRunner::Event_SetUseScript( float selection ) {
 }
 
 void jkxScriptRunner::Event_Use( idEntity *activator ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	if ( pending || useScriptSelection == 0 || gameLocal.time < nextUseTime || count == 0 ||

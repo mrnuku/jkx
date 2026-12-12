@@ -1081,10 +1081,10 @@ stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
 bool idAI::AllowNavGoalCombat( ) const {
 	const char *behavior = spawnArgs.GetString( "behavior", "bs_default" );
 	return aifl.scripted && !aifl.dead && health > 0 && !IsHidden( ) && spawnArgs.GetBool( "navgoal_combat" ) &&
-		   !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 && !cinematic &&
-		   !gameLocal.inCinematic && !spawnArgs.GetBool( "inactive" ) && !spawnArgs.GetBool( "passive" ) &&
-		   !spawnArgs.GetBool( "no_ranged_fire" ) && !spawnArgs.GetBool( "weapon_none" ) && !combat.fl.ignoreEnemies &&
+		   !gameLocal.isMultiplayer && gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
+		   !cinematic && !gameLocal.inCinematic && !spawnArgs.GetBool( "inactive" ) &&
+		   !spawnArgs.GetBool( "passive" ) && !spawnArgs.GetBool( "no_ranged_fire" ) &&
+		   !spawnArgs.GetBool( "weapon_none" ) && !combat.fl.ignoreEnemies &&
 		   idStr::Icmp( behavior, "bs_cinematic" ) != 0 && idStr::Icmp( behavior, "bs_wait" ) != 0;
 }
 
@@ -1226,7 +1226,7 @@ stateResult_t idAI::State_Torso_Idle ( const stateParms_t& parms ) {
 	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic &&
 		 ( !aifl.scripted || ( enemy.ent != NULL && AllowNavGoalCombat( ) ) ) && !aifl.dead &&
 		 !spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		const bool ready =
 			enemy.ent != NULL || move.fl.crouching || ( lastAttackTime > 0 && gameLocal.time - lastAttackTime < 3000 );
 		const char *pose = ready ? "TORSO_WEAPONREADY3" : "TORSO_WEAPONIDLE3";
@@ -1739,8 +1739,7 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			const char* idleAnim;
 			move.fl.allowAnimMove = false;
 			idleAnim = GetIdleAnimName ( );
-			const bool jk2 =
-				gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+			const bool jk2		  = gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
 			if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) ) {
 				if ( jk2 ) {
 					PlayCycle( ANIMCHANNEL_LEGS, "crouch_idle", parms.blendFrames );
@@ -1863,7 +1862,7 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 			animName = "crouch_walk_backwards";
 		}
 	}
-	if ( gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
+	if ( gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
 		 spawnArgs.GetString( "voice_profile" )[ 0 ] != '\0' && !HasAnim( ANIMCHANNEL_LEGS, animName ) ) {
 		const char *back = move.fl.running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
 		if ( move.idealDirection == MOVEDIR_BACKWARD && HasAnim( ANIMCHANNEL_LEGS, back ) ) {

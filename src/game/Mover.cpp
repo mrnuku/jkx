@@ -672,7 +672,7 @@ void idMover::Killed( idEntity *inflictor, idEntity *attacker, int damage, const
 	fl.takedamage = false;
 	const char *splash = spawnArgs.GetString( "mover_death_damage" );
 	if ( splash[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		idVec3 origin = GetPhysics( )->GetOrigin( );
 		origin.z	  = GetPhysics( )->GetAbsBounds( ).GetCenter( ).z;
 		GetPhysics( )->SetContents( 0 );
@@ -1502,9 +1502,8 @@ void idMover::Event_StartRoff( int clip ) {
 	const bool		hall160		   = hall && spawnArgs.GetBool( "roff_hall160" );
 	const int		expectedFrames = hall ? ( hall160 ? 160 : 100 ) : ( clip == 0 ? 60 : 40 );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || caller == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
-		 !spawnArgs.GetBool( "roff_mover" ) || clip < 0 || clip > ( hall ? 0 : 1 ) ||
-		 ( spawnArgs.GetBool( "roff_hall_break" ) && ( !hall || IsHidden( ) ) ) ||
+		 gameLocal.gameTitle == jkx::TITLE_UNSET || !spawnArgs.GetBool( "roff_mover" ) || clip < 0 ||
+		 clip > ( hall ? 0 : 1 ) || ( spawnArgs.GetBool( "roff_hall_break" ) && ( !hall || IsHidden( ) ) ) ||
 		 spawnArgs.GetInt( va( "roff_%d_frames", clip ) ) !=
 			 ( spawnArgs.GetBool( "roff_hall_break" ) ? 60 : expectedFrames ) ||
 		 spawnArgs.GetInt( va( "roff_%d_interval", clip ) ) != 50 ) {
@@ -1553,8 +1552,7 @@ void idMover::Event_MoveToTagZeroAngles( const char *tag, float seconds ) {
 
 void idMover::Event_SetMoverZOffset( float offset ) {
 	idVec3 destination;
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !spawnArgs.GetBool( "scripted_mover" ) || !spawnArgs.GetVector( "source_origin", NULL, destination ) ||
 		 !( offset >= -4096.0f && offset <= 4096.0f ) ) {
 		gameLocal.Warning( "JKX mover Z offset is invalid on '%s'", GetName( ) );
@@ -1577,8 +1575,7 @@ void idMover::Event_SetMoverZOffset( float offset ) {
 }
 
 void idMover::Event_RotateMover( const idVec3 &milliDegrees, float seconds ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !spawnArgs.GetBool( "scripted_mover" ) || !( seconds >= 0.0f && seconds <= 600.0f ) ) {
 		gameLocal.Warning( "JKX rotation is invalid on '%s'", GetName( ) );
 		idThread::ReturnInt( 0 );
@@ -1597,8 +1594,7 @@ void idMover::Event_RotateMover( const idVec3 &milliDegrees, float seconds ) {
 
 void idMover::Event_MoveToTag( const char *tag, float seconds ) {
 	idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !spawnArgs.GetBool( "scripted_mover" ) || destination == NULL ||
 		 !destination->spawnArgs.GetBool( "ref_tag" ) || !( seconds >= 0 && seconds <= 600 ) ) {
 		gameLocal.Warning( "JKX_MOVE_INVALID on '%s' (tag '%s', duration %g)", GetName( ), tag, seconds );
@@ -2027,7 +2023,7 @@ idMover::Event_Activate
 */
 void idMover::Event_Activate( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "roff_hall_break" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		if ( spawnArgs.GetBool( "roff_complete" ) ) {
 			Hide( );
 		}
@@ -2035,7 +2031,7 @@ void idMover::Event_Activate( idEntity *activator ) {
 	}
 	const char *callback = spawnArgs.GetString( "mover_use_function" );
 	if ( callback[ 0 ] != '\0' && spawnArgs.GetBool( "scripted_mover" ) && gameLocal.world != NULL &&
-		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		const function_t *function = FindTargetScript( callback, *this );
 		if ( function != NULL ) {
 			RunTargetScript( function, this, callback, *this );
@@ -3790,7 +3786,7 @@ idMover_Binary::Event_MatchActivateTeam
 static void ActivateDoorTarget( idMover_Binary &door, const char *key ) {
 	const char *target = door.spawnArgs.GetString( key );
 	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	idEntity *activator = door.GetActivator( );
@@ -4664,7 +4660,7 @@ void idDoor::Spawn( void ) {
 	abs_movedir[2] = idMath::Fabs( movedir[ 2 ] );
 	size = GetPhysics()->GetAbsBounds()[1] - GetPhysics()->GetAbsBounds()[0];
 	if ( spawnArgs.GetBool( "unpadded_travel" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		const idBounds &localBounds = GetPhysics( )->GetBounds( );
 		size						= localBounds[ 1 ] - localBounds[ 0 ];
 	}
@@ -5411,7 +5407,7 @@ void idDoor::Event_Activate( idEntity *activator ) {
 	int old_lock;
 	const char *supplyKey = spawnArgs.GetString( "supply_inventory_name" );
 	if ( supplyKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		if ( activator == NULL || !activator->IsType( idPlayer::Type ) || spawnArgs.GetBool( "supply_opened" ) ||
 			 GetMoverState( ) != MOVER_POS1 || gameLocal.time < spawnArgs.GetInt( "supply_retry_at" ) ) {
 			return;

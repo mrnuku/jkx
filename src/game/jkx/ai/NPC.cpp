@@ -981,7 +981,7 @@ void jkxNPC::UpdateWaypointOrder( ) {
 void jkxNPC::BindVoiceProfile( ) {
 	const char *profile = spawnArgs.GetString( "voice_profile" );
 	if ( profile[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const idDict *voice = gameLocal.FindEntityDefDict( va( "voice_%s", profile ), false );
@@ -1060,7 +1060,7 @@ void jkxNPC::UpdateFace( ) {
 	const idDeclModelDef *model = animator.ModelDef( );
 	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || IsHidden( ) || head.GetEntity( ) != NULL ||
 		 model == NULL || model->NumJointsOnChannel( ANIMCHANNEL_HEAD ) == 0 ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const jointHandle_t face = animator.GetJointHandle( "face" );
@@ -1217,7 +1217,7 @@ idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 void jkxNPC::RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !player || ( attacker != player && &victim != player ) || !attacker || gameLocal.isMultiplayer ||
-		 !gameLocal.world || idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
+		 !gameLocal.world || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const bool incoming = &victim == player;
@@ -1767,8 +1767,7 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 }
 
 bool jkxNPC::RangedChaseEnabled( ) const {
-	return !spawnArgs.GetBool( "no_enemy_chase" ) && gameLocal.world != NULL &&
-		   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	return !spawnArgs.GetBool( "no_enemy_chase" ) && gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
 }
 
 void jkxNPC::Event_HoldAnim( ) {
@@ -1785,9 +1784,9 @@ bool jkxNPC::HoldAnimation( bool upperOnly ) {
 	const int			  torsoJoints = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) : 0;
 	const int			  legJoints	  = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_LEGS ) : 0;
 	const int			  headJoints  = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_HEAD ) : 0;
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || model == NULL || aifl.dead ||
-		 torsoJoints <= 0 || torsoJoints + legJoints + headJoints != animator.NumJoints( ) || animation == NULL ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
+		 model == NULL || aifl.dead || torsoJoints <= 0 ||
+		 torsoJoints + legJoints + headJoints != animator.NumJoints( ) || animation == NULL ||
 		 animation->AnimNum( ) <= 0 || animation->NumFrames( ) <= 0 || ( upperOnly && legJoints <= 0 ) ||
 		 ( !upperOnly && !ScriptedBegin( false ) ) ) {
 		gameLocal.Warning( "JKX_ANIMATION_HOLD_UNAVAILABLE on '%s'", GetName( ) );
@@ -1825,9 +1824,8 @@ void jkxNPC::Event_PlayUpperAnim( const char *clip ) {
 
 bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 	const idDeclModelDef *model = animator.ModelDef( );
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || model == NULL ||
-		 GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ||
+		 model == NULL || GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
 		gameLocal.Warning( "JKX_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), clip );
 		return false;
 	}
@@ -1858,8 +1856,7 @@ static idEntity *FindActorTarget( const char *target ) {
 }
 
 void jkxNPC::Event_LookTarget( const char *target ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -1903,8 +1900,7 @@ void jkxNPC::Event_CaptureGoal( const char *target ) {
 }
 
 void jkxNPC::Event_WatchTarget( const char *target ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -1924,8 +1920,7 @@ void jkxNPC::Event_WatchTarget( const char *target ) {
 }
 
 void jkxNPC::Event_ViewTarget( const char *target ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -1961,8 +1956,7 @@ void jkxNPC::Event_ViewTarget( const char *target ) {
 }
 
 void jkxNPC::Event_SetNamedLeader( const char *target ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -1977,8 +1971,7 @@ void jkxNPC::Event_SetNamedLeader( const char *target ) {
 }
 
 void jkxNPC::Event_SetUseScript( float selection ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnFloat( 0.0f );
 		return;
 	}
@@ -1995,8 +1988,7 @@ void jkxNPC::Event_SetUseScript( float selection ) {
 }
 
 void jkxNPC::Event_SetNamedEnemy( const char *target ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -2204,8 +2196,7 @@ bool jkxNPC::UsesDefaultSleep( ) const {
 }
 
 void jkxNPC::Event_SetActor( const char *field, float value ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -2442,7 +2433,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 
 idEntity *jkxNPC::FindNavGoal( const char *goalName ) {
 	if ( goalName[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return NULL;
 	}
 	// Difficulty filtering can leave holes before an authored marker's entity slot.

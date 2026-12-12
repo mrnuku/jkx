@@ -1,6 +1,5 @@
 void idEntity::Event_UseNamedTarget( const char *target, const char *source ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		gameLocal.Error( "JKX authored USE requires JK2 single-player" );
 		return;
 	}
@@ -8,8 +7,7 @@ void idEntity::Event_UseNamedTarget( const char *target, const char *source ) {
 }
 
 void idEntity::Event_RemoveNamedTarget( const char *target, const char *source ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		gameLocal.Error( "JKX authored REMOVE requires JK2 single-player" );
 		return;
 	}
@@ -55,8 +53,7 @@ void idEntity::Event_RemoveNamedTarget( const char *target, const char *source )
 }
 
 void idEntity::Event_Kill( const char *target, const char *source ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		gameLocal.Error( "JKX authored KILL requires JK2 single-player" );
 		return;
 	}
