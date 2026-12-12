@@ -48,3 +48,5 @@ Academy [loading](../../references/OpenJK/code/cgame/cg_info.cpp#L823) uses a fi
 ### Movie decoder regression
 
 Both 5045f27ac1 and ba691fc29d added a checked read to `idCinematicLocal::InitFromFile`. After integration the second read replaced the file header with payload. Retain the first checked read and the independent replay seek. Staged Academy session playback passed for the crawl and two movies.
+
+**2026-12-12 · Academy cast.** The six primary doubles use the same `actor_fill_material` binding as playable characters. A dialogue run after regenerating the cast no longer rejected `SET_MORELIGHT` on cinematic Rosh and Jaden. Appearance remains unqualified. The separate student cast requires a decision on lit blended hair.

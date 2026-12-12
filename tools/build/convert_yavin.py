@@ -465,6 +465,12 @@ def refresh_scene(args):
                 if key not in previous:
                     owned.append(key)
             bindings = model_dependencies(game, (game / key for key in owned if key.endswith(".lwo")))
+            # New campaign brushes can introduce materials beyond the previous scene's inventory.
+            for folder in ("materials", "textures"):
+                for entry in (game / folder / "jk3").glob("yavin1_m[0-9]*"):
+                    for asset in (entry.rglob("*") if entry.is_dir() else [entry]):
+                        if asset.is_file():
+                            bindings.add(asset.relative_to(game).as_posix())
             bindings.update(campaign_audio(game, "yavin1"))
             owned.extend(sorted(bindings - previous.keys()))
             for key in owned:
@@ -495,11 +501,11 @@ def publish_cast(base, members, run, *, students_only=False):
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
     receipt = ROOT / ".tmp/jkx" / ("yavin-students.json" if students_only else "yavin-cast.json")
-    if receipt.exists():
-        for key, digest in json.loads(receipt.read_text()).items():
-            if sha256((installed / key).read_bytes()).hexdigest() != digest:
-                raise ValueError(f"Changed cast asset {key}")
-        return
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    for key, digest in previous.items():
+        if sha256((installed / key).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Changed cast asset {key}")
+    assets = installed if previous else game
     npc_text = "\n".join(read_member(source).decode("cp1252", errors="replace")
                          for key, source in members.items() if key.endswith(".npc"))
     roles = {"cin_luke": "luke", "cin_tavion": "tavion_scepter", "cin_alora": "alora", "cin_rebel": "rebel"}
@@ -517,9 +523,9 @@ def publish_cast(base, members, run, *, students_only=False):
         custom = re.search(r"(?im)^\s*customSkin\s+([\w|]+)", match[1])
         skins = custom[1].lower().split("|") if custom else ["model_default"]
         skin = "|".join(f"{directory}/{name}.skin" for name in skins)
-        if not (game / f"models/jk3/{actor}.md5mesh").exists():
+        if not (assets / f"models/jk3/{actor}.md5mesh").exists():
             steplog.append(CONVERT + ["skeletal-skin", str(base), directory + "/model.glm", humanoid, skin, actor, "actor-fill"])
-    if not students_only and not (game / "models/jk3/cin_datapad.md5mesh").exists():
+    if not students_only and not (assets / "models/jk3/cin_datapad.md5mesh").exists():
         steplog.append(CONVERT + ["skeletal-skin", str(base), "models/items/datapad.glm", "*default", "-", "cin_datapad"])
     clips = set()
     standard = set()
@@ -536,9 +542,11 @@ def publish_cast(base, members, run, *, students_only=False):
     meshes = steplog
     steplog = []
     for clip in sorted(clips):
-        if not (game / f"models/jk3/cin_{clip.lower()}.md5anim").exists():
+        if not (assets / f"models/jk3/cin_{clip.lower()}.md5anim").exists():
             steplog.append(CONVERT + ["skeletal-clip", str(base), "models/players/rosh_penin/model.glm",
                                        bank, "cin_" + clip.lower(), clip, "anatomical"])
+    if previous and (steplog or meshes):
+        raise ValueError("Incomplete published cinematic asset set")
     steplog.extend(meshes)
     for i in range(0, len(steplog), 6):
         run(f"academy-cast-{i}", [arg for cmd in steplog[i:i+6] for arg in cmd] + ["+quit"])
@@ -550,7 +558,7 @@ def publish_cast(base, members, run, *, students_only=False):
         # Cinematic doubles share meshes, not actor state or player gameplay.
         models.update(cin_jaden="jaden", cin_rosh="rosh_penin")
     for role, actor in models.items():
-        root = game if actor in roles else installed
+        root = assets if actor in roles else installed
         mesh = f"models/jk3/{actor}.md5mesh"
         require_file(root / mesh)
         index = (root / f"models/jk3/{actor}.q3anims").read_text().strip().strip('"')
@@ -567,16 +575,21 @@ def publish_cast(base, members, run, *, students_only=False):
             lines.append(f'anim {name} "{library[name]}"')
         for clip in sorted(clips):
             path = f"models/jk3/cin_{clip.lower()}.md5anim"
-            require_file(game / path)
+            require_file(assets / path)
             lines.append(f'anim {clip} "{path}"')
         lines += ["}", f"entityDef {role}", "{", '"spawnclass" "jkxNPC"', '"title" "jk3"',
-                  f'"model" "{role}_model"', '"health" "100"', '"team" "0"', '"cinematic" "1"',
+                  f'"model" "{role}_model"', '"health" "100"', '"team" "0"', '"cinematic" "1"', '"actor_fill_material" "1"',
                   '"passive" "1"', '"ignore_enemies" "1"', '"behavior" "bs_cinematic"', '"neverDormant" "1"', '"weapon_none" "1"',
                   '"mins" "-16 -16 0"', '"maxs" "16 16 64"', '"ik_numLegs" "0"',
-                  '"cinematic_datapad_model" "cin_datapad_model"', '"cinematic_hand_left_joint" "lhang_tag_bone"',
+                  '"cinematic_hand_props" "1"', '"cinematic_datapad_model" "cin_datapad_model"', '"cinematic_hand_left_joint" "lhang_tag_bone"',
                   '"cinematic_hand_left_offset" "0 0 0"', '"cinematic_hand_left_angles" "0 -90 0"', "}"]
     definition = "def/jk3_students.def" if students_only else "def/jk3_intro.def"
     (game / definition).write_bytes(("\n".join(lines) + "\n").encode("ascii"))
+    if previous:
+        if definition not in previous:
+            raise ValueError(f"Unowned cast declaration {definition}")
+        promote_scene(game, installed, [definition], previous, receipt)
+        return
     keys = [definition]
     for folder, pattern in (("models/jk3", "cin_*"), ("materials/jk3", "cin_*"),
                             ("textures/jk3", "cin_*"), ("def", "jk3_sight_cin_*.def")):
@@ -759,7 +772,8 @@ def main():
     def run(label, command):
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True)
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
+                         cinematics=args.step == "grid")
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
         if re.search(r"\*{3,}\s+leaked|(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):
             raise RuntimeError(f"Check {label} diagnostics")

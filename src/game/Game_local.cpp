@@ -9570,7 +9570,11 @@ bool idGameLocal::SetCinematicSkipScript( const char *scriptName, idThread &thre
 		}
 		return false;
 	}
-	if ( cinematicActiveScope != 0 || IsCinematicSkipRunning( ) || cinematicScopeSerial == 0x7fffffff ) {
+	// A running cinematic can change its skip destination after a movie.
+	// Keep the scope so previously launched actor tasks still cancel together.
+	const bool replace = cinematicActiveScope != 0;
+	if ( ( replace && thread.GetCinematicScope( ) != cinematicActiveScope ) || IsCinematicSkipRunning( ) ||
+		 ( !replace && cinematicScopeSerial == 0x7fffffff ) ) {
 		return false;
 	}
 	idEntity *runner = NULL;
@@ -9592,7 +9596,9 @@ bool idGameLocal::SetCinematicSkipScript( const char *scriptName, idThread &thre
 	// A finished skip can queue the next cinematic before its removal event runs.
 	cinematicSkipThread	 = 0;
 	cinematicSkipRunner	 = runner;
-	cinematicActiveScope = ++cinematicScopeSerial;
+	if ( !replace ) {
+		cinematicActiveScope = ++cinematicScopeSerial;
+	}
 	thread.SetCinematicScope( cinematicActiveScope );
 	return true;
 }
