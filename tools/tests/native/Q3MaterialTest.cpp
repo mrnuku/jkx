@@ -685,8 +685,8 @@ int MaterialFixtures( ) {
 	const char *attenuation = strstr( paneText, "blend gl_zero, gl_one_minus_src_color" );
 	const char *environment = strstr( paneText, "texgen reflect\ncubeMap" );
 	const char *border		= strstr( paneText, "blend blend" );
-	Check( attenuation && environment && border && attenuation < environment && environment < border &&
-			   !strstr( paneText, "blend specularmap" ),
+	Check( strstr( paneText, "qer_editorimage \"textures/test/pane\"" ) && attenuation && environment && border &&
+			   attenuation < environment && environment < border && !strstr( paneText, "blend specularmap" ),
 		   "security glass stage order or lighting changed" );
 	const unsigned char modifiedGlass[] = "textures/other/pane {\n{map base.tga}\n"
 										  "{map env.tga blendFunc add tcGen environment tcMod scroll .1 0}\n}";
@@ -872,6 +872,9 @@ int MaterialFixtures( ) {
 	Check( WriteMaterial( source, plan, "textures/test/video", videoPath, 1, videoFile, settings, diagnostic ),
 		   "native looping video write failed" );
 	videoFile.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( videoFile.bytes.Ptr( ) ),
+				   "qer_editorimage \"textures/editor/gui.tga\"" ),
+		   "video material needs a static editor image" );
 	Check( strstr( reinterpret_cast<const char *>( videoFile.bytes.Ptr( ) ),
 				   "blend add\nvideoMap loop \"video/jk2/material/screen.roq\"\n" ) != NULL,
 		   "native material lost the additive looping video stage" );
@@ -1089,6 +1092,8 @@ int MaterialFixtures( ) {
 	Check( WriteMaterial( source, plan, "textures/test/clipfield", images, 2, field, settings, diagnostic ),
 		   "forcefield material write failed" );
 	field.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( field.bytes.Ptr( ) ), "qer_editorimage" ),
+		   "additive field has no editor preview" );
 	Check( strstr( reinterpret_cast<const char *>( field.bytes.Ptr( ) ), "\nbounce\n" ),
 		   "forcefield material omitted its projectile reflection flag" );
 	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && !plan.sourceWaveDeform && !plan.sourceWater &&
@@ -1241,7 +1246,8 @@ int MaterialFixtures( ) {
 		   "native sky write failed" );
 	sky.bytes.Append( 0 );
 	const char *skyText = reinterpret_cast<const char *>( sky.bytes.Ptr( ) );
-	Check( strstr( skyText, "cameraCubeMap \"textures/test/cube\"\ntexgen skybox" ) &&
+	Check( strstr( skyText, "qer_editorimage \"textures/test/cube_forward.tga\"" ) &&
+			   strstr( skyText, "cameraCubeMap \"textures/test/cube\"\ntexgen skybox" ) &&
 			   strstr( skyText, "forceHighQuality\n" ) && !strstr( skyText, "diffusemap" ) &&
 			   !strstr( skyText, "bumpmap" ) && strstr( skyText, "noShadows\n" ),
 		   "sky generated a lit 2D receiver" );

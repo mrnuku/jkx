@@ -1488,10 +1488,15 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	int imageOffset = 0;
 	int entityModeStageCount = 0;
-	bool hasDiffuseStage	  = false;
+	const char *editorImage			 = plan.sourceSky ? resolvedImages[ 0 ] : NULL;
+	bool		plainDiffuse		 = false;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
-		hasDiffuseStage |= stage.diffuse;
+		// NetRadiant can infer a plain diffuse image, but not a Q4 image program,
+		// additive pass, video or cubemap. Prefer the base image over any glow.
+		if ( stage.diffuse ) {
+			plainDiffuse = stage.alphaTest != MATERIAL_ALPHA_LT128;
+		}
 		if ( !bspView_t::FloatIsFinite( stage.frameRate ) || stage.frameRate < 0 || stage.frameRate > 1000000 ||
 			 ( !stage.animated && ( stage.frameCount != 1 || stage.frameRate != 0 || stage.oneShot ) ) ||
 			 ( stage.video && !VideoStageSupported( stage, plan.stages.Num( ) ) ) ) {
@@ -1556,6 +1561,10 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 				 ( stage.video ? !VideoPath( image, checked, false )
 							   : strcmp( image, "_white" ) != 0 && !archiveView_t::Normalize( image, checked ) ) ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+			}
+			if ( frame == 0 && !stage.video && strcmp( image, "_white" ) != 0 &&
+				 ( editorImage == NULL || stage.diffuse ) ) {
+				editorImage = image;
 			}
 		}
 	}
@@ -1663,13 +1672,14 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	out.Text( nativeName );
 	out.Text( "\n{\n" );
-	if ( !hasDiffuseStage && plan.stages.Num( ) > 0 ) {
-		const materialStage_t &base = plan.stages[ 0 ];
-		if ( base.blend == MATERIAL_OPAQUE && !base.video && strcmp( resolvedImages[ 0 ], "_white" ) != 0 ) {
-			out.Text( "qer_editorimage \"" );
-			out.Text( resolvedImages[ 0 ] );
-			out.Text( "\"\n" );
+	if ( !plainDiffuse ) {
+		if ( editorImage == NULL ) {
+			editorImage = plan.stages.Num( ) && plan.stages[ 0 ].video ? "textures/editor/gui.tga"
+																	   : "textures/common/flatblack.tga";
 		}
+		out.Text( "qer_editorimage \"" );
+		out.Text( editorImage );
+		out.Text( "\"\n" );
 	}
 	if ( plan.sourceCrystalReflectionUv ) {
 		out.Text( "// Raven crystal reflection uses scaled mesh UVs in this conversion.\n" );

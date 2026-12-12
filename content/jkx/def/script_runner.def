@@ -1,8 +1,22 @@
+entityDef info_map_marker {
+	"inherit" "func_static"
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "0.25 0.8 1"
+	"editor_usage" "Hidden AI or script reference point. No model required."
+}
+
 entityDef script_runner {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
 	"spawnclass" "jkxScriptRunner"
 }
 
 entityDef cinematic_actor_spawner {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "0.4 0.9 0.4"
 	"spawnclass" "jkxCinematicSpawner"
 	"noclipmodel" "1"
 }
@@ -19,15 +33,24 @@ entityDef cinematic_hand_prop {
 }
 
 entityDef secret {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
 	"spawnclass" "rvTarget_SecretArea"
 	"secret" "1"
 }
 
 entityDef relay {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
 	"spawnclass" "jkxRelay"
 }
 
 entityDef post_hall_trail {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
 	"spawnclass" "jkxHallTrail"
 	"noclipmodel" "1"
 }
@@ -151,6 +174,9 @@ entityDef damage_fuel_pulse {
 }
 
 entityDef post_exit {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
 	"spawnclass" "idTarget_EndLevel"
 	"require_compiled_nextmap" "1"
 }
@@ -182,12 +208,18 @@ entityDef damage_tripmine_player_shot {
 }
 
 entityDef moving_beam_target {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
 	"spawnclass" "jkxMovingBeamTarget"
 	"noclipmodel" "1"
 	"cinematic" "1"
 }
 
 entityDef fixed_beam {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
 	"spawnclass" "jkxFixedBeam"
 	"noclipmodel" "1"
 	"external_beam_target" "1"
@@ -202,11 +234,17 @@ entityDef damage_fixed_beam {
 }
 
 entityDef cinematic_music {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
 	"spawnclass" "jkxCinematicMusic"
 	"noclipmodel" "1"
 }
 
 entityDef mouse_spawner {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "0.4 0.9 0.4"
 	"spawnclass" "jkxMouseSpawner"
 	"noclipmodel" "1"
 }
