@@ -21,9 +21,15 @@ Run [the fixture](../../tools/tests/jkx_mp_prediction.py) with the Quake 4 asset
 
 One impaired run ended with 298 E-11 ammo on client two and 297 on the server. At frame 1505 a stale snapshot cleared the predicted deadline. The owner now accepts native ammo, reserves and attack deadlines against the last non-duplicated command time. With the same loss, jitter and latency settings a subsequent correction adjusted 23406 to 23422 ms. Both clients and server reached 297, with 5553 and 1766 client replay ticks. This run measured 2602 of 4096 baseline bits. The impairment seed fixes packet draws, while scheduling and spawn assignment can vary.
 
+The style test exposed two independent acknowledgments. In the first impaired reproduction, snapshots preceding auto-ignition restarted the windup ten times. A separate two-client run showed blade travel on/off/on/off/on for a single toggle and attack. Slot selection travels as a reliable event and ignition travels with the attack command. Both must be acknowledged before overwriting local blade state. The existing sequence and processed command fields cover both without increasing the snapshot payload.
+
+A recovery ending at 27139 ms reappeared on the owner immediately before a fast cut at 27552 ms. The local weapon initially bound the strong clip while the server selected fast. Local presentation now checks the last new frame during rollback. Remote moves use server snapshot time because applying the owner's presentation clock to observers dropped short attacks. The fixture checks the first presented style after each recovery, including changes applied by replay.
+
+After correction, two clients at 50 ms latency, 10 ms jitter and 2% loss showed the same four cuts on server, owner and observer. Server and owner recorded one windup per style, blade on/off/on and matching primary strikes at 20560–20860, 25008–25275 and 28496–28796 ms. The fast follow-up ran from 28800 to 29050 ms. At 100 ms with the same jitter and loss, a rejected Speed recovered by client frame 554 after prediction on 536 and the retry succeeded. Peak measured baseline was 2743 of 4096 bits.
+
 Reliable Q4 impulses can arrive on the other side of a regeneration boundary. A run showed 45 energy locally versus 44 on the server at Speed activation. The fixture compares settled energy on the latest common active frame. Exact instantaneous agreement is still open. Retain the native event timestamp policy.
 
-Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, wall kicks against players, defense, held cut restart correction, locks and thrown sabers. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
+Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, wall kicks against players, defense, locks and thrown sabers. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
 
 ## Pit loopback bootstrap
 

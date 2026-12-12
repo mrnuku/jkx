@@ -49,6 +49,11 @@ public:
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
 	void PredictImpulse( int impulse );
+	void AcknowledgeSaberSelection( );
+
+	void PredictBladeState( ) {
+		bladeCommandTime = gameLocal.time;
+	}
 
 	int SaberStyle( ) const {
 		return predicted.style.saberAnimLevel;
@@ -67,14 +72,17 @@ public:
 	float ForceSpeedScale( );
 
 	bool AcceptAmmoSnapshot( ) const {
-		return !IsLocalClient( ) || ammoCommandTime >= inventory.ammoPredictTime;
+		return !IsLocalClient( ) || processedCommandTime >= inventory.ammoPredictTime;
 	}
 	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
 
 private:
 	jkx::predictionState_t predicted;
 	int					   weaponChargeSubtractTime = 0;
-	int					   ammoCommandTime			= 0;
+	int					   bladeCommandTime			= 0;
+	int					   bladeImpulseSequence		= 0;
+	int					   loggedSaberStyle			= 0;
+	int					   processedCommandTime		= 0;
 
 	struct impulse_t {
 		int life	 = 0;

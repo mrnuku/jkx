@@ -2,7 +2,7 @@
 
 ## JK2MP style cycling
 
-Cmd_SaberAttackCycle_f and WP_SaberPositionUpdate map to saberStyle_t and PredictImpulse. A second request advances the queue. The draw level changes immediately and execution waits for recovery. The --styles two-client run observed BOTH_A2__R__L, BOTH_A3__R__L and BOTH_A1__R__L in order at all endpoints. First-cut correction timing remains open in the MP report. The fixture uses _impulse59 and leaves SP saberStyle and interactive bindings unchanged.
+Cmd_SaberAttackCycle_f and WP_SaberPositionUpdate map to saberStyle_t and PredictImpulse. A second request advances the queue. The draw level changes immediately and execution waits for recovery. The --styles two-client run observed BOTH_A2__R__L, BOTH_A3__R__L and BOTH_A1__R__L in order at all endpoints. The follow-up [MP trace](jkx-mp-parity.md) verifies one primary strike and windup per style after separating reliable toggle acknowledgment from attack time. ReadHeldMove checks recovery against local presentation time for the owner and server time for observers. The fixture uses _impulse59 and leaves SP saberStyle and interactive bindings unchanged.
 
 ## JK2MP held moves and contact
 
