@@ -4521,6 +4521,10 @@ composite model.
 ==============
 */
 void idPlayer::UpdateModelSetup( bool forceReload ) {
+	// The Outcast body and its joint bindings come from the network entity definition.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		return;
+	}
 	const idDict* dict;
 	const char* uiKeyName = NULL;
 	const char* defaultModel = NULL;
@@ -22814,6 +22818,9 @@ const char* idPlayer::GetSpawnClassname ( void ) {
 
 	// Multiplayer
 	if ( gameLocal.isMultiplayer ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+			return "player_outcast_mp";
+		}
 		return "player_marine_mp";
 	}
 	

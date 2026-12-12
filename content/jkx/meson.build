@@ -96,6 +96,7 @@ runtime_data = [
   ['def', 'gonk.def'],
   ['def', 'galak_mech.def'],
   ['def', 'player_pit2.def'],
+  ['def', 'player_outcast.def'],
   ['def', 'forcegem.def'],
   ['def', 'mouse.def'],
   ['effects', 'force_arc.fx'],
