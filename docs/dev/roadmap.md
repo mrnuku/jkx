@@ -349,6 +349,8 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
+The [gameplay inventory](jkx-gameplay-inventory.md) links the eleven Outcast crosswalks, SDK ownership and remaining review coverage.
+
 Authored-light subgroups now admit only overlapping point lights with matching
 normalized source RGB. Spotlights remain independent. Canonical material-role
 recognition was also corrected after the naming refactor, restoring the
