@@ -71,6 +71,8 @@ def main():
             for event in ("START", "STOP"):
                 if re.findall(rf"JKX_VIDEO_{event} name=(\w+)", log) != list(MOVIES):
                     raise RuntimeError(f"Unexpected {event} sequence")
+            if re.findall(r"JKX_VIDEO_STOP name=(\w+) reason=complete ", log) != list(MOVIES):
+                raise RuntimeError("Movie session ended before normal completion")
         print("Compiled", *PROGRAMS)
     finally:
         unit.unlink(missing_ok=True)
