@@ -3116,7 +3116,10 @@ bool idDeclModelDef::LoadAnimationLibrary( ) {
 				flags.prevent_idle_override = true;
 				anim->SetAnimFlags( flags );
 			}
-			anims.Append( anim );
+			// Publish both keys immediately so later library records also see this clip.
+			const int animIndex = anims.Append( anim );
+			animFullNameHash.Add( animFullNameHash.GenerateKey( anim->FullName( ), true ), animIndex );
+			animNameHash.Add( animNameHash.GenerateKey( anim->Name( ), true ), animIndex );
 		}
 	}
 	return records > 0 && !clips.HadError( );
