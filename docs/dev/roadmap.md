@@ -351,6 +351,8 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 Qualify runtime title selection and Yavin alongside Outcast using the [single-player evidence](jkx-sp-parity.md). The opening and all three authored cinematic skips reach Rosh in Yavin1b. Native navigation and both tree strikes run. Keep companion crossings open.
 
+Classic now selects the campaign HUD. Complete the [Academy Moves page](jkx-saber-source-inventory.md#deferred-academy-moves-page) with dual and staff saber support.
+
 The [gameplay inventory](jkx-gameplay-inventory.md) links fourteen four-reference crosswalks, SDK ownership and [multiplayer findings](jkx-mp-parity.md).
 
 Authored-light subgroups now admit only overlapping point lights with matching

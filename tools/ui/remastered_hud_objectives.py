@@ -380,6 +380,45 @@ def close_prompt(doc: HudDocument) -> dict:
     return group
 
 
+def academy_pad(doc: HudDocument, page) -> list:
+    """Academy SP ui/datapad*.menu. Moves is deferred with Academy saber demonstrations."""
+    x = S(doc.number("datapad_x"))
+    y = S(doc.number("datapad_y"))
+
+    def label(key, value, cx, baseline, width, size, colour):
+        node = text_box(key, "#str_230007", face="lowpixel", size=size, colour=rgb(colour),
+                        baseline=u(baseline), center=u(cx), width=u(width))
+        node["properties"]["display"] = ui.keyword("block")
+        doc.bind(key + ".text", key, "text", S(doc.string(value)))
+        return node
+
+    def inside(left, top, w, h):
+        return AND(op(">=", x, left), op("<", x, left+w), op(">=", y, top), op("<", y, top+h))
+
+    controls = [label("ja-title", "datapad_title", 320, 25, 300, 30, "#8CDAFF")]
+    details = []
+    for tab, tint in ((1, "#DFB71F"), (3, "#849BDD")):
+        key = f"ja-description{tab}"
+        description = wrapped(key, "#str_230007", face="lowpixel", size=20, colour=rgb(tint),
+                              x=40, width=560, baseline=66, lines=15)
+        description["properties"]["white-space"] = ui.keyword("pre-line")
+        doc.bind(key + ".text", key, "text", S(doc.string("datapad_desc")))
+        doc.show(key, op("==", page, tab))
+        details.append(description)
+    details.append(label("ja-amount", "datapad_amount", 320, 411, 80, 20, "#8CDAFF"))
+    controls.append(full("ja-detail", details))
+    doc.show("ja-detail", op("!=", page, 0))
+    for tab, left in ((0, 20), (1, 140), (3, 260), (4, 500)):
+        key = f"ja-tab{tab}"
+        hover = inside(left, 420, 120, 25)
+        for active, colour in ((False, "#FFAE00"), (True, "#FFFFFF")):
+            name = key + ("-active" if active else "-normal")
+            controls.append(label(name, f"datapad_tab{tab}", left+60, 439, 120, 21, colour))
+            lit = OR(hover, op("==", page, tab))
+            doc.show(name, lit if active else NOT(lit))
+    return controls
+
+
 def classic_mission(doc: HudDocument) -> dict:
     """Retail datapadmission.menu and MissionInformation_Draw, on their centered 640x480 canvas."""
     blue = rgb("#829BD8")
@@ -443,7 +482,7 @@ def classic_mission(doc: HudDocument) -> dict:
         icon = picture(node, "", {**ui.absolute(left=u(cx-size/2), top=u(330-size/2), width=u(size), height=u(size)),
                                  "image-offset-x": num(0), "display": ui.keyword("none")}, fit="fill")
         image = S(doc.string(f"datapad_icon{i}"))
-        doc.bind(node + ".image", node, "image", image)
+        doc.bind(node + ".image", node, "image", sel(S(doc.boolean("datapad_academy")), "", image))
         doc.show(node, op("!=", image, ""))
         details.append(icon)
     descriptions = []
@@ -481,7 +520,14 @@ def classic_mission(doc: HudDocument) -> dict:
     cursor = artwork("datapad-pointer", "cursor1", 0, 0, 48, 48)
     for prop, axis in (("left", "x"), ("top", "y")):
         doc.bind("datapad-pointer." + prop, "datapad-pointer", prop, op("*", u(1), S(doc.number("datapad_" + axis))))
-    panel = anchor(doc, "cc", [frame, heading, listing, empty, content, *buttons, cursor], scale=1, ident="mission-canvas")
+    academy = S(doc.boolean("datapad_academy"))
+    frame["properties"]["display"] = ui.keyword("block")
+    doc.show("datapad-frame", NOT(academy))
+    outcast = full("outcast-controls", [content, *buttons, cursor])
+    jedi = full("academy-controls", academy_pad(doc, page))
+    doc.show("outcast-controls", NOT(academy))
+    doc.show("academy-controls", academy)
+    panel = anchor(doc, "cc", [frame, heading, listing, empty, outcast, jedi], scale=1, ident="mission-canvas")
     # Outcast stretches the complete 640x480 menu across the framebuffer.
     for binding in doc.bindings:
         if binding["id"] == "mission-canvas.scale":
