@@ -133,3 +133,7 @@ Both 1.57 command tables assign 46 and 47 to SIGNAL and WAITSIGNAL. [Academy sig
 [CheckLoop](../../references/OpenJK/code/icarus/Sequencer.cpp) resamples on entry, truncates and always enters the body once. [Q3Icarus](../../src/tools/q3converter/Q3Icarus.cpp) supports bounded integer ranges, including the student's nested random 0–3. Actor spawn translation allows a cooperative root loop with a health guard. Generic foreground translation still rejects it. Only script compilation was verified for the student actors.
 
 [Academy client initialization](../../references/OpenJK/code/game/g_client.cpp) names the player alias player. The native script runner for source 97 resolves player_setup by USE, then the qualified Academy AFFECT reaches Jaden. Academy-exclusive Force resets accept zero only. No active drain, protection, absorption, rage or sight is provided.
+
+### Yavin dependency audit · 2026-12-12
+
+Shared ICARUS opcodes have title-specific operands. Follow opening → intro → intro2 and all three skip callbacks. A nested translation failure leaves the outer runner unavailable. See Academy [Set](../../references/OpenJK/code/game/Q3_Interface.cpp#L8227). [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.

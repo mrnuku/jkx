@@ -35,3 +35,7 @@ Mission identity is read before script initialization. Actor spawn arguments ove
 ### Mission lifetime · 2026-12-12
 
 [Single-process fixture](../../tools/tests/jkx_title_runtime.py) with --switch checked Kejim Post → Yavin1 → Yavin1 reload → Pit → Pit2. The restored player and both duelists retained effective titles. The two Pit maps selected the Outcast player model again. This verifies map selection, restored actor identities and the player binding. It does not check every inventory slot, global script variable, Force rank or UI timer. The previous JKX save layout is incompatible.
+
+### Yavin dependency audit · 2026-12-12
+
+The native map transition must resolve end_level to jk3/yavin1b and preserve Academy progression. The next retail exit points to academy1. Check mission-local signals and script globals at both fresh load and restore. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.

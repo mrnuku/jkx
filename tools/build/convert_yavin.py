@@ -40,25 +40,72 @@ def read_member(source):
         return archive.read(name)
 
 
-def script_inventory(data):
+def script_blocks(data):
     """Count original ICARUS blocks without treating a decoded block as executable."""
     if data[:8] != struct.pack("<4sf", b"IBI\0", 1.57):
         raise ValueError("Unexpected ICARUS version")
     pos = 8
-    blocks = collections.Counter()
     while pos < len(data):
         opcode, count, flags = struct.unpack_from("<iiB", data, pos)
         pos += 9
         if not 0 <= count <= 4096:
             raise ValueError("Invalid ICARUS block")
-        blocks[opcode] += 1
+        offset = pos - 9
+        args = []
         for _ in range(count):
             _, size = struct.unpack_from("<ii", data, pos)
             pos += 8
             if not 0 <= size <= len(data) - pos:
                 raise ValueError("Invalid ICARUS operand")
+            raw = data[pos:pos + size]
+            args.append(raw[:-1].decode("ascii") if re.fullmatch(rb"[ -~]+\x00", raw) else "")
             pos += size
-    return blocks
+        yield offset, opcode, args
+
+
+def script_inventory(data):
+    return collections.Counter(op for _, op, _ in script_blocks(data))
+
+
+def program_edges(data):
+    for offset, op, args in script_blocks(data):
+        if not args:
+            continue
+        kind = {19: "affect", 20: "sound", 30: "use", 32: "script", 48: "play"}.get(op)
+        if op == 26:
+            field = args[0].upper()
+            kind = ("script" if field.endswith("SCRIPT") else "movie" if field == "SET_VIDEO_PLAY"
+                    else "animation" if field.startswith("SET_ANIM_") and "HOLDTIME" not in field else "setter")
+        if kind:
+            value = args[0] if op in (19, 30, 32) else args[-1]
+            if kind == "script" and value.lower() not in ("", "null", "none"):
+                value = "scripts/" + value.casefold().removesuffix(".ibi") + ".ibi"
+            yield {"offset": offset, "kind": kind, "field": args[0] if op == 26 else "", "value": value}
+
+
+def map_dependencies(stem, maps, entities):
+    scene = maps / f"{stem}.map"
+    if not scene.exists():
+        scene = RUNTIME / "jkx/maps/jk3" / scene.name
+    converted = collections.defaultdict(list)
+    for block in re.findall(r'^\{\n((?:"[^\n]+\n)+)', scene.read_text(encoding="utf-8"), re.M):
+        fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', block, re.M))
+        index = fields.get("q3_source_entity", "0" if fields.get("classname") == "worldspawn" else "")
+        if index.isdecimal():
+            converted[int(index)].append(fields)
+    aliases = collections.defaultdict(list)
+    for i, entity in enumerate(entities):
+        for key, value in entity["pairs"]:
+            if key.lower() in ("targetname", "npc_targetname", "script_targetname"):
+                aliases[value.casefold()].append(i)
+    for i, entity in enumerate(entities):
+        original = {k.lower(): v for k, v in entity["pairs"]}
+        outputs = converted.get(i, [])
+        yield {"index": i, "source": original, "converted": outputs,
+               "unverifiedProperties": sorted(k for k, v in original.items()
+                                              if not any(d.get(k) == v or d.get("source_" + k) == v for d in outputs)),
+               "targets": {v: sorted(set(aliases[v.casefold()])) for k, v in original.items()
+                           if re.fullmatch(r"target[0-9]*", k)}}
 
 
 def scene_entities(stem, maps):
@@ -110,8 +157,21 @@ def inventory(stem, members, maps):
             if key.lower().endswith("script") and value:
                 name = "scripts/" + value.casefold().removesuffix(".ibi") + ".ibi"
                 references[name].append([index, key])
-    return {"entities": actors, "unboundScriptsByOpcode": scripts, "unboundReferences": references,
-            "missingScripts": sorted(set(references) - members.keys()),
+    edges = {key: list(program_edges(read_member(members[key]))) for key in scripts}
+    pending = list(references)
+    reachable = set()
+    while pending:
+        name = pending.pop()
+        if name in reachable:
+            continue
+        reachable.add(name)
+        if name not in edges and name in members:
+            edges[name] = list(program_edges(read_member(members[name])))
+        pending.extend(e["value"] for e in edges.get(name, []) if e["kind"] == "script"
+                       and e["value"].startswith("scripts/"))
+    return {"sourceBindings": list(map_dependencies(stem, maps, entities)), "programDependencies": edges,
+            "reachableScripts": sorted(reachable), "entities": actors, "unboundScriptsByOpcode": scripts, "unboundReferences": references,
+            "missingScripts": sorted(reachable - members.keys()),
             "sharedSignals": {"46": "SIGNAL", "47": "WAITSIGNAL"}}
 
 

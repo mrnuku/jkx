@@ -4,6 +4,8 @@ Compare the local Academy and Outcast SP references at 260c59c2 with the current
 
 [Player](jkx-player-source-inventory.md) · [Combat](jkx-combat-source-inventory.md) · [World](jkx-world-source-inventory.md) · [Presentation](jkx-presentation-source-inventory.md) · [Systems](jkx-systems-source-inventory.md) · [Npc](jkx-npc-source-inventory.md) · [Jedi](jkx-jedi-source-inventory.md) · [Saber](jkx-saber-source-inventory.md) · [Weapon](jkx-weapon-source-inventory.md) · [Force](jkx-force-source-inventory.md) · [Mission](jkx-mission-source-inventory.md)
 
+[Yavin dependency inventory](jkx-sp-parity.md#academy-mission-dependencies) covers both Academy scenes and ICARUS programs.
+
 Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. The local JSON records start line, kind, name and end line for definitions, fields, prototypes, variables, parameters, enums, constants and calls. The C++ syntax parser sees inactive branches and macros. Counts describe source coverage, not verified behavior. The owner is a starting point for mixed files.
 
 Cited counts function starts with an exact line reference in the eleven crosswalks. SDK touched counts functions intersecting at least one current upstream-diff line. This includes modifications inside inherited functions and excludes pure deletions. Uncited headers are split by the presence of parsed function bodies. Fields exclude method prototypes. Missing specialized AI uses the non-Jedi dispatch audit. A Q4 replacement names the host service, without claiming that every retail decision in the file is represented.
