@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP ascent replay
+
+One local client and the dedicated server activated levitation on frame 517, reached Z 400.71 from 192.25 and spent 10 energy. The client ran 475 replay ticks. Native rank 0-3 cost and release checks and the five-test JKX suite passed. Directional acrobatics and missing MP animation bindings remain open.
+
 ## Multiplayer prediction ownership
 
 JK2MP PM_CheckJump uses takeoff height, command time and held input. The height limits are 32/96/192/384 units. Q4 supplies ground contacts and integration. Academy PM_CheckJump has additional wall and vehicle restrictions. Verify them before sharing acrobatic decisions.

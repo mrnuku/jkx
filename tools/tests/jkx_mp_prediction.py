@@ -46,7 +46,7 @@ def launch(args, role, options, commands):
                     r_borderless=0, r_borderlessDefaultMigrated=1, r_mode=-1, r_screen=1,
                     r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
                     win_xpos=args.x + (1320 if role == 'client2' else 0), win_ypos=80,
-                    r_swapInterval=0, com_maxfps=60)
+                    d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
     settings.update(options)
     exe = 'ded' if role == "server" else 'client'
     cmd = [RUNTIME / f"openQ4-{exe}_x64.exe"]
@@ -66,6 +66,21 @@ def wait(proc, log, token, timeout=60, server=None):
             break
         time.sleep(0.25)
     raise RuntimeError(f"Missing {token} in {log}")
+
+
+def check_jump(log, slot):
+    states = [dict(re.findall(r"(\w+)=([-\d.]+)", line))
+              for line in log.read_text(errors="replace").splitlines()
+              if line.startswith(f"JKX_MOVE client={slot} ")]
+    airborne = [s for s in states if s["force"] == "1"]
+    if not airborne or min(int(s["energy"]) for s in airborne) >= 100:
+        raise RuntimeError(f"No Force jump cost on {log}")
+    if states[-1]["force"] != "0" or states[-1]["jump"] != "0":
+        raise RuntimeError(f"No landing on {log}")
+    result = (airborne[0]["frame"], max(float(s["z"]) for s in airborne),
+              min(int(s["energy"]) for s in airborne))
+    print(log.parents[2].name, slot, result, "replayed", sum(s["replay"] == "1" for s in states))
+    return result
 
 
 def run(args):
@@ -103,8 +118,14 @@ def run(args):
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
         wait(proc, path, "PREDICT_END", server=server)
-        if "cannot be changed in multiplayer" in path.read_text(errors="replace"):
-            raise RuntimeError("Movement input rejected")
+        for slot in range(args.clients):
+            path = OUT / f"client{slot+1}/jkx/logs/prediction.log"
+            if "cannot be changed in multiplayer" in path.read_text(errors="replace"):
+                raise RuntimeError("Movement input rejected")
+            local = check_jump(path, slot)
+            authority = check_jump(log, slot)
+            if not (args.latency or args.drop or args.jitter) and local != authority:
+                raise RuntimeError(f"Clean loopback diverged {local} vs {authority}")
         print(log)
     finally:
         for job in reversed(jobs):
