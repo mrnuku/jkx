@@ -7,9 +7,9 @@ Source comparison against OpenJK 260c59c2. Read each row from the retail decisio
 | ID | Outcast SP | JKX | State and execution |
 |---|---|---|---|
 | D01 | [`G_Damage`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794), [`CheckArmor`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4303) | [`idPlayer::CalcDamagePoints`](../../src/game/Player.cpp#L15156), [`SplitShieldDamage`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L225), [`idPlayer::DamageAtContact`](../../src/game/Player.cpp#L15298) | Honor noArmor first. Ordinary shields above half max health absorb up to available armor. At or below half, round 40% up. One point spends one shield and still costs one health. shieldSpent and healthDamage are separate integer outputs. |
-| D02 | [`G_GetHitLocation`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1232) | [`idActor::Damage`](../../src/game/Actor.cpp#L3151), [`idActor::GetDamageForLocation`](../../src/game/Actor.cpp#L3705) | Q4 joint handles identify posed regions. Damage scaling belongs to the actor or weapon path. A joint index is not a retail surface number. |
+| D02 | [`G_GetHitLocation`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1232) | [`idActor::Damage`](../../src/game/Actor.cpp#L3156), [`idActor::GetDamageForLocation`](../../src/game/Actor.cpp#L3710) | Q4 joint handles identify posed regions. Damage scaling belongs to the actor or weapon path. A joint index is not a retail surface number. |
 | D03 | [`G_Dismember`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1780) | [`jkxSeveredLimb::RecordLocationDamage`](../../src/game/jkx/entity/SeveredLimb.cpp#L192), [`jkxSeveredLimb::Capture`](../../src/game/jkx/entity/SeveredLimb.cpp#L211), [`jkxSeveredLimb::Detach`](../../src/game/jkx/entity/SeveredLimb.cpp#L253) | Accumulate by hit location, retain the pose before detachment and hand motion to Q4 physics. World impact and travel are distinct from joint-local transforms. |
-| D04 | [`player_die`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L3335) | [`idPlayer::Killed`](../../src/game/Player.cpp#L14911), [`jkxNPC::Killed`](../../src/game/jkx/ai/NPC.cpp#L127) | Death splits into controlled player and NPC callbacks. Check the attacker, damage and location before cleanup. Corpses remain separate physics targets. |
+| D04 | [`player_die`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L3335) | [`idPlayer::Killed`](../../src/game/Player.cpp#L14911), [`jkxNPC::Killed`](../../src/game/jkx/ai/NPC.cpp#L136) | Death splits into controlled player and NPC callbacks. Check the attacker, damage and location before cleanup. Corpses remain separate physics targets. |
 
 ## Limits and verification
 
@@ -32,3 +32,16 @@ Outcast [`CheckArmor`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4303) 
 ### Ordinary shield damage · 2026-12-12
 
 Both SP CheckArmor implementations use full protection over half maximum health and round 40% up below it. The single-point hit still spends a shield point and passes damage. Shared jkx::SplitShieldDamage retains the existing arithmetic and native fixtures. Compare [Outcast](../../references/OpenJK/codeJK2/game/g_combat.cpp) with [Academy](../../references/OpenJK/code/game/g_combat.cpp). Academy mod-specific exceptions and NPC shield behavior are outside that common branch.
+
+<!-- variants -->
+## Four-way source candidates
+
+Exact leaf names from cited retail definitions and subsystem entry points. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).
+
+| Function | JK2SP | JK2MP | JK3SP | JK3MP | JKX / SDK |
+|---|---|---|---|---|---|
+| `CheckArmor` | [g_combat.cpp L4303](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4303) | [g_combat.c L1633](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c#L1633) | [g_combat.cpp L4832](../../references/OpenJK/code/game/g_combat.cpp#L4832) | [g_combat.c L2926](../../references/OpenJK/codemp/game/g_combat.c#L2926) | - |
+| `G_Damage` | [g_combat.cpp L4794](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794) | [g_combat.c L2172](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c#L2172) | [g_combat.cpp L5487](../../references/OpenJK/code/game/g_combat.cpp#L5487) | [g_combat.c L4425](../../references/OpenJK/codemp/game/g_combat.c#L4425) | - |
+| `G_Dismember` | [g_combat.cpp L1780](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1780) | [g_combat.c L1897](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c#L1897) | [g_combat.cpp L1966](../../references/OpenJK/code/game/g_combat.cpp#L1966) | [g_combat.c L3341](../../references/OpenJK/codemp/game/g_combat.c#L3341) | - |
+| `G_GetHitLocation` | [g_combat.cpp L1232](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1232) | [g_combat.c L151](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c#L151) | [g_combat.cpp L1319](../../references/OpenJK/code/game/g_combat.cpp#L1319) | [g_combat.c L65](../../references/OpenJK/codemp/game/g_combat.c#L65) | - |
+| `player_die` | [g_combat.cpp L3335](../../references/OpenJK/codeJK2/game/g_combat.cpp#L3335) | [g_combat.c L1233](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c#L1233) | [g_combat.cpp L3610](../../references/OpenJK/code/game/g_combat.cpp#L3610) | [g_combat.c L2092](../../references/OpenJK/codemp/game/g_combat.c#L2092) | - |
