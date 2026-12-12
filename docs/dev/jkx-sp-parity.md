@@ -4352,3 +4352,7 @@ Tagless Academy camera regression — `jkx_title_runtime.py --switch` lost both 
 Yavin1b `jkx_yavin_companion.py --exercise` — #616 loaded at (−31.98, −4151.81, 449.76), health 100. Before and after save/load `npc_roshFollow` reported bryar, pull 1 and impact suppression 1. Imported 53 Rosh voice samples. Direct activation of #94 reached the two camera tags but failed at `BOTH_CIN_46` in the base animation library. Missing targets included howlerwaitspawn, treefall3 and rh_player. Six deferred runners in the scene log are #20, #42, #59, #230, #319 and #320. No normal-route claim.
 
 Rosh clip and movement follow-up — direct #94 after save/load verified BOTH_CIN_46 on both channels and the rescue objective. The first run with ordinary stationary aliases left him at (−31.98, −4151.81, 449.76) even with goal #617. With anatomical root translation at the Academy NPC defaults (walk 90, run 300), the rerun reached (698.97, −3797.31, 329.27) moving toward #617, neither blocked nor unreachable. This measures approach only.
+
+### 2026-12-12 · Yavin1b environment
+
+The scene with tree brush entities, player start trigger and environmental runners compiled and published at one bounce (2,740 valid probes of 4,052). This establishes conversion only. Howlers_talk, rosh_puzzle, Rosh_door, outro, getDown and preGetDown remain unresolved runners.

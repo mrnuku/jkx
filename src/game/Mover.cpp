@@ -2022,6 +2022,14 @@ idMover::Event_Activate
 ================
 */
 void idMover::Event_Activate( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "toggle_mover" ) && spawnArgs.GetBool( "scripted_mover" ) ) {
+		if ( IsHidden( ) ) {
+			Show( );
+		} else {
+			Hide( );
+		}
+		return;
+	}
 	if ( spawnArgs.GetBool( "roff_hall_break" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		if ( spawnArgs.GetBool( "roff_complete" ) ) {

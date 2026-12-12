@@ -422,6 +422,11 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n\"source_script_targetname\" \"" );
 	out.Text( trigger.scriptTargetName );
 	if ( trigger.triggerHurtDamage > 0 ) {
+		if ( settings.academyScene && trigger.inactive && trigger.triggerHurtDamage == 5000 ) {
+			out.Text( "\"\n\"on\" \"0\"\n\"delay\" \"0.1\"\n\"def_damage\" \"damage_crushing_tree\"\n" );
+			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
+				   out.Text( "}\n" );
+		}
 		if ( trigger.triggerFalling ) {
 			out.Text( "\"\n\"falling_hurt\" \"1\"\n\"on\" \"1\"\n\"delay\" \"" );
 			out.Scalar( trigger.wait );
@@ -1897,6 +1902,34 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.environmentEffect[ 0 ] ) {
+			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_fx_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"fx\" \"" );
+			out.Text( runner.environmentEffect );
+			out.Text( "\"\n\"fx_runner\" \"1\"\n\"fuel_pulse\" \"1\"\n\"fuel_delay\" \"200\"\n\"loop\" "
+					  "\"0\"\n\"noclipmodel\" \"1\"\n" );
+			out.Text( runner.inactive ? "\"start_on\" \"0\"\n" : "\"start_on\" \"1\"\n" );
+			if ( !runner.effectDamage ) {
+				out.Text( "\"fuel_visual_only\" \"1\"\n" );
+			}
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "\"rotation\" \"" );
+			for ( int j = 0; j < 9; ++j ) {
+				if ( j ) {
+					out.Text( " " );
+				}
+				out.Scalar( runner.aimedEffectAxis[ j ] );
+			}
+			if ( !out.Text( "\"\n}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.actorSpawnDef[ 0 ] != '\0' ) {
 			out.Text( runner.actorSpawnCombat
 						  ? "{\n\"classname\" \"combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_"
@@ -2950,6 +2983,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.scriptedMover ) {
 				out.Text( runner.collisionOnlyMover ? "\"\n\"cinematic\" \"1\"\n" : "\"\n" );
 				out.VectorKey( "origin", runner.origin );
+				if ( runner.inactive ) {
+					out.Text( "\"hide\" \"1\"\n\"toggle_mover\" \"1\"\n" );
+				}
 				if ( runner.moverUseCallback ) {
 					out.VectorKey( "source_origin", runner.origin );
 					out.Text( "\"mover_use_function\" \"icarus_danger_block_move\"\n"
