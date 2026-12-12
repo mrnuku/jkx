@@ -562,15 +562,20 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 	return GetEffect( attack, "fx_impact", trace.c.materialType );
 }
 
+static bool UsesJediReserves( ) {
+	return gameLocal.world &&
+		   ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP );
+}
+
 bool rvWeapon::UsesMetalBoltAmmo( ) const {
-	return owner != NULL && idPlayer::UsesJediMovementBounds( ) && spawnArgs.GetBool( "metal_bolt_ammo" );
+	return owner != NULL && UsesJediReserves( ) && spawnArgs.GetBool( "metal_bolt_ammo" );
 }
 
 // The authored stations and campaign persistence already own these
 // reserves. Weapon spending and HUD queries use the same live dictionary.
 const char *rvWeapon::ReserveKey( int &maximum ) const {
 	maximum = 0;
-	if ( owner != NULL && idPlayer::UsesJediMovementBounds( ) ) {
+	if ( owner != NULL && UsesJediReserves( ) ) {
 		if ( spawnArgs.GetBool( "tripmine_ammo" ) ) {
 			maximum = TRIPMINE_AMMO_MAX;
 			return "ammo_tripmine";
@@ -580,7 +585,7 @@ const char *rvWeapon::ReserveKey( int &maximum ) const {
 			return "ammo_detpack";
 		}
 	}
-	if ( owner != NULL && idPlayer::UsesJediMovementBounds( ) && spawnArgs.GetBool( "thermal_ammo" ) ) {
+	if ( owner != NULL && UsesJediReserves( ) && spawnArgs.GetBool( "thermal_ammo" ) ) {
 		maximum = 10;
 		return "ammo_thermal";
 	}
@@ -588,7 +593,7 @@ const char *rvWeapon::ReserveKey( int &maximum ) const {
 		maximum = 400;
 		return "ammo_metal_bolts";
 	}
-	if ( owner != NULL && idPlayer::UsesJediMovementBounds( ) && spawnArgs.GetBool( "power_cell_ammo" ) ) {
+	if ( owner != NULL && UsesJediReserves( ) && spawnArgs.GetBool( "power_cell_ammo" ) ) {
 		maximum = 300;
 		return "ammo_powercell";
 	}

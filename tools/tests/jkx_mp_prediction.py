@@ -83,6 +83,26 @@ def check_jump(log, slot):
     return result
 
 
+def check_combat(path, server, slot):
+    results = []
+    for trace in (path, server):
+        data = trace.read_text(errors="replace")
+        casts = re.findall(rf"JKX_CAST slot={slot} .*?replay=0 impulse=56 energy=(\d+)", data)
+        if len(casts) != 2 or (trace == server and casts[0] != casts[1]):
+            raise RuntimeError(f"Speed activation or cancellation failed on {trace}: {casts}")
+        settled = {int(frame): int(energy) for frame, energy in re.findall(
+            rf"JKX_MOVE client={slot} life=\d+ frame=(\d+).*?energy=(\d+) speed=[1-9]\d*", data)}
+        ammo = [int(a) for a in re.findall(rf"JKX_TRIGGER slot={slot} .*?weapon=1 ammo=(\d+)", data)]
+        if not ammo or ammo[-1] >= ammo[0]:
+            raise RuntimeError(f"E-11 did not spend ammunition on {trace}")
+        results.append((casts, settled, ammo[-1]))
+    client, authority = results
+    print("speed energy", client[0], authority[0], "E-11 remaining", client[2], authority[2])
+    common = sorted(client[1].keys() & authority[1].keys())
+    if not common or client[1][common[-1]] != authority[1][common[-1]] or client[2] != authority[2]:
+        raise RuntimeError("Force or ammo did not reconcile")
+
+
 def run(args):
     jobs = []
     try:
@@ -110,7 +130,9 @@ def run(args):
             game.mkdir(parents=True, exist_ok=True)
             (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\nset in_movementProbe _moveUp\nwaitMsec 750\n"
                                               'set in_movementProbe ""\nwaitMsec 2000\n_impulse56\nwaitMsec 500\n'
-                                              '_impulse56\nwaitMsec 1400\n_impulse56\nwaitMsec 800\necho PREDICT_END\n')
+                                              '_impulse56\nwaitMsec 1400\n_impulse56\nwaitMsec 800\n'
+                                              '_impulse1\nwaitMsec 1200\nset in_presentationViewProbeAttack 1\n'
+                                              'waitMsec 920\nset in_presentationViewProbeAttack 0\nwaitMsec 500\necho PREDICT_END\n')
             proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                 net_forceDrop=args.drop, net_forceSeed=40708,
@@ -125,13 +147,11 @@ def run(args):
                 raise RuntimeError("Movement input rejected")
             local = check_jump(path, slot)
             authority = check_jump(log, slot)
-            for trace in (path, log):
-                casts = re.findall(rf"JKX_CAST slot={slot} .*?replay=0 impulse=56 energy=(\d+)", trace.read_text(errors="replace"))
-                if len(casts) != 2 or casts[0] != casts[1]:
-                    raise RuntimeError(f"Speed activation, rejected early stop or cancellation failed on {trace}: {casts}")
+            check_combat(path, log, slot)
             if not (args.latency or args.drop or args.jitter) and local != authority:
                 raise RuntimeError(f"Clean loopback diverged {local} vs {authority}")
         print(log)
+        print('Prediction checks passed. Closing loopback clients and server.', flush=True)
     finally:
         for job in reversed(jobs):
             if job.poll() is None:

@@ -1,8 +1,13 @@
 #include "../../Game_local.h"
+#include "../../Weapon.h"
 #include "Player.h"
 #include "../jk2mp/Movement.h"
 
 static idCVar d_predictionLog( "d_predictionLog", "0", CVAR_GAME | CVAR_BOOL, "Trace JKX multiplayer prediction" );
+
+// Q4 already transmits the blaster and rocket inventory slots.
+static const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine",
+										"ammo_detpack" };
 
 CLASS_DECLARATION( idPlayer, jkxMultiplayerPlayer )
 END_CLASS
@@ -58,18 +63,42 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
 	localSequence			  = 0;
+	const idDict *definition  = gameLocal.FindEntityDefDict( "player_outcast_mp", false );
+	if ( definition ) {
+		for ( const char *key : reserves ) {
+			spawnArgs.SetInt( key, definition->GetInt( key ) );
+		}
+	}
 	idPlayer::SpawnToPoint( origin, angles );
 }
 
 void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idPlayer::WriteToSnapshot( msg );
 	predicted.Write( msg );
+	msg.WriteLong( gameLocal.time );
+	for ( const char *key : reserves ) {
+		msg.WriteBits( spawnArgs.GetInt( key ), 9 );
+	}
+	msg.WriteBits( GetCurrentWeapon( ) + 1, 6 );
+	msg.WriteLong( weapon ? weapon->GetNextAttackTime( ) : 0 );
 }
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	idPlayer::ReadFromSnapshot( msg );
 	const int life = predicted.life;
 	predicted.Read( msg );
+	const int snapshotTime = msg.ReadLong( );
+	for ( const char *key : reserves ) {
+		const int amount = msg.ReadBits( 9 );
+		if ( !IsLocalClient( ) || life != predicted.life || snapshotTime >= inventory.ammoPredictTime ) {
+			spawnArgs.SetInt( key, amount );
+		}
+	}
+	const int slot	   = msg.ReadBits( 6 ) - 1;
+	const int deadline = msg.ReadLong( );
+	if ( weapon && GetCurrentWeapon( ) == slot && snapshotTime >= inventory.ammoPredictTime ) {
+		weapon->nextAttackTime = deadline;
+	}
 	if ( life != predicted.life || localSequence < predicted.forceSequence ) {
 		localSequence = predicted.forceSequence;
 	}
@@ -133,9 +162,16 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		predicted.levitating = false;
 	}
 	if ( d_predictionLog.GetBool( ) ) {
-		gameLocal.Printf( "JKX_MOVE client=%d life=%d frame=%d replay=%d up=%d z=%.2f jump=%d force=%d energy=%d\n",
-						  entityNumber, predicted.life, gameLocal.framenum, !gameLocal.isNewFrame, usercmd.upmove,
-						  physics.GetOrigin( ).z, predicted.jumping, predicted.levitating, predicted.forcePower );
+		if ( weapon && gameLocal.isNewFrame && ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ) {
+			gameLocal.Printf( "JKX_TRIGGER slot=%d frame=%d weapon=%d ammo=%d deadline=%d charge=%d\n", entityNumber,
+							  gameLocal.framenum, GetCurrentWeapon( ), weapon->AmmoAvailable( ),
+							  weapon->GetNextAttackTime( ), weapon->ChargeStart( ) );
+		}
+		gameLocal.Printf(
+			"JKX_MOVE client=%d life=%d frame=%d replay=%d up=%d z=%.2f jump=%d force=%d energy=%d speed=%d\n",
+			entityNumber, predicted.life, gameLocal.framenum, !gameLocal.isNewFrame, usercmd.upmove,
+			physics.GetOrigin( ).z, predicted.jumping, predicted.levitating, predicted.forcePower,
+			predicted.speedUntil );
 	}
 }
 

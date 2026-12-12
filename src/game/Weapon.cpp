@@ -2391,8 +2391,9 @@ void rvWeapon::InitWorldModel( void ) {
 
 	const char *model = spawnArgs.GetString( "model_world" );
 	const char *attach = spawnArgs.GetString( "joint_attach" );
-	const bool	body = !gameLocal.isMultiplayer && gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
-					   owner->spawnArgs.GetBool( "player_body" );
+	const bool	body		 = ( !gameLocal.isMultiplayer || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) &&
+							   gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
+							   owner->spawnArgs.GetBool( "player_body" );
 	idVec3		attachOffset = vec3_origin;
 	idVec3		attachAngles = vec3_origin;
 	if ( body ) {
@@ -4104,8 +4105,9 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		return false;
 	}
 
-	// avoid all ammo considerations on an MP client
-	if ( !gameLocal.isClient ) {
+	const bool predictAmmo =
+		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && owner->IsLocalClient( ) && gameLocal.isNewFrame;
+	if ( !gameLocal.isClient || predictAmmo ) {
 		// check if we're out of ammo or the clip is empty
 		const bool noReload = OpenQ4_TurboWeaponReloadsDisabled();
 		int			maximum;
@@ -4120,6 +4122,9 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		}
 		if ( reserveKey != NULL ) {
 			owner->spawnArgs.SetInt( reserveKey, reserve - required );
+			if ( gameLocal.isClient ) {
+				owner->inventory.ammoPredictTime = gameLocal.time;
+			}
 		} else {
 			owner->inventory.UseAmmo( ammoType, required );
 		}
@@ -4129,7 +4134,7 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		}
 
 		// wake up nearby monsters
-		if ( !wfl.silent_fire ) {
+		if ( !gameLocal.isClient && !wfl.silent_fire ) {
 			gameLocal.AlertAI( owner );
 		}
 	}
