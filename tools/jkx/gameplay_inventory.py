@@ -132,6 +132,30 @@ def declaration_kind(declarator, kind):
     return kind
 
 
+BODIES = {}
+
+
+def fingerprint(node):
+    """Compare token streams without folding strings, operator boundaries or conditional branches."""
+    tokens = []
+    numbers = []
+    stack = [node]
+    while stack:
+        item = stack.pop()
+        if item.type == "comment":
+            continue
+        if item.child_count and item.type not in ("string_literal", "char_literal", "raw_string_literal"):
+            stack.extend(reversed(item.children))
+            continue
+        token = item.text
+        tokens.append(token)
+        numbers.append(b"<number>" if item.type == "number_literal" else token)
+    def digest(parts):
+        return hashlib.sha256(b"\0".join(parts)).hexdigest()
+    return dict(tokens=digest(tokens), numericShape=digest(numbers), parsed=not node.has_error,
+                conditional=any(t.startswith(b"#if") for t in tokens), count=len(tokens))
+
+
 def index(path):
     source = Path(path).read_bytes()
     c_source = path.endswith(".c")
@@ -155,6 +179,8 @@ def index(path):
                 if name:
                     # Unexpanded END_CLASS macros may be parsed as part of the next return type.
                     start = node.child_by_field_name("declarator") if kind == "function" else node
+                    if kind == "function" and node.child_by_field_name("body"):
+                        BODIES[path, (start or node).start_point.row + 1, name] = fingerprint(node.child_by_field_name("body"))
                     entries.append(((start or node).start_point.row + 1, kind, name, node.end_point.row + 1))
     return sorted(entries)
 
@@ -286,7 +312,9 @@ def compare_variants(files, data, output):
                 continue
             body = "\n".join(lines(path)[start - 1:end])
             local = []
-            for line, tag, value, _ in entries[i+1:]:
+            while i and entries[i - 1][0] == start:
+                i -= 1
+            for line, tag, value, _ in entries[i:]:
                 if line > end:
                     break
                 if tag in ("parameter", "variable", "call"):
@@ -294,10 +322,33 @@ def compare_variants(files, data, output):
                 if tag == "call":
                     callers[value].append([group, path, start, name])
             rows[name.split("::")[-1]][group].append(dict(
-                path=path, start=start, end=end, name=name,
+                path=path, start=start, end=end, name=name, body=BODIES.get((path, start, name)),
                 sha256=hashlib.sha256(body.encode()).hexdigest(), sequence=local))
-    output.write_text(json.dumps(dict(functions=rows, callers=callers), sort_keys=True), encoding="utf8")
-    return rows
+    comparisons = {}
+    aliases = defaultdict(list)
+    for name, slots in rows.items():
+        for group, definitions in slots.items():
+            for record in definitions:
+                body = record["body"]
+                if body and body["parsed"] and body["count"] >= 20:
+                    aliases[body["tokens"]].append([group, record["name"], record["path"], record["start"]])
+        available = [slots[v] for v in VARIANTS if v in slots]
+        if len(available) < 2:
+            continue
+        if any(len(s) != 1 or not s[0]["body"] or not s[0]["body"]["parsed"] for s in available):
+            comparisons[name] = "ambiguous"
+        elif len({s[0]["body"]["tokens"] for s in available}) == 1:
+            comparisons[name] = "same tokens"
+        elif len({s[0]["body"]["numericShape"] for s in available}) == 1:
+            comparisons[name] = "numeric literals differ"
+        else:
+            comparisons[name] = "different tokens"
+    renamed = [hits for hits in aliases.values() if len({h[1] for h in hits}) > 1 and len({h[0] for h in hits}) > 1]
+    from collections import Counter
+    print("Retail body comparisons", Counter(comparisons.values()), "rename candidates", len(renamed))
+    output.write_text(json.dumps(dict(functions=rows, callers=callers, comparisons=comparisons,
+                                      renameCandidates=renamed), sort_keys=True), encoding="utf8")
+    return rows, comparisons
 
 
 def summaries(rows):
@@ -305,7 +356,7 @@ def summaries(rows):
     print("Four-way name candidates", sum(all(v in r for v in VARIANTS) for r in rows.values()))
 
 
-SEEDS = dict(player="Pmove PM_CheckJump", combat="G_Damage player_die", saber="PM_WeaponLightsaber PM_SetSaberMove",
+SEEDS = dict(player="Pmove PM_CheckJump", combat="G_Damage player_die", saber="PM_WeaponLightsaber PM_SetSaberMove PM_AttackMoveForQuad PM_SaberInBounce PM_SaberInParry PM_SaberMoveQuadrantForMovement",
              force="ForceThrow WP_ForcePowerStart", weapon="FireWeapon", jedi="Jedi_Combat",
              npc="NPC_BehaviorSet_Stormtrooper", mission="ICARUS_RunScript", world="SP_func_door",
              presentation="CG_DrawActiveFrame", systems="G_RunFrame", network="CG_PredictPlayerState CG_ProcessSnapshots",
@@ -324,7 +375,7 @@ def main():
     data = {path: index(path) for path in files}
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(json.dumps(data, indent=None), encoding="utf8")
-    candidates = compare_variants(files, data, args.output.with_suffix(".variants.json"))
+    candidates, comparisons = compare_variants(files, data, args.output.with_suffix(".variants.json"))
     summaries(candidates)
     failures = 0
     for report in sorted(DOC.glob("jkx-*-source-inventory.md")) + [DOC / "jkx-sp-parity.md"]:
@@ -339,19 +390,21 @@ def main():
         for label, src, num in LINK.findall(text):
             if files.get(src) in VARIANTS:
                 names.update(fn.split("::")[-1] for n, k, fn, _ in data[src] if k == "function" and n == int(num))
+        names.update(fn for fn, choices in candidates.items() if all(v in choices for v in VARIANTS)
+                     and owner(choices["jk2sp"][0]["path"]) == name)
         table = ["", "<!-- variants -->", "## Four-way source candidates", "",
-                 "Exact leaf names from cited retail definitions and subsystem entry points. "
+                 "Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. "
                  "The JKX column includes resident SDK definitions. A dash means no same-name hit. "
                  "Read the ownership findings above for split functions. All candidates remain unresolved "
                  "unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).", "",
-                 "| Function | JK2SP | JK2MP | JK3SP | JK3MP | JKX / SDK |", "|---|---|---|---|---|---|"]
+                 "| Function | JK2SP | JK2MP | JK3SP | JK3MP | JKX / SDK | Body |", "|---|---|---|---|---|---|---|"]
         for fn in sorted(names):
             candidates_for_name = candidates.get(fn, {})
             def links(groups):
                 return ", ".join(f"[{Path(r['path']).name} L{r['start']}](../../{r['path']}#L{r['start']})"
                                  for g in groups for r in candidates_for_name.get(g, [])) or "-"
             cells = [links([v]) for v in VARIANTS] + [links(["JKX", "SDK delta"])]
-            table.append("| " + " | ".join(["`" + fn.replace("|", "&#124;") + "`", *cells]) + " |")
+            table.append("| " + " | ".join(["`" + fn.replace("|", "&#124;") + "`", *cells, comparisons.get(fn, "unresolved")]) + " |")
         updated = text + "\n" + "\n".join(table) + "\n"
         if args.write:
             path.write_text(updated, encoding="utf8", newline="\n")
