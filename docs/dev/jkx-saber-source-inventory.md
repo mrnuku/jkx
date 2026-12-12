@@ -1231,7 +1231,7 @@ Declaration, data table or other file-level reference.
 | 1212 | [`LitSaberInFlight`](../../src/game/gamesys/SysCmds.cpp#L1212) | — |
 | 1216 | [`Cmd_AdjustOptics_f`](../../src/game/gamesys/SysCmds.cpp#L1216) | — |
 | 1249 | [`Cmd_UseLightAmpGoggles_f`](../../src/game/gamesys/SysCmds.cpp#L1249) | — |
-| 4436 | [`Cmd_TestHitMaterials_f`](../../src/game/gamesys/SysCmds.cpp#L4436) | Calls [`jkxSaberMoveController::BeginSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2209), [`TraceSaberBody`](../../src/game/jkx/weapon/SaberModelTrace.h#L6) |
+| 4440 | [`Cmd_TestHitMaterials_f`](../../src/game/gamesys/SysCmds.cpp#L4440) | Calls [`jkxSaberMoveController::BeginSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2209), [`TraceSaberBody`](../../src/game/jkx/weapon/SaberModelTrace.h#L6) |
 
 ### [src/game/jkx/ai/AlertEvents.cpp](../../src/game/jkx/ai/AlertEvents.cpp)
 
