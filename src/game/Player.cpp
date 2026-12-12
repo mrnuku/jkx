@@ -13252,6 +13252,7 @@ void idPlayer::Move( void ) {
 	usercmd_t  moveInput   = usercmd;
 	jkxMultiplayerPlayer *networkPlayer =
 		IsType( jkxMultiplayerPlayer::GetClassType( ) ) ? static_cast<jkxMultiplayerPlayer *>( this ) : NULL;
+	const bool wallRun = networkPlayer && networkPlayer->DoSlowFall( );
 	if ( networkPlayer ) {
 		networkPlayer->BeginMove( physicsObj, moveInput );
 	}
@@ -13306,7 +13307,7 @@ void idPlayer::Move( void ) {
 	}
 	const bool	 saberJump = jk2 && spawnArgs.GetBool( "slowMoFall" );
 	const idVec3 gravity   = physicsObj.GetGravity( );
-	const bool	 slowFall  = saberJump && health > 0 && !noclip && !spectating && !IsInVehicle( );
+	const bool	 slowFall  = ( saberJump || wallRun ) && health > 0 && !noclip && !spectating && !IsInVehicle( );
 	if ( slowFall ) {
 		physicsObj.SetGravity( gravity * 0.5f );
 		moveInput.forwardmove = 0;

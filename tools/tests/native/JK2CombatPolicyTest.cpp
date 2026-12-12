@@ -1076,6 +1076,16 @@ static bool CheckWeaponCharge( ) {
 
 int main( ) {
 	using jkx::jumpMove_t;
+	if ( jkx::GroundJump( 0, -1, 0, false ) != jumpMove_t::None ||
+		 jkx::GroundJump( 1, -1, 0, false ) != jumpMove_t::Backflip ||
+		 jkx::GroundJump( 1, -1, 0, true ) != jumpMove_t::None ||
+		 jkx::GroundJump( 1, 1, 1, false ) != jumpMove_t::None ||
+		 jkx::GroundJump( 2, 1, 1, false ) != jumpMove_t::WallRunRight ||
+		 jkx::GroundJump( 2, 0, -1, false ) != jumpMove_t::WallFlipLeft ||
+		 jkx::GroundJump( 3, 1, 0, false ) != jumpMove_t::WallFlipBack || jkx::CanDismount( 400, 401 ) ||
+		 jkx::CanDismount( 401, 400 ) || !jkx::CanDismount( 401, 401 ) ) {
+		return 1;
+	}
 	if ( jkx::JumpForDirection( 1, -1, 1, true, 200 ) != jumpMove_t::FlipBack ||
 		 jkx::JumpForDirection( 1, 0, 0, true, 200 ) != jumpMove_t::None ||
 		 jkx::JumpForDirection( 2, 0, 0, true, 150 ) != jumpMove_t::None ||
