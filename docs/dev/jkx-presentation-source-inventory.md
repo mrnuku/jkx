@@ -62,3 +62,5 @@ Academy speech: convert_yavin.caption_table imports retail text. bind_captions m
 JKX cinematic autofocus uses a 1.15 screen-space center width for both visibility ranking and final actor selection. Aperture, speaker preference, depth range and interpolation retain their existing rules. The native CinematicDepthOfFieldCoreTest confirms higher off-center weighting at identical depth.
 
 CinematicDof_EntityFocusPoint samples the two animated eye joints on single-mesh JKX actors before falling back to head or gameplay eye height. No actor aim, camera depth range, lens, or shot coordinates changed.
+
+Yavin runtime (2026-12-12). With ui_subtitles 1, English and Hungarian playback each resolved 19 distinct opening captions exactly once. Cue 17 is an uncaptioned pain sound. All 930 localized entries passed the table check. The staged declarations bind 19 references on Yavin1 and 30 on Yavin1b. Thirteen table entries have no binding in this subset. The other languages still need visual and linguistic review. The 40 s seated conversation shows both faces in focus. Audio output was muted.

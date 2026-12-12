@@ -2831,6 +2831,16 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 	if ( gameLocal.IsMultiplayer() || player == NULL || !gameLocal.CheatsOk( false ) ) {
 		return;
 	}
+	// Exercise the normal skip path only when the requested authored route is active.
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "skipIf" ) ) {
+		const idEntity *runner = gameLocal.cinematicSkipRunner.GetEntity( );
+		if ( gameLocal.inCinematic && runner != NULL &&
+			 !idStr::Icmp( runner->spawnArgs.GetString( "source_script" ), args.Argv( 2 ) ) &&
+			 gameLocal.SkipCinematic( ) ) {
+			gameLocal.Printf( "testMission: skipped %s\n", args.Argv( 2 ) );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "feet" ) ) {
 		idEntity *entity = gameLocal.FindEntity( args.Argv( 2 ) );
 		if ( !entity || !entity->IsType( idActor::Type ) ) {

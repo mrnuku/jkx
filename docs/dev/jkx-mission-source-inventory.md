@@ -173,3 +173,5 @@ Yavin1b inspection after the floor rebuild associated 365 of 624 source entities
 **Yavin timeline, 2026-12-12.** Academy non-task SET and voice SOUND now start without implicit completion barriers. Explicit voice tasks and signal waits keep their own completion. An active scripted clip can hold its final pose through native torso state after playback. Outcast retains its existing translator behavior.
 
 LinkAcademyRunner exports sample identities with compiled cues. These allow the same sample to keep its localized caption if the generated cue index changes. Yavin1b generated 30 linked cues. Untranslated runners remain outside that count.
+
+Yavin opening qualification (2026-12-12). tools/tests/jkx_yavin_opening.py exercises the live skip runner via testMission skipIf. Each of intro_skip, intro_skip_b and intro2_skip matched once, reached jk3/yavin1b and left actor 616 at 100 health. The normal dialogue route did likewise. The independent VM fixture compiled nine script roots. No movie decoding was exercised.
