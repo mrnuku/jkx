@@ -64,3 +64,5 @@ JKX cinematic autofocus uses a 1.15 screen-space center width for both visibilit
 CinematicDof_EntityFocusPoint samples the two animated eye joints on single-mesh JKX actors before falling back to head or gameplay eye height. No actor aim, camera depth range, lens, or shot coordinates changed.
 
 Yavin runtime (2026-12-12). With ui_subtitles 1, English and Hungarian playback each resolved 19 distinct opening captions exactly once. Cue 17 is an uncaptioned pain sound. All 930 localized entries passed the table check. The staged declarations bind 19 references on Yavin1 and 30 on Yavin1b. Thirteen table entries have no binding in this subset. The other languages still need visual and linguistic review. The 40 s seated conversation shows both faces in focus. Audio output was muted.
+
+JKX cinematic framing (2026-12-12). The earlier 15 percent screen-space weighting remains. The native adaptive actor lens now uses 24 percent of focus depth with a 48 to 72 unit sharp range each side. The pilot close-up measured a range of 48 instead of 10 at f/2. Speaker selection and maximum blur remain unchanged.
