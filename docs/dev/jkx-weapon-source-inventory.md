@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## Multiplayer prediction ownership
+
+Separate local PM_Weapon timing, selection and charge from authoritative projectile and deployable creation. Academy weapon indices, ammo costs and additional weapons require title-specific mapping. Preserve native Q4 inventory transport for supported slots.
+
 Behavior baseline: JKX `54a055351`. JKX names and links track the refactor below. Outcast reference: OpenJK `260c59c2` (Outcast single-player). The selectable roster has 13 entries, from saber through stun baton. The nine subsequent weapon IDs include NPC, emplacement and vehicle weapons. The tables identify who fires, who owns persistent state and where a shot takes effect. Retail comparisons come from source inspection. The qualification below compares JKX before and after the naming changes.
 
 ## Shared firing path

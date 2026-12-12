@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## Multiplayer prediction ownership
+
+JK2MP bg_pmove.c:665 spends five energy on a 200 ms rank-one or 300 ms higher-rank interval. w_force.c:3671 is commented out. Avoid charging twice. Academy needs separate availability, duration and target rules. Rage, protect, absorb, team heal, team Force, drain and sight have no equivalent in the current Outcast player loadout.
+
 Source review, 2026-12-08. Behavior was compared at JKX `4b56f3502` against local OpenJK `260c59c2` in the Outcast single-player configuration. JKX names and links below follow the refactored source. The retail enum contains eight general powers and three saber powers before the Academy-only section. JKX exposes seven selectable general powers and handles Jump through movement input. The enum ordinal, binding index, actor rank and selected-power string serve different purposes. [`forcePowers_t`](../../references/OpenJK/code/qcommon/q_shared.h#L762) · [`JK2_FORCE_BINDINGS`](../../src/game/Player.cpp#L109)
 
 ## Function crosswalk

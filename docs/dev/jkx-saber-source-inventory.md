@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## Multiplayer prediction ownership
+
+JK2MP PM_WeaponLightsaber (bg_saber.c:1143) selects moves during command simulation. Keep contacts and paired lock outcomes authoritative. Academy needs both saber definitions, blade activation masks, staff and dual styles and configuration-dependent transitions before enabling prediction.
+
 This report follows Jedi Outcast single-player from input or NPC intent through pose, blade contact and outcome. Use the crosswalk to find the corresponding implementation, and the two definition indexes to work backward from a file or function. Behavior inventory reviewed 2026-12-02 at openQ4 `16bd2e869` and local OpenJK `260c59c2`. The OpenJK reference had local edits in AI_Jedi.cpp, g_combat.cpp, g_svcmds.cpp, g_weapon.cpp and wp_saber.cpp. JKX symbol names and links were refreshed on 2026-12-07. OpenJK links refer to the reviewed local reference, including its diagnostics.
 
 [State machine](#following-a-swing-through-the-state-machine) · [Functional crosswalk](#functional-crosswalk) · [Outcast definitions](#outcast-sp-definition-index) · [JKX definitions](#jkx-definition-index) · [Coverage and counts](#inventory-coverage) · [Naming review](#saber-naming-review)

@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Multiplayer prediction ownership
+
+CG_PredictPlayerState (JK2MP cg_predict.c:568, Academy cg_predict.c:927) replays commands after authoritative player state. Q4 AsyncClient already runs both catch-up and snapshot-only replay. Restore extra state with the network entity before LocalClientPredictionThink. Academy also predicts vehicle movement (cg_predict.c:1370), requiring separate owner, mount and dismount reconciliation.
+
 Compare the player command replay in CG_PredictPlayerState with Q4 client prediction. Preserve Q4 snapshot encoding and server authority. JKX prediction of Force spending and saber moves remains unresolved.
 
 <!-- variants -->
