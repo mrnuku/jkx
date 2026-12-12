@@ -1566,6 +1566,7 @@ static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const
 struct campaignRunContext_t {
 	assetSet_t &assets;
 	uint64_t   &work;
+	idStrList  *skips = NULL;
 };
 
 static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
@@ -1580,6 +1581,31 @@ static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &byte
 		return false;
 	}
 	campaign.work -= archiveWork;
+	if ( campaign.skips != NULL ) {
+		icarusView_t script;
+		if ( uint64_t( bytes.Num( ) ) > campaign.work ||
+			 !script.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), true ) ) {
+			return false;
+		}
+		campaign.work -= bytes.Num( );
+		icarusInstruction_t instruction;
+		int					offset = icarusView_t::FIRST_INSTRUCTION;
+		while ( script.ReadInstruction( offset, instruction ) ) {
+			offset = instruction.nextOffset;
+			icarusMember_t field;
+			const char	  *dependency = script.LiteralDependency( instruction );
+			if ( dependency == NULL || instruction.opcode != ravenIcarus::ID_SET ||
+				 !script.ReadMember( instruction, 0, field ) || !field.Text( ) ||
+				 idStr::Icmp( field.Text( ), "set_cinematic_skipscript" ) != 0 ) {
+				continue;
+			}
+			char target[ 512 ];
+			if ( !CanonicalIcarusPath( dependency, target ) || campaign.skips->Num( ) >= 64 ) {
+				return false;
+			}
+			campaign.skips->AddUnique( idStr( target ) );
+		}
+	}
 	return true;
 }
 
@@ -1599,7 +1625,8 @@ static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *
 			break;
 		}
 	}
-	idStr::snPrintf( path, sizeof( path ), "sound/jk2/%s_cue_%d", campaign.stem, index );
+	idStr::snPrintf( path, sizeof( path ), "%s%s_cue_%d", outputNamespace.Assets( "sound" ).c_str( ), campaign.stem,
+					 index );
 	if ( index == campaign.entries.Num( ) ) {
 		if ( index >= ICARUS_SOUND_LIMIT ) {
 			return false;
@@ -1623,7 +1650,7 @@ static bool AdmitMissingKejimPatrolVoice( const char *sample, int offset, char (
 static bool CollectCampaignSound( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
 								  void *context ) {
 	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, mode, false, path ) ||
-		   AdmitMissingKejimPatrolVoice( sample, offset, path );
+		   ( !outputNamespace.academy && AdmitMissingKejimPatrolVoice( sample, offset, path ) );
 }
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
@@ -2844,6 +2871,49 @@ static bool ValidateBaseExaminerBindings( const campaignRunners_t &runners, uint
 		 hiddenDoorBrushCount != 1 ) {
 		common->Warning( "jkxQ3Convert: Base examiner sequence has an incomplete trigger, runner or door binding" );
 		return false;
+	}
+	return true;
+}
+
+static bool ReadReferenceTag( const entityView_t &entities, int index, mapScriptRunner_t &runner, uint64_t &work ) {
+	runner.referenceTag = true;
+	bool found;
+	char focus[ 128 ];
+	if ( !RunnerText( entities, index, "target", focus, sizeof( focus ) ) ) {
+		return false;
+	}
+	for ( int i = 0; focus[ 0 ] != '\0' && i < entities.Count( ); ++i ) {
+		const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
+		if ( charge > work ) {
+			return false;
+		}
+		work -= charge;
+		const entityString_t *name = entities.Find( i, "targetname" );
+		if ( name == NULL || !entities.Equal( *name, focus ) ) {
+			continue;
+		}
+		float position[ 3 ];
+		if ( entities.Vector( i, "origin", position, found ) && found ) {
+			const idVec3 direction( position[ 0 ] - runner.origin[ 0 ], position[ 1 ] - runner.origin[ 1 ],
+									position[ 2 ] - runner.origin[ 2 ] );
+			if ( direction.LengthSqr( ) > 0.0f ) {
+				const idMat3 axis = direction.ToAngles( ).ToMat3( );
+				memcpy( runner.cameraAxis, axis.ToFloatPtr( ), sizeof( runner.cameraAxis ) );
+				runner.cameraTag = true;
+			}
+		}
+		break;
+	}
+	if ( !runner.cameraTag && outputNamespace.academy ) {
+		float angles[ 3 ];
+		if ( !entities.Vector( index, "angles", angles, found ) ) {
+			return false;
+		}
+		if ( found ) {
+			const idMat3 axis = idAngles( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).ToMat3( );
+			memcpy( runner.cameraAxis, axis.ToFloatPtr( ), sizeof( runner.cameraAxis ) );
+			runner.cameraTag = true;
+		}
 	}
 	return true;
 }
@@ -5826,32 +5896,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				common->Warning( "jkxQ3Convert: deferred ref_tag entity %d (unsupported name or flags)", index );
 				continue;
 			}
-			runner.referenceTag = true;
-			char focus[ 128 ];
-			if ( !RunnerText( entities, index, "target", focus, sizeof( focus ) ) ) {
+			if ( !ReadReferenceTag( entities, index, runner, work ) ) {
 				return false;
-			}
-			for ( int i = 0; focus[ 0 ] != '\0' && i < entities.Count( ); ++i ) {
-				const uint64_t charge = uint64_t( entities.Entity( i )->pairCount ) + 1;
-				if ( charge > work ) {
-					return false;
-				}
-				work -= charge;
-				const entityString_t *name = entities.Find( i, "targetname" );
-				if ( name == NULL || !entities.Equal( *name, focus ) ) {
-					continue;
-				}
-				float position[ 3 ];
-				if ( entities.Vector( i, "origin", position, found ) && found ) {
-					const idVec3 direction( position[ 0 ] - runner.origin[ 0 ], position[ 1 ] - runner.origin[ 1 ],
-											position[ 2 ] - runner.origin[ 2 ] );
-					if ( direction.LengthSqr( ) > 0.0f ) {
-						const idMat3 axis = direction.ToAngles( ).ToMat3( );
-						memcpy( runner.cameraAxis, axis.ToFloatPtr( ), sizeof( runner.cameraAxis ) );
-						runner.cameraTag = true;
-					}
-				}
-				break;
 			}
 			runners.entries.Append( runner );
 			continue;
@@ -10120,7 +10166,41 @@ static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
 	return path + ".lwo";
 }
 
-static bool ReadAcademyScenery( const bspView_t &bsp, campaignRunners_t &campaign, uint64_t &work ) {
+static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
+							   const mapScriptRunner_t &runner ) {
+	idList<unsigned char> bytes;
+	icarusView_t		  script;
+	if ( !LoadCampaignIcarusRun( runner.sourceScript, bytes, icarusView_t::MAX_BYTES, &context ) ||
+		 !script.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), true ) ) {
+		common->Warning( "Academy entity %d missing program %s", runner.sourceEntity, runner.sourceScript );
+		return false;
+	}
+	char stem[ 64 ];
+	idStr::snPrintf( stem, sizeof( stem ), runner.cinematicSkip ? "skip_runner_%d" : "runner_%d",
+					 runner.cinematicSkip ? runner.skipIndex : runner.sourceEntity );
+	icarusTranslation_t	   result			  = { };
+	char				   failurePath[ 512 ] = { };
+	idFile_Memory		   translated;
+	const int			   firstSound = campaign.sounds.Num( );
+	campaignSoundContext_t sound	  = { context.assets, scene, campaign.sounds };
+	if ( !WriteIcarusScriptWithRuns( script, runner.sourceScript, stem, &translated, result, failurePath, context.work,
+									 LoadCampaignIcarusRun, &context, CollectCampaignSound, &sound ) ) {
+		campaign.sounds.SetNum( firstSound );
+		common->Warning( "Academy entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
+						 failurePath[ 0 ] ? failurePath : runner.sourceScript, result.opcode, result.offset );
+		return false;
+	}
+	const int length = translated.Length( );
+	if ( length > RUNNER_SCRIPT_LIMIT - campaign.script.Length( ) ||
+		 campaign.script.Write( translated.GetDataPtr( ), length ) != length ) {
+		return false;
+	}
+	campaign.entries.Append( runner );
+	return true;
+}
+
+static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene,
+								campaignRunners_t &campaign, uint64_t &work ) {
 	entityView_t	 entities;
 	entitySettings_t limits;
 	limits.limits.maximumReferences = work;
@@ -10129,16 +10209,105 @@ static bool ReadAcademyScenery( const bspView_t &bsp, campaignRunners_t &campaig
 	}
 	work -= entities.Diagnostic( ).references;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
-		if ( !entities.Find( i, "classname" ) ||
-			 !entities.Equal( *entities.Find( i, "classname" ), "misc_model_static" ) ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( type == NULL ) {
+			continue;
+		}
+		const bool placed = entities.Equal( *type, "misc_model_static" );
+		const bool tag	  = entities.Equal( *type, "ref_tag" );
+		const bool exit	  = entities.Equal( *type, "target_level_change" );
+		const int  goal	  = NavGoalSize( entities, *type );
+		if ( !placed && !tag && !exit && !goal && !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = i;
 		bool found;
 		if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", runner.origin, found ) || !found ||
-			 !ReadPlacedModel( entities, i, true, 0, runner ) ) {
-			common->Warning( "jkxQ3Convert: invalid Academy static model %d", i );
+			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
+			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName,
+						  sizeof( runner.scriptTargetName ) ) ) {
+			common->Warning( "jkxQ3Convert: invalid Academy entity %d", i );
+			return false;
+		}
+		if ( tag ) {
+			if ( !runner.targetName[ 0 ] || !ReadReferenceTag( entities, i, runner, work ) ) {
+				return false;
+			}
+			campaign.entries.Append( runner );
+			continue;
+		}
+		if ( exit ) {
+			char map[ 96 ];
+			if ( !RunnerText( entities, i, "mapname", map, sizeof( map ) ) ||
+				 !idGameDirPolicy::IsPortableSegment( map ) ) {
+				return false;
+			}
+			idStr::snPrintf( runner.nextMap, sizeof( runner.nextMap ), "%s/%s", outputNamespace.maps, map );
+			campaign.entries.Append( runner );
+			continue;
+		}
+		if ( !placed ) {
+			float flags;
+			if ( !entities.Scalar( i, "spawnflags", flags, found ) ) {
+				return false;
+			}
+			if ( !found ) {
+				flags = 0;
+			}
+			if ( goal ) {
+				if ( !entities.Scalar( i, "radius", runner.navGoalRadius, found ) || runner.navGoalRadius < 0 ||
+					 runner.navGoalRadius > 4096 || flags < 0 || flags > 7 ) {
+					return false;
+				}
+				runner.navGoalSize	  = goal;
+				runner.navGoalSolidOK = ( int( flags ) & 1 ) != 0;
+				campaign.entries.Append( runner );
+				continue;
+			}
+			char  callback[ 512 ];
+			float count;
+			if ( !RunnerText( entities, i, "usescript", callback, sizeof( callback ) ) ||
+				 !CanonicalIcarusPath( callback, runner.sourceScript ) ||
+				 !entities.Scalar( i, "delay", runner.delay, found ) ||
+				 !entities.Scalar( i, "wait", runner.wait, found ) || !entities.Scalar( i, "count", count, found ) ||
+				 flags < 0 || flags > 129 || flags != int( flags ) || ( int( flags ) & ~129 ) ||
+				 ( found && ( count < -1 || count > 100000 || count != int( count ) ) ) ) {
+				common->Warning( "jkxQ3Convert: invalid Academy script runner %d", i );
+				return false;
+			}
+			runner.count		  = found ? int( count ) : 1;
+			runner.inactive		  = ( int( flags ) & 128 ) != 0;
+			runner.runOnActivator = ( int( flags ) & 1 ) != 0;
+			idStrList			 skips;
+			campaignRunContext_t context = { assets, work, &skips };
+			if ( !LinkAcademyRunner( context, campaign, scene, runner ) ) {
+				common->Printf( "Academy deferred runner %d: %s\n", i, runner.sourceScript );
+				continue;
+			}
+			for ( int j = 0; j < skips.Num( ); ++j ) {
+				bool bound = false;
+				for ( int k = 0; k < campaign.entries.Num( ); ++k ) {
+					if ( idStr::Icmp( campaign.entries[ k ].sourceScript, skips[ j ] ) == 0 ) {
+						bound = true;
+						break;
+					}
+				}
+				if ( bound ) {
+					continue;
+				}
+				mapScriptRunner_t skip = { };
+				skip.cinematicSkip	   = true;
+				skip.sourceEntity	   = i;
+				skip.skipIndex		   = campaign.entries.Num( );
+				idStr::Copynz( skip.sourceScript, skips[ j ], sizeof( skip.sourceScript ) );
+				if ( !LinkAcademyRunner( context, campaign, scene, skip ) ) {
+					return false;
+				}
+			}
+			continue;
+		}
+		if ( !ReadPlacedModel( entities, i, true, 0, runner ) ) {
 			return false;
 		}
 		const idMat3 axis =
@@ -11313,6 +11482,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 								 file != NULL ? file->source.name : shader.name );
 			}
 		}
+		if ( success && outputNamespace.academy && modelIndex == 0 && !refreshMap ) {
+			success = ReadAcademyScenery( bsp, assets, stem, campaign, remainingWork );
+		}
 		for ( int i = 0; i < campaign.sounds.Num( ) && success; ++i ) {
 			const icarusSoundEntry_t &sound = campaign.sounds[ i ];
 			const uint64_t			  held	= assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget +
@@ -11343,7 +11515,6 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		if ( success && outputNamespace.academy && modelIndex == 0 && !refreshMap ) {
 			success =
-				ReadAcademyScenery( bsp, campaign, remainingWork ) &&
 				ExportPlacedModels( retailBase, stem, assets, campaign,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
