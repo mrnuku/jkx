@@ -333,7 +333,45 @@ def publish_dependencies():
     print("Verified", len(required), "model dependencies, published", additions)
 
 
-def promote_scene(game, installed, keys, previous):
+def publish_followup(game):
+    """Publish Yavin1b geometry separately, retaining Yavin1 ownership of shared dependencies."""
+    installed = RUNTIME / "jkx"
+    receipt = ROOT / ".tmp/jkx/yavin1b-published.json"
+    first = json.loads(PUBLICATION.read_text(encoding="utf-8"))
+    maps = game / "maps/jk3"
+    for suffix in ("map", "entities.json", "proc", "cm", "aas32", "lightgrid", "lightgridpack"):
+        require_file(maps / f"yavin1b.{suffix}")
+    if (maps / "yavin1b.lin").exists():
+        raise ValueError("Unresolved leak")
+    scene = (maps / "yavin1b.map").read_text(encoding="utf-8")
+    models = set(re.findall(r'^"model" "(models/jk3/map_objects/[\w./-]+\.lwo)"', scene, re.M))
+    keys = {path.relative_to(game).as_posix() for directory in ("maps", "materials", "textures")
+            for path in (game / directory / "jk3").rglob("*") if path.is_file()
+            and re.match(r"^yavin1b[_.]", path.relative_to(game / directory / "jk3").parts[0])}
+    for key in models:
+        if ".." in Path(key).parts:
+            raise ValueError(key)
+    keys.update(models)
+    keys.update(model_dependencies(game, (installed / k if k in first else game / k for k in models), installed))
+    for key in keys:
+        src = game / key
+        dest = installed / key
+        if ".." in Path(key).parts or src.resolve() != src or dest.resolve() != dest:
+            raise ValueError(key)
+        if key in first:
+            if src.exists() or sha256(dest.read_bytes()).hexdigest() != first[key]:
+                raise FileExistsError(key)
+        else:
+            require_file(src)
+            if dest.exists():
+                raise FileExistsError(dest)
+    if receipt.exists() or len({k.casefold() for k in keys}) != len(keys):
+        raise FileExistsError("Check existing Yavin1b ownership")
+    promote_scene(game, installed, sorted(keys - first.keys()), {}, receipt)
+    print("Yavin1b scene published", len(keys - first.keys()), "new,", len(keys & first.keys()), "shared")
+
+
+def promote_scene(game, installed, keys, previous, publication=PUBLICATION):
     promoted = []
     try:
         for key in keys:
@@ -342,9 +380,9 @@ def promote_scene(game, installed, keys, previous):
             (installed / key).parent.mkdir(parents=True, exist_ok=True)
             source.replace(installed / key)
             promoted.append(key)
-        receipt = PUBLICATION.with_suffix(".pending")
+        receipt = publication.with_suffix(".pending")
         receipt.write_text(json.dumps(previous, indent=2, sort_keys=True), encoding="utf-8")
-        receipt.replace(PUBLICATION)
+        receipt.replace(publication)
     except BaseException:
         for key in reversed(promoted):
             (installed / key).replace(game / key)
@@ -496,7 +534,8 @@ def main():
         return
     if args.step == "publish":
         if args.map != "yavin1":
-            parser.error("Only yavin1 has a qualified publication path")
+            publish_followup(PROFILE / "jkx")
+            return
         publish(PROFILE / "jkx")
         return
     if args.step == "actors":
