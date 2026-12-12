@@ -1,5 +1,11 @@
 # Multiplayer parity
 
+## JK2MP thrown saber qualification
+
+With 100 ms latency, 10 ms jitter and 2% loss, --throw logged launch at 8608 ms with 80 energy on both peers, first steering at 8672, return at 9120, catch at 9424 and readiness after 9724. The owner and server agreed on all four outbound steering ticks. The native policy fixture covers ranks 1–3, steering cadence, fast return, range, release, timeout, insufficient power, catch and rethrow delay.
+
+At 50 ms, 10 ms jitter and 2% loss, --throw --clients 2 recorded one server contact at 18816 ms and 91 health on both server and victim after SDK protection. With --throw-guard the server bound a lower parry at 18192 and kept 100 health. Every peer recorded outbound, returning and held once per run. These checks cover state transitions. The server's 64 ms return could fit between snapshots. The last turning point and time now survive the catch for Q4 presentation interpolation. In the exposed case the owner entered return at 19152, 336 ms after server contact. Earlier client body prediction reversed the hilt twice during correction. Local contact latency and playback of short guards on the defender remain open. No world-object damage or duel-mode exceptions were qualified.
+
 ## JK2MP loopback qualification
 
 Run [the fixture](../../tools/tests/jkx_mp_prediction.py) with the Quake 4 asset directory in `--q4` and the secondary screen origin in `--x`. Use `--compile` once after changing Pit. The isolated clients use native movement and attack probes, a loopback-only non-pure server and a fixed network impairment seed. The harness closes the processes after reading the logs. The original Pit and Pit2 maps stay intact.
@@ -29,7 +35,7 @@ After correction, two clients at 50 ms latency, 10 ms jitter and 2% loss showed 
 
 Reliable Q4 impulses can arrive on the other side of a regeneration boundary. A run showed 45 energy locally versus 44 on the server at Speed activation. The fixture compares settled energy on the latest common active frame. Exact instantaneous agreement is still open. Retain the native event timestamp policy.
 
-Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, wall kicks against players, defense, locks and thrown sabers. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
+Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, wall kicks against players, held defense, locks, disarms, local parry presentation and thrown-saber contact latency. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
 
 ## Pit loopback bootstrap
 
@@ -45,7 +51,7 @@ OpenJK 260c59c2 supplies JK2SP, JK3SP and JK3MP. The Raven mirror at 85f5846 sup
 
 | Decision | Comparison | Current owner and status |
 |---|---|---|
-| Saber input | All four have PM_WeaponLightsaber. MP puts it in shared bg_saber.c for prediction and server simulation. | Player input and Jedi intent feed the JKX saber controller. Held strikes and remote pose binding have loopback coverage. Lock and flight prediction remain open. |
+| Saber input | All four have PM_WeaponLightsaber. MP puts it in shared bg_saber.c for prediction and server simulation. | Player input and Jedi intent feed the JKX saber controller. Held strikes and remote pose binding have loopback coverage. Rank-three flight has loopback coverage. Lock prediction remains open. |
 | Jedi and infantry dispatch | Both campaigns and Academy MP contain Jedi_Combat and NPC_BehaviorSet_Stormtrooper. Outcast MP has no same-name entry. | Keep tactical decisions distinct from campaign scripting. Academy MP NPC execution unverified. |
 | Force and weapons | ForceThrow and FireWeapon exist in all four. Matching inputs do not establish matching cooldowns, damage or authority. | Speed, Push and E-11 primary have JK2MP loopback evidence. NPC coverage is SP only. |
 | Mission | Academy MP contains ICARUS support. Outcast MP does not ship an ICARUS tree here. | Shared translator remains usable independently of campaign progression. MP script bindings unresolved. |

@@ -1,6 +1,10 @@
 # Prediction and snapshots
 
-The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp#L77) after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L96) restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L136) replays local movement. [`jkxMultiplayerPlayer::PredictImpulse`](../../src/game/jkx/mp/Player.cpp#L231) records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp#L355) handles button state.
+## JK2MP flight snapshots
+
+JKX appends launch, turn and steering times in milliseconds, rank, return state, world-space origin, velocity and yaw to the MP player state. The turn persists after catch so the renderer can interpolate a missed return. No separate predicted entity is spawned. Wound cooldown remains server-only. Clients and server must use matching JKX modules. The largest observed baseline in the [flight fixture](jkx-mp-parity.md) was 3194 of 4096 bits. The inherited player payload and campaign saves are unchanged.
+
+The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp#L160) after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L181) restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L581) replays local movement. [`jkxMultiplayerPlayer::PredictImpulse`](../../src/game/jkx/mp/Player.cpp#L734) records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp#L894) handles button state.
 
 ## JKX network player
 

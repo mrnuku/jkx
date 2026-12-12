@@ -25,6 +25,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/Charge.h"
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/jk2mp/SaberStyle.h"
+#include "src/game/jkx/jk2mp/SaberThrow.h"
 
 #include <cstdio>
 #include <cstring>
@@ -1075,7 +1076,40 @@ static bool CheckWeaponCharge( ) {
 	return true;
 }
 
+static bool CheckSaberThrow( ) {
+	if ( jkx::SaberBlockFacing( 0, 1, true ) || jkx::SaberBlockFacing( 1, 0.6f, true ) ||
+		 !jkx::SaberBlockFacing( 2, 0.5f, true ) || jkx::SaberBlockFacing( 2, 0.5f, false ) ||
+		 !jkx::SaberBlockFacing( 3, -0.1f, true ) || jkx::SaberBlockFacing( 3, -0.25f, true ) ) {
+		return false;
+	}
+	for ( int rank = 1; rank <= 3; rank++ ) {
+		jkx::saberThrow_t flight;
+		int				  power = 19;
+		if ( flight.Launch( 100, rank, power ) || power != 19 ) {
+			return false;
+		}
+		power = 100;
+		if ( !flight.Launch( 100, rank, power ) || flight.Launch( 200, rank, power ) || power != 80 ||
+			 flight.ShouldReturn( 600, 50, false ) || !flight.ShouldReturn( 601, 50, false ) ||
+			 !flight.ShouldReturn( 350, 700 * rank, true ) || !flight.ShouldReturn( 6101, 50, true ) ||
+			 flight.SteeringSpeed( 150, false ) != ( rank == 1 ? 0 : 500 ) ||
+			 flight.SteeringSpeed( 260, false ) != ( rank == 3 ? 500 : 0 ) ) {
+			return false;
+		}
+		flight.Return( );
+		if ( flight.SteeringSpeed( 601, true ) != ( rank == 3 ? 1200 : 700 ) || flight.Catch( 800, 33 ) ||
+			 !flight.Catch( 801, 32 ) || flight.Launch( 1101, rank, power ) || !flight.Launch( 1102, rank, power ) ||
+			 power != 60 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 int main( ) {
+	if ( !CheckSaberThrow( ) ) {
+		return 1;
+	}
 	jkx::saberStyle_t style;
 	style.Cycle( 3, true );
 	if ( style.DrawLevel( ) != 3 || style.saberAnimLevel != 2 ) {

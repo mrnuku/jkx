@@ -3,6 +3,7 @@ entityDef player_outcast_mp {
 	"spawnclass" "jkxMultiplayerPlayer"
 	"joint_neckLean" "cervical"
 	"saber_offense" "3"
+	"saber_throw" "3"
 	"saber_defense" "3"
 	"force_jump_level" "2"
 	"force_push_level" "1"
