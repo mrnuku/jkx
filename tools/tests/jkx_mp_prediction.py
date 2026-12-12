@@ -158,7 +158,7 @@ def run(args):
                                               'waitMsec 920\nset in_presentationViewProbeAttack 0\nwaitMsec 500\n_impulse2\nwaitMsec 1400\n'
                                               'set in_presentationViewProbeAttack 1\nwaitMsec 1150\n'
                                               'set in_presentationViewProbeAttack 0\nwaitMsec 900\necho PREDICT_END\n')
-            if args.contact or args.push:
+            if args.contact or args.push or args.throw_guard:
                 actions = "_impulse1\nwaitMsec 2000\n" if i == 1 else (
                     "_impulse2\nwaitMsec 1500\nset in_movementProbe _forward\nwaitMsec 300\n"
                     'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\n'
@@ -184,6 +184,14 @@ def run(args):
                     commands += ["set in_movementProbe _moveUp", "waitMsec 50",
                                  "set in_movementProbe _moveUp," + direction, "waitMsec 250",
                                  'set in_movementProbe ""', "waitMsec 1400"]
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.throw or args.throw_guard:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == args.clients:
+                    commands += ["set in_presentationViewProbeZoom 1", "waitMsec 430",
+                                 "set in_presentationViewProbeZoom 0", "waitMsec 2200"]
+                elif not args.throw_guard:
+                    commands += ["_impulse1"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.styles:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600"]
@@ -277,6 +285,35 @@ def run(args):
                 expected = observed
                 if trace in (path, log):
                     check_jump(trace, slot)
+            return
+        if args.throw or args.throw_guard:
+            slot = args.clients - 1
+            for trace in [log, path] + ([OUT / "client1/jkx/logs/prediction.log"] if slot else []):
+                data = trace.read_text(errors="replace")
+                phases = re.findall(rf"JKX_HILT slot={slot} time=\d+ phase=(\d)", data)
+                hits = re.findall(rf"JKX_THROW_CONTACT slot={slot} time=\d+ target=0 block=0 hp=(\d+)", data)
+                print(trace.parents[2].name, phases, hits)
+                if phases != ["1", "2", "0"]:
+                    raise RuntimeError(f"Incorrect hilt transitions on {trace}")
+                if trace in (log, path):
+                    launches = re.findall(rf"JKX_THROW slot={slot} time=\d+ launch rank=3 energy=(\d+)", data)
+                    catches = re.findall(rf"JKX_CATCH slot={slot} turn=(\d+) catch=(\d+)", data)
+                    if launches != ["80"] or len(catches) != 1 or int(catches[0][0]) >= int(catches[0][1]):
+                        raise RuntimeError(f"Invalid throw or catch on {trace}: {launches}")
+                    if not slot and not re.search(rf"JKX_THROW slot={slot} time=\d+ steer speed=500", data):
+                        raise RuntimeError(f"No outbound steering on {trace}")
+                if trace == log and args.throw_guard:
+                    blocks = re.findall(r"JKX_THROW_CONTACT slot=1 time=\d+ target=0 block=1 hp=(\d+)", data)
+                    if blocks != ["100"] or hits or not re.search(r"JKX_CUT slot=0 .*clip=BOTH_P1_S1_", data):
+                        raise RuntimeError(f"Expected a single parry without damage: {blocks}, {hits}")
+                elif trace == log and slot:
+                    if len(hits) != 1 or int(hits[0]) >= 100:
+                        raise RuntimeError(f"Expected a single authoritative throw hit: {hits}")
+                    victim = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+                    if not re.search(rf"JKX_MOVE client=0 .* hp={hits[0]}\b", victim):
+                        raise RuntimeError("Victim health did not reconcile")
+                elif "JKX_THROW_CONTACT" in data:
+                    raise RuntimeError("Unexpected local contact")
             return
         if args.styles:
             slot = args.clients - 1
@@ -460,12 +497,14 @@ if __name__ == "__main__":
     scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
     scenario.add_argument("--flips", action="store_true")
+    scenario.add_argument("--throw", action="store_true")
+    scenario.add_argument("--throw-guard", action="store_true")
     scenario.add_argument("--styles", action="store_true")
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.contact or args.push:
+    if args.contact or args.push or args.throw_guard:
         args.clients = 2
     run(args)

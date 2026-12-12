@@ -1,12 +1,16 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP flight and thrown defense
+
+Raven PM_WeaponLightsaber, saberFirstThrown and saberBackToOwner map to [saberThrow_t](../../src/game/jkx/jk2mp/SaberThrow.h) and [RunSaberThrow](../../src/game/jkx/mp/Player.cpp#L422). The launch costs 20 Force. The hilt uses the animated hand, command aim and native world traces. The server owns player contact, a 500 ms wound deadline and the 30-point damage request. BlockThrownSaber maps the thrown branch of WP_SaberCanBlock and WP_SaberBlockNonRandom to the held controller. MP parries use the 150 ms SABER_BLOCK_DUR. [Loopback evidence and open cases](jkx-mp-parity.md) distinguish authoritative guard choice from local playback. Academy requires separate saber configuration and per-blade activation rules.
+
 ## JK2MP style cycling
 
 Cmd_SaberAttackCycle_f and WP_SaberPositionUpdate map to saberStyle_t and PredictImpulse. A second request advances the queue. The draw level changes immediately and execution waits for recovery. The --styles two-client run observed BOTH_A2__R__L, BOTH_A3__R__L and BOTH_A1__R__L in order at all endpoints. The follow-up [MP trace](jkx-mp-parity.md) verifies one primary strike and windup per style after separating reliable toggle acknowledgment from attack time. ReadHeldMove checks recovery against local presentation time for the owner and server time for observers. The fixture uses _impulse59 and leaves SP saberStyle and interactive bindings unchanged.
 
 ## JK2MP held moves and contact
 
-The JK2MP owner starts cuts through the shared controller. Snapshots carry move, timing, style, channel choice, rate and chain count. Remote poses bind without invoking swing audio during snapshot reads. Only the server submits blade sweeps. Free-for-all players can oppose each other even when the SDK team number matches. The Pit contact check reproduced the solid player box shortening the blade to 0.1 units with no hit. Using native posed combat instead yielded a cut at 17904 ms and health 100 to 57 on both the server and victim. This exercises the shared contact rules. Retail MP damage balance, paired contests, disarms and flight remain open.
+The JK2MP owner starts cuts through the shared controller. Snapshots carry move, timing, style, channel choice, rate and chain count. Remote poses bind without invoking swing audio during snapshot reads. Only the server submits blade sweeps. Free-for-all players can oppose each other even when the SDK team number matches. The Pit contact check reproduced the solid player box shortening the blade to 0.1 units with no hit. Using native posed combat instead yielded a cut at 17904 ms and health 100 to 57 on both the server and victim. This exercises the shared contact rules. Retail MP damage balance, paired contests and disarms remain open.
 
 ## Multiplayer prediction ownership
 

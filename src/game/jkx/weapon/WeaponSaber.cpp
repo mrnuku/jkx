@@ -532,9 +532,15 @@ void jkxWeaponSaber::Think( ) {
 			StopSwing( );
 		}
 	}
+	const bool network = owner && owner->IsType( jkxMultiplayerPlayer::Type );
+	if ( network && gameLocal.isNewFrame ) {
+		PresentNetworkFlight( );
+	}
 	rvWeapon::Think( );
 	if ( flight != FLIGHT_HELD ) {
-		RunThrownSaber( );
+		if ( !network ) {
+			RunThrownSaber( );
+		}
 		UpdateGuidingPose( );
 	} else {
 		PresentBlade( );
@@ -567,7 +573,7 @@ bool jkxWeaponSaber::ToggleSaber( ) {
 		 gameLocal.world == NULL || gameLocal.inCinematic || owner->GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
 	}
-	if ( flight == FLIGHT_DROPPED ) {
+	if ( flight == FLIGHT_DROPPED || ( gameLocal.isMultiplayer && flight != FLIGHT_HELD ) ) {
 		return true;
 	}
 	const bool active = !owner->spawnArgs.GetBool( "saber_active", "1" );
@@ -1136,11 +1142,67 @@ void jkxWeaponSaber::RunThrownSaber( ) {
 	}
 	spawnArgs.SetFloat( "throw_distance", command );
 	spawnArgs.SetVector( "throw_position", position );
-	idVec3		   base;
-	idMat3		   axis;
 	const idAngles angles = jkx::FlyingHiltAngles( returning, PlayerThrowForward( *owner ),
 												   spawnArgs.GetFloat( "throw_yaw" ), jkx::HiltSpinSpeed( rank ), age );
-	if ( !PresentFlyingHilt( *hilt, position, angles, base, axis ) || spawnArgs.GetBool( "throw_unlit" ) ) {
+	PresentThrownBlade( *hilt, position, angles );
+}
+
+void jkxWeaponSaber::PresentNetworkFlight( ) {
+	jkx::saberFlight_t state = static_cast<jkxMultiplayerPlayer *>( owner )->SaberFlight( );
+	// If the first sample after outbound is already caught, interpolate the
+	// authoritative return for presentation only. New input takes precedence.
+	const int now = Max( gameLocal.time, gameLocal.realClientTime );
+	if ( gameLocal.isClient && !state.rank && state.turnTime && flight != FLIGHT_HELD && owner->health > 0 &&
+		 !owner->spectating && !wsfl.lowerWeapon && !( owner->usercmd.buttons & BUTTON_ATTACK ) ) {
+		idVec3 hand;
+		if ( flight == FLIGHT_OUTBOUND && state.turnTime != networkTurnTime && jkx::SaberThrowHand( *owner, hand ) ) {
+			networkTurnTime = state.turnTime;
+			networkReturn.Init( now, state.throwDelay - 300 - state.turnTime, state.turnPosition, hand );
+		}
+		if ( state.turnTime == networkTurnTime && !networkReturn.IsDone( now ) ) {
+			state.position	 = networkReturn.GetCurrentValue( now );
+			state.rank		 = spawnArgs.GetInt( "throw_rank" );
+			state.returning	 = true;
+			state.launchTime = state.turnTime;
+		}
+	}
+	const flight_t next = state.rank ? ( state.returning ? FLIGHT_RETURNING : FLIGHT_OUTBOUND ) : FLIGHT_HELD;
+	if ( next != flight && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_HILT slot=%d time=%d phase=%d rank=%d\n", owner->entityNumber, gameLocal.time,
+						  int( next ), state.rank );
+	}
+	if ( next == FLIGHT_HELD ) {
+		if ( flight != FLIGHT_HELD ) {
+			if ( state.turnTime && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				gameLocal.Printf( "JKX_CATCH slot=%d turn=%d catch=%d\n", owner->entityNumber, state.turnTime,
+								  state.throwDelay - 300 );
+			}
+			ClearThrow( );
+		}
+		return;
+	}
+	if ( flight == FLIGHT_HELD ) {
+		StopSwing( );
+		presentation.ClearTrail( );
+		owner->spawnArgs.SetBool( "saber_inflight", true );
+		spawnArgs.SetBool( "throw_inflight", true );
+	}
+	flight = next;
+	spawnArgs.SetInt( "throw_rank", state.rank );
+	spawnArgs.SetVector( "throw_position", state.position );
+	spawnArgs.SetVector( "throw_velocity", state.velocity );
+	idAnimatedEntity *hilt = GetWorldModel( );
+	if ( hilt ) {
+		const idAngles angles = jkx::FlyingHiltAngles( state.returning, PlayerThrowForward( *owner ), state.yaw, 800.0f,
+													   gameLocal.time - state.launchTime );
+		PresentThrownBlade( *hilt, state.position, angles );
+	}
+}
+
+void jkxWeaponSaber::PresentThrownBlade( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles ) {
+	idVec3 base;
+	idMat3 axis;
+	if ( !PresentFlyingHilt( hilt, position, angles, base, axis ) || spawnArgs.GetBool( "throw_unlit" ) ) {
 		return;
 	}
 	const idVec3 end = base - axis[ 0 ] * jkx::SABER_BLADE_LENGTH;
@@ -1150,7 +1212,8 @@ void jkxWeaponSaber::RunThrownSaber( ) {
 	presentation.PresentScorch( *owner, blade, ( blade.endpos - base ).LengthSqr( ) > 0.0001f );
 	presentation.Present( *owner, base, blade.endpos, tint, 1.0f, 0, owner->GetRenderView( ), blade.fraction >= 1.0f,
 						  true, true );
-	if ( saberMoves.SubmitThrow( *owner, position, base, blade.endpos, flightOldBase, flightOldTip, flightPrevious,
+	if ( !gameLocal.isMultiplayer &&
+		 saberMoves.SubmitThrow( *owner, position, base, blade.endpos, flightOldBase, flightOldTip, flightPrevious,
 								 flight == FLIGHT_RETURNING ) ) {
 		flightOldBase  = base;
 		flightOldTip   = blade.endpos;
@@ -1223,6 +1286,14 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 	// Remote poses instead follow the server timeline, with no owner input to replay.
 	const int presentationTime =
 		saber->owner->IsLocalClient( ) ? Max( gameLocal.time, gameLocal.realClientTime ) : snapshotTime;
+	// A burst of remote snapshots can contain an entire throw before the next
+	// local input tick. Bind its world pose here just like the held move below.
+	if ( !saber->owner->IsLocalClient( ) && saber->owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+		saber->PresentNetworkFlight( );
+	}
+	if ( saber->flight != FLIGHT_HELD ) {
+		return;
+	}
 	if ( index <= jkx::LS_READY || end <= presentationTime ) {
 		if ( saber->actorAttack ) {
 			saber->StopSwing( );

@@ -1,11 +1,27 @@
 #pragma once
 #include "../jk2mp/SaberStyle.h"
+#include "../jk2mp/SaberThrow.h"
 #include "../jk2mp/Scope.h"
 #include "../jk2mp/Movement.h"
 
 // Owner command state. No handles, entity pointers or presentation clocks.
 namespace jkx {
+struct saberFlight_t : saberThrow_t {
+	idVec3 position		= vec3_origin;
+	idVec3 velocity		= vec3_origin;
+	float  yaw			= 0.0f;
+	int	   turnTime		= 0;
+	idVec3 turnPosition = vec3_origin;
+
+	void BeginReturn( int now ) {
+		Return( );
+		turnTime	 = now;
+		turnPosition = position;
+	}
+};
+
 struct predictionState_t {
+	saberFlight_t	 flight;
 	saberStyle_t	 style;
 	bool			 jumpHeld	  = false;
 	jumpMove_t		 jumpMove	  = jumpMove_t::None;
@@ -63,6 +79,10 @@ public:
 		return predicted.style.DrawLevel( );
 	}
 
+	const jkx::saberFlight_t &SaberFlight( ) const {
+		return predicted.flight;
+	}
+
 	bool ScopeLocked( ) const {
 		return predicted.scope.locked;
 	}
@@ -99,6 +119,10 @@ private:
 	bool SaberBusy( ) const;
 	void ApplyImpulseCommand( int impulse );
 	void ApplyForceImpulse( int impulse );
+	void RunSaberThrow( const usercmd_t &cmd );
+	void CheckThrownSaberDamage( int touched, float distance );
+	bool BlockThrownSaber( const idVec3 &point );
+	int saberAttackWound = 0;
 	void RunHeldPowers( const usercmd_t &cmd );
 	idPlayer *AimedPlayer( float range );
 };

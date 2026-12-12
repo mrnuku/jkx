@@ -61,6 +61,8 @@ private:
 	void UpdateGuidingPose( );
 	void ReleaseGuidingPose( );
 	void RunThrownSaber( );
+	void PresentNetworkFlight( );
+	void PresentThrownBlade( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles );
 	void DropHilt( const idVec3 &position, const idVec3 &velocity );
 	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );
 	bool PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles, idVec3 &base,
@@ -95,6 +97,8 @@ private:
 		FLIGHT_DROPPED
 	};
 
+	idInterpolate<idVec3> networkReturn;
+	int					  networkTurnTime  = 0;
 	flight_t  flight		   = FLIGHT_HELD;
 	qhandle_t thrownHiltHandle = -1;
 	bool	  altHeld		   = false;
