@@ -4226,3 +4226,7 @@ DynamicMusicUpdate evaluates score state. Its dmBeatTime schedules the one-secon
 Follow and Track initialize camera state; FollowUpdate and TrackUpdate apply it to a sampled view. Move, Pan and Zoom take native Q4 destinations or FOV. Private camera input, world cinematics and SDK virtual callbacks retain their distinct owners. [Function and variable crosswalk](jkx-mission-source-inventory.md).
 
 The staged Release module entered Kejim Post and reported the explore score. A native script began a view at radar_cam, then requested pan, move and zoom using the existing script event names. All four requests returned success. This checks dispatch and camera state, without qualifying the appearance of the interpolation or the full opening sequence.
+
+## Roll admission (P04)
+
+The running crouch and hard landing requests both reach TryRoll before writing roll_until. They now use the held move, separate torso and leg animation names and the same camera gate as Force flips. The old check missed startup and optic flags. Native hull and drop tests are unchanged. The live enemy clearance bypass remains open.

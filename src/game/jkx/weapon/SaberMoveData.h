@@ -363,5 +363,12 @@ inline bool SpecialDamageWindow( saberMoveName_t move, int now, int start, int e
 	}
 	return move >= LS_A_BACKSTAB && move <= LS_A_JUMP_T__B_ && now >= start && now < end;
 }
+
+// Outcast PM_TryRoll combines the logical move with the live animation channels.
+inline bool PlayerCanRoll( saberMoveName_t move, bool specialTorso, bool spinningLegs, bool cameraAllows ) {
+	const bool attacking = move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH;
+	const bool starting	 = move >= LS_S_TL2BR && move <= LS_S_T2B;
+	return cameraAllows && !attacking && !starting && !specialTorso && !spinningLegs;
+}
 extern const saberMoveName_t transitionMove[ 8 ][ 8 ];
 }
