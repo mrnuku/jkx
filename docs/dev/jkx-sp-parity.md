@@ -4386,3 +4386,5 @@ The Release client ran Kejim Post → Yavin1b → Yavin1b save/restore → Pit �
 **Yavin timing.** The nine-root native VM test passed with no implicit speech waits in the opening. BOTH_CIN_10 and BOTH_CIN_11 now lead directly into authored 20.75 and 4.9 second waits. Runtime staging follows the scene rebuild.
 
 **Academy face bindings.** Release build and generation of 19 head-channel declarations passed. Facial motion still requires live amplitude and joint evidence.
+
+Yavin captions (2026-12-12). The table fixture checks 62 keys per language, including 682 new translations. The four installed retail tables use the original strings with the repeated German line recovered from academy2. Table coverage does not imply every script runs or every font renders.

@@ -1,0 +1,49 @@
+"""Verify Yavin caption tables and staged shader links without playing videos."""
+import argparse
+import json
+from pathlib import Path
+import re
+import sys
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
+from convert_yavin import CAPTION_KEYS
+
+
+def check():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--staged", action="store_true")
+    args = parser.parse_args()
+    game = ROOT / ".install/jkx"
+    retail = "english french german spanish".split()
+    extra = "brazilian chinese czech hungarian italian japanese korean polish russian turkish ukrainian".split()
+    expected = set(CAPTION_KEYS.values())
+    assert len(expected) == 62
+    for language in retail + extra:
+        if language in retail:
+            raw = (game / f"strings/{language}_jk3_captions.lang").read_bytes()
+        else:
+            name = f"strings/{language}_jkx_captions.lang"
+            raw = (ROOT / "content/jkx" / name).read_bytes()
+            if args.staged:
+                with zipfile.ZipFile(game / "jkx.pk4") as package:
+                    assert package.read(name).splitlines() == raw.splitlines(), language
+        entries = re.findall(r'^\s*"(#str_9110\d+)"\s+(".+")\s*$', raw.decode("utf-8-sig"), re.M)
+        assert len(entries) == 62 and set(dict(entries)) == expected, language
+        for key, value in entries:
+            assert json.loads(value).strip() not in ("", "#same"), (language, key)
+    print("15 languages x 62 references")
+    if args.staged:
+        for stem in ("yavin1", "yavin1b"):
+            script = (game / f"maps/jk3/{stem}.script").read_text()
+            markers = re.findall(r"^// ICARUS sample (\S+) (\S+)$", script, re.M)
+            wanted = {k: CAPTION_KEYS[v.upper()] for k, v in markers if v.upper() in CAPTION_KEYS}
+            decls = (game / f"lipsync/jk3_{stem}_captions.lipsync").read_text()
+            pairs = re.findall(r'lipSync (\S+)\s*\{\s*text "(\S+)"\s*\}', decls)
+            assert wanted and len(wanted) == len(pairs) and wanted == dict(pairs), stem
+            print(stem, len(pairs), "bindings,", len(set(wanted.values())), "unique captions")
+
+
+if __name__ == "__main__":
+    check()

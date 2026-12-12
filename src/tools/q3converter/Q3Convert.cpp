@@ -10199,6 +10199,27 @@ static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t 
 		 campaign.script.Write( translated.GetDataPtr( ), length ) != length ) {
 		return false;
 	}
+	// Keep the retail sample identity with the generated script. Cue numbers
+	// are local to this conversion and can change when a runner is added.
+	for ( int i = firstSound; i < campaign.sounds.Num( ); ++i ) {
+		const icarusSoundEntry_t &entry = campaign.sounds[ i ];
+		if ( entry.music || entry.looping ) {
+			continue;
+		}
+		idStr reference = entry.reference.name;
+		reference.StripPath( );
+		reference.StripFileExtension( );
+		idStr shader = entry.path;
+		shader.StripFileExtension( );
+		if ( reference.Find( "\n" ) >= 0 || reference.Find( "\r" ) >= 0 ) {
+			return false;
+		}
+		const idStr marker = va( "// ICARUS sample %s %s\n", shader.c_str( ), reference.c_str( ) );
+		if ( marker.Length( ) > RUNNER_SCRIPT_LIMIT - campaign.script.Length( ) ||
+			 campaign.script.Write( marker.c_str( ), marker.Length( ) ) != marker.Length( ) ) {
+			return false;
+		}
+	}
 	if ( !role ) {
 		campaign.entries.Append( runner );
 	}

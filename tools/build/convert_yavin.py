@@ -145,7 +145,69 @@ def native_programs(stem, maps, report):
     return text
 
 
+# Stable localization slots, independent of script traversal and the archive's record order.
+CAPTION_REFS = {
+    "yavin1": """01PIL001 01ROP001 01ROP002 01ROP003 01JAK001 01ROP004 01JAK002 01ROP005 01ROP006
+                 01JAK003 01ROP007 01JAK004 01PIL002 01LUK001 01PIL003 01LUK002 01PIL004 01LUK003 01PIL005""".split(),
+    "yavin1b": """01PIL006 01ROP008 01JAK005 01ROP009 01ROP010 01ROP011 01ROP012 01ROP013 01ROP014
+                  01ROP015 01ROP016 01ROP017 01ROP018 01ROP019 01ROP020 01ROP021 01ROP022 01JAK006 01TAA001 01JAK007
+                  01KYK001 01JAK008 01KYK002 01ROP023 01LUK004 01JAK009 01ROP024 01KYK003 01LUK005
+                  01JAK010 01LUK006 01KYK004 01LUK007 01LUK008 01KYK005 01LUK009 01LUK010 01ROP025
+                  01TAA002 01ALO001 01TAA003 09ROP004_Y1 HINT1""".split(),
+}
+CAPTION_KEYS = {ref: f"#str_{91100000 + i}" for i, ref in enumerate(CAPTION_REFS["yavin1"] + CAPTION_REFS["yavin1b"])}
+
+
+def caption_table(members, language):
+    lines = ["{"]
+    for stem, refs in CAPTION_REFS.items():
+        text = read_member(members[f"strings/{language}/{stem}.str"]).decode("cp1252")
+        records = re.split(r"(?m)^REFERENCE[ \t]+", text)[1:]
+        values = {}
+        for record in records:
+            name = record.split()[0].upper()
+            if name in values:
+                raise ValueError(f"Duplicate {stem} reference {name}")
+            fields = dict(re.findall(r'(?m)^LANG_(\w+)[ \t]+"(.*)"[ \t]*\r?$', record))
+            value = fields[language.upper()]
+            values[name] = fields["ENGLISH"] if value.lower() == "#same" else value
+        if set(values) != set(refs):
+            raise ValueError(f"Unexpected {language} {stem} captions: {set(values) ^ set(refs)}")
+        for ref in refs:
+            # Yavin reuses Academy2's 09ROP004. The German Yavin copy is whitespace.
+            if ref == "09ROP004_Y1" and not values[ref].strip():
+                original = read_member(members[f"strings/{language}/academy2.str"]).decode("cp1252")
+                record, = (r for r in re.split(r"(?m)^REFERENCE[ \t]+", original)[1:] if r.split()[0] == "09ROP004")
+                fields = dict(re.findall(r'(?m)^LANG_(\w+)[ \t]+"(.*)"[ \t]*\r?$', record))
+                values[ref] = fields[language.upper()]
+            if not values[ref].strip():
+                raise ValueError(f"Blank {language} {ref}")
+            lines.append(f'"{CAPTION_KEYS[ref]}" {json.dumps(values[ref], ensure_ascii=False)}')
+    return "\n".join(lines + ["}", ""])
+
+
+def bind_captions(stem, script):
+    declarations = {}
+    for shader, sample in re.findall(r"^// ICARUS sample (\S+) (\S+)$", script, re.M):
+        ref = sample.upper()
+        if ref not in CAPTION_KEYS:
+            if re.match(r"^\d\d[A-Z]{3}\d+", ref):
+                print("Uncaptioned sample", stem, shader, sample)
+            continue
+        if not re.fullmatch(rf"sound/jk3/{stem}_cue_\d+", shader) or shader in declarations:
+            raise ValueError(f"Invalid caption cue {shader}")
+        declarations[shader] = f'lipSync {shader}\n{{\ntext "{CAPTION_KEYS[ref]}"\n}}\n'
+    if not declarations:
+        raise ValueError(f"No linked voice captions for {stem}")
+    path = PROFILE / "jkx/lipsync" / f"jk3_{stem}_captions.lipsync"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="ascii", newline="\n") as stream:
+        stream.writelines(declarations.values())
+    print(stem, len(declarations), "caption bindings")
+
+
 def campaign_audio(game, stem):
+    yield f"lipsync/jk3_{stem}_captions.lipsync"
     for pattern in (f"sound/jk3/{stem}_cue_*.wav", f"sound/jk3_{stem}_cue_*.sndshd"):
         for path in game.glob(pattern):
             yield path.relative_to(game).as_posix()
@@ -343,7 +405,7 @@ def publish(game):
 
 
 def scene_file(key):
-    return key.startswith(("sound/jk3/yavin1_cue_", "sound/jk3_yavin1_cue_", "maps/jk3/yavin1.", "models/jk3/map_objects/", "materials/jk3/md3_",
+    return key.startswith(("lipsync/jk3_yavin1_captions.lipsync", "sound/jk3/yavin1_cue_", "sound/jk3_yavin1_cue_", "maps/jk3/yavin1.", "models/jk3/map_objects/", "materials/jk3/md3_",
                            "materials/jk3/yavin1", "textures/jk3/md3_", "textures/jk3/yavin1"))
 
 
@@ -803,6 +865,7 @@ def publish_presentation(members):
     declarations = [f'"{kind}_{name}" "{key}"' for name, (_, kind, key) in fields.items()]
     outputs = {"def/jk3_presentation.def": "entityDef jk3_presentation\n{\n" + "\n".join(declarations) + "\n}\n"}
     for language in ("english", "french", "german", "spanish"):
+        outputs[f"strings/{language}_jk3_captions.lang"] = caption_table(members, language)
         lines = ["{"]
         for name, (table, _, key) in fields.items():
             text = read_member(members[f"strings/{language}/{table}.str"]).decode("cp1252")
@@ -1036,7 +1099,7 @@ def main():
                                         "64", "surface-lights", "group-points", "brush-world"])
         require_file(maps / f"{stem}.map")
         require_file(maps / f"{stem}.script")
-        native_programs(stem, maps, inventory(stem, members, maps))
+        bind_captions(stem, native_programs(stem, maps, inventory(stem, members, maps)))
         if stem == "yavin1":
             digest = sha256((PROFILE / "jkx" / SCRIPT_KEY).read_bytes()).hexdigest()
             PENDING.write_text(json.dumps({SCRIPT_KEY: digest}), encoding="utf-8")

@@ -56,3 +56,5 @@ Both 5045f27ac1 and ba691fc29d added a checked read to `idCinematicLocal::InitFr
 **2026-12-12 · Academy student skins.** Two-sided, single-stage actor materials with diffuse lighting and standard alpha blending use Q4 diffuse coverage at 0.5. This trades soft edges for depth and lighting. Q4 twoSided implies no shadows, so the converted cards specify forceShadows and noSelfShadow. The Yavin student set uses this rule on jedi_hf/hair_03_alpha and jedi_rm/head01_alpha and head02_alpha. Existing foliage and non-actor paths are unchanged.
 
 **2026-12-12 · Speech.** Converted Academy voice samples now opt into the same native voice and occlusion flags as Outcast. Explicit global and attenuated shaders retain their own range. The existing emitter-driven face system remains the animation owner.
+
+Academy speech: convert_yavin.caption_table imports retail text. bind_captions maps sound shader names to native lipSync text keys. jkx_yavin_captions.py checks all 15 tables and optionally the staged cue bindings. New translations await language review.
