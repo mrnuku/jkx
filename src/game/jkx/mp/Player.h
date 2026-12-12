@@ -39,10 +39,15 @@ public:
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
 	void ForceImpulse( int impulse );
 	float ForceSpeedScale( );
+
+	bool AcceptAmmoSnapshot( ) const {
+		return !IsLocalClient( ) || ammoCommandTime >= inventory.ammoPredictTime;
+	}
 	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
 
 private:
 	jkx::predictionState_t predicted;
+	int					   ammoCommandTime = 0;
 
 	struct impulse_t {
 		int life	 = 0;

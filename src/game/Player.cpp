@@ -21490,15 +21490,18 @@ void idPlayer::ReadPlayerStateFromSnapshot( const idBitMsgDelta &msg ) {
 	// openQ4 MP-22: Quake 4 1.4.2 had sixteen powerups, sent in a short
 	inventory.powerups = msg.ReadBits( gameLocal.RetailSnapshotFormat() ? 16 : POWERUP_MAX );
 
+	const bool acceptAmmo = IsType( jkxMultiplayerPlayer::GetClassType( ) )
+								? static_cast<jkxMultiplayerPlayer *>( this )->AcceptAmmoSnapshot( )
+								: gameLocal.time >= inventory.ammoPredictTime;
 	for( i = 0; i < MAX_AMMO; i++ ) {
- 		ammo = msg.ReadBits( ASYNC_PLAYER_INV_AMMO_BITS );
- 		if ( gameLocal.time >= inventory.ammoPredictTime ) {
+		ammo = msg.ReadBits( ASYNC_PLAYER_INV_AMMO_BITS );
+		if ( acceptAmmo ) {
 			if ( ammo == ( 1 << ASYNC_PLAYER_INV_AMMO_BITS ) - 1 ) {
 				inventory.ammo[ i ] = -1;
 			} else {
 				inventory.ammo[ i ] = ammo;
 			}
- 		}
+		}
 	}
 
 	// openQ4 MP-22: Quake 4 1.4.2 sent the end times of its sixteen powerups

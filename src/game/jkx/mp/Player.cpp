@@ -78,6 +78,8 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idPlayer::WriteToSnapshot( msg );
 	predicted.Write( msg );
 	msg.WriteLong( gameLocal.time );
+	// A repeated command advances the server clock without acknowledging new fire input.
+	msg.WriteLong( gameLocal.time - usercmd.duplicateCount * common->GetUserCmdMSec( ) );
 	for ( const char *key : reserves ) {
 		msg.WriteBits( spawnArgs.GetInt( key ), 9 );
 	}
@@ -96,9 +98,13 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int life = predicted.life;
 	predicted.Read( msg );
 	const int snapshotTime = msg.ReadLong( );
+	ammoCommandTime		   = msg.ReadLong( );
+	if ( life != predicted.life ) {
+		inventory.ammoPredictTime = 0;
+	}
 	for ( const char *key : reserves ) {
 		const int amount = msg.ReadBits( 9 );
-		if ( !IsLocalClient( ) || life != predicted.life || snapshotTime >= inventory.ammoPredictTime ) {
+		if ( AcceptAmmoSnapshot( ) ) {
 			spawnArgs.SetInt( key, amount );
 		}
 	}
@@ -114,7 +120,12 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 							  saber->HeldMoves( ).EndTime( ) );
 		}
 	}
-	if ( weapon && GetCurrentWeapon( ) == slot && snapshotTime >= inventory.ammoPredictTime ) {
+	if ( weapon && GetCurrentWeapon( ) == slot && AcceptAmmoSnapshot( ) ) {
+		if ( d_predictionLog.GetBool( ) && IsLocalClient( ) && slot == 1 && deadline != weapon->GetNextAttackTime( ) ) {
+			gameLocal.Printf( "JKX_DEADLINE frame=%d snapshot=%d command=%d predicted=%d from=%d to=%d\n",
+							  gameLocal.framenum, snapshotTime, ammoCommandTime, inventory.ammoPredictTime,
+							  weapon->GetNextAttackTime( ), deadline );
+		}
 		weapon->nextAttackTime = deadline;
 	}
 	if ( life != predicted.life || localSequence < predicted.forceSequence ) {

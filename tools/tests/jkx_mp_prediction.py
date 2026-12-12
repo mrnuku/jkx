@@ -141,12 +141,27 @@ def run(args):
                                               'waitMsec 920\nset in_presentationViewProbeAttack 0\nwaitMsec 500\n_impulse2\nwaitMsec 1400\n'
                                               'set in_presentationViewProbeAttack 1\nwaitMsec 1150\n'
                                               'set in_presentationViewProbeAttack 0\nwaitMsec 900\necho PREDICT_END\n')
-            if args.contact:
+            if args.contact or args.push:
                 actions = "_impulse1\nwaitMsec 2000\n" if i == 1 else (
                     "_impulse2\nwaitMsec 1500\nset in_movementProbe _forward\nwaitMsec 300\n"
                     'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\n'
                     "waitMsec 2000\nset in_presentationViewProbeAttack 0\nwaitMsec 800\n")
+                if args.push and i == 2:
+                    actions = "_impulse54\nwaitMsec 1600\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.respawn:
+                (game / "actions.cfg").write_text(
+                    "waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 600\nkill\nwaitMsec 4500\n"
+                    "set in_presentationViewProbeAttack 1\nwaitMsec 350\nset in_presentationViewProbeAttack 0\n"
+                    "waitMsec 2500\necho PREDICT_END\n")
+            if args.reconnect:
+                (game / "actions.cfg").write_text(
+                    "waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 900\n"
+                    "set ui_spectate Spectate\nwaitMsec 9500\nopenq4_reportMPState\n"
+                    "set ui_spectate Play\nwaitMsec 5000\nopenq4_reportMPState\n"
+                    "set g_autoExecAfterMapLoad rejoined.cfg\nreconnect\n")
+                (game / "rejoined.cfg").write_text(
+                    "waitMsec 2500\nopenq4_reportMPState\necho PREDICT_END\n")
             proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                 net_forceDrop=args.drop, net_forceSeed=40708,
@@ -155,13 +170,51 @@ def run(args):
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
         wait(proc, path, "PREDICT_END", server=server)
+        budgets = [(int(bits), int(cap)) for bits, cap in re.findall(
+            r"JKX_SNAPSHOT slot=\d+ bits=(\d+) capacity=(\d+)", log.read_text(errors="replace"))]
+        if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
+            raise RuntimeError("Missing or oversized player state")
+        print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.reconnect:
+            states = re.findall(r"MP_PLAYER slot=0 .*?spectating=(\d+)", path.read_text(errors="replace"))
+            joins = log.read_text(errors="replace").split("client 0 connected.")
+            if len(joins) != 3 or states[-3:] != ["1", "0", "0"] or not re.search(
+                    r"JKX_MOVE client=0 .*?energy=100 speed=0 .*?hp=100", joins[-1]):
+                raise RuntimeError(f"Spectator/reconnect failed {states}, joins {len(joins)-1}")
+            print("Spectate, play and reconnect passed. Closing loopback.")
+            return
+        if args.respawn:
+            for trace in (log, path):
+                rows = re.findall(r"JKX_MOVE client=0 life=(\d+) .*?energy=(\d+) speed=(\d+) .*?hp=(-?\d+)",
+                                  trace.read_text(errors="replace"))
+                active = [int(life) for life, _, speed, hp in rows if int(speed) and int(hp) > 0]
+                if not active or not any(int(life) > active[0] and int(hp) > 0 and energy == "100" and speed == "0"
+                                         for life, energy, speed, hp in rows):
+                    raise RuntimeError(f"Missing respawn reset on {trace}")
+                print("Life after Speed and death", active[0], rows[-1])
+            print("Respawn checks passed. Closing loopback.")
+            return
+        if args.push:
+            server_data = log.read_text(errors="replace")
+            owner_data = path.read_text(errors="replace")
+            for data in (server_data, owner_data):
+                costs = re.findall(r"JKX_CAST slot=1 .*?replay=0 impulse=54 energy=(\d+)", data)
+                if costs != ["80"]:
+                    raise RuntimeError(f"Unexpected Push cost or duplicate command {costs}")
+            for data in (server_data, (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")):
+                positions = [float(y) for y in re.findall(r"JKX_MOVE client=0 .*? y=(-?[\d.]+)", data)]
+                if not positions or abs(positions[-1] - positions[0]) < 10:
+                    raise RuntimeError("No Push displacement")
+                print("Push displacement", positions[-1] - positions[0])
+            print("Push checks passed. Closing loopback.")
+            return
         if args.contact:
             data = log.read_text(errors="replace")
             health = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", data)]
             remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             observed = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", remote)]
             if (not health or not observed or min(health) >= health[0] or min(observed) != min(health)
-                    or "JKX_REMOTE slot=1 " not in remote or "SABER_CUT_CONTACT " not in data):
+                    or "JKX_REMOTE slot=1 " not in remote or "SABER_PLAYER_PASS " not in data):
                 raise RuntimeError("Missing server damage or remote saber playback")
             print("Remote saber observed, server and victim health", health[0], min(health), "closing loopback")
             return
@@ -191,8 +244,12 @@ if __name__ == "__main__":
     parser.add_argument("--x", type=int, required=True, help="Secondary display window X")
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
-    parser.add_argument("--contact", action="store_true")
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--contact", action="store_true")
+    scenario.add_argument("--push", action="store_true")
+    scenario.add_argument("--respawn", action="store_true")
+    scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.contact:
+    if args.contact or args.push:
         args.clients = 2
     run(args)

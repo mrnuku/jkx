@@ -1,12 +1,33 @@
 # Multiplayer parity
 
+## JK2MP loopback qualification
+
+Run [the fixture](../../tools/tests/jkx_mp_prediction.py) with the Quake 4 asset directory in `--q4` and the secondary screen origin in `--x`. Use `--compile` once after changing Pit. The isolated clients use native movement and attack probes, a loopback-only non-pure server and a fixed network impairment seed. The harness closes the processes after reading the logs. The original Pit and Pit2 maps stay intact.
+
+| Case | Observed result | Limits |
+|---|---|---|
+| One client, clean | Matching jump start frame 530, apex Z 403.97 and 90 remaining Force. Speed left 45, E-11 left 297. | Single rank-two loadout |
+| Two clients, 50 ms latency, 10 ms jitter and 2% loss | Client one replayed 6671 ticks, client two 3182. Matching move 8 strike windows 17488–17788 and 27312–27612 ms. Both reached 297 ammo. Client two started the jump on frame 1137, server 1138, both reached Z 413.66. | Presentation checks sample the held strike. No winner or damage-balance claim. |
+| One client, 150 ms | 8433 replay ticks. Both peers recorded frame 563, apex Z 397.43, 45 Force after Speed, 297 E-11 ammo and move 8 from 18240 to 18540 ms. | No added jitter or loss |
+| Push, 100 ms | One command on each peer, 80 energy remaining, target Y displacement −289.2 on server and receiving client including subsequent fall. | Direct target at rank one |
+| Held contact | At 38.5 units separation, native solid boxes collapsed the wrist trace. Posed combat restored server hits. Victim and server both reached 57 health and a repeat reached 24. | Health depends on contact timing. Require a positive damage pass, remote move and matching health. The severability marker is conditional. A later lethal exchange reached zero on both peers. |
+| Respawn, 50 ms | After Speed and a native kill command, both endpoints went from life 2 to 3 with 100 health, 100 Force and a cleared Speed deadline. | Same connection |
+| Spectate and reconnect | After the native spectator cooldown the state reports showed spectating 1, 0, 0. Server slot zero connected twice and resumed play with 100 health, full Force and no Speed. | One client, clean loopback |
+| SP smoke | Yavin1b, Pit2, Kejim Post and Pit loaded in that order. Classic input fixture completed with 27 captures. | Covers map startup and HUD input, not full mission or combat progression. |
+
+One impaired run ended with 298 E-11 ammo on client two and 297 on the server. At frame 1505 a stale snapshot cleared the predicted deadline. The owner now accepts native ammo, reserves and attack deadlines against the last non-duplicated command time. With the same loss, jitter and latency settings a subsequent correction adjusted 23406 to 23422 ms. Both clients and server reached 297, with 5553 and 1766 client replay ticks. This run measured 2602 of 4096 baseline bits. The impairment seed fixes packet draws, while scheduling and spawn assignment can vary.
+
+Reliable Q4 impulses can arrive on the other side of a regeneration boundary. A run showed 45 energy locally versus 44 on the server at Speed activation. The fixture compares settled energy on the latest common active frame. Exact instantaneous agreement is still open. Retain the native event timestamp policy.
+
+Outstanding qualification includes forced rejection, alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, directional acrobatics, defense, style changes, locks and thrown sabers. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
+
 ## Pit loopback bootstrap
 
 The staged dedicated server accepted two local clients with player_outcast_mp and Kyle's cervical lean binding. Both completed the movement probe on jk2/pit_mp. This establishes connection and spawn only. Missing Q4 teleport, raise, fall, run_jump and soft_land aliases were observed. The generated arena preserves Pit world brushes and six lights, removing campaign entities.
 
 ## Multiplayer prediction ownership
 
-Use the existing Q4 command frame and snapshot baseline. Replay owner movement, costs and action timers. Keep hit validation, target mutation, deaths and entity creation on the server. Present each accepted command event once per player life. JK2MP is the initial target. JK3MP stays disabled. These are source decisions, pending network qualification.
+Use the existing Q4 command frame and snapshot baseline. Replay owner movement, costs and action timers. Keep hit validation, target mutation, deaths and entity creation on the server. Present each accepted command event once per player life. JK2MP is the initial target. JK3MP stays disabled. The staged checks below cover a subset of those decisions.
 
 ## Source review
 
@@ -14,18 +35,18 @@ OpenJK 260c59c2 supplies JK2SP, JK3SP and JK3MP. The Raven mirror at 85f5846 sup
 
 | Decision | Comparison | Current owner and status |
 |---|---|---|
-| Saber input | All four have PM_WeaponLightsaber. MP puts it in shared bg_saber.c for prediction and server simulation. | Player input and Jedi intent feed the JKX saber controller. Prediction and reconciliation unresolved. |
+| Saber input | All four have PM_WeaponLightsaber. MP puts it in shared bg_saber.c for prediction and server simulation. | Player input and Jedi intent feed the JKX saber controller. Held strikes and remote pose binding have loopback coverage. Lock and flight prediction remain open. |
 | Jedi and infantry dispatch | Both campaigns and Academy MP contain Jedi_Combat and NPC_BehaviorSet_Stormtrooper. Outcast MP has no same-name entry. | Keep tactical decisions distinct from campaign scripting. Academy MP NPC execution unverified. |
-| Force and weapons | ForceThrow and FireWeapon exist in all four. Matching inputs do not establish matching cooldowns, damage or authority. | JKX player, NPC and weapon paths are SP evidence only. |
+| Force and weapons | ForceThrow and FireWeapon exist in all four. Matching inputs do not establish matching cooldowns, damage or authority. | Speed, Push and E-11 primary have JK2MP loopback evidence. NPC coverage is SP only. |
 | Mission | Academy MP contains ICARUS support. Outcast MP does not ship an ICARUS tree here. | Shared translator remains usable independently of campaign progression. MP script bindings unresolved. |
-| Networking | [Prediction](jkx-network-source-inventory.md) and snapshots | Native Q4 wire format. No Jedi client prediction qualification. |
+| Networking | [Prediction](jkx-network-source-inventory.md) and snapshots | Native Q4 transport with a JK2MP-specific entity payload. Both endpoints require the same JKX module. |
 | Game modes | [Match rules](jkx-modes-source-inventory.md) and [bots](jkx-bots-source-inventory.md) | MP-exclusive decisions still open. |
 
-The [inventory](jkx-gameplay-inventory.md) generates a local gameplay-inventory.variants.json beside the symbol index. It records source spans, text digests, ordered calls and locals, and candidate callers by spelling. Macros, duplicate static names and conditional builds require human review. Classify decisions as common, parameterized, specialized, exclusive, native or unresolved. No MP gameplay is qualified.
+The [inventory](jkx-gameplay-inventory.md) generates a local gameplay-inventory.variants.json beside the symbol index. It records source spans, text digests, ordered calls and locals, and candidate callers by spelling. Macros, duplicate static names and conditional builds require human review. Classify decisions as common, parameterized, specialized, exclusive, native or unresolved. Source similarity alone establishes no MP gameplay parity.
 
 ## Runtime boundary
 
-The map retains its title in either mode. CampaignTitle returns unset for MP, while entity overrides and projectile inheritance use the effective title. Worldspawn suppresses converted campaign startup in network sessions. The Release combat-policy target compiles assertions for four variants, both unset cases and mixed-title inheritance. Network sessions remain untested.
+The map retains its title in either mode. CampaignTitle returns unset for MP, while entity overrides and projectile inheritance use the effective title. Worldspawn suppresses converted campaign startup in network sessions. The Release combat-policy target compiles assertions for four variants, both unset cases and mixed-title inheritance. See the loopback results for the tested subset.
 
 ## Body and ownership review
 

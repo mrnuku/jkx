@@ -931,6 +931,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/hud/ClassicHud.h](../../src/game/jkx/hud/ClassicHud.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 3 |
 | JKX | [src/game/jkx/hud/ClassicHudJK2.cpp](../../src/game/jkx/hud/ClassicHudJK2.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 6 | 2 | — | 4 |
 | JKX | [src/game/jkx/hud/ClassicHudJK3.cpp](../../src/game/jkx/hud/ClassicHudJK3.cpp) | [presentation](jkx-presentation-source-inventory.md) | Indexed only | 10 | 0 | — | 4 |
+| JKX | [src/game/jkx/jk2mp/Movement.h](../../src/game/jkx/jk2mp/Movement.h) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
 | JKX | [src/game/jkx/jk2sp/camera/MouseCamera.cpp](../../src/game/jkx/jk2sp/camera/MouseCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
 | JKX | [src/game/jkx/jk2sp/camera/MouseCamera.h](../../src/game/jkx/jk2sp/camera/MouseCamera.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 4 |
 | JKX | [src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 11 | 11 | — | 0 |
@@ -940,6 +941,8 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/jk2sp/script/Score.cpp](../../src/game/jkx/jk2sp/script/Score.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 16 | 16 | — | 0 |
 | JKX | [src/game/jkx/jk2sp/script/Score.h](../../src/game/jkx/jk2sp/script/Score.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 14 |
 | JKX | [src/game/jkx/jk3sp/script/ForceRanks.h](../../src/game/jkx/jk3sp/script/ForceRanks.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 0 |
+| JKX | [src/game/jkx/mp/Player.cpp](../../src/game/jkx/mp/Player.cpp) | [network](jkx-network-source-inventory.md) | Crosswalk reference | 13 | 5 | — | 0 |
+| JKX | [src/game/jkx/mp/Player.h](../../src/game/jkx/mp/Player.h) | [network](jkx-network-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 28 |
 | JKX | [src/game/jkx/sp/camera/PlayerViewControl.inl](../../src/game/jkx/sp/camera/PlayerViewControl.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 7 | 5 | — | 0 |
 | JKX | [src/game/jkx/sp/hud/Datapad.cpp](../../src/game/jkx/sp/hud/Datapad.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 4 | 3 | — | 11 |
 | JKX | [src/game/jkx/sp/hud/Datapad.h](../../src/game/jkx/sp/hud/Datapad.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
@@ -983,8 +986,8 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/weapon/SaberClash.h](../../src/game/jkx/weapon/SaberClash.h) | [saber](jkx-saber-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/weapon/SaberLock.h](../../src/game/jkx/weapon/SaberLock.h) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 10 | 10 | — | 2 |
 | JKX | [src/game/jkx/weapon/SaberModelTrace.h](../../src/game/jkx/weapon/SaberModelTrace.h) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
-| JKX | [src/game/jkx/weapon/SaberMoveController.cpp](../../src/game/jkx/weapon/SaberMoveController.cpp) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 85 | 84 | — | 69 |
-| JKX | [src/game/jkx/weapon/SaberMoveController.h](../../src/game/jkx/weapon/SaberMoveController.h) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 9 | 9 | — | 21 |
+| JKX | [src/game/jkx/weapon/SaberMoveController.cpp](../../src/game/jkx/weapon/SaberMoveController.cpp) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 86 | 84 | — | 69 |
+| JKX | [src/game/jkx/weapon/SaberMoveController.h](../../src/game/jkx/weapon/SaberMoveController.h) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 11 | 9 | — | 21 |
 | JKX | [src/game/jkx/weapon/SaberMoveData.cpp](../../src/game/jkx/weapon/SaberMoveData.cpp) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/weapon/SaberMoveData.h](../../src/game/jkx/weapon/SaberMoveData.h) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 21 | 20 | — | 10 |
 | JKX | [src/game/jkx/weapon/SaberOffense.h](../../src/game/jkx/weapon/SaberOffense.h) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 20 | 20 | — | 2 |
@@ -1011,7 +1014,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/weapon/WeaponDisruptor.h](../../src/game/jkx/weapon/WeaponDisruptor.h) | [weapon](jkx-weapon-source-inventory.md) | Declarations and data | 0 | 0 | — | 1 |
 | JKX | [src/game/jkx/weapon/WeaponE11.cpp](../../src/game/jkx/weapon/WeaponE11.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 3 | 3 | — | 0 |
 | JKX | [src/game/jkx/weapon/WeaponE11.h](../../src/game/jkx/weapon/WeaponE11.h) | [weapon](jkx-weapon-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| JKX | [src/game/jkx/weapon/WeaponFire.cpp](../../src/game/jkx/weapon/WeaponFire.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 24 | 23 | — | 6 |
+| JKX | [src/game/jkx/weapon/WeaponFire.cpp](../../src/game/jkx/weapon/WeaponFire.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 25 | 23 | — | 6 |
 | JKX | [src/game/jkx/weapon/WeaponFire.h](../../src/game/jkx/weapon/WeaponFire.h) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 0 | 0 | — | 7 |
 | JKX | [src/game/jkx/weapon/WeaponFlechette.cpp](../../src/game/jkx/weapon/WeaponFlechette.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 2 | 2 | — | 0 |
 | JKX | [src/game/jkx/weapon/WeaponFlechette.h](../../src/game/jkx/weapon/WeaponFlechette.h) | [weapon](jkx-weapon-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
@@ -1021,7 +1024,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/weapon/WeaponRepeater.h](../../src/game/jkx/weapon/WeaponRepeater.h) | [weapon](jkx-weapon-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/weapon/WeaponRocket.cpp](../../src/game/jkx/weapon/WeaponRocket.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
 | JKX | [src/game/jkx/weapon/WeaponRocket.h](../../src/game/jkx/weapon/WeaponRocket.h) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 0 | 0 | — | 5 |
-| JKX | [src/game/jkx/weapon/WeaponSaber.cpp](../../src/game/jkx/weapon/WeaponSaber.cpp) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 77 | 76 | — | 2 |
+| JKX | [src/game/jkx/weapon/WeaponSaber.cpp](../../src/game/jkx/weapon/WeaponSaber.cpp) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 79 | 76 | — | 2 |
 | JKX | [src/game/jkx/weapon/WeaponSaber.h](../../src/game/jkx/weapon/WeaponSaber.h) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 0 | 0 | — | 22 |
 | JKX | [src/game/jkx/weapon/WeaponThermal.cpp](../../src/game/jkx/weapon/WeaponThermal.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 7 | 7 | — | 0 |
 | JKX | [src/game/jkx/weapon/WeaponThermal.h](../../src/game/jkx/weapon/WeaponThermal.h) | [weapon](jkx-weapon-source-inventory.md) | Declarations and data | 0 | 0 | — | 3 |
@@ -1100,6 +1103,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/Game.h](../../src/game/Game.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 6 | 0 | 0 | 44 |
 | SDK delta | [src/game/Game_local.cpp](../../src/game/Game_local.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 321 | 13 | 16 | 69 |
 | SDK delta | [src/game/Game_local.h](../../src/game/Game_local.h) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 90 | 1 | 2 | 321 |
+| SDK delta | [src/game/Game_network.cpp](../../src/game/Game_network.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 139 | 1 | 1 | 0 |
 | SDK delta | [src/game/IK.cpp](../../src/game/IK.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 28 | 5 | 3 | 0 |
 | SDK delta | [src/game/Item.cpp](../../src/game/Item.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 100 | 8 | 4 | 4 |
 | SDK delta | [src/game/Item.h](../../src/game/Item.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 5 | 0 | 1 | 42 |
@@ -1110,7 +1114,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/Misc.h](../../src/game/Misc.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 6 | 0 | 0 | 83 |
 | SDK delta | [src/game/Mover.cpp](../../src/game/Mover.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 261 | 18 | 22 | 0 |
 | SDK delta | [src/game/Mover.h](../../src/game/Mover.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 11 | 0 | 0 | 110 |
-| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 485 | 38 | 84 | 19 |
+| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 485 | 38 | 87 | 19 |
 | SDK delta | [src/game/Player.h](../../src/game/Player.h) | [player](jkx-player-source-inventory.md) | Unreviewed inline definitions | 60 | 0 | 1 | 460 |
 | SDK delta | [src/game/PlayerView.cpp](../../src/game/PlayerView.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 37 | 2 | 8 | 0 |
 | SDK delta | [src/game/PlayerView.h](../../src/game/PlayerView.h) | [presentation](jkx-presentation-source-inventory.md) | Unreviewed inline definitions | 3 | 0 | 0 | 78 |
@@ -1202,6 +1206,8 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `hud/ClassicHudJK3.cpp` [`DrawElement`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L8), [`DrawAmount`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L13), [`DrawTics`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L26), [`DrawAmmo`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L44), [`jkxClassicHud::WeaponAmmo`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L82), [`jkxClassicHud::WeaponIconJK3`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L93), [`HasItem`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L120), [`jkxClassicHud::InventoryCommand`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L124), [`DrawSelection`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L147), [`jkxClassicHud::DrawHUDJK3`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L230)
 - `jk2sp/camera/MouseCamera.h` [`GetViewEntity`](../../src/game/jkx/jk2sp/camera/MouseCamera.h#L16)
 - `jk3sp/script/ForceRanks.h` [`ClearForceRankJK3`](../../src/game/jkx/jk3sp/script/ForceRanks.h#L5)
+- `mp/Player.cpp` [`jkx::predictionState_t::Write`](../../src/game/jkx/mp/Player.cpp#L17), [`jkx::predictionState_t::Read`](../../src/game/jkx/mp/Player.cpp#L40), [`jkxMultiplayerPlayer::SpawnToPoint`](../../src/game/jkx/mp/Player.cpp#L63), [`jkxMultiplayerPlayer::EndMove`](../../src/game/jkx/mp/Player.cpp#L182), [`jkxMultiplayerPlayer::AimedPlayer`](../../src/game/jkx/mp/Player.cpp#L214), [`jkxMultiplayerPlayer::ForceSpeedScale`](../../src/game/jkx/mp/Player.cpp#L247), [`jkxMultiplayerPlayer::ApplyForceImpulse`](../../src/game/jkx/mp/Player.cpp#L269), [`jkxMultiplayerPlayer::UpdateMindTrickVisibility`](../../src/game/jkx/mp/Player.cpp#L430)
+- `mp/Player.h` [`AcceptAmmoSnapshot`](../../src/game/jkx/mp/Player.h#L43)
 - `sp/camera/PlayerViewControl.inl` [`idPlayer::ClearSecurityCamera`](../../src/game/jkx/sp/camera/PlayerViewControl.inl#L23), [`idPlayer::ApplyRemoteMouseInput`](../../src/game/jkx/sp/camera/PlayerViewControl.inl#L86)
 - `sp/hud/Datapad.cpp` [`DatapadText`](../../src/game/jkx/sp/hud/Datapad.cpp#L36)
 - `sp/hud/DatapadJK2.cpp` [`jkxDatapad::ClickJK2`](../../src/game/jkx/sp/hud/DatapadJK2.cpp#L4)
@@ -1218,7 +1224,8 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `weapon/DeployedCharge.cpp` [`jkxDeployedCharge::~jkxDeployedCharge`](../../src/game/jkx/weapon/DeployedCharge.cpp#L14)
 - `weapon/HitLocation.h` [`HitWeight`](../../src/game/jkx/weapon/HitLocation.h#L36), [`NearHitMarker`](../../src/game/jkx/weapon/HitLocation.h#L66)
 - `weapon/JK2CombatPolicy.h` [`AimReflectedBolt`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L12), [`GripFirstDelay`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L19), [`GripDamage`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L23), [`GripCarrySpeed`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L27), [`GripTickDelay`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L33), [`WeaponFromRetail`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L62), [`CanReflectMissile`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L81), [`RangedAttackDebounce`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L96), [`JediCanDodge`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L175), [`JediThrowDirection`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L198), [`JediDirection`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L208)
-- `weapon/SaberMoveController.cpp` [`jkxSaberMoveController::IgnoreRearBolt`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1509)
+- `weapon/SaberMoveController.cpp` [`SaberAllies`](../../src/game/jkx/weapon/SaberMoveController.cpp#L680), [`jkxSaberMoveController::IgnoreRearBolt`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1524)
+- `weapon/SaberMoveController.h` [`ChainCount`](../../src/game/jkx/weapon/SaberMoveController.h#L39), [`RestoreMove`](../../src/game/jkx/weapon/SaberMoveController.h#L43)
 - `weapon/SaberMoveData.h` [`PlayerCanRoll`](../../src/game/jkx/weapon/SaberMoveData.h#L368)
 - `weapon/TripMine.cpp` [`jkxTripMine::jkxTripMine`](../../src/game/jkx/weapon/TripMine.cpp#L10)
 - `weapon/Weapon.cpp` [`jkxWeapon::FireProfile`](../../src/game/jkx/weapon/Weapon.cpp#L124)
@@ -1226,7 +1233,7 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `weapon/WeaponBowcaster.h` [`ChargeStart`](../../src/game/jkx/weapon/WeaponBowcaster.h#L9)
 - `weapon/WeaponBryar.h` [`ChargeStart`](../../src/game/jkx/weapon/WeaponBryar.h#L7)
 - `weapon/WeaponDEMP2.h` [`ChargeStart`](../../src/game/jkx/weapon/WeaponDEMP2.h#L9)
-- `weapon/WeaponFire.cpp` [`rvWeapon::UsesMetalBoltAmmo`](../../src/game/jkx/weapon/WeaponFire.cpp#L565)
+- `weapon/WeaponFire.cpp` [`UsesJediReserves`](../../src/game/jkx/weapon/WeaponFire.cpp#L565), [`rvWeapon::UsesMetalBoltAmmo`](../../src/game/jkx/weapon/WeaponFire.cpp#L570)
 - `weapon/WeaponPresentation.cpp` [`jkxWeaponPresentation::~jkxWeaponPresentation`](../../src/game/jkx/weapon/WeaponPresentation.cpp#L7)
 - `weapon/WeaponPresentation.h` [`jkxWeaponPresentation`](../../src/game/jkx/weapon/WeaponPresentation.h#L6), [`HasCharge`](../../src/game/jkx/weapon/WeaponPresentation.h#L12), [`jkxWeaponPresentation`](../../src/game/jkx/weapon/WeaponPresentation.h#L25)
-- `weapon/WeaponSaber.cpp` [`jkxWeaponSaber::ExtinguishForMeditation`](../../src/game/jkx/weapon/WeaponSaber.cpp#L551)
+- `weapon/WeaponSaber.cpp` [`jkxWeaponSaber::ExtinguishForMeditation`](../../src/game/jkx/weapon/WeaponSaber.cpp#L552), [`jkxWeaponSaber::WriteHeldMove`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1192), [`jkxWeaponSaber::ReadHeldMove`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1204)
