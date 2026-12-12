@@ -648,6 +648,15 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( gameLocal.isClient && !IsLocalClient( ) ) {
 		return;
 	}
+	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+		if ( moves.Paired( ) || moves.LockWeaponUntil( ) > gameLocal.time ) {
+			cmd.forwardmove = 0;
+			cmd.rightmove	= 0;
+			cmd.upmove		= 0;
+			return;
+		}
+	}
 	if ( predicted.style.saberCycleQueue && !SaberBusy( ) ) {
 		predicted.style.Update( false );
 	}
@@ -837,6 +846,10 @@ bool jkxMultiplayerPlayer::SaberBusy( ) const {
 }
 
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
+	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+		 static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Paired( ) ) {
+		return;
+	}
 	if ( impulse != jkx::saberAttackCycleImpulse ) {
 		ApplyForceImpulse( impulse );
 		return;

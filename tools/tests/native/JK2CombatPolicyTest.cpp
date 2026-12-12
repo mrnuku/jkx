@@ -1114,6 +1114,23 @@ static bool CheckSaberThrow( ) {
 }
 
 int main( ) {
+	if ( jkx::DuelLockLead( jkx::LS_A_R2L, jkx::LS_A_T2B ) != jkx::LS_A_T2B ||
+		 jkx::DuelLockOpponent( jkx::LS_A_R2L, jkx::LS_READY, false ) ||
+		 !jkx::DuelLockOpponent( jkx::LS_A_R2L, jkx::LS_PARRY_UL, false ) ||
+		 !jkx::DuelLockOpponent( jkx::LS_A_L2R, jkx::LS_READY, true ) ) {
+		return 1;
+	}
+	bool held = true;
+	int	 hits = 0;
+	for ( int i = 1; i <= 3; ++i ) {
+		if ( jkx::SaberLockPressure( true, held, hits, 3 ) != -1 ||
+			 jkx::SaberLockPressure( false, held, hits, 3 ) != -1 ||
+			 jkx::SaberLockPressure( true, held, hits, 3 ) != ( i == 3 ? 4 : -1 ) || hits != i % 3 ) {
+			return 1;
+		}
+	}
+	static_assert( jkx::SaberLockDistance( 64 ) && jkx::SaberLockDistance( 6400 ) && !jkx::SaberLockDistance( 63 ) &&
+				   !jkx::SaberLockDistance( 6401 ) );
 	if ( !CheckSaberThrow( ) ) {
 		return 1;
 	}

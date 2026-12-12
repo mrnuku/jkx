@@ -1333,6 +1333,7 @@ void jkxWeaponSaber::InterruptMoveForForceThrow( ) {
 
 void jkxWeaponSaber::WriteHeldMove( idBitMsgDelta &msg ) const {
 	static_assert( jkx::LS_MOVE_MAX <= 256 );
+	saberMoves.WriteLock( msg );
 	msg.WriteBits( saberMoves.Current( ), 8 );
 	msg.WriteBits( moveStyle, 2 );
 	msg.WriteLong( saberMoves.StartTime( ) );
@@ -1344,6 +1345,8 @@ void jkxWeaponSaber::WriteHeldMove( idBitMsgDelta &msg ) const {
 }
 
 void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime ) {
+	const bool locked =
+		jkxSaberMoveController::ReadLock( msg, saber ? &saber->saberMoves : NULL, saber ? saber->owner : NULL );
 	const int	index = msg.ReadBits( 8 );
 	const int	style = msg.ReadBits( 2 );
 	const int	start = msg.ReadLong( );
@@ -1351,7 +1354,7 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 	const int	chain = msg.ReadBits( 8 );
 	const bool	both  = msg.ReadBits( 1 ) != 0;
 	const float rate  = msg.ReadFloat( );
-	if ( !saber || !saber->owner || index >= jkx::LS_MOVE_MAX || style == 0 ||
+	if ( locked || !saber || !saber->owner || index >= jkx::LS_MOVE_MAX || style == 0 ||
 		 ( saber->owner->IsLocalClient( ) && snapshotTime < saber->saberMoves.StartTime( ) ) ) {
 		return;
 	}

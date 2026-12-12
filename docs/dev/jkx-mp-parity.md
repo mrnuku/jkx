@@ -1,5 +1,11 @@
 # Multiplayer parity
 
+## JK2MP paired Duel contest
+
+The dedicated Pit MP fixture uses native Duel seats, warmup and a four-second countdown. In the 100 ms run with 10 ms jitter and 2% loss the server declined a lock at 23744 ms and began a top lock at 23808 ms. Both clients followed BF2/BF1 from frame 22 to 2. At 28176 ms the server selected the winning cut until 28851 and the loser knockdown until 29276. Both clients received the same two releases. The server alone applies velocity. A prior impaired run replicated a circle lock up to frame 27 before the timed fixture exited. The fixture now waits for each release instead of ending on the last tap.
+
+Clean `--lock timeout` began at 20992 ms and released both players at 30992 ms. Neither gained a frame from holding attack. Both clients received release 2 until 31642 ms, with 100 HP on both sides at timeout.
+
 ## Free-for-all saber contact
 
 The Release two-client contact fixture with 100 ms latency, 10 ms jitter and 2% loss displayed remote saber motion and both server and victim went from 100 to 74 HP. Largest observed baseline was 2,841 of 4,096 bits. The five JKX tests passed. Duel contest replication and gun stripping by Pull require separate checks.
@@ -45,7 +51,7 @@ After correction, two clients at 50 ms latency, 10 ms jitter and 2% loss showed 
 
 Reliable Q4 impulses can arrive on the other side of a regeneration boundary. A run showed 45 energy locally versus 44 on the server at Speed activation. The fixture compares settled energy on the latest common active frame. Exact instantaneous agreement is still open. Retain the native event timestamp policy.
 
-Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, wall kicks against players, held defense, locks, disarms and moving-target throw corrections. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
+Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, wall kicks against players, held defense, interrupted locks, live broken guards, gun disarms and moving-target throw corrections. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
 
 ## Pit loopback bootstrap
 
@@ -61,7 +67,7 @@ OpenJK 260c59c2 supplies JK2SP, JK3SP and JK3MP. The Raven mirror at 85f5846 sup
 
 | Decision | Comparison | Current owner and status |
 |---|---|---|
-| Saber input | All four have PM_WeaponLightsaber. MP puts it in shared bg_saber.c for prediction and server simulation. | Player input and Jedi intent feed the JKX saber controller. Held strikes and remote pose binding have loopback coverage. Rank-three flight has loopback coverage. Lock prediction remains open. |
+| Saber input | All four have PM_WeaponLightsaber. MP puts it in shared bg_saber.c for prediction and server simulation. | Player input and Jedi intent feed the JKX saber controller. Held strikes and remote pose binding have loopback coverage. Rank-three flight has loopback coverage. Duel lock progress and releases are authoritative and replicated. Private challenges remain absent. |
 | Jedi and infantry dispatch | Both campaigns and Academy MP contain Jedi_Combat and NPC_BehaviorSet_Stormtrooper. Outcast MP has no same-name entry. | Keep tactical decisions distinct from campaign scripting. Academy MP NPC execution unverified. |
 | Force and weapons | ForceThrow and FireWeapon exist in all four. Matching inputs do not establish matching cooldowns, damage or authority. | Speed, Push and E-11 primary have JK2MP loopback evidence. NPC coverage is SP only. |
 | Mission | Academy MP contains ICARUS support. Outcast MP does not ship an ICARUS tree here. | Shared translator remains usable independently of campaign progression. MP script bindings unresolved. |

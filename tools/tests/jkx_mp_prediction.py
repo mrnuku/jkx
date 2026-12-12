@@ -56,7 +56,7 @@ def launch(args, role, options, commands):
                     logFileName="logs/prediction.log", s_noSound=1, s_volume=0, s_musicVolume=0,
                     in_mouse=0, in_joystick=0, com_skipLoadingContinue=1, com_skipModVideos=1,
                     win_allowMultipleInstances=1, net_ip="127.0.0.1", net_enableIPv6=0,
-                    net_LANServer=1, net_allowCheats=1, net_clientDownload=0, ui_autoJoin=1, si_gameType="DM",
+                    net_LANServer=1, net_allowCheats=1, net_clientDownload=0, ui_autoJoin=1, si_gameType="Duel" if args.lock else "DM",
                     com_gameMode="MP", r_renderApi="gl", r_fullscreen=0, r_fullscreenDesktop=0,
                     r_borderless=0, r_borderlessDefaultMigrated=1, r_mode=-1, r_screen=1,
                     r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
@@ -128,6 +128,11 @@ def run(args):
     jobs = []
     try:
         arena_name = MAP + ("_front" if args.acrobatics == "front" else "_walls" if args.acrobatics else "")
+        if args.lock:
+            declarations = RUNTIME / "jkx/def"
+            declarations.mkdir(exist_ok=True)
+            (declarations / "pit_mp.def").write_text(
+                f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
             (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), args.acrobatics))
@@ -143,8 +148,8 @@ def run(args):
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
         server, log = launch(args, "server", dict(net_port=28990, d_rejectFirstForceImpulse=int(args.reject),
-                             d_saberBattleLog=int(args.contact), net_serverDedicated=1, si_pure=0,
-                             si_maxPlayers=4, si_warmup=0, bot_minPlayers=0), ["+spawnServer", arena_name])
+                             d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
+                             si_maxPlayers=4, si_countDown=4, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
         wait(server, log, "Server spawned on port 28990")
         for i in range(1, args.clients + 1):
@@ -166,6 +171,17 @@ def run(args):
                 if args.push and i == 2:
                     actions = "_impulse54\nwaitMsec 1600\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.lock:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "waitMsec 11000", "openq4_reportMPState"]
+                if i == 2:
+                    commands.extend(["set in_movementProbe _forward", "waitMsec 400",
+                                     "set in_presentationViewProbeAttack 1", "waitMsec 1200", 'set in_movementProbe ""'])
+                    if args.lock == "timeout":
+                        commands.extend(["waitMsec 4000", "set in_presentationViewProbeAttack 0", "waitMsec 30000"])
+                    else:
+                        commands.extend(["set in_presentationViewProbeAttack 1", "waitMsec 200",
+                                         "set in_presentationViewProbeAttack 0", "waitMsec 200"] * 75)
+                (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1500", "echo PREDICT_END", ""]))
             if args.acrobatics:
                 side = "_moveRight" if args.acrobatics.endswith("right") else "_moveLeft"
                 direction = {"back": "_back", "front": "_forward"}.get(args.acrobatics, side)
@@ -241,12 +257,38 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
-        wait(proc, path, "PREDICT_END", server=server)
+        if args.lock:
+            wait(server, log, "JKX_UNLOCK slot=", timeout=105)
+            for slot in (0, 1):
+                for i in (1, 2):
+                    wait(jobs[i], OUT / f"client{i}/jkx/logs/prediction.log", f"JKX_UNLOCK slot={slot} ", server=server)
+        else:
+            wait(proc, path, "PREDICT_END", server=server)
         budgets = [(int(bits), int(cap)) for bits, cap in re.findall(
             r"JKX_SNAPSHOT slot=\d+ bits=(\d+) capacity=(\d+)", log.read_text(errors="replace"))]
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.lock:
+            data = log.read_text(errors="replace")
+            releases = re.findall(r"JKX_UNLOCK slot=(\d+) release=(\d+) until=(\d+)", data)
+            if "SABER_LOCK time=" not in data or len(releases) < 2:
+                raise RuntimeError(f"No completed duel lock: {releases}")
+            started = int(re.search(r"SABER_LOCK time=(\d+)", data)[1])
+            ticks = [int(x) for x in re.findall(r"SABER_LOCK_TICK t=(\d+)", data)]
+            if args.lock == "timeout":
+                if not ticks or not 10000 <= ticks[-1] - started < 10032 or releases[0][1] != releases[1][1]:
+                    raise RuntimeError(f"Incorrect lock deadline or release: {started} {ticks[-1:]} {releases}")
+            elif not any(move == "5" for _, move, _ in releases):
+                raise RuntimeError("Taps failed to win the contest")
+            for role in ("client1", "client2"):
+                client = (OUT / role / "jkx/logs/prediction.log").read_text(errors="replace")
+                observed = re.findall(r"JKX_UNLOCK slot=(\d+) release=(\d+) until=(\d+)", client)
+                if sorted(releases) != sorted(observed) or any(
+                        f"JKX_LOCK slot={slot} " not in client for slot in (0, 1)):
+                    raise RuntimeError(f"{role} unlocks {observed} vs server {releases}")
+            print("Both clients replicated lock and releases", releases)
+            return
         if args.acrobatics:
             side = "RIGHT" if args.acrobatics.endswith("right") else "LEFT"
             expected = ["BOTH_FLIP_BACK1"] if args.acrobatics == "back" else ["BOTH_WALL_FLIP_" + side]
@@ -507,6 +549,7 @@ if __name__ == "__main__":
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout"))
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--push", action="store_true")
     scenario.add_argument("--reject", action="store_true")
@@ -520,6 +563,6 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.contact or args.push or args.throw_guard:
+    if args.lock or args.contact or args.push or args.throw_guard:
         args.clients = 2
     run(args)
