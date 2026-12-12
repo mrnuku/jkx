@@ -60,3 +60,5 @@ Both 5045f27ac1 and ba691fc29d added a checked read to `idCinematicLocal::InitFr
 Academy speech: convert_yavin.caption_table imports retail text. bind_captions maps sound shader names to native lipSync text keys. jkx_yavin_captions.py checks all 15 tables and optionally the staged cue bindings. New translations await language review.
 
 JKX cinematic autofocus uses a 1.15 screen-space center width for both visibility ranking and final actor selection. Aperture, speaker preference, depth range and interpolation retain their existing rules. The native CinematicDepthOfFieldCoreTest confirms higher off-center weighting at identical depth.
+
+CinematicDof_EntityFocusPoint samples the two animated eye joints on single-mesh JKX actors before falling back to head or gameplay eye height. No actor aim, camera depth range, lens, or shot coordinates changed.

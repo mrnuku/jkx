@@ -126,6 +126,18 @@ bool CinematicDof_EntityFocusPoint( idEntity *ent, const idVec3 &viewOrg, const 
 				return true;
 			}
 		}
+		// Academy's seated poses move the face relative to the gameplay eye height.
+		if ( headEnt == NULL && gameLocal.gameTitle != jkx::TITLE_UNSET && !gameLocal.isMultiplayer ) {
+			const idAnimator *animator = actor->GetAnimator( );
+			idVec3 leftEye;
+			idVec3 rightEye;
+			if ( animator != NULL && CinematicDof_GetJointWorldPos( actor, animator->GetJointHandle( "leye" ), leftEye ) &&
+				 CinematicDof_GetJointWorldPos( actor, animator->GetJointHandle( "reye" ), rightEye ) ) {
+				outPoint = ( leftEye + rightEye ) * 0.5f;
+				outRadius = 11.0f;
+				return true;
+			}
+		}
 		const jointHandle_t headJoint = actor->GetHeadJoint();
 		if ( headJoint != INVALID_JOINT && CinematicDof_GetJointWorldPos( actor, headJoint, outPoint ) ) {
 			outRadius = 13.0f;
