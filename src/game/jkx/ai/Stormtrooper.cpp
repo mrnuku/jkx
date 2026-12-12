@@ -437,17 +437,17 @@ bool jkxStormtrooper::CheckSurrender( ) {
 					   : ( !other.IsType( idAI::Type ) || static_cast<idAI &>( other ).GetEnemy( ) != this ) ) ) {
 		return false;
 	}
-	const jk2::weapon_t threat = jkxWeaponFire::Equipped( other );
-	if ( threat == jk2::weapon_t::WP_NONE || other.health <= 20 ||
+	const jkx::weapon_t threat = jkxWeaponFire::Equipped( other );
+	if ( threat == jkx::weapon_t::WP_NONE || other.health <= 20 ||
 		 other.GetPainDebounceTime( ) >= gameLocal.time - 3000 ||
 		 other.spawnArgs.GetInt( "saberDefenseDebounce" ) >= gameLocal.time - 1000 ) {
 		return false;
 	}
 	const bool			targeted = UnderPlayerCrosshair( *player );
-	const jk2::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
+	const jkx::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
 	// NPC.cpp dispatches grenadiers and scoped disruptor users before surrender.
-	if ( weapon == jk2::weapon_t::WP_THERMAL ||
-		 ( weapon == jk2::weapon_t::WP_DISRUPTOR && UsesAlternateFire( "disruptor" ) ) ) {
+	if ( weapon == jkx::weapon_t::WP_THERMAL ||
+		 ( weapon == jkx::weapon_t::WP_DISRUPTOR && UsesAlternateFire( "disruptor" ) ) ) {
 		return false;
 	}
 	const float playerDistance = ( physicsObj.GetOrigin( ) - player->GetPhysics( )->GetOrigin( ) ).LengthSqr( );
@@ -458,8 +458,8 @@ bool jkxStormtrooper::CheckSurrender( ) {
 		return false;
 	}
 	const float distance = ( physicsObj.GetOrigin( ) - other.GetPhysics( )->GetOrigin( ) ).LengthSqr( );
-	return jk2::SurrenderToOpponent( 1, weapon != jk2::weapon_t::WP_NONE, playerEnemy, jkx::HasActiveSaber( other ),
-									 jk2::CurrentSquadSize( other ), targeted, threat == jk2::weapon_t::WP_SABER,
+	return jk2::SurrenderToOpponent( 1, weapon != jkx::weapon_t::WP_NONE, playerEnemy, jkx::HasActiveSaber( other ),
+									 jk2::CurrentSquadSize( other ), targeted, threat == jkx::weapon_t::WP_SABER,
 									 SurrenderFOV( other, *this, playerEnemy ? 60.0f : 30.0f ), distance,
 									 playerEnemy ? playerInPVS : SharesPVS( other ) ) &&
 		   Surrender( );

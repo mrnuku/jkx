@@ -6,7 +6,7 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponE11 )
 END_CLASS
 
 jkxWeaponE11::fireProfile_t jkxWeaponE11::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jk2::weapon_t::WP_BLASTER, altFire );
+	return jkxWeaponFire::Profile( jkx::weapon_t::WP_BLASTER, altFire );
 }
 
 // PM_Weapon carries the final partial movement tick into the next shot.
@@ -28,7 +28,7 @@ void jkxWeaponE11::ProcessTrigger( bool altFire ) {
 	// EV_NOAMMO / CG_OutOfAmmoChange. An alternate shot needs two cells even
 	// when the reserve can still fire one primary shot.
 	nextAttackTime = gameLocal.time + 500;
-	jkxWeaponFire::OutOfAmmoChange( *owner, jk2::weapon_t::WP_BLASTER );
+	jkxWeaponFire::OutOfAmmoChange( *owner, jkx::weapon_t::WP_BLASTER );
 }
 
 void jkxWeaponE11::Spawn( ) {

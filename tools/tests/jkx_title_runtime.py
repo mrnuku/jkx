@@ -8,9 +8,29 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_yavin import PROFILE, RUNTIME, native_run
 
-CALLBACK = """namespace jk3 {
+CALLBACK = """scriptEvent float jkxStartNavGoal( string goal );
+scriptEvent float jkxNavGoalStatus( string goal );
+namespace jk3 {
+void pending( entity actor ) {
+    sys.println( "TITLE_PENDING " + actor.getName() );
+    sys.wait( 0.6 );
+    sys.println( "TITLE_STALE " + actor.getName() );
+}
 void acknowledge( entity actor ) {
-    sys.wait( 0.1 );
+    if ( actor.playBodyAnim( "BOTH_STAND1" ) ) {
+        sys.println( "TITLE_ANIM " + actor.getName() );
+    }
+    sys.wait( 0.3 );
+    string goal = "visitor";
+    if ( actor.getName() == "visitor" ) { goal = "resident"; }
+    float status = actor.jkxStartNavGoal( goal );
+    while ( status == 0 ) {
+        sys.waitFrame();
+        status = actor.jkxNavGoalStatus( goal );
+    }
+    if ( status > 0 ) {
+        sys.println( "TITLE_NAV " + actor.getName() );
+    }
     sys.println( "TITLE_CALLBACK " + actor.getName() );
 }
 void exercise() {
@@ -27,6 +47,9 @@ void exercise() {
     if ( owner.getKey( "saber_throw" ) == "1" && owner.getKey( "force_absorb_level" ) == "0" ) {
         sys.println( "TITLE_SETUP_OK" );
     }
+    owner.jkxAffect( "visitor", "jk3::pending", "title_fixture:pending1" );
+    owner.jkxAffect( "resident", "jk3::pending", "title_fixture:pending2" );
+    sys.wait( 0.15 );
     owner.jkxAffect( "visitor", "jk3::acknowledge", "title_fixture:1" );
     owner.jkxAffect( "resident", "jk3::acknowledge", "title_fixture:2" );
 }
@@ -49,8 +72,8 @@ def main():
         "devmap jk3/yavin1", "waitMsec 3300", "r_useLightGrid", "testMission player1", "getviewpos",
         "openq4_testInput 1150 forward 127", "waitMsec 1350", "openq4_testInput 0", "getviewpos",
         "testMission player1", "notarget", "god",
-        'spawn luke name visitor source_script_targetname visitor title jk2 origin "224 -4656 470" angle 0',
-        'spawn academy_reborn name resident source_script_targetname resident origin "368 -4656 470" angle 180',
+        'spawn luke name visitor navgoal_radius 64 navgoal_name visitor source_script_targetname visitor title jk2 origin "224 -4656 470" angle 0',
+        'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
         "wait 12", "testMission visitor", "testMission resident",
     ]
     if args.switch:
@@ -58,10 +81,12 @@ def main():
                      "testMission player1", "testMission visitor", "testMission resident"]
     commands += [
         "testMission call jk3::exercise configs/academy_check.script", "wait 30",
-        "testMission visitor", "testMission resident", "waitMsec 6000", "testMission visitor", "testMission resident",
+        "testMission visitor", "testMission resident", "waitMsec 12000", "testMission visitor", "testMission resident",
     ]
     if args.switch:
-        commands += ["devmap jk2/pit", "wait 150", "testMission player1", "testMission tavion",
+        commands += ["echo ACADEMY_WEAPONS", "give weaponnum 2", "give weaponnum 13", "testMission player1",
+                     "give weaponnum 17", "give weaponnum 18", "wait 15", "testMission player1",
+                     "devmap jk2/pit", "wait 150", "testMission player1", "testMission tavion",
                      "devmap jk2/pit2", "wait 150", "testMission player1", "testMission tavion"]
     commands += ["echo TITLE_CHECK_DONE", "quit", ""]
     if cfg.exists() or fixture.exists():
@@ -105,9 +130,15 @@ def main():
     if abs(end[1] - start[1]) < 32:
         raise RuntimeError("No substantial forward movement")
     exchange = scene[-1].split("Mission title jk2 map")[0]
+    damaged = False
     for fighter in ("visitor", "resident"):
         health = re.findall(rf"testMission: name={fighter} health=(-?\d+)", exchange)
         print(fighter, "health samples", health)
+        if len(health) < 2:
+            raise RuntimeError(f"No combat samples for {fighter}")
+        damaged |= int(health[-1]) < int(health[0])
+    if not damaged:
+        raise RuntimeError("No mixed-title damage after scripted navigation")
     if args.switch:
         if "Saved 'academy_titles'" not in scene[1]:
             raise RuntimeError("Missing save")
@@ -115,10 +146,29 @@ def main():
         for actor, title in (("visitor", "jk2"), ("resident", "jk3"), ("player1", "jk3")):
             if f"name={actor} mission=jk3 effective={title}" not in restored:
                 raise RuntimeError(f"Missing restored identity for {actor}")
+        grants = restored.split("ACADEMY_WEAPONS")[-1]
+        for number in (2, 13):
+            if f"retail weapon number {number} is unsupported" not in grants:
+                raise RuntimeError(f"Academy weapon {number} was misidentified")
+        inventory = r"testMissionPlayer: name=player1 armor=(\d+) time=\d+ weapon=-?\d+ weapons=(\d+)"
+        initial = re.findall(inventory, scene[1])[0]
+        before, after = re.findall(inventory, grants)
+        if before != initial or int(after[1]) != int(before[1]) | (1 << 12) | 1:
+            raise RuntimeError(f"Wrong Academy grants {initial} {before} {after}")
         for arena in ("pit", "pit2"):
             segment = log.split(f"Mission title jk2 map maps/jk2/{arena}\n")[-1].split("Mission title ")[0]
             if "name=player1 mission=jk2 effective=jk2 model=kyle_saber_style_model" not in segment:
                 raise RuntimeError(f"Missing Outcast player in {arena}")
+            armor, weapons = re.findall(inventory, segment)[0]
+            print(arena, "armor", armor, "weapon bits", weapons)
+            if int(weapons) & (1 << 12):
+                raise RuntimeError(f"Academy baton carried into {arena}")
+    for actor in ("visitor", "resident"):
+        for event in ("PENDING", "ANIM", "NAV", "CALLBACK"):
+            if f"TITLE_{event} {actor}" not in exchange:
+                raise RuntimeError(f"Missing {event} on {actor}")
+    if "TITLE_STALE " in log:
+        raise RuntimeError("Replaced AFFECT resumed after cancellation")
     if "ERROR:" in log:
         raise RuntimeError("Engine reported an error")
 

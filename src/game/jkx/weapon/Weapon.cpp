@@ -34,8 +34,8 @@ void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float powe
 	PlayAnim( ANIMCHANNEL_ALL, altFire ? "altfire" : "fire", 0 );
 	shotAnimating = true;
 	if ( AmmoAvailable( ) == 0 ) {
-		const jk2::weapon_t fired = jkxWeaponFire::FromClass( GetClassname( ) );
-		if ( fired == jk2::weapon_t::WP_THERMAL || fired == jk2::weapon_t::WP_TRIP_MINE ) {
+		const jkx::weapon_t fired = jkxWeaponFire::FromClass( GetClassname( ) );
+		if ( fired == jkx::weapon_t::WP_THERMAL || fired == jkx::weapon_t::WP_TRIP_MINE ) {
 			jkxWeaponFire::OutOfAmmoChange( *owner, fired );
 			nextAttackTime = gameLocal.time + 50;
 		}

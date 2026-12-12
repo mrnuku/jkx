@@ -98,19 +98,19 @@ void jkxWeaponPresentation::PresentChargeLight( idActor &actor, const idVec3 &mu
 	}
 }
 
-void jkxWeaponPresentation::PresentCharge( idActor &actor, jk2::weapon_t weapon, const idDict &definition,
+void jkxWeaponPresentation::PresentCharge( idActor &actor, jkx::weapon_t weapon, const idDict &definition,
 										   const idVec3 &origin, const renderView_t *view, int viewID, int start ) {
 	const char *materialName   = "jkx/charge/bryar";
 	int			fullChargeTime = 1000;
 	idVec3		fallbackColor( 0.85f, 0.65f, 0.10f );
-	if ( weapon == jk2::weapon_t::WP_DEMP2 ) {
+	if ( weapon == jkx::weapon_t::WP_DEMP2 ) {
 		materialName = "jkx/charge/demp2";
 		fallbackColor.Set( 0.60f, 0.60f, 1.0f );
-	} else if ( weapon == jk2::weapon_t::WP_BOWCASTER ) {
+	} else if ( weapon == jkx::weapon_t::WP_BOWCASTER ) {
 		materialName   = "jkx/charge/bowcaster";
 		fullChargeTime = 800;
 		fallbackColor.Set( 0.10f, 0.80f, 0.10f );
-	} else if ( weapon != jk2::weapon_t::WP_BRYAR_PISTOL ) {
+	} else if ( weapon != jkx::weapon_t::WP_BRYAR_PISTOL ) {
 		ClearChargePresentation( );
 		return;
 	}
@@ -130,7 +130,7 @@ void jkxWeaponPresentation::PresentCharge( idActor &actor, jk2::weapon_t weapon,
 	sprite.origin		  = origin;
 
 	sprite.axis			= view != NULL ? view->viewaxis : actor.viewAxis;
-	if ( weapon == jk2::weapon_t::WP_BRYAR_PISTOL ) {
+	if ( weapon == jkx::weapon_t::WP_BRYAR_PISTOL ) {
 		idRandom random( gameLocal.time ^ actor.entityNumber );
 		size		= 6.0f * ( progress + 0.5f * random.RandomFloat( ) );
 		sprite.axis = idAngles( 0.0f, 0.0f, 360.0f * random.RandomFloat( ) ).ToMat3( ) * sprite.axis;
@@ -191,7 +191,7 @@ void jkxWeaponPresentation::Fired( idActor &actor, const idDict &definition, boo
 						  definition.GetString( "classname" ), int( alternate ), sound, effect );
 	}
 	if ( g_perfTest_weaponNoFX.GetBool( ) ||
-		 jkxWeaponFire::FromClass( definition.GetString( "weaponclass" ) ) == jk2::weapon_t::WP_STUN_BATON ) {
+		 jkxWeaponFire::FromClass( definition.GetString( "weaponclass" ) ) == jkx::weapon_t::WP_STUN_BATON ) {
 		return;
 	}
 	if ( effect[ 0 ] != '\0' ) {

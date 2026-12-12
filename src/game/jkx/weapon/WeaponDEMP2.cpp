@@ -18,7 +18,7 @@ void jkxWeaponDEMP2::Restore( idRestoreGame *savefile ) {
 }
 
 jkxWeapon::fireProfile_t jkxWeaponDEMP2::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jk2::weapon_t::WP_DEMP2, altFire );
+	return jkxWeaponFire::Profile( jkx::weapon_t::WP_DEMP2, altFire );
 }
 
 void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
@@ -26,7 +26,7 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 		if ( altFire ) {
 			return;
 		}
-		const fireProfile_t profile = jkxWeaponFire::Profile( jk2::weapon_t::WP_DEMP2, true,
+		const fireProfile_t profile = jkxWeaponFire::Profile( jkx::weapon_t::WP_DEMP2, true,
 															  gameLocal.time - weaponChargeTime, AmmoAvailable( ) );
 		CancelTrigger( );
 		firingCharge = profile.charge;

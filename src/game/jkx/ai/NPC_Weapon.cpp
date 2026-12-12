@@ -21,9 +21,9 @@ void jkxNPC::OnEnemyChange( idEntity *oldEnemy ) {
 	if ( oldEnemy || !enemy.ent || team != AITEAM_MARINE ) {
 		return;
 	}
-	const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-	if ( weapon != jk2::weapon_t::WP_BLASTER && weapon != jk2::weapon_t::WP_REPEATER &&
-		 weapon != jk2::weapon_t::WP_BOWCASTER && weapon != jk2::weapon_t::WP_THERMAL ) {
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	if ( weapon != jkx::weapon_t::WP_BLASTER && weapon != jkx::weapon_t::WP_REPEATER &&
+		 weapon != jkx::weapon_t::WP_BOWCASTER && weapon != jkx::weapon_t::WP_THERMAL ) {
 		return;
 	}
 	const int skill = g_skill.GetInteger( );
@@ -36,11 +36,11 @@ void jkxNPC::OnEnemyChange( idEntity *oldEnemy ) {
 // NPC_BSFollowLeader calls NPC_AimWiggle and NPC_UpdateFiringAngles once per behavior decision.
 void jkxNPC::UpdateFollowerAim( ) {
 	idEntity *target = enemy.ent.GetEntity( );
-	const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 	if ( !FollowingLeader( ) || !target || !target->IsType( idActor::Type ) || target->health <= 0 || aifl.dead ||
 		 aifl.scripted || CinematicOwnsBehavior( ) || IsFrozenSolid( ) || spawnArgs.GetBool( "force_fire" ) ||
-		 spawnArgs.GetBool( "force_fire_action" ) || weapon == jk2::weapon_t::WP_NONE ||
-		 weapon == jk2::weapon_t::WP_SABER || weapon == jk2::weapon_t::WP_STUN_BATON ) {
+		 spawnArgs.GetBool( "force_fire_action" ) || weapon == jkx::weapon_t::WP_NONE ||
+		 weapon == jkx::weapon_t::WP_SABER || weapon == jkx::weapon_t::WP_STUN_BATON ) {
 		if ( spawnArgs.FindKey( "followAimEnemy" ) ) {
 			spawnArgs.Delete( "followAimEnemy" );
 		}
@@ -150,10 +150,10 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 	}
 
 	const bool			jk2	   = gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
-	const jk2::weapon_t weapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jk2::weapon_t::WP_NONE;
+	const jkx::weapon_t weapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
 	const idDict	   *attackDict =
 		gameLocal.FindEntityDefDict( spawnArgs.GetString( va( "def_attack_%s", attackName ) ), false );
-	if ( attackDict == NULL && weapon != jk2::weapon_t::WP_NONE ) {
+	if ( attackDict == NULL && weapon != jkx::weapon_t::WP_NONE ) {
 		const idDict *definition = jkxWeaponFire::Definition( weapon );
 		if ( definition != NULL ) {
 			const bool	alternate = UsesAlternateFire( attackName );
@@ -164,7 +164,7 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 			attackDict = gameLocal.FindEntityDefDict( key, false );
 		}
 	}
-	if ( weapon == jk2::weapon_t::WP_STUN_BATON ) {
+	if ( weapon == jkx::weapon_t::WP_STUN_BATON ) {
 		if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_baton" ) ) {
 			return false;
 		}
@@ -192,7 +192,7 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 
 	const int	  previousShots = spawnArgs.GetInt( "weapon_shots" );
 	idProjectile *result		= AttackRanged( attackName, attackDict, joint, target, pushVelocity );
-	return weapon != jk2::weapon_t::WP_NONE ? spawnArgs.GetInt( "weapon_shots" ) > previousShots : result != NULL;
+	return weapon != jkx::weapon_t::WP_NONE ? spawnArgs.GetInt( "weapon_shots" ) > previousShots : result != NULL;
 }
 
 idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attackDict, jointHandle_t joint,
@@ -208,25 +208,25 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		return NULL;
 	}
 	const bool					   jk2			= gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
-	const jk2::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jk2::weapon_t::WP_NONE;
+	const jkx::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
 	const bool					   alternate	= UsesAlternateFire( attackName );
 	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
 	jkx::weaponFireProfile_t	   profile		= jkxWeaponFire::Profile( sharedWeapon, alternate, held );
-	if ( sharedWeapon == jk2::weapon_t::WP_DISRUPTOR ) {
+	if ( sharedWeapon == jkx::weapon_t::WP_DISRUPTOR ) {
 		const int skill				= idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 		const int sniperDamage[ 3 ] = { 15, 25, 30 };
 		profile.charge				= alternate ? 10 : 1;
 		profile.power				= alternate ? sniperDamage[ skill ] / 12.0f : ( 5 + 5 * skill ) / 14.0f;
 	}
-	const idDict				  *weaponDefinition =
-		sharedWeapon != jk2::weapon_t::WP_NONE ? jkxWeaponFire::Definition( sharedWeapon ) : NULL;
+	const idDict *weaponDefinition =
+		sharedWeapon != jkx::weapon_t::WP_NONE ? jkxWeaponFire::Definition( sharedWeapon ) : NULL;
 	idDict sharedAttack;
 	bool   sharedHitscan = false;
-	if ( sharedWeapon != jk2::weapon_t::WP_NONE ) {
+	if ( sharedWeapon != jkx::weapon_t::WP_NONE ) {
 		if ( weaponDefinition == NULL || gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attackName ) ) ) {
 			return NULL;
 		}
-		if ( sharedWeapon == jk2::weapon_t::WP_DET_PACK && alternate ) {
+		if ( sharedWeapon == jkx::weapon_t::WP_DET_PACK && alternate ) {
 			jkxDeployedCharge::DetonateDetPacks( this );
 			weaponPresentation.Fired( *this, *weaponDefinition, true, GetEyePosition( ), viewAxis );
 			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.fireTime );
@@ -274,8 +274,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	if ( spawnArgs.FindKey( "attack_accuracy" ) != NULL ) {
 		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
-	if ( sharedWeapon == jk2::weapon_t::WP_BLASTER || sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL ||
-		 sharedWeapon == jk2::weapon_t::WP_BOWCASTER ) {
+	if ( sharedWeapon == jkx::weapon_t::WP_BLASTER || sharedWeapon == jkx::weapon_t::WP_BRYAR_PISTOL ||
+		 sharedWeapon == jkx::weapon_t::WP_BOWCASTER ) {
 		// Outcast applies its pitch and yaw errors once, after aiming.
 		attack_accuracy = 0.0f;
 	}
@@ -353,7 +353,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		axis = spawnArgs.GetAngles( "controlledAim" ).ToMat3( );
 	} else if ( followerShot ) {
 		// FireWeapon uses lastAngles for an NPC sniper. Other weapons use the current view.
-		if ( sharedWeapon == jk2::weapon_t::WP_DISRUPTOR && alternate &&
+		if ( sharedWeapon == jkx::weapon_t::WP_DISRUPTOR && alternate &&
 			 spawnArgs.GetInt( "followAimChanged" ) == gameLocal.time ) {
 			dir = spawnArgs.GetAngles( "previousFollowAim" ).ToForward( );
 		}
@@ -364,7 +364,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 
 	for ( i = 0; i < attack_count; i++ ) {
-		if ( sharedWeapon == jk2::weapon_t::WP_BLASTER ) {
+		if ( sharedWeapon == jkx::weapon_t::WP_BLASTER ) {
 			float		spread	 = profile.spread;
 			const char *npcClass = spawnArgs.GetString( "npc_class" );
 			if ( !alternate &&
@@ -372,7 +372,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 				spread += ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
 			}
 			dir = jk2::BlasterDirection( axis, spread );
-		} else if ( sharedWeapon == jk2::weapon_t::WP_BRYAR_PISTOL ) {
+		} else if ( sharedWeapon == jkx::weapon_t::WP_BRYAR_PISTOL ) {
 			const int aim = spawnArgs.GetInt( "currentAim" );
 			dir			  = axis[ 0 ];
 			if ( aim < 5 ) {
@@ -380,10 +380,10 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 				const float spread = worker ? 0.5f + ( 6 - aim ) * 0.25f : ( 5 - aim ) * 0.25f;
 				dir				   = jk2::BlasterDirection( axis, spread );
 			}
-		} else if ( sharedWeapon == jk2::weapon_t::WP_BOWCASTER ) {
+		} else if ( sharedWeapon == jkx::weapon_t::WP_BOWCASTER ) {
 			const float npcSpread = 0.5f + ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
 			dir					  = jkxWeaponFire::BowcasterDirection( axis, alternate, i, attack_count, npcSpread );
-		} else if ( sharedWeapon == jk2::weapon_t::WP_REPEATER ) {
+		} else if ( sharedWeapon == jkx::weapon_t::WP_REPEATER ) {
 			float		spread	 = profile.spread;
 			const char *npcClass = spawnArgs.GetString( "npc_class" );
 			if ( !alternate && ( !idStr::Icmp( npcClass, "stormtrooper" ) || !idStr::Icmp( npcClass, "swamptrooper" ) ||
@@ -397,7 +397,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			dir = axis[ 0 ] + axis[ 2 ] * ( angle * idMath::Sin( spin ) ) - axis[ 1 ] * ( angle * idMath::Cos( spin ) );
 			dir.Normalize( );
 			if ( weaponDefinition != NULL ) {
-				dir = jkxWeaponFire::Direction( axis, profile.spread, sharedWeapon == jk2::weapon_t::WP_FLECHETTE,
+				dir = jkxWeaponFire::Direction( axis, profile.spread, sharedWeapon == jkx::weapon_t::WP_FLECHETTE,
 												attackDict->GetBool( "flechette_grenade" ), i );
 			}
 		}
@@ -435,13 +435,13 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			if ( weaponDefinition != NULL ) {
 				jkxWeaponFire::FinishProjectile( *lastProjectile, sharedWeapon, held );
 			}
-			if ( sharedWeapon == jk2::weapon_t::WP_BOWCASTER && g_debugWeapon.GetBool( ) ) {
+			if ( sharedWeapon == jkx::weapon_t::WP_BOWCASTER && g_debugWeapon.GetBool( ) ) {
 				gameLocal.Printf( "NPC_BOW aim=%d alt=%d bolt=%d count=%d origin=(%s) sight=(%s) velocity=(%s)\n",
 								  spawnArgs.GetInt( "currentAim" ), alternate, i, attack_count,
 								  muzzleOrigin.ToString( 6 ), axis[ 0 ].ToString( 6 ),
 								  lastProjectile->GetPhysics( )->GetLinearVelocity( ).ToString( 6 ) );
 			}
-			if ( !coverFire && sharedWeapon == jk2::weapon_t::WP_ROCKET_LAUNCHER && alternate && target != NULL ) {
+			if ( !coverFire && sharedWeapon == jkx::weapon_t::WP_ROCKET_LAUNCHER && alternate && target != NULL ) {
 				int lockMsec;
 				if ( !spawnArgs.GetInt( "attack_rocket_lock_time", "0", lockMsec ) ) {
 					lockMsec = gameLocal.time - ( 600 + gameLocal.random.RandomInt( 601 ) );
@@ -484,7 +484,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			weaponPresentation.Fired( *this, *weaponDefinition, alternate, muzzleOrigin, muzzleAxis );
 			spawnArgs.Set( "weapon_effect_attack", attackName );
 			// ShootThink owns E-11 refire, including the alternate burst follow-ups.
-			if ( sharedWeapon != jk2::weapon_t::WP_BLASTER || spawnArgs.GetBool( "playerControlled" ) ) {
+			if ( sharedWeapon != jkx::weapon_t::WP_BLASTER || spawnArgs.GetBool( "playerControlled" ) ) {
 				spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.fireTime );
 			}
 			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
@@ -515,8 +515,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 }
 
 bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
-	const jk2::weapon_t kind = jkxWeaponFire::FromAttack( attackName );
-	if ( kind == jk2::weapon_t::WP_NONE || kind == jk2::weapon_t::WP_SABER ) {
+	const jkx::weapon_t kind = jkxWeaponFire::FromAttack( attackName );
+	if ( kind == jkx::weapon_t::WP_NONE || kind == jkx::weapon_t::WP_SABER ) {
 		return false;
 	}
 	idEntity *selected = NULL;
@@ -621,7 +621,7 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 	}
 	weaponPresentation.UpdateMuzzle( origin );
 	if ( charging[ 0 ] != '\0' ) {
-		const jk2::weapon_t weapon	   = jkxWeaponFire::FromAttack( charging );
+		const jkx::weapon_t weapon	   = jkxWeaponFire::FromAttack( charging );
 		const idDict	   *definition = jkxWeaponFire::Definition( weapon );
 		idPlayer		   *viewer	   = gameLocal.GetLocalPlayer( );
 		if ( definition != NULL ) {
@@ -635,8 +635,8 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 }
 
 bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &attachment, idEntity **obstruction, idVec3 *impact ) {
-	const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-	const bool			bolt   = weapon == jk2::weapon_t::WP_BLASTER || weapon == jk2::weapon_t::WP_BRYAR_PISTOL;
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	const bool			bolt   = weapon == jkx::weapon_t::WP_BLASTER || weapon == jkx::weapon_t::WP_BRYAR_PISTOL;
 	const idVec3		muzzle = bolt ? jkxBoltProjectile::TraceSetStart( *this, attachment ) : attachment;
 	trace_t trace;
 	// NPC_ShotEntity uses SPOT_CHEST and sweeps a four-unit box for the blaster.
@@ -645,7 +645,7 @@ bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &attachment, idEntity *
 	if ( idStr::Icmp( target.spawnArgs.GetString( "npc_class" ), "atst" ) ) {
 		chest += body->GetGravityNormal( ) * ( Max( 0.0f, body->GetBounds( )[ 1 ].z - 24.0f ) * 0.2f );
 	}
-	if ( weapon == jk2::weapon_t::WP_BLASTER ) {
+	if ( weapon == jkx::weapon_t::WP_BLASTER ) {
 		gameLocal.TraceBounds( this, trace, muzzle, chest, idBounds( vec3_origin ).Expand( 2.0f ),
 							   MASK_SHOT_BOUNDINGBOX, this );
 	} else {
@@ -722,7 +722,7 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 			if ( attackName[ 0 ] == '\0' ) {
 				attackName = spawnArgs.GetString( "def_attack_bryar" )[ 0 ] != '\0' ? "bryar" : "e11";
 			}
-		} else if ( jkxWeaponFire::FromAttack( attackName ) != jk2::weapon_t::WP_NONE ) {
+		} else if ( jkxWeaponFire::FromAttack( attackName ) != jkx::weapon_t::WP_NONE ) {
 			if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' &&
 				 idStr::Cmp( spawnArgs.GetString( "weapon_charge_attack" ), attackName ) != 0 ) {
 				CancelWeaponCharge( );
@@ -733,9 +733,9 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	if ( spawnArgs.GetBool( "force_fire_action" ) && !spawnArgs.GetBool( "force_fire" ) ) {
 		return;
 	}
-	const jk2::weapon_t weapon	   = gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET
+	const jkx::weapon_t weapon	   = gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET
 										 ? jkxWeaponFire::FromAttack( attackName )
-										 : jk2::weapon_t::WP_NONE;
+										 : jkx::weapon_t::WP_NONE;
 	const bool alternate  = UsesAlternateFire( attackName );
 	const int  chargeTime = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
 	if ( jkxWeaponFire::Charges( weapon, alternate ) && chargeTime > 0 &&
@@ -864,7 +864,7 @@ bool jkxNPC::InInfantryFiringCone( ) const {
 // NPC_BSST_Attack withholds fire when its enemy is fighting another saber wielder.
 bool jkxNPC::EnemyInSaberDuel( ) const {
 	const idEntity *target = GetEnemy( );
-	if ( !target || jkxWeaponFire::Equipped( *target ) != jk2::weapon_t::WP_SABER ) {
+	if ( !target || jkxWeaponFire::Equipped( *target ) != jkx::weapon_t::WP_SABER ) {
 		return false;
 	}
 	const idEntity *opponent = NULL;
@@ -873,7 +873,7 @@ bool jkxNPC::EnemyInSaberDuel( ) const {
 	} else if ( target->IsType( idPlayer::Type ) ) {
 		opponent = PlayerOpponent( *static_cast<const idPlayer *>( target ) );
 	}
-	return opponent && jkxWeaponFire::Equipped( *opponent ) == jk2::weapon_t::WP_SABER;
+	return opponent && jkxWeaponFire::Equipped( *opponent ) == jkx::weapon_t::WP_SABER;
 }
 
 idVec3 jkxNPC::InfantryMuzzle( const char *attackName ) {
@@ -1027,7 +1027,7 @@ float jkxNPC::RangedWeaponDistance( ) const {
 	if ( range > 0.0f ) {
 		return range;
 	}
-	if ( jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_DISRUPTOR && UsesAlternateFire( "disruptor" ) ) {
+	if ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_DISRUPTOR && UsesAlternateFire( "disruptor" ) ) {
 		return 4096.0f;
 	}
 	return 1024.0f;
@@ -1142,7 +1142,7 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 		return false;
 	}
 	const bool altE11Burst = action == &actionRangedAttack && UsesAlternateFire( "e11" ) &&
-							 jkxWeaponFire::Equipped( *this ) == jk2::weapon_t::WP_BLASTER;
+							 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_BLASTER;
 	// JK2 keeps updating combat facing while the rifle animation plays.
 	const bool trackRangedTarget = action == &actionRangedAttack && !authoredFire && enemy.ent != NULL &&
 								   !gameLocal.isMultiplayer && gameLocal.world != NULL &&

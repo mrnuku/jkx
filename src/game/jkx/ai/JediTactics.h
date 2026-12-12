@@ -76,11 +76,11 @@ inline lockInput_t JediLockInput( int remaining, int pushRank, bool held, jediRa
 	return fraction( ) * ( 4.0f + chance ) >= 4.0f && !held ? lockInput_t::ATTACK : lockInput_t::WAIT;
 }
 
-inline int JediRoamAggression( weapon_t weapon, bool saberActive, int reach, int attackUntil, int now ) {
-	if ( weapon == weapon_t::WP_SABER ) {
+inline int JediRoamAggression( jkx::weapon_t weapon, bool saberActive, int reach, int attackUntil, int now ) {
+	if ( weapon == jkx::weapon_t::WP_SABER ) {
 		return saberActive ? 1 : 2;
 	}
-	if ( weapon >= weapon_t::WP_BRYAR_PISTOL && weapon <= weapon_t::WP_ROCKET_LAUNCHER ) {
+	if ( weapon >= jkx::weapon_t::WP_BRYAR_PISTOL && weapon <= jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
 		return int( attackUntil < now ) + int( reach < 256 );
 	}
 	return 0;

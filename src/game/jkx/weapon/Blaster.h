@@ -13,21 +13,21 @@ inline bool ExplodesOnSaberGuard( const idDict &args ) {
 }
 
 // Resolve direct-fire ammunition from its damage declaration, including inherited projectile defs.
-inline weapon_t SaberMissileWeapon( const idDict &args ) {
+inline jkx::weapon_t SaberMissileWeapon( const idDict &args ) {
 	const char *damage = args.GetString( "def_damage" );
 	if ( !idStr::Icmp( damage, "demp2_damage" ) ) {
-		return weapon_t::WP_DEMP2;
+		return jkx::weapon_t::WP_DEMP2;
 	}
 	if ( !idStr::Icmp( damage, "flechette_pellet_damage" ) ) {
-		return weapon_t::WP_FLECHETTE;
+		return jkx::weapon_t::WP_FLECHETTE;
 	}
 	if ( !idStr::Icmp( damage, "bowcaster_damage" ) ) {
-		return weapon_t::WP_BOWCASTER;
+		return jkx::weapon_t::WP_BOWCASTER;
 	}
 	if ( !idStr::Icmp( damage, "repeater_primary_damage" ) ) {
-		return weapon_t::WP_REPEATER;
+		return jkx::weapon_t::WP_REPEATER;
 	}
-	return weapon_t::WP_NONE;
+	return jkx::weapon_t::WP_NONE;
 }
 
 inline bool IsBlasterBolt( const idEntity *bolt ) {

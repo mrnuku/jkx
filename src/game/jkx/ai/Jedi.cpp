@@ -1332,14 +1332,14 @@ void jkxJedi::RateNewEnemy( const idEntity *target ) {
 	if ( target == NULL ) {
 		return;
 	}
-	const jk2::weapon_t weapon		 = jkxWeaponFire::Equipped( *target );
+	const jkx::weapon_t weapon			 = jkxWeaponFire::Equipped( *target );
 	const float			healthFraction	 = float( health ) / 200.0f;
 	float				healthAggression = healthFraction * 8.0f;
 	int					weaponAggression = 6;
-	if ( weapon == jk2::weapon_t::WP_SABER ) {
+	if ( weapon == jkx::weapon_t::WP_SABER ) {
 		healthAggression = healthFraction * 6.0f;
 		weaponAggression = 7;
-	} else if ( weapon == jk2::weapon_t::WP_BLASTER ) {
+	} else if ( weapon == jkx::weapon_t::WP_BLASTER ) {
 		const bool nearEnemy =
 			( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) < Square( 256.0f );
 		weaponAggression = nearEnemy ? 8 : 2;
@@ -3543,7 +3543,7 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 		rule  = "enemy_throw";
 	} else {
 		if ( !jk2::JediRangedOpportunity( JediRandomInt, reach, spawnArgs.GetInt( "force_attack_chance_scale", "5" ),
-										  dontFire, jkxWeaponFire::Equipped( target ) == jk2::weapon_t::WP_SABER ) ) {
+										  dontFire, jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_SABER ) ) {
 			return false;
 		}
 		if ( jk2::JediChooseHandPower( JediRandomInt, rank ) ) {
@@ -5511,7 +5511,7 @@ bool jkxJedi::Hunt( idEntity &opponent, bool chaseAllowed ) {
 void jkxJedi::CombatTimersUpdate( idEntity &opponent ) {
 	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), gameLocal.time ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
-		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( opponent );
+		const jkx::weapon_t weapon		= jkxWeaponFire::Equipped( opponent );
 		const int			reach		= static_cast<int>( EnemyDistance( opponent ) );
 		const int			attackUntil = opponent.spawnArgs.GetInt( "attackDebounceTime" );
 		const int delta = jk2::JediRoamAggression( weapon, opponent.spawnArgs.GetBool( "saber_active", "1" ), reach,

@@ -8,7 +8,7 @@ static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CV
 
 // Outcast weapons.dat/g_weapon.cpp policies, shared by player and NPC firing.
 namespace {
-constexpr int WEAPON_COUNT = int( jk2::weapon_t::WP_STUN_BATON ) + 1;
+constexpr int WEAPON_COUNT = int( jkx::weapon_t::WP_STUN_BATON ) + 1;
 
 struct weaponIdentity_t {
 	const char *attack;
@@ -31,106 +31,106 @@ const weaponIdentity_t weapons[ WEAPON_COUNT ] = { { "", "" },
 												   { "baton", "jkxWeaponBaton" } };
 }
 
-jk2::weapon_t jkxWeaponFire::FromClass( const char *name ) {
+jkx::weapon_t jkxWeaponFire::FromClass( const char *name ) {
 	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
 		if ( idStr::Icmp( name, weapons[ i ].weaponClass ) == 0 ) {
-			return static_cast<jk2::weapon_t>( i );
+			return static_cast<jkx::weapon_t>( i );
 		}
 	}
-	return jk2::weapon_t::WP_NONE;
+	return jkx::weapon_t::WP_NONE;
 }
 
-jk2::weapon_t jkxWeaponFire::Equipped( const idEntity &target ) {
-	jk2::weapon_t weapon = jk2::weapon_t::WP_NONE;
+jkx::weapon_t jkxWeaponFire::Equipped( const idEntity &target ) {
+	jkx::weapon_t weapon = jkx::weapon_t::WP_NONE;
 	if ( target.IsType( idPlayer::Type ) ) {
 		const int slot = static_cast<const idPlayer &>( target ).GetCurrentWeapon( );
 		weapon		   = jkxWeaponFire::FromDefinition( target.spawnArgs.GetString( va( "def_weapon%d", slot ) ) );
 	} else if ( target.spawnArgs.GetBool( "saber_equipped" ) ) {
-		weapon = jk2::weapon_t::WP_SABER;
+		weapon = jkx::weapon_t::WP_SABER;
 	} else if ( !target.spawnArgs.GetBool( "weapon_none" ) ) {
 		const char *attack = target.spawnArgs.GetString( "weapon_attack" );
 		if ( attack[ 0 ] ) {
 			weapon = FromAttack( attack );
 		} else if ( target.spawnArgs.GetString( "def_attack_bryar" )[ 0 ] ) {
-			weapon = jk2::weapon_t::WP_BRYAR_PISTOL;
+			weapon = jkx::weapon_t::WP_BRYAR_PISTOL;
 		} else if ( target.spawnArgs.FindKey( "def_attack_e11" ) != NULL ) {
-			weapon = jk2::weapon_t::WP_BLASTER;
+			weapon = jkx::weapon_t::WP_BLASTER;
 		}
 	}
 	return weapon;
 }
 
-jk2::weapon_t jkxWeaponFire::FromDefinition( const char *name ) {
+jkx::weapon_t jkxWeaponFire::FromDefinition( const char *name ) {
 	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
-		if ( idStr::Icmp( name, jk2::GiveWeaponName( i ) ) == 0 ) {
-			return static_cast<jk2::weapon_t>( i );
+		if ( idStr::Icmp( name, jkx::GiveWeaponName( i ) ) == 0 ) {
+			return static_cast<jkx::weapon_t>( i );
 		}
 	}
-	return jk2::weapon_t::WP_NONE;
+	return jkx::weapon_t::WP_NONE;
 }
 
-const char *jkxWeaponFire::AttackName( jk2::weapon_t weapon ) {
+const char *jkxWeaponFire::AttackName( jkx::weapon_t weapon ) {
 	const int index = static_cast<int>( weapon );
 	return index >= 0 && index < WEAPON_COUNT ? weapons[ index ].attack : "";
 }
 
-jk2::weapon_t jkxWeaponFire::FromAttack( const char *name ) {
+jkx::weapon_t jkxWeaponFire::FromAttack( const char *name ) {
 	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
 		if ( idStr::Icmp( name, weapons[ i ].attack ) == 0 ) {
-			return static_cast<jk2::weapon_t>( i );
+			return static_cast<jkx::weapon_t>( i );
 		}
 	}
-	return jk2::weapon_t::WP_NONE;
+	return jkx::weapon_t::WP_NONE;
 }
 
-const char *jkxWeaponFire::DefinitionName( jk2::weapon_t weapon ) {
-	const char *name = jk2::GiveWeaponName( int( weapon ) );
+const char *jkxWeaponFire::DefinitionName( jkx::weapon_t weapon ) {
+	const char *name = jkx::GiveWeaponName( int( weapon ) );
 	return name != NULL ? name : "";
 }
 
-const idDict *jkxWeaponFire::Definition( jk2::weapon_t weapon ) {
+const idDict *jkxWeaponFire::Definition( jkx::weapon_t weapon ) {
 	const char *name = DefinitionName( weapon );
 	return name[ 0 ] != '\0' ? gameLocal.FindEntityDefDict( name, false ) : NULL;
 }
 
-bool jkxWeaponFire::Charges( jk2::weapon_t weapon, bool altFire ) {
-	return ( altFire && ( weapon == jk2::weapon_t::WP_BRYAR_PISTOL || weapon == jk2::weapon_t::WP_DEMP2 ||
-						  weapon == jk2::weapon_t::WP_DISRUPTOR ) ) ||
-		   ( !altFire && weapon == jk2::weapon_t::WP_BOWCASTER ) || weapon == jk2::weapon_t::WP_THERMAL;
+bool jkxWeaponFire::Charges( jkx::weapon_t weapon, bool altFire ) {
+	return ( altFire && ( weapon == jkx::weapon_t::WP_BRYAR_PISTOL || weapon == jkx::weapon_t::WP_DEMP2 ||
+						  weapon == jkx::weapon_t::WP_DISRUPTOR ) ) ||
+		   ( !altFire && weapon == jkx::weapon_t::WP_BOWCASTER ) || weapon == jkx::weapon_t::WP_THERMAL;
 }
 
-jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altFire, int heldMsec, int availableAmmo ) {
+jkx::weaponFireProfile_t jkxWeaponFire::Profile( jkx::weapon_t weapon, bool altFire, int heldMsec, int availableAmmo ) {
 	using namespace jkx;
 	weaponFireProfile_t result = { 0.0f, 400, 1 };
 	const int			held   = Max( 0, heldMsec );
 	switch ( weapon ) {
-		case jk2::weapon_t::WP_BLASTER:
+		case jkx::weapon_t::WP_BLASTER:
 			result = altFire ? weaponFireProfile_t{ 1.5f, 150, 2 } : weaponFireProfile_t{ 0.5f, 350, 1 };
 			break;
-		case jk2::weapon_t::WP_REPEATER:
+		case jkx::weapon_t::WP_REPEATER:
 			result = altFire ? weaponFireProfile_t{ 0.0f, 800, 8 } : weaponFireProfile_t{ 1.4f, 50, 1 };
 			break;
-		case jk2::weapon_t::WP_FLECHETTE:
+		case jkx::weapon_t::WP_FLECHETTE:
 			result = altFire ? weaponFireProfile_t{ 0.0f, 400, 8, 2 } : weaponFireProfile_t{ 0.0f, 550, 8, 6 };
 			break;
-		case jk2::weapon_t::WP_ROCKET_LAUNCHER:
+		case jkx::weapon_t::WP_ROCKET_LAUNCHER:
 			result = { 0.0f, altFire ? 1000 : 600, 1 };
 			break;
-		case jk2::weapon_t::WP_THERMAL:
+		case jkx::weapon_t::WP_THERMAL:
 			result		  = { 0.0f, altFire ? 400 : 800, 1 };
 
 			break;
-		case jk2::weapon_t::WP_TRIP_MINE:
-		case jk2::weapon_t::WP_DET_PACK:
+		case jkx::weapon_t::WP_TRIP_MINE:
+		case jkx::weapon_t::WP_DET_PACK:
 			result = { 0.0f, altFire ? 400 : 800, 1 };
 			break;
-		case jk2::weapon_t::WP_BRYAR_PISTOL:
+		case jkx::weapon_t::WP_BRYAR_PISTOL:
 			result.charge		 = altFire ? idMath::ClampInt( 1, 5, held / 200 ) : 1;
 			result.energyPerShot = result.charge;
 			result.power		= float( result.charge );
 			result.impactCharge	 = altFire ? idMath::ClampFloat( 0.0f, 1.0f, held / 1000.0f ) : 0.0f;
 			break;
-		case jk2::weapon_t::WP_BOWCASTER: {
+		case jkx::weapon_t::WP_BOWCASTER: {
 			int count = altFire ? 1 : idMath::ClampInt( 1, 5, held / 200 );
 			count -= ( count + 1 ) % 2;
 			if ( availableAmmo >= 0 ) {
@@ -141,7 +141,7 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altF
 			result.fireTime		  = altFire ? 400 : ( count < 3 ? 262 : 750 );
 			break;
 		}
-		case jk2::weapon_t::WP_DEMP2:
+		case jkx::weapon_t::WP_DEMP2:
 			result		  = altFire ? weaponFireProfile_t{ 0.0f, 1200, 10 } : weaponFireProfile_t{ 0.0f, 450, 8 };
 			result.charge = altFire ? idMath::ClampInt( 1, 3, held / 500 ) : 1;
 			if ( availableAmmo >= 0 && altFire ) {
@@ -150,7 +150,7 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altF
 			result.energyPerShot *= result.charge;
 			result.power = float( 1 + result.charge * ( result.charge - 1 ) );
 			break;
-		case jk2::weapon_t::WP_DISRUPTOR: {
+		case jkx::weapon_t::WP_DISRUPTOR: {
 			result = { 0.0f, altFire ? 1300 : 600, 3 };
 			if ( altFire ) {
 				int count	   = idMath::ClampInt( 1, 10, held / 150 );
@@ -165,7 +165,7 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool altF
 			}
 			break;
 		}
-		case jk2::weapon_t::WP_STUN_BATON:
+		case jkx::weapon_t::WP_STUN_BATON:
 			result.energyPerShot = 0;
 			break;
 		default:
@@ -208,23 +208,23 @@ idVec3 jkxWeaponFire::Direction( const idMat3 &aim, float spread, bool flechette
 	return direction;
 }
 
-void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jk2::weapon_t weapon, float impactCharge ) {
-	const bool flechette = weapon == jk2::weapon_t::WP_FLECHETTE;
+void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jkx::weapon_t weapon, float impactCharge ) {
+	const bool		flechette = weapon == jkx::weapon_t::WP_FLECHETTE;
 	const idEntity *shooter	  = projectile.GetOwner( );
 	if ( shooter != NULL && !shooter->IsType( idPlayer::Type ) ) {
 		const char *base = NULL;
 		switch ( weapon ) {
-			case jk2::weapon_t::WP_BOWCASTER:
+			case jkx::weapon_t::WP_BOWCASTER:
 				base = "bowcaster_damage";
 				break;
-			case jk2::weapon_t::WP_ROCKET_LAUNCHER:
+			case jkx::weapon_t::WP_ROCKET_LAUNCHER:
 				base = "rocket_damage";
 				break;
-			case jk2::weapon_t::WP_REPEATER:
+			case jkx::weapon_t::WP_REPEATER:
 				base =
 					projectile.spawnArgs.GetBool( "repeater_alt" ) ? "repeater_alt_damage" : "repeater_primary_damage";
 				break;
-			case jk2::weapon_t::WP_FLECHETTE:
+			case jkx::weapon_t::WP_FLECHETTE:
 				if ( !projectile.spawnArgs.GetBool( "flechette_grenade" ) ) {
 					projectile.spawnArgs.SetInt( "speed", 1750 );
 					projectile.spawnArgs.Set( "def_damage", "flechette_npc_pellet_damage" );
@@ -239,7 +239,7 @@ void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jk2::weapon_t w
 				"def_damage", va( "%s_npc_%s", base, skills[ idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ] ) );
 		}
 	}
-	if ( weapon == jk2::weapon_t::WP_BOWCASTER && !projectile.spawnArgs.GetBool( "bowcaster_alt" ) ) {
+	if ( weapon == jkx::weapon_t::WP_BOWCASTER && !projectile.spawnArgs.GetBool( "bowcaster_alt" ) ) {
 		projectile.spawnArgs.SetFloat( "speed", 1300.0f * ( 1.0f + 0.3f * gameLocal.random.CRandomFloat( ) ) );
 	}
 	if ( flechette && projectile.spawnArgs.GetBool( "flechette_grenade" ) ) {
@@ -333,9 +333,9 @@ static void AimThermalAtEnemy( const idAI &owner, idProjectile &projectile, idVe
 	}
 }
 
-void jkxWeaponFire::FinishProjectile( idProjectile &projectile, jk2::weapon_t weapon, int heldMsec ) {
+void jkxWeaponFire::FinishProjectile( idProjectile &projectile, jkx::weapon_t weapon, int heldMsec ) {
 	idVec3 velocity = projectile.GetPhysics( )->GetLinearVelocity( );
-	if ( weapon == jk2::weapon_t::WP_THERMAL ) {
+	if ( weapon == jkx::weapon_t::WP_THERMAL ) {
 		velocity *= idMath::ClampFloat( 0.15f, 1.0f, heldMsec / 900.0f );
 		const idEntity *owner = projectile.GetOwner( );
 		if ( owner != NULL && owner->health > 0 ) {
@@ -352,8 +352,8 @@ void jkxWeaponFire::FinishProjectile( idProjectile &projectile, jk2::weapon_t we
 	projectile.GetPhysics( )->SetLinearVelocity( velocity );
 }
 
-void jkxWeaponFire::PrepareHitscan( idDict &attack, jk2::weapon_t weapon, bool altFire, int charge ) {
-	if ( weapon != jk2::weapon_t::WP_DISRUPTOR || !altFire ) {
+void jkxWeaponFire::PrepareHitscan( idDict &attack, jkx::weapon_t weapon, bool altFire, int charge ) {
+	if ( weapon != jkx::weapon_t::WP_DISRUPTOR || !altFire ) {
 		return;
 	}
 	const bool full = charge == 10;
@@ -390,7 +390,7 @@ bool jkxWeaponFire::FireStunBaton( idActor &owner, const idVec3 &origin, const i
 	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/baton_impact", false ), trace.endpos,
 						  trace.c.normal.ToMat3( ) );
 	victim->Damage( &owner, &owner, direction, "damage_stun_baton", 1.0f, INVALID_JOINT );
-	const idDict *definition = Definition( jk2::weapon_t::WP_STUN_BATON );
+	const idDict *definition = Definition( jkx::weapon_t::WP_STUN_BATON );
 	if ( definition != NULL && definition->GetString( "snd_hit" )[ 0 ] != '\0' ) {
 		victim->StartSoundShader( declManager->FindSound( definition->GetString( "snd_hit" ), false ), SND_CHANNEL_ITEM,
 								  0, false, NULL );
@@ -417,14 +417,14 @@ void jkxWeaponFire::ShotShaderParms( idEntity &model, float diversity ) {
 }
 
 static bool SelectReplacement( idPlayer &player, int index ) {
-	const char *name = jk2::GiveWeaponName( index );
+	const char *name = jkx::GiveWeaponName( index );
 	const int	slot = player.CanSelectWeapon( name );
 	if ( slot < 0 || !player.inventory.HasAmmo( name ) ) {
 		return false;
 	}
 	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
 	if ( reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ] ) {
-		const jk2::weapon_t weapon = static_cast<jk2::weapon_t>( index );
+		const jkx::weapon_t weapon = static_cast<jkx::weapon_t>( index );
 		const int			cost   = Min( jkxWeaponFire::Profile( weapon, false ).energyPerShot,
 										  jkxWeaponFire::Profile( weapon, true ).energyPerShot );
 		if ( player.spawnArgs.GetInt( reserve->ammoKey ) < cost ) {
@@ -435,20 +435,20 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 	return true;
 }
 
-void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jk2::weapon_t empty ) {
-	for ( int index = int( jk2::weapon_t::WP_ROCKET_LAUNCHER ); index >= int( jk2::weapon_t::WP_SABER ); --index ) {
+void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty ) {
+	for ( int index = int( jkx::weapon_t::WP_ROCKET_LAUNCHER ); index >= int( jkx::weapon_t::WP_SABER ); --index ) {
 		if ( index != int( empty ) && SelectReplacement( player, index ) ) {
 			return;
 		}
 	}
 	if ( cg_autoswitch.GetInteger( ) != 1 ) {
-		for ( int index = int( jk2::weapon_t::WP_THERMAL ); index <= int( jk2::weapon_t::WP_DET_PACK ); ++index ) {
+		for ( int index = int( jkx::weapon_t::WP_THERMAL ); index <= int( jkx::weapon_t::WP_DET_PACK ); ++index ) {
 			if ( SelectReplacement( player, index ) ) {
 				return;
 			}
 		}
 	}
-	SelectReplacement( player, int( jk2::weapon_t::WP_STUN_BATON ) );
+	SelectReplacement( player, int( jkx::weapon_t::WP_STUN_BATON ) );
 }
 
 // Project through collision-only brushes onto the surface that is actually drawn.

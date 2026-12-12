@@ -324,14 +324,14 @@ void idPlayer::ForceTelepathy( ) {
 			if ( !BeginRemoteView( actor, 30000 ) ) {
 				return;
 			}
-		} else if ( actor->IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *actor ) == jk2::weapon_t::WP_SABER ) {
+		} else if ( actor->IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *actor ) == jkx::weapon_t::WP_SABER ) {
 			static_cast<jkxJedi *>( actor )->ResistMindTrick( );
 		} else if ( powerLevel == 3 && actor->IsType( jkxNPC::Type ) ) {
 			cost = 50;
 			if ( energy < cost ) {
 				return;
 			}
-			if ( jkxWeaponFire::Equipped( *actor ) != jk2::weapon_t::WP_NONE ) {
+			if ( jkxWeaponFire::Equipped( *actor ) != jkx::weapon_t::WP_NONE ) {
 				static_cast<jkxNPC *>( actor )->Charm( *this, 15000 );
 			}
 		} else {

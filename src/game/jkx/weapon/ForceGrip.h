@@ -26,7 +26,7 @@ inline void StartGripHold( idActor &caster, idActor &target ) {
 }
 
 inline void GripVictimPose( idActor &target, int rank ) {
-	const bool	unarmed	 = jkxWeaponFire::Equipped( target ) == jk2::weapon_t::WP_NONE;
+	const bool	unarmed	 = jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_NONE;
 	const char *clip	 = unarmed ? "BOTH_CHOKE1" : "BOTH_CHOKE3";
 	idAnimator *animator = target.GetAnimator( );
 	const int	anim	 = target.GetAnim( ANIMCHANNEL_TORSO, clip );
@@ -123,7 +123,7 @@ inline void ReleaseGripHold( idEntity &target, int rank ) {
 		target.GetPhysics( )->SetLinearVelocity( velocity );
 	}
 	if ( target.health > 0 && target.IsType( idActor::Type ) ) {
-		const bool saber	= jkxWeaponFire::Equipped( target ) == jk2::weapon_t::WP_SABER;
+		const bool saber	= jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_SABER;
 		const int  recovery = target.spawnArgs.GetBool( "gripEscapedByPush" ) ? 0 : rank * ( saber ? 200 : 500 );
 		target.spawnArgs.SetInt( "gripRecoveryUntil", gameLocal.time + recovery );
 		const idAnimBlend *torso = static_cast<idActor &>( target ).GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
