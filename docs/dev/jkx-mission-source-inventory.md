@@ -113,3 +113,7 @@ These are source comparisons. An entry naming a native service identifies where 
 The scripted test station overlapped the returning booth officer in one run. The telefrag check correctly rejected that result. The revised station starts at the end of the former forward approach, outside the return lane. It preserves the strafe, console use, alarm checks and walk across the generator trigger.
 
 On the staged Release run, setviewpos reported touched=0 and clipWorld=0. The alarm was active. Jan accepted control_booth1 at 40,256 ms, reached it and the alarm speaker disappeared. Crossing added the officer, four troopers and a mouse droid. Four actors received orders and three fired. This is a staged encounter with test positioning and a scripted Jan starting position. It does not qualify continuous travel from spawn.
+
+## Academy comparison
+
+Outcast [`Q3_Set`](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp#L6529) and Academy [`CQuake3GameInterface::Set`](../../references/OpenJK/code/game/Q3_Interface.cpp#L8227). Specialized. Decode source setters before native dispatch. Academy saber color commands include saber and blade indexes. Source review only.

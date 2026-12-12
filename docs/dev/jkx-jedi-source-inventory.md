@@ -438,3 +438,7 @@ These are source comparisons. An entry naming a native service identifies where 
 | ID | Outcast | JKX or SDK | Decision and limits |
 |---|---|---|---|
 | JX01 | [`NPC_ChoosePainAnimation`](../../references/OpenJK/codeJK2/game/NPC_reactions.cpp#L219) | [`jkxJedi::PlaySaberPain`](../../src/game/jkx/ai/Jedi.cpp#L728), [`idDeclModelDef::LoadAnimationLibrary`](../../src/game/anim/Anim_Blend.cpp#L3065), [`idDeclModelDef::HasAnim`](../../src/game/anim/Anim_Blend.cpp#L3494), [`idDeclModelDef::GetSpecificAnim`](../../src/game/anim/Anim_Blend.cpp#L3534) | The JK2 duelist picks BOTH_PAIN2 or BOTH_PAIN3. Appending library animations without indexing left both lookup paths blind. The bridge run used pain at 1680 ms for 600 ms. After indexing, Luke bound BOTH_PAIN3 at 2336 ms through 3286 ms and BOTH_PAIN2 at 5392 ms through 6342 ms. The timestamps are separate runs. This verifies availability and duration, not a particular combat outcome. |
+
+## Academy comparison
+
+Outcast [`Jedi_Combat`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4299) and Academy [`Jedi_Combat`](../../references/OpenJK/code/game/AI_Jedi.cpp#L5798). Unresolved for staff and dual wielding. The existing duel fixtures establish single saber behavior only. Source review only.

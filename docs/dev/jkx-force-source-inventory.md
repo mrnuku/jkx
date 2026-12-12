@@ -104,3 +104,7 @@ These indexes enumerate definitions in the retail Force implementation block and
 - **ForcePresentation.h** (8). [`PlayForceCue`](../../src/game/jkx/weapon/ForcePresentation.h#L5), [`FirstPersonForceView`](../../src/game/jkx/weapon/ForcePresentation.h#L19), [`ForceHandOrigin`](../../src/game/jkx/weapon/ForcePresentation.h#L23), [`ClearForceGlows`](../../src/game/jkx/weapon/ForcePresentation.h#L29), [`DrawForceGlow`](../../src/game/jkx/weapon/ForcePresentation.h#L39), [`PresentForceGlow`](../../src/game/jkx/weapon/ForcePresentation.h#L81), [`ClearForceArc`](../../src/game/jkx/weapon/ForcePresentation.h#L130), [`PresentForceArc`](../../src/game/jkx/weapon/ForcePresentation.h#L137).
 
 PlayerForce.inl owns selected-power input and active updates in the Player.cpp translation unit. Grip target identifiers persist across frames. Activation and release continue to use the same event handlers and absolute deadlines.
+
+## Academy comparison
+
+Outcast [`WP_InitForcePowers`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L8428) and Academy [`WP_InitForcePowers`](../../references/OpenJK/code/game/wp_saber.cpp#L14386). Exclusive Academy powers include Protect, Absorb, Drain and Sight. Do not pass Academy masks to Outcast. Source review only.

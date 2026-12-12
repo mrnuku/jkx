@@ -1,6 +1,6 @@
 # JKX gameplay source inventory
 
-Compare the local Outcast SP reference at 260c59c2 with the current checkout. SDK delta rows include inherited methods in changed files. Inspect the diff against 9453fe45b before attributing a method to JKX.
+Compare the local Academy and Outcast SP references at 260c59c2 with the current checkout. SDK delta rows include inherited methods in changed files. Inspect the diff against 9453fe45b before attributing a method to JKX.
 
 [Player](jkx-player-source-inventory.md) · [Combat](jkx-combat-source-inventory.md) · [World](jkx-world-source-inventory.md) · [Presentation](jkx-presentation-source-inventory.md) · [Systems](jkx-systems-source-inventory.md) · [Npc](jkx-npc-source-inventory.md) · [Jedi](jkx-jedi-source-inventory.md) · [Saber](jkx-saber-source-inventory.md) · [Weapon](jkx-weapon-source-inventory.md) · [Force](jkx-force-source-inventory.md) · [Mission](jkx-mission-source-inventory.md)
 
@@ -138,6 +138,155 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | Outcast | [references/OpenJK/codeJK2/game/wp_stun_baton.cpp](../../references/OpenJK/codeJK2/game/wp_stun_baton.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/game/wp_thermal.cpp](../../references/OpenJK/codeJK2/game/wp_thermal.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 6 | 6 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/game/wp_trip_mine.cpp](../../references/OpenJK/codeJK2/game/wp_trip_mine.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 6 | 6 | — | 0 |
+| Academy | [references/OpenJK/code/game/ai.h](../../references/OpenJK/code/game/ai.h) | [npc](jkx-npc-source-inventory.md) | Unresolved | 4 | 0 | — | 21 |
+| Academy | [references/OpenJK/code/game/AI_Animal.cpp](../../references/OpenJK/code/game/AI_Animal.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 2 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_AssassinDroid.cpp](../../references/OpenJK/code/game/AI_AssassinDroid.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 6 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Atst.cpp](../../references/OpenJK/code/game/AI_Atst.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 10 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_BobaFett.cpp](../../references/OpenJK/code/game/AI_BobaFett.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 24 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Civilian.cpp](../../references/OpenJK/code/game/AI_Civilian.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 1 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Default.cpp](../../references/OpenJK/code/game/AI_Default.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 15 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Droid.cpp](../../references/OpenJK/code/game/AI_Droid.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 14 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_GalakMech.cpp](../../references/OpenJK/code/game/AI_GalakMech.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 11 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Grenadier.cpp](../../references/OpenJK/code/game/AI_Grenadier.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 11 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_HazardTrooper.cpp](../../references/OpenJK/code/game/AI_HazardTrooper.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 39 | 0 | — | 23 |
+| Academy | [references/OpenJK/code/game/AI_Howler.cpp](../../references/OpenJK/code/game/AI_Howler.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 12 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_ImperialProbe.cpp](../../references/OpenJK/code/game/AI_ImperialProbe.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 12 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Interrogator.cpp](../../references/OpenJK/code/game/AI_Interrogator.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 10 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Jedi.cpp](../../references/OpenJK/code/game/AI_Jedi.cpp) | [jedi](jkx-jedi-source-inventory.md) | Academy reference | 84 | 1 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Mark1.cpp](../../references/OpenJK/code/game/AI_Mark1.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 16 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Mark2.cpp](../../references/OpenJK/code/game/AI_Mark2.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 10 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_MineMonster.cpp](../../references/OpenJK/code/game/AI_MineMonster.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 9 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Rancor.cpp](../../references/OpenJK/code/game/AI_Rancor.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 19 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Remote.cpp](../../references/OpenJK/code/game/AI_Remote.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 11 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_RocketTrooper.cpp](../../references/OpenJK/code/game/AI_RocketTrooper.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 15 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_SaberDroid.cpp](../../references/OpenJK/code/game/AI_SaberDroid.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 6 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_SandCreature.cpp](../../references/OpenJK/code/game/AI_SandCreature.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 19 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Seeker.cpp](../../references/OpenJK/code/game/AI_Seeker.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 11 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Sentry.cpp](../../references/OpenJK/code/game/AI_Sentry.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 12 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Sniper.cpp](../../references/OpenJK/code/game/AI_Sniper.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 15 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Stormtrooper.cpp](../../references/OpenJK/code/game/AI_Stormtrooper.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 36 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Tusken.cpp](../../references/OpenJK/code/game/AI_Tusken.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 12 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Utils.cpp](../../references/OpenJK/code/game/AI_Utils.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 22 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AI_Wampa.cpp](../../references/OpenJK/code/game/AI_Wampa.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 13 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/AnimalNPC.cpp](../../references/OpenJK/code/game/AnimalNPC.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 8 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/anims.h](../../references/OpenJK/code/game/anims.h) | [player](jkx-player-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/b_local.h](../../references/OpenJK/code/game/b_local.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 5 | 0 | — | 6 |
+| Academy | [references/OpenJK/code/game/b_public.h](../../references/OpenJK/code/game/b_public.h) | [npc](jkx-npc-source-inventory.md) | Unresolved | 4 | 0 | — | 130 |
+| Academy | [references/OpenJK/code/game/bg_local.h](../../references/OpenJK/code/game/bg_local.h) | [player](jkx-player-source-inventory.md) | Unresolved | 0 | 0 | — | 12 |
+| Academy | [references/OpenJK/code/game/bg_misc.cpp](../../references/OpenJK/code/game/bg_misc.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 12 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/bg_pangles.cpp](../../references/OpenJK/code/game/bg_pangles.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 26 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/bg_panimate.cpp](../../references/OpenJK/code/game/bg_panimate.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 90 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/bg_pmove.cpp](../../references/OpenJK/code/game/bg_pmove.cpp) | [player](jkx-player-source-inventory.md) | Academy reference | 150 | 2 | — | 0 |
+| Academy | [references/OpenJK/code/game/bg_public.h](../../references/OpenJK/code/game/bg_public.h) | [player](jkx-player-source-inventory.md) | Unresolved | 4 | 0 | — | 38 |
+| Academy | [references/OpenJK/code/game/bg_slidemove.cpp](../../references/OpenJK/code/game/bg_slidemove.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 2 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/bg_vehicleLoad.cpp](../../references/OpenJK/code/game/bg_vehicleLoad.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 18 | 0 | — | 3 |
+| Academy | [references/OpenJK/code/game/bset.h](../../references/OpenJK/code/game/bset.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/bstate.h](../../references/OpenJK/code/game/bstate.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/channels.h](../../references/OpenJK/code/game/channels.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/common_headers.h](../../references/OpenJK/code/game/common_headers.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/dmstates.h](../../references/OpenJK/code/game/dmstates.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/events.h](../../references/OpenJK/code/game/events.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/fields.h](../../references/OpenJK/code/game/fields.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 3 |
+| Academy | [references/OpenJK/code/game/FighterNPC.cpp](../../references/OpenJK/code/game/FighterNPC.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 22 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_active.cpp](../../references/OpenJK/code/game/g_active.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 44 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_breakable.cpp](../../references/OpenJK/code/game/g_breakable.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 23 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_camera.cpp](../../references/OpenJK/code/game/g_camera.cpp) | [mission](jkx-mission-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_client.cpp](../../references/OpenJK/code/game/g_client.cpp) | [player](jkx-player-source-inventory.md) | Unresolved | 33 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_cmds.cpp](../../references/OpenJK/code/game/g_cmds.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 33 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_combat.cpp](../../references/OpenJK/code/game/g_combat.cpp) | [combat](jkx-combat-source-inventory.md) | Academy reference | 46 | 1 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_emplaced.cpp](../../references/OpenJK/code/game/g_emplaced.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 14 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_functions.cpp](../../references/OpenJK/code/game/g_functions.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 8 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_functions.h](../../references/OpenJK/code/game/g_functions.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_fx.cpp](../../references/OpenJK/code/game/g_fx.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 22 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_inventory.cpp](../../references/OpenJK/code/game/g_inventory.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 6 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_itemLoad.cpp](../../references/OpenJK/code/game/g_itemLoad.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 14 | 0 | — | 3 |
+| Academy | [references/OpenJK/code/game/g_items.cpp](../../references/OpenJK/code/game/g_items.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 32 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_items.h](../../references/OpenJK/code/game/g_items.h) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_local.h](../../references/OpenJK/code/game/g_local.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 6 | 0 | — | 65 |
+| Academy | [references/OpenJK/code/game/g_main.cpp](../../references/OpenJK/code/game/g_main.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 37 | 1 | — | 2 |
+| Academy | [references/OpenJK/code/game/g_mem.cpp](../../references/OpenJK/code/game/g_mem.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_misc.cpp](../../references/OpenJK/code/game/g_misc.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 90 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_misc_model.cpp](../../references/OpenJK/code/game/g_misc_model.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 12 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_missile.cpp](../../references/OpenJK/code/game/g_missile.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 17 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_mover.cpp](../../references/OpenJK/code/game/g_mover.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 51 | 0 | — | 4 |
+| Academy | [references/OpenJK/code/game/g_nav.cpp](../../references/OpenJK/code/game/g_nav.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 7 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_nav.h](../../references/OpenJK/code/game/g_nav.h) | [npc](jkx-npc-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_navigator.cpp](../../references/OpenJK/code/game/g_navigator.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 107 | 0 | — | 57 |
+| Academy | [references/OpenJK/code/game/g_navigator.h](../../references/OpenJK/code/game/g_navigator.h) | [npc](jkx-npc-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_navnew.cpp](../../references/OpenJK/code/game/g_navnew.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_object.cpp](../../references/OpenJK/code/game/g_object.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_objectives.cpp](../../references/OpenJK/code/game/g_objectives.cpp) | [mission](jkx-mission-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_public.h](../../references/OpenJK/code/game/g_public.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 161 |
+| Academy | [references/OpenJK/code/game/g_rail.cpp](../../references/OpenJK/code/game/g_rail.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 20 | 0 | — | 43 |
+| Academy | [references/OpenJK/code/game/g_ref.cpp](../../references/OpenJK/code/game/g_ref.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 14 | 0 | — | 2 |
+| Academy | [references/OpenJK/code/game/g_roff.cpp](../../references/OpenJK/code/game/g_roff.cpp) | [mission](jkx-mission-source-inventory.md) | Unresolved | 9 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_roff.h](../../references/OpenJK/code/game/g_roff.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 0 | 0 | — | 22 |
+| Academy | [references/OpenJK/code/game/g_savegame.cpp](../../references/OpenJK/code/game/g_savegame.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 26 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_session.cpp](../../references/OpenJK/code/game/g_session.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_shared.h](../../references/OpenJK/code/game/g_shared.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 20 | 0 | — | 384 |
+| Academy | [references/OpenJK/code/game/g_spawn.cpp](../../references/OpenJK/code/game/g_spawn.cpp) | [world](jkx-world-source-inventory.md) | Academy reference | 23 | 1 | — | 6 |
+| Academy | [references/OpenJK/code/game/g_svcmds.cpp](../../references/OpenJK/code/game/g_svcmds.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 26 | 0 | — | 6 |
+| Academy | [references/OpenJK/code/game/g_target.cpp](../../references/OpenJK/code/game/g_target.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 49 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/G_Timer.cpp](../../references/OpenJK/code/game/G_Timer.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 15 | 0 | — | 3 |
+| Academy | [references/OpenJK/code/game/g_trigger.cpp](../../references/OpenJK/code/game/g_trigger.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 39 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_turret.cpp](../../references/OpenJK/code/game/g_turret.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 39 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_usable.cpp](../../references/OpenJK/code/game/g_usable.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 7 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_utils.cpp](../../references/OpenJK/code/game/g_utils.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 63 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_vehicleLoad.cpp](../../references/OpenJK/code/game/g_vehicleLoad.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 5 | 0 | — | 3 |
+| Academy | [references/OpenJK/code/game/g_vehicles.cpp](../../references/OpenJK/code/game/g_vehicles.cpp) | [world](jkx-world-source-inventory.md) | Unresolved | 37 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_vehicles.h](../../references/OpenJK/code/game/g_vehicles.h) | [world](jkx-world-source-inventory.md) | Unresolved | 8 | 0 | — | 231 |
+| Academy | [references/OpenJK/code/game/g_weapon.cpp](../../references/OpenJK/code/game/g_weapon.cpp) | [weapon](jkx-weapon-source-inventory.md) | Academy reference | 25 | 1 | — | 0 |
+| Academy | [references/OpenJK/code/game/g_weaponLoad.cpp](../../references/OpenJK/code/game/g_weaponLoad.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 46 | 0 | — | 6 |
+| Academy | [references/OpenJK/code/game/genericparser2.cpp](../../references/OpenJK/code/game/genericparser2.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 10 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/genericparser2.h](../../references/OpenJK/code/game/genericparser2.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 9 | 0 | — | 8 |
+| Academy | [references/OpenJK/code/game/ghoul2_shared.h](../../references/OpenJK/code/game/ghoul2_shared.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 31 | 0 | — | 119 |
+| Academy | [references/OpenJK/code/game/hitlocs.h](../../references/OpenJK/code/game/hitlocs.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC.cpp](../../references/OpenJK/code/game/NPC.cpp) | [npc](jkx-npc-source-inventory.md) | Academy reference | 50 | 1 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_behavior.cpp](../../references/OpenJK/code/game/NPC_behavior.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 29 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_combat.cpp](../../references/OpenJK/code/game/NPC_combat.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 43 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_goal.cpp](../../references/OpenJK/code/game/NPC_goal.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 7 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/npc_headers.h](../../references/OpenJK/code/game/npc_headers.h) | [npc](jkx-npc-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_misc.cpp](../../references/OpenJK/code/game/NPC_misc.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 2 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_move.cpp](../../references/OpenJK/code/game/NPC_move.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 17 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_reactions.cpp](../../references/OpenJK/code/game/NPC_reactions.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 13 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_senses.cpp](../../references/OpenJK/code/game/NPC_senses.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 31 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_sounds.cpp](../../references/OpenJK/code/game/NPC_sounds.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 2 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_spawn.cpp](../../references/OpenJK/code/game/NPC_spawn.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 103 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_stats.cpp](../../references/OpenJK/code/game/NPC_stats.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 20 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/NPC_utils.cpp](../../references/OpenJK/code/game/NPC_utils.cpp) | [npc](jkx-npc-source-inventory.md) | Unresolved | 32 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/objectives.h](../../references/OpenJK/code/game/objectives.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/Q3_Interface.cpp](../../references/OpenJK/code/game/Q3_Interface.cpp) | [mission](jkx-mission-source-inventory.md) | Academy reference | 256 | 1 | — | 0 |
+| Academy | [references/OpenJK/code/game/Q3_Interface.h](../../references/OpenJK/code/game/Q3_Interface.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 2 | 0 | — | 11 |
+| Academy | [references/OpenJK/code/game/say.h](../../references/OpenJK/code/game/say.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/SpeederNPC.cpp](../../references/OpenJK/code/game/SpeederNPC.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 9 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/statindex.h](../../references/OpenJK/code/game/statindex.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/surfaceflags.h](../../references/OpenJK/code/game/surfaceflags.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/teams.h](../../references/OpenJK/code/game/teams.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/w_local.h](../../references/OpenJK/code/game/w_local.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/WalkerNPC.cpp](../../references/OpenJK/code/game/WalkerNPC.cpp) | [systems](jkx-systems-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/weapons.h](../../references/OpenJK/code/game/weapons.h) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 0 | 0 | — | 42 |
+| Academy | [references/OpenJK/code/game/wp_atst.cpp](../../references/OpenJK/code/game/wp_atst.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_blaster_pistol.cpp](../../references/OpenJK/code/game/wp_blaster_pistol.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 1 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_blaster_rifle.cpp](../../references/OpenJK/code/game/wp_blaster_rifle.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 2 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_bot_laser.cpp](../../references/OpenJK/code/game/wp_bot_laser.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 1 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_bowcaster.cpp](../../references/OpenJK/code/game/wp_bowcaster.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_concussion.cpp](../../references/OpenJK/code/game/wp_concussion.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_demp2.cpp](../../references/OpenJK/code/game/wp_demp2.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_det_pack.cpp](../../references/OpenJK/code/game/wp_det_pack.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_disruptor.cpp](../../references/OpenJK/code/game/wp_disruptor.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_emplaced_gun.cpp](../../references/OpenJK/code/game/wp_emplaced_gun.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 2 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_flechette.cpp](../../references/OpenJK/code/game/wp_flechette.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 7 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_melee.cpp](../../references/OpenJK/code/game/wp_melee.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 1 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_noghri_stick.cpp](../../references/OpenJK/code/game/wp_noghri_stick.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 1 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_repeater.cpp](../../references/OpenJK/code/game/wp_repeater.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_rocket_launcher.cpp](../../references/OpenJK/code/game/wp_rocket_launcher.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 2 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_saber.cpp](../../references/OpenJK/code/game/wp_saber.cpp) | [saber](jkx-saber-source-inventory.md) | Academy reference | 118 | 1 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_saber.h](../../references/OpenJK/code/game/wp_saber.h) | [saber](jkx-saber-source-inventory.md) | Unresolved | 0 | 0 | — | 10 |
+| Academy | [references/OpenJK/code/game/wp_saberLoad.cpp](../../references/OpenJK/code/game/wp_saberLoad.cpp) | [saber](jkx-saber-source-inventory.md) | Unresolved | 170 | 0 | — | 3 |
+| Academy | [references/OpenJK/code/game/wp_stun_baton.cpp](../../references/OpenJK/code/game/wp_stun_baton.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 1 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_thermal.cpp](../../references/OpenJK/code/game/wp_thermal.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 6 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_trip_mine.cpp](../../references/OpenJK/code/game/wp_trip_mine.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 6 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/game/wp_tusken.cpp](../../references/OpenJK/code/game/wp_tusken.cpp) | [weapon](jkx-weapon-source-inventory.md) | Unresolved | 1 | 0 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/cgame/animtable.h](../../references/OpenJK/codeJK2/cgame/animtable.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/cgame/cg_camera.cpp](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 37 | 15 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/cgame/cg_camera.h](../../references/OpenJK/codeJK2/cgame/cg_camera.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 53 |
@@ -186,6 +335,60 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | Outcast | [references/OpenJK/codeJK2/cgame/FxUtil.cpp](../../references/OpenJK/codeJK2/cgame/FxUtil.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 27 | 1 | — | 2 |
 | Outcast | [references/OpenJK/codeJK2/cgame/FxUtil.h](../../references/OpenJK/codeJK2/cgame/FxUtil.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/cgame/strip_objectives.h](../../references/OpenJK/codeJK2/cgame/strip_objectives.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/animtable.h](../../references/OpenJK/code/cgame/animtable.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_camera.cpp](../../references/OpenJK/code/cgame/cg_camera.cpp) | [mission](jkx-mission-source-inventory.md) | Unresolved | 43 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_camera.h](../../references/OpenJK/code/cgame/cg_camera.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 0 | 0 | — | 55 |
+| Academy | [references/OpenJK/code/cgame/cg_consolecmds.cpp](../../references/OpenJK/code/cgame/cg_consolecmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 10 | 0 | — | 2 |
+| Academy | [references/OpenJK/code/cgame/cg_credits.cpp](../../references/OpenJK/code/cgame/cg_credits.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 15 | 0 | — | 12 |
+| Academy | [references/OpenJK/code/cgame/cg_draw.cpp](../../references/OpenJK/code/cgame/cg_draw.cpp) | [presentation](jkx-presentation-source-inventory.md) | Academy reference | 57 | 1 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_drawtools.cpp](../../references/OpenJK/code/cgame/cg_drawtools.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 18 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_effects.cpp](../../references/OpenJK/code/cgame/cg_effects.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 17 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_ents.cpp](../../references/OpenJK/code/cgame/cg_ents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 31 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_event.cpp](../../references/OpenJK/code/cgame/cg_event.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 8 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_headers.cpp](../../references/OpenJK/code/cgame/cg_headers.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_headers.h](../../references/OpenJK/code/cgame/cg_headers.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_info.cpp](../../references/OpenJK/code/cgame/cg_info.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 11 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_lights.cpp](../../references/OpenJK/code/cgame/cg_lights.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 3 | 0 | — | 3 |
+| Academy | [references/OpenJK/code/cgame/cg_local.h](../../references/OpenJK/code/cgame/cg_local.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 210 |
+| Academy | [references/OpenJK/code/cgame/cg_localents.cpp](../../references/OpenJK/code/cgame/cg_localents.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 16 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_main.cpp](../../references/OpenJK/code/cgame/cg_main.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 67 | 0 | — | 15 |
+| Academy | [references/OpenJK/code/cgame/cg_marks.cpp](../../references/OpenJK/code/cgame/cg_marks.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_media.h](../../references/OpenJK/code/cgame/cg_media.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 185 |
+| Academy | [references/OpenJK/code/cgame/cg_players.cpp](../../references/OpenJK/code/cgame/cg_players.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 61 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_playerstate.cpp](../../references/OpenJK/code/cgame/cg_playerstate.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_predict.cpp](../../references/OpenJK/code/cgame/cg_predict.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 12 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_public.h](../../references/OpenJK/code/cgame/cg_public.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 11 |
+| Academy | [references/OpenJK/code/cgame/cg_scoreboard.cpp](../../references/OpenJK/code/cgame/cg_scoreboard.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_servercmds.cpp](../../references/OpenJK/code/cgame/cg_servercmds.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 11 | 0 | — | 2 |
+| Academy | [references/OpenJK/code/cgame/cg_snapshot.cpp](../../references/OpenJK/code/cgame/cg_snapshot.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 9 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_syscalls.cpp](../../references/OpenJK/code/cgame/cg_syscalls.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 119 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_text.cpp](../../references/OpenJK/code/cgame/cg_text.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 9 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_view.cpp](../../references/OpenJK/code/cgame/cg_view.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 32 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/cg_weapons.cpp](../../references/OpenJK/code/cgame/cg_weapons.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 28 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/common_headers.h](../../references/OpenJK/code/cgame/common_headers.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_ATSTMain.cpp](../../references/OpenJK/code/cgame/FX_ATSTMain.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_Blaster.cpp](../../references/OpenJK/code/cgame/FX_Blaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 4 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_Bowcaster.cpp](../../references/OpenJK/code/cgame/FX_Bowcaster.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_BryarPistol.cpp](../../references/OpenJK/code/cgame/FX_BryarPistol.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 6 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_Concussion.cpp](../../references/OpenJK/code/cgame/FX_Concussion.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_DEMP2.cpp](../../references/OpenJK/code/cgame/FX_DEMP2.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 5 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_Disruptor.cpp](../../references/OpenJK/code/cgame/FX_Disruptor.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 4 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_Emplaced.cpp](../../references/OpenJK/code/cgame/FX_Emplaced.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 4 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_Flechette.cpp](../../references/OpenJK/code/cgame/FX_Flechette.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 4 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_HeavyRepeater.cpp](../../references/OpenJK/code/cgame/FX_HeavyRepeater.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 6 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_NoghriShot.cpp](../../references/OpenJK/code/cgame/FX_NoghriShot.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_RocketLauncher.cpp](../../references/OpenJK/code/cgame/FX_RocketLauncher.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 4 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FX_TuskenShot.cpp](../../references/OpenJK/code/cgame/FX_TuskenShot.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 3 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FxPrimitives.cpp](../../references/OpenJK/code/cgame/FxPrimitives.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 48 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FxPrimitives.h](../../references/OpenJK/code/cgame/FxPrimitives.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 96 | 0 | — | 78 |
+| Academy | [references/OpenJK/code/cgame/FxScheduler.cpp](../../references/OpenJK/code/cgame/FxScheduler.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 31 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FxScheduler.h](../../references/OpenJK/code/cgame/FxScheduler.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 32 | 0 | — | 101 |
+| Academy | [references/OpenJK/code/cgame/FxSystem.cpp](../../references/OpenJK/code/cgame/FxSystem.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 18 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FxSystem.h](../../references/OpenJK/code/cgame/FxSystem.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 3 |
+| Academy | [references/OpenJK/code/cgame/FxTemplate.cpp](../../references/OpenJK/code/cgame/FxTemplate.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 65 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/FxUtil.cpp](../../references/OpenJK/code/cgame/FxUtil.cpp) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 24 | 0 | — | 3 |
+| Academy | [references/OpenJK/code/cgame/FxUtil.h](../../references/OpenJK/code/cgame/FxUtil.h) | [presentation](jkx-presentation-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/cgame/strip_objectives.h](../../references/OpenJK/code/cgame/strip_objectives.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/icarus/BlockStream.cpp](../../references/OpenJK/codeJK2/icarus/BlockStream.cpp) | [mission](jkx-mission-source-inventory.md) | Partial via conversion and SDK scripts | 38 | 0 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/icarus/blockstream.h](../../references/OpenJK/codeJK2/icarus/blockstream.h) | [mission](jkx-mission-source-inventory.md) | Partial via conversion and SDK scripts | 13 | 0 | — | 11 |
 | Outcast | [references/OpenJK/codeJK2/icarus/icarus.h](../../references/OpenJK/codeJK2/icarus/icarus.h) | [mission](jkx-mission-source-inventory.md) | Partial via conversion and SDK scripts | 0 | 0 | — | 0 |
@@ -204,6 +407,18 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | Outcast | [references/OpenJK/codeJK2/icarus/taskmanager.h](../../references/OpenJK/codeJK2/icarus/taskmanager.h) | [mission](jkx-mission-source-inventory.md) | Partial via conversion and SDK scripts | 11 | 0 | — | 17 |
 | Outcast | [references/OpenJK/codeJK2/icarus/Tokenizer.cpp](../../references/OpenJK/codeJK2/icarus/Tokenizer.cpp) | [mission](jkx-mission-source-inventory.md) | Partial via conversion and SDK scripts | 233 | 0 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/icarus/tokenizer.h](../../references/OpenJK/codeJK2/icarus/tokenizer.h) | [mission](jkx-mission-source-inventory.md) | Partial via conversion and SDK scripts | 1 | 0 | — | 49 |
+| Academy | [references/OpenJK/code/icarus/BlockStream.cpp](../../references/OpenJK/code/icarus/BlockStream.cpp) | [mission](jkx-mission-source-inventory.md) | Unresolved | 29 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/icarus/blockstream.h](../../references/OpenJK/code/icarus/blockstream.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 23 | 0 | — | 14 |
+| Academy | [references/OpenJK/code/icarus/IcarusImplementation.cpp](../../references/OpenJK/code/icarus/IcarusImplementation.cpp) | [mission](jkx-mission-source-inventory.md) | Unresolved | 44 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/icarus/IcarusImplementation.h](../../references/OpenJK/code/icarus/IcarusImplementation.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 3 | 0 | — | 19 |
+| Academy | [references/OpenJK/code/icarus/IcarusInterface.h](../../references/OpenJK/code/icarus/IcarusInterface.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 0 | 0 | — | 1 |
+| Academy | [references/OpenJK/code/icarus/Sequence.cpp](../../references/OpenJK/code/icarus/Sequence.cpp) | [mission](jkx-mission-source-inventory.md) | Unresolved | 23 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/icarus/sequence.h](../../references/OpenJK/code/icarus/sequence.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 12 | 0 | — | 8 |
+| Academy | [references/OpenJK/code/icarus/Sequencer.cpp](../../references/OpenJK/code/icarus/Sequencer.cpp) | [mission](jkx-mission-source-inventory.md) | Unresolved | 45 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/icarus/sequencer.h](../../references/OpenJK/code/icarus/sequencer.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 7 | 0 | — | 14 |
+| Academy | [references/OpenJK/code/icarus/StdAfx.h](../../references/OpenJK/code/icarus/StdAfx.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 0 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/icarus/TaskManager.cpp](../../references/OpenJK/code/icarus/TaskManager.cpp) | [mission](jkx-mission-source-inventory.md) | Unresolved | 56 | 0 | — | 0 |
+| Academy | [references/OpenJK/code/icarus/taskmanager.h](../../references/OpenJK/code/icarus/taskmanager.h) | [mission](jkx-mission-source-inventory.md) | Unresolved | 19 | 0 | — | 18 |
 | JKX | [src/game/jkx/OutcastRandom.h](../../src/game/jkx/OutcastRandom.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 2 | 0 | — | 0 |
 | JKX | [src/game/jkx/ai/ActorShock.h](../../src/game/jkx/ai/ActorShock.h) | [npc](jkx-npc-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 0 |
 | JKX | [src/game/jkx/ai/AlertEvents.cpp](../../src/game/jkx/ai/AlertEvents.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 14 | 10 | — | 4 |

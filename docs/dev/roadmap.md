@@ -349,6 +349,8 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
+Qualify runtime title selection and Yavin alongside Outcast using the [single-player evidence](jkx-sp-parity.md).
+
 The [gameplay inventory](jkx-gameplay-inventory.md) links the eleven Outcast crosswalks, SDK ownership and remaining review coverage.
 
 Authored-light subgroups now admit only overlapping point lights with matching
