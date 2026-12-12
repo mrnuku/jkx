@@ -560,7 +560,7 @@ void jkxWeaponSaber::ExtinguishForMeditation( ) {
 
 bool jkxWeaponSaber::ToggleSaber( ) {
 	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 gameLocal.inCinematic || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		 gameLocal.inCinematic || owner->GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
 	}
 	if ( flight == FLIGHT_DROPPED ) {
@@ -707,9 +707,9 @@ static void SpendSaberThrowForce( idPlayer &player, int energy, int rank ) {
 bool jkxWeaponSaber::LaunchSaber( ) {
 	if ( owner == NULL || !( owner->usercmd.buttons & BUTTON_ZOOM ) || altHeld || flight != FLIGHT_HELD ||
 		 owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || !handMountReady || !IsReady( ) ||
-		 wfl.disabled || IsHidden( ) || PlayerBlocksSaberLaunch( *owner ) ||
-		 owner->spawnArgs.GetBool( "script_unarmed" ) || owner->spawnArgs.GetBool( "script_player_locked" ) ) {
+		 owner->GetGameTitle( ) == jkx::TITLE_UNSET || !handMountReady || !IsReady( ) || wfl.disabled || IsHidden( ) ||
+		 PlayerBlocksSaberLaunch( *owner ) || owner->spawnArgs.GetBool( "script_unarmed" ) ||
+		 owner->spawnArgs.GetBool( "script_player_locked" ) ) {
 		return false;
 	}
 	const int rank			= idMath::ClampInt( 0, 3, owner->spawnArgs.GetInt( "saber_throw" ) );
@@ -1445,9 +1445,8 @@ void jkxWeaponSaber::PresentBlade( ) {
 	idVec3 base;
 	idMat3 socket;
 	if ( !spawnArgs.GetBool( "saber_native_presentation" ) || owner == NULL || owner->health <= 0 ||
-		 gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || status == WP_HOLSTERED ||
-		 wsfl.lowerWeapon || IsHidden( ) || !ReadBladeSocket( base, socket ) ) {
+		 gameLocal.isMultiplayer || gameLocal.world == NULL || owner->GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 status == WP_HOLSTERED || wsfl.lowerWeapon || IsHidden( ) || !ReadBladeSocket( base, socket ) ) {
 		ClearFirstPersonHilt( );
 		ClearBlade( true );
 		return;
@@ -1593,7 +1592,7 @@ void jkxWeaponSaber::PresentContact( const idVec3 &base, const idVec3 &tip, cons
 
 int jkxWeaponSaber::OffenseRank( ) const {
 	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		 owner->GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		return -1;
 	}
 	return owner->spawnArgs.GetInt( "saber_offense" );

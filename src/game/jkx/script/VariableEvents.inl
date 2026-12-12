@@ -1,6 +1,5 @@
 static bool FloatVarKey( const char *name, char ( &key )[ 145 ] ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return false;
 	}
 	const char	 prefix[] = "icarus_var_";
@@ -68,7 +67,7 @@ void idEntity::Event_FloatVar( const char *name, int operation, float value ) {
 
 void idEntity::Event_GetWaitParm( int slot ) {
 	if ( slot < 1 || slot > 16 || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnFloat( -1.0f );
 		return;
 	}

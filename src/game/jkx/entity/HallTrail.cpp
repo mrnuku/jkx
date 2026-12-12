@@ -11,8 +11,7 @@ EVENT( EV_Activate, jkxHallTrail::Event_Activate )
 END_CLASS
 
 void jkxHallTrail::Event_Activate( idEntity *activator ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle != jkx::GAME_JK2 ) {
 		return;
 	}
 	const idVec3 origin = GetPhysics( )->GetOrigin( );

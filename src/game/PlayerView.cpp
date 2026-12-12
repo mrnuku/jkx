@@ -777,8 +777,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	const bool thirdPersonHud	  = pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay &&
 									hud != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic &&
 									gameLocal.GetCamera( ) == NULL && player->GetPrivateCameraView( ) == NULL &&
-									gameLocal.world != NULL &&
-									idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+									gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
 
 	// draw screen blobs
 	if ( firstPersonEffects ) {

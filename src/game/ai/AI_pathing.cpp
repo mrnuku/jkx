@@ -579,7 +579,7 @@ int GetObstacles( const idActor* owner, const idPhysics *physics, const idAAS *a
 	numListedClipModels = gameLocal.ClipModelsTouchingBounds( owner, clipBounds, clipMask, clipModelList, MAX_GENTITIES );
 // RAVEN END
 
-	const bool outcastMap = gameLocal.world && !idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" );
+	const bool outcastMap = gameLocal.world && gameLocal.gameTitle != jkx::TITLE_UNSET;
 	const bool hordeSwarm = ownerAI != NULL && ownerAI->HordeTargeting() && gameLocal.mpGame.HordeSwarmCoordActive();
 	idVec2 allyExpBounds[2];
 	allyExpBounds[0] = physics->GetBounds()[0].ToVec2() - idVec2( 2.0f, 2.0f );
@@ -1314,7 +1314,7 @@ bool FindOptimalPath( const idActor* owner, const pathNode_t *root, const obstac
 	// already be under the actual actor, especially along a crate or wall.
 	const idVec2 &actorOrigin = owner->GetPhysics( )->GetOrigin( ).ToVec2( );
 	if ( pathToGoalExists && ( seekPos.ToVec2( ) - actorOrigin ).LengthSqr( ) <= Square( CM_CLIP_EPSILON ) &&
-		 gameLocal.world && !idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
+		 gameLocal.world && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		numPathPoints = OptimizePath( root, bestNode, obstacles, numObstacles, optimizedPath );
 		for ( int point = 2; point < numPathPoints; ++point ) {
 			seekPos.ToVec2( ) = optimizedPath[ point ];

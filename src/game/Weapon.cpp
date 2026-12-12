@@ -2391,9 +2391,8 @@ void rvWeapon::InitWorldModel( void ) {
 
 	const char *model = spawnArgs.GetString( "model_world" );
 	const char *attach = spawnArgs.GetString( "joint_attach" );
-	const bool	body		 = !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-							   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
-							   owner->spawnArgs.GetBool( "player_body" );
+	const bool	body = !gameLocal.isMultiplayer && gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
+					   owner->spawnArgs.GetBool( "player_body" );
 	idVec3		attachOffset = vec3_origin;
 	idVec3		attachAngles = vec3_origin;
 	if ( body ) {
@@ -4587,8 +4586,7 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 		// original SDK scale for other weapons; Raven charged Disruptor shots
 		// additionally carry their authored charge units through this boundary.
 		const bool chargedDisruptor = spawnArgs.GetBool( "disruptor" ) && !gameLocal.isMultiplayer &&
-									  gameLocal.world != NULL &&
-									  idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+									  gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
 		// openQ4 BEGIN
 		idEntity *hit;
 		if ( predicted ) {

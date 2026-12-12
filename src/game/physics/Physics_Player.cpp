@@ -313,7 +313,7 @@ bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool
 		// if we are allowed to step up
 		if ( stepUp && ( trace.c.normal * -gravityNormal ) < MIN_WALK_NORMAL ) {
 			nearGround = groundPlane | ladder;
-			if ( idPlayer::UsesJK2MovementBounds( ) && current.velocity * -gravityNormal <= 0.0f ) {
+			if ( idPlayer::UsesJediMovementBounds( ) && current.velocity * -gravityNormal <= 0.0f ) {
 				nearGround = true;
 			}
 
@@ -785,7 +785,7 @@ void idPhysics_Player::AirMove( void ) {
 	}
 
 	// NOTE: enable stair checking while moving through the air in multiplayer to allow bunny hopping onto stairs
-	idPhysics_Player::SlideMove( true, gameLocal.isMultiplayer || idPlayer::UsesJK2MovementBounds( ), false, false );
+	idPhysics_Player::SlideMove( true, gameLocal.isMultiplayer || idPlayer::UsesJediMovementBounds( ), false, false );
 }
 
 /*
@@ -1252,7 +1252,7 @@ void idPhysics_Player::CheckDuck( void ) {
 	idVec3 end;
 	idBounds bounds;
 	float maxZ;
-	const bool	tuckFeet = idPlayer::UsesJK2MovementBounds( ) && current.movementType == PM_NORMAL && !groundPlane &&
+	const bool	tuckFeet = idPlayer::UsesJediMovementBounds( ) && current.movementType == PM_NORMAL && !groundPlane &&
 						   !ladder && waterLevel <= WATERLEVEL_FEET;
 	const float heightChange = idPlayer::MovementHullHeight( false ) - idPlayer::MovementHullHeight( true );
 
@@ -1319,7 +1319,7 @@ void idPhysics_Player::CheckDuck( void ) {
 		sides = idMath::Abs( sides );
 		if ( !gameLocal.isMultiplayer ) {
 			// single player reads it as a bool: any non-zero value is an 8-sided cylinder in the default alignment
-			sides	  = !idPlayer::UsesJK2MovementBounds( ) && pm_usecylinder.GetBool( ) ? 8 : 0;
+			sides	  = !idPlayer::UsesJediMovementBounds( ) && pm_usecylinder.GetBool( ) ? 8 : 0;
 			alt_align = false;
 		}
 

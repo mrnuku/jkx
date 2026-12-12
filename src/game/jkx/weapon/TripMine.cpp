@@ -15,8 +15,7 @@ jkxTripMine::jkxTripMine( ) {
 }
 
 void jkxTripMine::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}

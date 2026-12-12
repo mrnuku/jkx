@@ -57,7 +57,7 @@ struct idPlayer : idEntity {
     bool IsInVehicle() const { return vehicle; }
     float EyeHeight() const { return eyeHeight; }
     void SetEyeHeight(float value) { eyeHeight = value; }
-    static bool UsesJK2MovementBounds() { return false; }
+    static bool UsesJediMovementBounds() { return false; }
     static float MovementViewHeight(bool crouched) {
 @VIEW_HEIGHT@
     }

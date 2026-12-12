@@ -29,8 +29,7 @@ void jkxCinematicSpawner::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
-	if ( spawned || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( spawned || gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const char *actorDef	= spawnArgs.GetString( "def_spawn_actor" );

@@ -267,8 +267,7 @@ idTrigger_Multi::idTrigger_Multi
 ================
 */
 void idTrigger_Multi::Event_SetTriggerInactive( float inactive ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !spawnArgs.GetBool( "brush_trigger" ) || ( inactive != 0 && inactive != 1 ) ) {
 		idThread::ReturnFloat( 0 );
 		return;
@@ -489,7 +488,7 @@ void idTrigger_Multi::TriggerAction( idEntity *activator ) {
 	}
 // RAVEN END
 	if ( spawnArgs.GetBool( "brush_trigger" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		idEntityPtr<idEntity> self( this );
 		idEntityPtr<idEntity> soundEmitter( activator );
 		CallScript( this );
@@ -732,7 +731,7 @@ idTrigger_Multi::Event_Touch
 void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 	const bool npcOnly = spawnArgs.GetBool( "npc_touch" );
 	if ( ( npcOnly || spawnArgs.GetBool( "actor_touch" ) ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		const char *requiredName = spawnArgs.GetString( "npc_touch_name" );
 		const bool	npc			 = other->IsType( idAI::Type );
 		if ( ( !npc && ( npcOnly || !other->IsType( idPlayer::Type ) ) ) ||
@@ -835,8 +834,7 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 	}
 
 	const bool requiresUse	  = spawnArgs.GetBool( "require_use" ) && gameLocal.world != NULL &&
-								!gameLocal.isMultiplayer &&
-								idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+								!gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET;
 	idPlayer  *usingPlayer	  = NULL;
 	if ( requiresUse ) {
 		if ( spawnArgs.GetBool( "aim_use_replaced" ) || !other->IsType( idPlayer::Type ) ) {
@@ -1525,7 +1523,7 @@ idTrigger_Hurt::Event_Touch
 void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 	const char *damage;
 	if ( ( spawnArgs.GetBool( "coolant_hurt" ) || spawnArgs.GetBool( "falling_hurt" ) ) && gameLocal.world != NULL &&
-		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
+		 !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET &&
 		 ( other == NULL || !other->CanTakeDamage( ) || spawnArgs.GetBool( "inactive" ) ||
 		   ( spawnArgs.GetBool( "falling_hurt" ) && other->health <= 0 ) ) ) {
 		return;

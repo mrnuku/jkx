@@ -20,8 +20,7 @@ jkxScore *FindScore( ) {
 }
 
 void StartMapScore( ) {
-	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || gameLocal.gameTitle != jkx::GAME_JK2 ||
 		 gameLocal.FindEntity( SCORE_NAME ) != NULL ) {
 		return;
 	}

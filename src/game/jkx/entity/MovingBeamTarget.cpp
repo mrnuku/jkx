@@ -8,8 +8,8 @@ EVENT( EV_Activate, jkxMovingBeamTarget::Event_Activate )
 END_CLASS
 
 void jkxMovingBeamTarget::Spawn( ) {
-	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || !ValidatePath( ) ) {
+	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || gameLocal.gameTitle != jkx::GAME_JK2 ||
+		 !ValidatePath( ) ) {
 		gameLocal.Warning( "JKX_BEAM_TRAIN_INVALID on '%s'", GetName( ) );
 		PostEventMS( &EV_Remove, 0 );
 		return;

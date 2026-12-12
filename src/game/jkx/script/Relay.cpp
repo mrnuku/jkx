@@ -29,8 +29,7 @@ void jkxRelay::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxRelay::Event_Activate( idEntity *activator ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	if ( firing || nextUse < 0 || gameLocal.time < nextUse || spawnArgs.GetBool( "inactive" ) ) {

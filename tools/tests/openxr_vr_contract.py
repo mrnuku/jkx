@@ -405,7 +405,7 @@ def check_engine() -> None:
     # not saved, and the body yaw a load resets returns with the first VR usercmd
     require(player, "\tvrVehicleSeatPending = true;\n\tvrRoomScaleStepTime = -1;",
             "a restored seat waits to face the vehicle's eye")
-    require(player, "if ( stereo && vrVehicleSeatPending && !UsesJK2MovementBounds() && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tFaceVRVehicleSeat( vehicle, position, frame );",
+    require(player, "if ( stereo && vrVehicleSeatPending && !UsesJediMovementBounds() && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tFaceVRVehicleSeat( vehicle, position, frame );",
             "the restored seat faces the vehicle's eye once VR drives the usercmd")
     # room scale moves the tracking space a whole step at once; the eye drawn a
     # tic behind the body carries the rest of the step (one game module, both modes)
@@ -464,7 +464,7 @@ def check_engine() -> None:
     require(read("src/framework/UsercmdGen.cpp"), "cmd.buttons |= BUTTON_VRAIM;", "a tracked aim marks its usercmds")
     for module in ("src/game/Player.cpp",):
         player = read(module)
-        guard = "!UsesJK2MovementBounds() && " if module == "src/game/Player.cpp" else ""
+        guard = "!UsesJediMovementBounds() && " if module == "src/game/Player.cpp" else ""
         require(player, "if ( " + guard + "( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tdelta.pitch = 0.0f;",
                 f"{module} keeps no pitch offset on a tracked aim")
         require(player, "if ( !vrAim && !centerView.IsDone( gameLocal.time ) ) {",

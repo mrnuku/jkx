@@ -1438,8 +1438,7 @@ void idThread::Event_SetCinematicSkipScript( const char *sourceScript ) {
 }
 
 static bool MovieWorld( ) {
-	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	return gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET;
 }
 
 static int ReadPendingMovies( const idStr &command, idCmdArgs &args ) {
@@ -1969,7 +1968,7 @@ void idThread::Event_CameraMove( const char *tag, float seconds ) {
 void idThread::Event_CameraShake( float amplitude, float milliseconds ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || player == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+		 gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !( amplitude >= 0.0f && amplitude <= 65536.0f && milliseconds >= 0.0f && milliseconds <= 600000.0f ) ||
 		 milliseconds != float( int( milliseconds ) ) ) {
 		gameLocal.Warning( "JKX_CAMERA_SHAKE_INVALID (amplitude %g, duration %g ms)", amplitude, milliseconds );
@@ -1992,8 +1991,7 @@ void idThread::Event_CameraZoom( float angle, float seconds ) {
 }
 
 static bool IsCameraFollowScene( ) {
-	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	return gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET;
 }
 
 void idThread::Event_CameraGroup( idEntity *owner, const char *group ) {

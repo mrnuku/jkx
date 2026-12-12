@@ -6974,7 +6974,7 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		// the ones the player holds (a given objective's entity removes
 		// itself, so after a savegame load only the inventory names it).
 		int images = 0;
-		if ( world != NULL && idStr::Icmp( world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		if ( world != NULL && gameLocal.gameTitle == jkx::GAME_JK2 ) {
 			const idDict *presentation = FindEntityDefDict( "jk2_presentation", false );
 			if ( presentation != NULL ) {
 				for ( const idKeyValue *image = presentation->MatchPrefix( "image_" ); image != NULL;
@@ -9059,9 +9059,8 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 		const bool	  nativeCorpse	   = ent->GetPhysics( )->IsType( idPhysics_AF::GetClassType( ) );
 		const bool	  weaponBody	   = ent->spawnArgs.GetBool( "weapon_physics" ) &&
 										 ent->GetPhysics( )->IsType( idPhysics_RigidBody::GetClassType( ) );
-		const bool	  combatPush	   = world != NULL && !isMultiplayer &&
-										 idStr::Icmp( world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
-										 damageDef->FindKey( "blast_push" ) != NULL && ( nativeCorpse || weaponBody );
+		const bool combatPush = world != NULL && !isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET &&
+								damageDef->FindKey( "blast_push" ) != NULL && ( nativeCorpse || weaponBody );
 		if ( combatPush ) {
 			const float authoredPush = damageDef->GetFloat( "blast_push" );
 			objectPush				 = authoredPush > 0.0f && authoredPush <= 1000000.0f
@@ -9559,7 +9558,7 @@ idCamera *idGameLocal::GetCamera( void ) const {
 }
 
 bool idGameLocal::SetCinematicSkipScript( const char *scriptName, idThread &thread ) {
-	if ( world == NULL || isMultiplayer || idStr::Icmp( world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( world == NULL || isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return false;
 	}
 	if ( scriptName[ 0 ] == '\0' ) {

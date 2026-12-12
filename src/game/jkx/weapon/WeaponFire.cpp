@@ -496,8 +496,8 @@ idGameLocal::WeaponImpactEffect
 const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace_t &trace,
 											   float &particleAttenuation ) {
 	particleAttenuation = 1.0f;
-	if ( world == NULL || idStr::Icmp( world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
-		 trace.c.material == NULL || ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
+	if ( world == NULL || gameLocal.gameTitle == jkx::TITLE_UNSET || trace.c.material == NULL ||
+		 ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
 		return GetEffect( attack, "fx_impact", trace.c.materialType );
 	}
 
@@ -563,14 +563,14 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 }
 
 bool rvWeapon::UsesMetalBoltAmmo( ) const {
-	return owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "metal_bolt_ammo" );
+	return owner != NULL && idPlayer::UsesJediMovementBounds( ) && spawnArgs.GetBool( "metal_bolt_ammo" );
 }
 
 // The authored stations and campaign persistence already own these
 // reserves. Weapon spending and HUD queries use the same live dictionary.
 const char *rvWeapon::ReserveKey( int &maximum ) const {
 	maximum = 0;
-	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) ) {
+	if ( owner != NULL && idPlayer::UsesJediMovementBounds( ) ) {
 		if ( spawnArgs.GetBool( "tripmine_ammo" ) ) {
 			maximum = TRIPMINE_AMMO_MAX;
 			return "ammo_tripmine";
@@ -580,7 +580,7 @@ const char *rvWeapon::ReserveKey( int &maximum ) const {
 			return "ammo_detpack";
 		}
 	}
-	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "thermal_ammo" ) ) {
+	if ( owner != NULL && idPlayer::UsesJediMovementBounds( ) && spawnArgs.GetBool( "thermal_ammo" ) ) {
 		maximum = 10;
 		return "ammo_thermal";
 	}
@@ -588,7 +588,7 @@ const char *rvWeapon::ReserveKey( int &maximum ) const {
 		maximum = 400;
 		return "ammo_metal_bolts";
 	}
-	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "power_cell_ammo" ) ) {
+	if ( owner != NULL && idPlayer::UsesJediMovementBounds( ) && spawnArgs.GetBool( "power_cell_ammo" ) ) {
 		maximum = 300;
 		return "ammo_powercell";
 	}

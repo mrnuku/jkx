@@ -4,8 +4,7 @@ void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 }
 
 void idEntity::Event_LoopSound( const char *sample ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -30,8 +29,7 @@ void idEntity::Event_Objective( const char *id, int action ) {
 
 void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	const int endFrame = spawnArgs.GetInt( "anim_end" );
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !spawnArgs.GetBool( "shader_frames" ) || !( value >= 0 && value <= 65535 ) || endFrame < 0 ||
 		 endFrame > 65535 || ( setMode < 0 || setMode > 2 ) || ( setMode == 1 && value != 0 && value != 1 ) ) {
 		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
@@ -49,8 +47,7 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 }
 
 void idEntity::Event_CrystalProperty( int property, float value ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !spawnArgs.GetBool( "cinematic_crystal" ) ||
 		 !( ( property == 0 && value == 0.25f && spawnArgs.GetBool( "roff_mover" ) ) ||
 			( property == 1 && ( value == 0.0f || value == 1.0f ) ) ) ) {
@@ -71,8 +68,7 @@ void idEntity::Event_CrystalProperty( int property, float value ) {
 }
 
 void idEntity::Event_SetBrushVisible( float value ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 !spawnArgs.GetBool( "shader_frames" ) || ( value != 0 && value != 1 ) ) {
 		gameLocal.Warning( "JKX_BRUSH_VISIBILITY_INVALID on '%s' (value %g)", GetName( ), value );
 		idThread::ReturnInt( 0 );

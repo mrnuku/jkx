@@ -14,8 +14,7 @@ CLASS_DECLARATION( jkxNPC, jkxImperialProbe )
 END_CLASS
 
 void jkxImperialProbe::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle != jkx::GAME_JK2 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}

@@ -149,8 +149,7 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 						  target ? target->GetName( ) : "-" );
 	}
 
-	const bool jk2 =
-		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	const bool			jk2	   = gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
 	const jk2::weapon_t weapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jk2::weapon_t::WP_NONE;
 	const idDict	   *attackDict =
 		gameLocal.FindEntityDefDict( spawnArgs.GetString( va( "def_attack_%s", attackName ) ), false );
@@ -208,8 +207,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		 ( !authoredFire && spawnArgs.GetBool( "no_ranged_fire" ) ) || spawnArgs.GetBool( "weapon_none" ) ) {
 		return NULL;
 	}
-	const bool jk2 =
-		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	const bool					   jk2			= gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
 	const jk2::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jk2::weapon_t::WP_NONE;
 	const bool					   alternate	= UsesAlternateFire( attackName );
 	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
@@ -684,8 +682,7 @@ bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &attachment, idEntity *
 }
 
 bool jkxNPC::GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return false;
 	}
 	for ( int i = 0; i < attachments.Num( ); ++i ) {
@@ -719,7 +716,7 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	if ( spawnArgs.GetBool( "playerControlled" ) ) {
 		return;
 	}
-	if ( gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+	if ( gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		if ( idStr::Cmp( attackName, "weapon" ) == 0 ) {
 			attackName = spawnArgs.GetString( "weapon_attack" );
 			if ( attackName[ 0 ] == '\0' ) {
@@ -736,10 +733,9 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	if ( spawnArgs.GetBool( "force_fire_action" ) && !spawnArgs.GetBool( "force_fire" ) ) {
 		return;
 	}
-	const jk2::weapon_t weapon =
-		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0
-			? jkxWeaponFire::FromAttack( attackName )
-			: jk2::weapon_t::WP_NONE;
+	const jk2::weapon_t weapon	   = gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET
+										 ? jkxWeaponFire::FromAttack( attackName )
+										 : jk2::weapon_t::WP_NONE;
 	const bool alternate  = UsesAlternateFire( attackName );
 	const int  chargeTime = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
 	if ( jkxWeaponFire::Charges( weapon, alternate ) && chargeTime > 0 &&
@@ -1150,7 +1146,7 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 	// JK2 keeps updating combat facing while the rifle animation plays.
 	const bool trackRangedTarget = action == &actionRangedAttack && !authoredFire && enemy.ent != NULL &&
 								   !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-								   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+								   gameLocal.gameTitle != jkx::TITLE_UNSET;
 	const int  readyTime		 = altE11Burst ? spawnArgs.GetInt( "authored_e11_next" ) : -1;
 	if ( !TryAction( action, condition, timer, authoredFire, readyTime, trackRangedTarget ) ) {
 		return false;
@@ -1184,8 +1180,7 @@ void jkxNPC::OnStopAction( ) {
 
 void idAI::UpdateAimSpine( ) {
 	const bool applied = spawnArgs.GetBool( "weapon_spine_applied" );
-	const bool jk2	   = gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-						 idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	const bool jk2	   = gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET;
 	if ( !applied && !jk2 ) {
 		return;
 	}

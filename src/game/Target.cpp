@@ -224,7 +224,7 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		return;
 	}
 
-	if ( idPlayer::UsesJK2MovementBounds( ) ) {
+	if ( idPlayer::UsesJediMovementBounds( ) ) {
 		const idPlayer *player = gameLocal.GetLocalPlayer( );
 		if ( player && !player->CanChangeCampaignMap( ) ) {
 			return;
@@ -232,8 +232,7 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 	}
 
 	if ( spawnArgs.GetBool( "campaign_boundary" ) ) {
-		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 			 idStr::Icmp( nextMap, "artus_mine" ) != 0 || activator == NULL ||
 			 ( !activator->IsType( idPlayer::Type ) && ( !activator->IsType( jkxScriptRunner::Type ) ||
 														 idStr::Icmp( activator->spawnArgs.GetString( "source_script" ),
@@ -252,9 +251,8 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		directory.StripFilename( );
 		directory += "/";
 		const idStr path = idStr( "maps/" ) + nextMap;
-		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || !activator ||
-			 !activator->IsType( idPlayer::Type ) || path.Cmpn( directory, directory.Length( ) ) != 0 ||
+		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
+			 !activator || !activator->IsType( idPlayer::Type ) || path.Cmpn( directory, directory.Length( ) ) != 0 ||
 			 !idGameDirPolicy::IsPortableSegment( path.c_str( ) + directory.Length( ) ) ||
 			 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
 			gameLocal.Warning( "JKX exit cannot enter the configured compiled map '%s'", nextMap.c_str( ) );
