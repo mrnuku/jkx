@@ -443,6 +443,9 @@ renderViewDepthOfField_t CinematicDepthOfField::Evaluate( const renderView_t &vi
 	cinematicDofConfig_t cfg;
 	if ( !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		cfg.actorCenterWidth = 1.15f;
+		cfg.minFocusRange = 48.0f;
+		cfg.focusRangeFraction = 0.24f;
+		cfg.maxFocusRange = 72.0f;
 	}
 	cfg.fStop = g_cinematicDofFStop.GetFloat();
 	cfg.farFStop = Max( cfg.fStop, cfg.fStop + 0.8f );
