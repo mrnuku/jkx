@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP held-hilt ownership
+
+Raven CODE-mp/game/w_saber.c WP_SabersCheckLock requires a tournament or reciprocal duel. JKX excludes ordinary DM before drawing lock rolls. Duel and Tourney supply the seated modes. Private challenges remain absent. Broken guards and knockaways retain the held saber in MP. Force Pull also excludes it in retail because g_combat.c TossClientWeapon rejects weapons through WP_BRYAR_PISTOL, including WP_SABER. Jedi Master death is a separate mode rule. Native policy checks cover mode selection and hilt retention. A live broken guard remains unobserved.
+
 ## JK2MP flight and thrown defense
 
 Raven PM_WeaponLightsaber, saberFirstThrown and saberBackToOwner map to [saberThrow_t](../../src/game/jkx/jk2mp/SaberThrow.h) and [RunSaberThrow](../../src/game/jkx/mp/Player.cpp#L453). The launch costs 20 Force. The hilt uses the animated hand, command aim and native world traces. The server owns player contact, a 500 ms wound deadline and the 30-point damage request. BlockThrownSaber maps the thrown branch of WP_SaberCanBlock and WP_SaberBlockNonRandom to the held controller. MP parries use the 150 ms SABER_BLOCK_DUR. [Loopback evidence and open cases](jkx-mp-parity.md) cover authoritative guard choice and the matching defender torso clip. QueueNetworkGuard and PresentNetworkGuard handle an expired pose without replaying the server contact. Academy requires separate saber configuration and per-blade activation rules.
