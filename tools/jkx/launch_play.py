@@ -32,6 +32,7 @@ WRAPPERS = {
     "Bake-Pit2.cmd": "--bake-pit2",
     "Start-Pit.cmd": "pit",
     "Start-Yavin1.cmd": "yavin1",
+    "Start-Yavin1-4K.cmd": "yavin1 --4k --borderless",
     "Start-Pit2.cmd": "pit2",
     "Start-Pit-4K.cmd": "pit --4k --borderless",
     "Start-Kejim.cmd": "kejim",
