@@ -4422,3 +4422,5 @@ Academy-only zero-rank mappings live in jk3sp/script/ForceRanks.h. The shared pl
 ## Shared source identity
 
 Run tools/jkx/shared_assets.py with the Outcast and Academy base directories in that order. The pinned table has 3,208 equal paths and byte streams (138,590,785 bytes). Of these, 1,453 are images and 1,202 are audio inputs. 553 dependent files require separate review. A source match alone cannot authorize sharing decoded audio, derived glow textures, skin bindings or campaign logic.
+
+Generated material names remain local to each title. ExportMaterial now resolves unmodified JPG/TGA dependencies by exact normalized source name and SHA-256, reuses verified shared bytes and excludes previously owned files from rollback. Generated inverse-alpha frames, reflection cubes, video and custom output namespaces retain existing behavior. Release client built. Runtime verification pending.

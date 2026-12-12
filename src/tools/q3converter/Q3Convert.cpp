@@ -125,6 +125,53 @@ static void HashSourceBytes( const idList<unsigned char> &bytes, char hash[ 65 ]
 	HashSourceBytes( bytes.Ptr( ), bytes.Num( ), hash );
 }
 
+struct sharedAsset_t {
+	const char *path;
+	const char *hash;
+	const char *kind;
+	int			length;
+};
+
+static const sharedAsset_t sharedAssets[] = {
+#include "SharedAssets.inc"
+};
+
+// A material keeps its title-specific definition even when the input image is common.
+static bool SharedSource( const char *name, const idList<unsigned char> &bytes, const char *kind, idStr &output ) {
+	if ( idStr::Cmp( outputNamespace.assets, outputNamespace.academy ? "jk3" : "jk2" ) != 0 ) {
+		return false;
+	}
+	idStr path = name;
+	path.BackSlashesToSlashes( );
+	path.ToLower( );
+	int first = 0;
+	int last  = sizeof( sharedAssets ) / sizeof( sharedAssets[ 0 ] );
+	while ( first < last ) {
+		const int			 mid   = ( first + last ) / 2;
+		const sharedAsset_t &entry = sharedAssets[ mid ];
+		const int			 order = strcmp( path.c_str( ), entry.path );
+		if ( order < 0 ) {
+			last = mid;
+		} else if ( order > 0 ) {
+			first = mid + 1;
+		} else {
+			if ( strcmp( entry.kind, kind ) != 0 ) {
+				return false;
+			}
+			char hash[ 65 ];
+			HashSourceBytes( bytes, hash );
+			if ( entry.length != bytes.Num( ) || strcmp( hash, entry.hash ) != 0 ) {
+				common->Warning( "jkxQ3Convert: modified source %s stays title-local", name );
+				return false;
+			}
+			output = "textures/jkx/";
+			output += path.Icmpn( "textures/", 9 ) == 0 ? entry.path + 9 : entry.path;
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool ReadSourcePixels( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
 							  idList<unsigned char> &encoded, idList<byte> &pixels, int &width, int &height,
 							  uint64_t &work, uint64_t &peak, uint64_t &imageWork,
@@ -919,6 +966,32 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 				success = false;
 				break;
 			}
+		}
+		// Generated passes and videos have different processing contracts.
+		idStr shared;
+		if ( !materialVideo && SharedSource( images[ i ].name, bytes, "image", shared ) ) {
+			const int length = fileSystem->ReadFile( shared, NULL );
+			if ( fileSystem->ReadFile( shared + ".pending", NULL ) >= 0 ) {
+				success = false;
+				break;
+			}
+			paths[ i ] = shared;
+			if ( length >= 0 ) {
+				void *existing = NULL;
+				success		   = length == bytes.Num( ) && fileSystem->ReadFile( shared, &existing ) == length &&
+								 existing != NULL && memcmp( existing, bytes.Ptr( ), length ) == 0;
+				if ( existing != NULL ) {
+					fileSystem->FreeFile( existing );
+				}
+				if ( !success ) {
+					common->Warning( "jkxQ3Convert: conflicting shared image %s", shared.c_str( ) );
+					break;
+				}
+				// Never promote or roll back an output owned by an earlier conversion.
+				outputs.RemoveIndex( created );
+				continue;
+			}
+			outputs[ created ] = shared;
 		}
 		const idStr pending = paths[ i ] + ".pending";
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
