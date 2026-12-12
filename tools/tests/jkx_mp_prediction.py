@@ -126,7 +126,8 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        server, log = launch(args, "server", dict(net_port=28990, d_saberBattleLog=int(args.contact), net_serverDedicated=1, si_pure=0,
+        server, log = launch(args, "server", dict(net_port=28990, d_rejectFirstForceImpulse=int(args.reject),
+                             d_saberBattleLog=int(args.contact), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_warmup=0, bot_minPlayers=0), ["+spawnServer", MAP])
         jobs.append(server)
         wait(server, log, "Server spawned on port 28990")
@@ -149,6 +150,9 @@ def run(args):
                 if args.push and i == 2:
                     actions = "_impulse54\nwaitMsec 1600\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.reject:
+                (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 1800\n"
+                                                  "_impulse56\nwaitMsec 1400\necho PREDICT_END\n")
             if args.scope:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse3", "waitMsec 1400",
                             "set in_presentationViewProbeZoom 1", "waitMsec 600", "set in_presentationViewProbeZoom 0",
@@ -190,6 +194,33 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.reject:
+            authority = log.read_text(errors="replace")
+            local = path.read_text(errors="replace")
+            rejected = re.findall(r"JKX_REJECT slot=0 life=(\d+) frame=(\d+) impulse=56 energy=100", authority)
+            if len(rejected) != 1:
+                raise RuntimeError(f"Expected one rejection at full energy: {rejected}")
+            life, frame = rejected[0]
+            cast = rf"JKX_CAST slot=0 life={life} frame=(\d+) replay=0 impulse=56 energy=50\b"
+            attempts = re.findall(cast, local)
+            accepted = re.findall(cast, authority)
+            if len(attempts) != 2 or len(accepted) != 1 or int(accepted[0]) <= int(frame):
+                raise RuntimeError(f"Unexpected Speed attempts/acceptances: {attempts}, {accepted}")
+            states = rf"JKX_MOVE client=0 life={life} frame=(\d+) replay=0 .*energy=(\d+) speed=(\d+)"
+            first, second = map(int, attempts)
+            corrected = [int(f) for f, energy, speed in re.findall(states, local)
+                         if first < int(f) < second and energy == "100" and speed == "0"]
+            if not corrected:
+                raise RuntimeError("The rejected Speed request left predicted state behind")
+            if any(energy != "100" or speed != "0" for f, energy, speed in re.findall(states, local)
+                   if corrected[0] <= int(f) < second):
+                raise RuntimeError("Replay resurrected rejected Speed")
+            for data in (local, authority):
+                samples = re.findall(states, data)
+                if not samples or int(samples[-1][2]) <= 0 or int(samples[-1][1]) >= 100:
+                    raise RuntimeError("The subsequent Speed cast did not remain active")
+            print("Speed frames", first, "rejected", frame, "restored", corrected[0], "retry", second, accepted)
+            return
         if args.scope:
             for trace in (path, log):
                 data = trace.read_text(errors="replace")
@@ -308,6 +339,7 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--push", action="store_true")
+    scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")

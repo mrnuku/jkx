@@ -10,6 +10,10 @@
 
 static idCVar d_predictionLog( "d_predictionLog", "0", CVAR_GAME | CVAR_BOOL, "Trace JKX multiplayer prediction" );
 
+static idCVar
+	d_rejectFirstForceImpulse( "d_rejectFirstForceImpulse", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+							   "Reject the first reliable Force request per life on a prediction test server" );
+
 // Q4 already transmits the blaster and rocket inventory slots.
 static const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine",
 										"ammo_detpack" };
@@ -341,6 +345,13 @@ void jkxMultiplayerPlayer::ForceImpulse( int impulse ) {
 		pending.sequence   = ++localSequence;
 	} else {
 		predicted.forceSequence++;
+		// Fault injection after acknowledgement exercises normal snapshot correction and replay.
+		if ( predicted.forceSequence == 1 && d_rejectFirstForceImpulse.GetBool( ) && d_predictionLog.GetBool( ) &&
+			 cvarSystem->GetCVarBool( "net_allowCheats" ) ) {
+			gameLocal.Printf( "JKX_REJECT slot=%d life=%d frame=%d impulse=%d energy=%d\n", entityNumber,
+							  predicted.life, gameLocal.framenum, impulse, predicted.forcePower );
+			return;
+		}
 	}
 	ApplyForceImpulse( impulse );
 }
