@@ -4453,3 +4453,7 @@ The image and crawl migrations together removed a net 2,244,341 bytes of loose p
 ### Classic presentation ownership
 
 jkxClassicHud selects Classic using CampaignTitle and cg_hudStyle. Movement bounds and individual actor overrides no longer select the interface. jkxDatapad owns campaign page selection and mission rows. Stock rendering stays in idPlayer. SP dispatch is source-reviewed. MP overlays remain deferred.
+
+### Academy interface assets
+
+The Academy presentation and hud steps invoke jkxQ3Convert --title jk3 jk3-classic-hud. Two staged passes validated 85 images including 55 common paths. ui/hud.menu supplies 25 signed rectangles including the mirrored frame. The four retail language tables supply 94 entries each. The Outcast release installer remains Outcast-only.
