@@ -1205,7 +1205,7 @@ Declaration, data table or other file-level reference.
 | 3819 | [`idAI::DirectDamage`](../../src/game/ai/AI.cpp#L3819) | — |
 | 3925 | [`idAI::AttackMelee`](../../src/game/ai/AI.cpp#L3925) | — |
 | 4189 | [`idAI::UpdateChatter`](../../src/game/ai/AI.cpp#L4189) | — |
-| 5995 | [`idAI::ScriptedBegin`](../../src/game/ai/AI.cpp#L5995) | — |
+| 5900 | [`idAI::ScriptedBegin`](../../src/game/ai/AI.cpp#L5900) | — |
 
 ### [src/game/ai/AI.h](../../src/game/ai/AI.h)
 
