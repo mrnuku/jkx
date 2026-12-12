@@ -1721,7 +1721,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_aim_prop_" );
+			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_aim_prop_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -2538,7 +2538,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.lookPoint ) {
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_look_point_" );
+			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_look_point_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -2550,7 +2550,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.cameraTrackCorner ) {
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_camera_path_" );
+			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_camera_path_" );
 			out.Text( runner.targetName );
 			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"camera_track_corner\" \"1\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -2565,7 +2565,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		if ( runner.referenceTag ) {
 			out.Text( "{\n\"classname\" \"" );
-			out.Text( runner.cameraTag ? "func_cameraview" : "func_static" );
+			out.Text( runner.cameraTag ? "func_cameraview" : "info_map_marker" );
 			out.Text( "\"\n\"name\" \"q3_ref_tag_" );
 			out.Text( runner.targetName );
 			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"ref_tag\" \"1\"\n\"q3_source_entity\" \"" );
@@ -2586,7 +2586,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.combatPoint ) {
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_combat_point_" );
+			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_combat_point_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -2598,7 +2598,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.navGoalSize > 0 ) {
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_navgoal_" );
+			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_navgoal_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );

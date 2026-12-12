@@ -906,7 +906,7 @@ static void TestNavigationObstacle( ) {
 	Check( WriteCollisionMap( bsp, 0, aimOutput, settings, report ), "door aim marker export failed" );
 	aimOutput.bytes.Append( 0 );
 	const char *aimMap = reinterpret_cast<const char *>( aimOutput.bytes.Ptr( ) );
-	Check( strstr( aimMap, "\"classname\" \"func_static\"\n\"name\" \"q3_aim_prop_138\"" ) != NULL &&
+	Check( strstr( aimMap, "\"classname\" \"info_map_marker\"\n\"name\" \"q3_aim_prop_138\"" ) != NULL &&
 			   strstr( aimMap, "\"source_targetname\" \"aim_at_door\"\n\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
 			   strstr( aimMap, "\"origin\" \"344 -480 92\"" ) != NULL,
 		   "door aim marker lost its invisible non-solid alias or authored origin" );
@@ -2482,7 +2482,7 @@ static void TestCinematicLookPoint( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "look-point map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"func_static\"\n\"name\" \"q3_look_point_1399\"" ) != NULL &&
+	Check( strstr( map, "\"classname\" \"info_map_marker\"\n\"name\" \"q3_look_point_1399\"" ) != NULL &&
 			   strstr( map, "\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
 			   strstr( map, "\"source_targetname\" \"kyle_focus1\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"4134 -1730 26\"" ) != NULL && strstr( map, "\"ref_tag\"" ) == NULL,
@@ -2510,7 +2510,7 @@ static void TestCombatPointMap( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "combat-point map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"func_static\"\n\"name\" \"q3_combat_point_42\"" ) != NULL &&
+	Check( strstr( map, "\"classname\" \"info_map_marker\"\n\"name\" \"q3_combat_point_42\"" ) != NULL &&
 			   strstr( map, "\"hide\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
 			   strstr( map, "\"q3_source_entity\" \"42\"\n\"combat_point\" \"1\"\n\"spawnflags\" \"1\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"24 -10 16\"" ) != NULL,

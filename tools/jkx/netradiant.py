@@ -29,7 +29,7 @@ OPACITY = {
 }
 VOLUME = re.compile(
     rb"(?im)^textures/(?:(?:common|editor)/([\w]+)|(?:jk2|jk3)/[\w-]+/collision/"
-    rb"filtered_(\d+)(?:/surface_\d+)?)[ \t]*\r?\n\s*\{[^{}]*\}"
+    rb"(filtered_\d+|opaque|solid_translucent)(?:/surface_\d+)?)[ \t]*\r?\n\s*\{[^{}]*\}"
 )
 
 
@@ -37,7 +37,10 @@ def editor_volume(match):
     block = match[0]
     if b"qer_trans" in block.lower():
         return block
-    if match[2]:
+    if match[2] in (b"opaque", b"solid_translucent"):
+        # Hidden collision hulls can completely enclose the visible mesh.
+        opacity = "0.12"
+    elif match[2]:
         # Use the actual contents, including combined masks and surface variants.
         flags = set(block.lower().split())
         actors = flags & {b"playerclip", b"monsterclip"}
@@ -60,6 +63,59 @@ def editor_volume(match):
     return block[:-1] + f"\nqer_trans {opacity}\n}}".encode()
 
 
+# The converter emits a material with one level of stage blocks. Wave tables
+# and light declarations in the same file must stay byte-for-byte intact.
+SURFACE = re.compile(
+    rb"(?im)^textures/jk[23]/[\w-]+/material[ \t]*\r?\n\{(?:[^{}]++|\{[^{}]*\})*\}"
+)
+IMAGE_MAP = re.compile(rb'(?im)^[ \t]*map[ \t]+(?:invertAlpha\(\s*)?"(textures/[^"]+)"')
+
+
+def editor_surface(match):
+    block = match[0]
+    lower = block.lower()
+    video = b"videomap " in lower
+    # Existing exports predate native editor images. Give them the same
+    # preview without rebuilding the level or changing the runtime material.
+    if b"qer_editorimage" not in lower and (b"blend diffusemap" not in lower or b"invertalpha(" in lower):
+        cube = re.search(rb'(?im)^cameraCubeMap\s+"([^"]+)"', block)
+        image = IMAGE_MAP.search(block)
+        if cube:
+            path = cube[1] + b"_forward.tga"
+        elif image:
+            path = image[1]
+        elif video:
+            path = b"textures/editor/gui.tga"
+        elif b'map "_white"' in lower:
+            path = b"textures/common/flatblack.tga"
+        else:
+            return block
+        block = block.replace(b"{", b'{\nqer_editorimage "' + path + b'"', 1)
+
+    if video or b"qer_trans" in lower or b"translucent" not in lower.split():
+        return block
+    if b"texgen reflect" in lower or b"gl_zero, gl_one_minus_src_color" in lower:
+        opacity = b"0.35"
+    elif b"bounce" in lower.split() or b"water" in lower.split() or b"blend filter" in lower:
+        opacity = b"0.5"
+    else:
+        opacity = b"0.65"
+    return block[:-1] + b"qer_trans " + opacity + b"\n}"
+
+
+FLARE = re.compile(
+    rb"(?im)^lights/jk[23]/[\w-]+/fixture_flare(?:_half)?[ \t]*\r?\n\{(?:[^{}]++|\{[^{}]*\})*\}"
+)
+
+
+def editor_flare(match):
+    # The engine's procedural _quadratic image has no file for the editor.
+    block = match[0]
+    if b"deform flare " not in block or b"qer_editorimage" in block:
+        return block
+    return block[:-1] + b"qer_editorimage gfx/guis/white.tga\nqer_trans 0.12\n}"
+
+
 def editor_materials(editor, game, retail):
     root = editor / "gamepacks/jkx.game/brush-preview"
     invisible = Path("materials/invisible.mtr")
@@ -74,6 +130,8 @@ def editor_materials(editor, game, retail):
     def publish(relative, source):
         target = root / relative
         preview = VOLUME.sub(editor_volume, source)
+        preview = SURFACE.sub(editor_surface, preview)
+        preview = FLARE.sub(editor_flare, preview)
         if preview != source:
             target.parent.mkdir(parents=True, exist_ok=True)
             if not target.exists() or target.read_bytes() != preview:
@@ -85,7 +143,7 @@ def editor_materials(editor, game, retail):
     for title in ("jk2", "jk3"):
         for source in (game / "materials" / title).glob("*.mtr"):
             data = source.read_bytes()
-            if b"/collision/filtered_" in data:
+            if b"/collision/" in data or b"/material" in data or b"/fixture_flare" in data:
                 publish(source.relative_to(game), data)
         for old in (root / "materials" / title).glob("*.mtr"):
             if old not in published:
