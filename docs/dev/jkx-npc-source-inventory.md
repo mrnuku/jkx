@@ -226,3 +226,5 @@ Rosh has two cinematic instances in yavin1, distinct from yavin1b source 616 wit
 ### Academy player alias
 
 `FindActorTarget` now selects the same authored player alias as AFFECT. The mixed runtime fixture assigned the Academy player to a resident NPC via setNamedLeader and then cleared it. This verifies target lookup. Rosh's spawn script still needs Academy pistol equipment, impact immunity and pull rank.
+
+Academy `SP_NPC_Rosh_Penin` flags 2 selects `rosh_penin_noforce` (CLASS_REBEL). Yavin1b #616 uses `jkxCinematicSpawner` combat-on-start → `jkxNPC`, with separate spawn and death functions. `SET_WEAPON WP_BLASTER_PISTOL` selects the Academy world attachment and shared single pistol path, `SET_NO_IMPACT_DAMAGE` gates fatal falls. Ranged damage, other impact sources, and Force pull use are unverified. Flags 32 cinematic instances remain separate dependencies.

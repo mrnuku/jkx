@@ -2219,6 +2219,14 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 && value == 0.0f ) {
 		// In the Academy opening this follows WP_NONE on a cinematic actor.
 		spawnArgs.SetBool( "saber_active", false );
+	} else if ( idStr::Icmp( field, "SET_FORCE_PULL_LEVEL" ) == 0 && value >= 0 && value <= 3 &&
+				value == int( value ) ) {
+		spawnArgs.SetInt( "force_pull_level", int( value ) );
+	} else if ( idStr::Icmp( field, "SET_NO_IMPACT_DAMAGE" ) == 0 ) {
+		spawnArgs.SetBool( "no_impact_damage", value != 0 );
+		if ( value != 0 ) {
+			spawnArgs.Delete( "falling_to_death" );
+		}
 	} else if ( idStr::Icmp( field, "SET_NO_PVS_CULL" ) == 0 ) {
 		// Academy broadcasts the actor outside the player's PVS. In native
 		// SP the actor is local, but its simulation can still go dormant.
@@ -2327,8 +2335,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		SetLeader( NULL );
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
 		Disarm( );
-	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 1.0f ) {
-		idThread::ReturnInt( EquipBlaster( ) );
+	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
+		idThread::ReturnInt( EquipBlaster( value == 2.0f ) );
 		return;
 	} else if ( idStr::Icmp( field, "SET_SHOOTDIST" ) == 0 ) {
 		if ( FLOAT_IS_NAN( value ) ) {
@@ -2938,13 +2946,15 @@ bool jk2::InKnockdown( const idAnimBlend &legs, int now ) {
 	return false;
 }
 
-bool jkxNPC::EquipBlaster( ) {
+bool jkxNPC::EquipBlaster( bool pistol ) {
 	const char *attachmentDef =
-		spawnArgs.GetString( "blaster_attachment", spawnArgs.GetString( "def_attach_e11", "e11_held" ) );
+		pistol ? spawnArgs.GetString( "pistol_attachment" )
+			   : spawnArgs.GetString( "blaster_attachment", spawnArgs.GetString( "def_attach_e11", "e11_held" ) );
 	const idDict *weaponDef = gameLocal.FindEntityDefDict( attachmentDef, false );
 	if ( weaponDef == NULL || !weaponDef->GetBool( "weapon_attachment" ) ||
 		 animator.GetJointHandle( weaponDef->GetString( "joint" ) ) == INVALID_JOINT ||
-		 gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_attack_e11" ), false ) == NULL ||
+		 gameLocal.FindEntityDefDict( spawnArgs.GetString( pistol ? "def_attack_bryar" : "def_attack_e11" ), false ) ==
+			 NULL ||
 		 actionRangedAttack.fl.disabled || actionRangedAttack.anims.Num( ) == 0 ) {
 		gameLocal.Warning( "JKX_BLASTER_UNAVAILABLE on '%s'", GetName( ) );
 		return false;
@@ -2969,7 +2979,7 @@ bool jkxNPC::EquipBlaster( ) {
 		}
 		Attach( attachment );
 	}
-	spawnArgs.Set( "weapon_attack", "e11" );
+	spawnArgs.Set( "weapon_attack", pistol ? "bryar" : "e11" );
 	spawnArgs.SetBool( "weapon_none", false );
 	ForceTacticalUpdate( );
 	return true;

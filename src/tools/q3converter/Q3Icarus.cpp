@@ -1161,6 +1161,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( AsciiEqual( field, "set_weapon" ) ) {
 			if ( AsciiEqual( text, "wp_blaster" ) ) {
 				value = 1;
+			} else if ( script.AcademySource( ) && AsciiEqual( text, "wp_blaster_pistol" ) ) {
+				value = 2;
 			} else if ( AsciiEqual( text, "wp_none" ) ) {
 				value = 0;
 			} else {
@@ -1216,6 +1218,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_dontshoot" ) && !AsciiEqual( field, "set_ignoreenemies" ) &&
 				 !AsciiEqual( field, "set_ignorealerts" ) && !AsciiEqual( field, "set_no_combat_talk" ) &&
 				 !AsciiEqual( field, "set_no_mindtrick" ) && !AsciiEqual( field, "set_no_force" ) &&
+				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_impact_damage" ) ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_pvs_cull" ) ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_saberactive" ) &&
 					AsciiEqual( text, "false" ) ) &&
