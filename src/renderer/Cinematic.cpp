@@ -365,11 +365,6 @@ bool idCinematicLocal::InitFromFile(const char* qpath, bool amilooping) {
 	startTime = 0;	//Sys_Milliseconds();
 	buf = NULL;
 
-	if (ROQSize < 16 || iFile->Read(file, 16) != 16) {
-		RoQShutdown();
-		return false;
-	}
-
 	RoQID = (unsigned short)(file[0]) + (unsigned short)(file[1]) * 256;
 
 	frameRate = file[6];

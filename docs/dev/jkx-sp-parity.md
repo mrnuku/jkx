@@ -4340,3 +4340,7 @@ Native conversion (`short4.log`, `short5.log`) accepted `intro2`, `intro_skip`, 
 ### Yavin combined program compilation
 
 `yavin-programs.log` and `yavin-compile-programs.log` cover the opening chain, authored skip commands, tree programs and Rosh callbacks through VM compilation. Native `title-mixed.log` also accepted a leader assignment. The initial movie playback probe failed before the first frame. Campaign triggers, actors and end-to-end skip operation remain open.
+
+### RoQ playback correction
+
+`jkx_yavin_scripts.py --movies` exercised the native session from the Yavin1b VM. The first run rejected the crawl. After removing the duplicate header read, all three playback requests stopped with reason `complete` at 81000, 15034 and 14734 ms. Game time remained 3040 ms. This isolated queue bypasses the opening trigger and dialogue. Audio output was muted.
