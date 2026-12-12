@@ -121,3 +121,7 @@ Outcast [`Q3_Set`](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp#L6529) 
 ### Academy source adapter · 2026-12-12
 
 `jkxQ3Convert --title jk3 --namespace jk3` supplies independent script semantics and output paths. The original positional syntax retains Outcast behavior. Both retail ICARUS 1.57 command tables agree on USE, AFFECT, WAIT, SET, RUN and task control. [Translation](../../src/tools/q3converter/Q3Icarus.cpp) preserves the source title through RUN, qualifies Academy callbacks inside namespace jk3, and rejects campaign-specific objective and failure setters until their identifier tables exist. The native INSERT fixture checked the same target and presentation request under both titles. Runtime script binding, camera sequences and progression still need separate evidence.
+
+### Mixed actor dispatch · 2026-12-12
+
+The [title fixture](../../tools/tests/jkx_title_runtime.py) invokes a qualified Academy callback from a shared player script. The Luke visitor has explicit Outcast identity and the resident Reborn uses its Academy definition. Both completed AFFECT and WAIT after save/load. USE translation was checked separately against intro_skip_b. Retail student behavior, completion signals, cross-title navigation and cancellation are unverified. Campaign objectives remain mission-owned.

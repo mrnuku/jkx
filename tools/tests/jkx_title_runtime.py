@@ -1,0 +1,116 @@
+"""Staged, muted single-process JKX title test. Uses only the dedicated automation profile."""
+import argparse
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
+from convert_yavin import PROFILE, RUNTIME, native_run
+
+CALLBACK = """scriptEvent void jkxAffect( string target, string callback, string source );
+namespace jk3 {
+void acknowledge( entity actor ) {
+    sys.wait( 0.1 );
+    sys.println( "TITLE_CALLBACK " + actor.getName() );
+}
+void exercise() {
+    entity owner = sys.getEntity( "player1" );
+    owner.jkxAffect( "visitor", "jk3::acknowledge", "title_fixture:1" );
+    owner.jkxAffect( "resident", "jk3::acknowledge", "title_fixture:2" );
+}
+}
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--switch", action="store_true")
+    args = parser.parse_args()
+    cfg = PROFILE / "jkx/configs/academy_check.cfg"
+    fixture = PROFILE / "jkx/configs/academy_check.script"
+    label = "title-switch" if args.switch else "title-mixed"
+    commands = ["com_skipLoadingContinue 1", "developer 1"]
+    if args.switch:
+        commands += ["devmap jk2/kejim_post", "wait 200", "r_useLightGrid", "testMission player1"]
+    commands += [
+        "devmap jk3/yavin1", "waitMsec 3300", "r_useLightGrid", "testMission player1", "getviewpos",
+        "openq4_testInput 1150 forward 127", "waitMsec 1350", "openq4_testInput 0", "getviewpos",
+        "testMission player1", "notarget", "god",
+        'spawn luke name visitor source_script_targetname visitor title jk2 origin "224 -4656 470" angle 0',
+        'spawn academy_reborn name resident source_script_targetname resident origin "368 -4656 470" angle 180',
+        "wait 12", "testMission visitor", "testMission resident",
+    ]
+    if args.switch:
+        commands += ["saveGame academy_titles", "wait 20", "loadGame academy_titles", "wait 60",
+                     "testMission player1", "testMission visitor", "testMission resident"]
+    commands += [
+        "testMission call jk3::exercise configs/academy_check.script", "wait 30",
+        "testMission visitor", "testMission resident", "waitMsec 6000", "testMission visitor", "testMission resident",
+    ]
+    if args.switch:
+        commands += ["devmap jk2/pit", "wait 150", "testMission player1", "testMission tavion",
+                     "devmap jk2/pit2", "wait 150", "testMission player1", "testMission tavion"]
+    commands += ["echo TITLE_CHECK_DONE", "quit", ""]
+    if cfg.exists() or fixture.exists():
+        raise FileExistsError("Title fixture already present")
+    (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+    try:
+        fixture.write_text(CALLBACK, encoding="ascii")
+        cfg.write_text("\n".join(commands), encoding="ascii")
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
+                         420, visible=True)
+    finally:
+        fixture.unlink(missing_ok=True)
+        cfg.unlink(missing_ok=True)
+    print(PROFILE / f"jkx/logs/{label}.log")
+    for marker in ["TITLE_CHECK_DONE", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+                   "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
+                   "name=player1 mission=jk3 effective=jk3 model=jaden_model"]:
+        if marker not in log:
+            raise RuntimeError(f"Missing {marker}")
+    if args.switch and re.findall(r"Mission title (jk[23]) map ", log) != ["jk2", "jk3", "jk3", "jk2", "jk2"]:
+        raise RuntimeError("Unexpected mission sequence")
+    grids = re.findall(r'"r_useLightGrid" is:"(\d+)"', log)
+    if grids != (["1", "1"] if args.switch else ["1"]):
+        raise RuntimeError(f"Baked grid sampling disabled or absent: {grids}")
+    expected = ["jk3/yavin1"]
+    if args.switch:
+        expected.append("jk2/kejim_post")
+    for level in expected:
+        pack = re.search(rf"Loaded light-grid pack maps/{level}\.lightgridpack: \d+ areas, (\d+)/(\d+) chunks", log)
+        if not pack or int(pack[1]) == 0 or pack[1] != pack[2]:
+            raise RuntimeError(f"Incomplete grid pack for {level}")
+    scene = log.split("Mission title jk3 map maps/jk3/yavin1")
+    if len(scene) != (3 if args.switch else 2):
+        raise RuntimeError("Missing Academy initialization")
+    samples = re.findall(r"testMission: name=player1 .*?origin=\(([^)]+)\)", scene[1])
+    if len(samples) < 2:
+        raise RuntimeError("Missing player position samples")
+    start, end = [list(map(float, sample.split())) for sample in samples[:2]]
+    print("Forward input", start, "->", end)
+    if abs(end[1] - start[1]) < 32:
+        raise RuntimeError("No substantial forward movement")
+    exchange = scene[-1].split("Mission title jk2 map")[0]
+    for fighter in ("visitor", "resident"):
+        health = re.findall(rf"testMission: name={fighter} health=(-?\d+)", exchange)
+        print(fighter, "health samples", health)
+    if args.switch:
+        if "Saved 'academy_titles'" not in scene[1]:
+            raise RuntimeError("Missing save")
+        restored = scene[2].split("Mission title jk2 map")[0]
+        for actor, title in (("visitor", "jk2"), ("resident", "jk3"), ("player1", "jk3")):
+            if f"name={actor} mission=jk3 effective={title}" not in restored:
+                raise RuntimeError(f"Missing restored identity for {actor}")
+        for arena in ("pit", "pit2"):
+            segment = log.split(f"Mission title jk2 map maps/jk2/{arena}\n")[-1].split("Mission title ")[0]
+            if "name=player1 mission=jk2 effective=jk2 model=kyle_saber_style_model" not in segment:
+                raise RuntimeError(f"Missing Outcast player in {arena}")
+    if "ERROR:" in log:
+        raise RuntimeError("Engine reported an error")
+
+
+if __name__ == "__main__":
+    main()
