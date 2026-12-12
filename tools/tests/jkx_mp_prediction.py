@@ -13,7 +13,18 @@ OUT = ROOT / ".tmp/jkx/test-profiles/prediction"
 MAP = "jk2/pit_mp"
 
 
-def arena(source):
+def practice_wall(x, y, z, side):
+    # A waist-high trace should reach the wall from either spawn. Leave overhead clearance.
+    inner = x + 26 * side
+    outer = inner + 8 * side
+    planes = ((-1, 0, 0, min(inner, outer)), (1, 0, 0, -max(inner, outer)),
+              (0, -1, 0, y - 240), (0, 1, 0, -y - 240), (0, 0, -1, z - 24), (0, 0, 1, -z - 192))
+    return "{\nbrushDef3\n{\n" + "".join(
+        f'( {a} {b} {c} {d:g} ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) "textures/jk2/pit_m9/material"\n'
+        for a, b, c, d in planes) + "}\n}\n"
+
+
+def arena(source, walls=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -21,12 +32,16 @@ def arena(source):
     lights = [e for e in entities if e.startswith('{\n"classname" "light"')]
     if len(entities) != len(lights) + 3 or '"title" "jk2"' not in world or '"player" "player_pit"' not in world:
         raise ValueError("Pit entity layout changed")
-    result = header + world.replace('"player" "player_pit"\n', '') + ''.join(lights)
     x, y, z = map(float, re.search(r'"origin" "([^"]+)"', start)[1].split())
+    if walls:
+        base = world.rstrip().removesuffix("}")
+        world = base + practice_wall(x, y, z, -1) + practice_wall(x, y, z, 1) + "}\n"
+    result = header + world.replace('"player" "player_pit"\n', '') + ''.join(lights)
     for i, offset in enumerate((-48, 48)):
+        angle = 0 if walls == "front" else (90 if not i else 270)
         result += ('{\n"classname" "info_player_deathmatch"\n'
                    f'"name" "duel_start_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n'
-                   f'"angle" "{90 if not i else 270}"\n' + '}\n')
+                   f'"angle" "{angle}"\n' + '}\n')
     return result
 
 
@@ -112,23 +127,24 @@ def check_combat(path, server, slot):
 def run(args):
     jobs = []
     try:
+        arena_name = MAP + ("_front" if args.acrobatics == "front" else "_walls" if args.acrobatics else "")
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            (directory / "pit_mp.map").write_text(arena((directory / "pit.map").read_text()))
+            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), args.acrobatics))
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
-                               ["+dmap", "savePath", "noAAS", "shadowOpt", "1", MAP, "+quit"])
+                               ["+dmap", "savePath", "noAAS", "shadowOpt", "1", arena_name, "+quit"])
             jobs.append(proc)
             if proc.wait(timeout=120) or "leaked" in log.read_text(errors="replace").lower():
                 raise RuntimeError(log)
             for ext in ("proc", "cm"):
-                file = log.parents[1] / f"maps/{MAP}.{ext}"
+                file = log.parents[1] / f"maps/{arena_name}.{ext}"
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
         server, log = launch(args, "server", dict(net_port=28990, d_rejectFirstForceImpulse=int(args.reject),
                              d_saberBattleLog=int(args.contact), net_serverDedicated=1, si_pure=0,
-                             si_maxPlayers=4, si_warmup=0, bot_minPlayers=0), ["+spawnServer", MAP])
+                             si_maxPlayers=4, si_warmup=0, bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
         wait(server, log, "Server spawned on port 28990")
         for i in range(1, args.clients + 1):
@@ -150,6 +166,17 @@ def run(args):
                 if args.push and i == 2:
                     actions = "_impulse54\nwaitMsec 1600\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.acrobatics:
+                side = "_moveRight" if args.acrobatics.endswith("right") else "_moveLeft"
+                direction = {"back": "_back", "front": "_forward"}.get(args.acrobatics, side)
+                if args.acrobatics.startswith("run"):
+                    direction += ",_forward"
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600",
+                            "set in_movementProbe _moveUp," + direction, "waitMsec 160",
+                            'set in_movementProbe ""', "waitMsec 330"]
+                if args.acrobatics.startswith("run"):
+                    commands += ["set in_movementProbe _moveUp", "waitMsec 100", 'set in_movementProbe ""']
+                (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1600", "echo PREDICT_END", ""]))
             if args.flips:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
                 directions = ("_moveLeft", "_moveRight", "_forward", "_back,_moveRight") if i == args.clients else ()
@@ -202,6 +229,23 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.acrobatics:
+            side = "RIGHT" if args.acrobatics.endswith("right") else "LEFT"
+            expected = ["BOTH_FLIP_BACK1"] if args.acrobatics == "back" else ["BOTH_WALL_FLIP_" + side]
+            if args.acrobatics == "front":
+                expected = ["BOTH_WALL_FLIP_BACK1"]
+            if args.acrobatics.startswith("run"):
+                expected = ["BOTH_WALL_RUN_" + side, "BOTH_WALL_RUN_" + side + "_FLIP"]
+            for trace in (path, log):
+                data = trace.read_text(errors="replace")
+                poses = re.findall(r"JKX_AIR slot=0 time=\d+ start=(\d+) request=(\w+) legs=(\w+) torso=(\w+)", data)
+                observed = list(dict.fromkeys((start, clip) for start, clip, legs, torso in poses
+                                              if legs.upper() == clip and torso.upper() == clip))
+                print(trace.parents[2].name, observed, "samples", len(poses))
+                if [clip for _, clip in observed] != expected:
+                    raise RuntimeError(f"Incorrect acrobatics on {trace}: {poses[:2]}")
+                check_jump(trace, 0)
+            return
         if args.flips:
             slot = args.clients - 1
             traces = [path, log]
@@ -370,6 +414,7 @@ if __name__ == "__main__":
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--push", action="store_true")
     scenario.add_argument("--reject", action="store_true")
+    scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
     scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--charge", action="store_true")

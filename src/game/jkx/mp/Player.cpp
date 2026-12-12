@@ -28,6 +28,7 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteFloat( jumpStart );
 	msg.WriteBits( jumping, 1 );
 	msg.WriteBits( levitating, 1 );
+	msg.WriteBits( jumpHeld, 1 );
 	msg.WriteBits( int( jumpMove ), 5 );
 	if ( jumpMove != jumpMove_t::None ) {
 		msg.WriteLong( jumpMoveTime );
@@ -61,6 +62,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	jumpStart		= msg.ReadFloat( );
 	jumping			= msg.ReadBits( 1 ) != 0;
 	levitating		= msg.ReadBits( 1 ) != 0;
+	jumpHeld		= msg.ReadBits( 1 ) != 0;
 	jumpMove		= static_cast<jumpMove_t>( msg.ReadBits( 5 ) );
 	if ( jumpMove != jumpMove_t::None ) {
 		jumpMoveTime = msg.ReadLong( );
@@ -254,7 +256,15 @@ void jkxMultiplayerPlayer::StartJumpMove( jkx::jumpMove_t move ) {
 							 predicted.handUntil > gameLocal.time;
 }
 
-const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly ) {
+bool jkxMultiplayerPlayer::DoSlowFall( ) {
+	if ( predicted.jumpMove != jkx::jumpMove_t::WallRunLeft && predicted.jumpMove != jkx::jumpMove_t::WallRunRight ) {
+		return false;
+	}
+	const int anim = GetAnimator( )->GetAnim( jkx::JumpClip( predicted.jumpMove ) );
+	return anim && predicted.jumpMoveTime + GetAnimator( )->AnimLength( anim ) > gameLocal.time + 500;
+}
+
+const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &blend ) {
 	const char *clip = jkx::JumpClip( predicted.jumpMove );
 	if ( !clip || health <= 0 || spectating ) {
 		return NULL;
@@ -263,12 +273,91 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly ) {
 	if ( !anim || gameLocal.time >= predicted.jumpMoveTime + GetAnimator( )->AnimLength( anim ) ) {
 		return NULL;
 	}
+	blend	 = predicted.jumpMove >= jkx::jumpMove_t::Backflip ? 0 : 150;
 	start	 = predicted.jumpMoveTime;
 	legsOnly = predicted.jumpLegsOnly;
 	return clip;
 }
 
-void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, const usercmd_t &cmd ) {
+// Q4 measures the hull from the feet. Raven traces from the waist to 24 units above it.
+static trace_t WallTrace( idPlayer &actor, const idVec3 &feet, const idVec3 &delta, int mask ) {
+	// Both g_client.c playerMins and PM_AdjustAngleForWallRun use a 15-unit half width.
+	const idBounds hull( idVec3( -15, -15, 24 ), idVec3( 15, 15, 48 ) );
+	trace_t		   trace;
+	gameLocal.TraceBounds( &actor, trace, feet, feet + delta, hull, mask, &actor );
+	return trace;
+}
+
+void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin ) {
+	using jkx::jumpMove_t;
+	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ||
+		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) {
+		return;
+	}
+	const jumpMove_t move = jkx::GroundJump( spawnArgs.GetInt( "force_jump_level" ), usercmd.forwardmove,
+											 usercmd.rightmove, ( usercmd.buttons & BUTTON_ATTACK ) != 0 );
+	if ( move == jumpMove_t::None ) {
+		return;
+	}
+	const idMat3 yaw	= idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
+	const bool	 back	= move == jumpMove_t::Backflip || move == jumpMove_t::WallFlipBack;
+	const idVec3 toward = back ? yaw[ 0 ] : usercmd.rightmove > 0 ? -yaw[ 1 ] : yaw[ 1 ];
+	if ( move != jumpMove_t::Backflip ) {
+		const trace_t trace = WallTrace( *this, origin, toward * 16, MASK_PLAYERSOLID );
+		if ( trace.fraction >= 1 || ( trace.c.entityNum >= MAX_CLIENTS && trace.c.normal * -toward <= 0.7f ) ) {
+			return;
+		}
+	}
+	const bool	run		 = move == jumpMove_t::WallRunLeft || move == jumpMove_t::WallRunRight;
+	idVec3		velocity = run ? physics.GetLinearVelocity( ) : -toward * 150;
+	const float push	 = move == jumpMove_t::Backflip ? jkx::normalJumpVelocity : 590.0f / ( run ? 2.0f : 2.25f );
+	velocity.z			 = push + 128;
+	physics.SetLinearVelocity( velocity );
+	predicted.levitating = true;
+	StartJumpMove( move );
+}
+
+void jkxMultiplayerPlayer::AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed ) {
+	using jkx::jumpMove_t;
+	const bool right = predicted.jumpMove == jumpMove_t::WallRunRight;
+	if ( !right && predicted.jumpMove != jumpMove_t::WallRunLeft ) {
+		return;
+	}
+	const int	 elapsed   = gameLocal.time - predicted.jumpMoveTime;
+	const int	 anim	   = GetAnimator( )->GetAnim( jkx::JumpClip( predicted.jumpMove ) );
+	const int	 remaining = GetAnimator( )->AnimLength( anim ) - elapsed;
+	const idVec3 side	   = idAngles( 0, viewAngles.yaw, 0 ).ToMat3( )[ 1 ] * ( right ? -1.0f : 1.0f );
+	const idVec3 velocity  = physics.GetLinearVelocity( );
+	if ( pressed && jkx::CanDismount( elapsed, remaining ) &&
+		 WallTrace( *this, physics.GetOrigin( ), side * 16, CONTENTS_SOLID | CONTENTS_BODY ).fraction < 1 ) {
+		physics.SetLinearVelocity( idVec3( velocity.x * 0.5f, velocity.y * 0.5f, velocity.z ) - side * 150 );
+		StartJumpMove( right ? jumpMove_t::DismountRight : jumpMove_t::DismountLeft );
+		cmd.upmove = 0;
+		return;
+	}
+	if ( remaining <= 500 ) {
+		return;
+	}
+	const trace_t wall = WallTrace( *this, physics.GetOrigin( ), side * 128, MASK_PLAYERSOLID );
+	if ( wall.fraction >= 1 ) {
+		StartJumpMove( right ? jumpMove_t::StopRight : jumpMove_t::StopLeft );
+		return;
+	}
+	idAngles facing = viewAngles;
+	facing.yaw		= wall.c.normal.ToYaw( ) + ( right ? -90 : 90 );
+	SetViewAngles( facing );
+	const float speed = cmd.forwardmove < 0 ? 100.0f : cmd.forwardmove > 0 ? 250.0f : 175.0f;
+	idVec3		along = idAngles( 0, facing.yaw, 0 ).ToForward( ) * speed + side * 128;
+	along.z			  = velocity.z;
+	physics.SetLinearVelocity( along );
+	cmd.rightmove	= right ? 127 : -127;
+	cmd.forwardmove = 0;
+	if ( cmd.upmove < 0 ) {
+		cmd.upmove = 0;
+	}
+}
+
+void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
 	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 		predicted.jumping		 = false;
 		predicted.levitating = false;
@@ -291,6 +380,18 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, const usercmd_t
 		return;
 	}
 	RunHeldPowers( cmd );
+	const bool pressed = cmd.upmove >= 10 && !predicted.jumpHeld;
+	predicted.jumpHeld = cmd.upmove >= 10;
+	if ( predicted.levitating && physics.GetOrigin( ) * -physics.GetGravityNormal( ) < predicted.jumpStart ) {
+		predicted.levitating = false;
+		predicted.jumping	 = false;
+	}
+	if ( predicted.levitating && ( !predicted.jumping || predicted.jumpMove >= jkx::jumpMove_t::Backflip ) ) {
+		AdjustAngleForWallRun( physics, cmd, pressed );
+		const int rank = spawnArgs.GetInt( "force_jump_level" );
+		jkx::DrainJump( rank, gameLocal.time, predicted.forcePower, predicted.jumpDrainTime );
+		return;
+	}
 	if ( !predicted.levitating && predicted.trickUntil <= gameLocal.time && predicted.speedUntil <= gameLocal.time &&
 		 predicted.gripUntil == 0 && predicted.lightningUntil == 0 && predicted.forcePower < 100 &&
 		 predicted.forceRegenTime < gameLocal.time ) {
@@ -334,6 +435,7 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		predicted.jumpMove	= jkx::jumpMove_t::None;
 		predicted.jumpStart = origin * -physics.GetGravityNormal( );
 		predicted.jumping	= true;
+		CheckGroundJump( physics, origin );
 	} else if ( physics.HasWalkableSupport( ) ) {
 		predicted.jumpMove	 = jkx::jumpMove_t::None;
 		predicted.jumping	 = false;

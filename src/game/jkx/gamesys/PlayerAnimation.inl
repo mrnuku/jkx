@@ -223,8 +223,9 @@ void idPlayer::UpdateAnimState( ) {
 	const bool resistFullBody =
 		forcePose && !idStr::Cmp( forcePose, "BOTH_RESISTPUSH" ) && spawnArgs.GetBool( "force_resist_both" );
 	int jumpStart = 0;
+	int			jumpBlend = 0;
 	bool legsOnly = spawnArgs.GetBool( "jump_legs_only" );
-	const char *airClip = networkPlayer ? networkPlayer->JumpPose( jumpStart, legsOnly ) : NULL;
+	const char *airClip	  = networkPlayer ? networkPlayer->JumpPose( jumpStart, legsOnly, jumpBlend ) : NULL;
 	const char *legs = ( forceFullBody || resistFullBody || healFullBody ) ? forcePose : ( airClip ? airClip : BodyLegClip( ) );
 	const char *torso	 = legs;
 	const bool	rolling	 = gameLocal.time < spawnArgs.GetInt( "roll_until" );
@@ -307,7 +308,7 @@ void idPlayer::UpdateAnimState( ) {
 				animator.CurrentAnim( channel )->AllowFrameCommands( false );
 			} else if ( ( !torsoChannel && legTransition ) || ( torsoChannel && ( firing || thermalReady ) ) ) {
 				if ( airClip && clips[ index ] == airClip ) {
-					animator.PlayAnim( channel, animation, gameLocal.time, 150 );
+					animator.PlayAnim( channel, animation, gameLocal.time, jumpBlend );
 					animator.CurrentAnim( channel )->SetStartTime( jumpStart );
 				} else {
 					animator.PlayAnim( channel, animation, gameLocal.time, 0 );

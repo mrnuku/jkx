@@ -15,8 +15,40 @@ enum class jumpMove_t {
 	ForceBack,
 	ForceRight,
 	ForceLeft,
-	Backflip
+	Backflip,
+	WallFlipBack,
+	WallFlipLeft,
+	WallFlipRight,
+	WallRunLeft,
+	WallRunRight,
+	DismountLeft,
+	DismountRight,
+	StopLeft,
+	StopRight
 };
+
+inline jumpMove_t GroundJump( int rank, int forward, int right, bool attack ) {
+	if ( rank < 1 ) {
+		return jumpMove_t::None;
+	}
+	if ( rank > 1 && right ) {
+		if ( forward > 0 ) {
+			return right > 0 ? jumpMove_t::WallRunRight : jumpMove_t::WallRunLeft;
+		}
+		if ( !forward ) {
+			return right > 0 ? jumpMove_t::WallFlipRight : jumpMove_t::WallFlipLeft;
+		}
+		return jumpMove_t::None;
+	}
+	if ( rank > 1 && forward > 0 ) {
+		return jumpMove_t::WallFlipBack;
+	}
+	return forward < 0 && !attack ? jumpMove_t::Backflip : jumpMove_t::None;
+}
+
+inline bool CanDismount( int elapsed, int remaining ) {
+	return elapsed > 400 && remaining > 400;
+}
 
 inline jumpMove_t JumpForDirection( int rank, int forward, int right, bool lateral, float speed ) {
 	if ( forward ) {
@@ -37,8 +69,12 @@ inline jumpMove_t JumpForDirection( int rank, int forward, int right, bool later
 }
 
 inline const char *JumpClip( jumpMove_t move ) {
-	if ( move == jumpMove_t::Backflip ) {
-		return "BOTH_FLIP_BACK1";
+	if ( move >= jumpMove_t::Backflip && move <= jumpMove_t::StopRight ) {
+		static const char *const specials[] = {
+			"BOTH_FLIP_BACK1",		   "BOTH_WALL_FLIP_BACK1",	  "BOTH_WALL_FLIP_LEFT",	 "BOTH_WALL_FLIP_RIGHT",
+			"BOTH_WALL_RUN_LEFT",	   "BOTH_WALL_RUN_RIGHT",	  "BOTH_WALL_RUN_LEFT_FLIP", "BOTH_WALL_RUN_RIGHT_FLIP",
+			"BOTH_WALL_RUN_LEFT_STOP", "BOTH_WALL_RUN_RIGHT_STOP" };
+		return specials[ int( move ) - int( jumpMove_t::Backflip ) ];
 	}
 	if ( move < jumpMove_t::FlipForward || move > jumpMove_t::ForceLeft ) {
 		return nullptr;
@@ -54,6 +90,13 @@ inline const char *JumpClip( jumpMove_t move ) {
 								true, flip );
 }
 
+inline void DrainJump( int rank, int now, int &power, int &drainTime ) {
+	if ( drainTime < now ) {
+		power	  = power >= 5 ? power - 5 : 0;
+		drainTime = now + ( rank >= 2 ? 300 : 200 );
+	}
+}
+
 inline float ForceJumpVelocity( int rank, float height, float speed, bool held, int now, int &power, int &drainTime,
 								bool &levitating ) {
 	static const float limits[]	   = { 32, 96, 192, 384 };
@@ -61,9 +104,8 @@ inline float ForceJumpVelocity( int rank, float height, float speed, bool held, 
 	if ( rank < 1 || rank > 3 || speed <= 0 || height < 0 ) {
 		return speed;
 	}
-	if ( levitating && drainTime < now ) {
-		power	  = power >= 5 ? power - 5 : 0;
-		drainTime = now + ( rank >= 2 ? 300 : 200 );
+	if ( levitating ) {
+		DrainJump( rank, now, power, drainTime );
 	}
 	if ( height >= limits[ rank ] || ( height > limits[ 0 ] && ( !held || !power ) ) ) {
 		return speed > normalJumpVelocity ? normalJumpVelocity : speed;
