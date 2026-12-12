@@ -14297,6 +14297,29 @@ static bool ExportNpcAnimationLibrary( assetSet_t &assets, const glmView_t &mesh
 	return true;
 }
 
+// Academy's level animation banks extend a model's normal animation.cfg.
+// A matching bone count alone does not establish a compatible bind pose.
+static bool CompatibleAnimationBank( assetSet_t &assets, const char *path, const glaView_t &bank, int maximumInput ) {
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	glaView_t			  base;
+	if ( !assets.Find( path, reference ) || !assets.Read( reference, bytes, maximumInput ) ||
+		 !base.Open( bytes.Ptr( ), bytes.Num( ) ) || base.BoneCount( ) != bank.BoneCount( ) ) {
+		return false;
+	}
+	for ( int i = 0; i < base.BoneCount( ); ++i ) {
+		glaBone_t source;
+		glaBone_t candidate;
+		if ( !base.ReadBone( i, source ) || !bank.ReadBone( i, candidate ) ||
+			 idStr::Cmp( source.name, candidate.name ) != 0 || source.parent != candidate.parent ||
+			 memcmp( source.bind, candidate.bind, sizeof( source.bind ) ) != 0 ||
+			 memcmp( source.inverseBind, candidate.inverseBind, sizeof( source.inverseBind ) ) != 0 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // A NULL stem requests read-only tag inspection using the same input checks.
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
@@ -14343,7 +14366,9 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		char		expected[ 512 ];
 		const idStr animation = idStr( mesh.AnimationPath( ) ) + ".gla";
 		if ( !archiveView_t::Normalize( animation, expected ) ||
-			 idStr::Icmp( expected, skeletonReference.name ) != 0 ) {
+			 ( idStr::Icmp( expected, skeletonReference.name ) != 0 &&
+			   !( outputNamespace.academy && clipName != NULL &&
+				  CompatibleAnimationBank( assets, expected, skeleton, maximumInput ) ) ) ) {
 			common->Warning( "jkxQ3Convert: GLM references '%s', supplied GLA is '%s'", animation.c_str( ),
 							 skeletonReference.name );
 			return;
@@ -24219,10 +24244,14 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 							!idStr::Icmp( args.Argv( 4 ), "models/players/_humanoid/_humanoid.gla" ) );
 		return;
 	}
-	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
-		const bool anatomical = args.Argc( ) == 8 && idStr::Icmp( args.Argv( 7 ), "anatomical" ) == 0;
+	if ( args.Argc( ) >= 7 && args.Argc( ) <= 9 && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
+		const bool anatomical = args.Argc( ) >= 8 && idStr::Icmp( args.Argv( args.Argc( ) - 1 ), "anatomical" ) == 0;
+		if ( args.Argc( ) == 9 && !anatomical ) {
+			common->Warning( "jkxQ3Convert: expected anatomical after root speed" );
+			return;
+		}
 		long speed = 0;
-		if ( args.Argc( ) == 8 && !anatomical ) {
+		if ( args.Argc( ) - int( anatomical ) == 8 ) {
 			const char *arg = args.Argv( 7 );
 			char	   *end;
 			speed = strtol( arg, &end, 10 );
@@ -24518,7 +24547,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-jan-booth <retail base directory>\n" );
 		common->Printf(
 			"jkxQ3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
-			"name> [root units/sec]\n" );
+			"name> [root units/sec] [anatomical]\n" );
 		common->Printf( "jkxQ3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
 						"<first frame> <count> <fps>\n" );
 		common->Printf( "jkxQ3Convert skeletal-skin <retail base directory> <GLM member> <GLA member|*default> <skin "

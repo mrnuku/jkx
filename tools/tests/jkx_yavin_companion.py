@@ -33,7 +33,7 @@ def main():
                 "wait 15", "saveGame rosh_check", "wait 30", "loadGame rosh_check", "waitMsec 2000",
                 "testMission " + ACTOR, "testMission call inspectCompanion", "wait 15"]
     if args.exercise:
-        commands += ["trigger q3_runner_94", "waitMsec 18000", "testMission " + ACTOR, "waitMsec 6000",
+        commands += ["trigger q3_runner_94", "waitMsec 18000", "testMission " + ACTOR, "waitMsec 11000",
                      "testMission " + ACTOR]
     commands += ["echo ROSH_CHECK_END", "quit", ""]
     label = "yavin-companion"
@@ -50,6 +50,12 @@ def main():
                 print(line)
         if log.count("ROSH_STATE npc_roshFollow bryar 1 1") != 2 or "ROSH_CHECK_END" not in log:
             raise RuntimeError("Missing Rosh state before or after restore")
+        if args.exercise:
+            positions = re.findall(r"testMission: name=" + ACTOR + r".*?origin=\(([^)]+)\)", log)
+            if "legsClip=BOTH_CIN_46 torsoClip=BOTH_CIN_46" not in log or len(positions) < 4:
+                raise RuntimeError("Missing Academy help pose")
+            if float(positions[-1].split()[0]) <= float(positions[0].split()[0]) + 32:
+                raise RuntimeError("Rosh did not start moving toward wp_rosh1")
         if "ERROR:" in log or re.search(r"JKX_(BLASTER_UNAVAILABLE|VIEW_TARGET_INVALID|ACTOR_SET_UNSUPPORTED)", log):
             raise RuntimeError("Review companion script diagnostics")
     finally:
