@@ -171,3 +171,5 @@ Yavin1b inspection after the floor rebuild associated 365 of 624 source entities
 **2026-12-12 · Opening cast qualification.** The nine student spawners now resolve their randomized pool of twelve definitions. The full run and early skip reached Yavin1b. Use the existing Yavin1 cast step for initial publication and refresh-students to regenerate only verified student-owned assets and scratch shader inputs.
 
 **Yavin timeline, 2026-12-12.** Academy non-task SET and voice SOUND now start without implicit completion barriers. Explicit voice tasks and signal waits keep their own completion. An active scripted clip can hold its final pose through native torso state after playback. Outcast retains its existing translator behavior.
+
+LinkAcademyRunner exports sample identities with compiled cues. These allow the same sample to keep its localized caption if the generated cue index changes. Yavin1b generated 30 linked cues. Untranslated runners remain outside that count.
