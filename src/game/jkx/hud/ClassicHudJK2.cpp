@@ -1,29 +1,18 @@
+#include "../../Game_local.h"
+#include "../../Weapon.h"
+#include "ClassicHud.h"
+#include "../../vehicle/Vehicle.h"
+#include "../gamesys/ForceBindings.h"
+
 // Classic single-player Outcast instrumentation. Layout and colors follow Raven's
 // codeJK2 CG_DrawHUD and the lefthud/righthud rectangles in ui/hud.menu.
-static idCVar cg_hudStyle( "cg_hudStyle", "classic", CVAR_GAME | CVAR_ARCHIVE, "JK2 gameplay HUD: classic or stock" );
 
-static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,
-						bool datapad = false, bool topAligned = false ) {
-	const float hudScale = idMath::ClampFloat( 0.5f, 2.0f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-	const float scale	 = hudScale * float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
-						   ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
-	const float anchor	 = centered ? SCREEN_WIDTH * 0.5f : ( x >= SCREEN_WIDTH * 0.5f ? SCREEN_WIDTH : 0.0f );
-	const float screenX		= datapad ? x + ( x < 320 ? 34 : -34 ) : anchor + ( x - anchor ) * scale;
-	const float widthScale	= datapad ? 1.0f : scale;
-	const float heightScale = datapad ? 1.0f : hudScale;
-	const float screenY =
-		datapad ? y - 114 : ( topAligned ? y * hudScale : SCREEN_HEIGHT + ( y - SCREEN_HEIGHT ) * hudScale );
-	renderSystem->DrawStretchPic( screenX + Min( width, 0.0f ) * widthScale,
-								  screenY + Min( height, 0.0f ) * heightScale, idMath::Fabs( width ) * widthScale,
-								  idMath::Fabs( height ) * heightScale, width < 0 ? 1 : 0, height < 0 ? 1 : 0,
-								  width < 0 ? 0 : 1, height < 0 ? 0 : 1, declManager->FindMaterial( material ) );
-}
 
 static void ClassicNumber( int x, int y, int value, bool leadingZeros, bool datapad ) {
 	const idStr text = va( leadingZeros ? "%03d" : "%d", idMath::ClampInt( 0, 999, value ) );
 	x += leadingZeros ? 0 : 2 + 6 * ( 3 - text.Length( ) );
 	for ( int i = 0; i < text.Length( ); ++i ) {
-		ClassicPic( x, y, 6, 12, va( "jk2/classic/digit%c", text[ i ] ), false, datapad );
+		jkxClassicHud::ClassicPic( x, y, 6, 12, va( "jk2/classic/digit%c", text[ i ] ), false, datapad );
 		x += 7;
 	}
 }
@@ -51,30 +40,9 @@ static void ClassicTicks( bool force, float fraction, bool datapad ) {
 		renderSystem->SetColor4( brightness, brightness, brightness, 1 );
 		const char *name = force ? va( "jk2/classic/force_tick%d", halfIndex + 1 )
 								 : va( "jk2/classic/ammo_tick%d_%c", 7 - halfIndex, i < 7 ? 'l' : 'r' );
-		ClassicPic( 560 + tick.x, 400 + tick.y, tick.width, tick.height, name, false, datapad );
+		jkxClassicHud::ClassicPic( 560 + tick.x, 400 + tick.y, tick.width, tick.height, name, false, datapad );
 	}
 }
-
-struct classicWeaponEntry_t {
-	const char *weapon;
-	const char *title;
-	const char *description;
-};
-
-static const classicWeaponEntry_t classicWeapons[] = {
-	{ "weapon_saber", "WEAPON_SABER", "SABER_DESC" },
-	{ "weapon_bryar", "WEAPON_BRYAR_PISTOL", "BLASTER_PISTOL_DESC" },
-	{ "weapon_e11", "WEAPON_BLASTER", "BLASTER_RIFLE_DESC" },
-	{ "weapon_disruptor", "WEAPON_DISRUPTOR", "DISRUPTOR_RIFLE_DESC" },
-	{ "weapon_bowcaster", "WEAPON_BOWCASTER", "BOWCASTER_DESC" },
-	{ "weapon_repeater", "WEAPON_REPEATER", "HEAVYREPEATER_DESC" },
-	{ "weapon_demp2", "WEAPON_DEMP2", "DEMP2_DESC" },
-	{ "weapon_flechette", "WEAPON_FLECHETTE", "FLECHETTE_DESC" },
-	{ "weapon_rocket", "WEAPON_ROCKET_LAUNCHER", "MERR_SONN_DESC" },
-	{ "weapon_thermal", "WEAPON_THERMAL", "THERMAL_DETONATOR_DESC" },
-	{ "weapon_tripmine", "WEAPON_TRIP_MINE", "TRIP_MINE_DESC" },
-	{ "weapon_detpack", "WEAPON_DET_PACK", "DET_PACK_DESC" },
-	{ "weapon_baton", "WEAPON_STUN_BATON", "STUN_BATON_DESC" } };
 
 // The installed JK2 loadout supplies both the slot order and its weapon icons.
 static void ClassicSelection( idPlayer &player, int selected, bool selectingForce ) {
@@ -84,7 +52,8 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 		static const char *const iconsByPower[] = { "heal", "speed", "push", "pull", "telepathy", "grip", "l1" };
 		for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; ++i ) {
 			if ( player.spawnArgs.GetInt( JK2_FORCE_BINDINGS[ i ].powerLevelKey ) > 0 ) {
-				if ( idStr::Icmp( selectedForcePower.GetString( ), JK2_FORCE_BINDINGS[ i ].name ) == 0 ) {
+				if ( idStr::Icmp( cvarSystem->GetCVarString( "selectedForcePower" ), JK2_FORCE_BINDINGS[ i ].name ) ==
+					 0 ) {
 					center = icons.Num( );
 				}
 				icons.Append( iconsByPower[ i ] );
@@ -96,13 +65,13 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 				continue;
 			}
 			const idDeclEntityDef *def = player.GetWeaponDef( i );
-			if ( def == NULL || !WeaponHudIcon( def->dict )[ 0 ] ) {
+			if ( def == NULL || !jkxClassicHud::WeaponHudIcon( def->dict )[ 0 ] ) {
 				continue;
 			}
 			if ( selected == i ) {
 				center = icons.Num( );
 			}
-			icons.Append( WeaponHudIcon( def->dict ) );
+			icons.Append( jkxClassicHud::WeaponHudIcon( def->dict ) );
 		}
 	}
 	if ( center < 0 ) {
@@ -128,22 +97,22 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 		const int	x	 = offset == 0 ? 280 : ( offset < 0 ? 280 + offset * 52 : 320 + offset * 52 );
 		const char *icon = icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ];
 		renderSystem->SetColor4( 1, 1, 1, offset == 0 ? 1.0f : 0.6f );
-		ClassicPic( x, offset == 0 ? 400 : 420, size, size, selectingForce ? va( "jk2/classic/force_%s", icon ) : icon,
-					true );
+		jkxClassicHud::ClassicPic( x, offset == 0 ? 400 : 420, size, size,
+								   selectingForce ? va( "jk2/classic/force_%s", icon ) : icon, true );
 	}
 }
 
 // The selector spans the gap between the two independently anchored HUD dials.
-static constexpr int CLASSIC_SELECTOR_HOLD_TIME = 1400;
+
 
 static void DrawClassicSelector( idPlayer &player, int selected, int switchTime ) {
-	const int		 travelTime	 = 130;
-	const int		 forceEnd	 = player.classicSelector.forceEndTime;
-	const int		 weaponEnd	 = switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
-	const int		 end		 = Max( forceEnd, weaponEnd );
-	const bool		 force		 = forceEnd > weaponEnd;
-	const int		 now		 = gameLocal.time;
-	const int		 previousEnd = player.classicSelector.endTime;
+	const int  travelTime  = 130;
+	const int  forceEnd	   = player.classicSelector.forceEndTime;
+	const int  weaponEnd   = switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
+	const int  end		   = Max( forceEnd, weaponEnd );
+	const bool force	   = forceEnd > weaponEnd;
+	const int  now		   = gameLocal.time;
+	const int  previousEnd = player.classicSelector.endTime;
 	if ( end != previousEnd ) {
 		const int start = end - CLASSIC_SELECTOR_HOLD_TIME;
 		if ( !previousEnd || start >= previousEnd || end < previousEnd ) {
@@ -172,15 +141,11 @@ static void DrawClassicSelector( idPlayer &player, int selected, int switchTime 
 	if ( open ) {
 		prong = force ? "textures/jk2/datapad/prong_on_f" : "textures/jk2/datapad/prong_on_w";
 	}
-	ClassicPic( 67 + offset, 400, 40, 80, prong );
-	ClassicPic( 574 - offset, 400, -40, 80, prong );
+	jkxClassicHud::ClassicPic( 67 + offset, 400, 40, 80, prong );
+	jkxClassicHud::ClassicPic( 574 - offset, 400, -40, 80, prong );
 	if ( open ) {
 		ClassicSelection( player, selected, force );
 	}
-}
-
-static bool ClassicHudActive( ) {
-	return IsJK2ForceWorld( ) && !gameLocal.isMultiplayer && idStr::Icmp( cg_hudStyle.GetString( ), "classic" ) == 0;
 }
 
 static void DrawClassicHealthMeter( int health, int maximum, bool topCenter ) {
@@ -188,20 +153,20 @@ static void DrawClassicHealthMeter( int health, int maximum, bool topCenter ) {
 	const float y		 = topCenter ? 0.0f : SCREEN_HEIGHT - 64.0f;
 	const float fraction = idMath::ClampFloat( 0, 1, float( health ) / Max( 1, maximum ) );
 	renderSystem->SetColor4( 0, 0, 0, 0.3f );
-	ClassicPic( x + ( topCenter ? 22 : 12 ), y + ( topCenter ? 18 : 14 ), 94, 32, "_white", topCenter, false,
-				topCenter );
+	jkxClassicHud::ClassicPic( x + ( topCenter ? 22 : 12 ), y + ( topCenter ? 18 : 14 ), 94, 32, "_white", topCenter,
+							   false, topCenter );
 	renderSystem->SetColor4( 1, 0, 0, 0.5f );
-	ClassicPic( x + ( topCenter ? 25 : 16 ), y + ( topCenter ? 22 : 23 ), 87 * fraction, 19, "_white", topCenter, false,
-				topCenter );
+	jkxClassicHud::ClassicPic( x + ( topCenter ? 25 : 16 ), y + ( topCenter ? 22 : 23 ), 87 * fraction, 19, "_white",
+							   topCenter, false, topCenter );
 	renderSystem->SetColor( colorWhite );
 	if ( topCenter ) {
-		ClassicPic( x + 128, y + 64, -128, -64, "jk2/classic/atst_health_frame", true, false, true );
+		jkxClassicHud::ClassicPic( x + 128, y + 64, -128, -64, "jk2/classic/atst_health_frame", true, false, true );
 	} else {
-		ClassicPic( x, y, 128, 64, "jk2/classic/atst_health_frame" );
+		jkxClassicHud::ClassicPic( x, y, 128, 64, "jk2/classic/atst_health_frame" );
 	}
 }
 
-static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount ) {
+void jkxClassicHud::DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	const int health  = mount.fl.takedamage ? mount.health : player.health;
@@ -210,8 +175,7 @@ static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount 
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
-static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
-							const idEntity *boss = NULL ) {
+void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, bool datapad, const idEntity *boss ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	if ( datapad ) {
@@ -228,25 +192,26 @@ static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool
 		}
 	}
 	renderSystem->SetColor( colorWhite );
-	ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft_innerframe", false, datapad );
+	jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft_innerframe", false, datapad );
 	const float armor = float( player.inventory.armor ) / Max( 1, player.inventory.maxHealth );
 	for ( int i = 0; i < 2; ++i ) {
 		const float level = idMath::ClampFloat( 0, 1, armor * 2 - ( 1 - i ) );
 		renderSystem->SetColor4( 0, 0.613f * level, 0.097f * level, 1 );
-		ClassicPic( 0, 400, 80, 80, i == 0 ? "jk2/classic/armor1" : "jk2/classic/armor2", false, datapad );
+		jkxClassicHud::ClassicPic( 0, 400, 80, 80, i == 0 ? "jk2/classic/armor1" : "jk2/classic/armor2", false,
+								   datapad );
 	}
 	renderSystem->SetColor4( 0, 0.613f, 0.097f, 1 );
 	ClassicNumber( 30, 454, player.inventory.armor, false, datapad );
 	const float health = idMath::ClampFloat( 0, 1, float( player.health ) / Max( 1, player.inventory.maxHealth ) );
 	renderSystem->SetColor4( 0.835f * health, 0.015f * health, 0.015f * health, 1 );
-	ClassicPic( 0, 400, 80, 80, "jk2/classic/health", false, datapad );
+	jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/health", false, datapad );
 	renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
 	ClassicNumber( 16, 440, player.health, true, datapad );
 	renderSystem->SetColor( colorWhite );
 	if ( !datapad ) {
-		ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft", false, datapad );
+		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft", false, datapad );
 	}
-	ClassicPic( 560, 400, 80, 80, "jk2/classic/hudright_innerframe", false, datapad );
+	jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudright_innerframe", false, datapad );
 	for ( const jk2ForceBinding_t &binding : JK2_FORCE_BINDINGS ) {
 		if ( player.spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
 			ClassicTicks( true, float( GetForcePower( player.spawnArgs ) ) / JK2_FORCE_MAX_ENERGY, datapad );
@@ -259,9 +224,9 @@ static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool
 			static const char *const styles[] = { "jk2/classic/saber_stylesfast", "jk2/classic/saber_stylesmed",
 												  "jk2/classic/saber_stylesstrong" };
 			renderSystem->SetColor( colorWhite );
-			ClassicPic( 560, 400, 80, 40,
-						styles[ idMath::ClampInt( 1, 3, cvarSystem->GetCVarInteger( "saberStyle" ) ) - 1 ], false,
-						datapad );
+			jkxClassicHud::ClassicPic(
+				560, 400, 80, 40, styles[ idMath::ClampInt( 1, 3, cvarSystem->GetCVarInteger( "saberStyle" ) ) - 1 ],
+				false, datapad );
 		} else if ( idStr::Icmp( name, "weapon_baton" ) != 0 && player.weapon->TotalAmmoCount( ) >= 0 ) {
 			const int rounds = player.weapon->TotalAmmoCount( );
 			int		  maximum;
@@ -276,12 +241,12 @@ static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool
 	}
 	if ( player.spawnArgs.GetBool( "pending_objective_notice" ) && ( gameLocal.time / 600 ) % 2 == 0 ) {
 		renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
-		ClassicPic( 593, 441, 16, 16, "jk2/classic/message_on", false, datapad );
+		jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_on", false, datapad );
 	}
 	renderSystem->SetColor( colorWhite );
-	ClassicPic( 593, 441, 16, 16, "jk2/classic/message_off", false, datapad );
+	jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_off", false, datapad );
 	if ( !datapad ) {
-		ClassicPic( 560, 400, 80, 80, "jk2/classic/hudrightframe", false, datapad );
+		jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudrightframe", false, datapad );
 	}
 	if ( datapad ) {
 		renderSystem->SetUseUIViewportFor2D( viewport );
@@ -295,12 +260,12 @@ static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool
 	const char *pickupIcon = player.GetHud( )->State( ).GetString( "itemicon" );
 	if ( pickupTime > 0 && pickupIcon[ 0 ] ) {
 		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, pickupTime / 200.0f ) );
-		ClassicPic( 573, 340, 48, 48, pickupIcon );
+		jkxClassicHud::ClassicPic( 573, 340, 48, 48, pickupIcon );
 	}
 	const int batteryTime = player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time;
 	if ( batteryTime > 0 ) {
 		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, batteryTime / 1000.0f ) );
-		ClassicPic( 605, 295, 24, 32, "jk2/classic/battery" );
+		jkxClassicHud::ClassicPic( 605, 295, 24, 32, "jk2/classic/battery" );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

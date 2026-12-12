@@ -192,7 +192,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | ID | Outcast definition(s) | JKX implementation(s) |
 |---|---|---|
 | <a id="m118"></a>M118 | [`WP_ResistForcePush`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5431), [`WP_ForceKnockdown`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5491) | [`jkxJedi::ResistJediThrow`](../../src/game/jkx/ai/Jedi.cpp#L3751), [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3815), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3879) |
-| <a id="m119"></a>M119 | [`G_Throw`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L308), [`ForceThrow`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5605) | [`ForceThrow`](../../src/game/Player.cpp#L189), [`jkxJedi::ApplyThrowVelocity`](../../src/game/jkx/ai/Jedi.cpp#L3893), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3879) |
+| <a id="m119"></a>M119 | [`G_Throw`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L308), [`ForceThrow`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5605) | [`ForceThrow`](../../src/game/Player.cpp#L181), [`jkxJedi::ApplyThrowVelocity`](../../src/game/jkx/ai/Jedi.cpp#L3893), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3879) |
 | <a id="m120"></a>M120 | [`ForceSpeed`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6557) | [`ForceSpeedScale`](../../src/game/jkx/weapon/ForceSpeed.h#L6), [`PlayerForceTimeScale`](../../src/game/jkx/weapon/ForceSpeed.h#L10) |
 | <a id="m121"></a>M121 | [`ForceHeal`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6583) | [`idPlayer::UpdateJK2ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl#L135), [`idPlayer::ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl#L99) |
 | <a id="m122"></a>M122 | [`ForceTelepathy`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6710), [`WP_CheckBreakControl`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6669) | [`idPlayer::ForceTelepathy`](../../src/game/jkx/gamesys/PlayerForce.inl#L280), [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5242) |
@@ -204,7 +204,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m128"></a>M128 | [`PM_InKnockDown`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L3699), [`PM_InKnockDownOnGround`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L3716), [`PM_CrouchGetup`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L3754), [`PM_GettingUpFromKnockDown`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L3785) | [`KnockdownRecovery`](../../src/game/jkx/weapon/SaberMoveData.h#L330), [`UpdateParryFall`](../../src/game/jkx/weapon/WeaponSaber.cpp#L215) |
 | <a id="m129"></a>M129 | [`PM_CheckForceUseButton`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L8393) | [`idPlayer::UseJK2ForceBinding`](../../src/game/jkx/gamesys/PlayerForce.inl#L41), [`idPlayer::ReleaseJK2ForceBinding`](../../src/game/jkx/gamesys/PlayerForce.inl#L60) |
 | <a id="m130"></a>M130 | [`PM_AdjustAttackStates`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L8543) | [`jkxWeaponSaber::AdjustSaberAttackStates`](../../src/game/jkx/weapon/WeaponSaber.cpp#L354) |
-| <a id="m131"></a>M131 | [`WP_ForcePowerRegenerate`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7615) | [`idPlayer::Move`](../../src/game/Player.cpp#L13156), [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4132) |
+| <a id="m131"></a>M131 | [`WP_ForcePowerRegenerate`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7615) | [`idPlayer::Move`](../../src/game/Player.cpp#L13133), [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4132) |
 | <a id="m132"></a>M132 | [`WP_ForcePowerDrain`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7639) | [`SpendSaberThrowForce`](../../src/game/jkx/weapon/WeaponSaber.cpp#L702), [`ExtendForceJump`](../../src/game/jkx/gamesys/ForceJump.inl#L79), [`jkxJedi::UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp#L4132) |
 
 ### Other NPCs, missiles, level entities and HUD
@@ -217,9 +217,9 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m136"></a>M136 | [`AI_ValidateGroupMember`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L324), [`AI_RefreshGroup`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L709) | [`AllowsSquadWeapon`](../../src/game/jkx/ai/SquadTactics.h#L87), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L120) |
 | <a id="m137"></a>M137 | [`ST_Commander`](../../references/OpenJK/codeJK2/game/AI_Stormtrooper.cpp#L1715) | [`jkxNPC::AssignManeuver`](../../src/game/jkx/ai/Squad.cpp#L561), [`UnderFirePointFlags`](../../src/game/jkx/ai/SquadTactics.h#L92), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L120) |
 | <a id="m138"></a>M138 | [`NPC_BSFollowLeader`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L543) | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1165), [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4705) |
-| <a id="m139"></a>M139 | [`CG_DrawHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L748), [`CG_DrawAmmo`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L344) | [`DrawClassicHud`](../../src/game/jkx/gamesys/ClassicHud.inl#L213) |
+| <a id="m139"></a>M139 | [`CG_DrawHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L748), [`CG_DrawAmmo`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L344) | [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp#L41) |
 | <a id="m140"></a>M140 | [`G_MissileImpact`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L550), [`G_RunMissile`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L1166) | [`idProjectile::Collide`](../../src/game/Projectile.cpp#L952), [`idProjectile::RedirectSaberBolt`](../../src/game/Projectile.cpp#L2085) |
-| <a id="m141"></a>M141 | [`G_Damage`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794) | [`idPlayer::DamageAtContact`](../../src/game/Player.cpp#L15298), [`ApplySaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1233), [`SaberDamage`](../../src/game/jkx/ai/GalakShield.h#L13) |
+| <a id="m141"></a>M141 | [`G_Damage`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794) | [`idPlayer::DamageAtContact`](../../src/game/Player.cpp#L15275), [`ApplySaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1233), [`SaberDamage`](../../src/game/jkx/ai/GalakShield.h#L13) |
 | <a id="m142"></a>M142 | [`SP_func_breakable`](../../references/OpenJK/codeJK2/game/g_breakable.cpp#L382) | [`PrepareCampaignRunners`](../../src/tools/q3converter/Q3Convert.cpp#L2994), [`WriteCollisionMap`](../../src/tools/q3converter/Q3Map.cpp#L1406) |
 
 ## Inventory coverage
@@ -1111,32 +1111,32 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 66 | [`IsJK2ForceWorld`](../../src/game/Player.cpp#L66) | — |
-| 125 | [`FindJK2ForceBinding`](../../src/game/Player.cpp#L125) | — |
-| 134 | [`GetForcePower`](../../src/game/Player.cpp#L134) | — |
-| 138 | [`GetForcePowerRegenDebounceTime`](../../src/game/Player.cpp#L138) | — |
-| 147 | [`IsJK2ForceThrowTarget`](../../src/game/Player.cpp#L147) | — |
-| 153 | [`ApplyJK2ForceThrow`](../../src/game/Player.cpp#L153) | Calls [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3879) |
-| 177 | [`CanUseJK2Force`](../../src/game/Player.cpp#L177) | — |
-| 183 | [`StartJK2ForceGesture`](../../src/game/Player.cpp#L183) | — |
-| 189 | [`ForceThrow`](../../src/game/Player.cpp#L189) | [M119](#m119) · Retained · SDK integration |
-| 2157 | [`idPlayer::SetWeapon`](../../src/game/Player.cpp#L2157) | — |
-| 3185 | [`idPlayer::Save`](../../src/game/Player.cpp#L3185) | — |
-| 3484 | [`idPlayer::Restore`](../../src/game/Player.cpp#L3484) | — |
-| 4377 | [`idPlayer::SavePersistantInfo`](../../src/game/Player.cpp#L4377) | Calls [`jkxWeaponSaber::StorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1202) |
-| 4434 | [`idPlayer::RestorePersistantInfo`](../../src/game/Player.cpp#L4434) | Calls [`jkxWeaponSaber::RestorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1206) |
-| 5235 | [`WeaponHudIcon`](../../src/game/Player.cpp#L5235) | — |
-| 8078 | [`idPlayer::Reload`](../../src/game/Player.cpp#L8078) | — |
-| 12335 | [`idPlayer::PerformImpulse`](../../src/game/Player.cpp#L12335) | Calls [`idPlayer::ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl#L99), [`ForceThrow`](../../src/game/Player.cpp#L189), [`idPlayer::ForceTelepathy`](../../src/game/jkx/gamesys/PlayerForce.inl#L280) |
+| 69 | [`IsJK2ForceWorld`](../../src/game/Player.cpp#L69) | — |
+| 121 | [`FindJK2ForceBinding`](../../src/game/Player.cpp#L121) | — |
+| 14 | [`GetForcePower`](../../src/game/jkx/gamesys/ForceBindings.h#L14) | — |
+| 130 | [`GetForcePowerRegenDebounceTime`](../../src/game/Player.cpp#L130) | — |
+| 139 | [`IsJK2ForceThrowTarget`](../../src/game/Player.cpp#L139) | — |
+| 145 | [`ApplyJK2ForceThrow`](../../src/game/Player.cpp#L145) | Calls [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp#L3879) |
+| 169 | [`CanUseJK2Force`](../../src/game/Player.cpp#L169) | — |
+| 175 | [`StartJK2ForceGesture`](../../src/game/Player.cpp#L175) | — |
+| 181 | [`ForceThrow`](../../src/game/Player.cpp#L181) | [M119](#m119) · Retained · SDK integration |
+| 2149 | [`idPlayer::SetWeapon`](../../src/game/Player.cpp#L2149) | — |
+| 3177 | [`idPlayer::Save`](../../src/game/Player.cpp#L3177) | — |
+| 3476 | [`idPlayer::Restore`](../../src/game/Player.cpp#L3476) | — |
+| 4369 | [`idPlayer::SavePersistantInfo`](../../src/game/Player.cpp#L4369) | Calls [`jkxWeaponSaber::StorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1202) |
+| 4426 | [`idPlayer::RestorePersistantInfo`](../../src/game/Player.cpp#L4426) | Calls [`jkxWeaponSaber::RestorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1206) |
+| 23 | [`WeaponHudIcon`](../../src/game/jkx/hud/ClassicHud.cpp#L23) | — |
+| 8055 | [`idPlayer::Reload`](../../src/game/Player.cpp#L8055) | — |
+| 12312 | [`idPlayer::PerformImpulse`](../../src/game/Player.cpp#L12312) | Calls [`idPlayer::ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl#L99), [`ForceThrow`](../../src/game/Player.cpp#L181), [`idPlayer::ForceTelepathy`](../../src/game/jkx/gamesys/PlayerForce.inl#L280) |
 | 32 | [`idPlayer::BodyLegClip`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L32) | — |
 | 177 | [`idPlayer::UpdateAnimState`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L177) | — |
-| 13156 | [`idPlayer::Move`](../../src/game/Player.cpp#L13156) | [M131](#m131) · Retained · SDK dispatch |
-| 13938 | [`idPlayer::Think`](../../src/game/Player.cpp#L13938) | Calls [`jkxWeaponSaber::AdjustSaberAttackStates`](../../src/game/jkx/weapon/WeaponSaber.cpp#L354) |
-| 14621 | [`Cmd_OpenQ4TestInput_f`](../../src/game/Player.cpp#L14621) | — |
-| 14746 | [`idPlayer::ApplyTestInput`](../../src/game/Player.cpp#L14746) | — |
-| 14911 | [`idPlayer::Killed`](../../src/game/Player.cpp#L14911) | — |
-| 15298 | [`idPlayer::DamageAtContact`](../../src/game/Player.cpp#L15298) | [M141](#m141) · Retained · SDK integration |
-| 15787 | [`idPlayer::Teleport`](../../src/game/Player.cpp#L15787) | — |
+| 13133 | [`idPlayer::Move`](../../src/game/Player.cpp#L13133) | [M131](#m131) · Retained · SDK dispatch |
+| 13915 | [`idPlayer::Think`](../../src/game/Player.cpp#L13915) | Calls [`jkxWeaponSaber::AdjustSaberAttackStates`](../../src/game/jkx/weapon/WeaponSaber.cpp#L354) |
+| 14598 | [`Cmd_OpenQ4TestInput_f`](../../src/game/Player.cpp#L14598) | — |
+| 14723 | [`idPlayer::ApplyTestInput`](../../src/game/Player.cpp#L14723) | — |
+| 14888 | [`idPlayer::Killed`](../../src/game/Player.cpp#L14888) | — |
+| 15275 | [`idPlayer::DamageAtContact`](../../src/game/Player.cpp#L15275) | [M141](#m141) · Retained · SDK integration |
+| 15764 | [`idPlayer::Teleport`](../../src/game/Player.cpp#L15764) | — |
 | 1 | [`idPlayer::CycleJK2ForceSelection`](../../src/game/jkx/gamesys/PlayerForce.inl#L1) | — |
 | 24 | [`idPlayer::TriggerJK2ForceBinding`](../../src/game/jkx/gamesys/PlayerForce.inl#L24) | — |
 | 41 | [`idPlayer::UseJK2ForceBinding`](../../src/game/jkx/gamesys/PlayerForce.inl#L41) | [M129](#m129) · Retained · SDK integration |
@@ -1158,9 +1158,9 @@ Declaration, data table or other file-level reference.
 | 49 | [`idPlayer::StartSaberAttackPose`](../../src/game/jkx/weapon/PlayerSaber.inl#L49) | [M002](#m002), [M016](#m016) · Retained · SDK integration |
 | 69 | [`idPlayer::StopSaberAttackPose`](../../src/game/jkx/weapon/PlayerSaber.inl#L69) | [M016](#m016) · Retained · SDK integration |
 | 3 | [`idPlayer::Event_SetActor`](../../src/game/jkx/sp/script/PlayerEvents.inl#L3) | — |
-| 21773 | [`idPlayer::Event_GuiltDeath`](../../src/game/Player.cpp#L21773) | — |
-| 21898 | [`idPlayer::CanShowWeaponViewmodel`](../../src/game/Player.cpp#L21898) | — |
-| 22813 | [`idPlayer::GetSpawnClassname`](../../src/game/Player.cpp#L22813) | — |
+| 21750 | [`idPlayer::Event_GuiltDeath`](../../src/game/Player.cpp#L21750) | — |
+| 21875 | [`idPlayer::CanShowWeaponViewmodel`](../../src/game/Player.cpp#L21875) | — |
+| 22790 | [`idPlayer::GetSpawnClassname`](../../src/game/Player.cpp#L22790) | — |
 
 ### [src/game/Player.h](../../src/game/Player.h)
 
@@ -1603,17 +1603,17 @@ Declaration, data table or other file-level reference.
 
 Declaration, data table or other file-level reference.
 
-### [src/game/jkx/gamesys/ClassicDatapad.inl](../../src/game/jkx/gamesys/ClassicDatapad.inl)
+### [src/game/jkx/sp/hud/Datapad.cpp](../../src/game/jkx/sp/hud/Datapad.cpp)
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 35 | [`UpdateDatapadSelection`](../../src/game/jkx/gamesys/ClassicDatapad.inl#L35) | — |
+| 40 | [`UpdateDatapadSelection`](../../src/game/jkx/sp/hud/Datapad.cpp#L40) | — |
 
-### [src/game/jkx/gamesys/ClassicHud.inl](../../src/game/jkx/gamesys/ClassicHud.inl)
+### [src/game/jkx/hud/ClassicHudJK2.cpp](../../src/game/jkx/hud/ClassicHudJK2.cpp)
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 213 | [`DrawClassicHud`](../../src/game/jkx/gamesys/ClassicHud.inl#L213) | [M139](#m139) · Retained · SDK integration |
+| 41 | [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp#L41) | [M139](#m139) · Retained · SDK integration |
 
 ### [src/game/jkx/gamesys/ForceJump.inl](../../src/game/jkx/gamesys/ForceJump.inl)
 
@@ -2399,7 +2399,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `DoImpact` | [g_active.cpp L588](../../references/OpenJK/codeJK2/game/g_active.cpp#L588) | [g_active.c L187](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_active.c#L187) | [g_active.cpp L739](../../references/OpenJK/code/game/g_active.cpp#L739) | [g_active.c L225](../../references/OpenJK/codemp/game/g_active.c#L225) | - | different tokens |
 | `DuelTraceEnabled` | [AI_Jedi.cpp L30](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L30) | - | - | - | - | unresolved |
 | `ExitEmplacedWeapon` | [g_active.cpp L1681](../../references/OpenJK/codeJK2/game/g_active.cpp#L1681) | - | [g_emplaced.cpp L893](../../references/OpenJK/code/game/g_emplaced.cpp#L893) | - | - | different tokens |
-| `FireWeapon` | [g_weapon.cpp L470](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L470) | [g_weapon.c L2710](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2710) | [g_weapon.cpp L1187](../../references/OpenJK/code/game/g_weapon.cpp#L1187) | [g_weapon.c L4491](../../references/OpenJK/codemp/game/g_weapon.c#L4491) | [Player.cpp L6241](../../src/game/Player.cpp#L6241) | different tokens |
+| `FireWeapon` | [g_weapon.cpp L470](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L470) | [g_weapon.c L2710](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2710) | [g_weapon.cpp L1187](../../references/OpenJK/code/game/g_weapon.cpp#L1187) | [g_weapon.c L4491](../../references/OpenJK/codemp/game/g_weapon.c#L4491) | [Player.cpp L6218](../../src/game/Player.cpp#L6218) | different tokens |
 | `ForceGrip` | [wp_saber.cpp L6894](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6894) | [w_force.c L1221](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1221) | [wp_saber.cpp L10516](../../references/OpenJK/code/game/wp_saber.cpp#L10516) | [w_force.c L1374](../../references/OpenJK/codemp/game/w_force.c#L1374) | - | different tokens |
 | `ForceHeal` | [wp_saber.cpp L6583](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6583) | [w_force.c L936](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L936) | [wp_saber.cpp L10196](../../references/OpenJK/code/game/wp_saber.cpp#L10196) | [w_force.c L1087](../../references/OpenJK/codemp/game/w_force.c#L1087) | [PlayerForce.inl L99](../../src/game/jkx/gamesys/PlayerForce.inl#L99) | different tokens |
 | `ForceJump` | [wp_saber.cpp L7510](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7510) | [w_force.c L2118](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2118) | [wp_saber.cpp L12415](../../references/OpenJK/code/game/wp_saber.cpp#L12415) | [w_force.c L2316](../../references/OpenJK/codemp/game/w_force.c#L2316) | - | different tokens |
@@ -2409,7 +2409,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `ForceShootLightning` | [wp_saber.cpp L7264](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L7264) | [w_force.c L1556](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1556) | [wp_saber.cpp L11156](../../references/OpenJK/code/game/wp_saber.cpp#L11156) | [w_force.c L1756](../../references/OpenJK/codemp/game/w_force.c#L1756) | - | different tokens |
 | `ForceSpeed` | [wp_saber.cpp L6557](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6557) | [w_force.c L1283](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1283) | [wp_saber.cpp L10049](../../references/OpenJK/code/game/wp_saber.cpp#L10049) | [w_force.c L1447](../../references/OpenJK/codemp/game/w_force.c#L1447) | [PlayerForce.inl L120](../../src/game/jkx/gamesys/PlayerForce.inl#L120) | different tokens |
 | `ForceTelepathy` | [wp_saber.cpp L6710](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6710) | [w_force.c L2223](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2223) | [wp_saber.cpp L10309](../../references/OpenJK/code/game/wp_saber.cpp#L10309) | [w_force.c L2581](../../references/OpenJK/codemp/game/w_force.c#L2581) | [PlayerForce.inl L280](../../src/game/jkx/gamesys/PlayerForce.inl#L280) | different tokens |
-| `ForceThrow` | [wp_saber.cpp L5605](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5605) | [w_force.c L2531](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2531) | [wp_saber.cpp L8945](../../references/OpenJK/code/game/wp_saber.cpp#L8945) | [w_force.c L2914](../../references/OpenJK/codemp/game/w_force.c#L2914) | [Player.cpp L189](../../src/game/Player.cpp#L189) | different tokens |
+| `ForceThrow` | [wp_saber.cpp L5605](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5605) | [w_force.c L2531](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2531) | [wp_saber.cpp L8945](../../references/OpenJK/code/game/wp_saber.cpp#L8945) | [w_force.c L2914](../../references/OpenJK/codemp/game/w_force.c#L2914) | [Player.cpp L181](../../src/game/Player.cpp#L181) | different tokens |
 | `GEntity_BlockedFunc` | [g_functions.cpp L186](../../references/OpenJK/codeJK2/game/g_functions.cpp#L186) | - | [g_functions.cpp L192](../../references/OpenJK/code/game/g_functions.cpp#L192) | - | - | ambiguous |
 | `G_AttackDelay` | [NPC_combat.cpp L147](../../references/OpenJK/codeJK2/game/NPC_combat.cpp#L147) | - | [NPC_combat.cpp L191](../../references/OpenJK/code/game/NPC_combat.cpp#L191) | [NPC_combat.c L139](../../references/OpenJK/codemp/game/NPC_combat.c#L139) | - | different tokens |
 | `G_BounceMissile` | [g_missile.cpp L353](../../references/OpenJK/codeJK2/game/g_missile.cpp#L353) | [g_missile.c L133](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_missile.c#L133) | [g_missile.cpp L365](../../references/OpenJK/code/game/g_missile.cpp#L365) | [g_missile.c L154](../../references/OpenJK/codemp/game/g_missile.c#L154) | - | different tokens |
