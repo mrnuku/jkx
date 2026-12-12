@@ -4346,3 +4346,5 @@ Native conversion (`short4.log`, `short5.log`) accepted `intro2`, `intro_skip`, 
 `jkx_yavin_scripts.py --movies` exercised the native session from the Yavin1b VM. The first run rejected the crawl. After removing the duplicate header read, all three playback requests stopped with reason `complete` at 81000, 15034 and 14734 ms. Game time remained 3040 ms. This isolated queue bypasses the opening trigger and dialogue. Audio output was muted.
 
 Yavin1 native runner conversion — five callbacks, including skip entry points, were published in the editable scene with tag cameras, navigation references, sound dependencies and the level exit. One-bounce grid measured 7,376 valid probes of 7,550. This checks conversion, not automatic opening playback.
+
+Tagless Academy camera regression — `jkx_title_runtime.py --switch` lost both active duelists to `idGameLocal::SetCamera` enemy cleanup. With the generated camera using the converted tag policy, both callbacks completed, navigation resumed and combat reduced resident health from 40 to −4. The Kejim Post → Yavin1 → Pit → Pit2 process passed with a Yavin save/load and Pit armor 0 then 100.
