@@ -18,9 +18,10 @@ def check():
     for shader in (28, 21, 60, 37):
         assert f'"textures/jk3/yavin1_m{shader}/material"' in proc, shader
     assert re.search(r'"q3_source_entity" "13"\s+"source_class" "weapon_saber"[^}]*"model" "cin_hilt_model"', source)
+    assert re.search(r'"source_class" "weapon_saber"[^}]*"origin" "3860 -11 -48"', source)
     cast = (game / "def/jk3_intro.def").read_text()
     assert '"def_attach_scepter" "cin_tavion_scepter"' in cast
-    for prop in ("cin_scepter", "cin_hilt", "cin_datapad"):
+    for prop in ("cin_scepter", "cin_hilt_single_1", "cin_datapad"):
         assert (game / f"models/jk3/{prop}.md5mesh").is_file()
         assert (game / f"materials/jk3/{prop}_skin_0.mtr").is_file()
     print("Yavin brush UV islands, compiled material families and cast prop dependencies passed")
