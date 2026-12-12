@@ -1,6 +1,7 @@
 """Convert Academy mission scenes in the existing JKX development profile."""
 import argparse
 import collections
+from hashlib import sha256
 import json
 import re
 import struct
@@ -59,11 +60,44 @@ def script_inventory(data):
     return blocks
 
 
-def inventory(stem, members, maps):
+def scene_entities(stem, maps):
     path = maps / f"{stem}.entities.json"
     if not path.exists():
         path = RUNTIME / "jkx/maps/jk3" / path.name
-    entities = json.loads(path.read_text(encoding="utf-8"))["entities"]
+    return json.loads(path.read_text(encoding="utf-8"))["entities"]
+
+
+def runner_startup(stem, maps, translated):
+    """Create nonphysical USE receivers with their authored aliases at map initialization."""
+    lines = ["void main() {"]
+    for index, entity in enumerate(scene_entities(stem, maps)):
+        fields = {key.lower(): value for key, value in entity["pairs"]}
+        if fields.get("classname") != "target_scriptrunner" or not fields.get("usescript"):
+            continue
+        source = fields["usescript"].casefold().removesuffix(".ibi")
+        name = stem + "_" + Path(source).name
+        if name not in translated:
+            continue
+        if fields.keys() - {"classname", "usescript", "origin", "targetname", "script_targetname",
+                            "count", "delay", "wait"}:
+            raise ValueError(f"Unmapped script runner properties on source {index}")
+        args = {"name": f"q3_runner_{index}", "q3_source_entity": str(index), "origin": fields["origin"],
+                "source_targetname": fields.get("targetname", ""),
+                "source_script_targetname": fields.get("script_targetname", ""),
+                "function": f"jk3::icarus_{name}", "source_script": f"scripts/{source}.ibi"}
+        for key in ("count", "wait", "delay"):
+            if key in fields:
+                args[key] = fields[key]
+        for key, value in args.items():
+            if not re.fullmatch(r"[a-zA-Z0-9_.:/ -]*", value):
+                raise ValueError(f"Invalid runner value on source {index}")
+            lines.append(f'    sys.setSpawnArg( "{key}", "{value}" );')
+        lines.append('    sys.spawn( "script_runner" );')
+    return "\n".join(lines + ["}", ""])
+
+
+def inventory(stem, members, maps):
+    entities = scene_entities(stem, maps)
     actors = collections.defaultdict(list)
     for index, entity in enumerate(entities):
         actors[dict(entity["pairs"])["classname"]].append(index)
@@ -77,7 +111,7 @@ def inventory(stem, members, maps):
                 references[name].append([index, key])
     return {"entities": actors, "unboundScriptsByOpcode": scripts, "unboundReferences": references,
             "missingScripts": sorted(set(references) - members.keys()),
-            "unimplementedOpcodes": {"46": "SIGNAL", "47": "WAITSIGNAL"}}
+            "sharedSignals": {"46": "SIGNAL", "47": "WAITSIGNAL"}}
 
 
 def bind_actor(game, actor):
@@ -113,7 +147,6 @@ def bind_actor(game, actor):
 
 def publish(game):
     """Move this conversion's products out of the scratch profile. Never mask existing assets."""
-    from hashlib import sha256
     sys.path.insert(0, str(ROOT))
     from tools.jkx.launch_play import wrapper_text
 
@@ -191,17 +224,51 @@ def main():
     if args.step == "scripts":
         report = inventory(args.map, members, maps)
         command = []
+        outputs = {}
         for script in sorted(set(report["unboundReferences"]) | {"scripts/yavin1/intro_skip_b.ibi"}):
-            stem = "academy_" + Path(script).stem
+            stem = args.map + "_" + Path(script).stem
+            if not re.fullmatch(r"[a-z0-9_]+", stem) or stem in outputs:
+                raise ValueError(f"Ambiguous or invalid script identifier {stem}")
+            path = PROFILE / "jkx/script/jk3" / (stem + ".script")
+            if path.exists() or path.is_symlink():
+                raise FileExistsError(path)
+            outputs[stem] = path
             command += CONVERT + ["icarus-translate", str(base), script, stem]
+            refs = report["unboundReferences"].get(script)
+            if refs and all(field.casefold() == "spawnscript" for _, field in refs):
+                command.append("actor-spawn")
         label = f"{args.map}-scripts"
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 300, visible=True)
         results = [line for line in log.splitlines() if "jkxQ3Convert:" in line and "ICARUS" in line]
         print("\n".join(results))
-        if not any("translated ICARUS" in line and "intro_skip_b" in line for line in results):
-            raise RuntimeError("The single-command USE script did not translate")
+        translated = {}
+        for stem, path in outputs.items():
+            if path.exists():
+                require_file(path)
+                text = path.read_text(encoding="ascii")
+                if f"void icarus_{stem}( entity owner )" not in text or "namespace jk3 {" not in text:
+                    raise ValueError(stem)
+                translated[stem] = text
+        audit = {"translated": sorted(translated), "diagnostics": results}
+        (ROOT / ".tmp/jkx" / f"{args.map}-scripts.json").write_text(json.dumps(audit, indent=2), encoding="utf-8")
+        for stem in translated:
+            outputs[stem].unlink()
+        if args.map == "yavin1" and (set(outputs) - translated.keys()) - {"yavin1_opening"}:
+            raise RuntimeError("Review Academy script capabilities against the source inventory")
+        if args.map == "yavin1":
+            # Q4 compiles the map unit at world spawn. Only translated source functions belong in it.
+            unit = "\n".join([*translated.values(), runner_startup(args.map, maps, translated)]).encode("ascii")
+            output = maps / f"{args.map}.script"
+            if not (maps / f"{args.map}.map").exists():
+                output = RUNTIME / "jkx/maps/jk3" / output.name
+            receipt = ROOT / ".tmp/jkx" / f"{args.map}-script.sha256"
+            if output.is_symlink() or (output.exists() and (not receipt.exists() or
+                    sha256(output.read_bytes()).hexdigest() != receipt.read_text(encoding="ascii"))):
+                raise FileExistsError(output)
+            output.write_bytes(unit)
+            receipt.write_text(sha256(unit).hexdigest(), encoding="ascii")
         return
     if args.step == "publish":
         if args.map != "yavin1":

@@ -4288,3 +4288,9 @@ Forward input moved Jaden from (294.75, −4843.41, 411.68) to (290.64, −4764.
 Kejim Post Jan rounded the crates and finished 165.6 units from the player. The guard acquired and fired. The first officer pursued Jan and fired. Bryar charge levels 1–5, E-11 body and head damage and Jan's burst passed. The first alarm fixture overlapped actor 335 at its test station and failed. On a clean rerun with the original assertions and grid sampling enabled, Jan cleared the alarm, all six generator actors spawned, three received orders and three fired. The standalone trigger check counted four ordered and three firing. On Pit bridge Luke regained reach from 80 units below Tavion and hit at 2,304 ms. Tavion died at 73,776 ms. The bridge and earlier exterior checks preceded the isolated-profile lighting fix.
 
 The five JKX and four converter fixtures passed. All 1,833 published files matched the local receipt and the staged JKX module, manifest and PK4 matched the Release outputs.
+
+### Academy script qualification · 2026-12-12
+
+Supersedes the first scene translation counts. The scripts step now generates the native map script. Five of six directly referenced scripts compile, plus the skip USE probe. The generated nonphysical runner preserves source 97's target alias. The title-switch test after reload cleared saber throw, activated player_setup through USE and verified the restored rank and absorb reset. Both mixed actor callbacks completed. Luke's health fell from 250 to 225 and the resident Reborn's from 40 to −9.
+
+Opening remains unbound. The nested intro2 rejects SET_NO_PVS_CULL at 4321. Later camera, culling, attached model and voice dependencies are not qualified. The four student programs compile, but their random cinematic actor variants are not populated. No dummy cinematic or automatic level advance is installed.

@@ -76,6 +76,7 @@ const idEventDef		AI_NavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef		EV_Affect( "jkxAffect", "sss" );
 static const idEventDef EV_InsertAffect( "jkxInsertAffect", "sss" );
 static const idEventDef EV_GetLocation( "jkxGetLocation", NULL, 's' );
+const idEventDef		EV_ScriptSignal( "jkxScriptSignal", "sf", 'f' );
 const idEventDef		EV_FlushActor( "jkxFlushActor", NULL );
 static const idEventDef EV_InsertLoopClear( "jkxInsertLoopClear", "ss", 'd' );
 const idEventDef EV_NumTargets( "numTargets", NULL, 'f' );
@@ -191,6 +192,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_Affect, idEntity::Event_Affect )
 	EVENT( EV_InsertAffect, idEntity::Event_InsertAffect )
 	EVENT( EV_GetLocation, idEntity::Event_GetLocation )
+	EVENT( EV_ScriptSignal, idEntity::Event_ScriptSignal )
 	EVENT( EV_FlushActor, idEntity::Event_FlushActor )
 	EVENT( EV_InsertLoopClear, idEntity::Event_InsertLoopClear )
 	EVENT( AI_StartNavGoal, idEntity::Event_NavGoalUnsupported )

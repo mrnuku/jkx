@@ -1,6 +1,7 @@
 static idEntity *FindAffectReceiver( const char *target ) {
 	// The source game assigns this script alias to the single-player client.
-	idEntity *receiver = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
+	const char *playerName = gameLocal.gameTitle == jkx::GAME_JK3 ? "player" : "kyle";
+	idEntity   *receiver   = idStr::Icmp( target, playerName ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
 	for ( int i = 0; receiver == NULL && i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity != NULL && idStr::Icmp( target, entity->spawnArgs.GetString( "source_script_targetname" ) ) == 0 ) {
@@ -8,6 +9,32 @@ static idEntity *FindAffectReceiver( const char *target ) {
 		}
 	}
 	return receiver;
+}
+
+// Raven CIcarus::Signal latches a name once. The first successful WaitSignal consumes it.
+// The world dictionary follows map lifetime and is already serialized. Its keys ignore case.
+void idEntity::Event_ScriptSignal( const char *name, float publish ) {
+	if ( gameLocal.world == NULL || gameLocal.gameTitle == jkx::TITLE_UNSET || gameLocal.isMultiplayer || !name[ 0 ] ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idStr		key( "icarus_signal_" );
+	const char *digits = "0123456789abcdef";
+	for ( const char *at = name; *at; ++at ) {
+		const unsigned char byte = static_cast<unsigned char>( *at );
+		key.Append( digits[ byte >> 4 ] );
+		key.Append( digits[ byte & 15 ] );
+	}
+	idDict &signals = gameLocal.world->spawnArgs;
+	if ( publish != 0.0f ) {
+		signals.SetBool( key, true );
+	} else if ( signals.GetBool( key ) ) {
+		signals.Delete( key );
+	} else {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idThread::ReturnInt( 1 );
 }
 
 void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {

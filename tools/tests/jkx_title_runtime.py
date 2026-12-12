@@ -8,14 +8,25 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_yavin import PROFILE, RUNTIME, native_run
 
-CALLBACK = """scriptEvent void jkxAffect( string target, string callback, string source );
-namespace jk3 {
+CALLBACK = """namespace jk3 {
 void acknowledge( entity actor ) {
     sys.wait( 0.1 );
     sys.println( "TITLE_CALLBACK " + actor.getName() );
 }
 void exercise() {
     entity owner = sys.getEntity( "player1" );
+    owner.jkxScriptSignal( "Check", 1 );
+    owner.jkxScriptSignal( "Check", 1 );
+    if ( owner.jkxScriptSignal( "check", 0 ) ) { return; }
+    if ( !owner.jkxScriptSignal( "Check", 0 ) ) { return; }
+    if ( owner.jkxScriptSignal( "Check", 0 ) ) { return; }
+    sys.println( "TITLE_SIGNAL_OK" );
+    owner.setKey( "saber_throw", "0" );
+    owner.useNamedTarget( "player_setup", "title_fixture:setup" );
+    sys.wait( 0.2 );
+    if ( owner.getKey( "saber_throw" ) == "1" && owner.getKey( "force_absorb_level" ) == "0" ) {
+        sys.println( "TITLE_SETUP_OK" );
+    }
     owner.jkxAffect( "visitor", "jk3::acknowledge", "title_fixture:1" );
     owner.jkxAffect( "resident", "jk3::acknowledge", "title_fixture:2" );
 }
@@ -66,7 +77,7 @@ def main():
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    for marker in ["TITLE_CHECK_DONE", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+    for marker in ["TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jaden_model"]:
         if marker not in log:

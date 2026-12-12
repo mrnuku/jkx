@@ -556,6 +556,37 @@ static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstru
 	return true;
 }
 
+// CSequencer::CheckLoop draws a new integer count on entry, including each nested re-entry.
+static bool ReadLoopRange( const icarusView_t &script, const icarusInstruction_t &instruction, int &minimum,
+						   int &maximum ) {
+	if ( ReadLiteralLoopCount( script, instruction, minimum ) ) {
+		maximum = minimum;
+		return true;
+	}
+	icarusMember_t op;
+	if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 0, op ) || op.type != ID_RANDOM ) {
+		return false;
+	}
+	for ( int i = 1; i <= 2; ++i ) {
+		icarusMember_t member;
+		if ( !script.ReadMember( instruction, i, member ) || member.type != TK_FLOAT || member.length != 4 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( member.data );
+		float		   value;
+		memcpy( &value, &bits, sizeof( value ) );
+		if ( !( value >= 0.0f && value <= 1024.0f ) || float( int( value ) ) != value ) {
+			return false;
+		}
+		if ( i == 1 ) {
+			minimum = int( value );
+		} else {
+			maximum = int( value );
+		}
+	}
+	return maximum > minimum;
+}
+
 static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ MAX_SCRIPT_BLOCKS ], int &count,
 								 int &end, bool &hasNavGoal, icarusTranslation_t &result, bool actorPatrol ) {
 	int					stack[ MAX_SCRIPT_DEPTH ];
@@ -596,7 +627,8 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				}
 			} else if ( instruction.opcode == ID_LOOP ) {
 				int iterations;
-				if ( !ReadLiteralLoopCount( script, instruction, iterations ) ) {
+				int maximum;
+				if ( !ReadLoopRange( script, instruction, iterations, maximum ) ) {
 					return false;
 				}
 				bool affectOwner = false;
@@ -965,6 +997,11 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool moveSpeed	= AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" );
 	const bool width		= AsciiEqual( field, "set_width" );
 	const bool saberOffense = AsciiEqual( field, "set_saber_offense" ) || AsciiEqual( field, "set_saber_defense" );
+	const bool academyReset =
+		script.AcademySource( ) &&
+		( AsciiEqual( field, "set_force_absorb_level" ) || AsciiEqual( field, "set_force_drain_level" ) ||
+		  AsciiEqual( field, "set_force_protect_level" ) || AsciiEqual( field, "set_force_rage_level" ) ||
+		  AsciiEqual( field, "set_force_sight_level" ) );
 	const bool saberReset	= AsciiEqual( field, "set_saber_throw" );
 	if ( AsciiEqual( field, "set_anim_holdtime_both" ) ) {
 		double seconds;
@@ -1001,7 +1038,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			 ( !AsciiEqual( field, "set_shootdist" ) && !( value >= -360000.0f && value <= 360000.0f ) ) ) {
 			return false;
 		}
-	} else if ( saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
+	} else if ( academyReset || saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
 				AsciiEqual( field, "set_force_push_level" ) || AsciiEqual( field, "set_force_pull_level" ) ||
 				AsciiEqual( field, "set_force_speed_level" ) || AsciiEqual( field, "set_force_heal_level" ) ||
 				AsciiEqual( field, "set_force_grip_level" ) || AsciiEqual( field, "set_force_mindtrick_level" ) ||
@@ -1016,7 +1053,12 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			}
 			value = float( text[ 0 ] - '0' );
 		}
-		const float maximumRank = saberReset ? 0.0f : ( saberOffense ? 1.0f : 3.0f );
+		float maximumRank = 3.0f;
+		if ( academyReset || ( saberReset && !script.AcademySource( ) ) ) {
+			maximumRank = 0.0f;
+		} else if ( saberOffense && !script.AcademySource( ) ) {
+			maximumRank = 1.0f;
+		}
 		if ( !( value >= 0.0f && value <= maximumRank ) || value != float( int( value ) ) ) {
 			return false;
 		}
@@ -2291,11 +2333,19 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				++index;
 			}
 			int iterations;
-			if ( index == count || !ReadLiteralLoopCount( script, instruction, iterations ) ) {
+			int maximum;
+			if ( index == count || !ReadLoopRange( script, instruction, iterations, maximum ) ) {
 				return false;
 			}
-			const bool rootPatrol = actorPatrol && root;
-			if ( rootPatrol ) {
+			const bool rootPatrol = actorPatrol && root && iterations < 0;
+			if ( maximum != iterations ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tfloat jkxLoop%d = sys.floor( %d + sys.random( %d ) );\n"
+								 "\tif ( jkxLoop%d < 1 ) { jkxLoop%d = 1; }\n"
+								 "\twhile ( !!owner && jkxLoop%d > 0 ) {\n\tjkxLoop%d = jkxLoop%d - 1;\n",
+								 instruction.offset, iterations, maximum - iterations, instruction.offset,
+								 instruction.offset, instruction.offset, instruction.offset, instruction.offset );
+			} else if ( rootPatrol ) {
 				idStr::snPrintf( line, sizeof( line ), "\twhile ( !!owner && owner.getHealth() > 0 ) {\n" );
 			} else if ( iterations < 0 ) {
 				idStr::snPrintf( line, sizeof( line ), "\twhile ( !!owner ) {\n" );
@@ -2312,7 +2362,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			const scriptBlock_t &body = blocks[ index ];
 			if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, body.begin, body.end,
-								   false, taskBody, runs, true, rootPatrol ) ) {
+								   false, taskBody, runs, true, actorPatrol ) ) {
 				return false;
 			}
 			++result.instructions;
@@ -2698,6 +2748,20 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
 			}
+		} else if ( instruction.opcode == ID_SIGNAL || instruction.opcode == ID_WAITSIGNAL ) {
+			icarusMember_t member;
+			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
+				 !ScriptText( member.Text( ) ) || !member.Text( )[ 0 ] || strlen( member.Text( ) ) > 127 ) {
+				return false;
+			}
+			if ( instruction.opcode == ID_SIGNAL ) {
+				idStr::snPrintf( line, sizeof( line ), "\towner.jkxScriptSignal( \"%s\", 1 );\n", member.Text( ) );
+			} else {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\twhile ( !!owner && !owner.jkxScriptSignal( \"%s\", 0 ) ) { sys.waitFrame(); }\n"
+								 "\tif ( !owner ) { return%s; }\n",
+								 member.Text( ), taskBody ? " 0" : "" );
+			}
 		} else if ( instruction.opcode == ID_FLUSH ) {
 			// A combat callback or affected actor can replace its previous sequence at entry.
 			if ( taskBody || branch || runs != NULL || instruction.offset != begin || instruction.flags != 0 ||
@@ -2833,6 +2897,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	}
 	char line[ 384 ];
 	if ( !ScriptWrite( file,
+					   "#ifndef JKX_NATIVE_SIGNAL_EVENT\n#define JKX_NATIVE_SIGNAL_EVENT\n"
+					   "scriptEvent float jkxScriptSignal( string name, float publish );\n#endif\n"
 					   "#ifndef JKX_NATIVE_CAMERA_EVENTS\n#define JKX_NATIVE_CAMERA_EVENTS\n"
 					   "scriptEvent void jkxFlushActor();\n"
 					   "scriptEvent float jkxRegisterCinematicSkip( string sourceScript );\n"
@@ -3015,8 +3081,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 }
 
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
-						icarusSound_t sound, void *context ) {
-	return WriteIcarusLinkedScript( script, stem, file, result, sound, context, NULL );
+						icarusSound_t sound, void *context, bool actorSpawn ) {
+	return WriteIcarusLinkedScript( script, stem, file, result, sound, context, NULL, actorSpawn );
 }
 
 bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem, idFile *file,

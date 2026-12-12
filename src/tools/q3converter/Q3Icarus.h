@@ -45,6 +45,8 @@ enum opcode_t : uint32_t {
 	ID_DO		 = 42,
 	ID_DECLARE	 = 43,
 	ID_FREE		 = 44,
+	ID_SIGNAL	  = 46,
+	ID_WAITSIGNAL = 47,
 	ID_PLAY		 = 48,
 	ID_TAG		 = 49,
 	ID_EOF		 = 50
@@ -139,7 +141,7 @@ enum icarusSoundMode_t {
 typedef bool ( *icarusSound_t )( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
 								 void *context );
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
-						icarusSound_t sound = NULL, void *context = NULL );
+						icarusSound_t sound = NULL, void *context = NULL, bool actorSpawn = false );
 // Actor-owned spawn callback only.
 bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem, idFile *file,
 								   icarusTranslation_t &result );
