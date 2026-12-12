@@ -272,6 +272,13 @@ void idPlayer::UpdateAnimState( ) {
 		}
 	}
 	const char		 *usePose	   = forcePose != NULL ? forcePose : firing || rolling ? NULL : UpdateUsePose( );
+	const char		 *handPose	   = networkPlayer ? networkPlayer->ForceHandPose( ) : NULL;
+	if ( handPose ) {
+		torso = handPose;
+		if ( !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) ) {
+			legs = handPose;
+		}
+	}
 	const bool		  thermalReady = idStr::Cmp( torso, "BOTH_THERMAL_READY" ) == 0;
 	const int		  channels[]   = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
 	const char *const clips[]	   = { legs, torso };
@@ -303,7 +310,9 @@ void idPlayer::UpdateAnimState( ) {
 		const int  animation = animator.GetAnim( clips[ index ] );
 		const bool newShot	 = torsoChannel && firing && shotTime != spawnArgs.GetInt( "body_pose_shot", "-1000" );
 		if ( animation != 0 && ( newShot || animator.CurrentAnim( channel )->AnimNum( ) != animation ) ) {
-			if ( torsoChannel && torso == legs ) {
+			if ( clips[ index ] == handPose ) {
+				animator.PlayAnim( channel, animation, gameLocal.time, 100 );
+			} else if ( torsoChannel && torso == legs ) {
 				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 100 );
 				animator.CurrentAnim( channel )->AllowFrameCommands( false );
 			} else if ( ( !torsoChannel && legTransition ) || ( torsoChannel && ( firing || thermalReady ) ) ) {
@@ -324,6 +333,10 @@ void idPlayer::UpdateAnimState( ) {
 				animator.SetFrame( channel, animation, held );
 			}
 		}
+	}
+	if ( handPose && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_HAND slot=%d pose=%s\n", entityNumber,
+						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 	}
 	if ( airClip && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_AIR slot=%d time=%d start=%d request=%s legs=%s torso=%s\n", entityNumber, gameLocal.time, jumpStart, airClip,

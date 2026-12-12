@@ -147,7 +147,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=args.trick or 0, d_rejectFirstForceImpulse=int(args.reject),
+        server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=args.trick or args.push or args.pull or 0, d_rejectFirstForceImpulse=int(args.reject),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
@@ -163,13 +163,13 @@ def run(args):
                                               'waitMsec 920\nset in_presentationViewProbeAttack 0\nwaitMsec 500\n_impulse2\nwaitMsec 1400\n'
                                               'set in_presentationViewProbeAttack 1\nwaitMsec 1150\n'
                                               'set in_presentationViewProbeAttack 0\nwaitMsec 900\necho PREDICT_END\n')
-            if args.contact or args.push or args.throw_guard:
+            if args.contact or args.push or args.pull or args.throw_guard:
                 actions = "_impulse1\nwaitMsec 2000\n" if i == 1 else (
                     "_impulse2\nwaitMsec 1500\nset in_movementProbe _forward\nwaitMsec 300\n"
                     'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\n'
                     "waitMsec 2000\nset in_presentationViewProbeAttack 0\nwaitMsec 800\n")
-                if args.push and i == 2:
-                    actions = "_impulse54\nwaitMsec 1600\n"
+                if (args.push or args.pull) and i == 2:
+                    actions = f"_impulse{55 if args.pull else 54}\nwaitMsec 2000\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
             if args.trick:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
@@ -524,19 +524,34 @@ def run(args):
                 print("Life after Speed and death", active[0], rows[-1])
             print("Respawn checks passed. Closing loopback.")
             return
-        if args.push:
+        if args.push or args.pull:
+            rank = args.push or args.pull
+            impulse = 55 if args.pull else 54
+            pose = "BOTH_FORCEPULL" if args.pull else "BOTH_FORCEPUSH"
+            duration = 400 if args.pull else 1000
             server_data = log.read_text(errors="replace")
             owner_data = path.read_text(errors="replace")
+            victim = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             for data in (server_data, owner_data):
-                costs = re.findall(r"JKX_CAST slot=1 .*?replay=0 impulse=54 energy=(\d+)", data)
-                if costs != ["80"]:
-                    raise RuntimeError(f"Unexpected Push cost or duplicate command {costs}")
-            for data in (server_data, (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")):
-                positions = [float(y) for y in re.findall(r"JKX_MOVE client=0 .*? y=(-?[\d.]+)", data)]
-                if not positions or abs(positions[-1] - positions[0]) < 10:
-                    raise RuntimeError("No Push displacement")
-                print("Push displacement", positions[-1] - positions[0])
-            print("Push checks passed. Closing loopback.")
+                costs = re.findall(rf"JKX_CAST slot=1 .*?replay=0 impulse={impulse} energy=(\d+)", data)
+                if costs != ["80"] or f"JKX_HAND slot=1 pose={pose}" not in data:
+                    raise RuntimeError(f"Unexpected cast pose, cost or duplicate command {costs}")
+            hits = re.findall(rf"JKX_SHOVE slot=1 target=0 pull={int(bool(args.pull))} rank={rank} counter={rank} "
+                              rf"speed=16 vz=128.00 hand={duration} ready={duration + 200} frame=(\d+)", server_data)
+            if len(hits) != 1 or "JKX_SHOVE" in owner_data + victim:
+                raise RuntimeError("Expected one resisted shove on authority only")
+            frame = int(hits[0])
+            movement = r"JKX_MOVE client=0 .*?frame=(\d+) replay=0 .*?energy=(\d+) .*? y=(-?[\d.]+)"
+            rows = re.findall(movement, server_data)
+            before = next(float(y) for t, _, y in reversed(rows) if int(t) < frame)
+            caster = next(float(y) for t, _, y in re.findall(
+                movement.replace("client=0", "client=1"), server_data) if int(t) >= frame)
+            for data in (server_data, victim):
+                final = re.findall(movement, data)[-1]
+                delta = float(final[2]) - before
+                if int(final[1]) != 100 or (delta if args.pull else -delta) * (caster - before) <= 0 or f"JKX_HAND slot=0 pose={pose}" not in data:
+                    raise RuntimeError(f"Counter pose, energy or displacement mismatch {final}, delta {delta}")
+                print(pose, "rank", rank, "resisted displacement", delta)
             return
         if args.contact:
             data = log.read_text(errors="replace")
@@ -578,7 +593,8 @@ if __name__ == "__main__":
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout"))
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
-    scenario.add_argument("--push", action="store_true")
+    for power in ("--push", "--pull"):
+        scenario.add_argument(power, nargs="?", const=1, type=int, choices=(1, 2, 3))
     scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
     scenario.add_argument("--flips", action="store_true")
@@ -590,6 +606,6 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.trick or args.lock or args.contact or args.push or args.throw_guard:
+    if args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)
