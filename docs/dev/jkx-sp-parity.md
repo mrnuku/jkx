@@ -4238,3 +4238,7 @@ Outcast g_misc.cpp tests setTime strictly before level.time. JKX now uses the sa
 ## Animation library regression after upstream integration
 
 The JKX loader appended entries after Q4 switched lookup to name hashes. Both the alias and full-name index now receive library entries during parsing. In the 45-second bridge sample, lookup recovered 111 Luke and 129 Tavion bindings, including BOTH_PAIN2 and BOTH_PAIN3. The playback gate passed. No damaging exchange followed the ledge, so contact qualification failed independently. Repeat pit_saber_exchange.py with --native-only --require-library-moves --battle bridge or walkway. The new flag requires both actors to bind clips even when neither actor takes pain.
+
+## Inherited mesh replacement
+
+The first animation index correction exposed stale entries when replacing a parent mesh. Two automated requests crashed in GetSpecificAnim at module offset 0x3BAF7E. After rebuilding the indexes on inherited clip removal, the same Kejim Post officer fixture loaded, targeted Jan, counted ten positions including combat point 1478 and observed Bryar fire. Use tools/tests/kejim_npc_runtime.py --officer with the staged campaign and --q4 path. The earlier failed builds are not qualification baselines.

@@ -18,3 +18,11 @@ Source comparison against OpenJK 260c59c2. Read each row from the retail decisio
 Baseline Move gated rolls on ordinary zoom but did not check all three optics flags or the saber startup move. Retail also bypasses the clearance trace for a live player enemy. JKX has no direct equivalent of that selected enemy for free player movement. Keep native clearance until that relationship is defined. Test both start paths, diagonal input and ledges.
 
 P04 correction. Both entry paths now reject a new roll during a cut, startup, special torso animation, spinning legs or an active optic. The seven starts, all cuts, ready, recovery and independent vetoes are covered by SaberSweepTest. This tests the decision, not live clip timing.
+
+## Additional responsibility checks
+
+These are source comparisons. An entry naming a native service identifies where execution occurs. It does not qualify every caller or asset.
+
+| ID | Outcast | JKX or SDK | Decision and limits |
+|---|---|---|---|
+| PX01 | [`PM_SaberInAttack`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L606) | [`idDeclModelDef::LoadAnimationLibrary`](../../src/game/anim/Anim_Blend.cpp#L3065), [`idDeclModelDef::Parse`](../../src/game/anim/Anim_Blend.cpp#L3128), [`idDeclModelDef::RebuildAnimHashes`](../../src/game/anim/Anim_Blend.cpp#L2539) | Native dependency for animation-driven decisions. The default_imperial_model inherits base_security_officer_model, then replaces its mesh. Removing parent library clips invalidates both name-to-index chains. Rebuild once after the removals, before parsing overrides or querying clips. The officer fixture exercises this load. Neither clip numbers in the source files nor saved actor fields change. |
