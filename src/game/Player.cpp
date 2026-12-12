@@ -4454,7 +4454,7 @@ void idPlayer::RestorePersistantInfo( void ) {
 
 	// Authored JK2 startup grants any initial armor. Carried armor comes from the native inventory.
 	if ( !gameLocal.isMultiplayer && gameLocal.world != NULL && persistent.FindKey( "armor" ) == NULL &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		spawnArgs.SetInt( "armor", spawnArgs.GetInt( "start_armor" ) );
 	}
 	inventory.RestoreInventory( this, spawnArgs );

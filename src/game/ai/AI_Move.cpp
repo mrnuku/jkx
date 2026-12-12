@@ -1767,7 +1767,7 @@ bool idAI::UpdateCombatPoint( bool assigned ) {
 		 aifl.dead || aifl.scripted || CinematicOwnsBehavior( ) || gameLocal.inCinematic || LeaderOwnsMovement( ) ||
 		 move.fl.disabled || move.moveType == MOVETYPE_STATIC || combat.fl.ignoreEnemies ||
 		 spawnArgs.GetBool( "no_enemy_chase" ) || aas == NULL || gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		ReleaseCombatPoint( );
 		return false;
 	}
@@ -3894,7 +3894,7 @@ void idAI::AnimMove( void ) {
 		delta.Zero();
 	}
 	if ( move.moveCommand > NUM_NONMOVING_COMMANDS && gameLocal.world != NULL &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET && move.currentDirection == MOVEDIR_BACKWARD ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && move.currentDirection == MOVEDIR_BACKWARD ) {
 		const idAnim *back = animator.GetAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) );
 		if ( back != NULL && back->IsLibraryAnim( ) &&
 			 ( combat.tacticalCurrent != AITACTICAL_MOVE_FOLLOW || !idStr::Icmp( back->FullName( ), "BOTH_RUNBACK1" ) ||

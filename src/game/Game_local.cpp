@@ -1706,7 +1706,7 @@ const idDict &idGameLocal::GetPersistentPlayerInfo( int clientNum ) {
 	if ( ent && ent->IsType( idPlayer::GetClassType() ) ) {
 // RAVEN END
 		static_cast<idPlayer *>(ent)->SavePersistantInfo();
-		if ( gameTitle != jkx::TITLE_UNSET ) {
+		if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
 			persistentPlayerInfo[ clientNum ].Set( "mission_title", jkx::GameTitleName( gameTitle ) );
 		}
 	}
@@ -2373,13 +2373,12 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		mapResolveMsec = Sys_Milliseconds() - phaseStartMsec;
 	}
 	const idDict		  &mission = mapFile->GetEntity( 0 )->epairs;
-	const jkx::gameTitle_t mapTitle =
-		isMultiplayer ? jkx::TITLE_UNSET : jkx::ParseGameTitle( mission.GetString( "title" ) );
-	if ( gameTitle != jkx::TITLE_UNSET && gameTitle != mapTitle ) {
+	const jkx::gameTitle_t mapTitle = jkx::ParseGameTitle( mission.GetString( "title" ) );
+	if ( CampaignTitle( ) != jkx::TITLE_UNSET && gameTitle != mapTitle ) {
 		Error( "Saved title %s does not match map %s", jkx::GameTitleName( gameTitle ), mapName );
 	}
 	gameTitle = mapTitle;
-	if ( gameTitle != jkx::TITLE_UNSET ) {
+	if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		Printf( "Mission title %s map %s\n", jkx::GameTitleName( gameTitle ), mapName );
 		for ( int i = 0; i < MAX_CLIENTS; ++i ) {
 			const char *from = persistentPlayerInfo[ i ].GetString( "mission_title" );
@@ -2521,7 +2520,7 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		gravity.Set( 0, 0, -g_mp_gravity.GetFloat() );
 	} else {
 		const idDict &worldArgs = mapFile->GetEntity( 0 )->epairs;
-		if ( gameTitle != jkx::TITLE_UNSET ) {
+		if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
 			gravityBeforeOutcastMap = g_gravity.GetString( );
 			g_gravity.SetFloat( worldArgs.GetFloat( "gravity", "800" ) );
 		}
@@ -6974,7 +6973,7 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		// the ones the player holds (a given objective's entity removes
 		// itself, so after a savegame load only the inventory names it).
 		int images = 0;
-		if ( world != NULL && gameLocal.gameTitle == jkx::GAME_JK2 ) {
+		if ( world != NULL && gameLocal.CampaignTitle( ) == jkx::GAME_JK2 ) {
 			const idDict *presentation = FindEntityDefDict( "jk2_presentation", false );
 			if ( presentation != NULL ) {
 				for ( const idKeyValue *image = presentation->MatchPrefix( "image_" ); image != NULL;

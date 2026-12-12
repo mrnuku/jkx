@@ -72,7 +72,7 @@ idPlayerStart::idPlayerStart( void ) {
 void idPlayerStart::Event_ActivateSpawnTargets( idEntity *activator ) {
 	const char *target = spawnArgs.GetString( "spawn_target" );
 	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		ActivateTargets( activator );
 		return;
 	}
@@ -680,7 +680,7 @@ idDamagable::BecomeBroken
 */
 void idDamagable::BecomeBroken( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "breakable" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		if ( spawnArgs.GetBool( "broken" ) ) {
 			return;
 		}
@@ -2717,7 +2717,7 @@ idStaticEntity::Event_Activate
 void idStaticEntity::Event_Activate( idEntity *activator ) {
 	const char *alternate = spawnArgs.GetString( "model_alternate" );
 	if ( alternate[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		// Native entity saves already persist the current render model.
 		const bool usingAlternate =
 			renderEntity.hModel != NULL && idStr::Icmp( renderEntity.hModel->Name( ), alternate ) == 0;
@@ -2731,7 +2731,7 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 	}
 	const char *securityKey = spawnArgs.GetString( "security_key" );
 	if ( securityKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle == jkx::GAME_JK2 ) {
+		 gameLocal.CampaignTitle( ) == jkx::GAME_JK2 ) {
 		if ( !fl.usable || spawnArgs.GetBool( "inactive" ) || activator == NULL ||
 			 !activator->IsType( idPlayer::Type ) ) {
 			return;
@@ -2750,7 +2750,7 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		return;
 	}
 	if ( spawnArgs.GetBool( "player_use_brush" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		const int cooldown = spawnArgs.GetInt( "use_cooldown_ms" );
 		if ( cooldown > 0 ) {
 			if ( !IsHidden( ) && gameLocal.time >= spawnArgs.GetInt( "use_ready_at" ) ) {
@@ -2771,7 +2771,7 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		return;
 	}
 	if ( spawnArgs.GetBool( "toggle_brush_output" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		if ( usableFiring ) {
 			return;
 		}
@@ -2791,7 +2791,7 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 	}
 	const char *visibilityGroup = spawnArgs.GetString( "visibility_group" );
 	if ( visibilityGroup[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle == jkx::GAME_JK2 ) {
+		 gameLocal.CampaignTitle( ) == jkx::GAME_JK2 ) {
 		for ( idEntity *other = gameLocal.spawnedEntities.Next( ); other != NULL; other = other->spawnNode.Next( ) ) {
 			if ( other != this &&
 				 idStr::Cmp( other->spawnArgs.GetString( "visibility_group" ), visibilityGroup ) == 0 ) {
@@ -2803,7 +2803,7 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 	}
 	const int endFrame = spawnArgs.GetInt( "anim_end" );
 	if ( spawnArgs.GetBool( "shader_frames" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		if ( usableFiring ) {
 			return;
 		}

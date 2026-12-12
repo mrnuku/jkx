@@ -1,6 +1,6 @@
 static idEntity *FindAffectReceiver( const char *target ) {
 	// The source game assigns this script alias to the single-player client.
-	const char *playerName = gameLocal.gameTitle == jkx::GAME_JK3 ? "player" : "kyle";
+	const char *playerName = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "player" : "kyle";
 	idEntity   *receiver   = idStr::Icmp( target, playerName ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
 	for ( int i = 0; receiver == NULL && i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
@@ -126,7 +126,7 @@ void idEntity::Event_InsertAffect( const char *target, const char *callback, con
 
 void idEntity::Event_FlushActor( ) {
 	if ( idThread::CurrentThread( ) == NULL || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 !IsType( idAI::Type ) || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 !IsType( idAI::Type ) || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		gameLocal.Error( "JKX actor FLUSH requires a JK2 single-player actor" );
 		return;
 	}

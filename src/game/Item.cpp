@@ -902,7 +902,7 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 
 	const int battery = spawnArgs.GetInt( "battery_pickup" );
 	if ( battery > 0 && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		const int maximum = 2500;
 		const int charge  = idMath::ClampInt( 0, maximum, player->spawnArgs.GetInt( "battery_charge", "2500" ) );
 		if ( charge == maximum ) {

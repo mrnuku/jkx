@@ -854,6 +854,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3mp | [references/OpenJK/codemp/botlib/l_struct.h](../../references/OpenJK/codemp/botlib/l_struct.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 9 |
 | jk3mp | [references/OpenJK/codemp/botlib/l_utils.h](../../references/OpenJK/codemp/botlib/l_utils.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/GameTitle.h](../../src/game/jkx/GameTitle.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 2 | 0 | — | 0 |
+| JKX | [src/game/jkx/GameVariant.h](../../src/game/jkx/GameVariant.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 3 | 0 | — | 0 |
 | JKX | [src/game/jkx/OutcastRandom.h](../../src/game/jkx/OutcastRandom.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 2 | 0 | — | 0 |
 | JKX | [src/game/jkx/ai/ActorShock.h](../../src/game/jkx/ai/ActorShock.h) | [npc](jkx-npc-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 0 |
 | JKX | [src/game/jkx/ai/AlertEvents.cpp](../../src/game/jkx/ai/AlertEvents.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 14 | 11 | — | 4 |
@@ -1090,7 +1091,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/Entity.h](../../src/game/Entity.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 29 | 0 | 0 | 80 |
 | SDK delta | [src/game/Game.h](../../src/game/Game.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 6 | 0 | 0 | 44 |
 | SDK delta | [src/game/Game_local.cpp](../../src/game/Game_local.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 321 | 11 | 16 | 69 |
-| SDK delta | [src/game/Game_local.h](../../src/game/Game_local.h) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 88 | 1 | 0 | 321 |
+| SDK delta | [src/game/Game_local.h](../../src/game/Game_local.h) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 90 | 1 | 2 | 321 |
 | SDK delta | [src/game/IK.cpp](../../src/game/IK.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 28 | 5 | 3 | 0 |
 | SDK delta | [src/game/Item.cpp](../../src/game/Item.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 100 | 8 | 4 | 4 |
 | SDK delta | [src/game/Item.h](../../src/game/Item.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 5 | 0 | 1 | 42 |
@@ -1159,7 +1160,8 @@ Cited counts function starts with an exact line reference in the subsystem cross
 
 These links identify the exact coverage boundary even in files with a crosswalk. A function may be covered indirectly through a caller or a broader finding. The links here are excluded from the citation totals.
 
-- `GameTitle.h` [`ParseGameTitle`](../../src/game/jkx/GameTitle.h#L11), [`GameTitleName`](../../src/game/jkx/GameTitle.h#L21)
+- `GameTitle.h` [`ParseGameTitle`](../../src/game/jkx/GameTitle.h#L5), [`GameTitleName`](../../src/game/jkx/GameTitle.h#L15)
+- `GameVariant.h` [`GameVariant`](../../src/game/jkx/GameVariant.h#L18), [`CampaignTitle`](../../src/game/jkx/GameVariant.h#L29), [`EffectiveTitle`](../../src/game/jkx/GameVariant.h#L33)
 - `OutcastRandom.h` [`RandomInteger`](../../src/game/jkx/OutcastRandom.h#L7), [`RandomFloat`](../../src/game/jkx/OutcastRandom.h#L16)
 - `ai/ActorShock.h` [`PresentActorShock`](../../src/game/jkx/ai/ActorShock.h#L6)
 - `ai/AlertEvents.cpp` [`HasOwner`](../../src/game/jkx/ai/AlertEvents.cpp#L93), [`DistanceSquared`](../../src/game/jkx/ai/AlertEvents.cpp#L99), [`ClearLOS`](../../src/game/jkx/ai/AlertEvents.cpp#L110)

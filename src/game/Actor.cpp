@@ -2612,7 +2612,7 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 	const bool comlink = hand == 0 && idStr::Icmp( prop, "comlink" ) == 0;
 	const bool crystal = hand == 1 && idStr::Icmp( prop, "crystal" ) == 0;
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || health <= 0 || !cinematic ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET || !spawnArgs.GetBool( "cinematic_hand_props" ) ||
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !spawnArgs.GetBool( "cinematic_hand_props" ) ||
 		 ( hand != 0 && hand != 1 ) || ( !remove && !comlink && !crystal && !datapad ) ) {
 		gameLocal.Warning( "JKX_CINEMATIC_PROP_INVALID on '%s' (hand %d, prop '%s')", GetName( ), hand, prop );
 		idThread::ReturnInt( 0 );

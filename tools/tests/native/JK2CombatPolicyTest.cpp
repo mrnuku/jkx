@@ -1,3 +1,17 @@
+#include "src/game/jkx/GameVariant.h"
+using jkx::gameVariant_t;
+static_assert( jkx::GameVariant( jkx::GAME_JK2, false ) == gameVariant_t::JK2SP );
+static_assert( jkx::GameVariant( jkx::GAME_JK2, true ) == gameVariant_t::JK2MP );
+static_assert( jkx::GameVariant( jkx::GAME_JK3, false ) == gameVariant_t::JK3SP );
+static_assert( jkx::GameVariant( jkx::GAME_JK3, true ) == gameVariant_t::JK3MP );
+static_assert( jkx::GameVariant( jkx::TITLE_UNSET, true ) == gameVariant_t::NONE );
+static_assert( jkx::GameVariant( jkx::TITLE_UNSET, false ) == gameVariant_t::NONE );
+static_assert( jkx::CampaignTitle( jkx::GAME_JK3, true ) == jkx::TITLE_UNSET );
+static_assert( jkx::CampaignTitle( jkx::GAME_JK2, true ) == jkx::TITLE_UNSET );
+static_assert( jkx::EffectiveTitle( jkx::GAME_JK3, jkx::GAME_JK2 ) == jkx::GAME_JK2 );
+static_assert( jkx::EffectiveTitle( jkx::GAME_JK2, jkx::TITLE_UNSET ) == jkx::GAME_JK2 );
+static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TITLE_UNSET );
+
 #include "../../../src/game/jkx/entity/StationPolicy.h"
 #include "../../../src/game/jkx/ai/GalakShield.h"
 #include "../../../src/game/jkx/ai/ProbeFlight.h"

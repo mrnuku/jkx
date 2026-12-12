@@ -672,7 +672,7 @@ void idMover::Killed( idEntity *inflictor, idEntity *attacker, int damage, const
 	fl.takedamage = false;
 	const char *splash = spawnArgs.GetString( "mover_death_damage" );
 	if ( splash[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		idVec3 origin = GetPhysics( )->GetOrigin( );
 		origin.z	  = GetPhysics( )->GetAbsBounds( ).GetCenter( ).z;
 		GetPhysics( )->SetContents( 0 );
@@ -1502,7 +1502,7 @@ void idMover::Event_StartRoff( int clip ) {
 	const bool		hall160		   = hall && spawnArgs.GetBool( "roff_hall160" );
 	const int		expectedFrames = hall ? ( hall160 ? 160 : 100 ) : ( clip == 0 ? 60 : 40 );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || caller == NULL ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET || !spawnArgs.GetBool( "roff_mover" ) || clip < 0 ||
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !spawnArgs.GetBool( "roff_mover" ) || clip < 0 ||
 		 clip > ( hall ? 0 : 1 ) || ( spawnArgs.GetBool( "roff_hall_break" ) && ( !hall || IsHidden( ) ) ) ||
 		 spawnArgs.GetInt( va( "roff_%d_frames", clip ) ) !=
 			 ( spawnArgs.GetBool( "roff_hall_break" ) ? 60 : expectedFrames ) ||
@@ -2031,7 +2031,7 @@ void idMover::Event_Activate( idEntity *activator ) {
 		return;
 	}
 	if ( spawnArgs.GetBool( "roff_hall_break" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		if ( spawnArgs.GetBool( "roff_complete" ) ) {
 			Hide( );
 		}
@@ -3794,7 +3794,7 @@ idMover_Binary::Event_MatchActivateTeam
 static void ActivateDoorTarget( idMover_Binary &door, const char *key ) {
 	const char *target = door.spawnArgs.GetString( key );
 	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
 	idEntity *activator = door.GetActivator( );
@@ -4668,7 +4668,7 @@ void idDoor::Spawn( void ) {
 	abs_movedir[2] = idMath::Fabs( movedir[ 2 ] );
 	size = GetPhysics()->GetAbsBounds()[1] - GetPhysics()->GetAbsBounds()[0];
 	if ( spawnArgs.GetBool( "unpadded_travel" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		const idBounds &localBounds = GetPhysics( )->GetBounds( );
 		size						= localBounds[ 1 ] - localBounds[ 0 ];
 	}
@@ -5415,7 +5415,7 @@ void idDoor::Event_Activate( idEntity *activator ) {
 	int old_lock;
 	const char *supplyKey = spawnArgs.GetString( "supply_inventory_name" );
 	if ( supplyKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		if ( activator == NULL || !activator->IsType( idPlayer::Type ) || spawnArgs.GetBool( "supply_opened" ) ||
 			 GetMoverState( ) != MOVER_POS1 || gameLocal.time < spawnArgs.GetInt( "supply_retry_at" ) ) {
 			return;

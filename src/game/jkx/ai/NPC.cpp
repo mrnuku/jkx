@@ -1011,7 +1011,7 @@ void jkxNPC::UpdateWaypointOrder( ) {
 void jkxNPC::BindVoiceProfile( ) {
 	const char *profile = spawnArgs.GetString( "voice_profile" );
 	if ( profile[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const idDict *voice = gameLocal.FindEntityDefDict( va( "voice_%s", profile ), false );
@@ -1093,7 +1093,7 @@ void jkxNPC::UpdateFace( ) {
 	const idDeclModelDef *model = animator.ModelDef( );
 	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || IsHidden( ) || head.GetEntity( ) != NULL ||
 		 model == NULL || model->NumJointsOnChannel( ANIMCHANNEL_HEAD ) == 0 ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const jointHandle_t face = animator.GetJointHandle( "face" );
@@ -1250,7 +1250,7 @@ idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 void jkxNPC::RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !player || ( attacker != player && &victim != player ) || !attacker || gameLocal.isMultiplayer ||
-		 !gameLocal.world || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const bool incoming = &victim == player;
@@ -1800,7 +1800,8 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 }
 
 bool jkxNPC::RangedChaseEnabled( ) const {
-	return !spawnArgs.GetBool( "no_enemy_chase" ) && gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
+	return !spawnArgs.GetBool( "no_enemy_chase" ) && gameLocal.world != NULL &&
+		   gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 }
 
 void jkxNPC::Event_HoldAnim( ) {
@@ -1882,7 +1883,7 @@ bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 }
 
 static idEntity *FindActorTarget( const char *target ) {
-	const char *playerName	= gameLocal.gameTitle == jkx::GAME_JK3 ? "player" : "kyle";
+	const char *playerName	= gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "player" : "kyle";
 	idEntity   *destination = idStr::Icmp( target, playerName ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
 	for ( int i = 0; destination == NULL && i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
@@ -2514,7 +2515,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 
 idEntity *jkxNPC::FindNavGoal( const char *goalName ) {
 	if ( goalName[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return NULL;
 	}
 	// Difficulty filtering can leave holes before an authored marker's entity slot.

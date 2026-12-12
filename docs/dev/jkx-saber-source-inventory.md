@@ -1101,11 +1101,11 @@ Declaration, data table or other file-level reference.
 | Line | Definition | Crosswalk |
 |---:|---|---|
 | 1393 | [`idGameLocal::SaveGame`](../../src/game/Game_local.cpp#L1393) | Calls [`jkxWeaponSaber::StorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1202) |
-| 3306 | [`idGameLocal::InitFromSaveGame`](../../src/game/Game_local.cpp#L3306) | — |
-| 5278 | [`idGameLocal::MenuFrame`](../../src/game/Game_local.cpp#L5278) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2725) |
-| 5286 | [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5286) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2725) |
-| 8960 | [`idGameLocal::RadiusDamage`](../../src/game/Game_local.cpp#L8960) | — |
-| 12610 | [`idGameLocal::HitScan`](../../src/game/Game_local.cpp#L12610) | Calls [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3249) |
+| 3305 | [`idGameLocal::InitFromSaveGame`](../../src/game/Game_local.cpp#L3305) | — |
+| 5277 | [`idGameLocal::MenuFrame`](../../src/game/Game_local.cpp#L5277) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2725) |
+| 5285 | [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5285) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2725) |
+| 8959 | [`idGameLocal::RadiusDamage`](../../src/game/Game_local.cpp#L8959) | — |
+| 12609 | [`idGameLocal::HitScan`](../../src/game/Game_local.cpp#L12609) | Calls [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3249) |
 
 ### [src/game/Player.cpp](../../src/game/Player.cpp)
 
@@ -1531,8 +1531,8 @@ Declaration, data table or other file-level reference.
 | 1250 | [`jkxNPC::RecordPlayerOpponent`](../../src/game/jkx/ai/NPC.cpp#L1250) | — |
 | 1657 | [`jkxNPC::CheckEnemyStealth`](../../src/game/jkx/ai/NPC.cpp#L1657) | [M133](#m133) · Already aligned |
 | 1742 | [`jkxNPC::CheckForEnemy`](../../src/game/jkx/ai/NPC.cpp#L1742) | — |
-| 2238 | [`jkxNPC::Event_SetActor`](../../src/game/jkx/ai/NPC.cpp#L2238) | — |
-| 3186 | [`jkxNPC::ApplySaberShoveDelta`](../../src/game/jkx/ai/NPC.cpp#L3186) | — |
+| 2239 | [`jkxNPC::Event_SetActor`](../../src/game/jkx/ai/NPC.cpp#L2239) | — |
+| 3187 | [`jkxNPC::ApplySaberShoveDelta`](../../src/game/jkx/ai/NPC.cpp#L3187) | — |
 
 ### [src/game/jkx/ai/NPC.h](../../src/game/jkx/ai/NPC.h)
 
