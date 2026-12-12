@@ -758,7 +758,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("cast", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("cast", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -773,7 +773,7 @@ def main():
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
-                         cinematics=args.step == "grid")
+                         cinematics=args.step in ("grid", "restore-grid"))
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
         if re.search(r"\*{3,}\s+leaked|(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):
             raise RuntimeError(f"Check {label} diagnostics")
@@ -970,6 +970,23 @@ def main():
             raise RuntimeError(f"Check flood and AAS for {stem}")
         for suffix in ("proc", "cm", "aas32"):
             require_file(maps / f"{stem}.{suffix}")
+    elif args.step == "restore-grid":
+        receipt = ROOT / ".tmp/jkx" / f"{stem}-published.json"
+        previous = json.loads(receipt.read_text(encoding="utf-8"))
+        installed = RUNTIME / "jkx"
+        game = PROFILE / "jkx"
+        prefix = f"maps/jk3/{stem}."
+        keys = [prefix + suffix for suffix in ("lightgrid", "lightgridpack")]
+        for suffix in ("map", "proc", "cm", "aas32", "script"):
+            key = prefix + suffix
+            if (game / key).exists() or sha256((installed / key).read_bytes()).hexdigest() != previous[key]:
+                raise ValueError(f"Changed or shadowed scene file {key}")
+        for key in keys:
+            dest = installed / key
+            if key not in previous or dest.exists() or dest.resolve() != dest:
+                raise FileExistsError(f"Expected missing owned grid {key}")
+        print(bake_scene_grid(run, PROFILE, stem, compiled_proc=installed / (prefix + "proc"), bounces=args.bounces))
+        promote_scene(game, installed, keys, previous, receipt)
     elif args.step == "grid":
         print(bake_scene_grid(run, PROFILE, stem, bounces=args.bounces))
     elif args.step == "inventory":
