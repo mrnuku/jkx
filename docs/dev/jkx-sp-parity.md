@@ -4384,3 +4384,5 @@ The Release client ran Kejim Post → Yavin1b → Yavin1b save/restore → Pit �
 **2026-12-12 · Student cast follow-up.** The previous failures for #71–79 are resolved. All twelve variants converted. The full opening ran through the three movies and reached live Rosh on Yavin1b without failed spawns or unresolved student targets. After adding explicit shadow flags, the native material fixture and the automatic skip run passed. All 231 student output hashes matched. Shadow appearance and the remaining skip timings have not been visually qualified. The separate howlerwaitspawn target remains unresolved.
 
 **Yavin timing.** The nine-root native VM test passed with no implicit speech waits in the opening. BOTH_CIN_10 and BOTH_CIN_11 now lead directly into authored 20.75 and 4.9 second waits. Runtime staging follows the scene rebuild.
+
+**Academy face bindings.** Release build and generation of 19 head-channel declarations passed. Facial motion still requires live amplitude and joint evidence.

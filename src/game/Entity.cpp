@@ -6308,19 +6308,19 @@ idEntity::Event_StartSoundShader
 ================
 */
 void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
-	static const char	 convertedSoundPath[] = "sound/jk2/";
-	const idSoundShader *shader				  = declManager->FindSound( soundName );
-	const bool jk2Voice = channel == SND_CHANNEL_VOICE && shader != NULL &&
-						  idStr::IcmpnPath( soundName, convertedSoundPath, sizeof( convertedSoundPath ) - 1 ) == 0 &&
-						  gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
+	const idSoundShader *shader			= declManager->FindSound( soundName );
+	const bool			 convertedVoice = channel == SND_CHANNEL_VOICE && shader != NULL && gameLocal.world != NULL &&
+										  gameLocal.gameTitle != jkx::TITLE_UNSET &&
+										  ( idStr::IcmpnPath( soundName, "sound/jk2/", 10 ) == 0 ||
+											idStr::IcmpnPath( soundName, "sound/jk3/", 10 ) == 0 );
 	const s_channelType soundChannel = static_cast<s_channelType>( channel );
 	int					length		 = 0;
-	StartSoundShader( shader, soundChannel, jk2Voice ? SSF_IS_VO | SSF_NO_OCCLUSION : 0, false, &length );
+	StartSoundShader( shader, soundChannel, convertedVoice ? SSF_IS_VO | SSF_NO_OCCLUSION : 0, false, &length );
 
-	// An implicit converted shader represents JK2's ordinary CHAN_VOICE.
+	// An implicit converted shader represents Raven's ordinary CHAN_VOICE.
 	// Raven's mixer gives it 256 * 3 full-volume units, then falls off over
 	// 1 / 0.0008 units. Explicit attenuated and global shaders own their range.
-	if ( jk2Voice && length > 0 && shader->IsImplicit( ) ) {
+	if ( convertedVoice && length > 0 && shader->IsImplicit( ) ) {
 		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
 		if ( emitter != NULL ) {
 			soundShaderParms_t voiceRange = { };
