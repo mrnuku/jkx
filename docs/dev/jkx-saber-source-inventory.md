@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP held moves and contact
+
+The JK2MP owner starts cuts through the shared controller. Snapshots carry move, timing, style, channel choice, rate and chain count. Remote poses bind without invoking swing audio during snapshot reads. Only the server submits blade sweeps. Free-for-all players can oppose each other even when the SDK team number matches. The Pit contact check reproduced the solid player box shortening the blade to 0.1 units with no hit. Using native posed combat instead yielded a cut at 17904 ms and health 100 to 57 on both the server and victim. This exercises the shared contact rules. Retail MP damage balance, paired contests, disarms and flight remain open.
+
 ## Multiplayer prediction ownership
 
 JK2MP PM_WeaponLightsaber (bg_saber.c:1143) selects moves during command simulation. Keep contacts and paired lock outcomes authoritative. Academy needs both saber definitions, blade activation masks, staff and dual styles and configuration-dependent transitions before enabling prediction.

@@ -677,12 +677,20 @@ bool HeldGuardsMeet( const heldBlade_t &sweep, const heldBlade_t &other, float s
 		   SweepTrianglesMeet( a[ 1 ], b[ 0 ] ) || SweepTrianglesMeet( a[ 1 ], b[ 1 ] );
 }
 
+static bool SaberAllies( const idActor &first, const idActor &second ) {
+	if ( gameLocal.isMultiplayer && first.IsType( idPlayer::Type ) && second.IsType( idPlayer::Type ) ) {
+		return first.GetInstance( ) != second.GetInstance( ) ||
+			   ( gameLocal.IsTeamGame( ) && first.team == second.team );
+	}
+	return jkxJedi::AreAllies( first, second );
+}
+
 void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		const heldBlade_t &other = heldBlades[ i ];
 		idActor			  *guard = other.actor.GetEntity( );
-		if ( !guard || guard == sweep.actor.GetEntity( ) || jkxJedi::AreAllies( *guard, *sweep.actor.GetEntity( ) ) ||
+		if ( !guard || guard == sweep.actor.GetEntity( ) || SaberAllies( *guard, *sweep.actor.GetEntity( ) ) ||
 			 other.controller->Blocking( ) == BLK_NO ||
 			 jk2::InKnockdown( *guard->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
 			continue;
@@ -870,7 +878,7 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 	for ( int i = 0; pass.thrown && i < heldBlades.Num( ); ++i ) {
 		const heldBlade_t &other = heldBlades[ i ];
 		idActor			  *guard = other.actor.GetEntity( );
-		if ( guard == NULL || guard == owner || jkxJedi::AreAllies( *guard, *owner ) ) {
+		if ( guard == NULL || guard == owner || SaberAllies( *guard, *owner ) ) {
 			continue;
 		}
 		idVec3		cross;
@@ -920,7 +928,14 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 			continue;
 		}
 		// Outcast protects the player from an ally's accidental hit, but allows direct hits on allied NPCs.
-		if ( victim->IsType( idActor::Type ) && owner->team == static_cast<idActor *>( victim )->team ) {
+		if ( gameLocal.isMultiplayer && victim->IsType( idPlayer::Type ) ) {
+			const idPlayer *opponent = static_cast<idPlayer *>( victim );
+			if ( opponent->spectating || opponent->GetInstance( ) != owner->GetInstance( ) ||
+				 ( gameLocal.IsTeamGame( ) && opponent->team == owner->team &&
+				   !gameLocal.serverInfo.GetBool( "si_teamDamage" ) ) ) {
+				continue;
+			}
+		} else if ( victim->IsType( idActor::Type ) && owner->team == static_cast<idActor *>( victim )->team ) {
 			if ( owner->team != TEAM_MARINE ||
 				 ( victim->IsType( idPlayer::Type ) &&
 				   ( !owner->IsType( idAI::Type ) || static_cast<idAI *>( owner )->GetEnemy( ) != victim ) ) ) {
@@ -1555,8 +1570,8 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		guardClip.Unlink( );
 		return;
 	}
-	if ( gameLocal.isClient || gameLocal.isMultiplayer || !gameLocal.isNewFrame ||
-		 lastBladeFrame == gameLocal.framenum ) {
+	if ( gameLocal.isClient || ( gameLocal.isMultiplayer && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) ||
+		 !gameLocal.isNewFrame || lastBladeFrame == gameLocal.framenum ) {
 		return;
 	}
 	// Rotation about the hand can move the tip by two blade lengths in one damage pass.

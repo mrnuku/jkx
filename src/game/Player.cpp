@@ -4084,8 +4084,11 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 		}
 	}
 
-	// Force players to use bounding boxes when in multiplayer
-	if ( gameLocal.isMultiplayer ) {
+	// JK2MP traces the posed player. A solid combat box would block the wrist as world geometry.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		use_combat_bbox = false;
+		LinkCombat( );
+	} else if ( gameLocal.isMultiplayer ) {
 		use_combat_bbox = true;
 
 		// Make sure the combat model is unlinked
@@ -12377,6 +12380,10 @@ void idPlayer::PerformImpulse( int impulse ) {
 		ClientSendEvent( EVENT_IMPULSE, &msg );
 	}
 
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse == IMPULSE_2 && currentWeapon == IMPULSE_2 &&
+		 idealWeapon == currentWeapon && weapon && weapon->ToggleSaber( ) ) {
+		return;
+	}
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse >= JK2_FORCE_PUSH_IMPULSE &&
 		 impulse <= JK2_MIND_TRICK_IMPULSE ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ForceImpulse( impulse );

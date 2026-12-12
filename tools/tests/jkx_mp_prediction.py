@@ -95,9 +95,15 @@ def check_combat(path, server, slot):
         ammo = [int(a) for a in re.findall(rf"JKX_TRIGGER slot={slot} .*?weapon=1 ammo=(\d+)", data)]
         if not ammo or ammo[-1] >= ammo[0]:
             raise RuntimeError(f"E-11 did not spend ammunition on {trace}")
-        results.append((casts, settled, ammo[-1]))
+        strikes = set(re.findall(rf"JKX_CUT slot={slot} .*?move=(\d+) start=(\d+) end=(\d+) phase=2", data))
+        if not strikes:
+            raise RuntimeError(f"No saber strike on {trace}")
+        results.append((casts, settled, ammo[-1], strikes))
     client, authority = results
     print("speed energy", client[0], authority[0], "E-11 remaining", client[2], authority[2])
+    print("Saber strike move, start and end", client[3], authority[3])
+    if not client[3] & authority[3]:
+        raise RuntimeError("No matching authoritative saber strike")
     common = sorted(client[1].keys() & authority[1].keys())
     if not common or client[1][common[-1]] != authority[1][common[-1]] or client[2] != authority[2]:
         raise RuntimeError("Force or ammo did not reconcile")
@@ -120,7 +126,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        server, log = launch(args, "server", dict(net_port=28990, net_serverDedicated=1, si_pure=0,
+        server, log = launch(args, "server", dict(net_port=28990, d_saberBattleLog=int(args.contact), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_warmup=0, bot_minPlayers=0), ["+spawnServer", MAP])
         jobs.append(server)
         wait(server, log, "Server spawned on port 28990")
@@ -132,7 +138,15 @@ def run(args):
                                               'set in_movementProbe ""\nwaitMsec 2000\n_impulse56\nwaitMsec 500\n'
                                               '_impulse56\nwaitMsec 1400\n_impulse56\nwaitMsec 800\n'
                                               '_impulse1\nwaitMsec 1200\nset in_presentationViewProbeAttack 1\n'
-                                              'waitMsec 920\nset in_presentationViewProbeAttack 0\nwaitMsec 500\necho PREDICT_END\n')
+                                              'waitMsec 920\nset in_presentationViewProbeAttack 0\nwaitMsec 500\n_impulse2\nwaitMsec 1400\n'
+                                              'set in_presentationViewProbeAttack 1\nwaitMsec 1150\n'
+                                              'set in_presentationViewProbeAttack 0\nwaitMsec 900\necho PREDICT_END\n')
+            if args.contact:
+                actions = "_impulse1\nwaitMsec 2000\n" if i == 1 else (
+                    "_impulse2\nwaitMsec 1500\nset in_movementProbe _forward\nwaitMsec 300\n"
+                    'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\n'
+                    "waitMsec 2000\nset in_presentationViewProbeAttack 0\nwaitMsec 800\n")
+                (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
             proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                 net_forceDrop=args.drop, net_forceSeed=40708,
@@ -141,6 +155,16 @@ def run(args):
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
         wait(proc, path, "PREDICT_END", server=server)
+        if args.contact:
+            data = log.read_text(errors="replace")
+            health = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", data)]
+            remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            observed = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", remote)]
+            if (not health or not observed or min(health) >= health[0] or min(observed) != min(health)
+                    or "JKX_REMOTE slot=1 " not in remote or "SABER_CUT_CONTACT " not in data):
+                raise RuntimeError("Missing server damage or remote saber playback")
+            print("Remote saber observed, server and victim health", health[0], min(health), "closing loopback")
+            return
         for slot in range(args.clients):
             path = OUT / f"client{slot+1}/jkx/logs/prediction.log"
             if "cannot be changed in multiplayer" in path.read_text(errors="replace"):
@@ -167,4 +191,8 @@ if __name__ == "__main__":
     parser.add_argument("--x", type=int, required=True, help="Secondary display window X")
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
-    run(parser.parse_args())
+    parser.add_argument("--contact", action="store_true")
+    args = parser.parse_args()
+    if args.contact:
+        args.clients = 2
+    run(args)

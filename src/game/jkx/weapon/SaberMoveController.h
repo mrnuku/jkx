@@ -35,6 +35,17 @@ public:
 	}
 
 	void Reset( );
+
+	int ChainCount( ) const {
+		return saberAttackChainCount;
+	}
+
+	void RestoreMove( jkx::saberMoveName_t move, int start, int end, int chain ) {
+		current				  = move;
+		startTime			  = start;
+		endTime				  = end;
+		saberAttackChainCount = chain;
+	}
 	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow );
 	bool SubmitThrow( idActor &actor, const idVec3 &hilt, const idVec3 &base, const idVec3 &tip, const idVec3 &oldBase,
 					  const idVec3 &oldTip, bool previous, bool returning );
