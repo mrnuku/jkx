@@ -876,8 +876,8 @@ def main() -> None:
             "openq4_testInput 650 forward 127 run", "waitMsec 10850", "testMission q3_stage_speaker_644",
             """script 'sys.println("BASE_ALERT " + $player1.jkxTestFloatVar("base_alerted", 17, 1))'""",
             # Approach the console on foot so a surviving booth officer can block Kyle normally.
-            "setviewpos 1200 -176 -561 0", "waitMsec 350", "openq4_testInput 340 forward 127 run",
-            "waitMsec 550", "openq4_testInput 335 right 127 run",
+            # Enter on the console side of the booth, clear of the alarm officer's return lane.
+            "setviewpos 1262 -176 -561 0", "waitMsec 1240", "openq4_testInput 335 right 127 run",
             "waitMsec 700", "getviewpos", "script \"$player1.setViewAngles('0 270 0')\"",
             "openq4_testInput 260 forward 127 use",
             "waitMsec 1000", "openq4_testInput 250 use", "waitMsec 23500", "testMission q3_stage_speaker_644",
