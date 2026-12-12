@@ -777,3 +777,5 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `weapon/WeaponPresentation.cpp` [`jkxWeaponPresentation::~jkxWeaponPresentation`](../../src/game/jkx/weapon/WeaponPresentation.cpp#L7)
 - `weapon/WeaponPresentation.h` [`jkxWeaponPresentation`](../../src/game/jkx/weapon/WeaponPresentation.h#L6), [`HasCharge`](../../src/game/jkx/weapon/WeaponPresentation.h#L12), [`jkxWeaponPresentation`](../../src/game/jkx/weapon/WeaponPresentation.h#L25)
 - `weapon/WeaponSaber.cpp` [`jkxWeaponSaber::ExtinguishForMeditation`](../../src/game/jkx/weapon/WeaponSaber.cpp#L551)
+
+The Academy scene inventory now separates raw script references from actual runner callbacks. Run `tools/build/convert_yavin.py` with the installed roots, `--map yavin1` or `--map yavin1b`, and `inventory` to refresh `.tmp/jkx/<map>.json`. Read `sourceBindings`, `programDependencies`, `programOpcodes`, `entityScriptReferences`, `scriptRunners` and `missingScripts` together. The mixed-title fixture targets Yavin1b for gameplay and the opening fixture starts on Yavin1.
