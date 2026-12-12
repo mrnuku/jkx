@@ -50,6 +50,14 @@ public:
 #endif
 	}
 
+	static int Icmpn( const char *left, const char *right, int count ) {
+#if defined( _WIN32 )
+		return _strnicmp( left, right, count );
+#else
+		return strncasecmp( left, right, count );
+#endif
+	}
+
 	static int snPrintf( char *buffer, int size, const char *format, ... ) {
 		va_list args;
 		va_start( args, format );

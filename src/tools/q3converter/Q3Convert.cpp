@@ -7714,7 +7714,8 @@ static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t
 // Recover the brushDef3 affine texture projection from the linked draw surface.
 // Use the map reader's own tangent basis, including its convention at axial poles.
 static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &side, const bspSurface_t &surface,
-								float matrix[ 2 ][ 3 ], const mapSettings_t &settings, mapReport_t &report ) {
+								float matrix[ 2 ][ 3 ], const mapSettings_t &settings, mapReport_t &report,
+								const collisionHull_t *terrain = NULL ) {
 	idVec3		   rows[ 2 ];
 	const idVec3   normal( side.plane.normal[ 0 ], side.plane.normal[ 1 ], side.plane.normal[ 2 ] );
 	idMapBrushSide basis;
@@ -7730,6 +7731,9 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 		return false;
 	}
 	report.references += work;
+	// Phong terrain batches many independent brush planes into one indexed surface.
+	const float planeTolerance =
+		( idMath::Fabs( normal.x ) + idMath::Fabs( normal.y ) + idMath::Fabs( normal.z ) ) / 16.0f + 0.0005f;
 	float largest = 0;
 	for ( int i = 0; i + 2 < surface.indexCount; i += 3 ) {
 		if ( settings.geometry.limits.cancelled != NULL &&
@@ -7749,6 +7753,41 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			const idVec3 position( points[ j ].xyz[ 0 ], points[ j ].xyz[ 1 ], points[ j ].xyz[ 2 ] );
 			xy[ j ].Set( axes[ 0 ].ToVec3( ) * position, axes[ 1 ].ToVec3( ) * position );
 		}
+		if ( terrain != NULL ) {
+			idVec3 center  = vec3_origin;
+			int	   onPlane = 0;
+			for ( int j = 0; j < 3; ++j ) {
+				const idVec3 point( points[ j ].xyz[ 0 ], points[ j ].xyz[ 1 ], points[ j ].xyz[ 2 ] );
+				if ( idMath::Fabs( normal * point - side.plane.distance ) <= planeTolerance ) {
+					++onPlane;
+				}
+				center += point;
+			}
+			center /= 3.0f;
+			// A welded corner may drift off the original plane. Require a matching
+			// edge and the triangle centroid on the side, not just a shared edge.
+			if ( onPlane < 2 || idMath::Fabs( normal * center - side.plane.distance ) > planeTolerance ) {
+				continue;
+			}
+			bool matches = true;
+			if ( uint64_t( terrain->sides.Num( ) ) > settings.geometry.limits.maximumReferences - report.references ) {
+				report.error		  = MAP_GEOMETRY_ERROR;
+				report.geometry.error = GEOMETRY_WORK_LIMIT;
+				return false;
+			}
+			report.references += terrain->sides.Num( );
+			for ( int j = 0; j < terrain->sides.Num( ); ++j ) {
+				const bspPlane_t &bound = terrain->sides[ j ].plane;
+				const idVec3	  outward( bound.normal[ 0 ], bound.normal[ 1 ], bound.normal[ 2 ] );
+				if ( outward * center - bound.distance > planeTolerance ) {
+					matches = false;
+					break;
+				}
+			}
+			if ( !matches ) {
+				continue;
+			}
+		}
 		idMat2		edges( xy[ 1 ] - xy[ 0 ], xy[ 2 ] - xy[ 0 ] );
 		const float area = idMath::Fabs( edges.Determinant( ) );
 		if ( area <= largest || !edges.InverseSelf( ) ) {
@@ -7765,11 +7804,8 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 	if ( largest == 0 ) {
 		return false;
 	}
-	// Q3 rounds each draw coordinate to an eighth after clipping the winding.
-	// Project the half-grid error onto the stored plane and allow for float roundoff.
-	const float planeTolerance =
-		( idMath::Fabs( normal.x ) + idMath::Fabs( normal.y ) + idMath::Fabs( normal.z ) ) / 16.0f + 0.0005f;
-	for ( int i = 0; i < surface.vertexCount; ++i ) {
+	// Only planar draw surfaces share one UV basis across the whole vertex array.
+	for ( int i = 0; terrain == NULL && i < surface.vertexCount; ++i ) {
 		bspVertex_t vertex;
 		if ( !bsp.ReadVertex( surface.firstVertex + i, vertex ) ) {
 			return false;
@@ -8166,6 +8202,9 @@ static siblingUV_t SiblingMaterialUV( const idMaterial *material ) {
 static bool TexturedBrushSide( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
 							   const bspSurface_t &surface, float matrix[ 2 ][ 3 ], const mapSettings_t &settings,
 							   mapReport_t &report ) {
+	if ( surface.type == MST_TRIANGLE_SOUP ) {
+		return BrushTextureMatrix( bsp, side, surface, matrix, settings, report, &hull );
+	}
 	return BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) &&
 		   settings.brushSiblings->Match( bsp, hull, side, matrix, settings, report );
 }
@@ -10244,7 +10283,14 @@ static bool SameModelMaterial( const surfaceMesh_t &part, const surfaceMesh_t &w
 	if ( name.CheckExtension( ".tga" ) || name.CheckExtension( ".jpg" ) || name.CheckExtension( ".png" ) ) {
 		name.StripFileExtension( );
 	}
-	return name.Icmp( world.shader.name ) == 0;
+	if ( name.Icmp( world.shader.name ) == 0 ) {
+		return true;
+	}
+	// Academy uses lightingDiffuse _b variants on separately lit MD3s and
+	// the vertex-lit base on compiled geometry. This only admits a candidate.
+	// MatchesBakedRun still verifies every transformed corner and UV on every part.
+	return outputNamespace.academy && !idStr::Icmpn( world.shader.name, "models/", 7 ) &&
+		   name.Icmp( va( "%s_b", world.shader.name ) ) == 0;
 }
 
 static bool MatchesBakedRun( const surfaceMesh_t &part, const surfaceMesh_t &world, int first,

@@ -1584,12 +1584,41 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			const collisionSide_t &side = hull.sides[ sideIndex ];
 			bspSurface_t		   surface;
 			float				   rows[ 2 ][ 3 ];
-			if ( settings.brushMaterials != NULL && portalCap < 0 && !side.compilerBevel &&
-				 side.source.surface >= model.firstSurface &&
-				 side.source.surface < model.firstSurface + model.surfaceCount &&
-				 bsp.ReadSurface( side.source.surface, surface ) && surface.type == MST_PLANAR &&
-				 surface.shader == side.source.shader && settings.brushMaterials[ surface.shader ] != NULL &&
-				 settings.brushTextureMatrix( bsp, hull, side, surface, rows, settings, report ) ) {
+			bool				   textured = false;
+			if ( settings.brushMaterials != NULL && portalCap < 0 && side.source.shader >= 0 &&
+				 side.source.shader < bsp.RecordCount( LUMP_SHADERS ) &&
+				 settings.brushMaterials[ side.source.shader ] != NULL ) {
+				const bool terrain = idStr::Icmpn( side.shader.name, "textures/", 9 ) == 0 &&
+									 !( side.shader.surfaceFlags & raven::SURF_NODRAW );
+				// Zero is also Raven's unset draw link. Search only for terrain triangles
+				// with a matching material, plane and in-hull centroid in this model.
+				const int candidates = terrain && side.source.surface == 0 ? model.surfaceCount : 0;
+				for ( int j = -1; j < candidates; ++j ) {
+					const int id = j < 0 ? side.source.surface : model.firstSurface + j;
+					if ( id < model.firstSurface || id >= model.firstSurface + model.surfaceCount ) {
+						continue;
+					}
+					if ( report.references >= settings.geometry.limits.maximumReferences ||
+						 !bsp.ReadSurface( id, surface ) ) {
+						report.error = MAP_GEOMETRY_ERROR;
+						return false;
+					}
+					++report.references;
+					if ( surface.shader != side.source.shader ||
+						 !( ( j < 0 && surface.type == MST_PLANAR ) ||
+							( terrain && surface.type == MST_TRIANGLE_SOUP ) ) ) {
+						continue;
+					}
+					if ( settings.brushTextureMatrix( bsp, hull, side, surface, rows, settings, report ) ) {
+						textured = true;
+						break;
+					}
+					if ( report.error != MAP_OK ) {
+						return false;
+					}
+				}
+			}
+			if ( textured ) {
 				out.Text( " ) ( " );
 				for ( int channel = 0; channel < 2; ++channel ) {
 					out.Text( "( " );
@@ -1602,7 +1631,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( ") \"" );
 				out.Text( settings.brushMaterials[ surface.shader ] );
 				out.Text( "\"\n" );
-				( *settings.nativeSurfaces )[ side.source.surface ] = true;
+				if ( surface.type == MST_PLANAR ) {
+					( *settings.nativeSurfaces )[ side.source.surface ] = true;
+				}
 				continue;
 			}
 			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
