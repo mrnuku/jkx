@@ -1858,7 +1858,8 @@ bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 }
 
 static idEntity *FindActorTarget( const char *target ) {
-	idEntity *destination = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
+	const char *playerName	= gameLocal.gameTitle == jkx::GAME_JK3 ? "player" : "kyle";
+	idEntity   *destination = idStr::Icmp( target, playerName ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
 	for ( int i = 0; destination == NULL && i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity != NULL &&
@@ -2215,7 +2216,10 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	if ( idStr::Icmp( field, "SET_NO_PVS_CULL" ) == 0 ) {
+	if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 && value == 0.0f ) {
+		// In the Academy opening this follows WP_NONE on a cinematic actor.
+		spawnArgs.SetBool( "saber_active", false );
+	} else if ( idStr::Icmp( field, "SET_NO_PVS_CULL" ) == 0 ) {
 		// Academy broadcasts the actor outside the player's PVS. In native
 		// SP the actor is local, but its simulation can still go dormant.
 		if ( value == 1.0f ) {

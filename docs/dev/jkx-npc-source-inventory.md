@@ -222,3 +222,7 @@ The compiled Yavin1 AAS32 graph contains 16,519 reachable areas and 151,429 link
 ### Yavin dependency audit · 2026-12-12
 
 Rosh has two cinematic instances in yavin1, distinct from yavin1b source 616 with roshSpawn and rosh_died. Never identify the follower by model alone. Two Howler spawners reference a script absent from the archives. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+
+### Academy player alias
+
+`FindActorTarget` now selects the same authored player alias as AFFECT. The mixed runtime fixture assigned the Academy player to a resident NPC via setNamedLeader and then cleared it. This verifies target lookup. Rosh's spawn script still needs Academy pistol equipment, impact immunity and pull rank.

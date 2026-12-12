@@ -23,6 +23,8 @@ void cinematicRequests() {
     if ( !actor.jkxObjective( "YAVIN1_OBJ2", 2 ) ) { return; }
     if ( player.getFloatKey( "obj_YAVIN1_OBJ2" ) != 3 ) { return; }
     if ( actor.jkxObjective( "KEJIM_POST_OBJ1", 1 ) ) { return; }
+    if ( !actor.setNamedLeader( "player" ) ) { return; }
+    if ( !actor.jkxSetActor( "SET_LEADER", 0 ) ) { return; }
     sys.println( "TITLE_OBJECTIVES_OK" );
     if ( !actor.jkxSetActor( "SET_NO_PVS_CULL", 1 ) ) { return; }
     if ( !actor.jkxSetActor( "SET_RENDER_CULL_RADIUS", 1000 ) ) { return; }

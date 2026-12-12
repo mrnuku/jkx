@@ -12811,7 +12811,11 @@ static void ExportIcarusSound( const char *base, const char *member, const char 
 	}
 	assetSet_t		 assets;
 	assetReference_t reference;
-	if ( !OpenSources( base, assets ) || !ResolveIcarusSound( assets, member, reference ) ) {
+	char			 logical[ 512 ];
+	const bool		 music = archiveView_t::Normalize( member, logical ) && idStr::Cmpn( logical, "music/", 6 ) == 0 &&
+							 ( idStr::CheckExtension( logical, ".mp3" ) || idStr::CheckExtension( logical, ".wav" ) );
+	if ( !OpenSources( base, assets ) ||
+		 !( music ? assets.Find( logical, reference ) : ResolveIcarusSound( assets, member, reference ) ) ) {
 		common->Warning( "jkxQ3Convert: cannot find retail sound '%s'", member );
 		return;
 	}

@@ -149,3 +149,7 @@ Shared ICARUS opcodes have title-specific operands. Follow opening → intro →
 ### Dynamic callback linkage and tree solidity
 
 `LinkIcarusRun` resolves non-null Academy SET_ANGERSCRIPT dependencies at conversion time. `roshhelp` assigns a qualified child function to `anger_function` for `StartActorCallback`, without calling it immediately. `Event_MakeNonSolid` maps Q3_SetSolid(false) to zero contents when hidden and corpse contents otherwise. Restoring solidity with occupancy checks is still open. Standalone CAMERA ENABLE allocates a reusable native camera before Academy’s first literal MOVE and PAN. INSERT accepts cinematic body animation and its paired hold for the student actors.
+
+### Yavin opening linkage
+
+The opening now imports its nested RUN chain with 323 instructions. `WriteIcarusBody` resolves ROTATE TAG angles on the live reference entity, and Academy standalone MOVE starts without joining until a task requests it. `FormatPrint` limits the Windows-1252 conversion to diagnostic text. `tools/tests/jkx_yavin_scripts.py` compiled the linked chain with all three skip programs, both tree programs, roshhelp and rosh_died in the staged Yavin1b VM. This tests program compatibility, not presence of their map targets.

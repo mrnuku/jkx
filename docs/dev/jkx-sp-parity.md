@@ -4336,3 +4336,7 @@ The staged title-switch run passed Kejim Post → Yavin1 → save/reload → Pit
 ### Academy linked scripts and cinematic entry
 
 Native conversion (`short4.log`, `short5.log`) accepted `intro2`, `intro_skip`, `intro2_skip`, `rosh_died`, `roshhelp`, `roshanger`, `treefall1` and `treefall3`. `intro` reached shuttle rotation at 10135 and `roshspawn` stopped on WP_BLASTER_PISTOL at 8. `title-mixed.log` exercised tagless camera entry, a vector cut and a tagged camera with movement. The entity event returned success on a test view. This does not qualify branch execution, tree collision or movie playback.
+
+### Yavin combined program compilation
+
+`yavin-programs.log` and `yavin-compile-programs.log` cover the opening chain, authored skip commands, tree programs and Rosh callbacks through VM compilation. Native `title-mixed.log` also accepted a leader assignment. The initial movie playback probe failed before the first frame. Campaign triggers, actors and end-to-end skip operation remain open.
