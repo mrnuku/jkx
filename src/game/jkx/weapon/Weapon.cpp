@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "Weapon.h"
+#include "../jk2mp/Charge.h"
 
 CLASS_DECLARATION( rvWeapon, jkxWeapon )
 END_CLASS
@@ -26,11 +27,15 @@ void jkxWeapon::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float power ) {
-	if ( !AttackWithAmmoCost( altFire, profile.numProjectiles, profile.spread, 0.0f, power, profile.energyPerShot,
-							  true ) ) {
+	const jkx::weapon_t		type	= jkxWeaponFire::FromClass( GetClassname( ) );
+	const jkx::chargeRule_t rule	= jkx::ChargeRule( type );
+	const bool				charged = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && rule.chargeSub &&
+									  jkxWeaponFire::Charges( type, altFire );
+	const int				cost	= charged ? rule.energyPerShot : profile.energyPerShot;
+	if ( !AttackWithAmmoCost( altFire, profile.numProjectiles, profile.spread, 0.0f, power, cost, true ) ) {
 		return;
 	}
-	nextAttackTime = gameLocal.time + profile.fireTime;
+	nextAttackTime = gameLocal.time + ( charged ? rule.fireTime : profile.fireTime );
 	PlayAnim( ANIMCHANNEL_ALL, altFire ? "altfire" : "fire", 0 );
 	shotAnimating = true;
 	if ( AmmoAvailable( ) == 0 ) {

@@ -38,6 +38,7 @@ public:
 	void BeginMove( idPhysics_Player &physics, const usercmd_t &cmd );
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
 	void ForceImpulse( int impulse );
+	bool HoldCharge( int start );
 	float ForceSpeedScale( );
 
 	bool AcceptAmmoSnapshot( ) const {
@@ -47,7 +48,8 @@ public:
 
 private:
 	jkx::predictionState_t predicted;
-	int					   ammoCommandTime = 0;
+	int					   weaponChargeSubtractTime = 0;
+	int					   ammoCommandTime			= 0;
 
 	struct impulse_t {
 		int life	 = 0;

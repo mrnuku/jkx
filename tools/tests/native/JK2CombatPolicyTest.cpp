@@ -22,6 +22,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/ai/SquadTactics.h"
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
+#include "src/game/jkx/jk2mp/Charge.h"
 
 #include <cstdio>
 #include <cstring>
@@ -1038,7 +1039,31 @@ static bool CheckGalakSaberDamage( ) {
 	return !shield.NeedsClearance( 100, 25 ) && !shield.NeedsClearance( 999999, 26 ) && shield.rechargeTime == 0;
 }
 
+static bool CheckWeaponCharge( ) {
+	const jkx::weapon_t weapons[] = { jkx::weapon_t::WP_BRYAR_PISTOL, jkx::weapon_t::WP_BOWCASTER,
+									  jkx::weapon_t::WP_DEMP2, jkx::weapon_t::WP_DISRUPTOR };
+	for ( jkx::weapon_t weapon : weapons ) {
+		const jkx::chargeRule_t rule   = jkx::ChargeRule( weapon );
+		const int				enough = rule.energyPerShot + rule.chargeSub;
+		int						next   = 0;
+		int						cost   = 0;
+		if ( !rule.Hold( 100, 100, enough, next, cost ) || next != 100 + rule.chargeSubTime || cost ||
+			 !rule.Hold( next, 100, enough, next, cost ) || cost || !rule.Hold( next + 1, 100, enough, next, cost ) ||
+			 cost != rule.chargeSub || rule.Hold( next, 100, rule.energyPerShot, next, cost ) || cost ||
+			 !rule.Hold( 100 + rule.maxCharge, 100, enough, next, cost ) || cost ||
+			 !rule.Hold( 5100, 100, enough, next, cost ) ||
+			 rule.Hold( 5101, 100, enough, next, cost ) == rule.timedRelease ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 int main( ) {
+	if ( !CheckWeaponCharge( ) ) {
+		std::fprintf( stderr, "JK2MP charge accounting mismatch\n" );
+		return 1;
+	}
 	for ( int rank = 0; rank <= 3; rank++ ) {
 		int			power	 = 100;
 		int			deadline = 0;

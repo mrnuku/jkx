@@ -29,6 +29,7 @@ public:
 	static jkx::weaponFireProfile_t Profile( jkx::weapon_t weapon, bool altFire, int heldMsec = 0,
 											 int availableAmmo = -1 );
 	static void OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty );
+	static bool HoldCharge( idPlayer &player, int start );
 	static bool Charges( jkx::weapon_t weapon, bool altFire );
 	static idVec3 BowcasterDirection( const idMat3 &aim, bool altFire, int bolt, int count, float npcSpread );
 	static idVec3 Direction( const idMat3 &aim, float spread, bool flechette, bool grenade, int pellet );

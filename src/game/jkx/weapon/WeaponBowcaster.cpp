@@ -43,14 +43,15 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		return;
 	}
 	if ( weaponChargeTime >= 0 ) {
-		if ( wsfl.attack ) {
+		if ( wsfl.attack && jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 			return;
 		}
 		const int			elapsed = Max( 0, gameLocal.time - weaponChargeTime );
 		const fireProfile_t profile =
-			jkxWeaponFire::Profile( jkx::weapon_t::WP_BOWCASTER, false, elapsed, AmmoAvailable( ) );
+			jkxWeaponFire::Profile( jkx::weapon_t::WP_BOWCASTER, false, elapsed,
+									gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? -1 : AmmoAvailable( ) );
 		CancelTrigger( );
-		const int cost = profile.energyPerShot;
+		const int cost = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 5 : profile.energyPerShot;
 		if ( AmmoAvailable( ) >= cost ) {
 			FireShot( false, profile );
 		}
@@ -59,6 +60,10 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 	if ( wsfl.attack && gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 5 ) {
 		weaponChargeTime = gameLocal.time;
 		StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
+		if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
+			CancelTrigger( );
+			FireShot( false, FireProfile( false ) );
+		}
 	}
 }
 
