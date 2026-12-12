@@ -171,6 +171,7 @@ struct materialPlan_t {
 	bool					translucent			   = false;
 	bool					twoSided			   = false;
 	bool					noShadows			   = false;
+	bool					actorCutout				 = false;
 	bool					noMarks				   = false;
 	bool					nonSolid			   = false;
 	bool					noPicMip			   = false;

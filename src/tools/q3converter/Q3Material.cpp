@@ -1305,9 +1305,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.translucent = stage.blend != MATERIAL_OPAQUE;
 			plan.noShadows	 = true;
 		} else if ( kept == 0 ) {
-			// A blended depth-writing canopy needs Q4 perforated coverage to retain depth and shadows.
-			if ( stage.depthWrite && stage.blend == MATERIAL_ALPHA && stage.alphaTest == MATERIAL_ALPHA_NONE &&
-				 ( stage.vertexColor || stage.sourceLightingDiffuse ) && plan.twoSided ) {
+			// Lit hair cards also need perforated coverage. Q4 diffuse interactions discard alpha blending.
+			const bool actorCutout =
+				!stage.depthWrite && settings.actorFill && stage.sourceLightingDiffuse && record->stageCount == 1;
+			if ( ( stage.depthWrite || actorCutout ) && stage.blend == MATERIAL_ALPHA &&
+				 stage.alphaTest == MATERIAL_ALPHA_NONE && ( stage.vertexColor || stage.sourceLightingDiffuse ) &&
+				 plan.twoSided ) {
+				plan.actorCutout		= actorCutout;
 				stage.alphaTest			= MATERIAL_ALPHA_GE128;
 				stage.blend				= MATERIAL_OPAQUE;
 				stage.sourceFactor		= FACTOR_ONE;
@@ -1785,6 +1789,13 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	if ( plan.twoSided ) {
 		out.Text( "twoSided\n" );
+		// Native twoSided implies no shadows. Keep the thin cards from shadowing themselves.
+		if ( plan.actorCutout && !plan.noShadows ) {
+			out.Text( "forceShadows\n" );
+			if ( !settings.noSelfShadow ) {
+				out.Text( "noSelfShadow\n" );
+			}
+		}
 	}
 	if ( plan.nonSolid ) {
 		out.Text( "nonsolid\n" );

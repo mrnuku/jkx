@@ -450,6 +450,28 @@ int MaterialFixtures( ) {
 			   !PlanMaterial( foliageSource, 2, materialSettings_t( ), foliagePlan, diagnostic ) &&
 			   diagnostic.error == MATERIAL_UNSUPPORTED,
 		   "Raven vertex RGB did not supply implicit alpha or overrode an independent alpha mode" );
+	const unsigned char hair[] =
+		"models/players/test/hair {\ncull twosided\n"
+		"{map hair.tga blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n}\n";
+	materialSettings_t actorSettings;
+	actorSettings.actorFill = true;
+	Check( foliageSource.Open( hair, sizeof( hair ) ) &&
+			   !PlanMaterial( foliageSource, 0, materialSettings_t( ), foliagePlan, diagnostic ) &&
+			   PlanMaterial( foliageSource, 0, actorSettings, foliagePlan, diagnostic ) && foliagePlan.twoSided &&
+			   !foliagePlan.translucent && !foliagePlan.noShadows && foliagePlan.stages.Num( ) == 1 &&
+			   foliagePlan.stages[ 0 ].diffuse && foliagePlan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_GE128 &&
+			   foliagePlan.stages[ 0 ].blend == MATERIAL_OPAQUE,
+		   "lit actor hair lost cutout coverage or changed unrelated materials" );
+	materialFile_t hairFile;
+	const char	  *hairImages[] = { "textures/test/hair.tga" };
+	Check( WriteMaterial( foliageSource, foliagePlan, "textures/test/hair", hairImages, 1, hairFile, actorSettings,
+						  diagnostic ),
+		   "actor cutout material could not be written" );
+	hairFile.bytes.Append( 0 );
+	const char *hairText = reinterpret_cast<const char *>( hairFile.bytes.Ptr( ) );
+	Check( strstr( hairText, "twoSided\nforceShadows\nnoSelfShadow\n" ) != NULL &&
+			   strstr( hairText, "blend diffusemap\nalphaTest 0.5\n" ) != NULL,
+		   "two-sided hair lost shadow casting or native diffuse alpha testing" );
 	materialFile_t cancelled;
 	Check( !WriteMaterial( source, plan, "textures/test/cancelled", images, 2, cancelled, settings, diagnostic ) &&
 			   diagnostic.error == MATERIAL_CANCELLED && cancelled.bytes.Num( ) == 0,

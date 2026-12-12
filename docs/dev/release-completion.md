@@ -18426,4 +18426,4 @@ Bowcaster tap shots follow your aim horizontally, while charged shots spread int
 
 ### JKX Academy opening preview
 
-Yavin’s opening movies can play from the installed Academy files. On Yavin1b, Rosh can follow the player and the saber can bring down both interactive trees. The student cast and later encounters remain incomplete.
+Yavin’s opening movies can play from the installed Academy files. On Yavin1b, Rosh can follow the player and the saber can bring down both interactive trees. Students now appear in the opening. Later encounters remain incomplete.
