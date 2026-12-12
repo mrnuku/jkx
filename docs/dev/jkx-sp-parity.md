@@ -4418,3 +4418,7 @@ Transport depth of field (2026-12-12). The pilot close-up retains the cockpit fr
 The [four reference review](jkx-mp-parity.md) separates campaign evidence from multiplayer candidates. Existing gameplay observations remain SP-only.
 
 Academy-only zero-rank mappings live in jk3sp/script/ForceRanks.h. The shared player event retains actor dispatch, range validation and inventory writes. Positive values for those extra powers remain unsupported.
+
+## Shared source identity
+
+Run tools/jkx/shared_assets.py with the Outcast and Academy base directories in that order. The pinned table has 3,208 equal paths and byte streams (138,590,785 bytes). Of these, 1,453 are images and 1,202 are audio inputs. 553 dependent files require separate review. A source match alone cannot authorize sharing decoded audio, derived glow textures, skin bindings or campaign logic.
