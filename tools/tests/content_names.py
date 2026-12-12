@@ -29,6 +29,7 @@ class ContentNamesTest(unittest.TestCase):
         self.assertEqual("weapon_saber def_bolt", NAMES.text("weapon_jkx_saber def_jkx_bolt"))
         self.assertEqual("#str_jkx_saber", NAMES.text("#str_jkx_saber"))
         self.assertEqual("hungarian_jkx_captions.lang", NAMES.text("hungarian_jkx_captions.lang"))
+        self.assertEqual("hungarian_jkx_classic.lang", NAMES.text("hungarian_jkx_classic.lang"))
 
     def test_lwo_surface_and_tags_keep_geometry(self):
         geometry = chunk(b"PNTS", struct.pack(">fff", 1.0, 2.0, 3.0))

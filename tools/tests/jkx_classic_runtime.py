@@ -15,7 +15,8 @@ def main():
     parser.add_argument("--gauges", action="store_true")
     parser.add_argument("--stock", action="store_true")
     parser.add_argument("--notices", action="store_true", help="Capture opening objective and natural timeout")
-    parser.add_argument("--language", choices=("english", "french", "german", "spanish"), default="english")
+    languages = sorted(p.name.removesuffix("_jkx.lang") for p in (ROOT / "content/jkx/strings").glob("*_jkx.lang"))
+    parser.add_argument("--language", choices=languages, default="english")
     parser.add_argument("maps", nargs="+")
     args = parser.parse_args()
     cfg = PROFILE / "jkx/configs/classic-check.cfg"
