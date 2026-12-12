@@ -52,6 +52,11 @@ def main():
                        'useNamedTarget( "end_level"', 'jkxScriptSignal( "tree1_cut", 1'):
             if not any(marker in script for script in scripts):
                 raise ValueError(marker)
+        for clip, delay in (("BOTH_CIN_10", "20.750"), ("BOTH_CIN_11", "4.900")):
+            if not re.search(r'playBodyAnim\( "' + clip + r'" [^\n]+\n\s*sys\.wait\( ' + re.escape(delay), scripts[0]):
+                raise RuntimeError(f"Implicit animation wait before {clip} dialogue")
+        if "sys.wait( owner.startSoundShader" in scripts[0]:
+            raise RuntimeError("Opening speech serialized over its explicit timeline")
         movies = re.findall(r'sys.jkxVideoPlay\( "(\w+)"', scripts[0])
         if sorted(movies) != sorted(MOVIES):
             raise ValueError(movies)

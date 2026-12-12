@@ -1603,10 +1603,12 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 	if ( clip == NULL ) {
 		return false;
 	}
-	idStr::snPrintf( line, sizeof( line ),
-					 "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n"
-					 "\twhile ( !!owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n",
-					 upperClip != NULL ? "jkxPlayUpperAnim" : "playBodyAnim", clip, taskBody ? " 0" : "" );
+	// Academy SET starts a channel task. Only a task barrier waits for its completion.
+	const char *wait = script.AcademySource( ) && !taskBody
+						   ? ""
+						   : "\twhile ( !!owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n";
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n%s",
+					 upperClip != NULL ? "jkxPlayUpperAnim" : "playBodyAnim", clip, taskBody ? " 0" : "", wait );
 	return true;
 }
 
@@ -2905,6 +2907,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( jkxWaitVoice ) { sys.wait( owner.startSoundShader( \"%s\", 1 ) ); } "
 								 "else { return owner.startSoundShader( \"%s\", 1 ); }\n",
 								 path, path );
+			} else if ( voice && script.AcademySource( ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 1 );\n", path );
 			} else if ( voice ) {
 				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( owner.startSoundShader( \"%s\", 1 ) );\n", path );
 			} else {

@@ -1054,7 +1054,7 @@ idAI::State_Torso_ScriptedAnim
 */
 stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
 	const int holdUntil = spawnArgs.GetInt( "anim_hold_until" );
-	if ( holdUntil > gameLocal.time ) {
+	if ( holdUntil == -1 || holdUntil > gameLocal.time ) {
 		const idAnimBlend *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 		if ( animation != NULL && animation->AnimNum( ) > 0 && animation->NumFrames( ) > 0 &&
 			 animation->IsDone( gameLocal.time ) ) {
@@ -1062,7 +1062,8 @@ stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
 			const int		   last	   = animation->NumFrames( ) - 1;
 			const frameBlend_t frame   = { 0, last, last, 1.0f, 0.0f };
 			animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
-			if ( animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) > 0 ) {
+			if ( ( holdUntil != -1 || !spawnArgs.GetBool( "anim_hold_upper" ) ) &&
+				 animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) > 0 ) {
 				animator.SetFrame( ANIMCHANNEL_LEGS, animNum, frame );
 			}
 		}
