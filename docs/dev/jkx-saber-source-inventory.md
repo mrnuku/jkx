@@ -2335,3 +2335,7 @@ PlayerSaber.inl groups the human guard and pose adapters. The shared controller 
 ## Posed contact regression check
 
 SaberDamageForTrace consumes named surfaces from the trace mesh. In [Model_md5.cpp](../../src/renderer/Model_md5.cpp) preserve name through R_ParseMD5MeshData and BuildFromParsedMesh, including refinedParsed. A valid blade clash can occur even if all body intervals fail. Run tools/tests/duel_model_contract.py against the two Pit battle logs. It requires both actors to bind clips and matches positive location, health loss, tick and victim to a distinct attacker.
+
+## Academy comparison
+
+Outcast [`PM_WeaponLightsaber`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6704) and Academy [`PM_WeaponLightsaber`](../../references/OpenJK/code/game/bg_pmove.cpp#L11916). Specialized. Academy supports staff and dual styles. Do not equate style indexes with the held move. Source review only.

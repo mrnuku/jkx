@@ -32,3 +32,7 @@ These are source comparisons. An entry naming a native service identifies where 
 | CX06 | [`SFxHelper::PlaySound`](../../references/OpenJK/codeJK2/cgame/FxSystem.cpp#L105) | [`idSound::Event_Trigger`](../../src/game/Sound.cpp#L142) | Adjacent native service. A triggered world speaker is not equivalent to every effect sound. Channel choice and loop teardown need per-effect review. |
 | CX07 | [`CG_DrawInformation`](../../references/OpenJK/codeJK2/cgame/cg_info.cpp#L385), [`CG_Credits_Draw`](../../references/OpenJK/codeJK2/cgame/cg_credits.cpp#L486) | [`DrawClassicHud`](../../src/game/jkx/gamesys/ClassicHud.inl#L213) | Loading and credits sit outside in-game Classic HUD ownership. No Outcast credits parity established. |
 | CX08 | [`CG_Trace`](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp#L151), [`CG_TransitionSnapshot`](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp#L119), [`cgi_Milliseconds`](../../references/OpenJK/codeJK2/cgame/cg_syscalls.cpp#L54) | [`idClip::GetTraceClipModels`](../../src/game/physics/Clip.cpp#L1575), [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5256) | Native replacement. SP consumes Q4 collision and the current frame time. Snapshot translation and the cgame syscall ABI are outside this SP port. |
+
+## Academy comparison
+
+Outcast [`CG_DrawCrosshair`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1318) and Academy [`CG_DrawCrosshair`](../../references/OpenJK/code/cgame/cg_draw.cpp#L2544). Unresolved for Academy vehicle targeting. Screen projection remains a Q4 operation. Source review only.

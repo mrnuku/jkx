@@ -19,6 +19,7 @@ import tree_sitter_cpp
 DOC = Path("docs/dev")
 BASE = "9453fe45bc7a70cfd5b764626bdc2af94a4b816f"
 RETAIL = "references/OpenJK/codeJK2"
+ACADEMY = "references/OpenJK/code"
 LANG = Language(tree_sitter_cpp.language())
 PARSER = Parser(LANG)
 QUERY = Query(LANG, """
@@ -43,6 +44,9 @@ def paths():
         for path in sorted((Path(RETAIL) / part).rglob("*")):
             if path.suffix.lower() in (".h", ".cpp", ".inl", ".c", ".hpp"):
                 yield path.as_posix(), "Outcast"
+        for path in sorted((Path(ACADEMY) / part).rglob("*")):
+            if path.suffix.lower() in (".h", ".cpp", ".inl", ".c", ".hpp"):
+                yield path.as_posix(), "Academy"
     for path in git("ls-files", "src/game/jkx", "src/tools/q3converter"):
         if path.endswith((".cpp", ".inl", ".h")):
             yield path, "Converter" if "/tools/" in path else "JKX"
@@ -219,6 +223,8 @@ def disposition(path, group, refs, functions):
     if path == "src/game/ai/AI_events.cpp":
         return "Inherited dispatch, include only"
     stem = Path(path).stem.lower()
+    if group == "Academy":
+        return "Academy reference" if refs else "Unresolved"
     if group == "Outcast":
         if stem in MISSING_AI:
             return "Missing specialized AI"
@@ -275,7 +281,7 @@ def main():
             citations[path].add(int(number))
     changed = sdk_changes()
     rows = ["# JKX gameplay source inventory", "",
-            "Compare the local Outcast SP reference at 260c59c2 with the current checkout. "
+            "Compare the local Academy and Outcast SP references at 260c59c2 with the current checkout. "
             "SDK delta rows include inherited methods in changed files. Inspect the diff against "
             "9453fe45b before attributing a method to JKX.", "",
             " · ".join(f"[{r.title()}](jkx-{r}-source-inventory.md)" for r in REPORTS), "",

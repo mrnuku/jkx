@@ -204,3 +204,7 @@ These are source comparisons. An entry naming a native service identifies where 
 | NX04 | [`AI_GroupUpdateSquadstates`](../../references/OpenJK/codeJK2/game/AI_Utils.cpp#L689) | [`rvAIManager::SaveThinkOrder`](../../src/game/ai/AI_Manager.cpp#L31), [`rvAIManager::RestoreThinkOrder`](../../src/game/ai/AI_Manager.cpp#L38), [`jkxNPC::Commander`](../../src/game/jkx/ai/Squad.cpp#L270) | Q4 preserves actor scheduling. Squad decision ownership remains in JKX. Restoring processing order cannot by itself restore an enemy, commander or reservation. |
 
 The inherited [idAI event table](../../src/game/ai/AI_events.cpp#L182) routes to [`idAI::Event_Attack`](../../src/game/ai/AI_events.cpp#L1085). Relative to 9453fe45b this file changes only an include and whitespace. The [NPC registration](../../src/game/jkx/ai/NPC.cpp#L690) selects [`jkxNPC::Event_Attack`](../../src/game/jkx/ai/NPC_Weapon.cpp#L718) for Outcast actors. This is a separate dispatch owner even when both script callers use the same event name.
+
+## Academy comparison
+
+Outcast [`NPC_RunBehavior`](../../references/OpenJK/codeJK2/game/NPC.cpp#L1622) and Academy [`NPC_RunBehavior`](../../references/OpenJK/code/game/NPC.cpp#L1856). Specialized dispatch. Academy adds NPC classes that the Outcast roster cannot identify. Source review only.

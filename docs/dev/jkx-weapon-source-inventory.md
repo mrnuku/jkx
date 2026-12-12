@@ -156,3 +156,7 @@ These are source comparisons. An entry naming a native service identifies where 
 The last map restart in `tools/tests/kejim_npc_runtime.py --weapons` assigned the shuttle guard a hidden player. The script returned zero. The same probe showed player1 hidden at the first sample and visible by 5424 ms. Approaching from behind also let a different trooper fire while the intended guard turned. Place the visible player in front of guard 349, require a successful assignment and keep all three shooter-specific launch checks.
 
 The staged JKX run passed. Guard launches measured 1150 units/s with 6 and 12 damage on easy and medium, then 1610 with 16 on hard. A single player E-11 shot took a 30-health trooper to -10 at the head and 10 at the torso. Bryar charges 1–5 passed and three primary launches were 400 ms apart. Jan completed the door burst. This fixture verifies execution after explicit targeting. The separate shuttle encounter checks autonomous acquisition.
+
+## Academy comparison
+
+Outcast [`FireWeapon`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L470) and Academy [`FireWeapon`](../../references/OpenJK/code/game/g_weapon.cpp#L1187). Specialized. Weapon slot 2 denotes the Bryar in Outcast and blaster pistol in Academy. Import by semantic name. Source review only.

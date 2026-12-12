@@ -74,6 +74,11 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Use `.tmp/` directory in repository for any temporary files required for tasks.
 - Always consider cross-platform compatibility for any changes.
 
+**JKX title integration**
+- Maintain one game DLL, shared gameplay classes and native Q4 execution. Resolve the mission title from worldspawn and actor overrides from spawn arguments. Keep asset paths independent of gameplay identity. No IsJKX gameplay abstraction.
+- Prefer the owning class, then jkx:: for shared helpers. Reserve jk2:: and jk3:: for incompatible retail definitions and import adapters. Parameterize balance values. Separate materially different decisions with JK2 and JK3 suffixes. Avoid parallel class trees.
+- Compare codeJK2 and code single-player sources before generalizing rules. Classify decisions as common, parameterized, specialized, exclusive, native or unresolved in the gameplay crosswalks. Preserve script source semantics and actor ownership.
+
 **JKX Names and Class Ownership**
 - All mod-owned classes use the `jkx` prefix: `jkxJedi`, `jkxWeaponSaber`, `jkxMouseDroid`. Do not use `idJKX`, `rvJKX`, `rvWeaponJKX`, or `idTarget_JKX`. Preserve inherited SDK and converter class names.
 - Give every mod-owned class a separate neutral-named header and implementation in its subsystem under `src/game/jkx/`, for example `src/game/jkx/ai/Jedi.h/.cpp`. Extract mod classes from shared SDK files; do not rename inherited SDK files.
