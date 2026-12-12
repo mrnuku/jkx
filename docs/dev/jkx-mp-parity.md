@@ -11,6 +11,7 @@ Run [the fixture](../../tools/tests/jkx_mp_prediction.py) with the Quake 4 asset
 | One client, 150 ms | 8433 replay ticks. Both peers recorded frame 563, apex Z 397.43, 45 Force after Speed, 297 E-11 ammo and move 8 from 18240 to 18540 ms. | No added jitter or loss |
 | Push, 100 ms | One command on each peer, 80 energy remaining, target Y displacement −289.2 on server and receiving client including subsequent fall. | Direct target at rank one |
 | Held contact | At 38.5 units separation, native solid boxes collapsed the wrist trace. Posed combat restored server hits. Victim and server both reached 57 health and a repeat reached 24. | Health depends on contact timing. Require a positive damage pass, remote move and matching health. The severability marker is conditional. A later lethal exchange reached zero on both peers. |
+| Rejected Speed, 150 ms latency, 10 ms jitter and 2% loss | Client predicted 50 energy on frame 590. Server rejected its first reliable Force event on server frame 589. Client restored 100 and zero Speed by frame 615. Both accepted frame 698. | Explicit fault injection with cheats and prediction logging enabled. The two clocks advance independently. |
 | Respawn, 50 ms | After Speed and a native kill command, both endpoints went from life 2 to 3 with 100 health, 100 Force and a cleared Speed deadline. | Same connection |
 | Spectate and reconnect | After the native spectator cooldown the state reports showed spectating 1, 0, 0. Server slot zero connected twice and resumed play with 100 health, full Force and no Speed. | One client, clean loopback |
 | SP smoke | Yavin1b, Pit2, Kejim Post and Pit loaded in that order. Classic input fixture completed with 27 captures. | Covers map startup and HUD input, not full mission or combat progression. |
@@ -19,7 +20,7 @@ One impaired run ended with 298 E-11 ammo on client two and 297 on the server. A
 
 Reliable Q4 impulses can arrive on the other side of a regeneration boundary. A run showed 45 energy locally versus 44 on the server at Speed activation. The fixture compares settled energy on the latest common active frame. Exact instantaneous agreement is still open. Retain the native event timestamp policy.
 
-Outstanding qualification includes forced rejection, alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, directional acrobatics, defense, style changes, locks and thrown sabers. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
+Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, directional acrobatics, defense, style changes, locks and thrown sabers. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
 
 ## Pit loopback bootstrap
 
