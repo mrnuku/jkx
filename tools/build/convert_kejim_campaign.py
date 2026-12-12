@@ -354,6 +354,8 @@ def resolved_root(path: Path) -> Path:
 
 
 def campaign_map_dir(kind: str) -> Path:
+    if kind in ("yavin1", "yavin1b"):
+        return Path("jkx/maps/jk3")
     return POST_MAP_DIR if kind == "post" else MAP_DIR
 
 
