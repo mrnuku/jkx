@@ -278,3 +278,8 @@ entityDef misc_maglock {
 	"mins" "-8 -8 -8"
 	"maxs" "8 8 8"
 }
+
+entityDef toggle_floor {
+	"inherit" "func_static"
+	"spawnclass" "jkxToggleFloor"
+}

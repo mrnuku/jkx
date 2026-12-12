@@ -624,7 +624,8 @@ idBrushList idAASBuild::AddBrushesForMapFile( const idMapFile * mapFile, idBrush
 
 		if ( idStr::Icmp( classname, "func_aas_obstacle" ) == 0 ) {
 			brushList = AddBrushesForMapEntity( mapFile->GetEntity( i ), i, brushList );
-		} else if ( includeStaticEntities && idStr::Icmp( classname, "func_static" ) == 0 ) {
+		} else if ( mapFile->GetEntity( i )->epairs.GetBool( "aas_walkable" ) ||
+					( includeStaticEntities && idStr::Icmp( classname, "func_static" ) == 0 ) ) {
 			// a func_static collides unless it is made non-solid or has no clip model
 			const idDict &epairs = mapFile->GetEntity( i )->epairs;
 			if ( epairs.GetBool( "solid", "1" ) && !epairs.GetBool( "noclipmodel", "0" ) ) {

@@ -857,7 +857,13 @@ bool idAI::PathToGoal( aasPath_t &path, int areaNum, const idVec3 &origin, int g
 	if ( move.moveType == MOVETYPE_FLY ) {
 		return aas->FlyPathToGoal( path, areaNum, org, goalAreaNum, goal, move.travelFlags );
 	} else {
-		return aas->WalkPathToGoal( path, areaNum, org, goalAreaNum, goal, move.travelFlags );
+		// An impact-immune companion can take a native ledge descent on an authored NAVGOAL.
+		// Do not change the travel mask used by autonomous combat or following.
+		int travelFlags = move.travelFlags;
+		if ( aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && spawnArgs.GetBool( "no_impact_damage" ) ) {
+			travelFlags |= TFL_WALKOFFLEDGE;
+		}
+		return aas->WalkPathToGoal( path, areaNum, org, goalAreaNum, goal, travelFlags );
 	}
 }
 

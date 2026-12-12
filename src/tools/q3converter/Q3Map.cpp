@@ -2919,6 +2919,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				return false;
 			}
 			const char *spawn = "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_";
+			if ( runner.toggleFloor ) {
+				spawn = "{\n\"classname\" \"toggle_floor\"\n\"aas_walkable\" \"1\"\n\"toggle_actor_clip\" "
+						"\"1\"\n\"name\" \"q3_usable_";
+			}
 			if ( runner.slidingDoor ) {
 				spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
 			} else if ( runner.scriptedMover ) {
