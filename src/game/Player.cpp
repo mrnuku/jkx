@@ -13073,6 +13073,7 @@ void idPlayer::AdjustSpeed( void ) {
 idPlayer::AdjustBodyAngles
 ==============
 */
+#include "jkx/gamesys/ShieldContact.h"
 #include "jkx/gamesys/PlayerAnimation.inl"
 
 void idPlayer::AdjustBodyAngles( void ) {
@@ -15762,27 +15763,8 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	// give feedback on the player view and audibly when armor is helping
 	inventory.armor -= armorSave;
 	if ( armorSave > 0 && IsJK2ForceWorld( ) ) {
-		idVec3 point;
-		idMat3 jointAxis;
-		if ( contact != NULL ) {
-			point = *contact;
-		} else if ( inflictor->IsType( idProjectile::Type ) && damageDef->dict.GetFloat( "radius" ) == 0.0f ) {
-			// Direct projectiles move to their collision endpoint before dealing damage.
-			point = inflictor->GetPhysics( )->GetOrigin( );
-		} else if ( location < 0 || location >= animator.NumJoints( ) ||
-					!GetJointWorldTransform( static_cast<jointHandle_t>( location ), gameLocal.time, point,
-											 jointAxis ) ) {
-			const idBounds &bounds = physicsObj.GetAbsBounds( );
-			point				   = bounds.GetCenter( );
-			idVec3 incoming		   = dir;
-			if ( incoming.Normalize( ) > 0.0f ) {
-				const idVec3 outside = point - incoming * ( ( bounds[ 1 ] - bounds[ 0 ] ).Length( ) + 1.0f );
-				float		 distance;
-				if ( bounds.RayIntersection( outside, incoming, distance ) ) {
-					point = outside + incoming * distance;
-				}
-			}
-		}
+		const idVec3 point =
+			jk2::ShieldContactPoint( *this, physicsObj, inflictor, damageDef->dict, contact, location, dir );
 		playerView.AddShieldHit( point, location );
 	}
 

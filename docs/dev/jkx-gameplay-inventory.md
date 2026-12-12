@@ -272,6 +272,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/gamesys/LightAmpGoggles.inl](../../src/game/jkx/gamesys/LightAmpGoggles.inl) | presentation | 4 | 0 |
 | JKX | [src/game/jkx/gamesys/PlayerAnimation.inl](../../src/game/jkx/gamesys/PlayerAnimation.inl) | player | 7 | 0 |
 | JKX | [src/game/jkx/gamesys/Roll.inl](../../src/game/jkx/gamesys/Roll.inl) | systems | 1 | 0 |
+| JKX | [src/game/jkx/gamesys/ShieldContact.h](../../src/game/jkx/gamesys/ShieldContact.h) | systems | 1 | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldImpact.inl](../../src/game/jkx/gamesys/ShieldImpact.inl) | combat | 3 | 0 |
 | JKX | [src/game/jkx/script/CinematicMusic.cpp](../../src/game/jkx/script/CinematicMusic.cpp) | mission | 1 | 0 |
 | JKX | [src/game/jkx/script/CinematicMusic.h](../../src/game/jkx/script/CinematicMusic.h) | mission | 0 | 1 |
