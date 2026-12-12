@@ -25,18 +25,26 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( life );
 	msg.WriteBits( flight.rank, 2 );
 	msg.WriteLong( flight.throwDelay );
-	// Keep the last turn across a catch. A short return can fit between snapshots.
-	msg.WriteLong( flight.turnTime );
-	if ( flight.turnTime ) {
+	// Keep the two trajectory keys through catch recovery. A short throw can
+	// finish between two successive snapshots on a remote peer.
+	const bool recent = flight.rank || flight.throwDelay > gameLocal.time;
+	msg.WriteLong( recent ? flight.turnTime : 0 );
+	if ( recent && flight.turnTime ) {
+		msg.WriteBits( flight.launchRank, 2 );
+		for ( int i = 0; i < 3; i++ ) {
+			msg.WriteFloat( flight.launchPosition[ i ] );
+		}
 		for ( int i = 0; i < 3; i++ ) {
 			msg.WriteFloat( flight.turnPosition[ i ] );
 		}
 	}
+	if ( flight.rank || ( recent && flight.turnTime ) ) {
+		msg.WriteLong( flight.launchTime );
+		msg.WriteFloat( flight.yaw );
+	}
 	if ( flight.rank ) {
 		msg.WriteBits( flight.returning, 1 );
-		msg.WriteLong( flight.launchTime );
 		msg.WriteLong( flight.steerTime );
-		msg.WriteFloat( flight.yaw );
 		for ( int i = 0; i < 3; i++ ) {
 			msg.WriteFloat( flight.position[ i ] );
 			msg.WriteFloat( flight.velocity[ i ] );
@@ -83,15 +91,21 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	flight.throwDelay = msg.ReadLong( );
 	flight.turnTime	  = msg.ReadLong( );
 	if ( flight.turnTime ) {
+		flight.launchRank = msg.ReadBits( 2 );
+		for ( int i = 0; i < 3; i++ ) {
+			flight.launchPosition[ i ] = msg.ReadFloat( );
+		}
 		for ( int i = 0; i < 3; i++ ) {
 			flight.turnPosition[ i ] = msg.ReadFloat( );
 		}
 	}
-	if ( flight.rank ) {
-		flight.returning  = msg.ReadBits( 1 ) != 0;
+	if ( flight.rank || flight.turnTime ) {
 		flight.launchTime = msg.ReadLong( );
-		flight.steerTime  = msg.ReadLong( );
 		flight.yaw		  = msg.ReadFloat( );
+	}
+	if ( flight.rank ) {
+		flight.returning = msg.ReadBits( 1 ) != 0;
+		flight.steerTime = msg.ReadLong( );
 		for ( int i = 0; i < 3; i++ ) {
 			flight.position[ i ] = msg.ReadFloat( );
 			flight.velocity[ i ] = msg.ReadFloat( );
@@ -147,6 +161,9 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	bladeCommandTime		 = 0;
 	bladeImpulseSequence	 = 0;
 	loggedSaberStyle		 = 0;
+	predictedTurnTime		 = 0;
+	guardTime				 = 0;
+	guardMove				 = 0;
 	idPlayer::SpawnToPoint( origin, angles );
 }
 
@@ -160,6 +177,10 @@ static int NetworkChargeStart( const rvWeapon *weapon ) {
 void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idPlayer::WriteToSnapshot( msg );
 	predicted.Write( msg );
+	msg.WriteLong( guardTime );
+	if ( guardTime ) {
+		msg.WriteBits( guardMove, 8 );
+	}
 	msg.WriteLong( gameLocal.time );
 	// A repeated command advances the server clock without acknowledging new fire input.
 	msg.WriteLong( gameLocal.time - usercmd.duplicateCount * common->GetUserCmdMSec( ) );
@@ -182,8 +203,14 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	idPlayer::ReadFromSnapshot( msg );
 	const int life = predicted.life;
 	predicted.Read( msg );
+	const int previousGuard = guardTime;
+	guardTime				= msg.ReadLong( );
+	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
 	const int snapshotTime = msg.ReadLong( );
 	processedCommandTime   = msg.ReadLong( );
+	if ( life != predicted.life || snapshotTime >= predictedTurnTime ) {
+		predictedTurnTime = 0;
+	}
 	if ( life != predicted.life ) {
 		inventory.ammoPredictTime = 0;
 		bladeCommandTime		  = 0;
@@ -214,6 +241,10 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		jkxWeaponSaber *saber =
 			weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
 		jkxWeaponSaber::ReadHeldMove( saber, msg, IsLocalClient( ) ? processedCommandTime : snapshotTime );
+		if ( saber && IsLocalClient( ) && life == predicted.life && guardTime > previousGuard &&
+			 snapshotTime - guardTime < 500 && guardMove >= jkx::LS_PARRY_UP && guardMove <= jkx::LS_PARRY_LL ) {
+			saber->QueueNetworkGuard( static_cast<jkx::saberMoveName_t>( guardMove ), guardTime );
+		}
 		if ( saber && !IsLocalClient( ) && d_predictionLog.GetBool( ) && saber->HeldMoves( ).Committed( ) ) {
 			gameLocal.Printf( "JKX_REMOTE slot=%d move=%d end=%d style=%d clip=%s\n", entityNumber,
 							  saber->HeldMoves( ).Current( ), saber->HeldMoves( ).EndTime( ), saber->MoveStyle( ),
@@ -443,6 +474,8 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 			return;
 		}
 		flight.turnTime = 0;
+		flight.launchPosition = hand;
+		flight.launchRank	  = flight.rank;
 		flight.position = hand;
 		flight.velocity = forward * 400.0f;
 		flight.yaw		= viewAngles.yaw;
@@ -488,13 +521,22 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 	} else {
 		trace_t		   trace;
 		const idBounds hull( idVec3( -24, -24, -8 ), idVec3( 24, 24, 8 ) );
-		// Body contact is authoritative. Replayed remote hulls can be ahead of the
-		// server and would otherwise reverse the hilt twice during correction.
-		gameLocal.TraceBounds( this, trace, flight.position, end, hull,
-							   gameLocal.isClient ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX, this );
+		// Replay the observed contact on its original command. The target's current
+		// hull belongs to a later snapshot. Only the server can apply a hit.
+		if ( gameLocal.isClient && now == predictedTurnTime ) {
+			flight.position = predictedTurnPosition;
+			flight.BeginReturn( now );
+			return;
+		}
+		const int mask = gameLocal.isClient && now < predictedTurnTime ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX;
+		gameLocal.TraceBounds( this, trace, flight.position, end, hull, mask, this );
 		flight.position = trace.endpos;
 		if ( trace.fraction < 1 ) {
 			touched = trace.c.entityNum;
+			if ( gameLocal.isClient && touched >= 0 && touched < MAX_CLIENTS ) {
+				predictedTurnTime	  = now;
+				predictedTurnPosition = trace.endpos;
+			}
 			flight.BeginReturn( gameLocal.time );
 		}
 	}
@@ -534,7 +576,12 @@ bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
 	} else if ( side < -threshold ) {
 		move = jkx::LS_PARRY_UL;
 	}
-	return saber->PlayBladeReaction( move );
+	if ( !saber->PlayBladeReaction( move ) ) {
+		return false;
+	}
+	guardTime = gameLocal.time;
+	guardMove = int( move );
+	return true;
 }
 
 void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance ) {
