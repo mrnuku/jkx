@@ -56,3 +56,5 @@ Academy planar batches may contain different UVs at coincident vertices. Texture
 Academy suspended hilt (2026-12-12). Yavin1 #13 is a weapon_saber with saberType player and flags 65. code/game/g_main.cpp selects g_saber single_1 by default. FinishSpawningItem in code/game/g_items.cpp resolves its GLM and adds one unit of height before the suspended branch. The converter applies that rule to the cinematic display and validates the staged mesh against single_1.sab. This covers the default hilt only.
 
 Transport close-up (2026-12-12). At 22,912 ms native testMission reported entity 13 visible at (3860, -11, -48), seat 82 at (3896, 0, -64) and Jaden at (3871, -37, -71.75) with BOTH_CIN_10 on both channels. The hilt is still largely obscured by the forearm and chair. The placement check alone cannot establish screen visibility. No shot-specific offset was applied.
+
+Transport platform (2026-12-12). Brush 5318 tops at -64 above the -72 deck. The seated actors' authored -48 source origins imply -72 feet. Native floor clearance restores their seat height without changing the brush, hilt or camera.

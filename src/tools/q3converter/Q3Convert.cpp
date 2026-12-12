@@ -10468,6 +10468,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					return false;
 				}
 				runner.actorSpawnOnStart = true;
+				runner.checkSpawnFloor	 = ( int( flags ) & 128 ) == 0; // SFB_STARTINSOLID
 				idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
 				if ( callback[ 0 ] ) {
 					if ( !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
