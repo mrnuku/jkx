@@ -64,6 +64,10 @@ def paths():
 
 
 def owner(path):
+    if path.startswith("src/game/jkx/mp/Player."):
+        return "network"
+    if path == "src/game/jkx/jk2mp/Movement.h":
+        return "player"
     name = Path(path).stem.lower()
     if "/botlib/" in path or name.startswith(("ai_main", "ai_dmq3", "ai_team", "g_bot")):
         return "bots"

@@ -1,14 +1,16 @@
 # Prediction and snapshots
 
+The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp#L77) after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L96) restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L136) replays local movement. [`jkxMultiplayerPlayer::ForceImpulse`](../../src/game/jkx/mp/Player.cpp#L231) records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp#L355) handles button state.
+
 ## JKX network player
 
-jkxMultiplayerPlayer appends its own typed state after idPlayer serialization. SpawnToPoint resets the life and command baseline. The initial extension uses 138 payload bits before delta overhead. Release compilation passed. The native 512-byte entity budget still requires measurement with a connected client.
+jkxMultiplayerPlayer appends its own typed state after idPlayer serialization. SpawnToPoint resets the life and command baseline. The initial extension uses 138 payload bits before delta overhead. Release compilation passed. The later [network player](../../src/game/jkx/mp/Player.cpp) includes resources, deadlines and held saber state. The largest full entity baseline observed with the local player payload was 2602 bits out of 4096 including the last non-duplicated command timestamp. The client uses that timestamp for native inventory, custom reserve and firing deadline reconciliation. This is measured before packet delta compression.
 
 ## Multiplayer prediction ownership
 
 CG_PredictPlayerState (JK2MP cg_predict.c:568, Academy cg_predict.c:927) replays commands after authoritative player state. Q4 AsyncClient already runs both catch-up and snapshot-only replay. Restore extra state with the network entity before LocalClientPredictionThink. Academy also predicts vehicle movement (cg_predict.c:1370), requiring separate owner, mount and dismount reconciliation.
 
-Compare the player command replay in CG_PredictPlayerState with Q4 client prediction. Preserve Q4 snapshot encoding and server authority. JKX prediction of Force spending and saber moves remains unresolved.
+Compare the player command replay in CG_PredictPlayerState with Q4 client prediction. Preserve Q4 snapshot encoding and server authority. See [loopback results](jkx-mp-parity.md) for tested costs, strike timing and unresolved actions.
 
 <!-- variants -->
 ## Four-way source candidates
