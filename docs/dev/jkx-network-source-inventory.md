@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## JKX network player
+
+jkxMultiplayerPlayer appends its own typed state after idPlayer serialization. SpawnToPoint resets the life and command baseline. The initial extension uses 138 payload bits before delta overhead. Release compilation passed. The native 512-byte entity budget still requires measurement with a connected client.
+
 ## Multiplayer prediction ownership
 
 CG_PredictPlayerState (JK2MP cg_predict.c:568, Academy cg_predict.c:927) replays commands after authoritative player state. Q4 AsyncClient already runs both catch-up and snapshot-only replay. Restore extra state with the network entity before LocalClientPredictionThink. Academy also predicts vehicle movement (cg_predict.c:1370), requiring separate owner, mount and dismount reconciliation.
