@@ -24,6 +24,14 @@ def check():
     for index, checked in ((67, False), (107, True), (108, True)):
         actor = source.split(f'"q3_source_entity" "{index}"', 1)[1].split("}", 1)[0]
         assert ('"check_spawn_floor" "1"' in actor) == checked, index
+    for index, shader in ((80, 105), (81, 106)):
+        door = source.split(f'"name" "q3_door_{index}"', 1)[1].split("\n}\n{\n\"", 1)[0]
+        assert door.count("brushDef3") == 9, index
+        for key, value in (("cinematic", 1), ("speed", 400), ("movedir", 360), ("wait", 2), ("lip", 8)):
+            assert f'"{key}" "{value}"' in door, (index, key)
+        assert '"snd_open" "sound/jk3/yavin1_cue_' in door
+        assert f'"textures/jk3/yavin1_m{shader}/material"' in door
+        assert f'"q3_door_{index}"' in proc
     cast = (game / "def/jk3_intro.def").read_text()
     assert '"def_attach_scepter" "cin_tavion_scepter"' in cast
     for prop in ("cin_scepter", "cin_hilt_single_1", "cin_datapad"):
