@@ -1,0 +1,39 @@
+#pragma once
+class rvVehicle;
+static constexpr int WEAPON_SWITCH_DELAY		= 150;
+static constexpr int CLASSIC_SELECTOR_HOLD_TIME = 1400;
+
+struct classicWeaponEntry_t {
+	const char *weapon;
+	const char *title;
+	const char *description;
+};
+
+static const classicWeaponEntry_t classicWeapons[] = {
+	{ "weapon_saber", "WEAPON_SABER", "SABER_DESC" },
+	{ "weapon_bryar", "WEAPON_BRYAR_PISTOL", "BLASTER_PISTOL_DESC" },
+	{ "weapon_e11", "WEAPON_BLASTER", "BLASTER_RIFLE_DESC" },
+	{ "weapon_disruptor", "WEAPON_DISRUPTOR", "DISRUPTOR_RIFLE_DESC" },
+	{ "weapon_bowcaster", "WEAPON_BOWCASTER", "BOWCASTER_DESC" },
+	{ "weapon_repeater", "WEAPON_REPEATER", "HEAVYREPEATER_DESC" },
+	{ "weapon_demp2", "WEAPON_DEMP2", "DEMP2_DESC" },
+	{ "weapon_flechette", "WEAPON_FLECHETTE", "FLECHETTE_DESC" },
+	{ "weapon_rocket", "WEAPON_ROCKET_LAUNCHER", "MERR_SONN_DESC" },
+	{ "weapon_thermal", "WEAPON_THERMAL", "THERMAL_DETONATOR_DESC" },
+	{ "weapon_tripmine", "WEAPON_TRIP_MINE", "TRIP_MINE_DESC" },
+	{ "weapon_detpack", "WEAPON_DET_PACK", "DET_PACK_DESC" },
+	{ "weapon_baton", "WEAPON_STUN_BATON", "STUN_BATON_DESC" } };
+
+class jkxClassicHud {
+public:
+	static bool ClassicHudActive( );
+	static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
+								const idEntity *boss = NULL );
+	static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount );
+	static const char *WeaponHudIcon( const idDict &definition );
+	static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,
+							bool datapad = false, bool topAligned = false );
+
+private:
+	static void DrawHUDJK2( idPlayer &player, int selected, int switchTime, bool datapad, const idEntity *boss );
+};

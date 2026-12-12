@@ -1,5 +1,10 @@
+#include "../../../Game_local.h"
+#include "../../hud/ClassicHud.h"
+#include "Datapad.h"
+idStr Game_RetainedObjectiveShot( const char *shot );
+
 // Feed the visible part of the Outcast datapad from the same inventory used by saves.
-static void UpdateMissionPage( idPlayer &player, int first ) {
+void jkxDatapad::UpdateMissionPage( idPlayer &player, int first ) {
 	idUserInterface &gui	= *player.objectiveSystem;
 	const int		 active = player.inventory.objectiveNames.Num( );
 	const int		 total	= active + player.inventory.completedObjectives.Num( );
@@ -32,7 +37,7 @@ static const char *DatapadText( const idDict &strings, const char *key ) {
 	return common->GetLocalizedString( strings.GetString( key ) );
 }
 
-static void UpdateDatapadSelection( idPlayer &player, int page, int index ) {
+void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index ) {
 	idUserInterface &gui	 = *player.objectiveSystem;
 	const idDict	*strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
 	if ( strings == NULL ) {
@@ -42,7 +47,7 @@ static void UpdateDatapadSelection( idPlayer &player, int page, int index ) {
 	for ( int tab = 0; tab < 5; ++tab ) {
 		gui.SetStateString( va( "datapad_tab%d", tab ), DatapadText( *strings, tabs[ tab ] ) );
 	}
-	gui.SetStateBool( "datapad_classic", ClassicHudActive( ) );
+	gui.SetStateBool( "datapad_classic", jkxClassicHud::ClassicHudActive( ) );
 	gui.SetStateInt( "datapad_page", page );
 	gui.SetStateString( "datapad_heading", DatapadText( *strings, page == 0 ? "OBJECTIVES" : tabs[ page ] ) );
 	gui.SetStateString( "datapad_empty", DatapadText( *strings, "OBJNONE" ) );
@@ -57,7 +62,7 @@ static void UpdateDatapadSelection( idPlayer &player, int page, int index ) {
 			if ( def != NULL && idStr::Icmp( def->GetName( ), source.weapon ) == 0 ) {
 				datapadEntry_t &entry = entries.Alloc( );
 				entry.title			  = DatapadText( *strings, source.title );
-				entry.icon			  = WeaponHudIcon( def->dict );
+				entry.icon			  = jkxClassicHud::WeaponHudIcon( def->dict );
 				entry.description	  = DatapadText( *strings, source.description );
 			}
 		}
@@ -145,7 +150,7 @@ static void UpdateDatapadSelection( idPlayer &player, int page, int index ) {
 						entries.Num( ) && entries[ index ].count > 0 ? va( "%d", entries[ index ].count ) : "" );
 }
 
-static void HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, const usercmd_t &previous ) {
+void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, const usercmd_t &previous ) {
 	idUserInterface &gui = *player.objectiveSystem;
 	const int x = idMath::ClampInt( 0, 639, gui.GetStateInt( "datapad_x", "320" ) + short( cmd.mx - previous.mx ) );
 	const int y = idMath::ClampInt( 0, 479, gui.GetStateInt( "datapad_y", "380" ) + short( cmd.my - previous.my ) );

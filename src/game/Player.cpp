@@ -7,6 +7,9 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/gamesys/ForceBindings.h"
+#include "jkx/hud/ClassicHud.h"
+#include "jkx/sp/hud/Datapad.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
@@ -70,7 +73,7 @@ static bool IsJK2ForceWorld( ) {
 // Outcast wp_saber.cpp levitation ranks and ForcePowerRun drain cadence.
 static const float JK2_JUMP_VELOCITY		= 225.0f;
 static const float JK2_JUMP_HEIGHTS[]	   = { 32.0f, 96.0f, 192.0f, 384.0f };
-static const int   JK2_FORCE_MAX_ENERGY		= 100;
+
 static const int   JK2_JUMP_ENERGY_COST		= 5;
 static const int   JK2_JUMP_DRAIN_INTERVAL	= 100;
 static const float JK2_JUMP_STRENGTHS[]		= { 0.0f, 420.0f, 590.0f, 840.0f };
@@ -103,14 +106,7 @@ static const int JK2_LIGHTNING_TICK_MSEC	= 100;
 
 static idCVar selectedForcePower( "selectedForcePower", "push", CVAR_GAME | CVAR_ARCHIVE, "selected JK2 Force power" );
 
-struct jk2ForceBinding_t {
-	const char *name;
-	const char *powerLevelKey;
-	int			impulse;
-	int			heldButton;
-};
-
-static const jk2ForceBinding_t JK2_FORCE_BINDINGS[] = {
+const jk2ForceBinding_t JK2_FORCE_BINDINGS[] = {
 	{ "heal", "force_heal_level", JK2_FORCE_HEAL_IMPULSE, 0 },
 	{ "speed", "force_speed_level", JK2_FORCE_SPEED_IMPULSE, 0 },
 	{ "push", "force_push_level", JK2_FORCE_PUSH_IMPULSE, 0 },
@@ -120,7 +116,7 @@ static const jk2ForceBinding_t JK2_FORCE_BINDINGS[] = {
 	{ "lightning", "force_lightning_level", -1, BUTTON_FORCE_LIGHTNING },
 	{ "jump", "force_jump_level", -1, 0 },
 };
-static constexpr int JK2_SELECTABLE_FORCE_COUNT = 7;
+
 
 static int FindJK2ForceBinding( const char *name ) {
 	for ( int i = 0; i < int( sizeof( JK2_FORCE_BINDINGS ) / sizeof( JK2_FORCE_BINDINGS[ 0 ] ) ); ++i ) {
@@ -129,10 +125,6 @@ static int FindJK2ForceBinding( const char *name ) {
 		}
 	}
 	return -1;
-}
-
-static int GetForcePower( const idDict &args ) {
-	return idMath::ClampInt( 0, 2 * JK2_FORCE_MAX_ENERGY, args.GetInt( "forcePower", "100" ) );
 }
 
 static int GetForcePowerRegenDebounceTime( const idDict &args ) {
@@ -304,7 +296,7 @@ const int HEALTH_PER_DOSE = 10;
 const int WEAPON_DROP_TIME = 20 * 1000;
 
 // time before a next or prev weapon switch happens
-const int	WEAPON_SWITCH_DELAY		= 150;
+
 
 const float	PLAYER_ITEM_DROP_SPEED	= 100.0f;
 
@@ -5232,20 +5224,6 @@ void idPlayer::DrawInput()
 idPlayer::UpdateHudWeapon
 ===============
 */
-static const char *WeaponHudIcon( const idDict &definition ) {
-	const char *name = definition.GetString( "classname" );
-	if ( idStr::Icmp( name, "weapon_blaster" ) == 0 || idStr::Icmp( name, "weapon_e11" ) == 0 ) {
-		return "textures/jk2/e11_icon";
-	}
-	if ( idStr::Icmp( name, "weapon_saber" ) == 0 ) {
-		return "textures/jk2/saber_icon";
-	}
-	if ( idStr::Icmp( name, "weapon_baton" ) == 0 ) {
-		return "textures/jk2/baton_icon";
-	}
-	return definition.GetString( "inv_icon" );
-}
-
 void idPlayer::UpdateHudWeapon( int displayWeapon ) {
 	
 	if ( ( displayWeapon < -1 ) || ( displayWeapon >= MAX_WEAPONS ) ) {
@@ -5283,7 +5261,7 @@ void idPlayer::UpdateHudWeapon( int displayWeapon ) {
 					idealIndex = index;
 				}
 
-				const char *weaponIcon = WeaponHudIcon( GetWeaponDef( i )->dict );
+				const char *weaponIcon = jkxClassicHud::WeaponHudIcon( GetWeaponDef( i )->dict );
 				//const idMaterial *material = declManager->FindMaterial( weaponIcon );
 				//if ( material ) {
 				//	material->SetSort( SS_GUI );
@@ -5305,13 +5283,13 @@ void idPlayer::UpdateHudWeapon( int displayWeapon ) {
 		material->SetSort( SS_GUI );
 	}
 
-	material = declManager->FindMaterial( WeaponHudIcon( weapon->spawnArgs ) );
+	material = declManager->FindMaterial( jkxClassicHud::WeaponHudIcon( weapon->spawnArgs ) );
 	//if ( material ) {
 	//	material->SetSort( SS_GUI );
 	//}
 
 	hud->SetStateString( "weapicon", weapon->GetIcon() );
-	hud->SetStateString( "ammoIcon", WeaponHudIcon( weapon->spawnArgs ) );
+	hud->SetStateString( "ammoIcon", jkxClassicHud::WeaponHudIcon( weapon->spawnArgs ) );
 	hud->SetStateInt( "player_weapon", currentWeapon );
 	hud->SetStateInt( "player_lastweapon", previousWeapon );
 	int hud_idealWeapon = ( displayWeapon != -1 ) ? displayWeapon : idealWeapon;
@@ -5700,7 +5678,6 @@ idPlayer::DrawHUD
 */
 #include "jkx/gamesys/Crosshair.inl"
 
-#include "jkx/gamesys/ClassicHud.inl"
 
 void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	if ( objectiveSystem && IsJK2ForceWorld( ) ) {
@@ -5833,9 +5810,9 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	}
 
 	if ( objectiveSystemOpen ) {
-		if ( ClassicHudActive( ) && cvarSystem->GetCVarBool( "ui_retained" ) &&
+		if ( jkxClassicHud::ClassicHudActive( ) && cvarSystem->GetCVarBool( "ui_retained" ) &&
 			 cvarSystem->GetCVarInteger( "ui_hudLayout" ) != 0 ) {
-			DrawClassicHud( *this, idealWeapon, weaponSwitchTime, true );
+			jkxClassicHud::DrawClassicHud( *this, idealWeapon, weaponSwitchTime, true );
 			return;
 		}
 		if ( !GuiActive() ) {
@@ -5869,8 +5846,8 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		if ( !gameDebug.IsHudActive( DBGHUD_ANY ) ) {
 			const rvVehicle *mounted = vehicleController.GetVehicle( );
 			const bool jk2Emplaced	 = IsJK2ForceWorld( ) && mounted != NULL && mounted->IsType( jkxEmplaced::Type );
-			if ( jk2Emplaced && ClassicHudActive( ) ) {
-				DrawClassicEmplaced( *this, *mounted );
+			if ( jk2Emplaced && jkxClassicHud::ClassicHudActive( ) ) {
+				jkxClassicHud::DrawClassicEmplaced( *this, *mounted );
 			} else {
 				vehicleController.DrawHUD( );
 			}
@@ -6005,10 +5982,10 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 				// TODO: Find a way to get bracket text from gui to hud
 			}
 		}
-		if ( ClassicHudActive( ) ) {
+		if ( jkxClassicHud::ClassicHudActive( ) ) {
 			if ( health > 0 && !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "goggles_active" ) &&
 				 !spawnArgs.GetBool( "disruptor_zoom" ) ) {
-				DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false, bossEnemy.GetEntity( ) );
+				jkxClassicHud::DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false, bossEnemy.GetEntity( ) );
 			}
 		} else if ( !VRWrist_HudOnWrists( ) ) {
 			DrawHudWithStatusBar( _hud );
@@ -7753,7 +7730,6 @@ bool idPlayer::GiveInventoryItem( idDict *item, bool updateHud ) {
 	return true;
 }
 
-#include "jkx/gamesys/ClassicDatapad.inl"
 
 /*
 ==============
@@ -7800,12 +7776,13 @@ void idPlayer::UpdateObjectiveInfo( void ) {
 		objectiveSystem->SetStateString( va( "oq4_done%d", i ), inventory.completedObjectives[ completed - 1 - i ].title.c_str() );
 	}
 	objectiveSystem->SetStateInt( "oq4_obj_scroll", 0 );
-	if ( IsJK2ForceWorld( ) ) {
-		UpdateMissionPage( *this, 0 );
-		UpdateDatapadSelection( *this, 0, 0 );
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		jkxDatapad::UpdateMissionPage( *this, 0 );
+		jkxDatapad::UpdateDatapadSelection( *this, 0, 0 );
 	}
 	// With the toggle, the Remastered display names the control that closes it.
-	objectiveSystem->SetStateBool( "oq4_obj_toggle", IsJK2ForceWorld( ) || g_objectivesToggle.GetBool( ) );
+	objectiveSystem->SetStateBool( "oq4_obj_toggle",
+								   gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || g_objectivesToggle.GetBool( ) );
 	idStr scoresKeys = common->KeysFromBinding( "_impulse19" );
 	if ( scoresKeys.IsEmpty() ) {
 		scoresKeys = common->KeysFromBinding( "_showScores" );
@@ -7828,12 +7805,12 @@ bool idPlayer::ScrollObjectives( int delta ) {
 		!cvarSystem->GetCVarBool( "ui_retained" ) || cvarSystem->GetCVarInteger( "ui_hudLayout" ) == 0 ) {
 		return false;
 	}
-	if ( ClassicHudActive( ) ) {
+	if ( jkxClassicHud::ClassicHudActive( ) ) {
 		if ( objectiveSystem->GetStateInt( "datapad_page" ) == 0 ) {
-			UpdateMissionPage( *this, objectiveSystem->GetStateInt( "mission_first" ) + delta );
+			jkxDatapad::UpdateMissionPage( *this, objectiveSystem->GetStateInt( "mission_first" ) + delta );
 		} else {
-			UpdateDatapadSelection( *this, objectiveSystem->GetStateInt( "datapad_page" ),
-									objectiveSystem->GetStateInt( "datapad_index" ) + delta );
+			jkxDatapad::UpdateDatapadSelection( *this, objectiveSystem->GetStateInt( "datapad_page" ),
+												objectiveSystem->GetStateInt( "datapad_index" ) + delta );
 		}
 		objectiveSystem->StateChanged( gameLocal.time );
 		return true;
@@ -12560,7 +12537,7 @@ idPlayer::HandleESC
 ==============
 */
 bool idPlayer::HandleESC( void ) {
-	if ( objectiveSystemOpen && ClassicHudActive( ) ) {
+	if ( objectiveSystemOpen && jkxClassicHud::ClassicHudActive( ) ) {
 		ToggleObjectives( );
 		return true;
 	}
@@ -14023,9 +14000,9 @@ void idPlayer::Think( void ) {
 
 	UpdateObjectiveNotice( *this );
 	HandleObjectiveInput();
-	if ( objectiveSystemOpen && ClassicHudActive( ) && cvarSystem->GetCVarBool( "ui_retained" ) &&
+	if ( objectiveSystemOpen && jkxClassicHud::ClassicHudActive( ) && cvarSystem->GetCVarBool( "ui_retained" ) &&
 		 cvarSystem->GetCVarInteger( "ui_hudLayout" ) != 0 ) {
-		HandleDatapadInput( *this, usercmd, oldCmd );
+		jkxDatapad::HandleDatapadInput( *this, usercmd, oldCmd );
 		SetViewAngles( viewAngles );
 		usercmd.forwardmove = 0;
 		usercmd.rightmove	= 0;

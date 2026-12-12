@@ -4449,3 +4449,7 @@ The staged Windows clang-cl Release client and game module used the existing cha
 | jkx_shared_images.py | The existing basepanel02 image was reused. Starting with no metalpanel1b target, both Outcast-first and Academy-first runs produced textures/jkx/kejim/metalpanel1b.jpg with SHA-256 46a38d43f609a660e9fae8fb5e837e5301ee63849d7bf3c99d1504b3f38c8da6. | Independent material inputs in the one runtime. Clean complete installations and editor viewport rendering remain unverified. |
 
 The image and crawl migrations together removed a net 2,244,341 bytes of loose payload. This measures the files touched by those two migrations only. It excludes declaration and receipt sizes and the unrelated repair of the missing tripmine texture. Asset identity alone does not qualify derived model, script, animation, sound or effect dependencies for sharing. These remain title-owned unless explicitly qualified. Gameplay checks preceded the final crawl audio publication.
+
+### Classic presentation ownership
+
+jkxClassicHud selects Classic using CampaignTitle and cg_hudStyle. Movement bounds and individual actor overrides no longer select the interface. jkxDatapad owns campaign page selection and mission rows. Stock rendering stays in idPlayer. SP dispatch is source-reviewed. MP overlays remain deferred.
