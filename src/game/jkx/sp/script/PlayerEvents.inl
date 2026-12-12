@@ -1,3 +1,5 @@
+#include "../../jk3sp/script/ForceRanks.h"
+
 void idPlayer::Event_SetActor( const char *field, float value ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		Event_SetActorUnsupported( field, value );
@@ -60,18 +62,7 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 	} else if ( idStr::Icmp( field, "SET_FORCE_LIGHTNING_LEVEL" ) == 0 ) {
 		rankKey = "force_lightning_level";
 	} else if ( value == 0.0f && GetGameTitle( ) == jkx::GAME_JK3 ) {
-		// Academy initialization may clear these ranks. Positive ranks need executable powers.
-		if ( idStr::Icmp( field, "SET_FORCE_ABSORB_LEVEL" ) == 0 ) {
-			rankKey = "force_absorb_level";
-		} else if ( idStr::Icmp( field, "SET_FORCE_DRAIN_LEVEL" ) == 0 ) {
-			rankKey = "force_drain_level";
-		} else if ( idStr::Icmp( field, "SET_FORCE_PROTECT_LEVEL" ) == 0 ) {
-			rankKey = "force_protect_level";
-		} else if ( idStr::Icmp( field, "SET_FORCE_RAGE_LEVEL" ) == 0 ) {
-			rankKey = "force_rage_level";
-		} else if ( idStr::Icmp( field, "SET_FORCE_SIGHT_LEVEL" ) == 0 ) {
-			rankKey = "force_sight_level";
-		}
+		rankKey = jkx::ClearForceRankJK3( field );
 	}
 	if ( rankKey != NULL && value >= 0.0f && value <= 3.0f && value == float( int( value ) ) ) {
 		spawnArgs.SetInt( rankKey, int( value ) );
