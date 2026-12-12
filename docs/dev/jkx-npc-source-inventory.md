@@ -232,3 +232,5 @@ Academy `SP_NPC_Rosh_Penin` flags 2 selects `rosh_penin_noforce` (CLASS_REBEL). 
 Native skeletal adapter — `CompatibleAnimationBank` compares names, parents, bind and inverse bind before importing a level-specific named clip. `companion-clips` also validates the final MD5 hierarchy against the actual mesh. Rosh uses Yavin1b BOTH_CIN_46, frames 10947–10992 at 20 Hz. Standard walk/run poses remain available alongside locomotion aliases.
 
 Yavin1b scripted crossing uses native `TFL_WALKOFFLEDGE` for an impact-immune NAVGOAL owner. The baked route requires a 34-unit descent. This is a Q4 navigation policy, not an assertion that ICARUS impact immunity itself requests a walk. Autonomous movement masks stay unchanged.
+
+**2026-12-12 · Alert voice selection.** Both retail `NPC_AddVoiceEvent` implementations suppress `EV_GIVEUP1` through `EV_SUSPICIOUS5` under `SCF_NO_ALERT_TALK`. JKX checks the semantic cue before dispatch in the direct and numbered NPC voice paths. The flag is independent of combat chatter and lives with actor spawn state. Source matched, audible behavior unverified.

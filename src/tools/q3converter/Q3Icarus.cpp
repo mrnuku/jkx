@@ -1217,7 +1217,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_chase_enemies" ) && !AsciiEqual( field, "set_dontfire" ) &&
 				 !AsciiEqual( field, "set_dontshoot" ) && !AsciiEqual( field, "set_ignoreenemies" ) &&
 				 !AsciiEqual( field, "set_ignorealerts" ) && !AsciiEqual( field, "set_no_combat_talk" ) &&
-				 !AsciiEqual( field, "set_no_mindtrick" ) && !AsciiEqual( field, "set_no_force" ) &&
+				 !AsciiEqual( field, "set_no_alert_talk" ) && !AsciiEqual( field, "set_no_mindtrick" ) &&
+				 !AsciiEqual( field, "set_no_force" ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_impact_damage" ) ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_pvs_cull" ) ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_saberactive" ) &&

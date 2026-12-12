@@ -23,7 +23,16 @@ static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_le
 											   "bs_wander", "bs_flee",	  "bs_advance_fight" };
 static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
 
+// NPC_AddVoiceEvent suppresses EV_GIVEUP1 through EV_SUSPICIOUS5, independently of combat chatter.
+static bool AlertVoice( const char *cue ) {
+	return !idStr::Icmp( cue, "giveup" ) || !idStr::Icmp( cue, "look" ) || !idStr::Icmp( cue, "sight" ) ||
+		   !idStr::Icmp( cue, "sound" ) || !idStr::Icmp( cue, "suspicious" );
+}
+
 int jkxNPC::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
+	if ( spawnArgs.GetBool( "no_alert_talk" ) && key && !idStr::Icmpn( key, "snd_", 4 ) && AlertVoice( key + 4 ) ) {
+		return 0;
+	}
 	const char *name = spawnArgs.GetString( key );
 	if ( !*name || ( !interrupt && IsSpeaking( ) ) ) {
 		return 0;
@@ -1035,6 +1044,9 @@ void jkxNPC::BindVoiceProfile( ) {
 }
 
 void jkxNPC::PlayCombatVoice( const char *cue ) {
+	if ( spawnArgs.GetBool( "no_alert_talk" ) && AlertVoice( cue ) ) {
+		return;
+	}
 	if ( !spawnArgs.GetBool( "voice_ready" ) || aifl.dead || health <= 0 || IsHidden( ) || combat.fl.noChatter ||
 		 spawnArgs.GetBool( "no_combat_talk" ) || cinematic || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) != NULL || gameLocal.world == NULL || team < 0 || team > 31 || IsSpeaking( ) ||
@@ -2474,6 +2486,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			// Raven adds 96 ambient units instead of 32. The opt-in MD5
 			// material uses the normalized difference as a diffuse fill.
 			SetShaderParm( 10, enabled ? 64.0f / 255.0f : 0.0f );
+		} else if ( idStr::Icmp( field, "SET_NO_ALERT_TALK" ) == 0 ) {
+			spawnArgs.SetBool( "no_alert_talk", enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_COMBAT_TALK" ) == 0 ) {
 			combat.fl.noChatter = enabled;
 			spawnArgs.SetBool( "no_combat_talk", enabled );
