@@ -479,6 +479,10 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
                 "fs_cachepath": cache, "fs_cdpath": runtime, "fs_devpath": profile}
     path_commands = [f"+{name}" for name in (*expected, "fs_game")]
     config_arguments = test_config_arguments(profile, cinematics)
+    # Baking disables grid sampling and archives that setting in the shared scratch profile.
+    # Start subsequent runs at gameplay defaults. Explicit bake arguments still take precedence.
+    if "r_useLightGrid" not in command:
+        config_arguments.extend(("+set", "r_useLightGrid", "1"))
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     with process_log.open("xb") as stream:
         subprocess.run(arguments + path_commands + config_arguments + command + ["+quit"], cwd=runtime, stdout=stream,
