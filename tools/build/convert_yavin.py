@@ -27,7 +27,7 @@ def source_members(base):
             seen = set()
             for name in archive.namelist():
                 key = name.casefold()
-                if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
+                if key.startswith(("ui/hud.menu", "maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
                                        "sound/chars/rosh/misc/", "effects/env/", "gfx/effects/", "gfx/misc/", "ext_data/npcs/",
                                        "ext_data/sabers/single_1.sab")):
                     if key in seen:
@@ -951,7 +951,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -975,8 +975,11 @@ def main():
     if args.step == "movies":
         publish_movies(base, members, run)
         return
-    if args.step == "presentation":
-        publish_presentation(members)
+    if args.step in ("hud", "presentation"):
+        from academy_hud import publish
+        publish(base, members, run, read_member, PROFILE, RUNTIME, ROOT / ".tmp/jkx/jk3-hud.json", promote_scene)
+        if args.step == "presentation":
+            publish_presentation(members)
         return
     if args.step == "dependencies":
         if args.map != "yavin1":

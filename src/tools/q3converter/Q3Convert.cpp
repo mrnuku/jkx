@@ -21422,6 +21422,144 @@ static void ExportClassicDatapad( const char *base ) {
 	common->Printf( "Exported classic datapad text and icons\n" );
 }
 
+// Academy SP ui/hud.menu, datapad menus and cg_main.cpp.
+static void ExportAcademyHud( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	static const char *const sources[] = {
+		"gfx/hud/hudleft.tga",
+		"gfx/hud/message_off.tga",
+		"gfx/hud/message_on.tga",
+		"gfx/hud/saber_fast.tga",
+		"gfx/hud/saber_med.tga",
+		"gfx/hud/saber_strong.tga",
+		"gfx/hud/objective_circle.tga",
+		"gfx/hud/i_icon_bacta.tga",
+		"gfx/hud/i_icon_goggles.tga",
+		"gfx/hud/i_icon_zoom.tga",
+		"gfx/hud/i_icon_goodie_key.tga",
+		"gfx/hud/i_icon_security_key.tga",
+		"gfx/hud/ammo_tic_1.tga",
+		"gfx/hud/ammo_tic_2.tga",
+		"gfx/hud/ammo_tic_3.tga",
+		"gfx/hud/ammo_tic_4.tga",
+		"gfx/hud/armor_tic_1.tga",
+		"gfx/hud/armor_tic_2.tga",
+		"gfx/hud/armor_tic_3.tga",
+		"gfx/hud/armor_tic_4.tga",
+		"gfx/hud/health_tic_1.tga",
+		"gfx/hud/health_tic_2.tga",
+		"gfx/hud/health_tic_3.tga",
+		"gfx/hud/health_tic_4.tga",
+		"gfx/hud/force_tic_1.tga",
+		"gfx/hud/force_tic_2.tga",
+		"gfx/hud/force_tic_3.tga",
+		"gfx/hud/force_tic_4.tga",
+		"gfx/hud/w_icon_lightsaber.tga",
+		"gfx/hud/w_icon_briar.tga",
+		"gfx/hud/w_icon_briar_na.tga",
+		"gfx/hud/w_icon_blaster.tga",
+		"gfx/hud/w_icon_blaster_na.tga",
+		"gfx/hud/w_icon_blaster_pistol.tga",
+		"gfx/hud/w_icon_blaster_pistol_na.tga",
+		"gfx/hud/w_icon_disruptor.tga",
+		"gfx/hud/w_icon_disruptor_na.tga",
+		"gfx/hud/w_icon_bowcaster.tga",
+		"gfx/hud/w_icon_bowcaster_na.tga",
+		"gfx/hud/w_icon_repeater.tga",
+		"gfx/hud/w_icon_repeater_na.tga",
+		"gfx/hud/w_icon_demp2.tga",
+		"gfx/hud/w_icon_demp2_na.tga",
+		"gfx/hud/w_icon_flechette.tga",
+		"gfx/hud/w_icon_flechette_na.tga",
+		"gfx/hud/w_icon_merrsonn.tga",
+		"gfx/hud/w_icon_merrsonn_na.tga",
+		"gfx/hud/w_icon_thermal.tga",
+		"gfx/hud/w_icon_thermal_na.tga",
+		"gfx/hud/w_icon_tripmine.tga",
+		"gfx/hud/w_icon_tripmine_na.tga",
+		"gfx/hud/w_icon_detpack.tga",
+		"gfx/hud/w_icon_detpack_na.tga",
+		"gfx/hud/w_icon_stunbaton.tga",
+		"gfx/hud/w_icon_stunbaton_na.tga",
+		"gfx/mp/f_icon_lt_heal.tga",
+		"gfx/mp/f_icon_levitation.tga",
+		"gfx/mp/f_icon_speed.tga",
+		"gfx/mp/f_icon_push.tga",
+		"gfx/mp/f_icon_pull.tga",
+		"gfx/mp/f_icon_lt_telepathy.tga",
+		"gfx/mp/f_icon_dk_grip.tga",
+		"gfx/mp/f_icon_dk_l1.tga",
+		"gfx/mp/f_icon_saber_throw.tga",
+		"gfx/mp/f_icon_saber_defend.tga",
+		"gfx/mp/f_icon_saber_attack.tga",
+		"gfx/2d/numbers/t_zero.tga",
+		"gfx/2d/numbers/t_one.tga",
+		"gfx/2d/numbers/t_two.tga",
+		"gfx/2d/numbers/t_three.tga",
+		"gfx/2d/numbers/t_four.tga",
+		"gfx/2d/numbers/t_five.tga",
+		"gfx/2d/numbers/t_six.tga",
+		"gfx/2d/numbers/t_seven.tga",
+		"gfx/2d/numbers/t_eight.tga",
+		"gfx/2d/numbers/t_nine.tga",
+		"gfx/menus/datapad.jpg",
+		"gfx/menus/cursor1.tga",
+		"gfx/menus/dp_arrow_l.tga",
+		"gfx/menus/dp_arrow_lon.tga",
+		"gfx/menus/dp_arrow_r.tga",
+		"gfx/menus/dp_arrow_ron.tga",
+		"gfx/menus/scanlines.tga",
+		"gfx/menus/menu_buttonback.jpg",
+		"gfx/2d/battery.tga",
+	};
+	idStr materials;
+	for ( const char *source : sources ) {
+		assetReference_t ref;
+		idList<byte>	 bytes;
+		if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
+			common->Error( "jkxQ3Convert: missing Academy HUD image %s", source );
+		}
+		idStr leaf;
+		idStr( source ).ExtractFileName( leaf );
+		idStr path;
+		if ( !SharedSource( source, bytes, "image", path ) ) {
+			path = outputNamespace.Assets( "textures" ) + "classic/" + leaf;
+		}
+		void	 *prior	 = NULL;
+		const int length = fileSystem->ReadFile( path, &prior );
+		if ( length >= 0 ) {
+			const bool same = prior != NULL && length == bytes.Num( ) && memcmp( prior, bytes.Ptr( ), length ) == 0;
+			if ( prior != NULL ) {
+				fileSystem->FreeFile( prior );
+			}
+			if ( !same ) {
+				common->Error( "jkxQ3Convert: conflicting HUD image %s", path.c_str( ) );
+			}
+		} else if ( !PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Error( "jkxQ3Convert: cannot publish HUD image %s", path.c_str( ) );
+		}
+		leaf.StripFileExtension( );
+		materials += outputNamespace.assets;
+		materials += "/classic/" + leaf + "\n{\nnoShadows\n{\n";
+		if ( leaf == "scanlines" ) {
+			materials += "blend gl_src_alpha, gl_one\nscale 1, 32\nscroll 0, time * 0.002\n";
+		} else if ( leaf == "menu_buttonback" ) {
+			materials += "blend add\nclamp\n";
+		} else {
+			materials += "blend blend\nclamp\n";
+		}
+		materials += "map " + path + "\ncolored\n}\n}\n";
+	}
+	const idStr output = outputNamespace.Assets( "materials" ) + "classic.mtr";
+	if ( !PublishGeneratedFile( output, materials.c_str( ), materials.Length( ) ) ) {
+		common->Error( "jkxQ3Convert: cannot publish %s", output.c_str( ) );
+	}
+	common->Printf( "Academy Classic HUD exported\n" );
+}
+
 static void ExportClassicHud( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -24524,6 +24662,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-classic-datapad" ) == 0 ) {
 		ExportClassicDatapad( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk3-classic-hud" ) ) {
+		ExportAcademyHud( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-classic-hud" ) == 0 ) {
