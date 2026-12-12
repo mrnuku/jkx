@@ -339,6 +339,7 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	idDict args;
 	// The animator needs the actor's model declaration for its joints and channel bindings.
 	args.Set( "model", pose.ModelDef( )->GetName( ) );
+	args.Set( "title", jkx::GameTitleName( actor.GetGameTitle( ) ) );
 	args.SetVector( "origin", point );
 	jkxSeveredLimb *limb = static_cast<jkxSeveredLimb *>( gameLocal.SpawnEntityType( GetClassType( ), &args ) );
 	if ( !limb ) {
@@ -393,6 +394,7 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	if ( carriesHand && !frame.hiltModel.IsEmpty( ) ) {
 		idDict hiltArgs;
 		hiltArgs.Set( "model", frame.hiltModel );
+		hiltArgs.Set( "title", jkx::GameTitleName( actor.GetGameTitle( ) ) );
 		idEntity *hilt = gameLocal.SpawnEntityType( idAnimatedEntity::GetClassType( ), &hiltArgs );
 		if ( hilt ) {
 			hilt->BindToJoint( limb, frame.hiltJoint, true );

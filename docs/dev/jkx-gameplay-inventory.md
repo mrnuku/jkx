@@ -438,7 +438,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | JKX | [src/game/jkx/ai/ImperialProbe.h](../../src/game/jkx/ai/ImperialProbe.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 2 |
 | JKX | [src/game/jkx/ai/Interrogator.cpp](../../src/game/jkx/ai/Interrogator.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 6 | 4 | — | 0 |
 | JKX | [src/game/jkx/ai/Interrogator.h](../../src/game/jkx/ai/Interrogator.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| JKX | [src/game/jkx/ai/Jedi.cpp](../../src/game/jkx/ai/Jedi.cpp) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 177 | 177 | — | 0 |
+| JKX | [src/game/jkx/ai/Jedi.cpp](../../src/game/jkx/ai/Jedi.cpp) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 177 | 175 | — | 0 |
 | JKX | [src/game/jkx/ai/Jedi.h](../../src/game/jkx/ai/Jedi.h) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 0 | 0 | — | 34 |
 | JKX | [src/game/jkx/ai/JediTactics.h](../../src/game/jkx/ai/JediTactics.h) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 72 | 72 | — | 3 |
 | JKX | [src/game/jkx/ai/MouseDroid.cpp](../../src/game/jkx/ai/MouseDroid.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
@@ -732,6 +732,7 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `ai/Gonk.cpp` [`jkxGonk::OnDeath`](../../src/game/jkx/ai/Gonk.cpp#L30)
 - `ai/ImperialProbe.cpp` [`jkxImperialProbe::CheckActions`](../../src/game/jkx/ai/ImperialProbe.cpp#L29), [`jkxImperialProbe::Chatter`](../../src/game/jkx/ai/ImperialProbe.cpp#L169), [`jkxImperialProbe::OnDeath`](../../src/game/jkx/ai/ImperialProbe.cpp#L338)
 - `ai/Interrogator.cpp` [`jkxInterrogator::OnEnemyChange`](../../src/game/jkx/ai/Interrogator.cpp#L37), [`jkxInterrogator::OnDeath`](../../src/game/jkx/ai/Interrogator.cpp#L113)
+- `ai/Jedi.cpp` [`jkxJedi::FaceChaseGoal`](../../src/game/jkx/ai/Jedi.cpp#L4675), [`jkxJedi::ReadBlade`](../../src/game/jkx/ai/Jedi.cpp#L5104)
 - `ai/PortableSentry.h` [`Ammo`](../../src/game/jkx/ai/PortableSentry.h#L14), [`Owner`](../../src/game/jkx/ai/PortableSentry.h#L18)
 - `ai/Sentry.cpp` [`jkxSentry::OnDeath`](../../src/game/jkx/ai/Sentry.cpp#L165)
 - `ai/Sentry.h` [`CheckActions`](../../src/game/jkx/ai/Sentry.h#L17)

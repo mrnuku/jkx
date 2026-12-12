@@ -219,6 +219,7 @@ void jkxJedi::Spawn( ) {
 	move.fl.allowDirectional = true;
 	idDict args;
 	args.Set( "classname", "duelist_hilt" );
+	args.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
 	args.SetFloat( "s_diversity", 0.0f );
 	args.Set( "spawnclass", "idAnimatedEntity" );
 	const char *npcClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
@@ -415,6 +416,7 @@ void jkxJedi::OnDeath( ) {
 		SetCloaked( false );
 		idDict args;
 		args.Set( "classname", "ammo_force" );
+		args.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
 		args.SetBool( "dropped", true );
 		args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
 		args.Set( "target", spawnArgs.GetString( "opentarget" ) );
