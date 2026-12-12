@@ -10,7 +10,19 @@ struct predictionState_t {
 	float jumpStart		  = 0.0f;
 	bool  jumping		  = false;
 	bool  levitating	  = false;
-	int	  impulseSequence = 0;
+	int	  speedUntil	  = 0;
+	int	  speedCancelTime = 0;
+	float speedScale	  = 1.0f;
+	int	  handUntil		  = 0;
+	int	  lightningUntil  = 0;
+	int	  lightningReady  = 0;
+	int	  gripUntil		  = 0;
+	int	  gripReady		  = 0;
+	int	  gripDamageTime  = 0;
+	int	  gripTarget	  = 0;
+	int	  trickTarget	  = 0;
+	int	  trickUntil	  = 0;
+	int	  forceSequence	  = 0;
 
 	void Write( idBitMsgDelta &msg ) const;
 	void Read( const idBitMsgDelta &msg );
@@ -25,7 +37,23 @@ public:
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void BeginMove( idPhysics_Player &physics, const usercmd_t &cmd );
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
+	void ForceImpulse( int impulse );
+	float ForceSpeedScale( );
+	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
 
 private:
 	jkx::predictionState_t predicted;
+
+	struct impulse_t {
+		int life	 = 0;
+		int frame	 = -1;
+		int value	 = 0;
+		int sequence = 0;
+	};
+
+	impulse_t impulses[ 256 ];
+	int		  localSequence = 0;
+	void ApplyForceImpulse( int impulse );
+	void RunHeldPowers( const usercmd_t &cmd );
+	idPlayer *AimedPlayer( float range );
 };

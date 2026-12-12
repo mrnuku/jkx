@@ -109,7 +109,8 @@ def run(args):
             game = OUT / role / "jkx"
             game.mkdir(parents=True, exist_ok=True)
             (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\nset in_movementProbe _moveUp\nwaitMsec 750\n"
-                                              'set in_movementProbe ""\nwaitMsec 2000\necho PREDICT_END\n')
+                                              'set in_movementProbe ""\nwaitMsec 2000\n_impulse56\nwaitMsec 500\n'
+                                              '_impulse56\nwaitMsec 1400\n_impulse56\nwaitMsec 800\necho PREDICT_END\n')
             proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                 net_forceDrop=args.drop, net_forceSeed=40708,
@@ -124,6 +125,10 @@ def run(args):
                 raise RuntimeError("Movement input rejected")
             local = check_jump(path, slot)
             authority = check_jump(log, slot)
+            for trace in (path, log):
+                casts = re.findall(rf"JKX_CAST slot={slot} .*?replay=0 impulse=56 energy=(\d+)", trace.read_text(errors="replace"))
+                if len(casts) != 2 or casts[0] != casts[1]:
+                    raise RuntimeError(f"Speed activation, rejected early stop or cancellation failed on {trace}: {casts}")
             if not (args.latency or args.drop or args.jitter) and local != authority:
                 raise RuntimeError(f"Clean loopback diverged {local} vs {authority}")
         print(log)
