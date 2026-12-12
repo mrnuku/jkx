@@ -1,9 +1,13 @@
 #pragma once
 #include "../jk2mp/Scope.h"
+#include "../jk2mp/Movement.h"
 
 // Owner command state. No handles, entity pointers or presentation clocks.
 namespace jkx {
 struct predictionState_t {
+	jumpMove_t		 jumpMove	  = jumpMove_t::None;
+	int				 jumpMoveTime = 0;
+	bool			 jumpLegsOnly = false;
 	disruptorScope_t scope;
 	int	  life			  = 0;
 	int	  forcePower	  = 100;
@@ -37,6 +41,7 @@ public:
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+	const char *JumpPose( int &start, bool &legsOnly );
 	void BeginMove( idPhysics_Player &physics, const usercmd_t &cmd );
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
 	void ForceImpulse( int impulse );
@@ -68,6 +73,7 @@ private:
 
 	impulse_t impulses[ 256 ];
 	int		  localSequence = 0;
+	void StartJumpMove( jkx::jumpMove_t move );
 	void ApplyForceImpulse( int impulse );
 	void RunHeldPowers( const usercmd_t &cmd );
 	idPlayer *AimedPlayer( float range );

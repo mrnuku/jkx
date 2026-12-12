@@ -1,8 +1,58 @@
 #pragma once
+#include "../gamesys/Jump.h"
 
 namespace jkx {
 // Raven JK2MP bg_pmove.c, PM_CheckJump. The caller integrates velocity with Q4 physics.
 constexpr float normalJumpVelocity = 225.0f;
+
+enum class jumpMove_t {
+	None,
+	FlipForward,
+	FlipBack,
+	FlipRight,
+	FlipLeft,
+	ForceForward,
+	ForceBack,
+	ForceRight,
+	ForceLeft,
+	Backflip
+};
+
+inline jumpMove_t JumpForDirection( int rank, int forward, int right, bool lateral, float speed ) {
+	if ( forward ) {
+		return forward > 0 ? jumpMove_t::FlipForward : jumpMove_t::FlipBack;
+	}
+	if ( right ) {
+		return right > 0 ? jumpMove_t::FlipRight : jumpMove_t::FlipLeft;
+	}
+	if ( rank > 1 ) {
+		if ( speed > 150 ) {
+			return lateral ? jumpMove_t::ForceRight : jumpMove_t::ForceForward;
+		}
+		if ( speed < -150 ) {
+			return lateral ? jumpMove_t::ForceLeft : jumpMove_t::ForceBack;
+		}
+	}
+	return jumpMove_t::None;
+}
+
+inline const char *JumpClip( jumpMove_t move ) {
+	if ( move == jumpMove_t::Backflip ) {
+		return "BOTH_FLIP_BACK1";
+	}
+	if ( move < jumpMove_t::FlipForward || move > jumpMove_t::ForceLeft ) {
+		return nullptr;
+	}
+	const bool flip		 = move <= jumpMove_t::FlipLeft;
+	const int  direction = int( move ) - int( flip ? jumpMove_t::FlipForward : jumpMove_t::ForceForward );
+	return DirectionalJumpClip( direction == 0	 ? 1
+								: direction == 1 ? -1
+												 : 0,
+								direction == 2	 ? 1
+								: direction == 3 ? -1
+												 : 0,
+								true, flip );
+}
 
 inline float ForceJumpVelocity( int rank, float height, float speed, bool held, int now, int &power, int &drainTime,
 								bool &levitating ) {

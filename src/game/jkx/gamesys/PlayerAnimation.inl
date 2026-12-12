@@ -178,7 +178,8 @@ void idPlayer::UpdateAnimState( ) {
 	if ( health > 0 && jkxSaberMoveController::IsPaired( this ) ) {
 		return;
 	}
-	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "player_body" ) ) {
+	jkxMultiplayerPlayer *networkPlayer = IsType( jkxMultiplayerPlayer::GetClassType( ) ) ? static_cast<jkxMultiplayerPlayer *>( this ) : NULL;
+	if ( ( !IsJK2ForceWorld( ) && ( !networkPlayer || health <= 0 ) ) || !spawnArgs.GetBool( "player_body" ) ) {
 		idActor::UpdateAnimState( );
 		return;
 	}
@@ -221,10 +222,13 @@ void idPlayer::UpdateAnimState( ) {
 		physicsObj.GetLinearVelocity( ).LengthSqr( ) < 1.0f;
 	const bool resistFullBody =
 		forcePose && !idStr::Cmp( forcePose, "BOTH_RESISTPUSH" ) && spawnArgs.GetBool( "force_resist_both" );
-	const char *legs	 = ( forceFullBody || resistFullBody || healFullBody ) ? forcePose : BodyLegClip( );
+	int jumpStart = 0;
+	bool legsOnly = spawnArgs.GetBool( "jump_legs_only" );
+	const char *airClip = networkPlayer ? networkPlayer->JumpPose( jumpStart, legsOnly ) : NULL;
+	const char *legs = ( forceFullBody || resistFullBody || healFullBody ) ? forcePose : ( airClip ? airClip : BodyLegClip( ) );
 	const char *torso	 = legs;
 	const bool	rolling	 = gameLocal.time < spawnArgs.GetInt( "roll_until" );
-	const bool	jumpPose = !physicsObj.HasWalkableSupport( ) && gameLocal.time < spawnArgs.GetInt( "jump_pose_end" );
+	const bool jumpPose = networkPlayer ? airClip != NULL : !physicsObj.HasWalkableSupport( ) && gameLocal.time < spawnArgs.GetInt( "jump_pose_end" );
 	const bool	legTransition = jumpPose || forceFullBody || resistFullBody || healFullBody || rolling ||
 								gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ||
 								gameLocal.time < spawnArgs.GetInt( "landing_until" );
@@ -232,7 +236,7 @@ void idPlayer::UpdateAnimState( ) {
 		torso = legs;
 	} else if ( firing ) {
 		torso = fireClip;
-	} else if ( jumpPose && !spawnArgs.GetBool( "jump_legs_only" ) && ( !armed || weapon->IsReady( ) ) ) {
+	} else if ( jumpPose && !legsOnly && ( !armed || weapon->IsReady( ) ) ) {
 		torso = legs;
 	} else if ( saber && spawnArgs.GetBool( "saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
 		// JK2's ready saber follows the locomotion clip on both channels.
@@ -302,7 +306,12 @@ void idPlayer::UpdateAnimState( ) {
 				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 100 );
 				animator.CurrentAnim( channel )->AllowFrameCommands( false );
 			} else if ( ( !torsoChannel && legTransition ) || ( torsoChannel && ( firing || thermalReady ) ) ) {
-				animator.PlayAnim( channel, animation, gameLocal.time, 0 );
+				if ( airClip && clips[ index ] == airClip ) {
+					animator.PlayAnim( channel, animation, gameLocal.time, 150 );
+					animator.CurrentAnim( channel )->SetStartTime( jumpStart );
+				} else {
+					animator.PlayAnim( channel, animation, gameLocal.time, 0 );
+				}
 			} else {
 				animator.CycleAnim( channel, animation, gameLocal.time, 100 );
 			}
@@ -314,6 +323,10 @@ void idPlayer::UpdateAnimState( ) {
 				animator.SetFrame( channel, animation, held );
 			}
 		}
+	}
+	if ( airClip && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_AIR slot=%d time=%d start=%d request=%s legs=%s torso=%s\n", entityNumber, gameLocal.time, jumpStart, airClip,
+						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 	}
 	spawnArgs.SetInt( "body_pose_shot", shotTime );
 	spawnArgs.Set( "body_legs", legs );

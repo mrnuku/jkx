@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP levitation pose prediction
+
+PM_CheckJump selects a flip once at normal-height crossing. BeginMove records the direction, command time and channel ownership, and remote players consume the snapshot through the existing body animator. Rank-two E-11 fixture --flips --clients 2 with 50 ms latency, 10 ms jitter and 2% loss showed left, right, forward and backward diagonal starts at 20336, 21792, 23104 and 24416 ms on all three endpoints. All 158 owner, 158 authority and 80 observer samples matched the requested leg and torso clips. Minimum energy 89 and apex Z 299.70 matched. The separate contact fixture ended at 74 health on server and victim. Weapon-busy and velocity-only selections still need live checks.
+
 [`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h#L7) selects launch and drain from the current height above takeoff, command time in milliseconds and Force rank. Q4 integrates the resulting vertical speed.
 
 [JK2MP ascent](../../src/game/jkx/jk2mp/Movement.h) is integrated through the network player. See [runtime checks](jkx-mp-parity.md).
