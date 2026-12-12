@@ -1,0 +1,16 @@
+# Outcast and JKX damage and death
+
+[Gameplay inventory](jkx-gameplay-inventory.md) · [SP evidence](jkx-sp-parity.md)
+
+Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
+
+| ID | Outcast SP | JKX | State and execution |
+|---|---|---|---|
+| D01 | [`G_Damage`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794), [`CheckArmor`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4303) | [`idPlayer::CalcDamagePoints`](../../src/game/Player.cpp#L15771), [`SplitShieldDamage`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L194), [`idPlayer::DamageAtContact`](../../src/game/Player.cpp#L15913) | Honor noArmor first. Ordinary shields above half max health absorb up to available armor. At or below half, round 40% up. One point spends one shield and still costs one health. shieldSpent and healthDamage are separate integer outputs. |
+| D02 | [`G_GetHitLocation`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1232) | [`idActor::Damage`](../../src/game/Actor.cpp#L3152), [`idActor::GetDamageForLocation`](../../src/game/Actor.cpp#L3706) | Q4 joint handles identify posed regions. Damage scaling belongs to the actor or weapon path. A joint index is not a retail surface number. |
+| D03 | [`G_Dismember`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1780) | [`jkxSeveredLimb::RecordLocationDamage`](../../src/game/jkx/entity/SeveredLimb.cpp#L192), [`jkxSeveredLimb::Capture`](../../src/game/jkx/entity/SeveredLimb.cpp#L211), [`jkxSeveredLimb::Detach`](../../src/game/jkx/entity/SeveredLimb.cpp#L253) | Accumulate by hit location, retain the pose before detachment and hand motion to Q4 physics. World impact and travel are distinct from joint-local transforms. |
+| D04 | [`player_die`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L3335) | [`idPlayer::Killed`](../../src/game/Player.cpp#L15526), [`jkxNPC::Killed`](../../src/game/jkx/ai/NPC.cpp#L127) | Death splits into controlled player and NPC callbacks. Check the attacker, damage and location before cleanup. Corpses remain separate physics targets. |
+
+## Limits and verification
+
+The ordinary shield policy is covered by JK2CombatPolicyTest. The player AT-ST override in CheckArmor requires a playable walker. Galak has a separate shield path and cannot establish the walker rule. Pose and dismemberment still require actor-specific observation.

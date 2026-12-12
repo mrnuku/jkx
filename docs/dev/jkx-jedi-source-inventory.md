@@ -12,7 +12,7 @@ The M identifiers correspond to the [saber decision rows](jkx-saber-source-inven
 
 | ID | Outcast SP | JKX owner or helpers | Decision or boundary |
 |---|---|---|---|
-| <a id="m078"></a>M078 | [`NPC_ShadowTrooper_Precache`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L105) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L20760), [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L384) | Assets are prepared during conversion. Runtime visibility is actor state. |
+| <a id="m078"></a>M078 | [`NPC_ShadowTrooper_Precache`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L105) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L20800), [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp#L384) | Assets are prepared during conversion. Runtime visibility is actor state. |
 | <a id="m079"></a>M079 | [`Jedi_PlayBlockedPushSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L137) | [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp#L3813) | Push resistance chooses a reaction and plays its associated sound. |
 | <a id="m080"></a>M080 | [`Jedi_PlayDeflectSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L150) | [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp#L5216) | The actor owns deflection speech and its debounce. |
 | <a id="m081"></a>M081 | [`NPC_Jedi_PlayConfusionSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L163) | [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp#L5240) | Mind-trick resistance includes actor-specific feedback. |
@@ -80,7 +80,7 @@ The index includes local DuelTraceEnabled instrumentation. Commented retail expe
 | JV16 | [`taunting`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L120) | [`taunting`](../../src/game/jkx/ai/Jedi.cpp#L1220) | Taunt movement and attack restrictions. Named game-time deadline. |
 | JV17 | [`parryTime`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L121) | [`parryTime`](../../src/game/jkx/ai/Jedi.cpp#L852) | Guard or counter window. Named game-time deadline. |
 | JV18 | [`parryReCalcTime`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L122) | [`parryReCalcTime`](../../src/game/jkx/ai/Jedi.cpp#L2258) | Next defensive reassessment. Named game-time deadline. |
-| JV19 | [`forceJumpChasing`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L123) | [`forceJumpChasing`](../../src/game/jkx/ai/Jedi.cpp#L4711) | Ongoing pursuit jump. Named game-time deadline. |
+| JV19 | [`forceJumpChasing`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L123) | [`forceJumpChasing`](../../src/game/jkx/ai/Jedi.cpp#L4696) | Ongoing pursuit jump. Named game-time deadline. |
 | JV20 | [`jumpChaseDebounce`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L124) | [`jumpChaseDebounce`](../../src/game/jkx/ai/Jedi.cpp#L2892) | Next chase-jump opportunity. Named game-time deadline. |
 | JV21 | [`saberLevelDebounce`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L131) | [`saberLevelDebounce`](../../src/game/jkx/ai/Jedi.cpp#L2176) | Next style change. Named game-time deadline. |
 | JV22 | [`noRetreat`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L132) | [`noRetreat`](../../src/game/jkx/ai/Jedi.cpp#L1705) | Retreat suppression. Named game-time deadline. |

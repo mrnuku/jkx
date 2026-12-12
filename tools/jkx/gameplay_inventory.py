@@ -1,0 +1,205 @@
+"""Index gameplay source and refresh unambiguous definition links.
+
+Run from repository root with tree-sitter 0.27 and tree-sitter-cpp 0.23.
+Use --write for report updates. The detailed JSON is a local audit artifact.
+"""
+
+import argparse
+from collections import defaultdict
+from functools import cache
+import json
+from pathlib import Path
+import re
+import subprocess
+
+from tree_sitter import Language, Parser, Query, QueryCursor
+import tree_sitter_cpp
+
+
+DOC = Path("docs/dev")
+BASE = "9453fe45bc7a70cfd5b764626bdc2af94a4b816f"
+RETAIL = "references/OpenJK/codeJK2"
+LANG = Language(tree_sitter_cpp.language())
+PARSER = Parser(LANG)
+QUERY = Query(LANG, """
+(function_definition) @function
+(field_declaration) @field
+(declaration) @variable
+(parameter_declaration) @parameter
+(enum_specifier) @enum
+(enumerator) @constant
+(call_expression function: (_) @call)
+""")
+LINK = re.compile(r"\[([^\]]+)\]\(\.\./\.\./([^()#]+)#L(\d+)\)")
+REPORTS = "player combat world presentation systems npc jedi saber weapon force mission".split()
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).splitlines()
+
+
+def paths():
+    for part in ("game", "cgame", "icarus"):
+        for path in sorted((Path(RETAIL) / part).rglob("*")):
+            if path.suffix.lower() in (".h", ".cpp", ".inl", ".c", ".hpp"):
+                yield path.as_posix(), "Outcast"
+    for path in git("ls-files", "src/game/jkx", "src/tools/q3converter"):
+        if path.endswith((".cpp", ".inl", ".h")):
+            yield path, "Converter" if "/tools/" in path else "JKX"
+    for path in git("diff", "--name-only", "--diff-filter=AM", BASE, "--", "src/game"):
+        if "/jkx/" not in path:
+            yield path, "SDK delta"
+
+
+def owner(path):
+    name = Path(path).stem.lower()
+    if name.startswith(("ai_", "npc")) and name != "ai_jedi":
+        return "npc"
+    if name == "g_object":
+        return "world"
+    if "/icarus/" in path or "/script/" in path or re.search("icarus|q3_interface|q3_register|roff|camera|objective|cinematic|relay|score", name):
+        return "mission"
+    if "jedi" in name:
+        return "jedi"
+    if "force" in name and "jump" not in name:
+        return "force"
+    if "saber" in name:
+        return "saber"
+    if re.search("combat|damage|severed|shieldimpact|ragdoll", name):
+        return "combat"
+    if "/ai/" in path or re.search("^(ai_|npc|g_nav|g_turret|b_public)", name):
+        return "npc"
+    if "/cgame/" in path or re.search("classic|goggles|playerview|effect|sound|presentation", name):
+        return "presentation"
+    if re.search("weapon|^wp_|missile|projectile|blaster|mine|charge|arsenal", name):
+        return "weapon"
+    if re.search("player|^bg_|g_active|g_client|jump|anim|^ik$", name):
+        return "player"
+    if re.search("item|entity|object|mover|station|beam|trail|emplaced|trigger|target|misc|usable|breakable|maglock|g_fx|spawn|vehicle", name):
+        return "world"
+    return "systems"
+
+
+def symbol(node):
+    while node and node.type not in ("identifier", "field_identifier", "qualified_identifier",
+                                      "destructor_name", "operator_name", "type_identifier"):
+        node = node.child_by_field_name("declarator") or node.child_by_field_name("name")
+    return node.text.decode(errors="replace") if node else ""
+
+
+def index(path):
+    source = Path(path).read_bytes()
+    tree = PARSER.parse(source)
+    entries = []
+    for kind, nodes in QueryCursor(QUERY).captures(tree.root_node).items():
+        for node in nodes:
+            if kind == "call":
+                names = [node.text.decode(errors="replace").split("->")[-1].split(".")[-1]]
+            else:
+                decls = node.children_by_field_name("declarator")
+                names = [symbol(d) for d in decls] if decls else [symbol(node)]
+            for name in names:
+                if name:
+                    entries.append((node.start_point.row + 1, kind, name, node.end_point.row + 1))
+    return sorted(entries)
+
+
+@cache
+def lines(path):
+    return Path(path).read_text(encoding="utf8", errors="replace").splitlines()
+
+
+def refresh(report, data, write):
+    original = report.read_text(encoding="utf8")
+    errors = []
+    definitions = defaultdict(list)
+    for path, entries in data.items():
+        for line, kind, name, end in entries:
+            if kind == "function":
+                definitions[path, name.split("::")[-1]].append((name, line))
+
+    def resolve(m):
+        label, path, number = m.groups()
+        line = int(number)
+        if not Path(path).is_file():
+            errors.append(m[0])
+            return m[0]
+        name = label.strip(chr(96))
+        leaf = name.split("::")[-1]
+        candidates = [n for full, n in definitions[path, leaf] if full == name or "::" not in name]
+        content = lines(path)
+        if label.startswith(chr(96)) and (line > len(content) or leaf not in content[line - 1]):
+            if len(candidates) == 1:
+                line = candidates[0]
+            elif re.fullmatch(r"\w+", leaf):
+                hits = [i for i, s in enumerate(content, 1) if re.search(r"\b" + leaf + r"\b", s)]
+                declarations = [i for i in hits if re.search(r"^\s*def " + re.escape(name) + r"\s*\(" if path.endswith(".py") else r"^(?:(?:static )?[\w *&]+ )" + re.escape(name) + r"\s*\(", content[i - 1])]
+                if len(declarations) == 1:
+                    line = declarations[0]
+                elif len(hits) == 1:
+                    line = hits[0]
+                elif hits and min(abs(x - line) for x in hits) <= 5:
+                    line = min(hits, key=lambda x: abs(x - line))
+                else:
+                    errors.append(m[0])
+        if line > len(content):
+            errors.append(m[0])
+        return f"[{label}](../../{path}#L{line})"
+
+    for target in re.findall(r"\]\((jkx-[\w-]+\.md)(?:#[^)]*)?\)", original):
+        if not (DOC / target).is_file():
+            errors.append(target)
+    updated = LINK.sub(resolve, original)
+    updated = re.sub(r"(?m)^\| \d+ (\| \[.+?\]\(\.\./\.\./[^#]+#L(\d+)\))",
+                     lambda m: "| " + m[2] + " " + m[1], updated)
+    if updated != original:
+        if write:
+            report.write_text(updated, encoding="utf8", newline="\n")
+        else:
+            errors.append("stale links")
+    return errors
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true")
+    parser.add_argument("--output", type=Path, default=Path(".tmp/gameplay-inventory.json"))
+    args = parser.parse_args()
+    files = dict(paths())
+    for name in REPORTS:
+        if not (DOC / f"jkx-{name}-source-inventory.md").is_file():
+            raise FileNotFoundError(name)
+    data = {path: index(path) for path in files}
+    args.output.parent.mkdir(exist_ok=True, parents=True)
+    args.output.write_text(json.dumps(data, indent=None), encoding="utf8")
+    failures = 0
+    for report in sorted(DOC.glob("jkx-*-source-inventory.md")) + [DOC / "jkx-sp-parity.md"]:
+        errors = refresh(report, data, args.write)
+        if errors:
+            print(report.name, len(errors), errors[:4])
+            failures += len(errors)
+    rows = ["# JKX gameplay source inventory", "",
+            "Compare the local Outcast SP reference at 260c59c2 with the current checkout. "
+            "SDK delta rows include inherited methods in changed files. Inspect the diff against "
+            "9453fe45b before attributing a method to JKX.", "",
+            " · ".join(f"[{r.title()}](jkx-{r}-source-inventory.md)" for r in REPORTS), "",
+            "Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. "
+            "The local JSON records start line, kind, name and end line for definitions, fields, variables, "
+            "parameters, enums, constants and calls. The C++ syntax parser sees inactive branches and macros. "
+            "Counts describe source coverage, not verified behavior. The owner is a starting point for mixed files.", "",
+            "| Source | File | Primary review | Functions | Fields |", "|---|---|---|---:|---:|"]
+    for path, group in files.items():
+        kinds = [entry[1] for entry in data[path]]
+        rows.append(f"| {group} | [{path}](../../{path}) | {owner(path)} | {kinds.count('function')} | {kinds.count('field')} |")
+    output = DOC / "jkx-gameplay-inventory.md"
+    content = "\n".join(rows) + "\n"
+    if args.write:
+        output.write_text(content, encoding="utf8", newline="\n")
+    elif not output.exists() or output.read_text(encoding="utf8") != content:
+        failures += 1
+    print(len(files), "files,", failures, "issues")
+    return bool(failures)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

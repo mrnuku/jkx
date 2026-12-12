@@ -1,0 +1,19 @@
+# Outcast and JKX world interactions
+
+[Gameplay inventory](jkx-gameplay-inventory.md) · [SP evidence](jkx-sp-parity.md)
+
+Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
+
+| ID | Outcast SP | JKX | State and execution |
+|---|---|---|---|
+| E01 | [`G_SpawnGEntityFromSpawnVars`](../../references/OpenJK/codeJK2/game/g_spawn.cpp#L915) | [`idGameLocal::SpawnEntityDef`](../../src/game/Game_local.cpp#L7705) | Retail classname dispatch becomes a converted entityDef and Q4 spawnclass. q3_source_entity is a source index, never a live entity slot. |
+| E02 | [`G_UseTargets`](../../references/OpenJK/codeJK2/game/g_utils.cpp#L590), [`Touch_Multi`](../../references/OpenJK/codeJK2/game/g_trigger.cpp#L164) | [`idEntity::ActivateNamedTargets`](../../src/game/Entity.cpp#L6291), [`idTrigger_Multi::Event_Touch`](../../src/game/Trigger.cpp#L732) | Preserve the activator and authored target names. Native touch filtering and named script use are separate entry points. |
+| E03 | [`Use_BinaryMover`](../../references/OpenJK/codeJK2/game/g_mover.cpp#L949), [`SP_func_door`](../../references/OpenJK/codeJK2/game/g_mover.cpp#L1424) | [`idMover_Binary::Use_BinaryMover`](../../src/game/Mover.cpp#L4127), [`idDoor::Event_Activate`](../../src/game/Mover.cpp#L5410) | Mover state controls reversal and waiting. Native Q4 binding and collision own displacement. |
+| E04 | [`shield_power_converter_use`](../../references/OpenJK/codeJK2/game/g_misc.cpp#L1845), [`ammo_power_converter_use`](../../references/OpenJK/codeJK2/game/g_misc.cpp#L2031) | [`jkxFloorStation::Event_Use`](../../src/game/jkx/entity/FloorStation.cpp#L49), [`jkxFloorStation::Event_Stop`](../../src/game/jkx/entity/FloorStation.cpp#L44) | count maps to station_remaining. setTime maps to station_next_ms. A four-unit packet may refill three pools. Debounce and the loop stop event are independent. |
+| E05 | [`fx_explosion_trail_use`](../../references/OpenJK/codeJK2/game/g_fx.cpp#L382), [`fx_explosion_trail_think`](../../references/OpenJK/codeJK2/game/g_fx.cpp#L327) | [`jkxHallTrail::Event_Activate`](../../src/game/jkx/entity/HallTrail.cpp#L13), [`jkxHallTrailPulse::Event_Tick`](../../src/game/jkx/entity/HallTrailPulse.cpp#L78), [`jkxHallTrailPulse::DamageAt`](../../src/game/jkx/entity/HallTrailPulse.cpp#L47) | Activation creates a pulse. Its world position and direction advance separately from radius damage and effects. |
+| E06 | [`fx_target_beam_fire`](../../references/OpenJK/codeJK2/game/g_fx.cpp#L563), [`fx_target_beam_use`](../../references/OpenJK/codeJK2/game/g_fx.cpp#L641) | [`jkxFixedBeam::Event_Toggle`](../../src/game/jkx/entity/FixedBeam.cpp#L39), [`jkxFixedBeam::Think`](../../src/game/jkx/entity/FixedBeam.cpp#L56), [`jkxMovingBeamTarget::BeginLeg`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L94) | enabled controls emission. nextFire and visibleUntil are absolute milliseconds. Motion of the target does not itself retrigger the beam. |
+| E07 | [`emplaced_gun_use`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L746), [`RunEmplacedWeapon`](../../references/OpenJK/codeJK2/game/g_active.cpp#L1779), [`ExitEmplacedWeapon`](../../references/OpenJK/codeJK2/game/g_active.cpp#L1681) | [`jkxEmplaced::AddDriver`](../../src/game/jkx/vehicle/Emplaced.cpp#L57), [`jkxEmplaced::SetInput`](../../src/game/jkx/vehicle/Emplaced.cpp#L79), [`rvVehicleStatic::RemoveDriver`](../../src/game/vehicle/VehicleStatic.cpp#L59) | Mount ownership follows the driver slot. Command angles, view position and vehicle orientation remain separate. |
+
+## Limits and verification
+
+The Kejim trail and beam paths cover converted variants. Arbitrary retail effect scripts and station BSET_USE callbacks require separate binding checks. Base remains blocked by its geometry leak. Test partial charge, full capacity, last packet and rapid reuse.

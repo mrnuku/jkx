@@ -75,10 +75,10 @@ Each row pairs the owner of a retail decision with its nearest JKX implementatio
 The roster audit counted 78 named definitions across 42 class values, including cinematic and test definitions. The current native bindings below supersede the earlier snapshot of infantry running on plain idAI. [Retail roster and dispatch evidence](jkx-sp-parity.md#outcast-npc-roster-and-ranged-imperial-behavior-ownership)
 
 - Jan uses [`jkxNPC`](../../content/jkx/def/jan.def#L28).
-- Stormtrooper uses [`jkxStormtrooper`](../../src/tools/q3converter/Q3Convert.cpp#L15074).
-- Imperial officer uses [`jkxStormtrooper`](../../src/tools/q3converter/Q3Convert.cpp#L15994).
+- Stormtrooper uses [`jkxStormtrooper`](../../src/tools/q3converter/Q3Convert.cpp#L15114).
+- Imperial officer uses [`jkxStormtrooper`](../../src/tools/q3converter/Q3Convert.cpp#L16034).
 - Gonk uses [`jkxGonk`](../../content/jkx/def/gonk.def#L2).
-- Mouse uses [`jkxMouseDroid`](../../src/tools/q3converter/Q3Convert.cpp#L17616).
+- Mouse uses [`jkxMouseDroid`](../../src/tools/q3converter/Q3Convert.cpp#L17656).
 - Probe uses [`jkxImperialProbe`](../../content/jkx/def/probe_runtime.def#L23).
 - Interrogator uses [`jkxInterrogator`](../../content/jkx/def/interrogator_runtime.def#L3).
 - Sentry uses [`jkxSentry`](../../content/jkx/def/sentry.def#L3).
