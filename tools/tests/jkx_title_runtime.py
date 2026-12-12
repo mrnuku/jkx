@@ -100,9 +100,18 @@ def check_yavin_terrain(bsp, scene):
             expected[number] = vertices[first:first + count]
     if len(expected) != 19:
         raise ValueError("Unexpected retail Yavin bank and rock inventory")
+    shuttles = {}
+    for number, (shader, _, kind, first, count) in enumerate(surfaces):
+        if kind == 3 and shaders[shader][0].rstrip(bytes(1)) == b"models/map_objects/ships/academy_cockpit":
+            parts = surfaces[number:number + 12]
+            shuttles[number] = ([point for _, _, _, start, size in parts for point in vertices[start:start + size]],
+                                {f"textures/jk3/yavin1_m{part[0]}/material".encode() for part in parts})
+    if len(shuttles) != 2:
+        raise ValueError("Unexpected retail Academy shuttle inventory")
     for block in re.findall(r'"name" "baked_md3_\d+"[^}]*', text):
         fields = dict(re.findall(r'"(\w+)" "([^"]+)"', block))
-        if not fields["model"].startswith(("models/jk3/map_objects/yavin/y_bank_b", "models/jk3/map_objects/yavin/rock_b")):
+        shuttle = fields["model"].startswith("models/jk3/map_objects/ships/academy_small_")
+        if not shuttle and not fields["model"].startswith(("models/jk3/map_objects/yavin/y_bank_b", "models/jk3/map_objects/yavin/rock_b")):
             continue
         model = (scene.parents[2] / fields["model"]).read_bytes()
         offset = model.index(b"PNTS") + 4
@@ -111,6 +120,19 @@ def check_yavin_terrain(bsp, scene):
         axis = list(map(float, fields["rotation"].split()))
         points = [tuple(origin[i] + x * axis[i] + y * axis[i + 3] + z * axis[i + 6] for i in range(3))
                   for x, z, y in struct.iter_unpack(">3f", model[offset + 4:offset + 4 + size])]
+        if shuttle:
+            if fields.get("solid") != "0" or fields.get("noclipmodel") != "1":
+                raise RuntimeError("Shuttle duplicates the BSP collision hull")
+            for number, (retail, materials) in shuttles.items():
+                if len(points) == len(retail) and all(math.dist(p, q) < 0.001 for p, q in zip(points, retail)):
+                    if any(tag not in model for tag in materials):
+                        raise RuntimeError(f"Missing material on shuttle {number}")
+                    print("Shuttle", number, len(points) // 3, "triangles", len(materials), "materials")
+                    del shuttles[number]
+                    break
+            else:
+                raise RuntimeError("Unexpected shuttle geometry")
+            continue
         for number, retail in expected.items():
             if len(points) == len(retail) and all(any(math.dist(p, q) <= 0.03125 for q in points) for p in retail):
                 del expected[number]
@@ -118,6 +140,8 @@ def check_yavin_terrain(bsp, scene):
     if expected:
         raise RuntimeError(f"Missing retail bank or rock placements {sorted(expected)}")
     print("19 bank and rock placements verified")
+    if shuttles:
+        raise RuntimeError(f"Missing Academy shuttle surfaces {sorted(shuttles)}")
 
 
 def main():

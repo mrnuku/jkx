@@ -10217,6 +10217,7 @@ struct bakedPlacement_t {
 	idVec3			   scale;
 	idList<bakedRun_t> parts;
 	idStr			   native;
+	bool			   expanded	 = false;
 	bool			   ambiguous = false;
 };
 
@@ -10352,9 +10353,196 @@ static bool FindBakedParts( const idList<surfaceMesh_t> &parts, const idList<sur
 	return true;
 }
 
+// Academy also compiled multi-part props as consecutive, unindexed faces.
+// A compiled variant can lose triangles and have a different skin. Identify it
+// by the complete part sequence, oriented UV triangles and one common scale.
+static float ModelEdgeSum( const surfaceMesh_t &mesh ) {
+	float total = 0;
+	for ( int i = 0; i < mesh.indices.Num( ); i += 3 ) {
+		for ( int j = 0; j < 3; ++j ) {
+			total += ( CornerPosition( mesh, i + j ) - CornerPosition( mesh, i + ( j + 1 ) % 3 ) ).LengthSqr( );
+		}
+	}
+	return total;
+}
+
+static bool MatchesExpandedPart( const surfaceMesh_t &part, const surfaceMesh_t &draw, float scale, uint64_t &work ) {
+	idList<bool> used;
+	used.SetNum( part.indices.Num( ) / 3 );
+	for ( int i = 0; i < used.Num( ); ++i ) {
+		used[ i ] = false;
+	}
+	for ( int i = 0; i < draw.indices.Num( ); i += 3 ) {
+		bool found = false;
+		for ( int j = 0; j < part.indices.Num( ) && !found; ++j ) {
+			if ( work == 0 ) {
+				return false;
+			}
+			--work;
+			if ( used[ j / 3 ] ) {
+				continue;
+			}
+			found = true;
+			for ( int v = 0; v < 3; ++v ) {
+				const int			local = j - j % 3 + ( j + v ) % 3;
+				const int			next  = j - j % 3 + ( j + v + 1 ) % 3;
+				const meshVertex_t &a	  = part.vertices[ part.indices[ local ] ];
+				const meshVertex_t &b	  = draw.vertices[ draw.indices[ i + v ] ];
+				if ( idMath::Fabs( a.st[ 0 ] - b.st[ 0 ] ) > 1e-5f || idMath::Fabs( a.st[ 1 ] - b.st[ 1 ] ) > 1e-5f ) {
+					found = false;
+					break;
+				}
+				const float length = ( CornerPosition( part, local ) - CornerPosition( part, next ) ).Length( );
+				const float compiled =
+					( CornerPosition( draw, i + v ) - CornerPosition( draw, i + ( v + 1 ) % 3 ) ).Length( );
+				// MD3 positions are quantized in 1/64 units at both ends of an edge.
+				if ( idMath::Fabs( length * scale - compiled ) > scale * ( 2.0f / 64.0f ) ) {
+					found = false;
+					break;
+				}
+			}
+			if ( found ) {
+				used[ j / 3 ] = true;
+			}
+		}
+		if ( !found ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool ExpandedModel( const idList<surfaceMesh_t> &parts, const idList<surfaceMesh_t> &world, int start,
+						   bakedPlacement_t &fit, uint64_t &work ) {
+	float	 scale = 0;
+	idBounds bounds;
+	bounds.Clear( );
+	for ( int i = 0; i < parts.Num( ); ++i ) {
+		const surfaceMesh_t &part  = parts[ i ];
+		const surfaceMesh_t &draw  = world[ start + i ];
+		const int			 count = draw.indices.Num( );
+		if ( draw.sourceSurface != world[ start ].sourceSurface + i || count != draw.vertices.Num( ) ||
+			 count > part.indices.Num( ) || !count || ( !i && count != part.indices.Num( ) ) ) {
+			return false;
+		}
+		if ( !SameModelMaterial( part, draw ) ) {
+			idStr prefix = part.shader.name;
+			prefix.StripFileExtension( );
+			prefix += "_";
+			if ( !i || idStr::Icmpn( draw.shader.name, prefix, prefix.Length( ) ) ) {
+				return false;
+			}
+		}
+		if ( work <= uint64_t( count ) * 3 ) {
+			work = 0;
+			return false;
+		}
+		work -= uint64_t( count ) * 3;
+		if ( !i ) {
+			const float sum = ModelEdgeSum( part );
+			if ( !( sum > 0 ) ) {
+				return false;
+			}
+			scale = idMath::Sqrt( ModelEdgeSum( draw ) / sum );
+			if ( !( scale > 0 && scale <= 1024 ) ) {
+				return false;
+			}
+		}
+		if ( !MatchesExpandedPart( part, draw, scale, work ) ) {
+			return false;
+		}
+		for ( int k = 0; k < count; ++k ) {
+			bounds.AddPoint( CornerPosition( draw, k ) );
+		}
+		const bakedRun_t run = { start + i, 0, count };
+		fit.parts.Append( run );
+	}
+	fit.expanded = true;
+	fit.origin	 = bounds.GetCenter( );
+	fit.axis.Identity( );
+	fit.scale.Set( 1, 1, 1 );
+	return true;
+}
+
+static bool ExportExpandedModel( bakedPlacement_t &fit, const idList<surfaceMesh_t> &world, const idList<idStr> &names,
+								 const char *stem, uint64_t held, uint64_t &work, uint64_t &output,
+								 idList<idStr> &owned ) {
+	lwoSettings_t		  settings;
+	idList<surfaceMesh_t> meshes;
+	idList<const char *>  materials;
+	for ( int i = 0; i < fit.parts.Num( ); ++i ) {
+		const surfaceMesh_t &draw = world[ fit.parts[ i ].mesh ];
+		held += sizeof( draw ) + draw.vertices.Allocated( ) + draw.indices.Allocated( );
+		if ( held >= settings.geometry.limits.memoryLimit || draw.source.shader < 0 ||
+			 draw.source.shader >= names.Num( ) || names[ draw.source.shader ].IsEmpty( ) ) {
+			return false;
+		}
+		materials.Append( names[ draw.source.shader ].c_str( ) );
+		surfaceMesh_t &mesh = meshes[ meshes.Append( draw ) ];
+		for ( int j = 0; j < mesh.vertices.Num( ); ++j ) {
+			for ( int k = 0; k < 3; ++k ) {
+				mesh.vertices[ j ].xyz[ k ] -= fit.origin[ k ];
+			}
+		}
+	}
+	fit.native = StaticModelPath( fit.source, fit.scale );
+	fit.native.StripFileExtension( );
+	fit.native += va( "_%s_%d.lwo", stem, meshes[ 0 ].sourceSurface );
+	const idStr pending = fit.native + ".pending";
+	if ( fileSystem->ReadFile( fit.native, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		return false;
+	}
+	settings.geometry.limits.memoryLimit -= held;
+	settings.geometry.limits.maximumReferences = work;
+	settings.outputLimit					   = output;
+	settings.materialNames					   = materials.Ptr( );
+	settings.materialNameCount				   = materials.Num( );
+	lwoReport_t report;
+	bool		success;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			return false;
+		}
+		success = WriteLwoStaticMeshes( meshes, *file, settings, report ) && file->Sync( );
+	}
+	if ( !success || report.references > work || report.bytesWritten > output ||
+		 !fileSystem->PromoteFile( pending, fit.native ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	work -= report.references;
+	output -= report.bytesWritten;
+	owned.Append( fit.native );
+	return true;
+}
+
+static bool RegisterBakedPlacement( idList<bakedPlacement_t> &placements, bakedPlacement_t &fit, uint64_t &held,
+									uint64_t &work ) {
+	for ( int q = 0; q < placements.Num( ); ++q ) {
+		for ( int a = 0; a < fit.parts.Num( ); ++a ) {
+			for ( int b = 0; b < placements[ q ].parts.Num( ); ++b ) {
+				if ( work == 0 ) {
+					return false;
+				}
+				--work;
+				const bakedRun_t &x = fit.parts[ a ];
+				const bakedRun_t &y = placements[ q ].parts[ b ];
+				if ( x.mesh == y.mesh && x.first < y.first + y.count && y.first < x.first + x.count ) {
+					placements[ q ].ambiguous = true;
+					fit.ambiguous			  = true;
+				}
+			}
+		}
+	}
+	held += sizeof( fit ) + fit.parts.Allocated( ) + fit.source.Length( ) + 1;
+	placements.Append( fit );
+	return true;
+}
+
 static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, const char *base, assetSet_t &assets,
-							   uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned,
-							   idStr &entities ) {
+							   uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned, idStr &entities,
+							   const idList<idStr> &names, const char *stem ) {
 	geometrySettings_t	  settings;
 	idList<surfaceMesh_t> world;
 	for ( int i = model.firstSurface; i < model.firstSurface + model.surfaceCount; ++i ) {
@@ -10435,31 +10623,31 @@ static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, co
 					if ( complete ) {
 						hasBasis   = true;
 						fit.source = files[ f ].name;
-						for ( int q = 0; q < placements.Num( ); ++q ) {
-							for ( int a = 0; a < fit.parts.Num( ); ++a ) {
-								for ( int b = 0; b < placements[ q ].parts.Num( ); ++b ) {
-									if ( work == 0 ) {
-										return false;
-									}
-									--work;
-									const bakedRun_t &x = fit.parts[ a ];
-									const bakedRun_t &y = placements[ q ].parts[ b ];
-									if ( x.mesh == y.mesh && x.first < y.first + y.count &&
-										 y.first < x.first + x.count ) {
-										placements[ q ].ambiguous = true;
-										fit.ambiguous			  = true;
-									}
-								}
-							}
+						if ( !RegisterBakedPlacement( placements, fit, held, work ) ) {
+							return false;
 						}
-						held += sizeof( fit ) + fit.parts.Allocated( ) + fit.source.Length( ) + 1;
-						placements.Append( fit );
 					}
 				}
 			}
 			if ( hasBasis ) {
 				break;
 			}
+		}
+		if ( outputNamespace.academy && placements.Num( ) == firstPlacement && parts.Num( ) > 1 ) {
+			for ( int j = 0; j <= world.Num( ) - parts.Num( ); ++j ) {
+				if ( work == 0 ) {
+					return false;
+				}
+				--work;
+				bakedPlacement_t fit;
+				if ( ExpandedModel( parts, world, j, fit, work ) ) {
+					fit.source = files[ f ].name;
+					if ( !RegisterBakedPlacement( placements, fit, held, work ) ) {
+						return false;
+					}
+				}
+			}
+			continue;
 		}
 		idList<idVec3> scales;
 		scales.Append( idVec3( 1, 1, 1 ) );
@@ -10506,9 +10694,14 @@ static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, co
 		if ( fit.ambiguous ) {
 			continue;
 		}
-		for ( int j = 0; j < i; ++j ) {
-			if ( !placements[ j ].native.IsEmpty( ) && fit.source == placements[ j ].source &&
-				 fit.scale == placements[ j ].scale ) {
+		if ( fit.expanded &&
+			 !ExportExpandedModel( fit, world, names, stem, held + assets.MemoryBytes( ) + files.Allocated( ), work,
+								   output, owned ) ) {
+			return false;
+		}
+		for ( int j = 0; !fit.expanded && j < i; ++j ) {
+			if ( !placements[ j ].expanded && !placements[ j ].native.IsEmpty( ) &&
+				 fit.source == placements[ j ].source && fit.scale == placements[ j ].scale ) {
 				fit.native = placements[ j ].native;
 				break;
 			}
@@ -11143,7 +11336,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success =
 				ExportBakedModels( bsp, model, retailBase, assets,
 								   baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
-								   remainingWork, remainingOutput, owned, bakedEntities );
+								   remainingWork, remainingOutput, owned, bakedEntities, names, stem );
 		}
 		if ( success && emitRunners && sourceBsp != NULL ) {
 			success = ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned );

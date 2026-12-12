@@ -320,7 +320,10 @@ def refresh_scene(args):
             path.replace(target)
             parked.append((target, path))
         for step in ("scene", "scripts", "compile", "grid"):
-            subprocess.run([sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy), step], check=True)
+            command = [sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy), step]
+            if step == "grid":
+                command.extend(["--bounces", str(args.bounces)])
+            subprocess.run(command, check=True)
         if sha256((game / SCRIPT_KEY).read_bytes()).hexdigest() != json.loads(PENDING.read_text())[SCRIPT_KEY]:
             raise ValueError("Script changed after conversion")
         # A newly recovered or rescaled MD3 can introduce another native mesh.
@@ -359,6 +362,8 @@ def main():
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
     parser.add_argument("step", choices=("dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
+    parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
+                        help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
     args = parser.parse_args()
     base = args.academy.resolve(strict=True)
     members = source_members(base)
@@ -458,7 +463,7 @@ def main():
         for suffix in ("proc", "cm", "aas32"):
             require_file(maps / f"{stem}.{suffix}")
     elif args.step == "grid":
-        print(bake_scene_grid(run, PROFILE, stem, bounces=2))
+        print(bake_scene_grid(run, PROFILE, stem, bounces=args.bounces))
     elif args.step == "inventory":
         report = inventory(stem, members, maps)
         (ROOT / ".tmp/jkx" / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
