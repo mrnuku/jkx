@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Pit loopback bootstrap
+
+The staged dedicated server accepted two local clients with player_outcast_mp and Kyle's cervical lean binding. Both completed the movement probe on jk2/pit_mp. This establishes connection and spawn only. Missing Q4 teleport, raise, fall, run_jump and soft_land aliases were observed. The generated arena preserves Pit world brushes and six lights, removing campaign entities.
+
 ## Multiplayer prediction ownership
 
 Use the existing Q4 command frame and snapshot baseline. Replay owner movement, costs and action timers. Keep hit validation, target mutation, deaths and entity creation on the server. Present each accepted command event once per player life. JK2MP is the initial target. JK3MP stays disabled. These are source decisions, pending network qualification.

@@ -1,0 +1,9 @@
+entityDef player_outcast_mp {
+	"inherit" "player_kyle_saber"
+	"spawnclass" "jkxMultiplayerPlayer"
+	"joint_neckLean" "cervical"
+	"force_jump_level" "2"
+	"force_energy" "100"
+	"weapon_bits" "4"
+	"current_weapon" "2"
+}

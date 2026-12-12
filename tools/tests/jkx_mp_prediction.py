@@ -1,0 +1,124 @@
+"""Build the JK2MP Pit fixture and run isolated native loopback sessions."""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNTIME = ROOT / ".install"
+OUT = ROOT / ".tmp/jkx/test-profiles/prediction"
+MAP = "jk2/pit_mp"
+
+
+def arena(source):
+    entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
+    header = entities.pop(0)
+    world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
+    start, = [e for e in entities if e.startswith('{\n"classname" "info_player_start"')]
+    lights = [e for e in entities if e.startswith('{\n"classname" "light"')]
+    if len(entities) != len(lights) + 3 or '"title" "jk2"' not in world or '"player" "player_pit"' not in world:
+        raise ValueError("Pit entity layout changed")
+    result = header + world.replace('"player" "player_pit"\n', '') + ''.join(lights)
+    x, y, z = map(float, re.search(r'"origin" "([^"]+)"', start)[1].split())
+    for i, offset in enumerate((-48, 48)):
+        result += ('{\n"classname" "info_player_deathmatch"\n'
+                   f'"name" "duel_start_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n'
+                   f'"angle" "{90 if not i else 270}"\n' + '}\n')
+    return result
+
+
+def launch(args, role, options, commands):
+    profile = OUT / role
+    game = profile / "jkx"
+    game.mkdir(exist_ok=True, parents=True)
+    log = game / "logs/prediction.log"
+    log.unlink(missing_ok=True)
+    settings = dict(fs_basepath=args.q4, fs_game="jkx", fs_homepath=profile, fs_devpath=profile,
+                    fs_savepath=profile, fs_cachepath=profile / "cache", logFile=2,
+                    logFileName="logs/prediction.log", s_noSound=1, s_volume=0, s_musicVolume=0,
+                    in_mouse=0, in_joystick=0, com_skipLoadingContinue=1, com_skipModVideos=1,
+                    win_allowMultipleInstances=1, net_ip="127.0.0.1", net_enableIPv6=0,
+                    net_LANServer=1, net_allowCheats=1, net_clientDownload=0, ui_autoJoin=1, si_gameType="DM",
+                    com_gameMode="MP", r_renderApi="gl", r_fullscreen=0, r_fullscreenDesktop=0,
+                    r_borderless=0, r_borderlessDefaultMigrated=1, r_mode=-1, r_screen=1,
+                    r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
+                    win_xpos=args.x + (1320 if role == 'client2' else 0), win_ypos=80,
+                    r_swapInterval=0, com_maxfps=60)
+    settings.update(options)
+    exe = 'ded' if role == "server" else 'client'
+    cmd = [RUNTIME / f"openQ4-{exe}_x64.exe"]
+    for k, v in settings.items():
+        cmd.extend(["+set", k, str(v)])
+    with (profile / "console.log").open("wb") as stream:
+        return subprocess.Popen(cmd + commands, cwd=RUNTIME, stdout=stream, stderr=subprocess.STDOUT,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)), log
+
+
+def wait(proc, log, token, timeout=60, server=None):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if log.exists() and token in log.read_text(errors="replace"):
+            return
+        if proc.poll() is not None or (server and server.poll() is not None):
+            break
+        time.sleep(0.25)
+    raise RuntimeError(f"Missing {token} in {log}")
+
+
+def run(args):
+    jobs = []
+    try:
+        if args.compile:
+            directory = RUNTIME / "jkx/maps/jk2"
+            (directory / "pit_mp.map").write_text(arena((directory / "pit.map").read_text()))
+            started = time.time()
+            proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
+                               ["+dmap", "savePath", "noAAS", "shadowOpt", "1", MAP, "+quit"])
+            jobs.append(proc)
+            if proc.wait(timeout=120) or "leaked" in log.read_text(errors="replace").lower():
+                raise RuntimeError(log)
+            for ext in ("proc", "cm"):
+                file = log.parents[1] / f"maps/{MAP}.{ext}"
+                if file.stat().st_mtime < started:
+                    raise RuntimeError(file)
+                shutil.move(file, directory / file.name)
+        server, log = launch(args, "server", dict(net_port=28990, net_serverDedicated=1, si_pure=0,
+                             si_maxPlayers=4, si_warmup=0, bot_minPlayers=0), ["+spawnServer", MAP])
+        jobs.append(server)
+        wait(server, log, "Server spawned on port 28990")
+        for i in range(1, args.clients + 1):
+            role = f"client{i}"
+            game = OUT / role / "jkx"
+            game.mkdir(parents=True, exist_ok=True)
+            (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\nset in_movementProbe _moveUp\nwaitMsec 750\n"
+                                              'set in_movementProbe ""\nwaitMsec 2000\necho PREDICT_END\n')
+            proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
+                                net_forceLatency=args.latency, net_forceJitter=args.jitter,
+                                net_forceDrop=args.drop, net_forceSeed=40708,
+                                g_autoExecAfterMapLoad="actions.cfg", g_autoExecAfterMapLoadDelayMs=500),
+                                ["+connect", "127.0.0.1:28990"])
+            jobs.append(proc)
+            wait(proc, path, "PREDICT_START", server=server)
+        wait(proc, path, "PREDICT_END", server=server)
+        if "cannot be changed in multiplayer" in path.read_text(errors="replace"):
+            raise RuntimeError("Movement input rejected")
+        print(log)
+    finally:
+        for job in reversed(jobs):
+            if job.poll() is None:
+                job.terminate()
+                job.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--compile", action="store_true")
+    parser.add_argument("--clients", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--x", type=int, required=True, help="Secondary display window X")
+    for option in ("latency", "jitter", "drop"):
+        parser.add_argument("--" + option, type=int, default=0)
+    run(parser.parse_args())
