@@ -1,6 +1,6 @@
 """Index gameplay source and refresh unambiguous definition links.
 
-Run from repository root with tree-sitter 0.27 and tree-sitter-cpp 0.23.
+Run from repository root with tree-sitter 0.27 and tree-sitter-cpp 0.23, tree-sitter-c 0.24.
 Use --write for report updates. The detailed JSON is a local audit artifact.
 """
 
@@ -14,6 +14,8 @@ import subprocess
 
 from tree_sitter import Language, Parser, Query, QueryCursor
 import tree_sitter_cpp
+import tree_sitter_c
+import hashlib
 
 
 DOC = Path("docs/dev")
@@ -22,7 +24,7 @@ RETAIL = "references/OpenJK/codeJK2"
 ACADEMY = "references/OpenJK/code"
 LANG = Language(tree_sitter_cpp.language())
 PARSER = Parser(LANG)
-QUERY = Query(LANG, """
+QUERY_TEXT = """
 (function_definition) @function
 (field_declaration) @field
 (declaration) @variable
@@ -30,7 +32,13 @@ QUERY = Query(LANG, """
 (enum_specifier) @enum
 (enumerator) @constant
 (call_expression function: (_) @call)
-""")
+"""
+QUERY = Query(LANG, QUERY_TEXT)
+C_LANG = Language(tree_sitter_c.language())
+C_PARSER = Parser(C_LANG)
+C_QUERY = Query(C_LANG, QUERY_TEXT)
+VARIANTS = {"jk2sp": RETAIL, "jk2mp": ".tmp/references/Jedi-Outcast/CODE-mp",
+            "jk3sp": ACADEMY, "jk3mp": "references/OpenJK/codemp"}
 LINK = re.compile(r"\[([^\]]+)\]\(\.\./\.\./([^()#]+)#L(\d+)\)")
 REPORTS = "player combat world presentation systems npc jedi saber weapon force mission".split()
 
@@ -40,13 +48,13 @@ def git(*args):
 
 
 def paths():
-    for part in ("game", "cgame", "icarus"):
-        for path in sorted((Path(RETAIL) / part).rglob("*")):
-            if path.suffix.lower() in (".h", ".cpp", ".inl", ".c", ".hpp"):
-                yield path.as_posix(), "Outcast"
-        for path in sorted((Path(ACADEMY) / part).rglob("*")):
-            if path.suffix.lower() in (".h", ".cpp", ".inl", ".c", ".hpp"):
-                yield path.as_posix(), "Academy"
+    for variant, root in VARIANTS.items():
+        if not (Path(root) / "game").is_dir():
+            raise FileNotFoundError(root)
+        for part in ("game", "cgame", "icarus", "ui", "botlib"):
+            for path in sorted((Path(root) / part).rglob("*")):
+                if path.suffix.lower() in (".h", ".cpp", ".inl", ".c", ".hpp"):
+                    yield path.as_posix(), variant
     for path in git("ls-files", "src/game/jkx", "src/tools/q3converter"):
         if path.endswith((".cpp", ".inl", ".h")):
             yield path, "Converter" if "/tools/" in path else "JKX"
@@ -120,9 +128,10 @@ def declaration_kind(declarator, kind):
 
 def index(path):
     source = Path(path).read_bytes()
-    tree = PARSER.parse(source)
+    c_source = path.endswith(".c")
+    tree = (C_PARSER if c_source else PARSER).parse(source)
     entries = []
-    for kind, nodes in QueryCursor(QUERY).captures(tree.root_node).items():
+    for kind, nodes in QueryCursor(C_QUERY if c_source else QUERY).captures(tree.root_node).items():
         for node in nodes:
             if kind == "call":
                 names = [node.text.decode(errors="replace").split("->")[-1].split(".")[-1]]
@@ -223,9 +232,9 @@ def disposition(path, group, refs, functions):
     if path == "src/game/ai/AI_events.cpp":
         return "Inherited dispatch, include only"
     stem = Path(path).stem.lower()
-    if group == "Academy":
+    if group == "jk3sp":
         return "Academy reference" if refs else "Unresolved"
-    if group == "Outcast":
+    if group == "jk2sp":
         if stem in MISSING_AI:
             return "Missing specialized AI"
         if stem in NATIVE:
@@ -234,6 +243,8 @@ def disposition(path, group, refs, functions):
             return "Partial actor coverage"
         if "/icarus/" in path:
             return "Partial via conversion and SDK scripts"
+    if group in ("jk2mp", "jk3mp"):
+        return "MP reference only"
     if group == "Converter":
         return "Conversion input or binding"
     if not refs and path.endswith((".h", ".hpp")):
@@ -256,6 +267,34 @@ def sdk_changes():
     return changed
 
 
+def compare_variants(files, data, output):
+    """Emit candidates, including duplicate statics and inactive definitions. Never infer parity."""
+    rows = defaultdict(lambda: defaultdict(list))
+    callers = defaultdict(list)
+    for path, group in files.items():
+        if group not in VARIANTS and group not in ("JKX", "SDK delta"):
+            continue
+        entries = data[path]
+        for i, (start, kind, name, end) in enumerate(entries):
+            if kind != "function":
+                continue
+            body = "\n".join(lines(path)[start - 1:end])
+            local = []
+            for line, tag, value, _ in entries[i+1:]:
+                if line > end:
+                    break
+                if tag in ("parameter", "variable", "call"):
+                    local.append((line, tag, value))
+                if tag == "call":
+                    callers[value].append([group, path, start, name])
+            rows[name.split("::")[-1]][group].append(dict(
+                path=path, start=start, end=end, name=name,
+                sha256=hashlib.sha256(body.encode()).hexdigest(), sequence=local))
+    output.write_text(json.dumps(dict(functions=rows, callers=callers), sort_keys=True), encoding="utf8")
+    print("Definitions", {v: sum(len(r.get(v, [])) for r in rows.values()) for v in VARIANTS})
+    print("Four-way name candidates", sum(all(v in r for v in VARIANTS) for r in rows.values()))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
@@ -268,6 +307,7 @@ def main():
     data = {path: index(path) for path in files}
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(json.dumps(data, indent=None), encoding="utf8")
+    compare_variants(files, data, args.output.with_suffix(".variants.json"))
     failures = 0
     for report in sorted(DOC.glob("jkx-*-source-inventory.md")) + [DOC / "jkx-sp-parity.md"]:
         errors = refresh(report, data, args.write)
@@ -281,7 +321,7 @@ def main():
             citations[path].add(int(number))
     changed = sdk_changes()
     rows = ["# JKX gameplay source inventory", "",
-            "Compare the local Academy and Outcast SP references at 260c59c2 with the current checkout. "
+            "Compare OpenJK 260c59c2 (both SP games and JK3MP) and Raven JK2MP 85f5846 with JKX. "
             "SDK delta rows include inherited methods in changed files. Inspect the diff against "
             "9453fe45b before attributing a method to JKX.", "",
             " · ".join(f"[{r.title()}](jkx-{r}-source-inventory.md)" for r in REPORTS), "",
