@@ -1,0 +1,269 @@
+#include "../../Game_local.h"
+#include "../../Weapon.h"
+#include "../gamesys/ForceBindings.h"
+#include "ClassicHud.h"
+
+// Academy SP cg_draw.cpp consumes the signed rectangles from ui/hud.menu.
+static void DrawElement( const idDict &layout, const char *key, const char *material ) {
+	const idVec4 rect = layout.GetVec4( key );
+	jkxClassicHud::ClassicPic( rect.x, rect.y, rect.z, rect.w, material );
+}
+
+static void DrawAmount( const idDict &layout, const char *key, int value, const idVec4 &color ) {
+	static const char *const digits[] = { "zero", "one", "two",	  "three", "four",
+										  "five", "six", "seven", "eight", "nine" };
+	const idVec4			 rect	  = layout.GetVec4( key );
+	const idStr				 text	  = va( "%d", idMath::ClampInt( 0, 999, value ) );
+	float					 x		  = rect.x + 2 + rect.z * ( 3 - text.Length( ) );
+	renderSystem->SetColor( color );
+	for ( int i = 0; i < text.Length( ); ++i ) {
+		jkxClassicHud::ClassicPic( x, rect.y, rect.z, rect.w, va( "jk3/classic/t_%s", digits[ text[ i ] - '0' ] ) );
+		x += rect.z + 1;
+	}
+}
+
+static void DrawTics( const idDict &layout, const char *group, int value, int maximum, bool warning = false ) {
+	const float level = 4.0f * value / Max( 1, maximum );
+	for ( int i = 4; i > 0; --i ) {
+		float alpha = idMath::ClampFloat( 0, 1, level - ( 4 - i ) );
+		if ( alpha <= 0 ) {
+			break;
+		}
+		if ( i == 4 && level < 1 && !idStr::Cmp( group, "armor" ) && ( gameLocal.time / 400 ) % 2 ) {
+			continue;
+		}
+		if ( level > 4 && !idStr::Cmp( group, "force" ) ) {
+			alpha = 0.75f + idMath::Sin( gameLocal.time * 0.005f ) * ( level - 4 ) * 0.0625f;
+		}
+		renderSystem->SetColor4( 1, warning ? 0 : 1, warning ? 0 : 1, alpha );
+		DrawElement( layout, va( "%s_tic%d", group, i ), va( "jk3/classic/%s_tic_%d", group, i ) );
+	}
+}
+
+static void DrawAmmo( idPlayer &player, const idDict &layout ) {
+	if ( !player.weapon ) {
+		return;
+	}
+	const char *name = player.weapon->spawnArgs.GetString( "classname" );
+	if ( !idStr::Icmp( name, "weapon_saber" ) ) {
+		const char *const styles[] = { "fast", "medium", "strong" };
+		const int		  style	   = idMath::ClampInt( 1, 3, cvarSystem->GetCVarInteger( "saberStyle" ) ) - 1;
+		renderSystem->SetColor( colorWhite );
+		DrawElement( layout, va( "saberstyle_%s", styles[ style ] ),
+					 style == 1 ? "jk3/classic/saber_med" : va( "jk3/classic/saber_%s", styles[ style ] ) );
+		return;
+	}
+	const int rounds = player.weapon->TotalAmmoCount( );
+	if ( rounds < 0 || !idStr::Icmp( name, "weapon_baton" ) ) {
+		return;
+	}
+	int maximum;
+	if ( !player.weapon->ReserveKey( maximum ) ) {
+		maximum = player.inventory.MaxAmmoForAmmoClass(
+			&player, rvWeapon::GetAmmoNameForIndex( player.weapon->GetAmmoType( ) ) );
+	}
+	if ( player.classicSelector.lastAmmo >= 0 && rounds > player.classicSelector.lastAmmo ) {
+		player.classicSelector.ammoFlashTime = gameLocal.time + 200;
+	}
+	player.classicSelector.lastAmmo = rounds;
+	DrawTics( layout, "ammo", rounds, maximum );
+	idVec4 color( 1, 0.658f, 0.062f, 1 );
+	if ( player.weapon->IsReloading( ) ) {
+		color = colorLtGrey;
+	} else if ( !rounds ) {
+		color = colorRed;
+	} else if ( player.classicSelector.ammoFlashTime > gameLocal.time ) {
+		color = colorYellow;
+	}
+	DrawAmount( layout, "ammoamount", rounds, color );
+}
+
+const char *jkxClassicHud::WeaponIconJK3( const char *weapon, bool empty ) {
+	static const char *const names[] = { "lightsaber", "briar",	  "blaster",   "disruptor", "bowcaster",
+										 "repeater",   "demp2",	  "flechette", "merrsonn",	"thermal",
+										 "tripmine",   "detpack", "stunbaton" };
+	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == sizeof( classicWeapons ) / sizeof( classicWeapons[ 0 ] ) );
+	int i = 0;
+	for ( const classicWeaponEntry_t &entry : classicWeapons ) {
+		if ( !idStr::Icmp( weapon, entry.weapon ) ) {
+			return va( "jk3/classic/w_icon_%s%s", names[ i ], empty && i != 0 ? "_na" : "" );
+		}
+		++i;
+	}
+	return "";
+}
+
+struct hudItem_t {
+	const char *key;
+	const char *label;
+	const char *icon;
+	const char *command;
+};
+
+static const hudItem_t inventoryItems[] = { { "", "ITEM_BINOCULARS", "zoom", "use_electrobinoculars" },
+											{ "#str_981113", "ITEM_BACTA", "bacta", "use_bacta" },
+											{ "#str_981128", "ITEM_LA_GOGGLES", "goggles", "use_lightamp_goggles" } };
+static constexpr int   itemCount		= sizeof( inventoryItems ) / sizeof( inventoryItems[ 0 ] );
+
+static bool HasItem( idPlayer &player, int index ) {
+	return !inventoryItems[ index ].key[ 0 ] || player.FindInventoryItem( inventoryItems[ index ].key ) != NULL;
+}
+
+void jkxClassicHud::InventoryCommand( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || player->health <= 0 || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 || !ClassicHudActive( ) ||
+		 gameLocal.inCinematic || player->objectiveSystemOpen ) {
+		return;
+	}
+	int &item = player->classicSelector.item;
+	if ( !idStr::Icmp( args.Argv( 0 ), "invuse" ) ) {
+		if ( HasItem( *player, item ) ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "%s\n", inventoryItems[ item ].command ) );
+		}
+		return;
+	}
+	const int step = !idStr::Icmp( args.Argv( 0 ), "invprev" ) ? itemCount - 1 : 1;
+	for ( int i = 0; i < itemCount; ++i ) {
+		item = ( item + step ) % itemCount;
+		if ( HasItem( *player, item ) ) {
+			break;
+		}
+	}
+	player->classicSelector.itemEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
+}
+
+static void DrawSelection( idPlayer &player, const idDict &layout, int selected, int switchTime ) {
+	const int weaponEnd = switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
+	const int end = Max( weaponEnd, Max( player.classicSelector.itemEndTime, player.classicSelector.forceEndTime ) );
+	if ( end <= gameLocal.time ) {
+		return;
+	}
+	const bool						 items = end == player.classicSelector.itemEndTime;
+	const bool						 force = !items && end == player.classicSelector.forceEndTime;
+	idStaticList<idStr, MAX_WEAPONS> icons;
+	int								 center = -1;
+	const char						*label	= NULL;
+	if ( items ) {
+		for ( int i = 0; i < itemCount; ++i ) {
+			if ( !HasItem( player, i ) ) {
+				continue;
+			}
+			if ( i == player.classicSelector.item ) {
+				center = icons.Num( );
+				label  = inventoryItems[ i ].label;
+			}
+			icons.Append( va( "jk3/classic/i_icon_%s", inventoryItems[ i ].icon ) );
+		}
+	} else if ( force ) {
+		static const char *const names[]  = { "lt_heal", "speed", "push", "pull", "lt_telepathy", "dk_grip", "dk_l1" };
+		static const char *const labels[] = { "HEAL2",		"SPEED2", "PUSH2",	   "PULL2",
+											  "MINDTRICK2", "GRIP2",  "LIGHTNING2" };
+		for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; ++i ) {
+			if ( player.spawnArgs.GetInt( JK2_FORCE_BINDINGS[ i ].powerLevelKey ) <= 0 ) {
+				continue;
+			}
+			if ( !idStr::Icmp( cvarSystem->GetCVarString( "selectedForcePower" ), JK2_FORCE_BINDINGS[ i ].name ) ) {
+				center = icons.Num( );
+				label  = labels[ i ];
+			}
+			icons.Append( va( "jk3/classic/f_icon_%s", names[ i ] ) );
+		}
+	} else {
+		for ( const classicWeaponEntry_t &entry : classicWeapons ) {
+			const int slot = player.GetWeaponIndex( entry.weapon );
+			if ( slot < 0 || slot >= MAX_WEAPONS || !( player.inventory.weapons & ( 1u << slot ) ) ) {
+				continue;
+			}
+			const idDeclEntityDef *def = player.GetWeaponDef( slot );
+			if ( !def || idStr::Icmp( def->GetName( ), entry.weapon ) ) {
+				continue;
+			}
+			if ( selected == slot ) {
+				center = icons.Num( );
+				label  = entry.title;
+			}
+			icons.Append( jkxClassicHud::WeaponIconJK3( entry.weapon, player.inventory.HasAmmo( entry.weapon ) == 0 ) );
+		}
+	}
+	if ( center < 0 ) {
+		return;
+	}
+	if ( end != player.classicSelector.endTime ) {
+		player.classicSelector.endTime = end;
+		player.StartSoundShader( declManager->FindSound( force || items ? "jk3/hud_select" : "jk3/hud_change" ),
+								 SND_CHANNEL_ITEM, 0, false, NULL );
+	}
+	if ( player.objectiveSystem && label ) {
+		player.objectiveSystem->SetStateString( "selector_weapon_name",
+												common->GetLocalizedString( layout.GetString( label ) ) );
+	}
+	const int others = Min( 6, icons.Num( ) - 1 );
+	const int left	 = others / 2;
+	const int size	 = force ? 30 : 40;
+	const int pad	 = items ? 16 : 12;
+	for ( int offset = -left; offset <= others - left; ++offset ) {
+		const int width = offset ? size : size * 2;
+		const int x		= 320 + offset * ( size + pad ) +
+						  ( offset > 0	 ? size / 2
+							: offset < 0 ? -size / 2
+										 : 0 ) -
+						  width / 2;
+		renderSystem->SetColor( colorWhite );
+		jkxClassicHud::ClassicPic( x, 440 - width / 2, width, width,
+								   icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ], true );
+	}
+}
+
+void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, const idEntity *boss ) {
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
+	if ( !layout ) {
+		return;
+	}
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	renderSystem->SetColor( colorWhite );
+	DrawElement( *layout, "lefthud", "jk3/classic/hudleft" );
+	DrawElement( *layout, "righthud", "jk3/classic/hudleft" );
+	DrawTics( *layout, "health", player.health, player.inventory.maxHealth );
+	DrawTics( *layout, "armor", player.inventory.armor, player.inventory.maxHealth );
+	DrawAmount( *layout, "healthamount", player.health, idVec4( .835f, .015f, .015f, 1 ) );
+	DrawAmount( *layout, "armoramount", player.inventory.armor, idVec4( 0, .613f, .097f, 1 ) );
+	bool known = player.spawnArgs.GetInt( "saber_offense" ) > 0 || player.spawnArgs.GetInt( "saber_defense" ) > 0 ||
+				 player.spawnArgs.GetInt( "saber_throw" ) > 0;
+	for ( const jk2ForceBinding_t &power : JK2_FORCE_BINDINGS ) {
+		if ( player.spawnArgs.GetInt( power.powerLevelKey ) > 0 ) {
+			known = true;
+			break;
+		}
+	}
+	if ( known ) {
+		const int  force   = GetForcePower( player.spawnArgs );
+		const bool warning = player.classicSelector.forceFlashTime > gameLocal.time &&
+							 ( ( player.classicSelector.forceFlashTime - gameLocal.time ) / 400 ) % 2 == 0;
+		DrawTics( *layout, "force", force, JK2_FORCE_MAX_ENERGY, warning );
+		DrawAmount( *layout, "forceamount", force, warning ? colorRed : idVec4( .359f, .524f, .722f, 1 ) );
+	}
+	DrawAmmo( player, *layout );
+	if ( player.spawnArgs.GetBool( "pending_objective_notice" ) ) {
+		renderSystem->SetColor( colorWhite );
+		ClassicPic( 600, 322, 24, 24,
+					( gameLocal.time / 600 ) % 2 ? "jk3/classic/message_off" : "jk3/classic/message_on" );
+	}
+	if ( boss && boss->health > 0 ) {
+		DrawClassicHealthMeter( boss->health, player.GetHud( )->GetStateInt( "boss_maxhealth" ), true );
+	}
+	DrawSelection( player, *layout, selected, switchTime );
+	const int	pickup = player.GetHud( )->State( ).GetInt( "pickup_until" ) - gameLocal.time;
+	const char *icon   = player.GetHud( )->State( ).GetString( "itemicon" );
+	if ( pickup > 0 && icon[ 0 ] ) {
+		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, pickup / 200.0f ) );
+		ClassicPic( 573, 320, 48, 48, icon );
+	}
+	const int battery = player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time;
+	if ( battery > 0 ) {
+		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, battery / 1000.0f ) );
+		ClassicPic( 605, 295, 24, 32, "jk3/classic/battery" );
+	}
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}

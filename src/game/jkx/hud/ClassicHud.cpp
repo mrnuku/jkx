@@ -40,7 +40,30 @@ bool jkxClassicHud::ClassicHudActive( ) {
 
 void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
 									const idEntity *boss ) {
-	if ( ClassicHudActive( ) ) {
+	if ( !ClassicHudActive( ) ) {
+		return;
+	}
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !datapad ) {
+		DrawHUDJK3( player, selected, switchTime, boss );
+	} else {
 		DrawHUDJK2( player, selected, switchTime, datapad, boss );
+	}
+}
+
+void jkxClassicHud::DrawClassicHealthMeter( int health, int maximum, bool topCenter ) {
+	const float x		 = topCenter ? ( SCREEN_WIDTH - 128 ) * 0.5f : 2.0f;
+	const float y		 = topCenter ? 0.0f : SCREEN_HEIGHT - 64.0f;
+	const float fraction = idMath::ClampFloat( 0, 1, float( health ) / Max( 1, maximum ) );
+	renderSystem->SetColor4( 0, 0, 0, 0.3f );
+	jkxClassicHud::ClassicPic( x + ( topCenter ? 22 : 12 ), y + ( topCenter ? 18 : 14 ), 94, 32, "_white", topCenter,
+							   false, topCenter );
+	renderSystem->SetColor4( 1, 0, 0, 0.5f );
+	jkxClassicHud::ClassicPic( x + ( topCenter ? 25 : 16 ), y + ( topCenter ? 22 : 23 ), 87 * fraction, 19, "_white",
+							   topCenter, false, topCenter );
+	renderSystem->SetColor( colorWhite );
+	if ( topCenter ) {
+		jkxClassicHud::ClassicPic( x + 128, y + 64, -128, -64, "jk2/classic/atst_health_frame", true, false, true );
+	} else {
+		jkxClassicHud::ClassicPic( x, y, 128, 64, "jk2/classic/atst_health_frame" );
 	}
 }

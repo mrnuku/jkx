@@ -69,6 +69,9 @@ def publish(base, members, run, read, profile, runtime, receipt, promote):
     installed = runtime / "jkx"
     scratch = profile / "jkx"
     previous = json.loads(receipt.read_text()) if receipt.is_file() else {}
+    sounds = {"hud_select": "sound/interface/sub_select.mp3", "hud_change": "sound/weapons/change.wav"}
+    outputs["sound/jk3_classic.sndshd"] = "".join(
+        f"jk3/{stem}\n{{\nglobal\nsound/jk3/{stem}.wav\n}}\n" for stem in sounds)
     material = "materials/jk3/classic.mtr"
     for key in [material, *outputs]:
         path = installed / key
@@ -76,13 +79,29 @@ def publish(base, members, run, read, profile, runtime, receipt, promote):
             raise FileExistsError(path)
         if (scratch / key).exists():
             raise FileExistsError(scratch / key)
-    log = run("academy-hud", ["+jkxQ3Convert", "--title", "jk3", "jk3-classic-hud", str(base), "+quit"])
+    command = ["+jkxQ3Convert", "--title", "jk3", "jk3-classic-hud", str(base)]
+    audio = []
+    for stem, sample in sounds.items():
+        key = f"sound/jk3/{stem}.wav"
+        if (installed / key).exists():
+            if sha256((installed / key).read_bytes()).hexdigest() != previous.get(key):
+                raise FileExistsError(key)
+        else:
+            command.extend(["+jkxQ3Convert", "--title", "jk3", "sound", str(base), sample, stem])
+            audio.append(key)
+    log = run("academy-hud", command + ["+quit"])
     if "Academy Classic HUD exported" not in log:
         raise RuntimeError("Academy HUD extraction failed")
     paths = re.findall(r"^map (textures/[^\s]+)", (scratch / material).read_text(), re.M)
+    media = re.findall(r"^jk3/classic/\w+", (scratch / material).read_text(), re.M)
+    if len(media) != len(paths) or len(media) != len(set(media)):
+        raise ValueError("Invalid Academy HUD material declarations")
+    outputs["def/jk3_classic.def"] += ("entityDef academy_hud_media\n{\n" +
+        "".join(f'"mtr_hud{i}" "{name}"\n' for i, name in enumerate(media)) +
+        "".join(f'"snd_{stem}" "jk3/{stem}"\n' for stem in sounds) + "}\n")
     if len(paths) < 70:
         raise ValueError("Incomplete HUD dependency list")
-    keys = [material, *outputs]
+    keys = [material, *outputs, *audio]
     for key in set(paths):
         if (scratch / key).is_file() and not (installed / key).exists():
             if key.startswith("textures/jk3/"):

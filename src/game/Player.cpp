@@ -187,6 +187,9 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 	const int	energy		  = GetForcePower( player->spawnArgs );
 	if ( !jkxSaberMoveController::AllowForceThrow( *player, pull, powerLevel ) || powerLevel == 0 ||
 		 energy < JK2_FORCE_THROW_COST ) {
+		if ( powerLevel > 0 && energy < JK2_FORCE_THROW_COST ) {
+			player->classicSelector.forceFlashTime = gameLocal.time + 1600;
+		}
 		return;
 	}
 	// Raven ForceThrow uses direct aim for narrow ranks and a cone for the rest.
@@ -2805,7 +2808,8 @@ void idPlayer::Spawn( void ) {
 
 	if ( IsJK2ForceWorld( ) ) {
 		gameLocal.CacheDictionaryMedia( gameLocal.FindEntityDefDict( JK2_FORCE_ASSETS, false ) );
-		gameLocal.CacheDictionaryMedia( gameLocal.FindEntityDefDict( "classic_hud_media", false ) );
+		const char *media = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "academy_hud_media" : "classic_hud_media";
+		gameLocal.CacheDictionaryMedia( gameLocal.FindEntityDefDict( media, false ) );
 	}
 
 	if ( gameLocal.isMultiplayer ) {
@@ -5680,7 +5684,7 @@ idPlayer::DrawHUD
 
 
 void idPlayer::DrawHUD( idUserInterface *_hud ) {
-	if ( objectiveSystem && IsJK2ForceWorld( ) ) {
+	if ( objectiveSystem && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		objectiveSystem->SetStateString( "selector_weapon_name", "" );
 	}
 #ifdef __ANDROID__
@@ -12598,7 +12602,7 @@ void idPlayer::HandleObjectiveInput() {
 	// openQ4: with g_objectivesToggle (Settings > Game Options > HUD > Toggle
 	// Objectives) each press of the scores button opens or closes the display,
 	// as the Xbox 360 edition's did; otherwise it shows while the button is held.
-	if ( IsJK2ForceWorld( ) || g_objectivesToggle.GetBool( ) ) {
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || g_objectivesToggle.GetBool( ) ) {
 		if ( gameLocal.inCinematic ) {
 			if ( objectiveSystemOpen ) {
 				ToggleObjectives ( );

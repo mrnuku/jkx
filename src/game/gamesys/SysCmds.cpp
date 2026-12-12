@@ -3,6 +3,7 @@
 #pragma hdrstop
 
 #include "../Game_local.h"
+#include "../jkx/hud/ClassicHud.h"
 #include "../jkx/weapon/ArsenalPickupPolicy.h"
 #include "../jkx/weapon/JK2CombatPolicy.h"
 #include "../Target.h"
@@ -6786,6 +6787,9 @@ void idGameLocal::InitConsoleCommands( void ) {
 						   "set Mind Trick rank (0-4)" );
 	cmdSystem->AddCommand( "force", Cmd_ForceBinding_f, CMD_FL_GAME, "use a JK2 Force power" );
 	cmdSystem->AddCommand( "forceStop", Cmd_ForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
+	cmdSystem->AddCommand( "invnext", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select next Academy item" );
+	cmdSystem->AddCommand( "invprev", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select previous Academy item" );
+	cmdSystem->AddCommand( "invuse", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "use selected Academy item" );
 	cmdSystem->AddCommand( "forceNext", Cmd_ForceBinding_f, CMD_FL_GAME, "select the next unlocked JK2 Force power" );
 	cmdSystem->AddCommand( "forcePrev", Cmd_ForceBinding_f, CMD_FL_GAME,
 						   "select the previous unlocked JK2 Force power" );
