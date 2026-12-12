@@ -100,7 +100,7 @@ PHASES = {
     "objects": (
         ("jk2-turret-audio", "sound/turret_fire.sndshd"),
         ("jk2-classic-datapad", "def/classic_datapad_text.def"),
-        ("jk2-classic-hud", "textures/jk2/classic/hudrightframe.tga"),
+        ("jk2-classic-hud", "sound/jk2/interface/update.wav"),
         ("jk2-light-amp-goggles", "def/light_amp_goggles.def"),
         ("jk2-post-generator", "models/jk2/post_generator.lwo"),
         ("jk2-post-radar-dish", "models/jk2/post_radar_dish.lwo"),
