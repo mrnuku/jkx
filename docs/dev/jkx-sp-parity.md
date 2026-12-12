@@ -4428,3 +4428,7 @@ Generated material names remain local to each title. ExportMaterial now resolves
 ## Pit2 derivation
 
 tools/build/pit2_map.py reproduces the ten saved entity dictionaries including the player_pit2 definition, shield and boss targets. It inherits all 150 Pit brushes. The editor had discarded four redundant z >= 136 planes on brushes 59, 60, 123 and 124, already bounded higher by their slopes. Generation keeps the original planes. The staged compile and two-bounce bake returned 5,814/5,814 valid probes. Bake-Pit2 and packaging generate only a missing variant. Existing edited maps take precedence.
+
+### Shared image publication
+
+Both staged converter invocations resolved textures/kejim/basepanel02.jpg to textures/jkx/kejim/basepanel02.jpg with SHA-256 62964aff66e3b45b9c26904cdb0e787937d94d9bc7bbaecf2d068ff9f382b0cb. The in-place refresh verified 465 materials, 552 old paths and 315 shared image targets. 15 targets have consumers from both games. Only 64 old paths had retirement evidence, leaving 488 older files in place. Added 19,661,359 bytes and retired 7,593,208 bytes. A repeated dry run reported no changes. The missing legacy tripmine deployed image came from the same world GLM and skin as the carried model. Its original 1,048,620-byte TGA was recovered from the Outcast archive and verified against the world texture.

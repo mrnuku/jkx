@@ -11,6 +11,7 @@ import zipfile
 from pathlib import Path
 
 from convert_kejim_campaign import bake_scene_grid, native_run, require_file
+from shared_images import dependencies as shared_images
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = ROOT / ".tmp/jkx/test-profiles/charge-light"
@@ -358,6 +359,8 @@ def publish(game):
             key = path.relative_to(game / directory / "jk3").parts[0]
             if re.match(r"^(?:yavin1[_.]|md3_|jaden[_.]|academy_reborn[_.]|anims$|map_objects$)", key):
                 paths.append(path)
+    keys = [path.relative_to(game).as_posix() for path in paths]
+    paths.extend(game / key for key in shared_images(game, root, keys))
     paths.extend(game / key for key in campaign_audio(game, "yavin1"))
     for actor in ("jaden", "academy_reborn"):
         paths += [game / f"def/jk3_{actor}.def", game / f"def/jk3_sight_{actor}.def"]
@@ -485,11 +488,18 @@ def publish_followup(game, refreshing=False):
                 raise FileExistsError(dest)
     if receipt.exists() != refreshing or len({k.casefold() for k in keys}) != len(keys):
         raise FileExistsError("Check existing Yavin1b ownership")
-    promote_scene(game, installed, sorted(keys - first.keys()), {}, receipt)
+    shared = {}
+    if refreshing:
+        for key, value in json.loads(receipt.read_text()).items():
+            if key.startswith("textures/jkx/"):
+                shared[key] = value
+    promote_scene(game, installed, sorted(keys - first.keys()), shared, receipt)
     print("Yavin1b scene published", len(keys - first.keys()), "new,", len(keys & first.keys()), "shared")
 
 
 def promote_scene(game, installed, keys, previous, publication=PUBLICATION):
+    keys = list(keys)
+    keys.extend(key for key in shared_images(game, installed, keys) if key not in keys)
     promoted = []
     try:
         for key in keys:
@@ -515,7 +525,7 @@ def refresh_scene(args):
     installed = RUNTIME / "jkx"
     game = PROFILE / "jkx"
     pending = PROFILE / f"{args.map}-refresh"
-    owned = [key for key in previous if followup or scene_file(key)]
+    owned = [key for key in previous if not key.startswith("textures/jkx/") and (followup or scene_file(key))]
     if not owned or pending.exists():
         raise ValueError(f"Check scene ownership and pending refresh at {pending}")
     for key in owned:

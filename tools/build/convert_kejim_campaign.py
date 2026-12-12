@@ -219,6 +219,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
     return {
         "version": ASSET_BUNDLE_VERSION,
         "exporterSha256": engine_hash,
+        "sharedAssets": sha256_file(ROOT / "src/tools/q3converter/SharedAssets.inc"),
         "retailArchives": archive_inputs(retail, ".pk3", verify_members=True),
         "q4Archives": archive_inputs(q4 / "q4base", ".pk4"),
         "engineArchives": archive_inputs(runtime / "baseoq4", ".pk4"),
