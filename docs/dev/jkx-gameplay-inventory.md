@@ -681,6 +681,8 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | SDK delta | [src/game/Weapon.h](../../src/game/Weapon.h) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 21 | 1 | 3 | 146 |
 | SDK delta | [src/game/WorldSpawn.cpp](../../src/game/WorldSpawn.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 6 | 1 | 3 | 0 |
 | SDK delta | [src/game/WorldSpawn.h](../../src/game/WorldSpawn.h) | [world](jkx-world-source-inventory.md) | Declarations and data | 0 | 0 | 0 | 0 |
+| SDK delta | [src/game/ai/AAS_local.h](../../src/game/ai/AAS_local.h) | [npc](jkx-npc-source-inventory.md) | Unreviewed inline definitions | 3 | 0 | 0 | 44 |
+| SDK delta | [src/game/ai/AAS_routing.cpp](../../src/game/ai/AAS_routing.cpp) | [npc](jkx-npc-source-inventory.md) | Indexed only | 37 | 0 | 3 | 0 |
 | SDK delta | [src/game/ai/AAS_tactical.cpp](../../src/game/ai/AAS_tactical.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 59 | 1 | 5 | 42 |
 | SDK delta | [src/game/ai/AI.cpp](../../src/game/ai/AI.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 143 | 9 | 35 | 0 |
 | SDK delta | [src/game/ai/AI.h](../../src/game/ai/AI.h) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 66 | 2 | 18 | 301 |

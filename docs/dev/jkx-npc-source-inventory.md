@@ -208,3 +208,7 @@ The inherited [idAI event table](../../src/game/ai/AI_events.cpp#L182) routes to
 ## Academy comparison
 
 Outcast [`NPC_RunBehavior`](../../references/OpenJK/codeJK2/game/NPC.cpp#L1622) and Academy [`NPC_RunBehavior`](../../references/OpenJK/code/game/NPC.cpp#L1856). Specialized dispatch. Academy adds NPC classes that the Outcast roster cannot identify. Source review only.
+
+### Academy navigation · 2026-12-12
+
+The compiled Yavin1 AAS32 graph contains 16,519 reachable areas and 151,429 links. Area 10 has **565** outgoing links. A stock-width cache stopped map initialization there with `i >= MAX_REACH_PER_AREA`. [The routing cache](../../src/game/ai/AAS_routing.cpp) and [the transient reach number](../../src/aas/AASFile.h) now store 16-bit local ordinals and counts. The loader entered the map and spawned the player with the same graph. The AAS text representation and signed area IDs are unchanged. This does not resolve Yavin1b's separate global area limit. Path selection across all 565 exits remains unmeasured.
