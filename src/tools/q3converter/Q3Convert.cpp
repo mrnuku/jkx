@@ -10613,8 +10613,10 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( !entities.Vector( i, "angles", runner.placedAngles, found ) || !found ) {
 				return false;
 			}
+			// Academy FinishSpawningItem raises even suspended items before G_SetOrigin.
+			runner.origin[ 2 ] += 1.0f;
 			runner.placedScenery = true;
-			idStr::Copynz( runner.placedSource, "models/weapons2/saber/saber_w.glm", sizeof( runner.placedSource ) );
+			idStr::Copynz( runner.placedSource, "models/weapons2/saber_1/saber_1.glm", sizeof( runner.placedSource ) );
 			idStr::Copynz( runner.placedModel, "cin_hilt_model", sizeof( runner.placedModel ) );
 		} else if ( !ReadPlacedModel( entities, i, true, 0, runner ) ) {
 			return false;

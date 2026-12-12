@@ -27,7 +27,8 @@ def source_members(base):
             for name in archive.namelist():
                 key = name.casefold()
                 if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
-                                       "sound/chars/rosh/misc/", "effects/env/", "gfx/effects/", "gfx/misc/", "ext_data/npcs/")):
+                                       "sound/chars/rosh/misc/", "effects/env/", "gfx/effects/", "gfx/misc/", "ext_data/npcs/",
+                                       "ext_data/sabers/single_1.sab")):
                     if key in seen:
                         raise ValueError(f"Ambiguous source {pk}:{name}")
                     seen.add(key)
@@ -658,8 +659,6 @@ def publish_cast(base, members, run, *, students_only=False):
         skin = "|".join(f"{directory}/{name}.skin" for name in skins)
         if not (assets / f"models/jk3/{actor}.md5mesh").exists():
             steplog.append(CONVERT + ["skeletal-skin", str(base), directory + "/model.glm", humanoid, skin, actor, "actor-fill"])
-    if not students_only and not (assets / "models/jk3/cin_datapad.md5mesh").exists():
-        steplog.append(CONVERT + ["skeletal-skin", str(base), "models/items/datapad.glm", "*default", "-", "cin_datapad"])
     clips = set()
     standard = set()
     programs = ("jedi_stud_leaning", "jedi_stud_sitting1", "jedi_stud_sitting2", "jedi_stud_standing") if students_only else (
@@ -680,12 +679,17 @@ def publish_cast(base, members, run, *, students_only=False):
                                        bank, "cin_" + clip.lower(), clip, "anatomical"])
     if previous and (steplog or meshes):
         raise ValueError("Incomplete published cinematic asset set")
+    # Academy selects g_saber single_1 until the player customizes their hilt.
     props = {"cin_datapad": "models/items/datapad.glm",
-             "cin_hilt": "models/weapons2/saber/saber_w.glm",
+             "cin_hilt_single_1": "models/weapons2/saber_1/saber_1.glm",
              "cin_scepter": "models/weapons2/sith_scepter/sith_scepter_w.glm"}
     if not students_only:
+        saber = read_member(members["ext_data/sabers/single_1.sab"]).decode("cp1252")
+        match = re.search(r'(?im)^\s*saberModel\s+"([^"]+)"', saber)
+        if not match or match[1].lower() != props["cin_hilt_single_1"]:
+            raise ValueError("Unexpected Academy default player hilt")
         for name, source in props.items():
-            if name != "cin_datapad" and not (assets / f"models/jk3/{name}.md5mesh").exists():
+            if not (assets / f"models/jk3/{name}.md5mesh").exists():
                 meshes.append(CONVERT + ["skeletal-skin", str(base), source, "*default", "-", name])
     steplog.extend(meshes)
     for i in range(0, len(steplog), 6):
@@ -698,7 +702,8 @@ def publish_cast(base, members, run, *, students_only=False):
         for name in props:
             mesh = f"models/jk3/{name}.md5mesh"
             require_file((installed if (installed / mesh).exists() else game) / mesh)
-            lines += [f"model {name}_model", "{", "mesh " + mesh, "}"]
+            binding = "cin_hilt" if name == "cin_hilt_single_1" else name
+            lines += [f"model {binding}_model", "{", "mesh " + mesh, "}"]
         lines += ["entityDef cin_tavion_scepter", "{", '"inherit" "cinematic_hand_prop"',
                   '"model" "cin_scepter_model"', '"joint" "lhang_tag_bone"', '"angles" "0 -90 0"', "}"]
         # Cinematic doubles share meshes, not actor state or player gameplay.
@@ -743,7 +748,7 @@ def publish_cast(base, members, run, *, students_only=False):
             if ("cin_student_" in path.name) != students_only:
                 continue
             for item in (path.rglob("*") if path.is_dir() else [path]):
-                if previous and not path.name.startswith(("cin_scepter", "cin_hilt")):
+                if previous and not path.name.startswith(tuple(props)):
                     continue
                 if item.is_file():
                     keys.append(item.relative_to(game).as_posix())
@@ -753,7 +758,19 @@ def publish_cast(base, members, run, *, students_only=False):
         require_file(game / key)
         if (game / key).resolve() != game / key or ((installed / key).exists() and key not in previous) or (installed / key).is_symlink():
             raise FileExistsError(key)
+    # Retire only the previous generic display hilt recorded and verified above.
+    retired = [key for key in previous if not students_only and
+               (key == "models/jk3/cin_hilt.md5mesh" or
+                key == "materials/jk3/cin_hilt_skin_0.mtr" or
+                key.startswith("textures/jk3/cin_hilt_skin_0/"))]
+    for key in retired:
+        path = installed / key
+        if path.resolve() != path or not path.is_relative_to(installed) or not path.is_file():
+            raise ValueError(f"Invalid previous hilt asset {key}")
+        del previous[key]
     promote_scene(game, installed, keys, previous, receipt)
+    for key in retired:
+        (installed / key).unlink()
     print("Cinematic cast", len(models), "models,", len(clips), "level clips,", len(keys), "files")
 
 

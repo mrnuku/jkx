@@ -4396,3 +4396,5 @@ Cinematic framing (2026-12-12). The native autofocus fixture passes for the wide
 Yavin1 scenery (2026-12-12). The refreshed scene has 192 fewer opaque collision-only sides across eight materials. All 30,374 exported plane equations matched. Directly unassigned planar records fell from 64 to 18, including sibling fragments. The RBSP fixture, compiled scenery checks and one-bounce bake passed. These counts do not measure screen coverage.
 
 Seated transport framing (2026-12-12). The 15% wider score alone still focused beyond the faces. In a repeat capture at 40 seconds, using the posed eyes resolves both seated faces and keeps the background soft. Pilot and Luke speech also produced changing jaw transforms.
+
+Yavin1 display item (2026-12-12). Replaced the generic hilt with the Academy single_1 mesh and applied FinishSpawningItem placement. The compiled scene fixture checks entity 13 at (3860, -11, -48) and all three prop dependencies. The one-bounce refresh baked 3/3 areas with 7,376 valid probes. On-screen visibility is checked separately.
