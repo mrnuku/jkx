@@ -176,8 +176,17 @@ def inventory(stem, members, maps):
             edges[name] = list(program_edges(read_member(members[name])))
         pending.extend(e["value"] for e in edges.get(name, []) if e["kind"] == "script"
                        and e["value"].startswith("scripts/"))
-    return {"sourceBindings": list(map_dependencies(stem, maps, entities)), "programDependencies": edges,
-            "reachableScripts": sorted(reachable), "entities": actors, "unboundScriptsByOpcode": scripts, "unboundReferences": references,
+    bindings = list(map_dependencies(stem, maps, entities))
+    runners = []
+    for row in bindings:
+        source = row["source"]
+        if source.get("classname") != "target_scriptrunner":
+            continue
+        callbacks = [dest["function"] for dest in row["converted"] if dest.get("function")]
+        runners.append({"entity": row["index"], "script": source.get("usescript"),
+                        "target": source.get("targetname"), "callbacks": callbacks})
+    return {"sourceBindings": bindings, "programDependencies": edges, "scriptRunners": runners,
+            "reachableScripts": sorted(reachable), "entities": actors, "programOpcodes": scripts, "entityScriptReferences": references,
             "missingScripts": sorted(reachable - members.keys()),
             "sharedSignals": {"46": "SIGNAL", "47": "WAITSIGNAL"}}
 
@@ -800,7 +809,7 @@ def main():
         native = native_programs(args.map, maps, report)
         if args.map != "yavin1":
             return
-        for script, sources in sorted(report["unboundReferences"].items()):
+        for script, sources in sorted(report["entityScriptReferences"].items()):
             if all(field.lower() == "usescript" for _, field in sources):
                 continue
             stem = args.map + "_" + Path(script).stem
@@ -811,7 +820,7 @@ def main():
                 raise FileExistsError(path)
             outputs[stem] = path
             command += CONVERT + ["icarus-translate", str(base), script, stem]
-            refs = report["unboundReferences"].get(script)
+            refs = report["entityScriptReferences"].get(script)
             if refs and all(field.casefold() == "spawnscript" for _, field in refs):
                 command.append("actor-spawn")
         label = f"{args.map}-scripts"
@@ -992,7 +1001,10 @@ def main():
     elif args.step == "inventory":
         report = inventory(stem, members, maps)
         (ROOT / ".tmp/jkx" / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-        print(stem, len(report["entities"]), len(report["unboundScriptsByOpcode"]))
+        print(stem, len(report["sourceBindings"]), "entities,", len(report["programOpcodes"]), "programs")
+        for runner in report["scriptRunners"]:
+            if not runner["callbacks"]:
+                print("Unbound runner", runner["entity"], runner["target"], runner["script"])
 
 
 if __name__ == "__main__":

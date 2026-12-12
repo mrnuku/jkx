@@ -15,6 +15,12 @@ scriptEvent float jkxNavGoalStatus( string goal );
 scriptEvent float jkxMakeNonSolid();
 scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );
 namespace jk3 {
+void prepare() {
+    entity visitor = sys.getEntity( "visitor" );
+    entity resident = sys.getEntity( "resident" );
+    visitor.jkxSetActor( "SET_IGNOREENEMIES", 1 );
+    resident.jkxSetActor( "SET_IGNOREENEMIES", 1 );
+}
 void cinematicRequests() {
     entity actor = sys.getEntity( "resident" );
     entity player = sys.getEntity( "player1" );
@@ -63,6 +69,7 @@ void acknowledge( entity actor ) {
         sys.println( "TITLE_NAV " + actor.getName() );
     }
     sys.println( "TITLE_CALLBACK " + actor.getName() );
+    actor.jkxSetActor( "SET_IGNOREENEMIES", 0 );
 }
 void exercise() {
     entity owner = sys.getEntity( "player1" );
@@ -72,10 +79,13 @@ void exercise() {
     if ( !owner.jkxScriptSignal( "Check", 0 ) ) { return; }
     if ( owner.jkxScriptSignal( "Check", 0 ) ) { return; }
     sys.println( "TITLE_SIGNAL_OK" );
+    // Yavin1b's start trigger already used the single-use player_setup runner.
+    if ( owner.getKey( "saber_throw" ) != "1" || owner.getKey( "force_absorb_level" ) != "0" ) { return; }
     owner.setKey( "saber_throw", "0" );
     owner.useNamedTarget( "player_setup", "title_fixture:setup" );
     sys.wait( 0.2 );
-    if ( owner.getKey( "saber_throw" ) == "1" && owner.getKey( "force_absorb_level" ) == "0" ) {
+    if ( owner.getKey( "saber_throw" ) == "0" ) {
+        owner.setKey( "saber_throw", "1" );
         sys.println( "TITLE_SETUP_OK" );
     }
     owner.jkxAffect( "visitor", "jk3::pending", "title_fixture:pending1" );
@@ -188,11 +198,12 @@ def main():
     if args.switch:
         commands += ["devmap jk2/kejim_post", "wait 200", "r_useLightGrid", "testMission player1"]
     commands += [
-        "devmap jk3/yavin1", "waitMsec 3300", "r_useLightGrid", "testMission player1", "getviewpos",
+        "devmap jk3/yavin1b", "waitMsec 9300", "r_useLightGrid", "testMission player1", "getviewpos",
         "openq4_testInput 1150 forward 127", "waitMsec 1350", "openq4_testInput 0", "getviewpos",
         "testMission player1", "notarget", "god",
         'spawn luke name visitor navgoal_radius 64 navgoal_name visitor source_script_targetname visitor title jk2 origin "224 -4656 470" angle 0',
         'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
+        "testMission call jk3::prepare configs/academy_check.script",
         "wait 12", "testMission visitor", "testMission resident",
     ]
     if args.switch:
@@ -233,14 +244,14 @@ def main():
     grids = re.findall(r'"r_useLightGrid" is:"(\d+)"', log)
     if grids != (["1", "1"] if args.switch else ["1"]):
         raise RuntimeError(f"Baked grid sampling disabled or absent: {grids}")
-    expected = ["jk3/yavin1"]
+    expected = ["jk3/yavin1b"]
     if args.switch:
         expected.append("jk2/kejim_post")
     for level in expected:
         pack = re.search(rf"Loaded light-grid pack maps/{level}\.lightgridpack: \d+ areas, (\d+)/(\d+) chunks", log)
         if not pack or int(pack[1]) == 0 or pack[1] != pack[2]:
             raise RuntimeError(f"Incomplete grid pack for {level}")
-    scene = log.split("Mission title jk3 map maps/jk3/yavin1")
+    scene = log.split("Mission title jk3 map maps/jk3/yavin1b")
     if len(scene) != (3 if args.switch else 2):
         raise RuntimeError("Missing Academy initialization")
     samples = re.findall(r"testMission: name=player1 .*?origin=\(([^)]+)\)", scene[1])
