@@ -35,7 +35,7 @@ REPORTS = "player combat world presentation systems npc jedi saber weapon force 
 
 
 def git(*args):
-    return subprocess.check_output(["git", *args], text=True).splitlines()
+    return subprocess.check_output(["git", *args], text=True, encoding="utf8", errors="replace").splitlines()
 
 
 def paths():
@@ -53,6 +53,16 @@ def paths():
 
 def owner(path):
     name = Path(path).stem.lower()
+    if name in {"roll", "jump", "physics_player", "ik", "bg_slidemove"}:
+        return "player"
+    if name in {"crosshair", "cg_scoreboard", "hud", "fxscheduler"}:
+        return "presentation"
+    if name in {"stationpolicy", "q3entities", "q3map", "q3doorsoundsets", "worldspawn", "g_emplaced"}:
+        return "world"
+    if name in {"ai", "aas_tactical", "ceilingturret", "physics_monster"}:
+        return "npc"
+    if name in {"g_inventory", "g_items", "g_itemload"}:
+        return "weapon"
     if name.startswith(("ai_", "npc")) and name != "ai_jedi":
         return "npc"
     if name == "g_object":
@@ -160,6 +170,53 @@ def refresh(report, data, write):
     return errors
 
 
+# Source-level dispositions only. Preserve narrower branch findings in the crosswalks.
+MISSING_AI = {"ai_atst", "ai_grenadier", "ai_howler", "ai_mark1", "ai_mark2",
+              "ai_minemonster", "ai_remote", "ai_seeker", "ai_sniper"}
+NATIVE = {
+    "bg_slidemove": "Q4 player physics",
+    "g_mem": "Q4 allocator",
+    "g_savegame": "Q4 serialization",
+    "cg_predict": "Q4 player prediction",
+    "cg_snapshot": "Q4 snapshots",
+    "cg_syscalls": "Q4 module interface",
+    "fxscheduler": "Q4 effect scheduling",
+    "g_navigator": "Q4 AAS routing",
+    "g_navnew": "Q4 AAS routing",
+}
+
+
+def disposition(path, group, refs):
+    stem = Path(path).stem.lower()
+    if group == "Outcast":
+        if stem in MISSING_AI:
+            return "Missing specialized AI"
+        if stem in NATIVE:
+            return NATIVE[stem]
+        if stem in {"ai_droid", "ai_galakmech"}:
+            return "Partial actor coverage"
+        if "/icarus/" in path:
+            return "Partial via conversion and SDK scripts"
+    if group == "Converter":
+        return "Conversion input or binding"
+    return "Crosswalk reference" if refs else "Indexed only"
+
+
+def sdk_changes():
+    """Find current SDK lines added or replaced relative to upstream, excluding deletions."""
+    changed = defaultdict(set)
+    path = None
+    for line in git("diff", "--no-color", "--no-ext-diff", "--no-renames", "-U0", BASE,
+                    "--", "src/game", ":(exclude)src/game/jkx"):
+        if line.startswith("+++ b/"):
+            path = line[6:]
+        match = re.match(r"^@@ -[0-9,]+ [+]([0-9]+)(?:,([0-9]+))? @@", line)
+        if path and match:
+            start = int(match[1])
+            changed[path].update(range(start, start + int(match[2] or 1)))
+    return changed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
@@ -178,6 +235,12 @@ def main():
         if errors:
             print(report.name, len(errors), errors[:4])
             failures += len(errors)
+    citations = defaultdict(set)
+    for name in REPORTS:
+        report = DOC / f"jkx-{name}-source-inventory.md"
+        for _, path, number in LINK.findall(report.read_text(encoding="utf8")):
+            citations[path].add(int(number))
+    changed = sdk_changes()
     rows = ["# JKX gameplay source inventory", "",
             "Compare the local Outcast SP reference at 260c59c2 with the current checkout. "
             "SDK delta rows include inherited methods in changed files. Inspect the diff against "
@@ -187,10 +250,25 @@ def main():
             "The local JSON records start line, kind, name and end line for definitions, fields, variables, "
             "parameters, enums, constants and calls. The C++ syntax parser sees inactive branches and macros. "
             "Counts describe source coverage, not verified behavior. The owner is a starting point for mixed files.", "",
-            "| Source | File | Primary review | Functions | Fields |", "|---|---|---|---:|---:|"]
+            "Cited counts function starts with an exact line reference in the eleven crosswalks. "
+            "SDK touched counts functions intersecting at least one current upstream-diff line. "
+            "This includes modifications inside inherited functions and excludes pure deletions. "
+            "Indexed only means there is no linked line in a crosswalk. Missing specialized AI "
+            "uses the non-Jedi dispatch audit. A Q4 replacement names the host service, without "
+            "claiming that every retail decision in the file is represented.", "",
+            "| Source | File | Primary review | Disposition | Functions | Cited | SDK touched | Fields |",
+            "|---|---|---|---|---:|---:|---:|---:|"]
     for path, group in files.items():
-        kinds = [entry[1] for entry in data[path]]
-        rows.append(f"| {group} | [{path}](../../{path}) | {owner(path)} | {kinds.count('function')} | {kinds.count('field')} |")
+        functions = [(a, b) for a, kind, _, b in data[path] if kind == "function"]
+        fields = sum(kind == "field" for _, kind, _, _ in data[path])
+        refs = citations[path]
+        cited = sum(a in refs for a, _ in functions)
+        touched = "—"
+        if group == "SDK delta":
+            touched = sum(not changed[path].isdisjoint(range(a, b + 1)) for a, b in functions)
+        area = owner(path)
+        rows.append(f"| {group} | [{path}](../../{path}) | [{area}](jkx-{area}-source-inventory.md) | "
+                    f"{disposition(path, group, refs)} | {len(functions)} | {cited} | {touched} | {fields} |")
     output = DOC / "jkx-gameplay-inventory.md"
     content = "\n".join(rows) + "\n"
     if args.write:
