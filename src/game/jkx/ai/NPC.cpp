@@ -1820,6 +1820,12 @@ bool jkxNPC::HoldAnimation( bool upperOnly ) {
 		return false;
 	}
 
+	// A hold issued while the clip is playing extends its final pose, without seeking ahead.
+	if ( aifl.scripted && !animation->IsDone( gameLocal.time ) ) {
+		spawnArgs.SetInt( "anim_hold_until", -1 );
+		spawnArgs.SetBool( "anim_hold_upper", upperOnly );
+		return true;
+	}
 	const int		   animNum	 = animation->AnimNum( );
 	const int		   lastFrame = animation->NumFrames( ) - 1;
 	const frameBlend_t frame	 = { 0, lastFrame, lastFrame, 1.0f, 0.0f };
