@@ -23,6 +23,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 #include "src/game/jkx/jk2mp/Charge.h"
+#include "src/game/jkx/jk2mp/Scope.h"
 
 #include <cstdio>
 #include <cstring>
@@ -1040,6 +1041,20 @@ static bool CheckGalakSaberDamage( ) {
 }
 
 static bool CheckWeaponCharge( ) {
+	jkx::disruptorScope_t scope;
+	scope.Update( 100, true, true, true, false );
+	scope.Update( 150, true, true, false, false );
+	if ( !scope.active || scope.locked ) {
+		return false;
+	}
+	scope.Update( 151, true, true, false, false );
+	if ( !scope.locked || scope.stopTime != 151 ) {
+		return false;
+	}
+	scope.Update( 152, true, false, false, true );
+	if ( scope.active || scope.locked ) {
+		return false;
+	}
 	const jkx::weapon_t weapons[] = { jkx::weapon_t::WP_BRYAR_PISTOL, jkx::weapon_t::WP_BOWCASTER,
 									  jkx::weapon_t::WP_DEMP2, jkx::weapon_t::WP_DISRUPTOR };
 	for ( jkx::weapon_t weapon : weapons ) {

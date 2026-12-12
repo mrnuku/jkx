@@ -3,6 +3,7 @@
 #include "../../Projectile.h"
 #include "WeaponDisruptor.h"
 #include "Weapon.h"
+#include "../mp/Player.h"
 
 
 CLASS_DECLARATION( jkxWeapon, jkxWeaponDisruptor )
@@ -34,6 +35,10 @@ void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 		return;
 	}
 	if ( owner->IsZoomed( ) ) {
+		if ( owner->IsType( jkxMultiplayerPlayer::Type ) &&
+			 !static_cast<jkxMultiplayerPlayer *>( owner )->ScopeLocked( ) ) {
+			return;
+		}
 		if ( AmmoAvailable( ) >= ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 6 : 3 ) ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );

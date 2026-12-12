@@ -38,6 +38,11 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( trickTarget );
 	msg.WriteLong( trickUntil );
 	msg.WriteLong( forceSequence );
+	msg.WriteBits( scope.active, 1 );
+	msg.WriteBits( scope.locked, 1 );
+	msg.WriteBits( scope.held, 1 );
+	msg.WriteLong( scope.lockTime );
+	msg.WriteLong( scope.stopTime );
 }
 
 void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
@@ -61,6 +66,11 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	trickTarget		= msg.ReadLong( );
 	trickUntil		= msg.ReadLong( );
 	forceSequence	= msg.ReadLong( );
+	scope.active	= msg.ReadBits( 1 ) != 0;
+	scope.locked	= msg.ReadBits( 1 ) != 0;
+	scope.held		= msg.ReadBits( 1 ) != 0;
+	scope.lockTime	= msg.ReadLong( );
+	scope.stopTime	= msg.ReadLong( );
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
@@ -157,6 +167,42 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( life != predicted.life || localSequence < predicted.forceSequence ) {
 		localSequence = predicted.forceSequence;
 	}
+}
+
+bool jkxMultiplayerPlayer::ScopeZoom( const usercmd_t &cmd, bool enabled ) {
+	jkx::disruptorScope_t &scope = predicted.scope;
+	if ( !gameLocal.isClient || IsLocalClient( ) ) {
+		const bool active = scope.active;
+		const bool locked = scope.locked;
+		scope.Update( gameLocal.time,
+					  enabled && health > 0 && !spectating && weapon && weapon->spawnArgs.GetBool( "disruptor" ),
+					  weapon && gameLocal.time >= weapon->GetNextAttackTime( ) && NetworkChargeStart( weapon ) < 0,
+					  ( cmd.buttons & BUTTON_ZOOM ) != 0, cmd.forwardmove || cmd.rightmove || cmd.upmove > 0 );
+		if ( d_predictionLog.GetBool( ) && ( active != scope.active || locked != scope.locked ) &&
+			 ( !gameLocal.isClient || gameLocal.isNewFrame ) ) {
+			gameLocal.Printf( "JKX_SCOPE slot=%d time=%d active=%d locked=%d\n", entityNumber, gameLocal.time,
+							  scope.active, scope.locked );
+		}
+	}
+	// Replay the decision on every command but change the native zoom GUI only on presentation frames.
+	if ( gameLocal.isClient && !gameLocal.isNewFrame ) {
+		return IsZoomed( );
+	}
+	if ( IsLocalClient( ) && scope.active != IsZoomed( ) && weapon && weaponViewModel &&
+		 weapon->spawnArgs.GetBool( "disruptor" ) && !weapon->GetZoomGui( ) ) {
+		// Native zoom events supply their own sound only for weapons with a zoom GUI.
+		weaponViewModel->StartSound( scope.active ? "snd_zoomin" : "snd_zoomout", SND_CHANNEL_ANY, 0, false, NULL );
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_SCOPE_FEEDBACK slot=%d life=%d frame=%d active=%d\n", entityNumber, predicted.life,
+							  gameLocal.framenum, scope.active );
+		}
+	}
+	spawnArgs.SetBool( "disruptor_zoom", scope.active );
+	if ( scope.active ) {
+		const int elapsed = ( scope.locked ? scope.stopTime : gameLocal.time ) - scope.lockTime + 50;
+		spawnArgs.SetFloat( "optics_fov", idMath::ClampFloat( 3.0f, 50.0f, 50.0f - elapsed * 0.035f ) );
+	}
+	return scope.active;
 }
 
 bool jkxMultiplayerPlayer::HoldCharge( int start ) {

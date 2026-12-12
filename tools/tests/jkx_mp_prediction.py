@@ -149,6 +149,14 @@ def run(args):
                 if args.push and i == 2:
                     actions = "_impulse54\nwaitMsec 1600\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.scope:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse3", "waitMsec 1400",
+                            "set in_presentationViewProbeZoom 1", "waitMsec 600", "set in_presentationViewProbeZoom 0",
+                            "waitMsec 200", "set in_presentationViewProbeAttack 1", "waitMsec 900",
+                            "set in_presentationViewProbeAttack 0", "waitMsec 1700", "set in_presentationViewProbeAttack 1",
+                            "waitMsec 450", "set in_movementProbe _forward", "set in_presentationViewProbeAttack 0",
+                            "waitMsec 250", 'set in_movementProbe ""', "waitMsec 1400", "echo PREDICT_END", ""]
+                (game / "actions.cfg").write_text("\n".join(commands))
             if args.charge:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 for slot, trigger in ((0, "Zoom"), (4, "Attack"), (6, "Zoom")):
@@ -182,6 +190,22 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.scope:
+            for trace in (path, log):
+                data = trace.read_text(errors="replace")
+                events = re.findall(r"JKX_SCOPE slot=0 time=\d+ active=(\d) locked=(\d)", data)
+                shots = re.findall(r"JKX_SHOT slot=0 frame=(\d+) weapon=3 alt=(\d) cost=(\d+)", data)
+                drains = data.split("JKX_SHOT slot=0")
+                feedback = re.findall(r"JKX_SCOPE_FEEDBACK slot=0 life=\d+ frame=\d+ active=(\d)", data)
+                if feedback != (["1", "0"] if trace == path else []):
+                    raise RuntimeError(f"Incorrect scope feedback on {trace}: {feedback}")
+                print(trace.parents[2].name, events, shots, feedback)
+                if events != [("1", "0"), ("1", "1"), ("0", "0")]:
+                    raise RuntimeError(f"Incorrect scope transitions on {trace}")
+                if len(shots) != 1 or shots[0][1:] != ("1", "6") or len(drains) != 2 or not all(
+                        "JKX_DRAIN slot=0 weapon=3" in part for part in drains):
+                    raise RuntimeError(f"Expected charged shot and movement cancellation on {trace}")
+            return
         if args.charge:
             shots = []
             for trace in (path, log):
@@ -284,6 +308,7 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--push", action="store_true")
+    scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
