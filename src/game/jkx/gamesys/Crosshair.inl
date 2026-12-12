@@ -14,15 +14,15 @@ static const idDict *ReticleDef( ) {
 
 // Match the projected reticle of Raven's JK2 CG_DrawCrosshair / CG_ScanForCrosshairEntity.
 // Source reference 85f58467344d3ccbc6e2501a9af573ff4488a898, code/cgame/cg_draw.cpp.
-static bool ProjectReticle( const renderView_t &view, const idVec3 &hit, idVec2 &screen ) {
-	const idVec3 relative = hit - view.vieworg;
-	const float	 forward  = relative * view.viewaxis[ 0 ];
+static bool WorldCoordToScreenCoordFloat( const renderView_t &view, const idVec3 &worldCoord, idVec2 &screen ) {
+	const idVec3 trans	 = worldCoord - view.vieworg;
+	const float	 forward = trans * view.viewaxis[ 0 ];
 	if ( !( forward > 0.01f && forward <= 65536.0f && view.fov_x > 0.0f && view.fov_x < 179.0f && view.fov_y > 0.0f &&
 			view.fov_y < 179.0f ) ) {
 		return false;
 	}
-	const float x = -( relative * view.viewaxis[ 1 ] ) / ( forward * idMath::Tan( DEG2RAD( view.fov_x ) * 0.5f ) );
-	const float y = -( relative * view.viewaxis[ 2 ] ) / ( forward * idMath::Tan( DEG2RAD( view.fov_y ) * 0.5f ) );
+	const float x = -( trans * view.viewaxis[ 1 ] ) / ( forward * idMath::Tan( DEG2RAD( view.fov_x ) * 0.5f ) );
+	const float y = -( trans * view.viewaxis[ 2 ] ) / ( forward * idMath::Tan( DEG2RAD( view.fov_y ) * 0.5f ) );
 	if ( !( x >= -1.0f && x <= 1.0f && y >= -1.0f && y <= 1.0f ) ) {
 		return false;
 	}
@@ -111,7 +111,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		}
 	}
 	idVec2 screen;
-	if ( !ProjectReticle( view, hit.endpos, screen ) ) {
+	if ( !WorldCoordToScreenCoordFloat( view, hit.endpos, screen ) ) {
 		return;
 	}
 	idVec4 color = colorWhite;
