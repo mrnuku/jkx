@@ -1,5 +1,8 @@
+// Draw the additive blade assembly after ordinary translucent water layers.
+// Solid surfaces still occlude it through the normal depth test.
 jkx/saber/blade_gradient
 {
+    sort close
     translucent
     noShadows
     twoSided
@@ -14,7 +17,7 @@ jkx/saber/blade_gradient
 }
 jkx/saber/blade_halo
 {
-    sort far
+    sort close
     noShadows
     translucent
     nonsolid
@@ -30,6 +33,7 @@ jkx/saber/blade_halo
 }
 jkx/saber/blade_streak
 {
+    sort close
     translucent
     noShadows
     twoSided
@@ -51,6 +55,7 @@ jkx/saber/blade_streak
 }
 jkx/saber/hot_tip
 {
+    sort close
     translucent
     noShadows
     twoSided
@@ -63,6 +68,7 @@ jkx/saber/hot_tip
 }
 jkx/saber/hot_trail
 {
+    sort close
     translucent
     noShadows
     twoSided
