@@ -136,6 +136,7 @@ struct mapScriptRunner_t {
 	char			 nextMap[ 128 ];
 	bool  counterCallback;
 	bool				 cinematicSkip;
+	int					  skipIndex;
 	bool				 crystalCallback;
 	bool				 crystalPod;
 	bool				 campaignBoundary;

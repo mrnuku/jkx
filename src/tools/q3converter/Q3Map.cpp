@@ -3095,7 +3095,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						out.Text( "\"\n\"shaderParm8\" \"1" );
 					}
 					if ( runner.usableCallback ) {
-						out.Text( "\"\n\"function\" \"icarus_runner_" );
+						out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+														: "\"\n\"function\" \"icarus_runner_" );
 						out.Integer( runner.sourceEntity );
 					}
 					if ( runner.relayTarget[ 0 ] != '\0' ) {
@@ -3150,11 +3151,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		if ( runner.cinematicSkip ) {
 			out.Text( "{\n\"classname\" \"script_runner\"\n\"name\" \"q3_skip_runner_" );
-			out.Integer( runner.sourceEntity );
+			out.Integer( settings.academyScene ? runner.skipIndex : runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_parent_entity\" \"" );
 			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"function\" \"icarus_skip_runner_" );
-			out.Integer( runner.sourceEntity );
+			out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_skip_runner_"
+											: "\"\n\"function\" \"icarus_skip_runner_" );
+			out.Integer( settings.academyScene ? runner.skipIndex : runner.sourceEntity );
 			out.Text( "\"\n\"source_script\" \"" );
 			out.Text( runner.sourceScript );
 			if ( !out.Text( "\"\n}\n" ) ) {
@@ -3475,7 +3477,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 		}
 		if ( !relay || runner.counterCallback ) {
-			out.Text( "\"\n\"function\" \"icarus_runner_" );
+			out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+											: "\"\n\"function\" \"icarus_runner_" );
 			out.Integer( runner.sourceEntity );
 			if ( !relay && runner.sourceScript[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"source_script\" \"" );

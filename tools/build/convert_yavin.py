@@ -115,33 +115,37 @@ def scene_entities(stem, maps):
     return json.loads(path.read_text(encoding="utf-8"))["entities"]
 
 
-def runner_startup(stem, maps, translated):
-    """Create nonphysical USE receivers with their authored aliases at map initialization."""
-    lines = ["void main() {"]
-    for index, entity in enumerate(scene_entities(stem, maps)):
-        fields = {key.lower(): value for key, value in entity["pairs"]}
-        if fields.get("classname") != "target_scriptrunner" or not fields.get("usescript"):
-            continue
-        source = fields["usescript"].casefold().removesuffix(".ibi")
-        name = stem + "_" + Path(source).name
-        if name not in translated:
-            continue
-        if fields.keys() - {"classname", "usescript", "origin", "targetname", "script_targetname",
-                            "count", "delay", "wait"}:
-            raise ValueError(f"Unmapped script runner properties on source {index}")
-        args = {"name": f"q3_runner_{index}", "q3_source_entity": str(index), "origin": fields["origin"],
-                "source_targetname": fields.get("targetname", ""),
-                "source_script_targetname": fields.get("script_targetname", ""),
-                "function": f"jk3::icarus_{name}", "source_script": f"scripts/{source}.ibi"}
-        for key in ("count", "wait", "delay"):
-            if key in fields:
-                args[key] = fields[key]
-        for key, value in args.items():
-            if not re.fullmatch(r"[a-zA-Z0-9_.:/ -]*", value):
-                raise ValueError(f"Invalid runner value on source {index}")
-            lines.append(f'    sys.setSpawnArg( "{key}", "{value}" );')
-        lines.append('    sys.spawn( "script_runner" );')
-    return "\n".join(lines + ["}", ""])
+def native_programs(stem, maps, report):
+    """Do not publish partial openings or a script with dangling native callbacks."""
+    text = (maps / f"{stem}.script").read_text(encoding="ascii")
+    scene = (maps / f"{stem}.map").read_text(encoding="utf-8")
+    callbacks = re.findall(r'^"function" "jk3::(\w+)"', scene, re.M)
+    for callback in callbacks:
+        if text.count(f"void {callback}( entity owner )") != 1:
+            raise ValueError(f"{stem} missing or duplicate callback {callback}")
+    missing = []
+    for row in report["sourceBindings"]:
+        actor = row["source"]
+        if actor.get("classname") == "target_scriptrunner" and not row["converted"]:
+            missing.append((row["index"], actor["usescript"]))
+    if missing:
+        print("Unresolved Academy runners", missing)
+    required = {"yavin1/opening", "yavin1/player_setup", "yavin1/roshhelp", "yavin1/treefall1", "yavin1/treefall3"}
+    if any(path.lower() in required for _, path in missing):
+        raise RuntimeError(f"{stem} missing required script runner")
+    for path in set(re.findall(r'sys\.jkxRegisterCinematicSkip\( "([^"]+)"', text)):
+        if scene.count(f'"source_script" "{path}"') != 1:
+            raise ValueError(f"{stem} missing or duplicate skip binding {path}")
+    if not callbacks:
+        raise ValueError("No native campaign runners")
+    print(stem, len(callbacks), "native callbacks")
+    return text
+
+
+def campaign_audio(game, stem):
+    for pattern in (f"sound/jk3/{stem}_cue_*.wav", f"sound/jk3_{stem}_cue_*.sndshd"):
+        for path in game.glob(pattern):
+            yield path.relative_to(game).as_posix()
 
 
 def inventory(stem, members, maps):
@@ -212,20 +216,13 @@ SCRIPT_KEY = "maps/jk3/yavin1.script"
 
 
 def write_map_script(output, unit):
-    # A pending conversion and a published map can have different revisions.
-    installed = output == RUNTIME / "jkx" / SCRIPT_KEY
-    receipt = PUBLICATION if installed else PENDING
-    hashes = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
-    expected = hashes.get(SCRIPT_KEY)
-    separate = ROOT / ".tmp/jkx/yavin1-script.sha256"
-    if installed and expected is None and separate.exists():
-        expected = separate.read_text(encoding="ascii")
-    if output.resolve() != output or output.is_symlink() or (
-            output.exists() and sha256(output.read_bytes()).hexdigest() != expected):
+    hashes = json.loads(PENDING.read_text(encoding="utf-8"))
+    if output != PROFILE / "jkx" / SCRIPT_KEY or output.resolve() != output or (
+            sha256(output.read_bytes()).hexdigest() != hashes[SCRIPT_KEY]):
         raise FileExistsError(output)
     output.write_bytes(unit)
     hashes[SCRIPT_KEY] = sha256(unit).hexdigest()
-    receipt.write_text(json.dumps(hashes, indent=2, sort_keys=True), encoding="utf-8")
+    PENDING.write_text(json.dumps(hashes, indent=2, sort_keys=True), encoding="utf-8")
 
 
 def publish(game):
@@ -242,6 +239,7 @@ def publish(game):
             key = path.relative_to(game / directory / "jk3").parts[0]
             if re.match(r"^(?:yavin1[_.]|md3_|jaden[_.]|academy_reborn[_.]|anims$|map_objects$)", key):
                 paths.append(path)
+    paths.extend(game / key for key in campaign_audio(game, "yavin1"))
     for actor in ("jaden", "academy_reborn"):
         paths += [game / f"def/jk3_{actor}.def", game / f"def/jk3_sight_{actor}.def"]
         for suffix in ("md5mesh", "q3anims"):
@@ -289,7 +287,7 @@ def publish(game):
 
 
 def scene_file(key):
-    return key.startswith(("maps/jk3/yavin1.", "models/jk3/map_objects/", "materials/jk3/md3_",
+    return key.startswith(("sound/jk3/yavin1_cue_", "sound/jk3_yavin1_cue_", "maps/jk3/yavin1.", "models/jk3/map_objects/", "materials/jk3/md3_",
                            "materials/jk3/yavin1", "textures/jk3/md3_", "textures/jk3/yavin1"))
 
 
@@ -351,6 +349,7 @@ def publish_followup(game):
     for key in models:
         if ".." in Path(key).parts:
             raise ValueError(key)
+    keys.update(campaign_audio(game, "yavin1b"))
     keys.update(models)
     keys.update(model_dependencies(game, (installed / k if k in first else game / k for k in models), installed))
     for key in keys:
@@ -430,6 +429,7 @@ def refresh_scene(args):
             if key not in previous:
                 owned.append(key)
         bindings = model_dependencies(game, (game / key for key in owned if key.endswith(".lwo")))
+        bindings.update(campaign_audio(game, "yavin1"))
         owned.extend(sorted(bindings - previous.keys()))
         for key in owned:
             require_file(game / key)
@@ -590,7 +590,12 @@ def main():
         report = inventory(args.map, members, maps)
         command = []
         outputs = {}
-        for script in sorted(set(report["unboundReferences"]) | {"scripts/yavin1/intro_skip_b.ibi"}):
+        native = native_programs(args.map, maps, report)
+        if args.map != "yavin1":
+            return
+        for script, sources in sorted(report["unboundReferences"].items()):
+            if all(field.lower() == "usescript" for _, field in sources):
+                continue
             stem = args.map + "_" + Path(script).stem
             if not re.fullmatch(r"[a-z0-9_]+", stem) or stem in outputs:
                 raise ValueError(f"Ambiguous or invalid script identifier {stem}")
@@ -620,15 +625,11 @@ def main():
         (ROOT / ".tmp/jkx" / f"{args.map}-scripts.json").write_text(json.dumps(audit, indent=2), encoding="utf-8")
         for stem in translated:
             outputs[stem].unlink()
-        if args.map == "yavin1" and (set(outputs) - translated.keys()) - {"yavin1_opening"}:
+        if set(outputs) - translated.keys():
             raise RuntimeError("Review Academy script capabilities against the source inventory")
-        if args.map == "yavin1":
-            # Q4 compiles the map unit at world spawn. Only translated source functions belong in it.
-            unit = "\n".join([*translated.values(), runner_startup(args.map, maps, translated)]).encode("ascii")
-            output = maps / f"{args.map}.script"
-            if not (maps / f"{args.map}.map").exists():
-                output = RUNTIME / "jkx/maps/jk3" / output.name
-            write_map_script(output, unit)
+        output = maps / f"{args.map}.script"
+        unit = "\n".join([native, *translated.values(), "void main() {}", ""]).encode("ascii")
+        write_map_script(output, unit)
         return
     if args.step == "publish":
         if args.map != "yavin1":
@@ -653,6 +654,11 @@ def main():
         run(f"{stem}-scene", CONVERT + ["scene", str(src), "0", stem, str(base), "trim-lights", "8",
                                         "64", "surface-lights", "group-points", "brush-world"])
         require_file(maps / f"{stem}.map")
+        require_file(maps / f"{stem}.script")
+        native_programs(stem, maps, inventory(stem, members, maps))
+        if stem == "yavin1":
+            digest = sha256((PROFILE / "jkx" / SCRIPT_KEY).read_bytes()).hexdigest()
+            PENDING.write_text(json.dumps({SCRIPT_KEY: digest}), encoding="utf-8")
     elif args.step == "compile":
         log = run(f"{stem}-compile", ["+dmap", "savePath", "shadowOpt", "1", f"jk3/{stem}"])
         if "seconds to create AAS" not in log or (maps / f"{stem}.lin").exists():

@@ -153,3 +153,5 @@ Shared ICARUS opcodes have title-specific operands. Follow opening → intro →
 ### Yavin opening linkage
 
 The opening now imports its nested RUN chain with 323 instructions. `WriteIcarusBody` resolves ROTATE TAG angles on the live reference entity, and Academy standalone MOVE starts without joining until a task requests it. `FormatPrint` limits the Windows-1252 conversion to diagnostic text. `tools/tests/jkx_yavin_scripts.py` compiled the linked chain with all three skip programs, both tree programs, roshhelp and rosh_died in the staged Yavin1b VM. This tests program compatibility, not presence of their map targets.
+
+Academy runner ownership — `ReadAcademyScenery` and `LinkAcademyRunner` now link the BSP runner and skip dependencies directly, preserving source identity and qualified callback names. `native_programs` checks the resulting map and script together. A translated runner still needs its authored activator and cast.
