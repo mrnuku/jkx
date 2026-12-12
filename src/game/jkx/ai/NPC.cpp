@@ -2344,6 +2344,13 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			combat.earRange = value;
 			spawnArgs.SetFloat( "earRange", value );
 		}
+	} else if ( idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) == 0 ) {
+		if ( value != 0.0f ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		// Release the legs to locomotion without cancelling an upper-body task or navigation.
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
 	} else if ( idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) == 0 ) {
 		if ( value == 0.0f ) {
 			const stateCall_t *torsoState = torsoAnim.GetStateThread( ).GetState( );

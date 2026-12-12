@@ -1003,7 +1003,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		  AsciiEqual( field, "set_force_protect_level" ) || AsciiEqual( field, "set_force_rage_level" ) ||
 		  AsciiEqual( field, "set_force_sight_level" ) );
 	const bool saberReset	= AsciiEqual( field, "set_saber_throw" );
-	if ( AsciiEqual( field, "set_anim_holdtime_both" ) ) {
+	if ( AsciiEqual( field, "set_anim_holdtime_both" ) ||
+		 ( script.AcademySource( ) && AsciiEqual( field, "set_anim_holdtime_lower" ) ) ) {
 		double seconds;
 		if ( !WaitSeconds( script, instruction, 1, seconds ) || seconds != 0.0 ) {
 			return false;
@@ -1744,7 +1745,17 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 	}
 	icarusMember_t objective;
 	if ( !script.ReadMember( instruction, 1, objective ) || !ScriptText( objective.Text( ) ) ||
-		 objective.Text( )[ 0 ] == '\0' || ( fail && !AsciiEqual( objective.Text( ), "missionfailed_jan" ) ) ) {
+		 objective.Text( )[ 0 ] == '\0' ) {
+		return false;
+	}
+	if ( script.AcademySource( ) ) {
+		const bool known =
+			fail ? AsciiEqual( objective.Text( ), "missionfailed_rosh" )
+				 : AsciiEqual( objective.Text( ), "yavin1_obj1" ) || AsciiEqual( objective.Text( ), "yavin1_obj2" );
+		if ( !known ) {
+			return false;
+		}
+	} else if ( fail && !AsciiEqual( objective.Text( ), "missionfailed_jan" ) ) {
 		return false;
 	}
 	const int action = fail ? 3 : ( hide ? 0 : ( show ? 1 : 2 ) );
@@ -2919,27 +2930,6 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		if ( !( ( *at >= 'a' && *at <= 'z' ) || ( *at >= 'A' && *at <= 'Z' ) || ( *at >= '0' && *at <= '9' ) ||
 				*at == '_' ) ) {
 			return false;
-		}
-	}
-	// Both 1.57 interpreters share command opcodes, but objective and failure
-	// identifiers are campaign tables. Never dispatch Academy data into Outcast's table.
-	if ( script.AcademySource( ) ) {
-		int					cursor = icarusView_t::FIRST_INSTRUCTION;
-		icarusInstruction_t instruction;
-		while ( script.ReadInstruction( cursor, instruction ) ) {
-			cursor = instruction.nextOffset;
-			if ( instruction.opcode != ID_SET ) {
-				continue;
-			}
-			icarusMember_t field;
-			const char	  *key = script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
-			if ( !key || AsciiEqual( key, "set_missionfailed" ) || AsciiEqual( key, "set_objective_clearall" ) ||
-				 AsciiEqual( key, "set_objective_hide" ) || AsciiEqual( key, "set_objective_show" ) ||
-				 AsciiEqual( key, "set_objective_succeeded" ) ) {
-				result.offset = instruction.offset;
-				result.opcode = instruction.opcode;
-				return false;
-			}
 		}
 	}
 	scriptBlock_t blocks[ MAX_SCRIPT_BLOCKS ];

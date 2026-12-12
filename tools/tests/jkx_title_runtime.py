@@ -16,6 +16,13 @@ scriptEvent float jkxCameraVector( float pan, vector destination, float seconds 
 namespace jk3 {
 void cinematicRequests() {
     entity actor = sys.getEntity( "resident" );
+    entity player = sys.getEntity( "player1" );
+    if ( !actor.jkxObjective( "YAVIN1_OBJ2", 1 ) ) { return; }
+    if ( player.getFloatKey( "obj_YAVIN1_OBJ2" ) != 1 ) { return; }
+    if ( !actor.jkxObjective( "YAVIN1_OBJ2", 2 ) ) { return; }
+    if ( player.getFloatKey( "obj_YAVIN1_OBJ2" ) != 3 ) { return; }
+    if ( actor.jkxObjective( "KEJIM_POST_OBJ1", 1 ) ) { return; }
+    sys.println( "TITLE_OBJECTIVES_OK" );
     if ( !actor.jkxSetActor( "SET_NO_PVS_CULL", 1 ) ) { return; }
     if ( !actor.jkxSetActor( "SET_RENDER_CULL_RADIUS", 1000 ) ) { return; }
     if ( actor.getFloatKey( "render_cull_radius" ) != 1000 ) { return; }
@@ -209,7 +216,7 @@ def main():
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    for marker in ["TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+    for marker in ["TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jaden_model"]:
         if marker not in log:

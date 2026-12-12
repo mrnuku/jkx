@@ -26,7 +26,7 @@ def source_members(base):
             seen = set()
             for name in archive.namelist():
                 key = name.casefold()
-                if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/")):
+                if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/")):
                     if key in seen:
                         raise ValueError(f"Ambiguous source {pk}:{name}")
                     seen.add(key)
@@ -454,11 +454,42 @@ def refresh_scene(args):
             pending.rmdir()
 
 
+def publish_presentation(members):
+    fields = {
+        "YAVIN1_OBJ1": ("objectives", "objective", "#str_91000001"),
+        "YAVIN1_OBJ2": ("objectives", "objective", "#str_91000002"),
+        "MISSIONFAILED_ROSH": ("sp_ingame", "failure", "#str_91000003"),
+    }
+    declarations = [f'"{kind}_{name}" "{key}"' for name, (_, kind, key) in fields.items()]
+    outputs = {"def/jk3_presentation.def": "entityDef jk3_presentation\n{\n" + "\n".join(declarations) + "\n}\n"}
+    for language in ("english", "french", "german", "spanish"):
+        lines = ["{"]
+        for name, (table, _, key) in fields.items():
+            text = read_member(members[f"strings/{language}/{table}.str"]).decode("cp1252")
+            records = re.split(r"(?m)^REFERENCE[ \t]+", text)
+            record, = (r for r in records if r.splitlines()[0].strip() == name)
+            value, = re.findall(rf'(?m)^LANG_{language.upper()}[ \t]+"(.*)"[ \t]*\r?$', record)
+            lines.append(f'"{key}" {json.dumps(value, ensure_ascii=False)}')
+        outputs[f"strings/{language}_jk3_objectives.lang"] = "\n".join(lines + ["}", ""])
+    receipt = ROOT / ".tmp/jkx/jk3-presentation.json"
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    for key in outputs:
+        path = RUNTIME / "jkx" / key
+        if path.is_symlink() or (path.exists() and sha256(path.read_bytes()).hexdigest() != previous.get(key)):
+            raise FileExistsError(path)
+    for key, text in outputs.items():
+        path = PROFILE / "jkx" / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(text)
+    promote_scene(PROFILE / "jkx", RUNTIME / "jkx", outputs, previous, receipt)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -478,6 +509,9 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "presentation":
+        publish_presentation(members)
+        return
     if args.step == "dependencies":
         if args.map != "yavin1":
             parser.error("Only yavin1 has a publication receipt")
