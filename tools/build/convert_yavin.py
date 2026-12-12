@@ -182,7 +182,8 @@ def inventory(stem, members, maps):
 
 def bind_actor(game, actor):
     """The animation table uses names, never the Outcast integer animation IDs."""
-    index = (game / f"models/jk3/{actor}.q3anims").read_text().strip().strip('"')
+    binding = Path(f"models/jk3/{actor}.q3anims")
+    index = ((game if (game / binding).is_file() else RUNTIME / "jkx") / binding).read_text().strip().strip('"')
     if not index.startswith("models/jk3/anims/") or ".." in index:
         raise ValueError(index)
     def asset(key):
@@ -200,11 +201,15 @@ def bind_actor(game, actor):
         lines.append("offset ( 0 0 24 )")
     lines += ["channel torso ( *lower_lumbar *Motion )", "channel legs ( *origin -*lower_lumbar -*Motion )"]
     for alias, name in aliases.items():
-        asset(clips[name])
-        lines.append(f'anim {alias} "{clips[name]}"')
+        path = clips[name]
+        if actor == "rosh_penin" and alias in ("walk", "run"):
+            path = f"models/jk3/rosh_penin_{alias}.md5anim"
+        asset(path)
+        lines.append(f'anim {alias} "{path}"')
     if actor == "rosh_penin":
         asset(clips["BOTH_ATTACK2"])
         lines += [f'anim ranged_attack "{clips["BOTH_ATTACK2"]}"', "{", "frame 2 ai_attack weapon rhand", "}"]
+        lines.append('anim BOTH_CIN_46 "models/jk3/yavin1b_cin_46.md5anim"')
     lines.append("}")
     if actor == "jaden":
         # scripts/yavin1/player_setup.ibi initializes the three saber skills at one and Force powers at zero.
@@ -632,7 +637,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -720,10 +725,52 @@ def main():
     if args.step == "voice":
         publish_rosh_voice(base, members, run)
         return
-    if args.step == "publish-companion":
+    if args.step in ("companion-clips", "publish-companion"):
         game = PROFILE / "jkx"
+        clip = "models/jk3/yavin1b_cin_46.md5anim"
+        receipt = ROOT / ".tmp/jkx/rosh-published.json"
+        previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+        definition = "def/jk3_rosh_penin.def"
+        if args.step == "companion-clips":
+            if sha256((RUNTIME / "jkx" / definition).read_bytes()).hexdigest() != previous.get(definition):
+                raise FileExistsError(definition)
+        elif previous:
+            raise FileExistsError(receipt)
+        # NPC_stats.cpp sets default humanoid movement to 90 and 300 units/s.
+        # Keep script pose clips stationary and bake translation into Q4 gait aliases only.
+        bank = "models/players/_humanoid_yavin1b/_humanoid_yavin1b.gla"
+        standard = "models/players/_humanoid/_humanoid.gla"
+        clips = [(bank, "yavin1b_cin_46", "BOTH_CIN_46", 0), (standard, "rosh_penin_walk", "BOTH_WALK1", 90),
+                 (standard, "rosh_penin_run", "BOTH_RUN1", 300)]
+        mesh = Path("models/jk3/rosh_penin.md5mesh")
+        mesh_path = (game if (game / mesh).exists() else RUNTIME / "jkx") / mesh
+
+        def hierarchy(path):
+            return re.findall(r'^"([^"]+)" (-?\d+) ', path.read_text(), re.M)
+
+        commands = []
+        fresh = []
+        for skeleton, stem, name, speed in clips:
+            key = f"models/jk3/{stem}.md5anim"
+            installed = RUNTIME / "jkx" / key
+            if installed.exists():
+                if sha256(installed.read_bytes()).hexdigest() != previous.get(key) or hierarchy(installed) != hierarchy(mesh_path):
+                    raise FileExistsError(key)
+                continue
+            fresh.append(key)
+            commands += CONVERT + ["skeletal-clip", str(base), "models/players/rosh_penin/model.glm",
+                                   skeleton, stem, name, str(speed), "anatomical"]
+        if commands:
+            run("rosh-cin", commands + ["+quit"])
+        for key in fresh:
+            require_file(game / key)
+            if not hierarchy(game / key) or hierarchy(game / key) != hierarchy(mesh_path):
+                raise ValueError(f"Converted hierarchy mismatch {key}")
         bind_actor(game, "rosh_penin")
-        keys = ["def/jk3_rosh_penin.def", "def/jk3_sight_rosh_penin.def"]
+        if args.step == "companion-clips":
+            promote_scene(game, RUNTIME / "jkx", [*fresh, definition], previous, receipt)
+            return
+        keys = [definition, clip, "def/jk3_sight_rosh_penin.def"]
         for directory in ("models/jk3", "textures/jk3", "materials/jk3"):
             for stem in ("rosh_penin", "academy_pistol"):
                 for entry in (game / directory).glob(stem + "*"):
