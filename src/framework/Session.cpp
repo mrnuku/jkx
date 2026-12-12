@@ -8791,12 +8791,23 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	mediaFinishMsec = Sys_Milliseconds() - phaseStart;
 	phaseStart = Sys_Milliseconds();
 
+	idStr startupMovie;
 	if ( !idAsyncNetwork::IsActive() && !loadingSaveGame ) {
 		// run a few frames to allow everything to settle
 		for ( i = 0; i < 10; i++ ) {
 			const int settleFrameStart = Sys_Milliseconds();
-			game->RunFrame( mapSpawnData.mapSpawnUsercmd, 0, true, 0 ); // serverGameFrame isn't used
+			const gameReturn_t frame			= game->RunFrame( mapSpawnData.mapSpawnUsercmd, 0, true, 0 );
 			settleFrameMsec[i] = Sys_Milliseconds() - settleFrameStart;
+			// RunFrame consumes the request. Stop simulation at the movie boundary until
+			// the map and its sound world are ready for the normal playback path.
+			if ( frame.sessionCommand[ 0 ] ) {
+				idCmdArgs args;
+				args.TokenizeString( frame.sessionCommand, true );
+				if ( !idStr::Cmp( args.Argv( 0 ), "jkxVideo" ) || !idStr::Cmp( args.Argv( 0 ), "jkxVideoSequence" ) ) {
+					startupMovie = frame.sessionCommand;
+					break;
+				}
+			}
 		}
 	}
 	settleMsec = Sys_Milliseconds() - phaseStart;
@@ -9072,6 +9083,11 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 
 	// A campaign recording resumes with this level as its next segment.
 	ContinueRenderDemoAfterMapChange();
+	if ( startupMovie.Length( ) ) {
+		idCmdArgs args;
+		args.TokenizeString( startupMovie, true );
+		StartMovies( args );
+	}
 }
 
 /*

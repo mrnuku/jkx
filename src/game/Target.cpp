@@ -252,7 +252,11 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		directory += "/";
 		const idStr path = idStr( "maps/" ) + nextMap;
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-			 !activator || !activator->IsType( idPlayer::Type ) || path.Cmpn( directory, directory.Length( ) ) != 0 ||
+			 !activator ||
+			 ( !activator->IsType( idPlayer::Type ) &&
+			   !( idThread::CurrentThread( ) &&
+				  ( activator->IsType( idActor::Type ) || activator->IsType( jkxScriptRunner::Type ) ) ) ) ||
+			 path.Cmpn( directory, directory.Length( ) ) != 0 ||
 			 !idGameDirPolicy::IsPortableSegment( path.c_str( ) + directory.Length( ) ) ||
 			 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
 			gameLocal.Warning( "JKX exit cannot enter the configured compiled map '%s'", nextMap.c_str( ) );

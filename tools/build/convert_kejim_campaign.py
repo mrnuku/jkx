@@ -908,6 +908,9 @@ def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None
         ])
     finally:
         cfg.unlink()
+    loaded = re.findall(r"^Map: (\S+)", log, re.M)
+    if loaded and any(name != scene for name in loaded):
+        raise RuntimeError(f"Grid session left {scene} before completion: {loaded}")
     if (marker not in log or "bakeLightGrids: phase timings" not in log
             or f"LightGrid setup for maps/{scene} found no baked assets" not in log
             or "another copy comes first" in log):

@@ -18423,3 +18423,7 @@ In third person, hold jump and press a direction as Kyle clears normal jump heig
 ### JKX handheld weapons
 
 Bowcaster tap shots follow your aim horizontally, while charged shots spread into a centered fan. Holding a thermal detonator longer increases its throw speed smoothly. The DetPack remote stays usable after the last pack is placed. Alternate DEMP2 shots send an expanding ion pulse across nearby targets.
+
+### JKX Academy opening preview
+
+Yavin’s opening movies can play from the installed Academy files. On Yavin1b, Rosh can follow the player and the saber can bring down both interactive trees. The student cast and later encounters remain incomplete.
