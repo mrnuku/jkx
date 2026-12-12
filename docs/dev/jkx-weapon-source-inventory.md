@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## JK2MP ranged prediction
+
+The MP loadout uses native weapon timing and Q4 inventory with five additional reserve pools and a slot-qualified attack deadline in the player snapshot. Loopback at 50 ms reached 297 rounds on both peers after three E-11 primary shots. Charge correction, alternate fire and deployment under loss still need qualification.
+
 ## Multiplayer prediction ownership
 
 Separate local PM_Weapon timing, selection and charge from authoritative projectile and deployable creation. Academy weapon indices, ammo costs and additional weapons require title-specific mapping. Preserve native Q4 inventory transport for supported slots.

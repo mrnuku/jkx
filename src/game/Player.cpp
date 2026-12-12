@@ -14850,8 +14850,9 @@ void idPlayer::ApplyTestInput( void ) {
 
 bool idPlayer::GetHeldWeaponInput( bool &alternate ) {
 	alternate = ( usercmd.buttons & BUTTON_ZOOM ) != 0;
-	return IsJK2ForceWorld( ) && gameLocal.time >= spawnArgs.GetInt( "roll_until" ) && health > 0 &&
-		   !gameLocal.inCinematic && !hiddenWeapon && !influenceActive && !weaponGone && !GuiActive( ) && CanFire( ) &&
+	return ( IsJK2ForceWorld( ) || IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) &&
+		   gameLocal.time >= spawnArgs.GetInt( "roll_until" ) && health > 0 && !gameLocal.inCinematic &&
+		   !hiddenWeapon && !influenceActive && !weaponGone && !GuiActive( ) && CanFire( ) &&
 		   !spawnArgs.GetBool( "script_player_locked" ) && GetPrivateCameraView( ) == NULL &&
 		   GetBindMaster( ) == NULL && currentWeapon == idealWeapon;
 }

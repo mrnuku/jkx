@@ -37,7 +37,9 @@ void jkxWeaponBaton::Strike( ) {
 		GetGlobalJointTransform( true, joint, start, muzzleAxis );
 	}
 	const idVec3 direction = owner->viewAngles.ToForward( );
-	jkxWeaponFire::FireStunBaton( *owner, start, direction );
+	if ( !gameLocal.isClient ) {
+		jkxWeaponFire::FireStunBaton( *owner, start, direction );
+	}
 	owner->WeaponFireFeedback( &spawnArgs );
 	jkx::AddAlertEvent( *owner, start, 256.0f, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SOUND );
 	jkx::AddAlertEvent( *owner, start, 512.0f, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SIGHT, false, 20.0f );
