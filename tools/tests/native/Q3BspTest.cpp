@@ -6133,6 +6133,28 @@ static void TestIcarusTimedUseCycle( ) {
 		   "ICARUS accepted a zero-duration cycle phase" );
 }
 
+static void TestIcarusActorSignals( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, ID_SIGNAL, "Student Line" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_LOOP, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_WAITSIGNAL, "Student Line" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "student", NULL, result ),
+		   "unbounded foreground loop accepted" );
+	Check( WriteIcarusScript( view, "student", &output, result, NULL, NULL, true ), "actor spawn loop rejected" );
+	output.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( text, "owner.jkxScriptSignal( \"Student Line\", 1 )" ) &&
+			   strstr( text, "while ( !!owner && owner.getHealth() > 0 )" ) &&
+			   strstr( text, "!owner.jkxScriptSignal( \"Student Line\", 0 )" ),
+		   "actor signal scheduling changed" );
+}
+
 static void TestIcarusUseBeforeWaitCycle( ) {
 	using namespace ravenIcarus;
 	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
@@ -8383,6 +8405,7 @@ int main( int argc, char **argv ) {
 	TestIcarusActorPatrol( );
 	TestIcarusThreePointPatrol( );
 	TestIcarusTimedUseCycle( );
+	TestIcarusActorSignals( );
 	TestIcarusUseBeforeWaitCycle( );
 	TestIcarusEnemy( );
 	TestIcarusMoveTagParameter( );

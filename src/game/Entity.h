@@ -654,6 +654,7 @@ protected:
 	void Event_Affect( const char *target, const char *callback, const char *source );
 	void Event_InsertAffect( const char *target, const char *callback, const char *source );
 	void Event_GetLocation( );
+	void Event_ScriptSignal( const char *name, float publish );
 	void Event_FlushActor( );
 	void Event_InsertLoopClear( const char *target, const char *source );
 	void					Event_NumTargets( void );

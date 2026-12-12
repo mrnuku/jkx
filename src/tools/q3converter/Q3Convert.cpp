@@ -12762,7 +12762,7 @@ static bool CollectIcarusSound( const char *sample, int offset, icarusSoundMode_
 	return true;
 }
 
-static void IcarusTranslate( const char *base, const char *member, const char *stem ) {
+static void IcarusTranslate( const char *base, const char *member, const char *stem, bool actorSpawn ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "jkxQ3Convert: invalid ICARUS output stem" );
 		return;
@@ -12795,7 +12795,8 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 	{
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
 		success = static_cast<idFile *>( file ) != NULL &&
-				  WriteIcarusScript( view, stem, file, result, CollectIcarusSound, &sounds ) && file->Sync( );
+				  WriteIcarusScript( view, stem, file, result, CollectIcarusSound, &sounds, actorSpawn ) &&
+				  file->Sync( );
 	}
 	if ( !success && result.opcode == ravenIcarus::ID_RUN && !result.writeFailed ) {
 		sounds.entries.Clear( );
@@ -23789,8 +23790,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportIcarusSound( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return;
 	}
-	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "icarus-translate" ) == 0 ) {
-		IcarusTranslate( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
+	if ( ( args.Argc( ) == 5 || ( args.Argc( ) == 6 && idStr::Cmp( args.Argv( 5 ), "actor-spawn" ) == 0 ) ) &&
+		 idStr::Icmp( args.Argv( 1 ), "icarus-translate" ) == 0 ) {
+		IcarusTranslate( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argc( ) == 6 );
 		return;
 	}
 	if ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 1 ), "icarus-map-info" ) == 0 ) {
@@ -24060,7 +24062,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			"jkxQ3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member|*default> <output stem>\n" );
 		common->Printf( "jkxQ3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
 		common->Printf( "jkxQ3Convert icarus-info <retail base directory> <logical IBI member>\n" );
-		common->Printf( "jkxQ3Convert icarus-translate <retail base directory> <logical IBI member> <output stem>\n" );
+		common->Printf( "jkxQ3Convert icarus-translate <retail base directory> <logical IBI member> <output stem> "
+						"[actor-spawn]\n" );
 		common->Printf( "jkxQ3Convert lights-info <OS BSP path>\n" );
 		common->Printf( "jkxQ3Convert light-layout-check <retail JK2 ffa_bespin BSP path> <JSON profile path>\n" );
 		common->Printf(

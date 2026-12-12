@@ -496,7 +496,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | JKX | [src/game/jkx/gamesys/Roll.inl](../../src/game/jkx/gamesys/Roll.inl) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldContact.h](../../src/game/jkx/gamesys/ShieldContact.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldImpact.inl](../../src/game/jkx/gamesys/ShieldImpact.inl) | [combat](jkx-combat-source-inventory.md) | Crosswalk reference | 3 | 2 | — | 0 |
-| JKX | [src/game/jkx/script/AffectEvents.inl](../../src/game/jkx/script/AffectEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 5 | — | 0 |
+| JKX | [src/game/jkx/script/AffectEvents.inl](../../src/game/jkx/script/AffectEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 9 | 5 | — | 0 |
 | JKX | [src/game/jkx/script/CinematicMusic.cpp](../../src/game/jkx/script/CinematicMusic.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
 | JKX | [src/game/jkx/script/CinematicMusic.h](../../src/game/jkx/script/CinematicMusic.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/script/CinematicSpawner.cpp](../../src/game/jkx/script/CinematicSpawner.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
@@ -605,7 +605,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | Converter | [src/tools/q3converter/Q3Entities.h](../../src/tools/q3converter/Q3Entities.h) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 29 |
 | Converter | [src/tools/q3converter/Q3Geometry.cpp](../../src/tools/q3converter/Q3Geometry.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 16 | 0 | — | 3 |
 | Converter | [src/tools/q3converter/Q3Geometry.h](../../src/tools/q3converter/Q3Geometry.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 46 |
-| Converter | [src/tools/q3converter/Q3Icarus.cpp](../../src/tools/q3converter/Q3Icarus.cpp) | [mission](jkx-mission-source-inventory.md) | Conversion input or binding | 94 | 16 | — | 26 |
+| Converter | [src/tools/q3converter/Q3Icarus.cpp](../../src/tools/q3converter/Q3Icarus.cpp) | [mission](jkx-mission-source-inventory.md) | Conversion input or binding | 95 | 16 | — | 26 |
 | Converter | [src/tools/q3converter/Q3Icarus.h](../../src/tools/q3converter/Q3Icarus.h) | [mission](jkx-mission-source-inventory.md) | Conversion input or binding | 1 | 0 | — | 20 |
 | Converter | [src/tools/q3converter/Q3LightLayout.cpp](../../src/tools/q3converter/Q3LightLayout.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 22 | 0 | — | 7 |
 | Converter | [src/tools/q3converter/Q3LightLayout.h](../../src/tools/q3converter/Q3LightLayout.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 17 |
@@ -751,7 +751,7 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `gamesys/PlayerAnimation.inl` [`JK2MoveDirection`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L19), [`JK2MoveDirectionIndex`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L26), [`idPlayer::StartUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L72), [`idPlayer::UpdateUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L84), [`idPlayer::UpdateForcePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L115)
 - `gamesys/ShieldContact.h` [`ShieldContactPoint`](../../src/game/jkx/gamesys/ShieldContact.h#L4)
 - `gamesys/ShieldImpact.inl` [`idPlayerView::FreeShieldShell`](../../src/game/jkx/gamesys/ShieldImpact.inl#L30)
-- `script/AffectEvents.inl` [`idEntity::Event_InsertLoopClear`](../../src/game/jkx/script/AffectEvents.inl#L13), [`idEntity::Event_GetLocation`](../../src/game/jkx/script/AffectEvents.inl#L30), [`idEntity::Event_FlushActor`](../../src/game/jkx/script/AffectEvents.inl#L100)
+- `script/AffectEvents.inl` [`idEntity::Event_ScriptSignal`](../../src/game/jkx/script/AffectEvents.inl#L16), [`idEntity::Event_InsertLoopClear`](../../src/game/jkx/script/AffectEvents.inl#L40), [`idEntity::Event_GetLocation`](../../src/game/jkx/script/AffectEvents.inl#L57), [`idEntity::Event_FlushActor`](../../src/game/jkx/script/AffectEvents.inl#L127)
 - `script/PropertyEvents.inl` [`idEntity::Event_SetActorUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L1), [`idEntity::Event_SetBrushFrame`](../../src/game/jkx/script/PropertyEvents.inl#L30), [`idEntity::Event_CrystalProperty`](../../src/game/jkx/script/PropertyEvents.inl#L49), [`idEntity::Event_SetBrushVisible`](../../src/game/jkx/script/PropertyEvents.inl#L70), [`idEntity::Event_NavGoalUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L93)
 - `script/TargetEvents.inl` [`idEntity::Event_RemoveNamedTarget`](../../src/game/jkx/script/TargetEvents.inl#L9), [`idEntity::Event_Kill`](../../src/game/jkx/script/TargetEvents.inl#L55)
 - `script/VariableEvents.inl` [`FloatVarKey`](../../src/game/jkx/script/VariableEvents.inl#L1), [`idEntity::Event_TestFloatVar`](../../src/game/jkx/script/VariableEvents.inl#L97)
