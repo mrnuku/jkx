@@ -270,6 +270,8 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/gamesys/ForceThrowLoose.inl](../../src/game/jkx/gamesys/ForceThrowLoose.inl) | force | 3 | 0 |
 | JKX | [src/game/jkx/gamesys/Jump.h](../../src/game/jkx/gamesys/Jump.h) | player | 1 | 0 |
 | JKX | [src/game/jkx/gamesys/LightAmpGoggles.inl](../../src/game/jkx/gamesys/LightAmpGoggles.inl) | presentation | 4 | 0 |
+| JKX | [src/game/jkx/gamesys/PlayerAnimation.inl](../../src/game/jkx/gamesys/PlayerAnimation.inl) | player | 7 | 0 |
+| JKX | [src/game/jkx/gamesys/Roll.inl](../../src/game/jkx/gamesys/Roll.inl) | systems | 1 | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldImpact.inl](../../src/game/jkx/gamesys/ShieldImpact.inl) | combat | 3 | 0 |
 | JKX | [src/game/jkx/script/CinematicMusic.cpp](../../src/game/jkx/script/CinematicMusic.cpp) | mission | 1 | 0 |
 | JKX | [src/game/jkx/script/CinematicMusic.h](../../src/game/jkx/script/CinematicMusic.h) | mission | 0 | 1 |
@@ -433,7 +435,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | SDK delta | [src/game/Misc.h](../../src/game/Misc.h) | world | 6 | 285 |
 | SDK delta | [src/game/Mover.cpp](../../src/game/Mover.cpp) | world | 261 | 0 |
 | SDK delta | [src/game/Mover.h](../../src/game/Mover.h) | world | 11 | 349 |
-| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | player | 529 | 23 |
+| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | player | 521 | 23 |
 | SDK delta | [src/game/Player.h](../../src/game/Player.h) | player | 60 | 1002 |
 | SDK delta | [src/game/PlayerView.cpp](../../src/game/PlayerView.cpp) | presentation | 37 | 0 |
 | SDK delta | [src/game/PlayerView.h](../../src/game/PlayerView.h) | presentation | 3 | 122 |
