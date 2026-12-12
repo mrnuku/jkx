@@ -137,3 +137,5 @@ Each entry links to a file-scope function body in the local reference or JKX sou
 - **WeaponTripMine.cpp**. [`FireProfile`](../../src/game/jkx/weapon/WeaponTripMine.cpp#L13), [`OnLaunchProjectile`](../../src/game/jkx/weapon/WeaponTripMine.cpp#L17).
 
 The NPC Bowcaster uses Outcast currentAim after RangedAttackAxis resolves the target. Its generic accuracy term is zero for this weapon. The Pit --npc-bow fixture measures launch velocity relative to the authored target across three aim ratings.
+
+WeaponFire.cpp now owns both SDK adapters for reserve selection and hit presentation. ReserveKey returns a dictionary key and a round cap, never the number of rounds left. Tripmine and DetPack precede thermal, bolts and cells. WeaponImpactEffect keeps the ordinary Q4 fallback and separates actor effects from world projection. Mark projection uses the world-space contact normal. The SDK callers and native render queries are unchanged.
