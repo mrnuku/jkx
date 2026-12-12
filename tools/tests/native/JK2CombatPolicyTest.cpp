@@ -25,6 +25,13 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/Charge.h"
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/jk2mp/SaberStyle.h"
+#include "src/game/jkx/jk2mp/SaberContact.h"
+
+static_assert( !jkx::SaberLockMode( false, false ) );
+static_assert( jkx::SaberLockMode( true, false ) );
+static_assert( jkx::SaberLockMode( false, true ) );
+static_assert( !jkx::CanDropHeldSaber( true ) );
+static_assert( jkx::CanDropHeldSaber( false ) );
 #include "src/game/jkx/jk2mp/SaberThrow.h"
 
 #include <cstdio>

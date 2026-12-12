@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Free-for-all saber contact
+
+The Release two-client contact fixture with 100 ms latency, 10 ms jitter and 2% loss displayed remote saber motion and both server and victim went from 100 to 74 HP. Largest observed baseline was 2,841 of 4,096 bits. The five JKX tests passed. Duel contest replication and gun stripping by Pull require separate checks.
+
 ## Replaying player contact and short guards
 
 The earlier 50 ms guard reproduction turned the local hilt 320 ms after server contact and skipped the defender pose. RunSaberThrow now remembers the remote hull contact for the replayed command. Only the server chooses a guard or damage. At 100 ms latency, 10 ms jitter and 2% loss, both sides turned 128 ms after launch, caught at 18416 ms and agreed on 91 victim health. Two 150 ms guard runs with the same jitter and loss turned after 128 ms on server and owner. All three peers presented outbound, return and catch once. The defender sampled BOTH_P1_S1_BR once per contact and kept 100 health. Clean loopback also passed, with 144 ms locally versus 128 ms on the server and a one-tick catch difference.

@@ -13,6 +13,7 @@
 #include "../ai/Jedi.h"
 #include "../entity/Maglock.h"
 #include "../OutcastRandom.h"
+#include "../jk2mp/SaberContact.h"
 
 // Decision and playback rules adapted from Outcast SP PM_SetSaberMove,
 // PM_SaberKataDone and PM_SpinningSaberAnim (Raven Software / OpenJK).
@@ -2820,7 +2821,10 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			}
 		}
 	}
-	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
+	// Q4 seats duelists in Duel and Tourney. Private duel challenges are pending.
+	const bool duel		  = gameLocal.gameType == GAME_TOURNEY || gameLocal.gameType == GAME_DUEL;
+	const bool allowLocks = !gameLocal.isMultiplayer || SaberLockMode( duel, false );
+	for ( int i = 0; allowLocks && i < heldBlades.Num( ); ++i ) {
 		const int j = passes[ i ].guard.defender;
 		if ( j < 0 || heldBlades[ i ].baseDamage <= 0.0f ||
 			 ( j < i && passes[ j ].guard.defender == i && heldBlades[ j ].baseDamage > 0.0f ) ) {
@@ -2994,7 +2998,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		jkxJedi				 *jedi		= defender->IsType( jkxJedi::Type ) ? static_cast<jkxJedi *>( defender ) : NULL;
 		const heldBlade_t	 &swing		= heldBlades[ i ];
 		const saberMoveName_t guardMove = heldBlades[ j ].move;
-		const bool disarm = reaction.broken &&
+		const bool disarm = CanDropHeldSaber( gameLocal.isMultiplayer ) && reaction.broken &&
 							BrokenGuardDisarm( swing.move, swing.power, swing.specialAttack, guardMove,
 											   !attacker->IsType( idPlayer::Type ), g_saberRealisticCombat.GetBool( ),
 											   defender->spawnArgs.GetInt( "saber_defense" ), []( int count ) {
@@ -3057,7 +3061,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 					? static_cast<jkxJedi *>( attacker )->PlayBladeReaction( reaction.attackerRecoil, true )
 					: static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( attacker )->weapon )
 						  ->PlayBladeReaction( reaction.attackerRecoil );
-			if ( bound && knockaway &&
+			if ( bound && knockaway && CanDropHeldSaber( gameLocal.isMultiplayer ) &&
 				 CanDisarmOnParry( !attacker->IsType( idPlayer::Type ), g_saberRealisticCombat.GetBool( ),
 								   attacker->spawnArgs.GetInt( "saber_defense" ) ) ) {
 				// PM_VelocityForBlockedMove uses the defender's view-relative impact quadrant.
