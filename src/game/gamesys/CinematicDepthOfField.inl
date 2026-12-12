@@ -429,6 +429,9 @@ renderViewDepthOfField_t CinematicDepthOfField::Evaluate( const renderView_t &vi
 		( camera->IsType( idCameraAnim::GetClassType() ) || camera->IsType( idCameraView::GetClassType() ) );
 
 	cinematicDofConfig_t cfg;
+	if ( !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		cfg.actorCenterWidth = 1.15f;
+	}
 	cfg.fStop = g_cinematicDofFStop.GetFloat();
 	cfg.farFStop = Max( cfg.fStop, cfg.fStop + 0.8f );
 	cfg.maxBlur = g_cinematicDofMaxBlur.GetFloat();
@@ -528,7 +531,7 @@ renderViewDepthOfField_t CinematicDepthOfField::Evaluate( const renderView_t &vi
 		float depth = 0.0f;
 		const float prelim = CinematicDofCore_ScoreCandidate(
 			camData, c, cinDofDiag.state.trackedEntityId, cinDofDiag.state.lastSpeakerEntityId,
-			speakerHoldActive, prevCut, depth );
+			speakerHoldActive, prevCut, depth, cfg.actorCenterWidth );
 		if ( prelim <= 0.0f ) {
 			continue;
 		}
