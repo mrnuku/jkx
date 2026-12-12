@@ -4424,3 +4424,7 @@ Academy-only zero-rank mappings live in jk3sp/script/ForceRanks.h. The shared pl
 Run tools/jkx/shared_assets.py with the Outcast and Academy base directories in that order. The pinned table has 3,208 equal paths and byte streams (138,590,785 bytes). Of these, 1,453 are images and 1,202 are audio inputs. 553 dependent files require separate review. A source match alone cannot authorize sharing decoded audio, derived glow textures, skin bindings or campaign logic.
 
 Generated material names remain local to each title. ExportMaterial now resolves unmodified JPG/TGA dependencies by exact normalized source name and SHA-256, reuses verified shared bytes and excludes previously owned files from rollback. Generated inverse-alpha frames, reflection cubes, video and custom output namespaces retain existing behavior. Release client built. Runtime verification pending.
+
+## Pit2 derivation
+
+tools/build/pit2_map.py reproduces the ten saved entity dictionaries including the player_pit2 definition, shield and boss targets. It inherits all 150 Pit brushes. The editor had discarded four redundant z >= 136 planes on brushes 59, 60, 123 and 124, already bounded higher by their slopes. Generation keeps the original planes. The staged compile and two-bounce bake returned 5,814/5,814 valid probes. Bake-Pit2 and packaging generate only a missing variant. Existing edited maps take precedence.

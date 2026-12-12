@@ -98,6 +98,9 @@ def main():
     parser.add_argument("--test-install", type=Path, metavar="EMPTY_DIRECTORY",
                         help="extract this ZIP, run retail setup and enter each packaged map on Windows")
     args = parser.parse_args()
+    if not args.pit2.exists():
+        from pit2_map import ensure
+        ensure(args.pit2)
     default_name = archive_name(args.runtime / "jkx/mod.json")
     if args.output is None:
         args.output = ROOT / "builddir" / default_name

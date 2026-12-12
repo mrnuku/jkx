@@ -1,12 +1,6 @@
-"""Compile the edited Pit2 map and publish its two-bounce light grid.
+"""Bake the edited map, generating it from Pit only when absent."""
 
-To recreate the saved editor map when pit2.map is absent, copy the converted
-.install/jkx/maps/jk2/pit.map to pit2.map in the same directory. From the
-repository root apply the editor delta before running Bake-Pit2.cmd:
-
-git -c core.autocrlf=false apply --no-index --directory=.install/jkx/maps/jk2 tools/jkx/pit2.patch
-"""
-
+from pit2_map import ensure
 from contextlib import ExitStack
 from pathlib import Path
 import re
@@ -23,6 +17,7 @@ def bake(q4: Path, client_name: str) -> None:
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     maps = runtime / MAP_DIR
     source = maps / "pit2.map"
+    ensure(source)
     original_hash = sha256_file(source)
     scratch = profile / MAP_DIR
     scratch.mkdir(parents=True, exist_ok=True)
