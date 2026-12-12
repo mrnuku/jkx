@@ -110,7 +110,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | Outcast | [references/OpenJK/codeJK2/game/NPC_stats.cpp](../../references/OpenJK/codeJK2/game/NPC_stats.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 17 | 17 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/game/NPC_utils.cpp](../../references/OpenJK/codeJK2/game/NPC_utils.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 23 | 23 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/game/objectives.h](../../references/OpenJK/codeJK2/game/objectives.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| Outcast | [references/OpenJK/codeJK2/game/Q3_Interface.cpp](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 192 | 18 | — | 0 |
+| Outcast | [references/OpenJK/codeJK2/game/Q3_Interface.cpp](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 192 | 19 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/game/Q3_Interface.h](../../references/OpenJK/codeJK2/game/Q3_Interface.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/game/Q3_Registers.cpp](../../references/OpenJK/codeJK2/game/Q3_Registers.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 18 | 3 | — | 0 |
 | Outcast | [references/OpenJK/codeJK2/game/Q3_Registers.h](../../references/OpenJK/codeJK2/game/Q3_Registers.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
@@ -216,13 +216,13 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | JKX | [src/game/jkx/ai/GalakShield.h](../../src/game/jkx/ai/GalakShield.h) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 4 | 1 | — | 5 |
 | JKX | [src/game/jkx/ai/Gonk.cpp](../../src/game/jkx/ai/Gonk.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
 | JKX | [src/game/jkx/ai/Gonk.h](../../src/game/jkx/ai/Gonk.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| JKX | [src/game/jkx/ai/GroundDroid.cpp](../../src/game/jkx/ai/GroundDroid.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 12 | 11 | — | 0 |
+| JKX | [src/game/jkx/ai/GroundDroid.cpp](../../src/game/jkx/ai/GroundDroid.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 12 | 12 | — | 0 |
 | JKX | [src/game/jkx/ai/GroundDroid.h](../../src/game/jkx/ai/GroundDroid.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/ai/ImperialProbe.cpp](../../src/game/jkx/ai/ImperialProbe.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 14 | 14 | — | 0 |
 | JKX | [src/game/jkx/ai/ImperialProbe.h](../../src/game/jkx/ai/ImperialProbe.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 2 |
 | JKX | [src/game/jkx/ai/Interrogator.cpp](../../src/game/jkx/ai/Interrogator.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 6 | 6 | — | 0 |
 | JKX | [src/game/jkx/ai/Interrogator.h](../../src/game/jkx/ai/Interrogator.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| JKX | [src/game/jkx/ai/Jedi.cpp](../../src/game/jkx/ai/Jedi.cpp) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 177 | 176 | — | 0 |
+| JKX | [src/game/jkx/ai/Jedi.cpp](../../src/game/jkx/ai/Jedi.cpp) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 177 | 177 | — | 0 |
 | JKX | [src/game/jkx/ai/Jedi.h](../../src/game/jkx/ai/Jedi.h) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 0 | 0 | — | 34 |
 | JKX | [src/game/jkx/ai/JediTactics.h](../../src/game/jkx/ai/JediTactics.h) | [jedi](jkx-jedi-source-inventory.md) | Crosswalk reference | 72 | 72 | — | 3 |
 | JKX | [src/game/jkx/ai/MouseDroid.cpp](../../src/game/jkx/ai/MouseDroid.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
@@ -251,7 +251,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | JKX | [src/game/jkx/camera/MouseCamera.cpp](../../src/game/jkx/camera/MouseCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
 | JKX | [src/game/jkx/camera/MouseCamera.h](../../src/game/jkx/camera/MouseCamera.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 4 |
 | JKX | [src/game/jkx/camera/PlayerViewControl.inl](../../src/game/jkx/camera/PlayerViewControl.inl) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 7 | 5 | — | 0 |
-| JKX | [src/game/jkx/camera/SecurityViewCamera.cpp](../../src/game/jkx/camera/SecurityViewCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 11 | 10 | — | 0 |
+| JKX | [src/game/jkx/camera/SecurityViewCamera.cpp](../../src/game/jkx/camera/SecurityViewCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 11 | 11 | — | 0 |
 | JKX | [src/game/jkx/camera/SecurityViewCamera.h](../../src/game/jkx/camera/SecurityViewCamera.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/entity/FixedBeam.cpp](../../src/game/jkx/entity/FixedBeam.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 5 | 2 | — | 0 |
 | JKX | [src/game/jkx/entity/FixedBeam.h](../../src/game/jkx/entity/FixedBeam.h) | [world](jkx-world-source-inventory.md) | Declarations and data | 0 | 0 | — | 4 |
@@ -290,7 +290,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | JKX | [src/game/jkx/script/PropertyEvents.inl](../../src/game/jkx/script/PropertyEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 7 | 2 | — | 0 |
 | JKX | [src/game/jkx/script/Relay.cpp](../../src/game/jkx/script/Relay.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 5 | 5 | — | 0 |
 | JKX | [src/game/jkx/script/Relay.h](../../src/game/jkx/script/Relay.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 2 |
-| JKX | [src/game/jkx/script/Score.cpp](../../src/game/jkx/script/Score.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 16 | 15 | — | 0 |
+| JKX | [src/game/jkx/script/Score.cpp](../../src/game/jkx/script/Score.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 16 | 16 | — | 0 |
 | JKX | [src/game/jkx/script/Score.h](../../src/game/jkx/script/Score.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 14 |
 | JKX | [src/game/jkx/script/ScriptRunner.cpp](../../src/game/jkx/script/ScriptRunner.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 6 | 6 | — | 0 |
 | JKX | [src/game/jkx/script/ScriptRunner.h](../../src/game/jkx/script/ScriptRunner.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 4 |
@@ -429,7 +429,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | SDK delta | [src/game/AF.h](../../src/game/AF.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 7 | 0 | 2 | 23 |
 | SDK delta | [src/game/Actor.cpp](../../src/game/Actor.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 168 | 5 | 18 | 3 |
 | SDK delta | [src/game/Actor.h](../../src/game/Actor.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 13 | 0 | 2 | 77 |
-| SDK delta | [src/game/Camera.cpp](../../src/game/Camera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 80 | 7 | 17 | 0 |
+| SDK delta | [src/game/Camera.cpp](../../src/game/Camera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 80 | 7 | 16 | 0 |
 | SDK delta | [src/game/Camera.h](../../src/game/Camera.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 11 | 0 | 0 | 18 |
 | SDK delta | [src/game/ClassicLights.cpp](../../src/game/ClassicLights.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 21 | 1 | 1 | 18 |
 | SDK delta | [src/game/Effect.cpp](../../src/game/Effect.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 25 | 1 | 3 | 0 |
@@ -457,7 +457,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | SDK delta | [src/game/Projectile.h](../../src/game/Projectile.h) | [weapon](jkx-weapon-source-inventory.md) | Unreviewed inline definitions | 8 | 0 | 1 | 83 |
 | SDK delta | [src/game/Sound.cpp](../../src/game/Sound.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 17 | 1 | 2 | 0 |
 | SDK delta | [src/game/Sound.h](../../src/game/Sound.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | 0 | 8 |
-| SDK delta | [src/game/Target.cpp](../../src/game/Target.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 74 | 2 | 5 | 0 |
+| SDK delta | [src/game/Target.cpp](../../src/game/Target.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 74 | 3 | 5 | 0 |
 | SDK delta | [src/game/Target.h](../../src/game/Target.h) | [world](jkx-world-source-inventory.md) | Declarations and data | 0 | 0 | 0 | 24 |
 | SDK delta | [src/game/Trigger.cpp](../../src/game/Trigger.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 71 | 2 | 8 | 0 |
 | SDK delta | [src/game/Trigger.h](../../src/game/Trigger.h) | [world](jkx-world-source-inventory.md) | Declarations and data | 0 | 0 | 0 | 40 |
@@ -477,8 +477,8 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | SDK delta | [src/game/ai/AI_events.cpp](../../src/game/ai/AI_events.cpp) | [npc](jkx-npc-source-inventory.md) | Inherited dispatch, include only | 87 | 1 | 0 | 0 |
 | SDK delta | [src/game/ai/AI_pathing.cpp](../../src/game/ai/AI_pathing.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 28 | 2 | 2 | 22 |
 | SDK delta | [src/game/anim/Anim.cpp](../../src/game/anim/Anim.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 61 | 1 | 1 | 24 |
-| SDK delta | [src/game/anim/Anim.h](../../src/game/anim/Anim.h) | [player](jkx-player-source-inventory.md) | Unreviewed inline definitions | 17 | 0 | 6 | 137 |
-| SDK delta | [src/game/anim/Anim_Blend.cpp](../../src/game/anim/Anim_Blend.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 205 | 5 | 14 | 9 |
+| SDK delta | [src/game/anim/Anim.h](../../src/game/anim/Anim.h) | [player](jkx-player-source-inventory.md) | Unreviewed inline definitions | 17 | 0 | 5 | 137 |
+| SDK delta | [src/game/anim/Anim_Blend.cpp](../../src/game/anim/Anim_Blend.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 205 | 6 | 14 | 9 |
 | SDK delta | [src/game/client/ClientEffect.cpp](../../src/game/client/ClientEffect.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 25 | 1 | 1 | 0 |
 | SDK delta | [src/game/client/ClientEffect.h](../../src/game/client/ClientEffect.h) | [presentation](jkx-presentation-source-inventory.md) | Unreviewed inline definitions | 9 | 0 | 2 | 10 |
 | SDK delta | [src/game/client/ClientMoveable.h](../../src/game/client/ClientMoveable.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 2 | 0 | 1 | 17 |

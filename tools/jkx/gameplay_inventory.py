@@ -132,7 +132,9 @@ def index(path):
                 names = [symbol(d) for d in decls] if decls else [symbol(node)]
             for name in names:
                 if name:
-                    entries.append((node.start_point.row + 1, kind, name, node.end_point.row + 1))
+                    # Unexpanded END_CLASS macros may be parsed as part of the next return type.
+                    start = node.child_by_field_name("declarator") if kind == "function" else node
+                    entries.append(((start or node).start_point.row + 1, kind, name, node.end_point.row + 1))
     return sorted(entries)
 
 
@@ -160,7 +162,10 @@ def refresh(report, data, write):
         leaf = name.split("::")[-1]
         candidates = [n for full, n in definitions[path, leaf] if full == name or "::" not in name]
         content = lines(path)
-        if label.startswith(chr(96)) and (line > len(content) or leaf not in content[line - 1]):
+        exact = [n for full, n in definitions[path, leaf] if full == name]
+        if label.startswith(chr(96)) and len(exact) == 1 and leaf in content[exact[0] - 1]:
+            line = exact[0]
+        elif label.startswith(chr(96)) and (line > len(content) or leaf not in content[line - 1]):
             if len(candidates) == 1:
                 line = candidates[0]
             elif re.fullmatch(r"\w+", leaf):
@@ -223,7 +228,7 @@ def disposition(path, group, refs, functions):
             return "Partial via conversion and SDK scripts"
     if group == "Converter":
         return "Conversion input or binding"
-    if not refs and path.endswith((".h", ".hpp")) and group != "Converter" and "/icarus/" not in path:
+    if not refs and path.endswith((".h", ".hpp")):
         return "Unreviewed inline definitions" if functions else "Declarations and data"
     return "Crosswalk reference" if refs else "Indexed only"
 

@@ -33,7 +33,7 @@ struct Actor {
         data = {"actor.cpp": [(2, "function", "Actor::Hit", 2)]}
         report = Path("test.md")
         with patch.object(Path, "is_file", return_value=True), patch.object(
-            audit, "lines", return_value=["", "void Actor::Hit() {}"]
+            audit, "lines", return_value=["// Actor::Hit", "void Actor::Hit() {}"]
         ):
             for line, valid in ((0, False), (1, False), (2, True)):
                 entry = f"[`Actor::Hit`](../../actor.cpp#L{line})"
