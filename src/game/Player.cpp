@@ -5509,6 +5509,9 @@ void idPlayer::UpdateMultiplayerVisibilityEffects( renderEntity_t *headRenderEnt
 	Player_ClearVisibilityEffects( &renderEntity );
 	Player_ClearVisibilityEffects( headRenderEnt );
 	Player_ClearVisibilityEffects( weaponRenderEnt );
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->UpdateMindTrickVisibility( weaponRenderEnt );
+	}
 	if ( weaponRenderEnt != NULL ) {
 		weaponRenderEnt->flatDiffuseFlags = 0;
 	}
@@ -12374,6 +12377,12 @@ void idPlayer::PerformImpulse( int impulse ) {
 		ClientSendEvent( EVENT_IMPULSE, &msg );
 	}
 
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse >= JK2_FORCE_PUSH_IMPULSE &&
+		 impulse <= JK2_MIND_TRICK_IMPULSE ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->ForceImpulse( impulse );
+		return;
+	}
+
 	if ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) {
 		const bool refused = WeaponKeyRefused( impulse );
 		SelectWeapon( impulse, false );
@@ -12775,6 +12784,11 @@ void idPlayer::AdjustSpeed( void ) {
 	}
 
 	float crouchSpeed = pm_crouchspeed.GetFloat();
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
+		const float scale = static_cast<jkxMultiplayerPlayer *>( this )->ForceSpeedScale( );
+		speed *= scale;
+		crouchSpeed *= scale;
+	}
 	if ( IsJK2ForceWorld( ) && CanUseJK2Force( this ) && gameLocal.time < spawnArgs.GetInt( "force_speed_until" ) ) {
 		const float scale = jkx::PlayerForceTimeScale( *this );
 		speed /= scale;

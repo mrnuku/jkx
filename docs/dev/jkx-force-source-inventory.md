@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## JK2MP command ownership
+
+Q4 transports impulses as EVENT_IMPULSE and held actions as button bits. The network player replays recorded impulses only before the server acknowledgement. At 100 ms configured latency speed activated and cancelled once on both sides (45 energy), rejecting a stop after 500 ms. The client replayed 3,487 movement ticks. Heal and targeted effects remain unqualified. Push, pull, grip and mind trick start with the rank-one targeted path. Higher ranks, counter rules, target effects and cast animation parity remain open.
+
 ## Multiplayer prediction ownership
 
 JK2MP bg_pmove.c:665 spends five energy on a 200 ms rank-one or 300 ms higher-rank interval. w_force.c:3671 is commented out. Avoid charging twice. Academy needs separate availability, duration and target rules. Rage, protect, absorb, team heal, team Force, drain and sight have no equivalent in the current Outcast player loadout.

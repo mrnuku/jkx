@@ -15,7 +15,19 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteFloat( jumpStart );
 	msg.WriteBits( jumping, 1 );
 	msg.WriteBits( levitating, 1 );
-	msg.WriteBits( impulseSequence, 1 );
+	msg.WriteLong( speedUntil );
+	msg.WriteLong( speedCancelTime );
+	msg.WriteFloat( speedScale );
+	msg.WriteLong( handUntil );
+	msg.WriteLong( lightningUntil );
+	msg.WriteLong( lightningReady );
+	msg.WriteLong( gripUntil );
+	msg.WriteLong( gripReady );
+	msg.WriteLong( gripDamageTime );
+	msg.WriteLong( gripTarget );
+	msg.WriteLong( trickTarget );
+	msg.WriteLong( trickUntil );
+	msg.WriteLong( forceSequence );
 }
 
 void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
@@ -26,14 +38,26 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	jumpStart		= msg.ReadFloat( );
 	jumping			= msg.ReadBits( 1 ) != 0;
 	levitating		= msg.ReadBits( 1 ) != 0;
-	impulseSequence = msg.ReadBits( 1 );
+	speedUntil		= msg.ReadLong( );
+	speedCancelTime = msg.ReadLong( );
+	speedScale		= msg.ReadFloat( );
+	handUntil		= msg.ReadLong( );
+	lightningUntil	= msg.ReadLong( );
+	lightningReady	= msg.ReadLong( );
+	gripUntil		= msg.ReadLong( );
+	gripReady		= msg.ReadLong( );
+	gripDamageTime	= msg.ReadLong( );
+	gripTarget		= msg.ReadLong( );
+	trickTarget		= msg.ReadLong( );
+	trickUntil		= msg.ReadLong( );
+	forceSequence	= msg.ReadLong( );
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	const int nextLife		  = predicted.life + 1;
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
-	predicted.impulseSequence = ( gameLocal.usercmds[ entityNumber ].flags & UCF_IMPULSE_SEQUENCE ) != 0;
+	localSequence			  = 0;
 	idPlayer::SpawnToPoint( origin, angles );
 }
 
@@ -44,13 +68,23 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	idPlayer::ReadFromSnapshot( msg );
+	const int life = predicted.life;
 	predicted.Read( msg );
+	if ( life != predicted.life || localSequence < predicted.forceSequence ) {
+		localSequence = predicted.forceSequence;
+	}
 }
 
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, const usercmd_t &cmd ) {
 	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
-		predicted.jumping	 = false;
+		predicted.jumping		 = false;
 		predicted.levitating = false;
+		predicted.gripUntil		 = 0;
+		predicted.gripTarget	 = 0;
+		predicted.lightningUntil = 0;
+		predicted.trickUntil	 = 0;
+		predicted.trickTarget	 = 0;
+		predicted.speedUntil	 = 0;
 		return;
 	}
 	const float gravity = physics.GetGravity( ).Length( );
@@ -62,7 +96,10 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, const usercmd_t
 	if ( gameLocal.isClient && !IsLocalClient( ) ) {
 		return;
 	}
-	if ( !predicted.levitating && predicted.forcePower < 100 && predicted.forceRegenTime < gameLocal.time ) {
+	RunHeldPowers( cmd );
+	if ( !predicted.levitating && predicted.trickUntil <= gameLocal.time && predicted.speedUntil <= gameLocal.time &&
+		 predicted.gripUntil == 0 && predicted.lightningUntil == 0 && predicted.forcePower < 100 &&
+		 predicted.forceRegenTime < gameLocal.time ) {
 		predicted.forcePower++;
 		predicted.forceRegenTime = gameLocal.time + 200;
 	}
@@ -99,5 +136,235 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		gameLocal.Printf( "JKX_MOVE client=%d life=%d frame=%d replay=%d up=%d z=%.2f jump=%d force=%d energy=%d\n",
 						  entityNumber, predicted.life, gameLocal.framenum, !gameLocal.isNewFrame, usercmd.upmove,
 						  physics.GetOrigin( ).z, predicted.jumping, predicted.levitating, predicted.forcePower );
+	}
+}
+
+idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {
+	trace_t		 trace;
+	const idVec3 eye = GetEyePosition( );
+	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * range, MASK_SHOT_BOUNDINGBOX, this );
+	if ( trace.fraction >= 1 || trace.c.entityNum < 0 || trace.c.entityNum >= MAX_CLIENTS ) {
+		return NULL;
+	}
+	idPlayer *target = gameLocal.GetClientByNum( trace.c.entityNum );
+	if ( !target || target == this || target->health <= 0 || target->spectating ||
+		 target->GetInstance( ) != GetInstance( ) || ( gameLocal.IsTeamGame( ) && target->team == team ) ) {
+		return NULL;
+	}
+	return target;
+}
+
+// Q4 transmits impulses as reliable events, outside the usercmd delta.
+// Replay the local decision only. Never send another reliable event during replay.
+void jkxMultiplayerPlayer::ForceImpulse( int impulse ) {
+	if ( gameLocal.isClient ) {
+		if ( !IsLocalClient( ) || !gameLocal.isNewFrame ) {
+			return;
+		}
+		impulse_t &pending = impulses[ gameLocal.framenum % 256 ];
+		pending.life	   = predicted.life;
+		pending.frame	   = gameLocal.framenum;
+		pending.value	   = impulse;
+		pending.sequence   = ++localSequence;
+	} else {
+		predicted.forceSequence++;
+	}
+	ApplyForceImpulse( impulse );
+}
+
+float jkxMultiplayerPlayer::ForceSpeedScale( ) {
+	if ( spectating || health <= 0 || noclip ) {
+		return 1.0f;
+	}
+	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame ) {
+		const impulse_t &pending = impulses[ gameLocal.framenum % 256 ];
+		if ( pending.frame == gameLocal.framenum && pending.life == predicted.life &&
+			 pending.sequence > predicted.forceSequence ) {
+			ApplyForceImpulse( pending.value );
+		}
+	}
+	if ( predicted.speedUntil <= gameLocal.time ) {
+		return 1.0f;
+	}
+	const int	rank  = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_speed_level" ) );
+	const float scale = idMath::ClampFloat( 1.2f, 1.0f + rank * 0.25f, predicted.speedScale );
+	if ( !gameLocal.isClient || IsLocalClient( ) ) {
+		predicted.speedScale = GetPlayerPhysics( )->GetLinearVelocity( ).LengthFast( ) < 200 ? 1.0f : scale + 0.005f;
+	}
+	return scale;
+}
+
+void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
+	if ( spectating || health <= 0 || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ||
+		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) {
+		return;
+	}
+	const int now	 = gameLocal.time;
+	int		 &energy = predicted.forcePower;
+	switch ( impulse ) {
+		case 54:
+		case 55: {
+			const bool pull = impulse == 55;
+			const int  rank = spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" );
+			if ( energy < 20 || rank != 1 ) {
+				return;
+			}
+			energy -= 20;
+			predicted.handUntil = now + ( pull ? 400 : 1000 );
+			if ( !gameLocal.isClient ) {
+				idPlayer *target = AimedPlayer( 1024 );
+				if ( target ) {
+					idVec3		dir		 = target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+					const float distance = dir.Normalize( );
+					idVec3		velocity = dir * Max( 16.0f, 256.0f - distance * 0.7f );
+					if ( pull ) {
+						velocity = -velocity;
+					}
+					if ( target->GetPhysics( )->GetLinearVelocity( ).z == 0 ) {
+						velocity.z = Max( 128.0f, velocity.z );
+					}
+					target->GetPhysics( )->SetLinearVelocity( velocity );
+				}
+			}
+			break;
+		}
+		case 56: {
+			const int rank = spawnArgs.GetInt( "force_speed_level" );
+			if ( predicted.speedUntil > now ) {
+				if ( now <= predicted.speedCancelTime ) {
+					return;
+				}
+				predicted.speedUntil = 0;
+			} else if ( rank > 0 && rank <= 3 && energy >= 50 ) {
+				energy -= 50;
+				predicted.speedCancelTime = now + 1500;
+				predicted.speedUntil	  = now + 5000 * ( rank + 1 );
+				predicted.speedScale	  = 2.0f;
+			} else {
+				return;
+			}
+			break;
+		}
+		case 57: {
+			const int rank = spawnArgs.GetInt( "force_heal_level" );
+			if ( health >= inventory.maxHealth || energy < 25 || rank < 1 || rank > 3 ) {
+				return;
+			}
+			energy -= 25;
+			if ( !gameLocal.isClient ) {
+				const int amounts[] = { 0, 10, 25, 50 };
+				health				= Min( inventory.maxHealth, health + amounts[ rank ] );
+			}
+			break;
+		}
+		case 58: {
+			if ( predicted.trickUntil > now || energy < 20 || spawnArgs.GetInt( "force_mindtrick_level" ) != 1 ) {
+				return;
+			}
+			idPlayer *target = AimedPlayer( 256 );
+			if ( !target ) {
+				return;
+			}
+			predicted.trickTarget = gameLocal.GetSpawnId( target );
+			predicted.trickUntil  = now + 20000;
+			predicted.handUntil	  = now + 1000;
+			energy -= 20;
+			break;
+		}
+		default:
+			return;
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_CAST slot=%d life=%d frame=%d replay=%d impulse=%d energy=%d\n", entityNumber,
+						  predicted.life, gameLocal.framenum, !gameLocal.isNewFrame, impulse, energy );
+	}
+}
+
+void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
+	const int now = gameLocal.time;
+	if ( predicted.trickTarget && !gameLocal.isClient ) {
+		idEntityPtr<idPlayer> target;
+		target.SetSpawnId( predicted.trickTarget );
+		idPlayer *viewer = target.GetEntity( );
+		bool	  stop	 = !viewer || viewer->health <= 0 || viewer->spectating || predicted.trickUntil <= now;
+		if ( !stop && now >= predicted.handUntil && ( cmd.buttons & BUTTON_ATTACK ) ) {
+			trace_t sight;
+			gameLocal.TracePoint( this, sight, viewer->GetEyePosition( ), GetEyePosition( ), MASK_OPAQUE, viewer );
+			stop = sight.fraction == 1 || sight.c.entityNum == entityNumber;
+		}
+		if ( stop ) {
+			predicted.trickTarget = 0;
+			predicted.trickUntil  = 0;
+		}
+	}
+	const bool grip		 = ( cmd.buttons & BUTTON_FORCE_GRIP ) != 0;
+	const bool lightning = ( cmd.buttons & BUTTON_FORCE_LIGHTNING ) != 0;
+	if ( predicted.handUntil > now ) {
+		usercmd.buttons &= ~BUTTON_ATTACK;
+		return;
+	}
+	if ( predicted.gripUntil ) {
+		idEntityPtr<idPlayer> target;
+		target.SetSpawnId( predicted.gripTarget );
+		idPlayer *victim = target.GetEntity( );
+		if ( !grip || now >= predicted.gripUntil || !victim || victim != AimedPlayer( 256 ) ) {
+			predicted.gripUntil	 = 0;
+			predicted.gripTarget = 0;
+			predicted.gripReady	 = now + 3000;
+			return;
+		}
+		if ( now > predicted.gripDamageTime ) {
+			predicted.gripDamageTime = now + 1000;
+			if ( !gameLocal.isClient ) {
+				victim->Damage( this, this, viewAngles.ToForward( ), "damage_force_grip", 2, INVALID_JOINT );
+			}
+		}
+	} else if ( grip && !predicted.lightningUntil && predicted.forcePower >= 30 && now >= predicted.gripReady &&
+				spawnArgs.GetInt( "force_grip_level" ) == 1 ) {
+		idPlayer *target = AimedPlayer( 256 );
+		if ( target ) {
+			predicted.gripTarget = gameLocal.GetSpawnId( target );
+			predicted.gripUntil	 = now + 5000;
+			predicted.forcePower -= 30;
+		}
+	}
+	if ( predicted.gripUntil ) {
+		usercmd.buttons &= ~BUTTON_ATTACK;
+		return;
+	}
+	const int rank = spawnArgs.GetInt( "force_lightning_level" );
+	if ( lightning && now >= predicted.lightningReady && rank > 0 && predicted.forcePower >= 25 &&
+		 ( !predicted.lightningUntil || rank > 1 ) ) {
+		predicted.lightningUntil = now + 500;
+	}
+	if ( predicted.lightningUntil ) {
+		if ( predicted.lightningUntil < now || predicted.forcePower < 25 ) {
+			predicted.lightningUntil = 0;
+			predicted.lightningReady = now + ( rank < 2 ? 3000 : 1500 );
+			return;
+		}
+		usercmd.buttons &= ~BUTTON_ATTACK;
+		predicted.forcePower--;
+		if ( !gameLocal.isClient ) {
+			idPlayer *victim = AimedPlayer( 2048 );
+			if ( victim ) {
+				victim->Damage( this, this, viewAngles.ToForward( ), "damage_force_lightning",
+								1 + gameLocal.random.RandomInt( 2 ), INVALID_JOINT );
+			}
+		}
+	}
+}
+
+void jkxMultiplayerPlayer::UpdateMindTrickVisibility( renderEntity_t *weaponRender ) {
+	idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( !viewer || viewer == this ) {
+		return;
+	}
+	const bool hidden					 = health > 0 && !spectating && predicted.trickUntil > gameLocal.time &&
+										   predicted.trickTarget == gameLocal.GetSpawnId( viewer );
+	const int  suppress					 = hidden ? viewer->entityNumber + 1 : entityNumber + 1;
+	renderEntity.suppressSurfaceInViewID = suppress;
+	if ( weaponRender ) {
+		weaponRender->suppressSurfaceInViewID = suppress;
 	}
 }
