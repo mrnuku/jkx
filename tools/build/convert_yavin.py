@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import re
 import struct
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -224,11 +225,136 @@ def publish(game):
     print(len(paths), "files published", receipt)
 
 
+def scene_file(key):
+    return key.startswith(("maps/jk3/yavin1.", "models/jk3/map_objects/", "materials/jk3/md3_",
+                           "materials/jk3/yavin1", "textures/jk3/md3_", "textures/jk3/yavin1"))
+
+
+def model_dependencies(game, meshes, installed=None):
+    """Resolve the generated LWO material tags and their image bindings."""
+    stems = set()
+    for mesh in meshes:
+        stems.update(re.findall(rb"textures/jk3/(md3_[0-9a-f]+_md3_\d+)/material\0", mesh.read_bytes()))
+    required = set()
+    for raw in stems:
+        stem = raw.decode("ascii")
+        key = f"materials/jk3/{stem}.mtr"
+        required.add(key)
+        path = game / key
+        if installed and (installed / key).exists():
+            path = installed / key
+        material = path.read_text(encoding="utf-8")
+        required.update(re.findall(rf'textures/jk3/{stem}/[\w.-]+\.(?:tga|png|jpg|dds)\b', material))
+    return required
+
+
+def publish_dependencies():
+    """Finish an incremental model publication from its verified installed mesh names."""
+    installed = RUNTIME / "jkx"
+    game = PROFILE / "jkx"
+    previous = json.loads(PUBLICATION.read_text(encoding="utf-8"))
+    meshes = [installed / key for key in previous if scene_file(key) and key.endswith(".lwo")]
+    for mesh in meshes:
+        if sha256(mesh.read_bytes()).hexdigest() != previous[mesh.relative_to(installed).as_posix()]:
+            raise FileExistsError(mesh)
+    required = model_dependencies(game, meshes, installed)
+    additions = sorted(required - previous.keys())
+    for key in additions:
+        source = game / key
+        require_file(source)
+        if source.resolve() != source or (installed / key).exists() or (installed / key).resolve() != installed / key:
+            raise FileExistsError(key)
+        previous[key] = sha256(source.read_bytes()).hexdigest()
+    if additions:
+        promote_scene(game, installed, additions, previous)
+    print("Verified", len(required), "model dependencies, published", additions)
+
+
+def promote_scene(game, installed, keys, previous):
+    promoted = []
+    try:
+        for key in keys:
+            source = game / key
+            previous[key] = sha256(source.read_bytes()).hexdigest()
+            (installed / key).parent.mkdir(parents=True, exist_ok=True)
+            source.replace(installed / key)
+            promoted.append(key)
+        receipt = PUBLICATION.with_suffix(".pending")
+        receipt.write_text(json.dumps(previous, indent=2, sort_keys=True), encoding="utf-8")
+        receipt.replace(PUBLICATION)
+    except BaseException:
+        for key in reversed(promoted):
+            (installed / key).replace(game / key)
+        raise
+
+
+def refresh_scene(args):
+    """The converter refuses existing VFS outputs. Park verified scene files until publication succeeds."""
+    previous = json.loads(PUBLICATION.read_text(encoding="utf-8"))
+    installed = RUNTIME / "jkx"
+    game = PROFILE / "jkx"
+    pending = PROFILE / "yavin1-refresh"
+    owned = [key for key in previous if scene_file(key)]
+    if not owned or pending.exists():
+        raise ValueError(f"Check scene ownership and pending refresh at {pending}")
+    for key in owned:
+        path = installed / key
+        if ".." in Path(key).parts or path.resolve() != path or (game / key).exists():
+            raise FileExistsError(path)
+        if sha256(path.read_bytes()).hexdigest() != previous[key]:
+            raise FileExistsError(f"Edited scene file {path}")
+    metadata = [p for p in (game / "source/jk3").glob("*") if p.name.startswith(("md3_", "yavin1_"))]
+    metadata += list((game / "reports/jk3").glob("yavin1.*"))
+    if any((game / "models/jk3/map_objects").rglob("*.lwo")):
+        raise FileExistsError("Pending Academy model conversion")
+    parked = []
+    try:
+        for path in [installed / key for key in owned] + metadata:
+            if path.resolve() != path or not path.is_file():
+                raise FileExistsError(path)
+            target = pending / path.relative_to(installed if path.is_relative_to(installed) else game)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(target)
+            parked.append((target, path))
+        for step in ("scene", "scripts", "compile", "grid"):
+            subprocess.run([sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy), step], check=True)
+        if sha256((game / SCRIPT_KEY).read_bytes()).hexdigest() != json.loads(PENDING.read_text())[SCRIPT_KEY]:
+            raise ValueError("Script changed after conversion")
+        # A newly recovered or rescaled MD3 can introduce another native mesh.
+        for mesh in (game / "models/jk3/map_objects").rglob("*.lwo"):
+            key = mesh.relative_to(game).as_posix()
+            if key not in previous:
+                owned.append(key)
+        bindings = model_dependencies(game, (game / key for key in owned if key.endswith(".lwo")))
+        owned.extend(sorted(bindings - previous.keys()))
+        for key in owned:
+            require_file(game / key)
+            if (game / key).resolve() != game / key or (installed / key).exists():
+                raise FileExistsError(key)
+        promote_scene(game, installed, owned, previous)
+    except BaseException:
+        for saved, path in reversed(parked):
+            if path.exists() and path.is_relative_to(installed):
+                raise FileExistsError(f"New file during refresh, prior copy preserved at {saved}")
+            saved.replace(path)
+        raise
+    else:
+        for saved, path in parked:
+            saved.unlink()
+        print("Refreshed", len(owned), "Yavin scene files")
+    finally:
+        if pending.exists():
+            for directory in sorted(pending.rglob("*"), reverse=True):
+                if directory.is_dir():
+                    directory.rmdir()
+            pending.rmdir()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     args = parser.parse_args()
     base = args.academy.resolve(strict=True)
@@ -246,6 +372,16 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "dependencies":
+        if args.map != "yavin1":
+            parser.error("Only yavin1 has a publication receipt")
+        publish_dependencies()
+        return
+    if args.step == "refresh":
+        if args.map != "yavin1":
+            parser.error("Only yavin1 has a publication receipt")
+        refresh_scene(args)
+        return
     if args.step == "scripts":
         report = inventory(args.map, members, maps)
         command = []

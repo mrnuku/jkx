@@ -1,7 +1,9 @@
 """Staged, muted single-process JKX title test. Uses only the dedicated automation profile."""
 import argparse
+import math
 from pathlib import Path
 import re
+import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,11 +59,75 @@ void exercise() {
 """
 
 
+def check_yavin_terrain(bsp, scene):
+    """Match the two retail terrain shaders to their editable source sides, including unlinked ones."""
+    data = bsp.read_bytes()
+    if data[:4] != b"RBSP":
+        raise ValueError(bsp)
+
+    def lump(number, layout):
+        offset, length = struct.unpack_from("<ii", data, 8 + 8 * number)
+        return list(struct.iter_unpack(layout, data[offset:offset + length]))
+
+    shaders = lump(1, "<64s8x")
+    brushes = lump(8, "<iii")
+    sides = lump(9, "<iii")
+    text = scene.with_suffix(".map").read_text(encoding="utf-8")
+    blocks = re.split(r"^// source brush (\d+)\s*$", text, flags=re.MULTILINE)
+    converted = dict(zip(map(int, blocks[1::2]), blocks[2::2]))
+    proc = scene.with_suffix(".proc").read_text(encoding="utf-8")
+    for name in ("ground_Phong_vertex", "ground_grasssprite_Phong_vertex"):
+        shader = next(i for i, (raw,) in enumerate(shaders)
+                      if raw.rstrip(b"\0").decode() == "textures/yavin/" + name)
+        material = f'"textures/jk3/yavin1_m{shader}/material"'
+        total = 0
+        for index, (first, count, _) in enumerate(brushes):
+            expected = sum(q == shader for _, q, _ in sides[first:first + count])
+            if expected and converted.get(index, "").count(material) != expected:
+                raise RuntimeError(f"Incorrect {name} assignment on brush {index}")
+            total += expected
+        if not total or material not in proc:
+            raise RuntimeError(f"Missing compiled {name}")
+        print(name, total, "brush sides")
+
+    # The retail bank and rock use ymix in the BSP and ymix_b on their MD3s.
+    # Check actual transformed model vertices, independently of converter IDs.
+    vertices = lump(10, "<3f68x")
+    surfaces = lump(13, "<5i128x")
+    expected = {}
+    for number, (shader, _, kind, first, count) in enumerate(surfaces):
+        if kind == 3 and shaders[shader][0].rstrip(bytes(1)) == b"models/map_objects/yavin/ymix" and count in (107, 121):
+            expected[number] = vertices[first:first + count]
+    if len(expected) != 19:
+        raise ValueError("Unexpected retail Yavin bank and rock inventory")
+    for block in re.findall(r'"name" "baked_md3_\d+"[^}]*', text):
+        fields = dict(re.findall(r'"(\w+)" "([^"]+)"', block))
+        if not fields["model"].startswith(("models/jk3/map_objects/yavin/y_bank_b", "models/jk3/map_objects/yavin/rock_b")):
+            continue
+        model = (scene.parents[2] / fields["model"]).read_bytes()
+        offset = model.index(b"PNTS") + 4
+        size, = struct.unpack_from(">I", model, offset)
+        origin = list(map(float, fields["origin"].split()))
+        axis = list(map(float, fields["rotation"].split()))
+        points = [tuple(origin[i] + x * axis[i] + y * axis[i + 3] + z * axis[i + 6] for i in range(3))
+                  for x, z, y in struct.iter_unpack(">3f", model[offset + 4:offset + 4 + size])]
+        for number, retail in expected.items():
+            if len(points) == len(retail) and all(any(math.dist(p, q) <= 0.03125 for q in points) for p in retail):
+                del expected[number]
+                break
+    if expected:
+        raise RuntimeError(f"Missing retail bank or rock placements {sorted(expected)}")
+    print("19 bank and rock placements verified")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--switch", action="store_true")
+    parser.add_argument("--terrain-bsp", type=Path, help="Check the staged ground against the original Yavin1 RBSP")
     args = parser.parse_args()
+    if args.terrain_bsp:
+        check_yavin_terrain(args.terrain_bsp, RUNTIME / "jkx/maps/jk3/yavin1")
     cfg = PROFILE / "jkx/configs/academy_check.cfg"
     fixture = PROFILE / "jkx/configs/academy_check.script"
     label = "title-switch" if args.switch else "title-mixed"
