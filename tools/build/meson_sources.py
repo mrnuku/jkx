@@ -200,6 +200,7 @@ GAME_SOURCE_GLOBS = [
     "game/vehicle/*.cpp",
     "game/weapon/*.cpp",
     "game/jkx/*/*.cpp",
+    "game/jkx/*/*/*.cpp",
 ]
 
 LEGACY_WIN32_SOURCES = {

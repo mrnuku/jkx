@@ -7881,7 +7881,7 @@ void idPlayer::GiveObjective( const char *title, const char *text, const char *s
 	}
 }
 
-#include "jkx/script/Objectives.inl"
+#include "jkx/sp/script/Objectives.inl"
 
 /*
 ===============
@@ -19437,9 +19437,9 @@ void idPlayer::Event_SetArmor( float newArmor ) {
 
 #include "jkx/weapon/PlayerSaber.inl"
 
-#include "jkx/script/PlayerEvents.inl"
+#include "jkx/sp/script/PlayerEvents.inl"
 
-#include "jkx/camera/PlayerViewControl.inl"
+#include "jkx/sp/camera/PlayerViewControl.inl"
 
 void idPlayer::Event_GetArmor( ) {
 	idThread::ReturnFloat( inventory.armor );

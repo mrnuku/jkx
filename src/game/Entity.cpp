@@ -5870,13 +5870,13 @@ void idEntity::Event_InterrogatorPoison( ) {
 	}
 }
 
-#include "jkx/script/TargetEvents.inl"
+#include "jkx/sp/script/TargetEvents.inl"
 
-#include "jkx/script/VariableEvents.inl"
+#include "jkx/sp/script/VariableEvents.inl"
 
-#include "jkx/script/PropertyEvents.inl"
+#include "jkx/sp/script/PropertyEvents.inl"
 
-#include "jkx/script/AffectEvents.inl"
+#include "jkx/sp/script/AffectEvents.inl"
 
 // RAVEN BEGIN
 // jshepard: added

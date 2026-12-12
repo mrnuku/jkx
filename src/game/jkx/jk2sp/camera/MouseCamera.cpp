@@ -1,7 +1,7 @@
-#include "../../Game_local.h"
+#include "../../../Game_local.h"
 #include "MouseCamera.h"
-#include "../ai/MouseDroid.h"
-#include "../ai/GroundDroid.h"
+#include "../../ai/MouseDroid.h"
+#include "../../ai/GroundDroid.h"
 
 
 CLASS_DECLARATION( idCamera, jkxMouseCamera )

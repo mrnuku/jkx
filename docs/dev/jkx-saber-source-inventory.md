@@ -1157,7 +1157,7 @@ Declaration, data table or other file-level reference.
 | 18 | [`idPlayer::TrySaberMeleeParry`](../../src/game/jkx/weapon/PlayerSaber.inl#L18) | Calls [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472), [`idPlayer::TrySaberGuard`](../../src/game/jkx/weapon/PlayerSaber.inl#L1) |
 | 49 | [`idPlayer::StartSaberAttackPose`](../../src/game/jkx/weapon/PlayerSaber.inl#L49) | [M002](#m002), [M016](#m016) · Retained · SDK integration |
 | 69 | [`idPlayer::StopSaberAttackPose`](../../src/game/jkx/weapon/PlayerSaber.inl#L69) | [M016](#m016) · Retained · SDK integration |
-| 1 | [`idPlayer::Event_SetActor`](../../src/game/jkx/script/PlayerEvents.inl#L1) | — |
+| 1 | [`idPlayer::Event_SetActor`](../../src/game/jkx/sp/script/PlayerEvents.inl#L1) | — |
 | 21773 | [`idPlayer::Event_GuiltDeath`](../../src/game/Player.cpp#L21773) | — |
 | 21898 | [`idPlayer::CanShowWeaponViewmodel`](../../src/game/Player.cpp#L21898) | — |
 | 22813 | [`idPlayer::GetSpawnClassname`](../../src/game/Player.cpp#L22813) | — |

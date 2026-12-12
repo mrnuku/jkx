@@ -899,11 +899,6 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/ai/StormtrooperTactics.h](../../src/game/jkx/ai/StormtrooperTactics.h) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
 | JKX | [src/game/jkx/ai/Waypoints.cpp](../../src/game/jkx/ai/Waypoints.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 9 | 9 | — | 4 |
 | JKX | [src/game/jkx/ai/Waypoints.h](../../src/game/jkx/ai/Waypoints.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| JKX | [src/game/jkx/camera/MouseCamera.cpp](../../src/game/jkx/camera/MouseCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
-| JKX | [src/game/jkx/camera/MouseCamera.h](../../src/game/jkx/camera/MouseCamera.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 4 |
-| JKX | [src/game/jkx/camera/PlayerViewControl.inl](../../src/game/jkx/camera/PlayerViewControl.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 7 | 5 | — | 0 |
-| JKX | [src/game/jkx/camera/SecurityViewCamera.cpp](../../src/game/jkx/camera/SecurityViewCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 11 | 11 | — | 0 |
-| JKX | [src/game/jkx/camera/SecurityViewCamera.h](../../src/game/jkx/camera/SecurityViewCamera.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/entity/FixedBeam.cpp](../../src/game/jkx/entity/FixedBeam.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 5 | 3 | — | 0 |
 | JKX | [src/game/jkx/entity/FixedBeam.h](../../src/game/jkx/entity/FixedBeam.h) | [world](jkx-world-source-inventory.md) | Declarations and data | 0 | 0 | — | 4 |
 | JKX | [src/game/jkx/entity/FloorStation.cpp](../../src/game/jkx/entity/FloorStation.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 3 | 2 | — | 0 |
@@ -933,22 +928,27 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/gamesys/Roll.inl](../../src/game/jkx/gamesys/Roll.inl) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldContact.h](../../src/game/jkx/gamesys/ShieldContact.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldImpact.inl](../../src/game/jkx/gamesys/ShieldImpact.inl) | [combat](jkx-combat-source-inventory.md) | Crosswalk reference | 3 | 2 | — | 0 |
-| JKX | [src/game/jkx/script/AffectEvents.inl](../../src/game/jkx/script/AffectEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 9 | 5 | — | 0 |
-| JKX | [src/game/jkx/script/CinematicMusic.cpp](../../src/game/jkx/script/CinematicMusic.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
-| JKX | [src/game/jkx/script/CinematicMusic.h](../../src/game/jkx/script/CinematicMusic.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| JKX | [src/game/jkx/script/CinematicSpawner.cpp](../../src/game/jkx/script/CinematicSpawner.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
-| JKX | [src/game/jkx/script/CinematicSpawner.h](../../src/game/jkx/script/CinematicSpawner.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 1 |
-| JKX | [src/game/jkx/script/Objectives.inl](../../src/game/jkx/script/Objectives.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 2 | 2 | — | 0 |
-| JKX | [src/game/jkx/script/PlayerEvents.inl](../../src/game/jkx/script/PlayerEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
-| JKX | [src/game/jkx/script/PropertyEvents.inl](../../src/game/jkx/script/PropertyEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 2 | — | 0 |
-| JKX | [src/game/jkx/script/Relay.cpp](../../src/game/jkx/script/Relay.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 5 | 5 | — | 0 |
-| JKX | [src/game/jkx/script/Relay.h](../../src/game/jkx/script/Relay.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 2 |
-| JKX | [src/game/jkx/script/Score.cpp](../../src/game/jkx/script/Score.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 16 | 16 | — | 0 |
-| JKX | [src/game/jkx/script/Score.h](../../src/game/jkx/script/Score.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 14 |
-| JKX | [src/game/jkx/script/ScriptRunner.cpp](../../src/game/jkx/script/ScriptRunner.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 6 | 6 | — | 0 |
-| JKX | [src/game/jkx/script/ScriptRunner.h](../../src/game/jkx/script/ScriptRunner.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 4 |
-| JKX | [src/game/jkx/script/TargetEvents.inl](../../src/game/jkx/script/TargetEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 3 | 1 | — | 0 |
-| JKX | [src/game/jkx/script/VariableEvents.inl](../../src/game/jkx/script/VariableEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 5 | 3 | — | 0 |
+| JKX | [src/game/jkx/jk2sp/camera/MouseCamera.cpp](../../src/game/jkx/jk2sp/camera/MouseCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
+| JKX | [src/game/jkx/jk2sp/camera/MouseCamera.h](../../src/game/jkx/jk2sp/camera/MouseCamera.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 4 |
+| JKX | [src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 11 | 11 | — | 0 |
+| JKX | [src/game/jkx/jk2sp/camera/SecurityViewCamera.h](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
+| JKX | [src/game/jkx/jk2sp/script/CinematicMusic.cpp](../../src/game/jkx/jk2sp/script/CinematicMusic.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
+| JKX | [src/game/jkx/jk2sp/script/CinematicMusic.h](../../src/game/jkx/jk2sp/script/CinematicMusic.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
+| JKX | [src/game/jkx/jk2sp/script/Score.cpp](../../src/game/jkx/jk2sp/script/Score.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 16 | 16 | — | 0 |
+| JKX | [src/game/jkx/jk2sp/script/Score.h](../../src/game/jkx/jk2sp/script/Score.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 14 |
+| JKX | [src/game/jkx/sp/camera/PlayerViewControl.inl](../../src/game/jkx/sp/camera/PlayerViewControl.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 7 | 5 | — | 0 |
+| JKX | [src/game/jkx/sp/script/AffectEvents.inl](../../src/game/jkx/sp/script/AffectEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 9 | 5 | — | 0 |
+| JKX | [src/game/jkx/sp/script/CinematicSpawner.cpp](../../src/game/jkx/sp/script/CinematicSpawner.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 4 | 4 | — | 0 |
+| JKX | [src/game/jkx/sp/script/CinematicSpawner.h](../../src/game/jkx/sp/script/CinematicSpawner.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 1 |
+| JKX | [src/game/jkx/sp/script/Objectives.inl](../../src/game/jkx/sp/script/Objectives.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 2 | 2 | — | 0 |
+| JKX | [src/game/jkx/sp/script/PlayerEvents.inl](../../src/game/jkx/sp/script/PlayerEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
+| JKX | [src/game/jkx/sp/script/PropertyEvents.inl](../../src/game/jkx/sp/script/PropertyEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 2 | — | 0 |
+| JKX | [src/game/jkx/sp/script/Relay.cpp](../../src/game/jkx/sp/script/Relay.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 5 | 5 | — | 0 |
+| JKX | [src/game/jkx/sp/script/Relay.h](../../src/game/jkx/sp/script/Relay.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 2 |
+| JKX | [src/game/jkx/sp/script/ScriptRunner.cpp](../../src/game/jkx/sp/script/ScriptRunner.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 6 | 6 | — | 0 |
+| JKX | [src/game/jkx/sp/script/ScriptRunner.h](../../src/game/jkx/sp/script/ScriptRunner.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 4 |
+| JKX | [src/game/jkx/sp/script/TargetEvents.inl](../../src/game/jkx/sp/script/TargetEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 3 | 1 | — | 0 |
+| JKX | [src/game/jkx/sp/script/VariableEvents.inl](../../src/game/jkx/sp/script/VariableEvents.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 5 | 3 | — | 0 |
 | JKX | [src/game/jkx/vehicle/Emplaced.cpp](../../src/game/jkx/vehicle/Emplaced.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 9 | 2 | — | 0 |
 | JKX | [src/game/jkx/vehicle/Emplaced.h](../../src/game/jkx/vehicle/Emplaced.h) | [world](jkx-world-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/vehicle/WeaponEmplaced.cpp](../../src/game/jkx/vehicle/WeaponEmplaced.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 4 | 2 | — | 0 |
@@ -1177,8 +1177,6 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `ai/PortableSentry.h` [`Ammo`](../../src/game/jkx/ai/PortableSentry.h#L14), [`Owner`](../../src/game/jkx/ai/PortableSentry.h#L18)
 - `ai/Sentry.cpp` [`jkxSentry::OnDeath`](../../src/game/jkx/ai/Sentry.cpp#L165)
 - `ai/Sentry.h` [`CheckActions`](../../src/game/jkx/ai/Sentry.h#L17)
-- `camera/MouseCamera.h` [`GetViewEntity`](../../src/game/jkx/camera/MouseCamera.h#L16)
-- `camera/PlayerViewControl.inl` [`idPlayer::ClearSecurityCamera`](../../src/game/jkx/camera/PlayerViewControl.inl#L23), [`idPlayer::ApplyRemoteMouseInput`](../../src/game/jkx/camera/PlayerViewControl.inl#L86)
 - `entity/FixedBeam.cpp` [`jkxFixedBeam::Spawn`](../../src/game/jkx/entity/FixedBeam.cpp#L11), [`jkxFixedBeam::Restore`](../../src/game/jkx/entity/FixedBeam.cpp#L32)
 - `entity/FloorStation.cpp` [`jkxFloorStation::Spawn`](../../src/game/jkx/entity/FloorStation.cpp#L14)
 - `entity/HallTrailPulse.cpp` [`jkxHallTrailPulse::Start`](../../src/game/jkx/entity/HallTrailPulse.cpp#L14), [`jkxHallTrailPulse::BelongsTo`](../../src/game/jkx/entity/HallTrailPulse.cpp#L24), [`jkxHallTrailPulse::Restore`](../../src/game/jkx/entity/HallTrailPulse.cpp#L37)
@@ -1193,10 +1191,12 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `gamesys/PlayerAnimation.inl` [`JK2MoveDirection`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L19), [`JK2MoveDirectionIndex`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L26), [`idPlayer::StartUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L72), [`idPlayer::UpdateUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L84), [`idPlayer::UpdateForcePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L115)
 - `gamesys/ShieldContact.h` [`ShieldContactPoint`](../../src/game/jkx/gamesys/ShieldContact.h#L4)
 - `gamesys/ShieldImpact.inl` [`idPlayerView::FreeShieldShell`](../../src/game/jkx/gamesys/ShieldImpact.inl#L30)
-- `script/AffectEvents.inl` [`idEntity::Event_ScriptSignal`](../../src/game/jkx/script/AffectEvents.inl#L16), [`idEntity::Event_InsertLoopClear`](../../src/game/jkx/script/AffectEvents.inl#L40), [`idEntity::Event_GetLocation`](../../src/game/jkx/script/AffectEvents.inl#L57), [`idEntity::Event_FlushActor`](../../src/game/jkx/script/AffectEvents.inl#L127)
-- `script/PropertyEvents.inl` [`idEntity::Event_SetActorUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L1), [`idEntity::Event_SetBrushFrame`](../../src/game/jkx/script/PropertyEvents.inl#L30), [`idEntity::Event_CrystalProperty`](../../src/game/jkx/script/PropertyEvents.inl#L49), [`idEntity::Event_MakeNonSolid`](../../src/game/jkx/script/PropertyEvents.inl#L70), [`idEntity::Event_SetBrushVisible`](../../src/game/jkx/script/PropertyEvents.inl#L80), [`idEntity::Event_NavGoalUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L103)
-- `script/TargetEvents.inl` [`idEntity::Event_RemoveNamedTarget`](../../src/game/jkx/script/TargetEvents.inl#L9), [`idEntity::Event_Kill`](../../src/game/jkx/script/TargetEvents.inl#L55)
-- `script/VariableEvents.inl` [`FloatVarKey`](../../src/game/jkx/script/VariableEvents.inl#L1), [`idEntity::Event_TestFloatVar`](../../src/game/jkx/script/VariableEvents.inl#L97)
+- `jk2sp/camera/MouseCamera.h` [`GetViewEntity`](../../src/game/jkx/jk2sp/camera/MouseCamera.h#L16)
+- `sp/camera/PlayerViewControl.inl` [`idPlayer::ClearSecurityCamera`](../../src/game/jkx/sp/camera/PlayerViewControl.inl#L23), [`idPlayer::ApplyRemoteMouseInput`](../../src/game/jkx/sp/camera/PlayerViewControl.inl#L86)
+- `sp/script/AffectEvents.inl` [`idEntity::Event_ScriptSignal`](../../src/game/jkx/sp/script/AffectEvents.inl#L16), [`idEntity::Event_InsertLoopClear`](../../src/game/jkx/sp/script/AffectEvents.inl#L40), [`idEntity::Event_GetLocation`](../../src/game/jkx/sp/script/AffectEvents.inl#L57), [`idEntity::Event_FlushActor`](../../src/game/jkx/sp/script/AffectEvents.inl#L127)
+- `sp/script/PropertyEvents.inl` [`idEntity::Event_SetActorUnsupported`](../../src/game/jkx/sp/script/PropertyEvents.inl#L1), [`idEntity::Event_SetBrushFrame`](../../src/game/jkx/sp/script/PropertyEvents.inl#L30), [`idEntity::Event_CrystalProperty`](../../src/game/jkx/sp/script/PropertyEvents.inl#L49), [`idEntity::Event_MakeNonSolid`](../../src/game/jkx/sp/script/PropertyEvents.inl#L70), [`idEntity::Event_SetBrushVisible`](../../src/game/jkx/sp/script/PropertyEvents.inl#L80), [`idEntity::Event_NavGoalUnsupported`](../../src/game/jkx/sp/script/PropertyEvents.inl#L103)
+- `sp/script/TargetEvents.inl` [`idEntity::Event_RemoveNamedTarget`](../../src/game/jkx/sp/script/TargetEvents.inl#L9), [`idEntity::Event_Kill`](../../src/game/jkx/sp/script/TargetEvents.inl#L55)
+- `sp/script/VariableEvents.inl` [`FloatVarKey`](../../src/game/jkx/sp/script/VariableEvents.inl#L1), [`idEntity::Event_TestFloatVar`](../../src/game/jkx/sp/script/VariableEvents.inl#L97)
 - `vehicle/Emplaced.cpp` [`jkxEmplaced::Spawn`](../../src/game/jkx/vehicle/Emplaced.cpp#L12), [`jkxEmplaced::SetPowered`](../../src/game/jkx/vehicle/Emplaced.cpp#L51), [`jkxEmplaced::GetEyePosition`](../../src/game/jkx/vehicle/Emplaced.cpp#L97), [`jkxEmplaced::GetNominalShotRay`](../../src/game/jkx/vehicle/Emplaced.cpp#L116), [`jkxEmplaced::Damage`](../../src/game/jkx/vehicle/Emplaced.cpp#L122), [`jkxEmplaced::Killed`](../../src/game/jkx/vehicle/Emplaced.cpp#L135), [`jkxEmplaced::Event_Mount`](../../src/game/jkx/vehicle/Emplaced.cpp#L147)
 - `vehicle/WeaponEmplaced.cpp` [`jkxWeaponEmplaced::Spawn`](../../src/game/jkx/vehicle/WeaponEmplaced.cpp#L9), [`jkxWeaponEmplaced::RunPostPhysics`](../../src/game/jkx/vehicle/WeaponEmplaced.cpp#L21)
 - `weapon/ArsenalPickupPolicy.h` [`ArsenalPickupPolicy`](../../src/game/jkx/weapon/ArsenalPickupPolicy.h#L18), [`PlanArsenalPickup`](../../src/game/jkx/weapon/ArsenalPickupPolicy.h#L32), [`ArsenalPickupExcluded`](../../src/game/jkx/weapon/ArsenalPickupPolicy.h#L48)
