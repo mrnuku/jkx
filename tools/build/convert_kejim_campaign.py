@@ -894,7 +894,9 @@ def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None
 
     cfg = profile / "jkx/configs" / f"campaign_{kind}_grid_bake.cfg"
     marker = f"JKX_CAMPAIGN_{kind.upper()}_GRID_END"
-    commands = (f"devmap {scene}", "wait 160", "set g_stopTime 1", f"bakeLightGrids force {settings}",
+    # Published grids are parked before a refresh. A forced bake could delete
+    # a different map's published pack if a mission exit runs during the wait.
+    commands = (f"devmap {scene}", "wait 160", "set g_stopTime 1", f"bakeLightGrids {settings}",
                 "set g_stopTime 0", f"echo {marker}", "quit", "")
     with cfg.open("x", encoding="ascii") as stream:
         stream.write("\n".join(commands))
