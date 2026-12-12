@@ -478,7 +478,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | SDK delta | [src/game/ai/AI_pathing.cpp](../../src/game/ai/AI_pathing.cpp) | [npc](jkx-npc-source-inventory.md) | Indexed only | 28 | 0 | 2 | 23 |
 | SDK delta | [src/game/anim/Anim.cpp](../../src/game/anim/Anim.cpp) | [player](jkx-player-source-inventory.md) | Indexed only | 61 | 0 | 1 | 24 |
 | SDK delta | [src/game/anim/Anim.h](../../src/game/anim/Anim.h) | [player](jkx-player-source-inventory.md) | Indexed only | 17 | 0 | 6 | 320 |
-| SDK delta | [src/game/anim/Anim_Blend.cpp](../../src/game/anim/Anim_Blend.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 205 | 2 | 14 | 9 |
+| SDK delta | [src/game/anim/Anim_Blend.cpp](../../src/game/anim/Anim_Blend.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 205 | 4 | 14 | 9 |
 | SDK delta | [src/game/client/ClientEffect.cpp](../../src/game/client/ClientEffect.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 25 | 1 | 1 | 0 |
 | SDK delta | [src/game/client/ClientEffect.h](../../src/game/client/ClientEffect.h) | [presentation](jkx-presentation-source-inventory.md) | Indexed only | 9 | 0 | 2 | 32 |
 | SDK delta | [src/game/client/ClientMoveable.h](../../src/game/client/ClientMoveable.h) | [systems](jkx-systems-source-inventory.md) | Indexed only | 2 | 0 | 1 | 34 |

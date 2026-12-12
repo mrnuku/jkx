@@ -3201,12 +3201,17 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 				return false;
 			}
 		} else if ( token == "mesh" ) {
+			const int inheritedCount = numDefaultAnims;
 			for ( int index = numDefaultAnims - 1; index >= 0; --index ) {
 				if ( anims[ index ]->IsLibraryAnim( ) ) {
 					delete anims[ index ];
 					anims.RemoveIndex( index );
 					--numDefaultAnims;
 				}
+			}
+			if ( numDefaultAnims != inheritedCount ) {
+				// Removing inherited clips shifts the indices used by both name lookups.
+				RebuildAnimHashes( );
 			}
 			if( !src.ReadToken( &token2 ) ) {
 				src.Warning( "Unexpected end of file" );
