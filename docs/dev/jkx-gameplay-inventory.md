@@ -264,6 +264,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/entity/MovingBeamTarget.h](../../src/game/jkx/entity/MovingBeamTarget.h) | world | 0 | 18 |
 | JKX | [src/game/jkx/entity/SeveredLimb.cpp](../../src/game/jkx/entity/SeveredLimb.cpp) | combat | 13 | 8 |
 | JKX | [src/game/jkx/entity/SeveredLimb.h](../../src/game/jkx/entity/SeveredLimb.h) | combat | 0 | 22 |
+| JKX | [src/game/jkx/entity/StationPolicy.h](../../src/game/jkx/entity/StationPolicy.h) | world | 3 | 0 |
 | JKX | [src/game/jkx/gamesys/ClassicDatapad.inl](../../src/game/jkx/gamesys/ClassicDatapad.inl) | presentation | 4 | 11 |
 | JKX | [src/game/jkx/gamesys/ClassicHud.inl](../../src/game/jkx/gamesys/ClassicHud.inl) | presentation | 9 | 7 |
 | JKX | [src/game/jkx/gamesys/ForceJump.inl](../../src/game/jkx/gamesys/ForceJump.inl) | player | 8 | 0 |
