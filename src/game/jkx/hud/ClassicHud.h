@@ -27,6 +27,7 @@ static const classicWeaponEntry_t classicWeapons[] = {
 class jkxClassicHud {
 public:
 	static bool ClassicHudActive( );
+	static int MissionInfoFlashTime( );
 	static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
 								const idEntity *boss = NULL );
 	static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount );

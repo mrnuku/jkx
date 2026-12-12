@@ -5686,6 +5686,8 @@ idPlayer::DrawHUD
 void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	if ( objectiveSystem && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		objectiveSystem->SetStateString( "selector_weapon_name", "" );
+		objectiveSystem->SetStateBool( "mission_notice_jk2", false );
+		objectiveSystem->SetStateBool( "mission_notice_jk3", false );
 	}
 #ifdef __ANDROID__
 	if ( this == gameLocal.GetLocalPlayer() ) {
@@ -11694,6 +11696,10 @@ void idPlayer::ToggleObjectives ( void ) {
 // RAVEN END
 
 	if ( !objectiveSystemOpen ) {
+		if ( jkxClassicHud::ClassicHudActive( ) ) {
+			CancelEvents( &EV_Player_CloseObjectiveNotice );
+			spawnArgs.Delete( "pending_objective_notice" );
+		}
 		int j, c = inventory.items.Num();
 		objectiveSystem->SetStateInt( "inv_count", c );
 		for ( j = 0; j < c; j++ ) {
@@ -21729,6 +21735,12 @@ static void UpdateObjectiveNotice( idPlayer &player, bool restart ) {
 		if ( armed ) {
 			player.CancelEvents( &EV_Player_CloseObjectiveNotice );
 			player.HideObjective( "oq4_closeNewObjective" );
+		}
+		return;
+	}
+	if ( jkxClassicHud::ClassicHudActive( ) ) {
+		if ( !armed ) {
+			player.PostEventMS( &EV_Player_CloseObjectiveNotice, jkxClassicHud::MissionInfoFlashTime( ) );
 		}
 		return;
 	}
