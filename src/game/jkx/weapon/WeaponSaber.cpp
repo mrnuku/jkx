@@ -586,6 +586,9 @@ bool jkxWeaponSaber::ToggleSaber( ) {
 		}
 		return true;
 	}
+	if ( gameLocal.isClient && owner->IsLocalClient( ) && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( owner )->PredictBladeState( );
+	}
 	owner->spawnArgs.SetBool( "saber_active", active );
 	StopSwing( );
 	SetBladeTravel( active );
@@ -1215,7 +1218,12 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 		 ( saber->owner->IsLocalClient( ) && snapshotTime < saber->saberMoves.StartTime( ) ) ) {
 		return;
 	}
-	if ( index <= jkx::LS_READY || end <= gameLocal.time ) {
+	// Weapon animation advances only on new frames. During rollback the snapshot clock
+	// can still be inside a recovery the local weapon has already finished.
+	// Remote poses instead follow the server timeline, with no owner input to replay.
+	const int presentationTime =
+		saber->owner->IsLocalClient( ) ? Max( gameLocal.time, gameLocal.realClientTime ) : snapshotTime;
+	if ( index <= jkx::LS_READY || end <= presentationTime ) {
 		if ( saber->actorAttack ) {
 			saber->StopSwing( );
 		}
@@ -1408,6 +1416,9 @@ void jkxWeaponSaber::SetBladeTravel( bool extend, bool playPose, const idVec3 *s
 	travelStart	   = gameLocal.time;
 	travelDuration = pm_thirdPerson.GetBool( ) ? 1000 : ( extend ? 600 : 300 );
 	bladeExtending = extend;
+	if ( gameLocal.isMultiplayer && owner && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_BLADE slot=%d time=%d active=%d\n", owner->entityNumber, gameLocal.time, extend );
+	}
 	if ( owner != NULL && spawnArgs.GetBool( "saber_player_directional" ) ) {
 		if ( ignitionPose != 0 ) {
 			owner->StopSaberAttackPose( ignitionPose );
@@ -1748,6 +1759,9 @@ stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 	}
 	if ( !owner->spawnArgs.GetBool( "saber_active", "1" ) ) {
 		// Outcast ignites during the attack, so its windup owns the torso.
+		if ( gameLocal.isClient && owner->IsLocalClient( ) && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( owner )->PredictBladeState( );
+		}
 		owner->spawnArgs.SetBool( "saber_active", true );
 		SetBladeTravel( true, false );
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
@@ -1948,6 +1962,10 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 	if ( actorAttack != 0 ) {
 		const idAnimBlend *pose = animator->CurrentAnim( ANIMCHANNEL_TORSO );
 		if ( pose == NULL || pose->AnimNum( ) != actorAttack ) {
+			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				gameLocal.Printf( "JKX_CUT_LOST now=%d expected=%d actual=%d\n", gameLocal.time, actorAttack,
+								  pose ? pose->AnimNum( ) : -1 );
+			}
 			StopSwing( );
 			SetState( "Idle", 0 );
 			return SRESULT_DONE;

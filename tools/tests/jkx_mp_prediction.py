@@ -293,6 +293,16 @@ def run(args):
                 if trace in (path, log) and requests != [("2", "3"), ("3", "1")]:
                     raise RuntimeError(f"Incorrect busy style queue on {trace}")
                 if trace in (path, log):
+                    windups = re.findall(rf"JKX_CUT slot={slot} .*?start=(\d+) end=\d+ phase=1 style=(\d+)", data)
+                    starts = list(dict.fromkeys(windups))
+                    if [style for _, style in starts] != ["2", "3", "1"]:
+                        raise RuntimeError(f"Missing or restarted saber windup on {trace}: {starts}")
+                    cuts = re.findall(rf"JKX_CUT slot={slot} .*?move=8 start=(\d+) end=(\d+) phase=2 style=(\d+)", data)
+                    if [style for _, _, style in dict.fromkeys(cuts)] != ["2", "3", "1"]:
+                        raise RuntimeError(f"Missing or restarted primary strike on {trace}: {list(dict.fromkeys(cuts))}")
+                    blade = re.findall(rf"JKX_BLADE slot={slot} time=\d+ active=(\d)", data)
+                    if blade != ["1", "0", "1"] or "JKX_CUT_LOST " in data:
+                        raise RuntimeError(f"Unexpected blade transitions on {trace}: {blade}")
                     for old, new in (("2", "3"), ("3", "1")):
                         ends = re.findall(rf"JKX_CUT slot={slot} .*?end=(\d+) phase=4 style={old} ", data)
                         applied = re.findall(rf"JKX_STYLE_APPLY slot={slot} time=(\d+) style={new}\b", data)

@@ -12380,9 +12380,11 @@ void idPlayer::PerformImpulse( int impulse ) {
 		ClientSendEvent( EVENT_IMPULSE, &msg );
 	}
 
-	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse == IMPULSE_2 && currentWeapon == IMPULSE_2 &&
-		 idealWeapon == currentWeapon && weapon && weapon->ToggleSaber( ) ) {
-		return;
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse == IMPULSE_2 ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->AcknowledgeSaberSelection( );
+		if ( currentWeapon == IMPULSE_2 && idealWeapon == currentWeapon && weapon && weapon->ToggleSaber( ) ) {
+			return;
+		}
 	}
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse >= JK2_FORCE_PUSH_IMPULSE &&
 		 impulse <= jkx::saberAttackCycleImpulse ) {

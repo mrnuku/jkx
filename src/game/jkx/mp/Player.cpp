@@ -104,6 +104,9 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		}
 	}
 	weaponChargeSubtractTime = 0;
+	bladeCommandTime		 = 0;
+	bladeImpulseSequence	 = 0;
+	loggedSaberStyle		 = 0;
 	idPlayer::SpawnToPoint( origin, angles );
 }
 
@@ -140,9 +143,12 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int life = predicted.life;
 	predicted.Read( msg );
 	const int snapshotTime = msg.ReadLong( );
-	ammoCommandTime		   = msg.ReadLong( );
+	processedCommandTime   = msg.ReadLong( );
 	if ( life != predicted.life ) {
 		inventory.ammoPredictTime = 0;
+		bladeCommandTime		  = 0;
+		bladeImpulseSequence	  = 0;
+		loggedSaberStyle		  = 0;
 	}
 	for ( const char *key : reserves ) {
 		const int amount = msg.ReadBits( 9 );
@@ -154,11 +160,20 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int deadline = msg.ReadLong( );
 	const int chargeStart = msg.ReadLong( );
 	const int subtractTime = msg.ReadLong( );
-	spawnArgs.SetBool( "saber_active", msg.ReadBits( 1 ) != 0 );
+	const bool active		= msg.ReadBits( 1 ) != 0;
+	// The native weapon state thread runs only on new frames. A snapshot before ignition
+	// cannot replay that event and must not extinguish the blade under the predicted cut.
+	if ( !IsLocalClient( ) || health <= 0 || spectating ||
+		 ( processedCommandTime >= bladeCommandTime && predicted.impulseSequence >= bladeImpulseSequence ) ) {
+		spawnArgs.SetBool( "saber_active", active );
+	} else if ( d_predictionLog.GetBool( ) && active != spawnArgs.GetBool( "saber_active", "1" ) ) {
+		gameLocal.Printf( "JKX_BLADE_PENDING slot=%d command=%d predicted=%d received=%d\n", entityNumber,
+						  processedCommandTime, bladeCommandTime, active );
+	}
 	if ( msg.ReadBits( 1 ) ) {
 		jkxWeaponSaber *saber =
 			weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
-		jkxWeaponSaber::ReadHeldMove( saber, msg, snapshotTime );
+		jkxWeaponSaber::ReadHeldMove( saber, msg, IsLocalClient( ) ? processedCommandTime : snapshotTime );
 		if ( saber && !IsLocalClient( ) && d_predictionLog.GetBool( ) && saber->HeldMoves( ).Committed( ) ) {
 			gameLocal.Printf( "JKX_REMOTE slot=%d move=%d end=%d style=%d clip=%s\n", entityNumber,
 							  saber->HeldMoves( ).Current( ), saber->HeldMoves( ).EndTime( ), saber->MoveStyle( ),
@@ -168,19 +183,19 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( weapon && GetCurrentWeapon( ) == slot && AcceptAmmoSnapshot( ) ) {
 		if ( d_predictionLog.GetBool( ) && IsLocalClient( ) && slot == 1 && deadline != weapon->GetNextAttackTime( ) ) {
 			gameLocal.Printf( "JKX_DEADLINE frame=%d snapshot=%d command=%d predicted=%d from=%d to=%d\n",
-							  gameLocal.framenum, snapshotTime, ammoCommandTime, inventory.ammoPredictTime,
+							  gameLocal.framenum, snapshotTime, processedCommandTime, inventory.ammoPredictTime,
 							  weapon->GetNextAttackTime( ), deadline );
 		}
 		weapon->nextAttackTime = deadline;
 		// Never resurrect a released trigger from a late snapshot. Only correct a live hold.
 		if ( IsLocalClient( ) && life == predicted.life ) {
-			if ( NetworkChargeStart( weapon ) <= ammoCommandTime ) {
+			if ( NetworkChargeStart( weapon ) <= processedCommandTime ) {
 				weaponChargeSubtractTime = subtractTime;
 			}
 			if ( weapon->IsType( jkxWeapon::Type ) ) {
-				static_cast<jkxWeapon *>( weapon )->ReconcileCharge( chargeStart, ammoCommandTime );
+				static_cast<jkxWeapon *>( weapon )->ReconcileCharge( chargeStart, processedCommandTime );
 			} else if ( weapon->IsType( jkxWeaponBryar::Type ) ) {
-				static_cast<jkxWeaponBryar *>( weapon )->ReconcileCharge( chargeStart, ammoCommandTime );
+				static_cast<jkxWeaponBryar *>( weapon )->ReconcileCharge( chargeStart, processedCommandTime );
 			}
 		}
 	}
@@ -386,10 +401,6 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	if ( predicted.style.saberCycleQueue && !SaberBusy( ) ) {
 		predicted.style.Update( false );
-		if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
-			gameLocal.Printf( "JKX_STYLE_APPLY slot=%d time=%d style=%d\n", entityNumber, gameLocal.time,
-							  SaberStyle( ) );
-		}
 	}
 	RunHeldPowers( cmd );
 	const bool pressed = cmd.upmove >= 10 && !predicted.jumpHeld;
@@ -454,6 +465,15 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		predicted.levitating = false;
 	}
 	if ( d_predictionLog.GetBool( ) ) {
+		// Record the first visible frame regardless of whether replay, a snapshot or a
+		// new command supplied the effective level.
+		if ( gameLocal.isNewFrame && loggedSaberStyle != SaberStyle( ) ) {
+			if ( loggedSaberStyle ) {
+				gameLocal.Printf( "JKX_STYLE_APPLY slot=%d time=%d style=%d\n", entityNumber, gameLocal.time,
+								  SaberStyle( ) );
+			}
+			loggedSaberStyle = SaberStyle( );
+		}
 		if ( weapon && gameLocal.isNewFrame ) {
 			if ( weapon->IsType( jkxWeaponSaber::Type ) &&
 				 static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Current( ) > jkx::LS_READY ) {
@@ -492,6 +512,18 @@ idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {
 		return NULL;
 	}
 	return target;
+}
+
+// Count every saber selection on both peers, even if they disagree about the equipped slot.
+// Reliable selection can arrive after newer movement commands. Only the weapon plays the toggle.
+void jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
+	if ( gameLocal.isClient ) {
+		if ( IsLocalClient( ) && gameLocal.isNewFrame ) {
+			bladeImpulseSequence = ++localSequence;
+		}
+	} else {
+		predicted.impulseSequence++;
+	}
 }
 
 // Q4 transmits impulses as reliable events, outside the usercmd delta.
