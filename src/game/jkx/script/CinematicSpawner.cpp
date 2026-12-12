@@ -106,7 +106,26 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 	if ( deathFunction[ 0 ] != '\0' ) {
 		args.Set( "death_function", deathFunction );
 	}
-	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
+	idVec3	 feet = GetPhysics( )->GetOrigin( );
+	idVec3	 source;
+	idBounds hull;
+	// NPC_Begin / G_CheckInSolid sweeps the upper hull down to the authored feet.
+	// Q4 binds its actor origin at the feet rather than at the source waist.
+	if ( spawnArgs.GetBool( "check_spawn_floor" ) && definition != NULL &&
+		 spawnArgs.GetVector( "source_origin", NULL, source ) && definition->GetVector( "mins", NULL, hull[ 0 ] ) &&
+		 definition->GetVector( "maxs", NULL, hull[ 1 ] ) ) {
+		const float drop = source.z - feet.z;
+		if ( drop > 0.0f && hull[ 1 ].z > drop ) {
+			hull[ 0 ].z = 0.0f;
+			hull[ 1 ].z -= drop;
+			trace_t trace;
+			if ( gameLocal.TraceBounds( this, trace, source, feet, hull, MASK_MONSTERSOLID, this ) &&
+				 trace.fraction > 0.0f ) {
+				feet = trace.endpos;
+			}
+		}
+	}
+	args.SetVector( "origin", feet );
 	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );
 	idEntity *actor = NULL;
 	if ( !gameLocal.SpawnEntityDef( args, &actor ) || actor == NULL || !actor->IsType( idAI::Type ) ) {

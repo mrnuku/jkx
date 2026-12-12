@@ -19,6 +19,11 @@ def check():
         assert f'"textures/jk3/yavin1_m{shader}/material"' in proc, shader
     assert re.search(r'"q3_source_entity" "13"\s+"source_class" "weapon_saber"[^}]*"model" "cin_hilt_model"', source)
     assert re.search(r'"source_class" "weapon_saber"[^}]*"origin" "3860 -11 -48"', source)
+    # Flag 128 opts the pilot out of NPC_Begin's floor check. The seated pair
+    # starts with their feet eight units below the raised cabin platform.
+    for index, checked in ((67, False), (107, True), (108, True)):
+        actor = source.split(f'"q3_source_entity" "{index}"', 1)[1].split("}", 1)[0]
+        assert ('"check_spawn_floor" "1"' in actor) == checked, index
     cast = (game / "def/jk3_intro.def").read_text()
     assert '"def_attach_scepter" "cin_tavion_scepter"' in cast
     for prop in ("cin_scepter", "cin_hilt_single_1", "cin_datapad"):

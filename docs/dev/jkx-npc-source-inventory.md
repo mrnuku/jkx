@@ -240,3 +240,5 @@ Yavin1b scripted crossing uses native `TFL_WALKOFFLEDGE` for an impact-immune NA
 NPC_Tavion_New selects tavion_scepter for flag 1. Academy NPC_spawn.cpp attaches WP_SCEPTER to the left hand. The cinematic double uses the Q4 actor attachment with lhang_tag_bone. This does not implement a playable scepter.
 
 Yavin runtime (2026-12-12). Nonzero talk states and changing jaw transforms were logged on the pilot, seated Jaden and Rosh, Luke, hallway Alora and playable Rosh. intro2 offset 1520 uses the hallway actor for offscreen global voices. It waits for the animation signal before BOTH_CIN_19 at offset 2825. The log shows idle during the earlier cue and BOTH_CIN_19 on both channels at about 69.5 s. The separate datapad actor receives BOTH_CIN_5. Kejim Jan and Kyle still animate during dialogue.
+
+Transport follow-up (2026-12-12). Academy NPC_Begin calls G_CheckInSolid unless SFB_STARTINSOLID (128) is set. The cinematic spawner now traces the upper hull from source_origin down to the requested Q4 foot position before creating the actor. Source entities 107 and 108 opt in. The pilot and student variants retain their explicit exemption.
