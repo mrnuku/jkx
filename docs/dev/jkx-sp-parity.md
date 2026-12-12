@@ -4257,3 +4257,5 @@ The first animation index correction exposed stale entries when replacing a pare
 ## Named surface recovery
 
 Before restoring MD5 surface names, the animation-corrected bridge had 18 clashes and no damaging hit. After restoration, the bridge fixture recorded Luke below Tavion by 80 units at 704 ms and a hit at 2304 ms, reducing Tavion from 375 to 371. Twenty body hits matched health loss. The 45-second observation ended with Luke at 172 and Tavion at 286. The walkway had 18 matched hits and ended with Luke defeated. That run did not sample the reverse ledge setup. No geometry, skinning, damage scales or collision tolerances changed. The optional refinement metadata copy is source-checked only.
+
+Titles now live with the map and entity spawn arguments. The pre-title save layout is rejected before decoding objects. Runtime transition qualification follows staging.

@@ -218,7 +218,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m137"></a>M137 | [`ST_Commander`](../../references/OpenJK/codeJK2/game/AI_Stormtrooper.cpp#L1715) | [`jkxNPC::AssignManeuver`](../../src/game/jkx/ai/Squad.cpp#L560), [`UnderFirePointFlags`](../../src/game/jkx/ai/SquadTactics.h#L83), [`EnemyMorale`](../../src/game/jkx/ai/SquadTactics.h#L110) |
 | <a id="m138"></a>M138 | [`NPC_BSFollowLeader`](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L543) | [`jkxJedi::FindFollowerEnemy`](../../src/game/jkx/ai/Jedi.cpp#L1163), [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp#L4703) |
 | <a id="m139"></a>M139 | [`CG_DrawHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L748), [`CG_DrawAmmo`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L344) | [`DrawClassicHud`](../../src/game/jkx/gamesys/ClassicHud.inl#L213) |
-| <a id="m140"></a>M140 | [`G_MissileImpact`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L550), [`G_RunMissile`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L1166) | [`idProjectile::Collide`](../../src/game/Projectile.cpp#L952), [`idProjectile::RedirectSaberBolt`](../../src/game/Projectile.cpp#L2085) |
+| <a id="m140"></a>M140 | [`G_MissileImpact`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L550), [`G_RunMissile`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L1166) | [`idProjectile::Collide`](../../src/game/Projectile.cpp#L953), [`idProjectile::RedirectSaberBolt`](../../src/game/Projectile.cpp#L2086) |
 | <a id="m141"></a>M141 | [`G_Damage`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794) | [`idPlayer::DamageAtContact`](../../src/game/Player.cpp#L15299), [`ApplySaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1233), [`SaberDamage`](../../src/game/jkx/ai/GalakShield.h#L13) |
 | <a id="m142"></a>M142 | [`SP_func_breakable`](../../references/OpenJK/codeJK2/game/g_breakable.cpp#L382) | [`PrepareCampaignRunners`](../../src/tools/q3converter/Q3Convert.cpp#L2850), [`WriteCollisionMap`](../../src/tools/q3converter/Q3Map.cpp#L1401) |
 
@@ -1093,19 +1093,19 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 6366 | [`idEntity::Event_SetWorldOrigin`](../../src/game/Entity.cpp#L6366) | — |
-| 6377 | [`idEntity::Event_SetOrigin`](../../src/game/Entity.cpp#L6377) | — |
+| 6381 | [`idEntity::Event_SetWorldOrigin`](../../src/game/Entity.cpp#L6381) | — |
+| 6392 | [`idEntity::Event_SetOrigin`](../../src/game/Entity.cpp#L6392) | — |
 
 ### [src/game/Game_local.cpp](../../src/game/Game_local.cpp)
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 1392 | [`idGameLocal::SaveGame`](../../src/game/Game_local.cpp#L1392) | Calls [`jkxWeaponSaber::StorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1202) |
-| 3285 | [`idGameLocal::InitFromSaveGame`](../../src/game/Game_local.cpp#L3285) | — |
-| 5248 | [`idGameLocal::MenuFrame`](../../src/game/Game_local.cpp#L5248) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2725) |
-| 5256 | [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5256) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2725) |
-| 8930 | [`idGameLocal::RadiusDamage`](../../src/game/Game_local.cpp#L8930) | — |
-| 12575 | [`idGameLocal::HitScan`](../../src/game/Game_local.cpp#L12575) | Calls [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3247) |
+| 1393 | [`idGameLocal::SaveGame`](../../src/game/Game_local.cpp#L1393) | Calls [`jkxWeaponSaber::StorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1202) |
+| 3306 | [`idGameLocal::InitFromSaveGame`](../../src/game/Game_local.cpp#L3306) | — |
+| 5278 | [`idGameLocal::MenuFrame`](../../src/game/Game_local.cpp#L5278) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2725) |
+| 5286 | [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5286) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2725) |
+| 8960 | [`idGameLocal::RadiusDamage`](../../src/game/Game_local.cpp#L8960) | — |
+| 12605 | [`idGameLocal::HitScan`](../../src/game/Game_local.cpp#L12605) | Calls [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3247) |
 
 ### [src/game/Player.cpp](../../src/game/Player.cpp)
 
@@ -1174,9 +1174,9 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 457 | [`idProjectile::Launch`](../../src/game/Projectile.cpp#L457) | — |
-| 952 | [`idProjectile::Collide`](../../src/game/Projectile.cpp#L952) | [M140](#m140) · Retained · SDK dispatch |
-| 2085 | [`idProjectile::RedirectSaberBolt`](../../src/game/Projectile.cpp#L2085) | [M140](#m140) · Retained · SDK integration |
+| 458 | [`idProjectile::Launch`](../../src/game/Projectile.cpp#L458) | — |
+| 953 | [`idProjectile::Collide`](../../src/game/Projectile.cpp#L953) | [M140](#m140) · Retained · SDK dispatch |
+| 2086 | [`idProjectile::RedirectSaberBolt`](../../src/game/Projectile.cpp#L2086) | [M140](#m140) · Retained · SDK integration |
 
 ### [src/game/Projectile.h](../../src/game/Projectile.h)
 
@@ -1186,7 +1186,7 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| 4090 | [`rvWeapon::AttackWithAmmoCost`](../../src/game/Weapon.cpp#L4090) | — |
+| 4094 | [`rvWeapon::AttackWithAmmoCost`](../../src/game/Weapon.cpp#L4094) | — |
 
 ### [src/game/Weapon.h](../../src/game/Weapon.h)
 

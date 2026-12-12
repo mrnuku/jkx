@@ -1314,6 +1314,21 @@ void idEntity::SetName( const char *newname ) {
 idEntity::GetName
 ================
 */
+jkx::gameTitle_t idEntity::GetGameTitle( ) const {
+	if ( gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		return jkx::TITLE_UNSET;
+	}
+	const jkx::gameTitle_t title = jkx::ParseGameTitle( spawnArgs.GetString( "title" ) );
+	return title == jkx::TITLE_UNSET ? gameLocal.gameTitle : title;
+}
+
+// spawnArgs survives owner removal and native object serialization.
+void idEntity::InheritGameTitle( const idEntity *source ) {
+	if ( source != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		spawnArgs.Set( "title", jkx::GameTitleName( source->GetGameTitle( ) ) );
+	}
+}
+
 const char * idEntity::GetName( void ) const {
 	return name.c_str();
 }

@@ -846,6 +846,10 @@ rvWeapon::~rvWeapon( void ) {
 rvWeapon::Init
 ================
 */
+jkx::gameTitle_t rvWeapon::GetGameTitle( ) const {
+	return owner != NULL ? owner->GetGameTitle( ) : gameLocal.gameTitle;
+}
+
 void rvWeapon::Init( idPlayer* _owner, const idDeclEntityDef* def, int _weaponIndex, bool _isStrogg ) {
 	int i;
 	
