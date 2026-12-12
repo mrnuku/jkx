@@ -1,4 +1,5 @@
 #pragma once
+#include "../jk2mp/ForcePowers.h"
 #include "../jk2mp/SaberStyle.h"
 #include "../jk2mp/SaberThrow.h"
 #include "../jk2mp/Scope.h"
@@ -40,6 +41,9 @@ struct predictionState_t {
 	int	  speedUntil	  = 0;
 	int	  speedCancelTime = 0;
 	float speedScale	  = 1.0f;
+	bool			 counterGesture	 = false;
+	handExtend_t	 hand			 = handExtend_t::None;
+	int				 throwReady		 = 0;
 	int	  handUntil		  = 0;
 	int	  lightningUntil  = 0;
 	int	  lightningReady  = 0;
@@ -64,6 +68,7 @@ public:
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	bool DoSlowFall( );
+	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
@@ -110,6 +115,8 @@ private:
 	int					   bladeCommandTime			= 0;
 	int					   bladeImpulseSequence		= 0;
 	int					   loggedSaberStyle			= 0;
+	int					   gestureSnapshotTime		= 0;
+	int					   gestureReceivedTime		= 0;
 	int					   processedCommandTime		= 0;
 
 	struct impulse_t {
@@ -136,6 +143,10 @@ private:
 	idVec3 predictedTurnPosition = vec3_origin;
 	int	   guardTime			 = 0;
 	int	   guardMove			 = 0;
+	bool CanThrow( ) const;
+	void StartThrowGesture( bool pull );
+	void ForceThrow( int rank, bool pull );
+	void ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull );
 	int ForceRank( const char *key ) const;
 	void ForceTelepathy( int rank );
 	void UpdateMindTrickEnts( );

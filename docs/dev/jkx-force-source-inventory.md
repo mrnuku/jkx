@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## JK2MP resisted Push and Pull
+
+Raven ForceThrow and CanCounterThrow map to jkxMultiplayerPlayer::ForceThrow, ApplyThrow and CanThrow. Rank one traces 512 units. Higher ranks check the 60 or 180 degree arc followed by the shared forward, bounds, PVS and sight checks. Command replay spends 20 and predicts hand and recovery deadlines. Only the server evaluates defense, Grip interruption and displacement. Moving costs one defense rank. Native checks cover partial resistance and the close knockdown boundary. Weapon stripping, projectile interactions, knockdown recovery and live Grip interruption remain open.
+
 ## JK2MP Mind Trick and trace space
 
 Raven w_force.c ForceTelepathy uses a 256-unit aimed trace at rank one, the 512-unit half-width box at rank two and potentially visible clients at rank three. WP_ForcePowerStart sets 20, 25 and 30 second deadlines. JKX records the viewer mask and cancellation time with the predicted resources. The server validates each viewer lifetime and removes witnesses of recent danger individually. Q4 provides visibility sets and traces. Force Seeing, Ysalamiri and flag restrictions depend on future powers and game modes. The live test covers one opposing viewer. Multiple simultaneous viewers and reveal by firing still need gameplay evidence.

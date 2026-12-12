@@ -28,6 +28,11 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 
+static_assert( jkx::ThrowDefense( 1, true ) == 0 && jkx::ThrowDefense( 3, true ) == 2 );
+static_assert( jkx::ThrowSpeed( 1, 0, 96 ) == 188 && jkx::ThrowSpeed( 1, 1, 96 ) == 16 );
+static_assert( jkx::ThrowSpeed( 3, 1, 96 ) == 392 && jkx::ThrowSpeed( 3, 2, 96 ) == 85 );
+static_assert( jkx::ThrowKnockdown( 3, 2, 128 ) && !jkx::ThrowKnockdown( 3, 3, 128 ) );
+static_assert( !jkx::ThrowKnockdown( 2, 0, 96 ) && !jkx::ThrowKnockdown( 3, 1, 129 ) );
 static_assert( jkx::MindTrickDuration( 1 ) == 20000 && jkx::MindTrickDuration( 2 ) == 25000 &&
 			   jkx::MindTrickDuration( 3 ) == 30000 && !jkx::MindTrickDuration( 0 ) );
 static_assert( !jkx::MindTrickTarget( 1, false, true, true ) && jkx::MindTrickTarget( 1, true, false, false ) );

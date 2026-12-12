@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Resisted Force throws
+
+Two staged clients with 100 ms latency, 10 ms jitter and 2% drop passed --push 1, --pull 2 and --push 3. Each cast cost 20 once and triggered one server shove. Matching defense ranks left speed 16 and vertical boost 128, defender energy 100. Both peers measured 17 units from the pre-contact position in the expected direction. The original fixture included a spawn change. The first 400 ms Pull counter expired before display on the receiving client. Incoming hand poses now follow the received snapshot clock independently of command cooldowns. Both local torso clips were observed on rerun. Largest baseline 2914/4096 bits. Only the JKX MP extension changed, requiring matching peers.
+
 ## Mind Trick ranks
 
 With 100 ms latency, 10 ms jitter and 2% packet loss, --trick 1, 2 and 3 each cost 20 on both peers. Deadlines were 20, 25 and 30 seconds from activation. A second input cancelled the power. The victim recorded one hide and one restore each time. Rank one originally failed on the caster. After correcting the trace origin both ends hit slot zero at fraction 0.316 and Z 260.25. The largest observed baseline used 2879 bits. Two clients exercise one viewer, with multi-slot selection checked in native policy tests.
