@@ -171,7 +171,7 @@ def write_map_script(output, unit):
 def publish(game):
     """Move this conversion's products out of the scratch profile. Never mask existing assets."""
     sys.path.insert(0, str(ROOT))
-    from tools.jkx.launch_play import wrapper_text
+    from tools.jkx.launch_play import WRAPPERS, wrapper_text
 
     root = RUNTIME / "jkx"
     paths = []
@@ -197,10 +197,11 @@ def publish(game):
     previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
     hashes = {}
     seen = set()
-    launcher = RUNTIME / "Start-Yavin1.cmd"
-    wrapper = wrapper_text(RUNTIME, "yavin1")
-    if launcher.exists() and launcher.read_bytes() != wrapper.encode():
-        raise FileExistsError(launcher)
+    launchers = {RUNTIME / name: wrapper_text(RUNTIME, mode).encode("utf-8")
+                 for name, mode in WRAPPERS.items() if mode.split()[0] == "yavin1"}
+    for launcher, wrapper in launchers.items():
+        if launcher.is_symlink() or (launcher.exists() and launcher.read_bytes() != wrapper):
+            raise FileExistsError(launcher)
     for path in paths:
         relative = path.relative_to(game)
         target = root / relative
@@ -220,8 +221,10 @@ def publish(game):
         target.parent.mkdir(parents=True, exist_ok=True)
         path.replace(target)
     receipt.write_text(json.dumps(hashes, indent=2, sort_keys=True), encoding="utf-8")
-    if not launcher.exists():
-        launcher.write_bytes(wrapper.encode())
+    for launcher, wrapper in launchers.items():
+        if not launcher.exists():
+            with launcher.open("xb") as stream:
+                stream.write(wrapper)
     print(len(paths), "files published", receipt)
 
 

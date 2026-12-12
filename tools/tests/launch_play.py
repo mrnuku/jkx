@@ -155,6 +155,8 @@ class LauncherTest(unittest.TestCase):
             result = json.loads(subprocess.check_output(command + ["--overwrite-wrappers"], text=True))
             self.assertEqual(len(result), len(LAUNCH["WRAPPERS"]))
             self.assertIn("launch_play.py", existing.read_text(encoding="utf-8"))
+            yavin = (destination / "Start-Yavin1-4K.cmd").read_text(encoding="utf-8")
+            self.assertIn("yavin1 --4k --borderless %*", yavin)
             self.assertIn("menu --windowed %*", (destination / "Start-Menu-Windowed.cmd").read_text(encoding="utf-8"))
             self.assertIn("kejim --windowed %*", (destination / "Start-Kejim-Windowed.cmd").read_text(encoding="utf-8"))
             self.assertIn("lighting-lab %*", (destination / "Start-Lighting-Lab.cmd").read_text(encoding="utf-8"))
