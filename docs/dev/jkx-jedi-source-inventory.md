@@ -430,3 +430,11 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`JediAttackStrafe`](../../src/game/jkx/ai/JediTactics.h#L842)
 - [`JediLockPressChance`](../../src/game/jkx/ai/JediTactics.h#L847)
 - [`JediAttackRequest`](../../src/game/jkx/ai/JediTactics.h#L857)
+
+## Additional responsibility checks
+
+These are source comparisons. An entry naming a native service identifies where execution occurs. It does not qualify every caller or asset.
+
+| ID | Outcast | JKX or SDK | Decision and limits |
+|---|---|---|---|
+| JX01 | [`NPC_ChoosePainAnimation`](../../references/OpenJK/codeJK2/game/NPC_reactions.cpp#L219) | [`jkxJedi::PlaySaberPain`](../../src/game/jkx/ai/Jedi.cpp#L728), [`idDeclModelDef::LoadAnimationLibrary`](../../src/game/anim/Anim_Blend.cpp#L3065), [`idDeclModelDef::HasAnim`](../../src/game/anim/Anim_Blend.cpp#L3486), [`idDeclModelDef::GetSpecificAnim`](../../src/game/anim/Anim_Blend.cpp#L3529) | The JK2 duelist picks BOTH_PAIN2 or BOTH_PAIN3. Appending library animations without indexing left both lookup paths blind. The bridge run used pain at 1680 ms for 600 ms. After indexing, Luke bound BOTH_PAIN3 at 2336 ms through 3286 ms and BOTH_PAIN2 at 5392 ms through 6342 ms. The timestamps are separate runs. This verifies availability and duration, not a particular combat outcome. |

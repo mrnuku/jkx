@@ -2768,6 +2768,8 @@ def main():
     parser.add_argument("--wall-chase", choices=("boundary", "eligible", "waist", "feet"),
                         help="present a grounded target behind cover during Luke's actual wall run")
     parser.add_argument("--compare-combat-log", type=Path, help="compare decision events with a saved log of the same native Pit battle")
+    parser.add_argument("--require-library-moves", action="store_true",
+                        help="require both duelists to bind a named Outcast move during a native battle")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
     parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
@@ -2813,6 +2815,9 @@ def main():
     parser.add_argument("--flight-strafe", action="store_true", help="enable movement and a right strafe timer after launch")
     parser.add_argument("--attack-voice", action="store_true", help="check a wounded Reborn's numbered attack voice in a duel")
     args = parser.parse_args()
+    if args.require_library_moves and not (args.battle and args.native_only):
+        parser.error("--require-library-moves requires --native-only and --battle")
+
     if args.flight_realism is not None and (args.return_victim != "jan" or args.impact_tick or
                                            args.cross_throws or args.throw_owner_death or args.flight_missiles):
         parser.error("--flight-realism requires --return-victim jan without another contact fixture")
@@ -4526,6 +4531,11 @@ void presentAlternateTarget() {
             last_guard[actor] = now
     if args.spectator or args.openjo_trace_module:
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.require_library_moves:
+            for actor in ("luke", args.opponent):
+                if not re.search(rf"^SABER_BIND actor={re.escape(actor)} .*?clip=BOTH_\w+ ", native_trace, re.M):
+                    raise RuntimeError(f"No Outcast saber animation bound for {actor}")
+
         if args.compare_combat_log:
             compare_combat_decisions(baseline_combat, native_trace)
         if args.opponent == "tavion" and args.battle in ("bridge", "walkway"):

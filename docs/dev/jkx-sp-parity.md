@@ -4234,3 +4234,7 @@ The running crouch and hard landing requests both reach TryRoll before writing r
 ## Floor converter timing
 
 Outcast g_misc.cpp tests setTime strictly before level.time. JKX now uses the same boundary for both floor station types, including the longer empty and full debounce. The timing check does not establish script callback or audio parity.
+
+## Animation library regression after upstream integration
+
+The JKX loader appended entries after Q4 switched lookup to name hashes. Both the alias and full-name index now receive library entries during parsing. In the 45-second bridge sample, lookup recovered 111 Luke and 129 Tavion bindings, including BOTH_PAIN2 and BOTH_PAIN3. The playback gate passed. No damaging exchange followed the ledge, so contact qualification failed independently. Repeat pit_saber_exchange.py with --native-only --require-library-moves --battle bridge or walkway. The new flag requires both actors to bind clips even when neither actor takes pain.
