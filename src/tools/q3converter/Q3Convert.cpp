@@ -10205,6 +10205,47 @@ static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t 
 	return true;
 }
 
+static bool ReadAcademyEffect( const entityView_t &entities, int index, mapScriptRunner_t &runner ) {
+	char name[ 128 ];
+	if ( !RunnerText( entities, index, "fxFile", name, sizeof( name ) ) ) {
+		return false;
+	}
+	idStr effect = name;
+	effect.StripFileExtension( );
+	if ( effect.Icmp( "env/fire_wall" ) && effect.Icmp( "env/waterfall_mist" ) &&
+		 effect.Icmp( "env/waterfall_splash" ) ) {
+		return false;
+	}
+	// The profile covers default SP_fx_runner pulses, including the native 16/5 damage defaults.
+	const char *unsupported[] = { "target",		  "target2",	  "delay",	  "random",
+								  "splashRadius", "splashDamage", "soundset", "angles" };
+	for ( const char *key : unsupported ) {
+		if ( entities.Find( index, key ) ) {
+			return false;
+		}
+	}
+	float flags;
+	float angle;
+	bool  found;
+	if ( !entities.Scalar( index, "spawnflags", flags, found ) ) {
+		return false;
+	}
+	if ( !found ) {
+		flags = 0;
+	}
+	if ( flags < 0 || flags > 5 || flags != int( flags ) || ( int( flags ) & 2 ) ||
+		 !entities.Scalar( index, "angle", angle, found ) ) {
+		return false;
+	}
+	const idMat3 axis = ( found ? idAngles( 0, angle, 0 ) : idAngles( -90, 0, 0 ) ).ToMat3( );
+	memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
+	runner.effectDamage = ( int( flags ) & 4 ) != 0;
+	runner.inactive		= ( int( flags ) & 1 ) != 0;
+	effect.StripPath( );
+	idStr::snPrintf( runner.environmentEffect, sizeof( runner.environmentEffect ), "effects/jk3/%s", effect.c_str( ) );
+	return true;
+}
+
 static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene,
 								campaignRunners_t &campaign, uint64_t &work ) {
 	entityView_t	 entities;
@@ -10224,18 +10265,102 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool exit	  = entities.Equal( *type, "target_level_change" );
 		const int  goal	  = NavGoalSize( entities, *type );
 		const bool rosh	  = entities.Equal( *type, "NPC_Rosh_Penin" );
-		if ( !rosh && !placed && !tag && !exit && !goal && !entities.Equal( *type, "target_scriptrunner" ) ) {
+		const bool fx		  = entities.Equal( *type, "fx_runner" );
+		const bool activate	  = entities.Equal( *type, "target_activate" );
+		const bool checkpoint = entities.Equal( *type, "target_autosave" );
+		const bool trigger	  = entities.Equal( *type, "trigger_once" ) || entities.Equal( *type, "trigger_multiple" );
+		const bool usable	  = entities.Equal( *type, "func_usable" );
+		const bool mover	  = entities.Equal( *type, "func_static" ) && entities.Find( i, "script_targetname" );
+		const bool breakable  = entities.Equal( *type, "func_breakable" );
+		const bool hurt		  = entities.Equal( *type, "trigger_hurt" );
+		const bool brush	  = usable || mover || trigger || breakable || hurt;
+		if ( !fx && !brush && !activate && !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
+			 !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = i;
 		bool found;
-		if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", runner.origin, found ) || !found ||
+		if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", runner.origin, found ) ||
+			 ( !brush && !found ) ||
 			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
 			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName,
 						  sizeof( runner.scriptTargetName ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid Academy entity %d", i );
 			return false;
+		}
+		if ( fx ) {
+			if ( !ReadAcademyEffect( entities, i, runner ) ) {
+				common->Printf( "Academy deferred fx_runner %d\n", i );
+				continue;
+			}
+			campaign.entries.Append( runner );
+			continue;
+		}
+		if ( checkpoint || activate || brush ) {
+			if ( !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
+				return false;
+			}
+			if ( activate || checkpoint ) {
+				runner.changesActiveState = activate;
+				runner.activeState		  = activate;
+				runner.checkpoint		  = checkpoint;
+				runner.count			  = -1;
+				campaign.entries.Append( runner );
+				continue;
+			}
+			float	   flags;
+			char	   modelName[ 32 ];
+			int		   modelIndex;
+			bspModel_t model;
+			if ( !RunnerText( entities, i, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+				 !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex <= 0 ||
+				 !bsp.ReadModel( modelIndex, model ) || !entities.Scalar( i, "spawnflags", flags, found ) ) {
+				return false;
+			}
+			if ( !found ) {
+				flags = 0;
+			}
+			if ( trigger ) {
+				if ( ( flags != 1 && flags != 129 ) || !runner.relayTarget[ 0 ] ) {
+					continue;
+				}
+				runner.triggerModel = modelIndex;
+				runner.inactive		= flags == 129;
+				if ( !entities.Scalar( i, "wait", runner.wait, found ) ||
+					 !entities.Scalar( i, "delay", runner.delay, found ) ) {
+					return false;
+				}
+				if ( entities.Equal( *type, "trigger_once" ) ) {
+					runner.wait = -1;
+				}
+			} else if ( hurt ) {
+				float damage;
+				if ( flags != 9 || !entities.Scalar( i, "dmg", damage, found ) || !found || damage != 5000 ) {
+					continue;
+				}
+				runner.triggerModel		 = modelIndex;
+				runner.triggerHurtDamage = int( damage );
+				runner.inactive			 = true;
+			} else {
+				runner.usableModel	 = modelIndex;
+				runner.scriptedMover = mover || ( usable && runner.scriptTargetName[ 0 ] );
+				runner.inactive		 = usable && ( flags == 1 || flags == 17 );
+				if ( breakable ) {
+					float health;
+					if ( flags != 2128 || !entities.Scalar( i, "health", health, found ) || !found || health < 1 ||
+						 health > 100000 || health != int( health ) ) {
+						common->Printf( "Academy deferred breakable %d\n", i );
+						continue;
+					}
+					runner.breakable			= true;
+					runner.breakableHealth		= int( health );
+					runner.breakableSaberOnly	= true;
+					runner.breakableNoExplosion = true;
+				}
+			}
+			campaign.entries.Append( runner );
+			continue;
 		}
 		if ( rosh ) {
 			float flags;
@@ -11319,6 +11444,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				common->Warning( "jkxQ3Convert: JK2 script runner preparation exceeded its input or resource limits" );
 				return;
 			}
+		} else if ( outputNamespace.academy && modelIndex == 0 && !refreshMap &&
+					!ReadAcademyScenery( bsp, assets, stem, campaign, remainingWork ) ) {
+			common->Warning( "jkxQ3Convert: Academy scene preparation failed" );
+			return;
+		}
+		if ( campaign.entries.Num( ) ) {
 			for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 				const int usableModel = campaign.entries[ i ].usableModel;
 				if ( usableModel == 0 ) {
@@ -11529,9 +11660,6 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				common->Warning( "jkxQ3Convert: scene shader %d '%s' could not be exported from '%s'", i, shader.name,
 								 file != NULL ? file->source.name : shader.name );
 			}
-		}
-		if ( success && outputNamespace.academy && modelIndex == 0 && !refreshMap ) {
-			success = ReadAcademyScenery( bsp, assets, stem, campaign, remainingWork );
 		}
 		for ( int i = 0; i < campaign.sounds.Num( ) && success; ++i ) {
 			const icarusSoundEntry_t &sound = campaign.sounds[ i ];

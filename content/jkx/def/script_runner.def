@@ -155,6 +155,11 @@ entityDef damage_walkway {
 	"knockback" "0"
 }
 
+entityDef damage_crushing_tree {
+	"inherit" "damage_walkway"
+	"damage" "5000"
+}
+
 entityDef damage_fall {
 	"inherit" "damage_coolant"
 	"damage" "10000"

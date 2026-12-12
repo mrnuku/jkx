@@ -27,7 +27,7 @@ def source_members(base):
             for name in archive.namelist():
                 key = name.casefold()
                 if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
-                                       "sound/chars/rosh/misc/")):
+                                       "sound/chars/rosh/misc/", "effects/env/", "gfx/effects/", "gfx/misc/")):
                     if key in seen:
                         raise ValueError(f"Ambiguous source {pk}:{name}")
                     seen.add(key)
@@ -637,7 +637,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -721,6 +721,23 @@ def main():
             publish_followup(PROFILE / "jkx")
             return
         publish(PROFILE / "jkx")
+        return
+    if args.step == "environment":
+        from yavin_effects import generate
+        receipt = ROOT / ".tmp/jkx/yavin-env.json"
+        previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+        assets = generate(members, read_member)
+        game = PROFILE / "jkx"
+        for key in assets:
+            dest = RUNTIME / "jkx" / key
+            if (game / key).exists() or (game / key).resolve() != game / key or dest.resolve() != dest:
+                raise FileExistsError(key)
+            if dest.exists() and sha256(dest.read_bytes()).hexdigest() != previous.get(key):
+                raise FileExistsError(dest)
+        for key, payload in assets.items():
+            (game / key).parent.mkdir(parents=True, exist_ok=True)
+            (game / key).write_bytes(payload)
+        promote_scene(game, RUNTIME / "jkx", sorted(assets), {}, receipt)
         return
     if args.step == "voice":
         publish_rosh_voice(base, members, run)

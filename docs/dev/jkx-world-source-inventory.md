@@ -42,3 +42,7 @@ Deployed portable sentries, separately spawned saber hilts, Force crystals, seve
 ### Yavin dependency audit · 2026-12-12
 
 Academy fire_wall runners 286/333 and 570/618 share effect assets. The two interactive trees on the second map require separate breakable, moving and clip entities. The first map lacks a tree1_runner receiver. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+
+### Academy interactive trees and effects
+
+Yavin1b pairs 328/329 and 325/326 retain distinct script runners and damage brushes. Native movers carry the falls. Usables, clips and the damage volume retain separate activation. `tools/build/yavin_effects.py` adapts fire wall, mist and splash to BSE. Billboard orientation and curve interpolation remain approximations. The scene passed compilation. Saber activation, traversal, visual fidelity and persistence require gameplay checks.

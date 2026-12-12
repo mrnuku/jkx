@@ -68,9 +68,12 @@ void rvEffect::Spawn( void ) {
 	renderEntity.shaderParms[SHADERPARM_ALPHA] = spawnArgs.GetFloat ( "_alpha", "1" );
 	renderEntity.shaderParms[SHADERPARM_BRIGHTNESS] = spawnArgs.GetFloat ( "_brightness", "1" );
 
-    if( spawnArgs.GetBool( "start_on", loop ? "1" : "0" ) ) {
+	if ( spawnArgs.GetBool( "fx_runner" ) && spawnArgs.GetBool( "start_on" ) ) {
+		// Academy links the runner after 400 ms and fires its first pulse 200 ms later.
+		PostEventMS( &EV_Activate, 600, this );
+	} else if ( spawnArgs.GetBool( "start_on", loop ? "1" : "0" ) ) {
 		ProcessEvent( &EV_Activate, this );
-	}		
+	}
 #if 0
 	// If anyone ever gets around to a flood fill from the origin rather than the over generous PushVolumeIntoTree bounds,
 	// this warning will become useful. Until then, it's a bogus warning.
@@ -411,7 +414,7 @@ void rvEffect::Event_FuelPulse( ) {
 void rvEffect::Event_Activate( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "fuel_pulse" ) ) {
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || spawnArgs.GetBool( "fuel_retired" ) ||
-			 gameLocal.gameTitle != jkx::GAME_JK2 ) {
+			 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 			return;
 		}
 		const bool enabled = !spawnArgs.GetBool( "fuel_active" );
