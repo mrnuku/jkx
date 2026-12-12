@@ -12,7 +12,22 @@ from convert_yavin import PROFILE, RUNTIME, native_run
 
 CALLBACK = """scriptEvent float jkxStartNavGoal( string goal );
 scriptEvent float jkxNavGoalStatus( string goal );
+scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );
 namespace jk3 {
+void cinematicRequests() {
+    entity actor = sys.getEntity( "resident" );
+    if ( !actor.jkxSetActor( "SET_NO_PVS_CULL", 1 ) ) { return; }
+    if ( !actor.jkxSetActor( "SET_RENDER_CULL_RADIUS", 1000 ) ) { return; }
+    if ( actor.getFloatKey( "render_cull_radius" ) != 1000 ) { return; }
+    if ( !actor.jkxSetActor( "SET_NO_PVS_CULL", 0 ) ) { return; }
+    if ( !actor.jkxSetActor( "SET_RENDER_CULL_RADIUS", 0 ) ) { return; }
+    if ( !sys.jkxCameraBegin( "fixture", 90 ) ) { return; }
+    if ( !sys.jkxCameraVector( 0, '304 -4848 510', 0.1 ) ) { return; }
+    if ( !sys.jkxCameraVector( 1, '0 90 0', 0.1 ) ) { return; }
+    sys.wait( 0.2 );
+    sys.firstPerson();
+    sys.println( "TITLE_CAMERA_OK" );
+}
 void pending( entity actor ) {
     sys.println( "TITLE_PENDING " + actor.getName() );
     sys.wait( 0.6 );
@@ -170,6 +185,8 @@ def main():
         commands += ["saveGame academy_titles", "wait 20", "loadGame academy_titles", "wait 60",
                      "testMission player1", "testMission visitor", "testMission resident"]
     commands += [
+        'spawn func_cameraview name q3_ref_tag_fixture ref_tag 1 ignore_enemies 1 origin "296 -4848 510"',
+        "wait 4", "testMission call jk3::cinematicRequests configs/academy_check.script", "waitMsec 450",
         "testMission call jk3::exercise configs/academy_check.script", "wait 30",
         "testMission visitor", "testMission resident", "waitMsec 12000", "testMission visitor", "testMission resident",
     ]
@@ -192,7 +209,7 @@ def main():
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    for marker in ["TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+    for marker in ["TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jaden_model"]:
         if marker not in log:

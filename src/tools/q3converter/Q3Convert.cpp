@@ -12992,9 +12992,11 @@ static bool CollectIcarusSound( const char *sample, int offset, icarusSoundMode_
 	}
 	if ( exporter.linked ) {
 		// Instruction offsets are local to each source script in the closure.
-		idStr::snPrintf( path, sizeof( path ), "sound/jk2/%s_run_%d", exporter.stem, exporter.entries.Num( ) );
+		idStr::snPrintf( path, sizeof( path ), "%s%s_run_%d", outputNamespace.Assets( "sound" ).c_str( ), exporter.stem,
+						 exporter.entries.Num( ) );
 	} else {
-		idStr::snPrintf( path, sizeof( path ), "sound/jk2/%s_%d", exporter.stem, offset );
+		idStr::snPrintf( path, sizeof( path ), "%s%s_%d", outputNamespace.Assets( "sound" ).c_str( ), exporter.stem,
+						 offset );
 	}
 	icarusSoundEntry_t entry = { reference, idStr( path ) + ".wav", mode };
 	exporter.entries.Append( entry );

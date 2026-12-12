@@ -576,6 +576,21 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	UpdateVisuals( );
 }
 
+void jkxNPC::Present( ) {
+	// Limit the cinematic cull override to the render submission. AI, PVS
+	// sampling and collision still need the animated model's real bounds.
+	const float radius = spawnArgs.GetFloat( "render_cull_radius" );
+	if ( radius <= 0.0f || !( thinkFlags & TH_UPDATEVISUALS ) ) {
+		idAI::Present( );
+		return;
+	}
+	const idBounds animated = renderEntity.bounds;
+	const idVec3   extent( radius, radius, radius );
+	renderEntity.bounds.AddBounds( idBounds( -extent, extent ) );
+	idAI::Present( );
+	renderEntity.bounds = animated;
+}
+
 void jkxNPC::Think( ) {
 	if ( health > 0 && spawnArgs.GetBool( "playerControlled" ) ) {
 		idAnimatedEntity::Think( );
@@ -2200,7 +2215,28 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	if ( idStr::Icmp( field, "SET_HEALTH" ) == 0 ) {
+	if ( idStr::Icmp( field, "SET_NO_PVS_CULL" ) == 0 ) {
+		// Academy broadcasts the actor outside the player's PVS. In native
+		// SP the actor is local, but its simulation can still go dormant.
+		if ( value == 1.0f ) {
+			if ( !spawnArgs.FindKey( "broadcast_previous_never_dormant" ) ) {
+				spawnArgs.SetBool( "broadcast_previous_never_dormant", fl.neverDormant );
+			}
+			fl.neverDormant = true;
+		} else if ( value == 0.0f && spawnArgs.FindKey( "broadcast_previous_never_dormant" ) ) {
+			fl.neverDormant = spawnArgs.GetBool( "broadcast_previous_never_dormant" );
+			spawnArgs.Delete( "broadcast_previous_never_dormant" );
+		}
+		idThread::ReturnInt( value == 0.0f || value == 1.0f );
+		return;
+	} else if ( idStr::Icmp( field, "SET_RENDER_CULL_RADIUS" ) == 0 ) {
+		if ( !( value >= 0.0f && value <= 65536.0f ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		spawnArgs.SetFloat( "render_cull_radius", value );
+		UpdateVisuals( );
+	} else if ( idStr::Icmp( field, "SET_HEALTH" ) == 0 ) {
 		if ( !( value >= 1 && value <= 100000 ) ) {
 			idThread::ReturnInt( 0 );
 			return;

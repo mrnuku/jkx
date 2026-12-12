@@ -559,7 +559,8 @@ static bool CinematicPropModelAvailable( const char *model ) {
 	modelDef->Touch( );
 	const idRenderModel *renderModel = modelDef->ModelHandle( );
 	return renderModel != NULL && !renderModel->IsDefaultModel( ) && renderModel->NumJoints( ) > 0 &&
-		   idStr::Cmpn( renderModel->Name( ), "models/jk2/", 11 ) == 0;
+		   ( idStr::Cmpn( renderModel->Name( ), "models/jk2/", 11 ) == 0 ||
+			 idStr::Cmpn( renderModel->Name( ), "models/jk3/", 11 ) == 0 );
 }
 
 void idActor::Spawn( void ) {
@@ -614,9 +615,10 @@ void idActor::Spawn( void ) {
 // RAVEN END
 
 	if ( cinematic && spawnArgs.GetBool( "cinematic_hand_props" ) ) {
-		const char *const modelKeys[] = { "cinematic_comlink_model", "cinematic_crystal_model" };
-		for ( int i = 0; i < 2; ++i ) {
-			const char *model = spawnArgs.GetString( modelKeys[ i ] );
+		const char *const modelKeys[] = { "cinematic_comlink_model", "cinematic_crystal_model",
+										  "cinematic_datapad_model" };
+		for ( const char *key : modelKeys ) {
+			const char *model = spawnArgs.GetString( key );
 			if ( model[ 0 ] != '\0' && !CinematicPropModelAvailable( model ) ) {
 				gameLocal.Warning( "JKX_CINEMATIC_PROP_ASSET_MISSING '%s' on '%s'", model, GetName( ) );
 			}
@@ -2606,11 +2608,12 @@ static bool ReadCinematicPropVector( const idDict &args, const char *key, idVec3
 
 void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 	const bool remove  = idStr::Icmp( prop, "none" ) == 0;
+	const bool datapad = hand == 0 && idStr::Icmp( prop, "datapad" ) == 0;
 	const bool comlink = hand == 0 && idStr::Icmp( prop, "comlink" ) == 0;
 	const bool crystal = hand == 1 && idStr::Icmp( prop, "crystal" ) == 0;
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || health <= 0 || !cinematic ||
 		 gameLocal.gameTitle == jkx::TITLE_UNSET || !spawnArgs.GetBool( "cinematic_hand_props" ) ||
-		 ( hand != 0 && hand != 1 ) || ( !remove && !comlink && !crystal ) ) {
+		 ( hand != 0 && hand != 1 ) || ( !remove && !comlink && !crystal && !datapad ) ) {
 		gameLocal.Warning( "JKX_CINEMATIC_PROP_INVALID on '%s' (hand %d, prop '%s')", GetName( ), hand, prop );
 		idThread::ReturnInt( 0 );
 		return;
@@ -2627,7 +2630,9 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 		}
 	}
 	if ( !remove ) {
-		const char *model = spawnArgs.GetString( comlink ? "cinematic_comlink_model" : "cinematic_crystal_model" );
+		const char		   *model	  = spawnArgs.GetString( datapad   ? "cinematic_datapad_model"
+															 : comlink ? "cinematic_comlink_model"
+																	   : "cinematic_crystal_model" );
 		const char		   *side	  = hand == 0 ? "left" : "right";
 		const char		   *jointName = spawnArgs.GetString( va( "cinematic_hand_%s_joint", side ) );
 		const jointHandle_t joint	  = animator.GetJointHandle( jointName );

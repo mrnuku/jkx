@@ -137,3 +137,7 @@ Both 1.57 command tables assign 46 and 47 to SIGNAL and WAITSIGNAL. [Academy sig
 ### Yavin dependency audit · 2026-12-12
 
 Shared ICARUS opcodes have title-specific operands. Follow opening → intro → intro2 and all three skip callbacks. A nested translation failure leaves the outer runner unavailable. See Academy [Set](../../references/OpenJK/code/game/Q3_Interface.cpp#L8227). [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+
+### Academy camera and visibility adapters
+
+`Q3Icarus.cpp` maps literal camera moves and pans to `idThread::Event_CameraVector` and actor visibility settings to `jkxNPC`. Native camera interpolation and actor presentation own execution. The mixed-title fixture exercises those script calls. `treefall1` translates and `roshanger` emits sound under the selected output namespace. Lower-body animation release, objective identifiers and solid-state changes still block other programs.

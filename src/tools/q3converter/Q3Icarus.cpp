@@ -1089,6 +1089,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		}
 		value = float( speed );
 	} else if ( health || aim || armor || moveSpeed || AsciiEqual( field, "set_visrange" ) ||
+				( script.AcademySource( ) && AsciiEqual( field, "set_render_cull_radius" ) ) ||
 				AsciiEqual( field, "set_earshot" ) || AsciiEqual( field, "set_followdist" ) ) {
 		if ( operand.type != TK_FLOAT ) {
 			return false;
@@ -1180,6 +1181,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_dontshoot" ) && !AsciiEqual( field, "set_ignoreenemies" ) &&
 				 !AsciiEqual( field, "set_ignorealerts" ) && !AsciiEqual( field, "set_no_combat_talk" ) &&
 				 !AsciiEqual( field, "set_no_mindtrick" ) && !AsciiEqual( field, "set_no_force" ) &&
+				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_pvs_cull" ) ) &&
 				 !AsciiEqual( field, "set_morelight" ) && !AsciiEqual( field, "set_crouched" ) &&
 				 !AsciiEqual( field, "set_fire_weapon" ) && !AsciiEqual( field, "set_forced_march" ) &&
 				 !AsciiEqual( field, "set_face_movedir" ) && !AsciiEqual( field, "set_dont_flee" ) &&
@@ -1270,6 +1272,52 @@ static bool ReadCameraZoom( const icarusView_t &script, const icarusInstruction_
 	return angle >= 1.0f && angle <= 179.0f;
 }
 
+static bool FormatCameraVector( const icarusView_t &script, const icarusInstruction_t &instruction, bool pan,
+								char ( &line )[ 384 ], bool taskBody ) {
+	double seconds;
+	if ( instruction.memberCount != ( pan ? 10 : 6 ) ||
+		 !WaitSeconds( script, instruction, instruction.memberCount - 1, seconds ) ||
+		 ( seconds > 0.0 && seconds < 0.001 ) || seconds > 600.0 ) {
+		return false;
+	}
+	float values[ 3 ];
+	for ( int i = 1; i < instruction.memberCount - 1; ++i ) {
+		icarusMember_t member;
+		if ( !script.ReadMember( instruction, i, member ) || member.length != 4 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( member.data );
+		if ( i == 1 || i == 5 ) {
+			if ( member.type != TK_VECTOR || bits != EncodedIdentifier( TK_VECTOR ) ) {
+				return false;
+			}
+		} else if ( member.type != TK_FLOAT ) {
+			return false;
+		} else if ( i < 5 ) {
+			float value;
+			memcpy( &value, &bits, sizeof( value ) );
+			if ( !( value >= -131072.0f && value <= 131072.0f ) ) {
+				return false;
+			}
+			values[ i - 2 ] = value;
+		} else if ( ( bits & 0x7fffffffu ) != 0 ) {
+			// A nonzero PAN direction requests a specific rotation path.
+			return false;
+		}
+	}
+	const int ms = int( seconds * 1000.0 + 0.5 );
+	idStr::snPrintf( line, sizeof( line ),
+					 "\tif ( !sys.jkxCameraVector( %d, '%.6f %.6f %.6f', %d.%03d ) ) { return%s; }\n", int( pan ),
+					 double( values[ 0 ] ), double( values[ 1 ] ), double( values[ 2 ] ), ms / 1000, ms % 1000,
+					 taskBody ? " 0" : "" );
+	for ( char *at = line; *at != '\0'; ++at ) {
+		if ( *at == ',' && at[ 1 ] >= '0' && at[ 1 ] <= '9' ) {
+			*at = '.';
+		}
+	}
+	return true;
+}
+
 static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
 						  bool taskBody ) {
 	const uint32_t kind = CameraCommand( script, instruction );
@@ -1281,7 +1329,10 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 		const bool	pan = kind == EncodedIdentifier( TYPE_PAN );
 		double		seconds;
 		const char *tag = CameraTag( script, instruction, pan, seconds );
-		if ( tag == NULL || ( seconds > 0.0 && seconds < 0.001 ) ) {
+		if ( tag == NULL ) {
+			return FormatCameraVector( script, instruction, pan, line, taskBody );
+		}
+		if ( seconds > 0.0 && seconds < 0.001 ) {
 			return false;
 		}
 		const int milliseconds = int( seconds * 1000.0 + 0.5 );
@@ -1730,6 +1781,9 @@ static bool FormatCinematicHandProp( const icarusView_t &script, const icarusIns
 		return false;
 	}
 	const char *prop = NULL;
+	if ( addLeft && script.AcademySource( ) && AsciiEqual( operand.Text( ), "models/items/datapad.glm" ) ) {
+		prop = "datapad";
+	}
 	if ( addLeft && AsciiEqual( receiver->name, "cinematic2_kyle" ) &&
 		 AsciiEqual( operand.Text( ), "models/map_objects/cinematics/comlink.glm" ) ) {
 		prop = "comlink";
@@ -2906,6 +2960,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxVideoFade( string direction, float enabled );\n"
 					   "scriptEvent float jkxCameraCut( string tag );\n"
 					   "scriptEvent float jkxCameraBegin( string tag, float angle );\n"
+					   "scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );\n"
 					   "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
 					   "scriptEvent float jkxCameraPan( string tag, float seconds );\n"
 					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n"

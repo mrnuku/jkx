@@ -59,6 +59,7 @@ const idEventDef EV_Thread_ClearSignal( "clearSignalThread", "de" );
 const idEventDef EV_Thread_SetCamera( "setCamera", "e" );
 static const idEventDef EV_Thread_CameraCut( "jkxCameraCut", "s", 'd' );
 static const idEventDef EV_Thread_CameraBegin( "jkxCameraBegin", "sf", 'd' );
+static const idEventDef EV_Thread_CameraVector( "jkxCameraVector", "dvf", 'd' );
 static const idEventDef EV_Thread_CameraMove( "jkxCameraMove", "sf", 'd' );
 static const idEventDef EV_Thread_CameraPan( "jkxCameraPan", "sf", 'd' );
 static const idEventDef EV_Thread_CameraZoom( "jkxCameraZoom", "ff", 'd' );
@@ -194,6 +195,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_CameraBegin, idThread::Event_CameraBegin )
 	EVENT( EV_Thread_CameraZoom, idThread::Event_CameraZoom )
 	EVENT( EV_Thread_CameraShake, idThread::Event_CameraShake )
+	EVENT( EV_Thread_CameraVector, idThread::Event_CameraVector )
 	EVENT( EV_Thread_CameraMove, idThread::Event_CameraMove )
 	EVENT( EV_Thread_CameraPan, idThread::Event_CameraPan )
 	EVENT( EV_Thread_CameraGroup, idThread::Event_CameraGroup )
@@ -1949,6 +1951,21 @@ void idThread::Event_CameraPan( const char *tag, float seconds ) {
 		return;
 	}
 	camera->Pan( destination->GetPhysics( )->GetAxis( ), SEC2MS( seconds ) );
+	ReturnInt( 1 );
+}
+
+void idThread::Event_CameraVector( int pan, const idVec3 &destination, float seconds ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
+	if ( camera == NULL || !( seconds == 0.0f || ( seconds >= 0.001f && seconds <= 600.0f ) ) ||
+		 ( pan != 0 && pan != 1 ) ) {
+		ReturnInt( 0 );
+		return;
+	}
+	if ( pan ) {
+		camera->Pan( idAngles( destination.x, destination.y, destination.z ).ToMat3( ), SEC2MS( seconds ) );
+	} else {
+		camera->Move( destination, SEC2MS( seconds ) );
+	}
 	ReturnInt( 1 );
 }
 
