@@ -17,7 +17,7 @@ protected:
 
 private:
 	void FireThermalDetonator( );
-	int	 weaponChargeTime = -1;
+
 	bool chargeAlternate = false;
 	int	 throwTime		  = 0;
 };

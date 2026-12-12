@@ -2,6 +2,8 @@
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../weapon/WeaponSaber.h"
+#include "../weapon/Weapon.h"
+#include "../weapon/WeaponBryar.h"
 #include "Player.h"
 #include "../jk2mp/Movement.h"
 
@@ -74,6 +76,13 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	idPlayer::SpawnToPoint( origin, angles );
 }
 
+static int NetworkChargeStart( const rvWeapon *weapon ) {
+	if ( weapon && weapon->IsType( jkxWeapon::Type ) ) {
+		return static_cast<const jkxWeapon *>( weapon )->NetworkChargeStart( );
+	}
+	return weapon ? weapon->ChargeStart( ) : -1;
+}
+
 void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idPlayer::WriteToSnapshot( msg );
 	predicted.Write( msg );
@@ -85,6 +94,7 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	}
 	msg.WriteBits( GetCurrentWeapon( ) + 1, 6 );
 	msg.WriteLong( weapon ? weapon->GetNextAttackTime( ) : 0 );
+	msg.WriteLong( NetworkChargeStart( weapon ) );
 	msg.WriteBits( spawnArgs.GetBool( "saber_active", "1" ), 1 );
 	const bool held = weapon && weapon->IsType( jkxWeaponSaber::Type );
 	msg.WriteBits( held, 1 );
@@ -110,6 +120,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	const int slot	   = msg.ReadBits( 6 ) - 1;
 	const int deadline = msg.ReadLong( );
+	const int chargeStart = msg.ReadLong( );
 	spawnArgs.SetBool( "saber_active", msg.ReadBits( 1 ) != 0 );
 	if ( msg.ReadBits( 1 ) ) {
 		jkxWeaponSaber *saber =
@@ -127,6 +138,14 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 							  weapon->GetNextAttackTime( ), deadline );
 		}
 		weapon->nextAttackTime = deadline;
+		// Never resurrect a released trigger from a late snapshot. Only correct a live hold.
+		if ( IsLocalClient( ) && life == predicted.life ) {
+			if ( weapon->IsType( jkxWeapon::Type ) ) {
+				static_cast<jkxWeapon *>( weapon )->ReconcileCharge( chargeStart, ammoCommandTime );
+			} else if ( weapon->IsType( jkxWeaponBryar::Type ) ) {
+				static_cast<jkxWeaponBryar *>( weapon )->ReconcileCharge( chargeStart, ammoCommandTime );
+			}
+		}
 	}
 	if ( life != predicted.life || localSequence < predicted.forceSequence ) {
 		localSequence = predicted.forceSequence;
@@ -200,7 +219,7 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 			}
 			gameLocal.Printf( "JKX_TRIGGER slot=%d frame=%d weapon=%d ammo=%d deadline=%d charge=%d\n", entityNumber,
 							  gameLocal.framenum, GetCurrentWeapon( ), weapon->AmmoAvailable( ),
-							  weapon->GetNextAttackTime( ), weapon->ChargeStart( ) );
+							  weapon->GetNextAttackTime( ), NetworkChargeStart( weapon ) );
 		}
 		gameLocal.Printf( "JKX_MOVE client=%d life=%d frame=%d replay=%d up=%d z=%.2f jump=%d force=%d energy=%d "
 						  "speed=%d x=%.1f y=%.1f yaw=%.1f hp=%d\n",

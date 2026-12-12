@@ -15,5 +15,4 @@ protected:
 
 private:
 	void DisruptorAltFire( );
-	int weaponChargeTime = -1;
 };

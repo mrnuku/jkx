@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## JK2MP charge clock reconciliation
+
+The owner corrects a live weapon charge against the latest received command. Snapshots cannot restart a charge after release. Thermal and scoped Disruptor use the shared clock without enabling charge glow. A 100 ms Pit run matched Bryar alternate, Bowcaster primary and DEMP2 alternate release frames 704, 920 and 1135. Server launches numbered 1, 3 and 1, with zero predicted entities. This establishes matching release behavior on that run. Retail PM_DoChargedWeapons also subtracts ammo during the hold, which remains a separate correction.
+
 ## JK2MP ranged prediction
 
 The MP loadout uses native weapon timing and Q4 inventory with five additional reserve pools and a slot-qualified attack deadline in the player snapshot. Loopback at 50 ms reached 297 rounds on both peers after three E-11 primary shots. Charge correction, alternate fire and deployment under loss still need qualification.

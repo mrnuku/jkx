@@ -8,6 +8,17 @@ public:
 		return weaponChargeTime;
 	}
 
+	void ReconcileCharge( int start, int commandTime ) {
+		if ( weaponChargeTime < 0 || commandTime < weaponChargeTime ) {
+			return;
+		}
+		if ( start < 0 ) {
+			CancelCharge( );
+		} else {
+			weaponChargeTime = start;
+		}
+	}
+
 	void Spawn( );
 	void CleanupWeapon( ) override;
 	void Save( idSaveGame *savefile ) const;
