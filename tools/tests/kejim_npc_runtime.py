@@ -139,9 +139,11 @@ echo JAN_FINISHED
 devmap jk2/kejim_post
 waitMsec 1500
 god
-setviewpos 335 -1796 8 0
+waitMsec 4000
+setviewpos 800 -1796 -40 180
+waitMsec 200
 script 'sys.println("BASE_CHECK TARGET " + $q3_stormtrooper_349.setNamedEnemy("kyle"))'
-waitMsec 4500
+waitMsec 400
 testMission q3_stormtrooper_349
 """.splitlines()
 
@@ -2751,6 +2753,9 @@ void startRaisedJump() {
                 raise RuntimeError(f"E-11 refire times {times} for {delay} ms cadence")
             if ammo[idx] - ammo[idx + 1] != cost * len(times):
                 raise RuntimeError(f"E-11 ammo {ammo}, shots {times}")
+        # The opening camera hides Kyle. Assign him only after control returns, in front of the guard.
+        if "BASE_CHECK TARGET 1" not in log:
+            raise RuntimeError("Shuttle guard rejected Kyle as the E-11 target")
         for speed, damage in ((1150, 6), (1150, 12), (1610, 16)):
             if f"shooter=q3_stormtrooper_349 speed={speed} damage={damage}" not in log:
                 raise RuntimeError(f"Missing guard E-11 launch at {speed} units/s and {damage} damage")
