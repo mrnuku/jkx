@@ -751,7 +751,7 @@ extern rvGameLog *				gameLog;
 // 64: one game library serves the campaign and network play; gameImport_t
 //     appends the mode the engine loads it for (CORE-07)
 // 67: JKX bake filter and HUD extensions follow the upstream renderer interface.
-const int GAME_API_VERSION = 67;
+const int GAME_API_VERSION = 68;
 
 // openQ4 (CORE-07): what the engine loads the game library for. The logical
 // module names game_sp and game_mp (com_activeGameModule) are these two modes of
