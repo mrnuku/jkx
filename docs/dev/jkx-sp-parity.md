@@ -4394,3 +4394,5 @@ Yavin1 prop audit (2026-12-12). Verified converted entity 13 and the two staged 
 Cinematic framing (2026-12-12). The native autofocus fixture passes for the wider center. This is a JKX presentation enhancement. Shot-by-shot focus quality remains a separate visual check.
 
 Yavin1 scenery (2026-12-12). The refreshed scene has 192 fewer opaque collision-only sides across eight materials. All 30,374 exported plane equations matched. Directly unassigned planar records fell from 64 to 18, including sibling fragments. The RBSP fixture, compiled scenery checks and one-bounce bake passed. These counts do not measure screen coverage.
+
+Seated transport framing (2026-12-12). The 15% wider score alone still focused beyond the faces. In a repeat capture at 40 seconds, using the posed eyes resolves both seated faces and keeps the background soft. Pilot and Luke speech also produced changing jaw transforms.
