@@ -606,6 +606,12 @@ void jkxNPC::Think( ) {
 		TouchTriggers( );
 		return;
 	}
+	// Academy checks door triggers even while cinematic actors hold their marks.
+	// Q4 movement calls TouchTriggers only when the actor changes position.
+	if ( gameLocal.inCinematic && cinematic && GetGameTitle( ) == jkx::GAME_JK3 && health > 0 && !IsHidden( ) &&
+		 spawnArgs.GetBool( "passive" ) && move.moveCommand == MOVE_NONE ) {
+		TouchTriggers( idDoor::Type );
+	}
 	if ( spawnArgs.FindKey( "charmUntil" ) && gameLocal.time >= spawnArgs.GetInt( "charmUntil" ) ) {
 		RestoreCharm( );
 	}

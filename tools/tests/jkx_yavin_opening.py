@@ -23,15 +23,30 @@ def check_transport_timing(log):
     print("Transport game times", {cue: starts[cue] for cue in (22, 10, 18)})
 
 
+def check_transport_entities(log):
+    expected = {"q3_door_80": (0, 0, 0), "q3_door_81": (72, 0, 0),
+                "q3_placed_model_13": (3860, -11, -48), "q3_placed_model_82": (3896, 0, -64)}
+    for entity, position in expected.items():
+        rows = re.findall(rf"^testMission: name={entity} .*hidden=0 .*origin=\(([^)]+)\)", log, re.M)
+        if len(rows) != 2:
+            raise RuntimeError(f"Missing transport entity {entity}")
+        for row in rows:
+            if any(abs(float(v) - ref) > 0.25 for v, ref in zip(row.split(), position, strict=True)):
+                raise RuntimeError(f"Unexpected transport position for {entity}: {row}")
+        print(entity, rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--mode", choices=("skip", "dialogue", "full", "kejim"), default="skip")
+    parser.add_argument("--mode", choices=("skip", "dialogue", "full", "kejim", "transport"), default="skip")
     parser.add_argument("--inspect", action="store_true", help="Log actor focus, speech routing and take scripted shot samples")
     parser.add_argument("--route", choices=("intro_skip", "intro_skip_b", "intro2_skip"),
                         help="Request a skip through the active retail callback, with movies disabled")
     parser.add_argument("--language", type=str.lower, help="Override sys_lang in the isolated process")
     args = parser.parse_args()
+    if args.mode == "transport":
+        args.inspect = True
     if args.route and args.mode != "skip":
         parser.error("--route requires skip mode")
     label = "yavin-opening-" + (args.route or args.mode)
@@ -56,12 +71,20 @@ def main():
                 commands += ["testMission q3_placed_model_13", "testMission q3_placed_model_82"]
             if args.inspect and half + 1 in (10, 48, 62, 80, 98, 116, 121):
                 commands.append(f'screenshot "screenshots/{label}-{(half+1)*500}.png"')
-    for tick in range({"skip": 4, "dialogue": 36, "full": 60, "kejim": 10}[args.mode]):
+    if args.mode == "transport":
+        for half in range(80):
+            commands.append("waitMsec 500")
+            if half in (17, 47):
+                commands += ["testMission q3_door_80", "testMission q3_door_81",
+                             "testMission q3_placed_model_13", "testMission q3_placed_model_82"]
+            if half + 1 in (10, 19, 21, 28, 48, 80):
+                commands.append(f'screenshot "screenshots/{label}-{(half+1)*500}.png"')
+    for tick in range({"transport": 0, "skip": 4, "dialogue": 36, "full": 60, "kejim": 10}[args.mode]):
         commands += ["waitMsec 5000", "testMission player1"]
         seconds = (tick + 1) * 5
         if args.inspect and not args.route and seconds in (5, 15, 25, 30, 40, 50, 60, 70, 80, 85, 90, 95, 100, 110, 125):
             commands.append(f'screenshot "screenshots/{label}-{seconds}.png"')
-    if args.mode != "kejim":
+    if args.mode not in ("kejim", "transport"):
         commands.append("testMission q3_combat_actor_spawner_616_actor")
     commands += ["echo OPENING_END", "quit", ""]
     with cfg.open("x", encoding="ascii") as output:
@@ -98,6 +121,12 @@ def main():
         print("Kejim opening cues", voices)
         if maps != ["jk2/kejim_post"] or "OPENING_END" not in log or "ERROR:" in log or len(voices) != 9:
             raise RuntimeError("Review Kejim opening")
+        return
+    if args.mode == "transport":
+        check_transport_timing(log)
+        if maps != ["jk3/yavin1"] or "OPENING_END" not in log or failed or "ERROR:" in log:
+            raise RuntimeError("Review transport initialization")
+        check_transport_entities(log)
         return
     if args.route and log.count(f"testMission: skipped {target}") != 1:
         raise RuntimeError(f"Missed authored skip window {target}")

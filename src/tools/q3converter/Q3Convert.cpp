@@ -10363,7 +10363,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool mover	  = entities.Equal( *type, "func_static" ) && entities.Find( i, "script_targetname" );
 		const bool breakable  = entities.Equal( *type, "func_breakable" );
 		const bool hurt		  = entities.Equal( *type, "trigger_hurt" );
-		const bool brush	  = usable || mover || trigger || breakable || hurt;
+		const bool door			= entities.Equal( *type, "func_door" );
+		const bool brush		= usable || mover || trigger || breakable || hurt || door;
 		if ( !cast && !fx && !brush && !activate && !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
 			 !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
@@ -10411,7 +10412,31 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( !found ) {
 				flags = 0;
 			}
-			if ( trigger ) {
+			if ( door ) {
+				// Autonomous SP doors only. Locked and scripted variants need their own activation rules.
+				if ( flags != 0 || runner.targetName[ 0 ] || runner.scriptTargetName[ 0 ] || runner.relayTarget[ 0 ] ||
+					 entities.Find( i, "team" ) || entities.Find( i, "angles" ) ) {
+					common->Printf( "Academy deferred door %d (activation or team)\n", i );
+					continue;
+				}
+				if ( !entities.Scalar( i, "angle", runner.doorDirection, found ) ||
+					 !entities.Scalar( i, "speed", runner.doorSpeed, found ) ||
+					 !entities.Scalar( i, "wait", runner.wait, found ) ||
+					 !entities.Scalar( i, "lip", runner.doorLip, found ) ) {
+					return false;
+				}
+				if ( !found ) {
+					runner.doorLip = 8;
+				}
+				if ( !entities.Scalar( i, "dmg", runner.doorDamage, found ) ) {
+					return false;
+				}
+				runner.doorDamage  = found ? Max( 0.0f, runner.doorDamage ) : 2;
+				runner.doorSpeed   = runner.doorSpeed ? runner.doorSpeed : 400;
+				runner.wait		   = runner.wait ? runner.wait : 2;
+				runner.slidingDoor = true;
+				runner.usableModel = modelIndex;
+			} else if ( trigger ) {
 				if ( ( flags != 1 && flags != 129 ) || !runner.relayTarget[ 0 ] ) {
 					continue;
 				}
@@ -10626,6 +10651,41 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			idAngles( runner.placedAngles[ 0 ], runner.placedAngles[ 1 ], runner.placedAngles[ 2 ] ).ToMat3( );
 		memcpy( runner.placedAxis, axis.ToFloatPtr( ), sizeof( runner.placedAxis ) );
 		campaign.entries.Append( runner );
+	}
+	// Append mover samples after the existing speech and script cue allocations.
+	doorSoundLibrary_t library;
+	bool			   loaded = false;
+	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+		mapScriptRunner_t &door = campaign.entries[ i ];
+		if ( !door.slidingDoor ) {
+			continue;
+		}
+		char name[ 128 ];
+		if ( !RunnerText( entities, door.sourceEntity, "soundset", name, sizeof( name ) ) ) {
+			return false;
+		}
+		if ( !name[ 0 ] ) {
+			continue;
+		}
+		if ( !loaded ) {
+			assetReference_t	  source;
+			idList<unsigned char> bytes;
+			if ( !assets.Find( "sound/sound.txt", source ) ||
+				 !assets.Read( source, bytes, MAX_DOOR_SOUND_FILE_BYTES ) || uint64_t( bytes.Num( ) ) > work ||
+				 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) ) ) {
+				common->Warning( "jkxQ3Convert: invalid Academy door sound library" );
+				return false;
+			}
+			work -= uint64_t( bytes.Num( ) );
+			loaded = true;
+		}
+		campaignSoundContext_t context = { assets, scene, campaign.sounds };
+		if ( !CollectDoorSounds( library, name, door, context, false ) ) {
+			common->Warning( "jkxQ3Convert: unresolved Academy door sound set %s on entity %d", name,
+							 door.sourceEntity );
+			return false;
+		}
+		door.doorSoundSet = true;
 	}
 	return true;
 }

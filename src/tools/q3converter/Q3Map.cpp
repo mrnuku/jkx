@@ -3047,6 +3047,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 			} else if ( runner.slidingDoor ) {
 				out.Text( "\"\n\"unpadded_travel\" \"1" );
+				// Academy touch doors keep moving while a scripted camera owns the view.
+				if ( settings.academyScene ) {
+					out.Text( "\"\n\"cinematic\" \"1" );
+				}
 				if ( runner.doorStartOpen ) {
 					out.Text( "\"\n\"start_open\" \"1" );
 				}

@@ -58,3 +58,5 @@ Academy suspended hilt (2026-12-12). Yavin1 #13 is a weapon_saber with saberType
 Transport close-up (2026-12-12). At 22,912 ms native testMission reported entity 13 visible at (3860, -11, -48), seat 82 at (3896, 0, -64) and Jaden at (3871, -37, -71.75) with BOTH_CIN_10 on both channels. The hilt is still largely obscured by the forearm and chair. The placement check alone cannot establish screen visibility. No shot-specific offset was applied.
 
 Transport platform (2026-12-12). Brush 5318 tops at -64 above the -72 deck. The seated actors' authored -48 source origins imply -72 feet. Native floor clearance restores their seat height without changing the brush, hilt or camera.
+
+Academy SP_func_door (2026-12-12). The converter emits autonomous unflagged doors as editable idDoor brush models, including fast_door sounds. The game keeps them active under the camera. The two Yavin1 hatches each have nine source brushes, speed 400, lip 8, wait 2 and distinct door2_danger and door1_danger surfaces. Scripted and locked variants including Yavin1b #57 remain separate.
