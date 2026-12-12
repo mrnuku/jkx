@@ -2,9 +2,60 @@
 import json
 from pathlib import Path
 import re
+import zipfile
+
+
+def check_languages(game):
+    """Resolve keys without the engine's English fallback and detect collisions."""
+    content = Path(__file__).resolve().parents[2] / "content/jkx"
+    expected = {"#str_981129", "#str_981130"}
+    for stem in ("classic_datapad_text", "jk3_classic", "presentation", "jk3_presentation"):
+        source = (game / f"def/{stem}.def").read_text(encoding="utf8")
+        expected.update(re.findall(r'"(#str_\d+)"', source))
+    languages = sorted(p.name.removesuffix("_jkx.lang") for p in (content / "strings").glob("*_jkx.lang"))
+    if len(languages) != 15:
+        raise ValueError(languages)
+    with zipfile.ZipFile(game / "jkx.pk4") as package:
+        license_file = content.parents[1] / "LICENSES/JKX-Classic-OFL.txt"
+        if package.read("fonts/OFL.txt").splitlines() != license_file.read_bytes().splitlines():
+            raise ValueError("Missing or stale Classic font notice")
+        for language in ("chinese", "japanese", "korean"):
+            member = f"fonts/{language}/lowpixel.ttf"
+            if package.read(member) != (content / member).read_bytes():
+                raise ValueError(f"Stale packaged font {member}")
+        for language in languages:
+            found = {}
+            for path in (content / "strings").glob(f"{language}_*.lang"):
+                name = path.relative_to(content).as_posix()
+                if package.read(name).splitlines() != path.read_bytes().splitlines():
+                    raise ValueError(f"Stale package member {name}")
+            tables = {name: package.read(name) for name in package.namelist()
+                      if name.startswith(f"strings/{language}_") and name.endswith(".lang")}
+            for path in (game / "strings").glob(f"{language}_*.lang"):
+                name = path.relative_to(game).as_posix()
+                if name in tables:
+                    raise ValueError(f"Loose file shadows {name}")
+                tables[name] = path.read_bytes()
+            for name, raw in tables.items():
+                # The original Outcast string packages are Western Windows text.
+                legacy = name.endswith(("_datapad.lang", "_jkx_objectives.lang", "_kejim_post_captions.lang",
+                                        "_kejim_base_captions.lang"))
+                table = raw.decode("cp1252" if legacy else "utf8")
+                for key, text in re.findall(r'^\s*"(#str_\d+)"[ \t]+(".*")', table, re.M):
+                    if key not in expected:
+                        continue
+                    if key in found:
+                        raise ValueError(f"{key} in both {found[key]} and {name}")
+                    if not json.loads(text).strip() or "#str_" in text:
+                        raise ValueError(f"Missing text for {key} in {name}")
+                    found[key] = name
+            if expected - found.keys():
+                raise ValueError(f"{language} missing {sorted(expected - found.keys())}")
+    print(len(languages), "languages x", len(expected), "Classic and objective keys without fallback")
 
 
 def check(game):
+    check_languages(game)
     source = (game / "def/jk3_classic.def").read_text(encoding="utf8")
     rects = re.findall(r'^"(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
     if len(rects) != 25 or dict(rects).get("righthud") != "640 368 -112 112":

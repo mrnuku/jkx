@@ -76,6 +76,10 @@ manifest = custom_target(
 )
 
 runtime_data = [
+  ['fonts', 'OFL.txt'],
+  ['fonts/chinese', 'lowpixel.ttf'],
+  ['fonts/japanese', 'lowpixel.ttf'],
+  ['fonts/korean', 'lowpixel.ttf'],
   ['materials', 'shield_impact.mtr'],
   ['glprogs', 'shield_impact.vs'],
   ['glprogs', 'shield_impact.fs'],
@@ -134,6 +138,7 @@ foreach language : languages
   runtime_data += [['strings', language + '_jkx.lang']]
   if language not in ['english', 'french', 'german', 'spanish']
     runtime_data += [['strings', language + '_jkx_captions.lang']]
+    runtime_data += [['strings', language + '_jkx_classic.lang']]
   endif
 endforeach
 pack_inputs = []

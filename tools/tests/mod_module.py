@@ -137,8 +137,10 @@ def validate_languages(archive: ZipFile) -> None:
     if not items:
         raise RuntimeError("The English JKX table contains no entries")
     retail_objective_languages = {"english", "french", "german", "spanish"}
+    # Outcast omits same-spelling tab labels from these language packages.
+    tab_labels = {"french": {"90064366", "90064371"}, "german": {"90064366"}}
     for language in languages:
-        expected = items if language in retail_objective_languages else items | objective_ids
+        expected = items | tab_labels.get(language, set()) if language in retail_objective_languages else items | objective_ids
         if read_ids(language) != expected:
             raise RuntimeError(f"Incomplete JKX localization for {language}")
         table = archive.read(f"strings/{language}_jkx.lang").decode("utf-8")

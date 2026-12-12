@@ -38,7 +38,8 @@ class Names:
         for prefix in ("q3convert_jkx_", "jkx_"):
             if value.startswith(prefix):
                 return value[len(prefix):]
-        if "_jkx_" in value and not value.startswith("str_") and "_jkx_captions" not in value and "_jkx_objectives" not in value:
+        localization = ("_jkx_captions", "_jkx_objectives", "_jkx_classic")
+        if "_jkx_" in value and not value.startswith("str_") and not any(tag in value for tag in localization):
             return value.replace("_jkx_", "_")
         return value
 
