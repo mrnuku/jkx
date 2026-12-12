@@ -1181,3 +1181,98 @@ void jkxNPC::OnStopAction( ) {
 	spawnArgs.Delete( "track_ranged_target" );
 	idAI::OnStopAction( );
 }
+
+void idAI::UpdateAimSpine( ) {
+	const bool applied = spawnArgs.GetBool( "weapon_spine_applied" );
+	const bool jk2	   = gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+						 idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	if ( !applied && !jk2 ) {
+		return;
+	}
+
+	const idAnimBlend *torso		= animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const int		   torsoClip	= torso->AnimNum( );
+	const bool		   scriptedFire = spawnArgs.GetBool( "force_fire_action" ) || spawnArgs.GetBool( "force_fire" );
+	const bool		   firing =
+		torsoClip > 0 && torsoClip == animator.GetAnim( "ranged_attack" ) && !torso->IsDone( gameLocal.time );
+	const bool ready  = torsoClip > 0 && ( !aifl.scripted || AllowNavGoalCombat( ) ) &&
+						( torsoClip == animator.GetAnim( "TORSO_WEAPONREADY2" ) ||
+						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY3" ) ||
+						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY4" ) );
+	const bool active = jk2 && health > 0 && !aifl.dead && !gameLocal.inCinematic && !cinematic &&
+						!spawnArgs.GetBool( "weapon_none" ) && ( firing || ready );
+	if ( !active && !applied ) {
+		return;
+	}
+
+	const char *const names[] = { "lower_lumbar", "upper_lumbar", "thoracic" };
+	jointHandle_t	  joints[ 3 ];
+	for ( int i = 0; i < 3; ++i ) {
+		joints[ i ] = animator.GetJointHandle( names[ i ] );
+	}
+	const jointHandle_t motion = animator.GetJointHandle( "Motion" );
+	if ( !active || motion == INVALID_JOINT || joints[ 0 ] == INVALID_JOINT || joints[ 1 ] == INVALID_JOINT ||
+		 joints[ 2 ] == INVALID_JOINT ) {
+		if ( applied ) {
+			for ( int i = 0; i < 3; ++i ) {
+				if ( joints[ i ] != INVALID_JOINT ) {
+					animator.SetJointAxis( joints[ i ], JOINTMOD_NONE, mat3_identity );
+				}
+			}
+			spawnArgs.Delete( "weapon_spine_applied" );
+		}
+		return;
+	}
+
+	idAngles aim = ang_zero;
+	if ( scriptedFire ) {
+		aim.pitch = -0.5f * spawnArgs.GetFloat( "view_pitch" );
+	} else if ( enemy.ent != NULL && enemy.fl.visible ) {
+		idVec3		 localAim;
+		const idMat3 actorAxis = viewAxis * physicsObj.GetGravityAxis( );
+		idVec3		 direction;
+		if ( !GetFollowerAim( direction ) ) {
+			direction = enemy.lastVisibleEyePosition - GetEyePosition( );
+		}
+		actorAxis.ProjectVector( direction, localAim );
+		if ( localAim.LengthSqr( ) > 0.0f ) {
+			aim		  = localAim.ToAngles( );
+			aim.pitch = 0.5f * idMath::AngleNormalize180( aim.pitch );
+			// The native turn controller handles targets behind the actor.
+			// The spine only tracks within the forward hemisphere.
+			const float yaw		 = idMath::AngleNormalize180( aim.yaw );
+			const float tracking = 1.0f - idMath::ClampFloat( 0.0f, 1.0f, ( idMath::Fabs( yaw ) - 45.0f ) / 45.0f );
+			aim.yaw				 = idMath::ClampFloat( -45.0f, 45.0f, yaw ) * tracking;
+			aim.pitch *= tracking;
+		}
+	}
+
+	idAngles  correction = aim;
+	const int legsClip	 = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
+	if ( legsClip != torsoClip ) {
+		idVec3 motionOrigin;
+		idMat3 motionAxis;
+		// JK2 compensates the live Motion bone whenever the torso and legs differ,
+		// including rifle-ready locomotion, rather than sampling the torso alone.
+		if ( animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis ) ) {
+			const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
+			const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
+			correction.pitch	   = idMath::AngleNormalize180( aim.pitch - forward.pitch );
+			correction.yaw		   = idMath::AngleNormalize180( aim.yaw - forward.yaw );
+			correction.roll		   = -idMath::AngleNormalize180( roll );
+		}
+	}
+	// Limit clip compensation as well. A model with a turned Motion axis
+	// must not fold its upper body over its hips.
+	correction.pitch		  = idMath::ClampFloat( -45.0f, 45.0f, correction.pitch );
+	correction.yaw			  = idMath::ClampFloat( -60.0f, 60.0f, correction.yaw );
+	correction.roll			  = idMath::ClampFloat( -30.0f, 30.0f, correction.roll );
+	const float pitchWeight[] = { 0.4f, 0.4f, 0.2f };
+	const float turnWeight[]  = { 0.45f, 0.35f, 0.2f };
+	for ( int i = 0; i < 3; ++i ) {
+		const idAngles angle( correction.pitch * pitchWeight[ i ], correction.yaw * turnWeight[ i ],
+							  correction.roll * turnWeight[ i ] );
+		animator.SetJointAxis( joints[ i ], JOINTMOD_WORLD, angle.ToMat3( ) );
+	}
+	spawnArgs.SetBool( "weapon_spine_applied", true );
+}

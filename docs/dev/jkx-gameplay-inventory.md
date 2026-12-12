@@ -230,7 +230,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/ai/NPC.cpp](../../src/game/jkx/ai/NPC.cpp) | npc | 127 | 2 |
 | JKX | [src/game/jkx/ai/NPC.h](../../src/game/jkx/ai/NPC.h) | npc | 0 | 161 |
 | JKX | [src/game/jkx/ai/NPCPain.h](../../src/game/jkx/ai/NPCPain.h) | npc | 1 | 0 |
-| JKX | [src/game/jkx/ai/NPC_Weapon.cpp](../../src/game/jkx/ai/NPC_Weapon.cpp) | npc | 32 | 0 |
+| JKX | [src/game/jkx/ai/NPC_Weapon.cpp](../../src/game/jkx/ai/NPC_Weapon.cpp) | npc | 33 | 0 |
 | JKX | [src/game/jkx/ai/PortableSentry.cpp](../../src/game/jkx/ai/PortableSentry.cpp) | npc | 11 | 0 |
 | JKX | [src/game/jkx/ai/PortableSentry.h](../../src/game/jkx/ai/PortableSentry.h) | npc | 2 | 25 |
 | JKX | [src/game/jkx/ai/ProbeFlight.h](../../src/game/jkx/ai/ProbeFlight.h) | npc | 9 | 0 |
@@ -453,7 +453,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | SDK delta | [src/game/WorldSpawn.cpp](../../src/game/WorldSpawn.cpp) | world | 6 | 0 |
 | SDK delta | [src/game/WorldSpawn.h](../../src/game/WorldSpawn.h) | world | 0 | 5 |
 | SDK delta | [src/game/ai/AAS_tactical.cpp](../../src/game/ai/AAS_tactical.cpp) | npc | 59 | 70 |
-| SDK delta | [src/game/ai/AI.cpp](../../src/game/ai/AI.cpp) | npc | 144 | 0 |
+| SDK delta | [src/game/ai/AI.cpp](../../src/game/ai/AI.cpp) | npc | 143 | 0 |
 | SDK delta | [src/game/ai/AI.h](../../src/game/ai/AI.h) | npc | 66 | 759 |
 | SDK delta | [src/game/ai/AI_Actions.cpp](../../src/game/ai/AI_Actions.cpp) | npc | 26 | 2 |
 | SDK delta | [src/game/ai/AI_Debug.cpp](../../src/game/ai/AI_Debug.cpp) | npc | 3 | 0 |
