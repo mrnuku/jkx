@@ -21640,6 +21640,16 @@ static void ExportClassicHud( const char *base ) {
 			common->Error( "jkxQ3Convert: failed to export classic HUD image %s", source );
 		}
 	}
+	const idStr output = "sound/jk2/interface/update.wav";
+	if ( fileSystem->ReadFile( output, NULL ) < 0 ) {
+		assetReference_t sample;
+		uint64_t		 outputBudget = 1024u * 1024u;
+		uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
+		if ( !ResolveIcarusSound( assets, "sound/interface/update.mp3", sample ) ||
+			 !ExportResolvedSound( assets, sample, output, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			common->Error( "jkxQ3Convert: failed to export Outcast datapad notification" );
+		}
+	}
 }
 
 static void ExportJK2LightAmpGoggles( const char *base ) {

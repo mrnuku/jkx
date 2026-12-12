@@ -1,5 +1,6 @@
 entityDef classic_hud_media
 {
+	"snd_messageLit" "sound/jk2/interface/update"
 	"mtr_hudleft" "jk2/classic/hudleft"
 	"mtr_hudrightframe" "jk2/classic/hudrightframe"
 	"mtr_hudleft_innerframe" "jk2/classic/hudleft_innerframe"
