@@ -1,5 +1,9 @@
 # Outcast and JKX game lifecycle and timers
 
+## Multiplayer prediction ownership
+
+MP state belongs to the network player lifetime. Reset at spawn and discard stale presentation on disconnect. Keep SP save layout independent. Academy mount state and extra saber slots need explicit snapshot coverage before sharing the JK2MP payload.
+
 [Gameplay inventory](jkx-gameplay-inventory.md) · [SP evidence](jkx-sp-parity.md)
 
 Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.

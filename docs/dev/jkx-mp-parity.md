@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Multiplayer prediction ownership
+
+Use the existing Q4 command frame and snapshot baseline. Replay owner movement, costs and action timers. Keep hit validation, target mutation, deaths and entity creation on the server. Present each accepted command event once per player life. JK2MP is the initial target. JK3MP stays disabled. These are source decisions, pending network qualification.
+
 ## Source review
 
 OpenJK 260c59c2 supplies JK2SP, JK3SP and JK3MP. The Raven mirror at 85f5846 supplies JK2MP. The local JK2SP AI_Jedi, g_combat, g_svcmds, g_weapon and wp_saber contain diagnostics. Compare clean revisions before treating differing bodies as retail changes.

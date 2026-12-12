@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## Multiplayer prediction ownership
+
+JK2MP PM_CheckJump uses takeoff height, command time and held input. The height limits are 32/96/192/384 units. Q4 supplies ground contacts and integration. Academy PM_CheckJump has additional wall and vehicle restrictions. Verify them before sharing acrobatic decisions.
+
 [Gameplay inventory](jkx-gameplay-inventory.md) · [SP evidence](jkx-sp-parity.md)
 
 Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
