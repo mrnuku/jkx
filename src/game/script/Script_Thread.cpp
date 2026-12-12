@@ -1953,6 +1953,7 @@ void idThread::Event_CameraBegin( const char *tag, float angle ) {
 			args.Set( "classname", "func_cameraview" );
 			args.Set( "name", name );
 			args.SetBool( "ref_tag", true );
+			args.SetBool( "ignore_enemies", true );
 			gameLocal.SpawnEntityDef( args, &view );
 		}
 		idCameraView *camera = TagCamera( view );
