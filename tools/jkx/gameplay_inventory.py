@@ -53,6 +53,8 @@ def paths():
 
 def owner(path):
     name = Path(path).stem.lower()
+    if "/camera/" in path or name == "playerviewcontrol":
+        return "mission"
     if name in {"roll", "jump", "physics_player", "ik", "bg_slidemove"}:
         return "player"
     if name in {"crosshair", "cg_scoreboard", "hud", "fxscheduler"}:
@@ -300,6 +302,17 @@ def main():
         area = owner(path)
         rows.append(f"| {group} | [{path}](../../{path}) | [{area}](jkx-{area}-source-inventory.md) | "
                     f"{disposition(path, group, refs, functions)} | {len(functions)} | {cited} | {touched} | {fields} |")
+    rows.extend(["", "## Dedicated functions without a direct citation", "",
+                 "These links identify the exact coverage boundary even in files with a crosswalk. "
+                 "A function may be covered indirectly through a caller or a broader finding. "
+                 "The links here are excluded from the citation totals.", ""])
+    for path, group in files.items():
+        if group != "JKX":
+            continue
+        uncited = [f"[`{name}`](../../{path}#L{line})" for line, kind, name, _ in data[path]
+                   if kind == "function" and line not in citations[path]]
+        if uncited:
+            rows.append(f"- `{path.removeprefix('src/game/jkx/')}` " + ", ".join(uncited))
     output = DOC / "jkx-gameplay-inventory.md"
     content = "\n".join(rows) + "\n"
     if args.write:

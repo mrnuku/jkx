@@ -13,6 +13,17 @@ The [gameplay inventory](jkx-gameplay-inventory.md) indexes Outcast gameplay, IC
 - [World interactions](jkx-world-source-inventory.md), [client presentation](jkx-presentation-source-inventory.md) and [lifecycle](jkx-systems-source-inventory.md) cover the previously unindexed beam, trail, floor station and emplacement implementations.
 - The old combined Force self action has separate ForceHeal and ForceSpeed entry points. The held saber, melee and flight findings retain their original evidence level. A source link alone cannot establish runtime parity.
 
+## December 12, 2026 audit results
+
+The shared SDK diff against 9453fe45b went from 9,587 to 7,486 added lines across 73 files. The 2,101-line reduction measures source placement. Extracted member definitions in JKX include files still compile with the owning SDK class. The move preserves event registration, saves and virtual interfaces.
+
+The [inventory](jkx-gameplay-inventory.md) indexes 194 Outcast sources, 162 dedicated JKX files, 73 SDK files and 59 converter inputs. The eleven crosswalks directly cite 1,208 of 1,327 parsed JKX definition starts. Uncited inline definitions, multi-owner files and unresolved retail decisions still require review. The counts measure references, not semantic equivalence.
+
+- **Player and combat.** Native fixtures cover roll vetoes and station deadlines. The Outcast live-enemy roll exception has no established player target equivalent. Occupied usable brushes and mid-task restoration remain separate checks.
+- **NPCs and weapons.** The staged Kejim Post escort ended 165.6 units from Kyle after Jan rounded the crates. The shuttle guard independently acquired and fired. See the [weapon qualification](jkx-weapon-source-inventory.md) for controlled shots and the officer and animation findings below for the crash.
+- **Saber and Force.** The recovered bridge and walkway hits below supersede the animation-only zero-damage result. At the Pit start Tavion's thrown blade hit Kyle. At 17,184 ms a player hit reduced her health from 375 to 373. The first input usage warning came after Kyle had died, so 60 scheduled intervals do not establish 60 accepted commands. Pit2 bound the player's strong start, cut and return clips. These samples do not requalify every Force power, lock or reload.
+- **Mission and presentation.** Kejim Base remains blocked by the map leak. Camera and HUD ownership changes retain earlier evidence. Visual interpolation and all campaign transitions remain unqualified. Nine specialized AI implementations are missing. The Galak Mech campaign encounter remains deferred.
+
 ## Campaign coverage
 
 `tools/validation/audit_jk2_campaign.py` starts at the retail opening map and

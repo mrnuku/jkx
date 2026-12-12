@@ -250,7 +250,7 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | JKX | [src/game/jkx/ai/Waypoints.h](../../src/game/jkx/ai/Waypoints.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/camera/MouseCamera.cpp](../../src/game/jkx/camera/MouseCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
 | JKX | [src/game/jkx/camera/MouseCamera.h](../../src/game/jkx/camera/MouseCamera.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 4 |
-| JKX | [src/game/jkx/camera/PlayerViewControl.inl](../../src/game/jkx/camera/PlayerViewControl.inl) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 7 | 5 | — | 0 |
+| JKX | [src/game/jkx/camera/PlayerViewControl.inl](../../src/game/jkx/camera/PlayerViewControl.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 7 | 5 | — | 0 |
 | JKX | [src/game/jkx/camera/SecurityViewCamera.cpp](../../src/game/jkx/camera/SecurityViewCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 11 | 11 | — | 0 |
 | JKX | [src/game/jkx/camera/SecurityViewCamera.h](../../src/game/jkx/camera/SecurityViewCamera.h) | [mission](jkx-mission-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/entity/FixedBeam.cpp](../../src/game/jkx/entity/FixedBeam.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 5 | 2 | — | 0 |
@@ -498,3 +498,55 @@ Cited counts function starts with an exact line reference in the eleven crosswal
 | SDK delta | [src/game/vehicle/VehicleController.cpp](../../src/game/vehicle/VehicleController.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 23 | 1 | 1 | 0 |
 | SDK delta | [src/game/vehicle/VehicleStatic.cpp](../../src/game/vehicle/VehicleStatic.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 10 | 2 | 1 | 0 |
 | SDK delta | [src/game/vehicle/VehicleStatic.h](../../src/game/vehicle/VehicleStatic.h) | [world](jkx-world-source-inventory.md) | Declarations and data | 0 | 0 | 0 | 0 |
+
+## Dedicated functions without a direct citation
+
+These links identify the exact coverage boundary even in files with a crosswalk. A function may be covered indirectly through a caller or a broader finding. The links here are excluded from the citation totals.
+
+- `OutcastRandom.h` [`RandomInteger`](../../src/game/jkx/OutcastRandom.h#L7), [`RandomFloat`](../../src/game/jkx/OutcastRandom.h#L16)
+- `ai/ActorShock.h` [`PresentActorShock`](../../src/game/jkx/ai/ActorShock.h#L6)
+- `ai/AlertEvents.cpp` [`HasOwner`](../../src/game/jkx/ai/AlertEvents.cpp#L94), [`DistanceSquared`](../../src/game/jkx/ai/AlertEvents.cpp#L100), [`InFOV`](../../src/game/jkx/ai/AlertEvents.cpp#L104), [`ClearLOS`](../../src/game/jkx/ai/AlertEvents.cpp#L111)
+- `ai/AlertSenses.h` [`BestAlertEvent`](../../src/game/jkx/ai/AlertSenses.h#L21)
+- `ai/CeilingTurret.h` [`ProtectedTeam`](../../src/game/jkx/ai/CeilingTurret.h#L12)
+- `ai/GalakShield.h` [`NeedsClearance`](../../src/game/jkx/ai/GalakShield.h#L24), [`BreakGenerator`](../../src/game/jkx/ai/GalakShield.h#L38), [`Raise`](../../src/game/jkx/ai/GalakShield.h#L46)
+- `ai/PortableSentry.h` [`Ammo`](../../src/game/jkx/ai/PortableSentry.h#L14), [`Owner`](../../src/game/jkx/ai/PortableSentry.h#L18)
+- `ai/Sentry.h` [`CheckActions`](../../src/game/jkx/ai/Sentry.h#L17)
+- `camera/MouseCamera.h` [`GetViewEntity`](../../src/game/jkx/camera/MouseCamera.h#L16)
+- `camera/PlayerViewControl.inl` [`idPlayer::ClearSecurityCamera`](../../src/game/jkx/camera/PlayerViewControl.inl#L23), [`idPlayer::ApplyRemoteMouseInput`](../../src/game/jkx/camera/PlayerViewControl.inl#L86)
+- `entity/FixedBeam.cpp` [`jkxFixedBeam::Spawn`](../../src/game/jkx/entity/FixedBeam.cpp#L11), [`jkxFixedBeam::Save`](../../src/game/jkx/entity/FixedBeam.cpp#L25), [`jkxFixedBeam::Restore`](../../src/game/jkx/entity/FixedBeam.cpp#L32)
+- `entity/FloorStation.cpp` [`jkxFloorStation::Spawn`](../../src/game/jkx/entity/FloorStation.cpp#L14)
+- `entity/HallTrailPulse.cpp` [`jkxHallTrailPulse::Start`](../../src/game/jkx/entity/HallTrailPulse.cpp#L14), [`jkxHallTrailPulse::BelongsTo`](../../src/game/jkx/entity/HallTrailPulse.cpp#L24), [`jkxHallTrailPulse::Save`](../../src/game/jkx/entity/HallTrailPulse.cpp#L28), [`jkxHallTrailPulse::Restore`](../../src/game/jkx/entity/HallTrailPulse.cpp#L37)
+- `entity/Maglock.cpp` [`jkxMaglock::Spawn`](../../src/game/jkx/entity/Maglock.cpp#L10), [`jkxMaglock::Save`](../../src/game/jkx/entity/Maglock.cpp#L16), [`jkxMaglock::Restore`](../../src/game/jkx/entity/Maglock.cpp#L20), [`DoorReceiver`](../../src/game/jkx/entity/Maglock.cpp#L24), [`jkxMaglock::Event_Link`](../../src/game/jkx/entity/Maglock.cpp#L40), [`jkxMaglock::Killed`](../../src/game/jkx/entity/Maglock.cpp#L79)
+- `entity/MovingBeamTarget.cpp` [`jkxMovingBeamTarget::Spawn`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L10), [`jkxMovingBeamTarget::Save`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L24), [`jkxMovingBeamTarget::Restore`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L32), [`jkxMovingBeamTarget::FollowingCorner`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L40), [`jkxMovingBeamTarget::CornerOrigin`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L48), [`jkxMovingBeamTarget::CornerDuration`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L52), [`jkxMovingBeamTarget::ValidatePath`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L61), [`jkxMovingBeamTarget::BeamOrigin`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L84), [`jkxMovingBeamTarget::Event_Start`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L126), [`jkxMovingBeamTarget::Event_Activate`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L130), [`jkxMovingBeamTarget::Think`](../../src/game/jkx/entity/MovingBeamTarget.cpp#L135)
+- `entity/StationPolicy.h` [`StationReady`](../../src/game/jkx/entity/StationPolicy.h#L5), [`StationDeadline`](../../src/game/jkx/entity/StationPolicy.h#L9), [`StationPacket`](../../src/game/jkx/entity/StationPolicy.h#L14)
+- `gamesys/ClassicDatapad.inl` [`DatapadText`](../../src/game/jkx/gamesys/ClassicDatapad.inl#L31)
+- `gamesys/ClassicHud.inl` [`ClassicSelection`](../../src/game/jkx/gamesys/ClassicHud.inl#L80), [`DrawClassicSelector`](../../src/game/jkx/gamesys/ClassicHud.inl#L139), [`ClassicHudActive`](../../src/game/jkx/gamesys/ClassicHud.inl#L182), [`DrawClassicHealthMeter`](../../src/game/jkx/gamesys/ClassicHud.inl#L186), [`DrawClassicEmplaced`](../../src/game/jkx/gamesys/ClassicHud.inl#L204)
+- `gamesys/Crosshair.inl` [`ReticleDef`](../../src/game/jkx/gamesys/Crosshair.inl#L8), [`ReticleMaterial`](../../src/game/jkx/gamesys/Crosshair.inl#L33)
+- `gamesys/LightAmpGoggles.inl` [`idPlayerView::FreeGogglesLight`](../../src/game/jkx/gamesys/LightAmpGoggles.inl#L24), [`idPlayerView::DrawGoggles`](../../src/game/jkx/gamesys/LightAmpGoggles.inl#L74)
+- `gamesys/PlayerAnimation.inl` [`JK2MoveDirection`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L19), [`JK2MoveDirectionIndex`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L26), [`idPlayer::StartUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L72), [`idPlayer::UpdateUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L84), [`idPlayer::UpdateForcePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L115)
+- `gamesys/ShieldContact.h` [`ShieldContactPoint`](../../src/game/jkx/gamesys/ShieldContact.h#L4)
+- `gamesys/ShieldImpact.inl` [`idPlayerView::FreeShieldShell`](../../src/game/jkx/gamesys/ShieldImpact.inl#L30)
+- `script/AffectEvents.inl` [`idEntity::Event_InsertLoopClear`](../../src/game/jkx/script/AffectEvents.inl#L13), [`idEntity::Event_GetLocation`](../../src/game/jkx/script/AffectEvents.inl#L31), [`idEntity::Event_FlushActor`](../../src/game/jkx/script/AffectEvents.inl#L103)
+- `script/PropertyEvents.inl` [`idEntity::Event_SetActorUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L1), [`idEntity::Event_SetBrushFrame`](../../src/game/jkx/script/PropertyEvents.inl#L31), [`idEntity::Event_CrystalProperty`](../../src/game/jkx/script/PropertyEvents.inl#L51), [`idEntity::Event_SetBrushVisible`](../../src/game/jkx/script/PropertyEvents.inl#L73), [`idEntity::Event_NavGoalUnsupported`](../../src/game/jkx/script/PropertyEvents.inl#L97)
+- `script/TargetEvents.inl` [`idEntity::Event_RemoveNamedTarget`](../../src/game/jkx/script/TargetEvents.inl#L10), [`idEntity::Event_Kill`](../../src/game/jkx/script/TargetEvents.inl#L57)
+- `script/VariableEvents.inl` [`FloatVarKey`](../../src/game/jkx/script/VariableEvents.inl#L1), [`idEntity::Event_TestFloatVar`](../../src/game/jkx/script/VariableEvents.inl#L98)
+- `vehicle/Emplaced.cpp` [`jkxEmplaced::Spawn`](../../src/game/jkx/vehicle/Emplaced.cpp#L12), [`jkxEmplaced::SetPowered`](../../src/game/jkx/vehicle/Emplaced.cpp#L52), [`jkxEmplaced::GetEyePosition`](../../src/game/jkx/vehicle/Emplaced.cpp#L98), [`jkxEmplaced::GetNominalShotRay`](../../src/game/jkx/vehicle/Emplaced.cpp#L117), [`jkxEmplaced::Damage`](../../src/game/jkx/vehicle/Emplaced.cpp#L123), [`jkxEmplaced::Killed`](../../src/game/jkx/vehicle/Emplaced.cpp#L136), [`jkxEmplaced::Event_Mount`](../../src/game/jkx/vehicle/Emplaced.cpp#L148)
+- `vehicle/WeaponEmplaced.cpp` [`jkxWeaponEmplaced::Spawn`](../../src/game/jkx/vehicle/WeaponEmplaced.cpp#L9), [`jkxWeaponEmplaced::RunPostPhysics`](../../src/game/jkx/vehicle/WeaponEmplaced.cpp#L21)
+- `weapon/ArsenalPickupPolicy.h` [`ArsenalPickupPolicy`](../../src/game/jkx/weapon/ArsenalPickupPolicy.h#L18), [`PlanArsenalPickup`](../../src/game/jkx/weapon/ArsenalPickupPolicy.h#L32), [`ArsenalPickupExcluded`](../../src/game/jkx/weapon/ArsenalPickupPolicy.h#L48)
+- `weapon/Blaster.h` [`IsBlasterBolt`](../../src/game/jkx/weapon/Blaster.h#L33), [`IsBryarBolt`](../../src/game/jkx/weapon/Blaster.h#L41), [`UsesBlasterImpact`](../../src/game/jkx/weapon/Blaster.h#L49), [`BlasterDirection`](../../src/game/jkx/weapon/Blaster.h#L53)
+- `weapon/BoltProjectile.cpp` [`jkxBoltProjectile::~jkxBoltProjectile`](../../src/game/jkx/weapon/BoltProjectile.cpp#L17)
+- `weapon/DeployedCharge.cpp` [`jkxDeployedCharge::~jkxDeployedCharge`](../../src/game/jkx/weapon/DeployedCharge.cpp#L14)
+- `weapon/HitLocation.h` [`HitWeight`](../../src/game/jkx/weapon/HitLocation.h#L36), [`NearHitMarker`](../../src/game/jkx/weapon/HitLocation.h#L66)
+- `weapon/JK2CombatPolicy.h` [`AimReflectedBolt`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L12), [`GripFirstDelay`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L19), [`GripDamage`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L23), [`GripCarrySpeed`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L27), [`GripTickDelay`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L33), [`CanReflectMissile`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L59), [`RangedAttackDebounce`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L74), [`JediCanDodge`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L147), [`JediThrowDirection`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L170), [`JediDirection`](../../src/game/jkx/weapon/JK2CombatPolicy.h#L180)
+- `weapon/SaberMoveController.cpp` [`jkxSaberMoveController::IgnoreRearBolt`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1509)
+- `weapon/SaberMoveData.h` [`PlayerCanRoll`](../../src/game/jkx/weapon/SaberMoveData.h#L368)
+- `weapon/TripMine.cpp` [`jkxTripMine::jkxTripMine`](../../src/game/jkx/weapon/TripMine.cpp#L10)
+- `weapon/Weapon.cpp` [`jkxWeapon::FireProfile`](../../src/game/jkx/weapon/Weapon.cpp#L124)
+- `weapon/Weapon.h` [`CancelTrigger`](../../src/game/jkx/weapon/Weapon.h#L18)
+- `weapon/WeaponBowcaster.h` [`ChargeStart`](../../src/game/jkx/weapon/WeaponBowcaster.h#L9)
+- `weapon/WeaponBryar.h` [`ChargeStart`](../../src/game/jkx/weapon/WeaponBryar.h#L7)
+- `weapon/WeaponDEMP2.h` [`ChargeStart`](../../src/game/jkx/weapon/WeaponDEMP2.h#L9)
+- `weapon/WeaponFire.cpp` [`rvWeapon::UsesMetalBoltAmmo`](../../src/game/jkx/weapon/WeaponFire.cpp#L565)
+- `weapon/WeaponPresentation.cpp` [`jkxWeaponPresentation::~jkxWeaponPresentation`](../../src/game/jkx/weapon/WeaponPresentation.cpp#L7)
+- `weapon/WeaponPresentation.h` [`jkxWeaponPresentation`](../../src/game/jkx/weapon/WeaponPresentation.h#L6), [`HasCharge`](../../src/game/jkx/weapon/WeaponPresentation.h#L12), [`jkxWeaponPresentation`](../../src/game/jkx/weapon/WeaponPresentation.h#L25)
+- `weapon/WeaponSaber.cpp` [`jkxWeaponSaber::ExtinguishForMeditation`](../../src/game/jkx/weapon/WeaponSaber.cpp#L551)

@@ -8,6 +8,11 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX gameplay candidate, December 12, 2026
+
+- Restored Outcast character animations and saber hits after the upstream merge. Fixed a crash loading characters that replace inherited animations.
+- Starting a roll now respects saber windup, attack and spin restrictions and active optics. Floor stations wait for the full recharge interval before transferring another packet.
+
 ## JKX Windows player package
 
 - [JKX 2026.12.10](releases/jkx-2026.12.10.md) includes standalone Kejim Post, Pit and Pit 2 with a separate two-bounce lighting pack. Setup omits Kejim Base while its brush-world leak is open. The development campaign still checks the Post exit against a compiled Base destination.
