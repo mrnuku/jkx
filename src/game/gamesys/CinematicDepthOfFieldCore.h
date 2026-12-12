@@ -54,6 +54,7 @@ struct cinematicDofCandidate_t {
 };
 
 struct cinematicDofConfig_t {
+	float	actorCenterWidth	= 1.0f;
 	float	fStop = 2.0f;				// portrait / medium actor shot aperture
 	float	farFStop = 2.8f;			// aperture for distant framed actors
 	float	establishFStop = 4.5f;		// gentle aperture when no actor is framed
@@ -222,9 +223,9 @@ inline bool CinematicDofCore_DetectCut( const cinematicDofState_t &state, const 
 
 // Projects a candidate into camera view space and scores it as a cinematic
 // focus subject. Returns 0 if outside the view or occluded.
-inline float CinematicDofCore_ScoreCandidate( const cinematicDofCamera_t &cam,
-		const cinematicDofCandidate_t &cand, int trackedEntityId, int lastSpeakerEntityId,
-		bool speakerHoldActive, bool isCut, float &outDepth ) {
+inline float CinematicDofCore_ScoreCandidate( const cinematicDofCamera_t &cam, const cinematicDofCandidate_t &cand,
+											  int trackedEntityId, int lastSpeakerEntityId, bool speakerHoldActive,
+											  bool isCut, float &outDepth, float centerWidth = 1.0f ) {
 	outDepth = 0.0f;
 	if ( !cand.visible || cand.entityId == CIN_DOF_NO_ENTITY ) {
 		return 0.0f;
@@ -248,7 +249,7 @@ inline float CinematicDofCore_ScoreCandidate( const cinematicDofCamera_t &cam,
 	// Headroom-aware center weight: faces sit slightly above vertical center.
 	const float dy = ndcY - 0.06f;
 	const float radial2 = ndcX * ndcX + dy * dy;
-	const float centerWeight = std::exp( -2.2f * radial2 );
+	const float centerWeight = std::exp( -2.2f * radial2 / ( centerWidth * centerWidth ) );
 
 	// Apparent angular prominence in frame (favors close/medium shots over
 	// tiny background extras, without over-weighting extreme foreground clipping).
@@ -381,9 +382,9 @@ inline cinematicDofResult_t CinematicDofCore_Step( cinematicDofState_t &state, b
 	if ( candidates != NULL && numCandidates > 0 ) {
 		for ( int i = 0; i < numCandidates; ++i ) {
 			float candDepth = 0.0f;
-			const float score = CinematicDofCore_ScoreCandidate(
-				cam, candidates[ i ], state.trackedEntityId, state.lastSpeakerEntityId,
-				speakerHoldActive, isCut, candDepth );
+			const float score =
+				CinematicDofCore_ScoreCandidate( cam, candidates[ i ], state.trackedEntityId, state.lastSpeakerEntityId,
+												 speakerHoldActive, isCut, candDepth, cfg.actorCenterWidth );
 			if ( score > bestScore ) {
 				bestScore = score;
 				bestIdx = i;

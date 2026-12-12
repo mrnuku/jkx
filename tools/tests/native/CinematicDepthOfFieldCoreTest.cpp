@@ -56,6 +56,17 @@ int main() {
 	cinematicDofConfig_t cfg;
 	cinematicDofState_t st;
 
+	{
+		const cinematicDofCamera_t	  camera = MakeCamera( 0, 0, 0, 70.0f, 1000 );
+		const cinematicDofCandidate_t face	 = MakeActor( 1, 80.0f, 32.0f, 2.0f, false, true );
+		float						  originalDepth;
+		float						  widerDepth;
+		const float original = CinematicDofCore_ScoreCandidate( camera, face, -1, -1, false, true, originalDepth );
+		const float wider	 = CinematicDofCore_ScoreCandidate( camera, face, -1, -1, false, true, widerDepth, 1.15f );
+		Check( original > 0.0f && wider > original && originalDepth == widerDepth,
+			   "wider actor weighting preserves depth" );
+	}
+
 	// 1. Center framing beats off-center and distant extras, and snaps on frame 1.
 	{
 		const cinematicDofCamera_t cam = MakeCamera( 0, 0, 0, 70.0f, 1000 );
