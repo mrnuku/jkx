@@ -2014,7 +2014,7 @@ Declaration, data table or other file-level reference.
 | 388 | [`PlayerBlocking`](../../src/game/jkx/weapon/WeaponSaber.cpp#L388) | — |
 | 395 | [`PlayerThrowForward`](../../src/game/jkx/weapon/WeaponSaber.cpp#L395) | — |
 | 403 | [`SaberTint`](../../src/game/jkx/weapon/WeaponSaber.cpp#L403) | — |
-| 437 | [`jkxWeaponSaber::~jkxWeaponSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L437) | Calls [`jkxWeaponSaber::ClearThrow`](../../src/game/jkx/weapon/WeaponSaber.cpp#L938) |
+| 439 | [`jkxWeaponSaber::~jkxWeaponSaber`](../../src/game/jkx/weapon/WeaponSaber.cpp#L439) | Calls [`jkxWeaponSaber::ClearThrow`](../../src/game/jkx/weapon/WeaponSaber.cpp#L938) |
 | 446 | [`jkxWeaponSaber::Spawn`](../../src/game/jkx/weapon/WeaponSaber.cpp#L446) | — |
 | 455 | [`jkxWeaponSaber::ReleaseLooseHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L455) | Calls [`jkxWeaponSaber::ClearThrow`](../../src/game/jkx/weapon/WeaponSaber.cpp#L938), [`jkxWeaponSaber::DropHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L856) |
 | 467 | [`jkxWeaponSaber::CleanupWeapon`](../../src/game/jkx/weapon/WeaponSaber.cpp#L467) | Calls [`jkxWeaponSaber::ClearThrow`](../../src/game/jkx/weapon/WeaponSaber.cpp#L938) |
