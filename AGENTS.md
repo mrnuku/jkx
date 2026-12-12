@@ -79,6 +79,11 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Prefer the owning class, then jkx:: for shared helpers. Reserve jk2:: and jk3:: for incompatible retail definitions and import adapters. Parameterize balance values. Separate materially different decisions with JK2 and JK3 suffixes. Avoid parallel class trees.
 - Compare codeJK2 and code single-player sources before generalizing rules. Classify decisions as common, parameterized, specialized, exclusive, native or unresolved in the gameplay crosswalks. Preserve script source semantics and actor ownership.
 
+**JKX gameplay ownership**
+- Resolve title from world and entity data independently of Q4 session mode. Use jk2sp, jk2mp, jk3sp and jk3mp as derived variants only. Keep the existing game module, save and network boundaries.
+- Keep shared mechanics in their owning JKX subsystem. Put shared campaign code under sp/, verified title-specific campaign code under jk2sp/ or jk3sp/, and future multiplayer rules under mp/, jk2mp/ or jk3mp/ as required. Keep gameplay identity independent of asset paths.
+- Update the four-reference gameplay inventory and the relevant subsystem crosswalk with ownership changes. Verify semantics before sharing same-named functions. Keep the retail source trees local and untracked.
+
 **JKX Names and Class Ownership**
 - All mod-owned classes use the `jkx` prefix: `jkxJedi`, `jkxWeaponSaber`, `jkxMouseDroid`. Do not use `idJKX`, `rvJKX`, `rvWeaponJKX`, or `idTarget_JKX`. Preserve inherited SDK and converter class names.
 - Give every mod-owned class a separate neutral-named header and implementation in its subsystem under `src/game/jkx/`, for example `src/game/jkx/ai/Jedi.h/.cpp`. Extract mod classes from shared SDK files; do not rename inherited SDK files.
