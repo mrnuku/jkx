@@ -1,0 +1,165 @@
+bool idPlayer::BeginSecurityCamera( jkxSecurityViewCamera *camera ) {
+	if ( camera == NULL || !camera->IsAvailable( ) || !IsJK2ForceWorld( ) || health <= 0 || spectating || noclip ||
+		 gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL || IsInVehicle( ) ||
+		 ( privateCameraView != NULL && !privateCameraView->IsType( jkxSecurityViewCamera::Type ) ) ) {
+		return false;
+	}
+	if ( camera == privateCameraView ) {
+		return true;
+	}
+	if ( privateCameraView == NULL ) {
+		spawnArgs.SetVector( "security_return_angles", idVec3( viewAngles.pitch, viewAngles.yaw, viewAngles.roll ) );
+	}
+	spawnArgs.SetBool( "security_use_held", ( usercmd.buttons & BUTTON_USE ) != 0 );
+	spawnArgs.SetInt( "security_next_use", gameLocal.time + camera->UseDelay( ) );
+	// Avoid SetPrivateCameraView: its generic path hides the player body.
+	privateCameraView = camera;
+	StopFiring( );
+	physicsObj.SetLinearVelocity( vec3_origin );
+	camera->NotifyView( this, true );
+	return true;
+}
+
+void idPlayer::ClearSecurityCamera( bool notify ) {
+	if ( privateCameraView == NULL || !privateCameraView->IsType( jkxSecurityViewCamera::Type ) ) {
+		return;
+	}
+	jkxSecurityViewCamera *camera = static_cast<jkxSecurityViewCamera *>( privateCameraView );
+	privateCameraView			  = NULL;
+	const idVec3 restore		  = spawnArgs.GetVector( "security_return_angles" );
+	SetViewAngles( idAngles( restore.x, restore.y, restore.z ) );
+	spawnArgs.SetInt( "security_exit_until", gameLocal.time + 500 );
+	if ( notify ) {
+		camera->NotifyView( this, false );
+	}
+}
+
+void idPlayer::ApplySecurityCameraInput( ) {
+	if ( privateCameraView != NULL ) {
+		if ( !privateCameraView->IsType( jkxSecurityViewCamera::Type ) ) {
+			return;
+		}
+		jkxSecurityViewCamera *camera	  = static_cast<jkxSecurityViewCamera *>( privateCameraView );
+		const bool			   useHeld	  = ( usercmd.buttons & BUTTON_USE ) != 0;
+		const bool			   usePressed = useHeld && !spawnArgs.GetBool( "security_use_held" );
+		spawnArgs.SetBool( "security_use_held", useHeld );
+		if ( !camera->IsAvailable( ) || health <= 0 || spectating || noclip || gameLocal.inCinematic ||
+			 gameLocal.GetCamera( ) != NULL || usercmd.forwardmove != 0 || usercmd.rightmove != 0 ||
+			 usercmd.upmove != 0 || ( usercmd.buttons & BUTTON_ZOOM ) != 0 ) {
+			ClearSecurityCamera( );
+		} else if ( usePressed && gameLocal.time >= spawnArgs.GetInt( "security_next_use" ) ) {
+			jkxSecurityViewCamera *next = camera->NextCamera( );
+			if ( next == camera ) {
+				spawnArgs.SetInt( "security_next_use", gameLocal.time + camera->UseDelay( ) );
+			} else if ( next == NULL || !BeginSecurityCamera( next ) ) {
+				ClearSecurityCamera( );
+			}
+		}
+	} else if ( gameLocal.time >= spawnArgs.GetInt( "security_exit_until" ) ) {
+		return;
+	}
+	usercmd.forwardmove = 0;
+	usercmd.rightmove	= 0;
+	usercmd.upmove		= 0;
+	usercmd.buttons &= BUTTON_MLOOK;
+	oldFlags = usercmd.flags;
+}
+
+void idPlayer::ClearRemoteMouse( ) {
+	if ( privateCameraView == NULL || !privateCameraView->IsType( jkxMouseCamera::Type ) ) {
+		return;
+	}
+	jkxMouseCamera *camera = static_cast<jkxMouseCamera *>( privateCameraView );
+	if ( camera->spawnArgs.FindKey( "controlledTime" ) && !idStr::Cmp( ai_debugActions.GetString( ), "*" ) ) {
+		gameLocal.Printf( "CONTROL_RELEASE t=%d deadline=%d\n", gameLocal.time,
+						  camera->spawnArgs.GetInt( "controlledTime" ) );
+	}
+	camera->ReleaseTarget( );
+	privateCameraView = NULL;
+	SetViewAngles( camera->GetReturnAngles( ) );
+	camera->PostEventMS( &EV_Remove, 0 );
+	if ( !camera->spawnArgs.FindKey( "controlledTime" ) || usercmd.upmove > 0 ) {
+		spawnArgs.SetInt( "remote_mouse_exit_until", gameLocal.time + 500 );
+	}
+}
+
+void idPlayer::ApplyRemoteMouseInput( ) {
+	if ( privateCameraView != NULL && privateCameraView->IsType( jkxMouseCamera::Type ) ) {
+		jkxMouseCamera *camera	 = static_cast<jkxMouseCamera *>( privateCameraView );
+		idEntity	   *mouse	 = camera->GetViewEntity( );
+		const int		deadline = camera->spawnArgs.GetInt( "controlledTime" );
+		const bool		recast =
+			deadline &&
+			( ( ( usercmd.flags ^ oldFlags ) & UCF_IMPULSE_SEQUENCE && usercmd.impulse == JK2_MIND_TRICK_IMPULSE ) ||
+			  ( ( usercmd.buttons & BUTTON_FORCE ) && !camera->spawnArgs.GetBool( "controlForceHeld" ) &&
+				!idStr::Icmp( selectedForcePower.GetString( ), "mindtrick" ) ) );
+		camera->spawnArgs.SetBool( "controlForceHeld", ( usercmd.buttons & BUTTON_FORCE ) != 0 );
+		if ( recast ||
+			 ( deadline && ( gameLocal.time >= deadline || spawnArgs.GetInt( "force_mindtrick_level" ) < 4 ) ) ||
+			 mouse == NULL || mouse->health <= 0 || health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ||
+			 usercmd.upmove > 0 ) {
+			ClearRemoteMouse( );
+		} else {
+			camera->UpdateCommand( usercmd );
+		}
+	} else if ( gameLocal.time >= spawnArgs.GetInt( "remote_mouse_exit_until" ) ) {
+		return;
+	}
+	usercmd.forwardmove = 0;
+	usercmd.rightmove	= 0;
+	usercmd.upmove		= 0;
+	usercmd.buttons &= BUTTON_MLOOK;
+	oldFlags = usercmd.flags;
+}
+
+void idPlayer::Event_SetViewEntity( const char *target ) {
+	if ( !IsJK2ForceWorld( ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( idStr::Icmp( target, "NULL" ) == 0 || idStr::Icmp( target, "none" ) == 0 ) {
+		ClearRemoteMouse( );
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	idEntity	   *mouse		  = jkxMouseCamera::FindTarget( target );
+	jkxMouseCamera *currentCamera = NULL;
+	if ( privateCameraView != NULL && privateCameraView->IsType( jkxMouseCamera::Type ) ) {
+		currentCamera = static_cast<jkxMouseCamera *>( privateCameraView );
+	}
+	if ( mouse == NULL || health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ||
+		 ( privateCameraView != NULL && currentCamera == NULL ) ) {
+		gameLocal.Warning( "JKX_VIEW_ENTITY_UNAVAILABLE on '%s' (target '%s')", GetName( ), target );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( currentCamera != NULL && mouse == currentCamera->GetViewEntity( ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	ClearRemoteMouse( );
+	idThread::ReturnInt( BeginRemoteView( mouse, 0 ) );
+}
+
+bool idPlayer::BeginRemoteView( idEntity *mouse, int duration ) {
+	idDict args;
+	if ( duration ) {
+		args.SetInt( "controlledTime", gameLocal.time + duration );
+		args.SetBool( "controlForceHeld", ( usercmd.buttons & BUTTON_FORCE ) != 0 );
+	}
+	args.SetBool( "noclipmodel", true );
+	args.SetBool( "cinematic", true );
+	args.SetVector( "origin", mouse->GetPhysics( )->GetOrigin( ) );
+	idEntity *camera = gameLocal.SpawnEntityType( *jkxMouseCamera::Type, &args );
+	if ( camera == NULL ) {
+		gameLocal.Warning( "JKX_VIEW_ENTITY_CAMERA_FAILED on '%s'", GetName( ) );
+		return false;
+	}
+	jkxMouseCamera *remoteCamera = static_cast<jkxMouseCamera *>( camera );
+	remoteCamera->Initialize( mouse, viewAngles, usercmd );
+	// Keep Kyle visible, solid, and vulnerable at the console.
+	privateCameraView = remoteCamera;
+	StopFiring( );
+	physicsObj.SetLinearVelocity( vec3_origin );
+	return true;
+}

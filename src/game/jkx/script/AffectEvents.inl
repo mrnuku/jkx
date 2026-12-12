@@ -1,0 +1,140 @@
+static idEntity *FindAffectReceiver( const char *target ) {
+	// The source game assigns this script alias to the single-player client.
+	idEntity *receiver = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
+	for ( int i = 0; receiver == NULL && i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL && idStr::Icmp( target, entity->spawnArgs.GetString( "source_script_targetname" ) ) == 0 ) {
+			receiver = entity;
+		}
+	}
+	return receiver;
+}
+
+void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idEntity *receiver = FindAffectReceiver( target );
+	if ( receiver == NULL ) {
+		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	// An INSERT containing only this immediate side effect leaves any
+	// native callback already running on the receiver intact.
+	receiver->StopSound( SND_CHANNEL_AMBIENT, false );
+	idThread::ReturnInt( 1 );
+}
+
+void idEntity::Event_GetLocation( ) {
+	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		const idBounds bounds = GetPhysics( )->GetAbsBounds( );
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
+			const idEntity *marker = gameLocal.entities[ i ];
+			if ( marker == NULL ) {
+				continue;
+			}
+			const char *location = marker->spawnArgs.GetString( "location" );
+			idVec3		minimum;
+			idVec3		maximum;
+			if ( location[ 0 ] != '\0' && marker->spawnArgs.GetVector( "location_min", NULL, minimum ) &&
+				 marker->spawnArgs.GetVector( "location_max", NULL, maximum ) &&
+				 bounds.IntersectsBounds( idBounds( minimum, maximum ) ) ) {
+				idThread::ReturnString( location );
+				return;
+			}
+		}
+	}
+	idThread::ReturnString( "" );
+}
+
+static void Affect( idEntity &owner, const char *target, const char *callback, const char *source, bool insert ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		gameLocal.Error( "JKX authored AFFECT requires JK2 single-player" );
+		return;
+	}
+	const function_t *function = gameLocal.program.FindFunction( callback );
+	if ( function == NULL || function->eventdef != NULL || function->type->ReturnType( ) != &type_void ||
+		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ) {
+		gameLocal.Warning( "JKX_SOURCE_AFFECT_CALLBACK %s: '%s'", source, callback );
+		return;
+	}
+	idEntity *receiver = FindAffectReceiver( target );
+	if ( receiver == NULL ) {
+		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, owner.GetName( ) );
+		return;
+	}
+	char threadName[ 48 ];
+	idStr::snPrintf( threadName, sizeof( threadName ), "jkx-affect:%d:", gameLocal.GetSpawnId( receiver ) );
+	const idThread *caller = idThread::CurrentThread( );
+	const int		scope  = caller != NULL ? caller->GetCinematicScope( ) : 0;
+	if ( !insert ) {
+		if ( caller != NULL && receiver->IsType( idAI::Type ) ) {
+			idThread::FlushActorCallbacks( gameLocal.GetSpawnId( receiver ) );
+		}
+		idThread::CancelAffectThread( gameLocal.GetSpawnId( receiver ), scope );
+		if ( receiver->IsType( idMover::GetClassType( ) ) ) {
+			static_cast<idMover *>( receiver )->CancelRoff( scope );
+		}
+	}
+	idThread *thread = new idThread;
+	thread->SetCinematicScope( scope );
+	thread->SetActorOwner( gameLocal.GetSpawnId( receiver ), insert );
+	thread->MarkIcarusTask( );
+	thread->ClearStack( );
+	thread->PushEntity( receiver );
+	thread->CallFunction( function, false );
+	thread->SetThreadName( threadName );
+	thread->DelayedStart( 0 );
+}
+
+void idEntity::Event_Affect( const char *target, const char *callback, const char *source ) {
+	Affect( *this, target, callback, source, false );
+}
+
+void idEntity::Event_InsertAffect( const char *target, const char *callback, const char *source ) {
+	Affect( *this, target, callback, source, true );
+}
+
+void idEntity::Event_FlushActor( ) {
+	if ( idThread::CurrentThread( ) == NULL || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+		 !IsType( idAI::Type ) || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		gameLocal.Error( "JKX actor FLUSH requires a JK2 single-player actor" );
+		return;
+	}
+	idThread::FlushActorCallbacks( gameLocal.GetSpawnId( this ) );
+}
+
+void idEntity::ActivateNamedTargets( const char *target, const char *source, idEntity *activator ) {
+	const idStr			  name( target );
+	const idStr			  location( source );
+	idEntityPtr<idEntity> owner( this );
+	idEntityPtr<idEntity> activatorRef( activator );
+	int					  matched = 0;
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && !name.IsEmpty( ); ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity == NULL || name.Icmp( entity->spawnArgs.GetString( "source_targetname" ) ) != 0 ) {
+			continue;
+		}
+		++matched;
+		idEntityPtr<idEntity> receiver( entity );
+		entity->Signal( SIG_TRIGGER );
+		if ( owner.GetEntity( ) == NULL ) {
+			return;
+		}
+		entity = receiver.GetEntity( );
+		if ( entity != NULL ) {
+			entity->ProcessEvent( &EV_Activate, activatorRef.GetEntity( ) );
+		}
+		if ( owner.GetEntity( ) == NULL ) {
+			return;
+		}
+	}
+	if ( matched == 0 ) {
+		gameLocal.Warning( "JKX_SOURCE_USE_EMPTY %s: '%s' on '%s'", location.c_str( ), name.c_str( ), GetName( ) );
+	}
+}
