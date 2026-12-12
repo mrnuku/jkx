@@ -1323,7 +1323,7 @@ jkx::gameTitle_t idEntity::GetGameTitle( ) const {
 		return jkx::TITLE_UNSET;
 	}
 	const jkx::gameTitle_t title = jkx::ParseGameTitle( spawnArgs.GetString( "title" ) );
-	return title == jkx::TITLE_UNSET ? gameLocal.gameTitle : title;
+	return jkx::EffectiveTitle( gameLocal.gameTitle, title );
 }
 
 // spawnArgs survives owner removal and native object serialization.
@@ -4684,7 +4684,7 @@ idEntity::ApplyImpulse
 */
 void idEntity::ApplyImpulse( idEntity* ent, int id, const idVec3& point, const idVec3& dir, const idDict* damageDef ) {
 	if ( damageDef->FindKey( "impact_push" ) != NULL && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		idPhysics *physics		 = GetPhysics( );
 		const bool corpse		 = health <= 0 && physics->IsType( idPhysics_AF::GetClassType( ) );
 		const bool droppedWeapon = spawnArgs.GetBool( "dropped" ) && spawnArgs.GetBool( "weapon_physics" ) &&
@@ -5838,7 +5838,7 @@ static const int INTERROGATOR_POISON_INTERVAL = 1000;
 
 void idEntity::ApplyInterrogatorInjection( idEntity *attacker ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || !IsType( idActor::Type ) || health <= 0 ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
 	idEntityPtr<idEntity> victim( this );
@@ -6310,7 +6310,7 @@ idEntity::Event_StartSoundShader
 void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
 	const idSoundShader *shader			= declManager->FindSound( soundName );
 	const bool			 convertedVoice = channel == SND_CHANNEL_VOICE && shader != NULL && gameLocal.world != NULL &&
-										  gameLocal.gameTitle != jkx::TITLE_UNSET &&
+										  gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
 										  ( idStr::IcmpnPath( soundName, "sound/jk2/", 10 ) == 0 ||
 											idStr::IcmpnPath( soundName, "sound/jk3/", 10 ) == 0 );
 	const s_channelType soundChannel = static_cast<s_channelType>( channel );

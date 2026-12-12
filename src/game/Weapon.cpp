@@ -4586,7 +4586,7 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 		// original SDK scale for other weapons; Raven charged Disruptor shots
 		// additionally carry their authored charge units through this boundary.
 		const bool chargedDisruptor = spawnArgs.GetBool( "disruptor" ) && !gameLocal.isMultiplayer &&
-									  gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
+									  gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 		// openQ4 BEGIN
 		idEntity *hit;
 		if ( predicted ) {

@@ -488,7 +488,7 @@ void idTrigger_Multi::TriggerAction( idEntity *activator ) {
 	}
 // RAVEN END
 	if ( spawnArgs.GetBool( "brush_trigger" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		idEntityPtr<idEntity> self( this );
 		idEntityPtr<idEntity> soundEmitter( activator );
 		CallScript( this );
@@ -731,7 +731,7 @@ idTrigger_Multi::Event_Touch
 void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 	const bool npcOnly = spawnArgs.GetBool( "npc_touch" );
 	if ( ( npcOnly || spawnArgs.GetBool( "actor_touch" ) ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		const char *requiredName = spawnArgs.GetString( "npc_touch_name" );
 		const bool	npc			 = other->IsType( idAI::Type );
 		if ( ( !npc && ( npcOnly || !other->IsType( idPlayer::Type ) ) ) ||

@@ -961,7 +961,7 @@ void idAI::Spawn( void ) {
 	// Setup Move Data
 	move.Spawn( spawnArgs );
 	if ( spawnArgs.GetBool( "initial_crouch" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		move.fl.crouching = HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" );
 		if ( !move.fl.crouching ) {
 			gameLocal.Warning( "JKX_CROUCH_ANIMATION_UNAVAILABLE on '%s'", GetName( ) );
@@ -1614,7 +1614,7 @@ static bool HeadsIntoFatalFall( idAI &actor ) {
 
 void idAI::Think( void ) {
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && eyeOffsetJoint == INVALID_JOINT && EyeHeight( ) <= 0.0f &&
-		 gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
+		 gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
 		 animator.GetJointHandle( "leye" ) != INVALID_JOINT ) {
 		const jointHandle_t chest = animator.GetJointHandle( "thoracic" );
 		if ( chest != INVALID_JOINT ) {
@@ -1705,7 +1705,7 @@ void idAI::Think( void ) {
 		RunPhysics( );
 	} else if ( !aifl.dead && GetPhysics( ) == &physicsObj && move.moveType == MOVETYPE_ANIM && CanTakeDamage( ) &&
 				!aifl.undying && !cinematic && !IsHidden( ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-				gameLocal.gameTitle != jkx::TITLE_UNSET && !spawnArgs.GetBool( "no_impact_damage" ) &&
+				gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && !spawnArgs.GetBool( "no_impact_damage" ) &&
 				( spawnArgs.GetBool( "falling_to_death" ) || HeadsIntoFatalFall( *this ) ) ) {
 		if ( !spawnArgs.GetBool( "falling_to_death" ) ) {
 			spawnArgs.SetBool( "falling_to_death", true );
@@ -2425,7 +2425,7 @@ bool idAI::IsAllowedTarget( const idEntity *ent ) const {
 static void StartActorCallback( idAI &actor, const char *key ) {
 	const idStr name = actor.spawnArgs.GetString( key );
 	if ( name.IsEmpty( ) || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const function_t *function = FindTargetScript( name, actor );
@@ -2573,7 +2573,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	StartActorCallback( *this, "death_function" );
 	const char *keyDrop = spawnArgs.GetString( "def_security_key" );
 	if ( keyDrop[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		idDict keyArgs;
 		keyArgs.Set( "classname", keyDrop );
 		keyArgs.SetVector( "origin", physicsObj.GetOrigin( ) + idVec3( 0.0f, 0.0f, 8.0f ) );
@@ -2738,7 +2738,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	SetState ( "State_Killed" );
 
 	if ( spawnArgs.GetBool( "e11_drop" ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		idPlayer *player = gameLocal.GetLocalPlayer( );
 		if ( player != NULL && player->SlotForWeapon( "weapon_e11" ) >= 0 &&
 			 gameLocal.FindEntityDefDict( "item_e11", false ) != NULL ) {
@@ -2755,7 +2755,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 			args.Set( "origin", physicsObj.GetAbsBounds().GetCenter().ToString() );
 			// Let items know that they are of the dropped variety
 			args.Set( "dropped", "1" );
-			if ( gameLocal.world && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+			if ( gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 				args.SetInt( "npcDropTime", gameLocal.time );
 			}
 			if (gameLocal.SpawnEntityDef( args, &tEnt )) {
@@ -2771,7 +2771,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	}
 	const char *deathTarget = spawnArgs.GetString( "source_death_target" );
 	if ( deathTarget[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		ActivateNamedTargets( deathTarget, GetName( ), this );
 	}
 }
@@ -5984,7 +5984,7 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 
 	// Only the native JK2 NAVGOAL entry point opts into concurrent combat.
 	if ( allowFallback && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		spawnArgs.SetBool( "navgoal_combat", true );
 	}
 

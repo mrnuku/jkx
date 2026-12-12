@@ -44,7 +44,7 @@ static void RemoveExpired( ) {
 }
 
 void PlayerFootstepAlert( idPlayer &player ) {
-	if ( !gameLocal.world || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) );

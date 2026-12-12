@@ -3019,7 +3019,7 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		gameLocal.Printf( "testMission: missing=%s\n", args.Argv( 1 ) );
 		return;
 	}
-	if ( gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		gameLocal.Printf( "testMissionTitle: name=%s mission=%s effective=%s model=%s\n", ent->GetName( ),
 						  jkx::GameTitleName( gameLocal.gameTitle ), jkx::GameTitleName( ent->GetGameTitle( ) ),
 						  ent->spawnArgs.GetString( "model" ) );
@@ -6559,7 +6559,8 @@ so it can perform tab completion
 */
 static void Cmd_SetForceMindTrick_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( !player || !gameLocal.world || gameLocal.gameTitle == jkx::TITLE_UNSET || !gameLocal.CheatsOk( false ) ) {
+	if ( !player || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
+		 !gameLocal.CheatsOk( false ) ) {
 		return;
 	}
 	if ( args.Argc( ) == 2 ) {

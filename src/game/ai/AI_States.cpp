@@ -1227,7 +1227,7 @@ stateResult_t idAI::State_Torso_Idle ( const stateParms_t& parms ) {
 	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic &&
 		 ( !aifl.scripted || ( enemy.ent != NULL && AllowNavGoalCombat( ) ) ) && !aifl.dead &&
 		 !spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
-		 gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		const bool ready =
 			enemy.ent != NULL || move.fl.crouching || ( lastAttackTime > 0 && gameLocal.time - lastAttackTime < 3000 );
 		const char *pose = ready ? "TORSO_WEAPONREADY3" : "TORSO_WEAPONIDLE3";
@@ -1740,7 +1740,7 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			const char* idleAnim;
 			move.fl.allowAnimMove = false;
 			idleAnim = GetIdleAnimName ( );
-			const bool jk2		  = gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
+			const bool jk2		  = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 			if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) ) {
 				if ( jk2 ) {
 					PlayCycle( ANIMCHANNEL_LEGS, "crouch_idle", parms.blendFrames );
@@ -1863,7 +1863,7 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 			animName = "crouch_walk_backwards";
 		}
 	}
-	if ( gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
+	if ( gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
 		 spawnArgs.GetString( "voice_profile" )[ 0 ] != '\0' && !HasAnim( ANIMCHANNEL_LEGS, animName ) ) {
 		const char *back = move.fl.running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
 		if ( move.idealDirection == MOVEDIR_BACKWARD && HasAnim( ANIMCHANNEL_LEGS, back ) ) {

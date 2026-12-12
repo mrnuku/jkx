@@ -67,7 +67,7 @@ void idEntity::Event_FloatVar( const char *name, int operation, float value ) {
 
 void idEntity::Event_GetWaitParm( int slot ) {
 	if ( slot < 1 || slot > 16 || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		idThread::ReturnFloat( -1.0f );
 		return;
 	}

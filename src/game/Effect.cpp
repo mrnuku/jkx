@@ -414,7 +414,7 @@ void rvEffect::Event_FuelPulse( ) {
 void rvEffect::Event_Activate( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "fuel_pulse" ) ) {
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || spawnArgs.GetBool( "fuel_retired" ) ||
-			 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+			 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 			return;
 		}
 		const bool enabled = !spawnArgs.GetBool( "fuel_active" );

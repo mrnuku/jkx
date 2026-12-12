@@ -149,7 +149,7 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 						  target ? target->GetName( ) : "-" );
 	}
 
-	const bool			jk2	   = gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
+	const bool			jk2	   = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 	const jkx::weapon_t weapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
 	const idDict	   *attackDict =
 		gameLocal.FindEntityDefDict( spawnArgs.GetString( va( "def_attack_%s", attackName ) ), false );
@@ -207,7 +207,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		 ( !authoredFire && spawnArgs.GetBool( "no_ranged_fire" ) ) || spawnArgs.GetBool( "weapon_none" ) ) {
 		return NULL;
 	}
-	const bool					   jk2			= gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET;
+	const bool					   jk2 = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 	const jkx::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
 	const bool					   alternate	= UsesAlternateFire( attackName );
 	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
@@ -716,7 +716,7 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	if ( spawnArgs.GetBool( "playerControlled" ) ) {
 		return;
 	}
-	if ( gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+	if ( gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		if ( idStr::Cmp( attackName, "weapon" ) == 0 ) {
 			attackName = spawnArgs.GetString( "weapon_attack" );
 			if ( attackName[ 0 ] == '\0' ) {
@@ -733,7 +733,7 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	if ( spawnArgs.GetBool( "force_fire_action" ) && !spawnArgs.GetBool( "force_fire" ) ) {
 		return;
 	}
-	const jkx::weapon_t weapon	   = gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET
+	const jkx::weapon_t weapon	   = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET
 										 ? jkxWeaponFire::FromAttack( attackName )
 										 : jkx::weapon_t::WP_NONE;
 	const bool alternate  = UsesAlternateFire( attackName );
@@ -1146,7 +1146,7 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 	// JK2 keeps updating combat facing while the rifle animation plays.
 	const bool trackRangedTarget = action == &actionRangedAttack && !authoredFire && enemy.ent != NULL &&
 								   !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-								   gameLocal.gameTitle != jkx::TITLE_UNSET;
+								   gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 	const int  readyTime		 = altE11Burst ? spawnArgs.GetInt( "authored_e11_next" ) : -1;
 	if ( !TryAction( action, condition, timer, authoredFire, readyTime, trackRangedTarget ) ) {
 		return false;

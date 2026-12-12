@@ -2013,7 +2013,7 @@ void idThread::Event_CameraMove( const char *tag, float seconds ) {
 void idThread::Event_CameraShake( float amplitude, float milliseconds ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || player == NULL ||
-		 gameLocal.gameTitle == jkx::TITLE_UNSET ||
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
 		 !( amplitude >= 0.0f && amplitude <= 65536.0f && milliseconds >= 0.0f && milliseconds <= 600000.0f ) ||
 		 milliseconds != float( int( milliseconds ) ) ) {
 		gameLocal.Warning( "JKX_CAMERA_SHAKE_INVALID (amplitude %g, duration %g ms)", amplitude, milliseconds );

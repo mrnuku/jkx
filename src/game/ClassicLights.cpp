@@ -807,7 +807,8 @@ void G_UpdateClassicLights( void ) {
 
 		if ( !enabled || now >= flash.endTime || flash.endTime <= flash.startTime ) {
 			if ( flash.handle != -1 ) {
-				if ( developer.GetBool( ) && gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+				if ( developer.GetBool( ) && gameLocal.world != NULL &&
+					 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 					gameLocal.Printf( "JKX_CLASSIC_FLASH_RETIRE handle=%d time=%d end=%d\n", flash.handle, now,
 									  flash.endTime );
 				}
@@ -833,7 +834,7 @@ void G_UpdateClassicLights( void ) {
 
 		if ( flash.handle == -1 ) {
 			flash.handle = gameRenderWorld->AddLightDef( &flash.light );
-			if ( developer.GetBool( ) && gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+			if ( developer.GetBool( ) && gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 				gameLocal.Printf(
 					"JKX_CLASSIC_FLASH_SUBMIT handle=%d time=%d start=%d end=%d origin=%s color=%s radius=%.6f\n",
 					flash.handle, now, flash.startTime, flash.endTime, flash.light.origin.ToString( 6 ),

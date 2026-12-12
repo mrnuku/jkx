@@ -785,7 +785,15 @@ public:
 
 	gameType_t				gameType;
 	jkx::gameTitle_t		gameTitle = jkx::TITLE_UNSET;
-	bool					isMultiplayer;			// set if the game is run in multiplayer mode
+	bool					isMultiplayer; // set if the game is run in multiplayer mode
+
+	jkx::gameTitle_t CampaignTitle( ) const {
+		return jkx::CampaignTitle( gameTitle, isMultiplayer );
+	}
+
+	jkx::gameVariant_t GameVariant( ) const {
+		return jkx::GameVariant( gameTitle, isMultiplayer );
+	}
 
 	// openQ4 (CORE-07): the mode the engine loaded this module for (gameImport_t::mode),
 	// game_mp for network play and game_sp for the campaign. It is fixed until the

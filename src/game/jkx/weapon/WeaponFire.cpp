@@ -496,7 +496,7 @@ idGameLocal::WeaponImpactEffect
 const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace_t &trace,
 											   float &particleAttenuation ) {
 	particleAttenuation = 1.0f;
-	if ( world == NULL || gameLocal.gameTitle == jkx::TITLE_UNSET || trace.c.material == NULL ||
+	if ( world == NULL || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || trace.c.material == NULL ||
 		 ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
 		return GetEffect( attack, "fx_impact", trace.c.materialType );
 	}
