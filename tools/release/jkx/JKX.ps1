@@ -163,6 +163,24 @@ if ($Setup) {
         }
         foreach ($path in $phase.outputs) { Require-Output $path }
     }
+    $music = $plan.sharedMusic
+    if ($music -and (Test-Path -LiteralPath "$game/$($music.sample)")) {
+        $raw = "$pending/input/crawl.mp3"
+        Read-Member $music.member $raw
+        $sample = "$game/$($music.sample)"
+        if ((Get-Sha256 $raw) -eq $music.source -and (Get-Sha256 $sample) -eq $music.pcm) {
+            $common = "$game/$($music.output)"
+            $shader = "$game/$($music.shader)"
+            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($common)) | Out-Null
+            if (!(Test-Path -LiteralPath $common)) { [IO.File]::Copy($sample, $common) }
+            if ((Get-Sha256 $common) -ne $music.pcm) { throw 'Conflicting shared crawl audio' }
+            $binding = [IO.File]::ReadAllText($shader).Replace($music.sample, $music.output)
+            if (!$binding.Contains($music.output)) { throw 'Missing crawl binding' }
+            [IO.File]::WriteAllText($shader, $binding, $utf8)
+            [IO.File]::Delete($sample)
+        }
+        [IO.File]::Delete($raw)
+    }
     foreach ($stem in $plan.maps.PSObject.Properties.Name) {
         $spec = $plan.maps.$stem
         if ($spec.source) {

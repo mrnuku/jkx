@@ -4432,3 +4432,7 @@ tools/build/pit2_map.py reproduces the ten saved entity dictionaries including t
 ### Shared image publication
 
 Both staged converter invocations resolved textures/kejim/basepanel02.jpg to textures/jkx/kejim/basepanel02.jpg with SHA-256 62964aff66e3b45b9c26904cdb0e787937d94d9bc7bbaecf2d068ff9f382b0cb. The in-place refresh verified 465 materials, 552 old paths and 315 shared image targets. 15 targets have consumers from both games. Only 64 old paths had retirement evidence, leaving 488 older files in place. Added 19,661,359 bytes and retired 7,593,208 bytes. A repeated dry run reported no changes. The missing legacy tripmine deployed image came from the same world GLM and skin as the carried model. Its original 1,048,620-byte TGA was recovered from the Outcast archive and verified against the world texture.
+
+### Shared opening audio
+
+Both installed titles resolve the retail music/cinematic_1.mp3 source (SHA-256 cf89a61af8b63176a586e2b29f9de39bac678a77b878c269a9f55c5f818c96bb) to identical decoded PCM. Their distinct crawl shaders now use sound/jkx/music/cinematic_1.wav, retiring one duplicate of 14,312,492 bytes. Source and PCM digests gate reuse. Local revalidation passed for both titles, including the Academy movie receipt. Synthetic publication fixtures exercise each order, reruns, changed input and a conflicting destination. The installer recipe and PowerShell syntax were checked without running a new installation or replaying movies.

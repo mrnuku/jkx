@@ -220,6 +220,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "version": ASSET_BUNDLE_VERSION,
         "exporterSha256": engine_hash,
         "sharedAssets": sha256_file(ROOT / "src/tools/q3converter/SharedAssets.inc"),
+        "musicPolicy": sha256_file(ROOT / "tools/build/shared_music.py"),
         "retailArchives": archive_inputs(retail, ".pk3", verify_members=True),
         "q4Archives": archive_inputs(q4 / "q4base", ".pk4"),
         "engineArchives": archive_inputs(runtime / "baseoq4", ".pk4"),
@@ -585,6 +586,8 @@ def export_assets(run, game: Path, retail: Path) -> None:
                 require_file(game / ADDITIONAL_OUTPUTS[name])
     for optic in ("lagoggleswindow.jpg", "amp_mask.tga", "binmask.tga", "cropcircle2.tga", "cropcircle.tga", "scanline.jpg"):
         require_file(game / "textures/jk2/goggles" / optic)
+    from shared_music import MEMBER, share
+    share(game, "jk2", retail_member(retail, MEMBER, 16 * 1024 * 1024))
     opening_movies = ("jk0101", "jk0101_sw")
     movie_arguments = []
     for stem in opening_movies:
