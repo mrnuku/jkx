@@ -12385,8 +12385,8 @@ void idPlayer::PerformImpulse( int impulse ) {
 		return;
 	}
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse >= JK2_FORCE_PUSH_IMPULSE &&
-		 impulse <= JK2_MIND_TRICK_IMPULSE ) {
-		static_cast<jkxMultiplayerPlayer *>( this )->ForceImpulse( impulse );
+		 impulse <= jkx::saberAttackCycleImpulse ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->PredictImpulse( impulse );
 		return;
 	}
 

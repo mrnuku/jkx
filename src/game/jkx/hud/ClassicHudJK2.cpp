@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "ClassicHud.h"
+#include "../mp/Player.h"
 #include "../../vehicle/Vehicle.h"
 #include "../gamesys/ForceBindings.h"
 
@@ -203,12 +204,14 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 	if ( player.weapon != NULL ) {
 		const char *name = player.weapon->spawnArgs.GetString( "classname" );
 		if ( idStr::Icmp( name, "weapon_saber" ) == 0 ) {
+			const int				 style = player.IsType( jkxMultiplayerPlayer::Type )
+												 ? static_cast<const jkxMultiplayerPlayer &>( player ).SaberDrawStyle( )
+												 : cvarSystem->GetCVarInteger( "saberStyle" );
 			static const char *const styles[] = { "jk2/classic/saber_stylesfast", "jk2/classic/saber_stylesmed",
 												  "jk2/classic/saber_stylesstrong" };
 			renderSystem->SetColor( colorWhite );
-			jkxClassicHud::ClassicPic(
-				560, 400, 80, 40, styles[ idMath::ClampInt( 1, 3, cvarSystem->GetCVarInteger( "saberStyle" ) ) - 1 ],
-				false, datapad );
+			jkxClassicHud::ClassicPic( 560, 400, 80, 40, styles[ idMath::ClampInt( 1, 3, style ) - 1 ], false,
+									   datapad );
 		} else if ( idStr::Icmp( name, "weapon_baton" ) != 0 && player.weapon->TotalAmmoCount( ) >= 0 ) {
 			const int rounds = player.weapon->TotalAmmoCount( );
 			int		  maximum;

@@ -185,6 +185,16 @@ def run(args):
                                  "set in_movementProbe _moveUp," + direction, "waitMsec 250",
                                  'set in_movementProbe ""', "waitMsec 1400"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.styles:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600"]
+                if i == args.clients:
+                    for cycle in (True, True, False):
+                        commands += ["set in_presentationViewProbeAttack 1", "waitMsec 240"]
+                        if cycle:
+                            commands.append("_impulse59")
+                        # Strong start, cut and return take 2.27 seconds of simulation time.
+                        commands += ["waitMsec 440", "set in_presentationViewProbeAttack 0", "waitMsec 3500"]
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.reject:
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 1800\n"
                                                   "_impulse56\nwaitMsec 1400\necho PREDICT_END\n")
@@ -267,6 +277,30 @@ def run(args):
                 expected = observed
                 if trace in (path, log):
                     check_jump(trace, slot)
+            return
+        if args.styles:
+            slot = args.clients - 1
+            traces = [path, log]
+            if args.clients == 2:
+                traces.append(OUT / "client1/jkx/logs/prediction.log")
+            for trace in traces:
+                data = trace.read_text(errors="replace")
+                requests = re.findall(rf"JKX_STYLE slot={slot} time=\d+ style=(\d+) queue=(\d+)", data)
+                prefix = "JKX_CUT" if trace in (path, log) else "JKX_REMOTE"
+                samples = re.findall(rf"{prefix} slot={slot} .*?style=(\d+) clip=(BOTH_A[123]_\w+)", data)
+                moves = list(dict.fromkeys(samples))
+                print(trace.parents[2].name, requests, moves)
+                if trace in (path, log) and requests != [("2", "3"), ("3", "1")]:
+                    raise RuntimeError(f"Incorrect busy style queue on {trace}")
+                if trace in (path, log):
+                    for old, new in (("2", "3"), ("3", "1")):
+                        ends = re.findall(rf"JKX_CUT slot={slot} .*?end=(\d+) phase=4 style={old} ", data)
+                        applied = re.findall(rf"JKX_STYLE_APPLY slot={slot} time=(\d+) style={new}\b", data)
+                        if not ends or not applied or min(map(int, applied)) < max(map(int, ends)):
+                            raise RuntimeError(f"Incorrect style handoff on {trace}: {ends[-1:]}, {applied}")
+                if list(dict.fromkeys(style for style, _ in moves)) != ["2", "3", "1"] or any(
+                        not clip.startswith(f"BOTH_A{style}_") for style, clip in moves):
+                    raise RuntimeError(f"Incorrect attack styles on {trace}")
             return
         if args.reject:
             authority = log.read_text(errors="replace")
@@ -416,6 +450,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
     scenario.add_argument("--flips", action="store_true")
+    scenario.add_argument("--styles", action="store_true")
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")

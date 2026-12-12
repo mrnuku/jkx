@@ -21,6 +21,9 @@ public:
 		return saberMoves;
 	}
 
+	int MoveStyle( ) const {
+		return moveStyle;
+	}
 	bool CanGuardHeldBlade( ) const;
 	bool HoldingGuard( ) const;
 	bool PlayParryKnockdown( );
