@@ -505,6 +505,52 @@ def refresh_scene(args):
             pending.rmdir()
 
 
+def refresh_students(base, members, run):
+    """Regenerate the student skins without changing any maps or the principal cast."""
+    receipt = ROOT / ".tmp/jkx/yavin-students.json"
+    previous = json.loads(receipt.read_text(encoding="utf-8"))
+    installed = RUNTIME / "jkx"
+    pending = PROFILE / "student-refresh"
+    if pending.exists() or "def/jk3_students.def" not in previous:
+        raise ValueError(f"Check pending cast refresh and student ownership at {pending}")
+    for key, digest in previous.items():
+        path = installed / key
+        if key != "def/jk3_students.def" and not re.match(
+                r"^(?:def/jk3_sight_|(?:models|textures|materials)/jk3/)cin_student_[0-9]+[_.]", key):
+            raise ValueError(key)
+        if path.resolve() != path or (PROFILE / "jkx" / key).exists() or sha256(path.read_bytes()).hexdigest() != digest:
+            raise FileExistsError(path)
+    metadata = [p for p in (PROFILE / "jkx/source/jk3").glob("cin_student_*")
+                if re.fullmatch(r"cin_student_\d+_skin_\d+\.(image|shader)", p.name)]
+    parked = []
+    try:
+        for path in [installed / key for key in previous] + [receipt] + metadata:
+            if path.resolve() != path or not path.is_file():
+                raise FileExistsError(path)
+            target = pending / (path.relative_to(installed) if path.is_relative_to(installed) else path.name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(target)
+            parked.append((target, path))
+        publish_cast(base, members, run, students_only=True)
+    except BaseException:
+        for saved, path in reversed(parked):
+            if path.exists() and path in metadata:
+                # The converter may have already regenerated this scratch input.
+                continue
+            if path.exists():
+                raise FileExistsError(f"New file during refresh, prior copy preserved at {saved}")
+            saved.replace(path)
+        raise
+    else:
+        for saved, path in parked:
+            saved.unlink()
+    finally:
+        if pending.exists() and not any(p.is_file() for p in pending.rglob("*")):
+            for folder in sorted(pending.rglob("*"), reverse=True):
+                folder.rmdir()
+            pending.rmdir()
+
+
 def publish_cast(base, members, run, *, students_only=False):
     """Build the cinematic cast independently of interactive NPC dispatch."""
     game = PROFILE / "jkx"
@@ -767,7 +813,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("cast", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -855,6 +901,11 @@ def main():
             publish_followup(PROFILE / "jkx")
             return
         publish(PROFILE / "jkx")
+        return
+    if args.step == "refresh-students":
+        if args.map != "yavin1":
+            raise ValueError("Student cast belongs to yavin1")
+        refresh_students(base, members, run)
         return
     if args.step == "cast":
         publish_cast(base, members, run)

@@ -43,6 +43,8 @@ def main():
         raise RuntimeError("Incomplete movie playback")
     if "JKX_CINEMATIC_PROP_" in log or "JKX_ACTOR_SET_UNSUPPORTED" in log:
         raise RuntimeError("Cinematic prop or actor request rejected")
+    if re.search(r"JKX_SOURCE_(?:AFFECT|REMOVE)_EMPTY[^\n]*'jedi_student\d+'", log):
+        raise RuntimeError("Missing student during the opening or cast cleanup")
     if failed or "ERROR:" in log or "JKX exit cannot" in log:
         raise RuntimeError("Review cast and mission diagnostics")
 

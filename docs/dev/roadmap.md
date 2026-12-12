@@ -349,7 +349,7 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
-Qualify runtime title selection and Yavin alongside Outcast using the [single-player evidence](jkx-sp-parity.md). Native navigation and both tree strikes now run in Yavin1b. Keep the student cast, companion crossings and cinematic skip routes open.
+Qualify runtime title selection and Yavin alongside Outcast using the [single-player evidence](jkx-sp-parity.md). Native navigation and both tree strikes now run in Yavin1b. The student cast now spawns. Keep companion crossings and the remaining cinematic skip routes open.
 
 The [gameplay inventory](jkx-gameplay-inventory.md) links the eleven Outcast crosswalks, SDK ownership and remaining review coverage.
 
