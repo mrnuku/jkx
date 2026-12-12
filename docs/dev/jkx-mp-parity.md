@@ -32,3 +32,7 @@ Across the four retail roots the parser found 635 shared leaf names. Of these, 3
 | SP_func_door | Both SP bodies match. Each MP body differs. Preserve native movers and review MP eligibility at activation. |
 | G_Damage, PM_CheckJump, WP_ForcePowerStart | Four distinct bodies each. Sharing resource mutation, animation or hull execution does not authorize sharing all decision rules. |
 | BotAIStartFrame | Distinct MP implementations. Campaign Jedi pursuit is not a replacement for bot planning. |
+
+## Qualification boundary, 2026-12-12
+
+Five Release JKX native tests passed including the variant assertions. The [staged transition and mixed-actor checks](jkx-sp-parity.md#unified-module-qualification-2026-12-12) exercise the SP side. No network session was run. Campaign suppression in MP has source and dispatch coverage only. Snapshot replication of title overrides, authoritative combat, prediction, mode rules, respawn and bot navigation still need multiplayer implementation or qualification.

@@ -4436,3 +4436,16 @@ Both staged converter invocations resolved textures/kejim/basepanel02.jpg to tex
 ### Shared opening audio
 
 Both installed titles resolve the retail music/cinematic_1.mp3 source (SHA-256 cf89a61af8b63176a586e2b29f9de39bac678a77b878c269a9f55c5f818c96bb) to identical decoded PCM. Their distinct crawl shaders now use sound/jkx/music/cinematic_1.wav, retiring one duplicate of 14,312,492 bytes. Source and PCM digests gate reuse. Local revalidation passed for both titles, including the Academy movie receipt. Synthetic publication fixtures exercise each order, reruns, changed input and a conflicting destination. The installer recipe and PowerShell syntax were checked without running a new installation or replaying movies.
+
+### Unified module qualification, 2026-12-12
+
+The staged Windows clang-cl Release client and game module used the existing charge-light profile, muted at 1280 by 720 on the secondary display. The five native JKX tests passed. No stock Q4 map was run.
+
+| Fixture | Observed result | Limits |
+|---|---|---|
+| jkx_title_runtime.py --switch | Kejim Post to Yavin1b, save and restore, then Pit and Pit2. Mixed-title Luke retained 250 health and Academy Reborn went from 40 to -29. Both callbacks, movement, objectives and navigation checks passed. Pit armor was 0 and Pit2 armor was 100. | SP only. This run does not qualify every Force rank, duel or the boss meter visually. |
+| kejim_npc_runtime.py | Jan rounded the crates and finished 166.2 units from the player. Shuttle guards spotted and fired. The officer pursued Jan through ten sampled positions and fired. Generator trigger spawned six, four received orders and three fired. | Kejim Base remains conversion-only. |
+| jkx_yavin_opening.py --mode dialogue | Yavin1 advanced to Yavin1b, Rosh had 100 health and no failed actors were reported. | Prerendered movies skipped. No full audio or frame review. |
+| jkx_shared_images.py | The existing basepanel02 image was reused. Starting with no metalpanel1b target, both Outcast-first and Academy-first runs produced textures/jkx/kejim/metalpanel1b.jpg with SHA-256 46a38d43f609a660e9fae8fb5e837e5301ee63849d7bf3c99d1504b3f38c8da6. | Independent material inputs in the one runtime. Clean complete installations and editor viewport rendering remain unverified. |
+
+The image and crawl migrations together removed a net 2,244,341 bytes of loose payload. This measures the files touched by those two migrations only. It excludes declaration and receipt sizes and the unrelated repair of the missing tripmine texture. Asset identity alone does not qualify derived model, script, animation, sound or effect dependencies for sharing. These remain title-owned unless explicitly qualified. Gameplay checks preceded the final crawl audio publication.
