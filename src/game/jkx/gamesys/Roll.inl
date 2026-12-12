@@ -1,6 +1,16 @@
-static void TryRoll( idPlayer &player, idPhysics_Player &physics, const idAnimator &animator, const usercmd_t &input,
+static void TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &animator, const usercmd_t &input,
 					 const idAngles &angles, idDict &args ) {
 	if ( input.forwardmove == 0 && input.rightmove == 0 ) {
+		return;
+	}
+	jkx::saberMoveName_t move = jkx::LS_READY;
+	if ( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
+		move = static_cast<jkxWeaponSaber *>( player.weapon )->HeldMoves( ).Current( );
+	}
+	const char *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( );
+	const char *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimName( );
+	if ( !jkx::PlayerCanRoll( move, jkx::SaberInSpecialAttack( torso ), jkx::SpinningSaberAnim( legs ),
+							  jk2::JumpCameraAllowsFlip( player ) ) ) {
 		return;
 	}
 	const int direction = JK2MoveDirection( input );

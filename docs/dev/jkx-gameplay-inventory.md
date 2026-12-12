@@ -311,7 +311,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/weapon/SaberMoveController.cpp](../../src/game/jkx/weapon/SaberMoveController.cpp) | saber | 85 | 69 |
 | JKX | [src/game/jkx/weapon/SaberMoveController.h](../../src/game/jkx/weapon/SaberMoveController.h) | saber | 9 | 63 |
 | JKX | [src/game/jkx/weapon/SaberMoveData.cpp](../../src/game/jkx/weapon/SaberMoveData.cpp) | saber | 0 | 0 |
-| JKX | [src/game/jkx/weapon/SaberMoveData.h](../../src/game/jkx/weapon/SaberMoveData.h) | saber | 20 | 10 |
+| JKX | [src/game/jkx/weapon/SaberMoveData.h](../../src/game/jkx/weapon/SaberMoveData.h) | saber | 21 | 10 |
 | JKX | [src/game/jkx/weapon/SaberOffense.h](../../src/game/jkx/weapon/SaberOffense.h) | mission | 20 | 2 |
 | JKX | [src/game/jkx/weapon/SaberPresentation.cpp](../../src/game/jkx/weapon/SaberPresentation.cpp) | saber | 14 | 2 |
 | JKX | [src/game/jkx/weapon/SaberPresentation.h](../../src/game/jkx/weapon/SaberPresentation.h) | saber | 4 | 28 |

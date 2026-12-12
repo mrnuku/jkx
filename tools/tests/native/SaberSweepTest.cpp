@@ -218,6 +218,18 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	for ( int i = jkx::LS_A_TL2BR; i <= jkx::LS_S_T2B; ++i ) {
+		if ( jkx::PlayerCanRoll( static_cast<jkx::saberMoveName_t>( i ), false, false, true ) ) {
+			return 1;
+		}
+	}
+	if ( !jkx::PlayerCanRoll( jkx::LS_READY, false, false, true ) ||
+		 !jkx::PlayerCanRoll( jkx::LS_R_TL2BR, false, false, true ) ||
+		 jkx::PlayerCanRoll( jkx::LS_READY, true, false, true ) ||
+		 jkx::PlayerCanRoll( jkx::LS_READY, false, true, true ) ||
+		 jkx::PlayerCanRoll( jkx::LS_READY, false, false, false ) ) {
+		return 1;
+	}
 	const float damageDefinitions[] = { 1, 40, 60, 100 };
 	for ( const float nominal : damageDefinitions ) {
 		for ( int points = 0; points <= 2048; ++points ) {
