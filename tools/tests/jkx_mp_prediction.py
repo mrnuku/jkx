@@ -191,7 +191,15 @@ def run(args):
                 if [(slot, alt) for _, slot, alt, *_ in releases] != [("0", "1"), ("4", "0"), ("6", "1")]:
                     raise RuntimeError(f"Missing or duplicate charge releases on {trace}: {releases}")
                 shots.append([release[1:] for release in releases])
-                for frame, slot, _, _, _, count in releases:
+                for frame, slot, _, release_cost, remaining, count in releases:
+                    interval, step, final = {"0": (200, 1, 2), "4": (400, 5, 5), "6": (250, 3, 6)}[slot]
+                    drains = [(int(t), int(cost), int(left)) for t, cost, left in re.findall(
+                        rf"JKX_DRAIN slot=0 weapon={slot} time=(\d+) cost=(\d+) remaining=(\d+)", data)]
+                    if not drains or int(release_cost) != final or drains[-1][2] - final != int(remaining):
+                        raise RuntimeError(f"Incorrect charge/release cost for {slot}: {drains}, {release_cost}")
+                    for j, (time_ms, cost, left) in enumerate(drains):
+                        if cost != step or (j and (time_ms - drains[j-1][0] <= interval or left != drains[j-1][2] - step)):
+                            raise RuntimeError(f"Incorrect charge cadence for {slot}: {drains}")
                     starts = re.findall(rf"JKX_TRIGGER slot=0 .*?weapon={slot} .*?charge=(\d+)", data)
                     if not starts:
                         raise RuntimeError(f"No charge for weapon {slot} on {trace}")

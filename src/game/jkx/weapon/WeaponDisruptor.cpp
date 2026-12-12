@@ -23,7 +23,9 @@ jkxWeapon::fireProfile_t jkxWeaponDisruptor::FireProfile( bool altFire ) const {
 
 void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 	if ( weaponChargeTime >= 0 ) {
-		if ( !wsfl.attack ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && !owner->IsZoomed( ) ) {
+			CancelTrigger( );
+		} else if ( !wsfl.attack || !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 			DisruptorAltFire( );
 		}
 		return;
@@ -32,9 +34,12 @@ void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 		return;
 	}
 	if ( owner->IsZoomed( ) ) {
-		if ( AmmoAvailable( ) >= 3 ) {
+		if ( AmmoAvailable( ) >= ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 6 : 3 ) ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
+			if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
+				DisruptorAltFire( );
+			}
 		}
 		return;
 	}

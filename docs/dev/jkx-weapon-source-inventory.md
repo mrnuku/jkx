@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## JK2MP charge deductions
+
+PM_DoChargedWeapons maps to chargeRule_t::Hold and jkxMultiplayerPlayer::HoldCharge. The deadline travels with the JKX multiplayer weapon snapshot. The native fixture checks low ammunition, strict deadline comparison and the charge limit. Staged --charge with 50 ms latency, 10 ms jitter and 2% loss matched Bryar, Bowcaster and DEMP2 release frames 653, 865 and 1082, reserve totals and server launches. Largest observed baseline used 2666 of 4096 bits. Disruptor scope and damage scaling require separate checks.
+
 ## JK2MP charge clock reconciliation
 
 The owner corrects a live weapon charge against the latest received command. Snapshots cannot restart a charge after release. Thermal and scoped Disruptor use the shared clock without enabling charge glow. A 100 ms Pit run matched Bryar alternate, Bowcaster primary and DEMP2 alternate release frames 704, 920 and 1135. Server launches numbered 1, 3 and 1, with zero predicted entities. This establishes matching release behavior on that run. Retail PM_DoChargedWeapons also subtracts ammo during the hold, which remains a separate correction.

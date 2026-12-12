@@ -23,11 +23,17 @@ jkxWeapon::fireProfile_t jkxWeaponDEMP2::FireProfile( bool altFire ) const {
 
 void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 	if ( weaponChargeTime >= 0 ) {
-		if ( altFire ) {
+		if ( altFire && jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 			return;
 		}
-		const fireProfile_t profile = jkxWeaponFire::Profile( jkx::weapon_t::WP_DEMP2, true,
-															  gameLocal.time - weaponChargeTime, AmmoAvailable( ) );
+		const bool	  mp	  = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
+		const int	  held	  = gameLocal.time - weaponChargeTime;
+		fireProfile_t profile = jkxWeaponFire::Profile( jkx::weapon_t::WP_DEMP2, true, held, AmmoAvailable( ) );
+		if ( mp ) {
+			// WP_DEMP2_AltFire uses a 700 ms charge unit independently of ammo drain.
+			profile.charge = idMath::ClampInt( 1, 3, held / 700 );
+			profile.power  = float( 1 + profile.charge * ( profile.charge - 1 ) );
+		}
 		CancelTrigger( );
 		firingCharge = profile.charge;
 		FireShot( true, profile, profile.power );
@@ -35,9 +41,15 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 		return;
 	}
 	if ( altFire ) {
-		if ( gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= FireProfile( true ).energyPerShot ) {
+		if ( gameLocal.time >= nextAttackTime &&
+			 AmmoAvailable( ) >=
+				 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 6 : FireProfile( true ).energyPerShot ) ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
+			if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
+				CancelTrigger( );
+				FireShot( true, FireProfile( true ) );
+			}
 		}
 		return;
 	}

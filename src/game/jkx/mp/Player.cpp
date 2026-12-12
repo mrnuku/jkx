@@ -6,6 +6,7 @@
 #include "../weapon/WeaponBryar.h"
 #include "Player.h"
 #include "../jk2mp/Movement.h"
+#include "../jk2mp/Charge.h"
 
 static idCVar d_predictionLog( "d_predictionLog", "0", CVAR_GAME | CVAR_BOOL, "Trace JKX multiplayer prediction" );
 
@@ -73,6 +74,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 			spawnArgs.SetInt( key, definition->GetInt( key ) );
 		}
 	}
+	weaponChargeSubtractTime = 0;
 	idPlayer::SpawnToPoint( origin, angles );
 }
 
@@ -95,6 +97,7 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteBits( GetCurrentWeapon( ) + 1, 6 );
 	msg.WriteLong( weapon ? weapon->GetNextAttackTime( ) : 0 );
 	msg.WriteLong( NetworkChargeStart( weapon ) );
+	msg.WriteLong( weaponChargeSubtractTime );
 	msg.WriteBits( spawnArgs.GetBool( "saber_active", "1" ), 1 );
 	const bool held = weapon && weapon->IsType( jkxWeaponSaber::Type );
 	msg.WriteBits( held, 1 );
@@ -121,6 +124,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int slot	   = msg.ReadBits( 6 ) - 1;
 	const int deadline = msg.ReadLong( );
 	const int chargeStart = msg.ReadLong( );
+	const int subtractTime = msg.ReadLong( );
 	spawnArgs.SetBool( "saber_active", msg.ReadBits( 1 ) != 0 );
 	if ( msg.ReadBits( 1 ) ) {
 		jkxWeaponSaber *saber =
@@ -140,6 +144,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		weapon->nextAttackTime = deadline;
 		// Never resurrect a released trigger from a late snapshot. Only correct a live hold.
 		if ( IsLocalClient( ) && life == predicted.life ) {
+			if ( NetworkChargeStart( weapon ) <= ammoCommandTime ) {
+				weaponChargeSubtractTime = subtractTime;
+			}
 			if ( weapon->IsType( jkxWeapon::Type ) ) {
 				static_cast<jkxWeapon *>( weapon )->ReconcileCharge( chargeStart, ammoCommandTime );
 			} else if ( weapon->IsType( jkxWeaponBryar::Type ) ) {
@@ -150,6 +157,35 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( life != predicted.life || localSequence < predicted.forceSequence ) {
 		localSequence = predicted.forceSequence;
 	}
+}
+
+bool jkxMultiplayerPlayer::HoldCharge( int start ) {
+	if ( gameLocal.isClient && ( !IsLocalClient( ) || !gameLocal.isNewFrame ) ) {
+		return true;
+	}
+	const jkx::chargeRule_t rule = jkx::ChargeRule( jkxWeaponFire::FromClass( weapon->GetClassname( ) ) );
+	const int				ammo = weapon->AmmoAvailable( );
+	int						cost;
+	if ( !rule.Hold( gameLocal.time, start, ammo, weaponChargeSubtractTime, cost ) ) {
+		return false;
+	}
+	if ( cost > 0 ) {
+		int			maximum;
+		const char *reserve = weapon->ReserveKey( maximum );
+		if ( reserve ) {
+			spawnArgs.SetInt( reserve, ammo - cost );
+		} else {
+			weapon->UseAmmo( cost );
+		}
+		if ( gameLocal.isClient ) {
+			inventory.ammoPredictTime = gameLocal.time;
+		}
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_DRAIN slot=%d weapon=%d time=%d cost=%d remaining=%d\n", entityNumber,
+							  GetCurrentWeapon( ), gameLocal.time, cost, weapon->AmmoAvailable( ) );
+		}
+	}
+	return true;
 }
 
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, const usercmd_t &cmd ) {

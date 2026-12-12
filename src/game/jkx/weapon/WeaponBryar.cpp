@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "WeaponBryar.h"
 #include "WeaponFire.h"
+#include "../jk2mp/Charge.h"
 
 
 CLASS_DECLARATION( rvWeapon, jkxWeaponBryar )
@@ -46,7 +47,10 @@ void jkxWeaponBryar::Restore( idRestoreGame *savefile ) {
 
 void jkxWeaponBryar::FireBryarPistol( bool altFire, int charge, float impactCharge ) {
 	// The projectile carries visual charge separately from its stepped damage.
-	if ( !AttackWithAmmoCost( altFire, 1, 0.0f, 0.0f, float( charge ), charge, true, impactCharge ) ) {
+	const int cost = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP
+						 ? jkx::ChargeRule( jkx::weapon_t::WP_BRYAR_PISTOL ).energyPerShot
+						 : charge;
+	if ( !AttackWithAmmoCost( altFire, 1, 0.0f, 0.0f, float( charge ), cost, true, impactCharge ) ) {
 		return;
 	}
 	const int previousDeadline = nextAttackTime;
@@ -130,18 +134,22 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		shotAnimating = false;
 	}
 	const int ammo = AmmoAvailable( );
-	if ( ammo == 0 && ( altFire || wsfl.attack || weaponChargeTime >= 0 ) && gameLocal.time >= nextAttackTime ) {
+	const bool mp	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
+	if ( ( ammo == 0 || ( mp && ammo == 1 ) ) && ( altFire || wsfl.attack || weaponChargeTime >= 0 ) &&
+		 gameLocal.time >= nextAttackTime ) {
 		CancelCharge( );
 		nextAttackTime = gameLocal.time + 500;
 		jkxWeaponFire::OutOfAmmoChange( *owner, jkx::weapon_t::WP_BRYAR_PISTOL );
 		return SRESULT_WAIT;
 	}
 	if ( altFire ) {
-		if ( weaponChargeTime < 0 && ammo != 0 && gameLocal.time >= nextAttackTime ) {
+		if ( weaponChargeTime < 0 && ammo != 0 && ( !mp || ammo != 1 ) && gameLocal.time >= nextAttackTime ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
 		}
-		return SRESULT_WAIT;
+		if ( weaponChargeTime < 0 || jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
+			return SRESULT_WAIT;
+		}
 	}
 	if ( weaponChargeTime >= 0 ) {
 		constexpr int chargeStep = 200;
@@ -150,7 +158,7 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		const int	  level		 = jkxWeaponFire::Profile( jkx::weapon_t::WP_BRYAR_PISTOL, true, held ).charge;
 		CancelCharge( );
 		if ( ammo != 0 ) {
-			const int	availableCharge = ammo < 0 ? maxCharge : Min( ammo, maxCharge );
+			const int	availableCharge = mp || ammo < 0 ? maxCharge : Min( ammo, maxCharge );
 			const float visualCharge	= idMath::ClampFloat( 0.0f, float( availableCharge ) / maxCharge,
 															  float( held ) / ( chargeStep * maxCharge ) );
 			FireBryarPistol( true, Min( level, availableCharge ), visualCharge );

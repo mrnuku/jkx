@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "WeaponFire.h"
+#include "../mp/Player.h"
 #include "ArsenalPickupPolicy.h"
 
 static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
@@ -91,6 +92,11 @@ const char *jkxWeaponFire::DefinitionName( jkx::weapon_t weapon ) {
 const idDict *jkxWeaponFire::Definition( jkx::weapon_t weapon ) {
 	const char *name = DefinitionName( weapon );
 	return name[ 0 ] != '\0' ? gameLocal.FindEntityDefDict( name, false ) : NULL;
+}
+
+bool jkxWeaponFire::HoldCharge( idPlayer &player, int start ) {
+	return !player.IsType( jkxMultiplayerPlayer::Type ) ||
+		   static_cast<jkxMultiplayerPlayer &>( player ).HoldCharge( start );
 }
 
 bool jkxWeaponFire::Charges( jkx::weapon_t weapon, bool altFire ) {
