@@ -12,6 +12,7 @@ from convert_yavin import PROFILE, RUNTIME, native_run
 
 CALLBACK = """scriptEvent float jkxStartNavGoal( string goal );
 scriptEvent float jkxNavGoalStatus( string goal );
+scriptEvent float jkxMakeNonSolid();
 scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );
 namespace jk3 {
 void cinematicRequests() {
@@ -28,6 +29,10 @@ void cinematicRequests() {
     if ( actor.getFloatKey( "render_cull_radius" ) != 1000 ) { return; }
     if ( !actor.jkxSetActor( "SET_NO_PVS_CULL", 0 ) ) { return; }
     if ( !actor.jkxSetActor( "SET_RENDER_CULL_RADIUS", 0 ) ) { return; }
+    entity fixture = sys.getEntity( "q3_ref_tag_fixture" );
+    if ( !fixture.jkxMakeNonSolid() ) { return; }
+    if ( !sys.jkxCameraBegin( "", 90 ) ) { return; }
+    if ( !sys.jkxCameraVector( 0, '304 -4848 510', 0 ) ) { return; }
     if ( !sys.jkxCameraBegin( "fixture", 90 ) ) { return; }
     if ( !sys.jkxCameraVector( 0, '304 -4848 510', 0.1 ) ) { return; }
     if ( !sys.jkxCameraVector( 1, '0 90 0', 0.1 ) ) { return; }
