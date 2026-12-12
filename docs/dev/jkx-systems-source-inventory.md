@@ -1,5 +1,9 @@
 # Outcast and JKX game lifecycle and timers
 
+## Meshless MP declarations
+
+The first native Pit MP connection reached LoadAnimationLibrary with a null mesh on both peers (JKX Release RVA 0x3C4E0B). MP accepts meshless declarations. Restrict library binding to actual meshes. The next join passed that point and exposed the separate missing neck joint on the player.
+
 ## Multiplayer prediction ownership
 
 MP state belongs to the network player lifetime. Reset at spawn and discard stale presentation on disconnect. Keep SP save layout independent. Academy mount state and extra saber slots need explicit snapshot coverage before sharing the JK2MP payload.

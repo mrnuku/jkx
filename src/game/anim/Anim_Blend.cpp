@@ -3464,7 +3464,8 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 			return false;
 		}
 	}
-	if ( !LoadAnimationLibrary( ) ) {
+	// Multiplayer permits meshless model definitions. Only a mesh owns a clip library.
+	if ( modelHandle && !LoadAnimationLibrary( ) ) {
 		src.Warning( "Invalid animation library for '%s'", modelHandle->Name( ) );
 		MakeDefault( );
 		return false;
