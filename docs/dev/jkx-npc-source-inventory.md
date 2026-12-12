@@ -187,3 +187,7 @@ Entries identify file-scope function bodies in the listed implementation files a
 ## Weapon spine ownership
 
 [`idAI::UpdateAimSpine`](../../src/game/jkx/ai/NPC_Weapon.cpp#L1185) runs before the SDK animation controller and immediately before the NPC fire sample. Keep the idAI entry for actors using the SDK controller directly. The JK2 world check gates activation. A previous weapon_spine_applied flag still permits cleanup after the active conditions fail. Torso clip numbers are animator-local. World target direction becomes a body-relative angle before the Motion joint correction. An invalid joint releases prior overrides. The move to NPC_Weapon.cpp preserves both calls and the statement order. This is a source comparison, with live rifle alignment still unmeasured.
+
+## Officer order evidence
+
+The shuttle officer acquired Jan at 5600 ms. At 6592 the trace records the officer reserving point 1478, receiving ST_ORDER with a positive reservation and moving to position against Jan. Later testMissionAI samples confirm goal 1478. Commander selects a member from the group and calls AssignManeuver on it. The recipient need not emit a periodic ST_SQUAD at assignment. The old fixture rejected this trace. The revised check requires the reservation, order, same-tick movement and subsequent observed goal, or a full squad snapshot followed by the observed goal. Changing the actor, tick, enemy, reservation or observed goal invalidates the assignment. No AI changes.

@@ -16,6 +16,27 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_kejim_campaign import native_run
 
 
+def officer_movement(combat: str, actor: str, enemy: str) -> str | None:
+    actor, enemy = re.escape(actor), re.escape(enemy)
+    observed = rf"testMissionAI: name={actor} [^\n]*goal="
+    if re.search(observed + rf"{enemy}\b", combat):
+        return "pursuit"
+
+    # Commander can call AssignManeuver on a different group member. The member
+    # then logs the reservation and order without its own periodic ST_SQUAD.
+    assignment = (
+        rf"^JKX_COMBAT_POINT actor={actor} point=(q3_combat_point_\d+) source=\d+ route=\d+\n"
+        rf"ST_ORDER t=(\d+) member={actor} commander=[1-9]\d* point=[1-9]\d* state=4\n"
+        rf"\2 {actor}: move MOVE_TO_POSITION [^\n]* enemy {enemy} "
+    )
+    snapshot = rf"^ST_SQUAD [^\n]*actor={actor} enemy={enemy} [^\n]*goal=(q3_combat_point_\d+) state=\d+ point=[1-9]\d*"
+    for pattern in (assignment, snapshot):
+        for order in re.finditer(pattern, combat, re.M):
+            if re.search(observed + rf"{order[1]}\b", combat[order.end():]):
+                return order[1]
+    return None
+
+
 def actor_commands() -> list[str]:
     jan = "$q3_jan_347"
     expressions = [
@@ -2699,12 +2720,7 @@ void startRaisedJump() {
         if f"ST_HOLSTER actor={actor} " not in log[:notice.start()] or f"ST_DRAW actor={actor} weapon=bryar" not in log[notice.end():]:
             raise RuntimeError("The grey officer did not holster his pistol on patrol and draw it after acquisition")
         patrol = rf"testMissionAI: name={actor} .*?goal=q3_navgoal_\d+"
-        pursuit = rf"testMissionAI: name={actor} .*?goal={re.escape(notice[1])}\b"
-        combat = log[notice.end():]
-        orders = re.findall(rf"ST_SQUAD [^\n]*actor={actor} enemy={re.escape(notice[1])} [^\n]*goal=(q3_combat_point_\d+) state=\d+ point=[1-9]\d*", combat)
-        movement = "pursuit" if re.search(pursuit, combat) else next(
-            (point for point in orders if re.search(rf"testMissionAI: name={actor} [^\n]*goal={point}\b", combat)), None
-        )
+        movement = officer_movement(log[notice.end():], actor, notice[1])
         if not re.search(patrol, log[:notice.start()]) or movement is None:
             raise RuntimeError("Missing transition from authored patrol to pursuit or an owned squad combat point")
         if f"WEAPON_SHOT actor={actor} weapon=weapon_bryar" not in log:
