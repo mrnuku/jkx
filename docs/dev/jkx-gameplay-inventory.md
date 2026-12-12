@@ -927,9 +927,10 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/gamesys/Roll.inl](../../src/game/jkx/gamesys/Roll.inl) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldContact.h](../../src/game/jkx/gamesys/ShieldContact.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldImpact.inl](../../src/game/jkx/gamesys/ShieldImpact.inl) | [combat](jkx-combat-source-inventory.md) | Crosswalk reference | 3 | 2 | — | 0 |
-| JKX | [src/game/jkx/hud/ClassicHud.cpp](../../src/game/jkx/hud/ClassicHud.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 4 | 3 | — | 0 |
+| JKX | [src/game/jkx/hud/ClassicHud.cpp](../../src/game/jkx/hud/ClassicHud.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 5 | 3 | — | 0 |
 | JKX | [src/game/jkx/hud/ClassicHud.h](../../src/game/jkx/hud/ClassicHud.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 3 |
-| JKX | [src/game/jkx/hud/ClassicHudJK2.cpp](../../src/game/jkx/hud/ClassicHudJK2.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 7 | 2 | — | 4 |
+| JKX | [src/game/jkx/hud/ClassicHudJK2.cpp](../../src/game/jkx/hud/ClassicHudJK2.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 6 | 2 | — | 4 |
+| JKX | [src/game/jkx/hud/ClassicHudJK3.cpp](../../src/game/jkx/hud/ClassicHudJK3.cpp) | [presentation](jkx-presentation-source-inventory.md) | Indexed only | 9 | 0 | — | 4 |
 | JKX | [src/game/jkx/jk2sp/camera/MouseCamera.cpp](../../src/game/jkx/jk2sp/camera/MouseCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
 | JKX | [src/game/jkx/jk2sp/camera/MouseCamera.h](../../src/game/jkx/jk2sp/camera/MouseCamera.h) | [mission](jkx-mission-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 4 |
 | JKX | [src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 11 | 11 | — | 0 |
@@ -1039,7 +1040,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | Converter | [src/tools/q3converter/Q3BespinShaping.h](../../src/tools/q3converter/Q3BespinShaping.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 4 |
 | Converter | [src/tools/q3converter/Q3Bsp.cpp](../../src/tools/q3converter/Q3Bsp.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 38 | 0 | — | 2 |
 | Converter | [src/tools/q3converter/Q3Bsp.h](../../src/tools/q3converter/Q3Bsp.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 64 |
-| Converter | [src/tools/q3converter/Q3Convert.cpp](../../src/tools/q3converter/Q3Convert.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 332 | 24 | — | 258 |
+| Converter | [src/tools/q3converter/Q3Convert.cpp](../../src/tools/q3converter/Q3Convert.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 333 | 24 | — | 258 |
 | Converter | [src/tools/q3converter/Q3Convert.h](../../src/tools/q3converter/Q3Convert.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3DoorSoundSets.cpp](../../src/tools/q3converter/Q3DoorSoundSets.cpp) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 4 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3DoorSoundSets.h](../../src/tools/q3converter/Q3DoorSoundSets.h) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 5 |
@@ -1108,7 +1109,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/Mover.cpp](../../src/game/Mover.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 261 | 18 | 22 | 0 |
 | SDK delta | [src/game/Mover.h](../../src/game/Mover.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 11 | 0 | 0 | 110 |
 | SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 485 | 38 | 83 | 19 |
-| SDK delta | [src/game/Player.h](../../src/game/Player.h) | [player](jkx-player-source-inventory.md) | Unreviewed inline definitions | 60 | 0 | 1 | 455 |
+| SDK delta | [src/game/Player.h](../../src/game/Player.h) | [player](jkx-player-source-inventory.md) | Unreviewed inline definitions | 60 | 0 | 1 | 460 |
 | SDK delta | [src/game/PlayerView.cpp](../../src/game/PlayerView.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 37 | 2 | 8 | 0 |
 | SDK delta | [src/game/PlayerView.h](../../src/game/PlayerView.h) | [presentation](jkx-presentation-source-inventory.md) | Unreviewed inline definitions | 3 | 0 | 0 | 78 |
 | SDK delta | [src/game/Projectile.cpp](../../src/game/Projectile.cpp) | [weapon](jkx-weapon-source-inventory.md) | Crosswalk reference | 75 | 7 | 7 | 0 |
@@ -1194,8 +1195,9 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `gamesys/PlayerAnimation.inl` [`JK2MoveDirection`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L19), [`JK2MoveDirectionIndex`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L26), [`idPlayer::StartUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L72), [`idPlayer::UpdateUsePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L84), [`idPlayer::UpdateForcePose`](../../src/game/jkx/gamesys/PlayerAnimation.inl#L115)
 - `gamesys/ShieldContact.h` [`ShieldContactPoint`](../../src/game/jkx/gamesys/ShieldContact.h#L4)
 - `gamesys/ShieldImpact.inl` [`idPlayerView::FreeShieldShell`](../../src/game/jkx/gamesys/ShieldImpact.inl#L30)
-- `hud/ClassicHud.cpp` [`jkxClassicHud::ClassicHudActive`](../../src/game/jkx/hud/ClassicHud.cpp#L37)
-- `hud/ClassicHudJK2.cpp` [`ClassicSelection`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L48), [`DrawClassicSelector`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L108), [`DrawClassicHealthMeter`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L151), [`jkxClassicHud::DrawClassicEmplaced`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L169), [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L178)
+- `hud/ClassicHud.cpp` [`jkxClassicHud::ClassicHudActive`](../../src/game/jkx/hud/ClassicHud.cpp#L37), [`jkxClassicHud::DrawClassicHealthMeter`](../../src/game/jkx/hud/ClassicHud.cpp#L53)
+- `hud/ClassicHudJK2.cpp` [`ClassicSelection`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L48), [`DrawClassicSelector`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L108), [`jkxClassicHud::DrawClassicEmplaced`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L151), [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L160)
+- `hud/ClassicHudJK3.cpp` [`DrawElement`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L7), [`DrawAmount`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L12), [`DrawTics`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L25), [`DrawAmmo`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L43), [`jkxClassicHud::WeaponIconJK3`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L81), [`HasItem`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L108), [`jkxClassicHud::InventoryCommand`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L112), [`DrawSelection`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L135), [`jkxClassicHud::DrawHUDJK3`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L217)
 - `jk2sp/camera/MouseCamera.h` [`GetViewEntity`](../../src/game/jkx/jk2sp/camera/MouseCamera.h#L16)
 - `jk3sp/script/ForceRanks.h` [`ClearForceRankJK3`](../../src/game/jkx/jk3sp/script/ForceRanks.h#L5)
 - `sp/camera/PlayerViewControl.inl` [`idPlayer::ClearSecurityCamera`](../../src/game/jkx/sp/camera/PlayerViewControl.inl#L23), [`idPlayer::ApplyRemoteMouseInput`](../../src/game/jkx/sp/camera/PlayerViewControl.inl#L86)

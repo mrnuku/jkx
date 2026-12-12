@@ -34,6 +34,11 @@ public:
 	static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,
 							bool datapad = false, bool topAligned = false );
 
+	static const char *WeaponIconJK3( const char *weapon, bool empty = false );
+	static void InventoryCommand( const idCmdArgs &args );
+
 private:
+	static void DrawHUDJK3( idPlayer &player, int selected, int switchTime, const idEntity *boss );
+	static void DrawClassicHealthMeter( int health, int maximum, bool topCenter );
 	static void DrawHUDJK2( idPlayer &player, int selected, int switchTime, bool datapad, const idEntity *boss );
 };

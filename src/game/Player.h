@@ -400,6 +400,11 @@ public:
 
 	struct {
 		int forceEndTime = 0;
+		int itemEndTime	   = 0;
+		int item		   = 0;
+		int lastAmmo	   = -1;
+		int ammoFlashTime  = 0;
+		int forceFlashTime = 0;
 		int endTime		 = 0;
 		int openTime	 = 0;
 	} classicSelector;
