@@ -14,6 +14,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--gauges", action="store_true")
     parser.add_argument("--stock", action="store_true")
+    parser.add_argument("--notices", action="store_true", help="Capture opening objective and natural timeout")
     parser.add_argument("--language", choices=("english", "french", "german", "spanish"), default="english")
     parser.add_argument("maps", nargs="+")
     args = parser.parse_args()
@@ -30,6 +31,10 @@ def main():
         maps.append(f"{title}/{stem}")
         commands.extend([f"devmap {title}/{stem}", "waitMsec 9500" if title == "jk3" else "waitMsec 3200",
                          "notarget", "god", "waitMsec 600", "testMission player1"])
+        if args.notices:
+            for name, delay in (("notice", 250), ("expired", 10500)):
+                commands += [f"waitMsec {delay}", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4"]
+            continue
         if args.stock:
             commands += [f'screenshot "screenshots/{prefix}-{stem}-hud.png"', "wait 4"]
             continue
