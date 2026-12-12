@@ -34,3 +34,7 @@ These are source comparisons. An entry naming a native service identifies where 
 ## Academy comparison
 
 Outcast [`G_SpawnGEntityFromSpawnVars`](../../references/OpenJK/codeJK2/game/g_spawn.cpp#L915) and Academy [`G_SpawnGEntityFromSpawnVars`](../../references/OpenJK/code/game/g_spawn.cpp#L1086). Native dispatch. Translate authored keys into Q4 spawn arguments. Preserve the source game when resolving entity definitions. Source review only.
+
+### Title snapshot at spawn
+
+Deployed portable sentries, separately spawned saber hilts, Force crystals, severed pieces and tripmine beams copy their creator's effective title into their spawn dictionary. Native entity persistence owns the snapshot. The map still owns world effects such as generator fuel. Source checked and built. Save/reload of every detached object remains unverified.

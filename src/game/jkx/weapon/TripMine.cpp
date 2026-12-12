@@ -91,6 +91,7 @@ void jkxTripMine::SetArmed( bool enabled ) {
 	if ( beam.GetEntity( ) == NULL && shader[ 0 ] != '\0' ) {
 		idDict args;
 		args.Set( "classname", "tripmine_beam" );
+		args.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
 		args.Set( "shader", shader );
 		args.SetVector( "origin", beamStart );
 		idEntity *entity = NULL;

@@ -17,6 +17,7 @@ void jkxLooseSaber::Release( idActor &owner, const idDict &flight, const char *m
 	idDict args;
 	CopyHiltState( args, flight );
 	args.Set( "model", model );
+	args.Set( "title", jkx::GameTitleName( owner.GetGameTitle( ) ) );
 	args.SetVector( "origin", flight.GetVector( "throw_position" ) );
 	jkxLooseSaber *hilt = static_cast<jkxLooseSaber *>( gameLocal.SpawnEntityType( GetClassType( ), &args ) );
 	if ( !hilt ) {

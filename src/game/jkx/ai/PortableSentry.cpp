@@ -22,6 +22,7 @@ bool jkxPortableSentry::Place( idPlayer &player ) {
 	}
 	idDict args;
 	args.Set( "classname", "PAS" );
+	args.Set( "title", jkx::GameTitleName( player.GetGameTitle( ) ) );
 	args.SetVector( "origin", floor.endpos );
 	idEntity *entity = NULL;
 	if ( !gameLocal.SpawnEntityDef( args, &entity ) || !entity || !entity->IsType( jkxPortableSentry::Type ) ) {
