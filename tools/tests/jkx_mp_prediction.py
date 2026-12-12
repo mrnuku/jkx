@@ -302,10 +302,25 @@ def run(args):
                         raise RuntimeError(f"Invalid throw or catch on {trace}: {launches}")
                     if not slot and not re.search(rf"JKX_THROW slot={slot} time=\d+ steer speed=500", data):
                         raise RuntimeError(f"No outbound steering on {trace}")
+                if trace in (log, path) and slot:
+                    times = re.findall(rf"JKX_HILT slot={slot} time=(\d+) phase=[12] ", data)
+                    turn = int(times[1]) - int(times[0])
+                    print("Contact turn after launch (ms)", turn)
+                    if trace == log:
+                        server_turn = turn
+                    elif abs(turn - server_turn) > 48:
+                        raise RuntimeError(f"Local turn missed contact: {turn} ms vs {server_turn} ms")
                 if trace == log and args.throw_guard:
                     blocks = re.findall(r"JKX_THROW_CONTACT slot=1 time=\d+ target=0 block=1 hp=(\d+)", data)
                     if blocks != ["100"] or hits or not re.search(r"JKX_CUT slot=0 .*clip=BOTH_P1_S1_", data):
                         raise RuntimeError(f"Expected a single parry without damage: {blocks}, {hits}")
+                    parries = re.findall(r"JKX_CUT slot=0 .*start=(\d+) end=(\d+) phase=6 .*clip=(BOTH_P1_S1_\w+)", data)
+                    contact, end, clip = parries[0]
+                    victim = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+                    presented = re.findall(r"JKX_GUARD slot=0 time=\d+ contact=(\d+) move=\d+ clip=(\w+)", victim)
+                    if presented != [(contact, clip)] or int(end) - int(contact) != 150:
+                        raise RuntimeError(f"Guard pose mismatch: {contact} {clip} vs {presented}")
+                    print("Defender presented", presented)
                 elif trace == log and slot:
                     if len(hits) != 1 or int(hits[0]) >= 100:
                         raise RuntimeError(f"Expected a single authoritative throw hit: {hits}")

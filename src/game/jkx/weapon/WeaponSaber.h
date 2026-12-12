@@ -39,6 +39,7 @@ public:
 	void ReleaseLooseHilt( );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	void StopSwing( );
+	void QueueNetworkGuard( jkx::saberMoveName_t move, int time );
 	void WriteHeldMove( idBitMsgDelta &msg ) const;
 	static void ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime );
 	void InterruptMoveForForceThrow( );
@@ -62,6 +63,12 @@ private:
 	void ReleaseGuidingPose( );
 	void RunThrownSaber( );
 	void PresentNetworkFlight( );
+	void PresentNetworkGuard( );
+	void ClearNetworkGuard( );
+	int					 guardPose	  = 0;
+	int					 guardEnd	  = 0;
+	int					 guardContact = 0;
+	jkx::saberMoveName_t pendingGuard = jkx::LS_NONE;
 	void PresentThrownBlade( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles );
 	void DropHilt( const idVec3 &position, const idVec3 &velocity );
 	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );
@@ -97,6 +104,8 @@ private:
 		FLIGHT_DROPPED
 	};
 
+	idInterpolate<idVec3> networkOutbound;
+	int					  networkLaunchTime = 0;
 	idInterpolate<idVec3> networkReturn;
 	int					  networkTurnTime  = 0;
 	flight_t  flight		   = FLIGHT_HELD;

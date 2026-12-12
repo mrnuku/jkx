@@ -438,6 +438,7 @@ STATE( "Fire", jkxWeaponSaber::State_Fire )
 END_CLASS_STATES
 
 jkxWeaponSaber::~jkxWeaponSaber( ) {
+	ClearNetworkGuard( );
 	ClearThrow( );
 	ClearFirstPersonHilt( );
 	ClearBlade( false );
@@ -454,6 +455,10 @@ void jkxWeaponSaber::Spawn( ) {
 }
 
 void jkxWeaponSaber::ReleaseLooseHilt( ) {
+	if ( gameLocal.isMultiplayer ) {
+		ClearThrow( );
+		return;
+	}
 	if ( flight == FLIGHT_HELD || owner == NULL ) {
 		return;
 	}
@@ -466,7 +471,8 @@ void jkxWeaponSaber::ReleaseLooseHilt( ) {
 }
 
 void jkxWeaponSaber::CleanupWeapon( ) {
-	if ( owner != NULL && owner->health <= 0 ) {
+	ClearNetworkGuard( );
+	if ( owner != NULL && owner->health <= 0 && !gameLocal.isMultiplayer ) {
 		ReleaseLooseHilt( );
 	}
 	ClearThrow( );
@@ -535,6 +541,9 @@ void jkxWeaponSaber::Think( ) {
 	const bool network = owner && owner->IsType( jkxMultiplayerPlayer::Type );
 	if ( network && gameLocal.isNewFrame ) {
 		PresentNetworkFlight( );
+		if ( gameLocal.isClient && owner->IsLocalClient( ) ) {
+			PresentNetworkGuard( );
+		}
 	}
 	rvWeapon::Think( );
 	if ( flight != FLIGHT_HELD ) {
@@ -1147,11 +1156,76 @@ void jkxWeaponSaber::RunThrownSaber( ) {
 	PresentThrownBlade( *hilt, position, angles );
 }
 
+// Short contacts can expire within the rollback window. Preserve the visual
+// response independently of the server's block deadline and the next attack.
+void jkxWeaponSaber::QueueNetworkGuard( jkx::saberMoveName_t move, int time ) {
+	if ( time > guardContact ) {
+		guardContact = time;
+		pendingGuard = move;
+	}
+}
+
+void jkxWeaponSaber::ClearNetworkGuard( ) {
+	if ( guardPose && owner && owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == guardPose ) {
+		owner->StopSaberAttackPose( guardPose );
+	}
+	guardPose	 = 0;
+	guardEnd	 = 0;
+	pendingGuard = jkx::LS_NONE;
+}
+
+void jkxWeaponSaber::PresentNetworkGuard( ) {
+	if ( !guardPose && pendingGuard == jkx::LS_NONE ) {
+		return;
+	}
+	if ( flight != FLIGHT_HELD || owner->health <= 0 || owner->spectating || wsfl.lowerWeapon ||
+		 ( owner->usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ||
+		 !owner->spawnArgs.GetBool( "saber_active", "1" ) || ( guardPose && gameLocal.time >= guardEnd ) ) {
+		ClearNetworkGuard( );
+		return;
+	}
+	if ( pendingGuard != jkx::LS_NONE ) {
+		const jkx::saberMoveName_t move = pendingGuard;
+		pendingGuard					= jkx::LS_NONE;
+		if ( actorAttack == 0 && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE ) {
+			const int anim = owner->GetAnimator( )->GetAnim( jkxSaberMoveController::Clip( move, moveStyle ) );
+			if ( owner->StartSaberAttackPose( anim, jkx::saberMoveData[ move ].blendTime, false, guardPose ) ) {
+				guardPose = anim;
+				guardEnd  = gameLocal.time + 150;
+			}
+		}
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_GUARD slot=%d time=%d contact=%d move=%d clip=%s\n", owner->entityNumber,
+							  gameLocal.time, guardContact, int( move ),
+							  owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		}
+	}
+}
+
 void jkxWeaponSaber::PresentNetworkFlight( ) {
 	jkx::saberFlight_t state = static_cast<jkxMultiplayerPlayer *>( owner )->SaberFlight( );
 	// If the first sample after outbound is already caught, interpolate the
 	// authoritative return for presentation only. New input takes precedence.
 	const int now = Max( gameLocal.time, gameLocal.realClientTime );
+	// Remote snapshots can also skip the whole outbound leg. Consume the
+	// launch once and sample its actual start and contact on the render clock.
+	if ( gameLocal.isClient && !owner->IsLocalClient( ) && state.launchTime && owner->health > 0 &&
+		 !owner->spectating && !wsfl.lowerWeapon ) {
+		if ( networkLaunchTime != state.launchTime ) {
+			networkLaunchTime = state.launchTime;
+			if ( state.turnTime > state.launchTime && flight == FLIGHT_HELD ) {
+				networkOutbound.Init( now, state.turnTime - state.launchTime, state.launchPosition,
+									  state.turnPosition );
+			} else {
+				networkOutbound.Init( now, 0, state.position, state.position );
+			}
+		}
+		if ( state.turnTime && !networkOutbound.IsDone( now ) ) {
+			state.position	= networkOutbound.GetCurrentValue( now );
+			state.rank		= state.launchRank;
+			state.returning = false;
+		}
+	}
 	if ( gameLocal.isClient && !state.rank && state.turnTime && flight != FLIGHT_HELD && owner->health > 0 &&
 		 !owner->spectating && !wsfl.lowerWeapon && !( owner->usercmd.buttons & BUTTON_ATTACK ) ) {
 		idVec3 hand;

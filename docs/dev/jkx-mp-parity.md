@@ -1,10 +1,16 @@
 # Multiplayer parity
 
+## Replaying player contact and short guards
+
+The earlier 50 ms guard reproduction turned the local hilt 320 ms after server contact and skipped the defender pose. RunSaberThrow now remembers the remote hull contact for the replayed command. Only the server chooses a guard or damage. At 100 ms latency, 10 ms jitter and 2% loss, both sides turned 128 ms after launch, caught at 18416 ms and agreed on 91 victim health. Two 150 ms guard runs with the same jitter and loss turned after 128 ms on server and owner. All three peers presented outbound, return and catch once. The defender sampled BOTH_P1_S1_BR once per contact and kept 100 health. Clean loopback also passed, with 144 ms locally versus 128 ms on the server and a one-tick catch difference.
+
+The fixture compares contact timestamps and actual torso clips. The defender presents an expired guard on receipt, without extending simulation eligibility. Its presentation clock can lead the snapshot clock. Moving targets, rejected turns and intervening attack input still need separate tests.
+
 ## JK2MP thrown saber qualification
 
 With 100 ms latency, 10 ms jitter and 2% loss, --throw logged launch at 8608 ms with 80 energy on both peers, first steering at 8672, return at 9120, catch at 9424 and readiness after 9724. The owner and server agreed on all four outbound steering ticks. The native policy fixture covers ranks 1–3, steering cadence, fast return, range, release, timeout, insufficient power, catch and rethrow delay.
 
-At 50 ms, 10 ms jitter and 2% loss, --throw --clients 2 recorded one server contact at 18816 ms and 91 health on both server and victim after SDK protection. With --throw-guard the server bound a lower parry at 18192 and kept 100 health. Every peer recorded outbound, returning and held once per run. These checks cover state transitions. The server's 64 ms return could fit between snapshots. The last turning point and time now survive the catch for Q4 presentation interpolation. In the exposed case the owner entered return at 19152, 336 ms after server contact. Earlier client body prediction reversed the hilt twice during correction. Local contact latency and playback of short guards on the defender remain open. No world-object damage or duel-mode exceptions were qualified.
+At 50 ms, 10 ms jitter and 2% loss, --throw --clients 2 recorded one server contact at 18816 ms and 91 health on both server and victim after SDK protection. With --throw-guard the server bound a lower parry at 18192 and kept 100 health. Every peer recorded outbound, returning and held once per run. These checks cover state transitions. The server's 64 ms return could fit between snapshots. The last turning point and time now survive the catch for Q4 presentation interpolation. In the exposed case the owner entered return at 19152, 336 ms after server contact. Earlier client body prediction reversed the hilt twice during correction. The following correction supersedes this result for stationary targets. No world-object damage or duel-mode exceptions were qualified.
 
 ## JK2MP loopback qualification
 
@@ -35,7 +41,7 @@ After correction, two clients at 50 ms latency, 10 ms jitter and 2% loss showed 
 
 Reliable Q4 impulses can arrive on the other side of a regeneration boundary. A run showed 45 energy locally versus 44 on the server at Speed activation. The fixture compares settled energy on the latest common active frame. Exact instantaneous agreement is still open. Retain the native event timestamp policy.
 
-Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, wall kicks against players, held defense, locks, disarms, local parry presentation and thrown-saber contact latency. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
+Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, wall kicks against players, held defense, locks, disarms and moving-target throw corrections. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
 
 ## Pit loopback bootstrap
 

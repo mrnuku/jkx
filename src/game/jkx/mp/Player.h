@@ -12,6 +12,8 @@ struct saberFlight_t : saberThrow_t {
 	float  yaw			= 0.0f;
 	int	   turnTime		= 0;
 	idVec3 turnPosition = vec3_origin;
+	idVec3 launchPosition = vec3_origin;
+	int	   launchRank	  = 0;
 
 	void BeginReturn( int now ) {
 		Return( );
@@ -123,6 +125,11 @@ private:
 	void CheckThrownSaberDamage( int touched, float distance );
 	bool BlockThrownSaber( const idVec3 &point );
 	int saberAttackWound = 0;
+	// Local sweep result for a command whose remote hull cannot be rewound.
+	int	   predictedTurnTime	 = 0;
+	idVec3 predictedTurnPosition = vec3_origin;
+	int	   guardTime			 = 0;
+	int	   guardMove			 = 0;
 	void RunHeldPowers( const usercmd_t &cmd );
 	idPlayer *AimedPlayer( float range );
 };
