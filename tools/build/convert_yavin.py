@@ -27,7 +27,7 @@ def source_members(base):
             for name in archive.namelist():
                 key = name.casefold()
                 if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
-                                       "sound/chars/rosh/misc/", "effects/env/", "gfx/effects/", "gfx/misc/")):
+                                       "sound/chars/rosh/misc/", "effects/env/", "gfx/effects/", "gfx/misc/", "ext_data/npcs/")):
                     if key in seen:
                         raise ValueError(f"Ambiguous source {pk}:{name}")
                     seen.add(key)
@@ -122,6 +122,8 @@ def native_programs(stem, maps, report):
     scene = (maps / f"{stem}.map").read_text(encoding="utf-8")
     callbacks = re.findall(r'^"(?:function|spawn_function|death_function)" "jk3::(\w+)"', scene, re.M)
     for callback in callbacks:
+        if callback.startswith("icarus_" + stem + "_") and stem == "yavin1":
+            continue  # Actor loops are linked by the scripts stage below.
         if text.count(f"void {callback}( entity owner )") != 1:
             raise ValueError(f"{stem} missing or duplicate callback {callback}")
     missing = []
@@ -488,6 +490,112 @@ def refresh_scene(args):
             pending.rmdir()
 
 
+def publish_cast(base, members, run, *, students_only=False):
+    """Build the cinematic cast independently of interactive NPC dispatch."""
+    game = PROFILE / "jkx"
+    installed = RUNTIME / "jkx"
+    receipt = ROOT / ".tmp/jkx" / ("yavin-students.json" if students_only else "yavin-cast.json")
+    if receipt.exists():
+        for key, digest in json.loads(receipt.read_text()).items():
+            if sha256((installed / key).read_bytes()).hexdigest() != digest:
+                raise ValueError(f"Changed cast asset {key}")
+        return
+    npc_text = "\n".join(read_member(source).decode("cp1252", errors="replace")
+                         for key, source in members.items() if key.endswith(".npc"))
+    roles = {"cin_luke": "luke", "cin_tavion": "tavion_scepter", "cin_alora": "alora", "cin_rebel": "rebel"}
+    students = [f"jedi_{race}{n}" for race in ("hf", "hm", "kdm", "rm", "tf", "zf") for n in (1, 2)]
+    if students_only:
+        roles = {f"cin_student_{n}": role for n, role in enumerate(students, 1)}
+    humanoid = "models/players/_humanoid/_humanoid.gla"
+    bank = "models/players/_humanoid_yavin1/_humanoid_yavin1.gla"
+    steplog = []
+    for actor, role in roles.items():
+        match = re.search(rf"(?im)^{role}\s*\{{([^}}]+)\}}", npc_text)
+        if not match:
+            raise ValueError(role)
+        directory = "models/players/" + re.search(r"(?im)^\s*playerModel\s+(\w+)", match[1])[1].lower()
+        custom = re.search(r"(?im)^\s*customSkin\s+([\w|]+)", match[1])
+        skins = custom[1].lower().split("|") if custom else ["model_default"]
+        skin = "|".join(f"{directory}/{name}.skin" for name in skins)
+        if not (game / f"models/jk3/{actor}.md5mesh").exists():
+            steplog.append(CONVERT + ["skeletal-skin", str(base), directory + "/model.glm", humanoid, skin, actor, "actor-fill"])
+    if not students_only and not (game / "models/jk3/cin_datapad.md5mesh").exists():
+        steplog.append(CONVERT + ["skeletal-skin", str(base), "models/items/datapad.glm", "*default", "-", "cin_datapad"])
+    clips = set()
+    standard = set()
+    programs = ("jedi_stud_leaning", "jedi_stud_sitting1", "jedi_stud_sitting2", "jedi_stud_standing") if students_only else (
+        "opening", "intro", "intro2", "intro_skip", "intro_skip_b", "intro2_skip")
+    for program in programs:
+        for edge in program_edges(read_member(members[f"scripts/yavin1/{program}.ibi"])):
+            if re.fullmatch(r"BOTH_CIN_\d+", edge["value"], re.I):
+                clips.add(edge["value"].upper())
+            elif re.fullmatch(r"BOTH_\w+", edge["value"], re.I):
+                standard.add(edge["value"].upper())
+    if not (standard or clips):
+        raise ValueError("Missing cinematic dependencies")
+    meshes = steplog
+    steplog = []
+    for clip in sorted(clips):
+        if not (game / f"models/jk3/cin_{clip.lower()}.md5anim").exists():
+            steplog.append(CONVERT + ["skeletal-clip", str(base), "models/players/rosh_penin/model.glm",
+                                       bank, "cin_" + clip.lower(), clip, "anatomical"])
+    steplog.extend(meshes)
+    for i in range(0, len(steplog), 6):
+        run(f"academy-cast-{i}", [arg for cmd in steplog[i:i+6] for arg in cmd] + ["+quit"])
+    models = {k: k for k in roles}
+    if students_only:
+        lines = ["entityDef cin_student", "{", f'"spawn_variants" "{len(students)}"', "}"]
+    else:
+        lines = ["model cin_datapad_model", "{", "mesh models/jk3/cin_datapad.md5mesh", "}"]
+        # Cinematic doubles share meshes, not actor state or player gameplay.
+        models.update(cin_jaden="jaden", cin_rosh="rosh_penin")
+    for role, actor in models.items():
+        root = game if actor in roles else installed
+        mesh = f"models/jk3/{actor}.md5mesh"
+        require_file(root / mesh)
+        index = (root / f"models/jk3/{actor}.q3anims").read_text().strip().strip('"')
+        if not index.startswith("models/jk3/anims/") or ".." in index:
+            raise ValueError(index)
+        library = dict(re.findall(r'^clip "(\w+)" "([^"]+)"', (installed / index).read_text(), re.M))
+        lines += [f"model {role}_model", "{", "mesh " + mesh, "offset ( 0 0 24 )",
+                  "channel torso ( *lower_lumbar *Motion )", "channel legs ( *origin -*lower_lumbar -*Motion )"]
+        for alias, name in (("ik_pose", "BOTH_STAND1"), ("idle", "BOTH_STAND1"),
+                            ("walk", "BOTH_WALK1"), ("run", "BOTH_RUN1"), ("death", "BOTH_DEATH1")):
+            lines.append(f'anim {alias} "{library[name]}"')
+        for name in sorted(standard):
+            require_file(installed / library[name])
+            lines.append(f'anim {name} "{library[name]}"')
+        for clip in sorted(clips):
+            path = f"models/jk3/cin_{clip.lower()}.md5anim"
+            require_file(game / path)
+            lines.append(f'anim {clip} "{path}"')
+        lines += ["}", f"entityDef {role}", "{", '"spawnclass" "jkxNPC"', '"title" "jk3"',
+                  f'"model" "{role}_model"', '"health" "100"', '"team" "0"', '"cinematic" "1"',
+                  '"passive" "1"', '"ignore_enemies" "1"', '"behavior" "bs_cinematic"', '"neverDormant" "1"', '"weapon_none" "1"',
+                  '"mins" "-16 -16 0"', '"maxs" "16 16 64"', '"ik_numLegs" "0"',
+                  '"cinematic_datapad_model" "cin_datapad_model"', '"cinematic_hand_left_joint" "lhang_tag_bone"',
+                  '"cinematic_hand_left_offset" "0 0 0"', '"cinematic_hand_left_angles" "0 -90 0"', "}"]
+    definition = "def/jk3_students.def" if students_only else "def/jk3_intro.def"
+    (game / definition).write_bytes(("\n".join(lines) + "\n").encode("ascii"))
+    keys = [definition]
+    for folder, pattern in (("models/jk3", "cin_*"), ("materials/jk3", "cin_*"),
+                            ("textures/jk3", "cin_*"), ("def", "jk3_sight_cin_*.def")):
+        for path in (game / folder).glob(pattern):
+            if ("cin_student_" in path.name) != students_only:
+                continue
+            for item in (path.rglob("*") if path.is_dir() else [path]):
+                if item.is_file():
+                    keys.append(item.relative_to(game).as_posix())
+    if len({k.casefold() for k in keys}) != len(keys):
+        raise ValueError("Cast name collision")
+    for key in keys:
+        require_file(game / key)
+        if (game / key).resolve() != game / key or (installed / key).exists() or (installed / key).is_symlink():
+            raise FileExistsError(key)
+    promote_scene(game, installed, keys, {}, receipt)
+    print("Cinematic cast", len(models), "models,", len(clips), "level clips,", len(keys), "files")
+
+
 def publish_rosh_voice(base, members, run):
     """Use the same profile keys consumed by jkxNPC::BindVoiceProfile."""
     receipt = ROOT / ".tmp/jkx/rosh-voice.json"
@@ -637,7 +745,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("cast", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -714,6 +822,9 @@ def main():
             raise RuntimeError("Review Academy script capabilities against the source inventory")
         output = maps / f"{args.map}.script"
         unit = "\n".join([native, *translated.values(), "void main() {}", ""]).encode("ascii")
+        for name in re.findall(r'^"spawn_function" "jk3::(\w+)"', (maps / f"{args.map}.map").read_text(), re.M):
+            if unit.count(f"void {name}( entity owner )".encode("ascii")) != 1:
+                raise ValueError(f"Unresolved actor callback {name}")
         write_map_script(output, unit)
         return
     if args.step == "publish":
@@ -721,6 +832,11 @@ def main():
             publish_followup(PROFILE / "jkx")
             return
         publish(PROFILE / "jkx")
+        return
+    if args.step == "cast":
+        publish_cast(base, members, run)
+        if args.map == "yavin1":
+            publish_cast(base, members, run, students_only=True)
         return
     if args.step == "environment":
         from yavin_effects import generate

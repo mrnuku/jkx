@@ -1951,6 +1951,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"lostenemyscript\" \"" );
 				out.Text( runner.actorLostEnemyScript );
 			}
+			if ( !runner.actorSpawnCombat && runner.actorSpawnOnStart ) {
+				out.Text( "\"\n\"spawn_on_start\" \"1" );
+			}
 			if ( runner.actorSpawnCombat ) {
 				out.Text( "\"\n\"spawn_excluded_skills\" \"" );
 				out.Integer( runner.excludedSkills );
@@ -2357,7 +2360,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_placed_model_" );
+			out.Text( runner.scriptedMover ? "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_placed_model_"
+										   : "{\n\"classname\" \"func_static\"\n\"name\" \"q3_placed_model_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -2373,6 +2377,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.placedModel );
 			out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n" : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
 			out.VectorKey( "origin", runner.origin );
+			if ( runner.scriptedMover ) {
+				out.Text( "\"scripted_mover\" \"1\"\n\"cinematic\" \"1\"\n\"source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n\"source_script_targetname\" \"" );
+				out.Text( runner.scriptTargetName );
+				out.Text( "\"\n" );
+				out.VectorKey( "source_origin", runner.origin );
+			}
 			if ( settings.academyScene && runner.placedScenery ) {
 				out.MatrixKey( "rotation", runner.placedAxis );
 			}

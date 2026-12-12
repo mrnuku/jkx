@@ -155,3 +155,7 @@ Shared ICARUS opcodes have title-specific operands. Follow opening → intro →
 The opening now imports its nested RUN chain with 323 instructions. `WriteIcarusBody` resolves ROTATE TAG angles on the live reference entity, and Academy standalone MOVE starts without joining until a task requests it. `FormatPrint` limits the Windows-1252 conversion to diagnostic text. `tools/tests/jkx_yavin_scripts.py` compiled the linked chain with all three skip programs, both tree programs, roshhelp and rosh_died in the staged Yavin1b VM. This tests program compatibility, not presence of their map targets.
 
 Academy runner ownership — `ReadAcademyScenery` and `LinkAcademyRunner` now link the BSP runner and skip dependencies directly, preserving source identity and qualified callback names. `native_programs` checks the resulting map and script together. A translated runner still needs its authored activator and cast.
+
+### Academy cinematic actors · 2026-12-12
+
+`ReadAcademyScenery` binds untargeted CINEMATIC spawners by NPC alias and qualifies student spawn callbacks. The passive shuttle uses a separate native mover. `convert_yavin.py --map yavin1b cast` stages six principal model definitions, nine level animations and a datapad. The Yavin1 form additionally builds the randomized student pool. Academy uses composite head, torso and leg skins. The second human female variant currently stops on `models/players/jedi_hf/hair_03_alpha`. The five-frame interactive lever needs animated MD3 handling.

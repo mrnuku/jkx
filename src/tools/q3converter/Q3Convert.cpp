@@ -10246,6 +10246,22 @@ static bool ReadAcademyEffect( const entityView_t &entities, int index, mapScrip
 	return true;
 }
 
+static const char *AcademyCinematicCast( const entityView_t &entities, const entityString_t &type ) {
+	static const struct cast_t {
+		const char *source;
+		const char *definition;
+	} cast[] = { { "NPC_Alora", "cin_alora" },	{ "NPC_Rebel", "cin_rebel" },	  { "NPC_Luke", "cin_luke" },
+				 { "NPC_Jedi", "cin_student" }, { "NPC_Rosh_Penin", "cin_rosh" }, { "NPC_Tavion_New", "cin_tavion" },
+				 { "NPC_Player", "cin_jaden" } };
+
+	for ( const cast_t &actor : cast ) {
+		if ( entities.Equal( type, actor.source ) ) {
+			return actor.definition;
+		}
+	}
+	return NULL;
+}
+
 static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene,
 								campaignRunners_t &campaign, uint64_t &work ) {
 	entityView_t	 entities;
@@ -10260,7 +10276,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( type == NULL ) {
 			continue;
 		}
-		const bool placed = entities.Equal( *type, "misc_model_static" );
+		const char *cast = AcademyCinematicCast( entities, *type );
+		// Animated and usable props need their own model states, not a rigid cinematic mover.
+		const bool cinematicProp = entities.Equal( *type, "misc_model_breakable" ) &&
+								   entities.Find( i, "script_targetname" ) && !entities.Find( i, "spawnflags" );
+		const bool placed		 = cinematicProp || entities.Equal( *type, "misc_model_static" );
 		const bool tag	  = entities.Equal( *type, "ref_tag" );
 		const bool exit	  = entities.Equal( *type, "target_level_change" );
 		const int  goal	  = NavGoalSize( entities, *type );
@@ -10274,7 +10294,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool breakable  = entities.Equal( *type, "func_breakable" );
 		const bool hurt		  = entities.Equal( *type, "trigger_hurt" );
 		const bool brush	  = usable || mover || trigger || breakable || hurt;
-		if ( !fx && !brush && !activate && !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
+		if ( !cast && !fx && !brush && !activate && !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
 			 !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
 		}
@@ -10362,6 +10382,42 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 			}
 			campaign.entries.Append( runner );
+			continue;
+		}
+		if ( cast && !runner.targetName[ 0 ] ) {
+			float flags;
+			if ( !entities.Scalar( i, "spawnflags", flags, found ) ) {
+				return false;
+			}
+			if ( found && flags >= 32 && flags <= 255 && ( int( flags ) & 32 ) ) {
+				char callback[ 512 ];
+				if ( !RunnerText( entities, i, "NPC_targetname", runner.scriptTargetName,
+								  sizeof( runner.scriptTargetName ) ) ||
+					 !runner.scriptTargetName[ 0 ] || !entities.Scalar( i, "angle", runner.actorYaw, found ) ||
+					 !RunnerText( entities, i, "spawnscript", callback, sizeof( callback ) ) ) {
+					return false;
+				}
+				runner.actorSpawnOnStart = true;
+				idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
+				if ( callback[ 0 ] ) {
+					if ( !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
+						return false;
+					}
+					idStr function = callback;
+					function.ToLower( );
+					function.Replace( "/", "_" );
+					if ( !idGameDirPolicy::IsPortableSegment( function ) ||
+						 function.Length( ) + 13 >= int( sizeof( runner.actorSpawnFunction ) ) ) {
+						return false;
+					}
+					idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jk3::icarus_%s",
+									 function.c_str( ) );
+				}
+				campaign.entries.Append( runner );
+				continue;
+			}
+		}
+		if ( cast && !rosh ) {
 			continue;
 		}
 		if ( rosh ) {
@@ -10482,6 +10538,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			}
 			continue;
 		}
+		runner.scriptedMover = cinematicProp;
 		if ( !ReadPlacedModel( entities, i, true, 0, runner ) ) {
 			return false;
 		}
@@ -13877,16 +13934,47 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 	return false;
 }
 
+// Academy's customSkin references three ordinary Raven skins relative to
+// the actor directory. Preserve the retail head, torso, lower ordering.
+static bool ReadSkeletalSkin( assetSet_t &assets, const char *member, idList<ravenSkinEntry_t> &skin ) {
+	idStr	   remaining = member;
+	const bool multipart = remaining.Find( '|' ) >= 0;
+	if ( multipart && !outputNamespace.academy ) {
+		return false;
+	}
+	idList<unsigned char> bytes;
+	for ( int i = 0; i < ( multipart ? 3 : 1 ); ++i ) {
+		const int split = remaining.Find( '|' );
+		if ( ( split >= 0 ) != ( multipart && i < 2 ) ) {
+			return false;
+		}
+		const idStr			  path = split < 0 ? remaining : remaining.Left( split );
+		assetReference_t	  reference;
+		idList<unsigned char> part;
+		if ( bytes.Num( ) >= 1024 * 1024 || !idStr::CheckExtension( path, ".skin" ) ||
+			 !assets.Find( path, reference ) || !assets.Read( reference, part, 1024 * 1024 - bytes.Num( ) ) ||
+			 part.Num( ) == 0 ) {
+			return false;
+		}
+		if ( split >= 0 ) {
+			remaining = remaining.Mid( split + 1, remaining.Length( ) - split - 1 );
+		}
+		const int offset = bytes.Num( );
+		bytes.SetNum( offset + part.Num( ) );
+		memcpy( bytes.Ptr( ) + offset, part.Ptr( ), part.Num( ) );
+		if ( split >= 0 ) {
+			bytes.Append( '\n' );
+		}
+	}
+	return ReadRavenSkin( bytes.Ptr( ), bytes.Num( ), skin );
+}
+
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
 								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
 								   const char *entityModeShader, bool reuseMaterials, idList<ravenSkinEntry_t> &skin ) {
-	assetReference_t		 reference;
-	idList<unsigned char>	 skinBytes;
-	shaderLibrary_t			 library;
-	if ( strcmp( skinMember, "-" ) != 0 &&
-		 ( !assets.Find( skinMember, reference ) || !assets.Read( reference, skinBytes, 1024 * 1024 ) ||
-		   !ReadRavenSkin( skinBytes.Ptr( ), skinBytes.Num( ), skin ) ) ) {
+	shaderLibrary_t library;
+	if ( strcmp( skinMember, "-" ) != 0 && !ReadSkeletalSkin( assets, skinMember, skin ) ) {
 		common->Warning( "jkxQ3Convert: invalid skeletal skin '%s'", skinMember );
 		return false;
 	}
@@ -13903,7 +13991,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 	uint64_t work	   = budget - library.Diagnostic( ).references;
 	uint64_t output	   = 512u * 1024u * 1024u;
 	uint64_t imageWork = output;
-	held += skinBytes.NumAllocated( ) + uint64_t( skin.NumAllocated( ) ) * sizeof( ravenSkinEntry_t );
+	held += uint64_t( skin.NumAllocated( ) ) * sizeof( ravenSkinEntry_t );
 	native.SetNum( mesh.SurfaceCount( ) );
 	materials.SetNum( mesh.SurfaceCount( ) );
 	idList<idStr> sourceNames;

@@ -4360,3 +4360,5 @@ The scene with tree brush entities, player start trigger and environmental runne
 ### 2026-12-12 · Switchable walking surfaces
 
 Yavin1b previously had only 448 reachable walking areas from Rosh’s staging area. No walking route crossed to `after_tree1`. The new bake has 54,070 areas and 489,111 links. The direct runner fixture showed the route blocked from 14265 to 8777 before activation, then a 388-unit remaining route via (1120, -3640, 255.48). Rosh moved from (724.47, -3764.43, 327.1) to (1321.78, -3570, 298.42). The latter position and both tree rotations (-77, 0, 0) and (-77, -45, 0) survived restore. This qualifies the scripted response, independently of weapon contact.
+
+Academy cast staging published 193 files for the six principal models, cinematics and datapad. Yavin1b now creates cinematic spawners 96 and 172. The `rh_player` removal no longer reports an empty target. The playable Rosh remains a separate actor at 616. Opening and skip acceptance depend on the student cast and runtime qualification.
