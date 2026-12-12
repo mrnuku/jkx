@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../ai/AI.h"
 #include "FloorStation.h"
+#include "StationPolicy.h"
 
 static const idEventDef EV_FloorStationStop( "<jkxFloorStationStop>" );
 
@@ -52,15 +53,15 @@ void jkxFloorStation::Event_Use( idEntity *activator ) {
 		 spawnArgs.GetBool( "inactive" ) || !spawnArgs.GetBool( "floor_station" ) ) {
 		return;
 	}
-	if ( gameLocal.time >= spawnArgs.GetInt( "station_next_ms" ) ) {
+	if ( jk2::StationReady( gameLocal.time, spawnArgs.GetInt( "station_next_ms" ) ) ) {
 		int		   charge = spawnArgs.GetInt( "station_remaining" );
-		const int  packet = Min( 4, charge );
+		const int  packet = jk2::StationPacket( charge );
 		const bool shield = spawnArgs.GetBool( "station_shield" );
 		bool	   full;
 		if ( shield ) {
 			const int previousArmor = player->inventory.armor;
 			const int capacity		= Min( 100, player->inventory.maxarmor );
-			const int amount		= Min( packet, Max( 0, capacity - previousArmor ) );
+			const int amount		= jk2::StationPacket( charge, capacity - previousArmor );
 			if ( amount > 0 ) {
 				player->Give( "armor", va( "%d", amount ), false, true );
 				charge -= player->inventory.armor - previousArmor;
@@ -90,7 +91,7 @@ void jkxFloorStation::Event_Use( idEntity *activator ) {
 
 		const bool running = charge > 0 && !full;
 		spawnArgs.SetInt( "station_remaining", charge );
-		spawnArgs.SetInt( "station_next_ms", gameLocal.time + ( running ? 100 : 1000 ) );
+		spawnArgs.SetInt( "station_next_ms", jk2::StationDeadline( gameLocal.time, running ) );
 		if ( running ) {
 			if ( !spawnArgs.GetBool( "station_running" ) ) {
 				StartSound( "snd_station_run", SND_CHANNEL_BODY, 0, false, NULL );

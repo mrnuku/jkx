@@ -1,3 +1,4 @@
+#include "../../../src/game/jkx/entity/StationPolicy.h"
 #include "../../../src/game/jkx/ai/GalakShield.h"
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 #include "../../../src/game/jkx/ai/JediTactics.h"
@@ -1010,6 +1011,15 @@ static bool CheckGalakSaberDamage( ) {
 }
 
 int main( ) {
+	const int nextPacket = jk2::StationDeadline( 500, true );
+	const int done		 = jk2::StationDeadline( 500, false );
+	if ( jk2::StationReady( 600, nextPacket ) || !jk2::StationReady( 601, nextPacket ) ||
+		 jk2::StationReady( 1500, done ) || !jk2::StationReady( 1501, done ) || jk2::StationPacket( 75 ) != 4 ||
+		 jk2::StationPacket( 2 ) != 2 || jk2::StationPacket( 75, 1 ) != 1 || jk2::StationPacket( 75, 0 ) != 0 ||
+		 jk2::StationPacket( 0 ) != 0 ) {
+		std::fprintf( stderr, "Floor station packet or cooldown mismatch\n" );
+		return 1;
+	}
 	if ( !CheckGalakSaberDamage( ) ) {
 		std::fprintf( stderr, "Galak shield damage or recharge mismatch\n" );
 		return 1;

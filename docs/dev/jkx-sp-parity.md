@@ -4230,3 +4230,7 @@ The staged Release module entered Kejim Post and reported the explore score. A n
 ## Roll admission (P04)
 
 The running crouch and hard landing requests both reach TryRoll before writing roll_until. They now use the held move, separate torso and leg animation names and the same camera gate as Force flips. The old check missed startup and optic flags. Native hull and drop tests are unchanged. The live enemy clearance bypass remains open.
+
+## Floor converter timing
+
+Outcast g_misc.cpp tests setTime strictly before level.time. JKX now uses the same boundary for both floor station types, including the longer empty and full debounce. The timing check does not establish script callback or audio parity.
