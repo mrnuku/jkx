@@ -40,3 +40,7 @@ Outcast [`CG_DrawCrosshair`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L
 ### Yavin dependency audit · 2026-12-12
 
 Academy [loading](../../references/OpenJK/code/cgame/cg_info.cpp#L823) uses a first-map title card except on full save restore. Scripted movies jk0101_sw, ja01 and ja02 need Academy media resolution. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+
+### Academy movie transport
+
+`FormatVideo` qualifies the session definitions with the source title. `convert_yavin.py movies` uses native RoQ validation and the four local Academy tc images. `code/client/cl_cin.cpp` supplies the 9 s delay, 81 s endpoint and 2480 ms fade. Academy’s 411-frame logo and crawl use separate cinematic music. JA01 and JA02 contain 451 and 442 frames with embedded sound at 30 fps. Initial playback failed on the duplicated RoQ header read.

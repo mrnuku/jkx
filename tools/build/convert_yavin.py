@@ -26,7 +26,7 @@ def source_members(base):
             seen = set()
             for name in archive.namelist():
                 key = name.casefold()
-                if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/")):
+                if key.startswith(("maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_")):
                     if key in seen:
                         raise ValueError(f"Ambiguous source {pk}:{name}")
                     seen.add(key)
@@ -454,6 +454,67 @@ def refresh_scene(args):
             pending.rmdir()
 
 
+def publish_movies(base, members, run):
+    """Use native RoQ validation and the Academy cl_cin.cpp crawl timings."""
+    receipt = ROOT / ".tmp/jkx/jk3-movies.json"
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    names = ("jk0101_sw", "ja01", "ja02")
+    languages = ("english", "french", "german", "spanish")
+    keys = [f"video/jk3/{name}.roq" for name in names] + ["sound/jk3/crawl.wav"]
+    textures = {lang: f"textures/jk3/crawl/tc_{lang}.tga" for lang in languages}
+    keys.extend([*textures.values(), "materials/jk3/opening.mtr", "def/jk3_opening_movies.def", "sound/jk3_opening.sndshd"])
+    for key in keys:
+        installed = RUNTIME / "jkx" / key
+        source = PROFILE / "jkx" / key
+        if source.exists() or source.is_symlink():
+            raise FileExistsError(source)
+        if installed.is_symlink() or (installed.exists() and sha256(installed.read_bytes()).hexdigest() != previous.get(key)):
+            raise FileExistsError(installed)
+    if previous and all((RUNTIME / "jkx" / key).is_file() for key in keys):
+        return
+    command = []
+    for name in names:
+        command += CONVERT + ["roq", str(base), f"video/{name}.roq", name]
+    command += CONVERT + ["sound", str(base), "music/cinematic_1.mp3", "crawl", "+quit"]
+    log = run("academy-movies", command)
+    materials = []
+    sounds = ["jk3/crawl_music\n{\nglobal\nsound/jk3/crawl.wav\n}"]
+    definitions = []
+    outputs = {}
+    for name in names:
+        path = f"video/jk3/{name}.roq"
+        frames, rate, audio = map(int, re.findall(
+            rf"-> {re.escape(path)} \(\d+x\d+, (\d+) frames, rate (\d+), (\d+) audio chunks\)", log)[0])
+        crawl = name == "jk0101_sw"
+        if not frames or not rate or bool(audio) == crawl:
+            raise ValueError(f"Unexpected Academy RoQ stream {name}")
+        material = f"jkx/jk3/video/{name}"
+        video = ("hold " if crawl else "") + path
+        materials.append(f"{material}\n{{\n{{\nvideoMap {video}\ncolored\n}}\n}}")
+        definitions += [f"entityDef video_jk3_{name}", "{", f'"video_material" "{material}"',
+                        f'"video_ms" "{(frames * 1000 + rate - 1) // rate}"', '"has_audio" "1"']
+        if crawl:
+            definitions.extend(['"duration_ms" "81000"', '"audio" "jk3/crawl_music"', '"crawl" "1"',
+                                '"crawl_start_ms" "9000"', '"crawl_fade_ms" "2480"', '"crawl_uv_per_ms" "0.000015"'])
+            for lang, texture in textures.items():
+                outputs[texture] = read_member(members[f"menu/video/tc_{lang}.tga"])
+                definitions.append(f'"crawl_{lang}" "jk3/crawl/{lang}"')
+                materials.append(f"jk3/crawl/{lang}\n{{\nnoShadows\nnoOverlays\n{{\nblend blend\nmap {texture}\nclamp\nvertexColor\n}}\n}}")
+        else:
+            sounds.append(f"{material}\n{{\nglobal\n{path}\n}}")
+        definitions.append("}")
+    for key, lines in zip(keys[-3:], (materials, definitions, sounds), strict=True):
+        outputs[key] = ("\n".join(lines) + "\n").encode("ascii")
+    for key, data in outputs.items():
+        path = PROFILE / "jkx" / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            stream.write(data)
+    for key in keys:
+        require_file(PROFILE / "jkx" / key)
+    promote_scene(PROFILE / "jkx", RUNTIME / "jkx", keys, previous, receipt)
+
+
 def publish_presentation(members):
     fields = {
         "YAVIN1_OBJ1": ("objectives", "objective", "#str_91000001"),
@@ -489,7 +550,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -509,6 +570,9 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "movies":
+        publish_movies(base, members, run)
+        return
     if args.step == "presentation":
         publish_presentation(members)
         return

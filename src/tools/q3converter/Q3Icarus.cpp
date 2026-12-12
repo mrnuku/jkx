@@ -198,6 +198,35 @@ static bool ScriptText( const char *text ) {
 	return true;
 }
 
+// Raven PRINT annotations contain Windows-1252 punctuation. Keep generated
+// script source ASCII and leave object names and dependency paths untouched.
+static bool FormatPrint( const char *text, char ( &line )[ 384 ] ) {
+	if ( text == NULL ) {
+		return false;
+	}
+	char message[ 321 ];
+	int	 length = 0;
+	for ( const char *at = text; *at != '\0'; ++at ) {
+		const unsigned char c = static_cast<unsigned char>( *at );
+		if ( length + ( c == 0x85 ? 3 : 1 ) >= int( sizeof( message ) ) ) {
+			return false;
+		}
+		if ( c == 0x92 || c == 0x91 ) {
+			message[ length++ ] = '\'';
+		} else if ( c == 0x85 ) {
+			memcpy( message + length, "...", 3 );
+			length += 3;
+		} else if ( c < 32 || c > 126 || c == '"' || c == '\\' ) {
+			return false;
+		} else {
+			message[ length++ ] = *at;
+		}
+	}
+	message[ length ] = '\0';
+	idStr::snPrintf( line, sizeof( line ), "\tsys.println( \"%s\" );\n", message );
+	return true;
+}
+
 static bool WaitSeconds( const icarusView_t &script, const icarusInstruction_t &instruction, int index,
 						 double &seconds ) {
 	icarusMember_t member;
@@ -1188,6 +1217,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_ignorealerts" ) && !AsciiEqual( field, "set_no_combat_talk" ) &&
 				 !AsciiEqual( field, "set_no_mindtrick" ) && !AsciiEqual( field, "set_no_force" ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_pvs_cull" ) ) &&
+				 !( script.AcademySource( ) && AsciiEqual( field, "set_saberactive" ) &&
+					AsciiEqual( text, "false" ) ) &&
 				 !AsciiEqual( field, "set_morelight" ) && !AsciiEqual( field, "set_crouched" ) &&
 				 !AsciiEqual( field, "set_fire_weapon" ) && !AsciiEqual( field, "set_forced_march" ) &&
 				 !AsciiEqual( field, "set_face_movedir" ) && !AsciiEqual( field, "set_dont_flee" ) &&
@@ -1620,10 +1651,11 @@ static bool FormatVideo( const icarusView_t &script, const icarusInstruction_t &
 			path[ length - 4 ] = '\0';
 		}
 		const char *name = strlen( path ) >= 6 && memcmp( path, "video/", 6 ) == 0 ? path + 6 : path;
-		if ( !jkx::IsMovieName( name ) ) {
+		const char *prefix = script.AcademySource( ) ? "jk3_" : "";
+		if ( !jkx::IsMovieName( name ) || strlen( prefix ) + strlen( name ) > jkx::MAX_MOVIE_NAME ) {
 			return false;
 		}
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxVideoPlay( \"%s\" ) ) { return%s; }\n", name,
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxVideoPlay( \"%s%s\" ) ) { return%s; }\n", prefix, name,
 						 taskBody ? " 0" : "" );
 	} else {
 		const bool enabled = AsciiEqual( member.Text( ), "true" );
@@ -2665,7 +2697,29 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 		} else if ( instruction.opcode == ID_ROTATE ) {
 			if ( !FormatLiteralRotation( script, instruction, line, taskBody ) ) {
-				return false;
+				icarusMember_t token;
+				icarusMember_t tag;
+				icarusMember_t kind;
+				double		   seconds;
+				if ( instruction.memberCount != 4 || !script.ReadMember( instruction, 0, token ) ||
+					 token.type != ID_TAG || token.length != 4 ||
+					 ReadU32( token.data ) != EncodedIdentifier( ID_TAG ) ||
+					 !script.ReadMember( instruction, 1, tag ) || !ScriptText( tag.Text( ) ) || tag.length < 2 ||
+					 tag.length > 64 || !script.ReadMember( instruction, 2, kind ) || kind.type != TK_FLOAT ||
+					 kind.length != 4 || ReadU32( kind.data ) != EncodedIdentifier( TYPE_ANGLES ) ||
+					 !WaitSeconds( script, instruction, 3, seconds ) ) {
+					return false;
+				}
+				const int duration = int( seconds * 1000.0 + 0.5 );
+				idStr::snPrintf(
+					line, sizeof( line ),
+					"\tentity rotationTag%d = sys.getEntity( \"q3_ref_tag_%s\" );\n"
+					"\tif ( !rotationTag%d ) { return%s; }\n\tif ( !rotationTag%d.getFloatKey( \"ref_tag\" ) ) { "
+					"return%s; }\n"
+					"\tif ( !owner.jkxRotateMover( rotationTag%d.getAngles() * 1000, %d.%03d ) ) { return%s; }\n%s",
+					instruction.offset, tag.Text( ), instruction.offset, taskBody ? " 0" : "", instruction.offset,
+					taskBody ? " 0" : "", instruction.offset, duration / 1000, duration % 1000, taskBody ? " 0" : "",
+					taskBody ? "\tsys.waitFor( owner );\n" : "" );
 			}
 		} else if ( instruction.opcode == ID_MOVE ) {
 			icarusMember_t tagToken;
@@ -2697,10 +2751,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					 tag.Text( )[ 0 ] == '\0' ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !owner.%s( \"%s\", %d.%03d ) ) { return%s; }\n\tsys.waitFor( owner );\n",
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\", %d.%03d ) ) { return%s; }\n%s",
 								 zeroAngles ? "jkxMoveToTagZeroAngles" : "jkxMoveToTag", tag.Text( ),
-								 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "" );
+								 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "",
+								 taskBody || !script.AcademySource( ) ? "\tsys.waitFor( owner );\n" : "" );
 			}
 		} else if ( instruction.opcode == ID_WAIT ) {
 			icarusMember_t name;
@@ -2888,7 +2942,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					instruction.opcode == ID_REMOVE ) {
 			icarusMember_t member;
 			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
-				 !ScriptText( member.Text( ) ) ) {
+				 ( instruction.opcode != ID_PRINT && !ScriptText( member.Text( ) ) ) ) {
 				return false;
 			}
 			if ( instruction.opcode != ID_PRINT ) {
@@ -2903,8 +2957,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 										: ( instruction.opcode == ID_KILL ? "jkxKill" : "removeNamedTarget" );
 				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"%s:%d\" );\n", event, member.Text( ),
 								 stem, instruction.offset );
-			} else {
-				idStr::snPrintf( line, sizeof( line ), "\tsys.println( \"%s\" );\n", member.Text( ) );
+			} else if ( !FormatPrint( member.Text( ), line ) ) {
+				return false;
 			}
 		} else {
 			return false;
