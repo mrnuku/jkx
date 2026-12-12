@@ -4324,3 +4324,7 @@ Before campaign binding, 221/339 and 272/624 entities respectively had direct co
 Supersedes the area-index failure above. Native AAS text retains integer tokens. The engine and module now share wider reachability, face, node, area and portal indices under game API 68. Rebuild and stage both. Conversion on the current source produced 115,360 AAS planes and 54,170 areas with 490,199 reachabilities. [Graph check](../../tools/tests/yavin_navigation.py) found 32767 → 32773, 32768 → 32754 and 54169 → 3448. Cluster 1 contains 54,163 reachable areas, with six isolated singletons elsewhere. No intercluster traversal claim. The native tactical fixture covers the earlier 54,796 high index as well.
 
 After scene, compile and grid --bounces 1 with --map yavin1b, use publish with the same map argument. The geometry publication depends on the verified first scene. The staged muted 720p test loaded six grid chunks, loaded aas32 and moved Jaden from (294.75 -4843.41 471.68) to (288.51 -4798.61 455.72). The isolated save restored (288.51 -4798.53 455.67) with both titles jk3. The map still emits brush warnings. Companion movement and progression remain unqualified.
+
+### Academy camera and mixed actor qualification
+
+The staged Yavin1b one-bounce map loaded, moved and restored Jaden in `yavinbnav.log`. The mixed-title fixture reached `TITLE_CAMERA_OK` and Luke defeated the Academy Reborn. This exercises the event interface. The full opening, companion and tree sequences remain unverified.
