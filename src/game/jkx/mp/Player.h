@@ -47,7 +47,8 @@ struct predictionState_t {
 	int	  gripReady		  = 0;
 	int	  gripDamageTime  = 0;
 	int	  gripTarget	  = 0;
-	int	  trickTarget	  = 0;
+	unsigned int	 trickTargets	 = 0;
+	int				 trickCancelTime = 0;
 	int	  trickUntil	  = 0;
 	int				 impulseSequence = 0;
 
@@ -135,6 +136,13 @@ private:
 	idVec3 predictedTurnPosition = vec3_origin;
 	int	   guardTime			 = 0;
 	int	   guardMove			 = 0;
+	int ForceRank( const char *key ) const;
+	void ForceTelepathy( int rank );
+	void UpdateMindTrickEnts( );
+	int	 trickSpawnIds[ MAX_CLIENTS ] = { };
+	int	 dangerTime					  = 0;
+	bool wasHidden					  = false;
 	void RunHeldPowers( const usercmd_t &cmd );
+	idVec3 CommandEyePosition( ) const;
 	idPlayer *AimedPlayer( float range );
 };

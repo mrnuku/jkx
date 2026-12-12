@@ -147,7 +147,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        server, log = launch(args, "server", dict(net_port=28990, d_rejectFirstForceImpulse=int(args.reject),
+        server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=args.trick or 0, d_rejectFirstForceImpulse=int(args.reject),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
@@ -171,6 +171,11 @@ def run(args):
                 if args.push and i == 2:
                     actions = "_impulse54\nwaitMsec 1600\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.trick:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    commands.extend(["_impulse58", "waitMsec 4200", "_impulse58", "waitMsec 1800"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.lock:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "waitMsec 11000", "openq4_reportMPState"]
                 if i == 2:
@@ -269,6 +274,27 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.trick:
+            aims = []
+            for role in ("server", "client2"):
+                data = (OUT / role / "jkx/logs/prediction.log").read_text(errors="replace")
+                casts = re.findall(r"JKX_TRICK slot=1 rank=(\d) time=(\d+) until=(\d+) mask=1 energy=80", data)
+                if len(casts) != 1 or int(casts[0][0]) != args.trick or (
+                        int(casts[0][2]) - int(casts[0][1]) != 15000 + 5000 * args.trick):
+                    raise RuntimeError(f"{role} Mind Trick {casts}")
+                if args.trick == 1:
+                    aim = re.search(r"JKX_AIM slot=1 time=\d+ eye=(.*?) hit=0 end=(.*?) fraction=", data)
+                    if not aim:
+                        raise RuntimeError(f"{role} missed aimed player")
+                    aims.append(aim.groups())
+            if aims and aims[0] != aims[1]:
+                raise RuntimeError(f"Static command trace mismatch {aims}")
+            victim = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            changes = re.findall(r"JKX_TRICK_VIEW slot=1 viewer=0 hidden=(\d)", victim)
+            if changes != ["1", "0"]:
+                raise RuntimeError(f"Incorrect viewer transitions {changes}")
+            print("Mind Trick", args.trick, "predicted and replicated, viewer", changes)
+            return
         if args.lock:
             data = log.read_text(errors="replace")
             releases = re.findall(r"JKX_UNLOCK slot=(\d+) release=(\d+) until=(\d+)", data)
@@ -551,6 +577,7 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout"))
     scenario.add_argument("--contact", action="store_true")
+    scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
     scenario.add_argument("--push", action="store_true")
     scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
@@ -563,6 +590,6 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.lock or args.contact or args.push or args.throw_guard:
+    if args.trick or args.lock or args.contact or args.push or args.throw_guard:
         args.clients = 2
     run(args)
