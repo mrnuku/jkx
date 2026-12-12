@@ -248,6 +248,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/ai/Waypoints.h](../../src/game/jkx/ai/Waypoints.h) | npc | 0 | 0 |
 | JKX | [src/game/jkx/camera/MouseCamera.cpp](../../src/game/jkx/camera/MouseCamera.cpp) | mission | 8 | 0 |
 | JKX | [src/game/jkx/camera/MouseCamera.h](../../src/game/jkx/camera/MouseCamera.h) | mission | 1 | 12 |
+| JKX | [src/game/jkx/camera/PlayerViewControl.inl](../../src/game/jkx/camera/PlayerViewControl.inl) | presentation | 7 | 0 |
 | JKX | [src/game/jkx/camera/SecurityViewCamera.cpp](../../src/game/jkx/camera/SecurityViewCamera.cpp) | mission | 11 | 0 |
 | JKX | [src/game/jkx/camera/SecurityViewCamera.h](../../src/game/jkx/camera/SecurityViewCamera.h) | mission | 0 | 10 |
 | JKX | [src/game/jkx/entity/FixedBeam.cpp](../../src/game/jkx/entity/FixedBeam.cpp) | world | 5 | 0 |
@@ -276,16 +277,22 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | JKX | [src/game/jkx/gamesys/Roll.inl](../../src/game/jkx/gamesys/Roll.inl) | systems | 1 | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldContact.h](../../src/game/jkx/gamesys/ShieldContact.h) | systems | 1 | 0 |
 | JKX | [src/game/jkx/gamesys/ShieldImpact.inl](../../src/game/jkx/gamesys/ShieldImpact.inl) | combat | 3 | 0 |
+| JKX | [src/game/jkx/script/AffectEvents.inl](../../src/game/jkx/script/AffectEvents.inl) | mission | 8 | 0 |
 | JKX | [src/game/jkx/script/CinematicMusic.cpp](../../src/game/jkx/script/CinematicMusic.cpp) | mission | 1 | 0 |
 | JKX | [src/game/jkx/script/CinematicMusic.h](../../src/game/jkx/script/CinematicMusic.h) | mission | 0 | 1 |
 | JKX | [src/game/jkx/script/CinematicSpawner.cpp](../../src/game/jkx/script/CinematicSpawner.cpp) | mission | 4 | 0 |
 | JKX | [src/game/jkx/script/CinematicSpawner.h](../../src/game/jkx/script/CinematicSpawner.h) | mission | 0 | 5 |
+| JKX | [src/game/jkx/script/Objectives.inl](../../src/game/jkx/script/Objectives.inl) | mission | 2 | 0 |
+| JKX | [src/game/jkx/script/PlayerEvents.inl](../../src/game/jkx/script/PlayerEvents.inl) | mission | 1 | 0 |
+| JKX | [src/game/jkx/script/PropertyEvents.inl](../../src/game/jkx/script/PropertyEvents.inl) | mission | 7 | 0 |
 | JKX | [src/game/jkx/script/Relay.cpp](../../src/game/jkx/script/Relay.cpp) | mission | 5 | 0 |
 | JKX | [src/game/jkx/script/Relay.h](../../src/game/jkx/script/Relay.h) | mission | 0 | 7 |
 | JKX | [src/game/jkx/script/Score.cpp](../../src/game/jkx/script/Score.cpp) | mission | 16 | 0 |
 | JKX | [src/game/jkx/script/Score.h](../../src/game/jkx/script/Score.h) | mission | 0 | 27 |
 | JKX | [src/game/jkx/script/ScriptRunner.cpp](../../src/game/jkx/script/ScriptRunner.cpp) | mission | 6 | 0 |
 | JKX | [src/game/jkx/script/ScriptRunner.h](../../src/game/jkx/script/ScriptRunner.h) | mission | 0 | 10 |
+| JKX | [src/game/jkx/script/TargetEvents.inl](../../src/game/jkx/script/TargetEvents.inl) | mission | 3 | 0 |
+| JKX | [src/game/jkx/script/VariableEvents.inl](../../src/game/jkx/script/VariableEvents.inl) | mission | 5 | 0 |
 | JKX | [src/game/jkx/vehicle/Emplaced.cpp](../../src/game/jkx/vehicle/Emplaced.cpp) | world | 9 | 0 |
 | JKX | [src/game/jkx/vehicle/Emplaced.h](../../src/game/jkx/vehicle/Emplaced.h) | world | 0 | 9 |
 | JKX | [src/game/jkx/vehicle/WeaponEmplaced.cpp](../../src/game/jkx/vehicle/WeaponEmplaced.cpp) | weapon | 4 | 0 |
@@ -424,7 +431,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | SDK delta | [src/game/ClassicLights.cpp](../../src/game/ClassicLights.cpp) | presentation | 21 | 18 |
 | SDK delta | [src/game/Effect.cpp](../../src/game/Effect.cpp) | presentation | 25 | 0 |
 | SDK delta | [src/game/Effect.h](../../src/game/Effect.h) | presentation | 1 | 33 |
-| SDK delta | [src/game/Entity.cpp](../../src/game/Entity.cpp) | world | 348 | 0 |
+| SDK delta | [src/game/Entity.cpp](../../src/game/Entity.cpp) | world | 325 | 0 |
 | SDK delta | [src/game/Entity.h](../../src/game/Entity.h) | world | 29 | 423 |
 | SDK delta | [src/game/Game.h](../../src/game/Game.h) | systems | 6 | 281 |
 | SDK delta | [src/game/Game_local.cpp](../../src/game/Game_local.cpp) | systems | 321 | 69 |
@@ -439,7 +446,7 @@ Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. T
 | SDK delta | [src/game/Misc.h](../../src/game/Misc.h) | world | 6 | 285 |
 | SDK delta | [src/game/Mover.cpp](../../src/game/Mover.cpp) | world | 261 | 0 |
 | SDK delta | [src/game/Mover.h](../../src/game/Mover.h) | world | 11 | 349 |
-| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | player | 501 | 23 |
+| SDK delta | [src/game/Player.cpp](../../src/game/Player.cpp) | player | 491 | 23 |
 | SDK delta | [src/game/Player.h](../../src/game/Player.h) | player | 60 | 1002 |
 | SDK delta | [src/game/PlayerView.cpp](../../src/game/PlayerView.cpp) | presentation | 37 | 0 |
 | SDK delta | [src/game/PlayerView.h](../../src/game/PlayerView.h) | presentation | 3 | 122 |
