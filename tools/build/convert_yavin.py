@@ -191,6 +191,19 @@ def inventory(stem, members, maps):
             "sharedSignals": {"46": "SIGNAL", "47": "WAITSIGNAL"}}
 
 
+def actor_channels(mesh, clips):
+    joints = set(re.findall(r'^"([^"]+)" -?\d+ ', mesh.read_text(), re.M))
+    if not {"face", "jaw"} <= joints:
+        raise ValueError(f"{mesh} lacks the Academy facial hierarchy")
+    lines = ["channel torso ( *lower_lumbar *Motion -*face )",
+             "channel legs ( *origin -*lower_lumbar -*Motion -*face )", "channel head ( *face )"]
+    for pose in ("FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD"):
+        path = clips[pose]
+        require_file(RUNTIME / "jkx" / path)
+        lines.append(f'anim {pose} "{path}"')
+    return lines
+
+
 def bind_actor(game, actor):
     """The animation table uses names, never the Outcast integer animation IDs."""
     binding = Path(f"models/jk3/{actor}.q3anims")
@@ -210,7 +223,10 @@ def bind_actor(game, actor):
     lines = [f"model {actor}_model", "{", f"mesh models/jk3/{actor}.md5mesh"]
     if actor != "jaden":
         lines.append("offset ( 0 0 24 )")
-    lines += ["channel torso ( *lower_lumbar *Motion )", "channel legs ( *origin -*lower_lumbar -*Motion )"]
+    if actor == "rosh_penin":
+        lines += actor_channels(asset(f"models/jk3/{actor}.md5mesh"), clips)
+    else:
+        lines += ["channel torso ( *lower_lumbar *Motion )", "channel legs ( *origin -*lower_lumbar -*Motion )"]
     for alias, name in aliases.items():
         path = clips[name]
         if actor == "rosh_penin" and alias in ("walk", "run"):
@@ -620,8 +636,8 @@ def publish_cast(base, members, run, *, students_only=False):
         if not index.startswith("models/jk3/anims/") or ".." in index:
             raise ValueError(index)
         library = dict(re.findall(r'^clip "(\w+)" "([^"]+)"', (installed / index).read_text(), re.M))
-        lines += [f"model {role}_model", "{", "mesh " + mesh, "offset ( 0 0 24 )",
-                  "channel torso ( *lower_lumbar *Motion )", "channel legs ( *origin -*lower_lumbar -*Motion )"]
+        lines += [f"model {role}_model", "{", "mesh " + mesh, "offset ( 0 0 24 )"]
+        lines += actor_channels(root / mesh, library)
         for alias, name in (("ik_pose", "BOTH_STAND1"), ("idle", "BOTH_STAND1"),
                             ("walk", "BOTH_WALK1"), ("run", "BOTH_RUN1"), ("death", "BOTH_DEATH1")):
             lines.append(f'anim {alias} "{library[name]}"')
