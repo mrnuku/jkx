@@ -4370,3 +4370,5 @@ Academy cast staging published 193 files for the six principal models, cinematic
 ### 2026-12-12 · Academy opening and automatic exit
 
 The first full run completed all three RoQs at 81,000 / 15,034 / 14,734 ms, then stopped because the existing scope rejected the second skip registration. After allowing a validated replacement in the same scope, `jkx_yavin_opening.py --mode dialogue` (movies disabled, scripted scenes enabled) reached cameras 10 and 11, Luke’s exchange, the authored map exit and playable Rosh at (724.47, -3764.43, 327.1) with 100 health. Automatic skip also reached Yavin1b in a separate run. This does not yet verify all skip timings. The cast assertion remains red for spawners 71–79. The same run rejected Alora’s datapad, leading to the cinematic hand-prop binding in the generated cast. The Yavin1 grid refreshed at one bounce with 7,376 valid probes. No Kejim Base or stock Q4 gameplay run.
+
+**2026-12-12 · Voice control fixture.** `jkx_yavin_scripts.py` compiled nine program roots with the native VM, including `howlers_talk`. No claim of live Howler dialogue or conversion of the unresolved later map runners.

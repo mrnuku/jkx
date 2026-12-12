@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_yavin import CONVERT, PROFILE, RUNTIME, native_run
 
-PROGRAMS = ("opening", "intro_skip", "intro_skip_b", "intro2_skip", "roshhelp", "rosh_died", "treefall1", "treefall3")
+PROGRAMS = ("opening", "intro_skip", "intro_skip_b", "intro2_skip", "roshhelp", "rosh_died", "treefall1", "treefall3", "howlers_talk")
 MOVIES = ("jk3_jk0101_sw", "jk3_ja01", "jk3_ja02")
 
 
@@ -47,7 +47,7 @@ def main():
         if log.count("translated ICARUS") != len(PROGRAMS):
             raise RuntimeError("Review yavin-programs.log")
         scripts = [(game / f"script/jk3/checkyavin_{name}.script").read_text(encoding="ascii") for name in PROGRAMS]
-        for marker in ('"anger_function", "jk3::icarus_checkyavin_roshhelp_run_', 'setNamedLeader( "player" )',
+        for marker in ('"SET_NO_ALERT_TALK", 0', 'setNamedEnemy( "player" )', '"anger_function", "jk3::icarus_checkyavin_roshhelp_run_', 'setNamedLeader( "player" )',
                        'owner.jkxMakeNonSolid()', 'rotationTag', 'jkxInsertAffect( "jedi_student11"',
                        'useNamedTarget( "end_level"', 'jkxScriptSignal( "tree1_cut", 1'):
             if not any(marker in script for script in scripts):
@@ -59,7 +59,20 @@ def main():
         if args.movies:
             scripts.extend(f'    if ( !sys.jkxVideoPlay( "{name}" ) ) {{ return; }}' for name in MOVIES)
         scripts.append('    sys.println( "YAVIN_COMPILED" );\n}\n}')
-        unit.write_text("\n".join(scripts), encoding="ascii")
+        # testMission compiles another translation unit into the existing map VM.
+        # Carry over include guards only for byte-identical shared declarations.
+        loaded = (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(encoding="ascii")
+        guards = {}
+        for match in re.finditer(r"^#ifndef (JKX_NATIVE_\w+)\n#define \1\n.*?^#endif", loaded, re.M | re.S):
+            guards.setdefault(match[1], match[0])
+        body = "\n".join(scripts)
+        imports = []
+        for name, declaration in guards.items():
+            if f"#ifndef {name}\n" in body:
+                if declaration not in body:
+                    raise RuntimeError(f"Stale map VM declaration {name}")
+                imports.append("#define " + name)
+        unit.write_text("\n".join([*imports, body]), encoding="ascii")
         cfg.write_text("\n".join(["com_skipLoadingContinue 1", "developer 1", "com_skipModVideos 0",
                                   "devmap jk3/yavin1b", "waitMsec 3000",
                                   "testMission call jk3::verifyPrograms configs/yavin_programs.script",
