@@ -1,10 +1,12 @@
 #pragma once
+#include "../jk2mp/SaberStyle.h"
 #include "../jk2mp/Scope.h"
 #include "../jk2mp/Movement.h"
 
 // Owner command state. No handles, entity pointers or presentation clocks.
 namespace jkx {
 struct predictionState_t {
+	saberStyle_t	 style;
 	bool			 jumpHeld	  = false;
 	jumpMove_t		 jumpMove	  = jumpMove_t::None;
 	int				 jumpMoveTime = 0;
@@ -29,7 +31,7 @@ struct predictionState_t {
 	int	  gripTarget	  = 0;
 	int	  trickTarget	  = 0;
 	int	  trickUntil	  = 0;
-	int	  forceSequence	  = 0;
+	int				 impulseSequence = 0;
 
 	void Write( idBitMsgDelta &msg ) const;
 	void Read( const idBitMsgDelta &msg );
@@ -46,7 +48,15 @@ public:
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
-	void ForceImpulse( int impulse );
+	void PredictImpulse( int impulse );
+
+	int SaberStyle( ) const {
+		return predicted.style.saberAnimLevel;
+	}
+
+	int SaberDrawStyle( ) const {
+		return predicted.style.DrawLevel( );
+	}
 
 	bool ScopeLocked( ) const {
 		return predicted.scope.locked;
@@ -78,6 +88,8 @@ private:
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin );
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
 	void StartJumpMove( jkx::jumpMove_t move );
+	bool SaberBusy( ) const;
+	void ApplyImpulseCommand( int impulse );
 	void ApplyForceImpulse( int impulse );
 	void RunHeldPowers( const usercmd_t &cmd );
 	idPlayer *AimedPlayer( float range );

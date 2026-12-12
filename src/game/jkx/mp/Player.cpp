@@ -46,7 +46,9 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( gripTarget );
 	msg.WriteLong( trickTarget );
 	msg.WriteLong( trickUntil );
-	msg.WriteLong( forceSequence );
+	msg.WriteLong( impulseSequence );
+	msg.WriteBits( style.saberAnimLevel, 2 );
+	msg.WriteBits( style.saberCycleQueue, 2 );
 	msg.WriteBits( scope.active, 1 );
 	msg.WriteBits( scope.locked, 1 );
 	msg.WriteBits( scope.held, 1 );
@@ -80,7 +82,9 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	gripTarget		= msg.ReadLong( );
 	trickTarget		= msg.ReadLong( );
 	trickUntil		= msg.ReadLong( );
-	forceSequence	= msg.ReadLong( );
+	impulseSequence		  = msg.ReadLong( );
+	style.saberAnimLevel  = msg.ReadBits( 2 );
+	style.saberCycleQueue = msg.ReadBits( 2 );
 	scope.active	= msg.ReadBits( 1 ) != 0;
 	scope.locked	= msg.ReadBits( 1 ) != 0;
 	scope.held		= msg.ReadBits( 1 ) != 0;
@@ -156,8 +160,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
 		jkxWeaponSaber::ReadHeldMove( saber, msg, snapshotTime );
 		if ( saber && !IsLocalClient( ) && d_predictionLog.GetBool( ) && saber->HeldMoves( ).Committed( ) ) {
-			gameLocal.Printf( "JKX_REMOTE slot=%d move=%d end=%d\n", entityNumber, saber->HeldMoves( ).Current( ),
-							  saber->HeldMoves( ).EndTime( ) );
+			gameLocal.Printf( "JKX_REMOTE slot=%d move=%d end=%d style=%d clip=%s\n", entityNumber,
+							  saber->HeldMoves( ).Current( ), saber->HeldMoves( ).EndTime( ), saber->MoveStyle( ),
+							  GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 		}
 	}
 	if ( weapon && GetCurrentWeapon( ) == slot && AcceptAmmoSnapshot( ) ) {
@@ -179,8 +184,8 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			}
 		}
 	}
-	if ( life != predicted.life || localSequence < predicted.forceSequence ) {
-		localSequence = predicted.forceSequence;
+	if ( life != predicted.life || localSequence < predicted.impulseSequence ) {
+		localSequence = predicted.impulseSequence;
 	}
 }
 
@@ -379,6 +384,13 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( gameLocal.isClient && !IsLocalClient( ) ) {
 		return;
 	}
+	if ( predicted.style.saberCycleQueue && !SaberBusy( ) ) {
+		predicted.style.Update( false );
+		if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+			gameLocal.Printf( "JKX_STYLE_APPLY slot=%d time=%d style=%d\n", entityNumber, gameLocal.time,
+							  SaberStyle( ) );
+		}
+	}
 	RunHeldPowers( cmd );
 	const bool pressed = cmd.upmove >= 10 && !predicted.jumpHeld;
 	predicted.jumpHeld = cmd.upmove >= 10;
@@ -442,13 +454,18 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		predicted.levitating = false;
 	}
 	if ( d_predictionLog.GetBool( ) ) {
-		if ( weapon && gameLocal.isNewFrame && ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ) {
-			if ( weapon->IsType( jkxWeaponSaber::Type ) ) {
+		if ( weapon && gameLocal.isNewFrame ) {
+			if ( weapon->IsType( jkxWeaponSaber::Type ) &&
+				 static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Current( ) > jkx::LS_READY ) {
 				const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
-				gameLocal.Printf( "JKX_CUT slot=%d frame=%d move=%d start=%d end=%d phase=%d\n", entityNumber,
-								  gameLocal.framenum, moves.Current( ), moves.StartTime( ), moves.EndTime( ),
-								  moves.Phase( ) );
+				gameLocal.Printf( "JKX_CUT slot=%d frame=%d move=%d start=%d end=%d phase=%d style=%d clip=%s\n",
+								  entityNumber, gameLocal.framenum, moves.Current( ), moves.StartTime( ),
+								  moves.EndTime( ), moves.Phase( ),
+								  static_cast<jkxWeaponSaber *>( weapon )->MoveStyle( ),
+								  GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 			}
+		}
+		if ( weapon && gameLocal.isNewFrame && ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ) {
 			gameLocal.Printf( "JKX_TRIGGER slot=%d frame=%d weapon=%d ammo=%d deadline=%d charge=%d\n", entityNumber,
 							  gameLocal.framenum, GetCurrentWeapon( ), weapon->AmmoAvailable( ),
 							  weapon->GetNextAttackTime( ), NetworkChargeStart( weapon ) );
@@ -479,7 +496,7 @@ idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {
 
 // Q4 transmits impulses as reliable events, outside the usercmd delta.
 // Replay the local decision only. Never send another reliable event during replay.
-void jkxMultiplayerPlayer::ForceImpulse( int impulse ) {
+void jkxMultiplayerPlayer::PredictImpulse( int impulse ) {
 	if ( gameLocal.isClient ) {
 		if ( !IsLocalClient( ) || !gameLocal.isNewFrame ) {
 			return;
@@ -490,16 +507,17 @@ void jkxMultiplayerPlayer::ForceImpulse( int impulse ) {
 		pending.value	   = impulse;
 		pending.sequence   = ++localSequence;
 	} else {
-		predicted.forceSequence++;
+		predicted.impulseSequence++;
 		// Fault injection after acknowledgement exercises normal snapshot correction and replay.
-		if ( predicted.forceSequence == 1 && d_rejectFirstForceImpulse.GetBool( ) && d_predictionLog.GetBool( ) &&
+		if ( impulse != jkx::saberAttackCycleImpulse && predicted.impulseSequence == 1 &&
+			 d_rejectFirstForceImpulse.GetBool( ) && d_predictionLog.GetBool( ) &&
 			 cvarSystem->GetCVarBool( "net_allowCheats" ) ) {
 			gameLocal.Printf( "JKX_REJECT slot=%d life=%d frame=%d impulse=%d energy=%d\n", entityNumber,
 							  predicted.life, gameLocal.framenum, impulse, predicted.forcePower );
 			return;
 		}
 	}
-	ApplyForceImpulse( impulse );
+	ApplyImpulseCommand( impulse );
 }
 
 float jkxMultiplayerPlayer::ForceSpeedScale( ) {
@@ -509,8 +527,8 @@ float jkxMultiplayerPlayer::ForceSpeedScale( ) {
 	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame ) {
 		const impulse_t &pending = impulses[ gameLocal.framenum % 256 ];
 		if ( pending.frame == gameLocal.framenum && pending.life == predicted.life &&
-			 pending.sequence > predicted.forceSequence ) {
-			ApplyForceImpulse( pending.value );
+			 pending.sequence > predicted.impulseSequence ) {
+			ApplyImpulseCommand( pending.value );
 		}
 	}
 	if ( predicted.speedUntil <= gameLocal.time ) {
@@ -522,6 +540,34 @@ float jkxMultiplayerPlayer::ForceSpeedScale( ) {
 		predicted.speedScale = GetPlayerPhysics( )->GetLinearVelocity( ).LengthFast( ) < 200 ? 1.0f : scale + 0.005f;
 	}
 	return scale;
+}
+
+bool jkxMultiplayerPlayer::SaberBusy( ) const {
+	if ( !weapon ) {
+		return false;
+	}
+	if ( weapon->GetNextAttackTime( ) > gameLocal.time ) {
+		return true;
+	}
+	// EndTime can expire before the next phase is bound on the same tick.
+	return weapon->IsType( jkxWeaponSaber::Type ) &&
+		   static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Phase( ) != jkxSaberMoveController::PHASE_NONE;
+}
+
+void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
+	if ( impulse != jkx::saberAttackCycleImpulse ) {
+		ApplyForceImpulse( impulse );
+		return;
+	}
+	if ( spectating || health <= 0 ) {
+		return;
+	}
+	const int offense = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "saber_offense" ) );
+	predicted.style.Cycle( offense, SaberBusy( ) );
+	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+		gameLocal.Printf( "JKX_STYLE slot=%d time=%d style=%d queue=%d\n", entityNumber, gameLocal.time, SaberStyle( ),
+						  predicted.style.saberCycleQueue );
+	}
 }
 
 void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {

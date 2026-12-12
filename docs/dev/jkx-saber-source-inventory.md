@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP style cycling
+
+Cmd_SaberAttackCycle_f and WP_SaberPositionUpdate map to saberStyle_t and PredictImpulse. A second request advances the queue. The draw level changes immediately and execution waits for recovery. The --styles two-client run observed BOTH_A2__R__L, BOTH_A3__R__L and BOTH_A1__R__L in order at all endpoints. First-cut correction timing remains open in the MP report. The fixture uses _impulse59 and leaves SP saberStyle and interactive bindings unchanged.
+
 ## JK2MP held moves and contact
 
 The JK2MP owner starts cuts through the shared controller. Snapshots carry move, timing, style, channel choice, rate and chain count. Remote poses bind without invoking swing audio during snapshot reads. Only the server submits blade sweeps. Free-for-all players can oppose each other even when the SDK team number matches. The Pit contact check reproduced the solid player box shortening the blade to 0.1 units with no hit. Using native posed combat instead yielded a cut at 17904 ms and health 100 to 57 on both the server and victim. This exercises the shared contact rules. Retail MP damage balance, paired contests, disarms and flight remain open.

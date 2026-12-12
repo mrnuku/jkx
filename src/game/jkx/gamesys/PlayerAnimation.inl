@@ -245,7 +245,7 @@ void idPlayer::UpdateAnimState( ) {
 		if ( idStr::Cmp( legs, "BOTH_RUN2" ) == 0 || idStr::Cmp( legs, "BOTH_WALK1" ) == 0 ) {
 			torso = legs;
 		} else {
-			const int style = cvarSystem->GetCVarInteger( "saberStyle" );
+			const int style = networkPlayer ? networkPlayer->SaberStyle( ) : cvarSystem->GetCVarInteger( "saberStyle" );
 			torso = style == 1 ? "BOTH_SABERFAST_STANCE" : style == 3 ? "BOTH_SABERSLOW_STANCE" : "BOTH_STAND2";
 			if ( idStr::Cmp( legs, "BOTH_STAND1" ) == 0 ) {
 				legs = torso;

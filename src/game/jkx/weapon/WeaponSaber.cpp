@@ -9,6 +9,7 @@
 #include "ForcePresentation.h"
 #include "WeaponSaber.h"
 #include "LooseSaber.h"
+#include "../mp/Player.h"
 
 static idCVar saberStyle( "saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 						  "JK2 saber stance: 1 fast, 2 medium, 3 strong", 1, 3 );
@@ -479,8 +480,9 @@ void jkxWeaponSaber::Think( ) {
 	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
 	if ( phase != jkxSaberMoveController::PHASE_START && phase != jkxSaberMoveController::PHASE_TRANSITION &&
 		 phase != jkxSaberMoveController::PHASE_STRIKE && phase != jkxSaberMoveController::PHASE_SPECIAL ) {
-		moveStyle = gameLocal.isMultiplayer && owner ? owner->spawnArgs.GetInt( "saberAnimLevel", "2" )
-													 : saberStyle.GetInteger( );
+		moveStyle = owner && owner->IsType( jkxMultiplayerPlayer::Type )
+						? static_cast<jkxMultiplayerPlayer *>( owner )->SaberStyle( )
+						: saberStyle.GetInteger( );
 	}
 	handMountReady = UpdateHandMount( );
 	// A disarm extinguishes the loose blade while the loser's release animation still owns both channels.

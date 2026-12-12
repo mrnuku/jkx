@@ -24,6 +24,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 #include "src/game/jkx/jk2mp/Charge.h"
 #include "src/game/jkx/jk2mp/Scope.h"
+#include "src/game/jkx/jk2mp/SaberStyle.h"
 
 #include <cstdio>
 #include <cstring>
@@ -1075,6 +1076,21 @@ static bool CheckWeaponCharge( ) {
 }
 
 int main( ) {
+	jkx::saberStyle_t style;
+	style.Cycle( 3, true );
+	if ( style.DrawLevel( ) != 3 || style.saberAnimLevel != 2 ) {
+		return 1;
+	}
+	style.Cycle( 3, true );
+	style.Update( true );
+	if ( style.DrawLevel( ) != 1 || style.saberAnimLevel != 2 ) {
+		return 1;
+	}
+	style.Update( false );
+	style.Cycle( 1, false );
+	if ( style.saberAnimLevel != 1 || style.saberCycleQueue ) {
+		return 1;
+	}
 	using jkx::jumpMove_t;
 	if ( jkx::GroundJump( 0, -1, 0, false ) != jumpMove_t::None ||
 		 jkx::GroundJump( 1, -1, 0, false ) != jumpMove_t::Backflip ||

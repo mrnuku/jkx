@@ -1,0 +1,31 @@
+#pragma once
+
+namespace jkx {
+constexpr int saberAttackCycleImpulse = 59;
+
+// Raven JK2MP Cmd_SaberAttackCycle_f and WP_SaberPositionUpdate.
+struct saberStyle_t {
+	int saberAnimLevel	= 2;
+	int saberCycleQueue = 0;
+
+	int DrawLevel( ) const {
+		return saberCycleQueue ? saberCycleQueue : saberAnimLevel;
+	}
+
+	void Update( bool busy ) {
+		if ( saberCycleQueue && !busy ) {
+			saberAnimLevel	= saberCycleQueue;
+			saberCycleQueue = 0;
+		}
+	}
+
+	void Cycle( int offense, bool busy ) {
+		if ( offense < 1 ) {
+			return;
+		}
+		const int next	= DrawLevel( ) + 1;
+		saberCycleQueue = next > offense ? 1 : next;
+		Update( busy );
+	}
+};
+}
