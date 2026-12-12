@@ -40,7 +40,7 @@ C_QUERY = Query(C_LANG, QUERY_TEXT)
 VARIANTS = {"jk2sp": RETAIL, "jk2mp": ".tmp/references/Jedi-Outcast/CODE-mp",
             "jk3sp": ACADEMY, "jk3mp": "references/OpenJK/codemp"}
 LINK = re.compile(r"\[([^\]]+)\]\(\.\./\.\./([^()#]+)#L(\d+)\)")
-REPORTS = "player combat world presentation systems npc jedi saber weapon force mission".split()
+REPORTS = "player combat world presentation systems npc jedi saber weapon force mission network modes bots".split()
 
 
 def git(*args):
@@ -65,6 +65,12 @@ def paths():
 
 def owner(path):
     name = Path(path).stem.lower()
+    if "/botlib/" in path or name.startswith(("ai_main", "ai_dmq3", "ai_team", "g_bot")):
+        return "bots"
+    if name in ("cg_predict", "cg_snapshot", "g_svcmds", "g_cmds", "network"):
+        return "network"
+    if name in ("g_team", "g_session", "g_tournament", "multiplayergame"):
+        return "modes"
     if "/camera/" in path or name == "playerviewcontrol":
         return "mission"
     if name in {"roll", "jump", "physics_player", "ik", "bg_slidemove"}:
@@ -291,8 +297,19 @@ def compare_variants(files, data, output):
                 path=path, start=start, end=end, name=name,
                 sha256=hashlib.sha256(body.encode()).hexdigest(), sequence=local))
     output.write_text(json.dumps(dict(functions=rows, callers=callers), sort_keys=True), encoding="utf8")
+    return rows
+
+
+def summaries(rows):
     print("Definitions", {v: sum(len(r.get(v, [])) for r in rows.values()) for v in VARIANTS})
     print("Four-way name candidates", sum(all(v in r for v in VARIANTS) for r in rows.values()))
+
+
+SEEDS = dict(player="Pmove PM_CheckJump", combat="G_Damage player_die", saber="PM_WeaponLightsaber PM_SetSaberMove",
+             force="ForceThrow WP_ForcePowerStart", weapon="FireWeapon", jedi="Jedi_Combat",
+             npc="NPC_BehaviorSet_Stormtrooper", mission="ICARUS_RunScript", world="SP_func_door",
+             presentation="CG_DrawActiveFrame", systems="G_RunFrame", network="CG_PredictPlayerState CG_ProcessSnapshots",
+             modes="ClientSpawn AddScore CheckExitRules Team_CheckItems", bots="BotAIStartFrame BotAI BotLibSetup")
 
 
 def main():
@@ -307,13 +324,39 @@ def main():
     data = {path: index(path) for path in files}
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(json.dumps(data, indent=None), encoding="utf8")
-    compare_variants(files, data, args.output.with_suffix(".variants.json"))
+    candidates = compare_variants(files, data, args.output.with_suffix(".variants.json"))
+    summaries(candidates)
     failures = 0
     for report in sorted(DOC.glob("jkx-*-source-inventory.md")) + [DOC / "jkx-sp-parity.md"]:
         errors = refresh(report, data, args.write)
         if errors:
             print(report.name, len(errors), errors[:4])
             failures += len(errors)
+    for name in REPORTS:
+        path = DOC / f"jkx-{name}-source-inventory.md"
+        text = path.read_text(encoding="utf8").split("\n<!-- variants -->")[0].rstrip()
+        names = set(SEEDS[name].split())
+        for label, src, num in LINK.findall(text):
+            if files.get(src) in VARIANTS:
+                names.update(fn.split("::")[-1] for n, k, fn, _ in data[src] if k == "function" and n == int(num))
+        table = ["", "<!-- variants -->", "## Four-way source candidates", "",
+                 "Exact leaf names from cited retail definitions and subsystem entry points. "
+                 "The JKX column includes resident SDK definitions. A dash means no same-name hit. "
+                 "Read the ownership findings above for split functions. All candidates remain unresolved "
+                 "unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).", "",
+                 "| Function | JK2SP | JK2MP | JK3SP | JK3MP | JKX / SDK |", "|---|---|---|---|---|---|"]
+        for fn in sorted(names):
+            candidates_for_name = candidates.get(fn, {})
+            def links(groups):
+                return ", ".join(f"[{Path(r['path']).name} L{r['start']}](../../{r['path']}#L{r['start']})"
+                                 for g in groups for r in candidates_for_name.get(g, [])) or "-"
+            cells = [links([v]) for v in VARIANTS] + [links(["JKX", "SDK delta"])]
+            table.append("| " + " | ".join(["`" + fn.replace("|", "&#124;") + "`", *cells]) + " |")
+        updated = text + "\n" + "\n".join(table) + "\n"
+        if args.write:
+            path.write_text(updated, encoding="utf8", newline="\n")
+        elif path.read_text(encoding="utf8") != updated:
+            failures += 1
     citations = defaultdict(set)
     for name in REPORTS:
         report = DOC / f"jkx-{name}-source-inventory.md"
@@ -330,7 +373,7 @@ def main():
             "The local JSON records start line, kind, name and end line for definitions, fields, prototypes, variables, "
             "parameters, enums, constants and calls. The C++ syntax parser sees inactive branches and macros. "
             "Counts describe source coverage, not verified behavior. The owner is a starting point for mixed files.", "",
-            "Cited counts function starts with an exact line reference in the eleven crosswalks. "
+            "Cited counts function starts with an exact line reference in the subsystem crosswalks. "
             "SDK touched counts functions intersecting at least one current upstream-diff line. "
             "This includes modifications inside inherited functions and excludes pure deletions. "
             "Uncited headers are split by the presence of parsed function bodies. Fields exclude method prototypes. Missing specialized AI "

@@ -4412,3 +4412,7 @@ Transport seating verified (2026-12-12). The OpenJK Academy single-player close-
 Transport hatches (2026-12-12). OpenJK SP showed the near door open and the far door closed. Initially the Academy converter discarded both. Restoring brushes alone left both closed. With cinematic simulation and stationary touches, jkx_yavin_opening.py --mode transport measured #81 translated 72.03 units and #80 at rest at both checks. The matching aisle capture confirms the far hatch through the open frame. The test rejects a closed near hatch. Recompiled Yavin1 with one bounce, 3/3 areas and 7,376 valid probes. The check covers the first 40 seconds only.
 
 Transport depth of field (2026-12-12). The pilot close-up retains the cockpit frame in focus with a softer distant cabin. This is a JKX presentation choice. The native depth-of-field test passed. Stock Q4 camera defaults remain unchanged.
+
+## Mode comparison
+
+The [four reference review](jkx-mp-parity.md) separates campaign evidence from multiplayer candidates. Existing gameplay observations remain SP-only.
