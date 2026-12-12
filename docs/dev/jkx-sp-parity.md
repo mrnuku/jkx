@@ -5,6 +5,14 @@ release mirror at `85f58467344d3ccbc6e2501a9af573ff4488a898`. OpenJK2 source at
 `260c59c2907187af555a676fe0cc798893bf7757` supplies the readable reference
 paths below. The Kejim campaign remains open in the roadmap. For function and variable ownership, see the [mission scripting, cinematics and camera crosswalk](jkx-mission-source-inventory.md).
 
+## Source coverage and evidence
+
+The [gameplay inventory](jkx-gameplay-inventory.md) indexes Outcast gameplay, ICARUS, client presentation, conversion and shared SDK code. The comparison starts at JKX c28906818 against upstream 9453fe45b. The historical entries below retain their original scope. Current ownership takes precedence over earlier symbol names.
+
+- [Movement](jkx-player-source-inventory.md) and [combat](jkx-combat-source-inventory.md) separate player decisions from Q4 contacts and distinguish armor expenditure from health loss.
+- [World interactions](jkx-world-source-inventory.md), [client presentation](jkx-presentation-source-inventory.md) and [lifecycle](jkx-systems-source-inventory.md) cover the previously unindexed beam, trail, floor station and emplacement implementations.
+- The old combined Force self action has separate ForceHeal and ForceSpeed entry points. The held saber, melee and flight findings retain their original evidence level. A source link alone cannot establish runtime parity.
+
 ## Campaign coverage
 
 `tools/validation/audit_jk2_campaign.py` starts at the retail opening map and
