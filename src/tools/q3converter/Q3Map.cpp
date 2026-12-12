@@ -1590,12 +1590,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			bspSurface_t		   surface;
 			float				   rows[ 2 ][ 3 ];
 			bool				   textured = false;
+			int					   matchedSurface = -1;
 			if ( settings.brushMaterials != NULL && portalCap < 0 && side.source.shader >= 0 &&
 				 side.source.shader < bsp.RecordCount( LUMP_SHADERS ) &&
 				 settings.brushMaterials[ side.source.shader ] != NULL ) {
 				const bool terrain = idStr::Icmpn( side.shader.name, "textures/", 9 ) == 0 &&
 									 !( side.shader.surfaceFlags & raven::SURF_NODRAW );
-				// Zero is also Raven's unset draw link. Search only for terrain triangles
+				// Zero is also Raven's unset draw link. Search for terrain and Academy planar triangles
 				// with a matching material, plane and in-hull centroid in this model.
 				const int candidates = terrain && side.source.surface == 0 ? model.surfaceCount : 0;
 				for ( int j = -1; j < candidates; ++j ) {
@@ -1610,12 +1611,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 					++report.references;
 					if ( surface.shader != side.source.shader ||
-						 !( ( j < 0 && surface.type == MST_PLANAR ) ||
+						 !( ( ( j < 0 || settings.academyScene ) && surface.type == MST_PLANAR ) ||
 							( terrain && surface.type == MST_TRIANGLE_SOUP ) ) ) {
 						continue;
 					}
 					if ( settings.brushTextureMatrix( bsp, hull, side, surface, rows, settings, report ) ) {
 						textured = true;
+						matchedSurface = id;
 						break;
 					}
 					if ( report.error != MAP_OK ) {
@@ -1637,7 +1639,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( settings.brushMaterials[ surface.shader ] );
 				out.Text( "\"\n" );
 				if ( surface.type == MST_PLANAR ) {
-					( *settings.nativeSurfaces )[ side.source.surface ] = true;
+					( *settings.nativeSurfaces )[ matchedSurface ] = true;
 				}
 				continue;
 			}

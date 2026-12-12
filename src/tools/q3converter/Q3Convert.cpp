@@ -7799,7 +7799,44 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			const idVec3 position( points[ j ].xyz[ 0 ], points[ j ].xyz[ 1 ], points[ j ].xyz[ 2 ] );
 			xy[ j ].Set( axes[ 0 ].ToVec3( ) * position, axes[ 1 ].ToVec3( ) * position );
 		}
-		if ( terrain != NULL ) {
+		float coverage = 0.0f;
+		if ( terrain != NULL && surface.type == MST_PLANAR ) {
+			// RBSP batches coplanar faces with separate UV islands. Only the
+			// portion inside this source hull can establish this side's basis.
+			if ( uint64_t( terrain->sides.Num( ) ) > settings.geometry.limits.maximumReferences - report.references ) {
+				report.error		  = MAP_GEOMETRY_ERROR;
+				report.geometry.error = GEOMETRY_WORK_LIMIT;
+				return false;
+			}
+			report.references += terrain->sides.Num( );
+			idWinding footprint;
+			for ( int j = 0; j < 3; ++j ) {
+				const idVec3 point( points[ j ].xyz[ 0 ], points[ j ].xyz[ 1 ], points[ j ].xyz[ 2 ] );
+				const idVec3 facing( points[ j ].normal[ 0 ], points[ j ].normal[ 1 ], points[ j ].normal[ 2 ] );
+				if ( idMath::Fabs( normal * point - side.plane.distance ) > planeTolerance || facing * normal <= 0 ) {
+					break;
+				}
+				footprint.AddPoint( point );
+			}
+			if ( footprint.GetNumPoints( ) != 3 ) {
+				continue;
+			}
+			for ( int j = 0; j < terrain->sides.Num( ); ++j ) {
+				const bspPlane_t &bound = terrain->sides[ j ].plane;
+				const idVec3	  outward( bound.normal[ 0 ], bound.normal[ 1 ], bound.normal[ 2 ] );
+				if ( &terrain->sides[ j ] != &side &&
+					 !footprint.ClipInPlace( idPlane( -outward, -bound.distance ), 0.0f ) ) {
+					break;
+				}
+			}
+			if ( footprint.GetNumPoints( ) < 3 ) {
+				continue;
+			}
+			coverage = footprint.GetArea( );
+			if ( coverage <= largest ) {
+				continue;
+			}
+		} else if ( terrain != NULL ) {
 			idVec3 center  = vec3_origin;
 			int	   onPlane = 0;
 			for ( int j = 0; j < 3; ++j ) {
@@ -7835,7 +7872,7 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			}
 		}
 		idMat2		edges( xy[ 1 ] - xy[ 0 ], xy[ 2 ] - xy[ 0 ] );
-		const float area = idMath::Fabs( edges.Determinant( ) );
+		const float area = coverage > 0.0f ? coverage : idMath::Fabs( edges.Determinant( ) );
 		if ( area <= largest || !edges.InverseSelf( ) ) {
 			continue;
 		}
@@ -8248,6 +8285,12 @@ static siblingUV_t SiblingMaterialUV( const idMaterial *material ) {
 static bool TexturedBrushSide( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
 							   const bspSurface_t &surface, float matrix[ 2 ][ 3 ], const mapSettings_t &settings,
 							   mapReport_t &report ) {
+	if ( settings.academyScene && surface.type == MST_PLANAR ) {
+		if ( side.source.surface != 0 && BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) ) {
+			return settings.brushSiblings->Match( bsp, hull, side, matrix, settings, report );
+		}
+		return report.error == MAP_OK && BrushTextureMatrix( bsp, side, surface, matrix, settings, report, &hull );
+	}
 	if ( surface.type == MST_TRIANGLE_SOUP ) {
 		return BrushTextureMatrix( bsp, side, surface, matrix, settings, report, &hull );
 	}
