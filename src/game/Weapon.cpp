@@ -4133,6 +4133,12 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 			ammoClip -= ammoCost;
 		}
 
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_SHOT slot=%d frame=%d weapon=%d alt=%d cost=%d remaining=%d projectiles=%d\n",
+							  owner->entityNumber, gameLocal.framenum, owner->GetCurrentWeapon( ), altAttack, required,
+							  AmmoAvailable( ), num_attacks );
+		}
+
 		// wake up nearby monsters
 		if ( !gameLocal.isClient && !wfl.silent_fire ) {
 			gameLocal.AlertAI( owner );
@@ -4409,6 +4415,10 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 		
 		// Increment the projectile launch count and let the derived classes
 		// mess with it if they want.
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_LAUNCH slot=%d weapon=%d spawn=%d\n", owner->entityNumber,
+							  owner->GetCurrentWeapon( ), gameLocal.GetSpawnId( proj ) );
+		}
 		OnLaunchProjectile ( proj );
 	}
 }

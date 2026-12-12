@@ -20,6 +20,5 @@ protected:
 	void OnLaunchProjectile( idProjectile *projectile ) override;
 
 private:
-	int weaponChargeTime = -1;
 	int firingCharge = 0;
 };

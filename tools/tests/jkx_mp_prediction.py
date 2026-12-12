@@ -149,6 +149,13 @@ def run(args):
                 if args.push and i == 2:
                     actions = "_impulse54\nwaitMsec 1600\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.charge:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                for slot, trigger in ((0, "Zoom"), (4, "Attack"), (6, "Zoom")):
+                    probe = "in_presentationViewProbe" + trigger
+                    commands += [f"_impulse{slot}", "waitMsec 1400", f"set {probe} 1", "waitMsec 870",
+                                 f"set {probe} 0", "waitMsec 1300"]
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.respawn:
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 600\nkill\nwaitMsec 4500\n"
@@ -175,6 +182,28 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.charge:
+            shots = []
+            for trace in (path, log):
+                data = trace.read_text(errors="replace")
+                releases = re.findall(
+                    r"JKX_SHOT slot=0 frame=(\d+) weapon=(\d+) alt=(\d+) cost=(\d+) remaining=(\d+) projectiles=(\d+)", data)
+                if [(slot, alt) for _, slot, alt, *_ in releases] != [("0", "1"), ("4", "0"), ("6", "1")]:
+                    raise RuntimeError(f"Missing or duplicate charge releases on {trace}: {releases}")
+                shots.append([release[1:] for release in releases])
+                for frame, slot, _, _, _, count in releases:
+                    starts = re.findall(rf"JKX_TRIGGER slot=0 .*?weapon={slot} .*?charge=(\d+)", data)
+                    if not starts:
+                        raise RuntimeError(f"No charge for weapon {slot} on {trace}")
+                    launches = re.findall(rf"JKX_LAUNCH slot=0 weapon={slot} spawn=(\d+)", data)
+                    expected = int(count) if trace == log else 0
+                    if len(launches) != expected or len(set(launches)) != expected:
+                        raise RuntimeError(f"Unexpected launches on {trace}: {launches}")
+                    print(trace.parents[2].name, slot, "charge start", starts[0], starts[-1], "release", frame)
+            if shots[0] != shots[1]:
+                raise RuntimeError(f"Charge costs or pellet counts disagree: {shots}")
+            print("Charge checks passed. Closing loopback.")
+            return
         if args.reconnect:
             states = re.findall(r"MP_PLAYER slot=0 .*?spectating=(\d+)", path.read_text(errors="replace"))
             joins = log.read_text(errors="replace").split("client 0 connected.")
@@ -247,6 +276,7 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--push", action="store_true")
+    scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
