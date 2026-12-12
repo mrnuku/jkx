@@ -645,6 +645,7 @@ idGameLocal::Clear
 ============
 */
 void idGameLocal::Clear( void ) {
+	gameTitle = jkx::TITLE_UNSET;
 	int i;
 
 	serverInfo.Clear();
@@ -1387,7 +1388,7 @@ the session may have written some data to the file already
 // RAVEN BEGIN
 // mekberg: added saveTypes
 // Checked before any JKX object state is decoded.
-static const int SAVE_LAYOUT = 0x4a4b5814;
+static const int SAVE_LAYOUT = 0x4a4b5815;
 
 void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 // RAVEN END
@@ -1421,6 +1422,7 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 			jkxWeaponSaber::StorePlayerStyle( GetLocalPlayer( )->spawnArgs );
 		}
 		savegame.WriteInt( SAVE_LAYOUT );
+		savegame.WriteInt( gameTitle );
 		jk2::SaveAlertEvents( savegame );
 		jk2::SaveSquads( savegame );
 	}
@@ -1704,6 +1706,9 @@ const idDict &idGameLocal::GetPersistentPlayerInfo( int clientNum ) {
 	if ( ent && ent->IsType( idPlayer::GetClassType() ) ) {
 // RAVEN END
 		static_cast<idPlayer *>(ent)->SavePersistantInfo();
+		if ( gameTitle != jkx::TITLE_UNSET ) {
+			persistentPlayerInfo[ clientNum ].Set( "mission_title", jkx::GameTitleName( gameTitle ) );
+		}
 	}
 
 	return persistentPlayerInfo[ clientNum ];
@@ -2367,8 +2372,24 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 // RAVEN END
 		mapResolveMsec = Sys_Milliseconds() - phaseStartMsec;
 	}
-	mapFileName = mapFile->GetName();
-	
+	const idDict		  &mission = mapFile->GetEntity( 0 )->epairs;
+	const jkx::gameTitle_t mapTitle =
+		isMultiplayer ? jkx::TITLE_UNSET : jkx::ParseGameTitle( mission.GetString( "title" ) );
+	if ( gameTitle != jkx::TITLE_UNSET && gameTitle != mapTitle ) {
+		Error( "Saved title %s does not match map %s", jkx::GameTitleName( gameTitle ), mapName );
+	}
+	gameTitle = mapTitle;
+	if ( gameTitle != jkx::TITLE_UNSET ) {
+		Printf( "Mission title %s map %s\n", jkx::GameTitleName( gameTitle ), mapName );
+		for ( int i = 0; i < MAX_CLIENTS; ++i ) {
+			const char *from = persistentPlayerInfo[ i ].GetString( "mission_title" );
+			if ( *from && jkx::ParseGameTitle( from ) != gameTitle ) {
+				persistentPlayerInfo[ i ].Clear( );
+			}
+		}
+	}
+	mapFileName = mapFile->GetName( );
+
 	assert(!idStr::Cmp(mapFileName, mapFile->GetName()));
 	
 // RAVEN BEGIN
@@ -2500,7 +2521,7 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		gravity.Set( 0, 0, -g_mp_gravity.GetFloat() );
 	} else {
 		const idDict &worldArgs = mapFile->GetEntity( 0 )->epairs;
-		if ( idStr::Icmp( worldArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		if ( gameTitle != jkx::TITLE_UNSET ) {
 			gravityBeforeOutcastMap = g_gravity.GetString( );
 			g_gravity.SetFloat( worldArgs.GetFloat( "gravity", "800" ) );
 		}
@@ -3326,6 +3347,14 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 			program.Restart( );
 			return false;
 		}
+		int title;
+		savegame.ReadInt( title );
+		if ( title < jkx::TITLE_UNSET || title > jkx::GAME_JK3 ) {
+			Warning( "Invalid saved mission title %d", title );
+			program.Restart( );
+			return false;
+		}
+		gameTitle = static_cast<jkx::gameTitle_t>( title );
 		jk2::RestoreAlertEvents( savegame );
 		jk2::RestoreSquads( savegame );
 	}
@@ -3866,6 +3895,7 @@ idGameLocal::MapShutdown
 ============
 */
 void idGameLocal::MapShutdown( void ) {
+	gameTitle = jkx::TITLE_UNSET;
 	if ( !gravityBeforeOutcastMap.IsEmpty( ) ) {
 		g_gravity.SetString( gravityBeforeOutcastMap.c_str( ) );
 		gravityBeforeOutcastMap.Clear( );

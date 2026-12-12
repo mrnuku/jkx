@@ -284,6 +284,7 @@ public:
 
 	rvViewWeapon*		GetViewModel				( void ) const;
 	idAnimatedEntity*	GetWorldModel				( void ) const;
+	jkx::gameTitle_t GetGameTitle( ) const;
 	idPlayer*			GetOwner					( void ) const;
 	const char *		GetIcon						( void ) const;
 	renderLight_t&		GetLight					( int light );

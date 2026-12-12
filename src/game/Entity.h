@@ -207,7 +207,9 @@ public:
 
 	const char *			GetEntityDefName( void ) const;
 	void					SetName( const char *name );
-	const char *			GetName( void ) const;
+	jkx::gameTitle_t GetGameTitle( ) const;
+	void InheritGameTitle( const idEntity *source );
+	const char *GetName( void ) const;
 	virtual void			UpdateChangeableSpawnArgs( const idDict *source );
 
 							// clients generate views based on all the player specific options,

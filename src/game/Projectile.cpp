@@ -308,6 +308,7 @@ idProjectile::Create
 ================
 */
 void idProjectile::Create( idEntity* _owner, const idVec3 &start, const idVec3 &dir, idEntity* ignore, idEntity* extraPassEntity ) {
+	InheritGameTitle( _owner );
 	idDict		args;
 	idStr		shaderName;
 	idVec3		light_color;

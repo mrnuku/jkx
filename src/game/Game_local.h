@@ -2,6 +2,7 @@
 #define	__GAME_LOCAL_H__
 
 #include "../framework/PresentationClock.h"
+#include "jkx/GameTitle.h"
 #include "../framework/PresentationLook.h"
 #include "../framework/ControllerAimAssist.h"
 
@@ -783,6 +784,7 @@ public:
 // RAVEN END
 
 	gameType_t				gameType;
+	jkx::gameTitle_t		gameTitle = jkx::TITLE_UNSET;
 	bool					isMultiplayer;			// set if the game is run in multiplayer mode
 
 	// openQ4 (CORE-07): the mode the engine loaded this module for (gameImport_t::mode),
