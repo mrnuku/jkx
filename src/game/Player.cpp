@@ -10909,7 +10909,7 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 		old = bobCycle;
 		bobCycle = (int)( old + bobmove * gameLocal.GetMSec() ) & 255;
 		if ( UsesJediMovementBounds( ) && ( ( ( old + 64 ) ^ ( bobCycle + 64 ) ) & 128 ) ) {
-			jk2::PlayerFootstepAlert( *this );
+			jkx::PlayerFootstepAlert( *this );
 		}
 		bobFoot = ( bobCycle & 128 ) >> 7;
 		bobfracsin = idMath::Fabs( idMath::Sin( ( bobCycle & 127 ) / 127.0 * idMath::PI ) );
@@ -11265,7 +11265,7 @@ void idPlayer::UpdateViewAngles( void ) {
 	UpdateBenchmarkViewSweep();
 
 	if ( UsesJediMovementBounds( ) ) {
-		jk2::RecordSightTurn( *this, previous, viewAngles );
+		jkx::RecordSightTurn( *this, previous, viewAngles );
 	}
 	UpdateDeltaViewAngles( viewAngles );
 

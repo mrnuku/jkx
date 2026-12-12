@@ -70,11 +70,14 @@ static bool CheckSquadPointChoices( ) {
 		 !AllowsSquadWeapon( weapon_t::WP_BRYAR_PISTOL ) || !AllowsSquadWeapon( weapon_t::WP_NONE ) ) {
 		return false;
 	}
-	if ( SquadEnemyContact( 10100, 100 ) != enemyContact_t::ENGAGED ||
-		 SquadEnemyContact( 10101, 100 ) != enemyContact_t::SCOUT ||
-		 SquadEnemyContact( 180100, 100 ) != enemyContact_t::SCOUT ||
-		 SquadEnemyContact( 180101, 100 ) != enemyContact_t::DISSOLVE ||
-		 SquadEnemyContact( 180101, 180100 ) != enemyContact_t::ENGAGED ) {
+	if ( jkx::SquadEnemyContact( 7100, 100, true ) != jkx::enemyContact_t::ENGAGED ||
+		 jkx::SquadEnemyContact( 7101, 100, true ) != jkx::enemyContact_t::SCOUT ||
+		 jkx::SquadEnemyContact( 180101, 100, true ) != jkx::enemyContact_t::DISSOLVE ||
+		 jkx::SquadEnemyContact( 10100, 100, false ) != jkx::enemyContact_t::ENGAGED ||
+		 jkx::SquadEnemyContact( 10101, 100, false ) != jkx::enemyContact_t::SCOUT ||
+		 jkx::SquadEnemyContact( 180100, 100, false ) != jkx::enemyContact_t::SCOUT ||
+		 jkx::SquadEnemyContact( 180101, 100, false ) != jkx::enemyContact_t::DISSOLVE ||
+		 jkx::SquadEnemyContact( 180101, 180100, false ) != jkx::enemyContact_t::ENGAGED ) {
 		return false;
 	}
 	bool retreat = false;
@@ -878,8 +881,8 @@ static bool CheckFailedStrafe( ) {
 }
 
 struct AlertSample {
-	jk2::alertType_t  type;
-	jk2::alertLevel_t level;
+	jkx::alertType_t  type;
+	jkx::alertLevel_t level;
 	float			  radius;
 	float			  distanceSquared;
 	bool			  needLOS;
@@ -910,8 +913,8 @@ struct AlertListener {
 };
 
 static bool CheckAlertSenses( ) {
-	using jk2::alertType_t;
-	using jk2::alertLevel_t;
+	using jkx::alertType_t;
+	using jkx::alertLevel_t;
 	const AlertListener listener = { 10, 20 };
 	AlertSample			events[] = {
 		{ alertType_t::SOUND, alertLevel_t::DISCOVERED, 10, 100, false, false, false },
@@ -919,27 +922,27 @@ static bool CheckAlertSenses( ) {
 		{ alertType_t::SIGHT, alertLevel_t::DANGER, 20, 400, false, true, true },
 		{ alertType_t::SIGHT, alertLevel_t::DANGER, 20, 400, false, true, true },
 	};
-	if ( jk2::BestAlertEvent( listener, events, 0 ) != -1 || jk2::BestAlertEvent( listener, events, 2 ) != 0 ||
-		 jk2::BestAlertEvent( listener, events, 4 ) != 3 ) {
+	if ( jkx::BestAlertEvent( listener, events, 0 ) != -1 || jkx::BestAlertEvent( listener, events, 2 ) != 0 ||
+		 jkx::BestAlertEvent( listener, events, 4 ) != 3 ) {
 		return false;
 	}
 	events[ 3 ].hasOwner = false;
 	events[ 2 ].hasOwner = false;
-	if ( jk2::BestAlertEvent( listener, events, 4, -1, alertLevel_t::DISCOVERED, true ) != 0 ||
-		 jk2::BestAlertEvent( listener, events, 4, -1, alertLevel_t::DANGER, true ) != -1 ) {
+	if ( jkx::BestAlertEvent( listener, events, 4, -1, alertLevel_t::DISCOVERED, true ) != 0 ||
+		 jkx::BestAlertEvent( listener, events, 4, -1, alertLevel_t::DANGER, true ) != -1 ) {
 		return false;
 	}
 	events[ 3 ].inView	= false;
 	events[ 2 ].visible = false;
 	events[ 0 ].needLOS = true;
-	if ( jk2::BestAlertEvent( listener, events, 4 ) != 1 ) {
+	if ( jkx::BestAlertEvent( listener, events, 4 ) != 1 ) {
 		return false;
 	}
 	events[ 1 ].radius			= 19;
 	events[ 0 ].visible			= true;
 	events[ 0 ].radius			= 11;
 	events[ 0 ].distanceSquared = 101;
-	return jk2::BestAlertEvent( listener, events, 4 ) == -1;
+	return jkx::BestAlertEvent( listener, events, 4 ) == -1;
 }
 
 static bool CheckLockInput( ) {

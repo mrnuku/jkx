@@ -106,10 +106,10 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 				soundRadius			 = radius * 0.5f;
 				sightRadius			 = radius * 2.0f;
 			}
-			jk2::AddAlertEvent( *owner.GetEntity( ), collision.endpos, soundRadius, jk2::alertLevel_t::DISCOVERED,
-								jk2::alertType_t::SOUND );
-			jk2::AddAlertEvent( *owner.GetEntity( ), collision.endpos, sightRadius, jk2::alertLevel_t::DISCOVERED,
-								jk2::alertType_t::SIGHT );
+			jkx::AddAlertEvent( *owner.GetEntity( ), collision.endpos, soundRadius, jkx::alertLevel_t::DISCOVERED,
+								jkx::alertType_t::SOUND );
+			jkx::AddAlertEvent( *owner.GetEntity( ), collision.endpos, sightRadius, jkx::alertLevel_t::DISCOVERED,
+								jkx::alertType_t::SIGHT );
 		}
 		const idMat3 mount	  = tripMine ? normal.ToMat3( ) : idMat3( tangent, normal.Cross( tangent ), normal );
 		GetPhysics( )->SetAxis( mount );

@@ -39,8 +39,8 @@ void jkxWeaponBaton::Strike( ) {
 	const idVec3 direction = owner->viewAngles.ToForward( );
 	jkxWeaponFire::FireStunBaton( *owner, start, direction );
 	owner->WeaponFireFeedback( &spawnArgs );
-	jk2::AddAlertEvent( *owner, start, 256.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SOUND );
-	jk2::AddAlertEvent( *owner, start, 512.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SIGHT, false, 20.0f );
+	jkx::AddAlertEvent( *owner, start, 256.0f, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SOUND );
+	jkx::AddAlertEvent( *owner, start, 512.0f, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SIGHT, false, 20.0f );
 	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_STUN_BATON, false ).fireTime;
 	weaponPresentation.Fired( *owner, spawnArgs, false, start, owner->viewAngles.ToMat3( ),
 							  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );

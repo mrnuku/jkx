@@ -2,7 +2,7 @@
 
 #include "AlertSenses.h"
 
-namespace jk2 {
+namespace jkx {
 
 struct alertEvent_t {
 	idVec3		 position;

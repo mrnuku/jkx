@@ -62,19 +62,26 @@ enum combatPointFlags_t {
 	CP_RETREAT		  = 131072
 };
 
+} // namespace jk2
+
+namespace jkx {
 enum class enemyContact_t {
 	ENGAGED,
 	SCOUT,
 	DISSOLVE
 };
 
-inline enemyContact_t SquadEnemyContact( int now, int lastSeen ) {
+inline enemyContact_t SquadEnemyContact( int now, int lastSeen, bool academy ) {
 	if ( lastSeen < now - 180000 ) {
 		return enemyContact_t::DISSOLVE;
 	}
-	return lastSeen < now - 10000 ? enemyContact_t::SCOUT : enemyContact_t::ENGAGED;
+	const int scoutDelay = academy ? 7000 : 10000;
+	return lastSeen < now - scoutDelay ? enemyContact_t::SCOUT : enemyContact_t::ENGAGED;
 }
 
+} // namespace jkx
+
+namespace jk2 {
 // AI_ValidateGroupMember excludes these weapons among those carried by JKX infantry.
 inline bool AllowsSquadWeapon( weapon_t weapon ) {
 	return weapon != weapon_t::WP_SABER && weapon != weapon_t::WP_THERMAL && weapon != weapon_t::WP_DISRUPTOR;

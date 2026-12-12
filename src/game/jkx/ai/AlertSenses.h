@@ -1,7 +1,7 @@
 #pragma once
 
-// Selection rules from Raven's Outcast SP NPC_senses.cpp, G_CheckAlertEvents.
-namespace jk2 {
+// Raven NPC_senses.cpp, shared G_CheckAlertEvents selection for ordinary listeners.
+namespace jkx {
 
 enum class alertLevel_t {
 	MINOR,

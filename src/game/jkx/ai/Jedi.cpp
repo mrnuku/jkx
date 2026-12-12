@@ -1166,8 +1166,8 @@ bool jkxJedi::FindFollowerEnemy( ) {
 	idActor	  *opponent	  = static_cast<idActor *>( NearestVisibleEnemy( true ) );
 	bool	   fromAlert  = false;
 	if ( !opponent && !spawnArgs.GetBool( "ignore_alerts" ) ) {
-		const jk2::alertEvent_t *event = jk2::CheckAlertEvents( *this );
-		if ( event && event->level >= jk2::alertLevel_t::SUSPICIOUS ) {
+		const jkx::alertEvent_t *event = jkx::CheckAlertEvents( *this );
+		if ( event && event->level >= jkx::alertLevel_t::SUSPICIOUS ) {
 			spawnArgs.SetInt( "lastAlertID", event->id );
 			idEntityPtr<idEntity> source;
 			source.SetSpawnId( event->ownerSpawnId );
@@ -1175,7 +1175,7 @@ bool jkxJedi::FindFollowerEnemy( ) {
 			fromAlert = opponent != NULL;
 			if ( fromAlert && DebugActions( ) ) {
 				gameLocal.Printf( "JEDI_FOLLOW_ALERT actor=%s id=%d sense=%s radius=%.1f position=%s\n", GetName( ),
-								  event->id, event->type == jk2::alertType_t::SOUND ? "sound" : "sight", event->radius,
+								  event->id, event->type == jkx::alertType_t::SOUND ? "sound" : "sight", event->radius,
 								  event->position.ToString( 1 ) );
 			}
 		}
@@ -4574,7 +4574,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 	}
 	spawnArgs.SetVector( "npc_saber_position", position );
 	if ( !spawnArgs.GetBool( "saberReturningUnlit" ) ) {
-		jk2::ThrownSaberAlert( *this, position, MaxBladeLength( ) );
+		jkx::ThrownSaberAlert( *this, position, MaxBladeLength( ) );
 	}
 	if ( !brush && DeflectThrownHilt( hit, position ) ) {
 		DropThrownHilt( position, travel * speed );
@@ -5879,9 +5879,9 @@ void jkxJedi::ThinkNPC( ) {
 			}
 			idEntity *target = player && CheckAmbushPlayer( *player ) ? player : NULL;
 			if ( !target ) {
-				const jk2::alertEvent_t *event = jk2::CheckAlertEvents( *this );
+				const jkx::alertEvent_t *event = jkx::CheckAlertEvents( *this );
 				idEntityPtr<idEntity>	 source;
-				if ( event && event->level >= jk2::alertLevel_t::DANGER && source.SetSpawnId( event->ownerSpawnId ) ) {
+				if ( event && event->level >= jkx::alertLevel_t::DANGER && source.SetSpawnId( event->ownerSpawnId ) ) {
 					idEntity *entity = source.GetEntity( );
 					if ( entity && entity->IsType( idActor::Type ) && static_cast<idActor *>( entity )->team == team ) {
 						target = entity;

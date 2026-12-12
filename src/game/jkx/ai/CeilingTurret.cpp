@@ -273,10 +273,10 @@ void jkxCeilingTurret::Think( ) {
 				gameLocal.Printf( "TURRET_ACQUIRE t=%d actor=%s target=%s ready=%d interval=%d\n", gameLocal.time,
 								  GetName( ), target->GetName( ), nextFireCheck, shotInterval );
 			}
-			jk2::AddAlertEvent( *target, GetPhysics( )->GetOrigin( ), 256, jk2::alertLevel_t::DISCOVERED,
-								jk2::alertType_t::SOUND );
-			jk2::AddAlertEvent( *target, GetPhysics( )->GetOrigin( ), 512, jk2::alertLevel_t::DISCOVERED,
-								jk2::alertType_t::SIGHT, false, 20.0f );
+			jkx::AddAlertEvent( *target, GetPhysics( )->GetOrigin( ), 256, jkx::alertLevel_t::DISCOVERED,
+								jkx::alertType_t::SOUND );
+			jkx::AddAlertEvent( *target, GetPhysics( )->GetOrigin( ), 512, jkx::alertLevel_t::DISCOVERED,
+								jkx::alertType_t::SIGHT, false, 20.0f );
 			const char *group = spawnArgs.GetString( "source_target2" );
 			if ( group[ 0 ] ) {
 				ActivateNamedTargets( group, GetName( ), this );
