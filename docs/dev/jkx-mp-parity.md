@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Frame-by-frame held contact
+
+At 50 ms a body hit preceded a clash by one tick, exposing an incorrect fixture assumption that both attackers were still eligible. The schedule check now accounts for confirmed wound deadlines. The rerun matched at 20064–20414 with 78 and 94 ms remaining. At 100 ms one-way latency, 10 ms jitter and 2% loss, the paired cuts traced every 16 ms from 21472 through contact at 21552. Both owners reconciled at 21872, 30 ms before expiry. The 150 ms run confirmed a clash at 21584 and both clients drew it. Exact owner recoil still failed with confirmations at 22000 and 22016, after expiry at 21934. Both were ready on the next sample. The 100 ms idle fixture delivered 13 hits for 5 each, spaced 208 ms apart (superseding the 256 ms observation). Body damage replicated 100 to 40 to 35 to -25. Both clients matched the circular tap release at 38688–39028. All five automated checks passed. The staged SP loading and HUD smoke produced 27 fresh captures across Yavin1b, Pit2, Kejim Post and Pit. This does not qualify SP saber combat.
+
 ## Recoil receipt and expiry diagnosis
 
 The 150 ms mutual probe at 21120–21470 failed exact owner timing. Slot zero saw the ordinary return, then correction 98 ms after expiry. Slot one predicted the right response 16 ms late and received confirmation 82 ms after expiry. Both next-frame poses were ready without stale attacks. The fixture checks cleanup independently and still fails both timing assertions. At 50 and 100 ms the fresh runs instead failed the contact prerequisite. Both damaged bodies. At 100 ms the hilts passed within two units at 20384, between staggered tests at 20368 and 20416. This is a separate scheduling discrepancy.

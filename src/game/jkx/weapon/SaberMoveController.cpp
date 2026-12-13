@@ -1746,12 +1746,10 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	const char		  *clip = pose->AnimFullName( );
 	blade.specialAttack		= SaberInSpecialAttack( clip );
 	blade.readyNoKill		= current == LS_READY;
-	blade.due				= continuous && gameLocal.time - lastPassTime >= 50;
-	if ( actor.IsType( jkxMultiplayerPlayer::Type ) ) {
-		// A remote model can be bound several frames after the server spawned it.
-		// Anchor the existing 50 ms sweep interval to simulation frames on both peers.
-		blade.due = continuous && SaberSweepFrame( gameLocal.framenum, gameLocal.GetMSec( ), actor.entityNumber );
-	}
+	// JK2MP G_RunFrame calls WP_SaberPositionUpdate for every active client.
+	// Keep the previous pose even when CheckSaberDamage is on cooldown.
+	const bool multiplayer = actor.IsType( jkxMultiplayerPlayer::Type );
+	blade.due			   = continuous && ( multiplayer || gameLocal.time - lastPassTime >= 50 );
 	blade.posePower =
 		PowerLevelForSaberAnim( clip, blade.specialAttack, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) );
 	blade.power = blade.posePower;
@@ -1772,8 +1770,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		}
 	}
 	blade.baseDamage = AdjustSaberDamage( actor, blade.baseDamage );
-	if ( actor.IsType( jkxMultiplayerPlayer::Type ) &&
-		 ( !gameLocal.isClient || static_cast<idPlayer &>( actor ).IsLocalClient( ) ) ) {
+	if ( multiplayer && ( !gameLocal.isClient || static_cast<idPlayer &>( actor ).IsLocalClient( ) ) ) {
 		blade.baseDamage =
 			blade.due ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage( current, style ) : 0;
 	}
@@ -1781,6 +1778,9 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		passBase	 = base;
 		passTip		 = tip;
 		lastPassTime = gameLocal.time;
+	}
+	if ( multiplayer && blade.baseDamage <= 0 ) {
+		blade.due = false;
 	}
 }
 

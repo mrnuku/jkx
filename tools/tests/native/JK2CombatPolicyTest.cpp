@@ -68,8 +68,21 @@ static_assert( !jkx::MindTrickBit( -1 ) && !jkx::MindTrickBit( 32 ) );
 static_assert( !jkx::SaberLockMode( false, false ) );
 static_assert( jkx::SaberLockMode( true, false ) );
 static_assert( jkx::SaberLockMode( false, true ) );
-static_assert( jkx::SaberSweepFrame( 101, 16, 1 ) && jkx::SaberSweepFrame( 105, 16, 1 ) &&
-			   !jkx::SaberSweepFrame( 104, 16, 1 ) && jkx::SaberSweepFrame( 105, 10, 5 ) );
+
+// Both owners can test the same strike on consecutive ticks until contact.
+constexpr bool CheckMutualSweep( ) {
+	int idleWound = 0;
+	for ( int t = 20288; t <= 20384; t += 16 ) {
+		if ( jkx::SaberTraceDamage( jkx::LS_A_R2L, 2, t, 0, idleWound ) != 60 ) {
+			return false;
+		}
+	}
+	const int wound = jkx::SaberWoundUntil( 20384, true );
+	return jkx::SaberTraceDamage( jkx::LS_A_R2L, 2, 20400, wound, idleWound ) == 5 &&
+		   jkx::SaberTraceDamage( jkx::LS_A_R2L, 2, 20416, wound, idleWound ) == 0;
+}
+
+static_assert( CheckMutualSweep( ) );
 static_assert( jkx::UnblockableCut( jkx::LS_A_JUMP_T__B_ ) && jkx::UnblockableCut( jkx::LS_A_BACKSTAB ) &&
 			   !jkx::UnblockableCut( jkx::LS_A_T2B ) );
 static_assert( jkx::SaberBounceReturn( jkx::SABER_T ) == jkx::LS_R_BL2TR );

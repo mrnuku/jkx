@@ -2,11 +2,6 @@
 #include "../weapon/SaberLock.h"
 
 namespace jkx {
-constexpr bool SaberSweepFrame( int frame, int tickMS, int slot ) {
-	const int interval = ( 50 + tickMS - 1 ) / tickMS;
-	return frame % interval == slot % interval;
-}
-
 // A committed windup changes phase on the first simulation tick at
 // or after its animation deadline, even when the snapshot arrives late.
 constexpr int SaberStrikeTick( int end, int now, int tick ) {
