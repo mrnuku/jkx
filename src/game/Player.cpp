@@ -21179,7 +21179,12 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	
 	bool weaponChange = ( idealWeapon != newIdealWeapon );
-	if ( gameLocal.clientAckSequence < clientIdealWeaponPredictFrame ) {
+	// JK2MP Pull can revoke a predicted slot. A weapon-selection ACK
+	// uses the server frame, which can trail the client's command frame.
+	// An unowned slot cannot remain selected while waiting for that ACK.
+	const bool lostWeapon =
+		idealWeapon >= 0 && !( inventory.weapons & ( 1 << idealWeapon ) ) && IsType( jkxMultiplayerPlayer::Type );
+	if ( !lostWeapon && gameLocal.clientAckSequence < clientIdealWeaponPredictFrame ) {
 		// we have predicted a weapon change, and sent a reliable message to the server about it
 		// but it has not been processed yet, so ignore what may be contradictory information here
 		weaponChange = false;

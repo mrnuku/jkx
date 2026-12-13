@@ -8,6 +8,7 @@
 #include "../weapon/DeployedCharge.h"
 #include "Player.h"
 #include "../jk2mp/Charge.h"
+#include "../weapon/ArsenalPickupPolicy.h"
 
 static idCVar d_predictionForceRank( "d_predictionForceRank", "0",
 									 CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT | CVAR_SERVERINFO,
@@ -1141,6 +1142,83 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 	gameLocal.pvs.FreeCurrentPVS( pvs );
 }
 
+// Only Q4 blaster and rocket ammo live in the SDK inventory. The other
+// reserves use the same keys as HoldCharge and the JKX snapshot extension.
+int jkxMultiplayerPlayer::WeaponReserve( int slot ) {
+	if ( slot == 1 || slot == 8 ) {
+		return inventory.ammo[ inventory.AmmoIndexForWeaponClass( spawnArgs.GetString( va( "def_weapon%d", slot ) ) ) ];
+	}
+	return spawnArgs.GetInt( ArsenalPickupPolicy( slot )->ammoKey );
+}
+
+void jkxMultiplayerPlayer::SetWeaponReserve( int slot, int amount ) {
+	if ( slot == 1 || slot == 8 ) {
+		inventory.ammo[ inventory.AmmoIndexForWeaponClass( spawnArgs.GetString( va( "def_weapon%d", slot ) ) ) ] =
+			amount;
+	} else {
+		spawnArgs.SetInt( ArsenalPickupPolicy( slot )->ammoKey, amount );
+	}
+}
+
+void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
+	const int slot = GetCurrentWeapon( );
+	if ( !jkx::TossQuantity( slot ) || !( inventory.weapons & ( 1 << slot ) ) ) {
+		return;
+	}
+	const int reserve = WeaponReserve( slot );
+	const int count	  = Min( reserve, jkx::TossQuantity( slot ) );
+	if ( count <= 0 ) {
+		return;
+	}
+	const char *pickup = spawnArgs.GetString( va( "def_toss%d", slot ) );
+	if ( !pickup[ 0 ] ) {
+		return;
+	}
+	idDict args;
+	args.SetInt( "tossOwner", gameLocal.GetSpawnId( this ) );
+	args.SetInt( "tossUntil", gameLocal.time + 1500 );
+	args.SetInt( "tossCount", count );
+	args.SetInt( "instance", GetInstance( ) );
+	idEntity *item = DropItem( pickup, args, velocity );
+	if ( !item ) {
+		return;
+	}
+	item->PostEventMS( &EV_Remove, 30000 );
+	SetWeaponReserve( slot, reserve - count );
+	if ( jkx::RemoveOnToss( slot, reserve - count ) ) {
+		inventory.weapons &= ~( 1 << slot );
+		if ( weapon ) {
+			weapon->EndAttack( );
+		}
+		jkxWeaponFire::OutOfAmmoChange( *this, jkxWeaponFire::Equipped( *this ) );
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_DISARM slot=%d weapon=%d count=%d reserve=%d owned=%d item=%d time=%d\n", entityNumber,
+						  slot, count, WeaponReserve( slot ), ( inventory.weapons >> slot ) & 1, item->entityNumber,
+						  gameLocal.time );
+	}
+}
+
+bool jkxMultiplayerPlayer::PickupDroppedWeapon( const idDict &args ) {
+	const int slot	= args.GetInt( "tossSlot" );
+	const int count = args.GetInt( "tossCount" );
+	if ( !gameLocal.isServer || health <= 0 || spectating || count <= 0 || !jkx::TossQuantity( slot ) ||
+		 !jkx::CanGrabToss( args.GetInt( "tossOwner" ), gameLocal.GetSpawnId( this ), args.GetInt( "tossUntil" ),
+							gameLocal.time ) ) {
+		return false;
+	}
+	const int maximum =
+		slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" ) : ArsenalPickupPolicy( slot )->maximum;
+	const int reserve = WeaponReserve( slot );
+	inventory.weapons |= 1 << slot;
+	SetWeaponReserve( slot, Max( reserve, Min( maximum, reserve + count ) ) );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_RECLAIM slot=%d weapon=%d before=%d reserve=%d time=%d\n", entityNumber, slot, reserve,
+						  WeaponReserve( slot ), gameLocal.time );
+	}
+	return true;
+}
+
 void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull ) {
 	const int defense = jkx::ThrowDefense( target.ForceRank( pull ? "force_pull_level" : "force_push_level" ),
 										   target.usercmd.forwardmove || target.usercmd.rightmove );
@@ -1151,6 +1229,12 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 	}
 	idVec3		dir		 = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
 	const float distance = dir.Normalize( );
+	if ( pull && distance <= 256.0f &&
+		 jkx::CanPullWeapon( rank, counter, distance, 1 + gameLocal.random.RandomInt( 10 ) ) ) {
+		idVec3 direction = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 64 ) - target.GetPhysics( )->GetOrigin( );
+		direction.Normalize( );
+		target.TossClientWeapon( direction * 500.0f );
+	}
 	if ( jkx::ThrowKnockdown( rank, defense, distance ) &&
 		 ( target.predicted.hand != jkx::handExtend_t::Knockdown || target.predicted.handUntil <= gameLocal.time ) ) {
 		target.predicted.counterGesture = true;

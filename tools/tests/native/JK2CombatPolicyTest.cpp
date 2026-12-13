@@ -28,6 +28,17 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 
+static_assert( jkx::CanPullWeapon( 1, 0, 256, 3 ) && !jkx::CanPullWeapon( 1, 0, 256, 4 ) );
+static_assert( jkx::CanPullWeapon( 2, 1, 256, 7 ) && !jkx::CanPullWeapon( 2, 1, 256, 8 ) );
+static_assert( jkx::CanPullWeapon( 3, 2, 256, 10 ) && !jkx::CanPullWeapon( 3, 3, 256, 1 ) );
+static_assert( !jkx::CanPullWeapon( 3, 0, 257, 1 ) );
+static_assert( !jkx::TossQuantity( 0 ) && !jkx::TossQuantity( 2 ) && !jkx::TossQuantity( 12 ) );
+static_assert( jkx::TossQuantity( 1 ) == 100 && jkx::TossQuantity( 8 ) == 3 && jkx::TossQuantity( 9 ) == 4 );
+static_assert( !jkx::CanGrabToss( 5, 5, 1500, 1500 ) && jkx::CanGrabToss( 5, 5, 1500, 1501 ) &&
+			   jkx::CanGrabToss( 5, 6, 1500, 0 ) );
+static_assert( jkx::RemoveOnToss( 1, 200 ) && !jkx::RemoveOnToss( 9, 1 ) && jkx::RemoveOnToss( 10, 0 ) &&
+			   !jkx::RemoveOnToss( 11, 0 ) );
+
 static_assert( jkx::ThrowDefense( 1, true ) == 0 && jkx::ThrowDefense( 3, true ) == 2 );
 static_assert( jkx::ThrowSpeed( 1, 0, 96 ) == 188 && jkx::ThrowSpeed( 1, 1, 96 ) == 16 );
 static_assert( jkx::ThrowSpeed( 3, 1, 96 ) == 392 && jkx::ThrowSpeed( 3, 2, 96 ) == 85 );

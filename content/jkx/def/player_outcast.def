@@ -37,6 +37,106 @@ entityDef player_outcast_mp {
 	"ammo_thermal" "10"
 	"ammo_tripmine" "5"
 	"ammo_detpack" "5"
+	"def_toss1" "toss_item_e11"
+	"def_toss3" "toss_weapon_disruptor_pickup"
+	"def_toss4" "toss_weapon_bowcaster_pickup"
+	"def_toss5" "toss_weapon_repeater_pickup"
+	"def_toss6" "toss_item_demp2"
+	"def_toss7" "toss_weapon_flechette_pickup"
+	"def_toss8" "toss_weapon_rocket_pickup"
+	"def_toss9" "toss_ammo_thermal"
+	"def_toss10" "toss_ammo_tripmine"
+	"def_toss11" "toss_ammo_detpack"
 	"weapon_bits" "8191"
 	"current_weapon" "2"
+}
+
+entityDef toss_item_e11 {
+	"inherit" "item_e11"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "1"
+}
+
+entityDef toss_weapon_disruptor_pickup {
+	"inherit" "weapon_disruptor_pickup"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "3"
+}
+
+entityDef toss_weapon_bowcaster_pickup {
+	"inherit" "weapon_bowcaster_pickup"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "4"
+}
+
+entityDef toss_weapon_repeater_pickup {
+	"inherit" "weapon_repeater_pickup"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "5"
+}
+
+entityDef toss_item_demp2 {
+	"inherit" "item_demp2"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "6"
+}
+
+entityDef toss_weapon_flechette_pickup {
+	"inherit" "weapon_flechette_pickup"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "7"
+}
+
+entityDef toss_weapon_rocket_pickup {
+	"inherit" "weapon_rocket_pickup"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "8"
+}
+
+entityDef toss_ammo_thermal {
+	"inherit" "ammo_thermal"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "9"
+}
+
+entityDef toss_ammo_tripmine {
+	"inherit" "ammo_tripmine"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "10"
+}
+
+entityDef toss_ammo_detpack {
+	"inherit" "ammo_detpack"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "11"
 }

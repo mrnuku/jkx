@@ -1,6 +1,32 @@
 #pragma once
 
 namespace jkx {
+// JK2MP ForceThrow and TossClientWeapon. The draw is inclusive, 1..10.
+constexpr bool CanPullWeapon( int rank, int counter, float distance, int draw ) {
+	return rank >= 1 && rank <= 3 && counter < rank && distance <= 256.0f && draw >= 1 &&
+		   draw <= ( rank == 1	 ? 3
+					 : rank == 2 ? 7
+								 : 10 );
+}
+
+// These are JKX inventory slots, independent of the retail weapon enum.
+constexpr int TossQuantity( int slot ) {
+	return slot == 1 || ( slot >= 3 && slot <= 7 ) ? 100
+		   : slot == 9							   ? 4
+		   : slot == 8 || slot == 10 || slot == 11 ? 3
+												   : 0;
+}
+
+// BG_CanItemBeGrabbed accepts a dropped weapon even at full ammo.
+// G_RunItem clears the previous owner's restriction after its deadline.
+constexpr bool CanGrabToss( int owner, int player, int until, int now ) {
+	return owner != player || now > until;
+}
+
+constexpr bool RemoveOnToss( int slot, int remaining ) {
+	return TossQuantity( slot ) && slot != 11 && ( ( slot != 9 && slot != 10 ) || remaining == 0 );
+}
+
 // Raven ForceHeal and bg_pmove forcePowerNeeded. Only authority applies
 // the result to health. Both sides pay for the same accepted request.
 inline int ForceHeal( int rank, int health, int maximum, int &energy ) {

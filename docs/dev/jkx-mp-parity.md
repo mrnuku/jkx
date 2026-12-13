@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Force Pull and server-owned pickups
+
+The staged --disarm and --pull 3 runs used two clients at 100 ms latency, 10 ms jitter and 2% packet loss. A moving rank-three defender countered at rank two, lost the E-11 and retained 200 rounds. The server alone spawned and granted the pickup. The caster recovered to 300 and both authority and victim recorded slot 7 firing after the correction. A stationary rank-three counter retained the E-11 and both sides measured 17 units of displacement. Peak player baseline was 2951 of 4096 bits. Other tossed weapon types and delayed self-pickup have policy coverage only.
+
 ## Ranked saber flight and held jump
 
 Before correction the rank-one server fixture threw at rank three and jumped at rank two. The staged --mobility runs used ranks 1/2/3 with 100/50/150 ms latency respectively, 10 ms jitter and 2% loss. Server and owner observed 0/1/4 outbound steering updates, 80 energy immediately after launch, return and catch, then 127.07/221.41/415.56 units of vertical travel and 30/30/45 jump expenditure. The two-client --throw-guard run at 100 ms showed one BOTH_P1_S1_BR on the defender. Server return started at 128 ms and owner return at 144 ms. The largest player baseline was 3434 of 4096 bits.
