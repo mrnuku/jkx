@@ -99,6 +99,7 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( trickCancelTime );
 	msg.WriteLong( trickUntil );
 	msg.WriteLong( impulseSequence );
+	msg.WriteBits( medpac, 1 );
 	msg.WriteBits( style.saberAnimLevel, 2 );
 	msg.WriteBits( style.saberCycleQueue, 2 );
 	msg.WriteBits( scope.active, 1 );
@@ -169,6 +170,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	trickCancelTime		  = msg.ReadLong( );
 	trickUntil		= msg.ReadLong( );
 	impulseSequence		  = msg.ReadLong( );
+	medpac				  = msg.ReadBits( 1 ) != 0;
 	style.saberAnimLevel  = msg.ReadBits( 2 );
 	style.saberCycleQueue = msg.ReadBits( 2 );
 	scope.active	= msg.ReadBits( 1 ) != 0;
@@ -378,7 +380,12 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	idPlayer::ReadFromSnapshot( msg );
 	const int life = predicted.life;
 	const int previousShock = predicted.electrifyTime;
+	const int previousSequence = predicted.impulseSequence;
 	predicted.Read( msg );
+	if ( d_predictionLog.GetBool( ) && predicted.impulseSequence != previousSequence ) {
+		gameLocal.Printf( "JKX_ITEM_ACK slot=%d life=%d seq=%d medpac=%d hp=%d\n", entityNumber, predicted.life,
+						  predicted.impulseSequence, int( predicted.medpac ), health );
+	}
 	if ( d_predictionLog.GetBool( ) && ( predicted.rejected.jump || predicted.rejected.attack ) ) {
 		gameLocal.Printf( "JKX_VETO slot=%d life=%d frame=%d jump=%d attack=%d\n", entityNumber, predicted.life,
 						  gameLocal.framenum, predicted.rejected.jump, predicted.rejected.attack );
@@ -1234,7 +1241,7 @@ void jkxMultiplayerPlayer::PredictImpulse( int impulse ) {
 	} else {
 		predicted.impulseSequence++;
 		// Fault injection after acknowledgement exercises normal snapshot correction and replay.
-		if ( impulse != jkx::saberAttackCycleImpulse && predicted.impulseSequence == 1 &&
+		if ( impulse < jkx::saberAttackCycleImpulse && predicted.impulseSequence == 1 &&
 			 d_rejectFirstForceImpulse.GetBool( ) && d_predictionLog.GetBool( ) &&
 			 cvarSystem->GetCVarBool( "net_allowCheats" ) ) {
 			gameLocal.Printf( "JKX_REJECT slot=%d life=%d frame=%d impulse=%d energy=%d\n", entityNumber,
@@ -1280,7 +1287,38 @@ bool jkxMultiplayerPlayer::SaberBusy( ) const {
 		   static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Phase( ) != jkxSaberMoveController::PHASE_NONE;
 }
 
+bool jkxMultiplayerPlayer::PickupMedPack( ) {
+	if ( gameLocal.isClient || predicted.medpac || spectating || health <= 0 ) {
+		return false;
+	}
+	predicted.medpac = true;
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_MEDPAC_PICKUP slot=%d life=%d\n", entityNumber, predicted.life );
+	}
+	return true;
+}
+
+void jkxMultiplayerPlayer::UseMedPack( ) {
+	const int amount =
+		spectating || IsInVehicle( ) ? 0 : jkx::MedPackHeal( predicted.medpac, health, inventory.maxHealth );
+	if ( amount ) {
+		predicted.medpac = false;
+		if ( !gameLocal.isClient ) {
+			health += amount;
+			StartSound( "snd_medpac", SND_CHANNEL_ITEM, 0, true, NULL );
+		}
+	}
+	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+		gameLocal.Printf( "JKX_MEDPAC slot=%d life=%d time=%d amount=%d carried=%d hp=%d\n", entityNumber,
+						  predicted.life, gameLocal.time, amount, int( predicted.medpac ), health );
+	}
+}
+
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
+	if ( impulse == jkx::useBactaImpulse ) {
+		UseMedPack( );
+		return;
+	}
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 		gameLocal.Printf( "JKX_IMPULSE slot=%d time=%d impulse=%d energy=%d canThrow=%d ready=%d\n", entityNumber,
 						  gameLocal.time, impulse, predicted.forcePower, CanThrow( ), predicted.throwReady );

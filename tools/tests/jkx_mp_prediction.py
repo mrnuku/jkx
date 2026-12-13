@@ -24,7 +24,7 @@ def practice_wall(x, y, z, side):
         for a, b, c, d in planes) + "}\n}\n"
 
 
-def arena(source, walls=False, rear=False, fanout=False):
+def arena(source, walls=False, rear=False, fanout=False, bacta=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -47,6 +47,9 @@ def arena(source, walls=False, rear=False, fanout=False):
         result += ('{\n"classname" "info_player_deathmatch"\n'
                    f'"name" "duel_start_{i}"\n"origin" "{x+dx:g} {y+offset:g} {z:g}"\n'
                    f'"angle" "{angle}"\n' + '}\n')
+        if bacta:
+            result += ('{\n"classname" "bacta"\n'
+                       f'"name" "medpac_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
     return result
 
 
@@ -725,7 +728,7 @@ def run(args):
     try:
         rear = bool(args.rear and args.rear != "empty")
         walls = "front" if args.charge_guard else args.acrobatics
-        arena_name = MAP + ("_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
+        arena_name = MAP + ("_bacta" if args.bacta else "_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
         if args.lock:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
@@ -733,7 +736,7 @@ def run(args):
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, args.fanout))
+            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, args.fanout, args.bacta))
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
                                ["+dmap", "savePath", "noAAS", "shadowOpt", "1", arena_name, "+quit"])
@@ -745,7 +748,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = (2 if args.guard == "mutual" else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (2 if args.guard == "mutual" or args.bacta else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -825,6 +828,16 @@ def run(args):
                 if i == args.clients:
                     hold = 320 if args.lightning == 2 else 1600
                     commands.extend(["set in_forceProbe 2", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3200"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.bacta:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 1:
+                    (game / "bacta.cfg").write_text("waitMsec 100\nexec bacta.cfg\n")
+                    commands.extend(["exec bacta.cfg", "use_bacta", "waitMsec 3000", "use_bacta",
+                                     "waitMsec 1200", "use_bacta", "waitMsec 1200"])
+                else:
+                    commands.extend(["waitMsec 1400", "set in_forceProbe 2", "waitMsec 320",
+                                     "set in_forceProbe 0", "waitMsec 5500"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.charge_guard:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse11", "waitMsec 1500",
@@ -1110,6 +1123,12 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
+        if args.bacta:
+            victim = OUT / "client1/jkx"
+            pending = victim / "pending.cfg"
+            pending.write_text("echo BACTA_START\n")
+            pending.replace(victim / "bacta.cfg")
+            wait(jobs[1], victim / "logs/prediction.log", "PREDICT_END", server=server)
         if args.guard == "mutual":
             for peer in ("client1", "client2"):
                 pending = OUT / peer / "jkx/pending.cfg"
@@ -1397,6 +1416,29 @@ def run(args):
                         or (rise > 3) != (args.grip > 1)):
                     raise RuntimeError(f"Grip lift, recovery or damage failed {rise} {rows[-1]} expected {expected}")
                 print("Grip rise", rise, "HP", expected)
+            return
+        if args.bacta:
+            for role in ("server", "client1", "client2"):
+                data = (OUT / role / "jkx/logs/prediction.log").read_text(errors="replace")
+                uses = [tuple(map(int, row)) for row in re.findall(
+                    r"JKX_MEDPAC slot=0 life=\d+ time=\d+ amount=(\d+) carried=(\d+) hp=(\d+)", data)]
+                if role != "server":
+                    acks = re.findall(r"JKX_ITEM_ACK slot=0 life=\d+ seq=(\d+) medpac=(\d+) hp=(\d+)", data)
+                    if acks != [("1", "1", "100"), ("2", "0", "100"), ("3", "0", "100")]:
+                        raise RuntimeError(f"Bacta {role} acknowledgements {acks}")
+                    if "JKX_MEDPAC_PICKUP" in data:
+                        raise RuntimeError(f"Client granted a pickup in {role}")
+                if role == "client2":
+                    if uses:
+                        raise RuntimeError(f"Observer executed item use {uses}")
+                    continue
+                hp = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(\d+)", data)]
+                if not hp or min(hp) >= 100 or hp[-1] != 100:
+                    raise RuntimeError(f"Bacta {role}: HP range {min(hp, default=None)}, final {hp[-1:]}")
+                expected = [(0, 1, 100), (100-min(hp), 0, 100 if role == "server" else min(hp)), (0, 0, 100)]
+                if uses != expected:
+                    raise RuntimeError(f"Bacta {role}: {uses} vs {expected}")
+                print(role, "medpac uses", uses)
             return
         if args.lightning:
             check_lightning(args, log.read_text(errors="replace"))
@@ -2115,6 +2157,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
+    scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
@@ -2151,7 +2194,7 @@ if __name__ == "__main__":
         parser.error("--last-alt requires --empty 8")
     if args.lunge and args.clients != 1:
         parser.error("--lunge checks unobstructed single-client movement")
-    if args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
+    if args.bacta or args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
     if args.charge_guard:
         if args.clients != 1:

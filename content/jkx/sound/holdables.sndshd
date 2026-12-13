@@ -1,0 +1,6 @@
+jkx/jk2/items/use_bacta
+{
+	minDistance 2
+	maxDistance 24
+	sound/jk2/use_bacta.wav
+}

@@ -232,7 +232,7 @@ if __name__ == "__main__":
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
     mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
     mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann and Reborn voice bundle in place")
-    mode.add_argument("--blade-audio-only", action="store_true", help="stage the retail Jedi blade and loose-hilt sounds")
+    mode.add_argument("--blade-audio-only", action="store_true", help="stage the retail player, item and Jedi blade sounds")
     mode.add_argument("--crystal-only", action="store_true", help="stage the Shadowtrooper death pickup")
     mode.add_argument("--hilts-only", action="store_true", help="export and stage the three retail NPC saber hilts")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
@@ -243,8 +243,8 @@ if __name__ == "__main__":
     for actor in args.actors:
         if actor not in actors:
             parser.error(f"unknown Pit duelist {actor}")
-    if not args.actors and not args.build_navigation and not args.hilts_only and not args.crystal_only:
-        parser.error("select an actor, --crystal-only, --hilts-only, or --build-navigation")
+    if not args.actors and not args.build_navigation and not args.hilts_only and not args.crystal_only and not args.blade_audio_only:
+        parser.error("select an actor, --crystal-only, --hilts-only, --blade-audio-only, or --build-navigation")
     if args.build_navigation and not args.q4:
         parser.error("navigation compilation requires --q4")
     if "kyle_gameplay" in args.actors and not args.refresh_meshes:

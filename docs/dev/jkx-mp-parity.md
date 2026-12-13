@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Medpac possession and consumption
+
+Before the change the two-client Pit fixture ended at 80 HP after three use_bacta commands. Initial integration queued use behind the test waits and disconnected on an implicit sound declaration. The command now inserts the impulse immediately and the server broadcasts an explicit retail sound shader. With 100 and 150 ms one-way latency, 10 ms jitter and 2% loss, both clients acknowledged all three requests. Full health retained the pickup, rank-two Lightning left 81 or 80 HP, one use restored exactly 19 or 20 HP and the empty request changed nothing. No client granted a pickup or healed locally. Muted runs establish network delivery only, not audibility.
+
 ## Frame-by-frame held contact
 
 At 50 ms a body hit preceded a clash by one tick, exposing an incorrect fixture assumption that both attackers were still eligible. The schedule check now accounts for confirmed wound deadlines. The rerun matched at 20064–20414 with 78 and 94 ms remaining. At 100 ms one-way latency, 10 ms jitter and 2% loss, the paired cuts traced every 16 ms from 21472 through contact at 21552. Both owners reconciled at 21872, 30 ms before expiry. The 150 ms run confirmed a clash at 21584 and both clients drew it. Exact owner recoil still failed with confirmations at 22000 and 22016, after expiry at 21934. Both were ready on the next sample. The 100 ms idle fixture delivered 13 hits for 5 each, spaced 208 ms apart (superseding the 256 ms observation). Body damage replicated 100 to 40 to 35 to -25. Both clients matched the circular tap release at 38688–39028. All five automated checks passed. The staged SP loading and HUD smoke produced 27 fresh captures across Yavin1b, Pit2, Kejim Post and Pit. This does not qualify SP saber combat.

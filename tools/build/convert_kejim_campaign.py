@@ -196,6 +196,7 @@ def archive_inputs(directory: Path, suffix: str, *, verify_members: bool = False
 
 
 JEDI_SOUND_CUES = {
+    "use_bacta": "sound/items/use_bacta.wav",
     "lightning_loop": "sound/weapons/force/lightning2.wav",
     **{f"player_pain{level}": f"sound/chars/kyle/misc/pain{level}.mp3" for level in (25, 50, 75, 100)},
     "player_pushed1": "sound/chars/kyle/misc/pushed1.mp3",
