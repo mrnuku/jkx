@@ -365,8 +365,8 @@ def check_special_input(data, slot, move, start, end):
         raise RuntimeError(f"Bad special input {rows}")
 
 
-def check_lock_preview(client, outcome, start, end, event="PREVIEW"):
-    rows = re.findall(rf"JKX_BREAK_{event} slot=1 release=(\d+) start=(\d+) until=(\d+) torso=(\w+) legs=(\w+)", client)
+def check_lock_preview(client, outcome, start, end, event="PREVIEW", slot=1):
+    rows = re.findall(rf"JKX_BREAK_{event} slot={slot} release=(\d+) start=(\d+) until=(\d+) torso=(\w+) legs=(\w+)", client)
     clip = {"1": "BOTH_A3_T__B_", "2": "BOTH_K1_S1_T_", "3": "BOTH_CWCIRCLEBREAK",
             "4": "BOTH_CCWCIRCLEBREAK"}[outcome]
     if rows != [(outcome, str(start), end, clip, clip)]:
@@ -1321,6 +1321,11 @@ def run(args):
             if args.lock == "timeout":
                 if not ticks or not 10000 <= ticks[-1] - started < 10032 or releases[0][1] != releases[1][1]:
                     raise RuntimeError(f"Incorrect lock deadline or release: {started} {ticks[-1:]} {releases}")
+                for slot, outcome, until in releases:
+                    for viewer in (0, 1):
+                        peer = (OUT / f"client{viewer + 1}/jkx/logs/prediction.log").read_text(errors="replace")
+                        event = "PREVIEW" if viewer == int(slot) else "REMOTE"
+                        check_lock_preview(peer, outcome, ticks[-1], until, event, slot)
             else:
                 # Taps and Push exercise pressure on whichever lock the first contact entered.
                 # The diagonal probes additionally require the requested direction.
@@ -1335,11 +1340,17 @@ def run(args):
                 deadline = int(next(t for slot, _, t in releases if slot == "0"))
                 if not ticks or deadline != ticks[-1] + 1100:
                     raise RuntimeError(f"Wrong knockdown deadline {ticks[-1:]} -> {deadline}")
-                if args.lock in ("taps", "cw", "ccw"):
-                    until = next(t for slot, _, t in releases if slot == "1")
-                    check_lock_preview(path.read_text(errors="replace"), win, ticks[-1], until)
-                    remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
-                    check_lock_preview(remote, win, ticks[-1], until, "REMOTE")
+                until = next(t for slot, _, t in releases if slot == "1")
+                # Reliable impulses can reach the server on a different tick.
+                # Compare the consumed pressure tick relative to each local cast.
+                offset = 0
+                if args.lock == "push":
+                    offset = int(predicted[-1][0]) - int(server_pushes[-1][0])
+                    if ticks[-1] - int(server_pushes[-1][0]) not in (0, 16):
+                        raise RuntimeError(f"Unexpected Push advance {ticks[-1]} vs {server_pushes}")
+                check_lock_preview(path.read_text(errors="replace"), win, ticks[-1] + offset, str(int(until) + offset))
+                remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+                check_lock_preview(remote, win, ticks[-1], until, "REMOTE")
                 # Both hand phases expire strictly after their deadline on a 16 ms tick.
                 start = (deadline // 16 + 1) * 16
                 end = ((start + 1000) // 16 + 1) * 16

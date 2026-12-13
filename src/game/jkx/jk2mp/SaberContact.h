@@ -196,14 +196,27 @@ constexpr int LockTapTime( int now, int tick, int actor, int partner ) {
 	return actor < partner ? now : now + tick;
 }
 
+// A Push contributes two hits per rank. Consume at most one advance
+// per simulation tick, including pressure left in the snapshot.
 inline int PredictLockBreak( saberLockPose_t pose, int frames, int frame, int hits, int offense, const int *taps,
-							 int count, int now, int deadline ) {
-	for ( int i = 0; i < count && taps[ i ] <= now && taps[ i ] < deadline; ++i ) {
+							 int count, int now, int deadline, int snapshot, int tick, int pushTime, int pushHits ) {
+	if ( tick <= 0 ) {
+		return 0;
+	}
+	int edge = 0;
+	for ( int time = snapshot + tick; time <= now && time < deadline; time += tick ) {
+		if ( time == pushTime ) {
+			hits += pushHits;
+		}
+		while ( edge < count && taps[ edge ] <= time ) {
+			++hits;
+			++edge;
+		}
 		bool	  pressed  = false;
-		const int pressure = SaberLockPressure( true, pressed, hits, offense );
+		const int pressure = SaberLockPressure( false, pressed, hits, offense );
 		int		  ignored  = 0;
 		if ( AdvanceLockFrame( pose, pressure, frames, frames, frame, ignored ) ) {
-			return taps[ i ];
+			return time;
 		}
 	}
 	return 0;

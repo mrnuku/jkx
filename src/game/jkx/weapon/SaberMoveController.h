@@ -148,6 +148,10 @@ private:
 	int					 saberLockHits		  = 0;
 	int					 networkRelease		  = 0;
 	idList<int>			 pendingLockTaps;
+	int					 lockSnapshotTime	  = 0;
+	int					 lockPushTime		  = 0;
+	int					 lockPushHits		  = 0;
+	int					 predictedRelease	  = 0;
 	int					 releaseDisplayOffset = 0;
 	int					 predictedBreak		  = 0;
 	bool PredictLockPose( idPlayer &player );
