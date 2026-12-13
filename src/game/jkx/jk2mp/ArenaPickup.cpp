@@ -60,3 +60,33 @@ bool jkxArenaPickup::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis )
 	}
 	return true;
 }
+
+// Sample the rendered pose after item physics has settled. The server only
+// knows the trigger location, so it cannot validate this presentation.
+void jkxArenaPickup::ClientPredictionThink( ) {
+	idItem::ClientPredictionThink( );
+	if ( !gameLocal.isNewFrame || samples >= 2 || IsHidden( ) || !renderEntity.hModel || !gameLocal.GetLocalPlayer( ) ||
+		 gameLocal.time < sampleTime ) {
+		return;
+	}
+	if ( !sampleTime ) {
+		if ( !cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			samples = 2;
+			return;
+		}
+		sampleTime = gameLocal.time + 2000;
+		return;
+	}
+	const idVec3   org	  = GetPhysics( )->GetOrigin( );
+	const idVec3   visual = renderEntity.origin;
+	const idBounds bounds = renderEntity.hModel->Bounds( &renderEntity );
+	trace_t		   floor;
+	gameLocal.TracePoint( this, floor, org + idVec3( 0, 0, 4 ), org - idVec3( 0, 0, 128 ), MASK_SOLID, this );
+	gameLocal.Printf(
+		"JKX_ITEM_POSE id=%d item=%s tick=%d base=%.2f offset=%.2f bottom=%.2f yaw=%.1f floor=%.2f support=%d\n",
+		spawnArgs.GetInt( "q3_source_entity" ), spawnArgs.GetString( "arena_item" ), gameLocal.time, org.z,
+		visual.z - org.z, visual.z + bounds[ 0 ].z, renderEntity.axis[ 0 ].ToYaw( ), floor.endpos.z,
+		floor.fraction < 1 );
+	samples++;
+	sampleTime = gameLocal.time + 480;
+}

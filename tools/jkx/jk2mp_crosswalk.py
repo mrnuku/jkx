@@ -12,6 +12,11 @@ REPORT = ROOT / "docs/dev/jkx-jk2mp-crosswalk.md"
 RULES = Path(__file__).with_suffix(".txt")
 STATES = dict(D="Decision", P="Partial", N="Native", M="Missing", U="Open", X="Inactive")
 OWNERS = {
+    "mgr": "bots/Bot.cpp", "conv": "../tools/q3converter/Q3Convert.cpp",
+    "ai": "jkx/jk2mp/ai/Bot.cpp", "persona": "jkx/jk2mp/ai/BotPersonality.cpp",
+    "route": "jkx/jk2mp/BotRoute.cpp", "combat": "jkx/jk2mp/ai/BotCombat.cpp",
+    "tactics": "jkx/jk2mp/ai/BotTactics.h", "input": "jkx/mp/ai/Bot.cpp",
+    "drone": "jkx/jk2mp/SeekerDrone.cpp",
     "hud": "jkx/jk2mp/hud/ClassicHud.cpp", "dial": "jkx/hud/ClassicHudJK2.cpp",
     "p": "physics/Physics_Player.cpp", "q": "Player.cpp",
     "m": "jkx/mp/Player.cpp", "v": "jkx/mp/Player.h",
@@ -30,7 +35,7 @@ def owner(data, key):
     if key == "-":
         return "", 0, ""
     file, symbol = key.split(".")
-    path = "src/game/" + OWNERS.get(file, f"jkx/weapon/{file}.cpp")
+    path = (ROOT / "src/game" / OWNERS.get(file, f"jkx/weapon/{file}.cpp")).resolve().relative_to(ROOT).as_posix()
     name, _, occurrence = symbol.partition("@")
     matches = [(path, line, full) for line, full in definitions(data, path)
                if full.split("::")[-1] == name]
@@ -109,6 +114,7 @@ def render(groups, counts, rows, skipped):
                 {"bg_pmove", "bg_saber", "w_force", "cg_predict"}), Counter())
     header = ["| Scope | Indexed | Decision | Partial | Native | Missing | Open | Inactive |",
               "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    bots = sum((counts[file] for file in ("game/ai_main.c", "game/ai_util.c", "game/ai_wpnav.c", "game/g_bot.c")), Counter())
     mapped = focus["D"] + focus["P"]
     lines = [
         "# Jedi Outcast multiplayer function crosswalk", "",
@@ -119,12 +125,12 @@ def render(groups, counts, rows, skipped):
         "", f"Across the entire index, {total['U']} of {total.total()} remain open. "
         "A whole-game completion percentage would depend on unresolved code, including UI, bots, "
         "system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.",
-        "", *header, table("Four prediction files", core), table("Gameplay and presentation files", focus)]
+        "", *header, table("Four prediction files", core), table("Game-side bot files", bots), table("Gameplay and presentation files", focus)]
     for area in ("game", "cgame", "ui", "botlib"):
         lines.append(table(area, sum((c for f, c in counts.items() if f.startswith(area + "/")), Counter())))
     lines.extend([table("All JK2MP", total), "",
-        "The first two scopes overlap. The four are bg_pmove, bg_saber, w_force and cg_predict. "
-        "The expanded scope adds bg_slidemove, w_saber, g_weapon, cg_draw, cg_newDraw, cg_scoreboard, cg_event and cg_weapons. The directory rows partition the entire index.",
+        "The expanded scope includes the prediction files and four game-side bot files. The four are bg_pmove, bg_saber, w_force and cg_predict. "
+        "It also includes bg_slidemove, w_saber, g_weapon, cg_draw, cg_newDraw, cg_scoreboard, cg_event and cg_weapons. The directory rows partition the entire index.",
         "", "## Reading the evidence", "",
         "- **Decision** credits the stated input → outcome for supported players. It makes no claim about every caller, effect or game mode.",
         "- **Partial** identifies a specific implementation or dispatch path. A shared weapon profile alone leaves damage, timing and MP balance open.",

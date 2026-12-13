@@ -19,7 +19,7 @@
           "status":{"goal":"implemented","items":"missing"},
           "gameplay":{"goal":"recorded"}, "revision":"2553c3136",
           "evidence":"jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13",
-          "notes":"FFA Raven selected index 87 four times. Item possession and camper checks remain open."
+          "notes":"Inventory filters and weighted selection are active. Camper conditions remain open."
         },
         "jk3mp": {
           "source":["game/ai_main.c:GetBestIdleGoal"], "classification":"unresolved",
@@ -2472,8 +2472,8 @@
         "jk2mp": {
           "source": ["game/g_bot.c:G_CheckMinimumPlayers"],
           "classification": "native",
-          "notes": "The server uses the Q4 population manager. Raven roster selection is missing.",
-          "status": {"fill": "implemented", "roster": "missing"},
+          "notes": "Explicit names and automatic population use the retail roster through the Q4 manager.",
+          "status": {"fill": "implemented", "roster": "implemented"},
           "reference": "jkx-bots-source-inventory.md#outcast-mp-bot-dispatch",
           "owner": "src/game/bots/Bot.cpp:rvBotManager::CheckMinPlayers",
           "reviewed": ["game/g_bot.c:G_CheckMinimumPlayers"]
@@ -2532,8 +2532,8 @@
         "jk2mp": {
           "source": ["game/ai_main.c:GetNearestVisibleWP"],
           "classification": "specialized",
-          "notes": "The 800-unit search uses native hull traces. The separate PVS filter is missing.",
-          "status": {"range": "implemented", "pvs": "missing"},
+          "notes": "Before the hull test the native Q4 PVS filters candidates for players and pickups.",
+          "status": {"range": "implemented", "pvs": "implemented"},
           "reference": "jkx-bots-source-inventory.md#outcast-mp-bot-dispatch",
           "owner": "src/game/jkx/jk2mp/BotRoute.cpp:NearestVisible",
           "reviewed": ["game/ai_main.c:GetNearestVisibleWP"]
@@ -11732,11 +11732,13 @@
             "game/ai_main.c:BotAI",
             "game/ai_main.c:StandardBotAI"
           ],
-          "classification": "unresolved",
+          "reviewed": ["game/ai_main.c:BotInputToUserCommand", "game/ai_main.c:BotUpdateInput", "game/ai_main.c:BotAI", "game/ai_main.c:StandardBotAI"],
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "One JKX command owner per active FFA slot. Some tactical arbitration remains partial."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -11778,6 +11780,7 @@
             "game/g_bot.c:G_AddBot",
             "game/g_bot.c:G_LoadBots"
           ],
+          "reviewed": ["game/ai_main.c:BotAISetupClient", "game/ai_util.c:BotUtilizePersonality", "game/g_bot.c:G_AddBot", "game/g_bot.c:G_LoadBots"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::Select",
           "status": {
@@ -11824,6 +11827,7 @@
             "game/ai_util.c:BotDoChat",
             "game/ai_util.c:ReadChatGroups"
           ],
+          "reviewed": ["game/ai_util.c:BotDoChat", "game/ai_util.c:ReadChatGroups"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::BotDoChat",
           "status": {
@@ -11870,6 +11874,7 @@
             "game/ai_main.c:BotDeathNotify",
             "game/ai_util.c:ParseEmotionalAttachments"
           ],
+          "reviewed": ["game/ai_main.c:PassLovedOneCheck", "game/ai_main.c:BotLovedOneDied", "game/ai_main.c:BotDeathNotify", "game/ai_util.c:ParseEmotionalAttachments"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::PassLovedOneCheck",
           "status": {
@@ -11916,12 +11921,13 @@
             "game/ai_wpnav.c:GetNearestVisibleWPToItem",
             "game/ai_wpnav.c:CalculateWeightGoals"
           ],
+          "reviewed": ["game/ai_main.c:BotHasAssociated", "game/ai_wpnav.c:GetNearestVisibleWPToItem", "game/ai_wpnav.c:CalculateWeightGoals"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/BotRoute.cpp:BotHasAssociated",
           "status": {
             "decision": "partial"
           },
-          "notes": "Native PVS, clearance and ownership checks. Shield and seeker use remain open."
+          "notes": "Native PVS, clearance and carried item checks include shield and seeker. Camper exceptions open."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -11962,11 +11968,13 @@
             "game/ai_main.c:GetIdealDestination",
             "game/ai_main.c:BotFallbackNavigation"
           ],
-          "classification": "unresolved",
+          "reviewed": ["game/ai_main.c:WPConstantRoutine", "game/ai_main.c:GetIdealDestination", "game/ai_main.c:BotFallbackNavigation"],
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::RetreatGoal",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "Raven retreat choices feed Q4 steering. Trail progression and recovery are partial."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -12007,11 +12015,12 @@
             "game/ai_wpnav.c:CanForceJumpTo",
             "game/ai_wpnav.c:CalculateJumpRoutes"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:CheckForShorterRoutes",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "Rank and link direction filter shortcuts. No Force jump link is authored on Imperial Labs."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -12051,6 +12060,7 @@
             "game/ai_main.c:BotCanHear",
             "game/ai_main.c:UpdateEventTracker"
           ],
+          "reviewed": ["game/ai_main.c:BotCanHear", "game/ai_main.c:UpdateEventTracker"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/ai/BotCombat.cpp:jkxBotCombat::ScanForEnemies",
           "status": {
@@ -12096,12 +12106,13 @@
             "game/ai_main.c:BotAimLeading",
             "game/ai_main.c:BotAimOffsetGoalAngles"
           ],
+          "reviewed": ["game/ai_main.c:BotChangeViewAngles", "game/ai_main.c:BotAimLeading", "game/ai_main.c:BotAimOffsetGoalAngles"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI",
           "status": {
             "decision": "partial"
           },
-          "notes": "Profile reflex, aim spread and turn limits feed server commands. Projectile-specific lead not yet qualified."
+          "notes": "Turn rates, bias and supported projectile leading use retail profile and velocity input. Verify accuracy distributions."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -12142,12 +12153,13 @@
             "game/ai_main.c:PrimFiring",
             "game/ai_main.c:AltFiring"
           ],
+          "reviewed": ["game/ai_main.c:ShouldSecondaryFire", "game/ai_main.c:CombatBotAI"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI",
           "status": {
             "decision": "partial"
           },
-          "notes": "Ranged primary requests use owned equipment, reserve and per-profile weights. Alternate attacks remain incomplete."
+          "notes": "Secondary range gates and charged releases use player buttons. Explosive threat evaluation incomplete."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -12186,12 +12198,13 @@
           "source": [
             "game/ai_main.c:BotUseInventoryItem"
           ],
+          "reviewed": ["game/ai_main.c:BotUseInventoryItem"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:UseInventoryItem",
           "status": {
             "decision": "partial"
           },
-          "notes": "Bacta at or below 50 HP and sentry on sight. Portable shield and seeker still unavailable."
+          "notes": "Bacta, sentry, seeker and retreat shield requests use player impulses. Live coverage incomplete."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -12228,11 +12241,13 @@
             "game/ai_main.c:BotAIShutdownClient",
             "game/ai_main.c:BotResetState"
           ],
-          "classification": "unresolved",
+          "reviewed": ["game/ai_main.c:BotAIShutdownClient", "game/ai_main.c:BotResetState"],
+          "classification": "specialized",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::Reset",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "Fresh life state in rvBot::OnSpawn. Reconnect and personality lifetime require further checks."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
