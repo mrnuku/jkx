@@ -24,6 +24,7 @@
 #include "BotCombat.h"
 #include "BotObjective.h"
 #include "../jkx/jk2mp/BotRoute.h"
+#include "../jkx/jk2mp/ai/BotPersonality.h"
 
 rvBotManager				botManager;
 
@@ -904,7 +905,7 @@ void rvBot::Init( int clientNum, const char *name, int skillOverride, bool requi
 			botCharacterManager.ReleaseCharacter( character );
 			character = NULL;
 		}
-		if ( bot_characters.GetBool() ) {
+		if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP && bot_characters.GetBool( ) ) {
 			const rvBotCharacter *requestedCharacter = botCharacterManager.FindCharacter( this->name.c_str() );
 
 			if ( requestedCharacter && !requestedCharacter->IsInUse() ) {
@@ -11482,7 +11483,16 @@ bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCh
 		gameLocal.Printf( "addbot: skill must be 1 to %d\n", BOT_SKILL_LEVELS );
 		return false;
 	}
-	if ( requireExactCharacter ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( requireExactCharacter && ( !name || !name[ 0 ] ) ) {
+			return false;
+		}
+		name = jkxBotPersonality::Select( name, bots );
+		if ( !name ) {
+			gameLocal.Printf( "addbot: no matching unused Outcast personality available\n" );
+			return false;
+		}
+	} else if ( requireExactCharacter ) {
 		if ( !name || !name[0] ) {
 			gameLocal.Printf( "addbot: exact character mode requires a name\n" );
 			return false;

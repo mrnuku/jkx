@@ -9,6 +9,12 @@ from jkx_mp_prediction import RUNTIME, launch, position_server_console, wait
 
 
 def check_trace(text, source):
+    roster = (RUNTIME / "jkx/def/jk2mp_roster.def").read_text(encoding="ascii")
+    names = set(re.findall(r'entityDef "jk2mp_bot_([^"]+)"', roster))
+    assert len(names) == 28 and "@STOPHERE" not in names
+    assert not re.search(r"WARNING: .*file def/jk2mp_roster.def", text)
+    joined = re.findall(r"addbot: '([^']+)' joined as client", text)
+    assert len(set(joined)) >= 2 and set(joined) <= names, joined
     items = [dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', block))
              for block in re.findall(r"\{([^{}]+)\}", source) if '"arena_item"' in block]
     assert len(items) == len({row["q3_source_entity"] for row in items}) == 36
