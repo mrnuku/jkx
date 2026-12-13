@@ -64,6 +64,17 @@ class LauncherTest(unittest.TestCase):
                     path.write_bytes(b"fixture")
                 if os.name != "nt":
                     (runtime / executable).chmod(0o700)
+                join = json.loads(subprocess.check_output([
+                    sys.executable, str(LAUNCHER), "join-ffa", "--4k", "--borderless",
+                    "--runtime", str(runtime), "--q4", str(q4), "--validate-only"], text=True))
+                argv = join["command"]
+                self.assertEqual(argv[-2:], ["+connect", "127.0.0.1:28992"])
+                settings = {argv[i + 1]: argv[i + 2] for i, arg in enumerate(argv) if arg == "+set"}
+                for key, value in dict(fs_game="jkx", com_gameMode="MP", ui_autoJoin="1", ui_spectate="Play",
+                                       r_windowWidth="3840", r_windowHeight="2160", r_borderless="1",
+                                       r_fullscreen="0", r_screen="0", net_forceLatency="0", net_forceJitter="0",
+                                       net_forceDrop="0").items():
+                    self.assertEqual(settings[key], value, key)
                 output = {}
                 for name in LAUNCH["CAMPAIGN_MAPS"].values():
                     for suffix in ("map", "proc", "cm", "script", "aas32"):
