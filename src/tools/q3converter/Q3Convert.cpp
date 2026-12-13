@@ -14507,7 +14507,6 @@ static bool BindCharacterMaterials( assetSet_t &assets, const glmView_t &mesh, c
 	idDict		converted;
 	idStr		skins;
 	const idStr prefix = idStr( "jk3/" ) + stem + "/";
-	idStr		slots  = prefix + "hidden\n{\nnoshadows\n}\n";
 	native.SetNum( mesh.SurfaceCount( ) );
 	materials.SetNum( mesh.SurfaceCount( ) );
 	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
@@ -14569,22 +14568,16 @@ static bool BindCharacterMaterials( assetSet_t &assets, const glmView_t &mesh, c
 			if ( !materials[ i ] ) {
 				native[ i ]	   = prefix + va( "surface_%d", i );
 				materials[ i ] = native[ i ].c_str( );
-				slots += native[ i ] + "\n{\ndiffusemap _white\n}\n";
 			}
 			skins += native[ i ] + " " + converted.GetString( normalized ) + "\n";
 		}
 		skins += "* " + prefix + "hidden\n}\n";
 	}
 	const idStr path	 = idStr( "skins/jk3/" ) + stem + ".skin";
-	const idStr slotPath = idStr( "materials/jk3/" ) + stem + "_slots.mtr";
 	if ( !PublishGeneratedFile( path, skins, skins.Length( ) ) ) {
 		return false;
 	}
 	owned.Append( path );
-	if ( !PublishGeneratedFile( slotPath, slots, slots.Length( ) ) ) {
-		return false;
-	}
-	owned.Append( slotPath );
 	common->Printf( "jkxQ3Convert: %s %d appearances plus default, %d materials\n", stem, count,
 					converted.GetNumKeyVals( ) );
 	return true;

@@ -844,6 +844,27 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 		output += va( "\"tint_%d\" \"%s\"\n", count++, rgb.ToString( 0 ) );
 	}
 	output += "}\n";
+	// Model slots must be drawable for idDeclSkin remapping. A zero-stage
+	// material hides unselected slots without leaving a shadow caster.
+	idStr mesh;
+	if ( !ReadGenerated( "models/jk3/" + model + ".md5mesh", mesh ) ) {
+		return false;
+	}
+	idLexer		md5( mesh.c_str( ), mesh.Length( ), model, lexerFlags );
+	const idStr prefix	 = "jk3/" + model + "/";
+	idStr		slots	 = prefix + "hidden\n{\nnoshadows\n}\n";
+	int			surfaces = 0;
+	while ( md5.SkipUntilString( "shader" ) ) {
+		idToken slot;
+		if ( !md5.ReadToken( &slot ) || slot.Find( prefix + "surface_" ) != 0 ) {
+			return false;
+		}
+		slots += slot + "\n{\ndiffusemap _white\n}\n";
+		++surfaces;
+	}
+	if ( !surfaces || !WriteText( "materials/jk3/" + model + "_slots.mtr", slots ) ) {
+		return false;
+	}
 	const idStr path = "def/jk3_character_" + model + ".def";
 	if ( !PublishWalkIKDefinition( "q3campaign/" + path, output ) ) {
 		return false;
@@ -936,9 +957,9 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 	return WriteText( students ? "def/jk3_students.def" : "def/jk3_intro.def", out );
 }
 
-bool Voice( assetSet_t &assets ) {
+bool Voice( assetSet_t &assets, const idStr &speaker ) {
 	idList<assetReference_t> files;
-	if ( !assets.List( "sound/chars/rosh/misc", ".mp3", files ) ) {
+	if ( !assets.List( "sound/chars/" + speaker + "/misc", ".mp3", files ) ) {
 		return false;
 	}
 	idStrList cues;
@@ -966,27 +987,87 @@ bool Voice( assetSet_t &assets ) {
 		if ( cue.IsEmpty( ) ) {
 			return false;
 		}
-		const idStr stem = "rosh_" + name;
+		const idStr stem = speaker + "_" + name;
 		cues.AddUnique( cue );
 		groups.Set( cue, idStr( groups.GetString( cue ) ) + "sound/jk3/" + stem + ".wav\n" );
 		jobs += "sound " + path + " " + stem + "\n";
 	}
 	const char *required[] = { "death", "anger", "pain100", "ffwarn", "combat" };
 	for ( const char *key : required ) {
-		if ( !groups.FindKey( key ) ) {
+		if ( speaker == "rosh" && !groups.FindKey( key ) ) {
 			return false;
 		}
 	}
 	cues.Sort( );
-	idStr definition = "entityDef voice_rosh\n{\n";
+	idStr definition = "entityDef voice_" + speaker + "\n{\n";
 	idStr shaders;
 	for ( int i = 0; i < cues.Num( ); ++i ) {
-		const idStr shader = "jk3/npc/rosh/" + cues[ i ];
+		const idStr shader = "jk3/npc/" + speaker + "/" + cues[ i ];
 		definition += "\"" + cues[ i ] + "\" \"" + shader + "\"\n";
 		shaders += shader + "\n{\nminDistance 80\nmaxDistance 1200\n" + groups.GetString( cues[ i ] ) + "}\n";
 	}
-	return WriteText( "def/jk3_rosh_voice.def", definition + "}\n" ) && WriteText( "sound/jk3_rosh.sndshd", shaders ) &&
-		   WriteText( "jobs/voice.txt", jobs );
+	if ( speaker == "jaden_fmle" ) {
+		idStr		captionsOut;
+		idStrList	dialogue;
+		const char *maps[] = { "yavin1", "yavin1b" };
+		for ( const char *stem : maps ) {
+			idStr script;
+			if ( !ReadGenerated( idStr( "maps/jk3/" ) + stem + ".script", script ) ) {
+				return false;
+			}
+			const char *cursor = script.c_str( );
+			idStr		line;
+			while ( NextLine( cursor, line ) ) {
+				if ( line.Find( "// ICARUS sample sound/jk3/" ) != 0 ) {
+					continue;
+				}
+				const int split = line.Find( ' ', 17 );
+				if ( split <= 17 ) {
+					return false;
+				}
+				const idStr cue = line.Mid( 17, split - 17 );
+				idStr		ref = line.Mid( split + 1, line.Length( ) - split - 1 );
+				ref.ToLower( );
+				if ( ref.Find( "01jak" ) != 0 ) {
+					continue;
+				}
+				const idStr		 source = "sound/chars/" + speaker + "/" + ref + ".mp3";
+				assetReference_t entry;
+				if ( !assets.Find( source, entry ) ) {
+					return false;
+				}
+				if ( dialogue.FindIndex( ref ) < 0 ) {
+					jobs += "sound " + source + " " + speaker + "_" + ref + "\n";
+					dialogue.Append( ref );
+				}
+				idStr original;
+				idStr leaf = cue;
+				leaf.StripPath( );
+				if ( !ReadGenerated( "sound/jk3_" + leaf + ".sndshd", original ) ||
+					 original.Find( cue + ".wav" ) < 0 ) {
+					return false;
+				}
+				const idStr alternate = cue + "_fmle";
+				original.Replace( cue + ".wav", "sound/jk3/" + speaker + "_" + ref + ".wav" );
+				original.Replace( cue, alternate );
+				shaders += original + "\n";
+				definition += "\"" + cue + "\" \"" + alternate + "\"\n";
+				int slot = 91100000;
+				for ( const caption_t &caption : captions ) {
+					if ( !ref.Icmp( caption.ref ) ) {
+						captionsOut += va( "lipSync %s\n{\ntext \"#str_%d\"\n}\n", alternate.c_str( ), slot );
+						break;
+					}
+					++slot;
+				}
+			}
+		}
+		if ( !WriteText( "lipsync/jk3_jaden_fmle.lipsync", captionsOut ) ) {
+			return false;
+		}
+	}
+	return WriteText( "def/jk3_" + speaker + "_voice.def", definition + "}\n" ) &&
+		   WriteText( "sound/jk3_" + speaker + ".sndshd", shaders ) && WriteText( "jobs/voice.txt", jobs );
 }
 
 bool Movies( assetSet_t &assets ) {
@@ -1054,7 +1135,8 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 		return Cast( assets, task.Find( "students" ) == 0, task.Find( "-plan" ) > 0 );
 	}
 	if ( task == "voice" ) {
-		return Voice( assets );
+		const idStr speaker = args.Argc( ) == 4 ? "rosh" : args.Argv( 4 );
+		return ( speaker == "rosh" || speaker == "jaden_male" || speaker == "jaden_fmle" ) && Voice( assets, speaker );
 	}
 	if ( task == "movies" ) {
 		return Movies( assets );
