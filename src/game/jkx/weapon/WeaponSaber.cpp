@@ -1358,8 +1358,20 @@ void jkxWeaponSaber::InterruptMoveForForceThrow( ) {
 
 // PM_WeaponLightsaber commits the ordinary cut at windup. No later button
 // state is needed for this step. Leave chaining and contact to server snapshots.
+// An earlier replay may have advanced the windup before the movement
+// command reached this client. Only relinquish our own speculative leg pose.
+bool jkxWeaponSaber::RemoteStrikeReleasesLegs( const usercmd_t &cmd ) const {
+	return owner && actorAttack && remoteWindupStart >= 0 && gameLocal.time == saberMoves.StartTime( ) &&
+		   ( cmd.forwardmove || cmd.rightmove || cmd.upmove ) &&
+		   saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE &&
+		   !jkxSaberMoveController::FullBody( saberMoves.Current( ), moveStyle ) &&
+		   owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == actorAttack &&
+		   owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) == actorAttack;
+}
+
 void jkxWeaponSaber::AdvanceRemoteWindup( ) {
-	if ( saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START || !actorAttack ||
+	if ( !owner || flight != FLIGHT_HELD || !owner->spawnArgs.GetBool( "saber_active", "1" ) || wsfl.lowerWeapon ||
+		 saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START || !actorAttack ||
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ) {
 		return;
 	}
@@ -1388,7 +1400,7 @@ void jkxWeaponSaber::AdvanceRemoteWindup( ) {
 	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_REMOTE_STRIKE slot=%d time=%d move=%d start=%d end=%d clip=%s\n", owner->entityNumber,
-						  gameLocal.time, int( next ), start, start + duration,
+						  Max( gameLocal.time, gameLocal.realClientTime ), int( next ), start, start + duration,
 						  owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 	}
 }
@@ -1496,6 +1508,9 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 			if ( both || channel == ANIMCHANNEL_TORSO ) {
 				idAnimBlend *pose = saber->owner->GetAnimator( )->CurrentAnim( channel );
 				pose->SetPlaybackRate( gameLocal.time, rate );
+				if ( !saber->owner->IsLocalClient( ) && start < gameLocal.time ) {
+					pose->SetWeight( 1.0f, start, jkx::saberMoveData[ move ].blendTime );
+				}
 				pose->SetStartTime( start );
 			}
 		}
@@ -1945,7 +1960,74 @@ bool jkxWeaponSaber::UpdateHandMount( ) {
 	return true;
 }
 
-bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis ) {
+// Only a released cut or its own uninterrupted return can be reconciled here.
+// The replay clock is the original contact tick. Never restart an expired clip.
+bool jkxWeaponSaber::ReplayReleasedCut( jkx::saberMoveName_t strike, int start, int style ) {
+	if ( flight != FLIGHT_HELD || !bladeExtending || !actorAttack || moveStyle != style || saberMoves.Paired( ) ||
+		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ) {
+		return false;
+	}
+	const jkx::saberMoveName_t bounce	 = jkx::SaberBounceReturn( jkx::saberMoveData[ strike ].startQuad );
+	const jkx::saberMoveName_t current	 = saberMoves.Current( );
+	const int				   previous	 = saberMoves.StartTime( );
+	const int				   end		 = saberMoves.EndTime( );
+	const int				   chain	 = saberMoves.ChainCount( );
+	const bool				   returning = current != strike;
+	if ( !jkx::SaberReplayOwnsCut( strike, start, current, previous, recoveryStrikeStart, gameLocal.time ) ) {
+		return false;
+	}
+	const int anim = owner->GetAnimator( )->GetAnim( jkxSaberMoveController::Clip( bounce, style ) );
+	if ( !anim || gameLocal.time + owner->GetAnimator( )->AnimLength( anim ) <= gameLocal.realClientTime ||
+		 owner->spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
+		return false;
+	}
+	// A later speculative sample already chose this return. Seek it in
+	// place instead of binding a second copy of the same animation.
+	if ( current == bounce ) {
+		const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+		for ( int channel : channels ) {
+			idAnimBlend *pose = owner->GetAnimator( )->CurrentAnim( channel );
+			if ( pose->AnimNum( ) == actorAttack ) {
+				pose->SetStartTime( gameLocal.time );
+			}
+		}
+		saberMoves.RestoreMove( bounce, gameLocal.time, gameLocal.time + ( end - previous ), chain );
+		return true;
+	}
+	if ( returning ) {
+		saberMoves.RestoreMove( strike, start, previous, chain );
+	}
+	if ( !PlayBladeReaction( bounce ) ) {
+		saberMoves.RestoreMove( current, previous, end, chain );
+		return false;
+	}
+	return true;
+}
+
+// The bound world model is presented on new frames only. Reconstruct the
+// socket from the native hand joint at the command tick during resimulation.
+bool jkxWeaponSaber::ReadReplayBlade( const idVec3 &modelOrigin, const idMat3 &modelAxis,
+									  jkxSaberMoveController::replayBlade_t &sample ) {
+	idVec3 base;
+	idMat3 axis;
+	if ( flight != FLIGHT_HELD || !bladeExtending || !actorAttack ||
+		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ||
+		 !ReadBladeSocket( base, axis, &modelOrigin, &modelAxis ) ) {
+		return false;
+	}
+	trace_t trace;
+	jkx::TraceHeldBlade( *owner, base, -axis[ 0 ], CurrentBladeLength( ), trace );
+	sample.previousBase = sample.base;
+	sample.previousTip	= sample.tip;
+	sample.base			= base;
+	sample.tip			= trace.endpos;
+	sample.move			= saberMoves.Current( );
+	sample.time			= gameLocal.time;
+	return true;
+}
+
+bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3 *modelOrigin,
+									  const idMat3 *modelAxis ) {
 	idAnimatedEntity *hilt = GetWorldModel( );
 	if ( !handMountReady || hilt == NULL || hilt->GetBindMaster( ) != owner ||
 		 ( hilt->IsHidden( ) && flight == FLIGHT_HELD ) || worldAnimator == NULL ) {
@@ -1953,7 +2035,23 @@ bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis ) {
 	}
 	const char		   *socket = spawnArgs.GetString( "saber_flash_joint" );
 	const jointHandle_t joint  = worldAnimator->GetJointHandle( socket );
-	if ( joint == INVALID_JOINT || !GetGlobalJointTransform( false, joint, origin, axis ) ) {
+	if ( joint == INVALID_JOINT ) {
+		return false;
+	}
+	if ( modelOrigin && modelAxis ) {
+		idVec3 hand;
+		idMat3 handAxis;
+		idVec3 mount;
+		idMat3 mountAxis;
+		if ( !owner->GetAnimator( )->GetJointTransform( hilt->GetBindJoint( ), gameLocal.time, hand, handAxis ) ||
+			 !spawnArgs.GetVector( "saber_hand_origin", NULL, mount ) ||
+			 !spawnArgs.GetMatrix( "saber_hand_axis", NULL, mountAxis ) ||
+			 !worldAnimator->GetJointTransform( joint, gameLocal.time, origin, axis ) ) {
+			return false;
+		}
+		origin = *modelOrigin + ( hand + ( mount + origin * mountAxis ) * handAxis ) * *modelAxis;
+		axis   = axis * mountAxis * handAxis * *modelAxis;
+	} else if ( !GetGlobalJointTransform( false, joint, origin, axis ) ) {
 		return false;
 	}
 	idVec3 tagOrigin;

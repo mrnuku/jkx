@@ -55,6 +55,13 @@ enum class saberContact_t {
 	CLASH
 };
 
+// CheckSaberDamage resolves the current ray before moving samples.
+// FirstBodyContact gives a guard the tie on that ray.
+constexpr bool SaberReplayIntercept( saberContact_t prior, float bodyFraction, float guardFraction ) {
+	return guardFraction >= 0.0f && guardFraction < 1.0f &&
+		   ( prior == saberContact_t::MISS || ( prior == saberContact_t::HIT && guardFraction <= bodyFraction ) );
+}
+
 constexpr bool SaberRecoil( saberContact_t contact, int damage, int style ) {
 	return contact == saberContact_t::BODY_PARRY ? damage > 5 : contact == saberContact_t::CLASH && style < 3;
 }
@@ -85,8 +92,23 @@ constexpr bool SaberStrikeCorrection( int incoming, int start, saberMoveName_t c
 		   current <= LS_T1_BL__L && incoming >= LS_R_TL2BR && incoming <= LS_T1_BL__L;
 }
 
-// Poses are sampled on new frames only. Replay their timing without tracing
-// old world positions, applying damage or emitting a second reaction.
+// WP_SaberDamageForTrace retries without the saber hull when the blades miss the collision distance.
+constexpr bool NeedsGuardSweep( float separation, int skill, bool realistic ) {
+	return separation >= ( 4 + skill ) * 2 || ( realistic && separation > 6.0f );
+}
+
+// A delayed remote guard can revise a miss or later body hit from
+// the currently held cut or that same cut's ordinary return.
+constexpr bool SaberReplayOwnsCut( saberMoveName_t strike, int start, saberMoveName_t current, int currentStart,
+								   int recoveryStart, int tick ) {
+	if ( start > tick || strike < LS_A_TL2BR || strike > LS_A_T2B ) {
+		return false;
+	}
+	return ( current == strike && currentStart == start ) ||
+		   ( current >= LS_R_TL2BR && current <= LS_R_T2B && recoveryStart == start && tick < currentStart );
+}
+
+// Replay the recorded decision without applying damage or emitting a second reaction.
 struct saberTraceCommand_t {
 	int				time;
 	saberMoveName_t move;

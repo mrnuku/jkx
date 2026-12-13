@@ -88,6 +88,7 @@ public:
 	bool CanSaberJump( ) const;
 	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
+	void ClientPredictionThink( ) override;
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
 
 	bool ConsumeImpulse( ) {
@@ -108,21 +109,27 @@ public:
 
 	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown );
 
-	int SaberTraceDamage( jkx::saberMoveName_t move, int style ) {
+	int SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, const idVec3 &base, const idVec3 &tip ) {
+		const int damage = jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
 		if ( gameLocal.isClient && IsLocalClient( ) ) {
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
 				pendingTraces.RemoveIndex( 0 );
 			}
-			const jkx::saberTraceCommand_t command = { gameLocal.time, move, style, jkx::saberContact_t::MISS };
+			const bladeCommand_t command = { { gameLocal.time, move, style, jkx::saberContact_t::MISS },
+											 base,
+											 tip,
+											 start,
+											 damage > 5 && !( usercmd.buttons & BUTTON_ATTACK ) };
 			pendingTraces.Append( command );
 		}
-		return jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
+		return damage;
 	}
 
-	void RecordSaberWound( jkx::saberContact_t contact, int damage, int style ) {
+	void RecordSaberWound( jkx::saberContact_t contact, int damage, int style, float bodyFraction = 1.0f ) {
 		if ( gameLocal.isClient && pendingTraces.Num( ) ) {
-			jkx::saberTraceCommand_t &command = pendingTraces[ pendingTraces.Num( ) - 1 ];
-			command.contact					  = contact;
+			bladeCommand_t &command = pendingTraces[ pendingTraces.Num( ) - 1 ];
+			command.contact			= contact;
+			command.bodyFraction	= bodyFraction;
 		}
 		if ( jkx::SaberRecoil( contact, damage, style ) ) {
 			saberBlockTime = jkx::SaberBlockUntil( gameLocal.time, ForceRank( "saber_defense" ) );
@@ -228,7 +235,24 @@ private:
 	void RunSaberThrow( const usercmd_t &cmd );
 	void CheckThrownSaberDamage( int touched, float distance );
 	bool BlockThrownSaber( const idVec3 &point );
-	idStaticList<jkx::saberTraceCommand_t, 64> pendingTraces;
+
+	struct bladeCommand_t : jkx::saberTraceCommand_t {
+		idVec3 base;
+		idVec3 tip;
+		int	   strikeStart;
+		bool   releasedCut;
+		float  bodyFraction = 1.0f;
+	};
+
+	void ReplaySaberWounds( );
+	int snapshotIdleWound	= 0;
+	int snapshotAttackWound = 0;
+	int snapshotBlockTime	= 0;
+	void ReplayBladeContact( jkxMultiplayerPlayer &remote );
+	int										   replayTime = -1;
+	idVec3									   replayBase = vec3_origin;
+	idVec3									   replayTip  = vec3_origin;
+	idStaticList<bladeCommand_t, 64>		   pendingTraces;
 	int										   saberIdleWound = 0;
 
 	enum {

@@ -31,6 +31,11 @@ public:
 	bool PlayThrowReaction( const char *clip );
 	bool PlayBladeReaction( jkx::saberMoveName_t move );
 	bool PlayGuard( const char *clip, bool broken );
+	void AdvanceRemoteWindup( );
+	bool RemoteStrikeReleasesLegs( const usercmd_t &cmd ) const;
+	bool ReplayReleasedCut( jkx::saberMoveName_t strike, int start, int style );
+	bool ReadReplayBlade( const idVec3 &modelOrigin, const idMat3 &modelAxis,
+						  jkxSaberMoveController::replayBlade_t &sample );
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const;
 	void ReturnSaber( );
@@ -55,7 +60,8 @@ public:
 
 private:
 	int OffenseRank( ) const;
-	bool ReadBladeSocket( idVec3 &origin, idMat3 &axis );
+	bool ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3 *modelOrigin = NULL,
+						  const idMat3 *modelAxis = NULL );
 	bool UpdateHandMount( );
 	void PresentBlade( );
 	bool LaunchSaber( );
@@ -64,7 +70,6 @@ private:
 	void RunThrownSaber( );
 	void PresentNetworkFlight( );
 	void PresentNetworkGuard( );
-	void AdvanceRemoteWindup( );
 	void ClearNetworkGuard( );
 	int					 guardPose	  = 0;
 	int					 guardEnd	  = 0;

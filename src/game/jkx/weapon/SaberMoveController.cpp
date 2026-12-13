@@ -673,16 +673,11 @@ void SweepTriangles( const heldBlade_t &blade, idVec3 ( &faces )[ 2 ][ 3 ] ) {
 	faces[ 1 ][ 2 ] = blade.tip + offset + tipMotion * 16.0f;
 }
 
-// WP_SaberDamageForTrace retries without the saber hull when the blades miss the collision distance.
-bool NeedsGuardSweep( float separation, int skill, bool realistic ) {
-	return separation >= ( 4 + skill ) * 2 || ( realistic && separation > 6.0f );
-}
-
 bool HeldGuardsMeet( const heldBlade_t &sweep, const heldBlade_t &other, float separation, int skill, bool realistic ) {
 	if ( separation >= ( 8 + skill ) * 4 ) {
 		return false;
 	}
-	if ( !NeedsGuardSweep( separation, skill, realistic ) ) {
+	if ( !jkx::NeedsGuardSweep( separation, skill, realistic ) ) {
 		return true;
 	}
 	idVec3 a[ 2 ][ 3 ];
@@ -699,6 +694,27 @@ static bool SaberAllies( const idActor &first, const idActor &second ) {
 			   ( gameLocal.IsTeamGame( ) && first.team == second.team );
 	}
 	return jkxJedi::AreAllies( first, second );
+}
+
+idBounds BladeGuardBounds( const heldBlade_t &other ) {
+	const idVec3 center	 = ( other.base + other.tip ) * 0.5f;
+	const float	 minimum = DefendingAtClash( other.move ) && other.move != LS_READY ? 32.0f : 16.0f;
+	idVec3		 half;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		half[ axis ] = Max( minimum, idMath::Fabs( other.tip[ axis ] - center[ axis ] ) + 8.0f );
+	}
+	return idBounds( center - half, center + half );
+}
+
+bool GuardHit( const guardCandidate_t &candidate, const idVec3 &start, const idVec3 &direction, float radius,
+			   float distance, float &at ) {
+	const idBounds guardBounds = candidate.bounds.Expand( radius );
+	if ( guardBounds.ContainsPoint( start ) ) {
+		at = candidate.separation;
+	} else if ( !guardBounds.RayIntersection( start, direction, at ) ) {
+		return false;
+	}
+	return at >= 0 && at < distance;
 }
 
 void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
@@ -728,13 +744,7 @@ void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 			candidate.bounds =
 				guard->GetPhysics( )->GetAbsBounds( ).Expand( 8.0f ) + idAngles( 0, yaw, 0 ).ToForward( ) * 12.0f;
 		} else {
-			const idVec3 center	 = ( other.base + other.tip ) * 0.5f;
-			const float	 minimum = DefendingAtClash( other.move ) && other.move != LS_READY ? 32.0f : 16.0f;
-			idVec3		 half;
-			for ( int axis = 0; axis < 3; ++axis ) {
-				half[ axis ] = Max( minimum, idMath::Fabs( other.tip[ axis ] - center[ axis ] ) + 8.0f );
-			}
-			candidate.bounds = idBounds( center - half, center + half );
+			candidate.bounds = BladeGuardBounds( other );
 		}
 	}
 }
@@ -876,13 +886,7 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 	for ( int i = 0; i < pass.candidates.Num( ); ++i ) {
 		const guardCandidate_t &candidate = pass.candidates[ i ];
 		float					at;
-		const idBounds			guardBounds = candidate.bounds.Expand( radius );
-		if ( guardBounds.ContainsPoint( start ) ) {
-			at = candidate.separation;
-		} else if ( !guardBounds.RayIntersection( start, direction, at ) ) {
-			continue;
-		}
-		if ( at < 0 || at >= distance ) {
+		if ( !GuardHit( candidate, start, direction, radius, distance, at ) ) {
 			continue;
 		}
 		hitWorld = false;
@@ -1684,7 +1688,8 @@ static void PredictAttackBounce( jkxMultiplayerPlayer &player, const heldBlade_t
 		jkxMultiplayerPlayer *target = static_cast<jkxMultiplayerPlayer *>( first->entity.GetEntity( ) );
 		if ( UnblockableCut( blade.move ) ||
 			 target->SaberBlockMove( first->point, blade.baseDamage > 5 ? blade.style : 0, false ) == LS_NONE ) {
-			player.RecordSaberWound( saberContact_t::HIT, int( blade.baseDamage ), blade.style );
+			player.RecordSaberWound( saberContact_t::HIT, int( blade.baseDamage ), blade.style,
+									 pass.sampleRays == 1 ? first->fraction : 1.0f );
 			return;
 		}
 	} else if ( pass.guard.defender < 0 ) {
@@ -1700,6 +1705,48 @@ static void PredictAttackBounce( jkxMultiplayerPlayer &player, const heldBlade_t
 	if ( bounce != LS_NONE ) {
 		static_cast<jkxWeaponSaber *>( player.weapon )->PlayBladeReaction( bounce );
 	}
+}
+
+// Replay uses only the submitted, world-clipped rays. The server alone
+// evaluates bodies, resolves damage and sends the clash event.
+bool jkxSaberMoveController::ReplayGuard( idActor &owner, const idVec3 &base, const idVec3 &tip,
+										  const idVec3 &previousBase, const idVec3 &previousTip,
+										  const replayBlade_t &other, bool continuous, float &distance,
+										  float &fraction ) {
+	idVec3 crossing;
+	idVec3 nearest;
+	jkx::SaberClosestPoints( base, tip, other.base, other.tip, crossing, nearest );
+	distance			 = ( crossing - nearest ).Length( );
+	const int  skill	 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	const bool realistic = g_saberRealisticCombat.GetBool( );
+	if ( !continuous && jkx::NeedsGuardSweep( distance, skill, realistic ) ) {
+		return false;
+	}
+	heldBlade_t sweep  = { };
+	sweep.base		   = base;
+	sweep.tip		   = tip;
+	sweep.previousBase = previousBase;
+	sweep.previousTip  = previousTip;
+	heldBlade_t guard  = { };
+	guard.base		   = other.base;
+	guard.tip		   = other.tip;
+	guard.previousBase = other.previousBase;
+	guard.previousTip  = other.previousTip;
+	guard.move		   = other.move;
+	if ( !HeldGuardsMeet( sweep, guard, distance, skill, realistic ) ) {
+		return false;
+	}
+	guardCandidate_t candidate = { };
+	candidate.bounds		   = BladeGuardBounds( guard );
+	candidate.separation	   = distance;
+	idVec3		direction	   = tip - base;
+	const float length		   = direction.Normalize( );
+	float		at;
+	if ( length <= 1.0f || !GuardHit( candidate, base, direction, SaberTraceRadius( owner ), length, at ) ) {
+		return false;
+	}
+	fraction = at / length;
+	return true;
 }
 
 void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style,
@@ -1771,8 +1818,9 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	}
 	blade.baseDamage = AdjustSaberDamage( actor, blade.baseDamage );
 	if ( multiplayer && ( !gameLocal.isClient || static_cast<idPlayer &>( actor ).IsLocalClient( ) ) ) {
-		blade.baseDamage =
-			blade.due ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage( current, style ) : 0;
+		blade.baseDamage = blade.due ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage(
+										   current, style, StartTime( ), base, tip )
+									 : 0;
 	}
 	if ( !continuous || blade.due ) {
 		passBase	 = base;
@@ -3288,8 +3336,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 						gameLocal.time, blade.actor.GetEntity( )->GetName( ),
 						heldBlades[ guard.defender ].actor.GetEntity( )->GetName( ), guard.separation,
 						pass.guard.fraction,
-						int( NeedsGuardSweep( guard.separation, idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ),
-											  g_saberRealisticCombat.GetBool( ) ) ) );
+						int( jkx::NeedsGuardSweep( guard.separation, idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ),
+												   g_saberRealisticCombat.GetBool( ) ) ) );
 					break;
 				}
 			}
