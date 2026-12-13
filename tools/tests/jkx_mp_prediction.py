@@ -64,6 +64,7 @@ def launch(args, role, options, commands):
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
     if args.deploy:
         settings["developer"] = 1
+        settings["g_debugWeapon"] = 1
     settings.update(options)
     exe = 'ded' if role == "server" else 'client'
     cmd = [RUNTIME / f"openQ4-{exe}_x64.exe"]
@@ -124,7 +125,30 @@ ARSENAL = [(1, 1, 3, 1), (5, 0, 1, 1), (7, 1, 15, 2), (5, 1, 8, 1), (7, 0, 10, 5
            (4, 1, 5, 1), (6, 0, 8, 1), (3, 0, 5, 0), (8, 0, 1, 1), (1, 0, 2, 1), (8, 1, 2, 1)]
 
 
+def check_thermal(log, clients):
+    data = log.read_text(errors="replace")
+    launched = re.findall(r"THERMAL_EVENT (\d+) (\d+) launch ([01])", data)
+    if [alt for _, _, alt in launched] != ["0", "1"]:
+        raise RuntimeError(f"Thermal launch sequence {launched}")
+    for start, spawn, alt in launched:
+        events = re.findall(rf"THERMAL_EVENT (\d+) {spawn} (\w+)", data)
+        times = [int(t) - int(start) for t, _ in events]
+        print("Thermal", spawn, events, times)
+        if alt == "0":
+            if ([event for _, event in events] != ["launch", "warning", "fuse"] or
+                    not 3000 <= times[1] < 3016 or not 500 <= times[2] - times[1] < 516):
+                raise RuntimeError(f"Timed thermal sequence {events}")
+        elif [event for _, event in events] != ["launch", "impact"] or times[1] >= 3000:
+            raise RuntimeError(f"Impact thermal sequence {events}")
+        for client in clients:
+            if client:
+                seen = re.findall(rf"THERMAL_EVENT \d+ {spawn} (\w+)", client.read_text(errors="replace"))
+                if seen != ["launch", "confirmed"]:
+                    raise RuntimeError(f"Thermal {spawn} on {client}: {seen}")
+
+
 def check_deployment(log, path, observer):
+    check_thermal(log, (path, observer))
     slot = int(observer is not None)
     weapons = [("9", "0", "9"), ("9", "1", "8"), ("11", "0", "4"), ("10", "0", "4"), ("10", "1", "3")]
     cues = [(name, mode) for name in ("thermal", "detpack", "tripmine") for mode in ("0", "1")]

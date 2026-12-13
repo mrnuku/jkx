@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "ThermalProjectile.h"
+#include "../jk2mp/Charge.h"
 
 static const idEventDef EV_ThermalThink( "<thermalThink>" );
 
@@ -14,6 +15,15 @@ void jkxThermalProjectile::Launch( const idVec3 &start, const idVec3 &dir, const
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "THERMAL_EVENT %d %d launch %d\n", gameLocal.time, gameLocal.GetSpawnId( this ),
 						  spawnArgs.GetBool( "thermal_alt" ) );
+	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		// WP_FireThermalDetonator leaves the missile immune to splash damage.
+		fl.takedamage = false;
+		if ( !gameLocal.isClient ) {
+			CancelEvents( &EV_Explode );
+			PostEventMS( &EV_Explode, jkx::thermalRule_t::fuse );
+		}
+		return;
 	}
 	if ( player && !gameLocal.isClient && !spawnArgs.GetBool( "thermal_alt" ) ) {
 		CancelEvents( &EV_Explode );
@@ -79,6 +89,16 @@ void jkxThermalProjectile::Killed( idEntity *, idEntity *, int, const idVec3 &, 
 
 void jkxThermalProjectile::Explode( const trace_t *collision, bool showExplodeFX, idEntity *ignore,
 									const char *sndExplode ) {
+	const bool multiplayer = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
+	// A terminal snapshot is the result of the server fuse or impact.
+	// Never start a second warning countdown on the receiving client.
+	if ( multiplayer && gameLocal.isClient ) {
+		if ( g_debugWeapon.GetBool( ) && state != EXPLODED && state != IMPACTED ) {
+			gameLocal.Printf( "THERMAL_EVENT %d %d confirmed\n", gameLocal.time, gameLocal.GetSpawnId( this ) );
+		}
+		idProjectile::Explode( collision, showExplodeFX, ignore, sndExplode );
+		return;
+	}
 	if ( state != LAUNCHED ) {
 		return;
 	}
@@ -88,9 +108,9 @@ void jkxThermalProjectile::Explode( const trace_t *collision, bool showExplodeFX
 		if ( g_debugWeapon.GetBool( ) ) {
 			gameLocal.Printf( "THERMAL_EVENT %d %d warning\n", gameLocal.time, gameLocal.GetSpawnId( this ) );
 		}
-		StartSound( "snd_warning", SND_CHANNEL_ITEM, 0, false, NULL );
+		StartSound( "snd_warning", SND_CHANNEL_ITEM, 0, multiplayer, NULL );
 		CancelEvents( &EV_Explode );
-		PostEventMS( &EV_Explode, 800 );
+		PostEventMS( &EV_Explode, multiplayer ? jkx::thermalRule_t::warning : 800 );
 		return;
 	}
 	if ( collision == NULL ) {

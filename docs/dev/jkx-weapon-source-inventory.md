@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## JK2MP thermal lifecycle
+
+Raven WP_FireThermalDetonator leaves the missile immune to damage. The server owns the 3,000 ms fuse and 500 ms warning in jkxThermalProjectile. JK2MP synchronized projectiles retain their terminal state for two snapshot opportunities. Client confirmation skips local warning scheduling. The five-second automatic throw threshold has native boundary coverage. Direct-hit damage remains a separate balance difference.
+
 ## Predicted deployables
 
 PM_Weapon uses hasDetPackPlanted to retain remote selection at zero reserve. JKX now predicts the owner flag, with the server checking actual live untriggered charges. The server applies the JK2MP BlowDetpacks delay of 100 to 300 ms. Q4 projectile creation stays authoritative. The shared jkxWeapon presentation path consumes one new remote deadline for rockets, thermals, mines and detpacks. Clients render the laser trace while only the server checks mine activation. A last-pack switch and mine lifetime limits still need qualification.

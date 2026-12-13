@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponThermal.h"
+#include "../jk2mp/Charge.h"
 #include "Weapon.h"
 
 
@@ -26,7 +27,8 @@ jkxWeapon::fireProfile_t jkxWeaponThermal::FireProfile( bool altFire ) const {
 void jkxWeaponThermal::ProcessTrigger( bool altFire ) {
 	if ( weaponChargeTime >= 0 ) {
 		const bool held = chargeAlternate ? altFire : wsfl.attack;
-		if ( !held ) {
+		if ( !held || ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP &&
+						jkx::thermalRule_t::Release( gameLocal.time - weaponChargeTime ) ) ) {
 			FireThermalDetonator( );
 		}
 		return;
