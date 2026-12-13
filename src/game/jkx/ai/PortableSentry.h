@@ -9,6 +9,7 @@ public:
 	static jkxPortableSentry *PlaceMP( idPlayer &player, const idVec3 &origin );
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+	bool ClientStale( ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	static bool Place( idPlayer &player );
 	void Spawn( );

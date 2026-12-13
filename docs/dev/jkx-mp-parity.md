@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Opponent destruction of a portable sentry
+
+The initial E-11 burst left the sentry alive. The --sentry destroy fixture uses one primary rocket from the opponent. At 100 and 150 ms one-way latency, 10 ms jitter and 2% loss, the first sentry reached −50 health after 2,032 and 1,920 ms respectively. The server removed it on the lethal frame. Both clients played one explosion and received a new spawn ID on redeployment. The 150 ms trace also verified the firing frame, one round spent, one authoritative projectile and stale model and clip cleanup. Direct E-11 impacts remain unverified.
+
 ## Personal sentry lifetime and presentation
 
 The server already applied blast damage but clients missed the explosion. Two staged Pit clients with 10 ms jitter and 2% loss each started one effect per destroyed sentry. At 100 ms one-way latency, --sentry exhaust fired 39 times and began shutdown after 10,080 ms. Earlier expiry setups allowed fire from below the walkway. With the divider reaching the lower floor, --sentry expiry at 150 ms fired zero times and began shutdown after 60,032 ms. Both runs destroyed the first instance 2,000 ms later. Both clients observed deletion before the new spawn in the reused slot. The server removed the replacement on owner disconnect. The traces establish eventual removal, not frame-exact client deletion. Direct lethal hits and audible sound remain unverified.

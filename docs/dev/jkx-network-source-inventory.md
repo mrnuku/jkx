@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Sentry removal and native staleness
+
+In the 150 ms destroy run the server killed spawn 77870 at 24,368 ms. On the snapshot timeline, ClientStale released the model and unlinked physics at +0 and +16 ms. These deltas exclude network transit. Client destructors ran later at 27,760 and 27,744 ms before slot reuse for spawn 102446. The fixture checks both stages.
+
 ## Sentry removal across slot reuse
 
 The server sends the sentry spawn ID and three world coordinates as a reliable 128-bit event through its owner before removing the deployable. The receiver uses the spawn ID to suppress repeated presentation. In the 100 ms magazine test, entity 48 represented spawn IDs 86064 and 249904 in succession on both clients. Neither client created a gameplay projectile or applied blast damage.
