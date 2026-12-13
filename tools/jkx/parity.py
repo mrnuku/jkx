@@ -46,6 +46,31 @@ def reference(target):
             (not anchor or anchor in headings(path)), f"Invalid evidence link {target}")
 
 
+def report_pairs(data, rows):
+    """Keep source relationships independent of the scored outcome register."""
+    starts = {(path, line) for path, symbols in data.items()
+              for line, kind, name, _ in symbols if kind == "function" and name != "if"}
+    pairs = defaultdict(set)
+    for area in AREAS:
+        report = DOC / f"jkx-{area}-source-inventory.md"
+        body = report.read_text(encoding="utf8").partition("<!-- variants -->")[0]
+        for line in body.splitlines():
+            match = re.match(r'^\| (?:<a id="[^"]+"></a>)?([A-Z]+[0-9]+) \|', line)
+            if not match or match[1].startswith(("JV", "V")):
+                continue
+            anchors = {(path, int(at)) for path, at in re.findall(
+                r"\]\(\.\./\.\./([^()#]+)#L(\d+)\)", line)} & starts
+            if not any(path.startswith("src/") for path, _ in anchors):
+                continue
+            for path, at in anchors:
+                if path.startswith(ROOTS["jk2sp"]):
+                    pairs[path, at].add(f"{area}:{match[1]}")
+    for file, line, name, state, target, *_ in rows:
+        if state in ("D", "P", "N") and target:
+            pairs[mp.BASE + file, line].add(f"jk2mp:{file}:{name}")
+    return pairs
+
+
 def source_index(data):
     areas = {}
     cited = Counter()
@@ -82,7 +107,7 @@ def source_index(data):
             if variant:
                 records[variant][key] = (areas[path], decisions.get((path, line), "U"))
     require(all(records.values()), "Missing retail definitions")
-    return definitions, records, artifacts, cited
+    return definitions, records, artifacts, cited, report_pairs(data, rows)
 
 
 @cache
@@ -210,7 +235,7 @@ def evaluate(register, index, records, audit=None):
     return mapped, reviewed, scores, approved, details
 
 
-def render(register, index, records, artifacts, cited):
+def render(register, index, records, artifacts, cited, pairs):
     mapped, reviewed, scores, approved, details = evaluate(register, index, records)
     lines = ["# JKX gameplay parity", "",
              f"Review baseline `{register['baseline']}`. " +
@@ -221,8 +246,8 @@ def render(register, index, records, artifacts, cited):
              "## Milestone", "",
              "Pending means the responsibility register is incomplete. Only reviewed scope unlocks implementation "
              "percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.", "",
-             "| Variant | Cited | Reviewed / eligible | Assigned | Unassigned¹ | Implementation | Verified / implemented | Verified / scope | Change | 60% score |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+             "| Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
     for v in ROOTS:
         total = sum(scores[v].values(), Counter())
         done, verified, budget = total["implemented"], total["passed"], total["total"]
@@ -241,9 +266,13 @@ def render(register, index, records, artifacts, cited):
                          if prior["scope"] == register["approvedScope"][v] else "Scope changed")
             values = [ratio(done, budget), ratio(verified, done), ratio(verified, budget), delta,
                       "Reached" if done * 5 >= budget * 3 else "Below"]
-        lines.append(f"| {v.upper()} | {sum(cited[v, area] for area in AREAS):,} | {checked:,} / {count:,} | {len(mapped[v]):,} | {unassigned:,} | "
+        paired = sum(k[:2] in pairs for k in records[v]) if v.startswith("jk2") else "—"
+        lines.append(f"| {v.upper()} | {sum(cited[v, area] for area in AREAS):,} | {paired} | {checked:,} / {count:,} | {len(mapped[v]):,} | {unassigned:,} | "
                      + " | ".join(values) + " |")
-    lines.extend(["", "¹ Cited counts raw function starts linked in the fourteen reports, including name candidates. Assigned counts distinct source definitions attached to registered responsibilities, "
+    lines.extend(["", "¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows "
+                  "or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. "
+                  "Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. "
+                  "Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, "
                   "including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP "
                   "crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. "
                   "An unassigned definition may already have working code.", "",
@@ -308,15 +337,18 @@ def main():
         mode.add_argument("--" + name, action="store_true")
     args = parser.parse_args()
     register = json.loads(REGISTER.read_text(encoding="utf8"), object_pairs_hook=unique)
-    index, records, artifacts, cited = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")))
+    index, records, artifacts, cited, pairs = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")))
     if args.audit:
         audit = {}
         evaluate({**register, "approvedScope": {}}, index, records, audit)
+        for variant in audit.values():
+            for item in variant["definitions"]:
+                item["pairings"] = sorted(pairs.get((item["file"], item["line"]), []))
         output = mp.INDEX.with_name("jkx-parity-audit.json")
         publish(output, json.dumps(audit, indent=2) + "\n", True)
     else:
         output = REPORT
-        publish(output, render(register, index, records, artifacts, cited), args.write)
+        publish(output, render(register, index, records, artifacts, cited, pairs), args.write)
     print(output.name, sum(map(len, records.values())), "definitions,", len(register["responsibilities"]), "responsibilities")
 
 
