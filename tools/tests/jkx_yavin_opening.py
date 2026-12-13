@@ -15,7 +15,7 @@ def check_transport_timing(log):
     for line in log.splitlines():
         if match := re.match(r"CIN_DOF t=(\d+)", line):
             tick = int(match[1])
-        if match := re.match(r"SOUND_SPEECH .*?shader=sound/jk3/yavin1_cue_(\d+) ", line):
+        if match := re.match(r"SOUND_SPEECH .*?shader=sound/jk3/yavin1_cue_(\d+)(?:_fmle)? ", line):
             starts.setdefault(int(match[1]), tick)
     for cue, target in ((22, 2000), (10, 10500), (18, 26250)):
         if starts.get(cue) is None or abs(starts[cue] - target) > 1000:
@@ -101,7 +101,7 @@ def main():
     failed = sorted(set(re.findall(r"JKX actor spawner '([^']+)' cannot spawn", log)))
     print(PROFILE / f"jkx/logs/{label}.log", maps, movies, failed)
     if args.inspect:
-        speech = re.findall(r"^SOUND_SPEECH .*?shader=sound/jk3/yavin1_cue_(\d+) .*?transcript=(\S+)", log, re.M)
+        speech = re.findall(r"^SOUND_SPEECH .*?shader=sound/jk3/yavin1_cue_(\d+)(?:_fmle)? .*?transcript=(\S+)", log, re.M)
         faces = set(re.findall(r"^JKX_FACE (\S+) [1-4] ", log, re.M))
         print("Voice cues", speech, "Mouth activity", sorted(faces))
         if args.mode == "dialogue":

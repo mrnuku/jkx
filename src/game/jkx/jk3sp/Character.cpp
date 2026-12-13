@@ -70,10 +70,40 @@ void characterSelection_t::Apply( idEntity &actor ) const {
 	args.Set( "sex", sex );
 	args.SetVector( "_color", color / 255.0f );
 	args.SetBool( "terrain_foot_placement", !cinematic );
+	const idDict *sounds = gameLocal.FindEntityDefDict( "voice_" + voice, false );
+	if ( sounds ) {
+		const char *keys[][ 2 ] = { { "death", "snd_death" },
+									{ "jump", "snd_jump" },
+									{ "land", "snd_land_soft" },
+									{ "land", "snd_land_hard" },
+									{ "pain25", "snd_pain_low_health" },
+									{ "pain25", "snd_pain_huge" },
+									{ "pain50", "snd_pain_large" },
+									{ "pain75", "snd_pain_medium" },
+									{ "pain100", "snd_pain_small" } };
+		for ( const char *const( &key )[ 2 ] : keys ) {
+			if ( sounds->FindKey( key[ 0 ] ) ) {
+				args.Set( key[ 1 ], sounds->GetString( key[ 0 ] ) );
+			}
+		}
+	}
 	charSound.SetString( voice );
 	charSex.SetString( sex );
 	gameLocal.Printf( "Academy character %s %s voice=%s tint=%s\n", args.GetString( "model" ), SkinName( ).c_str( ),
 					  voice.c_str( ), color.ToString( 0 ) );
+}
+
+const char *CharacterSound( const idEntity &actor, const char *name ) {
+	if ( gameLocal.CampaignTitle( ) != GAME_JK3 || idStr::Icmpn( name, "sound/jk3/", 10 ) ) {
+		return name;
+	}
+	const idEntity *speaker = UsesAcademyCharacter( actor ) ? &actor : gameLocal.GetLocalPlayer( );
+	if ( !speaker || !UsesAcademyCharacter( *speaker ) ) {
+		return name;
+	}
+	const idDict *voice =
+		gameLocal.FindEntityDefDict( va( "voice_%s", speaker->spawnArgs.GetString( "voice_profile" ) ), false );
+	return voice ? voice->GetString( name, name ) : name;
 }
 
 void InitPlayerFromCvars( idEntity &actor ) {
