@@ -21962,7 +21962,7 @@ idPlayer::CanShowWeaponViewmodel
 */
 bool idPlayer::CanShowWeaponViewmodel( void ) const {
 	return showWeaponViewModel && !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "disruptor_zoom" ) &&
-		   !( IsJK2ForceWorld( ) && weapon != NULL && weapon->spawnArgs.GetBool( "saber_native_presentation" ) );
+		   !( weapon != NULL && weapon->spawnArgs.GetBool( "saber_native_presentation" ) );
 }
 
 /*
