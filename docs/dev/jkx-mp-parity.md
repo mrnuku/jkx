@@ -12,7 +12,9 @@ Anderson and Sorg joined at skill 3. In 25 seconds four accepted idle goals from
 
 ## JK2 arena starts
 
-The native map writer preserves deathmatch and single-player starts separately. For an exported arena, run `python tools/build/stage_jk2_arena.py --retail-base <GameData/base> ffa_raven`. The stage reads the retail arena name and compatible DM, Duel and Team DM modes. It checks the BSP digest and uses source IDs to restore previous exports without modifying geometry or lighting.
+The native `jkxQ3Convert --namespace jk2 scene` path preserves deathmatch and single-player starts separately. For world scenes with deathmatch starts it looks up the source BSP basename in the effective retail arena scripts and verifies the BSP bytes before attaching DM, Duel or Team DM metadata. [Arena and route decoding](../../src/tools/q3converter/Q3Arena.cpp) and [scene publication](../../src/tools/q3converter/Q3Convert.cpp) generate the mapDef, title, waypoint editor definition and trail at source export. The game has no PK3 or WNT dependency for this.
+
+A fresh December 13 native export of Imperial Labs into the isolated profile reproduced the staged map's entire 214-point trail and nine player starts as text, plus identical entity provenance. The mapDef matched after replacing the comparison namespace. The playable scene, fitted lights and grid were left in place. Native tests cover invalid route data, duplicate metadata, directional flags, Force-jump annotations and mixed starts.
 
 On December 13, 2026, Imperial Labs retained eight deathmatch starts and one single-player start. The staged two-client FFA check reached distinct authored starts. The PROC, CM, grid metadata and packed lighting hashes stayed identical. Reproduce with `python tools/tests/jkx_mp_prediction.py --q4 <base> --x <secondary-x> --clients 2 --hud ffa --hud-arena ffa_raven`. Retail pickups, movers, bots and additional modes require separate qualification.
 

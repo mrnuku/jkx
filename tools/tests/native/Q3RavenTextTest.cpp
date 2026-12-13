@@ -1,5 +1,6 @@
 #include "src/idlib/precompiled.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
+#include "src/tools/q3converter/Q3Arena.h"
 
 idCommon	 *common	 = NULL;
 idCVarSystem *cvarSystem = NULL;
@@ -15,6 +16,31 @@ void Check( bool condition, const char *message ) {
 	if ( !condition ) {
 		fprintf( stderr, "%s\n", message );
 		exit( 1 );
+	}
+}
+
+void TestArena( ) {
+	const char info[] =
+		"{ map other type duel }\n{ map \"ffa_test\" longname \"A: B\" type \"ffa jedimaster duel team\" }";
+	arena_t arena;
+	Check( ReadArena( info, sizeof( info ) - 1, "ffa_test", arena ) && arena.longName == "A: B" && arena.deathmatch &&
+			   arena.duel && arena.team,
+		   "arena metadata" );
+	Check( !ReadArena( info, sizeof( info ) - 1, "ffa_test", arena ), "duplicate arena accepted" );
+	const char route[] = "levelflags 3\r\n0 0 0.000000 (10 -12 24.125) { 2-1 } 50.000000\r\n"
+						 "1 16384 0 (60 -12 24.125) { } 10\r\n2 65536 8 (70 -12 24.125) { 0 } 0\r\n";
+	Check( ReadBotRoute( route, sizeof( route ) - 1, arena ) && arena.levelFlags == 3 && arena.pointCount == 3 &&
+			   arena.entities.Find( "\"target\" \"wp_1\"\n\"target1\" \"wp_2\"\n\"forceJump1\" \"1\"" ) >= 0 &&
+			   arena.entities.Find( "\"target\" \"wp_3\"" ) < 0 &&
+			   arena.entities.Find( "\"origin\" \"10 -12 24.125\"" ) >= 0 &&
+			   arena.entities.Find( "\"flags\" \"65536\"\n\"weight\" \"8\"" ) >= 0,
+		   "route links or coordinates changed" );
+	const char *invalid[] = { "", "0 0 0 (0 0 0) { 1 } 0", "1 0 0 (0 0 0) { } 0", "0 0 0 (1 2 3) { 0- } 0",
+							  "0 0 0 (1 2 3) { 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 } 0" };
+	for ( const char *bad : invalid ) {
+		arena_t rejected;
+		Check( !ReadBotRoute( bad, int( strlen( bad ) ), rejected ) && rejected.entities.IsEmpty( ),
+			   "invalid trail accepted" );
 	}
 }
 
@@ -74,6 +100,7 @@ void TestRavenClip( ) {
 int main( ) {
 	Mem_Init( );
 	idStr::InitMemory( );
+	TestArena( );
 	TestRavenSkin( );
 	TestRavenClip( );
 	TestRavenDoorSoundSets( );

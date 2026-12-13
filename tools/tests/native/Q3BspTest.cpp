@@ -706,11 +706,15 @@ static void TestEntities( ) {
 	arena.entities			  = &mixedEntities;
 	arena.starts			  = markers;
 	arena.startCount		  = 2;
+	arena.jk2Arena			  = true;
+	arena.botLevelFlags		  = 3;
 	testFile_t arenaMap;
 	Check( WriteCollisionMap( mixedBsp, 0, arenaMap, arena, report ) && report.playerStarts == 2,
 		   "mixed start export failed" );
 	arenaMap.bytes.Append( 0 );
 	const char *arenaText = reinterpret_cast<const char *>( arenaMap.bytes.Ptr( ) );
+	Check( strstr( arenaText, "\"bot_levelFlags\" \"3\"\n\"title\" \"jk2\"\n" ) != NULL,
+		   "arena world properties missing" );
 	Check( strstr( arenaText, "\"info_player_start\"\n\"name\" \"q3_start_1\"" ) != NULL &&
 			   strstr( arenaText, "\"info_player_deathmatch\"\n\"name\" \"q3_start_2\"" ) != NULL,
 		   "mixed start classes lost their source identities" );
