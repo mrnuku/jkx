@@ -7,19 +7,22 @@ CONFIDENCE = ("Confirmed", "Expected", "Undecided")
 
 def classify(row):
     """Return one observed label per outcome. Never consult the plan here."""
-    owner = row.get("decisionOwner", "Unresolved")
-    active = {"implemented", "partial"}
-    if "decisionOwner" in row and (owner not in OWNERS or not row.get("owner") or
-                                   not active.intersection(row["status"].values())):
+    active = {k for k, state in row["status"].items() if state in ("implemented", "partial")}
+    owner = row.get("decisionOwner", {})
+    assigned = owner if isinstance(owner, dict) else dict.fromkeys(active, owner)
+    if "decisionOwner" in row and (not assigned or not row.get("owner") or
+                                   not assigned.keys() <= active or
+                                   any(label not in OWNERS for label in assigned.values())):
         raise ValueError("Decision ownership requires an implemented or partial source path")
     mixed = row.get("boundary")
-    if owner == "Q4+JKX":
+    if "Q4+JKX" in assigned.values():
         if (not isinstance(mixed, dict) or set(mixed) != {"intent", "reason"} or
-                mixed["intent"] not in ("intentional", "extract") or not mixed["reason"].strip()):
+                mixed["intent"] not in ("intentional", "extract") or
+                not isinstance(mixed["reason"], str) or not mixed["reason"].strip()):
             raise ValueError("Mixed ownership requires intent and a boundary reason")
     elif "boundary" in row:
         raise ValueError("Only mixed decisions have a boundary")
-    return {key: owner if state in active else "Missing" if state == "missing" else "Unresolved"
+    return {key: assigned.get(key, "Missing" if state == "missing" else "Unresolved")
             for key, state in row["status"].items()}
 
 
@@ -33,7 +36,7 @@ def forecast(variant, row, actual):
         return {"owner": None, "confidence": "Undecided"}
     if (not isinstance(plan, dict) or set(plan) != {"owner", "confidence", "basis"} or
             plan["owner"] not in OWNERS or plan["confidence"] not in CONFIDENCE[:2] or
-            not plan["basis"].strip() or not row.get("source")):
+            not isinstance(plan["basis"], str) or not plan["basis"].strip() or not row.get("source")):
         raise ValueError("Expected or confirmed Academy plans need a retail basis")
     if plan["confidence"] == "Confirmed" and plan["owner"] not in actual.values():
         raise ValueError("Confirmed plans require matching observed ownership")
