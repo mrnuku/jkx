@@ -3,9 +3,9 @@ entityDef arena_pickup {
 	"pose_weapon_bowcaster" "bowcaster_world_model"
 	"pose_weapon_flechette" "flechette_world_model"
 	"pose_weapon_repeater" "repeater_world_model"
-	"mins" "-8 -8 -8"
-	"maxs" "8 8 8"
-	"triggerbounds" "32 32 24"
+	"mins" "-8 -8 0"
+	"maxs" "8 8 16"
+	"triggerbounds" "16 16 16"
 	"snd_acquire" "e11_player_pickup"
 	"spin" "1"
 }

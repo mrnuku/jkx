@@ -447,3 +447,7 @@ Native conversion resolved 28 distinct humanoid meshes and skin bindings against
 ## Separate navigation jumps from speed chaining
 
 Outcast FFA no longer calls the discretionary Q4 strafe-jump launch on clear walk routes. Required traversal and obstruction jumps remain available. Comparing the first 6000 frames of two Desann and Reelo sessions on Imperial Labs, positive jump presses fell from 51 and 34 to 13 and 10. The routes and engagements differed, so this measures observed frequency only.
+
+## Arena pickup placement and display
+
+JK2MP FinishSpawningItem uses a floor-based 16-unit hull and spawn flag 1 for suspended items. CG_Item rotates placed weapons and powerups once per 2048 ms and leaves other pickups still, with class-dependent vertical offsets. The arena subclass uses the source entity number for phase and rendered bounds for weapon centering. This is source evidence. Exact pivot and floor gaps remain unmeasured.
