@@ -69,6 +69,10 @@ CalculateWeightGoals associates an item at its authored origin with the nearest 
 
 In the 25-second Galak and Desann run, Galak came within 1.0 unit of waypoint 87, took bolts at 10,528 ms and the flechette at 10,928 ms, then selected the repeater at 37. The closest recorded gap to 37 was 217.4 units. Selection passed, arrival remains unverified.
 
+## Imperial Labs perception and ranged command ownership
+
+JK2MP StandardBotAI now owns target retention, reaction, equipment selection and primary fire requests. Native steering executes the route. In a 25-second staged run SP-597 acquired Ak-Buz at 9072 ms, picked up the flechette at 11168 ms and fired at frames 788, 893, 1030 and 1301. The authoritative log records five projectiles per shot, 150 to 110 reserve and a death. Projectile lead, alternate modes, explosive avoidance and exact hearing remain partial. No Academy claim.
+
 <!-- variants -->
 ## Four-way source candidates
 
@@ -130,7 +134,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `BotScanForLeader` | - | [ai_main.c L5365](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5365) | - | [ai_main.c L5620](../../references/OpenJK/codemp/game/ai_main.c#L5620) | - | same tokens |
 | `BotScheduleBotThink` | - | [ai_main.c L753](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L753) | - | [ai_main.c L809](../../references/OpenJK/codemp/game/ai_main.c#L809) | - | same tokens |
 | `BotSelectChoiceWeapon` | - | [ai_main.c L5001](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5001) | - | [ai_main.c L5251](../../references/OpenJK/codemp/game/ai_main.c#L5251) | - | same tokens |
-| `BotSelectIdealWeapon` | - | [ai_main.c L4913](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4913) | - | [ai_main.c L5158](../../references/OpenJK/codemp/game/ai_main.c#L5158) | - | same tokens |
+| `BotSelectIdealWeapon` | - | [ai_main.c L4913](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4913) | - | [ai_main.c L5158](../../references/OpenJK/codemp/game/ai_main.c#L5158) | [BotCombat.cpp L80](../../src/game/jkx/jk2mp/ai/BotCombat.cpp#L80) | same tokens |
 | `BotSelectMelee` | - | [ai_main.c L5038](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5038) | - | [ai_main.c L5289](../../references/OpenJK/codemp/game/ai_main.c#L5289) | - | same tokens |
 | `BotSelectWeapon` | - | [ai_main.c L150](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L150) | - | [ai_main.c L174](../../references/OpenJK/codemp/game/ai_main.c#L174) | - | different tokens |
 | `BotStraightTPOrderCheck` | - | [ai_main.c L121](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L121) | - | [ai_main.c L145](../../references/OpenJK/codemp/game/ai_main.c#L145) | - | same tokens |
@@ -217,7 +221,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `MoveTowardIdealAngles` | - | [ai_main.c L1448](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1448) | - | [ai_main.c L1567](../../references/OpenJK/codemp/game/ai_main.c#L1567) | - | same tokens |
 | `NodeHere` | - | [ai_wpnav.c L688](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L688) | - | [ai_wpnav.c L805](../../references/OpenJK/codemp/game/ai_wpnav.c#L805) | - | same tokens |
 | `NotWithinRange` | - | [ai_wpnav.c L673](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L673) | - | [ai_wpnav.c L790](../../references/OpenJK/codemp/game/ai_wpnav.c#L790) | - | same tokens |
-| `NumBots` | - | [ai_main.c L406](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | - | [ai_main.c L432](../../references/OpenJK/codemp/game/ai_main.c#L432) | [Bot.cpp L11204](../../src/game/bots/Bot.cpp#L11204) | same tokens |
+| `NumBots` | - | [ai_main.c L406](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | - | [ai_main.c L432](../../references/OpenJK/codemp/game/ai_main.c#L432) | [Bot.cpp L11247](../../src/game/bots/Bot.cpp#L11247) | same tokens |
 | `OpposingEnds` | - | [ai_wpnav.c L1059](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1059) | - | [ai_wpnav.c L1419](../../references/OpenJK/codemp/game/ai_wpnav.c#L1419) | - | same tokens |
 | `OrgVisible` | - | [ai_main.c L954](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L954) | - | [ai_main.c L1013](../../references/OpenJK/codemp/game/ai_main.c#L1013) | - | different tokens |
 | `OrgVisibleBox` | - | [ai_main.c L999](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L999) | - | [ai_main.c L1060](../../references/OpenJK/codemp/game/ai_main.c#L1060) | - | different tokens |
@@ -241,9 +245,9 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `Saga_DefendFromAttackers` | - | [ai_main.c L3009](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3009) | - | - | - | unresolved |
 | `Saga_TargetClosestObjective` | - | [ai_main.c L2910](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2910) | - | - | - | unresolved |
 | `SavePathData` | - | [ai_wpnav.c L2002](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L2002) | - | [ai_wpnav.c L2384](../../references/OpenJK/codemp/game/ai_wpnav.c#L2384) | - | different tokens |
-| `ScanForEnemies` | - | [ai_main.c L2028](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2028) | - | [ai_main.c L2158](../../references/OpenJK/codemp/game/ai_main.c#L2158) | - | different tokens |
+| `ScanForEnemies` | - | [ai_main.c L2028](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2028) | - | [ai_main.c L2158](../../references/OpenJK/codemp/game/ai_main.c#L2158) | [BotCombat.cpp L9](../../src/game/jkx/jk2mp/ai/BotCombat.cpp#L9) | different tokens |
 | `ShouldSecondaryFire` | - | [ai_main.c L4606](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4606) | - | [ai_main.c L4839](../../references/OpenJK/codemp/game/ai_main.c#L4839) | - | same tokens |
-| `StandardBotAI` | - | [ai_main.c L5647](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5647) | - | [ai_main.c L5966](../../references/OpenJK/codemp/game/ai_main.c#L5966) | - | ambiguous |
+| `StandardBotAI` | - | [ai_main.c L5647](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5647) | - | [ai_main.c L5966](../../references/OpenJK/codemp/game/ai_main.c#L5966) | [Bot.cpp L7](../../src/game/jkx/jk2mp/ai/Bot.cpp#L7) | ambiguous |
 | `StrafeTracing` | - | [ai_main.c L5202](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5202) | - | [ai_main.c L5452](../../references/OpenJK/codemp/game/ai_main.c#L5452) | - | different tokens |
 | `Svcmd_AddBot_f` | - | [g_bot.c L907](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L907) | - | [g_bot.c L1043](../../references/OpenJK/codemp/game/g_bot.c#L1043) | - | different tokens |
 | `Svcmd_BotList_f` | - | [g_bot.c L966](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L966) | - | [g_bot.c L1102](../../references/OpenJK/codemp/game/g_bot.c#L1102) | - | different tokens |

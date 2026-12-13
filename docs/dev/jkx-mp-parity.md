@@ -427,3 +427,7 @@ The dedicated server selects Outcast names from native declarations and resolves
 Outcast DM bot commands preserve Q4's impulse edge protocol. The dedicated server allocates slots, evaluates movement, handles respawn and submits the command. No client prediction or wire fields were added.
 
 Outcast FFA idle choices now check native pickup visibility and the same slot and reserve mapping used on touch. Destination scoring and physical traversal are tested separately.
+
+## Imperial Labs perception and ranged command ownership
+
+JK2MP StandardBotAI now owns target retention, reaction, equipment selection and primary fire requests. Native steering executes the route. In a 25-second staged run SP-597 acquired Ak-Buz at 9072 ms, picked up the flechette at 11168 ms and fired at frames 788, 893, 1030 and 1301. The authoritative log records five projectiles per shot, 150 to 110 reserve and a death. Projectile lead, alternate modes, explosive avoidance and exact hearing remain partial. No Academy claim.

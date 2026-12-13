@@ -946,6 +946,10 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/jk2mp/SaberStyle.h](../../src/game/jkx/jk2mp/SaberStyle.h) | [saber](jkx-saber-source-inventory.md) | Crosswalk reference | 3 | 1 | — | 2 |
 | JKX | [src/game/jkx/jk2mp/SaberThrow.h](../../src/game/jkx/jk2mp/SaberThrow.h) | [saber](jkx-saber-source-inventory.md) | Unreviewed inline definitions | 6 | 0 | — | 5 |
 | JKX | [src/game/jkx/jk2mp/Scope.h](../../src/game/jkx/jk2mp/Scope.h) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 5 |
+| JKX | [src/game/jkx/jk2mp/ai/Bot.cpp](../../src/game/jkx/jk2mp/ai/Bot.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 0 |
+| JKX | [src/game/jkx/jk2mp/ai/Bot.h](../../src/game/jkx/jk2mp/ai/Bot.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
+| JKX | [src/game/jkx/jk2mp/ai/BotCombat.cpp](../../src/game/jkx/jk2mp/ai/BotCombat.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 2 | 2 | — | 0 |
+| JKX | [src/game/jkx/jk2mp/ai/BotCombat.h](../../src/game/jkx/jk2mp/ai/BotCombat.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ai/BotPersonality.cpp](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp) | [bots](jkx-bots-source-inventory.md) | Indexed only | 3 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ai/BotPersonality.h](../../src/game/jkx/jk2mp/ai/BotPersonality.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/hud/ClassicHud.cpp](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp) | [presentation](jkx-presentation-source-inventory.md) | Indexed only | 6 | 0 | — | 0 |
@@ -962,7 +966,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/mp/Player.cpp](../../src/game/jkx/mp/Player.cpp) | [network](jkx-network-source-inventory.md) | Crosswalk reference | 73 | 10 | — | 0 |
 | JKX | [src/game/jkx/mp/Player.h](../../src/game/jkx/mp/Player.h) | [network](jkx-network-source-inventory.md) | Unreviewed inline definitions | 15 | 0 | — | 105 |
 | JKX | [src/game/jkx/mp/ai/Bot.cpp](../../src/game/jkx/mp/ai/Bot.cpp) | [bots](jkx-bots-source-inventory.md) | Indexed only | 3 | 0 | — | 0 |
-| JKX | [src/game/jkx/mp/ai/Bot.h](../../src/game/jkx/mp/ai/Bot.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 10 |
+| JKX | [src/game/jkx/mp/ai/Bot.h](../../src/game/jkx/mp/ai/Bot.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 13 |
 | JKX | [src/game/jkx/mp/hud/HudState.cpp](../../src/game/jkx/mp/hud/HudState.cpp) | [systems](jkx-systems-source-inventory.md) | Indexed only | 1 | 0 | — | 0 |
 | JKX | [src/game/jkx/mp/hud/HudState.h](../../src/game/jkx/mp/hud/HudState.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 11 |
 | JKX | [src/game/jkx/sp/camera/PlayerViewControl.inl](../../src/game/jkx/sp/camera/PlayerViewControl.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 7 | 5 | — | 0 |
