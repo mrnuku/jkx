@@ -2,17 +2,17 @@
 
 **141 of 360 definitions in the focused files have a JKX gameplay counterpart (39.2%).** 8 match the bounded decision described below. 133 have some implementation with open branches or verification. Another 34 delegate work to Q4. Counts are by retail definition, so several rows can share one JKX owner.
 
-Across the entire index, 3194 of 3384 remain open. A whole-game completion percentage would depend on unresolved code, including UI, bots, system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.
+Across the entire index, 3195 of 3385 remain open. A whole-game completion percentage would depend on unresolved code, including UI, bots, system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.
 
 | Scope | Indexed | Decision | Partial | Native | Missing | Open | Inactive |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Four prediction files | 127 | 8 | 54 | 31 | 13 | 21 | 0 |
 | Gameplay and presentation files | 360 | 8 | 133 | 34 | 13 | 170 | 2 |
-| game | 1369 | 8 | 108 | 28 | 13 | 1210 | 2 |
+| game | 1370 | 8 | 108 | 28 | 13 | 1211 | 2 |
 | cgame | 704 | 0 | 25 | 6 | 0 | 673 | 0 |
 | ui | 586 | 0 | 0 | 0 | 0 | 586 | 0 |
 | botlib | 725 | 0 | 0 | 0 | 0 | 725 | 0 |
-| All JK2MP | 3384 | 8 | 133 | 34 | 13 | 3194 | 2 |
+| All JK2MP | 3385 | 8 | 133 | 34 | 13 | 3195 | 2 |
 
 The first two scopes overlap. The four are bg_pmove, bg_saber, w_force and cg_predict. The expanded scope adds bg_slidemove, w_saber, g_weapon, cg_draw, cg_newDraw, cg_scoreboard, cg_event and cg_weapons. The directory rows partition the entire index.
 
@@ -23,7 +23,7 @@ The first two scopes overlap. The four are bg_pmove, bg_saber, w_force and cg_pr
 - **Native** identifies a Q4 replacement for the responsibility. Physics constants and wire encoding can differ.
 - **Missing** identifies an absent JK2MP capability. **Open** includes unreviewed code and uncertain reachability. **Inactive** marks disabled code or an empty callback.
 
-Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay-inventory.md) has 3387 raw function records across 105 files with definitions. The parser also captured these conditional statements as functions, excluded here: [`botlib/be_ai_move.cpp`](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_move.cpp#L3299), [`game/g_cmds.c`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L2388), [`game/w_force.c`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L4640). Conditional definitions remain indexed. Retail links require the local reference checkout.
+Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay-inventory.md) has 3388 raw function records across 105 files with definitions. The parser also captured these conditional statements as functions, excluded here: [`botlib/be_ai_move.cpp`](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_move.cpp#L3299), [`game/g_cmds.c`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L2388), [`game/w_force.c`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L4640). Conditional definitions remain indexed. Retail links require the local reference checkout.
 
 ## Gameplay implications
 
@@ -538,7 +538,7 @@ Every definition in these files is open in this pass. The CSV includes individua
 | [cgame/fx_force.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_force.c) | 1 |
 | [cgame/fx_heavyrepeater.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_heavyrepeater.c) | 6 |
 | [cgame/fx_rocketlauncher.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_rocketlauncher.c) | 4 |
-| [game/ai_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c) | 106 |
+| [game/ai_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c) | 107 |
 | [game/ai_util.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_util.c) | 12 |
 | [game/ai_wpnav.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c) | 34 |
 | [game/bg_lib.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_lib.c) | 35 |

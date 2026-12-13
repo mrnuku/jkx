@@ -161,6 +161,23 @@ def fingerprint(node):
                 conditional=any(t.startswith(b"#if") for t in tokens), count=len(tokens))
 
 
+def bot_dispatch(source):
+    # Raven splits both an if header and its braces across preprocessor blocks.
+    # Parse the default charged-jump path separately, retaining original lines.
+    def charged(match):
+        body = match[1]
+        return b"\n" + body + b"\n" * (match[0].count(b"\n") - body.count(b"\n") - 1)
+
+    text = re.sub(rb"(?ms)^#ifndef FORCEJUMP_INSTANTMETHOD[^\n]*\n(.*?)(?:^#else\b.*?)?^#endif[^\n]*\n",
+                  charged, source)
+    tree = C_PARSER.parse(text)
+    for node in QueryCursor(C_QUERY).captures(tree.root_node)["function"]:
+        decl = node.child_by_field_name("declarator")
+        if decl and symbol(decl) == "StandardBotAI":
+            return decl.start_point.row + 1, "function", "StandardBotAI", node.end_point.row + 1
+    raise ValueError("Missing Raven bot dispatch")
+
+
 def index(path):
     source = Path(path).read_bytes()
     c_source = path.endswith(".c")
@@ -187,6 +204,9 @@ def index(path):
                     if kind == "function" and node.child_by_field_name("body"):
                         BODIES[path, (start or node).start_point.row + 1, name] = fingerprint(node.child_by_field_name("body"))
                     entries.append(((start or node).start_point.row + 1, kind, name, node.end_point.row + 1))
+    if path in {VARIANTS[v] + "/game/ai_main.c" for v in ("jk2mp", "jk3mp")} and not any(
+            kind == "function" and name == "StandardBotAI" for _, kind, name, _ in entries):
+        entries.append(bot_dispatch(source))
     return sorted(entries)
 
 
@@ -392,6 +412,10 @@ def main():
         path = DOC / f"jkx-{name}-source-inventory.md"
         text = path.read_text(encoding="utf8").split("\n<!-- variants -->")[0].rstrip()
         names = set(SEEDS[name].split())
+        if name == "bots":
+            for file in ("ai_main.c", "ai_util.c", "ai_wpnav.c", "g_bot.c"):
+                names.update(fn for _, kind, fn, _ in data[f"{VARIANTS['jk2mp']}/game/{file}"]
+                             if kind == "function")
         for label, src, num in LINK.findall(text):
             if files.get(src) in VARIANTS:
                 names.update(fn.split("::")[-1] for n, k, fn, _ in data[src] if k == "function" and n == int(num))
