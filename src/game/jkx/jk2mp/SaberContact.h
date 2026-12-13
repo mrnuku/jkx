@@ -190,6 +190,25 @@ inline int SaberLockPressure( bool attack, bool &pressed, int &hits, int offense
 	return offense + 1;
 }
 
+// The lower entity resolves the contest in its Think. The second player
+// contributes the button sampled in its previous Think.
+constexpr int LockTapTime( int now, int tick, int actor, int partner ) {
+	return actor < partner ? now : now + tick;
+}
+
+inline int PredictLockBreak( saberLockPose_t pose, int frames, int frame, int hits, int offense, const int *taps,
+							 int count, int now, int deadline ) {
+	for ( int i = 0; i < count && taps[ i ] <= now && taps[ i ] < deadline; ++i ) {
+		bool	  pressed  = false;
+		const int pressure = SaberLockPressure( true, pressed, hits, offense );
+		int		  ignored  = 0;
+		if ( AdvanceLockFrame( pose, pressure, frames, frames, frame, ignored ) ) {
+			return taps[ i ];
+		}
+	}
+	return 0;
+}
+
 constexpr bool SaberLockDistance( float distanceSquared ) {
 	return distanceSquared >= 64 && distanceSquared <= 6400;
 }

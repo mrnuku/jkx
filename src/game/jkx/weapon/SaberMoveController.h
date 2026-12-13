@@ -147,6 +147,10 @@ private:
 	int					 weaponReadyAfterLock = 0;
 	int					 saberLockHits		  = 0;
 	int					 networkRelease		  = 0;
+	idList<int>			 pendingLockTaps;
+	int					 releaseDisplayOffset = 0;
+	int					 predictedBreak		  = 0;
+	bool PredictLockPose( idPlayer &player );
 	void ReleaseDuel( idActor &actor, idActor &other, int result, bool shove );
 	void PlayLockRelease( idActor &actor, const jkx::lockRelease_t &release );
 	void BreakSaberLock( idActor &actor, jkx::saberLockResult_t result, bool winner, bool animate,

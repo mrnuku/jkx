@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Tap-driven lock release under delay
+
+The first slot-one release snapshot could arrive after its entire 340 ms animation had expired locally. A 150 ms one-way counterclockwise test then reproduced the same omission on the remote peer. With tap prediction and separate remote presentation timing, both peers selected BOTH_CCWCIRCLEBREAK once on both channels for server time 38416–38756. Confirmation reached the owner at 38816. The losing player entered knockdown through 39516 and recovered. This staged run used 10 ms jitter and 2% loss and peaked at 3128/4096 baseline bits. All five automated checks passed. This result covers tap-driven release. Simultaneous-cut recoil timing remains open.
+
 ## Lock-entry feedback
 
 At 100 ms one-way delay, 10 ms jitter and 2% loss, the dedicated server sent two clash events and each peer received both once. The second accompanied lock entry at 32656 and produced six and seven draw calls on the two clients. The tap fixture later failed the slot one unlock check. The server released at 37312 with release four ending at 37652. The other peer observed that release. The winner did not log its own playback. The cause of the missing playback needs direct timing evidence. All five native checks passed. The staged Classic SP input smoke entered Yavin1b, Pit2, Kejim Post and Pit with 27 captures.

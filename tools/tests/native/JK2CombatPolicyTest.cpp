@@ -1410,6 +1410,16 @@ int main( ) {
 			return 1;
 		}
 	}
+	static_assert( jkx::LockTapTime( 37296, 16, 1, 0 ) == 37312 );
+	static_assert( jkx::LockTapTime( 37296, 16, 0, 1 ) == 37296 );
+	const int taps[] = { 37000, 37152, 37312 };
+	if ( jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 3, 0, 3, taps, 3, 37312, 42656 ) != 37312 ||
+		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 3, 2, 3, taps + 2, 1, 37311, 42656 ) ||
+		 jkx::PredictLockBreak( jkx::LOCK_CW, 30, 27, 2, 3, taps + 2, 1, 37312, 42656 ) != 37312 ||
+		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 3, 2, 3, taps + 2, 1, 37312, 37312 ) ||
+		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 7, 2, 3, taps + 2, 1, 37312, 42656 ) ) {
+		return 1;
+	}
 	// Six rank-three Push hits consume two advances without another attack edge.
 	hits = 6;
 	if ( jkx::SaberLockPressure( true, held, hits, 3 ) != 4 || jkx::SaberLockPressure( true, held, hits, 3 ) != 4 ||
