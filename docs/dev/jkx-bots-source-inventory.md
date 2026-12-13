@@ -117,6 +117,10 @@ BotWeaponCanLead, BotAimLeading and ShouldSecondaryFire use the Raven skill thre
 
 The game-side bot crosswalk now accounts for 180 indexed definitions. Two bounded decisions, 48 partial paths and 11 native delegations have source counterparts. Three capabilities are marked missing, one callback is inactive and 115 definitions are still open. The loopback harness checks 28 identities, 36 pickups, authored trail weights and shortcut edges. The opt-in client pose samples compare item offsets and yaw after the physics step.
 
+## Retail bot voice selection
+
+CG_LoadClientInfo resolves a model-specific sounds.cfg or the model name, with the corresponding generic male or female fallback per missing cue. ExportBotVoice produced 28 voice profiles, 308 shader bindings and 367 distinct WAV samples. jkxMultiplayerPlayer loads the network character profile on spawn. Quoting shader names corrected the declaration parser for hyphenated identities. The muted sessions verify declaration loading only. Audible mixing and individual cue consumers remain unverified.
+
 <!-- variants -->
 ## Four-way source candidates
 

@@ -44,6 +44,7 @@ def check_trace(text, source, count=2):
     names = set(re.findall(r'entityDef "jk2mp_bot_([^"]+)"', roster))
     assert len(names) == 28 and "@STOPHERE" not in names
     assert not re.search(r"WARNING: .*file def/jk2mp_roster.def", text)
+    assert "file sound/jk2mp_voices.sndshd" not in text and "No multiplayer voice" not in text
     joined = re.findall(r"addbot: '([^']+)' joined as client", text)
     assert len(set(joined)) >= 2 and set(joined) <= names, joined
     items = [dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', block))
