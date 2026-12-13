@@ -63,6 +63,23 @@ struct saberTraceCommand_t {
 	}
 };
 
+// An idle touch cannot claim the opposing strike's lock attempt.
+constexpr bool SaberLockTrace( float damage, bool reciprocal, float earlierDamage ) {
+	return damage > 5 && ( !reciprocal || earlierDamage <= 5 );
+}
+
+// CheckSaberDamage uses one-based rolls. A superior defender gets a
+// second chance on a blocked body trace only when the first roll fails.
+template<class Draw> bool SaberLockChance( bool bodyParry, int offense, int otherOffense, Draw draw ) {
+	if ( !bodyParry ) {
+		return draw( 10 ) < 9;
+	}
+	if ( otherOffense - offense > 1 && draw( 10 ) < 9 ) {
+		return true;
+	}
+	return draw( 10 ) < 3;
+}
+
 // WP_SaberCanBlock uses inclusive, one-based draws. A second draw is
 // consumed only for a medium attack against rank two on the low branch.
 template<class Draw> bool SaberDefenseCheck( int strength, int defense, Draw draw ) {

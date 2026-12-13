@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Body parry and blade lock admission
+
+Corrected the previous 80% blanket roll. Enumerating all 100 ordered draw pairs per branch yielded 80 direct candidates, 20 equal-rank body candidates, 20 at +1 and 84 at +2. The +2 branch consumed 120 draws, the others 100. Reciprocal idle contact no longer suppresses a strike. All five JKX checks passed. Staged Pit MP at 100 ms latency, 10 ms jitter and 2% loss logged direct contact for clockwise, counterclockwise and overhead taps at 30864, 30480 and 30928 respectively. Both clients agreed on release pairs 3/6, 4/7 and 1/5. These runs qualify direction when entry succeeds. They cannot establish why the earlier clockwise attempt produced an overhead lock. Body trace odds and reciprocal arbitration have deterministic coverage only.
+
 ## Held contact and wound clocks
 
 Staged Pit MP, two clients at 100 ms latency, 10 ms jitter and 2% loss. A medium cut previously dealt 100 and 55 on consecutive sweeps. With JK2MP wound clocks, two separate cuts at 22096 and 22928 dealt 60 each, taking the target from 100 to 40 to −20. An idle blade produced ten five-point contacts at 256 ms intervals, ending at 50. Both victim clients replicated the server minimum. Held, released and approach guard scenarios delivered all three, one and four defensive clips respectively. The held bounce began at 21776 and the released return at 22288. The largest observed Duel baseline used 3128 of 4096 bits. Matching JKX peers are required for the three additional trace deadlines. Counterclockwise release passed. A clockwise attempt led to an overhead lock after recoil and failed the directional assertion. Body parry versus direct clash lock odds remain under review.

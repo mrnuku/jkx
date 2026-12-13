@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP duel admission
+
+CheckSaberDamage in CODE-mp/game/w_saber.c (1184–1202 and 1362–1372) rolls for lock eligibility after a block. SaberLockChance uses a one-based roll below nine for a direct blade clash, below three on a blocked body trace, and an extra first roll below nine when the defender has two more offense ranks. SaberLockTrace prevents an earlier reciprocal idle sample consuming the strike. Q4 owns the native sweep. Paired animation and contest remain server decisions.
+
 ## JK2MP held trace and wound clocks
 
 CODE-mp/game/bg_panimate.c BG_SaberInAttack and w_saber.c CheckSaberDamage select the seven cuts and seven specials by move. SaberTraceDamage selects 35/60/100 for the three styles. An expired idle timer allows 5 even during attack cooldown and advances on a miss. PrepareDuelDamage takes the first body before an interception. Damage starts a 100 ms delay and a block starts 300 ms. SaberBodyDamage handles back cuts, jump attacks and opponents without saber offense. MP uses neutral hit location and a fixed amount, preserving SP location and depth accumulation. The current blade is tested first, followed by Q4 posed sweep sampling for missed attacks. This preserves native geometry and the existing 64 ms sample cadence at 16 ms ticks. It does not duplicate Raven’s interpolated ray geometry. Team modes, dual blades, AT-ST and Jedi Master modifiers are outside this fixture.
@@ -10,7 +14,7 @@ Raven CODE-mp/game/bg_saber.c PM_SaberLockBreak records LS_H1_BL when the winner
 
 ## JK2MP held defense and recoil
 
-Raven CODE-mp/game/w_saber.c WP_SaberDamageTrace tests a body contact through WP_SaberCanBlock as well as handling explicit blade interceptions. CheckBodyParry chooses the first eligible body point ahead of a blade, and SaberBlockMove shares the thrown and held facing and eligibility checks. Only the server consumes defense draws. Ordinary JK2MP blocks skip SP knockaway, disarm and parry knockdown. AttackBounce follows bg_saber.c BLOCKED_ATK_BOUNCE for held directional transitions and released returns. Circular lock losses assign BLOCKED_PARRY_BROKEN in PM_SaberLockBreak and require separate qualification. The MP sweep interval is anchored to the command frame and slot. Non-striking samples respect the strict 200 ms idle deadline. Retail attack wound gating and full damage values remain separate from this reaction check.
+Raven CODE-mp/game/w_saber.c CheckSaberDamage tests a body contact through WP_SaberCanBlock as well as handling explicit blade interceptions. CheckBodyParry chooses the first eligible body point ahead of a blade, and SaberBlockMove shares the thrown and held facing and eligibility checks. Only the server consumes defense draws. Ordinary JK2MP blocks skip SP knockaway, disarm and parry knockdown. AttackBounce follows bg_saber.c BLOCKED_ATK_BOUNCE for held directional transitions and released returns. Circular lock losses assign BLOCKED_PARRY_BROKEN in PM_SaberLockBreak and require separate qualification. The MP sweep interval is anchored to the command frame and slot. Non-striking samples respect the strict 200 ms idle deadline. Retail attack wound gating and full damage values remain separate from this reaction check.
 
 ## JK2MP thrown blade reach
 
