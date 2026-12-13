@@ -475,7 +475,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -567,11 +567,15 @@ def run(args):
                     # Contact during approach can put the cut on cooldown before its strike.
                     # Keep that input separately and start the bounce probes out of reach.
                     approach = 270 if args.guard == "approach" else 60
+                    if args.guard != "approach":
+                        # Offset the running overhead cut toward the defender's raised blade.
+                        commands.extend(["set in_movementProbe _moveLeft", "waitMsec 90", 'set in_movementProbe ""'])
+                    forward = 600 if args.guard == "held" else 450
                     commands.extend(["waitMsec 1500", "set in_movementProbe _forward", f"waitMsec {approach}",
                                      "set in_presentationViewProbeAttack 1", "waitMsec 180"])
                     if args.guard == "release":
                         commands.extend(["waitMsec 10", "set in_presentationViewProbeAttack 0"])
-                    commands.extend([f"waitMsec {max(0, 450 - approach - (190 if args.guard == 'release' else 180))}",
+                    commands.extend([f"waitMsec {max(0, forward - approach - (190 if args.guard == 'release' else 180))}",
                                      'set in_movementProbe ""', "waitMsec 310", "set in_presentationViewProbeAttack 0",
                                      "waitMsec 900", "set in_movementProbe _back", "waitMsec 600", 'set in_movementProbe ""'])
                 (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 2500", "echo PREDICT_END", ""]))
@@ -1322,7 +1326,7 @@ def run(args):
                 if phases != ["1", "2", "0"]:
                     raise RuntimeError(f"Incorrect hilt transitions on {trace}")
                 if trace in (log, path):
-                    launches = re.findall(rf"JKX_THROW slot={slot} time=\d+ launch rank=3 energy=(\d+)", data)
+                    launches = re.findall(rf"JKX_THROW slot={slot} time=\d+ launch rank={args.throw_guard or 3} energy=(\d+)", data)
                     catches = re.findall(rf"JKX_CATCH slot={slot} turn=(\d+) catch=(\d+)", data)
                     if launches != ["80"] or len(catches) != 1 or int(catches[0][0]) >= int(catches[0][1]):
                         raise RuntimeError(f"Invalid throw or catch on {trace}: {launches}")
@@ -1687,7 +1691,7 @@ if __name__ == "__main__":
     scenario.add_argument("--mobility", type=int, choices=(1, 2, 3))
     scenario.add_argument("--crossing", choices=("outbound", "return"))
     scenario.add_argument("--throw", action="store_true")
-    scenario.add_argument("--throw-guard", action="store_true")
+    scenario.add_argument("--throw-guard", type=int, nargs="?", const=3, choices=(1, 2, 3))
     scenario.add_argument("--styles", action="store_true")
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--rocket", type=int, choices=(350, 680, 1700))

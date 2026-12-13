@@ -270,7 +270,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		pendingTraces.RemoveIndex( 0 );
 	}
 	for ( int i = 0; i < pendingTraces.Num( ); ++i ) {
-		pendingTraces[ i ].Replay( saberIdleWound, saberAttackWound );
+		pendingTraces[ i ].Replay( saberIdleWound, saberAttackWound, saberBlockTime, ForceRank( "saber_defense" ) );
 	}
 	gestureSnapshotTime		= snapshotTime;
 	gestureReceivedTime		= gameLocal.realClientTime;
@@ -682,7 +682,7 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, 
 		 ( phase != jkxSaberMoveController::PHASE_NONE && phase != jkxSaberMoveController::PHASE_GUARD ) ) {
 		return jkx::LS_NONE;
 	}
-	const int defense = spawnArgs.GetInt( "saber_defense" );
+	const int defense = ForceRank( "saber_defense" );
 	if ( gameLocal.isClient && ( strength >= 3 || ( strength == 2 && defense < 3 ) ) ) {
 		return jkx::LS_NONE;
 	}

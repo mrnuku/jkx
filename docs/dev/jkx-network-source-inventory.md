@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Block deadline replay
+
+saberTraceCommand_t now records misses, hits, body parries and direct clashes separately. After snapshot acknowledgment, replay derives block time from the restored attack and idle clocks and the server loadout. This prevents a corrected idle sample from triggering a strike-only body recoil. No new message fields or campaign save fields. The policy test restores the rank-two deadline 314 from time 164, retains 91 for a rejected or idle body strike and reaches 670 on a rank-one clash at 420.
+
 ## Held contact deadlines
 
 The JKX multiplayer player extension adds three 32-bit clocks after predicted command state. Both peers require the updated module. Native idPlayer snapshots and campaign saves keep their formats. New frames sample the blade pose. On correction, jkxMultiplayerPlayer::ReadFromSnapshot removes acknowledged samples and replays only the remaining timing decisions using saberTraceCommand_t::Replay. A bounded list stores 64 sweep decisions and clears on lifetime change, respawn, spectator transition and death. No old pose is traced again and replay cannot apply damage. The server owns health, target acceptance and the block deadline. A client can still disagree about the target or a random defense until corrected.

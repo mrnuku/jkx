@@ -7,7 +7,7 @@ constexpr bool SaberSweepFrame( int frame, int tickMS, int slot ) {
 	return frame % interval == slot % interval;
 }
 
-// WP_SaberDamageTrace uses a strict deadline even on a missed idle trace.
+// CheckSaberDamage uses a strict deadline even on a missed idle trace.
 constexpr bool SaberIdleTraceDue( int time, int &idleWound ) {
 	if ( idleWound >= time ) {
 		return false;
@@ -21,7 +21,7 @@ constexpr bool UnblockableCut( saberMoveName_t move ) {
 }
 
 // BG_SaberInAttack includes the seven basic cuts and all seven MP specials.
-// WP_SaberDamageTrace can still take an idle sample during attack cooldown.
+// CheckSaberDamage can still take an idle sample during attack cooldown.
 constexpr int SaberTraceDamage( saberMoveName_t move, int style, int time, int attackWound, int &idleWound ) {
 	if ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH && attackWound < time ) {
 		return style == 3 ? 100 : style == 2 ? 60 : 35;
@@ -47,18 +47,32 @@ constexpr int SaberBlockUntil( int time, int defense ) {
 	return time + 350 - defense * 100;
 }
 
+enum class saberContact_t {
+	MISS,
+	HIT,
+	BODY_PARRY,
+	CLASH
+};
+
+constexpr bool SaberRecoil( saberContact_t contact, int damage, int style ) {
+	return contact == saberContact_t::BODY_PARRY ? damage > 5 : contact == saberContact_t::CLASH && style < 3;
+}
+
 // Poses are sampled on new frames only. Replay their timing without tracing
 // old world positions, applying damage or emitting a second reaction.
 struct saberTraceCommand_t {
 	int				time;
 	saberMoveName_t move;
 	int				style;
-	bool			contact;
-	bool			blocked;
+	saberContact_t	contact;
 
-	constexpr void Replay( int &idleWound, int &attackWound ) const {
-		if ( SaberTraceDamage( move, style, time, attackWound, idleWound ) && contact ) {
-			attackWound = SaberWoundUntil( time, blocked );
+	constexpr void Replay( int &idleWound, int &attackWound, int &blockTime, int defense ) const {
+		const int damage = SaberTraceDamage( move, style, time, attackWound, idleWound );
+		if ( damage && contact != saberContact_t::MISS ) {
+			attackWound = SaberWoundUntil( time, contact != saberContact_t::HIT );
+			if ( SaberRecoil( contact, damage, style ) ) {
+				blockTime = SaberBlockUntil( time, defense );
+			}
 		}
 	}
 };

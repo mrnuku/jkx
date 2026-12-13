@@ -100,22 +100,21 @@ public:
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
 				pendingTraces.RemoveIndex( 0 );
 			}
-			const jkx::saberTraceCommand_t command = { gameLocal.time, move, style, false, false };
+			const jkx::saberTraceCommand_t command = { gameLocal.time, move, style, jkx::saberContact_t::MISS };
 			pendingTraces.Append( command );
 		}
 		return jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
 	}
 
-	void RecordSaberWound( bool blocked, bool bounce = false ) {
+	void RecordSaberWound( jkx::saberContact_t contact, int damage, int style ) {
 		if ( gameLocal.isClient && pendingTraces.Num( ) ) {
 			jkx::saberTraceCommand_t &command = pendingTraces[ pendingTraces.Num( ) - 1 ];
-			command.contact					  = true;
-			command.blocked					  = blocked;
+			command.contact					  = contact;
 		}
-		if ( bounce ) {
-			saberBlockTime = jkx::SaberBlockUntil( gameLocal.time, spawnArgs.GetInt( "saber_defense" ) );
+		if ( jkx::SaberRecoil( contact, damage, style ) ) {
+			saberBlockTime = jkx::SaberBlockUntil( gameLocal.time, ForceRank( "saber_defense" ) );
 		}
-		saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, blocked );
+		saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, contact != jkx::saberContact_t::HIT );
 	}
 
 	void RecordSaberGuard( int move ) {
