@@ -20,11 +20,13 @@ Before importing routes, the staged dedicated server on `jk2/ffa_raven` generate
 
 ### Editable bot trail
 
-[Stage the exported arena](../../tools/build/stage_jk2_arena.py) with `python tools/build/stage_jk2_arena.py --retail-base "<Outcast>/GameData/base" ffa_raven --bake "<Quake 4>" --x <secondary-x>`. The optional bake uses the configured Windows development runtime, dmap and one bounce at surface light level 3. MP bots generate their own navmesh. The initial import reads the highest priority retail `botroutes/<arena>.wnt` alongside the verified BSP. Subsequent runs respect the map's `bot_levelFlags` marker, including deletion of the entire trail.
+Use the native scene command for fresh exports, for example `jkxQ3Convert --namespace jk2 scene "<source>/ffa_raven.bsp" 0 ffa_raven "<Outcast>/GameData/base" trim-lights 8 64 surface-lights group-points brush-world`. The [native reader](../../src/tools/q3converter/Q3Arena.cpp) imports the effective retail `botroutes/<arena>.wnt` during export. The converter refuses occupied scene outputs. NetRadiant owns subsequent edits.
+
+For an already staged scene use [the bake helper](../../tools/build/bake_jk2_arena.py) with `python tools/build/bake_jk2_arena.py ffa_raven --q4 "<Quake 4>" --x <secondary-x>`. It only runs dmap and one bounce at surface light detail 3. It does not read retail archives, regenerate declarations or modify the map. Multiplayer bots generate their own navmesh.
 
 In NetRadiant open `maps/jk2/ffa_raven.map` and select a green `bot_waypoint`. The point origin is Raven player height (24 units above the floor). Follow `target` for the main chain. To insert a point, redirect its predecessor to the new name and set the new point's target to the old successor. Leave the final target empty. Numbered targets are directed shortcuts. `forceJumpN` preserves an annotated link. Distances are derived from the edited coordinates. Set bit 65536 of `flags` and a positive `weight` for an idle destination.
 
-Imperial Labs imported 214 points, 213 successive links, 282 directed shortcuts and ten weighted destinations. Level flags 3 disable looking ahead for view angles and suppress enemy selection during fallback in Raven. Storing those flags and shortcut links alone gives no behavior credit. [Import checks](../../tools/tests/jkx_bot_waypoints.py) cover links, malformed references, duplicate names and edits. The map compiled with 507 interior leaves.
+Imperial Labs imported 214 points, 213 successive links, 282 directed shortcuts and ten weighted destinations. Level flags 3 disable looking ahead for view angles and suppress enemy selection during fallback in Raven. Storing those flags and shortcut links alone gives no behavior credit. [Native import checks](../../tools/tests/native/Q3RavenTextTest.cpp) cover links, malformed references and duplicate arena metadata. The map compiled with 507 interior leaves.
 
 ### First JK2MP idle destination implementation
 
