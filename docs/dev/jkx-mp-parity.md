@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Deployment reconciliation
+
+The deployment fixture passed with one client at zero impairment and two at 100 ms latency, 10 ms jitter and 2% loss. The two-client server, owner and observer agreed on pack and mine deadlines 30008, 35112 and 36936 ms, origins and axes. Previously clients armed 256–272 ms late. Neither client mounted a charge from local collision. First visibility after attachment and moving masters still need dedicated cases.
+
 ## JK2MP thermal timing and terminal snapshots
 
 The staged two-client deployment fixture at 100 ms latency, 10 ms jitter and 2% loss previously started the warning at 2,800 ms on a nearby impact. The corrected timed throw warned at 3,008 ms and exploded at 3,520 ms. The impact throw ended after 544 ms. Both clients observed one terminal snapshot transition per spawn ID. The largest player baseline used 2,951 of 4,096 bits. Charge mount deadlines still differed by 256–272 ms on clients.

@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Authoritative JK2MP charge mounts
+
+The JKX charge subclass appends a mounted bit and, while attached, the server arming deadline and native compressed world quaternion (129 bits total). Particle snapshots already carry the origin. First visibility can occur after impact, so synchronized JK2MP launches reapply the received physics after launch initialization. The base payload and campaign saves are unchanged. Both endpoints require the updated JKX module.
+
 ## Explosive command acknowledgement
 
 The JK2MP extension carries the owner’s planted-pack flag and an alternate-fire bit for slots 8 through 11. The base player payload and campaign saves are unchanged. Both peers need the same JKX build. A local detpack command retains the planted state and deadline until processedCommandTime acknowledges the command. Detonation has no ammo debit and cannot rely on ammoPredictTime. The largest observed player baseline was 2951 of 4096 bits.

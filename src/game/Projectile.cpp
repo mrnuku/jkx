@@ -2557,6 +2557,18 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		}
 	}
 
+	// A synchronized JK2 throw can first enter the PVS already mounted.
+	// Launch initializes effects and resets physics to the muzzle, so restore
+	// the received pose before processing the authoritative state transition.
+	if ( syncPhysics && state < LAUNCHED && ( newState == LAUNCHED || newState == STUCK ) &&
+		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		Create( ownerEnt, launchOrig, launchDir );
+		Launch( launchOrig, launchDir, vec3_origin );
+		launchTime = newLaunchTime;
+		physicsObj.ApplySnapshotState( newPhysicsState );
+		Show( );
+	}
+
 	// we always create and launch at the same time
 	// state on a client can be SPAWNED, LAUNCHED, EXPLODED
 	// expect never to get a CREATED projectile, they should launch right away
