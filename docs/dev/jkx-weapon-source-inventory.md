@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## Speculative E-11 fire
+
+The rejection fixture correlates FireShot pose events with ammo debits, snapshot receipt and actual server projectile launches. At 150 ms latency the client fired at frames 741 and 763 before receiving the rejection. Both were fresh frames 352 ms apart. Ammo recovered from 298 to 300 and the deadline cleared before release. Only the retry at frame 956 launched a projectile.
+
 ## Disruptor scope replay
 
 JK2MP PM_AdjustAttackStates maps to disruptorScope_t::Update. The JKX MP snapshot restores button history, activation, lock and timing. At 100 ms latency, 10 ms jitter and 2% loss, --scope produced one charged release at frame 710 on both peers. Moving on the second release cancelled it after ammunition drains. One local zoom-in and one zoom-out feedback request were recorded across replay, none on the dedicated server. Muted testing establishes event dispatch only. The largest observed player baseline was 2733 of 4096 bits.

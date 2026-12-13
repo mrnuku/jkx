@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Forced jump and fire rejection
+
+Previously a held E-11 trigger restarted after each correction and spent the same cell four times locally. The --reject-input fixture holds fire for 950 ms and jump for another 420 ms. At 0, 100 and 150 ms, the client returned to the original floor with full Force and ammo before release, stopped firing on veto receipt and completed one jump and one server launch on retry. Impaired runs used 10 ms jitter and 2% loss. At 150 ms a second legal speculative shot preceded receipt. This qualifies the injected server refusal and pose count. It does not establish audio deduplication for every weapon.
+
 ## Secondary display loopback
 
 The Windows fixture locates its own dedicated console by PID and places it below the two game windows using the requested secondary display X coordinate. Windows reported both clients and the dedicated console on the secondary display during a rank-one Lightning rerun at 100 ms latency, 10 ms jitter and 2% loss. Both peers agreed on the 512 ms burst, 67 Force and 52 victim HP.

@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Held input rejection
+
+The JK2MP player extension adds two rejection bits immediately before jumpHeld. Both ends require the same JKX build. The base Q4 player payload and SP saves are unchanged. The largest observed baseline during the dedicated rejection fixture used 2950 of 4096 bits.
+
 ## Command eye position and per-viewer deception
 
 A static rank-one trace missed at Z 284.25 on the client while the server hit at 260.25. idPlayer::GetEyePosition selected the smoothed render origin. CommandEyePosition now uses native physics origin and eye height for MP aim, steering and thrown guard height. The JKX MP snapshot replaces the single target with a 32-bit viewer mask and adds the cancellation deadline. Spawn IDs stay server-side. Both peers need the updated module.
