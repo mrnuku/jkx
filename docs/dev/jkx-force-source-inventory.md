@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## JK2MP Grip retention and control
+
+ForceGrip uses the initial 256-unit eye trace. DoGripAction follows the selected life. Ranks one and two require horizontal facing and line of sight, while rank three keeps the distance rule and steers toward the view target. The server schedules lift every 300 ms, damage every second and one 20/40 squeeze after three seconds. Native collision-aware flight uses the player hull with movement input cleared. The snapshot carries lift and victim slowdown separately. StopGrip clears the lift and handles the shorter Push escape cooldown. No SP state was added.
+
 ## Lightning release ordering
 
 WP_ForcePowersUpdate checks the held button before WP_ForcePowerRun. Releasing immediately stops further drains and damage even with time remaining on the 500 ms deadline. Native tests cover release before expiry. The impaired rank-two fixture requires a burst shorter than 500 ms.

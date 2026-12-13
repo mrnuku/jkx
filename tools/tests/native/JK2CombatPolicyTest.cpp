@@ -1134,6 +1134,15 @@ int main( ) {
 		 !jkx::DuelLockOpponent( jkx::LS_A_L2R, jkx::LS_READY, true ) ) {
 		return 1;
 	}
+	static_assert( jkx::KeepGrip( 1, 256, 1, true ) && !jkx::KeepGrip( 2, 128, 1, false ) &&
+				   !jkx::KeepGrip( 2, 96, 0.5f, true ) && jkx::KeepGrip( 3, 256, -1, false ) &&
+				   !jkx::KeepGrip( 3, 257, 1, true ) );
+	static_assert( jkx::GripSqueeze( 1, 4000, false ) == 0 && jkx::GripSqueeze( 2, 3000, false ) == 0 &&
+				   jkx::GripSqueeze( 2, 3001, false ) == 20 && jkx::GripSqueeze( 3, 3001, false ) == 40 &&
+				   jkx::GripSqueeze( 3, 3002, true ) == 0 );
+	static_assert( jkx::GripTransportSpeed( 15 ) == 8 && jkx::GripTransportSpeed( 16 ) == 128 &&
+				   jkx::GripTransportSpeed( 64 ) == 256 && jkx::GripTransportSpeed( 128 ) == 512 &&
+				   jkx::GripTransportSpeed( 200 ) == 700 );
 	static_assert( jkx::LightningTarget( 299, 0.5f ) && !jkx::LightningTarget( 300, 1 ) &&
 				   !jkx::LightningTarget( 0, 0.49f ) );
 	for ( int rank = 1; rank <= 3; ++rank ) {

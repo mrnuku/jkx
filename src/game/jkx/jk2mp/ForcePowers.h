@@ -30,8 +30,25 @@ enum class handExtend_t {
 	None,
 	Push,
 	Pull,
-	Knockdown
+	Knockdown,
+	Choke
 };
+
+constexpr int GripDuration( int rank ) {
+	return rank == 1 ? 5000 : 4000;
+}
+
+constexpr int GripTransportSpeed( float distance ) {
+	return distance < 16 ? 8 : distance < 64 ? 128 : distance < 128 ? 256 : distance < 200 ? 512 : 700;
+}
+
+constexpr bool KeepGrip( int rank, float distance, float dot, bool clear ) {
+	return distance <= 256 && ( rank == 3 || ( dot > 0.9f && clear ) );
+}
+
+constexpr int GripSqueeze( int rank, int elapsed, bool applied ) {
+	return applied || elapsed <= 3000 || rank < 2 ? 0 : rank == 2 ? 20 : 40;
+}
 
 // Raven JK2MP ForceThrow. Moving costs a rank even if the remaining
 // defense is unusable. Knockdown compares ranks before the counter check.
