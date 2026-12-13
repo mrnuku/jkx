@@ -26,6 +26,8 @@ public:
 	int	 saberThrowTime				= 0;
 	int useTime		   = 0;
 
+	int altChargeTime = 0;
+
 private:
 	int	 impulseSequence = 0;
 	bool sentImpulse	 = false;

@@ -3,6 +3,8 @@
 #include "../../mp/ai/Bot.h"
 #include "../Holdable.h"
 #include "BotCombat.h"
+#include "BotTactics.h"
+#include "../../weapon/WeaponRocket.h"
 #include "BotPersonality.h"
 #include "Bot.h"
 
@@ -74,8 +76,8 @@ static void GetIdealDestination( jkxBot &state, const jkxMultiplayerPlayer &self
 	const bool melee	  = weapon == 2 || weapon == 12;
 	const int  distChange = melee ? 1 : ( weapon == 4 || ( weapon >= 6 && weapon <= 11 ) ? 300 : 128 );
 	const bool holding	  = gameLocal.time < state.chickenWussCalculationTime;
-	const bool retreat = self.health < 40 || weapon == 12 || ( weapon == 2 && !profile.GetBool( "saberspecialist" ) ) ||
-						 weapon == 0 || ( weapon != 2 && enemy->GetCurrentWeapon( ) == 2 && distance < 512 );
+	const bool retreat	  = jkx::BotIsAChickenWuss( self.health, weapon, profile.GetBool( "saberspecialist" ),
+													enemy->GetCurrentWeapon( ) == 2, distance );
 	if ( !holding && retreat ) {
 		state.chickenWussCalculationTime = gameLocal.time + 10000;
 	}
@@ -84,6 +86,40 @@ static void GetIdealDestination( jkxBot &state, const jkxMultiplayerPlayer &self
 		state.seekCover = true;
 	} else if ( !holding ) {
 		state.seekCover = false;
+	}
+}
+
+static void BotAimLeading( idVec3 &aim, const idPlayer &enemy, float distance, float leadAmount ) {
+	idVec3		velocity = enemy.GetPhysics( )->GetLinearVelocity( );
+	const float speed =
+		Min( 400.0f, idMath::Fabs( velocity.x ) + idMath::Fabs( velocity.y ) + idMath::Fabs( velocity.z ) );
+	if ( speed > 0 ) {
+		velocity.Normalize( );
+		aim += velocity * int( distance * 0.9f * leadAmount * speed * 0.0012f );
+	}
+}
+
+static void CombatBotAI( jkxMultiplayerPlayer &self, jkxBot &state, usercmd_t &cmd, int weapon, float distance ) {
+	const rvWeapon *active = self.weapon;
+	if ( !active ) {
+		return;
+	}
+	const int start = active->IsType( jkxWeapon::Type )
+						  ? static_cast<const jkxWeapon *>( active )->NetworkChargeStart( )
+						  : active->ChargeStart( );
+	const int held	= start < 0 ? -1 : gameLocal.time - start;
+	const int lockMsec =
+		active->IsType( jkxWeaponRocket::Type ) ? static_cast<const jkxWeaponRocket *>( active )->LockTime( ) : 0;
+	const int			 ammo = self.WeaponReserve( weapon == 0 ? 1 : weapon );
+	const jkx::botFire_t choice =
+		jkx::ShouldSecondaryFire( weapon, distance, ammo, held, state.altChargeTime, lockMsec );
+	if ( held < 0 && ( weapon == 0 || weapon == 4 ) ) {
+		state.altChargeTime = 500 + gameLocal.random.RandomInt( 501 );
+	}
+	if ( choice == jkx::botFire_t::secondary ) {
+		cmd.buttons |= BUTTON_ZOOM;
+	} else if ( choice == jkx::botFire_t::primary && ( weapon != 4 || held < state.altChargeTime ) ) {
+		cmd.buttons |= BUTTON_ATTACK;
 	}
 }
 
@@ -113,6 +149,9 @@ bool jkxOutcastBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &pro
 	if ( !enemy ) {
 		UseForce( self, state, false, distance, cmd );
 		return false;
+	}
+	if ( profile.GetFloat( "accuracy", "10" ) / level <= 8 ) {
+		BotAimLeading( aim, *enemy, distance, jkx::BotWeaponCanLead( weapon ) );
 	}
 	if ( now >= state.aimOffsetTime ) {
 		const float spread =
@@ -159,7 +198,7 @@ bool jkxOutcastBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &pro
 	}
 	if ( linedUp && now >= state.timeToReact && weapon == desired && weapon >= 0 && weapon != 2 && weapon != 12 &&
 		 ( weapon != 8 || distance > 256 ) ) {
-		cmd.buttons |= BUTTON_ATTACK;
+		CombatBotAI( self, state, cmd, weapon, distance );
 		if ( bot_debug.GetInteger( ) && now >= state.nextFireReport ) {
 			gameLocal.Printf( "JKX_BOT_FIRE slot=%d target=%d weapon=%d distance=%.1f health=%d time=%d\n",
 							  self.entityNumber, enemy->entityNumber, weapon, distance, enemy->health, now );
