@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## JK2MP Push while locked
+
+A valid Push inside a live saber lock spends 20 and sets a 1500 ms deadline. It bypasses the normal hand gesture and shove. The multiplayer player predicts the cost, while the paired controller applies the server pressure. The staged impaired contest consumed three rank-three requests without a normal Push.
+
 ## JK2MP resisted Push and Pull
 
 Raven ForceThrow and CanCounterThrow map to jkxMultiplayerPlayer::ForceThrow, ApplyThrow and CanThrow. Rank one traces 512 units. Higher ranks check the 60 or 180 degree arc followed by the shared forward, bounds, PVS and sight checks. Command replay spends 20 and predicts hand and recovery deadlines. Only the server evaluates defense, Grip interruption and displacement. Moving costs one defense rank. Native checks cover partial resistance and the close knockdown boundary. Weapon stripping, projectile interactions, knockdown recovery and live Grip interruption remain open.

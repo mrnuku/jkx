@@ -20215,10 +20215,12 @@ void idPlayer::LocalClientPredictionThink( void ) {
  	// clear the ik before we do anything else so the skeleton doesn't get updated twice
  	walkIK.ClearJointMods();
 
-	if ( gameLocal.isNewFrame ) {
-		if ( ( usercmd.flags & UCF_IMPULSE_SEQUENCE ) != ( oldFlags & UCF_IMPULSE_SEQUENCE ) ) {
+	if ( IsLocalClient( ) && IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
+		if ( static_cast<jkxMultiplayerPlayer *>( this )->ConsumeImpulse( ) ) {
 			PerformImpulse( usercmd.impulse );
 		}
+	} else if ( gameLocal.isNewFrame && ( ( usercmd.flags ^ oldFlags ) & UCF_IMPULSE_SEQUENCE ) ) {
+		PerformImpulse( usercmd.impulse );
 	}
 
 	if ( forceScoreBoard && forceScoreBoardTime && gameLocal.time > forceScoreBoardTime ) {

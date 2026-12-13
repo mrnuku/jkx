@@ -147,7 +147,9 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=args.trick or args.push or args.pull or 0, d_rejectFirstForceImpulse=int(args.reject),
+        rank = args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
+                                          d_rejectFirstForceImpulse=int(args.reject),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
@@ -181,7 +183,12 @@ def run(args):
                 if i == 2:
                     commands.extend(["set in_movementProbe _forward", "waitMsec 400",
                                      "set in_presentationViewProbeAttack 1", "waitMsec 1200", 'set in_movementProbe ""'])
-                    if args.lock == "timeout":
+                    if args.lock == "push":
+                        # Keep attacking until a real lock is visible. Wall-clock delays
+                        # can otherwise spend the first Push before either actor locks.
+                        (game / "lock.cfg").write_text("waitMsec 100\nexec lock.cfg\n")
+                        commands.append("exec lock.cfg")
+                    elif args.lock == "timeout":
                         commands.extend(["waitMsec 4000", "set in_presentationViewProbeAttack 0", "waitMsec 30000"])
                     else:
                         commands.extend(["set in_presentationViewProbeAttack 1", "waitMsec 200",
@@ -263,6 +270,31 @@ def run(args):
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
         if args.lock:
+            if args.lock == "push":
+                wait(proc, path, "JKX_LOCK slot=1 ", timeout=90, server=server)
+                # Send each edge through the regular buffered command path. Allow
+                # enough simulation time for the server and client cooldowns.
+                for step in range(3):
+                    gate = game / f"lock{step or ''}.cfg"
+                    following = game / f"lock{step + 1}.cfg"
+                    following.write_text(f"waitMsec 100\nexec {following.name}\n")
+                    pending = game / "pending.cfg"
+                    pending.write_text("set in_presentationViewProbeAttack 0\nwaitMsec 250\necho LOCK_FIRE\n_impulse54\n"
+                                       f"waitMsec 100\nexec {following.name}\n")
+                    pending.replace(gate)
+                    end = time.monotonic() + 25
+                    while time.monotonic() < end:
+                        current = log.read_text(errors="replace")
+                        times = re.findall(r"JKX_LOCK_PUSH slot=1 time=(\d+)", current)
+                        ticks = re.findall(r"SABER_LOCK_TICK t=(\d+)", current)
+                        if "JKX_UNLOCK slot=" in current or (
+                                len(times) > step and ticks and int(ticks[-1]) >= int(times[-1]) + 2000):
+                            break
+                        time.sleep(0.1)
+                    if "JKX_UNLOCK slot=" in current:
+                        break
+                    if len(times) <= step:
+                        raise RuntimeError(f"No lock Push {step + 1}")
             wait(server, log, "JKX_UNLOCK slot=", timeout=105)
             for slot in (0, 1):
                 for i in (1, 2):
@@ -302,6 +334,24 @@ def run(args):
                 raise RuntimeError(f"No completed duel lock: {releases}")
             started = int(re.search(r"SABER_LOCK time=(\d+)", data)[1])
             ticks = [int(x) for x in re.findall(r"SABER_LOCK_TICK t=(\d+)", data)]
+            if args.lock == "push":
+                local = path.read_text(errors="replace")
+                pattern = r"JKX_LOCK_PUSH slot=1 time=(\d+) hits=6 energy=(\d+) ready=(\d+)"
+                server_pushes = re.findall(pattern, data)
+                predicted = re.findall(pattern, local)
+                for pushes in (server_pushes, predicted):
+                    if not pushes or any(int(r) - int(t) != 1500 for t, _, r in pushes):
+                        raise RuntimeError(f"Incorrect lock pressure or cooldown {pushes}")
+                # A normal Push before entry would invalidate this fixture.
+                first_lock = local.index("JKX_LOCK slot=1 ")
+                initial = re.findall(r"JKX_CAST slot=1 .*?replay=0 impulse=54 energy=(\d+)", local[:first_lock])
+                expected = [energy for _, energy, _ in server_pushes]
+                observed = initial + [energy for _, energy, _ in predicted]
+                if (expected not in (["80", "60"], ["80", "60", "40"]) or observed != expected or initial
+                        or "JKX_SHOVE" in data or "JKX_HAND slot=1" in data
+                        or not re.search(rf"JKX_MOVE client=1 .*?replay=0 .*energy={expected[-1]} ", local[first_lock:])):
+                    raise RuntimeError(f"Incorrect lock reconciliation {initial}, {predicted}, {server_pushes}")
+                print("Lock Push", server_pushes, "predicted before lock", initial, "during", predicted)
             if args.lock == "timeout":
                 if not ticks or not 10000 <= ticks[-1] - started < 10032 or releases[0][1] != releases[1][1]:
                     raise RuntimeError(f"Incorrect lock deadline or release: {started} {ticks[-1:]} {releases}")
@@ -590,7 +640,7 @@ if __name__ == "__main__":
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
-    scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout"))
+    scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout", "push"))
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
     for power in ("--push", "--pull"):

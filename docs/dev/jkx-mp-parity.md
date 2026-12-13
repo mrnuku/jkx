@@ -1,5 +1,11 @@
 # Multiplayer parity
 
+## Lock pressure and reliable impulse edges
+
+The first Push could be consumed during rollback before dispatch. In the failing loopback trace command 1405 carried the new bit during replay. At the first fresh frame 1448, oldFlags already contained it. JKX local MP now compares consecutive fresh sequence bits independently of usercmd replay. Native coverage alternates old and new bits during replay and checks single dispatch. Multiple physical toggles between fresh commands remain unqualified.
+
+The two-client --lock push fixture waits for a replicated lock and uses real impulses. Clean and 50 ms latency, 10 ms jitter, 2% drop runs each predicted and accepted three six-hit Pushes (80, 60, 40 Force) and both peers received matching releases 1 and 5. Largest baseline 2995/4096 bits. At 150 ms with jitter and loss --reject restored Speed energy by frame 575 after frame 553, then accepted the retry. Release build, fresh diagnostics and five JKX tests passed.
+
 ## Resisted Force throws
 
 Two staged clients with 100 ms latency, 10 ms jitter and 2% drop passed --push 1, --pull 2 and --push 3. Each cast cost 20 once and triggered one server shove. Matching defense ranks left speed 16 and vertical boost 128, defender energy 100. Both peers measured 17 units from the pre-contact position in the expected direction. The original fixture included a spawn change. The first 400 ms Pull counter expired before display on the receiving client. Incoming hand poses now follow the received snapshot clock independently of command cooldowns. Both local torso clips were observed on rerun. Largest baseline 2914/4096 bits. Only the JKX MP extension changed, requiring matching peers.

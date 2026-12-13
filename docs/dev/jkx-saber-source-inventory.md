@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP Push during a paired contest
+
+Raven ForceThrow adds two saberLockHits per rank. ClientThink_real consumes pending groups of three even without a new button edge. PushSaberLock validates an active frame, and SaberLockPressure advances the pair on the server. Held attack alone still adds nothing. The JKX lock payload now reserves four bits for queued hits. The SP stalemate rule in AllowForceThrow stays separate.
+
 ## JK2MP duel decision and execution
 
 CODE-mp/game/w_saber.c WP_SabersCheckLock and WP_SabersCheckLock2 supply the mode gate, cut order, 16-unit height limit, facing threshold and midpoint frames. ClientThink_real counts three rising edges per PM_SaberLocked advance at offense plus one. The server owns both clocks and pushes on PM_SaberLockBreak. Q4 hull alignment, frame blending, animation channels and physics execute the requests. Native tests cover direction, distance boundaries and tap accounting. Direct saber interceptions use the retail eight-in-ten roll. The separate body-trace block chance, complete roll exclusions, ring-out credit and recovery animation timing remain unqualified.

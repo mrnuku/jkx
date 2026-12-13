@@ -62,6 +62,7 @@ public:
 		return lockPose != jkx::LOCK_NONE;
 	}
 
+	bool PushSaberLock( int rank );
 	bool UpdateSaberLock( idActor &actor, bool interrupted );
 	void WriteLock( idBitMsgDelta &msg ) const;
 	static bool ReadLock( const idBitMsgDelta &msg, jkxSaberMoveController *controller, idPlayer *player );
