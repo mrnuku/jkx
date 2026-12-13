@@ -393,22 +393,36 @@ bool Presentation( assetSet_t &assets ) {
 		"\"objective_YAVIN1_OBJ2\" \"#str_91000002\"\n\"failure_MISSIONFAILED_ROSH\" \"#str_91000003\"\n}\n" );
 }
 
-bool ReadGenerated( const idStr &path, idStr &text ) {
-	void	 *buffer = NULL;
-	const int length = fileSystem->ReadFile( path, &buffer );
-	if ( !buffer ) {
+// Mounted content can take priority over fs_savepath. Link the fresh
+// conversion, never a previously published unit containing the same callbacks.
+bool ReadGenerated( const idStr &path, idStr &text, bool scratchOnly = false ) {
+	if ( path.Find( ".." ) >= 0 || path.Find( ':' ) >= 0 || path.Find( '\\' ) >= 0 ) {
 		return false;
 	}
-	text = ( const char * )buffer;
-	fileSystem->FreeFile( buffer );
+	idFile *source = fileSystem->OpenExplicitFileRead( fileSystem->RelativePathToOSPath( path, "fs_savepath" ) );
+	if ( !source && !scratchOnly ) {
+		source = fileSystem->OpenFileRead( path, false );
+	}
+	idFileLocal file( source );
+	if ( !source || source->Length( ) <= 0 || source->Length( ) > 64 * 1024 * 1024 ) {
+		return false;
+	}
+	const int	 length = source->Length( );
+	idList<char> data;
+	data.SetNum( length + 1 );
+	if ( source->Read( data.Ptr( ), length ) != length || memchr( data.Ptr( ), 0, length ) ) {
+		return false;
+	}
+	data[ length ] = 0;
+	text		   = data.Ptr( );
 	text.Replace( "\r\n", "\n" );
-	return length > 0;
+	return true;
 }
 
 bool Script( const idCmdArgs &args, bool link ) {
 	const idStr stem = args.Argv( 4 );
 	idStr		script;
-	if ( ( stem != "yavin1" && stem != "yavin1b" ) || !ReadGenerated( "maps/jk3/" + stem + ".script", script ) ) {
+	if ( ( stem != "yavin1" && stem != "yavin1b" ) || !ReadGenerated( "maps/jk3/" + stem + ".script", script, link ) ) {
 		return false;
 	}
 	if ( link ) {
@@ -418,8 +432,11 @@ bool Script( const idCmdArgs &args, bool link ) {
 			const idStr name = args.Argv( i );
 			if ( name.Find( stem + "_" ) != 0 || name.Find( ".." ) >= 0 || name.Find( '/' ) >= 0 ||
 				 name.Find( '\\' ) >= 0 || seen.FindKey( name ) ||
-				 !ReadGenerated( "script/jk3/" + name + ".script", part ) ||
+				 !ReadGenerated( "script/jk3/" + name + ".script", part, true ) ||
 				 part.Find( "void icarus_" + name + "( entity owner )" ) < 0 ) {
+				return false;
+			}
+			if ( script.Find( "void icarus_" + name + "( entity owner )" ) >= 0 ) {
 				return false;
 			}
 			seen.Set( name, "1" );
@@ -469,8 +486,9 @@ bool ReadLibrary( const idStr &actor, idDict &clips ) {
 	if ( index.Find( "models/jk3/anims/" ) != 0 || index.Find( ".." ) >= 0 ) {
 		return false;
 	}
+	idStr	library;
 	idLexer lex( lexerFlags );
-	if ( !lex.LoadFile( index ) ) {
+	if ( !ReadGenerated( index, library ) || !lex.LoadMemory( library.c_str( ), library.Length( ), index ) ) {
 		return false;
 	}
 	idToken token;
