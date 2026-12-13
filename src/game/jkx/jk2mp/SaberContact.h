@@ -58,6 +58,12 @@ constexpr bool SaberRecoil( saberContact_t contact, int damage, int style ) {
 	return contact == saberContact_t::BODY_PARRY ? damage > 5 : contact == saberContact_t::CLASH && style < 3;
 }
 
+// CheckSaberDamage applies the second wound only after a failed lock.
+// A body parry and an idle blade do not impose it.
+constexpr bool SaberClashWound( saberContact_t contact, int damage, int style, int defense ) {
+	return contact == saberContact_t::CLASH && damage > 5 && defense <= style;
+}
+
 // Poses are sampled on new frames only. Replay their timing without tracing
 // old world positions, applying damage or emitting a second reaction.
 struct saberTraceCommand_t {

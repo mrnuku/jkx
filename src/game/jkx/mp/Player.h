@@ -119,6 +119,14 @@ public:
 		saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, contact != jkx::saberContact_t::HIT );
 	}
 
+	bool AcceptSaberClash( int damage, int style ) {
+		if ( !jkx::SaberClashWound( jkx::saberContact_t::CLASH, damage, style, ForceRank( "saber_defense" ) ) ) {
+			return false;
+		}
+		saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, true );
+		return true;
+	}
+
 	void RecordSaberGuard( int move ) {
 		guardTime = gameLocal.time;
 		guardMove = move;

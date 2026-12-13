@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Simultaneous medium cuts
+
+Before the correction two committed horizontal cuts intercepted at 20352 ms, emitted a clash and both continued. After separating the recoil decision from parry playback, the rank-two defense probe at zero added delay observed one clash and both BOTH_R2__R_S1 returns at 17616–17966. Both owners and observers converged. At 100 ms delay, 10 ms jitter and 2% loss the same server and remote checks passed at 20368–20718 but both owners missed their return. At 50 ms one run missed blade contact. Starting forward input before strike entry produced a clash at 19584–19934. Slot zero predicted move 26 at 19712 and rejected the earlier correction at presentation time 19888. Keep both owner assertions active. Held and released guards and paired tap locks passed at 100 ms with jitter and loss. Five native checks passed.
+
 ## JK2MP aerial attacks
 
 Before the change the strong leap and rising medium flip gave ordinary overhead cuts at 11168 and 20736 ms. With 100 ms latency, 10 ms jitter and 2% loss the staged Pit MP fixture observed a rising flip slash at 20352–22302 and a mid-cut flip stab at 20512–22446. Both reached Z 293.14 after 496 ms and returned to 192.25. The other client saw the corresponding clips. Strong leap ran from 11200 to 12667, reached Z 244.75 after 352 ms and continued off the platform to Z 8.25. Empty forward space retained the normal cut. All four passed, with a largest baseline of 3055/4096 bits. Five native suite checks passed. The staged Classic SP input smoke recorded 27 fresh captures across Yavin1b, Pit2, Kejim Post and Pit. These cases measure selection and motion, leaving aerial damage against moving targets unqualified.

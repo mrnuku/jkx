@@ -1183,6 +1183,10 @@ static bool CheckSaberThrow( ) {
 	return true;
 }
 
+static_assert( jkx::SaberClashWound( jkx::saberContact_t::CLASH, 60, 2, 2 ) );
+static_assert( !jkx::SaberClashWound( jkx::saberContact_t::CLASH, 60, 2, 3 ) );
+static_assert( !jkx::SaberClashWound( jkx::saberContact_t::CLASH, 5, 2, 1 ) );
+static_assert( !jkx::SaberClashWound( jkx::saberContact_t::BODY_PARRY, 60, 2, 1 ) );
 static_assert( jkx::SaberJumpAttack( 2, jkx::LS_READY, 0, false, 127, 0, 101 ) );
 static_assert( !jkx::SaberJumpAttack( 2, jkx::LS_READY, 0, false, 127, 0, 100 ) );
 static_assert( !jkx::SaberJumpAttack( 2, jkx::LS_READY, 0, true, 127, 127, 150 ) );

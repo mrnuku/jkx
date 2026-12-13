@@ -579,6 +579,7 @@ struct guardCandidate_t {
 };
 
 struct contactPass_t {
+	bool							  bounce	 = false;
 	saberMoveName_t					  bodyParry = LS_NONE;
 	saberMoveName_t					  bladeParry = LS_NONE;
 	idList<guardCandidate_t>		  candidates;
@@ -1156,6 +1157,7 @@ static idActor *FindHiltShove( idActor &owner, const idVec3 &oldBase, idVec3 &ve
 
 void TraceSaberDamage( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight = false ) {
 	pass.candidates.Clear( );
+	pass.bounce			= false;
 	pass.bodyParry		= LS_NONE;
 	pass.bladeParry		= LS_NONE;
 	pass.thrown			= inFlight;
@@ -1691,7 +1693,7 @@ static void PredictAttackBounce( jkxMultiplayerPlayer &player, const heldBlade_t
 	player.RecordSaberWound( first ? saberContact_t::BODY_PARRY : saberContact_t::CLASH, int( blade.baseDamage ),
 							 blade.style );
 	if ( blade.baseDamage <= 5 || blade.controller->Phase( ) != jkxSaberMoveController::PHASE_STRIKE ||
-		 ( !first && ( !heldBlades[ pass.guard.defender ].canGuard || blade.style >= 3 ) ) ) {
+		 ( !first && blade.style >= 3 ) ) {
 		return;
 	}
 	const saberMoveName_t bounce = AttackBounce( player, blade.move );
@@ -3330,11 +3332,6 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		// JK2MP w_saber.c uses BLOCKED_ATK_BOUNCE on a blade interception.
 		// Ordinary parries do not roll the campaign knockaway or guard break.
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
-			if ( attacker->IsType( idPlayer::Type ) && swing.baseDamage > 5 &&
-				 ( swing.style < 3 || passes[ i ].bodyParry != LS_NONE ) && Phase( swing.move ) == PHASE_STRIKE &&
-				 reactions[ i ].attacker < 0 ) {
-				reaction.attackerRecoil = AttackBounce( *static_cast<idPlayer *>( attacker ), swing.move );
-			}
 			continue;
 		}
 		// Retail ready and ordinary parry poses have power zero and one respectively.
@@ -3556,6 +3553,41 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			passes[ i ].broken	= false;
 		}
 		PrepareSaberDamage( heldBlades[ i ], passes[ i ] );
+	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		// CheckSaberDamage does not require WP_SaberCanBlock to play a pose.
+		// Commit incoming wounds after both outgoing traces, then bind once.
+		for ( int i = 0; i < heldBlades.Num( ); ++i ) {
+			const heldBlade_t &swing = heldBlades[ i ];
+			const int		   j	 = passes[ i ].guard.defender;
+			if ( j < 0 || swing.baseDamage <= 5 || swing.controller->Paired( ) ||
+				 heldBlades[ j ].controller->Paired( ) ) {
+				continue;
+			}
+			const bool body	  = passes[ i ].bodyParry != LS_NONE;
+			const int  damage = int( swing.baseDamage );
+			if ( SaberRecoil( body ? saberContact_t::BODY_PARRY : saberContact_t::CLASH, damage, swing.style ) ) {
+				passes[ i ].bounce = true;
+			}
+			idActor *other = heldBlades[ j ].actor.GetEntity( );
+			if ( !body && other && other->IsType( jkxMultiplayerPlayer::Type ) &&
+				 static_cast<jkxMultiplayerPlayer *>( other )->AcceptSaberClash( damage, swing.style ) ) {
+				passes[ j ].bounce = true;
+			}
+		}
+		for ( int i = 0; i < heldBlades.Num( ); ++i ) {
+			const heldBlade_t &blade = heldBlades[ i ];
+			idActor			  *actor = blade.actor.GetEntity( );
+			if ( !passes[ i ].bounce || Phase( blade.move ) != PHASE_STRIKE || !actor ||
+				 !actor->IsType( jkxMultiplayerPlayer::Type ) ) {
+				continue;
+			}
+			idPlayer			 *player = static_cast<idPlayer *>( actor );
+			const saberMoveName_t bounce = AttackBounce( *player, blade.move );
+			if ( bounce != LS_NONE ) {
+				static_cast<jkxWeaponSaber *>( player->weapon )->PlayBladeReaction( bounce );
+			}
+		}
 	}
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		ApplySaberDamage( heldBlades[ i ], passes[ i ] );
