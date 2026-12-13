@@ -37,7 +37,7 @@ PM_WaterEvents U - Check enter, leave, submerge and resurface events.
 PM_BeginWeaponChange P q.ScheduleWeaponSwitch Selection enters Q4 weapon lowering. JK2 timers and restrictions need matching.
 PM_FinishWeaponChange P q.UpdateWeapon Q4 raise and ready plus JKX selection acknowledgement. Exact switch windows open.
 PM_DoChargedWeapons P m.HoldCharge Charge steps and release costs implemented. All cancellation paths unproven.
-PM_ItemUsable P m.UseSentry Sentry clearance, medpack and binocular gates exist. Seeker and shield checks outstanding.
+PM_ItemUsable P m.UseSentry Sentry clearance, medpack and binocular gates exist. Seeker and shield ownership now checked on the server. Client feedback pending.
 PM_Weapon P q.Weapon_Combat Shared player input drives weapon execution. Remaining holdables and mode gates incomplete.
 PM_Animate U - Compare gestures, torso timers and action suppression.
 PM_DropTimers N p.DropTimers Physics timers handled natively. Weapon and pose deadlines have separate owners.
@@ -126,8 +126,8 @@ RemoveTrickedEnt P m.UpdateMindTrickEnts Clears bit for supported slots. See mas
 WP_UpdateMindtrickEnts P m.UpdateMindTrickEnts Visibility and release tracked. Seeing cancellation absent.
 WP_ForcePowerRun P m.RunHeldPowers Sustained Grip and Lightning. Drain and passive powers incomplete.
 WP_DoSpecificPower P m.ApplyForceImpulse Existing actions dispatch by impulse. Full selected-power menu unavailable.
-FindGenericEnemyIndex U - Check generic seeker target selection.
-SeekerDroneUpdate M - Sentry deployable does not provide a player-following seeker.
+FindGenericEnemyIndex P drone.FindGenericEnemyIndex Forward visibility and target retention. Needs remote checks.
+SeekerDroneUpdate P drone.Think Server-owned orbital seeker with native projectiles. Timing and visual qualification pending.
 HolocronUpdate M - No Holocron mode grants.
 JediMasterUpdate M - No Jedi Master mode power rules.
 WP_ForcePowersUpdate P m.BeginMove Per-command simulation plus held powers and end-of-move recovery. Mode updates incomplete.
@@ -370,3 +370,187 @@ CG_InitG2Weapons U - Check weapon presentation separately from gameplay dispatch
 CG_ShutDownG2Weapons U - Check weapon presentation separately from gameplay dispatch.
 CG_CopyG2WeaponInstance U - Check weapon presentation separately from gameplay dispatch.
 CG_CheckPlayerG2Weapons U - Check weapon presentation separately from gameplay dispatch.
+[game/ai_main.c]
+BotStraightTPOrderCheck U - No verified FFA equivalent assigned.
+BotSelectWeapon U - No verified FFA equivalent assigned.
+BotReportStatus U - No verified FFA equivalent assigned.
+BotOrder U - No verified FFA equivalent assigned.
+BotMindTricked P combat.ScanForEnemies Target mask reduces hearing range and suppresses visual acquisition. Verify trick expiry.
+BotAI_Print X - Empty callback in the shipping branch.
+IsTeamplay U - No verified FFA equivalent assigned.
+BotAI_GetClientState U - No verified FFA equivalent assigned.
+BotAI_GetEntityState U - No verified FFA equivalent assigned.
+BotAI_GetSnapshotEntity U - No verified FFA equivalent assigned.
+BotEntityInfo U - No verified FFA equivalent assigned.
+NumBots N mgr.NumBots Native server counts allocated bot slots.
+AngleDifference U - No verified FFA equivalent assigned.
+BotChangeViewAngle U - No verified FFA equivalent assigned.
+BotChangeViewAngles P ai.StandardBotAI Combat turn rate and limit use personality values. Idle facing uses Q4.
+BotInputToUserCommand P mgr.ApplyMove Native movement and JKX impulse edges share one player command. Button coverage remains partial.
+BotUpdateInput P mgr.Think@1 One tactical command per active slot. Native traversal owns movement.
+BotAIRegularUpdate U - No verified FFA equivalent assigned.
+RemoveColorEscapeSequences U - No verified FFA equivalent assigned.
+BotAI P ai.StandardBotAI Supported FFA decisions execute per command. Team and special-mode routing deferred.
+BotScheduleBotThink U - No verified FFA equivalent assigned.
+PlayersInGame U - No verified FFA equivalent assigned.
+BotAISetupClient P mgr.AddBot Native client allocation resolves a converted personality by name.
+BotAIShutdownClient N mgr.OnClientDisconnect Q4 releases client ownership.
+BotResetState P input.Reset Clears command and timer state on spawn. Personality persists separately.
+BotAILoadMap P route.LoadPathData Reads converted trail entities on the native map.
+OrgVisible U - No verified FFA equivalent assigned.
+WPOrgVisible U - No verified FFA equivalent assigned.
+OrgVisibleBox U - No verified FFA equivalent assigned.
+CheckForFunc U - No verified FFA equivalent assigned.
+GetNearestVisibleWP P route.NearestVisible Uses PVS and swept bounds within the appropriate radius. Check moving blockers.
+PassWayCheck U - No verified FFA equivalent assigned.
+TotalTrailDistance D route.TotalTrailDistance Sums successive lengths and rejects travel against one-way flags.
+CheckForShorterRoutes P route.CheckForShorterRoutes Tests directed links and improvement relative to the remaining trail. Native path acceptance required.
+WPConstantRoutine P route.PickRoamGoal Q4 repaths a selected destination. Retail waypoint deadlines incomplete.
+BotCTFGuardDuty M - Deferred flag defense.
+WPTouchRoutine U - No verified FFA equivalent assigned.
+MoveTowardIdealAngles U - No verified FFA equivalent assigned.
+BotTrace_Strafe U - No verified FFA equivalent assigned.
+BotTrace_Jump U - No verified FFA equivalent assigned.
+BotTrace_Duck U - No verified FFA equivalent assigned.
+PassStandardEnemyChecks P combat.ScanForEnemies Filters self, inactive, protected, disconnected and separate instances. FFA only.
+BotDamageNotification U - No verified FFA equivalent assigned.
+BotCanHear P combat.ScanForEnemies Uses Q4 noise ages and range with Mind Trick reduction. Event thresholds differ.
+UpdateEventTracker N mgr.RecordNoise Uses native multiplayer noise records.
+InFieldOfVision P combat.ScanForEnemies Initial yaw and pitch checks, with hearing and retention exceptions.
+PassLovedOneCheck P persona.PassLovedOneCheck Attachment exclusions are implemented for FFA.
+ScanForEnemies P combat.ScanForEnemies Retention and target switching use visibility, distance and current spawn identity.
+WaitingForNow U - No verified FFA equivalent assigned.
+BotGetWeaponRange P ai.GetIdealDestination Maps inventory slots to melee, medium and long separation distances.
+BotIsAChickenWuss P tactics.BotIsAChickenWuss FFA health, specialist, Bryar and saber proximity gates. Level exemptions remain.
+GetNearestBadThing M - No equivalent threat search for nearby placed explosives.
+BotDefendFlag U - No verified FFA equivalent assigned.
+BotGetEnemyFlag U - No verified FFA equivalent assigned.
+BotGetFlagBack U - No verified FFA equivalent assigned.
+BotGuardFlagCarrier U - No verified FFA equivalent assigned.
+BotGetFlagHome U - No verified FFA equivalent assigned.
+GetNewFlagPoint U - No verified FFA equivalent assigned.
+CTFTakesPriority U - No verified FFA equivalent assigned.
+EntityVisibleBox U - No verified FFA equivalent assigned.
+Saga_TargetClosestObjective U - No verified FFA equivalent assigned.
+Saga_DefendFromAttackers U - No verified FFA equivalent assigned.
+Saga_CountDefenders U - No verified FFA equivalent assigned.
+Saga_CountTeammates U - No verified FFA equivalent assigned.
+SagaTakesPriority U - No verified FFA equivalent assigned.
+JMTakesPriority U - No verified FFA equivalent assigned.
+BotHasAssociated P route.BotHasAssociated Filters hidden items, ownership and ammo. Item thresholds need comparison.
+GetBestIdleGoal P route.GetBestIdleGoal Scores authored goals against trail cost. Camper exceptions incomplete.
+GetIdealDestination P ai.GetIdealDestination Separates retreat from pursuit and roaming. Direction hold is approximate.
+CommanderBotCTFAI U - No verified FFA equivalent assigned.
+CommanderBotSagaAI U - No verified FFA equivalent assigned.
+BotDoTeamplayAI U - No verified FFA equivalent assigned.
+CommanderBotTeamplayAI U - No verified FFA equivalent assigned.
+CommanderBotAI U - No verified FFA equivalent assigned.
+MeleeCombatHandling P ai.StandardBotAI Baton has a short-range input path. Full melee footwork open.
+SaberCombatHandling P ai.StandardBotAI Player controller owns contact and playback. Bot distance and throw requests are partial.
+BotWeaponCanLead D tactics.BotWeaponCanLead Per-slot factors selected for supported weapons. Zero disables lead.
+BotAimLeading P ai.BotAimLeading Uses capped velocity sum and normalized Q4 velocity. Aim point follows native visibility samples.
+BotAimOffsetGoalAngles P ai.StandardBotAI Profile spread and revenge scale apply. Timing remains approximate.
+ShouldSecondaryFire P tactics.ShouldSecondaryFire Range and charge thresholds exercised. Last valid lock handling differs.
+CombatBotAI P ai.CombatBotAI Submits primary and secondary commands. Explosive threat handling incomplete.
+BotFallbackNavigation N mgr.RecoverToNavMesh Q4 handles recovery onto the navigation mesh.
+BotTryAnotherWeapon U - No verified FFA equivalent assigned.
+BotWeaponSelectable P combat.BotSelectIdealWeapon Ownership and ammunition filter choices.
+BotSelectIdealWeapon P combat.BotSelectIdealWeapon Preferences and ranges use converted JKB data. Full situational overrides pending.
+BotSelectChoiceWeapon U - No verified FFA equivalent assigned.
+BotSelectMelee U - No verified FFA equivalent assigned.
+GetLoveLevel U - No verified FFA equivalent assigned.
+BotLovedOneDied P persona.BotDeathNotify Relationships influence reactions to kills. Group specifics incomplete.
+BotDeathNotify P persona.BotDeathNotify Death attribution and reaction groups use server slots.
+StrafeTracing U - No verified FFA equivalent assigned.
+PrimFiring U - No verified FFA equivalent assigned.
+KeepPrimFromFiring U - No verified FFA equivalent assigned.
+AltFiring U - No verified FFA equivalent assigned.
+KeepAltFromFiring U - No verified FFA equivalent assigned.
+CheckForFriendInLOF U - No verified FFA equivalent assigned.
+BotScanForLeader U - No verified FFA equivalent assigned.
+BotReplyGreetings U - No verified FFA equivalent assigned.
+CTFFlagMovement U - No verified FFA equivalent assigned.
+BotCheckDetPacks M - No intentional detpack trap decision.
+BotUseInventoryItem P ai.UseInventoryItem Shared player impulses for medpac, seeker, shield and sentry. Full use arbitration open.
+BotSurfaceNear U - No verified FFA equivalent assigned.
+BotWeaponBlockable U - No verified FFA equivalent assigned.
+StandardBotAI P ai.StandardBotAI FFA combat and navigation have one tactical owner. Other modes deferred.
+BotAIStartFrame N mgr.Think@2 Native server invokes active bots per frame.
+BotAISetup N mgr.Init@2 Native manager lifetime.
+BotAIShutdown N mgr.Shutdown@2 Native manager shutdown.
+[game/ai_util.c]
+B_TempAlloc U - No verified FFA equivalent assigned.
+B_TempFree U - No verified FFA equivalent assigned.
+B_Alloc U - No verified FFA equivalent assigned.
+B_Free U - No verified FFA equivalent assigned.
+B_InitAlloc U - No verified FFA equivalent assigned.
+B_CleanupAlloc U - No verified FFA equivalent assigned.
+GetValueGroup U - No verified FFA equivalent assigned.
+GetPairedValue U - No verified FFA equivalent assigned.
+BotDoChat P persona.BotDoChat Personality probability and substitutions schedule native chat.
+ParseEmotionalAttachments P conv.BotPersonality Converts relationship pairs. Runtime checks active slots.
+ReadChatGroups P conv.BotPersonality Preserves selectable chat groups in declarations.
+BotUtilizePersonality P conv.BotPersonality Converts JKB settings. Some tactics do not consume all preferences.
+[game/ai_wpnav.c]
+GetFlagStr U - No verified FFA equivalent assigned.
+G_TestLine U - No verified FFA equivalent assigned.
+BotWaypointRender U - No verified FFA equivalent assigned.
+TransferWPData U - No verified FFA equivalent assigned.
+CreateNewWP U - No verified FFA equivalent assigned.
+CreateNewWP_FromObject U - No verified FFA equivalent assigned.
+RemoveWP U - No verified FFA equivalent assigned.
+RemoveWP_InTrail U - No verified FFA equivalent assigned.
+CreateNewWP_InTrail U - No verified FFA equivalent assigned.
+TeleportToWP U - No verified FFA equivalent assigned.
+WPFlagsModify U - No verified FFA equivalent assigned.
+NotWithinRange U - No verified FFA equivalent assigned.
+NodeHere U - No verified FFA equivalent assigned.
+CanGetToVector U - No verified FFA equivalent assigned.
+CanGetToVectorTravel U - No verified FFA equivalent assigned.
+ConnectTrail U - No verified FFA equivalent assigned.
+OpposingEnds U - No verified FFA equivalent assigned.
+DoorBlockingSection U - No verified FFA equivalent assigned.
+RepairPaths U - No verified FFA equivalent assigned.
+OrgVisibleCurve U - No verified FFA equivalent assigned.
+CanForceJumpTo U - No verified FFA equivalent assigned.
+CalculatePaths U - No verified FFA equivalent assigned.
+GetObjectThatTargets U - No verified FFA equivalent assigned.
+CalculateSagaGoals U - No verified FFA equivalent assigned.
+GetNearestVisibleWPToItem P route.NearestVisible Uses item origin, height tolerance and native clearance.
+CalculateWeightGoals P route.AssociateItems Associates eligible arena items with converted authored goals.
+CalculateJumpRoutes U - No verified FFA equivalent assigned.
+LoadPathData P route.LoadPathData Reads converted identities and links. Source file parsing is offline.
+FlagObjects U - No verified FFA equivalent assigned.
+SavePathData U - No verified FFA equivalent assigned.
+LoadPath_ThisLevel U - No verified FFA equivalent assigned.
+GetClosestSpawn U - No verified FFA equivalent assigned.
+GetNextSpawnInIndex U - No verified FFA equivalent assigned.
+AcceptBotCommand U - No verified FFA equivalent assigned.
+[game/g_bot.c]
+trap_Cvar_VariableValue U - No verified FFA equivalent assigned.
+G_ParseInfos U - No verified FFA equivalent assigned.
+G_LoadArenasFromFile P conv.ReadJK2Arena Arena metadata enters the native converter.
+G_GetMapTypeBits U - No verified FFA equivalent assigned.
+G_DoesMapSupportGametype P conv.PublishJK2Arena Converted arena declarations expose supported modes only.
+G_RefreshNextMap U - No verified FFA equivalent assigned.
+G_LoadArenas U - No verified FFA equivalent assigned.
+G_GetArenaInfoByMap U - No verified FFA equivalent assigned.
+PlayerIntroSound U - No verified FFA equivalent assigned.
+G_AddRandomBot P persona.Select Automatic population uses the converted roster.
+G_RemoveRandomBot N mgr.PickBotToRemove Native population manager chooses removal.
+G_CountHumanPlayers U - No verified FFA equivalent assigned.
+G_CountBotPlayers N mgr.NumBots Native slot accounting.
+G_CheckMinimumPlayers N mgr.CheckMinPlayers Native minimum population policy.
+G_CheckBotSpawn U - No verified FFA equivalent assigned.
+AddBotToSpawnQueue U - No verified FFA equivalent assigned.
+G_RemoveQueuedBotBegin U - No verified FFA equivalent assigned.
+G_BotConnect N mgr.AddBot Native server connects the allocated slot.
+G_AddBot P mgr.AddBot Named or automatic profiles. Spawn queue exceptions outstanding.
+Svcmd_AddBot_f P mgr.AddBot Explicit name and skill reach the native manager.
+Svcmd_BotList_f U - No verified FFA equivalent assigned.
+G_SpawnBots U - No verified FFA equivalent assigned.
+G_LoadBotsFromFile P conv.ExportBotRoster Reads the retail list until the stop marker.
+G_LoadBots P conv.ExportBotRoster Generates 28 selectable identities from effective archives.
+G_GetBotInfoByNumber U - No verified FFA equivalent assigned.
+G_GetBotInfoByName P persona.Find Resolves converted profiles by name.
+G_InitBots U - No verified FFA equivalent assigned.

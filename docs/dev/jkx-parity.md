@@ -11,13 +11,13 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 253 / 3,487 | 521 | 2,966 | Pending | Pending | Pending | — | Pending |
-| JK2MP | 838 | 175 | 205 / 3,383 | 339 | 3,044 | Pending | Pending | Pending | — | Pending |
+| JK2MP | 838 | 238 | 260 / 3,382 | 339 | 3,043 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,585 | — | 19 / 4,649 | 512 | 4,137 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,555 | — | 4 / 6,006 | 535 | 5,471 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
 
-Excluded parser captures named `if` in column order: 0, 3, 1, 9. Inactive definitions: 0, 2, 0, 0.
+Excluded parser captures named `if` in column order: 0, 3, 1, 9. Inactive definitions: 0, 3, 0, 0.
 
 ## Subsystems
 
@@ -34,11 +34,11 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Jedi](jkx-jedi-source-inventory.md) | [38](#jedi-evidence) | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 0/84 · 0/41 | 0 · N/A · 0/41 |
 | [Saber](jkx-saber-source-inventory.md) | [58](#saber-evidence) | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 83 · 0/307 · 1/64 | 48 · 1/326 · 0/75 |
 | [Weapon](jkx-weapon-source-inventory.md) | [28](#weapon-evidence) | 94 · 25/174 · 27/36 | 76 · 45/120 · 18/45 | 90 · 0/194 · 0/36 | 77 · 0/164 · 0/45 |
-| [Force](jkx-force-source-inventory.md) | [22](#force-evidence) | 0 · N/A · 6.67/20 | 22 · 39/62 · 7/27 | 0 · N/A · 0/25 | 21 · 0/67 · 0/27 |
+| [Force](jkx-force-source-inventory.md) | [22](#force-evidence) | 0 · N/A · 6.67/20 | 22 · 40/62 · 7/27 | 0 · N/A · 0/25 | 21 · 0/67 · 0/27 |
 | [Mission](jkx-mission-source-inventory.md) | [28](#mission-evidence) | 66 · 24/800 · 31.33/43 | 0 · N/A · 0/2 | 61 · 6/581 · 9/43 | 56 · 0/767 · 0/33 |
 | [Network](jkx-network-source-inventory.md) | [10](#network-evidence) | 34 · 1/67 · — | 28 · 8/71 · 7/11 | 35 · 0/80 · — | 28 · 2/112 · 0/14 |
 | [Modes](jkx-modes-source-inventory.md) | [7](#modes-evidence) | 5 · 1/5 · — | 6 · 0/41 · 1/8 | 5 · 0/5 · — | 6 · 0/40 · 0/8 |
-| [Bots](jkx-bots-source-inventory.md) | [22](#bots-evidence) | 0 · N/A · — | 181 · 10/905 · 7/27 | 0 · N/A · — | 175 · 1/915 · 0/27 |
+| [Bots](jkx-bots-source-inventory.md) | [22](#bots-evidence) | 0 · N/A · — | 181 · 64/904 · 9/27 | 0 · N/A · — | 175 · 1/915 · 0/27 |
 
 Vehicles, customization and loadouts require explicit scope review before approval.
 
@@ -48,7 +48,7 @@ Each row counts distinct retail definitions paired with JKX in that report. A fu
 
 | Report | Paired | Assigned | Unassigned | Reviewed |
 |---|---:|---:|---:|---:|
-| [MP crosswalk](jkx-jk2mp-crosswalk.md) | 175 | 175 | 0 | 175 |
+| [MP crosswalk](jkx-jk2mp-crosswalk.md) | 238 | 217 | 21 | 238 |
 | [Combat](jkx-combat-source-inventory.md) | 5 | 5 | 0 | 4 |
 | [Force](jkx-force-source-inventory.md) | 30 | 30 | 0 | 16 |
 | [Jedi](jkx-jedi-source-inventory.md) | 57 | 57 | 0 | 39 |
@@ -68,7 +68,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 347 | 225.17 | 29.5 | 0 | 1.5 | 90.83 | 53 | 0 | 0 | 0 |
-| JK2MP | 284 | 88.5 | 57.5 | 18 | 0 | 120 | 54.5 | 0 | 0 | 0 |
+| JK2MP | 284 | 90.5 | 61.5 | 16 | 0 | 116 | 54.5 | 0 | 0 | 0 |
 | JK3SP | 355 | 20 | 2 | 2 | 1 | 330 | 16 | 0 | 0 | 0 |
 | JK3MP | 413 | 0 | 0 | 12 | 0 | 401 | 0 | 0 | 0 | 0 |
 
@@ -85,7 +85,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 decision — Apply skill, turn speed and target leading to the view command
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotChangeViewAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L460), [`BotAimLeading`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4411), [`BotAimOffsetGoalAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4490) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126). decision partial. Profile reflex, aim spread and turn limits feed server commands. Projectile-specific lead not yet qualified.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotChangeViewAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L460), [`BotAimLeading`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4411), [`BotAimOffsetGoalAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4490) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126). decision partial. Turn rates, bias and supported projectile leading use retail profile and velocity input. Verify accuracy distributions.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotChangeViewAngles`](../../references/OpenJK/codemp/game/ai_main.c#L486), [`BotAimLeading`](../../references/OpenJK/codemp/game/ai_main.c#L4642), [`BotAimOffsetGoalAngles`](../../references/OpenJK/codemp/game/ai_main.c#L4722) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -112,7 +112,7 @@ decision — Choose an eligible event line and address the correct player
 decision — Arbitrate FFA intent before submitting one player command
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotInputToUserCommand`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L512), [`BotUpdateInput`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L608), [`BotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L671), [`StandardBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5647) → unassigned. decision open. Compare the server decision independently of player execution.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotInputToUserCommand`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L512), [`BotUpdateInput`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L608), [`BotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L671), [`StandardBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5647) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126). decision partial. One JKX command owner per active FFA slot. Some tactical arbitration remains partial.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotInputToUserCommand`](../../references/OpenJK/codemp/game/ai_main.c#L553), [`BotUpdateInput`](../../references/OpenJK/codemp/game/ai_main.c#L664), [`BotAI`](../../references/OpenJK/codemp/game/ai_main.c#L727), [`StandardBotAI`](../../references/OpenJK/codemp/game/ai_main.c#L5966) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -130,7 +130,7 @@ rule — Choose a saber engagement and Force tactics
 decision — Request an available holdable through player input
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotUseInventoryItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5556) → [`UseInventoryItem`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L13). decision partial. Bacta at or below 50 HP and sentry on sight. Portable shield and seeker still unavailable.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotUseInventoryItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5556) → [`UseInventoryItem`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L13). decision partial. Bacta, sentry, seeker and retreat shield requests use player impulses. Live coverage incomplete.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotUseInventoryItem`](../../references/OpenJK/codemp/game/ai_main.c#L5815) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -139,7 +139,7 @@ decision — Request an available holdable through player input
 decision — Select a legal firing mode and sustain or release the trigger
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`ShouldSecondaryFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4606), [`CombatBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4686), [`PrimFiring`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5250), [`AltFiring`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5284) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126). decision partial. Ranged primary requests use owned equipment, reserve and per-profile weights. Alternate attacks remain incomplete.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`ShouldSecondaryFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4606), [`CombatBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4686), [`PrimFiring`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5250), [`AltFiring`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5284) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126). decision partial. Secondary range gates and charged releases use player buttons. Explosive threat evaluation incomplete.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`ShouldSecondaryFire`](../../references/OpenJK/codemp/game/ai_main.c#L4839), [`CombatBotAI`](../../references/OpenJK/codemp/game/ai_main.c#L4920), [`PrimFiring`](../../references/OpenJK/codemp/game/ai_main.c#L5501), [`AltFiring`](../../references/OpenJK/codemp/game/ai_main.c#L5537) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -157,7 +157,7 @@ command — Provide bot commands to the server · cadence — Match the Raven AI
 decision — Associate visible pickups with eligible trail goals
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotHasAssociated`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3347), [`GetNearestVisibleWPToItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1448), [`CalculateWeightGoals`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1489) → [`BotHasAssociated`](../../src/game/jkx/jk2mp/BotRoute.cpp#L84). decision partial. Native PVS, clearance and ownership checks. Shield and seeker use remain open.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotHasAssociated`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3347), [`GetNearestVisibleWPToItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1448), [`CalculateWeightGoals`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1489) → [`BotHasAssociated`](../../src/game/jkx/jk2mp/BotRoute.cpp#L84). decision partial. Native PVS, clearance and carried item checks include shield and seeker. Camper exceptions open.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotHasAssociated`](../../references/OpenJK/codemp/game/ai_main.c#L3548), [`GetNearestVisibleWPToItem`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1829), [`CalculateWeightGoals`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1870) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -166,7 +166,7 @@ decision — Associate visible pickups with eligible trail goals
 goal — Select the reachable weighted idle destination · items — Honor possession and camper eligibility
 
 - [JK2SP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · N/A. SP companions use NPC decisions, outside MP bot idle selection.
-- [JK2MP](jkx-bots-source-inventory.md#first-jk2mp-idle-destination-implementation) · specialized · [`GetBestIdleGoal`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3403) → [`GetBestIdleGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L151). goal implemented, items missing. FFA Raven selected index 87 four times. Item possession and camper checks remain open. [goal recorded · 2553c3136](jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13)
+- [JK2MP](jkx-bots-source-inventory.md#first-jk2mp-idle-destination-implementation) · specialized · [`GetBestIdleGoal`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3403) → [`GetBestIdleGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L151). goal implemented, items missing. Inventory filters and weighted selection are active. Camper conditions remain open. [goal recorded · 2553c3136](jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13)
 - [JK3SP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · N/A. SP companions use NPC decisions, outside MP bot idle selection.
 - [JK3MP](jkx-bots-source-inventory.md#four-way-source-candidates) · unresolved · [`GetBestIdleGoal`](../../references/OpenJK/codemp/game/ai_main.c#L3607) → unassigned. goal missing, items missing. The Outcast route policy is disabled for Academy. Compare callers before sharing it.
 
@@ -175,7 +175,7 @@ goal — Select the reachable weighted idle destination · items — Honor posse
 fill — Fill server slots with bots · roster — Choose the retail roster
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) → [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12459). fill implemented, roster missing. The server uses the Q4 population manager. Raven roster selection is missing.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) → [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12459). fill implemented, roster implemented. Explicit names and automatic population use the retail roster through the Q4 manager.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`G_CheckMinimumPlayers`](../../references/OpenJK/codemp/game/g_bot.c#L607) → unassigned. fill open, roster open. Review the retail caller and variant-specific rules before assigning credit.
 
@@ -184,7 +184,7 @@ fill — Fill server slots with bots · roster — Choose the retail roster
 decision — Check jump eligibility and direction before committing to a link
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089), [`CanForceJumpTo`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1187), [`CalculateJumpRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1584) → unassigned. decision open. Compare the server decision independently of player execution.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089), [`CanForceJumpTo`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1187), [`CalculateJumpRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1584) → [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L129). decision partial. Rank and link direction filter shortcuts. No Force jump link is authored on Imperial Labs.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`PassWayCheck`](../../references/OpenJK/codemp/game/ai_main.c#L1188), [`CanForceJumpTo`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1561), [`CalculateJumpRoutes`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1965) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -193,7 +193,7 @@ decision — Check jump eligibility and direction before committing to a link
 range — Check waypoint range and hull visibility · pvs — Filter through the retail PVS test
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · specialized · [`GetNearestVisibleWP`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1045) → [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L39). range implemented, pvs missing. The 800-unit search uses native hull traces. The separate PVS filter is missing.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · specialized · [`GetNearestVisibleWP`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1045) → [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L39). range implemented, pvs implemented. Before the hull test the native Q4 PVS filters candidates for players and pickups.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`GetNearestVisibleWP`](../../references/OpenJK/codemp/game/ai_main.c#L1135) → unassigned. range open, pvs open. Review the retail caller and variant-specific rules before assigning credit.
 
@@ -211,7 +211,7 @@ rule — Select enemies while respecting concealment and relationships
 decision — Advance through waypoints and recover after losing the route
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`WPConstantRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263), [`WPTouchRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1357), [`GetIdealDestination`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3467), [`BotFallbackNavigation`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4826) → unassigned. decision open. Compare the server decision independently of player execution.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`WPConstantRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263), [`WPTouchRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1357), [`GetIdealDestination`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3467), [`BotFallbackNavigation`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4826) → [`jkxBotRoute::RetreatGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L281). decision partial. Raven retreat choices feed Q4 steering. Trail progression and recovery are partial.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`WPConstantRoutine`](../../references/OpenJK/codemp/game/ai_main.c#L1384), [`WPTouchRoutine`](../../references/OpenJK/codemp/game/ai_main.c#L1476), [`GetIdealDestination`](../../references/OpenJK/codemp/game/ai_main.c#L3673), [`BotFallbackNavigation`](../../references/OpenJK/codemp/game/ai_main.c#L5064) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -220,7 +220,7 @@ decision — Advance through waypoints and recover after losing the route
 decision — Clear obsolete life and client state on death or removal
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotAIShutdownClient`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L865), [`BotResetState`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L898) → unassigned. decision open. Compare the server decision independently of player execution.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotAIShutdownClient`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L865), [`BotResetState`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L898) → [`jkxBot::Reset`](../../src/game/jkx/mp/ai/Bot.cpp#L10). decision partial. Fresh life state in rvBot::OnSpawn. Reconnect and personality lifetime require further checks.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotAIShutdownClient`](../../references/OpenJK/codemp/game/ai_main.c#L922), [`BotResetState`](../../references/OpenJK/codemp/game/ai_main.c#L955) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
