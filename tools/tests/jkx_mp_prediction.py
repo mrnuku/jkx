@@ -408,6 +408,33 @@ def check_lock_preview(client, outcome, start, end, event="PREVIEW", slot=1):
     print("Lock break", event, rows)
 
 
+def check_clash_frames(owner, start, end):
+    """JK2MP cg_event.c overwrites one g_saberFlashPos before CG_SaberClashFlare."""
+    latest = None
+    clock = None
+    draws = 0
+    shown = 0
+    for event in re.finditer(r"JKX_CLASH_RECEIPT contact=(\d+) present=(\d+)\s+"
+                             r"JKX_CLASH slot=\d+ life=\d+ contact=\1 point=([^\r\n]+)"
+                             r"|JKX_CLASH_DRAW age=(\d+) point=([^\r\n]+)", owner):
+        contact, present, point, age, rendered = event.groups()
+        if contact:
+            if latest and not shown and int(present) != clock:
+                raise RuntimeError(f"No clash flash at {latest} before the next presentation tick")
+            if int(contact) >= end:
+                break
+            if int(contact) >= start:
+                latest, clock, shown = point, int(present), 0
+        elif latest:
+            if rendered != latest or not 0 <= int(age) < 100:
+                raise RuntimeError(f"Stale clash flash at {rendered}, age {age}, expected {latest}")
+            shown += 1
+            draws += 1
+    if not shown:
+        raise RuntimeError(f"No clash flash for the last received point {latest}")
+    return draws
+
+
 def check_clash_delivery(authority, peers, start, end):
     # The other blade can take an independent idle sample 16 ms after a
     # strike. Require a separate trace for every impact, including idle ones.
@@ -432,10 +459,7 @@ def check_clash_delivery(authority, peers, start, end):
         for _, _, _, point in received:
             if not re.search(rf"SABER_HILT_SOUND .*sample=saber_block origin={re.escape(point)} duration=", owner):
                 raise RuntimeError(f"Slot {slot} missing block sound request at {point}")
-        shown = re.findall(r"JKX_CLASH_DRAW age=(\d+) point=([^\r\n]+)", owner)
-        draws = sum(int(age) < 100 and point == sent[0][3] for age, point in shown)
-        if not draws:
-            raise RuntimeError(f"Slot {slot} missing first clash flash at {sent[0][3]}")
+        draws = check_clash_frames(owner, start, end)
         print("Impact feedback", slot, received, "drawn frames", draws)
 
 
