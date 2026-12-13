@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "baseline": "b4bde12f9",
+  "baseline": "c3629edb8",
   "retail": {"jk2sp":"260c59c2","jk2mp":"85f5846","jk3sp":"260c59c2","jk3mp":"260c59c2"},
   "approvedScope": {},
   "previous": {},
@@ -199,11 +199,11 @@
             "game/w_force.c:ForceSpeed"
           ],
           "classification": "specialized",
-          "notes": "Ranks lasted 10, 15 and 20 seconds. An early cancel failed. Sustained movement at natural expiry remains open.",
+          "notes": "All ranks cleared the deadline before regeneration resumed. Walking displacement fell from 3.1 to 2.6 units per tick. Sustained running acceleration remains open.",
           "status": {
             "duration": "implemented",
             "cancel": "implemented",
-            "expiry": "open"
+            "expiry": "implemented"
           },
           "owner": "src/game/jkx/jk2mp/ForcePowers.h:ForceSpeed",
           "reference": "jkx-mp-parity.md#ranked-heal-and-speed-recovery",
@@ -211,11 +211,15 @@
           "revision": "2553c3136",
           "gameplay": {
             "duration": "recorded",
-            "cancel": "recorded"
+            "cancel": "recorded",
+            "expiry": "recorded"
           },
           "reviewed": [
             "game/w_force.c:ForceSpeed"
-          ]
+          ],
+          "outcomeEvidence": {
+            "expiry": "jkx-mp-parity.md#natural-speed-expiry-and-flight-regeneration"
+          }
         },
         "jk3sp": {
           "source": [
@@ -879,6 +883,2283 @@
             "rotation": "missing"
           },
           "reference": "jkx-modes-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "player.walk-move", "weight": 1, "area": "player",
+      "outcomes": {"integrate": "Integrate ground movement and step across obstacles"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/bg_pmove.cpp:PM_WalkMove"],
+          "classification": "native",
+          "notes": "P02 uses Q4 contacts and command axes.",
+          "status": {"integrate": "implemented"},
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove",
+          "reference": "jkx-player-source-inventory.md",
+          "reviewed": ["game/bg_pmove.cpp:PM_WalkMove"]
+        },
+        "jk2mp": {
+          "source": ["game/bg_pmove.c:PM_WalkMove"],
+          "classification": "native",
+          "notes": "The native player physics integrates the command. No credit for separate Force eligibility.",
+          "status": {"integrate": "implemented"},
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove",
+          "reference": "jkx-jk2mp-crosswalk.md",
+          "reviewed": ["game/bg_pmove.c:PM_WalkMove"]
+        },
+        "jk3sp": {
+          "source": ["game/bg_pmove.cpp:PM_WalkMove"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"integrate": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/bg_pmove.c:PM_WalkMove"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"integrate": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "player.air-move", "weight": 1, "area": "player",
+      "outcomes": {"integrate": "Integrate airborne velocity after movement requests"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/bg_pmove.cpp:PM_AirMove"],
+          "classification": "native",
+          "notes": "P02 uses Q4 contacts and command axes.",
+          "status": {"integrate": "implemented"},
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
+          "reference": "jkx-player-source-inventory.md",
+          "reviewed": ["game/bg_pmove.cpp:PM_AirMove"]
+        },
+        "jk2mp": {
+          "source": ["game/bg_pmove.c:PM_AirMove"],
+          "classification": "native",
+          "notes": "The native player physics integrates the command. No credit for separate Force eligibility.",
+          "status": {"integrate": "implemented"},
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
+          "reference": "jkx-jk2mp-crosswalk.md",
+          "reviewed": ["game/bg_pmove.c:PM_AirMove"]
+        },
+        "jk3sp": {
+          "source": ["game/bg_pmove.cpp:PM_AirMove"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"integrate": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/bg_pmove.c:PM_AirMove"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"integrate": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "player.roll", "weight": 2, "area": "player",
+      "outcomes": {"admit": "Check pose and camera before rolling", "clear": "Test the hull and drop", "enemy": "Match the live opponent clearance exception"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/bg_pmove.cpp:PM_TryRoll"],
+          "classification": "specialized",
+          "notes": "P04 shares a 192-unit sweep and 256-unit drop check across running and landing. The enemy bypass is open.",
+          "status": {"admit": "implemented", "clear": "implemented", "enemy": "open"},
+          "reference": "jkx-sp-parity.md#roll-admission-p04",
+          "owner": "src/game/jkx/gamesys/Roll.inl:TryRoll",
+          "reviewed": ["game/bg_pmove.cpp:PM_TryRoll"]
+        },
+        "jk2mp": {
+          "source": ["game/bg_pmove.c:PM_TryRoll"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"admit": "open", "clear": "open", "enemy": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/bg_pmove.cpp:PM_TryRoll"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"admit": "open", "clear": "open", "enemy": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/bg_pmove.c:PM_TryRoll"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"admit": "open", "clear": "open", "enemy": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "player.touchdown", "weight": 2, "area": "player",
+      "outcomes": {"impact": "Handle landing impact", "pose": "Recover the grounded animation"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/bg_pmove.cpp:PM_CrashLand"],
+          "classification": "native",
+          "notes": "P05 splits fall damage and LandFromJump. Pit returned to a ground gait on all five shelves.",
+          "status": {"impact": "implemented", "pose": "implemented"},
+          "evidence": "jkx-sp-parity.md#player-force-jump-and-elevated-landing",
+          "revision": "20583a745",
+          "gameplay": {"pose": "recorded"},
+          "owner": "src/game/Player.cpp:idPlayer::CrashLand",
+          "reference": "jkx-player-source-inventory.md",
+          "reviewed": ["game/bg_pmove.cpp:PM_CrashLand"]
+        },
+        "jk2mp": {
+          "source": ["game/bg_pmove.c:PM_CrashLand"],
+          "classification": "native",
+          "notes": "Q4 handles impact. MP roll and animation thresholds require comparison.",
+          "status": {"impact": "implemented", "pose": "open"},
+          "owner": "src/game/Player.cpp:idPlayer::CrashLand",
+          "reference": "jkx-jk2mp-crosswalk.md",
+          "reviewed": ["game/bg_pmove.c:PM_CrashLand"]
+        },
+        "jk3sp": {
+          "source": ["game/bg_pmove.cpp:PM_CrashLand"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"impact": "open", "pose": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/bg_pmove.c:PM_CrashLand"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"impact": "open", "pose": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "player.stride", "weight": 2, "area": "player",
+      "outcomes": {"cycle": "Advance the stride cycle", "audio": "Match footstep cadence in every movement state"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/bg_pmove.cpp:PM_Footsteps"],
+          "classification": "native",
+          "notes": "P06 separates stride from leg clips and AI hearing. An alert does not establish audible timing.",
+          "status": {"cycle": "implemented", "audio": "open"},
+          "owner": "src/game/Player.cpp:idPlayer::BobCycle",
+          "reference": "jkx-player-source-inventory.md",
+          "reviewed": ["game/bg_pmove.cpp:PM_Footsteps"]
+        },
+        "jk2mp": {
+          "source": ["game/bg_pmove.c:PM_Footsteps"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"cycle": "open", "audio": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/bg_pmove.cpp:PM_Footsteps"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"cycle": "open", "audio": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/bg_pmove.c:PM_Footsteps"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"cycle": "open", "audio": "open"},
+          "reference": "jkx-player-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "combat.hit-region", "weight": 1, "area": "combat",
+      "outcomes": {"region": "Select a damage region on the posed actor"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_combat.cpp:G_GetHitLocation"],
+          "classification": "native",
+          "notes": "D02 uses Q4 joint handles. Weapon multipliers are separate.",
+          "status": {"region": "implemented"},
+          "owner": "src/game/Actor.cpp:idActor::GetDamageForLocation",
+          "reference": "jkx-combat-source-inventory.md",
+          "reviewed": ["game/g_combat.cpp:G_GetHitLocation"]
+        },
+        "jk2mp": {
+          "source": ["game/g_combat.c:G_GetHitLocation"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"region": "open"},
+          "reference": "jkx-combat-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_combat.cpp:G_GetHitLocation"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"region": "open"},
+          "reference": "jkx-combat-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_combat.c:G_GetHitLocation"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"region": "open"},
+          "reference": "jkx-combat-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "combat.detach", "weight": 2, "area": "combat",
+      "outcomes": {"pose": "Capture the limb before detachment", "flight": "Hand the detached limb to native physics"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_combat.cpp:G_Dismember"],
+          "classification": "native",
+          "notes": "D03 separates location accumulation, pose capture and detachment.",
+          "status": {"pose": "implemented", "flight": "implemented"},
+          "owner": "src/game/jkx/entity/SeveredLimb.cpp:jkxSeveredLimb::Capture",
+          "reference": "jkx-combat-source-inventory.md",
+          "reviewed": ["game/g_combat.cpp:G_Dismember"]
+        },
+        "jk2mp": {
+          "source": ["game/g_combat.c:G_Dismember"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"pose": "open", "flight": "open"},
+          "reference": "jkx-combat-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_combat.cpp:G_Dismember"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"pose": "open", "flight": "open"},
+          "reference": "jkx-combat-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_combat.c:G_Dismember"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"pose": "open", "flight": "open"},
+          "reference": "jkx-combat-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "world.activate", "weight": 1, "area": "world",
+      "outcomes": {"targets": "Forward the original activator to named targets"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_utils.cpp:G_UseTargets"],
+          "classification": "native",
+          "notes": "E02 handles named activation separately from touch filtering.",
+          "status": {"targets": "implemented"},
+          "owner": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::ActivateNamedTargets",
+          "reference": "jkx-world-source-inventory.md",
+          "reviewed": ["game/g_utils.cpp:G_UseTargets"]
+        },
+        "jk2mp": {
+          "source": ["game/g_utils.c:G_UseTargets"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"targets": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_utils.cpp:G_UseTargets"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"targets": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_utils.c:G_UseTargets"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"targets": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "world.binary-mover", "weight": 2, "area": "world",
+      "outcomes": {"reverse": "Allow mover state to reverse travel", "wait": "Respect the waiting state"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_mover.cpp:Use_BinaryMover"],
+          "classification": "native",
+          "notes": "E03 delegates movement and collision to Q4.",
+          "status": {"reverse": "implemented", "wait": "implemented"},
+          "owner": "src/game/Mover.cpp:idMover_Binary::Use_BinaryMover",
+          "reference": "jkx-world-source-inventory.md",
+          "reviewed": ["game/g_mover.cpp:Use_BinaryMover"]
+        },
+        "jk2mp": {
+          "source": ["game/g_mover.c:Use_BinaryMover"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"reverse": "open", "wait": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_mover.cpp:Use_BinaryMover"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"reverse": "open", "wait": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_mover.c:Use_BinaryMover"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"reverse": "open", "wait": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "systems.frame", "weight": 1, "area": "systems",
+      "outcomes": {"tick": "Dispatch entity simulation and queued events each frame"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_main.cpp:G_RunFrame"],
+          "classification": "native",
+          "notes": "S01 uses simulation milliseconds. No equivalence claimed for every callback order.",
+          "status": {"tick": "implemented"},
+          "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+          "reference": "jkx-systems-source-inventory.md",
+          "reviewed": ["game/g_main.cpp:G_RunFrame"]
+        },
+        "jk2mp": {
+          "source": ["game/g_main.c:G_RunFrame"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"tick": "open"},
+          "reference": "jkx-systems-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_main.cpp:G_RunFrame"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"tick": "open"},
+          "reference": "jkx-systems-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_main.c:G_RunFrame"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"tick": "open"},
+          "reference": "jkx-systems-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "systems.save", "weight": 3, "area": "systems",
+      "outcomes": {"restore": "Restore campaign objects and references", "tasks": "Preserve all pending script tasks"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_savegame.cpp:WriteLevel"],
+          "classification": "native",
+          "notes": "S04 uses the native object graph. Task-specific restoration needs separate evidence.",
+          "status": {"restore": "implemented", "tasks": "open"},
+          "owner": "src/game/Game_local.cpp:idGameLocal::SaveGame",
+          "reference": "jkx-systems-source-inventory.md",
+          "reviewed": ["game/g_savegame.cpp:WriteLevel"]
+        },
+        "jk2mp": {
+          "excluded": "Single-player save restoration is outside the match snapshot protocol.",
+          "reference": "jkx-systems-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_savegame.cpp:WriteLevel"],
+          "classification": "native",
+          "notes": "The staged Yavin1b run restored Jaden. Active script task restoration remains open.",
+          "status": {"restore": "implemented", "tasks": "open"},
+          "evidence": "jkx-sp-parity.md#academy-camera-and-mixed-actor-qualification",
+          "revision": "20583a745",
+          "gameplay": {"restore": "recorded"},
+          "owner": "src/game/Game_local.cpp:idGameLocal::SaveGame",
+          "reference": "jkx-systems-source-inventory.md",
+          "reviewed": ["game/g_savegame.cpp:WriteLevel"]
+        },
+        "jk3mp": {
+          "excluded": "Single-player save restoration is outside the match snapshot protocol.",
+          "reference": "jkx-systems-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "mission.runner", "weight": 2, "area": "mission",
+      "outcomes": {"delay": "Schedule script execution with the activator", "limits": "Honor runner limits and cooldowns"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_target.cpp:target_scriptrunner_use"],
+          "classification": "native",
+          "notes": "M02 passes the activator through the delayed Q4 event.",
+          "status": {"delay": "implemented", "limits": "implemented"},
+          "owner": "src/game/jkx/sp/script/ScriptRunner.cpp:jkxScriptRunner::Event_Run",
+          "reference": "jkx-mission-source-inventory.md",
+          "reviewed": ["game/g_target.cpp:target_scriptrunner_use"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP has no campaign target_scriptrunner_use dispatch.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_target.cpp:target_scriptrunner_use"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"delay": "open", "limits": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_target.c:target_scriptrunner_use"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"delay": "open", "limits": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "mission.relay", "weight": 1, "area": "mission",
+      "outcomes": {"forward": "Use the authored target and retain the activator"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_target.cpp:target_relay_use"],
+          "classification": "native",
+          "notes": "M03 covers the relay. Multi-stage counter behavior needs separate review.",
+          "status": {"forward": "implemented"},
+          "owner": "src/game/jkx/sp/script/Relay.cpp:jkxRelay::Event_UseGo",
+          "reference": "jkx-mission-source-inventory.md",
+          "reviewed": ["game/g_target.cpp:target_relay_use"]
+        },
+        "jk2mp": {
+          "source": ["game/g_target.c:target_relay_use"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"forward": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_target.cpp:target_relay_use"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"forward": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_target.c:target_relay_use"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"forward": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "mission.affect", "weight": 2, "area": "mission",
+      "outcomes": {"receiver": "Resolve a single actor through the script alias", "insert": "Suspend the prior actor callback on INSERT"},
+      "variants": {
+        "jk2sp": {
+          "source": ["icarus/Sequencer.cpp:CSequencer::Affect"],
+          "classification": "specialized",
+          "notes": "M05 and M06 distinguish alias dispatch, prior thread suspension and named USE fan-out.",
+          "status": {"receiver": "implemented", "insert": "implemented"},
+          "owner": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_InsertAffect",
+          "reference": "jkx-mission-source-inventory.md",
+          "reviewed": ["icarus/Sequencer.cpp:CSequencer::Affect"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP does not run the campaign ICARUS sequencer.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["icarus/Sequencer.cpp:CSequencer::Affect"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"receiver": "open", "insert": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["icarus/Sequencer.cpp:CSequencer::Affect"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"receiver": "open", "insert": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "npc.orders", "weight": 1, "area": "npc",
+      "outcomes": {"request": "Keep an authored order distinct from the current SDK action"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/NPC.cpp:NPC_BehaviorSet_Default"],
+          "classification": "specialized",
+          "notes": "N02 separates authored orders from the active movement and animation states.",
+          "status": {"request": "implemented"},
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::SetBehaviorOrder",
+          "reference": "jkx-npc-source-inventory.md",
+          "reviewed": ["game/NPC.cpp:NPC_BehaviorSet_Default"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+          "reference": "jkx-npc-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/NPC.cpp:NPC_BehaviorSet_Default"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"request": "open"},
+          "reference": "jkx-npc-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/NPC.c:NPC_BehaviorSet_Default"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"request": "open"},
+          "reference": "jkx-npc-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "npc.advance", "weight": 1, "area": "npc",
+      "outcomes": {"request": "Advance under a scripted fight order"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/NPC_behavior.cpp:NPC_BSAdvanceFight"],
+          "classification": "specialized",
+          "notes": "N04 separates advancing and cinematic fire permission.",
+          "status": {"request": "implemented"},
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateAdvanceFight",
+          "reference": "jkx-npc-source-inventory.md",
+          "reviewed": ["game/NPC_behavior.cpp:NPC_BSAdvanceFight"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+          "reference": "jkx-npc-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/NPC_behavior.cpp:NPC_BSAdvanceFight"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"request": "open"},
+          "reference": "jkx-npc-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/NPC_behavior.c:NPC_BSAdvanceFight"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"request": "open"},
+          "reference": "jkx-npc-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "npc.investigate", "weight": 1, "area": "npc",
+      "outcomes": {"request": "Handle a suspicious infantry alert"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/AI_Stormtrooper.cpp:NPC_ST_InvestigateEvent"],
+          "classification": "specialized",
+          "notes": "N11 separates investigation from immediate acquisition.",
+          "status": {"request": "implemented"},
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::InvestigateEvent",
+          "reference": "jkx-npc-source-inventory.md",
+          "reviewed": ["game/AI_Stormtrooper.cpp:NPC_ST_InvestigateEvent"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+          "reference": "jkx-npc-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/AI_Stormtrooper.cpp:NPC_ST_InvestigateEvent"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"request": "open"},
+          "reference": "jkx-npc-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/NPC_AI_Stormtrooper.c:NPC_ST_InvestigateEvent"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"request": "open"},
+          "reference": "jkx-npc-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "npc.fire-lane", "weight": 1, "area": "npc",
+      "outcomes": {"request": "Check muzzle clearance before infantry fire"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/AI_Stormtrooper.cpp:NPC_BSST_Attack"],
+          "classification": "specialized",
+          "notes": "N12 separates clearance, cover fire and the squad maneuver.",
+          "status": {"request": "implemented"},
+          "owner": "src/game/jkx/ai/Squad.cpp:jkxNPC::UpdateInfantryCombat",
+          "reference": "jkx-npc-source-inventory.md",
+          "reviewed": ["game/AI_Stormtrooper.cpp:NPC_BSST_Attack"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+          "reference": "jkx-npc-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/AI_Stormtrooper.cpp:NPC_BSST_Attack"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"request": "open"},
+          "reference": "jkx-npc-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/NPC_AI_Stormtrooper.c:NPC_BSST_Attack"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"request": "open"},
+          "reference": "jkx-npc-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "jedi.hunt", "weight": 1, "area": "jedi",
+      "outcomes": {"decision": "End the decision tick on a successful hunt"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_Hunt"],
+          "classification": "specialized",
+          "notes": "M090 distinguishes a hunt from an attempted jump.",
+          "status": {"decision": "implemented"},
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Hunt",
+          "reference": "jkx-jedi-source-inventory.md",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_Hunt"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_Hunt"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/NPC_AI_Jedi.c:Jedi_Hunt"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "jedi.timers", "weight": 1, "area": "jedi",
+      "outcomes": {"decision": "Update roam, strafe and saber events before distance arbitration"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_CombatTimersUpdate"],
+          "classification": "specialized",
+          "notes": "M098 consolidates the timer phase.",
+          "status": {"decision": "implemented"},
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatTimersUpdate",
+          "reference": "jkx-jedi-source-inventory.md",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_CombatTimersUpdate"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_CombatTimersUpdate"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/NPC_AI_Jedi.c:Jedi_CombatTimersUpdate"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "jedi.distance", "weight": 1, "area": "jedi",
+      "outcomes": {"decision": "Allow the distance phase to request an attack"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_CombatDistance"],
+          "classification": "specialized",
+          "notes": "M094 keeps this request through final arbitration.",
+          "status": {"decision": "implemented"},
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatDistance",
+          "reference": "jkx-jedi-source-inventory.md",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_CombatDistance"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_CombatDistance"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/NPC_AI_Jedi.c:Jedi_CombatDistance"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "jedi.evade", "weight": 1, "area": "jedi",
+      "outcomes": {"decision": "Choose a defensive response or leave the active action alone"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_EvasionSaber"],
+          "classification": "specialized",
+          "notes": "M105 considers Lightning, thrown blades and approach direction.",
+          "status": {"decision": "implemented"},
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::EvasionSaber",
+          "reference": "jkx-jedi-source-inventory.md",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_EvasionSaber"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_EvasionSaber"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/NPC_AI_Jedi.c:Jedi_EvasionSaber"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "jedi.attack", "weight": 1, "area": "jedi",
+      "outcomes": {"decision": "Request an attack independently of controller admission"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_AttackDecide"],
+          "classification": "specialized",
+          "notes": "M108 leaves move acceptance to the saber controller.",
+          "status": {"decision": "implemented"},
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::AttackDecide",
+          "reference": "jkx-jedi-source-inventory.md",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_AttackDecide"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/AI_Jedi.cpp:Jedi_AttackDecide"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/NPC_AI_Jedi.c:Jedi_AttackDecide"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"decision": "open"},
+          "reference": "jkx-jedi-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.throw", "weight": 2, "area": "force",
+      "outcomes": {"impulse": "Apply Push or Pull to an eligible target", "loose": "Transfer loose world objects", "counters": "Handle every resistance case"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_saber.cpp:ForceThrow"],
+          "classification": "specialized",
+          "notes": "F07 and F08 split caster intent, target resistance and native impulse.",
+          "status": {"impulse": "implemented", "loose": "implemented", "counters": "partial"},
+          "owner": "src/game/Player.cpp:ApplyJK2ForceThrow",
+          "reference": "jkx-force-source-inventory.md",
+          "reviewed": ["game/wp_saber.cpp:ForceThrow"]
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceThrow"],
+          "classification": "specialized",
+          "notes": "An impaired two-client Pull disarmed the E-11 carrier. The server granted the pickup. Other world objects and counters remain partial.",
+          "status": {"impulse": "implemented", "loose": "partial", "counters": "partial"},
+          "evidence": "jkx-mp-parity.md#force-pull-and-server-owned-pickups",
+          "revision": "2553c3136",
+          "gameplay": {"impulse": "recorded"},
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceThrow",
+          "reference": "jkx-force-source-inventory.md",
+          "reviewed": ["game/w_force.c:ForceThrow"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:ForceThrow"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"impulse": "open", "loose": "open", "counters": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceThrow"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"impulse": "open", "loose": "open", "counters": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.trick", "weight": 2, "area": "force",
+      "outcomes": {"rank": "Choose the effect by rank", "cancel": "Restore the affected player on cancellation", "counters": "Respect immunity and team rules"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_saber.cpp:ForceTelepathy"],
+          "classification": "specialized",
+          "notes": "F09 distinguishes confusion, charm and distraction. Jedi resistance is separate.",
+          "status": {"rank": "implemented", "cancel": "open", "counters": "partial"},
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceTelepathy",
+          "reference": "jkx-force-source-inventory.md",
+          "reviewed": ["game/wp_saber.cpp:ForceTelepathy"]
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceTelepathy"],
+          "classification": "specialized",
+          "notes": "The three ranks used 20 Force with 20, 25 and 30 second deadlines. Victim visibility restored once. Seeing and team cases remain open.",
+          "status": {"rank": "implemented", "cancel": "implemented", "counters": "partial"},
+          "evidence": "jkx-mp-parity.md#mind-trick-ranks",
+          "revision": "2553c3136",
+          "gameplay": {"rank": "recorded", "cancel": "recorded"},
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTelepathy",
+          "reference": "jkx-force-source-inventory.md",
+          "reviewed": ["game/w_force.c:ForceTelepathy"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:ForceTelepathy"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"rank": "open", "cancel": "open", "counters": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceTelepathy"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"rank": "open", "cancel": "open", "counters": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.grip", "weight": 2, "area": "force",
+      "outcomes": {"hold": "Acquire and sustain a Grip target", "resist": "Handle all counters and team exceptions"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_saber.cpp:ForceGrip"],
+          "classification": "specialized",
+          "notes": "F10 and F11 separate the caster clock and held victim reference.",
+          "status": {"hold": "implemented", "resist": "partial"},
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceGrip",
+          "reference": "jkx-force-source-inventory.md",
+          "reviewed": ["game/wp_saber.cpp:ForceGrip"]
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceGrip"],
+          "classification": "specialized",
+          "notes": "Three impaired runs exercised rank-dependent lift, squeeze and release. Absorb and team interactions remain missing.",
+          "status": {"hold": "implemented", "resist": "partial"},
+          "evidence": "jkx-mp-parity.md#grip-and-push-escape",
+          "revision": "2553c3136",
+          "gameplay": {"hold": "recorded"},
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceGrip",
+          "reference": "jkx-force-source-inventory.md",
+          "reviewed": ["game/w_force.c:ForceGrip"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:ForceGrip"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"hold": "open", "resist": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceGrip"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"hold": "open", "resist": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.lightning", "weight": 2, "area": "force",
+      "outcomes": {"fan": "Hit multiple eligible targets at rank three", "defense": "Resolve all defensive powers"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_saber.cpp:ForceLightning"],
+          "classification": "specialized",
+          "notes": "Two receivers took four damage per sampled tick. F12 shares the wide query between player and Jedi.",
+          "status": {"fan": "implemented", "defense": "partial"},
+          "evidence": "jkx-sp-parity.md#rank-three-force-lightning-cone-and-damage",
+          "revision": "20583a745",
+          "gameplay": {"fan": "recorded"},
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceLightning",
+          "reference": "jkx-force-source-inventory.md",
+          "reviewed": ["game/wp_saber.cpp:ForceLightning"]
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceLightning"],
+          "classification": "specialized",
+          "notes": "Three clients observed one cast against two recipients. Absorb remains missing.",
+          "status": {"fan": "implemented", "defense": "partial"},
+          "evidence": "jkx-mp-parity.md#rank-three-lightning-against-two-live-targets",
+          "revision": "2553c3136",
+          "gameplay": {"fan": "recorded"},
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceShootLightning",
+          "reference": "jkx-force-source-inventory.md",
+          "reviewed": ["game/w_force.c:ForceLightning"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:ForceLightning"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"fan": "open", "defense": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceLightning"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"fan": "open", "defense": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.bryar", "weight": 2, "area": "weapon",
+      "outcomes": {"release": "Release a charged alternate shot", "remote": "Present the released shot to an observer"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_bryar_pistol.cpp:WP_FireBryarPistol"],
+          "classification": "specialized",
+          "notes": "W08 separates held charge from impact presentation.",
+          "status": {"release": "implemented", "remote": "open"},
+          "reference": "jkx-sp-parity.md#bryar-pistol",
+          "owner": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::FireBryarPistol",
+          "reviewed": ["game/wp_bryar_pistol.cpp:WP_FireBryarPistol"]
+        },
+        "jk2mp": {
+          "source": ["game/g_weapon.c:WP_FireBryarPistol"],
+          "classification": "specialized",
+          "notes": "The server and shooter matched charge release. The Bryar observer pose lacks a diagnostic.",
+          "status": {"release": "implemented", "remote": "open"},
+          "evidence": "jkx-mp-parity.md#two-client-charged-releases",
+          "revision": "2553c3136",
+          "gameplay": {"release": "recorded"},
+          "owner": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::FireBryarPistol",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/g_weapon.c:WP_FireBryarPistol"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_blaster_pistol.cpp:WP_FireBryarPistol"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"release": "open", "remote": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_weapon.c:WP_FireBryarPistol"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"release": "open", "remote": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.blaster", "weight": 1, "area": "weapon",
+      "outcomes": {"profile": "Select the E-11 firing profile"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_blaster_rifle.cpp:WP_FireBlaster"],
+          "classification": "specialized",
+          "notes": "W09 leaves cadence and ammunition to shared weapon code.",
+          "status": {"profile": "implemented"},
+          "owner": "src/game/jkx/weapon/WeaponE11.cpp:jkxWeaponE11::FireProfile",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/wp_blaster_rifle.cpp:WP_FireBlaster"]
+        },
+        "jk2mp": {
+          "source": ["game/g_weapon.c:WP_FireBlaster"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"profile": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/wp_blaster_rifle.cpp:WP_FireBlaster"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"profile": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_weapon.c:WP_FireBlaster"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"profile": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.disruptor", "weight": 2, "area": "weapon",
+      "outcomes": {"release": "Release scoped charge into native hitscan", "penetration": "Match penetration through all target types"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_disruptor.cpp:WP_DisruptorAltFire"],
+          "classification": "specialized",
+          "notes": "W10 prepares penetration separately from beam rendering.",
+          "status": {"release": "implemented", "penetration": "partial"},
+          "owner": "src/game/jkx/weapon/WeaponDisruptor.cpp:jkxWeaponDisruptor::DisruptorAltFire",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/wp_disruptor.cpp:WP_DisruptorAltFire"]
+        },
+        "jk2mp": {
+          "source": ["game/g_weapon.c:WP_DisruptorAltFire"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"release": "open", "penetration": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/wp_disruptor.cpp:WP_DisruptorAltFire"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"release": "open", "penetration": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_weapon.c:WP_DisruptorAltFire"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"release": "open", "penetration": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.bowcaster", "weight": 2, "area": "weapon",
+      "outcomes": {"center": "Keep a single bolt on aim yaw", "fan": "Center the odd volley at five-degree intervals"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_bowcaster.cpp:WP_BowcasterMainFire"],
+          "classification": "specialized",
+          "notes": "Five Pit single shots preserved yaw. Three- and five-bolt fans retained their spacing.",
+          "status": {"center": "implemented", "fan": "implemented"},
+          "evidence": "jkx-sp-parity.md#bowcaster-single-shot-and-volley-spread",
+          "revision": "20583a745",
+          "gameplay": {"center": "recorded", "fan": "recorded"},
+          "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::BowcasterDirection",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/wp_bowcaster.cpp:WP_BowcasterMainFire"]
+        },
+        "jk2mp": {
+          "source": ["game/g_weapon.c:WP_BowcasterMainFire"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"center": "open", "fan": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/wp_bowcaster.cpp:WP_BowcasterMainFire"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"center": "open", "fan": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_weapon.c:WP_BowcasterMainFire"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"center": "open", "fan": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.baton", "weight": 1, "area": "weapon",
+      "outcomes": {"hit": "Apply a close strike and timed shock"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_stun_baton.cpp:WP_FireStunBaton"],
+          "classification": "specialized",
+          "notes": "W19 routes NPC and player strikes to one trace. The Kejim Post fixture measured a 1,500 ms shock.",
+          "status": {"hit": "implemented"},
+          "evidence": "jkx-sp-parity.md#stun-baton",
+          "revision": "20583a745",
+          "gameplay": {"hit": "recorded"},
+          "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::FireStunBaton",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/wp_stun_baton.cpp:WP_FireStunBaton"]
+        },
+        "jk2mp": {
+          "source": ["game/g_weapon.c:WP_FireStunBaton"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"hit": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/wp_stun_baton.cpp:WP_FireStunBaton"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"hit": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_weapon.c:WP_FireStunBaton"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"hit": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.thermal", "weight": 2, "area": "weapon",
+      "outcomes": {"warning": "Delay the warning and timed explosion", "impact": "Detonate the impact throw without a timed warning"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_thermal.cpp:WP_FireThermalDetonator"],
+          "classification": "specialized",
+          "notes": "Pit timed throws warned after 4,320 ms. Alternate throws detonated on impact.",
+          "status": {"warning": "implemented", "impact": "implemented"},
+          "evidence": "jkx-sp-parity.md#thermal-detonator-projectile",
+          "revision": "20583a745",
+          "gameplay": {"warning": "recorded", "impact": "recorded"},
+          "owner": "src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::ThermalThink",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/wp_thermal.cpp:WP_FireThermalDetonator"]
+        },
+        "jk2mp": {
+          "source": ["game/g_weapon.c:WP_FireThermalDetonator"],
+          "classification": "specialized",
+          "notes": "The timed throw warned at 3,008 ms and exploded at 3,520 ms. The impact throw ended after 544 ms.",
+          "status": {"warning": "implemented", "impact": "implemented"},
+          "evidence": "jkx-mp-parity.md#jk2mp-thermal-timing-and-terminal-snapshots",
+          "revision": "2553c3136",
+          "gameplay": {"warning": "recorded", "impact": "recorded"},
+          "owner": "src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::Explode",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/g_weapon.c:WP_FireThermalDetonator"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_thermal.cpp:WP_FireThermalDetonator"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"warning": "open", "impact": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_weapon.c:WP_FireThermalDetonator"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"warning": "open", "impact": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.mine", "weight": 2, "area": "weapon",
+      "outcomes": {"arm": "Mount and arm a planted mine", "limit": "Retire the oldest mine on the eleventh placement"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_trip_mine.cpp:WP_PlaceLaserTrap"],
+          "classification": "specialized",
+          "notes": "W17 separates the thrower limit from the beam and proximity tests.",
+          "status": {"arm": "implemented", "limit": "implemented"},
+          "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Launch",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/wp_trip_mine.cpp:WP_PlaceLaserTrap"]
+        },
+        "jk2mp": {
+          "source": ["game/g_weapon.c:WP_PlaceLaserTrap"],
+          "classification": "specialized",
+          "notes": "The later deployment fixture aligned deadlines, origins and axes across three participants.",
+          "status": {"arm": "implemented", "limit": "open"},
+          "evidence": "jkx-mp-parity.md#deployment-reconciliation",
+          "revision": "2553c3136",
+          "gameplay": {"arm": "recorded"},
+          "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Launch",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/g_weapon.c:WP_PlaceLaserTrap"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_trip_mine.cpp:WP_PlaceLaserTrap"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"arm": "open", "limit": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_weapon.c:WP_PlaceLaserTrap"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"arm": "open", "limit": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.detpack", "weight": 2, "area": "weapon",
+      "outcomes": {"mount": "Attach a charge", "remote": "Detonate owned charges on alternate fire"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_det_pack.cpp:WP_DropDetPack"],
+          "classification": "specialized",
+          "notes": "W18 routes alternate input to already placed projectiles.",
+          "status": {"mount": "implemented", "remote": "implemented"},
+          "owner": "src/game/jkx/weapon/WeaponDetPack.cpp:jkxWeaponDetPack::ProcessTrigger",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/wp_det_pack.cpp:WP_DropDetPack"]
+        },
+        "jk2mp": {
+          "source": ["game/g_weapon.c:WP_DropDetPack"],
+          "classification": "specialized",
+          "notes": "The later fixture closed the 256–272 ms arming delay. Remote detonation is a separate check.",
+          "status": {"mount": "implemented", "remote": "open"},
+          "evidence": "jkx-mp-parity.md#deployment-reconciliation",
+          "revision": "2553c3136",
+          "gameplay": {"mount": "recorded"},
+          "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Launch",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/g_weapon.c:WP_DropDetPack"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_det_pack.cpp:WP_DropDetPack"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"mount": "open", "remote": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_weapon.c:WP_DropDetPack"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"mount": "open", "remote": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.medpac", "weight": 2, "area": "weapon",
+      "outcomes": {"injured": "Consume one pickup and cap health", "reject": "Retain at full health and reject empty use"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This check covers MP holdable requests and reconciliation. Campaign inventory uses separate rules.",
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/g_items.c:ItemUse_MedPack"],
+          "classification": "specialized",
+          "notes": "Two clients restored 19 or 20 HP. Full and empty requests had no effect.",
+          "status": {"injured": "implemented", "reject": "implemented"},
+          "evidence": "jkx-mp-parity.md#medpac-possession-and-consumption",
+          "revision": "2553c3136",
+          "gameplay": {"injured": "recorded", "reject": "recorded"},
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseMedPack",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/g_items.c:ItemUse_MedPack"]
+        },
+        "jk3sp": {
+          "excluded": "This check covers MP holdable requests and reconciliation. Campaign inventory uses separate rules.",
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_items.c:ItemUse_MedPack"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"injured": "open", "reject": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.binoculars", "weight": 2, "area": "weapon",
+      "outcomes": {"zoom": "Toggle optics with the pickup", "switch": "Reject stale optics after weapon change"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This check covers MP holdable requests and reconciliation. Campaign inventory uses separate rules.",
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/g_items.c:ItemUse_Binoculars"],
+          "classification": "specialized",
+          "notes": "Both peers reached 40 degrees. Stale E-11 snapshots no longer reopened the Disruptor view.",
+          "status": {"zoom": "implemented", "switch": "implemented"},
+          "evidence": "jkx-mp-parity.md#electrobinoculars-and-weapon-changes",
+          "revision": "2553c3136",
+          "gameplay": {"zoom": "recorded", "switch": "recorded"},
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseBinoculars",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/g_items.c:ItemUse_Binoculars"]
+        },
+        "jk3sp": {
+          "excluded": "This check covers MP holdable requests and reconciliation. Campaign inventory uses separate rules.",
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_items.c:ItemUse_Binoculars"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"zoom": "open", "switch": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "weapon.sentry", "weight": 2, "area": "weapon",
+      "outcomes": {"spawn": "Deploy a single authoritative sentry", "repeat": "Refuse duplicate placement without losing the pickup"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This check covers MP holdable requests and reconciliation. Campaign inventory uses separate rules.",
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/g_items.c:ItemUse_Sentry"],
+          "classification": "specialized",
+          "notes": "All peers saw entity 46. Only the server fired.",
+          "status": {"spawn": "implemented", "repeat": "implemented"},
+          "evidence": "jkx-mp-parity.md#personal-sentry-deployment-and-reconciliation",
+          "revision": "2553c3136",
+          "gameplay": {"spawn": "recorded", "repeat": "recorded"},
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseSentry",
+          "reference": "jkx-weapon-source-inventory.md",
+          "reviewed": ["game/g_items.c:ItemUse_Sentry"]
+        },
+        "jk3sp": {
+          "excluded": "This check covers MP holdable requests and reconciliation. Campaign inventory uses separate rules.",
+          "reference": "jkx-weapon-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_items.c:ItemUse_Sentry"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"spawn": "open", "repeat": "open"},
+          "reference": "jkx-weapon-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "saber.lunge", "weight": 1, "area": "saber",
+      "outcomes": {"lunge": "Choose the fast crouching lunge and apply forward launch"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/bg_panimate.cpp:PM_SaberLungeAttackMove"],
+          "classification": "specialized",
+          "notes": "M007 separates player selection and Jedi positional requests.",
+          "status": {"lunge": "implemented"},
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SelectSpecial",
+          "reference": "jkx-saber-source-inventory.md",
+          "reviewed": ["game/bg_panimate.cpp:PM_SaberLungeAttackMove"]
+        },
+        "jk2mp": {
+          "source": ["game/bg_saber.c:PM_SaberLungeAttackMove"],
+          "classification": "specialized",
+          "notes": "Server and owner selected BOTH_LUNGE2_B__T_ under impairment.",
+          "status": {"lunge": "implemented"},
+          "evidence": "jkx-mp-parity.md#grounded-saber-special-movement",
+          "revision": "2553c3136",
+          "gameplay": {"lunge": "recorded"},
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SelectSpecial",
+          "reference": "jkx-saber-source-inventory.md",
+          "reviewed": ["game/bg_saber.c:PM_SaberLungeAttackMove"]
+        },
+        "jk3sp": {
+          "source": ["game/bg_panimate.cpp:PM_SaberLungeAttackMove"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"lunge": "open"},
+          "reference": "jkx-saber-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/bg_saber.c:PM_SaberLungeAttackMove"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"lunge": "open"},
+          "reference": "jkx-saber-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "saber.flip", "weight": 2, "area": "saber",
+      "outcomes": {"choose": "Choose an aerial slash or stab", "damage": "Match the strike window against a moving target"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/bg_panimate.cpp:PM_SaberFlipOverAttackMove"],
+          "classification": "specialized",
+          "notes": "M009 separates attack selection and velocity from Jedi tactics.",
+          "status": {"choose": "implemented", "damage": "open"},
+          "owner": "src/game/jkx/weapon/SaberOffense.h:FlipOverAttack",
+          "reference": "jkx-saber-source-inventory.md",
+          "reviewed": ["game/bg_panimate.cpp:PM_SaberFlipOverAttackMove"]
+        },
+        "jk2mp": {
+          "source": ["game/bg_saber.c:PM_SaberFlipOverAttackMove"],
+          "classification": "specialized",
+          "notes": "The slash and stab reached Z 293.14 after 496 ms. Moving-target damage remains open.",
+          "status": {"choose": "implemented", "damage": "open"},
+          "evidence": "jkx-mp-parity.md#jk2mp-aerial-attacks",
+          "revision": "2553c3136",
+          "gameplay": {"choose": "recorded"},
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SelectSpecial",
+          "reference": "jkx-saber-source-inventory.md",
+          "reviewed": ["game/bg_saber.c:PM_SaberFlipOverAttackMove"]
+        },
+        "jk3sp": {
+          "source": ["game/bg_panimate.cpp:PM_SaberFlipOverAttackMove"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"choose": "open", "damage": "open"},
+          "reference": "jkx-saber-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/bg_saber.c:PM_SaberFlipOverAttackMove"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"choose": "open", "damage": "open"},
+          "reference": "jkx-saber-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "saber.transition", "weight": 1, "area": "saber",
+      "outcomes": {"range": "Recognize the inclusive transition move range"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/bg_panimate.cpp:PM_SaberInTransition"],
+          "classification": "common",
+          "notes": "M018 maps move predicates to the controller phase.",
+          "status": {"range": "implemented"},
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@369",
+          "reference": "jkx-saber-source-inventory.md",
+          "reviewed": ["game/bg_panimate.cpp:PM_SaberInTransition"]
+        },
+        "jk2mp": {
+          "source": ["game/bg_saber.c:PM_SaberInTransition"],
+          "classification": "common",
+          "notes": "The MP comparison confirms the LS_T1_BR__R through LS_T1_BL__L range.",
+          "status": {"range": "implemented"},
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@369",
+          "reference": "jkx-jk2mp-crosswalk.md",
+          "reviewed": ["game/bg_saber.c:PM_SaberInTransition"]
+        },
+        "jk3sp": {
+          "source": ["game/bg_panimate.cpp:PM_SaberInTransition"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"range": "open"},
+          "reference": "jkx-saber-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/bg_panimate.c:PM_SaberInTransition"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"range": "open"},
+          "reference": "jkx-saber-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "saber.lock-entry", "weight": 2, "area": "saber",
+      "outcomes": {"admit": "Admit a compatible blade lock", "align": "Match all orientation and clearance exceptions"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/wp_saber.cpp:WP_SabersCheckLock"],
+          "classification": "specialized",
+          "notes": "Pit established paired lock entry and restored contest frames.",
+          "status": {"admit": "implemented", "align": "partial"},
+          "evidence": "jkx-sp-parity.md#player-saber-contact-in-pit",
+          "revision": "20583a745",
+          "gameplay": {"admit": "recorded"},
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::BeginSaberLock",
+          "reference": "jkx-saber-source-inventory.md",
+          "reviewed": ["game/wp_saber.cpp:WP_SabersCheckLock"]
+        },
+        "jk2mp": {
+          "source": ["game/w_saber.c:WP_SabersCheckLock"],
+          "classification": "specialized",
+          "notes": "The server admitted a top lock at 23,808 ms. Both clients followed BF2/BF1.",
+          "status": {"admit": "implemented", "align": "partial"},
+          "evidence": "jkx-mp-parity.md#jk2mp-paired-duel-contest",
+          "revision": "2553c3136",
+          "gameplay": {"admit": "recorded"},
+          "owner": "src/game/jkx/jk2mp/SaberContact.h:SaberLockMode",
+          "reference": "jkx-saber-source-inventory.md",
+          "reviewed": ["game/w_saber.c:WP_SabersCheckLock"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:WP_SabersCheckLock"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"admit": "open", "align": "open"},
+          "reference": "jkx-saber-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_saber.c:WP_SabersCheckLock"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"admit": "open", "align": "open"},
+          "reference": "jkx-saber-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "saber.mp-reach", "weight": 2, "area": "saber",
+      "outcomes": {"rear": "Trace the 128-unit rear client hull", "front": "Trace the 200-unit forward client hull"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This row measures the MP client hull queries. SP target selection is separate.",
+          "reference": "jkx-saber-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/bg_saber.c:PM_CanBackstab", "game/bg_saber.c:PM_SomeoneInFront"],
+          "classification": "specialized",
+          "notes": "Both sweeps ignore the wielder and use yaw-only facing. The attack choice itself is separate.",
+          "status": {"rear": "implemented", "front": "implemented"},
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:TraceSaberOpponent",
+          "reference": "jkx-jk2mp-crosswalk.md",
+          "reviewed": ["game/bg_saber.c:PM_CanBackstab", "game/bg_saber.c:PM_SomeoneInFront"]
+        },
+        "jk3sp": {
+          "excluded": "Academy SP uses the campaign target selection path.",
+          "reference": "jkx-saber-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/bg_saber.c:PM_CanBackstab", "game/bg_saber.c:PM_SomeoneInFront"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"rear": "open", "front": "open"},
+          "reference": "jkx-saber-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "presentation.match-board", "weight": 2, "area": "presentation",
+      "outcomes": {"rows": "Draw local scores and spectator rows", "awards": "Show retail tournament awards"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-presentation-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["cgame/cg_draw.c:CG_DrawScoreboard"],
+          "classification": "native",
+          "notes": "FFA showed tied standings and local highlighting. Late Duel join produced a spectator row.",
+          "status": {"rows": "implemented", "awards": "missing"},
+          "evidence": "jkx-mp-parity.md#loopback-evidence-december-13-2026",
+          "revision": "2553c3136",
+          "gameplay": {"rows": "recorded"},
+          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawScoreboard",
+          "reference": "jkx-presentation-source-inventory.md",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawScoreboard"]
+        },
+        "jk3sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-presentation-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["cgame/cg_draw.c:CG_DrawScoreboard"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"rows": "open", "awards": "open"},
+          "reference": "jkx-presentation-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "bots.join", "weight": 2, "area": "bots",
+      "outcomes": {"fill": "Fill server slots with bots", "roster": "Choose the retail roster"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/g_bot.c:G_CheckMinimumPlayers"],
+          "classification": "native",
+          "notes": "The server uses the Q4 population manager. Raven roster selection is missing.",
+          "status": {"fill": "implemented", "roster": "missing"},
+          "reference": "jkx-bots-source-inventory.md#outcast-mp-bot-dispatch",
+          "owner": "src/game/bots/Bot.cpp:rvBotManager::CheckMinPlayers",
+          "reviewed": ["game/g_bot.c:G_CheckMinimumPlayers"]
+        },
+        "jk3sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/g_bot.c:G_CheckMinimumPlayers"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"fill": "open", "roster": "open"},
+          "reference": "jkx-bots-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "bots.frame", "weight": 2, "area": "bots",
+      "outcomes": {"command": "Provide bot commands to the server", "cadence": "Match the Raven AI tick schedule"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/ai_main.c:BotAIStartFrame"],
+          "classification": "native",
+          "notes": "The native manager fills usercmd slots on its own schedule.",
+          "status": {"command": "implemented", "cadence": "partial"},
+          "reference": "jkx-bots-source-inventory.md#outcast-mp-bot-dispatch",
+          "owner": "src/game/bots/Bot.cpp:rvBotManager::Think",
+          "reviewed": ["game/ai_main.c:BotAIStartFrame"]
+        },
+        "jk3sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/ai_main.c:BotAIStartFrame"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"command": "open", "cadence": "open"},
+          "reference": "jkx-bots-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "bots.nearest", "weight": 2, "area": "bots",
+      "outcomes": {"range": "Check waypoint range and hull visibility", "pvs": "Filter through the retail PVS test"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/ai_main.c:GetNearestVisibleWP"],
+          "classification": "specialized",
+          "notes": "The 800-unit search uses native hull traces. The separate PVS filter is missing.",
+          "status": {"range": "implemented", "pvs": "missing"},
+          "reference": "jkx-bots-source-inventory.md#outcast-mp-bot-dispatch",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:GetNearestVisibleWP",
+          "reviewed": ["game/ai_main.c:GetNearestVisibleWP"]
+        },
+        "jk3sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/ai_main.c:GetNearestVisibleWP"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"range": "open", "pvs": "open"},
+          "reference": "jkx-bots-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "bots.trail", "weight": 1, "area": "bots",
+      "outcomes": {"length": "Sum ordered trail distances with direction flags"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/ai_main.c:TotalTrailDistance"],
+          "classification": "specialized",
+          "notes": "This computes the route cost. Actual steering stays with Q4.",
+          "status": {"length": "implemented"},
+          "reference": "jkx-bots-source-inventory.md#outcast-mp-bot-dispatch",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:TotalTrailDistance",
+          "reviewed": ["game/ai_main.c:TotalTrailDistance"]
+        },
+        "jk3sp": {
+          "excluded": "This check concerns multiplayer session rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/ai_main.c:TotalTrailDistance"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"length": "open"},
+          "reference": "jkx-bots-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "mission.signal", "weight": 2, "area": "mission",
+      "outcomes": {"consume": "Latch a case-sensitive signal until its first consumer", "persist": "Preserve an unconsumed signal across a save"},
+      "variants": {
+        "jk2sp": {
+          "source": ["icarus/TaskManager.cpp:CTaskManager::Signal", "icarus/TaskManager.cpp:CTaskManager::WaitSignal"],
+          "classification": "common",
+          "notes": "World keys preserve signal names. The first waiter consumes the latch.",
+          "status": {"consume": "implemented", "persist": "open"},
+          "owner": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal",
+          "reference": "jkx-mission-source-inventory.md",
+          "reviewed": ["icarus/TaskManager.cpp:CTaskManager::Signal", "icarus/TaskManager.cpp:CTaskManager::WaitSignal"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast multiplayer has no campaign ICARUS task interpreter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["icarus/TaskManager.cpp:CTaskManager::Signal", "icarus/TaskManager.cpp:CTaskManager::WaitSignal"],
+          "classification": "common",
+          "notes": "The post-reload probe checked duplicate publication and case sensitivity. An already pending signal at save time remains unverified.",
+          "status": {"consume": "implemented", "persist": "open"},
+          "reference": "jkx-mission-source-inventory.md#yavin-script-dispatch-and-waits--2026-12-12",
+          "owner": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal",
+          "reviewed": ["icarus/TaskManager.cpp:CTaskManager::Signal", "icarus/TaskManager.cpp:CTaskManager::WaitSignal"]
+        },
+        "jk3mp": {
+          "source": ["icarus/TaskManager.cpp:CTaskManager::Signal", "icarus/TaskManager.cpp:CTaskManager::WaitSignal"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"consume": "open", "persist": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "mission.skip", "weight": 2, "area": "mission",
+      "outcomes": {"callback": "Dispatch the registered skip callback once", "exit": "Exit the cinematic scope into the playable map"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/Q3_Interface.cpp:Q3_SetCinematicSkipScript"],
+          "classification": "common",
+          "notes": "M18 scopes the callback and cancels outstanding cinematic work.",
+          "status": {"callback": "implemented", "exit": "implemented"},
+          "owner": "src/game/Game_local.cpp:idGameLocal::SetCinematicSkipScript",
+          "reference": "jkx-mission-source-inventory.md",
+          "reviewed": ["game/Q3_Interface.cpp:Q3_SetCinematicSkipScript"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast multiplayer has no campaign ICARUS task interpreter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/Q3_Interface.cpp:Q3_SetCinematicSkipScript"],
+          "classification": "common",
+          "notes": "Each of three authored skip routes reached Yavin1b with Rosh at 100 health.",
+          "status": {"callback": "implemented", "exit": "implemented"},
+          "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
+          "revision": "20583a745",
+          "gameplay": {"callback": "recorded", "exit": "recorded"},
+          "owner": "src/game/Game_local.cpp:idGameLocal::SetCinematicSkipScript",
+          "reference": "jkx-mission-source-inventory.md",
+          "reviewed": ["game/Q3_Interface.cpp:Q3_SetCinematicSkipScript"],
+          "fixture": "tools/tests/jkx_yavin_opening.py"
+        },
+        "jk3mp": {
+          "source": ["game/g_ICARUScb.c:Q3_SetCinematicSkipScript"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"callback": "open", "exit": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "mission.voice", "weight": 2, "area": "mission",
+      "outcomes": {"dispatch": "Schedule actor dialogue without extending an unrelated animation wait", "audio": "Match retail voice attenuation and mix"},
+      "variants": {
+        "jk2sp": {
+          "source": ["icarus/TaskManager.cpp:CTaskManager::Sound"],
+          "classification": "common",
+          "notes": "Kejim emitted nine cues and showed Jan and Kyle facial motion. Audio was muted.",
+          "status": {"dispatch": "implemented", "audio": "open"},
+          "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
+          "revision": "20583a745",
+          "gameplay": {"dispatch": "recorded"},
+          "owner": "src/game/Entity.cpp:idEntity::Event_StartSoundShader",
+          "reference": "jkx-mission-source-inventory.md",
+          "reviewed": ["icarus/TaskManager.cpp:CTaskManager::Sound"],
+          "fixture": "tools/tests/jkx_yavin_opening.py"
+        },
+        "jk2mp": {
+          "excluded": "Outcast multiplayer has no campaign ICARUS task interpreter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["icarus/TaskManager.cpp:CTaskManager::Sound"],
+          "classification": "common",
+          "notes": "Both language runs resolved the 19 opening lines. The former 51-second animation delay was absent.",
+          "status": {"dispatch": "implemented", "audio": "open"},
+          "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
+          "revision": "20583a745",
+          "gameplay": {"dispatch": "recorded"},
+          "owner": "src/game/Entity.cpp:idEntity::Event_StartSoundShader",
+          "reference": "jkx-mission-source-inventory.md",
+          "reviewed": ["icarus/TaskManager.cpp:CTaskManager::Sound"],
+          "fixture": "tools/tests/jkx_yavin_opening.py"
+        },
+        "jk3mp": {
+          "source": ["icarus/TaskManager.cpp:CTaskManager::Sound"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"dispatch": "open", "audio": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "mission.camera", "weight": 2, "area": "mission",
+      "outcomes": {"move": "Send scripted destinations to native camera interpolation", "pan": "Honor the complete retail pan direction contract"},
+      "variants": {
+        "jk2sp": {
+          "source": ["cgame/cg_camera.cpp:CGCam_Move", "cgame/cg_camera.cpp:CGCam_Pan"],
+          "classification": "native",
+          "notes": "M15 confirms endpoints alone cannot qualify pan interpolation.",
+          "status": {"move": "implemented", "pan": "partial"},
+          "owner": "src/game/script/Script_Thread.cpp:idThread::Event_CameraPan",
+          "reference": "jkx-mission-source-inventory.md",
+          "reviewed": ["cgame/cg_camera.cpp:CGCam_Move", "cgame/cg_camera.cpp:CGCam_Pan"]
+        },
+        "jk2mp": {
+          "excluded": "Outcast multiplayer has no campaign ICARUS task interpreter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["cgame/cg_camera.cpp:CGCam_Move", "cgame/cg_camera.cpp:CGCam_Pan"],
+          "classification": "native",
+          "notes": "The mixed-title run exercised camera requests. Exact interpolation remains separate.",
+          "status": {"move": "implemented", "pan": "partial"},
+          "reference": "jkx-mission-source-inventory.md#academy-camera-and-visibility-adapters",
+          "evidence": "jkx-sp-parity.md#academy-camera-and-mixed-actor-qualification",
+          "revision": "20583a745",
+          "gameplay": {"move": "recorded"},
+          "owner": "src/game/script/Script_Thread.cpp:idThread::Event_CameraVector"
+        },
+        "jk3mp": {
+          "source": ["icarus/Q3_Interface.cpp:CGCam_Move", "icarus/Q3_Interface.cpp:CGCam_Pan"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"move": "open", "pan": "open"},
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "world.breakable-brush", "weight": 2, "area": "world",
+      "outcomes": {"spawn": "Retain the breakable damage brush", "destroy": "Remove its collision when destroyed"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_breakable.cpp:SP_func_breakable"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"spawn": "open", "destroy": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/g_mover.c:SP_func_breakable"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"spawn": "open", "destroy": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_breakable.cpp:SP_func_breakable"],
+          "classification": "specialized",
+          "notes": "Yavin1b brushes 329 and 326 fell below zero health and became hidden with zero contents. The fixture positioned the player for both strikes.",
+          "status": {"spawn": "implemented", "destroy": "implemented"},
+          "reference": "jkx-world-source-inventory.md#academy-interactive-trees-and-effects",
+          "evidence": "jkx-sp-parity.md#2026-12-12--yavin1b-saber-input",
+          "revision": "20583a745",
+          "gameplay": {"spawn": "recorded", "destroy": "recorded"},
+          "owner": "src/tools/q3converter/Q3Convert.cpp:ReadAcademyScenery",
+          "reviewed": ["game/g_breakable.cpp:SP_func_breakable"],
+          "fixture": "tools/tests/jkx_yavin_companion.py"
+        },
+        "jk3mp": {
+          "source": ["game/g_mover.c:SP_func_breakable"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"spawn": "open", "destroy": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "world.effects", "weight": 2, "area": "world",
+      "outcomes": {"emit": "Spawn the supported environmental runners", "presentation": "Reproduce image orientation and audio"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/g_fx.cpp:SP_fx_runner"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"emit": "open", "presentation": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/g_misc.c:SP_fx_runner"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"emit": "open", "presentation": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/g_fx.cpp:SP_fx_runner"],
+          "classification": "native",
+          "notes": "Yavin1b had runners 570, 618, 10 and 591. Orientation and interpolation are approximations. Sound was unqualified.",
+          "status": {"emit": "implemented", "presentation": "partial"},
+          "reference": "jkx-world-source-inventory.md#academy-interactive-trees-and-effects",
+          "evidence": "jkx-sp-parity.md#2026-12-12--yavin1b-saber-input",
+          "revision": "20583a745",
+          "gameplay": {"emit": "recorded"},
+          "owner": "src/game/Effect.cpp:rvEffect::Spawn",
+          "reviewed": ["game/g_fx.cpp:SP_fx_runner"],
+          "fixture": "tools/tests/jkx_yavin_companion.py"
+        },
+        "jk3mp": {
+          "source": ["game/g_misc.c:SP_fx_runner"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"emit": "open", "presentation": "open"},
+          "reference": "jkx-world-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "world.tree-passage", "weight": 3, "area": "world",
+      "outcomes": {"passage": "Open the blocked route after a scripted collision change", "second": "Route the companion across the second fallen tree"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "These tree crossing outcomes depend on the Academy Yavin1b encounters.",
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "Outcast multiplayer has no campaign ICARUS task interpreter.",
+          "reference": "jkx-world-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": ["game/Q3_Interface.cpp:Q3_SetSolid"],
+          "classification": "specialized",
+          "notes": "The first route opened and Rosh advanced after the player moved clear. The test did not cover continuous traversal or his second crossing.",
+          "status": {"passage": "implemented", "second": "open"},
+          "reference": "jkx-mission-source-inventory.md#dynamic-callback-linkage-and-tree-solidity",
+          "evidence": "jkx-sp-parity.md#2026-12-12--yavin1b-saber-input",
+          "revision": "20583a745",
+          "gameplay": {"passage": "recorded"},
+          "owner": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid",
+          "reviewed": ["game/Q3_Interface.cpp:Q3_SetSolid"],
+          "fixture": "tools/tests/jkx_yavin_companion.py"
+        },
+        "jk3mp": {
+          "excluded": "Yavin1b campaign crossings are outside Academy match rules.",
+          "reference": "jkx-world-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.team-heal", "weight": 1, "area": "force",
+      "outcomes": {"activate": "Restore nearby teammates’ health"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This responsibility concerns multiplayer match rules only.",
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceTeamHeal"],
+          "classification": "specialized",
+          "notes": "No multiplayer team healing action.",
+          "status": {"activate": "missing"},
+          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reviewed": ["game/w_force.c:ForceTeamHeal"]
+        },
+        "jk3sp": {
+          "excluded": "This responsibility concerns multiplayer match rules only.",
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceTeamHeal"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.team-energy", "weight": 1, "area": "force",
+      "outcomes": {"activate": "Replenish teammates’ Force energy"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This responsibility concerns multiplayer match rules only.",
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceTeamForceReplenish"],
+          "classification": "specialized",
+          "notes": "No multiplayer team energy transfer.",
+          "status": {"activate": "missing"},
+          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reviewed": ["game/w_force.c:ForceTeamForceReplenish"]
+        },
+        "jk3sp": {
+          "excluded": "This responsibility concerns multiplayer match rules only.",
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceTeamForceReplenish"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.seeing", "weight": 1, "area": "force",
+      "outcomes": {"activate": "Activate Seeing to counter Mind Trick"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "Outcast SP has no ForceSeeing action in its retail Force repertoire.",
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceSeeing"],
+          "classification": "specialized",
+          "notes": "Trick concealment lacks the Seeing counter.",
+          "status": {"activate": "missing"},
+          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reviewed": ["game/w_force.c:ForceSeeing"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:ForceSeeing"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceSeeing"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.protect", "weight": 1, "area": "force",
+      "outcomes": {"activate": "Reduce incoming damage through Force Protect"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "Outcast SP has no ForceProtect action in its retail Force repertoire.",
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceProtect"],
+          "classification": "specialized",
+          "notes": "No Protect activation or incoming damage reduction.",
+          "status": {"activate": "missing"},
+          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reviewed": ["game/w_force.c:ForceProtect"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:ForceProtect"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceProtect"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.absorb", "weight": 1, "area": "force",
+      "outcomes": {"activate": "Activate Absorb against an incoming power"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "Outcast SP has no ForceAbsorb action in its retail Force repertoire.",
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceAbsorb"],
+          "classification": "specialized",
+          "notes": "Absorb cannot counter Grip or Lightning.",
+          "status": {"activate": "missing"},
+          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reviewed": ["game/w_force.c:ForceAbsorb"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:ForceAbsorb"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceAbsorb"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.rage", "weight": 1, "area": "force",
+      "outcomes": {"activate": "Enter the Rage boost and recovery cycle"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "Outcast SP has no ForceRage action in its retail Force repertoire.",
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceRage"],
+          "classification": "specialized",
+          "notes": "Boost and recovery remain missing.",
+          "status": {"activate": "missing"},
+          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reviewed": ["game/w_force.c:ForceRage"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:ForceRage"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceRage"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "force.drain", "weight": 1, "area": "force",
+      "outcomes": {"activate": "Activate Drain and transfer victim resources"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "Outcast SP has no ForceDrain action in its retail Force repertoire.",
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/w_force.c:ForceDrain"],
+          "classification": "specialized",
+          "notes": "Activation and the victim transfer path remain missing.",
+          "status": {"activate": "missing"},
+          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reviewed": ["game/w_force.c:ForceDrain"]
+        },
+        "jk3sp": {
+          "source": ["game/wp_saber.cpp:ForceDrain"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/w_force.c:ForceDrain"],
+          "classification": "unresolved",
+          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "status": {"activate": "open"},
+          "reference": "jkx-force-source-inventory.md"
+        }
+      }
+    },
+    {
+      "id": "network.vehicle-replay", "weight": 3, "area": "network",
+      "outcomes": {"pilot": "Replay mounted movement from the vehicle snapshot", "transfer": "Reconcile the mount and dismount ownership change"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This responsibility concerns multiplayer match rules only.",
+          "reference": "jkx-network-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP lacks the Academy pilot prediction branch.",
+          "reference": "jkx-network-source-inventory.md"
+        },
+        "jk3sp": {
+          "excluded": "This responsibility concerns multiplayer match rules only.",
+          "reference": "jkx-network-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["cgame/cg_predict.c:CG_PredictPlayerState", "cgame/cg_predict.c:CG_Piloting"],
+          "classification": "specialized",
+          "notes": "Academy calls Pmove on cg_vehPmove while piloting. JKX lacks the separate predicted vehicle owner and handoff.",
+          "status": {"pilot": "missing", "transfer": "missing"},
+          "reference": "jkx-network-source-inventory.md#multiplayer-prediction-ownership",
+          "reviewed": ["cgame/cg_predict.c:CG_PredictPlayerState", "cgame/cg_predict.c:CG_Piloting"]
+        }
+      }
+    },
+    {
+      "id": "bots.route-load", "weight": 2, "area": "bots",
+      "outcomes": {"trail": "Load ordered waypoint data into the server", "links": "Preserve authored shortcut links during import"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "This responsibility concerns multiplayer match rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": ["game/ai_wpnav.c:LoadPathData"],
+          "classification": "specialized",
+          "notes": "Native conversion retained 282 shortcut links. The server read 214 editable points. No shortcut selection credit.",
+          "status": {"trail": "implemented", "links": "implemented"},
+          "reference": "jkx-bots-source-inventory.md#editable-bot-trail",
+          "evidence": "jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13",
+          "revision": "2553c3136",
+          "gameplay": {"trail": "recorded"},
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::LoadPathData",
+          "reviewed": ["game/ai_wpnav.c:LoadPathData"],
+          "fixture": "tools/tests/native/Q3RavenTextTest.cpp"
+        },
+        "jk3sp": {
+          "excluded": "This responsibility concerns multiplayer match rules only.",
+          "reference": "jkx-bots-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": ["game/ai_wpnav.c:LoadPathData"],
+          "classification": "specialized",
+          "notes": "Academy has a separate LoadPathData entry. The current gameplay trail reader is gated to Outcast MP.",
+          "status": {"trail": "missing", "links": "missing"},
+          "reference": "jkx-bots-source-inventory.md#outcast-mp-bot-dispatch",
+          "reviewed": ["game/ai_wpnav.c:LoadPathData"]
         }
       }
     }
