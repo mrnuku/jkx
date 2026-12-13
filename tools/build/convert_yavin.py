@@ -458,7 +458,7 @@ def refresh_scene(args):
             pending.rmdir()
 
 
-def refresh_students(base, members, run):
+def refresh_students(base, run):
     """Regenerate the student skins without changing any maps or the principal cast."""
     receipt = ROOT / ".tmp/jkx/yavin-students.json"
     previous = json.loads(receipt.read_text(encoding="utf-8"))
@@ -484,7 +484,7 @@ def refresh_students(base, members, run):
             target.parent.mkdir(parents=True, exist_ok=True)
             path.replace(target)
             parked.append((target, path))
-        publish_cast(base, members, run, students_only=True)
+        publish_cast(base, run, students_only=True)
     except BaseException:
         for saved, path in reversed(parked):
             if path.exists() and path in metadata:
@@ -504,7 +504,7 @@ def refresh_students(base, members, run):
             pending.rmdir()
 
 
-def publish_cast(base, members, run, *, students_only=False):
+def publish_cast(base, run, *, students_only=False):
     """Build the cinematic cast independently of interactive NPC dispatch."""
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
@@ -565,10 +565,10 @@ def publish_cast(base, members, run, *, students_only=False):
     promote_scene(game, installed, keys, previous, receipt)
     for key in retired:
         (installed / key).unlink()
-    print("Cinematic cast", len(models), "models,", len(clips), "level clips,", len(keys), "files")
+    print("Cinematic cast", task, len(steplog), "conversion jobs,", len(keys), "files")
 
 
-def publish_rosh_voice(base, members, run):
+def publish_rosh_voice(base, run):
     """Use the same profile keys consumed by jkxNPC::BindVoiceProfile."""
     receipt = ROOT / ".tmp/jkx/rosh-voice.json"
     game = PROFILE / "jkx"
@@ -600,7 +600,7 @@ def publish_rosh_voice(base, members, run):
             (game / key).unlink(missing_ok=True)
 
 
-def publish_movies(base, members, run):
+def publish_movies(base, run):
     """Use native RoQ validation and the Academy cl_cin.cpp crawl timings."""
     from shared_music import DESTINATION, validate_shared
     receipt = ROOT / ".tmp/jkx/jk3-movies.json"
@@ -715,7 +715,7 @@ def main():
         return log
 
     if args.step == "movies":
-        publish_movies(base, members, run)
+        publish_movies(base, run)
         return
     if args.step in ("hud", "presentation"):
         from academy_hud import publish
@@ -791,18 +791,18 @@ def main():
     if args.step == "refresh-students":
         if args.map != "yavin1":
             raise ValueError("Student cast belongs to yavin1")
-        refresh_students(base, members, run)
+        refresh_students(base, run)
         return
     if args.step == "cast":
-        publish_cast(base, members, run)
+        publish_cast(base, run)
         if args.map == "yavin1":
-            publish_cast(base, members, run, students_only=True)
+            publish_cast(base, run, students_only=True)
         return
     if args.step == "environment":
         publish_campaign(base, run, "environment", "yavin-env.json")
         return
     if args.step == "voice":
-        publish_rosh_voice(base, members, run)
+        publish_rosh_voice(base, run)
         return
     if args.step in ("companion-clips", "publish-companion"):
         game = PROFILE / "jkx"
