@@ -89,11 +89,11 @@ def summary(items):
         share = f"{(c['Q4'] + c['Q4+JKX']) / total:.1%}" if total else "—"
         values = [c[k] for k in ACTUAL] + [mixed[v]["intentional"], mixed[v]["extract"], share]
         lines.append(f"| {v.upper()} | " + " | ".join(map(str, values)) + " |")
-    lines.extend(["", "Each subsystem links to its decision matrix. Cells give Q4 / Q4+JKX / JKX counts. "
+    lines.extend(["", "Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. "
                   "A dash means no attributed outcomes.", "",
                   "| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |", "|---|---|---|---|---|"])
     for area in sorted({item["area"] for item in items}):
-        cells = [f"[{area.title()}](jkx-{area}-source-inventory.md#decision-ownership)"]
+        cells = [f"[{area.title()}](jkx-{area}-source-inventory.md)"]
         for v in VARIANTS:
             values = [counts[v, area][k] for k in OWNERS]
             cells.append(" / ".join(map(str, values)) if any(values) else "—")

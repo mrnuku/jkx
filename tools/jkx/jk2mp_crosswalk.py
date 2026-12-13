@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ".tmp/references/Jedi-Outcast/CODE-mp/"
 INDEX = ROOT / ".tmp/gameplay-inventory.json"
-REPORT = ROOT / "docs/dev/jkx-jk2mp-crosswalk.md"
+REPORT = INDEX.parent / "parity/jkx-jk2mp-crosswalk.md"
 RULES = Path(__file__).with_suffix(".txt")
 STATES = dict(D="Decision", P="Partial", N="Native", M="Missing", U="Open", X="Inactive")
 OWNERS = {
@@ -172,10 +172,10 @@ def render(groups, counts, rows, skipped):
                  for file in sorted(counts) if file not in groups)
     lines.extend(["", "## Refresh", "",
                   "Run `python tools/jkx/gameplay_inventory.py` first. Edit the [review rules](../../tools/jkx/jk2mp_crosswalk.txt), "
-                  "then run `python tools/jkx/jk2mp_crosswalk.py --write`. Run without the flag to check the report. "
+                  "then run `python tools/jkx/jk2mp_crosswalk.py --write`. Run without the flag to validate the rules. "
                   "Both modes export `.tmp/jk2mp-crosswalk.csv`. Recheck decisions when bodies or callers change. "
                   "The generator validates coverage and links only.", ""])
-    return "\n".join(lines)
+    return "\n".join(lines).replace("](jkx-mp-parity.md", "](../../docs/dev/jkx-mp-parity.md")
 
 
 def main():
@@ -192,9 +192,8 @@ def main():
         for file, line, name, state, path, at, symbol, reason in rows:
             writer.writerow([file, line, name, STATES[state], path, at or "", symbol, reason])
     if args.write:
+        REPORT.parent.mkdir(parents=True, exist_ok=True)
         REPORT.write_text(report, encoding="utf8", newline="\n")
-    elif not REPORT.exists() or REPORT.read_text(encoding="utf8") != report:
-        raise SystemExit("Stale JK2MP crosswalk. Review changes and run with --write.")
     print(len(rows), "definitions", sum(counts.values(), Counter()))
 
 

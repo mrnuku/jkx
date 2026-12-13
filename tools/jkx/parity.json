@@ -52,7 +52,7 @@
           "source":["game/bg_pmove.c:PM_CheckJump", "game/bg_pmove.c:PM_JumpForDir", "game/bg_pmove.c:PM_ForceJumpingUp", "game/bg_pmove.c:PM_CrashLand"], "classification":"specialized",
           "reviewed":["game/bg_pmove.c:PM_CheckJump"],
           "owner":"src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::CheckGroundJump",
-          "reference":"jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reference":"jkx-mp-parity.md#gameplay-implications",
           "status":{"ascent":"implemented","restrictions":"partial"},
           "gameplay":{"ascent":"recorded"}, "revision":"2553c3136",
           "evidence":"jkx-mp-parity.md#ranked-saber-flight-and-held-jump",
@@ -82,7 +82,7 @@
           "source":["game/w_saber.c:CheckSaberDamage"],"classification":"common",
           "reviewed":["game/w_saber.c:CheckSaberDamage"],
           "owner":"src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
-          "reference":"jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reference":"jkx-mp-parity.md#gameplay-implications",
           "status":{"damage":"implemented","timing":"partial"},
           "gameplay":{"damage":"recorded"},"revision":"2553c3136","evidence":"jkx-mp-parity.md#free-for-all-saber-contact",
           "notes":"Server and victim both reached 74 HP. Speculative reactions can precede correction."
@@ -97,7 +97,7 @@
       "variants":{
         "jk2mp":{
           "decisionOwner": "JKX",
-          "source":["game/w_saber.c:WP_SaberInitBladeData"],"classification":"native","owner":"src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::UpdateGuardClip","reference":"jkx-jk2mp-crosswalk.md","status":{"clip":"implemented"},"notes":"Q4 guard clip replaces the hidden server entity. No credit for parry decisions."},
+          "source":["game/w_saber.c:WP_SaberInitBladeData"],"classification":"native","owner":"src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::UpdateGuardClip","reference":"../../tools/jkx/jk2mp_crosswalk.txt","status":{"clip":"implemented"},"notes":"Q4 guard clip replaces the hidden server entity. No credit for parry decisions."},
         "jk2sp":{"source":["game/wp_saber.cpp:WP_SaberInitBladeData"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md","status":{"clip":"open"},"notes":"Verify guard lifetime independently of MP."},
         "jk3sp":{"source":["game/wp_saber.cpp:WP_SaberInitBladeData"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md","status":{"clip":"open"},"notes":"Review per-blade guard lifetime."},
         "jk3mp":{"source":["game/w_saber.c:WP_SaberInitBladeData"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md","status":{"clip":"open"},"notes":"Review replicated guard ownership."}
@@ -141,7 +141,7 @@
             "limits": "open"
           },
           "owner": "src/game/jkx/jk2mp/ForcePowers.h:ForceHeal",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "evidence": "jkx-mp-parity.md#ranked-heal-and-speed-recovery",
           "revision": "2553c3136",
           "gameplay": {
@@ -687,7 +687,7 @@
             "timing": "open"
           },
           "owner": "src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "evidence": "jkx-mp-parity.md#loopback-evidence-december-13-2026",
           "revision": "2553c3136",
           "gameplay": {
@@ -812,7 +812,7 @@
             "recoil": "partial"
           },
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ClientPredictionThink",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": [
             "cgame/cg_predict.c:CG_PredictPlayerState"
           ]
@@ -897,7 +897,7 @@
           "notes": "The native player physics integrates the command. No credit for separate Force eligibility.",
           "status": {"integrate": "implemented"},
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_WalkMove"]
         },
         "jk3sp": {
@@ -938,7 +938,7 @@
           "notes": "The native player physics integrates the command. No credit for separate Force eligibility.",
           "status": {"integrate": "implemented"},
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_AirMove"]
         },
         "jk3sp": {
@@ -1018,7 +1018,7 @@
           "notes": "Q4 handles impact. MP roll and animation thresholds require comparison.",
           "status": {"impact": "implemented", "pose": "open"},
           "owner": "src/game/Player.cpp:idPlayer::CrashLand",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_CrashLand"]
         },
         "jk3sp": {
@@ -2413,7 +2413,7 @@
           "classification": "common",
           "notes": "M018 maps move predicates to the controller phase.",
           "status": {"range": "implemented"},
-          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@369",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
           "reference": "jkx-saber-source-inventory.md",
           "reviewed": ["game/bg_panimate.cpp:PM_SaberInTransition"]
         },
@@ -2423,8 +2423,8 @@
           "classification": "common",
           "notes": "The MP comparison confirms the LS_T1_BR__R through LS_T1_BL__L range.",
           "status": {"range": "implemented"},
-          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@369",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_saber.c:PM_SaberInTransition"]
         },
         "jk3sp": {
@@ -2504,7 +2504,7 @@
           "notes": "Both sweeps ignore the wielder and use yaw-only facing. The attack choice itself is separate.",
           "status": {"rear": "implemented", "front": "implemented"},
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:TraceSaberOpponent",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_saber.c:PM_CanBackstab", "game/bg_saber.c:PM_SomeoneInFront"]
         },
         "jk3sp": {
@@ -2976,7 +2976,7 @@
           "classification": "specialized",
           "notes": "No multiplayer team healing action.",
           "status": {"activate": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reference": "jkx-mp-parity.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceTeamHeal"]
         },
         "jk3sp": {
@@ -3005,7 +3005,7 @@
           "classification": "specialized",
           "notes": "No multiplayer team energy transfer.",
           "status": {"activate": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reference": "jkx-mp-parity.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceTeamForceReplenish"]
         },
         "jk3sp": {
@@ -3034,7 +3034,7 @@
           "classification": "specialized",
           "notes": "Trick concealment lacks the Seeing counter.",
           "status": {"activate": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reference": "jkx-mp-parity.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceSeeing"]
         },
         "jk3sp": {
@@ -3066,7 +3066,7 @@
           "classification": "specialized",
           "notes": "No Protect activation or incoming damage reduction.",
           "status": {"activate": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reference": "jkx-mp-parity.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceProtect"]
         },
         "jk3sp": {
@@ -3098,7 +3098,7 @@
           "classification": "specialized",
           "notes": "Absorb cannot counter Grip or Lightning.",
           "status": {"activate": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reference": "jkx-mp-parity.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceAbsorb"]
         },
         "jk3sp": {
@@ -3130,7 +3130,7 @@
           "classification": "specialized",
           "notes": "Boost and recovery remain missing.",
           "status": {"activate": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reference": "jkx-mp-parity.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceRage"]
         },
         "jk3sp": {
@@ -3162,7 +3162,7 @@
           "classification": "specialized",
           "notes": "Activation and the victim transfer path remain missing.",
           "status": {"activate": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "reference": "jkx-mp-parity.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceDrain"]
         },
         "jk3sp": {
@@ -5302,7 +5302,7 @@
           "classification": "specialized",
           "notes": "Existing weapons consume input. Mode gates and remaining holdables are partial.",
           "status": {"poll": "implemented", "restrictions": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "owner": "src/game/Player.cpp:idPlayer::Weapon_Combat",
           "reviewed": ["game/bg_pmove.c:PM_Weapon"]
         },
@@ -6587,7 +6587,7 @@
           "classification": "specialized",
           "notes": "Held and released inputs reach the controller. Chain gating requires review.",
           "status": {"start": "implemented", "chain": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::AdvanceSaberAttack",
           "reviewed": ["game/bg_saber.c:PM_WeaponLightsaber"]
         },
@@ -6627,7 +6627,7 @@
           "classification": "specialized",
           "notes": "MP interruption precedence remains unverified.",
           "status": {"bind": "implemented", "interrupt": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SetSaberMove",
           "reviewed": ["game/bg_saber.c:PM_SetSaberMove"]
         },
@@ -6670,7 +6670,7 @@
           "classification": "specialized",
           "notes": "Directional signs agree. A left-ending neutral fallback still needs a caller check.",
           "status": {"direction": "implemented", "neutral": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "owner": "src/game/jkx/weapon/SaberSweep.h:SaberStrikeDirection",
           "reviewed": ["game/bg_saber.c:PM_SaberMoveQuadrantForMovement", "game/bg_saber.c:PM_SaberAttackForMovement"]
         },
@@ -6710,7 +6710,7 @@
           "classification": "specialized",
           "notes": "JKX includes V1 as well as H1. MP consumer reachability remains open.",
           "status": {"predicate": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "owner": "src/game/jkx/weapon/SaberMoveData.h:SaberInBrokenParry",
           "reviewed": ["game/bg_saber.c:PM_SaberInBrokenParry"]
         },
@@ -6750,7 +6750,7 @@
           "classification": "specialized",
           "notes": "Retail MP uses top for the upper guard. Shared selection may also return bottom.",
           "status": {"reaction": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "owner": "src/game/jkx/weapon/SaberMoveData.h:BrokenParryForParry",
           "reviewed": ["game/bg_saber.c:PM_BrokenParryForParry"]
         },
@@ -7189,7 +7189,7 @@
           "notes": "Both peers launched at 8608 ms with 80 energy. Interrupted launches remain open.",
           "status": {"launch": "implemented", "optics": "open"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::RunSaberThrow",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "evidence": "jkx-mp-parity.md#jk2mp-thrown-saber-qualification",
           "revision": "2553c3136",
           "gameplay": {"launch": "recorded"}
@@ -7235,7 +7235,7 @@
           "notes": "Catch at 9424 ms retained the MP cooldown until 9724 ms. SP permits the next cut sooner.",
           "status": {"catch": "implemented"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::RunSaberThrow",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "evidence": "jkx-mp-parity.md#jk2mp-thrown-saber-qualification",
           "revision": "2553c3136",
           "gameplay": {"catch": "recorded"}
@@ -7500,7 +7500,7 @@
           "classification": "specialized",
           "notes": "The MP guard handles thrown blades. Missile counters need a separate comparison.",
           "status": {"guard": "implemented", "exceptions": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::BlockThrownSaber",
           "reviewed": ["game/w_saber.c:WP_SaberCanBlock"]
         },
@@ -7569,7 +7569,7 @@
           "notes": "The JK2MP semantic review delegates this operation to Q4.",
           "status": {"native": "implemented"},
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckDuck",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_CheckDuck"]
         },
         "jk3sp": {
@@ -7606,7 +7606,7 @@
           "notes": "The JK2MP semantic review delegates this operation to Q4.",
           "status": {"native": "implemented"},
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CmdScale",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_CmdScale"]
         },
         "jk3sp": {
@@ -7643,7 +7643,7 @@
           "notes": "The JK2MP semantic review delegates this operation to Q4.",
           "status": {"native": "implemented"},
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DropTimers",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_DropTimers"]
         },
         "jk3sp": {
@@ -7680,7 +7680,7 @@
           "notes": "The JK2MP semantic review delegates this operation to Q4.",
           "status": {"native": "implemented"},
           "owner": "src/game/Player.cpp:idPlayer::UpdateViewAngles",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_UpdateViewAngles"]
         },
         "jk3sp": {
@@ -7714,7 +7714,7 @@
           "notes": "Exactly 500 ms is outside the qualifying interval.",
           "status": {"gate": "implemented"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::DoSlowFall",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_DoSlowFall"]
         },
         "jk3sp": {
@@ -7787,7 +7787,7 @@
           "classification": "native",
           "notes": "Native text ping and loss are available. The historical graph is missing.",
           "status": {"stats": "implemented", "graph": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
           "reviewed": ["cgame/cg_draw.c:CG_DrawLagometer"]
         },
@@ -7819,7 +7819,7 @@
           "notes": "The selector only requires the threshold. A full floor-distance calculation is unnecessary.",
           "status": {"range": "implemented"},
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SelectSpecial",
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_saber.c:PM_GroundDistance"]
         },
         "jk3sp": {
@@ -8105,7 +8105,7 @@
           "status": {"rule": "implemented"},
           "reference": "jkx-world-source-inventory.md",
           "reviewed": ["game/g_spawn.cpp:G_SpawnGEntityFromSpawnVars"],
-          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@7745"
+          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@1"
         },
         "jk2mp": {
           "source": ["game/g_spawn.c:G_SpawnGEntityFromSpawnVars"],
@@ -8386,7 +8386,7 @@
           "status": {"rule": "implemented"},
           "reference": "jkx-systems-source-inventory.md",
           "reviewed": ["game/g_utils.cpp:G_Spawn"],
-          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@7745"
+          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@1"
         },
         "jk2mp": {
           "source": ["game/g_utils.c:G_Spawn", "game/g_utils.c:G_FreeEntity"],
@@ -8567,7 +8567,7 @@
           "classification": "specialized",
           "notes": "Rank lookup exists. Multiplayer loadout legalization, side and class selection incomplete. Spawn resets prediction state. Mode-specific grants incomplete.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_force.c:WP_InitForcePowers", "game/w_force.c:WP_SpawnInitForcePowers"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceRank"
         },
@@ -8607,7 +8607,7 @@
           "classification": "specialized",
           "notes": "Individual energy checks. No full mode-dependent policy. Busy and resource gates exist. Ysalamiri and full gametype restrictions outstanding. Target filtering per action. Team and immunity interactions incomplete.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_force.c:WP_ForcePowerAvailable", "game/w_force.c:WP_ForcePowerUsable", "game/w_force.c:ForcePowerUsableOn"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse"
         },
@@ -8647,7 +8647,7 @@
           "classification": "specialized",
           "notes": "Distributed starts and cooldowns for supported actions only. Sustained Grip and Lightning. Drain and passive powers incomplete. Grip cleanup and separate timed expiries. Full power matrix unavailable. Individual deadlines and active fields replace part of the retail mask. Per-command simulation plus held powers and end-of-move recovery. Mode updates incomplete.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_force.c:WP_ForcePowerStart", "game/w_force.c:WP_ForcePowerRun", "game/w_force.c:WP_ForcePowerStop", "game/w_force.c:WP_ForcePowerInUse", "game/w_force.c:WP_ForcePowersUpdate"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse"
         },
@@ -8687,7 +8687,7 @@
           "classification": "specialized",
           "notes": "Energy recovers with action gates. Check mode and artifact modifiers. Per-action costs distributed among MP policies. Full power table absent. Energy remained at 80 until the hilt returned and then regenerated.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_force.c:WP_ForcePowerRegenerate", "game/bg_saber.c:BG_ForcePowerDrain"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::BeginMove",
           "gameplay": {"rule": "recorded"},
@@ -8731,7 +8731,7 @@
           "classification": "specialized",
           "notes": "Moving defense and rank handled. Full state restrictions open. Rank-matched resistance retained 100 defender energy with one shove per cast.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_force.c:CanCounterThrow"],
           "owner": "src/game/jkx/jk2mp/ForcePowers.h:ThrowDefense",
           "gameplay": {"rule": "recorded"},
@@ -8906,7 +8906,7 @@
           "classification": "specialized",
           "notes": "Available player and held item state only. Retail timing unverified.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawInvenSelect"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
         },
@@ -8937,7 +8937,7 @@
           "classification": "specialized",
           "notes": "Native match publications. Partial layout and lifecycle coverage. The FFA capture showed the clock and tied standings.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawMiniScoreboard", "cgame/cg_draw.c:CG_DrawTimer", "cgame/cg_draw.c:CG_DrawUpperRight"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
           "gameplay": {"rule": "recorded"},
@@ -8972,7 +8972,7 @@
           "classification": "specialized",
           "notes": "Native match publications. Partial layout and lifecycle coverage.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawDisconnect"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
         },
@@ -9003,7 +9003,7 @@
           "classification": "specialized",
           "notes": "Available player and held item state only. Retail timing unverified.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawActivePowers"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
         },
@@ -9034,7 +9034,7 @@
           "classification": "specialized",
           "notes": "Available player and held item state only. Retail timing unverified.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawRocketLocking"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
         },
@@ -9065,7 +9065,7 @@
           "classification": "specialized",
           "notes": "Native match publications. Partial layout and lifecycle coverage. The late Duel join established a scoreboard row only. Followed resources remain open.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawSpectator", "cgame/cg_draw.c:CG_DrawFollow"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
           "fixture": "tools/tests/jkx_mp_prediction.py"
@@ -9097,7 +9097,7 @@
           "classification": "specialized",
           "notes": "Native match publications. Partial layout and lifecycle coverage.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawVote"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
         },
@@ -9128,7 +9128,7 @@
           "classification": "specialized",
           "notes": "Available player and held item state only. Retail timing unverified.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawAmmoWarning"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
         },
@@ -9159,7 +9159,7 @@
           "classification": "specialized",
           "notes": "Native match publications. Partial layout and lifecycle coverage.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawWarmup"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
         },
@@ -9190,7 +9190,7 @@
           "classification": "specialized",
           "notes": "Native match publications. Partial layout and lifecycle coverage.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawFlagStatus"],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
         },
@@ -9221,7 +9221,7 @@
           "classification": "native",
           "notes": "Q4 uses linked clip models in the predicted world. Clip world queries include linked entities. Native swept collision query. Q4 contents queries replace snapshot iteration.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_predict.c:CG_BuildSolidList", "cgame/cg_predict.c:CG_ClipMoveToEntities", "cgame/cg_predict.c:CG_Trace", "cgame/cg_predict.c:CG_PointContents"],
           "owner": "src/game/Player.cpp:idPlayer::LocalClientPredictionThink"
         },
@@ -9252,7 +9252,7 @@
           "classification": "native",
           "notes": "Native remote smoothing and prediction.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_predict.c:CG_InterpolatePlayerState"],
           "owner": "src/game/Player.cpp:idPlayer::NonLocalClientPredictionThink"
         },
@@ -9284,7 +9284,7 @@
           "classification": "native",
           "notes": "Q4 player payload plus JKX state replace entityState reconstruction.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_predict.c:CG_EntityStateToPlayerState"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ReadFromSnapshot"
         },
@@ -9316,7 +9316,7 @@
           "classification": "native",
           "notes": "Q4 entity events and command replay replace predictable event rings. Native event payloads carry action data. Event coverage varies by action.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_AddEvent", "game/bg_pmove.c:PM_AddEventWithParm"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ClientReceiveEvent"
         },
@@ -9347,7 +9347,7 @@
           "classification": "specialized",
           "notes": "Command-seeded low bits used for neutral and bounce choices. Draw order across chains open. Server and owner matched strike deadlines for three styles under impairment.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_saber.c:PM_irand_timesync"],
           "owner": "src/game/jkx/jk2mp/SaberAttack.h:SaberCommandIndex",
           "gameplay": {"rule": "recorded"},
@@ -9382,7 +9382,7 @@
           "classification": "specialized",
           "notes": "Style replicated. Exact stance selection across holster and flight needs comparison.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_GetSaberStance"],
           "owner": "src/game/jkx/mp/Player.h:SaberDrawStyle"
         },
@@ -9413,7 +9413,7 @@
           "classification": "specialized",
           "notes": "Charge steps and release costs implemented. All cancellation paths unproven. Server and owner agreed on all three charge starts and releases. Bryar observer playback remains open.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_DoChargedWeapons"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::HoldCharge",
           "gameplay": {"rule": "recorded"},
@@ -9448,7 +9448,7 @@
           "classification": "specialized",
           "notes": "Sentry clearance, medpack and binocular gates exist. Seeker and shield checks outstanding.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_ItemUsable"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseSentry"
         },
@@ -9479,7 +9479,7 @@
           "classification": "specialized",
           "notes": "Speed multiplier implemented. Carry, roll and class modifiers require review. Walking dropped from 3.1 to 2.6 units per tick at expiry. Sustained running remains open.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:BG_AdjustClientSpeed"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceSpeedScale",
           "gameplay": {"rule": "recorded"},
@@ -9514,7 +9514,7 @@
           "classification": "specialized",
           "notes": "BeginMove and EndMove wrap native movement. Retail event sequence only partly mapped.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PmoveSingle"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::BeginMove"
         },
@@ -9545,7 +9545,7 @@
           "classification": "native",
           "notes": "Q4 command simulation replaces retail substep loop.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:Pmove"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::MovePlayer"
         },
@@ -9576,7 +9576,7 @@
           "classification": "specialized",
           "notes": "Existing actions dispatch by impulse. Full selected-power menu unavailable.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_force.c:WP_DoSpecificPower"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse"
         },
@@ -9606,7 +9606,7 @@
           "classification": "exclusive",
           "notes": "Sentry deployable does not provide a player-following seeker.",
           "status": {"rule": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_force.c:SeekerDroneUpdate"]
         },
         "jk3sp": {
@@ -9635,7 +9635,7 @@
           "classification": "exclusive",
           "notes": "No Holocron mode grants.",
           "status": {"rule": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_force.c:HolocronUpdate"]
         },
         "jk3sp": {
@@ -9664,7 +9664,7 @@
           "classification": "exclusive",
           "notes": "No Jedi Master mode power rules.",
           "status": {"rule": "missing"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_force.c:JediMasterUpdate"]
         },
         "jk3sp": {
@@ -9694,7 +9694,7 @@
           "classification": "specialized",
           "notes": "Swing and idle damage windows exist. Exact attack classification open. The 100 ms run delivered thirteen idle hits at five damage each, 208 ms apart. This does not qualify every attack.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/w_saber.c:SaberAttacking"],
           "owner": "src/game/jkx/jk2mp/SaberContact.h:SaberTraceDamage",
           "gameplay": {"rule": "recorded"},
@@ -9733,7 +9733,7 @@
           "classification": "native",
           "notes": "Native multi-plane contact integration. Slide solver clips velocity against native contact planes. Native collision contacts replace the pmove touch list.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_slidemove.c:PM_SlideMove", "game/bg_pmove.c:PM_ClipVelocity", "game/bg_pmove.c:PM_AddTouchEnt"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove"
         },
@@ -9771,7 +9771,7 @@
           "classification": "native",
           "notes": "Q4 step and slide share a solver.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_slidemove.c:PM_StepSlideMove"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove"
         },
@@ -9809,7 +9809,7 @@
           "classification": "native",
           "notes": "Native surface and water friction.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_Friction"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Friction"
         },
@@ -9847,7 +9847,7 @@
           "classification": "native",
           "notes": "Q4 integrates acceleration.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_Accelerate"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Accelerate"
         },
@@ -9885,7 +9885,7 @@
           "classification": "native",
           "notes": "Native clearance and water exit test. Native water exit integration.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_CheckWaterJump", "game/bg_pmove.c:PM_WaterJumpMove"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckWaterJump"
         },
@@ -9923,7 +9923,7 @@
           "classification": "native",
           "notes": "Q4 swimming. Native water sampling.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_WaterMove", "game/bg_pmove.c:PM_SetWaterLevel"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WaterMove"
         },
@@ -9961,7 +9961,7 @@
           "classification": "native",
           "notes": "Q4 flight movement.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_FlyMove"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::FlyMove"
         },
@@ -9999,7 +9999,7 @@
           "classification": "native",
           "notes": "Native dead movement.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_DeadMove"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DeadMove"
         },
@@ -10037,7 +10037,7 @@
           "classification": "native",
           "notes": "Q4 noclip.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_NoclipMove"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::NoclipMove"
         },
@@ -10075,7 +10075,7 @@
           "classification": "native",
           "notes": "Native overlap recovery.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_CorrectAllSolid"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CorrectAllSolid"
         },
@@ -10113,7 +10113,7 @@
           "classification": "native",
           "notes": "Native ground contact and walkability. Native support loss detection. Jump poses tracked separately.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_GroundTrace", "game/bg_pmove.c:PM_GroundTraceMissed"],
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckGround"
         },
@@ -10151,7 +10151,7 @@
           "classification": "specialized",
           "notes": "Side probes and facing implemented. Both wall runs exercised, angle edge cases open.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_pmove.c:PM_AdjustAngleForWallRun"],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::AdjustAngleForWallRun"
         },
@@ -10189,7 +10189,7 @@
           "classification": "specialized",
           "notes": "Strong chain test uses angle and count. MP uses command draws for strong 0–1 and medium 2–5. Verify reach per successor branch.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_saber.c:PM_SaberKataDone"],
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::CanChain"
         },
@@ -10227,7 +10227,7 @@
           "classification": "specialized",
           "notes": "Start, chain, transition and return split between controller and weapon. Check bottom fallback.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_saber.c:PM_SaberAnimTransitionAnim"],
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Successor"
         },
@@ -10257,7 +10257,7 @@
           "notes": "Check each phase predicate separately. Recognizing recoil alone leaves parry and reflect classification open.",
           "status": {"rule": "open"},
           "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@369"
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -10265,7 +10265,7 @@
           "classification": "specialized",
           "notes": "Recoil phase broader than retail. Release has a specific downward deflection exception.",
           "status": {"rule": "partial"},
-          "reference": "jkx-jk2mp-crosswalk.md",
+          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_saber.c:PM_SaberInBounce"],
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Successor"
         },
@@ -11990,7 +11990,7 @@
           "notes": "M140. Compare collision, redirection and explosion order.",
           "status": {"rule": "open"},
           "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/Projectile.cpp:idProjectile::Collide@952"
+          "owner": "src/game/Projectile.cpp:idProjectile::Collide@2"
         },
         "jk2mp": {
           "source": ["game/g_missile.c:G_MissileImpact", "game/g_missile.c:G_RunMissile", "game/g_missile.c:G_ExplodeMissile"],

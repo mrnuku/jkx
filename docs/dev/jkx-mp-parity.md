@@ -1,5 +1,7 @@
 # Multiplayer parity
 
+> Archived evidence through 2026-12-13. Source locations reflect the recorded revisions. For current results see the [dashboard](jkx-parity.md) and its subsystem links.
+
 ## Bot clients
 
 The [FFA inventory](jkx-bots-source-inventory.md#ffa-decision-ownership) includes the conditional dispatcher and separates twelve additional decisions from server command execution. The initial route test predates retail item association.
@@ -42,9 +44,9 @@ JK2MP dispatch now bypasses the campaign gate only for Classic presentation. The
 
 Source audit. The campaign gate excludes JK2MP. Outcast health, armor, ammo ticks, stance images, seven power icons, selector strips, zoom and crosshair assets already exist. Match text, status icons and scoreboard ownership require separate MP paths. Preserve native announcements, font localization and input. Check presentation independently of weapon and Force simulation.
 
-[JK2MP function crosswalk](jkx-jk2mp-crosswalk.md)
+[JK2MP function crosswalk](../../tools/jkx/jk2mp_crosswalk.txt)
 
-See the [JK2MP semantic crosswalk](jkx-jk2mp-crosswalk.md) for per-function decisions, partial implementations, Q4 replacements and outstanding work. The runtime evidence below applies to the specific scenarios recorded.
+See the [JK2MP semantic crosswalk](../../tools/jkx/jk2mp_crosswalk.txt) for per-function decisions, partial implementations, Q4 replacements and outstanding work. The runtime evidence below applies to the specific scenarios recorded.
 
 ## Two-client charged releases
 
@@ -392,7 +394,7 @@ OpenJK 260c59c2 supplies JK2SP, JK3SP and JK3MP. The Raven mirror at 85f5846 sup
 | Networking | [Prediction](jkx-network-source-inventory.md) and snapshots | Native Q4 transport with a JK2MP-specific entity payload. Both endpoints require the same JKX module. |
 | Game modes | [Match rules](jkx-modes-source-inventory.md) and [bots](jkx-bots-source-inventory.md) | MP-exclusive decisions still open. |
 
-The [inventory](jkx-gameplay-inventory.md) generates a local gameplay-inventory.variants.json beside the symbol index. It records source spans, text digests, ordered calls and locals, and candidate callers by spelling. Macros, duplicate static names and conditional builds require human review. Classify decisions as common, parameterized, specialized, exclusive, native or unresolved. Source similarity alone establishes no MP gameplay parity.
+The [inventory](jkx-parity.md#subsystems) generates a local gameplay-inventory.variants.json beside the symbol index. It records source spans, text digests, ordered calls and locals, and candidate callers by spelling. Macros, duplicate static names and conditional builds require human review. Classify decisions as common, parameterized, specialized, exclusive, native or unresolved. Source similarity alone establishes no MP gameplay parity.
 
 ## Runtime boundary
 
@@ -546,3 +548,10 @@ On the ordinary staged arena, Desann, Tavion, Reelo and Chiss ran for 2511 measu
 The launcher applies the newest Pit or Kejim SP keyboard and controller bindings after the normal JKX configs, without importing unbindall or profile settings. Direct Force actions and style changes use MP impulses 54 through 59. Selected Force taps use the local impulse path and held powers use the player's selection with the held Force button. The JKX module allows the gameplay camera toggle in MP.
 
 A staged client on Imperial Labs connected to a local server with cheats disabled. Binding queries resolved Q, L, F, X, Ctrl, F6 and both lightning keys. The camera switched to third person and Force selection changed from push to pull. These observations verify binding resolution and toggles. Physical key presses, held-power timing under latency and style transitions need separate checks.
+
+## Gameplay implications
+
+
+- Local command replay, held and thrown blades, Force actions and ranged fire have working paths. Team powers, Seeing, Rage, Protect, Absorb and Drain leave missing attacks and counters even when individual actions work.
+- Review neutral quadrant selection, bottom starts, strong chain limits and broken parries at MP callers. Helper differences alone cannot establish that a live duel diverges.
+- The [MP test record](jkx-mp-parity.md) documents prior runtime results. The [loopback harness](../../tools/tests/jkx_mp_prediction.py) covers rear and aerial attacks, locks, guards, charges and power use under impairment. A successful shot leaves hit balance open. Bryar observer playback and speculative recoil timing remain separate evidence gaps.
