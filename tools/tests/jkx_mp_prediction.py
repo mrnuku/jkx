@@ -147,7 +147,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = args.lightning or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -173,6 +173,12 @@ def run(args):
                 if (args.push or args.pull) and i == 2:
                     actions = f"_impulse{55 if args.pull else 54}\nwaitMsec 2000\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.lightning:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    hold = 450 if args.lightning == 2 else 1600
+                    commands.extend(["set in_forceProbe 2", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3200"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.trick:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == 2:
@@ -306,6 +312,35 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.lightning:
+            authority = log.read_text(errors="replace")
+            owner = path.read_text(errors="replace")
+            target = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            decisions = []
+            for data in (authority, owner):
+                casts = re.findall(rf"JKX_LIGHTNING slot=1 rank={args.lightning} time=(\d+) active=(\d) "
+                                   r"energy=(\d+) ready=(\d+)", data)
+                if [row[1] for row in casts] != ["1", "0"] or casts[0][2] != "98":
+                    raise RuntimeError(f"Lightning activation or release mismatch {casts}")
+                duration = int(casts[1][0]) - int(casts[0][0])
+                cooldown = int(casts[1][3]) - int(casts[1][0])
+                if cooldown != (3000 if args.lightning == 1 else 1500) or (
+                        not 500 < duration <= 516 if args.lightning == 1 else duration <= 516):
+                    raise RuntimeError(f"Lightning timing {casts}")
+                decisions.append((duration, int(casts[1][2])))
+                print("Lightning", args.lightning, casts)
+            if decisions[0] != decisions[1] or (args.lightning == 2 and decisions[0][1] <= 24):
+                raise RuntimeError(f"Lightning release or energy failed {decisions}")
+            hits = re.findall(r"JKX_SHOCK slot=1 target=0 time=(\d+) before=(\d+) hp=(\d+)", authority)
+            if (not hits or len(hits) != len({row[0] for row in hits}) or "JKX_SHOCK" in owner + target
+                    or int(hits[-1][2]) >= int(hits[0][1])
+                    or not re.search(rf"JKX_MOVE client=0 .* hp={hits[-1][2]}\b", target)):
+                raise RuntimeError(f"Lightning damage failed {hits[:1]} {hits[-1:]}")
+            for data in (authority, owner, target):
+                if "JKX_HAND slot=1 pose=BOTH_FORCEGRIP_HOLD" not in data:
+                    raise RuntimeError("Missing caster pose")
+            print("Authoritative hits", len(hits), "victim HP", hits[-1][2])
+            return
         if args.trick:
             aims = []
             for role in ("server", "client2"):
@@ -642,6 +677,7 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout", "push"))
     scenario.add_argument("--contact", action="store_true")
+    scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
     for power in ("--push", "--pull"):
         scenario.add_argument(power, nargs="?", const=1, type=int, choices=(1, 2, 3))
@@ -656,6 +692,6 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.lightning or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)

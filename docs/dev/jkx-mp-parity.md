@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Lightning activation, release and depletion
+
+Two .install clients at 100 ms latency, 10 ms jitter and 2% loss agreed on start and stop ticks, energy and cooldown for all three ranks. Rank one ran 512 ms to 67 Force with 32 server hits. Rank two released early at 944 ms with 40 Force and 59 hits. Sustained ranks two and three ran 1200 ms to 24 Force and killed the target in 67 hits. The receiving client observed the final HP and caster torso pose. Only the server logged hits. Baseline 2914/4096 bits. Five JKX tests passed. Multi-target and friendly-fire gameplay, sounds and arc presentation remain unverified.
+
 ## Lock pressure and reliable impulse edges
 
 The first Push could be consumed during rollback before dispatch. In the failing loopback trace command 1405 carried the new bit during replay. At the first fresh frame 1448, oldFlags already contained it. JKX local MP now compares consecutive fresh sequence bits independently of usercmd replay. Native coverage alternates old and new bits during replay and checks single dispatch. Multiple physical toggles between fresh commands remain unqualified.

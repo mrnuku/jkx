@@ -1,6 +1,30 @@
 #pragma once
 
 namespace jkx {
+// WP_ForcePowerStart charges the activation tick before ForcePowerRun.
+constexpr bool LightningTarget( float distance, float dot ) {
+	return distance < 300 && dot >= 0.5f;
+}
+
+inline bool RunLightning( int rank, bool held, bool busy, int now, int &energy, int &until, int &ready ) {
+	if ( !until ) {
+		if ( !held || busy || rank < 1 || rank > 3 || now < ready || energy < 25 ) {
+			return false;
+		}
+		until = now + 500;
+		--energy;
+	} else if ( held && rank > 1 ) {
+		until = now + 500;
+	}
+	if ( now > until || energy < 25 ) {
+		until = 0;
+		ready = now + ( rank < 2 ? 3000 : 1500 );
+		return false;
+	}
+	--energy;
+	return true;
+}
+
 enum class handExtend_t {
 	None,
 	Push,

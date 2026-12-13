@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## JK2MP Lightning
+
+WP_ForcePowerStart and ForcePowerRun map to RunLightning. The one-point activation cost precedes the 25-point sustain check. Only ranks two and three extend the burst while held. ForceShootLightning uses a 2048-unit trace from the multiplayer body origin or a rank-three 300-unit bounds, cone, PVS and visibility query. ForceLightningDamage applies server damage through a separate armor-eligible definition. Grip and Lightning use the retail held torso gesture. The isolated fixture feeds native command buttons through the cheat-gated in_forceProbe.
+
 ## JK2MP Push while locked
 
 A valid Push inside a live saber lock spends 20 and sets a 1500 ms deadline. It bypasses the normal hand gesture and shove. The multiplayer player predicts the cost, while the paired controller applies the server pressure. The staged impaired contest consumed three rank-three requests without a normal Push.

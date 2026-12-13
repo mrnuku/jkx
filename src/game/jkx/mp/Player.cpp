@@ -980,6 +980,9 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 	const int now = gameLocal.isClient && ( predicted.counterGesture || !IsLocalClient( ) )
 						? gestureSnapshotTime + Max( 0, gameLocal.realClientTime - gestureReceivedTime )
 						: gameLocal.time;
+	if ( predicted.lightningUntil > now || predicted.gripUntil > now ) {
+		return "BOTH_FORCEGRIP_HOLD";
+	}
 	if ( predicted.handUntil <= now ) {
 		return NULL;
 	}
@@ -1235,28 +1238,79 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 		usercmd.buttons &= ~BUTTON_ATTACK;
 		return;
 	}
-	const int rank = spawnArgs.GetInt( "force_lightning_level" );
-	if ( lightning && now >= predicted.lightningReady && rank > 0 && predicted.forcePower >= 25 &&
-		 ( !predicted.lightningUntil || rank > 1 ) ) {
-		predicted.lightningUntil = now + 500;
+	const int  rank	  = ForceRank( "force_lightning_level" );
+	const bool active = predicted.lightningUntil != 0;
+	const bool busy	  = weapon && weapon->GetNextAttackTime( ) > now;
+	if ( jkx::RunLightning( rank, lightning, busy, now, predicted.forcePower, predicted.lightningUntil,
+							predicted.lightningReady ) ) {
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		if ( !gameLocal.isClient ) {
+			ForceShootLightning( rank );
+		}
 	}
-	if ( predicted.lightningUntil ) {
-		if ( predicted.lightningUntil < now || predicted.forcePower < 25 ) {
-			predicted.lightningUntil = 0;
-			predicted.lightningReady = now + ( rank < 2 ? 3000 : 1500 );
+	if ( active != ( predicted.lightningUntil != 0 ) && d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+		gameLocal.Printf( "JKX_LIGHTNING slot=%d rank=%d time=%d active=%d energy=%d ready=%d\n", entityNumber, rank,
+						  now, predicted.lightningUntil != 0, predicted.forcePower, predicted.lightningReady );
+	}
+}
+
+void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 &direction ) {
+	if ( &victim == this || !victim.fl.takedamage || victim.health <= 0 || victim.GetInstance( ) != GetInstance( ) ) {
+		return;
+	}
+	if ( victim.IsType( idPlayer::Type ) ) {
+		const idPlayer &other = static_cast<idPlayer &>( victim );
+		if ( other.spectating ||
+			 ( gameLocal.IsTeamGame( ) && other.team == team && !gameLocal.serverInfo.GetBool( "si_teamDamage" ) ) ) {
 			return;
 		}
-		usercmd.buttons &= ~BUTTON_ATTACK;
-		predicted.forcePower--;
-		if ( !gameLocal.isClient ) {
-			idPlayer *victim = AimedPlayer( 2048 );
-			if ( victim ) {
-				dangerTime = now;
-				victim->Damage( this, this, viewAngles.ToForward( ), "damage_force_lightning",
-								1 + gameLocal.random.RandomInt( 2 ), INVALID_JOINT );
+	}
+	dangerTime		 = gameLocal.time;
+	const int before = victim.health;
+	victim.Damage( this, this, direction, "damage_lightning_mp", 1 + gameLocal.random.RandomInt( 2 ), INVALID_JOINT );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_SHOCK slot=%d target=%d time=%d before=%d hp=%d\n", entityNumber, victim.entityNumber,
+						  gameLocal.time, before, victim.health );
+	}
+}
+
+void jkxMultiplayerPlayer::ForceShootLightning( int rank ) {
+	const idVec3 origin	 = GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetGravityNormal( ) * 24;
+	const idVec3 forward = viewAngles.ToForward( );
+	trace_t		 trace;
+	if ( rank < 3 ) {
+		gameLocal.TracePoint( this, trace, origin, origin + forward * 2048, MASK_SHOT_BOUNDINGBOX, this );
+		if ( trace.fraction < 1 && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
+			idEntity *hit = gameLocal.GetTraceEntity( trace );
+			if ( hit ) {
+				ForceLightningDamage( *hit, forward );
 			}
 		}
+		return;
 	}
+	idEntity *targets[ MAX_GENTITIES ];
+	const int count =
+		gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( 300 ), MASK_ALL, targets, MAX_GENTITIES );
+	const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( origin );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity &other = *targets[ i ];
+		if ( &other == this || !other.fl.takedamage || other.health <= 0 || other.GetInstance( ) != GetInstance( ) ) {
+			continue;
+		}
+		const idBounds &bounds = other.GetPhysics( )->GetAbsBounds( );
+		const idVec3	center = bounds.GetCenter( );
+		idVec3			dir	   = center - origin;
+		dir.Normalize( );
+		if ( !jkx::LightningTarget( bounds.ShortestDistance( origin ), dir * forward ) ||
+			 !gameLocal.pvs.InCurrentPVS( pvs, center ) ) {
+			continue;
+		}
+		gameLocal.TracePoint( this, trace, origin, center, MASK_SHOT_BOUNDINGBOX, this );
+		if ( trace.fraction == 1 || trace.c.entityNum == other.entityNumber ) {
+			ForceLightningDamage( other, dir );
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
 }
 
 void jkxMultiplayerPlayer::UpdateMindTrickVisibility( renderEntity_t *weaponRender ) {

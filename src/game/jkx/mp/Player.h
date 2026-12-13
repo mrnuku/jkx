@@ -160,6 +160,8 @@ private:
 	int	 dangerTime					  = 0;
 	bool wasHidden					  = false;
 	void RunHeldPowers( const usercmd_t &cmd );
+	void ForceShootLightning( int rank );
+	void ForceLightningDamage( idEntity &victim, const idVec3 &direction );
 	idVec3 CommandEyePosition( ) const;
 	idPlayer *AimedPlayer( float range );
 };
