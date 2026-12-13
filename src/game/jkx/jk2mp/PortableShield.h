@@ -1,0 +1,25 @@
+#pragma once
+
+class jkxPortableShield : public idEntity {
+public:
+	CLASS_PROTOTYPE( jkxPortableShield );
+	~jkxPortableShield( ) override;
+	static bool Place( idPlayer &player );
+	void Spawn( );
+	void Think( ) override;
+	void ClientPredictionThink( ) override;
+	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
+	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
+	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+
+private:
+	void CreateShield( );
+	void BuildField( );
+	void SetSolid( bool solid );
+	idEntityPtr<idPlayer> owner;
+	int					  halfWidth	 = 0;
+	int					  halfHeight = 0;
+	int					  nextThink	 = 0;
+	bool				  alongX	 = false;
+	idRenderModel		 *field		 = NULL;
+};

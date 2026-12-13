@@ -1272,6 +1272,11 @@ static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 	player->spawnArgs.SetInt( "goggles_drain_time", gameLocal.time );
 }
 
+static void Cmd_UseShield_f( const idCmdArgs &args ) {
+	if ( gameLocal.GetLocalPlayer( ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useShieldImpulse ) );
+	}
+}
 static void Cmd_UseSeeker_f( const idCmdArgs &args ) {
 	if ( gameLocal.GetLocalPlayer( ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useSeekerImpulse ) );
@@ -6877,6 +6882,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "opticsZoomOut", Cmd_AdjustOptics_f, CMD_FL_GAME, "decrease optical magnification" );
 	cmdSystem->AddCommand( "use_lightamp_goggles", Cmd_UseLightAmpGoggles_f, CMD_FL_GAME,
 						   "toggle carried light amplification goggles" );
+	cmdSystem->AddCommand( "use_shield", Cmd_UseShield_f, CMD_FL_GAME, "deploy a carried Outcast portable shield" );
 	cmdSystem->AddCommand( "use_seeker", Cmd_UseSeeker_f, CMD_FL_GAME, "deploy a carried Outcast seeker drone" );
 	cmdSystem->AddCommand( "use_sentry", Cmd_UseSentry_f, CMD_FL_GAME, "place a carried personal assault sentry" );
 	cmdSystem->AddCommand( "use_bacta", Cmd_UseBacta_f, CMD_FL_GAME, "use one carried Jedi Outcast bacta canister" );

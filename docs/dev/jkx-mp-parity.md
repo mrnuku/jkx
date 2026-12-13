@@ -459,3 +459,7 @@ CheckForShorterRoutes resolves editable neighbor names after reconstructing the 
 ## FFA seeker deployment
 
 Raven ItemUse_Seeker and SeekerDroneUpdate now map to pickup ownership on jkxMultiplayerPlayer and a server-owned jkxSeekerDrone. Bots and humans use the same impulse. The client follows the replicated owner and deadline. Orbit, firing and expiry are implemented in source and compiled. Live seeker damage and remote presentation remain pending.
+
+## Portable shield ownership
+
+PlaceShield, CreateShield, ShieldGoSolid and ShieldThink use jkxPortableShield, native hull traces and a replicated collision field. Server verifies placement and consumes the carried item on success. Source comparison and Release build only. Owner passage, expiry and obstruction still need a live test. The blue field has a native additive presentation. Retail damage material, audio and moving platform attachment remain open.
