@@ -20,6 +20,9 @@ public:
 	int		 nextFireReport = 0;
 	idAngles aimOffset		= ang_zero;
 
+	int saberThrowTime = 0;
+	int useTime		   = 0;
+
 private:
 	int	 impulseSequence = 0;
 	bool sentImpulse	 = false;

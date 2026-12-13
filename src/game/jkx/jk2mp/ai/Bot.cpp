@@ -1,8 +1,62 @@
 #include "../../../Game_local.h"
 #include "../../mp/Player.h"
 #include "../../mp/ai/Bot.h"
+#include "../Holdable.h"
 #include "BotCombat.h"
 #include "Bot.h"
+
+// Raven ai_main.c, BotUseInventoryItem and the supported StandardBotAI powers.
+// Commands compete for one impulse edge. Held casts use their own buttons.
+static void UseInventoryItem( jkxMultiplayerPlayer &self, jkxBot &state, bool visible, usercmd_t &cmd ) {
+	const jkx::predictionState_t &ps = self.BotState( );
+	if ( gameLocal.time < state.useTime ) {
+		return;
+	}
+	if ( ( ps.medpac && self.health <= 50 && state.RequestImpulse( cmd, jkx::useBactaImpulse ) ) ||
+		 ( ps.sentry && visible && !ps.sentryDeployed && state.RequestImpulse( cmd, jkx::useSentryImpulse ) ) ) {
+		state.useTime = gameLocal.time + 1000;
+	}
+}
+
+static bool UseForce( jkxMultiplayerPlayer &self, jkxBot &state, bool facing, float distance, usercmd_t &cmd ) {
+	const jkx::predictionState_t &ps	 = self.BotState( );
+	const int					  now	 = gameLocal.time;
+	const int					  energy = ps.forcePower;
+	const idDict				 &ranks	 = self.spawnArgs;
+	if ( facing && ps.gripUntil > now ) {
+		cmd.buttons |= BUTTON_FORCE_GRIP;
+		return true;
+	}
+	if ( facing && distance < 300 && ranks.GetInt( "force_lightning_level" ) && energy > 50 &&
+		 ps.lightningReady <= now ) {
+		cmd.buttons |= BUTTON_FORCE_LIGHTNING;
+		return true;
+	}
+	if ( facing && distance < 256 && ranks.GetInt( "force_grip_level" ) && energy >= 30 && ps.gripReady <= now ) {
+		cmd.buttons |= BUTTON_FORCE_GRIP;
+		return true;
+	}
+	if ( now < state.nextForceTime ) {
+		return false;
+	}
+	int impulse = 0;
+	if ( facing && distance < 512 && ranks.GetInt( "force_mindtrick_level" ) && energy >= 20 && ps.trickUntil <= now ) {
+		impulse = 58;
+	} else if ( facing && ps.grippedUntil > now && ranks.GetInt( "force_push_level" ) && energy >= 20 ) {
+		impulse = 54;
+	} else if ( self.health < 25 && ranks.GetInt( "force_speed_level" ) && ps.speedUntil <= now && energy >= 50 ) {
+		impulse = 56;
+	} else if ( facing && distance < 256 && energy > 75 && ranks.GetInt( "force_pull_level" ) ) {
+		impulse = 55;
+	} else if ( self.health < 50 && ranks.GetInt( "force_heal_level" ) > 1 && energy >= 50 ) {
+		impulse = 57;
+	}
+	if ( impulse && state.RequestImpulse( cmd, impulse ) ) {
+		state.nextForceTime = now + 1000;
+		return true;
+	}
+	return false;
+}
 
 bool jkxOutcastBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, float skill, idAngles &angles,
 								   usercmd_t &cmd ) {
@@ -18,7 +72,15 @@ bool jkxOutcastBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &pro
 	if ( desired >= 0 && weapon != desired && now >= state.nextWeaponTime && state.RequestImpulse( cmd, desired ) ) {
 		state.nextWeaponTime = now + 500;
 	}
+	UseInventoryItem( self, state, enemy != NULL, cmd );
+	if ( self.BotState( ).flight.rank ) {
+		state.saberThrowTime = now + 4000 + gameLocal.random.RandomInt( 6001 );
+	}
+	if ( !enemy || distance >= 80 ) {
+		state.strafe = 0;
+	}
 	if ( !enemy ) {
+		UseForce( self, state, false, distance, cmd );
 		return false;
 	}
 	if ( now >= state.aimOffsetTime ) {
@@ -37,6 +99,28 @@ bool jkxOutcastBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &pro
 		if ( idMath::Fabs( delta ) > ( weapon == 2 ? 35 : 8 ) ) {
 			linedUp = false;
 		}
+	}
+	const bool	ready = now >= state.timeToReact;
+	const float error = Max( idMath::Fabs( idMath::AngleDelta( goal.yaw, angles.yaw ) ),
+							 idMath::Fabs( idMath::AngleDelta( goal.pitch, angles.pitch ) ) );
+	if ( !ready || UseForce( self, state, error <= 25, distance, cmd ) ) {
+		return true;
+	}
+	if ( weapon == desired && ( weapon == 2 || weapon == 12 ) ) {
+		if ( distance < 80 && state.nextStrafeTime <= now ) {
+			state.strafe		 = gameLocal.random.RandomInt( 2 ) ? 127 : -127;
+			state.nextStrafeTime = now + 300 + gameLocal.random.RandomInt( 500 );
+		}
+		if ( linedUp && distance <= ( weapon == 2 ? 128 : 64 ) ) {
+			cmd.buttons |= BUTTON_ATTACK;
+		} else if ( weapon == 2 && distance > 128 && distance < 800 &&
+					( self.BotState( ).flight.rank
+						  ? distance > 300
+						  : ( error <= 15 && now >= state.saberThrowTime && self.spawnArgs.GetInt( "saber_throw" ) &&
+							  self.BotState( ).forcePower >= 20 ) ) ) {
+			cmd.buttons |= BUTTON_ZOOM;
+		}
+		return true;
 	}
 	if ( linedUp && now >= state.timeToReact && weapon == desired && weapon >= 0 && weapon != 2 && weapon != 12 &&
 		 ( weapon != 8 || distance > 256 ) ) {
