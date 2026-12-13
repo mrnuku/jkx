@@ -467,6 +467,27 @@ def check_recoil_receipt(slot, owner, start, end):
     print("Owner after late ACK", slot, poses[0])
 
 
+def check_remote_approach(authority, owner, remote, begin, start, end):
+    """Match physical positions on the contact tick, independently of the rendered pose."""
+    actual = re.search(rf"JKX_MOVE client={remote} life=(\d+) frame={start // 16} replay=0 .*?"
+                       r"x=(\S+) y=(\S+) yaw=", authority)
+    if not actual:
+        raise RuntimeError(f"No authoritative position for slot {remote} at contact")
+    life, x, y = actual.groups()
+    samples = re.findall(rf"JKX_REMOTE_MOTION slot={remote} life={life} snapshot=(\d+) present=(\d+) "
+                         r"x=(\S+) y=(\S+) vx=(\S+) vy=(\S+) yaw=", owner)
+    approach = [(int(t), int(now), float(vy)) for t, now, _, _, _, vy in samples
+                if begin - 160 <= int(t) <= start and float(vy) != 0]
+    if not samples:
+        raise RuntimeError(f"No remote snapshots for slot {remote} life {life}")
+    replay = re.findall(rf"JKX_REPLAY_MOTION slot={remote} life={life} tick={start} present=(\d+) snapshot=(\d+) "
+                        r"x=(\S+) y=(\S+) forward=(-?\d+) move=8\b", owner)
+    positions = [(int(now), int(snapshot), float(px), float(py), int(forward))
+                 for now, snapshot, px, py, forward in replay if int(now) < end]
+    print("Remote", remote, "first moving snapshot", approach[:1], "server XY", x, y,
+          "replayed at contact before expiry", positions)
+
+
 def check_mutual_guard(authority, peers):
     clash = re.search(r"SABER_PLAYER_SWEEP t=(\d+) move=8 power=2 baseDamage=60\.00 .*guard=1", authority)
     if not clash:
@@ -513,6 +534,7 @@ def check_mutual_guard(authority, peers):
         for action in ("attack=1", "forward=127"):
             relay = re.search(rf"JKX_RELAY slot={remote} .*?present=(\d+) .*?{action}\b", owner)
             print("First relayed", remote, action, "relative to clash", int(relay[1]) - start if relay else None)
+        check_remote_approach(authority, owner, remote, int(strike[2]), start, end)
         check_recoil_receipt(slot, owner, start, end)
         corrected = re.findall(rf"JKX_RECOVERY slot={slot} strike=(\d+) local=(\d+) move=26 "
                                rf"start={start} end={end} present=(\d+)", owner)
