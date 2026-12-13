@@ -121,7 +121,7 @@ decision — Arbitrate FFA intent before submitting one player command
 rule — Choose a saber engagement and Force tactics
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
-- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`SaberCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4180) → [`rvBot::UpdateWeapon`](../../src/game/bots/Bot.cpp#L8838). rule missing. Human command execution does not supply Raven bot tactics.
+- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`SaberCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4180) → [`rvBot::UpdateWeapon`](../../src/game/bots/Bot.cpp#L8842). rule missing. Human command execution does not supply Raven bot tactics.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`SaberCombatHandling`](../../references/OpenJK/codemp/game/ai_main.c#L4402) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 
@@ -148,7 +148,7 @@ decision — Select a legal firing mode and sustain or release the trigger
 command — Provide bot commands to the server · cadence — Match the Raven AI tick schedule
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`BotAIStartFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L6935) → [`rvBotManager::Think`](../../src/game/bots/Bot.cpp#L12851). command implemented, cadence partial. The native manager fills usercmd slots on its own schedule.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`BotAIStartFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L6935) → [`rvBotManager::Think`](../../src/game/bots/Bot.cpp#L12862). command implemented, cadence partial. The native manager fills usercmd slots on its own schedule.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`BotAIStartFrame`](../../references/OpenJK/codemp/game/ai_main.c#L7526) → unassigned. command open, cadence open. Review the retail caller and variant-specific rules before assigning credit.
 
@@ -175,7 +175,7 @@ goal — Select the reachable weighted idle destination · items — Honor posse
 fill — Fill server slots with bots · roster — Choose the retail roster
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) → [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12359). fill implemented, roster missing. The server uses the Q4 population manager. Raven roster selection is missing.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) → [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12370). fill implemented, roster missing. The server uses the Q4 population manager. Raven roster selection is missing.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`G_CheckMinimumPlayers`](../../references/OpenJK/codemp/game/g_bot.c#L607) → unassigned. fill open, roster open. Review the retail caller and variant-specific rules before assigning credit.
 
@@ -202,7 +202,7 @@ range — Check waypoint range and hull visibility · pvs — Filter through the
 rule — Select enemies while respecting concealment and relationships
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
-- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`ScanForEnemies`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2028), [`BotMindTricked`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L269) → [`rvBot::UpdateEnemy`](../../src/game/bots/Bot.cpp#L1905). rule partial. Native perception supplies candidates. Mind Trick, relationships and squad exclusions remain unqualified.
+- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`ScanForEnemies`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2028), [`BotMindTricked`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L269) → [`rvBot::UpdateEnemy`](../../src/game/bots/Bot.cpp#L1909). rule partial. Native perception supplies candidates. Mind Trick, relationships and squad exclusions remain unqualified.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`ScanForEnemies`](../../references/OpenJK/codemp/game/ai_main.c#L2158), [`BotMindTricked`](../../references/OpenJK/codemp/game/ai_main.c#L295) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 
@@ -274,7 +274,7 @@ length — Sum ordered trail distances with direction flags
 rule — Apply Raven weapon weights when selecting a weapon
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
-- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`BotSelectIdealWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4913) → [`rvBot::UpdateWeapon`](../../src/game/bots/Bot.cpp#L8838). rule missing. The native selector does not supply the retail weights.
+- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`BotSelectIdealWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4913) → [`rvBot::UpdateWeapon`](../../src/game/bots/Bot.cpp#L8842). rule missing. The native selector does not supply the retail weights.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`BotSelectIdealWeapon`](../../references/OpenJK/codemp/game/ai_main.c#L5158) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 

@@ -423,3 +423,5 @@ Outcast ClientSpawn selects Bryar when allowed and adds saber or baton by profic
 ## Outcast FFA roster
 
 The dedicated server selects Outcast names from native declarations and resolves per-bot Force ranks before starting gear. Existing Q4 slot allocation and userinfo publication remain in charge. The network player model still comes from player_outcast_mp. Source asset availability does not verify remote visual identity.
+
+Outcast DM bot commands preserve Q4's impulse edge protocol. The dedicated server allocates slots, evaluates movement, handles respawn and submits the command. No client prediction or wire fields were added.
