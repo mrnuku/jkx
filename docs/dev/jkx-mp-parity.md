@@ -1,5 +1,11 @@
 # Multiplayer parity
 
+## JK2 arena starts
+
+The native map writer preserves deathmatch and single-player starts separately. For an exported arena, run `python tools/build/stage_jk2_arena.py --retail-base <GameData/base> ffa_raven`. The stage reads the retail arena name and compatible DM, Duel and Team DM modes. It checks the BSP digest and uses source IDs to restore previous exports without modifying geometry or lighting.
+
+On December 13, 2026, Imperial Labs retained eight deathmatch starts and one single-player start. The staged two-client FFA check reached distinct authored starts. The PROC, CM, grid metadata and packed lighting hashes stayed identical. Reproduce with `python tools/tests/jkx_mp_prediction.py --q4 <base> --x <secondary-x> --clients 2 --hud ffa --hud-arena ffa_raven`. Retail pickups, movers, bots and additional modes require separate qualification.
+
 ## Classic Outcast multiplayer HUD
 
 ### Loopback evidence, December 13, 2026

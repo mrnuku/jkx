@@ -692,6 +692,28 @@ static void TestEntities( ) {
 			   strstr( mapText, "\"rotation\" \"0 1 0 -1 0 0 0 0 1\"" ) != NULL &&
 			   strstr( mapText, "\"origin\" \"1 -2.5 30\"" ) != NULL,
 		   "source start identity/pose changed" );
+	Check( strstr( mapText, "\"classname\" \"info_player_start\"" ) != NULL, "single-player spawn lost" );
+	const char			  mixed[]	 = "{ classname worldspawn }\n{ classname info_player_start }\n"
+									   "{ classname info_player_deathmatch }\n";
+	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
+	bspView_t			  mixedBsp;
+	entityView_t		  mixedEntities;
+	Check( mixedBsp.Open( mixedBytes.Ptr( ), mixedBytes.Num( ) ) && mixedEntities.Open( mixedBsp ),
+		   "mixed start fixture invalid" );
+	mapStart_t markers[]	  = { start, start };
+	markers[ 1 ].sourceEntity = 2;
+	mapSettings_t arena		  = mapSettings;
+	arena.entities			  = &mixedEntities;
+	arena.starts			  = markers;
+	arena.startCount		  = 2;
+	testFile_t arenaMap;
+	Check( WriteCollisionMap( mixedBsp, 0, arenaMap, arena, report ) && report.playerStarts == 2,
+		   "mixed start export failed" );
+	arenaMap.bytes.Append( 0 );
+	const char *arenaText = reinterpret_cast<const char *>( arenaMap.bytes.Ptr( ) );
+	Check( strstr( arenaText, "\"info_player_start\"\n\"name\" \"q3_start_1\"" ) != NULL &&
+			   strstr( arenaText, "\"info_player_deathmatch\"\n\"name\" \"q3_start_2\"" ) != NULL,
+		   "mixed start classes lost their source identities" );
 	testFile_t json;
 	Check( WriteEntityProvenance( json, mapSettings, report ) && report.sourceEntities == 2,
 		   "entity provenance export failed" );

@@ -98,6 +98,8 @@ def launch(args, role, options, commands):
                     win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
                     win_ypos=845 if role == 'client3' else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
+    if args.hud_arena:
+        settings.update(developer=1, r_useLightGrid=1)
     if args.hud:
         # Windows can stall both clients for over 40 seconds during cold asset verification.
         settings.update(net_clientServerTimeout=240, net_serverClientTimeout=240, win_noActivate=1,
@@ -946,7 +948,11 @@ def run(args):
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
         three_spawns = args.fanout or args.reconnect
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
-        if args.lock or args.hud or three_spawns:
+        if args.hud_arena:
+            if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"[a-z0-9_]+", args.hud_arena):
+                raise ValueError("A staged arena requires --hud without compilation or fixture geometry")
+            arena_name = "jk2/" + args.hud_arena
+        elif args.lock or args.hud or three_spawns:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
             (declarations / f"{Path(arena_name).name}.def").write_text(
@@ -1395,6 +1401,17 @@ def run(args):
             for i in range(1, args.clients+1):
                 log = OUT / f"client{i}/jkx/logs/prediction.log"
                 data = log.read_text(errors="replace")
+                # Classic samples every 30 game frames. A stalled capture can skip
+                # all those draw frames even when the command queue has finished.
+                deadline = time.monotonic() + 20
+                stock = f"Wrote screenshots/mp-{args.hud}-stock.png"
+                while (stock in data and f"JKX_MP_HUD local={i-1} " not in data.split(stock)[-1]
+                       and time.monotonic() < deadline and jobs[i].poll() is None):
+                    time.sleep(0.25)
+                    data = log.read_text(errors="replace")
+                if args.hud_arena:
+                    if f"Map: {arena_name}\n" not in data or f"LightGrid setup for maps/{arena_name} used packed data" not in data:
+                        raise AssertionError(f"Staged arena or grid not loaded: {log}")
                 check_hud(data, i-1, args.clients, args.hud)
             return
         if args.sentry:
@@ -2520,6 +2537,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--compile", action="store_true")
+    parser.add_argument("--hud-arena", help="Use an already converted JK2 arena for HUD loopback")
     parser.add_argument("--hud", choices=("ffa","duel"))
     parser.add_argument("--clients", type=int, choices=[1, 2], default=1)
     parser.add_argument("--x", type=int, required=True, help="Secondary display window X")

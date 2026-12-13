@@ -3674,7 +3674,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapStart_t &start = settings.starts[ i ];
-		out.Text( "{\n\"classname\" \"info_player_start\"\n\"name\" \"q3_start_" );
+		const entityString_t *classname = settings.entities->Find( start.sourceEntity, "classname" );
+		const bool deathmatch = classname != NULL && settings.entities->Equal( *classname, "info_player_deathmatch" );
+		out.Text( deathmatch ? "{\n\"classname\" \"info_player_deathmatch\"\n"
+							 : "{\n\"classname\" \"info_player_start\"\n" );
+		out.Text( "\"name\" \"q3_start_" );
 		out.Integer( start.sourceEntity );
 		out.Text( "\"\n\"q3_source_entity\" \"" );
 		out.Integer( start.sourceEntity );
