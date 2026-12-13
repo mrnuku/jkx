@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Motion replay and recoil timing
+
+The mutual fixture now correlates position snapshots and replay ticks by player lifetime under both diagnostic switches. Despite close position agreement before the deadline, both exact owner checks at 22,544 ms failed. One owner started the correct return 32 ms late and the other never started it. Confirmation arrived 130 and 114 ms after expiry. This isolates a gap between movement replay and new-frame blade samples.
+
 ## Delayed mutual approach commands
 
 The 150 ms mutual run with server contact at 21,472 ms failed owner recoil timing on both peers. Attack input was relayed at contact and +64 ms. Both clients presented the remote strike at +80 ms. The first client logged no relayed forward input for the approach. The second received it at +304 ms. The first recoil snapshots reached presentation at +512 ms, 162 ms beyond the deadline. Both received the clash at the server point and drew it for eight and seven frames. The missing command trace does not rule out displacement data in earlier snapshots. No playback extension or assertion relaxation was applied.

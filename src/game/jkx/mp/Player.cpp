@@ -423,6 +423,14 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	guardTime				= msg.ReadLong( );
 	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
 	const int snapshotTime = msg.ReadLong( );
+	if ( d_predictionLog.GetBool( ) && !IsLocalClient( ) && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		const idVec3 &position = GetPhysics( )->GetOrigin( );
+		const idVec3 &velocity = GetPhysics( )->GetLinearVelocity( );
+		gameLocal.Printf(
+			"JKX_REMOTE_MOTION slot=%d life=%d snapshot=%d present=%d x=%.2f y=%.2f vx=%.2f vy=%.2f yaw=%.1f\n",
+			entityNumber, predicted.life, snapshotTime, Max( gameLocal.time, gameLocal.realClientTime ), position.x,
+			position.y, velocity.x, velocity.y, viewAngles.yaw );
+	}
 	// Anchor each server extension once, even for the local victim replaying commands.
 	if ( life != predicted.life || predicted.electrifyTime != previousShock ) {
 		if ( predicted.electrifyTime > snapshotTime ) {
@@ -1171,6 +1179,18 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		}
 	}
 	if ( gameLocal.isClient && !IsLocalClient( ) ) {
+		if ( !gameLocal.isNewFrame && d_predictionLog.GetBool( ) && cvarSystem->GetCVarBool( "d_saberBattleLog" ) &&
+			 weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+			if ( moves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE && gameLocal.time >= moves.StartTime( ) &&
+				 gameLocal.time < moves.EndTime( ) ) {
+				gameLocal.Printf( "JKX_REPLAY_MOTION slot=%d life=%d tick=%d present=%d snapshot=%d x=%.2f y=%.2f "
+								  "forward=%d move=%d\n",
+								  entityNumber, predicted.life, gameLocal.time, gameLocal.realClientTime,
+								  gestureSnapshotTime, physics.GetOrigin( ).x, physics.GetOrigin( ).y,
+								  int( usercmd.forwardmove ), moves.Current( ) );
+			}
+		}
 		return;
 	}
 	if ( physics.HasJumped( ) && health > 0 && !spectating && !noclip ) {
