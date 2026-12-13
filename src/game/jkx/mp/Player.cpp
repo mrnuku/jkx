@@ -687,11 +687,18 @@ void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const id
 	idVec3	  oppDir   = -velocity;
 	const int strength = jkx::KickFlipDamage( oppDir.Normalize( ) );
 	target.Damage( this, this, oppDir, "damage_kick_flip_mp", strength, INVALID_JOINT );
-	if ( target.health <= 0 ||
-		 ( jkx::KnockedDown( target.predicted.hand ) && target.predicted.handUntil > gameLocal.time ) ) {
+	const bool pushTarget = target.health > 0 && !( jkx::KnockedDown( target.predicted.hand ) &&
+													target.predicted.handUntil > gameLocal.time );
+	const bool knockdown  = pushTarget && jkx::KickFlipKnockdown( 1 + gameLocal.random.RandomInt( 10 ) );
+	// ClientThink_real plays the impact even on a lethal hit or a downed target.
+	const int punch = 1 + gameLocal.random.RandomInt( 4 );
+	target.StartSound( va( "snd_kick%d", punch ), SND_CHANNEL_ANY, 0, true, NULL );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_KICK_SOUND target=%d time=%d punch=%d\n", target.entityNumber, gameLocal.time, punch );
+	}
+	if ( !pushTarget ) {
 		return;
 	}
-	const bool knockdown = jkx::KickFlipKnockdown( 1 + gameLocal.random.RandomInt( 10 ) );
 	if ( knockdown ) {
 		target.KnockDown( );
 	}

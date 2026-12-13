@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## Wall flip impact
+
+ForceKickFlip follows JK2MP g_active.c ClientThink_real. A surviving target who is not already down receives a knockdown roll before the server selects one of four impact sounds. Both roll outcomes passed impaired loopback.
+
 ## JK2MP remote strike channels
 
 A remote windup can advance before the movement command arrives. When replay reaches the start of that speculative strike with movement, release the matching leg pose to normal locomotion. Preserve full-body attacks and other channel owners. The mutual test checks actual torso samples, binding count, correction times and cleanup on late confirmation.

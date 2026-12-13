@@ -14,3 +14,23 @@ jkx/jk2/items/use_bacta
 	maxDistance 24
 	sound/jk2/use_bacta.wav
 }
+
+jkx/jk2/melee/punch1
+{
+	sound/jk2/punch1.wav
+}
+
+jkx/jk2/melee/punch2
+{
+	sound/jk2/punch2.wav
+}
+
+jkx/jk2/melee/punch3
+{
+	sound/jk2/punch3.wav
+}
+
+jkx/jk2/melee/punch4
+{
+	sound/jk2/punch4.wav
+}
