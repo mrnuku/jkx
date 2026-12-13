@@ -81,6 +81,7 @@ runtime_data = [
   ['fonts/japanese', 'lowpixel.ttf'],
   ['fonts/korean', 'lowpixel.ttf'],
   ['materials', 'shield_impact.mtr'],
+  ['materials', 'portable_shield.mtr'],
   ['glprogs', 'shield_impact.vs'],
   ['glprogs', 'shield_impact.fs'],
   ['def', 'script_runner.def'],

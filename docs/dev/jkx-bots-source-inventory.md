@@ -1,5 +1,9 @@
 # Bots and navigation
 
+## Current FFA evidence
+
+See the [six dedicated trials and subsequent checks](jkx-mp-parity.md#imperial-labs-ffa-trials-2026-12-13) for outcomes, build differences and open routes. See the [function review](jkx-jk2mp-crosswalk.md#ai_main) for the current tactical ownership. The original baseline below predates the FFA implementation.
+
 ## Outcast MP bot dispatch
 
 Scope is the server bot client. Neither campaign Jedi nor stormtrooper AI produces its commands. The client runs through the same [player definition selection](../../src/game/Player.cpp#L22887) as a human. The initial 179-definition audit missed the conditional dispatch. The refreshed index includes 180 game-side definitions excluding botlib. The rows below compare responsibilities, not a percentage of functions ported.
