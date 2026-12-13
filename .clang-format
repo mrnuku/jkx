@@ -1,5 +1,5 @@
 # JKX C/C++ layout, derived from the legacy id/Raven sources.
-# Supported formatter: clang-format 22.x; initially qualified with 22.1.3.
+# Supported formatter: clang-format 23.x, qualified with 23.1.7.
 # Scope and semantic rules: docs/dev/cpp-style.md and AGENTS.md.
 BasedOnStyle: LLVM
 Language: Cpp

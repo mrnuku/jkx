@@ -1,7 +1,7 @@
 # JKX C/C++ source style
 
 The JKX rebuild uses the root `.clang-format`, qualified with **clang-format
-22.1.3**. Use the 22.x formatter family for this profile; validate another major
+23.1.7**. Use the 23.x formatter family for this profile; validate another major
 version before changing that requirement. This is a layout contract, not a
 change to the project's C++20 language level.
 
@@ -102,7 +102,7 @@ Keep layout-only changes separate from semantic and behavior changes. In shared
 upstream files, format only the rebuilt section; preserve unrelated code to keep
 upstream merges reviewable. The root profile does not retroactively restyle main.
 
-With clang-format 22.x on PATH:
+With clang-format 23.x on PATH:
 
 ```powershell
 clang-format --style=file --dry-run --Werror docs/dev/style/jkx-format-sample.cpp
@@ -123,6 +123,12 @@ syntax-removal transformations are disabled. New code must supply the required
 braces and separate declarations itself. The next rebuild stage connects
 clangd-resolverator to a freshly generated Meson compilation database; this first
 stage does not qualify the old build directory or import gameplay code.
+
+## Validation, 13 December 2026
+
+Clang-format 23.1.7 reproduced the checked-in sample from the compressed
+specimen and passed the sample dry run with warnings treated as errors.
+The Git wrapper reported no layout changes on the C++ diff in `ee4534303`.
 
 ## Validation, 8 November 2026
 
