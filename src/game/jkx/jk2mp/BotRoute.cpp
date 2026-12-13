@@ -4,6 +4,8 @@
 #include "../../Game_local.h"
 #include "../../bots/Bot.h"
 #include "BotRoute.h"
+#include "../mp/Player.h"
+#include "ai/BotPersonality.h"
 
 namespace {
 constexpr int WPFLAG_ONEWAY_FWD	 = 0x4000;
@@ -15,6 +17,7 @@ struct waypoint_t {
 	int	   flags;
 	float  weight;
 	float  distToNext;
+	int item = -1;
 };
 
 struct navigation_t {
@@ -26,14 +29,14 @@ struct navigation_t {
 idList<waypoint_t> trail;
 navigation_t	   navigation[ MAX_CLIENTS ];
 
-int GetNearestVisibleWP( idPlayer *self ) {
-	const idVec3   origin = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+int NearestVisible( idEntity *self, const idVec3 &origin, float bestDist, bool item ) {
 	const idBounds bounds( idVec3( -15, -15, -1 ), idVec3( 15, 15, 1 ) );
-	float		   bestDist	 = 800.0f;
+	const pvsHandle_t pvs		= gameLocal.pvs.SetupCurrentPVS( origin );
 	int			   bestIndex = -1;
 	for ( int i = 0; i < trail.Num( ); i++ ) {
 		const float distance = ( trail[ i ].origin - origin ).Length( );
-		if ( distance < bestDist ) {
+		if ( distance < bestDist && ( !item || idMath::Fabs( trail[ i ].origin.z - origin.z ) < 15 ) &&
+			 gameLocal.pvs.InCurrentPVS( pvs, trail[ i ].origin ) ) {
 			trace_t trace;
 			gameLocal.TraceBounds( self, trace, origin, trail[ i ].origin, bounds, MASK_SOLID, self );
 			if ( trace.fraction == 1.0f ) {
@@ -42,7 +45,58 @@ int GetNearestVisibleWP( idPlayer *self ) {
 			}
 		}
 	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
 	return bestIndex;
+}
+
+// ai_wpnav.c CalculateWeightGoals. Item origins are authored trBase positions,
+// independent of the model's resting height and idle animation.
+void AssociateItems( idPlayer *self ) {
+	for ( int i = 0; i < trail.Num( ); i++ ) {
+		trail[ i ].item = -1;
+	}
+	const idList<idItem *> &items = botManager.GetItems( );
+	for ( int index = 0; index < items.Num( ); index++ ) {
+		idItem *item = items[ index ];
+		const char *kind = item->spawnArgs.GetString( "arena_item" );
+		if ( item->GetInstance( ) != self->GetInstance( ) ||
+			 ( idStr::Cmpn( kind, "weapon_", 7 ) && idStr::Cmpn( kind, "ammo_", 5 ) &&
+			   idStr::Cmp( kind, "item_force_boon" ) && idStr::Cmp( kind, "item_medpac" ) &&
+			   idStr::Cmp( kind, "item_sentry_gun" ) && idStr::Cmp( kind, "item_seeker" ) &&
+			   idStr::Cmp( kind, "item_shield" ) ) ) {
+			continue;
+		}
+		const idVec3 origin = item->spawnArgs.GetVector( "origin" );
+		const int	 i		= NearestVisible( item, origin, 64.0f, true );
+		if ( i >= 0 ) {
+			trail[ i ].item = index;
+		}
+	}
+}
+
+bool BotHasAssociated( jkxMultiplayerPlayer &player, const waypoint_t &wp ) {
+	idItem *item = wp.item < 0 ? NULL : botManager.GetItems( )[ wp.item ];
+	if ( !item || item->IsHidden( ) ) {
+		return true;
+	}
+	const idStr kind = item->spawnArgs.GetString( "arena_item" );
+	if ( kind == "item_force_boon" ) {
+		return player.HasForceBoon( );
+	}
+	if ( kind == "item_medpac" ) {
+		return player.BotState( ).medpac;
+	}
+	if ( kind == "item_sentry_gun" ) {
+		return player.BotState( ).sentry;
+	}
+	const int slot = player.ArenaItemSlot( kind );
+	if ( !slot ) {
+		return true;
+	}
+	if ( kind[ 0 ] == 'w' ) {
+		return ( player.inventory.weapons & ( 1 << slot ) ) != 0;
+	}
+	return player.WeaponReserve( slot ) > 10;
 }
 
 float TotalTrailDistance( int start, int end ) {
@@ -60,7 +114,10 @@ float TotalTrailDistance( int start, int end ) {
 int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 	navigation_t &state	  = navigation[ self->entityNumber ];
 	const int	  spawnId = gameLocal.GetSpawnId( self );
-	if ( state.spawnId != spawnId || state.randomNavTime < gameLocal.time ) {
+	const idDict *profile = jkxBotPersonality::Find( gameLocal.userInfo[ self->entityNumber ].GetString( "ui_name" ) );
+	if ( profile && profile->GetInt( "camper" ) == 2 ) {
+		state.randomNav = false;
+	} else if ( state.spawnId != spawnId || state.randomNavTime < gameLocal.time ) {
 		state.spawnId		= spawnId;
 		state.randomNav		= gameLocal.random.RandomInt( 10 ) < 4;
 		state.randomNavTime = gameLocal.time + 5000 + gameLocal.random.RandomInt( 10001 );
@@ -72,8 +129,13 @@ int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 	int desiredIndex = -1;
 	for ( int i = 0; i < trail.Num( ); i++ ) {
 		const waypoint_t &wp = trail[ i ];
-		if ( !( wp.flags & WPFLAG_GOALPOINT ) || wp.weight <= highestWeight ) {
+		if ( !( wp.flags & WPFLAG_GOALPOINT ) || wp.weight <= highestWeight ||
+			 BotHasAssociated( *static_cast<jkxMultiplayerPlayer *>( self ), wp ) ) {
 			continue;
+		}
+		if ( bot_debug.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_BOT_ELIGIBLE slot=%d wp=%d item=%s\n", self->entityNumber, i,
+							  botManager.GetItems( )[ wp.item ]->spawnArgs.GetString( "arena_item" ) );
 		}
 		const int distance = static_cast<int>( TotalTrailDistance( current, i ) );
 		if ( distance < 0 ) {
@@ -159,7 +221,14 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 	if ( !trail.Num( ) ) {
 		return false;
 	}
-	const int current = GetNearestVisibleWP( self );
+	if ( !self->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return false;
+	}
+	if ( bot_debug.GetInteger( ) ) {
+		gameLocal.Printf( "JKX_BOT_SEARCH slot=%d\n", self->entityNumber );
+	}
+	AssociateItems( self );
+	const int current = NearestVisible( self, self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ), 800, false );
 	if ( current < 0 ) {
 		return false;
 	}

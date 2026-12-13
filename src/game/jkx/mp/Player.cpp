@@ -1930,6 +1930,19 @@ void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 	}
 }
 
+int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item ) {
+	if ( item == "weapon_blaster" || item == "ammo_blaster" ) {
+		return 1;
+	}
+	if ( item == "weapon_bowcaster" || item == "ammo_powercell" ) {
+		return 4;
+	}
+	if ( item == "weapon_repeater" || item == "ammo_metallic_bolts" ) {
+		return 5;
+	}
+	return item == "weapon_flechette" ? 7 : 0;
+}
+
 bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 	if ( !gameLocal.isServer || health <= 0 || spectating ||
 		 ( gameLocal.gameType == GAME_DM && args.GetBool( "notfree" ) ) ||
@@ -1959,16 +1972,8 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		}
 		inventory.armor = Min( limit, inventory.armor + ( count ? count : ( large ? 100 : 25 ) ) );
 	} else {
-		int slot = 0;
-		if ( item == "weapon_blaster" || item == "ammo_blaster" ) {
-			slot = 1;
-		} else if ( item == "weapon_bowcaster" || item == "ammo_powercell" ) {
-			slot = 4;
-		} else if ( item == "weapon_repeater" || item == "ammo_metallic_bolts" ) {
-			slot = 5;
-		} else if ( item == "weapon_flechette" ) {
-			slot = 7;
-		} else {
+		const int slot = ArenaItemSlot( item );
+		if ( !slot ) {
 			return false;
 		}
 		const bool isWeapon = item[ 0 ] == 'w';
