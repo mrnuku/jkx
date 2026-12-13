@@ -947,6 +947,42 @@ def publish_presentation(members):
     promote_scene(PROFILE / "jkx", RUNTIME / "jkx", outputs, previous, receipt)
 
 
+def campaign_assets(base, run, task, *options):
+    """Promote only a completed native batch to the existing converter profile."""
+    game = PROFILE / "jkx"
+    batch = game / "q3campaign"
+    if batch.resolve() != batch or (batch.exists() and any(p.is_file() or p.is_symlink() for p in batch.rglob("*"))):
+        raise FileExistsError(batch)
+    command = ["+jkxQ3Convert", "--title", "jk3", "campaign-assets", str(base), task, *options, "+quit"]
+    log = run("academy-" + task, command)
+    keys = re.findall(r"jkxQ3Convert: campaign output ([\w./-]+)", log)
+    if f"jkxQ3Convert: Academy campaign export complete {task}" not in log or not keys:
+        raise ValueError(f"Incomplete native campaign export {task}")
+    if len(set(k.casefold() for k in keys)) != len(keys):
+        raise ValueError("Duplicate campaign assets")
+    for key in keys:
+        if not (batch / key).resolve().is_relative_to(batch) or (game / key).resolve() != game / key:
+            raise ValueError(key)
+        require_file(batch / key)
+        if (game / key).exists():
+            raise FileExistsError(game / key)
+    for key in keys:
+        (game / key).parent.mkdir(parents=True, exist_ok=True)
+        (batch / key).rename(game / key)
+    return keys
+
+
+def publish_campaign(base, run, task, filename):
+    receipt = ROOT / ".tmp/jkx" / filename
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    keys = campaign_assets(base, run, task)
+    for key in keys:
+        dest = RUNTIME / "jkx" / key
+        if dest.resolve() != dest or (dest.exists() and sha256(dest.read_bytes()).hexdigest() != previous.get(key)):
+            raise FileExistsError(dest)
+    promote_scene(PROFILE / "jkx", RUNTIME / "jkx", keys, previous, receipt)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -1054,21 +1090,7 @@ def main():
             publish_cast(base, members, run, students_only=True)
         return
     if args.step == "environment":
-        from yavin_effects import generate
-        receipt = ROOT / ".tmp/jkx/yavin-env.json"
-        previous = json.loads(receipt.read_text()) if receipt.exists() else {}
-        assets = generate(members, read_member)
-        game = PROFILE / "jkx"
-        for key in assets:
-            dest = RUNTIME / "jkx" / key
-            if (game / key).exists() or (game / key).resolve() != game / key or dest.resolve() != dest:
-                raise FileExistsError(key)
-            if dest.exists() and sha256(dest.read_bytes()).hexdigest() != previous.get(key):
-                raise FileExistsError(dest)
-        for key, payload in assets.items():
-            (game / key).parent.mkdir(parents=True, exist_ok=True)
-            (game / key).write_bytes(payload)
-        promote_scene(game, RUNTIME / "jkx", sorted(assets), {}, receipt)
+        publish_campaign(base, run, "environment", "yavin-env.json")
         return
     if args.step == "voice":
         publish_rosh_voice(base, members, run)
