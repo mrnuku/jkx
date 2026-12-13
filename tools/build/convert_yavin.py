@@ -892,7 +892,10 @@ def main():
         return
     if args.step == "character-bindings":
         # Refresh only generated declarations. Maps and baked products have other owners.
-        for task, filename in (("jaden", "yavin1-published.json"), ("cast", "yavin-cast.json")):
+        for task, filename in (
+            ("jaden", "yavin1-published.json"), ("cast", "yavin-cast.json"),
+            ("rosh_penin", "rosh-published.json"), ("academy_reborn", "yavin1-published.json"),
+        ):
             receipt = ROOT / ".tmp/jkx" / filename
             previous = json.loads(receipt.read_text())
             keys = campaign_assets(base, run, task)

@@ -262,3 +262,7 @@ G_TouchTriggersLerped runs even with stationary Academy actors. Passive cinemati
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
 
 Academy humanoids terminate at ltalus and rtalus. The native walk solver samples those joints on rigs without toe joints after validating hip, knee and ankle ancestry. Cinematic roles keep authored leg motion.
+
+### Academy humanoid skeleton qualification
+
+Rosh and Academy Reborn request native terrain placement through the same validated walk_ik declaration used by playable Jaden. Cinematic NPCs retain scripted movement. The staged fixture compares joint names and parents for 33 roles, 25 meshes and 1,393 distinct MD5 animation files including 1,417 library aliases. This establishes skeletal compatibility only. Ragdoll definitions remain absent.
