@@ -95,7 +95,8 @@ struct materialStage_t {
 	bool				  constantAlpha			= false;
 	bool				  detail				= false;
 	bool				  environment			= false;
-	bool			sourceLightingDiffuse = false;
+	bool				  sourceLightingDiffuse							= false;
+	bool				  entityTint									= false;
 	bool				  sourceAlphaSpecular							= false;
 	bool				  surfaceSprites								= false;
 	float				  portalFadeDistance							= 0;

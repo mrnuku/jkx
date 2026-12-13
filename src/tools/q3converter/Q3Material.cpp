@@ -437,6 +437,7 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				} else if ( rgb && ( source.Equal( cursor, "lightingdiffuse" ) ||
 									 ( settings.actorFill && source.Equal( cursor, "lightingdiffuseentity" ) ) ) ) {
 					stage.sourceLightingDiffuse = true;
+					stage.entityTint			= source.Equal( cursor, "lightingdiffuseentity" );
 					++approximations;
 				} else if ( !rgb && source.Equal( cursor, "lightingspecular" ) ) {
 					stage.sourceAlphaSpecular = true;
@@ -1982,6 +1983,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			}
 			if ( stage.inverseVertexColor ) {
 				out.Text( "inverseVertexColor\n" );
+			}
+			if ( stage.entityTint ) {
+				out.Text( "red parm0\ngreen parm1\nblue parm2\n" );
 			}
 			if ( stage.rgbWave.kind != materialWave_t::NONE ) {
 				out.Text( "rgb " );
