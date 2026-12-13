@@ -196,6 +196,9 @@ def main():
             assert counts["bots"] == args.names
         if client:
             remote = capture.read_text(errors="replace")
+            assert "loading 'materials/portable_shield.mtr'" in remote
+            assert "Couldn't load image: jk2mp/portable_shield" not in remote
+            assert "file sound/jk2mp_voices.sndshd" not in remote
             check_item_poses(remote)
             assert "ERROR:" not in remote and "disconnected from server" not in remote
             assert re.search(rf"JKX_MOVE client={args.bots} .*frame=\d+", remote)

@@ -418,11 +418,11 @@ Five Release JKX native tests passed including the variant assertions. The [stag
 
 ## Imperial Labs FFA inventory
 
-Outcast ClientSpawn selects Bryar when allowed and adds saber or baton by proficiency. Ordinary DM now starts from that loadout with 100 blaster rounds. The synthetic prediction world explicitly selects the full arsenal. The native item touch path admits health, shields, ammo, weapons, sentry, bacta and temporary Force Boon. Boon recovery is server-side and needs client reconciliation checks. Portable shield and seeker use remain missing.
+Outcast ClientSpawn selects Bryar when allowed and adds saber or baton by proficiency. Ordinary DM now starts from that loadout with 100 blaster rounds. The synthetic prediction world explicitly selects the full arsenal. The native item touch path admits health, shields, ammo, weapons, sentry, bacta and temporary Force Boon. Boon recovery is server-side and needs client reconciliation checks. At this stage portable shield and seeker use were missing. See the later deployment findings below.
 
 ## Outcast FFA roster
 
-The dedicated server selects Outcast names from native declarations and resolves per-bot Force ranks before starting gear. Existing Q4 slot allocation and userinfo publication remain in charge. The network player model still comes from player_outcast_mp. Source asset availability does not verify remote visual identity.
+The dedicated server selects Outcast names from native declarations and resolves per-bot Force ranks before starting gear. Existing Q4 slot allocation and userinfo publication remain in charge. Before the roster body import the network player model came from player_outcast_mp. Source asset availability does not verify remote visual identity.
 
 Outcast DM bot commands preserve Q4's impulse edge protocol. The dedicated server allocates slots, evaluates movement, handles respawn and submits the command. No client prediction or wire fields were added.
 
@@ -479,3 +479,24 @@ The game-side bot crosswalk now accounts for 180 indexed definitions. Two bounde
 ## Retail bot voice selection
 
 CG_LoadClientInfo resolves a model-specific sounds.cfg or the model name, with the corresponding generic male or female fallback per missing cue. ExportBotVoice produced 28 voice profiles, 308 shader bindings and 367 distinct WAV samples. jkxMultiplayerPlayer loads the network character profile on spawn. Quoting shader names corrected the declaration parser for hyphenated identities. The muted sessions verify declaration loading only. Audible mixing and individual cue consumers remain unverified.
+
+## Imperial Labs FFA trials, 2026-12-13
+
+The six runs used the staged dedicated server, the converted 214-point trail and the one-bounce maximum-detail grid. Each measured at least 18,750 server ticks. The counts cover the full server log including client join time. Impaired runs included one idle human client in play, with 15 ms jitter and 2% packet loss. Death notifications include that client's deaths. No result here establishes parity by win rate.
+
+| Bots | Client delay | Pickups | Shots | Saber hit records | Cast records | Deaths | Chat |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Desann, Reelo before steering change | 100 ms | 65 | 83 | 23 | 8 | 15 | 9 |
+| Desann, Reelo after steering change | 100 ms | 68 | 88 | 39 | 3 | 17 | 5 |
+| Luke, Chiss | dedicated only | 44 | 22 | 14 | 12 | 6 | 4 |
+| Desann, Reelo, Kyle, Chiss | dedicated only | 71 | 109 | 150 | 26 | 41 | 21 |
+| Tavion, Jan, Galak, Lando | 150 ms | 84 | 272 | 181 | 22 | 49 | 12 |
+| Luke, Reborn, Reelo, Krussk | dedicated only | 81 | 85 | 169 | 28 | 40 | 16 |
+
+- The first two runs counted 263 and 64 positive jump inputs respectively. Different engagements prevent a controlled comparison. The four later runs included the directed shortcut and pickup presentation changes. The harness checked accepted shortcuts against authored edges and the remaining trail distance.
+- In the first four-bot run Chiss stayed within 64 horizontal units for 10.5 seconds around frames 4785–5443. The trace shows swings, a clash, an elevation change and death at 85,376 ms. That interval includes combat. Separately, repeated searches for points 37, 87 and 170 sometimes ended after the native 12-second goal deadline. Two runs returned to trail point 80 near y=1196 while trying to reach 87 near y=990. These goals also succeeded on other attempts. Route persistence and recovery remain partial.
+- The six long runs predate portable deployment, retreat and alternate fire. A later four-bot 65-second check at 100 ms logged 44 retreat choices, 23 pickups, 13 shots, 26 saber hit records and nine deaths. At frame 3057 the server accepted slot zero's alternate Bowcaster input, consuming five rounds and creating one projectile.
+- Client transforms sampled 480 ms apart covered 15 types. Ten stayed fixed including all three ammo types. Four weapons and Force Boon rotated from 50.6 to 135.0 degrees. This matches the retail period of 2,048 ms. Measured blaster ammo bottom was 0.02 units above the floor. The sentry model bounds extended about eight units below the floor and instant health about three. Bounds alone do not establish mesh penetration. Client join emitted transient NULL joint warnings for weapon world models, including the pistol. Exact ownership remains unresolved.
+- In the hyphenated roster check SP-597 collected a portable shield at 12,192 ms and requested it at 36,544 ms. The server created a 270 by 198 field at 37,056 ms. The initial client lacked its packaged material. After adding the declaration to the Meson package, the staged PK4 matched the source bytes and the client loaded the material in a 45-second 100 ms run. That run did not deploy another field. Deployment damage, owner passage, seeker combat, Force Boon reconciliation, audible voices and the complete roster in remote play still need qualification.
+
+Reproduce with [the bot harness](../../tools/tests/jkx_mp_bots.py), passing the installed Q4 directory, secondary display x coordinate, bot count, names and `--seconds 300`. Add `--observe --latency 150` for the connected trial. Roster and item conversion remain in the native tool. The replay fixtures retain their explicit arsenal. Team objectives, duel rotation and Academy bot dispatch are separate work.
