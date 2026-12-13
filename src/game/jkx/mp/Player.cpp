@@ -4,6 +4,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/SaberClash.h"
+#include "../weapon/ForcePresentation.h"
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
 #include "../weapon/DeployedCharge.h"
@@ -173,7 +174,48 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	scope.stopTime	= msg.ReadLong( );
 }
 
+jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
+	jkx::ClearForceArc( lightningLight );
+}
+
+void jkxMultiplayerPlayer::ClearLightning( ) {
+	jkx::ClearForceArc( lightningLight );
+	if ( lightningPresented && d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_ARC_STOP slot=%d time=%d light=%d\n", entityNumber, gameLocal.time, lightningLight );
+	}
+	lightningPresented = false;
+	lightningFrame	   = -1;
+}
+
+void jkxMultiplayerPlayer::Present( ) {
+	idPlayer::Present( );
+	if ( !gameLocal.isNewFrame || lightningFrame == gameLocal.framenum ) {
+		return;
+	}
+	if ( !predicted.lightningUntil || predicted.lightningUntil <= GestureTime( ) || health <= 0 || spectating ||
+		 IsHidden( ) || !gameLocal.GetLocalPlayer( ) ) {
+		ClearLightning( );
+		return;
+	}
+	lightningFrame = gameLocal.framenum;
+	const int rank = ForceRank( "force_lightning_level" );
+	if ( !lightningPresented ) {
+		lightningPresented = true;
+		const bool cue	   = jkx::PlayForceCue( *this, "snd_lightning" );
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_ARC_START slot=%d life=%d time=%d rank=%d cue=%d\n", entityNumber, predicted.life,
+							  gameLocal.time, rank, int( cue ) );
+		}
+	}
+	const int arcs = jkx::PresentPlayerArc( lightningLight, *this, rank );
+	if ( arcs && d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_ARC slot=%d time=%d arcs=%d light=%d\n", entityNumber, gameLocal.time, arcs,
+						  lightningLight );
+	}
+}
+
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	ClearLightning( );
 	lastClashTime			  = -1;
 	hasDetPackPlanted		  = false;
 	detPackCommandTime		  = 0;
@@ -331,6 +373,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		predictedTurnTime = 0;
 	}
 	if ( life != predicted.life ) {
+		ClearLightning( );
 		inventory.ammoPredictTime = 0;
 		bladeCommandTime		  = 0;
 		bladeImpulseSequence	  = 0;
@@ -1277,12 +1320,16 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 	}
 }
 
-const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
+int jkxMultiplayerPlayer::GestureTime( ) const {
 	// Incoming gestures first become visible at snapshot delivery. Follow the
 	// observed actor clock for presentation only, including a local counter.
-	const int now = gameLocal.isClient && ( int( predicted.hand ) >= 8 || !IsLocalClient( ) )
-						? gestureSnapshotTime + Max( 0, gameLocal.realClientTime - gestureReceivedTime )
-						: gameLocal.time;
+	return gameLocal.isClient && ( int( predicted.hand ) >= 8 || !IsLocalClient( ) )
+			   ? gestureSnapshotTime + Max( 0, gameLocal.realClientTime - gestureReceivedTime )
+			   : gameLocal.time;
+}
+
+const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
+	const int now = GestureTime( );
 	if ( predicted.lightningUntil > now || predicted.gripUntil > now ) {
 		return "BOTH_FORCEGRIP_HOLD";
 	}

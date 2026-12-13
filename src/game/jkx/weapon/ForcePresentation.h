@@ -2,18 +2,19 @@
 
 namespace jkx {
 
-inline void PlayForceCue( idEntity &caster, const char *key ) {
+inline bool PlayForceCue( idEntity &caster, const char *key ) {
 	if ( !gameLocal.isNewFrame ) {
-		return;
+		return false;
 	}
 	const idDict *assets = gameLocal.FindEntityDefDict( "force_assets", false );
 	const char	 *name	 = assets != NULL ? assets->GetString( key ) : "";
 	if ( *name != '\0' ) {
 		const idSoundShader *shader = declManager->FindSound( name, false );
 		if ( shader != NULL ) {
-			caster.StartSoundShader( shader, SND_CHANNEL_BODY3, 0, false, NULL );
+			return caster.StartSoundShader( shader, SND_CHANNEL_BODY3, 0, false, NULL );
 		}
 	}
+	return false;
 }
 
 inline bool FirstPersonForceView( idActor &actor ) {
@@ -134,14 +135,16 @@ inline void ClearForceArc( qhandle_t &lightHandle ) {
 	}
 }
 
-inline void PresentForceArc( qhandle_t &lightHandle, idActor &caster, const idVec3 &start, const idVec3 &end ) {
+inline int PresentForceArc( qhandle_t &lightHandle, idActor &caster, const idVec3 &start, const idVec3 &end,
+							int rank = -1 ) {
 	idVec3		direction = end - start;
 	const float distance  = direction.Normalize( );
 	if ( distance < 1.0f || g_perfTest_weaponNoFX.GetBool( ) ) {
 		ClearForceArc( lightHandle );
-		return;
+		return 0;
 	}
-	const bool wide		= caster.spawnArgs.GetInt( "force_lightning_level" ) >= 3;
+	const bool wide		= ( rank < 0 ? caster.spawnArgs.GetInt( "force_lightning_level" ) : rank ) >= 3;
+	int		   arcs		= 0;
 	const int  interval = wide ? 55 : 75;
 	const int  pulse	= gameLocal.time / interval;
 	if ( gameLocal.isNewFrame && ( lightHandle == -1 || pulse != gameLocal.previousTime / interval ) ) {
@@ -160,6 +163,7 @@ inline void PresentForceArc( qhandle_t &lightHandle, idActor &caster, const idVe
 					gameLocal.TracePoint( &caster, hit, start, tip, MASK_SHOT_BOUNDINGBOX, &caster );
 					tip = hit.endpos;
 				}
+				++arcs;
 				gameLocal.PlayEffect( effect, start, ( tip - start ).ToNormal( ).ToMat3( ), false, tip );
 			}
 		}
@@ -184,6 +188,25 @@ inline void PresentForceArc( qhandle_t &lightHandle, idActor &caster, const idVe
 	} else {
 		gameRenderWorld->UpdateLightDef( lightHandle, &light );
 	}
+	return arcs;
+}
+
+inline int PresentPlayerArc( qhandle_t &lightHandle, idPlayer &caster, int rank ) {
+	const idVec3 eye	 = caster.GetEyePosition( );
+	const idMat3 aimAxis = caster.viewAngles.ToMat3( );
+	const float	 range	 = rank >= 3 ? 512.0f : 2048.0f;
+	trace_t		 aim;
+	gameLocal.TracePoint( &caster, aim, eye, eye + aimAxis[ 0 ] * range, MASK_SHOT_BOUNDINGBOX, &caster );
+
+	idVec3 start = eye;
+	jkx::ForceHandOrigin( caster, start );
+	// The visual offset must not put the emitter or its arc through a wall.
+	trace_t offset;
+	gameLocal.TracePoint( &caster, offset, eye, start, MASK_SHOT_BOUNDINGBOX, &caster );
+	start = offset.endpos;
+	trace_t arc;
+	gameLocal.TracePoint( &caster, arc, start, aim.endpos, MASK_SHOT_BOUNDINGBOX, &caster );
+	return PresentForceArc( lightHandle, caster, start, arc.endpos, rank );
 }
 
 } // namespace jkx

@@ -420,19 +420,5 @@ void idPlayer::PresentJK2ForceLightning( ) {
 		FreeJK2ForceLightning( );
 		return;
 	}
-	const idVec3 eye	 = GetEyePosition( );
-	const idMat3 aimAxis = viewAngles.ToMat3( );
-	const float	 range	 = spawnArgs.GetInt( "force_lightning_level" ) >= 3 ? 512.0f : 2048.0f;
-	trace_t		 aim;
-	gameLocal.TracePoint( this, aim, eye, eye + aimAxis[ 0 ] * range, MASK_SHOT_BOUNDINGBOX, this );
-
-	idVec3 start = eye;
-	jkx::ForceHandOrigin( *this, start );
-	// The visual offset must not put the emitter or its arc through a wall.
-	trace_t offset;
-	gameLocal.TracePoint( this, offset, eye, start, MASK_SHOT_BOUNDINGBOX, this );
-	start = offset.endpos;
-	trace_t arc;
-	gameLocal.TracePoint( this, arc, start, aim.endpos, MASK_SHOT_BOUNDINGBOX, this );
-	jkx::PresentForceArc( jk2ForceLightningHandle, *this, start, arc.endpos );
+	jkx::PresentPlayerArc( jk2ForceLightningHandle, *this, spawnArgs.GetInt( "force_lightning_level" ) );
 }

@@ -13,6 +13,10 @@ entityDef damage_lightning_mp {
 entityDef player_outcast_mp {
 	"inherit" "player_kyle_saber"
 	"spawnclass" "jkxMultiplayerPlayer"
+	"def_force_assets" "force_assets"
+	"def_damage_lightning" "damage_lightning_mp"
+	"fx_force_arc" "effects/jk2/force_arc"
+	"mtr_force_arc" "lights/charge"
 	"joint_neckLean" "cervical"
 	"saber_offense" "3"
 	"saber_throw" "3"
