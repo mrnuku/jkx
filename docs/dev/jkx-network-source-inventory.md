@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Explosive cooldown ownership
+
+Slots 8–11 append one JK2MP shot-validity bit alongside the alternate-fire bit. A no-ammo switch can advance the deadline independently. Previously the observer received a valid detonation at snapshot 35728 with deadline 36112 and then dropped it at predicted time 36112. The snapshot clock now tests freshness once. The receiver deduplicates by deadline. Use matching JKX game modules on both ends.
+
 ## Authoritative JK2MP charge mounts
 
 The JKX charge subclass appends a mounted bit and, while attached, the server arming deadline and native compressed world quaternion (129 bits total). Particle snapshots already carry the origin. First visibility can occur after impact, so synchronized JK2MP launches reapply the received physics after launch initialization. The base payload and campaign saves are unchanged. Both endpoints require the updated JKX module.

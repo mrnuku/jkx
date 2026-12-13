@@ -224,9 +224,11 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteLong( weapon ? weapon->GetNextAttackTime( ) : 0 );
 	msg.WriteBits( jkxDeployedCharge::HasDetPacks( this, "weapon_detpack" ), 1 );
 	if ( jkxWeapon::ReplicatesShot( GetCurrentWeapon( ) ) ) {
-		msg.WriteBits( weapon && weapon->IsType( jkxWeapon::Type ) &&
-						   static_cast<const jkxWeapon *>( weapon )->AlternateShot( ),
-					   1 );
+		const jkxWeapon *gun =
+			weapon && weapon->IsType( jkxWeapon::Type ) ? static_cast<const jkxWeapon *>( weapon ) : NULL;
+		// A dry switch also writes nextAttackTime but must never emit a shot.
+		msg.WriteBits( gun && gun->ShotCooldown( ), 1 );
+		msg.WriteBits( gun && gun->AlternateShot( ), 1 );
 	}
 	msg.WriteLong( NetworkChargeStart( weapon ) );
 	msg.WriteLong( weaponChargeSubtractTime );
@@ -278,6 +280,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( acceptDetPack ) {
 		hasDetPackPlanted = planted;
 	}
+	const bool shotCooldown	 = jkxWeapon::ReplicatesShot( slot ) && msg.ReadBits( 1 ) != 0;
 	const bool alternateShot = jkxWeapon::ReplicatesShot( slot ) && msg.ReadBits( 1 ) != 0;
 	const int chargeStart = msg.ReadLong( );
 	const int subtractTime = msg.ReadLong( );
@@ -312,8 +315,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 							  weapon->GetNextAttackTime( ), deadline );
 		}
 		weapon->nextAttackTime = deadline;
-		if ( !IsLocalClient( ) && jkxWeapon::ReplicatesShot( slot ) && deadline > snapshotTime &&
-			 weapon->IsType( jkxWeapon::Type ) ) {
+		if ( !IsLocalClient( ) && shotCooldown && deadline > snapshotTime && weapon->IsType( jkxWeapon::Type ) ) {
 			static_cast<jkxWeapon *>( weapon )->ReceiveShot( deadline, alternateShot );
 		}
 		// Never resurrect a released trigger from a late snapshot. Only correct a live hold.

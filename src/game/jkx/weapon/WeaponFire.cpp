@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "WeaponFire.h"
+#include "DeployedCharge.h"
 #include "../mp/Player.h"
 #include "../jk2mp/Charge.h"
 #include "ArsenalPickupPolicy.h"
@@ -434,10 +435,27 @@ void jkxWeaponFire::ShotShaderParms( idEntity &model, float diversity ) {
 static bool SelectReplacement( idPlayer &player, int index ) {
 	const char *name = jkx::GiveWeaponName( index );
 	const int	slot = player.CanSelectWeapon( name );
-	if ( slot < 0 || !player.inventory.HasAmmo( name ) ) {
+	if ( slot < 0 ) {
 		return false;
 	}
 	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		const jkx::weapon_t weapon = static_cast<jkx::weapon_t>( index );
+		const int			cost   = Min( jkxWeaponFire::Profile( weapon, false ).energyPerShot,
+										  jkxWeaponFire::Profile( weapon, true ).energyPerShot );
+		const bool			custom = reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ];
+		const bool			available =
+			custom ? player.spawnArgs.GetInt( reserve->ammoKey ) >= cost
+				   : player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( name ), cost ) != 0;
+		if ( !available && !jkxDeployedCharge::HasDetPacks( &player, name ) ) {
+			return false;
+		}
+		player.SelectWeapon( slot, false );
+		return true;
+	}
+	if ( !player.inventory.HasAmmo( name ) ) {
+		return false;
+	}
 	if ( reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ] ) {
 		const jkx::weapon_t weapon = static_cast<jkx::weapon_t>( index );
 		const int			cost   = Min( jkxWeaponFire::Profile( weapon, false ).energyPerShot,
@@ -451,6 +469,19 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 }
 
 void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		for ( int index = int( jkx::weapon_t::WP_DET_PACK ); index >= int( jkx::weapon_t::WP_SABER ); --index ) {
+			const jkx::weapon_t candidate = static_cast<jkx::weapon_t>( index );
+			if ( !jkx::AutoSwitchCandidate( candidate, empty, cg_autoswitch.GetInteger( ) == 1 ) ) {
+				continue;
+			}
+			if ( SelectReplacement( player, index ) ) {
+				return;
+			}
+		}
+		SelectReplacement( player, int( jkx::weapon_t::WP_STUN_BATON ) );
+		return;
+	}
 	for ( int index = int( jkx::weapon_t::WP_ROCKET_LAUNCHER ); index >= int( jkx::weapon_t::WP_SABER ); --index ) {
 		if ( index != int( empty ) && SelectReplacement( player, index ) ) {
 			return;

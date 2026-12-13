@@ -62,7 +62,7 @@ def launch(args, role, options, commands):
                     r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
                     win_xpos=args.x + (1320 if role == 'client2' else 0), win_ypos=80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
-    if args.deploy:
+    if args.deploy or args.packs:
         settings["developer"] = 1
         settings["g_debugWeapon"] = 1
     settings.update(options)
@@ -494,6 +494,26 @@ def run(args):
                                      f"waitMsec {args.rocket}", "echo AIM_RELEASE", "set in_presentationViewProbeZoom 0",
                                      "waitMsec 2400"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.packs:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == args.clients:
+                    commands.extend(["_impulse11", "waitMsec 1500"])
+                    for _ in range(5):
+                        commands.extend(["set in_presentationViewProbeAttack 1", "waitMsec 90",
+                                         "set in_presentationViewProbeAttack 0", "waitMsec 1400"])
+                    if args.clients == 2:
+                        # Packs deflected off the other player can land beside the thrower.
+                        # Clear the blast before testing the living player's replacement weapon.
+                        commands.extend(["set in_movementProbe _moveRight", "waitMsec 450",
+                                         'set in_movementProbe ""', "waitMsec 1200"])
+                    commands.extend(["_impulse1", "waitMsec 1500", "_impulse11", "waitMsec 1500",
+                                     "set in_presentationViewProbeAttack 1", "waitMsec 90",
+                                     "set in_presentationViewProbeAttack 0", "waitMsec 900",
+                                     "set in_presentationViewProbeZoom 1", "waitMsec 90",
+                                     "set in_presentationViewProbeZoom 0", "waitMsec 2100",
+                                     "set in_presentationViewProbeAttack 1", "waitMsec 90",
+                                     "set in_presentationViewProbeAttack 0", "waitMsec 1200"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.deploy:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == 2:
@@ -893,6 +913,43 @@ def run(args):
             check_rocket(log.read_text(errors="replace"), held, released,
                          (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace"), args.rocket)
             return
+        if args.packs:
+            slot = args.clients - 1
+            for trace in (log, path):
+                data = trace.read_text(errors="replace")
+                ammo = re.findall(rf"JKX_SHOT slot={slot} frame=\d+ weapon=11 alt=0 cost=1 remaining=(\d+)", data)
+                remote = re.findall(r"JKX_DETPACK_REMOTE count=(\d+) ammo=(\d+)", data)
+                print(trace, ammo, remote)
+                if ammo != list("43210") or remote != [("5" if trace == log else "0", "0")]:
+                    raise RuntimeError("Last pack could not be detonated")
+                before, after = data.split("JKX_DETPACK_REMOTE", 1)
+                if trace == log:
+                    launches = re.findall(rf"JKX_LAUNCH slot={slot} weapon=11 spawn=(\d+)", before)
+                    mounts = re.findall(r"JKX_MOUNT spawn=(\d+)", before)
+                    if len(set(launches)) != 5 or sorted(launches) != sorted(mounts):
+                        raise RuntimeError(f"Lost pack before remote detonation: {launches} / {mounts}")
+                    if args.clients == 2:
+                        flight = before.split("weapon=11 alt=0 cost=1 remaining=4", 1)[1]
+                        health = set(re.findall(r"JKX_MOVE client=0 .* hp=(-?\d+)", flight))
+                        if health != {"100"}:
+                            raise RuntimeError(f"Premature damage on player contact: {health}")
+                before = before.rsplit("weapon=11 alt=0 cost=1 remaining=0", 1)[1]
+                if f"JKX_RESERVE slot={slot} " not in before:
+                    raise RuntimeError("Did not switch away from the empty detonator")
+                if not re.search(rf"JKX_TRIGGER slot={slot} frame=\d+ weapon=11 ammo=0 ", before):
+                    raise RuntimeError("Last pack was unavailable")
+                triggers = re.findall(rf"JKX_TRIGGER slot={slot} frame=(\d+) weapon=(\d+)", after)
+                following = [w for t, w in triggers if int(t) > int(triggers[0][0]) + 60]
+                if not following or set(following) != {"7"}:
+                    raise RuntimeError(f"No automatic switch after the last detonation: {following}")
+                if len(re.findall(rf"JKX_SHOT slot={slot} frame=\d+ weapon=7 alt=0 cost=10 remaining=390 ", after)) != 1:
+                    raise RuntimeError("Replacement weapon did not fire exactly once")
+            if args.clients == 2:
+                data = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+                cues = re.findall(r"WEAPON_CUE actor=\S+ weapon=weapon_detpack alt=(\d)", data)
+                if cues != ["0"] * 5 + ["1"] or "JKX_DETPACK_REMOTE" in data:
+                    raise RuntimeError(f"Incorrect observer remote feedback: {cues}")
+            return
         if args.deploy:
             observer = OUT / "client1/jkx/logs/prediction.log" if args.clients == 2 else None
             check_deployment(log, path, observer)
@@ -1033,6 +1090,7 @@ if __name__ == "__main__":
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--rocket", type=int, choices=(350, 680, 1700))
     scenario.add_argument("--deploy", action="store_true")
+    scenario.add_argument("--packs", action="store_true")
     scenario.add_argument("--arsenal", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")

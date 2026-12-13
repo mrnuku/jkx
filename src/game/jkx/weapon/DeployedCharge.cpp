@@ -146,6 +146,13 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 	idEntity *hit = collision.c.entityNum >= 0 && collision.c.entityNum < ENTITYNUM_MAX_NORMAL
 						? gameLocal.entities[ collision.c.entityNum ]
 						: NULL;
+	// Raven charge_stick leaves a pack in flight on contact with a player.
+	// Let the particle physics handle deflection without firing direct damage.
+	if ( state == LAUNCHED && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP &&
+		 spawnArgs.GetInt( "deploy" ) == 2 && hit && hit->IsType( idPlayer::Type ) ) {
+		hitTeleporter = false;
+		return false;
+	}
 	if ( state == LAUNCHED && collision.c.entityNum != ENTITYNUM_NONE &&
 		 ( hit == NULL || !hit->IsType( idActor::Type ) ) ) {
 		const idVec3 normal	 = collision.c.normal;

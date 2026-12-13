@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "Weapon.h"
+#include "DeployedCharge.h"
 #include "../jk2mp/Charge.h"
 
 CLASS_DECLARATION( rvWeapon, jkxWeapon )
@@ -29,6 +30,7 @@ void jkxWeapon::Restore( idRestoreGame *savefile ) {
 void jkxWeapon::PlayShot( bool altFire ) {
 	PlayAnim( ANIMCHANNEL_ALL, altFire ? "altfire" : "fire", 0 );
 	shotAnimating = true;
+	shotDeadline  = nextAttackTime;
 }
 
 void jkxWeapon::ReceiveShot( int deadline, bool alternate ) {
@@ -59,7 +61,7 @@ void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float powe
 		gameLocal.Printf( "JKX_FIRE_POSE slot=%d frame=%d weapon=%d alt=%d replay=%d\n", owner->entityNumber,
 						  gameLocal.framenum, owner->GetCurrentWeapon( ), altFire, !gameLocal.isNewFrame );
 	}
-	if ( AmmoAvailable( ) == 0 ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP && AmmoAvailable( ) == 0 ) {
 		const jkx::weapon_t fired = jkxWeaponFire::FromClass( GetClassname( ) );
 		if ( fired == jkx::weapon_t::WP_THERMAL || fired == jkx::weapon_t::WP_TRIP_MINE ) {
 			jkxWeaponFire::OutOfAmmoChange( *owner, fired );
@@ -131,11 +133,26 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 	// installs the cooldown. Only the authoritative release owns this pose.
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.isClient && !owner->IsLocalClient( ) &&
 		 ReplicatesShot( owner->GetCurrentWeapon( ) ) ) {
-		if ( pendingShot && gameLocal.time < remoteDeadline ) {
+		if ( pendingShot && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_REMOTE_CUE slot=%d weapon=%d time=%d deadline=%d alt=%d\n", owner->entityNumber,
+							  owner->GetCurrentWeapon( ), gameLocal.time, remoteDeadline, alternateShot );
+		}
+		// ReadFromSnapshot already checked freshness against the server clock.
+		// A predicted frame can be ahead by the entire cooldown.
+		if ( pendingShot ) {
 			PresentRemoteShot( alternateShot );
 			nextAttackTime = remoteDeadline;
 		}
 		pendingShot = false;
+		return SRESULT_WAIT;
+	}
+	// PM_Weapon keeps the empty detonator selectable until the last pack
+	// is gone, then requests a change even with both triggers released.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.time >= nextAttackTime &&
+		 owner->GetCurrentWeapon( ) == owner->GetIdealWeapon( ) && ReplicatesShot( owner->GetCurrentWeapon( ) ) &&
+		 AmmoAvailable( ) == 0 && !jkxDeployedCharge::HasDetPacks( owner, spawnArgs.GetString( "classname" ) ) ) {
+		jkxWeaponFire::OutOfAmmoChange( *owner, jkxWeaponFire::FromClass( GetClassname( ) ) );
+		nextAttackTime = gameLocal.time + 500;
 		return SRESULT_WAIT;
 	}
 	if ( !owner->GetHeldWeaponInput( altFire ) ) {
