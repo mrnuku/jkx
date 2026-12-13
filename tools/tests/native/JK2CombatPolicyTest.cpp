@@ -1,4 +1,10 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
+static_assert( !jkx::RetreatToItem( false, false, true, 400, 128 ) );
+static_assert( jkx::RetreatToItem( false, false, true, 401, 128 ) );
+static_assert( jkx::RetreatToItem( true, true, true, 399, 128 ) );
+static_assert( !jkx::RetreatToItem( false, true, true, 401, 128 ) );
+static_assert( !jkx::RetreatToItem( true, true, true, 127, 128 ) );
+static_assert( !jkx::RetreatToItem( true, false, false, 500, 128 ) );
 static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMP, 1, true, true, 0, 5 ) == jkx::campPose_t::crouch );
 static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMPSTAND, 2, true, false, 1, 4 ) == jkx::campPose_t::stand );
 static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMP, 1, true, false, 1, 5 ) == jkx::campPose_t::none );

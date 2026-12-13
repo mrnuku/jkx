@@ -23,6 +23,7 @@ public:
 	int	 chickenWussCalculationTime = 0;
 	bool runningToEscapeThreat		= false;
 	bool seekCover					= false;
+	bool retreatToItem				= false;
 	int	 saberThrowTime				= 0;
 	int useTime		   = 0;
 

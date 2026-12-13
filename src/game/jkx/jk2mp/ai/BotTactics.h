@@ -2,6 +2,15 @@
 
 // Raven ai_main.c. Slot numbers here are JKX inventory slots.
 namespace jkx {
+// GetIdealDestination preserves the chosen destination during the
+// chickenWussCalculationTime hold, unless close separation takes priority.
+constexpr bool RetreatToItem( bool previous, bool holding, bool retreat, float distance, int distChange ) {
+	if ( distance < distChange ) {
+		return false;
+	}
+	return holding ? previous : retreat && distance > 400;
+}
+
 constexpr int WPFLAG_JUMP			  = 0x10;
 constexpr int WPFLAG_DUCK			  = 0x20;
 constexpr int WPFLAG_SNIPEORCAMPSTAND = 0x800;
