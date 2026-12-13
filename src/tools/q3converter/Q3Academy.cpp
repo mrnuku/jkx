@@ -1,6 +1,7 @@
 // Academy campaign imports. Keep generated files out of the mounted asset paths
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"
+#include "Q3Icarus.h"
 #include "../../idlib/LangDict.h"
 
 namespace q3converter {
@@ -458,10 +459,453 @@ bool Script( const idCmdArgs &args, bool link ) {
 	return !output.IsEmpty( ) && WriteText( "lipsync/jk3_" + stem + "_captions.lipsync", output );
 }
 
+bool ReadLibrary( const idStr &actor, idDict &clips ) {
+	idStr index;
+	if ( !ReadGenerated( "models/jk3/" + actor + ".q3anims", index ) ) {
+		return false;
+	}
+	index.StripTrailingWhitespace( );
+	index.Strip( '"' );
+	if ( index.Find( "models/jk3/anims/" ) != 0 || index.Find( ".." ) >= 0 ) {
+		return false;
+	}
+	idLexer lex( lexerFlags );
+	if ( !lex.LoadFile( index ) ) {
+		return false;
+	}
+	idToken token;
+	while ( lex.ReadToken( &token ) ) {
+		if ( token == "clip" ) {
+			idToken name;
+			idToken path;
+			if ( !lex.ReadTokenOnLine( &name ) || !lex.ReadTokenOnLine( &path ) || path.Find( "models/jk3/" ) != 0 ||
+				 path.Find( ".." ) >= 0 ) {
+				return false;
+			}
+			clips.Set( name, path );
+		}
+		lex.SkipRestOfLine( );
+	}
+	return !lex.HadError( ) && clips.GetNumKeyVals( ) != 0;
+}
+
+bool BindClip( idStr &output, const char *name, const idStr &path ) {
+	if ( path.IsEmpty( ) || fileSystem->ReadFile( path, NULL ) <= 0 ) {
+		common->Warning( "jkxQ3Convert: missing %s animation %s", name, path.c_str( ) );
+		return false;
+	}
+	output += va( "anim %s \"%s\"\n", name, path.c_str( ) );
+	return true;
+}
+
+bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL ) {
+	const bool	cinematic = extras != NULL;
+	const bool	companion = !cinematic && actor == "rosh_penin";
+	const idStr mesh	  = "models/jk3/" + actor + ".md5mesh";
+	idDict		library;
+	if ( fileSystem->ReadFile( mesh, NULL ) <= 0 || !ReadLibrary( actor, library ) ) {
+		common->Warning( "jkxQ3Convert: missing mesh or clip table for %s", actor.c_str( ) );
+		return false;
+	}
+	out += "model " + role + "_model\n{\nmesh " + mesh + "\n";
+	if ( role != "jaden" ) {
+		out += "offset ( 0 0 24 )\n";
+	}
+	if ( cinematic || companion ) {
+		idStr model;
+		if ( !ReadGenerated( mesh, model ) || model.Find( "\n\"face\" " ) < 0 || model.Find( "\n\"jaw\" " ) < 0 ) {
+			return false;
+		}
+		out += "channel torso ( *lower_lumbar *Motion -*face )\nchannel legs ( *origin -*lower_lumbar -*Motion -*face "
+			   ")\nchannel head ( *face )\n";
+		const char *faces[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
+		for ( const char *face : faces ) {
+			if ( !BindClip( out, face, library.GetString( face ) ) ) {
+				return false;
+			}
+		}
+	} else {
+		out += "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
+	}
+	const char *aliases[][ 2 ] = { { "ik_pose", "BOTH_STAND1" }, { "idle", "BOTH_STAND1" },
+								   { "walk", "BOTH_WALK1" },	 { "run", "BOTH_RUN1" },
+								   { "pain", "BOTH_PAIN1" },	 { "death", "BOTH_DEATH1" } };
+	for ( const char *const( &entry )[ 2 ] : aliases ) {
+		const idStr alias = entry[ 0 ];
+		if ( cinematic && alias == "pain" ) {
+			continue;
+		}
+		idStr path = library.GetString( entry[ 1 ] );
+		if ( companion && ( alias == "run" || alias == "walk" ) ) {
+			path = "models/jk3/rosh_penin_" + alias + ".md5anim";
+		}
+		if ( !BindClip( out, alias, path ) ) {
+			return false;
+		}
+	}
+	if ( cinematic ) {
+		for ( int i = 0; i < extras->Num( ); ++i ) {
+			const idStr &name = ( *extras )[ i ];
+			idStr		 path = library.GetString( name );
+			if ( name.Find( "BOTH_CIN_" ) == 0 ) {
+				path = "models/jk3/cin_" + name + ".md5anim";
+				path.ToLower( );
+			}
+			if ( !BindClip( out, name, path ) ) {
+				return false;
+			}
+		}
+		out += "}\nentityDef " + role + "\n{\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n\"model\" \"" + role +
+			   "_model\"\n";
+		out += "\"health\" \"100\"\n"
+			   "\"team\" \"0\"\n"
+			   "\"cinematic\" \"1\"\n"
+			   "\"actor_fill_material\" \"1\"\n"
+			   "\"passive\" \"1\"\n"
+			   "\"ignore_enemies\" \"1\"\n"
+			   "\"behavior\" \"bs_cinematic\"\n"
+			   "\"neverDormant\" \"1\"\n"
+			   "\"weapon_none\" \"1\"\n"
+			   "\"mins\" \"-16 -16 0\"\n"
+			   "\"maxs\" \"16 16 64\"\n"
+			   "\"ik_numLegs\" \"0\"\n"
+			   "\"cinematic_hand_props\" \"1\"\n"
+			   "\"cinematic_datapad_model\" \"cin_datapad_model\"\n"
+			   "\"cinematic_hand_left_joint\" \"lhang_tag_bone\"\n"
+			   "\"cinematic_hand_left_offset\" \"0 0 0\"\n"
+			   "\"cinematic_hand_left_angles\" \"0 -90 0\"\n";
+		if ( role == "cin_tavion" ) {
+			out += "\"def_attach_scepter\" \"cin_tavion_scepter\"\n";
+		}
+		out += "}\n";
+		return true;
+	}
+	if ( companion ) {
+		if ( !BindClip( out, "ranged_attack", library.GetString( "BOTH_ATTACK2" ) ) ) {
+			return false;
+		}
+		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
+		if ( !BindClip( out, "BOTH_CIN_46", "models/jk3/yavin1b_cin_46.md5anim" ) ) {
+			return false;
+		}
+	}
+	out += "}\n";
+	if ( companion ) {
+		out += "model academy_pistol_model\n"
+			   "{\n"
+			   "mesh models/jk3/academy_pistol.md5mesh\n"
+			   "}\n"
+			   "entityDef academy_pistol_held\n"
+			   "{\n"
+			   "\"spawnclass\" \"idAnimatedEntity\"\n"
+			   "\"model\" \"academy_pistol_model\"\n"
+			   "\"weapon_attachment\" \"1\"\n"
+			   "\"noclipmodel\" \"1\"\n"
+			   "\"remove\" \"1\"\n"
+			   "\"joint\" \"rhang_tag_bone\"\n"
+			   "\"angles\" \"0 -90 0\"\n"
+			   "\"muzzle_attack\" \"bryar\"\n"
+			   "}\n"
+			   "entityDef rosh_penin_noforce\n"
+			   "{\n"
+			   "\"inherit\" \"humanoid_death\"\n"
+			   "\"spawnclass\" \"jkxNPC\"\n"
+			   "\"npc_class\" \"rebel\"\n"
+			   "\"voice_profile\" \"rosh\"\n"
+			   "\"aim\" \"1\"\n"
+			   "\"team\" \"0\"\n"
+			   "\"health\" \"100\"\n"
+			   "\"force_pull_level\" \"1\"\n"
+			   "\"use_aas\" \"aas32\"\n"
+			   "\"mins\" \"-16 -16 0\"\n"
+			   "\"maxs\" \"16 16 64\"\n"
+			   "\"weapon_none\" \"1\"\n"
+			   "\"pistol_attachment\" \"academy_pistol_held\"\n"
+			   "\"action_rangedAttack\" \"1\"\n"
+			   "\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+			   "\"action_rangedAttack_overrideLegs\" \"0\"\n"
+			   "\"def_attack_bryar\" \"bryar_player_projectile\"\n"
+			   "\"snd_footstep\" \"footstep_boot\"\n"
+			   "\"dismemberProbHead\" \"0\"\n"
+			   "\"dismemberProbArms\" \"0\"\n"
+			   "\"dismemberProbHands\" \"0\"\n"
+			   "\"dismemberProbWaist\" \"0\"\n"
+			   "\"dismemberProbLegs\" \"0\"\n";
+	} else if ( actor == "jaden" ) {
+		out += "entityDef player_jaden\n"
+			   "{\n"
+			   "\"inherit\" \"player_kyle_saber\"\n"
+			   "\"weapon_bits\" \"4\"\n"
+			   "\"current_weapon\" \"2\"\n"
+			   "\"force_jump_level\" \"0\"\n"
+			   "\"saber_throw\" \"1\"\n"
+			   "\"saber_offense\" \"1\"\n"
+			   "\"saber_defense\" \"1\"\n"
+			   "\"force_energy\" \"100\"\n";
+	} else {
+		out += "entityDef academy_reborn\n"
+			   "{\n"
+			   "\"inherit\" \"reborn\"\n"
+			   "\"force_speed_level\" \"1\"\n"
+			   "\"saber_offense\" \"1\"\n"
+			   "\"saber_defense\" \"1\"\n"
+			   "\"force_jump_level\" \"1\"\n";
+	}
+	out += "\"model\" \"" + actor +
+		   "_model\"\n\"title\" \"jk3\"\n\"terrain_foot_placement\" \"0\"\n\"ik_numLegs\" \"0\"\n\"ragdoll\" \"\"\n}\n";
+	return true;
+}
+
+bool Animations( assetSet_t &assets, bool students, idStrList &clips ) {
+	const char *scripts[] = { "opening",
+							  "intro",
+							  "intro2",
+							  "intro_skip",
+							  "intro_skip_b",
+							  "intro2_skip",
+							  "jedi_stud_leaning",
+							  "jedi_stud_sitting1",
+							  "jedi_stud_sitting2",
+							  "jedi_stud_standing" };
+	idStrList	cinematic;
+	for ( int i = students ? 6 : 0; i < ( students ? 10 : 6 ); ++i ) {
+		idList<byte> bytes;
+		icarusView_t view;
+		if ( !Source( assets, va( "scripts/yavin1/%s.ibi", scripts[ i ] ), bytes ) ||
+			 !view.Open( bytes.Ptr( ), bytes.Num( ) - 1, bspSettings_t( ), true ) ) {
+			return false;
+		}
+		int offset = icarusView_t::FIRST_INSTRUCTION;
+		for ( int j = 0; j < view.Count( ); ++j ) {
+			icarusInstruction_t op;
+			if ( !view.ReadInstruction( offset, op ) ) {
+				return false;
+			}
+			offset = op.nextOffset;
+			icarusMember_t member;
+			if ( op.opcode != ravenIcarus::ID_SET || !view.ReadMember( op, op.memberCount - 1, member ) ||
+				 !member.Text( ) ) {
+				continue;
+			}
+			idStr value = member.Text( );
+			value.ToUpper( );
+			if ( value.Find( "BOTH_CIN_" ) == 0 ) {
+				cinematic.AddUnique( value );
+			} else if ( value.Find( "BOTH_" ) == 0 ) {
+				clips.AddUnique( value );
+			}
+		}
+	}
+	clips.Sort( );
+	cinematic.Sort( );
+	clips.Append( cinematic );
+	return clips.Num( ) > 0;
+}
+
+bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role, const char *actor,
+			  idStr &jobs ) {
+	for ( int i = 0; i < sources.Num( ); ++i ) {
+		idList<byte> bytes;
+		if ( !Source( assets, sources[ i ].name, bytes ) ) {
+			return false;
+		}
+		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, sources[ i ].name,
+					 lexerFlags | LEXFL_ONLYSTRINGS );
+		idToken token;
+		while ( lex.ReadToken( &token ) ) {
+			if ( token.Icmp( role ) || !lex.CheckTokenString( "{" ) ) {
+				continue;
+			}
+			idStr model;
+			idStr skin = "model_default";
+			while ( lex.ReadToken( &token ) && token != "}" ) {
+				const bool player = !token.Icmp( "playerModel" );
+				if ( player || !token.Icmp( "customSkin" ) ) {
+					idStr value;
+					lex.ReadRestOfLine( value );
+					const int comment = value.Find( "//" );
+					if ( comment >= 0 ) {
+						value.CapLength( comment );
+					}
+					value.StripTrailingWhitespace( );
+					value.Strip( '"' );
+					if ( value.IsEmpty( ) || value.Find( ' ' ) >= 0 || value.Find( ".." ) >= 0 ) {
+						return false;
+					}
+					if ( player ) {
+						model = value;
+					} else {
+						skin = value;
+					}
+				}
+			}
+			if ( model.IsEmpty( ) || token != "}" ) {
+				return false;
+			}
+			idStr directory = "models/players/" + model + "/";
+			directory.ToLower( );
+			skin.ToLower( );
+			skin.Replace( "|", ".skin|" + directory );
+			jobs += "skeletal-skin " + directory + "model.glm models/players/_humanoid/_humanoid.gla " + directory +
+					skin + ".skin " + actor + " actor-fill\n";
+			return true;
+		}
+	}
+	common->Warning( "jkxQ3Convert: Academy npc definition missing %s", role );
+	return false;
+}
+
+bool Cast( assetSet_t &assets, bool students, bool plan ) {
+	idStrList clips;
+	if ( !Animations( assets, students, clips ) ) {
+		common->Warning( "jkxQ3Convert: no cinematic animation dependencies" );
+		return false;
+	}
+	idStr					 out;
+	idList<assetReference_t> sources;
+	if ( plan ) {
+		if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
+			return false;
+		}
+		for ( int i = 0; i < clips.Num( ); ++i ) {
+			if ( clips[ i ].Find( "BOTH_CIN_" ) == 0 ) {
+				idStr stem = "cin_" + clips[ i ];
+				stem.ToLower( );
+				out += "skeletal-clip models/players/rosh_penin/model.glm "
+					   "models/players/_humanoid_yavin1/_humanoid_yavin1.gla " +
+					   stem + " " + clips[ i ] + " anatomical\n";
+			}
+		}
+	} else if ( students ) {
+		out = "entityDef cin_student\n{\n\"spawn_variants\" \"12\"\n}\n";
+	} else {
+		out = "model cin_datapad_model\n"
+			  "{\n"
+			  "mesh models/jk3/cin_datapad.md5mesh\n"
+			  "}\n"
+			  "model cin_hilt_model\n"
+			  "{\n"
+			  "mesh models/jk3/cin_hilt_single_1.md5mesh\n"
+			  "}\n"
+			  "model cin_scepter_model\n"
+			  "{\n"
+			  "mesh models/jk3/cin_scepter.md5mesh\n"
+			  "}\n"
+			  "entityDef cin_tavion_scepter\n"
+			  "{\n"
+			  "\"inherit\" \"cinematic_hand_prop\"\n"
+			  "\"model\" \"cin_scepter_model\"\n"
+			  "\"joint\" \"lhang_tag_bone\"\n"
+			  "\"angles\" \"0 -90 0\"\n"
+			  "}\n";
+	}
+	const char *roles[] = { "luke", "tavion_scepter", "alora", "rebel", "jaden", "rosh_penin" };
+	const char *names[] = { "cin_luke", "cin_tavion", "cin_alora", "cin_rebel", "cin_jaden", "cin_rosh" };
+	const char *races[] = { "hf", "hm", "kdm", "rm", "tf", "zf" };
+	for ( int i = 0; i < ( students ? 12 : 6 ); ++i ) {
+		const idStr role   = students ? va( "jedi_%s%d", races[ i / 2 ], 1 + i % 2 ) : roles[ i ];
+		const idStr name   = students ? va( "cin_student_%d", i + 1 ) : names[ i ];
+		const bool	shared = !students && i >= 4;
+		if ( plan ) {
+			if ( !shared && !SkinJob( assets, sources, role, name, out ) ) {
+				return false;
+			}
+		} else if ( !Actor( name, shared ? role : name, out, &clips ) ) {
+			common->Warning( "jkxQ3Convert: failed to bind %s", name.c_str( ) );
+			return false;
+		}
+	}
+	if ( !students ) {
+		idList<byte> bytes;
+		if ( !Source( assets, "ext_data/sabers/single_1.sab", bytes ) ) {
+			return false;
+		}
+		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, "single_1.sab", lexerFlags | LEXFL_ONLYSTRINGS );
+		idToken token;
+		if ( !lex.SkipUntilString( "saberModel" ) || !lex.ReadToken( &token ) ||
+			 token.Icmp( "models/weapons2/saber_1/saber_1.glm" ) ) {
+			common->Warning( "jkxQ3Convert: invalid default hilt %s", token.c_str( ) );
+			return false;
+		}
+		if ( plan ) {
+			out += "skeletal-skin models/items/datapad.glm *default - cin_datapad\n"
+				   "skeletal-skin models/weapons2/saber_1/saber_1.glm *default - cin_hilt_single_1\n"
+				   "skeletal-skin models/weapons2/sith_scepter/sith_scepter_w.glm *default - cin_scepter\n";
+		}
+	}
+	if ( plan ) {
+		return WriteText( "jobs/cast.txt", out );
+	}
+	return WriteText( students ? "def/jk3_students.def" : "def/jk3_intro.def", out );
+}
+
+bool Voice( assetSet_t &assets ) {
+	idList<assetReference_t> files;
+	if ( !assets.List( "sound/chars/rosh/misc", ".mp3", files ) ) {
+		return false;
+	}
+	idStrList cues;
+	idDict	  groups;
+	idStr	  jobs;
+	for ( int i = 0; i < files.Num( ); ++i ) {
+		idStr path = files[ i ].name;
+		path.ToLower( );
+		idStr name = path;
+		name.StripPath( );
+		name.StripFileExtension( );
+		idStr cue = name;
+		if ( cue.Find( "pain" ) != 0 ) {
+			while ( !cue.IsEmpty( ) && idStr::CharIsNumeric( cue[ cue.Length( ) - 1 ] ) ) {
+				cue.CapLength( cue.Length( ) - 1 );
+			}
+		}
+		if ( cue == "jchase" ) {
+			cue = "chase";
+		} else if ( cue == "jlost" ) {
+			cue = "lost";
+		} else if ( cue == "jdetected" ) {
+			cue = "battle";
+		}
+		if ( cue.IsEmpty( ) ) {
+			return false;
+		}
+		const idStr stem = "rosh_" + name;
+		cues.AddUnique( cue );
+		groups.Set( cue, idStr( groups.GetString( cue ) ) + "sound/jk3/" + stem + ".wav\n" );
+		jobs += "sound " + path + " " + stem + "\n";
+	}
+	const char *required[] = { "death", "anger", "pain100", "ffwarn", "combat" };
+	for ( const char *key : required ) {
+		if ( !groups.FindKey( key ) ) {
+			return false;
+		}
+	}
+	cues.Sort( );
+	idStr definition = "entityDef voice_rosh\n{\n";
+	idStr shaders;
+	for ( int i = 0; i < cues.Num( ); ++i ) {
+		const idStr shader = "jk3/npc/rosh/" + cues[ i ];
+		definition += "\"" + cues[ i ] + "\" \"" + shader + "\"\n";
+		shaders += shader + "\n{\nminDistance 80\nmaxDistance 1200\n" + groups.GetString( cues[ i ] ) + "}\n";
+	}
+	return WriteText( "def/jk3_rosh_voice.def", definition + "}\n" ) && WriteText( "sound/jk3_rosh.sndshd", shaders ) &&
+		   WriteText( "jobs/voice.txt", jobs );
+}
+
 } // namespace
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
+	if ( task == "jaden" || task == "rosh_penin" || task == "academy_reborn" ) {
+		idStr definition;
+		return Actor( task, task, definition ) && WriteText( "def/jk3_" + task + ".def", definition );
+	}
+	if ( task == "cast" || task == "students" || task == "cast-plan" || task == "students-plan" ) {
+		return Cast( assets, task.Find( "students" ) == 0, task.Find( "-plan" ) > 0 );
+	}
+	if ( task == "voice" ) {
+		return Voice( assets );
+	}
 	if ( task == "presentation" ) {
 		return Presentation( assets );
 	}
