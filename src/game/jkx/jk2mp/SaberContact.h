@@ -64,6 +64,12 @@ constexpr bool SaberClashWound( saberContact_t contact, int damage, int style, i
 	return contact == saberContact_t::CLASH && damage > 5 && defense <= style;
 }
 
+// A veto covers the initiating command even if the windup has already
+// advanced into a strike. It cannot cancel a later press or a server reaction.
+constexpr bool SaberAttackDenied( bool rejected, int incoming, int command, int attack ) {
+	return rejected && incoming <= LS_READY && attack >= 0 && command >= attack;
+}
+
 // A late predicted recovery can start after its authoritative snapshot.
 // Only the same overlapping return or transition can correct that clock.
 constexpr bool SaberRecoveryCorrection( int incoming, int end, saberMoveName_t current, int localStart ) {

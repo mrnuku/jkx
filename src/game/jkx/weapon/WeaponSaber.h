@@ -41,7 +41,7 @@ public:
 	void StopSwing( );
 	void QueueNetworkGuard( jkx::saberMoveName_t move, int time );
 	void WriteHeldMove( idBitMsgDelta &msg ) const;
-	static void ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime );
+	static void ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime, bool rejected );
 	void InterruptMoveForForceThrow( );
 	bool ToggleSaber( ) override;
 	void ExtinguishForMeditation( );
@@ -126,6 +126,7 @@ private:
 	int					 lastStationaryTime = -1000;
 	jkxSaberMoveController saberMoves;
 	int					   recoveryStrikeStart	 = -1;
+	int					   attackCommandTime	 = -1;
 	int					 nextContactTime	   = 0;
 	int					 travelStart		= 0;
 	int					 travelDuration		= 1;

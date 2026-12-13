@@ -1367,7 +1367,7 @@ void jkxWeaponSaber::WriteHeldMove( idBitMsgDelta &msg ) const {
 	msg.WriteFloat( owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->GetPlaybackRate( ) );
 }
 
-void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime ) {
+void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime, bool rejected ) {
 	const bool locked =
 		jkxSaberMoveController::ReadLock( msg, saber ? &saber->saberMoves : NULL, saber ? saber->owner : NULL );
 	const int	index = msg.ReadBits( 8 );
@@ -1384,6 +1384,10 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 						  index, start, end, saber->saberMoves.Current( ), saber->saberMoves.StartTime( ) );
 	}
 	if ( locked || !saber || !saber->owner || index >= jkx::LS_MOVE_MAX || style == 0 ) {
+		return;
+	}
+	if ( jkx::SaberAttackDenied( rejected, index, snapshotTime, saber->attackCommandTime ) ) {
+		saber->StopSwing( );
 		return;
 	}
 	const bool recovery =
@@ -1453,6 +1457,7 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 }
 
 void jkxWeaponSaber::StopSwing( ) {
+	attackCommandTime	= -1;
 	recoveryStrikeStart = -1;
 	if ( owner && owner->spawnArgs.GetInt( "saberPainPose" ) == actorAttack && actorAttack != 0 ) {
 		owner->spawnArgs.Delete( "saberPainPose" );
@@ -2207,6 +2212,9 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 								  gameLocal.time >= owner->spawnArgs.GetInt( "roll_until" ) &&
 								  gameLocal.time >= owner->spawnArgs.GetInt( "takeoff_until" ) &&
 								  gameLocal.time >= owner->spawnArgs.GetInt( "landing_until" );
+	const bool beginAttack = gameLocal.isClient && owner->IsLocalClient( ) &&
+							 ( event == jkxSaberMoveController::JUMP_ATTACK ||
+							   ( event == jkxSaberMoveController::ADVANCE && saberMoves.Current( ) == jkx::LS_READY ) );
 	const int strikeStart =
 		gameLocal.isClient && owner->IsLocalClient( ) && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE
 			? saberMoves.StartTime( )
@@ -2221,6 +2229,11 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 							 return true;
 						 } );
 	if ( started ) {
+		if ( beginAttack ) {
+			attackCommandTime = gameLocal.time;
+		} else if ( event != jkxSaberMoveController::ADVANCE ) {
+			attackCommandTime = -1;
+		}
 		recoveryStrikeStart = strikeStart;
 	}
 	return started;

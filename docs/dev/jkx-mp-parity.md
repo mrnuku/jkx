@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## First held cut rejection
+
+The staged two-client --reject-saber probe held attack for 1500 ms, released and retried. At 50 ms one-way latency frame 1318 was denied during predicted windup. At 150 ms frame 1411 was denied after local prediction had advanced to strike. Both used 10 ms jitter and 2% loss. Neither owner showed another active cut after the first veto and neither peer observed the denied attack. Retry moves 21/7/28 and 23/9/30 matched the server and observing client respectively. Peak baseline was 3047/4096 bits. Five automated checks passed. The 150 ms simultaneous attack test still fails both owner timing checks and remains separate from rejection.
+
 ## Force Push and deadline releases
 
 At 150 ms one-way latency, 10 ms jitter and 2% loss, the owner previously received release three at 36816 after its deadline of 36772. The first pressure replay counted Push one tick late and started the animation twice. After correcting impulse order the server and caster both recorded 20 energy per cast, with 80 then 60 remaining. The server and remote used 41920–42260 for the clockwise break. The owner predicted 41936–42276, matching the 16 ms offset in its reliable impulse. The losing player recovered from release six. A separate lock entered at 36112 and expired at 46112. Both clients bound BOTH_K1_S1_T_ for both fighters through 46762. The counterclockwise tap regression matched on both clients from 37280 through 37620. The largest observed baseline was 3136 of 4096 bits. Five automated checks passed.

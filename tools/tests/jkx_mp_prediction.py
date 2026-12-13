@@ -580,7 +580,7 @@ def run(args):
                 shutil.move(file, directory / file.name)
         rank = (2 if args.guard == "mutual" else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
-                                          d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
+                                          d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
                              g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
@@ -808,6 +808,14 @@ def run(args):
                             commands.append("_impulse59")
                         # Strong start, cut and return take 2.27 seconds of simulation time.
                         commands += ["waitMsec 440", "set in_presentationViewProbeAttack 0", "waitMsec 3500"]
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.reject_saber:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600"]
+                if i == args.clients:
+                    commands += ["echo DENIED_SWING", "set in_presentationViewProbeAttack 1", "waitMsec 1500",
+                                 "set in_presentationViewProbeAttack 0", "waitMsec 1700", "echo RETRY_SWING",
+                                 "set in_presentationViewProbeAttack 1", "waitMsec 160",
+                                 "set in_presentationViewProbeAttack 0", "waitMsec 2500"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.reject_input:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
@@ -1648,6 +1656,31 @@ def run(args):
                         not clip.startswith(f"BOTH_A{style}_") for style, clip in moves):
                     raise RuntimeError(f"Incorrect attack styles on {trace}")
             return
+        if args.reject_saber:
+            slot = args.clients - 1
+            owner = path.read_text(errors="replace")
+            server_data = log.read_text(errors="replace")
+            denied, retry = owner.split("DENIED_SWING")[-1].split("RETRY_SWING")
+            veto = re.search(rf"JKX_VETO slot={slot} .* attack=1", denied)
+            rejected = re.findall(rf"JKX_DENY slot={slot} .* frame=(\d+) action=attack", server_data)
+            cut = rf"JKX_CUT slot={slot} frame=(\d+) move=(\d+) start=(\d+) end=(\d+) phase=(\d+) style=(\d+) clip=(\w+)"
+            if len(rejected) != 1 or not veto or not re.search(cut, denied[:veto.start()]):
+                raise RuntimeError(f"Saber rejection missing prediction or veto {rejected}, {veto}")
+            stale = re.findall(cut, denied[veto.end():])
+            if stale:
+                raise RuntimeError(f"Denied cut survived authority {stale[0]} .. {stale[-1]}")
+            def phases(data):
+                return list(dict.fromkeys(row[1:] for row in re.findall(cut, data)))
+            accepted = phases(server_data)
+            if accepted != phases(retry) or [row[3] for row in accepted] != ["1", "2", "4"]:
+                raise RuntimeError(f"Retry mismatch {accepted} vs {phases(retry)}")
+            if args.clients == 2:
+                peer = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+                observed = set(re.findall(rf"JKX_REMOTE slot={slot} move=(\d+) end=(\d+) style=(\d+) clip=(\w+)", peer))
+                if observed != {(move, end, style, clip) for move, _, end, _, style, clip in accepted}:
+                    raise RuntimeError(f"Incorrect remote cuts {observed}")
+            print("Denied saber", rejected, "retry", accepted)
+            return
         if args.reject_input:
             check_input_rejection(log.read_text(errors="replace"), path.read_text(errors="replace"))
             return
@@ -1938,6 +1971,7 @@ if __name__ == "__main__":
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
     for power in ("--push", "--pull"):
         scenario.add_argument(power, nargs="?", const=1, type=int, choices=(1, 2, 3))
+    scenario.add_argument("--reject-saber", action="store_true")
     scenario.add_argument("--reject-input", action="store_true")
     scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
