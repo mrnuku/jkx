@@ -2,6 +2,36 @@
 
 // Raven ai_main.c. Slot numbers here are JKX inventory slots.
 namespace jkx {
+constexpr int WPFLAG_NOVIS		 = 0x400;
+constexpr int WPFLAG_WAITFORFUNC = 0x1000;
+constexpr int WPFLAG_NOMOVEFUNC	 = 0x200000;
+
+enum class routeStatus_t {
+	travel,
+	lostSight,
+	timeout,
+	shield,
+	unreachable
+};
+
+constexpr routeStatus_t WaypointStatus( int now, int seenTime, int travelTime, bool hostileShield ) {
+	if ( travelTime < now ) {
+		return routeStatus_t::timeout;
+	}
+	if ( seenTime < now ) {
+		return routeStatus_t::lostSight;
+	}
+	return hostileShield ? routeStatus_t::shield : routeStatus_t::travel;
+}
+
+constexpr int WaypointSeenTime( int now, int previous, int flags, bool visible ) {
+	return visible || ( flags & WPFLAG_NOVIS ) ? now + 1500 : previous;
+}
+
+constexpr bool WaitForFunc( int flags, bool present ) {
+	return ( !present && ( flags & WPFLAG_WAITFORFUNC ) ) || ( present && ( flags & WPFLAG_NOMOVEFUNC ) );
+}
+
 constexpr int WPFLAG_ONEWAY_FWD	 = 0x4000;
 constexpr int WPFLAG_ONEWAY_BACK = 0x8000;
 

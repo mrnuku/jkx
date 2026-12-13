@@ -398,14 +398,14 @@ BotAIShutdownClient N mgr.OnClientDisconnect Q4 releases client ownership.
 BotResetState P input.Reset Clears command and timer state on spawn. Personality persists separately.
 BotAILoadMap P route.LoadPathData Reads converted trail entities on the native map.
 OrgVisible U - No verified FFA equivalent assigned.
-WPOrgVisible U - No verified FFA equivalent assigned.
-OrgVisibleBox U - No verified FFA equivalent assigned.
-CheckForFunc U - No verified FFA equivalent assigned.
+WPOrgVisible P route.WPOrgVisible Native solid traces distinguish owner and hostile shield fields in FFA. Team exemptions remain outside this mode.
+OrgVisibleBox N route.NearestVisible Native swept bounds and PVS checks select a recovery point.
+CheckForFunc P route.CheckForFunc Native mover and binary mover classes stand in for the retail func prefix below the waypoint.
 GetNearestVisibleWP P route.NearestVisible Uses PVS and swept bounds within the appropriate radius. Check moving blockers.
 PassWayCheck P tactics.PassWayCheck Tests the next point's direction and rank above a 64-unit rise. Automatic jump classification remains open.
 TotalTrailDistance D route.TotalTrailDistance Sums successive lengths and rejects travel against one-way flags.
 CheckForShorterRoutes P route.CheckForShorterRoutes Tests directed links and improvement relative to the remaining trail. Native path acceptance required.
-WPConstantRoutine P route.PickRoamGoal Q4 repaths a selected destination. Retail waypoint deadlines incomplete.
+WPConstantRoutine P route.UpdateDestination Visibility, travel deadlines and mover waits feed native command execution. Jump preparation remains partial.
 BotCTFGuardDuty M - Deferred flag defense.
 WPTouchRoutine P route.UpdateDestination Touch advances the ordered trail or selects a shortcut. Ordinary arrival delays acquisition by 3500 ms. Hazard escape, camping and jump flags remain open.
 MoveTowardIdealAngles U - No verified FFA equivalent assigned.

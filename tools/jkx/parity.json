@@ -12352,7 +12352,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "The cursor advances on a 32-unit touch, retaining the final item across ordered and shortcut legs. A directional failure reverses the traversal. Blockage recovery and hazard escape remain partial."
+          "notes": "Touch advances the ordered trail. Reacquire on sight or travel expiry, reverse at a hostile shield and honor mover waits. Q4 path rejection uses the inaccessible trail cooldown. Hazard escape remains open."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",

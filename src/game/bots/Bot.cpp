@@ -10379,6 +10379,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 				cmd.rightmove = state.strafe;
 			}
 		}
+		jkxBotRoute::ApplyTraversal( clientNum, cmd );
 
 		return;
 	}

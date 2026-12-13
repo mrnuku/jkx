@@ -1,4 +1,15 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
+static_assert( jkx::WaypointStatus( 1500, 1500, 10000, false ) == jkx::routeStatus_t::travel );
+static_assert( jkx::WaypointStatus( 1501, 1500, 10000, false ) == jkx::routeStatus_t::lostSight );
+static_assert( jkx::WaypointStatus( 10001, 10500, 10000, false ) == jkx::routeStatus_t::timeout );
+static_assert( jkx::WaypointStatus( 10000, 10500, 10000, true ) == jkx::routeStatus_t::shield );
+static_assert( jkx::WaypointSeenTime( 300, 1500, 0, false ) == 1500 );
+static_assert( jkx::WaypointSeenTime( 300, 1500, jkx::WPFLAG_NOVIS, false ) == 1800 );
+static_assert( jkx::WaypointSeenTime( 300, 1500, 0, true ) == 1800 );
+static_assert( jkx::WaitForFunc( jkx::WPFLAG_WAITFORFUNC, false ) );
+static_assert( !jkx::WaitForFunc( jkx::WPFLAG_WAITFORFUNC, true ) );
+static_assert( jkx::WaitForFunc( jkx::WPFLAG_NOMOVEFUNC, true ) );
+static_assert( !jkx::WaitForFunc( jkx::WPFLAG_NOMOVEFUNC, false ) );
 static_assert( jkx::NextWaypoint( 1, 3, false ) == 2 );
 static_assert( jkx::NextWaypoint( 1, 3, true ) == 0 );
 static_assert( jkx::NextWaypoint( 0, 3, true ) == -1 );
