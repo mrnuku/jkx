@@ -34,6 +34,27 @@ Outcast [`CheckArmor`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4303) 
 Both SP CheckArmor implementations use full protection over half maximum health and round 40% up below it. The single-point hit still spends a shield point and passes damage. Shared jkx::SplitShieldDamage retains the existing arithmetic and native fixtures. Compare [Outcast](../../references/OpenJK/codeJK2/game/g_combat.cpp) with [Academy](../../references/OpenJK/code/game/g_combat.cpp). Academy mod-specific exceptions and NPC shield behavior are outside that common branch.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [combat.death](jkx-parity.md#combatdeath) | Q4+JKX | Unresolved | Unresolved | Unresolved |
+| [combat.detach](jkx-parity.md#combatdetach) | JKX | Unresolved | Unresolved | Unresolved |
+| [combat.hit-region](jkx-parity.md#combathit-region) | Q4 | Unresolved | Unresolved | Unresolved |
+| [combat.momentum](jkx-parity.md#combatmomentum) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [combat.pain](jkx-parity.md#combatpain) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [combat.shields](jkx-parity.md#combatshields) | JKX | Unresolved | Unresolved | Unresolved |
+
+### Mixed decisions
+
+- `combat.death` JK2SP · intentional — Q4 dispatches death. JKX clears remote control and records Jedi opponent deaths.
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

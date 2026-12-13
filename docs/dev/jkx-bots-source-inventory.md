@@ -126,6 +126,45 @@ The game-side bot crosswalk now accounts for 180 indexed definitions. Two bounde
 CG_LoadClientInfo resolves a model-specific sounds.cfg or the model name, with the corresponding generic male or female fallback per missing cue. ExportBotVoice produced 28 voice profiles, 308 shader bindings and 367 distinct WAV samples. jkxMultiplayerPlayer loads the network character profile on spawn. Quoting shader names corrected the declaration parser for hyphenated identities. The muted sessions verify declaration loading only. Audible mixing and individual cue consumers remain unverified.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [bots.aim](jkx-parity.md#botsaim) | — | JKX | — | Unresolved |
+| [bots.attachment](jkx-parity.md#botsattachment) | — | JKX | — | Unresolved |
+| [bots.chat](jkx-parity.md#botschat) | — | JKX | — | Unresolved |
+| [bots.dispatch](jkx-parity.md#botsdispatch) | — | JKX | — | Unresolved |
+| [bots.duel](jkx-parity.md#botsduel) | — | JKX | — | Unresolved |
+| [bots.equipment](jkx-parity.md#botsequipment) | — | JKX | — | Unresolved |
+| [bots.fire](jkx-parity.md#botsfire) | — | JKX | — | Unresolved |
+| [bots.frame](jkx-parity.md#botsframe) | — | Q4 | — | Unresolved |
+| [bots.goal-items](jkx-parity.md#botsgoal-items) | — | JKX | — | Unresolved |
+| [bots.idle](jkx-parity.md#botsidle) | — | goal Q4+JKX, items Missing | — | Missing |
+| [bots.join](jkx-parity.md#botsjoin) | — | fill Q4, roster JKX | — | Unresolved |
+| [bots.jump](jkx-parity.md#botsjump) | — | JKX | — | Unresolved |
+| [bots.nearest](jkx-parity.md#botsnearest) | — | JKX | — | Unresolved |
+| [bots.perception](jkx-parity.md#botsperception) | — | JKX | — | Unresolved |
+| [bots.progress](jkx-parity.md#botsprogress) | — | Q4+JKX | — | Unresolved |
+| [bots.reset](jkx-parity.md#botsreset) | — | JKX | — | Unresolved |
+| [bots.roster](jkx-parity.md#botsroster) | — | JKX | — | Unresolved |
+| [bots.route-load](jkx-parity.md#botsroute-load) | — | JKX | — | Missing |
+| [bots.senses](jkx-parity.md#botssenses) | — | Q4+JKX | — | Unresolved |
+| [bots.shortcuts](jkx-parity.md#botsshortcuts) | — | JKX | — | Unresolved |
+| [bots.trail](jkx-parity.md#botstrail) | — | JKX | — | Unresolved |
+| [bots.weapon](jkx-parity.md#botsweapon) | — | JKX | — | Unresolved |
+
+### Mixed decisions
+
+- `bots.idle` JK2MP · extract — JKX ranks weighted waypoints. The SDK roam selector can choose a fallback when no route succeeds.
+- `bots.progress` JK2MP · extract — JKX selects retreat points. SDK progress and give-up deadlines can replace the destination.
+- `bots.senses` JK2MP · intentional — Q4 decides which noises enter bot memory. JKX filters them by range, age and concealment.
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

@@ -140,6 +140,52 @@ DrawHUDJK3 draws signed Academy menu rectangles and four tics per gauge. The two
 Academy SP uses the map title to select Mission, Weapons and Force. Tab opens and resumes. Horizontal input skips Outcast Inventory and the unused Moves slot. The retained UI draws localized objectives and descriptions over animated Q4 materials. Yavin1b captures verified the rescue objective, available weapons and Force powers. Outcast keeps its own four pages.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [player.acceleration](jkx-parity.md#playeracceleration) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.air-move](jkx-parity.md#playerair-move) | Q4+JKX | Q4 | Unresolved | Unresolved |
+| [player.animation-loop](jkx-parity.md#playeranimation-loop) | Q4 | Unresolved | Unresolved | Unresolved |
+| [player.command-scale](jkx-parity.md#playercommand-scale) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.commands](jkx-parity.md#playercommands) | Q4+JKX | Unresolved | Unresolved | Unresolved |
+| [player.dead](jkx-parity.md#playerdead) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.duck](jkx-parity.md#playerduck) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.flight](jkx-parity.md#playerflight) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.force-jump](jkx-parity.md#playerforce-jump) | JKX | JKX | Unresolved | Unresolved |
+| [player.friction](jkx-parity.md#playerfriction) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.get-up](jkx-parity.md#playerget-up) | Unresolved | JKX | Unresolved | Unresolved |
+| [player.ground-ik](jkx-parity.md#playerground-ik) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [player.look](jkx-parity.md#playerlook) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [player.move-timers](jkx-parity.md#playermove-timers) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.mover-push](jkx-parity.md#playermover-push) | Unresolved | — | Unresolved | — |
+| [player.noclip](jkx-parity.md#playernoclip) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.roll](jkx-parity.md#playerroll) | admit JKX, clear JKX, enemy Unresolved | Unresolved | Unresolved | Unresolved |
+| [player.slide](jkx-parity.md#playerslide) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.speed-modifiers](jkx-parity.md#playerspeed-modifiers) | — | JKX | — | Unresolved |
+| [player.step](jkx-parity.md#playerstep) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.stride](jkx-parity.md#playerstride) | cycle Q4, audio Unresolved | Unresolved | Unresolved | Unresolved |
+| [player.support](jkx-parity.md#playersupport) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.swim](jkx-parity.md#playerswim) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.touchdown](jkx-parity.md#playertouchdown) | JKX | impact Q4, pose Unresolved | Unresolved | Unresolved |
+| [player.unstick](jkx-parity.md#playerunstick) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.view-input](jkx-parity.md#playerview-input) | Unresolved | Q4 | Unresolved | Unresolved |
+| [player.walk-move](jkx-parity.md#playerwalk-move) | Q4 | Q4 | Unresolved | Unresolved |
+| [player.wall-facing](jkx-parity.md#playerwall-facing) | Unresolved | JKX | Unresolved | Unresolved |
+| [player.wall-slowfall](jkx-parity.md#playerwall-slowfall) | — | JKX | Unresolved | Unresolved |
+| [player.water-exit](jkx-parity.md#playerwater-exit) | Unresolved | Q4 | Unresolved | Unresolved |
+
+### Mixed decisions
+
+- `player.air-move` JK2SP · intentional — Q4 integrates air movement. JKX permits descending steps for Jedi hulls.
+- `player.commands` JK2SP · intentional — Q4 dispatches the frame command. JKX restricts movement while retaining the original action input.
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

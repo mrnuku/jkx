@@ -17,6 +17,11 @@ import tree_sitter_cpp
 import tree_sitter_c
 import hashlib
 
+if __package__:
+    from . import ownership
+else:
+    import ownership
+
 
 DOC = Path("docs/dev")
 BASE = "9453fe45bc7a70cfd5b764626bdc2af94a4b816f"
@@ -393,6 +398,8 @@ def main():
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--output", type=Path, default=Path(".tmp/gameplay-inventory.json"))
     args = parser.parse_args()
+    register = json.loads(Path(__file__).with_name("parity.json").read_text(encoding="utf8"))
+    decisions = list(ownership.inventory(register))
     files = dict(paths())
     for name in REPORTS:
         if not (DOC / f"jkx-{name}-source-inventory.md").is_file():
@@ -400,6 +407,7 @@ def main():
     data = {path: index(path) for path in files}
     args.output.parent.mkdir(exist_ok=True, parents=True)
     args.output.write_text(json.dumps(data, indent=None), encoding="utf8")
+    args.output.with_suffix(".ownership.json").write_text(json.dumps(decisions, indent=2) + "\n", encoding="utf8")
     candidates, comparisons = compare_variants(files, data, args.output.with_suffix(".variants.json"))
     summaries(candidates)
     failures = 0
@@ -434,6 +442,7 @@ def main():
                                  for g in groups for r in candidates_for_name.get(g, [])) or "-"
             cells = [links([v]) for v in VARIANTS] + [links(["JKX", "SDK delta"])]
             table.append("| " + " | ".join(["`" + fn.replace("|", "&#124;") + "`", *cells, comparisons.get(fn, "unresolved")]) + " |")
+        table[2:2] = ownership.matrix(decisions, name)
         updated = text + "\n" + "\n".join(table) + "\n"
         if args.write:
             path.write_text(updated, encoding="utf8", newline="\n")
@@ -451,6 +460,8 @@ def main():
             "9453fe45b before attributing a method to JKX.", "",
             " · ".join(f"[{r.title()}](jkx-{r}-source-inventory.md)" for r in REPORTS), "",
             "The [parity dashboard](jkx-parity.md) separates source review, implementation and gameplay evidence.", "",
+            *ownership.summary(decisions), "", "## Source files", "",
+            "The companion `.tmp/gameplay-inventory.ownership.json` links decisions to source anchors and forecasts.", "",
             "[Yavin dependency inventory](jkx-sp-parity.md#academy-mission-dependencies) covers both Academy scenes and ICARUS programs.", "",
             "Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. "
             "The local JSON records start line, kind, name and end line for definitions, fields, prototypes, variables, "

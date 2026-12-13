@@ -350,6 +350,7 @@ def render(register, index, records, artifacts, cited, pairs):
         totals = sum(scores[v].values(), Counter())
         keys = "total implemented partial missing blocked open recorded passed failed stale".split()
         lines.append(f"| {v.upper()} | " + " | ".join(weight(totals[k]) for k in keys) + " |")
+    lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
     lines.extend(["", "## Responsibility evidence", "",
                   f"{sum(areas.values())} responsibilities across {len(areas)} subsystems. "
                   "Recorded revisions identify the report containing the observation. "
@@ -357,7 +358,7 @@ def render(register, index, records, artifacts, cited, pairs):
                   *details, "## Reproduction", "",
                   "Edit the [register](../../tools/jkx/parity.json). From the repository root with the local "
                   "reference trees and inventory parser dependencies installed, run", "",
-                  "```text", "python tools/jkx/gameplay_inventory.py", "python tools/jkx/jk2mp_crosswalk.py",
+                  "```text", "python tools/jkx/gameplay_inventory.py --write", "python tools/jkx/jk2mp_crosswalk.py",
                   "python tools/jkx/parity.py --write", "python tools/jkx/parity.py --check", "```", "",
                   "Use `--audit` to export per-definition assignments and scope hashes to "
                   "`.tmp/jkx-parity-audit.json`. Approve only a reviewed, complete allocation. "

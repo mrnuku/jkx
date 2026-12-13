@@ -242,6 +242,45 @@ The two SP wp_* tables expose different weapon numbers. SysCmds resolves give we
 ClientSpawn, BG_CanItemBeGrabbed and Pickup_Weapon map to the multiplayer player's SpawnToPoint and PickupArenaItem. A static weapon grants its ownership bit once. Ammunition uses the existing blaster, bolt and power cell reserves. Dropped weapon reclamation stays separate. Verify equipment through the dedicated FFA fixture independently of prediction tests.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [weapon.baton](jkx-parity.md#weaponbaton) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.binoculars](jkx-parity.md#weaponbinoculars) | — | JKX | — | Unresolved |
+| [weapon.blaster](jkx-parity.md#weaponblaster) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.bolt-launch](jkx-parity.md#weaponbolt-launch) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.bowcaster](jkx-parity.md#weaponbowcaster) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.bryar](jkx-parity.md#weaponbryar) | release JKX, remote Unresolved | release JKX, remote Unresolved | Unresolved | Unresolved |
+| [weapon.charge](jkx-parity.md#weaponcharge) | — | JKX | — | Unresolved |
+| [weapon.demp](jkx-parity.md#weapondemp) | charge JKX, radius Unresolved | Unresolved | Unresolved | Unresolved |
+| [weapon.depletion](jkx-parity.md#weapondepletion) | JKX | JKX | Unresolved | Unresolved |
+| [weapon.detpack](jkx-parity.md#weapondetpack) | JKX | JKX | Unresolved | Unresolved |
+| [weapon.disruptor](jkx-parity.md#weapondisruptor) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.flechette](jkx-parity.md#weaponflechette) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.medpac](jkx-parity.md#weaponmedpac) | — | JKX | — | Unresolved |
+| [weapon.mine](jkx-parity.md#weaponmine) | JKX | arm JKX, limit Unresolved | Unresolved | Unresolved |
+| [weapon.missile-impact](jkx-parity.md#weaponmissile-impact) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [weapon.mounted-fx](jkx-parity.md#weaponmounted-fx) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [weapon.muzzle](jkx-parity.md#weaponmuzzle) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.npc-fire](jkx-parity.md#weaponnpc-fire) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.pickup](jkx-parity.md#weaponpickup) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.repeater](jkx-parity.md#weaponrepeater) | JKX | Unresolved | Unresolved | Unresolved |
+| [weapon.rocket](jkx-parity.md#weaponrocket) | JKX | JKX | Unresolved | Unresolved |
+| [weapon.seeker](jkx-parity.md#weaponseeker) | — | Missing | — | Unresolved |
+| [weapon.sentry](jkx-parity.md#weaponsentry) | — | JKX | — | Unresolved |
+| [weapon.switch](jkx-parity.md#weaponswitch) | Unresolved | select JKX, windows Unresolved | Unresolved | Unresolved |
+| [weapon.terminal-fx](jkx-parity.md#weaponterminal-fx) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [weapon.thermal](jkx-parity.md#weaponthermal) | JKX | JKX | Unresolved | Unresolved |
+| [weapon.trigger](jkx-parity.md#weapontrigger) | poll JKX, restrictions Unresolved | JKX | Unresolved | Unresolved |
+| [weapon.usability](jkx-parity.md#weaponusability) | — | JKX | — | Unresolved |
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).
