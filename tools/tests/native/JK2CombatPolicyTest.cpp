@@ -1240,6 +1240,30 @@ int main( ) {
 			}
 		}
 	}
+	if ( jkx::SaberLockTrace( 5, false, 60 ) || !jkx::SaberLockTrace( 60, true, 5 ) ||
+		 !jkx::SaberLockTrace( 60, false, 60 ) || jkx::SaberLockTrace( 60, true, 60 ) ) {
+		return 1;
+	}
+	// Direct clash, then a body parry at equal, +1 and +2 offense.
+	for ( int scenario = 0; scenario < 4; ++scenario ) {
+		int accepted = 0;
+		int draws	 = 0;
+		for ( int first = 1; first <= 10; ++first ) {
+			for ( int second = 1; second <= 10; ++second ) {
+				int calls = 0;
+				if ( jkx::SaberLockChance( scenario != 0, 1, scenario, [ & ]( int bound ) {
+						 draws += bound == 10 ? 1 : 1000;
+						 return ++calls == 1 ? first : second;
+					 } ) ) {
+					++accepted;
+				}
+			}
+		}
+		const int locks[ 4 ] = { 80, 20, 20, 84 };
+		if ( accepted != locks[ scenario ] || draws != ( scenario == 3 ? 120 : 100 ) ) {
+			return 1;
+		}
+	}
 	if ( jkx::DuelLoss( jkx::LOCK_BF1 ) != 5 || jkx::DuelLoss( jkx::LOCK_BF2 ) != 5 ||
 		 jkx::DuelLoss( jkx::LOCK_CW ) != 6 || jkx::DuelLoss( jkx::LOCK_CCW ) != 7 ) {
 		return 1;

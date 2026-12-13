@@ -3204,15 +3204,22 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	const bool allowLocks = !gameLocal.isMultiplayer || ( g_saberLocking.GetBool( ) && SaberLockMode( duel, false ) );
 	for ( int i = 0; allowLocks && i < heldBlades.Num( ); ++i ) {
 		const int j = passes[ i ].guard.defender;
-		if ( j < 0 || heldBlades[ i ].baseDamage <= 0.0f ||
-			 ( j < i && passes[ j ].guard.defender == i && heldBlades[ j ].baseDamage > 0.0f ) ) {
+		if ( j < 0 ) {
+			continue;
+		}
+		const bool reciprocal = j < i && passes[ j ].guard.defender == i;
+		if ( gameLocal.isMultiplayer ) {
+			if ( !SaberLockTrace( heldBlades[ i ].baseDamage, reciprocal, heldBlades[ j ].baseDamage ) ) {
+				continue;
+			}
+		} else if ( heldBlades[ i ].baseDamage <= 0.0f || ( reciprocal && heldBlades[ j ].baseDamage > 0.0f ) ) {
 			continue;
 		}
 		const heldBlade_t &a	   = heldBlades[ i ];
 		const heldBlade_t &b	   = heldBlades[ j ];
 		const bool		   attackA = AttackingAtClash( a.move, a.power, a.specialAttack );
 		const bool		   attackB = AttackingAtClash( b.move, b.posePower, b.specialAttack );
-		if ( ( !attackA && !attackB ) || ( gameLocal.isMultiplayer && a.baseDamage <= 5 ) ) {
+		if ( !attackA && !attackB ) {
 			continue;
 		}
 		idActor *attacker = a.actor.GetEntity( );
@@ -3225,8 +3232,14 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		const int offenseB = defender->spawnArgs.GetInt( "saber_offense" );
 		bool	  eligible = false;
 		if ( gameLocal.isMultiplayer ) {
-			// WP_SaberDamageTrace, direct saber entity collision.
-			eligible = jk2::RandomInteger( gameLocal.random, 10 ) < 8;
+			const bool bodyParry = passes[ i ].bodyParry != LS_NONE;
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "SABER_LOCK_TRACE t=%d body=%d offense=%d,%d reciprocal=%d\n", gameLocal.time,
+								  int( bodyParry ), offenseA, offenseB, int( reciprocal ) );
+			}
+			eligible = SaberLockChance( bodyParry, offenseA, offenseB, []( int bound ) {
+				return 1 + jk2::RandomInteger( gameLocal.random, bound );
+			} );
 		} else if ( attackA && attackB ) {
 			eligible =
 				powerA == b.posePower || ( powerA > 2 && b.posePower > 2 ) ||
