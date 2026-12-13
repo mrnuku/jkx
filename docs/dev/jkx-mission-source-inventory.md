@@ -215,3 +215,5 @@ The JKX package supplies language-specific lowpixel faces for Chinese, Japanese 
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+Yavin Jaden lines use the active selection and retain their script owner, attenuation and caption key. Native conversion reads the ICARUS sample references for the two staged maps. The original Jaden audio remains the male variant. Other speakers have no remap.

@@ -6310,6 +6310,7 @@ idEntity::Event_StartSoundShader
 ================
 */
 void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
+	soundName							= jkx::CharacterSound( *this, soundName );
 	const idSoundShader *shader			= declManager->FindSound( soundName );
 	const bool			 convertedVoice = channel == SND_CHANNEL_VOICE && shader != NULL && gameLocal.world != NULL &&
 										  gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&

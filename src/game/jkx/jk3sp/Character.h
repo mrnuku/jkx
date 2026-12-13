@@ -20,6 +20,7 @@ struct characterSelection_t {
 };
 
 void InitPlayerFromCvars( idEntity &actor );
+const char *CharacterSound( const idEntity &actor, const char *name );
 void PlayerTint( const idCmdArgs &args );
 void PlayerModel( const idCmdArgs &args );
 bool UsesAcademyCharacter( const idEntity &actor );

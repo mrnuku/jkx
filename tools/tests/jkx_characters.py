@@ -52,7 +52,11 @@ def main():
     for model, parts in cases:
         commands += ["playerModel " + " ".join((model, *parts)), "playerTint 100 180 230", "wait 30",
                      "testMission player1", "playerModel", "playerTint"]
-    commands += ["playerModel jedi_tf invalid torso_a1 lower_a1", "playerModel", "echo CHARACTERS_DONE", "quit"]
+    commands += ["playerModel jedi_tf invalid torso_a1 lower_a1", "playerModel",
+                 "saveGame character_swap", "wait 30", "set g_char_model jedi_hm",
+                 "loadGame character_swap", "wait 60", "echo CHECK_RESTORED",
+                 "testMission player1", "playerModel", "playerTint", "echo CHARACTERS_DONE", "quit"]
+    (PROFILE / "character-test-process.log").unlink(missing_ok=True)
     cfg = PROFILE / "jkx/configs/check_character.cfg"
     with cfg.open("x", encoding="ascii") as script:
         script.write("\n".join(commands) + "\n")
@@ -67,6 +71,10 @@ def main():
         assert f"effective=jk3 model={model}_model" in log, model
         assert f"jk3/{model}/" + "_".join(parts) in log
     assert "Invalid Academy character" in log
+    restored = log.split("CHECK_RESTORED")[-1]
+    assert "model=jedi_zf_model" in restored and "playerTint 100 180 230" in restored
+    assert "playerModel jedi_zf " + " ".join(cases[-1][1]) in restored
+    assert "unknown NPC voice profile 'jaden" not in log and "unknown general material parameter 'nodraw'" not in log
 
 
 if __name__ == "__main__":

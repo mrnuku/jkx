@@ -4390,6 +4390,12 @@ void idPlayer::SavePersistantInfo( void ) {
 
 	playerInfo.Clear();
 	inventory.GetPersistantData( playerInfo );
+	if ( jkx::UsesAcademyCharacter( *this ) && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
+		 spawnArgs.FindKey( "char_model" ) ) {
+		jkx::characterSelection_t character;
+		character.Read( spawnArgs );
+		character.Write( playerInfo );
+	}
 	playerInfo.SetInt( "health", health );
 	playerInfo.SetInt( "current_weapon", currentWeapon );
 	playerInfo.SetInt( "previous_weapon", previousWeapon );

@@ -568,16 +568,16 @@ def publish_cast(base, run, *, students_only=False):
     print("Cinematic cast", task, len(steplog), "conversion jobs,", len(keys), "files")
 
 
-def publish_rosh_voice(base, run):
+def publish_character_voice(base, run, speaker="rosh"):
     """Use the same profile keys consumed by jkxNPC::BindVoiceProfile."""
-    receipt = ROOT / ".tmp/jkx/rosh-voice.json"
+    receipt = ROOT / f".tmp/jkx/{speaker}-voice.json"
     game = PROFILE / "jkx"
     if receipt.exists():
         for key, digest in json.loads(receipt.read_text()).items():
             if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != digest:
                 raise ValueError(f"Changed voice asset {key}")
         return
-    keys = campaign_assets(base, run, "voice")
+    keys = campaign_assets(base, run, "voice", speaker)
     keys.remove("jobs/voice.txt")
     commands = []
     for _, path, stem in read_jobs(game / "jobs/voice.txt", {"sound"}):
@@ -591,7 +591,7 @@ def publish_rosh_voice(base, run):
             raise FileExistsError(key)
     try:
         for i in range(0, len(commands), 12):
-            run(f"rosh-voice-{i}", [arg for cmd in commands[i:i+12] for arg in cmd] + ["+quit"])
+            run(f"{speaker}-voice-{i}", [arg for cmd in commands[i:i+12] for arg in cmd] + ["+quit"])
         for key in keys:
             require_file(game / key)
         promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
@@ -693,7 +693,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -802,7 +802,7 @@ def main():
         publish_campaign(base, run, "environment", "yavin-env.json")
         return
     if args.step == "voice":
-        publish_rosh_voice(base, run)
+        publish_character_voice(base, run)
         return
     if args.step in ("companion-clips", "publish-companion"):
         game = PROFILE / "jkx"
@@ -873,6 +873,22 @@ def main():
         run("academy-pistol", CONVERT + ["skeletal-skin", str(base),
                                          "models/weapons2/blaster_pistol/blaster_pistol_w.glm",
                                          "*default", "-", "academy_pistol"])
+        return
+    if args.step == "character-voices":
+        for speaker in ("jaden_male", "jaden_fmle"):
+            publish_character_voice(base, run, speaker)
+        return
+    if args.step == "character-refresh":
+        receipt = ROOT / ".tmp/jkx/jaden.json"
+        previous = json.loads(receipt.read_text())
+        keys = []
+        for model in ("jedi_tf", "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_zf"):
+            keys.extend(campaign_assets(base, run, "character", model))
+        for key in keys:
+            dest = RUNTIME / "jkx" / key
+            if dest.resolve() != dest or sha256(dest.read_bytes()).hexdigest() != previous.get(key):
+                raise FileExistsError(dest)
+        promote_scene(PROFILE / "jkx", RUNTIME / "jkx", keys, previous, receipt)
         return
     if args.step == "character-bindings":
         # Refresh only generated declarations. Maps and baked products have other owners.
