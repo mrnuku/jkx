@@ -441,8 +441,7 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
 		const jkx::weapon_t weapon = static_cast<jkx::weapon_t>( index );
-		const int			cost   = Min( jkxWeaponFire::Profile( weapon, false ).energyPerShot,
-										  jkxWeaponFire::Profile( weapon, true ).energyPerShot );
+		const int			cost   = jkx::MinimumAmmo( weapon );
 		const bool			custom = reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ];
 		const bool			available =
 			custom ? player.spawnArgs.GetInt( reserve->ammoKey ) >= cost

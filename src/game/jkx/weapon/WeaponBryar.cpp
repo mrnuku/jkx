@@ -135,8 +135,10 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 	}
 	const int ammo = AmmoAvailable( );
 	const bool mp	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
-	if ( ( ammo == 0 || ( mp && ammo == 1 ) ) && ( altFire || wsfl.attack || weaponChargeTime >= 0 ) &&
-		 gameLocal.time >= nextAttackTime ) {
+	const bool empty = mp ? ( !gameLocal.isClient || owner->IsLocalClient( ) ) &&
+								!jkx::WeaponSelectable( jkx::weapon_t::WP_BRYAR_PISTOL, ammo, false )
+						  : ammo == 0 && ( altFire || wsfl.attack || weaponChargeTime >= 0 );
+	if ( empty && gameLocal.time >= nextAttackTime ) {
 		CancelCharge( );
 		nextAttackTime = gameLocal.time + 500;
 		jkxWeaponFire::OutOfAmmoChange( *owner, jkx::weapon_t::WP_BRYAR_PISTOL );

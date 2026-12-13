@@ -146,18 +146,34 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 		pendingShot = false;
 		return SRESULT_WAIT;
 	}
-	// PM_Weapon keeps the empty detonator selectable until the last pack
-	// is gone, then requests a change even with both triggers released.
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.time >= nextAttackTime &&
-		 owner->GetCurrentWeapon( ) == owner->GetIdealWeapon( ) && ReplicatesShot( owner->GetCurrentWeapon( ) ) &&
-		 AmmoAvailable( ) == 0 && !jkxDeployedCharge::HasDetPacks( owner, spawnArgs.GetString( "classname" ) ) ) {
-		jkxWeaponFire::OutOfAmmoChange( *owner, jkxWeaponFire::FromClass( GetClassname( ) ) );
-		nextAttackTime = gameLocal.time + 500;
-		return SRESULT_WAIT;
-	}
 	if ( !owner->GetHeldWeaponInput( altFire ) ) {
 		CancelTrigger( );
 		return SRESULT_WAIT;
+	}
+	// PM_Weapon checks both costs even with the triggers released.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.time >= nextAttackTime &&
+		 owner->GetCurrentWeapon( ) == owner->GetIdealWeapon( ) &&
+		 ( !gameLocal.isClient || owner->IsLocalClient( ) ) ) {
+		const jkx::weapon_t type	= jkxWeaponFire::FromClass( GetClassname( ) );
+		const bool			planted = type == jkx::weapon_t::WP_DET_PACK &&
+									  jkxDeployedCharge::HasDetPacks( owner, spawnArgs.GetString( "classname" ) );
+		// Once a trigger requests a shot, PM_Weapon tests that mode's cost.
+		// Zoom itself only toggles the disruptor scope.
+		const bool scoped	 = type == jkx::weapon_t::WP_DISRUPTOR;
+		const bool requested = weaponChargeTime < 0 && ( scoped ? wsfl.attack && !altFire : wsfl.attack || altFire );
+		const int  ammo		 = AmmoAvailable( );
+		const bool dry = requested && ammo >= 0 && ammo < jkx::ShotCost( type, scoped ? owner->IsZoomed( ) : altFire );
+		if ( !jkx::WeaponSelectable( type, ammo, planted ) || ( dry && !planted ) ) {
+			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				gameLocal.Printf( "JKX_NOAMMO slot=%d weapon=%d ammo=%d requested=%d alt=%d frame=%d\n",
+								  owner->entityNumber, owner->GetCurrentWeapon( ), ammo, requested, altFire,
+								  gameLocal.framenum );
+			}
+			CancelTrigger( );
+			jkxWeaponFire::OutOfAmmoChange( *owner, type );
+			nextAttackTime = gameLocal.time + 500;
+			return SRESULT_WAIT;
+		}
 	}
 	ProcessTrigger( altFire );
 	return SRESULT_WAIT;
