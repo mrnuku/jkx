@@ -165,7 +165,7 @@ def main():
             shots.write_text('waitMsec 6000\nscreenshot "screenshots/ffa-observe.png"\n'
                              'waitMsec 500\nscreenshot "screenshots/ffa-followup.png"\n')
             client, capture = launch(args, "client1", dict(
-                net_port=28991, ui_name="observer", ui_spectate="Play",
+                net_port=28991, ui_name="observer", ui_spectate="Play", com_showFPS=1, com_showLightCount=1,
                 net_forceLatency=args.latency, net_forceJitter=15 if args.latency else 0,
                 net_forceDrop=2 if args.latency else 0, net_forceSeed=40708,
                 g_autoExecAfterMapLoad=shots.name), ["+connect", "127.0.0.1:28990"])
