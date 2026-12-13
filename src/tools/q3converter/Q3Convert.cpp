@@ -24703,6 +24703,91 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 	return true;
 }
 
+// Outcast CG_LoadClientInfo: resolve the model's voice directory and
+// fall back per cue, so one missing pain sample does not replace a voice.
+static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs, idStr &shaders, idStrList &samples ) {
+	idStr model = entry.GetString( "model" );
+	model.ToLower( );
+	const int slash = model.Find( '/' );
+	if ( slash >= 0 ) {
+		model.CapLength( slash );
+	}
+	if ( !idGameDirPolicy::IsPortableSegment( model ) ) {
+		return false;
+	}
+	idStr			 directory = idStr( "chars/" ) + model + "/misc";
+	const idStr		 cfg	   = idStr( "models/players/" ) + model + "/sounds.cfg";
+	assetReference_t source;
+	bool			 female = false;
+	if ( assets.Find( cfg, source ) ) {
+		idLexer		 lexer;
+		idList<byte> bytes;
+		idToken		 path;
+		idToken		 gender;
+		if ( !ReadBotText( assets, cfg, bytes, lexer ) || !lexer.ReadToken( &path ) || !lexer.ReadToken( &gender ) ||
+			 path.Icmpn( "chars/", 6 ) || path.Find( ".." ) >= 0 || path.Find( '\\' ) >= 0 || path.Length( ) > 96 ) {
+			return false;
+		}
+		directory = path;
+		directory.ToLower( );
+		female = gender.Icmp( "f" ) == 0;
+	}
+	const char *fallback = female ? "chars/mp_generic_female/misc" : "chars/mp_generic_male/misc";
+
+	struct cue_t {
+		const char *key;
+		const char *sample;
+		int			count;
+	};
+
+	static const cue_t cues[] = {
+		{ "death", "death", 3 },		{ "jump", "jump1", 1 },		   { "pain_small", "pain25", 1 },
+		{ "pain_medium", "pain50", 1 }, { "pain_large", "pain75", 1 }, { "pain_huge", "pain100", 1 },
+		{ "falling", "falling1", 1 },	{ "choke", "choke", 3 },	   { "gasp", "gasp", 1 },
+		{ "land", "land1", 1 },			{ "taunt", "taunt", 1 } };
+	const char *name = entry.GetString( "name" );
+	defs += va( "entityDef \"voice_player_bot_%s\" {\n", name );
+	for ( const cue_t &cue : cues ) {
+		idStr waves;
+		for ( int i = 1; i <= cue.count; i++ ) {
+			idStr leaf = cue.sample;
+			if ( cue.count > 1 ) {
+				leaf += va( "%d", i );
+			}
+			const char *paths[] = { directory.c_str( ), fallback };
+			bool		found	= false;
+			for ( const char *path : paths ) {
+				const idStr member = idStr( "sound/" ) + path + "/" + leaf;
+				if ( !assets.Find( member + ".wav", source ) && !assets.Find( member + ".mp3", source ) ) {
+					continue;
+				}
+				const idStr wave = idStr( "sound/jk2/mpbot/" ) + path + "/" + leaf + ".wav";
+				if ( samples.FindIndex( wave ) < 0 ) {
+					if ( samples.Num( ) >= 512 ||
+						 ( fileSystem->ReadFile( wave, NULL ) <= 0 &&
+						   !ExportResolvedSound( assets, source, wave, 2u * 1024u * 1024u, NULL, NULL ) ) ) {
+						return false;
+					}
+					samples.Append( wave );
+				}
+				waves += wave + "\n";
+				found = true;
+				break;
+			}
+			if ( !found ) {
+				common->Printf( "jkxQ3Convert: absent player cue %s/%s\n", name, leaf.c_str( ) );
+			}
+		}
+		if ( !waves.IsEmpty( ) ) {
+			const idStr shader = va( "jk2mp/voice/%s/%s", name, cue.key );
+			defs += va( "\"snd_%s\" \"%s\"\n", cue.key, shader.c_str( ) );
+			shaders += idStr( "\"" ) + shader + "\"\n{\nminDistance 80\nmaxDistance 1200\nvolumeDb 0\n" + waves + "}\n";
+		}
+	}
+	defs += "}\n";
+	return true;
+}
+
 static bool ExportBotRoster( const char *base ) {
 	assetSet_t	 assets;
 	idList<byte> bytes;
@@ -24714,6 +24799,9 @@ static bool ExportBotRoster( const char *base ) {
 	idStr	  definitions;
 	idStrList names;
 	idStr	  bodies;
+	idStr	  voices;
+	idStr	  shaders;
+	idStrList samples;
 	while ( lexer.CheckTokenString( "{" ) ) {
 		idDict entry;
 		while ( !lexer.CheckTokenString( "}" ) ) {
@@ -24736,7 +24824,7 @@ static bool ExportBotRoster( const char *base ) {
 		}
 		roster += va( "\"bot%d\" \"%s\"\n", names.Num( ), name.c_str( ) );
 		names.Append( name );
-		if ( !ExportBotBody( base, entry, bodies ) ) {
+		if ( !ExportBotBody( base, entry, bodies ) || !ExportBotVoice( assets, entry, voices, shaders, samples ) ) {
 			return false;
 		}
 		definitions += va( "entityDef \"jk2mp_bot_%s\" {\n", name.c_str( ) );
@@ -24752,7 +24840,9 @@ static bool ExportBotRoster( const char *base ) {
 	roster += va( "\"count\" \"%d\"\n}\n", names.Num( ) );
 	roster += definitions;
 	idStrList owned;
-	if ( !names.Num( ) || lexer.HadError( ) || !PublishArenaDecl( "def/jk2mp_models.def", bodies, owned ) ||
+	if ( !names.Num( ) || lexer.HadError( ) || !PublishArenaDecl( "sound/jk2mp_voices.sndshd", shaders, owned ) ||
+		 !PublishArenaDecl( "def/jk2mp_voices.def", voices, owned ) ||
+		 !PublishArenaDecl( "def/jk2mp_models.def", bodies, owned ) ||
 		 !PublishArenaDecl( "def/jk2mp_roster.def", roster, owned ) ) {
 		return false;
 	}
