@@ -2,6 +2,8 @@
 
 ## Bot clients
 
+The [FFA inventory](jkx-bots-source-inventory.md#ffa-decision-ownership) includes the conditional dispatcher and separates twelve additional decisions from server command execution. The initial route test predates retail item association.
+
 See the [server bot crosswalk](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) for the Imperial Labs baseline, native navigation and missing Outcast decisions.
 
 ### Imperial Labs bot qualification, 2026-12-13

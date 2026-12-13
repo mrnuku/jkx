@@ -75,7 +75,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2sp | [references/OpenJK/codeJK2/game/g_mover.cpp](../../references/OpenJK/codeJK2/game/g_mover.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 51 | 32 | — | 4 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_nav.cpp](../../references/OpenJK/codeJK2/game/g_nav.cpp) | [npc](jkx-npc-source-inventory.md) | Crosswalk reference | 41 | 41 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_nav.h](../../references/OpenJK/codeJK2/game/g_nav.h) | [npc](jkx-npc-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
-| jk2sp | [references/OpenJK/codeJK2/game/g_navigator.cpp](../../references/OpenJK/codeJK2/game/g_navigator.cpp) | [npc](jkx-npc-source-inventory.md) | Q4 AAS routing | 97 | 6 | — | 0 |
+| jk2sp | [references/OpenJK/codeJK2/game/g_navigator.cpp](../../references/OpenJK/codeJK2/game/g_navigator.cpp) | [npc](jkx-npc-source-inventory.md) | Q4 AAS routing | 97 | 7 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_navigator.h](../../references/OpenJK/codeJK2/game/g_navigator.h) | [npc](jkx-npc-source-inventory.md) | Q4 AAS routing | 9 | 0 | — | 24 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_navnew.cpp](../../references/OpenJK/codeJK2/game/g_navnew.cpp) | [npc](jkx-npc-source-inventory.md) | Q4 AAS routing | 13 | 13 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/game/g_object.cpp](../../references/OpenJK/codeJK2/game/g_object.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 5 | 4 | — | 0 |
@@ -208,10 +208,10 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2sp | [references/OpenJK/codeJK2/icarus/taskmanager.h](../../references/OpenJK/codeJK2/icarus/taskmanager.h) | [mission](jkx-mission-source-inventory.md) | Partial via conversion and SDK scripts | 11 | 0 | — | 17 |
 | jk2sp | [references/OpenJK/codeJK2/icarus/Tokenizer.cpp](../../references/OpenJK/codeJK2/icarus/Tokenizer.cpp) | [mission](jkx-mission-source-inventory.md) | Partial via conversion and SDK scripts | 233 | 0 | — | 0 |
 | jk2sp | [references/OpenJK/codeJK2/icarus/tokenizer.h](../../references/OpenJK/codeJK2/icarus/tokenizer.h) | [mission](jkx-mission-source-inventory.md) | Partial via conversion and SDK scripts | 1 | 0 | — | 49 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 106 | 11 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 107 | 107 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 156 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/ai_util.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_util.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 12 | 2 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 34 | 3 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/ai_util.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_util.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 12 | 12 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 34 | 34 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/anims.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/anims.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/be_aas.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/be_aas.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 58 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/be_ai_char.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/be_ai_char.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
@@ -237,7 +237,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/chars.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/chars.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_active.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_active.c) | [player](jkx-player-source-inventory.md) | MP reference only | 23 | 12 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_arenas.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_arenas.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 1 | 0 | — | 0 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 27 | 2 | — | 2 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 27 | 27 | — | 2 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_client.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_client.c) | [player](jkx-player-source-inventory.md) | MP reference only | 32 | 13 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 45 | 11 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c) | [combat](jkx-combat-source-inventory.md) | MP reference only | 28 | 14 | — | 0 |
@@ -323,7 +323,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_public.h](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_public.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 6 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_shared.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_shared.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 283 | 1 | — | 24 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_shared.h](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_shared.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 232 |
-| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 97 | 7 | — | 0 |
+| jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 97 | 8 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_util.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_util.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/botlib/aasfile.h](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/aasfile.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 50 |
 | jk2mp | [.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_bsp.h](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_bsp.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
@@ -604,12 +604,12 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3sp | [references/OpenJK/code/ui/ui_saber.cpp](../../references/OpenJK/code/ui/ui_saber.cpp) | [saber](jkx-saber-source-inventory.md) | Academy reference | 19 | 19 | — | 0 |
 | jk3sp | [references/OpenJK/code/ui/ui_shared.cpp](../../references/OpenJK/code/ui/ui_shared.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 318 | 3 | — | 15 |
 | jk3sp | [references/OpenJK/code/ui/ui_shared.h](../../references/OpenJK/code/ui/ui_shared.h) | [systems](jkx-systems-source-inventory.md) | Unresolved | 0 | 0 | — | 259 |
-| jk3sp | [references/OpenJK/code/ui/ui_syscalls.cpp](../../references/OpenJK/code/ui/ui_syscalls.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 19 | 2 | — | 0 |
+| jk3sp | [references/OpenJK/code/ui/ui_syscalls.cpp](../../references/OpenJK/code/ui/ui_syscalls.cpp) | [systems](jkx-systems-source-inventory.md) | Academy reference | 19 | 3 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/ai.h](../../references/OpenJK/codemp/game/ai.h) | [npc](jkx-npc-source-inventory.md) | MP reference only | 0 | 0 | — | 21 |
-| jk3mp | [references/OpenJK/codemp/game/ai_main.c](../../references/OpenJK/codemp/game/ai_main.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 108 | 11 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/ai_main.c](../../references/OpenJK/codemp/game/ai_main.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 109 | 101 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/ai_main.h](../../references/OpenJK/codemp/game/ai_main.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 149 |
-| jk3mp | [references/OpenJK/codemp/game/ai_util.c](../../references/OpenJK/codemp/game/ai_util.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 12 | 2 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/ai_wpnav.c](../../references/OpenJK/codemp/game/ai_wpnav.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 49 | 3 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/ai_util.c](../../references/OpenJK/codemp/game/ai_util.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 12 | 12 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/game/ai_wpnav.c](../../references/OpenJK/codemp/game/ai_wpnav.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 49 | 34 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/AnimalNPC.c](../../references/OpenJK/codemp/game/AnimalNPC.c) | [player](jkx-player-source-inventory.md) | MP reference only | 9 | 1 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/anims.h](../../references/OpenJK/codemp/game/anims.h) | [player](jkx-player-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/b_local.h](../../references/OpenJK/codemp/game/b_local.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 11 |
@@ -632,7 +632,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3mp | [references/OpenJK/codemp/game/chars.h](../../references/OpenJK/codemp/game/chars.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/FighterNPC.c](../../references/OpenJK/codemp/game/FighterNPC.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 28 | 1 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/game/g_active.c](../../references/OpenJK/codemp/game/g_active.c) | [player](jkx-player-source-inventory.md) | MP reference only | 35 | 12 | — | 0 |
-| jk3mp | [references/OpenJK/codemp/game/g_bot.c](../../references/OpenJK/codemp/game/g_bot.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 27 | 2 | — | 2 |
+| jk3mp | [references/OpenJK/codemp/game/g_bot.c](../../references/OpenJK/codemp/game/g_bot.c) | [bots](jkx-bots-source-inventory.md) | MP reference only | 27 | 27 | — | 2 |
 | jk3mp | [references/OpenJK/codemp/game/g_client.c](../../references/OpenJK/codemp/game/g_client.c) | [player](jkx-player-source-inventory.md) | MP reference only | 52 | 13 | — | 4 |
 | jk3mp | [references/OpenJK/codemp/game/g_cmds.c](../../references/OpenJK/codemp/game/g_cmds.c) | [network](jkx-network-source-inventory.md) | MP reference only | 76 | 11 | — | 10 |
 | jk3mp | [references/OpenJK/codemp/game/g_combat.c](../../references/OpenJK/codemp/game/g_combat.c) | [combat](jkx-combat-source-inventory.md) | MP reference only | 43 | 17 | — | 0 |
@@ -791,7 +791,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | jk3mp | [references/OpenJK/codemp/ui/ui_saber.c](../../references/OpenJK/codemp/ui/ui_saber.c) | [saber](jkx-saber-source-inventory.md) | MP reference only | 17 | 15 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_shared.c](../../references/OpenJK/codemp/ui/ui_shared.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 319 | 3 | — | 17 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_shared.h](../../references/OpenJK/codemp/ui/ui_shared.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 280 |
-| jk3mp | [references/OpenJK/codemp/ui/ui_syscalls.c](../../references/OpenJK/codemp/ui/ui_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 142 | 8 | — | 0 |
+| jk3mp | [references/OpenJK/codemp/ui/ui_syscalls.c](../../references/OpenJK/codemp/ui/ui_syscalls.c) | [systems](jkx-systems-source-inventory.md) | MP reference only | 142 | 9 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/ui/ui_xcvar.h](../../references/OpenJK/codemp/ui/ui_xcvar.h) | [systems](jkx-systems-source-inventory.md) | MP reference only | 0 | 0 | — | 0 |
 | jk3mp | [references/OpenJK/codemp/botlib/aasfile.h](../../references/OpenJK/codemp/botlib/aasfile.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 50 |
 | jk3mp | [references/OpenJK/codemp/botlib/be_aas.h](../../references/OpenJK/codemp/botlib/be_aas.h) | [bots](jkx-bots-source-inventory.md) | MP reference only | 0 | 0 | — | 58 |
@@ -1167,7 +1167,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/anim/Anim.cpp](../../src/game/anim/Anim.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 61 | 2 | 1 | 24 |
 | SDK delta | [src/game/anim/Anim.h](../../src/game/anim/Anim.h) | [player](jkx-player-source-inventory.md) | Unreviewed inline definitions | 17 | 0 | 5 | 137 |
 | SDK delta | [src/game/anim/Anim_Blend.cpp](../../src/game/anim/Anim_Blend.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 205 | 8 | 14 | 9 |
-| SDK delta | [src/game/bots/Bot.cpp](../../src/game/bots/Bot.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 202 | 10 | 3 | 30 |
+| SDK delta | [src/game/bots/Bot.cpp](../../src/game/bots/Bot.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 202 | 11 | 3 | 30 |
 | SDK delta | [src/game/client/ClientEffect.cpp](../../src/game/client/ClientEffect.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 25 | 4 | 1 | 0 |
 | SDK delta | [src/game/client/ClientEffect.h](../../src/game/client/ClientEffect.h) | [presentation](jkx-presentation-source-inventory.md) | Unreviewed inline definitions | 9 | 0 | 2 | 10 |
 | SDK delta | [src/game/client/ClientMoveable.h](../../src/game/client/ClientMoveable.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 2 | 0 | 1 | 17 |
