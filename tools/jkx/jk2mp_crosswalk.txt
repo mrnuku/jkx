@@ -1,0 +1,228 @@
+[game/bg_pmove.c]
+PM_GetSaberStance P v.SaberDrawStyle Style replicated. Exact stance selection across holster and flight needs comparison.
+PM_DoSlowFall D m.DoSlowFall Both wall-run sides require strictly more than 500 ms of animation remaining.
+PM_AddEvent N m.ClientReceiveEvent Q4 entity events and command replay replace predictable event rings.
+PM_AddEventWithParm N m.ClientReceiveEvent Native event payloads carry action data. Event coverage varies by action.
+PM_AddTouchEnt N p.SlideMove Native collision contacts replace the pmove touch list.
+PM_ClipVelocity N p.SlideMove Slide solver clips velocity against native contact planes.
+PM_Friction N p.Friction Native surface and water friction.
+PM_Accelerate N p.Accelerate Q4 integrates acceleration.
+PM_CmdScale N p.CmdScale Command normalization belongs to Q4.
+PM_SetMovementDir U - Compare backward diagonal leg orientation before crediting movementDir.
+PM_ForceJumpingUp P h.ForceJumpVelocity Positive ascent, height and held input covered. Multiplayer power restrictions incomplete.
+PM_JumpForDir U m.JumpPose Normal jump direction and backward flag need a separate check from Force flips.
+PM_SetPMViewAngle N q.SetViewAngles Native command delta and view update.
+PM_AdjustAngleForWallRun P m.AdjustAngleForWallRun Side probes and facing implemented. Both wall runs exercised, angle edge cases open.
+PM_CheckJump P m.CheckGroundJump Ground launch, wall moves and ranked ascent split across movement hooks. Check mode restrictions and exceptions.
+PM_CheckWaterJump N p.CheckWaterJump Native clearance and water exit test.
+PM_WaterJumpMove N p.WaterJumpMove Native water exit integration.
+PM_WaterMove N p.WaterMove Q4 swimming.
+PM_FlyMove N p.FlyMove Q4 flight movement.
+PM_AirMove N p.AirMove Q4 airborne integration. Force changes feed velocity separately.
+PM_WalkMove N p.WalkMove Q4 ground movement and stepping.
+PM_DeadMove N p.DeadMove Native dead movement.
+PM_NoclipMove N p.NoclipMove Q4 noclip.
+PM_FootstepForSurface U - Surface sound selection needs an MP material comparison.
+PM_TryRoll U - Check grounded roll eligibility and locked input separately from flipping.
+PM_CrashLand P q.CrashLand Native landing handles impact. JK2 roll and event thresholds remain unverified.
+PM_CorrectAllSolid N p.CorrectAllSolid Native overlap recovery.
+PM_GroundTraceMissed N p.CheckGround Native support loss detection. Jump poses tracked separately.
+PM_GroundTrace N p.CheckGround Native ground contact and walkability.
+PM_SetWaterLevel N p.SetWaterLevel Native water sampling.
+PM_CheckDuck N p.CheckDuck Native crouch and headroom.
+PM_Use U - Check debounced use versus Q4 interaction.
+PM_RunningAnim U - Check locomotion classification on remote actors.
+PM_Footsteps U - MP cadence, roll and water audio need direct comparison.
+PM_WaterEvents U - Check enter, leave, submerge and resurface events.
+PM_BeginWeaponChange P q.ScheduleWeaponSwitch Selection enters Q4 weapon lowering. JK2 timers and restrictions need matching.
+PM_FinishWeaponChange P q.UpdateWeapon Q4 raise and ready plus JKX selection acknowledgement. Exact switch windows open.
+PM_DoChargedWeapons P m.HoldCharge Charge steps and release costs implemented. All cancellation paths unproven.
+PM_ItemUsable P m.UseSentry Sentry clearance, medpack and binocular gates exist. Seeker and shield checks outstanding.
+PM_Weapon P q.Weapon_Combat Shared player input drives weapon execution. Remaining holdables and mode gates incomplete.
+PM_Animate U - Compare gestures, torso timers and action suppression.
+PM_DropTimers N p.DropTimers Physics timers handled natively. Weapon and pose deadlines have separate owners.
+PM_UpdateViewAngles N q.UpdateViewAngles Native input and view constraints.
+PM_AdjustAttackStates P m.ScopeZoom Scope and charge state adapted. Check all alternate input transformations.
+BG_CmdForRoll U - Check forced directional command windows.
+BG_AdjustClientSpeed P m.ForceSpeedScale Speed multiplier implemented. Carry, roll and class modifiers require review.
+PmoveSingle P m.BeginMove BeginMove and EndMove wrap native movement. Retail event sequence only partly mapped.
+Pmove N p.MovePlayer Q4 command simulation replaces retail substep loop.
+[game/bg_slidemove.c]
+PM_SlideMove N p.SlideMove Native multi-plane contact integration.
+PM_StepSlideMove N p.SlideMove Q4 step and slide share a solver.
+[cgame/cg_predict.c]
+CG_BuildSolidList N q.LocalClientPredictionThink Q4 uses linked clip models in the predicted world.
+CG_ClipMoveToEntities N p.SlideMove Clip world queries include linked entities.
+CG_Trace N p.SlideMove Native swept collision query.
+CG_PointContents N p.SetWaterLevel Q4 contents queries replace snapshot iteration.
+CG_InterpolatePlayerState N q.NonLocalClientPredictionThink Native remote smoothing and prediction.
+CG_TouchItem U m.PickupMedPack A pickup handler alone does not establish speculative item touch.
+CG_TouchTriggerPrediction U - Verify predicted teleport and push triggers against server acceptance.
+CG_EntityStateToPlayerState N m.ReadFromSnapshot Q4 player payload plus JKX state replace entityState reconstruction.
+CG_PredictPlayerState P m.ClientPredictionThink Restores and replays local commands. Trigger prediction and speculative recoil remain open.
+[game/bg_saber.c]
+PM_irand_timesync P a.SaberCommandIndex Command-seeded low bits used for neutral and bounce choices. Draw order across chains open.
+BG_ForcePowerDrain P h.DrainJump Per-action costs distributed among MP policies. Full power table absent.
+PM_AttackMoveForQuad P c.AttackMoveForQuad Seven starts resolved from data. Retail aliases bottom to bottom-right, table search lacks that fallback.
+PM_SaberAnimTransitionAnim P c.Successor Start, chain, transition and return split between controller and weapon. Check bottom fallback.
+PM_SaberMoveQuadrantForMovement P s.SaberStrikeDirection Directional signs match. Neutral returns right in retail. JKX preserves a left end in one case. Check callers supplying fallback.
+PM_SaberInBounce P c.Successor Recoil phase broader than retail. Release has a specific downward deflection exception.
+PM_SaberInTransition D c.Phase@1 Same inclusive LS_T1_BR__R through LS_T1_BL__L range.
+PM_SaberKataDone P c.CanChain Strong chain test uses angle and count. MP uses command draws for strong 0–1 and medium 2–5. Verify reach per successor branch.
+PM_SetAnimFrame N c.ShowFrame Controller poses lock frames on native animation channels.
+PM_SaberLockBreak P c.BreakSaberLock Circular and direct exits exercised. Exhaustive victory and interruption matrix open.
+PM_SaberLocked P c.UpdateSaberLock Paired pressure, input and timeout implemented. Exact frame progression needs comparison.
+PM_SaberInBrokenParry P d.SaberInBrokenParry Shared predicate includes V1 moves in addition to the MP H1 range. Check MP consumers.
+PM_BrokenParryForParry P d.BrokenParryForParry Shared upper guard has a random top or bottom outcome. Retail returns top. Verify MP path before changing.
+PM_CanBackstab D b.TraceSaberOpponent Rear client sweep 128 units with 15 × 15 × 8 half-extents, ignoring self.
+PM_SaberFlipOverAttackMove P b.SelectSpecial Target height, forward launch and flip choice implemented. Event and recovery order open.
+PM_SomeoneInFront D b.TraceSaberOpponent Same yaw-only client hull test at 200 units forward.
+PM_SaberLungeAttackMove D b.SelectSpecial Fast lunge launches horizontally at 150. MP leaves the vertical impulse commented out.
+PM_SaberJumpAttackMove D b.SelectSpecial Strong leap selects overhead jump cut with 300 forward and 280 vertical. LaunchSaberAttack resets jump origin.
+PM_GroundDistance D b.SelectSpecial The caller needs distance below 32 only. A 32-unit native sweep implements that threshold.
+PM_SaberAttackForMovement P b.SelectSpecial Rear, lunge and aerial branches covered. Complete input precedence open.
+PM_WeaponLightsaber P b.AdvanceSaberAttack Held and released attacks, recoil and chaining implemented. Controller chain gating needs review.
+PM_SetSaberMove P c.SetSaberMove Controller owns move time, channel choice and blend. MP interruption order unproven.
+[game/w_force.c]
+G_PreDefSound U - Compare indexed multiplayer feedback with local sound dispatch.
+InFront U - Direction gates vary by power. Compare vectors and thresholds per caller.
+WP_InitForcePowers P m.ForceRank Rank lookup exists. Multiplayer loadout legalization, side and class selection incomplete.
+WP_SpawnInitForcePowers P m.SpawnToPoint Spawn resets prediction state. Mode-specific grants incomplete.
+ForcePowerUsableOn P m.ForceShootLightning Target filtering per action. Team and immunity interactions incomplete.
+WP_ForcePowerAvailable P m.ApplyForceImpulse Individual energy checks. No full mode-dependent policy.
+WP_ForcePowerInUse P f.SpeedActive Individual deadlines and active fields replace part of the retail mask.
+WP_ForcePowerUsable P m.ApplyForceImpulse Busy and resource gates exist. Ysalamiri and full gametype restrictions outstanding.
+WP_AbsorbConversion M - Absorb cannot turn hostile power into energy.
+WP_ForcePowerRegenerate P m.BeginMove Energy recovers with action gates. Check mode and artifact modifiers.
+WP_ForcePowerStart P m.ApplyForceImpulse Distributed starts and cooldowns for supported actions only.
+ForceHeal D f.ForceHeal Living, injured player spends 25 for 10, 25 or 50 capped healing. Server owns health. Global usability counted separately.
+WP_AddToClientBitflags U - Compare broadcast recipient packing for team effects.
+ForceTeamHeal M - No team healing action.
+ForceTeamForceReplenish M - No team energy transfer.
+ForceGrip P m.ForceGrip Authoritative acquisition and sustained victim state. Absorb and team interactions missing.
+ForceSpeed P f.ForceSpeed Rank timers and strict 1500 ms cancellation gate implemented. Check loop feedback and smash state.
+ForceSeeing M - No MP Seeing activation or counter to Mind Trick.
+ForceProtect M - No Protect activation or incoming damage reduction.
+ForceAbsorb M - No Absorb activation.
+ForceRage M - No Rage boost or recovery phase.
+ForceLightning P f.RunLightning Held input, drain and release implemented. Missing counters affect eligibility.
+ForceLightningDamage P m.ForceLightningDamage Authoritative hit and replicated shock. Absorb and occasional hit sound unresolved.
+ForceShootLightning P m.ForceShootLightning Directed trace and fan-out implemented. Team rules open.
+ForceDrain M - No Drain activation.
+ForceDrainDamage M - No victim resource transfer.
+ForceShootDrain M - No line or radius Drain targeting.
+ForceJumpCharge U h.ForceJumpVelocity Held ascent is separate. Check conditional METROID_JUMP and selected-power callers.
+WP_GetVelocityForForceJump U h.ForceJumpVelocity Do not equate charged ground launch with held ascent.
+ForceJump U m.CheckGroundJump Establish reachability of explicit Levitation release separately.
+WP_AddAsMindtricked P f.MindTrickBit One 32-bit mask versus four retail 16-bit spans. Check reachable client cap.
+ForceTelepathy P m.ForceTelepathy Aimed, volume and PVS selection by rank. Seeing and team cases missing.
+GEntity_UseFunc U - Check Force activation of world entities.
+CanCounterThrow P f.ThrowDefense Moving defense and rank handled. Full state restrictions open.
+ForceThrow P m.ForceThrow Client impulse, grip escape and weapon toss exercised. World objects and counters incomplete.
+WP_ForcePowerStop P m.StopGrip Grip cleanup and separate timed expiries. Full power matrix unavailable.
+DoGripAction P m.DoGripAction Transport, squeeze and release implemented. Other power interactions incomplete.
+G_IsMindTricked P m.UpdateMindTrickVisibility Viewer bit test in supported slot range.
+RemoveTrickedEnt P m.UpdateMindTrickEnts Clears bit for supported slots. See mask width above.
+WP_UpdateMindtrickEnts P m.UpdateMindTrickEnts Visibility and release tracked. Seeing cancellation absent.
+WP_ForcePowerRun P m.RunHeldPowers Sustained Grip and Lightning. Drain and passive powers incomplete.
+WP_DoSpecificPower P m.ApplyForceImpulse Existing actions dispatch by impulse. Full selected-power menu unavailable.
+FindGenericEnemyIndex U - Check generic seeker target selection.
+SeekerDroneUpdate M - Sentry deployable does not provide a player-following seeker.
+HolocronUpdate M - No Holocron mode grants.
+JediMasterUpdate M - No Jedi Master mode power rules.
+WP_ForcePowersUpdate P m.BeginMove Per-command simulation plus held powers and end-of-move recovery. Mode updates incomplete.
+Jedi_DodgeEvasion U - Establish which MP hits invoke dodge before assessing parity.
+[game/w_saber.c]
+RandFloat U - Check draw range and call sites before assigning a native replacement.
+SaberUpdateSelf U - Compare entity ownership and lifecycle with held collision proxies.
+SaberGotHit X - Empty after the owner check. Retail routes projectile responses elsewhere.
+WP_SaberInitBladeData N c.UpdateGuardClip Q4 clip representation replaces the hidden server lightsaber entity for guarding.
+G_SwingAngles X - Inside #if 0. No gameplay credit.
+G_G2ClientSpineAngles U - Compare MP pitch distribution across joints.
+G_G2PlayerAngles U - Check authoritative blade orientation separately from visual body pose.
+SaberAttacking P t.SaberTraceDamage Swing and idle damage windows exist. Exact attack classification open.
+WP_SabersCheckLock2 P c.BeginSaberLock Paired poses and native alignment. Complete orientation matrix open.
+WP_SabersCheckLock P t.SaberLockMode Direct and body lock decisions exist. Check all eligibility and alignment exits.
+CheckSaberDamage P c.ResolveContacts Held and idle damage, wound cooldowns, clashes and recoil. Speculative client reactions can precede correction.
+CheckThrownSaberDamaged P m.CheckThrownSaberDamage Server contact and guard tested. Review non-player targets.
+saberCheckRadiusDamage P m.CheckThrownSaberDamage Outbound and returning hits on moving clients. Multi-target order open.
+saberMoveBack P m.RunSaberThrow Return steers toward owner. Obstruction edge cases open.
+SaberBounceSound U - Compare bounce sound selection separately from clash effect.
+DeadSaberThink U - Check dropped saber expiration independently of active flight.
+MakeDeadSaber U - Compare dropped hilt creation on death and deflection.
+saberBackToOwner P m.RunSaberThrow Return, catch and reset implemented. Owner disappearance cases open.
+thrownSaberTouch P m.CheckThrownSaberDamage Authoritative contact and guard. World impact matrix open.
+saberFirstThrown P m.RunSaberThrow Rank steering and return implemented. Interrupted launches open.
+WP_SaberPositionUpdate P b.TraceBlade Shared model socket sampling alongside MP throw state. Attack ownership split.
+WP_MissileBlockForBlock U - Map melee and projectile guard identities separately.
+WP_SaberBlockNonRandom P m.SaberBlockMove Guard direction selected from contact. Projectile-specific variant open.
+WP_SaberBlock U - Check randomized guard selection separately from directional block.
+WP_SaberCanBlock P m.BlockThrownSaber Rank, facing and cooldowns implemented for throws. Missile and mode exceptions open.
+HasSetSaberOnly U - Check server weapon mask and saber-only policy.
+[game/g_weapon.c]
+touch_NULL U - Check whether a no-op touch callback is reachable.
+W_TraceSetStart U - Inspect caller path separately from WP_TraceSetStart.
+WP_FireBryarPistol P WeaponBryar.FireBryarPistol Charge and release observed. Observer pose and hit balance open.
+WP_FireTurretMissile U - Check autonomous turret path separately from handheld fire.
+WP_FireGenericBlasterMissile U - Compare non-player launch parameters.
+WP_FireBlasterMissile P WeaponE11.FireProfile Bolt profile implemented. Spread and damage matrix open.
+WP_FireEmplacedMissile U - Verify mounted fire dispatch.
+WP_FireBlaster P WeaponE11.ProcessTrigger Primary and alternate trigger paths. Check MP spread and rate.
+WP_DisruptorMainFire P WeaponDisruptor.FireProfile Hitscan profile exists. Damage and target filtering open.
+WP_DisruptorAltFire P WeaponDisruptor.DisruptorAltFire Scoped shot implemented. Check penetration and disintegration.
+WP_FireDisruptor P WeaponDisruptor.ProcessTrigger Scope and trigger dispatch. All cancellation paths open.
+WP_BowcasterAltFire P WeaponFire.Profile Alternate profile. Check bounce and hit rules.
+WP_BowcasterMainFire P WeaponFire.BowcasterDirection Same 200 ms steps, odd 1/3/5 bolts, centered 5° yaw spacing, ±1° pitch and 1300 ±30% speed. Verify 50/40/30 damage and low ammo.
+WP_FireBowcaster P WeaponBowcaster.ProcessTrigger Shared charged fire. Remote pose observed. Full dispatch open.
+WP_RepeaterMainFire P WeaponRepeater.FireProfile Primary projectile selection. Compare spread.
+WP_RepeaterAltFire P WeaponRepeater.OnLaunchProjectile Secondary launch handling. Compare splash.
+WP_FireRepeater P WeaponRepeater.FireProfile Alternate selection via shared weapon pipeline. Balance open.
+WP_DEMP2_MainFire P WeaponDEMP2.FireProfile Primary bolt implemented. Status effect differences open.
+DEMP2_AltRadiusDamage P BoltProjectile.AltRadiusDamage Expanding effect. Check MP target exclusions.
+DEMP2_AltDetonate P BoltProjectile.Explode Native explosion lifecycle. Check duration and repeated victim suppression.
+WP_DEMP2_AltFire P WeaponDEMP2.ProcessTrigger Charge release observed. Radial damage parity open.
+WP_FireDEMP2 P WeaponDEMP2.FireProfile Primary and alternate profiles. Counter interactions open.
+WP_FlechetteMainFire P WeaponFlechette.FireProfile Pellet profile available. Verify pellet and bounce counts.
+prox_mine_think U - Check reachability and fuse behavior.
+WP_TraceSetStart P BoltProjectile.TraceSetStart Native muzzle clearance. Check starts inside geometry.
+WP_ExplosiveDie U - Compare explosive death dispatch and attacker attribution.
+WP_flechette_alt_blow U - Check paired explosion and ownership.
+WP_CreateFlechetteBouncyThing P WeaponFlechette.OnLaunchProjectile Projectile launch hook. Fuse and bounce parity open.
+WP_FlechetteAltFire P WeaponFlechette.FireProfile Alternate projectile profile. Verify pair behavior.
+WP_FireFlechette P WeaponFlechette.FireProfile Shared dispatch. Verify all hit paths.
+rocketThink P WeaponFire.GuideRocket Guidance implemented. Check lock loss and expiry.
+WP_FireRocket P WeaponRocket.FireProfile Guided and unguided paths. Remote release exercised. Target restrictions open.
+thermalDetonatorExplode P ThermalProjectile.Explode Native explosion and terminal replication. Check radius damage.
+thermalThinkStandard P ThermalProjectile.ThermalThink Timed lifecycle implemented. Collision edge cases open.
+WP_FireThermalDetonator P WeaponThermal.FireThermalDetonator Cook and launch implemented. Exact strength open.
+WP_DropThermal U WeaponThermal.ProcessTrigger Retail wrapper rebuilds forward from view angles and fires primary. No caller found in game sources.
+laserTrapExplode P DeployedCharge.Think Timed detonation. Attribution open.
+laserTrapDelayedExplode P DeployedCharge.Think Native deadline. Delay range open.
+touchLaserTrap P DeployedCharge.Collide Native collision. Check invalid mount cases.
+laserTrapThink P DeployedCharge.TraceLaserTrap Beam trace active. Team gates open.
+laserTrapStick P DeployedCharge.TraceMount Surface placement and axis replicated. Moving brush cases open.
+TrapThink P DeployedCharge.CheckProximity Proximity scan. Verify owner and team eligibility.
+CreateLaserTrap P DeployedCharge.Launch Native deployment. Compare per-owner limits.
+WP_PlaceLaserTrap P WeaponTripMine.OnLaunchProjectile Placement and ammo observed. Review cancellation.
+VectorNPos U - Check consumers of offset generation.
+charge_stick P DeployedCharge.Collide Mounted position and axis replicated. Moving surfaces open.
+DetPackBlow P DeployedCharge.DetonateDetPacks Remote detonation and empty switch observed. Exact explosion order open.
+DetPackPain U - Check damage-triggered detonation.
+DetPackDie U - Check destruction and credit.
+drop_charge P DeployedCharge.Launch Planting and authoritative ownership implemented. Full limits open.
+BlowDetpacks P DeployedCharge.DetonateDetPacks Owner detonation implemented. Test independent owners.
+CheatsOn U - Check cheat gate reachability.
+WP_DropDetPack P WeaponDetPack.ProcessTrigger Plant and alternate detonation with empty reserve. Cancellation open.
+WP_FireStunBaton P WeaponFire.FireStunBaton Retail sweeps 8 units from an offset muzzle with 6-unit half-extents. JKX sweeps 25 from a joint or eye with 5-unit half-extents. Check edge hits and duel immunity.
+SnapVectorTowards U - Compare network impact encoding before crediting Q4.
+LogAccuracyHit U - Check accuracy statistics and team exclusions.
+CalcMuzzlePoint U - Compare offsets for each weapon class.
+CalcMuzzlePointOrigin U - Check command-origin and reconciliation timing.
+FireWeapon P Weapon.FireShot Shared shot execution with authoritative projectile creation. Mounted branches open.
+WP_FireEmplaced U - Compare mounted weapon dispatch.
+emplaced_gun_use U - Check use gate.
+emplaced_gun_realuse U - Check rider ownership.
+emplaced_gun_pain U - Check damage feedback.
+emplaced_gun_update U - Check rider and aim updates.
+emplaced_gun_die U - Check destroyed gun and release.
+SP_emplaced_gun U - Check spawn and map entity support.

@@ -1,0 +1,418 @@
+# Jedi Outcast multiplayer function crosswalk
+
+**117 of 221 definitions in the focused files have a JKX gameplay counterpart (52.9%).** 8 match the bounded decision described below. 109 have some implementation with open branches or verification. Another 34 delegate work to Q4. Counts are by retail definition, so several rows can share one JKX owner.
+
+Across the entire index, 3218 of 3384 remain open. A whole-game completion percentage would depend on unresolved code, including UI, bots, system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.
+
+| Scope | Indexed | Decision | Partial | Native | Missing | Open | Inactive |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Four prediction files | 127 | 8 | 54 | 31 | 13 | 21 | 0 |
+| Seven focused files | 221 | 8 | 109 | 34 | 13 | 55 | 2 |
+| game | 1369 | 8 | 108 | 28 | 13 | 1210 | 2 |
+| cgame | 704 | 0 | 1 | 6 | 0 | 697 | 0 |
+| ui | 586 | 0 | 0 | 0 | 0 | 586 | 0 |
+| botlib | 725 | 0 | 0 | 0 | 0 | 725 | 0 |
+| All JK2MP | 3384 | 8 | 109 | 34 | 13 | 3218 | 2 |
+
+The first two scopes overlap. The four are bg_pmove, bg_saber, w_force and cg_predict. The seven add bg_slidemove, w_saber and g_weapon. The directory rows partition the entire index.
+
+## Reading the evidence
+
+- **Decision** credits the stated input → outcome for supported players. It makes no claim about every caller, effect or game mode.
+- **Partial** identifies a specific implementation or dispatch path. A shared weapon profile alone leaves damage, timing and MP balance open.
+- **Native** identifies a Q4 replacement for the responsibility. Physics constants and wire encoding can differ.
+- **Missing** identifies an absent JK2MP capability. **Open** includes unreviewed code and uncertain reachability. **Inactive** marks disabled code or an empty callback.
+
+Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay-inventory.md) has 3387 raw function records across 105 files with definitions. The parser also captured these conditional statements as functions, excluded here: [`botlib/be_ai_move.cpp`](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_move.cpp#L3299), [`game/g_cmds.c`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L2388), [`game/w_force.c`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L4640). Conditional definitions remain indexed. Retail links require the local reference checkout.
+
+## Gameplay implications
+
+- Local command replay, held and thrown blades, Force actions and ranged fire have working paths. Team powers, Seeing, Rage, Protect, Absorb and Drain leave missing attacks and counters even when individual actions work.
+- Review neutral quadrant selection, bottom starts, strong chain limits and broken parries at MP callers. Helper differences alone cannot establish that a live duel diverges.
+- The [MP test record](jkx-mp-parity.md) documents prior runtime results. The [loopback harness](../../tools/tests/jkx_mp_prediction.py) covers rear and aerial attacks, locks, guards, charges and power use under impairment. A successful shot leaves hit balance open. Bryar observer playback and speculative recoil timing remain separate evidence gaps.
+
+## What prior live checks establish
+
+| Action | Evidence from earlier sessions | Remaining boundary |
+|---|---|---|
+| Movement | [Ranked jumps](jkx-mp-parity.md#ranked-saber-flight-and-held-jump) and [flip impact](jkx-mp-parity.md#wall-flip-impact-qualification) | Separate charge and release callers |
+| Saber | [Rear selection](jkx-mp-parity.md#rear-attack-selection), [aerial attacks](jkx-mp-parity.md#jk2mp-aerial-attacks) and [replayed recoil](jkx-mp-parity.md#released-cut-eligibility-during-replay) | Strong chain decisions and speculative timing |
+| Force | [Heal and Speed](jkx-mp-parity.md#ranked-heal-and-speed-recovery), [Grip escape](jkx-mp-parity.md#grip-and-push-escape), [Lightning fan-out](jkx-mp-parity.md#rank-three-lightning-against-two-live-targets) | Team targets and defensive powers |
+| Weapons | [Charged releases](jkx-mp-parity.md#two-client-charged-releases) and [deployment](jkx-mp-parity.md#deployment-reconciliation) | Compare Bowcaster damage per bolt and baton contacts at the edge of reach |
+
+## Focus by source
+
+| Scope | Indexed | Decision | Partial | Native | Missing | Open | Inactive |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [`game/bg_pmove.c`](#bg_pmove) | 48 | 1 | 13 | 24 | 0 | 10 | 0 |
+| [`game/bg_slidemove.c`](#bg_slidemove) | 2 | 0 | 0 | 2 | 0 | 0 | 0 |
+| [`cgame/cg_predict.c`](#cg_predict) | 9 | 0 | 1 | 6 | 0 | 2 | 0 |
+| [`game/bg_saber.c`](#bg_saber) | 22 | 6 | 15 | 1 | 0 | 0 | 0 |
+| [`game/w_force.c`](#w_force) | 48 | 1 | 25 | 0 | 13 | 9 | 0 |
+| [`game/w_saber.c`](#w_saber) | 26 | 0 | 13 | 1 | 0 | 10 | 2 |
+| [`game/g_weapon.c`](#g_weapon) | 66 | 0 | 42 | 0 | 0 | 24 | 0 |
+
+## bg_pmove
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`PM_GetSaberStance`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L147) | Partial | [`SaberDrawStyle`](../../src/game/jkx/mp/Player.h#L161) | Style replicated. Exact stance selection across holster and flight needs comparison. |
+| [`PM_DoSlowFall`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L162) | Decision | [`jkxMultiplayerPlayer::DoSlowFall`](../../src/game/jkx/mp/Player.cpp#L642) | Both wall-run sides require strictly more than 500 ms of animation remaining. |
+| [`PM_AddEvent`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L178) | Native | [`jkxMultiplayerPlayer::ClientReceiveEvent`](../../src/game/jkx/mp/Player.cpp#L336) | Q4 entity events and command replay replace predictable event rings. |
+| [`PM_AddEventWithParm`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L182) | Native | [`jkxMultiplayerPlayer::ClientReceiveEvent`](../../src/game/jkx/mp/Player.cpp#L336) | Native event payloads carry action data. Event coverage varies by action. |
+| [`PM_AddTouchEnt`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L192) | Native | [`idPhysics_Player::SlideMove`](../../src/game/physics/Physics_Player.cpp#L232) | Native collision contacts replace the pmove touch list. |
+| [`PM_ClipVelocity`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L222) | Native | [`idPhysics_Player::SlideMove`](../../src/game/physics/Physics_Player.cpp#L232) | Slide solver clips velocity against native contact planes. |
+| [`PM_Friction`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L249) | Native | [`idPhysics_Player::Friction`](../../src/game/physics/Physics_Player.cpp#L553) | Native surface and water friction. |
+| [`PM_Accelerate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L320) | Native | [`idPhysics_Player::Accelerate`](../../src/game/physics/Physics_Player.cpp#L114) | Q4 integrates acceleration. |
+| [`PM_CmdScale`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L370) | Native | [`idPhysics_Player::CmdScale`](../../src/game/physics/Physics_Player.cpp#L66) | Command normalization belongs to Q4. |
+| [`PM_SetMovementDir`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L404) | Open | — | Compare backward diagonal leg orientation before crediting movementDir. |
+| [`PM_ForceJumpingUp`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L437) | Partial | [`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h#L131) | Positive ascent, height and held input covered. Multiplayer power restrictions incomplete. |
+| [`PM_JumpForDir`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L479) | Open | [`jkxMultiplayerPlayer::JumpPose`](../../src/game/jkx/mp/Player.cpp#L650) | Normal jump direction and backward flag need a separate check from Force flips. |
+| [`PM_SetPMViewAngle`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L513) | Native | [`idPlayer::SetViewAngles`](../../src/game/Player.cpp#L11028) | Native command delta and view update. |
+| [`PM_AdjustAngleForWallRun`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L528) | Partial | [`jkxMultiplayerPlayer::AdjustAngleForWallRun`](../../src/game/jkx/mp/Player.cpp#L751) | Side probes and facing implemented. Both wall runs exercised, angle edge cases open. |
+| [`PM_CheckJump`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L630) | Partial | [`jkxMultiplayerPlayer::CheckGroundJump`](../../src/game/jkx/mp/Player.cpp#L714) | Ground launch, wall moves and ranked ascent split across movement hooks. Check mode restrictions and exceptions. |
+| [`PM_CheckWaterJump`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1295) | Native | [`idPhysics_Player::CheckWaterJump`](../../src/game/physics/Physics_Player.cpp#L1525) | Native clearance and water exit test. |
+| [`PM_WaterJumpMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1347) | Native | [`idPhysics_Player::WaterJumpMove`](../../src/game/physics/Physics_Player.cpp#L628) | Native water exit integration. |
+| [`PM_WaterMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1366) | Native | [`idPhysics_Player::WaterMove`](../../src/game/physics/Physics_Player.cpp#L649) | Q4 swimming. |
+| [`PM_FlyMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1439) | Native | [`idPhysics_Player::FlyMove`](../../src/game/physics/Physics_Player.cpp#L719) | Q4 flight movement. |
+| [`PM_AirMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1480) | Native | [`idPhysics_Player::AirMove`](../../src/game/physics/Physics_Player.cpp#L750) | Q4 airborne integration. Force changes feed velocity separately. |
+| [`PM_WalkMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1555) | Native | [`idPhysics_Player::WalkMove`](../../src/game/physics/Physics_Player.cpp#L796) | Q4 ground movement and stepping. |
+| [`PM_DeadMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1715) | Native | [`idPhysics_Player::DeadMove`](../../src/game/physics/Physics_Player.cpp#L902) | Native dead movement. |
+| [`PM_NoclipMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1740) | Native | [`idPhysics_Player::NoclipMove`](../../src/game/physics/Physics_Player.cpp#L926) | Q4 noclip. |
+| [`PM_FootstepForSurface`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1810) | Open | — | Surface sound selection needs an MP material comparison. |
+| [`PM_TryRoll`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1820) | Open | — | Check grounded roll eligibility and locked input separately from flipping. |
+| [`PM_CrashLand`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1896) | Partial | [`idPlayer::CrashLand`](../../src/game/Player.cpp#L10650) | Native landing handles impact. JK2 roll and event thresholds remain unverified. |
+| [`PM_CorrectAllSolid`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2124) | Native | [`idPhysics_Player::CorrectAllSolid`](../../src/game/physics/Physics_Player.cpp#L1098) | Native overlap recovery. |
+| [`PM_GroundTraceMissed`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2168) | Native | [`idPhysics_Player::CheckGround`](../../src/game/physics/Physics_Player.cpp#L1126) | Native support loss detection. Jump poses tracked separately. |
+| [`PM_GroundTrace`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2236) | Native | [`idPhysics_Player::CheckGround`](../../src/game/physics/Physics_Player.cpp#L1126) | Native ground contact and walkability. |
+| [`PM_SetWaterLevel`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2343) | Native | [`idPhysics_Player::SetWaterLevel`](../../src/game/physics/Physics_Player.cpp#L1580) | Native water sampling. |
+| [`PM_CheckDuck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2387) | Native | [`idPhysics_Player::CheckDuck`](../../src/game/physics/Physics_Player.cpp#L1250) | Native crouch and headroom. |
+| [`PM_Use`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2490) | Open | — | Check debounced use versus Q4 interaction. |
+| [`PM_RunningAnim`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2510) | Open | — | Check locomotion classification on remote actors. |
+| [`PM_Footsteps`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2530) | Open | — | MP cadence, roll and water audio need direct comparison. |
+| [`PM_WaterEvents`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2693) | Open | — | Check enter, leave, submerge and resurface events. |
+| [`PM_BeginWeaponChange`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2729) | Partial | [`idPlayer::ScheduleWeaponSwitch`](../../src/game/Player.cpp#L8095) | Selection enters Q4 weapon lowering. JK2 timers and restrictions need matching. |
+| [`PM_FinishWeaponChange`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2761) | Partial | [`idPlayer::UpdateWeapon`](../../src/game/Player.cpp#L9127) | Q4 raise and ready plus JKX selection acknowledgement. Exact switch windows open. |
+| [`PM_DoChargedWeapons`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2789) | Partial | [`jkxMultiplayerPlayer::HoldCharge`](../../src/game/jkx/mp/Player.cpp#L606) | Charge steps and release costs implemented. All cancellation paths unproven. |
+| [`PM_ItemUsable`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3034) | Partial | [`jkxMultiplayerPlayer::UseSentry`](../../src/game/jkx/mp/Player.cpp#L1554) | Sentry clearance, medpack and binocular gates exist. Seeker and shield checks outstanding. |
+| [`PM_Weapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3149) | Partial | [`idPlayer::Weapon_Combat`](../../src/game/Player.cpp#L8800) | Shared player input drives weapon execution. Remaining holdables and mode gates incomplete. |
+| [`PM_Animate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3690) | Open | — | Compare gestures, torso timers and action suppression. |
+| [`PM_DropTimers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3754) | Native | [`idPhysics_Player::DropTimers`](../../src/game/physics/Physics_Player.cpp#L1623) | Physics timers handled natively. Weapon and pose deadlines have separate owners. |
+| [`PM_UpdateViewAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3789) | Native | [`idPlayer::UpdateViewAngles`](../../src/game/Player.cpp#L11148) | Native input and view constraints. |
+| [`PM_AdjustAttackStates`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3820) | Partial | [`jkxMultiplayerPlayer::ScopeZoom`](../../src/game/jkx/mp/Player.cpp#L562) | Scope and charge state adapted. Check all alternate input transformations. |
+| [`BG_CmdForRoll`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L4001) | Open | — | Check forced directional command windows. |
+| [`BG_AdjustClientSpeed`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L4025) | Partial | [`jkxMultiplayerPlayer::ForceSpeedScale`](../../src/game/jkx/mp/Player.cpp#L1455) | Speed multiplier implemented. Carry, roll and class modifiers require review. |
+| [`PmoveSingle`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L4208) | Partial | [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L1005) | BeginMove and EndMove wrap native movement. Retail event sequence only partly mapped. |
+| [`Pmove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L4493) | Native | [`idPhysics_Player::MovePlayer`](../../src/game/physics/Physics_Player.cpp#L1654) | Q4 command simulation replaces retail substep loop. |
+
+## bg_slidemove
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`PM_SlideMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_slidemove.c#L25) | Native | [`idPhysics_Player::SlideMove`](../../src/game/physics/Physics_Player.cpp#L232) | Native multi-plane contact integration. |
+| [`PM_StepSlideMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_slidemove.c#L213) | Native | [`idPhysics_Player::SlideMove`](../../src/game/physics/Physics_Player.cpp#L232) | Q4 step and slide share a solver. |
+
+## cg_predict
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`CG_BuildSolidList`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L26) | Native | [`idPlayer::LocalClientPredictionThink`](../../src/game/Player.cpp#L20198) | Q4 uses linked clip models in the predicted world. |
+| [`CG_ClipMoveToEntities`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L65) | Native | [`idPhysics_Player::SlideMove`](../../src/game/physics/Physics_Player.cpp#L232) | Clip world queries include linked entities. |
+| [`CG_Trace`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L130) | Native | [`idPhysics_Player::SlideMove`](../../src/game/physics/Physics_Player.cpp#L232) | Native swept collision query. |
+| [`CG_PointContents`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L147) | Native | [`idPhysics_Player::SetWaterLevel`](../../src/game/physics/Physics_Player.cpp#L1580) | Q4 contents queries replace snapshot iteration. |
+| [`CG_InterpolatePlayerState`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L189) | Native | [`idPlayer::NonLocalClientPredictionThink`](../../src/game/Player.cpp#L20452) | Native remote smoothing and prediction. |
+| [`CG_TouchItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L246) | Open | [`jkxMultiplayerPlayer::PickupMedPack`](../../src/game/jkx/mp/Player.cpp#L1624) | A pickup handler alone does not establish speculative item touch. |
+| [`CG_TouchTriggerPrediction`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L367) | Open | — | Verify predicted teleport and push triggers against server acceptance. |
+| [`CG_EntityStateToPlayerState`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L425) | Native | [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L405) | Q4 player payload plus JKX state replace entityState reconstruction. |
+| [`CG_PredictPlayerState`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L568) | Partial | [`jkxMultiplayerPlayer::ClientPredictionThink`](../../src/game/jkx/mp/Player.cpp#L1189) | Restores and replays local commands. Trigger prediction and speculative recoil remain open. |
+
+## bg_saber
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`PM_irand_timesync`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L5) | Partial | [`SaberCommandIndex`](../../src/game/jkx/jk2mp/SaberAttack.h#L7) | Command-seeded low bits used for neutral and bounce choices. Draw order across chains open. |
+| [`BG_ForcePowerDrain`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L22) | Partial | [`DrainJump`](../../src/game/jkx/jk2mp/Movement.h#L124) | Per-action costs distributed among MP policies. Full power table absent. |
+| [`PM_AttackMoveForQuad`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L321) | Partial | [`jkxSaberMoveController::AttackMoveForQuad`](../../src/game/jkx/weapon/SaberMoveController.cpp#L272) | Seven starts resolved from data. Retail aliases bottom to bottom-right, table search lacks that fallback. |
+| [`PM_SaberAnimTransitionAnim`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L351) | Partial | [`jkxSaberMoveController::Successor`](../../src/game/jkx/weapon/SaberMoveController.cpp#L403) | Start, chain, transition and return split between controller and weapon. Check bottom fallback. |
+| [`PM_SaberMoveQuadrantForMovement`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L478) | Partial | [`SaberStrikeDirection`](../../src/game/jkx/weapon/SaberSweep.h#L146) | Directional signs match. Neutral returns right in retail. JKX preserves a left end in one case. Check callers supplying fallback. |
+| [`PM_SaberInBounce`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L529) | Partial | [`jkxSaberMoveController::Successor`](../../src/game/jkx/weapon/SaberMoveController.cpp#L403) | Recoil phase broader than retail. Release has a specific downward deflection exception. |
+| [`PM_SaberInTransition`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L542) | Decision | [`jkxSaberMoveController::Phase`](../../src/game/jkx/weapon/SaberMoveController.cpp#L369) | Same inclusive LS_T1_BR__R through LS_T1_BL__L range. |
+| [`PM_SaberKataDone`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L551) | Partial | [`jkxSaberMoveController::CanChain`](../../src/game/jkx/weapon/SaberMoveController.cpp#L291) | Strong chain test uses angle and count. MP uses command draws for strong 0–1 and medium 2–5. Verify reach per successor branch. |
+| [`PM_SetAnimFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L561) | Native | [`jkxSaberMoveController::ShowFrame`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2448) | Controller poses lock frames on native animation channels. |
+| [`PM_SaberLockBreak`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L566) | Partial | [`jkxSaberMoveController::BreakSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2659) | Circular and direct exits exercised. Exhaustive victory and interruption matrix open. |
+| [`PM_SaberLocked`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L699) | Partial | [`jkxSaberMoveController::UpdateSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2939) | Paired pressure, input and timeout implemented. Exact frame progression needs comparison. |
+| [`PM_SaberInBrokenParry`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L820) | Partial | [`SaberInBrokenParry`](../../src/game/jkx/weapon/SaberMoveData.h#L203) | Shared predicate includes V1 moves in addition to the MP H1 range. Check MP consumers. |
+| [`PM_BrokenParryForParry`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L830) | Partial | [`BrokenParryForParry`](../../src/game/jkx/weapon/SaberMoveData.h#L282) | Shared upper guard has a random top or bottom outcome. Retail returns top. Verify MP path before changing. |
+| [`PM_CanBackstab`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L860) | Decision | [`TraceSaberOpponent`](../../src/game/jkx/weapon/WeaponSaber.cpp#L2199) | Rear client sweep 128 units with 15 × 15 × 8 half-extents, ignoring self. |
+| [`PM_SaberFlipOverAttackMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L887) | Partial | [`jkxWeaponSaber::SelectSpecial`](../../src/game/jkx/weapon/WeaponSaber.cpp#L2212) | Target height, forward launch and flip choice implemented. Event and recovery order open. |
+| [`PM_SomeoneInFront`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L947) | Decision | [`TraceSaberOpponent`](../../src/game/jkx/weapon/WeaponSaber.cpp#L2199) | Same yaw-only client hull test at 200 units forward. |
+| [`PM_SaberLungeAttackMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L973) | Decision | [`jkxWeaponSaber::SelectSpecial`](../../src/game/jkx/weapon/WeaponSaber.cpp#L2212) | Fast lunge launches horizontally at 150. MP leaves the vertical impulse commented out. |
+| [`PM_SaberJumpAttackMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L988) | Decision | [`jkxWeaponSaber::SelectSpecial`](../../src/game/jkx/weapon/WeaponSaber.cpp#L2212) | Strong leap selects overhead jump cut with 300 forward and 280 vertical. LaunchSaberAttack resets jump origin. |
+| [`PM_GroundDistance`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L1006) | Decision | [`jkxWeaponSaber::SelectSpecial`](../../src/game/jkx/weapon/WeaponSaber.cpp#L2212) | The caller needs distance below 32 only. A 32-unit native sweep implements that threshold. |
+| [`PM_SaberAttackForMovement`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L1022) | Partial | [`jkxWeaponSaber::SelectSpecial`](../../src/game/jkx/weapon/WeaponSaber.cpp#L2212) | Rear, lunge and aerial branches covered. Complete input precedence open. |
+| [`PM_WeaponLightsaber`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L1143) | Partial | [`jkxWeaponSaber::AdvanceSaberAttack`](../../src/game/jkx/weapon/WeaponSaber.cpp#L2397) | Held and released attacks, recoil and chaining implemented. Controller chain gating needs review. |
+| [`PM_SetSaberMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_saber.c#L1706) | Partial | [`jkxSaberMoveController::SetSaberMove`](../../src/game/jkx/weapon/SaberMoveController.cpp#L105) | Controller owns move time, channel choice and blend. MP interruption order unproven. |
+
+## w_force
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`G_PreDefSound`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L24) | Open | — | Compare indexed multiplayer feedback with local sound dispatch. |
+| [`InFront`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L33) | Open | — | Direction gates vary by power. Compare vectors and thresholds per caller. |
+| [`WP_InitForcePowers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L139) | Partial | [`jkxMultiplayerPlayer::ForceRank`](../../src/game/jkx/mp/Player.cpp#L1957) | Rank lookup exists. Multiplayer loadout legalization, side and class selection incomplete. |
+| [`WP_SpawnInitForcePowers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L427) | Partial | [`jkxMultiplayerPlayer::SpawnToPoint`](../../src/game/jkx/mp/Player.cpp#L260) | Spawn resets prediction state. Mode-specific grants incomplete. |
+| [`ForcePowerUsableOn`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L536) | Partial | [`jkxMultiplayerPlayer::ForceShootLightning`](../../src/game/jkx/mp/Player.cpp#L2255) | Target filtering per action. Team and immunity interactions incomplete. |
+| [`WP_ForcePowerAvailable`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L567) | Partial | [`jkxMultiplayerPlayer::ApplyForceImpulse`](../../src/game/jkx/mp/Player.cpp#L1699) | Individual energy checks. No full mode-dependent policy. |
+| [`WP_ForcePowerInUse`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L591) | Partial | [`SpeedActive`](../../src/game/jkx/jk2mp/ForcePowers.h#L42) | Individual deadlines and active fields replace part of the retail mask. |
+| [`WP_ForcePowerUsable`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L601) | Partial | [`jkxMultiplayerPlayer::ApplyForceImpulse`](../../src/game/jkx/mp/Player.cpp#L1699) | Busy and resource gates exist. Ysalamiri and full gametype restrictions outstanding. |
+| [`WP_AbsorbConversion`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L654) | Missing | — | Absorb cannot turn hostile power into energy. |
+| [`WP_ForcePowerRegenerate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L706) | Partial | [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L1005) | Energy recovers with action gates. Check mode and artifact modifiers. |
+| [`WP_ForcePowerStart`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L727) | Partial | [`jkxMultiplayerPlayer::ApplyForceImpulse`](../../src/game/jkx/mp/Player.cpp#L1699) | Distributed starts and cooldowns for supported actions only. |
+| [`ForceHeal`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L936) | Decision | [`ForceHeal`](../../src/game/jkx/jk2mp/ForcePowers.h#L32) | Living, injured player spends 25 for 10, 25 or 50 capped healing. Server owns health. Global usability counted separately. |
+| [`WP_AddToClientBitflags`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1002) | Open | — | Compare broadcast recipient packing for team effects. |
+| [`ForceTeamHeal`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1027) | Missing | — | No team healing action. |
+| [`ForceTeamForceReplenish`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1127) | Missing | — | No team energy transfer. |
+| [`ForceGrip`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1221) | Partial | [`jkxMultiplayerPlayer::ForceGrip`](../../src/game/jkx/mp/Player.cpp#L2083) | Authoritative acquisition and sustained victim state. Absorb and team interactions missing. |
+| [`ForceSpeed`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1283) | Partial | [`ForceSpeed`](../../src/game/jkx/jk2mp/ForcePowers.h#L48) | Rank timers and strict 1500 ms cancellation gate implemented. Check loop feedback and smash state. |
+| [`ForceSeeing`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1312) | Missing | — | No MP Seeing activation or counter to Mind Trick. |
+| [`ForceProtect`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1339) | Missing | — | No Protect activation or incoming damage reduction. |
+| [`ForceAbsorb`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1375) | Missing | — | No Absorb activation. |
+| [`ForceRage`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1411) | Missing | — | No Rage boost or recovery phase. |
+| [`ForceLightning`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1458) | Partial | [`RunLightning`](../../src/game/jkx/jk2mp/ForcePowers.h#L81) | Held input, drain and release implemented. Missing counters affect eligibility. |
+| [`ForceLightningDamage`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1497) | Partial | [`jkxMultiplayerPlayer::ForceLightningDamage`](../../src/game/jkx/mp/Player.cpp#L2223) | Authoritative hit and replicated shock. Absorb and occasional hit sound unresolved. |
+| [`ForceShootLightning`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1556) | Partial | [`jkxMultiplayerPlayer::ForceShootLightning`](../../src/game/jkx/mp/Player.cpp#L2255) | Directed trace and fan-out implemented. Team rules open. |
+| [`ForceDrain`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1679) | Missing | — | No Drain activation. |
+| [`ForceDrainDamage`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1715) | Missing | — | No victim resource transfer. |
+| [`ForceShootDrain`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1830) | Missing | — | No line or radius Drain targeting. |
+| [`ForceJumpCharge`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L1973) | Open | [`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h#L131) | Held ascent is separate. Check conditional METROID_JUMP and selected-power callers. |
+| [`WP_GetVelocityForForceJump`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2033) | Open | [`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h#L131) | Do not equate charged ground launch with held ascent. |
+| [`ForceJump`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2118) | Open | [`jkxMultiplayerPlayer::CheckGroundJump`](../../src/game/jkx/mp/Player.cpp#L714) | Establish reachability of explicit Levitation release separately. |
+| [`WP_AddAsMindtricked`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2198) | Partial | [`MindTrickBit`](../../src/game/jkx/jk2mp/ForcePowers.h#L186) | One 32-bit mask versus four retail 16-bit spans. Check reachable client cap. |
+| [`ForceTelepathy`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2223) | Partial | [`jkxMultiplayerPlayer::ForceTelepathy`](../../src/game/jkx/mp/Player.cpp#L1963) | Aimed, volume and PVS selection by rank. Seeing and team cases missing. |
+| [`GEntity_UseFunc`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2482) | Open | — | Check Force activation of world entities. |
+| [`CanCounterThrow`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2487) | Partial | [`ThrowDefense`](../../src/game/jkx/jk2mp/ForcePowers.h#L164) | Moving defense and rank handled. Full state restrictions open. |
+| [`ForceThrow`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L2531) | Partial | [`jkxMultiplayerPlayer::ForceThrow`](../../src/game/jkx/mp/Player.cpp#L1796) | Client impulse, grip escape and weapon toss exercised. World objects and counters incomplete. |
+| [`WP_ForcePowerStop`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L3152) | Partial | [`jkxMultiplayerPlayer::StopGrip`](../../src/game/jkx/mp/Player.cpp#L2064) | Grip cleanup and separate timed expiries. Full power matrix unavailable. |
+| [`DoGripAction`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L3279) | Partial | [`jkxMultiplayerPlayer::DoGripAction`](../../src/game/jkx/mp/Player.cpp#L2130) | Transport, squeeze and release implemented. Other power interactions incomplete. |
+| [`G_IsMindTricked`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L3485) | Partial | [`jkxMultiplayerPlayer::UpdateMindTrickVisibility`](../../src/game/jkx/mp/Player.cpp#L2306) | Viewer bit test in supported slot range. |
+| [`RemoveTrickedEnt`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L3529) | Partial | [`jkxMultiplayerPlayer::UpdateMindTrickEnts`](../../src/game/jkx/mp/Player.cpp#L2019) | Clears bit for supported slots. See mask width above. |
+| [`WP_UpdateMindtrickEnts`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L3557) | Partial | [`jkxMultiplayerPlayer::UpdateMindTrickEnts`](../../src/game/jkx/mp/Player.cpp#L2019) | Visibility and release tracked. Seeing cancellation absent. |
+| [`WP_ForcePowerRun`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L3605) | Partial | [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp#L2193) | Sustained Grip and Lightning. Drain and passive powers incomplete. |
+| [`WP_DoSpecificPower`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L3799) | Partial | [`jkxMultiplayerPlayer::ApplyForceImpulse`](../../src/game/jkx/mp/Player.cpp#L1699) | Existing actions dispatch by impulse. Full selected-power menu unavailable. |
+| [`FindGenericEnemyIndex`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L3963) | Open | — | Check generic seeker target selection. |
+| [`SeekerDroneUpdate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L4002) | Missing | — | Sentry deployable does not provide a player-following seeker. |
+| [`HolocronUpdate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L4162) | Missing | — | No Holocron mode grants. |
+| [`JediMasterUpdate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L4255) | Missing | — | No Jedi Master mode power rules. |
+| [`WP_ForcePowersUpdate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L4310) | Partial | [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L1005) | Per-command simulation plus held powers and end-of-move recovery. Mode updates incomplete. |
+| [`Jedi_DodgeEvasion`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_force.c#L4818) | Open | — | Establish which MP hits invoke dodge before assessing parity. |
+
+## w_saber
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`RandFloat`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L15) | Open | — | Check draw range and call sites before assigning a native replacement. |
+| [`SaberUpdateSelf`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L19) | Open | — | Compare entity ownership and lifecycle with held collision proxies. |
+| [`SaberGotHit`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L69) | Inactive | — | Empty after the owner check. Retail routes projectile responses elsewhere. |
+| [`WP_SaberInitBladeData`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L81) | Native | [`jkxSaberMoveController::UpdateGuardClip`](../../src/game/jkx/weapon/SaberMoveController.cpp#L1624) | Q4 clip representation replaces the hidden server lightsaber entity for guarding. |
+| [`G_SwingAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L117) | Inactive | — | Inside #if 0. No gameplay credit. |
+| [`G_G2ClientSpineAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L175) | Open | — | Compare MP pitch distribution across joints. |
+| [`G_G2PlayerAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L270) | Open | — | Check authoritative blade orientation separately from visual body pose. |
+| [`SaberAttacking`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L488) | Partial | [`SaberTraceDamage`](../../src/game/jkx/jk2mp/SaberContact.h#L38) | Swing and idle damage windows exist. Exact attack classification open. |
+| [`WP_SabersCheckLock2`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L523) | Partial | [`jkxSaberMoveController::BeginSaberLock`](../../src/game/jkx/weapon/SaberMoveController.cpp#L2481) | Paired poses and native alignment. Complete orientation matrix open. |
+| [`WP_SabersCheckLock`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L660) | Partial | [`SaberLockMode`](../../src/game/jkx/jk2mp/SaberContact.h#L272) | Direct and body lock decisions exist. Check all eligibility and alignment exits. |
+| [`CheckSaberDamage`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1011) | Partial | [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L3278) | Held and idle damage, wound cooldowns, clashes and recoil. Speculative client reactions can precede correction. |
+| [`CheckThrownSaberDamaged`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1402) | Partial | [`jkxMultiplayerPlayer::CheckThrownSaberDamage`](../../src/game/jkx/mp/Player.cpp#L938) | Server contact and guard tested. Review non-player targets. |
+| [`saberCheckRadiusDamage`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1560) | Partial | [`jkxMultiplayerPlayer::CheckThrownSaberDamage`](../../src/game/jkx/mp/Player.cpp#L938) | Outbound and returning hits on moving clients. Multi-target order open. |
+| [`saberMoveBack`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1598) | Partial | [`jkxMultiplayerPlayer::RunSaberThrow`](../../src/game/jkx/mp/Player.cpp#L793) | Return steers toward owner. Obstruction edge cases open. |
+| [`SaberBounceSound`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1652) | Open | — | Compare bounce sound selection separately from clash effect. |
+| [`DeadSaberThink`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1658) | Open | — | Check dropped saber expiration independently of active flight. |
+| [`MakeDeadSaber`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1670) | Open | — | Compare dropped hilt creation on death and deflection. |
+| [`saberBackToOwner`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1744) | Partial | [`jkxMultiplayerPlayer::RunSaberThrow`](../../src/game/jkx/mp/Player.cpp#L793) | Return, catch and reset implemented. Owner disappearance cases open. |
+| [`thrownSaberTouch`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1864) | Partial | [`jkxMultiplayerPlayer::CheckThrownSaberDamage`](../../src/game/jkx/mp/Player.cpp#L938) | Authoritative contact and guard. World impact matrix open. |
+| [`saberFirstThrown`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L1903) | Partial | [`jkxMultiplayerPlayer::RunSaberThrow`](../../src/game/jkx/mp/Player.cpp#L793) | Rank steering and return implemented. Interrupted launches open. |
+| [`WP_SaberPositionUpdate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L2042) | Partial | [`jkxWeaponSaber::TraceBlade`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1890) | Shared model socket sampling alongside MP throw state. Attack ownership split. |
+| [`WP_MissileBlockForBlock`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L2462) | Open | — | Map melee and projectile guard identities separately. |
+| [`WP_SaberBlockNonRandom`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L2485) | Partial | [`jkxMultiplayerPlayer::SaberBlockMove`](../../src/game/jkx/mp/Player.cpp#L891) | Guard direction selected from contact. Projectile-specific variant open. |
+| [`WP_SaberBlock`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L2597) | Open | — | Check randomized guard selection separately from directional block. |
+| [`WP_SaberCanBlock`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L2690) | Partial | [`jkxMultiplayerPlayer::BlockThrownSaber`](../../src/game/jkx/mp/Player.cpp#L933) | Rank, facing and cooldowns implemented for throws. Missile and mode exceptions open. |
+| [`HasSetSaberOnly`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/w_saber.c#L2845) | Open | — | Check server weapon mask and saber-only policy. |
+
+## g_weapon
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`touch_NULL`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L105) | Open | — | Check whether a no-op touch callback is reachable. |
+| [`W_TraceSetStart`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L113) | Open | — | Inspect caller path separately from WP_TraceSetStart. |
+| [`WP_FireBryarPistol`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L167) | Partial | [`jkxWeaponBryar::FireBryarPistol`](../../src/game/jkx/weapon/WeaponBryar.cpp#L48) | Charge and release observed. Observer pose and hit balance open. |
+| [`WP_FireTurretMissile`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L237) | Open | — | Check autonomous turret path separately from handheld fire. |
+| [`WP_FireGenericBlasterMissile`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L265) | Open | — | Compare non-player launch parameters. |
+| [`WP_FireBlasterMissile`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L294) | Partial | [`jkxWeaponE11::FireProfile`](../../src/game/jkx/weapon/WeaponE11.cpp#L8) | Bolt profile implemented. Spread and damage matrix open. |
+| [`WP_FireEmplacedMissile`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L331) | Open | — | Verify mounted fire dispatch. |
+| [`WP_FireBlaster`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L375) | Partial | [`jkxWeaponE11::ProcessTrigger`](../../src/game/jkx/weapon/WeaponE11.cpp#L13) | Primary and alternate trigger paths. Check MP spread and rate. |
+| [`WP_DisruptorMainFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L407) | Partial | [`jkxWeaponDisruptor::FireProfile`](../../src/game/jkx/weapon/WeaponDisruptor.cpp#L21) | Hitscan profile exists. Damage and target filtering open. |
+| [`WP_DisruptorAltFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L522) | Partial | [`jkxWeaponDisruptor::DisruptorAltFire`](../../src/game/jkx/weapon/WeaponDisruptor.cpp#L58) | Scoped shot implemented. Check penetration and disintegration. |
+| [`WP_FireDisruptor`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L736) | Partial | [`jkxWeaponDisruptor::ProcessTrigger`](../../src/game/jkx/weapon/WeaponDisruptor.cpp#L25) | Scope and trigger dispatch. All cancellation paths open. |
+| [`WP_BowcasterAltFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L763) | Partial | [`jkxWeaponFire::Profile`](../../src/game/jkx/weapon/WeaponFire.cpp#L110) | Alternate profile. Check bounce and hit rules. |
+| [`WP_BowcasterMainFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L787) | Partial | [`jkxWeaponFire::BowcasterDirection`](../../src/game/jkx/weapon/WeaponFire.cpp#L193) | Same 200 ms steps, odd 1/3/5 bolts, centered 5° yaw spacing, ±1° pitch and 1300 ±30% speed. Verify 50/40/30 damage and low ammo. |
+| [`WP_FireBowcaster`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L869) | Partial | [`jkxWeaponBowcaster::ProcessTrigger`](../../src/game/jkx/weapon/WeaponBowcaster.cpp#L31) | Shared charged fire. Remote pose observed. Full dispatch open. |
+| [`WP_RepeaterMainFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L893) | Partial | [`jkxWeaponRepeater::FireProfile`](../../src/game/jkx/weapon/WeaponRepeater.cpp#L11) | Primary projectile selection. Compare spread. |
+| [`WP_RepeaterAltFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L913) | Partial | [`jkxWeaponRepeater::OnLaunchProjectile`](../../src/game/jkx/weapon/WeaponRepeater.cpp#L15) | Secondary launch handling. Compare splash. |
+| [`WP_FireRepeater`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L941) | Partial | [`jkxWeaponRepeater::FireProfile`](../../src/game/jkx/weapon/WeaponRepeater.cpp#L11) | Alternate selection via shared weapon pipeline. Balance open. |
+| [`WP_DEMP2_MainFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L974) | Partial | [`jkxWeaponDEMP2::FireProfile`](../../src/game/jkx/weapon/WeaponDEMP2.cpp#L20) | Primary bolt implemented. Status effect differences open. |
+| [`DEMP2_AltRadiusDamage`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L997) | Partial | [`jkxBoltProjectile::AltRadiusDamage`](../../src/game/jkx/weapon/BoltProjectile.cpp#L67) | Expanding effect. Check MP target exclusions. |
+| [`DEMP2_AltDetonate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1122) | Partial | [`jkxBoltProjectile::Explode`](../../src/game/jkx/weapon/BoltProjectile.cpp#L37) | Native explosion lifecycle. Check duration and repeated victim suppression. |
+| [`WP_DEMP2_AltFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1148) | Partial | [`jkxWeaponDEMP2::ProcessTrigger`](../../src/game/jkx/weapon/WeaponDEMP2.cpp#L24) | Charge release observed. Radial damage parity open. |
+| [`WP_FireDEMP2`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1222) | Partial | [`jkxWeaponDEMP2::FireProfile`](../../src/game/jkx/weapon/WeaponDEMP2.cpp#L20) | Primary and alternate profiles. Counter interactions open. |
+| [`WP_FlechetteMainFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1246) | Partial | [`jkxWeaponFlechette::FireProfile`](../../src/game/jkx/weapon/WeaponFlechette.cpp#L11) | Pellet profile available. Verify pellet and bounce counts. |
+| [`prox_mine_think`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1290) | Open | — | Check reachability and fuse behavior. |
+| [`WP_TraceSetStart`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1330) | Partial | [`jkxBoltProjectile::TraceSetStart`](../../src/game/jkx/weapon/BoltProjectile.cpp#L156) | Native muzzle clearance. Check starts inside geometry. |
+| [`WP_ExplosiveDie`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1364) | Open | — | Compare explosive death dispatch and attacker attribution. |
+| [`WP_flechette_alt_blow`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1370) | Open | — | Check paired explosion and ownership. |
+| [`WP_CreateFlechetteBouncyThing`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1387) | Partial | [`jkxWeaponFlechette::OnLaunchProjectile`](../../src/game/jkx/weapon/WeaponFlechette.cpp#L15) | Projectile launch hook. Fuse and bounce parity open. |
+| [`WP_FlechetteAltFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1429) | Partial | [`jkxWeaponFlechette::FireProfile`](../../src/game/jkx/weapon/WeaponFlechette.cpp#L11) | Alternate projectile profile. Verify pair behavior. |
+| [`WP_FireFlechette`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1453) | Partial | [`jkxWeaponFlechette::FireProfile`](../../src/game/jkx/weapon/WeaponFlechette.cpp#L11) | Shared dispatch. Verify all hit paths. |
+| [`rocketThink`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1478) | Partial | [`jkxWeaponFire::GuideRocket`](../../src/game/jkx/weapon/WeaponFire.cpp#L417) | Guidance implemented. Check lock loss and expiry. |
+| [`WP_FireRocket`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1573) | Partial | [`jkxWeaponRocket::FireProfile`](../../src/game/jkx/weapon/WeaponRocket.cpp#L12) | Guided and unguided paths. Remote release exercised. Target restrictions open. |
+| [`thermalDetonatorExplode`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1679) | Partial | [`jkxThermalProjectile::Explode`](../../src/game/jkx/weapon/ThermalProjectile.cpp#L90) | Native explosion and terminal replication. Check radius damage. |
+| [`thermalThinkStandard`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1716) | Partial | [`jkxThermalProjectile::ThermalThink`](../../src/game/jkx/weapon/ThermalProjectile.cpp#L48) | Timed lifecycle implemented. Collision edge cases open. |
+| [`WP_FireThermalDetonator`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1730) | Partial | [`jkxWeaponThermal::FireThermalDetonator`](../../src/game/jkx/weapon/WeaponThermal.cpp#L43) | Cook and launch implemented. Exact strength open. |
+| [`WP_DropThermal`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1819) | Open | [`jkxWeaponThermal::ProcessTrigger`](../../src/game/jkx/weapon/WeaponThermal.cpp#L27) | Retail wrapper rebuilds forward from view angles and fires primary. No caller found in game sources. |
+| [`laserTrapExplode`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1842) | Partial | [`jkxDeployedCharge::Think`](../../src/game/jkx/weapon/DeployedCharge.cpp#L258) | Timed detonation. Attribution open. |
+| [`laserTrapDelayedExplode`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1882) | Partial | [`jkxDeployedCharge::Think`](../../src/game/jkx/weapon/DeployedCharge.cpp#L258) | Native deadline. Delay range open. |
+| [`touchLaserTrap`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1897) | Partial | [`jkxDeployedCharge::Collide`](../../src/game/jkx/weapon/DeployedCharge.cpp#L142) | Native collision. Check invalid mount cases. |
+| [`laserTrapThink`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1923) | Partial | [`jkxDeployedCharge::TraceLaserTrap`](../../src/game/jkx/weapon/DeployedCharge.cpp#L245) | Beam trace active. Team gates open. |
+| [`laserTrapStick`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L1958) | Partial | [`jkxDeployedCharge::TraceMount`](../../src/game/jkx/weapon/DeployedCharge.cpp#L28) | Surface placement and axis replicated. Moving brush cases open. |
+| [`TrapThink`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2010) | Partial | [`jkxDeployedCharge::CheckProximity`](../../src/game/jkx/weapon/DeployedCharge.cpp#L228) | Proximity scan. Verify owner and team eligibility. |
+| [`CreateLaserTrap`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2017) | Partial | [`jkxDeployedCharge::Launch`](../../src/game/jkx/weapon/DeployedCharge.cpp#L79) | Native deployment. Compare per-owner limits. |
+| [`WP_PlaceLaserTrap`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2073) | Partial | [`jkxWeaponTripMine::OnLaunchProjectile`](../../src/game/jkx/weapon/WeaponTripMine.cpp#L17) | Placement and ammo observed. Review cancellation. |
+| [`VectorNPos`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2176) | Open | — | Check consumers of offset generation. |
+| [`charge_stick`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2185) | Partial | [`jkxDeployedCharge::Collide`](../../src/game/jkx/weapon/DeployedCharge.cpp#L142) | Mounted position and axis replicated. Moving surfaces open. |
+| [`DetPackBlow`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2267) | Partial | [`jkxDeployedCharge::DetonateDetPacks`](../../src/game/jkx/weapon/DeployedCharge.cpp#L122) | Remote detonation and empty switch observed. Exact explosion order open. |
+| [`DetPackPain`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2292) | Open | — | Check damage-triggered detonation. |
+| [`DetPackDie`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2299) | Open | — | Check destruction and credit. |
+| [`drop_charge`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2306) | Partial | [`jkxDeployedCharge::Launch`](../../src/game/jkx/weapon/DeployedCharge.cpp#L79) | Planting and authoritative ownership implemented. Full limits open. |
+| [`BlowDetpacks`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2378) | Partial | [`jkxDeployedCharge::DetonateDetPacks`](../../src/game/jkx/weapon/DeployedCharge.cpp#L122) | Owner detonation implemented. Test independent owners. |
+| [`CheatsOn`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2398) | Open | — | Check cheat gate reachability. |
+| [`WP_DropDetPack`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2407) | Partial | [`jkxWeaponDetPack::ProcessTrigger`](../../src/game/jkx/weapon/WeaponDetPack.cpp#L37) | Plant and alternate detonation with empty reserve. Cancellation open. |
+| [`WP_FireStunBaton`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2497) | Partial | [`jkxWeaponFire::FireStunBaton`](../../src/game/jkx/weapon/WeaponFire.cpp#L383) | Retail sweeps 8 units from an offset muzzle with 6-unit half-extents. JKX sweeps 25 from a joint or eye with 5-unit half-extents. Check edge hits and duel immunity. |
+| [`SnapVectorTowards`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2579) | Open | — | Compare network impact encoding before crediting Q4. |
+| [`LogAccuracyHit`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2600) | Open | — | Check accuracy statistics and team exclusions. |
+| [`CalcMuzzlePoint`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2636) | Open | — | Compare offsets for each weapon class. |
+| [`CalcMuzzlePointOrigin`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2695) | Open | — | Check command-origin and reconciliation timing. |
+| [`FireWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2710) | Partial | [`jkxWeapon::FireShot`](../../src/game/jkx/weapon/Weapon.cpp#L48) | Shared shot execution with authoritative projectile creation. Mounted branches open. |
+| [`WP_FireEmplaced`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2835) | Open | — | Compare mounted weapon dispatch. |
+| [`emplaced_gun_use`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L2910) | Open | — | Check use gate. |
+| [`emplaced_gun_realuse`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L3060) | Open | — | Check rider ownership. |
+| [`emplaced_gun_pain`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L3066) | Open | — | Check damage feedback. |
+| [`emplaced_gun_update`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L3087) | Open | — | Check rider and aim updates. |
+| [`emplaced_gun_die`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L3194) | Open | — | Check destroyed gun and release. |
+| [`SP_emplaced_gun`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L3208) | Open | — | Check spawn and map entity support. |
+
+## Remaining files
+
+Every definition in these files is open in this pass. The CSV includes individual rows.
+
+| File | Open |
+|---|---:|
+| [botlib/be_aas_bspq3.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_bspq3.cpp) | 21 |
+| [botlib/be_aas_cluster.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_cluster.cpp) | 28 |
+| [botlib/be_aas_debug.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_debug.cpp) | 19 |
+| [botlib/be_aas_entity.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_entity.cpp) | 15 |
+| [botlib/be_aas_file.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_file.cpp) | 8 |
+| [botlib/be_aas_main.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_main.cpp) | 17 |
+| [botlib/be_aas_move.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_move.cpp) | 19 |
+| [botlib/be_aas_optimize.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_optimize.cpp) | 8 |
+| [botlib/be_aas_reach.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_reach.cpp) | 53 |
+| [botlib/be_aas_route.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_route.cpp) | 51 |
+| [botlib/be_aas_routealt.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_routealt.cpp) | 4 |
+| [botlib/be_aas_sample.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_aas_sample.cpp) | 28 |
+| [botlib/be_ai_char.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_char.cpp) | 19 |
+| [botlib/be_ai_chat.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_chat.cpp) | 60 |
+| [botlib/be_ai_gen.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_gen.cpp) | 2 |
+| [botlib/be_ai_goal.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_goal.cpp) | 43 |
+| [botlib/be_ai_move.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_move.cpp) | 67 |
+| [botlib/be_ai_weap.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_weap.cpp) | 14 |
+| [botlib/be_ai_weight.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ai_weight.cpp) | 24 |
+| [botlib/be_ea.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_ea.cpp) | 34 |
+| [botlib/be_interface.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_interface.cpp) | 16 |
+| [botlib/l_crc.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/l_crc.cpp) | 5 |
+| [botlib/l_libvar.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/l_libvar.cpp) | 13 |
+| [botlib/l_log.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/l_log.cpp) | 7 |
+| [botlib/l_memory.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/l_memory.cpp) | 21 |
+| [botlib/l_precomp.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/l_precomp.cpp) | 82 |
+| [botlib/l_script.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/l_script.cpp) | 38 |
+| [botlib/l_struct.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/l_struct.cpp) | 9 |
+| [cgame/cg_consolecmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_consolecmds.c) | 36 |
+| [cgame/cg_draw.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c) | 63 |
+| [cgame/cg_drawtools.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_drawtools.c) | 24 |
+| [cgame/cg_effects.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_effects.c) | 22 |
+| [cgame/cg_ents.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_ents.c) | 28 |
+| [cgame/cg_event.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c) | 15 |
+| [cgame/cg_info.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_info.c) | 5 |
+| [cgame/cg_light.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_light.c) | 3 |
+| [cgame/cg_localents.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_localents.c) | 21 |
+| [cgame/cg_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_main.c) | 56 |
+| [cgame/cg_marks.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_marks.c) | 28 |
+| [cgame/cg_newDraw.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c) | 30 |
+| [cgame/cg_players.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_players.c) | 53 |
+| [cgame/cg_playerstate.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_playerstate.c) | 8 |
+| [cgame/cg_saga.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_saga.c) | 5 |
+| [cgame/cg_scoreboard.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_scoreboard.c) | 4 |
+| [cgame/cg_servercmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_servercmds.c) | 25 |
+| [cgame/cg_snapshot.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c) | 7 |
+| [cgame/cg_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_syscalls.c) | 156 |
+| [cgame/cg_turret.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_turret.c) | 2 |
+| [cgame/cg_view.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_view.c) | 33 |
+| [cgame/cg_weaponinit.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weaponinit.c) | 1 |
+| [cgame/cg_weapons.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c) | 27 |
+| [cgame/fx_blaster.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_blaster.c) | 4 |
+| [cgame/fx_bowcaster.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bowcaster.c) | 4 |
+| [cgame/fx_bryarpistol.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bryarpistol.c) | 9 |
+| [cgame/fx_demp2.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_demp2.c) | 5 |
+| [cgame/fx_disruptor.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_disruptor.c) | 6 |
+| [cgame/fx_flechette.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_flechette.c) | 4 |
+| [cgame/fx_force.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_force.c) | 1 |
+| [cgame/fx_heavyrepeater.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_heavyrepeater.c) | 6 |
+| [cgame/fx_rocketlauncher.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_rocketlauncher.c) | 4 |
+| [game/ai_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c) | 106 |
+| [game/ai_util.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_util.c) | 12 |
+| [game/ai_wpnav.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c) | 34 |
+| [game/bg_lib.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_lib.c) | 35 |
+| [game/bg_misc.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_misc.c) | 29 |
+| [game/bg_panimate.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_panimate.c) | 34 |
+| [game/g_active.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_active.c) | 23 |
+| [game/g_arenas.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_arenas.c) | 1 |
+| [game/g_bot.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c) | 27 |
+| [game/g_client.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_client.c) | 32 |
+| [game/g_cmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c) | 44 |
+| [game/g_combat.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c) | 28 |
+| [game/g_items.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_items.c) | 45 |
+| [game/g_log.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_log.c) | 33 |
+| [game/g_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_main.c) | 39 |
+| [game/g_mem.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_mem.c) | 3 |
+| [game/g_misc.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_misc.c) | 42 |
+| [game/g_missile.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_missile.c) | 9 |
+| [game/g_mover.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_mover.c) | 51 |
+| [game/g_object.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_object.c) | 5 |
+| [game/g_saga.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_saga.c) | 11 |
+| [game/g_session.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_session.c) | 5 |
+| [game/g_spawn.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_spawn.c) | 13 |
+| [game/g_svcmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_svcmds.c) | 11 |
+| [game/g_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_syscalls.c) | 211 |
+| [game/g_target.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_target.c) | 28 |
+| [game/g_team.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_team.c) | 36 |
+| [game/g_trigger.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_trigger.c) | 21 |
+| [game/g_utils.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_utils.c) | 42 |
+| [game/q_math.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/q_math.c) | 60 |
+| [game/q_shared.c](../../.tmp/references/Jedi-Outcast/CODE-mp/game/q_shared.c) | 53 |
+| [game/q_shared.h](../../.tmp/references/Jedi-Outcast/CODE-mp/game/q_shared.h) | 34 |
+| [ui/ui_atoms.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_atoms.c) | 23 |
+| [ui/ui_force.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_force.c) | 13 |
+| [ui/ui_gameinfo.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_gameinfo.c) | 9 |
+| [ui/ui_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_main.c) | 161 |
+| [ui/ui_shared.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_shared.c) | 283 |
+| [ui/ui_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/ui/ui_syscalls.c) | 97 |
+
+## Refresh
+
+Run `python tools/jkx/gameplay_inventory.py` first. Edit the [review rules](../../tools/jkx/jk2mp_crosswalk.txt), then run `python tools/jkx/jk2mp_crosswalk.py --write`. Run without the flag to check the report. Both modes export `.tmp/jk2mp-crosswalk.csv`. Recheck decisions when bodies or callers change. The generator validates coverage and links only.

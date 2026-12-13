@@ -1,5 +1,7 @@
 # Multiplayer parity
 
+See the [JK2MP semantic crosswalk](jkx-jk2mp-crosswalk.md) for per-function decisions, partial implementations, Q4 replacements and outstanding work. The runtime evidence below applies to the specific scenarios recorded.
+
 ## Two-client charged releases
 
 The --charge fixture now designates only the last connected client as shooter. At 150 ms latency, 10 ms jitter and 2% loss the server and shooter matched charge starts at 22,544, 26,016 and 29,472 ms and releases on frames 1,465, 1,679 and 1,895. Remaining reserves were 294, 285 and 270. The observer logged one Bowcaster and one DEMP2 pose. Bryar uses a separate path without that pose diagnostic, leaving observer playback unverified.
