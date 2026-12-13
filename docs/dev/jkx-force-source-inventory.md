@@ -1,5 +1,11 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## Classic Outcast multiplayer HUD
+
+Source audit. The campaign gate excludes JK2MP. Outcast health, armor, ammo ticks, stance images, seven power icons, selector strips, zoom and crosshair assets already exist. Match text, status icons and scoreboard ownership require separate MP paths. Preserve native announcements, font localization and input. Check presentation independently of weapon and Force simulation.
+
+[JK2MP function crosswalk](jkx-jk2mp-crosswalk.md)
+
 ## Three-player DM rematch
 
 After adding the three-spawn map declaration, --fanout at 150 ms, 10 ms jitter and 2% loss reached both targets for the first 50 ticks. The second player died on tick 50. The first received all 75 hits and finished at 12 HP. The caster and authority matched at 32,544–33,744 ms and 24 Force. All three peers released both shock overlays.

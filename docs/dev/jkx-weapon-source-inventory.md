@@ -1,5 +1,11 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## Classic Outcast multiplayer HUD
+
+Source audit. The campaign gate excludes JK2MP. Outcast health, armor, ammo ticks, stance images, seven power icons, selector strips, zoom and crosshair assets already exist. Match text, status icons and scoreboard ownership require separate MP paths. Preserve native announcements, font localization and input. Check presentation independently of weapon and Force simulation.
+
+[JK2MP function crosswalk](jkx-jk2mp-crosswalk.md)
+
 ## Impaired charge check
 
 With two clients the owner and authority agreed on Bryar alternate, Bowcaster primary and DEMP2 alternate release costs of 2, 5 and 6 after stepped deductions. The server launched one, three and one projectiles respectively and the owner launched none. The fixture checks the shooter slot independently of the observer.

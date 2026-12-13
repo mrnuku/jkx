@@ -226,3 +226,147 @@ emplaced_gun_pain U - Check damage feedback.
 emplaced_gun_update U - Check rider and aim updates.
 emplaced_gun_die U - Check destroyed gun and release.
 SP_emplaced_gun U - Check spawn and map entity support.
+[cgame/cg_draw.c]
+MenuFontToHandle U - Compare visibility, state source and timing in Classic MP.
+CG_Text_Width U - Compare visibility, state source and timing in Classic MP.
+CG_Text_Height U - Compare visibility, state source and timing in Classic MP.
+CG_Text_Paint U - Compare visibility, state source and timing in Classic MP.
+CG_DrawZoomMask U - Compare visibility, state source and timing in Classic MP.
+CG_Draw3DModel U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHead U - Compare visibility, state source and timing in Classic MP.
+CG_DrawFlagModel U - Compare visibility, state source and timing in Classic MP.
+DrawAmmo U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHUDLeftFrame1 U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHUDLeftFrame2 U - Compare visibility, state source and timing in Classic MP.
+DrawHealthArmor U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHealth U - Compare visibility, state source and timing in Classic MP.
+CG_DrawArmor U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHUDRightFrame1 U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHUDRightFrame2 U - Compare visibility, state source and timing in Classic MP.
+CG_DrawAmmo U - Compare visibility, state source and timing in Classic MP.
+CG_DrawForcePower U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHUD U - Compare visibility, state source and timing in Classic MP.
+ForcePower_Valid U - Compare visibility, state source and timing in Classic MP.
+CG_DrawForceSelect U - Compare visibility, state source and timing in Classic MP.
+CG_DrawInvenSelect U - Compare visibility, state source and timing in Classic MP.
+CG_DrawStats U - Compare visibility, state source and timing in Classic MP.
+CG_DrawTeamBackground U - Compare visibility, state source and timing in Classic MP.
+CG_DrawMiniScoreboard U - Compare visibility, state source and timing in Classic MP.
+CG_DrawEnemyInfo U - Compare visibility, state source and timing in Classic MP.
+CG_DrawSnapshot U - Compare visibility, state source and timing in Classic MP.
+CG_DrawFPS U - Compare visibility, state source and timing in Classic MP.
+CG_DrawTimer U - Compare visibility, state source and timing in Classic MP.
+CG_DrawTeamOverlay U - Compare visibility, state source and timing in Classic MP.
+CG_DrawPowerupIcons U - Compare visibility, state source and timing in Classic MP.
+CG_DrawUpperRight U - Compare visibility, state source and timing in Classic MP.
+CG_DrawReward U - Compare visibility, state source and timing in Classic MP.
+CG_AddLagometerFrameInfo U - Compare visibility, state source and timing in Classic MP.
+CG_AddLagometerSnapshotInfo U - Compare visibility, state source and timing in Classic MP.
+CG_DrawDisconnect U - Compare visibility, state source and timing in Classic MP.
+CG_DrawLagometer U - Compare visibility, state source and timing in Classic MP.
+CG_CenterPrint U - Compare visibility, state source and timing in Classic MP.
+CG_DrawCenterString U - Compare visibility, state source and timing in Classic MP.
+CG_DrawCrosshair U - Compare visibility, state source and timing in Classic MP.
+CG_WorldCoordToScreenCoordFloat U - Compare visibility, state source and timing in Classic MP.
+CG_WorldCoordToScreenCoord U - Compare visibility, state source and timing in Classic MP.
+CG_SaberClashFlare U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHolocronIcons U - Compare visibility, state source and timing in Classic MP.
+CG_IsDurationPower U - Compare visibility, state source and timing in Classic MP.
+CG_DrawActivePowers U - Compare visibility, state source and timing in Classic MP.
+CG_DrawRocketLocking U - Compare visibility, state source and timing in Classic MP.
+CG_ScanForCrosshairEntity U - Compare visibility, state source and timing in Classic MP.
+CG_DrawCrosshairNames U - Compare visibility, state source and timing in Classic MP.
+CG_DrawSpectator U - Compare visibility, state source and timing in Classic MP.
+CG_DrawVote U - Compare visibility, state source and timing in Classic MP.
+CG_DrawTeamVote U - Compare visibility, state source and timing in Classic MP.
+CG_DrawScoreboard U - Compare visibility, state source and timing in Classic MP.
+CG_DrawIntermission U - Compare visibility, state source and timing in Classic MP.
+CG_DrawFollow U - Compare visibility, state source and timing in Classic MP.
+CG_DrawTemporaryStats U - Compare visibility, state source and timing in Classic MP.
+CG_DrawAmmoWarning U - Compare visibility, state source and timing in Classic MP.
+CG_DrawWarmup U - Compare visibility, state source and timing in Classic MP.
+CG_DrawTimedMenus U - Compare visibility, state source and timing in Classic MP.
+CG_DrawFlagStatus U - Compare visibility, state source and timing in Classic MP.
+CG_Draw2D U - Compare visibility, state source and timing in Classic MP.
+CG_DrawTourneyScoreboard U - Compare visibility, state source and timing in Classic MP.
+CG_DrawActive U - Compare visibility, state source and timing in Classic MP.
+[cgame/cg_newDraw.c]
+CG_InitTeamChat U - Check active owner-draw callers and team menu dependencies.
+CG_SetPrintString U - Check active owner-draw callers and team menu dependencies.
+CG_CheckOrderPending U - Check active owner-draw callers and team menu dependencies.
+CG_SetSelectedPlayerName U - Check active owner-draw callers and team menu dependencies.
+CG_GetSelectedPlayer U - Check active owner-draw callers and team menu dependencies.
+CG_SelectNextPlayer U - Check active owner-draw callers and team menu dependencies.
+CG_SelectPrevPlayer U - Check active owner-draw callers and team menu dependencies.
+CG_StatusHandle U - Check active owner-draw callers and team menu dependencies.
+CG_GetValue U - Check active owner-draw callers and team menu dependencies.
+CG_OtherTeamHasFlag U - Check active owner-draw callers and team menu dependencies.
+CG_YourTeamHasFlag U - Check active owner-draw callers and team menu dependencies.
+CG_OwnerDrawVisible U - Check active owner-draw callers and team menu dependencies.
+CG_GetKillerText U - Check active owner-draw callers and team menu dependencies.
+CG_GetGameStatusText U - Check active owner-draw callers and team menu dependencies.
+CG_GameTypeString U - Check active owner-draw callers and team menu dependencies.
+CG_Text_Paint_Limit U - Check active owner-draw callers and team menu dependencies.
+CG_DrawNewTeamInfo U - Check active owner-draw callers and team menu dependencies.
+CG_DrawTeamSpectators U - Check active owner-draw callers and team menu dependencies.
+CG_DrawMedal U - Check active owner-draw callers and team menu dependencies.
+CG_OwnerDraw U - Check active owner-draw callers and team menu dependencies.
+CG_MouseEvent U - Check active owner-draw callers and team menu dependencies.
+CG_HideTeamMenu U - Check active owner-draw callers and team menu dependencies.
+CG_ShowTeamMenu U - Check active owner-draw callers and team menu dependencies.
+CG_EventHandling U - Check active owner-draw callers and team menu dependencies.
+CG_KeyEvent U - Check active owner-draw callers and team menu dependencies.
+CG_ClientNumFromName U - Check active owner-draw callers and team menu dependencies.
+CG_ShowResponseHead U - Check active owner-draw callers and team menu dependencies.
+CG_RunMenuScript U - Check active owner-draw callers and team menu dependencies.
+CG_DeferMenuScript U - Check active owner-draw callers and team menu dependencies.
+CG_GetTeamColor U - Check active owner-draw callers and team menu dependencies.
+[cgame/cg_scoreboard.c]
+CG_DrawClientScore U - Compare Tab and intermission rendering with the native match roster.
+CG_TeamScoreboard U - Compare Tab and intermission rendering with the native match roster.
+CG_GetTeamCount U - Compare Tab and intermission rendering with the native match roster.
+CG_DrawOldScoreboard U - Compare Tab and intermission rendering with the native match roster.
+[cgame/cg_event.c]
+CG_PlaceString U - Check event delivery separately from local presentation.
+CG_Obituary U - Check event delivery separately from local presentation.
+CG_ToggleBinoculars U - Check event delivery separately from local presentation.
+CG_UseItem U - Check event delivery separately from local presentation.
+CG_ItemPickup U - Check event delivery separately from local presentation.
+CG_PainEvent U - Check event delivery separately from local presentation.
+CG_ReattachLimb U - Check event delivery separately from local presentation.
+CG_BodyQueueCopy U - Check event delivery separately from local presentation.
+CG_TeamName U - Check event delivery separately from local presentation.
+CG_PrintCTFMessage U - Check event delivery separately from local presentation.
+CG_GetCTFMessageEvent U - Check event delivery separately from local presentation.
+DoFall U - Check event delivery separately from local presentation.
+CG_InClientBitflags U - Check event delivery separately from local presentation.
+CG_EntityEvent U - Check event delivery separately from local presentation.
+CG_CheckEvents U - Check event delivery separately from local presentation.
+[cgame/cg_weapons.c]
+CG_SetGhoul2InfoRef U - Check weapon presentation separately from gameplay dispatch.
+CG_RegisterItemVisuals U - Check weapon presentation separately from gameplay dispatch.
+CG_MapTorsoToWeaponFrame U - Check weapon presentation separately from gameplay dispatch.
+CG_CalculateWeaponPosition U - Check weapon presentation separately from gameplay dispatch.
+CG_LightningBolt U - Check weapon presentation separately from gameplay dispatch.
+CG_AddWeaponWithPowerups U - Check weapon presentation separately from gameplay dispatch.
+CG_AddPlayerWeapon U - Check weapon presentation separately from gameplay dispatch.
+CG_AddViewWeapon U - Check weapon presentation separately from gameplay dispatch.
+CG_DrawIconBackground U - Check weapon presentation separately from gameplay dispatch.
+CG_WeaponCheck U - Check weapon presentation separately from gameplay dispatch.
+CG_WeaponSelectable U - Check weapon presentation separately from gameplay dispatch.
+CG_DrawWeaponSelect U - Check weapon presentation separately from gameplay dispatch.
+CG_NextWeapon_f U - Check weapon presentation separately from gameplay dispatch.
+CG_PrevWeapon_f U - Check weapon presentation separately from gameplay dispatch.
+CG_Weapon_f U - Check weapon presentation separately from gameplay dispatch.
+CG_OutOfAmmoChange U - Check weapon presentation separately from gameplay dispatch.
+CG_FireATST U - Check weapon presentation separately from gameplay dispatch.
+CG_GetClientWeaponMuzzleBoltPoint U - Check weapon presentation separately from gameplay dispatch.
+CG_FireWeapon U - Check weapon presentation separately from gameplay dispatch.
+CG_MissileHitWall U - Check weapon presentation separately from gameplay dispatch.
+CG_MissileHitPlayer U - Check weapon presentation separately from gameplay dispatch.
+CG_Tracer U - Check weapon presentation separately from gameplay dispatch.
+CG_CalcMuzzlePoint U - Check weapon presentation separately from gameplay dispatch.
+CG_InitG2Weapons U - Check weapon presentation separately from gameplay dispatch.
+CG_ShutDownG2Weapons U - Check weapon presentation separately from gameplay dispatch.
+CG_CopyG2WeaponInstance U - Check weapon presentation separately from gameplay dispatch.
+CG_CheckPlayerG2Weapons U - Check weapon presentation separately from gameplay dispatch.

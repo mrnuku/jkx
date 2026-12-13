@@ -1,5 +1,11 @@
 # Outcast and JKX player movement and pose
 
+## Classic Outcast multiplayer HUD
+
+Source audit. The campaign gate excludes JK2MP. Outcast health, armor, ammo ticks, stance images, seven power icons, selector strips, zoom and crosshair assets already exist. Match text, status icons and scoreboard ownership require separate MP paths. Preserve native announcements, font localization and input. Check presentation independently of weapon and Force simulation.
+
+[JK2MP function crosswalk](jkx-jk2mp-crosswalk.md)
+
 ## Wall flip impact
 
 ForceKickFlip follows JK2MP g_active.c ClientThink_real. A surviving target who is not already down receives a knockdown roll before the server selects one of four impact sounds. Both roll outcomes passed impaired loopback.

@@ -118,12 +118,12 @@ def render(groups, counts, rows, skipped):
         "", f"Across the entire index, {total['U']} of {total.total()} remain open. "
         "A whole-game completion percentage would depend on unresolved code, including UI, bots, "
         "system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.",
-        "", *header, table("Four prediction files", core), table("Seven focused files", focus)]
+        "", *header, table("Four prediction files", core), table("Gameplay and presentation files", focus)]
     for area in ("game", "cgame", "ui", "botlib"):
         lines.append(table(area, sum((c for f, c in counts.items() if f.startswith(area + "/")), Counter())))
     lines.extend([table("All JK2MP", total), "",
         "The first two scopes overlap. The four are bg_pmove, bg_saber, w_force and cg_predict. "
-        "The seven add bg_slidemove, w_saber and g_weapon. The directory rows partition the entire index.",
+        "The expanded scope adds bg_slidemove, w_saber, g_weapon, cg_draw, cg_newDraw, cg_scoreboard, cg_event and cg_weapons. The directory rows partition the entire index.",
         "", "## Reading the evidence", "",
         "- **Decision** credits the stated input → outcome for supported players. It makes no claim about every caller, effect or game mode.",
         "- **Partial** identifies a specific implementation or dispatch path. A shared weapon profile alone leaves damage, timing and MP balance open.",

@@ -1,5 +1,11 @@
 # Multiplayer parity
 
+## Classic Outcast multiplayer HUD
+
+Source audit. The campaign gate excludes JK2MP. Outcast health, armor, ammo ticks, stance images, seven power icons, selector strips, zoom and crosshair assets already exist. Match text, status icons and scoreboard ownership require separate MP paths. Preserve native announcements, font localization and input. Check presentation independently of weapon and Force simulation.
+
+[JK2MP function crosswalk](jkx-jk2mp-crosswalk.md)
+
 See the [JK2MP semantic crosswalk](jkx-jk2mp-crosswalk.md) for per-function decisions, partial implementations, Q4 replacements and outstanding work. The runtime evidence below applies to the specific scenarios recorded.
 
 ## Two-client charged releases

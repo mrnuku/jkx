@@ -1,20 +1,20 @@
 # Jedi Outcast multiplayer function crosswalk
 
-**117 of 221 definitions in the focused files have a JKX gameplay counterpart (52.9%).** 8 match the bounded decision described below. 109 have some implementation with open branches or verification. Another 34 delegate work to Q4. Counts are by retail definition, so several rows can share one JKX owner.
+**117 of 360 definitions in the focused files have a JKX gameplay counterpart (32.5%).** 8 match the bounded decision described below. 109 have some implementation with open branches or verification. Another 34 delegate work to Q4. Counts are by retail definition, so several rows can share one JKX owner.
 
 Across the entire index, 3218 of 3384 remain open. A whole-game completion percentage would depend on unresolved code, including UI, bots, system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.
 
 | Scope | Indexed | Decision | Partial | Native | Missing | Open | Inactive |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Four prediction files | 127 | 8 | 54 | 31 | 13 | 21 | 0 |
-| Seven focused files | 221 | 8 | 109 | 34 | 13 | 55 | 2 |
+| Gameplay and presentation files | 360 | 8 | 109 | 34 | 13 | 194 | 2 |
 | game | 1369 | 8 | 108 | 28 | 13 | 1210 | 2 |
 | cgame | 704 | 0 | 1 | 6 | 0 | 697 | 0 |
 | ui | 586 | 0 | 0 | 0 | 0 | 586 | 0 |
 | botlib | 725 | 0 | 0 | 0 | 0 | 725 | 0 |
 | All JK2MP | 3384 | 8 | 109 | 34 | 13 | 3218 | 2 |
 
-The first two scopes overlap. The four are bg_pmove, bg_saber, w_force and cg_predict. The seven add bg_slidemove, w_saber and g_weapon. The directory rows partition the entire index.
+The first two scopes overlap. The four are bg_pmove, bg_saber, w_force and cg_predict. The expanded scope adds bg_slidemove, w_saber, g_weapon, cg_draw, cg_newDraw, cg_scoreboard, cg_event and cg_weapons. The directory rows partition the entire index.
 
 ## Reading the evidence
 
@@ -51,6 +51,11 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`game/w_force.c`](#w_force) | 48 | 1 | 25 | 0 | 13 | 9 | 0 |
 | [`game/w_saber.c`](#w_saber) | 26 | 0 | 13 | 1 | 0 | 10 | 2 |
 | [`game/g_weapon.c`](#g_weapon) | 66 | 0 | 42 | 0 | 0 | 24 | 0 |
+| [`cgame/cg_draw.c`](#cg_draw) | 63 | 0 | 0 | 0 | 0 | 63 | 0 |
+| [`cgame/cg_newDraw.c`](#cg_newDraw) | 30 | 0 | 0 | 0 | 0 | 30 | 0 |
+| [`cgame/cg_scoreboard.c`](#cg_scoreboard) | 4 | 0 | 0 | 0 | 0 | 4 | 0 |
+| [`cgame/cg_event.c`](#cg_event) | 15 | 0 | 0 | 0 | 0 | 15 | 0 |
+| [`cgame/cg_weapons.c`](#cg_weapons) | 27 | 0 | 0 | 0 | 0 | 27 | 0 |
 
 ## bg_pmove
 
@@ -308,6 +313,170 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`emplaced_gun_die`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L3194) | Open | — | Check destroyed gun and release. |
 | [`SP_emplaced_gun`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_weapon.c#L3208) | Open | — | Check spawn and map entity support. |
 
+## cg_draw
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`MenuFontToHandle`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L55) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_Text_Width`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L67) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_Text_Height`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L74) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_Text_Paint`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L82) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawZoomMask`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L164) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_Draw3DModel`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L403) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHead`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L446) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawFlagModel`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L468) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`DrawAmmo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L527) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHUDLeftFrame1`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L541) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHUDLeftFrame2`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L553) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`DrawHealthArmor`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L565) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHealth`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L721) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawArmor`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L763) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHUDRightFrame1`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L855) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHUDRightFrame2`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L867) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawAmmo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L878) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawForcePower`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1010) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHUD`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1055) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`ForcePower_Valid`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1191) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawForceSelect`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1214) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawInvenSelect`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1370) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawStats`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1563) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawTeamBackground`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1602) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawMiniScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1639) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawEnemyInfo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1682) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawSnapshot`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1813) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawFPS`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1832) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawTimer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1875) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawTeamOverlay`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1904) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawPowerupIcons`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2072) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawUpperRight`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2135) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawReward`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2166) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_AddLagometerFrameInfo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2263) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_AddLagometerSnapshotInfo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2281) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawDisconnect`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2302) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawLagometer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2354) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_CenterPrint`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2474) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawCenterString`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2499) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawCrosshair`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2567) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_WorldCoordToScreenCoordFloat`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2707) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_WorldCoordToScreenCoord`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2748) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_SaberClashFlare`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2764) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHolocronIcons`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2816) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_IsDurationPower`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2854) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawActivePowers`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2871) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawRocketLocking`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2917) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_ScanForCrosshairEntity`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3042) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawCrosshairNames`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3174) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawSpectator`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3266) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawVote`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3312) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawTeamVote`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3347) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3415) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawIntermission`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3488) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawFollow`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3503) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawTemporaryStats`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3522) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawAmmoWarning`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3554) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawWarmup`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3589) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawTimedMenus`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3704) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawFlagStatus`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3715) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_Draw2D`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3802) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawTourneyScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L4388) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawActive`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L4398) | Open | — | Compare visibility, state source and timing in Classic MP. |
+
+## cg_newDraw
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`CG_InitTeamChat`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L17) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_SetPrintString`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L23) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_CheckOrderPending`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L32) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_SetSelectedPlayerName`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L96) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_GetSelectedPlayer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L108) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_SelectNextPlayer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L115) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_SelectPrevPlayer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L125) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_StatusHandle`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L136) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_GetValue`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L168) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_OtherTeamHasFlag`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L215) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_YourTeamHasFlag`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L229) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_OwnerDrawVisible`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L245) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_GetKillerText`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L326) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_GetGameStatusText`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L335) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_GameTypeString`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L357) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_Text_Paint_Limit`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L380) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_DrawNewTeamInfo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L434) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_DrawTeamSpectators`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L553) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_DrawMedal`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L612) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_OwnerDraw`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L678) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_MouseEvent`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L863) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_HideTeamMenu`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L905) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_ShowTeamMenu`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L916) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_EventHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L932) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_KeyEvent`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L945) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_ClientNumFromName`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L976) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_ShowResponseHead`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L986) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_RunMenuScript`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L992) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_DeferMenuScript`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L995) | Open | — | Check active owner-draw callers and team menu dependencies. |
+| [`CG_GetTeamColor`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c#L1000) | Open | — | Check active owner-draw callers and team menu dependencies. |
+
+## cg_scoreboard
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`CG_DrawClientScore`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_scoreboard.c#L61) | Open | — | Compare Tab and intermission rendering with the native match roster. |
+| [`CG_TeamScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_scoreboard.c#L185) | Open | — | Compare Tab and intermission rendering with the native match roster. |
+| [`CG_GetTeamCount`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_scoreboard.c#L216) | Open | — | Compare Tab and intermission rendering with the native match roster. |
+| [`CG_DrawOldScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_scoreboard.c#L245) | Open | — | Compare Tab and intermission rendering with the native match roster. |
+
+## cg_event
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`CG_PlaceString`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L25) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_Obituary`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L83) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_ToggleBinoculars`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L398) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_UseItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L442) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_ItemPickup`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L509) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_PainEvent`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L595) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_ReattachLimb`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L620) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_BodyQueueCopy`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L665) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_TeamName`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L762) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_PrintCTFMessage`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L773) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_GetCTFMessageEvent`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L861) | Open | — | Check event delivery separately from local presentation. |
+| [`DoFall`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L881) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_InClientBitflags`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L931) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_EntityEvent`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L973) | Open | — | Check event delivery separately from local presentation. |
+| [`CG_CheckEvents`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c#L2347) | Open | — | Check event delivery separately from local presentation. |
+
+## cg_weapons
+
+| Retail definition | Status | JKX entry or comparison point | Evidence and limits |
+|---|---|---|---|
+| [`CG_SetGhoul2InfoRef`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L15) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_RegisterItemVisuals`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L34) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_MapTorsoToWeaponFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L133) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_CalculateWeaponPosition`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L210) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_LightningBolt`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L269) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_AddWeaponWithPowerups`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L374) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_AddPlayerWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L398) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_AddViewWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L738) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_DrawIconBackground`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L855) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_WeaponCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L989) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_WeaponSelectable`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1005) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_DrawWeaponSelect`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1038) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_NextWeapon_f`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1275) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_PrevWeapon_f`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1320) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_Weapon_f`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1365) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_OutOfAmmoChange`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1506) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_FireATST`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1545) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_GetClientWeaponMuzzleBoltPoint`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1581) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_FireWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1610) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_MissileHitWall`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1741) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_MissileHitPlayer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1833) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_Tracer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L1952) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_CalcMuzzlePoint`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L2031) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_InitG2Weapons`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L2145) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_ShutDownG2Weapons`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L2176) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_CopyG2WeaponInstance`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L2186) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+| [`CG_CheckPlayerG2Weapons`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c#L2206) | Open | — | Check weapon presentation separately from gameplay dispatch. |
+
 ## Remaining files
 
 Every definition in these files is open in this pass. The CSV includes individual rows.
@@ -343,28 +512,23 @@ Every definition in these files is open in this pass. The CSV includes individua
 | [botlib/l_script.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/l_script.cpp) | 38 |
 | [botlib/l_struct.cpp](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/l_struct.cpp) | 9 |
 | [cgame/cg_consolecmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_consolecmds.c) | 36 |
-| [cgame/cg_draw.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c) | 63 |
 | [cgame/cg_drawtools.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_drawtools.c) | 24 |
 | [cgame/cg_effects.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_effects.c) | 22 |
 | [cgame/cg_ents.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_ents.c) | 28 |
-| [cgame/cg_event.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_event.c) | 15 |
 | [cgame/cg_info.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_info.c) | 5 |
 | [cgame/cg_light.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_light.c) | 3 |
 | [cgame/cg_localents.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_localents.c) | 21 |
 | [cgame/cg_main.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_main.c) | 56 |
 | [cgame/cg_marks.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_marks.c) | 28 |
-| [cgame/cg_newDraw.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_newDraw.c) | 30 |
 | [cgame/cg_players.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_players.c) | 53 |
 | [cgame/cg_playerstate.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_playerstate.c) | 8 |
 | [cgame/cg_saga.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_saga.c) | 5 |
-| [cgame/cg_scoreboard.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_scoreboard.c) | 4 |
 | [cgame/cg_servercmds.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_servercmds.c) | 25 |
 | [cgame/cg_snapshot.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c) | 7 |
 | [cgame/cg_syscalls.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_syscalls.c) | 156 |
 | [cgame/cg_turret.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_turret.c) | 2 |
 | [cgame/cg_view.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_view.c) | 33 |
 | [cgame/cg_weaponinit.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weaponinit.c) | 1 |
-| [cgame/cg_weapons.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_weapons.c) | 27 |
 | [cgame/fx_blaster.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_blaster.c) | 4 |
 | [cgame/fx_bowcaster.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bowcaster.c) | 4 |
 | [cgame/fx_bryarpistol.c](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bryarpistol.c) | 9 |
