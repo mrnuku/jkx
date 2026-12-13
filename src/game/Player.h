@@ -690,6 +690,7 @@ public:
 	static float MovementViewHeight( bool crouched );
 	void					SetClipModel( bool forceSpectatorBBox = false );	// spectator mode uses a different bbox size
 
+	void ApplyCharacterSkin( );
 	void					SavePersistantInfo( void );
 	void					RestorePersistantInfo( void );
 	int						PlaySeconds( void ) const;	// openQ4: the run's play time, -1 when unknown

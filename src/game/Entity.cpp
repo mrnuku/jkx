@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
 
 // RAVEN BEGIN
@@ -650,6 +651,7 @@ void idEntity::Spawn( void ) {
 // RAVEN END
 	// The Awakening dresses its marines in their squads' patches.
 	Awakening_ApplySquadPatch( spawnArgs );
+	jkx::InitPlayerFromCvars( *this );
 
 	// parse static models the same way the editor display does
 	gameEdit->ParseSpawnArgsToRenderEntity( &spawnArgs, &renderEntity );

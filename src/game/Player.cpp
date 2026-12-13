@@ -7,6 +7,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/jk3sp/Character.h"
 #include "jkx/mp/Player.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/hud/ClassicHud.h"
@@ -2342,11 +2343,12 @@ void idPlayer::SetupWeaponEntity( void ) {
  	}
 }
 
-/*
-==============
-idPlayer::Init
-==============
-*/
+void idPlayer::ApplyCharacterSkin( ) {
+	skin = declManager->FindSkin( spawnArgs.GetString( "skin" ), false );
+	SetSkin( skin );
+	SetColor( spawnArgs.GetVector( "char_color", "255 255 255" ) / 255.0f );
+}
+
 void idPlayer::Init( void ) {
 	CancelEvents( &EV_Player_GuiltDeath );
 	spawnArgs.Delete( "guiltDeath" );
@@ -2535,7 +2537,9 @@ void idPlayer::Init( void ) {
 	}
 
 	if ( !gameLocal.isMultiplayer ) {
-		if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "player_body" ) ) {
+		if ( jkx::UsesAcademyCharacter( *this ) && spawnArgs.FindKey( "char_model" ) ) {
+			ApplyCharacterSkin( );
+		} else if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "player_body" ) ) {
 			skin = NULL;
 			SetSkin( NULL );
 			renderEntity.shaderParms[ 6 ] = 0.0f;

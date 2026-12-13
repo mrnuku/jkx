@@ -14,6 +14,9 @@ idCVar		  charRed( "g_char_color_red", "255", flags | CVAR_INTEGER, "Academy red
 idCVar		  charGreen( "g_char_color_green", "255", flags | CVAR_INTEGER, "Academy green", 0, 255 );
 idCVar		  charBlue( "g_char_color_blue", "255", flags | CVAR_INTEGER, "Academy blue", 0, 255 );
 
+idCVar charSound( "snd", "jaden_fmle", CVAR_GAME, "Academy character sound directory" );
+idCVar charSex( "sex", "f", CVAR_GAME, "Academy character gender" );
+
 bool ValidPart( const idStr &name ) {
 	if ( name.IsEmpty( ) || name.Length( ) > 32 ) {
 		return false;
@@ -41,6 +44,146 @@ void characterSelection_t::FromCvars( ) {
 	color.Set( charRed.GetFloat( ), charGreen.GetFloat( ), charBlue.GetFloat( ) );
 }
 
+void characterSelection_t::Read( const idDict &args ) {
+	model = args.GetString( "char_model" );
+	head  = args.GetString( "char_head" );
+	torso = args.GetString( "char_torso" );
+	legs  = args.GetString( "char_legs" );
+	color = args.GetVector( "char_color", "255 255 255" );
+}
+
+void characterSelection_t::Write( idDict &args ) const {
+	args.Set( "char_model", model );
+	args.Set( "char_head", head );
+	args.Set( "char_torso", torso );
+	args.Set( "char_legs", legs );
+	args.SetVector( "char_color", color );
+}
+
+void characterSelection_t::Apply( idEntity &actor ) const {
+	idDict	  &args		 = actor.spawnArgs;
+	const bool cinematic = args.GetBool( "cinematic" );
+	Write( args );
+	args.Set( "model", ( cinematic ? "cin_" : "" ) + model + "_model" );
+	args.Set( "skin", SkinName( ) );
+	args.Set( "voice_profile", voice );
+	args.Set( "sex", sex );
+	args.SetVector( "_color", color / 255.0f );
+	args.SetBool( "terrain_foot_placement", !cinematic );
+	charSound.SetString( voice );
+	charSex.SetString( sex );
+	gameLocal.Printf( "Academy character %s %s voice=%s tint=%s\n", args.GetString( "model" ), SkinName( ).c_str( ),
+					  voice.c_str( ), color.ToString( 0 ) );
+}
+
+void InitPlayerFromCvars( idEntity &actor ) {
+	if ( !UsesAcademyCharacter( actor ) ) {
+		return;
+	}
+	characterSelection_t selection;
+	selection.FromCvars( );
+	if ( gameLocal.CampaignTitle( ) == GAME_JK3 ) {
+		const idPlayer *player = gameLocal.GetLocalPlayer( );
+		const idDict   &saved  = player && player != &actor && UsesAcademyCharacter( *player )
+									 ? player->spawnArgs
+									 : gameLocal.persistentPlayerInfo[ 0 ];
+		if ( saved.FindKey( "char_model" ) ) {
+			selection.Read( saved );
+		}
+	}
+	if ( !selection.Resolve( ) ) {
+		gameLocal.Warning( "Cannot resolve Academy character %s", selection.SkinName( ).c_str( ) );
+		return;
+	}
+	selection.Apply( actor );
+}
+
+static void ChangePlayerModel( idPlayer &player, characterSelection_t &selection ) {
+	if ( !selection.Resolve( ) ) {
+		gameLocal.Warning( "Invalid Academy character %s", selection.SkinName( ).c_str( ) );
+		return;
+	}
+	const idStr name	= selection.model + "_model";
+	const bool	replace = name.Icmp( player.spawnArgs.GetString( "model" ) ) != 0;
+	if ( replace ) {
+		const idDeclModelDef *def =
+			static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, name, false ) );
+		const idDeclModelDef *old = player.GetAnimator( )->ModelDef( );
+		if ( gameLocal.inCinematic || !old || !def || old->NumJoints( ) != def->NumJoints( ) ) {
+			gameLocal.Warning( "Cannot replace this character rig now" );
+			return;
+		}
+		for ( int i = 0; i < old->NumJoints( ); ++i ) {
+			if ( idStr::Icmp( old->GetJointName( i ), def->GetJointName( i ) ) ||
+				 old->JointParents( )[ i ] != def->JointParents( )[ i ] ) {
+				gameLocal.Warning( "Incompatible joint %d for %s", i, name.c_str( ) );
+				return;
+			}
+		}
+	}
+	selection.Apply( player );
+	if ( replace ) {
+		player.SetModel( name );
+		idAnimator *animator = player.GetAnimator( );
+		animator->CycleAnim( ANIMCHANNEL_ALL, animator->GetAnim( "idle" ), gameLocal.time, 0 );
+	}
+	player.ApplyCharacterSkin( );
+	charModel.SetString( selection.model );
+	charHead.SetString( selection.head );
+	charTorso.SetString( selection.torso );
+	charLegs.SetString( selection.legs );
+	charRed.SetInteger( int( selection.color.x ) );
+	charGreen.SetInteger( int( selection.color.y ) );
+	charBlue.SetInteger( int( selection.color.z ) );
+}
+
+void PlayerModel( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || !UsesAcademyCharacter( *player ) ) {
+		return;
+	}
+	characterSelection_t selection;
+	selection.FromCvars( );
+	if ( args.Argc( ) == 5 ) {
+		selection.model = args.Argv( 1 );
+		selection.head	= args.Argv( 2 );
+		selection.torso = args.Argv( 3 );
+		selection.legs	= args.Argv( 4 );
+	} else if ( args.Argc( ) != 2 || idStr::Icmp( args.Argv( 1 ), "player" ) ) {
+		selection.Read( player->spawnArgs );
+		gameLocal.Printf( "playerModel %s %s %s %s\n", selection.model.c_str( ), selection.head.c_str( ),
+						  selection.torso.c_str( ), selection.legs.c_str( ) );
+		return;
+	}
+	ChangePlayerModel( *player, selection );
+}
+
+void PlayerTint( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || !UsesAcademyCharacter( *player ) ) {
+		return;
+	}
+	characterSelection_t selection;
+	selection.Read( player->spawnArgs );
+	if ( args.Argc( ) != 4 ) {
+		gameLocal.Printf( "playerTint %s\n", selection.color.ToString( 0 ) );
+		return;
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		const idStr value = args.Argv( i + 1 );
+		if ( value.IsEmpty( ) || value.Length( ) > 3 ) {
+			return;
+		}
+		for ( int j = 0; j < value.Length( ); ++j ) {
+			if ( !idStr::CharIsNumeric( value[ j ] ) ) {
+				return;
+			}
+		}
+		selection.color[ i ] = idMath::ClampInt( 0, 255, atoi( value ) );
+	}
+	ChangePlayerModel( *player, selection );
+}
+
 idStr characterSelection_t::SkinName( ) const {
 	return "jk3/" + model + "/" + head + "_" + torso + "_" + legs;
 }
@@ -55,6 +198,14 @@ bool characterSelection_t::Resolve( ) {
 	}
 	voice = profile->GetString( "voice" );
 	sex	  = profile->GetString( "sex" );
+	for ( int i = 0; i < 2; ++i ) {
+		const idStr			  role = ( i ? "cin_" : "" ) + model + "_model";
+		const idDeclModelDef *def =
+			static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, role, false ) );
+		if ( !def || !def->ModelHandle( ) || def->ModelHandle( )->IsDefaultModel( ) || !def->GetAnim( "idle" ) ) {
+			return false;
+		}
+	}
 	return !voice.IsEmpty( ) && !sex.IsEmpty( );
 }
 }

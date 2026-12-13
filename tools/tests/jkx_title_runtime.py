@@ -194,7 +194,8 @@ def main():
     cfg = PROFILE / "jkx/configs/academy_check.cfg"
     fixture = PROFILE / "jkx/configs/academy_check.script"
     label = "title-switch" if args.switch else "title-mixed"
-    commands = ["com_skipLoadingContinue 1", "developer 1"]
+    commands = ["com_skipLoadingContinue 1", "developer 1", "set g_char_model jedi_tf",
+                "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1", "set g_char_skin_legs lower_a1"]
     if args.switch:
         commands += ["devmap jk2/kejim_post", "wait 200", "r_useLightGrid", "testMission player1"]
     commands += [
@@ -236,7 +237,7 @@ def main():
     print(PROFILE / f"jkx/logs/{label}.log")
     for marker in ["TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
-                   "name=player1 mission=jk3 effective=jk3 model=jaden_model"]:
+                   "name=player1 mission=jk3 effective=jk3 model=jedi_tf_model"]:
         if marker not in log:
             raise RuntimeError(f"Missing {marker}")
     if args.switch and re.findall(r"Mission title (jk[23]) map ", log) != ["jk2", "jk3", "jk3", "jk2", "jk2"]:
