@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## JK2MP empty explosive decisions
+
+PM_Weapon defers empty selection through firing recovery and exempts a planted pack. CG_OutOfAmmoChange iterates down from detpacks with safe switching excluding explosives. JKX checks owned slots and the corresponding Q4 or custom reserve. Raven charge_stick leaves a pack in flight on contact with a player. JKX delegates the deflection to native particle physics. Exact bounce trajectories and non-player entity contacts remain separate.
+
 ## JK2MP thermal lifecycle
 
 Raven WP_FireThermalDetonator leaves the missile immune to damage. The server owns the 3,000 ms fuse and 500 ms warning in jkxThermalProjectile. JK2MP synchronized projectiles retain their terminal state for two snapshot opportunities. Client confirmation skips local warning scheduling. The five-second automatic throw threshold has native boundary coverage. Direct-hit damage remains a separate balance difference.

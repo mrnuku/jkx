@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Empty detpack selection and player contact
+
+The two-client --packs run with 150 ms latency, 10 ms jitter and 2% loss verified five server mounts, no player impact damage before detonation, switching away and back with zero ammo, one server detonation of five charges, five observer placements and one observer remote cue. Server and owner fired the automatic flechette replacement on frame 2349 with 390 left. The thrower steps clear after placement because the earlier stationary case killed both players when all five exploded. Other explosive slots still need individual exhaustion runs.
+
 ## Deployment reconciliation
 
 The deployment fixture passed with one client at zero impairment and two at 100 ms latency, 10 ms jitter and 2% loss. The two-client server, owner and observer agreed on pack and mine deadlines 30008, 35112 and 36936 ms, origins and axes. Previously clients armed 256–272 ms late. Neither client mounted a charge from local collision. First visibility after attachment and moving masters still need dedicated cases.

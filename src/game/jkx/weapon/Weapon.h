@@ -5,6 +5,10 @@ class jkxWeapon : public rvWeapon {
 public:
 	CLASS_PROTOTYPE( jkxWeapon );
 
+	bool ShotCooldown( ) const {
+		return shotDeadline == nextAttackTime && shotDeadline > 0;
+	}
+
 	bool AlternateShot( ) const {
 		return alternateShot;
 	}
@@ -51,6 +55,7 @@ protected:
 	void FireShot( bool altFire, const fireProfile_t &profile, float power = 1.0f );
 
 private:
+	int	 shotDeadline	= 0;
 	int	 remoteDeadline = 0;
 	bool pendingShot	= false;
 

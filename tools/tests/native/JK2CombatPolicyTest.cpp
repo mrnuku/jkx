@@ -1078,6 +1078,12 @@ static bool CheckWeaponCharge( ) {
 	if ( scope.active || scope.locked ) {
 		return false;
 	}
+	if ( jkx::AutoSwitchCandidate( jkx::weapon_t::WP_ROCKET_LAUNCHER, jkx::weapon_t::WP_DET_PACK, true ) ||
+		 jkx::AutoSwitchCandidate( jkx::weapon_t::WP_DET_PACK, jkx::weapon_t::WP_DET_PACK, false ) ||
+		 !jkx::AutoSwitchCandidate( jkx::weapon_t::WP_TRIP_MINE, jkx::weapon_t::WP_DET_PACK, false ) ||
+		 !jkx::AutoSwitchCandidate( jkx::weapon_t::WP_FLECHETTE, jkx::weapon_t::WP_DET_PACK, true ) ) {
+		return false;
+	}
 	if ( jkx::thermalRule_t::Release( 5000 ) || !jkx::thermalRule_t::Release( 5001 ) ||
 		 jkx::thermalRule_t::fuse != 3000 || jkx::thermalRule_t::warning != 500 ) {
 		return false;

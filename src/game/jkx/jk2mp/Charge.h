@@ -33,6 +33,12 @@ constexpr fireRule_t FireRule( weapon_t weapon, bool altFire ) {
 	}
 }
 
+// CG_OutOfAmmoChange iterates down from the det pack and skips all
+// four explosives when the player requests safe switching.
+constexpr bool AutoSwitchCandidate( weapon_t weapon, weapon_t empty, bool safe ) {
+	return weapon != empty && ( !safe || weapon < weapon_t::WP_ROCKET_LAUNCHER );
+}
+
 // PM_DoChargedWeapons retains a target for 500 ms. CG_DrawRocketLocking
 // fills eight wedges, but WP_FireRocket needs ten before guiding.
 struct rocketLock_t {
