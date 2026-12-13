@@ -1,5 +1,13 @@
 # Multiplayer parity
 
+## Lock-entry feedback
+
+At 100 ms one-way delay, 10 ms jitter and 2% loss, the dedicated server sent two clash events and each peer received both once. The second accompanied lock entry at 32656 and produced six and seven draw calls on the two clients. The tap fixture later failed the slot one unlock check. The server released at 37312 with release four ending at 37652. The other peer observed that release. The winner did not log its own playback. The cause of the missing playback needs direct timing evidence. All five native checks passed. The staged Classic SP input smoke entered Yavin1b, Pit2, Kejim Post and Pit with 27 captures.
+
+## Clash effect qualification
+
+Staged two-client mutual horizontal cuts with 10 ms jitter and 2% packet loss produced matching server and client event identities and positions. For 50, 100 and 150 ms one-way delay respectively, contact times were 21504, 21328 and 21632. Client draw counts were 7/8, 7/7 and 7/7. Both logged positional block sound requests. Muted testing did not establish audibility. The full 50 ms probe passed. At 100 ms slot zero predicted the correct clip 176 ms late and the authoritative deadline was already past on receipt. At 150 ms both owner timing checks failed. Those failures remain separate from successful feedback. The largest observed mutual baseline was 3055/4096 bits.
+
 ## Clash return ownership
 
 At 100 ms one-way delay, 10 ms jitter and 2% loss the 22272–22622 return corrected both local move 29 poses to move 26 at 22608 and 22592. This passed the owner and observer checks with very little visible recovery. At 150 ms the 21136–21486 return reached the clients at 21536 and 21552. Both stopped the speculative return but neither could show the expired recoil. A 75 ms run also missed both owner poses. Separate probes logged another contact 336 or 16 ms after the first. Its trace type needs checking. Five native checks passed. The owner assertions remain active.

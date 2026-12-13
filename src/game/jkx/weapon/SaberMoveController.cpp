@@ -3312,7 +3312,11 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		}
 		const bool locked = firstLeads ? BeginSaberLock( first, second, lead ) : BeginSaberLock( second, first, lead );
 		if ( locked ) {
-			BladeClashEffect( passes[ i ].guard.crossing );
+			if ( attacker->IsType( jkxMultiplayerPlayer::Type ) ) {
+				static_cast<jkxMultiplayerPlayer *>( attacker )->SaberClash( passes[ i ].guard.crossing );
+			} else {
+				BladeClashEffect( passes[ i ].guard.crossing );
+			}
 		}
 	}
 	// WP_SaberApplyDamage tests knockaway after lock eligibility, on an actual blade interception.
@@ -3539,9 +3543,14 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			continue;
 		}
 		idActor *defender = heldBlades[ j ].actor.GetEntity( );
-		defender->StartSound( defender->IsType( idPlayer::Type ) ? "snd_block" : "snd_saber_block", SND_CHANNEL_WEAPON,
-							  0, false, NULL );
-		BladeClashEffect( guard.crossing );
+		idActor *attacker = heldBlades[ i ].actor.GetEntity( );
+		if ( attacker->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( attacker )->SaberClash( guard.crossing );
+		} else {
+			defender->StartSound( defender->IsType( idPlayer::Type ) ? "snd_block" : "snd_saber_block",
+								  SND_CHANNEL_WEAPON, 0, false, NULL );
+			BladeClashEffect( guard.crossing );
+		}
 		if ( d_saberBattleLog.GetBool( ) ) {
 			gameLocal.Printf( "SABER_CLASH t=%d attacker=%s guard=%s\n", gameLocal.time,
 							  heldBlades[ i ].actor.GetEntity( )->GetName( ), defender->GetName( ) );

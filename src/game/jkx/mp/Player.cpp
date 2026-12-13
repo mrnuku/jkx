@@ -3,6 +3,7 @@
 #include "../../ai/AI.h"
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberBlade.h"
+#include "../weapon/SaberClash.h"
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
 #include "../weapon/DeployedCharge.h"
@@ -173,6 +174,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	lastClashTime			  = -1;
 	hasDetPackPlanted		  = false;
 	detPackCommandTime		  = 0;
 	rejectedJump			  = false;
@@ -212,6 +214,53 @@ static int NetworkChargeStart( const rvWeapon *weapon ) {
 		return static_cast<const jkxWeapon *>( weapon )->NetworkChargeStart( );
 	}
 	return weapon ? weapon->ChargeStart( ) : -1;
+}
+
+// One resolved held sweep per attacker and tick. Instance events carry the
+// server spawn id and timestamp, independently of rollback and pose snapshots.
+void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
+	if ( gameLocal.isClient || !gameLocal.isNewFrame ) {
+		return;
+	}
+	byte	 buffer[ 16 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( predicted.life );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( point[ i ] );
+	}
+	ServerSendInstanceEvent( EVENT_SABER_CLASH, &msg, false, -1 );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_CLASH_SENT slot=%d life=%d contact=%d point=%s\n", entityNumber, predicted.life,
+						  gameLocal.time, point.ToString( 2 ) );
+	}
+	const idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( local && local->GetInstance( ) == GetInstance( ) ) {
+		jkx::BladeClashEffect( point );
+		jkx::PlayHiltSound( *this, point, "saber_block" );
+	}
+}
+
+bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event != EVENT_SABER_CLASH ) {
+		return idPlayer::ClientReceiveEvent( event, time, msg );
+	}
+	if ( msg.GetRemainingReadBits( ) != 128 || msg.ReadLong( ) != predicted.life || time <= lastClashTime ) {
+		return true;
+	}
+	idVec3 point;
+	for ( int i = 0; i < 3; ++i ) {
+		point[ i ] = msg.ReadFloat( );
+	}
+	lastClashTime = time;
+	jkx::BladeClashEffect( point );
+	jkx::PlayHiltSound( *this, point, "saber_block" );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_CLASH slot=%d life=%d contact=%d point=%s\n", entityNumber, predicted.life, time,
+						  point.ToString( 2 ) );
+	}
+	return true;
 }
 
 void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {

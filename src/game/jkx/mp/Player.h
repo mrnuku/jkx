@@ -68,6 +68,8 @@ class jkxMultiplayerPlayer : public idPlayer {
 public:
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
+	void SaberClash( const idVec3 &point );
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	bool DoSlowFall( );
@@ -209,7 +211,13 @@ private:
 	void CheckThrownSaberDamage( int touched, float distance );
 	bool BlockThrownSaber( const idVec3 &point );
 	idStaticList<jkx::saberTraceCommand_t, 64> pendingTraces;
-	int saberIdleWound	 = 0;
+	int										   saberIdleWound = 0;
+
+	enum {
+		EVENT_SABER_CLASH = idPlayer::EVENT_MAXEVENTS
+	};
+
+	int										   lastClashTime	= -1;
 	int saberAttackWound = 0;
 	int										   saberBlockTime	= 0;
 	// Local sweep result for a command whose remote hull cannot be rewound.
