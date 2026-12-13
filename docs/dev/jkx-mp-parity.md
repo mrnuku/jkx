@@ -1,5 +1,11 @@
 # Multiplayer parity
 
+## Ranked guards and lock follow-up
+
+Pit MP loopback with two clients at 100 ms latency, 10 ms jitter and 2% loss. At 714347309, lock Push spent 20 three times on each peer. Timeout declined an equal-offense body block at 33552, admitted a blade clash at 33872 and both released at 44212. Disconnect admitted a body block at 32848 and the survivor regained control. Highest observed baseline in this lock set was 3136 bits.
+
+After block clock replay, all three throw ranks passed with one outbound, return and catch per peer, a single replicated parry and 100 health. Largest observed baseline was 3530 of 4096 bits. The initial centered held run returned a right transition instead of the expected top-right. The released run missed all three active sweep samples and only parried later. Offset the attacking player left for 90 ms before the approach and hold forward through contact for the held case. Both clients then matched the server on BOTH_T2_T__TR at 22416–22583 and BOTH_R2_TR_S1 at 21712–22262. This confirms those specific inputs. The earlier neutral versus forward command at contact was not recorded. Five JKX checks passed. The staged Classic SP input smoke entered Yavin1b, Pit2, Kejim Post and Pit in that order and recorded 27 fresh captures. This checks map loading and UI transitions only.
+
 ## Body parry and blade lock admission
 
 Corrected the previous 80% blanket roll. Enumerating all 100 ordered draw pairs per branch yielded 80 direct candidates, 20 equal-rank body candidates, 20 at +1 and 84 at +2. The +2 branch consumed 120 draws, the others 100. Reciprocal idle contact no longer suppresses a strike. All five JKX checks passed. Staged Pit MP at 100 ms latency, 10 ms jitter and 2% loss logged direct contact for clockwise, counterclockwise and overhead taps at 30864, 30480 and 30928 respectively. Both clients agreed on release pairs 3/6, 4/7 and 1/5. These runs qualify direction when entry succeeds. They cannot establish why the earlier clockwise attempt produced an overhead lock. Body trace odds and reciprocal arbitration have deterministic coverage only.

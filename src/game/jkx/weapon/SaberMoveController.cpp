@@ -1228,7 +1228,8 @@ void PrepareDuelDamage( jkxMultiplayerPlayer &owner, const heldBlade_t &sweep, c
 	victimContact_t *first = FirstBodyContact( pass );
 	if ( !first ) {
 		if ( pass.guard.defender >= 0 ) {
-			owner.RecordSaberWound( true, pass.bodyParry != LS_NONE ? sweep.baseDamage > 5 : sweep.style < 3 );
+			owner.RecordSaberWound( pass.bodyParry != LS_NONE ? saberContact_t::BODY_PARRY : saberContact_t::CLASH,
+									int( sweep.baseDamage ), sweep.style );
 		}
 		return;
 	}
@@ -1244,7 +1245,7 @@ void PrepareDuelDamage( jkxMultiplayerPlayer &owner, const heldBlade_t &sweep, c
 	const bool noOffense = player && !victim->spawnArgs.GetInt( "saber_offense" );
 	const int  damage	 = SaberBodyDamage( sweep.move, static_cast<int>( sweep.baseDamage ), noOffense );
 	first->damage		 = damage;
-	owner.RecordSaberWound( false );
+	owner.RecordSaberWound( saberContact_t::HIT, int( sweep.baseDamage ), sweep.style );
 	if ( player && d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_PLAYER_PASS t=%d attacker=%s armed=%d incoming=%d move=%d style=%d trace=%.0f\n",
 						  gameLocal.time, owner.GetName( ), int( jkx::HasEquippedSaber( *victim ) ), damage,
@@ -1676,13 +1677,14 @@ static void PredictAttackBounce( jkxMultiplayerPlayer &player, const heldBlade_t
 		jkxMultiplayerPlayer *target = static_cast<jkxMultiplayerPlayer *>( first->entity.GetEntity( ) );
 		if ( UnblockableCut( blade.move ) ||
 			 target->SaberBlockMove( first->point, blade.baseDamage > 5 ? blade.style : 0, false ) == LS_NONE ) {
-			player.RecordSaberWound( false );
+			player.RecordSaberWound( saberContact_t::HIT, int( blade.baseDamage ), blade.style );
 			return;
 		}
 	} else if ( pass.guard.defender < 0 ) {
 		return;
 	}
-	player.RecordSaberWound( true );
+	player.RecordSaberWound( first ? saberContact_t::BODY_PARRY : saberContact_t::CLASH, int( blade.baseDamage ),
+							 blade.style );
 	if ( blade.baseDamage <= 5 || blade.controller->Phase( ) != jkxSaberMoveController::PHASE_STRIKE ||
 		 ( !first && ( !heldBlades[ pass.guard.defender ].canGuard || blade.style >= 3 ) ) ) {
 		return;
