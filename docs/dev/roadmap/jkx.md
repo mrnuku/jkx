@@ -14,6 +14,8 @@ The [generated dashboard](../jkx-parity.md) now covers the fourteen source areas
 
 Run the [reproduction commands](../jkx-parity.md#reproduction) after updating a crosswalk. Run `python tools/tests/jkx_parity_dashboard.py` for the scoring checks. The local `--audit` export lists assignments, including unmapped functions. Treat file-level subsystem labels as review suggestions. A Force decision in a saber file can have a different primary owner.
 
+The second register pass covers 81 responsibilities, including MP holdables, saber specials, infantry and Jedi decisions, cinematic scheduling and the Yavin tree sequence. Use `outcomeEvidence` to link a later result to just the affected outcome. For example, the later Speed test establishes walking speed after natural expiry while the earlier test still supplies activation and cancellation evidence. Neither establishes sustained running acceleration.
+
 For each new entry, give the parent a stable ID and every variant the same outcome keys. Record retail definitions as `relative/path:symbol` and the implementation as `src/path:Class::Method`. Append `@line` only for ambiguous definitions. List explicitly reviewed symbols in `reviewed`. A candidate link alone earns no review credit. Use `recorded` for historical gameplay, `passed` for a verified baseline, and `failed` or `stale` when evidence no longer holds.
 
 After reviewing every assignment and exclusion, copy the variant's audit scope hash into `approvedScope`. For the next comparison retain the old hash and exact implemented weight in `previous` under that variant as `scope` and `implemented`. A changed denominator requires a fresh review. The dashboard suppresses the delta across different scopes.

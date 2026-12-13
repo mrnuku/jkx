@@ -128,6 +128,7 @@ def score(parent, row, baseline):
     outcomes = parent["outcomes"]
     status = row["status"]
     plays = row.get("gameplay", {})
+    require(row.get("outcomeEvidence", {}).keys() <= plays.keys(), "Evidence without a gameplay result")
     require(outcomes and status.keys() == outcomes.keys() and set(status.values()) <= STATES,
             f"Missing or invalid outcomes in {parent['id']}")
     require(row["classification"] in CLASSES and row["notes"].strip(), parent["id"])
@@ -175,13 +176,20 @@ def evaluate(register, index, records, audit=None):
     scope = defaultdict(list)
     ids = set()
     details = []
-    for parent in register["responsibilities"]:
+    parents = register["responsibilities"]
+    areas = Counter(p["area"] for p in parents)
+    last_area = None
+    for parent in sorted(parents, key=lambda p: (p["area"], p["id"])):
         key, area = parent["id"], parent["area"]
         require(key not in ids and key.startswith(area + ".") and area in AREAS, f"Invalid ID {key}")
         ids.add(key)
         require(type(parent["weight"]) is int and parent["weight"] in (1, 2, 3), "Invalid budget")
         require(parent["variants"].keys() == ROOTS.keys(), f"Missing variant in {key}")
-        details.extend([f"### {key}", "", " · ".join(f"{k} — {v}" for k, v in parent["outcomes"].items()), ""])
+        if area != last_area:
+            last_area = area
+            details.extend([f"### {area.title()} evidence", "",
+                            f"[Back to subsystems](#subsystems) · {areas[area]} registered", ""])
+        details.extend([f"#### {key}", "", " · ".join(f"{k} — {v}" for k, v in parent["outcomes"].items()), ""])
         for v in ROOTS:
             row = parent["variants"][v]
             reference(row["reference"])
@@ -213,8 +221,13 @@ def evaluate(register, index, records, audit=None):
                 details[-1] += f" [Fixture](../../{row['fixture']})"
             if row.get("gameplay"):
                 reference(row["evidence"])
-                label = ", ".join(f"{k} {s}" for k, s in row["gameplay"].items())
-                details[-1] += f" [{label} · {row['revision']}]({row['evidence']})"
+                evidence = defaultdict(list)
+                for outcome, result in row["gameplay"].items():
+                    target = row.get("outcomeEvidence", {}).get(outcome, row["evidence"])
+                    reference(target)
+                    evidence[target].append(f"{outcome} {result}")
+                for target, labels in evidence.items():
+                    details[-1] += f" [{', '.join(labels)} · {row['revision']}]({target})"
         details.append("")
     approved = {}
     for v in ROOTS:
@@ -284,7 +297,8 @@ def render(register, index, records, artifacts, cited, pairs):
                   "registered outcome weight by responsibility. A dash means no budget registered. "
                   "Partial, missing, blocked and open outcomes earn no implementation credit. "
                   "A narrow pilot can cover its entire budget while most of a subsystem remains unreviewed.", "",
-                  "| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |", "|---|---:|---:|---:|---:|"])
+                  "| Subsystem | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP |", "|---|---:|---:|---:|---:|---:|"])
+    areas = Counter(p["area"] for p in register["responsibilities"])
     source = {v: Counter(area for area, state in records[v].values() if state != "X") for v in ROOTS}
     reviewed_by_area = {v: Counter(records[v][k][0] for k in reviewed[v] if records[v][k][1] != "X")
                         for v in ROOTS}
@@ -297,7 +311,8 @@ def render(register, index, records, artifacts, cited, pairs):
             budget = f"{weight(row['implemented'])}/{weight(row['total'])}" if row["total"] else "—"
             coverage = f"{reviewed_by_area[v][area]}/{source[v][area]}" if source[v][area] else "N/A"
             cells.append(f"{cited[v, area]} · {coverage} · {budget}")
-        lines.append(f"| [{area.title()}]({report}) | " + " | ".join(cells) + " |")
+        jump = f"[{areas[area]}](#{area}-evidence)" if areas[area] else "—"
+        lines.append(f"| [{area.title()}]({report}) | {jump} | " + " | ".join(cells) + " |")
     lines.extend(["", "Vehicles, customization and loadouts require explicit scope review before approval.", "",
                   "## Registered outcome weight", "",
                   "Recorded evidence comes from earlier reports. Only a passing run for the review baseline "
@@ -308,7 +323,11 @@ def render(register, index, records, artifacts, cited, pairs):
         totals = sum(scores[v].values(), Counter())
         keys = "total implemented partial missing blocked open recorded passed failed stale".split()
         lines.append(f"| {v.upper()} | " + " | ".join(weight(totals[k]) for k in keys) + " |")
-    lines.extend(["", "## Responsibility evidence", "", *details, "## Reproduction", "",
+    lines.extend(["", "## Responsibility evidence", "",
+                  f"{sum(areas.values())} responsibilities across {len(areas)} subsystems. "
+                  "Recorded revisions identify the report containing the observation. "
+                  "Open entries require comparison even if the variants share a function name.", "",
+                  *details, "## Reproduction", "",
                   "Edit the [register](../../tools/jkx/parity.json). From the repository root with the local "
                   "reference trees and inventory parser dependencies installed, run", "",
                   "```text", "python tools/jkx/gameplay_inventory.py", "python tools/jkx/jk2mp_crosswalk.py",
@@ -317,8 +336,11 @@ def render(register, index, records, artifacts, cited, pairs):
                   "`.tmp/jkx-parity-audit.json`. Approve only a reviewed, complete allocation. "
                   "See the [scoring rules](roadmap/jkx.md#scoring-rules).", ""])
     text = "\n".join(lines)
+    anchors = {name.lower().replace(" ", "-") for name in re.findall(r"^#+ (.+)$", text, re.M)}
     for target in re.findall(r"\]\(([^)]+)\)", text):
-        if not target.startswith("../../"):
+        if target.startswith("#"):
+            require(target[1:] in anchors, f"Missing dashboard heading {target}")
+        elif not target.startswith("../../"):
             reference(target)
     return text
 
