@@ -2014,8 +2014,27 @@ static const char *PlayerRearAttack( idPlayer &player, int style, bool crouch ) 
 	return "BOTH_A2_STABBACK1";
 }
 
+static idPlayer *TraceSaberOpponent( idPlayer &player, float distance ) {
+	const idVec3   origin  = jkx::OutcastActorOrigin( player );
+	const idVec3   forward = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
+	const idBounds bounds( idVec3( -15, -15, -8 ), idVec3( 15, 15, 8 ) );
+	trace_t		   trace;
+	gameLocal.TraceBounds( &player, trace, origin, origin + forward * distance, bounds, MASK_PLAYERSOLID, &player );
+	if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= MAX_CLIENTS ) {
+		return NULL;
+	}
+	idEntity *hit = gameLocal.entities[ trace.c.entityNum ];
+	return hit && hit->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( hit ) : NULL;
+}
+
 const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	velocity.Zero( );
+	if ( owner->IsType( jkxMultiplayerPlayer::Type ) && owner->usercmd.forwardmove < 0 && !owner->usercmd.rightmove ) {
+		const bool				   crouch = owner->IsCrouching( ) || owner->usercmd.upmove < 0;
+		const jkx::saberMoveName_t rear =
+			jkx::RearSaberAttack( style, crouch, TraceSaberOpponent( *owner, -128.0f ) != NULL );
+		return rear == jkx::LS_NONE ? NULL : jkx::saberMoveData[ rear ].anim;
+	}
 	if ( !pm_thirdPerson.GetBool( ) || PlayerSaberOpticsActive( *owner ) || owner->usercmd.rightmove != 0 ) {
 		return NULL;
 	}

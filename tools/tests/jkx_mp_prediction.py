@@ -24,7 +24,7 @@ def practice_wall(x, y, z, side):
         for a, b, c, d in planes) + "}\n}\n"
 
 
-def arena(source, walls=False):
+def arena(source, walls=False, rear=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -39,6 +39,8 @@ def arena(source, walls=False):
     result = header + world.replace('"player" "player_pit"\n', '') + ''.join(lights)
     for i, offset in enumerate((-48, 48)):
         angle = 0 if walls == "front" else (90 if not i else 270)
+        if rear:
+            angle = (angle + 180) % 360
         result += ('{\n"classname" "info_player_deathmatch"\n'
                    f'"name" "duel_start_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n'
                    f'"angle" "{angle}"\n' + '}\n')
@@ -458,7 +460,8 @@ def check_reciprocal(log, clients, first):
 def run(args):
     jobs = []
     try:
-        arena_name = MAP + ("_front" if args.acrobatics == "front" else "_walls" if args.acrobatics else "")
+        rear = bool(args.rear and args.rear != "empty")
+        arena_name = MAP + ("_rear" if rear else "_front" if args.acrobatics == "front" else "_walls" if args.acrobatics else "")
         if args.lock:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
@@ -466,7 +469,7 @@ def run(args):
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), args.acrobatics))
+            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), args.acrobatics, rear))
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
                                ["+dmap", "savePath", "noAAS", "shadowOpt", "1", arena_name, "+quit"])
@@ -661,6 +664,16 @@ def run(args):
                                  "set in_presentationViewProbeZoom 0", "waitMsec 2200"]
                 elif not args.throw_guard and not args.crossing:
                     commands += ["_impulse1"]
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.rear:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    for _ in range({"strong": 1, "fast": 2}.get(args.rear, 0)):
+                        commands.extend(["_impulse59", "waitMsec 600"])
+                    move = "_back,_moveDown" if args.rear == "crouch" else "_back"
+                    commands.extend([f"set in_movementProbe {move}", "waitMsec 80",
+                                     "set in_presentationViewProbeAttack 1", "waitMsec 140",
+                                     "set in_presentationViewProbeAttack 0", 'set in_movementProbe ""', "waitMsec 2900"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.styles:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600"]
@@ -1365,6 +1378,25 @@ def run(args):
             if args.crossing:
                 check_crossing(log.read_text(errors="replace"), path.read_text(errors="replace"), victim, args.crossing)
             return
+        if args.rear:
+            style = {"fast": 1, "strong": 3}.get(args.rear, 2)
+            move, clip = {"fast": (11, "BOTH_A2_STABBACK1"), "empty": (10, "BOTH_A2_T__B_"),
+                          "crouch": (13, "BOTH_CROUCHATTACKBACK1")}.get(args.rear, (12, "BOTH_ATTACK_BACK"))
+            for trace in (log, path):
+                data = trace.read_text(errors="replace")
+                poses = list(dict.fromkeys(re.findall(
+                    rf"JKX_CUT slot=1 frame=\d+ move={move} start=(\d+) end=(\d+) phase=\d style={style} clip={clip}\b", data)))
+                if len(poses) != 1 or "JKX_CUT_LOST" in data:
+                    raise RuntimeError(f"Incorrect {args.rear} attack on {trace}: {poses}")
+                if trace == log:
+                    server_poses = poses
+                elif poses != server_poses:
+                    raise RuntimeError(f"Rear attack timing {poses} vs {server_poses}")
+            remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            if f"JKX_REMOTE slot=1 move={move} end={poses[0][1]} style={style} clip={clip}\n" not in remote:
+                raise RuntimeError(f"Missing remote rear attack {clip}")
+            print("Matched rear attack", clip, poses)
+            return
         if args.styles:
             slot = args.clients - 1
             traces = [path, log]
@@ -1387,11 +1419,11 @@ def run(args):
                         raise RuntimeError(f"Missing or restarted saber windup on {trace}: {starts}, {choices}")
                     cuts = re.findall(rf"JKX_CUT slot={slot} .*?move=(\d+) start=(\d+) end=(\d+) phase=2 style=(\d+) clip=(\w+)", data)
                     strikes = list(dict.fromkeys(cuts))
-                    for (time, command, cut), (windup, start, style) in zip(choices, starts, strict=True):
+                    for (decision_time, command, cut), (windup, start, style) in zip(choices, starts, strict=True):
                         index = (((69069 * int(command) + 1) & 0xffff) * 6) >> 16
                         direction = ("TL_BR", "_L__R", "BL_TR", "BR_TL", "_R__L", "TR_BL")[index]
                         first = next((row for row in strikes if row[3] == style), None)
-                        if (time != start or not int(command) or int(cut) != 4 + index or int(windup) != 18 + index
+                        if (decision_time != start or not int(command) or int(cut) != 4 + index or int(windup) != 18 + index
                                 or not first or first[0] != cut or first[4] != f"BOTH_A{style}_{direction}"):
                             raise RuntimeError(f"Wrong neutral decision on {trace}: {choices}, {starts}, {strikes}")
                     if trace == path:
@@ -1712,6 +1744,7 @@ if __name__ == "__main__":
     scenario.add_argument("--throw", action="store_true")
     scenario.add_argument("--throw-guard", type=int, nargs="?", const=3, choices=(1, 2, 3))
     scenario.add_argument("--styles", action="store_true")
+    scenario.add_argument("--rear", choices=("fast", "medium", "strong", "crouch", "empty"))
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--rocket", type=int, choices=(350, 680, 1700))
     scenario.add_argument("--deploy", action="store_true")
@@ -1727,6 +1760,6 @@ if __name__ == "__main__":
         parser.error("--expiry and --mobility measure a single local player")
     if args.last_alt and args.empty != 8:
         parser.error("--last-alt requires --empty 8")
-    if args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
+    if args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)

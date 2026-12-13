@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Rear attack selection
+
+The isolated Pit MP rear fixture reverses the two spawn angles. Earlier centered back input at 85.8 units separation started BOTH_A2_T__B_. At 100 ms latency, 10 ms jitter and 2% loss, server, attacker and observer now agreed on fast stab (20928–22262), medium back (20640–22040), strong back (20352–21752) and crouched back (20304–22304). With nobody behind, the normal Pit MP fixture used the overhead (20000–20200). These qualify clip selection and deadlines. Movement restrictions during specials require a separate check. Fixed the styles check variable that shadowed the Python time module when compiling the arena.
+
 ## Synchronized neutral styles
 
 Pit MP initially produced move 8 on all three neutral starts. With command-seeded selection the 100 ms run picked 4, 5 and 8. At 150 ms it picked 9, 5 and 7 from commands 22128, 26160 and 30192. Command times were 16 ms earlier than move start. Both runs used 10 ms jitter and 2% loss. Server and owner matched all strike start and end times through the fast chain. The observer presented each strike with matching deadlines and style. At 100 ms held overhead contact used the recorded forward input to branch into BOTH_T2_T__BR at 21712–21979. The suite validates command selection separately from move replication.

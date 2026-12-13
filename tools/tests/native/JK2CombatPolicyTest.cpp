@@ -1183,6 +1183,11 @@ static bool CheckSaberThrow( ) {
 	return true;
 }
 
+static_assert( jkx::RearSaberAttack( 1, true, true ) == jkx::LS_A_BACKSTAB );
+static_assert( jkx::RearSaberAttack( 2, false, true ) == jkx::LS_A_BACK );
+static_assert( jkx::RearSaberAttack( 3, false, true ) == jkx::LS_A_BACK );
+static_assert( jkx::RearSaberAttack( 2, true, true ) == jkx::LS_A_BACK_CR );
+static_assert( jkx::RearSaberAttack( 3, true, false ) == jkx::LS_NONE );
 static_assert( jkx::NeutralSaberAttack( 0 ) == jkx::LS_A_TL2BR );
 static_assert( jkx::NeutralSaberAttack( 32768 ) == jkx::LS_A_BR2TL );
 static_assert( jkx::NeutralSaberAttack( -1 ) == jkx::LS_A_TR2BL );
