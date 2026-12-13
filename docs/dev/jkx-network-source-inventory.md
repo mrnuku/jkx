@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Simultaneous medium cuts
+
+In the impaired dual strike at 20368 ms the last remote move available at contact was the windup. The clients first reported the remote strike after local frames at 20576 and 20656. The first recoil snapshot had command time 20416 and reached the owner timelines at 20768 and 20720, past the 20718 end. ReadHeldMove drops expired owner poses. Remote observation uses snapshot time. The mutual guard fixture requires both owner poses and both remote poses. This high latency presentation gap remains open.
+
 ## Saber launch replay
 
 The MP player caches launch velocity and its time for command replay. The first launch samples the target once. Replaying a corrected frame uses the cached velocity at the move start. Neither field is transmitted. The aerial fixtures compare one launch per owner and server, the command-frame apex, the move interval and the observer clip for two-client tests.

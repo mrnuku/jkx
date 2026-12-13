@@ -365,6 +365,30 @@ def check_special_input(data, slot, move, start, end):
         raise RuntimeError(f"Bad special input {rows}")
 
 
+def check_mutual_guard(authority, peers):
+    clash = re.search(r"SABER_PLAYER_SWEEP t=(\d+) move=8 power=2 baseDamage=60\.00 .*guard=1", authority)
+    if not clash:
+        raise RuntimeError("No direct blade interception during a damaging cut")
+    start = int(clash[1])
+    end = start + 350
+    impacts = [int(t) for t in re.findall(r"SABER_CLASH t=(\d+)", authority) if start <= int(t) < end]
+    if impacts != [start]:
+        raise RuntimeError(f"Expected one impact at {start}, saw {impacts}")
+    missing = []
+    for slot, owner in enumerate(peers):
+        binds = re.findall(rf"SABER_BIND actor=player{slot+1} move=26 clip=BOTH_R2__R_S1 .*"
+                           rf"start={start} end={end} event=blade_contact", authority)
+        if len(binds) != 1:
+            raise RuntimeError(f"Slot {slot} expected one recoil at {start}, got {binds}")
+        if not re.search(rf"JKX_REMOTE slot={slot} move=26 end={end} style=2 clip=BOTH_R2__R_S1\b", peers[1-slot]):
+            raise RuntimeError(f"Missing remote recoil for {slot}")
+        if not re.search(rf"JKX_CUT slot={slot} .* move=26 start={start} end={end} .* clip=BOTH_R2__R_S1\b", owner):
+            missing.append(slot)
+    if missing:
+        raise RuntimeError(f"Missing owner recoil for {missing} during {start}..{end}")
+    print("Mutual recoil", start, end)
+
+
 def check_guard(authority, attacker, defender, mode):
     binds = re.findall(r"SABER_BIND actor=player1 move=(\d+) clip=(\w+) .*?start=(\d+) end=(\d+) event=blade_contact", authority)
     shown = re.findall(r"JKX_GUARD slot=0 time=\d+ contact=(\d+) move=(\d+) clip=(\w+)", defender)
@@ -506,7 +530,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (2 if args.guard == "mutual" else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -594,7 +618,14 @@ def run(args):
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.guard:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
-                if i == 2:
+                if args.guard == "mutual":
+                    (game / "mutual.cfg").write_text("waitMsec 16\nexec mutual.cfg\n")
+                    commands.extend(["exec mutual.cfg", "set in_movementProbe _moveLeft",
+                                     "set in_presentationViewProbeAttack 1", "waitMsec 32",
+                                     'set in_movementProbe ""', "waitMsec 176",
+                                     "set in_movementProbe _forward", "waitMsec 80",
+                                     'set in_movementProbe ""', "set in_presentationViewProbeAttack 0"])
+                elif i == 2:
                     # Contact during approach can put the cut on cooldown before its strike.
                     # Keep that input separately and start the bounce probes out of reach.
                     approach = 270 if args.guard == "approach" else 60
@@ -847,6 +878,11 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
+        if args.guard == "mutual":
+            for peer in ("client1", "client2"):
+                pending = OUT / peer / "jkx/pending.cfg"
+                pending.write_text("echo MUTUAL_START\n")
+                pending.replace(pending.with_name("mutual.cfg"))
         if args.crossing:
             victim = OUT / "client1/jkx"
             pending = victim / "pending.cfg"
@@ -1755,6 +1791,9 @@ def run(args):
             authority = log.read_text(errors="replace")
             defender = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             attacker = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
+            if args.guard == "mutual":
+                check_mutual_guard(authority, (defender, attacker))
+                return
             check_guard(authority, attacker, defender, args.guard)
             return
         if args.contact or args.idle_blade:
@@ -1819,7 +1858,7 @@ if __name__ == "__main__":
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
-    scenario.add_argument("--guard", choices=("held", "release", "approach"))
+    scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--idle-blade", action="store_true")
     scenario.add_argument("--disarm", action="store_true")
