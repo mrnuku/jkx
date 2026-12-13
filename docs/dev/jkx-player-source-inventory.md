@@ -142,3 +142,16 @@ Academy SP uses the map title to select Mission, Weapons and Force. Tab opens an
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+## Academy character selection
+
+Source review at b9bb4a19a. The four variants share skeleton execution requirements. Their character selection authorities differ.
+
+| Reference | Selection and lifetime | JKX boundary |
+|---|---|---|
+| JK2SP g_client.cpp G_SetG2PlayerModelInfo | The actor owns the model, surface switches, bolts and animation file index. | Kyle's authored presentation remains independent. |
+| JK2MP g_client.c ClientUserinfoChanged and SetupGameGhoul2Model | Client userinfo supplies model or team_model. Server sets up the collision skeleton on connect. | Keep userinfo independent of character creation. |
+| JK3SP g_client.cpp G_InitPlayerFromCvars → G_ChangePlayerModel → G_SetG2PlayerModel → G_SetG2PlayerModelInfo | Compose three skin names or use model_default. Apply surface masks before resolving joints. clientInfo.customBasicSoundDir identifies speech. renderInfo.customRGBA uses byte channels. | Initially fixed to jedi_hm. Campaign choice belongs to the player. A cinematic double needs the same selection and separate animation timers. |
+| JK3MP g_client.c ClientUserinfoChanged and body copy | Player state customRGBA survives replication to the corpse. | Deferred. Do not copy campaign preferences into predicted state. |
+
+The animator owns local joint handles, clip time and channel blending. Handles are model-relative and must be rebound on replacement. Inventory and Force ranks belong to player progression. NPC stats and task ownership stay with each actor. A cosmetic change must leave these intact.
