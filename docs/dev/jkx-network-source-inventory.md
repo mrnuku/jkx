@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Active-match spectator reset
+
+The original one-client test at 150 ms entered GAMEREVIEW. A subsequent three-spawn test stayed in WARMUP without a map declaration. The fixture now emits a mapDef for the three-spawn arena and keeps two DM peers active. It checks GAMEON and requested versus actual spectator state before and after the third peer returns and reconnects. At 150 ms delay, 10 ms jitter and 2% loss the reported states were 1/1, 0/0 and 0/0. Both traces recovered full resources and Speed stayed off.
+
 ## Player lifetime after lethal Lightning
 
 The shock-respawn check follows authoritative movement, fresh local commands and remote position snapshots across the same life increment. Both delay cases passed with peak baseline 3,084 of 4,096 bits. The test only uses the existing prediction and saber diagnostics.
