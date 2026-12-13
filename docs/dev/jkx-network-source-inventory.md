@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Matching recovery clocks
+
+ReadHeldMove accepts an earlier snapshot of the same style and overlapping return or transition. It retimes the matching animation channels in place. Non-overlapping windows and newer strikes retain the stale-command guard. The native policy checks use the rejected 19712 versus 19934 case. At 50 ms a new contact at 21056 corrected both owners from starts 21184 and 21136 to 21056 before the 21406 deadline. This does not address an unknown strike until after the entire recovery has elapsed.
+
 ## Simultaneous medium cuts
 
 In the impaired dual strike at 20368 ms the last remote move available at contact was the windup. The clients first reported the remote strike after local frames at 20576 and 20656. The first recoil snapshot had command time 20416 and reached the owner timelines at 20768 and 20720, past the 20718 end. ReadHeldMove drops expired owner poses. Remote observation uses snapshot time. The mutual guard fixture requires both owner poses and both remote poses. This high latency presentation gap remains open.
