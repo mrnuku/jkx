@@ -133,6 +133,7 @@ private:
 	jkxSaberMoveController saberMoves;
 	int					   recoveryStrikeStart	 = -1;
 	int					   remoteWindupStart	 = -1;
+	bool				   remoteFullWindup		 = false;
 	int					   attackCommandTime	 = -1;
 	int					 nextContactTime	   = 0;
 	int					 travelStart		= 0;

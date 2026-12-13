@@ -8,6 +8,12 @@ constexpr int SaberStrikeTick( int end, int now, int tick ) {
 	return end > now || tick <= 0 ? 0 : now - ( now - end ) / tick * tick;
 }
 
+// A predicted cut can already own the legs when replay reaches an
+// earlier moving command. Respect the original windup's leg ownership.
+constexpr bool SaberLegCommand( int tick, int windup, int strike, bool fullWindup ) {
+	return windup >= 0 && tick >= windup && tick <= strike && ( tick == strike || !fullWindup );
+}
+
 // CheckSaberDamage uses a strict deadline even on a missed idle trace.
 constexpr bool SaberIdleTraceDue( int time, int &idleWound ) {
 	if ( idleWound >= time ) {

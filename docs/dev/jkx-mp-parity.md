@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Movement before a remote strike
+
+Late movement can begin during a torso-only windup. Previously the speculative strike held the legs until the start of the cut. Replay now permits the movement command during that windup and preserves full-body ownership. Six native boundary assertions and the five Release suite checks passed. The staged 100 ms leap used BOTH_FORCELEAP2_T__B_ at 21,280–22,747 ms on both clients and server. Two 150 ms mutual contacts at 22,336 and 21,616 ms reached the exact view clock on both owners. One owner also made a later speculative one-tick adjustment in each run. Both owners matched at 100 ms. A 50 ms repeat missed the exact slot 1 clock at 19,584 ms. A further 150 ms attempt produced two 60-point body traces at 23,536 ms instead of a server clash and cannot qualify the mutual case.
+
 ## Recoil sampling at the client view
 
 Q4 may replay snapshots between simulation ticks. The opt-in JKX_SABER_VIEW trace reads the actual torso channel at the view overlay boundary. At 150 ms with 10 ms jitter and 2% loss, server contact at 22,080 ms required swept blades at separation 21.849. Both clients rendered a return pose at the view boundary (20 and 16 samples), but both ended up predicting 22,096 ms. Neither displayed the exact authoritative phase. This fails the unchanged timing assertion. A view sample records the animation selected at draw time, without proving that the body was visible in first person.
