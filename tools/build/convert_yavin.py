@@ -602,80 +602,42 @@ def publish_rosh_voice(base, members, run):
 
 def publish_movies(base, members, run):
     """Use native RoQ validation and the Academy cl_cin.cpp crawl timings."""
-    from shared_music import DESTINATION, MEMBER, PCM, share, recipe
-    from convert_kejim_campaign import retail_member
+    from shared_music import DESTINATION, validate_shared
     receipt = ROOT / ".tmp/jkx/jk3-movies.json"
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
     names = ("jk0101_sw", "ja01", "ja02")
-    languages = ("english", "french", "german", "spanish")
     game = RUNTIME / "jkx"
-    shared = game / DESTINATION
-    music = "sound/jk3/crawl.wav"
-    original = retail_member(base, MEMBER, 16 * 1024 * 1024)
-    matching = sha256(original).hexdigest() == recipe("jk3")["source"]
-    if shared.exists() and matching and sha256(shared.read_bytes()).hexdigest() != PCM:
-        raise FileExistsError(shared)
-    if not matching:
-        print(f"Academy {MEMBER} differs from shared input, retaining local audio")
-    keys = [f"video/jk3/{name}.roq" for name in names] + [music]
-    textures = {lang: f"textures/jk3/crawl/tc_{lang}.tga" for lang in languages}
-    keys.extend([*textures.values(), "materials/jk3/opening.mtr", "def/jk3_opening_movies.def", "sound/jk3_opening.sndshd"])
-    for key in keys:
-        installed = RUNTIME / "jkx" / key
-        source = PROFILE / "jkx" / key
-        if source.exists() or source.is_symlink():
-            raise FileExistsError(source)
-        if installed.is_symlink() or (installed.exists() and sha256(installed.read_bytes()).hexdigest() != previous.get(key)):
-            raise FileExistsError(installed)
-    if previous and matching and music not in previous and shared.exists() and all(
-            (game / key).is_file() for key in keys if key != music):
-        if DESTINATION in (game / "sound/jk3_opening.sndshd").read_text():
-            return
-    if previous and matching and all((game / key).is_file() for key in keys):
-        share(game, "jk3", original, receipt)
+    scratch = PROFILE / "jkx"
+    for key, digest in previous.items():
+        path = game / key
+        if path.resolve() != path or sha256(path.read_bytes()).hexdigest() != digest:
+            raise FileExistsError(path)
+    if previous:
+        shader = (game / "sound/jk3_opening.sndshd").read_bytes()
+        if DESTINATION.encode() in shader:
+            validate_shared(scratch / DESTINATION, game / DESTINATION)
+        elif "sound/jk3/crawl.wav" not in previous:
+            raise ValueError("Unowned Academy crawl music")
         return
+    keys = [f"video/jk3/{name}.roq" for name in names]
     command = []
     for name in names:
         command += CONVERT + ["roq", str(base), f"video/{name}.roq", name]
-    command += CONVERT + ["sound", str(base), "music/cinematic_1.mp3", "crawl", "+quit"]
-    log = run("academy-movies", command)
-    materials = []
-    sounds = ["jk3/crawl_music\n{\nglobal\nsound/jk3/crawl.wav\n}"]
-    definitions = []
-    outputs = {}
-    for name in names:
-        path = f"video/jk3/{name}.roq"
-        frames, rate, audio = map(int, re.findall(
-            rf"-> {re.escape(path)} \(\d+x\d+, (\d+) frames, rate (\d+), (\d+) audio chunks\)", log)[0])
-        crawl = name == "jk0101_sw"
-        if not frames or not rate or bool(audio) == crawl:
-            raise ValueError(f"Unexpected Academy RoQ stream {name}")
-        material = f"jkx/jk3/video/{name}"
-        video = ("hold " if crawl else "") + path
-        materials.append(f"{material}\n{{\n{{\nvideoMap {video}\ncolored\n}}\n}}")
-        definitions += [f"entityDef video_jk3_{name}", "{", f'"video_material" "{material}"',
-                        f'"video_ms" "{(frames * 1000 + rate - 1) // rate}"', '"has_audio" "1"']
-        if crawl:
-            definitions.extend(['"duration_ms" "81000"', '"audio" "jk3/crawl_music"', '"crawl" "1"',
-                                '"crawl_start_ms" "9000"', '"crawl_fade_ms" "2480"', '"crawl_uv_per_ms" "0.000015"'])
-            for lang, texture in textures.items():
-                outputs[texture] = read_member(members[f"menu/video/tc_{lang}.tga"])
-                definitions.append(f'"crawl_{lang}" "jk3/crawl/{lang}"')
-                materials.append(f"jk3/crawl/{lang}\n{{\nnoShadows\nnoOverlays\n{{\nblend blend\nmap {texture}\nclamp\nvertexColor\n}}\n}}")
+    run("academy-videos", command + ["+quit"])
+    keys.extend(campaign_assets(base, run, "movies"))
+    if DESTINATION in keys:
+        validate_shared(scratch / DESTINATION, game / DESTINATION)
+        keys.remove(DESTINATION)
+        if (game / DESTINATION).exists():
+            (scratch / DESTINATION).unlink()
         else:
-            sounds.append(f"{material}\n{{\nglobal\n{path}\n}}")
-        definitions.append("}")
-    for key, lines in zip(keys[-3:], (materials, definitions, sounds), strict=True):
-        outputs[key] = ("\n".join(lines) + "\n").encode("ascii")
-    for key, data in outputs.items():
-        path = PROFILE / "jkx" / key
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("xb") as stream:
-            stream.write(data)
+            (game / DESTINATION).parent.mkdir(parents=True, exist_ok=True)
+            (scratch / DESTINATION).rename(game / DESTINATION)
     for key in keys:
-        require_file(PROFILE / "jkx" / key)
-    promote_scene(PROFILE / "jkx", RUNTIME / "jkx", keys, previous, receipt)
-    share(game, "jk3", original, receipt)
+        require_file(scratch / key)
+        if (game / key).exists() or (game / key).resolve() != game / key:
+            raise FileExistsError(game / key)
+    promote_scene(scratch, game, keys, previous, receipt)
 
 
 def read_jobs(path, allowed):

@@ -892,6 +892,56 @@ bool Voice( assetSet_t &assets ) {
 		   WriteText( "jobs/voice.txt", jobs );
 }
 
+bool Movies( assetSet_t &assets ) {
+	idFile_Memory audio;
+	idStr		  binding;
+	if ( !BuildCrawlAudio( assets, "sound/jk3/crawl.wav", audio, binding ) ||
+		 !WriteAsset( binding, audio.GetDataPtr( ), audio.Length( ) ) ) {
+		return false;
+	}
+	idStr		materials;
+	idStr		definitions;
+	idStr		sounds	= "jk3/crawl_music\n{\nglobal\n" + binding + "\n}\n";
+	const char *names[] = { "jk0101_sw", "ja01", "ja02" };
+	for ( const char *name : names ) {
+		const bool crawl = !idStr::Cmp( name, "jk0101_sw" );
+		int		   duration;
+		if ( !AcademyMovieDuration( assets, name, crawl, duration ) ) {
+			return false;
+		}
+		const idStr video	 = va( "video/jk3/%s.roq", name );
+		const idStr material = va( "jkx/jk3/video/%s", name );
+		materials += material + "\n{\n{\nvideoMap ";
+		if ( crawl ) {
+			materials += "hold ";
+		}
+		materials += video + "\ncolored\n}\n}\n";
+		definitions +=
+			va( "entityDef video_jk3_%s\n{\n\"video_material\" \"%s\"\n\"video_ms\" \"%d\"\n\"has_audio\" \"1\"\n",
+				name, material.c_str( ), duration );
+		if ( crawl ) {
+			definitions +=
+				"\"duration_ms\" \"81000\"\n\"audio\" \"jk3/crawl_music\"\n\"crawl\" \"1\"\n"
+				"\"crawl_start_ms\" \"9000\"\n\"crawl_fade_ms\" \"2480\"\n\"crawl_uv_per_ms\" \"0.000015\"\n";
+			for ( const char *language : languages ) {
+				const idStr texture = va( "textures/jk3/crawl/tc_%s.tga", language );
+				if ( !CopyImage( assets, va( "menu/video/tc_%s.tga", language ), texture ) ) {
+					return false;
+				}
+				definitions += va( "\"crawl_%s\" \"jk3/crawl/%s\"\n", language, language );
+				materials +=
+					va( "jk3/crawl/%s\n{\nnoShadows\nnoOverlays\n{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
+						language, texture.c_str( ) );
+			}
+		} else {
+			sounds += material + "\n{\nglobal\n" + video + "\n}\n";
+		}
+		definitions += "}\n";
+	}
+	return WriteText( "def/jk3_opening_movies.def", definitions ) &&
+		   WriteText( "materials/jk3/opening.mtr", materials ) && WriteText( "sound/jk3_opening.sndshd", sounds );
+}
+
 } // namespace
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
@@ -905,6 +955,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "voice" ) {
 		return Voice( assets );
+	}
+	if ( task == "movies" ) {
+		return Movies( assets );
 	}
 	if ( task == "presentation" ) {
 		return Presentation( assets );

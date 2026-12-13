@@ -70,8 +70,7 @@ def recipe():
     maps["pit"] = {"commands": [convert("--namespace", "jk2", "scene", "@bsp@", "0", "pit", retail, "brush-world"),
                                 convert("--namespace", "jk2", "waypoints", "@bsp@", "pit", retail)]}
     maps["pit2"] = {"source": "pit2.map"}
-    from shared_music import recipe as music_recipe
-    return {"phases": phases, "maps": maps, "sharedMusic": music_recipe("jk2")}
+    return {"phases": phases, "maps": maps}
 
 
 def build_grids(target, plan, baked_maps, pit2):
