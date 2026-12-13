@@ -23,6 +23,7 @@
 #include "Q3Material.h"
 #include "Q3Assets.h"
 #include "Q3Arena.h"
+#include "Q3Academy.h"
 #include "Q3ShaderLibrary.h"
 #include "Q3DoorSoundSets.h"
 #include "RavenFlags.h"
@@ -24809,6 +24810,15 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-classic-datapad" ) == 0 ) {
 		ExportClassicDatapad( args.Argv( 2 ) );
+		return;
+	}
+	if ( outputNamespace.academy && args.Argc( ) >= 4 && !idStr::Cmp( args.Argv( 1 ), "campaign-assets" ) ) {
+		assetSet_t assets;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportAcademyCampaign( assets, args ) ) {
+			common->Warning( "jkxQ3Convert: Academy campaign export failed for %s", args.Argv( 3 ) );
+		} else {
+			common->Printf( "jkxQ3Convert: Academy campaign export complete %s\n", args.Argv( 3 ) );
+		}
 		return;
 	}
 	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk3-classic-hud" ) ) {
