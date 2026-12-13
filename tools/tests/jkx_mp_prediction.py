@@ -443,6 +443,20 @@ def check_mutual_guard(authority, peers):
         raise RuntimeError("No direct blade interception during a damaging cut")
     start = int(clash[1])
     end = start + 350
+    # Raven visits every active player each server frame. An earlier
+    # accepted body hit can put just that attacker on a 100 ms cooldown.
+    strikes = [(slot, int(t)) for slot, t in re.findall(
+        r"SABER_BIND actor=player([12]) move=8 .*?start=(\d+) end=\d+ event=advance", authority)
+        if int(t) <= start]
+    wounds = [(slot, int(t)) for t, slot in re.findall(
+        r"SABER_PLAYER_PASS t=(\d+) attacker=player([12]) .*?move=8 style=2 trace=60\b", authority)
+        if int(t) < start]
+    sweeps = [int(t) for t in re.findall(r"SABER_PLAYER_SWEEP t=(\d+) move=8 power=2 baseDamage=60\.00", authority)
+              if int(t) <= start]
+    expected = sorted(t for slot, begin in strikes for t in range(begin, start + 1, 16)
+                      if not any(actor == slot and hit < t <= hit + 100 for actor, hit in wounds))
+    if len(strikes) != 2 or {slot for slot, _ in strikes} != {"1", "2"} or sweeps != expected:
+        raise RuntimeError(f"Mutual sweep schedule {sweeps} vs {expected} for {strikes}")
     check_clash_delivery(authority, peers, start, end)
     missing = []
     for slot, owner in enumerate(peers):

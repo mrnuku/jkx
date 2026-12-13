@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP held sweep scheduling
+
+JK2MP G_RunFrame (g_main.c 2052) updates each active player via WP_SaberPositionUpdate. w_saber.c checks the current blade first and saves both endpoints even when wound timers suppress damage. The old JKX slot modulo gate omitted both sweeps at 20384 ms in a 100 ms run while the hilts passed within two units. In JKX each continuous MP pose now updates the sample history. The owner and authority evaluate the existing wound rules every tick. Only eligible samples trace. SP keeps its 50 ms interval. The local prediction queue still covers 64 ticks. A changed server sweep schedule does not give a client missing opponent input.
+
 ## Remote committed windups
 
 An expired remote move 22 still posed BOTH_S2_S1__R at time 20096 after its deadlines of 19984 and 20000. AdvanceRemoteWindup uses the controller’s mandatory PHASE_START successor on the first eligible simulation tick. A late observation seeks the clip and blend. Repeated copies of the same windup cannot rewind the strike. A new authoritative channel mask can restore the legs independently. No extra swing sound, damage or speculative chain is emitted. The mutual probe checks stale windups, clip and frame timing alongside the existing owner recoil gate.
