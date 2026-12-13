@@ -435,3 +435,7 @@ JK2MP StandardBotAI now owns target retention, reaction, equipment selection and
 ## Imperial Labs saber and Force requests
 
 The supported subset of StandardBotAI submits melee within 128, steers saber throws below 800, and requests lightning, grip, telepathy, push, pull, speed and healing through ordinary commands. Ak-Buz started rank 2 lightning at 10560 ms, stopped at 11024 ms with 50 energy, and entered BOTH_A2_TL_BR at 11360 ms. SP-597 gripped at 12432 ms. Bacta and sentry input rules are source-only. Sidestep timing, defense and unsupported equipment remain partial.
+
+## Outcast bot social state
+
+FFA clients keep attachments, a revenge target and pending dialogue independently of per-life movement. Level-two attachments exclude bot targets. Native kill and death notifications select JKB lines with frequency gating, victim and killer substitution and a 45 ms per character typing delay plus 1300–1500 ms. Visible combat interrupts pending lines. Two auto-filled slots traversed Imperial Labs in the staged smoke. Chat delivery and repeated revenge events require separate evidence.
