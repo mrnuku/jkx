@@ -12048,11 +12048,12 @@
             "game/ai_main.c:BotCanHear",
             "game/ai_main.c:UpdateEventTracker"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/ai/BotCombat.cpp:jkxBotCombat::ScanForEnemies",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "FFA uses PVS, line of sight, facing or noise and a ten-second memory. Event-specific Raven hearing still partial."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -12092,11 +12093,12 @@
             "game/ai_main.c:BotAimLeading",
             "game/ai_main.c:BotAimOffsetGoalAngles"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "Profile reflex, aim spread and turn limits feed server commands. Projectile-specific lead not yet qualified."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -12137,11 +12139,12 @@
             "game/ai_main.c:PrimFiring",
             "game/ai_main.c:AltFiring"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "Ranged primary requests use owned equipment, reserve and per-profile weights. Alternate attacks remain incomplete."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",

@@ -16,6 +16,10 @@ public:
 	int	   targetId			= -1;
 	idVec3 lastEnemySpotted = vec3_origin;
 
+	int		 aimOffsetTime	= 0;
+	int		 nextFireReport = 0;
+	idAngles aimOffset		= ang_zero;
+
 private:
 	int	 impulseSequence = 0;
 	bool sentImpulse	 = false;

@@ -26,6 +26,8 @@
 #include "../jkx/jk2mp/BotRoute.h"
 #include "../jkx/jk2mp/ai/BotPersonality.h"
 #include "../jkx/mp/ai/Bot.h"
+#include "../jkx/mp/Player.h"
+#include "../jkx/jk2mp/ai/Bot.h"
 
 rvBotManager				botManager;
 
@@ -10296,6 +10298,47 @@ void rvBot::Think( usercmd_t &cmd ) {
 		UpdateAim( self, cmd );
 		ProbeAirControl( self, cmd );
 		ReportProbeGrounding( self );
+		return;
+	}
+	if ( outcastFFA && self->IsType( jkxMultiplayerPlayer::Type ) ) {
+		const idDict *profile = jkxBotPersonality::Find( name.c_str( ) );
+		if ( !profile ) {
+			return;
+		}
+		AdoptPadLaunch( self );
+		jkxBot		&state	  = jkxBot::ForClient( clientNum );
+		const bool	 tracking = jkxOutcastBot::StandardBotAI( *static_cast<jkxMultiplayerPlayer *>( self ), *profile,
+															  effectiveSkill, aimAngles, cmd );
+		const idVec3 origin	  = self->GetPhysics( )->GetOrigin( );
+		if ( state.targetId != -1 ) {
+			if ( goalType != BOTGOAL_ENEMY || gameLocal.time - pathTime >= 500 ) {
+				goalType   = BOTGOAL_ENEMY;
+				goalOrigin = state.lastEnemySpotted;
+				Repath( self, goalOrigin, true );
+			}
+		} else if ( goalType != BOTGOAL_ROAM || gameLocal.time >= goalGiveUpTime ||
+					( origin - goalOrigin ).LengthFast( ) < 32 ||
+					( pathCorner >= path.Num( ) && gameLocal.time - pathTime > 500 ) ) {
+			idVec3	  roam;
+			rvNavPath roamPath;
+			goalType	   = BOTGOAL_ROAM;
+			pathTime	   = gameLocal.time;
+			goalGiveUpTime = gameLocal.time + BOT_GOAL_GIVEUP_MSEC;
+			if ( PickRoamGoal( self, roam, roamPath ) ) {
+				goalOrigin		 = roam;
+				path			 = roamPath;
+				pathCorner		 = 0;
+				goalProgressTime = gameLocal.time;
+				goalBestDistance = PathDistanceRemaining( origin );
+				ResetTraversal( );
+			} else {
+				path.Clear( );
+			}
+		}
+		if ( !tracking ) {
+			UpdateAim( self, cmd );
+		}
+		UpdateMovement( self, cmd );
 		return;
 	}
 	UpdateEnemy( self );
