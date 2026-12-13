@@ -338,6 +338,47 @@ def check_combat(path, server, slot):
         raise RuntimeError("Force or ammo did not reconcile")
 
 
+def check_reciprocal(log, clients, first):
+    authority = log.read_text(errors="replace")
+    second = 1 - first
+    starts = re.findall(r"JKX_GRIP slot=(\d+) time=(\d+) active=1 energy=70 rank=2", authority)
+    if [int(slot) for slot, _ in starts] != [first, second]:
+        raise RuntimeError(f"Expected overlapping Grip casts in input order {starts}")
+    start = int(starts[0][1])
+    reply = int(starts[1][1])
+    stops = re.findall(r"JKX_GRIP slot=(\d+) time=(\d+) active=0 energy=70 cooldown=3000", authority)
+    squeeze = re.findall(r"JKX_SQUEEZE target=(\d+) time=(\d+) damage=(\d+) hp=(\d+)", authority)
+    if (not start < reply < start + 3008 or authority.count("JKX_GRIP slot=") != 4
+            or stops != [(str(second), str(start + 3008)), (str(first), str(start + 4016))]
+            or squeeze != [(str(second), str(start + 3008), "20", "74")]):
+        raise RuntimeError(f"Incorrect squeeze interruption {starts} {stops} {squeeze}")
+    for slot, trace in enumerate(clients):
+        local = trace.read_text(errors="replace")
+        if any(event in local for event in ("JKX_LIFT ", "JKX_GRIPPED ", "JKX_SQUEEZE ")):
+            raise RuntimeError("Client applied Grip outcomes")
+        if local.count(f"JKX_GRIP slot={slot} time=") < 1 or local.count("active=1 energy=70 rank=2") != 1:
+            raise RuntimeError(f"Missing or repeated local Grip on {slot}")
+        for actor in (first, second):
+            if f"JKX_HAND slot={actor} pose=BOTH_FORCEGRIP_HOLD" not in local:
+                raise RuntimeError(f"Missing Grip pose for {actor} on {slot}")
+        if f"JKX_HAND slot={second} pose=BOTH_CHOKE3" not in local:
+            raise RuntimeError(f"Missing choke on {slot}")
+        ticks = re.findall(rf"JKX_GRIPPED target={slot} time=(\d+) hp=\d+ z=(\S+)", authority)
+        expected = 3 if slot == first else 4
+        if len(ticks) != expected or any(int(t) != (reply if slot == first else start) + i * 1008
+                                         for i, (t, _) in enumerate(ticks)):
+            raise RuntimeError(f"Unexpected Grip damage {ticks}")
+        pattern = rf"JKX_MOVE client={slot} life=\d+ frame=(\d+) replay=0 .* z=(\S+) .* energy=(\d+) .* hp=(\d+)"
+        states = [{int(f): (float(z), int(e), int(h)) for f, z, e, h in re.findall(pattern, data)}
+                  for data in (authority, local)]
+        frame = max(states[0].keys() & states[1].keys())
+        z, energy, hp = states[0][frame]
+        if (states[1][frame] != states[0][frame] or hp != (94 if slot == first else 72)
+                or abs(z - float(ticks[0][1])) > 1 or energy <= 70):
+            raise RuntimeError(f"Grip recovery diverged at {frame} {states[0][frame]} {states[1][frame]}")
+        print("Grip recovery", slot, frame, z, energy, hp)
+
+
 def run(args):
     jobs = []
     try:
@@ -361,7 +402,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = (3 if args.disarm else 0) or (2 if args.escape else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (3 if args.disarm else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -413,6 +454,11 @@ def run(args):
                     commands.append("exec escape.cfg")
                 else:
                     commands.extend(["set in_forceProbe 1", "waitMsec 1600", "set in_forceProbe 0", "waitMsec 3500"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.reciprocal:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                (game / "reply.cfg").write_text("waitMsec 32\nexec reply.cfg\n")
+                commands.append("exec reply.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.grip:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
@@ -632,6 +678,15 @@ def run(args):
             pending.write_text("waitMsec 2300\n_impulse57\nwaitMsec 1200\n_impulse56\nwaitMsec 500\n"
                                "_impulse56\nwaitMsec 1500\n_impulse56\nwaitMsec 1400\n")
             pending.replace(victim / "heal.cfg")
+        if args.reciprocal:
+            victim = OUT / "client1/jkx"
+            wait(proc, path, "PREDICT_START", server=server)
+            for index, directory in enumerate((victim, game), 1):
+                delay = 50 if index == args.reciprocal else 130
+                pending = directory / "pending.cfg"
+                pending.write_text(f"waitMsec {delay}\nset in_forceProbe 1\nwaitMsec 4600\nset in_forceProbe 0\nwaitMsec 3500\n")
+                pending.replace(directory / "reply.cfg")
+            wait(jobs[1], victim / "logs/prediction.log", "PREDICT_END", server=server)
         if args.escape:
             victim = OUT / "client1/jkx"
             wait(jobs[1], victim / "logs/prediction.log", "JKX_HAND slot=1 pose=BOTH_FORCEGRIP_HOLD", server=server)
@@ -799,6 +854,9 @@ def run(args):
                 if max(map(float, positions)) <= float(positions[-1]) + 1:
                     raise RuntimeError("No lift and landing")
             print("Grip interrupted by Push, 1000 ms cooldown and one payment")
+            return
+        if args.reciprocal:
+            check_reciprocal(log, (OUT / "client1/jkx/logs/prediction.log", path), args.reciprocal - 1)
             return
         if args.grip:
             authority = log.read_text(errors="replace")
@@ -1356,6 +1414,7 @@ if __name__ == "__main__":
     scenario.add_argument("--disarm", action="store_true")
     scenario.add_argument("--escape", action="store_true")
     scenario.add_argument("--recovery", type=int, choices=(1, 2, 3))
+    scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
@@ -1385,6 +1444,6 @@ if __name__ == "__main__":
         parser.error("--expiry and --mobility measure a single local player")
     if args.last_alt and args.empty != 8:
         parser.error("--last-alt requires --empty 8")
-    if args.rocket or args.disarm or args.escape or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)
