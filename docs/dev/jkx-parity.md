@@ -11,7 +11,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 253 / 3,487 | 521 | 2,966 | Pending | Pending | Pending | — | Pending |
-| JK2MP | 838 | 243 | 265 / 3,382 | 339 | 3,043 | Pending | Pending | Pending | — | Pending |
+| JK2MP | 838 | 244 | 267 / 3,382 | 339 | 3,043 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,585 | — | 19 / 4,649 | 512 | 4,137 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,555 | — | 4 / 6,006 | 535 | 5,471 | Pending | Pending | Pending | — | Pending |
 
@@ -38,7 +38,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Mission](jkx-mission-source-inventory.md) | [28](#mission-evidence) | 66 · 24/800 · 31.33/43 | 0 · N/A · 0/2 | 61 · 6/581 · 9/43 | 56 · 0/767 · 0/33 |
 | [Network](jkx-network-source-inventory.md) | [10](#network-evidence) | 34 · 1/67 · — | 28 · 8/71 · 7/11 | 35 · 0/80 · — | 28 · 2/112 · 0/14 |
 | [Modes](jkx-modes-source-inventory.md) | [7](#modes-evidence) | 5 · 1/5 · — | 6 · 0/41 · 1/8 | 5 · 0/5 · — | 6 · 0/40 · 0/8 |
-| [Bots](jkx-bots-source-inventory.md) | [22](#bots-evidence) | 0 · N/A · — | 181 · 69/904 · 9/27 | 0 · N/A · — | 175 · 1/915 · 0/27 |
+| [Bots](jkx-bots-source-inventory.md) | [22](#bots-evidence) | 0 · N/A · — | 181 · 71/904 · 9/27 | 0 · N/A · — | 175 · 1/915 · 0/27 |
 
 Vehicles, customization and loadouts require explicit scope review before approval.
 
@@ -48,7 +48,7 @@ Each row counts distinct retail definitions paired with JKX in that report. A fu
 
 | Report | Paired | Assigned | Unassigned | Reviewed |
 |---|---:|---:|---:|---:|
-| [MP crosswalk](jkx-jk2mp-crosswalk.md) | 243 | 219 | 24 | 243 |
+| [MP crosswalk](jkx-jk2mp-crosswalk.md) | 244 | 220 | 24 | 244 |
 | [Combat](jkx-combat-source-inventory.md) | 5 | 5 | 0 | 4 |
 | [Force](jkx-force-source-inventory.md) | 30 | 30 | 0 | 16 |
 | [Jedi](jkx-jedi-source-inventory.md) | 57 | 57 | 0 | 39 |
@@ -223,7 +223,7 @@ fill — Fill server slots with bots · roster — Choose the retail roster
 decision — Check jump eligibility and direction before committing to a link
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089), [`CanForceJumpTo`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1187), [`CalculateJumpRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1584) → [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L148). decision partial. Rank and link direction filter shortcuts. No Force jump link is authored on Imperial Labs.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089), [`CanForceJumpTo`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1187), [`CalculateJumpRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1584) → [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L148). decision partial. Ordered jumps derive FJSR exclusions at load. Explicit shortcut markers survive. Editor-side creation of new neighbors is separate.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`PassWayCheck`](../../references/OpenJK/codemp/game/ai_main.c#L1188), [`CanForceJumpTo`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1561), [`CalculateJumpRoutes`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1965) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 

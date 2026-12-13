@@ -402,7 +402,7 @@ WPOrgVisible P route.WPOrgVisible Native solid traces distinguish owner and host
 OrgVisibleBox N route.NearestVisible Native swept bounds and PVS checks select a recovery point.
 CheckForFunc P route.CheckForFunc Native mover and binary mover classes stand in for the retail func prefix below the waypoint.
 GetNearestVisibleWP P route.NearestVisible Uses PVS and swept bounds within the appropriate radius. Check moving blockers.
-PassWayCheck P tactics.PassWayCheck Tests the next point's direction and rank above a 64-unit rise. Automatic jump classification remains open.
+PassWayCheck P tactics.PassWayCheck Tests the next point's direction and rank above a 64-unit rise. Automatic exclusions are resolved on load.
 TotalTrailDistance D route.TotalTrailDistance Sums successive lengths and rejects travel against one-way flags.
 CheckForShorterRoutes P route.CheckForShorterRoutes Tests directed links and improvement relative to the remaining trail. Native path acceptance required.
 WPConstantRoutine P route.UpdateDestination Visibility, travel deadlines, duck flags and mover waits feed native commands. Force jump preparation remains partial.
@@ -512,13 +512,13 @@ OpposingEnds U - No verified FFA equivalent assigned.
 DoorBlockingSection U - No verified FFA equivalent assigned.
 RepairPaths U - No verified FFA equivalent assigned.
 OrgVisibleCurve U - No verified FFA equivalent assigned.
-CanForceJumpTo U - No verified FFA equivalent assigned.
+CanForceJumpTo U - Only used by the retail editor to generate new neighbors at save time. JKX loads authored shortcuts.
 CalculatePaths U - No verified FFA equivalent assigned.
 GetObjectThatTargets U - No verified FFA equivalent assigned.
 CalculateSagaGoals U - No verified FFA equivalent assigned.
 GetNearestVisibleWPToItem P route.NearestVisible Uses item origin, height tolerance and native clearance.
 CalculateWeightGoals P route.AssociateItems Associates eligible arena items with converted authored goals.
-CalculateJumpRoutes U - No verified FFA equivalent assigned.
+CalculateJumpRoutes P tactics.JumpRequirement Flagged rises over 128 from either ordered neighbor get the FJSR exclusion unless explicitly overridden.
 LoadPathData P route.LoadPathData Reads converted identities and links. Source file parsing is offline.
 FlagObjects U - No verified FFA equivalent assigned.
 SavePathData U - No verified FFA equivalent assigned.

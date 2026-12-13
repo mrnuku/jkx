@@ -1,19 +1,19 @@
 # Jedi Outcast multiplayer function crosswalk
 
-**197 of 540 definitions in the focused files have a JKX gameplay counterpart (36.5%).** 10 match the bounded decision described below. 187 have some implementation with open branches or verification. Another 46 delegate work to Q4. Counts are by retail definition, so several rows can share one JKX owner.
+**198 of 540 definitions in the focused files have a JKX gameplay counterpart (36.7%).** 10 match the bounded decision described below. 188 have some implementation with open branches or verification. Another 46 delegate work to Q4. Counts are by retail definition, so several rows can share one JKX owner.
 
-Across the entire index, 3124 of 3385 remain open. A whole-game completion percentage would depend on unresolved code, including UI, bots, system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.
+Across the entire index, 3123 of 3385 remain open. A whole-game completion percentage would depend on unresolved code, including UI, bots, system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.
 
 | Scope | Indexed | Decision | Partial | Native | Missing | Open | Inactive |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Four prediction files | 127 | 8 | 56 | 31 | 12 | 20 | 0 |
-| Game-side bot files | 180 | 2 | 52 | 12 | 3 | 110 | 1 |
-| Gameplay and presentation files | 540 | 10 | 187 | 46 | 15 | 279 | 3 |
-| game | 1370 | 10 | 162 | 40 | 15 | 1140 | 3 |
+| Game-side bot files | 180 | 2 | 53 | 12 | 3 | 109 | 1 |
+| Gameplay and presentation files | 540 | 10 | 188 | 46 | 15 | 278 | 3 |
+| game | 1370 | 10 | 163 | 40 | 15 | 1139 | 3 |
 | cgame | 704 | 0 | 25 | 6 | 0 | 673 | 0 |
 | ui | 586 | 0 | 0 | 0 | 0 | 586 | 0 |
 | botlib | 725 | 0 | 0 | 0 | 0 | 725 | 0 |
-| All JK2MP | 3385 | 10 | 187 | 46 | 15 | 3124 | 3 |
+| All JK2MP | 3385 | 10 | 188 | 46 | 15 | 3123 | 3 |
 
 The expanded scope includes the prediction files and four game-side bot files. The four are bg_pmove, bg_saber, w_force and cg_predict. It also includes bg_slidemove, w_saber, g_weapon, cg_draw, cg_newDraw, cg_scoreboard, cg_event and cg_weapons. The directory rows partition the entire index.
 
@@ -59,7 +59,7 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`cgame/cg_weapons.c`](#cg_weapons) | 27 | 0 | 0 | 0 | 0 | 27 | 0 |
 | [`game/ai_main.c`](#ai_main) | 107 | 2 | 37 | 8 | 3 | 56 | 1 |
 | [`game/ai_util.c`](#ai_util) | 12 | 0 | 4 | 0 | 0 | 8 | 0 |
-| [`game/ai_wpnav.c`](#ai_wpnav) | 34 | 0 | 3 | 0 | 0 | 31 | 0 |
+| [`game/ai_wpnav.c`](#ai_wpnav) | 34 | 0 | 4 | 0 | 0 | 30 | 0 |
 | [`game/g_bot.c`](#g_bot) | 27 | 0 | 8 | 4 | 0 | 15 | 0 |
 
 ## bg_pmove
@@ -517,7 +517,7 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`OrgVisibleBox`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L999) | Native | [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L58) | Native swept bounds and PVS checks select a recovery point. |
 | [`CheckForFunc`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1013) | Partial | [`CheckForFunc`](../../src/game/jkx/jk2mp/BotRoute.cpp#L215) | Native mover and binary mover classes stand in for the retail func prefix below the waypoint. |
 | [`GetNearestVisibleWP`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1045) | Partial | [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L58) | Uses PVS and swept bounds within the appropriate radius. Check moving blockers. |
-| [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089) | Partial | [`PassWayCheck`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L85) | Tests the next point's direction and rank above a 64-unit rise. Automatic jump classification remains open. |
+| [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089) | Partial | [`PassWayCheck`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L95) | Tests the next point's direction and rank above a 64-unit rise. Automatic exclusions are resolved on load. |
 | [`TotalTrailDistance`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1115) | Decision | [`TotalTrailDistance`](../../src/game/jkx/jk2mp/BotRoute.cpp#L134) | Sums successive lengths and rejects travel against one-way flags. |
 | [`CheckForShorterRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1179) | Partial | [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L148) | Tests directed links and improvement relative to the remaining trail. Native path acceptance required. |
 | [`WPConstantRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263) | Partial | [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L352) | Visibility, travel deadlines, duck flags and mover waits feed native commands. Force jump preparation remains partial. |
@@ -536,7 +536,7 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`ScanForEnemies`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2028) | Partial | [`jkxBotCombat::ScanForEnemies`](../../src/game/jkx/jk2mp/ai/BotCombat.cpp#L10) | Retention and target switching use visibility, distance and current spawn identity. |
 | [`WaitingForNow`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2116) | Open | — | No verified FFA equivalent assigned. |
 | [`BotGetWeaponRange`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2156) | Partial | [`GetIdealDestination`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L71) | Maps inventory slots to melee, medium and long separation distances. |
-| [`BotIsAChickenWuss`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2191) | Partial | [`BotIsAChickenWuss`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L154) | FFA health, specialist, Bryar and saber proximity gates. The caller checks level flag 4. Jedi Master remains separate. |
+| [`BotIsAChickenWuss`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2191) | Partial | [`BotIsAChickenWuss`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L164) | FFA health, specialist, Bryar and saber proximity gates. The caller checks level flag 4. Jedi Master remains separate. |
 | [`GetNearestBadThing`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2258) | Missing | — | No equivalent threat search for nearby placed explosives. |
 | [`BotDefendFlag`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2369) | Open | — | No verified FFA equivalent assigned. |
 | [`BotGetEnemyFlag`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2402) | Open | — | No verified FFA equivalent assigned. |
@@ -562,10 +562,10 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`CommanderBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4080) | Open | — | No verified FFA equivalent assigned. |
 | [`MeleeCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4096) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L135) | Baton has a short-range input path. Full melee footwork open. |
 | [`SaberCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4180) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L135) | Player controller owns contact and playback. Bot distance and throw requests are partial. |
-| [`BotWeaponCanLead`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4375) | Decision | [`BotWeaponCanLead`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L109) | Per-slot factors selected for supported weapons. Zero disables lead. |
+| [`BotWeaponCanLead`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4375) | Decision | [`BotWeaponCanLead`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L119) | Per-slot factors selected for supported weapons. Zero disables lead. |
 | [`BotAimLeading`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4411) | Partial | [`BotAimLeading`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L101) | Uses capped velocity sum and normalized Q4 velocity. Aim point follows native visibility samples. |
 | [`BotAimOffsetGoalAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4490) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L135) | Profile spread and revenge scale apply. Timing remains approximate. |
-| [`ShouldSecondaryFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4606) | Partial | [`ShouldSecondaryFire`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L132) | Range and charge thresholds exercised. Last valid lock handling differs. |
+| [`ShouldSecondaryFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4606) | Partial | [`ShouldSecondaryFire`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L142) | Range and charge thresholds exercised. Last valid lock handling differs. |
 | [`CombatBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4686) | Partial | [`CombatBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L111) | Submits primary and secondary commands. Explosive threat handling incomplete. |
 | [`BotFallbackNavigation`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4826) | Native | [`rvBot::RecoverToNavMesh`](../../src/game/bots/Bot.cpp#L2921) | Q4 handles recovery onto the navigation mesh. |
 | [`BotTryAnotherWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4869) | Open | — | No verified FFA equivalent assigned. |
@@ -635,13 +635,13 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`DoorBlockingSection`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1075) | Open | — | No verified FFA equivalent assigned. |
 | [`RepairPaths`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1122) | Open | — | No verified FFA equivalent assigned. |
 | [`OrgVisibleCurve`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1164) | Open | — | No verified FFA equivalent assigned. |
-| [`CanForceJumpTo`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1187) | Open | — | No verified FFA equivalent assigned. |
+| [`CanForceJumpTo`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1187) | Open | — | Only used by the retail editor to generate new neighbors at save time. JKX loads authored shortcuts. |
 | [`CalculatePaths`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1261) | Open | — | No verified FFA equivalent assigned. |
 | [`GetObjectThatTargets`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1347) | Open | — | No verified FFA equivalent assigned. |
 | [`CalculateSagaGoals`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1366) | Open | — | No verified FFA equivalent assigned. |
 | [`GetNearestVisibleWPToItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1448) | Partial | [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L58) | Uses item origin, height tolerance and native clearance. |
 | [`CalculateWeightGoals`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1489) | Partial | [`AssociateItems`](../../src/game/jkx/jk2mp/BotRoute.cpp#L80) | Associates eligible arena items with converted authored goals. |
-| [`CalculateJumpRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1584) | Open | — | No verified FFA equivalent assigned. |
+| [`CalculateJumpRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1584) | Partial | [`JumpRequirement`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L88) | Flagged rises over 128 from either ordered neighbor get the FJSR exclusion unless explicitly overridden. |
 | [`LoadPathData`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1638) | Partial | [`jkxBotRoute::LoadPathData`](../../src/game/jkx/jk2mp/BotRoute.cpp#L433) | Reads converted identities and links. Source file parsing is offline. |
 | [`FlagObjects`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1883) | Open | — | No verified FFA equivalent assigned. |
 | [`SavePathData`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L2002) | Open | — | No verified FFA equivalent assigned. |

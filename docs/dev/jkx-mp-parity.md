@@ -526,3 +526,7 @@ Controlled server runs used `--bots 2 --names Reelo TK-421` and temporary waypoi
 Before the hold correction, slot 2 requested 145 to 144 twelve times from 37120 to 39392 ms. The caller recomputed the 400-unit transition even during an existing retreat and cleared it during brief occlusion. JKX now preserves the chosen retreat until the hold ends or close separation takes priority. The policy test covers both sides of 400 and a close interruption. A fresh 40-second 100 ms run with the same four names recorded 153 ordered legs, seven shortcuts, two touches and 21 pickup records. No bot repeated a directed leg in a 2500 ms window. Encounters were randomized, so this is a regression observation rather than a deterministic replay.
 
 The 50-second crouch fixture recorded four aligned holds. Reelo left point 2 at 40560 ms after a deadline of 40549 ms. TK-421 left 161 at 45136 ms after a deadline of 45120 ms. Both resumed on the first tick strictly after expiry. This qualifies natural expiry in the isolated fixture. The original map still has no camp points.
+
+### JK2MP waypoint jump classification
+
+Native policy fixtures cover both neighbors, strict 128 and 64 boundaries, descent and unflagged terrain. The staged Imperial Labs jump fixture raised one endpoint 129 units and marked a shortcut 999. The server classified one exclusion and retained all 282 shortcuts over 756 frames. This checks route loading, not physical ascent.

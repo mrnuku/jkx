@@ -82,6 +82,16 @@ constexpr bool WaitForFunc( int flags, bool present ) {
 constexpr int WPFLAG_ONEWAY_FWD	 = 0x4000;
 constexpr int WPFLAG_ONEWAY_BACK = 0x8000;
 
+// Raven's compiled FJSR policy marks these links unavailable even at rank three.
+constexpr int FORCE_JUMP_DISABLED = 999;
+
+constexpr int JumpRequirement( int flags, float previousRise, float nextRise ) {
+	if ( ( flags & WPFLAG_JUMP ) && ( previousRise > 128 || nextRise > 128 ) ) {
+		return FORCE_JUMP_DISABLED;
+	}
+	return 0;
+}
+
 constexpr bool PassWayCheck( bool backwards, int flags, float rise, int requiredRank, int rank ) {
 	if ( flags & ( backwards ? WPFLAG_ONEWAY_FWD : WPFLAG_ONEWAY_BACK ) ) {
 		return false;

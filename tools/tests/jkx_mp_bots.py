@@ -202,16 +202,27 @@ def route_fixture(mode):
         elif depth == 1 and line.startswith('"'):
             if line.startswith('"flags"') and '"classname" "bot_waypoint"' in entities[-1]:
                 flags = int(line.split('"')[3])
-                bit = {"stand": 0x800, "crouch": 0x2000, "blocked": 0x1000}[mode]
+                bit = {"stand": 0x800, "crouch": 0x2000, "blocked": 0x1000, "jump": 0}[mode]
                 line = f'"flags" "{flags | bit}"'
                 points += 1
             entities[-1].append(line)
     assert depth == 0 and points == 214 and '"classname" "worldspawn"' in entities[0]
+    if mode == "jump":
+        waypoints = [fields for fields in entities if '"classname" "bot_waypoint"' in fields]
+        first, second = waypoints[:2]
+        first[first.index('"flags" "0"')] = '"flags" "16"'
+        origin = next(line for line in first if line.startswith('"origin"'))
+        first[first.index(origin)] = origin.rsplit(" ", 1)[0] + ' 153.125"'
+        second.append('"forceJump1" "999"')
     return "".join("{\n" + "\n".join(fields) + "\n}\n" for fields in entities)
 
 
 def check_route_fixture(text, mode):
     assert "Entity string: replaced with" in text and "ERROR:" not in text
+    if mode == "jump":
+        assert "JK2MP bot automatic jump exclusions: 1\n" in text
+        assert "JK2MP bot shortcuts: 282" in text and "Invalid bot shortcut" not in text
+        return
     if mode == "blocked":
         drops = re.findall(r"JKX_BOT_DROP slot=(\d+) wp=(\d+) reason=2 time=(\d+)", text)
         assert drops, "Expected a travel timeout during the forced platform wait"
@@ -261,7 +272,7 @@ def main():
     parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
     parser.add_argument("--seconds", type=int, default=25)
     parser.add_argument("--observe", action="store_true")
-    parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked"))
+    parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump"))
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
     parser.add_argument("--names", nargs="+")
     args = parser.parse_args()
