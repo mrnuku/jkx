@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Held guards and command-frame recoil
+
+Before correction a medium cut triggered the SP knockaway and the defender missed its first short parry. An intermediate owner received the 200 ms counter after it ended. Another predicted it 48 ms late because the sweep clock started when the local model appeared. The staged two-client Pit MP fixture now checks exact owner and remote move, timing, actual defender clips and return to idle. With 10 ms jitter and 2% loss, held attack at 50 ms selected BOTH_T2_T___R at 21712–21912 and release at 100 ms selected BOTH_R2_TR_S1 at 22480–23030. Both defenders presented both 150 ms parries. The thrown guard at 100 ms turned on both peers at +128 ms with 100 health. At 100 ms the unguarded target and server agreed on a lethal hit. Both clients observed the overhead Duel lock releases 1 and 5 with deadlines 39667 and 40092. The native policy fixture checks all 900 rank and draw combinations and random call counts. Different target inputs that are still in transit can produce a different speculative outcome. Circular lock losses, lower defense ranks in live play and repeated held damage remain separate qualification cases.
+
 ## Crossing targets in Pit MP
 
 Two local clients with 10 ms jitter and 2% loss. At 150 ms latency both thrower and server turned at +128 ms on outbound contact and confirmed catch at +192. At 100 ms both turned at +512, server hit at +688 and caught at +800. Each run delivered one 30-point hit, matching energy and one outbound, return and caught presentation per peer. Stationary guard at 100 ms turned at +128 with 100 HP and a single 150 ms parry. The fixture releases both command queues together to remove a 250 ms log polling skew. A late strafe that was still stationary on the owner when the server hit remains a prediction limit. Earlier runs saw up to 144 ms turn delay even with enhanced replay. No timing assertion was relaxed.
@@ -153,7 +157,7 @@ After correction, two clients at 50 ms latency, 10 ms jitter and 2% loss showed 
 
 Reliable Q4 impulses can arrive on the other side of a regeneration boundary. A run showed 45 energy locally versus 44 on the server at Speed activation. The fixture compares settled energy on the latest common active frame. Exact instantaneous agreement is still open. Retain the native event timestamp policy.
 
-The original open list included jump and shot rejection, alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions and gun disarms. Later entries above give the tested cases for those items. Remaining checks include wall kicks against players, held defense, interrupted locks, live broken guards and moving-target throw corrections. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
+The original open list included jump and shot rejection, alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions and gun disarms. Later entries above give the tested cases for those items. Subsequent checks above cover wall kicks against players, held defense, lock interruption and moving-target throw corrections. Circular lock losses still need live qualification. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
 
 ## Pit loopback bootstrap
 

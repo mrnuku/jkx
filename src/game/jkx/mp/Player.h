@@ -2,6 +2,7 @@
 #include "../jk2mp/ForcePowers.h"
 #include "../jk2mp/SaberStyle.h"
 #include "../jk2mp/SaberThrow.h"
+#include "../jk2mp/SaberContact.h"
 #include "../jk2mp/Scope.h"
 #include "../jk2mp/Movement.h"
 
@@ -91,6 +92,17 @@ public:
 			   !predicted.gripUntil && !predicted.lightningUntil && !IsCrouching( );
 	}
 
+	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown );
+
+	bool SaberIdleTraceDue( ) {
+		return jkx::SaberIdleTraceDue( gameLocal.time, saberIdleWound );
+	}
+
+	void RecordSaberGuard( int move ) {
+		guardTime = gameLocal.time;
+		guardMove = move;
+	}
+
 	int SaberStyle( ) const {
 		return predicted.style.saberAnimLevel;
 	}
@@ -165,6 +177,7 @@ private:
 	void RunSaberThrow( const usercmd_t &cmd );
 	void CheckThrownSaberDamage( int touched, float distance );
 	bool BlockThrownSaber( const idVec3 &point );
+	int saberIdleWound	 = 0;
 	int saberAttackWound = 0;
 	// Local sweep result for a command whose remote hull cannot be rewound.
 	int	   predictedTurnTime	 = 0;

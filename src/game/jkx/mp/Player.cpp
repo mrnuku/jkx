@@ -185,6 +185,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	localSequence			  = 0;
 	dangerTime				  = 0;
 	wasHidden				  = false;
+	saberIdleWound			  = 0;
 	saberAttackWound		  = 0;
 	const idDict *definition  = gameLocal.FindEntityDefDict( "player_outcast_mp", false );
 	if ( definition ) {
@@ -647,24 +648,33 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 }
 
 // WP_SaberCanBlock with attackStr 8 and WP_SaberBlockNonRandom.
-bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
+jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, int strength, bool thrown ) {
 	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || !weapon->IsReady( ) ||
 		 !spawnArgs.GetBool( "saber_active", "1" ) || ( usercmd.buttons & BUTTON_ATTACK ) || predicted.flight.rank ||
 		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) {
-		return false;
+		return jkx::LS_NONE;
 	}
 	jkxWeaponSaber						 *saber = static_cast<jkxWeaponSaber *>( weapon );
 	const jkxSaberMoveController::phase_t phase = saber->HeldMoves( ).Phase( );
 	if ( !saber->CanGuardHeldBlade( ) ||
 		 ( phase != jkxSaberMoveController::PHASE_NONE && phase != jkxSaberMoveController::PHASE_GUARD ) ) {
-		return false;
+		return jkx::LS_NONE;
+	}
+	const int defense = spawnArgs.GetInt( "saber_defense" );
+	if ( gameLocal.isClient && ( strength >= 3 || ( strength == 2 && defense < 3 ) ) ) {
+		return jkx::LS_NONE;
+	}
+	if ( !gameLocal.isClient && !jkx::SaberDefenseCheck( strength, defense, []( int count ) {
+			 return gameLocal.random.RandomInt( count ) + 1;
+		 } ) ) {
+		return jkx::LS_NONE;
 	}
 	const idMat3 yaw	= idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
 	idVec3		 offset = point - jkx::OutcastActorOrigin( *this );
 	offset.z			= 0;
 	offset.Normalize( );
-	if ( !jkx::SaberBlockFacing( spawnArgs.GetInt( "saber_defense" ), offset * yaw[ 0 ], true ) ) {
-		return false;
+	if ( !jkx::SaberBlockFacing( defense, offset * yaw[ 0 ], thrown ) ) {
+		return jkx::LS_NONE;
 	}
 	const float			 side	   = offset * -yaw[ 1 ];
 	const float			 height	   = point.z - CommandEyePosition( ).z;
@@ -677,12 +687,12 @@ bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
 	} else if ( side < -threshold ) {
 		move = jkx::LS_PARRY_UL;
 	}
-	if ( !saber->PlayBladeReaction( move ) ) {
-		return false;
-	}
-	guardTime = gameLocal.time;
-	guardMove = int( move );
-	return true;
+	return move;
+}
+
+bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
+	const jkx::saberMoveName_t move = SaberBlockMove( point, 0, true );
+	return move != jkx::LS_NONE && static_cast<jkxWeaponSaber *>( weapon )->PlayBladeReaction( move );
 }
 
 void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance ) {

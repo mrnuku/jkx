@@ -690,12 +690,19 @@ bool jkxWeaponSaber::CanGuardHeldBlade( ) const {
 }
 
 bool jkxWeaponSaber::PlayBladeReaction( jkx::saberMoveName_t move ) {
-	return StartMove( move, jkxSaberMoveController::BLADE_CONTACT );
+	if ( !StartMove( move, jkxSaberMoveController::BLADE_CONTACT ) ) {
+		return false;
+	}
+	if ( !gameLocal.isClient && owner->IsType( jkxMultiplayerPlayer::Type ) && move >= jkx::LS_PARRY_UP &&
+		 move <= jkx::LS_PARRY_LL ) {
+		static_cast<jkxMultiplayerPlayer *>( owner )->RecordSaberGuard( int( move ) );
+	}
+	return true;
 }
 
 bool jkxWeaponSaber::PlayGuard( const char *clip, bool broken ) {
 	const jkx::saberMoveName_t move = saberMoves.Defense( clip, broken, false );
-	return StartMove( move, jkxSaberMoveController::BLADE_CONTACT );
+	return PlayBladeReaction( move );
 }
 
 // WP_SaberLaunch also checks zoomMode and the camera for a forced disarm.
@@ -1180,7 +1187,8 @@ void jkxWeaponSaber::PresentNetworkGuard( ) {
 	}
 	if ( flight != FLIGHT_HELD || owner->health <= 0 || owner->spectating || wsfl.lowerWeapon ||
 		 ( owner->usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ||
-		 !owner->spawnArgs.GetBool( "saber_active", "1" ) || ( guardPose && gameLocal.time >= guardEnd ) ) {
+		 !owner->spawnArgs.GetBool( "saber_active", "1" ) ||
+		 ( guardPose && pendingGuard == jkx::LS_NONE && gameLocal.time >= guardEnd ) ) {
 		ClearNetworkGuard( );
 		return;
 	}
@@ -1354,6 +1362,12 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 	const int	chain = msg.ReadBits( 8 );
 	const bool	both  = msg.ReadBits( 1 ) != 0;
 	const float rate  = msg.ReadFloat( );
+	if ( saber && saber->owner && saber->owner->IsLocalClient( ) && index > jkx::LS_READY &&
+		 cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_HELD_ACK slot=%d command=%d present=%d move=%d start=%d end=%d local=%d since=%d\n",
+						  saber->owner->entityNumber, snapshotTime, Max( gameLocal.time, gameLocal.realClientTime ),
+						  index, start, end, saber->saberMoves.Current( ), saber->saberMoves.StartTime( ) );
+	}
 	if ( locked || !saber || !saber->owner || index >= jkx::LS_MOVE_MAX || style == 0 ||
 		 ( saber->owner->IsLocalClient( ) && snapshotTime < saber->saberMoves.StartTime( ) ) ) {
 		return;
@@ -2098,6 +2112,13 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 	if ( flight == FLIGHT_DROPPED && jkx::SaberInBrokenParry( saberMoves.Current( ) ) && saberMoves.Committed( ) &&
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == actorAttack ) {
 		return SRESULT_WAIT;
+	}
+	// An authoritative correction can retire a cut while the local state
+	// thread is still in Fire. A released button cannot start a second cut.
+	if ( gameLocal.isClient && !wsfl.attack && saberMoves.Current( ) == jkx::LS_READY &&
+		 owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+		SetState( "Idle", 0 );
+		return SRESULT_DONE;
 	}
 	if ( !jkx::SaberOffenseSupported( rank ) || !owner->spawnArgs.GetBool( "saber_active", "1" ) || !handMountReady ) {
 		StopSwing( );

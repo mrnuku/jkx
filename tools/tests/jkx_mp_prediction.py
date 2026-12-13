@@ -338,6 +338,32 @@ def check_combat(path, server, slot):
         raise RuntimeError("Force or ammo did not reconcile")
 
 
+def check_guard(authority, attacker, defender, mode):
+    binds = re.findall(r"SABER_BIND actor=player1 move=(\d+) clip=(\w+) .*?start=(\d+) end=(\d+) event=blade_contact", authority)
+    shown = re.findall(r"JKX_GUARD slot=0 time=\d+ contact=(\d+) move=(\d+) clip=(\w+)", defender)
+    responses = re.findall(r"SABER_BIND actor=player2 move=(\d+) clip=(\w+) .*?start=(\d+) end=(\d+) event=blade_contact", authority)
+    print("Held blade", mode, "guards", binds, "presented", shown, "attacker", responses)
+    if not binds or any(not clip.startswith("BOTH_P1_S1_") or int(end) - int(start) != 150
+                        for move, clip, start, end in binds):
+        raise RuntimeError("Missing or non-MP parry")
+    if shown != [(start, move, clip) for move, clip, start, end in binds]:
+        raise RuntimeError("Missing, repeated or wrong local guard")
+    if not responses or "DUEL_KNOCKAWAY" in authority or "DUEL_GLANCE" in authority:
+        raise RuntimeError("Missing attack bounce or campaign outcome")
+    move, clip, start, end = responses[0]
+    if (mode == "held" and not clip.startswith("BOTH_T2_T_")) or (mode == "release" and clip != "BOTH_R2_TR_S1"):
+        raise RuntimeError(f"Incorrect {mode} bounce {clip}")
+    for peer in (authority, attacker):
+        frames = re.findall(r"JKX_MOVE client=1 .*?frame=(\d+) replay=0", peer)
+        cuts = re.findall(r"JKX_CUT slot=1 frame=(\d+)", peer)
+        if not cuts or not frames or int(frames[-1]) - int(cuts[-1]) < 30:
+            raise RuntimeError("Held saber did not settle after release")
+    if not re.search(rf"JKX_REMOTE slot=1 move={move} end={end} style=2 clip={clip}\b", defender):
+        raise RuntimeError("Missing remote bounce")
+    if not re.search(rf"JKX_CUT slot=1 .* move={move} start={start} end={end} .* clip={clip}\b", attacker):
+        raise RuntimeError("Missing owner bounce")
+
+
 def check_crossing(authority, owner, victim, leg):
     launch, = map(int, re.findall(r"JKX_THROW slot=1 time=(\d+) launch", authority))
     hit, = map(int, re.findall(r"JKX_THROW_CONTACT slot=1 time=(\d+) target=0 block=0 hp=70\b", authority))
@@ -434,7 +460,7 @@ def run(args):
         rank = (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
-                             d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
+                             d_saberBattleLog=int(args.contact or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
                              g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
@@ -514,6 +540,14 @@ def run(args):
                 if i == 2:
                     commands.extend(["_impulse58", "waitMsec 4200", "_impulse58", "waitMsec 1800"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.guard:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    commands.extend(["waitMsec 1500", "set in_movementProbe _forward", "waitMsec 270",
+                                     "set in_presentationViewProbeAttack 1", "waitMsec 180",
+                                     'set in_movementProbe ""', "waitMsec 310" if args.guard == "held" else "waitMsec 10",
+                                     "set in_presentationViewProbeAttack 0"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 2500", "echo PREDICT_END", ""]))
             if args.lock:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "waitMsec 11000", "openq4_reportMPState"]
                 if i == 2:
@@ -1502,6 +1536,12 @@ def run(args):
                     raise RuntimeError(f"Counter pose, energy or displacement mismatch {final}, delta {delta}")
                 print(pose, "rank", rank, "resisted displacement", delta)
             return
+        if args.guard:
+            authority = log.read_text(errors="replace")
+            defender = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            attacker = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
+            check_guard(authority, attacker, defender, args.guard)
+            return
         if args.contact:
             data = log.read_text(errors="replace")
             health = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", data)]
@@ -1540,6 +1580,7 @@ if __name__ == "__main__":
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout", "push", "disconnect"))
+    scenario.add_argument("--guard", choices=("held", "release"))
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--disarm", action="store_true")
     scenario.add_argument("--escape", action="store_true")
@@ -1577,6 +1618,6 @@ if __name__ == "__main__":
         parser.error("--expiry and --mobility measure a single local player")
     if args.last_alt and args.empty != 8:
         parser.error("--last-alt requires --empty 8")
-    if args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)

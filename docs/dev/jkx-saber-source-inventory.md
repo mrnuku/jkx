@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP held defense and recoil
+
+Raven CODE-mp/game/w_saber.c WP_SaberDamageTrace tests a body contact through WP_SaberCanBlock as well as handling explicit blade interceptions. CheckBodyParry chooses the first eligible body point ahead of a blade, and SaberBlockMove shares the thrown and held facing and eligibility checks. Only the server consumes defense draws. Ordinary JK2MP blocks skip SP knockaway, disarm and parry knockdown. AttackBounce follows bg_saber.c BLOCKED_ATK_BOUNCE for held directional transitions and released returns. Circular lock losses assign BLOCKED_PARRY_BROKEN in PM_SaberLockBreak and require separate qualification. The MP sweep interval is anchored to the command frame and slot. Non-striking samples respect the strict 200 ms idle deadline. Retail attack wound gating and full damage values remain separate from this reaction check.
+
 ## JK2MP thrown blade reach
 
 RunSaberThrow now predicts outbound radius contact with the same target, distance and sight filters as CheckThrownSaberDamage. The client remembers the observed turn command and position for replay. Only authority checks guard, damages, sets the wound deadline or resolves a returning hit. JKX_REACH records target X, velocity, gap and replay budget under prediction logging. In Pit MP a running target triggered return at 42.6 units on the outbound pass, and took a separate returning hit at 29.8 units in the second scenario.
