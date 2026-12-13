@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Grip and Push escape
+
+Three impaired two-client runs (100 ms latency, 10 ms jitter, 2% loss) matched activation, 30 Force drain, recovery and 3000 ms cooldown. Rank one released at 1472 ms without lifting, leaving 96 HP. Ranks two and three ended at 4016 ms, leaving 72 and 52 HP. Server and victim peak rises were 77.23/83.28 and 16.55/16.86 units respectively. Both landed back at takeoff height. The transient height difference is still measurable. A rank-two Push interrupted Grip 416 ms into a separate run. The server applied one displacement and a 1000 ms cooldown. Five tests passed. Baseline 2948/4096 bits. Moving-target steering, disconnect during lift and simultaneous grips still need live checks.
+
 ## Lightning button release correction
 
 The earlier 944 ms rank-two result included an erroneous 500 ms tail. WP_ForcePowersUpdate stops a released power before the next tick. With a shorter 320 ms wall-clock hold, both peers now report 256 ms of simulation, 16 authoritative hits, 83 Force and the same 1500 ms cooldown under 100 ms latency, 10 ms jitter and 2% loss. The target finished at 76 HP.

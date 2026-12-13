@@ -147,7 +147,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = args.lightning or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (2 if args.escape else 0) or args.grip or args.lightning or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -173,6 +173,20 @@ def run(args):
                 if (args.push or args.pull) and i == 2:
                     actions = f"_impulse{55 if args.pull else 54}\nwaitMsec 2000\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.escape:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 1:
+                    (game / "escape.cfg").write_text("waitMsec 100\nexec escape.cfg\n")
+                    commands.append("exec escape.cfg")
+                else:
+                    commands.extend(["set in_forceProbe 1", "waitMsec 1600", "set in_forceProbe 0", "waitMsec 3500"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.grip:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    hold = 1750 if args.grip == 1 else 6000
+                    commands.extend(["set in_forceProbe 1", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3500"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.lightning:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == 2:
@@ -275,6 +289,12 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
+        if args.escape:
+            victim = OUT / "client1/jkx"
+            wait(jobs[1], victim / "logs/prediction.log", "JKX_HAND slot=1 pose=BOTH_FORCEGRIP_HOLD", server=server)
+            pending = victim / "pending.cfg"
+            pending.write_text("_impulse54\nwaitMsec 3000\n")
+            pending.replace(victim / "escape.cfg")
         if args.lock:
             if args.lock == "push":
                 wait(proc, path, "JKX_LOCK slot=1 ", timeout=90, server=server)
@@ -312,6 +332,56 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.escape:
+            authority = log.read_text(errors="replace")
+            target = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            if (authority.count("JKX_GRIP slot=1 ") != 2 or "active=0 energy=70 cooldown=1000" not in authority
+                    or "JKX_SQUEEZE" in authority or "JKX_SHOVE slot=0 target=1 pull=0 rank=2 counter=0" not in authority):
+                raise RuntimeError("Counter Push did not break Grip")
+            for data in (authority, target):
+                if len(re.findall(r"JKX_CAST slot=0 .*replay=0 impulse=54 energy=80", data)) != 1:
+                    raise RuntimeError("Missing or repeated escape cost")
+                positions = re.findall(r"JKX_MOVE client=0 .*?replay=0 .*? z=([\d.]+)", data)
+                if max(map(float, positions)) <= float(positions[-1]) + 1:
+                    raise RuntimeError("No lift and landing")
+            print("Grip interrupted by Push, 1000 ms cooldown and one payment")
+            return
+        if args.grip:
+            authority = log.read_text(errors="replace")
+            owner = path.read_text(errors="replace")
+            target = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            for data in (authority, owner):
+                casts = re.findall(r"JKX_GRIP slot=1 time=(\d+) active=(\d) energy=(\d+) (\w+)=(\d+)", data)
+                if (len(casts) != 2 or casts[0][1:] != ("1", "70", "rank", str(args.grip))
+                        or casts[1][1:] != ("0", "70", "cooldown", "3000")):
+                    raise RuntimeError(f"Grip failed {casts}")
+                print("Grip", casts)
+            for data in (authority, owner, target):
+                if "JKX_HAND slot=1 pose=BOTH_FORCEGRIP_HOLD" not in data:
+                    raise RuntimeError("Missing caster grip pose")
+            ticks = re.findall(r"JKX_GRIPPED target=0 time=(\d+) hp=(\d+) z=([\d.]+)", authority)
+            lifts = [int(x) for x in re.findall(r"JKX_LIFT target=0 time=(\d+)", authority)]
+            squeeze = re.findall(r"JKX_SQUEEZE target=0 time=(\d+) damage=(\d+) hp=(\d+)", authority)
+            if (not ticks or any(marker in owner + target for marker in ("JKX_LIFT ", "JKX_GRIPPED ", "JKX_SQUEEZE "))
+                    or any(int(b[0]) - int(a[0]) != 1008 for a, b in zip(ticks, ticks[1:]))):
+                raise RuntimeError(f"Grip damage schedule {ticks}")
+            if args.grip == 1:
+                if lifts or squeeze or len(ticks) < 2:
+                    raise RuntimeError(f"Rank one lift or damage {lifts} {squeeze} {ticks}")
+            elif (not lifts or any(b - a != 304 for a, b in zip(lifts, lifts[1:])) or len(squeeze) != 1
+                  or int(squeeze[0][0]) - int(ticks[0][0]) != 3008 or int(squeeze[0][1]) != 20 * (args.grip - 1)
+                  or len(ticks) != 4 or "JKX_HAND slot=0 pose=BOTH_CHOKE3" not in target):
+                raise RuntimeError(f"Squeeze, pose or movement failed {ticks} {squeeze} {lifts}")
+            expected = 100 - len(ticks) * 2 - (int(squeeze[0][1]) if squeeze else 0)
+            for data in (authority, target):
+                rows = re.findall(r"JKX_MOVE client=0 .*?replay=0 .*? z=([\d.]+) .*?hp=(\d+)", data)
+                base = float(ticks[0][2])
+                rise = max(float(z) for z, hp in rows if int(hp) < 100) - base
+                if (int(rows[-1][1]) != expected or abs(float(rows[-1][0]) - base) > 1
+                        or (rise > 3) != (args.grip > 1)):
+                    raise RuntimeError(f"Grip lift, recovery or damage failed {rise} {rows[-1]} expected {expected}")
+                print("Grip rise", rise, "HP", expected)
+            return
         if args.lightning:
             authority = log.read_text(errors="replace")
             owner = path.read_text(errors="replace")
@@ -678,6 +748,8 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout", "push"))
     scenario.add_argument("--contact", action="store_true")
+    scenario.add_argument("--escape", action="store_true")
+    scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
     for power in ("--push", "--pull"):
@@ -693,6 +765,6 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.lightning or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.escape or args.grip or args.lightning or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)

@@ -50,6 +50,8 @@ struct predictionState_t {
 	int	  gripUntil		  = 0;
 	int	  gripReady		  = 0;
 	int	  gripDamageTime  = 0;
+	int				 grippedUntil	 = 0;
+	bool			 lifted			 = false;
 	int	  gripTarget	  = 0;
 	unsigned int	 trickTargets	 = 0;
 	int				 trickCancelTime = 0;
@@ -122,6 +124,9 @@ private:
 	int					   loggedSaberStyle			= 0;
 	int					   gestureSnapshotTime		= 0;
 	int					   gestureReceivedTime		= 0;
+	int								  gripMoveTime			   = 0;
+	bool							  gripSqueezed			   = false;
+	idEntityPtr<jkxMultiplayerPlayer> gripOwner;
 	int					   processedCommandTime		= 0;
 
 	struct impulse_t {
@@ -160,6 +165,9 @@ private:
 	int	 dangerTime					  = 0;
 	bool wasHidden					  = false;
 	void RunHeldPowers( const usercmd_t &cmd );
+	void ForceGrip( bool held, int rank );
+	void StopGrip( int cooldown );
+	void DoGripAction( jkxMultiplayerPlayer &target, int rank );
 	void ForceShootLightning( int rank );
 	void ForceLightningDamage( idEntity &victim, const idVec3 &direction );
 	idVec3 CommandEyePosition( ) const;
