@@ -33,6 +33,18 @@ constexpr fireRule_t FireRule( weapon_t weapon, bool altFire ) {
 	}
 }
 
+// PM_DoChargedWeapons retains a target for 500 ms. CG_DrawRocketLocking
+// fills eight wedges, but WP_FireRocket needs ten before guiding.
+struct rocketLock_t {
+	static constexpr int wedge	  = 75;
+	static constexpr int feedback = 8 * wedge;
+	static constexpr int guidance = 10 * wedge;
+
+	static bool Retain( int now, int lastSeen ) {
+		return now - lastSeen <= 500;
+	}
+};
+
 // Raven JK2MP bg_weapons.c and PM_DoChargedWeapons. The last shot is paid on release.
 struct chargeRule_t {
 	int	 energyPerShot;

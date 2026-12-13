@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Rocket prediction and the model offset
+
+Initially the owner and server spent four rockets on two shots during a single 1700 ms console hold. With release semantics, the owner still aimed 24 units high until GetEyePosition accounted for the smoothed render origin. At 100 ms latency, 10 ms jitter and 2% loss, two-client runs measured 320 ms (no feedback), 672 ms (feedback only) and 1648 ms (feedback and guidance). Each launched once on authority for two rockets, with a single remote pose and matching victim health. The long run verified elapsed time against both peers’ actual command frames. Console wait duration can differ from simulated time. The 11-action arsenal rerun and five native tests passed. No moving pursuit or audio claim.
+
 ## Ranged switches and projectile authority
 
 At 100 ms latency, 10 ms jitter and 2% loss, --arsenal exercised eleven primary and alternate actions across seven weapons. Each side logged one fresh firing pose per action and the same reserves after every switch. Only the server launched projectiles, with fifteen distinct spawn IDs including five primary flechettes and two alternate grenades. The Disruptor used hitscan. The rejected E-11 press recovered 298 to 300 before retry at frame 910. This fixture covers ammunition and launches, leaving damage, target guidance and remote presentation to separate checks.

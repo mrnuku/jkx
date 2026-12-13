@@ -122,6 +122,45 @@ ARSENAL = [(1, 1, 3, 1), (5, 0, 1, 1), (7, 1, 15, 2), (5, 1, 8, 1), (7, 0, 10, 5
            (4, 1, 5, 1), (6, 0, 8, 1), (3, 0, 5, 0), (8, 0, 1, 1), (1, 0, 2, 1), (8, 1, 2, 1)]
 
 
+def check_rocket(server, held, released, observer, duration):
+    shot = r"JKX_SHOT slot=1 frame=(\d+) weapon=8 alt=1 cost=2 remaining=8 projectiles=1"
+    launches = r"JKX_LAUNCH slot=1 weapon=8 spawn=(\d+)"
+    feedback = r"JKX_ROCKET_LOCK slot=1 target=0 elapsed=(\d+)"
+    pose = r"JKX_FIRE_POSE slot=1 frame=(\d+) weapon=8 alt=1 replay=0"
+    if len(re.findall(launches, server)) != 1 or re.search(launches, held + released + observer):
+        raise RuntimeError("Rocket launch authority")
+    for data in (server, held + released):
+        shots = re.findall(shot, data)
+        locks = re.findall(feedback, data)
+        if len(shots) != 1 or re.findall(pose, data) != shots:
+            raise RuntimeError(f"Rocket shot or pose count {shots}, {re.findall(pose, data)}")
+        if len(locks) != int(duration >= 600) or any(not 600 <= int(t) < 630 for t in locks):
+            raise RuntimeError(f"Rocket lock feedback {locks}")
+    result = re.findall(r"JKX_ROCKET_RELEASE slot=1 target=0 elapsed=(\d+) guided=(\d)", server)
+    # waitMsec advances on the console clock. Compare the simulated interval
+    # to the actual held commands, including the first frame before charging.
+    for data in (server, held + released):
+        press = re.search(r"JKX_TRIGGER slot=1 frame=(\d+) weapon=8 ammo=10 deadline=0 charge=-1", data)
+        if not press:
+            raise RuntimeError("Missing rocket press")
+        elapsed = (int(re.search(shot, data)[1]) - int(press[1])) * 16
+        if result != [(str(elapsed), str(int(duration >= 750)))] or (elapsed >= 750) != (duration >= 750):
+            raise RuntimeError(f"Rocket guidance {result}, held {elapsed} ms")
+    if len(re.findall(pose, observer)) != 1 or "JKX_ROCKET_RELEASE " in held + released + observer:
+        raise RuntimeError(f"Incorrect remote presentation or guidance {re.findall(pose, observer)}")
+    aim = r"JKX_ROCKET_AIM slot=1 hit=0 eligible=1 start=\(([^)]+)\)"
+    starts = set(re.findall(aim, server))
+    if len(starts) != 1 or set(re.findall(aim, held)) != starts:
+        raise RuntimeError(f"Stationary aim mismatch {starts} vs {set(re.findall(aim, held))}")
+    victims = []
+    for data in (server, observer):
+        hp = [int(h) for h in re.findall(r"JKX_MOVE client=0 .*?replay=0 .*?hp=(-?\d+)", data)]
+        victims.append(min(hp))
+    if victims[0] != victims[1] or victims[0] >= 100:
+        raise RuntimeError(f"Damage did not reconcile {victims}")
+    print("Rocket release", result, "aim", starts, "victim HP", victims)
+
+
 def check_arsenal(log, path):
     expected = [(s, a, cost) for s, a, cost, count in ARSENAL]
     launches = [s for s, a, cost, count in ARSENAL for _ in range(count)]
@@ -382,6 +421,13 @@ def run(args):
                             "waitMsec 450", "set in_movementProbe _forward", "set in_presentationViewProbeAttack 0",
                             "waitMsec 250", 'set in_movementProbe ""', "waitMsec 1400", "echo PREDICT_END", ""]
                 (game / "actions.cfg").write_text("\n".join(commands))
+            if args.rocket:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    commands.extend(["_impulse8", "waitMsec 1800", "echo AIM_START", "set in_presentationViewProbeZoom 1",
+                                     f"waitMsec {args.rocket}", "echo AIM_RELEASE", "set in_presentationViewProbeZoom 0",
+                                     "waitMsec 2400"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.arsenal:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 for slot, alt, *_ in ARSENAL:
@@ -761,6 +807,14 @@ def run(args):
                         "JKX_DRAIN slot=0 weapon=3" in part for part in drains):
                     raise RuntimeError(f"Expected charged shot and movement cancellation on {trace}")
             return
+        if args.rocket:
+            local = path.read_text(errors="replace")
+            held, released = local.split("AIM_START", 1)[1].split("AIM_RELEASE", 1)
+            if "JKX_SHOT slot=1 " in held:
+                raise RuntimeError("Rocket fired before release")
+            check_rocket(log.read_text(errors="replace"), held, released,
+                         (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace"), args.rocket)
+            return
         if args.arsenal:
             check_arsenal(log, path)
             return
@@ -895,11 +949,12 @@ if __name__ == "__main__":
     scenario.add_argument("--throw-guard", action="store_true")
     scenario.add_argument("--styles", action="store_true")
     scenario.add_argument("--scope", action="store_true")
+    scenario.add_argument("--rocket", type=int, choices=(350, 680, 1700))
     scenario.add_argument("--arsenal", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.escape or args.grip or args.lightning or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.rocket or args.escape or args.grip or args.lightning or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)

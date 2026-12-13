@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## JK2MP rocket acquisition and release
+
+Raven PM_DoChargedWeapons holds alternate fire for a 2048-unit target trace. JKX uses the native player eye and Q4 hull trace. UpdateRocketLockMP retains the previous candidate for 500 ms and handles free-for-all team identity. CG_DrawRocketLocking reaches feedback at eight 75 ms steps. WP_FireRocket requires ten for guidance. ProcessTrigger launches on release and the server alone calls GuideTo. SP keeps its continuous acquisition and probabilistic partial guidance. The native fixture checks retention at 500 and 501 ms. The two-client fixture checks feedback events and assigned guidance on stationary targets. Moving-target tracking, lock graphics and audible playback remain unqualified.
+
 ## JK2MP fire profiles
 
 jkxWeaponFire::Profile now selects FireRule for uncharged MP fire using Raven bg_weapons.c. The same profile supplies affordability, debit and cooldown. Charged Bowcaster, Disruptor and DEMP2 retain their charge-specific rules. JK2MP g_weapon.c fires five primary flechette projectiles, where SP fires six. The dedicated baseline spent 8/8 bolts for primary/alternate flechette and 1/2 for E-11. The corrected run spent 10/15 and 2/3 respectively. This supersedes the earlier one-cell E-11 prediction examples. Rocket release and lock timing require their own checks.
