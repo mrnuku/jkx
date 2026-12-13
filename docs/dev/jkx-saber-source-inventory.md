@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## Mutual recoil at 150 ms remains open
+
+A repeat with 10 ms jitter and 2% loss produced two direct 60-point trace interceptions at 21,472 ms. Both server actors entered BOTH_R2__R_S1 through 21,822 ms. Both owners instead had move 29 starting at 21,696 ms. First authoritative recoil receipt was at local presentation time 21,984 ms on both clients. The exact owner assertion remains enabled.
+
 ## JK2MP held sweep scheduling
 
 JK2MP G_RunFrame (g_main.c 2052) updates each active player via WP_SaberPositionUpdate. w_saber.c checks the current blade first and saves both endpoints even when wound timers suppress damage. The old JKX slot modulo gate omitted both sweeps at 20384 ms in a 100 ms run while the hilts passed within two units. In JKX each continuous MP pose now updates the sample history. The owner and authority evaluate the existing wound rules every tick. Only eligible samples trace. SP keeps its 50 ms interval. The local prediction queue still covers 64 ticks. A changed server sweep schedule does not give a client missing opponent input.
