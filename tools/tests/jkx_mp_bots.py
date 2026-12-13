@@ -9,6 +9,14 @@ from jkx_mp_prediction import RUNTIME, launch, position_server_console, wait
 
 
 def check_trace(text, source):
+    items = [dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', block))
+             for block in re.findall(r"\{([^{}]+)\}", source) if '"arena_item"' in block]
+    assert len(items) == len({row["q3_source_entity"] for row in items}) == 36
+    assert len({row["arena_item"] for row in items}) == 15
+    assert all(row["classname"] == "arena_pickup" and float(row["respawn"]) > 0 for row in items)
+    starts = re.findall(r"JKX_FFA_START slot=(\d+) life=(\d+) weapons=(\d+) ammo=(\d+)", text)
+    assert len({slot for slot, *_ in starts}) >= 2, starts
+    assert all(int(bits) in (5, 4097) and ammo == "100" for _, _, bits, ammo in starts), starts
     rows = [dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', block))
             for block in re.findall(r"\{([^{}]+)\}", source)
             if '"bot_waypoint"' in block]

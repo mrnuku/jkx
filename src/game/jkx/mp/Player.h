@@ -176,6 +176,7 @@ public:
 	bool PickupBinoculars( );
 	bool PickupSentry( );
 	void SentryRemoved( idEntity *sentry, bool explode );
+	bool PickupArenaItem( const idDict &args );
 	bool PickupDroppedWeapon( const idDict &args );
 	float ForceSpeedScale( );
 
@@ -288,6 +289,8 @@ private:
 	int	   guardMove			 = 0;
 	bool CanThrow( ) const;
 	void TossClientWeapon( const idVec3 &velocity );
+	int boonUntil = 0;
+	int prePower  = 0;
 	int WeaponReserve( int slot );
 	void SetWeaponReserve( int slot, int amount );
 	void StartThrowGesture( bool pull );

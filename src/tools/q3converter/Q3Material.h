@@ -115,6 +115,7 @@ struct materialStage_t {
 	bool			glow				  = false;
 	bool			vertexColor			  = false;
 	bool			inverseVertexColor	  = false;
+	bool			depthEqual			  = false;
 	bool			depthWrite			  = false;
 	bool			ignoreAlphaTest		  = false;
 	bool			diffuse				  = false;
@@ -150,6 +151,7 @@ struct materialPlan_t {
 	bool					nativeSpecular			  = false;
 	float					specularColor[ 3 ]		  = { 0.1f, 0.1f, 0.1f };
 	char					nativeReflectionImage[ 512 ] = { 0 };
+	float					reflectionScroll[ 2 ]		   = { };
 	float					nativeReflectionGain		 = 0;
 	int						nativeReflectionStage		 = -1;
 	bool					reflectionModulatesDestination = false;

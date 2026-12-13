@@ -47,6 +47,12 @@ Both multiplayer trees split the condition and braces in `StandardBotAI` across 
 
 Outcast defines BOT_THINK_TIME as zero. The elapsed frame drives the residual check, then connected bots emit input in a separate loop. Skill reaction, aim and destination timers still apply. The old 25-second probe verifies the initial goal only. The staged map at this baseline lacks the retail pickups and cannot establish item-aware choices.
 
+### FFA arena equipment
+
+Native arena conversion added 36 pickups across 15 retail classes. The incremental import checked the retail BSP against the entity inventory SHA-256 and retained the entire existing map, including all 214 editable waypoints. The compile reported 507 inside leaves. The first bake exposed missing joints on three weapon meshes. Arena pickups now initialize the model definition pose. Inventory-aware goal selection, seeker and portable shield behavior need separate qualification.
+
+The corrected one-bounce bake accepted all 2,496 probes. A 25-second two-slot dedicated run showed both players at weapon mask 5 and 100 blaster rounds. Both picked up large shields to reach 125 armor. Slot 1 picked up bolts at 10,496 ms and the flechette at 10,816 ms, changing its mask to 133. It approached waypoint 87 to 0.2 units. This establishes pickup execution, not tactical choice or a full match.
+
 <!-- variants -->
 ## Four-way source candidates
 
