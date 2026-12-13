@@ -361,7 +361,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = (3 if args.disarm else 0) or (2 if args.escape else 0) or args.grip or args.lightning or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (3 if args.disarm else 0) or (2 if args.escape else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -474,9 +474,13 @@ def run(args):
                                  'set in_movementProbe ""', "waitMsec 1400"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.mobility:
+                # The standing hull at duel_start_0 overlaps the edge of Pit beam 61 at Z=640.
+                # Walk out from under it before measuring unobstructed rank-three travel.
+                approach = ('set in_movementProbe _back\nwaitMsec 150\nset in_movementProbe ""\nwaitMsec 900\n'
+                            if args.mobility == 3 else "")
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\nset in_presentationViewProbeZoom 1\nwaitMsec 430\n"
-                    "set in_presentationViewProbeZoom 0\nwaitMsec 2100\nset in_movementProbe _moveUp\n"
+                    f"set in_presentationViewProbeZoom 0\nwaitMsec 2100\n{approach}set in_movementProbe _moveUp\n"
                     "waitMsec 2250\nset in_movementProbe \"\"\nwaitMsec 1800\necho PREDICT_END\n")
             if args.throw or args.throw_guard:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
@@ -506,6 +510,12 @@ def run(args):
                                  "set in_presentationViewProbeAttack 0", "waitMsec 420",
                                  'set in_movementProbe ""', "waitMsec 2200"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.expiry:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse56", "waitMsec 1000",
+                            "set in_movementProbe _forward", "waitMsec 260", 'set in_movementProbe ""',
+                            f"waitMsec {5000 * (args.expiry + 1)}", "set in_movementProbe _back",
+                            "waitMsec 260", 'set in_movementProbe ""', "waitMsec 1400", "echo PREDICT_END", ""]
+                (game / "actions.cfg").write_text("\n".join(commands))
             if args.reject:
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 1800\n"
                                                   "_impulse56\nwaitMsec 1400\necho PREDICT_END\n")
@@ -714,6 +724,37 @@ def run(args):
                 if not ammo or ammo[-1] != "300" or min(map(int, ammo)) >= 300:
                     raise RuntimeError(f"Disarmer reserve failed to reconcile {ammo[-2:]}")
             print("One E-11 disarm and pickup, both peers fired the replacement flechette")
+            return
+        if args.expiry:
+            samples = []
+            for trace in (log, path):
+                data = trace.read_text(errors="replace")
+                casts = re.findall(r"JKX_CAST slot=0 life=\d+ frame=(\d+) replay=0 impulse=56 energy=50\b", data)
+                if len(casts) != 1:
+                    raise RuntimeError(f"Expected one Speed cast, saw {casts}")
+                start = int(casts[0])
+                rows = {int(f): (int(e), int(s), float(y)) for f, e, s, y in re.findall(
+                    r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 .*energy=(\d+) speed=(\d+) x=\S+ y=(\S+)", data)}
+                deadline = rows[start + 60][1]
+                end = deadline // 16
+                if abs(deadline - start * 16 - 5000 * (args.expiry + 1)) > 64:
+                    raise RuntimeError(f"Incorrect Speed duration {start} {deadline}")
+                if any(rows[f][:2] != (50, deadline) for f in range(start + 60, end + 1)):
+                    raise RuntimeError("Force regenerated during Speed or Speed expired early")
+                if rows[end + 1][:2] != (51, 0) or any(s for f, (_, s, _) in rows.items() if f > end):
+                    raise RuntimeError(f"Speed expiry failed {rows[end + 1]}")
+                # Both spawns face along Y. Measure peak ground travel per simulation tick.
+                def peak(first, last):
+                    return max(abs(rows[f][2] - rows[f - 1][2]) for f in range(first, last))
+                boosted = peak(start + 40, end)
+                normal = peak(end + 1, max(rows))
+                print(trace.parents[2].name, start, deadline, end + 1, boosted, normal)
+                if not boosted > normal > 0:
+                    raise RuntimeError("Speed did not accelerate and release")
+                samples.append(rows)
+            common = max(samples[0].keys() & samples[1].keys())
+            if samples[0][common][:2] != samples[1][common][:2] or samples[0][common][0] <= 51:
+                raise RuntimeError("Post-expiry resource mismatch")
             return
         if args.recovery:
             authority = log.read_text(errors="replace")
@@ -967,6 +1008,11 @@ def run(args):
                 print(trace.parents[2].name, flight_launch, outbound, phases, height, drain)
                 if flight_launch != [(str(args.mobility), "80")] or phases != ["1", "2", "0"]:
                     raise RuntimeError("Incorrect flight rank, cost or return")
+                launch_time = int(re.search(r"JKX_THROW slot=0 time=(\d+) launch", data)[1])
+                catch = int(re.search(r"JKX_THROW slot=0 time=(\d+) catch", data)[1])
+                airborne = [e for f, _, _, e in rows if launch_time <= f * 16 < catch]
+                if not airborne or set(airborne) != {80} or not any(e > 80 for f, _, _, e in rows if catch <= f * 16 and f < press):
+                    raise RuntimeError(f"Force regeneration during flight or missing after catch {airborne}")
                 if bool(outbound) != (args.mobility > 1):
                     raise RuntimeError("Incorrect outbound steering")
                 if outbound:
@@ -1319,6 +1365,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
     scenario.add_argument("--flips", action="store_true")
+    scenario.add_argument("--expiry", type=int, choices=(1, 2, 3))
     scenario.add_argument("--mobility", type=int, choices=(1, 2, 3))
     scenario.add_argument("--throw", action="store_true")
     scenario.add_argument("--throw-guard", action="store_true")
@@ -1334,6 +1381,8 @@ if __name__ == "__main__":
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     args = parser.parse_args()
+    if (args.expiry or args.mobility) and args.clients != 1:
+        parser.error("--expiry and --mobility measure a single local player")
     if args.last_alt and args.empty != 8:
         parser.error("--last-alt requires --empty 8")
     if args.rocket or args.disarm or args.escape or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:

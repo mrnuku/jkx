@@ -1205,7 +1205,8 @@ int main( ) {
 		}
 		float scale = 1.0f;
 		if ( !jkx::ForceSpeed( rank, 100, energy, until, ready, scale ) || energy || scale != 2.0f ||
-			 until != 100 + ( rank + 1 ) * 5000 || ready != 1600 ||
+			 until != 100 + ( rank + 1 ) * 5000 || ready != 1600 || jkx::SpeedActive( 0, 0 ) ||
+			 !jkx::SpeedActive( until, until ) || jkx::SpeedActive( until + 1, until ) ||
 			 jkx::ForceSpeed( rank, 1600, energy, until, ready, scale ) ||
 			 !jkx::ForceSpeed( rank, 1601, energy, until, ready, scale ) || until ||
 			 jkx::ForceSpeed( rank, 1602, energy, until, ready, scale ) || jkx::ForceHeal( rank, 50, 100, energy ) ) {

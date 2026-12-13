@@ -38,10 +38,15 @@ inline int ForceHeal( int rank, int health, int maximum, int &energy ) {
 	return amount[ rank ] < maximum - health ? amount[ rank ] : maximum - health;
 }
 
+// WP_ForcePowersUpdate stops timed powers strictly after their deadline.
+constexpr bool SpeedActive( int now, int until ) {
+	return until != 0 && now <= until;
+}
+
 // ForceSpeed and WP_ForcePowerStart. Cancellation is strictly after the
 // deactivation deadline, even when the owner cannot afford a new cast.
 inline bool ForceSpeed( int rank, int now, int &energy, int &until, int &cancelTime, float &scale ) {
-	if ( until > now ) {
+	if ( SpeedActive( now, until ) ) {
 		if ( now <= cancelTime ) {
 			return false;
 		}
