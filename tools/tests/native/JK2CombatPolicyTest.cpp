@@ -1134,6 +1134,29 @@ int main( ) {
 		 !jkx::DuelLockOpponent( jkx::LS_A_L2R, jkx::LS_READY, true ) ) {
 		return 1;
 	}
+	static_assert( jkx::LightningTarget( 299, 0.5f ) && !jkx::LightningTarget( 300, 1 ) &&
+				   !jkx::LightningTarget( 0, 0.49f ) );
+	for ( int rank = 1; rank <= 3; ++rank ) {
+		int energy = 100;
+		int until  = 0;
+		int ready  = 0;
+		if ( jkx::RunLightning( rank, true, true, 100, energy, until, ready ) || energy != 100 ||
+			 !jkx::RunLightning( rank, true, false, 100, energy, until, ready ) || energy != 98 ||
+			 !jkx::RunLightning( rank, true, false, 500, energy, until, ready ) || energy != 97 ||
+			 until != ( rank == 1 ? 600 : 1000 ) ) {
+			return 1;
+		}
+		const int stop = until + 1;
+		if ( jkx::RunLightning( rank, false, false, stop, energy, until, ready ) || until ||
+			 ready != stop + ( rank == 1 ? 3000 : 1500 ) ||
+			 jkx::RunLightning( rank, true, false, ready - 1, energy, until, ready ) || energy != 97 ) {
+			return 1;
+		}
+		energy = 25;
+		if ( jkx::RunLightning( rank, true, false, ready, energy, until, ready ) || energy != 24 || until ) {
+			return 1;
+		}
+	}
 	bool lastImpulseBit = false;
 	if ( jkx::ConsumeImpulseEdge( false, true, lastImpulseBit ) ||
 		 !jkx::ConsumeImpulseEdge( true, true, lastImpulseBit ) ||

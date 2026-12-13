@@ -594,6 +594,7 @@ private:
 	static idCVar	in_presentationViewProbe;
 	static idCVar	in_presentationViewProbeZoom;
 	static idCVar	in_presentationViewProbeAttack;
+	static idCVar	in_forceProbe;
 	static idCVar	in_movementProbe;
 };
 
@@ -626,6 +627,9 @@ idCVar idUsercmdGenLocal::in_presentationView( "in_presentationView", "0", CVAR_
 idCVar idUsercmdGenLocal::in_presentationViewProbe( "in_presentationViewProbe", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_FLOAT, "development probe: synthetic horizontal mouse counts per second, delivered through the ordinary mouse path for no-input latency measurements; requires cheats" );
 idCVar idUsercmdGenLocal::in_presentationViewProbeZoom( "in_presentationViewProbeZoom", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_BOOL, "development probe: hold the zoom button, for no-input zoomed late-look measurements; requires cheats" );
 idCVar idUsercmdGenLocal::in_presentationViewProbeAttack( "in_presentationViewProbeAttack", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_BOOL, "development probe: hold the attack button, so muzzle flashes, view lights and tracers can be reviewed under late look without input; requires cheats" );
+idCVar idUsercmdGenLocal::in_forceProbe( "in_forceProbe", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_INTEGER,
+										 "development probe: hold Grip (1) or Lightning (2) through JKX user commands",
+										 0, 2 );
 idCVar idUsercmdGenLocal::in_movementProbe( "in_movementProbe", "", CVAR_SYSTEM | CVAR_CHEAT, "development probe: hold the named movement buttons (_forward, _back, _moveLeft, _moveRight, _moveUp, _moveDown, and the Classic ruleset's _hook, separated by spaces) the way held keys would, so swimming, wading and the grappling hook can be qualified without input; requires cheats" );
 
 static idUsercmdGenLocal localUsercmdGen;
@@ -1517,10 +1521,10 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 		if ( ButtonState( UB_FORCE ) ) {
 			cmd.buttons |= BUTTON_FORCE;
 		}
-		if ( ButtonState( UB_FORCE_GRIP ) ) {
+		if ( ButtonState( UB_FORCE_GRIP ) || in_forceProbe.GetInteger( ) == 1 ) {
 			cmd.buttons |= BUTTON_FORCE_GRIP;
 		}
-		if ( ButtonState( UB_FORCE_LIGHTNING ) ) {
+		if ( ButtonState( UB_FORCE_LIGHTNING ) || in_forceProbe.GetInteger( ) == 2 ) {
 			cmd.buttons |= BUTTON_FORCE_LIGHTNING;
 		}
 	} else {

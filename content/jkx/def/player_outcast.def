@@ -1,3 +1,9 @@
+entityDef damage_lightning_mp {
+	"damage" "1"
+	"electrocute" "1"
+	"knockback" "0"
+}
+
 entityDef player_outcast_mp {
 	"inherit" "player_kyle_saber"
 	"spawnclass" "jkxMultiplayerPlayer"
