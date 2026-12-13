@@ -530,3 +530,7 @@ The 50-second crouch fixture recorded four aligned holds. Reelo left point 2 at 
 ### JK2MP waypoint jump classification
 
 Native policy fixtures cover both neighbors, strict 128 and 64 boundaries, descent and unflagged terrain. The staged Imperial Labs jump fixture raised one endpoint 129 units and marked a shortcut 999. The server classified one exclusion and retained all 282 shortcuts over 756 frames. This checks route loading, not physical ascent.
+
+### Imperial Labs hazard escape
+
+The first sentry fixture put both bots beyond half range before the initial 4000 ms scan gate opened. Joining after that gate let both bots collect and deploy sentries through normal commands. At 5584 ms slot 0 reversed 114 to 113 with a 516 ms direction hold and stepped to 112 at 6160 ms. Slot 1 retained its direction at 5600 ms. The two-bot run covered 752 frames. The sentry exchanges had no suspended destination. Restoring a saved item goal and individual explosive types still need live evidence.

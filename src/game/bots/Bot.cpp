@@ -10318,14 +10318,15 @@ void rvBot::Think( usercmd_t &cmd ) {
 		jkxBot		&state	  = jkxBot::ForClient( clientNum );
 		const bool	 tracking = jkxOutcastBot::StandardBotAI( *static_cast<jkxMultiplayerPlayer *>( self ), *profile,
 															  effectiveSkill, aimAngles, cmd );
-		if ( jkxBotRoute::UpdateCamp( self, *profile, tracking, effectiveSkill, aimAngles, cmd ) ) {
+		const bool	 escaping = jkxBotRoute::EscapeHazard( self );
+		if ( !escaping && jkxBotRoute::UpdateCamp( self, *profile, tracking, effectiveSkill, aimAngles, cmd ) ) {
 			return;
 		}
 		const idVec3 origin	  = self->GetPhysics( )->GetOrigin( );
 		const bool	 camping	   = jkxBotRoute::IsCamping( clientNum );
-		const bool	 refreshGoal =
-			jkxBotRoute::UpdateDestination( self, state.targetId != -1 && !state.retreatToItem && !camping );
-		if ( state.retreatToItem ) {
+		const bool	 refreshGoal = jkxBotRoute::UpdateDestination( self, state.targetId != -1 && !state.retreatToItem &&
+																			 !camping && !escaping );
+		if ( state.retreatToItem && !escaping ) {
 			if ( refreshGoal || goalType != BOTGOAL_ROAM || ( origin - goalOrigin ).Length( ) < 32 ||
 				 gameLocal.time >= goalGiveUpTime ) {
 				idVec3	  retreat;
@@ -10342,7 +10343,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 					ResetTraversal( );
 				}
 			}
-		} else if ( state.targetId != -1 && !camping ) {
+		} else if ( state.targetId != -1 && !camping && !escaping ) {
 			if ( goalType != BOTGOAL_ENEMY || gameLocal.time - pathTime >= 500 ) {
 				goalType   = BOTGOAL_ENEMY;
 				goalOrigin = state.lastEnemySpotted;
@@ -10374,7 +10375,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 			UpdateAim( self, cmd );
 		}
 		UpdateMovement( self, cmd );
-		if ( tracking && state.strafe && self->pfl.onGround && cmd.upmove == 0 ) {
+		if ( !escaping && tracking && state.strafe && self->pfl.onGround && cmd.upmove == 0 ) {
 			const idVec3 right = aimAngles.ToMat3( )[ 1 ] * ( state.strafe > 0 ? -1.0f : 1.0f );
 			const idVec3 step  = origin + right * 40.0f;
 			trace_t		 support;

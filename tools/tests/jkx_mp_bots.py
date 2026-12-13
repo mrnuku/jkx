@@ -34,12 +34,14 @@ def check_destinations(text):
             drops += 1
         elif match := re.match(r"JK2MP bot (\d+) trail \d+ -> (\d+)", line):
             goals[match[1]] = match[2]
+        elif match := re.match(r"JKX_BOT_RESTORE slot=(\d+) destination=(\d+)", line):
+            goals[match[1]] = match[2]
         elif match := re.match(r"JKX_BOT_RESUME slot=(\d+) from=\d+ destination=(\d+)", line):
             assert goals.get(match[1]) == match[2], line
             resumes += 1
         elif match := re.match(r"JKX_BOT_TOUCH slot=(\d+) wp=(\d+) distance=([\d.]+) time=(\d+) next=(\d+)", line):
             slot, wp, distance, now, deadline = match.groups()
-            assert float(distance) <= 32 and int(deadline) - int(now) == 3500, line
+            assert float(distance) <= 32 and int(deadline) - int(now) in (500, 3500), line
             deadlines[slot] = int(deadline)
             goals.pop(slot, None)
             touches += 1
@@ -202,11 +204,22 @@ def route_fixture(mode):
         elif depth == 1 and line.startswith('"'):
             if line.startswith('"flags"') and '"classname" "bot_waypoint"' in entities[-1]:
                 flags = int(line.split('"')[3])
-                bit = {"stand": 0x800, "crouch": 0x2000, "blocked": 0x1000, "jump": 0}[mode]
+                bit = {"stand": 0x800, "crouch": 0x2000, "blocked": 0x1000, "jump": 0, "hazard": 0}[mode]
                 line = f'"flags" "{flags | bit}"'
                 points += 1
             entities[-1].append(line)
     assert depth == 0 and points == 214 and '"classname" "worldspawn"' in entities[0]
+    if mode == "hazard":
+        starts = [fields for fields in entities if '"classname" "info_player_deathmatch"' in fields]
+        entities = [fields for fields in entities if fields not in starts]
+        for index, y in enumerate((896, 1088)):
+            fields = starts[index]
+            origin = next(line for line in fields if line.startswith('"origin"'))
+            fields[fields.index(origin)] = f'"origin" "-1344 {y} 24"'
+            entities.append(fields)
+            entities.append(['"classname" "arena_pickup"', f'"name" "test_sentry_{index}"',
+                             '"arena_item" "item_sentry_gun"', '"model" "psgun"',
+                             f'"origin" "-1344 {y} 0"', '"respawn" "60"'])
     if mode == "jump":
         waypoints = [fields for fields in entities if '"classname" "bot_waypoint"' in fields]
         first, second = waypoints[:2]
@@ -219,6 +232,19 @@ def route_fixture(mode):
 
 def check_route_fixture(text, mode):
     assert "Entity string: replaced with" in text and "ERROR:" not in text
+    if mode == "hazard":
+        events = re.findall(r"JKX_BOT_ESCAPE slot=(\d+) danger=jkxPortableSentry from=(\d+) to=(\d+) "
+                            r"stored=(-?\d+) time=(\d+) hold=(\d+) reverse=(\d+)", text)
+        assert events, "No sentry evasion"
+        for slot, start, end, stored, now, hold, reverse in events:
+            assert int(hold) - int(now) == 1500
+            if start != end:
+                assert abs(int(start) - int(end)) == 1 and 500 <= int(reverse) - int(now) <= 1000
+        assert any(start != end and re.search(
+            rf"JKX_BOT_STEP slot={slot} from={end} to={2 * int(end) - int(start)} .*destination=-1 ",
+            text) for slot, start, end, *_ in events), "No escape continued along the reversed trail"
+        print("Hazard avoidance", events[:6])
+        return
     if mode == "jump":
         assert "JK2MP bot automatic jump exclusions: 1\n" in text
         assert "JK2MP bot shortcuts: 282" in text and "Invalid bot shortcut" not in text
@@ -272,7 +298,7 @@ def main():
     parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
     parser.add_argument("--seconds", type=int, default=25)
     parser.add_argument("--observe", action="store_true")
-    parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump"))
+    parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard"))
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
     parser.add_argument("--names", nargs="+")
     args = parser.parse_args()
@@ -290,7 +316,8 @@ def main():
     if args.names:
         cfg = OUT / "server/jkx/ffa_roster.cfg"
         cfg.parent.mkdir(exist_ok=True, parents=True)
-        cfg.write_text("waitMsec 1000\n" + "".join(f'addbot "{name}" 3\n' for name in args.names))
+        delay = 4500 if args.route_fixture == "hazard" else 1000
+        cfg.write_text(f"waitMsec {delay}\n" + "".join(f'addbot "{name}" 3\n' for name in args.names))
         commands += ["+exec", cfg.name]
     client = server = None
     companion = OUT / "server/jkx/maps/jk2/ffa_raven.ent"

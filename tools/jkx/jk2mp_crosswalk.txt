@@ -407,7 +407,7 @@ TotalTrailDistance D route.TotalTrailDistance Sums successive lengths and reject
 CheckForShorterRoutes P route.CheckForShorterRoutes Tests directed links and improvement relative to the remaining trail. Native path acceptance required.
 WPConstantRoutine P route.UpdateDestination Visibility, travel deadlines, duck flags and mover waits feed native commands. Force jump preparation remains partial.
 BotCTFGuardDuty M - Deferred flag defense.
-WPTouchRoutine P route.UpdateDestination Touch advances ordered or shortcut legs and requests ordinary jumps. UpdateCamp owns stance, aim and duration. Hazard escape remains open.
+WPTouchRoutine P route.UpdateDestination Touch advances ordered or shortcut legs and requests ordinary jumps. UpdateCamp owns stance, aim and duration. EscapeHazard interrupts route selection before native steering.
 MoveTowardIdealAngles U - No verified FFA equivalent assigned.
 BotTrace_Strafe U - No verified FFA equivalent assigned.
 BotTrace_Jump U - No verified FFA equivalent assigned.
@@ -422,7 +422,7 @@ ScanForEnemies P combat.ScanForEnemies Retention and target switching use visibi
 WaitingForNow U - No verified FFA equivalent assigned.
 BotGetWeaponRange P ai.GetIdealDestination Maps inventory slots to melee, medium and long separation distances.
 BotIsAChickenWuss P tactics.BotIsAChickenWuss FFA health, specialist, Bryar and saber proximity gates. The caller checks level flag 4. Jedi Master remains separate.
-GetNearestBadThing M - No equivalent threat search for nearby placed explosives.
+GetNearestBadThing P route.GetNearestBadThing Native PVS and sight gate FFA splash hazards and hostile sentries. Owner retaliation and projectile pushing are separate combat decisions.
 BotDefendFlag U - No verified FFA equivalent assigned.
 BotGetEnemyFlag U - No verified FFA equivalent assigned.
 BotGetFlagBack U - No verified FFA equivalent assigned.

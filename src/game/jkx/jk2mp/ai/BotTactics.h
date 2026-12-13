@@ -112,8 +112,16 @@ constexpr bool BotMayGrabDestination( int destinationGrabTime, int now ) {
 	return destinationGrabTime < now;
 }
 
-constexpr int BotDestinationDeadline( int now, bool trailBlocked ) {
-	return now + ( trailBlocked ? 10000 : 3500 );
+constexpr bool DangerInRange( float distance, float bestDist, bool fullRange ) {
+	return distance < bestDist * ( fullRange ? 1.0f : 0.5f );
+}
+
+constexpr bool MayScanDanger( int now, int escapeDirTime ) {
+	return now - escapeDirTime > 4000;
+}
+
+constexpr int BotDestinationDeadline( int now, bool trailBlocked, bool escaping = false ) {
+	return now + ( trailBlocked ? 10000 : escaping ? 500 : 3500 );
 }
 
 constexpr float BotWeaponCanLead( int weapon ) {
