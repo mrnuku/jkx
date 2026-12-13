@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Secondary display loopback
+
+The Windows fixture locates its own dedicated console by PID and places it below the two game windows using the requested secondary display X coordinate. Windows reported both clients and the dedicated console on the secondary display during a rank-one Lightning rerun at 100 ms latency, 10 ms jitter and 2% loss. Both peers agreed on the 512 ms burst, 67 Force and 52 victim HP.
+
 ## Grip and Push escape
 
 Three impaired two-client runs (100 ms latency, 10 ms jitter, 2% loss) matched activation, 30 Force drain, recovery and 3000 ms cooldown. Rank one released at 1472 ms without lifting, leaving 96 HP. Ranks two and three ended at 4016 ms, leaving 72 and 52 HP. Server and victim peak rises were 77.23/83.28 and 16.55/16.86 units respectively. Both landed back at takeoff height. The transient height difference is still measurable. A rank-two Push interrupted Grip 416 ms into a separate run. The server applied one displacement and a 1000 ms cooldown. Five tests passed. Baseline 2948/4096 bits. Moving-target steering, disconnect during lift and simultaneous grips still need live checks.

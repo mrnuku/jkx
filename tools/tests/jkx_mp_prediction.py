@@ -72,6 +72,40 @@ def launch(args, role, options, commands):
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)), log
 
 
+def position_server_console(server, x):
+    """The native WinConsole centers on the primary independently of win_xpos."""
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes as wt
+
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    user.FindWindowExW.argtypes = [wt.HWND, wt.HWND, wt.LPCWSTR, wt.LPCWSTR]
+    user.FindWindowExW.restype = wt.HWND
+    user.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+    user.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+    user.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int,
+                                  ctypes.c_int, ctypes.c_int, wt.UINT]
+    end = time.monotonic() + 10
+    while server.poll() is None and time.monotonic() < end:
+        window = None
+        while window := user.FindWindowExW(None, window, "openQ4 WinConsole", None):
+            pid = wt.DWORD()
+            user.GetWindowThreadProcessId(window, ctypes.byref(pid))
+            if pid.value != server.pid:
+                continue
+            # Keep the console below the two 720p clients without taking focus.
+            no_size_order_activate = 0x0001 | 0x0004 | 0x0010
+            if not user.SetWindowPos(window, None, x, 845, 0, 0, no_size_order_activate):
+                raise ctypes.WinError(ctypes.get_last_error())
+            rect = wt.RECT()
+            if user.GetWindowRect(window, ctypes.byref(rect)) and rect.left == x:
+                print("Dedicated console", server.pid, "at", rect.left, rect.top, flush=True)
+                return
+        time.sleep(0.05)
+    raise RuntimeError("Could not position the dedicated test console")
+
+
 def wait(proc, log, token, timeout=60, server=None):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
@@ -153,6 +187,7 @@ def run(args):
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
+        position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990")
         for i in range(1, args.clients + 1):
             role = f"client{i}"
