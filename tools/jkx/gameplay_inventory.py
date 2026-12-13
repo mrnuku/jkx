@@ -92,7 +92,7 @@ def owner(path):
         return "npc"
     if name == "g_object":
         return "world"
-    if "/icarus/" in path or "/script/" in path or re.search("icarus|q3_interface|q3_register|roff|camera|objective|cinematic|relay|score", name):
+    if name == "q3academy" or "/icarus/" in path or "/script/" in path or re.search("icarus|q3_interface|q3_register|roff|camera|objective|cinematic|relay|score", name):
         return "mission"
     if "jedi" in name:
         return "jedi"
