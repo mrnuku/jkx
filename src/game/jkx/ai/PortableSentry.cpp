@@ -279,8 +279,22 @@ void jkxPortableSentry::RemoveMP( bool explode ) {
 	PostEventMS( &EV_Remove, 0 );
 }
 
+bool jkxPortableSentry::ClientStale( ) {
+	const bool discard = idAnimatedEntity::ClientStale( );
+	if ( received && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_SENTRY_STALE spawn=%d time=%d visible=%d linked=%d\n", gameLocal.GetSpawnId( this ),
+						  gameLocal.time, int( GetModelDefHandle( ) >= 0 ), int( body.GetClipModel( )->IsLinked( ) ) );
+	}
+	return discard;
+}
+
 void jkxPortableSentry::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	if ( gameLocal.isMultiplayer ) {
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_SENTRY_KILLED attacker=%d spawn=%d time=%d health=%d\n",
+							  attacker ? attacker->entityNumber : -1, gameLocal.GetSpawnId( this ), gameLocal.time,
+							  health );
+		}
 		RemoveMP( true );
 		return;
 	}

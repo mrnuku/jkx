@@ -56,9 +56,15 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
             angle = 0
         if rear:
             angle = (angle + 180) % 360
+        facing = f'"angle" "{angle}"'
+        if sentry == "destroy":
+            # Both spawn draws look down at the opposing deployment.
+            side = 1 if angle == 90 else -1
+            facing = (f'"rotation" "0 {side * 0.788011} -0.615661 {-side} 0 0 '
+                      f'0 {side * 0.615661} 0.788011"')
         result += ('{\n"classname" "info_player_deathmatch"\n'
                    f'"name" "duel_start_{i}"\n"origin" "{x+dx:g} {y+offset:g} {z:g}"\n'
-                   f'"angle" "{angle}"\n' + '}\n')
+                   f'{facing}\n' + '}\n')
         if sentry:
             result += ('{\n"classname" "item_sentry_gun"\n"respawn" "1"\n'
                        f'"name" "pas_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
@@ -754,6 +760,17 @@ def check_sentry_lifetime(mode):
         placed = re.findall(r"JKX_SENTRY_SPAWN id=\d+ owner=0 spawn=(-?\d+)", data)
         if len(set(placed)) != 2:
             raise RuntimeError(f"Sentry {role} expected two distinct lifetimes {placed}")
+        if mode == "destroy":
+            fired = re.findall(r"JKX_SHOT slot=1 frame=(\d+) weapon=8 alt=0 cost=1 remaining=9 projectiles=1", data)
+            launches = re.findall(r"JKX_LAUNCH slot=1 weapon=8 spawn=(-?\d+)", data)
+            if len(re.findall(r"JKX_SHOT slot=1 .*?weapon=8\b", data)) != len(fired):
+                raise RuntimeError(f"Extra or incorrectly charged rocket on {role}")
+            if role == "server":
+                if len(fired) != 1 or len(launches) != 1:
+                    raise RuntimeError(f"Sentry destruction launch {fired} {launches}")
+                frame = fired[0]
+            elif launches or (role == "client2" and fired != [frame]):
+                raise RuntimeError(f"Incorrect rocket prediction on {role}: {fired} {launches}")
         if role == "server":
             instances = placed
             created = [int(t) for t in re.findall(r"JKX_SENTRY_CREATE time=(\d+)", data)]
@@ -761,23 +778,35 @@ def check_sentry_lifetime(mode):
             if len(created) != 2 or not second or "JKX_SENTRY_REMOVE reason=owner" not in second:
                 raise RuntimeError(f"Sentry removal order {created}")
             shots = [int(x) for x in re.findall(r"JKX_SENTRY_FIRE target=1 ammo=(\d+)", first)]
-            if shots != (list(range(39, 0, -1)) if mode == "exhaust" else []):
-                raise RuntimeError(f"Sentry {mode} magazine {shots}")
-            shutdown, = re.findall(r"JKX_SENTRY_SHUTDOWN time=(\d+) ammo=(\d+) spawn=(-?\d+)", data)
             destroyed, = re.findall(r"JKX_SENTRY_REMOVE reason=destroyed id=\d+ spawn=(-?\d+) time=(\d+)", data)
-            when, ammo, serial = shutdown
-            lifetime = int(when) - created[0]
-            delay = int(destroyed[1]) - int(when)
-            if serial != placed[0] or destroyed[0] != serial or not 2000 <= delay < 2016:
-                raise RuntimeError(f"Wrong shutdown sequence {shutdown} {destroyed}")
-            if mode == "expiry" and not (60000 < lifetime <= 60112 and ammo == "40"):
-                raise RuntimeError(f"Expiry {lifetime} ms with {ammo} rounds")
-            if mode == "exhaust" and (ammo != "0" or lifetime >= 60000):
-                raise RuntimeError(f"Exhaustion {lifetime} ms with {ammo} rounds")
-            print(mode, "lifetime", lifetime, "shutdown", delay, "shots before shutdown", len(shots))
-        elif "JKX_SENTRY_FIRE" in data or "JKX_SENTRY_CREATE" in data:
+            if mode == "destroy":
+                killed = re.findall(r"JKX_SENTRY_KILLED attacker=1 spawn=(-?\d+) time=(\d+) health=(-?\d+)", data)
+                if (len(killed) != 1 or killed[0][:2] != destroyed or int(killed[0][2]) > 0
+                        or destroyed[0] != placed[0] or "JKX_SENTRY_SHUTDOWN" in data):
+                    raise RuntimeError(f"Sentry lethal damage {killed} vs {destroyed}")
+                print("Destroyed by opponent after", int(destroyed[1]) - created[0], "ms", killed)
+            else:
+                if shots != (list(range(39, 0, -1)) if mode == "exhaust" else []):
+                    raise RuntimeError(f"Sentry {mode} magazine {shots}")
+                shutdown, = re.findall(r"JKX_SENTRY_SHUTDOWN time=(\d+) ammo=(\d+) spawn=(-?\d+)", data)
+                when, ammo, serial = shutdown
+                lifetime = int(when) - created[0]
+                delay = int(destroyed[1]) - int(when)
+                if serial != placed[0] or destroyed[0] != serial or not 2000 <= delay < 2016:
+                    raise RuntimeError(f"Wrong shutdown sequence {shutdown} {destroyed}")
+                if mode == "expiry" and not (60000 < lifetime <= 60112 and ammo == "40"):
+                    raise RuntimeError(f"Expiry {lifetime} ms with {ammo} rounds")
+                if mode == "exhaust" and (ammo != "0" or lifetime >= 60000):
+                    raise RuntimeError(f"Exhaustion {lifetime} ms with {ammo} rounds")
+                print(mode, "lifetime", lifetime, "shutdown", delay, "shots before shutdown", len(shots))
+        elif any(event in data for event in ("JKX_SENTRY_FIRE", "JKX_SENTRY_CREATE", "JKX_SENTRY_KILLED")):
             raise RuntimeError(f"Client executed sentry gameplay in {role}")
         else:
+            if mode == "destroy":
+                stale = re.findall(rf"JKX_SENTRY_STALE spawn={placed[0]} time=(\d+) visible=(\d) linked=(\d)", data)
+                if len(stale) != 1 or stale[0][1:] != ("0", "0") or not int(destroyed[1]) <= int(stale[0][0]) < created[1]:
+                    raise RuntimeError(f"Sentry remained visible or solid on {role}: {stale}")
+                print(role, "stale after", int(stale[0][0]) - int(destroyed[1]), "snapshot ms")
             deleted = re.findall(r"JKX_SENTRY_DELETE spawn=(-?\d+) time=", data)
             effects = re.findall(r"JKX_SENTRY_EXPLOSION spawn=(-?\d+) effect=(\d)", data)
             if not deleted or deleted[0] != placed[0] or deleted.count(placed[0]) != 1 or effects != [(placed[0], "1")]:
@@ -1088,12 +1117,16 @@ def run(args):
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 1800\n"
                                                   "_impulse56\nwaitMsec 1400\necho PREDICT_END\n")
             if args.sentry:
-                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
+                weapon = "_impulse8" if args.sentry == "destroy" and i == 2 else "_impulse1"
+                commands = ["waitMsec 2000", "echo PREDICT_START", weapon, "waitMsec 1500"]
                 if i == 1:
                     (game / "sentry.cfg").write_text("waitMsec 100\nexec sentry.cfg\n")
-                    delay = {"expiry": 69000, "exhaust": 14500}.get(args.sentry, 2000)
+                    delay = {"expiry": 69000, "exhaust": 14500, "destroy": 5500}.get(args.sentry, 2000)
                     commands.extend(["exec sentry.cfg", "use_sentry", f"waitMsec {delay}", "use_sentry",
                                      "waitMsec 2500", "disconnect"])
+                elif args.sentry == "destroy":
+                    commands.extend(["waitMsec 500", "set in_presentationViewProbeAttack 1", "waitMsec 96",
+                                     "set in_presentationViewProbeAttack 0", "waitMsec 6900"])
                 elif args.sentry == "exhaust":
                     # Keep the second player alive through the full retail magazine.
                     commands.extend(["waitMsec 1700", "use_bacta"] * 9)
@@ -1509,7 +1542,7 @@ def run(args):
                     raise RuntimeError(f"Grip lift, recovery or damage failed {rise} {rows[-1]} expected {expected}")
                 print("Grip rise", rise, "HP", expected)
             return
-        if args.sentry in ("expiry", "exhaust"):
+        if args.sentry in ("expiry", "exhaust", "destroy"):
             check_sentry_lifetime(args.sentry)
             return
         if args.sentry:
@@ -2316,7 +2349,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
-    scenario.add_argument("--sentry", choices=["clear", "blocked", "reject", "expiry", "exhaust"])
+    scenario.add_argument("--sentry", choices=["clear", "blocked", "reject", "expiry", "exhaust", "destroy"])
     scenario.add_argument("--binoculars", choices=["pickup", "empty"])
     scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
