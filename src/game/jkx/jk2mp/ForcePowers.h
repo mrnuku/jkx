@@ -68,11 +68,16 @@ constexpr int ElectrifyTime( int now, int until ) {
 	return until < now + 400 ? now + 800 : until;
 }
 
-// WP_ForcePowerStart charges the activation tick before ForcePowerRun.
+// ForceShootLightning excludes the caster's projectiles except thermals in the area pass.
+constexpr bool LightningProjectileTarget( bool owned, bool thermal ) {
+	return !owned || thermal;
+}
+
 constexpr bool LightningTarget( float distance, float dot ) {
 	return distance < 300 && dot >= 0.5f;
 }
 
+// WP_ForcePowerStart charges the activation tick before ForcePowerRun.
 inline bool RunLightning( int rank, bool held, bool busy, int now, int &energy, int &until, int &ready ) {
 	if ( !until ) {
 		if ( !held || busy || rank < 1 || rank > 3 || now < ready || energy < 25 ) {

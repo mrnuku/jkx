@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Lightning and planted detpacks
+
+The --charge-guard run mounts a detpack, steps back into cone range and casts rank-three Lightning. Before correction, entity 42 lost 5 HP at 13120–13184 ms. After correction, the server excluded that visible charge at 5 HP on all 75 ticks of 13728–14928 ms. Server and client agreed on 24 Force left at 100 ms one-way latency, 10 ms jitter and 2% packet loss. Native tests cover foreign ownership and the thermal exception. Those two branches still lack live projectile evidence. The three-client regression at 150 ms still reached both victims on every tick from 33472 through 34656 ms, leaving each at 25 HP.
+
 ## Rank-three Lightning against two live targets
 
 The Pit-derived --fanout arena adds three inward-facing spawns. At 150 ms one-way latency, 10 ms jitter and 2% packet loss, three muted staged clients saw one cast and six independent victim overlay lifecycles across the peers. Server and caster agreed on 54224–55424 ms and 24 Force left. Both targets fell from 100 to 25 HP over 75 consecutive simultaneous hits each. The largest player baseline used 3079 of 4096 bits. The two-client rank-two regression at 100 ms ended after 304 ms at 80 Force with 19 hits. Team filtering and owned projectile eligibility are separate cases.
