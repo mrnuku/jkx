@@ -365,15 +365,44 @@ def check_special_input(data, slot, move, start, end):
         raise RuntimeError(f"Bad special input {rows}")
 
 
+def check_clash_delivery(authority, peers, start, end):
+    # The other blade can take an independent idle sample 16 ms after a
+    # strike. Require a separate trace for every impact, including idle ones.
+    impacts = [int(t) for t in re.findall(r"SABER_CLASH t=(\d+)", authority) if start <= int(t) < end]
+    if not impacts or impacts[0] != start or len(set(impacts)) != len(impacts):
+        raise RuntimeError(f"Expected a single first impact at {start}, saw {impacts}")
+    for t in impacts[1:]:
+        if not re.search(rf"SABER_PLAYER_SWEEP t={t} .*baseDamage=5\.00 .*guard=1", authority):
+            raise RuntimeError(f"Unexpected second strike at {t}")
+
+    def contacts(data, tag):
+        return [row for row in re.findall(rf"{tag} slot=(\d+) life=(\d+) contact=(\d+) point=([^\r\n]+)", data)
+                if start <= int(row[2]) < end]
+
+    sent = contacts(authority, "JKX_CLASH_SENT")
+    if [int(row[2]) for row in sent] != impacts:
+        raise RuntimeError(f"Clash send mismatch {sent} vs {impacts}")
+    for slot, owner in enumerate(peers):
+        received = contacts(owner, "JKX_CLASH")
+        if sent != received:
+            raise RuntimeError(f"Slot {slot} clash delivery {received} vs {sent}")
+        for _, _, _, point in received:
+            if not re.search(rf"SABER_HILT_SOUND .*sample=saber_block origin={re.escape(point)} duration=", owner):
+                raise RuntimeError(f"Slot {slot} missing block sound request at {point}")
+        shown = re.findall(r"JKX_CLASH_DRAW age=(\d+) point=([^\r\n]+)", owner)
+        draws = sum(int(age) < 100 and point == sent[0][3] for age, point in shown)
+        if not draws:
+            raise RuntimeError(f"Slot {slot} missing first clash flash at {sent[0][3]}")
+        print("Impact feedback", slot, received, "drawn frames", draws)
+
+
 def check_mutual_guard(authority, peers):
     clash = re.search(r"SABER_PLAYER_SWEEP t=(\d+) move=8 power=2 baseDamage=60\.00 .*guard=1", authority)
     if not clash:
         raise RuntimeError("No direct blade interception during a damaging cut")
     start = int(clash[1])
     end = start + 350
-    impacts = [int(t) for t in re.findall(r"SABER_CLASH t=(\d+)", authority) if start <= int(t) < end]
-    if impacts != [start]:
-        raise RuntimeError(f"Expected one impact at {start}, saw {impacts}")
+    check_clash_delivery(authority, peers, start, end)
     missing = []
     for slot, owner in enumerate(peers):
         corrected = re.findall(rf"JKX_RECOVERY slot={slot} strike=(\d+) local=(\d+) move=26 "

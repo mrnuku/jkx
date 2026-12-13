@@ -470,7 +470,7 @@ static int	  clashStarted = -1;
 static idVec3 clashPoint;
 
 void BladeClashEffect( const idVec3 &point ) {
-	clashStarted = gameLocal.time;
+	clashStarted = gameLocal.isClient ? gameLocal.realClientTime : gameLocal.time;
 	clashPoint	 = point;
 }
 
@@ -480,7 +480,7 @@ void ClearBladeClash( ) {
 
 // Outcast CG_SaberClashFlare starts 50 ms into a 150 ms shrinking flash.
 void DrawBladeClash( const renderView_t &view ) {
-	const int age = gameLocal.time - clashStarted;
+	const int age = ( gameLocal.isClient ? gameLocal.realClientTime : gameLocal.time ) - clashStarted;
 	if ( clashStarted < 0 || age < 0 || age >= 100 ) {
 		return;
 	}
@@ -498,6 +498,9 @@ void DrawBladeClash( const renderView_t &view ) {
 		320.0f * ( 1.0f - ( delta * view.viewaxis[ 1 ] ) / ( depth * idMath::Tan( DEG2RAD( view.fov_x * 0.5f ) ) ) );
 	const float y =
 		240.0f * ( 1.0f - ( delta * view.viewaxis[ 2 ] ) / ( depth * idMath::Tan( DEG2RAD( view.fov_y * 0.5f ) ) ) );
+	if ( gameLocal.isClient && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_CLASH_DRAW age=%d point=%s\n", age, clashPoint.ToString( 2 ) );
+	}
 	const float range	 = Min( delta.Length( ), 800.0f );
 	const float size	 = 600.0f * ( ( 100 - age ) / 150.0f ) * ( 2.35f - range / 400.0f );
 	const bool	viewport = renderSystem->GetUseUIViewportFor2D( );
