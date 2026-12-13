@@ -107,7 +107,8 @@ static const int JK2_LIGHTNING_START_ENERGY = 25;
 static const int JK2_LIGHTNING_TICK_COST	= 2;
 static const int JK2_LIGHTNING_TICK_MSEC	= 100;
 
-static idCVar selectedForcePower( "selectedForcePower", "push", CVAR_GAME | CVAR_ARCHIVE, "selected JK2 Force power" );
+static idCVar selectedForcePower( "selectedForcePower", "push", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO,
+								  "selected JK2 Force power" );
 
 const jk2ForceBinding_t JK2_FORCE_BINDINGS[] = {
 	{ "heal", "force_heal_level", JK2_FORCE_HEAL_IMPULSE, 0 },

@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
+#include "../gamesys/ForceBindings.h"
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/SaberClash.h"
@@ -2350,8 +2351,28 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	const int now = gameLocal.time;
 	UpdateMindTrickEnts( );
-	const bool grip		 = ( cmd.buttons & BUTTON_FORCE_GRIP ) != 0;
-	const bool lightning = ( cmd.buttons & BUTTON_FORCE_LIGHTNING ) != 0;
+	int buttons = cmd.buttons;
+	if ( ( buttons & BUTTON_FORCE ) && !( buttons & ( BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING ) ) ) {
+		const idDict *info		= GetUserInfo( );
+		const char	 *selection = IsLocalClient( ) ? cvarSystem->GetCVarString( "selectedForcePower" )
+								  : info		   ? info->GetString( "selectedForcePower", "push" )
+												   : "";
+		for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; i++ ) {
+			const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ i ];
+			if ( idStr::Icmp( selection, binding.name ) ) {
+				continue;
+			}
+			// Sustained powers follow the held button. Taps travel once through
+			// the same reliable impulse path as a directly bound power.
+			buttons |= binding.heldButton;
+			if ( binding.impulse >= 0 && IsLocalClient( ) && gameLocal.isNewFrame && !( oldButtons & BUTTON_FORCE ) ) {
+				cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "_impulse%d\n", binding.impulse ) );
+			}
+			break;
+		}
+	}
+	const bool grip		 = ( buttons & BUTTON_FORCE_GRIP ) != 0;
+	const bool lightning = ( buttons & BUTTON_FORCE_LIGHTNING ) != 0;
 	if ( predicted.handUntil > now || jkx::KnockedDown( predicted.hand ) ) {
 		usercmd.buttons &= ~BUTTON_ATTACK;
 		return;
