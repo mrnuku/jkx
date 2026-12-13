@@ -6,6 +6,7 @@
 #include "../weapon/SaberClash.h"
 #include "../weapon/ForcePresentation.h"
 #include "../ai/ActorShock.h"
+#include "../ai/PortableSentry.h"
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
 #include "../weapon/DeployedCharge.h"
@@ -25,8 +26,9 @@ static idCVar
 	d_rejectFirstForceImpulse( "d_rejectFirstForceImpulse", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
 							   "Reject the first reliable Force request per life on a prediction test server" );
 
-static idCVar d_rejectFirstInput( "d_rejectFirstInput", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
-								  "Reject the first jump and attack holds per life on the JKX prediction test server" );
+static idCVar d_rejectFirstInput(
+	"d_rejectFirstInput", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+	"Reject initial jump and attack holds and a first sentry impulse on the JKX prediction test server" );
 
 // Q4 already transmits the blaster and rocket inventory slots.
 static const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine",
@@ -102,6 +104,8 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteBits( medpac, 1 );
 	msg.WriteBits( binoculars, 1 );
 	msg.WriteBits( usingBinoculars, 1 );
+	msg.WriteBits( sentry, 1 );
+	msg.WriteBits( sentryDeployed, 1 );
 	msg.WriteBits( style.saberAnimLevel, 2 );
 	msg.WriteBits( style.saberCycleQueue, 2 );
 	msg.WriteBits( scope.active, 1 );
@@ -175,6 +179,8 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	medpac				  = msg.ReadBits( 1 ) != 0;
 	binoculars			  = msg.ReadBits( 1 ) != 0;
 	usingBinoculars		  = msg.ReadBits( 1 ) != 0;
+	sentry				  = msg.ReadBits( 1 ) != 0;
+	sentryDeployed		  = msg.ReadBits( 1 ) != 0;
 	style.saberAnimLevel  = msg.ReadBits( 2 );
 	style.saberCycleQueue = msg.ReadBits( 2 );
 	scope.active	= msg.ReadBits( 1 ) != 0;
@@ -266,6 +272,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	const int nextLife		  = predicted.life + 1;
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
+	predicted.sentryDeployed  = deployedSentry.GetEntity( ) != NULL;
 	spawnArgs.SetBool( "binoculars_active", false );
 	localSequence			  = 0;
 	dangerTime				  = 0;
@@ -391,6 +398,8 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		gameLocal.Printf( "JKX_ITEM_ACK slot=%d life=%d seq=%d medpac=%d hp=%d binoculars=%d active=%d\n", entityNumber,
 						  predicted.life, predicted.impulseSequence, int( predicted.medpac ), health,
 						  int( predicted.binoculars ), int( predicted.usingBinoculars ) );
+		gameLocal.Printf( "JKX_HOLDABLE_ACK slot=%d seq=%d sentry=%d deployed=%d\n", entityNumber,
+						  predicted.impulseSequence, int( predicted.sentry ), int( predicted.sentryDeployed ) );
 	}
 	if ( d_predictionLog.GetBool( ) && ( predicted.rejected.jump || predicted.rejected.attack ) ) {
 		gameLocal.Printf( "JKX_VETO slot=%d life=%d frame=%d jump=%d attack=%d\n", entityNumber, predicted.life,
@@ -1310,6 +1319,49 @@ bool jkxMultiplayerPlayer::SaberBusy( ) const {
 		   static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Phase( ) != jkxSaberMoveController::PHASE_NONE;
 }
 
+bool jkxMultiplayerPlayer::PickupSentry( ) {
+	if ( gameLocal.isClient || predicted.sentry || spectating || health <= 0 ) {
+		return false;
+	}
+	predicted.sentry = true;
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_SENTRY_PICKUP slot=%d life=%d time=%d active=%d\n", entityNumber, predicted.life,
+						  gameLocal.time, int( predicted.sentryDeployed ) );
+	}
+	return true;
+}
+
+void jkxMultiplayerPlayer::SentryRemoved( idEntity *sentry ) {
+	if ( deployedSentry.GetEntity( ) == sentry ) {
+		deployedSentry			 = NULL;
+		predicted.sentryDeployed = false;
+	}
+}
+
+void jkxMultiplayerPlayer::UseSentry( ) {
+	idVec3 origin;
+	bool   accepted =
+		jkx::CanUseSentry( predicted.sentry, predicted.sentryDeployed, !spectating && health > 0, IsInVehicle( ) ) &&
+		jkxPortableSentry::CheckPlacement( *this, origin );
+	if ( accepted && !gameLocal.isClient && predicted.impulseSequence == 1 && d_rejectFirstInput.GetBool( ) &&
+		 d_predictionLog.GetBool( ) && cvarSystem->GetCVarBool( "net_allowCheats" ) ) {
+		gameLocal.Printf( "JKX_SENTRY_REJECT slot=%d life=%d\n", entityNumber, predicted.life );
+		accepted = false;
+	}
+	if ( accepted && !gameLocal.isClient ) {
+		deployedSentry = jkxPortableSentry::PlaceMP( *this, origin );
+		accepted	   = deployedSentry.GetEntity( ) != NULL;
+	}
+	if ( accepted ) {
+		predicted.sentry		 = false;
+		predicted.sentryDeployed = true;
+	}
+	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+		gameLocal.Printf( "JKX_SENTRY_USE slot=%d accepted=%d carried=%d active=%d\n", entityNumber, int( accepted ),
+						  int( predicted.sentry ), int( predicted.sentryDeployed ) );
+	}
+}
+
 bool jkxMultiplayerPlayer::PickupBinoculars( ) {
 	if ( gameLocal.isClient || predicted.binoculars || spectating || health <= 0 ) {
 		return false;
@@ -1384,6 +1436,10 @@ void jkxMultiplayerPlayer::UseMedPack( ) {
 }
 
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
+	if ( impulse == jkx::useSentryImpulse ) {
+		UseSentry( );
+		return;
+	}
 	if ( impulse == jkx::useBinocularsImpulse ) {
 		UseBinoculars( );
 		return;

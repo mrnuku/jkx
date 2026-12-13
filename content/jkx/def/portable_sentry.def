@@ -5,6 +5,44 @@ model psgun {
 	anim idle models/jk2/psgun_idle.md5anim
 }
 
+entityDef item_sentry_gun {
+	"spawnclass" "idItem"
+	"model" "psgun"
+	"inv_carry" "1"
+	"inv_sentry" "1"
+	"mins" "-8 -8 0"
+	"maxs" "8 8 16"
+	"triggerbounds" "16 16 16"
+	"respawn" "60"
+	"def_sentry" "pas_mp"
+}
+
+entityDef pas_mp {
+	"inherit" "PAS"
+	"networkSync" "1"
+	"radius" "800"
+	"count" "40"
+	"def_projectile" "pas_projectile_mp"
+	"def_damage" "pas_explode_mp"
+}
+
+entityDef pas_projectile_mp {
+	"inherit" "pas_projectile"
+	"velocity" "2300 0 0"
+	"networkSync" "1"
+	"def_damage" "pas_damage_mp"
+}
+
+entityDef pas_damage_mp {
+	"inherit" "pas_damage"
+	"damage" "10"
+}
+
+entityDef pas_explode_mp {
+	"damage" "30"
+	"radius" "256"
+}
+
 entityDef PAS {
 	"spawnclass" "jkxPortableSentry"
 	"model" "psgun"

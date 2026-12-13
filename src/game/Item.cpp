@@ -901,6 +901,9 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return false;
 	}
 
+	if ( spawnArgs.GetBool( "inv_sentry" ) && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return static_cast<jkxMultiplayerPlayer *>( player )->PickupSentry( );
+	}
 	if ( spawnArgs.GetBool( "inv_binoculars" ) && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		return static_cast<jkxMultiplayerPlayer *>( player )->PickupBinoculars( );
 	}

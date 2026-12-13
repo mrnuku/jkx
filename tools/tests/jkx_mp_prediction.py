@@ -24,7 +24,7 @@ def practice_wall(x, y, z, side):
         for a, b, c, d in planes) + "}\n}\n"
 
 
-def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False):
+def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -39,6 +39,9 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     result = header + world.replace('"player" "player_pit"\n', '') + ''.join(lights)
     # Face both other corners regardless of the native spawn draw.
     starts = [(0, -48, 120), (0, 48, 240), (-80, 0, 0)] if fanout else [(0, -48, 90), (0, 48, 270)]
+    if sentry:
+        # Keep both players on the upper walkway, clear of the 184-unit drop.
+        starts = [(0, -64, 90), (0, 56, 270)]
     for i, (dx, offset, angle) in enumerate(starts):
         if walls == "front":
             angle = 0
@@ -47,6 +50,9 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
         result += ('{\n"classname" "info_player_deathmatch"\n'
                    f'"name" "duel_start_{i}"\n"origin" "{x+dx:g} {y+offset:g} {z:g}"\n'
                    f'"angle" "{angle}"\n' + '}\n')
+        if sentry:
+            result += ('{\n"classname" "item_sentry_gun"\n"respawn" "1"\n'
+                       f'"name" "pas_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
         if binoculars:
             result += ('{\n"classname" "item_binoculars"\n'
                        f'"name" "optics_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
@@ -730,8 +736,8 @@ def run(args):
     jobs = []
     try:
         rear = bool(args.rear and args.rear != "empty")
-        walls = "front" if args.charge_guard else args.acrobatics
-        arena_name = MAP + ("_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
+        walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
+        arena_name = MAP + ("_sentry_" + ("blocked" if args.sentry == "blocked" else "clear") if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
         if args.lock:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
@@ -739,7 +745,7 @@ def run(args):
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, args.fanout, args.bacta, args.binoculars == "pickup"))
+            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, args.fanout, args.bacta, args.binoculars == "pickup", args.sentry))
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
                                ["+dmap", "savePath", "noAAS", "shadowOpt", "1", arena_name, "+quit"])
@@ -753,7 +759,7 @@ def run(args):
                 shutil.move(file, directory / file.name)
         rank = (2 if args.guard == "mutual" or args.bacta else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
-                                          d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber),
+                                          d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber or args.sentry == "reject"),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
                              g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
@@ -1026,6 +1032,14 @@ def run(args):
             if args.reject:
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 1800\n"
                                                   "_impulse56\nwaitMsec 1400\necho PREDICT_END\n")
+            if args.sentry:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
+                if i == 1:
+                    (game / "sentry.cfg").write_text("waitMsec 100\nexec sentry.cfg\n")
+                    commands.extend(["exec sentry.cfg", "use_sentry", "waitMsec 2000", "use_sentry",
+                                     "waitMsec 2500", "disconnect"])
+                commands += ["waitMsec 5800", "echo PREDICT_END"]
+                (game / "actions.cfg").write_text("\n".join(commands + [""]))
             if args.binoculars:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1300",
                             "use_electrobinoculars", "waitMsec 1000", "_impulse1", "waitMsec 1300",
@@ -1135,6 +1149,11 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
+        if args.sentry:
+            game = OUT / "client1/jkx"
+            pending = game / "pending.cfg"
+            pending.write_text("echo SENTRY_START\n")
+            pending.replace(game / "sentry.cfg")
         if args.bacta:
             victim = OUT / "client1/jkx"
             pending = victim / "pending.cfg"
@@ -1428,6 +1447,48 @@ def run(args):
                         or (rise > 3) != (args.grip > 1)):
                     raise RuntimeError(f"Grip lift, recovery or damage failed {rise} {rows[-1]} expected {expected}")
                 print("Grip rise", rise, "HP", expected)
+            return
+        if args.sentry:
+            deployed = args.sentry != "blocked"
+            instance = None
+            minimum = None
+            for role in ("server", "client1", "client2"):
+                data = (OUT / role / "jkx/logs/prediction.log").read_text(errors="replace")
+                actions = re.findall(r"JKX_SENTRY_USE slot=0 accepted=(\d) carried=(\d) active=(\d)", data)
+                # The one-second pickup respawns beneath the player before deployment.
+                # A second item may be carried, but not deployed while the first is live.
+                expected = ([("1", "0", "1"), ("0", "1", "1")] if deployed else [("0", "1", "0")] * 2)
+                if args.sentry == "reject":
+                    first = ("0", "1", "0") if role == "server" else ("1", "0", "1")
+                    expected = [first, ("1", "0", "1")]
+                    if role == "server" and data.count("JKX_SENTRY_REJECT slot=0") != 1:
+                        raise RuntimeError("Missing server veto")
+                if actions != ([] if role == "client2" else expected):
+                    raise RuntimeError(f"Sentry {role} requests {actions}")
+                placed = re.findall(r"JKX_SENTRY_SPAWN id=(\d+) owner=0", data)
+                if role == "server":
+                    instance = placed
+                if len(placed) != int(deployed) or placed != instance:
+                    raise RuntimeError(f"Sentry {role} instances {placed}")
+                if role != "server" and ("JKX_SENTRY_FIRE" in data or "JKX_SENTRY_CREATE" in data):
+                    raise RuntimeError(f"Client executed sentry gameplay in {role}")
+                if role == "server" and deployed:
+                    if data.count("JKX_SENTRY_CREATE") != 1 or "JKX_SENTRY_FIRE target=1" not in data:
+                        raise RuntimeError("Missing server placement or fire")
+                    if "JKX_SENTRY_REMOVE reason=owner" not in data:
+                        raise RuntimeError("Sentry outlived its owner")
+                if role != "server":
+                    ack = re.findall(r"JKX_HOLDABLE_ACK slot=0 seq=\d+ sentry=(\d) deployed=(\d)", data)
+                    if ack != [("1", str(int(args.sentry == "clear"))), ("1", str(int(deployed)))]:
+                        raise RuntimeError(f"Sentry acknowledgements {ack}")
+                if role != "client1":
+                    hp = [int(x) for x in re.findall(r"JKX_MOVE client=1 .*?hp=(\d+)", data)]
+                    if role == "server" and hp:
+                        minimum = min(hp)
+                    if not hp or (min(hp) < 100) != deployed or min(hp) != minimum:
+                        raise RuntimeError(f"Sentry health {role} {min(hp, default=None)}")
+                    print(role, "target health", min(hp))
+                print(role, "sentry", actions, placed)
             return
         if args.binoculars:
             carried = int(args.binoculars == "pickup")
@@ -2191,6 +2252,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
+    scenario.add_argument("--sentry", choices=["clear", "blocked", "reject"])
     scenario.add_argument("--binoculars", choices=["pickup", "empty"])
     scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
@@ -2229,7 +2291,7 @@ if __name__ == "__main__":
         parser.error("--last-alt requires --empty 8")
     if args.lunge and args.clients != 1:
         parser.error("--lunge checks unobstructed single-client movement")
-    if args.bacta or args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
+    if args.sentry or args.bacta or args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
     if args.charge_guard:
         if args.clients != 1:

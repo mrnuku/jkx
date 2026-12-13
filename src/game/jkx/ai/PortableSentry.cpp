@@ -1,9 +1,54 @@
 #include "../../Game_local.h"
 #include "PortableSentry.h"
 #include "../../Projectile.h"
+#include "../mp/Player.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxPortableSentry )
 END_CLASS
+
+jkxPortableSentry::~jkxPortableSentry( ) {
+	if ( GetPhysics( ) == &body ) {
+		SetPhysics( NULL );
+	}
+}
+
+bool jkxPortableSentry::CheckPlacement( idPlayer &player, idVec3 &origin ) {
+	// G_ItemUsable tests the full approach including 16 units beyond the deploy point.
+	const idVec3 forward = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
+	idVec3		 start	 = player.GetPhysics( )->GetOrigin( );
+	start.z += player.GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+	origin = start + forward * 64.0f;
+	trace_t		   trace;
+	const idBounds bounds( idVec3( -8, -8, 0 ), idVec3( 8, 8, 24 ) );
+	gameLocal.TraceBounds( &player, trace, start, origin + forward * 16.0f, bounds, MASK_PLAYERSOLID, &player );
+	const idTraceModel hull( bounds );
+	const idClipModel  clip( hull );
+	return trace.fraction == 1.0f &&
+		   !gameLocal.Contents( &player, start, &clip, mat3_identity, MASK_PLAYERSOLID, &player );
+}
+
+jkxPortableSentry *jkxPortableSentry::PlaceMP( idPlayer &player, const idVec3 &origin ) {
+	if ( gameLocal.isClient ) {
+		return NULL;
+	}
+	idDict args;
+	args.SetVector( "origin", origin );
+	args.Set( "title", jkx::GameTitleName( player.GetGameTitle( ) ) );
+	idEntity *entity = gameLocal.SpawnEntityDef( "pas_mp", &args );
+	if ( !entity || !entity->IsType( jkxPortableSentry::Type ) ) {
+		return NULL;
+	}
+	jkxPortableSentry *sentry = static_cast<jkxPortableSentry *>( entity );
+	sentry->SetInstance( player.GetInstance( ) );
+	sentry->owner	  = &player;
+	sentry->ownerTeam = player.team;
+	sentry->StartSound( "snd_startup", SND_CHANNEL_BODY, 0, true, NULL );
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_SENTRY_CREATE time=%d origin=%s\n", gameLocal.time, origin.ToString( 2 ) );
+		gameLocal.Printf( "JKX_SENTRY_SPAWN id=%d owner=%d\n", sentry->entityNumber, player.entityNumber );
+	}
+	return sentry;
+}
 
 bool jkxPortableSentry::Place( idPlayer &player ) {
 	idVec3 origin = player.GetPhysics( )->GetOrigin( );
@@ -42,10 +87,23 @@ void jkxPortableSentry::Spawn( ) {
 	}
 	health		  = spawnArgs.GetInt( "health", "50" );
 	fl.takedamage = true;
-	GetPhysics( )->SetClipBox( idBounds( idVec3( -8, -8, 0 ), idVec3( 8, 8, 18 ) ), 1.0f );
-	GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_PROJECTILECLIP );
+	if ( gameLocal.isMultiplayer ) {
+		const idBounds bounds( idVec3( -8, -8, 0 ), idVec3( 8, 8, 24 ) );
+		body.SetSelf( this );
+		body.SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
+		body.SetOrigin( GetPhysics( )->GetOrigin( ) );
+		body.SetGravity( gameLocal.GetGravity( ) );
+		body.SetClipMask( MASK_PLAYERSOLID );
+		body.SetContents( CONTENTS_SOLID );
+		SetPhysics( &body );
+		body.Activate( );
+		expireTime = gameLocal.time + 60000;
+	} else {
+		GetPhysics( )->SetClipBox( idBounds( idVec3( -8, -8, 0 ), idVec3( 8, 8, 18 ) ), 1.0f );
+		GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_PROJECTILECLIP );
+	}
 	animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( "packed" ), gameLocal.time, 0 );
-	deployAt	  = gameLocal.time + 1000;
+	deployAt	  = gameLocal.time + ( gameLocal.isMultiplayer ? 100 : 1000 );
 	uprightOrigin = GetPhysics( )->GetOrigin( );
 	uprightAngles = GetPhysics( )->GetAxis( ).ToAngles( );
 	BecomeActive( TH_THINK );
@@ -92,7 +150,9 @@ idActor *jkxPortableSentry::FindEnemy( const idVec3 &muzzle ) {
 			continue;
 		}
 		idActor *actor = static_cast<idActor *>( ent );
-		if ( deployer && actor->team == deployer->team ) {
+		if ( actor == deployer || actor->GetInstance( ) != GetInstance( ) ||
+			 ( deployer && ( !gameLocal.isMultiplayer || gameLocal.IsTeamGame( ) ) &&
+			   actor->team == deployer->team ) ) {
 			continue;
 		}
 		idVec3 actorOrigin = actor->GetPhysics( )->GetOrigin( );
@@ -120,12 +180,24 @@ void jkxPortableSentry::Fire( const idVec3 &position, const idVec3 &direction ) 
 		return;
 	}
 	idProjectile *bolt = static_cast<idProjectile *>( entity );
-	bolt->Create( this, position, direction );
+	bolt->Create( gameLocal.isMultiplayer ? static_cast<idEntity *>( owner.GetEntity( ) ) : this, position, direction );
 	bolt->Launch( position, direction, vec3_origin );
+	if ( gameLocal.isMultiplayer && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_SENTRY_FIRE target=%d ammo=%d time=%d\n", enemy.GetEntity( )->entityNumber, count,
+						  gameLocal.time );
+	}
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "PAS_FIRE t=%d target=%s ammo=%d muzzle=%s dir=%s\n", gameLocal.time,
 						  enemy.GetEntity( )->GetName( ), count, position.ToString( 2 ), direction.ToString( 3 ) );
 	}
+}
+
+void jkxPortableSentry::ApplyAim( ) {
+	const idMat3 heading = idAngles( 0, yaw, 0 ).ToMat3( );
+	animator.SetJointAxis( animator.GetJointHandle( "bone_hinge" ), JOINTMOD_WORLD, heading );
+	const idMat3 incline = heading.Transpose( ) * idAngles( pitch, 0, 0 ).ToMat3( ) * heading;
+	animator.SetJointAxis( animator.GetJointHandle( "Bone_barrel" ), JOINTMOD_WORLD, incline );
+	animator.SetJointAxis( animator.GetJointHandle( "Bone_gback" ), JOINTMOD_WORLD, incline );
 }
 
 void jkxPortableSentry::Track( ) {
@@ -172,11 +244,7 @@ void jkxPortableSentry::Track( ) {
 	if ( idMath::Fabs( tilt ) > 0.25f ) {
 		pitch = idMath::AngleNormalize180( pitch + idMath::ClampFloat( -4, 4, tilt ) );
 	}
-	const idMat3 heading = idAngles( 0, yaw, 0 ).ToMat3( );
-	animator.SetJointAxis( animator.GetJointHandle( "bone_hinge" ), JOINTMOD_WORLD, heading );
-	const idMat3 incline = heading.Transpose( ) * idAngles( pitch, 0, 0 ).ToMat3( ) * heading;
-	animator.SetJointAxis( animator.GetJointHandle( "Bone_barrel" ), JOINTMOD_WORLD, incline );
-	animator.SetJointAxis( animator.GetJointHandle( "Bone_gback" ), JOINTMOD_WORLD, incline );
+	ApplyAim( );
 	if ( target && attackDebounce < now && gameLocal.random.RandomFloat( ) > 0.3f ) {
 		--count;
 		if ( count && ReadMuzzle( muzzle, forward ) ) {
@@ -187,7 +255,134 @@ void jkxPortableSentry::Track( ) {
 	}
 }
 
+void jkxPortableSentry::RemoveMP( bool explode ) {
+	if ( removing || gameLocal.isClient ) {
+		return;
+	}
+	removing		= true;
+	fl.takedamage	= false;
+	idActor *player = owner.GetEntity( );
+	if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( player )->SentryRemoved( this );
+	}
+	if ( explode ) {
+		gameLocal.RadiusDamage( body.GetOrigin( ), this, player, this, this, spawnArgs.GetString( "def_damage" ) );
+	}
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_SENTRY_REMOVE reason=%s id=%d\n", explode ? "destroyed" : "owner", entityNumber );
+	}
+	PostEventMS( &EV_Remove, 0 );
+}
+
+void jkxPortableSentry::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( gameLocal.isMultiplayer ) {
+		RemoveMP( true );
+		return;
+	}
+	idAnimatedEntity::Killed( inflictor, attacker, damage, dir, location );
+}
+
+void jkxPortableSentry::ThinkMP( ) {
+	idActor *player = owner.GetEntity( );
+	if ( !player || player->team != ownerTeam || player->GetInstance( ) != GetInstance( ) ||
+		 ( player->IsType( idPlayer::Type ) && static_cast<idPlayer *>( player )->spectating ) ) {
+		RemoveMP( false );
+		return;
+	}
+	const int now = gameLocal.time;
+	if ( shuttingDown ) {
+		if ( now >= expireTime ) {
+			RemoveMP( true );
+		}
+		return;
+	}
+	if ( now < nextTrack || now < deployAt ) {
+		return;
+	}
+	nextTrack = now + 100;
+	if ( deployAt ) {
+		animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( "deploy" ), now, 0 );
+		deployAt = 0;
+		return;
+	}
+	uprightOrigin		= body.GetOrigin( );
+	const idVec3 muzzle = uprightOrigin + idVec3( 0, 0, 24 );
+	idActor		*target = enemy.GetEntity( );
+	if ( target &&
+		 ( target->health <= 0 || target->IsHidden( ) || target->GetInstance( ) != GetInstance( ) ||
+		   ( gameLocal.IsTeamGame( ) && target->team == ownerTeam ) || !Visible( *target, muzzle, false ) ) ) {
+		target = NULL;
+		enemy  = NULL;
+	}
+	if ( !target ) {
+		target = FindEnemy( muzzle );
+		enemy  = target;
+		if ( target && attackDebounce + 100 < now ) {
+			attackDebounce = now + 900 + gameLocal.random.RandomInt( 201 );
+		}
+	}
+	if ( target && now <= expireTime ) {
+		idVec3 direction = target->GetPhysics( )->GetOrigin( ) - muzzle;
+		direction.z += target->GetPhysics( )->GetBounds( )[ 0 ].z + 48.0f;
+		if ( direction.Normalize( ) > 0.0f ) {
+			const idAngles desired = direction.ToAngles( );
+			yaw					   = desired.yaw;
+			pitch				   = desired.pitch;
+			ApplyAim( );
+			if ( attackDebounce < now ) {
+				--count;
+				if ( count > 0 ) {
+					Fire( muzzle + direction * 16.0f, direction );
+					attackDebounce = now + 200;
+				}
+			}
+		}
+	}
+	if ( !count || now > expireTime ) {
+		shuttingDown = true;
+		expireTime	 = now + 2000;
+		StartSound( "snd_shutdown", SND_CHANNEL_BODY, 0, true, NULL );
+	}
+}
+
+void jkxPortableSentry::WriteToSnapshot( idBitMsgDelta &msg ) const {
+	body.WriteToSnapshot( msg );
+	msg.WriteLong( owner.GetSpawnId( ) );
+	msg.WriteLong( deployAt );
+	msg.WriteFloat( yaw );
+	msg.WriteFloat( pitch );
+}
+
+void jkxPortableSentry::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	body.ReadFromSnapshot( msg );
+	const int ownerId  = msg.ReadLong( );
+	const int deadline = msg.ReadLong( );
+	yaw				   = msg.ReadFloat( );
+	pitch			   = msg.ReadFloat( );
+	if ( msg.IsReadOverflowed( ) ) {
+		return;
+	}
+	owner.SetSpawnId( ownerId );
+	if ( !received && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_SENTRY_SPAWN id=%d owner=%d\n", entityNumber, ownerId & ( MAX_GENTITIES - 1 ) );
+	}
+	if ( !deadline && ( !received || deployAt ) ) {
+		animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( "deploy" ), gameLocal.time, 0 );
+	}
+	received = true;
+	deployAt = deadline;
+	ApplyAim( );
+	UpdateVisuals( );
+}
+
 void jkxPortableSentry::Think( ) {
+	if ( gameLocal.isMultiplayer ) {
+		if ( !gameLocal.isClient && !removing ) {
+			ThinkMP( );
+		}
+		idAnimatedEntity::Think( );
+		return;
+	}
 	if ( toppleAt >= 0 ) {
 		const float fraction = idMath::ClampFloat( 0.0f, 1.0f, ( gameLocal.time - toppleAt ) / 250.0f );
 		SetOrigin( uprightOrigin + idVec3( 0, 0, 12.0f * fraction ) );

@@ -4,6 +4,12 @@ class jkxPortableSentry : public idAnimatedEntity {
 public:
 	CLASS_PROTOTYPE( jkxPortableSentry );
 
+	~jkxPortableSentry( ) override;
+	static bool CheckPlacement( idPlayer &player, idVec3 &origin );
+	static jkxPortableSentry *PlaceMP( idPlayer &player, const idVec3 &origin );
+	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
+	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	static bool Place( idPlayer &player );
 	void Spawn( );
 	void Think( ) override;
@@ -20,6 +26,15 @@ public:
 	}
 
 private:
+	void ApplyAim( );
+	void ThinkMP( );
+	void RemoveMP( bool explode );
+	idPhysics_RigidBody body;
+	int					ownerTeam	 = 0;
+	int					expireTime	 = 0;
+	bool				shuttingDown = false;
+	bool				received	 = false;
+	bool				removing	 = false;
 	bool ReadMuzzle( idVec3 &origin, idVec3 &direction );
 	void Track( );
 	idActor *FindEnemy( const idVec3 &muzzle );
