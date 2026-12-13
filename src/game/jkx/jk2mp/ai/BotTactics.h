@@ -2,6 +2,44 @@
 
 // Raven ai_main.c. Slot numbers here are JKX inventory slots.
 namespace jkx {
+constexpr int WPFLAG_JUMP			  = 0x10;
+constexpr int WPFLAG_DUCK			  = 0x20;
+constexpr int WPFLAG_SNIPEORCAMPSTAND = 0x800;
+constexpr int WPFLAG_SNIPEORCAMP	  = 0x2000;
+
+enum class campPose_t {
+	none,
+	stand,
+	crouch
+};
+
+constexpr bool CanCampWithWeapon( int weapon ) {
+	return weapon >= 0 && weapon != 2 && weapon != 12;
+}
+
+constexpr campPose_t CampPose( int flags, int camper, bool enabled, bool retreat, int weapon, int previous ) {
+	// Raven checks the previous point's nonzero index, even on a valid trail.
+	if ( !enabled || !camper || ( camper != 2 && !retreat ) || !CanCampWithWeapon( weapon ) || previous <= 0 ) {
+		return campPose_t::none;
+	}
+	if ( flags & WPFLAG_SNIPEORCAMPSTAND ) {
+		return campPose_t::stand;
+	}
+	return flags & WPFLAG_SNIPEORCAMP ? campPose_t::crouch : campPose_t::none;
+}
+
+constexpr int CampDeadline( int now, int draw ) {
+	return now + 30000 + draw;
+}
+
+constexpr bool ContinueCamping( int now, int until, bool visible, bool enabled, int weapon ) {
+	return enabled && !visible && until >= now && CanCampWithWeapon( weapon );
+}
+
+constexpr bool BotMayHeal( int health, int rank, int energy, bool enemy, bool camping ) {
+	return health < 50 && energy > 25 && ( rank > 1 || ( rank == 1 && !enemy && camping ) );
+}
+
 constexpr int WPFLAG_NOVIS		 = 0x400;
 constexpr int WPFLAG_WAITFORFUNC = 0x1000;
 constexpr int WPFLAG_NOMOVEFUNC	 = 0x200000;

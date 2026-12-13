@@ -497,32 +497,32 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`BotAI_GetEntityState`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L361) | Open | — | No verified FFA equivalent assigned. |
 | [`BotAI_GetSnapshotEntity`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L378) | Open | — | No verified FFA equivalent assigned. |
 | [`BotEntityInfo`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L397) | Open | — | No verified FFA equivalent assigned. |
-| [`NumBots`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | Native | [`rvBotManager::NumBots`](../../src/game/bots/Bot.cpp#L11289) | Native server counts allocated bot slots. |
+| [`NumBots`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | Native | [`rvBotManager::NumBots`](../../src/game/bots/Bot.cpp#L11294) | Native server counts allocated bot slots. |
 | [`AngleDifference`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L415) | Open | — | No verified FFA equivalent assigned. |
 | [`BotChangeViewAngle`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L433) | Open | — | No verified FFA equivalent assigned. |
-| [`BotChangeViewAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L460) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126) | Combat turn rate and limit use personality values. Idle facing uses Q4. |
+| [`BotChangeViewAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L460) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L128) | Combat turn rate and limit use personality values. Idle facing uses Q4. |
 | [`BotInputToUserCommand`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L512) | Partial | [`rvBot::ApplyMove`](../../src/game/bots/Bot.cpp#L5517) | Native movement and JKX impulse edges share one player command. Button coverage remains partial. |
 | [`BotUpdateInput`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L608) | Partial | [`rvBot::Think`](../../src/game/bots/Bot.cpp#L10224) | One tactical command per active slot. Native traversal owns movement. |
 | [`BotAIRegularUpdate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L637) | Open | — | No verified FFA equivalent assigned. |
 | [`RemoveColorEscapeSequences`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L649) | Open | — | No verified FFA equivalent assigned. |
-| [`BotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L671) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126) | Supported FFA decisions execute per command. Team and special-mode routing deferred. |
+| [`BotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L671) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L128) | Supported FFA decisions execute per command. Team and special-mode routing deferred. |
 | [`BotScheduleBotThink`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L753) | Open | — | No verified FFA equivalent assigned. |
 | [`PlayersInGame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L768) | Open | — | No verified FFA equivalent assigned. |
-| [`BotAISetupClient`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L794) | Partial | [`rvBotManager::AddBot`](../../src/game/bots/Bot.cpp#L11556) | Native client allocation resolves a converted personality by name. |
-| [`BotAIShutdownClient`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L865) | Native | [`rvBotManager::OnClientDisconnect`](../../src/game/bots/Bot.cpp#L12015) | Q4 releases client ownership. |
+| [`BotAISetupClient`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L794) | Partial | [`rvBotManager::AddBot`](../../src/game/bots/Bot.cpp#L11561) | Native client allocation resolves a converted personality by name. |
+| [`BotAIShutdownClient`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L865) | Native | [`rvBotManager::OnClientDisconnect`](../../src/game/bots/Bot.cpp#L12020) | Q4 releases client ownership. |
 | [`BotResetState`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L898) | Partial | [`jkxBot::Reset`](../../src/game/jkx/mp/ai/Bot.cpp#L10) | Clears command and timer state on spawn. Personality persists separately. |
-| [`BotAILoadMap`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L940) | Partial | [`jkxBotRoute::LoadPathData`](../../src/game/jkx/jk2mp/BotRoute.cpp#L346) | Reads converted trail entities on the native map. |
+| [`BotAILoadMap`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L940) | Partial | [`jkxBotRoute::LoadPathData`](../../src/game/jkx/jk2mp/BotRoute.cpp#L433) | Reads converted trail entities on the native map. |
 | [`OrgVisible`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L954) | Open | — | No verified FFA equivalent assigned. |
-| [`WPOrgVisible`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L968) | Partial | [`WPOrgVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L214) | Native solid traces distinguish owner and hostile shield fields in FFA. Team exemptions remain outside this mode. |
-| [`OrgVisibleBox`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L999) | Native | [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L50) | Native swept bounds and PVS checks select a recovery point. |
-| [`CheckForFunc`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1013) | Partial | [`CheckForFunc`](../../src/game/jkx/jk2mp/BotRoute.cpp#L207) | Native mover and binary mover classes stand in for the retail func prefix below the waypoint. |
-| [`GetNearestVisibleWP`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1045) | Partial | [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L50) | Uses PVS and swept bounds within the appropriate radius. Check moving blockers. |
-| [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089) | Partial | [`PassWayCheck`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L38) | Tests the next point's direction and rank above a 64-unit rise. Automatic jump classification remains open. |
-| [`TotalTrailDistance`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1115) | Decision | [`TotalTrailDistance`](../../src/game/jkx/jk2mp/BotRoute.cpp#L126) | Sums successive lengths and rejects travel against one-way flags. |
-| [`CheckForShorterRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1179) | Partial | [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L140) | Tests directed links and improvement relative to the remaining trail. Native path acceptance required. |
-| [`WPConstantRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263) | Partial | [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L273) | Visibility, travel deadlines and mover waits feed native command execution. Jump preparation remains partial. |
+| [`WPOrgVisible`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L968) | Partial | [`WPOrgVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L222) | Native solid traces distinguish owner and hostile shield fields in FFA. Team exemptions remain outside this mode. |
+| [`OrgVisibleBox`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L999) | Native | [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L58) | Native swept bounds and PVS checks select a recovery point. |
+| [`CheckForFunc`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1013) | Partial | [`CheckForFunc`](../../src/game/jkx/jk2mp/BotRoute.cpp#L215) | Native mover and binary mover classes stand in for the retail func prefix below the waypoint. |
+| [`GetNearestVisibleWP`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1045) | Partial | [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L58) | Uses PVS and swept bounds within the appropriate radius. Check moving blockers. |
+| [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089) | Partial | [`PassWayCheck`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L76) | Tests the next point's direction and rank above a 64-unit rise. Automatic jump classification remains open. |
+| [`TotalTrailDistance`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1115) | Decision | [`TotalTrailDistance`](../../src/game/jkx/jk2mp/BotRoute.cpp#L134) | Sums successive lengths and rejects travel against one-way flags. |
+| [`CheckForShorterRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1179) | Partial | [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L148) | Tests directed links and improvement relative to the remaining trail. Native path acceptance required. |
+| [`WPConstantRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263) | Partial | [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L352) | Visibility, travel deadlines, duck flags and mover waits feed native commands. Force jump preparation remains partial. |
 | [`BotCTFGuardDuty`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1341) | Missing | — | Deferred flag defense. |
-| [`WPTouchRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1357) | Partial | [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L273) | Touch advances the ordered trail or selects a shortcut. Ordinary arrival delays acquisition by 3500 ms. Hazard escape, camping and jump flags remain open. |
+| [`WPTouchRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1357) | Partial | [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L352) | Touch advances ordered or shortcut legs and requests ordinary jumps. UpdateCamp owns stance, aim and duration. Hazard escape remains open. |
 | [`MoveTowardIdealAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1448) | Open | — | No verified FFA equivalent assigned. |
 | [`BotTrace_Strafe`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1459) | Open | — | No verified FFA equivalent assigned. |
 | [`BotTrace_Jump`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1539) | Open | — | No verified FFA equivalent assigned. |
@@ -530,13 +530,13 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`PassStandardEnemyChecks`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1652) | Partial | [`jkxBotCombat::ScanForEnemies`](../../src/game/jkx/jk2mp/ai/BotCombat.cpp#L10) | Filters self, inactive, protected, disconnected and separate instances. FFA only. |
 | [`BotDamageNotification`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1770) | Open | — | No verified FFA equivalent assigned. |
 | [`BotCanHear`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1842) | Partial | [`jkxBotCombat::ScanForEnemies`](../../src/game/jkx/jk2mp/ai/BotCombat.cpp#L10) | Uses Q4 noise ages and range with Mind Trick reduction. Event thresholds differ. |
-| [`UpdateEventTracker`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1909) | Native | [`rvBotManager::RecordNoise`](../../src/game/bots/Bot.cpp#L12711) | Uses native multiplayer noise records. |
+| [`UpdateEventTracker`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1909) | Native | [`rvBotManager::RecordNoise`](../../src/game/bots/Bot.cpp#L12716) | Uses native multiplayer noise records. |
 | [`InFieldOfVision`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1929) | Partial | [`jkxBotCombat::ScanForEnemies`](../../src/game/jkx/jk2mp/ai/BotCombat.cpp#L10) | Initial yaw and pitch checks, with hearing and retention exceptions. |
 | [`PassLovedOneCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1971) | Partial | [`jkxBotPersonality::PassLovedOneCheck`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L105) | Attachment exclusions are implemented for FFA. |
 | [`ScanForEnemies`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2028) | Partial | [`jkxBotCombat::ScanForEnemies`](../../src/game/jkx/jk2mp/ai/BotCombat.cpp#L10) | Retention and target switching use visibility, distance and current spawn identity. |
 | [`WaitingForNow`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2116) | Open | — | No verified FFA equivalent assigned. |
-| [`BotGetWeaponRange`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2156) | Partial | [`GetIdealDestination`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L69) | Maps inventory slots to melee, medium and long separation distances. |
-| [`BotIsAChickenWuss`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2191) | Partial | [`BotIsAChickenWuss`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L107) | FFA health, specialist, Bryar and saber proximity gates. Level exemptions remain. |
+| [`BotGetWeaponRange`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2156) | Partial | [`GetIdealDestination`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L71) | Maps inventory slots to melee, medium and long separation distances. |
+| [`BotIsAChickenWuss`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2191) | Partial | [`BotIsAChickenWuss`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L145) | FFA health, specialist, Bryar and saber proximity gates. Level exemptions remain. |
 | [`GetNearestBadThing`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2258) | Missing | — | No equivalent threat search for nearby placed explosives. |
 | [`BotDefendFlag`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2369) | Open | — | No verified FFA equivalent assigned. |
 | [`BotGetEnemyFlag`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2402) | Open | — | No verified FFA equivalent assigned. |
@@ -552,21 +552,21 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`Saga_CountTeammates`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3083) | Open | — | No verified FFA equivalent assigned. |
 | [`SagaTakesPriority`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3107) | Open | — | No verified FFA equivalent assigned. |
 | [`JMTakesPriority`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3273) | Open | — | No verified FFA equivalent assigned. |
-| [`BotHasAssociated`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3347) | Partial | [`BotHasAssociated`](../../src/game/jkx/jk2mp/BotRoute.cpp#L95) | Filters hidden items, ownership and ammo. Item thresholds need comparison. |
-| [`GetBestIdleGoal`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3403) | Partial | [`GetBestIdleGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L162) | Scores eligible items against trail cost. Camper type 2 skips random roaming. Native fallback selection differs. |
-| [`GetIdealDestination`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3467) | Partial | [`GetIdealDestination`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L69) | Separates retreat from pursuit and roaming. Direction hold is approximate. |
+| [`BotHasAssociated`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3347) | Partial | [`BotHasAssociated`](../../src/game/jkx/jk2mp/BotRoute.cpp#L103) | Filters hidden items, ownership and ammo. Item thresholds need comparison. |
+| [`GetBestIdleGoal`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3403) | Partial | [`GetBestIdleGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L170) | Scores eligible items against trail cost. Camper type 2 skips random roaming. Native fallback selection differs. |
+| [`GetIdealDestination`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3467) | Partial | [`GetIdealDestination`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L71) | Separates retreat from pursuit and roaming. Direction hold is approximate. |
 | [`CommanderBotCTFAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3743) | Open | — | No verified FFA equivalent assigned. |
 | [`CommanderBotSagaAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3908) | Open | — | No verified FFA equivalent assigned. |
 | [`BotDoTeamplayAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3973) | Open | — | No verified FFA equivalent assigned. |
 | [`CommanderBotTeamplayAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3987) | Open | — | No verified FFA equivalent assigned. |
 | [`CommanderBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4080) | Open | — | No verified FFA equivalent assigned. |
-| [`MeleeCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4096) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126) | Baton has a short-range input path. Full melee footwork open. |
-| [`SaberCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4180) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126) | Player controller owns contact and playback. Bot distance and throw requests are partial. |
-| [`BotWeaponCanLead`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4375) | Decision | [`BotWeaponCanLead`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L62) | Per-slot factors selected for supported weapons. Zero disables lead. |
-| [`BotAimLeading`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4411) | Partial | [`BotAimLeading`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L92) | Uses capped velocity sum and normalized Q4 velocity. Aim point follows native visibility samples. |
-| [`BotAimOffsetGoalAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4490) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126) | Profile spread and revenge scale apply. Timing remains approximate. |
-| [`ShouldSecondaryFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4606) | Partial | [`ShouldSecondaryFire`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L85) | Range and charge thresholds exercised. Last valid lock handling differs. |
-| [`CombatBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4686) | Partial | [`CombatBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L102) | Submits primary and secondary commands. Explosive threat handling incomplete. |
+| [`MeleeCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4096) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L128) | Baton has a short-range input path. Full melee footwork open. |
+| [`SaberCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4180) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L128) | Player controller owns contact and playback. Bot distance and throw requests are partial. |
+| [`BotWeaponCanLead`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4375) | Decision | [`BotWeaponCanLead`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L100) | Per-slot factors selected for supported weapons. Zero disables lead. |
+| [`BotAimLeading`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4411) | Partial | [`BotAimLeading`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L94) | Uses capped velocity sum and normalized Q4 velocity. Aim point follows native visibility samples. |
+| [`BotAimOffsetGoalAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4490) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L128) | Profile spread and revenge scale apply. Timing remains approximate. |
+| [`ShouldSecondaryFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4606) | Partial | [`ShouldSecondaryFire`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L123) | Range and charge thresholds exercised. Last valid lock handling differs. |
+| [`CombatBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4686) | Partial | [`CombatBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L104) | Submits primary and secondary commands. Explosive threat handling incomplete. |
 | [`BotFallbackNavigation`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4826) | Native | [`rvBot::RecoverToNavMesh`](../../src/game/bots/Bot.cpp#L2921) | Q4 handles recovery onto the navigation mesh. |
 | [`BotTryAnotherWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4869) | Open | — | No verified FFA equivalent assigned. |
 | [`BotWeaponSelectable`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4902) | Partial | [`jkxBotCombat::BotSelectIdealWeapon`](../../src/game/jkx/jk2mp/ai/BotCombat.cpp#L81) | Ownership and ammunition filter choices. |
@@ -586,13 +586,13 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`BotReplyGreetings`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5397) | Open | — | No verified FFA equivalent assigned. |
 | [`CTFFlagMovement`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5425) | Open | — | No verified FFA equivalent assigned. |
 | [`BotCheckDetPacks`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5503) | Missing | — | No intentional detpack trap decision. |
-| [`BotUseInventoryItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5556) | Partial | [`UseInventoryItem`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L13) | Shared player impulses for medpac, seeker, shield and sentry. Full use arbitration open. |
+| [`BotUseInventoryItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5556) | Partial | [`UseInventoryItem`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L14) | Shared player impulses for medpac, seeker, shield and sentry. Full use arbitration open. |
 | [`BotSurfaceNear`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5600) | Open | — | No verified FFA equivalent assigned. |
 | [`BotWeaponBlockable`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5621) | Open | — | No verified FFA equivalent assigned. |
-| [`StandardBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5647) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126) | FFA combat and navigation have one tactical owner. Other modes deferred. |
-| [`BotAIStartFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L6935) | Native | [`rvBotManager::Think`](../../src/game/bots/Bot.cpp#L12955) | Native server invokes active bots per frame. |
-| [`BotAISetup`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L7005) | Native | [`rvBotManager::Init`](../../src/game/bots/Bot.cpp#L10527) | Native manager lifetime. |
-| [`BotAIShutdown`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L7047) | Native | [`rvBotManager::Shutdown`](../../src/game/bots/Bot.cpp#L10574) | Native manager shutdown. |
+| [`StandardBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5647) | Partial | [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L128) | FFA combat and navigation have one tactical owner. Other modes deferred. |
+| [`BotAIStartFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L6935) | Native | [`rvBotManager::Think`](../../src/game/bots/Bot.cpp#L12960) | Native server invokes active bots per frame. |
+| [`BotAISetup`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L7005) | Native | [`rvBotManager::Init`](../../src/game/bots/Bot.cpp#L10532) | Native manager lifetime. |
+| [`BotAIShutdown`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L7047) | Native | [`rvBotManager::Shutdown`](../../src/game/bots/Bot.cpp#L10579) | Native manager shutdown. |
 
 ## ai_util
 
@@ -639,10 +639,10 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`CalculatePaths`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1261) | Open | — | No verified FFA equivalent assigned. |
 | [`GetObjectThatTargets`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1347) | Open | — | No verified FFA equivalent assigned. |
 | [`CalculateSagaGoals`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1366) | Open | — | No verified FFA equivalent assigned. |
-| [`GetNearestVisibleWPToItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1448) | Partial | [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L50) | Uses item origin, height tolerance and native clearance. |
-| [`CalculateWeightGoals`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1489) | Partial | [`AssociateItems`](../../src/game/jkx/jk2mp/BotRoute.cpp#L72) | Associates eligible arena items with converted authored goals. |
+| [`GetNearestVisibleWPToItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1448) | Partial | [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L58) | Uses item origin, height tolerance and native clearance. |
+| [`CalculateWeightGoals`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1489) | Partial | [`AssociateItems`](../../src/game/jkx/jk2mp/BotRoute.cpp#L80) | Associates eligible arena items with converted authored goals. |
 | [`CalculateJumpRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1584) | Open | — | No verified FFA equivalent assigned. |
-| [`LoadPathData`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1638) | Partial | [`jkxBotRoute::LoadPathData`](../../src/game/jkx/jk2mp/BotRoute.cpp#L346) | Reads converted identities and links. Source file parsing is offline. |
+| [`LoadPathData`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1638) | Partial | [`jkxBotRoute::LoadPathData`](../../src/game/jkx/jk2mp/BotRoute.cpp#L433) | Reads converted identities and links. Source file parsing is offline. |
 | [`FlagObjects`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1883) | Open | — | No verified FFA equivalent assigned. |
 | [`SavePathData`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L2002) | Open | — | No verified FFA equivalent assigned. |
 | [`LoadPath_ThisLevel`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L2132) | Open | — | No verified FFA equivalent assigned. |
@@ -664,16 +664,16 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`G_GetArenaInfoByMap`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L329) | Open | — | No verified FFA equivalent assigned. |
 | [`PlayerIntroSound`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L347) | Open | — | No verified FFA equivalent assigned. |
 | [`G_AddRandomBot`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L372) | Partial | [`jkxBotPersonality::Select`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L13) | Automatic population uses the converted roster. |
-| [`G_RemoveRandomBot`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L442) | Native | [`rvBotManager::PickBotToRemove`](../../src/game/bots/Bot.cpp#L12525) | Native population manager chooses removal. |
+| [`G_RemoveRandomBot`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L442) | Native | [`rvBotManager::PickBotToRemove`](../../src/game/bots/Bot.cpp#L12530) | Native population manager chooses removal. |
 | [`G_CountHumanPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L471) | Open | — | No verified FFA equivalent assigned. |
-| [`G_CountBotPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L497) | Native | [`rvBotManager::NumBots`](../../src/game/bots/Bot.cpp#L11289) | Native slot accounting. |
-| [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) | Native | [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12463) | Native minimum population policy. |
+| [`G_CountBotPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L497) | Native | [`rvBotManager::NumBots`](../../src/game/bots/Bot.cpp#L11294) | Native slot accounting. |
+| [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) | Native | [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12468) | Native minimum population policy. |
 | [`G_CheckBotSpawn`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L620) | Open | — | No verified FFA equivalent assigned. |
 | [`AddBotToSpawnQueue`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L649) | Open | — | No verified FFA equivalent assigned. |
 | [`G_RemoveQueuedBotBegin`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L673) | Open | — | No verified FFA equivalent assigned. |
-| [`G_BotConnect`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L690) | Native | [`rvBotManager::AddBot`](../../src/game/bots/Bot.cpp#L11556) | Native server connects the allocated slot. |
-| [`G_AddBot`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L714) | Partial | [`rvBotManager::AddBot`](../../src/game/bots/Bot.cpp#L11556) | Named or automatic profiles. Spawn queue exceptions outstanding. |
-| [`Svcmd_AddBot_f`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L907) | Partial | [`rvBotManager::AddBot`](../../src/game/bots/Bot.cpp#L11556) | Explicit name and skill reach the native manager. |
+| [`G_BotConnect`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L690) | Native | [`rvBotManager::AddBot`](../../src/game/bots/Bot.cpp#L11561) | Native server connects the allocated slot. |
+| [`G_AddBot`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L714) | Partial | [`rvBotManager::AddBot`](../../src/game/bots/Bot.cpp#L11561) | Named or automatic profiles. Spawn queue exceptions outstanding. |
+| [`Svcmd_AddBot_f`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L907) | Partial | [`rvBotManager::AddBot`](../../src/game/bots/Bot.cpp#L11561) | Explicit name and skill reach the native manager. |
 | [`Svcmd_BotList_f`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L966) | Open | — | No verified FFA equivalent assigned. |
 | [`G_SpawnBots`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L1001) | Open | — | No verified FFA equivalent assigned. |
 | [`G_LoadBotsFromFile`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L1059) | Partial | [`ExportBotRoster`](../../src/tools/q3converter/Q3Convert.cpp#L24791) | Reads the retail list until the stop marker. |

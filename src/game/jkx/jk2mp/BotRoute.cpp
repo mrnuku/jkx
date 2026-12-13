@@ -6,10 +6,12 @@
 #include "BotRoute.h"
 #include "PortableShield.h"
 #include "../mp/Player.h"
+#include "../mp/ai/Bot.h"
 #include "ai/BotPersonality.h"
 #include "ai/BotTactics.h"
 
 namespace {
+idCVar bot_camp( "bot_camp", "1", CVAR_GAME | CVAR_BOOL, "Allow Outcast bots to use authored camping points" );
 using jkx::WPFLAG_ONEWAY_FWD;
 using jkx::WPFLAG_ONEWAY_BACK;
 constexpr int WPFLAG_GOALPOINT	 = 0x10000;
@@ -30,6 +32,12 @@ struct waypoint_t {
 };
 
 struct navigation_t {
+	int				wpCamping			= -1;
+	int				wpCampingTo			= -1;
+	int				isCamping			= 0;
+	int				duckTime			= 0;
+	int				jumpTime			= 0;
+	jkx::campPose_t campPose			= jkx::campPose_t::none;
 	int	 wpSeenTime			 = 0;
 	int	 wpTravelTime		 = 0;
 	int	 wpDestIgnoreTime	 = 0;
@@ -229,6 +237,8 @@ jkx::routeStatus_t WPOrgVisible( idPlayer *self, navigation_t &state, const idVe
 }
 
 void DropWaypoint( idPlayer *self, navigation_t &state, jkx::routeStatus_t reason ) {
+	state.wpCamping	   = -1;
+	state.isCamping	   = 0;
 	const bool blocked = reason == jkx::routeStatus_t::shield;
 	if ( blocked || reason == jkx::routeStatus_t::unreachable ) {
 		state.wpDirection	= !state.wpDirection;
@@ -261,11 +271,80 @@ void jkxBotRoute::Reset( int slot ) {
 }
 
 void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
-	if ( navigation[ slot ].beStill > gameLocal.time ) {
+	const navigation_t &state = navigation[ slot ];
+	if ( state.beStill > gameLocal.time ) {
 		cmd.forwardmove = 0;
 		cmd.rightmove	= 0;
 		cmd.upmove		= 0;
+	} else if ( state.duckTime > gameLocal.time ) {
+		cmd.upmove = -127;
+	} else if ( state.jumpTime > gameLocal.time ) {
+		cmd.upmove = 127;
 	}
+}
+
+bool jkxBotRoute::IsCamping( int slot ) {
+	return navigation[ slot ].wpCamping >= 0 && navigation[ slot ].isCamping > gameLocal.time;
+}
+
+bool jkxBotRoute::UpdateCamp( idPlayer *self, const idDict &profile, bool visible, float skill, idAngles &angles,
+							  usercmd_t &cmd ) {
+	navigation_t &state	  = navigation[ self->entityNumber ];
+	const int	  now	  = gameLocal.time;
+	const int	  weapon  = self->GetCurrentWeapon( );
+	const bool	  enabled = bot_camp.GetBool( );
+	const idVec3  origin  = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+	if ( state.wpCamping >= 0 ) {
+		if ( !jkx::ContinueCamping( now, state.isCamping, visible, enabled, weapon ) ) {
+			state.wpCamping		= -1;
+			state.isCamping		= 0;
+			state.wpDestination = -1;
+			return false;
+		}
+	} else {
+		const int point = state.wpCurrent;
+		if ( point < 0 || !enabled || visible ||
+			 !( trail[ point ].flags & ( jkx::WPFLAG_SNIPEORCAMP | jkx::WPFLAG_SNIPEORCAMPSTAND ) ) ||
+			 !jkx::BotTouchesDestination( ( origin - trail[ point ].origin ).Length( ) ) ) {
+			return false;
+		}
+		const int  previous = jkx::NextWaypoint( point, trail.Num( ), !state.wpDirection );
+		jkxBot	  &bot		= jkxBot::ForClient( self->entityNumber );
+		const bool retreat	= !( gameLocal.world->spawnArgs.GetInt( "bot_levelFlags" ) & 4 ) &&
+							  ( bot.chickenWussCalculationTime > now ||
+								jkx::BotIsAChickenWuss( self->health, weapon, profile.GetBool( "saberspecialist" ),
+														false, idMath::INFINITY ) );
+		state.campPose =
+			jkx::CampPose( trail[ point ].flags, profile.GetInt( "camper" ), enabled, retreat, weapon, previous );
+		if ( state.campPose == jkx::campPose_t::none ) {
+			return false;
+		}
+		state.wpCamping		= point;
+		state.wpCampingTo	= previous;
+		state.wpDestination = -1;
+		state.isCamping		= jkx::CampDeadline( now, gameLocal.random.RandomInt( 15000 ) );
+		if ( bot_debug.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_BOT_CAMP slot=%d wp=%d face=%d crouch=%d time=%d until=%d\n", self->entityNumber,
+							  point, previous, state.campPose == jkx::campPose_t::crouch, now, state.isCamping );
+		}
+	}
+	if ( ( origin - trail[ state.wpCamping ].origin ).Length( ) >= 64 ) {
+		return false;
+	}
+	// Keep the camp waypoint current while holding. A knock outside the
+	// radius resumes native pathing to it with a fresh travel allowance.
+	SetWaypoint( state, state.wpCamping );
+	const idAngles goal	   = ( trail[ state.wpCampingTo ].origin - origin ).ToAngles( );
+	const float	   maxTurn = profile.GetFloat( "maxturn", "360" ) * gameLocal.msec * 0.001f;
+	const float	   rate	   = idMath::ClampFloat( 0, 1, profile.GetFloat( "turnspeed", "0.01" ) * skill );
+	for ( int i = 0; i < 2; i++ ) {
+		angles[ i ] += idMath::ClampFloat( -maxTurn, maxTurn, idMath::AngleDelta( goal[ i ], angles[ i ] ) * rate );
+		cmd.angles[ i ] = ANGLE2SHORT( angles[ i ] - self->GetDeltaViewAngles( )[ i ] );
+	}
+	cmd.forwardmove = 0;
+	cmd.rightmove	= 0;
+	cmd.upmove		= state.campPose == jkx::campPose_t::crouch ? -127 : 0;
+	return true;
 }
 
 // Keep the final destination independent of the current native path corner.
@@ -273,6 +352,8 @@ void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
 bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	navigation_t &state = navigation[ self->entityNumber ];
 	if ( pursuingEnemy ) {
+		state.duckTime		= 0;
+		state.jumpTime		= 0;
 		state.beStill		= 0;
 		state.wpCurrent		= -1;
 		state.wpDestination = -1;
@@ -293,6 +374,9 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 		return true;
 	}
 	const int flags = trail[ current ].flags;
+	if ( flags & jkx::WPFLAG_DUCK ) {
+		state.duckTime = gameLocal.time + 100;
+	}
 	if ( ( flags & ( jkx::WPFLAG_WAITFORFUNC | jkx::WPFLAG_NOMOVEFUNC ) ) &&
 		 jkx::WaitForFunc( flags, CheckForFunc( self, trail[ current ].origin ) ) ) {
 		state.beStill = gameLocal.time + 500;
@@ -300,6 +384,9 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	const float	 distance = ( trail[ current ].origin - origin ).Length( );
 	if ( !jkx::BotTouchesDestination( distance ) ) {
 		return false;
+	}
+	if ( ( flags & jkx::WPFLAG_JUMP ) && !trail[ current ].forceJumpTo ) {
+		state.jumpTime = gameLocal.time + 100;
 	}
 	if ( current == state.wpDestination ) {
 		state.destinationGrabTime = jkx::BotDestinationDeadline( gameLocal.time, false );
@@ -464,7 +551,7 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 		SetWaypoint( state, point );
 	}
 	const int current = state.wpCurrent;
-	if ( state.wpDestIgnoreTime <= gameLocal.time &&
+	if ( state.wpCamping < 0 && state.wpDestIgnoreTime <= gameLocal.time &&
 		 jkx::BotMayGrabDestination( state.destinationGrabTime, gameLocal.time ) ) {
 		if ( bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_SEARCH slot=%d time=%d\n", self->entityNumber, gameLocal.time );

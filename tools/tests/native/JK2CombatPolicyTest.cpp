@@ -1,4 +1,22 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
+static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMP, 1, true, true, 0, 5 ) == jkx::campPose_t::crouch );
+static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMPSTAND, 2, true, false, 1, 4 ) == jkx::campPose_t::stand );
+static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMP, 1, true, false, 1, 5 ) == jkx::campPose_t::none );
+static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMP, 2, false, true, 1, 5 ) == jkx::campPose_t::none );
+static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMP, 2, true, true, 2, 5 ) == jkx::campPose_t::none );
+static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMP, 2, true, true, 12, 5 ) == jkx::campPose_t::none );
+static_assert( jkx::CampPose( jkx::WPFLAG_SNIPEORCAMP, 2, true, true, 0, 0 ) == jkx::campPose_t::none );
+static_assert( jkx::CampPose( 0, 2, true, true, 0, 1 ) == jkx::campPose_t::none );
+static_assert( jkx::CampDeadline( 500, 0 ) == 30500 && jkx::CampDeadline( 500, 14999 ) == 45499 );
+static_assert( jkx::ContinueCamping( 30500, 30500, false, true, 0 ) );
+static_assert( !jkx::ContinueCamping( 30501, 30500, false, true, 0 ) );
+static_assert( !jkx::ContinueCamping( 30000, 30500, true, true, 0 ) );
+static_assert( !jkx::ContinueCamping( 30000, 30500, false, true, 2 ) );
+static_assert( jkx::BotMayHeal( 49, 1, 26, false, true ) );
+static_assert( !jkx::BotMayHeal( 49, 1, 26, true, true ) );
+static_assert( !jkx::BotMayHeal( 49, 1, 26, false, false ) );
+static_assert( !jkx::BotMayHeal( 49, 1, 25, false, true ) );
+static_assert( jkx::BotMayHeal( 49, 2, 26, true, false ) );
 static_assert( jkx::WaypointStatus( 1500, 1500, 10000, false ) == jkx::routeStatus_t::travel );
 static_assert( jkx::WaypointStatus( 1501, 1500, 10000, false ) == jkx::routeStatus_t::lostSight );
 static_assert( jkx::WaypointStatus( 10001, 10500, 10000, false ) == jkx::routeStatus_t::timeout );

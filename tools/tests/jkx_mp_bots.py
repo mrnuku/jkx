@@ -177,6 +177,67 @@ def check_trace(text, source, count=2):
         print(f"Bot {slot} max XY displacement in one life {max(ranges):.1f}")
 
 
+def route_fixture(mode):
+    """Keep the compiled arena. Give only the isolated server synthetic waypoint flags."""
+    source = (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text()
+    depth = points = 0
+    entities = []
+    for line in source.splitlines():
+        line = line.strip()
+        if line == "{":
+            depth += 1
+            if depth == 1:
+                entities.append([])
+        elif line == "}":
+            depth -= 1
+        elif depth == 1 and line.startswith('"'):
+            if line.startswith('"flags"') and '"classname" "bot_waypoint"' in entities[-1]:
+                flags = int(line.split('"')[3])
+                bit = {"stand": 0x800, "crouch": 0x2000, "blocked": 0x1000}[mode]
+                line = f'"flags" "{flags | bit}"'
+                points += 1
+            entities[-1].append(line)
+    assert depth == 0 and points == 214 and '"classname" "worldspawn"' in entities[0]
+    return "".join("{\n" + "\n".join(fields) + "\n}\n" for fields in entities)
+
+
+def check_route_fixture(text, mode):
+    assert "Entity string: replaced with" in text and "ERROR:" not in text
+    if mode == "blocked":
+        drops = re.findall(r"JKX_BOT_DROP slot=(\d+) wp=(\d+) reason=2 time=(\d+)", text)
+        assert drops, "Expected a travel timeout during the forced platform wait"
+        for slot, point, now in drops:
+            resumed = re.search(rf"JKX_BOT_RESUME slot={slot} from=(\d+) .*time={now}\b", text)
+            assert resumed and resumed[1] != point, (slot, point, now)
+            step = re.search(rf"JKX_BOT_STEP slot={slot} from={resumed[1]} to=(\d+) .*time=(\d+)",
+                             text[resumed.end():])
+            assert step and step[1] != point and int(step[2]) > int(now), (slot, point, now)
+        print("Timed out", drops[:6])
+        return
+    camps = re.findall(r"JKX_BOT_CAMP slot=(\d+) wp=(\d+) face=(\d+) crouch=(\d+) time=(\d+) until=(\d+)", text)
+    assert camps, "No ranged bot entered the camp"
+    points = dict(re.findall(r'"name" "wp_(\d+)"\s+"origin" "([^"]+)"',
+                             (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text()))
+    aligned = 0
+    for slot, point, face, crouch, now, until in camps:
+        assert abs(int(point) - int(face)) == 1 and int(face) > 0
+        assert int(crouch) == (mode == "crouch") and 30000 <= int(until) - int(now) < 45000
+        tx, ty, _ = map(float, points[face].split())
+        px, py, _ = map(float, points[point].split())
+        for frame, up, x, y, yaw in re.findall(
+                rf"JKX_MOVE client={slot} life=\d+ frame=(\d+) .*? up=(-?\d+) .*? x=(-?[\d.]+) y=(-?[\d.]+) yaw=(-?[\d.]+)", text):
+            if not int(now) + 3000 < int(frame) * 16 < int(until):
+                continue
+            x, y = float(x), float(y)
+            delta = math.degrees(math.atan2(ty - y, tx - x)) - float(yaw)
+            if math.hypot(px - x, py - y) < 64 and abs(math.remainder(delta, 360)) < 5 and int(up) == -127 * int(crouch):
+                aligned += 1
+                break
+    assert aligned, "No camp reached the requested facing and movement input"
+    print("Aligned camps", aligned)
+    print("Camps", camps[:6])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -184,6 +245,7 @@ def main():
     parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
     parser.add_argument("--seconds", type=int, default=25)
     parser.add_argument("--observe", action="store_true")
+    parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked"))
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
     parser.add_argument("--names", nargs="+")
     args = parser.parse_args()
@@ -203,9 +265,20 @@ def main():
         cfg.parent.mkdir(exist_ok=True, parents=True)
         cfg.write_text("waitMsec 1000\n" + "".join(f'addbot "{name}" 3\n' for name in args.names))
         commands += ["+exec", cfg.name]
-    client = None
-    server, log = launch(args, "server", options, commands)
+    client = server = None
+    companion = OUT / "server/jkx/maps/jk2/ffa_raven.ent"
+    if companion.exists():
+        raise FileExistsError(companion)
+    if args.route_fixture:
+        if args.observe:
+            parser.error("Synthetic route flags are server-only. Omit --observe.")
+        data = route_fixture(args.route_fixture)
+        companion.parent.mkdir(parents=True, exist_ok=True)
     try:
+        if args.route_fixture:
+            with companion.open("x", encoding="utf8") as stream:
+                stream.write(data)
+        server, log = launch(args, "server", options, commands)
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=180)
         wait(server, log, f"joined as client {args.bots - 1}", timeout=60)
@@ -261,14 +334,19 @@ def main():
         counts["frames"] = int(frames[-1]) - start
         print(json.dumps(counts))
         check_destinations(text)
+        if args.route_fixture:
+            check_route_fixture(text, args.route_fixture)
+            return
         check_trace(text, (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text(), args.bots)
     finally:
         if client and client.poll() is None:
             client.terminate()
             client.wait(timeout=10)
-        if server.poll() is None:
+        if server and server.poll() is None:
             server.terminate()
             server.wait(timeout=10)
+        if args.route_fixture and companion.is_file() and companion.read_text(encoding="utf8") == data:
+            companion.unlink()
 
 
 if __name__ == "__main__":

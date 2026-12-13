@@ -2,6 +2,7 @@
 #include "../../mp/Player.h"
 #include "../../mp/ai/Bot.h"
 #include "../Holdable.h"
+#include "../BotRoute.h"
 #include "BotCombat.h"
 #include "BotTactics.h"
 #include "../../weapon/WeaponRocket.h"
@@ -54,7 +55,8 @@ static bool UseForce( jkxMultiplayerPlayer &self, jkxBot &state, bool facing, fl
 		impulse = 56;
 	} else if ( facing && distance < 256 && energy > 75 && ranks.GetInt( "force_pull_level" ) ) {
 		impulse = 55;
-	} else if ( self.health < 50 && ranks.GetInt( "force_heal_level" ) > 1 && energy >= 50 ) {
+	} else if ( jkx::BotMayHeal( self.health, ranks.GetInt( "force_heal_level" ), energy, state.targetId != -1,
+								 jkxBotRoute::IsCamping( self.entityNumber ) ) ) {
 		impulse = 57;
 	}
 	if ( impulse && state.RequestImpulse( cmd, impulse ) ) {
