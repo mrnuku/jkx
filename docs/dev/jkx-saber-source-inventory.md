@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## Rendered return sampling
+
+Compare JKX_SABER_VIEW with the simulation-only SABER_POSE and pre-animation JKX_CUT traces. The mutual fixture now requires an in-window owner return at the view boundary. It continues to require matching command timing independently.
+
 ## JK2MP clash flare ownership
 
 Raven CODE-mp/cgame/cg_event.c EV_SABER_BLOCK requests a sound per impact and assigns g_saberFlashPos and g_saberFlashTime once per event. CG_SaberClashFlare in cg_draw.c reads the latest pair. JKX keeps this single screen flare. The network fixture now tests that an earlier point cannot remain on screen after a later receipt in the same tick.
@@ -250,7 +254,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m056"></a>M056 | [`CG_DoSaber`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4190), [`CG_AddSaberBlade`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4405) | [`jkxSaberPresentation::Present`](../../src/game/jkx/weapon/SaberPresentation.cpp#L30), [`jkxSaberPresentation::PresentTrail`](../../src/game/jkx/weapon/SaberPresentation.cpp#L264), [`PresentSaberBlade`](../../src/game/jkx/weapon/SaberBlade.h#L466) |
 | <a id="m057"></a>M057 | [`CG_CreateSaberMarks`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4287) | [`jkxSaberPresentation::PresentScorch`](../../src/game/jkx/weapon/SaberPresentation.cpp#L373) |
 | <a id="m058"></a>M058 | [`CG_CheckSaberInWater`](../../references/OpenJK/codeJK2/cgame/cg_players.cpp#L4373) | [`jkxWeaponSaber::AdjustSaberAttackStates`](../../src/game/jkx/weapon/WeaponSaber.cpp#L370), [`jkxWeaponSaber::PresentBlade`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1784), [`jkxJedi::ThinkNPC`](../../src/game/jkx/ai/Jedi.cpp#L5746) |
-| <a id="m059"></a>M059 | [`CG_SaberClashFlare`](../../references/OpenJK/codeJK2/cgame/cg_view.cpp#L1511) | [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472), [`DrawBladeClash`](../../src/game/jkx/weapon/SaberPresentation.cpp#L482) |
+| <a id="m059"></a>M059 | [`CG_SaberClashFlare`](../../references/OpenJK/codeJK2/cgame/cg_view.cpp#L1511) | [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472), [`DrawBladeClash`](../../src/game/jkx/weapon/SaberPresentation.cpp#L505) |
 | <a id="m060"></a>M060 | [`CG_AddViewWeapon`](../../references/OpenJK/codeJK2/cgame/cg_weapons.cpp#L895) | [`jkxWeaponSaber::PresentFirstPersonHilt`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1753) |
 | <a id="m061"></a>M061 | [`CG_Limb`](../../references/OpenJK/codeJK2/cgame/cg_ents.cpp#L1875), [`G_Dismember`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1780), [`LimbThink`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1520) | [`jkxSeveredLimb::Detach`](../../src/game/jkx/entity/SeveredLimb.cpp#L253), [`jkxSeveredLimb::Detach`](../../src/game/jkx/entity/SeveredLimb.cpp#L260), [`jkxSeveredLimb::Think`](../../src/game/jkx/entity/SeveredLimb.cpp#L427) |
 | <a id="m062"></a>M062 | [`G_Dismemberable`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L2077), [`G_Dismemberable2`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L2129) | [`jkxSeveredLimb::CanSever`](../../src/game/jkx/entity/SeveredLimb.cpp#L140) |
@@ -2084,7 +2088,7 @@ Declaration, data table or other file-level reference.
 | 373 | [`jkxSaberPresentation::PresentScorch`](../../src/game/jkx/weapon/SaberPresentation.cpp#L373) | [M057](#m057) · Retained · presentation |
 | 472 | [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp#L472) | [M033](#m033), [M059](#m059) · Retained · presentation |
 | 477 | [`ClearBladeClash`](../../src/game/jkx/weapon/SaberPresentation.cpp#L477) | — |
-| 482 | [`DrawBladeClash`](../../src/game/jkx/weapon/SaberPresentation.cpp#L482) | [M059](#m059) · Retained · presentation |
+| 505 | [`DrawBladeClash`](../../src/game/jkx/weapon/SaberPresentation.cpp#L505) | [M059](#m059) · Retained · presentation |
 
 ### [src/game/jkx/weapon/SaberPresentation.h](../../src/game/jkx/weapon/SaberPresentation.h)
 

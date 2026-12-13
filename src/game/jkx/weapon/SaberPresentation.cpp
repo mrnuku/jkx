@@ -478,8 +478,32 @@ void ClearBladeClash( ) {
 	clashStarted = -1;
 }
 
+// Snapshot replay may finish between simulation ticks. Sample the channels
+// at the client view boundary without requesting a new animation update.
+static void TraceSaberView( ) {
+	if ( !gameLocal.isClient || !cvarSystem->GetCVarBool( "d_predictionLog" ) ||
+		 !cvarSystem->GetCVarBool( "d_saberBattleLog" ) || gameLocal.GameVariant( ) != gameVariant_t::JK2MP ) {
+		return;
+	}
+	for ( int slot = 0; slot < gameLocal.numClients; ++slot ) {
+		idPlayer *player = gameLocal.GetClientByNum( slot );
+		if ( !player || player->spectating || player->health <= 0 ) {
+			continue;
+		}
+		const idAnimBlend *torso = player->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( !torso || !torso->AnimNum( ) || torso->GetEndTime( ) < 0 ) {
+			continue;
+		}
+		gameLocal.Printf( "JKX_SABER_VIEW slot=%d time=%d torso=%s frame=%d start=%d end=%d\n", slot,
+						  gameLocal.realClientTime, torso->AnimName( ),
+						  torso->GetFrameNumber( gameLocal.realClientTime ), torso->GetStartTime( ),
+						  torso->GetEndTime( ) );
+	}
+}
+
 // Outcast CG_SaberClashFlare starts 50 ms into a 150 ms shrinking flash.
 void DrawBladeClash( const renderView_t &view ) {
+	TraceSaberView( );
 	const int age = ( gameLocal.isClient ? gameLocal.realClientTime : gameLocal.time ) - clashStarted;
 	if ( clashStarted < 0 || age < 0 || age >= 100 ) {
 		return;
