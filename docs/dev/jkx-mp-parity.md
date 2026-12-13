@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Natural Speed expiry and flight regeneration
+
+Before correction Speed refunded a point at frame 1895, exactly 30,320 ms, and left the deadline in snapshots. The --expiry runs at ranks 1/2/3 used 50/100/150 ms latency, 10 ms jitter and 2% loss. Server and owner held 50 energy through the last active tick, cleared the deadline and recovered to 51 on frames 1204/1549/1884. Both recorded peak walking displacement of 3.1 units per tick under Speed and 2.6 after expiry. This covers walking, with sustained running acceleration still separate. Ranked --mobility verified 80 energy until catch and subsequent regeneration. Under the edge of Pit brush 61 at Y=-1128, rank three stopped at Z=565.75 with jump held on both peers, a rise of 373.5. The unobstructed test now walks backward for 150 ms before the jump. With the original height assertions, both peers reached 127.07/221.41/415.56 at ranks 1/2/3. No map or hull change.
+
 ## Duel forfeit during a live lock
 
 Previously a 50-point body hit on the lock tick at 34,768 ms killed a partner at 5 HP. After the paired damage exclusion, both clients received the contest that began at 32,672 ms. With 100 ms latency, 10 ms jitter and 2% loss, client 2 reconnected during the lock. Only jk2/pit_mp loaded in the qualifying run. No stale contest crossed the restart. After Next Game, client 1 moved 49.8 units and both server and client recorded a new strike and recovery. The disconnect fixture pins map rotation after an earlier automatic stock rotation invalidated a run. This tests a fresh duel life, not same-life release.

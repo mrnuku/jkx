@@ -778,6 +778,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			return;
 		}
 	}
+	if ( !jkx::SpeedActive( gameLocal.time, predicted.speedUntil ) ) {
+		predicted.speedUntil = 0;
+	}
 	RunSaberThrow( cmd );
 	const bool pressed = cmd.upmove >= 10 && !predicted.jumpHeld;
 	predicted.jumpHeld = cmd.upmove >= 10;
@@ -791,9 +794,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		jkx::DrainJump( rank, gameLocal.time, predicted.forcePower, predicted.jumpDrainTime );
 		return;
 	}
-	if ( !predicted.levitating && predicted.trickUntil <= gameLocal.time && predicted.speedUntil <= gameLocal.time &&
-		 predicted.gripUntil == 0 && predicted.lightningUntil == 0 && predicted.forcePower < 100 &&
-		 predicted.forceRegenTime < gameLocal.time ) {
+	if ( !predicted.levitating && predicted.trickUntil <= gameLocal.time && !predicted.speedUntil &&
+		 !predicted.flight.rank && predicted.gripUntil == 0 && predicted.lightningUntil == 0 &&
+		 predicted.forcePower < 100 && predicted.forceRegenTime < gameLocal.time ) {
 		predicted.forcePower++;
 		predicted.forceRegenTime = gameLocal.time + 200;
 	}
@@ -955,7 +958,7 @@ float jkxMultiplayerPlayer::ForceSpeedScale( ) {
 		}
 	}
 	const bool gripped = predicted.grippedUntil > gameLocal.time;
-	if ( predicted.speedUntil <= gameLocal.time ) {
+	if ( !jkx::SpeedActive( gameLocal.time, predicted.speedUntil ) ) {
 		return gripped ? 0.2f : 1.0f;
 	}
 	const int	rank  = idMath::ClampInt( 0, 3, ForceRank( "force_speed_level" ) );
