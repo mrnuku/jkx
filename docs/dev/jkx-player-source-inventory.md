@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP personal sentry
+
+G_ItemUsable and GENCMD_USE_SENTRY check possession and prevent simultaneous deployments. CheckPlacement uses a native player-solid trace for the retail 8-unit half-width and 24-unit height. It checks the starting volume and the full 80-unit path for a 64-unit placement. A failed request retains the item. BG_CanItemBeGrabbed tests possession separately, so a replacement item can be carried while the first is deployed. The two-client test uses a one-second map pickup respawn for this case. The default is 60 seconds.
+
 ## JK2MP electrobinocular dispatch
 
 g_client.c clears the holdable inventory at spawn despite the equipment comment in bg_misc.c. item_binoculars uses the retail binoculars.md3 already exported under the SP model name light_amp_goggles. GENCMD_USE_ELECTROBINOCULARS maps to impulse 61. ItemUse_Binoculars rejects a busy weapon, a saber and existing scope zoom. PM_BeginWeaponChange drops zoom. The item survives use. The JKX MP player owns these decisions. Its presentation uses Q4 interpolation for the 40 degree target and 100 ms zoom out. The SP battery and adjustable zoom remain separate. Native assertions cover eligibility. The impaired fixture covers both inventory states, switching and scope exclusion.

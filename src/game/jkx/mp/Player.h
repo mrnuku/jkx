@@ -63,6 +63,8 @@ struct predictionState_t {
 	bool			 medpac			 = false;
 	bool			 binoculars		 = false;
 	bool			 usingBinoculars = false;
+	bool			 sentry			 = false;
+	bool			 sentryDeployed	 = false;
 
 	void Write( idBitMsgDelta &msg ) const;
 	void Read( const idBitMsgDelta &msg );
@@ -161,6 +163,8 @@ public:
 	bool HoldCharge( int start );
 	bool PickupMedPack( );
 	bool PickupBinoculars( );
+	bool PickupSentry( );
+	void SentryRemoved( idEntity *sentry );
 	bool PickupDroppedWeapon( const idDict &args );
 	float ForceSpeedScale( );
 
@@ -215,6 +219,8 @@ private:
 	void StartJumpMove( jkx::jumpMove_t move );
 	bool SaberBusy( ) const;
 	void UseMedPack( );
+	void UseSentry( );
+	idEntityPtr<idEntity> deployedSentry;
 	void UseBinoculars( );
 	void PresentBinoculars( idInterpolate<float> &viewFov );
 	void ApplyImpulseCommand( int impulse );

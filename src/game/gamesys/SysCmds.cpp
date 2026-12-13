@@ -1274,6 +1274,10 @@ static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 
 static void Cmd_UseSentry_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useSentryImpulse ) );
+		return;
+	}
 	if ( !player || !idPlayer::UsesJediMovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) || player->GetPrivateCameraView( ) ) {
 		return;

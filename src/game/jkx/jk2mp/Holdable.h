@@ -3,6 +3,11 @@
 namespace jkx {
 constexpr int useBactaImpulse = 60;
 constexpr int useBinocularsImpulse = 61;
+constexpr int useSentryImpulse	   = 62;
+
+constexpr bool CanUseSentry( bool carried, bool deployed, bool alive, bool mounted ) {
+	return carried && !deployed && alive && !mounted;
+}
 
 // ItemUse_Binoculars never consumes the pickup or replaces Disruptor zoom.
 constexpr bool CanUseBinoculars( bool carried, bool ready, bool saber, bool scoped ) {
