@@ -53,6 +53,12 @@ constexpr int WPFLAG_NOVIS		 = 0x400;
 constexpr int WPFLAG_WAITFORFUNC = 0x1000;
 constexpr int WPFLAG_NOMOVEFUNC	 = 0x200000;
 
+enum class waypointSight_t {
+	clear,
+	blocked,
+	shield
+};
+
 enum class routeStatus_t {
 	travel,
 	lostSight,

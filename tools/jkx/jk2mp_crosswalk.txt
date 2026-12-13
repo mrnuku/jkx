@@ -398,7 +398,7 @@ BotAIShutdownClient N mgr.OnClientDisconnect Q4 releases client ownership.
 BotResetState P input.Reset Clears command and timer state on spawn. Personality persists separately.
 BotAILoadMap P route.LoadPathData Reads converted trail entities on the native map.
 OrgVisible U - No verified FFA equivalent assigned.
-WPOrgVisible P route.WPOrgVisible Native solid traces distinguish owner and hostile shield fields in FFA. Team exemptions remain outside this mode.
+WPOrgVisible P route.WPOrgVisible Point and acquisition hull traces continue past owned fields and reject non-owner fields. Team exemptions are outside FFA.
 OrgVisibleBox N route.NearestVisible Native swept bounds and PVS checks select a recovery point.
 CheckForFunc P route.CheckForFunc Native mover and binary mover classes stand in for the retail func prefix below the waypoint.
 GetNearestVisibleWP P route.NearestVisible Uses PVS and swept bounds within the appropriate radius. Check moving blockers.
