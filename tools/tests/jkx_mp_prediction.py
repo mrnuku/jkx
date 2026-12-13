@@ -338,6 +338,35 @@ def check_combat(path, server, slot):
         raise RuntimeError("Force or ammo did not reconcile")
 
 
+def check_crossing(authority, owner, victim, leg):
+    launch, = map(int, re.findall(r"JKX_THROW slot=1 time=(\d+) launch", authority))
+    hit, = map(int, re.findall(r"JKX_THROW_CONTACT slot=1 time=(\d+) target=0 block=0 hp=70\b", authority))
+    turn, catch = map(int, re.findall(r"JKX_CATCH slot=1 turn=(\d+) catch=(\d+)", authority)[0])
+    if not launch < hit < catch or (hit > turn) != (leg == "return"):
+        raise RuntimeError(f"Incorrect {leg} contact {launch} {hit} {turn} {catch}")
+    # Contact on the outbound leg turns the hilt on that command. A returning
+    # hit follows the 500 ms minimum flight and must not restart the return.
+    if (leg == "outbound" and hit != turn) or (leg == "return" and turn - launch != 512):
+        raise RuntimeError(f"Incorrect {leg} turn {launch} {hit} {turn}")
+    positions = {int(f) * 16: (float(x), float(z)) for f, z, x in re.findall(
+        r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 .*? z=(\S+) .*? x=(\S+)", authority)}
+    before, floor = positions[hit - 64]
+    after, height = positions[hit]
+    if after - before < 3 or height != floor or floor != positions[launch][1]:
+        raise RuntimeError(f"Target did not cross on foot {before} {after} {floor} {height}")
+    for peer in (owner, victim):
+        if peer.count("JKX_CATCH slot=1 ") != 1 or f"JKX_CATCH slot=1 turn={turn} catch={catch}" not in peer:
+            raise RuntimeError(f"Unreconciled catch {re.findall('JKX_CATCH .*', peer)}")
+    frames = []
+    for peer in (authority, owner):
+        frames.append({int(f): int(e) for f, e in re.findall(
+            r"JKX_MOVE client=1 life=\d+ frame=(\d+) replay=0 .*? energy=(\d+)", peer)})
+    common = max(frames[0].keys() & frames[1].keys())
+    if common * 16 <= catch or frames[0][common] != frames[1][common] or frames[0][common] <= 80:
+        raise RuntimeError(f"Unreconciled throw cost at {common}")
+    print(leg, "turn/hit/catch", turn - launch, hit - launch, catch - launch, "target X", before, after)
+
+
 def check_reciprocal(log, clients, first):
     authority = log.read_text(errors="replace")
     second = 1 - first
@@ -543,12 +572,19 @@ def run(args):
                     "waitMsec 2000\necho PREDICT_START\nset in_presentationViewProbeZoom 1\nwaitMsec 430\n"
                     f"set in_presentationViewProbeZoom 0\nwaitMsec 2100\n{approach}set in_movementProbe _moveUp\n"
                     "waitMsec 2250\nset in_movementProbe \"\"\nwaitMsec 1800\necho PREDICT_END\n")
-            if args.throw or args.throw_guard:
+            if args.throw or args.throw_guard or args.crossing:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if args.crossing:
+                    (game / "crossing.cfg").write_text("waitMsec 16\nexec crossing.cfg\n")
+                    if i == 1:
+                        commands.append("_impulse1")
+                    commands.append("exec crossing.cfg")
                 if i == args.clients:
+                    if args.crossing:
+                        commands.append("waitMsec 1500")
                     commands += ["set in_presentationViewProbeZoom 1", "waitMsec 430",
                                  "set in_presentationViewProbeZoom 0", "waitMsec 2200"]
-                elif not args.throw_guard:
+                elif not args.throw_guard and not args.crossing:
                     commands += ["_impulse1"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.styles:
@@ -679,6 +715,22 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
+        if args.crossing:
+            victim = OUT / "client1/jkx"
+            pending = victim / "pending.cfg"
+            # The two opposing spawns share a platform that extends west of both.
+            positions = re.findall(r"JKX_MOVE client=0 .* yaw=(\S+)", log.read_text(errors="replace"))
+            west, east = ("_moveLeft", "_moveRight") if float(positions[-1]) > 0 else ("_moveRight", "_moveLeft")
+            # Release both command queues together so log polling latency cannot
+            # change which leg crosses the target. Leave time to receive the strafe.
+            runup, delay = (450, 1160) if args.crossing == "return" else (700, 230)
+            pending.write_text(f'set in_movementProbe {west}\nwaitMsec {runup}\nset in_movementProbe ""\n'
+                               f'waitMsec {delay}\nset in_movementProbe {east}\nwaitMsec 850\n'
+                               'set in_movementProbe ""\nwaitMsec 500\n')
+            release = OUT / "client2/jkx/pending.cfg"
+            release.write_text("echo CROSSING_START\n")
+            pending.replace(victim / "crossing.cfg")
+            release.replace(release.with_name("crossing.cfg"))
         if args.getup:
             victim = OUT / "client1/jkx"
             pending = victim / "pending.cfg"
@@ -1165,7 +1217,7 @@ def run(args):
             if results[0] != results[1]:
                 raise RuntimeError(f"Different jump outcomes: {results}")
             return
-        if args.throw or args.throw_guard:
+        if args.throw or args.throw_guard or args.crossing:
             slot = args.clients - 1
             for trace in [log, path] + ([OUT / "client1/jkx/logs/prediction.log"] if slot else []):
                 data = trace.read_text(errors="replace")
@@ -1208,6 +1260,8 @@ def run(args):
                         raise RuntimeError("Victim health did not reconcile")
                 elif "JKX_THROW_CONTACT" in data:
                     raise RuntimeError("Unexpected local contact")
+            if args.crossing:
+                check_crossing(log.read_text(errors="replace"), path.read_text(errors="replace"), victim, args.crossing)
             return
         if args.styles:
             slot = args.clients - 1
@@ -1504,6 +1558,7 @@ if __name__ == "__main__":
     scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--expiry", type=int, choices=(1, 2, 3))
     scenario.add_argument("--mobility", type=int, choices=(1, 2, 3))
+    scenario.add_argument("--crossing", choices=("outbound", "return"))
     scenario.add_argument("--throw", action="store_true")
     scenario.add_argument("--throw-guard", action="store_true")
     scenario.add_argument("--styles", action="store_true")
@@ -1522,6 +1577,6 @@ if __name__ == "__main__":
         parser.error("--expiry and --mobility measure a single local player")
     if args.last_alt and args.empty != 8:
         parser.error("--last-alt requires --empty 8")
-    if args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)

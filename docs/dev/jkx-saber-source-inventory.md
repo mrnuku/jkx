@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP thrown blade reach
+
+RunSaberThrow now predicts outbound radius contact with the same target, distance and sight filters as CheckThrownSaberDamage. The client remembers the observed turn command and position for replay. Only authority checks guard, damages, sets the wound deadline or resolves a returning hit. JKX_REACH records target X, velocity, gap and replay budget under prediction logging. In Pit MP a running target triggered return at 42.6 units on the outbound pass, and took a separate returning hit at 29.8 units in the second scenario.
+
 ## JK2MP throw energy
 
 The launch trace reported 80 Force but the movement trace already reported 81 on frame 604 at 9,664 ms. BeginMove now checks flight.rank after RunSaberThrow. The ranked --mobility fixture checks every new frame from launch through outbound and return for 80 energy, then requires regeneration between catch and jump.
