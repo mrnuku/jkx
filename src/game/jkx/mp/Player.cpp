@@ -513,6 +513,19 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			 snapshotTime - guardTime < 500 && guardMove >= jkx::LS_PARRY_UP && guardMove <= jkx::LS_PARRY_LL ) {
 			saber->QueueNetworkGuard( static_cast<jkx::saberMoveName_t>( guardMove ), guardTime );
 		}
+		// The first unacknowledged tick needs the other end of its sweep.
+		// Keep only the remote geometry, never an acknowledged contact.
+		if ( saber && !IsLocalClient( ) && active && life == predicted.life && health > 0 && !spectating &&
+			 gameLocal.time == snapshotTime && saber->HeldMoves( ).Committed( ) ) {
+			const idMat3						  modelAxis	  = viewAxis * GetPhysics( )->GetAxis( );
+			const idVec3						  modelOrigin = GetPhysics( )->GetOrigin( ) + modelOffset * modelAxis;
+			jkxSaberMoveController::replayBlade_t sample;
+			if ( saber->ReadReplayBlade( modelOrigin, modelAxis, sample ) ) {
+				replayTime = sample.time;
+				replayBase = sample.base;
+				replayTip  = sample.tip;
+			}
+		}
 		if ( saber && !IsLocalClient( ) && d_predictionLog.GetBool( ) && saber->HeldMoves( ).Committed( ) ) {
 			gameLocal.Printf( "JKX_REMOTE slot=%d move=%d end=%d style=%d clip=%s\n", entityNumber,
 							  saber->HeldMoves( ).Current( ), saber->HeldMoves( ).EndTime( ), saber->MoveStyle( ),
@@ -1228,20 +1241,24 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 		if ( !other.ReadReplayBlade( modelOrigin, modelAxis, sample ) ) {
 			return;
 		}
-		const bladeCommand_t &prior = pendingTraces[ Max( 0, i - 1 ) ];
-		const bool			  continuous =
-			remote.replayTime > remote.gestureSnapshotTime && remote.replayTime + gameLocal.GetMSec( ) == sample.time &&
-			prior.time == remote.replayTime && prior.strikeStart == command.strikeStart &&
+		const bool continuous =
+			jkx::SaberSweepContinuous( remote.replayTime, remote.gestureSnapshotTime, sample.time,
+									   gameLocal.GetMSec( ) ) &&
 			( sample.base - sample.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
-			( command.base - prior.base ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
+			( command.base - command.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
 		remote.replayTime = sample.time;
 		remote.replayBase = sample.base;
 		remote.replayTip  = sample.tip;
 		float	   distance;
 		float	   fraction = 1.0f;
-		const bool contact	= jkxSaberMoveController::ReplayGuard( *this, command.base, command.tip, prior.base,
-																   prior.tip, sample, continuous, distance, fraction );
+		const bool contact =
+			jkxSaberMoveController::ReplayGuard( *this, command.base, command.tip, command.previousBase,
+												 command.previousTip, sample, continuous, distance, fraction );
 		if ( d_predictionLog.GetBool( ) && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			if ( continuous && sample.time - gameLocal.GetMSec( ) == remote.gestureSnapshotTime ) {
+				gameLocal.Printf( "JKX_SWEEP_SEED slot=%d tick=%d snapshot=%d contact=%d distance=%.2f\n", entityNumber,
+								  sample.time, remote.gestureSnapshotTime, int( contact ), distance );
+			}
 			gameLocal.Printf( "JKX_REPLAY_GAP slot=%d tick=%d present=%d distance=%.2f base=%s tip=%s\n", entityNumber,
 							  gameLocal.time, gameLocal.realClientTime, distance, sample.base.ToString( 2 ),
 							  sample.tip.ToString( 2 ) );

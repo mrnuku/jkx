@@ -465,6 +465,12 @@ def check_clash_delivery(authority, peers, start, end):
 
 def check_recoil_receipt(slot, owner, start, end):
     """Distinguish late confirmation, wrong prediction and expired state."""
+    seeds = re.findall(rf"JKX_SWEEP_SEED slot={slot} tick=(\d+) snapshot=(\d+) contact=([01]) distance=(\S+)", owner)
+    for tick, snapshot, contact, distance in seeds:
+        if int(tick) - int(snapshot) != 16:
+            raise RuntimeError(f"Discontinuous guard sweep on {slot} at {snapshot}..{tick}")
+        if int(tick) == start and contact == "1":
+            print("Guard on first replayed command", slot, tick, "separation", distance)
     acks = re.findall(rf"JKX_HELD_ACK slot={slot} command=(\d+) present=(\d+) move=26 "
                       rf"start={start} end={end} local=(\d+) since=(\d+)", owner)
     if not acks:
