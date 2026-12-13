@@ -96,6 +96,7 @@ struct materialStage_t {
 	bool				  detail				= false;
 	bool				  environment			= false;
 	bool				  sourceLightingDiffuse							= false;
+	bool				  tintMask										= false;
 	bool				  entityTint									= false;
 	bool				  sourceAlphaSpecular							= false;
 	bool				  surfaceSprites								= false;

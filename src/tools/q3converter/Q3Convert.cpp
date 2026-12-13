@@ -1,5 +1,6 @@
 // Native engine tool command, independent of campaign state.
 #include "Q3Convert.h"
+#include "../../imagetools/PNG/PNGCodec.h"
 #include "Q3Lwo.h"
 #include "Q3Md3.h"
 #include "Q3Map.h"
@@ -740,13 +741,64 @@ static bool ClassifyTriangleOccluder( const bspShader_t &shader, const shaderLib
 	return true;
 }
 
+// Keep the neutral and customizable contributions independently lightable.
+// The two RGB values sum to the original texel at white tint.
+static bool WriteTintLayers( const idList<byte> &source, const idStrList &outputs, int &created, uint64_t available,
+							 uint64_t &work, uint64_t &remaining ) {
+	pngInfo_t info;
+	if ( PNG_ReadInfo( source.Ptr( ), source.Num( ), info ) != PNG_OK ) {
+		return false;
+	}
+	const uint64_t count = uint64_t( info.width ) * info.height;
+	if ( !count || count > work || count > available / 20 || source.Num( ) + count * 20 > available ) {
+		return false;
+	}
+	work -= count;
+	idList<byte> pixels;
+	pixels.SetNum( int( count * 4 ) );
+	if ( PNG_DecodeRGBA8( source.Ptr( ), source.Num( ), pixels.Ptr( ), pixels.Num( ), NULL ) != PNG_OK ) {
+		return false;
+	}
+	idList<byte> layer;
+	layer.SetNum( int( count * 3 ) );
+	for ( int index = 0; index < 2; ++index ) {
+		for ( int i = 0; i < int( count ); ++i ) {
+			const int alpha = pixels[ 4 * i + 3 ];
+			for ( int channel = 0; channel < 3; ++channel ) {
+				const int value			 = pixels[ 4 * i + channel ];
+				const int fixed			 = ( value * alpha + 127 ) / 255;
+				layer[ 3 * i + channel ] = byte( index ? fixed : value - fixed );
+			}
+		}
+		byte					*data	 = NULL;
+		size_t					 size	 = 0;
+		const pngEncodeOptions_t options = { 2, PNG_WRITE_RGB, false };
+		if ( PNG_Encode( layer.Ptr( ), info.width, info.height, 3, 0, &options, &data, &size ) != PNG_OK ) {
+			return false;
+		}
+		idFileLocal file( fileSystem->OpenFileWrite( outputs[ created ] + ".pending" ) );
+		const bool	opened = static_cast<idFile *>( file ) != NULL;
+		if ( opened ) {
+			++created;
+		}
+		const bool success =
+			opened && size <= remaining && file->Write( data, int( size ) ) == int( size ) && file->Sync( );
+		PNG_FreeEncoded( data );
+		if ( !success ) {
+			return false;
+		}
+		remaining -= size;
+	}
+	return true;
+}
+
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
 							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL,
 							bool actorFill = false, bool *opaqueOccluder = NULL, bool entityModeFrames = false,
 							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false, bool noSelfShadow = false,
-							bool vertexColorIsWhite = false, bool staticModel = false ) {
+							bool vertexColorIsWhite = false, bool staticModel = false, bool customizable = false ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
@@ -868,6 +920,19 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			outputs.Append( paths[ i ] );
 		}
 	}
+	const bool layers = customizable && plan.stages.Num( ) && plan.stages[ 0 ].tintMask;
+	if ( plan.stages.Num( ) ) {
+		plan.stages[ 0 ].tintMask = layers;
+	}
+	if ( layers ) {
+		if ( images.Num( ) != 1 || images[ 0 ].builtin || !idStr::CheckExtension( paths[ 0 ], ".png" ) ) {
+			return false;
+		}
+		idStr base = paths[ 0 ];
+		base.StripFileExtension( );
+		outputs.Append( base + "_tint.png" );
+		outputs.Append( base + "_fixed.png" );
+	}
 	const bool	reflection	   = plan.nativeReflectionImage[ 0 ] != '\0';
 	const idStr reflectionRoot = prefix + "reflection";
 	if ( reflection ) {
@@ -978,7 +1043,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		}
 		// Generated passes and videos have different processing contracts.
 		idStr shared;
-		if ( !materialVideo && SharedSource( images[ i ].name, bytes, "image", shared ) ) {
+		if ( !layers && !materialVideo && SharedSource( images[ i ].name, bytes, "image", shared ) ) {
 			const int length = fileSystem->ReadFile( shared, NULL );
 			if ( fileSystem->ReadFile( shared + ".pending", NULL ) >= 0 ) {
 				success = false;
@@ -1011,6 +1076,9 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		++created;
 		success = file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) && file->Sync( );
 		remainingOutput -= uint64_t( bytes.Num( ) );
+	}
+	if ( success && layers ) {
+		success = WriteTintLayers( bytes, outputs, created, imageLimit, remainingImageWork, remainingOutput );
 	}
 	bytes.Clear( );
 	if ( success && reflection ) {
@@ -14558,7 +14626,8 @@ static bool BindCharacterMaterials( assetSet_t &assets, const glmView_t &mesh, c
 				idStr					   material;
 				if ( !ExportMaterial( assets, file ? file->view : implicit, file ? file->bytes : empty,
 									  def ? def->shader : -1, held + library.MemoryBytes( ), key, material, owned, work,
-									  output, imageWork, file ? NULL : normalized, NULL, true ) ) {
+									  output, imageWork, file ? NULL : normalized, NULL, true, NULL, false, false,
+									  false, false, false, false, true ) ) {
 					common->Warning( "jkxQ3Convert: %s %s surface %s material %s", stem, name.c_str( ), surface.name,
 									 normalized );
 					return false;

@@ -74,11 +74,34 @@ def inventory():
     print(len(roles), "roles", len(meshes), "meshes", len(clips), "compatible animations")
 
 
+def check_masks():
+    """Optional offline image check, using Pillow only for reading and comparison."""
+    from PIL import Image, ImageChops
+
+    game = RUNTIME / "jkx"
+    count = 0
+    for tint_path in (game / "textures/jk3").glob("jedi_*_part_*/image_0_tint.png"):
+        material = (game / "materials/jk3" / (tint_path.parent.name + ".mtr")).read_text()
+        assert material.count("blend diffusemap") == 2 and "image_0_fixed.png" in material
+        with (Image.open(tint_path.with_name("image_0.png")) as source, Image.open(tint_path) as tint,
+              Image.open(tint_path.with_name("image_0_fixed.png")) as fixed):
+            rgb = source.convert("RGB")
+            neutral = Image.composite(rgb, Image.new("RGB", rgb.size), source.getchannel("A"))
+            assert not ImageChops.difference(neutral, fixed).getbbox(), tint_path
+            assert not ImageChops.difference(ImageChops.subtract(rgb, neutral), tint).getbbox(), tint_path
+        count += 1
+    assert count == 95, count
+    print(count, "verified tint masks")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path)
     parser.add_argument("--cinematics", action="store_true", help="Load each family in the Yavin transport scene")
+    parser.add_argument("--pixels", action="store_true", help="Verify reconstructed tint layer pixels with Pillow")
     args = parser.parse_args()
+    if args.pixels:
+        check_masks()
     cases = list(inventory())
     if not args.q4:
         return

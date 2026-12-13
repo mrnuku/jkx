@@ -1132,10 +1132,11 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages[ 0 ] = stage;
 			continue;
 		}
-		// With the default white player tint the untinted overlay samples the same diffuse texel.
+		// The overlay restores the original diffuse color in proportion to source alpha.
 		if ( settings.actorFill && kept == 1 && stage.sourceLightingDiffuse && plan.stages[ 0 ].sourceLightingDiffuse &&
 			 stage.blend == MATERIAL_ALPHA && !stage.modifierCount && !stage.animated && !stage.glow &&
 			 !idStr::Icmp( stage.image, plan.stages[ 0 ].image ) ) {
+			plan.stages[ 0 ].tintMask = plan.stages[ 0 ].entityTint && !stage.entityTint;
 			continue;
 		}
 		if ( stage.sourceAlphaSpecular ) {
@@ -2082,7 +2083,20 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			} else {
 				out.Text( stage.video ? "videoMap loop \"" : "map \"" );
 			}
-			out.Text( resolvedImages[ imageOffset++ ] );
+			if ( stage.tintMask ) {
+				const char *base	  = resolvedImages[ imageOffset ];
+				const char *extension = strrchr( base, '.' );
+				if ( !extension || idStr::Icmp( extension, ".png" ) ) {
+					return false;
+				}
+				out.Bytes( base, extension - base );
+				out.Text( "_tint.png\"\n}\n{\nblend diffusemap\nmap \"" );
+				out.Bytes( base, extension - base );
+				out.Text( "_fixed.png" );
+				++imageOffset;
+			} else {
+				out.Text( resolvedImages[ imageOffset++ ] );
+			}
 			out.Text( invertCutout ? "\" )\n}\n" : "\"\n}\n" );
 		}
 	}
