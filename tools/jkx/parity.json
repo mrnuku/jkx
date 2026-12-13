@@ -12345,6 +12345,10 @@
           "reviewed": ["game/ai_main.c:WPConstantRoutine", "game/ai_main.c:WPTouchRoutine", "game/ai_main.c:GetIdealDestination", "game/ai_main.c:BotFallbackNavigation"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateDestination",
+          "fixture": "tools/tests/jkx_mp_bots.py",
+          "gameplay": {"decision": "recorded"},
+          "revision": "e63e3248a",
+          "evidence": "jkx-mp-parity.md#imperial-labs-destination-lifetime",
           "status": {
             "decision": "partial"
           },
