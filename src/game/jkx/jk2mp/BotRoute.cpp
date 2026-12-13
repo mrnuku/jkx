@@ -5,6 +5,9 @@
 #include "../../bots/Bot.h"
 #include "BotRoute.h"
 #include "PortableShield.h"
+#include "../ai/PortableSentry.h"
+#include "../weapon/DeployedCharge.h"
+#include "../weapon/ThermalProjectile.h"
 #include "../mp/Player.h"
 #include "../mp/ai/Bot.h"
 #include "ai/BotPersonality.h"
@@ -32,6 +35,11 @@ struct waypoint_t {
 };
 
 struct navigation_t {
+	int				wpStoreDest			= -1;
+	int				escapeDirTime		= 0;
+	int				dontGoBack			= 0;
+	int				runningAwayUntil	= 0;
+	bool			refreshRoute		= false;
 	int				wpCamping			= -1;
 	int				wpCampingTo			= -1;
 	int				isCamping			= 0;
@@ -241,6 +249,7 @@ void DropWaypoint( idPlayer *self, navigation_t &state, jkx::routeStatus_t reaso
 	state.isCamping	   = 0;
 	const bool blocked = reason == jkx::routeStatus_t::shield;
 	if ( blocked || reason == jkx::routeStatus_t::unreachable ) {
+		state.wpStoreDest	= -1;
 		state.wpDirection	= !state.wpDirection;
 		state.wpDestination = -1;
 		if ( blocked ) {
@@ -349,8 +358,114 @@ bool jkxBotRoute::UpdateCamp( idPlayer *self, const idDict &profile, bool visibl
 
 // Keep the final destination independent of the current native path corner.
 // Return true when the current roam path needs a new decision.
+// ai_main.c GetNearestBadThing. Compare each candidate against the
+// current best distance, then use the live clip origin for PVS and sight.
+static idEntity *GetNearestBadThing( idPlayer *self, const idVec3 &origin ) {
+	float			  bestDist = 800;
+	idEntity		 *best	   = NULL;
+	const pvsHandle_t pvs	   = gameLocal.pvs.SetupCurrentPVS( origin );
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		if ( ent->GetInstance( ) != self->GetInstance( ) || ent->IsHidden( ) ) {
+			continue;
+		}
+		bool fullRange = false;
+		if ( ent->IsType( jkxPortableSentry::Type ) ) {
+			idActor *owner = static_cast<jkxPortableSentry *>( ent )->Owner( );
+			if ( !owner || owner == self || ent->health <= 0 ) {
+				continue;
+			}
+		} else if ( ent->IsType( idProjectile::Type ) ) {
+			idProjectile *projectile = static_cast<idProjectile *>( ent );
+			const char	 *splash	 = ent->spawnArgs.GetString( "def_splash_damage" );
+			if ( !*splash || ( projectile->GetOwner( ) == self && !idStr::Icmp( splash, "rocket_damage" ) ) ) {
+				continue;
+			}
+			fullRange = ent->IsType( jkxDeployedCharge::Type ) || ent->IsType( jkxThermalProjectile::Type ) ||
+						!idStr::Icmp( splash, "flechette_grenade_damage" );
+		} else {
+			continue;
+		}
+		const idVec3 pos	  = ent->GetPhysics( )->GetOrigin( );
+		const float	 distance = ( pos - origin ).Length( );
+		if ( !jkx::DangerInRange( distance, bestDist, fullRange ) || !gameLocal.pvs.InCurrentPVS( pvs, pos ) ) {
+			continue;
+		}
+		trace_t trace;
+		gameLocal.TracePoint( self, trace, origin, pos, MASK_SOLID, self );
+		if ( trace.fraction == 1 || gameLocal.GetTraceEntity( trace ) == ent ) {
+			best	 = ent;
+			bestDist = distance;
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	return best;
+}
+
+bool jkxBotRoute::EscapeHazard( idPlayer *self ) {
+	navigation_t &state	 = navigation[ self->entityNumber ];
+	const int	  now	 = gameLocal.time;
+	const idVec3  origin = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+	idEntity	 *danger =
+		trail.Num( ) && jkx::MayScanDanger( now, state.escapeDirTime ) ? GetNearestBadThing( self, origin ) : NULL;
+	if ( !danger ) {
+		if ( state.dontGoBack > now ) {
+			return true;
+		}
+		if ( state.wpStoreDest >= 0 && state.wpDestIgnoreTime <= now ) {
+			state.wpDestination = state.wpStoreDest;
+			state.wpStoreDest	= -1;
+			state.refreshRoute	= true;
+			if ( bot_debug.GetInteger( ) ) {
+				gameLocal.Printf( "JKX_BOT_RESTORE slot=%d destination=%d time=%d\n", self->entityNumber,
+								  state.wpDestination, now );
+			}
+		}
+		return false;
+	}
+	const bool entering	   = state.dontGoBack <= now;
+	state.dontGoBack	   = now + 1500;
+	state.runningAwayUntil = now + 100;
+	if ( state.wpDestination >= 0 ) {
+		state.wpStoreDest	= state.wpDestination;
+		state.wpDestination = -1;
+	}
+	state.wpCamping = -1;
+	state.isCamping = 0;
+	if ( state.wpCurrent < 0 ) {
+		const int point = NearestVisible( self, origin, 800, false, state.avoidPoint );
+		if ( point < 0 ) {
+			return false;
+		}
+		SetWaypoint( state, point );
+	}
+	const int	 current = state.wpCurrent;
+	const int	 other	 = jkx::NextWaypoint( current, trail.Num( ), !state.wpDirection );
+	const idVec3 pos	 = danger->GetPhysics( )->GetOrigin( );
+	if ( other >= 0 && other != state.avoidPoint &&
+		 ( trail[ other ].origin - pos ).LengthSqr( ) > ( trail[ current ].origin - pos ).LengthSqr( ) &&
+		 jkx::PassWayCheck( !state.wpDirection, trail[ other ].flags,
+							trail[ other ].origin.z - trail[ current ].origin.z, trail[ other ].forceJumpTo,
+							self->spawnArgs.GetInt( "force_jump_level" ) ) ) {
+		state.wpDirection = !state.wpDirection;
+		SetWaypoint( state, other );
+		state.escapeDirTime = now + 500 + gameLocal.random.RandomInt( 501 );
+		state.refreshRoute	= true;
+	}
+	if ( entering || current != state.wpCurrent ) {
+		state.refreshRoute = true;
+		if ( bot_debug.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_BOT_ESCAPE slot=%d danger=%s from=%d to=%d stored=%d time=%d hold=%d reverse=%d\n",
+							  self->entityNumber, danger->GetType( )->classname, current, state.wpCurrent,
+							  state.wpStoreDest, now, state.dontGoBack, state.escapeDirTime );
+		}
+	}
+	return true;
+}
+
 bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	navigation_t &state = navigation[ self->entityNumber ];
+	const bool	  refresh = state.refreshRoute;
+	state.refreshRoute	  = false;
 	if ( pursuingEnemy ) {
 		state.duckTime		= 0;
 		state.jumpTime		= 0;
@@ -383,13 +498,14 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	}
 	const float	 distance = ( trail[ current ].origin - origin ).Length( );
 	if ( !jkx::BotTouchesDestination( distance ) ) {
-		return false;
+		return refresh;
 	}
 	if ( ( flags & jkx::WPFLAG_JUMP ) && !trail[ current ].forceJumpTo ) {
 		state.jumpTime = gameLocal.time + 100;
 	}
 	if ( current == state.wpDestination ) {
-		state.destinationGrabTime = jkx::BotDestinationDeadline( gameLocal.time, false );
+		state.destinationGrabTime =
+			jkx::BotDestinationDeadline( gameLocal.time, false, state.runningAwayUntil > gameLocal.time );
 		if ( bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_TOUCH slot=%d wp=%d distance=%.3f time=%d next=%d\n", self->entityNumber,
 							  current, distance, gameLocal.time, state.destinationGrabTime );
@@ -565,7 +681,7 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 		SetWaypoint( state, point );
 	}
 	const int current = state.wpCurrent;
-	if ( state.wpCamping < 0 && state.wpDestIgnoreTime <= gameLocal.time &&
+	if ( state.dontGoBack <= gameLocal.time && state.wpCamping < 0 && state.wpDestIgnoreTime <= gameLocal.time &&
 		 jkx::BotMayGrabDestination( state.destinationGrabTime, gameLocal.time ) ) {
 		if ( bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_SEARCH slot=%d time=%d\n", self->entityNumber, gameLocal.time );
