@@ -95,8 +95,27 @@ public:
 
 	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown );
 
-	bool SaberIdleTraceDue( ) {
-		return jkx::SaberIdleTraceDue( gameLocal.time, saberIdleWound );
+	int SaberTraceDamage( jkx::saberMoveName_t move, int style ) {
+		if ( gameLocal.isClient && IsLocalClient( ) ) {
+			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
+				pendingTraces.RemoveIndex( 0 );
+			}
+			const jkx::saberTraceCommand_t command = { gameLocal.time, move, style, false, false };
+			pendingTraces.Append( command );
+		}
+		return jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
+	}
+
+	void RecordSaberWound( bool blocked, bool bounce = false ) {
+		if ( gameLocal.isClient && pendingTraces.Num( ) ) {
+			jkx::saberTraceCommand_t &command = pendingTraces[ pendingTraces.Num( ) - 1 ];
+			command.contact					  = true;
+			command.blocked					  = blocked;
+		}
+		if ( bounce ) {
+			saberBlockTime = jkx::SaberBlockUntil( gameLocal.time, spawnArgs.GetInt( "saber_defense" ) );
+		}
+		saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, blocked );
 	}
 
 	void RecordSaberGuard( int move ) {
@@ -178,8 +197,10 @@ private:
 	void RunSaberThrow( const usercmd_t &cmd );
 	void CheckThrownSaberDamage( int touched, float distance );
 	bool BlockThrownSaber( const idVec3 &point );
+	idStaticList<jkx::saberTraceCommand_t, 64> pendingTraces;
 	int saberIdleWound	 = 0;
 	int saberAttackWound = 0;
+	int										   saberBlockTime	= 0;
 	// Local sweep result for a command whose remote hull cannot be rewound.
 	int	   predictedTurnTime	 = 0;
 	idVec3 predictedTurnPosition = vec3_origin;

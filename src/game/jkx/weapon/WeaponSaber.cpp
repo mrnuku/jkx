@@ -273,7 +273,8 @@ static bool UpdateParryFall( idPlayer &player ) {
 // Outcast SP PlayerPain selects a saber flinch after damage reaches health.
 int jkxWeaponSaber::ReactToSaberWound( int damage, int priorDebounce ) {
 	const int now = gameLocal.time;
-	if ( !owner || saberMoves.Paired( ) || gameLocal.inCinematic || damage <= 0 ) {
+	// JK2MP P_DamageFeedback requests pain feedback without cancelling the move.
+	if ( gameLocal.isMultiplayer || !owner || saberMoves.Paired( ) || gameLocal.inCinematic || damage <= 0 ) {
 		return 0;
 	}
 	int deadline  = priorDebounce;

@@ -185,8 +185,10 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	localSequence			  = 0;
 	dangerTime				  = 0;
 	wasHidden				  = false;
+	pendingTraces.Clear( );
 	saberIdleWound			  = 0;
 	saberAttackWound		  = 0;
+	saberBlockTime			  = 0;
 	const idDict *definition  = gameLocal.FindEntityDefDict( "player_outcast_mp", false );
 	if ( definition ) {
 		for ( const char *key : reserves ) {
@@ -213,6 +215,9 @@ static int NetworkChargeStart( const rvWeapon *weapon ) {
 void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idPlayer::WriteToSnapshot( msg );
 	predicted.Write( msg );
+	msg.WriteLong( saberIdleWound );
+	msg.WriteLong( saberAttackWound );
+	msg.WriteLong( saberBlockTime );
 	msg.WriteLong( guardTime );
 	if ( guardTime ) {
 		msg.WriteBits( guardMove, 8 );
@@ -251,10 +256,22 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		gameLocal.Printf( "JKX_VETO slot=%d life=%d frame=%d jump=%d attack=%d\n", entityNumber, predicted.life,
 						  gameLocal.framenum, predicted.rejected.jump, predicted.rejected.attack );
 	}
+	saberIdleWound			= msg.ReadLong( );
+	saberAttackWound		= msg.ReadLong( );
+	saberBlockTime			= msg.ReadLong( );
 	const int previousGuard = guardTime;
 	guardTime				= msg.ReadLong( );
 	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
 	const int snapshotTime = msg.ReadLong( );
+	if ( life != predicted.life || health <= 0 || spectating || !IsLocalClient( ) ) {
+		pendingTraces.Clear( );
+	}
+	while ( pendingTraces.Num( ) && pendingTraces[ 0 ].time <= snapshotTime ) {
+		pendingTraces.RemoveIndex( 0 );
+	}
+	for ( int i = 0; i < pendingTraces.Num( ); ++i ) {
+		pendingTraces[ i ].Replay( saberIdleWound, saberAttackWound );
+	}
 	gestureSnapshotTime		= snapshotTime;
 	gestureReceivedTime		= gameLocal.realClientTime;
 	processedCommandTime   = msg.ReadLong( );
@@ -661,7 +678,7 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, 
 	}
 	jkxWeaponSaber						 *saber = static_cast<jkxWeaponSaber *>( weapon );
 	const jkxSaberMoveController::phase_t phase = saber->HeldMoves( ).Phase( );
-	if ( !saber->CanGuardHeldBlade( ) ||
+	if ( saberBlockTime >= gameLocal.time || !saber->CanGuardHeldBlade( ) ||
 		 ( phase != jkxSaberMoveController::PHASE_NONE && phase != jkxSaberMoveController::PHASE_GUARD ) ) {
 		return jkx::LS_NONE;
 	}

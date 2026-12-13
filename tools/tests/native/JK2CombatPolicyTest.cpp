@@ -1183,7 +1183,37 @@ static bool CheckSaberThrow( ) {
 }
 
 int main( ) {
+	int							   replayIdle = 0;
+	int							   replayHit  = 0;
+	const jkx::saberTraceCommand_t miss		  = { 100, jkx::LS_READY, 2, false, false };
+	const jkx::saberTraceCommand_t guard	  = { 164, jkx::LS_A_T2B, 2, true, true };
+	miss.Replay( replayIdle, replayHit );
+	guard.Replay( replayIdle, replayHit );
+	if ( replayIdle != 300 || replayHit != 464 ) {
+		return 1;
+	}
+	replayHit = 200;
+	guard.Replay( replayIdle, replayHit );
+	if ( replayHit != 200 ) {
+		return 1;
+	}
 	int idleWound = 0;
+	const int hit		= jkx::SaberWoundUntil( 100, false );
+	const int block		= jkx::SaberWoundUntil( 100, true );
+	if ( hit != 200 || block != 400 || jkx::SaberBlockUntil( 100, 1 ) != 350 || jkx::SaberBlockUntil( 100, 3 ) != 150 ||
+		 jkx::SaberTraceDamage( jkx::LS_A_T2B, 2, 200, hit, idleWound ) != 5 ||
+		 jkx::SaberTraceDamage( jkx::LS_A_T2B, 2, 201, hit, idleWound ) != 60 ||
+		 jkx::SaberTraceDamage( jkx::LS_A_T2B, 2, 400, block, idleWound ) != 0 ||
+		 jkx::SaberTraceDamage( jkx::LS_A_FLIP_SLASH, 3, 401, block, idleWound ) != 100 ||
+		 jkx::SaberTraceDamage( jkx::LS_READY, 3, 401, block, idleWound ) != 5 ||
+		 jkx::SaberTraceDamage( jkx::LS_A_TL2BR, 1, 402, hit, idleWound ) != 35 ||
+		 jkx::SaberBodyDamage( jkx::LS_A_JUMP_T__B_, 100, false ) != 140 ||
+		 jkx::SaberBodyDamage( jkx::LS_A_BACKSTAB, 35, false ) != 55 ||
+		 jkx::SaberBodyDamage( jkx::LS_A_LUNGE, 35, true ) != 52 ||
+		 jkx::SaberBodyDamage( jkx::LS_READY, 5, true ) != 5 ) {
+		return 1;
+	}
+	idleWound = 0;
 	if ( !jkx::SaberIdleTraceDue( 16, idleWound ) || jkx::SaberIdleTraceDue( 216, idleWound ) ||
 		 !jkx::SaberIdleTraceDue( 217, idleWound ) || idleWound != 417 ) {
 		return 1;

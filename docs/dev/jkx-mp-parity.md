@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Held contact and wound clocks
+
+Staged Pit MP, two clients at 100 ms latency, 10 ms jitter and 2% loss. A medium cut previously dealt 100 and 55 on consecutive sweeps. With JK2MP wound clocks, two separate cuts at 22096 and 22928 dealt 60 each, taking the target from 100 to 40 to −20. An idle blade produced ten five-point contacts at 256 ms intervals, ending at 50. Both victim clients replicated the server minimum. Held, released and approach guard scenarios delivered all three, one and four defensive clips respectively. The held bounce began at 21776 and the released return at 22288. The largest observed Duel baseline used 3128 of 4096 bits. Matching JKX peers are required for the three additional trace deadlines. Counterclockwise release passed. A clockwise attempt led to an overhead lock after recoil and failed the directional assertion. Body parry versus direct clash lock odds remain under review.
+
 ## Circular lock recovery
 
 Pit MP two-client Duel, 100 ms latency, 10 ms jitter and 2% packet loss. A 64 ms diagonal input at attack start produced opposite circular locks. Clockwise released as 3/6 and counterclockwise as 4/7, once on each peer. The losing owner and authority began BOTH_GETUP1 at 39200 and 37808 ms respectively and cleared it at 40208 and 38816 ms. Both clients showed the fall and normal recovery on torso and legs. The largest observed player baseline was 3040 of 4096 bits across these two runs. No damage occurred on lock entry. At the same impairment, overhead taps and a three-Push victory both released as 1/5. Push energy reconciled at 80, 60 and 40. The ten-second draw released as 2/2. An earlier tap run entered a circular lock. The pressure test now derives its expected result from the actual entry clips, while each diagonal test requires its specific direction.

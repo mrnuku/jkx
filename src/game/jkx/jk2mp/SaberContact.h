@@ -20,6 +20,49 @@ constexpr bool UnblockableCut( saberMoveName_t move ) {
 	return move == LS_A_BACK || move == LS_A_BACK_CR || move == LS_A_BACKSTAB || move == LS_A_JUMP_T__B_;
 }
 
+// BG_SaberInAttack includes the seven basic cuts and all seven MP specials.
+// WP_SaberDamageTrace can still take an idle sample during attack cooldown.
+constexpr int SaberTraceDamage( saberMoveName_t move, int style, int time, int attackWound, int &idleWound ) {
+	if ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH && attackWound < time ) {
+		return style == 3 ? 100 : style == 2 ? 60 : 35;
+	}
+	return SaberIdleTraceDue( time, idleWound ) ? 5 : 0;
+}
+
+constexpr int SaberBodyDamage( saberMoveName_t move, int damage, bool noOffense ) {
+	if ( !damage ) {
+		return 0;
+	}
+	if ( UnblockableCut( move ) ) {
+		damage += move == LS_A_JUMP_T__B_ ? 40 : 20;
+	}
+	return noOffense && damage > 5 ? damage * 3 / 2 : damage;
+}
+
+constexpr int SaberWoundUntil( int time, bool blocked ) {
+	return time + ( blocked ? 300 : 100 );
+}
+
+constexpr int SaberBlockUntil( int time, int defense ) {
+	return time + 350 - defense * 100;
+}
+
+// Poses are sampled on new frames only. Replay their timing without tracing
+// old world positions, applying damage or emitting a second reaction.
+struct saberTraceCommand_t {
+	int				time;
+	saberMoveName_t move;
+	int				style;
+	bool			contact;
+	bool			blocked;
+
+	constexpr void Replay( int &idleWound, int &attackWound ) const {
+		if ( SaberTraceDamage( move, style, time, attackWound, idleWound ) && contact ) {
+			attackWound = SaberWoundUntil( time, blocked );
+		}
+	}
+};
+
 // WP_SaberCanBlock uses inclusive, one-based draws. A second draw is
 // consumed only for a medium attack against rank two on the low branch.
 template<class Draw> bool SaberDefenseCheck( int strength, int defense, Draw draw ) {
