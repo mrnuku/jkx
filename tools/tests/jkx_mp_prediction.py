@@ -361,7 +361,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = (2 if args.escape else 0) or args.grip or args.lightning or args.recovery or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (2 if args.escape else 0) or args.grip or args.lightning or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -456,6 +456,11 @@ def run(args):
                                  "set in_movementProbe _moveUp," + direction, "waitMsec 250",
                                  'set in_movementProbe ""', "waitMsec 1400"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.mobility:
+                (game / "actions.cfg").write_text(
+                    "waitMsec 2000\necho PREDICT_START\nset in_presentationViewProbeZoom 1\nwaitMsec 430\n"
+                    "set in_presentationViewProbeZoom 0\nwaitMsec 2100\nset in_movementProbe _moveUp\n"
+                    "waitMsec 2250\nset in_movementProbe \"\"\nwaitMsec 1800\necho PREDICT_END\n")
             if args.throw or args.throw_guard:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == args.clients:
@@ -826,6 +831,42 @@ def run(args):
                 if trace in (path, log):
                     check_jump(trace, slot)
             return
+        if args.mobility:
+            results = []
+            for trace in (log, path):
+                data = trace.read_text(errors="replace")
+                flight_launch = re.findall(r"JKX_THROW slot=0 time=\d+ launch rank=(\d+) energy=(\d+)", data)
+                outbound = re.findall(r"JKX_THROW slot=0 time=(\d+) steer speed=500 returning=0", data)
+                phases = re.findall(r"JKX_HILT slot=0 time=\d+ phase=(\d)", data)
+                rows = [(int(f), float(z), int(active), int(e)) for f, z, active, e in re.findall(
+                    r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 up=-?\d+ z=(-?[\d.]+) jump=\d force=(\d) energy=(\d+)", data)]
+                # Ignore spawn settling. Measure from the last grounded frame before the jump press.
+                press = int(re.search(r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 up=[1-9]", data)[1])
+                ground = next(z for f, z, _, _ in reversed(rows) if f < press)
+                first = next(i for i, row in enumerate(rows) if row[2])
+                height = max(z for f, z, _, _ in rows if f >= press) - ground
+                drain = rows[first - 1][3] - min(row[3] for row in rows[first:])
+                print(trace.parents[2].name, flight_launch, outbound, phases, height, drain)
+                if flight_launch != [(str(args.mobility), "80")] or phases != ["1", "2", "0"]:
+                    raise RuntimeError("Incorrect flight rank, cost or return")
+                if bool(outbound) != (args.mobility > 1):
+                    raise RuntimeError("Incorrect outbound steering")
+                if outbound:
+                    start = int(re.search(r"JKX_THROW slot=0 time=(\d+) launch", data)[1])
+                    if not 100 <= int(outbound[0]) - start < 116:
+                        raise RuntimeError(f"Incorrect first steering tick: {start}, {outbound}")
+                    period = 100 if args.mobility == 3 else 400
+                    if any(not period < int(b) - int(a) <= period + 16 for a, b in zip(outbound, outbound[1:])):
+                        raise RuntimeError(f"Incorrect steering cadence: {outbound}")
+                threshold = (0, 96, 192, 384)[args.mobility]
+                if not threshold <= height < threshold + 48:
+                    raise RuntimeError(f"Jump height {height} outside rank {args.mobility} range")
+                if rows[-1][2] or drain <= 0 or abs(rows[-1][1] - ground) > 1:
+                    raise RuntimeError("Jump did not drain or land")
+                results.append((round(height, 1), drain))
+            if results[0] != results[1]:
+                raise RuntimeError(f"Different jump outcomes: {results}")
+            return
         if args.throw or args.throw_guard:
             slot = args.clients - 1
             for trace in [log, path] + ([OUT / "client1/jkx/logs/prediction.log"] if slot else []):
@@ -1130,6 +1171,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
     scenario.add_argument("--flips", action="store_true")
+    scenario.add_argument("--mobility", type=int, choices=(1, 2, 3))
     scenario.add_argument("--throw", action="store_true")
     scenario.add_argument("--throw-guard", action="store_true")
     scenario.add_argument("--styles", action="store_true")

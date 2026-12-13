@@ -24,7 +24,8 @@ struct saberThrow_t {
 		}
 		power -= 20;
 		launchTime = now;
-		steerTime  = now + 50;
+		// G_RunThink first runs saberFirstThrown at FRAMETIME (100 ms).
+		steerTime  = now + 100;
 		rank	   = level;
 		returning  = false;
 		return true;
@@ -45,13 +46,15 @@ struct saberThrow_t {
 		}
 		if ( returning ) {
 			const bool fast = attack && rank == 3;
-			steerTime		= now + ( fast ? 50 : 200 );
+			// Both retail callbacks require speed < level.time. Store
+			// the first eligible millisecond for the inclusive check above.
+			steerTime = now + ( fast ? 50 : 200 ) + 1;
 			return fast ? 1200 : 700;
 		}
 		if ( rank < 2 ) {
 			return 0;
 		}
-		steerTime = now + ( rank == 3 ? 100 : 400 );
+		steerTime = now + ( rank == 3 ? 100 : 400 ) + 1;
 		return 500;
 	}
 

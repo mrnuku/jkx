@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Ranked saber flight and held jump
+
+Before correction the rank-one server fixture threw at rank three and jumped at rank two. The staged --mobility runs used ranks 1/2/3 with 100/50/150 ms latency respectively, 10 ms jitter and 2% loss. Server and owner observed 0/1/4 outbound steering updates, 80 energy immediately after launch, return and catch, then 127.07/221.41/415.56 units of vertical travel and 30/30/45 jump expenditure. The two-client --throw-guard run at 100 ms showed one BOTH_P1_S1_BR on the defender. Server return started at 128 ms and owner return at 144 ms. The largest player baseline was 3434 of 4096 bits.
+
 ## Ranked Heal and Speed recovery
 
 The --recovery fixture first reproduced rank-one test loadouts healing 52 to 77 and scheduling 15 seconds of Speed because those powers ignored the server rank override. The corrected two-client runs at 50/100/150 ms latency, 10 ms jitter and 2% loss healed 52→62, 49→74 and 46→96 respectively. Speed deadlines were 10/15/20 seconds. The 500 ms cancel request failed and the subsequent request succeeded without further cost. Server and owner matched at common frames 1720/1782/1844 with 45/46/45 energy after regeneration. This verifies activation and explicit cancellation, leaving natural expiry and movement speed under sustained travel separate.

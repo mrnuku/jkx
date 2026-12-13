@@ -445,8 +445,8 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) {
 		return;
 	}
-	const jumpMove_t move = jkx::GroundJump( spawnArgs.GetInt( "force_jump_level" ), usercmd.forwardmove,
-											 usercmd.rightmove, ( usercmd.buttons & BUTTON_ATTACK ) != 0 );
+	const jumpMove_t move = jkx::GroundJump( ForceRank( "force_jump_level" ), usercmd.forwardmove, usercmd.rightmove,
+											 ( usercmd.buttons & BUTTON_ATTACK ) != 0 );
 	if ( move == jumpMove_t::None ) {
 		return;
 	}
@@ -530,7 +530,7 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 	const bool	 log	 = d_predictionLog.GetBool( ) && gameLocal.isNewFrame;
 	const idVec3 forward = viewAngles.ToForward( );
 	if ( !flight.rank ) {
-		if ( !flight.Launch( now, spawnArgs.GetInt( "saber_throw" ), predicted.forcePower ) ) {
+		if ( !flight.Launch( now, ForceRank( "saber_throw" ), predicted.forcePower ) ) {
 			return;
 		}
 		flight.turnTime = 0;
@@ -786,7 +786,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	if ( predicted.levitating && ( !predicted.jumping || predicted.jumpMove >= jkx::jumpMove_t::Backflip ) ) {
 		AdjustAngleForWallRun( physics, cmd, pressed );
-		const int rank = spawnArgs.GetInt( "force_jump_level" );
+		const int rank = ForceRank( "force_jump_level" );
 		jkx::DrainJump( rank, gameLocal.time, predicted.forcePower, predicted.jumpDrainTime );
 		return;
 	}
@@ -803,7 +803,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	const float	 height	  = physics.GetOrigin( ) * up - predicted.jumpStart;
 	const idVec3 velocity = physics.GetLinearVelocity( );
 	const float	 speed	  = velocity * up;
-	const int	 rank	  = spawnArgs.GetInt( "force_jump_level" );
+	const int	 rank	  = ForceRank( "force_jump_level" );
 	const bool	 rising	  = predicted.levitating;
 	const float	 next = jkx::ForceJumpVelocity( rank, height, speed, cmd.upmove >= 10, gameLocal.time,
 												predicted.forcePower, predicted.jumpDrainTime, predicted.levitating );

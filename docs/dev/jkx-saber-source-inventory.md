@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## First JK2MP steering decision
+
+Raven w_saber.c schedules saberFirstThrown at level.time + FRAMETIME. g_local.h defines 100 ms. This supersedes the earlier JKX 50 ms schedule and historical 64 ms observation. Subsequent outbound and return decisions use a strict deadline. The native fixture checks equality and the following millisecond. Live ranked throws through catch and a two-client parry passed. High-speed return with attack held remains native-fixture evidence.
+
 ## JK2MP Push during a paired contest
 
 Raven ForceThrow adds two saberLockHits per rank. ClientThink_real consumes pending groups of three even without a new button edge. PushSaberLock validates an active frame, and SaberLockPressure advances the pair on the server. Held attack alone still adds nothing. The JKX lock payload now reserves four bits for queued hits. The SP stalemate rule in AllowForceThrow stays separate.
