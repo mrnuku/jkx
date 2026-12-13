@@ -67,6 +67,8 @@ Build on existing Yavin and Classic HUD work. Start each row by identifying what
 
 Use the end of step 6 as the first playable Jaden review. Resolve blocking dependencies earlier when needed, including scripts required to reach a test encounter. Keep full subsystem qualification in its owning row. For each change, compare fixed inputs and decisions, then exercise the result in the existing staged runtime. Recheck affected Outcast paths on Kejim Post, Pit, Pit2 or FFA Raven and Academy paths on Yavin or suitable Academy content.
 
+Step 1 evidence is in [Academy character qualification](../jkx-sp-parity.md#academy-character-qualification). Six configurable families, shared skeleton checks, save restore and the opening transition passed. Death, restart and independent content staging still need qualification.
+
 ## Phase 3 — 60% architecture review
 
 Require all of the following before declaring the milestone reached.

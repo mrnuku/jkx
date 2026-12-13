@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Choose Jaden from six Academy families with console commands. [Character settings](../user/jkx-character.md) require refreshed character assets.
+
 JKX candidate. Classic now displays Outcast meters, chat, standings and a Tab scoreboard in JK2 multiplayer tests. Stock remains available. Match feedback and spectator coverage are partial.
 
 **Release status, November 2026:** 0.15.0, the Multiplayer Edition, is the

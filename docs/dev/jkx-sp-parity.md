@@ -4483,3 +4483,13 @@ On 12 December 2026 the installed Classic tables passed tools/tests/jkx_classic_
 Hungarian and Chinese were checked on both campaigns at 720p. Japanese Weapons and Korean Inventory were inspected on Yavin1b and Kejim Post respectively. This supersedes the earlier Chinese question-mark finding for these screens. Other locales have data coverage, not exhaustive visual or linguistic review.
 
 The JKX package supplies language-specific lowpixel faces for Chinese, Japanese and Korean through normal Q4 font selection. Regenerate after adding characters with python tools/ui/build_classic_fonts.py using fonttools 4.59.2. The script subsets Noto Sans SC, JP and KR from google/fonts at 97b86ff6f36da243cc5de16185f9e82eebec2970 for the project strings, keeps the source license in LICENSES/JKX-Classic-OFL.txt and packages it as fonts/OFL.txt. No network or font generation is needed during ordinary builds.
+
+## Academy character qualification
+
+At 4201a5ca7 the Release run loaded non-default parts on all six Yavin1b player families, rejected an invalid head, saved a Zabrak with tint 100 180 230 and restored that selection after changing the default model. A separate run initialized all six Yavin1 cinematic doubles with matching voices and returned through Pit to Yavin1b in one process. The authored skip reached Yavin1b. Transport inspection found eight captioned lines and mouth animation. No audible voice-quality claim is made from the muted run.
+
+Kejim opening emitted nine cues. The title test exercised mixed actors, Pit and Pit2 (0 and 100 armor). The FFA Raven observer run recorded Luke and Desann spawning and moving for 1,587 simulation frames, with no hits. No MP character configuration was added.
+
+At 60fb3034d the final staged character test passed after native tint conversion. All 95 masked diffuse pairs matched source alpha and RGB at every pixel. The intro_skip route changed the console default from Rodian to Zabrak after spawn. Both Jaden roles retained jedi_rm, head_c1, torso_g1, lower_e1 and jaden_male through Yavin1b. Gameplay reported weapon slot 2, inventory bits 5, Force energy 100 and jump rank 0. The independent character_swap restore reported the same equipment values with the saved Zabrak configuration.
+
+Open checks include death and restart, quicksave-specific inputs, a standalone Academy-only installation, per-pose IK and prop alignment, dialogue outside Yavin, and separate limb meshes for modular bodies. The shared player definition still relies on the existing Bryar and E-11 equipment declarations. No new ragdoll, staff, dual saber, menu or multiplayer appearance support is claimed.

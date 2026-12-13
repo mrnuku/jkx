@@ -161,3 +161,5 @@ The generated Kyle and Jaden definitions now inherit player_humanoid independent
 Native character conversion produces separate gameplay and cinematic model declarations from each family mesh. Voice and sex come from sounds.cfg, retail tint choices from playerchoice.txt. The characters stage publishes the modular assets. character-bindings refreshes the generated Jaden and cast declarations against existing receipts without touching the map.
 
 JK3SP opted-in characters resolve g_char_* before render-entity creation. The player retains the native powerup skin path. playerModel validates matching joint names and parents before replacing a live family. playerTint changes byte channels. Neither command grants equipment.
+
+See [Academy character qualification](jkx-sp-parity.md#academy-character-qualification) for the selection, tint and persistence fixtures. The existing saberStyle default of 2 agrees with the Academy medium fallback when no style is known. Authored style grants and full new-game equipment rules remain outside that observation.

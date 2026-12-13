@@ -44,7 +44,10 @@ def main():
     parser.add_argument("--route", choices=("intro_skip", "intro_skip_b", "intro2_skip"),
                         help="Request a skip through the active retail callback, with movies disabled")
     parser.add_argument("--language", type=str.lower, help="Override sys_lang in the isolated process")
+    parser.add_argument("--character", action="store_true", help="Change character defaults during an authored skip")
     args = parser.parse_args()
+    if args.character and not args.route:
+        parser.error("--character requires an authored --route")
     if args.mode == "transport":
         args.inspect = True
     if args.route and args.mode != "skip":
@@ -63,6 +66,10 @@ def main():
         commands[-1] = "devmap jk2/kejim_post"
     if args.inspect or args.mode == "kejim":
         commands[0:0] = ["s_logSpeech 1", "ui_subtitles 1", "g_cinematicDofDebug 1"]
+    if args.character:
+        commands[-1:-1] = ["set g_char_model jedi_rm", "set g_char_skin_head head_c1",
+                           "set g_char_skin_torso torso_g1", "set g_char_skin_legs lower_e1"]
+        commands += ["wait 2", "set g_char_model jedi_zf", "echo CHANGED_DEFAULT"]
     if args.route:
         target = f"scripts/yavin1/{args.route}.ibi"
         for half in range(20 if args.route == "intro_skip" else 156):
@@ -100,6 +107,12 @@ def main():
     movies = re.findall(r"JKX_VIDEO_(?:START|SKIPPED) name=(\w+)", log)
     failed = sorted(set(re.findall(r"JKX actor spawner '([^']+)' cannot spawn", log)))
     print(PROFILE / f"jkx/logs/{label}.log", maps, movies, failed)
+    if args.character:
+        first, follow = log.split("Map: jk3/yavin1b", 1)
+        assert "CHANGED_DEFAULT" in first
+        for scene in (first, follow):
+            for role in ("jedi_rm_model", "cin_jedi_rm_model"):
+                assert f"Academy character {role} jk3/jedi_rm/head_c1_torso_g1_lower_e1 voice=jaden_male" in scene, role
     if args.inspect:
         speech = re.findall(r"^SOUND_SPEECH .*?shader=sound/jk3/yavin1_cue_(\d+)(?:_fmle)? .*?transcript=(\S+)", log, re.M)
         faces = set(re.findall(r"^JKX_FACE (\S+) [1-4] ", log, re.M))
