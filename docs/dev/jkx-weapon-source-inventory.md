@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## JK2MP fire profiles
+
+jkxWeaponFire::Profile now selects FireRule for uncharged MP fire using Raven bg_weapons.c. The same profile supplies affordability, debit and cooldown. Charged Bowcaster, Disruptor and DEMP2 retain their charge-specific rules. JK2MP g_weapon.c fires five primary flechette projectiles, where SP fires six. The dedicated baseline spent 8/8 bolts for primary/alternate flechette and 1/2 for E-11. The corrected run spent 10/15 and 2/3 respectively. This supersedes the earlier one-cell E-11 prediction examples. Rocket release and lock timing require their own checks.
+
 ## Speculative E-11 fire
 
 The rejection fixture correlates FireShot pose events with ammo debits, snapshot receipt and actual server projectile launches. At 150 ms latency the client fired at frames 741 and 763 before receiving the rejection. Both were fresh frames 352 ms apart. Ammo recovered from 298 to 300 and the deadline cleared before release. Only the retry at frame 956 launched a projectile.

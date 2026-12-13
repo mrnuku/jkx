@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Ranged switches and projectile authority
+
+At 100 ms latency, 10 ms jitter and 2% loss, --arsenal exercised eleven primary and alternate actions across seven weapons. Each side logged one fresh firing pose per action and the same reserves after every switch. Only the server launched projectiles, with fifteen distinct spawn IDs including five primary flechettes and two alternate grenades. The Disruptor used hitscan. The rejected E-11 press recovered 298 to 300 before retry at frame 910. This fixture covers ammunition and launches, leaving damage, target guidance and remote presentation to separate checks.
+
 ## Forced jump and fire rejection
 
 Previously a held E-11 trigger restarted after each correction and spent the same cell four times locally. The --reject-input fixture holds fire for 950 ms and jump for another 420 ms. At 0, 100 and 150 ms, the client returned to the original floor with full Force and ammo before release, stopped firing on veto receipt and completed one jump and one server launch on retry. Impaired runs used 10 ms jitter and 2% loss. At 150 ms a second legal speculative shot preceded receipt. This qualifies the injected server refusal and pose count. It does not establish audio deduplication for every weapon.

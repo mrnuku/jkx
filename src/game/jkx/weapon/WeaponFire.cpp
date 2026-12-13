@@ -2,6 +2,7 @@
 #include "../../Projectile.h"
 #include "WeaponFire.h"
 #include "../mp/Player.h"
+#include "../jk2mp/Charge.h"
 #include "ArsenalPickupPolicy.h"
 
 static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
@@ -176,6 +177,14 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jkx::weapon_t weapon, bool altF
 			break;
 		default:
 			break;
+	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		const jkx::fireRule_t rule = jkx::FireRule( weapon, altFire );
+		if ( rule.fireTime ) {
+			result.energyPerShot  = rule.energyPerShot;
+			result.fireTime		  = rule.fireTime;
+			result.numProjectiles = rule.numProjectiles;
+		}
 	}
 	return result;
 }

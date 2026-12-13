@@ -117,6 +117,33 @@ def wait(proc, log, token, timeout=60, server=None):
     raise RuntimeError(f"Missing {token} in {log}")
 
 
+# JK2MP bg_weapons.c costs and g_weapon.c launch counts (Disruptor is hitscan).
+ARSENAL = [(1, 1, 3, 1), (5, 0, 1, 1), (7, 1, 15, 2), (5, 1, 8, 1), (7, 0, 10, 5),
+           (4, 1, 5, 1), (6, 0, 8, 1), (3, 0, 5, 0), (8, 0, 1, 1), (1, 0, 2, 1), (8, 1, 2, 1)]
+
+
+def check_arsenal(log, path):
+    expected = [(s, a, cost) for s, a, cost, count in ARSENAL]
+    launches = [s for s, a, cost, count in ARSENAL for _ in range(count)]
+    for trace in (log, path):
+        data = trace.read_text(errors="replace")
+        shots = re.findall(r"JKX_SHOT slot=0 frame=(\d+) weapon=(\d+) alt=(\d) cost=(\d+) remaining=(\d+)", data)
+        fired = [(int(s), int(a), int(cost)) for _, s, a, cost, _ in shots]
+        actual = re.findall(r"JKX_LAUNCH slot=0 weapon=(\d+) spawn=(\d+)", data)
+        # Check shared pools across switches, including the return to blaster and rockets.
+        reserves = [int(row[4]) for row in shots]
+        print(trace.parents[2].name, "remaining", reserves, "launches", len(actual))
+        if reserves != [297, 399, 384, 376, 366, 295, 287, 282, 9, 295, 7]:
+            raise RuntimeError(f"Incorrect ammunition after switching on {trace}: {shots}")
+        if fired != expected or [int(s) for s, _ in actual] != (launches if trace == log else []):
+            raise RuntimeError(f"Incorrect firing sequence on {trace}")
+        if len(set(spawn for _, spawn in actual)) != len(actual):
+            raise RuntimeError("Repeated projectile launch")
+        poses = re.findall(r"JKX_FIRE_POSE slot=0 frame=(\d+) weapon=(\d+) alt=(\d) replay=(\d)", data)
+        if poses != [(frame, s, a, "0") for frame, s, a, _, _ in shots]:
+            raise RuntimeError(f"Incorrect firing poses {poses}")
+
+
 def check_input_rejection(authority, local):
     rejected = re.findall(r"JKX_DENY slot=0 life=(\d+) frame=(\d+) action=(\w+)", authority)
     if len(rejected) != 2 or {row[2] for row in rejected} != {"jump", "attack"} or "JKX_DENY" in local:
@@ -144,7 +171,7 @@ def check_input_rejection(authority, local):
         raise RuntimeError("Only the accepted server shot should launch a projectile")
     ammo = int(first[0][2]) + int(first[0][1])
     for i, (tick, cost, remaining) in enumerate(first):
-        if int(cost) != 1 or int(remaining) != ammo - i - 1 or (i and int(tick) - int(first[i-1][0]) < 21):
+        if int(cost) != 2 or int(remaining) != ammo - 2 * (i + 1) or (i and int(tick) - int(first[i-1][0]) < 21):
             raise RuntimeError(f"Incorrect pre-veto refire {first}")
     held = denied.split("RELEASE_DENIED", 1)[0]
     reserves = re.findall(reserve, held)
@@ -355,6 +382,13 @@ def run(args):
                             "waitMsec 450", "set in_movementProbe _forward", "set in_presentationViewProbeAttack 0",
                             "waitMsec 250", 'set in_movementProbe ""', "waitMsec 1400", "echo PREDICT_END", ""]
                 (game / "actions.cfg").write_text("\n".join(commands))
+            if args.arsenal:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                for slot, alt, *_ in ARSENAL:
+                    probe = "in_presentationViewProbe" + ("Zoom" if alt else "Attack")
+                    commands += [f"_impulse{slot}", "waitMsec 1100", f"set {probe} 1", "waitMsec 60",
+                                 f"set {probe} 0", "waitMsec 1350"]
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.charge:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 for slot, trigger in ((0, "Zoom"), (4, "Attack"), (6, "Zoom")):
@@ -727,6 +761,9 @@ def run(args):
                         "JKX_DRAIN slot=0 weapon=3" in part for part in drains):
                     raise RuntimeError(f"Expected charged shot and movement cancellation on {trace}")
             return
+        if args.arsenal:
+            check_arsenal(log, path)
+            return
         if args.charge:
             shots = []
             for trace in (path, log):
@@ -858,6 +895,7 @@ if __name__ == "__main__":
     scenario.add_argument("--throw-guard", action="store_true")
     scenario.add_argument("--styles", action="store_true")
     scenario.add_argument("--scope", action="store_true")
+    scenario.add_argument("--arsenal", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
