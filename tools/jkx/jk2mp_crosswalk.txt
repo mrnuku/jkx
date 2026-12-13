@@ -405,9 +405,9 @@ GetNearestVisibleWP P route.NearestVisible Uses PVS and swept bounds within the 
 PassWayCheck P tactics.PassWayCheck Tests the next point's direction and rank above a 64-unit rise. Automatic jump classification remains open.
 TotalTrailDistance D route.TotalTrailDistance Sums successive lengths and rejects travel against one-way flags.
 CheckForShorterRoutes P route.CheckForShorterRoutes Tests directed links and improvement relative to the remaining trail. Native path acceptance required.
-WPConstantRoutine P route.UpdateDestination Visibility, travel deadlines and mover waits feed native command execution. Jump preparation remains partial.
+WPConstantRoutine P route.UpdateDestination Visibility, travel deadlines, duck flags and mover waits feed native commands. Force jump preparation remains partial.
 BotCTFGuardDuty M - Deferred flag defense.
-WPTouchRoutine P route.UpdateDestination Touch advances the ordered trail or selects a shortcut. Ordinary arrival delays acquisition by 3500 ms. Hazard escape, camping and jump flags remain open.
+WPTouchRoutine P route.UpdateDestination Touch advances ordered or shortcut legs and requests ordinary jumps. UpdateCamp owns stance, aim and duration. Hazard escape remains open.
 MoveTowardIdealAngles U - No verified FFA equivalent assigned.
 BotTrace_Strafe U - No verified FFA equivalent assigned.
 BotTrace_Jump U - No verified FFA equivalent assigned.

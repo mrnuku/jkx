@@ -21,7 +21,7 @@
           "status":{"goal":"implemented","items":"partial"},
           "gameplay":{"goal":"recorded"}, "revision":"2553c3136",
           "evidence":"jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13",
-          "notes":"Possession checks and the camper type 2 exception to random navigation are active. Camp posture and hold behavior remain separate."
+          "notes":"Possession checks and the camper type 2 exception to random navigation are active. UpdateCamp handles standing and crouched holds on tagged points."
         },
         "jk3mp": {
           "source":["game/ai_main.c:GetBestIdleGoal"], "classification":"unresolved",

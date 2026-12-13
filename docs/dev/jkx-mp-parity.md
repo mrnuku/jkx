@@ -514,3 +514,9 @@ A 30-second four-bot run with the connected 720p client (Desann, Tavion, Reelo, 
 ## Imperial Labs blocked-route regression
 
 The 40-second four-bot observation on the staged JKX module recorded 151 ordered legs, ten shortcuts and 17 pickup records. One shield field spawned but no waypoint drop was recorded. This run exercises ordinary steering with visibility checks active. It cannot establish shield interception or recovery after a timeout. The native combat policy fixture covers timestamp boundaries, shield classification, sight renewal and waiting for moving platforms.
+
+## Imperial Labs camping and obstruction checks
+
+The 40-second four-bot observation with 100 ms simulated latency, jitter and packet loss had 127 ordered legs, six shortcuts, two destination touches and 14 pickup records. Slot 0 dropped waypoint 170 at 25968 ms after the travel deadline of 25952 ms, reacquired 172 and stepped back to 171 at 28336 ms. Slot 2 repeatedly reacquired 145 while switching between combat and travel. No camping was expected on the unchanged map.
+
+Controlled server runs used `--bots 2 --names Reelo TK-421` and temporary waypoint flags. Both 12-second runs with `--route-fixture stand` and `--route-fixture crouch` produced two holds facing the previous point within five degrees with the matching vertical input. These runs verified entry and stance, leaving natural expiry to the policy check. In the 18-second `--route-fixture blocked` run both bots waited for an absent platform. At 11040 and 11184 ms they dropped 160 and 174, reacquired 161 and 175 respectively and continued away from the obstruction. The server entity overlay was removed. Actual hostile shield interception remains unobserved.
