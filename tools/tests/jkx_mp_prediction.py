@@ -24,7 +24,7 @@ def practice_wall(x, y, z, side):
         for a, b, c, d in planes) + "}\n}\n"
 
 
-def arena(source, walls=False, rear=False, fanout=False, bacta=False):
+def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -47,6 +47,9 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False):
         result += ('{\n"classname" "info_player_deathmatch"\n'
                    f'"name" "duel_start_{i}"\n"origin" "{x+dx:g} {y+offset:g} {z:g}"\n'
                    f'"angle" "{angle}"\n' + '}\n')
+        if binoculars:
+            result += ('{\n"classname" "item_binoculars"\n'
+                       f'"name" "optics_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
         if bacta:
             result += ('{\n"classname" "bacta"\n'
                        f'"name" "medpac_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
@@ -728,7 +731,7 @@ def run(args):
     try:
         rear = bool(args.rear and args.rear != "empty")
         walls = "front" if args.charge_guard else args.acrobatics
-        arena_name = MAP + ("_bacta" if args.bacta else "_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
+        arena_name = MAP + ("_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
         if args.lock:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
@@ -736,7 +739,7 @@ def run(args):
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, args.fanout, args.bacta))
+            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, args.fanout, args.bacta, args.binoculars == "pickup"))
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
                                ["+dmap", "savePath", "noAAS", "shadowOpt", "1", arena_name, "+quit"])
@@ -1023,6 +1026,15 @@ def run(args):
             if args.reject:
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 1800\n"
                                                   "_impulse56\nwaitMsec 1400\necho PREDICT_END\n")
+            if args.binoculars:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1300",
+                            "use_electrobinoculars", "waitMsec 1000", "_impulse1", "waitMsec 1300",
+                            "use_electrobinoculars", "waitMsec 1400", "use_electrobinoculars",
+                            "waitMsec 1000", "use_electrobinoculars", "waitMsec 1400", "_impulse3",
+                            "waitMsec 1400", "set in_presentationViewProbeZoom 1", "waitMsec 600",
+                            "set in_presentationViewProbeZoom 0", "waitMsec 800", "use_electrobinoculars",
+                            "waitMsec 1050", "echo PREDICT_END"]
+                (game / "actions.cfg").write_text("\n".join(commands + [""]))
             if args.scope:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse3", "waitMsec 1400",
                             "set in_presentationViewProbeZoom 1", "waitMsec 600", "set in_presentationViewProbeZoom 0",
@@ -1416,6 +1428,28 @@ def run(args):
                         or (rise > 3) != (args.grip > 1)):
                     raise RuntimeError(f"Grip lift, recovery or damage failed {rise} {rows[-1]} expected {expected}")
                 print("Grip rise", rise, "HP", expected)
+            return
+        if args.binoculars:
+            carried = int(args.binoculars == "pickup")
+            for role, trace in (("server", log), ("owner", path)):
+                data = trace.read_text(errors="replace")
+                actions = re.findall(r"JKX_BINOCULARS slot=0 weapon=(\d+) carried=(\d) active=(\d)", data)
+                expected = [(str(slot), str(carried), str(active * carried))
+                            for slot, active in ((2, 0), (1, 1), (1, 0), (1, 1), (3, 0))]
+                if actions != expected:
+                    raise RuntimeError(f"{role} binoculars {actions} vs {expected}")
+                scope = re.findall(r"JKX_SCOPE slot=0 time=\d+ active=(\d) locked=(\d)", data)
+                if scope != [("1", "0"), ("1", "1")]:
+                    raise RuntimeError(f"{role} binoculars interfered with scope {scope}")
+                print(role, "binoculars", actions)
+            acks = re.findall(r"JKX_ITEM_ACK slot=0 .* binoculars=(\d) active=(\d)", data)
+            if acks[-len(expected):] != [(owned, active) for _, owned, active in expected]:
+                raise RuntimeError(f"Optics acknowledgements {acks}")
+            feedback = re.findall(r"JKX_OPTICS slot=0 active=(\d)", data)
+            if feedback != ["1", "0", "1", "0"] * carried:
+                raise RuntimeError(f"Optics feedback {feedback}")
+            if data.count("JKX_OPTICS_FOV slot=0 fov=40.0") != 2 * carried:
+                raise RuntimeError("Optics did not settle once at 40 degrees per use")
             return
         if args.bacta:
             for role in ("server", "client1", "client2"):
@@ -2157,6 +2191,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
+    scenario.add_argument("--binoculars", choices=["pickup", "empty"])
     scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))

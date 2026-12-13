@@ -10,7 +10,21 @@ entityDef damage_lightning_mp {
 	"knockback" "0"
 }
 
+entityDef item_binoculars {
+	"spawnclass" "idItem"
+	"model" "models/jk2/light_amp_goggles.lwo"
+	"inv_carry" "1"
+	"inv_binoculars" "1"
+	"mins" "-8 -8 0"
+	"maxs" "8 8 16"
+	"triggerbounds" "16 16 16"
+	"respawn" "0"
+}
+
 entityDef player_outcast_mp {
+	"mtr_binoculars" "jk2/optics/binoculars"
+	"snd_binoculars_start" "jkx/jk2/items/binoculars_start"
+	"snd_binoculars_end" "jkx/jk2/items/binoculars_end"
 	"inherit" "player_kyle_saber"
 	"spawnclass" "jkxMultiplayerPlayer"
 	"mtr_electric" "jk2/electric"

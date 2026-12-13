@@ -61,6 +61,8 @@ struct predictionState_t {
 	int	  trickUntil	  = 0;
 	int				 impulseSequence = 0;
 	bool			 medpac			 = false;
+	bool			 binoculars		 = false;
+	bool			 usingBinoculars = false;
 
 	void Write( idBitMsgDelta &msg ) const;
 	void Read( const idBitMsgDelta &msg );
@@ -155,9 +157,10 @@ public:
 		return predicted.scope.locked;
 	}
 
-	bool ScopeZoom( const usercmd_t &cmd, bool enabled );
+	bool ScopeZoom( const usercmd_t &cmd, bool enabled, idInterpolate<float> &viewFov );
 	bool HoldCharge( int start );
 	bool PickupMedPack( );
+	bool PickupBinoculars( );
 	bool PickupDroppedWeapon( const idDict &args );
 	float ForceSpeedScale( );
 
@@ -212,6 +215,8 @@ private:
 	void StartJumpMove( jkx::jumpMove_t move );
 	bool SaberBusy( ) const;
 	void UseMedPack( );
+	void UseBinoculars( );
+	void PresentBinoculars( idInterpolate<float> &viewFov );
 	void ApplyImpulseCommand( int impulse );
 	void ApplyForceImpulse( int impulse );
 	void RunSaberThrow( const usercmd_t &cmd );

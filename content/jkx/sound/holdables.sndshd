@@ -1,3 +1,13 @@
+jkx/jk2/items/binoculars_start
+{
+	sound/jk2/binoculars_start.wav
+}
+
+jkx/jk2/items/binoculars_end
+{
+	sound/jk2/binoculars_end.wav
+}
+
 jkx/jk2/items/use_bacta
 {
 	minDistance 2

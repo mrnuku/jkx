@@ -30,6 +30,12 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 #include "src/game/jkx/jk2mp/Holdable.h"
 
+static_assert( jkx::CanUseBinoculars( true, true, false, false ) );
+static_assert( !jkx::CanUseBinoculars( false, true, false, false ) );
+static_assert( !jkx::CanUseBinoculars( true, false, false, false ) );
+static_assert( !jkx::CanUseBinoculars( true, true, true, false ) );
+static_assert( !jkx::CanUseBinoculars( true, true, false, true ) );
+
 static_assert( jkx::MedPackHeal( false, 50, 100 ) == 0 );
 static_assert( jkx::MedPackHeal( true, 0, 100 ) == 0 );
 static_assert( jkx::MedPackHeal( true, 100, 100 ) == 0 );
