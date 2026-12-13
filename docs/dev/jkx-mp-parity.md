@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Two-client charged releases
+
+The --charge fixture now designates only the last connected client as shooter. At 150 ms latency, 10 ms jitter and 2% loss the server and shooter matched charge starts at 22,544, 26,016 and 29,472 ms and releases on frames 1,465, 1,679 and 1,895. Remaining reserves were 294, 285 and 270. The observer logged one Bowcaster and one DEMP2 pose. Bryar uses a separate path without that pose diagnostic, leaving observer playback unverified.
+
 ## Released cut eligibility during replay
 
 A snapshot could advance the wound deadline while the pending blade still held its original full-damage eligibility. The client now also checks the replayed sample before requesting an earlier recoil. The policy fixture replays the same command with three histories, yielding 60, 0 and 5. All five Release checks passed. The two-client 100 ms mutual run with 10 ms jitter and 2% loss matched server recoil at 21,056–21,406 ms on 13 and 12 view samples. One client first predicted 21,072 ms. This run checks ordinary contact after the change. It does not attribute earlier speculative differences to the cooldown case.

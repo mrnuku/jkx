@@ -1313,7 +1313,9 @@ def run(args):
                     commands += [f"_impulse{slot}", "waitMsec 1100", f"set {probe} 1", "waitMsec 60",
                                  f"set {probe} 0", "waitMsec 1350"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
-            if args.charge:
+            if args.charge and i < args.clients:
+                (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n")
+            if args.charge and i == args.clients:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 for slot, trigger in ((0, "Zoom"), (4, "Attack"), (6, "Zoom")):
                     probe = "in_presentationViewProbe" + trigger
@@ -2304,27 +2306,28 @@ def run(args):
             check_arsenal(log, path)
             return
         if args.charge:
+            shooter = args.clients - 1
             shots = []
             for trace in (path, log):
                 data = trace.read_text(errors="replace")
                 releases = re.findall(
-                    r"JKX_SHOT slot=0 frame=(\d+) weapon=(\d+) alt=(\d+) cost=(\d+) remaining=(\d+) projectiles=(\d+)", data)
+                    rf"JKX_SHOT slot={shooter} frame=(\d+) weapon=(\d+) alt=(\d+) cost=(\d+) remaining=(\d+) projectiles=(\d+)", data)
                 if [(slot, alt) for _, slot, alt, *_ in releases] != [("0", "1"), ("4", "0"), ("6", "1")]:
                     raise RuntimeError(f"Missing or duplicate charge releases on {trace}: {releases}")
                 shots.append([release[1:] for release in releases])
                 for frame, slot, _, release_cost, remaining, count in releases:
                     interval, step, final = {"0": (200, 1, 2), "4": (400, 5, 5), "6": (250, 3, 6)}[slot]
                     drains = [(int(t), int(cost), int(left)) for t, cost, left in re.findall(
-                        rf"JKX_DRAIN slot=0 weapon={slot} time=(\d+) cost=(\d+) remaining=(\d+)", data)]
+                        rf"JKX_DRAIN slot={shooter} weapon={slot} time=(\d+) cost=(\d+) remaining=(\d+)", data)]
                     if not drains or int(release_cost) != final or drains[-1][2] - final != int(remaining):
                         raise RuntimeError(f"Incorrect charge/release cost for {slot}: {drains}, {release_cost}")
                     for j, (time_ms, cost, left) in enumerate(drains):
                         if cost != step or (j and (time_ms - drains[j-1][0] <= interval or left != drains[j-1][2] - step)):
                             raise RuntimeError(f"Incorrect charge cadence for {slot}: {drains}")
-                    starts = re.findall(rf"JKX_TRIGGER slot=0 .*?weapon={slot} .*?charge=(\d+)", data)
+                    starts = re.findall(rf"JKX_TRIGGER slot={shooter} .*?weapon={slot} .*?charge=(\d+)", data)
                     if not starts:
                         raise RuntimeError(f"No charge for weapon {slot} on {trace}")
-                    launches = re.findall(rf"JKX_LAUNCH slot=0 weapon={slot} spawn=(\d+)", data)
+                    launches = re.findall(rf"JKX_LAUNCH slot={shooter} weapon={slot} spawn=(\d+)", data)
                     expected = int(count) if trace == log else 0
                     if len(launches) != expected or len(set(launches)) != expected:
                         raise RuntimeError(f"Unexpected launches on {trace}: {launches}")
