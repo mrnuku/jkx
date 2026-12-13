@@ -1171,6 +1171,22 @@ int main( ) {
 		int energy = 100;
 		int until  = 0;
 		int ready  = 0;
+		const int healing[] = { 0, 10, 25, 50 };
+		if ( jkx::ForceHeal( rank, 100, 100, energy ) || jkx::ForceHeal( rank, 0, 100, energy ) || energy != 100 ||
+			 jkx::ForceHeal( rank, 1, 100, energy ) != healing[ rank ] ||
+			 jkx::ForceHeal( rank, 99, 100, energy ) != 1 || energy != 50 ) {
+			return 1;
+		}
+		float scale = 1.0f;
+		if ( !jkx::ForceSpeed( rank, 100, energy, until, ready, scale ) || energy || scale != 2.0f ||
+			 until != 100 + ( rank + 1 ) * 5000 || ready != 1600 ||
+			 jkx::ForceSpeed( rank, 1600, energy, until, ready, scale ) ||
+			 !jkx::ForceSpeed( rank, 1601, energy, until, ready, scale ) || until ||
+			 jkx::ForceSpeed( rank, 1602, energy, until, ready, scale ) || jkx::ForceHeal( rank, 50, 100, energy ) ) {
+			return 1;
+		}
+		energy = 100;
+		ready  = 0;
 		if ( jkx::RunLightning( rank, true, true, 100, energy, until, ready ) || energy != 100 ||
 			 !jkx::RunLightning( rank, true, false, 100, energy, until, ready ) || energy != 98 ||
 			 !jkx::RunLightning( rank, true, false, 500, energy, until, ready ) || energy != 97 ||

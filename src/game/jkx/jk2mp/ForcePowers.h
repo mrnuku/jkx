@@ -1,6 +1,37 @@
 #pragma once
 
 namespace jkx {
+// Raven ForceHeal and bg_pmove forcePowerNeeded. Only authority applies
+// the result to health. Both sides pay for the same accepted request.
+inline int ForceHeal( int rank, int health, int maximum, int &energy ) {
+	if ( rank < 1 || rank > 3 || health <= 0 || health >= maximum || energy < 25 ) {
+		return 0;
+	}
+	const int amount[] = { 0, 10, 25, 50 };
+	energy -= 25;
+	return amount[ rank ] < maximum - health ? amount[ rank ] : maximum - health;
+}
+
+// ForceSpeed and WP_ForcePowerStart. Cancellation is strictly after the
+// deactivation deadline, even when the owner cannot afford a new cast.
+inline bool ForceSpeed( int rank, int now, int &energy, int &until, int &cancelTime, float &scale ) {
+	if ( until > now ) {
+		if ( now <= cancelTime ) {
+			return false;
+		}
+		until = 0;
+		return true;
+	}
+	if ( rank < 1 || rank > 3 || energy < 50 ) {
+		return false;
+	}
+	energy -= 50;
+	cancelTime = now + 1500;
+	until	   = now + 5000 * ( rank + 1 );
+	scale	   = 2.0f;
+	return true;
+}
+
 // WP_ForcePowerStart charges the activation tick before ForcePowerRun.
 constexpr bool LightningTarget( float distance, float dot ) {
 	return distance < 300 && dot >= 0.5f;
