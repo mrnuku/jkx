@@ -340,6 +340,22 @@ def check_combat(path, server, slot):
         raise RuntimeError("Force or ammo did not reconcile")
 
 
+def aerial_samples(data, slot, move, start):
+    launches = re.findall(rf"JKX_SABER_LAUNCH slot={slot} time=(\d+) move=(\d+) velocity=(\S+)", data)
+    if len(launches) != 1 or launches[0][:2] != (str(start), move):
+        raise RuntimeError(f"Unexpected launch count or timing {launches}")
+    x, y, z = map(float, launches[0][2].split(","))
+    if x or abs(y) != (300 if move == "15" else 50) or not (z == 280 if move == "15" else 200 <= z <= 400):
+        raise RuntimeError(f"Unexpected launch velocity {launches}")
+    samples = [(int(f) * 16, float(h), float(pos)) for f, h, pos in re.findall(
+        rf"JKX_MOVE client={slot} life=\d+ frame=(\d+) replay=0 up=-?\d+ z=(-?[\d.]+) .*? y=(-?[\d.]+)", data)
+        if int(f) * 16 >= start]
+    apex = max(samples, key=lambda row: row[1])
+    if samples[0][0] != start or apex[1] <= samples[0][1] or samples[-1][1] >= samples[0][1]:
+        raise RuntimeError(f"Missing ascent or descent {samples[0]} {apex} {samples[-1]}")
+    return launches, samples[0], apex
+
+
 def check_special_input(data, slot, move, start, end):
     rows = [(int(t), int(f)) for t, f in re.findall(
         rf"JKX_SPECIAL_INPUT slot={slot} time=(\d+) move={move} forward=(-?\d+) right=0 up=0", data)]
@@ -673,6 +689,19 @@ def run(args):
                                  "set in_presentationViewProbeZoom 0", "waitMsec 2200"]
                 elif not args.throw_guard and not args.crossing:
                     commands += ["_impulse1"]
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.aerial:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == args.clients:
+                    if args.aerial == "leap":
+                        commands += ["_impulse59", "waitMsec 800"]
+                    if args.aerial in ("cut", "leap"):
+                        commands += ["set in_movementProbe _forward", "set in_presentationViewProbeAttack 1",
+                                     "waitMsec 80", 'set in_movementProbe ""',
+                                     "waitMsec 740" if args.aerial == "leap" else "waitMsec 220"]
+                    commands += ["set in_movementProbe _moveUp" if args.aerial == "cut" else "set in_movementProbe _forward,_moveUp",
+                                 "set in_presentationViewProbeAttack 1", "waitMsec 130",
+                                 'set in_movementProbe ""', "set in_presentationViewProbeAttack 0", "waitMsec 3200"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.lunge:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse59", "waitMsec 600", "_impulse59",
@@ -1393,6 +1422,38 @@ def run(args):
             if args.crossing:
                 check_crossing(log.read_text(errors="replace"), path.read_text(errors="replace"), victim, args.crossing)
             return
+        if args.aerial:
+            slot = args.clients - 1
+            for trace in (log, path):
+                data = trace.read_text(errors="replace")
+                poses = list(dict.fromkeys(re.findall(
+                    rf"JKX_CUT slot={slot} frame=\d+ move=(1[567]) start=(\d+) end=(\d+) phase=7 style=(\d) clip=(\w+)", data)))
+                if args.aerial == "empty":
+                    if poses or "JKX_SABER_LAUNCH" in data or not re.search(rf"JKX_CUT slot={slot} .*move=10 .*phase=2 ", data):
+                        raise RuntimeError(f"Unexpected empty forward attack {poses}")
+                    continue
+                if len(poses) != 1 or "JKX_CUT_LOST" in data:
+                    raise RuntimeError(f"Incorrect aerial attack on {trace}: {poses}")
+                move, start, end, style, clip = poses[0]
+                expected = {"15": "BOTH_FORCELEAP2_T__B_", "16": "BOTH_JUMPFLIPSTABDOWN",
+                            "17": "BOTH_JUMPFLIPSLASHDOWN1"}
+                if clip != expected[move] or (move == "15") != (args.aerial == "leap"):
+                    raise RuntimeError(f"Unexpected aerial move {poses}")
+                check_special_input(data, slot, int(move), int(start), int(end))
+                trajectory = aerial_samples(data, slot, move, int(start))
+                if trace == log:
+                    server_launch = trajectory
+                    server_poses = poses
+                elif trajectory != server_launch:
+                    raise RuntimeError(f"Aerial velocity or apex {trajectory} vs {server_launch}")
+                elif poses != server_poses:
+                    raise RuntimeError(f"Aerial timing {poses} vs {server_poses}")
+                print(trace.parents[2].name, poses)
+            if slot:
+                observer = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+                if f"JKX_REMOTE slot={slot} move={move} end={end} style={style} clip={clip}\n" not in observer:
+                    raise RuntimeError(f"Missing remote aerial attack {clip}")
+            return
         if args.lunge:
             for trace in (log, path):
                 data = trace.read_text(errors="replace")
@@ -1783,6 +1844,7 @@ if __name__ == "__main__":
     scenario.add_argument("--throw-guard", type=int, nargs="?", const=3, choices=(1, 2, 3))
     scenario.add_argument("--styles", action="store_true")
     scenario.add_argument("--lunge", action="store_true")
+    scenario.add_argument("--aerial", choices=("flip", "cut", "leap", "empty"))
     scenario.add_argument("--rear", choices=("fast", "medium", "strong", "crouch", "empty"))
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--rocket", type=int, choices=(350, 680, 1700))
@@ -1801,6 +1863,6 @@ if __name__ == "__main__":
         parser.error("--last-alt requires --empty 8")
     if args.lunge and args.clients != 1:
         parser.error("--lunge checks unobstructed single-client movement")
-    if args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
+    if args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)

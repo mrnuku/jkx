@@ -10,6 +10,22 @@ constexpr int SaberCommandIndex( int seed, int count ) {
 
 constexpr float saberLungeSpeed = 150.0f;
 
+// PM_CheckJump converts an active basic cut on takeoff. The separate
+// PM_SaberAttackForMovement path can begin a flip during normal ascent.
+constexpr bool SaberJumpAttack( int style, saberMoveName_t move, int elapsed, bool jumped, int forward, int right,
+								float verticalSpeed ) {
+	if ( move == LS_READY ) {
+		return style == 2 && forward > 0 && !right && verticalSpeed > 100.0f;
+	}
+	return jumped && move >= LS_A_TL2BR && move <= LS_A_T2B && elapsed >= 0 && elapsed < 500 &&
+		   ( style == 2 || ( style == 3 && forward > 0 ) );
+}
+
+constexpr float SaberFlipSpeed( float height ) {
+	const float speed = 400.0f + height * 1.5f;
+	return speed < 200.0f ? 200.0f : speed > 400.0f ? 400.0f : speed;
+}
+
 // PmoveSingle clears all input for the rear and aerial attacks. The
 // lunge drives forward until the last 500 ms of its leg animation.
 constexpr bool SpecialSaberInput( saberMoveName_t move, int start, int end, int now, int &forward ) {
