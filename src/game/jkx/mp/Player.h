@@ -116,9 +116,14 @@ public:
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
 				pendingTraces.RemoveIndex( 0 );
 			}
-			const bladeCommand_t command = {
-				{ gameLocal.time, move, style, jkx::saberContact_t::MISS }, base, tip, previousBase, previousTip, start,
-				damage > 5 && !( usercmd.buttons & BUTTON_ATTACK ) };
+			const bladeCommand_t command = { { gameLocal.time, move, style, jkx::saberContact_t::MISS },
+											 base,
+											 tip,
+											 previousBase,
+											 previousTip,
+											 start,
+											 damage > 5 && !( usercmd.buttons & BUTTON_ATTACK ),
+											 damage };
 			pendingTraces.Append( command );
 		}
 		return damage;
@@ -242,6 +247,7 @@ private:
 		idVec3 previousTip;
 		int	   strikeStart;
 		bool   releasedCut;
+		int	   replayDamage = 0;
 		float  bodyFraction = 1.0f;
 	};
 
