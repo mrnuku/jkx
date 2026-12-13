@@ -54,4 +54,7 @@ entityDef classic_hud_media
 	"mtr_force_grip" "jk2/classic/force_grip"
 	"mtr_force_l1" "jk2/classic/force_l1"
 	"mtr_atst_health_frame" "jk2/classic/atst_health_frame"
+	"mtr_holdable0" "jk2/classic/holdable0"
+	"mtr_holdable1" "jk2/classic/holdable1"
+	"mtr_holdable2" "jk2/classic/holdable2"
 }

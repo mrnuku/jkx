@@ -6,7 +6,7 @@ static idCVar cg_crosshairDebug( "cg_crosshairDebug", "0", CVAR_GAME | CVAR_BOOL
 								 "record JK2 reticle ray and projection on the player" );
 
 static const idDict *ReticleDef( ) {
-	if ( !IsJK2ForceWorld( ) ) {
+	if ( !IsJK2ForceWorld( ) && !jkxClassicHud::MultiplayerActive( ) ) {
 		return NULL;
 	}
 	return gameLocal.FindEntityDefDict( "jk2_crosshairs", false );
@@ -41,7 +41,7 @@ static const idMaterial *ReticleMaterial( ) {
 }
 
 void idPlayer::DrawReticle( const renderView_t &view ) {
-	if ( !IsJK2ForceWorld( ) ) {
+	if ( !IsJK2ForceWorld( ) && !jkxClassicHud::MultiplayerActive( ) ) {
 		return;
 	}
 	const bool debug = cg_crosshairDebug.GetBool( );
@@ -116,7 +116,19 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	}
 	idVec4 color = colorWhite;
 	if ( target != NULL && target->health > 0 ) {
-		if ( target->IsType( jkxTripMine::Type ) ) {
+		if ( jkxClassicHud::MultiplayerActive( ) && target->IsType( jkxMultiplayerPlayer::Type ) ) {
+			const jkxMultiplayerPlayer &other = *static_cast<const jkxMultiplayerPlayer *>( target );
+			const jkxHudState			viewed( other );
+			if ( !viewed.concealed && !other.spectating ) {
+				color =
+					gameLocal.IsTeamGame( ) && other.team == team ? idVec4( 0, 1, 0, 1 ) : idVec4( 1, .15f, .12f, 1 );
+				const bool oldViewport = renderSystem->GetUseUIViewportFor2D( );
+				renderSystem->SetUseUIViewportFor2D( false );
+				jkxClassicMatchHud::Text( gameLocal.userInfo[ other.entityNumber ].GetString( "ui_name" ), screen.x,
+										  screen.y + 23, 200, color );
+				renderSystem->SetUseUIViewportFor2D( oldViewport );
+			}
+		} else if ( target->IsType( jkxTripMine::Type ) ) {
 			color.Set( 1.0f, 0.0f, 0.0f, 1.0f );
 		} else if ( idStr::Icmp( target->GetEntityDefName( ), "ceiling_turret" ) == 0 ) {
 			if ( target->spawnArgs.GetInt( "turret_protected_team", "1" ) == team ) {
