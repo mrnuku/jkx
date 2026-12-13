@@ -36,7 +36,7 @@ class DashboardTest(unittest.TestCase):
         return parity.evaluate(self.data, {}, self.records, audit)
 
     def report(self):
-        return parity.render(self.data, {}, self.records, Counter(), Counter())
+        return parity.render(self.data, {}, self.records, Counter(), Counter(), {})
 
     def approve(self):
         audit = {}
@@ -99,6 +99,22 @@ class DashboardTest(unittest.TestCase):
             parity.publish(Path(__file__), "stale", False)
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             parity.unique([("a", 1), ("a", 2)])
+
+    def test_crosswalk_links_are_distinct_from_scored_outcomes(self):
+        retail = parity.ROOTS["jk2sp"] + "game/example.cpp"
+        data = {retail: [(5, "function", "Run", 8), (9, "variable", "field", 9)],
+                "src/game/example.cpp": [(10, "function", "Tick", 12)]}
+        pair = f"| [Run](../../{retail}#L5) | [Tick](../../src/game/example.cpp#L10) |"
+        text = "\n".join(["| P01 " + pair, '| <a id="m002"></a>M002 ' + pair,
+                          "| P03 " + pair.replace("#L5", "#L9"), "| V04 " + pair,
+                          "<!-- variants -->", "| P05 " + pair])
+        rows = [("game/x.c", i, "F", state, "src/game/example.cpp")
+                for i, state in enumerate(["D", "P", "N", "M", "U", "X"])]
+        with patch.object(parity, "AREAS", ["player"]), patch.object(Path, "read_text", return_value=text):
+            pairs = parity.report_pairs(data, rows)
+        self.assertEqual(pairs[retail, 5], {"player:P01", "player:M002"})
+        self.assertEqual(len(pairs), 4)
+        self.assertEqual({line for path, line in pairs if path.startswith(parity.mp.BASE)}, {0, 1, 2})
 
 
 if __name__ == "__main__":
