@@ -282,6 +282,7 @@ void jkxMultiplayerPlayer::Spawn( ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	predictedBolts.Clear( );
 	if ( shockDeadline ) {
 		shockDeadline = gameLocal.time;
 	}
@@ -1243,6 +1244,9 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 void jkxMultiplayerPlayer::ClientPredictionThink( ) {
+	if ( gameLocal.isNewFrame && IsLocalClient( ) ) {
+		predictedBolts.Update( *this );
+	}
 	if ( !gameLocal.isNewFrame && !IsLocalClient( ) && health > 0 && !spectating && legsAnim.Disabled( ) &&
 		 gameLocal.usercmds && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
 		 static_cast<jkxWeaponSaber *>( weapon )->RemoteStrikeReleasesLegs( gameLocal.usercmds[ entityNumber ] ) ) {

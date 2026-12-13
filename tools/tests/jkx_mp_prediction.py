@@ -170,7 +170,7 @@ def wait(proc, log, token, timeout=60, server=None):
 
 # JK2MP bg_weapons.c costs and g_weapon.c launch counts (Disruptor is hitscan).
 ARSENAL = [(1, 1, 3, 1), (5, 0, 1, 1), (7, 1, 15, 2), (5, 1, 8, 1), (7, 0, 10, 5),
-           (4, 1, 5, 1), (6, 0, 8, 1), (3, 0, 5, 0), (8, 0, 1, 1), (1, 0, 2, 1), (8, 1, 2, 1)]
+           (4, 1, 5, 1), (6, 0, 8, 1), (3, 0, 5, 0), (8, 0, 1, 1), (1, 0, 2, 1), (8, 1, 2, 1), (0, 0, 2, 1)]
 
 
 def check_thermal(log, clients):
@@ -275,6 +275,24 @@ def check_rocket(server, held, released, observer, duration):
     print("Rocket release", result, "aim", starts, "victim HP", victims)
 
 
+def check_bolt_graphics(log, path, shooter=0):
+    # A server launch alone doesn't prove the model-less projectile reached Present.
+    slots = {"0", "1", "4", "5", "6"}
+    expected = {spawn: slot for slot, spawn in re.findall(
+        rf"JKX_LAUNCH slot={shooter} weapon=(\d+) spawn=(\d+)", log.read_text(errors="replace")) if slot in slots}
+    data = path.read_text(errors="replace")
+    rendered = set(re.findall(r"JKX_BOLT_RENDER spawn=(\d+) profile=\S+ layers=[1-9]\d*", data))
+    if path.parents[2].name == f"client{shooter + 1}":
+        previews = data.count("JKX_BOLT_PREVIEW ")
+        confirmed = data.count("JKX_BOLT_HANDOFF ")
+        if previews != len(expected) or confirmed != previews:
+            raise RuntimeError(f"Bolt prediction and handoff counts {previews}, {confirmed}, expected {len(expected)}")
+    missing = {spawn: slot for spawn, slot in expected.items() if spawn not in rendered}
+    if not expected or missing:
+        raise RuntimeError(f"Missing client bolt graphics by spawn and weapon: {missing}")
+    print("Client rendered", len(expected), "model-less projectiles")
+
+
 def check_arsenal(log, path):
     expected = [(s, a, cost) for s, a, cost, count in ARSENAL]
     launches = [s for s, a, cost, count in ARSENAL for _ in range(count)]
@@ -286,14 +304,15 @@ def check_arsenal(log, path):
         # Check shared pools across switches, including the return to blaster and rockets.
         reserves = [int(row[4]) for row in shots]
         print(trace.parents[2].name, "remaining", reserves, "launches", len(actual))
-        if reserves != [297, 399, 384, 376, 366, 295, 287, 282, 9, 295, 7]:
+        if reserves != [297, 399, 384, 376, 366, 295, 287, 282, 9, 295, 7, 293]:
             raise RuntimeError(f"Incorrect ammunition after switching on {trace}: {shots}")
         if fired != expected or [int(s) for s, _ in actual] != (launches if trace == log else []):
             raise RuntimeError(f"Incorrect firing sequence on {trace}")
         if len(set(spawn for _, spawn in actual)) != len(actual):
             raise RuntimeError("Repeated projectile launch")
         poses = re.findall(r"JKX_FIRE_POSE slot=0 frame=(\d+) weapon=(\d+) alt=(\d) replay=(\d)", data)
-        if poses != [(frame, s, a, "0") for frame, s, a, _, _ in shots]:
+        # Bryar owns its firing animation outside jkxWeapon::FireShot's pose trace.
+        if poses != [(frame, s, a, "0") for frame, s, a, _, _ in shots if s != "0"]:
             raise RuntimeError(f"Incorrect firing poses {poses}")
 
 
@@ -1342,12 +1361,28 @@ def run(args):
                         commands.extend([f"set {probe} 1", "waitMsec 540" if slot == 9 else "waitMsec 90",
                                          f"set {probe} 0", "waitMsec 1800"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1800", "echo PREDICT_END", ""]))
+            if args.bolt_hit:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse0", "waitMsec 1300"]
+                if i == 2:
+                    # Face the standing player's torso from a crouch on the opposite spawn.
+                    commands += ["set in_movementProbe _moveDown", "waitMsec 650",
+                                 "set in_presentationViewProbeAttack 1", "waitMsec 60",
+                                 "set in_presentationViewProbeAttack 0"]
+                    if args.capture_bolts:
+                        # Capture the local bolt before waiting for a snapshot.
+                        commands += ['screenshot "screenshots/close-bolt.png"']
+                    commands += ["waitMsec 1100", "echo PREDICT_END"]
+                (game / "actions.cfg").write_text("\n".join(commands + [""]))
             if args.arsenal:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 for slot, alt, *_ in ARSENAL:
                     probe = "in_presentationViewProbe" + ("Zoom" if alt else "Attack")
                     commands += [f"_impulse{slot}", "waitMsec 1100", f"set {probe} 1", "waitMsec 60",
-                                 f"set {probe} 0", "waitMsec 1350"]
+                                 f"set {probe} 0"]
+                    if args.capture_bolts and slot in (0, 1, 4, 5, 6):
+                        commands += [f'screenshot "screenshots/bolt-{slot}-{alt}.png"', "waitMsec 1350"]
+                    else:
+                        commands.append("waitMsec 1350")
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.charge and i < args.clients:
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n")
@@ -1355,8 +1390,12 @@ def run(args):
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 for slot, trigger in ((0, "Zoom"), (4, "Attack"), (6, "Zoom")):
                     probe = "in_presentationViewProbe" + trigger
-                    commands += [f"_impulse{slot}", "waitMsec 1400", f"set {probe} 1", "waitMsec 870",
-                                 f"set {probe} 0", "waitMsec 1300"]
+                    capture = args.capture_bolts and slot == 0
+                    commands += [f"_impulse{slot}", "waitMsec 1400", f"set {probe} 1",
+                                 "waitMsec 1200" if capture else "waitMsec 870", f"set {probe} 0"]
+                    if capture:
+                        commands += ["waitMsec 28", 'screenshot "screenshots/mpcharge.png"']
+                    commands += ["waitMsec 1300"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.respawn:
                 (game / "actions.cfg").write_text(
@@ -2372,8 +2411,24 @@ def run(args):
             observer = OUT / "client1/jkx/logs/prediction.log" if args.clients == 2 else None
             check_deployment(log, path, observer)
             return
+        if args.bolt_hit:
+            target = OUT / "client1/jkx/logs/prediction.log"
+            if len(re.findall(r"JKX_LAUNCH slot=1 weapon=0 ", log.read_text(errors="replace"))) != 1:
+                raise RuntimeError("Expected one Bryar shot")
+            health = []
+            for trace in (log, target):
+                samples = re.findall(r"JKX_MOVE client=0 .*?replay=0 .*?hp=(-?\d+)", trace.read_text(errors="replace"))
+                health.append(min(map(int, samples)))
+            if health[0] != health[1] or not 0 < health[0] < 100:
+                raise RuntimeError(f"Bryar damage mismatch {health}")
+            for peer in (target, path):
+                check_bolt_graphics(log, peer, 1)
+            print("Close Bryar hit, server and target HP", health)
+            return
         if args.arsenal:
             check_arsenal(log, path)
+            if not (args.drop or args.jitter or args.latency):
+                check_bolt_graphics(log, path)
             return
         if args.charge:
             shooter = args.clients - 1
@@ -2404,6 +2459,13 @@ def run(args):
                     print(trace.parents[2].name, slot, "charge start", starts[0], starts[-1], "release", frame)
             if shots[0] != shots[1]:
                 raise RuntimeError(f"Charge costs or pellet counts disagree: {shots}")
+            if args.clients == 1 and not (args.drop or args.jitter or args.latency):
+                check_bolt_graphics(log, path, shooter)
+                if args.capture_bolts:
+                    local = path.read_text(errors="replace")
+                    for phase in ("PREVIEW", "RENDER"):
+                        if not re.search(rf"JKX_BOLT_{phase} spawn=\d+ profile=bolt_bryar_charge layers=11\b", local):
+                            raise RuntimeError(f"Full Bryar charge lost its original layers during {phase}")
             print("Charge checks passed. Closing loopback.")
             return
         if args.reconnect:
@@ -2585,6 +2647,8 @@ if __name__ == "__main__":
     scenario.add_argument("--empty", type=int, choices=(8, 9, 10))
     scenario.add_argument("--packs", action="store_true")
     scenario.add_argument("--arsenal", action="store_true")
+    scenario.add_argument("--bolt-hit", action="store_true", help="Check a close Bryar hit on both clients")
+    parser.add_argument("--capture-bolts", action="store_true", help="Capture graphics during --arsenal or --bolt-hit")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--shock-respawn", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
@@ -2598,6 +2662,8 @@ if __name__ == "__main__":
     if args.lunge and args.clients != 1:
         parser.error("--lunge checks unobstructed single-client movement")
     if args.sentry or args.bacta or args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
+        args.clients = 2
+    if args.bolt_hit:
         args.clients = 2
     if args.charge_guard:
         if args.clients != 1:

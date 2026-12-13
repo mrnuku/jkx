@@ -5175,6 +5175,75 @@
       }
     },
     {
+      "id": "presentation.bolt-flight",
+      "weight": 1,
+      "area": "presentation",
+      "outcomes": {
+        "flight": "Draw in-flight bolt layers separately from muzzle lights and impacts",
+        "charge": "Preserve visible projectile charge for shooter and observers"
+      },
+      "variants": {
+        "jk2sp": {
+          "source": [
+            "cgame/cg_ents.cpp:CG_Missile",
+            "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink"
+          ],
+          "classification": "unresolved",
+          "notes": "Review the title-specific flight and charge paths independently of impact effects.",
+          "status": {
+            "flight": "open",
+            "charge": "open"
+          },
+          "reference": "jkx-presentation-source-inventory.md"
+        },
+        "jk2mp": {
+          "source": [
+            "cgame/cg_ents.c:CG_Missile",
+            "cgame/fx_bryarpistol.c:FX_BryarProjectileThink"
+          ],
+          "classification": "specialized",
+          "notes": "Q4 snapshots and local prediction feed the shared SP presentation. Test muzzle, first snapshot and close hits separately. Remote Bryar charge magnitude is missing.",
+          "status": {
+            "flight": "partial",
+            "charge": "partial"
+          },
+          "reference": "jkx-presentation-source-inventory.md",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2",
+          "reviewed": [
+            "cgame/cg_ents.c:CG_Missile",
+            "cgame/fx_bryarpistol.c:FX_BryarProjectileThink"
+          ]
+        },
+        "jk3sp": {
+          "source": [
+            "cgame/cg_ents.cpp:CG_Missile",
+            "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink"
+          ],
+          "classification": "unresolved",
+          "notes": "Review the title-specific flight and charge paths independently of impact effects.",
+          "status": {
+            "flight": "open",
+            "charge": "open"
+          },
+          "reference": "jkx-presentation-source-inventory.md"
+        },
+        "jk3mp": {
+          "source": [
+            "cgame/cg_ents.c:CG_Missile",
+            "cgame/fx_bryarpistol.c:FX_BryarProjectileThink"
+          ],
+          "classification": "unresolved",
+          "notes": "Review the title-specific flight and charge paths independently of impact effects.",
+          "status": {
+            "flight": "open",
+            "charge": "open"
+          },
+          "reference": "jkx-presentation-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "presentation.impact", "weight": 1, "area": "presentation",
       "outcomes": {"decal": "Place a decal along the impact normal"},
       "variants": {
