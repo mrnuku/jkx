@@ -407,7 +407,7 @@ TotalTrailDistance D route.TotalTrailDistance Sums successive lengths and reject
 CheckForShorterRoutes P route.CheckForShorterRoutes Tests directed links and improvement relative to the remaining trail. Native path acceptance required.
 WPConstantRoutine P route.PickRoamGoal Q4 repaths a selected destination. Retail waypoint deadlines incomplete.
 BotCTFGuardDuty M - Deferred flag defense.
-WPTouchRoutine U - No verified FFA equivalent assigned.
+WPTouchRoutine P route.UpdateDestination Final waypoint touch releases the item goal and delays acquisition by 3500 ms. Hazard escape, camping and jump flags remain open.
 MoveTowardIdealAngles U - No verified FFA equivalent assigned.
 BotTrace_Strafe U - No verified FFA equivalent assigned.
 BotTrace_Jump U - No verified FFA equivalent assigned.
@@ -438,7 +438,7 @@ Saga_CountTeammates U - No verified FFA equivalent assigned.
 SagaTakesPriority U - No verified FFA equivalent assigned.
 JMTakesPriority U - No verified FFA equivalent assigned.
 BotHasAssociated P route.BotHasAssociated Filters hidden items, ownership and ammo. Item thresholds need comparison.
-GetBestIdleGoal P route.GetBestIdleGoal Scores authored goals against trail cost. Camper exceptions incomplete.
+GetBestIdleGoal P route.GetBestIdleGoal Scores eligible items against trail cost. Camper type 2 skips random roaming. Native fallback selection differs.
 GetIdealDestination P ai.GetIdealDestination Separates retreat from pursuit and roaming. Direction hold is approximate.
 CommanderBotCTFAI U - No verified FFA equivalent assigned.
 CommanderBotSagaAI U - No verified FFA equivalent assigned.

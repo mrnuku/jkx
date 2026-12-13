@@ -1,4 +1,10 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
+static_assert( !jkx::BotTouchesDestination( 32.0f ) );
+static_assert( jkx::BotTouchesDestination( 31.99f ) );
+static_assert( jkx::BotDestinationDeadline( 500, false ) == 4000 );
+static_assert( jkx::BotDestinationDeadline( 500, true ) == 10500 );
+static_assert( !jkx::BotMayGrabDestination( 4000, 4000 ) );
+static_assert( jkx::BotMayGrabDestination( 4000, 4001 ) );
 using jkx::ShouldSecondaryFire;
 using jkx::botFire_t;
 static_assert( ShouldSecondaryFire( 0, 299, 2, -1, 700, 0 ) == botFire_t::secondary );
