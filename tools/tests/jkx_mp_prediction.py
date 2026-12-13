@@ -365,7 +365,8 @@ def run(args):
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
-                             si_maxPlayers=4, si_countDown=4, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
+                             si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
+                             g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990")
@@ -435,7 +436,11 @@ def run(args):
                 if i == 2:
                     commands.extend(["set in_movementProbe _forward", "waitMsec 400",
                                      "set in_presentationViewProbeAttack 1", "waitMsec 1200", 'set in_movementProbe ""'])
-                    if args.lock == "push":
+                    if args.lock == "disconnect":
+                        (game / "depart.cfg").write_text("waitMsec 100\nexec depart.cfg\n")
+                        (game / "rejoined.cfg").write_text("waitMsec 2500\necho REJOINED\nopenq4_reportMPState\n")
+                        commands.append("exec depart.cfg")
+                    elif args.lock == "push":
                         # Keep attacking until a real lock is visible. Wall-clock delays
                         # can otherwise spend the first Push before either actor locks.
                         (game / "lock.cfg").write_text("waitMsec 100\nexec lock.cfg\n")
@@ -445,6 +450,9 @@ def run(args):
                     else:
                         commands.extend(["set in_presentationViewProbeAttack 1", "waitMsec 200",
                                          "set in_presentationViewProbeAttack 0", "waitMsec 200"] * 75)
+                elif args.lock == "disconnect":
+                    (game / "resume.cfg").write_text("waitMsec 100\nexec resume.cfg\n")
+                    commands.append("exec resume.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1500", "echo PREDICT_END", ""]))
             if args.acrobatics:
                 side = "_moveRight" if args.acrobatics.endswith("right") else "_moveLeft"
@@ -620,7 +628,37 @@ def run(args):
             pending = victim / "pending.cfg"
             pending.write_text("_impulse54\nwaitMsec 3000\n")
             pending.replace(victim / "escape.cfg")
-        if args.lock:
+        if args.lock == "disconnect":
+            survivor = OUT / "client1/jkx"
+            local = survivor / "logs/prediction.log"
+            wait(proc, path, "JKX_LOCK slot=1 ", timeout=90, server=server)
+            wait(jobs[1], local, "JKX_LOCK slot=0 ", server=server)
+            pending = game / "pending.cfg"
+            pending.write_text("set in_presentationViewProbeAttack 0\nset g_autoExecAfterMapLoad rejoined.cfg\nreconnect\n")
+            pending.replace(game / "depart.cfg")
+            wait(proc, path, "REJOINED", server=server)
+            # Duel forfeits enter game review. Wait for the new playable life
+            # before sending input, since spectators only cycle cameras.
+            end = time.monotonic() + 60
+            while time.monotonic() < end:
+                joined = log.read_text(errors="replace").split("client 1 connected.")
+                if any(job.poll() is not None for job in jobs):
+                    raise RuntimeError("Duel peer exited during game review")
+                if len(joined) == 3 and all(re.search(
+                        rf"JKX_MOVE client={slot} .*?z=192\.25 .*?hp=100", joined[-1]) for slot in (0, 1)):
+                    break
+                time.sleep(0.25)
+            else:
+                raise RuntimeError("Duel did not return to the arena after reconnect")
+            pending = survivor / "pending.cfg"
+            # Use Next Game (Escape) on the retained summary before checking input.
+            pending.write_text('waitMsec 6500\nopenq4_retainedGui menu back 1\nopenq4_retainedGui menu back 0\n'
+                               'waitMsec 500\necho SURVIVOR\nset in_movementProbe _back\nwaitMsec 250\n'
+                               'set in_movementProbe ""\nwaitMsec 300\nset in_presentationViewProbeAttack 1\n'
+                               'waitMsec 800\nset in_presentationViewProbeAttack 0\nwaitMsec 1500\n')
+            pending.replace(survivor / "resume.cfg")
+            wait(jobs[1], local, "PREDICT_END", server=server)
+        elif args.lock:
             if args.lock == "push":
                 wait(proc, path, "JKX_LOCK slot=1 ", timeout=90, server=server)
                 # Send each edge through the regular buffered command path. Allow
@@ -808,12 +846,38 @@ def run(args):
                 raise RuntimeError(f"Incorrect viewer transitions {changes}")
             print("Mind Trick", args.trick, "predicted and replicated, viewer", changes)
             return
+        if args.lock == "disconnect":
+            data = log.read_text(errors="replace")
+            joins = data.split("client 1 connected.")
+            if len(joins) != 3 or "SABER_LOCK time=" not in joins[1]:
+                raise RuntimeError("Missing original lock or second join")
+            if set(re.findall(r"^Map: (\S+)", data, re.M)) != {arena_name}:
+                raise RuntimeError("Duel left the test map")
+            before, departure, review = joins[1].partition("client 1 disconnected.")
+            contest = before.split("SABER_LOCK time=")[-1]
+            ticks = re.findall(r"SABER_LOCK_TICK t=(\d+) .*?end=(\d+) hp=(\d+),(\d+)", contest)
+            if (not departure or not ticks or int(ticks[-1][0]) >= int(ticks[-1][1])
+                    or "SABER_PLAYER_PASS " in contest or "JKX_UNLOCK " in contest):
+                raise RuntimeError(f"Expected a live, undamaged contest at departure {ticks[-1:]}")
+            for peer in (review + joins[-1], local.read_text(errors="replace").split("SURVIVOR")[-1],
+                         path.read_text(errors="replace").split("REJOINED")[-1]):
+                if re.search(r"SABER_LOCK_TICK|JKX_LOCK slot=|JKX_UNLOCK slot=", peer):
+                    raise RuntimeError("Old lock survived a player lifetime")
+            for peer in (joins[-1], local.read_text(errors="replace").split("SURVIVOR")[-1]):
+                positions = re.findall(r"JKX_MOVE client=0 .*? x=(\S+) y=(\S+)", peer)
+                if len(set(positions)) < 2:
+                    raise RuntimeError("Survivor failed to move")
+                if not re.search(r"JKX_CUT slot=0 .*? phase=2 ", peer):
+                    raise RuntimeError("Survivor failed to attack")
+            return
         if args.lock:
             data = log.read_text(errors="replace")
             releases = re.findall(r"JKX_UNLOCK slot=(\d+) release=(\d+) until=(\d+)", data)
             if "SABER_LOCK time=" not in data or len(releases) < 2:
                 raise RuntimeError(f"No completed duel lock: {releases}")
             started = int(re.search(r"SABER_LOCK time=(\d+)", data)[1])
+            if f"SABER_PLAYER_PASS t={started} " in data:
+                raise RuntimeError("Lock partners applied damage on entry")
             ticks = [int(x) for x in re.findall(r"SABER_LOCK_TICK t=(\d+)", data)]
             if args.lock == "push":
                 local = path.read_text(errors="replace")
@@ -1241,7 +1305,7 @@ if __name__ == "__main__":
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
-    scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout", "push"))
+    scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout", "push", "disconnect"))
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--disarm", action="store_true")
     scenario.add_argument("--escape", action="store_true")

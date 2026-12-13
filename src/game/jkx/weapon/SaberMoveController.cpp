@@ -1197,8 +1197,10 @@ void PrepareSaberDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 		victimContact_t		  &sample = pass.victims[ i ];
 		idEntity			  *victim = sample.entity.GetEntity( );
 		sample.damage				  = -1.0f;
+		const bool duelPartner = gameLocal.isMultiplayer && victim && victim->IsType( idPlayer::Type ) &&
+								 sweep.controller && sweep.controller->PairedWith( *static_cast<idPlayer *>( victim ) );
 		if ( victim == NULL ||
-			 !SaberDamageBeforeGuard( sample.fraction, pass.guard.fraction, pass.blocked, pass.broken ) ) {
+			 !SaberDamageBeforeGuard( sample.fraction, pass.guard.fraction, pass.blocked, pass.broken, duelPartner ) ) {
 			continue;
 		}
 		if ( idStr::Icmp( victim->spawnArgs.GetString( "source_class" ), "misc_maglock" ) == 0 ) {

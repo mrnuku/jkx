@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Duel forfeit during a live lock
+
+Previously a 50-point body hit on the lock tick at 34,768 ms killed a partner at 5 HP. After the paired damage exclusion, both clients received the contest that began at 32,672 ms. With 100 ms latency, 10 ms jitter and 2% loss, client 2 reconnected during the lock. Only jk2/pit_mp loaded in the qualifying run. No stale contest crossed the restart. After Next Game, client 1 moved 49.8 units and both server and client recorded a new strike and recovery. The disconnect fixture pins map rotation after an earlier automatic stock rotation invalidated a run. This tests a fresh duel life, not same-life release.
+
 ## Empty weapon reconciliation
 
 Initial two-client failures after the last shot included the repeater instead of the flechette on rocket exhaustion, and a server rocket against an owner flechette after the fifth mine. With one rocket left, an unaffordable guided request was silently ignored and the next attack spent the rocket. The JKX weapon state now owns the change after cooldown and considers both minimum cost and requested mode. At 100 ms latency, 10 ms jitter and 2% loss, --empty 8, 9 and 10 counted 10 rockets, 10 thermals and 5 mines. --empty 8 --last-alt kept the last rocket after nine launches. Each case had one selection request per owner and server, zero client launches, one owner and observer cue per projectile and one subsequent flechette shot costing ten bolts. Peak observed player baseline was 2951/4096 bits. Cue counts measure dispatch with audio muted. The staged SP regression entered Yavin1b, Pit2, Kejim Post and Pit in one process and completed the Classic HUD and datapad fixture with 27 captures. This checks map entry and interface operation only.

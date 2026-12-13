@@ -562,7 +562,9 @@ int main( ) {
 			return 1;
 		}
 	}
-	if ( jkx::SaberDamageBeforeGuard( 0.6f, 0.4f, true, false ) ||
+	if ( jkx::SaberDamageBeforeGuard( 0.2f, 0.4f, true, false, true ) ||
+		 jkx::SaberDamageBeforeGuard( 0.2f, 1.0f, false, true, true ) ||
+		 jkx::SaberDamageBeforeGuard( 0.6f, 0.4f, true, false ) ||
 		 jkx::SaberDamageBeforeGuard( 0.4f, 0.4f, true, false ) ||
 		 !jkx::SaberDamageBeforeGuard( 0.2f, 0.4f, true, false ) ||
 		 !jkx::SaberDamageBeforeGuard( 0.6f, 0.4f, true, true ) ||
