@@ -101,6 +101,16 @@ def check_trace(text, source, count=2):
     for i in range(len(rows)):
         assert points[f"wp_{i}"].get("target") == (f"wp_{i+1}" if i < 213 else None)
     origins = [tuple(map(float, points[f"wp_{i}"]["origin"].split())) for i in range(len(rows))]
+    steps = re.findall(r"JKX_BOT_STEP slot=(\d+) from=(\d+) to=(\d+) distance=([\d.]+) destination=(-?\d+)", text)
+    if not steps:
+        raise AssertionError("No ordered waypoint touches")
+    for slot, current, following, distance, destination in steps:
+        index, other = int(current), int(following)
+        assert abs(index - other) == 1 and float(distance) <= 32
+        assert 0 <= other < len(rows)
+        if int(destination) >= 0:
+            assert abs(other - int(destination)) < abs(index - int(destination))
+    print("Ordered legs", len(steps))
     cumulative = [0.0]
     for a, b in zip(origins, origins[1:]):
         cumulative.append(cumulative[-1] + math.dist(a, b))

@@ -12352,7 +12352,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Retain the final item across shortcut legs. A touch below 32 units delays reacquisition by 3500 ms. A directional trail failure delays it by 10000 ms. Hazard escape and full trail traversal remain open."
+          "notes": "The cursor advances on a 32-unit touch, retaining the final item across ordered and shortcut legs. A directional failure reverses the traversal. Blockage recovery and hazard escape remain partial."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -12394,6 +12394,7 @@
             "game/ai_wpnav.c:CanForceJumpTo",
             "game/ai_wpnav.c:CalculateJumpRoutes"
           ],
+          "reviewed": ["game/ai_main.c:PassWayCheck"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/BotRoute.cpp:CheckForShorterRoutes",
           "status": {
