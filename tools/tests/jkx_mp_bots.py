@@ -204,11 +204,22 @@ def route_fixture(mode):
         elif depth == 1 and line.startswith('"'):
             if line.startswith('"flags"') and '"classname" "bot_waypoint"' in entities[-1]:
                 flags = int(line.split('"')[3])
-                bit = {"stand": 0x800, "crouch": 0x2000, "blocked": 0x1000, "jump": 0, "hazard": 0}[mode]
+                bit = {"stand": 0x800, "crouch": 0x2000, "blocked": 0x1000, "jump": 0, "hazard": 0, "shield": 0}[mode]
                 line = f'"flags" "{flags | bit}"'
                 points += 1
             entities[-1].append(line)
     assert depth == 0 and points == 214 and '"classname" "worldspawn"' in entities[0]
+    if mode == "shield":
+        starts = [fields for fields in entities if '"classname" "info_player_deathmatch"' in fields]
+        entities = [fields for fields in entities if fields not in starts]
+        entities.extend(starts[:2])
+        start = starts[1]
+        origin = next(line for line in start if line.startswith('"origin"'))
+        start[start.index(origin)] = '"origin" "-1385 1459 24"'
+        point = next(fields for fields in entities if '"name" "wp_6"' in fields)
+        point[:] = [field for field in point if not re.match(r'"target\d+', field)]
+        entities.append(['"classname" "portable_shield_mp"', '"name" "test_field"',
+                         '"origin" "-1346 1460 1"'])
     if mode == "hazard":
         starts = [fields for fields in entities if '"classname" "info_player_deathmatch"' in fields]
         entities = [fields for fields in entities if fields not in starts]
@@ -232,6 +243,17 @@ def route_fixture(mode):
 
 def check_route_fixture(text, mode):
     assert "Entity string: replaced with" in text and "ERROR:" not in text
+    if mode == "shield":
+        assert "JKX_SHIELD_FIELD" in text
+        drop = re.search(r"JKX_BOT_DROP slot=(\d+) wp=7 reason=3 time=(\d+)", text)
+        assert drop, "Expected shield interception on the 6 to 7 leg"
+        slot, now = drop.groups()
+        assert re.search(rf"JKX_BOT_STEP slot={slot} from=6 to=7 ", text[:drop.start()])
+        reverse = re.search(rf"JKX_BOT_STEP slot={slot} from=6 to=5 .*destination=-1 time=(\d+)", text[drop.end():])
+        search = re.search(rf"JKX_BOT_SEARCH slot={slot} time=(\d+)", text[drop.end():])
+        assert reverse and search and int(now) < int(reverse[1]) < int(now) + 5000 <= int(search[1])
+        print("Shield interception, reversal and search", now, reverse[1], search[1])
+        return
     if mode == "hazard":
         events = re.findall(r"JKX_BOT_ESCAPE slot=(\d+) danger=jkxPortableSentry from=(\d+) to=(\d+) "
                             r"stored=(-?\d+) time=(\d+) hold=(\d+) reverse=(\d+)", text)
@@ -298,7 +320,7 @@ def main():
     parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
     parser.add_argument("--seconds", type=int, default=25)
     parser.add_argument("--observe", action="store_true")
-    parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard"))
+    parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard", "shield"))
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
     parser.add_argument("--names", nargs="+")
     args = parser.parse_args()

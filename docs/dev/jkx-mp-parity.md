@@ -534,3 +534,9 @@ Native policy fixtures cover both neighbors, strict 128 and 64 boundaries, desce
 ### Imperial Labs hazard escape
 
 The first sentry fixture put both bots beyond half range before the initial 4000 ms scan gate opened. Joining after that gate let both bots collect and deploy sentries through normal commands. At 5584 ms slot 0 reversed 114 to 113 with a 516 ms direction hold and stepped to 112 at 6160 ms. Slot 1 retained its direction at 5600 ms. The two-bot run covered 752 frames. The sentry exchanges had no suspended destination. Restoring a saved item goal and individual explosive types still need live evidence.
+
+### Imperial Labs shield interception
+
+The isolated server fixture placed a native unowned field across the 6 to 7 leg. The non-owner branch dropped 7 at 1040 ms and moved 6 to 5 at 1056 ms with no item destination. The first subsequent search was at 7376 ms, beyond the 6040 ms gate. This qualifies interception and reversal. A player-owned field with a second obstruction behind it remains source-reviewed only.
+
+On the ordinary staged arena, Desann, Tavion, Reelo and Chiss ran for 2511 measured frames with a connected 720p client at 100 ms latency, 15 ms jitter and 2 percent loss. The harness counted 121 ordered legs, eight shortcuts, 106 resumed routes and six bot deaths. No field was deployed during that run. No map or lighting change was needed.

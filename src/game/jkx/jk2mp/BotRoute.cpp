@@ -63,6 +63,37 @@ struct navigation_t {
 idList<waypoint_t> trail;
 navigation_t	   navigation[ MAX_CLIENTS ];
 
+// Q4 puts shield fields in MASK_SOLID. Retrace past the owner's passable
+// field so a wall or another player's field behind it still blocks the route.
+jkx::waypointSight_t TraceWaypoint( idEntity *self, const idVec3 &origin, const idVec3 &end, const idBounds *bounds ) {
+	const idEntity *pass  = self;
+	idVec3			start = origin;
+	for ( int i = 0; i < MAX_GENTITIES; i++ ) {
+		trace_t trace;
+		if ( bounds ) {
+			gameLocal.TraceBounds( self, trace, start, end, *bounds, MASK_SOLID, pass );
+		} else {
+			gameLocal.TracePoint( self, trace, start, end, MASK_SOLID, pass );
+		}
+		if ( trace.fraction == 1 ) {
+			return jkx::waypointSight_t::clear;
+		}
+		idEntity *hit = gameLocal.GetTraceEntity( trace );
+		if ( !hit || !hit->IsType( jkxPortableShield::Type ) || !self->IsType( idPlayer::Type ) ) {
+			return jkx::waypointSight_t::blocked;
+		}
+		if ( !static_cast<jkxPortableShield *>( hit )->IsOwner( static_cast<idPlayer *>( self ) ) ) {
+			return jkx::waypointSight_t::shield;
+		}
+		if ( pass != self && trace.fraction <= 0 ) {
+			break;
+		}
+		pass  = hit;
+		start = trace.endpos;
+	}
+	return jkx::waypointSight_t::blocked;
+}
+
 int NearestVisible( idEntity *self, const idVec3 &origin, float bestDist, bool item, int skip = -1 ) {
 	const idBounds bounds( idVec3( -15, -15, -1 ), idVec3( 15, 15, 1 ) );
 	const pvsHandle_t pvs		= gameLocal.pvs.SetupCurrentPVS( origin );
@@ -71,9 +102,7 @@ int NearestVisible( idEntity *self, const idVec3 &origin, float bestDist, bool i
 		const float distance = ( trail[ i ].origin - origin ).Length( );
 		if ( i != skip && distance < bestDist && ( !item || idMath::Fabs( trail[ i ].origin.z - origin.z ) < 15 ) &&
 			 gameLocal.pvs.InCurrentPVS( pvs, trail[ i ].origin ) ) {
-			trace_t trace;
-			gameLocal.TraceBounds( self, trace, origin, trail[ i ].origin, bounds, MASK_SOLID, self );
-			if ( trace.fraction == 1.0f ) {
+			if ( TraceWaypoint( self, origin, trail[ i ].origin, &bounds ) == jkx::waypointSight_t::clear ) {
 				bestDist  = distance;
 				bestIndex = i;
 			}
@@ -229,17 +258,13 @@ bool CheckForFunc( idPlayer *self, const idVec3 &point ) {
 
 jkx::routeStatus_t WPOrgVisible( idPlayer *self, navigation_t &state, const idVec3 &origin ) {
 	const waypoint_t &point = trail[ state.wpCurrent ];
-	trace_t			  trace;
-	gameLocal.TracePoint( self, trace, origin, point.origin, MASK_SOLID, self );
-	// JKX shield fields are solid in the native clip world.
-	idEntity				*hit	 = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
-	const bool				 shield	 = hit && hit->IsType( jkxPortableShield::Type );
-	const bool				 hostile = shield && !static_cast<jkxPortableShield *>( hit )->IsOwner( self );
+	const jkx::waypointSight_t sight   = TraceWaypoint( self, origin, point.origin, NULL );
+	const bool				   hostile = sight == jkx::waypointSight_t::shield;
 	const jkx::routeStatus_t status =
 		jkx::WaypointStatus( gameLocal.time, state.wpSeenTime, state.wpTravelTime, hostile );
 	if ( status == jkx::routeStatus_t::travel ) {
-		state.wpSeenTime =
-			jkx::WaypointSeenTime( gameLocal.time, state.wpSeenTime, point.flags, trace.fraction == 1 || shield );
+		state.wpSeenTime = jkx::WaypointSeenTime( gameLocal.time, state.wpSeenTime, point.flags,
+												  sight == jkx::waypointSight_t::clear );
 	}
 	return status;
 }
@@ -254,6 +279,9 @@ void DropWaypoint( idPlayer *self, navigation_t &state, jkx::routeStatus_t reaso
 		state.wpDestination = -1;
 		if ( blocked ) {
 			state.wpDestIgnoreTime = gameLocal.time + 5000;
+			state.beStill		   = 0;
+			state.jumpTime		   = 0;
+			state.duckTime		   = 0;
 		} else {
 			state.destinationGrabTime = jkx::BotDestinationDeadline( gameLocal.time, true );
 		}
@@ -356,8 +384,6 @@ bool jkxBotRoute::UpdateCamp( idPlayer *self, const idDict &profile, bool visibl
 	return true;
 }
 
-// Keep the final destination independent of the current native path corner.
-// Return true when the current roam path needs a new decision.
 // ai_main.c GetNearestBadThing. Compare each candidate against the
 // current best distance, then use the live clip origin for PVS and sight.
 static idEntity *GetNearestBadThing( idPlayer *self, const idVec3 &origin ) {
@@ -462,6 +488,7 @@ bool jkxBotRoute::EscapeHazard( idPlayer *self ) {
 	return true;
 }
 
+// Return true when the current roam path needs a new decision.
 bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	navigation_t &state = navigation[ self->entityNumber ];
 	const bool	  refresh = state.refreshRoute;
