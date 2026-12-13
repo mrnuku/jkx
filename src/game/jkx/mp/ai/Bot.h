@@ -1,0 +1,22 @@
+#pragma once
+
+// Server input state. Player execution still owns all resource and damage decisions.
+class jkxBot {
+public:
+	static jkxBot &ForClient( int slot );
+	void Reset( );
+	void BeginFrame( usercmd_t &cmd );
+	bool RequestImpulse( usercmd_t &cmd, int impulse );
+	int	   nextWeaponTime	= 0;
+	int	   nextForceTime	= 0;
+	int	   nextStrafeTime	= 0;
+	int	   strafe			= 0;
+	int	   timeToReact		= 0;
+	int	   enemySeenTime	= 0;
+	int	   targetId			= -1;
+	idVec3 lastEnemySpotted = vec3_origin;
+
+private:
+	int	 impulseSequence = 0;
+	bool sentImpulse	 = false;
+};

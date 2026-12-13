@@ -25,6 +25,7 @@
 #include "BotObjective.h"
 #include "../jkx/jk2mp/BotRoute.h"
 #include "../jkx/jk2mp/ai/BotPersonality.h"
+#include "../jkx/mp/ai/Bot.h"
 
 rvBotManager				botManager;
 
@@ -1060,6 +1061,9 @@ rvBot::OnSpawn
 ================
 */
 void rvBot::OnSpawn( void ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && clientNum >= 0 && clientNum < MAX_CLIENTS ) {
+		jkxBot::ForClient( clientNum ).Reset( );
+	}
 	ResolveTraits();
 
 	path.Clear();
@@ -10226,7 +10230,12 @@ void rvBot::Think( usercmd_t &cmd ) {
 	// Talking is not an input and does not stop for bot_pause, for death or for
 	// spectating: a bot that was fragged one second after its own kill should
 	// still get the line out.
-	UpdateChat( self );
+	const bool outcastFFA = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.gameType == GAME_DM;
+	if ( outcastFFA ) {
+		jkxBot::ForClient( clientNum ).BeginFrame( cmd );
+	} else {
+		UpdateChat( self );
+	}
 
 	if ( !self || bot_pause.GetBool() ) {
 		return;
@@ -10305,8 +10314,10 @@ void rvBot::Think( usercmd_t &cmd ) {
 	// first so a sharp turn cannot rotate the world-space route input away from
 	// a narrow takeoff or landing during the frame it matters most.
 	UpdateMovement( self, cmd );
-	UpdateBuying( self );
-	UpdateWeapon( self );
+	if ( !outcastFFA ) {
+		UpdateBuying( self );
+		UpdateWeapon( self );
+	}
 	UpdateFire( self, cmd );
 	// Level four also records quiet grounded approaches, so an unintended
 	// transport entry can be reconstructed before its first airborne frame.
