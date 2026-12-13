@@ -4095,6 +4095,7 @@ if get_option('build_native_tests') and (build_engine or build_games)
       'tools/tests/native/Q3RavenTextTest.cpp',
       'tools/tests/native/Q3DoorSoundSetsTest.cpp',
       'src/tools/q3converter/Q3RavenText.cpp',
+      'src/tools/q3converter/Q3Arena.cpp',
       'src/tools/q3converter/Q3DoorSoundSets.cpp',
     ),
     include_directories: game_idlib_include_dirs,

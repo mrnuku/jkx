@@ -1458,7 +1458,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		return false;
 	}
 	mapWriter_t out( file, settings, report );
-	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n\"q3_source_model\" \"" );
+	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
+	if ( settings.jk2Arena ) {
+		if ( settings.botLevelFlags >= 0 ) {
+			out.Text( "\"bot_levelFlags\" \"" );
+			out.Integer( settings.botLevelFlags );
+			out.Text( "\"\n" );
+		}
+		out.Text( "\"title\" \"jk2\"\n" );
+	}
+	out.Text( "\"q3_source_model\" \"" );
 	out.Integer( modelIndex );
 	out.Text( "\"\n" );
 	if ( settings.nativeSurfaces != NULL ) {

@@ -22,6 +22,7 @@
 #include "Q3Shader.h"
 #include "Q3Material.h"
 #include "Q3Assets.h"
+#include "Q3Arena.h"
 #include "Q3ShaderLibrary.h"
 #include "Q3DoorSoundSets.h"
 #include "RavenFlags.h"
@@ -8492,7 +8493,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
 					   bool inlineWorld = false, bool bakeOnlyPoints = false,
 					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false,
-					   bool brushWorld = false, const idStr *bakedEntities = NULL ) {
+					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8594,6 +8595,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	sourceHash[ 64 ]		 = '\0';
 	settings.sourceBspSha256 = sourceHash;
+	if ( arena != NULL ) {
+		settings.jk2Arena	   = true;
+		settings.botLevelFlags = arena->levelFlags;
+	}
 	settings.assetNamespace	 = outputNamespace.assets;
 	settings.academyScene	 = outputNamespace.academy && modelIndex == 0 && materials != NULL;
 	const idStr base		 = idStr( outputNamespace.maps ) + "/" + stem;
@@ -11482,6 +11487,123 @@ static bool BindWorldMirror( const bspView_t &bsp, const bspModel_t &world, int 
 	return matched == 1;
 }
 
+static bool ReadJK2Arena( assetSet_t &assets, const bspView_t &bsp, const unsigned char *bytes, const char *sourceBsp,
+						  arena_t &arena ) {
+	entityView_t entities;
+	if ( !entities.Open( bsp ) ) {
+		return false;
+	}
+	bool deathmatch = false;
+	for ( int i = 1; i < entities.Count( ); i++ ) {
+		const entityString_t *classname = entities.Find( i, "classname" );
+		if ( classname && entities.Equal( *classname, "info_player_deathmatch" ) ) {
+			deathmatch = true;
+			break;
+		}
+	}
+	if ( !deathmatch ) {
+		return true;
+	}
+	idStr stem;
+	idStr( sourceBsp ).ExtractFileBase( stem );
+	idList<assetReference_t> files;
+	assetReference_t		 source;
+	if ( !assets.List( "scripts", ".arena", files ) ) {
+		return false;
+	}
+	if ( assets.Find( "scripts/arenas.txt", source ) ) {
+		files.Append( source );
+	}
+	idList<unsigned char> data;
+	for ( int i = 0; i < files.Num( ); i++ ) {
+		if ( !assets.Read( files[ i ], data, 1024 * 1024 ) ) {
+			return false;
+		}
+		data.Append( 0 );
+		if ( !ReadArena( reinterpret_cast<const char *>( data.Ptr( ) ), data.Num( ) - 1, stem, arena ) ) {
+			common->Warning( "jkxQ3Convert: invalid or ambiguous arena in %s", files[ i ].name );
+			return false;
+		}
+	}
+	if ( arena.longName.IsEmpty( ) || !( arena.deathmatch || arena.duel || arena.team ) ) {
+		return true;
+	}
+	// Only bind retail trails to the exact source scene they describe.
+	if ( !assets.Find( idStr( "maps/" ) + stem + ".bsp", source ) || !assets.Read( source, data, bsp.FileBytes( ) ) ||
+		 data.Num( ) != bsp.FileBytes( ) || memcmp( data.Ptr( ), bytes, data.Num( ) ) ) {
+		common->Warning( "jkxQ3Convert: arena BSP differs from retail %s", stem.c_str( ) );
+		return false;
+	}
+	data.Clear( );
+	if ( assets.Find( idStr( "botroutes/" ) + stem + ".wnt", source ) ) {
+		if ( !assets.Read( source, data, 524287 ) ) {
+			return false;
+		}
+		data.Append( 0 );
+		if ( !ReadBotRoute( reinterpret_cast<const char *>( data.Ptr( ) ), data.Num( ) - 1, arena ) ) {
+			common->Warning( "jkxQ3Convert: malformed bot route %s", source.name );
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &owned ) {
+	idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
+	if ( static_cast<idFile *>( existing ) != NULL ) {
+		idList<char> contents;
+		contents.SetNum( text.Length( ) );
+		if ( existing->Length( ) == text.Length( ) &&
+			 existing->Read( contents.Ptr( ), text.Length( ) ) == text.Length( ) &&
+			 !memcmp( contents.Ptr( ), text.c_str( ), text.Length( ) ) ) {
+			return true;
+		}
+		common->Warning( "jkxQ3Convert: conflicting arena declaration %s", path.c_str( ) );
+		return false;
+	}
+	if ( fileSystem->ReadFile( path + ".pending", NULL ) >= 0 || !PublishGeneratedFile( path, text, text.Length( ) ) ) {
+		return false;
+	}
+	owned.Append( path );
+	return true;
+}
+
+static bool PublishJK2Arena( const arena_t &arena, const char *stem, idStrList &owned ) {
+	const idStr prefix = idStr( "def/" ) + outputNamespace.maps + "_";
+	idStr		decl   = va( "mapDef %s/%s {\n\"name\" \"%s\"\n", outputNamespace.maps, stem, arena.longName.c_str( ) );
+	if ( arena.deathmatch ) {
+		decl += "\"DM\" \"1\"\n";
+	}
+	if ( arena.duel ) {
+		decl += "\"Duel\" \"1\"\n";
+	}
+	if ( arena.team ) {
+		decl += "\"Team DM\" \"1\"\n";
+	}
+	decl += "}\n";
+	if ( !PublishArenaDecl( prefix + stem + ".def", decl, owned ) ) {
+		return false;
+	}
+	if ( arena.pointCount > 0 ) {
+		const idStr waypoint = R"DEF(entityDef bot_waypoint {
+    "editor_color" "0.1 0.9 0.6"
+    "editor_mins" "-6 -6 -6"
+    "editor_maxs" "6 6 6"
+    "editor_usage" "Outcast MP trail. Place at player origin, 24 units above ground."
+    "editor_var target" "Next point on the ordered trail. Leave empty at the end."
+    "editor_var target1" "Shortcut to another point. Use target2 etc for additional links."
+    "editor_var flags" "65536 goal, 16384 forward only, 32768 backward only, 16 jump, 32 duck."
+    "editor_float weight" "Idle goal weight. Set flag 65536 to enable."
+}
+)DEF";
+		if ( !PublishArenaDecl( "def/jk2_bot_waypoint.def", waypoint, owned ) ) {
+			return false;
+		}
+	}
+	common->Printf( "jkxQ3Convert: JK2 arena %s, %d editable bot waypoints\n", stem, arena.pointCount );
+	return true;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
@@ -11702,9 +11824,15 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	uint64_t nameStorage = 0;
 	uint64_t keyStorage	 = 0;
 	idStr	 bakedEntities;
+	arena_t	 arena;
 	{
 		assetSet_t assets;
 		if ( !OpenSources( retailBase, assets, limits ) ) {
+			return;
+		}
+		if ( modelIndex == 0 && !outputNamespace.academy && !emitRunners && !refreshMap && sourceBsp != NULL &&
+			 !ReadJK2Arena( assets, bsp, bytes, sourceBsp, arena ) ) {
+			common->Warning( "jkxQ3Convert: could not read arena dependencies for %s", sourceBsp );
 			return;
 		}
 		if ( emitRunners ) {
@@ -12592,6 +12720,11 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			exportedUsables.Append( usableModel );
 		}
 	}
+	const bool isArena = arena.deathmatch || arena.duel || arena.team;
+	if ( success && isArena ) {
+		success = PublishJK2Arena( arena, stem, owned );
+		bakedEntities += arena.entities;
+	}
 	if ( success ) {
 		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
 							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
@@ -12603,12 +12736,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
-								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
-								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
-								 ( emitRunners || outputNamespace.academy ) ? &campaign : NULL,
-								 projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld,
-								 bakeOnlyPoints, triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities );
+			success =
+				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
+						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
+						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
+						   ( emitRunners || outputNamespace.academy ) ? &campaign : NULL,
+						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
+						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL );
 		}
 	}
 	if ( !success ) {
