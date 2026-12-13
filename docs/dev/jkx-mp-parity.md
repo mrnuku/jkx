@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Lightning victim lifecycle
+
+Two muted staged clients, 150 ms one-way delay, 10 ms jitter and 2% loss. Ranks one through three delivered 32, 20 and 67 server hits to 52, 70 and 0 HP. Caster/victim overlay frames were 42/41, 27/28 and 60/60. Each client cleared the overlay once, including after lethal damage. The fixture checks the strict refresh threshold against every hit, unique presentation frames and victim lifetime. This verifies material assignment and expiry. All five automated checks passed. The staged Classic SP input smoke produced 27 fresh captures across Yavin1b, Pit2, Kejim Post and Pit. Audibility, the separate body impact cue, mid-effect respawn, multiple victims and team filtering remain unqualified.
+
 ## Lightning caster feedback
 
 Two muted clients at 150 ms one-way latency, 10 ms jitter and 2% loss exercised all ranks. Rank one ran for 512 ms to 67 Force with 8/7 caster/observer pulses. Rank two released after 320 ms at 79 Force with 5/4 pulses. The final rank-three run exhausted the usable reserve after 1200 ms at 24 Force. Each client requested 69 arcs across 23 pulses and the server alone recorded 67 hits. Each cast produced one accepted sound request and one light cleanup per client. Muted runs establish neither audibility nor visual quality. The final staged definition precached the Force assets, damage definition, arc effect and light material. The largest player baseline was 3047/4096 bits. All five automated checks passed. The staged Classic SP input smoke entered Yavin1b, Pit2, Kejim Post and Pit with 27 fresh captures. That check covers loading and HUD input only. Multi-target, friendly fire and victim overlays remain separate checks.

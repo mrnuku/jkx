@@ -1347,6 +1347,10 @@ int main( ) {
 	static_assert( jkx::GripTransportSpeed( 15 ) == 8 && jkx::GripTransportSpeed( 16 ) == 128 &&
 				   jkx::GripTransportSpeed( 64 ) == 256 && jkx::GripTransportSpeed( 128 ) == 512 &&
 				   jkx::GripTransportSpeed( 200 ) == 700 );
+	static_assert( jkx::ElectrifyTime( 100, 0 ) == 900 );
+	static_assert( jkx::ElectrifyTime( 100, 900 ) == 900 );
+	static_assert( jkx::ElectrifyTime( 500, 900 ) == 900 );
+	static_assert( jkx::ElectrifyTime( 501, 900 ) == 1301 );
 	static_assert( jkx::LightningTarget( 299, 0.5f ) && !jkx::LightningTarget( 300, 1 ) &&
 				   !jkx::LightningTarget( 0, 0.49f ) );
 	for ( int rank = 1; rank <= 3; ++rank ) {
