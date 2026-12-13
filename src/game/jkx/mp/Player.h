@@ -176,6 +176,16 @@ public:
 	bool PickupBinoculars( );
 	bool PickupSentry( );
 	void SentryRemoved( idEntity *sentry, bool explode );
+	int WeaponReserve( int slot );
+	static int ArenaItemSlot( const idStr &item );
+
+	const jkx::predictionState_t &BotState( ) const {
+		return predicted;
+	}
+
+	bool HasForceBoon( ) const {
+		return boonUntil > gameLocal.time;
+	}
 	bool PickupArenaItem( const idDict &args );
 	bool PickupDroppedWeapon( const idDict &args );
 	float ForceSpeedScale( );
@@ -291,7 +301,6 @@ private:
 	void TossClientWeapon( const idVec3 &velocity );
 	int boonUntil = 0;
 	int prePower  = 0;
-	int WeaponReserve( int slot );
 	void SetWeaponReserve( int slot, int amount );
 	void StartThrowGesture( bool pull );
 	void ForceThrow( int rank, bool pull );
