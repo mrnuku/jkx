@@ -68,6 +68,15 @@ inline jumpMove_t GroundJump( int rank, int forward, int right, bool attack ) {
 	return forward < 0 && !attack ? jumpMove_t::Backflip : jumpMove_t::None;
 }
 
+// JK2MP ClientThink_real truncates the launch speed before scaling it.
+constexpr int KickFlipDamage( float speed ) {
+	return static_cast<int>( speed ) / 20;
+}
+
+constexpr bool KickFlipKnockdown( int roll ) {
+	return roll <= 3;
+}
+
 inline bool CanDismount( int elapsed, int remaining ) {
 	return elapsed > 400 && remaining > 400;
 }

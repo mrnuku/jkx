@@ -1290,6 +1290,10 @@ int main( ) {
 		return 1;
 	}
 	using jkx::jumpMove_t;
+	if ( jkx::KickFlipDamage( 419.99f ) != 20 || jkx::KickFlipDamage( 420.0f ) != 21 || !jkx::KickFlipKnockdown( 3 ) ||
+		 jkx::KickFlipKnockdown( 4 ) ) {
+		return 1;
+	}
 	if ( jkx::GroundJump( 0, -1, 0, false ) != jumpMove_t::None ||
 		 jkx::GroundJump( 1, -1, 0, false ) != jumpMove_t::Backflip ||
 		 jkx::GroundJump( 1, -1, 0, true ) != jumpMove_t::None ||

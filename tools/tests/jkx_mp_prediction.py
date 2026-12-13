@@ -500,6 +500,13 @@ def run(args):
                     (game / "resume.cfg").write_text("waitMsec 100\nexec resume.cfg\n")
                     commands.append("exec resume.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1500", "echo PREDICT_END", ""]))
+            if args.kick:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    commands.extend(["set in_movementProbe _forward", "waitMsec 650",
+                                     "set in_movementProbe _moveUp,_forward", "waitMsec 160",
+                                     'set in_movementProbe ""', "waitMsec 1800"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.acrobatics:
                 side = "_moveRight" if args.acrobatics.endswith("right") else "_moveLeft"
                 direction = {"back": "_back", "front": "_forward"}.get(args.acrobatics, side)
@@ -1009,6 +1016,33 @@ def run(args):
                     raise RuntimeError(f"{role} unlocks {observed} vs server {releases}")
             print("Both clients replicated lock and releases", releases)
             return
+        if args.kick:
+            authority = log.read_text(errors="replace")
+            victim = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            owner = path.read_text(errors="replace")
+            kicks = re.findall(r"JKX_KICK slot=1 target=0 time=(\d+) strength=20 hp=80 knockdown=([01]) vz=200.0", authority)
+            if len(kicks) != 1 or authority.count("JKX_KICK ") != 1 or "JKX_KICK " in owner + victim:
+                raise RuntimeError(f"Expected one server kick {kicks}")
+            start, knockdown = kicks[0]
+            clip = "BOTH_WALL_FLIP_BACK1"
+            for data in (authority, owner, victim):
+                if f"start={start} request={clip} legs={clip} torso={clip}" not in data:
+                    raise RuntimeError("Missing kick pose or inconsistent launch time")
+            landings = []
+            for data in (authority, victim):
+                rows = re.findall(r"JKX_MOVE client=0 .*?replay=0 .*? z=(\S+) .*? y=(\S+) .*?hp=(\d+)", data)
+                # The first trace belongs to a falling spawn. Use the last healthy position before impact.
+                base, origin = next((float(z), float(y)) for z, y, hp in reversed(rows) if hp == "100")
+                if not any(hp == "80" and float(z) > base + 3 and abs(float(y) - origin) > 3 for z, y, hp in rows):
+                    raise RuntimeError(f"Kick failed to lift and displace the target {rows[-1:]}")
+                landings.append(rows[-1])
+            if landings[0] != landings[1]:
+                raise RuntimeError(f"Kick landing diverged {landings}")
+            for data in (owner, victim):
+                if ("JKX_HAND slot=0 pose=BOTH_KNOCKDOWN1" in data) != (knockdown == "1"):
+                    raise RuntimeError("Knockdown differs from server decision")
+            print("Kick at", start, "knockdown", knockdown)
+            return
         if args.acrobatics:
             side = "RIGHT" if args.acrobatics.endswith("right") else "LEFT"
             expected = ["BOTH_FLIP_BACK1"] if args.acrobatics == "back" else ["BOTH_WALL_FLIP_" + side]
@@ -1414,6 +1448,7 @@ if __name__ == "__main__":
     scenario.add_argument("--disarm", action="store_true")
     scenario.add_argument("--escape", action="store_true")
     scenario.add_argument("--recovery", type=int, choices=(1, 2, 3))
+    scenario.add_argument("--kick", action="store_true")
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
@@ -1444,6 +1479,6 @@ if __name__ == "__main__":
         parser.error("--expiry and --mobility measure a single local player")
     if args.last_alt and args.empty != 8:
         parser.error("--last-alt requires --empty 8")
-    if args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)

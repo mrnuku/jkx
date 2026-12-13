@@ -440,6 +440,35 @@ static trace_t WallTrace( idPlayer &actor, const idVec3 &feet, const idVec3 &del
 	return trace;
 }
 
+// PM_CheckJump predicts the flip. Only ClientThink_real applies the contact.
+void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const idVec3 &velocity ) {
+	if ( &target == this || !target.fl.takedamage || target.health <= 0 || target.spectating ||
+		 target.GetInstance( ) != GetInstance( ) ||
+		 ( gameLocal.IsTeamGame( ) && target.team == team && !gameLocal.serverInfo.GetBool( "si_teamDamage" ) ) ) {
+		return;
+	}
+	idVec3	  oppDir   = -velocity;
+	const int strength = jkx::KickFlipDamage( oppDir.Normalize( ) );
+	target.Damage( this, this, oppDir, "damage_kick_flip_mp", strength, INVALID_JOINT );
+	if ( target.health <= 0 ||
+		 ( target.predicted.hand == jkx::handExtend_t::Knockdown && target.predicted.handUntil > gameLocal.time ) ) {
+		return;
+	}
+	const bool knockdown = jkx::KickFlipKnockdown( 1 + gameLocal.random.RandomInt( 10 ) );
+	if ( knockdown ) {
+		target.predicted.counterGesture = true;
+		target.predicted.hand			= jkx::handExtend_t::Knockdown;
+		target.predicted.handUntil		= gameLocal.time + 1100;
+	}
+	idVec3 push = oppDir * ( strength * 40 );
+	push.z		= 200;
+	target.GetPhysics( )->SetLinearVelocity( push );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_KICK slot=%d target=%d time=%d strength=%d hp=%d knockdown=%d vz=%.1f\n", entityNumber,
+						  target.entityNumber, gameLocal.time, strength, target.health, knockdown, push.z );
+	}
+}
+
 void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin ) {
 	using jkx::jumpMove_t;
 	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ||
@@ -454,11 +483,13 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 	const idMat3 yaw	= idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
 	const bool	 back	= move == jumpMove_t::Backflip || move == jumpMove_t::WallFlipBack;
 	const idVec3 toward = back ? yaw[ 0 ] : usercmd.rightmove > 0 ? -yaw[ 1 ] : yaw[ 1 ];
+	int			 contact = ENTITYNUM_NONE;
 	if ( move != jumpMove_t::Backflip ) {
 		const trace_t trace = WallTrace( *this, origin, toward * 16, MASK_PLAYERSOLID );
 		if ( trace.fraction >= 1 || ( trace.c.entityNum >= MAX_CLIENTS && trace.c.normal * -toward <= 0.7f ) ) {
 			return;
 		}
+		contact = trace.c.entityNum;
 	}
 	const bool	run		 = move == jumpMove_t::WallRunLeft || move == jumpMove_t::WallRunRight;
 	idVec3		velocity = run ? physics.GetLinearVelocity( ) : -toward * 150;
@@ -467,6 +498,12 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 	physics.SetLinearVelocity( velocity );
 	predicted.levitating = true;
 	StartJumpMove( move );
+	if ( !gameLocal.isClient && !run && contact >= 0 && contact < MAX_CLIENTS ) {
+		idPlayer *target = gameLocal.GetClientByNum( contact );
+		if ( target && target->IsType( jkxMultiplayerPlayer::Type ) ) {
+			ForceKickFlip( *static_cast<jkxMultiplayerPlayer *>( target ), velocity );
+		}
+	}
 }
 
 void jkxMultiplayerPlayer::AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed ) {
