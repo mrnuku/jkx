@@ -59,6 +59,10 @@ Run `tools/build/stage_jk2_bots.py --q4 <Q4> --retail-base <GameData/base> --x <
 
 The dedicated server selected Chiss and Jedi without Q4 name substitution. Hyphenated bot identifiers require quoted declaration names. The parser accepts the separated Beloved Killed group and Lando's trailing punctuation. Gran has no chat section. Selection and supported Force ranks are wired. Chat delivery, combat preferences and relationships require their own decisions.
 
+### Server command ownership
+
+The Outcast FFA path retains one server command per frame. The JKX input state carries the impulse sequence bit through empty commands and rejects a second impulse in the same frame. Spawn resets per-life tactical state. Q4 buying, arsenal selection and character chat no longer run in this branch. Perception, movement and firing are audited separately.
+
 <!-- variants -->
 ## Four-way source candidates
 
@@ -207,7 +211,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `MoveTowardIdealAngles` | - | [ai_main.c L1448](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1448) | - | [ai_main.c L1567](../../references/OpenJK/codemp/game/ai_main.c#L1567) | - | same tokens |
 | `NodeHere` | - | [ai_wpnav.c L688](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L688) | - | [ai_wpnav.c L805](../../references/OpenJK/codemp/game/ai_wpnav.c#L805) | - | same tokens |
 | `NotWithinRange` | - | [ai_wpnav.c L673](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L673) | - | [ai_wpnav.c L790](../../references/OpenJK/codemp/game/ai_wpnav.c#L790) | - | same tokens |
-| `NumBots` | - | [ai_main.c L406](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | - | [ai_main.c L432](../../references/OpenJK/codemp/game/ai_main.c#L432) | [Bot.cpp L11193](../../src/game/bots/Bot.cpp#L11193) | same tokens |
+| `NumBots` | - | [ai_main.c L406](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | - | [ai_main.c L432](../../references/OpenJK/codemp/game/ai_main.c#L432) | [Bot.cpp L11204](../../src/game/bots/Bot.cpp#L11204) | same tokens |
 | `OpposingEnds` | - | [ai_wpnav.c L1059](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1059) | - | [ai_wpnav.c L1419](../../references/OpenJK/codemp/game/ai_wpnav.c#L1419) | - | same tokens |
 | `OrgVisible` | - | [ai_main.c L954](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L954) | - | [ai_main.c L1013](../../references/OpenJK/codemp/game/ai_main.c#L1013) | - | different tokens |
 | `OrgVisibleBox` | - | [ai_main.c L999](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L999) | - | [ai_main.c L1060](../../references/OpenJK/codemp/game/ai_main.c#L1060) | - | different tokens |
