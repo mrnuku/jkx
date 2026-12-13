@@ -13,13 +13,25 @@ from jkx_mp_prediction import OUT, RUNTIME, launch, position_server_console, wai
 def check_destinations(text):
     deadlines = {}
     goals = {}
-    touches = resumes = 0
+    touches = resumes = drops = 0
     for line in text.splitlines():
         if match := re.match(r"JKX_FFA_START slot=(\d+)", line):
             deadlines.pop(match[1], None)
             goals.pop(match[1], None)
         elif match := re.match(r"JKX_BOT_SEARCH slot=(\d+) time=(\d+)", line):
             assert int(match[2]) > deadlines.get(match[1], 0), line
+        elif match := re.match(r"JKX_BOT_DROP slot=(\d+) wp=(\d+) reason=(\d+) time=(\d+) seen=(\d+) travel=(\d+)", line):
+            slot, _, reason, now, seen, travel = match.groups()
+            assert reason in ("1", "2", "3", "4")
+            if reason == "1":
+                assert int(seen) < int(now) <= int(travel), line
+            elif reason == "2":
+                assert int(travel) < int(now), line
+            else:
+                # Shield-ignore allows equality. Destination-grab requires strict expiry.
+                deadlines[slot] = max(deadlines.get(slot, 0), int(now) + (4999 if reason == "3" else 10000))
+                goals.pop(slot, None)
+            drops += 1
         elif match := re.match(r"JK2MP bot (\d+) trail \d+ -> (\d+)", line):
             goals[match[1]] = match[2]
         elif match := re.match(r"JKX_BOT_RESUME slot=(\d+) from=\d+ destination=(\d+)", line):
@@ -33,7 +45,7 @@ def check_destinations(text):
             touches += 1
     if "JKX_BOT_SEARCH slot=" in text and not re.search(r"JKX_BOT_SEARCH slot=\d+ time=\d+", text):
         raise AssertionError("Missing destination trace. Rebuild and stage jkx-mod.")
-    print(f"Destination touches {touches}, resumed routes {resumes}")
+    print(f"Destination touches {touches}, resumed routes {resumes}, dropped points {drops}")
 
 
 def check_item_poses(remote):

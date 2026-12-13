@@ -5,6 +5,10 @@ public:
 	CLASS_PROTOTYPE( jkxPortableShield );
 	~jkxPortableShield( ) override;
 	static bool Place( idPlayer &player );
+
+	bool IsOwner( const idPlayer *player ) const {
+		return owner.GetEntity( ) == player;
+	}
 	void Spawn( );
 	void Think( ) override;
 	void ClientPredictionThink( ) override;

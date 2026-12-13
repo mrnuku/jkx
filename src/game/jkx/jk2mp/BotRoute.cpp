@@ -4,6 +4,7 @@
 #include "../../Game_local.h"
 #include "../../bots/Bot.h"
 #include "BotRoute.h"
+#include "PortableShield.h"
 #include "../mp/Player.h"
 #include "ai/BotPersonality.h"
 #include "ai/BotTactics.h"
@@ -29,6 +30,11 @@ struct waypoint_t {
 };
 
 struct navigation_t {
+	int	 wpSeenTime			 = 0;
+	int	 wpTravelTime		 = 0;
+	int	 wpDestIgnoreTime	 = 0;
+	int	 avoidPoint			 = -1;
+	int	 beStill			 = 0;
 	int	 wpCurrent			 = -1;
 	bool wpDirection		 = false; // true traverses the chain backwards
 	int	 wpDestination		 = -1;
@@ -41,13 +47,13 @@ struct navigation_t {
 idList<waypoint_t> trail;
 navigation_t	   navigation[ MAX_CLIENTS ];
 
-int NearestVisible( idEntity *self, const idVec3 &origin, float bestDist, bool item ) {
+int NearestVisible( idEntity *self, const idVec3 &origin, float bestDist, bool item, int skip = -1 ) {
 	const idBounds bounds( idVec3( -15, -15, -1 ), idVec3( 15, 15, 1 ) );
 	const pvsHandle_t pvs		= gameLocal.pvs.SetupCurrentPVS( origin );
 	int			   bestIndex = -1;
 	for ( int i = 0; i < trail.Num( ); i++ ) {
 		const float distance = ( trail[ i ].origin - origin ).Length( );
-		if ( distance < bestDist && ( !item || idMath::Fabs( trail[ i ].origin.z - origin.z ) < 15 ) &&
+		if ( i != skip && distance < bestDist && ( !item || idMath::Fabs( trail[ i ].origin.z - origin.z ) < 15 ) &&
 			 gameLocal.pvs.InCurrentPVS( pvs, trail[ i ].origin ) ) {
 			trace_t trace;
 			gameLocal.TraceBounds( self, trace, origin, trail[ i ].origin, bounds, MASK_SOLID, self );
@@ -141,7 +147,7 @@ static int CheckForShorterRoutes( idPlayer *self, int current, int destination )
 	float	  bestLen	= TotalTrailDistance( current, destination );
 	for ( int i = 0; i < trail[ current ].neighbors.Num( ); i++ ) {
 		const shortcut_t &link = trail[ current ].neighbors[ i ];
-		if ( link.forceJumpTo > rank ) {
+		if ( link.forceJumpTo > rank || link.target == state.avoidPoint ) {
 			continue;
 		}
 		const float length = TotalTrailDistance( link.target, destination );
@@ -191,6 +197,56 @@ int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 	}
 	return desiredIndex;
 }
+
+void SetWaypoint( navigation_t &state, int point ) {
+	state.wpCurrent	   = point;
+	state.wpSeenTime   = gameLocal.time + 1500;
+	state.wpTravelTime = gameLocal.time + 10000;
+}
+
+bool CheckForFunc( idPlayer *self, const idVec3 &point ) {
+	trace_t trace;
+	gameLocal.TracePoint( self, trace, point, point - idVec3( 0, 0, 64 ), MASK_SOLID, self );
+	idEntity *hit = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
+	return hit && ( hit->IsType( idMover::Type ) || hit->IsType( idMover_Binary::Type ) );
+}
+
+jkx::routeStatus_t WPOrgVisible( idPlayer *self, navigation_t &state, const idVec3 &origin ) {
+	const waypoint_t &point = trail[ state.wpCurrent ];
+	trace_t			  trace;
+	gameLocal.TracePoint( self, trace, origin, point.origin, MASK_SOLID, self );
+	// JKX shield fields are solid in the native clip world.
+	idEntity				*hit	 = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
+	const bool				 shield	 = hit && hit->IsType( jkxPortableShield::Type );
+	const bool				 hostile = shield && !static_cast<jkxPortableShield *>( hit )->IsOwner( self );
+	const jkx::routeStatus_t status =
+		jkx::WaypointStatus( gameLocal.time, state.wpSeenTime, state.wpTravelTime, hostile );
+	if ( status == jkx::routeStatus_t::travel ) {
+		state.wpSeenTime =
+			jkx::WaypointSeenTime( gameLocal.time, state.wpSeenTime, point.flags, trace.fraction == 1 || shield );
+	}
+	return status;
+}
+
+void DropWaypoint( idPlayer *self, navigation_t &state, jkx::routeStatus_t reason ) {
+	const bool blocked = reason == jkx::routeStatus_t::shield;
+	if ( blocked || reason == jkx::routeStatus_t::unreachable ) {
+		state.wpDirection	= !state.wpDirection;
+		state.wpDestination = -1;
+		if ( blocked ) {
+			state.wpDestIgnoreTime = gameLocal.time + 5000;
+		} else {
+			state.destinationGrabTime = jkx::BotDestinationDeadline( gameLocal.time, true );
+		}
+	}
+	if ( bot_debug.GetInteger( ) ) {
+		gameLocal.Printf( "JKX_BOT_DROP slot=%d wp=%d reason=%d time=%d seen=%d travel=%d\n", self->entityNumber,
+						  state.wpCurrent, static_cast<int>( reason ), gameLocal.time, state.wpSeenTime,
+						  state.wpTravelTime );
+	}
+	state.avoidPoint = state.wpCurrent;
+	state.wpCurrent	 = -1;
+}
 }
 
 void jkxBotRoute::Clear( ) {
@@ -204,11 +260,20 @@ void jkxBotRoute::Reset( int slot ) {
 	navigation[ slot ] = navigation_t( );
 }
 
+void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
+	if ( navigation[ slot ].beStill > gameLocal.time ) {
+		cmd.forwardmove = 0;
+		cmd.rightmove	= 0;
+		cmd.upmove		= 0;
+	}
+}
+
 // Keep the final destination independent of the current native path corner.
 // Return true when the current roam path needs a new decision.
 bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	navigation_t &state = navigation[ self->entityNumber ];
 	if ( pursuingEnemy ) {
+		state.beStill		= 0;
 		state.wpCurrent		= -1;
 		state.wpDestination = -1;
 		return false;
@@ -222,6 +287,16 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 		return false;
 	}
 	const idVec3 origin	  = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+	const jkx::routeStatus_t status	  = WPOrgVisible( self, state, origin );
+	if ( status != jkx::routeStatus_t::travel ) {
+		DropWaypoint( self, state, status );
+		return true;
+	}
+	const int flags = trail[ current ].flags;
+	if ( ( flags & ( jkx::WPFLAG_WAITFORFUNC | jkx::WPFLAG_NOMOVEFUNC ) ) &&
+		 jkx::WaitForFunc( flags, CheckForFunc( self, trail[ current ].origin ) ) ) {
+		state.beStill = gameLocal.time + 500;
+	}
 	const float	 distance = ( trail[ current ].origin - origin ).Length( );
 	if ( !jkx::BotTouchesDestination( distance ) ) {
 		return false;
@@ -238,7 +313,7 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 		state.wpDirection  = current > state.wpDestination;
 		const int shortcut = CheckForShorterRoutes( self, current, state.wpDestination );
 		if ( shortcut != current ) {
-			state.wpCurrent	   = shortcut;
+			SetWaypoint( state, shortcut );
 			state.wpSwitchTime = gameLocal.time + 3000;
 			if ( bot_debug.GetInteger( ) ) {
 				gameLocal.Printf( "JKX_BOT_SHORTCUT slot=%d from=%d via=%d destination=%d time=%d\n",
@@ -248,7 +323,7 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 		}
 	}
 	const int next = jkx::NextWaypoint( current, trail.Num( ), state.wpDirection );
-	if ( next < 0 ||
+	if ( next < 0 || next == state.avoidPoint ||
 		 !jkx::PassWayCheck( state.wpDirection, trail[ next ].flags, trail[ next ].origin.z - trail[ current ].origin.z,
 							 trail[ next ].forceJumpTo, self->spawnArgs.GetInt( "force_jump_level" ) ) ) {
 		if ( state.wpDestination >= 0 ) {
@@ -256,9 +331,11 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 			state.wpDestination		  = -1;
 		}
 		state.wpDirection = !state.wpDirection;
+		state.avoidPoint  = -1;
 		return true;
 	}
-	state.wpCurrent = next;
+	state.avoidPoint = -1;
+	SetWaypoint( state, next );
 	if ( bot_debug.GetInteger( ) ) {
 		gameLocal.Printf( "JKX_BOT_STEP slot=%d from=%d to=%d distance=%.3f destination=%d time=%d\n",
 						  self->entityNumber, current, next, distance, state.wpDestination, gameLocal.time );
@@ -379,13 +456,16 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 	const idVec3  lift( 0, 0, 24 );
 	const idVec3  start = self->GetPhysics( )->GetOrigin( );
 	if ( state.wpCurrent < 0 ) {
-		state.wpCurrent = NearestVisible( self, start + lift, 800, false );
-		if ( state.wpCurrent < 0 ) {
+		const int point = NearestVisible( self, start + lift, 800, false, state.avoidPoint );
+		if ( point < 0 ) {
+			state.avoidPoint = -1;
 			return false;
 		}
+		SetWaypoint( state, point );
 	}
 	const int current = state.wpCurrent;
-	if ( jkx::BotMayGrabDestination( state.destinationGrabTime, gameLocal.time ) ) {
+	if ( state.wpDestIgnoreTime <= gameLocal.time &&
+		 jkx::BotMayGrabDestination( state.destinationGrabTime, gameLocal.time ) ) {
 		if ( bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_SEARCH slot=%d time=%d\n", self->entityNumber, gameLocal.time );
 		}
@@ -412,7 +492,7 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 	// The native path ends at the next authored point, even during idle search cooldown.
 	goal = trail[ current ].origin - lift;
 	if ( !mesh.FindPath( start, goal, path, false, maxImpactDelta ) ) {
-		state.wpCurrent = -1;
+		DropWaypoint( self, state, jkx::routeStatus_t::unreachable );
 		return false;
 	}
 	return true;
