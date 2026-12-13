@@ -11,6 +11,7 @@ public:
 	static bool IsCamping( int slot );
 	static bool UpdateCamp( idPlayer *self, const idDict &profile, bool visible, float skill, idAngles &angles,
 							usercmd_t &cmd );
+	static bool EscapeHazard( idPlayer *self );
 	static bool UpdateDestination( idPlayer *self, bool pursuingEnemy );
 	static void LoadPathData( const idMapFile &map );
 	static bool RetreatGoal( idPlayer *self, const idVec3 &enemy, idVec3 &goal );

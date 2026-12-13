@@ -11,7 +11,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 253 / 3,487 | 521 | 2,966 | Pending | Pending | Pending | — | Pending |
-| JK2MP | 838 | 244 | 267 / 3,382 | 339 | 3,043 | Pending | Pending | Pending | — | Pending |
+| JK2MP | 838 | 245 | 267 / 3,382 | 340 | 3,042 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,585 | — | 19 / 4,649 | 512 | 4,137 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,555 | — | 4 / 6,006 | 535 | 5,471 | Pending | Pending | Pending | — | Pending |
 
@@ -48,7 +48,7 @@ Each row counts distinct retail definitions paired with JKX in that report. A fu
 
 | Report | Paired | Assigned | Unassigned | Reviewed |
 |---|---:|---:|---:|---:|
-| [MP crosswalk](jkx-jk2mp-crosswalk.md) | 244 | 220 | 24 | 244 |
+| [MP crosswalk](jkx-jk2mp-crosswalk.md) | 245 | 221 | 24 | 245 |
 | [Combat](jkx-combat-source-inventory.md) | 5 | 5 | 0 | 4 |
 | [Force](jkx-force-source-inventory.md) | 30 | 30 | 0 | 16 |
 | [Jedi](jkx-jedi-source-inventory.md) | 57 | 57 | 0 | 39 |
@@ -187,7 +187,7 @@ decision — Select a legal firing mode and sustain or release the trigger
 command — Provide bot commands to the server · cadence — Match the Raven AI tick schedule
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`BotAIStartFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L6935) → [`rvBotManager::Think`](../../src/game/bots/Bot.cpp#L12959). command implemented, cadence partial. The native manager fills usercmd slots on its own schedule.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`BotAIStartFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L6935) → [`rvBotManager::Think`](../../src/game/bots/Bot.cpp#L12960). command implemented, cadence partial. The native manager fills usercmd slots on its own schedule.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`BotAIStartFrame`](../../references/OpenJK/codemp/game/ai_main.c#L7526) → unassigned. command open, cadence open. Review the retail caller and variant-specific rules before assigning credit.
 
@@ -196,7 +196,7 @@ command — Provide bot commands to the server · cadence — Match the Raven AI
 decision — Associate visible pickups with eligible trail goals
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotHasAssociated`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3347), [`GetNearestVisibleWPToItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1448), [`CalculateWeightGoals`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1489) → [`BotHasAssociated`](../../src/game/jkx/jk2mp/BotRoute.cpp#L103). decision partial. Native PVS, clearance and carried item checks include shield and seeker. Camper type 2 skips the random navigation roll.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotHasAssociated`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3347), [`GetNearestVisibleWPToItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1448), [`CalculateWeightGoals`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1489) → [`BotHasAssociated`](../../src/game/jkx/jk2mp/BotRoute.cpp#L111). decision partial. Native PVS, clearance and carried item checks include shield and seeker. Camper type 2 skips the random navigation roll.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotHasAssociated`](../../references/OpenJK/codemp/game/ai_main.c#L3548), [`GetNearestVisibleWPToItem`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1829), [`CalculateWeightGoals`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1870) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -205,7 +205,7 @@ decision — Associate visible pickups with eligible trail goals
 goal — Select the reachable weighted idle destination · items — Honor possession and camper eligibility
 
 - [JK2SP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · N/A. SP companions use NPC decisions, outside MP bot idle selection.
-- [JK2MP](jkx-bots-source-inventory.md#first-jk2mp-idle-destination-implementation) · specialized · [`GetBestIdleGoal`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3403) → [`GetBestIdleGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L170). goal implemented, items partial. Possession checks and the camper type 2 exception to random navigation are active. UpdateCamp handles standing and crouched holds on tagged points. [goal recorded · 2553c3136](jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13)
+- [JK2MP](jkx-bots-source-inventory.md#first-jk2mp-idle-destination-implementation) · specialized · [`GetBestIdleGoal`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3403) → [`GetBestIdleGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L178). goal implemented, items partial. Possession checks and the camper type 2 exception to random navigation are active. UpdateCamp handles standing and crouched holds on tagged points. [goal recorded · 2553c3136](jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13)
 - [JK3SP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · N/A. SP companions use NPC decisions, outside MP bot idle selection.
 - [JK3MP](jkx-bots-source-inventory.md#four-way-source-candidates) · unresolved · [`GetBestIdleGoal`](../../references/OpenJK/codemp/game/ai_main.c#L3607) → unassigned. goal missing, items missing. The Outcast route policy is disabled for Academy. Compare callers before sharing it.
 
@@ -214,7 +214,7 @@ goal — Select the reachable weighted idle destination · items — Honor posse
 fill — Fill server slots with bots · roster — Choose the retail roster
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) → [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12467). fill implemented, roster implemented. Explicit names and automatic population use the retail roster through the Q4 manager.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) → [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12468). fill implemented, roster implemented. Explicit names and automatic population use the retail roster through the Q4 manager.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`G_CheckMinimumPlayers`](../../references/OpenJK/codemp/game/g_bot.c#L607) → unassigned. fill open, roster open. Review the retail caller and variant-specific rules before assigning credit.
 
@@ -223,7 +223,7 @@ fill — Fill server slots with bots · roster — Choose the retail roster
 decision — Check jump eligibility and direction before committing to a link
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089), [`CanForceJumpTo`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1187), [`CalculateJumpRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1584) → [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L148). decision partial. Ordered jumps derive FJSR exclusions at load. Explicit shortcut markers survive. Editor-side creation of new neighbors is separate.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`PassWayCheck`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1089), [`CanForceJumpTo`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1187), [`CalculateJumpRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1584) → [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L156). decision partial. Ordered jumps derive FJSR exclusions at load. Explicit shortcut markers survive. Editor-side creation of new neighbors is separate.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`PassWayCheck`](../../references/OpenJK/codemp/game/ai_main.c#L1188), [`CanForceJumpTo`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1561), [`CalculateJumpRoutes`](../../references/OpenJK/codemp/game/ai_wpnav.c#L1965) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -232,7 +232,7 @@ decision — Check jump eligibility and direction before committing to a link
 range — Check waypoint range and hull visibility · pvs — Filter through the retail PVS test
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · specialized · [`GetNearestVisibleWP`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1045) → [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L58). range implemented, pvs implemented. Before the hull test the native Q4 PVS filters candidates for players and pickups.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · specialized · [`GetNearestVisibleWP`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1045) → [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L66). range implemented, pvs implemented. Before the hull test the native Q4 PVS filters candidates for players and pickups.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`GetNearestVisibleWP`](../../references/OpenJK/codemp/game/ai_main.c#L1135) → unassigned. range open, pvs open. Review the retail caller and variant-specific rules before assigning credit.
 
@@ -250,7 +250,7 @@ rule — Select enemies while respecting concealment and relationships
 decision — Advance through waypoints and recover after losing the route
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`WPConstantRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263), [`WPTouchRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1357), [`GetIdealDestination`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3467), [`BotFallbackNavigation`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4826) → [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L352). decision partial. Touch advances the ordered trail. Reacquire on sight or travel expiry, reverse at a hostile shield and honor mover waits. Q4 path rejection uses the inaccessible trail cooldown. Hazard escape remains open. [Fixture](../../tools/tests/jkx_mp_bots.py) [decision recorded · e63e3248a](jkx-mp-parity.md#imperial-labs-destination-lifetime)
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`WPConstantRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263), [`WPTouchRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1357), [`GetIdealDestination`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3467), [`GetNearestBadThing`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2258), [`BotFallbackNavigation`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4826) → [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L465). decision partial. Touch advances the ordered trail. Reacquire on sight or travel expiry, reverse at a hostile shield and honor mover waits. Q4 path rejection uses the inaccessible trail cooldown. Visible splash threats and hostile sentries interrupt camping and suspend item goals. [Fixture](../../tools/tests/jkx_mp_bots.py) [decision recorded · e63e3248a](jkx-mp-parity.md#imperial-labs-destination-lifetime)
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`WPConstantRoutine`](../../references/OpenJK/codemp/game/ai_main.c#L1384), [`WPTouchRoutine`](../../references/OpenJK/codemp/game/ai_main.c#L1476), [`GetIdealDestination`](../../references/OpenJK/codemp/game/ai_main.c#L3673), [`BotFallbackNavigation`](../../references/OpenJK/codemp/game/ai_main.c#L5064) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -277,7 +277,7 @@ decision — Resolve the named retail character and its skill profile
 trail — Load ordered waypoint data into the server · links — Preserve authored shortcut links during import
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This responsibility concerns multiplayer match rules only.
-- [JK2MP](jkx-bots-source-inventory.md#editable-bot-trail) · specialized · [`LoadPathData`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1638) → [`jkxBotRoute::LoadPathData`](../../src/game/jkx/jk2mp/BotRoute.cpp#L433). trail implemented, links implemented. Native conversion retained 282 shortcut links. The server read 214 editable points. No shortcut selection credit. [Fixture](../../tools/tests/native/Q3RavenTextTest.cpp) [trail recorded · 2553c3136](jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13)
+- [JK2MP](jkx-bots-source-inventory.md#editable-bot-trail) · specialized · [`LoadPathData`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1638) → [`jkxBotRoute::LoadPathData`](../../src/game/jkx/jk2mp/BotRoute.cpp#L549). trail implemented, links implemented. Native conversion retained 282 shortcut links. The server read 214 editable points. No shortcut selection credit. [Fixture](../../tools/tests/native/Q3RavenTextTest.cpp) [trail recorded · 2553c3136](jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13)
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This responsibility concerns multiplayer match rules only.
 - [JK3MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · specialized · [`LoadPathData`](../../references/OpenJK/codemp/game/ai_wpnav.c#L2019) → unassigned. trail missing, links missing. Academy has a separate LoadPathData entry. The current gameplay trail reader is gated to Outcast MP.
 
@@ -295,7 +295,7 @@ decision — React to audible events and retain an enemy through short occlusion
 rule — Choose a shorter directed waypoint path
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
-- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`CheckForShorterRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1179) → [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L148). rule partial. Directed neighbors use the 64-unit improvement gate and Force rank. Q4 validates the intermediate path.
+- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`CheckForShorterRoutes`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1179) → [`CheckForShorterRoutes`](../../src/game/jkx/jk2mp/BotRoute.cpp#L156). rule partial. Directed neighbors use the 64-unit improvement gate and Force rank. Q4 validates the intermediate path.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`CheckForShorterRoutes`](../../references/OpenJK/codemp/game/ai_main.c#L1294) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 
@@ -304,7 +304,7 @@ rule — Choose a shorter directed waypoint path
 length — Sum ordered trail distances with direction flags
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · specialized · [`TotalTrailDistance`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1115) → [`TotalTrailDistance`](../../src/game/jkx/jk2mp/BotRoute.cpp#L134). length implemented. This computes the route cost. Actual steering stays with Q4.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · specialized · [`TotalTrailDistance`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1115) → [`TotalTrailDistance`](../../src/game/jkx/jk2mp/BotRoute.cpp#L142). length implemented. This computes the route cost. Actual steering stays with Q4.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`TotalTrailDistance`](../../references/OpenJK/codemp/game/ai_main.c#L1224) → unassigned. length open. Review the retail caller and variant-specific rules before assigning credit.
 
