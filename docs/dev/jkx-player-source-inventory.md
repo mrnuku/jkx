@@ -157,3 +157,5 @@ Source review at b9bb4a19a. The four variants share skeleton execution requireme
 The animator owns local joint handles, clip time and channel blending. Handles are model-relative and must be rebound on replacement. Inventory and Force ranks belong to player progression. NPC stats and task ownership stay with each actor. A cosmetic change must leave these intact.
 
 The generated Kyle and Jaden definitions now inherit player_humanoid independently. It owns whole-body defaults, joint names, offset and the shared pistol/rifle base. Kyle retains its measured hand binding and presentation. Academy supplies its own saber slot and hand tag. Source comparison only.
+
+Native character conversion produces separate gameplay and cinematic model declarations from each family mesh. Voice and sex come from sounds.cfg, retail tint choices from playerchoice.txt. The characters stage publishes the modular assets. character-bindings refreshes the generated Jaden and cast declarations against existing receipts without touching the map.
