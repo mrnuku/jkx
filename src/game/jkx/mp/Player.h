@@ -175,6 +175,10 @@ public:
 	bool PickupMedPack( );
 	bool PickupBinoculars( );
 	bool PickupSentry( );
+
+	bool HasSeeker( ) const {
+		return seeker;
+	}
 	void SentryRemoved( idEntity *sentry, bool explode );
 	int WeaponReserve( int slot );
 	static int ArenaItemSlot( const idStr &item );
@@ -299,7 +303,9 @@ private:
 	int	   guardMove			 = 0;
 	bool CanThrow( ) const;
 	void TossClientWeapon( const idVec3 &velocity );
-	int boonUntil = 0;
+	bool seeker		= false;
+	int	 droneUntil = 0;
+	int	 boonUntil	= 0;
 	int prePower  = 0;
 	void SetWeaponReserve( int slot, int amount );
 	void StartThrowGesture( bool pull );

@@ -455,3 +455,7 @@ JK2MP FinishSpawningItem uses a floor-based 16-unit hull and spawn flag 1 for su
 ## Directed trail choices
 
 CheckForShorterRoutes resolves editable neighbor names after reconstructing the main chain, checks the required jump rank, compares the remaining trail with a 64-unit margin and applies the 3000 ms switch delay. A native route must exist to the intermediate goal. In the Luke and Chiss trial the server loaded 282 directed links. Chiss requested 24 to 141 toward 87 at 12912 ms and picked up the flechette at 20512 ms. Reconsideration runs at roam selection rather than every waypoint touch. Force launch timing remains open.
+
+## FFA seeker deployment
+
+Raven ItemUse_Seeker and SeekerDroneUpdate now map to pickup ownership on jkxMultiplayerPlayer and a server-owned jkxSeekerDrone. Bots and humans use the same impulse. The client follows the replicated owner and deadline. Orbit, firing and expiry are implemented in source and compiled. Live seeker damage and remote presentation remain pending.

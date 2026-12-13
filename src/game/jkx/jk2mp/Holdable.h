@@ -1,6 +1,7 @@
 #pragma once
 
 namespace jkx {
+constexpr int useSeekerImpulse	   = 63;
 constexpr int useBactaImpulse = 60;
 constexpr int useBinocularsImpulse = 61;
 constexpr int useSentryImpulse	   = 62;
