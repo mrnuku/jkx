@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Synchronized neutral styles
+
+Pit MP initially produced move 8 on all three neutral starts. With command-seeded selection the 100 ms run picked 4, 5 and 8. At 150 ms it picked 9, 5 and 7 from commands 22128, 26160 and 30192. Command times were 16 ms earlier than move start. Both runs used 10 ms jitter and 2% loss. Server and owner matched all strike start and end times through the fast chain. The observer presented each strike with matching deadlines and style. At 100 ms held overhead contact used the recorded forward input to branch into BOTH_T2_T__BR at 21712–21979. The suite validates command selection separately from move replication.
+
 ## Ranked guards and lock follow-up
 
 Pit MP loopback with two clients at 100 ms latency, 10 ms jitter and 2% loss. At 714347309, lock Push spent 20 three times on each peer. Timeout declined an equal-offense body block at 33552, admitted a blade clash at 33872 and both released at 44212. Disconnect admitted a body block at 32848 and the survivor regained control. Highest observed baseline in this lock set was 3136 bits.
