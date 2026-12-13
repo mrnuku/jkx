@@ -731,7 +731,7 @@ def check_reciprocal(log, clients, first):
 
 def check_lightning_victim(authority, peers, caster, victim):
     target = peers[victim]
-    hits = re.findall(rf"JKX_SHOCK slot={caster} target={victim} time=(\d+) before=(\d+) hp=(\d+)", authority)
+    hits = re.findall(rf"JKX_SHOCK slot={caster} target={victim} time=(\d+) before=(\d+) hp=(-?\d+)", authority)
     if (not hits or len(hits) != len({row[0] for row in hits})
             or int(hits[-1][2]) >= int(hits[0][1])
             or not re.search(rf"JKX_MOVE client={victim} .* hp={hits[-1][2]}\b", target)):
@@ -796,6 +796,25 @@ def check_lightning(args, authority):
             raise RuntimeError(f"Lightning vs own detpack {mounted}, {skipped[:2]} ... {skipped[-2:]}")
         print("Visible owned detpack excluded for", len(skipped), "ticks at 5 HP")
     victims = [check_lightning_victim(authority, peers, caster, slot) for slot in range(caster)]
+    if args.shock_respawn:
+        if victims[0][1] > 0:
+            raise RuntimeError("Lightning failed to kill the victim")
+        life = int(re.search(r"JKX_ELECTRIFY slot=0 life=(\d+)", authority)[1])
+        for data in (authority, peers[0]):
+            rows = re.findall(r"JKX_MOVE client=0 life=(\d+) frame=(\d+) replay=0 .*?energy=(\d+) speed=(\d+) .*?hp=(-?\d+)", data)
+            fresh = [row for row in rows if int(row[0]) == life + 1 and int(row[-1]) > 0]
+            if (not fresh or int(fresh[-1][1]) - int(fresh[0][1]) < 63
+                    or any(row[2:] != ("100", "0", "100") for row in fresh)):
+                raise RuntimeError(f"Lightning respawn failed {rows[-2:]}")
+            print("Lightning respawn", life, fresh[0])
+        snapshots = re.findall(rf"JKX_REMOTE_MOTION slot=0 life={life+1} snapshot=(\d+)", peers[1])
+        if not snapshots or int(snapshots[-1]) - int(snapshots[0]) < 1000:
+            raise RuntimeError("Missing one second of remote respawn snapshots")
+        for role, data in enumerate(peers):
+            prefix = "JKX_REMOTE_MOTION slot=0" if role else "JKX_MOVE client=0"
+            after = data.partition(f"{prefix} life={life+1} ")[2]
+            if not after or "JKX_ELECTRIC slot=0 " in after or "JKX_ARC_START slot=1 " in after:
+                raise RuntimeError(f"Missing fresh life or stale Lightning on client {role}")
     if args.fanout:
         for hits, hp in victims:
             if hits != ticks[:len(hits)] or (hp > 0 and hits != ticks):
@@ -993,6 +1012,9 @@ def run(args):
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.lightning:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if args.shock_respawn and i == 1:
+                    (game / "revive.cfg").write_text("waitMsec 100\nexec revive.cfg\n")
+                    commands.append("exec revive.cfg")
                 if i == args.clients:
                     hold = 320 if args.lightning == 2 else 1600
                     commands.extend(["set in_forceProbe 2", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3200"])
@@ -1311,7 +1333,7 @@ def run(args):
                 (game / "rejoined.cfg").write_text(
                     "waitMsec 2500\nopenq4_reportMPState\necho PREDICT_END\n")
             proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
-                                d_saberBattleLog=int(args.guard == "mutual"),
+                                d_saberBattleLog=int(args.guard == "mutual" or args.shock_respawn),
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                 net_forceDrop=args.drop, net_forceSeed=40708,
                                 g_autoExecAfterMapLoad="actions.cfg", g_autoExecAfterMapLoadDelayMs=500),
@@ -1367,6 +1389,14 @@ def run(args):
                                'set in_movementProbe ""\nwaitMsec 2000\nset in_presentationViewProbeAttack 1\n'
                                'waitMsec 250\nset in_presentationViewProbeAttack 0\n')
             pending.replace(victim / "approach.cfg")
+        if args.shock_respawn:
+            victim = OUT / "client1/jkx"
+            wait(server, log, "JKX_SHOCK slot=1 target=0", server=server)
+            pending = victim / "pending.cfg"
+            pending.write_text("waitMsec 5600\nset in_presentationViewProbeAttack 1\nwaitMsec 500\n"
+                               "set in_presentationViewProbeAttack 0\nwaitMsec 2200\n")
+            pending.replace(victim / "revive.cfg")
+            wait(jobs[1], victim / "logs/prediction.log", "PREDICT_END", server=server)
         if args.recovery:
             victim = OUT / "client1/jkx"
             wait(server, log, "JKX_SHOCK slot=1 target=0", server=server)
@@ -2461,6 +2491,7 @@ if __name__ == "__main__":
     scenario.add_argument("--packs", action="store_true")
     scenario.add_argument("--arsenal", action="store_true")
     scenario.add_argument("--charge", action="store_true")
+    scenario.add_argument("--shock-respawn", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
@@ -2477,6 +2508,9 @@ if __name__ == "__main__":
         if args.clients != 1:
             parser.error("--charge-guard requires one player")
         args.lightning = 3
+    if args.shock_respawn:
+        args.lightning = 3
+        args.clients = 2
     if args.fanout:
         args.lightning = 3
         args.clients = 3

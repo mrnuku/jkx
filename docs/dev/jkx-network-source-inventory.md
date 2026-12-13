@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Player lifetime after lethal Lightning
+
+The shock-respawn check follows authoritative movement, fresh local commands and remote position snapshots across the same life increment. Both delay cases passed with peak baseline 3,084 of 4,096 bits. The test only uses the existing prediction and saber diagnostics.
+
 ## Kick impact event
 
 Q4 rejected an implicit punch sample in WriteDecl. Four explicit sound declarations now allow the server to send the selection through the existing sound event. The two-client kick fixture compares both mixer starts against the authority log, without extra snapshot fields.
