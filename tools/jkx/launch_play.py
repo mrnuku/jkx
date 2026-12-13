@@ -40,6 +40,7 @@ WRAPPERS = {
     "Start-Bespin.cmd": "bespin",
     "Start-Lighting-Lab.cmd": "lighting-lab",
     "Start-Menu.cmd": "menu",
+    "Join-Multi.cmd": "join-ffa --4k --borderless --skip-roqs",
     "Start-Menu-4K.cmd": "menu --4k --borderless",
     "Start-Menu-Windowed.cmd": "menu --windowed",
     "Start-Kejim-Windowed.cmd": "kejim --windowed",
@@ -238,7 +239,7 @@ def generate_wrappers(destination: Path, overwrite: bool) -> list[str]:
 
 def launch_plan(args: argparse.Namespace) -> dict:
     campaign_map = args.mode in ("kejim", "base")
-    game = "jkx" if campaign_map or args.mode in ("menu", "editor") or args.mode in STANDALONE_JKX_MAPS else "baseoq4"
+    game = "jkx" if campaign_map or args.mode in ("menu", "editor", "join-ffa") or args.mode in STANDALONE_JKX_MAPS else "baseoq4"
     runtime = require_directory(args.runtime or ROOT / ".install")
     client_name, module_name = platform_filenames()
     client = require_file(runtime / client_name, runtime)
@@ -326,6 +327,11 @@ def launch_plan(args: argparse.Namespace) -> dict:
         "s_musicVolume": 0.5,
         "com_skipModVideos": 0, "g_autoSkipCinematics": 0, "logFile": 2, "logFileName": "logs/interactive.log",
     }
+    if args.mode == "join-ffa":
+        settings.update(com_gameMode="MP", si_gameType="DM", ui_autoJoin=1, ui_spectate="Play",
+                        win_allowMultipleInstances=1, net_ip="127.0.0.1", net_port=28993,
+                        net_LANServer=1, net_clientServerTimeout=240, net_forceLatency=0,
+                        net_forceDrop=0, net_forceJitter=0, com_skipLoadingContinue=1)
     if args.mode in ("pit", "pit2"):
         settings.update(g_debugDamage=1, d_saberBattleLog=1)
     if args.uhd:
@@ -347,7 +353,9 @@ def launch_plan(args: argparse.Namespace) -> dict:
         command.append("+editorExperimental")
     else:
         command.extend(("+exec", INTERACTIVE_CFG))
-    if save is not None:
+    if args.mode == "join-ffa":
+        command.extend(("+connect", "127.0.0.1:28992"))
+    elif save is not None:
         command.extend(("+loadGame", save))
     elif map_name:
         command.extend(("+map", map_name))
@@ -437,7 +445,7 @@ def main() -> None:
         epilog="Use --validate-only to inspect paths and arguments before starting the game. "
         "To refresh existing Windows shortcuts explicitly, pass --generate-wrappers .install --overwrite-wrappers.",
     )
-    parser.add_argument("mode", nargs="?", default="kejim", choices=("kejim", "base", "menu", "editor", *LEGACY_MAPS, *STANDALONE_JKX_MAPS))
+    parser.add_argument("mode", nargs="?", default="kejim", choices=("kejim", "base", "menu", "editor", "join-ffa", *LEGACY_MAPS, *STANDALONE_JKX_MAPS))
     parser.add_argument("--q4", type=Path, default=DEFAULT_Q4, help="retail Quake 4 installation")
     parser.add_argument("--runtime", type=Path, help="existing staged runtime (default: .install)")
     parser.add_argument("--campaign-profile", type=Path, help="explicit alternate campaign conversion under .tmp/jkx/test-profiles")
@@ -463,7 +471,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.overwrite_wrappers and args.generate_wrappers is None:
         parser.error("--overwrite-wrappers requires --generate-wrappers")
-    if args.quicksave and args.mode in ("menu", "editor", "lighting-lab"):
+    if args.quicksave and args.mode in ("menu", "editor", "join-ffa", "lighting-lab"):
         parser.error(f"{args.mode} mode does not load a quicksave")
     if (args.content_overlay or args.create_content_overlay) and not args.campaign_profile:
         parser.error("An alternate overlay requires --campaign-profile")
