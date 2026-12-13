@@ -101,13 +101,18 @@ def launch(args, role, options, commands):
     if args.deploy or args.packs or args.empty or args.charge_guard:
         settings["developer"] = 1
         settings["g_debugWeapon"] = 1
+    if args.kick and role != "server":
+        settings.update(s_noSound=0, s_showStartSound=1)
     settings.update(options)
     exe = 'ded' if role == "server" else 'client'
     cmd = [RUNTIME / f"openQ4-{exe}_x64.exe"]
     for k, v in settings.items():
         cmd.extend(["+set", k, str(v)])
     with (profile / "console.log").open("wb") as stream:
-        return subprocess.Popen(cmd + commands, cwd=RUNTIME, stdout=stream, stderr=subprocess.STDOUT,
+        env = os.environ.copy()
+        if args.kick and role != "server":
+            env["ALSOFT_DRIVERS"] = "null"
+        return subprocess.Popen(cmd + commands, cwd=RUNTIME, stdout=stream, stderr=subprocess.STDOUT, env=env,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)), log
 
 
@@ -1838,6 +1843,14 @@ def run(args):
             if len(kicks) != 1 or authority.count("JKX_KICK ") != 1 or "JKX_KICK " in owner + victim:
                 raise RuntimeError(f"Expected one server kick {kicks}")
             start, knockdown = kicks[0]
+            impact = re.findall(rf"JKX_KICK_SOUND target=0 time={start} punch=([1-4])", authority)
+            if len(impact) != 1 or "JKX_KICK_SOUND " in owner + victim:
+                raise RuntimeError(f"Expected a single server impact cue {impact}")
+            for data in (owner, victim):
+                heard = re.findall(r"Playing sound/jk2/punch([1-4])(?:\.wav)? @", data, re.I)
+                if heard != impact:
+                    raise RuntimeError(f"Kick sound starts {heard}, expected {impact}")
+            print("Kick sound on both clients", impact)
             clip = "BOTH_WALL_FLIP_BACK1"
             for data in (authority, owner, victim):
                 if f"start={start} request={clip} legs={clip} torso={clip}" not in data:

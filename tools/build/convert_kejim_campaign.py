@@ -199,6 +199,7 @@ JEDI_SOUND_CUES = {
     "binoculars_start": "sound/interface/zoomstart.mp3",
     "binoculars_end": "sound/interface/zoomend.mp3",
     "use_bacta": "sound/items/use_bacta.wav",
+    **{f"punch{i}": f"sound/weapons/melee/punch{i}.mp3" for i in range(1, 5)},
     "lightning_loop": "sound/weapons/force/lightning2.wav",
     **{f"player_pain{level}": f"sound/chars/kyle/misc/pain{level}.mp3" for level in (25, 50, 75, 100)},
     "player_pushed1": "sound/chars/kyle/misc/pushed1.mp3",

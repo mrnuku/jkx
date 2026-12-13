@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Wall flip impact qualification
+
+The earlier positive knockdown and impact cue gaps are closed. Two clients at 100 and 150 ms with 10 ms jitter and 2% loss each started the same server-selected sample once. At 21,456 ms punch2 accompanied a knockdown, 80 HP and vertical speed 200. At 22,512 ms punch1 accompanied a standing hit. The baseline peaked at 3,125 of 4,096 bits. Both tests checked displacement and landing. Lethal and already downed impacts remain source-only. Private challenges and environmental kill credit belong to later game mode work.
+
 ## First-tick sweep qualification
 
 Five native continuity assertions cover a snapshot seed, a later adjacent sample, an old sample, a skipped command and uninitialized history. All five Release suite checks passed. The two-client mutual fixture passed at 50, 100 and 150 ms with 10 ms jitter and 2% loss at 20,080, 20,592 and 21,632 ms. Both owners showed exact return timing at the draw boundary in 22/21, 3/3 and 4/9 samples respectively. The 100 ms crossing was on the first replayed tick on both clients. Earlier estimates can still differ before newer input arrives. This series does not guarantee exact timing for arbitrary network schedules.

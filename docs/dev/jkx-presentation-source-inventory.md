@@ -1,5 +1,9 @@
 # Outcast and JKX client presentation
 
+## Wall flip audio
+
+Both muted clients logged one matching punch sample start per kick at 100 and 150 ms. The test uses OpenAL null output and checks mixer dispatch only. The four converted retail samples are 44.1 kHz.
+
 ## Multiplayer sentry destruction
 
 Academy-independent JK2MP presentation follows EFFECT_EXPLOSION_PAS in cg_event.c. The owner event starts the existing turret explosion and thermal explosion sound at the last authoritative origin even after the deployable disappears. Both muted clients logged one successful effect for spawn 86064. Audibility remains unverified.
