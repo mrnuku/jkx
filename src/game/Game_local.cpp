@@ -8071,6 +8071,10 @@ idGameLocal::InhibitEntitySpawn
 ================
 */
 bool idGameLocal::InhibitEntitySpawn( idDict &spawnArgs ) {
+	// Server navigation reads these editor points directly from the map.
+	if ( !idStr::Icmp( spawnArgs.GetString( "classname" ), "bot_waypoint" ) ) {
+		return true;
+	}
 
 	bool result = false;
 

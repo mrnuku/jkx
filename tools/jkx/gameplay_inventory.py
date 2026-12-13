@@ -69,7 +69,8 @@ def owner(path):
     if path == "src/game/jkx/jk2mp/Movement.h":
         return "player"
     name = Path(path).stem.lower()
-    if "/botlib/" in path or name.startswith(("ai_main", "ai_dmq3", "ai_team", "g_bot")):
+    if ("/botlib/" in path or "/bots/" in path or name == "botroute"
+            or name in {"ai_wpnav", "ai_util"} or name.startswith(("ai_main", "ai_dmq3", "ai_team", "g_bot"))):
         return "bots"
     if name in ("cg_predict", "cg_snapshot", "g_svcmds", "g_cmds", "network"):
         return "network"

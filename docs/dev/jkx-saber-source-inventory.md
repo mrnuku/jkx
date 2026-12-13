@@ -1248,8 +1248,8 @@ Declaration, data table or other file-level reference.
 | 3305 | [`idGameLocal::InitFromSaveGame`](../../src/game/Game_local.cpp#L3305) | — |
 | 5277 | [`idGameLocal::MenuFrame`](../../src/game/Game_local.cpp#L5277) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L3278) |
 | 5285 | [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5285) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L3278) |
-| 8959 | [`idGameLocal::RadiusDamage`](../../src/game/Game_local.cpp#L8959) | — |
-| 12618 | [`idGameLocal::HitScan`](../../src/game/Game_local.cpp#L12618) | Calls [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3249) |
+| 8963 | [`idGameLocal::RadiusDamage`](../../src/game/Game_local.cpp#L8963) | — |
+| 12622 | [`idGameLocal::HitScan`](../../src/game/Game_local.cpp#L12622) | Calls [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3249) |
 
 ### [src/game/Player.cpp](../../src/game/Player.cpp)
 
