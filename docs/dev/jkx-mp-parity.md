@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Bot clients
+
+See the [server bot crosswalk](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) for the Imperial Labs baseline, native navigation and missing Outcast decisions.
+
 ## JK2 arena starts
 
 The native map writer preserves deathmatch and single-player starts separately. For an exported arena, run `python tools/build/stage_jk2_arena.py --retail-base <GameData/base> ffa_raven`. The stage reads the retail arena name and compatible DM, Duel and Team DM modes. It checks the BSP digest and uses source IDs to restore previous exports without modifying geometry or lighting.
