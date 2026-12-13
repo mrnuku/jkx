@@ -114,6 +114,18 @@ class DashboardTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             parity.unique([("a", 1), ("a", 2)])
 
+    def test_report_coverage_counts_unique_functions_without_review_credit(self):
+        first, second = self.records["jk2sp"]
+        # A distinct line is needed to distinguish the two retail anchors.
+        other = (second[0], 2, second[2])
+        pairs = {first[:2]: {"player:P01", "player:P02", "combat:D01"},
+                 other[:2]: {"player:P02"}}
+        rows = parity.pairing_coverage({"jk2sp": [first, other], "jk2mp": []}, pairs,
+                                       {"jk2sp": {first: ["player.jump"]}}, {"jk2sp": {other}})
+        self.assertEqual(len(rows), 2)
+        self.assertIn("| 1 | 1 | 0 | 0 |", rows[0])
+        self.assertIn("| 2 | 1 | 1 | 1 |", rows[1])
+
     def test_crosswalk_links_are_distinct_from_scored_outcomes(self):
         retail = parity.ROOTS["jk2sp"] + "game/example.cpp"
         data = {retail: [(5, "function", "Run", 8), (9, "variable", "field", 9)],
