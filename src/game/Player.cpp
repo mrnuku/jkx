@@ -6022,7 +6022,11 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		}
 		if ( _mphud ) {
 			gameLocal.mpGame.UpdateHud( _mphud );
-			_mphud->Redraw( gameLocal.time );
+			if ( jkxClassicHud::MultiplayerActive( ) ) {
+				jkxClassicMatchHud::DrawMatch( *this, *_mphud );
+			} else {
+				_mphud->Redraw( gameLocal.time );
+			}
 		}
 		
 		if ( overlayHud && overlayHudTime > gameLocal.time && overlayHudTime != 0 ) {

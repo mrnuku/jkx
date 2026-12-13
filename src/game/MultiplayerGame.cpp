@@ -7,6 +7,8 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/hud/ClassicHud.h"
+#include "jkx/jk2mp/hud/ClassicHud.h"
 #include "mp/Duel.h"
 #include "mp/match/MatchControlLocalization.h"
 #include "mp/Presets.h"
@@ -25218,7 +25220,9 @@ void idMultiplayerGame::PublishRemasteredHud( idUserInterface *_mphud, idPlayer 
 	const int now = gameLocal.realClientTime;
 	// openQ4: Classic reads none of these keys, in either interface. When the
 	// layout returns, the edge-triggered announcements start over.
-	if ( !_mphud->GetStateBool( "oq4_hudRemastered", "1" ) ) {
+	if ( jkxClassicHud::MultiplayerActive( ) ) {
+		_mphud->SetStateString( "jkx_vote", voteString.c_str( ) );
+	} else if ( !_mphud->GetStateBool( "oq4_hudRemastered", "1" ) ) {
 		if ( hudPublishGui != NULL ) {
 			hudPublishGui = NULL;
 			for ( int flag = 0; flag < 3; flag++ ) {
