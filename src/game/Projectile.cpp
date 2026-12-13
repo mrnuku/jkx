@@ -2203,7 +2203,13 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 		Bind( gameLocal.entities[collision->c.entityNum], true );
 	}
 
-	if ( predictedProjectiles ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && syncPhysics ) {
+		// Synchronized projectiles leave impacts to the server. Keep their
+		// terminal state across two snapshot opportunities even when local
+		// projectile prediction is disabled.
+		const int interval = Max( gameLocal.GetMSec( ), cvarSystem->GetCVarInteger( "net_serverSnapshotDelay" ) );
+		removeTime = Max( spawnArgs.GetInt( "detonate_remove_time", "0" ), 2 * interval + gameLocal.GetMSec( ) );
+	} else if ( predictedProjectiles ) {
 		removeTime = spawnArgs.GetInt( "detonate_remove_time", "0" );
 	
 		// ensure the projectile makes it in to at least one snapshot

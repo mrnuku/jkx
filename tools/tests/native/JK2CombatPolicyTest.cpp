@@ -1078,6 +1078,10 @@ static bool CheckWeaponCharge( ) {
 	if ( scope.active || scope.locked ) {
 		return false;
 	}
+	if ( jkx::thermalRule_t::Release( 5000 ) || !jkx::thermalRule_t::Release( 5001 ) ||
+		 jkx::thermalRule_t::fuse != 3000 || jkx::thermalRule_t::warning != 500 ) {
+		return false;
+	}
 	if ( !jkx::rocketLock_t::Retain( 1500, 1000 ) || jkx::rocketLock_t::Retain( 1501, 1000 ) ||
 		 jkx::rocketLock_t::feedback != 600 || jkx::rocketLock_t::guidance != 750 ) {
 		return false;

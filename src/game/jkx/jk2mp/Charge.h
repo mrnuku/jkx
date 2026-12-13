@@ -45,6 +45,16 @@ struct rocketLock_t {
 	}
 };
 
+// PM_Weapon and thermalDetonatorExplode (JK2MP).
+struct thermalRule_t {
+	static constexpr int fuse	 = 3000;
+	static constexpr int warning = 500;
+
+	static bool Release( int heldMsec ) {
+		return heldMsec > 5000;
+	}
+};
+
 // Raven JK2MP bg_weapons.c and PM_DoChargedWeapons. The last shot is paid on release.
 struct chargeRule_t {
 	int	 energyPerShot;
