@@ -70,6 +70,14 @@ constexpr bool SaberRecoveryCorrection( int incoming, int end, saberMoveName_t c
 	return incoming == current && current >= LS_R_TL2BR && current <= LS_T1_BL__L && end > localStart;
 }
 
+// A confirmed clash can change the return quadrant of the same cut.
+// Do not let a previous cut or an intervening attack own this recovery.
+constexpr bool SaberStrikeCorrection( int incoming, int start, saberMoveName_t current, int localStart,
+									  int strikeStart ) {
+	return strikeStart >= 0 && start >= strikeStart && start < localStart && current >= LS_R_TL2BR &&
+		   current <= LS_T1_BL__L && incoming >= LS_R_TL2BR && incoming <= LS_T1_BL__L;
+}
+
 // Poses are sampled on new frames only. Replay their timing without tracing
 // old world positions, applying damage or emitting a second reaction.
 struct saberTraceCommand_t {

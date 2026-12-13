@@ -1183,6 +1183,10 @@ static bool CheckSaberThrow( ) {
 	return true;
 }
 
+static_assert( jkx::SaberStrikeCorrection( jkx::LS_R_L2R, 20864, jkx::LS_R_R2L, 21088, 20784 ) );
+static_assert( !jkx::SaberStrikeCorrection( jkx::LS_R_L2R, 20783, jkx::LS_R_R2L, 21088, 20784 ) );
+static_assert( !jkx::SaberStrikeCorrection( jkx::LS_R_L2R, 20864, jkx::LS_A_R2L, 21088, 20784 ) );
+static_assert( !jkx::SaberStrikeCorrection( jkx::LS_R_L2R, 20864, jkx::LS_R_R2L, 21088, -1 ) );
 static_assert( jkx::SaberRecoveryCorrection( jkx::LS_R_L2R, 19934, jkx::LS_R_L2R, 19712 ) );
 static_assert( !jkx::SaberRecoveryCorrection( jkx::LS_R_L2R, 19712, jkx::LS_R_L2R, 19712 ) );
 static_assert( !jkx::SaberRecoveryCorrection( jkx::LS_R_L2R, 19934, jkx::LS_R_T2B, 19712 ) );

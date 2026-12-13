@@ -125,6 +125,7 @@ private:
 	int					 lastGroundTime		= -1000;
 	int					 lastStationaryTime = -1000;
 	jkxSaberMoveController saberMoves;
+	int					   recoveryStrikeStart	 = -1;
 	int					 nextContactTime	   = 0;
 	int					 travelStart		= 0;
 	int					 travelDuration		= 1;
