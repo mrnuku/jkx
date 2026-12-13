@@ -170,9 +170,12 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	if ( gameLocal.IsTeamGame( ) ) {
 		for ( int i = 0; i < 2; i++ ) {
 			const idVec4 teamColor = i ? idVec4( 1, .36f, .25f, 1 ) : cyan;
-			Text( va( "%d", gameLocal.mpGame.GetTeamsTotalScore( i ) ), 605, 36 + 17 * i, 56, teamColor );
+			Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( i ) ), 605, 36 + 17 * i, 56, teamColor );
 			if ( gameLocal.IsFlagGameType( ) ) {
 				const int status = hud.GetStateInt( va( "oq4_flag%d_state", i ) );
+				if ( status == 1 ) {
+					Text( hud.GetStateString( va( "oq4_flag%d_carrier", i ) ), 428, 36 + 17 * i, 90, teamColor );
+				}
 				Text( common->GetLocalizedString( status == 1	? "#str_981201"
 												  : status == 2 ? "#str_981202"
 																: "#str_981200" ),
@@ -241,5 +244,37 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		Text( va( "%s|%s", hud.GetStateString( "oq4_chatin_before" ), hud.GetStateString( "oq4_chatin_after" ) ), 320,
 			  192, 550, cyan );
 	}
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
+void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int local, bool review, int scroll ) {
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	const idVec4	  gold( 1, .82f, .34f, 1 );
+	const idVec4	  blue( .42f, .83f, 1, 1 );
+	const idMaterial *white = declManager->FindMaterial( "_white" );
+	renderSystem->SetColor( idVec4( .01f, .025f, .055f, .84f ) );
+	renderSystem->DrawStretchPic( 68, 53, 504, 374, 0, 0, 1, 1, white );
+	Text( review ? common->GetLocalizedString( "#str_981207" ) : gameLocal.serverInfo.GetString( "si_name" ), 320, 71,
+		  485, gold, 1.45f );
+	Text( common->GetLocalizedString( "#str_981203" ), 189, 97, 209, blue );
+	Text( common->GetLocalizedString( "#str_981195" ), 345, 97, 79, blue );
+	Text( common->GetLocalizedString( "#str_981204" ), 431, 97, 75, blue );
+	Text( common->GetLocalizedString( "#str_981205" ), 517, 97, 75, blue );
+	for ( int i = scroll; i < Min( count, scroll + 15 ); i++ ) {
+		const jkxScoreRow &row	= rows[ i ];
+		const int		   y	= 119 + ( i - scroll ) * 20;
+		const bool		   mine = row.client == local;
+		const idVec4	   tint = row.team == 0 ? blue : row.team == 1 ? idVec4( 1, .35f, .25f, 1 ) : colorWhite;
+		renderSystem->SetColor( mine ? idVec4( .96f, .68f, .18f, .31f )
+									 : idVec4( tint.x, tint.y, tint.z, i % 2 ? .13f : .06f ) );
+		renderSystem->DrawStretchPic( 76, y - 9, 488, 18, 0, 0, 1, 1, white );
+		Text( row.name.c_str( ), 189, y, 207, mine ? gold : tint );
+		Text( row.spectator ? common->GetLocalizedString( "#str_981206" ) : va( "%d", row.score ), 345, y, 79,
+			  mine ? gold : colorWhite );
+		Text( va( "%d", row.ping ), 431, y, 75, colorWhite );
+		Text( va( "%d", row.minutes ), 517, y, 75, colorWhite );
+	}
+	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

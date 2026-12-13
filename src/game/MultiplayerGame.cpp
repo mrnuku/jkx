@@ -25526,7 +25526,9 @@ idMultiplayerGame::DrawScoreBoard
 ================
 */
 void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
-	if ( player->scoreBoardOpen ) {
+	const bool classic = jkxClassicHud::MultiplayerActive( );
+	const bool review  = gameState && gameState->GetMPGameState( ) == GAMEREVIEW;
+	if ( player->scoreBoardOpen || ( classic && review ) ) {
 		if ( !playerState[ player->entityNumber ].scoreBoardUp ) {
 			scoreBoard->Activate( true, gameLocal.time );
 			playerState[ player->entityNumber ].scoreBoardUp = true;
@@ -25535,7 +25537,38 @@ void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 		if( gameLocal.gameType == GAME_TOURNEY ) {
 			((rvTourneyGameState*)gameState)->UpdateTourneyBrackets();
 		}
-		UpdateScoreboard( scoreBoard );
+		if ( classic ) {
+			jkxScoreRow rows[ MAX_CLIENTS ];
+			int			count  = 0;
+			const int	groups = gameLocal.IsTeamGame( ) ? 2 : 1;
+			for ( int group = 0; group <= groups; group++ ) {
+				for ( int i = 0; i < rankedPlayers.Num( ) + unrankedPlayers.Num( ) && count < MAX_CLIENTS; i++ ) {
+					idPlayer *entry =
+						i < rankedPlayers.Num( ) ? GetRankedPlayer( i ) : unrankedPlayers[ i - rankedPlayers.Num( ) ];
+					if ( !entry || ( entry->spectating ? groups : groups == 2 ? entry->team : 0 ) != group ) {
+						continue;
+					}
+					jkxScoreRow &row = rows[ count++ ];
+					row.client		 = entry->entityNumber;
+					row.name		 = entry->GetUserInfo( )->GetString( "ui_name" );
+					row.spectator	 = entry->spectating;
+					row.team		 = groups == 2 && !row.spectator ? group : -1;
+					row.score		 = GetScore( entry );
+					row.ping		 = playerState[ row.client ].ping;
+					row.minutes		 = GetPlayerTime( entry );
+				}
+			}
+			remasteredScoreboardScrollMax = Max( 0, count - 15 );
+			remasteredScoreboardScroll =
+				idMath::ClampInt( 0, remasteredScoreboardScrollMax, remasteredScoreboardScroll );
+			jkxClassicMatchHud::DrawScoreboard( rows, count, player->entityNumber, review, remasteredScoreboardScroll );
+			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.framenum % 30 == 0 ) {
+				gameLocal.Printf( "JKX_MP_BOARD rows=%d local=%d review=%d\n", count, player->entityNumber,
+								  int( review ) );
+			}
+		} else {
+			UpdateScoreboard( scoreBoard );
+		}
 	} else {
 		if ( playerState[ player->entityNumber ].scoreBoardUp ) {
 			scoreBoard->Activate( false, gameLocal.time );
