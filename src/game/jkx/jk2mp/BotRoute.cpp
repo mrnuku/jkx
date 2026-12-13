@@ -12,7 +12,13 @@ constexpr int WPFLAG_ONEWAY_FWD	 = 0x4000;
 constexpr int WPFLAG_ONEWAY_BACK = 0x8000;
 constexpr int WPFLAG_GOALPOINT	 = 0x10000;
 
+struct shortcut_t {
+	int target;
+	int forceJumpTo;
+};
+
 struct waypoint_t {
+	idList<shortcut_t> neighbors;
 	idVec3 origin;
 	int	   flags;
 	float  weight;
@@ -22,6 +28,7 @@ struct waypoint_t {
 
 struct navigation_t {
 	int	 spawnId;
+	int	 wpSwitchTime;
 	int	 randomNavTime;
 	bool randomNav;
 };
@@ -111,6 +118,30 @@ float TotalTrailDistance( int start, int end ) {
 	return total;
 }
 
+// ai_main.c CheckForShorterRoutes. Raven scores remaining trail, not
+// geometric distance to the adjacent point. Q4 must still accept the leg.
+static int CheckForShorterRoutes( idPlayer *self, int current, int destination ) {
+	navigation_t &state = navigation[ self->entityNumber ];
+	if ( state.wpSwitchTime > gameLocal.time ) {
+		return current;
+	}
+	const int rank		= self->spawnArgs.GetInt( "force_jump_level" );
+	int		  bestIndex = current;
+	float	  bestLen	= TotalTrailDistance( current, destination );
+	for ( int i = 0; i < trail[ current ].neighbors.Num( ); i++ ) {
+		const shortcut_t &link = trail[ current ].neighbors[ i ];
+		if ( link.forceJumpTo > rank ) {
+			continue;
+		}
+		const float length = TotalTrailDistance( link.target, destination );
+		if ( length >= 0 && ( bestLen < 0 || length < bestLen - 64 ) ) {
+			bestIndex = link.target;
+			bestLen	  = length;
+		}
+	}
+	return bestIndex;
+}
+
 int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 	navigation_t &state	  = navigation[ self->entityNumber ];
 	const int	  spawnId = gameLocal.GetSpawnId( self );
@@ -195,7 +226,10 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 	while ( index < points.Num( ) && incoming[ index ] ) {
 		index++;
 	}
-	while ( index >= 0 && index < points.Num( ) ) {
+	idList<int> sequence;
+	idDict		order;
+	while ( index >= 0 && index < points.Num( ) && trail.Num( ) < points.Num( ) ) {
+		order.SetInt( points[ index ]->GetString( "name" ), sequence.Append( index ) );
 		const idDict &args = *points[ index ];
 		waypoint_t	  wp;
 		wp.origin	  = args.GetVector( "origin" );
@@ -205,13 +239,34 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 		wp.distToNext = index < 0 ? 0.0f : ( points[ index ]->GetVector( "origin" ) - wp.origin ).Length( );
 		trail.Append( wp );
 	}
-	if ( trail.Num( ) != points.Num( ) ) {
+	if ( index >= 0 || trail.Num( ) != points.Num( ) ) {
 		gameLocal.Warning( "Bot trail must be one open chain of target links" );
 		Clear( );
 		return;
 	}
+	int shortcuts = 0;
+	for ( int i = 0; i < sequence.Num( ); i++ ) {
+		const idDict &args = *points[ sequence[ i ] ];
+		for ( int slot = 1; slot <= 32; slot++ ) {
+			const char *target = args.GetString( va( "target%d", slot ) );
+			if ( !*target ) {
+				continue;
+			}
+			shortcut_t link;
+			link.target		 = order.GetInt( target, "-1" );
+			link.forceJumpTo = args.GetInt( va( "forceJump%d", slot ) );
+			if ( link.target < 0 || link.target == i || link.forceJumpTo < 0 || link.forceJumpTo > 3 ) {
+				gameLocal.Warning( "Invalid bot shortcut from %s to %s", args.GetString( "name" ), target );
+				continue;
+			}
+			trail[ i ].neighbors.Append( link );
+			shortcuts++;
+		}
+	}
+	gameLocal.Printf( "JK2MP bot shortcuts: %d\n", shortcuts );
 	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
-		navigation[ i ].spawnId = -1;
+		navigation[ i ].wpSwitchTime = 0;
+		navigation[ i ].spawnId		 = -1;
 	}
 	gameLocal.Printf( "JK2MP bot trail: %d waypoints\n", trail.Num( ) );
 }
@@ -240,10 +295,23 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 	// Raven waypoints are at player origin. Q4 routes from the feet.
 	const idVec3 destination = trail[ desiredIndex ].origin - idVec3( 0, 0, 24 );
 	const idVec3 start		 = self->GetPhysics( )->GetOrigin( );
-	if ( !mesh.FindPath( start, destination, path, false, maxImpactDelta ) ) {
+	const int	 shortcut	 = CheckForShorterRoutes( self, current, desiredIndex );
+	goal					 = destination;
+	if ( shortcut != current && shortcut != desiredIndex ) {
+		const idVec3 via = trail[ shortcut ].origin - idVec3( 0, 0, 24 );
+		if ( ( start - via ).Length( ) > 32 && mesh.FindPath( start, via, path, false, maxImpactDelta ) ) {
+			goal										  = via;
+			navigation[ self->entityNumber ].wpSwitchTime = gameLocal.time + 3000;
+			if ( bot_debug.GetInteger( ) ) {
+				gameLocal.Printf( "JKX_BOT_SHORTCUT slot=%d from=%d via=%d destination=%d time=%d\n",
+								  self->entityNumber, current, shortcut, desiredIndex, gameLocal.time );
+			}
+		} else if ( !mesh.FindPath( start, destination, path, false, maxImpactDelta ) ) {
+			return false;
+		}
+	} else if ( !mesh.FindPath( start, destination, path, false, maxImpactDelta ) ) {
 		return false;
 	}
-	goal = destination;
 	if ( bot_debug.GetInteger( ) ) {
 		gameLocal.Printf( "JK2MP bot %d trail %d -> %d weight %d\n", self->entityNumber, current, desiredIndex,
 						  highestWeight );
