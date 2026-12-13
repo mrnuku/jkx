@@ -31,16 +31,24 @@ struct Actor {
 
     def test_source_links(self):
         data = {"actor.cpp": [(2, "function", "Actor::Hit", 2)]}
-        report = Path("test.md")
         with patch.object(Path, "is_file", return_value=True), patch.object(
             audit, "lines", return_value=["// Actor::Hit", "void Actor::Hit() {}"]
         ):
             for line, valid in ((0, False), (1, False), (2, True)):
                 entry = f"[`Actor::Hit`](../../actor.cpp#L{line})"
-                with patch.object(Path, "read_text", return_value=entry):
-                    self.assertEqual(not audit.refresh(report, data, False), valid)
-            with patch.object(Path, "read_text", return_value="[call](../../actor.cpp#L3)"):
-                self.assertTrue(audit.refresh(report, data, False))
+                self.assertEqual(not audit.check_links(entry, data), valid)
+            self.assertTrue(audit.check_links("[call](../../actor.cpp#L3)", data))
+
+    def test_symbol_link_survives_line_moves_and_rejects_ambiguity(self):
+        link = '[Hit](../../src/Actor.cpp "Actor::Hit")'
+        for line in (22, 400):
+            data = {"src/Actor.cpp": [(line, "function", "Actor::Hit", line)]}
+            self.assertEqual(audit.expand_symbols(link, data), f"[Hit](../../src/Actor.cpp#L{line})")
+        data["src/Actor.cpp"].append((410, "function", "Actor::Hit", 410))
+        with self.assertRaises(ValueError):
+            audit.expand_symbols(link, data)
+        self.assertEqual(audit.expand_symbols(link.replace("::Hit", "::Hit@2"), data),
+                         "[Hit](../../src/Actor.cpp#L410)")
 
 
 if __name__ == "__main__":

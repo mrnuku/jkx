@@ -8,7 +8,7 @@ Begin with JK2MP bots on FFA Raven. Trace spawn, waypoint selection, navigation,
 
 The [Imperial Labs qualification](../jkx-mp-parity.md#imperial-labs-ffa-trials-2026-12-13) records six FFA runs. Outstanding work includes recovery after repeated item goals, sustained equipment use, reaction and aim differences, and remote presentation.
 
-In parallel with this sequence, establish the dashboard baseline. Use the [four-reference inventory](../jkx-gameplay-inventory.md), its fourteen subsystem crosswalks, the [JK2MP semantic review](../jkx-jk2mp-crosswalk.md) and the [SP](../jkx-sp-parity.md) and [MP](../jkx-mp-parity.md) evidence. Include vehicles, customization and loadouts explicitly even where no dedicated report exists. Give each responsibility one primary owner and link secondary consumers.
+In parallel with this sequence, establish the dashboard baseline. Use the [four-reference inventory](../jkx-parity.md#subsystems), its fourteen subsystem crosswalks, the [JK2MP semantic review](../../../tools/jkx/jk2mp_crosswalk.txt) and the [SP](../jkx-sp-parity.md) and [MP](../jkx-mp-parity.md) evidence. Include vehicles, customization and loadouts explicitly even where no dedicated report exists. Give each responsibility one primary owner and link secondary consumers.
 
 ## Dashboard implementation plan
 
@@ -18,7 +18,7 @@ Run the [reproduction commands](../jkx-parity.md#reproduction) after updating a 
 
 The second register pass covers 81 responsibilities, including MP holdables, saber specials, infantry and Jedi decisions, cinematic scheduling and the Yavin tree sequence. Use `outcomeEvidence` to link a later result to just the affected outcome. For example, the later Speed test establishes walking speed after natural expiry while the earlier test still supplies activation and cancellation evidence. Neither establishes sustained running acceleration.
 
-The third pass brings the register to 210 responsibilities. It expands squad and droid behavior, mission tasks, movement, saber contact and flight, and distinguishes the [ordinary leap](../jkx-parity.md#saberstrong-leap) from Academy's hilt and style choices. The MP detpack entry now includes the later zero-ammo selection test. Historical runs remain dated evidence. Review the unresolved Academy candidates and remaining unassigned definitions before approving scope.
+The third pass brings the register to 210 responsibilities. It expands squad and droid behavior, mission tasks, movement, saber contact and flight, and distinguishes the [ordinary leap](../../../tools/jkx/parity.json) from Academy's hilt and style choices. The MP detpack entry now includes the later zero-ammo selection test. Historical runs remain dated evidence. Review the unresolved Academy candidates and remaining unassigned definitions before approving scope.
 
 The fourth pass reaches 330 responsibilities. The [Outcast crosswalk coverage table](../jkx-parity.md#outcast-crosswalk-coverage) tracks assignments for each numbered SP report and the MP semantic crosswalk. All 497 distinct paired SP definitions and 175 mapped MP definitions have assignments. The network, match rules and bot reports also supply unnumbered findings on replay, respawn, scoring and route choices. Use the audit export to review unassigned definitions outside the structured pairings. Keep Academy name matches unresolved until their callers and decisions have been compared.
 

@@ -36,7 +36,15 @@ class DashboardTest(unittest.TestCase):
         return parity.evaluate(self.data, {}, self.records, audit)
 
     def report(self):
-        return parity.render(self.data, {}, self.records, Counter(), Counter(), {})
+        return parity.render(self.data, {}, self.records, Counter(), Counter(), {}, detailed=True)
+
+    def test_compact_dashboard_keeps_totals_and_omits_local_details(self):
+        compact = parity.render(self.data, {}, self.records, Counter(), Counter(), {})
+        detailed = self.report()
+        self.assertIn("#### player.jump", detailed)
+        self.assertNotIn("#### player.jump", compact)
+        self.assertEqual(compact.split("## Subsystems")[0], detailed.split("## Subsystems")[0])
+        self.assertIn(".tmp/parity/", compact)
 
     def approve(self):
         audit = {}
