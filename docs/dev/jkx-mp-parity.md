@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Crossing targets in Pit MP
+
+Two local clients with 10 ms jitter and 2% loss. At 150 ms latency both thrower and server turned at +128 ms on outbound contact and confirmed catch at +192. At 100 ms both turned at +512, server hit at +688 and caught at +800. Each run delivered one 30-point hit, matching energy and one outbound, return and caught presentation per peer. Stationary guard at 100 ms turned at +128 with 100 HP and a single 150 ms parry. The fixture releases both command queues together to remove a 250 ms log polling skew. A late strafe that was still stationary on the owner when the server hit remains a prediction limit. Earlier runs saw up to 144 ms turn delay even with enhanced replay. No timing assertion was relaxed.
+
 ## Moving opponent replay
 
 Legacy replay left a crossing opponent behind the displayed throw. With 150 ms latency, 10 ms jitter and 2% loss the server turned after 176 ms and the owner after 512 ms even with blade reach prediction. Automatic JK2MP replay follows received movement commands through the native Q4 movement path. Pending direction changes remain unknowable until received. The lag compensation source contract and native fixture passed after updating their rail penetration extraction to follow the current multiplayer branch.

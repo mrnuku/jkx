@@ -639,7 +639,9 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 			flight.BeginReturn( gameLocal.time );
 		}
 	}
-	if ( !gameLocal.isClient && now >= saberAttackWound ) {
+	// Predict the outbound blade reach as well as direct hull contact.
+	// Once the turn is observed, replay it from the cached command above.
+	if ( gameLocal.isClient ? !flight.returning && now > predictedTurnTime : now >= saberAttackWound ) {
 		CheckThrownSaberDamage( touched, distance );
 	}
 }
@@ -693,6 +695,11 @@ void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance )
 			continue;
 		}
 		const idVec3 origin = jkx::OutcastActorOrigin( *target );
+		if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+			gameLocal.Printf( "JKX_REACH time=%d target=%d x=%.1f vx=%.1f gap=%.1f radius=%.1f replay=%d\n",
+							  gameLocal.time, i, origin.x, target->GetPhysics( )->GetLinearVelocity( ).x,
+							  ( origin - flight.position ).Length( ), radius, gameLocal.RemotePredictionTics( ) );
+		}
 		if ( ( origin - flight.position ).Length( ) >= ( touched == i ? 256.0f : radius ) ) {
 			continue;
 		}
@@ -700,6 +707,12 @@ void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance )
 		gameLocal.TracePoint( this, sight, flight.position, origin, MASK_SHOT_BOUNDINGBOX, this );
 		if ( sight.fraction < 1 && sight.c.entityNum != i ) {
 			continue;
+		}
+		if ( gameLocal.isClient ) {
+			predictedTurnTime	  = gameLocal.time;
+			predictedTurnPosition = flight.position;
+			flight.BeginReturn( gameLocal.time );
+			return;
 		}
 		idVec3 direction = origin - flight.position;
 		direction.Normalize( );
