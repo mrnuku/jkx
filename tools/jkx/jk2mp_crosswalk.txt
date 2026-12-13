@@ -554,3 +554,65 @@ G_LoadBots P conv.ExportBotRoster Generates 28 selectable identities from effect
 G_GetBotInfoByNumber U - No verified FFA equivalent assigned.
 G_GetBotInfoByName P persona.Find Resolves converted profiles by name.
 G_InitBots U - No verified FFA equivalent assigned.
+[cgame/cg_ents.c]
+CG_PositionEntityOnTag U - Outside the bolt flight comparison.
+CG_PositionRotatedEntityOnTag U - Outside the bolt flight comparison.
+CG_SetEntitySoundPosition U - Outside the bolt flight comparison.
+CG_EntityEffects U - Outside the bolt flight comparison.
+FX_AddOrientedLine U - Outside the bolt flight comparison.
+FX_DrawPortableShield U - Outside the bolt flight comparison.
+CG_Special U - Outside the bolt flight comparison.
+CG_SetGhoul2Info U - Outside the bolt flight comparison.
+CG_CreateBBRefEnts U - Outside the bolt flight comparison.
+G2_BoltToGhoul2Model U - Outside the bolt flight comparison.
+ScaleModelAxis U - Outside the bolt flight comparison.
+CG_General U - Outside the bolt flight comparison.
+CG_Speaker U - Outside the bolt flight comparison.
+CG_GreyItem U - Outside the bolt flight comparison.
+CG_Item U - Outside the bolt flight comparison.
+CG_Missile P BoltProjectile.Present@1 Shared render layers on Q4 snapshots. Model, sound and mode-specific branches remain open.
+CG_Mover U - Outside the bolt flight comparison.
+CG_Beam U - Outside the bolt flight comparison.
+CG_Portal U - Outside the bolt flight comparison.
+CG_AdjustPositionForMover U - Outside the bolt flight comparison.
+LerpBoneAngleOverrides U - Outside the bolt flight comparison.
+CG_InterpolateEntityPosition U - Outside the bolt flight comparison.
+CG_CalcEntityLerpPositions U - Outside the bolt flight comparison.
+CG_TeamBase U - Outside the bolt flight comparison.
+CG_AddCEntity U - Outside the bolt flight comparison.
+CG_ManualEntityRender U - Outside the bolt flight comparison.
+CG_AddPacketEntities U - Outside the bolt flight comparison.
+CG_ROFF_NotetrackCallback U - Outside the bolt flight comparison.
+[cgame/fx_bryarpistol.c]
+FX_BryarProjectileThink P BoltProjectile.Present@2 Converted core, glow and filler. JKX uses SP trail growth and predicts local flight.
+FX_BryarHitWall U - Outside the bolt flight comparison.
+FX_BryarHitPlayer U - Outside the bolt flight comparison.
+FX_BryarAltProjectileThink P BoltProjectile.ReadLayers Local charge survives handoff. Remote charge magnitude is absent from the snapshot.
+FX_BryarAltHitWall U - Outside the bolt flight comparison.
+FX_BryarAltHitPlayer U - Outside the bolt flight comparison.
+FX_TurretProjectileThink U - No multiplayer turret qualification.
+FX_TurretHitWall U - Outside the bolt flight comparison.
+FX_TurretHitPlayer U - Outside the bolt flight comparison.
+[cgame/fx_blaster.c]
+FX_BlasterProjectileThink P BoltProjectile.Present@2 Converted core, glow and filler. JKX uses SP trail growth and predicts local flight.
+FX_BlasterAltFireThink P BoltProjectile.Present@2 Converted core, glow and filler. JKX uses SP trail growth and predicts local flight.
+FX_BlasterWeaponHitWall U - Outside the bolt flight comparison.
+FX_BlasterWeaponHitPlayer U - Outside the bolt flight comparison.
+[cgame/fx_bowcaster.c]
+FX_BowcasterProjectileThink P BoltProjectile.Present@1 Converted flight profile only. Layer timing and material behavior require separate comparison.
+FX_BowcasterHitWall U - Outside the bolt flight comparison.
+FX_BowcasterHitPlayer U - Outside the bolt flight comparison.
+FX_BowcasterAltProjectileThink P BoltProjectile.Present@1 Converted flight profile only. Layer timing and material behavior require separate comparison.
+[cgame/fx_heavyrepeater.c]
+FX_RepeaterProjectileThink P BoltProjectile.Present@1 Converted flight profile only. Layer timing and material behavior require separate comparison.
+FX_RepeaterHitWall U - Outside the bolt flight comparison.
+FX_RepeaterHitPlayer U - Outside the bolt flight comparison.
+FX_RepeaterAltProjectileThink P BoltProjectile.Present@1 Converted flight profile only. Layer timing and material behavior require separate comparison.
+FX_RepeaterAltHitWall U - Outside the bolt flight comparison.
+FX_RepeaterAltHitPlayer U - Outside the bolt flight comparison.
+[cgame/fx_demp2.c]
+FX_DEMP2_ProjectileThink P BoltProjectile.Present@1 Converted flight profile only. Layer timing and material behavior require separate comparison.
+FX_DEMP2_HitWall U - Outside the bolt flight comparison.
+FX_DEMP2_HitPlayer U - Outside the bolt flight comparison.
+FX_DEMP2_AltBeam U - Outside the bolt flight comparison.
+FX_DEMP2_AltDetonate U - Outside the bolt flight comparison.

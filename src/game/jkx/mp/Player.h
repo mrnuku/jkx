@@ -1,4 +1,5 @@
 #pragma once
+#include "BoltPrediction.h"
 #include "../jk2mp/ForcePowers.h"
 #include "../jk2mp/Holdable.h"
 #include "../jk2mp/SaberStyle.h"
@@ -76,6 +77,7 @@ public:
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
 	~jkxMultiplayerPlayer( ) override;
 	void Spawn( );
+	jkxBoltPrediction predictedBolts;
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	void SaberClash( const idVec3 &point );

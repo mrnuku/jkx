@@ -15,7 +15,7 @@ EVENT( EV_DempAltRadiusDamage, jkxBoltProjectile::AltRadiusDamage )
 END_CLASS
 
 jkxBoltProjectile::~jkxBoltProjectile( ) {
-	FreeLayers( );
+	visual.Clear( );
 }
 
 void jkxBoltProjectile::Think( ) {
@@ -104,53 +104,9 @@ void jkxBoltProjectile::AltRadiusDamage( const idVec3 &origin, int startTime, fl
 	}
 }
 
-void jkxBoltProjectile::FreeLayers( ) {
-	for ( int index = 0; index < layerCount; ++index ) {
-		boltLayer_t &layer = layers[ index ];
-		if ( layer.handle != -1 ) {
-			gameRenderWorld->FreeEntityDef( layer.handle );
-			layer.handle = -1;
-		}
-	}
-}
-
-void jkxBoltProjectile::ReadLayers( ) {
-	layerCount				 = 0;
-	const char	 *profileKey = spawnArgs.GetBool( "bolt_charged" ) ? "def_bolt_charged" : "def_bolt";
-	const idDict *profile	 = gameLocal.FindEntityDefDict( spawnArgs.GetString( profileKey ), false );
-	const int	  count		 = profile == NULL ? 0 : profile->GetInt( "layers" );
-	if ( count < 1 || count > MAX_BOLT_LAYERS ) {
-		gameLocal.Warning( "Invalid JKX bolt profile for '%s'", GetName( ) );
-		return;
-	}
-	for ( int index = 0; index < count; ++index ) {
-		boltLayer_t &layer = layers[ index ];
-		layer.extent	   = profile->GetVector( va( "layer%d_extent", index ) );
-		layer.color		   = profile->GetVec4( va( "layer%d_color", index ) );
-		layer.sprite	   = profile->GetBool( va( "layer%d_sprite", index ) );
-		layer.material	   = declManager->FindMaterial( profile->GetString( va( "layer%d_material", index ) ), false );
-		if ( layer.material == NULL || !( layer.extent.z > 0 && layer.extent.z <= 256 ) ||
-			 !( idMath::Fabs( layer.extent.x ) <= 4096 && idMath::Fabs( layer.extent.y ) <= 4096 ) ||
-			 ( !layer.sprite && layer.extent.x <= layer.extent.y ) ) {
-			gameLocal.Warning( "Invalid JKX bolt layer %d for '%s'", index, GetName( ) );
-			return;
-		}
-	}
-	layerCount = count;
-	// FX_BryarAltProjectileThink repeats the powerup effect for each extra unit.
-	// The charged profile already supplies its first two additive layers.
-	const int charge = spawnArgs.GetInt( "bolt_charge" );
-	if ( count == 5 && jk2::IsBryarBolt( this ) ) {
-		for ( int unit = 2; unit < charge; ++unit ) {
-			layers[ layerCount++ ] = layers[ 3 ];
-			layers[ layerCount++ ] = layers[ 4 ];
-		}
-	}
-}
-
 void jkxBoltProjectile::Hide( ) {
 	idProjectile::Hide( );
-	FreeLayers( );
+	visual.Clear( );
 }
 
 idVec3 jkxBoltProjectile::TraceSetStart( idEntity &owner, const idVec3 &muzzle ) {
@@ -282,33 +238,81 @@ void jkxBoltProjectile::RestartBlasterTrail( ) {
 		const bool primary = !spawnArgs.GetString( "def_bolt_charged" )[ 0 ];
 		spawnArgs.Set( "def_bolt", npc && primary ? "bolt_bryar_npc" : "bolt_bryar" );
 	}
-	FreeLayers( );
+	visual.Clear( );
+}
+
+void jkxBoltProjectile::presentation_t::Clear( ) {
+	for ( int index = 0; index < layerCount; ++index ) {
+		boltLayer_t &layer = layers[ index ];
+		if ( layer.handle != -1 ) {
+			gameRenderWorld->FreeEntityDef( layer.handle );
+			layer.handle = -1;
+		}
+	}
 	layerCount = -1;
+}
+
+void jkxBoltProjectile::presentation_t::ReadLayers( const char *name, int charge ) {
+	layerCount			  = 0;
+	const idDict *profile = gameLocal.FindEntityDefDict( name, false );
+	const int	  count	  = profile == NULL ? 0 : profile->GetInt( "layers" );
+	if ( count < 1 || count > MAX_BOLT_LAYERS ) {
+		gameLocal.Warning( "Invalid JKX bolt profile for '%s'", name );
+		return;
+	}
+	for ( int index = 0; index < count; ++index ) {
+		boltLayer_t &layer = layers[ index ];
+		layer.extent	   = profile->GetVector( va( "layer%d_extent", index ) );
+		layer.color		   = profile->GetVec4( va( "layer%d_color", index ) );
+		layer.sprite	   = profile->GetBool( va( "layer%d_sprite", index ) );
+		layer.material	   = declManager->FindMaterial( profile->GetString( va( "layer%d_material", index ) ), false );
+		if ( layer.material == NULL || !( layer.extent.z > 0 && layer.extent.z <= 256 ) ||
+			 !( idMath::Fabs( layer.extent.x ) <= 4096 && idMath::Fabs( layer.extent.y ) <= 4096 ) ||
+			 ( !layer.sprite && layer.extent.x <= layer.extent.y ) ) {
+			gameLocal.Warning( "Invalid JKX bolt layer %d for '%s'", index, name );
+			return;
+		}
+	}
+	layerCount = count;
+	// FX_BryarAltProjectileThink repeats the powerup effect for each extra unit.
+	// The charged profile already supplies its first two additive layers.
+	if ( count == 5 && charge > 2 ) {
+		for ( int unit = 2; unit < Min( charge, 5 ); ++unit ) {
+			layers[ layerCount++ ] = layers[ 3 ];
+			layers[ layerCount++ ] = layers[ 4 ];
+		}
+	}
 }
 
 void jkxBoltProjectile::Present( ) {
 	idProjectile::Present( );
 	if ( state != LAUNCHED || IsHidden( ) ) {
-		FreeLayers( );
+		visual.Clear( );
 		return;
-	}
-	if ( layerCount < 0 ) {
-		ReadLayers( );
 	}
 	idVec3 direction = GetPhysics( )->GetLinearVelocity( );
 	if ( direction.Normalize( ) == 0 ) {
-		FreeLayers( );
+		visual.Clear( );
 		return;
 	}
-	const int	 age	= gameLocal.time - spawnArgs.GetInt( "bolt_birth" );
-	const float	 scale	= jk2::UsesBlasterImpact( this ) ? 0.05f + 0.95f * idMath::ClampFloat( 0.0f, 1.0f, age / 75.0f )
-														 : idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
-	const idVec3 origin = GetPhysics( )->GetOrigin( );
-	for ( int index = 0; index < layerCount; ++index ) {
-		boltLayer_t	  &layer  = layers[ index ];
+	const char *key = spawnArgs.GetBool( "bolt_charged" ) ? "def_bolt_charged" : "def_bolt";
+	Present( visual, entityNumber, spawnArgs.GetString( key ), spawnArgs.GetInt( "bolt_charge" ),
+			 jk2::UsesBlasterImpact( this ), gameLocal.time - spawnArgs.GetInt( "bolt_birth" ),
+			 GetPhysics( )->GetOrigin( ), direction );
+}
+
+void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const char *profile, int charge,
+								 bool blaster, int age, const idVec3 &origin, const idVec3 &direction ) {
+	if ( visual.layerCount < 0 ) {
+		visual.ReadLayers( profile, charge );
+	}
+	const float scale = blaster ? 0.05f + 0.95f * idMath::ClampFloat( 0.0f, 1.0f, age / 75.0f )
+								: idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
+	for ( int index = 0; index < visual.layerCount; ++index ) {
+		presentation_t::boltLayer_t &layer	= visual.layers[ index ];
 		renderEntity_t entity = { };
 		entity.entityNum	  = entityNumber;
-		entity.axis			  = mat3_identity;
+		entity.axis							= mat3_identity;
 		entity.origin		  = origin + direction * ( layer.extent.x * scale );
 		entity.hModel		  = renderModelManager->FindModel( layer.sprite ? "_sprite" : "_beam" );
 		entity.customShader	  = layer.material;
@@ -331,6 +335,12 @@ void jkxBoltProjectile::Present( ) {
 		entity.bounds.ExpandSelf( layer.extent.z );
 		if ( layer.handle == -1 ) {
 			layer.handle = gameRenderWorld->AddEntityDef( &entity );
+			if ( index == 0 && layer.handle >= 0 && gameLocal.isClient &&
+				 cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				gameLocal.Printf(
+					"JKX_BOLT_%s spawn=%d profile=%s layers=%d\n", entityNumber < MAX_CLIENTS ? "PREVIEW" : "RENDER",
+					gameLocal.GetSpawnId( gameLocal.entities[ entityNumber ] ), profile, visual.layerCount );
+			}
 		} else {
 			gameRenderWorld->UpdateEntityDef( layer.handle, &entity );
 		}

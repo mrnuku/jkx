@@ -11,6 +11,7 @@
 #include "mp/match/MatchDeadline.h"
 #include "Projectile.h"
 #include "jkx/weapon/Blaster.h"
+#include "jkx/mp/Player.h"
 #include "jkx/weapon/WeaponSaber.h"
 #include "spawner.h"
 
@@ -2423,7 +2424,8 @@ idProjectile::ClientPredictionThink
 ================
 */
 void idProjectile::ClientPredictionThink( void ) {
-	if ( !renderEntity.hModel && clientEntities.IsListEmpty() ) {
+	// JKX bolts submit independent beam and sprite handles from Present().
+	if ( !renderEntity.hModel && clientEntities.IsListEmpty( ) && !IsType( jkxBoltProjectile::Type ) ) {
 		return;
 	}
 	// Prediction may replay the same authoritative snapshot while reconciling a
@@ -2572,6 +2574,7 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	// we always create and launch at the same time
 	// state on a client can be SPAWNED, LAUNCHED, EXPLODED
 	// expect never to get a CREATED projectile, they should launch right away
+	const bool firstLaunch = state < LAUNCHED && newState >= LAUNCHED;
 	if ( predictedProjectiles ) {
 		if ( msg.HasChanged() ) {
 			if ( !syncPhysics && state == LAUNCHED && newState == LAUNCHED ) {
@@ -2679,6 +2682,22 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			physicsObj.SetLinearVelocity( launchSpeed * launchDir );
 		}
 		UpdateVisuals();
+	}
+	if ( firstLaunch && IsType( jkxBoltProjectile::Type ) ) {
+		spawnArgs.SetInt( "bolt_birth", newLaunchTime );
+	}
+	if ( firstLaunch && ownerEnt && ownerEnt == gameLocal.GetLocalPlayer( ) &&
+		 ownerEnt->IsType( jkxMultiplayerPlayer::Type ) && IsType( jkxBoltProjectile::Type ) ) {
+		const int charge =
+			static_cast<jkxMultiplayerPlayer *>( ownerEnt )
+				->predictedBolts.Confirm( spawnArgs.GetString( "def_bolt" ), newLaunchTime, newLaunchDir );
+		if ( charge > 1 && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] ) {
+			spawnArgs.SetBool( "bolt_charged", true );
+			spawnArgs.SetInt( "bolt_charge", charge );
+		}
+	}
+	if ( firstLaunch && state == LAUNCHED && IsType( jkxBoltProjectile::Type ) ) {
+		Present( );
 	}
 }
 

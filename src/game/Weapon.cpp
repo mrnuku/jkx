@@ -11,6 +11,7 @@
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/WeaponFire.h"
+#include "jkx/mp/Player.h"
 #include "jkx/weapon/WeaponPresentation.h"
 
 #include "Weapon.h"
@@ -4272,7 +4273,13 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 	else if ( ( altAttack ? wfl.attackAltHitscan : wfl.attackHitscan ) && PredictsOwnHitscan() ) {
 		Hitscan( altAttack ? attackAltDict : attackDict, muzzleOrigin, muzzleAxis, num_attacks, spread, power );
 	}
-// openQ4 END
+	// openQ4 END
+	else if ( predictAmmo && owner->IsType( jkxMultiplayerPlayer::Type ) &&
+			  !( altAttack ? wfl.attackAltHitscan : wfl.attackHitscan ) ) {
+		const idDict &projectile = altAttack ? attackAltDict : attackDict;
+		static_cast<jkxMultiplayerPlayer *>( owner )->predictedBolts.Start(
+			*owner, projectile, muzzleOrigin, GetAttackAimAxis( muzzleAxis ), num_attacks, int( power ) );
+	}
 	return true;
 }
 

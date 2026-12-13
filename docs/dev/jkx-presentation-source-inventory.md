@@ -1,5 +1,20 @@
 # Outcast and JKX client presentation
 
+## JK2MP bolt flight
+
+### 2026-12-13 — Model-less projectile flight
+
+The inherited client prediction gate skipped JKX projectiles that own separate render handles. A failed arsenal run logged 473 skips and no submitted bolt layers. Local firing also waited for the launch snapshot. JKX now submits the existing bolt profile on the shooting command, hands it to the authoritative projectile on receipt and continues updating model-less shots. Profile materials, dimensions, growth and network layout are unchanged.
+
+Staged Pit MP, muted 1280×720. The arsenal fixture matched 16 launches and seven model-less flight submissions. Captures with a separate, uncommitted sprite orientation change sampled primary Bryar, both E-11 modes, Bowcaster alternate, both Repeater modes and DEMP2 primary after a 60 ms trigger interval. Full charge is a separate case. With --charge --capture-bolts, the Bryar carried charge five and eleven layers through prediction and handoff. Client and server agreed on release frames and resources. The close two-client fixture observed health dropping from 100 to 89. These checks cover submissions and sampled images. They do not establish continuous frame equivalence.
+
+Open issues include remote charged intensity because the projectile snapshot lacks charge, shots that end between snapshots, and precise agreement with server-selected random spread. The local visual prediction expires after 250 ms. No MP-only effect assets were added.
+
+
+Raven [CG_Missile](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_ents.c#L1773) supplies interpolated trajectory data to the registered flight callback. [Bryar](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_bryarpistol.c#L14) and [E-11](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/fx_blaster.c#L11) use normalized motion to orient the effect.
+
+JKX uses [the existing SP bolt presentation](../../src/game/jkx/weapon/BoltProjectile.cpp) for local and replicated shots. [Local prediction](../../src/game/jkx/mp/BoltPrediction.cpp) supplies the initial transform until a matching snapshot arrives. This timing is a JKX implementation choice. The server owns spread and impacts. Verify projectile pixels separately from the muzzle flash, shot counter and moving light. Remote charged Bryar intensity and brief shots between snapshots remain separate qualification cases.
+
 ## Classic Outcast multiplayer HUD
 
 December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-parity.md#loopback-evidence-december-13-2026).
