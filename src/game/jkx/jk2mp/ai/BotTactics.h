@@ -1,0 +1,54 @@
+#pragma once
+
+// Raven ai_main.c. Slot numbers here are JKX inventory slots.
+namespace jkx {
+constexpr float BotWeaponCanLead( int weapon ) {
+	switch ( weapon ) {
+		case 0:
+		case 4:
+		case 9:
+			return 0.5f;
+		case 1:
+		case 6:
+			return 0.35f;
+		case 5:
+			return 0.45f;
+		case 8:
+			return 0.7f;
+		default:
+			return 0;
+	}
+}
+enum class botFire_t {
+	primary,
+	secondary,
+	release
+};
+
+constexpr botFire_t ShouldSecondaryFire( int weapon, float distance, int ammo, int held, int altChargeTime,
+										 int lockMsec ) {
+	if ( weapon == 8 && distance <= 250 ) {
+		return botFire_t::release;
+	}
+	const int cost = weapon == 1 ? 3 : ( weapon == 4 ? 5 : ( weapon == 5 ? 8 : 2 ) );
+	if ( ammo < cost ) {
+		return botFire_t::primary;
+	}
+	if ( held >= 0 && weapon == 8 ) {
+		return held > 5000 || lockMsec >= 750 ? botFire_t::release : botFire_t::secondary;
+	}
+	if ( held >= 0 && weapon == 0 ) {
+		return held > altChargeTime ? botFire_t::release : botFire_t::secondary;
+	}
+	if ( ( ( weapon == 0 || weapon == 1 ) && distance < 300 ) || ( weapon == 4 && distance > 300 ) ||
+		 ( weapon == 5 && distance > 250 && distance < 600 ) || ( weapon == 8 && distance > 250 ) ) {
+		return botFire_t::secondary;
+	}
+	return botFire_t::primary;
+}
+
+constexpr bool BotIsAChickenWuss( int health, int weapon, bool specialist, bool enemySaber, float distance ) {
+	return health < 40 || weapon == 12 || ( weapon == 2 && !specialist ) || weapon == 0 ||
+		   ( weapon != 2 && enemySaber && distance < 512 );
+}
+}

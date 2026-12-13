@@ -950,12 +950,13 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/jk2mp/Scope.h](../../src/game/jkx/jk2mp/Scope.h) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 1 | 1 | — | 5 |
 | JKX | [src/game/jkx/jk2mp/SeekerDrone.cpp](../../src/game/jkx/jk2mp/SeekerDrone.cpp) | [systems](jkx-systems-source-inventory.md) | Indexed only | 8 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/SeekerDrone.h](../../src/game/jkx/jk2mp/SeekerDrone.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 4 |
-| JKX | [src/game/jkx/jk2mp/ai/Bot.cpp](../../src/game/jkx/jk2mp/ai/Bot.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 4 | 2 | — | 0 |
+| JKX | [src/game/jkx/jk2mp/ai/Bot.cpp](../../src/game/jkx/jk2mp/ai/Bot.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 6 | 4 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ai/Bot.h](../../src/game/jkx/jk2mp/ai/Bot.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ai/BotCombat.cpp](../../src/game/jkx/jk2mp/ai/BotCombat.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 2 | 2 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ai/BotCombat.h](../../src/game/jkx/jk2mp/ai/BotCombat.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ai/BotPersonality.cpp](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 9 | 3 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ai/BotPersonality.h](../../src/game/jkx/jk2mp/ai/BotPersonality.h) | [bots](jkx-bots-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 4 |
+| JKX | [src/game/jkx/jk2mp/ai/BotTactics.h](../../src/game/jkx/jk2mp/ai/BotTactics.h) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 3 | 3 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/hud/ClassicHud.cpp](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp) | [presentation](jkx-presentation-source-inventory.md) | Indexed only | 6 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/hud/ClassicHud.h](../../src/game/jkx/jk2mp/hud/ClassicHud.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 7 |
 | JKX | [src/game/jkx/jk2sp/camera/MouseCamera.cpp](../../src/game/jkx/jk2sp/camera/MouseCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
@@ -970,7 +971,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/mp/Player.cpp](../../src/game/jkx/mp/Player.cpp) | [network](jkx-network-source-inventory.md) | Crosswalk reference | 73 | 10 | — | 0 |
 | JKX | [src/game/jkx/mp/Player.h](../../src/game/jkx/mp/Player.h) | [network](jkx-network-source-inventory.md) | Unreviewed inline definitions | 18 | 0 | — | 108 |
 | JKX | [src/game/jkx/mp/ai/Bot.cpp](../../src/game/jkx/mp/ai/Bot.cpp) | [bots](jkx-bots-source-inventory.md) | Indexed only | 3 | 0 | — | 0 |
-| JKX | [src/game/jkx/mp/ai/Bot.h](../../src/game/jkx/mp/ai/Bot.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 18 |
+| JKX | [src/game/jkx/mp/ai/Bot.h](../../src/game/jkx/mp/ai/Bot.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 19 |
 | JKX | [src/game/jkx/mp/hud/HudState.cpp](../../src/game/jkx/mp/hud/HudState.cpp) | [systems](jkx-systems-source-inventory.md) | Indexed only | 1 | 0 | — | 0 |
 | JKX | [src/game/jkx/mp/hud/HudState.h](../../src/game/jkx/mp/hud/HudState.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 11 |
 | JKX | [src/game/jkx/sp/camera/PlayerViewControl.inl](../../src/game/jkx/sp/camera/PlayerViewControl.inl) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 7 | 5 | — | 0 |
@@ -1254,7 +1255,7 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `jk2mp/SaberStyle.h` [`DrawLevel`](../../src/game/jkx/jk2mp/SaberStyle.h#L11), [`Cycle`](../../src/game/jkx/jk2mp/SaberStyle.h#L22)
 - `jk2mp/SaberThrow.h` [`SaberBlockFacing`](../../src/game/jkx/jk2mp/SaberThrow.h#L6), [`Launch`](../../src/game/jkx/jk2mp/SaberThrow.h#L21), [`ShouldReturn`](../../src/game/jkx/jk2mp/SaberThrow.h#L34), [`Return`](../../src/game/jkx/jk2mp/SaberThrow.h#L38), [`SteeringSpeed`](../../src/game/jkx/jk2mp/SaberThrow.h#L43), [`Catch`](../../src/game/jkx/jk2mp/SaberThrow.h#L61)
 - `jk2mp/SeekerDrone.cpp` [`jkxSeekerDrone::Spawn`](../../src/game/jkx/jk2mp/SeekerDrone.cpp#L9), [`jkxSeekerDrone::Deploy`](../../src/game/jkx/jk2mp/SeekerDrone.cpp#L14), [`jkxSeekerDrone::WriteToSnapshot`](../../src/game/jkx/jk2mp/SeekerDrone.cpp#L29), [`jkxSeekerDrone::ReadFromSnapshot`](../../src/game/jkx/jk2mp/SeekerDrone.cpp#L34), [`jkxSeekerDrone::ClientPredictionThink`](../../src/game/jkx/jk2mp/SeekerDrone.cpp#L40), [`jkxSeekerDrone::UpdateOrbit`](../../src/game/jkx/jk2mp/SeekerDrone.cpp#L45), [`jkxSeekerDrone::FindGenericEnemyIndex`](../../src/game/jkx/jk2mp/SeekerDrone.cpp#L62), [`jkxSeekerDrone::Think`](../../src/game/jkx/jk2mp/SeekerDrone.cpp#L94)
-- `jk2mp/ai/Bot.cpp` [`UseInventoryItem`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L11), [`UseForce`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L25)
+- `jk2mp/ai/Bot.cpp` [`UseInventoryItem`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L13), [`UseForce`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L27)
 - `jk2mp/ai/BotPersonality.cpp` [`jkxBotPersonality::Find`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L6), [`jkxBotPersonality::Select`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L13), [`jkxBotPersonality::ApplyForceRanks`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L42), [`jkxBotPersonality::Reset`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L90), [`ClientName`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L101), [`jkxBotPersonality::UpdateChat`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L175)
 - `jk2mp/ai/BotPersonality.h` [`AimDivisor`](../../src/game/jkx/jk2mp/ai/BotPersonality.h#L16)
 - `jk2mp/hud/ClassicHud.cpp` [`jkxClassicMatchHud::Text`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L11), [`HasHoldable`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L51), [`jkxClassicMatchHud::InventoryCommand`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L64), [`jkxClassicMatchHud::DrawPlayer`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L87), [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152), [`jkxClassicMatchHud::DrawScoreboard`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L270)
