@@ -258,6 +258,65 @@ Transport follow-up (2026-12-12). Academy NPC_Begin calls G_CheckInSolid unless 
 G_TouchTriggersLerped runs even with stationary Academy actors. Passive cinematic Academy cast now submit native idDoor touches while holding position. This restores the nearby student's effect on the cabin without firing unrelated triggers.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [npc.advance](jkx-parity.md#npcadvance) | JKX | — | Unresolved | Unresolved |
+| [npc.aim](jkx-parity.md#npcaim) | JKX | — | Unresolved | Unresolved |
+| [npc.alert-pool](jkx-parity.md#npcalert-pool) | JKX | — | JKX | Unresolved |
+| [npc.avoidance](jkx-parity.md#npcavoidance) | Q4+JKX | — | Unresolved | Unresolved |
+| [npc.cinematic](jkx-parity.md#npccinematic) | Unresolved | — | Unresolved | Unresolved |
+| [npc.droid-pain](jkx-parity.md#npcdroid-pain) | Unresolved | — | Unresolved | Unresolved |
+| [npc.droid-patrol](jkx-parity.md#npcdroid-patrol) | JKX | — | Unresolved | Unresolved |
+| [npc.duel-fire](jkx-parity.md#npcduel-fire) | Unresolved | — | Unresolved | Unresolved |
+| [npc.fire-lane](jkx-parity.md#npcfire-lane) | JKX | — | Unresolved | Unresolved |
+| [npc.flee](jkx-parity.md#npcflee) | JKX | — | Unresolved | Unresolved |
+| [npc.flying-sentry](jkx-parity.md#npcflying-sentry) | JKX | — | Unresolved | Unresolved |
+| [npc.galak](jkx-parity.md#npcgalak) | shield JKX, campaign Unresolved | — | — | Unresolved |
+| [npc.goal-test](jkx-parity.md#npcgoal-test) | JKX | — | Unresolved | Unresolved |
+| [npc.gonk](jkx-parity.md#npcgonk) | JKX | — | Unresolved | Unresolved |
+| [npc.group](jkx-parity.md#npcgroup) | JKX | — | Unresolved | Unresolved |
+| [npc.interrogator](jkx-parity.md#npcinterrogator) | hunt JKX, parts Unresolved | — | Unresolved | Unresolved |
+| [npc.interrogator-death](jkx-parity.md#npcinterrogator-death) | Unresolved | — | Unresolved | Unresolved |
+| [npc.investigate](jkx-parity.md#npcinvestigate) | JKX | — | Unresolved | Unresolved |
+| [npc.jump-order](jkx-parity.md#npcjump-order) | JKX | — | Unresolved | Unresolved |
+| [npc.leader](jkx-parity.md#npcleader) | JKX | — | Unresolved | Unresolved |
+| [npc.mouse](jkx-parity.md#npcmouse) | JKX | — | Unresolved | Unresolved |
+| [npc.navigation-fire](jkx-parity.md#npcnavigation-fire) | JKX | — | Unresolved | Unresolved |
+| [npc.noclip-order](jkx-parity.md#npcnoclip-order) | JKX | — | Unresolved | Unresolved |
+| [npc.orders](jkx-parity.md#npcorders) | JKX | — | Unresolved | Unresolved |
+| [npc.pain](jkx-parity.md#npcpain) | JKX | — | Unresolved | Unresolved |
+| [npc.portable-target](jkx-parity.md#npcportable-target) | JKX | Unresolved | Unresolved | Unresolved |
+| [npc.probe-drop](jkx-parity.md#npcprobe-drop) | JKX | — | Unresolved | Unresolved |
+| [npc.probe-fire](jkx-parity.md#npcprobe-fire) | JKX | — | Unresolved | Unresolved |
+| [npc.probe-height](jkx-parity.md#npcprobe-height) | JKX | — | Unresolved | Unresolved |
+| [npc.probe-hunt](jkx-parity.md#npcprobe-hunt) | Unresolved | — | Unresolved | Unresolved |
+| [npc.probe-strafe](jkx-parity.md#npcprobe-strafe) | JKX | — | Unresolved | Unresolved |
+| [npc.remove-order](jkx-parity.md#npcremove-order) | JKX | — | Unresolved | Unresolved |
+| [npc.reserve](jkx-parity.md#npcreserve) | JKX | — | Unresolved | Unresolved |
+| [npc.scout](jkx-parity.md#npcscout) | JKX | — | JKX | Unresolved |
+| [npc.search](jkx-parity.md#npcsearch) | JKX | — | Unresolved | Unresolved |
+| [npc.stealth](jkx-parity.md#npcstealth) | JKX | — | Unresolved | Unresolved |
+| [npc.surrender](jkx-parity.md#npcsurrender) | JKX | — | Unresolved | Unresolved |
+| [npc.transfer](jkx-parity.md#npctransfer) | JKX | — | Unresolved | Unresolved |
+| [npc.voice](jkx-parity.md#npcvoice) | Unresolved | — | Unresolved | Unresolved |
+| [npc.wander](jkx-parity.md#npcwander) | JKX | — | Unresolved | Unresolved |
+| [npc.weapon-recovery](jkx-parity.md#npcweapon-recovery) | JKX | — | Unresolved | Unresolved |
+
+### Mixed decisions
+
+- `npc.avoidance` JK2SP · intentional — Q4 builds the obstacle path. JKX expands candidate selection to eligible static models.
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
+- `npc.alert-pool` JK3SP · Confirmed JKX — JKX ranks ordinary alerts for Academy listeners.
+- `npc.scout` JK3SP · Confirmed JKX — The Academy scout delay is selected in the squad decision.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

@@ -213,6 +213,64 @@ The JKX package supplies language-specific lowpixel faces for Chinese, Japanese 
 `python tools/tests/jkx_campaign_assets.py --q4 <Q4-root> --academy <GameData/base>` matched 36 staged files (normalizing declaration line endings), checked 53 voice, 16 cast and 12 student dependencies, and relinked all four student callbacks. The original 89,838-character script matched after resolving fresh inputs before mounted files. No movies were played. This is conversion evidence only.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [mission.affect](jkx-parity.md#missionaffect) | JKX | — | Unresolved | Unresolved |
+| [mission.animation](jkx-parity.md#missionanimation) | JKX | — | Unresolved | Unresolved |
+| [mission.camera](jkx-parity.md#missioncamera) | JKX | — | JKX | Unresolved |
+| [mission.camera-follow](jkx-parity.md#missioncamera-follow) | JKX | — | Unresolved | Unresolved |
+| [mission.captions](jkx-parity.md#missioncaptions) | display Q4+JKX, cancel Unresolved | — | display Q4+JKX, cancel Unresolved | — |
+| [mission.change-level](jkx-parity.md#missionchange-level) | Q4+JKX | — | Q4+JKX | Unresolved |
+| [mission.fade](jkx-parity.md#missionfade) | JKX | — | Unresolved | — |
+| [mission.ignition](jkx-parity.md#missionignition) | Unresolved | — | Unresolved | — |
+| [mission.look](jkx-parity.md#missionlook) | JKX | — | Unresolved | Unresolved |
+| [mission.mover-tags](jkx-parity.md#missionmover-tags) | resolve JKX, duplicates Unresolved | — | Unresolved | Unresolved |
+| [mission.music](jkx-parity.md#missionmusic) | JKX | — | Unresolved | Unresolved |
+| [mission.navigation](jkx-parity.md#missionnavigation) | JKX | — | Unresolved | Unresolved |
+| [mission.objectives](jkx-parity.md#missionobjectives) | show JKX, complete JKX, isolate Unresolved | — | JKX | — |
+| [mission.parameters](jkx-parity.md#missionparameters) | JKX | — | Unresolved | Unresolved |
+| [mission.relay](jkx-parity.md#missionrelay) | JKX | Unresolved | Unresolved | Unresolved |
+| [mission.remote-view](jkx-parity.md#missionremote-view) | JKX | — | Unresolved | Unresolved |
+| [mission.roff](jkx-parity.md#missionroff) | move JKX, events Unresolved | — | Unresolved | Unresolved |
+| [mission.runner](jkx-parity.md#missionrunner) | JKX | — | Unresolved | Unresolved |
+| [mission.security-view](jkx-parity.md#missionsecurity-view) | JKX | — | Unresolved | — |
+| [mission.shake](jkx-parity.md#missionshake) | Unresolved | — | Unresolved | — |
+| [mission.signal](jkx-parity.md#missionsignal) | consume JKX, persist Unresolved | — | consume JKX, persist Unresolved | Unresolved |
+| [mission.skip](jkx-parity.md#missionskip) | JKX | — | JKX | Unresolved |
+| [mission.spawn](jkx-parity.md#missionspawn) | JKX | — | Unresolved | Unresolved |
+| [mission.task-save](jkx-parity.md#missiontask-save) | restore Q4+JKX, pending Unresolved | — | Unresolved | Unresolved |
+| [mission.trigger](jkx-parity.md#missiontrigger) | Q4+JKX | Unresolved | Unresolved | Unresolved |
+| [mission.variables](jkx-parity.md#missionvariables) | JKX | — | Unresolved | — |
+| [mission.voice](jkx-parity.md#missionvoice) | dispatch Q4+JKX, audio Unresolved | — | dispatch Q4+JKX, audio Unresolved | Unresolved |
+| [mission.wait](jkx-parity.md#missionwait) | wait Q4, tasks JKX | — | Unresolved | Unresolved |
+
+### Mixed decisions
+
+- `mission.voice` JK2SP · intentional — JKX sets voice flags and implicit attenuation. Q4 applies explicit shader ranges.
+- `mission.voice` JK3SP · intentional — JKX sets voice flags and implicit attenuation. Q4 applies explicit shader ranges.
+- `mission.task-save` JK2SP · intentional — Q4 restores thread execution. JKX restores additional script task state.
+- `mission.trigger` JK2SP · intentional — Q4 applies trigger timing and activation checks. JKX filters eligible script actors.
+- `mission.change-level` JK2SP · intentional — JKX gates campaign travel before Q4 queues the session command.
+- `mission.change-level` JK3SP · intentional — JKX gates campaign travel before Q4 queues the session command.
+- `mission.captions` JK2SP · intentional — JKX binds retail lines to cues. Q4 determines visibility from playback.
+- `mission.captions` JK3SP · intentional — JKX binds retail lines to cues. Q4 determines visibility from playback.
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
+- `mission.objectives` JK3SP · Confirmed JKX — Academy objective IDs are resolved in the mission title table.
+- `mission.signal` JK3SP · Confirmed JKX — Academy signals use the shared ICARUS consumption rules.
+- `mission.skip` JK3SP · Confirmed JKX — Authored Academy skip callbacks select the cleanup path.
+- `mission.voice` JK3SP · Confirmed Q4+JKX — JKX sets voice flags and implicit attenuation. Q4 applies explicit shader ranges.
+- `mission.camera` JK3SP · Confirmed JKX — The camera adapter resolves Academy vector commands.
+- `mission.change-level` JK3SP · Confirmed Q4+JKX — JKX gates campaign travel before Q4 queues the session command.
+- `mission.captions` JK3SP · Confirmed Q4+JKX — JKX binds retail lines to cues. Q4 determines visibility from playback.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

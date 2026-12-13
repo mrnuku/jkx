@@ -132,6 +132,46 @@ Hungarian and Chinese were checked on both campaigns at 720p. Japanese Weapons a
 The JKX package supplies language-specific lowpixel faces for Chinese, Japanese and Korean through normal Q4 font selection. Regenerate after adding characters with python tools/ui/build_classic_fonts.py using fonttools 4.59.2. The script subsets Noto Sans SC, JP and KR from google/fonts at 97b86ff6f36da243cc5de16185f9e82eebec2970 for the project strings, keeps the source license in LICENSES/JKX-Classic-OFL.txt and packages it as fonts/OFL.txt. No network or font generation is needed during ordinary builds.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [presentation.active-powers](jkx-parity.md#presentationactive-powers) | — | JKX | — | Unresolved |
+| [presentation.credits](jkx-parity.md#presentationcredits) | Unresolved | — | Unresolved | — |
+| [presentation.datapad](jkx-parity.md#presentationdatapad) | JKX | — | pages JKX, fourth Unresolved | — |
+| [presentation.dials](jkx-parity.md#presentationdials) | gauges JKX, timing Unresolved | gauges JKX, timing Unresolved | gauges JKX, timing Unresolved | Unresolved |
+| [presentation.disconnect](jkx-parity.md#presentationdisconnect) | — | JKX | — | Unresolved |
+| [presentation.effect-player](jkx-parity.md#presentationeffect-player) | JKX | Unresolved | Unresolved | Unresolved |
+| [presentation.effect-sound](jkx-parity.md#presentationeffect-sound) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [presentation.flags](jkx-parity.md#presentationflags) | — | JKX | — | Unresolved |
+| [presentation.flight-sound](jkx-parity.md#presentationflight-sound) | JKX | Unresolved | Unresolved | Unresolved |
+| [presentation.fragments](jkx-parity.md#presentationfragments) | JKX | Unresolved | Unresolved | Unresolved |
+| [presentation.goggles](jkx-parity.md#presentationgoggles) | JKX | — | Unresolved | — |
+| [presentation.hit-feedback](jkx-parity.md#presentationhit-feedback) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [presentation.impact](jkx-parity.md#presentationimpact) | JKX | Unresolved | Unresolved | Unresolved |
+| [presentation.inventory](jkx-parity.md#presentationinventory) | — | JKX | — | Unresolved |
+| [presentation.lagometer](jkx-parity.md#presentationlagometer) | — | stats JKX, graph Missing | — | Unresolved |
+| [presentation.light-styles](jkx-parity.md#presentationlight-styles) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [presentation.loading](jkx-parity.md#presentationloading) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [presentation.low-ammo](jkx-parity.md#presentationlow-ammo) | — | JKX | — | Unresolved |
+| [presentation.match-board](jkx-parity.md#presentationmatch-board) | — | rows JKX, awards Missing | — | Unresolved |
+| [presentation.match-summary](jkx-parity.md#presentationmatch-summary) | — | JKX | — | Unresolved |
+| [presentation.picture](jkx-parity.md#presentationpicture) | JKX | Unresolved | Unresolved | Unresolved |
+| [presentation.reticle](jkx-parity.md#presentationreticle) | JKX | Unresolved | Unresolved | Unresolved |
+| [presentation.rocket-lock](jkx-parity.md#presentationrocket-lock) | — | JKX | — | Unresolved |
+| [presentation.spectate](jkx-parity.md#presentationspectate) | — | JKX | — | Unresolved |
+| [presentation.vote](jkx-parity.md#presentationvote) | — | JKX | — | Unresolved |
+| [presentation.warmup](jkx-parity.md#presentationwarmup) | — | JKX | — | Unresolved |
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
+- `presentation.dials` JK3SP · Confirmed JKX — Academy defines its own tick and signed rectangle layout.
+- `presentation.datapad` JK3SP · Confirmed JKX — The Academy page set is selected in the datapad.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

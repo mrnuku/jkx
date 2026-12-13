@@ -3,6 +3,24 @@
 ClientSpawn also exists in SP. Team membership, scoring and match termination require MP game rules. Q4 owns session lifecycle. Jedi duel rotation, team scoring and respawn policy remain unported.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [modes.duel-rotation](jkx-parity.md#modesduel-rotation) | — | Missing | — | Missing |
+| [modes.exit](jkx-parity.md#modesexit) | — | Unresolved | — | Unresolved |
+| [modes.holocron](jkx-parity.md#modesholocron) | — | Missing | — | Unresolved |
+| [modes.jedi-master](jkx-parity.md#modesjedi-master) | — | Missing | — | Unresolved |
+| [modes.respawn](jkx-parity.md#modesrespawn) | — | JKX | — | Unresolved |
+| [modes.scoring](jkx-parity.md#modesscoring) | — | Missing | — | Unresolved |
+| [modes.session](jkx-parity.md#modessession) | — | Unresolved | — | Unresolved |
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

@@ -82,6 +82,24 @@ class DashboardTest(unittest.TestCase):
         del self.row["decisionOwner"]["b"]
         self.assertEqual(parity.ownership.classify(self.row)["b"], "Unresolved")
 
+    def test_inventory_and_dashboard_keep_plans_separate(self):
+        self.row.update(decisionOwner={"a": "Q4", "b": "JKX"})
+        variants = self.parent["variants"]
+        variants["jk2mp"] = {"excluded": "No jump", "reference": self.row["reference"]}
+        variants["jk3mp"].update(status={"a": "missing", "b": "open"},
+                                 ownershipPlan={"owner": "JKX", "confidence": "Expected", "basis": "Jump input"})
+        items = list(parity.ownership.inventory(self.data))
+        matrix = "\n".join(parity.ownership.matrix(items, "player"))
+        self.assertIn("[player.jump](jkx-parity.md#playerjump) | a Q4, b JKX | — | Unresolved | a Missing, b Unresolved", matrix)
+        self.assertIn("Expected JKX — Jump input", matrix.split("### Academy ownership planning")[1])
+        report = self.report()
+        self.assertIn("| JK2SP | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 50.0% |", report)
+        self.assertIn("| JK3MP | 0 | 0 | 0 | 1 | 1 | 0 | 0 | — |", report)
+        self.assertIn("| JK3MP | 0 | 0 | 0 | 0 | 0 | 1 | 0 |", report)
+        variants["jk2mp"]["decisionOwner"] = "Q4"
+        with self.assertRaises(ValueError):
+            self.evaluate()
+
     def test_split_merge_and_scope(self):
         other = deepcopy(self.parent)
         other["id"] = "player.land"

@@ -444,6 +444,55 @@ These are source comparisons. An entry naming a native service identifies where 
 Outcast [`Jedi_Combat`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4299) and Academy [`Jedi_Combat`](../../references/OpenJK/code/game/AI_Jedi.cpp#L5798). Unresolved for staff and dual wielding. The existing duel fixtures establish single saber behavior only. Source review only.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [jedi.aggression](jkx-parity.md#jediaggression) | JKX | — | Unresolved | Unresolved |
+| [jedi.ambush-drop](jkx-parity.md#jediambush-drop) | JKX | — | Unresolved | Unresolved |
+| [jedi.ambush-watch](jkx-parity.md#jediambush-watch) | JKX | — | Unresolved | Unresolved |
+| [jedi.attack](jkx-parity.md#jediattack) | JKX | — | Unresolved | Unresolved |
+| [jedi.block-choice](jkx-parity.md#jediblock-choice) | JKX | — | Unresolved | Unresolved |
+| [jedi.busy](jkx-parity.md#jedibusy) | JKX | — | Unresolved | Unresolved |
+| [jedi.clear-path](jkx-parity.md#jediclear-path) | JKX | — | Unresolved | Unresolved |
+| [jedi.cloak](jkx-parity.md#jedicloak) | JKX | — | Unresolved | Unresolved |
+| [jedi.combat-order](jkx-parity.md#jedicombat-order) | JKX | — | Unresolved | Unresolved |
+| [jedi.cone](jkx-parity.md#jedicone) | JKX | — | Unresolved | Unresolved |
+| [jedi.confusion-cue](jkx-parity.md#jediconfusion-cue) | JKX | — | Unresolved | Unresolved |
+| [jedi.deflect-cue](jkx-parity.md#jedideflect-cue) | JKX | — | Unresolved | Unresolved |
+| [jedi.direction](jkx-parity.md#jedidirection) | JKX | — | Unresolved | Unresolved |
+| [jedi.distance](jkx-parity.md#jedidistance) | JKX | — | Unresolved | Unresolved |
+| [jedi.dodge](jkx-parity.md#jedidodge) | JKX | Unresolved | Unresolved | Unresolved |
+| [jedi.enemy-motion](jkx-parity.md#jedienemy-motion) | JKX | — | Unresolved | Unresolved |
+| [jedi.enemy-rating](jkx-parity.md#jedienemy-rating) | JKX | — | Unresolved | Unresolved |
+| [jedi.erosion](jkx-parity.md#jedierosion) | JKX | — | Unresolved | Unresolved |
+| [jedi.evade](jkx-parity.md#jedievade) | JKX | — | Unresolved | Unresolved |
+| [jedi.facing](jkx-parity.md#jedifacing) | JKX | — | Unresolved | Unresolved |
+| [jedi.flip-clearance](jkx-parity.md#jediflip-clearance) | JKX | — | Unresolved | Unresolved |
+| [jedi.follow](jkx-parity.md#jedifollow) | JKX | — | Unresolved | Unresolved |
+| [jedi.hilt-pursuit](jkx-parity.md#jedihilt-pursuit) | JKX | — | Unresolved | Unresolved |
+| [jedi.hunt](jkx-parity.md#jedihunt) | JKX | — | Unresolved | Unresolved |
+| [jedi.idle](jkx-parity.md#jediidle) | JKX | — | Unresolved | Unresolved |
+| [jedi.pain](jkx-parity.md#jedipain) | JKX | — | Unresolved | Unresolved |
+| [jedi.parry-delay](jkx-parity.md#jediparry-delay) | JKX | — | Unresolved | Unresolved |
+| [jedi.patrol](jkx-parity.md#jedipatrol) | JKX | — | Unresolved | Unresolved |
+| [jedi.prediction](jkx-parity.md#jediprediction) | JKX | — | Unresolved | Unresolved |
+| [jedi.quick-reaction](jkx-parity.md#jediquick-reaction) | JKX | — | Unresolved | Unresolved |
+| [jedi.resistance-cue](jkx-parity.md#jediresistance-cue) | JKX | — | Unresolved | Unresolved |
+| [jedi.shadow-assets](jkx-parity.md#jedishadow-assets) | JKX | — | Unresolved | Unresolved |
+| [jedi.spawn](jkx-parity.md#jedispawn) | Unresolved | — | Unresolved | Unresolved |
+| [jedi.step](jkx-parity.md#jedistep) | JKX | — | Unresolved | Unresolved |
+| [jedi.strafe](jkx-parity.md#jedistrafe) | JKX | — | Unresolved | Unresolved |
+| [jedi.style](jkx-parity.md#jedistyle) | JKX | — | Unresolved | Unresolved |
+| [jedi.taunt](jkx-parity.md#jeditaunt) | JKX | — | Unresolved | Unresolved |
+| [jedi.timers](jkx-parity.md#jeditimers) | JKX | — | Unresolved | Unresolved |
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

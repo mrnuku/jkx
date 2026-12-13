@@ -169,6 +169,34 @@ CG_PredictPlayerState (JK2MP cg_predict.c:568, Academy cg_predict.c:927) replays
 Compare the player command replay in CG_PredictPlayerState with Q4 client prediction. Preserve Q4 snapshot encoding and server authority. See [loopback results](jkx-mp-parity.md) for tested costs, strike timing and unresolved actions.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [network.command-events](jkx-parity.md#networkcommand-events) | — | Q4+JKX | — | Unresolved |
+| [network.command-phases](jkx-parity.md#networkcommand-phases) | — | JKX | — | Unresolved |
+| [network.command-replay](jkx-parity.md#networkcommand-replay) | — | replay Q4, triggers Unresolved, recoil JKX | — | Unresolved |
+| [network.command-rng](jkx-parity.md#networkcommand-rng) | — | JKX | — | Unresolved |
+| [network.integrate](jkx-parity.md#networkintegrate) | — | Q4 | — | Unresolved |
+| [network.rejoin](jkx-parity.md#networkrejoin) | — | JKX | — | Unresolved |
+| [network.remote-pose](jkx-parity.md#networkremote-pose) | — | Q4 | — | Unresolved |
+| [network.snapshot](jkx-parity.md#networksnapshot) | — | Q4+JKX | — | Unresolved |
+| [network.solids](jkx-parity.md#networksolids) | — | Q4 | — | Unresolved |
+| [network.vehicle-replay](jkx-parity.md#networkvehicle-replay) | — | — | — | Missing |
+
+### Mixed decisions
+
+- `network.snapshot` JK2MP · intentional — Q4 restores native player fields. JKX reconciles additional command state.
+- `network.command-events` JK2MP · intentional — Q4 processes native entity events. JKX handles additional events such as sentry explosions.
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
+- `network.vehicle-replay` JK3MP · Expected Q4+JKX — Academy selects cg_vehPmove while piloting. JKX would select the predicted owner within Q4 command replay.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

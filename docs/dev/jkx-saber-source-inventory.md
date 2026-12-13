@@ -2497,6 +2497,80 @@ Academy reads per-hilt `jumpAtkFwdMove` before applying these defaults. Cancella
 With Academy saber support, restore the Moves tab for Acrobatics, Fast, Medium, Strong, Dual and Staff. Check learned-style availability, localized instructions, preview model and animation, hilt and blade attachments, and jump, roll and saber sounds. Until then neither mouse nor keyboard selects that page.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [saber.accumulate](jkx-parity.md#saberaccumulate) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.attack-window](jkx-parity.md#saberattack-window) | — | JKX | — | Unresolved |
+| [saber.blade](jkx-parity.md#saberblade) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.blade-history](jkx-parity.md#saberblade-history) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.bolt-guard](jkx-parity.md#saberbolt-guard) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.bounce](jkx-parity.md#saberbounce) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.broken-response](jkx-parity.md#saberbroken-response) | JKX | JKX | Unresolved | Unresolved |
+| [saber.broken-state](jkx-parity.md#saberbroken-state) | JKX | JKX | Unresolved | Unresolved |
+| [saber.catch](jkx-parity.md#sabercatch) | JKX | JKX | Unresolved | Unresolved |
+| [saber.chain-limit](jkx-parity.md#saberchain-limit) | Unresolved | JKX | Unresolved | Unresolved |
+| [saber.chain-link](jkx-parity.md#saberchain-link) | Unresolved | JKX | Unresolved | Unresolved |
+| [saber.clash](jkx-parity.md#saberclash) | feedback JKX, visibility Unresolved | feedback JKX, visibility Unresolved | Unresolved | Unresolved |
+| [saber.contact](jkx-parity.md#sabercontact) | JKX | JKX | Unresolved | Unresolved |
+| [saber.damage-fx](jkx-parity.md#saberdamage-fx) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.deflect](jkx-parity.md#saberdeflect) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.depth](jkx-parity.md#saberdepth) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.direction](jkx-parity.md#saberdirection) | direction JKX, neutral Unresolved | JKX | Unresolved | Unresolved |
+| [saber.disarm](jkx-parity.md#saberdisarm) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.disarm-velocity](jkx-parity.md#saberdisarm-velocity) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.first-person](jkx-parity.md#saberfirst-person) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.flight-guard](jkx-parity.md#saberflight-guard) | — | JKX | — | Unresolved |
+| [saber.flight-hit](jkx-parity.md#saberflight-hit) | — | hit JKX, order Unresolved | — | Unresolved |
+| [saber.flight-reflect](jkx-parity.md#saberflight-reflect) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.flight-steering](jkx-parity.md#saberflight-steering) | — | JKX | — | Unresolved |
+| [saber.flip](jkx-parity.md#saberflip) | choose JKX, damage Unresolved | choose JKX, damage Unresolved | Unresolved | Unresolved |
+| [saber.guard-clip](jkx-parity.md#saberguard-clip) | Unresolved | JKX | Unresolved | Unresolved |
+| [saber.hilt-impact](jkx-parity.md#saberhilt-impact) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.hum](jkx-parity.md#saberhum) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.input](jkx-parity.md#saberinput) | JKX | JKX | Unresolved | Unresolved |
+| [saber.intercept](jkx-parity.md#saberintercept) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.knockaway](jkx-parity.md#saberknockaway) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.knockdown](jkx-parity.md#saberknockdown) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.leap-override](jkx-parity.md#saberleap-override) | — | — | Missing | Missing |
+| [saber.liquid](jkx-parity.md#saberliquid) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.lock-entry](jkx-parity.md#saberlock-entry) | JKX | JKX | Unresolved | Unresolved |
+| [saber.lock-pose](jkx-parity.md#saberlock-pose) | JKX | JKX | Unresolved | Unresolved |
+| [saber.lock-pressure](jkx-parity.md#saberlock-pressure) | JKX | JKX | Unresolved | Unresolved |
+| [saber.lock-release](jkx-parity.md#saberlock-release) | JKX | JKX | Unresolved | Unresolved |
+| [saber.lunge](jkx-parity.md#saberlunge) | JKX | JKX | Unresolved | Unresolved |
+| [saber.mount](jkx-parity.md#sabermount) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.move-power](jkx-parity.md#sabermove-power) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.mp-ground-distance](jkx-parity.md#sabermp-ground-distance) | — | JKX | — | Unresolved |
+| [saber.mp-reach](jkx-parity.md#sabermp-reach) | — | JKX | — | Unresolved |
+| [saber.parry](jkx-parity.md#saberparry) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.phase](jkx-parity.md#saberphase) | Unresolved | JKX | Unresolved | Unresolved |
+| [saber.playback](jkx-parity.md#saberplayback) | JKX | JKX | Unresolved | Unresolved |
+| [saber.rear](jkx-parity.md#saberrear) | JKX | JKX | Unresolved | Unresolved |
+| [saber.rear-facing](jkx-parity.md#saberrear-facing) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.recall](jkx-parity.md#saberrecall) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.return](jkx-parity.md#saberreturn) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.scorch](jkx-parity.md#saberscorch) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.special-pose](jkx-parity.md#saberspecial-pose) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.stance](jkx-parity.md#saberstance) | — | JKX | — | Unresolved |
+| [saber.strong-leap](jkx-parity.md#saberstrong-leap) | leap JKX, moving Unresolved | leap JKX, moving Unresolved | leap JKX, moving Unresolved | leap Missing, moving Unresolved |
+| [saber.style-cycle](jkx-parity.md#saberstyle-cycle) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [saber.throw](jkx-parity.md#saberthrow) | JKX | launch JKX, optics Unresolved | Unresolved | Unresolved |
+| [saber.throw-target](jkx-parity.md#saberthrow-target) | JKX | Unresolved | Unresolved | Unresolved |
+| [saber.transition](jkx-parity.md#sabertransition) | JKX | JKX | Unresolved | Unresolved |
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
+- `saber.strong-leap` JK3SP · Confirmed JKX — Academy SP uses the shared ordinary strong launch rule.
+- `saber.strong-leap` JK3MP · Expected JKX — The MP selector requests the 300 forward and 280 vertical launch. Academy dispatch is absent.
+- `saber.leap-override` JK3SP · Expected JKX — Academy SP can replace the leap or cancel with LS_NONE before the staff and dual checks.
+- `saber.leap-override` JK3MP · Expected JKX — Academy MP selects a replacement or falls back to LS_A_T2B.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

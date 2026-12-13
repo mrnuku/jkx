@@ -6,6 +6,49 @@ Compare OpenJK 260c59c2 (both SP games and JK3MP) and Raven JK2MP 85f5846 with J
 
 The [parity dashboard](jkx-parity.md) separates source review, implementation and gameplay evidence.
 
+## Decision ownership
+
+Count each registered outcome once, including partial work. Q4 owns inherited decisions, JKX owns mod decisions even when calling native services, and Q4+JKX means both supply rules. Retain and extract subdivide the mixed column. SDK share counts Q4 and mixed among attributed outcomes only. Missing and unresolved stay visible. Exclusions are omitted. These unweighted counts measure neither code volume nor parity.
+
+| Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| JK2SP | 11 | 11 | 235 | 0 | 93 | 11 | 0 | 8.6% |
+| JK2MP | 25 | 5 | 124 | 15 | 117 | 3 | 2 | 19.5% |
+| JK3SP | 0 | 8 | 14 | 2 | 334 | 8 | 0 | 36.4% |
+| JK3MP | 0 | 0 | 0 | 10 | 403 | 0 | 0 | — |
+
+Each subsystem links to its decision matrix. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
+
+| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [Bots](jkx-bots-source-inventory.md#decision-ownership) | — | 3 / 3 / 20 | — | — |
+| [Combat](jkx-combat-source-inventory.md#decision-ownership) | 1 / 1 / 3 | — | — | — |
+| [Force](jkx-force-source-inventory.md#decision-ownership) | 0 / 0 / 18 | 0 / 0 / 20 | — | — |
+| [Jedi](jkx-jedi-source-inventory.md#decision-ownership) | 0 / 0 / 40 | — | — | — |
+| [Mission](jkx-mission-source-inventory.md#decision-ownership) | 1 / 5 / 29 | — | 0 / 3 / 8 | — |
+| [Modes](jkx-modes-source-inventory.md#decision-ownership) | — | 0 / 0 / 1 | — | — |
+| [Network](jkx-network-source-inventory.md#decision-ownership) | — | 4 / 2 / 4 | — | — |
+| [Npc](jkx-npc-source-inventory.md#decision-ownership) | 0 / 1 / 41 | — | 0 / 0 / 2 | — |
+| [Player](jkx-player-source-inventory.md#decision-ownership) | 3 / 2 / 6 | 18 / 0 / 6 | — | — |
+| [Presentation](jkx-presentation-source-inventory.md#decision-ownership) | 0 / 0 / 12 | 0 / 0 / 13 | 0 / 0 / 2 | — |
+| [Saber](jkx-saber-source-inventory.md#decision-ownership) | 0 / 0 / 41 | 0 / 0 / 39 | 0 / 0 / 1 | — |
+| [Systems](jkx-systems-source-inventory.md#decision-ownership) | 3 / 2 / 1 | — | 0 / 1 / 0 | — |
+| [Weapon](jkx-weapon-source-inventory.md#decision-ownership) | 0 / 0 / 28 | 0 / 0 / 21 | — | — |
+| [World](jkx-world-source-inventory.md#decision-ownership) | 3 / 0 / 16 | — | 0 / 4 / 1 | — |
+
+### Academy ownership planning
+
+One plan per applicable responsibility. Confirmed requires a matching observed path. Expected records a proposed owner supported by retail evidence. Undecided leaves the choice open. Plans contribute zero coverage or verification credit.
+
+| Variant | Confirmed Q4 | Confirmed mixed | Confirmed JKX | Expected Q4 | Expected mixed | Expected JKX | Undecided |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| JK3SP | 0 | 4 | 10 | 0 | 0 | 1 | 258 |
+| JK3MP | 0 | 0 | 0 | 0 | 1 | 2 | 318 |
+
+## Source files
+
+The companion `.tmp/gameplay-inventory.ownership.json` links decisions to source anchors and forecasts.
+
 [Yavin dependency inventory](jkx-sp-parity.md#academy-mission-dependencies) covers both Academy scenes and ICARUS programs.
 
 Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. The local JSON records start line, kind, name and end line for definitions, fields, prototypes, variables, parameters, enums, constants and calls. The C++ syntax parser sees inactive branches and macros. Counts describe source coverage, not verified behavior. The owner is a starting point for mixed files.

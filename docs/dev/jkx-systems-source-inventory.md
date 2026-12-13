@@ -55,6 +55,32 @@ Academy navigation uses the [native AAS capacity correction](jkx-sp-parity.md#ac
 **2026-12-12 · Grid publication.** A title-switch check found that Yavin1b’s published grid pair was absent despite a receipt. A forced bake removes files for the currently loaded world, including after an automatic transition. The isolated campaign helper now requires an empty destination, omits `force` and rejects a different map in the session log. `convert_yavin.py restore-grid` requires a matching published map, script, proc, collision and AAS and two missing owned grid files.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [systems.client-frame](jkx-parity.md#systemsclient-frame) | Q4 | — | Unresolved | — |
+| [systems.entity-parser](jkx-parity.md#systemsentity-parser) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [systems.frame](jkx-parity.md#systemsframe) | Q4 | Unresolved | Unresolved | Unresolved |
+| [systems.lifetime](jkx-parity.md#systemslifetime) | Q4 | Unresolved | Unresolved | Unresolved |
+| [systems.save](jkx-parity.md#systemssave) | restore Q4+JKX, tasks Unresolved | — | restore Q4+JKX, tasks Unresolved | — |
+| [systems.station-stop](jkx-parity.md#systemsstation-stop) | JKX | — | Unresolved | Unresolved |
+| [systems.travel](jkx-parity.md#systemstravel) | inventory Q4+JKX, transient Unresolved | Unresolved | Unresolved | Unresolved |
+
+### Mixed decisions
+
+- `systems.save` JK2SP · intentional — Q4 reconstructs the object graph. JKX validates the mission title and restores campaign state.
+- `systems.save` JK3SP · intentional — Q4 reconstructs the object graph. JKX validates the mission title and restores campaign state.
+- `systems.travel` JK2SP · intentional — Q4 retains the player inventory. JKX chooses which campaign values accompany it.
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
+- `systems.save` JK3SP · Confirmed Q4+JKX — Q4 reconstructs the object graph. JKX validates the mission title and restores campaign state.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).
