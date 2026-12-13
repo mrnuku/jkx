@@ -85,6 +85,10 @@ FFA clients keep attachments, a revenge target and pending dialogue independentl
 
 Native conversion resolved 28 distinct humanoid meshes and skin bindings against the same animation library. The generated player definitions inherit multiplayer controls and specify each body and blade color. The impaired client loaded Desann and Reelo via replicated entity definitions. Rodian fins retain the single premultiplied pass as an ambient approximation. Native material fixtures passed, including scroll preservation. The preceding 100 ms run delivered delayed chat on the client after a kill and a respawn. Per-model voices and visual verification across all skins remain open.
 
+## Separate navigation jumps from speed chaining
+
+Outcast FFA no longer calls the discretionary Q4 strafe-jump launch on clear walk routes. Required traversal and obstruction jumps remain available. Comparing the first 6000 frames of two Desann and Reelo sessions on Imperial Labs, positive jump presses fell from 51 and 34 to 13 and 10. The routes and engagements differed, so this measures observed frequency only.
+
 <!-- variants -->
 ## Four-way source candidates
 

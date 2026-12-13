@@ -5065,11 +5065,15 @@ bool rvBot::HoldStrafeJump( idPlayer *self, usercmd_t &cmd ) {
 }
 
 bool rvBot::TryStrafeJump( idPlayer *self, const idVec3 &routeDir, usercmd_t &cmd ) {
-	if ( effectiveSkill < BOT_STRAFE_JUMP_MIN_SKILL || strafeJumpActive || dodgeHopActive ||
-		 airRecovering || probeWatch || probeAirActive || hookPhase != BOTHOOK_NONE ||
-		 gameLocal.time < strafeJumpCheckTime ||
-		 !self->pfl.onGround || LiquidAtFeet() != 0 || !navMesh.IsValid() ||
-		 pathCorner < 0 || pathCorner >= path.Num() || path[pathCorner].travelType != NAVTRAVEL_WALK ) {
+	// Outcast FFA requests jumps for traversal, obstructions and combat.
+	// A clear walking corridor alone is not a jump request.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.gameType == GAME_DM ) {
+		return false;
+	}
+	if ( effectiveSkill < BOT_STRAFE_JUMP_MIN_SKILL || strafeJumpActive || dodgeHopActive || airRecovering ||
+		 probeWatch || probeAirActive || hookPhase != BOTHOOK_NONE || gameLocal.time < strafeJumpCheckTime ||
+		 !self->pfl.onGround || LiquidAtFeet( ) != 0 || !navMesh.IsValid( ) || pathCorner < 0 ||
+		 pathCorner >= path.Num( ) || path[ pathCorner ].travelType != NAVTRAVEL_WALK ) {
 		return false;
 	}
 	const idPhysics_Player *physics = static_cast<const idPhysics_Player *>( self->GetPlayerPhysics() );
