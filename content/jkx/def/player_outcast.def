@@ -203,3 +203,8 @@ entityDef seeker_damage_mp {
  "inherit" "pas_damage_mp"
  "damage" "15"
 }
+
+entityDef portable_shield_mp {
+	"spawnclass" "jkxPortableShield"
+	"networkSync" "1"
+}

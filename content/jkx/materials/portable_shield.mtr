@@ -1,0 +1,12 @@
+jk2mp/portable_shield {
+	noShadows
+	twoSided
+	translucent
+	{
+		blend add
+		map _white
+		red 0.035
+		green 0.18
+		blue 0.48
+	}
+}
