@@ -125,25 +125,7 @@ void jkxWeaponRocket::CancelTrigger( ) {
 	}
 }
 
-void jkxWeaponRocket::ReceiveShot( int deadline, bool alternate ) {
-	if ( deadline > remoteDeadline ) {
-		remoteDeadline = deadline;
-		pendingShot	   = true;
-		alternateShot  = alternate;
-	}
-}
-
 void jkxWeaponRocket::ProcessTrigger( bool altFire ) {
-	// Remote usercmds can arrive on either side of the snapshot that
-	// installs the cooldown. Only the authoritative release owns this pose.
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.isClient && !owner->IsLocalClient( ) ) {
-		if ( pendingShot && gameLocal.time < remoteDeadline ) {
-			FireShot( alternateShot, FireProfile( alternateShot ) );
-			nextAttackTime = remoteDeadline;
-		}
-		pendingShot = false;
-		return;
-	}
 	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP || ( !altFire && weaponChargeTime < 0 ) ) {
 		jkxWeapon::ProcessTrigger( altFire );
 		return;
@@ -178,7 +160,6 @@ void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
 		return;
 	}
 	const bool altFire	 = projectile->IsType( idGuidedProjectile::GetClassType( ) );
-	alternateShot		 = altFire;
 	idEntity  *target	 = lockTarget.GetEntity( );
 	bool	   guided	 = false;
 	if ( altFire && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {

@@ -11,6 +11,7 @@ public:
 
 protected:
 	void ProcessTrigger( bool altFire ) override;
+	void PresentRemoteShot( bool altFire ) override;
 
 private:
 	bool remoteAnimating = false;

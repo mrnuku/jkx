@@ -115,9 +115,21 @@ public:
 	bool AcceptAmmoSnapshot( ) const {
 		return !IsLocalClient( ) || processedCommandTime >= inventory.ammoPredictTime;
 	}
+
+	bool HasDetPackPlanted( ) const {
+		return hasDetPackPlanted;
+	}
+
+	void PredictDetPack( bool planted ) {
+		hasDetPackPlanted  = planted;
+		detPackCommandTime = gameLocal.time;
+	}
+
 	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
 
 private:
+	bool				   hasDetPackPlanted  = false;
+	int					   detPackCommandTime = 0;
 	jkx::predictionState_t predicted;
 	bool				   rejectedJump = false;
 	bool				   rejectedShot = false;

@@ -5,7 +5,7 @@
 #include "../weapon/SaberBlade.h"
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
-#include "../weapon/WeaponRocket.h"
+#include "../weapon/DeployedCharge.h"
 #include "Player.h"
 #include "../jk2mp/Charge.h"
 
@@ -170,6 +170,8 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	hasDetPackPlanted		  = false;
+	detPackCommandTime		  = 0;
 	rejectedJump			  = false;
 	rejectedShot			  = false;
 	gripOwner				  = NULL;
@@ -220,9 +222,10 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	}
 	msg.WriteBits( GetCurrentWeapon( ) + 1, 6 );
 	msg.WriteLong( weapon ? weapon->GetNextAttackTime( ) : 0 );
-	if ( GetCurrentWeapon( ) == 8 ) {
-		msg.WriteBits( weapon && weapon->IsType( jkxWeaponRocket::Type ) &&
-						   static_cast<const jkxWeaponRocket *>( weapon )->AlternateShot( ),
+	msg.WriteBits( jkxDeployedCharge::HasDetPacks( this, "weapon_detpack" ), 1 );
+	if ( jkxWeapon::ReplicatesShot( GetCurrentWeapon( ) ) ) {
+		msg.WriteBits( weapon && weapon->IsType( jkxWeapon::Type ) &&
+						   static_cast<const jkxWeapon *>( weapon )->AlternateShot( ),
 					   1 );
 	}
 	msg.WriteLong( NetworkChargeStart( weapon ) );
@@ -267,7 +270,15 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	const int slot	   = msg.ReadBits( 6 ) - 1;
 	const int deadline = msg.ReadLong( );
-	const bool alternateRocket = slot == 8 && msg.ReadBits( 1 ) != 0;
+	const bool planted	= msg.ReadBits( 1 ) != 0;
+	if ( life != predicted.life ) {
+		detPackCommandTime = 0;
+	}
+	const bool acceptDetPack = !IsLocalClient( ) || processedCommandTime >= detPackCommandTime;
+	if ( acceptDetPack ) {
+		hasDetPackPlanted = planted;
+	}
+	const bool alternateShot = jkxWeapon::ReplicatesShot( slot ) && msg.ReadBits( 1 ) != 0;
 	const int chargeStart = msg.ReadLong( );
 	const int subtractTime = msg.ReadLong( );
 	const bool active		= msg.ReadBits( 1 ) != 0;
@@ -294,15 +305,16 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 							  GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 		}
 	}
-	if ( weapon && GetCurrentWeapon( ) == slot && AcceptAmmoSnapshot( ) ) {
+	if ( weapon && GetCurrentWeapon( ) == slot && AcceptAmmoSnapshot( ) && ( slot != 11 || acceptDetPack ) ) {
 		if ( d_predictionLog.GetBool( ) && IsLocalClient( ) && slot == 1 && deadline != weapon->GetNextAttackTime( ) ) {
 			gameLocal.Printf( "JKX_DEADLINE frame=%d snapshot=%d command=%d predicted=%d from=%d to=%d\n",
 							  gameLocal.framenum, snapshotTime, processedCommandTime, inventory.ammoPredictTime,
 							  weapon->GetNextAttackTime( ), deadline );
 		}
 		weapon->nextAttackTime = deadline;
-		if ( !IsLocalClient( ) && deadline > snapshotTime && weapon->IsType( jkxWeaponRocket::Type ) ) {
-			static_cast<jkxWeaponRocket *>( weapon )->ReceiveShot( deadline, alternateRocket );
+		if ( !IsLocalClient( ) && jkxWeapon::ReplicatesShot( slot ) && deadline > snapshotTime &&
+			 weapon->IsType( jkxWeapon::Type ) ) {
+			static_cast<jkxWeapon *>( weapon )->ReceiveShot( deadline, alternateShot );
 		}
 		// Never resurrect a released trigger from a late snapshot. Only correct a live hold.
 		if ( IsLocalClient( ) && life == predicted.life ) {
