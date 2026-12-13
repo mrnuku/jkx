@@ -236,34 +236,34 @@ CG_Draw3DModel U - Compare visibility, state source and timing in Classic MP.
 CG_DrawHead U - Compare visibility, state source and timing in Classic MP.
 CG_DrawFlagModel U - Compare visibility, state source and timing in Classic MP.
 DrawAmmo U - Compare visibility, state source and timing in Classic MP.
-CG_DrawHUDLeftFrame1 U - Compare visibility, state source and timing in Classic MP.
-CG_DrawHUDLeftFrame2 U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHUDLeftFrame1 P dial.DrawHUDJK2 Outcast dials shared with SP. MP-specific animation timing unverified.
+CG_DrawHUDLeftFrame2 P dial.DrawHUDJK2 Outcast dials shared with SP. MP-specific animation timing unverified.
 DrawHealthArmor U - Compare visibility, state source and timing in Classic MP.
 CG_DrawHealth U - Compare visibility, state source and timing in Classic MP.
 CG_DrawArmor U - Compare visibility, state source and timing in Classic MP.
-CG_DrawHUDRightFrame1 U - Compare visibility, state source and timing in Classic MP.
-CG_DrawHUDRightFrame2 U - Compare visibility, state source and timing in Classic MP.
-CG_DrawAmmo U - Compare visibility, state source and timing in Classic MP.
-CG_DrawForcePower U - Compare visibility, state source and timing in Classic MP.
-CG_DrawHUD U - Compare visibility, state source and timing in Classic MP.
+CG_DrawHUDRightFrame1 P dial.DrawHUDJK2 Outcast dials shared with SP. MP-specific animation timing unverified.
+CG_DrawHUDRightFrame2 P dial.DrawHUDJK2 Outcast dials shared with SP. MP-specific animation timing unverified.
+CG_DrawAmmo P dial.DrawHUDJK2 Outcast dials shared with SP. MP-specific animation timing unverified.
+CG_DrawForcePower P dial.DrawHUDJK2 Outcast dials shared with SP. MP-specific animation timing unverified.
+CG_DrawHUD P dial.DrawHUDJK2 Outcast dials shared with SP. MP-specific animation timing unverified.
 ForcePower_Valid U - Compare visibility, state source and timing in Classic MP.
 CG_DrawForceSelect U - Compare visibility, state source and timing in Classic MP.
-CG_DrawInvenSelect U - Compare visibility, state source and timing in Classic MP.
-CG_DrawStats U - Compare visibility, state source and timing in Classic MP.
+CG_DrawInvenSelect P hud.DrawPlayer Available player and held item state only. Retail timing unverified.
+CG_DrawStats P dial.DrawHUDJK2 Outcast dials shared with SP. MP-specific animation timing unverified.
 CG_DrawTeamBackground U - Compare visibility, state source and timing in Classic MP.
-CG_DrawMiniScoreboard U - Compare visibility, state source and timing in Classic MP.
+CG_DrawMiniScoreboard P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_DrawEnemyInfo U - Compare visibility, state source and timing in Classic MP.
 CG_DrawSnapshot U - Compare visibility, state source and timing in Classic MP.
 CG_DrawFPS U - Compare visibility, state source and timing in Classic MP.
-CG_DrawTimer U - Compare visibility, state source and timing in Classic MP.
+CG_DrawTimer P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_DrawTeamOverlay U - Compare visibility, state source and timing in Classic MP.
 CG_DrawPowerupIcons U - Compare visibility, state source and timing in Classic MP.
-CG_DrawUpperRight U - Compare visibility, state source and timing in Classic MP.
+CG_DrawUpperRight P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_DrawReward U - Compare visibility, state source and timing in Classic MP.
 CG_AddLagometerFrameInfo U - Compare visibility, state source and timing in Classic MP.
 CG_AddLagometerSnapshotInfo U - Compare visibility, state source and timing in Classic MP.
-CG_DrawDisconnect U - Compare visibility, state source and timing in Classic MP.
-CG_DrawLagometer U - Compare visibility, state source and timing in Classic MP.
+CG_DrawDisconnect P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
+CG_DrawLagometer P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_CenterPrint U - Compare visibility, state source and timing in Classic MP.
 CG_DrawCenterString U - Compare visibility, state source and timing in Classic MP.
 CG_DrawCrosshair U - Compare visibility, state source and timing in Classic MP.
@@ -272,21 +272,21 @@ CG_WorldCoordToScreenCoord U - Compare visibility, state source and timing in Cl
 CG_SaberClashFlare U - Compare visibility, state source and timing in Classic MP.
 CG_DrawHolocronIcons U - Compare visibility, state source and timing in Classic MP.
 CG_IsDurationPower U - Compare visibility, state source and timing in Classic MP.
-CG_DrawActivePowers U - Compare visibility, state source and timing in Classic MP.
-CG_DrawRocketLocking U - Compare visibility, state source and timing in Classic MP.
+CG_DrawActivePowers P hud.DrawPlayer Available player and held item state only. Retail timing unverified.
+CG_DrawRocketLocking P hud.DrawPlayer Available player and held item state only. Retail timing unverified.
 CG_ScanForCrosshairEntity U - Compare visibility, state source and timing in Classic MP.
 CG_DrawCrosshairNames U - Compare visibility, state source and timing in Classic MP.
-CG_DrawSpectator U - Compare visibility, state source and timing in Classic MP.
-CG_DrawVote U - Compare visibility, state source and timing in Classic MP.
+CG_DrawSpectator P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
+CG_DrawVote P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_DrawTeamVote U - Compare visibility, state source and timing in Classic MP.
-CG_DrawScoreboard U - Compare visibility, state source and timing in Classic MP.
-CG_DrawIntermission U - Compare visibility, state source and timing in Classic MP.
-CG_DrawFollow U - Compare visibility, state source and timing in Classic MP.
+CG_DrawScoreboard P hud.DrawScoreboard Native ranking and spectator rows. No retail tournament awards.
+CG_DrawIntermission P hud.DrawScoreboard Native ranking and spectator rows. No retail tournament awards.
+CG_DrawFollow P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_DrawTemporaryStats U - Compare visibility, state source and timing in Classic MP.
-CG_DrawAmmoWarning U - Compare visibility, state source and timing in Classic MP.
-CG_DrawWarmup U - Compare visibility, state source and timing in Classic MP.
+CG_DrawAmmoWarning P hud.DrawPlayer Available player and held item state only. Retail timing unverified.
+CG_DrawWarmup P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_DrawTimedMenus U - Compare visibility, state source and timing in Classic MP.
-CG_DrawFlagStatus U - Compare visibility, state source and timing in Classic MP.
+CG_DrawFlagStatus P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_Draw2D U - Compare visibility, state source and timing in Classic MP.
 CG_DrawTourneyScoreboard U - Compare visibility, state source and timing in Classic MP.
 CG_DrawActive U - Compare visibility, state source and timing in Classic MP.

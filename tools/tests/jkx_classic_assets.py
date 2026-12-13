@@ -12,6 +12,10 @@ def check_languages(game):
     for stem in ("classic_datapad_text", "jk3_classic", "presentation", "jk3_presentation"):
         source = (game / f"def/{stem}.def").read_text(encoding="utf8")
         expected.update(re.findall(r'"(#str_\d+)"', source))
+    expected.update(f"#str_981{i}" for i in (*range(193, 199), *range(200, 208)))
+    for icon in ("bacta", "zoom", "sentrygun"):
+        if not (game / f"textures/jk2/classic/i_icon_{icon}.tga").is_file():
+            raise ValueError(f"Missing Outcast holdable {icon}")
     languages = sorted(p.name.removesuffix("_jkx.lang") for p in (content / "strings").glob("*_jkx.lang"))
     if len(languages) != 15:
         raise ValueError(languages)

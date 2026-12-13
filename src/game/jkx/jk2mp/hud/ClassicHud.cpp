@@ -91,7 +91,7 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view ) {
 	const jkxHudState state( *static_cast<jkxMultiplayerPlayer *>( &view ) );
 	const int		  now	= gameLocal.time;
 	const float		  scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-	int				  y		= 355;
+	int				  y		= 340;
 	if ( view.weapon && view.weapon->IsType( jkxWeaponRocket::Type ) ) {
 		const int time = static_cast<jkxWeaponRocket *>( view.weapon )->LockTime( );
 		if ( time > 0 ) {
@@ -166,8 +166,19 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const idVec4 gold( 1, .79f, .24f, 1 );
 	const idVec4 cyan( .48f, .9f, 1, 1 );
 	const int	 state = hud.GetStateInt( "oq4_state" );
+	const float	 scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 	Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
 	if ( gameLocal.IsTeamGame( ) ) {
+		if ( view.team >= 0 && view.team < TEAM_MAX && !view.spectating ) {
+			const int count = Min( 5, hud.GetStateInt( va( "oq4_ts%d_count", view.team ) ) );
+			for ( int i = 0; i < count; i++ ) {
+				const idStr name   = hud.GetStateString( va( "oq4_ts%d_%d_name", view.team, i ) );
+				const int	health = hud.GetStateInt( va( "oq4_ts%d_%d_health", view.team, i ) );
+				const int	armor  = hud.GetStateInt( va( "oq4_ts%d_%d_armor", view.team, i ) );
+				Text( va( "%s   %d / %d", name.c_str( ), health, armor ), 532, 106 + 16 * i, 192,
+					  health > 0 ? cyan : colorRed );
+			}
+		}
 		for ( int i = 0; i < 2; i++ ) {
 			const idVec4 teamColor = i ? idVec4( 1, .36f, .25f, 1 ) : cyan;
 			Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( i ) ), 605, 36 + 17 * i, 56, teamColor );
@@ -193,9 +204,14 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		if ( !local->spectating ) {
 			const int	score = gameLocal.mpGame.GetScore( local );
 			const int	gap	  = hud.GetStateInt( "oq4_gap" );
-			const idStr delta = hud.GetStateBool( "oq4_gap_show" ) ? va( " (%+d)", gap ) : "";
-			Text( va( "%s %d%s", common->GetLocalizedString( "#str_981195" ), score, delta.c_str( ) ), 586, 380, 103,
-				  gold );
+			const idStr delta = hud.GetStateBool( "oq4_gap_show" )
+									? ( gap == 0 && hud.GetStateBool( "oq4_tied" )
+											? va( " (%s %s)", common->GetLocalizedString( "#str_107693" ),
+												  hud.GetStateString( "oq4_rank1" ) )
+											: va( " (%+d)", gap ) )
+									: "";
+			Text( va( "%s %d%s", common->GetLocalizedString( "#str_981195" ), score, delta.c_str( ) ), 586,
+				  SCREEN_HEIGHT - 100 * scale, 103, gold );
 		}
 	}
 	if ( hud.GetStateBool( "IsLagged" ) ) {
@@ -213,6 +229,9 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		Text( common->GetLocalizedString( "#str_981197" ), 320, 78, 430, gold, 1.3f );
 	}
 	if ( local->spectating ) {
+		if ( hud.GetStateBool( "oq4_following" ) ) {
+			Text( hud.GetStateString( "oq4_follow_name" ), 320, 346, 290, cyan, 1.25f );
+		}
 		for ( int i = 0; i < 3; i++ ) {
 			Text( hud.GetStateString( va( "spectatetext%d", i ) ), 320, 374 + 18 * i, 330, i ? colorWhite : gold );
 		}
@@ -236,7 +255,8 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		if ( hud.GetStateBool( va( "oq4_chat%d_live", i ) ) ) {
 			const idStr name = hud.GetStateString( va( "oq4_chat%d_name", i ) );
 			const idStr body = hud.GetStateString( va( "oq4_chat%d_text", i ) );
-			Text( va( "%s%s%s", name.c_str( ), name.IsEmpty( ) ? "" : ": ", body.c_str( ) ), 163, 314 + i * 16, 316,
+			Text( va( "%s%s%s", name.c_str( ), name.IsEmpty( ) ? "" : ": ", body.c_str( ) ), 163,
+				  SCREEN_HEIGHT - 118 * scale - ( 3 - i ) * 16, 316,
 				  hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) == 1 ? cyan : colorWhite );
 		}
 	}
