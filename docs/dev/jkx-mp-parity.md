@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Released cut eligibility during replay
+
+A snapshot could advance the wound deadline while the pending blade still held its original full-damage eligibility. The client now also checks the replayed sample before requesting an earlier recoil. The policy fixture replays the same command with three histories, yielding 60, 0 and 5. All five Release checks passed. The two-client 100 ms mutual run with 10 ms jitter and 2% loss matched server recoil at 21,056–21,406 ms on 13 and 12 view samples. One client first predicted 21,072 ms. This run checks ordinary contact after the change. It does not attribute earlier speculative differences to the cooldown case.
+
 ## Spectate and rejoin during gameplay
 
 At 150 ms latency, 10 ms jitter and 2% loss, the three-client --reconnect check kept the match active throughout. Speed on slot 2 cleared on the server at 33,392 ms and on the client at 33,776 ms, ahead of the scheduled 47,496 ms expiry. Return to play started life 3 with 100 HP, 100 Force and no Speed. Reconnection started a new lifetime sequence with the same clean state. This supersedes the older one-client test for active-match coverage.

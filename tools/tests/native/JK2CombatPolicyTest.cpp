@@ -1298,19 +1298,19 @@ int main( ) {
 	const jkx::saberTraceCommand_t miss		   = { 100, jkx::LS_READY, 2, jkx::saberContact_t::MISS };
 	const jkx::saberTraceCommand_t guard	   = { 164, jkx::LS_A_T2B, 2, jkx::saberContact_t::BODY_PARRY };
 	miss.Replay( replayIdle, replayHit, replayBlock, 2 );
-	guard.Replay( replayIdle, replayHit, replayBlock, 2 );
-	if ( replayIdle != 300 || replayHit != 464 || replayBlock != 314 ) {
+	const int fullTrace = guard.Replay( replayIdle, replayHit, replayBlock, 2 );
+	if ( fullTrace != 60 || replayIdle != 300 || replayHit != 464 || replayBlock != 314 ) {
 		return 1;
 	}
 	replayHit = 200;
 	replayBlock = 91;
-	guard.Replay( replayIdle, replayHit, replayBlock, 2 );
-	if ( replayHit != 200 || replayBlock != 91 ) {
+	const int suppressed = guard.Replay( replayIdle, replayHit, replayBlock, 2 );
+	if ( suppressed != 0 || replayHit != 200 || replayBlock != 91 ) {
 		return 1;
 	}
 	replayIdle = 0;
-	guard.Replay( replayIdle, replayHit, replayBlock, 2 );
-	if ( replayHit != 464 || replayBlock != 91 || replayIdle != 364 ) {
+	const int idleTrace = guard.Replay( replayIdle, replayHit, replayBlock, 2 );
+	if ( idleTrace != 5 || replayHit != 464 || replayBlock != 91 || replayIdle != 364 ) {
 		return 1;
 	}
 	const jkx::saberTraceCommand_t clash = { 420, jkx::LS_READY, 2, jkx::saberContact_t::CLASH };

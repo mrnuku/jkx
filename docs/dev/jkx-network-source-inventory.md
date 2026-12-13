@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Pending blade eligibility
+
+ReplaySaberWounds now records the evaluated trace damage in each local pending blade command on every reconstruction. The snapshot payload and authoritative wound rules are unchanged. Rebuilding the list before remote pose replay prevents applying an outdated attack window to a new snapshot.
+
 ## Active-match spectator reset
 
 The original one-client test at 150 ms entered GAMEREVIEW. A subsequent three-spawn test stayed in WARMUP without a map declaration. The fixture now emits a mapDef for the three-spawn arena and keeps two DM peers active. It checks GAMEON and requested versus actual spectator state before and after the third peer returns and reconnects. At 150 ms delay, 10 ms jitter and 2% loss the reported states were 1/1, 0/0 and 0/0. Both traces recovered full resources and Speed stayed off.
@@ -152,7 +156,7 @@ The JK2MP held move transmits a 3-bit lock pose. A bound pair carries a spawn ID
 
 JKX appends launch, turn and steering times in milliseconds, rank, return state, world-space origin, velocity and yaw to the MP player state. The two world-space trajectory keys persist through the 300 ms catch cooldown so remote rendering can interpolate missed phases. The server stamps the guard move and contact time once. Clients deduplicate the visual reaction by that time. No separate predicted entity is spawned. Wound cooldown remains server-only. Clients and server must use matching JKX modules. The largest observed baseline in the [flight fixture](jkx-mp-parity.md) was 3324 of 4096 bits. The inherited player payload and campaign saves are unchanged.
 
-The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp#L369) after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L405) restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L1005) replays local movement. [`jkxMultiplayerPlayer::PredictImpulse`](../../src/game/jkx/mp/Player.cpp#L1428) records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp#L2190) handles button state.
+The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp#L369) after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L405) restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L1005) replays local movement. [`jkxMultiplayerPlayer::PredictImpulse`](../../src/game/jkx/mp/Player.cpp#L1431) records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp#L2193) handles button state.
 
 ## JKX network player
 

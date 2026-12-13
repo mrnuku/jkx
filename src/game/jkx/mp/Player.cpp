@@ -1212,7 +1212,10 @@ void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 	saberAttackWound = snapshotAttackWound;
 	saberBlockTime	 = snapshotBlockTime;
 	for ( int i = 0; i < pendingTraces.Num( ); ++i ) {
-		pendingTraces[ i ].Replay( saberIdleWound, saberAttackWound, saberBlockTime, ForceRank( "saber_defense" ) );
+		// A newly acknowledged wound can suppress an originally damaging ray.
+		bladeCommand_t &command = pendingTraces[ i ];
+		command.replayDamage =
+			command.Replay( saberIdleWound, saberAttackWound, saberBlockTime, ForceRank( "saber_defense" ) );
 	}
 }
 
@@ -1235,7 +1238,7 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 		if ( command.time > gameLocal.time ) {
 			continue;
 		}
-		if ( command.time != gameLocal.time || !command.releasedCut ||
+		if ( command.time != gameLocal.time || !command.releasedCut || command.replayDamage <= 5 ||
 			 ( command.contact != jkx::saberContact_t::MISS && command.contact != jkx::saberContact_t::HIT ) ||
 			 command.move < jkx::LS_A_TL2BR || command.move > jkx::LS_A_T2B || command.style >= 3 ) {
 			return;

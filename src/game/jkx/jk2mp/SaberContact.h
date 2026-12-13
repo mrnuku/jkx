@@ -127,7 +127,7 @@ struct saberTraceCommand_t {
 	int				style;
 	saberContact_t	contact;
 
-	constexpr void Replay( int &idleWound, int &attackWound, int &blockTime, int defense ) const {
+	constexpr int Replay( int &idleWound, int &attackWound, int &blockTime, int defense ) const {
 		const int damage = SaberTraceDamage( move, style, time, attackWound, idleWound );
 		if ( damage && contact != saberContact_t::MISS ) {
 			attackWound = SaberWoundUntil( time, contact != saberContact_t::HIT );
@@ -135,6 +135,7 @@ struct saberTraceCommand_t {
 				blockTime = SaberBlockUntil( time, defense );
 			}
 		}
+		return damage;
 	}
 };
 
