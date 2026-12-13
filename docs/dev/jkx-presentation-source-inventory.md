@@ -157,3 +157,7 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 Academy modular skin conversion uses one MD5 mesh per family with per-surface slots. Native skin declarations enumerate head, torso and leg combinations. The final wildcard hides every unused slot. Detached body meshes and low-LOD traces need their own surface visibility review.
 
 Live Yavin1b accepted six non-default combinations and rejected an invalid head. Q4 reported nodraw as an unknown material keyword. Hidden slots now use a zero-stage non-shadowing declaration. Visual recheck required after regeneration.
+
+### Academy SP customizable tint
+
+Q3 material planning identifies a lightingDiffuseEntity base with a same-image lightingDiffuse alpha overlay. For modular character materials the native converter separates fixed and tintable RGB contributions. The original image remains available for actor fill. The staged --pixels fixture verified the complete alpha-weighted split of all 95 pairs and exact reconstruction at white in texture space. This does not measure renderer output after compression or lighting.
