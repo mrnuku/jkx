@@ -11710,6 +11710,538 @@
           "reference": "jkx-saber-source-inventory.md"
         }
       }
+    },
+    {
+      "id": "bots.dispatch",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Arbitrate FFA intent before submitting one player command"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotInputToUserCommand",
+            "game/ai_main.c:BotUpdateInput",
+            "game/ai_main.c:BotAI",
+            "game/ai_main.c:StandardBotAI"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotInputToUserCommand",
+            "game/ai_main.c:BotUpdateInput",
+            "game/ai_main.c:BotAI",
+            "game/ai_main.c:StandardBotAI"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.roster",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Resolve the named retail character and its skill profile"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotAISetupClient",
+            "game/ai_util.c:BotUtilizePersonality",
+            "game/g_bot.c:G_AddBot",
+            "game/g_bot.c:G_LoadBots"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotAISetupClient",
+            "game/ai_util.c:BotUtilizePersonality",
+            "game/g_bot.c:G_AddBot",
+            "game/g_bot.c:G_LoadBots"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.chat",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Choose an eligible event line and address the correct player"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotReplyGreetings",
+            "game/ai_util.c:BotDoChat",
+            "game/ai_util.c:ReadChatGroups"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotReplyGreetings",
+            "game/ai_util.c:BotDoChat",
+            "game/ai_util.c:ReadChatGroups"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.attachment",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Account for relationships when selecting an opponent or avenging a death"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:PassLovedOneCheck",
+            "game/ai_main.c:BotLovedOneDied",
+            "game/ai_main.c:BotDeathNotify",
+            "game/ai_util.c:ParseEmotionalAttachments"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:PassLovedOneCheck",
+            "game/ai_main.c:BotLovedOneDied",
+            "game/ai_main.c:BotDeathNotify",
+            "game/ai_util.c:ParseEmotionalAttachments"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.goal-items",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Associate visible pickups with eligible trail goals"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotHasAssociated",
+            "game/ai_wpnav.c:GetNearestVisibleWPToItem",
+            "game/ai_wpnav.c:CalculateWeightGoals"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotHasAssociated",
+            "game/ai_wpnav.c:GetNearestVisibleWPToItem",
+            "game/ai_wpnav.c:CalculateWeightGoals"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.progress",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Advance through waypoints and recover after losing the route"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:WPConstantRoutine",
+            "game/ai_main.c:WPTouchRoutine",
+            "game/ai_main.c:GetIdealDestination",
+            "game/ai_main.c:BotFallbackNavigation"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:WPConstantRoutine",
+            "game/ai_main.c:WPTouchRoutine",
+            "game/ai_main.c:GetIdealDestination",
+            "game/ai_main.c:BotFallbackNavigation"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.jump",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Check jump eligibility and direction before committing to a link"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:PassWayCheck",
+            "game/ai_wpnav.c:CanForceJumpTo",
+            "game/ai_wpnav.c:CalculateJumpRoutes"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:PassWayCheck",
+            "game/ai_wpnav.c:CanForceJumpTo",
+            "game/ai_wpnav.c:CalculateJumpRoutes"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.senses",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "React to audible events and retain an enemy through short occlusion"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotDamageNotification",
+            "game/ai_main.c:BotCanHear",
+            "game/ai_main.c:UpdateEventTracker"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotDamageNotification",
+            "game/ai_main.c:BotCanHear",
+            "game/ai_main.c:UpdateEventTracker"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.aim",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Apply skill, turn speed and target leading to the view command"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotChangeViewAngles",
+            "game/ai_main.c:BotAimLeading",
+            "game/ai_main.c:BotAimOffsetGoalAngles"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotChangeViewAngles",
+            "game/ai_main.c:BotAimLeading",
+            "game/ai_main.c:BotAimOffsetGoalAngles"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.fire",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Select a legal firing mode and sustain or release the trigger"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:ShouldSecondaryFire",
+            "game/ai_main.c:CombatBotAI",
+            "game/ai_main.c:PrimFiring",
+            "game/ai_main.c:AltFiring"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:ShouldSecondaryFire",
+            "game/ai_main.c:CombatBotAI",
+            "game/ai_main.c:PrimFiring",
+            "game/ai_main.c:AltFiring"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.equipment",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Request an available holdable through player input"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotUseInventoryItem"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotUseInventoryItem"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
+    },
+    {
+      "id": "bots.reset",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "decision": "Clear obsolete life and client state on death or removal"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotAIShutdownClient",
+            "game/ai_main.c:BotResetState"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Compare the server decision independently of player execution."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "excluded": "Campaign actors do not occupy server bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "source": [
+            "game/ai_main.c:BotAIShutdownClient",
+            "game/ai_main.c:BotResetState"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+        }
+      }
     }
   ]
 }
