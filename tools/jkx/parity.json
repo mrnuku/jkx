@@ -7818,7 +7818,7 @@
           "status": {"rule": "implemented"},
           "reference": "jkx-world-source-inventory.md",
           "reviewed": ["game/g_spawn.cpp:G_SpawnGEntityFromSpawnVars"],
-          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@7734"
+          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@7743"
         },
         "jk2mp": {
           "source": ["game/g_spawn.c:G_SpawnGEntityFromSpawnVars"],
@@ -8095,7 +8095,7 @@
           "status": {"rule": "implemented"},
           "reference": "jkx-systems-source-inventory.md",
           "reviewed": ["game/g_utils.cpp:G_Spawn"],
-          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@7734"
+          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@7743"
         },
         "jk2mp": {
           "source": ["game/g_utils.c:G_Spawn", "game/g_utils.c:G_FreeEntity"],

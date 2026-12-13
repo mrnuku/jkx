@@ -4690,7 +4690,16 @@ void idGameLocal::SpawnPlayer( int clientNum, bool isBot, const char* botName ) 
 	args.Set( "name", va( "player%d", clientNum + 1 ) );
 // RAVEN BEGIN
 // bdube: changed marine class
-	args.Set( "classname", idPlayer::GetSpawnClassname() );
+	if ( isBot && GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		const idStr definition = idStr( "player_bot_" ) + userInfo[ clientNum ].GetString( "ui_name" );
+		if ( !FindEntityDef( definition.c_str( ), false ) ) {
+			Error( "Missing Outcast bot definition %s. Run jkxQ3Convert jk2-bots", definition.c_str( ) );
+		}
+		args.Set( "classname", definition );
+	} else {
+		args.Set( "classname", idPlayer::GetSpawnClassname( ) );
+	}
+
 // RAVEN END
 	
 	// This takes a really long time.

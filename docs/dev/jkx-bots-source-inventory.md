@@ -79,7 +79,11 @@ The supported subset of StandardBotAI submits melee within 128, steers saber thr
 
 ## Outcast bot social state
 
-FFA clients keep attachments, a revenge target and pending dialogue independently of per-life movement. Level-two attachments exclude bot targets. Native kill and death notifications select JKB lines with frequency gating, victim and killer substitution and a 45 ms per character typing delay plus 1300–1500 ms. Visible combat interrupts pending lines. Two auto-filled slots traversed Imperial Labs in the staged smoke. Chat delivery and repeated revenge events require separate evidence.
+FFA clients keep attachments, a revenge target and pending dialogue independently of per-life movement. Level-two attachments exclude bot targets. Native kill and death notifications select JKB lines with frequency gating, victim and killer substitution and a 45 ms per character typing delay plus 1300-1500 ms. Visible combat interrupts pending lines. Two auto-filled slots traversed Imperial Labs in the staged smoke. Chat delivery and repeated revenge events require separate evidence.
+
+## Roster bodies and delayed speech
+
+Native conversion resolved 28 distinct humanoid meshes and skin bindings against the same animation library. The generated player definitions inherit multiplayer controls and specify each body and blade color. The impaired client loaded Desann and Reelo via replicated entity definitions. Rodian fins retain the single premultiplied pass as an ambient approximation. Native material fixtures passed, including scroll preservation. The preceding 100 ms run delivered delayed chat on the client after a kill and a respawn. Per-model voices and visual verification across all skins remain open.
 
 <!-- variants -->
 ## Four-way source candidates
@@ -229,7 +233,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `MoveTowardIdealAngles` | - | [ai_main.c L1448](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1448) | - | [ai_main.c L1567](../../references/OpenJK/codemp/game/ai_main.c#L1567) | - | same tokens |
 | `NodeHere` | - | [ai_wpnav.c L688](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L688) | - | [ai_wpnav.c L805](../../references/OpenJK/codemp/game/ai_wpnav.c#L805) | - | same tokens |
 | `NotWithinRange` | - | [ai_wpnav.c L673](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L673) | - | [ai_wpnav.c L790](../../references/OpenJK/codemp/game/ai_wpnav.c#L790) | - | same tokens |
-| `NumBots` | - | [ai_main.c L406](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | - | [ai_main.c L432](../../references/OpenJK/codemp/game/ai_main.c#L432) | [Bot.cpp L11261](../../src/game/bots/Bot.cpp#L11261) | same tokens |
+| `NumBots` | - | [ai_main.c L406](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | - | [ai_main.c L432](../../references/OpenJK/codemp/game/ai_main.c#L432) | [Bot.cpp L11265](../../src/game/bots/Bot.cpp#L11265) | same tokens |
 | `OpposingEnds` | - | [ai_wpnav.c L1059](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1059) | - | [ai_wpnav.c L1419](../../references/OpenJK/codemp/game/ai_wpnav.c#L1419) | - | same tokens |
 | `OrgVisible` | - | [ai_main.c L954](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L954) | - | [ai_main.c L1013](../../references/OpenJK/codemp/game/ai_main.c#L1013) | - | different tokens |
 | `OrgVisibleBox` | - | [ai_main.c L999](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L999) | - | [ai_main.c L1060](../../references/OpenJK/codemp/game/ai_main.c#L1060) | - | different tokens |

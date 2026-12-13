@@ -1075,7 +1075,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | Converter | [src/tools/q3converter/Q3BespinShaping.h](../../src/tools/q3converter/Q3BespinShaping.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 4 |
 | Converter | [src/tools/q3converter/Q3Bsp.cpp](../../src/tools/q3converter/Q3Bsp.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 38 | 0 | — | 2 |
 | Converter | [src/tools/q3converter/Q3Bsp.h](../../src/tools/q3converter/Q3Bsp.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 64 |
-| Converter | [src/tools/q3converter/Q3Convert.cpp](../../src/tools/q3converter/Q3Convert.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 344 | 24 | — | 262 |
+| Converter | [src/tools/q3converter/Q3Convert.cpp](../../src/tools/q3converter/Q3Convert.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 345 | 24 | — | 262 |
 | Converter | [src/tools/q3converter/Q3Convert.h](../../src/tools/q3converter/Q3Convert.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3DoorSoundSets.cpp](../../src/tools/q3converter/Q3DoorSoundSets.cpp) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 4 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3DoorSoundSets.h](../../src/tools/q3converter/Q3DoorSoundSets.h) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 5 |
@@ -1131,7 +1131,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/Entity.cpp](../../src/game/Entity.cpp) | [world](jkx-world-source-inventory.md) | Crosswalk reference | 327 | 6 | 11 | 0 |
 | SDK delta | [src/game/Entity.h](../../src/game/Entity.h) | [world](jkx-world-source-inventory.md) | Unreviewed inline definitions | 29 | 0 | 0 | 80 |
 | SDK delta | [src/game/Game.h](../../src/game/Game.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 6 | 0 | 0 | 44 |
-| SDK delta | [src/game/Game_local.cpp](../../src/game/Game_local.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 322 | 13 | 19 | 69 |
+| SDK delta | [src/game/Game_local.cpp](../../src/game/Game_local.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 322 | 12 | 20 | 69 |
 | SDK delta | [src/game/Game_local.h](../../src/game/Game_local.h) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 90 | 1 | 2 | 321 |
 | SDK delta | [src/game/Game_network.cpp](../../src/game/Game_network.cpp) | [systems](jkx-systems-source-inventory.md) | Crosswalk reference | 139 | 1 | 2 | 0 |
 | SDK delta | [src/game/IK.cpp](../../src/game/IK.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 28 | 5 | 3 | 0 |
@@ -1177,7 +1177,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | SDK delta | [src/game/anim/Anim.cpp](../../src/game/anim/Anim.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 61 | 2 | 1 | 24 |
 | SDK delta | [src/game/anim/Anim.h](../../src/game/anim/Anim.h) | [player](jkx-player-source-inventory.md) | Unreviewed inline definitions | 17 | 0 | 5 | 137 |
 | SDK delta | [src/game/anim/Anim_Blend.cpp](../../src/game/anim/Anim_Blend.cpp) | [player](jkx-player-source-inventory.md) | Crosswalk reference | 205 | 8 | 14 | 9 |
-| SDK delta | [src/game/bots/Bot.cpp](../../src/game/bots/Bot.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 202 | 3 | 8 | 30 |
+| SDK delta | [src/game/bots/Bot.cpp](../../src/game/bots/Bot.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 202 | 3 | 9 | 30 |
 | SDK delta | [src/game/client/ClientEffect.cpp](../../src/game/client/ClientEffect.cpp) | [presentation](jkx-presentation-source-inventory.md) | Crosswalk reference | 25 | 4 | 1 | 0 |
 | SDK delta | [src/game/client/ClientEffect.h](../../src/game/client/ClientEffect.h) | [presentation](jkx-presentation-source-inventory.md) | Unreviewed inline definitions | 9 | 0 | 2 | 10 |
 | SDK delta | [src/game/client/ClientMoveable.h](../../src/game/client/ClientMoveable.h) | [systems](jkx-systems-source-inventory.md) | Unreviewed inline definitions | 2 | 0 | 1 | 17 |

@@ -1246,10 +1246,10 @@ Declaration, data table or other file-level reference.
 |---:|---|---|
 | 1393 | [`idGameLocal::SaveGame`](../../src/game/Game_local.cpp#L1393) | Calls [`jkxWeaponSaber::StorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp#L1542) |
 | 3305 | [`idGameLocal::InitFromSaveGame`](../../src/game/Game_local.cpp#L3305) | — |
-| 5277 | [`idGameLocal::MenuFrame`](../../src/game/Game_local.cpp#L5277) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L3278) |
-| 5285 | [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5285) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L3278) |
-| 8963 | [`idGameLocal::RadiusDamage`](../../src/game/Game_local.cpp#L8963) | — |
-| 12622 | [`idGameLocal::HitScan`](../../src/game/Game_local.cpp#L12622) | Calls [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3249) |
+| 5286 | [`idGameLocal::MenuFrame`](../../src/game/Game_local.cpp#L5286) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L3278) |
+| 5294 | [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5294) | Calls [`jkxSaberMoveController::ResolveContacts`](../../src/game/jkx/weapon/SaberMoveController.cpp#L3278) |
+| 8972 | [`idGameLocal::RadiusDamage`](../../src/game/Game_local.cpp#L8972) | — |
+| 12631 | [`idGameLocal::HitScan`](../../src/game/Game_local.cpp#L12631) | Calls [`jkxJedi::DodgeEvasion`](../../src/game/jkx/ai/Jedi.cpp#L3249) |
 
 ### [src/game/Player.cpp](../../src/game/Player.cpp)
 
@@ -2246,7 +2246,7 @@ Declaration, data table or other file-level reference.
 | 22681 | [`ExportJK2KylePresentation`](../../src/tools/q3converter/Q3Convert.cpp#L22681) | — |
 | 22999 | [`ExportJK2PlayerBowcaster`](../../src/tools/q3converter/Q3Convert.cpp#L22999) | — |
 | 23866 | [`ExportJK2PlayerDisruptor`](../../src/tools/q3converter/Q3Convert.cpp#L23866) | — |
-| 24711 | [`ConvertWithNamespace`](../../src/tools/q3converter/Q3Convert.cpp#L24711) | Calls [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L22213), [`ExportJK2JediHilts`](../../src/tools/q3converter/Q3Convert.cpp#L22468) |
+| 24763 | [`ConvertWithNamespace`](../../src/tools/q3converter/Q3Convert.cpp#L24763) | Calls [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp#L22213), [`ExportJK2JediHilts`](../../src/tools/q3converter/Q3Convert.cpp#L22468) |
 
 ### [src/tools/q3converter/Q3Icarus.cpp](../../src/tools/q3converter/Q3Icarus.cpp)
 

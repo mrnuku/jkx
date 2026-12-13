@@ -112,7 +112,7 @@ bool jkxBotPersonality::PassLovedOneCheck( int slot, int other ) {
 
 void jkxBotPersonality::BotDoChat( int slot, const char *group, int subject, int alternate, bool always ) {
 	const idDict *profile = Find( ClientName( slot ) );
-	if ( !profile || !profile->GetBool( "chatability" ) || chatTime ||
+	if ( !bot_chat.GetInteger( ) || !profile || !profile->GetBool( "chatability" ) || chatTime ||
 		 ( !always && gameLocal.random.RandomInt( 10 ) >= profile->GetInt( "chatfrequency", "5" ) ) ) {
 		return;
 	}
