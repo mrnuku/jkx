@@ -14,6 +14,7 @@ static void UseInventoryItem( jkxMultiplayerPlayer &self, jkxBot &state, bool vi
 		return;
 	}
 	if ( ( ps.medpac && self.health <= 50 && state.RequestImpulse( cmd, jkx::useBactaImpulse ) ) ||
+		 ( self.HasSeeker( ) && visible && state.RequestImpulse( cmd, jkx::useSeekerImpulse ) ) ||
 		 ( ps.sentry && visible && !ps.sentryDeployed && state.RequestImpulse( cmd, jkx::useSentryImpulse ) ) ) {
 		state.useTime = gameLocal.time + 1000;
 	}

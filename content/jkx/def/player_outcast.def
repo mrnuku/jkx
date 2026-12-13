@@ -184,3 +184,22 @@ entityDef toss_ammo_detpack {
 	"spin" "0"
 	"tossSlot" "11"
 }
+
+entityDef seeker_mp {
+ "spawnclass" "jkxSeekerDrone"
+ "model" "models/items/remote.lwo"
+ "networkSync" "1"
+ "snd_fire" "bryar_primary"
+ "def_projectile" "seeker_projectile_mp"
+}
+
+entityDef seeker_projectile_mp {
+ "inherit" "pas_projectile_mp"
+ "velocity" "2000 0 0"
+ "def_damage" "seeker_damage_mp"
+}
+
+entityDef seeker_damage_mp {
+ "inherit" "pas_damage_mp"
+ "damage" "15"
+}
