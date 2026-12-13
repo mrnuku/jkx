@@ -510,3 +510,7 @@ The 4083 measured server ticks and initial join produced 15 pickup records, nine
 ## Imperial Labs ordered traversal
 
 A 30-second four-bot run with the connected 720p client (Desann, Tavion, Reelo, Chiss) checked 84 adjacent steps, six shortcuts, 68 route resumptions and one destination touch. Slot 1 followed 101 to 98 in reverse order, took the authored link to 89 at 28000 ms, stepped to 88 then 87, and touched at 31728 ms from 29.09 units. It proceeded to 86 during the item cooldown. The native policy checks cover both endpoints, one-way flags and the rank threshold above 64 units of rise. The map contains no annotated Force jump.
+
+## Imperial Labs blocked-route regression
+
+The 40-second four-bot observation on the staged JKX module recorded 151 ordered legs, ten shortcuts and 17 pickup records. One shield field spawned but no waypoint drop was recorded. This run exercises ordinary steering with visibility checks active. It cannot establish shield interception or recovery after a timeout. The native combat policy fixture covers timestamp boundaries, shield classification, sight renewal and waiting for moving platforms.
