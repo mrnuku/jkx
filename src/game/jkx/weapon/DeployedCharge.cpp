@@ -25,6 +25,53 @@ void jkxDeployedCharge::Restore( idRestoreGame *savefile ) {
 	beamValid = false;
 }
 
+void jkxDeployedCharge::TraceMount( ) const {
+	if ( g_debugWeapon.GetBool( ) ) {
+		gameLocal.Printf( "JKX_MOUNT spawn=%d armed=%d origin=(%s) axis=(%s)\n", gameLocal.GetSpawnId( this ), armedAt,
+						  GetPhysics( )->GetOrigin( ).ToString( 3 ), GetPhysics( )->GetAxis( ).ToString( 3 ) );
+	}
+}
+
+void jkxDeployedCharge::WriteToSnapshot( idBitMsgDelta &msg ) const {
+	idProjectile::WriteToSnapshot( msg );
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) {
+		return;
+	}
+	msg.WriteBits( state == STUCK, 1 );
+	if ( state == STUCK ) {
+		// Native particle snapshots carry the world origin but only a master-relative axis.
+		const idCQuat mount = GetPhysics( )->GetAxis( ).ToCQuat( );
+		msg.WriteLong( armedAt );
+		msg.WriteFloat( mount.x );
+		msg.WriteFloat( mount.y );
+		msg.WriteFloat( mount.z );
+	}
+}
+
+void jkxDeployedCharge::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	const bool mounted = state == STUCK;
+	idProjectile::ReadFromSnapshot( msg );
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP || msg.IsReadOverflowed( ) || !msg.ReadBits( 1 ) ) {
+		return;
+	}
+	const int deadline = msg.ReadLong( );
+	idCQuat	  mount;
+	mount.x = msg.ReadFloat( );
+	mount.y = msg.ReadFloat( );
+	mount.z = msg.ReadFloat( );
+	if ( msg.IsReadOverflowed( ) || state != STUCK ) {
+		return;
+	}
+	armedAt		  = deadline;
+	applyRotation = false;
+	GetPhysics( )->SetAxis( mount.ToMat3( ) );
+	GetPhysics( )->PutToRest( );
+	UpdateVisuals( );
+	if ( !mounted ) {
+		TraceMount( );
+	}
+}
+
 bool jkxDeployedCharge::ActiveDeployment( ) const {
 	return !IsHidden( ) && ( state == LAUNCHED || state == STUCK );
 }
@@ -93,6 +140,9 @@ int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
 }
 
 bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) {
+	if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		return idProjectile::Collide( collision, velocity, hitTeleporter );
+	}
 	idEntity *hit = collision.c.entityNum >= 0 && collision.c.entityNum < ENTITYNUM_MAX_NORMAL
 						? gameLocal.entities[ collision.c.entityNum ]
 						: NULL;
@@ -124,6 +174,9 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 		contact.endpos	= tripMine ? collision.c.point + normal * CM_CLIP_EPSILON : collision.endpos + normal * 2.0f;
 		Stick( contact, hit, velocity.ToNormal( ) );
 		armedAt = gameLocal.time + 1000;
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+			TraceMount( );
+		}
 		GetPhysics( )->SetContents( CONTENTS_BODY );
 		if ( GetPhysics( )->GetClipModel( ) != NULL ) {
 			GetPhysics( )->GetClipModel( )->SetOwner( this );

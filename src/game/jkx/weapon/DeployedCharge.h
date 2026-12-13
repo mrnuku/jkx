@@ -10,6 +10,8 @@ public:
 	void Restore( idRestoreGame *savefile );
 	bool Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) override;
 	void Think( ) override;
+	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
+	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void Present( ) override;
 	void Hide( ) override;
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
@@ -20,6 +22,7 @@ public:
 	static int DetonateDetPacks( idEntity *owner );
 
 private:
+	void TraceMount( ) const;
 	bool ActiveDeployment( ) const;
 	bool CheckProximity( const idVec3 &start );
 	bool TraceLaserTrap( const idVec3 &start );

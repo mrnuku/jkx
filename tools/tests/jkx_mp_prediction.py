@@ -149,6 +149,21 @@ def check_thermal(log, clients):
 
 def check_deployment(log, path, observer):
     check_thermal(log, (path, observer))
+    mount = r"JKX_MOUNT spawn=(\d+) armed=(\d+) origin=\(([^)]+)\) axis=\(([^)]+)\)"
+    expected = re.findall(mount, log.read_text(errors="replace"))
+    if len(expected) != 3 or len({key for key, *_ in expected}) != 3:
+        raise RuntimeError(f"Expected three distinct server mounts, saw {expected}")
+    for client in (path, observer):
+        if client is None:
+            continue
+        data = client.read_text(errors="replace")
+        actual = re.findall(mount, data)
+        if "JKX_DEPLOY_STUCK" in data or len(actual) != len(expected):
+            raise RuntimeError(f"Local collision or wrong mount count on {client}: {actual}")
+        for sent, seen in zip(sorted(expected), sorted(actual), strict=True):
+            if sent[:3] != seen[:3] or any(abs(float(a) - float(b)) > 0.001
+                                           for a, b in zip(sent[3].split(), seen[3].split(), strict=True)):
+                raise RuntimeError(f"Mount mismatch on {client}: {sent} / {seen}")
     slot = int(observer is not None)
     weapons = [("9", "0", "9"), ("9", "1", "8"), ("11", "0", "4"), ("10", "0", "4"), ("10", "1", "3")]
     cues = [(name, mode) for name in ("thermal", "detpack", "tripmine") for mode in ("0", "1")]
