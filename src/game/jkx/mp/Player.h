@@ -74,6 +74,8 @@ public:
 	int KnockDown( );
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
+	bool CanSaberJump( ) const;
+	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
 
@@ -162,6 +164,8 @@ private:
 	bool				   hasDetPackPlanted  = false;
 	int					   detPackCommandTime = 0;
 	jkx::predictionState_t predicted;
+	int					   saberLaunchTime	   = -1;
+	idVec3				   saberLaunchVelocity = vec3_origin;
 	bool				   rejectedJump = false;
 	bool				   rejectedShot = false;
 	void RejectFirstInput( const usercmd_t &cmd );

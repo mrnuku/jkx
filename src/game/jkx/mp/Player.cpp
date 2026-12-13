@@ -186,6 +186,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	localSequence			  = 0;
 	dangerTime				  = 0;
 	wasHidden				  = false;
+	saberLaunchTime			  = -1;
 	pendingTraces.Clear( );
 	saberIdleWound			  = 0;
 	saberAttackWound		  = 0;
@@ -265,6 +266,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
 	const int snapshotTime = msg.ReadLong( );
 	if ( life != predicted.life || health <= 0 || spectating || !IsLocalClient( ) ) {
+		saberLaunchTime = -1;
 		pendingTraces.Clear( );
 	}
 	while ( pendingTraces.Num( ) && pendingTraces[ 0 ].time <= snapshotTime ) {
@@ -945,6 +947,30 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 }
 
+bool jkxMultiplayerPlayer::CanSaberJump( ) const {
+	return predicted.jumpMove == jkx::jumpMove_t::None && !jkx::KnockedDown( predicted.hand ) &&
+		   !predicted.flight.rank && !predicted.lifted && health > 0 && !spectating;
+}
+
+void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity ) {
+	idPhysics *physics = GetPhysics( );
+	physics->SetLinearVelocity( velocity );
+	if ( move != jkx::LS_A_LUNGE ) {
+		predicted.jumpStart	 = physics->GetOrigin( ) * -physics->GetGravityNormal( );
+		predicted.jumping	 = false;
+		predicted.levitating = false;
+		predicted.jumpMove	 = jkx::jumpMove_t::None;
+	}
+	if ( gameLocal.isNewFrame ) {
+		saberLaunchTime		= gameLocal.time;
+		saberLaunchVelocity = velocity;
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_SABER_LAUNCH slot=%d time=%d move=%d velocity=%.1f,%.1f,%.1f\n", entityNumber,
+							  gameLocal.time, int( move ), velocity.x, velocity.y, velocity.z );
+		}
+	}
+}
+
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin ) {
 	if ( gameLocal.isClient && !IsLocalClient( ) ) {
 		return;
@@ -959,13 +985,13 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		predicted.jumping	 = false;
 		predicted.levitating = false;
 	}
-	// Weapon presentation runs only once. Reapply the lunge impulse after
-	// replaying physics on its original command without replaying the cue.
-	if ( gameLocal.isClient && !gameLocal.isNewFrame && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+	// Use the original command's launch instead of tracing a moving opponent again.
+	if ( gameLocal.isClient && !gameLocal.isNewFrame && saberLaunchTime == gameLocal.time && weapon &&
+		 weapon->IsType( jkxWeaponSaber::Type ) && health > 0 && !spectating ) {
 		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
-		if ( moves.Current( ) == jkx::LS_A_LUNGE && moves.StartTime( ) == gameLocal.time && health > 0 &&
-			 !spectating ) {
-			physics.SetLinearVelocity( idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * jkx::saberLungeSpeed );
+		if ( moves.StartTime( ) == saberLaunchTime && moves.Current( ) >= jkx::LS_A_LUNGE &&
+			 moves.Current( ) <= jkx::LS_A_FLIP_SLASH ) {
+			LaunchSaberAttack( moves.Current( ), saberLaunchVelocity );
 		}
 	}
 	if ( d_predictionLog.GetBool( ) ) {

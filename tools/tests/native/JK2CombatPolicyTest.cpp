@@ -1183,6 +1183,16 @@ static bool CheckSaberThrow( ) {
 	return true;
 }
 
+static_assert( jkx::SaberJumpAttack( 2, jkx::LS_READY, 0, false, 127, 0, 101 ) );
+static_assert( !jkx::SaberJumpAttack( 2, jkx::LS_READY, 0, false, 127, 0, 100 ) );
+static_assert( !jkx::SaberJumpAttack( 2, jkx::LS_READY, 0, true, 127, 127, 150 ) );
+static_assert( jkx::SaberJumpAttack( 2, jkx::LS_A_T2B, 499, true, -127, 0, 0 ) );
+static_assert( !jkx::SaberJumpAttack( 2, jkx::LS_A_T2B, 500, true, 127, 0, 0 ) );
+static_assert( !jkx::SaberJumpAttack( 3, jkx::LS_A_T2B, 1, true, 0, 0, 0 ) );
+static_assert( jkx::SaberJumpAttack( 3, jkx::LS_A_T2B, 1, true, 127, 0, 0 ) );
+static_assert( !jkx::SaberJumpAttack( 3, jkx::LS_A_T2B, 1, false, 127, 0, 0 ) );
+static_assert( jkx::SaberFlipSpeed( 50 ) == 400 && jkx::SaberFlipSpeed( -50 ) == 325 &&
+			   jkx::SaberFlipSpeed( -200 ) == 200 );
 static_assert( jkx::RearSaberAttack( 1, true, true ) == jkx::LS_A_BACKSTAB );
 static_assert( jkx::RearSaberAttack( 2, false, true ) == jkx::LS_A_BACK );
 static_assert( jkx::RearSaberAttack( 3, false, true ) == jkx::LS_A_BACK );

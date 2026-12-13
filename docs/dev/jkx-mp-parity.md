@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## JK2MP aerial attacks
+
+Before the change the strong leap and rising medium flip gave ordinary overhead cuts at 11168 and 20736 ms. With 100 ms latency, 10 ms jitter and 2% loss the staged Pit MP fixture observed a rising flip slash at 20352–22302 and a mid-cut flip stab at 20512–22446. Both reached Z 293.14 after 496 ms and returned to 192.25. The other client saw the corresponding clips. Strong leap ran from 11200 to 12667, reached Z 244.75 after 352 ms and continued off the platform to Z 8.25. Empty forward space retained the normal cut. All four passed, with a largest baseline of 3055/4096 bits. Five native suite checks passed. The staged Classic SP input smoke recorded 27 fresh captures across Yavin1b, Pit2, Kejim Post and Pit. These cases measure selection and motion, leaving aerial damage against moving targets unqualified.
+
 ## Grounded saber special movement
 
 The initial fast crouched forward probe played BOTH_A1_T__B_. It now plays BOTH_LUNGE2_B__T_. At 100 ms latency the server and client ran it from 11088 to 11855, switching forward from 127 at 11344 to zero at 11360. Y changed from −1117.5 to −1089.7 with Z 192.25. At 150 ms all logged new-frame Y and Z samples matched during 11440–12207. Both runs used 10 ms jitter and 2% loss. The two-client crouched and fast rear probes at 100 ms matched start and end times and recorded suppressed movement throughout their active intervals. Native checks exercise the 500 ms boundary and unchanged ordinary inputs. All five JKX checks passed. The staged Classic SP input smoke entered Yavin1b, Pit2, Kejim Post and Pit, producing 27 fresh captures. This verifies map and UI operation, leaving detailed SP combat outside the smoke.
