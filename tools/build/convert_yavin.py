@@ -693,7 +693,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -873,6 +873,54 @@ def main():
         run("academy-pistol", CONVERT + ["skeletal-skin", str(base),
                                          "models/weapons2/blaster_pistol/blaster_pistol_w.glm",
                                          "*default", "-", "academy_pistol"])
+        return
+    if args.step == "character-bindings":
+        # Refresh only generated declarations. Maps and baked products have other owners.
+        for task, filename in (("jaden", "yavin1-published.json"), ("cast", "yavin-cast.json")):
+            receipt = ROOT / ".tmp/jkx" / filename
+            previous = json.loads(receipt.read_text())
+            keys = campaign_assets(base, run, task)
+            for key in keys:
+                dest = RUNTIME / "jkx" / key
+                if dest.resolve() != dest or sha256(dest.read_bytes()).hexdigest() != previous.get(key):
+                    raise FileExistsError(dest)
+            promote_scene(PROFILE / "jkx", RUNTIME / "jkx", keys, previous, receipt)
+        return
+    if args.step == "characters":
+        game = PROFILE / "jkx"
+        installed = RUNTIME / "jkx"
+        receipt = ROOT / ".tmp/jkx/jaden.json"
+        previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+        keys = set()
+        for model in ("jedi_tf", "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_zf"):
+            mesh = f"models/jk3/{model}.md5mesh"
+            if not (game / mesh).exists():
+                run(model, CONVERT + ["skeletal-skin", str(base), f"models/players/{model}/model.glm",
+                                      "models/players/_humanoid/_humanoid.gla", "playerchoice", model, "actor-fill"])
+            profile = f"def/jk3_character_{model}.def"
+            if not (game / profile).exists():
+                campaign_assets(base, run, "character", model)
+            keys.update((mesh, profile, f"def/jk3_sight_{model}.def", f"models/jk3/{model}.q3anims",
+                         f"skins/jk3/{model}.skin", f"materials/jk3/{model}_slots.mtr"))
+            for folder in ("materials", "textures"):
+                for path in (game / folder / "jk3").glob(f"{model}_part_*"):
+                    for asset in ([path] if path.is_file() else path.rglob("*")):
+                        if asset.is_file():
+                            keys.add(asset.relative_to(game).as_posix())
+            index = (game / f"models/jk3/{model}.q3anims").read_text().strip().strip('"')
+            if not re.fullmatch(r"models/jk3/anims/[\w]+/clips", index):
+                raise ValueError(index)
+            if (game / index).exists():
+                keys.update(p.relative_to(game).as_posix() for p in (game / index).parent.iterdir() if p.is_file())
+            else:
+                require_file(installed / index)
+        for key in keys:
+            require_file(game / key)
+            dest = installed / key
+            if dest.resolve() != dest or (dest.exists() and sha256(dest.read_bytes()).hexdigest() != previous.get(key)
+                                          and dest.read_bytes() != (game / key).read_bytes()):
+                raise FileExistsError(dest)
+        promote_scene(game, installed, sorted(keys), previous, receipt)
         return
     if args.step == "actors":
         for model, actor in (("jedi_hm", "jaden"), ("reborn", "academy_reborn")):
