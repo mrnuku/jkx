@@ -1356,12 +1356,11 @@ void jkxWeaponSaber::InterruptMoveForForceThrow( ) {
 	SetState( "Idle", 0 );
 }
 
-// PM_WeaponLightsaber commits the ordinary cut at windup. No later button
-// state is needed for this step. Leave chaining and contact to server snapshots.
 // An earlier replay may have advanced the windup before the movement
 // command reached this client. Only relinquish our own speculative leg pose.
 bool jkxWeaponSaber::RemoteStrikeReleasesLegs( const usercmd_t &cmd ) const {
-	return owner && actorAttack && remoteWindupStart >= 0 && gameLocal.time == saberMoves.StartTime( ) &&
+	return owner && actorAttack &&
+		   jkx::SaberLegCommand( gameLocal.time, remoteWindupStart, saberMoves.StartTime( ), remoteFullWindup ) &&
 		   ( cmd.forwardmove || cmd.rightmove || cmd.upmove ) &&
 		   saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE &&
 		   !jkxSaberMoveController::FullBody( saberMoves.Current( ), moveStyle ) &&
@@ -1369,12 +1368,15 @@ bool jkxWeaponSaber::RemoteStrikeReleasesLegs( const usercmd_t &cmd ) const {
 		   owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) == actorAttack;
 }
 
+// PM_WeaponLightsaber commits the ordinary cut at windup. No later button
+// state is needed for this step. Leave chaining and contact to server snapshots.
 void jkxWeaponSaber::AdvanceRemoteWindup( ) {
 	if ( !owner || flight != FLIGHT_HELD || !owner->spawnArgs.GetBool( "saber_active", "1" ) || wsfl.lowerWeapon ||
 		 saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START || !actorAttack ||
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ) {
 		return;
 	}
+	const bool fullWindup = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) == actorAttack;
 	const int start = jkx::SaberStrikeTick( saberMoves.EndTime( ), gameLocal.time, gameLocal.GetMSec( ) );
 	if ( !start ) {
 		return;
@@ -1385,6 +1387,7 @@ void jkxWeaponSaber::AdvanceRemoteWindup( ) {
 		return;
 	}
 	remoteWindupStart  = windup;
+	remoteFullWindup   = fullWindup;
 	const int duration = saberMoves.EndTime( ) - saberMoves.StartTime( );
 	saberMoves.RestoreMove( next, start, start + duration, saberMoves.ChainCount( ) );
 	const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
