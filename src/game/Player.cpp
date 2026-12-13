@@ -12397,7 +12397,7 @@ void idPlayer::PerformImpulse( int impulse ) {
 		}
 	}
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse >= JK2_FORCE_PUSH_IMPULSE &&
-		 impulse <= jkx::useSentryImpulse ) {
+		 impulse <= jkx::useSeekerImpulse ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->PredictImpulse( impulse );
 		return;
 	}
