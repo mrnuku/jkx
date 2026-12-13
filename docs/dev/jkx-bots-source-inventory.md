@@ -18,6 +18,14 @@ Scope is the server bot client. Neither campaign Jedi nor stormtrooper AI produc
 
 Before importing routes, the staged dedicated server on `jk2/ffa_raven` generated 3,089 nodes and 21,092 links in one connected component. With `bot_minPlayers 2` Voss and Marsh joined at skill 3 and both changed position in authoritative movement samples. This establishes movement only. The retail archive contains a separate 214-point trail.
 
+### Editable bot trail
+
+[Stage the exported arena](../../tools/build/stage_jk2_arena.py) with `python tools/build/stage_jk2_arena.py --retail-base "<Outcast>/GameData/base" ffa_raven --bake "<Quake 4>" --x <secondary-x>`. The optional bake uses the configured Windows development runtime, dmap and one bounce at surface light level 3. MP bots generate their own navmesh. The initial import reads the highest priority retail `botroutes/<arena>.wnt` alongside the verified BSP. Subsequent runs respect the map's `bot_levelFlags` marker, including deletion of the entire trail.
+
+In NetRadiant open `maps/jk2/ffa_raven.map` and select a green `bot_waypoint`. The point origin is Raven player height (24 units above the floor). Follow `target` for the main chain. To insert a point, redirect its predecessor to the new name and set the new point's target to the old successor. Leave the final target empty. Numbered targets are directed shortcuts. `forceJumpN` preserves an annotated link. Distances are derived from the edited coordinates. Set bit 65536 of `flags` and a positive `weight` for an idle destination.
+
+Imperial Labs imported 214 points, 213 successive links, 282 directed shortcuts and ten weighted destinations. Level flags 3 disable looking ahead for view angles and suppress enemy selection during fallback in Raven. Storing those flags and shortcut links alone gives no behavior credit. [Import checks](../../tools/tests/jkx_bot_waypoints.py) cover links, malformed references, duplicate names and edits. The map compiled with 507 interior leaves.
+
 <!-- variants -->
 ## Four-way source candidates
 
