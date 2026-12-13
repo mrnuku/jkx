@@ -68,7 +68,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 347 | 225.17 | 29.5 | 0 | 1.5 | 90.83 | 53 | 0 | 0 | 0 |
-| JK2MP | 284 | 90.5 | 62.5 | 15 | 0 | 116 | 54.5 | 0 | 0 | 0 |
+| JK2MP | 284 | 90.5 | 62.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 355 | 20 | 2 | 2 | 1 | 330 | 16 | 0 | 0 | 0 |
 | JK3MP | 413 | 0 | 0 | 12 | 0 | 401 | 0 | 0 | 0 | 0 |
 
@@ -250,7 +250,7 @@ rule — Select enemies while respecting concealment and relationships
 decision — Advance through waypoints and recover after losing the route
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`WPConstantRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263), [`WPTouchRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1357), [`GetIdealDestination`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3467), [`BotFallbackNavigation`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4826) → [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L206). decision partial. Retain the final item across shortcut legs. A touch below 32 units delays reacquisition by 3500 ms. A directional trail failure delays it by 10000 ms. Hazard escape and full trail traversal remain open.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`WPConstantRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263), [`WPTouchRoutine`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1357), [`GetIdealDestination`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3467), [`BotFallbackNavigation`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4826) → [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L206). decision partial. Retain the final item across shortcut legs. A touch below 32 units delays reacquisition by 3500 ms. A directional trail failure delays it by 10000 ms. Hazard escape and full trail traversal remain open. [Fixture](../../tools/tests/jkx_mp_bots.py) [decision recorded · e63e3248a](jkx-mp-parity.md#imperial-labs-destination-lifetime)
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`WPConstantRoutine`](../../references/OpenJK/codemp/game/ai_main.c#L1384), [`WPTouchRoutine`](../../references/OpenJK/codemp/game/ai_main.c#L1476), [`GetIdealDestination`](../../references/OpenJK/codemp/game/ai_main.c#L3673), [`BotFallbackNavigation`](../../references/OpenJK/codemp/game/ai_main.c#L5064) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
