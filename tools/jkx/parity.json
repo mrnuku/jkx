@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "baseline": "4656b782f",
+  "retail": {"jk2sp":"260c59c2","jk2mp":"85f5846","jk3sp":"260c59c2","jk3mp":"260c59c2"},
+  "approvedScope": {},
+  "previous": {},
+  "responsibilities": [
+    {
+      "id": "bots.idle", "weight": 2, "area": "bots",
+      "outcomes": {"goal":"Select the reachable weighted idle destination", "items":"Honor possession and camper eligibility"},
+      "variants": {
+        "jk2sp": {"excluded":"SP companions use NPC decisions, outside MP bot idle selection.", "reference":"jkx-bots-source-inventory.md#outcast-mp-bot-dispatch"},
+        "jk3sp": {"excluded":"SP companions use NPC decisions, outside MP bot idle selection.", "reference":"jkx-bots-source-inventory.md#outcast-mp-bot-dispatch"},
+        "jk2mp": {
+          "source":["game/ai_main.c:GetBestIdleGoal"], "classification":"specialized",
+          "reviewed":["game/ai_main.c:GetBestIdleGoal"],
+          "owner":"src/game/jkx/jk2mp/BotRoute.cpp:GetBestIdleGoal",
+          "reference":"jkx-bots-source-inventory.md#first-jk2mp-idle-destination-implementation",
+          "status":{"goal":"implemented","items":"missing"},
+          "gameplay":{"goal":"recorded"}, "revision":"2553c3136",
+          "evidence":"jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13",
+          "notes":"FFA Raven selected index 87 four times. Item possession and camper checks remain open."
+        },
+        "jk3mp": {
+          "source":["game/ai_main.c:GetBestIdleGoal"], "classification":"unresolved",
+          "reference":"jkx-bots-source-inventory.md#four-way-source-candidates",
+          "status":{"goal":"missing","items":"missing"},
+          "notes":"The Outcast route policy is disabled for Academy. Compare callers before sharing it."
+        }
+      }
+    },
+    {
+      "id":"player.force-jump", "weight":2, "area":"player",
+      "outcomes":{"ascent":"Extend held ascent at the selected rank","restrictions":"Apply variant-specific eligibility and interruption rules"},
+      "variants":{
+        "jk2sp":{
+          "source":["game/bg_pmove.cpp:PM_CheckJump"], "classification":"specialized",
+          "reviewed":["game/bg_pmove.cpp:PM_CheckJump"],
+          "owner":"src/game/jkx/gamesys/ForceJump.inl:ExtendForceJump",
+          "reference":"jkx-sp-parity.md#player-force-jump-and-elevated-landing",
+          "status":{"ascent":"implemented","restrictions":"partial"},
+          "gameplay":{"ascent":"recorded"}, "revision":"20583a745",
+          "evidence":"jkx-sp-parity.md#player-force-jump-and-elevated-landing",
+          "fixture":"tools/tests/force_jump_runtime.py",
+          "notes":"Pit measured four rank heights. Audit the remaining interruption cases separately."
+        },
+        "jk2mp":{
+          "source":["game/bg_pmove.c:PM_CheckJump"], "classification":"specialized",
+          "reviewed":["game/bg_pmove.c:PM_CheckJump"],
+          "owner":"src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::CheckGroundJump",
+          "reference":"jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "status":{"ascent":"implemented","restrictions":"partial"},
+          "gameplay":{"ascent":"recorded"}, "revision":"2553c3136",
+          "evidence":"jkx-mp-parity.md#ranked-saber-flight-and-held-jump",
+          "fixture":"tools/tests/jkx_mp_prediction.py",
+          "notes":"Server and owner exercised ranks 1–3. Mode restrictions remain open."
+        },
+        "jk3sp":{"source":["game/bg_pmove.cpp:PM_CheckJump"],"classification":"unresolved","reference":"jkx-player-source-inventory.md#four-way-source-candidates","status":{"ascent":"open","restrictions":"open"},"notes":"Compare Academy acrobatics and jump gates."},
+        "jk3mp":{"source":["game/bg_pmove.c:PM_CheckJump"],"classification":"unresolved","reference":"jkx-player-source-inventory.md#four-way-source-candidates","status":{"ascent":"open","restrictions":"open"},"notes":"Review prediction and vehicle restrictions."}
+      }
+    },
+    {
+      "id":"saber.contact", "weight":3, "area":"saber",
+      "outcomes":{"damage":"Apply a held blade hit to a player","timing":"Match all damage and reaction windows"},
+      "variants":{
+        "jk2sp":{
+          "source":["game/wp_saber.cpp:WP_SaberDamageTrace","game/wp_saber.cpp:WP_SaberApplyDamage"],"classification":"common",
+          "reviewed":["game/wp_saber.cpp:WP_SaberDamageTrace","game/wp_saber.cpp:WP_SaberApplyDamage"],
+          "owner":"src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
+          "reference":"jkx-sp-parity.md#player-saber-contact-in-pit",
+          "status":{"damage":"implemented","timing":"partial"},
+          "gameplay":{"damage":"recorded"},"revision":"20583a745","evidence":"jkx-sp-parity.md#player-saber-contact-in-pit",
+          "notes":"Pit recorded player health losses. Shared damage delivery leaves window parity separate."
+        },
+        "jk2mp":{
+          "source":["game/w_saber.c:CheckSaberDamage"],"classification":"common",
+          "reviewed":["game/w_saber.c:CheckSaberDamage"],
+          "owner":"src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
+          "reference":"jkx-jk2mp-crosswalk.md#gameplay-implications",
+          "status":{"damage":"implemented","timing":"partial"},
+          "gameplay":{"damage":"recorded"},"revision":"2553c3136","evidence":"jkx-mp-parity.md#free-for-all-saber-contact",
+          "notes":"Server and victim both reached 74 HP. Speculative reactions can precede correction."
+        },
+        "jk3sp":{"source":["game/wp_saber.cpp:WP_SaberDamageTrace","game/wp_saber.cpp:WP_SaberApplyDamage"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md#four-way-source-candidates","status":{"damage":"open","timing":"open"},"notes":"Separate dual and staff contact rules from single saber evidence."},
+        "jk3mp":{"source":["game/w_saber.c:CheckSaberDamage"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md#four-way-source-candidates","status":{"damage":"open","timing":"open"},"notes":"Review authoritative multi-blade contact and prediction."}
+      }
+    },
+    {
+      "id":"saber.guard-clip", "weight":1, "area":"saber",
+      "outcomes":{"clip":"Represent guarding with a collision volume"},
+      "variants":{
+        "jk2mp":{"source":["game/w_saber.c:WP_SaberInitBladeData"],"classification":"native","owner":"src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::UpdateGuardClip","reference":"jkx-jk2mp-crosswalk.md","status":{"clip":"implemented"},"notes":"Q4 guard clip replaces the hidden server entity. No credit for parry decisions."},
+        "jk2sp":{"source":["game/wp_saber.cpp:WP_SaberInitBladeData"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md","status":{"clip":"open"},"notes":"Verify guard lifetime independently of MP."},
+        "jk3sp":{"source":["game/wp_saber.cpp:WP_SaberInitBladeData"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md","status":{"clip":"open"},"notes":"Review per-blade guard lifetime."},
+        "jk3mp":{"source":["game/w_saber.c:WP_SaberInitBladeData"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md","status":{"clip":"open"},"notes":"Review replicated guard ownership."}
+      }
+    }
+  ]
+}
