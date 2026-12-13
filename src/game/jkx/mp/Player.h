@@ -195,6 +195,7 @@ public:
 	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
 
 private:
+	friend class jkxHudState;
 	bool				   hasDetPackPlanted  = false;
 	int					   detPackCommandTime = 0;
 	jkx::predictionState_t predicted;

@@ -43,12 +43,24 @@ const char *jkxClassicHud::WeaponHudIcon( const idDict &definition ) {
 }
 
 bool jkxClassicHud::ClassicHudActive( ) {
-	return gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && idStr::Icmp( cg_hudStyle.GetString( ), "classic" ) == 0;
+	return ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ||
+			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) &&
+		   idStr::Icmp( cg_hudStyle.GetString( ), "classic" ) == 0;
+}
+
+bool jkxClassicHud::MultiplayerActive( ) {
+	return gameLocal.isMultiplayer && ClassicHudActive( );
 }
 
 void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
 									const idEntity *boss ) {
 	if ( !ClassicHudActive( ) ) {
+		return;
+	}
+	if ( MultiplayerActive( ) ) {
+		if ( !datapad ) {
+			DrawHUDJK2( player, selected, switchTime, false, NULL );
+		}
 		return;
 	}
 	if ( !datapad && player.objectiveSystem && player.spawnArgs.GetBool( "pending_objective_notice" ) ) {

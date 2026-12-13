@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/weapon/SaberClash.h"
+#include "jkx/hud/ClassicHud.h"
 #include "gamesys/ScriptedDepthOfField.h"
 #include "gamesys/CinematicDepthOfField.h"
 #include "VRWristDisplay.h"
@@ -774,10 +775,11 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	}
 
 	const bool firstPersonEffects = !pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay;
-	const bool thirdPersonHud	  = pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay &&
-									hud != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic &&
-									gameLocal.GetCamera( ) == NULL && player->GetPrivateCameraView( ) == NULL &&
-									gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
+	const bool thirdPersonHud =
+		pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay && hud != NULL &&
+		!gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && player->GetPrivateCameraView( ) == NULL &&
+		gameLocal.world != NULL &&
+		( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || jkxClassicHud::MultiplayerActive( ) );
 
 	// draw screen blobs
 	if ( firstPersonEffects ) {
