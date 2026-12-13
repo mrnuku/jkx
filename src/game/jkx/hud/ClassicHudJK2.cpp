@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "ClassicHud.h"
 #include "../mp/Player.h"
+#include "../mp/hud/HudState.h"
 #include "../../vehicle/Vehicle.h"
 #include "../gamesys/ForceBindings.h"
 
@@ -78,7 +79,7 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 	if ( center < 0 ) {
 		return;
 	}
-	if ( !selectingForce && player.objectiveSystem != NULL ) {
+	if ( !gameLocal.isMultiplayer && !selectingForce && player.objectiveSystem != NULL ) {
 		const idDeclEntityDef *weapon  = player.GetWeaponDef( selected );
 		const idDict		  *strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
 		if ( weapon != NULL && strings != NULL ) {
@@ -195,10 +196,16 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft", false, datapad );
 	}
 	jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudright_innerframe", false, datapad );
-	for ( const jk2ForceBinding_t &binding : JK2_FORCE_BINDINGS ) {
-		if ( player.spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
-			ClassicTicks( true, float( GetForcePower( player.spawnArgs ) ) / JK2_FORCE_MAX_ENERGY, datapad );
-			break;
+	const bool mp = MultiplayerActive( );
+	if ( mp && player.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkxHudState state( *static_cast<const jkxMultiplayerPlayer *>( &player ) );
+		ClassicTicks( true, float( state.energy ) / JK2_FORCE_MAX_ENERGY, false );
+	} else {
+		for ( const jk2ForceBinding_t &binding : JK2_FORCE_BINDINGS ) {
+			if ( player.spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
+				ClassicTicks( true, float( GetForcePower( player.spawnArgs ) ) / JK2_FORCE_MAX_ENERGY, datapad );
+				break;
+			}
 		}
 	}
 	if ( player.weapon != NULL ) {
@@ -224,21 +231,23 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 			ClassicNumber( 589, 426, rounds, false, datapad );
 		}
 	}
-	const bool messageLit =
-		!datapad && player.spawnArgs.GetBool( "pending_objective_notice" ) && ( gameLocal.time / 600 ) % 2 == 0;
-	if ( player.objectiveSystem ) {
-		if ( messageLit && !player.objectiveSystem->GetStateBool( "message_lit" ) ) {
-			player.StartSoundShader( declManager->FindSound( "sound/jk2/interface/update" ), SND_CHANNEL_ANY, 0, false,
-									 NULL );
+	if ( !mp ) {
+		const bool messageLit =
+			!datapad && player.spawnArgs.GetBool( "pending_objective_notice" ) && ( gameLocal.time / 600 ) % 2 == 0;
+		if ( player.objectiveSystem ) {
+			if ( messageLit && !player.objectiveSystem->GetStateBool( "message_lit" ) ) {
+				player.StartSoundShader( declManager->FindSound( "sound/jk2/interface/update" ), SND_CHANNEL_ANY, 0,
+										 false, NULL );
+			}
+			player.objectiveSystem->SetStateBool( "message_lit", messageLit );
 		}
-		player.objectiveSystem->SetStateBool( "message_lit", messageLit );
+		if ( messageLit ) {
+			renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
+			jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_on", false, datapad );
+		}
+		renderSystem->SetColor( colorWhite );
+		jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_off", false, datapad );
 	}
-	if ( messageLit ) {
-		renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
-		jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_on", false, datapad );
-	}
-	renderSystem->SetColor( colorWhite );
-	jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_off", false, datapad );
 	if ( !datapad ) {
 		jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudrightframe", false, datapad );
 	}
@@ -249,7 +258,14 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 	if ( boss != NULL && boss->health > 0 ) {
 		DrawClassicHealthMeter( boss->health, player.GetHud( )->GetStateInt( "boss_maxhealth" ), true );
 	}
-	DrawClassicSelector( player, selected, switchTime );
+	if ( !mp || &player == gameLocal.GetLocalPlayer( ) ) {
+		DrawClassicSelector( player, selected, switchTime );
+	}
+	if ( mp ) {
+		renderSystem->SetColor( colorWhite );
+		renderSystem->SetUseUIViewportFor2D( viewport );
+		return;
+	}
 	const int	pickupTime = player.GetHud( )->State( ).GetInt( "pickup_until" ) - gameLocal.time;
 	const char *pickupIcon = player.GetHud( )->State( ).GetString( "itemicon" );
 	if ( pickupTime > 0 && pickupIcon[ 0 ] ) {

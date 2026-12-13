@@ -1,0 +1,19 @@
+#pragma once
+class jkxMultiplayerPlayer;
+
+// A frame-local copy. Never feed presentation values back into replay.
+class jkxHudState {
+public:
+	explicit jkxHudState( const jkxMultiplayerPlayer &view );
+	int	 energy;
+	int	 style;
+	bool speed;
+	bool grip;
+	bool lightning;
+	bool trick;
+	bool medpac;
+	bool binoculars;
+	bool sentry;
+	bool zoom;
+	bool concealed;
+};
