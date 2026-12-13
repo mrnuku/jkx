@@ -12,9 +12,15 @@ struct characterSelection_t {
 	idStr  sex;
 
 	void FromCvars( );
+	void Read( const idDict &args );
+	void Write( idDict &args ) const;
+	void Apply( idEntity &actor ) const;
 	bool Resolve( );
 	idStr SkinName( ) const;
 };
 
+void InitPlayerFromCvars( idEntity &actor );
+void PlayerTint( const idCmdArgs &args );
+void PlayerModel( const idCmdArgs &args );
 bool UsesAcademyCharacter( const idEntity &actor );
 }

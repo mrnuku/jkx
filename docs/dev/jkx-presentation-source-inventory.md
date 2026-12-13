@@ -155,3 +155,5 @@ The JKX package supplies language-specific lowpixel faces for Chinese, Japanese 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
 
 Academy modular skin conversion uses one MD5 mesh per family with per-surface slots. Native skin declarations enumerate head, torso and leg combinations. The final wildcard hides every unused slot. Detached body meshes and low-LOD traces need their own surface visibility review.
+
+Live Yavin1b accepted six non-default combinations and rejected an invalid head. Q4 reported nodraw as an unknown material keyword. Hidden slots now use a zero-stage non-shadowing declaration. Visual recheck required after regeneration.

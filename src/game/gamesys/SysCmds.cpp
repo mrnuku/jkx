@@ -3,6 +3,7 @@
 #pragma hdrstop
 
 #include "../Game_local.h"
+#include "../jkx/jk3sp/Character.h"
 #include "../jkx/hud/ClassicHud.h"
 #include "../jkx/jk2mp/Holdable.h"
 #include "../jkx/weapon/ArsenalPickupPolicy.h"
@@ -1606,6 +1607,10 @@ Cmd_PlayerModel_f
 =================
 */
 void Cmd_PlayerModel_f( const idCmdArgs &args ) {
+	if ( gameLocal.GetLocalPlayer( ) && jkx::UsesAcademyCharacter( *gameLocal.GetLocalPlayer( ) ) ) {
+		jkx::PlayerModel( args );
+		return;
+	}
 	idPlayer	*player;
 	const char *name;
 	idVec3		pos;
@@ -6905,6 +6910,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "removeline",			Cmd_RemoveDebugLine_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"removes a debug line" );
 	cmdSystem->AddCommand( "blinkline",				Cmd_BlinkDebugLine_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"blinks a debug line" );
 	cmdSystem->AddCommand( "listLines",				Cmd_ListDebugLines_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"lists all debug lines" );
+	cmdSystem->AddCommand( "playerTint", jkx::PlayerTint, CMD_FL_GAME, "set Academy character tint" );
 	cmdSystem->AddCommand( "playerModel",			Cmd_PlayerModel_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"sets the given model on the player", idCmdSystem::ArgCompletion_Decl<DECL_MODELDEF> );
 	cmdSystem->AddCommand( "actorFlashlight",		Cmd_Flashlight_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"toggle actor's flashlight", idGameLocal::ArgCompletion_AIName );
 	cmdSystem->AddCommand( "testFlashlight", Cmd_TestFlashlight_f, CMD_FL_GAME|CMD_FL_CHEAT, "set the current single-player weapon flashlight for rendering tests", idCmdSystem::ArgCompletion_Boolean );

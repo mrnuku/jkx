@@ -14507,7 +14507,7 @@ static bool BindCharacterMaterials( assetSet_t &assets, const glmView_t &mesh, c
 	idDict		converted;
 	idStr		skins;
 	const idStr prefix = idStr( "jk3/" ) + stem + "/";
-	idStr		slots  = prefix + "hidden\n{\nnodraw\nnoshadows\n}\n";
+	idStr		slots  = prefix + "hidden\n{\nnoshadows\n}\n";
 	native.SetNum( mesh.SurfaceCount( ) );
 	materials.SetNum( mesh.SurfaceCount( ) );
 	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
