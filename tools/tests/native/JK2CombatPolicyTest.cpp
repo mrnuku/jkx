@@ -1078,6 +1078,14 @@ static bool CheckWeaponCharge( ) {
 	if ( scope.active || scope.locked ) {
 		return false;
 	}
+	const jkx::fireRule_t shot	  = jkx::FireRule( jkx::weapon_t::WP_FLECHETTE, false );
+	const jkx::fireRule_t grenade = jkx::FireRule( jkx::weapon_t::WP_FLECHETTE, true );
+	if ( shot.energyPerShot != 10 || shot.fireTime != 700 || shot.numProjectiles != 5 || grenade.energyPerShot != 15 ||
+		 grenade.fireTime != 800 || grenade.numProjectiles != 2 ||
+		 jkx::FireRule( jkx::weapon_t::WP_BOWCASTER, false ).fireTime ||
+		 jkx::FireRule( jkx::weapon_t::WP_REPEATER, false ).fireTime != 100 ) {
+		return false;
+	}
 	const jkx::weapon_t weapons[] = { jkx::weapon_t::WP_BRYAR_PISTOL, jkx::weapon_t::WP_BOWCASTER,
 									  jkx::weapon_t::WP_DEMP2, jkx::weapon_t::WP_DISRUPTOR };
 	for ( jkx::weapon_t weapon : weapons ) {
