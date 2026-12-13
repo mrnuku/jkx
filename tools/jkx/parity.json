@@ -33,11 +33,17 @@
           ],
           "classification": "specialized",
           "status": {
-            "parts": "missing",
-            "voice": "missing",
-            "restore": "missing"
+            "parts": "implemented",
+            "voice": "implemented",
+            "restore": "implemented"
           },
-          "notes": "Fixed human male conversion currently supplies both Jaden roles.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk3sp/Character.cpp:InitPlayerFromCvars",
+          "fixture": "tools/tests/jkx_characters.py",
+          "gameplay": {"parts": "recorded", "voice": "recorded", "restore": "recorded"},
+          "revision": "60fb3034d",
+          "evidence": "jkx-sp-parity.md#academy-character-qualification",
+          "notes": "Six families, two derived voices, save restore and authored transition checked. The console selection scope excludes menus, MP customization and equipment rules.",
           "reviewed": [
             "game/g_client.cpp:G_InitPlayerFromCvars",
             "game/g_client.cpp:G_ChangePlayerModel",
