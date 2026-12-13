@@ -109,17 +109,16 @@ public:
 
 	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown );
 
-	int SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, const idVec3 &base, const idVec3 &tip ) {
+	int SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, const idVec3 &base, const idVec3 &tip,
+						  const idVec3 &previousBase, const idVec3 &previousTip ) {
 		const int damage = jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
 		if ( gameLocal.isClient && IsLocalClient( ) ) {
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
 				pendingTraces.RemoveIndex( 0 );
 			}
-			const bladeCommand_t command = { { gameLocal.time, move, style, jkx::saberContact_t::MISS },
-											 base,
-											 tip,
-											 start,
-											 damage > 5 && !( usercmd.buttons & BUTTON_ATTACK ) };
+			const bladeCommand_t command = {
+				{ gameLocal.time, move, style, jkx::saberContact_t::MISS }, base, tip, previousBase, previousTip, start,
+				damage > 5 && !( usercmd.buttons & BUTTON_ATTACK ) };
 			pendingTraces.Append( command );
 		}
 		return damage;
@@ -239,6 +238,8 @@ private:
 	struct bladeCommand_t : jkx::saberTraceCommand_t {
 		idVec3 base;
 		idVec3 tip;
+		idVec3 previousBase;
+		idVec3 previousTip;
 		int	   strikeStart;
 		bool   releasedCut;
 		float  bodyFraction = 1.0f;

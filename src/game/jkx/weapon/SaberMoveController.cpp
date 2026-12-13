@@ -1818,9 +1818,10 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	}
 	blade.baseDamage = AdjustSaberDamage( actor, blade.baseDamage );
 	if ( multiplayer && ( !gameLocal.isClient || static_cast<idPlayer &>( actor ).IsLocalClient( ) ) ) {
-		blade.baseDamage = blade.due ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage(
-										   current, style, StartTime( ), base, tip )
-									 : 0;
+		blade.baseDamage = blade.due
+							   ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage(
+									 current, style, StartTime( ), base, tip, blade.previousBase, blade.previousTip )
+							   : 0;
 	}
 	if ( !continuous || blade.due ) {
 		passBase	 = base;

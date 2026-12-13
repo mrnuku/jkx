@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## First-tick sweep qualification
+
+Five native continuity assertions cover a snapshot seed, a later adjacent sample, an old sample, a skipped command and uninitialized history. All five Release suite checks passed. The two-client mutual fixture passed at 50, 100 and 150 ms with 10 ms jitter and 2% loss at 20,080, 20,592 and 21,632 ms. Both owners showed exact return timing at the draw boundary in 22/21, 3/3 and 4/9 samples respectively. The 100 ms crossing was on the first replayed tick on both clients. Earlier estimates can still differ before newer input arrives. This series does not guarantee exact timing for arbitrary network schedules.
+
 ## Movement before a remote strike
 
 Late movement can begin during a torso-only windup. Previously the speculative strike held the legs until the start of the cut. Replay now permits the movement command during that windup and preserves full-body ownership. Six native boundary assertions and the five Release suite checks passed. The staged 100 ms leap used BOTH_FORCELEAP2_T__B_ at 21,280–22,747 ms on both clients and server. Two 150 ms mutual contacts at 22,336 and 21,616 ms reached the exact view clock on both owners. One owner also made a later speculative one-tick adjustment in each run. Both owners matched at 100 ms. A 50 ms repeat missed the exact slot 1 clock at 19,584 ms. A further 150 ms attempt produced two 60-point body traces at 23,536 ms instead of a server clash and cannot qualify the mutual case.

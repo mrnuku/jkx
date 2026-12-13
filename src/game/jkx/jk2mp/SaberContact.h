@@ -14,6 +14,12 @@ constexpr bool SaberLegCommand( int tick, int windup, int strike, bool fullWindu
 	return windup >= 0 && tick >= windup && tick <= strike && ( tick == strike || !fullWindup );
 }
 
+// A snapshot pose can seed the very first replayed sweep. Earlier
+// prediction passes and gaps in the command stream cannot.
+constexpr bool SaberSweepContinuous( int previous, int snapshot, int tick, int step ) {
+	return previous >= 0 && previous >= snapshot && step > 0 && tick - previous == step;
+}
+
 // CheckSaberDamage uses a strict deadline even on a missed idle trace.
 constexpr bool SaberIdleTraceDue( int time, int &idleWound ) {
 	if ( idleWound >= time ) {
