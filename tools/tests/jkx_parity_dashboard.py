@@ -1,0 +1,105 @@
+"""Exercise dashboard scoring without requiring local retail trees."""
+from collections import Counter
+from copy import deepcopy
+from fractions import Fraction
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
+import parity
+
+
+class DashboardTest(unittest.TestCase):
+    def setUp(self):
+        self.parent = {
+            "id": "player.jump", "area": "player", "weight": 3,
+            "outcomes": {"a": "Jump", "b": "Flip"},
+            "variants": {v: {
+                "classification": "native", "source": ["jump:Check", "jump:Move"],
+                "reviewed": ["jump:Check"], "owner": "src/player:Jump",
+                "status": {"a": "implemented", "b": "partial"}, "notes": "Check release.",
+                "reference": "jkx-player-source-inventory.md",
+            } for v in parity.ROOTS}
+        }
+        self.row = self.parent["variants"]["jk2sp"]
+        self.data = {"schema": 1, "baseline": "abc1234", "retail": dict.fromkeys(parity.ROOTS, "abc1234"),
+                     "responsibilities": [self.parent], "approvedScope": {}, "previous": {}}
+        self.records = {v: {(root + "jump", 1, name): ("player", "U") for name in ("Check", "Move")}
+                        for v, root in parity.ROOTS.items()}
+        resolver = patch.object(parity, "resolve", side_effect=lambda _, key: (key.split(":")[0], 1, key.split(":")[1]))
+        resolver.start()
+        self.addCleanup(resolver.stop)
+
+    def evaluate(self, audit=None):
+        return parity.evaluate(self.data, {}, self.records, audit)
+
+    def report(self):
+        return parity.render(self.data, {}, self.records, Counter(), Counter())
+
+    def approve(self):
+        audit = {}
+        self.evaluate(audit)
+        self.data["approvedScope"]["jk2sp"] = audit["jk2sp"]["scope"]
+
+    def test_split_merge_and_scope(self):
+        other = deepcopy(self.parent)
+        other["id"] = "player.land"
+        other["outcomes"] = {"land": "Land"}
+        other["weight"] = 1
+        for row in other["variants"].values():
+            row["source"] = ["jump:Check"]
+            row["status"] = {"land": "open"}
+        self.data["responsibilities"].append(other)
+        assigned, reviewed, scores, _, _ = self.evaluate()
+        self.assertEqual(len(assigned["jk2sp"]), 2)
+        self.assertEqual(len(reviewed["jk2sp"]), 1)
+        self.assertEqual(scores["jk2sp"]["player"]["implemented"], Fraction(3, 2))
+        self.assertEqual(scores["jk2sp"]["player"]["total"], 4)
+        self.assertIn("Pending", self.report())
+        self.approve()
+        self.assertIn("37.5%", self.report())
+        self.assertEqual(self.report(), self.report())
+        self.parent["weight"] = 2
+        with self.assertRaisesRegex(ValueError, "drift"):
+            self.evaluate()
+
+    def test_no_duplicate_credit_or_unassigned_approval(self):
+        self.data["responsibilities"].append(self.parent)
+        with self.assertRaisesRegex(ValueError, "Invalid ID"):
+            self.evaluate()
+        self.data["responsibilities"].pop()
+        self.records["jk2sp"]["other", 2, "Unmapped"] = ("player", "U")
+        self.approve()
+        with self.assertRaisesRegex(ValueError, "Unassigned"):
+            self.evaluate()
+
+    def test_evidence_and_regression(self):
+        self.row["gameplay"] = {"a": "passed"}
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            self.evaluate()
+        self.row.update(revision="abc1234", evidence="jkx-sp-parity.md")
+        self.approve()
+        self.assertIn("50.0% | 100.0% | 50.0%", self.report())
+        self.data["baseline"] = "abc1235"
+        with self.assertRaisesRegex(ValueError, "baseline"):
+            self.evaluate()
+        self.row["gameplay"]["a"] = "failed"
+        self.row["status"]["a"] = "blocked"
+        self.assertIn("0.0% | N/A | 0.0%", self.report())
+        self.assertEqual(self.evaluate()[2]["jk2sp"]["player"]["failed"], Fraction(3, 2))
+
+    def test_bad_inputs(self):
+        for field, value in (("status", {"a": "done"}), ("reference", "jkx-sp-parity.md#missing-section"),
+                             ("excluded", ""), ("classification", "unresolved")):
+            with self.subTest(field=field), patch.dict(self.row, {field: value}), self.assertRaises(ValueError):
+                self.evaluate()
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            parity.publish(Path(__file__), "stale", False)
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            parity.unique([("a", 1), ("a", 2)])
+
+
+if __name__ == "__main__":
+    unittest.main()

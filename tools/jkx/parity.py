@@ -1,0 +1,327 @@
+"""Generate the four-variant dashboard from the source index and reviewed outcomes."""
+import argparse
+from collections import Counter, defaultdict
+from fractions import Fraction
+from functools import cache
+import hashlib
+import json
+from pathlib import Path
+import re
+
+import jk2mp_crosswalk as mp
+
+ROOT = mp.ROOT
+DOC = ROOT / "docs/dev"
+REPORT = DOC / "jkx-parity.md"
+REGISTER = Path(__file__).with_name("parity.json")
+ROOTS = {"jk2sp": "references/OpenJK/codeJK2/", "jk2mp": mp.BASE,
+         "jk3sp": "references/OpenJK/code/", "jk3mp": "references/OpenJK/codemp/"}
+AREAS = "player combat world presentation systems npc jedi saber weapon force mission network modes bots".split()
+CLASSES = {"common", "parameterized", "specialized", "exclusive", "native", "unresolved"}
+STATES = {"implemented", "partial", "missing", "blocked", "open"}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def unique(pairs):
+    result = dict(pairs)
+    require(len(result) == len(pairs), "Duplicate JSON key")
+    return result
+
+
+@cache
+def headings(path):
+    text = path.read_text(encoding="utf8")
+    return {re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+            for title in re.findall(r"^#+ (.+)$", text, re.M)}
+
+
+def reference(target):
+    file, _, anchor = target.partition("#")
+    path = (DOC / file).resolve()
+    require(path.is_relative_to(DOC) and path.is_file() and
+            (not anchor or anchor in headings(path)), f"Invalid evidence link {target}")
+
+
+def source_index(data):
+    areas = {}
+    cited = Counter()
+    for line in (DOC / "jkx-gameplay-inventory.md").read_text(encoding="utf8").splitlines():
+        if not line.startswith("| jk"):
+            continue
+        variant, file, area, _, count, citations, *_ = line.split(" | ")
+        path = file.split("]")[0][1:]
+        require(path.startswith(ROOTS[variant[2:]]) and path in data, f"Unknown file {path}")
+        require(sum(k == "function" for _, k, _, _ in data[path]) == int(count),
+                f"Stale inventory for {path}")
+        cited[variant[2:], area.split("]")[0][1:]] += int(citations)
+        areas[path] = area.split("]")[0][1:]
+    groups = mp.review(data)
+    counts, rows, skipped = mp.collect(data, groups)
+    require(mp.render(groups, counts, rows, skipped) == mp.REPORT.read_text(encoding="utf8"),
+            "Refresh the JK2MP crosswalk")
+    decisions = {(mp.BASE + file, line): state for file, line, _, state, *_ in rows}
+    definitions = defaultdict(list)
+    records = {v: {} for v in ROOTS}
+    artifacts = Counter()
+    for path, symbols in data.items():
+        variant = next((v for v, root in ROOTS.items() if path.startswith(root)), None)
+        if variant:
+            require(path in areas and areas[path] in AREAS, f"Unclassified {path}")
+        for line, kind, name, _ in symbols:
+            if kind != "function":
+                continue
+            if name == "if":
+                artifacts[variant] += 1
+                continue
+            key = (path, line, name)
+            definitions[path + ":" + name].append(key)
+            if variant:
+                records[variant][key] = (areas[path], decisions.get((path, line), "U"))
+    require(all(records.values()), "Missing retail definitions")
+    return definitions, records, artifacts, cited
+
+
+@cache
+def source_lines(path):
+    return (ROOT / path).read_text(encoding="utf8", errors="replace").splitlines()
+
+
+def resolve(index, symbol):
+    name, _, at = symbol.partition("@")
+    matches = [key for key in index.get(name, []) if not at or key[1] == int(at)]
+    require(len(matches) == 1, f"Missing or ambiguous definition {symbol}")
+    path, line, name = matches[0]
+    require(name.split("::")[-1] in source_lines(path)[line - 1], f"Stale anchor {symbol}")
+    return matches[0]
+
+
+def score(parent, row, baseline):
+    outcomes = parent["outcomes"]
+    status = row["status"]
+    plays = row.get("gameplay", {})
+    require(outcomes and status.keys() == outcomes.keys() and set(status.values()) <= STATES,
+            f"Missing or invalid outcomes in {parent['id']}")
+    require(row["classification"] in CLASSES and row["notes"].strip(), parent["id"])
+    if {"implemented", "partial"} & set(status.values()):
+        require(row.get("owner") and row["classification"] != "unresolved", "Missing reviewed owner")
+    if plays:
+        require(row.get("evidence") and re.fullmatch("[a-f0-9]{7,40}", row.get("revision", "")),
+                "Missing runtime evidence or revision")
+    for outcome, result in plays.items():
+        require(outcome in status and result in {"recorded", "passed", "failed", "stale"},
+                "Invalid gameplay result")
+        if result == "passed":
+            require(status[outcome] == "implemented" and row["revision"] == baseline,
+                    "Passing evidence needs implemented outcome at baseline revision")
+    unit = Fraction(parent["weight"], len(outcomes))
+    result = Counter(total=unit * len(outcomes))
+    for outcome, state in status.items():
+        result[state] += unit
+        if outcome in plays:
+            result[plays[outcome]] += unit
+    return result
+
+
+def weight(x):
+    return str(x) if x.denominator == 1 else f"{float(x):.2f}".rstrip("0").rstrip(".")
+
+
+def ratio(num, den):
+    return f"{float(num / den):.1%}" if den else "N/A"
+
+
+def link(key):
+    path, line, name = key
+    return f"[`{name}`](../../{path}#L{line})"
+
+
+def evaluate(register, index, records, audit=None):
+    require(register["schema"] == 1 and set(register["retail"]) == set(ROOTS), "Invalid baseline")
+    require(re.fullmatch("[a-f0-9]{7,40}", register["baseline"]), "Invalid revision")
+    require(set(register["approvedScope"]) <= ROOTS.keys() and set(register["previous"]) <= ROOTS.keys(),
+            "Invalid variant")
+    mapped = {v: defaultdict(list) for v in ROOTS}
+    reviewed = {v: {k for k, (_, state) in records[v].items() if state != "U"} for v in ROOTS}
+    scores = {v: defaultdict(Counter) for v in ROOTS}
+    scope = defaultdict(list)
+    ids = set()
+    details = []
+    for parent in register["responsibilities"]:
+        key, area = parent["id"], parent["area"]
+        require(key not in ids and key.startswith(area + ".") and area in AREAS, f"Invalid ID {key}")
+        ids.add(key)
+        require(type(parent["weight"]) is int and parent["weight"] in (1, 2, 3), "Invalid budget")
+        require(parent["variants"].keys() == ROOTS.keys(), f"Missing variant in {key}")
+        details.extend([f"### {key}", "", " · ".join(f"{k} — {v}" for k, v in parent["outcomes"].items()), ""])
+        for v in ROOTS:
+            row = parent["variants"][v]
+            reference(row["reference"])
+            prefix = f"- [{v.upper()}]({row['reference']})"
+            scope[v].append([key, parent["weight"], parent["outcomes"], row.get("excluded"), row.get("source")])
+            if "excluded" in row:
+                require(row["excluded"].strip() and set(row) == {"excluded", "reference"}, "Invalid exclusion")
+                details.append(f"{prefix} · N/A. {row['excluded']}")
+                continue
+            require(row["source"] and len(set(row["source"])) == len(row["source"]), "Duplicate or absent source")
+            sources = [resolve(index, ROOTS[v] + name) for name in row["source"]]
+            for source in sources:
+                require(source in records[v] and key not in mapped[v][source], "Duplicate mapping")
+                mapped[v][source].append(key)
+            for name in row.get("reviewed", []):
+                require(name in row["source"] and row["classification"] != "unresolved", "Invalid review")
+                reviewed[v].add(resolve(index, ROOTS[v] + name))
+            scores[v][area].update(score(parent, row, register["baseline"]))
+            owner = "unassigned"
+            if row.get("owner"):
+                require(row["owner"].startswith("src/"), "Invalid owner")
+                owner = link(resolve(index, row["owner"]))
+            status = ", ".join(f"{k} {state}" for k, state in row["status"].items())
+            details.append(f"{prefix} · {row['classification']} · {', '.join(map(link, sources))} → {owner}. "
+                           f"{status}. {row['notes']}")
+            if row.get("fixture"):
+                file = (ROOT / row["fixture"]).resolve()
+                require(file.is_relative_to(ROOT) and file.is_file(), f"Missing fixture {file}")
+                details[-1] += f" [Fixture](../../{row['fixture']})"
+            if row.get("gameplay"):
+                reference(row["evidence"])
+                label = ", ".join(f"{k} {s}" for k, s in row["gameplay"].items())
+                details[-1] += f" [{label} · {row['revision']}]({row['evidence']})"
+        details.append("")
+    approved = {}
+    for v in ROOTS:
+        payload = [register["retail"][v], sorted(scope[v]), sorted(records[v])]
+        digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+        if audit is not None:
+            total = sum(scores[v].values(), Counter())
+            audit[v] = {"scope": digest, "implemented": str(total["implemented"]),
+                        "budget": str(total["total"]), "definitions": [
+                {"file": path, "line": line, "name": name, "area": area, "reviewed": k in reviewed[v],
+                 "inactive": state == "X", "assigned": mapped[v].get(k, [])}
+                for k, (area, state) in records[v].items() for path, line, name in [k]]}
+        approved[v] = v in register["approvedScope"]
+        if approved[v]:
+            require(register["approvedScope"][v] == digest, f"Scope or weight drift for {v}")
+            require(all(k in mapped[v] or state == "X" for k, (_, state) in records[v].items()),
+                    f"Unassigned definitions in {v}")
+    return mapped, reviewed, scores, approved, details
+
+
+def render(register, index, records, artifacts, cited):
+    mapped, reviewed, scores, approved, details = evaluate(register, index, records)
+    lines = ["# JKX gameplay parity", "",
+             f"Review baseline `{register['baseline']}`. " +
+             " · ".join(f"{v.upper()} `{rev}`" for v, rev in register["retail"].items()), "",
+             "[60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · "
+             "[Source inventory](jkx-gameplay-inventory.md) · [Outcast MP review](jkx-jk2mp-crosswalk.md) · "
+             "[Campaign evidence](jkx-sp-parity.md) · [Multiplayer evidence](jkx-mp-parity.md)", "",
+             "## Milestone", "",
+             "Pending means the responsibility register is incomplete. Only reviewed scope unlocks implementation "
+             "percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.", "",
+             "| Variant | Cited | Reviewed / eligible | Assigned | Unassigned¹ | Implementation | Verified / implemented | Verified / scope | Change | 60% score |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+    for v in ROOTS:
+        total = sum(scores[v].values(), Counter())
+        done, verified, budget = total["implemented"], total["passed"], total["total"]
+        unassigned = sum(k not in mapped[v] and state != "X" for k, (_, state) in records[v].items())
+        inactive = sum(state == "X" for _, state in records[v].values())
+        count = len(records[v]) - inactive
+        checked = sum(records[v][k][1] != "X" for k in reviewed[v])
+        values = ["Pending", "Pending", "Pending", "—", "Pending"]
+        if approved[v] and not budget:
+            values = ["N/A"] * 5
+        elif approved[v]:
+            delta = "—"
+            prior = register["previous"].get(v)
+            if prior:
+                delta = (f"{100 * float((done - Fraction(prior['implemented'])) / budget):+.1f} pp"
+                         if prior["scope"] == register["approvedScope"][v] else "Scope changed")
+            values = [ratio(done, budget), ratio(verified, done), ratio(verified, budget), delta,
+                      "Reached" if done * 5 >= budget * 3 else "Below"]
+        lines.append(f"| {v.upper()} | {sum(cited[v, area] for area in AREAS):,} | {checked:,} / {count:,} | {len(mapped[v]):,} | {unassigned:,} | "
+                     + " | ".join(values) + " |")
+    lines.extend(["", "¹ Cited counts raw function starts linked in the fourteen reports, including name candidates. Assigned counts distinct source definitions attached to registered responsibilities, "
+                  "including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP "
+                  "crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. "
+                  "An unassigned definition may already have working code.", "",
+                  "Excluded parser captures named `if` in column order: " +
+                  ", ".join(str(artifacts[v]) for v in ROOTS) + ". Inactive definitions: " +
+                  ", ".join(str(sum(state == 'X' for _, state in records[v].values())) for v in ROOTS) + ".", "",
+                  "## Subsystems", "",
+                  "Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / "
+                  "registered outcome weight by responsibility. A dash means no budget registered. "
+                  "Partial, missing, blocked and open outcomes earn no implementation credit. "
+                  "A narrow pilot can cover its entire budget while most of a subsystem remains unreviewed.", "",
+                  "| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |", "|---|---:|---:|---:|---:|"])
+    source = {v: Counter(area for area, state in records[v].values() if state != "X") for v in ROOTS}
+    reviewed_by_area = {v: Counter(records[v][k][0] for k in reviewed[v] if records[v][k][1] != "X")
+                        for v in ROOTS}
+    for area in AREAS:
+        report = f"jkx-{area}-source-inventory.md"
+        reference(report)
+        cells = []
+        for v in ROOTS:
+            row = scores[v][area]
+            budget = f"{weight(row['implemented'])}/{weight(row['total'])}" if row["total"] else "—"
+            coverage = f"{reviewed_by_area[v][area]}/{source[v][area]}" if source[v][area] else "N/A"
+            cells.append(f"{cited[v, area]} · {coverage} · {budget}")
+        lines.append(f"| [{area.title()}]({report}) | " + " | ".join(cells) + " |")
+    lines.extend(["", "Vehicles, customization and loadouts require explicit scope review before approval.", "",
+                  "## Registered outcome weight", "",
+                  "Recorded evidence comes from earlier reports. Only a passing run for the review baseline "
+                  "counts as verified. Fixture links identify available checks.", "",
+                  "| Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
+    for v in ROOTS:
+        totals = sum(scores[v].values(), Counter())
+        keys = "total implemented partial missing blocked open recorded passed failed stale".split()
+        lines.append(f"| {v.upper()} | " + " | ".join(weight(totals[k]) for k in keys) + " |")
+    lines.extend(["", "## Responsibility evidence", "", *details, "## Reproduction", "",
+                  "Edit the [register](../../tools/jkx/parity.json). From the repository root with the local "
+                  "reference trees and inventory parser dependencies installed, run", "",
+                  "```text", "python tools/jkx/gameplay_inventory.py", "python tools/jkx/jk2mp_crosswalk.py",
+                  "python tools/jkx/parity.py --write", "python tools/jkx/parity.py --check", "```", "",
+                  "Use `--audit` to export per-definition assignments and scope hashes to "
+                  "`.tmp/jkx-parity-audit.json`. Approve only a reviewed, complete allocation. "
+                  "See the [scoring rules](roadmap/jkx.md#scoring-rules).", ""])
+    text = "\n".join(lines)
+    for target in re.findall(r"\]\(([^)]+)\)", text):
+        if not target.startswith("../../"):
+            reference(target)
+    return text
+
+
+def publish(path, text, write):
+    if write:
+        path.write_text(text, encoding="utf8", newline="\n")
+    else:
+        require(path.is_file() and path.read_text(encoding="utf8") == text, f"Stale {path}. Run with --write.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    for name in ("write", "check", "audit"):
+        mode.add_argument("--" + name, action="store_true")
+    args = parser.parse_args()
+    register = json.loads(REGISTER.read_text(encoding="utf8"), object_pairs_hook=unique)
+    index, records, artifacts, cited = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")))
+    if args.audit:
+        audit = {}
+        evaluate({**register, "approvedScope": {}}, index, records, audit)
+        output = mp.INDEX.with_name("jkx-parity-audit.json")
+        publish(output, json.dumps(audit, indent=2) + "\n", True)
+    else:
+        output = REPORT
+        publish(output, render(register, index, records, artifacts, cited), args.write)
+    print(output.name, sum(map(len, records.values())), "definitions,", len(register["responsibilities"]), "responsibilities")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, OSError, IndexError) as error:
+        raise SystemExit(f"parity: {error}") from error

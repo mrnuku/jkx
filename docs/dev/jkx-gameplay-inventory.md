@@ -4,6 +4,8 @@ Compare OpenJK 260c59c2 (both SP games and JK3MP) and Raven JK2MP 85f5846 with J
 
 [Player](jkx-player-source-inventory.md) · [Combat](jkx-combat-source-inventory.md) · [World](jkx-world-source-inventory.md) · [Presentation](jkx-presentation-source-inventory.md) · [Systems](jkx-systems-source-inventory.md) · [Npc](jkx-npc-source-inventory.md) · [Jedi](jkx-jedi-source-inventory.md) · [Saber](jkx-saber-source-inventory.md) · [Weapon](jkx-weapon-source-inventory.md) · [Force](jkx-force-source-inventory.md) · [Mission](jkx-mission-source-inventory.md) · [Network](jkx-network-source-inventory.md) · [Modes](jkx-modes-source-inventory.md) · [Bots](jkx-bots-source-inventory.md)
 
+The [parity dashboard](jkx-parity.md) separates source review, implementation and gameplay evidence.
+
 [Yavin dependency inventory](jkx-sp-parity.md#academy-mission-dependencies) covers both Academy scenes and ICARUS programs.
 
 Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. The local JSON records start line, kind, name and end line for definitions, fields, prototypes, variables, parameters, enums, constants and calls. The C++ syntax parser sees inactive branches and macros. Counts describe source coverage, not verified behavior. The owner is a starting point for mixed files.
