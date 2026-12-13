@@ -63,6 +63,11 @@ inline bool ForceSpeed( int rank, int now, int &energy, int &until, int &cancelT
 	return true;
 }
 
+// ForceLightningDamage only refreshes the victim when less than 400 ms remain.
+constexpr int ElectrifyTime( int now, int until ) {
+	return until < now + 400 ? now + 800 : until;
+}
+
 // WP_ForcePowerStart charges the activation tick before ForcePowerRun.
 constexpr bool LightningTarget( float distance, float dot ) {
 	return distance < 300 && dot >= 0.5f;

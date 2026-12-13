@@ -48,6 +48,7 @@ struct predictionState_t {
 	int	  handUntil		  = 0;
 	int	  lightningUntil  = 0;
 	int	  lightningReady  = 0;
+	int				 electrifyTime	 = 0;
 	int	  gripUntil		  = 0;
 	int	  gripReady		  = 0;
 	int	  gripDamageTime  = 0;
@@ -224,6 +225,9 @@ private:
 	int										   lightningFrame	  = -1;
 	bool									   lightningPresented = false;
 	void ClearLightning( );
+	int shockDeadline = 0;
+	int shockFrame	  = -1;
+	void PresentShock( );
 	int GestureTime( ) const;
 	int saberAttackWound = 0;
 	int										   saberBlockTime	= 0;

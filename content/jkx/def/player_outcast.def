@@ -13,6 +13,9 @@ entityDef damage_lightning_mp {
 entityDef player_outcast_mp {
 	"inherit" "player_kyle_saber"
 	"spawnclass" "jkxMultiplayerPlayer"
+	"mtr_electric" "jk2/electric"
+	"mtr_electric2" "jk2/fullbodyelectric2"
+	"snd_shocked" "sound/jk2/energy_crackle.wav"
 	"def_force_assets" "force_assets"
 	"def_damage_lightning" "damage_lightning_mp"
 	"fx_force_arc" "effects/jk2/force_arc"

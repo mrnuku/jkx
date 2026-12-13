@@ -1278,9 +1278,29 @@ def run(args):
             for data in (authority, owner, target):
                 if re.search(r"non pre-cached .*decl (?:damage_lightning_mp|force_assets|effects/jk2/force_arc|lights/charge|jkx/jk2/force/lightning)\b", data):
                     raise RuntimeError("Lightning media loaded during combat")
+            extensions = []
+            until = 0
+            for hit, _, _ in hits:
+                if until < int(hit) + 400:
+                    until = int(hit) + 800
+                    extensions.append((int(hit), until))
+            shocks = [tuple(map(int, row)) for row in re.findall(
+                r"JKX_ELECTRIFY slot=0 life=(\d+) time=(\d+) until=(\d+)", authority)]
+            if ([(t, end) for _, t, end in shocks] != extensions or len({life for life, _, _ in shocks}) != 1
+                    or "JKX_ELECTRIFY" in owner + target or "JKX_ELECTRIC " in authority):
+                raise RuntimeError(f"Lightning victim deadlines {shocks}, expected {extensions}")
             if "JKX_ARC" in authority:
                 raise RuntimeError("Dedicated server presented Lightning")
             for role, data in (("owner", owner), ("observer", target)):
+                frames = [tuple(map(int, row)) for row in re.findall(
+                    r"JKX_ELECTRIC slot=(\d+) life=(\d+) frame=(\d+) time=(\d+) until=(\d+) active=(\d) drawn=(\d)", data)]
+                if (not frames or frames[-1][4:] != (until, 0, 0) or not any(row[-1] for row in frames)
+                        or len({row[2] for row in frames}) != len(frames)
+                        or any(row[:2] != (0, shocks[0][0]) or row[4] not in {e for _, e in extensions}
+                               or not row[5] for row in frames[:-1])):
+                    raise RuntimeError(f"{role} victim effect {frames[:2]} ... {frames[-2:]} for {shocks}")
+                print(role, "shock overlays", sum(row[-1] for row in frames), "in", len(frames)-1,
+                      "frames, released at", frames[-1][3])
                 starts = re.findall(r"JKX_ARC_START slot=1 life=(\d+) time=(\d+) rank=(\d+) cue=(\d+)", data)
                 stops = re.findall(r"JKX_ARC_STOP slot=1 time=(\d+) light=(-?\d+)", data)
                 pulses = [tuple(map(int, row)) for row in re.findall(

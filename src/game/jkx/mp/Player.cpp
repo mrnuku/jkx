@@ -5,6 +5,7 @@
 #include "../weapon/SaberBlade.h"
 #include "../weapon/SaberClash.h"
 #include "../weapon/ForcePresentation.h"
+#include "../ai/ActorShock.h"
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
 #include "../weapon/DeployedCharge.h"
@@ -86,6 +87,7 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( throwReady );
 	msg.WriteLong( lightningUntil );
 	msg.WriteLong( lightningReady );
+	msg.WriteLong( electrifyTime );
 	msg.WriteLong( gripUntil );
 	msg.WriteLong( gripReady );
 	msg.WriteLong( gripDamageTime );
@@ -155,6 +157,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	throwReady			  = msg.ReadLong( );
 	lightningUntil	= msg.ReadLong( );
 	lightningReady	= msg.ReadLong( );
+	electrifyTime		  = msg.ReadLong( );
 	gripUntil		= msg.ReadLong( );
 	gripReady		= msg.ReadLong( );
 	gripDamageTime	= msg.ReadLong( );
@@ -187,7 +190,33 @@ void jkxMultiplayerPlayer::ClearLightning( ) {
 	lightningFrame	   = -1;
 }
 
+void jkxMultiplayerPlayer::PresentShock( ) {
+	if ( !gameLocal.isNewFrame || shockFrame == gameLocal.framenum || !gameLocal.GetLocalPlayer( ) ) {
+		return;
+	}
+	shockFrame = gameLocal.framenum;
+	if ( !gameLocal.isClient && predicted.electrifyTime > gameLocal.time ) {
+		shockDeadline = predicted.electrifyTime;
+	}
+	if ( !shockDeadline ) {
+		return;
+	}
+	// Keep frame flicker and crackle out of the replay and gameplay random streams.
+	idRandom   random( gameLocal.framenum ^ ( entityNumber << 8 ) ^ predicted.life );
+	const bool active = !spectating && !IsHidden( ) && shockDeadline > gameLocal.time;
+	const bool drawn  = jkx::PresentActorShock( *this, active ? shockDeadline : 0, random );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_ELECTRIC slot=%d life=%d frame=%d time=%d until=%d active=%d drawn=%d\n", entityNumber,
+						  predicted.life, gameLocal.framenum, gameLocal.time, predicted.electrifyTime, int( active ),
+						  int( drawn ) );
+	}
+	if ( !active ) {
+		shockDeadline = 0;
+	}
+}
+
 void jkxMultiplayerPlayer::Present( ) {
+	PresentShock( );
 	idPlayer::Present( );
 	if ( !gameLocal.isNewFrame || lightningFrame == gameLocal.framenum ) {
 		return;
@@ -215,6 +244,9 @@ void jkxMultiplayerPlayer::Present( ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	if ( shockDeadline ) {
+		shockDeadline = gameLocal.time;
+	}
 	ClearLightning( );
 	lastClashTime			  = -1;
 	hasDetPackPlanted		  = false;
@@ -344,6 +376,7 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	idPlayer::ReadFromSnapshot( msg );
 	const int life = predicted.life;
+	const int previousShock = predicted.electrifyTime;
 	predicted.Read( msg );
 	if ( d_predictionLog.GetBool( ) && ( predicted.rejected.jump || predicted.rejected.attack ) ) {
 		gameLocal.Printf( "JKX_VETO slot=%d life=%d frame=%d jump=%d attack=%d\n", entityNumber, predicted.life,
@@ -356,6 +389,14 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	guardTime				= msg.ReadLong( );
 	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
 	const int snapshotTime = msg.ReadLong( );
+	// Anchor each server extension once, even for the local victim replaying commands.
+	if ( life != predicted.life || predicted.electrifyTime != previousShock ) {
+		if ( predicted.electrifyTime > snapshotTime ) {
+			shockDeadline = gameLocal.realClientTime + ( predicted.electrifyTime - snapshotTime );
+		} else if ( shockDeadline ) {
+			shockDeadline = gameLocal.time;
+		}
+	}
 	if ( life != predicted.life || health <= 0 || spectating || !IsLocalClient( ) ) {
 		saberLaunchTime = -1;
 		pendingTraces.Clear( );
@@ -1812,6 +1853,18 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 	dangerTime		 = gameLocal.time;
 	const int before = victim.health;
 	victim.Damage( this, this, direction, "damage_lightning_mp", 1 + gameLocal.random.RandomInt( 2 ), INVALID_JOINT );
+	if ( victim.IsType( jkxMultiplayerPlayer::Type ) ) {
+		jkxMultiplayerPlayer &target   = static_cast<jkxMultiplayerPlayer &>( victim );
+		int					 &until	   = target.predicted.electrifyTime;
+		const int			  deadline = jkx::ElectrifyTime( gameLocal.time, until );
+		if ( until != deadline ) {
+			until = deadline;
+			if ( d_predictionLog.GetBool( ) ) {
+				gameLocal.Printf( "JKX_ELECTRIFY slot=%d life=%d time=%d until=%d\n", target.entityNumber,
+								  target.predicted.life, gameLocal.time, until );
+			}
+		}
+	}
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_SHOCK slot=%d target=%d time=%d before=%d hp=%d\n", entityNumber, victim.entityNumber,
 						  gameLocal.time, before, victim.health );
