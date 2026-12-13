@@ -39,10 +39,45 @@ def inventory():
         print(name, len(parts), len(slots))
         yield name, parts[-1]
 
+    roles = set()
+    meshes = set()
+    clips = set()
+    for path in (game / "def").glob("jk3_*.def"):
+        text = path.read_text()
+        for role, mesh_path, body in re.findall(
+                r"^model (\w+)\n\{\nmesh (models/jk3/\S+\.md5mesh)\n(.*?)^\}", text, re.M | re.S):
+            if role in {"cin_datapad_model", "cin_hilt_model", "cin_scepter_model", "academy_pistol_model"}:
+                continue
+            with (game / mesh_path).open() as source:
+                assert re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M) == joints, role
+            if role.startswith("cin_"):
+                assert "channel head ( *face )" in body and "anim FACE_TALK1 " in body, role
+            if role in {"rosh_penin_model", "academy_reborn_model"}:
+                assert '"terrain_foot_placement" "1"' in text and '"ik_numLegs" "2"' in text, role
+            roles.add(role)
+            meshes.add(mesh_path)
+            clips.update(re.findall(r'anim \S+ "([^"]+)"', body))
+    libraries = set()
+    for mesh in meshes:
+        binding = (game / mesh).with_suffix(".q3anims")
+        libraries.add(binding.read_text().strip().strip('"'))
+    for library in libraries:
+        pairs = re.findall(r'^clip "([^"]+)" "([^"]+)"', (game / library).read_text(), re.M)
+        assert {"BOTH_RUN1", "BOTH_WALK1", "FACE_TALK1"} <= {name for name, _ in pairs}, library
+        print(len(pairs), "named clips", library)
+        clips.update(clip for _, clip in pairs)
+    for clip in clips:
+        with (game / clip).open() as source:
+            hierarchy = source.read(8000).split("hierarchy {", 1)[1].split("}", 1)[0]
+            assert re.findall(r'^"(\w+)" (-?\d+) ', hierarchy, re.M) == joints, clip
+    assert len(roles) >= 33 and len(meshes) >= 25 and clips
+    print(len(roles), "roles", len(meshes), "meshes", len(clips), "compatible animations")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path)
+    parser.add_argument("--cinematics", action="store_true", help="Load each family in the Yavin transport scene")
     args = parser.parse_args()
     cases = list(inventory())
     if not args.q4:
@@ -56,6 +91,14 @@ def main():
                  "saveGame character_swap", "wait 30", "set g_char_model jedi_hm",
                  "loadGame character_swap", "wait 60", "echo CHECK_RESTORED",
                  "testMission player1", "playerModel", "playerTint", "echo CHARACTERS_DONE", "quit"]
+    if args.cinematics:
+        commands = ["developer 1", "com_skipLoadingContinue 1", "com_skipModVideos 1"]
+        for model, (head, torso, legs) in cases:
+            commands += [f"set g_char_model {model}", f"set g_char_skin_head {head}",
+                         f"set g_char_skin_torso {torso}", f"set g_char_skin_legs {legs}",
+                         "devmap jk3/yavin1", "waitMsec 3200", "testMission player1"]
+        commands += ["devmap jk2/pit", "waitMsec 2000", "testMission player1",
+                     "devmap jk3/yavin1b", "waitMsec 3200", "testMission player1", "echo CHARACTERS_DONE", "quit"]
     (PROFILE / "character-test-process.log").unlink(missing_ok=True)
     cfg = PROFILE / "jkx/configs/check_character.cfg"
     with cfg.open("x", encoding="ascii") as script:
@@ -70,6 +113,13 @@ def main():
     for model, parts in cases:
         assert f"effective=jk3 model={model}_model" in log, model
         assert f"jk3/{model}/" + "_".join(parts) in log
+    if args.cinematics:
+        for model, parts in cases:
+            appearance = "jk3/" + model + "/" + "_".join(parts)
+            voice = "jaden_fmle" if model.endswith("f") else "jaden_male"
+            assert f"Academy character cin_{model}_model {appearance} voice={voice}" in log, model
+        assert "effective=jk2 model=" in log and "effective=jk3 model=jedi_zf_model" in log.split("effective=jk2 model=")[-1]
+        return
     assert "Invalid Academy character" in log
     restored = log.split("CHECK_RESTORED")[-1]
     assert "model=jedi_zf_model" in restored and "playerTint 100 180 230" in restored
