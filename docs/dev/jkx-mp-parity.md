@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Lock and shared-code regression check
+
+On the first 100 ms tap run, four rolls declined entry. The next eligible attempts failed pose and range checks, and the fixture expired without a lock. A repeat with 10 ms jitter and 2% loss entered a live lock and both peers received the release at 38,640 ms. The predicted winner and remote owner shared BOTH_A3_T__B_ until 39,315 ms, and the other release ended at 39,740 ms. Player baseline peaked at 3,165 of 4,096 bits. Five Release suite checks passed. The isolated Classic check switched through Yavin1b, Pit2, Kejim Post and Pit with 27 fresh captures. This checks map loading and UI input after shared saber changes. It does not qualify every SP combat branch.
+
 ## Replay and clash presentation checks
 
 The 21,360 and 21,376 ms contacts were a strike and an idle sample. The earlier test required a draw at the first point even when both were received before drawing. The shared display slot matches Raven. Eight synthetic sequences in tools/tests/jkx_mp_clash_frames.py check isolated, coalesced, stale, expired and absent draws. The repeated impaired mutual fixture passed at 50, 100 and 150 ms with 10 ms jitter and 2% loss at contacts 19,824, 20,128 and 21,120 ms respectively. The 100 ms run replayed a guard at 0.0947 before a predicted moving body sample. At 150 ms both owners visibly recoiled once for four and sixteen pose samples, then corrected at 21,456 ms with 14 ms remaining, too late for another in-window sample on the exact clock. Both confirmations arrived after expiry by 82 and 66 ms. The exact animation phase remains sensitive to late input. This series had one contact per checked window. The same-tick overwrite case has deterministic coverage only. Largest measured baseline 3,092 of 4,096 bits.
