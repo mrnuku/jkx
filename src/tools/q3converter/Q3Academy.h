@@ -2,6 +2,7 @@
 #include "Q3Assets.h"
 
 namespace q3converter {
+bool PublishWalkIKDefinition( const idStr &output, idStr definition );
 bool BuildCrawlAudio( assetSet_t &assets, const char *local, idFile_Memory &audio, idStr &binding );
 bool AcademyMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration );
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args );

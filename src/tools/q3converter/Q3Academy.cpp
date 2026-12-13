@@ -1,6 +1,7 @@
 // Academy campaign imports. Keep generated files out of the mounted asset paths
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"
+#include "../../framework/GameDirPolicy.h"
 #include "Q3Icarus.h"
 #include "../../idlib/LangDict.h"
 
@@ -518,6 +519,7 @@ bool BindClip( idStr &output, const char *name, const idStr &path ) {
 
 bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL ) {
 	const bool	cinematic = extras != NULL;
+	const bool	family	  = actor.Find( "jedi_" ) == 0;
 	const bool	companion = !cinematic && actor == "rosh_penin";
 	const idStr mesh	  = "models/jk3/" + actor + ".md5mesh";
 	idDict		library;
@@ -526,10 +528,10 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		return false;
 	}
 	out += "model " + role + "_model\n{\nmesh " + mesh + "\n";
-	if ( role != "jaden" ) {
+	if ( cinematic || ( role != "jaden" && !family ) ) {
 		out += "offset ( 0 0 24 )\n";
 	}
-	if ( cinematic || companion ) {
+	if ( cinematic || companion || family ) {
 		idStr model;
 		if ( !ReadGenerated( mesh, model ) || model.Find( "\n\"face\" " ) < 0 || model.Find( "\n\"jaw\" " ) < 0 ) {
 			return false;
@@ -573,6 +575,10 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 				return false;
 			}
 		}
+		if ( family ) {
+			out += "}\n";
+			return true;
+		}
 		out += "}\nentityDef " + role + "\n{\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n\"model\" \"" + role +
 			   "_model\"\n";
 		out += "\"health\" \"100\"\n"
@@ -592,6 +598,9 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			   "\"cinematic_hand_left_joint\" \"lhang_tag_bone\"\n"
 			   "\"cinematic_hand_left_offset\" \"0 0 0\"\n"
 			   "\"cinematic_hand_left_angles\" \"0 -90 0\"\n";
+		if ( role == "cin_jaden" ) {
+			out += "\"custom_character\" \"1\"\n";
+		}
 		if ( role == "cin_tavion" ) {
 			out += "\"def_attach_scepter\" \"cin_tavion_scepter\"\n";
 		}
@@ -608,6 +617,9 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		}
 	}
 	out += "}\n";
+	if ( family ) {
+		return true;
+	}
 	if ( companion ) {
 		out += "model academy_pistol_model\n"
 			   "{\n"
@@ -653,6 +665,7 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		out += "entityDef player_jaden\n"
 			   "{\n"
 			   "\"inherit\" \"player_humanoid\"\n"
+			   "\"custom_character\" \"1\"\n"
 			   "\"weapon_joint\" \"rhang_tag_bone\"\n"
 			   "\"weapon_angles\" \"0 -90 0\"\n"
 			   "\"def_weapon2\" \"weapon_saber\"\n"
@@ -774,6 +787,69 @@ bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const
 	}
 	common->Warning( "jkxQ3Convert: Academy npc definition missing %s", role );
 	return false;
+}
+
+static bool Character( assetSet_t &assets, const idStr &model ) {
+	if ( model.Find( "jedi_" ) != 0 || !idGameDirPolicy::IsPortableSegment( model ) ) {
+		return false;
+	}
+	const idStr	 dir = "models/players/" + model + "/";
+	idList<byte> sounds;
+	idList<byte> choices;
+	if ( !Source( assets, dir + "sounds.cfg", sounds ) || !Source( assets, dir + "playerchoice.txt", choices ) ) {
+		return false;
+	}
+	idLexer sound( reinterpret_cast<const char *>( sounds.Ptr( ) ), sounds.Num( ) - 1, "sounds.cfg", lexerFlags );
+	idToken voice;
+	idToken sex;
+	if ( !sound.ReadToken( &voice ) || !sound.ReadToken( &sex ) || ( sex != "f" && sex != "m" ) ) {
+		return false;
+	}
+	idStrList clips;
+	idStr	  output;
+	if ( !Animations( assets, false, clips ) || !Actor( model, model, output ) ||
+		 !Actor( "cin_" + model, model, output, &clips ) ) {
+		return false;
+	}
+	output += "entityDef appearance_" + model + "\n{\n\"voice\" \"" + voice + "\"\n\"sex\" \"" + sex + "\"\n";
+	idLexer colors( reinterpret_cast<const char *>( choices.Ptr( ) ), choices.Num( ) - 1, "playerchoice.txt",
+					lexerFlags );
+	idToken name;
+	int		count = 0;
+	while ( colors.ReadToken( &name ) ) {
+		if ( name == "*" && !colors.ExpectTokenString( "white" ) ) {
+			return false;
+		}
+		if ( !colors.ExpectTokenString( "{" ) ) {
+			return false;
+		}
+		idVec3 rgb( -1, -1, -1 );
+		while ( !colors.CheckTokenString( "}" ) ) {
+			idToken key;
+			if ( !colors.ExpectTokenString( "setcvar" ) || !colors.ReadToken( &key ) ) {
+				return false;
+			}
+			const int channel = key == "ui_char_color_red"	   ? 0
+								: key == "ui_char_color_green" ? 1
+								: key == "ui_char_color_blue"  ? 2
+															   : -1;
+			if ( channel < 0 ) {
+				return false;
+			}
+			rgb[ channel ] = colors.ParseInt( );
+		}
+		if ( colors.HadError( ) || rgb.x < 0 || rgb.y < 0 || rgb.z < 0 ) {
+			return false;
+		}
+		output += va( "\"tint_%d\" \"%s\"\n", count++, rgb.ToString( 0 ) );
+	}
+	output += "}\n";
+	const idStr path = "def/jk3_character_" + model + ".def";
+	if ( !PublishWalkIKDefinition( "q3campaign/" + path, output ) ) {
+		return false;
+	}
+	common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
+	return true;
 }
 
 bool Cast( assetSet_t &assets, bool students, bool plan ) {
@@ -967,6 +1043,9 @@ bool Movies( assetSet_t &assets ) {
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
+	if ( task == "character" && args.Argc( ) == 5 ) {
+		return Character( assets, args.Argv( 4 ) );
+	}
 	if ( task == "jaden" || task == "rosh_penin" || task == "academy_reborn" ) {
 		idStr definition;
 		return Actor( task, task, definition ) && WriteText( "def/jk3_" + task + ".def", definition );
