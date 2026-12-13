@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
+#include "jkx/mp/Player.h"
 #include "mp/match/MatchDeadline.h"
 
 
@@ -898,6 +899,10 @@ idItem::GiveToPlayer
 bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	if ( player == NULL ) {
 		return false;
+	}
+
+	if ( spawnArgs.FindKey( "tossSlot" ) && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return static_cast<jkxMultiplayerPlayer *>( player )->PickupDroppedWeapon( spawnArgs );
 	}
 
 	const int battery = spawnArgs.GetInt( "battery_pickup" );

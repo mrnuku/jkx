@@ -110,6 +110,7 @@ public:
 
 	bool ScopeZoom( const usercmd_t &cmd, bool enabled );
 	bool HoldCharge( int start );
+	bool PickupDroppedWeapon( const idDict &args );
 	float ForceSpeedScale( );
 
 	bool AcceptAmmoSnapshot( ) const {
@@ -171,6 +172,9 @@ private:
 	int	   guardTime			 = 0;
 	int	   guardMove			 = 0;
 	bool CanThrow( ) const;
+	void TossClientWeapon( const idVec3 &velocity );
+	int WeaponReserve( int slot );
+	void SetWeaponReserve( int slot, int amount );
 	void StartThrowGesture( bool pull );
 	void ForceThrow( int rank, bool pull );
 	void ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull );

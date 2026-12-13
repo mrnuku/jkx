@@ -361,7 +361,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = (2 if args.escape else 0) or args.grip or args.lightning or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (3 if args.disarm else 0) or (2 if args.escape else 0) or args.grip or args.lightning or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -388,6 +388,15 @@ def run(args):
                 if (args.push or args.pull) and i == 2:
                     actions = f"_impulse{55 if args.pull else 54}\nwaitMsec 2000\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.disarm:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1"]
+                if i == 1:
+                    (game / "approach.cfg").write_text("waitMsec 100\nexec approach.cfg\n")
+                    commands.append("exec approach.cfg")
+                else:
+                    commands.extend(["waitMsec 1300", "set in_presentationViewProbeAttack 1", "waitMsec 75",
+                                     "set in_presentationViewProbeAttack 0", "waitMsec 900", "_impulse55", "waitMsec 4000"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.recovery:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == 1:
@@ -573,6 +582,13 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
+        if args.disarm:
+            victim = OUT / "client1/jkx"
+            pending = victim / "pending.cfg"
+            pending.write_text('waitMsec 1600\nset in_movementProbe _forward\nwaitMsec 900\n'
+                               'set in_movementProbe ""\nwaitMsec 2000\nset in_presentationViewProbeAttack 1\n'
+                               'waitMsec 250\nset in_presentationViewProbeAttack 0\n')
+            pending.replace(victim / "approach.cfg")
         if args.recovery:
             victim = OUT / "client1/jkx"
             wait(server, log, "JKX_SHOCK slot=1 target=0", server=server)
@@ -623,6 +639,26 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.disarm:
+            authority = log.read_text(errors="replace")
+            defender = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            caster = path.read_text(errors="replace")
+            if ("JKX_SHOVE slot=1 target=0 pull=1 rank=3 counter=2" not in authority
+                    or authority.count("JKX_DISARM ") != 1 or authority.count("JKX_RECLAIM ") != 1
+                    or "JKX_DISARM slot=0 weapon=1 count=100 reserve=200 owned=0 " not in authority
+                    or not re.search(r"JKX_RECLAIM slot=1 weapon=1 before=29[0-9] reserve=300 ", authority)
+                    or re.search(r"JKX_(DISARM|RECLAIM) ", defender + caster)):
+                raise RuntimeError(f"Incorrect server-only disarm or pickup {re.findall('JKX_(?:DISARM|RECLAIM|SHOVE) .*', authority)}")
+            for data in (authority, defender):
+                fired = set(re.findall(r"JKX_TRIGGER slot=0 frame=\d+ weapon=(\d+) ", data))
+                if fired != {"7"}:
+                    raise RuntimeError(f"Disarmed player fired {fired} instead of the flechette")
+            for data in (authority, caster):
+                ammo = re.findall(r"JKX_RESERVE slot=1 .*? ammo=(\d+) ", data)
+                if not ammo or ammo[-1] != "300" or min(map(int, ammo)) >= 300:
+                    raise RuntimeError(f"Disarmer reserve failed to reconcile {ammo[-2:]}")
+            print("One E-11 disarm and pickup, both peers fired the replacement flechette")
+            return
         if args.recovery:
             authority = log.read_text(errors="replace")
             target = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
@@ -1106,6 +1142,8 @@ def run(args):
                     raise RuntimeError(f"Unexpected cast pose, cost or duplicate command {costs}")
             hits = re.findall(rf"JKX_SHOVE slot=1 target=0 pull={int(bool(args.pull))} rank={rank} counter={rank} "
                               rf"speed=16 vz=128.00 hand={duration} ready={duration + 200} frame=(\d+)", server_data)
+            if "JKX_DISARM " in server_data:
+                raise RuntimeError("Fully resisted throw stripped a weapon")
             if len(hits) != 1 or "JKX_SHOVE" in owner_data + victim:
                 raise RuntimeError("Expected one resisted shove on authority only")
             frame = int(hits[0])
@@ -1160,6 +1198,7 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout", "push"))
     scenario.add_argument("--contact", action="store_true")
+    scenario.add_argument("--disarm", action="store_true")
     scenario.add_argument("--escape", action="store_true")
     scenario.add_argument("--recovery", type=int, choices=(1, 2, 3))
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
@@ -1184,6 +1223,6 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.rocket or args.escape or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.rocket or args.disarm or args.escape or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)
