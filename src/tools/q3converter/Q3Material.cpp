@@ -1355,8 +1355,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		const bool additiveGlow = stage.glow && stage.blend == MATERIAL_ADD && plan.sourceNoLightmap;
 		const bool invertedMask = kept == 1 && stage.sourceLightingDiffuse && stage.sourceFactor == FACTOR_ONE &&
 								  stage.destinationFactor == FACTOR_SRC_ALPHA && plan.sourceNoLightmap;
-		const bool ambientVertexLitBase = kept == 0 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
-										  !plan.sourceSprite && stage.sourceFactor == FACTOR_ONE &&
+		// Single-pass actor shaders can request lightingDiffuse directly without
+		// the compiler-only vertex-lighting directive (for example Rodian fins).
+		const bool actorAlpha = record->stageCount == 1 && stage.sourceLightingDiffuse && !stage.environment &&
+								!stage.depthWrite && !stage.video && !stage.animated;
+		const bool ambientVertexLitBase = kept == 0 && plan.sourceNoLightmap &&
+										  ( plan.sourceOnlyVertexLighting || actorAlpha ) && !plan.sourceSprite &&
+										  stage.sourceFactor == FACTOR_ONE &&
 										  stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA;
 		const bool bactaShell =
 			kept == 1 && record->stageCount == 2 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
@@ -1380,7 +1385,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages[ 0 ].diffuse = false;
 			plan.nativeSpecular		 = false;
 		}
-		if ( vertexLitAlphaOverlay || vertexLitCutoutOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
+		if ( ( actorAlpha && ambientVertexLitBase && !plan.sourceOnlyVertexLighting ) || vertexLitAlphaOverlay ||
+			 vertexLitCutoutOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
 			// A native diffuse interaction would discard the authored alpha blend.
 			++plan.approximations;
 		}

@@ -572,6 +572,14 @@ int MaterialFixtures( ) {
 			   plan.stages[ 1 ].blend == MATERIAL_ADD && plan.stages[ 2 ].blend == MATERIAL_OPAQUE &&
 			   plan.stages[ 2 ].alphaTest == MATERIAL_ALPHA_GE128,
 		   "animated backing and cutout model mask lost their source order" );
+	const unsigned char fins[] =
+		"models/test/fins {\nq3map_nolightmap\ncull disable\n"
+		"{map models/test/fins blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n}\n";
+	Check( source.Open( fins, sizeof( fins ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.translucent && plan.noShadows && !plan.sourceOnlyVertexLighting && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].sourceFactor == FACTOR_ONE &&
+			   plan.stages[ 0 ].destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA && !plan.stages[ 0 ].diffuse,
+		   "single-stage humanoid fins lost premultiplied alpha" );
 	const unsigned char vertexLitBlend[] =
 		"models/test/enclosure\n{\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
 		"{map models/test/enclosure blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n"
@@ -713,9 +721,11 @@ int MaterialFixtures( ) {
 	const unsigned char modifiedGlass[] = "textures/other/pane {\n{map base.tga}\n"
 										  "{map env.tga blendFunc add tcGen environment tcMod scroll .1 0}\n}";
 	Check( source.Open( modifiedGlass, sizeof( modifiedGlass ) ) &&
-			   PlanMaterial( source, 0, settings, plan, diagnostic ) && !plan.nativeReflectionImage[ 0 ] &&
-			   plan.replacedEnvironmentStages == 1 && plan.nativeSpecular,
-		   "scrolling environment map was baked into a static cube" );
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   !strcmp( plan.nativeReflectionImage, "env.tga" ) && plan.reflectionScroll[ 0 ] == 0.1f &&
+			   plan.reflectionScroll[ 1 ] == 0.0f && plan.nativeReflectionStage == 1 &&
+			   !plan.replacedEnvironmentStages && !plan.nativeSpecular,
+		   "scrolling environment map lost its image or scroll rate" );
 	const unsigned char numbers[] = "numbers { values +.25 -2e-1 1e128 nan 1e+ 0x1 1,2 . }";
 	Check( source.Open( numbers, sizeof( numbers ) ), "numeric source invalid" );
 	const int firstNumber = source.Directive( 0 )->firstToken + 1;

@@ -10,7 +10,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| JK2SP | 1,607 | 497 | 253 / 3,487 | 521 | 2,966 | Pending | Pending | Pending | — | Pending |
+| JK2SP | 1,607 | 496 | 253 / 3,487 | 521 | 2,966 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 175 | 205 / 3,383 | 339 | 3,044 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,585 | — | 19 / 4,649 | 512 | 4,137 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,555 | — | 4 / 6,006 | 535 | 5,471 | Pending | Pending | Pending | — | Pending |
@@ -59,7 +59,7 @@ Each row counts distinct retail definitions paired with JKX in that report. A fu
 | [Saber](jkx-saber-source-inventory.md) | 226 | 226 | 0 | 93 |
 | [Systems](jkx-systems-source-inventory.md) | 14 | 14 | 0 | 6 |
 | [Weapon](jkx-weapon-source-inventory.md) | 49 | 49 | 0 | 23 |
-| [World](jkx-world-source-inventory.md) | 23 | 23 | 0 | 17 |
+| [World](jkx-world-source-inventory.md) | 22 | 22 | 0 | 16 |
 
 ## Registered outcome weight
 
@@ -121,7 +121,7 @@ decision — Arbitrate FFA intent before submitting one player command
 rule — Choose a saber engagement and Force tactics
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
-- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`SaberCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4180) → [`rvBot::UpdateWeapon`](../../src/game/bots/Bot.cpp#L8848). rule missing. Human command execution does not supply Raven bot tactics.
+- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`SaberCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4180) → [`rvBot::UpdateWeapon`](../../src/game/bots/Bot.cpp#L8852). rule missing. Human command execution does not supply Raven bot tactics.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`SaberCombatHandling`](../../references/OpenJK/codemp/game/ai_main.c#L4402) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 
@@ -148,7 +148,7 @@ decision — Select a legal firing mode and sustain or release the trigger
 command — Provide bot commands to the server · cadence — Match the Raven AI tick schedule
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`BotAIStartFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L6935) → [`rvBotManager::Think`](../../src/game/bots/Bot.cpp#L12927). command implemented, cadence partial. The native manager fills usercmd slots on its own schedule.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`BotAIStartFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L6935) → [`rvBotManager::Think`](../../src/game/bots/Bot.cpp#L12931). command implemented, cadence partial. The native manager fills usercmd slots on its own schedule.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`BotAIStartFrame`](../../references/OpenJK/codemp/game/ai_main.c#L7526) → unassigned. command open, cadence open. Review the retail caller and variant-specific rules before assigning credit.
 
@@ -175,7 +175,7 @@ goal — Select the reachable weighted idle destination · items — Honor posse
 fill — Fill server slots with bots · roster — Choose the retail roster
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
-- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) → [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12435). fill implemented, roster missing. The server uses the Q4 population manager. Raven roster selection is missing.
+- [JK2MP](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) · native · [`G_CheckMinimumPlayers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L532) → [`rvBotManager::CheckMinPlayers`](../../src/game/bots/Bot.cpp#L12439). fill implemented, roster missing. The server uses the Q4 population manager. Raven roster selection is missing.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This check concerns multiplayer session rules only.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`G_CheckMinimumPlayers`](../../references/OpenJK/codemp/game/g_bot.c#L607) → unassigned. fill open, roster open. Review the retail caller and variant-specific rules before assigning credit.
 
@@ -274,7 +274,7 @@ length — Sum ordered trail distances with direction flags
 rule — Apply Raven weapon weights when selecting a weapon
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
-- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`BotSelectIdealWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4913) → [`rvBot::UpdateWeapon`](../../src/game/bots/Bot.cpp#L8848). rule missing. The native selector does not supply the retail weights.
+- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`BotSelectIdealWeapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4913) → [`rvBot::UpdateWeapon`](../../src/game/bots/Bot.cpp#L8852). rule missing. The native selector does not supply the retail weights.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`BotSelectIdealWeapon`](../../references/OpenJK/codemp/game/ai_main.c#L5158) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 
@@ -1081,9 +1081,9 @@ consume — Latch a case-sensitive signal until its first consumer · persist �
 
 callback — Dispatch the registered skip callback once · exit — Exit the cinematic scope into the playable map
 
-- [JK2SP](jkx-mission-source-inventory.md) · common · [`Q3_SetCinematicSkipScript`](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp#L4699) → [`idGameLocal::SetCinematicSkipScript`](../../src/game/Game_local.cpp#L9563). callback implemented, exit implemented. M18 scopes the callback and cancels outstanding cinematic work.
+- [JK2SP](jkx-mission-source-inventory.md) · common · [`Q3_SetCinematicSkipScript`](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp#L4699) → [`idGameLocal::SetCinematicSkipScript`](../../src/game/Game_local.cpp#L9572). callback implemented, exit implemented. M18 scopes the callback and cancels outstanding cinematic work.
 - [JK2MP](jkx-mission-source-inventory.md) · N/A. Outcast multiplayer has no campaign ICARUS task interpreter.
-- [JK3SP](jkx-mission-source-inventory.md) · common · [`Q3_SetCinematicSkipScript`](../../references/OpenJK/code/game/Q3_Interface.cpp#L4777) → [`idGameLocal::SetCinematicSkipScript`](../../src/game/Game_local.cpp#L9563). callback implemented, exit implemented. Each of three authored skip routes reached Yavin1b with Rosh at 100 health. [Fixture](../../tools/tests/jkx_yavin_opening.py) [callback recorded, exit recorded · 20583a745](jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification)
+- [JK3SP](jkx-mission-source-inventory.md) · common · [`Q3_SetCinematicSkipScript`](../../references/OpenJK/code/game/Q3_Interface.cpp#L4777) → [`idGameLocal::SetCinematicSkipScript`](../../src/game/Game_local.cpp#L9572). callback implemented, exit implemented. Each of three authored skip routes reached Yavin1b with Rosh at 100 health. [Fixture](../../tools/tests/jkx_yavin_opening.py) [callback recorded, exit recorded · 20583a745](jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification)
 - [JK3MP](jkx-mission-source-inventory.md) · unresolved · [`Q3_SetCinematicSkipScript`](../../references/OpenJK/codemp/game/g_ICARUScb.c#L4380) → unassigned. callback open, exit open. Review the retail caller and variant-specific rules before assigning credit.
 
 #### mission.spawn
@@ -2738,7 +2738,7 @@ rule — Read grouped values as well as flat entity fields
 
 tick — Dispatch entity simulation and queued events each frame
 
-- [JK2SP](jkx-systems-source-inventory.md) · native · [`G_RunFrame`](../../references/OpenJK/codeJK2/game/g_main.cpp#L1255), [`G_RunThink`](../../references/OpenJK/codeJK2/game/g_main.cpp#L958) → [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5285). tick implemented. S01 uses simulation milliseconds. No equivalence claimed for every callback order.
+- [JK2SP](jkx-systems-source-inventory.md) · native · [`G_RunFrame`](../../references/OpenJK/codeJK2/game/g_main.cpp#L1255), [`G_RunThink`](../../references/OpenJK/codeJK2/game/g_main.cpp#L958) → [`idGameLocal::RunFrame`](../../src/game/Game_local.cpp#L5294). tick implemented. S01 uses simulation milliseconds. No equivalence claimed for every callback order.
 - [JK2MP](jkx-systems-source-inventory.md) · unresolved · [`G_RunFrame`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_main.c#L1958), [`G_RunThink`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_main.c#L1929) → unassigned. tick open. Review the retail caller and variant-specific rules before assigning credit.
 - [JK3SP](jkx-systems-source-inventory.md) · unresolved · [`G_RunFrame`](../../references/OpenJK/code/game/g_main.cpp#L1900), [`G_RunThink`](../../references/OpenJK/code/game/g_main.cpp#L1062) → unassigned. tick open. Review the retail caller and variant-specific rules before assigning credit.
 - [JK3MP](jkx-systems-source-inventory.md) · unresolved · [`G_RunFrame`](../../references/OpenJK/codemp/game/g_main.c#L2919), [`G_RunThink`](../../references/OpenJK/codemp/game/g_main.c#L2823) → unassigned. tick open. Review the retail caller and variant-specific rules before assigning credit.
@@ -2747,7 +2747,7 @@ tick — Dispatch entity simulation and queued events each frame
 
 rule — Resolve a deferred reference after slot reuse
 
-- [JK2SP](jkx-systems-source-inventory.md) · native · [`G_Spawn`](../../references/OpenJK/codeJK2/game/g_utils.cpp#L730), [`G_FreeEntity`](../../references/OpenJK/codeJK2/game/g_utils.cpp#L819) → [`idGameLocal::SpawnEntityDef`](../../src/game/Game_local.cpp#L7734). rule implemented. S02. Entity indices can be reused. Retain the spawn identity across a deferred action and validate it before using the target.
+- [JK2SP](jkx-systems-source-inventory.md) · native · [`G_Spawn`](../../references/OpenJK/codeJK2/game/g_utils.cpp#L730), [`G_FreeEntity`](../../references/OpenJK/codeJK2/game/g_utils.cpp#L819) → [`idGameLocal::SpawnEntityDef`](../../src/game/Game_local.cpp#L7743). rule implemented. S02. Entity indices can be reused. Retain the spawn identity across a deferred action and validate it before using the target.
 - [JK2MP](jkx-systems-source-inventory.md) · unresolved · [`G_Spawn`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_utils.c#L431), [`G_FreeEntity`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_utils.c#L550) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 - [JK3SP](jkx-systems-source-inventory.md) · unresolved · [`G_Spawn`](../../references/OpenJK/code/game/g_utils.cpp#L772), [`G_FreeEntity`](../../references/OpenJK/code/game/g_utils.cpp#L865) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 - [JK3MP](jkx-systems-source-inventory.md) · unresolved · [`G_Spawn`](../../references/OpenJK/codemp/game/g_utils.c#L808), [`G_FreeEntity`](../../references/OpenJK/codemp/game/g_utils.c#L936) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
@@ -3169,7 +3169,7 @@ packet — Transfer a station packet and decrement the reservoir · debounce —
 
 rule — Resolve the entity class independently of the source index
 
-- [JK2SP](jkx-world-source-inventory.md) · native · [`G_SpawnGEntityFromSpawnVars`](../../references/OpenJK/codeJK2/game/g_spawn.cpp#L915) → [`idGameLocal::SpawnEntityDef`](../../src/game/Game_local.cpp#L7734). rule implemented. E01. Retail classname dispatch becomes a converted entityDef and Q4 spawnclass. q3_source_entity is a source index, never a live entity slot.
+- [JK2SP](jkx-world-source-inventory.md) · native · [`G_SpawnGEntityFromSpawnVars`](../../references/OpenJK/codeJK2/game/g_spawn.cpp#L915) → [`idGameLocal::SpawnEntityDef`](../../src/game/Game_local.cpp#L7743). rule implemented. E01. Retail classname dispatch becomes a converted entityDef and Q4 spawnclass. q3_source_entity is a source index, never a live entity slot.
 - [JK2MP](jkx-world-source-inventory.md) · unresolved · [`G_SpawnGEntityFromSpawnVars`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_spawn.c#L419) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 - [JK3SP](jkx-world-source-inventory.md) · unresolved · [`G_SpawnGEntityFromSpawnVars`](../../references/OpenJK/code/game/g_spawn.cpp#L1086) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 - [JK3MP](jkx-world-source-inventory.md) · unresolved · [`G_SpawnGEntityFromSpawnVars`](../../references/OpenJK/codemp/game/g_spawn.c#L889) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
