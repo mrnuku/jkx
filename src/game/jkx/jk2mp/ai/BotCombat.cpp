@@ -5,6 +5,7 @@
 #include "../../mp/ai/Bot.h"
 #include "../ForcePowers.h"
 #include "BotCombat.h"
+#include "BotPersonality.h"
 
 jkxMultiplayerPlayer *jkxBotCombat::ScanForEnemies( jkxMultiplayerPlayer &self, jkxBot &state, int reaction,
 													idVec3 &aim ) {
@@ -19,7 +20,7 @@ jkxMultiplayerPlayer *jkxBotCombat::ScanForEnemies( jkxMultiplayerPlayer &self, 
 		idPlayer *other = gameLocal.GetClientByNum( i );
 		if ( !other || other == &self || other->health <= 0 || other->spectating || other->fl.notarget ||
 			 other->GetInstance( ) != self.GetInstance( ) || !other->IsType( jkxMultiplayerPlayer::Type ) ||
-			 !gameLocal.mpGame.CanPlay( other ) ) {
+			 !jkxBotPersonality::PassLovedOneCheck( self.entityNumber, i ) || !gameLocal.mpGame.CanPlay( other ) ) {
 			continue;
 		}
 		jkxMultiplayerPlayer *candidate = static_cast<jkxMultiplayerPlayer *>( other );
