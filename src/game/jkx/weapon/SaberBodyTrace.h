@@ -10,8 +10,10 @@ inline bool SaberClashForSweep( int attacker, int defender, int otherDefender, b
 
 // WP_SaberApplyDamage compares the victim's fraction strictly against the
 // nearest interception. A broken guard allows the cut to carry through.
-inline bool SaberDamageBeforeGuard( float bodyFraction, float guardFraction, bool intercepted, bool broken ) {
-	return broken || bodyFraction < ( intercepted ? guardFraction : 1.0f );
+// JK2MP returns from the winning lock trace before applying body damage.
+inline bool SaberDamageBeforeGuard( float bodyFraction, float guardFraction, bool intercepted, bool broken,
+									bool duelPartner = false ) {
+	return !duelPartner && ( broken || bodyFraction < ( intercepted ? guardFraction : 1.0f ) );
 }
 
 // WP_SaberDamageForTrace uses the remaining swipe length on a bounds hit.
