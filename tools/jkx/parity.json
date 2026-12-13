@@ -18,10 +18,10 @@
           "reviewed":["game/ai_main.c:GetBestIdleGoal"],
           "owner":"src/game/jkx/jk2mp/BotRoute.cpp:GetBestIdleGoal",
           "reference":"jkx-bots-source-inventory.md#first-jk2mp-idle-destination-implementation",
-          "status":{"goal":"implemented","items":"missing"},
+          "status":{"goal":"implemented","items":"partial"},
           "gameplay":{"goal":"recorded"}, "revision":"2553c3136",
           "evidence":"jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13",
-          "notes":"Inventory filters and weighted selection are active. Camper conditions remain open."
+          "notes":"Possession checks and the camper type 2 exception to random navigation are active. Camp posture and hold behavior remain separate."
         },
         "jk3mp": {
           "source":["game/ai_main.c:GetBestIdleGoal"], "classification":"unresolved",
@@ -12299,7 +12299,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Native PVS, clearance and carried item checks include shield and seeker. Camper exceptions open."
+          "notes": "Native PVS, clearance and carried item checks include shield and seeker. Camper type 2 skips the random navigation roll."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -12334,7 +12334,7 @@
         },
         "jk2mp": {
           "decisionOwner": "Q4+JKX",
-          "boundary": {"intent": "extract", "reason": "JKX selects retreat points. SDK progress and give-up deadlines can replace the destination."},
+          "boundary": {"intent": "extract", "reason": "JKX retains the final item, governs arrival and selects retreat points. SDK progress and give-up rules govern path replacement."},
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
           "source": [
             "game/ai_main.c:WPConstantRoutine",
@@ -12342,13 +12342,13 @@
             "game/ai_main.c:GetIdealDestination",
             "game/ai_main.c:BotFallbackNavigation"
           ],
-          "reviewed": ["game/ai_main.c:WPConstantRoutine", "game/ai_main.c:GetIdealDestination", "game/ai_main.c:BotFallbackNavigation"],
+          "reviewed": ["game/ai_main.c:WPConstantRoutine", "game/ai_main.c:WPTouchRoutine", "game/ai_main.c:GetIdealDestination", "game/ai_main.c:BotFallbackNavigation"],
           "classification": "specialized",
-          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::RetreatGoal",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateDestination",
           "status": {
             "decision": "partial"
           },
-          "notes": "Raven retreat choices feed Q4 steering. Trail progression and recovery are partial."
+          "notes": "Retain the final item across shortcut legs. A touch below 32 units delays reacquisition by 3500 ms. A directional trail failure delays it by 10000 ms. Hazard escape and full trail traversal remain open."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",

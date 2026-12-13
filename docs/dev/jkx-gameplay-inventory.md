@@ -13,7 +13,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 11 | 11 | 235 | 0 | 93 | 11 | 0 | 8.6% |
-| JK2MP | 25 | 5 | 124 | 15 | 117 | 3 | 2 | 19.5% |
+| JK2MP | 25 | 6 | 124 | 14 | 117 | 3 | 3 | 20.0% |
 | JK3SP | 0 | 8 | 14 | 2 | 334 | 8 | 0 | 36.4% |
 | JK3MP | 0 | 0 | 0 | 10 | 403 | 0 | 0 | — |
 
@@ -21,7 +21,7 @@ Each subsystem links to its decision matrix. Cells give Q4 / Q4+JKX / JKX counts
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---|---|---|---|
-| [Bots](jkx-bots-source-inventory.md#decision-ownership) | — | 3 / 3 / 20 | — | — |
+| [Bots](jkx-bots-source-inventory.md#decision-ownership) | — | 3 / 4 / 20 | — | — |
 | [Combat](jkx-combat-source-inventory.md#decision-ownership) | 1 / 1 / 3 | — | — | — |
 | [Force](jkx-force-source-inventory.md#decision-ownership) | 0 / 0 / 18 | 0 / 0 / 20 | — | — |
 | [Jedi](jkx-jedi-source-inventory.md#decision-ownership) | 0 / 0 / 40 | — | — | — |
@@ -978,7 +978,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/hud/ClassicHudJK3.cpp](../../src/game/jkx/hud/ClassicHudJK3.cpp) | [presentation](jkx-presentation-source-inventory.md) | Indexed only | 10 | 0 | — | 4 |
 | JKX | [src/game/jkx/jk2mp/ArenaPickup.cpp](../../src/game/jkx/jk2mp/ArenaPickup.cpp) | [systems](jkx-systems-source-inventory.md) | Indexed only | 4 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ArenaPickup.h](../../src/game/jkx/jk2mp/ArenaPickup.h) | [systems](jkx-systems-source-inventory.md) | Declarations and data | 0 | 0 | — | 3 |
-| JKX | [src/game/jkx/jk2mp/BotRoute.cpp](../../src/game/jkx/jk2mp/BotRoute.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 10 | 5 | — | 12 |
+| JKX | [src/game/jkx/jk2mp/BotRoute.cpp](../../src/game/jkx/jk2mp/BotRoute.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 12 | 5 | — | 13 |
 | JKX | [src/game/jkx/jk2mp/BotRoute.h](../../src/game/jkx/jk2mp/BotRoute.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/Charge.h](../../src/game/jkx/jk2mp/Charge.h) | [weapon](jkx-weapon-source-inventory.md) | Unreviewed inline definitions | 9 | 0 | — | 14 |
 | JKX | [src/game/jkx/jk2mp/ForcePowers.h](../../src/game/jkx/jk2mp/ForcePowers.h) | [force](jkx-force-source-inventory.md) | Crosswalk reference | 24 | 2 | — | 0 |
@@ -999,7 +999,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/jk2mp/ai/BotCombat.h](../../src/game/jkx/jk2mp/ai/BotCombat.h) | [bots](jkx-bots-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ai/BotPersonality.cpp](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 9 | 3 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/ai/BotPersonality.h](../../src/game/jkx/jk2mp/ai/BotPersonality.h) | [bots](jkx-bots-source-inventory.md) | Unreviewed inline definitions | 1 | 0 | — | 4 |
-| JKX | [src/game/jkx/jk2mp/ai/BotTactics.h](../../src/game/jkx/jk2mp/ai/BotTactics.h) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 3 | 3 | — | 0 |
+| JKX | [src/game/jkx/jk2mp/ai/BotTactics.h](../../src/game/jkx/jk2mp/ai/BotTactics.h) | [bots](jkx-bots-source-inventory.md) | Crosswalk reference | 6 | 3 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/hud/ClassicHud.cpp](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp) | [presentation](jkx-presentation-source-inventory.md) | Indexed only | 6 | 0 | — | 0 |
 | JKX | [src/game/jkx/jk2mp/hud/ClassicHud.h](../../src/game/jkx/jk2mp/hud/ClassicHud.h) | [presentation](jkx-presentation-source-inventory.md) | Declarations and data | 0 | 0 | — | 7 |
 | JKX | [src/game/jkx/jk2sp/camera/MouseCamera.cpp](../../src/game/jkx/jk2sp/camera/MouseCamera.cpp) | [mission](jkx-mission-source-inventory.md) | Crosswalk reference | 8 | 8 | — | 0 |
@@ -1287,7 +1287,7 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `hud/ClassicHudJK2.cpp` [`ClassicSelection`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L51), [`DrawClassicSelector`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L135), [`jkxClassicHud::DrawClassicEmplaced`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L178), [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L187)
 - `hud/ClassicHudJK3.cpp` [`DrawElement`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L9), [`DrawAmount`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L14), [`DrawTics`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L27), [`DrawAmmo`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L45), [`jkxClassicHud::WeaponAmmo`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L83), [`jkxClassicHud::WeaponIconJK3`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L94), [`HasItem`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L121), [`jkxClassicHud::InventoryCommand`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L125), [`DrawSelection`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L152), [`jkxClassicHud::DrawHUDJK3`](../../src/game/jkx/hud/ClassicHudJK3.cpp#L235)
 - `jk2mp/ArenaPickup.cpp` [`jkxArenaPickup::Spawn`](../../src/game/jkx/jk2mp/ArenaPickup.cpp#L8), [`jkxArenaPickup::GiveToPlayer`](../../src/game/jkx/jk2mp/ArenaPickup.cpp#L29), [`jkxArenaPickup::GetPhysicsToVisualTransform`](../../src/game/jkx/jk2mp/ArenaPickup.cpp#L36), [`jkxArenaPickup::ClientPredictionThink`](../../src/game/jkx/jk2mp/ArenaPickup.cpp#L66)
-- `jk2mp/BotRoute.cpp` [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L39), [`AssociateItems`](../../src/game/jkx/jk2mp/BotRoute.cpp#L61), [`jkxBotRoute::Clear`](../../src/game/jkx/jk2mp/BotRoute.cpp#L193), [`jkxBotRoute::RetreatGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L281), [`jkxBotRoute::PickRoamGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L301)
+- `jk2mp/BotRoute.cpp` [`NearestVisible`](../../src/game/jkx/jk2mp/BotRoute.cpp#L41), [`AssociateItems`](../../src/game/jkx/jk2mp/BotRoute.cpp#L63), [`jkxBotRoute::Clear`](../../src/game/jkx/jk2mp/BotRoute.cpp#L193), [`jkxBotRoute::Reset`](../../src/game/jkx/jk2mp/BotRoute.cpp#L200), [`jkxBotRoute::UpdateDestination`](../../src/game/jkx/jk2mp/BotRoute.cpp#L206), [`jkxBotRoute::RetreatGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L314), [`jkxBotRoute::PickRoamGoal`](../../src/game/jkx/jk2mp/BotRoute.cpp#L334)
 - `jk2mp/Charge.h` [`FireRule`](../../src/game/jkx/jk2mp/Charge.h#L13), [`AutoSwitchCandidate`](../../src/game/jkx/jk2mp/Charge.h#L38), [`Retain`](../../src/game/jkx/jk2mp/Charge.h#L49), [`Release`](../../src/game/jkx/jk2mp/Charge.h#L59), [`Hold`](../../src/game/jkx/jk2mp/Charge.h#L73), [`ChargeRule`](../../src/game/jkx/jk2mp/Charge.h#L91), [`ShotCost`](../../src/game/jkx/jk2mp/Charge.h#L108), [`MinimumAmmo`](../../src/game/jkx/jk2mp/Charge.h#L119), [`WeaponSelectable`](../../src/game/jkx/jk2mp/Charge.h#L128)
 - `jk2mp/ForcePowers.h` [`CanPullWeapon`](../../src/game/jkx/jk2mp/ForcePowers.h#L5), [`TossQuantity`](../../src/game/jkx/jk2mp/ForcePowers.h#L13), [`CanGrabToss`](../../src/game/jkx/jk2mp/ForcePowers.h#L22), [`RemoveOnToss`](../../src/game/jkx/jk2mp/ForcePowers.h#L26), [`SpeedActive`](../../src/game/jkx/jk2mp/ForcePowers.h#L42), [`ElectrifyTime`](../../src/game/jkx/jk2mp/ForcePowers.h#L67), [`LightningProjectileTarget`](../../src/game/jkx/jk2mp/ForcePowers.h#L72), [`LightningTarget`](../../src/game/jkx/jk2mp/ForcePowers.h#L76), [`RunLightning`](../../src/game/jkx/jk2mp/ForcePowers.h#L81), [`KnockedDown`](../../src/game/jkx/jk2mp/ForcePowers.h#L116), [`UpdateKnockdown`](../../src/game/jkx/jk2mp/ForcePowers.h#L122), [`GripDuration`](../../src/game/jkx/jk2mp/ForcePowers.h#L146), [`GripTransportSpeed`](../../src/game/jkx/jk2mp/ForcePowers.h#L150), [`KeepGrip`](../../src/game/jkx/jk2mp/ForcePowers.h#L154), [`GripSqueeze`](../../src/game/jkx/jk2mp/ForcePowers.h#L158), [`ThrowDefense`](../../src/game/jkx/jk2mp/ForcePowers.h#L164), [`ThrowSpeed`](../../src/game/jkx/jk2mp/ForcePowers.h#L168), [`ThrowKnockdown`](../../src/game/jkx/jk2mp/ForcePowers.h#L175), [`ThrowDuration`](../../src/game/jkx/jk2mp/ForcePowers.h#L179), [`MindTrickBit`](../../src/game/jkx/jk2mp/ForcePowers.h#L186), [`MindTrickDuration`](../../src/game/jkx/jk2mp/ForcePowers.h#L190), [`MindTrickTarget`](../../src/game/jkx/jk2mp/ForcePowers.h#L194)
 - `jk2mp/Holdable.h` [`CanUseSentry`](../../src/game/jkx/jk2mp/Holdable.h#L10), [`CanUseBinoculars`](../../src/game/jkx/jk2mp/Holdable.h#L15), [`MedPackHeal`](../../src/game/jkx/jk2mp/Holdable.h#L20)
@@ -1301,6 +1301,7 @@ These links identify the exact coverage boundary even in files with a crosswalk.
 - `jk2mp/ai/Bot.cpp` [`UseInventoryItem`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L13), [`UseForce`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L27)
 - `jk2mp/ai/BotPersonality.cpp` [`jkxBotPersonality::Find`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L6), [`jkxBotPersonality::Select`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L13), [`jkxBotPersonality::ApplyForceRanks`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L42), [`jkxBotPersonality::Reset`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L90), [`ClientName`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L101), [`jkxBotPersonality::UpdateChat`](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp#L175)
 - `jk2mp/ai/BotPersonality.h` [`AimDivisor`](../../src/game/jkx/jk2mp/ai/BotPersonality.h#L16)
+- `jk2mp/ai/BotTactics.h` [`BotTouchesDestination`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L6), [`BotMayGrabDestination`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L10), [`BotDestinationDeadline`](../../src/game/jkx/jk2mp/ai/BotTactics.h#L14)
 - `jk2mp/hud/ClassicHud.cpp` [`jkxClassicMatchHud::Text`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L11), [`HasHoldable`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L51), [`jkxClassicMatchHud::InventoryCommand`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L64), [`jkxClassicMatchHud::DrawPlayer`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L87), [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152), [`jkxClassicMatchHud::DrawScoreboard`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L270)
 - `jk2sp/camera/MouseCamera.h` [`GetViewEntity`](../../src/game/jkx/jk2sp/camera/MouseCamera.h#L16)
 - `jk3sp/script/ForceRanks.h` [`ClearForceRankJK3`](../../src/game/jkx/jk3sp/script/ForceRanks.h#L5)

@@ -6,6 +6,7 @@
 #include "BotRoute.h"
 #include "../mp/Player.h"
 #include "ai/BotPersonality.h"
+#include "ai/BotTactics.h"
 
 namespace {
 constexpr int WPFLAG_ONEWAY_FWD	 = 0x4000;
@@ -27,7 +28,8 @@ struct waypoint_t {
 };
 
 struct navigation_t {
-	int	 spawnId;
+	int	 wpDestination		 = -1;
+	int	 destinationGrabTime = 0;
 	int	 wpSwitchTime;
 	int	 randomNavTime;
 	bool randomNav;
@@ -150,12 +152,10 @@ static int CheckForShorterRoutes( idPlayer *self, int current, int destination )
 
 int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 	navigation_t &state	  = navigation[ self->entityNumber ];
-	const int	  spawnId = gameLocal.GetSpawnId( self );
 	const idDict *profile = jkxBotPersonality::Find( gameLocal.userInfo[ self->entityNumber ].GetString( "ui_name" ) );
 	if ( profile && profile->GetInt( "camper" ) == 2 ) {
 		state.randomNav = false;
-	} else if ( state.spawnId != spawnId || state.randomNavTime < gameLocal.time ) {
-		state.spawnId		= spawnId;
+	} else if ( state.randomNavTime < gameLocal.time ) {
 		state.randomNav		= gameLocal.random.RandomInt( 10 ) < 4;
 		state.randomNavTime = gameLocal.time + 5000 + gameLocal.random.RandomInt( 10001 );
 	}
@@ -192,6 +192,43 @@ int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 
 void jkxBotRoute::Clear( ) {
 	trail.Clear( );
+	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
+		Reset( i );
+	}
+}
+
+void jkxBotRoute::Reset( int slot ) {
+	navigation[ slot ] = navigation_t( );
+}
+
+// Keep the final destination independent of the current native path corner.
+// Return true when the current roam path needs a new decision.
+bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
+	navigation_t &state = navigation[ self->entityNumber ];
+	if ( pursuingEnemy ) {
+		state.wpDestination = -1;
+		return false;
+	}
+	if ( state.destinationGrabTime && jkx::BotMayGrabDestination( state.destinationGrabTime, gameLocal.time ) ) {
+		state.destinationGrabTime = 0;
+		return true;
+	}
+	if ( state.wpDestination < 0 ) {
+		return false;
+	}
+	const waypoint_t &wp	   = trail[ state.wpDestination ];
+	const idVec3	  origin   = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+	const float		  distance = ( wp.origin - origin ).Length( );
+	if ( !jkx::BotTouchesDestination( distance ) ) {
+		return false;
+	}
+	state.destinationGrabTime = jkx::BotDestinationDeadline( gameLocal.time, false );
+	if ( bot_debug.GetInteger( ) ) {
+		gameLocal.Printf( "JKX_BOT_TOUCH slot=%d wp=%d distance=%.3f time=%d next=%d\n", self->entityNumber,
+						  state.wpDestination, distance, gameLocal.time, state.destinationGrabTime );
+	}
+	state.wpDestination = -1;
+	return true;
 }
 
 void jkxBotRoute::LoadPathData( const idMapFile &map ) {
@@ -270,10 +307,6 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 		}
 	}
 	gameLocal.Printf( "JK2MP bot shortcuts: %d\n", shortcuts );
-	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
-		navigation[ i ].wpSwitchTime = 0;
-		navigation[ i ].spawnId		 = -1;
-	}
 	gameLocal.Printf( "JK2MP bot trail: %d waypoints\n", trail.Num( ) );
 }
 
@@ -306,17 +339,36 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 	if ( !self->IsType( jkxMultiplayerPlayer::Type ) ) {
 		return false;
 	}
+	navigation_t &state = navigation[ self->entityNumber ];
+	if ( !jkx::BotMayGrabDestination( state.destinationGrabTime, gameLocal.time ) ) {
+		return false;
+	}
 	if ( bot_debug.GetInteger( ) ) {
-		gameLocal.Printf( "JKX_BOT_SEARCH slot=%d\n", self->entityNumber );
+		gameLocal.Printf( "JKX_BOT_SEARCH slot=%d time=%d\n", self->entityNumber, gameLocal.time );
 	}
 	AssociateItems( self );
 	const int current = NearestVisible( self, self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ), 800, false );
 	if ( current < 0 ) {
 		return false;
 	}
-	int		  highestWeight = 0;
-	const int desiredIndex	= GetBestIdleGoal( self, current, highestWeight );
-	if ( desiredIndex < 0 || desiredIndex == current ) {
+	if ( state.wpDestination >= 0 ) {
+		if ( TotalTrailDistance( current, state.wpDestination ) < 0 ) {
+			state.wpDestination		  = -1;
+			state.destinationGrabTime = jkx::BotDestinationDeadline( gameLocal.time, true );
+			return false;
+		}
+		if ( BotHasAssociated( *static_cast<jkxMultiplayerPlayer *>( self ), trail[ state.wpDestination ] ) ) {
+			state.wpDestination = -1;
+		}
+	}
+	int		   highestWeight = 0;
+	const bool resume		 = state.wpDestination >= 0;
+	const int  desiredIndex	 = resume ? state.wpDestination : GetBestIdleGoal( self, current, highestWeight );
+	if ( desiredIndex < 0 ) {
+		return false;
+	}
+	state.wpDestination = desiredIndex;
+	if ( UpdateDestination( self, false ) ) {
 		return false;
 	}
 	// Raven waypoints are at player origin. Q4 routes from the feet.
@@ -334,12 +386,17 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 								  self->entityNumber, current, shortcut, desiredIndex, gameLocal.time );
 			}
 		} else if ( !mesh.FindPath( start, destination, path, false, maxImpactDelta ) ) {
+			state.wpDestination = -1;
 			return false;
 		}
 	} else if ( !mesh.FindPath( start, destination, path, false, maxImpactDelta ) ) {
+		state.wpDestination = -1;
 		return false;
 	}
-	if ( bot_debug.GetInteger( ) ) {
+	if ( bot_debug.GetInteger( ) && resume ) {
+		gameLocal.Printf( "JKX_BOT_RESUME slot=%d from=%d destination=%d time=%d\n", self->entityNumber, current,
+						  desiredIndex, gameLocal.time );
+	} else if ( bot_debug.GetInteger( ) ) {
 		gameLocal.Printf( "JK2MP bot %d trail %d -> %d weight %d\n", self->entityNumber, current, desiredIndex,
 						  highestWeight );
 	}

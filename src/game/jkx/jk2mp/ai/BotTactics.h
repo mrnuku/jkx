@@ -2,6 +2,19 @@
 
 // Raven ai_main.c. Slot numbers here are JKX inventory slots.
 namespace jkx {
+// ai_main.c WPTouchRoutine and StandardBotAI. A shortcut is only a leg.
+constexpr bool BotTouchesDestination( float distance ) {
+	return distance < 32.0f;
+}
+
+constexpr bool BotMayGrabDestination( int destinationGrabTime, int now ) {
+	return destinationGrabTime < now;
+}
+
+constexpr int BotDestinationDeadline( int now, bool trailBlocked ) {
+	return now + ( trailBlocked ? 10000 : 3500 );
+}
+
 constexpr float BotWeaponCanLead( int weapon ) {
 	switch ( weapon ) {
 		case 0:
