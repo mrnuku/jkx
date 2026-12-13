@@ -71,15 +71,22 @@ static bool UseForce( jkxMultiplayerPlayer &self, jkxBot &state, bool facing, fl
 static void GetIdealDestination( jkxBot &state, const jkxMultiplayerPlayer &self, const idDict &profile,
 								 idPlayer *enemy, int weapon, float distance ) {
 	if ( !enemy ) {
+		if ( state.targetId != -1 && gameLocal.time < state.chickenWussCalculationTime ) {
+			return;
+		}
+		state.retreatToItem			= false;
 		state.runningToEscapeThreat = false;
 		state.seekCover				= false;
 		return;
 	}
 	const bool melee	  = weapon == 2 || weapon == 12;
 	const int  distChange = melee ? 1 : ( weapon == 4 || ( weapon >= 6 && weapon <= 11 ) ? 300 : 128 );
-	const bool holding	  = gameLocal.time < state.chickenWussCalculationTime;
-	const bool retreat	  = jkx::BotIsAChickenWuss( self.health, weapon, profile.GetBool( "saberspecialist" ),
-													enemy->GetCurrentWeapon( ) == 2, distance );
+	const bool canRetreat = !( gameLocal.world->spawnArgs.GetInt( "bot_levelFlags" ) & 4 );
+	const bool holding	  = canRetreat && gameLocal.time < state.chickenWussCalculationTime;
+	const bool retreat =
+		canRetreat && jkx::BotIsAChickenWuss( self.health, weapon, profile.GetBool( "saberspecialist" ),
+											  enemy->GetCurrentWeapon( ) == 2, distance );
+	state.retreatToItem = jkx::RetreatToItem( state.retreatToItem, holding, retreat, distance, distChange );
 	if ( !holding && retreat ) {
 		state.chickenWussCalculationTime = gameLocal.time + 10000;
 	}

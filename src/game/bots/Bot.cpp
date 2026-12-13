@@ -10322,11 +10322,10 @@ void rvBot::Think( usercmd_t &cmd ) {
 			return;
 		}
 		const idVec3 origin	  = self->GetPhysics( )->GetOrigin( );
-		const bool	 retreatToItem = state.seekCover && ( state.lastEnemySpotted - origin ).Length( ) > 400;
 		const bool	 camping	   = jkxBotRoute::IsCamping( clientNum );
 		const bool	 refreshGoal =
-			jkxBotRoute::UpdateDestination( self, state.targetId != -1 && !retreatToItem && !camping );
-		if ( retreatToItem ) {
+			jkxBotRoute::UpdateDestination( self, state.targetId != -1 && !state.retreatToItem && !camping );
+		if ( state.retreatToItem ) {
 			if ( refreshGoal || goalType != BOTGOAL_ROAM || ( origin - goalOrigin ).Length( ) < 32 ||
 				 gameLocal.time >= goalGiveUpTime ) {
 				idVec3	  retreat;

@@ -421,7 +421,7 @@ PassLovedOneCheck P persona.PassLovedOneCheck Attachment exclusions are implemen
 ScanForEnemies P combat.ScanForEnemies Retention and target switching use visibility, distance and current spawn identity.
 WaitingForNow U - No verified FFA equivalent assigned.
 BotGetWeaponRange P ai.GetIdealDestination Maps inventory slots to melee, medium and long separation distances.
-BotIsAChickenWuss P tactics.BotIsAChickenWuss FFA health, specialist, Bryar and saber proximity gates. Level exemptions remain.
+BotIsAChickenWuss P tactics.BotIsAChickenWuss FFA health, specialist, Bryar and saber proximity gates. The caller checks level flag 4. Jedi Master remains separate.
 GetNearestBadThing M - No equivalent threat search for nearby placed explosives.
 BotDefendFlag U - No verified FFA equivalent assigned.
 BotGetEnemyFlag U - No verified FFA equivalent assigned.
@@ -439,7 +439,7 @@ SagaTakesPriority U - No verified FFA equivalent assigned.
 JMTakesPriority U - No verified FFA equivalent assigned.
 BotHasAssociated P route.BotHasAssociated Filters hidden items, ownership and ammo. Item thresholds need comparison.
 GetBestIdleGoal P route.GetBestIdleGoal Scores eligible items against trail cost. Camper type 2 skips random roaming. Native fallback selection differs.
-GetIdealDestination P ai.GetIdealDestination Separates retreat from pursuit and roaming. Direction hold is approximate.
+GetIdealDestination P ai.GetIdealDestination Preserve item retreat during the direction hold across brief occlusion and crossing 400 units. Hazard escape remains open.
 CommanderBotCTFAI U - No verified FFA equivalent assigned.
 CommanderBotSagaAI U - No verified FFA equivalent assigned.
 BotDoTeamplayAI U - No verified FFA equivalent assigned.

@@ -123,6 +123,15 @@ def check_trace(text, source, count=2):
         if int(destination) >= 0:
             assert abs(other - int(destination)) < abs(index - int(destination))
     print("Ordered legs", len(steps))
+    # Measure restarts separately from normal changes of direction.
+    recent = {}
+    longest = 0
+    for slot, current, other, now in re.findall(
+            r"JKX_BOT_STEP slot=(\d+) from=(\d+) to=(\d+) .*? time=(\d+)", text):
+        key = slot, current, other
+        recent[key] = [t for t in recent.get(key, []) if int(now) - t <= 2500] + [int(now)]
+        longest = max(longest, len(recent[key]))
+    print("Maximum same directed leg in 2500 ms", longest)
     cumulative = [0.0]
     for a, b in zip(origins, origins[1:]):
         cumulative.append(cumulative[-1] + math.dist(a, b))
@@ -218,10 +227,17 @@ def check_route_fixture(text, mode):
     assert camps, "No ranged bot entered the camp"
     points = dict(re.findall(r'"name" "wp_(\d+)"\s+"origin" "([^"]+)"',
                              (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text()))
-    aligned = 0
+    aligned = expired = 0
+    last_tick = max(int(frame) for frame in re.findall(r"JKX_MOVE client=\d+ life=\d+ frame=(\d+)", text)) * 16
     for slot, point, face, crouch, now, until in camps:
         assert abs(int(point) - int(face)) == 1 and int(face) > 0
         assert int(crouch) == (mode == "crouch") and 30000 <= int(until) - int(now) < 45000
+        if last_tick > int(until) + 32:
+            interruptions = re.findall(rf"JKX_BOT_TARGET slot={slot} target=\d+ react=\d+ time=(\d+)", text)
+            if not any(int(now) <= int(t) <= int(until) for t in interruptions):
+                exits = re.findall(rf"JKX_BOT_(?:STEP|SHORTCUT) slot={slot} from={point} .*?time=(\d+)", text)
+                assert any(0 < int(t) - int(until) <= 16 for t in exits), (slot, point, until)
+                expired += 1
         tx, ty, _ = map(float, points[face].split())
         px, py, _ = map(float, points[point].split())
         for frame, up, x, y, yaw in re.findall(
@@ -234,7 +250,7 @@ def check_route_fixture(text, mode):
                 aligned += 1
                 break
     assert aligned, "No camp reached the requested facing and movement input"
-    print("Aligned camps", aligned)
+    print("Aligned camps", aligned, "natural exits", expired)
     print("Camps", camps[:6])
 
 
