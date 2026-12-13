@@ -85,6 +85,12 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Keep shared mechanics in their owning JKX subsystem. Put shared campaign code under sp/, verified title-specific campaign code under jk2sp/ or jk3sp/, and future multiplayer rules under mp/, jk2mp/ or jk3mp/ as required. Keep gameplay identity independent of asset paths.
 - Update the four-reference gameplay inventory and the relevant subsystem crosswalk with ownership changes. Verify semantics before sharing same-named functions. Keep the retail source trees local and untracked.
 
+**JKX parity strategy**
+- Follow [JKX-R05](docs/dev/roadmap.md#jkx-rebuild-from-the-upstream-baseline) and its [Academy order and 60% review criteria](docs/dev/roadmap/jkx.md). Keep scheduling in the roadmap and evidence in the crosswalks and SP/MP reports.
+- Before porting a responsibility, trace its callers, decisions, state, timing and observable results in JK2SP, JK2MP, JK3SP and JK3MP. Record absent or unresolved branches explicitly. Classify ownership as common, parameterized, specialized, exclusive, native or unresolved. Credit native Q4 execution only for the behavior it supplies.
+- Use the warm clangd-resolverator for semantic changes. Separate behavior-preserving refactors from gameplay corrections. Update the relevant crosswalk entries, links and evidence in the same commit as each change. Preserve stable pairing IDs and dated findings.
+- Check decisions with focused fixtures and observable results in the staged runtime. Recheck affected variants after shared changes. Track source review, implementation and gameplay verification independently. Never infer completion from symbol matches, lines of code or passing builds. Keep unreviewed applicable work in scope.
+
 **JKX Names and Class Ownership**
 - All mod-owned classes use the `jkx` prefix: `jkxJedi`, `jkxWeaponSaber`, `jkxMouseDroid`. Do not use `idJKX`, `rvJKX`, `rvWeaponJKX`, or `idTarget_JKX`. Preserve inherited SDK and converter class names.
 - Give every mod-owned class a separate neutral-named header and implementation in its subsystem under `src/game/jkx/`, for example `src/game/jkx/ai/Jedi.h/.cpp`. Extract mod classes from shared SDK files; do not rename inherited SDK files.

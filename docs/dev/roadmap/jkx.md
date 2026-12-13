@@ -1,0 +1,62 @@
+# JKX-R05 gameplay parity and Academy integration
+
+This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
+
+## Phase 1 — Establish coverage
+
+Begin with JK2MP bots on FFA Raven. Trace spawn, waypoint selection, navigation, pickups, opponent selection, combat and respawn through a live match. Record which decisions come from bot AI and which run through the same command path as human players. Continue with match rules, team objectives and multiplayer loadouts. Carry gaps into the inventory even when they require Academy content to exercise.
+
+In parallel with this sequence, establish the dashboard baseline. Use the [four-reference inventory](../jkx-gameplay-inventory.md), its fourteen subsystem crosswalks, the [JK2MP semantic review](../jkx-jk2mp-crosswalk.md) and the [SP](../jkx-sp-parity.md) and [MP](../jkx-mp-parity.md) evidence. Include vehicles, customization and loadouts explicitly even where no dedicated report exists. Give each responsibility one primary owner and link secondary consumers.
+
+## Dashboard implementation plan
+
+1. **Define the input.** Maintain a versioned responsibility register under `tools/jkx/` keyed by stable behavior ID and variant. Record subsystem, parent weight, applicability and reason, retail revision and pairing references, JKX owner, ownership classification, required outcomes, implementation status, remaining branches, fixture and gameplay evidence with revision. Preserve historical IDs across file moves.
+2. **Pilot the mapping.** Start with bot navigation, Force jump and saber contact. Include a shared decision, a title override and a native Q4 service. Map many functions to one outcome or one function to multiple outcomes as appropriate. Reconcile overlapping scopes in the JK2MP report. Its 141 counterparts among 360 selected definitions measure source relationships only.
+3. **Establish scope.** Extend the inventory tooling to associate every indexed retail gameplay definition with a responsibility or a reviewed exclusion. Track inactive code, duplicate definitions and unknown ownership separately. Review all four variants before freezing weights and scope. Publish counts and gaps while a baseline is incomplete. Withhold percentages for incomplete variants.
+4. **Generate the view.** Render `docs/dev/jkx-parity.md` from the register in a maintained Python command with write and check modes. Show JK2SP, JK2MP, JK3SP and JK3MP side by side for each subsystem. Include denominators, open weight, blocked items, evidence links, baseline revision and change since the previous baseline. Link the generated view from the gameplay inventory once available.
+5. **Validate.** Check duplicate credit, invalid statuses, unassigned definitions, broken references, unsupported exclusions, missing evidence, stale output and weight drift. Test split and merged responsibilities, a native implementation, a partial port, an unresolved branch, a zero denominator and a regression. Regeneration from identical inputs must produce identical output.
+
+### Scoring rules
+
+Use the same responsibility boundaries across applicable variants. Assign each parent a reviewed complexity weight of 1 for a bounded decision, 2 for a stateful sequence or 3 for a coordinated interaction across systems. Divide that budget among independently testable outcomes before scoring. Splitting a function or adding tests cannot increase the budget. Document scope changes and show their effect separately from implementation gains.
+
+| Measure | Numerator | Denominator |
+|---|---|---|
+| Source review | Definitions with reviewed semantics and disposition | Unique indexed retail definitions in scope |
+| Implementation | Weight of outcomes present in JKX with a reviewed code path | All applicable outcome weight |
+| Gameplay verification | Implemented weight with current passing gameplay evidence | Implemented weight |
+
+Show fixture results separately. Also show verified weight over total applicable weight so a small implementation cannot look complete. Sum weights before division. Display N/A for a zero denominator. Exclude a variant only with evidence that the responsibility does not apply there. Unknown, blocked and missing outcomes stay in the denominator. Credit partial work only through completed child outcomes. A failing gameplay check reopens verification and, where it disproves the implementation, the affected outcome. Recheck evidence when its behavior changes.
+
+For example, if four equal outcomes are applicable, two are implemented and one has passed gameplay, implementation is 50%, gameplay verification is 50% of implemented work and verified coverage is 25% of total scope.
+
+## Phase 2 — Academy port order
+
+Build on existing Yavin and Classic HUD work. Start each row by identifying what already works. Compare all four references before deciding which differences need new code. Keep the existing DLL, native Q4 execution and independent title and mode dispatch.
+
+| Order | Responsibility | First observable checkpoint |
+|---|---|---|
+| 1 | Player and shared actor state | Jaden's appearance, loadout and animation bindings survive spawn and reload without changing Outcast actors. |
+| 2 | Movement | Exercise acrobatics, rolls, wall moves, restrictions and landing recovery through player input. |
+| 3 | Weapons and inventory | Switch, fire, consume ammunition and pick up Academy weapons. Check NPC use of the shared firing path. |
+| 4 | Force | Check selection, targeting, energy, sustained powers, cancellation and recovery. |
+| 5 | Saber configuration | Resolve retail `.sab` data, hilts, blade bindings and permitted styles through native conversion and gameplay. |
+| 6 | Saber combat | Drive single, dual and staff attacks, defense, contacts, locks and recovery before tuning Jedi decisions. Revisit the Classic Moves page here. |
+| 7 | Common NPC behavior | Check dispatch, perception, movement goals and Rosh's follow behavior alongside Jan's escort. |
+| 8 | Jedi AI | Trace requested tactics separately from accepted moves and completed attacks for Academy duelists. |
+| 9 | Specialized actors | Exercise Cultist, Reborn, bounty hunter, creature, droid and boss overrides where applicable. |
+| 10 | Vehicles | Verify mounting, control, combat and dismount with native collision. Record prediction requirements. |
+| 11 | Mission scripting | Extend ICARUS tasks, objectives, cameras, transitions and persistence through playable Academy mission sequences. |
+| 12 | Multiplayer specialization | Check Academy prediction, loadouts, bots, scoring, Siege objectives and Power Duel roles in local sessions. |
+
+Use the end of step 6 as the first playable Jaden review. Resolve blocking dependencies earlier when needed, including scripts required to reach a test encounter. Keep full subsystem qualification in its owning row. For each change, compare fixed inputs and decisions, then exercise the result in the existing staged runtime. Recheck affected Outcast paths on Kejim Post, Pit, Pit2 or FFA Raven and Academy paths on Yavin or suitable Academy content.
+
+## Phase 3 — 60% architecture review
+
+Require all of the following before declaring the milestone reached.
+
+- All four source inventories are reproducible. Every indexed definition has a responsibility or documented disposition. List unresolved semantics and their owners.
+- Every major applicable system has a working path. A stub, registration or asset conversion alone cannot satisfy this gate.
+- Each of JK2SP, JK2MP, JK3SP and JK3MP independently reaches at least 60% implementation by unrounded weight. A stronger variant cannot offset another.
+- Record representative playable SP progression and MP sessions for both titles, including player control, combat and a transition or respawn. Report verification coverage and failed or stale checks separately.
+- Publish remaining outcomes by subsystem, impact and dependency. Review duplicated decisions, shared SDK changes, specialization boundaries, performance and regressions. Use the evidence to prioritize targeted refactors, missing behavior and qualification toward 100% in the existing roadmap.
