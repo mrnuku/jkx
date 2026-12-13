@@ -10318,10 +10318,30 @@ void rvBot::Think( usercmd_t &cmd ) {
 		const bool	 tracking = jkxOutcastBot::StandardBotAI( *static_cast<jkxMultiplayerPlayer *>( self ), *profile,
 															  effectiveSkill, aimAngles, cmd );
 		const idVec3 origin	  = self->GetPhysics( )->GetOrigin( );
-		if ( state.targetId != -1 ) {
+		if ( state.seekCover && ( state.lastEnemySpotted - origin ).Length( ) > 400 ) {
+			if ( goalType != BOTGOAL_ROAM || ( origin - goalOrigin ).Length( ) < 32 ||
+				 gameLocal.time >= goalGiveUpTime ) {
+				idVec3	  retreat;
+				rvNavPath retreatPath;
+				if ( PickRoamGoal( self, retreat, retreatPath ) ) {
+					goalOrigin		 = retreat;
+					goalType		 = BOTGOAL_ROAM;
+					path			 = retreatPath;
+					pathTime		 = gameLocal.time;
+					pathCorner		 = 0;
+					goalProgressTime = gameLocal.time;
+					goalGiveUpTime	 = gameLocal.time + BOT_GOAL_GIVEUP_MSEC;
+					goalBestDistance = PathDistanceRemaining( origin );
+					ResetTraversal( );
+				}
+			}
+		} else if ( state.targetId != -1 ) {
 			if ( goalType != BOTGOAL_ENEMY || gameLocal.time - pathTime >= 500 ) {
 				goalType   = BOTGOAL_ENEMY;
 				goalOrigin = state.lastEnemySpotted;
+				if ( state.seekCover ) {
+					jkxBotRoute::RetreatGoal( self, state.lastEnemySpotted, goalOrigin );
+				}
 				Repath( self, goalOrigin, true );
 			}
 		} else if ( goalType != BOTGOAL_ROAM || gameLocal.time >= goalGiveUpTime ||

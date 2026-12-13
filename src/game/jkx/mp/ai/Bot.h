@@ -20,7 +20,10 @@ public:
 	int		 nextFireReport = 0;
 	idAngles aimOffset		= ang_zero;
 
-	int saberThrowTime = 0;
+	int	 chickenWussCalculationTime = 0;
+	bool runningToEscapeThreat		= false;
+	bool seekCover					= false;
+	int	 saberThrowTime				= 0;
 	int useTime		   = 0;
 
 private:
