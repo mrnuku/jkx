@@ -7,6 +7,9 @@ CLASS_DECLARATION( idAnimatedEntity, jkxPortableSentry )
 END_CLASS
 
 jkxPortableSentry::~jkxPortableSentry( ) {
+	if ( received && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_SENTRY_DELETE spawn=%d time=%d\n", gameLocal.GetSpawnId( this ), gameLocal.time );
+	}
 	if ( GetPhysics( ) == &body ) {
 		SetPhysics( NULL );
 	}
@@ -45,7 +48,8 @@ jkxPortableSentry *jkxPortableSentry::PlaceMP( idPlayer &player, const idVec3 &o
 	sentry->StartSound( "snd_startup", SND_CHANNEL_BODY, 0, true, NULL );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_SENTRY_CREATE time=%d origin=%s\n", gameLocal.time, origin.ToString( 2 ) );
-		gameLocal.Printf( "JKX_SENTRY_SPAWN id=%d owner=%d\n", sentry->entityNumber, player.entityNumber );
+		gameLocal.Printf( "JKX_SENTRY_SPAWN id=%d owner=%d spawn=%d\n", sentry->entityNumber, player.entityNumber,
+						  gameLocal.GetSpawnId( sentry ) );
 	}
 	return sentry;
 }
@@ -263,13 +267,14 @@ void jkxPortableSentry::RemoveMP( bool explode ) {
 	fl.takedamage	= false;
 	idActor *player = owner.GetEntity( );
 	if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
-		static_cast<jkxMultiplayerPlayer *>( player )->SentryRemoved( this );
+		static_cast<jkxMultiplayerPlayer *>( player )->SentryRemoved( this, explode );
 	}
 	if ( explode ) {
 		gameLocal.RadiusDamage( body.GetOrigin( ), this, player, this, this, spawnArgs.GetString( "def_damage" ) );
 	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		gameLocal.Printf( "JKX_SENTRY_REMOVE reason=%s id=%d\n", explode ? "destroyed" : "owner", entityNumber );
+		gameLocal.Printf( "JKX_SENTRY_REMOVE reason=%s id=%d spawn=%d time=%d\n", explode ? "destroyed" : "owner",
+						  entityNumber, gameLocal.GetSpawnId( this ), gameLocal.time );
 	}
 	PostEventMS( &EV_Remove, 0 );
 }
@@ -339,6 +344,10 @@ void jkxPortableSentry::ThinkMP( ) {
 		}
 	}
 	if ( !count || now > expireTime ) {
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_SENTRY_SHUTDOWN time=%d ammo=%d spawn=%d\n", now, count,
+							  gameLocal.GetSpawnId( this ) );
+		}
 		shuttingDown = true;
 		expireTime	 = now + 2000;
 		StartSound( "snd_shutdown", SND_CHANNEL_BODY, 0, true, NULL );
@@ -364,7 +373,8 @@ void jkxPortableSentry::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	owner.SetSpawnId( ownerId );
 	if ( !received && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		gameLocal.Printf( "JKX_SENTRY_SPAWN id=%d owner=%d\n", entityNumber, ownerId & ( MAX_GENTITIES - 1 ) );
+		gameLocal.Printf( "JKX_SENTRY_SPAWN id=%d owner=%d spawn=%d\n", entityNumber, ownerId & ( MAX_GENTITIES - 1 ),
+						  gameLocal.GetSpawnId( this ) );
 	}
 	if ( !deadline && ( !received || deployAt ) ) {
 		animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( "deploy" ), gameLocal.time, 0 );

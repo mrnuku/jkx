@@ -13,12 +13,14 @@ OUT = ROOT / ".tmp/jkx/test-profiles/prediction"
 MAP = "jk2/pit_mp"
 
 
-def practice_wall(x, y, z, side):
+def practice_wall(x, y, z, side, *, transpose=False):
     # A waist-high trace should reach the wall from either spawn. Leave overhead clearance.
     inner = x + 26 * side
     outer = inner + 8 * side
     planes = ((-1, 0, 0, min(inner, outer)), (1, 0, 0, -max(inner, outer)),
               (0, -1, 0, y - 240), (0, 1, 0, -y - 240), (0, 0, -1, z - 24), (0, 0, 1, -z - 192))
+    if transpose:
+        planes = [(b, a, c, d) for a, b, c, d in planes]
     return "{\nbrushDef3\n{\n" + "".join(
         f'( {a} {b} {c} {d:g} ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) "textures/jk2/pit_m9/material"\n'
         for a, b, c, d in planes) + "}\n}\n"
@@ -33,6 +35,10 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     if len(entities) != len(lights) + 3 or '"title" "jk2"' not in world or '"player" "player_pit"' not in world:
         raise ValueError("Pit entity layout changed")
     x, y, z = map(float, re.search(r'"origin" "([^"]+)"', start)[1].split())
+    if sentry == "expiry":
+        # Cover the lower floor on both sides of the raised walkway.
+        wall = practice_wall(y - 30, x, z - 192, 1, transpose=True)
+        world = world.rstrip().removesuffix("}") + wall + "}\n"
     if walls:
         base = world.rstrip().removesuffix("}")
         world = base + practice_wall(x, y, z, -1) + practice_wall(x, y, z, 1) + "}\n"
@@ -42,6 +48,9 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     if sentry:
         # Keep both players on the upper walkway, clear of the 184-unit drop.
         starts = [(0, -64, 90), (0, 56, 270)]
+    if sentry == "expiry":
+        # Aim inward from opposite sides, with room for the deployment throw.
+        starts = [(0, -160, 90), (0, 160, 270)]
     for i, (dx, offset, angle) in enumerate(starts):
         if walls == "front":
             angle = 0
@@ -56,6 +65,9 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
         if binoculars:
             result += ('{\n"classname" "item_binoculars"\n'
                        f'"name" "optics_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
+        if sentry == "exhaust":
+            result += ('{\n"classname" "bacta"\n"respawn" "1"\n'
+                       f'"name" "recovery_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
         if bacta:
             result += ('{\n"classname" "bacta"\n'
                        f'"name" "medpac_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
@@ -732,12 +744,55 @@ def check_lightning(args, authority):
         print(role, "lightning pulses", len(pulses), "arcs", sum(n for _, n, _ in pulses))
 
 
+def check_sentry_lifetime(mode):
+    instances = None
+    for role in ("server", "client1", "client2"):
+        data = (OUT / role / "jkx/logs/prediction.log").read_text(errors="replace")
+        actions = re.findall(r"JKX_SENTRY_USE slot=0 accepted=(\d) carried=(\d) active=(\d)", data)
+        if actions != ([] if role == "client2" else [("1", "0", "1")] * 2):
+            raise RuntimeError(f"Sentry {role} initial use and redeployment {actions}")
+        placed = re.findall(r"JKX_SENTRY_SPAWN id=\d+ owner=0 spawn=(-?\d+)", data)
+        if len(set(placed)) != 2:
+            raise RuntimeError(f"Sentry {role} expected two distinct lifetimes {placed}")
+        if role == "server":
+            instances = placed
+            created = [int(t) for t in re.findall(r"JKX_SENTRY_CREATE time=(\d+)", data)]
+            first, _, second = data.partition("JKX_SENTRY_REMOVE reason=destroyed")
+            if len(created) != 2 or not second or "JKX_SENTRY_REMOVE reason=owner" not in second:
+                raise RuntimeError(f"Sentry removal order {created}")
+            shots = [int(x) for x in re.findall(r"JKX_SENTRY_FIRE target=1 ammo=(\d+)", first)]
+            if shots != (list(range(39, 0, -1)) if mode == "exhaust" else []):
+                raise RuntimeError(f"Sentry {mode} magazine {shots}")
+            shutdown, = re.findall(r"JKX_SENTRY_SHUTDOWN time=(\d+) ammo=(\d+) spawn=(-?\d+)", data)
+            destroyed, = re.findall(r"JKX_SENTRY_REMOVE reason=destroyed id=\d+ spawn=(-?\d+) time=(\d+)", data)
+            when, ammo, serial = shutdown
+            lifetime = int(when) - created[0]
+            delay = int(destroyed[1]) - int(when)
+            if serial != placed[0] or destroyed[0] != serial or not 2000 <= delay < 2016:
+                raise RuntimeError(f"Wrong shutdown sequence {shutdown} {destroyed}")
+            if mode == "expiry" and not (60000 < lifetime <= 60112 and ammo == "40"):
+                raise RuntimeError(f"Expiry {lifetime} ms with {ammo} rounds")
+            if mode == "exhaust" and (ammo != "0" or lifetime >= 60000):
+                raise RuntimeError(f"Exhaustion {lifetime} ms with {ammo} rounds")
+            print(mode, "lifetime", lifetime, "shutdown", delay, "shots before shutdown", len(shots))
+        elif "JKX_SENTRY_FIRE" in data or "JKX_SENTRY_CREATE" in data:
+            raise RuntimeError(f"Client executed sentry gameplay in {role}")
+        else:
+            deleted = re.findall(r"JKX_SENTRY_DELETE spawn=(-?\d+) time=", data)
+            effects = re.findall(r"JKX_SENTRY_EXPLOSION spawn=(-?\d+) effect=(\d)", data)
+            if not deleted or deleted[0] != placed[0] or deleted.count(placed[0]) != 1 or effects != [(placed[0], "1")]:
+                raise RuntimeError(f"Sentry {role} lifecycle {placed} {deleted} {effects}")
+        if len(placed) != 2 or placed != instances:
+            raise RuntimeError(f"Sentry {role} instances {placed} vs {instances}")
+        print(role, "sentry", actions, placed)
+
+
 def run(args):
     jobs = []
     try:
         rear = bool(args.rear and args.rear != "empty")
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
-        arena_name = MAP + ("_sentry_" + ("blocked" if args.sentry == "blocked" else "clear") if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
+        arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
         if args.lock:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
@@ -1036,8 +1091,14 @@ def run(args):
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
                 if i == 1:
                     (game / "sentry.cfg").write_text("waitMsec 100\nexec sentry.cfg\n")
-                    commands.extend(["exec sentry.cfg", "use_sentry", "waitMsec 2000", "use_sentry",
+                    delay = {"expiry": 69000, "exhaust": 14500}.get(args.sentry, 2000)
+                    commands.extend(["exec sentry.cfg", "use_sentry", f"waitMsec {delay}", "use_sentry",
                                      "waitMsec 2500", "disconnect"])
+                elif args.sentry == "exhaust":
+                    # Keep the second player alive through the full retail magazine.
+                    commands.extend(["waitMsec 1700", "use_bacta"] * 9)
+                elif args.sentry == "expiry":
+                    commands.append("waitMsec 68000")
                 commands += ["waitMsec 5800", "echo PREDICT_END"]
                 (game / "actions.cfg").write_text("\n".join(commands + [""]))
             if args.binoculars:
@@ -1284,7 +1345,7 @@ def run(args):
                 wait(server, log, "until=0 rise=0", timeout=10)
                 wait(jobs[1], OUT / "client1/jkx/logs/prediction.log", "until=0 rise=0", timeout=10, server=server)
         else:
-            wait(proc, path, "PREDICT_END", server=server)
+            wait(proc, path, "PREDICT_END", timeout=105 if args.sentry == "expiry" else 60, server=server)
         budgets = [(int(bits), int(cap)) for bits, cap in re.findall(
             r"JKX_SNAPSHOT slot=\d+ bits=(\d+) capacity=(\d+)", log.read_text(errors="replace"))]
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
@@ -1447,6 +1508,9 @@ def run(args):
                         or (rise > 3) != (args.grip > 1)):
                     raise RuntimeError(f"Grip lift, recovery or damage failed {rise} {rows[-1]} expected {expected}")
                 print("Grip rise", rise, "HP", expected)
+            return
+        if args.sentry in ("expiry", "exhaust"):
+            check_sentry_lifetime(args.sentry)
             return
         if args.sentry:
             deployed = args.sentry != "blocked"
@@ -2252,7 +2316,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
-    scenario.add_argument("--sentry", choices=["clear", "blocked", "reject"])
+    scenario.add_argument("--sentry", choices=["clear", "blocked", "reject", "expiry", "exhaust"])
     scenario.add_argument("--binoculars", choices=["pickup", "empty"])
     scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")

@@ -332,6 +332,17 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 }
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_SENTRY_EXPLOSION ) {
+		if ( msg.GetRemainingReadBits( ) == 128 ) {
+			const int spawnId = msg.ReadLong( );
+			idVec3	  origin;
+			for ( int i = 0; i < 3; ++i ) {
+				origin[ i ] = msg.ReadFloat( );
+			}
+			SentryExplosion( spawnId, origin );
+		}
+		return true;
+	}
 	if ( event != EVENT_SABER_CLASH ) {
 		return idPlayer::ClientReceiveEvent( event, time, msg );
 	}
@@ -1331,10 +1342,55 @@ bool jkxMultiplayerPlayer::PickupSentry( ) {
 	return true;
 }
 
-void jkxMultiplayerPlayer::SentryRemoved( idEntity *sentry ) {
+// The sentry is removed on the damage frame. Deliver its world-space event on the
+// persistent owner so delayed clients can still play it after the entity slot is reused.
+void jkxMultiplayerPlayer::SentryExplosion( int spawnId, const idVec3 &origin ) {
+	if ( spawnId == lastSentryExplosion ) {
+		return;
+	}
+	lastSentryExplosion = spawnId;
+	const idDict *args	= gameLocal.FindEntityDefDict( "pas_mp", false );
+	if ( !args ) {
+		return;
+	}
+	const idVec3	up( 0, 0, 1 );
+	rvClientEffect *effect = gameLocal.PlayEffect( *args, "fx_explode", origin, up.ToMat3( ) );
+	idSoundWorld   *world  = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
+	if ( world ) {
+		idSoundEmitter			*emitter   = world->AllocSoundEmitter( );
+		const soundShaderParms_t overrides = { };
+		emitter->UpdateEmitter( origin, 0, &overrides );
+		emitter->StartSound( declManager->FindSound( args->GetString( "snd_explode" ) ), SND_CHANNEL_ANY );
+		emitter->Free( false );
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_SENTRY_EXPLOSION spawn=%d effect=%d origin=%s\n", spawnId, int( effect != NULL ),
+						  origin.ToString( 2 ) );
+	}
+}
+
+void jkxMultiplayerPlayer::SentryRemoved( idEntity *sentry, bool explode ) {
 	if ( deployedSentry.GetEntity( ) == sentry ) {
 		deployedSentry			 = NULL;
 		predicted.sentryDeployed = false;
+	}
+	if ( !explode ) {
+		return;
+	}
+	const int	 spawnId = gameLocal.GetSpawnId( sentry );
+	const idVec3 origin	 = sentry->GetPhysics( )->GetOrigin( );
+	byte		 buffer[ 16 ];
+	idBitMsg	 msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( spawnId );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( origin[ i ] );
+	}
+	ServerSendInstanceEvent( EVENT_SENTRY_EXPLOSION, &msg, false, -1 );
+	const idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( local && local->GetInstance( ) == GetInstance( ) ) {
+		SentryExplosion( spawnId, origin );
 	}
 }
 
