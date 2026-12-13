@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Outcast moving opponents during replay
+
+The local player uses the native Q4 remote movement replay while tracing a thrown blade. Automatic net_mpPredictMode (-1) permits 32 extra ticks for JK2MP, covering 512 ms at 16 ms ticks. Other variants retain zero extra ticks. Explicit 0 and 1 retain legacy and configured-budget behavior. RemotePredictionTics supplies both movement and the server rewind advertisement. No snapshot field changed. The native lag compensation fixture exercises entry, exit, legacy and manual selection alongside 14 negative controls.
+
 ## Knockdown phases
 
 JK2MP retains separate three-bit and one-bit hand delta fields and the existing deadline. Previously assigned incoming counter and choke codes retain their high bit. Newly assigned values carry the knockdown cause and full-body recovery to observers. Both peers need the new gesture definitions. No Q4 player payload or SP save change.

@@ -1734,6 +1734,7 @@ public:
 	void					EndMPLagCompensation( mpLagCompRestore_t restoreState[MP_LAGCOMP_MAX_RESTORE], int restoreCount );
 	bool					ResolveMPLagCompensationHit( const idEntity *hit, mpLagCompRestore_t restoreState[MP_LAGCOMP_MAX_RESTORE], int &restoreCount, trace_t &tr, idVec3 *extraPoint );
 	idVec3					MPLagCompensationOffset( const idEntity *hit, const mpLagCompRestore_t restoreState[MP_LAGCOMP_MAX_RESTORE], int restoreCount ) const;
+	int RemotePredictionTics( ) const;
 	int						AdvertisedRemoteExtrapolationTics( int clientNum ) const;
 	int						RemoteExtrapolationMS( int clientNum, int leadMS ) const;
 	void					UpdateAdvertisedRemoteExtrapolation( void );

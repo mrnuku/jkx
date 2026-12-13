@@ -20434,15 +20434,12 @@ bool idPlayer::AllowsFullRemotePrediction( void ) const {
 	if ( !gameLocal.isMultiplayer || !gameLocal.isClient ) {
 		return false;
 	}
-	if ( !net_mpPredictMode.GetBool() ) {
-		return false;
-	}
 	// A corpse, a ragdoll, a spectator and a vehicle occupant are all driven by something other
 	// than plain player movement, so re-running Move() for them predicts nothing.
 	if ( health <= 0 || IsActiveAF() || spectating || IsInVehicle() ) {
 		return false;
 	}
-	return remotePredictedTics < net_mpPredictMaxFrames.GetInteger();
+	return remotePredictedTics < gameLocal.RemotePredictionTics( );
 }
 
 /*

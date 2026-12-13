@@ -39,6 +39,7 @@ FUNCTIONS = (
     "bool idGameLocal::ComputeMPLagCompensationRewind(",
     "int idGameLocal::AdvertisedRemoteExtrapolationTics(",
     "int idGameLocal::RemoteExtrapolationMS(",
+    "int idGameLocal::RemotePredictionTics(",
     "void idGameLocal::UpdateAdvertisedRemoteExtrapolation(",
     # file-static helpers of the rewind bracket, ahead of their callers
     "static void ShiftActorCombatModel(",
@@ -57,8 +58,8 @@ STRUCTS = (
 )
 
 # HitScan's pass through an actor (capped at maxPenetrations) and where its next trace starts.
-PENETRATION = "if ( ent->IsType ( idActor::GetClassType() ) && penetrate > 0.0f && penetrations < maxPenetrations )"
-RAIL_CONTINUATION = "start = traceCollisionPoint + dir * 0.5f;"
+PENETRATION = "if ( ( ent->IsType( idActor::GetClassType( ) ) || ( penetrateDamageable && inflictedDamage ) ) &&"
+RAIL_CONTINUATION = "start = isMultiplayer ? traceCollisionPoint + dir * 0.5f"
 
 # Each control reverses one agreement; the fixture must fail on every one.
 MUTATIONS = (
@@ -144,6 +145,8 @@ def build_fixture(game_local: str, header: str, gauntlet: str | None = None,
     hitscan = block(game_local, "idEntity* idGameLocal::HitScan(")
     resolution = hitscan[hitscan.index("collisionPoint = tr.c.point"):hitscan.index("// computing the collisionArea")]
     penetration = block(hitscan, PENETRATION)
+    variants = (ROOT / "src/game/jkx/GameVariant.h").read_text(encoding="utf-8")
+    harness = harness.replace("// GAME_VARIANTS", variants.removeprefix("#pragma once"))
     return (harness.replace("// PRODUCTION_STRUCTS", structs).replace("// PRODUCTION_FUNCTIONS", bodies)
             .replace("// PRODUCTION_GAUNTLET_RESOLVE", block(gauntlet, "if ( lagCompApplied )"))
             .replace("// PRODUCTION_LIGHTNING_RESOLVE", block(lightning, "if ( lagCompApplied )"))
@@ -200,7 +203,7 @@ def main() -> None:
             ("lightning endpoints left in the past", game_local, gauntlet,
              lightning.replace(block(lightning, "if ( lagCompApplied )"), old_restore, 1)),
             ("rail continuation moved with the impact",
-             game_local.replace(RAIL_CONTINUATION, "start = collisionPoint + dir * 0.5f;"), gauntlet, lightning),
+             game_local.replace(RAIL_CONTINUATION, "start = isMultiplayer ? collisionPoint + dir * 0.5f"), gauntlet, lightning),
             ("chain endpoints not translated", game_local.replace(
                 "return restoreState[ i ].originalOrigin - restoreState[ i ].rewoundOrigin;", "return vec3_origin;"),
              gauntlet, lightning),
