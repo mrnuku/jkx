@@ -1046,6 +1046,8 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | JKX | [src/game/jkx/weapon/WeaponTripMine.h](../../src/game/jkx/weapon/WeaponTripMine.h) | [weapon](jkx-weapon-source-inventory.md) | Declarations and data | 0 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3Archive.cpp](../../src/tools/q3converter/Q3Archive.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 16 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3Archive.h](../../src/tools/q3converter/Q3Archive.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 2 | 0 | — | 19 |
+| Converter | [src/tools/q3converter/Q3Arena.cpp](../../src/tools/q3converter/Q3Arena.cpp) | [bots](jkx-bots-source-inventory.md) | Conversion input or binding | 4 | 0 | — | 0 |
+| Converter | [src/tools/q3converter/Q3Arena.h](../../src/tools/q3converter/Q3Arena.h) | [bots](jkx-bots-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 7 |
 | Converter | [src/tools/q3converter/Q3ArsenalPickups.h](../../src/tools/q3converter/Q3ArsenalPickups.h) | [weapon](jkx-weapon-source-inventory.md) | Conversion input or binding | 2 | 0 | — | 4 |
 | Converter | [src/tools/q3converter/Q3Assets.cpp](../../src/tools/q3converter/Q3Assets.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 11 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3Assets.h](../../src/tools/q3converter/Q3Assets.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 2 | 0 | — | 7 |
@@ -1059,7 +1061,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | Converter | [src/tools/q3converter/Q3BespinShaping.h](../../src/tools/q3converter/Q3BespinShaping.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 4 |
 | Converter | [src/tools/q3converter/Q3Bsp.cpp](../../src/tools/q3converter/Q3Bsp.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 38 | 0 | — | 2 |
 | Converter | [src/tools/q3converter/Q3Bsp.h](../../src/tools/q3converter/Q3Bsp.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 64 |
-| Converter | [src/tools/q3converter/Q3Convert.cpp](../../src/tools/q3converter/Q3Convert.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 333 | 24 | — | 258 |
+| Converter | [src/tools/q3converter/Q3Convert.cpp](../../src/tools/q3converter/Q3Convert.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 336 | 24 | — | 258 |
 | Converter | [src/tools/q3converter/Q3Convert.h](../../src/tools/q3converter/Q3Convert.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3DoorSoundSets.cpp](../../src/tools/q3converter/Q3DoorSoundSets.cpp) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 4 | 0 | — | 0 |
 | Converter | [src/tools/q3converter/Q3DoorSoundSets.h](../../src/tools/q3converter/Q3DoorSoundSets.h) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 5 |
@@ -1077,7 +1079,7 @@ Cited counts function starts with an exact line reference in the subsystem cross
 | Converter | [src/tools/q3converter/Q3Lwo.cpp](../../src/tools/q3converter/Q3Lwo.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 24 | 0 | — | 11 |
 | Converter | [src/tools/q3converter/Q3Lwo.h](../../src/tools/q3converter/Q3Lwo.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 22 |
 | Converter | [src/tools/q3converter/Q3Map.cpp](../../src/tools/q3converter/Q3Map.cpp) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 50 | 1 | — | 5 |
-| Converter | [src/tools/q3converter/Q3Map.h](../../src/tools/q3converter/Q3Map.h) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 326 |
+| Converter | [src/tools/q3converter/Q3Map.h](../../src/tools/q3converter/Q3Map.h) | [world](jkx-world-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 328 |
 | Converter | [src/tools/q3converter/Q3Material.cpp](../../src/tools/q3converter/Q3Material.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 31 | 0 | — | 5 |
 | Converter | [src/tools/q3converter/Q3Material.h](../../src/tools/q3converter/Q3Material.h) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 0 | 0 | — | 117 |
 | Converter | [src/tools/q3converter/Q3Md3.cpp](../../src/tools/q3converter/Q3Md3.cpp) | [systems](jkx-systems-source-inventory.md) | Conversion input or binding | 11 | 0 | — | 2 |
