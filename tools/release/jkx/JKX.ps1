@@ -110,10 +110,9 @@ function Fit-Map($stem) {
         if ($fixtures) {
             Invoke-Phase "$stem-portals" @("dmap savePath noAAS noCM shadowOpt 1 maps/jk2/$stem")
             $output = "${stem}_fixtures"
-            Invoke-Phase "$stem-fixtures" @((Format-Command @('jkxQ3Convert','--namespace','jk2','fixture-refresh',$bsp,$stem,$output,$retail)))
+            Invoke-Phase "$stem-fixtures" @((Format-Command @('jkxQ3Convert','--namespace','jk2','fixture-refresh',$bsp,$stem,$output,$retail,'--light-stem',$stem)))
             foreach ($pair in @(@("$maps/$output.map","$maps/$stem.map"),@("$game/materials/jk2/$($output)_fixtures.mtr","$game/materials/jk2/$($stem)_fixtures.mtr"))) {
-                $text = [IO.File]::ReadAllText($pair[0]).Replace("lights/jk2/$output/","lights/jk2/$stem/")
-                [IO.File]::WriteAllText($pair[1],$text,$utf8)
+                [IO.File]::Copy($pair[0],$pair[1],$true)
             }
             [IO.Directory]::CreateDirectory("$game/lights/jk2/$stem") | Out-Null
             Get-ChildItem -LiteralPath "$game/lights/jk2/$output" -File | ForEach-Object { [IO.File]::Copy($_.FullName,"$game/lights/jk2/$stem/$($_.Name)",$true) }
@@ -154,7 +153,6 @@ if ($Setup) {
     $maps = Join-Path $game 'maps/jk2'
     foreach ($sub in 'jkx/configs','jkx/logs','input') { [IO.Directory]::CreateDirectory("$pending/$sub") | Out-Null }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    Read-Member 'gfx/effects/force_push.jpg' "$game/textures/jk2/force_push.jpg"
     foreach ($phase in $plan.phases) {
         $incomplete = @($phase.outputs | Where-Object { !(Test-Path -LiteralPath "$game/$_" -PathType Leaf) })
         if ($incomplete.Count) {
