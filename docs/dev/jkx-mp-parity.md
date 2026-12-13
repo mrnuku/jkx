@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Delayed mutual approach commands
+
+The 150 ms mutual run with server contact at 21,472 ms failed owner recoil timing on both peers. Attack input was relayed at contact and +64 ms. Both clients presented the remote strike at +80 ms. The first client logged no relayed forward input for the approach. The second received it at +304 ms. The first recoil snapshots reached presentation at +512 ms, 162 ms beyond the deadline. Both received the clash at the server point and drew it for eight and seven frames. The missing command trace does not rule out displacement data in earlier snapshots. No playback extension or assertion relaxation was applied.
+
 ## Opponent destruction of a portable sentry
 
 The initial E-11 burst left the sentry alive. The --sentry destroy fixture uses one primary rocket from the opponent. At 100 and 150 ms one-way latency, 10 ms jitter and 2% loss, the first sentry reached −50 health after 2,032 and 1,920 ms respectively. The server removed it on the lethal frame. Both clients played one explosion and received a new spawn ID on redeployment. The 150 ms trace also verified the firing frame, one round spent, one authoritative projectile and stale model and clip cleanup. Direct E-11 impacts remain unverified.
