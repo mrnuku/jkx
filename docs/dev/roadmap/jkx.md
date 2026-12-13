@@ -10,6 +10,14 @@ In parallel with this sequence, establish the dashboard baseline. Use the [four-
 
 ## Dashboard implementation plan
 
+The [generated dashboard](../jkx-parity.md) now covers the fourteen source areas. Its first [register](../../../tools/jkx/parity.json) entries cover bot idle selection, held Force jump, saber damage and guard collision. Registration of the remaining responsibilities and approval of the four denominators are still open.
+
+Run the [reproduction commands](../jkx-parity.md#reproduction) after updating a crosswalk. Run `python tools/tests/jkx_parity_dashboard.py` for the scoring checks. The local `--audit` export lists assignments, including unmapped functions. Treat file-level subsystem labels as review suggestions. A Force decision in a saber file can have a different primary owner.
+
+For each new entry, give the parent a stable ID and every variant the same outcome keys. Record retail definitions as `relative/path:symbol` and the implementation as `src/path:Class::Method`. Append `@line` only for ambiguous definitions. List explicitly reviewed symbols in `reviewed`. A candidate link alone earns no review credit. Use `recorded` for historical gameplay, `passed` for a verified baseline, and `failed` or `stale` when evidence no longer holds.
+
+After reviewing every assignment and exclusion, copy the variant's audit scope hash into `approvedScope`. For the next comparison retain the old hash and exact implemented weight in `previous` under that variant as `scope` and `implemented`. A changed denominator requires a fresh review. The dashboard suppresses the delta across different scopes.
+
 1. **Define the input.** Maintain a versioned responsibility register under `tools/jkx/` keyed by stable behavior ID and variant. Record subsystem, parent weight, applicability and reason, retail revision and pairing references, JKX owner, ownership classification, required outcomes, implementation status, remaining branches, fixture and gameplay evidence with revision. Preserve historical IDs across file moves.
 2. **Pilot the mapping.** Start with bot navigation, Force jump and saber contact. Include a shared decision, a title override and a native Q4 service. Map many functions to one outcome or one function to multiple outcomes as appropriate. Reconcile overlapping scopes in the JK2MP report. Its 141 counterparts among 360 selected definitions measure source relationships only.
 3. **Establish scope.** Extend the inventory tooling to associate every indexed retail gameplay definition with a responsibility or a reviewed exclusion. Track inactive code, duplicate definitions and unknown ownership separately. Review all four variants before freezing weights and scope. Publish counts and gaps while a baseline is incomplete. Withhold percentages for incomplete variants.

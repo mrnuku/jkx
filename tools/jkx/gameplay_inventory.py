@@ -426,6 +426,7 @@ def main():
             "SDK delta rows include inherited methods in changed files. Inspect the diff against "
             "9453fe45b before attributing a method to JKX.", "",
             " · ".join(f"[{r.title()}](jkx-{r}-source-inventory.md)" for r in REPORTS), "",
+            "The [parity dashboard](jkx-parity.md) separates source review, implementation and gameplay evidence.", "",
             "[Yavin dependency inventory](jkx-sp-parity.md#academy-mission-dependencies) covers both Academy scenes and ICARUS programs.", "",
             "Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. "
             "The local JSON records start line, kind, name and end line for definitions, fields, prototypes, variables, "
