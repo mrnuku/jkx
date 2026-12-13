@@ -125,7 +125,8 @@ idVec3 jkxBoltProjectile::TraceSetStart( idEntity &owner, const idVec3 &muzzle )
 void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity,
 								float timeSinceFire, float damagePower ) {
 	spawnArgs.SetInt( "bolt_birth", gameLocal.time - SEC2MS( timeSinceFire ) );
-	spawnArgs.SetBool( "bolt_charged", damagePower > 1.0f && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0' );
+	const int charge = gameLocal.isClient ? spawnArgs.GetInt( "bryar_charge", "1" ) : int( damagePower );
+	spawnArgs.SetBool( "bolt_charged", charge > 1 && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0' );
 	if ( spawnArgs.GetBool( "demp2_alt" ) ) {
 		spawnArgs.SetInt( "speed", 4096 );
 		spawnArgs.SetFloat( "fuse", 1.0f );
@@ -159,7 +160,7 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 			spawnArgs.SetBool( "shield_reflectable", true );
 			const bool alternate = spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0';
 			spawnArgs.Set( "def_bolt", npc && !alternate ? "bolt_bryar_npc" : "bolt_bryar" );
-			spawnArgs.SetInt( "bolt_charge", idMath::ClampInt( 1, 5, int( damagePower ) ) );
+			spawnArgs.SetInt( "bolt_charge", idMath::ClampInt( 1, 5, charge ) );
 			damage *= spawnArgs.GetInt( "bolt_charge" );
 		}
 		spawnArgs.SetFloat( "speed", speed );
@@ -306,13 +307,16 @@ void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const
 	if ( visual.layerCount < 0 ) {
 		visual.ReadLayers( profile, charge );
 	}
-	const float scale = blaster ? 0.05f + 0.95f * idMath::ClampFloat( 0.0f, 1.0f, age / 75.0f )
-								: idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
+	// Q4 builds _sprite in the entity's local YZ plane. Face the viewer even for remote shots.
+	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
+	const renderView_t *view   = viewer ? viewer->GetRenderView( ) : NULL;
+	const float			scale  = blaster ? 0.05f + 0.95f * idMath::ClampFloat( 0.0f, 1.0f, age / 75.0f )
+										 : idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
 	for ( int index = 0; index < visual.layerCount; ++index ) {
 		presentation_t::boltLayer_t &layer	= visual.layers[ index ];
 		renderEntity_t entity = { };
 		entity.entityNum	  = entityNumber;
-		entity.axis							= mat3_identity;
+		entity.axis							= layer.sprite && view ? view->viewaxis : mat3_identity;
 		entity.origin		  = origin + direction * ( layer.extent.x * scale );
 		entity.hModel		  = renderModelManager->FindModel( layer.sprite ? "_sprite" : "_beam" );
 		entity.customShader	  = layer.material;

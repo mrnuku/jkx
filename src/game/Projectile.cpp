@@ -2688,13 +2688,8 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	if ( firstLaunch && ownerEnt && ownerEnt == gameLocal.GetLocalPlayer( ) &&
 		 ownerEnt->IsType( jkxMultiplayerPlayer::Type ) && IsType( jkxBoltProjectile::Type ) ) {
-		const int charge =
-			static_cast<jkxMultiplayerPlayer *>( ownerEnt )
-				->predictedBolts.Confirm( spawnArgs.GetString( "def_bolt" ), newLaunchTime, newLaunchDir );
-		if ( charge > 1 && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] ) {
-			spawnArgs.SetBool( "bolt_charged", true );
-			spawnArgs.SetInt( "bolt_charge", charge );
-		}
+		static_cast<jkxMultiplayerPlayer *>( ownerEnt )
+			->predictedBolts.Confirm( spawnArgs.GetString( "def_bolt" ), newLaunchTime, newLaunchDir );
 	}
 	if ( firstLaunch && state == LAUNCHED && IsType( jkxBoltProjectile::Type ) ) {
 		Present( );

@@ -13,3 +13,25 @@ entityDef bolt_bryar_npc {
 	"layer0_extent" "8 -40 1"
 	"layer1_extent" "16 -50 2.25"
 }
+
+// Q4 replicates the projectile definition. Keep charge visible to spectators
+// even if the shooter's charging frames were outside their PVS.
+entityDef bryar_player_projectile_alt_2 {
+	"inherit" "bryar_player_projectile_alt"
+	"bryar_charge" "2"
+}
+
+entityDef bryar_player_projectile_alt_3 {
+	"inherit" "bryar_player_projectile_alt"
+	"bryar_charge" "3"
+}
+
+entityDef bryar_player_projectile_alt_4 {
+	"inherit" "bryar_player_projectile_alt"
+	"bryar_charge" "4"
+}
+
+entityDef bryar_player_projectile_alt_5 {
+	"inherit" "bryar_player_projectile_alt"
+	"bryar_charge" "5"
+}

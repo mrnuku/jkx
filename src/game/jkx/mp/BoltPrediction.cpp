@@ -67,9 +67,9 @@ void jkxBoltPrediction::Update( idPlayer &player ) {
 	}
 }
 
-int jkxBoltPrediction::Confirm( const char *name, int launchTime, const idVec3 &direction ) {
+void jkxBoltPrediction::Confirm( const char *name, int launchTime, const idVec3 &direction ) {
 	if ( startTime < 0 || launchTime < startTime - gameLocal.GetMSec( ) || profile.Icmp( name ) ) {
-		return 0;
+		return;
 	}
 	shot_t *best = NULL;
 	for ( shot_t &shot : shots ) {
@@ -78,7 +78,7 @@ int jkxBoltPrediction::Confirm( const char *name, int launchTime, const idVec3 &
 		}
 	}
 	if ( !best ) {
-		return 0;
+		return;
 	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_BOLT_HANDOFF profile=%s charge=%d\n", name, charge );
@@ -86,5 +86,4 @@ int jkxBoltPrediction::Confirm( const char *name, int launchTime, const idVec3 &
 	best->visual.Clear( );
 	best->pending		   = false;
 	best->awaitingSnapshot = false;
-	return charge;
 }

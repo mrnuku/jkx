@@ -587,7 +587,7 @@ CG_ROFF_NotetrackCallback U - Outside the bolt flight comparison.
 FX_BryarProjectileThink P BoltProjectile.Present@2 Converted core, glow and filler. JKX uses SP trail growth and predicts local flight.
 FX_BryarHitWall U - Outside the bolt flight comparison.
 FX_BryarHitPlayer U - Outside the bolt flight comparison.
-FX_BryarAltProjectileThink P BoltProjectile.ReadLayers Local charge survives handoff. Remote charge magnitude is absent from the snapshot.
+FX_BryarAltProjectileThink P BoltProjectile.ReadLayers The replicated projectile definition carries charge. Shooter and observer submitted eleven layers at full charge. Intermediate levels need qualification.
 FX_BryarAltHitWall U - Outside the bolt flight comparison.
 FX_BryarAltHitPlayer U - Outside the bolt flight comparison.
 FX_TurretProjectileThink U - No multiplayer turret qualification.

@@ -1385,7 +1385,11 @@ def run(args):
                         commands.append("waitMsec 1350")
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.charge and i < args.clients:
-                (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n")
+                observer = "waitMsec 2000\necho PREDICT_START\n"
+                if args.capture_bolts:
+                    # Leave the firing lane clear long enough to receive a flight snapshot.
+                    observer += 'set in_movementProbe _moveDown\n'
+                (game / "actions.cfg").write_text(observer)
             if args.charge and i == args.clients:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 for slot, trigger in ((0, "Zoom"), (4, "Attack"), (6, "Zoom")):
@@ -2459,13 +2463,19 @@ def run(args):
                     print(trace.parents[2].name, slot, "charge start", starts[0], starts[-1], "release", frame)
             if shots[0] != shots[1]:
                 raise RuntimeError(f"Charge costs or pellet counts disagree: {shots}")
-            if args.clients == 1 and not (args.drop or args.jitter or args.latency):
+            if not (args.drop or args.jitter or args.latency) and (args.clients == 1 or args.capture_bolts):
                 check_bolt_graphics(log, path, shooter)
                 if args.capture_bolts:
                     local = path.read_text(errors="replace")
                     for phase in ("PREVIEW", "RENDER"):
                         if not re.search(rf"JKX_BOLT_{phase} spawn=\d+ profile=bolt_bryar_charge layers=11\b", local):
                             raise RuntimeError(f"Full Bryar charge lost its original layers during {phase}")
+                    if args.clients == 2:
+                        observer = OUT / "client1/jkx/logs/prediction.log"
+                        check_bolt_graphics(log, observer, shooter)
+                        remote = observer.read_text(errors="replace")
+                        if not re.search(r"JKX_BOLT_RENDER spawn=\d+ profile=bolt_bryar_charge layers=11\b", remote):
+                            raise RuntimeError("Observer did not receive full Bryar charge")
             print("Charge checks passed. Closing loopback.")
             return
         if args.reconnect:
@@ -2648,7 +2658,7 @@ if __name__ == "__main__":
     scenario.add_argument("--packs", action="store_true")
     scenario.add_argument("--arsenal", action="store_true")
     scenario.add_argument("--bolt-hit", action="store_true", help="Check a close Bryar hit on both clients")
-    parser.add_argument("--capture-bolts", action="store_true", help="Capture graphics during --arsenal or --bolt-hit")
+    parser.add_argument("--capture-bolts", action="store_true", help="Capture graphics during --arsenal, --charge or --bolt-hit")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--shock-respawn", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
