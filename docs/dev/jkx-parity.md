@@ -85,7 +85,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 decision — Apply skill, turn speed and target leading to the view command
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotChangeViewAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L460), [`BotAimLeading`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4411), [`BotAimOffsetGoalAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4490) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L90). decision partial. Profile reflex, aim spread and turn limits feed server commands. Projectile-specific lead not yet qualified.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotChangeViewAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L460), [`BotAimLeading`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4411), [`BotAimOffsetGoalAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4490) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126). decision partial. Profile reflex, aim spread and turn limits feed server commands. Projectile-specific lead not yet qualified.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotChangeViewAngles`](../../references/OpenJK/codemp/game/ai_main.c#L486), [`BotAimLeading`](../../references/OpenJK/codemp/game/ai_main.c#L4642), [`BotAimOffsetGoalAngles`](../../references/OpenJK/codemp/game/ai_main.c#L4722) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -121,7 +121,7 @@ decision — Arbitrate FFA intent before submitting one player command
 rule — Choose a saber engagement and Force tactics
 
 - [JK2SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
-- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`SaberCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4180) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L90). rule partial. Outcast distance and Force requests now reach player input. Detailed defense remains partial.
+- [JK2MP](jkx-bots-source-inventory.md) · specialized · [`SaberCombatHandling`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4180) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126). rule partial. Outcast distance and Force requests now reach player input. Detailed defense remains partial.
 - [JK3SP](jkx-bots-source-inventory.md) · N/A. This outcome belongs to multiplayer sessions.
 - [JK3MP](jkx-bots-source-inventory.md) · unresolved · [`SaberCombatHandling`](../../references/OpenJK/codemp/game/ai_main.c#L4402) → unassigned. rule open. Compare the variant's caller, decision and result before assigning credit.
 
@@ -130,7 +130,7 @@ rule — Choose a saber engagement and Force tactics
 decision — Request an available holdable through player input
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotUseInventoryItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5556) → [`UseInventoryItem`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L11). decision partial. Bacta at or below 50 HP and sentry on sight. Portable shield and seeker still unavailable.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`BotUseInventoryItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5556) → [`UseInventoryItem`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L13). decision partial. Bacta at or below 50 HP and sentry on sight. Portable shield and seeker still unavailable.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`BotUseInventoryItem`](../../references/OpenJK/codemp/game/ai_main.c#L5815) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 
@@ -139,7 +139,7 @@ decision — Request an available holdable through player input
 decision — Select a legal firing mode and sustain or release the trigger
 
 - [JK2SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
-- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`ShouldSecondaryFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4606), [`CombatBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4686), [`PrimFiring`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5250), [`AltFiring`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5284) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L90). decision partial. Ranged primary requests use owned equipment, reserve and per-profile weights. Alternate attacks remain incomplete.
+- [JK2MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · specialized · [`ShouldSecondaryFire`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4606), [`CombatBotAI`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4686), [`PrimFiring`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5250), [`AltFiring`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5284) → [`jkxOutcastBot::StandardBotAI`](../../src/game/jkx/jk2mp/ai/Bot.cpp#L126). decision partial. Ranged primary requests use owned equipment, reserve and per-profile weights. Alternate attacks remain incomplete.
 - [JK3SP](jkx-bots-source-inventory.md#ffa-decision-ownership) · N/A. Campaign actors do not occupy server bot slots.
 - [JK3MP](jkx-bots-source-inventory.md#ffa-decision-ownership) · unresolved · [`ShouldSecondaryFire`](../../references/OpenJK/codemp/game/ai_main.c#L4839), [`CombatBotAI`](../../references/OpenJK/codemp/game/ai_main.c#L4920), [`PrimFiring`](../../references/OpenJK/codemp/game/ai_main.c#L5501), [`AltFiring`](../../references/OpenJK/codemp/game/ai_main.c#L5537) → unassigned. decision open. Academy dispatch remains disabled. Compare these candidates independently.
 

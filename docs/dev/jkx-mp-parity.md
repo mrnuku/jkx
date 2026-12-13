@@ -467,3 +467,7 @@ PlaceShield, CreateShield, ShieldGoSolid and ShieldThink use jkxPortableShield, 
 ## FFA retreat routing
 
 BotIsAChickenWuss and GetIdealDestination now distinguish health, melee specialization, Bryar use, weapon range and nearby saber threats. During retreat a visible target permits shield use. BotRoute checks ownership of both additional holdables, compares adjacent trail points and leaves traversal to Q4. The ten-second hold retains retreat intent. Exact waypoint persistence, map-level retreat bans and platform behavior are still open. Source and build checked separately from the six long trials.
+
+## Ranged fire and aim requests
+
+BotWeaponCanLead, BotAimLeading and ShouldSecondaryFire use the Raven skill threshold, velocity cap, per-weapon factors, alternate costs and charge release decisions. JK2CombatPolicyTest passed the health, distance, ammunition, charge and lock thresholds. Exact reacquisition of a lost lock, explosive obstruction checks and detpack traps remain open. The six baseline matches predate this change.

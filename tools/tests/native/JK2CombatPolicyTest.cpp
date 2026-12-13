@@ -1,3 +1,21 @@
+#include "src/game/jkx/jk2mp/ai/BotTactics.h"
+using jkx::ShouldSecondaryFire;
+using jkx::botFire_t;
+static_assert( ShouldSecondaryFire( 0, 299, 2, -1, 700, 0 ) == botFire_t::secondary );
+static_assert( ShouldSecondaryFire( 0, 300, 2, -1, 700, 0 ) == botFire_t::primary );
+static_assert( ShouldSecondaryFire( 0, 350, 2, 701, 700, 0 ) == botFire_t::release );
+static_assert( ShouldSecondaryFire( 1, 240, 2, -1, 0, 0 ) == botFire_t::primary );
+static_assert( ShouldSecondaryFire( 4, 301, 5, -1, 0, 0 ) == botFire_t::secondary );
+static_assert( ShouldSecondaryFire( 5, 250, 8, -1, 0, 0 ) == botFire_t::primary );
+static_assert( ShouldSecondaryFire( 5, 599, 8, -1, 0, 0 ) == botFire_t::secondary );
+static_assert( ShouldSecondaryFire( 8, 400, 2, 5001, 0, 0 ) == botFire_t::release );
+static_assert( ShouldSecondaryFire( 8, 400, 2, 1500, 0, 750 ) == botFire_t::release );
+static_assert( ShouldSecondaryFire( 8, 400, 2, 1500, 0, 749 ) == botFire_t::secondary );
+static_assert( jkx::BotIsAChickenWuss( 39, 2, true, true, 64 ) );
+static_assert( !jkx::BotIsAChickenWuss( 40, 2, true, true, 64 ) );
+static_assert( jkx::BotIsAChickenWuss( 100, 2, false, false, 256 ) );
+static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
+static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/GameVariant.h"
 #include "src/game/jkx/jk2mp/Movement.h"
 using jkx::gameVariant_t;
