@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP remote strike channels
+
+A remote windup can advance before the movement command arrives. When replay reaches the start of that speculative strike with movement, release the matching leg pose to normal locomotion. Preserve full-body attacks and other channel owners. The mutual test checks actual torso samples, binding count, correction times and cleanup on late confirmation.
+
 ## JK2MP personal sentry
 
 G_ItemUsable and GENCMD_USE_SENTRY check possession and prevent simultaneous deployments. CheckPlacement uses a native player-solid trace for the retail 8-unit half-width and 24-unit height. It checks the starting volume and the full 80-unit path for a 64-unit placement. A failed request retains the item. BG_CanItemBeGrabbed tests possession separately, so a replacement item can be carried while the first is deployed. The two-client test uses a one-second map pickup respawn for this case. The default is 60 seconds.

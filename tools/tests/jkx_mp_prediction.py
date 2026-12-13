@@ -453,6 +453,16 @@ def check_recoil_receipt(slot, owner, start, end):
             if time <= present and begin < end and finish > start and move == 26 and clip == "BOTH_R2__R_S1"]
     print("Owner recoil", slot, "first ACK", command, "present", present, "ms remaining", end - present,
           "local", local, "since", since, "first predicted frame/start", seen[:1])
+    replay = re.findall(rf"JKX_REPLAY_(CLASH|RETIME) slot={slot} tick=(\d+) present=(\d+)", owner)
+    if replay:
+        binds = re.findall(rf"SABER_BIND actor=player{slot+1} move=26 .*?event=blade_contact", owner)
+        played = [(int(t), int(begin)) for t, begin in re.findall(
+            rf"SABER_POSE t=(\d+) actor=player{slot+1} move=26 torso=BOTH_R2__R_S1 frame=\d+ start=(\d+)", owner)
+            if start <= int(t) < end]
+        if len(binds) != 1 or not played or sum(event == "CLASH" for event, _, _ in replay) > 1:
+            raise RuntimeError(f"Owner {slot} recoil binds {len(binds)}, poses {played}, replay {replay}")
+        print("Owner return", slot, "poses", len(played), "exact poses", sum(b == start for _, b in played),
+              "replay", replay)
     if present < end:
         return
     # Require a later pose sample. A truncated trace cannot demonstrate cleanup.
@@ -529,7 +539,8 @@ def check_mutual_guard(authority, peers):
             shown = int(preview[0][0])
             sample = re.search(rf"SABER_POSE t={start} actor=player{remote+1} move=8 torso={clip} .*?start={begin} end={finish} ", owner)
             if shown <= start and not sample:
-                raise RuntimeError(f"Remote strike {remote} lost before contact {start}")
+                actual = re.findall(rf"SABER_POSE t={start} actor=player{remote+1} .*", owner)
+                raise RuntimeError(f"Remote strike {remote} lost before contact {start}, preview {preview}, pose {actual}")
             print("Remote strike", remote, begin, finish, "shown", shown)
         for action in ("attack=1", "forward=127"):
             relay = re.search(rf"JKX_RELAY slot={remote} .*?present=(\d+) .*?{action}\b", owner)

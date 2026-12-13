@@ -4,6 +4,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/SaberClash.h"
+#include "../weapon/SaberSweep.h"
 #include "../weapon/ForcePresentation.h"
 #include "../ai/ActorShock.h"
 #include "../ai/PortableSentry.h"
@@ -279,6 +280,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	wasHidden				  = false;
 	saberLaunchTime			  = -1;
 	pendingTraces.Clear( );
+	replayTime				  = -1;
 	saberIdleWound			  = 0;
 	saberAttackWound		  = 0;
 	saberBlockTime			  = 0;
@@ -416,9 +418,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		gameLocal.Printf( "JKX_VETO slot=%d life=%d frame=%d jump=%d attack=%d\n", entityNumber, predicted.life,
 						  gameLocal.framenum, predicted.rejected.jump, predicted.rejected.attack );
 	}
-	saberIdleWound			= msg.ReadLong( );
-	saberAttackWound		= msg.ReadLong( );
-	saberBlockTime			= msg.ReadLong( );
+	snapshotIdleWound		= msg.ReadLong( );
+	snapshotAttackWound		= msg.ReadLong( );
+	snapshotBlockTime		= msg.ReadLong( );
 	const int previousGuard = guardTime;
 	guardTime				= msg.ReadLong( );
 	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
@@ -443,13 +445,12 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		spawnArgs.SetBool( "binoculars_active", false );
 		saberLaunchTime = -1;
 		pendingTraces.Clear( );
+		replayTime = -1;
 	}
 	while ( pendingTraces.Num( ) && pendingTraces[ 0 ].time <= snapshotTime ) {
 		pendingTraces.RemoveIndex( 0 );
 	}
-	for ( int i = 0; i < pendingTraces.Num( ); ++i ) {
-		pendingTraces[ i ].Replay( saberIdleWound, saberAttackWound, saberBlockTime, ForceRank( "saber_defense" ) );
-	}
+	ReplaySaberWounds( );
 	gestureSnapshotTime		= snapshotTime;
 	gestureReceivedTime		= gameLocal.realClientTime;
 	processedCommandTime   = msg.ReadLong( );
@@ -1161,6 +1162,114 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 			gameLocal.Printf( "JKX_SABER_LAUNCH slot=%d time=%d move=%d velocity=%.1f,%.1f,%.1f\n", entityNumber,
 							  gameLocal.time, int( move ), velocity.x, velocity.y, velocity.z );
 		}
+	}
+}
+
+void jkxMultiplayerPlayer::ClientPredictionThink( ) {
+	if ( !gameLocal.isNewFrame && !IsLocalClient( ) && health > 0 && !spectating && legsAnim.Disabled( ) &&
+		 gameLocal.usercmds && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+		 static_cast<jkxWeaponSaber *>( weapon )->RemoteStrikeReleasesLegs( gameLocal.usercmds[ entityNumber ] ) ) {
+		legsAnim.Enable( 2 );
+	}
+	idPlayer::ClientPredictionThink( );
+	// Bind on the replayed transition tick so the outgoing windup and
+	// incoming cut share the same animation blend clock.
+	if ( !gameLocal.isNewFrame && !IsLocalClient( ) && health > 0 && !spectating && weapon &&
+		 weapon->IsType( jkxWeaponSaber::Type ) ) {
+		static_cast<jkxWeaponSaber *>( weapon )->AdvanceRemoteWindup( );
+		idPlayer *local = gameLocal.GetLocalPlayer( );
+		if ( local && local->IsType( jkxMultiplayerPlayer::Type ) && local->GetInstance( ) == GetInstance( ) &&
+			 ( !gameLocal.IsTeamGame( ) || local->team != team ) ) {
+			static_cast<jkxMultiplayerPlayer *>( local )->ReplayBladeContact( *this );
+		}
+	}
+}
+
+// A corrected, earlier clash invalidates the later speculative deadlines.
+void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
+	saberIdleWound	 = snapshotIdleWound;
+	saberAttackWound = snapshotAttackWound;
+	saberBlockTime	 = snapshotBlockTime;
+	for ( int i = 0; i < pendingTraces.Num( ); ++i ) {
+		pendingTraces[ i ].Replay( saberIdleWound, saberAttackWound, saberBlockTime, ForceRank( "saber_defense" ) );
+	}
+}
+
+// A newer snapshot can change an opponent's approach during an unacknowledged
+// cut. Compare the original owner's world-space ray with the replayed hand.
+// Never replay damage, target reactions, lock rolls or clash presentation.
+void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
+	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || health <= 0 || spectating ||
+		 !spawnArgs.GetBool( "saber_active", "1" ) || !remote.spawnArgs.GetBool( "saber_active", "1" ) ) {
+		return;
+	}
+	jkxWeaponSaber				 &other = *static_cast<jkxWeaponSaber *>( remote.weapon );
+	const jkxSaberMoveController &moves = other.HeldMoves( );
+	if ( moves.Phase( ) != jkxSaberMoveController::PHASE_STRIKE || gameLocal.time < moves.StartTime( ) ||
+		 gameLocal.time >= moves.EndTime( ) || moves.Blocking( ) == jkx::BLK_NO ) {
+		return;
+	}
+	for ( int i = pendingTraces.Num( ) - 1; i >= 0; --i ) {
+		bladeCommand_t &command = pendingTraces[ i ];
+		if ( command.time > gameLocal.time ) {
+			continue;
+		}
+		if ( command.time != gameLocal.time || !command.releasedCut ||
+			 ( command.contact != jkx::saberContact_t::MISS && command.contact != jkx::saberContact_t::HIT ) ||
+			 command.move < jkx::LS_A_TL2BR || command.move > jkx::LS_A_T2B || command.style >= 3 ) {
+			return;
+		}
+		const idMat3 modelAxis	 = remote.viewAxis * remote.GetPhysics( )->GetAxis( );
+		const idVec3 modelOrigin = remote.GetPhysics( )->GetOrigin( ) + remote.modelOffset * modelAxis;
+		jkxSaberMoveController::replayBlade_t sample;
+		sample.base = remote.replayBase;
+		sample.tip	= remote.replayTip;
+		if ( !other.ReadReplayBlade( modelOrigin, modelAxis, sample ) ) {
+			return;
+		}
+		const bladeCommand_t &prior = pendingTraces[ Max( 0, i - 1 ) ];
+		const bool			  continuous =
+			remote.replayTime > remote.gestureSnapshotTime && remote.replayTime + gameLocal.GetMSec( ) == sample.time &&
+			prior.time == remote.replayTime && prior.strikeStart == command.strikeStart &&
+			( sample.base - sample.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
+			( command.base - prior.base ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
+		remote.replayTime = sample.time;
+		remote.replayBase = sample.base;
+		remote.replayTip  = sample.tip;
+		float	   distance;
+		float	   fraction = 1.0f;
+		const bool contact	= jkxSaberMoveController::ReplayGuard( *this, command.base, command.tip, prior.base,
+																   prior.tip, sample, continuous, distance, fraction );
+		if ( d_predictionLog.GetBool( ) && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "JKX_REPLAY_GAP slot=%d tick=%d present=%d distance=%.2f base=%s tip=%s\n", entityNumber,
+							  gameLocal.time, gameLocal.realClientTime, distance, sample.base.ToString( 2 ),
+							  sample.tip.ToString( 2 ) );
+		}
+		jkxWeaponSaber &saber = *static_cast<jkxWeaponSaber *>( weapon );
+		const bool		seek =
+			saber.HeldMoves( ).Current( ) == jkx::SaberBounceReturn( jkx::saberMoveData[ command.move ].startQuad );
+		if ( !contact || !jkx::SaberReplayIntercept( command.contact, command.bodyFraction, fraction ) ||
+			 ( sample.tip - sample.base ).LengthSqr( ) <= 1.0f ||
+			 !saber.ReplayReleasedCut( command.move, command.strikeStart, command.style ) ) {
+			return;
+		}
+		if ( command.contact == jkx::saberContact_t::HIT && d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_REPLAY_INTERCEPT slot=%d tick=%d guard=%.4f body=%.4f\n", entityNumber,
+							  gameLocal.time, fraction, command.bodyFraction );
+		}
+		command.contact = jkx::saberContact_t::CLASH;
+		for ( int j = i + 1; j < pendingTraces.Num( ); ++j ) {
+			bladeCommand_t &later = pendingTraces[ j ];
+			if ( later.strikeStart == command.strikeStart && later.contact == jkx::saberContact_t::CLASH ) {
+				later.contact = jkx::saberContact_t::MISS;
+			}
+		}
+		ReplaySaberWounds( );
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_REPLAY_%s slot=%d tick=%d present=%d distance=%.2f\n", seek ? "RETIME" : "CLASH",
+							  entityNumber, gameLocal.time, gameLocal.realClientTime, distance );
+		}
+		return;
 	}
 }
 

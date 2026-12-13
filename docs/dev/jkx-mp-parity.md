@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Delayed blade interception and released recoil
+
+At 22,336 ms a speculative body hit prevented rechecking a guard. The server guard fraction was 0.0767 against a local hip sample at 0.30. Replay now compares guard order, rebuilds wound deadlines and seeks an existing matching return without a second bind. At 100 ms one-way latency, 10 ms jitter and 2% loss the 21,552–21,902 ms mutual return had 20 and 19 visible owner samples, including eight and nine with exact corrected timing. Styles, rejection and held defense passed separately at the same impairment. Five suite checks passed. At 150 ms the 21,360 ms contact produced an owner retime from 21,376 ms after a replay interception at 0.1254 before the speculative 0.9549 body fraction. The first-flash assertion failed when a second idle event arrived before drawing. Earlier repeats include a late return and an absent remote pose at contact. Keep these timing cases open pending repeat qualification.
+
 ## Motion replay and recoil timing
 
 The mutual fixture now correlates position snapshots and replay ticks by player lifetime under both diagnostic switches. Despite close position agreement before the deadline, both exact owner checks at 22,544 ms failed. One owner started the correct return 32 ms late and the other never started it. Confirmation arrived 130 and 114 ms after expiry. This isolates a gap between movement replay and new-frame blade samples.
