@@ -6,7 +6,43 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def bake_arena(game, stem, q4, x):
+def publish_items(game, profile, stem, bsp, outputs):
+    import hashlib
+    import json
+    source = game / f"maps/jk2/{stem}.map"
+    fragment = profile / f"maps/jk2/{stem}.items"
+    identity = json.loads(source.with_suffix(".entities.json").read_text())["sourceBspSha256"]
+    if hashlib.sha256(bsp.read_bytes()).hexdigest() != identity:
+        raise ValueError("Arena and retail BSP differ")
+    original = source.read_bytes()
+    items = fragment.read_bytes()
+    if b'"arena_item"' in original or b'"arena_item"' not in items:
+        raise ValueError("Expected a pickup-free map and native item export")
+    paths = [x for x in outputs if x.parts[0] in ("materials", "models", "textures", "source")]
+    for x in paths:
+        if (game / x).exists():
+            raise FileExistsError(game / x)
+    staged = source.with_suffix(".map.pending")
+    with staged.open("xb") as stream:
+        stream.write(original + b"\n" + items)
+    moved = []
+    try:
+        for x in paths:
+            (game / x).parent.mkdir(parents=True, exist_ok=True)
+            (profile / x).rename(game / x)
+            moved.append(x)
+        if source.read_bytes() != original:
+            raise RuntimeError("Arena changed during export")
+        staged.replace(source)
+    except BaseException:
+        for x in reversed(moved):
+            (game / x).rename(profile / x)
+        staged.unlink(missing_ok=True)
+        raise
+    fragment.unlink()
+
+
+def bake_arena(game, stem, q4, x, import_items=None):
     from convert_kejim_campaign import GRID_SUFFIXES, MAP_DIR, bake_scene_grid, native_run
 
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
@@ -29,6 +65,19 @@ def bake_arena(game, stem, q4, x):
         return native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
                           cache, label, ["+set", "s_noSound", "1", "+set", "win_xpos", str(x),
                                          "+set", "r_surfaceLights", "3", *command], 1200, visible=True)
+
+    if import_items:
+        bsp, retail = (path.resolve(strict=True) for path in import_items)
+        scratch = profile / "jkx"
+        def assets():
+            return {p.relative_to(scratch) for folder in ("models", "textures", "materials", "source")
+                    for p in (scratch / folder).rglob("*") if p.is_file()}
+        before = assets()
+        log = run(stem + "-items", ["+jkxQ3Convert", "--namespace", "jk2", "arena-items",
+                                     str(bsp), stem, str(retail)])
+        if f"wrote arena items for {stem}" not in log:
+            raise RuntimeError("Arena item conversion failed")
+        publish_items(game, scratch, stem, bsp, sorted(assets() - before))
 
     log = run(stem + "-compile", ["+dmap", "savePath", "shadowOpt", "1", "noAAS", "maps/jk2/" + stem])
     if "inside leafs" not in log or "leaked" in log.lower():
@@ -63,6 +112,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True, help="Quake 4 installation")
     parser.add_argument("--x", type=int, required=True, help="Secondary display X")
+    parser.add_argument("--import-items", type=Path, nargs=2, metavar=("BSP", "RETAIL_BASE"),
+                        help="Import pickups once into an existing pickup-free arena before baking")
     parser.add_argument("stem")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9_]+", args.stem):
@@ -71,7 +122,7 @@ def main():
     source = game / f"maps/jk2/{args.stem}.map"
     if not source.is_file() or not (game / f"def/jk2_{args.stem}.def").is_file():
         parser.error("Expected a staged JK2 arena and mapDef")
-    bake_arena(game, args.stem, args.q4, args.x)
+    bake_arena(game, args.stem, args.q4, args.x, args.import_items)
 
 
 if __name__ == "__main__":

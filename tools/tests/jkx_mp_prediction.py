@@ -30,6 +30,7 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
+    world = world.replace('"title" "jk2"', '"title" "jk2"\n"predictionArsenal" "1"', 1)
     start, = [e for e in entities if e.startswith('{\n"classname" "info_player_start"')]
     lights = [e for e in entities if e.startswith('{\n"classname" "light"')]
     if len(entities) != len(lights) + 3 or '"title" "jk2"' not in world or '"player" "player_pit"' not in world:

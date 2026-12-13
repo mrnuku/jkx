@@ -467,7 +467,10 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 					++approximations;
 				} else if ( source.Equal( cursor, "entitytranslate" ) && settings.assumeZeroEntityTextureOffset ) {
 					// Raven scrolls by shaderTexCoord on the current render entity.
-					// The BSP export has no authored per-entity UV scroll.
+					// Static MD3 pickups and BSP surfaces have no per-entity shift.
+					if ( stage.environment ) {
+						--stage.modifierCount;
+					}
 					modifier.kind = materialStage_t::UV_SCROLL;
 					++approximations;
 				} else if ( source.Equal( cursor, "scale" ) ) {
@@ -509,6 +512,7 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 			} else if ( source.Equal( key, "depthwrite" ) ) {
 				stage.depthWrite = true;
 			} else if ( source.Equal( key, "depthfunc" ) && cursor < end && source.Equal( cursor, "equal" ) ) {
+				stage.depthEqual = true;
 				++cursor;
 				++approximations;
 			} else if ( source.Equal( key, "tcgen" ) && cursor < end &&
@@ -1114,6 +1118,19 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages.Clear( );
 			return false;
 		}
+		// A masked depth prepass and same-image lighting pass form one perforated interaction.
+		if ( kept == 1 && record->stageCount == 2 && stage.depthEqual && stage.sourceLightingDiffuse &&
+			 stage.blend == MATERIAL_OPAQUE && stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.modifierCount &&
+			 !stage.animated && !stage.environment && plan.stages[ 0 ].depthWrite &&
+			 plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_GE128 && !plan.stages[ 0 ].modifierCount &&
+			 !plan.stages[ 0 ].animated && plan.stages[ 0 ].sourceFactor == FACTOR_SRC_ALPHA &&
+			 plan.stages[ 0 ].destinationFactor == FACTOR_ZERO && !strcmp( plan.stages[ 0 ].image, stage.image ) ) {
+			stage.diffuse	 = true;
+			stage.depthEqual = false;
+			stage.alphaTest	 = MATERIAL_ALPHA_GE128;
+			plan.stages[ 0 ] = stage;
+			continue;
+		}
 		// With the default white player tint the untinted overlay samples the same diffuse texel.
 		if ( settings.actorFill && kept == 1 && stage.sourceLightingDiffuse && plan.stages[ 0 ].sourceLightingDiffuse &&
 			 stage.blend == MATERIAL_ALPHA && !stage.modifierCount && !stage.animated && !stage.glow &&
@@ -1248,13 +1265,19 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			 ( stage.blend == MATERIAL_ADD || alphaWeighted || modulateDestination ) && stage.image[ 0 ] != '$' &&
 			 strcmp( stage.image, "_white" ) != 0 && !stage.clamp && !stage.constantRgb &&
 			 !stage.sourceLightingDiffuse && !stage.sourceAlphaSpecular && !stage.animated && stage.frameCount == 1 &&
-			 stage.modifierCount == 0 && !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE &&
-			 !stage.vertexColor && !stage.inverseVertexColor && !stage.glow &&
-			 stage.alphaWave.kind == materialWave_t::NONE && stage.rgbWave.kind == materialWave_t::NONE ) {
+			 ( stage.modifierCount == 0 ||
+			   ( stage.modifierCount == 1 && stage.modifiers[ 0 ].kind == materialStage_t::UV_SCROLL ) ) &&
+			 !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.vertexColor &&
+			 !stage.inverseVertexColor && !stage.glow && stage.alphaWave.kind == materialWave_t::NONE &&
+			 stage.rgbWave.kind == materialWave_t::NONE ) {
 			// Preserve the environment pass at its authored position among the retained stages.
 			memcpy( plan.nativeReflectionImage, stage.image, strlen( stage.image ) + 1 );
 			plan.nativeReflectionGain  = alphaWeighted ? stage.color[ 3 ] : 1.0f;
 			plan.nativeReflectionAlpha = alphaWeighted;
+			if ( stage.modifierCount == 1 ) {
+				plan.reflectionScroll[ 0 ] = stage.modifiers[ 0 ].values[ 0 ];
+				plan.reflectionScroll[ 1 ] = stage.modifiers[ 0 ].values[ 1 ];
+			}
 			plan.reflectionModulatesDestination = modulateDestination;
 			plan.nativeReflectionStage = kept;
 			plan.nativeSpecular		  = false;
@@ -1837,6 +1860,13 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	for ( int i = 0; i <= plan.stages.Num( ); ++i ) {
 		if ( reflection && i == plan.nativeReflectionStage ) {
 			out.Text( plan.reflectionModulatesDestination ? "{\nblend gl_dst_color, gl_one\n" : "{\nblend add\n" );
+			if ( plan.reflectionScroll[ 0 ] || plan.reflectionScroll[ 1 ] ) {
+				out.Text( "scroll time * " );
+				out.Scalar( plan.reflectionScroll[ 0 ] );
+				out.Text( ", time * " );
+				out.Scalar( plan.reflectionScroll[ 1 ] );
+				out.Text( "\n" );
+			}
 			out.Text( "texgen reflect\ncubeMap \"" );
 			out.Text( resolvedImages[ imageCount ] );
 			out.Text( "\"\n}\n" );

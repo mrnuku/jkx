@@ -415,3 +415,7 @@ Across the four retail roots the parser found 635 shared leaf names. Of these, 3
 ## Qualification boundary, 2026-12-12
 
 Five Release JKX native tests passed including the variant assertions. The [staged transition and mixed-actor checks](jkx-sp-parity.md#unified-module-qualification-2026-12-12) exercise the SP side. No network session was run. Campaign suppression in MP has source and dispatch coverage only. Snapshot replication of title overrides, authoritative combat, prediction, mode rules, respawn and bot navigation still need multiplayer implementation or qualification.
+
+## Imperial Labs FFA inventory
+
+Outcast ClientSpawn selects Bryar when allowed and adds saber or baton by proficiency. Ordinary DM now starts from that loadout with 100 blaster rounds. The synthetic prediction world explicitly selects the full arsenal. The native item touch path admits health, shields, ammo, weapons, sentry, bacta and temporary Force Boon. Boon recovery is server-side and needs client reconciliation checks. Portable shield and seeker use remain missing.
