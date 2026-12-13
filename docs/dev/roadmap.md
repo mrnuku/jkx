@@ -353,7 +353,7 @@ Qualify runtime title selection and Yavin alongside Outcast using the [single-pl
 
 Classic selects both campaign HUDs and the [Outcast multiplayer HUD](jkx-mp-parity.md#classic-outcast-multiplayer-hud). Complete the [Academy Moves page](jkx-saber-source-inventory.md#deferred-academy-moves-page) with dual and staff saber support.
 
-The [gameplay inventory](jkx-gameplay-inventory.md) links fourteen four-reference crosswalks, SDK ownership and [multiplayer findings](jkx-mp-parity.md).
+The [gameplay inventory](jkx-parity.md#subsystems) links fourteen four-reference crosswalks, SDK ownership and [multiplayer findings](jkx-mp-parity.md).
 
 Authored-light subgroups now admit only overlapping point lights with matching
 normalized source RGB. Spotlights remain independent. Canonical material-role

@@ -10,6 +10,7 @@ import re
 
 import jk2mp_crosswalk as mp
 import ownership
+from report_links import expand_symbols, local_links
 
 ROOT = mp.ROOT
 DOC = ROOT / "docs/dev"
@@ -41,6 +42,8 @@ def headings(path):
 
 
 def reference(target):
+    if target == "../../tools/jkx/jk2mp_crosswalk.txt" and mp.RULES.is_file():
+        return
     file, _, anchor = target.partition("#")
     path = (DOC / file).resolve()
     require(path.is_relative_to(DOC) and path.is_file() and
@@ -55,7 +58,7 @@ def report_pairs(data, rows):
     for area in AREAS:
         report = DOC / f"jkx-{area}-source-inventory.md"
         body = report.read_text(encoding="utf8").partition("<!-- variants -->")[0]
-        for line in body.splitlines():
+        for line in expand_symbols(body, data).splitlines():
             match = re.match(r'^\| (?:<a id="[^"]+"></a>)?([A-Z]+[0-9]+) \|', line)
             if not match or match[1].startswith(("JV", "V")):
                 continue
@@ -75,20 +78,16 @@ def report_pairs(data, rows):
 def source_index(data):
     areas = {}
     cited = Counter()
-    for line in (DOC / "jkx-gameplay-inventory.md").read_text(encoding="utf8").splitlines():
-        if not line.startswith("| jk"):
-            continue
-        variant, file, area, _, count, citations, *_ = line.split(" | ")
-        path = file.split("]")[0][1:]
-        require(path.startswith(ROOTS[variant[2:]]) and path in data, f"Unknown file {path}")
-        require(sum(k == "function" for _, k, _, _ in data[path]) == int(count),
-                f"Stale inventory for {path}")
-        cited[variant[2:], area.split("]")[0][1:]] += int(citations)
-        areas[path] = area.split("]")[0][1:]
+    coverage = json.loads(mp.INDEX.with_suffix(".coverage.json").read_text(encoding="utf8"))
+    for path, (area, count, citations) in coverage.items():
+        variant = next((v for v, root in ROOTS.items() if path.startswith(root)), None)
+        if variant:
+            require(path in data and sum(k == "function" for _, k, _, _ in data[path]) == count,
+                    f"Stale inventory for {path}")
+            cited[variant, area] += citations
+            areas[path] = area
     groups = mp.review(data)
     counts, rows, skipped = mp.collect(data, groups)
-    require(mp.render(groups, counts, rows, skipped) == mp.REPORT.read_text(encoding="utf8"),
-            "Refresh the JK2MP crosswalk")
     decisions = {(mp.BASE + file, line): state for file, line, _, state, *_ in rows}
     definitions = defaultdict(list)
     records = {v: {} for v in ROOTS}
@@ -118,7 +117,10 @@ def source_lines(path):
 
 def resolve(index, symbol):
     name, _, at = symbol.partition("@")
-    matches = [key for key in index.get(name, []) if not at or key[1] == int(at)]
+    matches = index.get(name, [])
+    if at:
+        require(at.isdigit() and 0 < int(at) <= len(matches), f"Invalid overload {symbol}")
+        matches = [matches[int(at) - 1]]
     require(len(matches) == 1, f"Missing or ambiguous definition {symbol}")
     path, line, name = matches[0]
     require(name.split("::")[-1] in source_lines(path)[line - 1], f"Stale anchor {symbol}")
@@ -260,7 +262,7 @@ def pairing_coverage(records, pairs, mapped, reviewed):
                 groups[v, label.partition(":")[0]].add(key)
     result = []
     for (v, area), keys in sorted(groups.items()):
-        file = "jkx-jk2mp-crosswalk.md" if area == "jk2mp" else f"jkx-{area}-source-inventory.md"
+        file = "../../tools/jkx/jk2mp_crosswalk.txt" if area == "jk2mp" else f"jkx-{area}-source-inventory.md"
         name = "MP crosswalk" if area == "jk2mp" else area.title()
         assigned = sum(bool(mapped[v].get(k)) for k in keys)
         checked = len(keys & reviewed[v])
@@ -268,13 +270,13 @@ def pairing_coverage(records, pairs, mapped, reviewed):
     return result
 
 
-def render(register, index, records, artifacts, cited, pairs):
+def render(register, index, records, artifacts, cited, pairs, *, detailed=False):
     mapped, reviewed, scores, approved, details = evaluate(register, index, records)
     lines = ["# JKX gameplay parity", "",
              f"Review baseline `{register['baseline']}`. " +
              " · ".join(f"{v.upper()} `{rev}`" for v, rev in register["retail"].items()), "",
              "[60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · "
-             "[Source inventory](jkx-gameplay-inventory.md) · [Outcast MP review](jkx-jk2mp-crosswalk.md) · "
+             "[Refresh and local reports](#reproduction) · "
              "[Campaign evidence](jkx-sp-parity.md) · [Multiplayer evidence](jkx-mp-parity.md)", "",
              "## Milestone", "",
              "Pending means the responsibility register is incomplete. Only reviewed scope unlocks implementation "
@@ -331,7 +333,7 @@ def render(register, index, records, artifacts, cited, pairs):
             budget = f"{weight(row['implemented'])}/{weight(row['total'])}" if row["total"] else "—"
             coverage = f"{reviewed_by_area[v][area]}/{source[v][area]}" if source[v][area] else "N/A"
             cells.append(f"{cited[v, area]} · {coverage} · {budget}")
-        jump = f"[{areas[area]}](#{area}-evidence)" if areas[area] else "—"
+        jump = f"[{areas[area]}](#{area}-evidence)" if detailed and areas[area] else str(areas[area])
         lines.append(f"| [{area.title()}]({report}) | {jump} | " + " | ".join(cells) + " |")
     lines.extend(["", "Vehicles, customization and loadouts require explicit scope review before approval.", "",
                   "## Outcast crosswalk coverage", "",
@@ -355,10 +357,13 @@ def render(register, index, records, artifacts, cited, pairs):
                   f"{sum(areas.values())} responsibilities across {len(areas)} subsystems. "
                   "Recorded revisions identify the report containing the observation. "
                   "Open entries require comparison even if the variants share a function name.", "",
-                  *details, "## Reproduction", "",
+                  *(details if detailed else []), "## Reproduction", "",
+                  "The detailed function indexes, source links, ownership tables and per-outcome evidence are local "
+                  "reports in `.tmp/parity/`. The two campaign and multiplayer logs preserve historical observations. "
+                  "Record new evidence by responsibility in the register and the affected subsystem.", "",
                   "Edit the [register](../../tools/jkx/parity.json). From the repository root with the local "
                   "reference trees and inventory parser dependencies installed, run", "",
-                  "```text", "python tools/jkx/gameplay_inventory.py --write", "python tools/jkx/jk2mp_crosswalk.py",
+                  "```text", "python tools/jkx/gameplay_inventory.py --write", "python tools/jkx/jk2mp_crosswalk.py --write",
                   "python tools/jkx/parity.py --write", "python tools/jkx/parity.py --check", "```", "",
                   "Use `--audit` to export per-definition assignments and scope hashes to "
                   "`.tmp/jkx-parity-audit.json`. Approve only a reviewed, complete allocation. "
@@ -398,7 +403,13 @@ def main():
         publish(output, json.dumps(audit, indent=2) + "\n", True)
     else:
         output = REPORT
-        publish(output, render(register, index, records, artifacts, cited, pairs), args.write)
+        inputs = register, index, records, artifacts, cited, pairs
+        full = render(*inputs, detailed=True)
+        if args.write:
+            folder = mp.INDEX.parent / "parity"
+            folder.mkdir(parents=True, exist_ok=True)
+            publish(folder / REPORT.name, local_links(full), True)
+        publish(output, render(*inputs), args.write)
     print(output.name, sum(map(len, records.values())), "definitions,", len(register["responsibilities"]), "responsibilities")
 
 

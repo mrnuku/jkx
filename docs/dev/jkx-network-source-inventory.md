@@ -156,7 +156,7 @@ The JK2MP held move transmits a 3-bit lock pose. A bound pair carries a spawn ID
 
 JKX appends launch, turn and steering times in milliseconds, rank, return state, world-space origin, velocity and yaw to the MP player state. The two world-space trajectory keys persist through the 300 ms catch cooldown so remote rendering can interpolate missed phases. The server stamps the guard move and contact time once. Clients deduplicate the visual reaction by that time. No separate predicted entity is spawned. Wound cooldown remains server-only. Clients and server must use matching JKX modules. The largest observed baseline in the [flight fixture](jkx-mp-parity.md) was 3324 of 4096 bits. The inherited player payload and campaign saves are unchanged.
 
-The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp#L424) after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L460) restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L1060) replays local movement. [`jkxMultiplayerPlayer::PredictImpulse`](../../src/game/jkx/mp/Player.cpp#L1491) records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp#L2351) handles button state.
+The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::WriteToSnapshot") after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReadFromSnapshot") restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::BeginMove") replays local movement. [`jkxMultiplayerPlayer::PredictImpulse`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PredictImpulse") records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::RunHeldPowers") handles button state.
 
 ## JKX network player
 
@@ -168,66 +168,6 @@ CG_PredictPlayerState (JK2MP cg_predict.c:568, Academy cg_predict.c:927) replays
 
 Compare the player command replay in CG_PredictPlayerState with Q4 client prediction. Preserve Q4 snapshot encoding and server authority. See [loopback results](jkx-mp-parity.md) for tested costs, strike timing and unresolved actions.
 
-<!-- variants -->
-## Decision ownership
-
-See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
-
-| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
-|---|---|---|---|---|
-| [network.command-events](jkx-parity.md#networkcommand-events) | — | Q4+JKX | — | Unresolved |
-| [network.command-phases](jkx-parity.md#networkcommand-phases) | — | JKX | — | Unresolved |
-| [network.command-replay](jkx-parity.md#networkcommand-replay) | — | replay Q4, triggers Unresolved, recoil JKX | — | Unresolved |
-| [network.command-rng](jkx-parity.md#networkcommand-rng) | — | JKX | — | Unresolved |
-| [network.integrate](jkx-parity.md#networkintegrate) | — | Q4 | — | Unresolved |
-| [network.rejoin](jkx-parity.md#networkrejoin) | — | JKX | — | Unresolved |
-| [network.remote-pose](jkx-parity.md#networkremote-pose) | — | Q4 | — | Unresolved |
-| [network.snapshot](jkx-parity.md#networksnapshot) | — | Q4+JKX | — | Unresolved |
-| [network.solids](jkx-parity.md#networksolids) | — | Q4 | — | Unresolved |
-| [network.vehicle-replay](jkx-parity.md#networkvehicle-replay) | — | — | — | Missing |
-
-### Mixed decisions
-
-- `network.snapshot` JK2MP · intentional — Q4 restores native player fields. JKX reconciles additional command state.
-- `network.command-events` JK2MP · intentional — Q4 processes native entity events. JKX handles additional events such as sentry explosions.
-
-### Academy ownership planning
-
-Unlisted applicable plans remain undecided. Forecasts add no coverage.
-
-- `network.vehicle-replay` JK3MP · Expected Q4+JKX — Academy selects cg_vehPmove while piloting. JKX would select the predicted owner within Q4 command replay.
-
 ## Four-way source candidates
 
-Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).
-
-| Function | JK2SP | JK2MP | JK3SP | JK3MP | JKX / SDK | Body |
-|---|---|---|---|---|---|---|
-| `CG_BuildSolidList` | [cg_predict.cpp L46](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp#L46) | [cg_predict.c L26](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L26) | [cg_predict.cpp L49](../../references/OpenJK/code/cgame/cg_predict.cpp#L49) | [cg_predict.c L67](../../references/OpenJK/codemp/cgame/cg_predict.c#L67) | - | different tokens |
-| `CG_ClipMoveToEntities` | [cg_predict.cpp L79](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp#L79) | [cg_predict.c L65](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L65) | [cg_predict.cpp L107](../../references/OpenJK/code/cgame/cg_predict.cpp#L107) | [cg_predict.c L232](../../references/OpenJK/codemp/cgame/cg_predict.c#L232) | - | different tokens |
-| `CG_InterpolatePlayerState` | [cg_predict.cpp L325](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp#L325) | [cg_predict.c L189](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L189) | [cg_predict.cpp L366](../../references/OpenJK/code/cgame/cg_predict.cpp#L366) | [cg_predict.c L449](../../references/OpenJK/codemp/cgame/cg_predict.c#L449) | - | different tokens |
-| `CG_PointContents` | [cg_predict.cpp L168](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp#L168) | [cg_predict.c L147](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L147) | [cg_predict.cpp L200](../../references/OpenJK/code/cgame/cg_predict.cpp#L200), [cg_predict.cpp L204](../../references/OpenJK/code/cgame/cg_predict.cpp#L204) | [cg_predict.c L407](../../references/OpenJK/codemp/cgame/cg_predict.c#L407) | - | ambiguous |
-| `CG_PredictPlayerState` | [cg_predict.cpp L599](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp#L599) | [cg_predict.c L568](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L568) | [cg_predict.cpp L640](../../references/OpenJK/code/cgame/cg_predict.cpp#L640) | [cg_predict.c L927](../../references/OpenJK/codemp/cgame/cg_predict.c#L927) | - | different tokens |
-| `CG_ProcessSnapshots` | [cg_snapshot.cpp L340](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp#L340) | [cg_snapshot.c L315](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c#L315) | [cg_snapshot.cpp L336](../../references/OpenJK/code/cgame/cg_snapshot.cpp#L336) | [cg_snapshot.c L366](../../references/OpenJK/codemp/cgame/cg_snapshot.c#L366) | - | different tokens |
-| `CG_ReadNextSnapshot` | [cg_snapshot.cpp L238](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp#L238) | [cg_snapshot.c L247](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c#L247) | [cg_snapshot.cpp L245](../../references/OpenJK/code/cgame/cg_snapshot.cpp#L245) | [cg_snapshot.c L291](../../references/OpenJK/codemp/cgame/cg_snapshot.c#L291) | - | different tokens |
-| `CG_ResetEntity` | [cg_snapshot.cpp L33](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp#L33) | [cg_snapshot.c L15](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c#L15) | [cg_snapshot.cpp L35](../../references/OpenJK/code/cgame/cg_snapshot.cpp#L35) | [cg_snapshot.c L36](../../references/OpenJK/codemp/cgame/cg_snapshot.c#L36) | - | different tokens |
-| `CG_SetInitialSnapshot` | [cg_snapshot.cpp L80](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp#L80) | [cg_snapshot.c L66](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c#L66) | [cg_snapshot.cpp L87](../../references/OpenJK/code/cgame/cg_snapshot.cpp#L87) | [cg_snapshot.c L101](../../references/OpenJK/codemp/cgame/cg_snapshot.c#L101) | - | different tokens |
-| `CG_SetNextSnap` | [cg_snapshot.cpp L205](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp#L205) | [cg_snapshot.c L185](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c#L185) | [cg_snapshot.cpp L212](../../references/OpenJK/code/cgame/cg_snapshot.cpp#L212) | [cg_snapshot.c L227](../../references/OpenJK/codemp/cgame/cg_snapshot.c#L227) | - | different tokens |
-| `CG_TouchItem` | [cg_predict.cpp L468](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp#L468) | [cg_predict.c L246](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L246) | [cg_predict.cpp L509](../../references/OpenJK/code/cgame/cg_predict.cpp#L509) | [cg_predict.c L558](../../references/OpenJK/codemp/cgame/cg_predict.c#L558) | - | different tokens |
-| `CG_TouchTriggerPrediction` | [cg_predict.cpp L514](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp#L514) | [cg_predict.c L367](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L367) | [cg_predict.cpp L555](../../references/OpenJK/code/cgame/cg_predict.cpp#L555) | [cg_predict.c L685](../../references/OpenJK/codemp/cgame/cg_predict.c#L685) | - | different tokens |
-| `CG_Trace` | [cg_predict.cpp L151](../../references/OpenJK/codeJK2/cgame/cg_predict.cpp#L151) | [cg_predict.c L130](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L130) | [cg_predict.cpp L179](../../references/OpenJK/code/cgame/cg_predict.cpp#L179) | [cg_predict.c L373](../../references/OpenJK/codemp/cgame/cg_predict.c#L373) | - | different tokens |
-| `CG_TransitionEntity` | [cg_snapshot.cpp L54](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp#L54) | [cg_snapshot.c L38](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c#L38) | [cg_snapshot.cpp L56](../../references/OpenJK/code/cgame/cg_snapshot.cpp#L56) | [cg_snapshot.c L73](../../references/OpenJK/codemp/cgame/cg_snapshot.c#L73) | - | different tokens |
-| `CG_TransitionSnapshot` | [cg_snapshot.cpp L119](../../references/OpenJK/codeJK2/cgame/cg_snapshot.cpp#L119) | [cg_snapshot.c L113](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_snapshot.c#L113) | [cg_snapshot.cpp L126](../../references/OpenJK/code/cgame/cg_snapshot.cpp#L126) | [cg_snapshot.c L154](../../references/OpenJK/codemp/cgame/cg_snapshot.c#L154) | - | different tokens |
-| `ClientCommand` | [g_cmds.cpp L1011](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L1011) | [g_cmds.c L2158](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L2158) | [g_cmds.cpp L1368](../../references/OpenJK/code/game/g_cmds.cpp#L1368) | [g_cmds.c L3435](../../references/OpenJK/codemp/game/g_cmds.c#L3435) | - | ambiguous |
-| `ClientNumberFromString` | [g_cmds.cpp L127](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L127) | [g_cmds.c L180](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L180) | [g_cmds.cpp L128](../../references/OpenJK/code/game/g_cmds.cpp#L128) | [g_cmds.c L184](../../references/OpenJK/codemp/game/g_cmds.c#L184) | - | different tokens |
-| `Cmd_Give_f` | [g_cmds.cpp L295](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L295) | [g_cmds.c L225](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L225) | [g_cmds.cpp L274](../../references/OpenJK/code/game/g_cmds.cpp#L274) | [g_cmds.c L352](../../references/OpenJK/codemp/game/g_cmds.c#L352) | [SysCmds.cpp L1329](../../src/game/gamesys/SysCmds.cpp#L1329) | different tokens |
-| `Cmd_God_f` | [g_cmds.cpp L445](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L445) | [g_cmds.c L365](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L365) | [g_cmds.cpp L424](../../references/OpenJK/code/game/g_cmds.cpp#L424) | [g_cmds.c L404](../../references/OpenJK/codemp/game/g_cmds.c#L404) | [SysCmds.cpp L1371](../../src/game/gamesys/SysCmds.cpp#L1371) | different tokens |
-| `Cmd_Kill_f` | [g_cmds.cpp L588](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L588) | [g_cmds.c L496](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L496) | [g_cmds.cpp L567](../../references/OpenJK/code/game/g_cmds.cpp#L567) | [g_cmds.c L536](../../references/OpenJK/codemp/game/g_cmds.c#L536) | [SysCmds.cpp L1480](../../src/game/gamesys/SysCmds.cpp#L1480) | different tokens |
-| `Cmd_LevelShot_f` | [g_cmds.cpp L574](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L574) | [g_cmds.c L444](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L444) | [g_cmds.cpp L553](../../references/OpenJK/code/game/g_cmds.cpp#L553) | [g_cmds.c L469](../../references/OpenJK/codemp/game/g_cmds.c#L469) | - | different tokens |
-| `Cmd_Noclip_f` | [g_cmds.cpp L546](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L546) | [g_cmds.c L416](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L416) | [g_cmds.cpp L525](../../references/OpenJK/code/game/g_cmds.cpp#L525) | [g_cmds.c L446](../../references/OpenJK/codemp/game/g_cmds.c#L446) | [SysCmds.cpp L1456](../../src/game/gamesys/SysCmds.cpp#L1456) | different tokens |
-| `Cmd_Notarget_f` | [g_cmds.cpp L522](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L522) | [g_cmds.c L392](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L392) | [g_cmds.cpp L501](../../references/OpenJK/code/game/g_cmds.cpp#L501) | [g_cmds.c L426](../../references/OpenJK/codemp/game/g_cmds.c#L426) | [SysCmds.cpp L1429](../../src/game/gamesys/SysCmds.cpp#L1429) | different tokens |
-| `Cmd_SetViewpos_f` | [g_cmds.cpp L692](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L692) | [g_cmds.c L1734](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L1734) | [g_cmds.cpp L671](../../references/OpenJK/code/game/g_cmds.cpp#L671) | [g_cmds.c L2502](../../references/OpenJK/codemp/game/g_cmds.c#L2502) | [SysCmds.cpp L2342](../../src/game/gamesys/SysCmds.cpp#L2342) | different tokens |
-| `Cmd_Where_f` | [g_cmds.cpp L604](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L604) | [g_cmds.c L1375](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L1375) | [g_cmds.cpp L583](../../references/OpenJK/code/game/g_cmds.cpp#L583) | [g_cmds.c L1845](../../references/OpenJK/codemp/game/g_cmds.c#L1845) | - | different tokens |
-| `ConcatArgs` | [g_cmds.cpp L69](../../references/OpenJK/codeJK2/game/g_cmds.cpp#L69) | [g_cmds.c L122](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_cmds.c#L122) | [g_cmds.cpp L70](../../references/OpenJK/code/game/g_cmds.cpp#L70) | [g_cmds.c L129](../../references/OpenJK/codemp/game/g_cmds.c#L129) | - | different tokens |
-| `ConsoleCommand` | [g_svcmds.cpp L628](../../references/OpenJK/codeJK2/game/g_svcmds.cpp#L628) | [g_svcmds.c L398](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_svcmds.c#L398) | [g_svcmds.cpp L963](../../references/OpenJK/code/game/g_svcmds.cpp#L963) | [g_svcmds.c L502](../../references/OpenJK/codemp/game/g_svcmds.c#L502) | - | different tokens |
-| `Svcmd_EntityList_f` | [g_svcmds.cpp L41](../../references/OpenJK/codeJK2/game/g_svcmds.cpp#L41) | [g_svcmds.c L271](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_svcmds.c#L271) | [g_svcmds.cpp L64](../../references/OpenJK/code/game/g_svcmds.cpp#L64) | [g_svcmds.c L307](../../references/OpenJK/codemp/game/g_svcmds.c#L307) | - | different tokens |
+Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.

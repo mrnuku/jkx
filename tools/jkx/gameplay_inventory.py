@@ -1,7 +1,7 @@
-"""Index gameplay source and refresh unambiguous definition links.
+"""Index gameplay source and validate reviewed definition links.
 
 Run from repository root with tree-sitter 0.27 and tree-sitter-cpp 0.23, tree-sitter-c 0.24.
-Use --write for report updates. The detailed JSON is a local audit artifact.
+Use --write for local reports under .tmp/parity/. The detailed JSON is a local audit artifact.
 """
 
 import argparse
@@ -19,8 +19,10 @@ import hashlib
 
 if __package__:
     from . import ownership
+    from .report_links import expand_symbols, local_links
 else:
     import ownership
+    from report_links import expand_symbols, local_links
 
 
 DOC = Path("docs/dev")
@@ -220,8 +222,7 @@ def lines(path):
     return Path(path).read_text(encoding="utf8", errors="replace").splitlines()
 
 
-def refresh(report, data, write):
-    original = report.read_text(encoding="utf8")
+def check_links(original, data):
     errors = []
     definitions = defaultdict(list)
     for path, entries in data.items():
@@ -267,10 +268,7 @@ def refresh(report, data, write):
     updated = re.sub(r"(?m)^\| \d+ (\| \[.+?\]\(\.\./\.\./[^#]+#L(\d+)\))",
                      lambda m: "| " + m[2] + " " + m[1], updated)
     if updated != original:
-        if write:
-            report.write_text(updated, encoding="utf8", newline="\n")
-        else:
-            errors.append("stale links")
+        errors.append("stale links")
     return errors
 
 
@@ -411,14 +409,17 @@ def main():
     candidates, comparisons = compare_variants(files, data, args.output.with_suffix(".variants.json"))
     summaries(candidates)
     failures = 0
-    for report in sorted(DOC.glob("jkx-*-source-inventory.md")) + [DOC / "jkx-sp-parity.md"]:
-        errors = refresh(report, data, args.write)
-        if errors:
-            print(report.name, len(errors), errors[:4])
-            failures += len(errors)
+    reports = args.output.parent / "parity"
+    if args.write:
+        reports.mkdir(parents=True, exist_ok=True)
+    citations = defaultdict(set)
     for name in REPORTS:
         path = DOC / f"jkx-{name}-source-inventory.md"
-        text = path.read_text(encoding="utf8").split("\n<!-- variants -->")[0].rstrip()
+        text = expand_symbols(path.read_text(encoding="utf8"), data).rstrip()
+        errors = check_links(text, data)
+        if errors:
+            print(path.name, len(errors), errors[:4])
+            failures += len(errors)
         names = set(SEEDS[name].split())
         if name == "bots":
             for file in ("ai_main.c", "ai_util.c", "ai_wpnav.c", "g_bot.c"):
@@ -429,11 +430,11 @@ def main():
                 names.update(fn.split("::")[-1] for n, k, fn, _ in data[src] if k == "function" and n == int(num))
         names.update(fn for fn, choices in candidates.items() if all(v in choices for v in VARIANTS)
                      and owner(choices["jk2sp"][0]["path"]) == name)
-        table = ["", "<!-- variants -->", "## Four-way source candidates", "",
+        table = ["",
                  "Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. "
                  "The JKX column includes resident SDK definitions. A dash means no same-name hit. "
                  "Read the ownership findings above for split functions. All candidates remain unresolved "
-                 "unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).", "",
+                 "unless reviewed explicitly. See [mode findings](../../docs/dev/jkx-mp-parity.md).", "",
                  "| Function | JK2SP | JK2MP | JK3SP | JK3MP | JKX / SDK | Body |", "|---|---|---|---|---|---|---|"]
         for fn in sorted(names):
             candidates_for_name = candidates.get(fn, {})
@@ -445,14 +446,10 @@ def main():
         table[2:2] = ownership.matrix(decisions, name)
         updated = text + "\n" + "\n".join(table) + "\n"
         if args.write:
-            path.write_text(updated, encoding="utf8", newline="\n")
-        elif path.read_text(encoding="utf8") != updated:
-            failures += 1
-    citations = defaultdict(set)
-    for name in REPORTS:
-        report = DOC / f"jkx-{name}-source-inventory.md"
-        for _, path, number in LINK.findall(report.read_text(encoding="utf8")):
-            citations[path].add(int(number))
+            (reports / path.name).write_text(local_links(updated), encoding="utf8", newline="\n")
+        for _, src, number in LINK.findall(updated):
+            citations[src].add(int(number))
+    coverage = {}
     changed = sdk_changes()
     rows = ["# JKX gameplay source inventory", "",
             "Compare OpenJK 260c59c2 (both SP games and JK3MP) and Raven JK2MP 85f5846 with JKX. "
@@ -462,7 +459,7 @@ def main():
             "The [parity dashboard](jkx-parity.md) separates source review, implementation and gameplay evidence.", "",
             *ownership.summary(decisions), "", "## Source files", "",
             "The companion `.tmp/gameplay-inventory.ownership.json` links decisions to source anchors and forecasts.", "",
-            "[Yavin dependency inventory](jkx-sp-parity.md#academy-mission-dependencies) covers both Academy scenes and ICARUS programs.", "",
+            "[Yavin dependency inventory](../../docs/dev/jkx-sp-parity.md#academy-mission-dependencies) covers both Academy scenes and ICARUS programs.", "",
             "Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. "
             "The local JSON records start line, kind, name and end line for definitions, fields, prototypes, variables, "
             "parameters, enums, constants and calls. The C++ syntax parser sees inactive branches and macros. "
@@ -484,6 +481,7 @@ def main():
         if group == "SDK delta":
             touched = sum(not changed[path].isdisjoint(range(a, b + 1)) for a, b in functions)
         area = owner(path)
+        coverage[path] = [area, len(functions), cited]
         rows.append(f"| {group} | [{path}](../../{path}) | [{area}](jkx-{area}-source-inventory.md) | "
                     f"{disposition(path, group, refs, functions)} | {len(functions)} | {cited} | {touched} | {fields} |")
     rows.extend(["", "## Dedicated functions without a direct citation", "",
@@ -497,12 +495,9 @@ def main():
                    if kind == "function" and line not in citations[path]]
         if uncited:
             rows.append(f"- `{path.removeprefix('src/game/jkx/')}` " + ", ".join(uncited))
-    output = DOC / "jkx-gameplay-inventory.md"
-    content = "\n".join(rows) + "\n"
+    args.output.with_suffix(".coverage.json").write_text(json.dumps(coverage), encoding="utf8")
     if args.write:
-        output.write_text(content, encoding="utf8", newline="\n")
-    elif not output.exists() or output.read_text(encoding="utf8") != content:
-        failures += 1
+        (reports / "jkx-gameplay-inventory.md").write_text("\n".join(rows) + "\n", encoding="utf8", newline="\n")
     print(len(files), "files,", failures, "issues")
     return bool(failures)
 
