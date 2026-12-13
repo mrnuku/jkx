@@ -248,6 +248,23 @@ def evaluate(register, index, records, audit=None):
     return mapped, reviewed, scores, approved, details
 
 
+def pairing_coverage(records, pairs, mapped, reviewed):
+    """Count definitions once per report even when several rows share a callback."""
+    groups = defaultdict(set)
+    for v in ("jk2sp", "jk2mp"):
+        for key in records[v]:
+            for label in pairs.get(key[:2], ()):
+                groups[v, label.partition(":")[0]].add(key)
+    result = []
+    for (v, area), keys in sorted(groups.items()):
+        file = "jkx-jk2mp-crosswalk.md" if area == "jk2mp" else f"jkx-{area}-source-inventory.md"
+        name = "MP crosswalk" if area == "jk2mp" else area.title()
+        assigned = sum(bool(mapped[v].get(k)) for k in keys)
+        checked = len(keys & reviewed[v])
+        result.append(f"| [{name}]({file}) | {len(keys)} | {assigned} | {len(keys) - assigned} | {checked} |")
+    return result
+
+
 def render(register, index, records, artifacts, cited, pairs):
     mapped, reviewed, scores, approved, details = evaluate(register, index, records)
     lines = ["# JKX gameplay parity", "",
@@ -314,6 +331,13 @@ def render(register, index, records, artifacts, cited, pairs):
         jump = f"[{areas[area]}](#{area}-evidence)" if areas[area] else "—"
         lines.append(f"| [{area.title()}]({report}) | {jump} | " + " | ".join(cells) + " |")
     lines.extend(["", "Vehicles, customization and loadouts require explicit scope review before approval.", "",
+                  "## Outcast crosswalk coverage", "",
+                  "Each row counts distinct retail definitions paired with JKX in that report. A function can "
+                  "appear in several reports. The milestone counts it once. Assignment links a function to a "
+                  "responsibility. Review also includes partial and native findings. Neither establishes gameplay "
+                  "verification. Unnumbered findings and name candidates remain outside this table.", "",
+                  "| Report | Paired | Assigned | Unassigned | Reviewed |", "|---|---:|---:|---:|---:|",
+                  *pairing_coverage(records, pairs, mapped, reviewed), "",
                   "## Registered outcome weight", "",
                   "Recorded evidence comes from earlier reports. Only a passing run for the review baseline "
                   "counts as verified. Fixture links identify available checks.", "",
