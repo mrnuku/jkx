@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## Impaired charge check
+
+With two clients the owner and authority agreed on Bryar alternate, Bowcaster primary and DEMP2 alternate release costs of 2, 5 and 6 after stepped deductions. The server launched one, three and one projectiles respectively and the owner launched none. The fixture checks the shooter slot independently of the observer.
+
 ## JK2MP selectable reserves
 
 PM_Weapon in CODE-mp/game/bg_pmove.c checks both base costs on idle and the selected mode at fire time. CG_WeaponSelectable in cgame/cg_weapons.c also accepts empty detonators with planted packs. ShotCost, MinimumAmmo and WeaponSelectable use these rules for JKX MP. The server and local owner now defer empty selection to the gameplay weapon after its cooldown. idPlayer::FireWeapon previously chose a Q4 replacement during the release interval. Single-player keeps its existing selection path. The native policy checks cover partial reserves, charged base costs, detonation, unlimited ammo and guided fire.
