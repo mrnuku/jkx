@@ -73,6 +73,15 @@ class DashboardTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.evaluate()
 
+    def test_different_decisions_in_one_responsibility(self):
+        self.row["decisionOwner"] = {"a": "Q4", "b": "JKX"}
+        self.assertEqual(parity.ownership.classify(self.row), self.row["decisionOwner"])
+        self.row["status"]["b"] = "open"
+        with self.assertRaises(ValueError):
+            self.evaluate()
+        del self.row["decisionOwner"]["b"]
+        self.assertEqual(parity.ownership.classify(self.row)["b"], "Unresolved")
+
     def test_split_merge_and_scope(self):
         other = deepcopy(self.parent)
         other["id"] = "player.land"
