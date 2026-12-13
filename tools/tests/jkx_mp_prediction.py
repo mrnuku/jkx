@@ -68,7 +68,7 @@ def launch(args, role, options, commands):
                     win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
                     win_ypos=845 if role == 'client3' else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
-    if args.deploy or args.packs or args.empty:
+    if args.deploy or args.packs or args.empty or args.charge_guard:
         settings["developer"] = 1
         settings["g_debugWeapon"] = 1
     settings.update(options)
@@ -640,6 +640,13 @@ def check_lightning(args, authority):
         raise RuntimeError("Client authored Lightning damage or shock")
     if any(f"JKX_ELECTRIC slot={caster} " in peer for peer in peers):
         raise RuntimeError("Caster received self damage feedback")
+    if args.charge_guard:
+        mounted = re.findall(r"JKX_DEPLOY_STUCK name=\S+_(\d+) role=2 ", authority)
+        skipped = re.findall(r"JKX_LIGHTNING_OWNED slot=0 target=(\d+) time=(\d+) hp=(\d+)", authority)
+        if (len(mounted) != 1 or "JKX_SHOCK" in authority or "JKX_LIGHTNING_OWNED" in owner
+                or skipped != [(mounted[0], str(t), "5") for t in ticks]):
+            raise RuntimeError(f"Lightning vs own detpack {mounted}, {skipped[:2]} ... {skipped[-2:]}")
+        print("Visible owned detpack excluded for", len(skipped), "ticks at 5 HP")
     victims = [check_lightning_victim(authority, peers, caster, slot) for slot in range(caster)]
     if args.fanout:
         for hits, hp in victims:
@@ -674,7 +681,8 @@ def run(args):
     jobs = []
     try:
         rear = bool(args.rear and args.rear != "empty")
-        arena_name = MAP + ("_fanout" if args.fanout else "_rear" if rear else "_front" if args.acrobatics == "front" else "_walls" if args.acrobatics else "")
+        walls = "front" if args.charge_guard else args.acrobatics
+        arena_name = MAP + ("_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
         if args.lock:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
@@ -682,7 +690,7 @@ def run(args):
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), args.acrobatics, rear, args.fanout))
+            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, args.fanout))
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
                                ["+dmap", "savePath", "noAAS", "shadowOpt", "1", arena_name, "+quit"])
@@ -774,6 +782,13 @@ def run(args):
                 if i == args.clients:
                     hold = 320 if args.lightning == 2 else 1600
                     commands.extend(["set in_forceProbe 2", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3200"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.charge_guard:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse11", "waitMsec 1500",
+                            "set in_presentationViewProbeAttack 1", "waitMsec 90",
+                            "set in_presentationViewProbeAttack 0", "waitMsec 1200",
+                            "set in_movementProbe _back", "waitMsec 240", 'set in_movementProbe ""', "waitMsec 500",
+                            "set in_forceProbe 2", "waitMsec 1600", "set in_forceProbe 0", "waitMsec 3200"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.trick:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
@@ -2056,6 +2071,7 @@ if __name__ == "__main__":
     scenario.add_argument("--kick", action="store_true")
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
+    scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
@@ -2094,6 +2110,10 @@ if __name__ == "__main__":
         parser.error("--lunge checks unobstructed single-client movement")
     if args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
+    if args.charge_guard:
+        if args.clients != 1:
+            parser.error("--charge-guard requires one player")
+        args.lightning = 3
     if args.fanout:
         args.lightning = 3
         args.clients = 3

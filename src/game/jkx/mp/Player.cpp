@@ -9,6 +9,7 @@
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
 #include "../weapon/DeployedCharge.h"
+#include "../weapon/ThermalProjectile.h"
 #include "Player.h"
 #include "../jk2mp/Charge.h"
 #include "../jk2mp/SaberAttack.h"
@@ -1903,9 +1904,21 @@ void jkxMultiplayerPlayer::ForceShootLightning( int rank ) {
 			continue;
 		}
 		gameLocal.TracePoint( this, trace, origin, center, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction == 1 || trace.c.entityNum == other.entityNumber ) {
-			ForceLightningDamage( other, dir );
+		if ( trace.fraction < 1 && trace.c.entityNum != other.entityNumber ) {
+			continue;
 		}
+		if ( other.IsType( idProjectile::Type ) ) {
+			const idProjectile &projectile = static_cast<const idProjectile &>( other );
+			if ( !jkx::LightningProjectileTarget( projectile.GetOwner( ) == this,
+												  other.IsType( jkxThermalProjectile::Type ) ) ) {
+				if ( d_predictionLog.GetBool( ) ) {
+					gameLocal.Printf( "JKX_LIGHTNING_OWNED slot=%d target=%d time=%d hp=%d\n", entityNumber,
+									  other.entityNumber, gameLocal.time, other.health );
+				}
+				continue;
+			}
+		}
+		ForceLightningDamage( other, dir );
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
 }
