@@ -14,6 +14,8 @@ static void UseInventoryItem( jkxMultiplayerPlayer &self, jkxBot &state, bool vi
 		return;
 	}
 	if ( ( ps.medpac && self.health <= 50 && state.RequestImpulse( cmd, jkx::useBactaImpulse ) ) ||
+		 ( self.HasPortableShield( ) && visible && state.runningToEscapeThreat &&
+		   state.RequestImpulse( cmd, jkx::useShieldImpulse ) ) ||
 		 ( self.HasSeeker( ) && visible && state.RequestImpulse( cmd, jkx::useSeekerImpulse ) ) ||
 		 ( ps.sentry && visible && !ps.sentryDeployed && state.RequestImpulse( cmd, jkx::useSentryImpulse ) ) ) {
 		state.useTime = gameLocal.time + 1000;
@@ -60,6 +62,31 @@ static bool UseForce( jkxMultiplayerPlayer &self, jkxBot &state, bool facing, fl
 	return false;
 }
 
+// BotIsAChickenWuss returns 2 during the direction hold. Keep the prior goal
+// until reaching it, while still allowing close-range separation.
+static void GetIdealDestination( jkxBot &state, const jkxMultiplayerPlayer &self, const idDict &profile,
+								 idPlayer *enemy, int weapon, float distance ) {
+	if ( !enemy ) {
+		state.runningToEscapeThreat = false;
+		state.seekCover				= false;
+		return;
+	}
+	const bool melee	  = weapon == 2 || weapon == 12;
+	const int  distChange = melee ? 1 : ( weapon == 4 || ( weapon >= 6 && weapon <= 11 ) ? 300 : 128 );
+	const bool holding	  = gameLocal.time < state.chickenWussCalculationTime;
+	const bool retreat = self.health < 40 || weapon == 12 || ( weapon == 2 && !profile.GetBool( "saberspecialist" ) ) ||
+						 weapon == 0 || ( weapon != 2 && enemy->GetCurrentWeapon( ) == 2 && distance < 512 );
+	if ( !holding && retreat ) {
+		state.chickenWussCalculationTime = gameLocal.time + 10000;
+	}
+	state.runningToEscapeThreat = holding || retreat;
+	if ( distance < distChange || ( !holding && retreat ) ) {
+		state.seekCover = true;
+	} else if ( !holding ) {
+		state.seekCover = false;
+	}
+}
+
 bool jkxOutcastBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, float skill, idAngles &angles,
 								   usercmd_t &cmd ) {
 	jkxBot				 &state	   = jkxBot::ForClient( self.entityNumber );
@@ -75,6 +102,7 @@ bool jkxOutcastBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &pro
 		state.nextWeaponTime = now + 500;
 	}
 	jkxBotPersonality::ForClient( self.entityNumber ).UpdateChat( self.entityNumber, enemy != NULL );
+	GetIdealDestination( state, self, profile, enemy, weapon, distance );
 	UseInventoryItem( self, state, enemy != NULL, cmd );
 	if ( self.BotState( ).flight.rank ) {
 		state.saberThrowTime = now + 4000 + gameLocal.random.RandomInt( 6001 );
