@@ -24,7 +24,7 @@ def practice_wall(x, y, z, side):
         for a, b, c, d in planes) + "}\n}\n"
 
 
-def arena(source, walls=False, rear=False):
+def arena(source, walls=False, rear=False, fanout=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -37,12 +37,15 @@ def arena(source, walls=False, rear=False):
         base = world.rstrip().removesuffix("}")
         world = base + practice_wall(x, y, z, -1) + practice_wall(x, y, z, 1) + "}\n"
     result = header + world.replace('"player" "player_pit"\n', '') + ''.join(lights)
-    for i, offset in enumerate((-48, 48)):
-        angle = 0 if walls == "front" else (90 if not i else 270)
+    # Face both other corners regardless of the native spawn draw.
+    starts = [(0, -48, 120), (0, 48, 240), (-80, 0, 0)] if fanout else [(0, -48, 90), (0, 48, 270)]
+    for i, (dx, offset, angle) in enumerate(starts):
+        if walls == "front":
+            angle = 0
         if rear:
             angle = (angle + 180) % 360
         result += ('{\n"classname" "info_player_deathmatch"\n'
-                   f'"name" "duel_start_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n'
+                   f'"name" "duel_start_{i}"\n"origin" "{x+dx:g} {y+offset:g} {z:g}"\n'
                    f'"angle" "{angle}"\n' + '}\n')
     return result
 
@@ -62,7 +65,8 @@ def launch(args, role, options, commands):
                     com_gameMode="MP", r_renderApi="gl", r_fullscreen=0, r_fullscreenDesktop=0,
                     r_borderless=0, r_borderlessDefaultMigrated=1, r_mode=-1, r_screen=1,
                     r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
-                    win_xpos=args.x + (1320 if role == 'client2' else 0), win_ypos=80,
+                    win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
+                    win_ypos=845 if role == 'client3' else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
     if args.deploy or args.packs or args.empty:
         settings["developer"] = 1
@@ -577,11 +581,100 @@ def check_reciprocal(log, clients, first):
         print("Grip recovery", slot, frame, z, energy, hp)
 
 
+def check_lightning_victim(authority, peers, caster, victim):
+    target = peers[victim]
+    hits = re.findall(rf"JKX_SHOCK slot={caster} target={victim} time=(\d+) before=(\d+) hp=(\d+)", authority)
+    if (not hits or len(hits) != len({row[0] for row in hits})
+            or int(hits[-1][2]) >= int(hits[0][1])
+            or not re.search(rf"JKX_MOVE client={victim} .* hp={hits[-1][2]}\b", target)):
+        raise RuntimeError(f"Lightning damage failed {hits[:1]} {hits[-1:]}")
+    extensions = []
+    until = 0
+    for hit, _, _ in hits:
+        if until < int(hit) + 400:
+            until = int(hit) + 800
+            extensions.append((int(hit), until))
+    shocks = [tuple(map(int, row)) for row in re.findall(
+        rf"JKX_ELECTRIFY slot={victim} life=(\d+) time=(\d+) until=(\d+)", authority)]
+    if ([(t, end) for _, t, end in shocks] != extensions or len({life for life, _, _ in shocks}) != 1
+            or "JKX_ELECTRIC " in authority):
+        raise RuntimeError(f"Lightning victim deadlines {shocks}, expected {extensions}")
+    for role, data in enumerate(peers):
+        frames = [tuple(map(int, row)) for row in re.findall(
+            rf"JKX_ELECTRIC slot=({victim}) life=(\d+) frame=(\d+) time=(\d+) until=(\d+) active=(\d) drawn=(\d)", data)]
+        if (not frames or frames[-1][4:] != (until, 0, 0) or not any(row[-1] for row in frames)
+                or len({row[2] for row in frames}) != len(frames)
+                or any(row[:2] != (victim, shocks[0][0]) or row[4] not in {e for _, e in extensions}
+                       or not row[5] for row in frames[:-1])):
+            raise RuntimeError(f"{role} victim effect {frames[:2]} ... {frames[-2:]} for {shocks}")
+        print(role, "shock overlays", sum(row[-1] for row in frames), "in", len(frames)-1,
+              "frames, released at", frames[-1][3])
+    print("Authoritative hits", len(hits), "victim", victim, "HP", hits[-1][2])
+    return [int(t) for t, _, _ in hits], int(hits[-1][2])
+
+
+def check_lightning(args, authority):
+    peers = [(OUT / f"client{i+1}/jkx/logs/prediction.log").read_text(errors="replace")
+             for i in range(args.clients)]
+    caster = args.clients - 1
+    owner = peers[caster]
+    decisions = []
+    for data in (authority, owner):
+        casts = re.findall(rf"JKX_LIGHTNING slot={caster} rank={args.lightning} time=(\d+) active=(\d) "
+                           r"energy=(\d+) ready=(\d+)", data)
+        if [row[1] for row in casts] != ["1", "0"] or casts[0][2] != "98":
+            raise RuntimeError(f"Lightning activation or release mismatch {casts}")
+        duration = int(casts[1][0]) - int(casts[0][0])
+        cooldown = int(casts[1][3]) - int(casts[1][0])
+        windows = {1: (500, 516), 2: (0, 500), 3: (516, 1200)}
+        minimum, maximum = windows[args.lightning]
+        if cooldown != (3000 if args.lightning == 1 else 1500) or not minimum < duration <= maximum:
+            raise RuntimeError(f"Lightning timing {casts}")
+        if not decisions:
+            ticks = list(range(int(casts[0][0]), int(casts[1][0]), 16))
+        decisions.append((duration, int(casts[1][2])))
+        print("Lightning", args.lightning, casts)
+    if decisions[0] != decisions[1] or (args.lightning == 2 and decisions[0][1] <= 24):
+        raise RuntimeError(f"Lightning release or energy failed {decisions}")
+    if any("JKX_SHOCK" in peer or "JKX_ELECTRIFY" in peer for peer in peers):
+        raise RuntimeError("Client authored Lightning damage or shock")
+    if any(f"JKX_ELECTRIC slot={caster} " in peer for peer in peers):
+        raise RuntimeError("Caster received self damage feedback")
+    victims = [check_lightning_victim(authority, peers, caster, slot) for slot in range(caster)]
+    if args.fanout:
+        for hits, hp in victims:
+            if hits != ticks[:len(hits)] or (hp > 0 and hits != ticks):
+                raise RuntimeError(f"Lightning fanout missed hits {hits}, HP {hp}, expected {ticks}")
+        print("Concurrent victim ticks", min(len(hits) for hits, _ in victims))
+    for data in (authority, *peers):
+        if f"JKX_HAND slot={caster} pose=BOTH_FORCEGRIP_HOLD" not in data:
+            raise RuntimeError("Missing caster pose")
+    for data in (authority, *peers):
+        if re.search(r"non pre-cached .*decl (?:damage_lightning_mp|force_assets|effects/jk2/force_arc|lights/charge|jkx/jk2/force/lightning)\b", data):
+            raise RuntimeError("Lightning media loaded during combat")
+    if "JKX_ARC" in authority:
+        raise RuntimeError("Dedicated server presented Lightning")
+    for role, data in enumerate(peers):
+        starts = re.findall(rf"JKX_ARC_START slot={caster} life=(\d+) time=(\d+) rank=(\d+) cue=(\d+)", data)
+        stops = re.findall(rf"JKX_ARC_STOP slot={caster} time=(\d+) light=(-?\d+)", data)
+        pulses = [tuple(map(int, row)) for row in re.findall(
+            rf"JKX_ARC slot={caster} time=(\d+) arcs=(\d+) light=(-?\d+)", data)]
+        if (len(starts) != 1 or starts[0][2:] != (str(args.lightning), "1") or len(stops) != 1
+                or stops[0][1] != "-1" or not pulses):
+            raise RuntimeError(f"{role} Lightning lifecycle {starts}, {stops}, pulses={len(pulses)}")
+        counts = (2, 3, 4) if args.lightning == 3 else (1,)
+        if (len({t for t, _, _ in pulses}) != len(pulses) or any(
+                n not in counts or light < 0 or not int(starts[0][1]) <= t < int(stops[0][0])
+                for t, n, light in pulses)):
+            raise RuntimeError(f"{role} incorrect Lightning pulses {pulses}")
+        print(role, "lightning pulses", len(pulses), "arcs", sum(n for _, n, _ in pulses))
+
+
 def run(args):
     jobs = []
     try:
         rear = bool(args.rear and args.rear != "empty")
-        arena_name = MAP + ("_rear" if rear else "_front" if args.acrobatics == "front" else "_walls" if args.acrobatics else "")
+        arena_name = MAP + ("_fanout" if args.fanout else "_rear" if rear else "_front" if args.acrobatics == "front" else "_walls" if args.acrobatics else "")
         if args.lock:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
@@ -589,7 +682,7 @@ def run(args):
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), args.acrobatics, rear))
+            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), args.acrobatics, rear, args.fanout))
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
                                ["+dmap", "savePath", "noAAS", "shadowOpt", "1", arena_name, "+quit"])
@@ -678,7 +771,7 @@ def run(args):
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.lightning:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
-                if i == 2:
+                if i == args.clients:
                     hold = 320 if args.lightning == 2 else 1600
                     commands.extend(["set in_forceProbe 2", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3200"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
@@ -1248,73 +1341,7 @@ def run(args):
                 print("Grip rise", rise, "HP", expected)
             return
         if args.lightning:
-            authority = log.read_text(errors="replace")
-            owner = path.read_text(errors="replace")
-            target = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
-            decisions = []
-            for data in (authority, owner):
-                casts = re.findall(rf"JKX_LIGHTNING slot=1 rank={args.lightning} time=(\d+) active=(\d) "
-                                   r"energy=(\d+) ready=(\d+)", data)
-                if [row[1] for row in casts] != ["1", "0"] or casts[0][2] != "98":
-                    raise RuntimeError(f"Lightning activation or release mismatch {casts}")
-                duration = int(casts[1][0]) - int(casts[0][0])
-                cooldown = int(casts[1][3]) - int(casts[1][0])
-                windows = {1: (500, 516), 2: (0, 500), 3: (516, 1200)}
-                minimum, maximum = windows[args.lightning]
-                if cooldown != (3000 if args.lightning == 1 else 1500) or not minimum < duration <= maximum:
-                    raise RuntimeError(f"Lightning timing {casts}")
-                decisions.append((duration, int(casts[1][2])))
-                print("Lightning", args.lightning, casts)
-            if decisions[0] != decisions[1] or (args.lightning == 2 and decisions[0][1] <= 24):
-                raise RuntimeError(f"Lightning release or energy failed {decisions}")
-            hits = re.findall(r"JKX_SHOCK slot=1 target=0 time=(\d+) before=(\d+) hp=(\d+)", authority)
-            if (not hits or len(hits) != len({row[0] for row in hits}) or "JKX_SHOCK" in owner + target
-                    or int(hits[-1][2]) >= int(hits[0][1])
-                    or not re.search(rf"JKX_MOVE client=0 .* hp={hits[-1][2]}\b", target)):
-                raise RuntimeError(f"Lightning damage failed {hits[:1]} {hits[-1:]}")
-            for data in (authority, owner, target):
-                if "JKX_HAND slot=1 pose=BOTH_FORCEGRIP_HOLD" not in data:
-                    raise RuntimeError("Missing caster pose")
-            for data in (authority, owner, target):
-                if re.search(r"non pre-cached .*decl (?:damage_lightning_mp|force_assets|effects/jk2/force_arc|lights/charge|jkx/jk2/force/lightning)\b", data):
-                    raise RuntimeError("Lightning media loaded during combat")
-            extensions = []
-            until = 0
-            for hit, _, _ in hits:
-                if until < int(hit) + 400:
-                    until = int(hit) + 800
-                    extensions.append((int(hit), until))
-            shocks = [tuple(map(int, row)) for row in re.findall(
-                r"JKX_ELECTRIFY slot=0 life=(\d+) time=(\d+) until=(\d+)", authority)]
-            if ([(t, end) for _, t, end in shocks] != extensions or len({life for life, _, _ in shocks}) != 1
-                    or "JKX_ELECTRIFY" in owner + target or "JKX_ELECTRIC " in authority):
-                raise RuntimeError(f"Lightning victim deadlines {shocks}, expected {extensions}")
-            if "JKX_ARC" in authority:
-                raise RuntimeError("Dedicated server presented Lightning")
-            for role, data in (("owner", owner), ("observer", target)):
-                frames = [tuple(map(int, row)) for row in re.findall(
-                    r"JKX_ELECTRIC slot=(\d+) life=(\d+) frame=(\d+) time=(\d+) until=(\d+) active=(\d) drawn=(\d)", data)]
-                if (not frames or frames[-1][4:] != (until, 0, 0) or not any(row[-1] for row in frames)
-                        or len({row[2] for row in frames}) != len(frames)
-                        or any(row[:2] != (0, shocks[0][0]) or row[4] not in {e for _, e in extensions}
-                               or not row[5] for row in frames[:-1])):
-                    raise RuntimeError(f"{role} victim effect {frames[:2]} ... {frames[-2:]} for {shocks}")
-                print(role, "shock overlays", sum(row[-1] for row in frames), "in", len(frames)-1,
-                      "frames, released at", frames[-1][3])
-                starts = re.findall(r"JKX_ARC_START slot=1 life=(\d+) time=(\d+) rank=(\d+) cue=(\d+)", data)
-                stops = re.findall(r"JKX_ARC_STOP slot=1 time=(\d+) light=(-?\d+)", data)
-                pulses = [tuple(map(int, row)) for row in re.findall(
-                    r"JKX_ARC slot=1 time=(\d+) arcs=(\d+) light=(-?\d+)", data)]
-                if (len(starts) != 1 or starts[0][2:] != (str(args.lightning), "1") or len(stops) != 1
-                        or stops[0][1] != "-1" or not pulses):
-                    raise RuntimeError(f"{role} Lightning lifecycle {starts}, {stops}, pulses={len(pulses)}")
-                counts = (2, 3, 4) if args.lightning == 3 else (1,)
-                if (len({t for t, _, _ in pulses}) != len(pulses) or any(
-                        n not in counts or light < 0 or not int(starts[0][1]) <= t < int(stops[0][0])
-                        for t, n, light in pulses)):
-                    raise RuntimeError(f"{role} incorrect Lightning pulses {pulses}")
-                print(role, "lightning pulses", len(pulses), "arcs", sum(n for _, n, _ in pulses))
-            print("Authoritative hits", len(hits), "victim HP", hits[-1][2])
+            check_lightning(args, log.read_text(errors="replace"))
             return
         if args.trick:
             aims = []
@@ -2029,6 +2056,7 @@ if __name__ == "__main__":
     scenario.add_argument("--kick", action="store_true")
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
+    scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
     for power in ("--push", "--pull"):
@@ -2066,4 +2094,7 @@ if __name__ == "__main__":
         parser.error("--lunge checks unobstructed single-client movement")
     if args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
+    if args.fanout:
+        args.lightning = 3
+        args.clients = 3
     run(args)
