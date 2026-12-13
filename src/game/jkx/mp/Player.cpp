@@ -359,6 +359,7 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 	jkx::BladeClashEffect( point );
 	jkx::PlayHiltSound( *this, point, "saber_block" );
 	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_CLASH_RECEIPT contact=%d present=%d\n", time, gameLocal.realClientTime );
 		gameLocal.Printf( "JKX_CLASH slot=%d life=%d contact=%d point=%s\n", entityNumber, predicted.life, time,
 						  point.ToString( 2 ) );
 	}
