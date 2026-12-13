@@ -471,3 +471,7 @@ BotIsAChickenWuss and GetIdealDestination now distinguish health, melee speciali
 ## Ranged fire and aim requests
 
 BotWeaponCanLead, BotAimLeading and ShouldSecondaryFire use the Raven skill threshold, velocity cap, per-weapon factors, alternate costs and charge release decisions. JK2CombatPolicyTest passed the health, distance, ammunition, charge and lock thresholds. Exact reacquisition of a lost lock, explosive obstruction checks and detpack traps remain open. The six baseline matches predate this change.
+
+## Imperial Labs verification coverage
+
+The game-side bot crosswalk now accounts for 180 indexed definitions. Two bounded decisions, 48 partial paths and 11 native delegations have source counterparts. Three capabilities are marked missing, one callback is inactive and 115 definitions are still open. The loopback harness checks 28 identities, 36 pickups, authored trail weights and shortcut edges. The opt-in client pose samples compare item offsets and yaw after the physics step.

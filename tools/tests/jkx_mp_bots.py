@@ -1,14 +1,45 @@
-"""Run two native bot slots against the staged Imperial Labs trail."""
+"""Run named or automatically populated FFA bot slots against the staged Imperial Labs trail."""
 import argparse
+import json
 import math
 import re
 import time
 from pathlib import Path
 
-from jkx_mp_prediction import RUNTIME, launch, position_server_console, wait
+from jkx_mp_prediction import OUT, RUNTIME, launch, position_server_console, wait
 
 
-def check_trace(text, source):
+def check_item_poses(remote):
+    samples = {}
+    for line in remote.splitlines():
+        if line.startswith("JKX_ITEM_POSE "):
+            row = dict(part.split("=", 1) for part in line.split()[1:])
+            samples.setdefault(row["id"], []).append(row)
+    still = set()
+    spinning = set()
+    offsets = {"item_seeker": 5, "item_shield": 2, "item_medpak_instant": 2,
+               "item_shield_lrg_instant": 7, "item_binoculars": 2}
+    for rows in samples.values():
+        if len(rows) < 2:
+            continue
+        first, last = rows[:2]
+        kind = first["item"]
+        if first["support"] != "1" or last["support"] != "1":
+            continue
+        if kind.startswith("weapon_") or kind == "item_force_boon":
+            delta = (float(last["yaw"]) - float(first["yaw"])) % 360
+            elapsed = int(last["tick"]) - int(first["tick"])
+            assert abs((delta - elapsed * 360 / 2048 + 180) % 360 - 180) < 1, rows
+            spinning.add(kind)
+        else:
+            assert first["yaw"] == last["yaw"], rows
+            assert all(abs(float(r["offset"]) - offsets.get(kind, 0)) < 0.1 for r in rows), rows
+            still.add(kind)
+    print("Stationary pickups", sorted(still), "rotating pickups", sorted(spinning))
+    assert still and spinning, samples
+
+
+def check_trace(text, source, count=2):
     roster = (RUNTIME / "jkx/def/jk2mp_roster.def").read_text(encoding="ascii")
     names = set(re.findall(r'entityDef "jk2mp_bot_([^"]+)"', roster))
     assert len(names) == 28 and "@STOPHERE" not in names
@@ -28,7 +59,7 @@ def check_trace(text, source):
             if '"bot_waypoint"' in block]
     assert len(rows) == 214 and f"JK2MP bot trail: {len(rows)} waypoints" in text
     assert "LightGrid setup for maps/jk2/ffa_raven used packed data" in text
-    assert len(re.findall(r"addbot: .* joined as client \d+", text)) == 2
+    assert len(re.findall(r"addbot: .* joined as client \d+", text)) == count
     assert "rvNavMesh:" in text
     assert "ERROR:" not in text
     # The fixture expects the original trail topology and reads coordinates from the map.
@@ -36,6 +67,8 @@ def check_trace(text, source):
     assert len(points) == len(rows)
     assert sum("target" in row for row in rows) == 213
     assert sum(sum(bool(re.fullmatch(r"target\d+", k)) for k in row) for row in rows) == 282
+    assert "JK2MP bot shortcuts: 282" in text
+    assert "extra commands were ignored" not in text
     assert sum(bool(int(row["flags"]) & 65536) for row in rows) == 10
     for i in range(len(rows)):
         assert points[f"wp_{i}"].get("target") == (f"wp_{i+1}" if i < 213 else None)
@@ -43,6 +76,12 @@ def check_trace(text, source):
     cumulative = [0.0]
     for a, b in zip(origins, origins[1:]):
         cumulative.append(cumulative[-1] + math.dist(a, b))
+    for slot, current, via, destination in re.findall(
+            r"JKX_BOT_SHORTCUT slot=(\d+) from=(\d+) via=(\d+) destination=(\d+)", text):
+        links = {v for k, v in points[f"wp_{current}"].items() if re.fullmatch(r"target\d+", k)}
+        assert f"wp_{via}" in links
+        remaining = abs(cumulative[int(destination)] - cumulative[int(via)])
+        assert remaining + 64 < abs(cumulative[int(destination)] - cumulative[int(current)])
     choices = re.findall(r"JK2MP bot (\d+) trail (\d+) -> (\d+) weight (\d+)", text)
     if not choices:
         raise AssertionError("Neither bot accepted an authored idle goal")
@@ -77,7 +116,7 @@ def check_trace(text, source):
             gaps = [math.dist((float(px), float(py), float(pz)), (x, y, z - 24))
                     for life, pz, px, py in positions if life == positions[0][0]]
             print(f"Bot {slot} to {target} gap {gaps[0]:.1f}, closest {min(gaps):.1f}")
-    for slot in (0, 1):
+    for slot in range(count):
         samples = re.findall(rf"JKX_MOVE client={slot} life=(\d+) .*? x=(-?[\d.]+) y=(-?[\d.]+)", text)
         ranges = []
         for life in {s[0] for s in samples}:
@@ -92,24 +131,84 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, required=True)
+    parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
+    parser.add_argument("--seconds", type=int, default=25)
+    parser.add_argument("--observe", action="store_true")
+    parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
+    parser.add_argument("--names", nargs="+")
     args = parser.parse_args()
+    if args.names and (len(args.names) != args.bots or not all(re.fullmatch(r"[a-zA-Z0-9_-]+", n) for n in args.names)):
+        parser.error("Provide one roster name per bot")
     args.hud_arena = "ffa_raven"
     args.hud = "ffa"
     args.lock = args.deploy = args.packs = args.empty = args.charge_guard = args.kick = False
-    options = dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=4, si_warmup=0,
-                   bot_enable=1, bot_minPlayers=2, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
-    server, log = launch(args, "server", options, ["+spawnServer", "jk2/ffa_raven"])
+    options = dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
+                   bot_enable=1, bot_minPlayers=0 if args.names else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
+    commands = ["+spawnServer", "jk2/ffa_raven"]
+    if args.names:
+        cfg = OUT / "server/jkx/ffa_roster.cfg"
+        cfg.parent.mkdir(exist_ok=True, parents=True)
+        cfg.write_text("waitMsec 1000\n" + "".join(f'addbot "{name}" 3\n' for name in args.names))
+        commands += ["+exec", cfg.name]
+    client = None
+    server, log = launch(args, "server", options, commands)
     try:
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=180)
-        wait(server, log, "joined as client 1", timeout=60)
+        wait(server, log, f"joined as client {args.bots - 1}", timeout=60)
         if server.poll() is not None:
             raise RuntimeError(log)
-        time.sleep(25)
-        if server.poll() is not None:
-            raise RuntimeError(log)
-        check_trace(log.read_text(errors="replace"), (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text())
+        if args.observe:
+            shots = OUT / "client1/jkx/ffa_observe.cfg"
+            shots.parent.mkdir(exist_ok=True, parents=True)
+            shots.write_text('waitMsec 6000\nscreenshot "screenshots/ffa-observe.png"\n'
+                             'waitMsec 500\nscreenshot "screenshots/ffa-followup.png"\n')
+            client, capture = launch(args, "client1", dict(
+                net_port=28991, ui_name="observer", ui_spectate="Play",
+                net_forceLatency=args.latency, net_forceJitter=15 if args.latency else 0,
+                net_forceDrop=2 if args.latency else 0, net_forceSeed=40708,
+                g_autoExecAfterMapLoad=shots.name), ["+connect", "127.0.0.1:28990"])
+            wait(client, capture, "LightGrid setup for maps/jk2/ffa_raven", timeout=180, server=server)
+        # Measure actual server ticks, including a slow host, independently of wall time.
+        with log.open(errors="replace") as stream:
+            start = None
+            end = time.monotonic() + 60 + args.seconds * 2
+            while time.monotonic() < end:
+                if server.poll() is not None or (client and client.poll() is not None):
+                    raise RuntimeError(log)
+                frames = re.findall(r"JKX_MOVE client=0 life=\d+ frame=(\d+)", stream.read())
+                if frames:
+                    if start is None:
+                        start = int(frames[-1])
+                    if (int(frames[-1]) - start) * 16 >= args.seconds * 1000:
+                        break
+                time.sleep(0.5)
+            else:
+                raise RuntimeError("Server tick deadline expired")
+        text = log.read_text(errors="replace")
+        counts = {key: text.count("JKX_" + key + " ") for key in
+                  ("PICKUP", "BOT_TARGET", "SHOT", "CAST", "GRIP", "LIGHTNING", "BOT_DEATH", "BOT_CHAT", "FFA_START",
+                   "BOT_RETREAT", "SEEKER_USE", "SEEKER_FIRE", "SHIELD_USE", "SHIELD_FIELD")}
+        counts["cuts"] = len(set(re.findall(r"JKX_CUT slot=(\d+) .*?start=(\d+) .*?clip=BOTH_A", text)))
+        counts["bots"] = re.findall(r"addbot: '([^']+)' joined as client", text)
+        if args.names:
+            assert counts["bots"] == args.names
+        if client:
+            remote = capture.read_text(errors="replace")
+            check_item_poses(remote)
+            assert "ERROR:" not in remote and "disconnected from server" not in remote
+            assert re.search(rf"JKX_MOVE client={args.bots} .*frame=\d+", remote)
+        counts["jumpFrames"] = [len(re.findall(rf"JKX_MOVE client={i} .*? up=127 ", text))
+                                for i in range(args.bots)]
+        counts["shortcuts"] = text.count("JKX_BOT_SHORTCUT ")
+        counts["hits"] = text.count("JKX_DUELIST_HIT ")
+        counts["frames"] = int(frames[-1]) - start
+        print(json.dumps(counts))
+        check_trace(text, (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text(), args.bots)
     finally:
+        if client and client.poll() is None:
+            client.terminate()
+            client.wait(timeout=10)
         if server.poll() is None:
             server.terminate()
             server.wait(timeout=10)
