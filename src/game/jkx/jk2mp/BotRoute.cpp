@@ -487,9 +487,21 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 		Clear( );
 		return;
 	}
+	// ai_wpnav.c CalculateJumpRoutes runs after resolving the ordered chain.
+	// Keep explicit editor ranks, including zero, independent of automatic classification.
+	int disabled  = 0;
 	int shortcuts = 0;
 	for ( int i = 0; i < sequence.Num( ); i++ ) {
 		const idDict &args = *points[ sequence[ i ] ];
+		waypoint_t	 &point = trail[ i ];
+		if ( !args.FindKey( "forceJumpTo" ) ) {
+			const float previousRise = i > 0 ? point.origin.z - trail[ i - 1 ].origin.z : 0;
+			const float nextRise	 = i + 1 < trail.Num( ) ? point.origin.z - trail[ i + 1 ].origin.z : 0;
+			point.forceJumpTo		 = jkx::JumpRequirement( point.flags, previousRise, nextRise );
+			if ( point.forceJumpTo ) {
+				disabled++;
+			}
+		}
 		for ( int slot = 1; slot <= 32; slot++ ) {
 			const char *target = args.GetString( va( "target%d", slot ) );
 			if ( !*target ) {
@@ -498,7 +510,8 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 			shortcut_t link;
 			link.target		 = order.GetInt( target, "-1" );
 			link.forceJumpTo = args.GetInt( va( "forceJump%d", slot ) );
-			if ( link.target < 0 || link.target == i || link.forceJumpTo < 0 || link.forceJumpTo > 3 ) {
+			if ( link.target < 0 || link.target == i || link.forceJumpTo < 0 ||
+				 ( link.forceJumpTo > 3 && link.forceJumpTo != jkx::FORCE_JUMP_DISABLED ) ) {
 				gameLocal.Warning( "Invalid bot shortcut from %s to %s", args.GetString( "name" ), target );
 				continue;
 			}
@@ -506,6 +519,7 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 			shortcuts++;
 		}
 	}
+	gameLocal.Printf( "JK2MP bot automatic jump exclusions: %d\n", disabled );
 	gameLocal.Printf( "JK2MP bot shortcuts: %d\n", shortcuts );
 	gameLocal.Printf( "JK2MP bot trail: %d waypoints\n", trail.Num( ) );
 }

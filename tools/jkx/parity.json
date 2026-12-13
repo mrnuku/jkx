@@ -12394,13 +12394,13 @@
             "game/ai_wpnav.c:CanForceJumpTo",
             "game/ai_wpnav.c:CalculateJumpRoutes"
           ],
-          "reviewed": ["game/ai_main.c:PassWayCheck"],
+          "reviewed": ["game/ai_main.c:PassWayCheck", "game/ai_wpnav.c:CalculateJumpRoutes", "game/ai_wpnav.c:CanForceJumpTo"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/BotRoute.cpp:CheckForShorterRoutes",
           "status": {
             "decision": "partial"
           },
-          "notes": "Rank and link direction filter shortcuts. No Force jump link is authored on Imperial Labs."
+          "notes": "Ordered jumps derive FJSR exclusions at load. Explicit shortcut markers survive. Editor-side creation of new neighbors is separate."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
