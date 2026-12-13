@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Rank-three Lightning against two live targets
+
+The Pit-derived --fanout arena adds three inward-facing spawns. At 150 ms one-way latency, 10 ms jitter and 2% packet loss, three muted staged clients saw one cast and six independent victim overlay lifecycles across the peers. Server and caster agreed on 54224–55424 ms and 24 Force left. Both targets fell from 100 to 25 HP over 75 consecutive simultaneous hits each. The largest player baseline used 3079 of 4096 bits. The two-client rank-two regression at 100 ms ended after 304 ms at 80 Force with 19 hits. Team filtering and owned projectile eligibility are separate cases.
+
 ## Lightning victim lifecycle
 
 Two muted staged clients, 150 ms one-way delay, 10 ms jitter and 2% loss. Ranks one through three delivered 32, 20 and 67 server hits to 52, 70 and 0 HP. Caster/victim overlay frames were 42/41, 27/28 and 60/60. Each client cleared the overlay once, including after lethal damage. The fixture checks the strict refresh threshold against every hit, unique presentation frames and victim lifetime. This verifies material assignment and expiry. All five automated checks passed. The staged Classic SP input smoke produced 27 fresh captures across Yavin1b, Pit2, Kejim Post and Pit. Audibility, the separate body impact cue, mid-effect respawn, multiple victims and team filtering remain unqualified.

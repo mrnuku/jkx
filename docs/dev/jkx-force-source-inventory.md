@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## Rank-three target enumeration
+
+The three-client --fanout fixture verifies ForceShootLightning can strike two visible opponents on each active server tick. The two victims reached 25 HP on the same tick. The caster spent energy once per tick, independent of victim count. This covers the unobstructed damage path only.
+
 ## Lightning victim feedback
 
 JK2MP w_force.c ForceLightningDamage renews electrifyTime to now + 800 ms only below 400 ms remaining. JKX applies this on the server after victim eligibility, including lethal hits. The local and remote victim use snapshot time independently of caster input replay. The CG_Player overlay and crackle reuse the SP presentation helper with a separate per-frame random stream. The separate one-in-three body hit cue remains unresolved. Outcast assets0.pk3 contains lightninghit1 through lightninghit3 MP3s but the source requests lightninghit.wav.
