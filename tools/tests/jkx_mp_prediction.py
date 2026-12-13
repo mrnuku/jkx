@@ -414,6 +414,29 @@ def check_mutual_guard(authority, peers):
     check_clash_delivery(authority, peers, start, end)
     missing = []
     for slot, owner in enumerate(peers):
+        remote = 1 - slot
+        strike = re.search(rf"SABER_BIND actor=player{remote+1} move=8 clip=(\w+) .*?"
+                           r"start=(\d+) end=(\d+) event=advance", authority)
+        if not strike:
+            raise RuntimeError(f"No authoritative strike for {remote}")
+        preview = re.findall(rf"JKX_REMOTE_STRIKE slot={remote} time=(\d+) move=(\d+) start=(\d+) end=(\d+) clip=(\w+)", owner)
+        stale = [(tick, deadline) for tick, deadline in re.findall(
+            rf"SABER_POSE t=(\d+) actor=player{remote+1} move=22 .*?end=(\d+)", owner)
+            if int(deadline) <= int(tick) <= start]
+        if stale:
+            raise RuntimeError(f"Expired remote windup on {remote} at {stale[0]}")
+        if preview:
+            clip, begin, finish = strike.groups()
+            if len(preview) != 1 or preview[0][1:] != ("8", begin, finish, clip):
+                raise RuntimeError(f"Remote windup mismatch {preview} vs {strike.groups()}")
+            shown = int(preview[0][0])
+            sample = re.search(rf"SABER_POSE t={start} actor=player{remote+1} move=8 torso={clip} .*?start={begin} end={finish} ", owner)
+            if shown <= start and not sample:
+                raise RuntimeError(f"Remote strike {remote} lost before contact {start}")
+            print("Remote strike", remote, begin, finish, "shown", shown)
+        for action in ("attack=1", "forward=127"):
+            relay = re.search(rf"JKX_RELAY slot={remote} .*?present=(\d+) .*?{action}\b", owner)
+            print("First relayed", remote, action, "relative to clash", int(relay[1]) - start if relay else None)
         corrected = re.findall(rf"JKX_RECOVERY slot={slot} strike=(\d+) local=(\d+) move=26 "
                                rf"start={start} end={end} present=(\d+)", owner)
         if len(corrected) > 1:

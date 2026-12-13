@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Predicted remote attack progression
+
+Two staged clients with 10 ms jitter and 2% loss passed mutual recoil at 50 ms one-way delay (21760–22110) and 100 ms (22016–22366). Both 100 ms corrections arrived with only 14 ms left. At 150 ms the first observed remote strikes correctly used 21968–22268 but became visible at 22096 and 22128, after server contact at 22080. Both clients drew the clash. The owner recoil check failed with confirmation at 22528 and 22544 after expiry at 22430. The check remains enabled. A separate 150 ms style cycle passed. Remote predictions for moves 6, 8 and 5 matched server intervals 22320–22620, 26848–27115 and 30304–30554, with the final fast chain left to the server. All five automated suite checks passed and the largest observed player baseline in these runs was 3055/4096 bits.
+
 ## First held cut rejection
 
 The staged two-client --reject-saber probe held attack for 1500 ms, released and retried. At 50 ms one-way latency frame 1318 was denied during predicted windup. At 150 ms frame 1411 was denied after local prediction had advanced to strike. Both used 10 ms jitter and 2% loss. Neither owner showed another active cut after the first veto and neither peer observed the denied attack. Retry moves 21/7/28 and 23/9/30 matched the server and observing client respectively. Peak baseline was 3047/4096 bits. Five automated checks passed. The 150 ms simultaneous attack test still fails both owner timing checks and remains separate from rejection.

@@ -1022,6 +1022,19 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin ) {
+	if ( gameLocal.isClient && IsLocalClient( ) && d_predictionLog.GetBool( ) && gameLocal.usercmds &&
+		 cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		for ( int i = 0; i < gameLocal.numClients; ++i ) {
+			const usercmd_t &input = gameLocal.usercmds[ i ];
+			if ( i != entityNumber && !input.duplicateCount &&
+				 ( input.buttons & BUTTON_ATTACK || input.forwardmove || input.rightmove ) ) {
+				gameLocal.Printf( "JKX_RELAY slot=%d command=%d tick=%d present=%d attack=%d forward=%d right=%d\n", i,
+								  input.gameTime, gameLocal.time, Max( gameLocal.time, gameLocal.realClientTime ),
+								  int( ( input.buttons & BUTTON_ATTACK ) != 0 ), int( input.forwardmove ),
+								  int( input.rightmove ) );
+			}
+		}
+	}
 	if ( gameLocal.isClient && !IsLocalClient( ) ) {
 		return;
 	}
