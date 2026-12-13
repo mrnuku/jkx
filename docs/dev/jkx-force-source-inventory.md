@@ -214,6 +214,39 @@ Outcast [`WP_InitForcePowers`](../../references/OpenJK/codeJK2/game/wp_saber.cpp
 The two builds of [q_shared.h](../../references/OpenJK/code/qcommon/q_shared.h) share the base Force ordering, then diverge under JK2_MODE. Player setup maps the authored fields by name rather than by table index. The Academy-only setters in [PlayerEvents.inl](../../src/game/jkx/sp/script/PlayerEvents.inl) accept rank zero for initialization only. Yavin1's runner successfully cleared absorb and restored saber throw rank one after reloading. The ordinary controls remain single-saber controls.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [force.absorb](jkx-parity.md#forceabsorb) | — | Missing | Unresolved | Unresolved |
+| [force.button](jkx-parity.md#forcebutton) | Unresolved | — | Unresolved | — |
+| [force.cast-glow](jkx-parity.md#forcecast-glow) | JKX | Unresolved | Unresolved | Unresolved |
+| [force.charged-jump](jkx-parity.md#forcecharged-jump) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [force.counter](jkx-parity.md#forcecounter) | JKX | JKX | Unresolved | Unresolved |
+| [force.dispatch](jkx-parity.md#forcedispatch) | — | JKX | — | Unresolved |
+| [force.drain](jkx-parity.md#forcedrain) | — | Missing | Unresolved | Unresolved |
+| [force.eligibility](jkx-parity.md#forceeligibility) | JKX | JKX | Unresolved | Unresolved |
+| [force.grip](jkx-parity.md#forcegrip) | JKX | JKX | Unresolved | Unresolved |
+| [force.heal](jkx-parity.md#forceheal) | JKX | restore JKX, limits Unresolved | Unresolved | Unresolved |
+| [force.initial](jkx-parity.md#forceinitial) | JKX | JKX | Unresolved | Unresolved |
+| [force.lifecycle](jkx-parity.md#forcelifecycle) | JKX | JKX | Unresolved | Unresolved |
+| [force.lightning](jkx-parity.md#forcelightning) | JKX | JKX | Unresolved | Unresolved |
+| [force.protect](jkx-parity.md#forceprotect) | — | Missing | Unresolved | Unresolved |
+| [force.rage](jkx-parity.md#forcerage) | — | Missing | Unresolved | Unresolved |
+| [force.reserve](jkx-parity.md#forcereserve) | JKX | JKX | Unresolved | Unresolved |
+| [force.seeing](jkx-parity.md#forceseeing) | — | Missing | Unresolved | Unresolved |
+| [force.speed](jkx-parity.md#forcespeed) | duration JKX, cancel Unresolved, expiry Unresolved | JKX | Unresolved | Unresolved |
+| [force.team-energy](jkx-parity.md#forceteam-energy) | — | Missing | — | Unresolved |
+| [force.team-heal](jkx-parity.md#forceteam-heal) | — | Missing | — | Unresolved |
+| [force.throw](jkx-parity.md#forcethrow) | JKX | JKX | Unresolved | Unresolved |
+| [force.trick](jkx-parity.md#forcetrick) | rank JKX, cancel Unresolved, counters JKX | JKX | Unresolved | Unresolved |
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).

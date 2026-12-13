@@ -68,6 +68,43 @@ Kejim's `fixture-refresh` and `surface-refresh` accept a trailing `--light-stem 
 On the staged Kejim Post map, 988 surface lights produced 1,976 byte-identical ramp images and an identical material. Twelve fixture sources produced 20 projectors with 40 byte-identical ramps. The fixture declaration matched after normalizing CRLF. Neither output map referenced its temporary light path. The Force image also matched byte-for-byte. These were converter comparisons. No installed map or baked grid was replaced.
 
 <!-- variants -->
+## Decision ownership
+
+See [ownership rules and totals](jkx-parity.md#decision-ownership). Follow each responsibility to its source and evidence. A dash indicates exclusion.
+
+| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---|---|---|---|
+| [world.activate](jkx-parity.md#worldactivate) | JKX | Unresolved | Unresolved | Unresolved |
+| [world.ammo-station](jkx-parity.md#worldammo-station) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [world.battery](jkx-parity.md#worldbattery) | JKX | — | Unresolved | — |
+| [world.beam](jkx-parity.md#worldbeam) | JKX | — | Unresolved | — |
+| [world.binary-mover](jkx-parity.md#worldbinary-mover) | Q4 | Unresolved | Unresolved | Unresolved |
+| [world.breakable-brush](jkx-parity.md#worldbreakable-brush) | Unresolved | Unresolved | Q4+JKX | Unresolved |
+| [world.ceiling-turret](jkx-parity.md#worldceiling-turret) | JKX | — | Unresolved | Unresolved |
+| [world.effects](jkx-parity.md#worldeffects) | Unresolved | Unresolved | Q4+JKX | Unresolved |
+| [world.emplacement](jkx-parity.md#worldemplacement) | JKX | Unresolved | Unresolved | Unresolved |
+| [world.goodie-key](jkx-parity.md#worldgoodie-key) | Unresolved | — | Unresolved | — |
+| [world.loose-object](jkx-parity.md#worldloose-object) | JKX | Unresolved | Unresolved | Unresolved |
+| [world.racks](jkx-parity.md#worldracks) | spawn JKX, amount Unresolved | — | Unresolved | — |
+| [world.security-key](jkx-parity.md#worldsecurity-key) | JKX | — | Unresolved | — |
+| [world.shield-station](jkx-parity.md#worldshield-station) | JKX | Unresolved | Unresolved | Unresolved |
+| [world.spawn](jkx-parity.md#worldspawn) | Q4 | Unresolved | Unresolved | Unresolved |
+| [world.trail](jkx-parity.md#worldtrail) | JKX | — | Unresolved | — |
+| [world.tree-passage](jkx-parity.md#worldtree-passage) | — | — | passage JKX, second Unresolved | — |
+| [world.turret-death](jkx-parity.md#worldturret-death) | Unresolved | Unresolved | Unresolved | Unresolved |
+| [world.usable](jkx-parity.md#worldusable) | use JKX, occupied Unresolved | Unresolved | Unresolved | Unresolved |
+
+### Mixed decisions
+
+- `world.breakable-brush` JK3SP · intentional — JKX maps Academy breakable flags and targets. Q4 handles damage and destruction.
+- `world.effects` JK3SP · intentional — JKX converts runner timing and orientation. Q4 schedules the resulting effects.
+
+### Academy ownership planning
+
+Unlisted applicable plans remain undecided. Forecasts add no coverage.
+
+- `world.tree-passage` JK3SP · Confirmed JKX — The Academy tree script requests the collision change.
+
 ## Four-way source candidates
 
 Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. The JKX column includes resident SDK definitions. A dash means no same-name hit. Read the ownership findings above for split functions. All candidates remain unresolved unless reviewed explicitly. See [mode findings](jkx-mp-parity.md).
