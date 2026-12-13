@@ -1,5 +1,11 @@
 # Outcast and JKX client presentation
 
+## Classic Outcast multiplayer HUD
+
+Source audit. The campaign gate excludes JK2MP. Outcast health, armor, ammo ticks, stance images, seven power icons, selector strips, zoom and crosshair assets already exist. Match text, status icons and scoreboard ownership require separate MP paths. Preserve native announcements, font localization and input. Check presentation independently of weapon and Force simulation.
+
+[JK2MP function crosswalk](jkx-jk2mp-crosswalk.md)
+
 ## Wall flip audio
 
 Both muted clients logged one matching punch sample start per kick at 100 and 150 ms. The test uses OpenAL null output and checks mixer dispatch only. The four converted retail samples are 44.1 kHz.
