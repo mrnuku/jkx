@@ -3,6 +3,7 @@
 #include "../../Projectile.h"
 #include "../../spawner.h"
 #include "DeployedCharge.h"
+#include "../mp/Player.h"
 #include "../ai/AlertEvents.h"
 
 static constexpr float TRIPWIRE_EMITTER_OFFSET = 6.6f;
@@ -56,6 +57,9 @@ bool jkxDeployedCharge::HasDetPacks( const idEntity *source, const char *weaponN
 	if ( idStr::Icmp( weaponName, "weapon_detpack" ) ) {
 		return false;
 	}
+	if ( gameLocal.isClient && source && source->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return static_cast<const jkxMultiplayerPlayer *>( source )->HasDetPackPlanted( );
+	}
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent != NULL; ent = ent->spawnNode.Next( ) ) {
 		if ( ent->IsType( Type ) ) {
 			const jkxDeployedCharge *pack = static_cast<jkxDeployedCharge *>( ent );
@@ -79,7 +83,9 @@ int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
 			 !pack->spawnArgs.GetBool( "remoteTriggered" ) ) {
 			pack->spawnArgs.SetBool( "remoteTriggered", true );
 			pack->CancelEvents( &EV_Explode );
-			pack->PostEventMS( &EV_Explode, 100 + gameLocal.random.RandomInt( 101 ) );
+			pack->PostEventMS(
+				&EV_Explode,
+				100 + gameLocal.random.RandomInt( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 201 : 101 ) );
 			++count;
 		}
 	}
@@ -199,6 +205,13 @@ void jkxDeployedCharge::Think( ) {
 	const idVec3 start	   = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 0 ] * TRIPWIRE_EMITTER_OFFSET;
 	bool		 tripped   = false;
 	const bool	 proximity = spawnArgs.GetBool( "proximity" );
+	if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( !proximity ) {
+			TraceLaserTrap( start );
+		}
+		Present( );
+		return;
+	}
 	if ( proximity ) {
 		const int detonateAt = spawnArgs.GetInt( "proximity_detonate_at" );
 		if ( detonateAt != 0 ) {

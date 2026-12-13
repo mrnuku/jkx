@@ -1,5 +1,9 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## Predicted deployables
+
+PM_Weapon uses hasDetPackPlanted to retain remote selection at zero reserve. JKX now predicts the owner flag, with the server checking actual live untriggered charges. The server applies the JK2MP BlowDetpacks delay of 100 to 300 ms. Q4 projectile creation stays authoritative. The shared jkxWeapon presentation path consumes one new remote deadline for rockets, thermals, mines and detpacks. Clients render the laser trace while only the server checks mine activation. A last-pack switch and mine lifetime limits still need qualification.
+
 ## JK2MP rocket acquisition and release
 
 Raven PM_DoChargedWeapons holds alternate fire for a 2048-unit target trace. JKX uses the native player eye and Q4 hull trace. UpdateRocketLockMP retains the previous candidate for 500 ms and handles free-for-all team identity. CG_DrawRocketLocking reaches feedback at eight 75 ms steps. WP_FireRocket requires ten for guidance. ProcessTrigger launches on release and the server alone calls GuideTo. SP keeps its continuous acquisition and probabilistic partial guidance. The native fixture checks retention at 500 and 501 ms. The two-client fixture checks feedback events and assigned guidance on stationary targets. Moving-target tracking, lock graphics and audible playback remain unqualified.

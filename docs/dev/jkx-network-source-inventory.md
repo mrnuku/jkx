@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Explosive command acknowledgement
+
+The JK2MP extension carries the owner’s planted-pack flag and an alternate-fire bit for slots 8 through 11. The base player payload and campaign saves are unchanged. Both peers need the same JKX build. A local detpack command retains the planted state and deadline until processedCommandTime acknowledges the command. Detonation has no ammo debit and cannot rely on ammoPredictTime. The largest observed player baseline was 2951 of 4096 bits.
+
 ## Remote rocket feedback
 
 The JK2MP player extension adds one alternate-fire bit when the serialized slot is 8. The observer consumes the confirmed active rocket deadline once on its weapon instance. Remote input alone could miss the release animation when the snapshot installed the cooldown first. The owning client still predicts locally. The native Q4 player payload and SP save layout remain unchanged. JKX peers must use matching builds.

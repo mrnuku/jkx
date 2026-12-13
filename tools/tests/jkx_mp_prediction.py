@@ -62,6 +62,8 @@ def launch(args, role, options, commands):
                     r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
                     win_xpos=args.x + (1320 if role == 'client2' else 0), win_ypos=80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
+    if args.deploy:
+        settings["developer"] = 1
     settings.update(options)
     exe = 'ded' if role == "server" else 'client'
     cmd = [RUNTIME / f"openQ4-{exe}_x64.exe"]
@@ -120,6 +122,31 @@ def wait(proc, log, token, timeout=60, server=None):
 # JK2MP bg_weapons.c costs and g_weapon.c launch counts (Disruptor is hitscan).
 ARSENAL = [(1, 1, 3, 1), (5, 0, 1, 1), (7, 1, 15, 2), (5, 1, 8, 1), (7, 0, 10, 5),
            (4, 1, 5, 1), (6, 0, 8, 1), (3, 0, 5, 0), (8, 0, 1, 1), (1, 0, 2, 1), (8, 1, 2, 1)]
+
+
+def check_deployment(log, path, observer):
+    slot = int(observer is not None)
+    weapons = [("9", "0", "9"), ("9", "1", "8"), ("11", "0", "4"), ("10", "0", "4"), ("10", "1", "3")]
+    cues = [(name, mode) for name in ("thermal", "detpack", "tripmine") for mode in ("0", "1")]
+    for trace in (log, path, observer):
+        if trace is None:
+            continue
+        data = trace.read_text(errors="replace")
+        shots = re.findall(rf"JKX_SHOT slot={slot} frame=\d+ weapon=(\d+) alt=(\d) cost=1 remaining=(\d+)", data)
+        launches = re.findall(rf"JKX_LAUNCH slot={slot} weapon=(\d+) spawn=(\d+)", data)
+        feedback = re.findall(r"WEAPON_CUE actor=\S+ weapon=weapon_(thermal|detpack|tripmine) alt=(\d)", data)
+        remote = re.findall(r"JKX_DETPACK_REMOTE count=(\d+) ammo=(\d+)", data)
+        print(trace.parents[2].name, shots, "launches", len(launches), "remote", remote, "cues", feedback)
+        if shots != ([] if trace == observer else weapons) or feedback != cues:
+            raise RuntimeError(f"Incorrect ammo or presentation on {trace}")
+        if trace == log:
+            if [s for s, _ in launches] != [s for s, _, _ in weapons] or len(set(k for _, k in launches)) != 5:
+                raise RuntimeError("Incorrect server projectile identities")
+            stuck = re.findall(r"JKX_DEPLOY_STUCK name=\S+ role=(\d) proximity=(\d)", data)
+            if stuck != [("2", "0"), ("1", "0"), ("1", "1")] or remote != [("1", "4")]:
+                raise RuntimeError(f"Deployment or detonation failed {stuck}")
+        elif launches or remote != ([] if trace == observer else [("0", "4")]) or "JKX_DEPLOY_TRIGGER" in data:
+            raise RuntimeError(f"Unexpected client simulation on {trace}")
 
 
 def check_rocket(server, held, released, observer, duration):
@@ -428,6 +455,18 @@ def run(args):
                                      f"waitMsec {args.rocket}", "echo AIM_RELEASE", "set in_presentationViewProbeZoom 0",
                                      "waitMsec 2400"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.deploy:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    commands.extend(["set in_movementProbe _moveRight", "waitMsec 320", 'set in_movementProbe ""',
+                                     "waitMsec 700"])
+                for slot in ((9, 11, 10) if i == args.clients else ()):
+                    commands.extend([f"_impulse{slot}", "waitMsec 1500"])
+                    for button in ("Attack", "Zoom"):
+                        probe = "in_presentationViewProbe" + button
+                        commands.extend([f"set {probe} 1", "waitMsec 540" if slot == 9 else "waitMsec 90",
+                                         f"set {probe} 0", "waitMsec 1800"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1800", "echo PREDICT_END", ""]))
             if args.arsenal:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 for slot, alt, *_ in ARSENAL:
@@ -815,6 +854,10 @@ def run(args):
             check_rocket(log.read_text(errors="replace"), held, released,
                          (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace"), args.rocket)
             return
+        if args.deploy:
+            observer = OUT / "client1/jkx/logs/prediction.log" if args.clients == 2 else None
+            check_deployment(log, path, observer)
+            return
         if args.arsenal:
             check_arsenal(log, path)
             return
@@ -950,6 +993,7 @@ if __name__ == "__main__":
     scenario.add_argument("--styles", action="store_true")
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--rocket", type=int, choices=(350, 680, 1700))
+    scenario.add_argument("--deploy", action="store_true")
     scenario.add_argument("--arsenal", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")

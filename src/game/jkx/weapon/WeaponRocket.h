@@ -8,11 +8,6 @@ public:
 
 	void Think( ) override;
 
-	bool AlternateShot( ) const {
-		return alternateShot;
-	}
-
-	void ReceiveShot( int deadline, bool alternate );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
@@ -31,9 +26,6 @@ private:
 	void UpdateRocketLockMP( );
 	void ClearLock( );
 
-	int					  remoteDeadline = 0;
-	bool				  pendingShot	 = false;
-	bool				  alternateShot	 = false;
 	int					  rocketLockTime = 0;
 	idEntityPtr<idEntity> lockTarget;
 	int					  lockMsec	   = 0;

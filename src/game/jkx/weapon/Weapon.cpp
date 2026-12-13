@@ -26,6 +26,23 @@ void jkxWeapon::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( shotAnimating );
 }
 
+void jkxWeapon::PlayShot( bool altFire ) {
+	PlayAnim( ANIMCHANNEL_ALL, altFire ? "altfire" : "fire", 0 );
+	shotAnimating = true;
+}
+
+void jkxWeapon::ReceiveShot( int deadline, bool alternate ) {
+	if ( deadline > remoteDeadline ) {
+		remoteDeadline = deadline;
+		pendingShot	   = true;
+		alternateShot  = alternate;
+	}
+}
+
+void jkxWeapon::PresentRemoteShot( bool altFire ) {
+	FireShot( altFire, FireProfile( altFire ) );
+}
+
 void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float power ) {
 	const jkx::weapon_t		type	= jkxWeaponFire::FromClass( GetClassname( ) );
 	const jkx::chargeRule_t rule	= jkx::ChargeRule( type );
@@ -35,9 +52,9 @@ void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float powe
 	if ( !AttackWithAmmoCost( altFire, profile.numProjectiles, profile.spread, 0.0f, power, cost, true ) ) {
 		return;
 	}
+	alternateShot  = altFire;
 	nextAttackTime = gameLocal.time + ( charged ? rule.fireTime : profile.fireTime );
-	PlayAnim( ANIMCHANNEL_ALL, altFire ? "altfire" : "fire", 0 );
-	shotAnimating = true;
+	PlayShot( altFire );
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_FIRE_POSE slot=%d frame=%d weapon=%d alt=%d replay=%d\n", owner->entityNumber,
 						  gameLocal.framenum, owner->GetCurrentWeapon( ), altFire, !gameLocal.isNewFrame );
@@ -108,6 +125,17 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 	if ( owner == NULL || wfl.disabled || IsHidden( ) || owner->health <= 0 || !owner->CanFire( ) ||
 		 owner->GuiActive( ) ) {
 		CancelTrigger( );
+		return SRESULT_WAIT;
+	}
+	// Remote usercmds can arrive on either side of the snapshot that
+	// installs the cooldown. Only the authoritative release owns this pose.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.isClient && !owner->IsLocalClient( ) &&
+		 ReplicatesShot( owner->GetCurrentWeapon( ) ) ) {
+		if ( pendingShot && gameLocal.time < remoteDeadline ) {
+			PresentRemoteShot( alternateShot );
+			nextAttackTime = remoteDeadline;
+		}
+		pendingShot = false;
 		return SRESULT_WAIT;
 	}
 	if ( !owner->GetHeldWeaponInput( altFire ) ) {

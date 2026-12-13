@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponDetPack.h"
+#include "../mp/Player.h"
 #include "DeployedCharge.h"
 #include "WeaponTripMine.h"
 
@@ -17,6 +18,22 @@ void jkxWeaponDetPack::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( remoteAnimating );
 }
 
+void jkxWeaponDetPack::PresentRemoteShot( bool altFire ) {
+	if ( !altFire ) {
+		jkxWeapon::PresentRemoteShot( false );
+		return;
+	}
+	alternateShot = true;
+	weaponPresentation.Fired( *owner, spawnArgs, true, owner->GetEyePosition( ), owner->viewAngles.ToMat3( ),
+							  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		PlayShot( true );
+	} else {
+		PlayAnim( ANIMCHANNEL_ALL, "altfire", 0 );
+		remoteAnimating = true;
+	}
+}
+
 void jkxWeaponDetPack::ProcessTrigger( bool altFire ) {
 	if ( remoteAnimating && AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
 		PlayCycle( ANIMCHANNEL_ALL, "idle", 0 );
@@ -26,15 +43,19 @@ void jkxWeaponDetPack::ProcessTrigger( bool altFire ) {
 		if ( gameLocal.time >= nextAttackTime ) {
 			const int count = gameLocal.isClient ? 0 : jkxDeployedCharge::DetonateDetPacks( owner );
 			nextAttackTime	= gameLocal.time + jkxWeaponFire::Profile( jkx::weapon_t::WP_DET_PACK, true ).fireTime;
-			weaponPresentation.Fired( *owner, spawnArgs, true, owner->GetEyePosition( ), owner->viewAngles.ToMat3( ),
-									  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
-			PlayAnim( ANIMCHANNEL_ALL, "altfire", 0 );
-			remoteAnimating = true;
+			PresentRemoteShot( true );
+			if ( gameLocal.isClient && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+				static_cast<jkxMultiplayerPlayer *>( owner )->PredictDetPack( false );
+			}
 			if ( cvarSystem->GetCVarBool( "developer" ) ) {
 				gameLocal.Printf( "JKX_DETPACK_REMOTE count=%d ammo=%d\n", count, TotalAmmoCount( ) );
 			}
 		}
 		return;
 	}
+	const int before = nextAttackTime;
 	jkxWeaponTripMine::ProcessTrigger( false );
+	if ( gameLocal.isClient && nextAttackTime != before && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( owner )->PredictDetPack( true );
+	}
 }

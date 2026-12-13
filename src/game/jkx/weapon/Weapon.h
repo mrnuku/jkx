@@ -5,6 +5,16 @@ class jkxWeapon : public rvWeapon {
 public:
 	CLASS_PROTOTYPE( jkxWeapon );
 
+	bool AlternateShot( ) const {
+		return alternateShot;
+	}
+
+	void ReceiveShot( int deadline, bool alternate );
+
+	static bool ReplicatesShot( int slot ) {
+		return slot >= 8 && slot <= 11;
+	}
+
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
@@ -26,6 +36,9 @@ public:
 	}
 
 protected:
+	bool alternateShot = false;
+	void PlayShot( bool altFire );
+	virtual void PresentRemoteShot( bool altFire );
 	int weaponChargeTime = -1;
 	using fireProfile_t = jkx::weaponFireProfile_t;
 
@@ -38,6 +51,9 @@ protected:
 	void FireShot( bool altFire, const fireProfile_t &profile, float power = 1.0f );
 
 private:
+	int	 remoteDeadline = 0;
+	bool pendingShot	= false;
+
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );

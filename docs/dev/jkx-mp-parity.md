@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Explosive release and deployment
+
+Previously the local detpack remote cue fired four times on a 90 ms press because a pre-command snapshot restored the previous deadline. One- and two-client --deploy tests at 100 ms latency, 10 ms jitter and 2% loss produced one cue for each of six actions per peer. The server alone launched five projectiles, attached a detpack and both mine types, and triggered one remote pack. Owner reserves ended at eight thermals, four packs and three mines. The observer spent no ammo. The two-client run recorded one proximity trigger on authority only. Cue logs verify dispatch, not audible output. The owner lacked one local pack attachment log, and client attachment times differed. Snapshot pose and fuse parity remain open.
+
 ## Rocket prediction and the model offset
 
 Initially the owner and server spent four rockets on two shots during a single 1700 ms console hold. With release semantics, the owner still aimed 24 units high until GetEyePosition accounted for the smoothed render origin. At 100 ms latency, 10 ms jitter and 2% loss, two-client runs measured 320 ms (no feedback), 672 ms (feedback only) and 1648 ms (feedback and guidance). Each launched once on authority for two rockets, with a single remote pose and matching victim health. The long run verified elapsed time against both peers’ actual command frames. Console wait duration can differ from simulated time. The 11-action arsenal rerun and five native tests passed. No moving pursuit or audio claim.
