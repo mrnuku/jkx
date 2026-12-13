@@ -1,3 +1,9 @@
+entityDef damage_kick_flip_mp {
+	"damage" "1"
+	"noArmor" "1"
+	"knockback" "0"
+}
+
 entityDef damage_lightning_mp {
 	"damage" "1"
 	"electrocute" "1"

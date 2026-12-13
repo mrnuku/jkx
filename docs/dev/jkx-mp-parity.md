@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Player-assisted flip correction
+
+The pre-fix flip at 22,384 ms left the other player standing at 100 HP. With --kick at 100 and 150 ms latency, 10 ms jitter and 2% loss, both clients and server agreed on BOTH_WALL_FLIP_BACK1 at 21,104 and 21,680 ms respectively. Each server recorded one 20-point impact, victim HP 80 and upward speed 200. No client applied a kick. Target and authority agreed on landing after displacement. The 100 ms run landed below the platform at Z 8.25 with 75 HP after falling. Both live rolls had no knockdown. Native tests cover the roll boundary and strength truncation. An earlier 50 ms run had unsolicited jumps before the approach and did not qualify. A live positive roll, punch sound, private challenges and environmental kill credit remain open.
+
 ## Reciprocal rank-two Grip
 
 The staged --reciprocal 2 run at 100 ms and --reciprocal 1 at 150 ms, both with 10 ms jitter and 2% loss, reversed the first caster. Slot 1 led by 96 ms, then slot 0 by 80 ms. The server applied one squeeze at +3008 ms and stopped the answering Grip immediately. The initiating Grip ended at +4016 ms. Both clients displayed both holds and the correct choke. Server and owners agreed on 94/72 HP (initiator/responder), floor Z 192.25 and recovering energy. This covers two opposing casters, leaving contention for one victim by multiple casters separate.

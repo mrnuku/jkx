@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP wall flip off a player
+
+PM_CheckJump in CODE-mp/game/bg_pmove.c:1074 records a client hit on traced flips, excluding wall runs. ClientThink_real in g_active.c:1545 consumes the kick. CheckGroundJump retains the native trace result through launch. ForceKickFlip applies damage without armor, sets opposing horizontal velocity and vertical speed 200, and requests 1100 ms knockdown on rolls 1–3 of 10. Only authority changes the victim. Private-duel eligibility, delayed kill attribution and the punch sound remain separate dependencies.
+
 ## JK2MP ranked jump input
 
 GroundJump, held ascent, the levitation drain and saber throw now use the same server-selected test rank as other Force decisions. Ordinary loadouts still read their actor keys. The --mobility fixture measures height relative to the frame before the jump press after spawn settling. All three ranks landed with matching owner and server apex and expenditure. The retail 96/192/384 limits end powered ascent. Q4 integrates the remaining upward velocity.
@@ -20,7 +24,7 @@ PM_CheckJump and PM_AdjustAngleForWallRun use a 15-unit half-width wall probe. T
 
 PM_CheckJump selects a flip once at normal-height crossing. BeginMove records the direction, command time and channel ownership, and remote players consume the snapshot through the existing body animator. Rank-two E-11 fixture --flips --clients 2 with 50 ms latency, 10 ms jitter and 2% loss showed left, right, forward and backward diagonal starts at 20336, 21792, 23104 and 24416 ms on all three endpoints. All 158 owner, 158 authority and 80 observer samples matched the requested leg and torso clips. Minimum energy 89 and apex Z 299.70 matched. The separate contact fixture ended at 74 health on server and victim. Weapon-busy and velocity-only selections still need live checks.
 
-[`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h#L122) selects launch and drain from the current height above takeoff, command time in milliseconds and Force rank. Q4 integrates the resulting vertical speed.
+[`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h#L131) selects launch and drain from the current height above takeoff, command time in milliseconds and Force rank. Q4 integrates the resulting vertical speed.
 
 [JK2MP ascent](../../src/game/jkx/jk2mp/Movement.h) is integrated through the network player. See [runtime checks](jkx-mp-parity.md).
 
