@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## JK2MP Heal and Speed arbitration
+
+Raven w_force.c ForceHeal and ForceSpeed use bg_pmove.c forcePowerNeeded. The shared JK2MP decisions debit 25 or 50 points on authority and replay. Only authority changes health. Speed cancellation is allowed strictly after 1,500 ms even with fewer than 50 points. Native fixtures cover health limits, insufficient energy and the cancellation boundary. Two-client --recovery exercises all three ranks under impairment. Server test rank overrides now reach the same selection and movement scale paths as authored ranks.
+
 ## JK2MP Grip retention and control
 
 ForceGrip uses the initial 256-unit eye trace. DoGripAction follows the selected life. Ranks one and two require horizontal facing and line of sight, while rank three keeps the distance rule and steers toward the view target. The server schedules lift every 300 ms, damage every second and one 20/40 squeeze after three seconds. Native collision-aware flight uses the player hull with movement input cleared. The snapshot carries lift and victim slowdown separately. StopGrip clears the lift and handles the shorter Push escape cooldown. No SP state was added.

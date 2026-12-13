@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Ranked Heal and Speed recovery
+
+The --recovery fixture first reproduced rank-one test loadouts healing 52 to 77 and scheduling 15 seconds of Speed because those powers ignored the server rank override. The corrected two-client runs at 50/100/150 ms latency, 10 ms jitter and 2% loss healed 52→62, 49→74 and 46→96 respectively. Speed deadlines were 10/15/20 seconds. The 500 ms cancel request failed and the subsequent request succeeded without further cost. Server and owner matched at common frames 1720/1782/1844 with 45/46/45 energy after regeneration. This verifies activation and explicit cancellation, leaving natural expiry and movement speed under sustained travel separate.
+
 ## Empty detpack selection and player contact
 
 The two-client --packs run with 150 ms latency, 10 ms jitter and 2% loss verified five server mounts, no player impact damage before detonation, switching away and back with zero ammo, one server detonation of five charges, five observer placements and one observer remote cue. Server and owner fired the automatic flechette replacement on frame 2349 with 390 left. The thrower steps clear after placement because the earlier stationary case killed both players when all five exploded. Other explosive slots still need individual exhaustion runs.

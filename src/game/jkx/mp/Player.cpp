@@ -957,7 +957,7 @@ float jkxMultiplayerPlayer::ForceSpeedScale( ) {
 	if ( predicted.speedUntil <= gameLocal.time ) {
 		return gripped ? 0.2f : 1.0f;
 	}
-	const int	rank  = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_speed_level" ) );
+	const int	rank  = idMath::ClampInt( 0, 3, ForceRank( "force_speed_level" ) );
 	const float scale = idMath::ClampFloat( 1.2f, 1.0f + rank * 0.25f, predicted.speedScale );
 	if ( !gameLocal.isClient || IsLocalClient( ) ) {
 		predicted.speedScale = GetPlayerPhysics( )->GetLinearVelocity( ).LengthFast( ) < 200 ? 1.0f : scale + 0.005f;
@@ -1031,32 +1031,19 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 			ForceThrow( rank, pull );
 			break;
 		}
-		case 56: {
-			const int rank = spawnArgs.GetInt( "force_speed_level" );
-			if ( predicted.speedUntil > now ) {
-				if ( now <= predicted.speedCancelTime ) {
-					return;
-				}
-				predicted.speedUntil = 0;
-			} else if ( rank > 0 && rank <= 3 && energy >= 50 ) {
-				energy -= 50;
-				predicted.speedCancelTime = now + 1500;
-				predicted.speedUntil	  = now + 5000 * ( rank + 1 );
-				predicted.speedScale	  = 2.0f;
-			} else {
+		case 56:
+			if ( !jkx::ForceSpeed( ForceRank( "force_speed_level" ), now, energy, predicted.speedUntil,
+								   predicted.speedCancelTime, predicted.speedScale ) ) {
 				return;
 			}
 			break;
-		}
 		case 57: {
-			const int rank = spawnArgs.GetInt( "force_heal_level" );
-			if ( health >= inventory.maxHealth || energy < 25 || rank < 1 || rank > 3 ) {
+			const int amount = jkx::ForceHeal( ForceRank( "force_heal_level" ), health, inventory.maxHealth, energy );
+			if ( !amount ) {
 				return;
 			}
-			energy -= 25;
 			if ( !gameLocal.isClient ) {
-				const int amounts[] = { 0, 10, 25, 50 };
-				health				= Min( inventory.maxHealth, health + amounts[ rank ] );
+				health += amount;
 			}
 			break;
 		}

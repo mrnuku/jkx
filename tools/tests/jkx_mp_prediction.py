@@ -361,7 +361,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = (2 if args.escape else 0) or args.grip or args.lightning or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (2 if args.escape else 0) or args.grip or args.lightning or args.recovery or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -388,6 +388,14 @@ def run(args):
                 if (args.push or args.pull) and i == 2:
                     actions = f"_impulse{55 if args.pull else 54}\nwaitMsec 2000\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.recovery:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 1:
+                    (game / "heal.cfg").write_text("waitMsec 100\nexec heal.cfg\n")
+                    commands.extend(["exec heal.cfg"])
+                else:
+                    commands.extend(["set in_forceProbe 2", "waitMsec 580", "set in_forceProbe 0", "waitMsec 8200"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.escape:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == 1:
@@ -560,6 +568,13 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
+        if args.recovery:
+            victim = OUT / "client1/jkx"
+            wait(server, log, "JKX_SHOCK slot=1 target=0", server=server)
+            pending = victim / "pending.cfg"
+            pending.write_text("waitMsec 2300\n_impulse57\nwaitMsec 1200\n_impulse56\nwaitMsec 500\n"
+                               "_impulse56\nwaitMsec 1500\n_impulse56\nwaitMsec 1400\n")
+            pending.replace(victim / "heal.cfg")
         if args.escape:
             victim = OUT / "client1/jkx"
             wait(jobs[1], victim / "logs/prediction.log", "JKX_HAND slot=1 pose=BOTH_FORCEGRIP_HOLD", server=server)
@@ -603,6 +618,36 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.recovery:
+            authority = log.read_text(errors="replace")
+            target = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            hits = re.findall(r"JKX_SHOCK slot=1 target=0 time=\d+ before=\d+ hp=(\d+)", authority)
+            if not hits or not 0 < int(hits[-1]) < 100:
+                raise RuntimeError(f"No surviving injured player: {hits[-1:]}")
+            injured = int(hits[-1])
+            healed = min(100, injured + (0, 10, 25, 50)[args.recovery])
+            samples = []
+            for data in (authority, target):
+                casts = re.findall(r"JKX_CAST slot=0 life=\d+ frame=(\d+) replay=0 impulse=(\d+) energy=(\d+)", data)
+                states = [(int(f), int(e), int(s), int(h)) for f, e, s, h in re.findall(
+                    r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 .*energy=(\d+) speed=(\d+) .*hp=(\d+)", data)]
+                print("Recovery", args.recovery, injured, healed, casts, states[-1:])
+                if [c[1] for c in casts] != ["57", "56", "56"] or casts[0][2] != "75":
+                    raise RuntimeError(f"Heal or Speed input arbitration: {casts}")
+                start, stop = int(casts[1][0]), int(casts[2][0])
+                active = [(f, e, s, h) for f, e, s, h in states if start + 35 < f < stop - 5]
+                duration = (args.recovery + 1) * 5000
+                if not active or any(h != healed or abs(s - start * 16 - duration) > 64 for f, e, s, h in active):
+                    raise RuntimeError(f"Health or Speed mismatch: {active[:2]}")
+                if states[-1][2:] != (0, healed) or states[-1][1] <= int(casts[2][2]):
+                    raise RuntimeError(f"Speed cancellation or regeneration failed: {states[-1]}")
+                samples.append({f: (e, s, h) for f, e, s, h in states})
+            server_frames, local_frames = samples
+            common = max(server_frames.keys() & local_frames.keys())
+            if server_frames[common] != local_frames[common] or common <= stop + 35:
+                raise RuntimeError(f"Recovery mismatch at {common}: {server_frames[common]} / {local_frames[common]}")
+            print("Reconciled", common, server_frames[common])
+            return
         if args.escape:
             authority = log.read_text(errors="replace")
             target = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
@@ -1075,6 +1120,7 @@ if __name__ == "__main__":
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout", "push"))
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--escape", action="store_true")
+    scenario.add_argument("--recovery", type=int, choices=(1, 2, 3))
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
@@ -1096,6 +1142,6 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     args = parser.parse_args()
-    if args.rocket or args.escape or args.grip or args.lightning or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.rocket or args.escape or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)
