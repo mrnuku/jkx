@@ -155,3 +155,5 @@ Source review at b9bb4a19a. The four variants share skeleton execution requireme
 | JK3MP g_client.c ClientUserinfoChanged and body copy | Player state customRGBA survives replication to the corpse. | Deferred. Do not copy campaign preferences into predicted state. |
 
 The animator owns local joint handles, clip time and channel blending. Handles are model-relative and must be rebound on replacement. Inventory and Force ranks belong to player progression. NPC stats and task ownership stay with each actor. A cosmetic change must leave these intact.
+
+The generated Kyle and Jaden definitions now inherit player_humanoid independently. It owns whole-body defaults, joint names, offset and the shared pistol/rifle base. Kyle retains its measured hand binding and presentation. Academy supplies its own saber slot and hand tag. Source comparison only.

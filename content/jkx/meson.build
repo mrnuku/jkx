@@ -97,6 +97,7 @@ runtime_data = [
   ['def', 'gonk.def'],
   ['def', 'galak_mech.def'],
   ['def', 'player_pit2.def'],
+  ['def', 'player_shared.def'],
   ['def', 'player_outcast.def'],
   ['sound', 'holdables.sndshd'],
   ['def', 'forcegem.def'],
