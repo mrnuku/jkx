@@ -67,6 +67,8 @@ struct predictionState_t {
 class jkxMultiplayerPlayer : public idPlayer {
 public:
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
+	~jkxMultiplayerPlayer( ) override;
+	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	void SaberClash( const idVec3 &point );
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
@@ -218,6 +220,11 @@ private:
 	};
 
 	int										   lastClashTime	= -1;
+	qhandle_t								   lightningLight	  = -1;
+	int										   lightningFrame	  = -1;
+	bool									   lightningPresented = false;
+	void ClearLightning( );
+	int GestureTime( ) const;
 	int saberAttackWound = 0;
 	int										   saberBlockTime	= 0;
 	// Local sweep result for a command whose remote hull cannot be rewound.

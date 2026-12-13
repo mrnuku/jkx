@@ -1275,6 +1275,25 @@ def run(args):
             for data in (authority, owner, target):
                 if "JKX_HAND slot=1 pose=BOTH_FORCEGRIP_HOLD" not in data:
                     raise RuntimeError("Missing caster pose")
+            for data in (authority, owner, target):
+                if re.search(r"non pre-cached .*decl (?:damage_lightning_mp|force_assets|effects/jk2/force_arc|lights/charge|jkx/jk2/force/lightning)\b", data):
+                    raise RuntimeError("Lightning media loaded during combat")
+            if "JKX_ARC" in authority:
+                raise RuntimeError("Dedicated server presented Lightning")
+            for role, data in (("owner", owner), ("observer", target)):
+                starts = re.findall(r"JKX_ARC_START slot=1 life=(\d+) time=(\d+) rank=(\d+) cue=(\d+)", data)
+                stops = re.findall(r"JKX_ARC_STOP slot=1 time=(\d+) light=(-?\d+)", data)
+                pulses = [tuple(map(int, row)) for row in re.findall(
+                    r"JKX_ARC slot=1 time=(\d+) arcs=(\d+) light=(-?\d+)", data)]
+                if (len(starts) != 1 or starts[0][2:] != (str(args.lightning), "1") or len(stops) != 1
+                        or stops[0][1] != "-1" or not pulses):
+                    raise RuntimeError(f"{role} Lightning lifecycle {starts}, {stops}, pulses={len(pulses)}")
+                counts = (2, 3, 4) if args.lightning == 3 else (1,)
+                if (len({t for t, _, _ in pulses}) != len(pulses) or any(
+                        n not in counts or light < 0 or not int(starts[0][1]) <= t < int(stops[0][0])
+                        for t, n, light in pulses)):
+                    raise RuntimeError(f"{role} incorrect Lightning pulses {pulses}")
+                print(role, "lightning pulses", len(pulses), "arcs", sum(n for _, n, _ in pulses))
             print("Authoritative hits", len(hits), "victim HP", hits[-1][2])
             return
         if args.trick:

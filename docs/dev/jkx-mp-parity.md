@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Lightning caster feedback
+
+Two muted clients at 150 ms one-way latency, 10 ms jitter and 2% loss exercised all ranks. Rank one ran for 512 ms to 67 Force with 8/7 caster/observer pulses. Rank two released after 320 ms at 79 Force with 5/4 pulses. The final rank-three run exhausted the usable reserve after 1200 ms at 24 Force. Each client requested 69 arcs across 23 pulses and the server alone recorded 67 hits. Each cast produced one accepted sound request and one light cleanup per client. Muted runs establish neither audibility nor visual quality. The final staged definition precached the Force assets, damage definition, arc effect and light material. The largest player baseline was 3047/4096 bits. All five automated checks passed. The staged Classic SP input smoke entered Yavin1b, Pit2, Kejim Post and Pit with 27 fresh captures. That check covers loading and HUD input only. Multi-target, friendly fire and victim overlays remain separate checks.
+
 ## Predicted remote attack progression
 
 Two staged clients with 10 ms jitter and 2% loss passed mutual recoil at 50 ms one-way delay (21760–22110) and 100 ms (22016–22366). Both 100 ms corrections arrived with only 14 ms left. At 150 ms the first observed remote strikes correctly used 21968–22268 but became visible at 22096 and 22128, after server contact at 22080. Both clients drew the clash. The owner recoil check failed with confirmation at 22528 and 22544 after expiry at 22430. The check remains enabled. A separate 150 ms style cycle passed. Remote predictions for moves 6, 8 and 5 matched server intervals 22320–22620, 26848–27115 and 30304–30554, with the final fast chain left to the server. All five automated suite checks passed and the largest observed player baseline in these runs was 3055/4096 bits.

@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Lightning presentation ownership
+
+The caster uses the predicted deadline. Observers reuse the gesture clock derived from the last snapshot. New presentation frames issue a single start cue per activation and draw pulses locally. The dedicated server performs target selection and damage. No additional player snapshot bits or SP save fields were introduced.
+
 ## Remote command availability in Pit MP
 
 AsyncServer relays commands in the snapshot. AsyncClient marks those commands with zero duplicates and fills later gaps through DuplicateUsercmd. With both prediction and battle logging enabled, JKX_RELAY identifies the received input tick and the current presentation clock during replay. At 150 ms one-way delay, jitter 10 ms and loss 2%, the first observed attack input was 16 ms before the server clash on one peer and 32 ms after it on the other. The first observed forward input was 224 and 240 ms late. Exact simultaneous contact prediction cannot assume an opponent’s unseen movement.
@@ -96,7 +100,7 @@ The JK2MP held move transmits a 3-bit lock pose. A bound pair carries a spawn ID
 
 JKX appends launch, turn and steering times in milliseconds, rank, return state, world-space origin, velocity and yaw to the MP player state. The two world-space trajectory keys persist through the 300 ms catch cooldown so remote rendering can interpolate missed phases. The server stamps the guard move and contact time once. Clients deduplicate the visual reaction by that time. No separate predicted entity is spawned. Wound cooldown remains server-only. Clients and server must use matching JKX modules. The largest observed baseline in the [flight fixture](jkx-mp-parity.md) was 3324 of 4096 bits. The inherited player payload and campaign saves are unchanged.
 
-The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp#L266) after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L302) restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L840) replays local movement. [`jkxMultiplayerPlayer::PredictImpulse`](../../src/game/jkx/mp/Player.cpp#L1139) records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp#L1724) handles button state.
+The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp#L308) after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L344) restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp#L883) replays local movement. [`jkxMultiplayerPlayer::PredictImpulse`](../../src/game/jkx/mp/Player.cpp#L1182) records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp#L1771) handles button state.
 
 ## JKX network player
 
