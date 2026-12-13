@@ -90,6 +90,12 @@ bool BotHasAssociated( jkxMultiplayerPlayer &player, const waypoint_t &wp ) {
 	if ( kind == "item_force_boon" ) {
 		return player.HasForceBoon( );
 	}
+	if ( kind == "item_shield" ) {
+		return player.HasPortableShield( );
+	}
+	if ( kind == "item_seeker" ) {
+		return player.HasSeeker( ) || player.SeekerActive( );
+	}
 	if ( kind == "item_medpac" ) {
 		return player.BotState( ).medpac;
 	}
@@ -269,6 +275,27 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 		navigation[ i ].spawnId		 = -1;
 	}
 	gameLocal.Printf( "JK2MP bot trail: %d waypoints\n", trail.Num( ) );
+}
+
+// GetIdealDestination: take the adjacent point farther from the threat.
+bool jkxBotRoute::RetreatGoal( idPlayer *self, const idVec3 &enemy, idVec3 &goal ) {
+	const idVec3 lift( 0, 0, 24 );
+	const int	 current = NearestVisible( self, self->GetPhysics( )->GetOrigin( ) + lift, 800, false );
+	if ( current <= 0 || current + 1 >= trail.Num( ) ) {
+		return false;
+	}
+	const float minusLen	= ( trail[ current - 1 ].origin - lift - enemy ).LengthSqr( );
+	const float plusLen		= ( trail[ current + 1 ].origin - lift - enemy ).LengthSqr( );
+	const int	destination = minusLen > plusLen ? current - 1 : current + 1;
+	if ( TotalTrailDistance( current, destination ) < 0 ) {
+		return false;
+	}
+	goal = trail[ destination ].origin - lift;
+	if ( bot_debug.GetInteger( ) ) {
+		gameLocal.Printf( "JKX_BOT_RETREAT slot=%d from=%d destination=%d time=%d\n", self->entityNumber, current,
+						  destination, gameLocal.time );
+	}
+	return true;
 }
 
 bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float maxImpactDelta, idVec3 &goal,

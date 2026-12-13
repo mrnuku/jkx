@@ -7,6 +7,7 @@ class jkxBotRoute {
 public:
 	static void Clear( );
 	static void LoadPathData( const idMapFile &map );
+	static bool RetreatGoal( idPlayer *self, const idVec3 &enemy, idVec3 &goal );
 	static bool PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float maxImpactDelta, idVec3 &goal,
 							  rvNavPath &path );
 };

@@ -463,3 +463,7 @@ Raven ItemUse_Seeker and SeekerDroneUpdate now map to pickup ownership on jkxMul
 ## Portable shield ownership
 
 PlaceShield, CreateShield, ShieldGoSolid and ShieldThink use jkxPortableShield, native hull traces and a replicated collision field. Server verifies placement and consumes the carried item on success. Source comparison and Release build only. Owner passage, expiry and obstruction still need a live test. The blue field has a native additive presentation. Retail damage material, audio and moving platform attachment remain open.
+
+## FFA retreat routing
+
+BotIsAChickenWuss and GetIdealDestination now distinguish health, melee specialization, Bryar use, weapon range and nearby saber threats. During retreat a visible target permits shield use. BotRoute checks ownership of both additional holdables, compares adjacent trail points and leaves traversal to Q4. The ten-second hold retains retreat intent. Exact waypoint persistence, map-level retreat bans and platform behavior are still open. Source and build checked separately from the six long trials.

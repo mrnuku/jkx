@@ -180,6 +180,10 @@ public:
 		return portableShield;
 	}
 
+	bool SeekerActive( ) const {
+		return droneUntil > gameLocal.time;
+	}
+
 	bool HasSeeker( ) const {
 		return seeker;
 	}
