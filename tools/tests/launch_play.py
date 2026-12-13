@@ -43,6 +43,22 @@ class LauncherTest(unittest.TestCase):
             self.assertIn("inline-world", legacy)
             self.assertNotIn("brush-world", legacy)
 
+    def test_join_imports_latest_sp_keys_only(self):
+        with TemporaryDirectory(dir=ROOT / ".tmp") as directory:
+            root = Path(directory)
+            bindings = LAUNCH["multiplayer_bindings"]
+            self.assertIn('bind "q" "_impulse54"', bindings(root))
+            for name in ("pit", "kejim"):
+                (root / name / "baseoq4").mkdir(parents=True)
+            older = root / "pit/baseoq4/openQ4Config.cfg"
+            older.write_text('bind "q" "force push"\n')
+            os.utime(older, (100, 100))
+            (root / "kejim/baseoq4/openQ4Config.cfg").write_text(
+                'unbindall\nseta sensitivity 2\nbind "j" "force pull"\nbind "k" "toggle saberStyle 1 2 3"\n'
+                'bind "MOUSE2" "_zoom"\nbind "F11" "savegame quick"\nbind "KP_ENTER" "togglewaitingroom"\n')
+            self.assertEqual(bindings(root).splitlines()[1:], [
+                'bind "j" "_impulse55"', 'bind "k" "_impulse59"', 'bind "MOUSE2" "_zoom"'])
+
     def test_content_overlay_plan_and_quicksave(self):
         scratch = ROOT / ".tmp/jkx"
         scratch.mkdir(parents=True, exist_ok=True)
@@ -68,7 +84,8 @@ class LauncherTest(unittest.TestCase):
                     sys.executable, str(LAUNCHER), "join-ffa", "--4k", "--borderless",
                     "--runtime", str(runtime), "--q4", str(q4), "--validate-only"], text=True))
                 argv = join["command"]
-                self.assertEqual(argv[-2:], ["+connect", "127.0.0.1:28992"])
+                self.assertEqual(argv[-6:], ["+exec", LAUNCH["INTERACTIVE_CFG"], "+exec",
+                                             LAUNCH["MP_BINDINGS_CFG"], "+connect", "127.0.0.1:28992"])
                 settings = {argv[i + 1]: argv[i + 2] for i, arg in enumerate(argv) if arg == "+set"}
                 for key, value in dict(fs_game="jkx", com_gameMode="MP", ui_autoJoin="1", ui_spectate="Play",
                                        r_windowWidth="3840", r_windowHeight="2160", r_borderless="1",
