@@ -57,3 +57,5 @@ Academy navigation uses the [native AAS capacity correction](jkx-sp-parity.md#ac
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+Academy SP character configuration is a validated selection of model, three parts, byte tint, voice and sex. UsesAcademyCharacter requires an opted-in JK3SP actor. Neither MP snapshot layout nor the actor title derives from the model. Selection is staged before the spawn hook is enabled.
