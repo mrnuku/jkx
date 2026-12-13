@@ -4,6 +4,12 @@
 
 See the [server bot crosswalk](jkx-bots-source-inventory.md#outcast-mp-bot-dispatch) for the Imperial Labs baseline, native navigation and missing Outcast decisions.
 
+### Imperial Labs bot qualification, 2026-12-13
+
+The [editable waypoint import](jkx-bots-source-inventory.md#editable-bot-trail) compiled without a leak. One bounce at surface light detail 3 baked 2,496 of 2,496 valid probes in one area. The staged dedicated server loaded the packed grid and read 214 trail points. Run `python tools/tests/jkx_mp_bots.py --q4 "<Quake 4>" --x <secondary-x>` after staging.
+
+Anderson and Sorg joined at skill 3. In 25 seconds four accepted idle goals from trail indices 0, 114, 156 and 71 all selected index 87 at score 8, matching an independent calculation over the map. The first two approaches reduced 3D distance from 1,288.3 to 8.3 and 1,216.1 to 51.8 units respectively before the next selection or end of sampling. This measures a reachable idle goal. The bots can revisit the same destination because the [item eligibility and shortcut rules](jkx-bots-source-inventory.md#first-jk2mp-idle-destination-implementation) remain incomplete. No combat or pickup parity inferred.
+
 ## JK2 arena starts
 
 The native map writer preserves deathmatch and single-player starts separately. For an exported arena, run `python tools/build/stage_jk2_arena.py --retail-base <GameData/base> ffa_raven`. The stage reads the retail arena name and compatible DM, Duel and Team DM modes. It checks the BSP digest and uses source IDs to restore previous exports without modifying geometry or lighting.

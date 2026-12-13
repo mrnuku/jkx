@@ -23,6 +23,7 @@
 #include "Bot.h"
 #include "BotCombat.h"
 #include "BotObjective.h"
+#include "../jkx/jk2mp/BotRoute.h"
 
 rvBotManager				botManager;
 
@@ -3569,6 +3570,11 @@ bool rvBot::PickRoamGoal( idPlayer *self, idVec3 &roam, rvNavPath &roamPath ) {
 	const idVec3 origin = self->GetPhysics()->GetOrigin();
 
 	roamPath.Clear();
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP &&
+		 jkxBotRoute::PickRoamGoal( self, navMesh, BotMaxSafeFallDelta( self ), roam, roamPath ) ) {
+		RememberRoamPoint( roam );
+		return true;
+	}
 	pointOrigin.SetNum( 0, false );
 	pointValue.SetNum( 0, false );
 	pointNode.SetNum( 0, false );
@@ -10479,6 +10485,7 @@ rvBotManager::OnMapShutdown
 ================
 */
 void rvBotManager::OnMapShutdown( void ) {
+	jkxBotRoute::Clear( );
 	navMesh.Clear();
 	navBuilt	= false;
 	navFailed	= false;
@@ -11403,6 +11410,9 @@ bool rvBotManager::EnsureNavMesh( void ) {
 	}
 
 	navBuilt = true;
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.GetMapFile( ) != NULL ) {
+		jkxBotRoute::LoadPathData( *gameLocal.GetMapFile( ) );
+	}
 
 	if ( !navMesh.Build() ) {
 		navFailed = true;
