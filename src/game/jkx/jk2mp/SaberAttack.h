@@ -8,6 +8,18 @@ constexpr int SaberCommandIndex( int seed, int count ) {
 	return ( ( seed & 0xffff ) * count ) >> 16;
 }
 
+constexpr float saberLungeSpeed = 150.0f;
+
+// PmoveSingle clears all input for the rear and aerial attacks. The
+// lunge drives forward until the last 500 ms of its leg animation.
+constexpr bool SpecialSaberInput( saberMoveName_t move, int start, int end, int now, int &forward ) {
+	if ( move < LS_A_BACKSTAB || move > LS_A_FLIP_SLASH || now <= start || now >= end ) {
+		return false;
+	}
+	forward = move == LS_A_LUNGE && end - now > 500 ? 127 : 0;
+	return true;
+}
+
 // PM_CanBackstab tests a client hull behind the player independently
 // of SP look targets, team preference and the local camera.
 constexpr saberMoveName_t RearSaberAttack( int style, bool crouch, bool clientHit ) {

@@ -2035,6 +2035,14 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 			jkx::RearSaberAttack( style, crouch, TraceSaberOpponent( *owner, -128.0f ) != NULL );
 		return rear == jkx::LS_NONE ? NULL : jkx::saberMoveData[ rear ].anim;
 	}
+	if ( owner->IsType( jkxMultiplayerPlayer::Type ) && style == 1 ) {
+		if ( owner->usercmd.forwardmove > 0 && !owner->usercmd.rightmove && owner->IsCrouching( ) &&
+			 GetNextAttackTime( ) <= gameLocal.time ) {
+			velocity = idAngles( 0, owner->viewAngles.yaw, 0 ).ToForward( ) * jkx::saberLungeSpeed;
+			return jkx::saberMoveData[ jkx::LS_A_LUNGE ].anim;
+		}
+		return NULL;
+	}
 	if ( !pm_thirdPerson.GetBool( ) || PlayerSaberOpticsActive( *owner ) || owner->usercmd.rightmove != 0 ) {
 		return NULL;
 	}

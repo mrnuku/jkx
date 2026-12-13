@@ -8,6 +8,7 @@
 #include "../weapon/DeployedCharge.h"
 #include "Player.h"
 #include "../jk2mp/Charge.h"
+#include "../jk2mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
 static idCVar d_predictionForceRank( "d_predictionForceRank", "0",
@@ -835,6 +836,18 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			cmd.upmove		= 0;
 			return;
 		}
+		int forward = 0;
+		if ( jkx::SpecialSaberInput( moves.Current( ), moves.StartTime( ), moves.EndTime( ), gameLocal.time,
+									 forward ) ) {
+			cmd.forwardmove = forward;
+			cmd.rightmove	= 0;
+			cmd.upmove		= 0;
+			if ( gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
+				gameLocal.Printf( "JKX_SPECIAL_INPUT slot=%d time=%d move=%d forward=%d right=%d up=%d\n", entityNumber,
+								  gameLocal.time, int( moves.Current( ) ), int( cmd.forwardmove ), int( cmd.rightmove ),
+								  int( cmd.upmove ) );
+			}
+		}
 	}
 	if ( predicted.style.saberCycleQueue && !SaberBusy( ) ) {
 		predicted.style.Update( false );
@@ -945,6 +958,15 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		predicted.jumpMove	 = jkx::jumpMove_t::None;
 		predicted.jumping	 = false;
 		predicted.levitating = false;
+	}
+	// Weapon presentation runs only once. Reapply the lunge impulse after
+	// replaying physics on its original command without replaying the cue.
+	if ( gameLocal.isClient && !gameLocal.isNewFrame && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+		if ( moves.Current( ) == jkx::LS_A_LUNGE && moves.StartTime( ) == gameLocal.time && health > 0 &&
+			 !spectating ) {
+			physics.SetLinearVelocity( idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * jkx::saberLungeSpeed );
+		}
 	}
 	if ( d_predictionLog.GetBool( ) ) {
 		// Record the first visible frame regardless of whether replay, a snapshot or a
