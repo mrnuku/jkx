@@ -4,6 +4,7 @@
 
 #include "../Game_local.h"
 #include "../jkx/hud/ClassicHud.h"
+#include "../jkx/jk2mp/Holdable.h"
 #include "../jkx/weapon/ArsenalPickupPolicy.h"
 #include "../jkx/weapon/JK2CombatPolicy.h"
 #include "../Target.h"
@@ -1278,6 +1279,10 @@ static void Cmd_UseSentry_f( const idCmdArgs &args ) {
 }
 
 static void Cmd_UseBacta_f( const idCmdArgs &args ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.GetLocalPlayer( ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useBactaImpulse ) );
+		return;
+	}
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL || player->health <= 0 || gameLocal.inCinematic || gameLocal.IsCinematicSkipRunning( ) ||
 		 !idPlayer::UsesJediMovementBounds( ) ) {

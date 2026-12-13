@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP medpac
+
+GENCMD_USE_BACTA in g_active.c and G_ItemUsable in bg_pmove.c separate possession from eligibility. The MP player starts empty. PickupMedPack grants one on the server. UseMedPack rejects dead, spectator, mounted, full and empty cases. The native tests cover unavailable, dead, full, missing health and the 100 HP cap from g_items.c. Live --bacta verified full, injured and depleted states. The Outcast SP command retains its own heal amount.
+
 ## JK2MP full-body get-up
 
 bg_pmove.c:3257 selects BOTH_GETUP1, BOTH_FORCE_GETUP_B1 or BOTH_FORCE_GETUP_B3. BeginMove owns the transition, native physics integrates the rise and the JKX full-body pose binds both channels. The staged --getup checks compare real leg and torso names on all three peers, require a blocked early attack and a subsequent legal strike.

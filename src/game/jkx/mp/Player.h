@@ -1,5 +1,6 @@
 #pragma once
 #include "../jk2mp/ForcePowers.h"
+#include "../jk2mp/Holdable.h"
 #include "../jk2mp/SaberStyle.h"
 #include "../jk2mp/SaberThrow.h"
 #include "../jk2mp/SaberContact.h"
@@ -59,6 +60,7 @@ struct predictionState_t {
 	int				 trickCancelTime = 0;
 	int	  trickUntil	  = 0;
 	int				 impulseSequence = 0;
+	bool			 medpac			 = false;
 
 	void Write( idBitMsgDelta &msg ) const;
 	void Read( const idBitMsgDelta &msg );
@@ -155,6 +157,7 @@ public:
 
 	bool ScopeZoom( const usercmd_t &cmd, bool enabled );
 	bool HoldCharge( int start );
+	bool PickupMedPack( );
 	bool PickupDroppedWeapon( const idDict &args );
 	float ForceSpeedScale( );
 
@@ -208,6 +211,7 @@ private:
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
 	void StartJumpMove( jkx::jumpMove_t move );
 	bool SaberBusy( ) const;
+	void UseMedPack( );
 	void ApplyImpulseCommand( int impulse );
 	void ApplyForceImpulse( int impulse );
 	void RunSaberThrow( const usercmd_t &cmd );

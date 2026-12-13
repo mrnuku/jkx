@@ -28,6 +28,13 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
+#include "src/game/jkx/jk2mp/Holdable.h"
+
+static_assert( jkx::MedPackHeal( false, 50, 100 ) == 0 );
+static_assert( jkx::MedPackHeal( true, 0, 100 ) == 0 );
+static_assert( jkx::MedPackHeal( true, 100, 100 ) == 0 );
+static_assert( jkx::MedPackHeal( true, 80, 100 ) == 20 );
+static_assert( jkx::MedPackHeal( true, 1, 200 ) == 100 );
 
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_ROCKET_LAUNCHER, true ) == 2 );
 static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_ROCKET_LAUNCHER, 1, false ) );
