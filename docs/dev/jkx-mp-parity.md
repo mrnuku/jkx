@@ -419,3 +419,7 @@ Five Release JKX native tests passed including the variant assertions. The [stag
 ## Imperial Labs FFA inventory
 
 Outcast ClientSpawn selects Bryar when allowed and adds saber or baton by proficiency. Ordinary DM now starts from that loadout with 100 blaster rounds. The synthetic prediction world explicitly selects the full arsenal. The native item touch path admits health, shields, ammo, weapons, sentry, bacta and temporary Force Boon. Boon recovery is server-side and needs client reconciliation checks. Portable shield and seeker use remain missing.
+
+## Outcast FFA roster
+
+The dedicated server selects Outcast names from native declarations and resolves per-bot Force ranks before starting gear. Existing Q4 slot allocation and userinfo publication remain in charge. The network player model still comes from player_outcast_mp. Source asset availability does not verify remote visual identity.

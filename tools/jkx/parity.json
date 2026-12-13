@@ -11777,11 +11777,12 @@
             "game/g_bot.c:G_AddBot",
             "game/g_bot.c:G_LoadBots"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::Select",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "Outcast roster selection and forceinfo are connected. Skill tuning and rig publication remain separate."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",

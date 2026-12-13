@@ -14,6 +14,7 @@
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
 #include "../jk2mp/Charge.h"
+#include "../jk2mp/ai/BotPersonality.h"
 #include "../jk2mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
@@ -305,6 +306,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	const bool ffa =
 		gameLocal.gameType == GAME_DM && gameLocal.world && !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
 	if ( ffa ) {
+		jkxBotPersonality::ApplyForceRanks( *this );
 		const int  melee = ForceRank( "saber_offense" ) ? 2 : 12;
 		const bool bryar = !( gameLocal.serverInfo.GetInt( "g_weaponDisable" ) & ( 1 << 3 ) );
 		spawnArgs.SetInt( "weapon_bits", ( 1 << melee ) | int( bryar ) );
