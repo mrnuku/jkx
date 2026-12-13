@@ -12341,9 +12341,10 @@
             "game/ai_main.c:WPTouchRoutine",
             "game/ai_main.c:GetIdealDestination",
             "game/ai_main.c:GetNearestBadThing",
+            "game/ai_main.c:WPOrgVisible",
             "game/ai_main.c:BotFallbackNavigation"
           ],
-          "reviewed": ["game/ai_main.c:WPConstantRoutine", "game/ai_main.c:WPTouchRoutine", "game/ai_main.c:GetIdealDestination", "game/ai_main.c:GetNearestBadThing", "game/ai_main.c:BotFallbackNavigation"],
+          "reviewed": ["game/ai_main.c:WPConstantRoutine", "game/ai_main.c:WPTouchRoutine", "game/ai_main.c:GetIdealDestination", "game/ai_main.c:GetNearestBadThing", "game/ai_main.c:WPOrgVisible", "game/ai_main.c:BotFallbackNavigation"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateDestination",
           "fixture": "tools/tests/jkx_mp_bots.py",
@@ -12353,7 +12354,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Touch advances the ordered trail. Reacquire on sight or travel expiry, reverse at a hostile shield and honor mover waits. Q4 path rejection uses the inaccessible trail cooldown. Visible splash threats and hostile sentries interrupt camping and suspend item goals."
+          "notes": "Touch advances the ordered trail. Reacquire on sight or travel expiry, trace past owned fields, reverse at a hostile shield and honor mover waits. Q4 path rejection uses the inaccessible trail cooldown. Visible splash threats and hostile sentries interrupt camping and suspend item goals."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
