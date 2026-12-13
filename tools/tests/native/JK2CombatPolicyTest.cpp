@@ -1078,6 +1078,10 @@ static bool CheckWeaponCharge( ) {
 	if ( scope.active || scope.locked ) {
 		return false;
 	}
+	if ( !jkx::rocketLock_t::Retain( 1500, 1000 ) || jkx::rocketLock_t::Retain( 1501, 1000 ) ||
+		 jkx::rocketLock_t::feedback != 600 || jkx::rocketLock_t::guidance != 750 ) {
+		return false;
+	}
 	const jkx::fireRule_t shot	  = jkx::FireRule( jkx::weapon_t::WP_FLECHETTE, false );
 	const jkx::fireRule_t grenade = jkx::FireRule( jkx::weapon_t::WP_FLECHETTE, true );
 	if ( shot.energyPerShot != 10 || shot.fireTime != 700 || shot.numProjectiles != 5 || grenade.energyPerShot != 15 ||

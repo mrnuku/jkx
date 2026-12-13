@@ -5,6 +5,7 @@
 #include "../weapon/SaberBlade.h"
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
+#include "../weapon/WeaponRocket.h"
 #include "Player.h"
 #include "../jk2mp/Charge.h"
 
@@ -219,6 +220,11 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	}
 	msg.WriteBits( GetCurrentWeapon( ) + 1, 6 );
 	msg.WriteLong( weapon ? weapon->GetNextAttackTime( ) : 0 );
+	if ( GetCurrentWeapon( ) == 8 ) {
+		msg.WriteBits( weapon && weapon->IsType( jkxWeaponRocket::Type ) &&
+						   static_cast<const jkxWeaponRocket *>( weapon )->AlternateShot( ),
+					   1 );
+	}
 	msg.WriteLong( NetworkChargeStart( weapon ) );
 	msg.WriteLong( weaponChargeSubtractTime );
 	msg.WriteBits( spawnArgs.GetBool( "saber_active", "1" ), 1 );
@@ -261,6 +267,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	const int slot	   = msg.ReadBits( 6 ) - 1;
 	const int deadline = msg.ReadLong( );
+	const bool alternateRocket = slot == 8 && msg.ReadBits( 1 ) != 0;
 	const int chargeStart = msg.ReadLong( );
 	const int subtractTime = msg.ReadLong( );
 	const bool active		= msg.ReadBits( 1 ) != 0;
@@ -294,6 +301,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 							  weapon->GetNextAttackTime( ), deadline );
 		}
 		weapon->nextAttackTime = deadline;
+		if ( !IsLocalClient( ) && deadline > snapshotTime && weapon->IsType( jkxWeaponRocket::Type ) ) {
+			static_cast<jkxWeaponRocket *>( weapon )->ReceiveShot( deadline, alternateRocket );
+		}
 		// Never resurrect a released trigger from a late snapshot. Only correct a live hold.
 		if ( IsLocalClient( ) && life == predicted.life ) {
 			if ( NetworkChargeStart( weapon ) <= processedCommandTime ) {

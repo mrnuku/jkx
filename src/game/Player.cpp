@@ -16451,6 +16451,11 @@ idVec3 idPlayer::GetEyePosition( void ) const {
  
 	if ( WantSmoothing() ) {
 		org = predictedOrigin;
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+			// PredictionErrorDecay smooths the model origin. Eye height is
+			// measured from the physics origin on both sides of the network.
+			org -= modelOffset * ( viewAxis * GetPhysics( )->GetAxis( ) );
+		}
 	} else {
 		org = GetPhysics()->GetOrigin();
 	}

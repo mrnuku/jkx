@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP smoothed eye position
+
+PredictionErrorDecay stores the smoothed visual origin including the converted model offset. GetEyePosition now removes that oriented offset before adding the physics-relative eye height in JK2MP. The dedicated rocket test initially traced from Z 260.25 on authority and 284.25 locally, missing the opponent. Both traced from 260.25 after correction. The SP and native marine paths retain their existing calculation.
+
 ## Independent jump and trigger release
 
 BeginMove masks each rejected input until that input is released. The native policy fixture checks that releasing and pressing fire cannot clear a simultaneous jump veto. The test server injects these vetoes only with cheats, prediction tracing and d_rejectFirstInput enabled.

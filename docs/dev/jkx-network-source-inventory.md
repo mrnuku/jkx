@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Remote rocket feedback
+
+The JK2MP player extension adds one alternate-fire bit when the serialized slot is 8. The observer consumes the confirmed active rocket deadline once on its weapon instance. Remote input alone could miss the release animation when the snapshot installed the cooldown first. The owning client still predicts locally. The native Q4 player payload and SP save layout remain unchanged. JKX peers must use matching builds.
+
 ## Held input rejection
 
 The JK2MP player extension adds two rejection bits immediately before jumpHeld. Both ends require the same JKX build. The base Q4 player payload and SP saves are unchanged. The largest observed baseline during the dedicated rejection fixture used 2950 of 4096 bits.
