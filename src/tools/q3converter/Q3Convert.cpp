@@ -24570,7 +24570,151 @@ static void ExportInspectionMesh( const bspView_t &bsp, int index, const char *s
 	common->Warning( "jkxQ3Convert: inspection mesh export failed for model %d", index );
 }
 
+// Outcast g_bot.c and ai_util.c. Keep chat as authored lines with %s and %a placeholders.
+static bool ReadBotText( assetSet_t &assets, const char *path, idList<byte> &bytes, idLexer &lexer ) {
+	assetReference_t file;
+	if ( !assets.Find( path, file ) || !assets.Read( file, bytes, 131072 ) || !bytes.Num( ) ||
+		 memchr( bytes.Ptr( ), 0, bytes.Num( ) ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	lexer.SetFlags( LEXFL_ONLYSTRINGS | LEXFL_ALLOWPATHNAMES | LEXFL_NOERRORS | LEXFL_NOWARNINGS |
+					LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
+	return lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, path );
+}
+
+static bool BotField( idStr &decl, const idStr &key, const idStr &value ) {
+	if ( key.IsEmpty( ) || key.Length( ) > 96 || value.Length( ) > 512 ||
+		 strspn( key, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" ) != size_t( key.Length( ) ) ||
+		 strpbrk( value, "\"\\\r\n{}" ) ) {
+		return false;
+	}
+	decl += va( "\"%s\" \"%s\"\n", key.c_str( ), value.c_str( ) );
+	return true;
+}
+
+static bool BotPersonality( assetSet_t &assets, const char *path, idStr &decl ) {
+	idList<byte> bytes;
+	idLexer		 lexer;
+	if ( !ReadBotText( assets, path, bytes, lexer ) ) {
+		return false;
+	}
+	idToken group;
+	bool	chat = false;
+	while ( lexer.ReadToken( &group ) ) {
+		if ( group == "BEGIN_CHAT_GROUPS" ) {
+			chat = true;
+			continue;
+		}
+		// Some retail files spell the event "Beloved Killed" with a space.
+		if ( chat && group == "Beloved" && lexer.CheckTokenString( "Killed" ) ) {
+			group = "BelovedKilled";
+		}
+		if ( !lexer.ExpectTokenString( "{" ) ) {
+			return false;
+		}
+		int lines = 0;
+		while ( !lexer.CheckTokenString( "}" ) ) {
+			idToken key;
+			if ( !lexer.ReadToken( &key ) ) {
+				return false;
+			}
+			if ( chat ) {
+				idStr rest;
+				lexer.ReadRestOfLine( rest );
+				idStr text = key;
+				if ( !rest.IsEmpty( ) ) {
+					text += " ";
+					text += rest;
+				}
+				text.Replace( "\x92", "'" );
+				if ( !BotField( decl, va( "chat_%s_%d", group.c_str( ), lines++ ), text ) ) {
+					return false;
+				}
+			} else {
+				idToken value;
+				if ( !lexer.ReadTokenOnLine( &value ) ) {
+					return false;
+				}
+				// Retail numeric fields end at the first non-numeric suffix.
+				// Consume the line after the value (Lando has a trailing backtick).
+				idStr trailing;
+				lexer.ReadRestOfLine( trailing );
+				const bool attachment = group == "EmotionalAttachment" || group == "EmotionalAttachments";
+				if ( !attachment && group != "GeneralBotInfo" && group != "BotWeaponWeights" ) {
+					return false;
+				}
+				if ( !BotField( decl, attachment ? idStr( "attachment_" ) + key : idStr( key ), value ) ) {
+					return false;
+				}
+			}
+		}
+		if ( chat && !BotField( decl, idStr( "chat_" ) + group, va( "%d", lines ) ) ) {
+			return false;
+		}
+	}
+	return !lexer.HadError( );
+}
+
+static bool ExportBotRoster( const char *base ) {
+	assetSet_t	 assets;
+	idList<byte> bytes;
+	idLexer		 lexer;
+	if ( !OpenSources( base, assets ) || !ReadBotText( assets, "botfiles/bots.txt", bytes, lexer ) ) {
+		return false;
+	}
+	idStr	  roster = "entityDef jk2mp_roster {\n";
+	idStr	  definitions;
+	idStrList names;
+	while ( lexer.CheckTokenString( "{" ) ) {
+		idDict entry;
+		while ( !lexer.CheckTokenString( "}" ) ) {
+			idToken key;
+			idToken value;
+			if ( !lexer.ReadToken( &key ) || !lexer.ReadTokenOnLine( &value ) ) {
+				return false;
+			}
+			entry.Set( key, value );
+		}
+		const idStr name = entry.GetString( "name" );
+		if ( name == "@STOPHERE" ) {
+			break;
+		}
+		idStr path = entry.GetString( "personality" );
+		path.StripLeading( '/' );
+		if ( !idGameDirPolicy::IsPortableSegment( name ) || names.Num( ) >= 128 || names.FindIndex( name ) >= 0 ||
+			 path.Icmpn( "botfiles/", 9 ) || !path.CheckExtension( ".jkb" ) ) {
+			return false;
+		}
+		roster += va( "\"bot%d\" \"%s\"\n", names.Num( ), name.c_str( ) );
+		names.Append( name );
+		definitions += va( "entityDef \"jk2mp_bot_%s\" {\n", name.c_str( ) );
+		if ( !BotField( definitions, "bot_name", name ) ||
+			 !BotField( definitions, "bot_model", entry.GetString( "model" ) ) ||
+			 !BotField( definitions, "color1", entry.GetString( "color1" ) ) ||
+			 !BotPersonality( assets, path, definitions ) ) {
+			common->Warning( "jkxQ3Convert: invalid bot personality %s", path.c_str( ) );
+			return false;
+		}
+		definitions += "}\n";
+	}
+	roster += va( "\"count\" \"%d\"\n}\n", names.Num( ) );
+	roster += definitions;
+	idStrList owned;
+	if ( !names.Num( ) || lexer.HadError( ) || !PublishArenaDecl( "def/jk2mp_roster.def", roster, owned ) ) {
+		return false;
+	}
+	common->Printf( "jkxQ3Convert: exported %d Outcast bot personalities\n", names.Num( ) );
+	return true;
+}
+
 static void ConvertWithNamespace( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "jk2-bots" ) ) {
+		if ( !ExportBotRoster( args.Argv( 2 ) ) ) {
+			common->Warning( "jkxQ3Convert: Outcast bot roster export failed" );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "refresh-walk-ik" ) ) {
 		const idStr stem = args.Argv( 2 );
 		if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {

@@ -53,6 +53,12 @@ Native arena conversion added 36 pickups across 15 retail classes. The increment
 
 The corrected one-bounce bake accepted all 2,496 probes. A 25-second two-slot dedicated run showed both players at weapon mask 5 and 100 blaster rounds. Both picked up large shields to reach 125 armor. Slot 1 picked up bolts at 10,496 ms and the flechette at 10,816 ms, changing its mask to 133. It approached waypoint 87 to 0.2 units. This establishes pickup execution, not tactical choice or a full match.
 
+### Outcast personality conversion
+
+Run `tools/build/stage_jk2_bots.py --q4 <Q4> --retail-base <GameData/base> --x <secondary-x>` after staging the converter. The native `jk2-bots` command reads the effective archive roster through the stop marker. It creates 28 personality declarations plus a roster, preserving names, model and skin identifiers, colors, weights, attachments, chat groups and Force configurations. All 28 model.glm and selected skin paths resolved in the source archives. These checks do not establish animated player models or voices on connected clients.
+
+The dedicated server selected Chiss and Jedi without Q4 name substitution. Hyphenated bot identifiers require quoted declaration names. The parser accepts the separated Beloved Killed group and Lando's trailing punctuation. Gran has no chat section. Selection and supported Force ranks are wired. Chat delivery, combat preferences and relationships require their own decisions.
+
 <!-- variants -->
 ## Four-way source candidates
 
@@ -201,7 +207,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `MoveTowardIdealAngles` | - | [ai_main.c L1448](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1448) | - | [ai_main.c L1567](../../references/OpenJK/codemp/game/ai_main.c#L1567) | - | same tokens |
 | `NodeHere` | - | [ai_wpnav.c L688](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L688) | - | [ai_wpnav.c L805](../../references/OpenJK/codemp/game/ai_wpnav.c#L805) | - | same tokens |
 | `NotWithinRange` | - | [ai_wpnav.c L673](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L673) | - | [ai_wpnav.c L790](../../references/OpenJK/codemp/game/ai_wpnav.c#L790) | - | same tokens |
-| `NumBots` | - | [ai_main.c L406](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | - | [ai_main.c L432](../../references/OpenJK/codemp/game/ai_main.c#L432) | [Bot.cpp L11192](../../src/game/bots/Bot.cpp#L11192) | same tokens |
+| `NumBots` | - | [ai_main.c L406](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L406) | - | [ai_main.c L432](../../references/OpenJK/codemp/game/ai_main.c#L432) | [Bot.cpp L11193](../../src/game/bots/Bot.cpp#L11193) | same tokens |
 | `OpposingEnds` | - | [ai_wpnav.c L1059](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1059) | - | [ai_wpnav.c L1419](../../references/OpenJK/codemp/game/ai_wpnav.c#L1419) | - | same tokens |
 | `OrgVisible` | - | [ai_main.c L954](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L954) | - | [ai_main.c L1013](../../references/OpenJK/codemp/game/ai_main.c#L1013) | - | different tokens |
 | `OrgVisibleBox` | - | [ai_main.c L999](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L999) | - | [ai_main.c L1060](../../references/OpenJK/codemp/game/ai_main.c#L1060) | - | different tokens |
