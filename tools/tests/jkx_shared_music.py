@@ -1,6 +1,5 @@
 """Exercise crawl publication without shipping or decoding retail music."""
 from hashlib import sha256
-import json
 from pathlib import Path
 import sys
 import tempfile
@@ -19,47 +18,32 @@ class Publication(unittest.TestCase):
         self.game = Path(temporary.name)
         self.target = self.game / music.DESTINATION
         self.enterContext(patch.object(music, "PCM", sha256(b"pcm").hexdigest()))
-        self.enterContext(patch.object(music, "recipe", return_value={"source": sha256(b"mp3").hexdigest()}))
+        self.sample = self.game / "sample.wav"
+        self.target.parent.mkdir(parents=True)
 
-    def publish(self, title, source=b"mp3"):
-        sample, binding = music.BINDINGS[title]
-        shader = self.game / binding
-        old = self.game / sample
-        old.parent.mkdir(parents=True, exist_ok=True)
-        old.write_bytes(b"pcm")
-        shader.write_bytes(sample.encode())
-        receipt = self.game / "movies.json" if title == "jk3" else None
-        if receipt:
-            receipt.write_text(json.dumps({sample: music.PCM, binding: sha256(shader.read_bytes()).hexdigest()}))
-        if not music.share(self.game, title, source, receipt):
-            self.assertTrue(old.exists())
-            self.assertEqual(shader.read_text(), sample)
-            return False
-        self.assertFalse(old.exists())
-        self.assertEqual(shader.read_text(), music.DESTINATION)
-        self.assertEqual(self.target.read_bytes(), b"pcm")
-        if receipt:
-            self.assertEqual(json.loads(receipt.read_text()), {binding: sha256(shader.read_bytes()).hexdigest()})
-        return music.share(self.game, title, source, receipt)
-
-    def test_outcast_first(self):
-        self.assertTrue(self.publish("jk2"))
-        self.assertTrue(self.publish("jk3"))
-
-    def test_academy_first(self):
-        self.assertTrue(self.publish("jk3"))
-        self.assertTrue(self.publish("jk2"))
-
-    def test_modified_input(self):
-        self.assertFalse(self.publish("jk2", b"modified"))
-        self.assertFalse(self.target.exists())
+    def test_both_install_orders(self):
+        self.sample.write_bytes(b"pcm")
+        music.validate_shared(self.sample, self.target)
+        self.target.write_bytes(b"pcm")
+        music.validate_shared(self.sample, self.target)
+        self.sample.unlink()
+        music.validate_shared(self.sample, self.target)
 
     def test_conflict(self):
-        self.assertTrue(self.publish("jk3"))
+        self.sample.write_bytes(b"pcm")
         self.target.write_bytes(b"edited")
         with self.assertRaises(FileExistsError):
-            self.publish("jk2")
+            music.validate_shared(self.sample, self.target)
         self.assertEqual(self.target.read_bytes(), b"edited")
+
+    def test_invalid_export(self):
+        self.sample.write_bytes(b"modified")
+        with self.assertRaises(FileExistsError):
+            music.validate_shared(self.sample, self.target)
+
+    def test_missing(self):
+        with self.assertRaises(FileNotFoundError):
+            music.validate_shared(self.sample, self.target)
 
 
 if __name__ == "__main__":

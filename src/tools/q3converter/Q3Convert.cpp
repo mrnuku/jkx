@@ -12912,6 +12912,42 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, u
 	return file.Seek( 0, FS_SEEK_SET ) == 0 && WritePcm16Header( file, pcmBytes, channels, rate );
 }
 
+bool AcademyMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration ) {
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	roqInfo_t		 info;
+	uint64_t		 work = bspSettings_t( ).maximumReferences;
+	if ( !assets.Find( va( "video/%s.roq", name ), ref ) || !assets.Read( ref, bytes, MAX_ROQ_BYTES ) ||
+		 !InspectRoq( bytes, info, work ) || !info.rate || ( info.audioChunks > 0 ) == crawl ) {
+		return false;
+	}
+	const uint64_t ms = ( uint64_t( info.frames ) * 1000 + info.rate - 1 ) / info.rate;
+	if ( ms > idMath::INT_MAX ) {
+		return false;
+	}
+	duration = int( ms );
+	return true;
+}
+
+bool BuildCrawlAudio( assetSet_t &assets, const char *local, idFile_Memory &audio, idStr &binding ) {
+	const char		*member = "music/cinematic_1.mp3";
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	if ( !assets.Find( member, ref ) || !assets.Read( ref, bytes, 16u * 1024u * 1024u ) ||
+		 !WriteDecodedMp3( bytes, audio, 64u * 1024u * 1024u ) ) {
+		return false;
+	}
+	binding = local;
+	char hash[ 65 ];
+	HashSourceBytes( ( const byte * )audio.GetDataPtr( ), audio.Length( ), hash );
+	idStr shared;
+	if ( !idStr::Cmp( hash, "64abd8b39c0976df8ff6736b0c86ad1ca4b52b8099e40662b2e62316f954b8fc" ) &&
+		 SharedSource( member, bytes, "audio", shared ) ) {
+		binding = "sound/jkx/music/cinematic_1.wav";
+	}
+	return true;
+}
+
 static unsigned int ReadWaveU32( const unsigned char *bytes ) {
 	return unsigned( bytes[ 0 ] ) | unsigned( bytes[ 1 ] ) << 8 | unsigned( bytes[ 2 ] ) << 16 |
 		   unsigned( bytes[ 3 ] ) << 24;
@@ -13484,14 +13520,12 @@ static void ExportJK2Crawl( const char *base ) {
 	static const char *const languages[]	= { "english", "french", "german", "spanish", "taiwanese" };
 	static const char		 materialPath[] = "materials/jk2/jk2_crawl.mtr";
 	static const char		 soundPath[]	= "sound/jk2_crawl.sndshd";
-	static const char		 musicPath[]	= "sound/jk2/jk2_crawl.wav";
 	static const char		 defPath[]		= "def/jk2_opening_movies.def";
-	static const char		 soundDecl[]	= "jk2/crawl_music\n{\nglobal\nsound/jk2/jk2_crawl.wav\n}\n"
-											  "jkx/jk2/video/jk0101\n{\nglobal\nvideo/jk2/jk0101.roq\n}\n";
 	const int				 languageCount = int( sizeof( imageNames ) / sizeof( imageNames[ 0 ] ) );
 	assetSet_t				 assets;
-	assetReference_t		 music;
-	if ( !OpenSources( base, assets ) || !assets.Find( "music/cinematic_1.mp3", music ) ) {
+	idFile_Memory			 audio;
+	idStr					 musicPath;
+	if ( !OpenSources( base, assets ) || !BuildCrawlAudio( assets, "sound/jk2/jk2_crawl.wav", audio, musicPath ) ) {
 		common->Warning( "jkxQ3Convert: missing JK2 opening crawl music" );
 		return;
 	}
@@ -13538,8 +13572,10 @@ static void ExportJK2Crawl( const char *base ) {
 		}
 	}
 	definitions += "}\n";
+	const idStr soundDecl =
+		"jk2/crawl_music\n{\nglobal\n" + musicPath + "\n}\njkx/jk2/video/jk0101\n{\nglobal\nvideo/jk2/jk0101.roq\n}\n";
 	const char *const declarations[]	 = { materialPath, soundPath, defPath };
-	const char *const declarationsText[] = { materials.c_str( ), soundDecl, definitions.c_str( ) };
+	const char *const declarationsText[] = { materials.c_str( ), soundDecl.c_str( ), definitions.c_str( ) };
 	for ( int i = 0; i < 3 && success; ++i ) {
 		const idStr output = declarations[ i ];
 		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
@@ -13548,7 +13584,18 @@ static void ExportJK2Crawl( const char *base ) {
 			owned.Append( output );
 		}
 	}
-	if ( success && ExportResolvedSound( assets, music, musicPath ) ) {
+	if ( success && fileSystem->ReadFile( musicPath, NULL ) >= 0 ) {
+		void	 *prior	 = NULL;
+		const int length = fileSystem->ReadFile( musicPath, &prior );
+		success			 = prior && length == audio.Length( ) && !memcmp( prior, audio.GetDataPtr( ), length );
+		if ( prior ) {
+			fileSystem->FreeFile( prior );
+		}
+	} else if ( success ) {
+		success = RefreshFileSlotAvailable( musicPath ) &&
+				  PublishGeneratedFile( musicPath, audio.GetDataPtr( ), audio.Length( ) );
+	}
+	if ( success ) {
 		common->Printf( "jkxQ3Convert: exported JK2 opening crawl artwork and music\n" );
 		return;
 	}
