@@ -2535,7 +2535,7 @@
           "notes": "The 800-unit search uses native hull traces. The separate PVS filter is missing.",
           "status": {"range": "implemented", "pvs": "missing"},
           "reference": "jkx-bots-source-inventory.md#outcast-mp-bot-dispatch",
-          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:GetNearestVisibleWP",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:NearestVisible",
           "reviewed": ["game/ai_main.c:GetNearestVisibleWP"]
         },
         "jk3sp": {
@@ -11913,11 +11913,12 @@
             "game/ai_wpnav.c:GetNearestVisibleWPToItem",
             "game/ai_wpnav.c:CalculateWeightGoals"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:BotHasAssociated",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "Native PVS, clearance and ownership checks. Shield and seeker use remain open."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",

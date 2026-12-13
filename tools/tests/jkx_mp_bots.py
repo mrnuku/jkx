@@ -46,11 +46,26 @@ def check_trace(text, source):
     choices = re.findall(r"JK2MP bot (\d+) trail (\d+) -> (\d+) weight (\d+)", text)
     if not choices:
         raise AssertionError("Neither bot accepted an authored idle goal")
-    for slot, current, target, weight in choices:
+    eligible = {}
+    for line in text.splitlines():
+        search = re.search(r"JKX_BOT_SEARCH slot=(\d+)", line)
+        if search:
+            eligible[search[1]] = []
+        candidate = re.search(r"JKX_BOT_ELIGIBLE slot=(\d+) wp=(\d+) item=(\w+)", line)
+        if candidate:
+            slot, wp, kind = candidate.groups()
+            assert any(row["arena_item"] == kind and
+                       math.dist(origins[int(wp)], tuple(map(float, row["origin"].split()))) < 64
+                       for row in items)
+            eligible.setdefault(slot, []).append(int(wp))
+        decision = re.search(r"JK2MP bot (\d+) trail (\d+) -> (\d+) weight (\d+)", line)
+        if not decision:
+            continue
+        slot, current, target, weight = decision.groups()
         def score(i):
             penalty = int(abs(cumulative[i] - cumulative[int(current)])) // 10000
             return int(float(points[f"wp_{i}"]["weight"]) - penalty)
-        best = max((i for i in range(len(rows)) if int(points[f"wp_{i}"]["flags"]) & 65536), key=score)
+        best = max(eligible.pop(slot), key=score)
         assert (int(target), int(weight)) == (best, score(best)), (slot, current, target, weight)
     print("Authored goal requests", choices[:8])
     for match in re.finditer(r"JK2MP bot (\d+) trail \d+ -> (\d+) weight \d+", text):
