@@ -409,6 +409,34 @@ def check_clash_delivery(authority, peers, start, end):
         print("Impact feedback", slot, received, "drawn frames", draws)
 
 
+def check_recoil_receipt(slot, owner, start, end):
+    """Distinguish late confirmation, wrong prediction and expired state."""
+    acks = re.findall(rf"JKX_HELD_ACK slot={slot} command=(\d+) present=(\d+) move=26 "
+                      rf"start={start} end={end} local=(\d+) since=(\d+)", owner)
+    if not acks:
+        raise RuntimeError(f"No authoritative recoil receipt for slot {slot} at {start}")
+    command, present, local, since = map(int, acks[0])
+    cuts = [(int(frame) * 16, int(move), int(begin), int(finish), clip)
+            for frame, move, begin, finish, clip in re.findall(
+                rf"JKX_CUT slot={slot} frame=(\d+) move=(\d+) start=(\d+) end=(\d+) .*?clip=(\w+)", owner)]
+    seen = [(time, begin) for time, move, begin, finish, clip in cuts
+            if time <= present and begin < end and finish > start and move == 26 and clip == "BOTH_R2__R_S1"]
+    print("Owner recoil", slot, "first ACK", command, "present", present, "ms remaining", end - present,
+          "local", local, "since", since, "first predicted frame/start", seen[:1])
+    if present < end:
+        return
+    # Require a later pose sample. A truncated trace cannot demonstrate cleanup.
+    poses = [(int(t), int(move)) for t, move in re.findall(
+        rf"SABER_POSE t=(\d+) actor=player{slot+1} move=(\d+)", owner) if int(t) > present]
+    if not poses:
+        raise RuntimeError(f"No owner pose after late confirmation for {slot}")
+    stale = [(time, move) for time, move, begin, _, _ in cuts
+             if time > present and begin < end and move in (8, 26, 29)]
+    if stale or poses[0][1] in (8, 26, 29):
+        raise RuntimeError(f"Expired cut or return survived confirmation on {slot}: {poses[:1]}, {stale[:2]}")
+    print("Owner after late ACK", slot, poses[0])
+
+
 def check_mutual_guard(authority, peers):
     clash = re.search(r"SABER_PLAYER_SWEEP t=(\d+) move=8 power=2 baseDamage=60\.00 .*guard=1", authority)
     if not clash:
@@ -441,6 +469,7 @@ def check_mutual_guard(authority, peers):
         for action in ("attack=1", "forward=127"):
             relay = re.search(rf"JKX_RELAY slot={remote} .*?present=(\d+) .*?{action}\b", owner)
             print("First relayed", remote, action, "relative to clash", int(relay[1]) - start if relay else None)
+        check_recoil_receipt(slot, owner, start, end)
         corrected = re.findall(rf"JKX_RECOVERY slot={slot} strike=(\d+) local=(\d+) move=26 "
                                rf"start={start} end={end} present=(\d+)", owner)
         if len(corrected) > 1:

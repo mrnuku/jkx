@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Recoil receipt and expiry diagnosis
+
+The 150 ms mutual probe at 21120–21470 failed exact owner timing. Slot zero saw the ordinary return, then correction 98 ms after expiry. Slot one predicted the right response 16 ms late and received confirmation 82 ms after expiry. Both next-frame poses were ready without stale attacks. The fixture checks cleanup independently and still fails both timing assertions. At 50 and 100 ms the fresh runs instead failed the contact prerequisite. Both damaged bodies. At 100 ms the hilts passed within two units at 20384, between staggered tests at 20368 and 20416. This is a separate scheduling discrepancy.
+
 ## Lightning and planted detpacks
 
 The --charge-guard run mounts a detpack, steps back into cone range and casts rank-three Lightning. Before correction, entity 42 lost 5 HP at 13120–13184 ms. After correction, the server excluded that visible charge at 5 HP on all 75 ticks of 13728–14928 ms. Server and client agreed on 24 Force left at 100 ms one-way latency, 10 ms jitter and 2% packet loss. Native tests cover foreign ownership and the thermal exception. Those two branches still lack live projectile evidence. The three-client regression at 150 ms still reached both victims on every tick from 33472 through 34656 ms, leaving each at 25 HP.
