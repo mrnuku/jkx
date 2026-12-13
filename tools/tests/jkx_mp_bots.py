@@ -1,5 +1,6 @@
 """Run named or automatically populated FFA bot slots against the staged Imperial Labs trail."""
 import argparse
+import filecmp
 import json
 import math
 import re
@@ -7,6 +8,32 @@ import time
 from pathlib import Path
 
 from jkx_mp_prediction import OUT, RUNTIME, launch, position_server_console, wait
+
+
+def check_destinations(text):
+    deadlines = {}
+    goals = {}
+    touches = resumes = 0
+    for line in text.splitlines():
+        if match := re.match(r"JKX_FFA_START slot=(\d+)", line):
+            deadlines.pop(match[1], None)
+            goals.pop(match[1], None)
+        elif match := re.match(r"JKX_BOT_SEARCH slot=(\d+) time=(\d+)", line):
+            assert int(match[2]) > deadlines.get(match[1], 0), line
+        elif match := re.match(r"JK2MP bot (\d+) trail \d+ -> (\d+)", line):
+            goals[match[1]] = match[2]
+        elif match := re.match(r"JKX_BOT_RESUME slot=(\d+) from=\d+ destination=(\d+)", line):
+            assert goals.get(match[1]) == match[2], line
+            resumes += 1
+        elif match := re.match(r"JKX_BOT_TOUCH slot=(\d+) wp=(\d+) distance=([\d.]+) time=(\d+) next=(\d+)", line):
+            slot, wp, distance, now, deadline = match.groups()
+            assert float(distance) <= 32 and int(deadline) - int(now) == 3500, line
+            deadlines[slot] = int(deadline)
+            goals.pop(slot, None)
+            touches += 1
+    if "JKX_BOT_SEARCH slot=" in text and not re.search(r"JKX_BOT_SEARCH slot=\d+ time=\d+", text):
+        raise AssertionError("Missing destination trace. Rebuild and stage jkx-mod.")
+    print(f"Destination touches {touches}, resumed routes {resumes}")
 
 
 def check_item_poses(remote):
@@ -138,6 +165,9 @@ def main():
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
     parser.add_argument("--names", nargs="+")
     args = parser.parse_args()
+    built = RUNTIME.parent / "builddir/jkx/game_x64.dll"
+    if built.is_file() and not filecmp.cmp(built, RUNTIME / "jkx/game_x64.dll", shallow=False):
+        raise RuntimeError("The JKX DLL differs from builddir/jkx. Stage jkx-mod before running bots.")
     if args.names and (len(args.names) != args.bots or not all(re.fullmatch(r"[a-zA-Z0-9_-]+", n) for n in args.names)):
         parser.error("Provide one roster name per bot")
     args.hud_arena = "ffa_raven"
@@ -208,6 +238,7 @@ def main():
         counts["hits"] = text.count("JKX_DUELIST_HIT ")
         counts["frames"] = int(frames[-1]) - start
         print(json.dumps(counts))
+        check_destinations(text)
         check_trace(text, (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text(), args.bots)
     finally:
         if client and client.poll() is None:
