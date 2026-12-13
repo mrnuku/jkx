@@ -867,6 +867,10 @@ rvBot::Init
 ================
 */
 void rvBot::Init( int clientNum, const char *name, int skillOverride, bool requireExactCharacter ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		jkxBotPersonality::Reset( clientNum );
+	}
+
 	weaponProjCache.weapon = NULL;
 	weaponProjCache.currentWeapon = -1;
 	weaponProjCache.weaponMods = 0;
@@ -12232,6 +12236,14 @@ void rvBotManager::OnPlayerDeath( idPlayer *dead, idPlayer *killer, int methodOf
 	const int killerNum	= killer ? killer->entityNumber : -1;
 	const bool teamKill	= killer && killer != dead && gameLocal.PlayersShareSide() && killer->team == dead->team;
 
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.gameType == GAME_DM ) {
+		jkxBotPersonality::BotDeathNotify( deadNum, killerNum );
+		if ( bot_debug.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_BOT_DEATH slot=%d killer=%d cause=%d time=%d\n", deadNum, killerNum, methodOfDeath,
+							  gameLocal.time );
+		}
+		return;
+	}
 	if ( IsBot( deadNum ) ) {
 		// Friendly fire does not earn a grudge against a team-mate.
 		bots[deadNum].OnKilledBy( teamKill ? NULL : killer, methodOfDeath );

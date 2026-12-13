@@ -3,6 +3,7 @@
 #include "../../mp/ai/Bot.h"
 #include "../Holdable.h"
 #include "BotCombat.h"
+#include "BotPersonality.h"
 #include "Bot.h"
 
 // Raven ai_main.c, BotUseInventoryItem and the supported StandardBotAI powers.
@@ -72,6 +73,7 @@ bool jkxOutcastBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &pro
 	if ( desired >= 0 && weapon != desired && now >= state.nextWeaponTime && state.RequestImpulse( cmd, desired ) ) {
 		state.nextWeaponTime = now + 500;
 	}
+	jkxBotPersonality::ForClient( self.entityNumber ).UpdateChat( self.entityNumber, enemy != NULL );
 	UseInventoryItem( self, state, enemy != NULL, cmd );
 	if ( self.BotState( ).flight.rank ) {
 		state.saberThrowTime = now + 4000 + gameLocal.random.RandomInt( 6001 );
@@ -84,7 +86,11 @@ bool jkxOutcastBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &pro
 		return false;
 	}
 	if ( now >= state.aimOffsetTime ) {
-		const float spread = profile.GetBool( "perfectaim" ) ? 0 : profile.GetFloat( "accuracy", "10" ) / level;
+		const float spread =
+			profile.GetBool( "perfectaim" )
+				? 0
+				: profile.GetFloat( "accuracy", "10" ) / level /
+					  jkxBotPersonality::ForClient( self.entityNumber ).AimDivisor( enemy->entityNumber );
 		state.aimOffset.Set( gameLocal.random.CRandomFloat( ) * spread, gameLocal.random.CRandomFloat( ) * spread, 0 );
 		state.aimOffsetTime = now + 500;
 	}

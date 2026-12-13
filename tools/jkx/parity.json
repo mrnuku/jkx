@@ -11823,11 +11823,12 @@
             "game/ai_util.c:BotDoChat",
             "game/ai_util.c:ReadChatGroups"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::BotDoChat",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "Native kill and death chat with chance, substitutions, delayed delivery and cancellation. Greetings and responses remain open."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
@@ -11868,11 +11869,12 @@
             "game/ai_main.c:BotDeathNotify",
             "game/ai_util.c:ParseEmotionalAttachments"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::PassLovedOneCheck",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "FFA ignores attachment levels below two. Friend deaths accumulate revenge and improve aim. No team behavior."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
