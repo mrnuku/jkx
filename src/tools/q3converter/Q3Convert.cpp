@@ -42,6 +42,13 @@ struct outputNamespace_t {
 	const char *assets = "jk2";
 	const char *maps   = "q3convert";
 
+	// A refresh can write into a staging stem while referencing the final light directory.
+	const char *lightStem = NULL;
+
+	const char *LightStem( const char *output ) const {
+		return lightStem ? lightStem : output;
+	}
+
 	idStr Assets( const char *directory ) const {
 		return idStr( directory ) + "/" + assets + "/";
 	}
@@ -8644,7 +8651,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	const idStr prefix			   = outputNamespace.Assets( "textures" ) + stem + "/collision";
 	settings.materialPrefix = prefix.c_str( );
-	const idStr surfaceLightPrefix = outputNamespace.Assets( "lights" ) + stem;
+	const idStr surfaceLightPrefix = outputNamespace.Assets( "lights" ) + outputNamespace.LightStem( stem );
 	settings.surfaceLightPrefix	   = surfaceLightPrefix.c_str( );
 	settings.skipProvisionalRamps  = skipProvisionalRamps;
 	settings.renderModel	= withModel ? outputs[ 3 ].c_str( ) : NULL;
@@ -10055,7 +10062,7 @@ static bool ValidateReplacedRampMaterial( const char *name ) {
 static bool PublishSurfaceRefresh( const char *stem, const idStr &inputBase, const idList<char> &original,
 								   const idList<mapSurfaceLight_t> &lights, const mapScriptRunner_t *exitRamp,
 								   bool allowKejimRamp, idList<idStr> &owned, size_t memoryLimit ) {
-	const idStr	  prefix = outputNamespace.Assets( "lights" ) + stem;
+	const idStr	  prefix = outputNamespace.Assets( "lights" ) + outputNamespace.LightStem( stem );
 	mapSettings_t settings;
 	settings.geometry.limits.memoryLimit = memoryLimit;
 	settings.surfaceLights				 = lights.Ptr( );
@@ -20295,10 +20302,11 @@ static bool AppendSurfaceFixtureLights( const bspView_t &bsp, retainedLightSet_t
 		}
 		char hash[ 65 ];
 		HashSourceBytes( encoded, hash );
-		const idStr material =
-			outputNamespace.Assets( "lights" ) + outputStem + va( "/fixture_%d_0", source->sourceEntity );
-		const idStr zPath  = material + "_z.tga";
-		const idStr xyPath = material + "_xy.tga";
+		const idStr suffix	 = va( "/fixture_%d_0", source->sourceEntity );
+		const idStr fileBase = outputNamespace.Assets( "lights" ) + outputStem + suffix;
+		const idStr material = outputNamespace.Assets( "lights" ) + outputNamespace.LightStem( outputStem ) + suffix;
+		const idStr zPath	 = fileBase + "_z.tga";
+		const idStr xyPath	 = fileBase + "_xy.tga";
 		if ( !ExportFixtureRamp( zPath, *profile, spot, true, &mesh, &lens, pixels, width, height, peak, limits,
 								 work ) ) {
 			return false;
@@ -20309,8 +20317,8 @@ static bool AppendSurfaceFixtureLights( const bspView_t &bsp, retainedLightSet_t
 			return false;
 		}
 		owned.Append( xyPath );
-		materials.Append( material + "\n{\nzeroclamp\nlightFalloffImage " + zPath + "\n{\nmap " + xyPath +
-						  "\nzeroclamp\ncolored\n}\n}\n" );
+		materials.Append( material + "\n{\nzeroclamp\nlightFalloffImage " + material + "_z.tga\n{\nmap " + material +
+						  "_xy.tga" + "\nzeroclamp\ncolored\n}\n}\n" );
 		fixtureReplacement_t replacement;
 		replacement.sourceEntity  = source->sourceEntity;
 		replacement.fixtureEntity = -si - 1;
@@ -20586,10 +20594,12 @@ static void RefreshFixtureLighting( const idCmdArgs &args, const bspView_t &bsp,
 				success = false;
 				break;
 			}
+			const idStr suffix	 = va( "/fixture_%d_%d", sourceLight->sourceEntity, j );
+			const idStr fileBase = outputNamespace.Assets( "lights" ) + outputStem + suffix;
 			const idStr material =
-				outputNamespace.Assets( "lights" ) + outputStem + va( "/fixture_%d_%d", sourceLight->sourceEntity, j );
-			const idStr depthPath = material + "_z.tga";
-			const idStr xyPath	  = material + "_xy.tga";
+				outputNamespace.Assets( "lights" ) + outputNamespace.LightStem( outputStem ) + suffix;
+			const idStr depthPath = fileBase + "_z.tga";
+			const idStr xyPath	  = fileBase + "_xy.tga";
 			if ( !ExportFixtureRamp( depthPath, *profile, spot, true, &meshes[ lenses[ j ].mesh ], &lenses[ j ],
 									 maskPixels, maskWidth, maskHeight, maskPeak, limits, work ) ) {
 				success = false;
@@ -20602,8 +20612,8 @@ static void RefreshFixtureLighting( const idCmdArgs &args, const bspView_t &bsp,
 				break;
 			}
 			owned.Append( xyPath );
-			materials.Append( material + "\n{\nzeroclamp\nlightFalloffImage " + depthPath + "\n{\nmap " + xyPath +
-							  "\nzeroclamp\n" );
+			materials.Append( material + "\n{\nzeroclamp\nlightFalloffImage " + material + "_z.tga\n{\nmap " +
+							  material + "_xy.tga" + "\nzeroclamp\n" );
 			for ( int channel = 0; channel < 3; ++channel ) {
 				static const char *channels[] = { "red", "green", "blue" };
 				materials.Append( va( "%s parm%d * ( 1 + %.9g * sinTable[ %.9g + time * %.9g ] )\n",
@@ -24638,6 +24648,21 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2JediHilts( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "jk2-force-puff" ) ) {
+		assetSet_t		 assets;
+		assetReference_t ref;
+		idList<byte>	 bytes;
+		const idStr		 output = "textures/jk2/force_push.jpg";
+		idFileLocal		 existing(
+			fileSystem->OpenExplicitFileRead( fileSystem->RelativePathToOSPath( output, "fs_savepath" ) ) );
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !assets.Find( "gfx/effects/force_push.jpg", ref ) ||
+			 !assets.Read( ref, bytes, 1024u * 1024u ) || !bytes.Num( ) || static_cast<idFile *>( existing ) != NULL ||
+			 fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
+			 !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: failed to export Force puff" );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-force-crystal" ) == 0 ) {
 		ExportJK2ForceCrystal( args.Argv( 2 ) );
 		return;
@@ -25226,6 +25251,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "jkxQ3Convert jk2-local-ambience <OS BSP path> <retail base directory> <output stem>\n" );
 		common->Printf( "jkxQ3Convert roq <retail base directory> <video member> <output stem>\n" );
+		common->Printf( "jkxQ3Convert --title jk3 campaign-assets <retail base> "
+						"environment|presentation|captions|link|cast-plan|students-plan|cast|students|voice|movies|"
+						"jaden|academy_reborn|rosh_penin [arguments]\n" );
+		common->Printf( "jkxQ3Convert jk2-force-puff <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-crawl <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-objectives <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert scene-script <OS BSP path> 0 <scene stem> <retail base directory> jk2-runners "
@@ -25766,10 +25795,21 @@ void Convert_f( const idCmdArgs &args ) {
 
 	idCmdArgs commandArgs;
 	commandArgs.AppendArg( args.Argv( 0 ) );
-	for ( int i = 3; i < args.Argc( ); ++i ) {
+	const outputNamespaceScope_t scope( name );
+	int							 end = args.Argc( );
+	if ( end >= 6 && !idStr::Cmp( args.Argv( end - 2 ), "--light-stem" ) ) {
+		const char *stem = args.Argv( end - 1 );
+		if ( ( idStr::Cmp( command, "fixture-refresh" ) && idStr::Cmp( command, "surface-refresh" ) ) ||
+			 !idGameDirPolicy::IsPortableSegment( stem ) || strchr( stem, '.' ) || strlen( stem ) > 100 ) {
+			common->Warning( "jkxQ3Convert: invalid light binding stem or refresh command" );
+			return;
+		}
+		outputNamespace.lightStem = stem;
+		end -= 2;
+	}
+	for ( int i = 3; i < end; ++i ) {
 		commandArgs.AppendArg( args.Argv( i ) );
 	}
-	const outputNamespaceScope_t scope( name );
 	ConvertWithNamespace( commandArgs );
 }
 

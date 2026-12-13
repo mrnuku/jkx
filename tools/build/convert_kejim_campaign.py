@@ -540,15 +540,14 @@ def retail_member(retail: Path, member: str, limit: int) -> bytes:
     raise FileNotFoundError(member)
 
 
-def export_force_puff(game: Path, retail: Path | None) -> Path:
+def export_force_puff(run, game: Path, retail: Path | None) -> Path:
     sample = Path("textures/jk2/force_push.jpg")
     target = game / sample
     if not target.is_file():
         if retail is None:
             raise ValueError("The Outcast retail base is required for the Force puff texture")
-        data = retail_member(retail, "gfx/effects/force_push.jpg", 1024 * 1024)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+        run("force-puff", ["+jkxQ3Convert", "jk2-force-puff", str(retail)])
+        require_file(target)
     return sample
 
 
@@ -573,7 +572,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
     run("droid-crackle", ["+jkxQ3Convert", "sound", str(retail), "sound/effects/energy_crackle.wav", "energy_crackle"])
     require_file(game / "sound/jk2/energy_crackle.wav")
     export_jedi_sounds(run, game, retail)
-    export_force_puff(game, retail)
+    export_force_puff(run, game, retail)
     export_jan_movement(run, game, retail)
     export_portable_sentry(run, game, retail)
     for phase, commands in PHASES.items():
@@ -804,7 +803,7 @@ def refresh_model_fixture_lights(run, profile: Path, retail: Path, kind: str, so
         raise RuntimeError(f"Could not compile portal areas for model fixtures: {kind}")
     output = stem + "_fixtures"
     log = run(f"{kind}-model-fixtures", ["+jkxQ3Convert", "--namespace", ASSET_NAMESPACE,
-              "fixture-refresh", str(source), stem, output, str(retail)])
+              "fixture-refresh", str(source), stem, output, str(retail), "--light-stem", stem])
     match = re.search(r"fixture-refresh converted (\d+) source lights into (\d+) fixture projectors", log)
     if match is None or "ERROR:" in log or "fixture-refresh failed" in log:
         raise RuntimeError(f"Model fixture conversion failed: {kind}")
@@ -814,14 +813,10 @@ def refresh_model_fixture_lights(run, profile: Path, retail: Path, kind: str, so
             raise ValueError(f"Model fixture conversion changed campaign data: {companion}")
         companion.unlink()
     candidate = maps / (output + ".map")
-    candidate.write_text(candidate.read_text(encoding="utf-8").replace(
-        f"lights/{ASSET_NAMESPACE}/{output}/", f"lights/{ASSET_NAMESPACE}/{stem}/"), encoding="utf-8")
     candidate.replace(maps / (stem + ".map"))
     (maps / (output + ".fixtures.json")).replace(maps / (stem + ".fixtures.json"))
     materials = profile / "jkx/materials" / ASSET_NAMESPACE
     material = materials / (output + "_fixtures.mtr")
-    material.write_text(material.read_text(encoding="utf-8").replace(
-        f"lights/{ASSET_NAMESPACE}/{output}/", f"lights/{ASSET_NAMESPACE}/{stem}/"), encoding="utf-8")
     material.replace(materials / (stem + "_fixtures.mtr"))
     lights = profile / "jkx/lights" / ASSET_NAMESPACE
     (lights / stem).mkdir(exist_ok=True)
@@ -1023,20 +1018,18 @@ def refresh_staged_surfaces(args: argparse.Namespace, kind: str) -> None:
             "+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "surface-refresh", str(bsps[kind]), stem,
             output, str(retail), "trim-depth", "8", "64", "trim-area-sides",
             "trim-world-triangles", "trim-static-models",
-            *(["refresh-movers"] if kind == "post" else []),
+            *(["refresh-movers"] if kind == "post" else []), "--light-stem", fitted,
         ])
         match = re.search(r"set source offset on (\d+) surface lights \((\d+) aimed toward adjacent walls\)", log)
         rectangles = re.search(r"(\d+) flat-panel surface lights used (\d+) rectangular masks", log)
         emission_masks = read_emission_masks(log)
         if not match or "attenuation ramps" not in log:
             raise RuntimeError("Staged Kejim surface conversion did not complete")
-        path_prefix = f"lights/{ASSET_NAMESPACE}/{output}/"
-        fitted_prefix = f"lights/{ASSET_NAMESPACE}/{fitted}/"
         original_data = original.read_bytes()
         replacement = transaction / original.name
-        replacement.write_bytes(temporary[0].read_bytes().replace(path_prefix.encode(), fitted_prefix.encode()))
+        shutil.copyfile(temporary[0], replacement)
         replacement_material = transaction / (fitted + "_surface_lights.mtr")
-        replacement_material.write_bytes(material.read_bytes().replace(path_prefix.encode(), fitted_prefix.encode()))
+        shutil.copyfile(material, replacement_material)
         targets = [
             (replacement, original),
             (replacement_material, runtime / material.relative_to(profile).with_name(replacement_material.name)),

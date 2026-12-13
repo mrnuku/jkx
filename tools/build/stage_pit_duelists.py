@@ -291,7 +291,7 @@ if __name__ == "__main__":
             if args.hilts_only:
                 raise SystemExit(0)
         samples = export_jedi_sounds(run, scratch / "jkx", args.retail)
-        samples.append(export_force_puff(scratch / "jkx", args.retail))
+        samples.append(export_force_puff(run, scratch / "jkx", args.retail))
         stage(runtime / "jkx", scratch / "jedi-blade-sounds-stage.json",
               [(str(scratch / "jkx" / sample), sample.as_posix()) for sample in samples])
         if args.blade_audio_only:
