@@ -1194,6 +1194,15 @@ static_assert( jkx::NeutralSaberAttack( -1 ) == jkx::LS_A_TR2BL );
 static_assert( jkx::NeutralSaberAttack( 65536 ) == jkx::LS_A_TL2BR );
 
 int main( ) {
+	int forward = -127;
+	if ( jkx::SpecialSaberInput( jkx::LS_A_T2B, 100, 1000, 120, forward ) ||
+		 jkx::SpecialSaberInput( jkx::LS_A_BACK, 100, 1000, 100, forward ) || forward != -127 ||
+		 !jkx::SpecialSaberInput( jkx::LS_A_BACK_CR, 100, 1000, 101, forward ) || forward ||
+		 !jkx::SpecialSaberInput( jkx::LS_A_LUNGE, 100, 1000, 499, forward ) || forward != 127 ||
+		 !jkx::SpecialSaberInput( jkx::LS_A_LUNGE, 100, 1000, 500, forward ) || forward ||
+		 jkx::SpecialSaberInput( jkx::LS_A_LUNGE, 100, 1000, 1000, forward ) ) {
+		return 1;
+	}
 	int							   replayIdle = 0;
 	int							   replayHit  = 0;
 	int							   replayBlock = 0;

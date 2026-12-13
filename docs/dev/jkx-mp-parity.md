@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Grounded saber special movement
+
+The initial fast crouched forward probe played BOTH_A1_T__B_. It now plays BOTH_LUNGE2_B__T_. At 100 ms latency the server and client ran it from 11088 to 11855, switching forward from 127 at 11344 to zero at 11360. Y changed from −1117.5 to −1089.7 with Z 192.25. At 150 ms all logged new-frame Y and Z samples matched during 11440–12207. Both runs used 10 ms jitter and 2% loss. The two-client crouched and fast rear probes at 100 ms matched start and end times and recorded suppressed movement throughout their active intervals. Native checks exercise the 500 ms boundary and unchanged ordinary inputs. All five JKX checks passed. The staged Classic SP input smoke entered Yavin1b, Pit2, Kejim Post and Pit, producing 27 fresh captures. This verifies map and UI operation, leaving detailed SP combat outside the smoke.
+
 ## Rear attack selection
 
 The isolated Pit MP rear fixture reverses the two spawn angles. Earlier centered back input at 85.8 units separation started BOTH_A2_T__B_. At 100 ms latency, 10 ms jitter and 2% loss, server, attacker and observer now agreed on fast stab (20928–22262), medium back (20640–22040), strong back (20352–21752) and crouched back (20304–22304). With nobody behind, the normal Pit MP fixture used the overhead (20000–20200). These qualify clip selection and deadlines. Movement restrictions during specials require a separate check. Fixed the styles check variable that shadowed the Python time module when compiling the arena.

@@ -340,6 +340,15 @@ def check_combat(path, server, slot):
         raise RuntimeError("Force or ammo did not reconcile")
 
 
+def check_special_input(data, slot, move, start, end):
+    rows = [(int(t), int(f)) for t, f in re.findall(
+        rf"JKX_SPECIAL_INPUT slot={slot} time=(\d+) move={move} forward=(-?\d+) right=0 up=0", data)]
+    if not rows or rows[0][0] > start + 32 or rows[-1][0] < end - 32:
+        raise RuntimeError(f"Missing special input interval {start}..{end}: {rows[:1]} {rows[-1:]}")
+    if any(not start < t < end or f != (127 if move == 14 and end - t > 500 else 0) for t, f in rows):
+        raise RuntimeError(f"Bad special input {rows}")
+
+
 def check_guard(authority, attacker, defender, mode):
     binds = re.findall(r"SABER_BIND actor=player1 move=(\d+) clip=(\w+) .*?start=(\d+) end=(\d+) event=blade_contact", authority)
     shown = re.findall(r"JKX_GUARD slot=0 time=\d+ contact=(\d+) move=(\d+) clip=(\w+)", defender)
@@ -665,6 +674,12 @@ def run(args):
                 elif not args.throw_guard and not args.crossing:
                     commands += ["_impulse1"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.lunge:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse59", "waitMsec 600", "_impulse59",
+                            "waitMsec 600", "set in_movementProbe _moveDown,_forward", "waitMsec 160",
+                            "set in_presentationViewProbeAttack 1", "waitMsec 120", "set in_presentationViewProbeAttack 0",
+                            'set in_movementProbe ""', "waitMsec 2500", "echo PREDICT_END", ""]
+                (game / "actions.cfg").write_text("\n".join(commands))
             if args.rear:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == 2:
@@ -1378,6 +1393,27 @@ def run(args):
             if args.crossing:
                 check_crossing(log.read_text(errors="replace"), path.read_text(errors="replace"), victim, args.crossing)
             return
+        if args.lunge:
+            for trace in (log, path):
+                data = trace.read_text(errors="replace")
+                poses = list(dict.fromkeys(re.findall(
+                    r"JKX_CUT slot=0 frame=\d+ move=14 start=(\d+) end=(\d+) phase=7 style=1 clip=BOTH_LUNGE2_B__T_", data)))
+                if len(poses) != 1 or "JKX_CUT_LOST" in data:
+                    raise RuntimeError(f"Incorrect lunge on {trace}: {poses}")
+                start, end = map(int, poses[0])
+                check_special_input(data, 0, 14, start, end)
+                positions = [(int(frame), float(y), float(z)) for frame, z, y in re.findall(
+                    r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 up=-?\d+ z=(-?[\d.]+) .*? y=(-?[\d.]+)", data)
+                    if start <= int(frame) * 16 < end]
+                if (len(positions) < 2 or abs(positions[-1][1] - positions[0][1]) < 10
+                        or any(z != positions[0][2] for _, _, z in positions)):
+                    raise RuntimeError(f"Expected a grounded lunge: {positions}")
+                if trace == log:
+                    server_poses, server_positions = poses, positions
+                elif (poses, positions) != (server_poses, server_positions):
+                    raise RuntimeError(f"Lunge movement {poses} {positions} vs {server_poses} {server_positions}")
+                print(trace.parents[2].name, "lunge", start, end)
+            return
         if args.rear:
             style = {"fast": 1, "strong": 3}.get(args.rear, 2)
             move, clip = {"fast": (11, "BOTH_A2_STABBACK1"), "empty": (10, "BOTH_A2_T__B_"),
@@ -1388,6 +1424,8 @@ def run(args):
                     rf"JKX_CUT slot=1 frame=\d+ move={move} start=(\d+) end=(\d+) phase=\d style={style} clip={clip}\b", data)))
                 if len(poses) != 1 or "JKX_CUT_LOST" in data:
                     raise RuntimeError(f"Incorrect {args.rear} attack on {trace}: {poses}")
+                if args.rear != "empty":
+                    check_special_input(data, 1, move, *map(int, poses[0]))
                 if trace == log:
                     server_poses = poses
                 elif poses != server_poses:
@@ -1744,6 +1782,7 @@ if __name__ == "__main__":
     scenario.add_argument("--throw", action="store_true")
     scenario.add_argument("--throw-guard", type=int, nargs="?", const=3, choices=(1, 2, 3))
     scenario.add_argument("--styles", action="store_true")
+    scenario.add_argument("--lunge", action="store_true")
     scenario.add_argument("--rear", choices=("fast", "medium", "strong", "crouch", "empty"))
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--rocket", type=int, choices=(350, 680, 1700))
@@ -1760,6 +1799,8 @@ if __name__ == "__main__":
         parser.error("--expiry and --mobility measure a single local player")
     if args.last_alt and args.empty != 8:
         parser.error("--last-alt requires --empty 8")
+    if args.lunge and args.clients != 1:
+        parser.error("--lunge checks unobstructed single-client movement")
     if args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)
