@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Recoil sampling at the client view
+
+Q4 may replay snapshots between simulation ticks. The opt-in JKX_SABER_VIEW trace reads the actual torso channel at the view overlay boundary. At 150 ms with 10 ms jitter and 2% loss, server contact at 22,080 ms required swept blades at separation 21.849. Both clients rendered a return pose at the view boundary (20 and 16 samples), but both ended up predicting 22,096 ms. Neither displayed the exact authoritative phase. This fails the unchanged timing assertion. A view sample records the animation selected at draw time, without proving that the body was visible in first person.
+
 ## Lock and shared-code regression check
 
 On the first 100 ms tap run, four rolls declined entry. The next eligible attempts failed pose and range checks, and the fixture expired without a lock. A repeat with 10 ms jitter and 2% loss entered a live lock and both peers received the release at 38,640 ms. The predicted winner and remote owner shared BOTH_A3_T__B_ until 39,315 ms, and the other release ended at 39,740 ms. Player baseline peaked at 3,165 of 4,096 bits. Five Release suite checks passed. The isolated Classic check switched through Yavin1b, Pit2, Kejim Post and Pit with 27 fresh captures. This checks map loading and UI input after shared saber changes. It does not qualify every SP combat branch.

@@ -487,6 +487,13 @@ def check_recoil_receipt(slot, owner, start, end):
             raise RuntimeError(f"Owner {slot} recoil binds {len(binds)}, poses {played}, replay {replay}")
         print("Owner return", slot, "poses", len(played), "exact poses", sum(b == start for _, b in played),
               "replay", replay)
+    views = [(int(t), int(frame), int(begin), int(finish)) for t, frame, begin, finish in re.findall(
+        rf"JKX_SABER_VIEW slot={slot} time=(\d+) torso=BOTH_R2__R_S1 frame=(\d+) start=(\d+) end=(\d+)", owner)
+        if start <= int(t) < end and int(begin) <= int(t) < int(finish)]
+    if not views:
+        raise RuntimeError(f"No owner return reached the view during {start}..{end} on {slot}")
+    exact = [v for v in views if v[2:] == (start, end)]
+    print("Owner view", slot, "draws", len(views), "first", views[0], "exact", len(exact), "last", views[-1])
     if present < end:
         return
     # Require a later pose sample. A truncated trace cannot demonstrate cleanup.
