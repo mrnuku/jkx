@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Reciprocal rank-two Grip
+
+The staged --reciprocal 2 run at 100 ms and --reciprocal 1 at 150 ms, both with 10 ms jitter and 2% loss, reversed the first caster. Slot 1 led by 96 ms, then slot 0 by 80 ms. The server applied one squeeze at +3008 ms and stopped the answering Grip immediately. The initiating Grip ended at +4016 ms. Both clients displayed both holds and the correct choke. Server and owners agreed on 94/72 HP (initiator/responder), floor Z 192.25 and recovering energy. This covers two opposing casters, leaving contention for one victim by multiple casters separate.
+
 ## Natural Speed expiry and flight regeneration
 
 Before correction Speed refunded a point at frame 1895, exactly 30,320 ms, and left the deadline in snapshots. The --expiry runs at ranks 1/2/3 used 50/100/150 ms latency, 10 ms jitter and 2% loss. Server and owner held 50 energy through the last active tick, cleared the deadline and recovered to 51 on frames 1204/1549/1884. Both recorded peak walking displacement of 3.1 units per tick under Speed and 2.6 after expiry. This covers walking, with sustained running acceleration still separate. Ranked --mobility verified 80 energy until catch and subsequent regeneration. Under the edge of Pit brush 61 at Y=-1128, rank three stopped at Z=565.75 with jump held on both peers, a rise of 373.5. The unobstructed test now walks backward for 150 ms before the jump. With the original height assertions, both peers reached 127.07/221.41/415.56 at ranks 1/2/3. No map or hull change.

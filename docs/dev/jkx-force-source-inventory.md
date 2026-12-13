@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## JK2MP reciprocal Grip
+
+Raven w_force.c DoGripAction stops a victim's own active Grip on the first rank-two squeeze. jkxMultiplayerPlayer::DoGripAction already calls StopGrip on that victim. Two impaired Pit MP runs reversed the caster order. Only authority logged lift, damage and squeeze, and both participants spent 30 Force once each.
+
 ## JK2MP timed Speed and saber flight
 
 WP_ForcePowersUpdate in CODE-mp/game/w_force.c:4738–4768 expires a power after its deadline and excludes saber flight from regeneration. SpeedActive now governs movement scale and cast eligibility. BeginMove clears expired Speed and gates recovery on flight.rank until catch. The same prediction state drives the server and local command replay. No new snapshot fields.
