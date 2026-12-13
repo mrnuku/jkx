@@ -2,6 +2,20 @@
 
 // Raven ai_main.c. Slot numbers here are JKX inventory slots.
 namespace jkx {
+constexpr int WPFLAG_ONEWAY_FWD	 = 0x4000;
+constexpr int WPFLAG_ONEWAY_BACK = 0x8000;
+
+constexpr bool PassWayCheck( bool backwards, int flags, float rise, int requiredRank, int rank ) {
+	if ( flags & ( backwards ? WPFLAG_ONEWAY_FWD : WPFLAG_ONEWAY_BACK ) ) {
+		return false;
+	}
+	return rise <= 64.0f || rank >= requiredRank;
+}
+
+constexpr int NextWaypoint( int current, int count, bool backwards ) {
+	const int next = current + ( backwards ? -1 : 1 );
+	return next >= 0 && next < count ? next : -1;
+}
 // ai_main.c WPTouchRoutine and StandardBotAI. A shortcut is only a leg.
 constexpr bool BotTouchesDestination( float distance ) {
 	return distance < 32.0f;

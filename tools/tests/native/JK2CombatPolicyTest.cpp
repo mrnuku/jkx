@@ -1,4 +1,13 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
+static_assert( jkx::NextWaypoint( 1, 3, false ) == 2 );
+static_assert( jkx::NextWaypoint( 1, 3, true ) == 0 );
+static_assert( jkx::NextWaypoint( 0, 3, true ) == -1 );
+static_assert( jkx::NextWaypoint( 2, 3, false ) == -1 );
+static_assert( !jkx::PassWayCheck( true, jkx::WPFLAG_ONEWAY_FWD, 0, 0, 0 ) );
+static_assert( !jkx::PassWayCheck( false, jkx::WPFLAG_ONEWAY_BACK, 0, 0, 0 ) );
+static_assert( jkx::PassWayCheck( false, jkx::WPFLAG_ONEWAY_FWD, 64, 2, 1 ) );
+static_assert( !jkx::PassWayCheck( false, 0, 65, 2, 1 ) );
+static_assert( jkx::PassWayCheck( true, 0, 65, 2, 2 ) );
 static_assert( !jkx::BotTouchesDestination( 32.0f ) );
 static_assert( jkx::BotTouchesDestination( 31.99f ) );
 static_assert( jkx::BotDestinationDeadline( 500, false ) == 4000 );
