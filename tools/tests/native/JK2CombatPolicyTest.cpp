@@ -28,6 +28,18 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 
+static_assert( jkx::ShotCost( jkx::weapon_t::WP_ROCKET_LAUNCHER, true ) == 2 );
+static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_ROCKET_LAUNCHER, 1, false ) );
+static_assert( jkx::ShotCost( jkx::weapon_t::WP_DET_PACK, true ) == 0 );
+static_assert( jkx::MinimumAmmo( jkx::weapon_t::WP_DISRUPTOR ) == 5 );
+static_assert( jkx::MinimumAmmo( jkx::weapon_t::WP_DEMP2 ) == 6 );
+static_assert( jkx::MinimumAmmo( jkx::weapon_t::WP_BOWCASTER ) == 5 );
+static_assert( !jkx::WeaponSelectable( jkx::weapon_t::WP_FLECHETTE, 9, false ) );
+static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_FLECHETTE, 10, false ) );
+static_assert( !jkx::WeaponSelectable( jkx::weapon_t::WP_BLASTER, 1, false ) );
+static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_BRYAR_PISTOL, -1, false ) );
+static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_DET_PACK, 0, true ) );
+static_assert( !jkx::WeaponSelectable( jkx::weapon_t::WP_ROCKET_LAUNCHER, 0, true ) );
 static_assert( jkx::CanPullWeapon( 1, 0, 256, 3 ) && !jkx::CanPullWeapon( 1, 0, 256, 4 ) );
 static_assert( jkx::CanPullWeapon( 2, 1, 256, 7 ) && !jkx::CanPullWeapon( 2, 1, 256, 8 ) );
 static_assert( jkx::CanPullWeapon( 3, 2, 256, 10 ) && !jkx::CanPullWeapon( 3, 3, 256, 1 ) );

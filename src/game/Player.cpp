@@ -6287,7 +6287,11 @@ void idPlayer::FireWeapon( void ) {
 			pfl.attackHeld = false;
 			pfl.weaponFired = false;
 			StopFiring();
-			NextBestWeapon();
+			// JK2MP waits for the final shot to finish, then applies
+			// CG_OutOfAmmoChange on both authority and the owner.
+			if ( !IsType( jkxMultiplayerPlayer::Type ) ) {
+				NextBestWeapon( );
+			}
 		}
 	}
 	// If reloading when fire is hit cancel the reload

@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Empty weapon reconciliation
+
+Initial two-client failures after the last shot included the repeater instead of the flechette on rocket exhaustion, and a server rocket against an owner flechette after the fifth mine. With one rocket left, an unaffordable guided request was silently ignored and the next attack spent the rocket. The JKX weapon state now owns the change after cooldown and considers both minimum cost and requested mode. At 100 ms latency, 10 ms jitter and 2% loss, --empty 8, 9 and 10 counted 10 rockets, 10 thermals and 5 mines. --empty 8 --last-alt kept the last rocket after nine launches. Each case had one selection request per owner and server, zero client launches, one owner and observer cue per projectile and one subsequent flechette shot costing ten bolts. Peak observed player baseline was 2951/4096 bits. Cue counts measure dispatch with audio muted. The staged SP regression entered Yavin1b, Pit2, Kejim Post and Pit in one process and completed the Classic HUD and datapad fixture with 27 captures. This checks map entry and interface operation only.
+
 ## Force Pull and server-owned pickups
 
 The staged --disarm and --pull 3 runs used two clients at 100 ms latency, 10 ms jitter and 2% packet loss. A moving rank-three defender countered at rank two, lost the E-11 and retained 200 rounds. The server alone spawned and granted the pickup. The caster recovered to 300 and both authority and victim recorded slot 7 firing after the correction. A stationary rank-three counter retained the E-11 and both sides measured 17 units of displacement. Peak player baseline was 2951 of 4096 bits. Other tossed weapon types and delayed self-pickup have policy coverage only.
@@ -14,7 +18,7 @@ The --recovery fixture first reproduced rank-one test loadouts healing 52 to 77 
 
 ## Empty detpack selection and player contact
 
-The two-client --packs run with 150 ms latency, 10 ms jitter and 2% loss verified five server mounts, no player impact damage before detonation, switching away and back with zero ammo, one server detonation of five charges, five observer placements and one observer remote cue. Server and owner fired the automatic flechette replacement on frame 2349 with 390 left. The thrower steps clear after placement because the earlier stationary case killed both players when all five exploded. Other explosive slots still need individual exhaustion runs.
+The two-client --packs run with 150 ms latency, 10 ms jitter and 2% loss verified five server mounts, no player impact damage before detonation, switching away and back with zero ammo, one server detonation of five charges, five observer placements and one observer remote cue. Server and owner fired the automatic flechette replacement on frame 2349 with 390 left. The thrower steps clear after placement because the earlier stationary case killed both players when all five exploded. The later empty weapon checks above cover the other three explosive slots. The 100 ms rerun after the selection change also passed the five-pack test.
 
 ## Deployment reconciliation
 
@@ -121,7 +125,7 @@ After correction, two clients at 50 ms latency, 10 ms jitter and 2% loss showed 
 
 Reliable Q4 impulses can arrive on the other side of a regeneration boundary. A run showed 45 energy locally versus 44 on the server at Speed activation. The fixture compares settled energy on the latest common active frame. Exact instantaneous agreement is still open. Retain the native event timestamp policy.
 
-Outstanding qualification includes jump and shot rejection, remaining alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions, wall kicks against players, held defense, interrupted locks, live broken guards, gun disarms and moving-target throw corrections. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
+The original open list included jump and shot rejection, alternate fire and charge correction, projectile and deployable counts, high-rank and sustained Force actions and gun disarms. Later entries above give the tested cases for those items. Remaining checks include wall kicks against players, held defense, interrupted locks, live broken guards and moving-target throw corrections. The multiplayer loadout is a fixture. Academy MP remains disabled pending weapon and Force mappings, vehicle ownership, saber configurations and staff and dual transitions.
 
 ## Pit loopback bootstrap
 

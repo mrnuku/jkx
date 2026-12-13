@@ -62,7 +62,7 @@ def launch(args, role, options, commands):
                     r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
                     win_xpos=args.x + (1320 if role == 'client2' else 0), win_ypos=80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
-    if args.deploy or args.packs:
+    if args.deploy or args.packs or args.empty:
         settings["developer"] = 1
         settings["g_debugWeapon"] = 1
     settings.update(options)
@@ -515,6 +515,24 @@ def run(args):
                     commands.extend(["_impulse8", "waitMsec 1800", "echo AIM_START", "set in_presentationViewProbeZoom 1",
                                      f"waitMsec {args.rocket}", "echo AIM_RELEASE", "set in_presentationViewProbeZoom 0",
                                      "waitMsec 2400"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.empty:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == args.clients:
+                    if i == 2:
+                        commands += ["set in_movementProbe _moveRight", "waitMsec 320", 'set in_movementProbe ""',
+                                     "waitMsec 700"]
+                    commands += [f"_impulse{args.empty}", "waitMsec 1500"]
+                    for index in range(5 if args.empty == 10 else 10):
+                        if args.last_alt and index == 9:
+                            commands += ["set in_presentationViewProbeZoom 1", "waitMsec 320",
+                                         "set in_presentationViewProbeZoom 0", "waitMsec 1300"]
+                            break
+                        commands += ["set in_presentationViewProbeAttack 1",
+                                     "waitMsec 600" if args.empty == 9 else "waitMsec 90",
+                                     "set in_presentationViewProbeAttack 0", "waitMsec 1300"]
+                    commands += ["waitMsec 1400", "set in_presentationViewProbeAttack 1", "waitMsec 90",
+                                 "set in_presentationViewProbeAttack 0", "waitMsec 1300"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.packs:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
@@ -1035,6 +1053,33 @@ def run(args):
             check_rocket(log.read_text(errors="replace"), held, released,
                          (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace"), args.rocket)
             return
+        if args.empty:
+            player = args.clients - 1
+            capacity = 5 if args.empty == 10 else 10
+            count = capacity - int(args.last_alt)
+            name = {8: "rocket", 9: "thermal", 10: "tripmine"}[args.empty]
+            traces = [log, path]
+            if args.clients == 2:
+                traces.append(OUT / "client1/jkx/logs/prediction.log")
+            for trace in traces:
+                data = trace.read_text(errors="replace")
+                shots = re.findall(rf"JKX_SHOT slot={player} frame=\d+ weapon=(\d+) alt=0 cost=(\d+) remaining=(\d+)", data)
+                launches = re.findall(rf"JKX_LAUNCH slot={player} weapon={args.empty} spawn=(\d+)", data)
+                cues = re.findall(rf"WEAPON_CUE actor=\S+ weapon=weapon_{name} alt=(\d)", data)
+                print(trace.parent.parent.parent.name, name, shots, len(launches), len(cues), flush=True)
+                expected = [(str(args.empty), "1", str(capacity - index - 1)) for index in range(count)]
+                expected.append(("7", "10", "390"))
+                changes = re.findall(rf"JKX_NOAMMO slot={player} weapon={args.empty} ammo=(\d+) requested=(\d) alt=(\d)", data)
+                switch = ("1", "1", "1") if args.last_alt else ("0", "0", "0")
+                if changes != ([switch] if trace in (log, path) else []):
+                    raise RuntimeError(f"Incorrect dry selection {changes}")
+                if shots != (expected if trace in (log, path) else []):
+                    raise RuntimeError("Incorrect reserve, number of shots or automatic replacement")
+                if len(set(launches)) != (count if trace == log else 0) or len(set(launches)) != len(launches):
+                    raise RuntimeError("Incorrect authoritative launch count")
+                if trace != log and cues != ["0"] * count:
+                    raise RuntimeError("Missing or repeated shot presentation")
+            return
         if args.packs:
             slot = args.clients - 1
             for trace in (log, path):
@@ -1217,12 +1262,16 @@ if __name__ == "__main__":
     scenario.add_argument("--scope", action="store_true")
     scenario.add_argument("--rocket", type=int, choices=(350, 680, 1700))
     scenario.add_argument("--deploy", action="store_true")
+    scenario.add_argument("--empty", type=int, choices=(8, 9, 10))
     scenario.add_argument("--packs", action="store_true")
     scenario.add_argument("--arsenal", action="store_true")
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
+    parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     args = parser.parse_args()
+    if args.last_alt and args.empty != 8:
+        parser.error("--last-alt requires --empty 8")
     if args.rocket or args.disarm or args.escape or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)
